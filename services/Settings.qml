@@ -953,8 +953,12 @@ Singleton {
             return
         }
         if (Config.presetName !== "" || Object.keys(values).length === 0 || builtinPresets.length < 2) return
+        // only what a settings file can hold counts: a preset's own extras (its picture) are never in `values`, and counted
+        // as differences they hid a preset from its nearest sub-preset (PORCELAIN from LICHEN, by one key)
+        const known = {}
+        for (const item of schema) known[id(item)] = true
         const scores = builtinPresets.map(p => {
-            const keys = Object.keys(p.values)
+            const keys = Object.keys(p.values).filter(k => known[k])
             const equal = keys.filter(k => values.hasOwnProperty(k) && same(values[k], p.values[k])).length
             return { name: p.name, score: keys.length ? equal / keys.length : 0 }
         }).sort((a, b) => b.score - a.score)

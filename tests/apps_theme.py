@@ -65,7 +65,17 @@ def main():
         def ipc(*a):
             return subprocess.run(["qs", "-p", str(ROOT), "ipc", "call", *a], env=env, capture_output=True, text=True, timeout=30).stdout.strip()
 
-        t = theme()
+        def settled(want, secs=20):
+            """The theme once it says what is wanted. The file is written a moment after a change, and the session's first,
+            empty start leaves the built-in look in it until the real one is written: what the apps follow is where it ends."""
+            end = time.time() + secs
+            t = theme()
+            while not want(t) and time.time() < end:
+                time.sleep(0.3)
+                t = theme()
+            return t
+
+        t = settled(lambda t: t.get("dark") is False)
         check(t.get("dark") is False and t.get("bg", "#000000") > "#a0a0a0", f"the shell writes SKY GLASS's light theme ({t.get('bg')})")
         apps = []
         for name in ("dragnet", "gloam"):
@@ -77,13 +87,8 @@ def main():
             time.sleep(1)
         check(all(a.poll() is None for a in apps), "both apps are running")
 
-        before = theme_file.read_text()
         ipc("action", "preset", "GHOST")
-        for _ in range(40):
-            if theme_file.read_text() != before:
-                break
-            time.sleep(0.5)
-        t = theme()
+        t = settled(lambda t: t.get("dark") is True and t.get("preset") == "GHOST")
         check(t.get("dark") is True and t.get("preset") == "GHOST", "the preset change rewrites the theme (GHOST, dark)")
         time.sleep(2)
         for name in ("dragnet", "gloam"):
