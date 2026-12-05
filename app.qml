@@ -17,7 +17,9 @@ ShellRoot {
     LazyLoader { active: app === "sched"; SchedPanel {} }             // ALMANAC
     IpcHandler {
         target: "app"
-        function close(): void { Panels.setOpen(Panels.hostKey, false) }
+        function close(): void { Qt.quit() }
+        function hide(): void { Panels.hostHidden = true }
+        function reveal(): void { Panels.setOpen(Panels.hostKey, true); Panels.activated(Panels.hostKey) }      // not "show": qs ipc has a command of that name
         function key(): string { return Panels.hostKey }
     }
     Component.onCompleted: if (Panels.hostKey === "") Qt.quit()
@@ -25,6 +27,6 @@ ShellRoot {
     Process {
         running: (Quickshell.env("REVISH_SHELL_PID") || "") !== ""
         command: ["tail", "--pid=" + Quickshell.env("REVISH_SHELL_PID"), "-f", "/dev/null"]
-        onExited: Panels.setOpen(Panels.hostKey, false)
+        onExited: Qt.quit()
     }
 }

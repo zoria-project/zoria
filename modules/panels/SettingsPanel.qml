@@ -792,6 +792,7 @@ FloatingPanel {
 
                 // ----------------------------------------------------------- parts and my changes
                 PartsPage { width: rows.width; visible: !root.searching && root.group === "PARTS" }
+                PanelsPage { width: rows.width; visible: !root.searching && root.group === "PANELS" }
                 ChangesPage { width: rows.width; visible: !root.searching && root.group === "MY CHANGES" }
                 // starting over, the one thing that forgets the preset too
                 Rectangle {
@@ -1125,7 +1126,7 @@ FloatingPanel {
                 Repeater {
                     model: !root.aero ? []
                         : root.searching ? root.matchingSettings
-                        : (root.aeroHome || root.group === "PRESETS" || root.group === "SHORTCUTS" || root.group === "PARTS" || root.group === "MY CHANGES") ? []
+                        : (root.aeroHome || root.group === "PRESETS" || root.group === "SHORTCUTS" || root.group === "PARTS" || root.group === "PANELS" || root.group === "MY CHANGES") ? []
                         : Settings.itemsOf(root.group).filter(i => !i.editorOnly && Settings.shown(i))
 
                     Rectangle {

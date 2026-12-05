@@ -18,12 +18,12 @@ BarPopup {
             text: modelData.label
             detail: modelData.desc
             current: !modelData.external && Panels.isOpen(modelData.key)
-            trailing: modelData.external ? "↗" : Panels.isOpen(modelData.key) ? "OPEN" : ""
+            trailing: modelData.external ? "↗" : Panels.isOpen(modelData.key) ? "OPEN" : Panels.background[modelData.key] ? "TRAY" : ""
             onClicked: { Ui.targetScreen = root.barWindow.screen; Panels.toggle(modelData.key) }
         }
     }
     Row {
         spacing: 6
-        Btn { label: "CLOSE ALL"; onClicked: { for (const p of Panels.list) if (!p.external) Panels.setOpen(p.key, false) } }
+        Btn { label: "CLOSE ALL"; onClicked: { for (const p of Panels.all) if (!p.external) { Panels.setOpen(p.key, false); Panels.hostQuit(p.key) } } }
     }
 }

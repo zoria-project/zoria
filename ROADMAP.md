@@ -128,10 +128,12 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
       reaches it: Wayfire and Hyprland say where each window is (`tests/dock_dodge.py`, both); labwc does not, so
       there only a maximised or full-screen window counts. The presets' docks default to dodge.
 24. **P2, configuration.**
-    - [ ] Panels in the Apps section of the settings.
-    - [ ] Panels can be moved.
-    - [ ] Each panel can be switched off.
-    - [ ] The panels' arrangement is kept between sessions.
+    - [x] Panels in the Apps section of the settings (Settings → Apps → Panels, `modules/settings/PanelsPage.qml`).
+    - [x] Panels can be moved: their order in the menus (bar → PANELS, the launcher, the shortcut list).
+    - [x] Each panel can be switched off (all but SETTINGS); one that is off cannot be opened.
+    - [x] The panels' arrangement is kept between sessions (with the settings; `tests/panels_config.py`).
+    - [x] A tray for the hosted ones: closed, the application stays running unseen and opens again at once (TRAY in
+      that page; bar → PANELS shows it and CLOSE ALL ends it).
 25. **P3, NOX.**
     - [ ] A working directory to choose.
     - [ ] Permissions to read, write and run commands.

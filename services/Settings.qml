@@ -118,6 +118,9 @@ Singleton {
     }
     readonly property var baseSchema: [
         { group: "PLUGINS", target: "config", key: "enabledPlugins", type: "list", label: "enabled plugins", editorOnly: true },
+        { group: "PANELS", target: "config", key: "panelsOff", type: "list", label: "panels switched off", editorOnly: true, noPreset: true },
+        { group: "PANELS", target: "config", key: "panelsOrder", type: "list", label: "order of the panels", editorOnly: true, noPreset: true },
+        { group: "PANELS", target: "config", key: "panelsTray", type: "list", label: "panels kept running when closed", editorOnly: true, noPreset: true },
 
         // ------------------------------------------------------------------ look
         { group: "LOOK", target: "theme", key: "opacityBar", type: "real", min: 0.3, max: 1, step: 0.02, label: "bar opacity" },

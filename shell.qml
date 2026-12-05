@@ -356,6 +356,12 @@ ShellRoot {
         function open(name: string): void { Panels.setOpen(name, true) }
         function close(name: string): void { Panels.setOpen(name, false) }
         function minimize(name: string): void { Panels.minimize(name) }
+        // what Settings → Apps → Panels does (an argument with a comma is split by `qs ipc`, so lists are not passed whole)
+        function off(name: string, isOff: bool): void { Panels.setOff(Panels.resolve(name), isOff) }
+        function move(name: string, delta: int): void { Panels.move(Panels.resolve(name), delta) }
+        function tray(name: string, on: bool): void { Panels.setTray(Panels.resolve(name), on) }
+        function quit(name: string): void { const k = Panels.resolve(name); Panels.setOpen(k, false); Panels.hostQuit(k) }      // out of the tray too
+        function list(): string { return JSON.stringify({ shown: Panels.list.map(p => p.key), off: Config.panelsOff, tray: Config.panelsTray, background: Object.keys(Panels.background) }) }
         function state(name: string): string {
             const key = Panels.resolve(name)
             const window = ToplevelManager.toplevels.values.find(w => w.title === Panels.label(key) + "\u200b")

@@ -204,6 +204,11 @@ Singleton {
     property bool wallpaperTheme: false     // rebuild the palette from every new wallpaper
 
     // --- lock screen (extras/install-lockscreen.sh) ---
+    // the panels (services/Panels.qml; Settings → Apps → Panels): which are switched off, their order in the menus
+    // (empty: the built-in one), and which of the hosted ones stay running when closed (their "tray")
+    property var panelsOff: []
+    property var panelsOrder: []
+    property var panelsTray: []
     property bool lockScan: false           // the shell's own lock with GHOST's identity scan instead of hyprlock (PRESETS D44)
     property bool lockFollowTheme: true     // the locker uses the colours and fonts set here
     property bool lockShowMedia: true       // what is playing (title and artist)

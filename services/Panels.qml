@@ -9,7 +9,7 @@ import qs.config
 Singleton {
     id: root
 
-    readonly property var list: [
+    readonly property var all: [
         { key: "windows", label: "TASKS", alias: "tasks", desc: "recent windows with keyboard switching" },
         // label = the panel's own name (window title, PANELS menu, launcher ":name");
         // alias = the plain word that also works in the launcher and IPC
@@ -28,11 +28,40 @@ Singleton {
         { key: "commands", label: "COMMANDS", alias: "commands", desc: "create, order and remove custom CONTROL blocks" },
         { key: "cfg",   label: "SETTINGS",  alias: "settings",  desc: "system settings, appearance, tuner and plugins" }
     ]
+    // What the menus show (bar → PANELS, the launcher's ":", the shortcut list): your order, without the ones switched off
+    // (Settings → Apps → Panels; Config.panelsOrder, Config.panelsOff). SETTINGS cannot be switched off: it is the way back.
+    readonly property var ordered: {
+        const order = Config.panelsOrder || []
+        const rank = k => { const i = order.indexOf(k); return i < 0 ? 1000 + all.findIndex(p => p.key === k) : i }
+        return all.slice().sort((a, b) => rank(a.key) - rank(b.key))
+    }
+    function off(key) { return key !== "cfg" && (Config.panelsOff || []).indexOf(key) >= 0 }
+    readonly property var list: ordered.filter(p => !off(p.key))
+    function setOff(key, isOff) {
+        if (key === "cfg") return
+        const cur = (Config.panelsOff || []).filter(k => k !== key)
+        if (isOff) { cur.push(key); if (isOpen(key)) setOpen(key, false); hostQuit(key) }
+        Settings.set(Settings.schema.find(i => i.key === "panelsOff"), cur)
+    }
+    function move(key, delta) {
+        const keys = ordered.map(p => p.key)
+        const from = keys.indexOf(key), to = Math.max(0, Math.min(keys.length - 1, from + delta))
+        if (from < 0 || from === to) return
+        keys.splice(to, 0, keys.splice(from, 1)[0])
+        Settings.set(Settings.schema.find(i => i.key === "panelsOrder"), keys)
+    }
+    function tray(key) { return (Config.panelsTray || []).indexOf(key) >= 0 }
+    function setTray(key, on) {
+        const cur = (Config.panelsTray || []).filter(k => k !== key)
+        if (on) cur.push(key); else if (!isOpen(key)) hostQuit(key)
+        Settings.set(Settings.schema.find(i => i.key === "panelsTray"), cur)
+    }
+
     // accepts the key, the alias or the name ("media", "tapedeck", "TAPEDECK")
     function resolve(name) {
         const n = String(name).toLowerCase()
         if (n === "tuner") return "cfg"
-        const p = list.find(x => x.key === n || x.alias === n || x.label.toLowerCase() === n)
+        const p = all.find(x => x.key === n || x.alias === n || x.label.toLowerCase() === n)
         return p ? p.key : n
     }
     function label(key) {
@@ -40,7 +69,7 @@ Singleton {
             const labels = { cfg: "Control Panel", windows: "Tasks", media: "Media Player", notes: "Notes", timer: "Timer", net: "Network Monitor", dl: "Downloads", sched: "Task Scheduler", commands: "Custom Actions" }
             if (labels[key]) return labels[key]
         }
-        const p = list.find(x => x.key === key); return p ? p.label : key
+        const p = all.find(x => x.key === key); return p ? p.label : key
     }
 
     property var open: ({})
@@ -61,11 +90,17 @@ Singleton {
     // process `hostKey` is its one panel: open from the start, and closing it ends the process; any other panel it asks
     // for is the shell's to open.
     readonly property string hostKey: Quickshell.env("REVISH_APP") || ""
-    readonly property var hostedKeys: hostKey !== "" ? [] : list.filter(p => p.hosted && !Debug.off("hosted")).map(p => p.key)
+    readonly property var hostedKeys: hostKey !== "" ? [] : all.filter(p => p.hosted && !Debug.off("hosted")).map(p => p.key)
     function hosted(key) { return hostedKeys.indexOf(key) >= 0 }
-    signal hostClose(string key)
-    function isOpen(key) { key = resolve(key); return hostKey !== "" ? key === hostKey : !!open[key] }
-    function entry(key) { return list.find(x => x.key === key) }
+    // A hosted panel in the "tray" (Config.panelsTray) is hidden when closed, not ended: it opens again at once, and
+    // goes on holding its memory. `background` says which are running unseen; hostQuit ends one for good.
+    property var background: ({})
+    property bool hostHidden: false                   // in the application: its window is put away
+    readonly property bool hostTray: Quickshell.env("REVISH_APP_TRAY") === "1"
+    signal hostQuit(string key)
+    function setBackground(key, v) { if (!!background[key] === !!v) return; const b = Object.assign({}, background); if (v) b[key] = true; else delete b[key]; background = b }
+    function isOpen(key) { key = resolve(key); return hostKey !== "" ? key === hostKey && !hostHidden : !!open[key] }
+    function entry(key) { return all.find(x => x.key === key) }
     // external panels (DRAGNET, GLOAM) are their own processes, driven over their sockets
     function external(key, flag) {
         const p = entry(key)
@@ -83,11 +118,14 @@ Singleton {
         key = resolve(key)
         if (external(key, [v ? "--show" : "--hide"])) return
         if (hostKey !== "") {
-            if (key === hostKey) { if (!v) Qt.quit() }
-            else Quickshell.execDetached(["qs", "-p", Quickshell.shellDir, "ipc", "call", "panel", v ? "open" : "close", key])
+            const tell = () => Quickshell.execDetached(["qs", "-p", Quickshell.shellDir, "ipc", "call", "panel", v ? "open" : "close", key])
+            if (key !== hostKey) tell()
+            else if (v) hostHidden = false
+            else if (hostTray) { if (!hostHidden) { hostHidden = true; tell() } }       // its own close button: the shell hears of it
+            else Qt.quit()
             return
         }
-        if (!v && hosted(key) && open[key]) hostClose(key)          // asked to finish first: it saves what it holds
+        if (v && off(key)) return
         if (v) activated(key)
         if (!!open[key] === !!v) return
         const o = Object.assign({}, open)
@@ -111,29 +149,35 @@ Singleton {
         saveTimer.restart()
     }
 
-    // one process per hosted panel that is open; when it ends by itself (its own close button, a crash) the panel is closed
+    // one process per hosted panel that is open (or waits in the tray); when it ends by itself (a crash) the panel is closed
     Instantiator {
         model: root.hostedKeys
         delegate: Process {
             id: host
             required property string modelData
             readonly property bool wanted: root.loaded && !!root.open[modelData]
+            readonly property bool tray: root.tray(modelData)
             command: ["qs", "-p", Quickshell.shellPath("app.qml")]
             // one arena, freed pages given back at once: 300 -> 125 MB for SCRIBE (see scripts/session-common.sh)
-            environment: ({ REVISH_APP: modelData, REVISH_LOOK: HostLook.path, REVISH_SHELL_PID: String(Quickshell.processId), MALLOC_CONF: "narenas:1,dirty_decay_ms:0,muzzy_decay_ms:0" })
+            environment: ({ REVISH_APP: modelData, REVISH_LOOK: HostLook.path, REVISH_SHELL_PID: String(Quickshell.processId),
+                            REVISH_APP_TRAY: tray ? "1" : "0", MALLOC_CONF: "narenas:1,dirty_decay_ms:0,muzzy_decay_ms:0" })
             function start() { HostLook.writeNow(); running = true }      // it starts in the shell's look (services/HostLook.qml)
-            onWantedChanged: if (wanted) start(); else if (running) stopLate.restart()
+            function tell(what) { if (running && processId) Quickshell.execDetached(["qs", "ipc", "--pid", String(processId), "call", "app", what]) }
+            function end() { tell("close"); stopLate.restart() }           // asked to finish first: it saves what it holds
+            onWantedChanged: {
+                if (wanted) { stopLate.stop(); if (running) tell("reveal"); else start() }
+                else if (running) { if (tray) tell("hide"); else end() }
+                root.setBackground(modelData, running && !wanted)
+            }
             Component.onCompleted: if (wanted) start()
+            onRunningChanged: root.setBackground(modelData, running && !wanted)
             onExited: {
                 stopLate.stop()
                 if (root.open[modelData]) root.setOpen(modelData, false)
             }
             property Connections ask: Connections {
                 target: root
-                function onHostClose(key) {
-                    if (key === host.modelData && host.running && host.processId)
-                        Quickshell.execDetached(["qs", "ipc", "--pid", String(host.processId), "call", "app", "close"])
-                }
+                function onHostQuit(key) { if (key === host.modelData && host.running) host.end() }
             }
             property Timer stopLate: Timer { interval: 3000; onTriggered: host.running = false }      // it did not go by itself
         }
