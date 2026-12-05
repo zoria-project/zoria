@@ -79,6 +79,8 @@ Singleton {
         if (!Compositor.nativeSession) return it
         if (item.target === "kde" && item.key === "numlock" && Compositor.labwc)
             return Object.assign({}, it, { available: false })
+        if (item.unavailableOn && Compositor.backend === item.unavailableOn)
+            return Object.assign({}, it, { available: false, unavailableReason: "labwc hands touchpad gestures to the applications: it has none of its own" })
         if ((item.key === "dockPerDesktop" || item.key === "dockPinsPerWorkspace") && !Windows.knowsWorkspaces)
             return Object.assign({}, it, { available: false, unavailableReason: "This compositor does not say which workspace a window is on" })
         return it
@@ -476,6 +478,9 @@ Singleton {
         { group: "INPUT", target: "kde", key: "mouseAccel", type: "enum", label: "pointer acceleration", options: ["flat", "adaptive"], nativeOnly: true },
         { group: "INPUT", target: "kde", key: "scrollSpeed", type: "int", min: 25, max: 400, step: 25, label: "scrolling speed (%)", nativeOnly: true },
         { group: "INPUT", target: "kde", key: "naturalScroll", type: "enum", label: "natural (inverted) scrolling", options: ["off", "on"], nativeOnly: true },
+        { group: "INPUT", target: "kde", key: "gestures", type: "enum", label: "touchpad gestures: sideways the desktops, up the overview, down the desktop, pinch the grid",
+          options: ["on", "off"], nativeOnly: true, requires: [], unavailableOn: "labwc" },
+        { group: "INPUT", target: "kde", key: "gestureFingers", type: "enum", label: "fingers for a gesture", options: ["3", "4"], nativeOnly: true, unavailableOn: "labwc" },
         { group: "INPUT", target: "kde", key: "layouts", type: "string", label: "keyboard layouts (pl,us)" },
         { group: "INPUT", target: "kde", key: "variants", type: "string", label: "layout variants (,dvorak)" },
         { group: "INPUT", target: "kde", key: "metaKey", type: "enum", label: "Meta alone opens",

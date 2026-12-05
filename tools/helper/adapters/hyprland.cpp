@@ -190,6 +190,14 @@ Result render(const js::Value& t, const js::Value& shortcuts, const std::string&
     if (t.has("hypr.follow_mouse")) lines.push_back("    follow_mouse = " + py::str(t["hypr.follow_mouse"]));
     for (auto& [k, v] : kb) lines.push_back("    " + kbName(k) + " = " + (v.isBool() ? (v.b ? "true" : "false") : py::str(v)));
     out.push_back("input {\n" + joinStr(lines, "\n") + "\n}");
+    // touchpad gestures (ROADMAP 30): sideways the workspaces, up the overview, down the bare desktop, a pinch the grid
+    if (const keys::Gestures gest = keys::gestures(t["input.user"].isObj() ? t["input.user"] : js::Value::object()); gest.on) {
+        const std::string n = std::to_string(gest.fingers);
+        out.push_back("gesture = " + n + ", horizontal, workspace");
+        out.push_back("gesture = " + n + ", up, dispatcher, exec, " + keys::qsCommand("ui:overview", root));
+        out.push_back("gesture = " + n + ", down, dispatcher, exec, " + keys::qsCommand("ui:desktop", root));
+        out.push_back("gesture = " + n + ", pinchin, dispatcher, exec, " + keys::qsCommand("ui:grid", root));
+    }
     if (keys::metaOpensLauncher(t["input.user"].isObj() ? t["input.user"] : js::Value::object())) out.push_back("bindr = SUPER, Super_L, exec, " + keys::qsCommand("ui:launcher", root));
     out.push_back("env = SSH_AUTH_SOCK,$XDG_RUNTIME_DIR/gcr/ssh");
     const js::Value& cur = t["cursor"];
@@ -406,6 +414,14 @@ Result renderLua(const js::Value& t, const js::Value& shortcuts, const std::stri
     if (t.has("hypr.follow_mouse")) fields.push_back("follow_mouse = " + py::str(t["hypr.follow_mouse"]));
     for (auto& [k, v] : kb) fields.push_back(kbName(k) + " = " + (v.isBool() ? (v.b ? "true" : "false") : (v.isNum() && !v.real) ? py::str(v) : luaString(py::str(v))));
     out.push_back("hl.config({ input = { " + joinStr(fields, ", ") + " } })");
+    if (const keys::Gestures gest = keys::gestures(t["input.user"].isObj() ? t["input.user"] : js::Value::object()); gest.on) {
+        const std::string n = std::to_string(gest.fingers);
+        auto run = [&](const char* action) { return "function() hl.dispatch(hl.dsp.exec_cmd(" + luaString(keys::qsCommand(action, root)) + ")) end"; };
+        out.push_back("hl.gesture({ fingers = " + n + ", direction = \"horizontal\", action = \"workspace\" })");
+        out.push_back("hl.gesture({ fingers = " + n + ", direction = \"up\", action = " + run("ui:overview") + " })");
+        out.push_back("hl.gesture({ fingers = " + n + ", direction = \"down\", action = " + run("ui:desktop") + " })");
+        out.push_back("hl.gesture({ fingers = " + n + ", direction = \"pinchin\", action = " + run("ui:grid") + " })");
+    }
     if (keys::metaOpensLauncher(t["input.user"].isObj() ? t["input.user"] : js::Value::object()) && !taken(takenKeys, norm("SUPER + Super_L")))
         out.push_back("hl.bind(\"SUPER + Super_L\", hl.dsp.exec_cmd(" + luaString(keys::qsCommand("ui:launcher", root)) + "), { release = true })");
     out.push_back("hl.env(\"SSH_AUTH_SOCK\", os.getenv(\"XDG_RUNTIME_DIR\") .. \"/gcr/ssh\")");

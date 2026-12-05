@@ -33,7 +33,9 @@ static const std::vector<Field>& fields() {
         {"desktops", 0, "int", {}, 1, 12}, {"metaKey", "shell", "enum", {"shell", "none", "plasma"}, 0, 0},
         // the mouse: speed and scrolling in percent (speed -100..100 is libinput's -1..1; scrolling 100 is as the device sends it)
         {"pointerSpeed", 0, "int", {}, -100, 100}, {"mouseAccel", "flat", "enum", {"flat", "adaptive"}, 0, 0},
-        {"scrollSpeed", 100, "int", {}, 25, 400}, {"naturalScroll", "off", "enum", {"off", "on"}, 0, 0}};
+        {"scrollSpeed", 100, "int", {}, 25, 400}, {"naturalScroll", "off", "enum", {"off", "on"}, 0, 0},
+        // touchpad gestures (ROADMAP 30): a swipe sideways changes desktop, up the overview, down the bare desktop, a pinch the grid
+        {"gestures", "on", "enum", {"on", "off"}, 0, 0}, {"gestureFingers", 3, "int", {}, 3, 4}};
     return f;
 }
 static const Field* field(const std::string& k) { for (auto& f : fields()) if (f.key == k) return &f; return nullptr; }

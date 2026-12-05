@@ -98,6 +98,13 @@ Pointer pointer(const js::Value& user, const std::string& accel) {
     return p;
 }
 
+Gestures gestures(const js::Value& user) {
+    Gestures g;
+    g.on = user["gestures"].str() != "off";
+    g.fingers = number(user["gestureFingers"], 3) >= 4 ? 4 : 3;
+    return g;
+}
+
 bool metaOpensLauncher(const js::Value& user) { return user["metaKey"].str() != "none" && user["metaKey"].str() != "plasma"; }
 
 std::string decimal(double v) {

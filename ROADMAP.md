@@ -375,6 +375,12 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     on the desktop's icons (they take no keys), playing a film was not tried in a session.
 30. **Touchpad gestures.** Swipes for switching desktops, the overview and showing the desktop, pinch for the
     overview, on Hyprland, Wayfire and labwc as far as each allows; set in Settings → Keyboard and mouse.
+    Done 2026-12-05 for Wayfire and Hyprland (Settings → Keyboard and mouse → Touchpad: on or off, three or four
+    fingers): sideways the desktops (Wayfire's vswipe, Hyprland's workspace gesture), up the window overview, down
+    the bare desktop, a pinch the grid of desktops. labwc has no gestures of its own (it hands them to the
+    applications), so the setting says so there. Both compositors take the configuration without a complaint, in
+    both of Hyprland's forms (`tests/gestures_config.py`); **no gesture itself was made**: there is no touchpad in a
+    test session, so the directions and the feel wait for a real one.
 31. **The last preset: a black business laptop.** The very last preset, after everything else: the aesthetic of the
     classic black business laptops of the nineties and two-thousands (matte black, a red pointing-stick dot as the one
     accent, a blue Enter, square edges, a utilitarian sans). Its name chosen like the others (an oblique word and a

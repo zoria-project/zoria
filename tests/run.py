@@ -49,6 +49,7 @@ SESSION = [
     ("scanner-labwc", ["tests/scanner.py", "labwc"], ["labwc", "foot"], 300),
     ("dock-dodge", ["tests/dock_dodge.py"], ["wayfire", "foot", "grim"], 300),
     ("dock-dodge-hyprland", ["tests/dock_dodge.py", "hyprland"], ["Hyprland", "foot", "grim"], 300),
+    ("gestures", ["tests/gestures_config.py"], ["wayfire", "Hyprland"], 400),
     ("desk-keys", ["tests/desk_keys.py"], ["wayfire", "foot", "grim"], 300),
     ("wheel-pointer", ["tests/wheel_pointer.py"], ["wayfire", "foot"], 300),
     ("sonar-panel", ["tests/sonar_panel.py"], ["Hyprland"], 400),
