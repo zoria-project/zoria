@@ -10,6 +10,8 @@
 //   GHOST      neon       a neon city in the rain: the cat's noodle stall, a slurping robot, a koi airship
 //   SLAB       workshop   the robots' coffee break: one oils another's knee, the cat in a crate of spare parts
 //   ATTACHE    office     an office after hours: the black laptop under the lamp, the tabby on the folders at its keys
+//   BENTO      train      a train's table at dusk: the grey laptop charging, the tabby watching a bird keep pace
+//   MEMO       cubicle    a cubicle by day: the laptop docked by a beige monitor, the tabby asleep on top of it
 //
 // Everything is original; signs are made-up strokes, no words, no one else's names or characters. The centre stays free
 // for the login panel (Main.qml: 440 px wide, centred). Python's random numbers (pyrandom.hpp), rounding (half to even)
@@ -1645,6 +1647,247 @@ inline Canvas attache(bool quiet) {
     return c;
 }
 
+// ================================================================================================ BENTO: the train
+// ATTACHE in titanium grey: a later model on a train's table at dusk, its amber charging light the one accent; the land
+// going by in the windows, a seat back with its tray. The playful one: the tabby on the table watching a bird keep pace
+// with the train, a map on the screen. The quiet one: the carriage empty, the laptop asleep and charging.
+inline Canvas bento(bool quiet) {
+    const RGB bg = hx("#1f2124"), s1 = hx("#26282c"), s2 = hx("#2d3034"), s3 = hx("#34373c"), ink = hx("#e4e6e8"),
+              amber = hx("#e0a030"), red = hx("#d6261e"), blue = hx("#2f6fd6");
+    auto g = [&](double t) { return mix(bg, ink, t); };
+    PyRandom rnd(23);
+    Canvas c(bg);
+    for (int y = 0; y < SH; y++)                                  // the carriage wall: panels
+        for (int x = 0; x < SW; x++) c.p(x, y, (x % 40 == 0) ? s1 : bg);
+    // the land going by: one view across both windows
+    auto view = [&](int x, int y) -> RGB {
+        int horizon = 66;
+        RGB sky = mix(hx("#1a1d25"), hx("#3b4150"), std::min(1.0, (y - 18) / 46.0));
+        if (y > 52 && y <= horizon) sky = mix(sky, amber, (y - 52) / 14.0 * 0.35);
+        int hill = horizon - int(6 + 4 * std::sin(x * 0.045) + 3 * std::sin(x * 0.13 + 1));
+        if (y >= hill && y < horizon + 4) return hx("#24262c");
+        if (y >= horizon + 4) return y % 5 == 0 && (x + y * 7) % 11 < 6 ? hx("#26282d") : hx("#1b1d21");
+        return sky;
+    };
+    auto pane = [&](int x0, int y0, int x1, int y1) {
+        c.rect(x0 - 4, y0 - 4, x1 + 4, y1 + 4, s3);
+        c.frame(x0 - 4, y0 - 4, x1 + 4, y1 + 4, g(0.3));
+        for (int y = y0; y <= y1; y++)
+            for (int x = x0; x <= x1; x++) {
+                bool corner = (x - x0 < 2 || x1 - x < 2) && (y - y0 < 2 || y1 - y < 2) && !((x - x0 == 1 || x1 - x == 1) && (y - y0 == 1 || y1 - y == 1));
+                c.p(x, y, corner ? s3 : view(x, y));
+            }
+        c.p(x0 + 1, y0 + 1, s3); c.p(x1 - 1, y0 + 1, s3); c.p(x0 + 1, y1 - 1, s3); c.p(x1 - 1, y1 - 1, s3);
+    };
+    pane(12, 18, 116, 92);
+    pane(204, 18, 308, 92);
+    c.disc(64, 66, 4, mix(amber, ink, 0.3));                       // the sun going down behind the hills
+    for (int x = 58; x <= 70; x++) for (int y = 64; y <= 71; y++) if (y >= 66 - int(6 + 4 * std::sin(x * 0.045) + 3 * std::sin(x * 0.13 + 1))) c.p(x, y, view(x, y));
+    for (int n = 0; n < 9; n++) {                                  // a far town's lights
+        int x = int(rnd.randrange(20, 110)), y = int(rnd.randrange(60, 66));
+        if (view(x, y) == hx("#24262c")) c.p(x, y, mix(amber, bg, 0.3));
+    }
+    for (int px : {238, 292}) c.rect(px, 44, px, 92, hx("#141619"));  // telegraph poles and the wire between
+    for (int px : {238, 292}) c.rect(px - 3, 47, px + 3, 47, hx("#141619"));
+    steps({{238, 48}, {252, 53}, {265, 55}, {278, 53}, {292, 48}}, [&](int x, int y) { c.p(x, y, hx("#141619")); });
+    for (int n = 0; n < 10; n++) {                                 // the speed in the near field
+        int x = int(rnd.randrange(14, 300)), y = int(rnd.randrange(74, 92)), w = int(rnd.randrange(6, 18));
+        for (int k = 0; k < w; k++) if ((x + k < 116 && x + k > 12) || (x + k > 204 && x + k < 308)) c.p(x + k, y, hx("#2a2c31"));
+    }
+    // the luggage rack, a case on it
+    c.rect(0, 8, SW - 1, 9, s3); c.rect(0, 12, SW - 1, 12, g(0.25));
+    for (int x = 20; x < SW; x += 60) c.rect(x, 8, x + 1, 13, g(0.3));
+    c.rect(30, 0, 72, 7, s2); c.frame(30, -1, 72, 7, g(0.3)); c.rect(46, 4, 56, 4, g(0.4));
+    // under the windows: the heater grille, the floor
+    c.rect(0, 100, SW - 1, 101, s2);
+    for (int x = 4; x < SW; x += 3) c.rect(x, 104, x, 108, s1);
+    c.rect(0, 160, SW - 1, SH - 1, hx("#18191c"));
+    for (int y = 162; y < SH; y += 4) for (int x = (y / 4) % 2 * 4; x < SW; x += 8) c.p(x, y, s1);
+    // the seat back in front, on the left: its headrest cover and its tray
+    c.rect(20, 104, 104, 179, s2); c.frame(20, 104, 104, 179, g(0.25));
+    c.rect(22, 104, 102, 105, g(0.32));
+    c.rect(32, 106, 92, 118, mix(ink, bg, 0.2)); c.frame(32, 106, 92, 118, g(0.5));
+    c.rect(34, 130, 90, 150, s3); c.frame(34, 130, 90, 150, g(0.35));
+    c.rect(58, 127, 66, 129, g(0.45));                             // the tray's latch
+    c.rect(40, 160, 84, 179, s1); c.frame(40, 160, 84, 179, g(0.2));   // the pocket, a folded timetable in it
+    c.rect(50, 156, 66, 160, g(0.7)); c.rect(52, 158, 62, 158, g(0.45));
+    // the table on the right, the seat beyond it
+    c.rect(296, 54, 319, 179, s2); c.frame(296, 54, 320, 179, g(0.25));
+    c.rect(298, 54, 319, 64, mix(ink, bg, 0.2));
+    int dtop = 112, dfront = 124;
+    c.rect(188, dtop, 319, dfront - 1, s3);
+    c.rect(188, dtop, 319, dtop, g(0.34));
+    c.rect(188, dfront, 319, dfront + 3, s1);
+    c.rect(188, dfront, 319, dfront, g(0.3));
+    c.rect(248, dfront + 4, 256, 159, s1); c.rect(248, dfront + 4, 248, 159, g(0.2));
+    c.rect(240, 158, 264, 160, s1);
+    // the laptop: magnesium grey
+    RGB lid = hx("#5a5e64"), deck = hx("#4c4f55"), key = hx("#2c2e32");
+    int lx0 = 224, lx1 = 276, ly0 = 78, ly1 = 111;
+    c.rect(lx0, ly0, lx1, ly1, lid);
+    c.rect(lx0, ly0, lx1, ly0, hx("#7a7e84")); c.rect(lx0, ly0, lx0, ly1, hx("#6c7076")); c.rect(lx1, ly0, lx1, ly1, hx("#3e4146"));
+    int sx0 = 228, sx1 = 272, sy0 = 82, sy1 = 107;
+    RGB screen = quiet ? hx("#15171a") : hx("#2a3038");
+    c.rect(sx0, sy0, sx1, sy1, screen);
+    c.frame(sx0 - 1, sy0 - 1, sx1 + 1, sy1 + 1, hx("#2a2c30"));
+    if (quiet) {
+        for (int n = 0; n < 12; n++) c.blend(sx0 + 4 + n, sy0 + 2 + n * 2, ink, 0.05);
+    } else {                                                       // a map: land, a river, the line and where we are
+        for (int y = sy0; y <= sy1; y++)
+            for (int x = sx0; x <= sx1; x++)
+                if (std::sin(x * 0.3) + std::cos(y * 0.4 + x * 0.1) > 0.8) c.p(x, y, hx("#333a43"));
+        steps({{sx0, sy1 - 4}, {sx0 + 12, sy1 - 8}, {sx0 + 20, sy0 + 10}, {sx1, sy0 + 6}}, [&](int x, int y) { c.p(x, y, mix(screen, blue, 0.7)); });
+        int n = 0;
+        steps({{sx0 + 3, sy0 + 4}, {sx0 + 16, sy0 + 14}, {sx0 + 30, sy0 + 16}, {sx1 - 3, sy1 - 4}}, [&](int x, int y) {
+            if (n++ % 3 != 2) c.p(x, y, mix(screen, ink, 0.75));
+        });
+        c.disc(sx0 + 22, sy0 + 15, 1, blue); c.p(sx0 + 22, sy0 + 15, ink);
+        c.glow(sx0, sy0, sx1, sy1, ink, 3, 0.05);
+    }
+    c.rect(lx0, ly1 + 1, lx1, ly1 + 1, hx("#2a2c30"));
+    for (int y = 113; y <= 121; y++) {
+        double t = (y - 113) / 8.0;
+        int xl = pyround(lx0 - 6 * t), xr = pyround(lx1 + 6 * t);
+        c.rect(xl, y, xr, y, deck);
+        c.p(xl, y, hx("#6c7076")); c.p(xr, y, hx("#3e4146"));
+        if (y == 114 || y == 116 || y == 118)
+            for (int x = xl + 3; x <= xr - 3; x++) if ((x - xl) % 3 != 2) c.p(x, y, key);
+        if (y == 120) c.rect(240, y, 260, y, key);
+    }
+    c.rect(219, 122, 281, 123, hx("#3a3d42")); c.rect(219, 122, 281, 122, hx("#62666c"));
+    c.rect(lx1 - 1, 114, lx1 + 1, 116, blue); c.rect(lx1 - 3, 114, lx1 - 2, 114, blue);
+    c.p(250, 117, red);
+    c.p(278, 122, amber); c.glow(278, 122, 278, 122, amber, 2, 0.35);   // charging
+    steps({{282, 118}, {290, 119}, {300, 121}, {306, 124}, {308, 130}}, [&](int x, int y) { c.p(x, y, hx("#141619")); });
+    // a paper cup, the ticket
+    c.rect(286, 102, 292, 111, g(0.85)); c.rect(286, 105, 292, 108, s3); c.rect(285, 101, 293, 101, g(0.6));
+    c.rect(198, 117, 212, 120, g(0.8)); c.rect(200, 118, 206, 118, g(0.45)); c.rect(208, 119, 210, 119, amber);
+    if (quiet) return c;
+    // the playful one: the tabby on the table at the window, a bird keeping pace outside, steam off the cup
+    for (int n = 0; n < 7; n++) c.p(289 + pyround(std::sin(n * 0.9)), 99 - n, g(n % 2 ? 0.35 : 0.45));
+    RGB fur = g(0.5), stripe = g(0.32), white = g(0.9);
+    c.sprite(196, 92, {".G........G.", ".GG......GG.", ".GGGGGGGGGG.", "GGGGSSGGGGGG", "GGGGGGGGGGGG", ".GGGGGGGGGG.", "..GGGGGGGG..",
+                       ".GGGSSSSGGG.", "GGGGGGGGGGGG", "GGGSSSSSSGGG", "GGGGGGGGGGGG", "GGGSSSSSSGGG", "GGGGGGGGGGGG", ".GGGGGGGGGG.",
+                       "..WW....WW.."},
+             {{'G', fur}, {'S', stripe}, {'W', white}});
+    steps({{207, 104}, {212, 103}, {215, 99}, {214, 96}}, [&](int x, int y) { c.p(x, y, fur); c.p(x + 1, y, stripe); });
+    c.sprite(218, 34, {"#.....#", ".#...#.", "..#.#..", "...#..."}, {{'#', hx("#121317")}});   // the bird, wings up
+    c.sprite(230, 40, {"#...#", ".#.#.", "..#.."}, {{'#', hx("#121317")}});
+    return c;
+}
+
+// ================================================================================================ MEMO: the cubicle
+// ATTACHE in office putty, by day: the laptop in its putty docking station beside a big beige monitor, a putty keyboard,
+// a desk phone and a pinboard of papers; the green power lights the one accent. The playful one: the tabby asleep on the
+// warm monitor, a paper aeroplane over the partition. The quiet one: lunch time, no one there.
+inline Canvas memo(bool quiet) {
+    const RGB bg = hx("#d9d4c6"), s1 = hx("#e6e1d4"), s2 = hx("#f2eee3"), ink = hx("#1c1c1a"), green = hx("#1f7a45"),
+              red = hx("#d6261e"), blue = hx("#2f6fd6");
+    auto g = [&](double t) { return mix(bg, ink, t); };
+    PyRandom rnd(5);
+    Canvas c(bg);
+    // the ceiling: tiles and two lights
+    c.rect(0, 0, SW - 1, 18, s1);
+    for (int x = 0; x < SW; x += 32) c.rect(x, 0, x, 18, g(0.12));
+    c.rect(0, 9, SW - 1, 9, g(0.12)); c.rect(0, 18, SW - 1, 18, g(0.2));
+    for (int lx : {40, 232}) { c.rect(lx, 2, lx + 46, 7, WHITE); c.frame(lx, 2, lx + 46, 7, g(0.2)); c.glow(lx, 2, lx + 46, 7, WHITE, 3, 0.25); }
+    // the far wall: windows with the day in them, the tops of other cubicles
+    for (int wx : {12, 96, 208}) {
+        c.rect(wx, 24, wx + 60, 50, mix(s2, blue, 0.18)); c.frame(wx - 1, 23, wx + 61, 51, g(0.3));
+        c.rect(wx + 30, 24, wx + 30, 50, g(0.3));
+        for (int n = 0; n < 3; n++) c.rect(wx + 4 + n * 18, 44 - n * 4, wx + 14 + n * 18, 50, mix(s2, blue, 0.3));   // the town
+    }
+    c.rect(0, 50, SW - 1, 55, mix(bg, ink, 0.18));
+    for (int x = 0; x < SW; x += 50) c.rect(x, 50, x + 1, 55, g(0.3));
+    // the partition: fabric, its trim
+    for (int y = 56; y < 128; y++)
+        for (int x = 0; x < SW; x++) c.p(x, y, BAYER[y % 4][x % 4] < 3 ? mix(bg, ink, 0.17) : mix(bg, ink, 0.13));
+    c.rect(0, 56, SW - 1, 58, s2); c.rect(0, 58, SW - 1, 58, g(0.3));
+    // the pinboard on the left: a calendar, notes, a chart, a photograph of a cat
+    auto pin = [&](int x, int y) { c.p(x, y, green); };
+    c.rect(14, 64, 50, 98, s2); c.frame(14, 64, 50, 98, g(0.3)); c.rect(14, 64, 50, 70, g(0.55));
+    for (int y = 73; y < 97; y += 5) for (int x = 16; x < 49; x += 5) c.frame(x, y, x + 4, y + 4, g(0.2));
+    c.frame(31, 78, 35, 82, red); pin(32, 66);
+    c.rect(58, 66, 74, 80, hx("#efe3a2")); c.rect(60, 70, 70, 70, g(0.4)); c.rect(60, 73, 68, 73, g(0.4)); pin(66, 67);
+    c.rect(80, 64, 108, 86, s2); c.frame(80, 64, 108, 86, g(0.3)); pin(94, 65);
+    for (int n = 0; n < 5; n++) c.rect(84 + n * 5, 82 - (n + 1) * 3, 86 + n * 5, 82, n == 4 ? green : g(0.5));
+    c.rect(60, 86, 76, 100, s2); c.frame(60, 86, 76, 100, g(0.3)); c.rect(62, 88, 74, 96, g(0.2)); pin(68, 87);
+    c.sprite(64, 90, {"#...#", "#####", "#.#.#", "#####"}, {{'#', s2}});
+    // the desk across the cubicle
+    int dtop = 112, dfront = 126;
+    c.rect(0, dtop, SW - 1, dfront - 1, s1);
+    c.rect(0, dtop, SW - 1, dtop, s2);
+    c.rect(0, dfront, SW - 1, dfront + 3, g(0.12)); c.rect(0, dfront, SW - 1, dfront, g(0.3));
+    c.rect(0, dfront + 4, SW - 1, SH - 1, mix(bg, hx("#7d8290"), 0.45));           // the carpet, in the desk's shadow
+    for (int y = dfront + 6; y < SH; y += 3) for (int x = (y % 2) * 2; x < SW; x += 4) c.p(x, y, mix(bg, hx("#7d8290"), 0.55));
+    c.rect(10, dfront + 4, 56, SH - 1, s1); c.frame(10, dfront + 4, 56, SH - 1, g(0.3));   // a pedestal of drawers
+    for (int y : {148, 166}) c.rect(11, y, 55, y, g(0.3));
+    for (int y : {138, 157, 173}) c.rect(28, y, 38, y, g(0.45));
+    // the desk phone, an in-tray
+    c.rect(24, 103, 52, 117, s2); c.frame(24, 103, 52, 117, g(0.35));
+    c.rect(26, 100, 36, 104, s1); c.frame(26, 100, 36, 104, g(0.35));              // the handset
+    for (int y = 107; y < 116; y += 3) for (int x = 40; x < 50; x += 3) c.rect(x, y, x + 1, y + 1, g(0.4));
+    steps({{26, 104}, {22, 110}, {24, 118}, {20, 122}}, [&](int x, int y) { c.p(x, y, g(0.45)); });
+    c.rect(66, 108, 100, 117, g(0.3)); c.rect(67, 108, 99, 116, s1);
+    for (int n = 0; n < 4; n++) c.rect(68 + n, 106 - n, 97 - n, 106 - n, n % 2 ? s2 : WHITE);
+    // the docking station, the laptop in it (black, the red dot, the blue key), the green light
+    c.rect(200, 110, 258, 119, s2); c.frame(200, 110, 258, 119, g(0.35)); c.rect(201, 117, 257, 118, s1);
+    c.p(254, 115, green); c.glow(254, 115, 254, 115, green, 2, 0.3);
+    RGB matte = hx("#121213"), deck = hx("#1a1a1b"), key = hx("#303034");
+    int lx0 = 206, lx1 = 252, ly0 = 76, ly1 = 106;
+    c.rect(lx0, ly0, lx1, ly1, matte);
+    c.rect(lx0, ly0, lx1, ly0, hx("#3a3a3c")); c.rect(lx0, ly0, lx0, ly1, hx("#2a2a2c"));
+    c.rect(210, 80, 248, 103, hx("#cfd6d0"));                        // a letter being written
+    c.rect(210, 80, 248, 82, mix(hx("#cfd6d0"), blue, 0.5));
+    for (int y = 86; y < 102; y += 3) c.rect(213, y, 213 + int(rnd.randrange(18, 33)), y, g(0.6));
+    c.rect(lx0, ly1 + 1, lx1, ly1 + 1, ink);
+    for (int y = 107; y <= 112; y++) {
+        int xl = lx0 - (y - 107), xr = lx1 + (y - 107);
+        c.rect(xl, y, xr, y, deck);
+        if (y == 108 || y == 110) for (int x = xl + 3; x <= xr - 3; x++) if ((x - xl) % 3 != 2) c.p(x, y, key);
+    }
+    c.p(229, 109, red); c.rect(lx1 - 1, 108, lx1 + 1, 109, blue);
+    // the big beige monitor on the right
+    int mx0 = 262, mx1 = 316, my0 = 62, my1 = 108;
+    c.rect(276, my1 + 1, 302, dtop + 2, s1); c.frame(276, my1 + 1, 302, dtop + 2, g(0.35));
+    c.rect(mx0, my0, mx1, my1, s1); c.frame(mx0, my0, mx1, my1, g(0.4));
+    c.rect(mx0 + 1, my0 + 1, mx1 - 1, my0 + 1, s2); c.rect(mx0 + 1, my1 - 1, mx1 - 1, my1 - 1, g(0.18));
+    int cx0 = 268, cx1 = 310, cy0 = 68, cy1 = 99;
+    c.rect(cx0, cy0, cx1, cy1, hx("#3b4440"));
+    c.p(cx0, cy0, s1); c.p(cx1, cy0, s1); c.p(cx0, cy1, s1); c.p(cx1, cy1, s1);
+    c.rect(cx0 + 2, cy0 + 2, cx1 - 2, cy1 - 2, hx("#e8ece6"));       // a spreadsheet, a total in green
+    for (int y = cy0 + 5; y < cy1 - 2; y += 4) c.rect(cx0 + 2, y, cx1 - 2, y, hx("#c8cec8"));
+    for (int x = cx0 + 12; x < cx1 - 2; x += 10) c.rect(x, cy0 + 2, x, cy1 - 2, hx("#c8cec8"));
+    for (int y = cy0 + 7; y < cy1 - 4; y += 4) for (int x = cx0 + 4; x < cx1 - 4; x += 10) c.rect(x, y, x + int(rnd.randrange(2, 7)), y, g(0.55));
+    c.rect(cx1 - 18, cy1 - 5, cx1 - 6, cy1 - 5, green);
+    c.p(mx1 - 6, my1 - 4, green); c.rect(mx1 - 14, my1 - 4, mx1 - 10, my1 - 4, g(0.35));
+    c.rect(mx0 + 4, my1 - 4, mx0 + 14, my1 - 4, g(0.25));          // a blank badge where a name would be: none
+    c.rect(mx0 + 40, my0 + 2, mx0 + 50, my0 + 8, hx("#efe3a2"));    // a note stuck to it
+    // the keyboard, the mouse, a mug
+    c.rect(204, 121, 262, 125, s2); c.frame(204, 120, 262, 125, g(0.35));
+    for (int y = 121; y <= 124; y += 2) for (int x = 206; x < 261; x += 3) c.rect(x, y, x + 1, y, g(0.22));
+    c.rect(270, 119, 275, 124, s2); c.frame(270, 119, 275, 124, g(0.35)); c.rect(272, 119, 272, 121, g(0.35));
+    steps({{272, 119}, {274, 114}, {280, 112}}, [&](int x, int y) { c.p(x, y, g(0.4)); });
+    c.rect(300, 114, 306, 123, WHITE); c.frame(300, 114, 306, 123, g(0.35)); c.frame(307, 116, 308, 120, g(0.35));
+    c.rect(301, 114, 305, 114, hx("#5a3c28"));
+    if (quiet) {                                                  // lunch: the laptop's screen gone to its saver
+        c.rect(210, 80, 248, 103, hx("#141618"));
+        c.sprite(224, 88, {".#.", "###", ".#."}, {{'#', green}});
+        return c;
+    }
+    // the playful one: the tabby asleep on the warm monitor, a paper aeroplane over the partition, steam
+    RGB fur = mix(bg, ink, 0.45), stripe = mix(bg, ink, 0.65), white = s2;
+    c.sprite(276, 54, {"..G.G..............", "..GGG..........SS..", ".GGGGGGSGGSGGSGGGG.", "GG-GGGGGGGGGGGGGGGG", "GWWGGGSGGSGGSGGGGGG",
+                       "GWWWGGGGGGGGGGGGGGG", ".WW.GGGGGGGGGGGGGTT", "...........WW...TTT"},
+             {{'G', fur}, {'S', stripe}, {'W', white}, {'-', ink}, {'T', fur}});
+    steps({{294, 61}, {297, 64}, {297, 70}}, [&](int x, int y) { c.p(x, y, fur); c.p(x + 1, y, stripe); });   // its tail down the front
+    c.sprite(146, 34, {"###.....", ".######.", "..######", ".####...", "##......"}, {{'#', WHITE}});
+    c.sprite(146, 34, {"###.....", "........", "........", ".####...", "##......"}, {{'#', g(0.4)}});
+    for (int n = 0; n < 6; n++) c.p(140 - n * 4, 37 + n * n / 3, g(0.35));
+    for (int n = 0; n < 6; n++) c.p(303 + pyround(std::sin(n)), 111 - n, g(0.3));
+    return c;
+}
+
 inline Colours colours(const std::string& bg, const std::string& fg, const std::string& ac, const std::string& cr) { return {hx(bg), hx(fg), hx(ac), hx(cr)}; }
 inline RidgePalette ridgePalette(const std::string& top, const std::string& low, const std::string& far, const std::string& near,
                                  const std::string& ink, const std::string& accent, const std::string& sun, bool night) {
@@ -1688,6 +1931,8 @@ inline std::vector<std::pair<std::string, std::function<pil::Image()>>> all() {
     add("oxide-workshop", [](bool q) { return workshop(colours("#111112", "#dcdcdf", "#e5483f", "#ffb020"), q); });
     add("brass-workshop", [](bool q) { return workshop(colours("#26241f", "#efe7cc", "#4fb8ac", "#ff5c5c"), q); });
     add("attache-office", [](bool q) { return attache(q); });
+    add("bento-train", [](bool q) { return bento(q); });
+    add("memo-cubicle", [](bool q) { return memo(q); });
     return out;
 }
 

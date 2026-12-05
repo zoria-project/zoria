@@ -37,6 +37,8 @@ for the login panel. Signs are made-up strokes: no words, no one else's names or
 | `neon` | GHOST, ABYSSAL, TUNGSTEN | A neon city in the rain: the cat's noodle stall, a robot slurping at the counter, someone under a lit umbrella, a drone with a take-away, a koi airship. | The stall, the signs and the rain. |
 | `workshop` | SLAB WORKSPACE, OXIDE, BRASS | The robots' coffee break: one oils another's knee, a third waits at the machine, a small one charges on the bench, the cat in a crate of spare parts. | A mug left under the spout. |
 | `office` | ATTACHE | An office after hours: the matte black laptop open under the desk lamp, red pointing stick and blue Enter key, the tabby on the folders with a paw on the keys and its chart going up, steam off the mug, paper that missed the basket; the blinds and the city at night, the clock at a minute to twelve. | The same office with the screen asleep. |
+| `train` | BENTO | A train's table at dusk: the titanium grey laptop charging (its amber light), a map on its screen, the tabby on the table watching a bird keep pace in the window, steam off a paper cup; the land going by, a seat back with its tray. | The carriage empty, the laptop asleep and charging. |
+| `cubicle` | MEMO | A cubicle by day: the laptop in its putty docking station beside a big beige monitor, a putty keyboard, a desk phone, a pinboard of papers; the tabby asleep on top of the warm monitor, a paper aeroplane over the partition. | Lunch time: no one there, the laptop's screen gone to its saver. |
 
 ## Which picture goes where
 

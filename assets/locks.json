@@ -442,6 +442,40 @@
         "edge": "#6A6A70",
         "text": "#DCDCD6"
       }
+    },
+    "bento": {
+      "background": null,
+      "greeter": "bento-train.png",
+      "blur": 0,
+      "brightness": 1.0,
+      "clock_font": [
+        "Liberation Sans",
+        "DejaVu Sans"
+      ],
+      "frame": null,
+      "requester": {
+        "field": "#17181B",
+        "slab": "#2D3034",
+        "edge": "#7A7E84",
+        "text": "#E4E6E8"
+      }
+    },
+    "memo": {
+      "background": null,
+      "greeter": "memo-cubicle.png",
+      "blur": 0,
+      "brightness": 1.0,
+      "clock_font": [
+        "Liberation Sans",
+        "DejaVu Sans"
+      ],
+      "frame": null,
+      "requester": {
+        "field": "#C9C3B3",
+        "slab": "#F2EEE3",
+        "edge": "#8A8578",
+        "text": "#1C1C1A"
+      }
     }
   }
 }
