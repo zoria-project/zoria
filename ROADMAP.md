@@ -141,6 +141,8 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     - [ ] A coding agent mode.
     - [ ] A desktop agent mode (first of the two).
     - [ ] Finding the models available by itself and starting them.
+    - [ ] Local models only, by design (PRESETS D45): hosted models (GPT, Claude, …) only after the user overrides
+      it through three confirmations, the user's own texts; where each request goes always shown.
     - [ ] Wider integration with the system (the user's picks, 2026-12-05), always within the permissions above, and
       **every AI function can be switched off** on its own (Settings → NOX, one switch each; off, nothing of it shows
       and nothing is sent to a model):
