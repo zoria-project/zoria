@@ -19,16 +19,21 @@ mkdir -p "$objs" 2>/dev/null || objs=$(mktemp -d "${TMPDIR:-/tmp}/revish-helper.
 cxx=${CXX:-c++}
 flags="-std=c++17 -Os -Wall -Wextra -Wno-unused-parameter ${CXXFLAGS:-}"
 newest_header=$(ls -t "$src"/*.hpp "$src"/*/*.hpp 2>/dev/null | head -n 1)
-list=""
+# REVISH_BUILD_PROGRESS=1 (install.sh): say which file is being compiled, and how far it is, on stderr
+total=0; for c in "$src"/*.cpp "$src"/*/*.cpp; do [ -f "$c" ] && total=$((total + 1)); done
+list=""; n=0
 for c in "$src"/*.cpp "$src"/*/*.cpp; do
     [ -f "$c" ] || continue
+    n=$((n + 1))
     o="$objs/$(basename "$(dirname "$c")")-$(basename "$c" .cpp).o"
     if [ ! -f "$o" ] || [ "$c" -nt "$o" ] || [ "$newest_header" -nt "$o" ]; then
+        [ -z "${REVISH_BUILD_PROGRESS:-}" ] || printf '  [%2d/%d] %s\n' "$n" "$total" "${c#"$src"/}" >&2
         # shellcheck disable=SC2086
         "$cxx" $flags -c "$c" -o "$o"
     fi
     list="$list $o"
 done
+[ -z "${REVISH_BUILD_PROGRESS:-}" ] || printf '  [link ] revish-helper\n' >&2
 # shellcheck disable=SC2086
 "$cxx" $list -pthread ${LDFLAGS:-} -o "$out/revish-helper.tmp"
 mv -f "$out/revish-helper.tmp" "$out/revish-helper"

@@ -693,6 +693,7 @@ static const char* HELP =
     "  --sddm           also stage the SDDM login screen and list its root commands\n"
     "  --greeter        also stage the ReviSH greeter for greetd and print its root commands\n"
     "  --system         run the root commands with sudo\n"
+    "  --no-packages    leave the packages alone (install.sh asked about them itself); the login entries are still set up\n"
     "  --uninstall      remove the ReviSH parts from your compositor configuration\n"
     "  --deps-json      print every dependency and whether it is installed, as JSON\n"
     "\nFor install.sh's own questions (it reads these; you need not):\n"
@@ -702,7 +703,7 @@ static const char* HELP =
 
 namespace installer {
 int main(const std::vector<std::string>& args) {
-    bool check = false, noStock = false, labwc = false, sddm = false, greeter = false, system = false, uninst = false, depsJson = false;
+    bool check = false, noStock = false, labwc = false, sddm = false, greeter = false, system = false, uninst = false, depsJson = false, noPackages = false;
     std::string preset;
     for (size_t i = 0; i < args.size(); i++) {
         const std::string& a = args[i];
@@ -713,6 +714,7 @@ int main(const std::vector<std::string>& args) {
         else if (a == "--sddm") sddm = true;
         else if (a == "--greeter") greeter = true;
         else if (a == "--system") system = true;
+        else if (a == "--no-packages") noPackages = true;
         else if (a == "--uninstall") uninst = true;
         else if (a == "--deps-json") depsJson = true;
         else if (a == "--deps-tsv") {
@@ -778,7 +780,7 @@ int main(const std::vector<std::string>& args) {
         say();
         installUser(preset, r.comps, !noStock, !chosen.empty());
         if (labwc) installLabwc(preset, !chosen.empty());
-        auto [cmds, unknown] = rootCommands({}, r.missing, r.comps);
+        auto [cmds, unknown] = rootCommands({}, noPackages ? std::vector<std::string>{} : r.missing, r.comps);
         if (sddm) for (auto& c : sddmCommands(preset)) cmds.push_back(c);
         if (greeter) {                    // the greeter's steps are printed by its own script (switching the login manager is yours)
             say();
@@ -789,11 +791,12 @@ int main(const std::vector<std::string>& args) {
         }
         say();
         say("== needs root");
+        bool failedRoot = false;
         if (system) {
             for (auto& c : cmds) {
                 say("  running: " + shellJoin(c));
                 std::string cmd = shellJoin(c);
-                if (::system(cmd.c_str()) != 0) say("  that command failed; the rest of the installation is unaffected");
+                if (::system(cmd.c_str()) != 0) { say("  that command failed: " + cmd); failedRoot = true; }
             }
         } else {
             for (auto& c : cmds) say("  " + shellJoin(c));
@@ -814,6 +817,7 @@ int main(const std::vector<std::string>& args) {
         say("  After logging in, a report of what runs and what is missing:  sh " + g_root + "/scripts/selfcheck.sh");
         say("  Window title bars on Hyprland (optional):  sh " + g_root + "/scripts/build-hyprland-plugins.sh");
         say("  Take it out again:  ./install.sh --uninstall");
+        if (failedRoot) { say(); say("A step that needs root did not finish (above): the login-screen entries may be missing. Run install.sh again."); return 1; }
         return 0;
     } catch (const std::exception& e) {
         fprintf(stderr, "install.sh: %s\n", e.what());

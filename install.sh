@@ -15,47 +15,66 @@
 #   4. what ReviSH's own features use and is missing here
 #   5. the author's other programs, as they are on GitHub today (github.com/Re-V0: asked when you get there)
 # Then it shows one plan: the packages, the downloads, the setup. Nothing is installed before you say yes to it. The
-# commands that need root are run with sudo only if you say so; otherwise they are printed for you to run.
+# commands that need root are run with sudo only if you say so; otherwise they are printed for you to run. When a
+# package transaction fails the installer stops there: the setup is not run on half an installation.
+#
+# Inside, every list (what was picked, the packages, the files) is one entry a line, never words glued together, and a
+# command is run from its separate words: a name can not run into its neighbour.
 #
 # The setup itself is part of ReviSH's own program (tools/helper, C++): a checkout builds it first (c++ and nothing else).
 set -u
 here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 helper="$here/bin/revish-helper"
-if [ ! -x "$helper" ] || [ -w "$here" ]; then
-    command -v c++ >/dev/null 2>&1 || [ -x "$helper" ] || { echo "a C++ compiler is required to build ReviSH (sudo pacman -S --needed gcc)" >&2; exit 1; }
-    sh "$here/scripts/build-helper.sh" --if-stale >&2 || { [ -x "$helper" ] || exit 1; }
-fi
-
-# ---- the old one-shot forms go straight to the setup, as before
-plan_only=""; yes=""; pass=""; preset=""
-for a in "$@"; do
-    case "$a" in
-        --plan) plan_only=1 ;;
-        --yes|-y) yes=1 ;;
-        --check|--uninstall|--deps-json|--deps-tsv|--github-repos|--github-packages|-h|--help) exec "$helper" install "$@" ;;
-        --preset=*) preset=${a#--preset=} ;;
-        *) pass="$pass $a" ;;
-    esac
-done
-# `--preset NAME` (two words) is taken out of what is passed on: the answer below decides
-prev=""; rest=""
-for a in $pass; do
-    if [ "$prev" = "--preset" ]; then preset=$a; prev=""; continue; fi
-    [ "$a" = "--preset" ] && { prev=$a; continue; }
-    rest="$rest $a"; prev=""
-done
-pass=$rest
-# No one to ask (a script, a pipe) and no questions wanted: the setup alone, exactly as before the questions existed
-if [ ! -t 0 ] && [ -z "$yes" ] && [ -z "$plan_only" ] && [ -z "${REVISH_INSTALL_ANSWERS:-}" ]; then
-    # shellcheck disable=SC2086
-    exec "$helper" install ${preset:+--preset "$preset"} $pass
-fi
+nl='
+'
+tab=$(printf '\t')
 
 # ---- how it looks
 if [ -t 1 ] && [ -z "${NO_COLOR:-}" ]; then B=$(printf '\033[1m'); D=$(printf '\033[2m'); G=$(printf '\033[32m'); Y=$(printf '\033[33m'); R=$(printf '\033[31m'); N=$(printf '\033[0m')
 else B=""; D=""; G=""; Y=""; R=""; N=""; fi
 say() { printf '%s\n' "$*"; }
 title() { printf '\n%s%s%s\n' "$B" "$1" "$N"; [ -n "${2:-}" ] && printf '%s%s%s\n' "$D" "$2" "$N"; return 0; }
+
+# ---- ReviSH's own program, built here when it is missing or older than its source; what it compiles is shown
+if [ ! -x "$helper" ] || [ -w "$here" ]; then
+    command -v c++ >/dev/null 2>&1 || [ -x "$helper" ] || { echo "a C++ compiler is required to build ReviSH (sudo pacman -S --needed gcc)" >&2; exit 1; }
+    stale=""
+    [ -x "$helper" ] || stale=1
+    [ -n "$stale" ] || [ -n "$(find "$here/tools/helper" -newer "$helper" \( -name '*.cpp' -o -name '*.hpp' \) 2>/dev/null | sed -n 1p)" ] && stale=1
+    if [ -n "$stale" ]; then
+        say "${B}Building ReviSH's own program${N} ${D}(tools/helper; the first time takes about a minute)${N}" >&2
+        REVISH_BUILD_PROGRESS=1 sh "$here/scripts/build-helper.sh" --if-stale >&2 || { [ -x "$helper" ] || { say "${R}it did not build: see the compiler's words above${N}" >&2; exit 1; }; }
+        say "${G}built${N}" >&2
+    fi
+fi
+
+# ---- the old one-shot forms go straight to the setup, as before
+plan_only=""; yes=""; preset=""; pass=""; want_next=""
+for a in "$@"; do
+    if [ -n "$want_next" ]; then preset=$a; want_next=""; continue; fi
+    case "$a" in
+        --plan) plan_only=1 ;;
+        --yes|-y) yes=1 ;;
+        --check|--uninstall|--deps-json|--deps-tsv|--github-repos|--github-packages|-h|--help) exec "$helper" install "$@" ;;
+        --preset=*) preset=${a#--preset=} ;;
+        --preset) want_next=1 ;;
+        *) pass="$pass$a$nl" ;;                              # one option a line: passed on as they came
+    esac
+done
+# run the setup with what was passed on, each option its own word:  setup [MORE...]
+setup() {
+    set -- "$@"
+    old_ifs=$IFS; IFS=$nl
+    # shellcheck disable=SC2086
+    set -- "$@" $pass
+    IFS=$old_ifs
+    exec "$helper" install "$@"
+}
+# No one to ask (a script, a pipe) and no questions wanted: the setup alone, exactly as before the questions existed
+if [ ! -t 0 ] && [ -z "$yes" ] && [ -z "$plan_only" ] && [ -z "${REVISH_INSTALL_ANSWERS:-}" ]; then
+    if [ -n "$preset" ]; then setup --preset "$preset"; else setup; fi
+fi
+
 # an answer: from the keyboard, or the next line of REVISH_INSTALL_ANSWERS (a file: tests, unattended installs)
 answers=${REVISH_INSTALL_ANSWERS:-}
 [ -n "$answers" ] && exec 3<"$answers"
@@ -71,127 +90,176 @@ have() {            # is this package on the computer
 }
 command -v pacman >/dev/null 2>&1 || [ -n "${REVISH_INSTALL_INSTALLED+x}" ] || {
     say "${Y}This installer proposes packages by their Arch names (pacman). On another system it only sets ReviSH up:${N}"
-    exec "$helper" install ${preset:+--preset "$preset"} $pass
+    if [ -n "$preset" ]; then setup --preset "$preset"; else setup; fi
 }
 
-# choose NAME... : numbers picked from a list -> $picked (the names); "a" all, Enter none
+# ---- lists: one entry a line
+count() { printf '%s' "$1" | grep -c . ; }                       # how many entries
+nth() { printf '%s\n' "$1" | sed -n "${2}p"; }                   # entry number N
+# choose OPTIONS -> $picked: the entries whose numbers were typed (one a line; an entry may be several packages).
+# The hint names the real range; a number outside it is said to be so and the question is asked again.
 choose() {
-    ask "${D}numbers (1 3), a = all, Enter = none:${N}"
+    opts=$1; total=$(count "$opts")
     picked=""
-    [ "$reply" = a ] || [ "$reply" = A ] && { picked="$*"; return; }
-    for n in $reply; do
-        case "$n" in *[!0-9]*|"") continue ;; esac
-        i=0
-        for name in "$@"; do i=$((i + 1)); [ "$i" = "$n" ] && picked="$picked $name"; done
+    [ "$total" -gt 0 ] || return 0
+    while :; do
+        if [ "$total" = 1 ]; then ask "${D}1 to take it, Enter = no:${N}"
+        else ask "${D}numbers from 1 to $total (for example: 1 $total), a = all, Enter = none:${N}"; fi
+        picked=""; bad=""
+        case "$reply" in a|A) picked=$opts; return 0 ;; esac
+        for n in $reply; do
+            case "$n" in *[!0-9]*|"") bad="$bad $n"; continue ;; esac
+            if [ "$n" -ge 1 ] && [ "$n" -le "$total" ]; then picked="$picked$(nth "$opts" "$n")$nl"; else bad="$bad $n"; fi
+        done
+        [ -z "$bad" ] && return 0
+        say "${R}not in the list:$bad${N} ${D}(there are $total)${N}"
+        [ -n "$yes" ] && return 0
     done
 }
-# list NAME:WORDS... : a numbered list, what is installed marked
-list() {
+# show ITEMS: a numbered list from "name<TAB>words" lines, what is installed marked
+show() {
     i=0
-    for item in "$@"; do
-        i=$((i + 1)); name=${item%%:*}; words=${item#*:}
-        if have "$name"; then mark="${G}installed${N}"; else mark=""; fi
-        printf '  %s%2d%s  %-18s %s%s%s  %s\n' "$B" "$i" "$N" "$name" "$D" "$words" "$N" "$mark"
+    printf '%s\n' "$1" | while IFS=$tab read -r name words; do
+        [ -n "$name" ] || continue
+        i=$((i + 1))
+        mark=""; all=1
+        for p in $name; do have "$p" || all=""; done
+        [ -n "$all" ] && mark="${G}installed${N}"
+        printf '  %s%2d%s  %-24s %s%s%s  %s\n' "$B" "$i" "$N" "$name" "$D" "$words" "$N" "$mark"
     done
 }
-names() { for item in "$@"; do printf '%s ' "${item%%:*}"; done; }
-missing() { out=""; for p in "$@"; do have "$p" || out="$out $p"; done; printf '%s' "$out"; }
+first_column() { printf '%s\n' "$1" | cut -f1 | grep . ; }
+# wrap TEXT: folded at the terminal's width with an indent, never cut
+width=$( (stty size 2>/dev/null || echo "24 100") | cut -d' ' -f2); case "$width" in ''|*[!0-9]*) width=100 ;; esac
+[ "$width" -gt 120 ] && width=120; [ "$width" -lt 50 ] && width=50
+wrap() { printf '%s\n' "$1" | fold -s -w $((width - 9)) | sed 's/[[:space:]]*$//; s/^/        /'; }
 
 say "${B}ReviSH${N}  a desktop shell for Hyprland, Wayfire and labwc"
 say "${D}Nothing is installed or changed until you have seen the plan and said yes.${N}"
 
+wanted=""                                   # every package asked for: one a line
+want() { for p in $1; do wanted="$wanted$p$nl"; done; }          # an entry's packages, each on its own line
+want_all() { old=$IFS; IFS=$nl; for e in $1; do IFS=$old; want "$e"; IFS=$nl; done; IFS=$old; }
+
 # ---------------------------------------------------------------------------------------------- 1. the compositors
 title "1. Compositors" "ReviSH runs on these three. At least one, as many as all three; you pick one at login."
-set -- "hyprland:tiling and floating, the most effects" "wayfire:floating, plugins, the 3D desktop" "labwc:light, classic stacking windows"
-list "$@"
+comps_all="hyprland${tab}tiling and floating, the most effects
+wayfire${tab}floating, plugins, the 3D desktop
+labwc${tab}light, classic stacking windows"
+show "$comps_all"
 there=""; for c in hyprland wayfire labwc; do have "$c" && there="$there $c"; done
 if [ -n "$there" ]; then say "${D}Here already:$there. Add more?${N}"; else say "${Y}None is installed yet: pick at least one.${N}"; fi
 compositors=""
 while :; do
-    choose hyprland wayfire labwc
+    choose "$(first_column "$comps_all")"
     compositors=$picked
     [ -n "$there$compositors" ] && break
-    [ -n "$yes" ] && { compositors=" labwc"; say "${D}(none here and no one to ask: labwc, the lightest)${N}"; break; }
+    [ -n "$yes" ] && { compositors="labwc$nl"; say "${D}(none here and no one to ask: labwc, the lightest)${N}"; break; }
     say "${R}ReviSH needs one of them.${N}"
 done
+want_all "$compositors"
 # labwc newly chosen gets ReviSH's configuration written; one that is here already keeps yours (--labwc asks for it)
-want_labwc=""; case " $compositors " in *" labwc "*) case " $there " in *" labwc "*) ;; *) want_labwc=1 ;; esac ;; esac
+want_labwc=""
+case "$nl$compositors" in *"${nl}labwc$nl"*) case " $there " in *" labwc "*) ;; *) want_labwc=1 ;; esac ;; esac
+sessions=""; for c in hyprland wayfire labwc; do case "$nl$compositors $there " in *"$nl$c$nl"*|*" $c "*) sessions="$sessions $c" ;; esac; done
 
 # ---------------------------------------------------------------------------------------------- 2. the look
 title "2. The look to start on" "A preset is a whole desktop: colours, shapes, the bar, the launcher. Settings → Presets changes it any time."
-tab=$(printf '\t')
 machine=$(cat /sys/class/dmi/id/product_family /sys/class/dmi/id/product_version 2>/dev/null | tr 'A-Z\n' 'a-z ')
 [ -n "${REVISH_DMI:-}" ] && machine=$(printf '%s' "$REVISH_DMI" | tr 'A-Z' 'a-z')
 presets=$("$helper" adapter presets table 2>/dev/null)
-i=0; preset_names=""
-old_ifs=$IFS; IFS='
-'
+preset_names=""; i=0
+old_ifs=$IFS; IFS=$nl
 for row in $presets; do
-    f() { printf '%s' "$row" | cut -f"$1"; }          # by position: an empty field stays a field
-    name=$(f 1); family=$(f 2); only=$(f 4); about=$(f 5)
-    case "$only" in dmi:*) case "$machine" in *"${only#dmi:}"*) ;; *) continue ;; esac ;; esac       # a look for one kind of machine only
-    i=$((i + 1)); preset_names="$preset_names|$name"
+    IFS=$old_ifs
+    name=$(printf '%s' "$row" | cut -f1); family=$(printf '%s' "$row" | cut -f2); only=$(printf '%s' "$row" | cut -f4); about=$(printf '%s' "$row" | cut -f5)
+    case "$only" in dmi:*) case "$machine" in *"${only#dmi:}"*) ;; *) IFS=$nl; continue ;; esac ;; esac       # a look for one kind of machine only
+    i=$((i + 1)); preset_names="$preset_names$name$nl"
     if [ -z "$family" ]; then printf '  %s%2d  %s%s\n' "$B" "$i" "$name" "$N"; else printf '  %s%2d%s    %s %s(of %s)%s\n' "$B" "$i" "$N" "$name" "$D" "$family" "$N"; fi
-    printf '        %s%s%s\n' "$D" "$(printf '%s' "$about" | cut -c1-110)" "$N"
+    printf '%s' "$D"; wrap "$about"; printf '%s' "$N"
+    IFS=$nl
 done
 IFS=$old_ifs
 if [ -z "$preset" ]; then
-    ask "${D}a number, Enter = STANDARD:${N}"
-    case "$reply" in
-        ''|*[!0-9]*) preset=STANDARD ;;
-        *) preset=$(printf '%s' "$preset_names" | cut -d'|' -f$((reply + 1))); [ -n "$preset" ] || preset=STANDARD ;;
-    esac
+    total=$(count "$preset_names")
+    while :; do
+        ask "${D}a number from 1 to $total, Enter = STANDARD:${N}"
+        case "$reply" in
+            '') preset=STANDARD; break ;;
+            *[!0-9]*) say "${R}a number, or Enter${N}" ;;
+            *) if [ "$reply" -ge 1 ] && [ "$reply" -le "$total" ]; then preset=$(nth "$preset_names" "$reply"); break; else say "${R}not in the list: $reply${N} ${D}(there are $total)${N}"; fi ;;
+        esac
+        [ -n "$yes" ] && { preset=STANDARD; break; }
+    done
 else say "${D}given on the command line: $preset${N}"; fi
 
 # ---------------------------------------------------------------------------------------------- 3. optional software
 title "3. Optional software" "None of it is needed. Pick what you want on this desktop; what is here already is marked."
-extras=""
-group() {           # group TITLE NAME:WORDS...
-    title=$1; shift
-    printf '\n %s%s%s\n' "$B" "$title" "$N"
-    list "$@"
-    # shellcheck disable=SC2046
-    choose $(names "$@")
-    extras="$extras$picked"
+asked=" hyprland wayfire labwc "               # packages a question above already covered: not asked twice below
+group() {           # group TITLE ITEMS ("name<TAB>words" lines)
+    printf '\n %s%s%s\n' "$B" "$1" "$N"
+    show "$2"
+    choose "$(first_column "$2")"
+    want_all "$picked"
+    for p in $(first_column "$2"); do asked="$asked$p "; done
 }
-group "Terminals" "alacritty:the one ReviSH's keys open by default" "foot:small and fast" "kitty:tabs, images, ligatures"
-group "File managers" "nemo:the one ReviSH's right-click actions are made for" "dolphin:KDE's" "thunar:light" "pcmanfm-qt:the lightest"
-group "Browsers" "firefox:" "chromium:"
-group "Media" "mpv:video and music (GLOAM uses it)" "yt-dlp:links and downloads (SIPHON, GLOAM)" "imv:a picture viewer"
-group "Virtual machines" "qemu-full:QEMU, every architecture" "libvirt:the service SYSADMIN's COMPUTE talks to" "virt-manager:a window for them" "dnsmasq:their network" "edk2-ovmf:UEFI for them"
-group "Containers" "podman:rootless containers (COMPUTE)" "docker:" "distrobox:other distributions in a container"
-group "Local AI" "llama-cpp:the server NOX and COMPUTE start models with"
-group "Login screen" "sddm:the graphical login ReviSH has a theme for" "greetd:the small one ReviSH's own greeter uses"
+group "Terminals" "alacritty${tab}the one ReviSH's keys open by default
+foot${tab}small and fast
+kitty${tab}tabs, images, ligatures"
+group "File managers" "nemo${tab}the one ReviSH's right-click actions are made for
+dolphin${tab}KDE's
+thunar${tab}light
+pcmanfm-qt${tab}the lightest"
+group "Browsers" "firefox${tab}
+chromium${tab}"
+group "Media" "mpv${tab}video and music (GLOAM uses it)
+yt-dlp${tab}links and downloads (SIPHON, GLOAM)
+imv${tab}a picture viewer"
+group "Virtual machines" "qemu-full${tab}QEMU, every architecture
+libvirt${tab}the service SYSADMIN's COMPUTE talks to
+virt-manager${tab}a window for them
+dnsmasq${tab}their network
+edk2-ovmf${tab}UEFI for them"
+group "Containers" "podman${tab}rootless containers (COMPUTE)
+docker${tab}
+distrobox${tab}other distributions in a container"
+group "Local AI" "llama-cpp${tab}the server NOX and COMPUTE start models with"
+group "Login screen" "sddm${tab}the graphical login ReviSH has a theme for
+greetd${tab}the small one ReviSH's own greeter uses"
 
 # ---------------------------------------------------------------------------------------------- 4. what ReviSH's features use
 title "4. What ReviSH's own features use" "Missing on this computer. Each feature works without its program, it just is not there."
 deps=$("$helper" install --deps-tsv 2>/dev/null)
-i=0; dep_names=""
-old_ifs=$IFS; IFS='
-'
+features=""                                    # "packages<TAB>what for" lines: an entry may be two packages, it is still one entry
+old_ifs=$IFS; IFS=$nl
 for row in $deps; do
-    f() { printf '%s' "$row" | cut -f"$1"; }
-    grp=$(f 1); pkg=$(f 3); why=$(f 4); ok=$(f 5)
+    IFS=$old_ifs
+    grp=$(printf '%s' "$row" | cut -f1); pkg=$(printf '%s' "$row" | cut -f3); why=$(printf '%s' "$row" | cut -f4); ok=$(printf '%s' "$row" | cut -f5)
+    IFS=$nl
     [ "$grp" = recommended ] || [ "$grp" = optional ] || continue
-    case "$pkg" in "("*) continue ;; esac                    # built as your user by a script of ReviSH's: not a package
-    case " labwc hyprland wayfire alacritty nemo mpv sddm $extras " in *" $pkg "*) continue ;; esac     # asked about above
-    if [ -n "${REVISH_INSTALL_INSTALLED+x}" ]; then have "$pkg" && continue; else [ "$ok" = 1 ] && continue; fi
-    case " $dep_names " in *" $pkg "*) continue ;; esac
-    i=$((i + 1)); dep_names="$dep_names $pkg"
-    printf '  %s%2d%s  %-22s %s%s%s%s\n' "$B" "$i" "$N" "$pkg" "$D" "$why" "$N" "$([ "$grp" = recommended ] && printf '  %srecommended%s' "$Y" "$N")"
+    case "$pkg" in "("*|"") continue ;; esac                 # built as your user by a script of ReviSH's: not a package
+    IFS=$old_ifs
+    skip=""; all=1
+    for p in $pkg; do
+        case "$asked" in *" $p "*) skip=1 ;; esac            # asked about above
+        have "$p" || all=""
+    done
+    if [ -n "${REVISH_INSTALL_INSTALLED+x}" ]; then [ -n "$all" ] && skip=1; else [ "$ok" = 1 ] && skip=1; fi
+    case "$nl$features" in *"$nl$pkg$tab"*) skip=1 ;; esac     # listed once
+    [ -n "$skip" ] || features="$features$pkg$tab$why$([ "$grp" = recommended ] && printf '  (recommended)')$nl"
+    IFS=$nl
 done
 IFS=$old_ifs
-features=""
-if [ -z "$dep_names" ]; then say "  ${G}nothing is missing${N}"
+if [ -z "$features" ]; then say "  ${G}nothing is missing${N}"
 else
-    # shellcheck disable=SC2086
-    choose $dep_names
-    features=$picked
+    show "$features"
+    choose "$(first_column "$features")"
+    want_all "$picked"
 fi
 
 # ---------------------------------------------------------------------------------------------- 5. the author's other programs
 title "5. More from the same author" "github.com/Re-V0, as it is today. Arch packages from each program's latest release."
-apps=""; app_urls=""; app_list=""
+apps=""                                        # "repo<TAB>file<TAB>url" lines, the ones picked
 github=${REVISH_INSTALL_GITHUB:-}                  # tests: a folder with repos.json and <name>.json instead of the network
 fetch() {           # fetch WHAT -> stdout (the GitHub API's answer)
     if [ -n "$github" ]; then cat "$github/$1.json" 2>/dev/null; return; fi
@@ -205,91 +273,101 @@ case "$reply" in n|N|no|No) say "${D}  skipped${N}" ;; *)
     repos=$(fetch repos | "$helper" install --github-repos 2>/dev/null)
     if [ -z "$repos" ]; then say "  ${Y}GitHub did not answer (or curl is missing): skipped. Run the installer again any time.${N}"
     else
-        i=0
-        old_ifs=$IFS; IFS='
-'
+        offered=""; i=0
+        old_ifs=$IFS; IFS=$nl
         for row in $repos; do
+            IFS=$old_ifs
             repo=$(printf '%s' "$row" | cut -f1); about=$(printf '%s' "$row" | cut -f2)
             pk=$(fetch "$repo" | "$helper" install --github-packages 2>/dev/null | sed -n 1p)
+            IFS=$nl
             [ -n "$pk" ] || continue                              # no Arch package in its latest release
             tag=$(printf '%s' "$pk" | cut -f1); file=$(printf '%s' "$pk" | cut -f2); url=$(printf '%s' "$pk" | cut -f3)
-            pkgname=${file%%-[0-9]*}
-            i=$((i + 1)); app_list="$app_list $repo"; app_urls="$app_urls
-$repo$tab$file$tab$url"
-            printf '  %s%2d%s  %-12s %s%s%s  %s  %s\n' "$B" "$i" "$N" "$repo" "$D" "$tag" "$N" "$(printf '%s' "$about" | cut -c1-70)" "$(have "$pkgname" && printf '%sinstalled%s' "$G" "$N")"
+            i=$((i + 1)); offered="$offered$repo$tab$file$tab$url$nl"
+            printf '  %s%2d%s  %-12s %s%s%s  %s\n' "$B" "$i" "$N" "$repo" "$D" "$tag" "$N" "$(have "${file%%-[0-9]*}" && printf '%sinstalled%s' "$G" "$N")"
+            IFS=$old_ifs; wrap "$about"; IFS=$nl
         done
         IFS=$old_ifs
-        if [ -z "$app_list" ]; then say "  ${D}no packages there right now${N}"
+        if [ -z "$offered" ]; then say "  ${D}no packages there right now${N}"
         else
-            # shellcheck disable=SC2086
-            choose $app_list
+            choose "$offered"
             apps=$picked
         fi
     fi ;;
 esac
 
 # ---------------------------------------------------------------------------------------------- the plan
-# shellcheck disable=SC2086
-packages=$(missing $compositors $extras $features | tr ' ' '\n' | awk 'NF && !seen[$0]++' | tr '\n' ' ')
+# every package asked for, once, without what is here already: one a line
+packages=$(printf '%s' "$wanted" | awk 'NF && !seen[$0]++' | while IFS= read -r p; do have "$p" || printf '%s\n' "$p"; done)
 cache="${XDG_CACHE_HOME:-$HOME/.cache}/revish/install"
-downloads=""; files=""
-for a in $apps; do
-    line=$(printf '%s\n' "$app_urls" | awk -F"$tab" -v r="$a" '$1 == r { print; exit }')
-    [ -n "$line" ] || continue
-    file=$(printf '%s' "$line" | cut -f2); url=$(printf '%s' "$line" | cut -f3)
-    downloads="$downloads
-$url$tab$cache/$file"; files="$files $cache/$file"
-done
-setup="$helper install --preset \"$preset\"${want_labwc:+ --labwc}$pass"
+files=""                                       # where each picked program's package will be: one a line
+old_ifs=$IFS; IFS=$nl
+for line in $apps; do files="$files$cache/$(printf '%s' "$line" | cut -f2)$nl"; done
+IFS=$old_ifs
+oneline() { printf '%s' "$1" | tr '\n' ' ' | sed 's/ $//'; }
 
 title "The plan"
-[ -n "$packages" ] && say "  ${B}packages${N}      sudo pacman -S --needed $packages" || say "  ${B}packages${N}      ${D}nothing to add${N}"
-if [ -n "$files" ]; then
-    printf '%s\n' "$downloads" | while IFS=$tab read -r url dest; do [ -n "$url" ] && say "  ${B}download${N}      $url"; done
+if [ -n "$packages" ]; then say "  ${B}packages${N}      sudo pacman -S --needed $(oneline "$packages")"; else say "  ${B}packages${N}      ${D}nothing to add${N}"; fi
+if [ -n "$apps" ]; then
+    old_ifs=$IFS; IFS=$nl
+    for line in $apps; do say "  ${B}download${N}      $(printf '%s' "$line" | cut -f3)"; done
+    IFS=$old_ifs
     say "                ${D}into $cache${N}"
-    say "  ${B}programs${N}      sudo pacman -U$files"
+    say "  ${B}programs${N}      sudo pacman -U $(oneline "$files")"
     say "                ${Y}not verified by a signature: you trust what github.com/Re-V0 serves over HTTPS${N}"
 fi
 say "  ${B}ReviSH${N}        the look: $preset$([ -n "$want_labwc" ] && printf ' · labwc gets its configuration (yours is backed up first)')"
-say "                ${D}$setup${N}"
+say "  ${B}login screen${N}  a ReviSH entry for:$sessions ${D}(needs root: /usr/share/wayland-sessions)${N}"
 [ -n "$plan_only" ] && { say ""; say "${D}--plan: nothing was changed.${N}"; exit 0; }
 
 ask "
 ${B}Go on?${N} [y/N]"
 case "$reply" in y|Y|yes|Yes) ;; *) [ -n "$yes" ] || { say "Nothing was changed."; exit 0; } ;; esac
 
-# ---- the root part: run with sudo only on your word, else printed
-root_cmds=""
-[ -n "$packages" ] && root_cmds="sudo pacman -S --needed $packages"
-if [ -n "$files" ]; then
-    mkdir -p "$cache"
-    printf '%s\n' "$downloads" | while IFS=$tab read -r url dest; do
-        [ -n "$url" ] || continue
-        say "${D}downloading $(basename "$dest")${N}"
-        curl -fL --retry 2 -o "$dest.part" "$url" && mv -f "$dest.part" "$dest" || { say "${R}could not download $url${N}"; rm -f "$dest.part"; }
-    done
-    got=""; for f in $files; do [ -s "$f" ] && got="$got $f"; done
-    [ -n "$got" ] && root_cmds="$root_cmds${root_cmds:+
-}sudo pacman -U$got"
+# ---- the root part: with sudo only on your word; a transaction that fails stops everything here
+root_ok=""
+if [ -n "$yes" ]; then say "${D}(no one to ask: nothing is run with sudo; the commands are printed)${N}"
+else
+    ask "Run what needs root with sudo (packages, the login-screen entries)? [y/N]"
+    case "$reply" in y|Y|yes|Yes) root_ok=1 ;; esac
 fi
-if [ -n "$root_cmds" ]; then
-    say ""
-    say "${B}These need root:${N}"
-    printf '%s\n' "$root_cmds" | sed 's/^/  /'
-    if [ -n "$yes" ]; then reply=n; say "${D}(no one to ask: not run; run them yourself, then this installer again)${N}"
-    else ask "Run them now with sudo? [y/N]"; fi
-    case "$reply" in
-        y|Y|yes|Yes)
-            printf '%s\n' "$root_cmds" | while IFS= read -r c; do
-                [ -n "$c" ] || continue
-                # shellcheck disable=SC2086
-                $c </dev/tty || say "${R}that did not finish: $c${N}"
-            done ;;
-        *) say "${D}Run them yourself when you like; the setup below goes on with what is here.${N}" ;;
-    esac
+stop() { say ""; say "${R}$1${N}"; say "Nothing more was done: fix that and run the installer again (what was installed stays)."; exit 1; }
+
+if [ -n "$packages" ]; then
+    if [ -n "$root_ok" ]; then
+        old_ifs=$IFS; IFS=$nl
+        # shellcheck disable=SC2086
+        set -- $packages                               # one word a package
+        IFS=$old_ifs
+        say "${D}sudo pacman -S --needed $*${N}"
+        sudo pacman -S --needed "$@" </dev/tty || stop "pacman did not install the packages."
+    else
+        say ""; say "${B}Run this, then the installer again:${N}"; say "  sudo pacman -S --needed $(oneline "$packages")"
+        # a compositor that was only just chosen is not here yet: the setup would have nothing to set up
+        case "$nl$packages$nl" in *"${nl}hyprland$nl"*|*"${nl}wayfire$nl"*|*"${nl}labwc$nl"*) [ -n "$there" ] || { say "${D}No compositor is installed yet, so the setup waits for that.${N}"; exit 0; } ;; esac
+    fi
+fi
+if [ -n "$apps" ]; then
+    mkdir -p "$cache" || stop "cannot write into $cache."
+    old_ifs=$IFS; IFS=$nl
+    for line in $apps; do
+        IFS=$old_ifs
+        file=$(printf '%s' "$line" | cut -f2); url=$(printf '%s' "$line" | cut -f3)
+        say "${D}downloading $file${N}"
+        curl -fL --retry 2 -o "$cache/$file.part" "$url" && mv -f "$cache/$file.part" "$cache/$file" || { rm -f "$cache/$file.part"; stop "could not download $url"; }
+        IFS=$nl
+    done
+    # shellcheck disable=SC2086
+    set -- $files
+    IFS=$old_ifs
+    if [ -n "$root_ok" ]; then
+        say "${D}sudo pacman -U $*${N}"
+        sudo pacman -U "$@" </dev/tty || stop "pacman did not install the downloaded programs."
+    else say ""; say "${B}Run this when you like:${N}"; say "  sudo pacman -U $(oneline "$files")"; fi
 fi
 
-# ---- the setup itself
+# ---- the setup itself: the packages are this script's business, the login-screen entries the setup's (with root if allowed)
 say ""
-# shellcheck disable=SC2086
-exec "$helper" install --preset "$preset" ${want_labwc:+--labwc} $pass
+set -- --preset "$preset" --no-packages
+[ -n "$want_labwc" ] && set -- "$@" --labwc
+[ -n "$root_ok" ] && set -- "$@" --system
+setup "$@"

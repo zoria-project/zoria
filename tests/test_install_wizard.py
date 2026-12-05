@@ -1,6 +1,11 @@
 """install.sh's questions (the compositors, the look, optional software, what ReviSH's features use, the author's other
 programs from GitHub) and the plan it shows. Run with --plan: nothing is installed, downloaded or changed; the packages
-"on this computer" and GitHub's answers are stand-ins (REVISH_INSTALL_INSTALLED, tests/fixtures/github)."""
+"on this computer" and GitHub's answers are stand-ins (REVISH_INSTALL_INSTALLED, tests/fixtures/github).
+
+The second half keeps the first deployment's faults fixed (2026-12-05): names glued across categories, a feature picked
+by its number that was another one, hints that named a range that was not there, descriptions cut off, a setup that
+went on after pacman had failed, a login screen without ReviSH's entries, a silent build."""
+import json
 import os
 import subprocess
 import tempfile
@@ -8,18 +13,21 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+EVERY = {"hyprland", "wayfire", "labwc", "alacritty", "foot", "kitty", "nemo", "dolphin", "thunar", "pcmanfm-qt", "firefox", "chromium", "mpv", "yt-dlp",
+         "imv", "qemu-full", "libvirt", "virt-manager", "dnsmasq", "edk2-ovmf", "podman", "docker", "distrobox", "llama-cpp", "sddm", "greetd"}
 
 
 class Wizard(unittest.TestCase):
-    def run_(self, answers, installed="quickshell hyprland", args=("--plan",), dmi="Some Laptop", extra=None):
+    def run_(self, answers, installed="quickshell hyprland", args=("--plan",), dmi="Some Laptop"):
         with tempfile.TemporaryDirectory() as tmp:
             a = Path(tmp) / "answers"
             a.write_text("\n".join(answers) + "\n")
             env = dict(os.environ, REVISH_INSTALL_ANSWERS=str(a), REVISH_INSTALL_INSTALLED=installed, REVISH_INSTALL_GITHUB=str(ROOT / "tests/fixtures/github"),
-                       REVISH_DMI=dmi, NO_COLOR="1", XDG_CACHE_HOME=str(Path(tmp) / "cache"), **(extra or {}))
+                       REVISH_DMI=dmi, NO_COLOR="1", XDG_CACHE_HOME=str(Path(tmp) / "cache"))
             r = subprocess.run(["sh", str(ROOT / "install.sh"), *args], env=env, capture_output=True, text=True, timeout=120, stdin=subprocess.DEVNULL)
             self.assertFalse((Path(tmp) / "cache/revish/install").exists(), "--plan downloads nothing")
-            return r
+            self.assertEqual(r.returncode, 0, r.stderr[-400:])
+            return r.stdout
 
     # the answers, in order: compositors, look, terminals, file managers, browsers, media, virtual machines, containers,
     # local AI, login screen, ReviSH's own, GitHub (y/n), which programs
@@ -28,65 +36,142 @@ class Wizard(unittest.TestCase):
     def plan(self, out):
         return out[out.index("The plan"):]
 
+    def packages(self, out):
+        line = next(ln for ln in self.plan(out).splitlines() if "pacman -S" in ln)
+        return line.split("--needed ")[1].split()
+
     def test_nothing_chosen_is_a_plan_with_nothing_to_add(self):
-        r = self.run_(self.QUIET)
-        self.assertEqual(r.returncode, 0, r.stderr)
-        plan = self.plan(r.stdout)
+        plan = self.plan(self.run_(self.QUIET))
         self.assertIn("nothing to add", plan)
         self.assertIn("the look: STANDARD", plan)
         self.assertNotIn("pacman -U", plan)
         self.assertIn("--plan: nothing was changed.", plan)
 
     def test_at_least_one_compositor_and_at_most_the_three(self):
-        r = self.run_(["", "9", "2 3"] + self.QUIET[1:], installed="quickshell")
-        self.assertEqual(r.stdout.count("ReviSH needs one of them."), 2)          # none, then a number that is no compositor
-        plan = self.plan(r.stdout)
-        self.assertRegex(plan, r"pacman -S --needed wayfire labwc\b")
+        out = self.run_(["", "9", "2 3"] + self.QUIET[1:], installed="quickshell")
+        self.assertEqual(out.count("ReviSH needs one of them."), 1)                # none picked and none here
+        self.assertIn("not in the list: 9 (there are 3)", out)                     # a number that is no compositor: asked again
+        plan = self.plan(out)
+        self.assertEqual(self.packages(out), ["wayfire", "labwc"])
         self.assertIn("labwc gets its configuration", plan)                        # newly chosen: written for it
-        self.assertIn("--labwc", plan)
-        here = self.plan(self.run_(self.QUIET, installed="quickshell hyprland labwc").stdout)
-        self.assertNotIn("--labwc", here)                                          # one that is here already keeps its own
+        self.assertIn("a ReviSH entry for: wayfire labwc", plan)                   # the login screen gets its entries
+        here = self.plan(self.run_(self.QUIET, installed="quickshell hyprland labwc"))
+        self.assertNotIn("labwc gets its configuration", here)                     # one that is here already keeps its own
+        self.assertIn("a ReviSH entry for: hyprland labwc", here)
 
     def test_what_is_picked_and_missing_is_in_one_command(self):
         answers = ["2", "3", "1 2", "1", "", "1", "1 2 3", "", "1", "", "", "n"]
-        plan = self.plan(self.run_(answers, installed="quickshell hyprland alacritty mpv").stdout)
-        line = next(ln for ln in plan.splitlines() if "pacman -S" in ln)
-        self.assertEqual(line.split("--needed ")[1].split(), ["wayfire", "foot", "nemo", "qemu-full", "libvirt", "virt-manager", "llama-cpp"])   # not alacritty, not mpv: here already
-        self.assertIn("the look: CARBON", plan)
+        out = self.run_(answers, installed="quickshell hyprland alacritty mpv")
+        self.assertEqual(self.packages(out), ["wayfire", "foot", "nemo", "qemu-full", "libvirt", "virt-manager", "llama-cpp"])   # not alacritty, not mpv: here already
+        self.assertIn("the look: CARBON", self.plan(out))
 
+    # ---- the first deployment's faults
+    def test_many_categories_make_one_list_of_whole_names(self):
+        # "a" in one group and numbers in the next was what glued nemo+mpv and imv+podman into one word
+        answers = ["2", "", "a", "1", "", "a", "", "1", "a", "a", "", "n"]
+        got = self.packages(self.run_(answers))
+        self.assertEqual(got, ["wayfire", "alacritty", "foot", "kitty", "nemo", "mpv", "yt-dlp", "imv", "podman", "llama-cpp", "sddm", "greetd"])
+        everything = self.packages(self.run_(["a", ""] + ["a"] * 8 + ["", "n"], installed="quickshell"))
+        self.assertEqual(set(everything), EVERY)                                   # every name whole: none is two names run together
+        self.assertEqual(len(everything), len(EVERY))                              # and each once
+
+    def test_a_feature_picked_by_its_number_is_the_one_installed(self):
+        # an entry of two packages (tesseract and its data) used to shift every number after it by one
+        out = self.run_(self.QUIET)
+        section = out[out.index("4. What ReviSH's own features use"):out.index("5. More from the same author")]
+        number = {}
+        for ln in section.splitlines():
+            parts = ln.split()
+            if len(parts) > 1 and parts[0].isdigit():
+                number[parts[1]] = parts[0]
+        self.assertLess(int(number["tesseract"]), int(number["snapper"]))
+        answers = self.QUIET[:10] + [" ".join((number["power-profiles-daemon"], number["tesseract"], number["snapper"])), "n"]
+        self.assertEqual(self.packages(self.run_(answers)), ["power-profiles-daemon", "tesseract", "tesseract-data-eng", "snapper"])
+        # what a question above already covered is not asked again here
+        self.assertNotRegex(section, r"(?m)^\s+\d+\s+(nemo|mpv|sddm|labwc)\s")
+        self.assertIn(f"numbers from 1 to {len(number)} ", section)
+
+    def test_the_hint_names_the_real_range_and_a_wrong_number_asks_again(self):
+        out = self.run_(["", "", "5", "2"] + self.QUIET[3:])
+        for hint in ("numbers from 1 to 3 (for example: 1 3)", "numbers from 1 to 4 (for example: 1 4)", "numbers from 1 to 5 (for example: 1 5)",
+                     "numbers from 1 to 2 (for example: 1 2)", "1 to take it, Enter = no:", "a number from 1 to 21, Enter = STANDARD:"):
+            self.assertIn(hint, out)
+        self.assertNotIn("numbers (1 3)", out)
+        self.assertIn("not in the list: 5 (there are 3)", out)                     # terminals: there are three
+        self.assertEqual(self.packages(out), ["foot"])
+        self.assertIn("a number from 1 to 24, Enter = STANDARD:", self.run_(self.QUIET, dmi="ThinkPad T42"))     # with the three for that laptop
+
+    def test_a_looks_description_is_wrapped_not_cut(self):
+        about = json.loads((ROOT / "presets/standard.json").read_text())["about"]
+        self.assertGreater(len(about), 110)
+        out = self.run_(self.QUIET)
+        block = out[out.index("   1  STANDARD\n") + len("   1  STANDARD\n"):out.index("   2    WARDEN")]
+        self.assertEqual(" ".join(block.split()), " ".join(about.split()))         # all of it
+        self.assertGreater(len(block.splitlines()), 1)                             # on more than one line
+        self.assertTrue(all(len(ln) <= 100 for ln in block.splitlines()))
+
+    def test_a_failed_transaction_stops_the_installer(self):
+        text = (ROOT / "install.sh").read_text()
+        self.assertIn('sudo pacman -S --needed "$@" </dev/tty || stop "pacman did not install the packages."', text)
+        self.assertIn('sudo pacman -U "$@" </dev/tty || stop "pacman did not install the downloaded programs."', text)
+        self.assertIn("exit 1", next(ln for ln in text.splitlines() if ln.startswith("stop() {")))
+        self.assertLess(text.index('|| stop "pacman did not install the packages."'), text.rindex('setup "$@"'))     # the setup comes after, or not at all
+        self.assertNotIn("$c </dev/tty", text)                                     # no command run from a glued string any more
+
+    def test_the_login_screen_entries_are_part_of_the_installation(self):
+        text = (ROOT / "install.sh").read_text()
+        self.assertIn('set -- --preset "$preset" --no-packages', text)            # the packages are the script's, the entries the setup's
+        self.assertIn('[ -n "$root_ok" ] && set -- "$@" --system', text)
+        cpp = (ROOT / "tools/helper/install.cpp").read_text()
+        self.assertIn("rootCommands({}, noPackages ? std::vector<std::string>{} : r.missing, r.comps)", cpp)
+        self.assertIn("/usr/share/wayland-sessions/", cpp)
+
+    def test_building_the_helper_shows_its_progress(self):
+        self.assertIn('REVISH_BUILD_PROGRESS=1 sh "$here/scripts/build-helper.sh" --if-stale', (ROOT / "install.sh").read_text())
+        with tempfile.TemporaryDirectory() as tmp:
+            env = dict(os.environ, REVISH_BUILD_PROGRESS="1", REVISH_HELPER_OBJ=str(Path(tmp) / "obj"), CXX="true")     # "true" compiles nothing, at once
+            r = subprocess.run(["sh", str(ROOT / "scripts/build-helper.sh"), str(Path(tmp) / "out")], env=env, capture_output=True, text=True, timeout=120)
+            lines = [ln for ln in r.stderr.splitlines() if ln.startswith("  [")]
+            self.assertGreater(len(lines), 10)
+            self.assertRegex(lines[0], r"^  \[ 1/\d+\] ")
+            self.assertEqual(lines[-1], "  [link ] revish-helper")
+            quiet = subprocess.run(["sh", str(ROOT / "scripts/build-helper.sh"), str(Path(tmp) / "out2")],
+                                   env={k: v for k, v in env.items() if k != "REVISH_BUILD_PROGRESS"}, capture_output=True, text=True, timeout=120)
+            self.assertNotIn("  [", quiet.stderr)                                # the session start's own build stays silent
+
+    # ---- the rest
     def test_the_authors_programs_come_from_githubs_own_answer(self):
-        r = self.run_(self.QUIET[:-1] + ["y", "a"])
-        out = r.stdout
+        out = self.run_(self.QUIET[:-1] + ["y", "a"])
         self.assertRegex(out, r"1\s+hoard\s+v9\.9\.9")
         for gone in ("someone-elses", "old-thing", "no-package"):                  # a fork, an archive, nothing pacman installs
             self.assertNotIn(gone, out)
         self.assertNotIn("evil.example", out)                                      # only GitHub's own release addresses
-        self.assertNotIn("tally", self.plan(out))
         plan = self.plan(out)
+        self.assertNotIn("tally", plan)
         self.assertIn("https://github.com/Re-V0/hoard/releases/download/v9.9.9/hoard-9.9.9-1-x86_64.pkg.tar.zst", plan)
         self.assertRegex(plan, r"sudo pacman -U \S+/revish/install/hoard-9\.9\.9-1-x86_64\.pkg\.tar\.zst")
         self.assertNotIn(".sig", plan)
         self.assertIn("not verified by a signature", plan)                         # said, not hidden
 
     def test_a_look_for_one_kind_of_machine_is_offered_only_there(self):
-        self.assertNotIn("ATTACHE", self.run_(self.QUIET).stdout)
-        there = self.run_(self.QUIET, dmi="ThinkPad T42").stdout
+        self.assertNotIn("ATTACHE", self.run_(self.QUIET))
+        there = self.run_(self.QUIET, dmi="ThinkPad T42")
         for name in ("ATTACHE", "BENTO (of ATTACHE)", "MEMO (of ATTACHE)"):
             self.assertIn(name, there)
 
     def test_no_one_to_ask_is_the_setup_alone_as_before(self):
         text = (ROOT / "install.sh").read_text()
-        self.assertIn('exec "$helper" install ${preset:+--preset "$preset"} $pass', text)
-        for flag in ("--check", "--uninstall", "--deps-json", "--help"):
-            self.assertIn(flag, text.split("exec \"$helper\" install \"$@\"")[0].splitlines()[-1], flag)
+        self.assertIn('if [ ! -t 0 ] && [ -z "$yes" ] && [ -z "$plan_only" ] && [ -z "${REVISH_INSTALL_ANSWERS:-}" ]; then', text)
         r = subprocess.run(["sh", str(ROOT / "install.sh"), "--check"], capture_output=True, text=True, timeout=120, stdin=subprocess.DEVNULL)
         self.assertNotIn("1. Compositors", r.stdout)
 
     def test_root_commands_wait_for_a_yes(self):
         text = (ROOT / "install.sh").read_text()
-        self.assertLess(text.index('ask "Run them now with sudo? [y/N]"'), text.index("$c </dev/tty"))
-        self.assertIn("(no one to ask: not run; run them yourself, then this installer again)", text)
-        self.assertNotRegex(text, r"(?m)^\s*sudo ")                                # sudo is never run but through that question
+        self.assertLess(text.index('ask "Run what needs root with sudo (packages, the login-screen entries)? [y/N]"'), text.index('sudo pacman -S --needed "$@" </dev/tty'))
+        self.assertIn("(no one to ask: nothing is run with sudo; the commands are printed)", text)
+        runs = [ln for ln in text.splitlines() if ln.lstrip().startswith("sudo ")]
+        self.assertEqual(len(runs), 2)                                             # the two transactions, each behind that question
+        self.assertTrue(all("|| stop " in ln for ln in runs))
 
 
 if __name__ == "__main__":
