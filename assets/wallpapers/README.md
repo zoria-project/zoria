@@ -20,8 +20,29 @@ whose pixels did not change is left alone; `--check` only compares).
 | `lantern-nave.png` | LANTERN | The same nave before dawn: a colder, brighter moon, a blue-grey halo, a silver-blue mark. |
 | `ashen-nave.png` | ASHEN | The same nave at the last hour: ash greys, the moon barely there, a bone-grey mark. |
 
-Each preset names its picture (`config.presetWallpaper`) and the desktop shows it until you choose your own wallpaper (Settings → Wallpaper → Desktop picture brings it back). The lock screen adapter
-(`revish-helper's lock screen`) uses the same files for SKY GLASS and NEON NOIR.
+## The pixel-art scenes (ROADMAP 20)
+
+Drawn at 320×180 and scaled ×6 to the nearest pixel (tools/assets/scenes.hpp), one place per family in each preset's own
+four colours. `<preset>-<scene>.png` is the playful one, with someone in it, that the login screen (SDDM) shows;
+`<preset>-<scene>-quiet.png` is the same place with no one in it, the preset's desktop picture. The middle stays free
+for the login panel. Signs are made-up strokes: no words, no one else's names or characters.
+
+| Scene | Presets | The login screen | The desktop (`-quiet`) |
+|---|---|---|---|
+| `supper` | VESPER, LANTERN, ASHEN | The count at the middle of a long candlelit table with twelve guests: one holds out garlic, two doze, one counts a purse; a moon with bats in the right window. | The empty hall: the chairs, his tall one, one bat left hanging. |
+| `servers` | STANDARD, WARDEN, CARBON | A server room after hours: the cat asleep on a warm rack, a robot vacuum dragging out a cable (one server blinks red), a rubber duck on the crash cart. | The aisle humming on its own. |
+| `teahouse` | PORCELAIN, LICHEN, RAKU | A tea house of cats: the ginger one whisks, the grey one sleeps, the calico stares, the black one has just pawed the raku cup off the table. | The cup back on the table's end. |
+| `ridges` | SKY GLASS, LAGOON, STARGLASS | Ridge after ridge in the Appalachians, mist in the valleys, a fire lookout and a cabin: a bear off with a picnic basket, the cat in a balloon, a hiker with the map upside down (fireflies at night). | The ridges, the lookout, the cabin's smoke. |
+| `after-hours` | PROGMAN, ARCHIVE, DRAFTING | The archive at night: a dot-matrix printer's paper down the desk and across the floor, the cat in a pulled-out catalogue drawer, a moth at the screen. | The paper stacked, a box of it on the floor. |
+| `neon` | GHOST, ABYSSAL, TUNGSTEN | A neon city in the rain: the cat's noodle stall, a robot slurping at the counter, someone under a lit umbrella, a drone with a take-away, a koi airship. | The stall, the signs and the rain. |
+| `workshop` | SLAB WORKSPACE, OXIDE, BRASS | The robots' coffee break: one oils another's knee, a third waits at the machine, a small one charges on the bench, the cat in a crate of spare parts. | A mug left under the spout. |
+
+## Which picture goes where
+
+Each preset names its desktop picture (`config.presetWallpaper`, the scene's quiet one) and the desktop shows it until you
+choose your own wallpaper (Settings → Wallpaper → Desktop picture brings it back); every picture above stays there to be
+chosen by hand. The login screen shows the look's `greeter` (assets/locks.json), else its lock `background`. The lock
+screen adapter (`revish-helper's lock screen`) keeps its `background` (SKY GLASS's liquid sky, the naves, …).
 
 Briefs for artists who want to replace them: keep the colour roles of the preset palette, keep the focal point
 off the centre (the clock sits there on the lock screen), and keep a quiet band along the bottom edge.

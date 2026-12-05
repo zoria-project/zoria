@@ -88,7 +88,7 @@
     "config.mediaColorArt": true,
     "config.notificationColorImages": true,
     "config.mediaPosition": "right",
-    "config.presetWallpaper": "standard-dusk.png",
+    "config.presetWallpaper": "warden-servers-quiet.png",
     "config.barRule": true
   }
 }

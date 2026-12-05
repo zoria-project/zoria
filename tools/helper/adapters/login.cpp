@@ -94,7 +94,10 @@ std::string conf(const std::string& preset, const std::string& phosphor, const s
         {"onAccent", !console ? c7("highlight_text") : desktop}, {"danger", sc["dark"].truthy() ? "#ff6b5e" : "#b3261e"},
         {"font", !console ? face : mono}, {"monoFont", !console ? mono : face}, {"radius", py::str(sc["radius"])},
         {"borderWidth", console || sc["bevel"].truthy() ? "2" : "1"}, {"layout", console ? "console" : "card"},
-        {"title", "ReviSH"}, {"greeting", ""}, {"clockFormat", "HH:mm"}, {"dateFormat", "dddd d MMMM"}};
+        {"title", "ReviSH"}, {"greeting", ""}, {"clockFormat", "HH:mm"}, {"dateFormat", "dddd d MMMM"},
+        // the clock and date drawn straight on the picture: white with a shadow on a dark preset's, the preset's own ink
+        // with a light halo on a light one's (white could not be read on the tea house's paper or the morning sky)
+        {"overPicture", sc["dark"].truthy() ? "#ffffff" : c7("text")}, {"overShadow", sc["dark"].truthy() ? "#80000000" : "#b3ffffff"}};
     // a bevelled look's fields: light on a light one (PROGMAN), sunk into the dark on a dark one (SLAB WORKSPACE): a light
     // field under light text could not be read (seen on the login screen, 2026-12-05)
     if (sc["bevel"].truthy()) values[3].second = sc["dark"].truthy() ? desktop : look::mixLower(c7("window"), "#ffffff", 0.55);
@@ -103,10 +106,12 @@ std::string conf(const std::string& preset, const std::string& phosphor, const s
     return out;
 }
 
+// the login screen's picture: the preset's pixel-art scene ("greeter", ROADMAP 20), else the lock screen's background
 std::string wallpaper(const std::string& preset) {
     auto [key, sc] = look::resolve(preset, "", "", js::Value());
     const js::Value& lk = look::lockOf(key);
-    std::string name = lk["background"].str();
+    std::string name = lk["greeter"].str();
+    if (name.empty()) name = lk["background"].str();
     if (name.empty() || name == "screenshot") return "";
     std::string path = g_root + "/assets/wallpapers/" + name;
     std::error_code ec;

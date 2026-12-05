@@ -167,9 +167,9 @@ class Vesper(unittest.TestCase):
             self.assertEqual(v[key], std[key], key)                          # the same shell
         self.assertLess(v["theme.radius"], std["theme.radius"])
         self.assertEqual((v["config.mediaColorArt"], v["config.notificationColorImages"]), (False, False))
-        self.assertEqual((v["theme.fontDisplay"], v["config.presetWallpaper"], v["config.terminalPalette"]), ("Crimson Pro", "vesper-nave.png", "shell"))
+        self.assertEqual((v["theme.fontDisplay"], v["config.presetWallpaper"], v["config.terminalPalette"]), ("Crimson Pro", "vesper-supper-quiet.png", "shell"))
         self.assertIn("ttf-crimson-pro", (ROOT / "packaging/arch/PKGBUILD").read_text())
-        for wall in ("vesper-nave.png", "lantern-nave.png", "ashen-nave.png"):
+        for wall in ("vesper-nave.png", "lantern-nave.png", "ashen-nave.png"):     # the naves stay, to be chosen by hand
             self.assertTrue((ROOT / "assets/wallpapers" / wall).exists(), wall)
 
     def test_quiet_but_readable(self):
@@ -234,6 +234,22 @@ class LockLooks(unittest.TestCase):
             elif look["background"] not in (None, "screenshot") and not (ROOT / "assets/wallpapers" / look["background"]).exists():
                 missing.append(f"{name}: no {look['background']}")
         self.assertEqual(missing, [])
+
+    def test_the_login_screen_shows_the_scene_the_desktop_its_quiet_twin(self):
+        # ROADMAP 20 (2026-12-05): every preset's login screen (SDDM) shows its pixel-art scene, "greeter" in assets/locks.json;
+        # the desktop shows the same place with no one in it (config.presetWallpaper); the lock screen keeps its background
+        import subprocess
+        locks = json.loads((ROOT / "assets/locks.json").read_text())["locks"]
+        for slug in json.loads((ROOT / "presets/index.json").read_text()):
+            p = json.loads((ROOT / f"presets/{slug}.json").read_text())
+            key = json.loads(subprocess.run([str(ROOT / "bin/revish-helper"), "adapter", "scheme", p["name"]], capture_output=True, text=True,
+                                            check=True).stdout)["key"]
+            greeter = locks[key]["greeter"]
+            self.assertTrue((ROOT / "assets/wallpapers" / greeter).is_file(), greeter)
+            self.assertEqual(p["values"]["config.presetWallpaper"], greeter.replace(".png", "-quiet.png"), slug)
+            shown = subprocess.run([str(ROOT / "bin/revish-helper"), "adapter", "sddm", "wallpaper", p["name"]], capture_output=True,
+                                   text=True, check=True).stdout.strip()
+            self.assertEqual(shown, str(ROOT / "assets/wallpapers" / greeter), slug)
 
 
 if __name__ == "__main__":

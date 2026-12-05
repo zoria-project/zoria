@@ -35,6 +35,8 @@ class PresetPictures(unittest.TestCase):
         src = read("tools/assets/assets.cpp")
         table = src[src.index("WALLPAPERS = {"):src.index("};", src.index("WALLPAPERS = {"))]
         drawn = set(re.findall(r'\{"([a-z0-9-]+\.png)", \w+\}', table))
+        for stem in re.findall(r'add\("([a-z0-9-]+)", ', read("tools/assets/scenes.hpp")):   # the pixel-art scenes, two each
+            drawn |= {stem + ".png", stem + "-quiet.png"}
         self.assertEqual(drawn, {p.name for p in (ROOT / "assets/wallpapers").glob("*.png")})
         for f in (ROOT / "presets").glob("*.json"):
             d = json.loads(f.read_text())

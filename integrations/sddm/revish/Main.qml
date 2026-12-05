@@ -18,9 +18,11 @@ Rectangle {
     readonly property int unit: Math.max(14, Math.round(height / 54))        // 20 px at 1080p
     function label(s) { return textMode ? s.toUpperCase() : s }
 
-    // text drawn straight on the desktop: over a picture it is white with a shadow, whatever the preset's ink is
+    // text drawn straight on the desktop: over a picture white with a shadow on a dark preset, its ink with a light halo
+    // on a light one (overPicture, overShadow)
     readonly property bool pictured: config.background !== ""
-    readonly property color over: pictured ? "#ffffff" : config.text
+    readonly property color over: pictured ? (config.overPicture || "#ffffff") : config.text
+    readonly property color shade: config.overShadow || "#80000000"
     property int sessionIndex: sessionModel.lastIndex
     property string message: ""
     property bool failed: false
@@ -64,7 +66,7 @@ Rectangle {
             anchors.horizontalCenter: parent.horizontalCenter
             color: root.over
             style: root.pictured ? Text.Raised : Text.Normal
-            styleColor: "#80000000"
+            styleColor: root.shade
             font.family: root.face
             font.pixelSize: root.unit * 4.4
             text: Qt.formatTime(new Date(), config.clockFormat)
@@ -74,7 +76,7 @@ Rectangle {
             anchors.horizontalCenter: parent.horizontalCenter
             color: root.pictured ? root.over : config.dim
             style: root.pictured ? Text.Raised : Text.Normal
-            styleColor: "#80000000"
+            styleColor: root.shade
             font.family: root.face
             font.pixelSize: root.unit
             text: root.label(Qt.formatDate(new Date(), config.dateFormat))
@@ -256,7 +258,7 @@ Rectangle {
         anchors.bottomMargin: root.unit
         color: root.pictured ? root.over : config.dim
         style: root.pictured ? Text.Raised : Text.Normal
-        styleColor: "#80000000"
+        styleColor: root.shade
         font.family: root.face
         font.pixelSize: root.unit * 0.7
         text: root.label("F1 session · F2 user · F10 suspend · F11 restart · F12 shut down")

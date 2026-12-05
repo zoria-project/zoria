@@ -75,7 +75,7 @@
     "config.workspaceCellSize": 22,
     "config.workspaceGap": 3,
     "theme.bracketInk": "#ff6a36",
-    "config.presetWallpaper": "wireframe-horizon.png",
+    "config.presetWallpaper": "tungsten-neon-quiet.png",
     "config.cornerCut": 10,
     "config.terminalPalette": "shell",
     "config.decrypt": true,

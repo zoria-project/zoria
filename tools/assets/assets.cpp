@@ -21,6 +21,7 @@
 // the same whichever are drawn.
 #include "pil.hpp"
 #include "pyrandom.hpp"
+#include "scenes.hpp"
 #include "sounds.hpp"
 
 #include <QImage>
@@ -558,7 +559,8 @@ static Image ashen() {                                                       // 
                  {168, 162, 154}});
 }
 
-// every wallpaper, by file name, in the order they are drawn (presets/<preset>.json names one with config.presetWallpaper)
+// every wallpaper, by file name, in the order they are drawn (presets/<preset>.json names one with config.presetWallpaper);
+// the pixel-art scenes (scenes.hpp, scenes::all()) are drawn after them
 static const std::vector<std::pair<std::string, std::function<Image()>>> WALLPAPERS = {
     {"sky-glass.png", aero}, {"porcelain-light.png", porcelain}, {"aurora-night.png", aurora}, {"neon-city.png", neon},
     {"polar-frost.png", polar}, {"black-red-void.png", bsd}, {"standard-dusk.png", standard}, {"maximalist-deck.png", maximalist},
@@ -576,13 +578,15 @@ static const std::map<std::string, std::vector<std::pair<int, int>>> NOISE_BEFOR
     {"magnesium-slab.png", {{W / 2, H / 2}, {W / 2, H / 2}, {W / 2, H / 2}}}};
 
 static int wallpapers(const fs::path& out, const std::vector<std::string>& names) {
+    std::vector<std::pair<std::string, std::function<Image()>>> all = WALLPAPERS;
+    for (auto& scene : scenes::all()) all.push_back(scene);
     for (const std::string& n : names)
-        if (std::none_of(WALLPAPERS.begin(), WALLPAPERS.end(), [&](auto& w) { return w.first == n; })) {
+        if (std::none_of(all.begin(), all.end(), [&](auto& w) { return w.first == n; })) {
             fprintf(stderr, "revish-assets: no wallpaper called %s\n", n.c_str());
             return 2;
         }
     makeDirs(out);
-    for (auto& [name, fn] : WALLPAPERS) {
+    for (auto& [name, fn] : all) {
         if (!names.empty() && std::find(names.begin(), names.end(), name) == names.end()) continue;
         srand(1);                                             // where a new process starts the stream
         auto before = NOISE_BEFORE.find(name);

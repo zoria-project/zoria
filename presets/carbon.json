@@ -88,7 +88,7 @@
     "config.mediaColorArt": true,
     "config.notificationColorImages": true,
     "config.mediaPosition": "right",
-    "config.presetWallpaper": "slab-graphite.png",
+    "config.presetWallpaper": "carbon-servers-quiet.png",
     "config.barRule": true
   }
 }

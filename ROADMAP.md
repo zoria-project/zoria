@@ -206,7 +206,10 @@ These exist in the code but have not been confirmed on a real session.
     asleep in an open drawer); GHOST, a neon city at night in Japan, cyberpunk in a playful key (no one else's
     characters or names); SLAB WORKSPACE, robots on a coffee break in a workshop (one oiling another's joint, a cat
     in a crate of parts). Each sketched and shown before it is drawn for good. Open: whether the greeter moves a
-    little (candles flickering, neon buzzing).
+    little (candles flickering, neon buzzing). **Drawn for good** (2026-12-05, the user: take them as they are):
+    `tools/assets/scenes.hpp`, 42 pictures (`<preset>-<scene>.png` and `-quiet.png`, assets/wallpapers/README.md),
+    pixel for pixel the sketches; `greeter` in assets/locks.json for the login screen, `config.presetWallpaper` the
+    quiet one. Still to see: the real login screen once the user has run the root steps.
 21. **LOCKET: files locked from a right click** (the user's wish, 2026-12-05; PRESETS D43 has passwords and read-only
     keys so far). Encrypt and decrypt files as Kleopatra does, from the shell: a right click on a file (desktop icons,
     launcher results, the Nemo action, as NOX's "send to") offers **Lock with LOCKET**, which writes `NAME.gpg` beside

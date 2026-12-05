@@ -87,7 +87,7 @@
     "config.mediaColorArt": true,
     "config.notificationColorImages": true,
     "config.mediaPosition": "right",
-    "config.presetWallpaper": "mission-dusk.png",
+    "config.presetWallpaper": "standard-servers-quiet.png",
     "config.barRule": true
   }
 }

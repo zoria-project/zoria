@@ -83,7 +83,7 @@
     "config.scanlineOpacity": 0,
     "config.grainOpacity": 0,
     "config.idleFadeSeconds": 0,
-    "config.presetWallpaper": "mission-dusk.png",
+    "config.presetWallpaper": "raku-teahouse-quiet.png",
     "config.ribs": true
   }
 }

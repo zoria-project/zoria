@@ -15,7 +15,8 @@ Item {
     function label(s) { return textMode ? String(s).toUpperCase() : s }
     readonly property string picture: g.v("background", "")
     readonly property bool pictured: picture !== ""
-    readonly property color over: pictured ? "#ffffff" : g.v("text", "#eceff3")
+    readonly property color over: pictured ? g.v("overPicture", "#ffffff") : g.v("text", "#eceff3")   // as the SDDM theme
+    readonly property color shade: g.v("overShadow", "#80000000")
     property int sessionIndex: 0
     property int userIndex: 0
 
@@ -58,7 +59,7 @@ Item {
             anchors.horizontalCenter: parent.horizontalCenter
             color: root.over
             style: root.pictured ? Text.Raised : Text.Normal
-            styleColor: "#80000000"
+            styleColor: root.shade
             font.family: root.face
             font.pixelSize: root.unit * 4.4
             text: Qt.formatTime(new Date(), g.v("clockFormat", "HH:mm"))
@@ -68,7 +69,7 @@ Item {
             anchors.horizontalCenter: parent.horizontalCenter
             color: root.pictured ? root.over : g.v("dim", "#9aa3ae")
             style: root.pictured ? Text.Raised : Text.Normal
-            styleColor: "#80000000"
+            styleColor: root.shade
             font.family: root.face
             font.pixelSize: root.unit
             text: root.label(Qt.formatDate(new Date(), g.v("dateFormat", "dddd d MMMM")))
@@ -185,7 +186,7 @@ Item {
         anchors.bottomMargin: root.unit
         color: root.pictured ? root.over : g.v("dim", "#9aa3ae")
         style: root.pictured ? Text.Raised : Text.Normal
-        styleColor: "#80000000"
+        styleColor: root.shade
         font.family: root.face
         font.pixelSize: root.unit * 0.7
         text: root.label("F1 session · F2 user · F10 suspend · F11 restart · F12 shut down")

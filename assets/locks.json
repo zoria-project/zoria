@@ -1,8 +1,9 @@
 {
-  "_comment": "The lock screen per preset (scripts' hyprlock.conf): background \"screenshot\", a picture in assets/wallpapers, or null; the clock's font (the first one installed of a list); a retro requester's colours.",
+  "_comment": "The lock screen per preset (scripts' hyprlock.conf): background \"screenshot\", a picture in assets/wallpapers, or null; greeter, the login screen's own picture (SDDM; the background when there is none); the clock's font (the first one installed of a list); a retro requester's colours.",
   "locks": {
     "aero": {
       "background": "liquid-sky.png",
+      "greeter": "sky-glass-ridges.png",
       "blur": 3,
       "brightness": 0.9,
       "clock_font": "Open Sans Light",
@@ -24,6 +25,7 @@
     },
     "nextstep": {
       "background": null,
+      "greeter": "slab-workspace-workshop.png",
       "blur": 0,
       "brightness": 1.0,
       "clock_font": [
@@ -40,6 +42,7 @@
     },
     "win31": {
       "background": null,
+      "greeter": "progman-after-hours.png",
       "blur": 0,
       "brightness": 1.0,
       "clock_font": [
@@ -104,6 +107,7 @@
     },
     "porcelain": {
       "background": "ceramic-glaze.png",
+      "greeter": "porcelain-teahouse.png",
       "blur": 0,
       "brightness": 1.0,
       "clock_font": [
@@ -170,6 +174,7 @@
     },
     "standard": {
       "background": "mission-dusk.png",
+      "greeter": "standard-servers.png",
       "blur": 0,
       "brightness": 0.9,
       "clock_font": [
@@ -181,6 +186,7 @@
     },
     "maximalist": {
       "background": "wireframe-horizon.png",
+      "greeter": "ghost-neon.png",
       "blur": 0,
       "brightness": 1.0,
       "clock_font": [
@@ -232,6 +238,7 @@
     },
     "warden": {
       "background": "standard-dusk.png",
+      "greeter": "warden-servers.png",
       "blur": 0,
       "brightness": 0.9,
       "clock_font": [
@@ -243,6 +250,7 @@
     },
     "carbon": {
       "background": "slab-graphite.png",
+      "greeter": "carbon-servers.png",
       "blur": 0,
       "brightness": 0.9,
       "clock_font": [
@@ -254,6 +262,7 @@
     },
     "vesper": {
       "background": "vesper-nave.png",
+      "greeter": "vesper-supper.png",
       "blur": 0,
       "brightness": 0.85,
       "clock_font": [
@@ -265,6 +274,7 @@
     },
     "lantern": {
       "background": "lantern-nave.png",
+      "greeter": "lantern-supper.png",
       "blur": 0,
       "brightness": 0.85,
       "clock_font": [
@@ -276,6 +286,7 @@
     },
     "ashen": {
       "background": "ashen-nave.png",
+      "greeter": "ashen-supper.png",
       "blur": 0,
       "brightness": 0.85,
       "clock_font": [
@@ -287,6 +298,7 @@
     },
     "lichen": {
       "background": "polar-frost.png",
+      "greeter": "lichen-teahouse.png",
       "blur": 0,
       "brightness": 1.0,
       "clock_font": [
@@ -297,6 +309,7 @@
     },
     "raku": {
       "background": "mission-dusk.png",
+      "greeter": "raku-teahouse.png",
       "blur": 0,
       "brightness": 1.0,
       "clock_font": [
@@ -307,6 +320,7 @@
     },
     "starglass": {
       "background": "aurora-night.png",
+      "greeter": "starglass-ridges.png",
       "blur": 3,
       "brightness": 0.9,
       "clock_font": "Open Sans Light",
@@ -314,6 +328,7 @@
     },
     "lagoon": {
       "background": "liquid-sky.png",
+      "greeter": "lagoon-ridges.png",
       "blur": 3,
       "brightness": 0.9,
       "clock_font": "Open Sans Light",
@@ -321,6 +336,7 @@
     },
     "abyssal": {
       "background": "wireframe-horizon.png",
+      "greeter": "abyssal-neon.png",
       "blur": 0,
       "brightness": 1.0,
       "clock_font": [
@@ -332,6 +348,7 @@
     },
     "tungsten": {
       "background": "wireframe-horizon.png",
+      "greeter": "tungsten-neon.png",
       "blur": 0,
       "brightness": 1.0,
       "clock_font": [
@@ -343,6 +360,7 @@
     },
     "archive": {
       "background": null,
+      "greeter": "archive-after-hours.png",
       "blur": 0,
       "brightness": 1.0,
       "clock_font": [
@@ -359,6 +377,7 @@
     },
     "drafting": {
       "background": null,
+      "greeter": "drafting-after-hours.png",
       "blur": 0,
       "brightness": 1.0,
       "clock_font": [
@@ -375,6 +394,7 @@
     },
     "oxide": {
       "background": null,
+      "greeter": "oxide-workshop.png",
       "blur": 0,
       "brightness": 1.0,
       "clock_font": [
@@ -391,6 +411,7 @@
     },
     "brass": {
       "background": null,
+      "greeter": "brass-workshop.png",
       "blur": 0,
       "brightness": 1.0,
       "clock_font": [

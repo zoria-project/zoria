@@ -66,7 +66,7 @@
     "config.crtEffects": false,
     "config.typewriter": false,
     "config.iconStyle": "gray",
-    "config.presetWallpaper": "black-red-void.png",
+    "config.presetWallpaper": "oxide-workshop-quiet.png",
     "config.edgeLight": "#8b8b93",
     "theme.edgeLight": "#6e6e74",
     "config.terminalPalette": "shell"
