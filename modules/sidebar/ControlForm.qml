@@ -43,6 +43,7 @@ PanelWindow {
         return false
     }
     function triggerQuick(key) {
+        Sounds.toggle(key === "mail" || QuickToggles.get(key) && QuickToggles.get(key).command ? true : !quickActive(key))
         if (key === "wifi") Net.setWifi(!Net.wifiEnabled)
         else if (key === "bluetooth") Bt.toggle()
         else if (key === "night") Display.toggleNight()

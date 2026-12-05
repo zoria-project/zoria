@@ -47,6 +47,7 @@ ShellRoot {
     }
     readonly property var hotkeys: Hotkeys
     readonly property var plugins: Plugins
+    readonly property var sounds: Sounds          // from the start: it listens for panels, workspaces and warnings itself
     readonly property var appTheme: AppTheme      // the live look, written for DRAGNET and GLOAM
     // A preset switch reloads the whole shell on purpose (services/Settings.qml): Quickshell's own "Config reloaded"
     // box is a developer's notice, not for that. A reload that fails still shows its box.
@@ -210,6 +211,13 @@ ShellRoot {
         function clear(): void { Alerts.clearInjected() }
         function acknowledge(key: string): void { Alerts.acknowledge(key) }
         function toggle(): void { Alerts.panelOpen = !Alerts.panelOpen }
+    }
+    IpcHandler {
+        // the interface sounds (services/Sounds.qml): whether they can play, and what played (in a test: what would have)
+        target: "sounds"
+        function list(): string { return JSON.stringify({ enabled: Config.sounds, bank: Sounds.bankState, error: Sounds.bankError, log: Sounds.log }) }
+        function play(name: string): bool { return Sounds.play(name) }
+        function clear(): void { Sounds.log = [] }
     }
     IpcHandler {
         target: "debug"

@@ -238,6 +238,17 @@ Singleton {
         { group: "ALERTS", target: "config", key: "alertOom", type: "bool", label: "a program was stopped for lack of memory", noPreset: true },
         { group: "ALERTS", target: "config", key: "alertUnits", type: "bool", label: "a service failed", noPreset: true },
 
+        // ------------------------------------------------------------------ interface sounds (services/Sounds.qml)
+        { group: "UI SOUNDS", target: "config", key: "sounds", type: "bool", label: "interface sounds", noPreset: true },
+        { group: "UI SOUNDS", target: "config", key: "soundVolume", type: "real", min: 0, max: 1, step: 0.05, label: "volume", noPreset: true },
+        { group: "UI SOUNDS", target: "config", key: "soundTyping", type: "bool", label: "typing in the shell's fields", noPreset: true },
+        { group: "UI SOUNDS", target: "config", key: "soundPanels", type: "bool", label: "panels opening and closing", noPreset: true },
+        { group: "UI SOUNDS", target: "config", key: "soundToggles", type: "bool", label: "switches and quick toggles", noPreset: true },
+        { group: "UI SOUNDS", target: "config", key: "soundNotify", type: "bool", label: "notifications", noPreset: true },
+        { group: "UI SOUNDS", target: "config", key: "soundAlerts", type: "bool", label: "critical warnings", noPreset: true },
+        { group: "UI SOUNDS", target: "config", key: "soundWorkspaces", type: "bool", label: "another workspace", noPreset: true },
+        { group: "UI SOUNDS", target: "config", key: "soundShutter", type: "bool", label: "a screenshot taken", noPreset: true },
+
         // ------------------------------------------------------------------ colors
         { group: "COLORS", target: "theme", key: "bg", type: "color", label: "background" },
         { group: "COLORS", target: "theme", key: "bgAlt", type: "color", label: "background alt" },

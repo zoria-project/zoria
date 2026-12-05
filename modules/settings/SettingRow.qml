@@ -67,7 +67,7 @@ Rectangle {
         hoverEnabled: row.isBool
         acceptedButtons: row.isBool ? Qt.LeftButton : Qt.NoButton
         cursorShape: row.isBool ? Qt.PointingHandCursor : Qt.ArrowCursor
-        onClicked: Settings.set(row.item, !row.value)
+        onClicked: { Sounds.toggle(!row.value); Settings.set(row.item, !row.value) }
     }
     Rectangle {                                    // changed: differs from the applied preset
         visible: row.dirty

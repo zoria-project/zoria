@@ -56,6 +56,7 @@ SESSION = [
     ("apps-theme", ["tests/apps_theme.py"], ["labwc", "grim", "ffmpeg"], 400),
     ("gloam-play", ["tests/gloam_play.py"], ["labwc", "grim", "ffmpeg"], 300),
     ("alerts-bar", ["tests/alerts_bar.py"], ["labwc", "grim"], 300),
+    ("sounds", ["tests/sounds_session.py"], ["labwc", "wtype", "notify-send"], 300),
     ("runtime-warnings", ["tests/runtime_warnings.py"], ["Hyprland"], 1800),
 ]
 

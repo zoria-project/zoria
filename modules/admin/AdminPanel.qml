@@ -18,6 +18,7 @@ import qs.components
 
 PanelWindow {
     id: root
+    TypingSounds {}                  // the clack of typing in this window's fields (services/Sounds.qml)
     screen: Ui.targetScreen || Quickshell.screens[0]
 
     anchors { top: true; bottom: true; left: true; right: true }

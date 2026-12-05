@@ -6,7 +6,7 @@
 // The sidebar, top to bottom. The first category has no heading. Ctrl+1..6 open the first page of each category.
 var categories = [
     { title: "", groups: ["PRESETS", "PARTS", "MY CHANGES"] },
-    { title: "Appearance", groups: ["LOOK", "COLORS", "TYPE", "THEMES", "WALLPAPER", "AMBIENCE"] },
+    { title: "Appearance", groups: ["LOOK", "COLORS", "TYPE", "THEMES", "WALLPAPER", "AMBIENCE", "UI SOUNDS"] },
     { title: "Desktop", groups: ["BAR", "DOCK", "WORKSPACES", "CONTROL", "WINDOWS", "BEHAVIOUR", "LOCK"] },
     { title: "Devices", groups: ["NETWORK", "BLUETOOTH", "SOUND", "DISPLAYS", "POWER", "INPUT"] },
     { title: "System", groups: ["SHORTCUTS", "SESSION", "ALERTS", "TIME", "LANGUAGE", "ACCESSIBILITY", "DEFAULT APPS", "CAPTURE"] },
@@ -20,6 +20,12 @@ var special = ["PRESETS", "PARTS", "MY CHANGES", "THEMES", "WALLPAPER", "COLORS"
 // Material Design glyphs (Nerd Font code points).
 var pages = {
     "ALERTS": { title: "Critical warnings", icon: 0xF0026, about: "What turns the bar's warning red and pins a card until you acknowledge it" },
+    "UI SOUNDS": { title: "Interface sounds", icon: 0xF030C, about: "The terminal keyboard: a clack as you type in the shell, and the sound of what it does",
+        sections: [
+            { title: "", keys: ["sounds", "soundVolume"] },
+            { title: "Typing", keys: ["soundTyping"] },
+            { title: "What the shell does", keys: ["soundPanels", "soundToggles", "soundNotify", "soundAlerts", "soundWorkspaces", "soundShutter"] }
+        ] },
     "PRESETS": { title: "Presets", icon: 0xF08B5, about: "Whole looks: colours, shapes, bar, dock and effects in one go" },
     "PARTS": { title: "Mix and match", icon: 0xF0558, about: "Take each part of the look from a different preset" },
     "MY CHANGES": { title: "My changes", icon: 0xF02DA, about: "Everything you set that differs from the preset" },

@@ -17,6 +17,7 @@ import qs.components
 
 PanelWindow {
     id: root
+    TypingSounds {}                  // the clack of typing in this window's fields (services/Sounds.qml)
     screen: Ui.targetScreen || Quickshell.screens[0]
 
     anchors { top: true; bottom: true; left: true; right: true }
@@ -711,6 +712,7 @@ PanelWindow {
                                 root.plasmaCurrent = Math.max(0, root.plasmaCurrent - 1); ev.accepted = true
                             }
                             else if (ev.key === Qt.Key_Return || ev.key === Qt.Key_Enter) {
+                                Sounds.play("enter")
                                 if (root.classicHome) root.acceptClassic(root.classicCurrent)
                                 else if (root.plasmaHome) root.acceptPlasma(root.plasmaCurrent)
                                 else root.accept(root.current)

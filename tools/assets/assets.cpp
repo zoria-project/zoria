@@ -7,6 +7,8 @@
 //   revish-assets cursor [OUT_DIR]                   SKY GLASS's cursors, default assets/cursors/revish-sky-glass
 //   revish-assets cursor NAME [OUT_DIR]              a plain theme (porcelain, progman, ...), default assets/cursors/revish-NAME
 //   revish-assets pixel-icons [OUT_DIR]              default assets/pixel-icons
+//   revish-assets sounds [OUT_DIR]                   the interface sounds (sounds.hpp), default assets/sounds
+//   revish-assets sound-demo FILE.wav                all of them in a row, to listen to
 //   --force                                          write every file, also those whose pixels are already the same
 //   --check                                          write nothing: say which files differ from what would be drawn
 //
@@ -17,6 +19,7 @@
 // the same whichever are drawn.
 #include "pil.hpp"
 #include "pyrandom.hpp"
+#include "sounds.hpp"
 
 #include <QImage>
 
@@ -755,6 +758,24 @@ static int pixelIcons(const fs::path& out) {
     return 0;
 }
 
+// ===================================================================================================== sounds
+static bool sameBytes(const fs::path& path, const std::string& bytes) {
+    std::ifstream in(path, std::ios::binary);
+    if (!in) return false;
+    std::string have((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    return have == bytes;
+}
+static void writeBytes(const fs::path& path, const std::string& bytes) {
+    if (!force && sameBytes(path, bytes)) return;
+    if (checkOnly) return mismatch(path);
+    std::ofstream(path, std::ios::binary | std::ios::trunc) << bytes;
+}
+static int soundFiles(const fs::path& out) {
+    makeDirs(out);
+    for (auto& [name, buf] : sounds::all()) writeBytes(out / (name + ".wav"), sounds::wav(buf));
+    return 0;
+}
+
 // ===================================================================================================== main
 static int run(const std::string& cmd, std::vector<std::string> args, const fs::path& root);
 
@@ -767,7 +788,7 @@ int main(int argc, char** argv) {
     }
     fs::path root = fs::weakly_canonical(fs::path(argv[0])).parent_path().parent_path();   // bin/revish-assets in a checkout
     if (args.empty()) {
-        fprintf(stderr, "usage: revish-assets wallpapers [OUT_DIR] [NAME ...] | cursor [NAME] [OUT_DIR] | pixel-icons [OUT_DIR]  [--force|--check]\n");
+        fprintf(stderr, "usage: revish-assets wallpapers [OUT_DIR] [NAME ...] | cursor [NAME] [OUT_DIR] | pixel-icons [OUT_DIR] | sounds [OUT_DIR] | sound-demo FILE  [--force|--check]\n");
         return 2;
     }
     std::string cmd = args[0];
@@ -792,6 +813,8 @@ static int run(const std::string& cmd, std::vector<std::string> args, const fs::
         return 0;
     }
     if (cmd == "pixel-icons") return pixelIcons(args.empty() ? root / "assets/pixel-icons" : fs::path(args[0]));
+    if (cmd == "sounds") return soundFiles(args.empty() ? root / "assets/sounds" : fs::path(args[0]));
+    if (cmd == "sound-demo" && args.size() == 1) { std::ofstream(args[0], std::ios::binary | std::ios::trunc) << sounds::wav(sounds::demo()); return 0; }
     fprintf(stderr, "revish-assets: unknown command %s\n", cmd.c_str());
     return 2;
 }

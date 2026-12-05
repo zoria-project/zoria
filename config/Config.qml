@@ -174,6 +174,16 @@ Singleton {
     property bool alertSmart: true             // a drive reports it is failing
     property bool alertOom: true               // the kernel stopped a program for lack of memory
     property bool alertUnits: true             // a service is in the failed state
+    // interface sounds (services/Sounds.qml): the terminal keyboard (PRESETS D37); typing only in the shell's own fields
+    property bool sounds: true
+    property real soundVolume: 0.5
+    property bool soundTyping: true            // keys, Space, Backspace, Enter in the shell's fields
+    property bool soundPanels: true            // a panel or popup opens or closes
+    property bool soundNotify: true            // a notification pops up
+    property bool soundAlerts: true            // a critical warning
+    property bool soundWorkspaces: true        // another workspace
+    property bool soundShutter: true           // a screenshot is taken
+    property bool soundToggles: true           // a switch or a quick toggle flips
     property bool wallpaperFromPreset: true     // the desktop shows the preset's picture; choosing your own turns this off
     // where your events live: .ics files or vdir folders, comma-separated (bin/revish-helper agenda; nothing is fetched)
     property string calendarSources: "~/.local/share/evolution/calendar, ~/.local/share/calendars, ~/.calendars, ~/.local/share/revish/calendar"

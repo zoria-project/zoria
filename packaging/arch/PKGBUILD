@@ -39,6 +39,7 @@ optdepends=(
     'fish: the themed shell prompt'
     'qmltermwidget: the terminal inside the admin panel'
     'qt6-webengine: the DRAGNET browser'
+    'qt6-multimedia: the interface sounds (the shell is silent without it)'
     'mpv: the GLOAM media gallery (libmpv plays, libavformat reads music tags)'
     'aurorae: the ReviSH window decoration in a KDE session'
     'sddm: the ReviSH login screen (SDDM theme revish)'

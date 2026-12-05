@@ -84,7 +84,10 @@ Singleton {
                     old.dismiss()
                 }
             }
+            const shot = n.appName === "Screenshot"                 // the shutter sounds even in Do Not Disturb: you took it
+            if (shot) Sounds.notification(n.appName, n.summary)
             if (root.dnd && !root.isCritical(n)) return
+            if (!shot) Sounds.notification(n.appName, n.summary)
             root.popups = [n].concat(root.popups).slice(0, Config.notifMaxPopups)
         }
     }

@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls.Basic as Controls
+import qs.services
 import "settingsPages.js" as Pages
 
 // SKY GLASS control panel presentation only: values and persistence belong to Settings.
@@ -32,7 +33,7 @@ RowLayout {
         visible: root.setting.type === "bool"
         checked: root.value === true || root.value === "true"
         Accessible.name: root.setting.label
-        onToggled: root.edited(checked)
+        onToggled: { Sounds.toggle(checked); root.edited(checked) }
         indicator: Rectangle {
             implicitWidth: 15; implicitHeight: 15
             x: 4; y: (parent.height - height) / 2

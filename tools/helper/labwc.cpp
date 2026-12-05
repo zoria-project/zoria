@@ -518,7 +518,8 @@ static int runtime(const std::string& action, const std::vector<std::string>& ar
             int st = system((shellJoin({"wl-copy", "--type", "image/png"}) + " < " + shellQuote(target)).c_str());
             if (st != 0) throw std::runtime_error("wl-copy failed");
         }
-        run({"notify-send", "Screenshot", target}, 5000);
+        // as scripts/screenshot.sh says it: app "Screenshot", which is also what plays the shutter (services/Sounds.qml)
+        run({"notify-send", "-a", "Screenshot", "-i", target, endsWith(mode, "clip") ? "Screenshot copied" : "Screenshot saved", target}, 5000);
         return 0;
     }
     throw std::invalid_argument("Unknown action");

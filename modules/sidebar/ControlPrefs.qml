@@ -101,25 +101,25 @@ PanelWindow {
                     Text { text: (Net.online ? "Connected" : "Not connected") + (Net.type ? " · " + Net.type : ""); color: Theme.fg; font.family: Theme.font; font.pixelSize: Theme.fontNormal }
                     Row { spacing: 8
                         Btn { label: "Wi-Fi"; active: Net.wifiEnabled; onClicked: Net.setWifi(!Net.wifiEnabled) }
-                        Btn { visible: Bt.available; label: "Bluetooth"; active: Bt.enabled; onClicked: Bt.toggle() } }
+                        Btn { visible: Bt.available; label: "Bluetooth"; active: Bt.enabled; onClicked: { Sounds.toggle(!Bt.enabled); Bt.toggle() } } }
                 }
                 // --- Sound
                 Column { visible: root.pane === 1; width: parent.width; spacing: 10
                     SlabSlider { caption: "Output volume"; value: Audio.volume; onMoved: v => Audio.setVolume(v) }
                     Row { spacing: 8
-                        Btn { label: "Speaker mute"; active: Audio.muted; onClicked: Audio.toggleMute() }
-                        Btn { visible: Audio.micReady; label: "Microphone mute"; active: Audio.micMuted; onClicked: Audio.toggleMic() } }
+                        Btn { label: "Speaker mute"; active: Audio.muted; onClicked: { Sounds.toggle(!Audio.muted); Audio.toggleMute() } }
+                        Btn { visible: Audio.micReady; label: "Microphone mute"; active: Audio.micMuted; onClicked: { Sounds.toggle(!Audio.micMuted); Audio.toggleMic() } } }
                 }
                 // --- Display
                 Column { visible: root.pane === 2; width: parent.width; spacing: 10
                     SlabSlider { visible: Display.brightnessAvailable; caption: "Brightness"; value: Display.brightness; onMoved: v => Display.setBrightness(v) }
                     Text { visible: !Display.brightnessAvailable; text: "Brightness cannot be set on this display"; color: Theme.fgDim; font.family: Theme.font; font.pixelSize: Theme.fontNormal }
-                    Btn { label: "Night light"; active: Display.night; onClicked: Display.toggleNight() }
+                    Btn { label: "Night light"; active: Display.night; onClicked: { Sounds.toggle(!Display.night); Display.toggleNight() } }
                 }
                 // --- Power
                 Column { visible: root.pane === 3; width: parent.width; spacing: 10
                     Loader { width: parent.width; source: "PowerModes.qml" }
-                    Btn { label: "No sleep"; active: SleepLock.active; onClicked: SleepLock.toggle() }
+                    Btn { label: "No sleep"; active: SleepLock.active; onClicked: { Sounds.toggle(!SleepLock.active); SleepLock.toggle() } }
                 }
                 // --- Session
                 Row { visible: root.pane === 4; spacing: 8
