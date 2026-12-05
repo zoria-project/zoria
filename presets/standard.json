@@ -75,7 +75,7 @@
     "config.dockIconSize": 40,
     "config.dockHoverScale": 1,
     "config.rootMenu": "desktop",
-    "config.terminalPalette": "standard",
+    "config.terminalPalette": "shell",
     "config.crtEffects": false,
     "config.typewriter": false,
     "config.iconStyle": "theme",

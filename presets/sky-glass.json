@@ -70,6 +70,7 @@
     "config.barHeight": 40,
     "config.idleFadeSeconds": 0,
     "config.presetWallpaper": "sky-glass-ridges-quiet.png",
-    "config.edgeLight": "#e6f4ff"
+    "config.edgeLight": "#e6f4ff",
+    "config.terminalPalette": "shell"
   }
 }

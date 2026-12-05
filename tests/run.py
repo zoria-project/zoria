@@ -57,6 +57,7 @@ SESSION = [
     ("greeter", ["tests/greeter.py"], ["labwc", "wtype"], 200),
     ("keyboard-settings", ["tests/keyboard_settings.py"], ["labwc", "wtype"], 300),
     ("grinder-panel", ["tests/grinder_panel.py"], ["labwc", "grim"], 300),
+    ("terminal-follows", ["tests/terminal_follows.py"], ["labwc", "grim", "alacritty"], 300),
     ("apps-theme", ["tests/apps_theme.py"], ["labwc", "grim", "ffmpeg"], 400),
     ("gloam-play", ["tests/gloam_play.py"], ["labwc", "grim", "ffmpeg"], 300),
     ("alerts-bar", ["tests/alerts_bar.py"], ["labwc", "grim"], 300),

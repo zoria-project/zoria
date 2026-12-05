@@ -74,7 +74,7 @@
     "config.dockIconSize": 56,
     "config.dockHoverScale": 1.6,
     "config.dockLabels": false,
-    "config.terminalPalette": "tahoe",
+    "config.terminalPalette": "shell",
     "config.visualizer": true,
     "config.visualizerStyle": "mirror",
     "config.crtEffects": false,

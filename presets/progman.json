@@ -67,6 +67,7 @@
     "config.typewriter": false,
     "config.iconStyle": "pixel",
     "config.presetWallpaper": "progman-after-hours-quiet.png",
-    "config.cornerCut": 8
+    "config.cornerCut": 8,
+    "config.terminalPalette": "shell"
   }
 }

@@ -66,6 +66,7 @@
     "config.typewriter": false,
     "config.iconStyle": "gray",
     "config.presetWallpaper": "slab-workspace-workshop-quiet.png",
-    "config.edgeLight": "#8b8b93"
+    "config.edgeLight": "#8b8b93",
+    "config.terminalPalette": "shell"
   }
 }

@@ -194,6 +194,12 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
 10. **Other terminals and shells.** alacritty, foot and kitty are coloured (foot is checked with `foot --check-config`;
     kitty is not installed here, so its file is checked as text only). fish, zsh and bash have prompts. bash's comes in
     through `PROMPT_COMMAND`, so a ~/.bashrc that sets `PROMPT_COMMAND` itself beats it; `REVISH_KEEP_PROMPT=1` keeps your own.
+    2026-12-05, the user's report ("alacritty's theming does not change with the desktop's"): the six head
+    presets kept console palettes of their own, five of them almost the same black, so a switch between them
+    changed nothing to the eye. Every preset's console now follows its desktop (`config.terminalPalette: shell`,
+    as the eighteen sub-presets had it); the named palettes stay a choice in the settings.
+    `tests/terminal_follows.py`: a real alacritty in a private session, its colour on the screen after each switch.
+    A look applied before this keeps the palette it saved until the preset is applied again.
 11. **A dock per workspace.** Done on Hyprland and Wayfire: with "this desktop only" on, the dock and the task strip
     list only what runs on the workspace in front (a minimised window always stays listed). Hyprland's IPC knows each
     window's workspace; on Wayfire `scripts/wayfire-ipc.py front-watch` works it out from where each window sits in the
