@@ -24,7 +24,7 @@ Column {
     function keyOf(d) { return Journal.dateKey(new Date(year, month, d)) }
 
     Text {
-        text: Qt.locale().standaloneMonthName(root.month, Locale.LongFormat) + " " + root.year
+        text: Qt.formatDate(new Date(root.year, root.month, 1), "MMMM yyyy")      // as the bar's calendar names it, not the system locale
         color: Theme.fgDim; font.family: Theme.fontDisplay; font.pixelSize: Theme.fontNormal
     }
     Grid {
@@ -32,12 +32,12 @@ Column {
         columnSpacing: 2
         rowSpacing: 2
         Repeater {
-            model: 7
+            model: ["MO", "TU", "WE", "TH", "FR", "SA", "SU"]
             Text {
-                required property int index
+                required property var modelData
                 width: 28
                 horizontalAlignment: Text.AlignHCenter
-                text: Qt.locale().dayName((index + 1) % 7, Locale.NarrowFormat)
+                text: modelData
                 color: Theme.fgFaint; font.family: Theme.font; font.pixelSize: Theme.fontSmall - 1
             }
         }

@@ -196,6 +196,22 @@ class AppThemes(unittest.TestCase):
             self.assertIn("layout=console", (stage / "theme.conf.user").read_text())
 
 
+    def test_every_login_field_can_be_read(self):
+        # what you type at the login screen against its field, for every preset (SLAB WORKSPACE once had light on light)
+        def lum(h):
+            c = [int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+            c = [x / 12.92 if x <= 0.03928 else ((x + 0.055) / 1.055) ** 2.4 for x in c]
+            return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+        names = subprocess.run([str(ROOT / "bin/revish-helper"), "adapter", "presets"], capture_output=True, text=True, check=True).stdout.split("\n")
+        low = []
+        for name in filter(None, names):
+            conf = dict(l.split("=", 1) for l in self.sddm.conf(name).splitlines() if "=" in l and not l.startswith("#"))
+            a, b = sorted((lum(conf["text"]), lum(conf["field"])))
+            if (b + 0.05) / (a + 0.05) < 4.5:
+                low.append(f"{name}: {conf['text']} on {conf['field']}")
+        self.assertEqual(low, [])
+
+
 class CompositorSettings(unittest.TestCase):
     def setUp(self):
         sys.path.insert(0, str(ROOT / "tests/shim"))

@@ -49,6 +49,14 @@ Item {
         const oavail = Math.max(10, (bandBottom - bandTop) * 0.6 - 8 * Math.max(0, outs.length - 1))
         let oy = bandTop + (bandBottom - bandTop) * 0.2
         const right = outs.map(o => { const h = Math.max(2, oavail * o.v / Math.max(1, otot)); const r = { y: oy, h: h, o: o }; oy += h + 8; return r })
+        // the labels at their ribbons, but never on top of each other: pushed down, then back up from the bottom
+        const lineH = Theme.fontSmall + 3
+        let prev = -1e9
+        for (const r of left) { r.ly = Math.max(r.y + r.h / 2 - lineH / 2, prev + lineH); prev = r.ly }
+        let next = height - lineH
+        for (let i = left.length - 1; i >= 0; i--) { left[i].ly = Math.min(left[i].ly, next); next = left[i].ly - lineH }
+        prev = -1e9
+        for (const r of right) { r.ly = Math.max(r.y + r.h / 2 - lineH / 2, prev + lineH); prev = r.ly }
         return { left: left, right: right, tot: tot }
     }
 
@@ -105,7 +113,7 @@ Item {
         Text {
             required property var modelData
             x: 0; width: root.labelW
-            y: modelData.y + modelData.h / 2 - height / 2
+            y: modelData.ly
             horizontalAlignment: Text.AlignRight
             text: root.name(modelData.c.source) + "  " + root.k(modelData.c.tokens)
             color: Theme.fgDim; font.family: Theme.font; font.pixelSize: Theme.fontSmall - 1
@@ -117,7 +125,7 @@ Item {
         Text {
             required property var modelData
             x: root.width - root.labelW + 4; width: root.labelW - 4
-            y: modelData.y + modelData.h / 2 - height / 2
+            y: modelData.ly
             text: modelData.o.name
             color: root.outColor(modelData.o.name); font.family: Theme.font; font.pixelSize: Theme.fontSmall - 1
             elide: Text.ElideRight

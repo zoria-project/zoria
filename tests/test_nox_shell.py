@@ -79,5 +79,62 @@ class Wiring(unittest.TestCase):
         self.assertTrue((ROOT / "assets/app-icons/revish-nox.svg").exists())
 
 
+class Mascot(unittest.TestCase):
+    def test_the_cat_is_drawn_and_in_the_panel(self):
+        # a black cat with a white belly (PRESETS D40), four frames from revish-assets nox-cat, crisp at whole multiples
+        from PIL import Image
+        for frame in ("idle", "blink", "work", "glance"):
+            im = Image.open(ROOT / f"assets/nox/cat-{frame}.png").convert("RGBA")
+            self.assertEqual(im.size, (32, 32))
+            colours = {c for c in im.getdata() if c[3]}
+            self.assertIn((20, 16, 22, 255), colours)                          # black
+            self.assertIn((255, 255, 255, 255), colours)                       # the belly
+        cat = read("components/NoxCat.qml")
+        self.assertIn("smooth: false", cat)
+        self.assertIn("Config.reducedMotion", cat)
+        self.assertNotRegex(cat, r"property \w+ scale\b")                     # Item's own (Qt 6.12: FINAL)
+        panel = read("modules/panels/NoxPanel.qml")
+        self.assertIn("NoxCat { zoom: 4", panel)                              # before the first message
+        self.assertIn("NoxCat { zoom: 2; visible: talk.count > 0", panel)     # beside the field after it
+
+
+class Views(unittest.TestCase):
+    def test_each_request_writes_a_message_of_its_own(self):
+        nox = read("services/Nox.qml")
+        self.assertIn("last.role === kind && !textBreak", nox)
+        self.assertIn('case "request":\n            textBreak = true', nox)
+
+    def test_a_listed_folder_is_one_row(self):
+        files = read("components/NoxFiles.qml")
+        self.assertIn("if (node.dirs[f.name]) { node.dirs[f.name].f = f; return false }", files)
+
+    def test_labels_stay_inside_and_apart(self):
+        self.assertIn("width - margin - 110 - (labelW / 2 + 4)", read("components/NoxNetwork.qml"))
+        self.assertIn("prev + lineH", read("components/NoxFlow.qml"))
+
+
+class JournalAndVerbs(unittest.TestCase):
+    def test_what_you_let_it_do_is_kept(self):
+        nox = read("services/Nox.qml")
+        approve = nox.split("function approve(id, answer, feedback) {")[1].split("\n    }")[0]
+        self.assertIn('note((answer === "deny" ? "refused"', approve)               # every answer to an approval
+        run = nox.split("function runAction(id, action) {")[1].split("\n    }")[0]
+        self.assertLess(run.index("DesktopMd.allows(action)"), run.index("note("))   # and each desktop action it did
+        self.assertIn('"/revish/nox/journal.md"', nox)                              # on this computer, as markdown
+        self.assertIn('label: "JOURNAL"', read("modules/panels/NoxPanel.qml"))
+
+    def test_quick_verbs(self):
+        nox = read("services/Nox.qml")
+        verb = nox.split("function verb(what, path, isDir) {")[1].split("\n    }")[0]
+        self.assertIn("attachPath(path, isDir)", verb)
+        self.assertIn("only after I agree", verb)                                   # a rename is suggested, then asked
+        launcher = read("modules/launcher/Launcher.qml")
+        self.assertIn('Nox.verb("summarise", path, dir)', launcher)
+        self.assertIn('Nox.verb("rename", path, false)', launcher)
+        send = read("scripts/nox-send.sh")
+        self.assertIn('ipc call nox verb "$verb" "$p" "$dir"', send)
+        self.assertIn("function verb(what: string, path: string, dir: bool)", read("shell.qml"))
+
+
 if __name__ == "__main__":
     unittest.main()

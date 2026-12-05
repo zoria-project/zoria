@@ -112,6 +112,16 @@ def main():
             time.sleep(1)
             check(not (ws / "pwned").exists() and not any(m["text"].startswith("desktop:") for m in state().get("messages", [])[n:]),
                   "but never run")
+            time.sleep(1)
+            journal = Path(call("nox", "journal"))
+            kept = journal.read_text() if journal.exists() else ""
+            check("allowed once · edit notes.txt" in kept and "did on the desktop · " in kept and "cmd:" not in kept,
+                  f"the journal keeps what you let it do, and nothing else ({kept.count(chr(10))} lines)")
+            call("nox", "verb", "summarise", str(ws / "notes.txt"), "false")
+            s = wait(lambda s: any(m["role"] == "user" and m["text"].startswith("Summarise notes.txt") for m in s.get("messages", [])), 20)
+            check(any(m["role"] == "user" and m["text"].startswith("Summarise notes.txt") and m.get("attached") == ["notes.txt"]
+                      for m in s.get("messages", [])), "a quick verb from a right click asks at once, with the file")
+            wait(lambda s: not s.get("busy"), 20)
             md = call("nox", "desktop")
             check("```revish" in md and "workspace:2" in md and "cmd:" not in md and "ui:session" not in md, "desktop.md lists actions, never a command or the session")
     finally:

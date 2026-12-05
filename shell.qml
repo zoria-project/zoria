@@ -109,7 +109,10 @@ ShellRoot {
     PanelLoader { wanted: Panels.isOpen("windows"); WindowPanel {} }
     PanelLoader { wanted: Panels.isOpen("nox"); NoxPanel {} }                  // NOX, the local agent (services/Nox.qml)
     PanelLoader { wanted: Panels.isOpen("strata"); StrataPanel {} }            // STRATA, the day journal (services/Journal.qml)
+    PanelLoader { wanted: Panels.isOpen("locket"); LocketPanel {} }            // LOCKET, the passwords and the keys (services/Locket.qml)
     readonly property var netMon: NetMon      // upload alert runs even with the panel closed
+    readonly property var clipboard: Clipboard   // from the start: the history keeps copies made before its panel opens
+    readonly property var journal: Journal       // from the start: STRATA keeps the day whether or not its panel was opened
     readonly property var shortcuts: Shortcuts // user key bindings (TUNER → SHORTCUTS)
     readonly property var recorder: Rec        // screen recording lives as long as the shell
     readonly property var lockInfo: Lock       // feeds the ReviSH lock screen
@@ -229,6 +232,32 @@ ShellRoot {
         function open(): void { Panels.setOpen("strata", true) }
     }
     IpcHandler {
+        // LOCKET, the passwords and the keys (services/Locket.qml): what is known, never a secret, and no attribute beyond an
+        // entry's label, its service and its login; copying and generating as from the panel (the tests' fake keyring)
+        target: "locket"
+        function state(): string {
+            return JSON.stringify({ service: Locket.service, loading: Locket.loading, status: Locket.status, holding: Locket.holding,
+                                    asking: Locket.asking, held: Locket.heldLabel, open: Panels.isOpen("locket"),
+                                    collections: Locket.collections.map(c => ({ label: c.label, locked: c.locked })),
+                                    entries: Locket.items.map(i => ({ label: i.label, service: String(i.attrs.service || i.attrs.application || ""),
+                                                                      login: i.user, locked: i.locked })),
+                                    ssh: Locket.ssh.map(k => ({ name: k.name, fp: k.fp, inAgent: k.inAgent, file: k.file })),
+                                    gpg: Locket.gpg.map(k => ({ uid: k.uid, fp: k.fp, expires: k.expires, secret: k.secret,
+                                                                subs: k.subs.map(s => ({ fp: s.fp, expires: s.expires, caps: s.caps })) })),
+                                    expiring: Locket.expiring })
+        }
+        function refresh(): void { Locket.refresh() }
+        function refreshShards(): void { Locket.refreshShards() }
+        function copy(label: string): bool { const i = Locket.items.find(e => e.label === label); if (i) Locket.copy(i); return !!i }
+        function copyLogin(label: string): bool { const i = Locket.items.find(e => e.label === label); if (i) Locket.copyUser(i); return !!(i && i.user) }
+        function generateFor(label: string, login: string, site: string): void { Locket.generate(label, "", Locket.entryAttrs(label, login, site)) }
+        function clear(): void { Locket.clearNow() }
+        function lock(): void { Locket.lockAll() }
+        function choose(label: string): bool { const i = Locket.items.find(e => e.label === label); Locket.page = "passwords"; Locket.chosen = i ? i.path : ""; return !!i }
+        function page(name: string): void { Locket.page = name === "shards" ? "shards" : "passwords"; if (name === "shards") Locket.refreshShards() }
+        function open(): void { Panels.setOpen("locket", true) }
+    }
+    IpcHandler {
         // NOX, the local agent (services/Nox.qml): what it shows, things to send it, and events as if from its engine (tests)
         target: "nox"
         function state(): string {
@@ -242,6 +271,8 @@ ShellRoot {
         function attachFile(path: string): void { Nox.attachPath(path, false) }
         function attachDir(path: string): void { Nox.attachPath(path, true) }
         function attachText(name: string, text: string): void { Nox.attachText(name, text) }
+        function verb(what: string, path: string, dir: bool): void { Nox.verb(what, path, dir) }    // summarise, rename (nox-send.sh)
+        function journal(): string { return Nox.journalPath }
         function approve(id: string, answer: string): void { Nox.approve(id, answer, "") }
         function answer(id: string, text: string): void { Nox.answer(id, text) }
         function stop(): void { Nox.stop() }

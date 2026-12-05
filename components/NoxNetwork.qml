@@ -38,8 +38,9 @@ Item {
                                 depth: depth[t.id], row: cols[depth[t.id]].indexOf(t.id), rows: cols[depth[t.id]].length, maxDepth: maxDepth }))
     }
     readonly property int margin: 24
+    readonly property int labelW: 140                           // a task's title under its dot; the last column keeps half of it inside
     function px(n) {
-        const usable = width - 2 * margin - 120
+        const usable = width - margin - 110 - (labelW / 2 + 4)
         return n.depth === 0 ? margin + 50 : margin + 110 + (n.maxDepth <= 1 ? usable / 2 : (n.depth - 1) * usable / Math.max(1, n.maxDepth - 1))
     }
     function py(n) { return margin + (n.row + 0.5) * (height - 2 * margin) / n.rows }
@@ -154,8 +155,10 @@ Item {
                 anchors.horizontalCenter: parent.horizontalCenter
                 anchors.top: parent.bottom
                 anchors.topMargin: 4
-                width: 140
+                width: root.labelW
                 horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.Wrap
+                maximumLineCount: 2
                 text: nd.modelData.title
                 color: nd.hot ? Theme.fg : nd.modelData.state === "todo" || nd.modelData.state === "dropped" ? Theme.fgFaint : Theme.fgDim
                 font.family: Theme.font; font.pixelSize: Theme.fontSmall - 1

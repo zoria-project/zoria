@@ -1,0 +1,11 @@
+[Nemo Action]
+# Summarise with NOX — ReviSH's local agent (PRESETS D40, services/Nox.qml): it reads the file (or folder) and says what
+# is in it, in the NOX panel. Installed with revish-nox.nemo_action by `revish-helper app-entries`.
+Active=true
+Name=Summarise with NOX
+Comment=Ask NOX, the local agent of the ReviSH desktop, what is in this
+Exec=sh "@SHELL@/scripts/nox-send.sh" --summarise %F
+Icon-Name=revish-nox
+Selection=s
+Extensions=any;
+Quote=double

@@ -207,5 +207,34 @@ class FastSwitch(unittest.TestCase):
         self.assertIn('key !== "config.presetName"', switch)
 
 
+class AppSchemes(unittest.TestCase):
+    def test_text_can_be_read_on_every_surface(self):
+        # the colours other programs get (KDE, GTK, the login screen): text on windows, views, fields and buttons. STARGLASS
+        # once kept SKY GLASS's light surfaces under its own light text (2026-12-05). ms-dos is a text console of its own.
+        schemes = json.loads((ROOT / "assets/frames.json").read_text())["schemes"]
+        low = [f"{k}: {role} {round(contrast(s['text'], s[role]), 2)}" for k, s in schemes.items() if k != "ms-dos"
+               for role in ("window", "base", "alt_base", "button") if role in s and contrast(s["text"], s[role]) < 4.5]
+        self.assertEqual(low, [])
+
+
+class LockLooks(unittest.TestCase):
+    def test_every_preset_has_a_lock_and_login_look(self):
+        # the lock screen and the login screen (assets/locks.json, by look key); VESPER and the sub-presets had none until
+        # 2026-12-05, so their login screen came without its picture or clock font
+        import subprocess
+        locks = json.loads((ROOT / "assets/locks.json").read_text())["locks"]
+        missing = []
+        for slug in json.loads((ROOT / "presets/index.json").read_text()):
+            name = json.loads((ROOT / f"presets/{slug}.json").read_text())["name"]
+            key = json.loads(subprocess.run([str(ROOT / "bin/revish-helper"), "adapter", "scheme", name], capture_output=True, text=True,
+                                            check=True).stdout)["key"]
+            look = locks.get(key)
+            if look is None:
+                missing.append(f"{name} ({key})")
+            elif look["background"] not in (None, "screenshot") and not (ROOT / "assets/wallpapers" / look["background"]).exists():
+                missing.append(f"{name}: no {look['background']}")
+        self.assertEqual(missing, [])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -193,6 +193,11 @@ Singleton {
     property bool journalApps: true            // which application was in front, and how long (its name only)
     property bool journalMusic: true           // what played
     property string journalDir: "Documents/Journal"   // relative to $HOME: one markdown file a day
+    // LOCKET, the passwords and the keys (services/Locket.qml, PRESETS D43)
+    property int locketClearSecs: 20           // a copied password leaves the clipboard after this
+    property int locketLength: 24              // GENERATE: how many characters
+    property bool locketSymbols: true          // GENERATE: symbols as well as letters and digits
+    property int locketWarnDays: 30            // SHARDS: a key this close to its end is marked
     property bool wallpaperFromPreset: true     // the desktop shows the preset's picture; choosing your own turns this off
     // where your events live: .ics files or vdir folders, comma-separated (bin/revish-helper agenda; nothing is fetched)
     property string calendarSources: "~/.local/share/evolution/calendar, ~/.local/share/calendars, ~/.calendars, ~/.local/share/revish/calendar"

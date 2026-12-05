@@ -180,6 +180,8 @@ PanelWindow {
 
     readonly property bool clipMode: query.startsWith(";")
     readonly property bool paletteMode: query.startsWith(">")
+    readonly property bool locketMode: query.startsWith("*")      // LOCKET's passwords: Enter copies one, Shift+Enter the login
+    onLocketModeChanged: if (locketMode) Locket.refreshSoon()
     onClipModeChanged: if (clipMode) Clipboard.refresh()
 
     // ------------------------------------------------------------------ command palette
@@ -342,6 +344,11 @@ PanelWindow {
             return Clipboard.items
                 .filter(i => f === "" || i.text.toLowerCase().indexOf(f) >= 0)
                 .map(i => ({ kind: "clip", name: i.text, id: i.id }))
+        }
+        if (locketMode) {
+            // names, logins and sites only: the passwords themselves never come this way (services/Locket.qml)
+            return Locket.find(query.slice(1)).slice(0, 60)
+                .map(i => ({ kind: "locket", name: i.label + (i.user ? "  ·  " + i.user : "") + (i.locked ? "  · locked" : ""), item: i }))
         }
         if (paletteMode) {
             // Some entry points already prefill `>` in the input. Be tolerant
@@ -509,13 +516,21 @@ PanelWindow {
         }
     }
 
-    // a right click on a path or a clipboard entry: send it to NOX, the local agent (services/Nox.qml)
+    // a right click on a path or a clipboard entry: send it to NOX, the local agent (services/Nox.qml); a path also gets
+    // the quick verbs, summarise and (a file) rename by its content
     function noxMenu(r, at) {
         if (!r || (r.kind !== "path" && r.kind !== "clip")) return
         const home = Quickshell.env("HOME") || "~"
-        const send = r.kind === "path" ? () => { Ui.launcher = false; Nox.attachPath(String(r.path).replace(/^~(?=\/|$)/, home), false) }
-                                       : () => { Ui.launcher = false; Nox.attachText("clipboard", r.name) }
-        Menus.open([{ label: "Send to NOX", run: send }], at.x, at.y, root.screen)
+        if (r.kind === "clip") {
+            Menus.open([{ label: "Send to NOX", run: () => { Ui.launcher = false; Nox.attachText("clipboard", r.name) } }], at.x, at.y, root.screen)
+            return
+        }
+        const path = String(r.path).replace(/^~(?=\/|$)/, home)
+        const dir = path.endsWith("/")
+        const items = [{ label: "Send to NOX", run: () => { Ui.launcher = false; Nox.attachPath(path, dir) } },
+                       { label: "Summarise with NOX", run: () => { Ui.launcher = false; Nox.verb("summarise", path, dir) } }]
+        if (!dir) items.push({ label: "Rename by content (NOX)", run: () => { Ui.launcher = false; Nox.verb("rename", path, false) } })
+        Menus.open(items, at.x, at.y, root.screen)
     }
     function accept(i) {
         const r = results[i]
@@ -546,6 +561,7 @@ PanelWindow {
         else if (r.kind === "path") Quickshell.execDetached(["sh", "-c", "xdg-open \"$1\"", "sh", r.path.replace(/^~/, Quickshell.env("HOME") || "~")])
         else if (r.kind === "web") Panels.run("web", ["--open", r.q])
         else if (r.kind === "clip") Clipboard.copy(r.id)
+        else if (r.kind === "locket") Locket.copy(r.item)
         else if (r.kind === "clipclear") Clipboard.clear()
         else if (r.act === "admin") Ui.toggleAdmin()
         else if (r.act === "sidebar") Ui.sidebar = true
@@ -627,6 +643,7 @@ PanelWindow {
                     elide: Text.ElideRight
                     content: root.clipMode
                         ? "CLIPBOARD // " + (Clipboard.backend === "none" ? "no backend (install cliphist or run copyq)" : Clipboard.backend + " · " + root.results.length)
+                        : root.locketMode ? "LOCKET // " + (!Locket.service ? "no keyring answered" : root.results.length + "  ·  Enter copies the password, Shift+Enter the login")
                         : root.showJob && Jobs.current ? "JOB #" + Jobs.current.id + " // " + (Jobs.current.running ? "running" : "exit " + Jobs.current.code)
                         : root.paletteMode ? "COMMAND // " + root.results.length + (Jobs.runningCount > 0 ? "  ·  " + Jobs.runningCount + " running" : "")
                         : root.classicMode ? (root.allPrograms ? (root.selectedCategory || "All Programs") : "Start")
@@ -640,7 +657,7 @@ PanelWindow {
                 Txt {
                     text: root.fullscreenMode ? "FULLSCREEN · CATEGORIES · ESC CLOSE"
                         : root.cornerMode ? (root.classicMode ? "Programs and places" : Theme.tonal ? "type to search · > commands · ; clipboard" : "APPLICATIONS")
-                        : "apps · windows · commands · math   ·   > command   ; clipboard   : panels"
+                        : "apps · windows · commands · math   ·   > command   ; clipboard   : panels   * passwords"
                     color: Theme.fgFaint
                     font.pixelSize: Theme.fontSmall
                 }
@@ -718,6 +735,11 @@ PanelWindow {
                             }
                             else if (root.plasmaHome && ev.key === Qt.Key_Left) {
                                 root.plasmaCurrent = Math.max(0, root.plasmaCurrent - 1); ev.accepted = true
+                            }
+                            else if ((ev.key === Qt.Key_Return || ev.key === Qt.Key_Enter) && (ev.modifiers & Qt.ShiftModifier) && root.locketMode) {
+                                const r = root.results[root.current]
+                                if (r && r.kind === "locket") { Ui.launcher = false; Locket.copyUser(r.item) }
+                                ev.accepted = true
                             }
                             else if (ev.key === Qt.Key_Return || ev.key === Qt.Key_Enter) {
                                 Sounds.play("enter")

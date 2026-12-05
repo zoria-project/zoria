@@ -4,6 +4,7 @@
 //   revish-helper adapter sddm PRESET              the login theme's theme.conf.user (SDDM and the ReviSH greeter)
 //   revish-helper adapter sddm stage PRESET DIR    the whole SDDM theme into DIR (scripts/install-sddm.sh)
 //   revish-helper adapter sddm wallpaper PRESET    the picture its login look uses, "" for none
+//   revish-helper adapter sddm sync PRESET         recolour the installed SDDM theme now (once its two files are yours)
 //   revish-helper adapter presets                  the built-in presets' public names, one per line
 //   revish-helper adapter presets bundle NAME      the values of one as JSON (what settings.json holds after applying it)
 //   revish-helper adapter ly PRESET [--lang] [--current FILE] [--base FILE]   Ly's whole config.ini (or the language file)
@@ -92,6 +93,13 @@ int main(const std::vector<std::string>& args) {
             }
             login::sync(args[1], phosphor, appearance, pal, args[2]);
             login::greeterSync(args[1], phosphor, appearance, pal, args[3]);
+            return 0;
+        }
+        //   sddm sync PRESET: recolour the installed theme now (only once its two files are yours: install-sddm.sh)
+        if (args.size() >= 3 && args[0] == "sddm" && args[1] == "sync") {
+            std::string done = login::sync(rest(2), "", "", js::Value(), "/usr/share/sddm/themes/revish");
+            if (done.empty()) { fprintf(stderr, "the login theme's colours are not yours to write (install-sddm.sh prints the two commands)\n"); return 1; }
+            printf("%s\n", done.c_str());
             return 0;
         }
         if (args.size() >= 3 && args[0] == "sddm" && args[1] == "wallpaper") { printf("%s\n", login::wallpaper(rest(2)).c_str()); return 0; }

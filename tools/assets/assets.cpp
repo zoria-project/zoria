@@ -8,6 +8,7 @@
 //   revish-assets cursor NAME [OUT_DIR]              a plain theme (porcelain, progman, ...), default assets/cursors/revish-NAME
 //   revish-assets pixel-icons [OUT_DIR]              default assets/pixel-icons
 //   revish-assets app-icons [OUT_DIR]               NOX's pixel logo, default assets/app-icons
+//   revish-assets nox-cat [OUT_DIR]                 NOX's mascot, four 32 x 32 frames, default assets/nox
 //   revish-assets sounds [OUT_DIR]                   the interface sounds (sounds.hpp), default assets/sounds
 //   revish-assets sound-demo FILE.wav                all of them in a row, to listen to
 //   --force                                          write every file, also those whose pixels are already the same
@@ -900,6 +901,159 @@ static int appIcons(const fs::path& out) {
     return 0;
 }
 
+// NOX's mascot (PRESETS D40): a black cat with a white belly, sitting, 32 x 32, in the logo's colours (C cream outline,
+// K black, W white, Y the eyes, R pink). Four frames for the panel (components/NoxCat.qml): resting, a blink, at work
+// (the tail along the floor, swished against the resting one) and a glance down at what waits for a click.
+static const std::map<char, std::optional<C3>> CAT_PAL = {
+    {'.', std::nullopt}, {'C', C3{247, 234, 212}}, {'K', C3{20, 16, 22}}, {'W', C3{255, 255, 255}}, {'Y', C3{245, 183, 0}},
+    {'R', C3{232, 150, 170}}};
+static const std::vector<std::pair<std::string, std::vector<std::string>>> CAT_FRAMES = {
+    {"idle", {
+        "................................",
+        "................................",
+        "......CC..........CC............",
+        ".....CKKC........CKKC...........",
+        ".....CKRKC......CKRKC...........",
+        ".....CKRKKCCCCCCKKRKC...........",
+        "....CKKKKKKKKKKKKKKKKC..........",
+        "....CKKKKKKKKKKKKKKKKC..........",
+        "....CKKYKYKKKKKKYKYKKC...CCCC...",
+        "....CKKYKYKKKKKKYKYKKC..CKKKKC..",
+        "..CCCKKKKKKKRRKKKKKKKCCCKKCCKKC.",
+        "....CKKKKKKWWWWKKKKKKC.CKC..CKKC",
+        "..CC.CKKKKWWWWWWKKKKC.CCC...CKKC",
+        "......CCKKWWWWWWKKCC........CKKC",
+        ".......CKKWWWWWWKKC.........CKKC",
+        "......CKKKWWWWWWKKKC........CKKC",
+        "......CKKKWWWWWWKKKC........CKKC",
+        ".....CKKKWWWWWWWWKKKC......CKKC.",
+        ".....CKKKWWWWWWWWKKKC......CKKC.",
+        "....CKKKKWWWWWWWWKKKKC.....CKKC.",
+        "....CKKKKWWWWWWWWKKKKC....CKKC..",
+        "....CKKKKWWWWWWWWKKKKC....CKKC..",
+        "...CKKKKKWWWWWWWWKKKKKC..CKKC...",
+        "...CKKKKKKWWWWWWKKKKKKCCCKKC....",
+        "...CKKKKKKKWWWWKKKKKKKKKKKC.....",
+        "...CKKKKWWWKKKKWWWKKKKKKKC......",
+        "...CKKKWWWWKKKKWWWWKKKCCC.......",
+        "...CCCCCCCCCCCCCCCCCCCC.........",
+        "................................",
+        "................................",
+        "................................",
+        "................................"}},
+    {"blink", {
+        "................................",
+        "................................",
+        "......CC..........CC............",
+        ".....CKKC........CKKC...........",
+        ".....CKRKC......CKRKC...........",
+        ".....CKRKKCCCCCCKKRKC...........",
+        "....CKKKKKKKKKKKKKKKKC..........",
+        "....CKKKKKKKKKKKKKKKKC..........",
+        "....CKKKKKKKKKKKKKKKKC...CCCC...",
+        "....CKKCCCKKKKKKCCCKKC..CKKKKC..",
+        "..CCCKKKKKKKRRKKKKKKKCCCKKCCKKC.",
+        "....CKKKKKKWWWWKKKKKKC.CKC..CKKC",
+        "..CC.CKKKKWWWWWWKKKKC.CCC...CKKC",
+        "......CCKKWWWWWWKKCC........CKKC",
+        ".......CKKWWWWWWKKC.........CKKC",
+        "......CKKKWWWWWWKKKC........CKKC",
+        "......CKKKWWWWWWKKKC........CKKC",
+        ".....CKKKWWWWWWWWKKKC......CKKC.",
+        ".....CKKKWWWWWWWWKKKC......CKKC.",
+        "....CKKKKWWWWWWWWKKKKC.....CKKC.",
+        "....CKKKKWWWWWWWWKKKKC....CKKC..",
+        "....CKKKKWWWWWWWWKKKKC....CKKC..",
+        "...CKKKKKWWWWWWWWKKKKKC..CKKC...",
+        "...CKKKKKKWWWWWWKKKKKKCCCKKC....",
+        "...CKKKKKKKWWWWKKKKKKKKKKKC.....",
+        "...CKKKKWWWKKKKWWWKKKKKKKC......",
+        "...CKKKWWWWKKKKWWWWKKKCCC.......",
+        "...CCCCCCCCCCCCCCCCCCCC.........",
+        "................................",
+        "................................",
+        "................................",
+        "................................"}},
+    {"work", {
+        "................................",
+        "................................",
+        "......CC..........CC............",
+        ".....CKKC........CKKC...........",
+        ".....CKRKC......CKRKC...........",
+        ".....CKRKKCCCCCCKKRKC...........",
+        "....CKKKKKKKKKKKKKKKKC..........",
+        "....CKKKKKKKKKKKKKKKKC..........",
+        "....CKKYKYKKKKKKYKYKKC..........",
+        "....CKKYKYKKKKKKYKYKKC..........",
+        "..CCCKKKKKKKRRKKKKKKKCCC........",
+        "....CKKKKKKWWWWKKKKKKC..........",
+        "..CC.CKKKKWWWWWWKKKKC.CC........",
+        "......CCKKWWWWWWKKCC............",
+        ".......CKKWWWWWWKKC.............",
+        "......CKKKWWWWWWKKKC............",
+        "......CKKKWWWWWWKKKC............",
+        ".....CKKKWWWWWWWWKKKC...........",
+        ".....CKKKWWWWWWWWKKKC...........",
+        "....CKKKKWWWWWWWWKKKKC.......CC.",
+        "....CKKKKWWWWWWWWKKKKC......CKKC",
+        "....CKKKKWWWWWWWWKKKKC......CKKC",
+        "...CKKKKKWWWWWWWWKKKKKC.....CKKC",
+        "...CKKKKKKWWWWWWKKKKKKCCCCCCKKC.",
+        "...CKKKKKKKWWWWKKKKKKKKKKKKKKKC.",
+        "...CKKKKWWWKKKKWWWKKKKKKKKKKKC..",
+        "...CKKKWWWWKKKKWWWWKKKCCCCCCC...",
+        "...CCCCCCCCCCCCCCCCCCCC.........",
+        "................................",
+        "................................",
+        "................................",
+        "................................"}},
+    {"glance", {
+        "................................",
+        "................................",
+        "......CC..........CC............",
+        ".....CKKC........CKKC...........",
+        ".....CKRKC......CKRKC...........",
+        ".....CKRKKCCCCCCKKRKC...........",
+        "....CKKKKKKKKKKKKKKKKC..........",
+        "....CKKKKKKKKKKKKKKKKC..........",
+        "....CKKYYYKKKKKKYYYKKC...CCCC...",
+        "....CKKYKYKKKKKKYKYKKC..CKKKKC..",
+        "..CCCKKKKKKKRRKKKKKKKCCCKKCCKKC.",
+        "....CKKKKKKWWWWKKKKKKC.CKC..CKKC",
+        "..CC.CKKKKWWWWWWKKKKC.CCC...CKKC",
+        "......CCKKWWWWWWKKCC........CKKC",
+        ".......CKKWWWWWWKKC.........CKKC",
+        "......CKKKWWWWWWKKKC........CKKC",
+        "......CKKKWWWWWWKKKC........CKKC",
+        ".....CKKKWWWWWWWWKKKC......CKKC.",
+        ".....CKKKWWWWWWWWKKKC......CKKC.",
+        "....CKKKKWWWWWWWWKKKKC.....CKKC.",
+        "....CKKKKWWWWWWWWKKKKC....CKKC..",
+        "....CKKKKWWWWWWWWKKKKC....CKKC..",
+        "...CKKKKKWWWWWWWWKKKKKC..CKKC...",
+        "...CKKKKKKWWWWWWKKKKKKCCCKKC....",
+        "...CKKKKKKKWWWWKKKKKKKKKKKC.....",
+        "...CKKKKWWWKKKKWWWKKKKKKKC......",
+        "...CKKKWWWWKKKKWWWWKKKCCC.......",
+        "...CCCCCCCCCCCCCCCCCCCC.........",
+        "................................",
+        "................................",
+        "................................",
+        "................................"}},
+};
+static int noxCat(const fs::path& out) {
+    makeDirs(out);
+    for (const auto& [name, grid] : CAT_FRAMES) {
+        const int n = int(grid.size());
+        Image img = make(RGBA, n, n);
+        for (int y = 0; y < n; y++)
+            for (int x = 0; x < n; x++)
+                if (auto col = CAT_PAL.at(grid[y][x])) point(img, x, y, rgba(*col));
+        save(img, out / ("cat-" + name + ".png"));
+    }
+    return 0;
+}
+
 // ===================================================================================================== sounds
 static bool sameBytes(const fs::path& path, const std::string& bytes) {
     std::ifstream in(path, std::ios::binary);
@@ -930,7 +1084,7 @@ int main(int argc, char** argv) {
     }
     fs::path root = fs::weakly_canonical(fs::path(argv[0])).parent_path().parent_path();   // bin/revish-assets in a checkout
     if (args.empty()) {
-        fprintf(stderr, "usage: revish-assets wallpapers [OUT_DIR] [NAME ...] | cursor [NAME] [OUT_DIR] | pixel-icons [OUT_DIR] | app-icons [OUT_DIR] | sounds [OUT_DIR] | sound-demo FILE  [--force|--check]\n");
+        fprintf(stderr, "usage: revish-assets wallpapers [OUT_DIR] [NAME ...] | cursor [NAME] [OUT_DIR] | pixel-icons [OUT_DIR] | app-icons [OUT_DIR] | nox-cat [OUT_DIR] | sounds [OUT_DIR] | sound-demo FILE  [--force|--check]\n");
         return 2;
     }
     std::string cmd = args[0];
@@ -956,6 +1110,7 @@ static int run(const std::string& cmd, std::vector<std::string> args, const fs::
     }
     if (cmd == "pixel-icons") return pixelIcons(args.empty() ? root / "assets/pixel-icons" : fs::path(args[0]));
     if (cmd == "app-icons") return appIcons(args.empty() ? root / "assets/app-icons" : fs::path(args[0]));
+    if (cmd == "nox-cat") return noxCat(args.empty() ? root / "assets/nox" : fs::path(args[0]));
     if (cmd == "sounds") return soundFiles(args.empty() ? root / "assets/sounds" : fs::path(args[0]));
     if (cmd == "sound-demo" && args.size() == 1) { std::ofstream(args[0], std::ios::binary | std::ios::trunc) << sounds::wav(sounds::demo()); return 0; }
     fprintf(stderr, "revish-assets: unknown command %s\n", cmd.c_str());

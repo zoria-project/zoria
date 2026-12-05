@@ -26,6 +26,7 @@ Singleton {
     property bool connected: false        // a hello came
     property bool busy: false
     property string lastError: ""
+    property bool textBreak: false        // a request ended: its text is whole
 
     // ------------------------------------------------------------------ what it has done, for the panel
     property var messages: []      // {role: user|assistant|reasoning|info|error, text}
@@ -85,6 +86,8 @@ Singleton {
         attachments = []
     }
     function approve(id, answer, feedback) {
+        const a = approvals.find(x => x.id === id)
+        if (a) note((answer === "deny" ? "refused" : answer === "always" ? "allowed always here" : "allowed once") + " · " + describe(a))
         approvals = approvals.filter(a => a.id !== id)
         command({ cmd: "approve", id: id, answer: answer, feedback: feedback || "" })
         markTool(id, answer === "deny" ? "denied" : "running")
@@ -105,6 +108,21 @@ Singleton {
         lastError = ""
     }
 
+    // ------------------------------------------------------------------ the journal: what you let it do, and what it did
+    // A markdown file on this computer, one line each (PRESETS D40: every action waits for a click and goes into a journal).
+    readonly property string journalPath: (Quickshell.env("XDG_STATE_HOME") || ((Quickshell.env("HOME") || "") + "/.local/state"))
+                                          + "/revish/nox/journal.md"
+    function note(text) {
+        const line = "- " + Qt.formatDateTime(new Date(), "yyyy-MM-dd HH:mm:ss") + " · " + String(text).replace(/\s*\n\s*/g, " ")
+                     + (workspace !== "" ? " · in " + workspace.replace(Quickshell.env("HOME") || "\u0000", "~") : "")
+        Quickshell.execDetached(["sh", "-c", 'mkdir -p "$(dirname "$1")" && { [ -s "$1" ] || printf "# NOX: what you let it do\\n\\n" > "$1"; } && printf "%s\\n" "$2" >> "$1"',
+                                 "sh", journalPath, line])
+    }
+    function openJournal() {
+        Quickshell.execDetached(["sh", "-c", 'mkdir -p "$(dirname "$1")" && { [ -s "$1" ] || printf "# NOX: what you let it do\\n\\n" > "$1"; } && exec xdg-open "$1"',
+                                 "sh", journalPath])
+    }
+
     // ------------------------------------------------------------------ things sent to it from the desktop
     function attachPath(path, isDir) {
         const p = String(path)
@@ -119,6 +137,18 @@ Singleton {
         Panels.setOpen("nox", true)
     }
     function detach(name) { attachments = attachments.filter(a => a.name !== name) }
+    // a right click's quick verbs (PRESETS D40): "ask" leaves it waiting as a chip for your words; "summarise" and "rename"
+    // ask at once. A rename is only suggested; the file is renamed by a command that waits for your click like any other.
+    function verb(what, path, isDir) {
+        attachPath(path, isDir)
+        const name = String(path).replace(/\/+$/, "").split("/").pop()
+        if (what === "summarise")
+            send(isDir ? "Summarise what is in the folder " + name + ": what it is for, and what is in it, briefly."
+                       : "Summarise " + name + " for me: what it is, and what is in it, briefly.")
+        else if (what === "rename")
+            send("Read " + name + " and suggest a clearer file name for it, from what is in it (keep its extension). "
+                 + "Ask me first; rename it in its folder only after I agree.")
+    }
     // the selection (the primary one) or the clipboard, by a key (Shortcuts: nox:selection, nox:clipboard)
     function attachPaste(which) {
         paste.which = which
@@ -142,9 +172,10 @@ Singleton {
             const kind = e.kind === "reasoning" ? "reasoning" : "assistant"
             const d = String(e.delta || "")
             const last = messages.length ? messages[messages.length - 1] : null
-            if (last && last.role === kind) {
+            if (last && last.role === kind && !textBreak) {
                 const m = messages.slice(); m[m.length - 1] = Object.assign({}, last, { text: last.text + d }); messages = m
             } else messages = messages.concat([{ role: kind, text: d }])
+            textBreak = false
             const o = Object.assign({}, outputs); o[kind === "reasoning" ? "reasoning" : "content"] += d.length; outputs = o
             break
         }
@@ -186,6 +217,7 @@ Singleton {
             break
         }
         case "request":
+            textBreak = true                    // what the next request writes is a new message, not more of this one
             requests = requests.concat([{ prompt_n: e.prompt_n || 0, cache_n: e.cache_n || 0, predicted_n: e.predicted_n || 0,
                                           prompt_ms: e.prompt_ms || 0, predicted_ms: e.predicted_ms || 0 }])
             break
@@ -228,6 +260,7 @@ Singleton {
             return
         }
         DesktopMd.run(action)
+        note("did on the desktop · " + DesktopMd.label(action) + " (" + action + ")")
         messages = messages.concat([{ role: "info", text: "desktop: " + DesktopMd.label(action) }])
         command({ cmd: "result", id: id, ok: true, text: "done: " + action })
     }

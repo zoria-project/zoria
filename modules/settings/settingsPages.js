@@ -10,7 +10,7 @@ var categories = [
     { title: "Desktop", groups: ["BAR", "DOCK", "WORKSPACES", "CONTROL", "WINDOWS", "BEHAVIOUR", "LOCK"] },
     { title: "Devices", groups: ["NETWORK", "BLUETOOTH", "SOUND", "DISPLAYS", "POWER", "INPUT"] },
     { title: "System", groups: ["SHORTCUTS", "SESSION", "ALERTS", "TIME", "LANGUAGE", "ACCESSIBILITY", "DEFAULT APPS", "CAPTURE"] },
-    { title: "Apps", groups: ["PATHS", "GLOAM", "NOX", "STRATA", "COMMANDS", "PLUGINS"] }
+    { title: "Apps", groups: ["PATHS", "GLOAM", "NOX", "STRATA", "LOCKET", "COMMANDS", "PLUGINS"] }
 ]
 
 // Pages that show something of their own besides (or instead of) rows, so they are listed even with no rows.
@@ -130,6 +130,7 @@ var pages = {
             { title: "Folders", keys: ["notesDir", "downloadDir"] }
         ] },
     "STRATA": { title: "STRATA", icon: 0xF00ED, about: "The day journal: what it keeps of your day, and where your own words go" },
+    "LOCKET": { title: "LOCKET", icon: 0xF0306, about: "Passwords from your keyring and your SSH and GPG keys: how long a copy stays, what GENERATE makes" },
     "NOX": { title: "NOX", icon: 0xF011B, about: "The local agent: where its model runs and the folder it works in" },
     "GLOAM": { title: "Gloam", icon: 0xF0FCE, about: "The media player: playback and search",
         sections: [

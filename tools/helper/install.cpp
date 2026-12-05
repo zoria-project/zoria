@@ -367,9 +367,9 @@ namespace appentries {
 static const char* ENTRIES[] = {"dragnet.desktop", "gloam.desktop", "revish-grinder.desktop"};
 static const char* ICONS[] = {"revish-dragnet.svg", "revish-gloam.svg", "revish-grinder.svg"};
 
-// NOX's "Send to NOX" in Nemo's right-click menu (PRESETS D40), and NOX's icon, which that menu shows; the icon is the
-// user's own drawing (pixel art), not one of the cats on black above
-static const char* NEMO_ACTION = "revish-nox.nemo_action";
+// NOX in Nemo's right-click menu (PRESETS D40): send to it, summarise with it, rename by content; and NOX's icon, which
+// those show; the icon is the user's own drawing (pixel art), not one of the cats on black above
+static const char* NEMO_ACTIONS[] = {"revish-nox.nemo_action", "revish-nox-summary.nemo_action", "revish-nox-rename.nemo_action"};
 static const char* NOX_ICON = "revish-nox.svg";
 
 std::vector<std::string> write(const std::string& root, const std::string& appsDir, const std::string& iconsDir, mode_t mode = 0644,
@@ -379,12 +379,14 @@ std::vector<std::string> write(const std::string& root, const std::string& appsD
     std::vector<std::string> done;
     if (!nemoDir.empty()) {
         makeDirs(nemoDir);
-        std::string text = readFile(g_root + "/integrations/nemo/" + NEMO_ACTION);
-        for (size_t p = 0; (p = text.find("@SHELL@", p)) != std::string::npos; p += root.size()) text.replace(p, 7, root);
-        std::string path = nemoDir + "/" + NEMO_ACTION;
-        writeText(path, text);
-        chmod(path.c_str(), mode);
-        done.push_back(path);
+        for (auto name : NEMO_ACTIONS) {
+            std::string text = readFile(g_root + "/integrations/nemo/" + name);
+            for (size_t p = 0; (p = text.find("@SHELL@", p)) != std::string::npos; p += root.size()) text.replace(p, 7, root);
+            std::string path = nemoDir + "/" + name;
+            writeText(path, text);
+            chmod(path.c_str(), mode);
+            done.push_back(path);
+        }
         std::string icon = iconsDir + "/" + NOX_ICON;
         writeText(icon, readFile(g_root + "/assets/app-icons/" + NOX_ICON));
         chmod(icon.c_str(), mode);
@@ -414,7 +416,7 @@ std::vector<std::string> remove() {
     std::vector<std::string> paths;
     for (auto n : ENTRIES) paths.push_back(dataHome() + "/applications/" + n);
     for (auto n : ICONS) paths.push_back(dataHome() + "/icons/hicolor/scalable/apps/" + n);
-    paths.push_back(dataHome() + "/nemo/actions/" + NEMO_ACTION);
+    for (auto n : NEMO_ACTIONS) paths.push_back(dataHome() + "/nemo/actions/" + n);
     paths.push_back(dataHome() + "/icons/hicolor/scalable/apps/" + NOX_ICON);
     for (auto& p : paths) if (exists(p)) { unlink(p.c_str()); gone.push_back(p); }
     return gone;

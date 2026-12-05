@@ -26,6 +26,7 @@ FloatingPanel {
 
     headerExtra: [
         Btn { visible: Nox.busy; label: "STOP"; flat: true; fontSize: 10; onClicked: Nox.stop() },
+        Btn { label: "JOURNAL"; flat: true; fontSize: 10; onClicked: Nox.openJournal() },     // what you let it do (a markdown file)
         Btn { label: "NEW"; flat: true; fontSize: 10; onClicked: Nox.reset() }
     ]
 
@@ -89,14 +90,19 @@ FloatingPanel {
                             }
                         }
                     }
-                    Text {
+                    Column {                                         // before the first message: the cat, and what it does
                         visible: talk.count === 0
                         anchors.centerIn: parent
                         width: parent.width - 20
-                        horizontalAlignment: Text.AlignHCenter
-                        wrapMode: Text.Wrap
-                        text: "Ask NOX for something. It works in a folder of its own (or the folder of what you send it) and asks before it changes anything."
-                        color: Theme.fgFaint; font.family: Theme.font; font.pixelSize: Theme.fontSmall
+                        spacing: 14
+                        NoxCat { zoom: 4; anchors.horizontalCenter: parent.horizontalCenter }
+                        Text {
+                            width: parent.width
+                            horizontalAlignment: Text.AlignHCenter
+                            wrapMode: Text.Wrap
+                            text: "Ask NOX for something. It works in a folder of its own (or the folder of what you send it) and asks before it changes anything."
+                            color: Theme.fgFaint; font.family: Theme.font; font.pixelSize: Theme.fontSmall
+                        }
                     }
                 }
 
@@ -154,39 +160,45 @@ FloatingPanel {
                     }
                 }
 
-                Rectangle {
+                RowLayout {
                     Layout.fillWidth: true
-                    implicitHeight: Math.min(140, Math.max(36, field.implicitHeight + 14))
-                    color: Theme.bgAlt
-                    border.width: 1; border.color: field.activeFocus ? Theme.accent : Theme.line
-                    radius: Math.min(Theme.radius, 8)
-                    Flickable {
-                        anchors.fill: parent; anchors.margins: 7
-                        contentHeight: field.implicitHeight
-                        clip: true
-                        boundsBehavior: Flickable.StopAtBounds
-                        TextEdit {
-                            id: field
-                            width: parent.width
-                            wrapMode: TextEdit.Wrap
-                            color: Theme.fg
-                            selectionColor: Theme.accent
-                            selectedTextColor: Theme.onAccent
-                            font.family: Theme.font
-                            font.pixelSize: Theme.fontNormal
-                            focus: true
-                            Keys.onPressed: ev => {
-                                if ((ev.key === Qt.Key_Return || ev.key === Qt.Key_Enter) && !(ev.modifiers & Qt.ShiftModifier)) {
-                                    root.submit(); ev.accepted = true
+                    spacing: 6
+                    Rectangle {
+                        Layout.fillWidth: true
+                        Layout.alignment: Qt.AlignBottom
+                        implicitHeight: Math.min(140, Math.max(36, field.implicitHeight + 14))
+                        color: Theme.bgAlt
+                        border.width: 1; border.color: field.activeFocus ? Theme.accent : Theme.line
+                        radius: Math.min(Theme.radius, 8)
+                        Flickable {
+                            anchors.fill: parent; anchors.margins: 7
+                            contentHeight: field.implicitHeight
+                            clip: true
+                            boundsBehavior: Flickable.StopAtBounds
+                            TextEdit {
+                                id: field
+                                width: parent.width
+                                wrapMode: TextEdit.Wrap
+                                color: Theme.fg
+                                selectionColor: Theme.accent
+                                selectedTextColor: Theme.onAccent
+                                font.family: Theme.font
+                                font.pixelSize: Theme.fontNormal
+                                focus: true
+                                Keys.onPressed: ev => {
+                                    if ((ev.key === Qt.Key_Return || ev.key === Qt.Key_Enter) && !(ev.modifiers & Qt.ShiftModifier)) {
+                                        root.submit(); ev.accepted = true
+                                    }
                                 }
-                            }
-                            Text {
-                                visible: field.text === ""
-                                text: Nox.asks.length ? "Your answer…" : "Write to NOX…  (Shift+Enter: a new line)"
-                                color: Theme.fgFaint; font: field.font
+                                Text {
+                                    visible: field.text === ""
+                                    text: Nox.asks.length ? "Your answer…" : "Write to NOX…  (Shift+Enter: a new line)"
+                                    color: Theme.fgFaint; font: field.font
+                                }
                             }
                         }
                     }
+                    NoxCat { zoom: 2; visible: talk.count > 0; Layout.alignment: Qt.AlignBottom }   // beside the field once you talk
                 }
             }
 

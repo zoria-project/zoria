@@ -175,5 +175,15 @@ These exist in the code but have not been confirmed on a real session.
     approvals and bwrap sandbox in C++/Qt), one JSON object a line with the panel (the protocol in nox.cpp's header),
     tested against a stand-in llama-server (tests/test_nox.py, tests/nox_mock_server.py). The panel (its three
     views), desktop.md, the right click (desktop icons, launcher, Nemo) and the selection key are built and pass in
-    a private labwc session (tests/nox_panel.py). Next: a journal of the actions it took, and quick verbs on a right
-    click (ask, summarise, rename by content).
+    a private labwc session (tests/nox_panel.py). Since then: its mascot in the panel (a black cat with a white belly,
+    `revish-assets nox-cat`), a journal of what you let it do (a markdown file in the state folder), and the quick verbs
+    on a right click (summarise, rename by content) in the launcher and Nemo.
+20. **Playful pixel-art login backgrounds** (the user's wish, 2026-12-05). The SDDM theme of each preset (and the
+    ReviSH greeter, which looks like it) gets a background of its own: a playful pixel-art scene in the preset's
+    palette, a joke where the desktop wallpaper stays calm. For the gothic family (VESPER and its sub-presets), for
+    example, a vampire count at the middle of a long candlelit table with his twelve apostles, a Last Supper of the
+    undead. Drawn by `revish-assets` like the wallpapers (no downloaded art, no one else's characters or names: the
+    count is a count, and no preset is named after him), at a low resolution and scaled up nearest-neighbour, so it
+    stays crisp on any screen; `theme.conf`'s `background` points at it. Installing it stays root-side
+    (`install.sh --sddm`, the user runs sudo). Open: a scene for each family, sketches shown to the user first; and
+    whether the greeter moves a little (candles flickering).

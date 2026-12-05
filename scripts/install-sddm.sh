@@ -17,6 +17,23 @@ helper="$root/bin/revish-helper"
 [ -x "$helper" ] || sh "$root/scripts/build-helper.sh" >/dev/null
 "$helper" adapter sddm stage "$preset" "$stage" >/dev/null || { echo "no login look for preset '$preset'"; exit 1; }
 user=$(id -un)
+theme=/usr/share/sddm/themes/revish
+# the ReviSH package already put the theme there: only its two colour files and the choice of theme need root
+if command -v pacman >/dev/null 2>&1 && pacman -Qoq "$theme" >/dev/null 2>&1; then
+    echo "The ReviSH package installed the login theme ($theme). Two commands need root; run them yourself:"
+    echo "  sudo chown $user $theme/theme.conf.user $theme/background.png"
+    echo "  printf '[Theme]\\nCurrent=revish\\n' | sudo tee /etc/sddm.conf.d/zz-revish.conf >/dev/null"
+    echo
+    echo "Then, as you (no root), its colours for preset '$preset' now; every later preset change does it by itself:"
+    echo "  '$helper' adapter sddm sync '$preset'"
+    echo
+    echo "Look at it without logging out:"
+    echo "  sddm-greeter-qt6 --test-mode --theme '$stage'"
+    echo
+    echo "Back to your previous login screen:"
+    echo "  sudo rm /etc/sddm.conf.d/zz-revish.conf"
+    exit 0
+fi
 echo "Staged the ReviSH login screen for preset '$preset' in:"
 echo "  $stage"
 echo

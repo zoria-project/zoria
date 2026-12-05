@@ -229,6 +229,181 @@
       "brightness": 0.55,
       "clock_font": "Inter Display",
       "frame": null
+    },
+    "warden": {
+      "background": "standard-dusk.png",
+      "blur": 0,
+      "brightness": 0.9,
+      "clock_font": [
+        "Inter Display",
+        "Inter",
+        "Noto Sans"
+      ],
+      "frame": null
+    },
+    "carbon": {
+      "background": "slab-graphite.png",
+      "blur": 0,
+      "brightness": 0.9,
+      "clock_font": [
+        "Inter Display",
+        "Inter",
+        "Noto Sans"
+      ],
+      "frame": null
+    },
+    "vesper": {
+      "background": "vesper-nave.png",
+      "blur": 0,
+      "brightness": 0.85,
+      "clock_font": [
+        "Crimson Pro",
+        "Inter Display",
+        "Inter"
+      ],
+      "frame": null
+    },
+    "lantern": {
+      "background": "lantern-nave.png",
+      "blur": 0,
+      "brightness": 0.85,
+      "clock_font": [
+        "Crimson Pro",
+        "Inter Display",
+        "Inter"
+      ],
+      "frame": null
+    },
+    "ashen": {
+      "background": "ashen-nave.png",
+      "blur": 0,
+      "brightness": 0.85,
+      "clock_font": [
+        "Crimson Pro",
+        "Inter Display",
+        "Inter"
+      ],
+      "frame": null
+    },
+    "lichen": {
+      "background": "polar-frost.png",
+      "blur": 0,
+      "brightness": 1.0,
+      "clock_font": [
+        "Inter Display",
+        "Inter"
+      ],
+      "frame": null
+    },
+    "raku": {
+      "background": "mission-dusk.png",
+      "blur": 0,
+      "brightness": 1.0,
+      "clock_font": [
+        "Inter Display",
+        "Inter"
+      ],
+      "frame": null
+    },
+    "starglass": {
+      "background": "aurora-night.png",
+      "blur": 3,
+      "brightness": 0.9,
+      "clock_font": "Open Sans Light",
+      "frame": "glass"
+    },
+    "lagoon": {
+      "background": "liquid-sky.png",
+      "blur": 3,
+      "brightness": 0.9,
+      "clock_font": "Open Sans Light",
+      "frame": "glass"
+    },
+    "abyssal": {
+      "background": "wireframe-horizon.png",
+      "blur": 0,
+      "brightness": 1.0,
+      "clock_font": [
+        "Fira Sans Condensed",
+        "Iosevka Nerd Font",
+        "DejaVu Sans Mono"
+      ],
+      "frame": null
+    },
+    "tungsten": {
+      "background": "wireframe-horizon.png",
+      "blur": 0,
+      "brightness": 1.0,
+      "clock_font": [
+        "Fira Sans Condensed",
+        "Iosevka Nerd Font",
+        "DejaVu Sans Mono"
+      ],
+      "frame": null
+    },
+    "archive": {
+      "background": null,
+      "blur": 0,
+      "brightness": 1.0,
+      "clock_font": [
+        "Liberation Sans",
+        "DejaVu Sans"
+      ],
+      "frame": null,
+      "requester": {
+        "field": "#5B6578",
+        "slab": "#AAB3C2",
+        "edge": "#17418F",
+        "text": "#0B1630"
+      }
+    },
+    "drafting": {
+      "background": null,
+      "blur": 0,
+      "brightness": 1.0,
+      "clock_font": [
+        "Liberation Sans",
+        "DejaVu Sans"
+      ],
+      "frame": null,
+      "requester": {
+        "field": "#000A3D",
+        "slab": "#0D1A6E",
+        "edge": "#00D8E0",
+        "text": "#F2F6FF"
+      }
+    },
+    "oxide": {
+      "background": null,
+      "blur": 0,
+      "brightness": 1.0,
+      "clock_font": [
+        "Liberation Sans",
+        "DejaVu Sans"
+      ],
+      "frame": null,
+      "requester": {
+        "field": "#070708",
+        "slab": "#19191B",
+        "edge": "#6E6E74",
+        "text": "#DCDCDF"
+      }
+    },
+    "brass": {
+      "background": null,
+      "blur": 0,
+      "brightness": 1.0,
+      "clock_font": [
+        "Liberation Sans",
+        "DejaVu Sans"
+      ],
+      "frame": null,
+      "requester": {
+        "field": "#14130F",
+        "slab": "#322F28",
+        "edge": "#B8AD8A",
+        "text": "#EFE7CC"
+      }
     }
   }
 }

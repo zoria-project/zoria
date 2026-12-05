@@ -53,5 +53,14 @@ class Ipc(unittest.TestCase):
         self.assertEqual(bad, [])
 
 
+class StartsWithTheShell(unittest.TestCase):
+    def test_services_that_keep_things_run_from_the_start(self):
+        # a singleton is made on first use; these must keep things from the start, not from the first look at their panel
+        # (the clipboard history missed copies, STRATA missed the day; caught by tests/locket_panel.py, 2026-12-05)
+        shell = (ROOT / "shell.qml").read_text()
+        for name in ("Sounds", "NetMon", "Clipboard", "Journal"):
+            self.assertRegex(shell, rf"readonly property var \w+: {name}\b")
+
+
 if __name__ == "__main__":
     unittest.main()

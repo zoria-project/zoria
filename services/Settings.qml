@@ -259,6 +259,11 @@ Singleton {
         { group: "STRATA", target: "config", key: "journalApps", type: "bool", label: "which application was in front (its name, never a title)", noPreset: true },
         { group: "STRATA", target: "config", key: "journalMusic", type: "bool", label: "what played", noPreset: true },
         { group: "STRATA", target: "config", key: "journalDir", type: "string", label: "folder of your entries (~/…)", noPreset: true },
+        // ------------------------------------------------------------------ LOCKET, the passwords and the keys (services/Locket.qml)
+        { group: "LOCKET", target: "config", key: "locketClearSecs", type: "int", min: 5, max: 120, label: "a copied password is gone after (s)", noPreset: true },
+        { group: "LOCKET", target: "config", key: "locketLength", type: "int", min: 12, max: 64, label: "generated passwords: length", noPreset: true },
+        { group: "LOCKET", target: "config", key: "locketSymbols", type: "bool", label: "generated passwords: symbols too", noPreset: true },
+        { group: "LOCKET", target: "config", key: "locketWarnDays", type: "int", min: 1, max: 365, label: "mark keys this many days before they end", noPreset: true },
 
         // ------------------------------------------------------------------ colors
         { group: "COLORS", target: "theme", key: "bg", type: "color", label: "background" },
