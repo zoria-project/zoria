@@ -60,10 +60,120 @@ Singleton {
         const ws = workspaceFor(attachments)
         if (ws !== "") args.push("--workspace", ws)
         if (Config.noxModel !== "") args.push("--model", Config.noxModel)
+        args.push("--mode", Config.noxMode, "--write", Config.noxWrite, "--exec", Config.noxExec, "--outside", Config.noxOutside)
         proc.command = args
         proc.running = true
     }
     function stopEngine() { if (proc.running) proc.signal(15) }
+
+    // ------------------------------------------------------------------ what it is for, what it may do (ROADMAP 25)
+    property string mode: Config.noxMode
+    property var policy: ({ write: Config.noxWrite, exec: Config.noxExec, outside: Config.noxOutside })      // as the engine holds it
+    property var grants: []                    // folders outside its own it was let into: {path, write}
+    function set(key, value) { const item = Settings.schema.find(i => i.key === key); if (item) Settings.set(item, value) }
+    function setMode(m) {
+        if (busy || m === Config.noxMode) return
+        set("noxMode", m)
+        clearView()                             // another job is a new conversation
+    }
+    function cycle(key) {                       // a click on a permission in the panel: ask → allow → never → ask
+        const order = ["ask", "allow", "never"]
+        set(key, order[(order.indexOf(Config[key]) + 1) % 3])
+    }
+    function revoke(path) { command({ cmd: "revoke", path: path }) }
+    function setWorkspace(path) {
+        const p = String(path || "").trim()
+        set("noxWorkspace", p)
+        if (p !== "" && proc.running && !busy) { command({ cmd: "workspace", path: expand(p) }); clearView() }
+    }
+    function pickWorkspace() { picker.running = true }
+    Connections {
+        target: Config
+        function onNoxModeChanged() { if (proc.running) root.command({ cmd: "mode", name: Config.noxMode }) }
+        function onNoxWriteChanged() { if (proc.running) root.command({ cmd: "policy", write: Config.noxWrite }) }
+        function onNoxExecChanged() { if (proc.running) root.command({ cmd: "policy", exec: Config.noxExec }) }
+        function onNoxOutsideChanged() { if (proc.running) root.command({ cmd: "policy", outside: Config.noxOutside }) }
+    }
+
+    // ------------------------------------------------------------------ its model: what answers, what is on disk, starting one
+    property var servers: []                   // llama-servers that answer here: {url, model, n_ctx}
+    property var modelFiles: []                // GGUF files found: {path, name, size}
+    property string llamaServer: ""            // the llama-server program, "" when it is not installed
+    property bool looking: false
+    property string starting: ""               // the file being started (its name), "" when none is
+    readonly property bool serving: llama.running
+    function findModels() {
+        if (finder.running || !engineThere) return
+        looking = true
+        finder.running = true
+    }
+    function port() { const m = String(Config.noxServer).match(/:(\d+)\/?$/); return m ? m[1] : "8080" }
+    // Start llama-server for a file, at the address in the settings; it is the shell's child and ends with it.
+    function startModel(path) {
+        if (llama.running || llamaServer === "" || servers.some(s => s.url === String(Config.noxServer).replace(/\/$/, ""))) return false
+        set("noxModelFile", path)
+        starting = String(path).split("/").pop()
+        lastError = ""
+        llama.command = [llamaServer, "-m", path, "--host", "127.0.0.1", "--port", port()].concat(String(Config.noxServerArgs).split(/\s+/).filter(s => s !== ""))
+        llama.running = true
+        waitModel.tries = 0
+        waitModel.restart()
+        note("started the model " + starting)
+        return true
+    }
+    function stopModel() { if (llama.running) { llama.signal(15); note("stopped the model") } }
+    function useServer(url) {
+        set("noxServer", url)
+        stopEngine()
+        findModels()
+    }
+    Process {
+        id: finder
+        command: [root.program, "--models", "--server", Config.noxServer]
+        environment: Config.noxModelDirs !== "" ? ({ REVISH_NOX_MODEL_DIRS: Config.noxModelDirs }) : ({})
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    const o = JSON.parse(text)
+                    root.servers = o.servers || []
+                    root.modelFiles = (o.files || []).sort((a, b) => a.name.localeCompare(b.name))
+                    root.llamaServer = o.llama_server || ""
+                } catch (e) {}
+                root.looking = false
+                const here = String(Config.noxServer).replace(/\/$/, "")
+                if (root.starting !== "" && root.servers.some(s => s.url === here)) {      // the model is up: the engine meets it afresh
+                    root.starting = ""
+                    waitModel.stop()
+                    root.stopEngine()
+                    root.messages = root.messages.concat([{ role: "info", text: "the model is up" }])
+                }
+            }
+        }
+        onExited: root.looking = false
+    }
+    Timer {
+        id: waitModel
+        property int tries: 0
+        interval: 1500; repeat: true
+        onTriggered: {
+            if (!llama.running || ++tries > 120) { stop(); if (root.starting !== "") { root.lastError = "the model did not come up"; root.starting = "" } return }
+            root.findModels()
+        }
+    }
+    Process {
+        id: llama
+        onExited: (code, status) => {
+            if (root.starting !== "") { root.lastError = "llama-server stopped (" + code + ")"; root.starting = "" }
+            root.findModels()
+        }
+    }
+    Process {                                   // a folder for it to work in, asked for with the desktop's own dialog
+        id: picker
+        command: ["sh", "-c", 'if command -v kdialog >/dev/null 2>&1; then kdialog --title "A folder for NOX" --getexistingdirectory "${1:-$HOME}"; '
+                              + 'elif command -v zenity >/dev/null 2>&1; then zenity --file-selection --directory --title="A folder for NOX" --filename="${1:-$HOME}/"; fi',
+                  "sh", root.workspace]
+        stdout: StdioCollector { onStreamFinished: { const p = text.trim(); if (p !== "") root.setWorkspace(p) } }
+    }
 
     // the folder it works in: the setting, else the folder of the first file sent along, else its own scratch folder
     function expand(p) { return String(p).replace(/^~(?=\/|$)/, Quickshell.env("HOME") || "~") }
@@ -77,6 +187,8 @@ Singleton {
     function send(text) {
         const t = String(text || "").trim()
         if (t === "" && attachments.length === 0) return
+        if (Config.noxAutoStart && Config.noxModelFile !== "" && !connected && starting === "" && !llama.running && servers.length === 0 && llamaServer !== "")
+            startModel(Config.noxModelFile)             // the answer comes once it is up: send again then
         // a request that brings files from another folder, with nothing going on, moves the work there
         const ws = workspaceFor(attachments)
         if (ws !== "" && workspace !== "" && ws !== workspace && !busy && Config.noxWorkspace === "") command({ cmd: "workspace", path: ws })
@@ -165,6 +277,9 @@ Singleton {
         case "hello":
             model = e.model || ""; nCtx = e.n_ctx || 0; workspace = e.workspace || ""; server = e.server || Config.noxServer
             connected = e.ok !== false
+            mode = e.mode || Config.noxMode
+            policy = { write: e.write || Config.noxWrite, exec: e.exec || Config.noxExec, outside: e.outside || Config.noxOutside }
+            grants = e.grants || []
             if (e.ok === false) lastError = "no answer from " + server      // the engine runs, its server does not (an error follows)
             break
         case "state": busy = !!e.busy; break
@@ -246,6 +361,7 @@ Singleton {
         if (a.name === "desktop") return "do on the desktop: " + DesktopMd.label(a.text || args.action || "")
         if (a.name === "bash") return "run " + (args.cmd || a.text || "")
         if (a.name === "edit" || a.name === "write") return a.name + " " + (args.path || a.text || "")
+        if (a.name === "outside") return (args.write ? "change " : "read ") + (args.path || "") + ", outside its folder (always: all of " + (args.folder || "") + ")"
         return a.name + (a.text ? ": " + a.text : "")
     }
     function markTool(id, state) {
@@ -262,7 +378,16 @@ Singleton {
         DesktopMd.run(action)
         note("did on the desktop · " + DesktopMd.label(action) + " (" + action + ")")
         messages = messages.concat([{ role: "info", text: "desktop: " + DesktopMd.label(action) }])
-        command({ cmd: "result", id: id, ok: true, text: "done: " + action })
+        // the desktop agent reads the desktop again after each thing it did, once the windows have settled
+        if (mode === "desktop") { settle.id = id; settle.action = action; settle.restart() }
+        else command({ cmd: "result", id: id, ok: true, text: "done: " + action })
+    }
+    Timer {
+        id: settle
+        property string id: ""
+        property string action: ""
+        interval: 600
+        onTriggered: root.command({ cmd: "result", id: id, ok: true, text: "done: " + action + "\n\n[desktop.md]\n" + DesktopMd.text().trim() + "\n[/desktop.md]" })
     }
 
     // ------------------------------------------------------------------ processes
@@ -282,7 +407,7 @@ Singleton {
     Process {
         id: probe
         command: ["sh", "-c", "[ -x \"$1\" ]", "sh", root.program]
-        onExited: code => root.engineThere = code === 0
+        onExited: code => { root.engineThere = code === 0; if (root.engineThere && Panels.isOpen("nox")) root.findModels() }
     }
     Process {
         id: paste
@@ -293,6 +418,10 @@ Singleton {
     // the engine appears once built (scripts/build-apps.sh): look again when the panel opens
     Connections {
         target: Panels
-        function onOpenChanged() { if (Panels.isOpen("nox") && !root.engineThere) probe.running = true }
+        function onOpenChanged() {
+            if (!Panels.isOpen("nox")) return
+            if (!root.engineThere) probe.running = true
+            else root.findModels()
+        }
     }
 }

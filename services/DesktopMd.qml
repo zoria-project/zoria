@@ -18,11 +18,40 @@ Singleton {
         for (let n = 1; n <= KWin.count; n++) out.push({ id: "workspace:" + n, label: "go to workspace " + n })
         return out
     }
-    function allows(id) { return actions.some(a => a.id === id) }
-    function label(id) { const a = actions.find(x => x.id === id); return a ? a.label : id }
+    // Two kinds of action are made on the spot, for the desktop agent (ROADMAP 25): one on a window of the list this page
+    // last showed (window:focus:N, window:minimize:N, window:close:N; N is its number there), and starting an installed
+    // application by its desktop id (launch:firefox). Nothing else: no command line, no arguments.
+    property var shown: []                 // the windows as last listed, in that order
+    function windowOf(id) {
+        const m = String(id).match(/^window:(focus|minimize|close):(\d+)$/)
+        if (!m) return null
+        const n = parseInt(m[2], 10)
+        return n >= 1 && n <= shown.length ? { verb: m[1], win: shown[n - 1], n: n } : null
+    }
+    function appOf(id) {
+        if (!String(id).startsWith("launch:")) return null
+        const want = String(id).slice(7).trim().toLowerCase().replace(/\.desktop$/, "")
+        if (want === "" || /[\s\/;|&$`<>]/.test(want)) return null
+        const apps = DesktopEntries.applications.values || []
+        return apps.find(a => String(a.id).toLowerCase() === want) || apps.find(a => String(a.name).toLowerCase() === want) || null
+    }
+    function allows(id) { return actions.some(a => a.id === id) || !!windowOf(id) || !!appOf(id) }
+    function label(id) {
+        const w = windowOf(id)
+        if (w) return w.verb + " window " + w.n + " (" + (w.win.app || "?") + (w.win.title ? " — " + w.win.title : "") + ")"
+        const app = appOf(id)
+        if (app) return "start " + app.name
+        const a = actions.find(x => x.id === id); return a ? a.label : id
+    }
     function run(id) {
         if (!allows(id)) return false
-        if (id.startsWith("workspace:")) KWin.switchTo(parseInt(id.slice(10), 10))
+        const w = windowOf(id), app = w ? null : appOf(id)
+        if (w) {
+            if (w.verb === "focus") Windows.activate(w.win.id)
+            else if (w.verb === "minimize") Windows.minimize(w.win.id)
+            else Windows.closeWindow(w.win.id)
+        } else if (app) app.execute()
+        else if (id.startsWith("workspace:")) KWin.switchTo(parseInt(id.slice(10), 10))
         else Shortcuts.run(id)
         return true
     }
@@ -38,14 +67,17 @@ Singleton {
         out.push("## windows")
         const wins = Windows.byRecency(Windows.windows)
         if (wins.length === 0) out.push("- (none)")
+        const listed = []
         for (const w of wins.slice(0, 20)) {
             const id = w && w.id !== undefined ? w.id : w                   // KDE: the list holds ids
             const native = id && typeof id === "object"
             const title = line(native ? id.title : (Windows.titles[id] || ""))
             const app = line((w && w.cls) || (native ? id.appId : Windows.classes[id]) || "")
-            out.push("- [" + (id === Windows.activeId ? "x" : " ") + "] " + (app || "?") + (title ? " — \"" + title + "\"" : "")
+            listed.push({ id: id, app: app, title: title })
+            out.push(listed.length + ". [" + (id === Windows.activeId ? "x" : " ") + "] " + (app || "?") + (title ? " — \"" + title + "\"" : "")
                      + (Windows.isMinimized(id) ? " (minimized)" : ""))
         }
+        shown = listed
         out.push("")
         out.push("## warnings")
         if (Alerts.active.length === 0) out.push("- (none)")
@@ -64,6 +96,8 @@ Singleton {
         out.push("## actions you may ask for (the user approves each)")
         out.push("```revish")
         for (const a of actions) out.push(a.id + "  # " + a.label)
+        out.push("window:focus:N  # bring window N of the list above to the front (also window:minimize:N, window:close:N)")
+        out.push("launch:ID  # start an installed application by its id, for example launch:firefox")
         out.push("```")
         return out.join("\n") + "\n"
     }

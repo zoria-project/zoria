@@ -1,0 +1,5 @@
+#!/bin/sh
+# Test-only `llama-server` (tests/bin is first on PATH in every test session): NOX starting a model from its panel
+# starts this stand-in, never the real program and never a real model. It answers like tests/nox_mock_server.py.
+here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+exec python3 "$here/../nox_mock_server.py" "$@"

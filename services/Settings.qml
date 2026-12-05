@@ -256,6 +256,14 @@ Singleton {
         { group: "NOX", target: "config", key: "noxServer", type: "string", label: "llama-server address", noPreset: true },
         { group: "NOX", target: "config", key: "noxWorkspace", type: "string", label: "folder it works in (empty: the folder of what you send)", noPreset: true },
         { group: "NOX", target: "config", key: "noxModel", type: "string", label: "model (empty: what the server serves)", noPreset: true },
+        { group: "NOX", target: "config", key: "noxMode", type: "enum", label: "what it is for", options: ["general", "desktop", "code"], noPreset: true },
+        { group: "NOX", target: "config", key: "noxWrite", type: "enum", label: "changing files", options: ["ask", "allow", "never"], noPreset: true },
+        { group: "NOX", target: "config", key: "noxExec", type: "enum", label: "running commands (always in its sandbox)", options: ["ask", "allow", "never"], noPreset: true },
+        { group: "NOX", target: "config", key: "noxOutside", type: "enum", label: "files outside its folder", options: ["ask", "allow", "never"], noPreset: true },
+        { group: "NOX", target: "config", key: "noxModelDirs", type: "string", label: "more folders with models (a:b)", noPreset: true },
+        { group: "NOX", target: "config", key: "noxServerArgs", type: "string", label: "llama-server options when NOX starts a model", noPreset: true },
+        { group: "NOX", target: "config", key: "noxAutoStart", type: "bool", label: "start the last model when no server answers", noPreset: true },
+        { group: "NOX", target: "config", key: "noxModelFile", type: "string", label: "the model last started here", noPreset: true, editorOnly: true },
 
         // ------------------------------------------------------------------ STRATA, the day journal (services/Journal.qml)
         { group: "STRATA", target: "config", key: "journal", type: "bool", label: "keep the day (on this computer only)", noPreset: true },

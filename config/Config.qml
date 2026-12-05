@@ -188,6 +188,16 @@ Singleton {
     property string noxServer: "http://127.0.0.1:8080"
     property string noxWorkspace: ""           // "" = the folder of the first file sent along, else its own scratch folder
     property string noxModel: ""               // "" = whatever the server serves
+    // what it is for and what it may do (ROADMAP 25; the panel's row of switches sets the same)
+    property string noxMode: "general"         // general | desktop (acts on the desktop) | code (a project)
+    property string noxWrite: "ask"            // changing files: ask | allow | never
+    property string noxExec: "ask"             // running commands (always in its sandbox): ask | allow | never
+    property string noxOutside: "ask"          // a path outside its folder: ask | allow | never
+    // its model: where GGUF files are looked for besides the usual folders, the one last started here, how to start it
+    property string noxModelDirs: ""           // more folders, separated by colons
+    property string noxModelFile: ""           // the file last started from the panel
+    property string noxServerArgs: "--jinja -c 16384"    // what llama-server gets besides the model and the port
+    property bool noxAutoStart: false          // start that file when NOX wakes and no server answers
     // STRATA, the day journal (services/Journal.qml, PRESETS D42): what it keeps, on this computer only, and where your words go
     property bool journal: true                // keep the day at all
     property bool journalApps: true            // which application was in front, and how long (its name only)

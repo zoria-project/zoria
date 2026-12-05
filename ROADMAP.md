@@ -135,12 +135,21 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     - [x] A tray for the hosted ones: closed, the application stays running unseen and opens again at once (TRAY in
       that page; bar → PANELS shows it and CLOSE ALL ends it).
 25. **P3, NOX.**
-    - [ ] A working directory to choose.
-    - [ ] Permissions to read, write and run commands.
-    - [ ] Anything outside what is allowed asks first.
-    - [ ] A coding agent mode.
-    - [ ] A desktop agent mode (first of the two).
-    - [ ] Finding the models available by itself and starting them.
+    - [x] A working directory to choose: IN … in the panel's row opens the desktop's folder dialog (or Settings → NOX).
+    - [x] Permissions to read, write and run commands: FILES, COMMANDS and OUTSIDE in that row, each ask, allow or
+      never (a click cycles them; they reach the engine at once). Never takes the tool away from the model; reading
+      inside its folder is always free; a command always runs in the sandbox.
+    - [x] Anything outside what is allowed asks first: a path outside its folder waits for a click (once, or always,
+      which grants that folder for the conversation: a chip in the row takes it back), read apart from write.
+    - [x] A coding agent mode (CODE): its own instructions (find your way, the smallest change, run what proves it,
+      never commit or install unasked).
+    - [x] A desktop agent mode (DESKTOP): it acts through desktop.md's actions, reads the desktop again after each,
+      and has two kinds of its own: a window of the list it was shown (focus, minimise, close) and starting an
+      installed application by id. Each still waits for a click.
+    - [x] Finding the models available by itself and starting them: MODEL lists the llama-servers that answer here
+      and the GGUF files on disk (`revish-nox --models`); START runs llama-server for one at the address in the
+      settings, as the shell's child. `tests/test_nox.py`, `tests/nox_agent.py` (a stand-in server, never a real
+      model). Not tried with a real model yet.
     - [ ] Local models only, by design (PRESETS D45): hosted models (GPT, Claude, …) only after the user overrides
       it through three confirmations, the user's own texts; where each request goes always shown.
     - [ ] Wider integration with the system (the user's picks, 2026-12-05), always within the permissions above, and

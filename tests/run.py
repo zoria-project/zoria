@@ -60,6 +60,7 @@ SESSION = [
     ("gloam-play", ["tests/gloam_play.py"], ["labwc", "grim", "ffmpeg"], 300),
     ("alerts-bar", ["tests/alerts_bar.py"], ["labwc", "grim"], 300),
     ("sounds", ["tests/sounds_session.py"], ["labwc", "wtype", "notify-send"], 300),
+    ("nox-agent", ["tests/nox_agent.py"], ["labwc", "grim"], 300),
     ("nox-panel", ["tests/nox_panel.py"], ["labwc", "grim"], 300),
     ("strata-panel", ["tests/strata_panel.py"], ["labwc", "grim"], 300),
     ("locket-panel", ["tests/locket_panel.py"], ["labwc", "grim", "gnome-keyring-daemon", "secret-tool", "wl-paste"], 300),

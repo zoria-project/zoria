@@ -291,8 +291,16 @@ ShellRoot {
             return JSON.stringify({ engine: Nox.engineThere, connected: Nox.connected, busy: Nox.busy, model: Nox.model, workspace: Nox.workspace,
                                     error: Nox.lastError, messages: Nox.messages, tasks: Nox.tasks, tools: Nox.tools, files: Nox.files,
                                     context: Nox.context, requests: Nox.requests.length, approvals: Nox.approvals, asks: Nox.asks,
-                                    attachments: Nox.attachments.map(a => a.name), open: Panels.isOpen("nox") })
+                                    attachments: Nox.attachments.map(a => a.name), open: Panels.isOpen("nox"),
+                                    mode: Nox.mode, policy: Nox.policy, grants: Nox.grants, servers: Nox.servers,
+                                    models: Nox.modelFiles.map(f => f.name), llama: Nox.llamaServer !== "", starting: Nox.starting, serving: Nox.serving })
         }
+        function mode(name: string): void { Nox.setMode(name) }
+        function cycle(key: string): void { Nox.cycle(key) }                 // noxWrite, noxExec, noxOutside: ask → allow → never
+        function workspace(path: string): void { Nox.setWorkspace(path) }
+        function models(): void { Nox.findModels() }
+        function startModel(name: string): bool { const f = Nox.modelFiles.find(m => m.name === name); return f ? Nox.startModel(f.path) : false }
+        function stopModel(): void { Nox.stopModel() }
         function inject(line: string): bool { return Nox.handle(line) }
         function send(text: string): void { Nox.send(text) }
         function attachFile(path: string): void { Nox.attachPath(path, false) }
@@ -305,6 +313,7 @@ ShellRoot {
         function stop(): void { Nox.stop() }
         function reset(): void { Nox.reset() }
         function desktop(): string { return DesktopMd.text() }
+        function allows(action: string): bool { return DesktopMd.allows(action) }
         function open(): void { Panels.setOpen("nox", true) }
     }
     IpcHandler {

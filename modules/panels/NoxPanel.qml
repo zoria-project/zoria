@@ -30,9 +30,117 @@ FloatingPanel {
         Btn { label: "NEW"; flat: true; fontSize: 10; onClicked: Nox.reset() }
     ]
 
+    property bool modelsOpen: false
+
     ColumnLayout {
         anchors.fill: parent
         spacing: 8
+
+        // ---------------------------------------------------------------- what it is for, where, what it may do, its model
+        Flow {
+            Layout.fillWidth: true
+            spacing: 6
+            Repeater {
+                model: [["general", "CHAT"], ["desktop", "DESKTOP"], ["code", "CODE"]]
+                Btn {
+                    required property var modelData
+                    label: modelData[1]; fontSize: 10
+                    active: Config.noxMode === modelData[0]
+                    enabled: !Nox.busy
+                    onClicked: Nox.setMode(modelData[0])
+                }
+            }
+            Rectangle { width: 1; height: 22; color: Theme.lineDim }
+            Btn {
+                fontSize: 10; flat: true
+                label: "IN " + ((Nox.workspace || Config.noxWorkspace || "the folder of what you send").replace(Quickshell.env("HOME") || "\u0000", "~"))
+                enabled: !Nox.busy
+                onClicked: Nox.pickWorkspace()
+            }
+            Rectangle { width: 1; height: 22; color: Theme.lineDim }
+            Repeater {
+                model: [["noxWrite", "FILES"], ["noxExec", "COMMANDS"], ["noxOutside", "OUTSIDE"]]
+                Btn {
+                    required property var modelData
+                    readonly property string level: Config[modelData[0]]
+                    fontSize: 10
+                    label: modelData[1] + ": " + level
+                    active: level === "allow"
+                    opacity: level === "never" ? 0.55 : 1
+                    onClicked: Nox.cycle(modelData[0])
+                }
+            }
+            Repeater {
+                model: Nox.grants
+                Btn {
+                    required property var modelData
+                    fontSize: 10; flat: true
+                    label: (modelData.write ? "✎ " : "") + String(modelData.path).replace(Quickshell.env("HOME") || "\u0000", "~") + "  ✕"
+                    onClicked: Nox.revoke(modelData.path)
+                }
+            }
+            Rectangle { width: 1; height: 22; color: Theme.lineDim }
+            Btn {
+                fontSize: 10
+                label: Nox.starting !== "" ? "STARTING " + Nox.starting + "…" : "MODEL" + (root.modelsOpen ? " ▴" : " ▾")
+                active: root.modelsOpen
+                onClicked: { root.modelsOpen = !root.modelsOpen; if (root.modelsOpen) Nox.findModels() }
+            }
+        }
+        // the models: the servers that answer, then the files it could start
+        Rectangle {
+            visible: root.modelsOpen
+            Layout.fillWidth: true
+            implicitHeight: Math.min(220, modelList.implicitHeight + 16)
+            color: Theme.bgAlt
+            border.width: 1; border.color: Theme.lineDim
+            radius: Math.min(Theme.radius, 8)
+            clip: true
+            Flickable {
+                anchors.fill: parent; anchors.margins: 8
+                contentHeight: modelList.implicitHeight
+                boundsBehavior: Flickable.StopAtBounds
+                Column {
+                    id: modelList
+                    width: parent.width
+                    spacing: 4
+                    Txt {
+                        width: parent.width; wrapMode: Text.Wrap
+                        color: Theme.fgDim; font.pixelSize: Theme.fontSmall
+                        text: Nox.looking && Nox.servers.length === 0 && Nox.modelFiles.length === 0 ? "looking…"
+                            : Nox.servers.length === 0 && Nox.modelFiles.length === 0 ? "No llama-server answers and no GGUF file was found (Settings → NOX: more folders with models)."
+                            : Nox.servers.length > 0 ? "Answering now:" : "No server answers. Start one of these with llama-server" + (Nox.llamaServer === "" ? " (not installed)" : "") + ":"
+                    }
+                    Repeater {
+                        model: Nox.servers
+                        RowLayout {
+                            id: srv
+                            required property var modelData
+                            readonly property bool current: String(Config.noxServer).replace(/\/$/, "") === modelData.url
+                            width: modelList.width
+                            Txt { Layout.fillWidth: true; elide: Text.ElideRight; text: srv.modelData.model + "  ·  " + srv.modelData.url + (srv.modelData.n_ctx ? "  ·  " + root.short(srv.modelData.n_ctx) + " context" : "") }
+                            Btn { fontSize: 10; label: srv.current ? "IN USE" : "USE"; active: srv.current; enabled: !srv.current && !Nox.busy; onClicked: Nox.useServer(srv.modelData.url) }
+                            Btn { visible: srv.current && Nox.serving; fontSize: 10; flat: true; label: "STOP"; onClicked: Nox.stopModel() }
+                        }
+                    }
+                    Txt { visible: Nox.servers.length > 0 && Nox.modelFiles.length > 0; color: Theme.fgDim; font.pixelSize: Theme.fontSmall; text: "On this computer:" }
+                    Repeater {
+                        model: Nox.modelFiles
+                        RowLayout {
+                            id: mf
+                            required property var modelData
+                            width: modelList.width
+                            Txt { Layout.fillWidth: true; elide: Text.ElideMiddle; text: mf.modelData.name + "  ·  " + (mf.modelData.size / 1073741824).toFixed(1) + " GB" }
+                            Btn {
+                                fontSize: 10; label: "START"
+                                enabled: Nox.llamaServer !== "" && Nox.starting === "" && !Nox.serving && !Nox.servers.some(s => s.url === String(Config.noxServer).replace(/\/$/, ""))
+                                onClicked: Nox.startModel(mf.modelData.path)
+                            }
+                        }
+                    }
+                }
+            }
+        }
 
         RowLayout {
             Layout.fillWidth: true

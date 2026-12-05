@@ -25,7 +25,7 @@ class MockLlama:
     def url(self):
         return f"http://127.0.0.1:{self.httpd.server_address[1]}"
 
-    def start(self):
+    def start(self, port=0):
         mock = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -88,7 +88,7 @@ class MockLlama:
                 except (BrokenPipeError, ConnectionResetError):
                     pass                                    # the client stopped reading (NOX's stop)
 
-        self.httpd = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.httpd = ThreadingHTTPServer(("127.0.0.1", port), Handler)
         self.httpd.daemon_threads = True
         threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
         return self
@@ -96,3 +96,18 @@ class MockLlama:
     def stop(self):
         self.httpd.shutdown()
         self.httpd.server_close()
+
+
+if __name__ == "__main__":
+    # tests/bin/llama-server runs this in place of the real program: `-m FILE --port N` and whatever else is ignored.
+    import sys
+    args = sys.argv[1:]
+    port = int(args[args.index("--port") + 1]) if "--port" in args else 8080
+    model = args[args.index("-m") + 1].split("/")[-1].removesuffix(".gguf") if "-m" in args else "mock-model"
+    mock = MockLlama([{"content": "hello from the stand-in"}] * 50, model=model)
+    mock.start(port=port)
+    try:
+        while True:
+            time.sleep(3600)
+    except KeyboardInterrupt:
+        pass
