@@ -423,6 +423,13 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     its own. Off by default; on from Settings, by IPC, or by the season (December to February, if asked). Cheap: a
     capped frame rate, paused over a fullscreen window, on battery and while the screen is locked (see 36). Its name
     chosen like the others (an oblique word and a backronym, offered as choices).
+38. **Screenshot thumbnails in notifications** (the user's wish, 2026-12-05). Today `scripts/screenshot.sh` hands the
+    picture to `notify-send -i` and the card shows it as a 48 px square icon (`NotificationCard.qml`, monochrome unless
+    colour images are on). Instead: a real thumbnail, wide and in its own proportions, under the text of a screenshot's
+    notification, in the popup and in the history; always in colour. A click opens the picture, and the card's actions
+    are open, show in folder, copy and edit (the region tool), as far as the file still exists (a cached region shot
+    stays while its notification does). Any notification with an image hint of a picture (not an app icon) can get
+    the same, so other screenshot tools benefit too.
 
 ## Very late (the user's list, 2026-12-05)
 
