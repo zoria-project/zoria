@@ -365,6 +365,14 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     huggingface.co, a real model's start, and the layer guess against a real model.
 29. **Quick look.** Space on a selected file (desktop icons, launcher results, the file manager's action) opens an
     instant preview: PDF, image, video or text, closed again with Space or Escape, nothing opened in an application.
+    Done 2026-12-05 (`scripts/quicklook.sh --probe` decides what a file is and makes the preview; `services/QuickLook.qml`,
+    `modules/quicklook/`): a text's first 200 kB, a picture as it is, a PDF's page rendered by pdftoppm (← → turn
+    pages), a film's frame and length (P plays it: nothing starts making sound by itself), a sound's length, a
+    folder's contents, anything else its type and size. Space or Escape closes, Enter opens the file in its
+    application. Reached from the launcher (Ctrl+Space on a selected file, since Space types there, and Quick look
+    in its right-click menu), Nemo's right click (Quick look), and `qs ipc call quicklook open PATH`. Previews live
+    in the cache, never beside the file. `tests/test_quicklook.py`, `tests/quicklook_session.py`. Not done: Space
+    on the desktop's icons (they take no keys), playing a film was not tried in a session.
 30. **Touchpad gestures.** Swipes for switching desktops, the overview and showing the desktop, pinch for the
     overview, on Hyprland, Wayfire and labwc as far as each allows; set in Settings → Keyboard and mouse.
 31. **The last preset: a black business laptop.** The very last preset, after everything else: the aesthetic of the

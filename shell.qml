@@ -31,6 +31,7 @@ import qs.modules.desktop
 import qs.modules.scan
 import qs.modules.panels
 import qs.modules.lock
+import qs.modules.quicklook
 
 ShellRoot {
     id: root
@@ -103,6 +104,7 @@ ShellRoot {
     PanelLoader { wanted: Scan.wanted; linger: 60000; ScanOverlay {} }        // the window scanner and the window menu
     PanelLoader { wanted: Ui.dropConsole; sticky: true; Console {} }            // stays once built: its shell keeps running
     PanelLoader { wanted: Ui.welcome; Welcome {} }
+    PanelLoader { wanted: QuickLook.shown; linger: 30000; QuickLookWindow {} }      // the quick look (ROADMAP 29)
     PanelLoader { wanted: Settings.safeNotice; linger: 1000; SafeNotice {} }      // safe mode: what happened, and the way back
     PanelLoader { wanted: Ui.taskList; TaskList {} }
     PanelLoader { wanted: Ui.admin; sticky: true; AdminPanel {} }       // stays once built: its terminal may be running
@@ -445,6 +447,17 @@ ShellRoot {
         function toggle(): void { Ui.toggleLauncher() }
         function apps(on: bool): void { launcherLoader.active = true; launcherLoader.item.appsView = on }
         function drawer(label: string): void { launcherLoader.active = true; launcherLoader.item.openDrawer(label) }
+    }
+    IpcHandler {
+        target: "quicklook"
+        function open(path: string): void { QuickLook.open(path) }          // the same path again closes it
+        function close(): void { QuickLook.close() }
+        function turn(pages: int): void { QuickLook.turn(pages) }
+        function state(): string {
+            const i = QuickLook.info
+            return JSON.stringify({ shown: QuickLook.shown, loading: QuickLook.loading, path: QuickLook.path, kind: QuickLook.kind, mime: i.mime || "", name: i.name || "",
+                                    pages: i.pages || 0, page: i.page || 0, duration: i.duration || 0, preview: i.preview || "", text: String(i.text || "").slice(0, 200) })
+        }
     }
     IpcHandler {
         target: "admin"

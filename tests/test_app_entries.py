@@ -36,7 +36,7 @@ class Entries(unittest.TestCase):
     def test_install_names_the_checkout_and_remove_takes_it_all(self):
         with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {"XDG_DATA_HOME": tmp}):
             made = app_entries.install(Path("/opt/somewhere/revish"))
-            self.assertEqual(len(made), 14)                               # … and LOCKET's four file actions (ROADMAP 21)
+            self.assertEqual(len(made), 15)                               # … and LOCKET's four file actions (ROADMAP 21)
             action = (Path(tmp) / "nemo/actions/revish-nox.nemo_action").read_text()      # Send to NOX in Nemo (D40)
             for verb in ("lock", "unlock", "sign", "verify"):                   # LOCKET in Nemo: the script, by its full path
                 lk = (Path(tmp) / f"nemo/actions/revish-locket-{verb}.nemo_action").read_text()
@@ -57,7 +57,7 @@ class Entries(unittest.TestCase):
             if shutil.which("desktop-file-validate"):
                 out = subprocess.run(["desktop-file-validate", *map(str, (Path(tmp) / "applications").glob("*.desktop"))], capture_output=True, text=True)
                 self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
-            self.assertEqual(len(app_entries.remove()), 14)
+            self.assertEqual(len(app_entries.remove()), 15)
             self.assertEqual(list((Path(tmp) / "applications").iterdir()), [])
 
     def test_the_app_ids_match_the_entries(self):

@@ -536,6 +536,7 @@ PanelWindow {
         const items = !nox ? [] : [{ label: "Send to NOX", run: () => { Ui.launcher = false; Nox.attachPath(path, dir) } },
                                    { label: "Summarise with NOX", run: () => { Ui.launcher = false; Nox.verb("summarise", path, dir) } }]
         if (nox && !dir) items.push({ label: "Rename by content (NOX)", run: () => { Ui.launcher = false; Nox.verb("rename", path, false) } })
+        items.unshift({ label: "Quick look", run: () => QuickLook.open(path) })
         // LOCKET: lock, unlock, sign, check (services/Locket.qml)
         const locket = Locket.fileMenu(path, dir, () => { Ui.launcher = false })
         if (items.length && locket.length) items.push(null)
@@ -729,6 +730,11 @@ PanelWindow {
                             }
                             else if (root.nbHome && nbLoader.item && !ctrl && nbLoader.item.handle(ev.key)) { ev.accepted = true }      // the column browser takes the arrows and Enter
                             else if (ev.key === Qt.Key_C && ctrl && root.showJob && Jobs.current && Jobs.current.running && input.selectedText === "") { Jobs.kill(Jobs.current); ev.accepted = true }
+                            else if (ev.key === Qt.Key_Space && ctrl) {            // the quick look of the selected file (Space alone types)
+                                const r = root.results[root.current]
+                                if (r && r.kind === "path") QuickLook.open(String(r.path))
+                                ev.accepted = true
+                            }
                             else if (ev.key === Qt.Key_Tab) { root.complete(); ev.accepted = true }
                             else if (ev.key === Qt.Key_Down) {
                                 if (root.classicHome) root.classicCurrent = Math.min(root.classicItems.length - 1, root.classicCurrent + 1)

@@ -1,0 +1,11 @@
+[Nemo Action]
+# Quick look (ROADMAP 29, services/QuickLook.qml): an instant preview by the ReviSH shell; Space or Escape closes it.
+# Installed by `revish-helper app-entries` with @SHELL@ replaced by the shell's folder.
+Active=true
+Name=Quick look
+Comment=Preview this without opening it in an application
+Exec=sh "@SHELL@/scripts/quicklook.sh" %F
+Icon-Name=view-preview
+Selection=s
+Extensions=any;
+Quote=double
