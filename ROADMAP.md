@@ -302,10 +302,11 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     other side). On top of it, certainly: a cloud drive served over the LAN from the user's own machine (folders
     shared to the user's other computers and phone, nothing on anyone else's servers). Either written for ReviSH or
     a wrapper around an existing tool (a phone link like KDE Connect's protocol), decided when it is built.
-28. **Compute: AI models and servers, and starting them** (relatively important). A section that lists the local
-    models and inference servers on the machine, starts and stops them, shows what each one uses (memory, GPU) and
-    which is serving where; NOX and anything else then use whichever is running. The same need as NOX's "finding the
-    models available by itself and starting them" (item 25): built once, used by both.
+28. **SYSADMIN → COMPUTE: AI models and servers, and starting them** (relatively important). COMPUTE already holds
+    containers and virtual machines (`services/Admin.qml`, `CatContainers`, `CatVirt`); a third part of it for the
+    local models and inference servers: what is installed, start and stop, what each one uses (memory, GPU), which is
+    serving where. NOX and anything else then use whichever is running. The same need as NOX's "finding the models
+    available by itself and starting them" (item 25): built once in SYSADMIN, used by both.
 29. **Quick look.** Space on a selected file (desktop icons, launcher results, the file manager's action) opens an
     instant preview: PDF, image, video or text, closed again with Space or Escape, nothing opened in an application.
 30. **Touchpad gestures.** Swipes for switching desktops, the overview and showing the desktop, pinch for the
