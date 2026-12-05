@@ -25,6 +25,7 @@ export XDG_CONFIG_HOME XDG_STATE_HOME
 # The keyring, the SSH agent, the portal files and the user-wide environment, as session.sh does them; published before
 # labwc-session.target starts, so what it starts sees this display
 . "$root/scripts/session-common.sh"
+qs_bin=$(revish_qs_bin)
 revish_keyring
 revish_ssh_agent
 revish_portals labwc
@@ -53,7 +54,7 @@ start "$root/bin/revish-helper" idle
 "$root/bin/revish-helper" apply firefox-remove >/dev/null 2>&1 || true     # what the former Firefox theming left (D33), once
 while kill -0 "$LABWC_PID" 2>/dev/null; do
     revish_shell_started
-    env "$REVISH_QS_ENV" qs -p "$root" & shell_pid=$!
+    env "$REVISH_QS_ENV" "$qs_bin" -p "$root" & shell_pid=$!
     wait "$shell_pid"
     revish_shell_ended                 # died at once, twice: the next start is in safe mode
     sleep 1

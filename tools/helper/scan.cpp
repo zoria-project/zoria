@@ -26,7 +26,7 @@ using procs::Table;
 namespace scan {
 
 // what kill never touches, whatever it is asked: the compositors and the shell itself
-static const std::set<std::string> PROTECTED = {"hyprland", "wayfire", "labwc", "kwin_wayland", "kwin_x11", "quickshell", "qs",
+static const std::set<std::string> PROTECTED = {"hyprland", "wayfire", "labwc", "kwin_wayland", "kwin_x11", "quickshell", "qs", "qs (revish)",
                                                 "plasmashell", "systemd", "xwayland", "sddm", "greetd", "ly"};
 
 struct State {

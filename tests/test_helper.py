@@ -4,6 +4,7 @@ refuses, how it is wired. The live paths run in private sessions (tests/scanner.
 import json
 import os
 import subprocess
+import shutil
 import sys
 import tempfile
 import unittest
@@ -132,9 +133,9 @@ class Scanner(unittest.TestCase):
 
     def test_kill_refuses_what_is_not_yours_to_end(self):
         d = fake_proc({1: ("systemd", 0, 0, 0, 1, 0), 50: ("Hyprland", 1, 0, 0, 1, 0), 60: ("quickshell", 1, 0, 0, 1, 0),
-                       70: ("foot", 1, 0, 0, 1, 0), 80: ("foot", 1, 0, 0, 1, 0)})
+                       65: ("Qs (ReviSH)", 1, 0, 0, 1, 0), 70: ("foot", 1, 0, 0, 1, 0), 80: ("foot", 1, 0, 0, 1, 0)})
         uid = os.getuid()
-        for pid, me, want in ((1, 2, "no"), (50, 2, "no"), (60, 2, "no"), (70, 70, "no"), (99, 2, "no"), (80, 2, "yes")):
+        for pid, me, want in ((1, 2, "no"), (50, 2, "no"), (60, 2, "no"), (65, 2, "no"), (70, 70, "no"), (99, 2, "no"), (80, 2, "yes")):
             self.assertEqual(helper("scan", "may-kill", d, pid, uid, me).stdout.strip(), want, pid)
         self.assertEqual(helper("scan", "may-kill", d, 80, uid + 1, 2).stdout.strip(), "no")      # another user's
         self.assertNotEqual(helper("scan", "kill", 1, ok=False).returncode, 0)                  # never pid 1
@@ -306,6 +307,26 @@ class SessionCommon(unittest.TestCase):
         for name in ("scripts/session.sh", "scripts/labwc-session.sh"):
             text = read(name)
             self.assertLess(text.index("revish_shell_started"), text.index("revish_shell_ended"), name)
+
+    def test_the_shell_runs_as_qs_revish(self):
+        """In process lists and in fastfetch the shell is "Qs (ReviSH)": it starts from a link of that name to qs. A stub
+        qs (sleep) here, never the real shell."""
+        with tempfile.TemporaryDirectory() as d:
+            stubs = Path(d, "bin")
+            stubs.mkdir()
+            (stubs / "qs").symlink_to(shutil.which("sleep"))
+            env = dict(os.environ, PATH=f"{stubs}:{os.environ['PATH']}", XDG_RUNTIME_DIR=d)
+            r = self.sh('b=$(revish_qs_bin); "$b" 5 & p=$!; sleep 0.3; cat /proc/$p/comm; kill $p; echo "$b"', env)
+            comm, path = r.stdout.splitlines()
+            self.assertEqual(comm, "Qs (ReviSH)")
+            self.assertEqual(Path(path), Path(d, "revish", "Qs (ReviSH)"))
+            self.assertEqual(os.readlink(path), str(stubs / "qs"))
+            self.assertEqual(self.sh("revish_qs_bin", dict(env, XDG_RUNTIME_DIR="")).stdout.strip(), "qs")   # no link: plain qs
+        for name in ("scripts/session.sh", "scripts/labwc-session.sh"):
+            text = read(name)
+            self.assertIn("qs_bin=$(revish_qs_bin)", text, name)
+            self.assertNotRegex(text, r"\bqs -p ", name)
+            self.assertIn('"$qs_bin" -p "$root"', text, name)
 
     def test_both_supervisors_use_it_the_same_way(self):
         for name in ("scripts/session.sh", "scripts/labwc-session.sh"):

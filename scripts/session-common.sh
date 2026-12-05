@@ -9,6 +9,21 @@
 # and pages given back at once. Only for the shell's own process (`env $REVISH_QS_ENV qs ...`), never the session's.
 REVISH_QS_ENV="MALLOC_CONF=${REVISH_MALLOC_CONF:-narenas:1,dirty_decay_ms:0,muzzy_decay_ms:0}"
 
+# The shell's name in process lists and in fastfetch: "Qs (ReviSH)" rather than "qs". The kernel names a process after
+# the file it was started from, so the shell starts from a link of that name to qs in the runtime directory. Only the
+# name changes: Qt's application name, the window app_id and `qs ipc` stay as they are. Without the link (no runtime
+# directory, no qs on PATH), plain qs.
+revish_qs_bin() {
+    _rv_qs=$(command -v qs) || { echo qs; return; }
+    _rv_dir="${XDG_RUNTIME_DIR:-}/revish"
+    if [ -n "${XDG_RUNTIME_DIR:-}" ] && mkdir -p "$_rv_dir" 2>/dev/null \
+        && ln -sfn "$_rv_qs" "$_rv_dir/Qs (ReviSH)" 2>/dev/null; then
+        echo "$_rv_dir/Qs (ReviSH)"
+    else
+        echo qs
+    fi
+}
+
 # Safe mode (ROADMAP 35): a shell that dies right after it starts, twice in a row, is most likely broken by its own
 # settings. The next start gets REVISH_SAFE=1: the shell then puts the settings aside, comes up on its defaults and says
 # so (services/Settings.qml, modules/help/SafeNotice.qml). A run that lasts clears the count. The supervisors call

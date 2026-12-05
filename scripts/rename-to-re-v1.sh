@@ -22,7 +22,7 @@ NEW=$CFG/quickshell/re-v1
 
 key() { printf '%s' "$1/shell.qml" | md5sum | cut -c1-32; }
 running() {     # a Quickshell process started from this checkout, by either name
-    for p in $(pgrep -x qs; pgrep -x quickshell); do
+    for p in $(pgrep -x qs; pgrep -x quickshell; pgrep -x "Qs (ReviSH)"); do
         { tr '\0' ' ' </proc/"$p"/cmdline; readlink /proc/"$p"/cwd; } 2>/dev/null | grep -Eq "gits-unix|re-v1" && return 0
     done
     return 1

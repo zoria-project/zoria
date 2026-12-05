@@ -32,7 +32,7 @@ echo "welcome done: $(revish ipc call welcome done 2>&1)" > "$out/welcome.txt"
 revish log > "$out/shell.log" 2>&1
 for f in "$XDG_RUNTIME_DIR"/quickshell/by-id/*/log.qslog; do qs log -p "$f" >> "$out/qs-all.log" 2>&1; done
 cp -r ~/.local/state/revish "$out/state" 2>/dev/null
-kill "$labwc_job" 2>/dev/null; pkill -x labwc; pkill -x qs; sleep 2; rm -f "$XDG_RUNTIME_DIR"/wayland-*
+kill "$labwc_job" 2>/dev/null; pkill -x labwc; pkill -x qs; pkill -x "Qs (ReviSH)"; sleep 2; rm -f "$XDG_RUNTIME_DIR"/wayland-*
 
 # the packaged greeter, as greetd would start it, talking to the mock instead of greetd
 python3 /tests/mock_greetd.py "$XDG_RUNTIME_DIR/greetd.sock" "$out/greetd-requests.log" &

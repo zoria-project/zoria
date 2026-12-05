@@ -35,6 +35,18 @@ class SessionProfileTests(unittest.TestCase):
             self.assertIn("===> ", (profile / "zsh/revish-prompt.zsh").read_text())      # the preset that is chosen
             self.assertEqual((root / "zsh/.zshrc").read_text(), "mine\n")
 
+    def test_fastfetch_is_yours_and_the_hare_only_without_one(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {"XDG_CONFIG_HOME": tmp, "REVISH_BASE_CONFIG_HOME": tmp}):
+            root = Path(tmp)
+            profile = prepare()                                     # none of your own: ReviSH's hare
+            self.assertEqual((profile / "fastfetch").resolve(), (ROOT / "integrations/fastfetch").resolve())
+            self.assertIn("$XDG_CONFIG_HOME/fastfetch/hare.txt", (profile / "fastfetch/config.jsonc").read_text())
+            self.assertGreater(len((profile / "fastfetch/hare.txt").read_text().splitlines()), 15)
+            (root / "fastfetch").mkdir()                            # then one of your own: yours wins
+            (root / "fastfetch/config.jsonc").write_text('{"logo":{"type":"none"}}')
+            profile = prepare()
+            self.assertEqual((profile / "fastfetch").resolve(), (root / "fastfetch").resolve())
+
     def test_desktop_copies_are_private_application_profiles_shared(self):
         with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {"XDG_CONFIG_HOME": tmp, "REVISH_BASE_CONFIG_HOME": tmp}):
             root = Path(tmp)

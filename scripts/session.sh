@@ -32,6 +32,7 @@ export XDG_CONFIG_HOME XDG_STATE_HOME
 [ -r "$XDG_CONFIG_HOME/revish/bash-prompt.bash" ] && export PROMPT_COMMAND=". \"$XDG_CONFIG_HOME/revish/bash-prompt.bash\""
 # The keyring, the SSH agent, the portal files and the user-wide environment, as labwc-session.sh does them
 . "$root/scripts/session-common.sh"
+qs_bin=$(revish_qs_bin)
 revish_keyring
 revish_ssh_agent
 revish_portals "$comp"
@@ -65,9 +66,9 @@ while alive; do
     icons=$("$root/bin/revish-helper" shell-icons get 2>/dev/null)
     revish_shell_started
     if [ -n "$icons" ]; then
-        env "$REVISH_QS_ENV" REVISH_SUPERVISED=1 QS_ICON_THEME="$icons" qs -p "$root" & shell_pid=$!
+        env "$REVISH_QS_ENV" REVISH_SUPERVISED=1 QS_ICON_THEME="$icons" "$qs_bin" -p "$root" & shell_pid=$!
     else
-        env "$REVISH_QS_ENV" REVISH_SUPERVISED=1 qs -p "$root" & shell_pid=$!
+        env "$REVISH_QS_ENV" REVISH_SUPERVISED=1 "$qs_bin" -p "$root" & shell_pid=$!
     fi
     wait "$shell_pid"
     revish_shell_ended                 # died at once, twice: the next start is in safe mode

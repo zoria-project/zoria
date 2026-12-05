@@ -78,7 +78,7 @@ if [ "$BACKEND" = "hyprland" ] || [ "$BACKEND" = "wayfire" ]; then
     ls -l "${REVISH_BASE_CONFIG_HOME:-$HOME/.config}/hypr/revish.conf" 2>/dev/null || true
     grep -c '>>> revish' "${REVISH_BASE_CONFIG_HOME:-$HOME/.config}/wayfire.ini" 2>/dev/null | sed 's/^/wayfire.ini ReviSH blocks: /' || true
     line "one of each (C1)"
-    for p in qs swayidle hypridle hyprlock; do printf '%-12s %s\n' "$p" "$(pgrep -cx "$p" 2>/dev/null || echo 0)"; done
+    for p in "Qs (ReviSH)" qs swayidle hypridle hyprlock; do printf '%-12s %s\n' "$p" "$(pgrep -cx "$p" 2>/dev/null || echo 0)"; done
 fi
 if [ "$BACKEND" = "labwc" ]; then
     line "tools the shell calls (labwc)"
@@ -127,7 +127,7 @@ for app in helper imaging dragnet gloam; do                  # ReviSH's own prog
 done
 
 line "is the shell running"
-pgrep -af "qs .*revish" || pgrep -af "qs -p" || pgrep -af quickshell || echo "not running?"
+pgrep -af "Qs \(ReviSH\)" || pgrep -af "qs .*revish" || pgrep -af "qs -p" || pgrep -af quickshell || echo "not running?"
 
 if [ "$BACKEND" = "labwc" ]; then
     line "is labwc running"

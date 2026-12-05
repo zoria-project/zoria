@@ -95,6 +95,11 @@ std::string prepare(const std::string& name) {
             fs::remove_all(old, ec);
         }
     }
+    // fastfetch: yours when you have one; otherwise ReviSH's own (the hare, integrations/fastfetch). A link to ours made
+    // before you had one gives way to yours.
+    fs::path fetch = fs::path(prof) / "fastfetch", ours = fs::path(g_root) / "integrations/fastfetch";
+    if (isLink(fetch) && fs::read_symlink(fetch, ec) == ours && fs::exists(base + "/fastfetch", ec)) fs::remove(fetch, ec);
+    ec.clear();
     for (auto& entry : fs::directory_iterator(base, ec)) {
         fs::path source = entry.path();
         std::string n = source.filename().string();
@@ -118,6 +123,7 @@ std::string prepare(const std::string& name) {
             fs::create_symlink(source, target, ec);
         }
     }
+    if (!g_root.empty() && !fs::exists(fetch, ec) && !isLink(fetch) && fs::is_directory(ours, ec)) fs::create_directory_symlink(ours, fetch, ec);
     for (auto n : {"fish", "alacritty", "qt6ct"}) fs::create_directory(prof + "/" + n, ec);
     js::Value none;
     if (!exists(prof + "/zsh/.zshrc")) {                          // a profile from before zsh was themed: the current preset's
