@@ -290,14 +290,35 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     someone's key (a file or the clipboard) is part of it. Kleopatra is then not needed for these. Tests on a GNUPGHOME
     of their own only.
 
+
+### Added by the user, 2026-12-05 (before the very late ones)
+
+27. **Files over the LAN, and a drive of the user's own.** A light C++ program to send files to another machine on
+    the same network (found on the network by itself, a right click on a file sends it, a notice to accept on the
+    other side). On top of it, certainly: a cloud drive served over the LAN from the user's own machine (folders
+    shared to the user's other computers and phone, nothing on anyone else's servers). Either written for ReviSH or
+    a wrapper around an existing tool (a phone link like KDE Connect's protocol), decided when it is built.
+28. **Compute: AI models and servers, and starting them** (relatively important). A section that lists the local
+    models and inference servers on the machine, starts and stops them, shows what each one uses (memory, GPU) and
+    which is serving where; NOX and anything else then use whichever is running. The same need as NOX's "finding the
+    models available by itself and starting them" (item 25): built once, used by both.
+29. **Quick look.** Space on a selected file (desktop icons, launcher results, the file manager's action) opens an
+    instant preview: PDF, image, video or text, closed again with Space or Escape, nothing opened in an application.
+30. **Touchpad gestures.** Swipes for switching desktops, the overview and showing the desktop, pinch for the
+    overview, on Hyprland, Wayfire and labwc as far as each allows; set in Settings → Keyboard and mouse.
+31. **The last preset: a black business laptop.** The very last preset, after everything else: the aesthetic of the
+    classic black business laptops of the nineties and two-thousands (matte black, a red pointing-stick dot as the one
+    accent, a blue Enter, square edges, a utilitarian sans). Its name chosen like the others (an oblique word and a
+    backronym, offered as choices), never the maker's or the laptop's.
+
 ## Very late (the user's list, 2026-12-05)
 
-27. **Accessibility.** Text scaling, high contrast, and support for assistive technologies (screen readers through Qt's
+32. **Accessibility.** Text scaling, high contrast, and support for assistive technologies (screen readers through Qt's
     accessibility, keyboard-only use of every panel). Worth having, even if late.
-28. **Localisation.** The whole interface translatable; first English, Polish, Russian, Danish, Japanese and Simplified
+33. **Localisation.** The whole interface translatable; first English, Polish, Russian, Danish, Japanese and Simplified
     Chinese.
-29. **Updates.** The settings migrated from one release to the next (a version in the saved settings, each step a
+34. **Updates.** The settings migrated from one release to the next (a version in the saved settings, each step a
     migration with a test).
-30. **Safe mode** (relatively important among these). When the settings break the shell, the next start falls back to
+35. **Safe mode** (relatively important among these). When the settings break the shell, the next start falls back to
     a minimal preset and says why, the broken settings kept aside to look at.
-31. **Power use.** Measure what the shell itself costs a laptop's battery (idle, panels open, animations) and cut it.
+36. **Power use.** Measure what the shell itself costs a laptop's battery (idle, panels open, animations) and cut it.
