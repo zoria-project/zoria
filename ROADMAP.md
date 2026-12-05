@@ -313,7 +313,9 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
 31. **The last preset: a black business laptop.** The very last preset, after everything else: the aesthetic of the
     classic black business laptops of the nineties and two-thousands (matte black, a red pointing-stick dot as the one
     accent, a blue Enter, square edges, a utilitarian sans). Its name chosen like the others (an oblique word and a
-    backronym, offered as choices), never the maker's or the laptop's.
+    backronym, offered as choices), never the maker's or the laptop's. **Offered only on those laptops** (the user's
+    call): the gallery, the welcome and TUNER show it only when the machine says it is one (DMI:
+    `/sys/class/dmi/id/product_version` or `product_family`, read without root); elsewhere it does not exist.
 
 ## Very late (the user's list, 2026-12-05)
 
