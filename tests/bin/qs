@@ -13,6 +13,7 @@ done
 IFS=$old_ifs
 [ -n "$real" ] || { echo "tests/bin/qs: no real qs on PATH" >&2; exit 127; }
 case " $* " in
+    *" --pid "*) ;;                     # the caller named its instance itself (a hosted application, services/Panels.qml)
     *" ipc "*)
         # a compositor started before the test shell (tests/wsession.py) learns the pid from a file
         [ -z "${REVISH_TEST_QS_PID:-}" ] && [ -r "${REVISH_TEST_QS_PIDFILE:-}" ] && REVISH_TEST_QS_PID=$(cat "$REVISH_TEST_QS_PIDFILE")

@@ -87,6 +87,14 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
 22. **P0, stability and architecture.**
     - [ ] The bundled applications out of the shell's process: SCRIBE can crash Quickshell, and the applications drawn by
       Quickshell stay in memory and do not close. Each standalone application becomes a Qt 6 process of its own.
+      Started 2026-12-05 with SCRIBE (`app.qml`, `services/Panels.qml` "hosted", `services/HostLook.qml`): the same
+      panel, run by a second Quickshell as a process of its own. The shell starts it, asks it to close (it saves
+      first), learns from its exit that it is gone, and hands it its look (a file it follows). Killed, it leaves
+      the shell up; closed, its memory is gone (`tests/hosted_app.py`). Cost: a Quickshell window of its own is
+      ~230 MB in a software-rendered test session before any of our code (less on a real GPU, not measured yet),
+      so only applications that hold nothing for the shell are worth it. Next: LOCKET, STRATA, ALMANAC, SONAR; the
+      ones the shell works for while they are closed (HOURGLASS, GRINDER, NOX, SIPHON) need their service split
+      from their window first.
     - [ ] Applications close properly; the shell looks after their life cycle.
     - [ ] A faster start of Quickshell.
     - [ ] Regression tests, and the shell surviving a part of it failing.

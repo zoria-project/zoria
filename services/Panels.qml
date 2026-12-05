@@ -17,7 +17,7 @@ Singleton {
         { key: "web",   label: "DRAGNET",   alias: "browser",   desc: "light web browser (separate process)", external: true, app: "dragnet" },
         { key: "zoe",   label: "GLOAM",  alias: "gallery",   desc: "media gallery: video, music, images, links", external: true, app: "gloam" },
         { key: "timer", label: "HOURGLASS", alias: "timer",     desc: "stopwatch, countdowns, pomodoro" },
-        { key: "notes", label: "SCRIBE",    alias: "notes",     desc: "markdown scratchpad" },
+        { key: "notes", label: "SCRIBE",    alias: "notes",     desc: "markdown scratchpad", hosted: true },
         { key: "beat",  label: "GRINDER",   alias: "grinder",   desc: "beat machine and song sketcher: sections, step grid, live loop" },
         { key: "strata", label: "STRATA",   alias: "journal",   desc: "the day journal: the hours you worked, what played, your own words for the day" },
         { key: "locket", label: "LOCKET",   alias: "passwords", desc: "passwords from your keyring, copied and gone again; your SSH and GPG keys" },
@@ -56,7 +56,15 @@ Singleton {
     property var geom: ({})          // key -> { x, y, w, h, positioned } (global compositor coordinates)
     property bool loaded: false
 
-    function isOpen(key) { return !!open[resolve(key)] }
+    // Hosted panels (ROADMAP 22): an application of its own process, the same QML run by a second Quickshell from app.qml
+    // with REVISH_APP=<key>. A crash there leaves the shell alone, and closing it gives all of its memory back. In that
+    // process `hostKey` is its one panel: open from the start, and closing it ends the process; any other panel it asks
+    // for is the shell's to open.
+    readonly property string hostKey: Quickshell.env("REVISH_APP") || ""
+    readonly property var hostedKeys: hostKey !== "" ? [] : list.filter(p => p.hosted && !Debug.off("hosted")).map(p => p.key)
+    function hosted(key) { return hostedKeys.indexOf(key) >= 0 }
+    signal hostClose(string key)
+    function isOpen(key) { key = resolve(key); return hostKey !== "" ? key === hostKey : !!open[key] }
     function entry(key) { return list.find(x => x.key === key) }
     // external panels (DRAGNET, GLOAM) are their own processes, driven over their sockets
     function external(key, flag) {
@@ -74,6 +82,12 @@ Singleton {
     function setOpen(key, v) {
         key = resolve(key)
         if (external(key, [v ? "--show" : "--hide"])) return
+        if (hostKey !== "") {
+            if (key === hostKey) { if (!v) Qt.quit() }
+            else Quickshell.execDetached(["qs", "-p", Quickshell.shellDir, "ipc", "call", "panel", v ? "open" : "close", key])
+            return
+        }
+        if (!v && hosted(key) && open[key]) hostClose(key)          // asked to finish first: it saves what it holds
         if (v) activated(key)
         if (!!open[key] === !!v) return
         const o = Object.assign({}, open)
@@ -97,6 +111,33 @@ Singleton {
         saveTimer.restart()
     }
 
+    // one process per hosted panel that is open; when it ends by itself (its own close button, a crash) the panel is closed
+    Instantiator {
+        model: root.hostedKeys
+        delegate: Process {
+            id: host
+            required property string modelData
+            readonly property bool wanted: root.loaded && !!root.open[modelData]
+            command: ["qs", "-p", Quickshell.shellPath("app.qml")]
+            environment: ({ REVISH_APP: modelData, REVISH_LOOK: HostLook.path })
+            function start() { HostLook.writeNow(); running = true }      // it starts in the shell's look (services/HostLook.qml)
+            onWantedChanged: if (wanted) start(); else if (running) stopLate.restart()
+            Component.onCompleted: if (wanted) start()
+            onExited: {
+                stopLate.stop()
+                if (root.open[modelData]) root.setOpen(modelData, false)
+            }
+            property Connections ask: Connections {
+                target: root
+                function onHostClose(key) {
+                    if (key === host.modelData && host.running && host.processId)
+                        Quickshell.execDetached(["qs", "ipc", "--pid", String(host.processId), "call", "app", "close"])
+                }
+            }
+            property Timer stopLate: Timer { interval: 3000; onTriggered: host.running = false }      // it did not go by itself
+        }
+    }
+
     FileView {
         id: file
         path: Quickshell.statePath("panels.json")
@@ -104,7 +145,7 @@ Singleton {
         onLoaded: {
             try {
                 const o = JSON.parse(file.text())
-                if (o.open) root.open = o.open
+                if (o.open && root.hostKey === "") root.open = o.open
                 if (o.geom) root.geom = o.geom
             } catch (e) {}
             root.loaded = true

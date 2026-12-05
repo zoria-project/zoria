@@ -100,7 +100,7 @@ ShellRoot {
     // each built when first opened and let go two minutes after it closes (components/PanelLoader.qml)
     PanelLoader { wanted: Panels.isOpen("media"); MediaPanel {} }
     PanelLoader { wanted: Panels.isOpen("timer"); TimerPanel {} }
-    PanelLoader { wanted: Panels.isOpen("notes"); NotesPanel {} }
+    PanelLoader { wanted: Panels.isOpen("notes") && !Panels.hosted("notes"); NotesPanel {} }      // its own process (app.qml)
     PanelLoader { wanted: Panels.isOpen("beat"); GrinderPanel {} }
     PanelLoader { wanted: Panels.isOpen("net"); NetPanel {} }
     PanelLoader { wanted: Panels.isOpen("dl"); DownloadsPanel {} }
@@ -118,6 +118,10 @@ ShellRoot {
     readonly property var recorder: Rec        // screen recording lives as long as the shell
     readonly property var lockInfo: Lock       // feeds the ReviSH lock screen
     LockScreen {}                              // the shell's own session lock (GHOST's identity scan, services/ShellLock.qml)
+    // hosted applications (app.qml) wear what the shell wears: tell them when it changes (services/HostLook.qml)
+    Connections { target: Settings; function onValuesChanged() { HostLook.changed() } }
+    Connections { target: Themes; function onCurrentChanged() { HostLook.changed() } }
+    Connections { target: Theme; function onBgChanged() { HostLook.changed() } function onFgChanged() { HostLook.changed() } function onAccentChanged() { HostLook.changed() } }
     readonly property var themes: Themes       // colour packs + pushing them out
     readonly property var wallpaper: Wallpaper
 
