@@ -108,4 +108,5 @@ def session(preset, extra=None, renderer="pixman", env_extra=None, outputs=1):
                 p.wait(8)
             except subprocess.TimeoutExpired:
                 p.kill()
+        wl.sweep(work)
         shutil.rmtree(work, ignore_errors=True)

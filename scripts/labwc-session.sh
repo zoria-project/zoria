@@ -22,23 +22,14 @@ export XDG_CONFIG_HOME XDG_STATE_HOME
 [ -r "$XDG_CONFIG_HOME/zsh/.zshrc" ] && export ZDOTDIR="$XDG_CONFIG_HOME/zsh"
 # bash reads only ~/.bashrc; the preset's prompt comes in through PROMPT_COMMAND, which runs after it (revish-helper's bash prompt).
 [ -r "$XDG_CONFIG_HOME/revish/bash-prompt.bash" ] && export PROMPT_COMMAND=". \"$XDG_CONFIG_HOME/revish/bash-prompt.bash\""
-if command -v gnome-keyring-daemon >/dev/null 2>&1; then
-    # PAM (pam_gnome_keyring) commonly already has one running with pkcs11,secrets;
-    # --start against it just returns those same socket paths. This build (50.0)
-    # has no ssh-agent component at all -- upstream dropped it in favour of
-    # gcr-ssh-agent, wired up separately below.
-    eval "$(gnome-keyring-daemon --start --components=pkcs11,secrets)"
-fi
-# gcr-ssh-agent is gnome-keyring's ssh-agent replacement: a systemd --user socket
-# at $XDG_RUNTIME_DIR/gcr/ssh, socket-activated. `systemctl enable --now` is a
-# one-time opt-in (harmless if already enabled); without it SSH_AUTH_SOCK would
-# point nowhere.
-if command -v systemctl >/dev/null 2>&1; then
-    systemctl --user enable --now gcr-ssh-agent.socket >/dev/null 2>&1 || true
-    if systemctl --user is-active gcr-ssh-agent.socket >/dev/null 2>&1; then
-        export SSH_AUTH_SOCK="$XDG_RUNTIME_DIR/gcr/ssh"
-    fi
-fi
+# The keyring, the SSH agent, the portal files and the user-wide environment, as session.sh does them; published before
+# labwc-session.target starts, so what it starts sees this display
+. "$root/scripts/session-common.sh"
+revish_keyring
+revish_ssh_agent
+revish_portals labwc
+revish_publish WAYLAND_DISPLAY DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE SSH_AUTH_SOCK GNOME_KEYRING_CONTROL \
+    XCURSOR_THEME XCURSOR_SIZE
 systemctl --user --no-block start labwc-session.target >/dev/null 2>&1 || true
 children=""
 start() { "$@" & children="$children $!"; }
@@ -53,9 +44,6 @@ if [ ! -x "$helper" ] || [ "$root/integrations/labwc/workspaces.c" -nt "$helper"
     if [ -w "$root" ]; then sh "$root/scripts/build-labwc-tools.sh" || exit 1
     elif [ ! -x "$helper" ]; then echo "revish: $helper is missing and $root is read-only" >&2; exit 1; fi
 fi
-# Appearance is session-local. Never publish its XDG_CONFIG_HOME or Qt theme
-# into the user-wide activation environment shared with other desktops.
-dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP SSH_AUTH_SOCK >/dev/null 2>&1 || true
 for agent in /usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1 /usr/lib/polkit-kde-authentication-agent-1; do
     if [ -x "$agent" ]; then start "$agent"; break; fi
 done

@@ -150,6 +150,23 @@ def base_config(work, size="1280x720", hyprlang_extra="", lua_extra=""):
     return path
 
 
+def sweep(work):
+    """What a private session leaves behind once its shell and compositor are gone: what the shell started (`nmcli
+    monitor` waits for a network change that never comes in a test, and outlived its shell by the hundred, 3.7 GB on
+    2026-12-05) and the compositor's startup command. Found by the session's own state directory in their environment,
+    which nothing outside that session has."""
+    import signal
+    mark = f"XDG_STATE_HOME={Path(work) / 'state'}".encode()
+    for proc in Path("/proc").iterdir():
+        if not proc.name.isdigit() or int(proc.name) == os.getpid():
+            continue
+        try:
+            if mark in (proc / "environ").read_bytes().split(b"\0"):
+                os.kill(int(proc.name), signal.SIGKILL)
+        except OSError:
+            pass
+
+
 def own_shell(env, proc):
     """Pins every later `qs ... ipc` made with `env` to the test's shell `proc` (tests/bin/qs adds --pid). Quickshell's
     IPC otherwise picks the newest instance of this config, which is the user's own shell whenever the test's is down."""

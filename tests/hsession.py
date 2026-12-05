@@ -92,5 +92,6 @@ def session(preset, extra=None, env_extra=None, lua=False):
                 p.wait(8)
             except subprocess.TimeoutExpired:
                 p.kill()
+        wl.sweep(work)
         es.close()
         shutil.rmtree(work, ignore_errors=True)

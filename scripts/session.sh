@@ -30,34 +30,13 @@ export XDG_CONFIG_HOME XDG_STATE_HOME
 [ -r "$XDG_CONFIG_HOME/zsh/.zshrc" ] && export ZDOTDIR="$XDG_CONFIG_HOME/zsh"
 # bash reads only your own ~/.bashrc; the preset's prompt comes in through PROMPT_COMMAND, which runs after it (revish-helper's bash prompt).
 [ -r "$XDG_CONFIG_HOME/revish/bash-prompt.bash" ] && export PROMPT_COMMAND=". \"$XDG_CONFIG_HOME/revish/bash-prompt.bash\""
-# Keyring: SDDM's PAM (pam_gnome_keyring) normally has the daemon running and the login keyring unlocked; --start then
-# only returns its sockets. Started here from a TTY it is locked until the first prompt. It owns org.freedesktop.secrets.
-if command -v gnome-keyring-daemon >/dev/null 2>&1; then
-    eval "$(gnome-keyring-daemon --start --components=pkcs11,secrets)"
-    [ -n "${GNOME_KEYRING_CONTROL:-}" ] && export GNOME_KEYRING_CONTROL
-fi
-if command -v systemctl >/dev/null 2>&1; then
-    systemctl --user enable --now gcr-ssh-agent.socket >/dev/null 2>&1 || true
-    systemctl --user is-active gcr-ssh-agent.socket >/dev/null 2>&1 && export SSH_AUTH_SOCK="$XDG_RUNTIME_DIR/gcr/ssh"
-fi
-# Portals: a user-wide portals.conf (KDE's "default=kde") would otherwise answer here too, with no screen sharing. A
-# desktop-named file wins over it and is read by this desktop only. Written once; yours is never replaced.
-pd="$REVISH_BASE_CONFIG_HOME/xdg-desktop-portal"
-cast=wlr; [ "$comp" = hyprland ] && [ -e /usr/share/xdg-desktop-portal/portals/hyprland.portal ] && cast=hyprland
-for name in "$comp" $([ "$comp" = wayfire ] && echo wlroots); do
-    [ -e "$pd/$name-portals.conf" ] && continue
-    mkdir -p "$pd" && printf '[preferred]\ndefault=gtk\norg.freedesktop.impl.portal.ScreenCast=%s\norg.freedesktop.impl.portal.Screenshot=%s\norg.freedesktop.impl.portal.Secret=gnome-keyring\n' "$cast" "$cast" > "$pd/$name-portals.conf"
-done
-# The user-wide systemd and D-Bus environment: what portals, the keyring prompt and D-Bus-activated applications see.
-vars=""
-for v in WAYLAND_DISPLAY DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE SSH_AUTH_SOCK GNOME_KEYRING_CONTROL \
-    HYPRLAND_INSTANCE_SIGNATURE WAYFIRE_SOCKET XCURSOR_THEME XCURSOR_SIZE; do
-    eval "[ -n \"\${$v:-}\" ]" && vars="$vars $v"          # an unset name makes the whole call fail
-done
-# shellcheck disable=SC2086
-dbus-update-activation-environment --systemd $vars >/dev/null 2>&1 || true
-# A portal that started before this (with another desktop's backends) is restarted so it reads the right file.
-systemctl --user try-restart xdg-desktop-portal.service >/dev/null 2>&1 || true
+# The keyring, the SSH agent, the portal files and the user-wide environment, as labwc-session.sh does them
+. "$root/scripts/session-common.sh"
+revish_keyring
+revish_ssh_agent
+revish_portals "$comp"
+revish_publish WAYLAND_DISPLAY DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE SSH_AUTH_SOCK GNOME_KEYRING_CONTROL \
+    HYPRLAND_INSTANCE_SIGNATURE WAYFIRE_SOCKET XCURSOR_THEME XCURSOR_SIZE
 systemctl --user --no-block start "$comp-session.target" >/dev/null 2>&1 || true
 children=""
 start() { "$@" & children="$children $!"; }

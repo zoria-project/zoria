@@ -1,0 +1,61 @@
+# session-common.sh — what both session supervisors do the same way: the keyring, the SSH agent, the portals and the
+# user-wide environment. scripts/session.sh (Hyprland, Wayfire) and scripts/labwc-session.sh source it; it is never run
+# on its own. The two parts that touch your user-wide systemd (the SSH agent, publishing) refuse inside a test
+# (REVISH_TEST); tests/portals_session.py runs the others in a private session, on a bus and a keyring of its own.
+# Names here start with revish_ / _rv_: the supervisors' own variables are not touched.
+
+# Keyring: SDDM's PAM (pam_gnome_keyring) normally has the daemon running and the login keyring unlocked; --start then
+# only hands back its sockets and turns on the components. Started here from a TTY it is locked until the first prompt.
+# It owns org.freedesktop.secrets (LOCKET, browsers, the Secret portal).
+revish_keyring() {
+    command -v gnome-keyring-daemon >/dev/null 2>&1 || return 0
+    eval "$(gnome-keyring-daemon --start --components=pkcs11,secrets)"
+    [ -n "${GNOME_KEYRING_CONTROL:-}" ] && export GNOME_KEYRING_CONTROL
+    return 0
+}
+
+# gcr-ssh-agent, gnome-keyring's SSH agent since it dropped its own: a systemd --user socket at $XDG_RUNTIME_DIR/gcr/ssh.
+# `enable --now` is a one-time opt-in, harmless when it is already on; without it SSH_AUTH_SOCK would point nowhere.
+revish_ssh_agent() {
+    [ -z "${REVISH_TEST:-}" ] || return 0
+    command -v systemctl >/dev/null 2>&1 || return 0
+    systemctl --user enable --now gcr-ssh-agent.socket >/dev/null 2>&1 || true
+    systemctl --user is-active gcr-ssh-agent.socket >/dev/null 2>&1 && export SSH_AUTH_SOCK="$XDG_RUNTIME_DIR/gcr/ssh"
+    return 0
+}
+
+# Portals: a user-wide portals.conf (KDE's "default=kde") would otherwise answer here too, with no screen sharing. A
+# desktop-named file wins over it and is read by this desktop only: GTK's dialogs, wlr (or Hyprland's own, when it is
+# installed) for screen sharing and screenshots, gnome-keyring for secrets. Written once; yours is never replaced.
+# Usage: revish_portals hyprland|wayfire|labwc
+revish_portals() {
+    _rv_cast=wlr
+    _rv_names=$1
+    [ "$1" = hyprland ] && [ -e /usr/share/xdg-desktop-portal/portals/hyprland.portal ] && _rv_cast=hyprland
+    [ "$1" = wayfire ] && _rv_names="wayfire wlroots"
+    _rv_dir="$REVISH_BASE_CONFIG_HOME/xdg-desktop-portal"
+    for _rv_name in $_rv_names; do
+        [ -e "$_rv_dir/$_rv_name-portals.conf" ] && continue
+        mkdir -p "$_rv_dir" && printf '[preferred]\ndefault=gtk\norg.freedesktop.impl.portal.ScreenCast=%s\norg.freedesktop.impl.portal.Screenshot=%s\norg.freedesktop.impl.portal.Secret=gnome-keyring\n' \
+            "$_rv_cast" "$_rv_cast" > "$_rv_dir/$_rv_name-portals.conf"
+    done
+    return 0
+}
+
+# The user-wide systemd and D-Bus activation environment: what portals, the keyring's prompt and D-Bus-started
+# applications see. Only the names given, and only those set (an unset one makes the whole call fail); appearance stays
+# session-local, never XDG_CONFIG_HOME or the Qt theme. Then the portal and its backends are restarted if they run
+# already: after a quick logout from KDE the same systemd --user lives on, and its portal would keep KDE's backends and
+# its backends KDE's display. Usage: revish_publish NAME...
+revish_publish() {
+    [ -z "${REVISH_TEST:-}" ] || { echo "revish_publish: inside a test; refusing" >&2; return 1; }
+    _rv_vars=""
+    for _rv_v in "$@"; do
+        eval "[ -n \"\${$_rv_v:-}\" ]" && _rv_vars="$_rv_vars $_rv_v"
+    done
+    # shellcheck disable=SC2086
+    dbus-update-activation-environment --systemd $_rv_vars >/dev/null 2>&1 || true
+    systemctl --user try-restart xdg-desktop-portal-gtk.service xdg-desktop-portal-wlr.service >/dev/null 2>&1 || true
+    systemctl --user try-restart xdg-desktop-portal.service >/dev/null 2>&1 || true
+    return 0
+}

@@ -31,9 +31,16 @@ These exist in the code but have not been confirmed on a real session.
    hibernate have only been run as far as a test allows. Hibernate cannot be tried on this machine at all.
    The greeter (16) went through real greetd and PAM in a VM on 2026-12-03 (`tests/vm/`): boot into it, a wrong password
    refused, the right one starting labwc with the shell.
-2. **Real-session checks.** Alt+Tab on a real keyboard on Wayfire, the Zed theme, and the keyring and portals (screen
-   sharing, file dialogs) in both sessions. Firefox is no longer themed (PRESETS D33): a session start takes out what the
-   former option left once (`revish-helper apply firefox-remove`); its stylesheets are in `.work/removed-firefox`.
+2. **Real-session checks.** Alt+Tab on a real keyboard on Wayfire and the Zed theme. The keyring and portals went
+   through private labwc and Wayfire sessions on 2026-12-05 (`tests/portals_session.py`: the real xdg-desktop-portal,
+   gtk and wlr, gnome-keyring started as SDDM's PAM does, a PipeWire of the test's own): the session reuses PAM's
+   keyring and finds it open; with KDE's `portals.conf` alone KDE's backends would answer (no screen sharing), with the
+   session's file gtk, wlr and gnome-keyring do; a screenshot, a frame of a screen cast and a file dialog all came
+   through. Both supervisors now share that code (`scripts/session-common.sh`); labwc's used to skip restarting a portal
+   left from KDE. Left for a real login: SDDM's PAM opening the keyring, the gcr SSH agent, slurp choosing the screen to
+   share, and how the portal's dialogs look (they run user-wide, so probably with KDE's GTK settings, not the preset's).
+   Firefox is no longer themed (PRESETS D33): a session start takes out what the former option left once (`revish-helper
+   apply firefox-remove`); its stylesheets are in `.work/removed-firefox`.
 3. **More than one screen.** `tests/multimonitor.py` (private headless Hyprland) puts a second output at a fractional
    scale next to the first, checks the bar and wallpaper are on both and that the bar has the new screen's full logical
    width, and unplugs and plugs the output twice. `tests/wmultimonitor.py` does the same on Wayfire with two outputs
@@ -191,8 +198,15 @@ These exist in the code but have not been confirmed on a real session.
     figures: the hall after the supper, chairs pushed back, candles still lit), and the present wallpapers stay to
     choose from. The scene leaves the middle free for the login box (the figures sit below it). The screenshot
     references change with the wallpapers, only with the user's approval. Sketches: `.work/sddm-scenes/` (the
-    gothic family drawn: `*-supper.png` for the login, `*-hall.png` for the desktop). Open: the other six families'
-    scenes, sketched and shown first; whether the greeter moves a little (candles flickering).
+    gothic family drawn: `*-supper.png` for the login, `*-hall.png` for the desktop). The other families' scenes,
+    the user's picks: STANDARD, a server room on the night shift (a black cat with a white belly asleep on a warm
+    server, a robot vacuum dragging a cable); PORCELAIN, a tea house of cats (one knocking a raku cup off the shelf,
+    the cup in mid-air); SKY GLASS, mountains, ridge after ridge in the Appalachians (the light presets by day, the
+    dark ones at night); PROGMAN, an archive after hours (a dot-matrix printer feeding out an endless sheet, a cat
+    asleep in an open drawer); GHOST, a neon city at night in Japan, cyberpunk in a playful key (no one else's
+    characters or names); SLAB WORKSPACE, robots on a coffee break in a workshop (one oiling another's joint, a cat
+    in a crate of parts). Each sketched and shown before it is drawn for good. Open: whether the greeter moves a
+    little (candles flickering, neon buzzing).
 21. **LOCKET: files locked from a right click** (the user's wish, 2026-12-05; PRESETS D43 has passwords and read-only
     keys so far). Encrypt and decrypt files as Kleopatra does, from the shell: a right click on a file (desktop icons,
     launcher results, the Nemo action, as NOX's "send to") offers **Lock with LOCKET**, which writes `NAME.gpg` beside

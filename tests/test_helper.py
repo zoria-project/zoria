@@ -285,6 +285,74 @@ class Idle(unittest.TestCase):
             self.assertNotIn("labwc-idle.py", read(script))
 
 
+
+class SessionCommon(unittest.TestCase):
+    """The keyring, SSH agent, portal files and published environment both supervisors share (scripts/session-common.sh);
+    tests/portals_session.py runs them against the real portal in private labwc and Wayfire sessions."""
+    CORE = ["WAYLAND_DISPLAY", "DISPLAY", "XDG_CURRENT_DESKTOP", "XDG_SESSION_TYPE", "SSH_AUTH_SOCK", "GNOME_KEYRING_CONTROL",
+            "XCURSOR_THEME", "XCURSOR_SIZE"]
+
+    def sh(self, script, env):
+        return subprocess.run(["sh", "-c", '. "$1/scripts/session-common.sh"; ' + script, "sh", str(ROOT)], env=env,
+                              capture_output=True, text=True, timeout=20)
+
+    def test_both_supervisors_use_it_the_same_way(self):
+        for name in ("scripts/session.sh", "scripts/labwc-session.sh"):
+            text = read(name)
+            self.assertIn('. "$root/scripts/session-common.sh"', text, name)
+            for call in ("revish_keyring", "revish_ssh_agent", "revish_portals", "revish_publish"):
+                self.assertIn(call, text, name)
+            self.assertNotIn("dbus-update-activation-environment", text, name)      # only through revish_publish
+            self.assertNotIn("gnome-keyring-daemon", text, name)
+            published = text[text.index("revish_publish "):].split("\n\n")[0]
+            published = published[:published.index("\n", published.index("\\\n") + 2)]
+            for v in self.CORE:
+                self.assertIn(v, published.split(), name)
+            for v in ("XDG_CONFIG_HOME", "QT_QPA_PLATFORMTHEME", "XDG_STATE_HOME"):   # appearance stays session-local
+                self.assertNotIn(v, published, name)
+            self.assertLess(text.index("revish_publish "), text.index("--no-block start"), f"{name}: published before its target starts")
+        for name in ("scripts/session.sh", "scripts/labwc-session.sh", "scripts/session-common.sh"):
+            self.assertEqual(subprocess.run(["sh", "-n", str(ROOT / name)]).returncode, 0, name)
+
+    def test_inside_a_test_it_never_touches_the_user_wide_systemd(self):
+        with tempfile.TemporaryDirectory() as d:
+            stubs = Path(d, "bin")
+            stubs.mkdir()
+            for tool in ("systemctl", "dbus-update-activation-environment"):
+                (stubs / tool).write_text(f'#!/bin/sh\necho {tool} "$@" >> "{d}/touched"\n')
+                (stubs / tool).chmod(0o755)
+            env = {"PATH": f"{stubs}:{os.environ['PATH']}", "REVISH_TEST": "1", "REVISH_BASE_CONFIG_HOME": d, "XDG_RUNTIME_DIR": d,
+                   "WAYLAND_DISPLAY": "wayland-9"}
+            r = self.sh("revish_ssh_agent; revish_publish WAYLAND_DISPLAY; echo $?", env)
+            self.assertEqual(r.stdout.strip(), "1")
+            self.assertIn("refusing", r.stderr)
+            self.assertFalse(Path(d, "touched").exists())
+            env.pop("REVISH_TEST")                     # outside a test (only stubs here): the names set, then the restarts
+            self.sh("revish_publish WAYLAND_DISPLAY NOT_SET_ANYWHERE", env)
+            lines = Path(d, "touched").read_text().splitlines()
+            self.assertEqual(lines[0], "dbus-update-activation-environment --systemd WAYLAND_DISPLAY")
+            self.assertIn("try-restart xdg-desktop-portal-gtk.service xdg-desktop-portal-wlr.service", lines[1])
+            self.assertIn("try-restart xdg-desktop-portal.service", lines[2])
+
+    def test_portal_files_per_desktop(self):
+        want = ("[preferred]\ndefault=gtk\norg.freedesktop.impl.portal.ScreenCast={0}\norg.freedesktop.impl.portal.Screenshot={0}\n"
+                "org.freedesktop.impl.portal.Secret=gnome-keyring\n")
+        hyprland = "hyprland" if Path("/usr/share/xdg-desktop-portal/portals/hyprland.portal").exists() else "wlr"
+        for desktop, files, cast in (("labwc", ["labwc"], "wlr"), ("wayfire", ["wayfire", "wlroots"], "wlr"), ("hyprland", ["hyprland"], hyprland)):
+            with tempfile.TemporaryDirectory() as d:
+                Path(d, "xdg-desktop-portal").mkdir()
+                Path(d, "xdg-desktop-portal/portals.conf").write_text("[preferred]\ndefault=kde\n")
+                self.sh(f"revish_portals {desktop}", {"PATH": os.environ["PATH"], "REVISH_BASE_CONFIG_HOME": d})
+                got = sorted(f.name for f in Path(d, "xdg-desktop-portal").iterdir())
+                self.assertEqual(got, sorted([f"{n}-portals.conf" for n in files] + ["portals.conf"]), desktop)
+                for n in files:
+                    self.assertEqual(Path(d, f"xdg-desktop-portal/{n}-portals.conf").read_text(), want.format(cast), desktop)
+                self.assertEqual(Path(d, "xdg-desktop-portal/portals.conf").read_text(), "[preferred]\ndefault=kde\n")
+                Path(d, f"xdg-desktop-portal/{files[0]}-portals.conf").write_text("mine\n")
+                self.sh(f"revish_portals {desktop}", {"PATH": os.environ["PATH"], "REVISH_BASE_CONFIG_HOME": d})
+                self.assertEqual(Path(d, f"xdg-desktop-portal/{files[0]}-portals.conf").read_text(), "mine\n")
+        self.assertIn(want.format("wlr").replace("\n", "\\n"), read("tools/helper/labwc.cpp"))   # the labwc install writes the same
+
 class Agenda(unittest.TestCase):
     """The calendar reader (tools/helper/agenda.cpp) on a calendar written for today: zones, repeats, exceptions."""
     def test_repeats_zones_and_exceptions(self):
