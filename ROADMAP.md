@@ -185,8 +185,14 @@ These exist in the code but have not been confirmed on a real session.
     undead. Drawn by `revish-assets` like the wallpapers (no downloaded art, no one else's characters or names: the
     count is a count, and no preset is named after him), at a low resolution and scaled up nearest-neighbour, so it
     stays crisp on any screen; `theme.conf`'s `background` points at it. Installing it stays root-side
-    (`install.sh --sddm`, the user runs sudo). Open: a scene for each family, sketches shown to the user first; and
-    whether the greeter moves a little (candles flickering).
+    (`install.sh --sddm`, the user runs sudo). Decided by the user the same day: pixel art is every preset's
+    default, one scene a family (the base preset and its two sub-presets each in their own colours); the login
+    screen shows the full, playful scene, the desktop's default wallpaper the quiet version of the same place (no
+    figures: the hall after the supper, chairs pushed back, candles still lit), and the present wallpapers stay to
+    choose from. The scene leaves the middle free for the login box (the figures sit below it). The screenshot
+    references change with the wallpapers, only with the user's approval. Sketches: `.work/sddm-scenes/` (the
+    gothic family drawn: `*-supper.png` for the login, `*-hall.png` for the desktop). Open: the other six families'
+    scenes, sketched and shown first; whether the greeter moves a little (candles flickering).
 21. **LOCKET: files locked from a right click** (the user's wish, 2026-12-05; PRESETS D43 has passwords and read-only
     keys so far). Encrypt and decrypt files as Kleopatra does, from the shell: a right click on a file (desktop icons,
     launcher results, the Nemo action, as NOX's "send to") offers **Lock with LOCKET**, which writes `NAME.gpg` beside
@@ -195,5 +201,10 @@ These exist in the code but have not been confirmed on a real session.
     the key: a GPG key of its own, made once on the user's say-so (SHARDS stops being read only for this one step) and
     shown in SHARDS with the others; its passphrase asked by gpg-agent's own pinentry, and, if the user wants, kept in
     the Secret Service, so the login keyring opens it (pinentry's "save in password manager"). Optionally a file only
-    for a password instead of the key (`gpg --symmetric`). Open: signing and checking signatures too; whether locking
-    for someone else (their public key) belongs here or stays Kleopatra's; tests on a GNUPGHOME of their own only.
+    for a password instead of the key (`gpg --symmetric`). Decided by the user the same day: LOCKET also **signs**
+    (a detached `NAME.sig` beside the file, with its key) and **checks a signature** (a right click on a file with a
+    `.sig`/`.asc` beside it, or a signed `.gpg`: who signed it, the fingerprint as SHARDS draws it, and whether that key
+    is trusted, expired or revoked), and **locks for someone else** with their public key: Lock for… lists the public
+    keys gpg knows (SHARDS), several at once, the user's own always among them so they can open it too; importing
+    someone's key (a file or the clipboard) is part of it. Kleopatra is then not needed for these. Tests on a GNUPGHOME
+    of their own only.
