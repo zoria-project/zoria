@@ -187,3 +187,13 @@ These exist in the code but have not been confirmed on a real session.
     stays crisp on any screen; `theme.conf`'s `background` points at it. Installing it stays root-side
     (`install.sh --sddm`, the user runs sudo). Open: a scene for each family, sketches shown to the user first; and
     whether the greeter moves a little (candles flickering).
+21. **LOCKET: files locked from a right click** (the user's wish, 2026-12-05; PRESETS D43 has passwords and read-only
+    keys so far). Encrypt and decrypt files as Kleopatra does, from the shell: a right click on a file (desktop icons,
+    launcher results, the Nemo action, as NOX's "send to") offers **Lock with LOCKET**, which writes `NAME.gpg` beside
+    it (the original stays; nothing is deleted), and on a `.gpg` file **Unlock**, which writes the plain file back
+    beside it. gpg does the work (installed, and what Kleopatra uses; no cryptography of LOCKET's own). LOCKET keeps
+    the key: a GPG key of its own, made once on the user's say-so (SHARDS stops being read only for this one step) and
+    shown in SHARDS with the others; its passphrase asked by gpg-agent's own pinentry, and, if the user wants, kept in
+    the Secret Service, so the login keyring opens it (pinentry's "save in password manager"). Optionally a file only
+    for a password instead of the key (`gpg --symmetric`). Open: signing and checking signatures too; whether locking
+    for someone else (their public key) belongs here or stays Kleopatra's; tests on a GNUPGHOME of their own only.

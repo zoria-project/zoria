@@ -36,7 +36,7 @@ FloatingPanel {
     onVisibleChanged: if (visible) { Locket.refresh(); if (tab === 1) Locket.refreshShards() }
 
     function when(ms) { return ms > 0 ? Qt.formatDate(new Date(ms), "d MMM yyyy") : "" }
-    function sectionOf(i) { return i.group || Locket.collectionLabel(i.collection) || "keyring" }
+    function sectionOf(i) { return i.group === "revish-locket" ? "LOCKET" : i.group || Locket.collectionLabel(i.collection) || "keyring" }
     // the list: a heading for each group, then its entries
     readonly property var rows: {
         const found = Locket.find(search.text).slice().sort((a, b) => sectionOf(a).localeCompare(sectionOf(b)) || a.label.localeCompare(b.label))
@@ -140,7 +140,7 @@ FloatingPanel {
                     elide: Text.ElideRight
                 }
                 Text {
-                    text: root.shown ? [Locket.collectionLabel(root.shown.collection), root.shown.modified ? "changed " + root.when(root.shown.modified) : "",
+                    text: root.shown ? ["keyring " + Locket.collectionLabel(root.shown.collection), root.shown.modified ? "changed " + root.when(root.shown.modified) : "",
                                         root.shown.locked ? "locked: the first copy asks the keyring for its password" : ""].filter(s => s).join("  ·  ") : ""
                     color: Theme.fgFaint; font.family: Theme.font; font.pixelSize: Theme.fontSmall
                 }
@@ -313,16 +313,16 @@ FloatingPanel {
                         }
                     }
                     Text {
-                        text: Locket.asking ? "asking the keyring…" : Locket.heldLabel + ": the password is on the clipboard"
+                        Layout.fillWidth: true
+                        text: Locket.asking ? "asking the keyring…" : Locket.heldLabel + " · on the clipboard, not in its history"
                         color: Theme.fg; font.family: Theme.font; font.pixelSize: Theme.fontSmall
-                        elide: Text.ElideRight; Layout.maximumWidth: 320
+                        elide: Text.ElideRight
                     }
                     Text {
                         visible: Locket.holding
-                        text: "gone in " + root.secsLeft + " s · kept out of the history"
+                        text: "gone in " + root.secsLeft + " s"
                         color: Theme.fgFaint; font.family: Theme.font; font.pixelSize: Theme.fontSmall
                     }
-                    Item { Layout.fillWidth: true }
                     Btn { visible: Locket.holding; label: "CLEAR NOW"; flat: true; fontSize: 10; onClicked: Locket.clearNow() }
                 }
             }
@@ -382,7 +382,7 @@ FloatingPanel {
                 }
             }
 
-            Text { text: Theme.say("SSH"); color: Theme.fgDim; font.family: Theme.font; font.pixelSize: Theme.fontSmall; font.bold: true }
+            Text { text: "SSH"; color: Theme.fgDim; font.family: Theme.font; font.pixelSize: Theme.fontSmall; font.bold: true }
             Text {
                 visible: Locket.agentState === 2 || (Locket.ssh.length === 0 && !Locket.shardsLoading)
                 text: Locket.agentState === 2 ? "no ssh-agent answered" + (Locket.ssh.length ? "; the keys below are files" : "") : "no SSH keys: none in ~/.ssh, none in the agent"
@@ -419,7 +419,7 @@ FloatingPanel {
                 }
             }
 
-            Text { text: Theme.say("GPG"); color: Theme.fgDim; font.family: Theme.font; font.pixelSize: Theme.fontSmall; font.bold: true }
+            Text { text: "GPG"; color: Theme.fgDim; font.family: Theme.font; font.pixelSize: Theme.fontSmall; font.bold: true }
             Text {
                 visible: Locket.gpg.length === 0 && !Locket.shardsLoading
                 text: "no GPG keys"
