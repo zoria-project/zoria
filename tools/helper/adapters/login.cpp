@@ -6,6 +6,7 @@
 
 #include <unistd.h>
 
+#include <cstdlib>
 #include <filesystem>
 #include <regex>
 
@@ -134,6 +135,12 @@ static bool writable(const std::string& path) {
     std::error_code ec;
     return fs::is_regular_file(path, ec) && access(path.c_str(), W_OK) == 0;
 }
+// a test session (REVISH_TEST=1) never repaints the machine's own login screens: once their files are the user's, every
+// preset a test applied landed on the real SDDM theme (seen 2026-12-05); tests pass a directory of their own instead
+static bool systemWide(const std::string& path) {
+    const char* test = getenv("REVISH_TEST");
+    return test && std::string(test) == "1" && (path.rfind("/usr/", 0) == 0 || path.rfind("/etc/", 0) == 0);
+}
 
 // write in place: the file belongs to the user, its directory (root's) may not take a new one
 static bool overwrite(const std::string& path, const std::string& text) {
@@ -150,7 +157,7 @@ static bool copyInto(const std::string& from, const std::string& to) {
 std::string sync(const std::string& preset, const std::string& phosphor, const std::string& appearance, const js::Value& palette,
                  const std::string& installed) {
     std::string target = installed + "/theme.conf.user", back = installed + "/background.png";
-    if (!writable(target)) return "";
+    if (systemWide(installed) || !writable(target)) return "";
     std::string picture = wallpaper(preset);
     bool use = !picture.empty() && writable(back);
     if (use) copyInto(picture, back);
@@ -160,7 +167,7 @@ std::string sync(const std::string& preset, const std::string& phosphor, const s
 
 std::string greeterSync(const std::string& preset, const std::string& phosphor, const std::string& appearance, const js::Value& palette,
                         const std::string& target) {
-    if (!writable(target)) return "";
+    if (systemWide(target) || !writable(target)) return "";
     std::string back = target.substr(0, target.rfind('/') + 1) + "greeter-background.png";
     std::string picture = wallpaper(preset);
     bool use = !picture.empty() && writable(back);

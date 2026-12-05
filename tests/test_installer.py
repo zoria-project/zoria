@@ -195,6 +195,16 @@ class AppThemes(unittest.TestCase):
             self.assertEqual(self.sddm.sync("ibm-3270", installed=stage), stage / "theme.conf.user")
             self.assertIn("layout=console", (stage / "theme.conf.user").read_text())
 
+    def test_a_test_session_never_repaints_the_real_login_screens(self):
+        # every preset a test session applied used to land on /usr/share/sddm/themes/revish once its files were the
+        # user's (2026-12-05); read, not run: a run that failed would repaint the real login screen
+        src = (ROOT / "tools/helper/adapters/login.cpp").read_text()
+        self.assertIn('getenv("REVISH_TEST")', src)
+        self.assertIn("if (systemWide(installed) || !writable(target)) return \"\";", src)
+        self.assertIn("if (systemWide(target) || !writable(target)) return \"\";", src)
+        self.assertIn('base["REVISH_TEST"] = "1"', (ROOT / "tests/privatewl.py").read_text())
+        self.assertIn('REVISH_TEST="1"', (ROOT / "tests/lsession.py").read_text())
+
 
     def test_every_login_field_can_be_read(self):
         # what you type at the login screen against its field, for every preset (SLAB WORKSPACE once had light on light)
