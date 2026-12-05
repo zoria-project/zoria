@@ -287,3 +287,15 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     keys gpg knows (SHARDS), several at once, the user's own always among them so they can open it too; importing
     someone's key (a file or the clipboard) is part of it. Kleopatra is then not needed for these. Tests on a GNUPGHOME
     of their own only.
+
+## Very late (the user's list, 2026-12-05)
+
+27. **Accessibility.** Text scaling, high contrast, and support for assistive technologies (screen readers through Qt's
+    accessibility, keyboard-only use of every panel). Worth having, even if late.
+28. **Localisation.** The whole interface translatable; first English, Polish, Russian, Danish, Japanese and Simplified
+    Chinese.
+29. **Updates.** The settings migrated from one release to the next (a version in the saved settings, each step a
+    migration with a test).
+30. **Safe mode** (relatively important among these). When the settings break the shell, the next start falls back to
+    a minimal preset and says why, the broken settings kept aside to look at.
+31. **Power use.** Measure what the shell itself costs a laptop's battery (idle, panels open, animations) and cut it.
