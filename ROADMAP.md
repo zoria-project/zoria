@@ -139,13 +139,17 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     - [ ] A coding agent mode.
     - [ ] A desktop agent mode (first of the two).
     - [ ] Finding the models available by itself and starting them.
-    - [ ] Wider integration with the system (the user, 2026-12-05): NOX reachable from more of the desktop and able to
-      see more of it, always within the permissions above. Candidates, to be picked one by one: the launcher (a
-      question typed there goes to NOX), notifications and critical warnings (explain this, what to do), SYSADMIN
-      (services, logs, packages, COMPUTE's models: read freely, act on a click), the window scanner and SONAR (why is
-      this program busy, who is it talking to), STRATA (what did I do today), the clipboard and screenshots (read the
-      text in it), the file manager's right click beyond "send to", and settings changed on request ("make the bar
-      smaller") through TUNER, each change shown before it is made.
+    - [ ] Wider integration with the system (the user's picks, 2026-12-05), always within the permissions above, and
+      **every AI function can be switched off** on its own (Settings → NOX, one switch each; off, nothing of it shows
+      and nothing is sent to a model):
+      - **Launcher:** asking a question or handing over a task on purpose, as a call to NOX (a prefix or a key, never
+        guessed from what is typed).
+      - **SYSADMIN:** diagnosis, log analysis, managing services, packages and the AI infrastructure (COMPUTE's
+        models and servers); AI handles added to SYSADMIN's own views so they can be run from there (reading freely,
+        acting on a click, journalled).
+      - **SONAR and the window scanner:** analysing what processes do and the network connections they make.
+      - **STRATA:** an automatic summary of the day and analysis of the journal.
+      - **The file manager's right click:** Send to NOX.
 26. **STRATA does not count the shell itself.** Done 2026-12-05: Quickshell's own windows (panels, settings) are no
     longer written down as an application in front (`services/Journal.qml`).
 
