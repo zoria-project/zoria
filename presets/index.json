@@ -1,8 +1,23 @@
 [
   "standard",
+  "warden",
+  "carbon",
+  "vesper",
+  "lantern",
+  "ashen",
   "porcelain",
+  "lichen",
+  "raku",
   "sky-glass",
+  "starglass",
+  "lagoon",
   "progman",
+  "archive",
+  "drafting",
   "ghost",
-  "slab-workspace"
+  "abyssal",
+  "tungsten",
+  "slab-workspace",
+  "oxide",
+  "brass"
 ]

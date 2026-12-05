@@ -35,8 +35,13 @@ class Standard(unittest.TestCase):
         self.assertIn("media", v["config.barModules"])
 
     def test_no_other_preset_turns_it_on(self):
+        family = {}
+        for f in (ROOT / "presets").glob("*.json"):
+            d = json.loads(f.read_text())
+            if isinstance(d, dict):
+                family[d["name"]] = d.get("variantOf", d["name"])
         for name in P.names() if hasattr(P, "names") else []:
-            if name == "STANDARD":
+            if family.get(name) in ("STANDARD", "VESPER"):                 # STANDARD's own and VESPER, STANDARD toned down
                 continue
             v = P.bundle(name)
             self.assertFalse(v.get("config.tonal", False), name)

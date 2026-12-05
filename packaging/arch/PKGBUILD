@@ -46,6 +46,7 @@ optdepends=(
     'greetd: the ReviSH greeter (it runs in labwc; revish-setup --greeter prints the steps)'
     'inter-font: most presets'
     'ttf-ibm-plex: BLACK/RED and others'
+    'ttf-crimson-pro: VESPER (the headings)'
     'terminus-font: the text-mode presets'
     'noto-fonts: fallback text'
     'ttf-jetbrains-mono-nerd: terminal presets'

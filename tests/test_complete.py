@@ -12,7 +12,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-HEADS = ["standard", "porcelain", "sky-glass", "progman", "ghost", "slab-workspace"]
+HEADS = ["standard", "vesper", "porcelain", "sky-glass", "progman", "ghost", "slab-workspace"]
 
 
 def read(path):
@@ -28,14 +28,14 @@ class PresetPictures(unittest.TestCase):
             self.assertTrue(wall, pid)
             self.assertTrue((ROOT / "assets/wallpapers" / wall).is_file(), wall)
             seen.add(wall)
-        self.assertEqual(len(seen), 6)                                     # six different pictures
+        self.assertEqual(len(seen), len(HEADS))                            # a picture of its own for each
 
     def test_the_generator_draws_every_picture_a_preset_names(self):
         # tools/assets/assets.cpp's WALLPAPERS list (revish-assets wallpapers); tests/test_assets.py checks the drawing
         src = read("tools/assets/assets.cpp")
         table = src[src.index("WALLPAPERS = {"):src.index("};", src.index("WALLPAPERS = {"))]
         drawn = set(re.findall(r'\{"([a-z0-9-]+\.png)", \w+\}', table))
-        self.assertEqual(len(drawn), 16)
+        self.assertEqual(drawn, {p.name for p in (ROOT / "assets/wallpapers").glob("*.png")})
         for f in (ROOT / "presets").glob("*.json"):
             d = json.loads(f.read_text())
             if isinstance(d, dict) and d["values"].get("config.presetWallpaper"):

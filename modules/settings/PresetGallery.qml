@@ -1,4 +1,4 @@
-// PresetGallery.qml — the Presets page outside the SKY GLASS Control Panel: six families (PRESETS D26), each a card with a
+// PresetGallery.qml — the Presets page outside the SKY GLASS Control Panel: the families (PRESETS D26; seven since D38), each a card with a
 // small picture of its desktop (its own colours, corners, bar edge and dock) and its variants as a row of choices under
 // it. A choice shows that variant in the card's picture and in the bar above; Apply (or a double click) applies it, Undo
 // goes back to what was there before. Your own presets sit below as choices of their own, with save and delete.
@@ -18,7 +18,7 @@ Column {
     property int picked: -1                        // -1: the applied preset
     property bool mine: true                       // the "Your presets" part (the first-run welcome leaves it out)
     property string customName: ""
-    property bool showVariants: false              // the six up front; their variants behind one switch (PRESETS D28)
+    property bool showVariants: false              // the heads up front; their variants behind one switch (PRESETS D28)
     readonly property int variantCount: Settings.families.reduce((n, f) => n + f.members.length - 1, 0)
     readonly property int appliedIndex: Settings.presets.findIndex(p => p.name === Config.presetName)
     readonly property int chosenIndex: picked >= 0 ? picked : Math.max(0, appliedIndex)
@@ -210,7 +210,7 @@ Column {
         font.pixelSize: Theme.fontSmall
     }
 
-    // ---- the six families
+    // ---- the families
     Flow {
         width: root.width
         spacing: root.gap

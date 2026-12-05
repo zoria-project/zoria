@@ -95,6 +95,7 @@ Singleton {
     // Hover and press lay a faint tint of the ink over whatever is there, so the thing under the pointer answers without
     // jumping out; what is ON sits in a soft container of the accent with the accent as its ink. Nothing inverts.
     readonly property bool tonal: Config.tonal
+    readonly property bool lightInk: fg.hslLightness > 0.6         // light text: a dark look (STARGLASS's glass, D39)
     readonly property color hoverLayer: alpha(fg, 0.07)
     readonly property color pressLayer: alpha(fg, 0.13)
     readonly property color accentSoft: alpha(accent, 0.2)       // the container of what is on

@@ -1,4 +1,4 @@
-"""Six preset families (PRESETS D26, 2026-12-03): STANDARD, PORCELAIN, SKY GLASS, PROGMAN, MAXIMALIST and SLAB WORKSPACE.
+"""Preset families (PRESETS D26, 2026-12-03; VESPER the seventh since D38): STANDARD, PORCELAIN, SKY GLASS, PROGMAN, MAXIMALIST and SLAB WORKSPACE.
 Since D33 (2026-12-04) only the six are offered; their former sub-presets (`variantOf`) are no longer listed anywhere, but
 their values are kept, whole, in presets/variants, and a session on one keeps its settings. A switch writes the next
 shell's settings and reloads at once (no live restyle, no fixed wait)."""
@@ -8,10 +8,24 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-HEADS = ["STANDARD", "PORCELAIN", "SKY GLASS", "PROGMAN", "GHOST", "SLAB WORKSPACE"]
+HEADS = ["STANDARD", "VESPER", "PORCELAIN", "SKY GLASS", "PROGMAN", "GHOST", "SLAB WORKSPACE"]
 VARIANTS = {"STANDARD": ["GRAPHITE FLOW", "MIDNIGHT"], "PORCELAIN": ["POLAR LIGHT"], "SKY GLASS": ["AURORA GLASS"],
             "PROGMAN": ["DRAWERS", "VGA BLUE", "MAINFRAME GREEN"], "GHOST": ["NET DIVE", "CHROME CITY", "NEON NOIR", "BLACKOUT", "TERMINAL"],
             "SLAB WORKSPACE": ["BLACK/RED", "RIO"]}
+
+# the sub-presets offered again (PRESETS D39, the user's call: new ones, loosely after the old, two at most for each preset)
+OFFERED = {"WARDEN": "STANDARD", "CARBON": "STANDARD", "LANTERN": "VESPER", "ASHEN": "VESPER", "LICHEN": "PORCELAIN",
+           "RAKU": "PORCELAIN", "STARGLASS": "SKY GLASS", "LAGOON": "SKY GLASS", "ARCHIVE": "PROGMAN", "DRAFTING": "PROGMAN",
+           "ABYSSAL": "GHOST", "TUNGSTEN": "GHOST", "OXIDE": "SLAB WORKSPACE", "BRASS": "SLAB WORKSPACE"}
+
+
+def contrast(a, b):
+    def lum(h):
+        c = [int(h.lstrip("#")[i:i + 2], 16) / 255 for i in (0, 2, 4)]
+        c = [x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4 for x in c]
+        return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+    a, b = lum(a), lum(b)
+    return (max(a, b) + 0.05) / (min(a, b) + 0.05)
 
 
 def presets():
@@ -24,13 +38,36 @@ def variants():
 
 
 class Families(unittest.TestCase):
-    def test_only_the_six_heads_are_offered(self):
-        self.assertEqual([p["name"] for p in presets()], HEADS)
+    def test_the_six_heads_and_what_joined_them_are_offered(self):
+        self.assertEqual([p["name"] for p in presets() if "variantOf" not in p], HEADS)
         for p in presets():
-            self.assertNotIn("variantOf", p)
+            self.assertEqual(p.get("variantOf"), OFFERED.get(p["name"]), p["name"])
             self.assertTrue(p.get("group"), p["name"])                      # Modern, Light, Glass, Retro, Cyberpunk, Workstation
         index = json.loads((ROOT / "presets/index.json").read_text())
         self.assertEqual(sorted(index), sorted(p.stem for p in (ROOT / "presets").glob("*.json") if p.stem != "index"))
+        for head in HEADS:
+            self.assertLessEqual(sum(1 for v in OFFERED.values() if v == head), 2, head)      # two at most
+        old_names = {p["name"] for p in variants()}
+        self.assertFalse(old_names & set(OFFERED), "the old ones stay folded; the offered ones are new")
+
+    def test_each_sub_preset_is_its_head_in_another_light(self):
+        heads = {p["name"]: p for p in presets() if "variantOf" not in p}
+        frames = json.loads((ROOT / "assets/frames.json").read_text())
+        for p in presets():
+            if "variantOf" not in p:
+                continue
+            v, h = p["values"], heads[p["variantOf"]]["values"]
+            for key in ("config.surfaceStyle", "config.barStyle", "config.launcherStyle", "config.controlStyle", "theme.font"):
+                if key in h:
+                    self.assertEqual(v.get(key), h[key], p["name"] + " " + key)          # the same shell
+            self.assertNotEqual(v["theme.accent"], h["theme.accent"], p["name"])
+            self.assertEqual(v["config.terminalPalette"], "shell", p["name"])          # the console follows its colours
+            self.assertTrue((ROOT / "assets/wallpapers" / v["config.presetWallpaper"]).is_file(), p["name"])
+            key = p["name"].lower().replace(" ", "-")
+            self.assertEqual(frames["presets"][key]["border.active"].lower(), v["theme.accent"], p["name"])
+            self.assertEqual(frames["schemes"][key]["highlight"].lower(), v["theme.accent"], p["name"])
+            self.assertGreaterEqual(contrast(v["theme.fg"], v["theme.bg"]), 7, p["name"])
+            self.assertGreaterEqual(contrast(v["theme.accent"], v["theme.onAccent"]), 4.5, p["name"])
 
     def test_the_former_sub_presets_keep_their_values(self):
         got = {}
@@ -113,6 +150,47 @@ class RetrofutureVariants(unittest.TestCase):
     def test_glow_reaches_the_hud(self):
         self.assertIn('(Config.surfaceStyle === "glass" || Config.surfaceStyle === "hud")', (ROOT / "components/Box.qml").read_text())
         self.assertIn("Theme.bracketInk.a > 0 ? Theme.bracketInk : Theme.fg", (ROOT / "components/Brackets.qml").read_text())
+
+
+class Vesper(unittest.TestCase):
+    """VESPER (PRESETS D38): STANDARD toned down to sit with gothic wallpapers, clean and hypermodern, heading a family of its
+    own (group Gothic) with LANTERN and ASHEN. STANDARD's structure; bone white on night stone, one garnet accent
+    (readable as text), a vermilion of its own for what is critical, a book serif for the headings, finer corners, no colour
+    taken from album art."""
+    def test_standard_with_the_volume_down(self):
+        std = json.loads((ROOT / "presets/standard.json").read_text())["values"]
+        p = json.loads((ROOT / "presets/vesper.json").read_text())
+        v = p["values"]
+        self.assertEqual((p.get("variantOf"), p["group"]), (None, "Gothic"))
+        for key in ("config.barStyle", "config.barPosition", "config.launcherStyle", "config.controlStyle", "config.barModules",
+                    "config.tonal", "config.barIslands", "config.workspacePills", "config.desktopLayout"):
+            self.assertEqual(v[key], std[key], key)                          # the same shell
+        self.assertLess(v["theme.radius"], std["theme.radius"])
+        self.assertEqual((v["config.mediaColorArt"], v["config.notificationColorImages"]), (False, False))
+        self.assertEqual((v["theme.fontDisplay"], v["config.presetWallpaper"], v["config.terminalPalette"]), ("Crimson Pro", "vesper-nave.png", "shell"))
+        self.assertIn("ttf-crimson-pro", (ROOT / "packaging/arch/PKGBUILD").read_text())
+        for wall in ("vesper-nave.png", "lantern-nave.png", "ashen-nave.png"):
+            self.assertTrue((ROOT / "assets/wallpapers" / wall).exists(), wall)
+
+    def test_quiet_but_readable(self):
+        v = json.loads((ROOT / "presets/vesper.json").read_text())["values"]
+        self.assertGreaterEqual(contrast(v["theme.accent"], v["theme.bg"]), 4.5)
+        self.assertGreaterEqual(contrast(v["theme.accent"], v["theme.onAccent"]), 4.5)
+        self.assertGreaterEqual(contrast(v["theme.fg"], v["theme.panel"]), 7)
+        self.assertGreaterEqual(contrast(v["theme.fgDim"], v["theme.panel"]), 4.5)
+        r, g, b = (int(v["theme.accent"][i:i + 2], 16) for i in (1, 3, 5))
+        self.assertLess(max(r, g, b) - min(r, g, b), 110)                    # toned down: not a saturated red
+        self.assertNotEqual(v["theme.accent"], v["theme.critical"])
+
+    def test_the_adapters_know_the_new_ones(self):
+        import sys
+        sys.path.insert(0, str(ROOT / "tests/shim"))
+        import lock
+        import tokens
+        self.assertEqual(tokens.tokens("VESPER")["border.active"].upper(), "#C2625C")
+        for name in ["VESPER"] + list(OFFERED):
+            self.assertIn(name.lower().replace(" ", "-"), tokens.SCHEMES, name)
+            self.assertTrue(lock.render(name), name)
 
 
 class FastSwitch(unittest.TestCase):

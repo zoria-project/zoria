@@ -16,6 +16,9 @@ whose pixels did not change is left alone; `--check` only compares).
 | `maximalist-deck.png` | MAXIMALIST | Monochrome: black, a fine grid, an off-centre reticle of thin rings, ticks and arcs, a column of short data bars. |
 | `progman-weave.png` | PROGMAN | A small over-under weave in slate greys, tiled crisp to the pixel. |
 | `slab-graphite.png` | SLAB WORKSPACE | Graphite: three large faint slabs with light and dark bevel edges on a grey field. |
+| `vesper-nave.png` | VESPER | Night stone: a cool near-black, a lancet window drawn in hairlines like a mason's elevation (three orders, a mullion, two lights), a dim moon in its head, fog along the floor, one small garnet mark. Quiet enough for your own gothic pictures to take its place. |
+| `lantern-nave.png` | LANTERN | The same nave before dawn: a colder, brighter moon, a blue-grey halo, a silver-blue mark. |
+| `ashen-nave.png` | ASHEN | The same nave at the last hour: ash greys, the moon barely there, a bone-grey mark. |
 
 Each preset names its picture (`config.presetWallpaper`) and the desktop shows it until you choose your own wallpaper (Settings → Wallpaper → Desktop picture brings it back). The lock screen adapter
 (`revish-helper's lock screen`) uses the same files for SKY GLASS and NEON NOIR.

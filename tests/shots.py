@@ -163,7 +163,7 @@ def main():
     ap.add_argument("--set", action="append", default=[], metavar="KEY=VALUE", help='override a value, e.g. config.glassTint="#4FA85A"')
     ap.add_argument("--tag", default="", help="suffix for the shot names (use with --set; skips the reference comparison)")
     a = ap.parse_args()
-    name = PUBLIC.get(a.preset.lower(), a.preset.upper())
+    name = PUBLIC.get(a.preset.lower(), a.preset.upper().replace("-", " "))   # sky-glass: SKY GLASS
     values = bundle(name)
     values["config.screensaverMinutes"] = 0          # a test session has no input: no screensaver over it
     values["config.presetWallpaper"] = ""            # the shell's own surfaces are compared, not the preset's desktop picture

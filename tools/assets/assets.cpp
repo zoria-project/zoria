@@ -508,12 +508,61 @@ static Image magnesium() {
     return img;
 }
 
+// VESPER and its two hours (PRESETS D38): night stone. A lancet window drawn in hairlines like a mason's elevation (three
+// arches one inside the other, a mullion and two lights under it), a moon in its head, a band of fog along the floor and one
+// small mark: quiet enough that the user's own gothic pictures can stand in for it. The same nave at three hours: VESPER's
+// dusk with a garnet mark, LANTERN's cold moonlight before dawn, ASHEN's ash at the end of the day.
+struct NaveLight { C3 top, mid, low, halo; double haloStrength; C3 moon, fog, outer, inner, mark; };
+static Image nave(const NaveLight& l) {
+    Image img = convert(vgradient({{0, l.top}, {0.6, l.mid}, {1, l.low}}), RGBA);
+    const int cx = 1290, spring = 520, moonY = 330, floorY = 968;
+    img = alphaComposite(img, glow(cx, moonY, 320, l.halo, l.haloStrength));     // the moon's halo
+    Image fog = make(RGBA, W, H);
+    Draw(fog).rectangle(0, floorY - 70, W, floorY + 40, rgba(l.fog, 34));
+    img = alphaComposite(img, gaussianBlur(fog, 46));
+    Draw d(img);
+    d.ellipse(cx - 74, moonY - 74, cx + 74, moonY + 74, rgba(l.moon));
+    // a pointed arch: two arcs, each centred on the other springing point (an equilateral lancet)
+    auto arch = [&](int a, int b, int y, const Ink& line) {
+        const int s = b - a;
+        d.arc(b - s, y - s, b + s, y + s, 180, 240, line);
+        d.arc(a - s, y - s, a + s, y + s, 300, 360, line);
+    };
+    for (int k = 0; k < 3; k++) {                                               // the window, three orders deep
+        const int a = cx - 220 + k * 26, b = cx + 220 - k * 26;
+        const Ink line = rgba(k == 0 ? l.outer : l.inner);
+        arch(a, b, spring, line);
+        d.line({{a, spring}, {a, floorY}}, line);
+        d.line({{b, spring}, {b, floorY}}, line);
+    }
+    const Ink thin = lerp(l.inner, l.low, 0.25);
+    d.line({{cx, 640}, {cx, floorY}}, thin);                                    // the mullion
+    arch(cx - 168, cx, 640, thin);                                              // and the two lights under the head
+    arch(cx, cx + 168, 640, thin);
+    d.line({{0, floorY}, {W, floorY}}, lerp(l.inner, l.low, 0.4));              // the floor
+    d.rectangle(cx - 12, floorY + 34, cx + 12, floorY + 37, rgba(l.mark));      // one small mark
+    return grain(img, 4);
+}
+static Image vesper() {
+    return nave({{20, 21, 25}, {14, 15, 18}, {9, 9, 11}, {150, 157, 170}, 0.2, {70, 72, 78}, {120, 126, 138}, {104, 106, 114}, {58, 60, 66},
+                 {176, 84, 78}});
+}
+static Image lantern() {                                                         // before dawn: a cold moon, brighter, bluer
+    return nave({{17, 20, 26}, {12, 14, 19}, {8, 9, 12}, {150, 175, 210}, 0.3, {108, 120, 138}, {110, 128, 152}, {104, 114, 130}, {56, 62, 72},
+                 {143, 163, 189}});
+}
+static Image ashen() {                                                       // the last hour: ash, the moon barely there
+    return nave({{18, 18, 19}, {13, 13, 14}, {8, 8, 9}, {140, 138, 134}, 0.12, {48, 48, 49}, {110, 108, 104}, {96, 95, 92}, {54, 54, 53},
+                 {168, 162, 154}});
+}
+
 // every wallpaper, by file name, in the order they are drawn (presets/<preset>.json names one with config.presetWallpaper)
 static const std::vector<std::pair<std::string, std::function<Image()>>> WALLPAPERS = {
     {"sky-glass.png", aero}, {"porcelain-light.png", porcelain}, {"aurora-night.png", aurora}, {"neon-city.png", neon},
     {"polar-frost.png", polar}, {"black-red-void.png", bsd}, {"standard-dusk.png", standard}, {"maximalist-deck.png", maximalist},
     {"progman-weave.png", progman}, {"slab-graphite.png", slab}, {"mission-dusk.png", mission}, {"ceramic-glaze.png", ceramic},
-    {"liquid-sky.png", liquidSky}, {"grid-space.png", gridSpace}, {"wireframe-horizon.png", wireframe}, {"magnesium-slab.png", magnesium}};
+    {"liquid-sky.png", liquidSky}, {"grid-space.png", gridSpace}, {"wireframe-horizon.png", wireframe}, {"magnesium-slab.png", magnesium},
+    {"vesper-nave.png", vesper}, {"lantern-nave.png", lantern}, {"ashen-nave.png", ashen}};
 
 // The noise drawn before each grained picture in the run that made the tree's copy: STANDARD's dusk was drawn first in a
 // full run; the D34 pictures in one run of their own, in the list's order (rand() is spent per pixel, not per value).

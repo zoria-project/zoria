@@ -54,7 +54,8 @@ Rectangle {
                     : flat ? "transparent" : Theme.alpha(Theme.fg, 0.06))
         : Config.liveGreen && active && !mouse.containsMouse ? Theme.live       // alive: gaslamp green
         : bevel ? (active || mouse.pressed ? Qt.darker(Theme.bgRaised, 1.12) : Theme.bgRaised)
-        : aero ? (hot ? "#d6ecfa" : "#e9edf1")
+        : aero ? (Theme.lightInk ? (hot ? Qt.tint(Theme.bgRaised, Theme.alpha(Theme.accent, 0.35)) : Theme.bgRaised)   // dark glass
+                         : (hot ? "#d6ecfa" : "#e9edf1"))
         : hot ? (armed || (danger && mouse.containsMouse) ? Theme.critical : Theme.accent)
         : (quiet || bevel || glass ? Theme.bgRaised : "transparent")
     border.width: flat || quiet || tonal ? 0 : 1
@@ -77,7 +78,7 @@ Rectangle {
         anchors.margins: 1
         radius: root.radius
         gradient: Gradient {
-            GradientStop { position: 0; color: Qt.alpha("white", root.aero ? 0.6 : 0.14) }
+            GradientStop { position: 0; color: Qt.alpha("white", root.aero ? (Theme.lightInk ? 0.16 : 0.6) : 0.14) }
             GradientStop { position: 0.48; color: "transparent" }
             GradientStop { position: 1; color: Qt.alpha(Config.aeroGlowTint, 0.16) }
         }

@@ -99,7 +99,7 @@ FloatingPanel {
     property string captureHint: ""
     property bool themeListOpen: false
     property bool presetListOpen: false
-    property bool presetVariants: false           // the list shows the six; their variants on request (PRESETS D28)
+    property bool presetVariants: false           // the list shows the heads; their variants on request (PRESETS D28)
     property int presetIndex: 0
     property string customPresetName: ""
     property string searchQuery: ""

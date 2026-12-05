@@ -159,3 +159,14 @@ These exist in the code but have not been confirmed on a real session.
     layout, every animation style, shadow offset, blur details), plugins built for another Hyprland can no longer stop the
     configuration (they are configured only once they loaded), and the tests write Lua and use `hyprctl eval`. The
     hyprlang file stays for 0.56. Wayfire 1.0 is expected to break the plugin ABI.
+19. **NOX, the local agent** (PRESETS D40; Native Orchestrator of eXecution). Decided 2026-12-05, not built. A ReviSH
+    program of its own in C++/Qt (like GLOAM), modelled on Hermeticus but changed only here: its client for the local
+    llama-server, its tools, the bwrap sandbox and the approvals, carried over to C++ (no Python). A floating panel of its
+    own shows the work three ways: a **network** of the tasks (literally: what was asked, what it split into, how they
+    depend), a **tree** of the files (what it read, searched and changed), and a **flow** of tokens and work (context
+    flowing from its sources, through the model, into edits, answers and actions; prompt reading and writing apart).
+    The desktop speaks markdown to it: `desktop.md`, made fresh for each request (windows, workspaces, warnings,
+    notifications, and the actions it may ask for as ```revish``` blocks), read freely; every action waits for a click
+    and goes into a journal. Things reach it from a right click on a file (desktop icons, launcher results, a file
+    manager action: ask, summarise, add to its context, rename by content) and from the selection or the clipboard by a
+    key. Mascot: a black cat with a white belly; a new cat logo. Next: mockups of the panel and the logo, then the core.

@@ -487,8 +487,8 @@ Singleton {
     property string presetStatus: ""
     readonly property bool canRevertPreset: presetHistory.length > 0
     readonly property var presets: builtinPresets.concat(customPresets)
-    // Six families (PRESETS D26): a preset with no variantOf heads one, the presets that name it are its variants. The
-    // gallery shows the six with their variants as a row of choices; every preset still exists and applies as before.
+    // The families (PRESETS D26; VESPER the seventh, D38): a preset with no variantOf heads one, the presets that name it are its variants. The
+    // gallery shows the heads with their variants as a row of choices; every preset still exists and applies as before.
     readonly property var families: builtinPresets.filter(p => !p.variantOf).map(c => ({
         name: c.name, group: c.group || "", head: c,
         members: [c].concat(builtinPresets.filter(p => p.variantOf === c.name))
