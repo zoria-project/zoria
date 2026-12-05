@@ -90,11 +90,14 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
       Started 2026-12-05 with SCRIBE (`app.qml`, `services/Panels.qml` "hosted", `services/HostLook.qml`): the same
       panel, run by a second Quickshell as a process of its own. The shell starts it, asks it to close (it saves
       first), learns from its exit that it is gone, and hands it its look (a file it follows). Killed, it leaves
-      the shell up; closed, its memory is gone (`tests/hosted_app.py`). Cost: a Quickshell window of its own is
-      ~230 MB in a software-rendered test session before any of our code (less on a real GPU, not measured yet),
-      so only applications that hold nothing for the shell are worth it. Next: LOCKET, STRATA, ALMANAC, SONAR; the
-      ones the shell works for while they are closed (HOURGLASS, GRINDER, NOX, SIPHON) need their service split
-      from their window first.
+      the shell up; closed, its memory is gone (`tests/hosted_app.py`).
+      Since then TAPEDECK, STRATA (the shell alone records the day; the window reads the file) and ALMANAC are
+      hosted too. Memory: Quickshell's allocator (jemalloc) kept freed pages in an arena per CPU; with one arena and
+      pages returned at once (`MALLOC_CONF`, set for the shell's own process in `scripts/session-common.sh` and for
+      each hosted application) the shell went 630 -> 340 MB and a hosted application 300 -> 140-165 MB in a
+      software-rendered test session (a real GPU: not measured yet). Staying in the shell because they work while
+      their window is closed: HOURGLASS, GRINDER, NOX, SIPHON, SONAR's watch; SETTINGS, TASKS and COMMANDS because
+      they are the shell's own state. LOCKET next (its clipboard clearing has to outlive the window).
     - [ ] Applications close properly; the shell looks after their life cycle.
     - [ ] A faster start of Quickshell.
     - [ ] Regression tests, and the shell surviving a part of it failing.

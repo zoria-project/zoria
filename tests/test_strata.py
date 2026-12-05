@@ -54,7 +54,9 @@ class Panel(unittest.TestCase):
 
     def test_wiring(self):
         shell = read("shell.qml")
-        self.assertIn('PanelLoader { wanted: Panels.isOpen("strata"); StrataPanel {} }', shell)
+        self.assertIn('PanelLoader { wanted: Panels.isOpen("strata") && !Panels.hosted("strata"); StrataPanel {} }', shell)
+        self.assertIn('LazyLoader { active: app === "strata"; StrataPanel {} }', read("app.qml"))       # its own process (hosted)
+        self.assertIn("if (!Config.journal || !recordLoaded || !recorder) return", read("services/Journal.qml"))   # only the shell records
         self.assertIn('target: "strata"', shell)
         self.assertIn('key: "strata"', read("services/Panels.qml"))
         settings, config = read("services/Settings.qml"), read("config/Config.qml")

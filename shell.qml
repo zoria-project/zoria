@@ -98,18 +98,18 @@ ShellRoot {
 
     // floating panels (bar → PANELS, launcher >timer >notes >netmon >dl >sched; diagnostics live in the admin panel),
     // each built when first opened and let go two minutes after it closes (components/PanelLoader.qml)
-    PanelLoader { wanted: Panels.isOpen("media"); MediaPanel {} }
+    PanelLoader { wanted: Panels.isOpen("media") && !Panels.hosted("media"); MediaPanel {} }
     PanelLoader { wanted: Panels.isOpen("timer"); TimerPanel {} }
     PanelLoader { wanted: Panels.isOpen("notes") && !Panels.hosted("notes"); NotesPanel {} }      // its own process (app.qml)
     PanelLoader { wanted: Panels.isOpen("beat"); GrinderPanel {} }
     PanelLoader { wanted: Panels.isOpen("net"); NetPanel {} }
     PanelLoader { wanted: Panels.isOpen("dl"); DownloadsPanel {} }
-    PanelLoader { wanted: Panels.isOpen("sched"); SchedPanel {} }
+    PanelLoader { wanted: Panels.isOpen("sched") && !Panels.hosted("sched"); SchedPanel {} }
     PanelLoader { wanted: Panels.isOpen("commands"); CommandsPanel {} }
     PanelLoader { wanted: Panels.isOpen("cfg"); SettingsPanel {} }
     PanelLoader { wanted: Panels.isOpen("windows"); WindowPanel {} }
     PanelLoader { wanted: Panels.isOpen("nox"); NoxPanel {} }                  // NOX, the local agent (services/Nox.qml)
-    PanelLoader { wanted: Panels.isOpen("strata"); StrataPanel {} }            // STRATA, the day journal (services/Journal.qml)
+    PanelLoader { wanted: Panels.isOpen("strata") && !Panels.hosted("strata"); StrataPanel {} }            // STRATA, the day journal (services/Journal.qml)
     PanelLoader { wanted: Panels.isOpen("locket"); LocketPanel {} }            // LOCKET, the passwords and the keys (services/Locket.qml)
     readonly property var netMon: NetMon      // upload alert runs even with the panel closed
     readonly property var clipboard: Clipboard   // from the start: the history keeps copies made before its panel opens
@@ -120,6 +120,7 @@ ShellRoot {
     LockScreen {}                              // the shell's own session lock (GHOST's identity scan, services/ShellLock.qml)
     // hosted applications (app.qml) wear what the shell wears: tell them when it changes (services/HostLook.qml)
     Connections { target: Settings; function onValuesChanged() { HostLook.changed() } }
+    Connections { target: Panels; function onActivated(key) { if (key === "strata") Journal.save() } }      // its window reads the file
     Connections { target: Themes; function onCurrentChanged() { HostLook.changed() } }
     Connections { target: Theme; function onBgChanged() { HostLook.changed() } function onFgChanged() { HostLook.changed() } function onAccentChanged() { HostLook.changed() } }
     readonly property var themes: Themes       // colour packs + pushing them out

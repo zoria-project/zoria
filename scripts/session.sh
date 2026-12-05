@@ -64,9 +64,9 @@ alive() {
 while alive; do
     icons=$("$root/bin/revish-helper" shell-icons get 2>/dev/null)
     if [ -n "$icons" ]; then
-        env REVISH_SUPERVISED=1 QS_ICON_THEME="$icons" qs -p "$root" & shell_pid=$!
+        env "$REVISH_QS_ENV" REVISH_SUPERVISED=1 QS_ICON_THEME="$icons" qs -p "$root" & shell_pid=$!
     else
-        env REVISH_SUPERVISED=1 qs -p "$root" & shell_pid=$!
+        env "$REVISH_QS_ENV" REVISH_SUPERVISED=1 qs -p "$root" & shell_pid=$!
     fi
     wait "$shell_pid"
     sleep 1

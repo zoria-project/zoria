@@ -1,4 +1,3 @@
-//@ pragma UseQApplication
 //@ pragma NativeTextRendering
 // app.qml — one of the shell's applications in a process of its own (services/Panels.qml, "hosted"; ROADMAP 22):
 //   REVISH_APP=notes qs -p app.qml
@@ -11,7 +10,11 @@ import qs.services
 import qs.modules.panels
 
 ShellRoot {
-    LazyLoader { active: HostLook.applied && Panels.hostKey === "notes"; NotesPanel {} }
+    readonly property string app: HostLook.applied ? Panels.hostKey : ""
+    LazyLoader { active: app === "notes"; NotesPanel {} }             // SCRIBE
+    LazyLoader { active: app === "media"; MediaPanel {} }             // TAPEDECK
+    LazyLoader { active: app === "strata"; StrataPanel {} }           // STRATA: reads the day the shell records
+    LazyLoader { active: app === "sched"; SchedPanel {} }             // ALMANAC
     IpcHandler {
         target: "app"
         function close(): void { Panels.setOpen(Panels.hostKey, false) }

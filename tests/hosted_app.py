@@ -86,6 +86,27 @@ def main():
         check(wait(lambda: len(apps()) == 1), "the toggle opens it")
         ipc("panel", "toggle", "notes")
         check(wait(lambda: not apps()), "and closes it")
+        time.sleep(1)
+
+        # the others that hold nothing for the shell: TAPEDECK, STRATA (it reads the day the shell records), ALMANAC
+        def pss(pid):
+            try:
+                return sum(int(line.split()[1]) for line in open(f"/proc/{pid}/smaps_rollup") if line.startswith("Pss:")) // 1024
+            except OSError:
+                return -1
+
+        for name in ("media", "strata", "sched"):
+            ipc("panel", "open", name)
+            up = wait(lambda: len(apps()) == 1)
+            pid = apps()[0] if apps() else 0
+            key = subprocess.run(["qs", "ipc", "--pid", str(pid), "call", "app", "key"], env=env, capture_output=True, text=True, timeout=20).stdout.strip()
+            time.sleep(3)
+            subprocess.run(["grim", str(SHOTS / f"hosted-{name}.png")], env=env, check=True)
+            size = pss(pid)
+            ipc("panel", "close", name)
+            check(up and key == name and wait(lambda: not apps(), 4), f"{name}: a process of its own ({size} MB here), gone when closed")
+        strata = list((Path(env["XDG_STATE_HOME"]) / "revish/strata").glob("*.json"))
+        check(len(strata) <= 1, f"and only the shell wrote the day's record ({len(strata)} file)")
     print("hosted app: all good" if not failures else f"hosted app: {len(failures)} failed")
     return 1 if failures else 0
 

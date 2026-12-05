@@ -4,6 +4,11 @@
 # (REVISH_TEST); tests/portals_session.py runs the others in a private session, on a bus and a keyring of its own.
 # Names here start with revish_ / _rv_: the supervisors' own variables are not touched.
 
+# The shell's memory: Quickshell is built with jemalloc, which by default keeps freed pages in one arena per CPU for
+# later. For a desktop shell that is most of what it holds: 630 -> 340 MB in a test session (2026-12-05) with one arena
+# and pages given back at once. Only for the shell's own process (`env $REVISH_QS_ENV qs ...`), never the session's.
+REVISH_QS_ENV="MALLOC_CONF=${REVISH_MALLOC_CONF:-narenas:1,dirty_decay_ms:0,muzzy_decay_ms:0}"
+
 # Keyring: SDDM's PAM (pam_gnome_keyring) normally has the daemon running and the login keyring unlocked; --start then
 # only hands back its sockets and turns on the components. Started here from a TTY it is locked until the first prompt.
 # It owns org.freedesktop.secrets (LOCKET, browsers, the Secret portal).

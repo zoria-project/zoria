@@ -61,7 +61,7 @@ Singleton {
         return l
     }
     function sample() {
-        if (!Config.journal || !recordLoaded) return
+        if (!Config.journal || !recordLoaded || !recorder) return
         const now = new Date()
         const k = dateKey(now)
         if (k !== today) { save(); rollTo(k); return }                 // a new day: the old one is kept, today starts empty
@@ -75,7 +75,7 @@ Singleton {
     }
     // notes saved today (SCRIBE): the latest time of each
     function noteNotes() {
-        if (!Config.journal || !recordLoaded) return
+        if (!Config.journal || !recordLoaded || !recorder) return
         const d0 = dateOf(today).getTime(), d1 = d0 + 86400000
         const notes = (record.notes || []).slice()
         let changed = false
@@ -89,7 +89,7 @@ Singleton {
         if (changed) { record = Object.assign({}, record, { notes: notes }); dirty = true }
     }
     function save() {
-        if (!dirty) return
+        if (!dirty || !recorder) return
         dirty = false
         todayFile.setText(JSON.stringify(record) + "\n")
         if (viewDate === today) known = Object.assign({}, known, { [today]: true })
@@ -100,8 +100,11 @@ Singleton {
         record = { date: k, apps: [], music: [], notes: [] }
     }
 
-    Timer { interval: root.sampleMs; running: Config.journal; repeat: true; triggeredOnStart: true; onTriggered: root.sample() }
-    Timer { interval: 60000; running: Config.journal; repeat: true; onTriggered: root.save() }
+    // Only the shell keeps the record. STRATA's window is a process of its own (services/Panels.qml, hosted): there this
+    // service reads the day the shell writes, follows the file, and never samples or saves.
+    readonly property bool recorder: (Quickshell.env("REVISH_APP") || "") === ""
+    Timer { interval: root.sampleMs; running: Config.journal && root.recorder; repeat: true; triggeredOnStart: true; onTriggered: root.sample() }
+    Timer { interval: 60000; running: Config.journal && root.recorder; repeat: true; onTriggered: root.save() }
     Connections { target: Windows; function onActiveIdChanged() { root.sample() } }
     Connections { target: Media; function onLabelChanged() { root.sample() } function onPlayingChanged() { root.sample() } }
     Connections { target: Notes; function onFilesChanged() { root.noteNotes() } }
@@ -111,6 +114,8 @@ Singleton {
         id: todayFile
         path: root.stateDir + "/" + root.today + ".json"
         printErrors: false
+        watchChanges: !root.recorder
+        onFileChanged: reload()
         onLoaded: {
             try {
                 const d = JSON.parse(text())

@@ -38,7 +38,7 @@ def session(preset, extra=None, renderer="pixman", env_extra=None, outputs=1):
         base = {k: v for k, v in os.environ.items() if k not in ("WAYLAND_DISPLAY", "DISPLAY", "HYPRLAND_INSTANCE_SIGNATURE", "WAYFIRE_SOCKET",
                                                                    "DBUS_SESSION_BUS_ADDRESS", "XDG_SESSION_ID", "LABWC_PID")}
         base.update(XDG_RUNTIME_DIR=str(run), REVISH_TEST="1", REVISH_TEST_QS_PIDFILE=str(work / "qs.pid"), PATH=f"{wl.TEST_BIN}:{os.environ.get('PATH', os.defpath)}",
-                    XDG_STATE_HOME=str(work / "state"), XDG_CONFIG_HOME=str(work / "config"), XDG_CACHE_HOME=str(work / "cache"), REVISH_GRINDER_DIR=str(work / "grinder"), REVISH_NOTES_DIR=str(work / "notes"),
+                    XDG_STATE_HOME=str(work / "state"), XDG_CONFIG_HOME=str(work / "config"), XDG_CACHE_HOME=str(work / "cache"), REVISH_GRINDER_DIR=str(work / "grinder"), REVISH_NOTES_DIR=str(work / "notes"), REVISH_JOURNAL_DIR=str(work / "journal"),
                     REVISH_BASE_CONFIG_HOME=str(work / "config"), REVISH_BASE_STATE_HOME=str(work / "state"),
                     REVISH_COMPOSITOR="labwc", REVISH_LABWC_CONFIG=str(work / "config/labwc"), XDG_CURRENT_DESKTOP="labwc",
                     QT_QPA_PLATFORM="wayland", TZ="UTC")

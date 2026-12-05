@@ -13,18 +13,18 @@ Singleton {
         { key: "windows", label: "TASKS", alias: "tasks", desc: "recent windows with keyboard switching" },
         // label = the panel's own name (window title, PANELS menu, launcher ":name");
         // alias = the plain word that also works in the launcher and IPC
-        { key: "media", label: "TAPEDECK",  alias: "media",     desc: "media center: cover, seek, players, output" },
+        { key: "media", label: "TAPEDECK",  alias: "media",     desc: "media center: cover, seek, players, output", hosted: true },
         { key: "web",   label: "DRAGNET",   alias: "browser",   desc: "light web browser (separate process)", external: true, app: "dragnet" },
         { key: "zoe",   label: "GLOAM",  alias: "gallery",   desc: "media gallery: video, music, images, links", external: true, app: "gloam" },
         { key: "timer", label: "HOURGLASS", alias: "timer",     desc: "stopwatch, countdowns, pomodoro" },
         { key: "notes", label: "SCRIBE",    alias: "notes",     desc: "markdown scratchpad", hosted: true },
         { key: "beat",  label: "GRINDER",   alias: "grinder",   desc: "beat machine and song sketcher: sections, step grid, live loop" },
-        { key: "strata", label: "STRATA",   alias: "journal",   desc: "the day journal: the hours you worked, what played, your own words for the day" },
+        { key: "strata", label: "STRATA",   alias: "journal",   desc: "the day journal: the hours you worked, what played, your own words for the day", hosted: true },
         { key: "locket", label: "LOCKET",   alias: "passwords", desc: "passwords from your keyring, copied and gone again; your SSH and GPG keys" },
         { key: "nox",   label: "NOX",       alias: "agent",     desc: "the local agent: its tasks, the files it touches and the flow of its work" },
         { key: "net",   label: "SONAR",     alias: "netmon",    desc: "who your programs talk to, what can be reached, the firewall, live traffic" },
         { key: "dl",    label: "SIPHON",    alias: "downloads", desc: "yt-dlp / aria2 / curl queue" },
-        { key: "sched", label: "ALMANAC",   alias: "sched",     desc: "systemd timers and cron" },
+        { key: "sched", label: "ALMANAC",   alias: "sched",     desc: "systemd timers and cron", hosted: true },
         { key: "commands", label: "COMMANDS", alias: "commands", desc: "create, order and remove custom CONTROL blocks" },
         { key: "cfg",   label: "SETTINGS",  alias: "settings",  desc: "system settings, appearance, tuner and plugins" }
     ]
@@ -119,7 +119,8 @@ Singleton {
             required property string modelData
             readonly property bool wanted: root.loaded && !!root.open[modelData]
             command: ["qs", "-p", Quickshell.shellPath("app.qml")]
-            environment: ({ REVISH_APP: modelData, REVISH_LOOK: HostLook.path })
+            // one arena, freed pages given back at once: 300 -> 125 MB for SCRIBE (see scripts/session-common.sh)
+            environment: ({ REVISH_APP: modelData, REVISH_LOOK: HostLook.path, MALLOC_CONF: "narenas:1,dirty_decay_ms:0,muzzy_decay_ms:0" })
             function start() { HostLook.writeNow(); running = true }      // it starts in the shell's look (services/HostLook.qml)
             onWantedChanged: if (wanted) start(); else if (running) stopLate.restart()
             Component.onCompleted: if (wanted) start()
