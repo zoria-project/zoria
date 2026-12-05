@@ -21,4 +21,10 @@ ShellRoot {
         function key(): string { return Panels.hostKey }
     }
     Component.onCompleted: if (Panels.hostKey === "") Qt.quit()
+    // It belongs to one shell: when that shell is gone (a crash, a logout) so is this, or the next shell would start a second.
+    Process {
+        running: (Quickshell.env("REVISH_SHELL_PID") || "") !== ""
+        command: ["tail", "--pid=" + Quickshell.env("REVISH_SHELL_PID"), "-f", "/dev/null"]
+        onExited: Panels.setOpen(Panels.hostKey, false)
+    }
 }

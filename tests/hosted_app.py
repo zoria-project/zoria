@@ -107,6 +107,23 @@ def main():
             check(up and key == name and wait(lambda: not apps(), 4), f"{name}: a process of its own ({size} MB here), gone when closed")
         strata = list((Path(env["XDG_STATE_HOME"]) / "revish/strata").glob("*.json"))
         check(len(strata) <= 1, f"and only the shell wrote the day's record ({len(strata)} file)")
+
+        # the shell itself dies with an application open: the application goes too (the next shell starts its own)
+        ipc("panel", "open", "notes")
+        wait(lambda: len(apps()) == 1)
+        orphan = apps()[0] if apps() else 0
+        time.sleep(2)
+        os.kill(shell, signal.SIGKILL)
+        try:
+            os.waitpid(shell, 0)                 # as the session's supervisor does: a zombie would still count as alive
+        except ChildProcessError:
+            pass
+        gone = False
+        t0 = time.time()
+        while time.time() - t0 < 8 and not gone:
+            gone = not os.path.exists(f"/proc/{orphan}")
+            time.sleep(0.2)
+        check(orphan and gone, "the shell killed: its application does not outlive it")
     print("hosted app: all good" if not failures else f"hosted app: {len(failures)} failed")
     return 1 if failures else 0
 

@@ -120,7 +120,7 @@ Singleton {
             readonly property bool wanted: root.loaded && !!root.open[modelData]
             command: ["qs", "-p", Quickshell.shellPath("app.qml")]
             // one arena, freed pages given back at once: 300 -> 125 MB for SCRIBE (see scripts/session-common.sh)
-            environment: ({ REVISH_APP: modelData, REVISH_LOOK: HostLook.path, MALLOC_CONF: "narenas:1,dirty_decay_ms:0,muzzy_decay_ms:0" })
+            environment: ({ REVISH_APP: modelData, REVISH_LOOK: HostLook.path, REVISH_SHELL_PID: String(Quickshell.processId), MALLOC_CONF: "narenas:1,dirty_decay_ms:0,muzzy_decay_ms:0" })
             function start() { HostLook.writeNow(); running = true }      // it starts in the shell's look (services/HostLook.qml)
             onWantedChanged: if (wanted) start(); else if (running) stopLate.restart()
             Component.onCompleted: if (wanted) start()
