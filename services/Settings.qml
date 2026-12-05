@@ -429,6 +429,7 @@ Singleton {
         { group: "BEHAVIOUR", target: "config", key: "netAlertMbps", type: "real", min: 0, max: 200, step: 1, label: "upload alert (Mb/s, 0 = off)" },
 
         // ------------------------------------------------------------------ lock screen
+        { group: "LOCK", target: "config", key: "lockScan", type: "bool", label: "identity scan: the shell locks the screen itself (GHOST)", nativeOnly: true },
         { group: "LOCK", target: "config", key: "lockFollowTheme", type: "bool", label: "lock screen follows this theme", kdeOnly: true },
         { group: "LOCK", target: "config", key: "lockShowMedia", type: "bool", label: "show what is playing", kdeOnly: true },
         { group: "LOCK", target: "config", key: "lockShowBattery", type: "bool", label: "show the battery", kdeOnly: true },
@@ -533,7 +534,7 @@ Singleton {
     property bool bulk: false
     // A knob that only does something in a KDE session (it feeds Plasma's locker, KDE's colour scheme, ...) is left out
     // of the settings pages on Hyprland, Wayfire and labwc instead of being shown as a switch that does nothing.
-    function shown(item) { return !(item.kdeOnly && Compositor.nativeSession) && (!item.only || item.only === Compositor.backend) }
+    function shown(item) { return !(item.kdeOnly && Compositor.nativeSession) && !(item.nativeOnly && !Compositor.nativeSession) && (!item.only || item.only === Compositor.backend) }
     function applyPresetValues(values) {
         const plugins = Config.enabledPlugins.slice()
         resetAll()
@@ -582,7 +583,7 @@ Singleton {
         presetReload.restart()
     }
     property bool pushAfterReload: false
-    Timer { id: presetReload; interval: 30; onTriggered: { file.waitForJob(); presetFile.waitForJob(); Themes.waitForSave(); Quickshell.reload(true) } }
+    Timer { id: presetReload; interval: 30; onTriggered: { file.waitForJob(); presetFile.waitForJob(); Themes.waitForSave(); ShellLock.reload(true) } }
     function revertPreset() {
         if (presetHistory.length === 0) return false
         const state = presetHistory[0]
@@ -1181,7 +1182,7 @@ Singleton {
     }
     // Qt caches the platform icon theme for the lifetime of the process. A normal binding
     // refresh updates paths but not QIcon::themeName, so finish the change with a hot reload.
-    Timer { id: iconReload; interval: 120; onTriggered: Quickshell.reload(true) }
+    Timer { id: iconReload; interval: 120; onTriggered: ShellLock.reload(true) }
     Process {
         id: kdeGet
         running: true

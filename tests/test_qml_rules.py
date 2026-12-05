@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SKIP = {".work", "generated_images", ".git"}
+SKIP = {".work", "generated_images", ".git", "packaging"}     # packaging: a built package's copy of the tree
 
 
 def qml_files():
@@ -64,3 +64,52 @@ class StartsWithTheShell(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ShellLockRules(unittest.TestCase):
+    """The shell's own lock (services/ShellLock.qml, PRESETS D44); tests/lock_session.py runs it in a private session."""
+    def lock_ipc(self):
+        text = (ROOT / "shell.qml").read_text()
+        return next(b for b in ipc_blocks(text) if 'target: "lock"' in b)
+
+    def test_only_the_password_unlocks(self):
+        body = self.lock_ipc()
+        self.assertNotRegex(body, r"function\s+(unlock|release|open|cancel)\b")
+        self.assertNotIn("kept.locked = false", body)
+        lock = (ROOT / "services/ShellLock.qml").read_text()
+        # kept.locked goes false in three places only: after a success, and when the compositor never confirmed
+        self.assertEqual(lock.count("kept.locked = false"), 2)
+        self.assertIn("onTriggered: if (kept.locked && !root.secure)", lock)
+
+    def test_nothing_typed_reaches_the_state_or_a_log(self):
+        lock = (ROOT / "services/ShellLock.qml").read_text()
+        state = lock[lock.index("function state()"):]
+        state = state[:state.index("\n    }")]
+        for word in ("entry", "pending", "typed"):
+            self.assertNotIn(word, state)
+        self.assertNotRegex(lock, r"console\.(log|warn|error|info)")
+        self.assertNotRegex((ROOT / "components/GhostScan.qml").read_text(), r"console\.|text:\s*ShellLock\.entry\b")
+
+    def test_tests_never_reach_pam_and_real_sessions_never_take_the_test_password(self):
+        lock = (ROOT / "services/ShellLock.qml").read_text()
+        self.assertIn('Quickshell.env("REVISH_TEST") === "1" && (Quickshell.env("REVISH_TEST_LOCK_PASSWORD")', lock)
+        submit = lock[lock.index("function submit()"):lock.index("function succeeded()")]
+        self.assertLess(submit.index("if (testAuth)"), submit.index("pam.start()"))
+        for script in ("scripts/session.sh", "scripts/labwc-session.sh"):      # a real session never runs with REVISH_TEST
+            self.assertIn('[ -z "${REVISH_TEST:-}" ] ||', (ROOT / script).read_text())
+        stub = (ROOT / "tests/bin/hyprlock").read_text()
+        self.assertNotIn("exec", stub)
+        self.assertIn("exit 1", stub)
+
+    def test_every_reload_waits_for_the_unlock(self):
+        for p in qml_files():
+            if p.name == "ShellLock.qml":
+                continue
+            self.assertNotIn("Quickshell.reload(", p.read_text(), p.relative_to(ROOT))
+
+    def test_the_lock_script_asks_the_shell_first(self):
+        text = (ROOT / "scripts/labwc-lock.sh").read_text()
+        self.assertLess(text.index("ipc call lock now"), text.index("exec hyprlock"))
+        self.assertIn('"secure":true', text)
+        self.assertIn('"gaveUp":true', text)
+        self.assertLess(text.index("pgrep -u"), text.index("ipc call lock now"))   # never a second hyprlock

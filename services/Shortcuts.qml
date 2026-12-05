@@ -245,7 +245,7 @@ Singleton {
         case "game": Game.toggle(); break
         case "dnd": Notifs.dnd = !Notifs.dnd; break
         case "awake": SleepLock.toggle(); break
-        case "reload": Quickshell.reload(true); break
+        case "reload": ShellLock.reload(true); break
         case "help": Ui.toggleHelp(); break
         case "session": Ui.toggleSession(); break
         case "menu": Ui.toggleMenu(); break

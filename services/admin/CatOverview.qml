@@ -13,7 +13,7 @@ QtObject {
             { label: "UPTIME", cmd: () => "uptime" },
             { label: "WHO", cmd: () => "who" },
             { label: "RESTART PLASMASHELL", kde: true, confirm: true, cmd: () => "systemctl --user restart plasma-plasmashell.service" },
-            { label: "RELOAD SHELL", js: () => Quickshell.reload(true) }
+            { label: "RELOAD SHELL", js: () => ShellLock.reload(true) }
         ].filter(a => !a.kde || !Compositor.nativeSession)
     })
 }

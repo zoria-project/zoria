@@ -30,6 +30,7 @@ import qs.modules.visualizer
 import qs.modules.desktop
 import qs.modules.scan
 import qs.modules.panels
+import qs.modules.lock
 
 ShellRoot {
     id: root
@@ -116,6 +117,7 @@ ShellRoot {
     readonly property var shortcuts: Shortcuts // user key bindings (TUNER → SHORTCUTS)
     readonly property var recorder: Rec        // screen recording lives as long as the shell
     readonly property var lockInfo: Lock       // feeds the ReviSH lock screen
+    LockScreen {}                              // the shell's own session lock (GHOST's identity scan, services/ShellLock.qml)
     readonly property var themes: Themes       // colour packs + pushing them out
     readonly property var wallpaper: Wallpaper
 
@@ -256,6 +258,13 @@ ShellRoot {
         function choose(label: string): bool { const i = Locket.items.find(e => e.label === label); Locket.page = "passwords"; Locket.chosen = i ? i.path : ""; return !!i }
         function page(name: string): void { Locket.page = name === "shards" ? "shards" : "passwords"; if (name === "shards") Locket.refreshShards() }
         function open(): void { Panels.setOpen("locket", true) }
+    }
+    IpcHandler {
+        // the shell's own lock (services/ShellLock.qml): scripts/labwc-lock.sh asks it first; false means "not this preset's
+        // lock", and hyprlock locks. There is no unlock here: only the password does that.
+        target: "lock"
+        function now(): bool { return ShellLock.lock() }
+        function state(): string { return ShellLock.state() }
     }
     IpcHandler {
         // NOX, the local agent (services/Nox.qml): what it shows, things to send it, and events as if from its engine (tests)

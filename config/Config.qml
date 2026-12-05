@@ -204,6 +204,7 @@ Singleton {
     property bool wallpaperTheme: false     // rebuild the palette from every new wallpaper
 
     // --- lock screen (extras/install-lockscreen.sh) ---
+    property bool lockScan: false           // the shell's own lock with GHOST's identity scan instead of hyprlock (PRESETS D44)
     property bool lockFollowTheme: true     // the locker uses the colours and fonts set here
     property bool lockShowMedia: true       // what is playing (title and artist)
     property bool lockShowBattery: true

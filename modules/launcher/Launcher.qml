@@ -189,7 +189,7 @@ PanelWindow {
     // cmd(arg) -> shell command, js(arg) -> in-shell action, tty -> run in the admin terminal
     function sq(s) { return "'" + String(s).replace(/'/g, "'\\''") + "'" }
     readonly property var palette: [
-        { name: "reload",       desc: "reload the shell",                        js: () => Quickshell.reload(true) },
+        { name: "reload",       desc: "reload the shell",                        js: () => ShellLock.reload(true) },
         { name: "admin",        desc: "open the sysadmin panel",                 js: () => Ui.toggleAdmin() },
         { name: "tty",          arg: "command", desc: "run in your SHELL pane of the admin panel", tty: true, cmd: a => a },
         { name: "lock",         desc: "lock the screen",                         js: () => Compositor.lock() },
@@ -565,7 +565,7 @@ PanelWindow {
         else if (r.kind === "clipclear") Clipboard.clear()
         else if (r.act === "admin") Ui.toggleAdmin()
         else if (r.act === "sidebar") Ui.sidebar = true
-        else if (r.act === "reload") Quickshell.reload(true)
+        else if (r.act === "reload") ShellLock.reload(true)
         else if (r.act === "panel") Panels.toggle(r.panel)
     }
 
