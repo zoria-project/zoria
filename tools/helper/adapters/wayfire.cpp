@@ -213,7 +213,9 @@ Result render(const js::Value& t, const js::Value& shortcuts, const std::string&
         log.push_back("buttons of the original sit left and right; stock decoration puts them in one block");
     if (t["radius"].truthy()) log.push_back("radius=" + py::str(t["radius"]) + " needs a rounded-corners plugin; frames stay square");
     const js::Value& cur = t["cursor"];
-    L.insert(L.end(), {"[input]", "mouse_accel_profile = " + (t.has("input.accel") ? py::str(t["input.accel"]) : "flat")});
+    keys::Pointer ptr = keys::pointer(orObj(t["input.user"]), t.has("input.accel") ? py::str(t["input.accel"]) : "flat");
+    L.insert(L.end(), {"[input]", "mouse_accel_profile = " + ptr.accel, "mouse_cursor_speed = " + keys::decimal(ptr.speed),
+                       "mouse_scroll_speed = " + keys::decimal(ptr.scroll), std::string("mouse_natural_scroll = ") + (ptr.natural ? "true" : "false")});
     for (auto& [k, v] : keys::keyboard(orObj(t["input.user"]))) {
         std::string name = k;
         for (auto& [a, b] : KB_NAMES) if (k == a) name = b;
@@ -299,7 +301,7 @@ Result render(const js::Value& t, const js::Value& shortcuts, const std::string&
         if (!acts.empty()) L.insert(L.end(), {"[" + plugin + "]", "toggle = " + joinStr(acts, " | ")});
     }
     L.push_back("[command]");
-    if (t["input.user"]["metaKey"].str() == "shell") L.insert(L.end(), {"binding_meta = <super>", "command_meta = " + keys::qsCommand("ui:launcher", root)});
+    if (keys::metaOpensLauncher(orObj(t["input.user"]))) L.insert(L.end(), {"binding_meta = <super>", "command_meta = " + keys::qsCommand("ui:launcher", root)});
     if (!cycle.empty() && row)
         for (auto& [d, act] : cycle) L.insert(L.end(), {"binding_switch_" + d + " = " + act, "command_switch_" + d + " = " + keys::qsCommand("switch:" + d, root)});
     int i = 0;

@@ -48,6 +48,7 @@ js::Value defaults() {
         .set("autoLock", true).set("lockTimeout", 10).set("lockOnResume", true).set("screenOff", 15).set("acSuspend", 0)
         .set("batterySuspend", 900).set("lowBatterySuspend", 300)
         .set("pointerAccel", false)                   // mouse acceleration is off unless asked for, as on Hyprland and Wayfire
+        .set("mouseAccel", "flat").set("pointerSpeed", 0).set("scrollSpeed", 100).set("naturalScroll", "off").set("metaKey", "shell")
         .set("theme", "SKY GLASS").set("colors", js::Value::object()).set("shortcuts", js::Value::array());
 }
 
@@ -147,6 +148,9 @@ static void bindShared(xml::Node& keyboard, const js::Value& s) {
         else if (what == "workspace" && pyInt(action[2]) <= desktops) bind().add("action", {{"name", "GoToDesktop"}, {"to", arg}});
         else if (what == "sendto" && pyInt(action[2]) <= desktops) bind().add("action", {{"name", "SendToDesktop"}, {"to", arg}});
     }
+    // Meta pressed and let go on its own: the launcher (labwc runs it only if no other key came in between)
+    if (keys::metaOpensLauncher(s))
+        keyboard.add("keybind", {{"key", "Super_L"}, {"onRelease", "yes"}}).add("action", {{"name", "Execute"}, {"command", command("ui:launcher")}});
 }
 
 // Right-click on the empty desktop: what each historical preset offered from its own root menu (label, target); a target
@@ -259,7 +263,13 @@ void render(const js::Value& s) {
         press.add("action", {{"name", "Execute"}, {"command", command(py::str(b.press[1]))}});
         client.add("mousebind", {{"button", bname}, {"action", "Release"}}).add("action", {{"name", "Execute"}, {"command", command(py::str(b.release[1]))}});
     }
-    tree.add("libinput").add("device", {{"category", "non-touch"}}).add("accelProfile", !s.has("pointerAccel") || s["pointerAccel"].truthy() ? "adaptive" : "flat");
+    keys::Pointer ptr = keys::pointer(s, s.has("pointerAccel") && s["pointerAccel"].truthy() ? "adaptive" : "flat");
+    if (s["mouseAccel"].str() == "flat" && s.has("pointerAccel") && s["pointerAccel"].truthy()) ptr.accel = "adaptive";      // an older file's own choice
+    xml::Node& mice = tree.add("libinput").add("device", {{"category", "non-touch"}});
+    mice.add("accelProfile", ptr.accel);
+    mice.add("pointerSpeed", keys::decimal(ptr.speed));
+    mice.add("naturalScroll", ptr.natural ? "yes" : "no");
+    mice.add("scrollFactor", keys::decimal(ptr.scroll));
     xml::Node& rules = tree.add("windowRules");
     xml::Node& rule = rules.add("windowRule", {{"title", "*​"}, {"serverDecoration", "no"}});
     // SKY GLASS panels are ordinary task windows, Alt-Tab and minimizing included; other presets keep utility panels
@@ -548,7 +558,7 @@ int main(const std::vector<std::string>& args) {
             if (d[key].isBool()) v = lower(value) == "true";
             else if (d[key].isNum()) {
                 long long n = pyInt(value);
-                if (n < 0 || n > 10000) throw std::invalid_argument("Out of range");
+                if (key == "pointerSpeed" ? (n < -100 || n > 100) : (n < 0 || n > 10000)) throw std::invalid_argument("Out of range");
                 if (key == "desktops" && (n < 1 || n > 20)) throw std::invalid_argument("Workspace count out of range");
                 v = n;
             } else v = value;

@@ -184,11 +184,13 @@ Result render(const js::Value& t, const js::Value& shortcuts, const std::string&
         log.push_back("double border needs the borders-plus-plus plugin (hyprpm)");
     } else if (t["border.style"].str() != "single") log.push_back("border.style=" + t["border.style"].str() + " needs borders-plus-plus; wrote single");
     auto kb = keys::keyboard(t["input.user"].isObj() ? t["input.user"] : js::Value::object());
-    std::vector<std::string> lines = {"    accel_profile = " + (t.has("input.accel") ? py::str(t["input.accel"]) : "flat")};
+    keys::Pointer ptr = keys::pointer(t["input.user"].isObj() ? t["input.user"] : js::Value::object(), t.has("input.accel") ? py::str(t["input.accel"]) : "flat");
+    std::vector<std::string> lines = {"    accel_profile = " + ptr.accel, "    sensitivity = " + keys::decimal(ptr.speed),
+                                      "    scroll_factor = " + keys::decimal(ptr.scroll), std::string("    natural_scroll = ") + (ptr.natural ? "true" : "false")};
     if (t.has("hypr.follow_mouse")) lines.push_back("    follow_mouse = " + py::str(t["hypr.follow_mouse"]));
     for (auto& [k, v] : kb) lines.push_back("    " + kbName(k) + " = " + (v.isBool() ? (v.b ? "true" : "false") : py::str(v)));
     out.push_back("input {\n" + joinStr(lines, "\n") + "\n}");
-    if (t["input.user"]["metaKey"].str() == "shell") out.push_back("bindr = SUPER, Super_L, exec, " + keys::qsCommand("ui:launcher", root));
+    if (keys::metaOpensLauncher(t["input.user"].isObj() ? t["input.user"] : js::Value::object())) out.push_back("bindr = SUPER, Super_L, exec, " + keys::qsCommand("ui:launcher", root));
     out.push_back("env = SSH_AUTH_SOCK,$XDG_RUNTIME_DIR/gcr/ssh");
     const js::Value& cur = t["cursor"];
     if (cur.truthy()) {
@@ -398,11 +400,13 @@ Result renderLua(const js::Value& t, const js::Value& shortcuts, const std::stri
     for (auto& l : animationsLua(t["anim"], t["anim.workspace"])) out.push_back(l);
     auto kb = keys::keyboard(t["input.user"].isObj() ? t["input.user"] : js::Value::object());
     if (t["win.default"].str() == "floating") out.push_back("hl.window_rule({ name = \"revish-float-all\", match = { class = \".*\" }, float = true })");
-    std::vector<std::string> fields = {"accel_profile = " + luaString(t.has("input.accel") ? py::str(t["input.accel"]) : "flat")};
+    keys::Pointer ptr = keys::pointer(t["input.user"].isObj() ? t["input.user"] : js::Value::object(), t.has("input.accel") ? py::str(t["input.accel"]) : "flat");
+    std::vector<std::string> fields = {"accel_profile = " + luaString(ptr.accel), "sensitivity = " + keys::decimal(ptr.speed),
+                                       "scroll_factor = " + keys::decimal(ptr.scroll), std::string("natural_scroll = ") + (ptr.natural ? "true" : "false")};
     if (t.has("hypr.follow_mouse")) fields.push_back("follow_mouse = " + py::str(t["hypr.follow_mouse"]));
     for (auto& [k, v] : kb) fields.push_back(kbName(k) + " = " + (v.isBool() ? (v.b ? "true" : "false") : (v.isNum() && !v.real) ? py::str(v) : luaString(py::str(v))));
     out.push_back("hl.config({ input = { " + joinStr(fields, ", ") + " } })");
-    if (t["input.user"]["metaKey"].str() == "shell" && !taken(takenKeys, norm("SUPER + Super_L")))
+    if (keys::metaOpensLauncher(t["input.user"].isObj() ? t["input.user"] : js::Value::object()) && !taken(takenKeys, norm("SUPER + Super_L")))
         out.push_back("hl.bind(\"SUPER + Super_L\", hl.dsp.exec_cmd(" + luaString(keys::qsCommand("ui:launcher", root)) + "), { release = true })");
     out.push_back("hl.env(\"SSH_AUTH_SOCK\", os.getenv(\"XDG_RUNTIME_DIR\") .. \"/gcr/ssh\")");
     const js::Value& tb = t["titlebar"];

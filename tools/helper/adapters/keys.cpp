@@ -82,4 +82,31 @@ std::vector<std::pair<std::string, js::Value>> keyboard(const js::Value& user) {
     return out;
 }
 
+static double number(const js::Value& v, double fallback) {
+    if (v.isNum()) return v.n;
+    if (v.isStr() && !v.s.empty()) { char* end = nullptr; double d = strtod(v.s.c_str(), &end); if (end && !*end) return d; }
+    return fallback;
+}
+
+Pointer pointer(const js::Value& user, const std::string& accel) {
+    Pointer p;
+    std::string a = user["mouseAccel"].str();
+    p.accel = a == "adaptive" || a == "flat" ? a : accel;
+    p.speed = std::max(-1.0, std::min(1.0, number(user["pointerSpeed"], 0) / 100));
+    p.scroll = std::max(0.25, std::min(4.0, number(user["scrollSpeed"], 100) / 100));
+    p.natural = user["naturalScroll"].str() == "on";
+    return p;
+}
+
+bool metaOpensLauncher(const js::Value& user) { return user["metaKey"].str() != "none" && user["metaKey"].str() != "plasma"; }
+
+std::string decimal(double v) {
+    char buf[32];
+    snprintf(buf, sizeof buf, "%.2f", v);
+    std::string s = buf;
+    s.erase(s.find_last_not_of('0') + 1);
+    if (!s.empty() && s.back() == '.') s.pop_back();
+    return s == "-0" ? "0" : s;
+}
+
 }  // namespace keys

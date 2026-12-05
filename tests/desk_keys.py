@@ -5,7 +5,8 @@ real through Wayfire's stipc plugin, nothing reaches your desktop.
   tests/desk_keys.py
 
 Super+W puts the windows side by side (scale) and Super+G shows the desktops as a grid (expo): the screen changes and
-the same key brings it back. Super+D minimises every window and, pressed again, brings them all back.
+the same key brings it back. Super+D minimises every window and, pressed again, brings them all back. Meta alone
+opens the launcher, and the mouse's speed, acceleration and scrolling from the INPUT page reach Wayfire's file.
 """
 import json
 import subprocess
@@ -80,6 +81,25 @@ def main():
         while any(v.get("minimized") for v in tops()) and time.time() - t0 < 6:
             time.sleep(0.3)
         check(not any(v.get("minimized") for v in tops()), "Super+D again: they are all back")
+        # Meta pressed and let go on its own: the launcher (INPUT → "Meta alone opens", the shell unless switched off)
+        time.sleep(1.0)
+        before = shot("before-meta")
+        wf("stipc/feed_key", {"key": "KEY_LEFTMETA", "state": True})
+        wf("stipc/feed_key", {"key": "KEY_LEFTMETA", "state": False})
+        time.sleep(1.5)
+        check(shot("meta") != before, "Meta alone opens the launcher")
+        wf("stipc/feed_key", {"key": "KEY_ESC", "state": True})
+        wf("stipc/feed_key", {"key": "KEY_ESC", "state": False})
+
+        # the mouse: what the INPUT page sets reaches Wayfire's own file
+        helper = [str(ROOT / "bin/revish-helper"), "input", "set"]
+        for k, v in (("pointerSpeed", "-20"), ("scrollSpeed", "150"), ("naturalScroll", "on"), ("mouseAccel", "adaptive")):
+            subprocess.run(helper + [k, v], env=env, capture_output=True, text=True, timeout=30)
+        ini = "".join(p.read_text() for p in Path(env["XDG_CONFIG_HOME"]).glob("revish/wayfire.ini")) + \
+            "".join(p.read_text() for p in Path(env["REVISH_WORK"]).parent.glob("wayfire.ini")) + \
+            "".join(p.read_text() for p in Path(env["REVISH_WORK"]).glob("wayfire.ini"))
+        for line in ("mouse_cursor_speed = -0.2", "mouse_scroll_speed = 1.5", "mouse_natural_scroll = true", "mouse_accel_profile = adaptive"):
+            check(line in ini, "INPUT → Wayfire: " + line)
     print("desk keys: all good" if not FAIL else f"desk keys: {len(FAIL)} failed")
     return 1 if FAIL else 0
 

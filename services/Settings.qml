@@ -77,7 +77,7 @@ Singleton {
     readonly property var schema: baseSchema.map(item => {
         let it = withMeta(item)
         if (!Compositor.nativeSession) return it
-        if (item.target === "kde" && ["metaKey", "numlock"].indexOf(item.key) >= 0)
+        if (item.target === "kde" && item.key === "numlock" && Compositor.labwc)
             return Object.assign({}, it, { available: false })
         if ((item.key === "dockPerDesktop" || item.key === "dockPinsPerWorkspace") && !Windows.knowsWorkspaces)
             return Object.assign({}, it, { available: false, unavailableReason: "This compositor does not say which workspace a window is on" })
@@ -455,6 +455,10 @@ Singleton {
         { group: "INPUT", target: "kde", key: "repeatRate", type: "int", min: 5, max: 100, label: "key repeat rate (/s)" },
         { group: "INPUT", target: "kde", key: "numlock", type: "enum", label: "num lock at login", options: ["on", "off", "leave"] },
         { group: "INPUT", target: "kde", key: "doubleClick", type: "int", min: 150, max: 900, step: 25, label: "double click (ms)" },
+        { group: "INPUT", target: "kde", key: "pointerSpeed", type: "int", min: -100, max: 100, step: 5, label: "pointer speed (%; 0 = as the mouse sends it)", nativeOnly: true },
+        { group: "INPUT", target: "kde", key: "mouseAccel", type: "enum", label: "pointer acceleration", options: ["flat", "adaptive"], nativeOnly: true },
+        { group: "INPUT", target: "kde", key: "scrollSpeed", type: "int", min: 25, max: 400, step: 25, label: "scrolling speed (%)", nativeOnly: true },
+        { group: "INPUT", target: "kde", key: "naturalScroll", type: "enum", label: "natural (inverted) scrolling", options: ["off", "on"], nativeOnly: true },
         { group: "INPUT", target: "kde", key: "layouts", type: "string", label: "keyboard layouts (pl,us)" },
         { group: "INPUT", target: "kde", key: "variants", type: "string", label: "layout variants (,dvorak)" },
         { group: "INPUT", target: "kde", key: "metaKey", type: "enum", label: "Meta alone opens",

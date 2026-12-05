@@ -92,13 +92,18 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     - [ ] Regression tests, and the shell surviving a part of it failing.
     - [ ] Bugs found on the way, each with a test.
 23. **P1, basic ergonomics.**
-    - [ ] Mouse settings: sensitivity, acceleration, scrolling.
-    - [ ] The mouse feels different from KDE at the same DPI: compare what KDE sets and match it.
+    - [x] Mouse settings: sensitivity, acceleration, scrolling. Settings → Keyboard and mouse: pointer speed,
+      acceleration (flat unless chosen), scrolling speed, natural scrolling; on Hyprland, Wayfire and labwc.
+    - [ ] The mouse feels different from KDE at the same DPI: compare what KDE sets and match it. Found so far: KDE
+      has pointer acceleration on for the Rival 5 (speed 0) and off for the Rival 3; a ReviSH session is flat for
+      every mouse. The user does not want acceleration added, so nothing was changed; the scrolling speed is the
+      other candidate (KDE: 5 on its own scale).
     - [x] Wayfire: Super+G and Super+W do not open the overview. They were KDE's keys and bound to nothing here: now
       Super+W is the windows side by side and Super+G the desktops as a grid (Wayfire's scale and expo; the shell's
       window list and workspace switcher on labwc and Hyprland). `tests/desk_keys.py` presses them for real.
     - [x] Super+D does not minimise everything (show the desktop). Bound now; a second press brings the windows back.
-    - [ ] Super alone opens the main menu instead of Super+Space, if the compositor allows it.
+    - [x] Super alone opens the main menu instead of Super+Space, if the compositor allows it. All three allow it:
+      on by default now ("Meta alone opens" in the same page switches it off); Super+Space stays.
     - [x] GHOST: the volume sliders in the top panel do not work (only 0 or 100). Every preset's: the slider rounded a
       fraction to a whole number (volume, microphone, brightness).
     - [x] SLAB WORKSPACE: Clipboard and Panels cannot be reached from the keyboard, Commands takes the step first.

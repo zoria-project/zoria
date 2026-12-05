@@ -110,7 +110,7 @@ var pages = {
     "INPUT": { title: "Keyboard and mouse", icon: 0xF097B, about: "Layouts, key repeat and the pointer",
         sections: [
             { title: "Keyboard", keys: ["layouts", "variants", "switchKey", "repeatDelay", "repeatRate", "numlock", "metaKey"] },
-            { title: "Mouse and pointer", keys: ["cursorTheme", "cursorSize", "doubleClick"] }
+            { title: "Mouse and pointer", keys: ["pointerSpeed", "mouseAccel", "scrollSpeed", "naturalScroll", "cursorTheme", "cursorSize", "doubleClick"] }
         ] },
     "SHORTCUTS": { title: "Shortcuts", icon: 0xF09FA, about: "Your own global key bindings" },
     "SESSION": { title: "Session", icon: 0xF0009, about: "What happens when you log in" },
