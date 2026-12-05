@@ -694,7 +694,11 @@ static const char* HELP =
     "  --greeter        also stage the ReviSH greeter for greetd and print its root commands\n"
     "  --system         run the root commands with sudo\n"
     "  --uninstall      remove the ReviSH parts from your compositor configuration\n"
-    "  --deps-json      print every dependency and whether it is installed, as JSON\n";
+    "  --deps-json      print every dependency and whether it is installed, as JSON\n"
+    "\nFor install.sh's own questions (it reads these; you need not):\n"
+    "  --deps-tsv         the same as lines: group, program, package, what it is for, 1 when installed\n"
+    "  --github-repos     a GitHub \"list repositories\" answer on stdin -> name and description a line (no forks, no archives)\n"
+    "  --github-packages  a GitHub \"latest release\" answer on stdin -> tag, file and address of each Arch package in it\n";
 
 namespace installer {
 int main(const std::vector<std::string>& args) {
@@ -711,6 +715,36 @@ int main(const std::vector<std::string>& args) {
         else if (a == "--system") system = true;
         else if (a == "--uninstall") uninst = true;
         else if (a == "--deps-json") depsJson = true;
+        else if (a == "--deps-tsv") {
+            auto cell = [](std::string s) { for (auto& c : s) if (c == '\t' || c == '\n') c = ' '; return s; };
+            for (auto& d : deps().a)
+                printf("%s\t%s\t%s\t%s\t%d\n", cell(d["group"].str()).c_str(), cell(d["what"].str()).c_str(), cell(d["package"].str()).c_str(), cell(d["why"].str()).c_str(), d["ok"].truthy() ? 1 : 0);
+            return 0;
+        }
+        else if (a == "--github-repos" || a == "--github-packages") {
+            // install.sh asks GitHub with curl; what comes back is read here, so the script needs no JSON tool of its own
+            std::string in, line;
+            char buf[65536];
+            size_t n;
+            while ((n = fread(buf, 1, sizeof buf, stdin)) > 0) in.append(buf, n);
+            auto cell = [](std::string s) { for (auto& c : s) if (c == '\t' || c == '\n' || c == '\r') c = ' '; return s; };
+            try {
+                js::Value v = js::parse(in);
+                if (a == "--github-repos") {
+                    for (auto& r : v.a)
+                        if (!r["fork"].truthy() && !r["archived"].truthy() && r["name"].isStr())
+                            printf("%s\t%s\n", cell(r["name"].str()).c_str(), cell(r["description"].isStr() ? r["description"].str() : "").c_str());
+                } else {
+                    for (auto& as : v["assets"].a) {
+                        const std::string name = as["name"].str(), url = as["browser_download_url"].str();
+                        // only what pacman installs, and only from GitHub's own release addresses
+                        if (endsWith(name, ".pkg.tar.zst") && startsWith(url, "https://github.com/") && url.find_first_of(" \t\n'\"\\$`;|&<>") == std::string::npos)
+                            printf("%s\t%s\t%s\n", cell(v["tag_name"].str()).c_str(), cell(name).c_str(), url.c_str());
+                    }
+                }
+            } catch (const std::exception&) { return 1; }
+            return 0;
+        }
         else if (a == "--preset" && i + 1 < args.size()) preset = args[++i];
         else if (startsWith(a, "--preset=")) preset = a.substr(9);
         else { fprintf(stderr, "install.sh: unrecognized argument %s\n%s", a.c_str(), HELP); return 2; }

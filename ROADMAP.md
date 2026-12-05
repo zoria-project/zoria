@@ -265,6 +265,14 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     entries, the SDDM theme, the greeter, and `revish-setup` / `revish` / `revish-greeter`. Installed on a fresh Arch in a
     container (`tests/package_container.sh`): a new user's `revish-setup --labwc`, the labwc session from its own
     autostart, the welcome listing what is missing, the packaged greeter. Not published.
+    `install.sh` asks before it sets anything up (2026-12-05, the user's wish): the compositors (one at least, the
+    three at most), the look to start on (the families and their sub-presets; one made for a kind of machine only
+    where it is one), optional software by kind (terminals, file managers, browsers, media, virtual machines,
+    containers, local AI, the login screen), what ReviSH's features use and is missing, and the author's other
+    programs as GitHub lists them that day (github.com/Re-V0: each one's Arch package from its latest release; no
+    signature is checked, on the user's word that the signing key had expired, and the plan says so). One plan, then
+    yes or no; root commands run with sudo only on a second yes, else printed. `--plan` stops at the plan; a
+    script with no one to ask gets the setup alone, as before. `tests/test_install_wizard.py`.
 18. **Compositor releases.** Hyprland 0.57 (2026-11) reads only Lua: ported. The ReviSH session starts from
     `hypr/revish-session.lua` (through `start-hyprland`), the Lua file says everything the hyprlang one did (scrolling
     layout, every animation style, shadow offset, blur details), plugins built for another Hyprland can no longer stop the

@@ -39,6 +39,14 @@ std::vector<std::string> names() {
     return out;
 }
 
+std::string table() {
+    std::string out;
+    auto cell = [](std::string s) { for (auto& c : s) if (c == '\t' || c == '\n') c = ' '; return s; };
+    for (auto& p : load().a)
+        out += cell(p["name"].str()) + "\t" + cell(p["variantOf"].str()) + "\t" + cell(p["group"].str()) + "\t" + cell(p["onlyOn"].str()) + "\t" + cell(p["about"].str()) + "\n";
+    return out;
+}
+
 std::string publicName(const std::string& name) {
     auto offered = names(), known = offered;
     for (auto& v : variants().a) known.push_back(v["name"].str());

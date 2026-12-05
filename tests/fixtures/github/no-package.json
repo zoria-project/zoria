@@ -1,0 +1,9 @@
+{
+ "tag_name": "v1",
+ "assets": [
+  {
+   "name": "x.zip",
+   "browser_download_url": "https://github.com/Re-V0/no-package/releases/download/v1/x.zip"
+  }
+ ]
+}

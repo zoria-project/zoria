@@ -106,6 +106,7 @@ int main(const std::vector<std::string>& args) {
         if (args.size() >= 4 && args[0] == "sddm" && args[1] == "stage") { printf("%s\n", login::stage(args[2], args[3]).c_str()); return 0; }
         if (args.size() >= 2 && args[0] == "sddm") { fputs(login::conf(rest(1), "", "", "", js::Value()).c_str(), stdout); return 0; }
         if (args.size() >= 3 && args[0] == "presets" && args[1] == "bundle") { printf("%s\n", py::dumpsIndent(presets::bundle(rest(2)), 2).c_str()); return 0; }
+        if (args.size() == 2 && args[0] == "presets" && args[1] == "table") { fputs(presets::table().c_str(), stdout); return 0; }
         if (args.size() == 1 && args[0] == "presets") { for (auto& n : presets::names()) printf("%s\n", n.c_str()); return 0; }
         if (args.size() >= 1 && args[0] == "ly") {
             std::vector<std::string> pos;

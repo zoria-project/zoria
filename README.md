@@ -23,7 +23,8 @@ From a checkout:
 
 ```sh
 git clone <this repository> ~/.config/quickshell/revish
-~/.config/quickshell/revish/install.sh     # sets up your user and prints the few commands that need root
+~/.config/quickshell/revish/install.sh     # asks what you want, shows the plan, then sets up your user
+~/.config/quickshell/revish/install.sh --plan   # the same questions and the plan, nothing changed
 ```
 
 Then log out and pick **ReviSH (Hyprland)** or **ReviSH (Wayfire)**. labwc: `revish-setup --labwc` (or `install.sh --labwc`).

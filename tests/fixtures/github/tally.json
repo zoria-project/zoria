@@ -1,0 +1,9 @@
+{
+ "tag_name": "v1.0.0",
+ "assets": [
+  {
+   "name": "tally-1.0.0-1-x86_64.pkg.tar.zst",
+   "browser_download_url": "https://evil.example/tally-1.0.0-1-x86_64.pkg.tar.zst"
+  }
+ ]
+}

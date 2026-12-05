@@ -1,0 +1,32 @@
+[
+ {
+  "name": "hoard",
+  "description": "A board of pictures",
+  "fork": false,
+  "archived": false
+ },
+ {
+  "name": "tally",
+  "description": null,
+  "fork": false,
+  "archived": false
+ },
+ {
+  "name": "someone-elses",
+  "description": "a fork",
+  "fork": true,
+  "archived": false
+ },
+ {
+  "name": "old-thing",
+  "description": "archived",
+  "fork": false,
+  "archived": true
+ },
+ {
+  "name": "no-package",
+  "description": "only a zip",
+  "fork": false,
+  "archived": false
+ }
+]

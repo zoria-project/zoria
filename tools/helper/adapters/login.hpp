@@ -10,6 +10,7 @@ namespace presets {
 js::Value load();                                         // [{name, about, values}, ...] in the shell's order
 js::Value variants();                                     // the former sub-presets, kept in presets/variants
 std::vector<std::string> names();
+std::string table();                 // name, family, group, onlyOn, about: a tab-separated line a preset (install.sh's picker)
 std::string publicName(const std::string& name);          // a public name or an adapters' key -> the public name (throws)
 js::Value bundle(const std::string& name);                // the values of one preset (throws)
 }  // namespace presets
