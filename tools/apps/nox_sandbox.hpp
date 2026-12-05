@@ -1,9 +1,11 @@
 // nox_sandbox.hpp — where NOX may look and write, carried over from Hermeticus's sandbox.py (Linux, bwrap): every path a
 // tool names is resolved inside the workspace or refused; no .git is ever writable; a shell command runs in bwrap with
 // the system read-only, a private /tmp, an empty home, no network and only the workspace writable.
+// A folder outside the workspace is reached only after the user granted it (to read, or to write too): ROADMAP 25.
 #pragma once
 #include <QDir>
 #include <QFileInfo>
+#include <QList>
 #include <QProcessEnvironment>
 #include <QStandardPaths>
 #include <QString>
@@ -22,8 +24,29 @@ public:
     QString root() const { return root_; }
     void setRoot(const QString& dir) { root_ = QFileInfo(dir).canonicalFilePath(); if (root_.isEmpty()) root_ = QDir::cleanPath(dir); }
 
-    // a path a tool gave, made absolute and checked to be inside the workspace
-    QString path(const QString& given) const {
+    // folders outside the workspace the user let it into
+    struct Grant { QString dir; bool write; };
+    QList<Grant> grants;
+    static QString canonical(const QString& dir) { const QString c = QFileInfo(dir).canonicalFilePath(); return c.isEmpty() ? QDir::cleanPath(dir) : c; }
+    bool granted(const QString& dir) const { const QString d = canonical(dir); for (const Grant& g : grants) if (g.dir == d) return true; return false; }
+    void grant(const QString& dir, bool write) {
+        const QString d = canonical(dir);
+        if (d.isEmpty() || d == "/") return;                 // never the whole machine
+        for (Grant& g : grants) if (g.dir == d) { g.write = g.write || write; return; }
+        grants.append({d, write});
+    }
+    void revoke(const QString& dir) { const QString d = canonical(dir); grants.removeIf([&](const Grant& g) { return g.dir == d; }); }
+    static bool under(const QString& full, const QString& dir) { return full == dir || full.startsWith(dir + "/"); }
+    bool within(const QString& full, bool needWrite) const {
+        if (under(full, root_)) return true;
+        for (const Grant& g : grants) if (under(full, g.dir) && (g.write || !needWrite)) return true;
+        return false;
+    }
+    // may this path be reached as things are? (no throw: the agent asks the user when not)
+    bool reaches(const QString& given, bool needWrite) const { return within(resolve(given), needWrite); }
+
+    // a path a tool gave, made absolute
+    QString resolve(const QString& given) const {
         QString p = given.trimmed();
         if (p.isEmpty()) p = ".";
         if (p.startsWith("~/")) p = QDir::homePath() + p.mid(1);
@@ -35,13 +58,20 @@ public:
             while (!QFileInfo::exists(parent) && parent != "/") parent = QFileInfo(parent).absolutePath();
             full = QDir::cleanPath(QFileInfo(parent).canonicalFilePath() + full.mid(parent.length()));
         }
-        if (!(full == root_ || full.startsWith(root_ + "/")))
+        return full;
+    }
+    // ... and checked to be inside the workspace or a granted folder
+    QString path(const QString& given) const {
+        const QString full = resolve(given);
+        if (!within(full, false))
             throw SandboxError(("access denied: " + given + " is outside the workspace (" + root_ + ")").toStdString());
         return full;
     }
     QString writable(const QString& given) const {
         QString full = path(given);
-        for (const QString& part : full.mid(root_.length()).split('/', Qt::SkipEmptyParts))
+        if (!within(full, true))
+            throw SandboxError(("access denied: " + given + " may be read but not written").toStdString());
+        for (const QString& part : (under(full, root_) ? full.mid(root_.length()) : full).split('/', Qt::SkipEmptyParts))
             if (part.compare(".git", Qt::CaseInsensitive) == 0)
                 throw SandboxError(("access denied: " + given + " is protected (no .git is writable)").toStdString());
         return full;
@@ -72,6 +102,8 @@ public:
         a << "--dir" << QDir::homePath();                   // empty, discarded after the command
         a << "--bind" << root_ << root_;
         if (QFileInfo(root_ + "/.git").isDir()) a << "--ro-bind" << root_ + "/.git" << root_ + "/.git";
+        for (const Grant& g : grants)
+            if (QFileInfo(g.dir).isDir()) a << (g.write ? "--bind" : "--ro-bind") << g.dir << g.dir;
         a << "--unshare-all" << "--die-with-parent" << "--new-session" << "--clearenv";
         const QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
         for (const char* k : {"PATH", "LANG", "LC_ALL", "LC_CTYPE", "USER", "LOGNAME", "TZ"})

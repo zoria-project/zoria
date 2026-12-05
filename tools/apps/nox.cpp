@@ -5,19 +5,29 @@
 // `request`). Everything that changes something waits for the user (`approve`), an action on the desktop too (`action`,
 // run by the shell). Files stay inside the workspace; the shell runs in bwrap (nox_sandbox.hpp).
 //
-//   revish-nox --server URL [--workspace DIR] [--model NAME] [--max-tokens N] [--max-steps N]
+// What it may do is the user's (ROADMAP 25): --write and --exec are ask (wait for a click), allow, or never (the tool is
+// not even offered); a path outside the workspace asks first (--outside ask), is let through (allow) or refused (never),
+// and "always" on that question grants the folder for the rest of the conversation. --mode picks what it is for: general,
+// desktop (it acts on the desktop through desktop.md's actions) or code (a project: read, change, run its tests).
 //
-// Events (stdout, "ev"): hello {model, n_ctx, workspace, server, ok} · state {busy} · text {kind, delta} ·
+//   revish-nox --models [--server URL]     which llama-servers answer on this machine and which GGUF files it has, as JSON
+//
+//   revish-nox --server URL [--workspace DIR] [--model NAME] [--max-tokens N] [--max-steps N]
+//              [--mode general|desktop|code] [--write ask|allow|never] [--exec ask|allow|never] [--outside ask|allow|never]
+//
+// Events (stdout, "ev"): hello {model, n_ctx, workspace, server, ok, mode, write, exec, outside, grants} · state {busy} · text {kind, delta} ·
 //   task {id, title, state, deps} ("goal" is the request) · tool {id, name, args, state, task, summary} ·
 //   file {path, op, tool, added, removed} · context {source, tokens} · request {prompt_n, cache_n, predicted_n,
 //   prompt_ms, predicted_ms} · approve {id, name, args, text} · ask {id, question, options} · action {id, action} ·
 //   info {text} · error {text} · done {}
 // Commands (stdin, "cmd"): send {text, attach: [{name, path} | {name, text}], desktop} · approve {id, answer: once |
-//   always | deny, feedback} · answer {id, text} · result {id, ok, text} · stop · reset · workspace {path}
+//   always | deny, feedback} · answer {id, text} · result {id, ok, text} · stop · reset · workspace {path} ·
+//   mode {name} · policy {write, exec, outside} · grant {path, write} · revoke {path}
 #include "nox_llm.hpp"
 #include "nox_tools.hpp"
 
 #include <QCommandLineParser>
+#include <QDirIterator>
 #include <QCoreApplication>
 #include <QSocketNotifier>
 
@@ -45,6 +55,27 @@ Use tools to act; do not guess file contents.
 - The desktop's state comes as desktop.md. To act on the desktop, call desktop with one of the actions it lists.
 - If unsure what the user wants, call ask.
 - When done, reply with a short summary. Be brief. No filler.)";
+static const char* SYSTEM_DESKTOP = R"(You are NOX, the agent of the user's desktop (ReviSH, Linux). You see the desktop as desktop.md, which comes
+fresh with every message and again after every action: the windows, the workspaces, the warnings, the notifications,
+what is playing, and the list of actions you may ask for.
+- To do something on the desktop, call desktop with exactly one action id from that list. One action a call; the user
+  confirms each. After it, read the new desktop.md before the next one.
+- Never invent an action id. If nothing in the list does what was asked, say so and name the closest one.
+- A question about the desktop is answered from desktop.md: do not act when only asked.
+- Files are in %1: use ls/grep/read only when the request is about files.
+- If unsure what the user wants, call ask.
+- When done, say in one sentence what you did. No filler.)";
+static const char* SYSTEM_CODE = R"(You are NOX, a coding agent working in the project at %1 (ReviSH, Linux).
+- First find your way: ls, grep, read the files that matter (only the lines you need). Do not guess what code says.
+- Make the smallest change that does the job, in the style of the code around it. Change files with edit (copy the old
+  text exactly); write is for new files, long ones in parts (append=true). Never write files through bash.
+- After a change, run what proves it when the project has it (its tests, its build, a linter) with bash, and read the
+  result. A failure is yours to fix or to report, never to hide.
+- Never commit, push, install packages or delete files unless the user asked for exactly that.
+- For work with 2+ steps, set the tasks first and keep them current: [>] the one you are on, [x] done ones.
+  A task that needs others first ends with <- and their numbers.
+- If unsure what the user wants, call ask.
+- When done, reply with what changed and where (paths), and what you ran. Be brief. No filler.)";
 static const char* NUDGE = "Your last reply was empty. Either call a tool or answer the user.";
 
 class Agent {
@@ -55,6 +86,29 @@ public:
     ServerInfo si;
     QString model;
     int maxTokens = 4096, maxSteps = 40;
+    QString mode = "general";                                   // general | desktop | code
+    QString polWrite = "ask", polExec = "ask", polOutside = "ask";   // ask | allow | never
+    static QString level(const QString& v, const QString& now) { return v == "ask" || v == "allow" || v == "never" ? v : now; }
+    QString systemPrompt() const {
+        return QString(mode == "desktop" ? SYSTEM_DESKTOP : mode == "code" ? SYSTEM_CODE : SYSTEM).arg(sb.root());
+    }
+    // the tools it is offered: one the user's settings never allow is not even shown to the model
+    QJsonArray toolSchemas() const {
+        QJsonArray out;
+        for (const auto& v : schemas()) {
+            const QString n = v.toObject().value("function").toObject().value("name").toString();
+            if ((n == "write" || n == "edit") && polWrite == "never") continue;
+            if (n == "bash" && polExec == "never") continue;
+            out.append(v);
+        }
+        return out;
+    }
+    QJsonObject helloEvent() const {
+        QJsonArray g;
+        for (const auto& x : sb.grants) g.append(QJsonObject{{"path", x.dir}, {"write", x.write}});
+        return {{"model", model.isEmpty() ? si.model : model}, {"n_ctx", si.nCtx}, {"workspace", sb.root()}, {"server", llm.url}, {"ok", si.ok},
+                {"mode", mode}, {"write", polWrite}, {"exec", polExec}, {"outside", polOutside}, {"grants", g}};
+    }
 
     Agent(const QString& server, const QString& workspace, const QString& m) : sb(workspace), llm(server), model(m) {
         tools.cancel = &cancel;
@@ -63,12 +117,12 @@ public:
 
     void hello() {
         si = llm.info();
-        out({{"model", model.isEmpty() ? si.model : model}, {"n_ctx", si.nCtx}, {"workspace", sb.root()}, {"server", llm.url}, {"ok", si.ok}}, "hello");
+        out(helloEvent(), "hello");
         if (!si.ok) out({{"text", "no llama-server answers at " + llm.url}}, "error");
     }
 
     void reset() {
-        messages = QJsonArray{QJsonObject{{"role", "system"}, {"content", QString(SYSTEM).arg(sb.root())}}};
+        messages = QJsonArray{QJsonObject{{"role", "system"}, {"content", systemPrompt()}}};
         tasks.clear();
         allowed.clear();
         systemSent = false;
@@ -92,7 +146,23 @@ public:
             if (busy) { out({{"text", "busy"}}, "error"); return; }
             sb.setRoot(c.value("path").toString());
             reset();
-            out({{"model", model.isEmpty() ? si.model : model}, {"n_ctx", si.nCtx}, {"workspace", sb.root()}, {"server", llm.url}, {"ok", si.ok}}, "hello");
+            out(helloEvent(), "hello");
+        } else if (cmd == "mode") {
+            if (busy) { out({{"text", "busy"}}, "error"); return; }
+            const QString m = c.value("name").toString();
+            mode = m == "desktop" || m == "code" ? m : "general";
+            reset();                                            // another job: another system prompt, a new conversation
+            if (!c.value("quiet").toBool()) out(helloEvent(), "hello");
+        } else if (cmd == "policy") {                           // takes hold at once, in the middle of a turn too
+            polWrite = level(c.value("write").toString(), polWrite);
+            polExec = level(c.value("exec").toString(), polExec);
+            polOutside = level(c.value("outside").toString(), polOutside);
+            systemSent = false;                                 // the tools offered may have changed
+            if (!c.value("quiet").toBool()) out(helloEvent(), "hello");
+        } else if (cmd == "grant" || cmd == "revoke") {
+            const QString path = c.value("path").toString();
+            if (cmd == "grant") sb.grant(path, c.value("write").toBool()); else sb.revoke(path);
+            out(helloEvent(), "hello");
         }
     }
 
@@ -129,7 +199,7 @@ private:
         busy = true;
         out({{"busy", true}}, "state");
         if (!si.ok) si = llm.info();
-        if (!systemSent) { context("system", messages.at(0).toObject().value("content").toString() + QJsonDocument(schemas()).toJson()); systemSent = true; }
+        if (!systemSent) { context("system", messages.at(0).toObject().value("content").toString() + QJsonDocument(toolSchemas()).toJson()); systemSent = true; }
         const QString text = c.value("text").toString();
         QString content;
         if (const QString d = c.value("desktop").toString(); !d.isEmpty()) {
@@ -187,7 +257,7 @@ private:
         bool nudged = false, retried = false;
         int cut = 0;
         for (int step = 0; step < maxSteps && !cancel; step++) {
-            Completion c = llm.chat(messages, schemas(), model.isEmpty() ? si.model : model, maxTokens,
+            Completion c = llm.chat(messages, toolSchemas(), model.isEmpty() ? si.model : model, maxTokens,
                 [](const QString& kind, const QString& delta) { out({{"kind", kind}, {"delta", delta}}, "text"); },
                 [](const QString&) {}, &cancel);
             if (c.t.promptN || c.t.predictedN || c.t.cacheN)
@@ -291,7 +361,43 @@ private:
             return finish({a.isEmpty() ? "user gave no answer" : "user answered: " + a});
         }
         if (name == "tasks") return finish(setTasks(args.value("items").toString()));
-        if (needsApproval(name, args, allowed)) {
+        const bool writes = name == "write" || name == "edit";
+        // what the user's settings never allow (the model was not offered it, but a small one may call it anyway)
+        if (writes && polWrite == "never") return finish({"error: the user's settings do not let you change files. Say what you would change instead.", false}, "denied");
+        if (name == "bash" && polExec == "never") return finish({"error: the user's settings do not let you run commands. Use ls/grep/read.", false}, "denied");
+        // a path outside the workspace: refused, let through, or the user's to decide (the folder is then granted)
+        QString once;
+        bool asked = false;
+        if (writes || name == "read" || name == "ls" || name == "grep") {
+            const QString given = args.value("path").toString(".");
+            const bool globbed = given.contains('*') || given.contains('?');
+            if (!globbed && !sb.reaches(given, writes)) {
+                const QString full = sb.resolve(given);
+                const QString dir = QFileInfo(full).isDir() ? full : QFileInfo(full).absolutePath();
+                if (polOutside == "never" || dir == "/")
+                    return finish({"error: " + given + " is outside the workspace (" + sb.root() + ") and the user's settings keep you inside it.", false}, "denied");
+                QString answer = "always";
+                if (polOutside != "allow") {
+                    out({{"id", id}, {"name", "outside"}, {"args", QJsonObject{{"path", full}, {"folder", dir}, {"write", writes}, {"tool", name}}},
+                         {"text", QString(writes ? "change " : "read ") + full + "  (outside the workspace)"}}, "approve");
+                    const QJsonObject a = waitFor(id);
+                    answer = cancel ? "deny" : a.value("answer").toString();
+                    if (answer != "once" && answer != "always") {
+                        const QString fb = a.value("feedback").toString().trimmed();
+                        return finish({"user did not let you " + QString(writes ? "change" : "read") + " " + given + " (outside the workspace)." + (fb.isEmpty() ? " Do not ask again." : " They said: " + fb), false}, "denied");
+                    }
+                    asked = true;
+                }
+                if (answer == "once" && !sb.granted(dir)) once = dir;
+                sb.grant(dir, writes);
+                if (answer == "always") out(helloEvent(), "hello");
+            }
+        }
+        struct Revoke { Sandbox& sb; QString dir; ~Revoke() { if (!dir.isEmpty()) sb.revoke(dir); } } revoke{sb, once};
+        bool need = needsApproval(name, args, allowed);
+        if (writes && (polWrite == "allow" || asked)) need = false;          // one click for one call
+        if (name == "bash" && polExec == "allow") need = false;              // still in the sandbox
+        if (need) {
             QString what = name == "bash" ? args.value("cmd").toString() : name == "desktop" ? args.value("action").toString()
                                                                          : args.value("path").toString();
             out({{"id", id}, {"name", name}, {"args", args}, {"text", what}}, "approve");
@@ -348,6 +454,46 @@ private:
     }
 };
 
+// ---------------------------------------------------------------------------------------------- what models there are
+// The llama-servers that answer on this machine (the one in the settings first, then the usual ports of llama.cpp, LM
+// Studio and Ollama's OpenAI side) and the GGUF files in the folders people keep them in (REVISH_NOX_MODEL_DIRS, a
+// colon-separated list, replaces those). The shell shows this and starts llama-server for a file you pick.
+static QJsonObject findModels(const QString& configured) {
+    QStringList urls{configured.endsWith('/') ? configured.chopped(1) : configured};
+    for (const char* u : {"http://127.0.0.1:8080", "http://127.0.0.1:8081", "http://127.0.0.1:8082", "http://127.0.0.1:1234", "http://127.0.0.1:11434"})
+        if (!urls.contains(u)) urls << u;
+    if (qEnvironmentVariableIsSet("REVISH_NOX_ONLY_SERVER")) urls = urls.mid(0, 1);       // tests: never knock on the user's own
+    QJsonArray servers;
+    for (const QString& u : urls) {
+        Llm llm(u);
+        const ServerInfo si = llm.info();
+        if (si.ok) servers.append(QJsonObject{{"url", u}, {"model", si.model}, {"n_ctx", si.nCtx}});
+    }
+    const QString home = QDir::homePath();
+    QStringList dirs = qEnvironmentVariableIsSet("REVISH_NOX_MODEL_DIRS")
+        ? qEnvironmentVariable("REVISH_NOX_MODEL_DIRS").split(':', Qt::SkipEmptyParts)
+        : QStringList{home + "/models", home + "/Models", home + "/llama/models", home + "/.cache/llama.cpp", home + "/.local/share/models",
+                      home + "/.cache/huggingface/hub", home + "/.lmstudio/models", home + "/.cache/lm-studio/models", "/usr/share/models"};
+    QJsonArray files;
+    QSet<QString> seen;
+    for (const QString& d : dirs) {
+        if (!QFileInfo(d).isDir()) continue;
+        QDirIterator it(d, {"*.gguf"}, QDir::Files, QDirIterator::Subdirectories | QDirIterator::FollowSymlinks);
+        while (it.hasNext() && files.size() < 200) {
+            const QFileInfo fi(it.next());
+            const QString real = fi.canonicalFilePath();
+            // a projector (mmproj) or a later part of a split file is not a model to start
+            if (seen.contains(real) || fi.fileName().contains("mmproj", Qt::CaseInsensitive)) continue;
+            static const QRegularExpression part(R"(-(\d{5})-of-\d{5}\.gguf$)");
+            const auto m = part.match(fi.fileName());
+            if (m.hasMatch() && m.captured(1).toInt() != 1) continue;
+            seen.insert(real);
+            files.append(QJsonObject{{"path", fi.absoluteFilePath()}, {"name", fi.completeBaseName()}, {"size", double(fi.size())}});
+        }
+    }
+    return {{"servers", servers}, {"files", files}, {"llama_server", QStandardPaths::findExecutable("llama-server")}};
+}
+
 int main(int argc, char** argv) {
     QCoreApplication app(argc, argv);
     QCoreApplication::setApplicationName("revish-nox");
@@ -358,8 +504,19 @@ int main(int argc, char** argv) {
     p.addOption({"model", "the model's name for requests", "NAME"});
     p.addOption({"max-tokens", "the longest answer", "N", "4096"});
     p.addOption({"max-steps", "model calls in one turn", "N", "40"});
+    p.addOption({"mode", "what it is for: general, desktop or code", "MODE", "general"});
+    p.addOption({"write", "changing files: ask, allow or never", "LEVEL", "ask"});
+    p.addOption({"exec", "running commands: ask, allow or never", "LEVEL", "ask"});
+    p.addOption({"outside", "paths outside the workspace: ask, allow or never", "LEVEL", "ask"});
+    p.addOption({"models", "list the llama-servers that answer and the GGUF files found, then exit"});
     p.process(app);
+    if (p.isSet("models")) {
+        printf("%s\n", QJsonDocument(findModels(p.value("server"))).toJson(QJsonDocument::Compact).constData());
+        return 0;
+    }
     Agent agent(p.value("server"), p.value("workspace"), p.value("model"));
+    agent.command({{"cmd", "policy"}, {"write", p.value("write")}, {"exec", p.value("exec")}, {"outside", p.value("outside")}, {"quiet", true}});
+    if (p.value("mode") != "general") agent.command({{"cmd", "mode"}, {"name", p.value("mode")}, {"quiet", true}});
     agent.maxTokens = p.value("max-tokens").toInt();
     agent.maxSteps = p.value("max-steps").toInt();
     agent.hello();

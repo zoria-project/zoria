@@ -172,6 +172,102 @@ class Engine(unittest.TestCase):
         self.assertEqual(((self.ws / "a.txt").read_text(), (self.ws / "b.txt").read_text()), ("1", "2"))
         nox.close()
 
+    # ---- ROADMAP 25: what it may do is the user's
+    def test_a_path_outside_asks_and_always_grants_the_folder(self):
+        out = Path(self.tmp.name) / "elsewhere"
+        out.mkdir()
+        (out / "a.txt").write_text("first")
+        (out / "b.txt").write_text("second")
+        server, nox, hello = self.start([
+            {"tool": "read", "args": {"path": str(out / "a.txt")}},
+            {"tool": "read", "args": {"path": str(out / "a.txt")}},
+            {"tool": "read", "args": {"path": str(out / "b.txt")}},
+            {"tool": "read", "args": {"path": str(out / "b.txt")}},
+            {"tool": "write", "args": {"path": str(out / "c.txt"), "content": "x"}},
+            {"content": "done"},
+        ])
+        self.assertEqual((hello["outside"], hello["write"], hello["exec"], hello["mode"], hello["grants"]), ("ask", "ask", "ask", "general", []))
+        answers = iter(["deny", "once", "always", "deny"])
+        asked = []
+
+        def answer(ev):
+            asked.append((ev["name"], ev["args"].get("write"), ev["args"].get("folder")))
+            nox.cmd(cmd="approve", id=ev["id"], answer=next(answers))
+        self.turn(nox, "look elsewhere", answer)
+        results = [m["content"] for m in server.requests[-1]["messages"] if m["role"] == "tool"]
+        self.assertIn("did not let you read", results[0])                   # denied
+        self.assertIn("first", results[1])                                  # once: this call only
+        self.assertIn("second", results[2])                                 # asked again; always: the folder is granted
+        self.assertIn("second", results[3])                                 # ... so this one did not ask
+        self.assertIn("did not let you change", results[4])                 # granted to read, not to write: asked, denied
+        self.assertEqual(asked, [("outside", False, str(out))] * 3 + [("outside", True, str(out))])
+        self.assertFalse((out / "c.txt").exists())
+        grants = [e for e in nox.seen if e["ev"] == "hello"][-1]["grants"]
+        self.assertEqual(grants, [{"path": str(out), "write": False}])
+        nox.close()
+
+    def test_settings_that_never_allow_take_the_tool_away(self):
+        server, nox, hello = self.start([
+            {"tool": "write", "args": {"path": "new.txt", "content": "x"}},
+            {"tool": "bash", "args": {"cmd": "touch made.txt"}},
+            {"content": "cannot"},
+        ], "--write", "never", "--exec", "never")
+        self.assertEqual((hello["write"], hello["exec"]), ("never", "never"))
+        self.turn(nox, "change things", lambda ev: nox.cmd(cmd="approve", id=ev["id"], answer="once"))
+        offered = [f["function"]["name"] for f in server.requests[0]["tools"]]
+        self.assertTrue({"read", "ls", "grep", "desktop"} <= set(offered) and not {"write", "edit", "bash"} & set(offered), offered)
+        results = [m["content"] for m in server.requests[-1]["messages"] if m["role"] == "tool"]
+        self.assertIn("do not let you change files", results[0])            # a small model may call it anyway
+        self.assertIn("do not let you run commands", results[1])
+        self.assertFalse([e for e in nox.seen if e["ev"] == "approve"])
+        self.assertFalse((self.ws / "new.txt").exists() or (self.ws / "made.txt").exists())
+        nox.close()
+
+    def test_allow_does_not_ask_and_a_change_of_policy_holds_at_once(self):
+        server, nox, _ = self.start([
+            {"tool": "write", "args": {"path": "one.txt", "content": "1"}},
+            {"content": "written"},
+            {"tool": "write", "args": {"path": "two.txt", "content": "2"}},
+            {"content": "asked"},
+        ], "--write", "allow")
+        self.turn(nox, "write one", lambda ev: self.fail("allow must not ask: " + str(ev)))
+        self.assertEqual((self.ws / "one.txt").read_text(), "1")
+        nox.cmd(cmd="policy", write="ask")
+        self.assertEqual(nox.until(lambda e: e["ev"] == "hello")[-1]["write"], "ask")
+        asked = []
+        self.turn(nox, "write two", lambda ev: (asked.append(ev["name"]), nox.cmd(cmd="approve", id=ev["id"], answer="deny")))
+        self.assertEqual(asked, ["write"])
+        self.assertFalse((self.ws / "two.txt").exists())
+        nox.close()
+
+    def test_modes_have_their_own_instructions(self):
+        server, nox, hello = self.start([{"content": "hi"}, {"content": "hi"}], "--mode", "desktop")
+        self.assertEqual(hello["mode"], "desktop")
+        self.turn(nox, "hello")
+        self.assertIn("agent of the user's desktop", server.requests[-1]["messages"][0]["content"])
+        nox.cmd(cmd="mode", name="code")
+        self.assertEqual(nox.until(lambda e: e["ev"] == "hello")[-1]["mode"], "code")
+        self.turn(nox, "hello")
+        system = server.requests[-1]["messages"][0]["content"]
+        self.assertIn("coding agent", system)
+        self.assertIn(str(self.ws), system)
+        self.assertEqual(len(server.requests[-1]["messages"]), 2)            # a new conversation: another job
+        nox.close()
+
+    def test_models_lists_what_answers_and_what_is_on_disk(self):
+        server = MockLlama([]).start()
+        self.servers.append(server)
+        models = Path(self.tmp.name) / "models"
+        (models / "deep").mkdir(parents=True)
+        for name in ("small-q4.gguf", "deep/big-00001-of-00002.gguf", "deep/big-00002-of-00002.gguf", "mmproj-small.gguf", "notes.txt"):
+            (models / name).write_text("x")
+        env = dict(os.environ, REVISH_NOX_MODEL_DIRS=str(models), REVISH_NOX_ONLY_SERVER="1")       # never the user's own ports
+        r = subprocess.run([str(NOX), "--models", "--server", server.url], capture_output=True, text=True, env=env, timeout=30)
+        found = json.loads(r.stdout)
+        self.assertEqual(found["servers"], [{"url": server.url, "model": "mock-model", "n_ctx": 8192}])
+        self.assertEqual(sorted(f["name"] for f in found["files"]), ["big-00001-of-00002", "small-q4"])     # no projector, no later part
+        self.assertIn("llama_server", found)
+
     def test_nothing_outside_the_workspace(self):
         (Path(self.tmp.name) / "secret.txt").write_text("no")
         server, nox, _ = self.start([
@@ -179,13 +275,14 @@ class Engine(unittest.TestCase):
             {"tool": "write", "args": {"path": "/tmp/nox-escape.txt", "content": "x"}},
             {"tool": "edit", "args": {"path": ".git/config", "old": "a", "new": "b"}},
             {"content": "cannot"},
-        ])
+        ], "--outside", "never")
         (self.ws / ".git").mkdir()
         (self.ws / ".git/config").write_text("a")
         self.turn(nox, "escape", lambda ev: nox.cmd(cmd="approve", id=ev["id"], answer="once"))
         results = [m["content"] for m in server.requests[-1]["messages"] if m["role"] == "tool"]
-        self.assertTrue(results[0].startswith("error: access denied"), results[0])
-        self.assertTrue(results[1].startswith("error: access denied"), results[1])
+        self.assertIn("outside the workspace", results[0])           # kept inside by the settings: not even asked
+        self.assertIn("outside the workspace", results[1])
+        self.assertFalse([e for e in nox.seen if e["ev"] == "approve" and e["name"] == "outside"])
         self.assertIn("protected", results[2])
         self.assertFalse(Path("/tmp/nox-escape.txt").exists())
         self.assertEqual((self.ws / ".git/config").read_text(), "a")
