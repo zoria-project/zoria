@@ -259,6 +259,16 @@ ShellRoot {
         // LOCKET, the passwords and the keys (services/Locket.qml): what is known, never a secret, and no attribute beyond an
         // entry's label, its service and its login; copying and generating as from the panel (the tests' fake keyring)
         target: "locket"
+        // its files (ROADMAP 21): what a right click offers, and the same actions by name
+        function fileState(): string { return JSON.stringify({ key: Locket.ownKey ? Locket.ownKey.fp : "", recipients: Locket.recipients.map(k => k.uid), lockFor: Locket.lockFor, note: Locket.fileNote, page: Locket.page }) }
+        function fileMenu(path: string): string { return JSON.stringify(Locket.fileMenu(path, false, null).map(i => i.label)) }
+        function file(what: string, path: string): void { Locket.files(what, [path]) }          // lock, unlock, sign, verify
+        function lockFor(path: string): void { Locket.askLockFor([path]) }
+        function chooseKey(uid: string): void { const k = Locket.recipients.find(r => r.uid === uid); if (k) Locket.toggleChosen(k.fp) }
+        function lockForChosen(): void { Locket.lockForChosen() }
+        function makeKey(): void { Locket.makeKey() }
+        function refreshKey(): void { Locket.refreshKey() }
+        function importKey(path: string): void { Locket.importKey(path) }
         function state(): string {
             return JSON.stringify({ service: Locket.service, loading: Locket.loading, status: Locket.status, holding: Locket.holding,
                                     asking: Locket.asking, held: Locket.heldLabel, open: Panels.isOpen("locket"),

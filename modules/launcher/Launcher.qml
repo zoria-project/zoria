@@ -524,18 +524,23 @@ PanelWindow {
     // a right click on a path or a clipboard entry: send it to NOX, the local agent (services/Nox.qml); a path also gets
     // the quick verbs, summarise and (a file) rename by its content
     function noxMenu(r, at) {
-        if (!r || (r.kind !== "path" && r.kind !== "clip") || !Nox.offered("files")) return
+        if (!r || (r.kind !== "path" && r.kind !== "clip")) return
         const home = Quickshell.env("HOME") || "~"
+        const nox = Nox.offered("files")
         if (r.kind === "clip") {
-            Menus.open([{ label: "Send to NOX", run: () => { Ui.launcher = false; Nox.attachText("clipboard", r.name) } }], at.x, at.y, root.screen)
+            if (nox) Menus.open([{ label: "Send to NOX", run: () => { Ui.launcher = false; Nox.attachText("clipboard", r.name) } }], at.x, at.y, root.screen)
             return
         }
         const path = String(r.path).replace(/^~(?=\/|$)/, home)
         const dir = path.endsWith("/")
-        const items = [{ label: "Send to NOX", run: () => { Ui.launcher = false; Nox.attachPath(path, dir) } },
-                       { label: "Summarise with NOX", run: () => { Ui.launcher = false; Nox.verb("summarise", path, dir) } }]
-        if (!dir) items.push({ label: "Rename by content (NOX)", run: () => { Ui.launcher = false; Nox.verb("rename", path, false) } })
-        Menus.open(items, at.x, at.y, root.screen)
+        const items = !nox ? [] : [{ label: "Send to NOX", run: () => { Ui.launcher = false; Nox.attachPath(path, dir) } },
+                                   { label: "Summarise with NOX", run: () => { Ui.launcher = false; Nox.verb("summarise", path, dir) } }]
+        if (nox && !dir) items.push({ label: "Rename by content (NOX)", run: () => { Ui.launcher = false; Nox.verb("rename", path, false) } })
+        // LOCKET: lock, unlock, sign, check (services/Locket.qml)
+        const locket = Locket.fileMenu(path, dir, () => { Ui.launcher = false })
+        if (items.length && locket.length) items.push(null)
+        const all = items.concat(locket)
+        if (all.length) Menus.open(all, at.x, at.y, root.screen)
     }
     function accept(i) {
         const r = results[i]

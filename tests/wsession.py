@@ -41,7 +41,7 @@ def session(preset, extra=None, native=None, outputs=1, ini_extra="", env_extra=
                                                                    "XDG_SESSION_ID")}      # Log Out on Wayfire ends $XDG_SESSION_ID: never the real one
         base.update(XDG_RUNTIME_DIR=str(run), REVISH_TEST="1", REVISH_TEST_QS_PIDFILE=str(work / "qs.pid"),
                     PATH=f"{wl.TEST_BIN}:{os.environ.get('PATH', os.defpath)}",
-                    XDG_STATE_HOME=str(work / "state"), XDG_CACHE_HOME=str(work / "cache"), XDG_CONFIG_HOME=str(work / "config"), REVISH_BASE_CONFIG_HOME=str(work / "config"), REVISH_GRINDER_DIR=str(work / "grinder"), REVISH_NOTES_DIR=str(work / "notes"), REVISH_JOURNAL_DIR=str(work / "journal"),
+                    XDG_STATE_HOME=str(work / "state"), XDG_CACHE_HOME=str(work / "cache"), XDG_CONFIG_HOME=str(work / "config"), REVISH_BASE_CONFIG_HOME=str(work / "config"), REVISH_GRINDER_DIR=str(work / "grinder"), REVISH_NOTES_DIR=str(work / "notes"), REVISH_JOURNAL_DIR=str(work / "journal"), REVISH_SSH_DIR=str(work / "ssh"), SSH_AUTH_SOCK=str(work / "no-agent.sock"), GNUPGHOME=str(work / "gnupg"),
                     REVISH_COMPOSITOR="wayfire", XDG_CURRENT_DESKTOP="Wayfire:wlroots", QT_QPA_PLATFORM="wayland")
         base.update(env_extra or {})
         bus = subprocess.Popen(["dbus-daemon", "--config-file", str(ROOT / "tests/dbus-quiet.conf"), "--nofork", "--print-address"], stdout=subprocess.PIPE, text=True)

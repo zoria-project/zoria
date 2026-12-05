@@ -66,6 +66,7 @@ SESSION = [
     ("nox-agent", ["tests/nox_agent.py"], ["labwc", "grim"], 300),
     ("nox-panel", ["tests/nox_panel.py"], ["labwc", "grim"], 300),
     ("strata-panel", ["tests/strata_panel.py"], ["labwc", "grim"], 300),
+    ("locket-files", ["tests/locket_files_panel.py"], ["labwc", "grim", "gpg"], 300),
     ("locket-panel", ["tests/locket_panel.py"], ["labwc", "grim", "gnome-keyring-daemon", "secret-tool", "wl-paste"], 300),
     ("portals-labwc", ["tests/portals_session.py", "labwc"], ["labwc", "grim", "gnome-keyring-daemon", "secret-tool", "pipewire", "pw-link",
                                                              "gst-launch-1.0", "/usr/lib/xdg-desktop-portal", "/usr/lib/xdg-desktop-portal-wlr",

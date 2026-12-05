@@ -369,7 +369,10 @@ static const char* ICONS[] = {"revish-dragnet.svg", "revish-gloam.svg", "revish-
 
 // NOX in Nemo's right-click menu (PRESETS D40): send to it, summarise with it, rename by content; and NOX's icon, which
 // those show; the icon is the user's own drawing (pixel art), not one of the cats on black above
-static const char* NEMO_ACTIONS[] = {"revish-nox.nemo_action", "revish-nox-summary.nemo_action", "revish-nox-rename.nemo_action"};
+static const char* NEMO_ACTIONS[] = {"revish-nox.nemo_action", "revish-nox-summary.nemo_action", "revish-nox-rename.nemo_action",
+                                     // LOCKET's files (ROADMAP 21): lock, unlock, sign, check a signature
+                                     "revish-locket-lock.nemo_action", "revish-locket-unlock.nemo_action", "revish-locket-sign.nemo_action",
+                                     "revish-locket-verify.nemo_action"};
 static const char* NOX_ICON = "revish-nox.svg";
 
 std::vector<std::string> write(const std::string& root, const std::string& appsDir, const std::string& iconsDir, mode_t mode = 0644,

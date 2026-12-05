@@ -59,7 +59,7 @@ def session(preset, extra=None, env_extra=None, lua=False):
         base = {k: v for k, v in st["env"].items() if k != "DBUS_SESSION_BUS_ADDRESS"}
         bus = subprocess.Popen(["dbus-daemon", "--config-file", str(ROOT / "tests/dbus-quiet.conf"), "--nofork", "--print-address"], stdout=subprocess.PIPE, text=True)
         procs.append(bus)
-        env = {**base, "XDG_STATE_HOME": str(work / "state"), "XDG_CACHE_HOME": str(work / "cache"), "REVISH_GRINDER_DIR": str(work / "grinder"), "REVISH_NOTES_DIR": str(work / "notes"), "REVISH_JOURNAL_DIR": str(work / "journal"),
+        env = {**base, "XDG_STATE_HOME": str(work / "state"), "XDG_CACHE_HOME": str(work / "cache"), "REVISH_GRINDER_DIR": str(work / "grinder"), "REVISH_NOTES_DIR": str(work / "notes"), "REVISH_JOURNAL_DIR": str(work / "journal"), "REVISH_SSH_DIR": str(work / "ssh"), "SSH_AUTH_SOCK": str(work / "no-agent.sock"), "GNUPGHOME": str(work / "gnupg"),
                "XDG_CONFIG_HOME": str(work / "config"), "REVISH_BASE_CONFIG_HOME": str(work / "config"), "REVISH_COMPOSITOR": "hyprland",
                "XDG_CURRENT_DESKTOP": "Hyprland", "QT_QPA_PLATFORM": "wayland", "DBUS_SESSION_BUS_ADDRESS": bus.stdout.readline().strip()}
         env.update(env_extra or {})

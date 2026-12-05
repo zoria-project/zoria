@@ -257,6 +257,89 @@ Singleton {
         gpg = gl
         shardsLoading = false
     }
+    // ------------------------------------------------------------------ files: lock, unlock, sign, check (ROADMAP 21)
+    // scripts/locket-files.sh does it with gpg and says the outcome in a notification; here is what the menus call, its
+    // own key, and the picker of who else a file is locked for. Nothing of a file's contents passes through the shell.
+    readonly property string filesScript: Quickshell.shellPath("scripts/locket-files.sh")
+    property var ownKey: null                  // {fp, uid, created}, null while it has none
+    property var recipients: []                // the public keys a file can be locked for: {fp, uid}
+    property var lockFor: []                   // the files waiting for "Lock for…" (the panel shows the picker)
+    property var picked: ({})                  // fp -> true, in that picker
+    property string fileNote: ""               // the last outcome, for the panel
+    function isLocked(path) { return /\.(gpg|pgp)$/i.test(String(path)) }
+    function isSignature(path) { return /\.(sig|asc)$/i.test(String(path)) }
+    // what a right click on this path offers (a folder: nothing; gpg locks files)
+    function fileMenu(path, isDir, after) {
+        if (isDir || !String(path).startsWith("/")) return []
+        const done = () => { if (after) after() }
+        const items = []
+        if (isLocked(path)) items.push({ label: "Unlock (LOCKET)", run: () => { done(); root.files("unlock", [path]) } })
+        else if (!isSignature(path)) {
+            items.push({ label: "Lock with LOCKET", run: () => { done(); root.files("lock", [path]) } })
+            items.push({ label: "Lock for…", run: () => { done(); root.askLockFor([path]) } })
+            items.push({ label: "Lock with a password", run: () => { done(); root.files("lock", [path], ["--password"]) } })
+            items.push({ label: "Sign with LOCKET", run: () => { done(); root.files("sign", [path]) } })
+        }
+        items.push({ label: "Check signature", run: () => { done(); root.files("verify", [path]) } })
+        return items
+    }
+    function files(what, paths, options) {
+        fileJob.createObject(root, { what: what, command: ["sh", filesScript, what, "--notify"].concat(options || []).concat(["--"]).concat(paths) })
+    }
+    Component {
+        id: fileJob
+        Process {
+            property string what: ""
+            property var lines: []
+            running: true
+            stdout: SplitParser { onRead: line => lines.push(line) }
+            onExited: code => {
+                root.fileNote = lines.join(" · ").slice(0, 400)
+                if (code === 3) { root.page = "shards"; Panels.setOpen("locket", true) }      // it has no key yet: where one is made
+                if (what === "key" || what === "import") root.refreshKey()
+                destroy()
+            }
+        }
+    }
+    function refreshKey() { if (!keyProc.running) keyProc.running = true }
+    function makeKey() { files("key", [], ["--make"]) }             // pinentry asks for its passphrase
+    function importKey(path) { files("import", [path]) }
+    function importClipboard() { importClip.running = true }
+    function askLockFor(paths) {
+        lockFor = paths
+        picked = ({})
+        page = "shards"
+        refreshKey()
+        Panels.setOpen("locket", true)
+    }
+    function toggleChosen(fp) { const c = Object.assign({}, picked); if (c[fp]) delete c[fp]; else c[fp] = true; picked = c }
+    function lockForChosen() {
+        const opts = []
+        for (const fp of Object.keys(picked)) opts.push("--for", fp)
+        files("lock", lockFor, opts)
+        lockFor = []
+    }
+    Process {
+        id: keyProc
+        property var lines: []
+        command: ["sh", "-c", 'sh "$1" key; echo "#"; sh "$1" recipients', "sh", root.filesScript]
+        stdout: SplitParser { onRead: line => keyProc.lines.push(line) }
+        onExited: {
+            const at = lines.indexOf("#")
+            let own = null
+            try { const o = JSON.parse(lines[0] || "{}"); if (o.fp) own = o } catch (e) {}
+            root.ownKey = own
+            root.recipients = lines.slice(at + 1).map(l => { try { return JSON.parse(l) } catch (e) { return null } }).filter(k => k && (!own || k.fp !== own.fp))
+            lines = []
+            root.refreshShards()
+        }
+    }
+    Process {                                   // someone's public key, pasted: wl-paste straight into gpg
+        id: importClip
+        command: ["sh", "-c", 'wl-paste --no-newline --type text 2>/dev/null | sh "$1" import --notify -', "sh", root.filesScript]
+        onExited: root.refreshKey()
+    }
+
     property bool shardsLoading: false
     function refreshShards() {
         if (shardsProc.running) return

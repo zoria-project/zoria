@@ -30,7 +30,7 @@ FloatingPanel {
             : Locket.items.length + " entries · " + Locket.collections.filter(c => c.locked).length + " locked"
     headerExtra: [
         Btn { label: "PASSWORDS"; flat: true; fontSize: 10; active: root.tab === 0; onClicked: Locket.page = "passwords" },
-        Btn { label: "SHARDS"; flat: true; fontSize: 10; active: root.tab === 1; onClicked: { Locket.page = "shards"; Locket.refreshShards() } },
+        Btn { label: "SHARDS"; flat: true; fontSize: 10; active: root.tab === 1; onClicked: { Locket.page = "shards"; Locket.refreshKey() } },
         Btn { label: "LOCK"; flat: true; fontSize: 10; visible: root.tab === 0 && Locket.service; onClicked: Locket.lockAll() }
     ]
     onVisibleChanged: if (visible) { Locket.refresh(); if (tab === 1) Locket.refreshShards() }
@@ -370,6 +370,59 @@ FloatingPanel {
         Column {
             id: shards
             width: parent.width
+
+            // ---- LOCKET's own key, and who else a file is locked for (ROADMAP 21; scripts/locket-files.sh)
+            Rectangle {
+                width: parent.width
+                implicitHeight: keyBox.implicitHeight + 20
+                color: "transparent"
+                border.width: 1; border.color: Locket.lockFor.length > 0 ? Theme.accent : Theme.lineDim
+                radius: Math.min(Theme.radius, 6)
+                Column {
+                    id: keyBox
+                    x: 10; y: 10
+                    width: parent.width - 20
+                    spacing: 6
+                    Text {
+                        width: parent.width; wrapMode: Text.Wrap
+                        color: Theme.fg; font.family: Theme.font; font.pixelSize: Theme.fontSmall
+                        text: Locket.lockFor.length > 0
+                            ? "Lock " + Locket.lockFor.map(p => String(p).split("/").pop()).join(", ") + " for: yourself, always"
+                              + (Locket.recipients.length === 0 ? ". No one else's key is here yet: import one." : ", and whoever you pick:")
+                            : Locket.ownKey ? "LOCKET's key locks and signs your files (a right click on a file): " + Locket.ownKey.fp.replace(/(.{4})/g, "$1 ").trim()
+                            : "LOCKET has no key of its own yet. Files are locked and signed with it; gpg makes it and asks for its passphrase."
+                    }
+                    Flow {
+                        width: parent.width
+                        spacing: 6
+                        visible: Locket.lockFor.length > 0
+                        Repeater {
+                            model: Locket.recipients
+                            Btn {
+                                required property var modelData
+                                fontSize: 10
+                                label: modelData.uid
+                                active: !!Locket.picked[modelData.fp]
+                                onClicked: Locket.toggleChosen(modelData.fp)
+                            }
+                        }
+                    }
+                    Flow {
+                        width: parent.width
+                        spacing: 6
+                        Btn { visible: !Locket.ownKey; label: "MAKE LOCKET'S KEY"; active: true; fontSize: 10; onClicked: Locket.makeKey() }
+                        Btn { visible: Locket.lockFor.length > 0; enabled: !!Locket.ownKey; label: "LOCK"; active: true; fontSize: 10; onClicked: Locket.lockForChosen() }
+                        Btn { visible: Locket.lockFor.length > 0; label: "CANCEL"; flat: true; fontSize: 10; onClicked: Locket.lockFor = [] }
+                        Btn { label: "IMPORT A KEY FROM THE CLIPBOARD"; flat: true; fontSize: 10; onClicked: Locket.importClipboard() }
+                    }
+                    Text {
+                        visible: Locket.fileNote !== ""
+                        width: parent.width; wrapMode: Text.Wrap; maximumLineCount: 3; elide: Text.ElideRight
+                        color: Theme.fgDim; font.family: Theme.font; font.pixelSize: Theme.fontSmall
+                        text: Locket.fileNote
+                    }
+                }
+            }
             spacing: 10
 
             Repeater {

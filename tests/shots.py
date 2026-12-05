@@ -177,7 +177,7 @@ def main():
     try:
         st = es.enter_context(wl.stack(work, wl.base_config(work)))    # a private host, Hyprland nested in it, a virtual output
         base = {k: v for k, v in st["env"].items() if k != "DBUS_SESSION_BUS_ADDRESS"}
-        env = {**base, "XDG_STATE_HOME": str(work / "state"), "XDG_CACHE_HOME": str(work / "cache"), "REVISH_NOTES_DIR": str(work / "notes"), "REVISH_JOURNAL_DIR": str(work / "journal"), "REVISH_GRINDER_DIR": str(work / "grinder"),
+        env = {**base, "XDG_STATE_HOME": str(work / "state"), "XDG_CACHE_HOME": str(work / "cache"), "REVISH_NOTES_DIR": str(work / "notes"), "REVISH_JOURNAL_DIR": str(work / "journal"), "REVISH_SSH_DIR": str(work / "ssh"), "SSH_AUTH_SOCK": str(work / "no-agent.sock"), "GNUPGHOME": str(work / "gnupg"), "REVISH_GRINDER_DIR": str(work / "grinder"),
                "XDG_CONFIG_HOME": str(work / "config"), "REVISH_BASE_CONFIG_HOME": str(work / "config"), "REVISH_COMPOSITOR": "hyprland",
                "XDG_CURRENT_DESKTOP": "Hyprland", "QT_QPA_PLATFORM": "wayland", "TZ": "UTC", **fixed_apps(work)}
         # A private session bus: the shell registers as the notification server there, and nothing of yours is touched.
