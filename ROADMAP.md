@@ -39,6 +39,12 @@ These exist in the code but have not been confirmed on a real session.
    through. Both supervisors now share that code (`scripts/session-common.sh`); labwc's used to skip restarting a portal
    left from KDE. Left for a real login: SDDM's PAM opening the keyring, the gcr SSH agent, slurp choosing the screen to
    share, and how the portal's dialogs look (they run user-wide, so probably with KDE's GTK settings, not the preset's).
+   GHOST, ABYSSAL and TUNGSTEN lock with the shell's own identity scan (PRESETS D44), checked in a private labwc
+   session on 2026-12-05 (`tests/lock_session.py`, a test password, never PAM): a wrong and the right password, a
+   reload while locked, a crash of the shell (labwc keeps the screen black, the next shell locks again), hyprlock for
+   the other presets. Left for a real login: PAM's `login` stack itself, the relock after a crash on Wayfire and
+   Hyprland, more than one screen. If the lock ever hangs: on a TTY (Ctrl+Alt+F3) `pkill -x qs`; the session starts
+   the shell again a second later and it locks once more with a fresh field.
    Firefox is no longer themed (PRESETS D33): a session start takes out what the former option left once (`revish-helper
    apply firefox-remove`); its stylesheets are in `.work/removed-firefox`.
 3. **More than one screen.** `tests/multimonitor.py` (private headless Hyprland) puts a second output at a fractional

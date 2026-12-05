@@ -80,6 +80,7 @@
     "config.glow": 0.3,
     "config.terminalPalette": "shell",
     "config.decrypt": true,
+    "config.lockScan": true,
     "config.decryptSpeed": 18
   }
 }

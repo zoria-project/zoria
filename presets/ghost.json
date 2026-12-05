@@ -77,6 +77,7 @@
     "config.presetWallpaper": "ghost-neon-quiet.png",
     "config.cornerCut": 10,
     "config.decrypt": true,
+    "config.lockScan": true,
     "config.decryptSpeed": 18
   }
 }
