@@ -42,6 +42,7 @@ def session(preset, extra=None, renderer="pixman", env_extra=None, outputs=1):
                     REVISH_BASE_CONFIG_HOME=str(work / "config"), REVISH_BASE_STATE_HOME=str(work / "state"),
                     REVISH_COMPOSITOR="labwc", REVISH_LABWC_CONFIG=str(work / "config/labwc"), XDG_CURRENT_DESKTOP="labwc",
                     QT_QPA_PLATFORM="wayland", TZ="UTC")
+        wl.scrub(base)
         base.update(env_extra or {})
         bus = subprocess.Popen(["dbus-daemon", "--config-file", str(ROOT / "tests/dbus-quiet.conf"), "--nofork", "--print-address"], stdout=subprocess.PIPE, text=True)
         procs.append(bus)

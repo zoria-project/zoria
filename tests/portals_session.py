@@ -153,6 +153,7 @@ def main(desktop="labwc"):
                 "XDG_RUNTIME_DIR": run, "WAYLAND_DISPLAY": str(Path(env["XDG_RUNTIME_DIR"], env["WAYLAND_DISPLAY"])),
                 "GSETTINGS_BACKEND": "memory", "GDK_BACKEND": "wayland", "NO_AT_BRIDGE": "1"}
         penv.pop("SSH_AUTH_SOCK", None)
+        lsession.wl.scrub(penv)                                           # never the real keyring's control socket
         import json
         try:
             screen = tuple(json.loads(subprocess.run(["qs", "-p", str(ROOT), "ipc", "call", "action", "inspect"], env=env,
