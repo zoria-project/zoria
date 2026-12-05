@@ -382,6 +382,8 @@ Singleton {
         { group: "LOOK", target: "config", key: "cornerCut", type: "int", min: 0, max: 24, label: "cut corners on square panels (0 = none)", introducedBy: "GHOST" },
         { group: "COLORS", target: "config", key: "edgeLight", type: "color", label: "light along each panel's top edge (transparent: none)", introducedBy: "SLAB WORKSPACE" },
         { group: "BAR", target: "config", key: "barRule", type: "bool", label: "status line in the accent colour along the bar", introducedBy: "STANDARD" },
+        { group: "BAR", target: "config", key: "launcherDot", type: "bool", label: "the launcher button as a red dot", introducedBy: "ATTACHE" },
+        { group: "LOOK", target: "config", key: "slabRule", type: "color", label: "the rule under a slab (transparent: the accent colour)", introducedBy: "ATTACHE" },
         { group: "BAR", target: "config", key: "ribs", type: "bool", label: "ribbed grille in the middle of the bar", introducedBy: "PORCELAIN" },
         { group: "AMBIENCE", target: "config", key: "glitch", type: "bool", label: "arrival glitch (a 120 ms chromatic offset on notices)", introducedBy: "NEON NOIR" },
         { group: "LOOK", target: "config", key: "bevelDepth", type: "int", min: 1, max: 4, label: "bevel depth (px)", introducedBy: "SLAB WORKSPACE" },
@@ -521,9 +523,19 @@ Singleton {
         for (let i = 0; i < presetFiles.count; i++) {
             const f = presetFiles.objectAt(i)
             if (!f) continue
-            try { out.push(JSON.parse(f.text())) } catch (e) { console.warn("presets/" + f.modelData + ".json: " + e) }
+            try { const p = JSON.parse(f.text()); if (root.offeredHere(p)) out.push(p) } catch (e) { console.warn("presets/" + f.modelData + ".json: " + e) }
         }
         return out
+    }
+    // A preset may be for one kind of machine only (ATTACHE, ROADMAP 31: `"onlyOn": "dmi:<word>"`): it exists only where the
+    // machine says it is one, in what the firmware calls its family or version (read without root); elsewhere it is not in
+    // the gallery, the welcome or TUNER at all. REVISH_DMI stands in for the firmware (tests, and a look at it elsewhere).
+    FileView { id: dmiFamily; path: "/sys/class/dmi/id/product_family"; blockLoading: true; printErrors: false }
+    FileView { id: dmiVersion; path: "/sys/class/dmi/id/product_version"; blockLoading: true; printErrors: false }
+    readonly property string machine: (Quickshell.env("REVISH_DMI") || (dmiFamily.text() + " " + dmiVersion.text())).toLowerCase()
+    function offeredHere(p) {
+        const only = String((p && p.onlyOn) || "")
+        return !only.startsWith("dmi:") || machine.indexOf(only.slice(4).toLowerCase()) >= 0
     }
     // GHOST (formerly MAXIMALIST) is the shell's own look; the colour packs take a colour another preset does not set from it
     readonly property var maximalist: (builtinPresets.find(p => p.name === "GHOST") || { values: {} }).values

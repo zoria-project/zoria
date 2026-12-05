@@ -398,6 +398,15 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     backronym, offered as choices), never the maker's or the laptop's. **Offered only on those laptops** (the user's
     call): the gallery, the welcome and TUNER show it only when the machine says it is one (DMI:
     `/sys/class/dmi/id/product_version` or `product_family`, read without root); elsewhere it does not exist.
+    Done 2026-12-05, a family of its own named **ATTACHE** (A Tough, Terse, All-black Case for Honest Engineering;
+    the user's pick), after a sketch the user asked to be "more polished while staying bricky": square slabs with a
+    one-pixel bevel and a neutral rule, a taskbar flush with the screen's edge with words on its buttons, the
+    launcher button a red dot (`Config.launcherDot`), blue only for the action that Enter would take
+    (`presets/attache.json`). Its two sub-presets, the user's names: **BENTO** (titanium grey, the amber charging
+    light) and **MEMO** (office putty, the light one, the green power light). Scenes by the fork: an office after
+    hours, a train table at dusk, a cubicle by day. `"onlyOn": "dmi:thinkpad"` in the three files;
+    `services/Settings.qml` offeredHere() reads the firmware's family and version, REVISH_DMI stands in for it.
+    `tests/test_families.py`. Seen only in test sessions with that variable: this machine is not one of them.
 
 ## Very late (the user's list, 2026-12-05)
 

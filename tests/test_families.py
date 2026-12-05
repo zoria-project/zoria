@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-HEADS = ["STANDARD", "VESPER", "PORCELAIN", "SKY GLASS", "PROGMAN", "GHOST", "SLAB WORKSPACE"]
+HEADS = ["STANDARD", "VESPER", "PORCELAIN", "SKY GLASS", "PROGMAN", "GHOST", "SLAB WORKSPACE", "ATTACHE"]   # ATTACHE: the last, for one kind of laptop (ROADMAP 31)
 VARIANTS = {"STANDARD": ["GRAPHITE FLOW", "MIDNIGHT"], "PORCELAIN": ["POLAR LIGHT"], "SKY GLASS": ["AURORA GLASS"],
             "PROGMAN": ["DRAWERS", "VGA BLUE", "MAINFRAME GREEN"], "GHOST": ["NET DIVE", "CHROME CITY", "NEON NOIR", "BLACKOUT", "TERMINAL"],
             "SLAB WORKSPACE": ["BLACK/RED", "RIO"]}
@@ -16,7 +16,8 @@ VARIANTS = {"STANDARD": ["GRAPHITE FLOW", "MIDNIGHT"], "PORCELAIN": ["POLAR LIGH
 # the sub-presets offered again (PRESETS D39, the user's call: new ones, loosely after the old, two at most for each preset)
 OFFERED = {"WARDEN": "STANDARD", "CARBON": "STANDARD", "LANTERN": "VESPER", "ASHEN": "VESPER", "LICHEN": "PORCELAIN",
            "RAKU": "PORCELAIN", "STARGLASS": "SKY GLASS", "LAGOON": "SKY GLASS", "ARCHIVE": "PROGMAN", "DRAFTING": "PROGMAN",
-           "ABYSSAL": "GHOST", "TUNGSTEN": "GHOST", "OXIDE": "SLAB WORKSPACE", "BRASS": "SLAB WORKSPACE"}
+           "ABYSSAL": "GHOST", "TUNGSTEN": "GHOST", "OXIDE": "SLAB WORKSPACE", "BRASS": "SLAB WORKSPACE",
+           "BENTO": "ATTACHE", "MEMO": "ATTACHE"}
 
 
 def contrast(a, b):
@@ -35,6 +36,30 @@ def presets():
 
 def variants():
     return [json.loads(p.read_text()) for p in sorted((ROOT / "presets/variants").glob("*.json"))]
+
+
+class OnlyOnItsMachine(unittest.TestCase):
+    """ROADMAP 31: ATTACHE is offered only where the firmware says the machine is one of those laptops."""
+
+    def test_attache_is_a_family_of_its_own_for_one_kind_of_machine(self):
+        p = json.loads((ROOT / "presets/attache.json").read_text())
+        self.assertEqual((p["name"], p.get("variantOf"), p["onlyOn"]), ("ATTACHE", None, "dmi:thinkpad"))
+        self.assertEqual(json.loads((ROOT / "presets/index.json").read_text())[-3:], ["attache", "bento", "memo"])    # the very last, and its two
+        v = p["values"]
+        self.assertEqual((v["theme.radius"], v["config.surfaceStyle"]), (0, "slab"))                    # square bricks, a fine bevel
+        self.assertEqual((v["theme.critical"], v["theme.amber"]), ("#d6261e", "#d6261e"))               # the one red
+        self.assertGreaterEqual(contrast(v["theme.fg"], v["theme.bg"]), 7)
+        self.assertGreaterEqual(contrast(v["theme.accent"], v["theme.onAccent"]), 4.5)                   # the blue key, its white letters
+        text = json.dumps(p).lower()
+        for word in ("thinkpad", "lenovo", "ibm", "trackpoint"):                                          # never the maker's or the laptop's name
+            self.assertNotIn(word, text.replace('"onlyon": "dmi:thinkpad"', "").replace("ibm plex mono", ""), word)
+
+    def test_the_shell_offers_it_only_there(self):
+        s = (ROOT / "services/Settings.qml").read_text()
+        self.assertIn("if (root.offeredHere(p)) out.push(p)", s)
+        self.assertIn('return !only.startsWith("dmi:") || machine.indexOf(only.slice(4).toLowerCase()) >= 0', s)
+        self.assertIn("/sys/class/dmi/id/product_family", s)
+        self.assertIn('Quickshell.env("REVISH_DMI")', s)
 
 
 class Families(unittest.TestCase):

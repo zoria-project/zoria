@@ -56,8 +56,8 @@ Rectangle {
     Rectangle {
         visible: Config.surfaceStyle === "slab"
         anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
-        height: 3
-        color: Theme.accent
+        height: Config.slabRule.a > 0 ? 1 : 3
+        color: Config.slabRule.a > 0 ? Config.slabRule : Theme.accent
     }
 
     // Soft shadow (PORCELAIN, AURORA GLASS, POLAR LIGHT): a blurred shadow under the box, or a coloured glow when the preset's

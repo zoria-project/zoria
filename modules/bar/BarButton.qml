@@ -5,6 +5,7 @@ import qs.config
 Rectangle {
     id: root
     property string glyph: ""
+    property bool dot: false                 // a round dot in the critical red in place of the glyph (ATTACHE's launcher)
     property string text: ""
     property bool active: false
     property int badge: 0
@@ -38,8 +39,15 @@ Rectangle {
         id: content
         anchors.centerIn: parent
         spacing: 6
+        Rectangle {
+            visible: root.dot
+            width: 12; height: 12; radius: 6
+            anchors.verticalCenter: parent.verticalCenter
+            color: Theme.critical
+            border.width: 1; border.color: Qt.darker(Theme.critical, 1.5)
+        }
         Text {
-            visible: root.glyph !== ""
+            visible: root.glyph !== "" && !root.dot
             text: root.glyph
             color: root.tonal ? (root.prominent || root.active ? Theme.accent : Theme.barInk) : root.hot ? Theme.onAccent : Theme.barInk
             font.family: Theme.font

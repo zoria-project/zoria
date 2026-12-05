@@ -240,6 +240,7 @@ PanelWindow {
             BarButton {
                 visible: Config.barHas("launcher") && !bar.hasOrb
                 glyph: Theme.gApps
+                dot: Config.launcherDot
                 text: Config.launcherLabel
                 orb: bar.integrated && Config.surfaceStyle === "glass" && Config.aeroStartOrb
                 prominent: true

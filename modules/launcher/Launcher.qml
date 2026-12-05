@@ -805,7 +805,7 @@ PanelWindow {
                     Layout.preferredWidth: root.fullscreenMode ? 210 : Theme.tonal ? 168 : 148
                     Layout.fillHeight: true
                     color: Theme.tonal ? Theme.alpha(Theme.fg, 0.04) : Theme.bgAlt
-                    radius: Theme.tonal ? 16 : root.fullscreenMode ? Theme.radius : 6
+                    radius: Theme.tonal ? 16 : root.fullscreenMode ? Theme.radius : Math.min(6, Theme.radius)      // a square look stays square
                     border.width: Theme.tonal ? 0 : 1
                     border.color: Theme.lineDim
 
@@ -844,7 +844,7 @@ PanelWindow {
                                 required property var modelData
                                 width: ListView.view.width
                                 height: root.fullscreenMode ? 34 : Theme.tonal ? 32 : 29
-                                radius: Theme.tonal ? height / 2 : 5
+                                radius: Theme.tonal ? height / 2 : Math.min(5, Theme.radius)
                                 readonly property bool chosen: root.plasmaCategory === modelData.label
                                 color: Theme.tonal ? (chosen ? Theme.accentSoft : plasmaCatMouse.containsMouse ? Theme.hoverLayer : "transparent")
                                     : chosen ? Theme.accent
