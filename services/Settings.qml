@@ -263,6 +263,11 @@ Singleton {
         { group: "NOX", target: "config", key: "noxModelDirs", type: "string", label: "more folders with models (a:b)", noPreset: true },
         { group: "NOX", target: "config", key: "noxServerArgs", type: "string", label: "llama-server options when NOX starts a model", noPreset: true },
         { group: "NOX", target: "config", key: "noxAutoStart", type: "bool", label: "start the last model when no server answers", noPreset: true },
+        { group: "NOX", target: "config", key: "noxInLauncher", type: "bool", label: "in the launcher: ? asks NOX", noPreset: true },
+        { group: "NOX", target: "config", key: "noxInFiles", type: "bool", label: "on a right click: Send to NOX (desktop, launcher, file manager)", noPreset: true },
+        { group: "NOX", target: "config", key: "noxInStrata", type: "bool", label: "in STRATA: a summary of the day", noPreset: true },
+        { group: "NOX", target: "config", key: "noxInSonar", type: "bool", label: "in SONAR and the scanner: what a program is doing", noPreset: true },
+        { group: "NOX", target: "config", key: "noxInSysadmin", type: "bool", label: "in SYSADMIN: ASK NOX about a view", noPreset: true },
         { group: "NOX", target: "config", key: "noxModelFile", type: "string", label: "the model last started here", noPreset: true, editorOnly: true },
 
         // ------------------------------------------------------------------ STRATA, the day journal (services/Journal.qml)

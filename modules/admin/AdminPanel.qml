@@ -340,6 +340,12 @@ PanelWindow {
                         quiet: embeddedTerminal.terminalFocused
                         onClicked: root.toggleInputMode()
                     }
+                    Btn {
+                        visible: Nox.offered("sysadmin") && !Admin.customView
+                        label: "ASK NOX"; rounded: true; quiet: true
+                        onClicked: Nox.aboutView(Admin.pane.label || Admin.cat.label || "view",
+                                                 Admin.textView ? Admin.text : Admin.filtered.slice(0, 200).map(r => r.cells.join("  |  ")).join("\n"))
+                    }
                     Btn { label: "REFRESH  ^R"; rounded: true; quiet: true; onClicked: Admin.reload(false) }
                     Btn { label: "CLOSE  ESC"; rounded: true; quiet: true; onClicked: root.closeWithEscape() }
                 }

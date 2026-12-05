@@ -102,6 +102,75 @@ Singleton {
         onLoaded: { try { root.external = JSON.parse(text()).external === true } catch (e) {} }
     }
 
+    // ------------------------------------------------------------------ where else it is offered (ROADMAP 25)
+    // Each place has its own switch in Settings → NOX. Off, the place shows nothing of NOX and what it would have sent
+    // is refused here as well (a menu entry left open, a script, a key): nothing reaches a model from there.
+    readonly property var places: ({ launcher: "noxInLauncher", files: "noxInFiles", strata: "noxInStrata", sonar: "noxInSonar", sysadmin: "noxInSysadmin" })
+    function offered(place) { return engineThere && Config[places[place]] === true }
+    function refused(place) {
+        if (Config[places[place]] === true) return false
+        console.info("nox: " + place + " is switched off in the settings; nothing was sent")
+        return true
+    }
+    // the launcher's "?": a question or a task handed over on purpose
+    function ask(text) {
+        if (refused("launcher") || String(text || "").trim() === "") return false
+        Panels.setOpen("nox", true)
+        send(text)
+        return true
+    }
+    // STRATA: the day as the journal kept it (the applications in front, what played, the notes saved) and your own entry
+    function summariseDay(day) {
+        if (refused("strata")) return false
+        const d = String(day || Journal.today)
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return false
+        attachPath(Journal.stateDir + "/" + d + ".json", false)
+        attachPath(Journal.entryDir + "/" + d + ".md", false)
+        send("These are my day journal's record of " + d + " (times are seconds since midnight) and what I wrote about that day. "
+             + "Summarise the day in a few lines: what I worked on and for how long, when the breaks were, anything that stands out. No advice unless I ask.")
+        return true
+    }
+    // SONAR and the scanner: what a program is doing, from what the system says of it (read here, never by the model)
+    function aboutProgram(pid, name, extra) {
+        if (refused("sonar") || (!(pid > 0) && String(name || "") === "")) return false
+        about.pid = pid > 0 ? pid : 0; about.name = String(name || pid); about.extra = String(extra || "")
+        // a window whose process is not known yet is found by its program's name (the newest one of that name)
+        about.command = ["sh", "-c", 'p=$1; [ "$p" -gt 0 ] 2>/dev/null || p=$(pgrep -n -x -- "$2" || pgrep -n -f -- "$2"); [ -n "$p" ] || { echo "no such process: $2"; exit 0; }; echo "## process"; ps -o pid,ppid,user,etime,pcpu,pmem,rss,nlwp,args -p "$p" 2>&1; '
+            + 'echo; echo "## its children"; ps -o pid,pcpu,pmem,args --ppid "$p" 2>/dev/null | head -20; '
+            + 'echo; echo "## sockets"; ss -tunpH 2>/dev/null | grep -F "pid=$p," | head -40; '
+            + 'echo; echo "## open files (count)"; ls "/proc/$p/fd" 2>/dev/null | wc -l', "sh", String(about.pid), about.name]
+        about.running = true
+        return true
+    }
+    Process {
+        id: about
+        property int pid: 0
+        property string name: ""
+        property string extra: ""
+        stdout: StdioCollector {
+            onStreamFinished: {
+                root.attachText("program " + about.name, (about.extra !== "" ? about.extra + "\n\n" : "") + text)
+                root.send("This is what the system says about the program " + about.name + " . What is it doing, and does anything look unusual? Be brief.")
+            }
+        }
+    }
+    // SYSADMIN: what a view shows now (a table's rows or a text), with a question about it
+    function aboutView(title, body) {
+        if (refused("sysadmin") || String(body || "").trim() === "") return false
+        attachText("sysadmin: " + title, String(body).slice(0, 24000))
+        send("This is what SYSADMIN's \"" + title + "\" view shows now. What stands out, and is there anything I should look at or fix? Be brief; suggest commands, do not run them unless I ask.")
+        return true
+    }
+    function aboutWindow() {                       // the focused window's program (a key: nox:window)
+        const w = Windows.nativeWindows.find(x => x.activated)
+        return aboutProgramOf(w)
+    }
+    function aboutProgramOf(w) {
+        if (!w) return false
+        const hit = Scan.windows ? Scan.windows.find(x => x.id === w || x.title === w.title) : null
+        return aboutProgram(hit && hit.pid > 0 ? hit.pid : 0, w.appId || w.title, "window: " + (w.appId || "?") + " — " + (w.title || ""))
+    }
+
     // ------------------------------------------------------------------ what it is for, what it may do (ROADMAP 25)
     property string mode: Config.noxMode
     property var policy: ({ write: Config.noxWrite, exec: Config.noxExec, outside: Config.noxOutside })      // as the engine holds it

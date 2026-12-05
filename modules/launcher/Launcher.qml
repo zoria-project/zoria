@@ -180,6 +180,7 @@ PanelWindow {
 
     readonly property bool clipMode: query.startsWith(";")
     readonly property bool paletteMode: query.startsWith(">")
+    readonly property bool noxMode: query.startsWith("?") && Nox.offered("launcher")      // a question or a task for NOX, on purpose
     readonly property bool locketMode: query.startsWith("*")      // LOCKET's passwords: Enter copies one, Shift+Enter the login
     onLocketModeChanged: if (locketMode) Locket.refreshSoon()
     onClipModeChanged: if (clipMode) Clipboard.refresh()
@@ -344,6 +345,10 @@ PanelWindow {
             return Clipboard.items
                 .filter(i => f === "" || i.text.toLowerCase().indexOf(f) >= 0)
                 .map(i => ({ kind: "clip", name: i.text, id: i.id }))
+        }
+        if (noxMode) {
+            const q = query.slice(1).trim()
+            return [{ kind: "nox", name: q === "" ? "Ask NOX: type a question or a task, then Enter" : "Ask NOX: " + q, q: q }]
         }
         if (locketMode) {
             // names, logins and sites only: the passwords themselves never come this way (services/Locket.qml)
@@ -519,7 +524,7 @@ PanelWindow {
     // a right click on a path or a clipboard entry: send it to NOX, the local agent (services/Nox.qml); a path also gets
     // the quick verbs, summarise and (a file) rename by its content
     function noxMenu(r, at) {
-        if (!r || (r.kind !== "path" && r.kind !== "clip")) return
+        if (!r || (r.kind !== "path" && r.kind !== "clip") || !Nox.offered("files")) return
         const home = Quickshell.env("HOME") || "~"
         if (r.kind === "clip") {
             Menus.open([{ label: "Send to NOX", run: () => { Ui.launcher = false; Nox.attachText("clipboard", r.name) } }], at.x, at.y, root.screen)
@@ -562,6 +567,7 @@ PanelWindow {
         else if (r.kind === "web") Panels.run("web", ["--open", r.q])
         else if (r.kind === "clip") Clipboard.copy(r.id)
         else if (r.kind === "locket") Locket.copy(r.item)
+        else if (r.kind === "nox") Nox.ask(r.q)
         else if (r.kind === "clipclear") Clipboard.clear()
         else if (r.act === "admin") Ui.toggleAdmin()
         else if (r.act === "sidebar") Ui.sidebar = true
@@ -643,6 +649,7 @@ PanelWindow {
                     elide: Text.ElideRight
                     content: root.clipMode
                         ? "CLIPBOARD // " + (Clipboard.backend === "none" ? "no backend (install cliphist or run copyq)" : Clipboard.backend + " · " + root.results.length)
+                        : root.noxMode ? "NOX // Enter hands it over; it answers in its panel"
                         : root.locketMode ? "LOCKET // " + (!Locket.service ? "no keyring answered" : root.results.length + "  ·  Enter copies the password, Shift+Enter the login")
                         : root.showJob && Jobs.current ? "JOB #" + Jobs.current.id + " // " + (Jobs.current.running ? "running" : "exit " + Jobs.current.code)
                         : root.paletteMode ? "COMMAND // " + root.results.length + (Jobs.runningCount > 0 ? "  ·  " + Jobs.runningCount + " running" : "")

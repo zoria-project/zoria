@@ -19,7 +19,13 @@ FloatingPanel {
     minHeight: 420
 
     subtitle: Config.journal ? "kept on this computer only" : "keeping nothing now (Settings → STRATA)"
+    // its window is a process of its own (services/Panels.qml, hosted): NOX is the shell's, so the shell is asked
+    function summarise() {
+        if (Panels.hostKey !== "") Quickshell.execDetached(["qs", "-p", Quickshell.shellDir, "ipc", "call", "nox", "strata", Journal.viewDate])
+        else Nox.summariseDay(Journal.viewDate)
+    }
     headerExtra: [
+        Btn { visible: Config.noxInStrata; label: "SUMMARISE"; flat: true; fontSize: 10; onClicked: root.summarise() },      // NOX, on this computer
         Btn { label: "FOLDER"; flat: true; fontSize: 10; onClicked: Quickshell.execDetached(["sh", "-c", "mkdir -p \"$1\" && xdg-open \"$1\"", "sh", Journal.entryDir]) }
     ]
 

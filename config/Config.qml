@@ -197,6 +197,13 @@ Singleton {
     property string noxModelDirs: ""           // more folders, separated by colons
     property string noxModelFile: ""           // the file last started from the panel
     property string noxServerArgs: "--jinja -c 16384"    // what llama-server gets besides the model and the port
+    // where else in the shell NOX is offered: each can be switched off on its own; off, nothing of it shows there and
+    // nothing goes to a model from there (ROADMAP 25, PRESETS D45)
+    property bool noxInLauncher: true          // "?" in the launcher asks NOX
+    property bool noxInFiles: true             // Send to NOX on a right click (desktop, launcher results, the file manager)
+    property bool noxInStrata: true            // STRATA: a summary of the day
+    property bool noxInSonar: true             // SONAR and the scanner: what a program does, and on the network
+    property bool noxInSysadmin: true          // SYSADMIN: ASK NOX about what a view shows
     property bool noxAutoStart: false          // start that file when NOX wakes and no server answers
     // STRATA, the day journal (services/Journal.qml, PRESETS D42): what it keeps, on this computer only, and where your words go
     property bool journal: true                // keep the day at all

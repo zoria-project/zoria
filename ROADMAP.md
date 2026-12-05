@@ -85,7 +85,7 @@ These exist in the code but have not been confirmed on a real session.
 In the user's order of priority. Items 20 and 21 below wait behind these.
 
 22. **P0, stability and architecture.**
-    - [ ] The bundled applications out of the shell's process: SCRIBE can crash Quickshell, and the applications drawn by
+    - [x] The bundled applications out of the shell's process: SCRIBE can crash Quickshell, and the applications drawn by
       Quickshell stay in memory and do not close. Each standalone application becomes a Qt 6 process of its own.
       Started 2026-12-05 with SCRIBE (`app.qml`, `services/Panels.qml` "hosted", `services/HostLook.qml`): the same
       panel, run by a second Quickshell as a process of its own. The shell starts it, asks it to close (it saves
@@ -98,7 +98,8 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
       software-rendered test session (a real GPU: not measured yet). Staying in the shell because they work while
       their window is closed: HOURGLASS, GRINDER, NOX, SIPHON, SONAR's watch; SETTINGS, TASKS and COMMANDS because
       they are the shell's own state. LOCKET next (its clipboard clearing has to outlive the window).
-    - [ ] Applications close properly; the shell looks after their life cycle.
+    - [x] Applications close properly; the shell looks after their life cycle (hosted: asked to finish, gone with
+      their memory; they end with their shell; a tray for the ones worth keeping).
     - [x] A faster start of Quickshell. The launcher was built before the bar and held it back: 5.3 -> 0.8 s in a
       test session. It is built in the background 1.2 s later, or at once when asked for sooner (a Meta press in that
       gap is not lost; `tests/start_time.py`).
@@ -157,7 +158,7 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
       setting, survives a reload, and BACK TO LOCAL takes it back; every request names where it goes; the
       provider's key goes from a dialog into the keyring (`scripts/nox-key.sh`) and is read from there.
       `tests/test_nox.py`, `tests/nox_local_only.py`. Not tried against a real provider.
-    - [ ] Wider integration with the system (the user's picks, 2026-12-05), always within the permissions above, and
+    - [x] Wider integration with the system (the user's picks, 2026-12-05), always within the permissions above, and
       **every AI function can be switched off** on its own (Settings → NOX, one switch each; off, nothing of it shows
       and nothing is sent to a model):
       - **Launcher:** asking a question or handing over a task on purpose, as a call to NOX (a prefix or a key, never
@@ -168,6 +169,12 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
       - **SONAR and the window scanner:** analysing what processes do and the network connections they make.
       - **STRATA:** an automatic summary of the day and analysis of the journal.
       - **The file manager's right click:** Send to NOX.
+      Done 2026-12-05, each with its switch in Settings → NOX (`services/Nox.qml` offered / refused; off, the place
+      shows nothing and what it would send is refused, a script's or a key's way in too; `tests/nox_places.py`):
+      `?` in the launcher; Send to NOX on the right clicks; SUMMARISE in STRATA (the day's record and your entry);
+      ASK NOX in SONAR's detail and the key `nox:window` (what the system says of the program: ps, its sockets);
+      ASK NOX in SYSADMIN's header (what the view shows now). Left of the list: managing services, packages and
+      the models from SYSADMIN through NOX (ROADMAP 28, COMPUTE), and STRATA's summary made by itself each day.
 26. **STRATA does not count the shell itself.** Done 2026-12-05: Quickshell's own windows (panels, settings) are no
     longer written down as an application in front (`services/Journal.qml`).
 

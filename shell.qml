@@ -308,10 +308,17 @@ ShellRoot {
         function stopModel(): void { Nox.stopModel() }
         function inject(line: string): bool { return Nox.handle(line) }
         function send(text: string): void { Nox.send(text) }
-        function attachFile(path: string): void { Nox.attachPath(path, false) }
-        function attachDir(path: string): void { Nox.attachPath(path, true) }
+        // the file manager's action and scripts/nox-send.sh come in here: refused when that place is switched off
+        function attachFile(path: string): void { if (!Nox.refused("files")) Nox.attachPath(path, false) }
+        function attachDir(path: string): void { if (!Nox.refused("files")) Nox.attachPath(path, true) }
+        function ask(text: string): bool { return Nox.ask(text) }                          // as the launcher's "?" does
+        function strata(day: string): bool { return Nox.summariseDay(day) }                // STRATA's SUMMARISE (its window is another process)
+        function aboutWindow(): bool { return Nox.aboutWindow() }
+        function aboutProgram(pid: int, name: string): bool { return Nox.aboutProgram(pid, name, "") }
+        function aboutView(): bool { return Nox.aboutView(Admin.pane.label || Admin.cat.label || "view", Admin.textView ? Admin.text : Admin.filtered.slice(0, 200).map(r => r.cells.join("  |  ")).join("\n")) }
+        function offered(place: string): bool { return Nox.offered(place) }
         function attachText(name: string, text: string): void { Nox.attachText(name, text) }
-        function verb(what: string, path: string, dir: bool): void { Nox.verb(what, path, dir) }    // summarise, rename (nox-send.sh)
+        function verb(what: string, path: string, dir: bool): void { if (!Nox.refused("files")) Nox.verb(what, path, dir) }    // summarise, rename (nox-send.sh)
         function journal(): string { return Nox.journalPath }
         function approve(id: string, answer: string): void { Nox.approve(id, answer, "") }
         function answer(id: string, text: string): void { Nox.answer(id, text) }

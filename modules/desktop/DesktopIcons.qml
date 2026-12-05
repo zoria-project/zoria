@@ -117,7 +117,7 @@ PanelWindow {
                         const sx = Config.desktopIconSide === "right" ? at.x + root.screen.width - root.width : at.x
                         const path = tile.modelData.path
                         Menus.open([{ label: "Open", run: () => Quickshell.execDetached(["xdg-open", path]) }]
-                                   .concat(path.startsWith("/") ? [{ label: "Send to NOX", run: () => Nox.attachPath(path, true) }] : []),
+                                   .concat(path.startsWith("/") && Nox.offered("files") ? [{ label: "Send to NOX", run: () => Nox.attachPath(path, true) }] : []),
                                    sx, at.y, root.screen)
                     }
                     onDoubleClicked: Quickshell.execDetached(["xdg-open", tile.modelData.path])

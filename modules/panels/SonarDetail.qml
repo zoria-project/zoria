@@ -42,6 +42,12 @@ ColumnLayout {
             onClicked: Sonar.stage(detail.h.ip, Sonar.label(detail.h), blocked)
         }
         Btn {
+            visible: !!detail.h && detail.h.pid > 0 && Nox.offered("sonar")
+            label: Theme.say("ASK NOX")
+            onClicked: Nox.aboutProgram(detail.h.pid, detail.h.prog, "talks to " + Sonar.label(detail.h) + " (" + detail.h.ip + "), " + detail.h.conns + " connection(s), "
+                                        + "in " + Sonar.rate(detail.h.rateIn) + " out " + Sonar.rate(detail.h.rateOut) + ", first seen " + Sonar.ago(detail.h.since))
+        }
+        Btn {
             visible: !!detail.h && detail.h.pid > 0
             label: Theme.say("SCAN PROCESS")
             onClicked: { Scan.wantPid = detail.h.pid; if (!Ui.scanner) Ui.toggleScanner() }
