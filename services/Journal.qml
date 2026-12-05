@@ -5,8 +5,9 @@
 // anything. Nothing leaves the machine.
 //
 // The record of a day: $XDG_STATE_HOME/revish/strata/YYYY-MM-DD.json,
-//   {"date", "apps": [{"a": app, "s": from, "e": to}], "music": [{"t": "artist — title", "s", "e"}],
-//    "notes": [{"n": name, "s": saved}]}  (times in seconds since that day's midnight)
+//   date; apps: a list of (a: the application, s: from, e: to); music: (t: "artist — title", s, e);
+//   notes: (n: the name, s: saved). Times in seconds since that day's midnight. (No curly brace above the pragma:
+//   Quickshell stops looking for it at the first one, and the file would not be a singleton.)
 // Idle time (five minutes without input, a playing video excepted) is not counted. REVISH_JOURNAL_DIR moves the entries
 // (the tests' private folder); a test session's state folder is its own already.
 pragma Singleton

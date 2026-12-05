@@ -222,7 +222,7 @@ ShellRoot {
                                     entryLoaded: Journal.entryLoaded, known: Object.keys(Journal.known).filter(k => Journal.known[k]),
                                     totals: Journal.appTotals, events: Journal.events.length, open: Panels.isOpen("strata") })
         }
-        function show(date: string): void { Journal.show(date) }
+        function showDay(day: string): void { Journal.show(day) }    // not "show": qs ipc call … show is taken by "qs ipc show"
         function setEntry(text: string): void { Journal.setEntry(text) }
         function sample(): void { Journal.sample(); Journal.save() }
         function scan(): void { Journal.scan() }
