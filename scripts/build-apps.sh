@@ -1,6 +1,6 @@
 #!/bin/sh
 # build-apps.sh — build ReviSH's own apps (tools/apps, C++ with Qt 6): bin/revish-dragnet (Qt WebEngine), bin/revish-gloam
-# (Qt Widgets and libmpv) and bin/revish-nox (the local agent, Qt Core and Network), each when its source is there. Qt 6 is ReviSH's toolkit already.
+# (Qt Widgets and libmpv) bin/revish-nox (the local agent) and bin/revish-raven (files over the network; both Qt Core and Network), each when its source is there. Qt 6 is ReviSH's toolkit already.
 #
 #   build-apps.sh [--if-stale] [--only NAME] [OUT_DIR]
 #       --if-stale   only an app whose source is newer than its program
@@ -37,3 +37,4 @@ build() {   # build NAME PKG-CONFIG-MODULES...
 build dragnet Qt6WebEngineWidgets Qt6Network
 build gloam Qt6Widgets Qt6OpenGLWidgets Qt6Network mpv libavformat libavutil
 build nox Qt6Core Qt6Network
+build raven Qt6Core Qt6Network                 # RAVEN, files over the network (ROADMAP 27)
