@@ -76,11 +76,15 @@ class Wiring(unittest.TestCase):
 
     def test_qtmultimedia_stays_optional(self):
         for path in ROOT.rglob("*.qml"):
-            if ".work" in path.parts or path.name == "SoundBank.qml":
+            if ".work" in path.parts or path.name in ("SoundBank.qml", "QuickLookVideo.qml"):     # the two loaded only on demand
                 continue
             self.assertNotIn("import QtMultimedia", path.read_text(), path)
         self.assertIn('Qt.createComponent(Qt.resolvedUrl("sound/SoundBank.qml")', self.read("services/Sounds.qml"))
         self.assertIn("qt6-multimedia: the interface sounds", self.read("packaging/arch/PKGBUILD"))
+        look = self.read("modules/quicklook/QuickLookWindow.qml")                  # the quick look's film: by name, when P is pressed
+        self.assertIn('source: "QuickLookVideo.qml"', look)
+        self.assertIn('active: root.kind === "video" && root.playing', look)
+        self.assertNotIn("QuickLookVideo {", look)
 
     def test_typing_only_in_the_shells_own_windows(self):
         for f in ["modules/launcher/Launcher.qml", "modules/launcher/EverythingMenu.qml", "modules/panels/FloatingPanel.qml",
