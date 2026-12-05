@@ -367,10 +367,29 @@ namespace appentries {
 static const char* ENTRIES[] = {"dragnet.desktop", "gloam.desktop", "revish-grinder.desktop"};
 static const char* ICONS[] = {"revish-dragnet.svg", "revish-gloam.svg", "revish-grinder.svg"};
 
-std::vector<std::string> write(const std::string& root, const std::string& appsDir, const std::string& iconsDir, mode_t mode = 0644) {
+// NOX's "Send to NOX" in Nemo's right-click menu (PRESETS D40), and NOX's icon, which that menu shows; the icon is the
+// user's own drawing (pixel art), not one of the cats on black above
+static const char* NEMO_ACTION = "revish-nox.nemo_action";
+static const char* NOX_ICON = "revish-nox.svg";
+
+std::vector<std::string> write(const std::string& root, const std::string& appsDir, const std::string& iconsDir, mode_t mode = 0644,
+                               const std::string& nemoDir = "") {
     makeDirs(appsDir);
     makeDirs(iconsDir);
     std::vector<std::string> done;
+    if (!nemoDir.empty()) {
+        makeDirs(nemoDir);
+        std::string text = readFile(g_root + "/integrations/nemo/" + NEMO_ACTION);
+        for (size_t p = 0; (p = text.find("@SHELL@", p)) != std::string::npos; p += root.size()) text.replace(p, 7, root);
+        std::string path = nemoDir + "/" + NEMO_ACTION;
+        writeText(path, text);
+        chmod(path.c_str(), mode);
+        done.push_back(path);
+        std::string icon = iconsDir + "/" + NOX_ICON;
+        writeText(icon, readFile(g_root + "/assets/app-icons/" + NOX_ICON));
+        chmod(icon.c_str(), mode);
+        done.push_back(icon);
+    }
     for (auto name : ENTRIES) {
         std::string text = readFile(g_root + "/integrations/applications/" + name);
         for (size_t p = 0; (p = text.find("@ROOT@", p)) != std::string::npos; p += root.size()) text.replace(p, 6, root);
@@ -387,17 +406,21 @@ std::vector<std::string> write(const std::string& root, const std::string& appsD
     }
     return done;
 }
-std::vector<std::string> install(const std::string& root) { return write(root, dataHome() + "/applications", dataHome() + "/icons/hicolor/scalable/apps"); }
+std::vector<std::string> install(const std::string& root) {
+    return write(root, dataHome() + "/applications", dataHome() + "/icons/hicolor/scalable/apps", 0644, dataHome() + "/nemo/actions");
+}
 std::vector<std::string> remove() {
     std::vector<std::string> gone;
     std::vector<std::string> paths;
     for (auto n : ENTRIES) paths.push_back(dataHome() + "/applications/" + n);
     for (auto n : ICONS) paths.push_back(dataHome() + "/icons/hicolor/scalable/apps/" + n);
+    paths.push_back(dataHome() + "/nemo/actions/" + NEMO_ACTION);
+    paths.push_back(dataHome() + "/icons/hicolor/scalable/apps/" + NOX_ICON);
     for (auto& p : paths) if (exists(p)) { unlink(p.c_str()); gone.push_back(p); }
     return gone;
 }
 std::vector<std::string> stage(const std::string& root, const std::string& dest) {
-    return write(root, dest + "/usr/share/applications", dest + "/usr/share/icons/hicolor/scalable/apps");
+    return write(root, dest + "/usr/share/applications", dest + "/usr/share/icons/hicolor/scalable/apps", 0644, dest + "/usr/share/nemo/actions");
 }
 int main(const std::vector<std::string>& args) {
     std::vector<std::string> done;
@@ -442,7 +465,7 @@ static void installUser(const std::string& preset, const std::vector<std::string
     row("private profile", profile::prepare("hyprland"));
     if (rootWritable()) {                                   // a package brings these in /usr/share
         appentries::install(g_root);
-        row("DRAGNET, GLOAM, GRINDER", "in the application menu (pick DRAGNET / GLOAM as defaults in TUNER, if you like)");
+        row("DRAGNET, GLOAM, GRINDER", "in the application menu (pick DRAGNET / GLOAM as defaults in TUNER, if you like); Send to NOX in Nemo");
     }
     std::string seeded = seedSettings(preset.empty() ? "standard" : preset, chosen);
     row("shell settings", !seeded.empty() ? "started on " + presets::publicName(preset.empty() ? "standard" : preset) : "kept (already there)");

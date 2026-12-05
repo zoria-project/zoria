@@ -159,7 +159,7 @@ These exist in the code but have not been confirmed on a real session.
     layout, every animation style, shadow offset, blur details), plugins built for another Hyprland can no longer stop the
     configuration (they are configured only once they loaded), and the tests write Lua and use `hyprctl eval`. The
     hyprlang file stays for 0.56. Wayfire 1.0 is expected to break the plugin ABI.
-19. **NOX, the local agent** (PRESETS D40; Native Orchestrator of eXecution). Decided 2026-12-05, not built. A ReviSH
+19. **NOX, the local agent** (PRESETS D40; Native Orchestrator of eXecution). Decided and built 2026-12-05. A ReviSH
     program of its own in C++/Qt (like GLOAM), modelled on Hermeticus but changed only here: its client for the local
     llama-server, its tools, the bwrap sandbox and the approvals, carried over to C++ (no Python). A floating panel of its
     own shows the work three ways: a **network** of the tasks (literally: what was asked, what it split into, how they
@@ -169,4 +169,11 @@ These exist in the code but have not been confirmed on a real session.
     notifications, and the actions it may ask for as ```revish``` blocks), read freely; every action waits for a click
     and goes into a journal. Things reach it from a right click on a file (desktop icons, launcher results, a file
     manager action: ask, summarise, add to its context, rename by content) and from the selection or the clipboard by a
-    key. Mascot: a black cat with a white belly; a new cat logo. Next: mockups of the panel and the logo, then the core.
+    key. Mascot: a black cat with a white belly; the logo is the user's own drawing (a black cat peering over a wizard's
+    hat) as 48 × 48 pixel art (`revish-assets app-icons`, assets/app-icons/revish-nox.*). The engine is built:
+    `bin/revish-nox` (tools/apps/nox.cpp, nox_llm.hpp, nox_tools.hpp, nox_sandbox.hpp; Hermeticus's loop, tools,
+    approvals and bwrap sandbox in C++/Qt), one JSON object a line with the panel (the protocol in nox.cpp's header),
+    tested against a stand-in llama-server (tests/test_nox.py, tests/nox_mock_server.py). The panel (its three
+    views), desktop.md, the right click (desktop icons, launcher, Nemo) and the selection key are built and pass in
+    a private labwc session (tests/nox_panel.py). Next: a journal of the actions it took, and quick verbs on a right
+    click (ask, summarise, rename by content).

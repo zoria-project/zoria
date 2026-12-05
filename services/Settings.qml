@@ -249,6 +249,17 @@ Singleton {
         { group: "UI SOUNDS", target: "config", key: "soundWorkspaces", type: "bool", label: "another workspace", noPreset: true },
         { group: "UI SOUNDS", target: "config", key: "soundShutter", type: "bool", label: "a screenshot taken", noPreset: true },
 
+        // ------------------------------------------------------------------ NOX, the local agent (services/Nox.qml)
+        { group: "NOX", target: "config", key: "noxServer", type: "string", label: "llama-server address", noPreset: true },
+        { group: "NOX", target: "config", key: "noxWorkspace", type: "string", label: "folder it works in (empty: the folder of what you send)", noPreset: true },
+        { group: "NOX", target: "config", key: "noxModel", type: "string", label: "model (empty: what the server serves)", noPreset: true },
+
+        // ------------------------------------------------------------------ STRATA, the day journal (services/Journal.qml)
+        { group: "STRATA", target: "config", key: "journal", type: "bool", label: "keep the day (on this computer only)", noPreset: true },
+        { group: "STRATA", target: "config", key: "journalApps", type: "bool", label: "which application was in front (its name, never a title)", noPreset: true },
+        { group: "STRATA", target: "config", key: "journalMusic", type: "bool", label: "what played", noPreset: true },
+        { group: "STRATA", target: "config", key: "journalDir", type: "string", label: "folder of your entries (~/…)", noPreset: true },
+
         // ------------------------------------------------------------------ colors
         { group: "COLORS", target: "theme", key: "bg", type: "color", label: "background" },
         { group: "COLORS", target: "theme", key: "bgAlt", type: "color", label: "background alt" },
@@ -292,6 +303,8 @@ Singleton {
         { group: "AMBIENCE", target: "config", key: "grainOpacity", type: "real", min: 0, max: 0.2, step: 0.005, label: "grain strength" },
         { group: "AMBIENCE", target: "config", key: "typewriter", type: "bool", label: "typewriter headers" },
         { group: "AMBIENCE", target: "config", key: "typewriterSpeed", type: "int", min: 1, max: 60, label: "typewriter ms/char" },
+        { group: "AMBIENCE", target: "config", key: "decrypt", type: "bool", label: "headers decrypt themselves (instead of typing)" },
+        { group: "AMBIENCE", target: "config", key: "decryptSpeed", type: "int", min: 5, max: 80, label: "decrypt ms/step" },
         { group: "AMBIENCE", target: "config", key: "idleFadeSeconds", type: "int", min: 0, max: 900, step: 10, label: "thermoptic fade (s, 0 = off)" },
         { group: "AMBIENCE", target: "config", key: "visualizer", type: "bool", label: "audio visualizer" },
         { group: "AMBIENCE", target: "config", key: "visualizerDesktop", type: "bool", label: "desktop visualizer HUD" },

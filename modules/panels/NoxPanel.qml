@@ -1,0 +1,271 @@
+// NoxPanel.qml — NOX, the local agent (PRESETS D40; services/Nox.qml): the conversation on the left; on the right its work
+// three ways, after the user's call: the TASKS as a network (components/NoxNetwork.qml), the FILES as a tree
+// (NoxFiles.qml), and the FLOW of tokens through the model (NoxFlow.qml). What it wants to run waits in the bar along the
+// bottom for a click: DENY, ONCE, or ALWAYS HERE. Things sent to it (a file from a right click, the selection, the
+// clipboard) wait as chips over the field until the next message carries them.
+import QtQuick
+import QtQuick.Layouts
+import Quickshell
+import qs.config
+import qs.services
+import qs.components
+
+FloatingPanel {
+    id: root
+    key: "nox"
+    defaultWidth: 1080
+    defaultHeight: 720
+    minWidth: 680
+    minHeight: 440
+
+    function short(n) { return n >= 1000 ? (n / 1000).toFixed(1) + "k" : String(n) }
+    subtitle: !Nox.engineThere ? "the engine is not built yet (scripts/build-apps.sh)"
+        : Nox.connected ? [Nox.model || "model", Nox.nCtx > 0 ? short(Nox.contextTokens) + " / " + short(Nox.nCtx) : "",
+                           Nox.workspace.replace(Quickshell.env("HOME") || "\u0000", "~")].filter(s => s !== "").join("  ·  ")
+        : "asleep — it wakes on your first message (" + Config.noxServer + ")"
+
+    headerExtra: [
+        Btn { visible: Nox.busy; label: "STOP"; flat: true; fontSize: 10; onClicked: Nox.stop() },
+        Btn { label: "NEW"; flat: true; fontSize: 10; onClicked: Nox.reset() }
+    ]
+
+    ColumnLayout {
+        anchors.fill: parent
+        spacing: 8
+
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            spacing: 10
+
+            // ------------------------------------------------------------ the conversation
+            ColumnLayout {
+                Layout.preferredWidth: Math.max(260, root.width * 0.3)
+                Layout.maximumWidth: 420
+                Layout.fillHeight: true
+                spacing: 6
+
+                ListView {
+                    id: talk
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    clip: true
+                    spacing: 8
+                    model: Nox.messages
+                    onCountChanged: positionViewAtEnd()
+                    boundsBehavior: Flickable.StopAtBounds
+                    delegate: Rectangle {
+                        id: msg
+                        required property var modelData
+                        readonly property string role: modelData.role
+                        width: talk.width
+                        implicitHeight: body.implicitHeight + (role === "user" ? 14 : 2)
+                        color: role === "user" ? Theme.bgRaised : "transparent"
+                        radius: Math.min(Theme.radius, 8)
+                        Column {
+                            id: body
+                            x: msg.role === "user" ? 8 : 0
+                            y: msg.role === "user" ? 7 : 1
+                            width: parent.width - (msg.role === "user" ? 16 : 0)
+                            spacing: 2
+                            Text {
+                                width: parent.width
+                                // its reasoning is kept short: the last lines of it
+                                text: msg.role === "reasoning" ? msg.modelData.text.split("\n").filter(l => l.trim() !== "").slice(-3).join("\n") : msg.modelData.text
+                                wrapMode: Text.Wrap
+                                textFormat: Text.PlainText
+                                color: msg.role === "error" ? Theme.critical : msg.role === "info" ? Theme.fgDim
+                                     : msg.role === "reasoning" ? Theme.fgFaint : Theme.fg
+                                font.family: Theme.font
+                                font.italic: msg.role === "reasoning"
+                                font.pixelSize: msg.role === "info" || msg.role === "reasoning" ? Theme.fontSmall : Theme.fontNormal
+                            }
+                            Text {
+                                visible: (msg.modelData.attached || []).length > 0
+                                width: parent.width
+                                text: "with " + (msg.modelData.attached || []).join(", ")
+                                color: Theme.fgFaint; font.family: Theme.font; font.pixelSize: Theme.fontSmall
+                                elide: Text.ElideRight
+                            }
+                        }
+                    }
+                    Text {
+                        visible: talk.count === 0
+                        anchors.centerIn: parent
+                        width: parent.width - 20
+                        horizontalAlignment: Text.AlignHCenter
+                        wrapMode: Text.Wrap
+                        text: "Ask NOX for something. It works in a folder of its own (or the folder of what you send it) and asks before it changes anything."
+                        color: Theme.fgFaint; font.family: Theme.font; font.pixelSize: Theme.fontSmall
+                    }
+                }
+
+                // its question, when it asks one
+                Rectangle {
+                    visible: Nox.asks.length > 0
+                    Layout.fillWidth: true
+                    implicitHeight: askCol.implicitHeight + 12
+                    color: "transparent"
+                    border.width: 1; border.color: Theme.amber
+                    radius: Math.min(Theme.radius, 8)
+                    Column {
+                        id: askCol
+                        x: 6; y: 6; width: parent.width - 12
+                        spacing: 4
+                        Text {
+                            width: parent.width; wrapMode: Text.Wrap
+                            text: Nox.asks.length ? Nox.asks[0].question : ""
+                            color: Theme.amber; font.family: Theme.font; font.pixelSize: Theme.fontNormal
+                        }
+                        Flow {
+                            width: parent.width; spacing: 4
+                            Repeater {
+                                model: Nox.asks.length ? Nox.asks[0].options : []
+                                Btn { required property var modelData; label: String(modelData); fontSize: 10; onClicked: Nox.answer(Nox.asks[0].id, String(modelData)) }
+                            }
+                        }
+                    }
+                }
+
+                // what the next message carries
+                Flow {
+                    visible: Nox.attachments.length > 0
+                    Layout.fillWidth: true
+                    spacing: 4
+                    Repeater {
+                        model: Nox.attachments
+                        Rectangle {
+                            required property var modelData
+                            implicitWidth: chip.implicitWidth + 22; implicitHeight: chip.implicitHeight + 6
+                            color: "transparent"; border.width: 1; border.color: Theme.accent
+                            radius: Math.min(Theme.radius, 4)
+                            Text {
+                                id: chip
+                                x: 6; anchors.verticalCenter: parent.verticalCenter
+                                text: (parent.modelData.path ? "" : "“") + parent.modelData.name + (parent.modelData.path ? "" : "”")
+                                color: Theme.accent; font.family: Theme.terminalFont; font.pixelSize: Theme.fontSmall
+                            }
+                            Text {
+                                anchors.right: parent.right; anchors.rightMargin: 5; anchors.verticalCenter: parent.verticalCenter
+                                text: "×"; color: Theme.fgDim; font.pixelSize: Theme.fontSmall
+                                MouseArea { anchors.fill: parent; anchors.margins: -4; cursorShape: Qt.PointingHandCursor; onClicked: Nox.detach(parent.parent.modelData.name) }
+                            }
+                        }
+                    }
+                }
+
+                Rectangle {
+                    Layout.fillWidth: true
+                    implicitHeight: Math.min(140, Math.max(36, field.implicitHeight + 14))
+                    color: Theme.bgAlt
+                    border.width: 1; border.color: field.activeFocus ? Theme.accent : Theme.line
+                    radius: Math.min(Theme.radius, 8)
+                    Flickable {
+                        anchors.fill: parent; anchors.margins: 7
+                        contentHeight: field.implicitHeight
+                        clip: true
+                        boundsBehavior: Flickable.StopAtBounds
+                        TextEdit {
+                            id: field
+                            width: parent.width
+                            wrapMode: TextEdit.Wrap
+                            color: Theme.fg
+                            selectionColor: Theme.accent
+                            selectedTextColor: Theme.onAccent
+                            font.family: Theme.font
+                            font.pixelSize: Theme.fontNormal
+                            focus: true
+                            Keys.onPressed: ev => {
+                                if ((ev.key === Qt.Key_Return || ev.key === Qt.Key_Enter) && !(ev.modifiers & Qt.ShiftModifier)) {
+                                    root.submit(); ev.accepted = true
+                                }
+                            }
+                            Text {
+                                visible: field.text === ""
+                                text: Nox.asks.length ? "Your answer…" : "Write to NOX…  (Shift+Enter: a new line)"
+                                color: Theme.fgFaint; font: field.font
+                            }
+                        }
+                    }
+                }
+            }
+
+            Rectangle { Layout.fillHeight: true; width: 1; color: Theme.lineDim }
+
+            // ------------------------------------------------------------ its work, three ways
+            ColumnLayout {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                spacing: 6
+                Txt { text: Theme.say("TASKS"); color: Theme.fgDim; font.pixelSize: Theme.fontSmall; font.bold: true }
+                NoxNetwork { Layout.fillWidth: true; Layout.fillHeight: true; Layout.preferredHeight: 3 }
+                Rectangle { Layout.fillWidth: true; height: 1; color: Theme.lineDim }
+                RowLayout {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    Layout.preferredHeight: 2
+                    spacing: 10
+                    ColumnLayout {
+                        Layout.fillWidth: true; Layout.fillHeight: true; Layout.preferredWidth: 1
+                        spacing: 4
+                        Txt { text: Theme.say("FILES"); color: Theme.fgDim; font.pixelSize: Theme.fontSmall; font.bold: true }
+                        NoxFiles { Layout.fillWidth: true; Layout.fillHeight: true }
+                    }
+                    Rectangle { Layout.fillHeight: true; width: 1; color: Theme.lineDim }
+                    ColumnLayout {
+                        Layout.fillWidth: true; Layout.fillHeight: true; Layout.preferredWidth: 1
+                        spacing: 4
+                        Txt { text: Theme.say("FLOW"); color: Theme.fgDim; font.pixelSize: Theme.fontSmall; font.bold: true }
+                        NoxFlow { Layout.fillWidth: true; Layout.fillHeight: true }
+                    }
+                }
+            }
+        }
+
+        // ---------------------------------------------------------------- what it wants to run
+        Rectangle {
+            readonly property var pending: Nox.approvals.length ? Nox.approvals[0] : null
+            visible: pending !== null
+            Layout.fillWidth: true
+            implicitHeight: 40
+            color: Theme.bgRaised
+            border.width: 1; border.color: Theme.amber
+            radius: Math.min(Theme.radius, 8)
+            RowLayout {
+                anchors.fill: parent; anchors.leftMargin: 10; anchors.rightMargin: 6
+                spacing: 8
+                Text {
+                    text: "NOX wants to"
+                    color: Theme.amber; font.family: Theme.font; font.pixelSize: Theme.fontNormal
+                }
+                Text {
+                    Layout.fillWidth: true
+                    text: Nox.describe(parent.parent.pending)
+                    color: Theme.fg; font.family: Theme.terminalFont; font.pixelSize: Theme.fontSmall
+                    elide: Text.ElideMiddle
+                }
+                Text {
+                    visible: Nox.approvals.length > 1
+                    text: "+" + (Nox.approvals.length - 1)
+                    color: Theme.fgDim; font.family: Theme.font; font.pixelSize: Theme.fontSmall
+                }
+                Btn { label: "DENY"; danger: true; fontSize: 10; onClicked: Nox.approve(parent.parent.pending.id, "deny", field.text.trim()) }
+                Btn { label: "ONCE"; fontSize: 10; onClicked: Nox.approve(parent.parent.pending.id, "once", "") }
+                Btn { label: "ALWAYS HERE"; fontSize: 10; onClicked: Nox.approve(parent.parent.pending.id, "always", "") }
+            }
+        }
+    }
+
+    // Enter: an answer to its question, or the next message
+    function submit() {
+        const t = field.text.trim()
+        if (Nox.asks.length > 0) {
+            if (t === "") return
+            Nox.answer(Nox.asks[0].id, t)
+        } else {
+            if (t === "" && Nox.attachments.length === 0) return
+            Nox.send(t)
+        }
+        field.text = ""
+    }
+}

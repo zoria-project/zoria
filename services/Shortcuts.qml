@@ -73,6 +73,8 @@ Singleton {
             { id: "media:next", label: "next track" },
             { id: "media:previous", label: "previous track" },
             { id: "grinder:toggle", label: "GRINDER play / stop" },
+            { id: "nox:selection", label: "NOX: send the selected text" },
+            { id: "nox:clipboard", label: "NOX: send what is in the clipboard" },
             { id: "rec:region", label: "record a region / stop" },
             { id: "rec:screen", label: "record the screen / stop" },
             { id: "rec:gif", label: "last recording → GIF" }
@@ -215,6 +217,7 @@ Singleton {
             else Media.toggle()
             return
         }
+        if (a.startsWith("nox:")) { Nox.attachPaste(arg === "selection" ? "selection" : "clipboard"); return }    // services/Nox.qml
         if (a.startsWith("grinder:")) { Grinder.command(arg === "toggle" ? "toggle" : arg); return }
         if (a.startsWith("theme:")) {
             if (arg === "prev") Themes.next(-1)

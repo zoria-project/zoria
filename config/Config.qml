@@ -184,6 +184,15 @@ Singleton {
     property bool soundWorkspaces: true        // another workspace
     property bool soundShutter: true           // a screenshot is taken
     property bool soundToggles: true           // a switch or a quick toggle flips
+    // NOX, the local agent (services/Nox.qml, PRESETS D40): its llama-server, the folder it works in, the model
+    property string noxServer: "http://127.0.0.1:8080"
+    property string noxWorkspace: ""           // "" = the folder of the first file sent along, else its own scratch folder
+    property string noxModel: ""               // "" = whatever the server serves
+    // STRATA, the day journal (services/Journal.qml, PRESETS D42): what it keeps, on this computer only, and where your words go
+    property bool journal: true                // keep the day at all
+    property bool journalApps: true            // which application was in front, and how long (its name only)
+    property bool journalMusic: true           // what played
+    property string journalDir: "Documents/Journal"   // relative to $HOME: one markdown file a day
     property bool wallpaperFromPreset: true     // the desktop shows the preset's picture; choosing your own turns this off
     // where your events live: .ics files or vdir folders, comma-separated (bin/revish-helper agenda; nothing is fetched)
     property string calendarSources: "~/.local/share/evolution/calendar, ~/.local/share/calendars, ~/.calendars, ~/.local/share/revish/calendar"
@@ -211,6 +220,8 @@ Singleton {
     property real grainOpacity: 0.045
     property bool typewriter: true         // panel headers type themselves out
     property int typewriterSpeed: 14       // ms per character
+    property bool decrypt: false           // panel headers decrypt themselves instead (PRESETS D41; GHOST and its sub-presets)
+    property int decryptSpeed: 18          // ms per step
     // "thermoptic camouflage": bar and dock fade out after this many seconds idle (0 = off)
     property int idleFadeSeconds: 120
     property bool reducedMotion: false              // cuts instead of fades; no jitter, pulse or drift

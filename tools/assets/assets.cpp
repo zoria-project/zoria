@@ -7,6 +7,7 @@
 //   revish-assets cursor [OUT_DIR]                   SKY GLASS's cursors, default assets/cursors/revish-sky-glass
 //   revish-assets cursor NAME [OUT_DIR]              a plain theme (porcelain, progman, ...), default assets/cursors/revish-NAME
 //   revish-assets pixel-icons [OUT_DIR]              default assets/pixel-icons
+//   revish-assets app-icons [OUT_DIR]               NOX's pixel logo, default assets/app-icons
 //   revish-assets sounds [OUT_DIR]                   the interface sounds (sounds.hpp), default assets/sounds
 //   revish-assets sound-demo FILE.wav                all of them in a row, to listen to
 //   --force                                          write every file, also those whose pixels are already the same
@@ -807,6 +808,98 @@ static int pixelIcons(const fs::path& out) {
     return 0;
 }
 
+// ===================================================================================================== app icons
+// NOX's logo (PRESETS D40): the user's own drawing (a black cat peering over a wizard's hat, its tail curled, one paw on the
+// brim, a star hanging from the hat's tip) as 48 × 48 pixel art, at the user's request. Written as the shell's pixel icons
+// are: one character a pixel. Out come an SVG of square runs (crisp at any size) and PNGs at 48 and at × 4.
+static const std::map<char, std::optional<C3>> NOX_PAL = {
+    {'.', std::nullopt}, {'C', C3{247, 234, 212}}, {'K', C3{20, 16, 22}}, {'P', C3{46, 27, 83}}, {'L', C3{106, 70, 178}},
+    {'Y', C3{245, 183, 0}}, {'W', C3{255, 255, 255}}};
+static const std::vector<std::string> NOX_LOGO = {
+    "................................................",
+    "................................................",
+    "......................................C.........",
+    "..................................CCCCCCCC......",
+    ".................CC..............CCPPPPPPCC.....",
+    "..............CCCCCCC..........CCPPPPPPPPPC.....",
+    ".............CCKKKKKCC........CCPPPPPPPPPPPC....",
+    "............CCKKKKKKKKC......CCPPPLPPPPPPPPC....",
+    "...........CCKKKCCCKKKC.....CCPLLLPPPPCCCPPC....",
+    "...........CKKKCCCCKKKC.....CPLLPPPPPC..CPPC....",
+    "...........CKKKC.CCKKKC....CCLPPPPPPCC..CCC.....",
+    "...........CCKCC.CCKKKC....CLPPPPPPPC....CC.....",
+    "............CCC.CCKKKKC...CPPPYPPPPC.....K......",
+    "..............CCKKKKKC...CCPPYYPPPPC.....YK.....",
+    "............CCCKKKKKCC...CPPYYYYPPPC.....YY.....",
+    "...........CCKKKKKCC....CCPPPYPPPPPC....YYYY....",
+    "..........CKKKKKCC.CCC..CPPPPPPCPPPC....YYYY....",
+    ".........CKKKKCC..CCKCC.CPPPPPCPPPPC.....YY.....",
+    "........CCKKKCC..CCKKKCCPPPPPCCPPPPCC....K......",
+    "......CCCKKKCC...CKKCKKCPPPPPCCCPPPPC...........",
+    ".....CCCCCKKC....KKCCCKCPPPPPPCCCCCPC...........",
+    ".....CKKKKCKCCCCKKCCCKKPPPPPPPPCCCPPCC..........",
+    ".....CKCCKKCCCCKKKKKKKKPPPPYPPPPPPPPPC..........",
+    ".....CKCCCKKKKKKKKKKKKKPPPYYYPPPPPPPPC..........",
+    ".....CKCCKKKKKKKKKKKKKKPPPPYPPPPPPPPPCC.........",
+    ".....CKCKKKKKKKKKKKKKKKPPPPPPPPPPLLLPPC.........",
+    "......CKKKKKKKKKYYKWKKPPPPPPPLLLLLPPPPC.........",
+    "......CKYYKWKKKKYYKYKCPPPPPLLPPPPPPPPPC.........",
+    "....CCKKYYKYKKCKKKKKCCCCPLPPPPPPPPPPPPCC........",
+    "..CCCCKKKKKKKCKCKKKKCCPPPPPPPPPPPPPPPPCC........",
+    "....CCKKKKKKKKKKKKKKCCPPYYYYYYYPPPPPCCCC........",
+    "...CCCCKKKKKKKKKKKKCCCCCYKKKKKYCCCCKKKKCC.......",
+    "....CCCCCCCKKKKKKKCKKYKKYKKYYYYKKKKKYKKKC.......",
+    ".....CCKCKCKKKKKKCCKKKKKYKKKKYYKKYKKKKCCCCC.....",
+    ".....CCCCCCCCCCCCCCCCCCKYYYYYYYKKKCCCCPPPPCC....",
+    ".....CCCCCCCCPPPPPPPPPPPYYYYYYYPCPPPPPPPPPPCC...",
+    "....CCCPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPCC..",
+    "...CCPPPPPPLLLLLLLLLLLLLLLLLLLLLLLLLPPPPPPPPCC..",
+    "..CCPPPLLLLPPPPPPPPPPPPPPPPPPPPPPPPLLLLLLPPPCC..",
+    "..CCPPPPPPPPPPPPPPPPPPPPYPPPPPPPPPPPPPPPPPPPC...",
+    "...CPPPPPPPPPPYYPPPPPPPYYYYPPPPPYYPPPPPPPPCC....",
+    "....CCPPPPPPPPPYPPPPPPPYYYPPPPPPYYPPPPPPCCC.....",
+    ".....CCCPPPPPPPPPPPPPPPPYPPPPPPPPPPPPPCCC.......",
+    ".......CCCCCPPPPPPPPPPPPPPPPPPPPPCCCCC..........",
+    "............CCCCCCCCCCCCCCCCCCCCCC..............",
+    "...................CCCCCCC......................",
+    "................................................",
+    "................................................"};
+
+static std::string hex(const C3& c) {
+    char b[8];
+    snprintf(b, sizeof b, "#%02x%02x%02x", c[0], c[1], c[2]);
+    return b;
+}
+static int appIcons(const fs::path& out) {
+    makeDirs(out);
+    const int n = int(NOX_LOGO.size());
+    std::string svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"" + std::to_string(n) + "\" height=\"" + std::to_string(n) +
+        "\" viewBox=\"0 0 " + std::to_string(n) + " " + std::to_string(n) + "\" shape-rendering=\"crispEdges\">\n"
+        "  <!-- NOX: the user's drawing as pixel art (revish-assets app-icons; tools/assets/assets.cpp). -->\n";
+    for (int y = 0; y < n; y++)
+        for (int x = 0; x < n;) {
+            const char c = NOX_LOGO[y][x];
+            int run = 1;
+            while (x + run < n && NOX_LOGO[y][x + run] == c) run++;
+            if (auto col = NOX_PAL.at(c))
+                svg += "  <rect x=\"" + std::to_string(x) + "\" y=\"" + std::to_string(y) + "\" width=\"" + std::to_string(run) +
+                       "\" height=\"1\" fill=\"" + hex(*col) + "\"/>\n";
+            x += run;
+        }
+    svg += "</svg>\n";
+    saveBytes(svg, out / "revish-nox.svg");
+    for (int scale : {1, 4}) {
+        Image img = make(RGBA, n * scale, n * scale);
+        for (int y = 0; y < n; y++)
+            for (int x = 0; x < n; x++)
+                if (auto col = NOX_PAL.at(NOX_LOGO[y][x]))
+                    for (int dy = 0; dy < scale; dy++)
+                        for (int dx = 0; dx < scale; dx++) point(img, x * scale + dx, y * scale + dy, rgba(*col));
+        save(img, out / ("revish-nox-" + std::to_string(n * scale) + ".png"));
+    }
+    return 0;
+}
+
 // ===================================================================================================== sounds
 static bool sameBytes(const fs::path& path, const std::string& bytes) {
     std::ifstream in(path, std::ios::binary);
@@ -837,7 +930,7 @@ int main(int argc, char** argv) {
     }
     fs::path root = fs::weakly_canonical(fs::path(argv[0])).parent_path().parent_path();   // bin/revish-assets in a checkout
     if (args.empty()) {
-        fprintf(stderr, "usage: revish-assets wallpapers [OUT_DIR] [NAME ...] | cursor [NAME] [OUT_DIR] | pixel-icons [OUT_DIR] | sounds [OUT_DIR] | sound-demo FILE  [--force|--check]\n");
+        fprintf(stderr, "usage: revish-assets wallpapers [OUT_DIR] [NAME ...] | cursor [NAME] [OUT_DIR] | pixel-icons [OUT_DIR] | app-icons [OUT_DIR] | sounds [OUT_DIR] | sound-demo FILE  [--force|--check]\n");
         return 2;
     }
     std::string cmd = args[0];
@@ -862,6 +955,7 @@ static int run(const std::string& cmd, std::vector<std::string> args, const fs::
         return 0;
     }
     if (cmd == "pixel-icons") return pixelIcons(args.empty() ? root / "assets/pixel-icons" : fs::path(args[0]));
+    if (cmd == "app-icons") return appIcons(args.empty() ? root / "assets/app-icons" : fs::path(args[0]));
     if (cmd == "sounds") return soundFiles(args.empty() ? root / "assets/sounds" : fs::path(args[0]));
     if (cmd == "sound-demo" && args.size() == 1) { std::ofstream(args[0], std::ios::binary | std::ios::trunc) << sounds::wav(sounds::demo()); return 0; }
     fprintf(stderr, "revish-assets: unknown command %s\n", cmd.c_str());

@@ -509,6 +509,14 @@ PanelWindow {
         }
     }
 
+    // a right click on a path or a clipboard entry: send it to NOX, the local agent (services/Nox.qml)
+    function noxMenu(r, at) {
+        if (!r || (r.kind !== "path" && r.kind !== "clip")) return
+        const home = Quickshell.env("HOME") || "~"
+        const send = r.kind === "path" ? () => { Ui.launcher = false; Nox.attachPath(String(r.path).replace(/^~(?=\/|$)/, home), false) }
+                                       : () => { Ui.launcher = false; Nox.attachText("clipboard", r.name) }
+        Menus.open([{ label: "Send to NOX", run: send }], at.x, at.y, root.screen)
+    }
     function accept(i) {
         const r = results[i]
         if (!r) return
@@ -1367,7 +1375,11 @@ PanelWindow {
                         id: rowMouse
                         anchors.fill: parent
                         hoverEnabled: true
-                        onClicked: root.accept(rowItem.index)
+                        acceptedButtons: Qt.LeftButton | Qt.RightButton
+                        onClicked: ev => {
+                            if (ev.button === Qt.RightButton) { root.noxMenu(rowItem.modelData, rowMouse.mapToItem(null, ev.x, ev.y)); return }
+                            root.accept(rowItem.index)
+                        }
                     }
                 }
             }

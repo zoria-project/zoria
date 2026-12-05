@@ -19,6 +19,8 @@ Singleton {
         { key: "timer", label: "HOURGLASS", alias: "timer",     desc: "stopwatch, countdowns, pomodoro" },
         { key: "notes", label: "SCRIBE",    alias: "notes",     desc: "markdown scratchpad" },
         { key: "beat",  label: "GRINDER",   alias: "grinder",   desc: "beat machine and song sketcher: sections, step grid, live loop" },
+        { key: "strata", label: "STRATA",   alias: "journal",   desc: "the day journal: the hours you worked, what played, your own words for the day" },
+        { key: "nox",   label: "NOX",       alias: "agent",     desc: "the local agent: its tasks, the files it touches and the flow of its work" },
         { key: "net",   label: "SONAR",     alias: "netmon",    desc: "who your programs talk to, what can be reached, the firewall, live traffic" },
         { key: "dl",    label: "SIPHON",    alias: "downloads", desc: "yt-dlp / aria2 / curl queue" },
         { key: "sched", label: "ALMANAC",   alias: "sched",     desc: "systemd timers and cron" },

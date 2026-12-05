@@ -1,7 +1,7 @@
 {
   "name": "GHOST",
   "group": "Retrofuture",
-  "about": "a vector deck · black HUD with white ink and hairlines · cut-corner frames · a wireframe floor to the horizon · central command palette · ASCII meters · CRT and typewriter · red only for what is critical",
+  "about": "a vector deck · black HUD with white ink and hairlines · cut-corner frames · a wireframe floor to the horizon · central command palette · ASCII meters · CRT, and headers that decrypt themselves · red only for what is critical",
   "values": {
     "theme.bg": "#050505",
     "theme.bgAlt": "#0c0c0c",
@@ -75,6 +75,8 @@
     "config.workspaceGap": 3,
     "theme.bracketInk": "#ffffff",
     "config.presetWallpaper": "wireframe-horizon.png",
-    "config.cornerCut": 10
+    "config.cornerCut": 10,
+    "config.decrypt": true,
+    "config.decryptSpeed": 18
   }
 }

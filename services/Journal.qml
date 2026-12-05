@@ -1,0 +1,209 @@
+// Journal.qml — STRATA, the day journal (PRESETS D42; Stacked Timeline of Recorded Activity, Through the Ages). It keeps,
+// on this computer only, what the user chose to have kept: which application was in front and for how long (its name,
+// never a window's title) and what was playing; the calendar's events and the notes saved come from Agenda and Notes as
+// the day is shown. Your own words for a day are a plain markdown file, ~/Documents/Journal/YYYY-MM-DD.md, editable with
+// anything. Nothing leaves the machine.
+//
+// The record of a day: $XDG_STATE_HOME/revish/strata/YYYY-MM-DD.json,
+//   {"date", "apps": [{"a": app, "s": from, "e": to}], "music": [{"t": "artist — title", "s", "e"}],
+//    "notes": [{"n": name, "s": saved}]}  (times in seconds since that day's midnight)
+// Idle time (five minutes without input, a playing video excepted) is not counted. REVISH_JOURNAL_DIR moves the entries
+// (the tests' private folder); a test session's state folder is its own already.
+pragma Singleton
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import Quickshell.Wayland
+import qs.config
+
+Singleton {
+    id: root
+
+    readonly property string home: Quickshell.env("HOME") || ""
+    readonly property string stateDir: (Quickshell.env("XDG_STATE_HOME") || home + "/.local/state") + "/revish/strata"
+    readonly property string entryDir: Quickshell.env("REVISH_JOURNAL_DIR") || (home + "/" + Config.journalDir)
+    function dateKey(d) { return Qt.formatDate(d, "yyyy-MM-dd") }
+    function dateOf(key) { const p = String(key).split("-").map(Number); return new Date(p[0], p[1] - 1, p[2]) }
+    function secs(d) { return d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds() }
+    function q(s) { return "'" + String(s).replace(/'/g, "'\\''") + "'" }
+
+    // ------------------------------------------------------------------ today, as it is kept
+    property string today: dateKey(new Date())
+    property var record: ({ date: today, apps: [], music: [], notes: [] })
+    property bool recordLoaded: false
+    property bool dirty: false
+    readonly property int sampleMs: 30000
+    readonly property int gap: sampleMs / 1000 * 2 + 5             // a span goes on across this much silence, not more
+
+    IdleMonitor { id: idleMon; enabled: Config.journal; timeout: 300; respectInhibitors: true }
+
+    // the application in front, by name only
+    function activeApp() {
+        const id = Windows.activeId
+        if (!id) return ""
+        return String(typeof id === "object" ? (id.appId || "") : (Windows.classes[id] || "")).toLowerCase()
+    }
+    // the last span goes on while the same thing lasts; a change closes it now and opens the next
+    function touch(list, key, value, s) {
+        const l = list.slice()
+        const last = l.length ? l[l.length - 1] : null
+        if (last && last.e >= s - gap) {
+            if (last[key] === value) { l[l.length - 1] = Object.assign({}, last, { e: s }); return l }
+            l[l.length - 1] = Object.assign({}, last, { e: s })
+        }
+        const span = { s: s, e: s }
+        span[key] = value
+        l.push(span)
+        return l
+    }
+    function sample() {
+        if (!Config.journal || !recordLoaded) return
+        const now = new Date()
+        const k = dateKey(now)
+        if (k !== today) { save(); rollTo(k); return }                 // a new day: the old one is kept, today starts empty
+        const s = secs(now)
+        const r = Object.assign({}, record)
+        let changed = false
+        const app = activeApp()
+        if (Config.journalApps && !idleMon.isIdle && app !== "") { r.apps = touch(r.apps || [], "a", app, s); changed = true }
+        if (Config.journalMusic && Media.playing && Media.label !== "") { r.music = touch(r.music || [], "t", Media.label, s); changed = true }
+        if (changed) { record = r; dirty = true }
+    }
+    // notes saved today (SCRIBE): the latest time of each
+    function noteNotes() {
+        if (!Config.journal || !recordLoaded) return
+        const d0 = dateOf(today).getTime(), d1 = d0 + 86400000
+        const notes = (record.notes || []).slice()
+        let changed = false
+        for (const f of Notes.files) {
+            if (f.mtime < d0 || f.mtime >= d1) continue
+            const s = Math.floor((f.mtime - d0) / 1000)
+            const i = notes.findIndex(n => n.n === f.name)
+            if (i < 0) { notes.push({ n: f.name, s: s }); changed = true }
+            else if (notes[i].s !== s) { notes[i] = { n: f.name, s: s }; changed = true }
+        }
+        if (changed) { record = Object.assign({}, record, { notes: notes }); dirty = true }
+    }
+    function save() {
+        if (!dirty) return
+        dirty = false
+        todayFile.setText(JSON.stringify(record) + "\n")
+        if (viewDate === today) known = Object.assign({}, known, { [today]: true })
+    }
+    function rollTo(k) {
+        recordLoaded = false
+        today = k
+        record = { date: k, apps: [], music: [], notes: [] }
+    }
+
+    Timer { interval: root.sampleMs; running: Config.journal; repeat: true; triggeredOnStart: true; onTriggered: root.sample() }
+    Timer { interval: 60000; running: Config.journal; repeat: true; onTriggered: root.save() }
+    Connections { target: Windows; function onActiveIdChanged() { root.sample() } }
+    Connections { target: Media; function onLabelChanged() { root.sample() } function onPlayingChanged() { root.sample() } }
+    Connections { target: Notes; function onFilesChanged() { root.noteNotes() } }
+    Component.onDestruction: save()
+
+    FileView {
+        id: todayFile
+        path: root.stateDir + "/" + root.today + ".json"
+        printErrors: false
+        onLoaded: {
+            try {
+                const d = JSON.parse(text())
+                if (d && d.date === root.today) root.record = { date: d.date, apps: d.apps || [], music: d.music || [], notes: d.notes || [] }
+            } catch (e) {}
+            root.recordLoaded = true
+        }
+        onLoadFailed: root.recordLoaded = true
+    }
+
+    // ------------------------------------------------------------------ the day shown in the panel
+    property string viewDate: today
+    property var viewRecord: ({ date: "", apps: [], music: [], notes: [] })
+    readonly property var view: viewDate === today ? record : viewRecord
+    readonly property var events: Agenda.on(dateOf(viewDate))
+    function show(key) { viewDate = key; Agenda.refreshSoon() }
+    function step(days) { const d = dateOf(viewDate); d.setDate(d.getDate() + days); if (dateKey(d) <= today) show(dateKey(d)) }
+    FileView {
+        id: dayFile
+        path: root.viewDate !== root.today ? root.stateDir + "/" + root.viewDate + ".json" : ""
+        printErrors: false
+        onLoaded: { try { const d = JSON.parse(text()); root.viewRecord = { date: d.date, apps: d.apps || [], music: d.music || [], notes: d.notes || [] } } catch (e) { root.viewRecord = { date: root.viewDate, apps: [], music: [], notes: [] } } }
+        onLoadFailed: root.viewRecord = { date: root.viewDate, apps: [], music: [], notes: [] }
+    }
+    // the time in each application that day, most first: [{app, s}]
+    readonly property var appTotals: {
+        const t = {}
+        for (const a of (view.apps || [])) t[a.a] = (t[a.a] || 0) + Math.max(0, a.e - a.s)
+        return Object.keys(t).map(k => ({ app: k, s: t[k] })).sort((x, y) => y.s - x.s)
+    }
+    readonly property int activeSecs: appTotals.reduce((n, a) => n + a.s, 0)
+
+    // ------------------------------------------------------------------ your words for the day
+    property string entry: ""
+    property bool entryLoaded: false
+    FileView {
+        id: entryFile
+        path: root.entryDir + "/" + root.viewDate + ".md"
+        printErrors: false
+        onLoaded: { root.entry = text(); root.entryLoaded = true }
+        onLoadFailed: { root.entry = ""; root.entryLoaded = true }
+        onPathChanged: root.entryLoaded = false
+    }
+    // saved a moment after the last key, to the day it was written for (showing another day meanwhile changes nothing)
+    property string pendingEntry: ""
+    property string pendingDate: ""
+    function setEntry(t) {
+        if (pendingDate !== "" && pendingDate !== viewDate) flushEntry()
+        entry = t
+        pendingEntry = t
+        pendingDate = viewDate
+        entrySave.restart()
+    }
+    function flushEntry() {
+        entrySave.stop()
+        if (pendingDate === "") return
+        const text = pendingEntry, day = pendingDate
+        pendingDate = ""
+        entryDirMaker.then = () => {
+            writer.path = root.entryDir + "/" + day + ".md"
+            writer.setText(text)
+            root.known = Object.assign({}, root.known, { [day]: true })
+        }
+        entryDirMaker.running = true
+    }
+    Process {
+        id: entryDirMaker
+        property var then: null
+        command: ["mkdir", "-p", root.entryDir]
+        onExited: { if (then) then(); then = null }
+    }
+    Timer { id: entrySave; interval: 800; onTriggered: root.flushEntry() }
+    FileView { id: writer; printErrors: false }
+    onViewDateChanged: flushEntry()
+
+    // ------------------------------------------------------------------ the days that have something (the month's marks)
+    property var known: ({})
+    function scan() { list.running = true }
+    Process {
+        id: list
+        command: ["sh", "-c", "ls -1 " + root.q(root.stateDir) + " " + root.q(root.entryDir) + " 2>/dev/null"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const k = {}
+                for (const l of text.split("\n")) { const m = l.match(/^(\d{4}-\d{2}-\d{2})\.(json|md)$/); if (m) k[m[1]] = true }
+                k[root.today] = k[root.today] || root.record.apps.length > 0
+                root.known = k
+            }
+        }
+    }
+    Process {
+        id: mkdir
+        property var then: null
+        onExited: { if (then) then(); then = null }
+    }
+    Component.onCompleted: {
+        mkdir.command = ["mkdir", "-p", root.stateDir]
+        mkdir.running = true
+    }
+}

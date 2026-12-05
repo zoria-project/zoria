@@ -77,6 +77,8 @@
     "theme.bracketInk": "#ff6a36",
     "config.presetWallpaper": "wireframe-horizon.png",
     "config.cornerCut": 10,
-    "config.terminalPalette": "shell"
+    "config.terminalPalette": "shell",
+    "config.decrypt": true,
+    "config.decryptSpeed": 18
   }
 }

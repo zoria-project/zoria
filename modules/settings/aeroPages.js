@@ -11,7 +11,7 @@ var names = {
     SESSION: "Startup and session", TIME: "Date and Time", LANGUAGE: "Region and Language",
     ACCESSIBILITY: "Ease of Access", "DEFAULT APPS": "Default Programs", INPUT: "Keyboard and Mouse",
     BEHAVIOUR: "Desktop behavior", LOCK: "Lock screen", CAPTURE: "Screen capture",
-    PATHS: "Personal folders", GLOAM: "Media player", COMMANDS: "Commands",
+    PATHS: "Personal folders", GLOAM: "Media player", NOX: "Local agent", STRATA: "Day journal", COMMANDS: "Commands",
     PLUGINS: "Desktop extensions", SHORTCUTS: "Keyboard shortcuts",
     "UI SOUNDS": "Interface sounds"
 }
@@ -20,7 +20,7 @@ var categories = [
     ["NETWORK", "BLUETOOTH"],
     ["DISPLAYS", "SOUND", "UI SOUNDS", "INPUT", "ACCESSIBILITY", "SHORTCUTS"],
     ["PRESETS", "WALLPAPER", "COLORS", "TYPE", "LOOK", "THEMES", "AMBIENCE", "BAR", "DOCK", "WORKSPACES"],
-    ["DEFAULT APPS", "PLUGINS", "PATHS", "COMMANDS", "CAPTURE", "GLOAM"],
+    ["DEFAULT APPS", "PLUGINS", "PATHS", "COMMANDS", "CAPTURE", "GLOAM", "NOX", "STRATA"],
     ["TIME", "LANGUAGE"]
 ]
 function title(key) { return names[key] || key }

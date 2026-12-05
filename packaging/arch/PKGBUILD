@@ -40,6 +40,7 @@ optdepends=(
     'qmltermwidget: the terminal inside the admin panel'
     'qt6-webengine: the DRAGNET browser'
     'qt6-multimedia: the interface sounds (the shell is silent without it)'
+    'bubblewrap: NOX runs shell commands in a sandbox (without it, NOX has no shell)'
     'mpv: the GLOAM media gallery (libmpv plays, libavformat reads music tags)'
     'aurorae: the ReviSH window decoration in a KDE session'
     'sddm: the ReviSH login screen (SDDM theme revish)'
@@ -74,6 +75,7 @@ check() {
     [ -x bin/revish-imaging ]
     [ -x bin/revish-dragnet ]
     [ -x bin/revish-gloam ]
+    [ -x bin/revish-nox ]
     bin/revish-helper sonar zone 192.168.1.4 192.168.1.0/24 | grep -qx lan
 }
 
@@ -97,6 +99,7 @@ package() {
     install -Dm755 bin/revish-imaging "$pkgdir/usr/lib/revish/revish-imaging"   # the wallpaper's colours, the mono icon masks (Qt)
     install -Dm755 bin/revish-dragnet "$pkgdir/usr/lib/revish/revish-dragnet"   # the browser (Qt WebEngine)
     install -Dm755 bin/revish-gloam "$pkgdir/usr/lib/revish/revish-gloam"       # the media gallery (libmpv)
+    install -Dm755 bin/revish-nox "$pkgdir/usr/lib/revish/revish-nox"           # the local agent (Qt Core and Network)
     ln -s /usr/lib/revish "$share/bin"
     # ReviSH's Wayfire frames, built against this Wayfire (a newer Wayfire falls back to the stock frames until a rebuild:
     # the session start builds one as the user, scripts/build-wayfire-deco.sh --if-stale)

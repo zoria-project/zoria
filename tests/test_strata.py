@@ -1,0 +1,67 @@
+"""STRATA, the day journal (PRESETS D42; services/Journal.qml, modules/panels/StrataPanel.qml): what it keeps is what the
+user chose — the application in front (its name, never a window's title) and what played; the calendar's events and the
+notes saved are read as the day is shown; idle time is not counted. Your own words are one markdown file a day in
+~/Documents/Journal. The user's pick "A, the logbook": the hours top to bottom, the entry, the month."""
+import re
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+read = lambda p: (ROOT / p).read_text()
+
+
+class Keeping(unittest.TestCase):
+    def test_names_never_titles(self):
+        j = read("services/Journal.qml")
+        app = j.split("function activeApp() {")[1].split("\n    }")[0]
+        self.assertIn("id.appId", app)
+        self.assertNotIn("title", app)
+        self.assertNotRegex(j, r"\.title\b")                                      # no window title anywhere in what it keeps
+
+    def test_only_what_the_user_chose(self):
+        j = read("services/Journal.qml")
+        sample = j.split("function sample() {")[1].split("\n    }")[0]
+        self.assertIn("Config.journalApps && !idleMon.isIdle", sample)              # idle time is not counted
+        self.assertIn("Config.journalMusic && Media.playing", sample)
+        for not_kept in ("Screenshot", "Alerts", "Notifs", "Clipboard"):            # the user left these out
+            self.assertNotIn(not_kept, j)
+        self.assertIn("timeout: 300", j)
+
+    def test_where_it_is_kept(self):
+        j = read("services/Journal.qml")
+        self.assertIn('"/revish/strata"', j)                                        # the record: the state folder
+        self.assertIn('Quickshell.env("REVISH_JOURNAL_DIR") || (home + "/" + Config.journalDir)', j)
+        self.assertIn('root.entryDir + "/" + day + ".md"', j)                     # your words: one markdown file a day
+        self.assertIn("if (pendingDate !== \"\" && pendingDate !== viewDate) flushEntry()", j)   # never into another day
+
+    def test_spans(self):
+        j = read("services/Journal.qml")
+        touch = j.split("function touch(list, key, value, s) {")[1].split("\n    }")[0]
+        self.assertIn("last.e >= s - gap", touch)                                   # a span goes on across short silence
+        self.assertIn("Object.assign({}, last, { e: s })", touch)
+
+
+class Panel(unittest.TestCase):
+    def test_the_logbook(self):
+        panel = read("modules/panels/StrataPanel.qml")
+        for part in ("StrataDay {", "StrataMonth {", "Journal.setEntry(text)", "Journal.step(-1)"):
+            self.assertIn(part, panel)
+        day = read("components/StrataDay.qml")
+        for lane in ("Journal.view.apps", "Journal.events", "Journal.view.music", "Journal.view.notes"):
+            self.assertIn(lane, day)
+
+    def test_wiring(self):
+        shell = read("shell.qml")
+        self.assertIn('PanelLoader { wanted: Panels.isOpen("strata"); StrataPanel {} }', shell)
+        self.assertIn('target: "strata"', shell)
+        self.assertIn('key: "strata"', read("services/Panels.qml"))
+        settings, config = read("services/Settings.qml"), read("config/Config.qml")
+        for key in ("journal", "journalApps", "journalMusic", "journalDir"):
+            self.assertRegex(settings, rf'group: "STRATA", target: "config", key: "{key}".*noPreset: true')
+            self.assertRegex(config, rf"property (bool|string) {key}:")
+        self.assertIn('property string journalDir: "Documents/Journal"', config)
+        self.assertIn('"STRATA"', read("modules/settings/settingsPages.js"))
+
+
+if __name__ == "__main__":
+    unittest.main()

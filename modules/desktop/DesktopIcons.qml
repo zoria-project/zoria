@@ -106,8 +106,20 @@ PanelWindow {
                     }
                 }
                 MouseArea {
+                    id: tileMouse
                     anchors.fill: parent
-                    onClicked: root.selected = tile.index
+                    acceptedButtons: Qt.LeftButton | Qt.RightButton
+                    onClicked: ev => {
+                        root.selected = tile.index
+                        if (ev.button !== Qt.RightButton) return
+                        // the window hugs one side of the screen: the menu wants screen coordinates
+                        const at = tileMouse.mapToItem(null, ev.x, ev.y)
+                        const sx = Config.desktopIconSide === "right" ? at.x + root.screen.width - root.width : at.x
+                        const path = tile.modelData.path
+                        Menus.open([{ label: "Open", run: () => Quickshell.execDetached(["xdg-open", path]) }]
+                                   .concat(path.startsWith("/") ? [{ label: "Send to NOX", run: () => Nox.attachPath(path, true) }] : []),
+                                   sx, at.y, root.screen)
+                    }
                     onDoubleClicked: Quickshell.execDetached(["xdg-open", tile.modelData.path])
                 }
             }

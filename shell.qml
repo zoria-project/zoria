@@ -107,6 +107,8 @@ ShellRoot {
     PanelLoader { wanted: Panels.isOpen("commands"); CommandsPanel {} }
     PanelLoader { wanted: Panels.isOpen("cfg"); SettingsPanel {} }
     PanelLoader { wanted: Panels.isOpen("windows"); WindowPanel {} }
+    PanelLoader { wanted: Panels.isOpen("nox"); NoxPanel {} }                  // NOX, the local agent (services/Nox.qml)
+    PanelLoader { wanted: Panels.isOpen("strata"); StrataPanel {} }            // STRATA, the day journal (services/Journal.qml)
     readonly property var netMon: NetMon      // upload alert runs even with the panel closed
     readonly property var shortcuts: Shortcuts // user key bindings (TUNER → SHORTCUTS)
     readonly property var recorder: Rec        // screen recording lives as long as the shell
@@ -211,6 +213,41 @@ ShellRoot {
         function clear(): void { Alerts.clearInjected() }
         function acknowledge(key: string): void { Alerts.acknowledge(key) }
         function toggle(): void { Alerts.panelOpen = !Alerts.panelOpen }
+    }
+    IpcHandler {
+        // STRATA, the day journal (services/Journal.qml): the day shown and what was kept; for the tests and for scripts
+        target: "strata"
+        function state(): string {
+            return JSON.stringify({ today: Journal.today, viewDate: Journal.viewDate, view: Journal.view, entry: Journal.entry,
+                                    entryLoaded: Journal.entryLoaded, known: Object.keys(Journal.known).filter(k => Journal.known[k]),
+                                    totals: Journal.appTotals, events: Journal.events.length, open: Panels.isOpen("strata") })
+        }
+        function show(date: string): void { Journal.show(date) }
+        function setEntry(text: string): void { Journal.setEntry(text) }
+        function sample(): void { Journal.sample(); Journal.save() }
+        function scan(): void { Journal.scan() }
+        function open(): void { Panels.setOpen("strata", true) }
+    }
+    IpcHandler {
+        // NOX, the local agent (services/Nox.qml): what it shows, things to send it, and events as if from its engine (tests)
+        target: "nox"
+        function state(): string {
+            return JSON.stringify({ engine: Nox.engineThere, connected: Nox.connected, busy: Nox.busy, model: Nox.model, workspace: Nox.workspace,
+                                    error: Nox.lastError, messages: Nox.messages, tasks: Nox.tasks, tools: Nox.tools, files: Nox.files,
+                                    context: Nox.context, requests: Nox.requests.length, approvals: Nox.approvals, asks: Nox.asks,
+                                    attachments: Nox.attachments.map(a => a.name), open: Panels.isOpen("nox") })
+        }
+        function inject(line: string): bool { return Nox.handle(line) }
+        function send(text: string): void { Nox.send(text) }
+        function attachFile(path: string): void { Nox.attachPath(path, false) }
+        function attachDir(path: string): void { Nox.attachPath(path, true) }
+        function attachText(name: string, text: string): void { Nox.attachText(name, text) }
+        function approve(id: string, answer: string): void { Nox.approve(id, answer, "") }
+        function answer(id: string, text: string): void { Nox.answer(id, text) }
+        function stop(): void { Nox.stop() }
+        function reset(): void { Nox.reset() }
+        function desktop(): string { return DesktopMd.text() }
+        function open(): void { Panels.setOpen("nox", true) }
     }
     IpcHandler {
         // the interface sounds (services/Sounds.qml): whether they can play, and what played (in a test: what would have)
