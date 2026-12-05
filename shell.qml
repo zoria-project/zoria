@@ -85,7 +85,18 @@ ShellRoot {
     Screensaver {}
     WindowSwitcher { id: windowSwitcher }
     WorkspaceSwitcher { id: workspaceSwitcher }
-    Launcher { id: launcherPanel }
+    // The launcher is the heaviest thing the shell builds (every application, its icon, the menus of every preset): built
+    // at the start it held the bar back for seconds (5.3 s against 0.6 s without it, in a test session). So the bar
+    // comes first; the launcher is built in the background a moment later, or at once when it is asked for sooner.
+    LazyLoader {
+        id: launcherLoader
+        property bool wanted: false
+        activeAsync: wanted
+        Launcher {}
+        onItemChanged: if (item && Ui.launcher) { Ui.launcher = false; Qt.callLater(() => { Ui.launcher = true }) }     // it opens as if asked now
+    }
+    Timer { interval: 1200; running: Settings.loaded && !launcherLoader.wanted; onTriggered: launcherLoader.wanted = true }
+    Connections { target: Ui; function onLauncherChanged() { if (Ui.launcher && !launcherLoader.item) { launcherLoader.wanted = true; launcherLoader.active = true } } }
     PanelLoader { wanted: Ui.help; CheatSheet {} }
     PanelLoader { wanted: Ui.session; linger: 30000; SessionScreen {} }
     PanelLoader { wanted: Ui.menu; linger: 60000; EverythingMenu {} }
@@ -173,6 +184,7 @@ ShellRoot {
         }
         // what the window scanner sees and has open (tests/test_complete.py, ScannerAndWindowMenu)
         function dockShown(): bool { return Ui.dockShown }
+        function launcherState(): string { return JSON.stringify({ asked: Ui.launcher, built: !!launcherLoader.item, shown: !!launcherLoader.item && launcherLoader.item.visible }) }
         function scanState(): string { return JSON.stringify({ scanner: Ui.scanner, wanted: Scan.wanted, ready: Scan.ready, pending: Scan.pendingFocused, backend: Scan.backend, target: Scan.target, menuFor: Scan.menuFor, menuOutput: Scan.menuOutput, menuX: Scan.menuX, menuY: Scan.menuY, focusedOutput: Scan.focusedOutput, can: Scan.can, windows: Scan.windows.map(w => ({ id: w.id, app: w.app, output: w.output, x: w.x, y: w.y, w: w.w, h: w.h, pid: w.pid, cpu: w.cpu, focused: w.focused, ws: w.ws, floating: w.floating, pinned: w.pinned })), heaviest: Scan.heaviest ? Scan.heaviest.id : "" }) }
         function scanAct(key: string, id: string, arg: string): void { const w = Scan.find(id); if (w) Scan.run(key, w, arg === "" ? undefined : arg) }
         // SONAR (tests/sonar_panel.py): what the panel reads, and choosing and staging as its buttons do (never Apply)
@@ -390,8 +402,8 @@ ShellRoot {
     IpcHandler {
         target: "launcher"
         function toggle(): void { Ui.toggleLauncher() }
-        function apps(on: bool): void { launcherPanel.appsView = on }
-        function drawer(label: string): void { launcherPanel.openDrawer(label) }
+        function apps(on: bool): void { launcherLoader.active = true; launcherLoader.item.appsView = on }
+        function drawer(label: string): void { launcherLoader.active = true; launcherLoader.item.openDrawer(label) }
     }
     IpcHandler {
         target: "admin"

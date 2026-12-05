@@ -99,7 +99,9 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
       their window is closed: HOURGLASS, GRINDER, NOX, SIPHON, SONAR's watch; SETTINGS, TASKS and COMMANDS because
       they are the shell's own state. LOCKET next (its clipboard clearing has to outlive the window).
     - [ ] Applications close properly; the shell looks after their life cycle.
-    - [ ] A faster start of Quickshell.
+    - [x] A faster start of Quickshell. The launcher was built before the bar and held it back: 5.3 -> 0.8 s in a
+      test session. It is built in the background 1.2 s later, or at once when asked for sooner (a Meta press in that
+      gap is not lost; `tests/start_time.py`).
     - [ ] Regression tests, and the shell surviving a part of it failing.
     - [ ] Bugs found on the way, each with a test.
 23. **P1, basic ergonomics.**
