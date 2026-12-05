@@ -10,7 +10,7 @@ var categories = [
     { title: "Desktop", groups: ["BAR", "DOCK", "WORKSPACES", "CONTROL", "WINDOWS", "BEHAVIOUR", "LOCK"] },
     { title: "Devices", groups: ["NETWORK", "BLUETOOTH", "SOUND", "DISPLAYS", "POWER", "INPUT"] },
     { title: "System", groups: ["SHORTCUTS", "SESSION", "ALERTS", "TIME", "LANGUAGE", "ACCESSIBILITY", "DEFAULT APPS", "CAPTURE"] },
-    { title: "Apps", groups: ["PANELS", "PATHS", "GLOAM", "NOX", "STRATA", "LOCKET", "COMMANDS", "PLUGINS"] }
+    { title: "Apps", groups: ["PANELS", "PATHS", "GLOAM", "NOX", "STRATA", "LOCKET", "RAVEN", "COMMANDS", "PLUGINS"] }
 ]
 
 // Pages that show something of their own besides (or instead of) rows, so they are listed even with no rows.
@@ -139,6 +139,7 @@ var pages = {
             { title: "Search", keys: ["search_sources", "search_limit"] }
         ] },
     "PANELS": { title: "Panels", icon: 0xF0A1D, about: "Which panels the shell offers, their order, and which stay in the tray" },
+    "RAVEN": { title: "RAVEN", icon: 0xF0A79, about: "Files between your computers on one network: nothing leaves it, nothing arrives unasked" },
     "COMMANDS": { title: "Commands", icon: 0xF07B7, about: "Your own command blocks in the control centre" },
     "PLUGINS": { title: "Plugins", icon: 0xF0A66, about: "Extensions for the shell" }
 }

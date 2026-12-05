@@ -373,7 +373,8 @@ static const char* NEMO_ACTIONS[] = {"revish-nox.nemo_action", "revish-nox-summa
                                      // LOCKET's files (ROADMAP 21): lock, unlock, sign, check a signature
                                      "revish-locket-lock.nemo_action", "revish-locket-unlock.nemo_action", "revish-locket-sign.nemo_action",
                                      "revish-locket-verify.nemo_action",
-                                     "revish-quicklook.nemo_action"};                   // the quick look (ROADMAP 29)
+                                     "revish-quicklook.nemo_action",
+                                     "revish-raven.nemo_action"};                       // Send with RAVEN… (ROADMAP 27)                   // the quick look (ROADMAP 29)
 static const char* NOX_ICON = "revish-nox.svg";
 
 std::vector<std::string> write(const std::string& root, const std::string& appsDir, const std::string& iconsDir, mode_t mode = 0644,

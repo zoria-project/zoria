@@ -227,6 +227,10 @@ Singleton {
     property var panelsOff: []
     property var panelsOrder: []
     property var panelsTray: []
+    // RAVEN, files between your computers on one network (services/Raven.qml, ROADMAP 27). Off: no port is open.
+    property bool ravenOn: false
+    property string ravenName: ""              // what this computer is called to the others ("" = its host name)
+    property string ravenDir: "~/Downloads/RAVEN"   // where what arrives is put
     property bool lockScan: false           // the shell's own lock with GHOST's identity scan instead of hyprlock (PRESETS D44)
     property bool lockFollowTheme: true     // the locker uses the colours and fonts set here
     property bool lockShowMedia: true       // what is playing (title and artist)

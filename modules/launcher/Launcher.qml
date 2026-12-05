@@ -537,6 +537,7 @@ PanelWindow {
                                    { label: "Summarise with NOX", run: () => { Ui.launcher = false; Nox.verb("summarise", path, dir) } }]
         if (nox && !dir) items.push({ label: "Rename by content (NOX)", run: () => { Ui.launcher = false; Nox.verb("rename", path, false) } })
         items.unshift({ label: "Quick look", run: () => QuickLook.open(path) })
+        if (!dir) items.push({ label: "Send with RAVEN…", run: () => { Ui.launcher = false; Raven.offer([path]) } })      // to another computer on this network
         // LOCKET: lock, unlock, sign, check (services/Locket.qml)
         const locket = Locket.fileMenu(path, dir, () => { Ui.launcher = false })
         if (items.length && locket.length) items.push(null)

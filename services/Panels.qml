@@ -21,6 +21,7 @@ Singleton {
         { key: "beat",  label: "GRINDER",   alias: "grinder",   desc: "beat machine and song sketcher: sections, step grid, live loop" },
         { key: "strata", label: "STRATA",   alias: "journal",   desc: "the day journal: the hours you worked, what played, your own words for the day", hosted: true },
         { key: "locket", label: "LOCKET",   alias: "passwords", desc: "passwords from your keyring, copied and gone again; your SSH and GPG keys" },
+        { key: "raven", label: "RAVEN",     alias: "send",      desc: "files to and from your other computers on this network" },
         { key: "nox",   label: "NOX",       alias: "agent",     desc: "the local agent: its tasks, the files it touches and the flow of its work" },
         { key: "net",   label: "SONAR",     alias: "netmon",    desc: "who your programs talk to, what can be reached, the firewall, live traffic" },
         { key: "dl",    label: "SIPHON",    alias: "downloads", desc: "yt-dlp / aria2 / curl queue" },

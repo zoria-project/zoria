@@ -76,6 +76,7 @@ check() {
     [ -x bin/revish-dragnet ]
     [ -x bin/revish-gloam ]
     [ -x bin/revish-nox ]
+    [ -x bin/revish-raven ]
     bin/revish-helper sonar zone 192.168.1.4 192.168.1.0/24 | grep -qx lan
 }
 
@@ -100,6 +101,7 @@ package() {
     install -Dm755 bin/revish-dragnet "$pkgdir/usr/lib/revish/revish-dragnet"   # the browser (Qt WebEngine)
     install -Dm755 bin/revish-gloam "$pkgdir/usr/lib/revish/revish-gloam"       # the media gallery (libmpv)
     install -Dm755 bin/revish-nox "$pkgdir/usr/lib/revish/revish-nox"           # the local agent (Qt Core and Network)
+    install -Dm755 bin/revish-raven "$pkgdir/usr/lib/revish/revish-raven"       # files over the network (Qt Core and Network; openssl makes its certificate)
     ln -s /usr/lib/revish "$share/bin"
     # ReviSH's Wayfire frames, built against this Wayfire (a newer Wayfire falls back to the stock frames until a rebuild:
     # the session start builds one as the user, scripts/build-wayfire-deco.sh --if-stale)

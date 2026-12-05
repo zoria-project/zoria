@@ -349,6 +349,17 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     other side). On top of it, certainly: a cloud drive served over the LAN from the user's own machine (folders
     shared to the user's other computers and phone, nothing on anyone else's servers). Either written for ReviSH or
     a wrapper around an existing tool (a phone link like KDE Connect's protocol), decided when it is built.
+    Decided 2026-12-05 (the user): a light program of ReviSH's own, named **RAVEN** (Rapid, Autonomous, Verified
+    Exchange over Networks; PRESETS D47). The first half is built: `bin/revish-raven` (tools/apps/raven.cpp, Qt Core
+    and Network), `services/Raven.qml`, the RAVEN panel, Settings → RAVEN. Computers that run it find each other on
+    their network; a right click on a file (the launcher's results, Nemo) offers Send with RAVEN… and the panel asks
+    to which computer; on the other side the offer waits for ACCEPT or REFUSE. Every connection is TLS between
+    certificates the computers made themselves; the first time two meet both screens show the same six digits, and
+    accepting remembers the device; each file's SHA-256 is checked on arrival. What arrives goes into one folder
+    (~/Downloads/RAVEN), under a bare name, never over a file. Off by default: no port is open until it is switched
+    on. `tests/test_raven.py`, `tests/raven_session.py` (two of them on the loopback; nothing touched the network).
+    Not done: the drive of your own over the LAN (folders shared to your other computers and the phone), an icon
+    of its own (the cat with a prop), folders (files only), and a try between two real machines.
 28. **SYSADMIN → COMPUTE: AI models and servers, and starting them** (relatively important). COMPUTE already holds
     containers and virtual machines (`services/Admin.qml`, `CatContainers`, `CatVirt`); a third part of it for the
     local models and inference servers: what is installed, start and stop, what each one uses (memory, GPU), which is

@@ -122,6 +122,7 @@ ShellRoot {
     PanelLoader { wanted: Panels.isOpen("commands"); CommandsPanel {} }
     PanelLoader { wanted: Panels.isOpen("cfg"); SettingsPanel {} }
     PanelLoader { wanted: Panels.isOpen("windows"); WindowPanel {} }
+    PanelLoader { wanted: Panels.isOpen("raven"); RavenPanel {} }              // RAVEN, files over the network (services/Raven.qml)
     PanelLoader { wanted: Panels.isOpen("nox"); NoxPanel {} }                  // NOX, the local agent (services/Nox.qml)
     PanelLoader { wanted: Panels.isOpen("strata") && !Panels.hosted("strata"); StrataPanel {} }            // STRATA, the day journal (services/Journal.qml)
     PanelLoader { wanted: Panels.isOpen("locket"); LocketPanel {} }            // LOCKET, the passwords and the keys (services/Locket.qml)
@@ -447,6 +448,18 @@ ShellRoot {
         function toggle(): void { Ui.toggleLauncher() }
         function apps(on: bool): void { launcherLoader.active = true; launcherLoader.item.appsView = on }
         function drawer(label: string): void { launcherLoader.active = true; launcherLoader.item.openDrawer(label) }
+    }
+    IpcHandler {
+        target: "raven"
+        function offer(path: string): void { Raven.offer([path]) }             // "Send with RAVEN…": the panel asks to whom
+        function sendTo(peer: string): void { const p = Raven.peers.find(x => x.id === peer || x.name === peer); if (p) Raven.sendTo(p.id) }
+        function accept(id: string): void { Raven.accept(id) }
+        function refuse(id: string): void { Raven.refuse(id) }
+        function proceed(id: string): void { Raven.proceed(id) }
+        function state(): string {
+            return JSON.stringify({ on: Config.ravenOn, running: Raven.running, me: Raven.me, peers: Raven.peers, offers: Raven.offers, confirms: Raven.confirms,
+                                    transfers: Raven.transfers, pending: Raven.pending, error: Raven.lastError, dir: Raven.dir })
+        }
     }
     IpcHandler {
         target: "quicklook"
