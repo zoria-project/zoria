@@ -185,6 +185,27 @@
    ]
   ],
   [
+   "Meta+W",
+   [
+    "qs",
+    "ui:overview"
+   ]
+  ],
+  [
+   "Meta+G",
+   [
+    "qs",
+    "ui:grid"
+   ]
+  ],
+  [
+   "Meta+D",
+   [
+    "qs",
+    "ui:desktop"
+   ]
+  ],
+  [
    "Meta+I",
    [
     "qs",

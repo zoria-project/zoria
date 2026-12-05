@@ -47,6 +47,7 @@ SESSION = [
     ("scanner", ["tests/scanner.py", "hyprland"], ["Hyprland", "foot", "wtype"], 300),
     ("scanner-wayfire", ["tests/scanner.py", "wayfire"], ["wayfire", "foot"], 300),
     ("scanner-labwc", ["tests/scanner.py", "labwc"], ["labwc", "foot"], 300),
+    ("desk-keys", ["tests/desk_keys.py"], ["wayfire", "foot", "grim"], 300),
     ("wheel-pointer", ["tests/wheel_pointer.py"], ["wayfire", "foot"], 300),
     ("sonar-panel", ["tests/sonar_panel.py"], ["Hyprland"], 400),
     ("labwc-smoke", ["tests/labwc-smoke.py"], ["labwc"], 300),

@@ -94,13 +94,17 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
 23. **P1, basic ergonomics.**
     - [ ] Mouse settings: sensitivity, acceleration, scrolling.
     - [ ] The mouse feels different from KDE at the same DPI: compare what KDE sets and match it.
-    - [ ] Wayfire: Super+G and Super+W do not open the overview.
-    - [ ] Super+D does not minimise everything (show the desktop).
+    - [x] Wayfire: Super+G and Super+W do not open the overview. They were KDE's keys and bound to nothing here: now
+      Super+W is the windows side by side and Super+G the desktops as a grid (Wayfire's scale and expo; the shell's
+      window list and workspace switcher on labwc and Hyprland). `tests/desk_keys.py` presses them for real.
+    - [x] Super+D does not minimise everything (show the desktop). Bound now; a second press brings the windows back.
     - [ ] Super alone opens the main menu instead of Super+Space, if the compositor allows it.
-    - [ ] GHOST: the volume sliders in the top panel do not work (only 0 or 100).
-    - [ ] SLAB WORKSPACE: Clipboard and Panels cannot be reached from the keyboard, Commands takes the step first.
-    - [ ] A right click on Settings opens the settings, not SYSADMIN.
-    - [ ] SYSADMIN gets a button of its own with its own right-click menu.
+    - [x] GHOST: the volume sliders in the top panel do not work (only 0 or 100). Every preset's: the slider rounded a
+      fraction to a whole number (volume, microphone, brightness).
+    - [x] SLAB WORKSPACE: Clipboard and Panels cannot be reached from the keyboard, Commands takes the step first.
+      The arrows pass over those rows now; Enter or Right goes into the search.
+    - [x] A right click on Settings opens the settings, not SYSADMIN (the desktop's right-click menu).
+    - [x] SYSADMIN gets an entry of its own in that menu (System Administration…).
 24. **P2, configuration.**
     - [ ] Panels in the Apps section of the settings.
     - [ ] Panels can be moved.

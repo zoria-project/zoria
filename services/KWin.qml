@@ -14,8 +14,25 @@ Singleton {
     function refresh() { if (!stateProc.running) stateProc.running = true }
     function switchTo(n) { Quickshell.execDetached(["sh", Quickshell.shellPath("scripts/kwin.sh"), "switch", String(n)]); later.restart() }
     function shortcut(name) { Quickshell.execDetached(["sh", Quickshell.shellPath("scripts/kwin.sh"), "shortcut", name]) }
-    function overview() { if (Compositor.nativeSession) Panels.toggle("windows"); else shortcut("Overview") }
-    function showDesktop() { if (Compositor.nativeSession) { for (const w of Windows.nativeWindows) Windows.minimize(w) } else shortcut("Show Desktop") }
+    // Super+W, the windows side by side; Super+G, the desktops as a grid; Super+D, the bare desktop and back.
+    // Wayfire has all of it built in (scale, expo); labwc and Hyprland get the shell's own panels.
+    function wf(method) { Quickshell.execDetached([Quickshell.shellPath("bin/revish-helper"), "wf", method]) }
+    function overview() { if (Compositor.wayfire) wf("scale/toggle"); else if (Compositor.nativeSession) Panels.toggle("windows"); else shortcut("Overview") }
+    function grid() { if (Compositor.wayfire) wf("expo/toggle"); else if (Compositor.nativeSession) Ui.toggleWorkspaces(); else shortcut("Grid View") }
+    property var hiddenForDesktop: []      // the windows the last "show desktop" put away, to bring back on the next
+    function showDesktop() {
+        if (!Compositor.nativeSession) { shortcut("Show Desktop"); return }
+        const back = hiddenForDesktop.filter(w => Windows.native(w) && Windows.isMinimized(w))
+        if (back.length > 0 && !Windows.nativeWindows.some(w => !Windows.isMinimized(w) && shown(w))) {
+            hiddenForDesktop = []
+            for (const w of back) Windows.activate(w)
+            return
+        }
+        const up = Windows.nativeWindows.filter(w => !Windows.isMinimized(w) && shown(w))
+        hiddenForDesktop = up
+        for (const w of up) Windows.minimize(w)
+    }
+    function shown(w) { return !String(w.title || "").endsWith("\u200b") }      // not the shell's own floating panels
 
     Process {
         id: stateProc

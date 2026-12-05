@@ -87,11 +87,11 @@ Singleton {
             }
             if (!right) return []
             return [term("Open Terminal Here"), { label: "Applications…", action: "ui:launcher" }, null,
-                    { label: "Desktop Settings…", action: "ui:admin" }, { label: "Window List", run: () => Panels.toggle("windows") }]
+                    { label: "Desktop Settings…", run: () => Settings.openDomain("PRESETS") }, { label: "System Administration…", action: "ui:admin" }, { label: "Window List", run: () => Panels.toggle("windows") }]
         }
         if (kind === "desktop" && right)
             return [term("New Terminal"), { label: "Applications…", action: "ui:launcher" }, null,
-                    { label: "Settings…", action: "ui:admin" }, { label: "Reload Shell", action: "ui:reload" }]
+                    { label: "Settings…", run: () => Settings.openDomain("PRESETS") }, { label: "System Administration…", action: "ui:admin" }, { label: "Reload Shell", action: "ui:reload" }]
         return []
     }
     function desktopClick(button, px, py, scr) {

@@ -22,7 +22,7 @@ RowLayout {
     function snap(v) {
         const s = stepSize > 0 ? stepSize : 1
         const n = Math.max(from, Math.min(to, Math.round((v - from) / s) * s + from))
-        return decimal ? Number(n.toFixed(4)) : Math.round(n)
+        return decimal || percent || s < 1 ? Number(n.toFixed(4)) : Math.round(n)     // a fraction is never rounded to 0 or 1
     }
     function show(v) {
         if (percent) return String(Number((Number(v) * 100).toFixed(1)))

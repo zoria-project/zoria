@@ -62,8 +62,30 @@ class StartsWithTheShell(unittest.TestCase):
             self.assertRegex(shell, rf"readonly property var \w+: {name}\b")
 
 
-if __name__ == "__main__":
-    unittest.main()
+class UsersListP1(unittest.TestCase):
+    """ROADMAP 23: small things that were broken, each kept fixed."""
+
+    def test_a_fraction_slider_is_not_rounded_to_its_ends(self):
+        s = (ROOT / "modules/settings/SettingSlider.qml").read_text()
+        self.assertIn("decimal || percent || s < 1 ? Number(n.toFixed(4)) : Math.round(n)", s)     # volume was 0 or 100 only
+
+    def test_arrow_keys_pass_over_the_search_rows_of_the_column_browser(self):
+        b = (ROOT / "modules/launcher/ColumnBrowser.qml").read_text()
+        self.assertIn("roots[i].prefix && !byKey", b)
+        self.assertEqual(b.count(", true); return true }"), 2)                                      # Up and Down
+        self.assertIn("if (n === 0 && roots[i] && roots[i].prefix) { enter(i); return }", b)       # Enter goes in
+
+    def test_settings_in_the_desktop_menu_is_not_the_admin_panel(self):
+        m = (ROOT / "services/Menus.qml").read_text()
+        self.assertNotRegex(m, r'Settings…", action: "ui:admin"')
+        self.assertEqual(m.count('{ label: "System Administration…", action: "ui:admin" }'), 2)
+
+    def test_overview_grid_and_show_desktop_have_keys(self):
+        import json
+        keys = dict((k, a) for k, a in json.loads((ROOT / "assets/keys.json").read_text())["keys"])
+        self.assertEqual([keys["Meta+W"], keys["Meta+G"], keys["Meta+D"]], [["qs", "ui:overview"], ["qs", "ui:grid"], ["qs", "ui:desktop"]])
+        w = (ROOT / "tools/helper/adapters/wayfire.cpp").read_text()
+        self.assertIn('{"ui:overview", "scale"}, {"ui:grid", "expo"}', w)       # theirs to toggle: a command could not close them
 
 
 class ShellLockRules(unittest.TestCase):
@@ -113,3 +135,7 @@ class ShellLockRules(unittest.TestCase):
         self.assertIn('"secure":true', text)
         self.assertIn('"gaveUp":true', text)
         self.assertLess(text.index("pgrep -u"), text.index("ipc call lock now"))   # never a second hyprlock
+
+
+if __name__ == "__main__":
+    unittest.main()

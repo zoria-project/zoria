@@ -46,6 +46,8 @@ Singleton {
             { id: "ui:clipboard", label: "clipboard history" },
             { id: "ui:media", label: "media popup" },
             { id: "ui:overview", label: "window overview" },
+            { id: "ui:grid", label: "desktops as a grid" },
+            { id: "ui:desktop", label: "show the desktop, and the windows again" },
             { id: "ui:night", label: "night light" },
             { id: "ui:cinema", label: "SEANS — cinema mode" },
             { id: "ui:game", label: "GAME — game mode" },
@@ -240,6 +242,8 @@ Singleton {
         case "clipboard": if (Ui.launcher) Ui.launcher = false; else Ui.openClipboard(); break
         case "media": Ui.toggleMedia(); break
         case "overview": KWin.overview(); break
+        case "grid": KWin.grid(); break
+        case "desktop": KWin.showDesktop(); break
         case "night": Display.toggleNight(); break
         case "cinema": Cinema.toggle(); break
         case "game": Game.toggle(); break

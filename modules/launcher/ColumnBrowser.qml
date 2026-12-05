@@ -50,15 +50,19 @@ Item {
         return p.join("  ▸  ")
     }
 
-    function select(n, i) {
+    // A click on Commands, Clipboard or Panels goes into its search at once; the arrow keys only pass over the row
+    // (the search would take the keyboard, and the rows below could never be reached): Enter or Right goes in.
+    function enter(i) { launcher.inputField.text = roots[i].prefix; launcher.inputField.forceActiveFocus() }
+    function select(n, i, byKey) {
         const s = sel.slice()
         s[n] = i
         for (let k = n + 1; k < 3; ++k) s[k] = 0
         sel = s
         depth = Math.max(depth, n) === n ? n : depth
-        if (n === 0 && roots[i].prefix) { launcher.inputField.text = roots[i].prefix; launcher.inputField.forceActiveFocus() }
+        if (n === 0 && roots[i].prefix && !byKey) { launcher.inputField.text = roots[i].prefix; launcher.inputField.forceActiveFocus() }
     }
     function activate(n, i) {
+        if (n === 0 && roots[i] && roots[i].prefix) { enter(i); return }
         const e = cols[n][i]
         if (!e) return
         if (e.app) launcher.launchApp(e.app)
@@ -69,9 +73,9 @@ Item {
     // keys forwarded by the launcher's input line; true when handled
     function handle(key) {
         const n = depth
-        if (key === Qt.Key_Down) { select(n, Math.min(cols[n].length - 1, sel[n] + 1)); return true }
-        if (key === Qt.Key_Up) { select(n, Math.max(0, sel[n] - 1)); return true }
-        if (key === Qt.Key_Right) { if (n < 2 && cols[n + 1].length > 0) depth = n + 1; return true }
+        if (key === Qt.Key_Down) { select(n, Math.min(cols[n].length - 1, sel[n] + 1), true); return true }
+        if (key === Qt.Key_Up) { select(n, Math.max(0, sel[n] - 1), true); return true }
+        if (key === Qt.Key_Right) { if (n === 0 && roots[sel[0]].prefix) enter(sel[0]); else if (n < 2 && cols[n + 1].length > 0) depth = n + 1; return true }
         if (key === Qt.Key_Left) { depth = Math.max(0, n - 1); return true }
         if (key === Qt.Key_Return || key === Qt.Key_Enter) { activate(n, sel[n]); return true }
         return false

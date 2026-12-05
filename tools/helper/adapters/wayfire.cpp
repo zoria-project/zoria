@@ -23,7 +23,7 @@ static const std::map<std::string, std::string> KEYS = {{"Return", "KEY_ENTER"},
     {"XF86MonBrightnessUp", "KEY_BRIGHTNESSUP"}, {"XF86MonBrightnessDown", "KEY_BRIGHTNESSDOWN"}, {"XF86AudioPlay", "KEY_PLAYPAUSE"},
     {"XF86AudioPause", "KEY_PAUSECD"}, {"XF86AudioNext", "KEY_NEXTSONG"}, {"XF86AudioPrev", "KEY_PREVIOUSSONG"}};
 static const std::vector<std::string> PLUGINS = {"autostart", "command", "decoration", "place", "animate", "blur", "wm-actions", "vswitch", "window-rules",
-    "move", "resize", "grid", "switcher", "foreign-toplevel", "ext-toplevel", "session-lock", "idle", "ipc", "ipc-rules", "wsets", "shortcuts-inhibit", "xdg-activation"};
+    "move", "resize", "grid", "switcher", "scale", "expo", "foreign-toplevel", "ext-toplevel", "session-lock", "idle", "ipc", "ipc-rules", "wsets", "shortcuts-inhibit", "xdg-activation"};
 static const std::vector<std::string> OPTIONAL = {"winshadows", "focus-change", "workspace-names"};
 static const std::vector<std::string> BLUR_NAMESPACES = {"dock", "revish-launcher", "revish-notifications", "revish-osd", "revish-sidebar", "revish-admin"};
 static const std::vector<std::string> OWN_FRAMES = {"dragnet", "gloam"};
@@ -290,6 +290,14 @@ Result render(const js::Value& t, const js::Value& shortcuts, const std::string&
         L.push_back("[switcher]");
         for (auto& [d, act] : cycle) L.push_back(std::string(d == "next" ? "next" : "prev") + "_view = " + act);
     }
+    // Super+W and Super+G belong to scale and expo themselves: while one is up it holds the keyboard, and a key that
+    // only ran a command would never put it away again
+    static const std::map<std::string, std::string> OWN = {{"ui:overview", "scale"}, {"ui:grid", "expo"}};
+    for (auto& [id, plugin] : OWN) {
+        std::vector<std::string> acts;
+        for (auto& [k, act] : table) if (act[0].str() == "qs" && act[1].str() == id) acts.push_back(activator(k));
+        if (!acts.empty()) L.insert(L.end(), {"[" + plugin + "]", "toggle = " + joinStr(acts, " | ")});
+    }
     L.push_back("[command]");
     if (t["input.user"]["metaKey"].str() == "shell") L.insert(L.end(), {"binding_meta = <super>", "command_meta = " + keys::qsCommand("ui:launcher", root)});
     if (!cycle.empty() && row)
@@ -308,6 +316,7 @@ Result render(const js::Value& t, const js::Value& shortcuts, const std::string&
             if (act[1].str() == "move" && act[2].str() == "left") log.push_back("Meta+Shift+Arrows (move window) has no stock Wayfire action; use the grid plugin or drag");
             continue;
         }
+        if (kind == "qs" && OWN.count(act[1].str())) continue;
         std::string cmd = kind == "qs" ? keys::qsCommand(act[1].str(), root) : act[1].str();
         if (kind == "exec") cmd = keys::execCommand(cmd, root);
         bool repeat = kind == "media" && (endsWith(act[1].str(), "+") || endsWith(act[1].str(), "-"));
