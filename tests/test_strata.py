@@ -21,7 +21,9 @@ class Keeping(unittest.TestCase):
     def test_only_what_the_user_chose(self):
         j = read("services/Journal.qml")
         sample = j.split("function sample() {")[1].split("\n    }")[0]
-        self.assertIn("Config.journalApps && !idleMon.isIdle", sample)              # idle time is not counted
+        self.assertIn("Config.journalApps && !idleMon.isIdle", sample)
+        self.assertIn('return own(app) ? "" : app', j)                              # the shell itself is not counted
+        self.assertIn('app === "org.quickshell"', j)              # idle time is not counted
         self.assertIn("Config.journalMusic && Media.playing", sample)
         for not_kept in ("Screenshot", "Alerts", "Notifs", "Clipboard"):            # the user left these out
             self.assertNotIn(not_kept, j)

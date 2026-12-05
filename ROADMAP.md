@@ -80,6 +80,42 @@ These exist in the code but have not been confirmed on a real session.
    INPUT page sets none, instead of Hyprland's and Wayfire's built-in US (never in the part added to the user's own
    files); a settings file without `config.presetName` has the applied preset recognised from its values.
 
+## Next: the user's list (2026-12-05)
+
+In the user's order of priority. Items 20 and 21 below wait behind these.
+
+22. **P0, stability and architecture.**
+    - [ ] The bundled applications out of the shell's process: SCRIBE can crash Quickshell, and the applications drawn by
+      Quickshell stay in memory and do not close. Each standalone application becomes a Qt 6 process of its own.
+    - [ ] Applications close properly; the shell looks after their life cycle.
+    - [ ] A faster start of Quickshell.
+    - [ ] Regression tests, and the shell surviving a part of it failing.
+    - [ ] Bugs found on the way, each with a test.
+23. **P1, basic ergonomics.**
+    - [ ] Mouse settings: sensitivity, acceleration, scrolling.
+    - [ ] The mouse feels different from KDE at the same DPI: compare what KDE sets and match it.
+    - [ ] Wayfire: Super+G and Super+W do not open the overview.
+    - [ ] Super+D does not minimise everything (show the desktop).
+    - [ ] Super alone opens the main menu instead of Super+Space, if the compositor allows it.
+    - [ ] GHOST: the volume sliders in the top panel do not work (only 0 or 100).
+    - [ ] SLAB WORKSPACE: Clipboard and Panels cannot be reached from the keyboard, Commands takes the step first.
+    - [ ] A right click on Settings opens the settings, not SYSADMIN.
+    - [ ] SYSADMIN gets a button of its own with its own right-click menu.
+24. **P2, configuration.**
+    - [ ] Panels in the Apps section of the settings.
+    - [ ] Panels can be moved.
+    - [ ] Each panel can be switched off.
+    - [ ] The panels' arrangement is kept between sessions.
+25. **P3, NOX.**
+    - [ ] A working directory to choose.
+    - [ ] Permissions to read, write and run commands.
+    - [ ] Anything outside what is allowed asks first.
+    - [ ] A coding agent mode.
+    - [ ] A desktop agent mode (first of the two).
+    - [ ] Finding the models available by itself and starting them.
+26. **STRATA does not count the shell itself.** Done 2026-12-05: Quickshell's own windows (panels, settings) are no
+    longer written down as an application in front (`services/Journal.qml`).
+
 ## Later: parity and polish
 
 7. **Colours from the wallpaper, everywhere.** Done 2026-10-28: when the colours come from a colour pack or the wallpaper,

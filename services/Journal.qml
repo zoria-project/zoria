@@ -42,8 +42,11 @@ Singleton {
     function activeApp() {
         const id = Windows.activeId
         if (!id) return ""
-        return String(typeof id === "object" ? (id.appId || "") : (Windows.classes[id] || "")).toLowerCase()
+        const app = String(typeof id === "object" ? (id.appId || "") : (Windows.classes[id] || "")).toLowerCase()
+        return own(app) ? "" : app
     }
+    // the shell's own windows (its panels, settings, SCRIBE: all one Quickshell process) are not an application you used
+    function own(app) { return app === "quickshell" || app === "org.quickshell" || app.startsWith("org.quickshell.") }
     // the last span goes on while the same thing lasts; a change closes it now and opens the next
     function touch(list, key, value, s) {
         const l = list.slice()
