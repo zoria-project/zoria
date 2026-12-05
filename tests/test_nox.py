@@ -30,9 +30,9 @@ def bwrap_works():
 class Nox:
     """bin/revish-nox with a pipe on each side, as services/Nox.qml runs it."""
 
-    def __init__(self, url, workspace, *extra):
+    def __init__(self, url, workspace, *extra, env=None):
         self.p = subprocess.Popen([str(NOX), "--server", url, "--workspace", str(workspace), *extra], stdin=subprocess.PIPE,
-                                  stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, bufsize=1)
+                                  stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, bufsize=1, env=env)
         self.events = queue.Queue()
         self.seen = []
         threading.Thread(target=self._read, daemon=True).start()
@@ -90,10 +90,10 @@ class Engine(unittest.TestCase):
             s.stop()
         self.tmp.cleanup()
 
-    def start(self, script, *extra):
+    def start(self, script, *extra, env=None):
         server = MockLlama(script).start()
         self.servers.append(server)
-        nox = Nox(server.url, self.ws, *extra)
+        nox = Nox(server.url, self.ws, *extra, env=env)
         self.procs.append(nox)
         hello = nox.until(lambda e: e["ev"] == "hello")[-1]
         return server, nox, hello
@@ -267,6 +267,49 @@ class Engine(unittest.TestCase):
         self.assertEqual(found["servers"], [{"url": server.url, "model": "mock-model", "n_ctx": 8192}])
         self.assertEqual(sorted(f["name"] for f in found["files"]), ["big-00001-of-00002", "small-q4"])     # no projector, no later part
         self.assertIn("llama_server", found)
+
+    # ---- PRESETS D45: local models only; anything else is a deliberate override
+    def test_where_an_address_is(self):
+        def where(url):
+            return subprocess.run([str(NOX), "--where", url], capture_output=True, text=True, timeout=20).stdout.strip()
+        for url in ("http://127.0.0.1:8080", "http://localhost:8080", "http://[::1]:8080", "http://192.168.1.20:8080", "http://10.0.0.5", "http://172.16.4.4",
+                    "http://nas.local:8080", "http://box.lan", "http://[fd00::1]:80"):
+            self.assertEqual(where(url), "local", url)
+        for url, host in (("https://api.openai.com/v1", "api.openai.com"), ("http://8.8.8.8", "8.8.8.8"), ("http://172.32.0.1", "172.32.0.1"),
+                          ("http://some-host:8080", "some-host"), ("http://localhost.evil.com", "localhost.evil.com")):
+            self.assertEqual(where(url), host, url)
+
+    def test_a_server_that_is_not_local_gets_nothing(self):
+        env = dict(os.environ, REVISH_TEST="1", REVISH_NOX_TEST_AWAY="provider.example")      # the stand-in counts as elsewhere
+        server, nox, hello = self.start([{"content": "should never be said"}], env=env)
+        self.assertEqual((hello["ok"], hello["blocked"], hello["external"], hello["to"]), (False, True, False, "provider.example"))
+        evs = self.turn(nox, "hello")
+        self.assertTrue(any(e["ev"] == "error" and "local models only" in e["text"] for e in evs))
+        self.assertEqual((server.requests, server.gets), ([], []))                              # not one byte went there
+        nox.close()
+
+    def test_after_the_override_every_request_says_where_it_goes_and_the_key_is_the_keyrings(self):
+        fake = Path(self.tmp.name) / "bin"
+        fake.mkdir()
+        (fake / "secret-tool").write_text('#!/bin/sh\n[ "$*" = "lookup service revish-nox host provider.example" ] && printf "test-key-123\\n"\n')
+        (fake / "secret-tool").chmod(0o755)
+        env = dict(os.environ, REVISH_TEST="1", REVISH_NOX_TEST_AWAY="provider.example", PATH=str(fake) + ":" + os.environ["PATH"])
+        server, nox, hello = self.start([{"content": "from afar"}], "--external", env=env)
+        self.assertEqual((hello["ok"], hello["blocked"], hello["external"], hello["to"]), (True, False, True, "provider.example"))
+        evs = self.turn(nox, "hello")
+        self.assertTrue(any(e["ev"] == "info" and "leaves your computer for provider.example" in e["text"] for e in evs))
+        self.assertEqual(server.auth, ["Bearer test-key-123"])
+        self.assertNotIn("cache_prompt", server.requests[0])                # llama.cpp's own fields stay home
+        self.assertNotIn("test-key-123", json.dumps(nox.seen))              # the key is in no event
+        nox.close()
+
+    def test_a_local_server_needs_no_override_and_gets_no_key(self):
+        server, nox, hello = self.start([{"content": "hi"}])
+        self.assertEqual((hello["to"], hello["blocked"], hello["external"]), ("local", False, False))
+        evs = self.turn(nox, "hello")
+        self.assertEqual(server.auth, [""])
+        self.assertFalse(any(e["ev"] == "info" and "leaves your computer" in e["text"] for e in evs))
+        nox.close()
 
     def test_nothing_outside_the_workspace(self):
         (Path(self.tmp.name) / "secret.txt").write_text("no")

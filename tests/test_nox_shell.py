@@ -39,6 +39,29 @@ class Protocol(unittest.TestCase):
         self.assertIn('"```revish"', md)
 
 
+class LocalOnly(unittest.TestCase):
+    """PRESETS D45: the three screens carry the user's own words, whole."""
+
+    def test_the_three_screens_say_what_the_user_wrote(self):
+        panel = read("modules/panels/NoxPanel.qml")
+        for line in ("There is no cloud.", "Are you sure you want to do this?",
+                     "Cloud models do not exist in an imaginary cloud. They run on computers owned and controlled by private companies.",
+                     "By enabling external inference, you are choosing to send information from your computer to someone else's infrastructure.",
+                     "Your data leaves your machine.",
+                     "Their privacy policies, retention rules and terms of service apply. ReviSH cannot guarantee what happens to your data once it leaves your computer.",
+                     "Your machine. Your decision.",
+                     "ReviSH believes that intelligence running on your computer should serve you, not its provider.",
+                     "External inference is supported because your freedom to choose matters more than our preference for local computing.",
+                     "You are deliberately overriding NOX's default privacy policy.", "L opsec."):
+            self.assertIn('"' + line + '"', panel, line)
+
+    def test_the_override_is_three_clicks_and_no_setting(self):
+        nox = read("services/Nox.qml")
+        self.assertIn("if (step !== overrideStep || step < 1) return", nox)
+        self.assertNotIn("noxExternal", read("services/Settings.qml") + read("config/Config.qml"))
+        self.assertIn('if (external) args.push("--external")', nox)
+
+
 class Wiring(unittest.TestCase):
     def test_panel_ipc_and_settings(self):
         shell = read("shell.qml")

@@ -292,9 +292,14 @@ ShellRoot {
                                     error: Nox.lastError, messages: Nox.messages, tasks: Nox.tasks, tools: Nox.tools, files: Nox.files,
                                     context: Nox.context, requests: Nox.requests.length, approvals: Nox.approvals, asks: Nox.asks,
                                     attachments: Nox.attachments.map(a => a.name), open: Panels.isOpen("nox"),
-                                    mode: Nox.mode, policy: Nox.policy, grants: Nox.grants, servers: Nox.servers,
+                                    external: Nox.external, overrideStep: Nox.overrideStep, to: Nox.destination, blocked: Nox.blocked, mode: Nox.mode, policy: Nox.policy, grants: Nox.grants, servers: Nox.servers,
                                     models: Nox.modelFiles.map(f => f.name), llama: Nox.llamaServer !== "", starting: Nox.starting, serving: Nox.serving })
         }
+        // PRESETS D45: the override's three screens, as their buttons answer them (a step out of turn does nothing)
+        function overrideBegin(): void { Nox.beginOverride() }
+        function overrideConfirm(step: int): void { Nox.confirmOverride(step) }
+        function overrideCancel(): void { Nox.cancelOverride() }
+        function backToLocal(): void { Nox.backToLocal() }
         function mode(name: string): void { Nox.setMode(name) }
         function cycle(key: string): void { Nox.cycle(key) }                 // noxWrite, noxExec, noxOutside: ask → allow → never
         function workspace(path: string): void { Nox.setWorkspace(path) }

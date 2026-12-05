@@ -19,6 +19,8 @@ class MockLlama:
         self.script = list(script)
         self.model, self.n_ctx = model, n_ctx
         self.requests = []
+        self.auth = []          # the Authorization header of each request (a hosted provider's key; none for a local server)
+        self.gets = []          # every GET path asked for
         self.lock = threading.Lock()
 
     @property
@@ -43,6 +45,7 @@ class MockLlama:
                 self.wfile.write(body)
 
             def do_GET(self):
+                mock.gets.append(self.path)
                 if self.path == "/v1/models":
                     return self.json({"data": [{"id": mock.model, "meta": {"n_ctx": mock.n_ctx}}]})
                 if self.path == "/props":
@@ -53,6 +56,7 @@ class MockLlama:
                 body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
                 with mock.lock:
                     mock.requests.append(body)
+                    mock.auth.append(self.headers.get("Authorization", ""))
                     reply = mock.script.pop(0) if mock.script else {"content": "(the script is over)"}
                 if reply.get("status"):
                     return self.json({"error": {"code": reply["status"], "message": reply.get("message", "error")}}, reply["status"])

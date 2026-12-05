@@ -150,8 +150,13 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
       and the GGUF files on disk (`revish-nox --models`); START runs llama-server for one at the address in the
       settings, as the shell's child. `tests/test_nox.py`, `tests/nox_agent.py` (a stand-in server, never a real
       model). Not tried with a real model yet.
-    - [ ] Local models only, by design (PRESETS D45): hosted models (GPT, Claude, …) only after the user overrides
+    - [x] Local models only, by design (PRESETS D45): hosted models (GPT, Claude, …) only after the user overrides
       it through three confirmations, the user's own texts; where each request goes always shown.
+      Done 2026-12-05: the engine refuses an address that is not this machine or the user's network and sends it
+      nothing (`revish-nox --where`); the three screens in the panel, the user's words whole; the override is no
+      setting, survives a reload, and BACK TO LOCAL takes it back; every request names where it goes; the
+      provider's key goes from a dialog into the keyring (`scripts/nox-key.sh`) and is read from there.
+      `tests/test_nox.py`, `tests/nox_local_only.py`. Not tried against a real provider.
     - [ ] Wider integration with the system (the user's picks, 2026-12-05), always within the permissions above, and
       **every AI function can be switched off** on its own (Settings → NOX, one switch each; off, nothing of it shows
       and nothing is sent to a model):

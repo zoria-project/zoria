@@ -20,7 +20,8 @@ FloatingPanel {
 
     function short(n) { return n >= 1000 ? (n / 1000).toFixed(1) + "k" : String(n) }
     subtitle: !Nox.engineThere ? "the engine is not built yet (scripts/build-apps.sh)"
-        : Nox.connected ? [Nox.model || "model", Nox.nCtx > 0 ? short(Nox.contextTokens) + " / " + short(Nox.nCtx) : "",
+        : Nox.blocked ? "not a local model: nothing is sent (" + Nox.destination + ")"
+        : Nox.connected ? [Nox.destination === "local" ? "→ local" : "→ " + Nox.destination + " (leaves this computer)", Nox.model || "model", Nox.nCtx > 0 ? short(Nox.contextTokens) + " / " + short(Nox.nCtx) : "",
                            Nox.workspace.replace(Quickshell.env("HOME") || "\u0000", "~")].filter(s => s !== "").join("  ·  ")
         : "asleep — it wakes on your first message (" + Config.noxServer + ")"
 
@@ -31,6 +32,50 @@ FloatingPanel {
     ]
 
     property bool modelsOpen: false
+
+    // PRESETS D45: the three confirmations, the user's own words; each its own screen with its own button
+    readonly property var overrideScreens: [
+        { title: "There is no cloud.", button: "I understand. Continue",
+          lines: ["Are you sure you want to do this?",
+                  "Cloud models do not exist in an imaginary cloud. They run on computers owned and controlled by private companies.",
+                  "By enabling external inference, you are choosing to send information from your computer to someone else's infrastructure."] },
+        { title: "Your data leaves your machine.", button: "I accept that my data leaves this computer",
+          lines: ["Depending on which integrations you enable, NOX may transmit files, system logs, personal journal entries, prompts and other contextual information to an external provider.",
+                  "Their privacy policies, retention rules and terms of service apply. ReviSH cannot guarantee what happens to your data once it leaves your computer."] },
+        { title: "Your machine. Your decision.", button: "Override NOX's privacy policy",
+          lines: ["ReviSH believes that intelligence running on your computer should serve you, not its provider.",
+                  "External inference is supported because your freedom to choose matters more than our preference for local computing.",
+                  "You are deliberately overriding NOX's default privacy policy.",
+                  "L opsec."] }
+    ]
+    Rectangle {
+        id: overrideScreen
+        readonly property var page: Nox.overrideStep >= 1 && Nox.overrideStep <= 3 ? root.overrideScreens[Nox.overrideStep - 1] : null
+        visible: page !== null
+        anchors.fill: parent
+        z: 50
+        color: Theme.bg
+        MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; onWheel: w => w.accepted = true }     // nothing under it is reached
+        Column {
+            anchors.centerIn: parent
+            width: Math.min(parent.width - 80, 620)
+            spacing: 14
+            Txt { text: Nox.overrideStep + " / 3"; color: Theme.fgDim; font.pixelSize: Theme.fontSmall }
+            Txt { width: parent.width; wrapMode: Text.Wrap; text: overrideScreen.page ? overrideScreen.page.title : ""; font.pixelSize: Theme.fontLarge + 6; font.bold: true }
+            Repeater {
+                model: overrideScreen.page ? overrideScreen.page.lines : []
+                Txt { required property string modelData; width: parent.width; wrapMode: Text.Wrap; text: modelData }
+            }
+            Item { width: 1; height: 6 }
+            Row {
+                spacing: 10
+                Btn { label: "STAY LOCAL"; active: true; onClicked: Nox.cancelOverride() }
+                Btn { label: overrideScreen.page ? overrideScreen.page.button : ""; onClicked: Nox.confirmOverride(Nox.overrideStep) }
+            }
+            Txt { width: parent.width; wrapMode: Text.Wrap; color: Theme.fgDim; font.pixelSize: Theme.fontSmall
+                  text: "Address: " + Config.noxServer + ". Cancelling here leaves everything local." }
+        }
+    }
 
     ColumnLayout {
         anchors.fill: parent
@@ -80,6 +125,10 @@ FloatingPanel {
                 }
             }
             Rectangle { width: 1; height: 22; color: Theme.lineDim }
+            // local models only (PRESETS D45): the way out is on purpose, the way back is one click
+            Btn { visible: Nox.blocked && !Nox.external; fontSize: 10; label: "NOT LOCAL: ALLOW EXTERNAL INFERENCE…"; onClicked: Nox.beginOverride() }
+            Btn { visible: Nox.external; fontSize: 10; active: true; label: "EXTERNAL ALLOWED · BACK TO LOCAL"; onClicked: Nox.backToLocal() }
+            Btn { visible: Nox.external && Nox.destination !== "local"; fontSize: 10; flat: true; label: "PROVIDER KEY…"; onClicked: Nox.providerKey() }
             Btn {
                 fontSize: 10
                 label: Nox.starting !== "" ? "STARTING " + Nox.starting + "…" : "MODEL" + (root.modelsOpen ? " ▴" : " ▾")

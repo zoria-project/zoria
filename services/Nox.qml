@@ -60,11 +60,47 @@ Singleton {
         const ws = workspaceFor(attachments)
         if (ws !== "") args.push("--workspace", ws)
         if (Config.noxModel !== "") args.push("--model", Config.noxModel)
+        if (external) args.push("--external")
         args.push("--mode", Config.noxMode, "--write", Config.noxWrite, "--exec", Config.noxExec, "--outside", Config.noxOutside)
         proc.command = args
         proc.running = true
     }
     function stopEngine() { if (proc.running) proc.signal(15) }
+
+    // ------------------------------------------------------------------ local models only (PRESETS D45)
+    // NOX sends nothing to a model that is not on this machine or your own network. Using one that is elsewhere is an
+    // override made on purpose: three screens in a row in the panel, each with its own button, cancelled by any of them.
+    // It is no setting (nothing but those three clicks turns it on) and it is taken back with one.
+    property bool external: false              // the override is on
+    property int overrideStep: 0               // 0: no question open; 1..3: which of the three screens shows
+    property string destination: "local"       // where requests go, as the engine says: "local" or the provider's host
+    property bool blocked: false               // the address is not local and the override is off: nothing is sent
+    function beginOverride() { if (!external) overrideStep = 1 }
+    function confirmOverride(step) {
+        if (step !== overrideStep || step < 1) return                     // each screen answers only for itself, in order
+        if (step < 3) { overrideStep = step + 1; return }
+        overrideStep = 0
+        external = true
+        externalFile.setText(JSON.stringify({ external: true, since: new Date().toISOString() }) + "\n")
+        note("external inference allowed (the three confirmations) · " + Config.noxServer)
+        stopEngine()
+    }
+    function cancelOverride() { overrideStep = 0 }
+    function backToLocal() {
+        overrideStep = 0
+        if (!external) return
+        external = false
+        externalFile.setText(JSON.stringify({ external: false }) + "\n")
+        note("back to local models only")
+        stopEngine()
+    }
+    function providerKey() { if (destination !== "local") Quickshell.execDetached(["sh", Quickshell.shellPath("scripts/nox-key.sh"), destination]) }
+    FileView {
+        id: externalFile
+        path: Quickshell.statePath("nox-external.json")
+        printErrors: false
+        onLoaded: { try { root.external = JSON.parse(text()).external === true } catch (e) {} }
+    }
 
     // ------------------------------------------------------------------ what it is for, what it may do (ROADMAP 25)
     property string mode: Config.noxMode
@@ -280,6 +316,8 @@ Singleton {
             mode = e.mode || Config.noxMode
             policy = { write: e.write || Config.noxWrite, exec: e.exec || Config.noxExec, outside: e.outside || Config.noxOutside }
             grants = e.grants || []
+            destination = e.to || "local"
+            blocked = e.blocked === true
             if (e.ok === false) lastError = "no answer from " + server      // the engine runs, its server does not (an error follows)
             break
         case "state": busy = !!e.busy; break

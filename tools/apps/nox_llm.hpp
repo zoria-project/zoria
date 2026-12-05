@@ -3,12 +3,14 @@
 // llama.cpp's timings at the end (prompt read and tokens written, apart: the panel's flow shows both).
 #pragma once
 #include <QEventLoop>
+#include <QHostAddress>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QTimer>
+#include <QUrl>
 
 #include <atomic>
 #include <functional>
@@ -29,11 +31,26 @@ struct Completion {
     bool cancelled = false;
 };
 
+// Where a server is (PRESETS D45): "" when it runs on this machine or on the user's own network (loopback, the private
+// address ranges, link-local, a .local / .lan / .home.arpa name), else the host a request would leave for. Decided from
+// what the address says, never by asking the network: a name that only happens to resolve to this machine is external.
+inline QString externalHost(const QString& url) {
+    const QString host = QUrl(url).host().toLower();
+    if (host.isEmpty()) return "?";
+    if (host == "localhost" || host.endsWith(".localhost") || host.endsWith(".local") || host.endsWith(".lan") || host.endsWith(".home.arpa")) return QString();
+    QHostAddress a;
+    if (!a.setAddress(host)) return host;
+    if (a.isLoopback() || a.isLinkLocal() || a.isPrivateUse() || a.isUniqueLocalUnicast()) return QString();
+    return host;
+}
+
 struct ServerInfo { QString model = "?"; int nCtx = 0; bool ok = false; };
 
 class Llm {
 public:
     QString url;
+    QByteArray key;          // a hosted provider's key (from the Secret Service, never a file); empty for a local server
+    bool hosted = false;     // not llama.cpp on this machine: its own extensions are left out of the request
     explicit Llm(const QString& u) : url(u.endsWith('/') ? u.chopped(1) : u) {}
 
     ServerInfo info() {
@@ -57,10 +74,12 @@ public:
     Completion chat(const QJsonArray& messages, const QJsonArray& tools, const QString& model, int maxTokens,
                     const std::function<void(const QString&, const QString&)>& onDelta,
                     const std::function<void(const QString&)>& onTool, std::atomic<bool>* cancel) {
-        QJsonObject body{{"model", model}, {"messages", messages}, {"tools", tools}, {"stream", true}, {"cache_prompt", true},
-                         {"id_slot", 0}, {"max_tokens", maxTokens}, {"stream_options", QJsonObject{{"include_usage", true}}}};
+        QJsonObject body{{"model", model}, {"messages", messages}, {"tools", tools}, {"stream", true},
+                         {"max_tokens", maxTokens}, {"stream_options", QJsonObject{{"include_usage", true}}}};
+        if (!hosted) body.insert("cache_prompt", true), body.insert("id_slot", 0);
         QNetworkRequest req(QUrl(url + "/v1/chat/completions"));
         req.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
+        if (!key.isEmpty()) req.setRawHeader("Authorization", "Bearer " + key);
         req.setTransferTimeout(0);
         QNetworkReply* r = nam.post(req, QJsonDocument(body).toJson(QJsonDocument::Compact));
         Completion c;
@@ -148,6 +167,7 @@ private:
     QJsonObject get(const QString& path) {
         QNetworkRequest req(QUrl(url + path));
         req.setTransferTimeout(4000);
+        if (!key.isEmpty()) req.setRawHeader("Authorization", "Bearer " + key);
         QNetworkReply* r = nam.get(req);
         QEventLoop loop;
         QObject::connect(r, &QNetworkReply::finished, &loop, &QEventLoop::quit);

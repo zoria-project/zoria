@@ -10,6 +10,12 @@
 // and "always" on that question grants the folder for the rest of the conversation. --mode picks what it is for: general,
 // desktop (it acts on the desktop through desktop.md's actions) or code (a project: read, change, run its tests).
 //
+// It runs on local models only (PRESETS D45): a server that is not on this machine or the user's own network is refused,
+// nothing is sent to it, until the user overrode that on purpose in the panel (--external). Then every request says
+// where it goes (`request.to`), and the provider's key comes from the Secret Service (secret-tool: service revish-nox,
+// host <its host>), never from a file or the command line.
+//
+//   revish-nox --where URL                 "local", or the host a request to that address would leave for
 //   revish-nox --models [--server URL]     which llama-servers answer on this machine and which GGUF files it has, as JSON
 //
 //   revish-nox --server URL [--workspace DIR] [--model NAME] [--max-tokens N] [--max-steps N]
@@ -28,6 +34,7 @@
 
 #include <QCommandLineParser>
 #include <QDirIterator>
+#include <QProcess>
 #include <QCoreApplication>
 #include <QSocketNotifier>
 
@@ -86,6 +93,10 @@ public:
     ServerInfo si;
     QString model;
     int maxTokens = 4096, maxSteps = 40;
+    bool external = false;                                      // the user overrode "local models only" (PRESETS D45)
+    QString away;                                               // the host requests leave for; "" when the server is local
+    QString testAway;
+    bool blocked() const { return !away.isEmpty() && !external; }
     QString mode = "general";                                   // general | desktop | code
     QString polWrite = "ask", polExec = "ask", polOutside = "ask";   // ask | allow | never
     static QString level(const QString& v, const QString& now) { return v == "ask" || v == "allow" || v == "never" ? v : now; }
@@ -107,7 +118,8 @@ public:
         QJsonArray g;
         for (const auto& x : sb.grants) g.append(QJsonObject{{"path", x.dir}, {"write", x.write}});
         return {{"model", model.isEmpty() ? si.model : model}, {"n_ctx", si.nCtx}, {"workspace", sb.root()}, {"server", llm.url}, {"ok", si.ok},
-                {"mode", mode}, {"write", polWrite}, {"exec", polExec}, {"outside", polOutside}, {"grants", g}};
+                {"mode", mode}, {"write", polWrite}, {"exec", polExec}, {"outside", polOutside}, {"grants", g},
+                {"to", away.isEmpty() ? QString("local") : away}, {"external", external}, {"blocked", blocked()}};
     }
 
     Agent(const QString& server, const QString& workspace, const QString& m) : sb(workspace), llm(server), model(m) {
@@ -115,7 +127,24 @@ public:
         reset();
     }
 
+    static const char* refusal() {
+        return "this address is not on your computer or your network. NOX runs on local models only; sending anything there has to be allowed on purpose, in its panel";
+    }
     void hello() {
+        away = testAway.isEmpty() ? externalHost(llm.url) : testAway;
+        if (blocked()) {                                        // nothing is sent, not even a question about its models
+            si = ServerInfo();
+            out(helloEvent(), "hello");
+            out({{"text", QString(refusal())}}, "error");
+            return;
+        }
+        if (!away.isEmpty()) {
+            llm.hosted = true;
+            QProcess st;                                        // the key: from the Secret Service only
+            st.start("secret-tool", {"lookup", "service", "revish-nox", "host", away});
+            if (st.waitForFinished(8000) && st.exitCode() == 0) llm.key = st.readAllStandardOutput().trimmed();
+            if (llm.key.isEmpty()) out({{"text", "no key for " + away + " in the keyring (PROVIDER KEY in the panel)"}}, "info");
+        }
         si = llm.info();
         out(helloEvent(), "hello");
         if (!si.ok) out({{"text", "no llama-server answers at " + llm.url}}, "error");
@@ -198,6 +227,13 @@ private:
         cancel = false;
         busy = true;
         out({{"busy", true}}, "state");
+        if (blocked()) {
+            out({{"text", QString(refusal())}}, "error");
+            busy = false;
+            out({{"busy", false}}, "state");
+            out({}, "done");
+            return;
+        }
         if (!si.ok) si = llm.info();
         if (!systemSent) { context("system", messages.at(0).toObject().value("content").toString() + QJsonDocument(toolSchemas()).toJson()); systemSent = true; }
         const QString text = c.value("text").toString();
@@ -257,12 +293,13 @@ private:
         bool nudged = false, retried = false;
         int cut = 0;
         for (int step = 0; step < maxSteps && !cancel; step++) {
+            if (!away.isEmpty()) out({{"text", "this request leaves your computer for " + away}}, "info");     // every time
             Completion c = llm.chat(messages, toolSchemas(), model.isEmpty() ? si.model : model, maxTokens,
                 [](const QString& kind, const QString& delta) { out({{"kind", kind}, {"delta", delta}}, "text"); },
                 [](const QString&) {}, &cancel);
             if (c.t.promptN || c.t.predictedN || c.t.cacheN)
                 out({{"prompt_n", c.t.promptN}, {"cache_n", c.t.cacheN}, {"predicted_n", c.t.predictedN},
-                     {"prompt_ms", c.t.promptMs}, {"predicted_ms", c.t.predictedMs}}, "request");
+                     {"prompt_ms", c.t.promptMs}, {"predicted_ms", c.t.predictedMs}, {"to", away.isEmpty() ? QString("local") : away}}, "request");
             if (c.cancelled) {
                 const QString said = c.message.value("content").toString();
                 if (!said.trimmed().isEmpty()) messages.append(QJsonObject{{"role", "assistant"}, {"content", said + " [interrupted]"}});
@@ -509,12 +546,22 @@ int main(int argc, char** argv) {
     p.addOption({"exec", "running commands: ask, allow or never", "LEVEL", "ask"});
     p.addOption({"outside", "paths outside the workspace: ask, allow or never", "LEVEL", "ask"});
     p.addOption({"models", "list the llama-servers that answer and the GGUF files found, then exit"});
+    p.addOption({"external", "the user overrode \"local models only\": a server that is not local may be used"});
+    p.addOption({"where", "say whether an address is local, then exit", "URL"});
     p.process(app);
+    if (p.isSet("where")) {
+        const QString h = externalHost(p.value("where"));
+        printf("%s\n", h.isEmpty() ? "local" : qPrintable(h));
+        return 0;
+    }
     if (p.isSet("models")) {
         printf("%s\n", QJsonDocument(findModels(p.value("server"))).toJson(QJsonDocument::Compact).constData());
         return 0;
     }
     Agent agent(p.value("server"), p.value("workspace"), p.value("model"));
+    agent.external = p.isSet("external");
+    // a test's stand-in runs on this machine: only inside a test may it be told to count as somewhere else
+    if (qEnvironmentVariable("REVISH_TEST") == "1" && qEnvironmentVariableIsSet("REVISH_NOX_TEST_AWAY")) agent.testAway = qEnvironmentVariable("REVISH_NOX_TEST_AWAY");
     agent.command({{"cmd", "policy"}, {"write", p.value("write")}, {"exec", p.value("exec")}, {"outside", p.value("outside")}, {"quiet", true}});
     if (p.value("mode") != "general") agent.command({{"cmd", "mode"}, {"name", p.value("mode")}, {"quiet", true}});
     agent.maxTokens = p.value("max-tokens").toInt();
