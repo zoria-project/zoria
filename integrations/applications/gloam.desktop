@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=GLOAM
+GenericName=Media Player
+Comment=Gallery of Local & Online Audio and Movies: ReviSH's media gallery
+Exec=sh @ROOT@/scripts/app.sh gloam --open %u
+Icon=revish-gloam
+Terminal=false
+Categories=AudioVideo;Video;Audio;Player;
+MimeType=video/mp4;video/x-matroska;video/webm;video/x-msvideo;video/quicktime;video/mpeg;video/ogg;video/x-flv;audio/mpeg;audio/flac;audio/ogg;audio/x-vorbis+ogg;audio/opus;audio/mp4;audio/aac;audio/x-m4a;audio/x-wav;audio/x-ape;image/jpeg;image/png;image/webp;image/gif;image/bmp;image/avif;image/jxl;
+Keywords=video;music;player;gallery;images;stream;
+StartupWMClass=gloam

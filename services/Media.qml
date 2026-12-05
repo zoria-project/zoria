@@ -1,0 +1,143 @@
+// Media.qml — active MPRIS player (the playing one, otherwise the first).
+pragma Singleton
+import QtQuick
+import Quickshell
+import Quickshell.Services.Mpris
+
+Singleton {
+    id: root
+    readonly property var players: Mpris.players.values || []
+    // a player picked in the MEDIA panel wins while it exists; otherwise the playing one
+    property string pinned: ""        // dbusName
+    readonly property var active: {
+        const ps = players
+        if (pinned !== "") for (let i = 0; i < ps.length; i++) if (ps[i].dbusName === pinned) return ps[i]
+        for (let i = 0; i < ps.length; i++) if (ps[i].isPlaying) return ps[i]
+        return ps.length > 0 ? ps[0] : null
+    }
+    function pin(p) { pinned = p ? p.dbusName : "" }
+    readonly property bool hasPlayer: active !== null
+    // something to show: a player with a track, or one that plays (a player sitting idle is not worth a card)
+    readonly property bool hasTrack: hasPlayer && (String(active.trackTitle || "") !== "" || active.isPlaying)
+    readonly property bool playing: hasPlayer && active.isPlaying
+    readonly property string title: hasPlayer ? (active.trackTitle || "") : ""
+    readonly property string artist: hasPlayer ? (active.trackArtist || "") : ""
+    readonly property string label: artist !== "" ? artist + " — " + title : title
+
+    // control helpers: every jump is followed by a position resync
+    function toggle(p) { const t = p || active; if (t) { t.togglePlaying(); resyncSoon() } }
+    function next(p) { const t = p || active; if (t && t.canGoNext) { t.next(); resyncSoon() } }
+    function previous(p) { const t = p || active; if (t && t.canGoPrevious) { t.previous(); resyncSoon() } }
+    function seekBy(sec, p) {
+        const t = p || active
+        if (!t || !t.canSeek) return
+        t.seek(sec)
+        hold(Math.max(0, pos + sec))
+    }
+
+    // Cover art arrives with every MPRIS property burst. Feeding an Image straight from that
+    // binding crashed quickshell inside QQuickImageBase::loadPixmap, so the URL settles here first.
+    property string art: ""
+    readonly property string rawArt: hasPlayer ? (active.trackArtUrl || "") : ""
+    onRawArtChanged: artDelay.restart()
+    Timer {
+        id: artDelay
+        interval: 120
+        onTriggered: root.art = root.rawArt
+    }
+
+    function fmtTime(s) {
+        if (!(s > 0)) return "0:00"
+        const m = Math.floor(s / 60), r = Math.floor(s % 60)
+        return m + ":" + (r < 10 ? "0" : "") + r
+    }
+
+    // ------------------------------------------------------------------ position
+    // MPRIS never notifies about the position on its own, and reading the player only gives
+    // a fresh value right after positionChanged(). So the shell runs its own clock: it starts
+    // from what the player reports, ticks with wall time while playing, and is pulled back to
+    // the player every couple of seconds (and on every jump).
+    property real pos: 0                       // seconds — this is what the UI shows
+    readonly property real len: hasPlayer && active.length > 0 ? active.length : 0
+    readonly property real frac: len > 0 ? Math.max(0, Math.min(1, pos / len)) : 0
+
+    property real baseline: 0                  // last position read from the player
+    property double baseWall: 0                // Date.now() at that read
+    property double guardUntil: 0              // ignore the player right after our own seek
+
+    function playerPosition() {
+        if (!active) return 0
+        try {
+            active.positionChanged()           // ask the player for a current value
+        } catch (e) {}
+        const p = Number(active.position)
+        return isFinite(p) && p >= 0 ? p : 0
+    }
+    function hold(v) {                          // we know where the track is: trust it for a moment
+        baseline = Math.max(0, v)
+        baseWall = Date.now()
+        guardUntil = baseWall + 1200
+        pos = baseline
+    }
+    function syncPosition() {
+        if (!active) { baseline = 0; pos = 0; return }
+        if (Date.now() < guardUntil) return
+        baseline = playerPosition()
+        baseWall = Date.now()
+        pos = baseline
+    }
+    function tick() {
+        if (!hasPlayer) { pos = 0; return }
+        if (!playing) { pos = baseline; return }
+        const r = active.rate > 0 ? active.rate : 1
+        const p = baseline + (Date.now() - baseWall) / 1000 * r
+        pos = len > 0 ? Math.min(len, p) : p
+    }
+    function seekTo(f, p) {
+        const t = p || active
+        if (!t || !t.canSeek || !(len > 0)) return
+        const target = Math.max(0, Math.min(len, f * len))
+        if (t.positionSupported) t.position = target
+        else t.seek(target - playerPosition())
+        hold(target)
+    }
+
+    Timer {                                     // smooth movement
+        interval: 200
+        repeat: true
+        running: root.playing
+        onTriggered: root.tick()
+    }
+    Timer {                                     // the truth, now and then
+        interval: 2000
+        repeat: true
+        running: root.hasPlayer
+        onTriggered: root.syncPosition()
+    }
+    // a jump can take a moment to reach the player (and MPRIS reports it late): ask a few times
+    Timer {
+        id: resync
+        interval: 150
+        repeat: true
+        property int left: 0
+        onTriggered: { root.syncPosition(); if (--left <= 0) stop() }
+    }
+    function resyncSoon() {
+        resync.left = 8            // ~1.2 s of catching up
+        resync.restart()
+        syncPosition()
+    }
+
+    Connections {
+        target: root.active
+        ignoreUnknownSignals: true
+        function onIsPlayingChanged() { root.resyncSoon() }
+        function onPlaybackStateChanged() { root.resyncSoon() }
+        function onTrackTitleChanged() { root.guardUntil = 0; root.resyncSoon() }
+        function onTrackAlbumChanged() { root.resyncSoon() }
+        function onLengthChanged() { root.resyncSoon() }
+        function onMetadataChanged() { root.resyncSoon() }
+        function onRateChanged() { root.resyncSoon() }
+    }
+    onActiveChanged: { guardUntil = 0; resyncSoon() }
+}

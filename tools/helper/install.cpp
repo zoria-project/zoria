@@ -1,0 +1,774 @@
+// install.cpp — revish-helper install …: the ReviSH installer for Hyprland, Wayfire and labwc (./install.sh runs it), and
+// the menu entries of ReviSH's own apps (scripts/installer.py, app_entries.py).
+//
+//   install [--check] [--preset NAME] [--no-stock] [--labwc] [--sddm] [--greeter] [--system] [--uninstall] [--deps-json]
+//   app-entries install [ROOT] | remove | stage ROOT DESTDIR
+//
+// The user-level part, all under your home directory: the scripts made executable, the bundled cursor themes copied to
+// ~/.local/share/icons (never over your own), the private profile of the Hyprland and Wayfire sessions prepared, the
+// shell's first settings (the chosen preset) when it has none, the preset's frame and keys rendered for each installed
+// compositor and, unless --no-stock, one marked ReviSH part in your own compositor configuration (your files are copied to
+// ~/.config/revish/migration-backups first). Nothing outside the marked parts is edited, no compositor is started, and
+// sudo runs only with --system.
+#include "install.hpp"
+#include "adapters/adapters.hpp"
+#include "adapters/apps.hpp"
+#include "adapters/login.hpp"
+#include "profile.hpp"
+
+#include <pwd.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+#include <cstdio>
+#include <ctime>
+#include <filesystem>
+#include <stdexcept>
+#include "testhooks.hpp"
+
+using namespace helper;
+namespace fs = std::filesystem;
+
+// ------------------------------------------------------------------------------------------------------- MD5
+// Quickshell names a config's state directory after the MD5 of its shell.qml's path
+static std::string md5(const std::string& msg) {
+    static const uint32_t K[64] = {
+        0xd76aa478, 0xe8c7b756, 0x242070db, 0xc1bdceee, 0xf57c0faf, 0x4787c62a, 0xa8304613, 0xfd469501, 0x698098d8, 0x8b44f7af, 0xffff5bb1,
+        0x895cd7be, 0x6b901122, 0xfd987193, 0xa679438e, 0x49b40821, 0xf61e2562, 0xc040b340, 0x265e5a51, 0xe9b6c7aa, 0xd62f105d, 0x02441453,
+        0xd8a1e681, 0xe7d3fbc8, 0x21e1cde6, 0xc33707d6, 0xf4d50d87, 0x455a14ed, 0xa9e3e905, 0xfcefa3f8, 0x676f02d9, 0x8d2a4c8a, 0xfffa3942,
+        0x8771f681, 0x6d9d6122, 0xfde5380c, 0xa4beea44, 0x4bdecfa9, 0xf6bb4b60, 0xbebfbc70, 0x289b7ec6, 0xeaa127fa, 0xd4ef3085, 0x04881d05,
+        0xd9d4d039, 0xe6db99e5, 0x1fa27cf8, 0xc4ac5665, 0xf4292244, 0x432aff97, 0xab9423a7, 0xfc93a039, 0x655b59c3, 0x8f0ccc92, 0xffeff47d,
+        0x85845dd1, 0x6fa87e4f, 0xfe2ce6e0, 0xa3014314, 0x4e0811a1, 0xf7537e82, 0xbd3af235, 0x2ad7d2bb, 0xeb86d391};
+    static const int R[64] = {7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22, 5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20,
+                              4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23, 6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21};
+    uint32_t h[4] = {0x67452301, 0xefcdab89, 0x98badcfe, 0x10325476};
+    std::string m = msg;
+    uint64_t bits = uint64_t(msg.size()) * 8;
+    m += char(0x80);
+    while (m.size() % 64 != 56) m += char(0);
+    for (int i = 0; i < 8; i++) m += char((bits >> (8 * i)) & 0xff);
+    for (size_t off = 0; off < m.size(); off += 64) {
+        uint32_t w[16];
+        for (int i = 0; i < 16; i++)
+            w[i] = uint32_t((unsigned char)m[off + i * 4]) | uint32_t((unsigned char)m[off + i * 4 + 1]) << 8 |
+                   uint32_t((unsigned char)m[off + i * 4 + 2]) << 16 | uint32_t((unsigned char)m[off + i * 4 + 3]) << 24;
+        uint32_t a = h[0], b = h[1], c = h[2], d = h[3];
+        for (int i = 0; i < 64; i++) {
+            uint32_t f;
+            int g;
+            if (i < 16) f = (b & c) | (~b & d), g = i;
+            else if (i < 32) f = (d & b) | (~d & c), g = (5 * i + 1) % 16;
+            else if (i < 48) f = b ^ c ^ d, g = (3 * i + 5) % 16;
+            else f = c ^ (b | ~d), g = (7 * i) % 16;
+            uint32_t t = d;
+            d = c;
+            c = b;
+            uint32_t x = a + f + K[i] + w[g];
+            b = b + ((x << R[i]) | (x >> (32 - R[i])));
+            a = t;
+        }
+        h[0] += a, h[1] += b, h[2] += c, h[3] += d;
+    }
+    char out[33];
+    for (int i = 0; i < 16; i++) snprintf(out + i * 2, 3, "%02x", (h[i / 4] >> (8 * (i % 4))) & 0xff);
+    return out;
+}
+
+// ------------------------------------------------------------------------------------------------- small helpers
+static std::string config() { return configHome(); }
+static std::string stateBase() {
+    std::string s = env("REVISH_BASE_STATE_HOME");
+    if (s.empty()) s = env("XDG_STATE_HOME");
+    return s.empty() ? env("HOME") + "/.local/state" : s;
+}
+static std::string dataHome() { std::string d = env("XDG_DATA_HOME"); return d.empty() ? env("HOME") + "/.local/share" : d; }
+static std::string cacheHome() { std::string c = env("XDG_CACHE_HOME"); return c.empty() ? env("HOME") + "/.cache" : c; }
+static bool rootWritable() { return access(g_root.c_str(), W_OK) == 0; }
+static std::string stamp() {
+    char b[32];
+    time_t t = time(nullptr);
+    strftime(b, sizeof b, "%Y%m%d-%H%M%S", localtime(&t));
+    return b;
+}
+static void say(const std::string& text = "") { printf("%s\n", text.c_str()); fflush(stdout); }
+static void row(const std::string& name, const std::string& value) {
+    std::string n = name;
+    if (n.size() < 34) n += std::string(34 - n.size(), ' ');
+    printf("  %s %s\n", n.c_str(), value.c_str());
+    fflush(stdout);
+}
+static bool which(const std::string& name) {
+    if (name.find('/') != std::string::npos) return access(name.c_str(), X_OK) == 0;
+    for (auto& d : split(env("PATH"), ':'))
+        if (!d.empty()) {
+            std::string p = d + "/" + name;
+            struct stat st;
+            if (stat(p.c_str(), &st) == 0 && S_ISREG(st.st_mode) && access(p.c_str(), X_OK) == 0) return true;
+        }
+    return false;
+}
+static std::string lastLine(const std::string& text, const std::string& def) {
+    auto lines = split(trim(text), '\n');
+    return trim(text).empty() ? def : lines.back();
+}
+// a program's exit status and what it printed on stdout and stderr together
+static int runAll(const std::vector<std::string>& argv, std::string& out, int timeoutMs = 600000) {
+    std::string cmd = shellJoin(argv) + " 2>&1";
+    FILE* p = popen(cmd.c_str(), "r");
+    if (!p) return -1;
+    char buf[4096];
+    size_t n;
+    while ((n = fread(buf, 1, sizeof buf, p)) > 0) out.append(buf, n);
+    int st = pclose(p);
+    (void)timeoutMs;
+    return WIFEXITED(st) ? WEXITSTATUS(st) : -1;
+}
+static void copyFile2(const fs::path& from, const fs::path& to) {        // shutil.copy2: the data, the mode and the times
+    std::error_code ec;
+    fs::copy_file(from, to, fs::copy_options::overwrite_existing, ec);
+    fs::permissions(to, fs::status(from, ec).permissions(), ec);
+    auto t = fs::last_write_time(from, ec);
+    if (!ec) fs::last_write_time(to, t, ec);
+}
+static void copyTree(const fs::path& from, const fs::path& to) {          // shutil.copytree: links followed
+    std::error_code ec;
+    fs::create_directories(to, ec);
+    for (auto& e : fs::directory_iterator(from, ec)) {
+        fs::path dst = to / e.path().filename();
+        if (fs::is_directory(e.path(), ec)) copyTree(e.path(), dst);
+        else copyFile2(e.path(), dst);
+    }
+}
+
+// ------------------------------------------------------------------------------------------------- dependencies
+struct Dep { std::string what, package, why; };
+static const std::vector<Dep> REQUIRED = {{"qs", "quickshell", "the shell itself"}};
+static const std::vector<Dep> COMPOSITORS = {{"Hyprland", "hyprland", "compositor"}, {"wayfire", "wayfire", "compositor"}};
+static const std::vector<Dep> RECOMMENDED = {
+    {"alacritty", "alacritty", "the terminal the keys open"},
+    {"grim", "grim", "screenshots"}, {"slurp", "slurp", "screenshot regions"}, {"wl-copy", "wl-clipboard", "clipboard"},
+    {"hyprlock", "hyprlock", "the lock screen"}, {"swayidle", "swayidle", "locking when idle and before sleep"},
+    {"wpctl", "wireplumber", "volume keys"}, {"brightnessctl", "brightnessctl", "brightness keys"},
+    {"playerctl", "playerctl", "media keys"}, {"notify-send", "libnotify", "notices from scripts"},
+    {"gnome-keyring-daemon", "gnome-keyring", "passwords and secrets"},
+    {"/usr/share/xdg-desktop-portal/portals/wlr.portal", "xdg-desktop-portal-wlr", "screen sharing"},
+    {"/usr/share/xdg-desktop-portal/portals/gtk.portal", "xdg-desktop-portal-gtk", "file dialogs"},
+    {"qt6ct", "qt6ct", "Qt applications follow the preset"},
+    {"font:Symbols Nerd Font", "ttf-nerd-fonts-symbols", "the shell's icons (Nerd Font glyphs)"},
+    {"nmcli", "networkmanager", "the network panel"}, {"powerprofilesctl", "power-profiles-daemon", "power profiles"}};
+static const std::vector<Dep> OPTIONAL = {
+    {"labwc", "labwc", "a third compositor (install.sh --labwc)"},
+    {"wayland-scanner", "wayland", "building labwc's workspace helper (install.sh --labwc)"},
+    {"cc", "gcc", "building ReviSH's own programs from a checkout, labwc's workspace helper and the Hyprland title bars"},
+    {"gammastep", "gammastep", "night light"}, {"wf-recorder", "wf-recorder", "screen recording"},
+    {"tesseract", "tesseract tesseract-data-eng", "text from a screen region (Ctrl+Meta+Print)"},
+    {"snapper", "snapper", "system snapshots in the admin panel (btrfs)"},
+    {"sddm", "sddm", "the ReviSH login screen (install.sh --sddm)"},
+    {"cliphist", "cliphist", "clipboard history"}, {"fastfetch", "fastfetch", "the fetch screen"},
+    {"cava", "cava", "the visualizer"}, {"bluetoothctl", "bluez-utils", "the bluetooth panel"},
+    {"fish", "fish", "the themed shell prompt"}, {"nemo", "nemo", "the file manager key"},
+    {"rsvg-convert", "librsvg", "the mono icon style's masks for SVG icons"},
+    {"/usr/lib/qt6/qml/QMLTermWidget", "qmltermwidget", "the terminal inside the admin panel"},
+    {"/usr/lib/libQt6WebEngineCore.so.6", "qt6-webengine", "the DRAGNET browser"},
+    {"/usr/lib/libmpv.so.2", "mpv", "the GLOAM media gallery (its player)"},
+    {"~/.local/share/revish/hyprland-plugins/hyprbars.so", "(sh scripts/build-hyprland-plugins.sh)", "title bars on Hyprland; built as your user, no root"},
+    {"~/.local/share/revish/wayfire-plugins/revish-deco.so", "(sh scripts/build-wayfire-deco.sh)", "ReviSH's own window frames on Wayfire; built as your user, no root"},
+    {"font:Inter", "inter-font", "most presets"}, {"font:IBM Plex Sans", "ttf-ibm-plex", "BLACK/RED and others"},
+    {"font:Terminus", "terminus-font", "the text-mode presets"}, {"font:Noto Sans", "noto-fonts", "fallback text"},
+    {"font:JetBrainsMono Nerd Font", "ttf-jetbrains-mono-nerd", "terminal presets"}};
+static const char* POLKIT[] = {"/usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1", "/usr/lib/polkit-kde-authentication-agent-1"};
+
+static const std::string& fonts() {
+    static std::string f;
+    static bool read = false;
+    if (!read) { read = true; f = lower(run({"fc-list", ":", "family"}, 10000)); }
+    return f;
+}
+
+static bool present(const std::string& what) {
+    if (startsWith(what, "/") || startsWith(what, "~")) {
+        std::string p = startsWith(what, "~") ? env("HOME") + what.substr(1) : what;
+        return exists(p);
+    }
+    if (startsWith(what, "font:")) return fonts().find(lower(what.substr(5))) != std::string::npos;
+    if (startsWith(what, "py:")) {                          // a Python module, for the apps still written in Python
+        if (!which("python3")) return false;
+        int status = 1;
+        run({"python3", "-c", "import importlib.util, sys; sys.exit(importlib.util.find_spec(sys.argv[1]) is None)", what.substr(3)}, 10000, &status);
+        return status == 0;
+    }
+    return which(what);
+}
+
+static std::string stripAll(std::string s, const std::string& chars) {
+    while (!s.empty() && chars.find(s.front()) != std::string::npos) s.erase(0, 1);
+    while (!s.empty() && chars.find(s.back()) != std::string::npos) s.pop_back();
+    return s;
+}
+
+js::Value deps() {                                          // for the first-run welcome: [{group, what, package, why, ok, fix}]
+    js::Value out = js::Value::array();
+    for (auto& [group, rows] : std::vector<std::pair<std::string, const std::vector<Dep>*>>{
+             {"required", &REQUIRED}, {"compositor", &COMPOSITORS}, {"recommended", &RECOMMENDED}, {"optional", &OPTIONAL}})
+        for (auto& d : *rows) {
+            std::string fix;
+            if (startsWith(d.package, "(")) {
+                fix = stripAll(d.package, "()");
+                for (size_t p = 0; (p = fix.find("scripts/", p)) != std::string::npos; p += g_root.size() + 9) fix.replace(p, 8, g_root + "/scripts/");
+            } else {
+                fix = "sudo pacman -S --needed " + d.package;
+            }
+            std::string what = d.what;
+            if (startsWith(what, "font:")) what = what.substr(5);
+            if (startsWith(what, "py:")) what = what.substr(3);
+            out.push(js::Value::object().set("group", group).set("what", what).set("package", d.package).set("why", d.why)
+                         .set("ok", present(d.what)).set("fix", fix));
+        }
+    return out;
+}
+
+struct Report { std::vector<std::string> missingRequired, missing, comps; };
+static Report report() {
+    Report r;
+    say("== required");
+    for (auto& d : REQUIRED) {
+        bool ok = present(d.what);
+        row(d.what, ok ? "yes" : "MISSING  (" + d.package + ": " + d.why + ")");
+        if (!ok) r.missingRequired.push_back(d.package);
+    }
+    say("== compositors (one is enough)");
+    for (auto& d : COMPOSITORS) {
+        bool ok = present(d.what);
+        row(d.what, ok ? "yes" : "no");
+        if (ok) r.comps.push_back(lower(d.what));
+    }
+    say("== recommended");
+    for (auto& d : RECOMMENDED) {
+        bool ok = present(d.what);
+        row(d.what.substr(d.what.rfind('/') == std::string::npos ? 0 : d.what.rfind('/') + 1), ok ? "yes" : "missing  (" + d.package + ": " + d.why + ")");
+        if (!ok) r.missing.push_back(d.package);
+    }
+    bool ok = exists(POLKIT[0]) || exists(POLKIT[1]);
+    row("polkit agent", ok ? "yes" : "missing  (polkit-gnome: password prompts)");
+    if (!ok) r.missing.push_back("polkit-gnome");
+    say("== optional");
+    for (auto& d : OPTIONAL) {
+        std::string name = d.what;
+        for (size_t p; (p = name.find("font:")) != std::string::npos;) name.replace(p, 5, "font ");
+        row(name, present(d.what) ? "yes" : "no  (" + d.package + ": " + d.why + ")");
+    }
+    return r;
+}
+
+// --------------------------------------------------------------------------------------------------- user install
+static std::string backup(const std::vector<std::string>& paths, const std::string& label) {
+    std::vector<std::string> files;
+    std::error_code ec;
+    for (auto& p : paths) if (fs::is_regular_file(p, ec)) files.push_back(p);
+    if (files.empty()) return "";
+    std::string dest = config() + "/revish/migration-backups/" + label + "-" + stamp();
+    for (auto& p : files) {
+        fs::path target = fs::path(dest) / fs::path(p).lexically_relative(config());
+        fs::create_directories(target.parent_path(), ec);
+        copyFile2(p, target);
+    }
+    return dest;
+}
+
+static std::vector<std::string> userConfigs() { return {config() + "/hypr/hyprland.lua", config() + "/hypr/hyprland.conf", config() + "/wayfire.ini"}; }
+
+// cursor themes shipped under names that were product names until 2026-12 (PRESETS 0.10); their copies go away
+static const std::vector<std::string> FORMER_CURSORS = {"revish-aero", "revish-win31", "revish-amiga", "revish-ibm-3270", "revish-ms-dos", "revish-nextstep", "revish-bsd"};
+
+static bool ours(const std::string& theme) {                // a folder ReviSH put there, not one of yours with the same name
+    std::string text;
+    return readFile(theme + "/index.theme", text) && text.find("ReviSH") != std::string::npos;
+}
+
+static int removeCursors(const std::vector<std::string>& names) {
+    int gone = 0;
+    std::error_code ec;
+    for (auto& name : names) {
+        std::string target = dataHome() + "/icons/" + name;
+        if (fs::is_directory(target, ec) && !fs::is_symlink(fs::symlink_status(target, ec)) && ours(target)) {
+            fs::remove_all(target, ec);
+            gone++;
+        }
+    }
+    return gone;
+}
+
+static std::vector<std::string> bundledCursors() {
+    std::vector<std::string> out;
+    std::error_code ec;
+    for (auto& e : fs::directory_iterator(g_root + "/assets/cursors", ec)) if (fs::is_directory(e.path(), ec)) out.push_back(e.path().filename().string());
+    std::sort(out.begin(), out.end());
+    return out;
+}
+
+static int copyCursors() {
+    removeCursors(FORMER_CURSORS);
+    int copied = 0;
+    std::error_code ec;
+    for (auto& name : bundledCursors()) {
+        std::string target = dataHome() + "/icons/" + name;
+        if (fs::exists(target, ec) || fs::is_symlink(fs::symlink_status(target, ec))) continue;
+        fs::create_directories(dataHome() + "/icons", ec);
+        copyTree(g_root + "/assets/cursors/" + name, target);
+        copied++;
+    }
+    return copied;
+}
+
+static std::string shellId() { return md5(g_root + "/shell.qml"); }
+
+// The shell's first settings: the chosen preset. An existing settings.json is the user's and is left alone, unless a preset
+// was asked for by name (`force`): then the old file is kept next to it and the preset is written.
+static std::string seedSettings(const std::string& preset, bool force, const std::string& profileName = "hyprland") {
+    if (env("REVISH_BASE_STATE_HOME").empty()) setenv("REVISH_BASE_STATE_HOME", stateBase().c_str(), 1);
+    std::string state = profile::prepareState(profileName) + "/quickshell/by-shell/" + shellId();
+    std::string target = state + "/settings.json";
+    if (exists(target) && !force) return "";
+    std::string name = presets::publicName(preset);
+    js::Value values = presets::bundle(name);
+    values.set("config.presetName", name);
+    std::string text;
+    if (readFile(target, text)) {
+        js::Value old = js::Value::object();
+        try { old = js::parse(text); } catch (const std::exception&) {}
+        if (old["config.presetName"].isStr() && old["config.presetName"].s == name) return "";
+        for (auto keep : {"config.enabledPlugins", "config.shellIconTheme"}) if (old.has(keep)) values.set(keep, old[keep]);
+        copyFile2(target, state + "/settings.json.before-install-" + stamp());
+    }
+    makeDirs(state);
+    FILE* f = fopen(target.c_str(), "w");
+    if (!f) throw std::runtime_error("cannot write " + target);
+    std::string out = py::dumpsIndent(values, 2) + "\n";
+    fwrite(out.data(), 1, out.size(), f);
+    fclose(f);
+    return target;
+}
+
+static std::string tokensKey(const std::string& name) {
+    std::string k = lower(trim(name));
+    for (auto& c : k) if (c == ' ') c = '-';
+    const js::Value& aliases = tokens::data()["aliases"];
+    return aliases.has(k) ? aliases[k].str() : k;
+}
+
+static void writeText(const std::string& path, const std::string& text) {
+    FILE* f = fopen(path.c_str(), "w");
+    if (!f) throw std::runtime_error("cannot write " + path);
+    fwrite(text.data(), 1, text.size(), f);
+    fclose(f);
+}
+
+namespace appentries {
+static const char* ENTRIES[] = {"dragnet.desktop", "gloam.desktop", "revish-grinder.desktop"};
+static const char* ICONS[] = {"revish-dragnet.svg", "revish-gloam.svg", "revish-grinder.svg"};
+
+std::vector<std::string> write(const std::string& root, const std::string& appsDir, const std::string& iconsDir, mode_t mode = 0644) {
+    makeDirs(appsDir);
+    makeDirs(iconsDir);
+    std::vector<std::string> done;
+    for (auto name : ENTRIES) {
+        std::string text = readFile(g_root + "/integrations/applications/" + name);
+        for (size_t p = 0; (p = text.find("@ROOT@", p)) != std::string::npos; p += root.size()) text.replace(p, 6, root);
+        std::string path = appsDir + "/" + name;
+        writeText(path, text);
+        chmod(path.c_str(), mode);
+        done.push_back(path);
+    }
+    for (auto name : ICONS) {
+        std::string path = iconsDir + "/" + name;
+        writeText(path, readFile(g_root + "/assets/app-icons/" + name));
+        chmod(path.c_str(), mode);
+        done.push_back(path);
+    }
+    return done;
+}
+std::vector<std::string> install(const std::string& root) { return write(root, dataHome() + "/applications", dataHome() + "/icons/hicolor/scalable/apps"); }
+std::vector<std::string> remove() {
+    std::vector<std::string> gone;
+    std::vector<std::string> paths;
+    for (auto n : ENTRIES) paths.push_back(dataHome() + "/applications/" + n);
+    for (auto n : ICONS) paths.push_back(dataHome() + "/icons/hicolor/scalable/apps/" + n);
+    for (auto& p : paths) if (exists(p)) { unlink(p.c_str()); gone.push_back(p); }
+    return gone;
+}
+std::vector<std::string> stage(const std::string& root, const std::string& dest) {
+    return write(root, dest + "/usr/share/applications", dest + "/usr/share/icons/hicolor/scalable/apps");
+}
+int main(const std::vector<std::string>& args) {
+    std::vector<std::string> done;
+    if (!args.empty() && args[0] == "install") done = install(args.size() > 1 ? args[1] : g_root);
+    else if (!args.empty() && args[0] == "remove") done = remove();
+    else if (args.size() == 3 && args[0] == "stage") done = stage(args[1], args[2]);
+    else { fprintf(stderr, "usage: revish-helper app-entries install [ROOT] | remove | stage ROOT DESTDIR\n"); return 2; }
+    for (auto& p : done) printf("%s\n", p.c_str());
+    return 0;
+}
+}  // namespace appentries
+
+static void installUser(const std::string& preset, const std::vector<std::string>& comps, bool stock, bool chosen) {
+    std::string key = !preset.empty() ? tokensKey(presets::publicName(preset)) : "";
+    std::string home = config();
+    setenv("REVISH_BASE_CONFIG_HOME", home.c_str(), 1);    // the adapters write the real configuration, never a profile
+    makeDirs(home + "/revish");
+    std::error_code ec;
+    if (rootWritable()) {                                   // a packaged ReviSH (/usr/share/revish) is root's and ready
+        std::vector<std::string> scripts = {g_root + "/install.sh"};
+        for (auto& e : fs::directory_iterator(g_root + "/scripts", ec)) if (e.path().extension() == ".sh") scripts.push_back(e.path().string());
+        for (auto& s : scripts) {
+            struct stat st;
+            if (stat(s.c_str(), &st) == 0) chmod(s.c_str(), st.st_mode | 0111);
+        }
+    }
+    say("== user-level setup");
+    row("cursor themes copied", std::to_string(copyCursors()));
+    if (rootWritable()) {                                   // ReviSH's own programs, built as you (a package ships them)
+        std::string out;
+        int st = runAll({"sh", g_root + "/scripts/build-helper.sh", "--if-stale"}, out);
+        row("resident helper", st == 0 ? "built (bin/revish-helper)" : "not built (needs c++): " + lastLine(out, "?"));
+        out.clear();
+        st = runAll({"sh", g_root + "/scripts/build-imaging.sh", "--if-stale"}, out);
+        row("picture helper", st == 0 ? "built (bin/revish-imaging)" : "not built (needs c++ and Qt 6): " + lastLine(out, "?"));
+    }
+    if (std::find(comps.begin(), comps.end(), "wayfire") != comps.end() && !exists("/usr/lib/revish/revish-deco.so")) {
+        std::string out;
+        int st = runAll({"sh", g_root + "/scripts/build-wayfire-deco.sh", "--if-stale"}, out);
+        row("Wayfire window frames", st == 0 ? "built (revish-deco)" : "not built, the stock ones are used: " + lastLine(out, "needs wayfire's headers and c++"));
+    }
+    row("private profile", profile::prepare("hyprland"));
+    if (rootWritable()) {                                   // a package brings these in /usr/share
+        appentries::install(g_root);
+        row("DRAGNET, GLOAM, GRINDER", "in the application menu (pick DRAGNET / GLOAM as defaults in TUNER, if you like)");
+    }
+    std::string seeded = seedSettings(preset.empty() ? "standard" : preset, chosen);
+    row("shell settings", !seeded.empty() ? "started on " + presets::publicName(preset.empty() ? "standard" : preset) : "kept (already there)");
+    try {
+        tokens::tokens(key);
+        writeText(home + "/revish/preset", key + "\n");
+    } catch (const std::out_of_range&) {
+        key = "standard";                                   // a preset without a native frame keeps the plain one
+        if (!exists(home + "/revish/preset")) writeText(home + "/revish/preset", key + "\n");
+    }
+    std::string stockOff = home + "/revish/stock-off";
+    if (stock) {
+        unlink(stockOff.c_str());
+        std::string saved = backup(userConfigs(), "install");
+        if (!saved.empty()) row("your configs backed up", saved);
+    } else {
+        writeText(stockOff, "");
+    }
+    for (auto& comp : comps) {
+        try {
+            auto a = applier::apply(comp, key, "", false, {}, js::Value());
+            std::string kept;
+            for (auto& l : a.log) if (startsWith(l, "kept your own")) { kept = l; break; }
+            row(comp + ": frame and keys", "written" + (kept.empty() ? "" : "  (" + kept + ")"));
+        } catch (const std::exception& e) {                 // one compositor failing must not stop the other
+            row(comp + ": frame and keys", std::string("FAILED: ") + e.what());
+        }
+    }
+    if (stock) {
+        for (auto& path : userConfigs()) {
+            std::string text;
+            if (fs::is_regular_file(path, ec) && readFile(path, text) && text.find("revish") != std::string::npos) row("ReviSH part in", path);
+        }
+    } else {
+        row("your compositor configs", "not touched (--no-stock); use the ReviSH login entries");
+    }
+}
+
+// ------------------------------------------------------------------------------------------------- root commands
+static std::vector<std::string> stageSessions(const std::vector<std::string>& comps) {
+    std::string tmp = cacheHome() + "/revish/sessions";
+    makeDirs(tmp);
+    std::vector<std::string> files;
+    for (auto& comp : comps) {
+        std::string src = g_root + "/integrations/sessions/revish-" + comp + ".desktop", out;
+        for (auto& line : split(readFile(src), '\n'))
+            out += (startsWith(line, "Exec=") ? "Exec=" + g_root + "/scripts/start-session.sh " + comp : line) + "\n";
+        out.pop_back();
+        std::string dst = tmp + "/" + baseName(src);
+        writeText(dst, out);
+        files.push_back(dst);
+    }
+    return files;
+}
+
+static const char* HOOK = "/etc/pacman.d/hooks/revish-hyprland-plugins.hook";
+
+static std::string userName() {                             // getpass.getuser()
+    for (auto v : {"LOGNAME", "USER", "LNAME", "USERNAME"}) if (!env(v).empty()) return env(v);
+    struct passwd* pw = getpwuid(getuid());
+    return pw ? pw->pw_name : std::to_string(getuid());
+}
+
+static std::string stageHook() {
+    std::string tmp = cacheHome() + "/revish";
+    makeDirs(tmp);
+    std::string text = readFile(g_root + "/integrations/pacman/revish-hyprland-plugins.hook"), user = userName();
+    for (size_t p = 0; (p = text.find("@USER@", p)) != std::string::npos; p += user.size()) text.replace(p, 6, user);
+    for (size_t p = 0; (p = text.find("@ROOT@", p)) != std::string::npos; p += g_root.size()) text.replace(p, 6, g_root);
+    std::string out = tmp + "/revish-hyprland-plugins.hook";
+    writeText(out, text);
+    return out;
+}
+
+using Cmd = std::vector<std::string>;
+static std::pair<std::vector<Cmd>, std::vector<std::string>> rootCommands(const std::vector<std::string>& missingRequired, const std::vector<std::string>& missing,
+                                                                         const std::vector<std::string>& comps) {
+    std::vector<Cmd> cmds;
+    std::vector<std::string> pkgs;
+    for (auto& v : {missingRequired, missing}) for (auto& p : v) if (p.find(' ') == std::string::npos) pkgs.push_back(p);
+    bool pacman = which("pacman");
+    if (!pkgs.empty() && pacman) {
+        Cmd c = {"sudo", "pacman", "-S", "--needed"};
+        c.insert(c.end(), pkgs.begin(), pkgs.end());
+        cmds.push_back(c);
+    }
+    bool packaged = !rootWritable();                        // the package brought the login entries
+    if (!comps.empty() && !packaged) {
+        Cmd c = {"sudo", "install", "-Dm644"};
+        for (auto& f : stageSessions(comps)) c.push_back(f);
+        c.insert(c.end(), {"-t", "/usr/share/wayland-sessions/"});
+        cmds.push_back(c);
+    }
+    if (std::find(comps.begin(), comps.end(), "hyprland") != comps.end() && pacman && !packaged) cmds.push_back({"sudo", "install", "-Dm644", stageHook(), HOOK});
+    return {cmds, pacman ? std::vector<std::string>{} : pkgs};
+}
+
+// run this program again with a changed environment (labwc's own writer reads REVISH_BASE_CONFIG_HOME and friends)
+static int runSelf(const std::vector<std::string>& args, std::string& out, const std::vector<std::pair<std::string, std::string>>& setEnv,
+                   const std::vector<std::string>& unsetEnv) {
+    std::vector<std::pair<std::string, std::string>> saved;
+    std::vector<std::string> wasUnset;
+    for (auto& [k, v] : setEnv) { if (getenv(k.c_str())) saved.push_back({k, getenv(k.c_str())}); else wasUnset.push_back(k); setenv(k.c_str(), v.c_str(), 1); }
+    for (auto& k : unsetEnv) { if (getenv(k.c_str())) saved.push_back({k, getenv(k.c_str())}); unsetenv(k.c_str()); }
+    std::vector<std::string> argv = {g_root + "/bin/revish-helper"};
+    argv.insert(argv.end(), args.begin(), args.end());
+    int st = runAll(argv, out);
+    for (auto& k : wasUnset) unsetenv(k.c_str());
+    for (auto& [k, v] : saved) setenv(k.c_str(), v.c_str(), 1);
+    return st;
+}
+
+static void installLabwc(const std::string& preset, bool chosen) {   // labwc has no include: its folder is ReviSH's
+    if (!which("labwc")) { row("labwc", "not installed; skipped"); return; }
+    if (!seedSettings(preset.empty() ? "standard" : preset, chosen, "labwc").empty())
+        row("labwc shell settings", "started on " + presets::publicName(preset.empty() ? "standard" : preset));
+    if (!rootWritable()) {
+        row("labwc workspace helper", exists(g_root + "/bin/revish-workspaces") ? "packaged" : "MISSING from the package");
+    } else {
+        std::string out;
+        int st = runAll({"sh", g_root + "/scripts/build-labwc-tools.sh"}, out);
+        row("labwc workspace helper", st == 0 ? "built (bin/revish-workspaces)" : "NOT BUILT: " + lastLine(out, "needs wayland-scanner and cc"));
+    }
+    std::string out, ignored;
+    std::vector<std::pair<std::string, std::string>> e = {{"REVISH_BASE_CONFIG_HOME", config()}, {"XDG_CONFIG_HOME", config()}};
+    int st = runSelf({"labwc", "install"}, out, e, {"REVISH_COMPOSITOR"});
+    if (st == 0) runSelf({"labwc", "theme", presets::publicName(preset), "{}"}, ignored, e, {"REVISH_COMPOSITOR"});
+    row("labwc configuration", st == 0 ? "written (pick labwc at the login screen)" : "FAILED: " + lastLine(out, "?"));
+    for (auto& line : split(out, '\n'))
+        if (startsWith(line, "Backup:")) row("your labwc config", trim(line.substr(line.find(':') + 1)));
+}
+
+static std::vector<Cmd> sddmCommands(const std::string& preset) {
+    if (!which("sddm")) return {};
+    std::string stage = cacheHome() + "/revish/sddm/revish";
+    makeDirs(cacheHome() + "/revish/sddm");
+    try { login::stage(preset, stage); } catch (const std::out_of_range&) { login::stage("standard", stage); }
+    std::string target = "/usr/share/sddm/themes/revish", user = !env("USER").empty() ? env("USER") : std::to_string(getuid());
+    return {{"sudo", "rm", "-rf", target}, {"sudo", "cp", "-r", stage, target},
+            {"sudo", "chown", user, target + "/theme.conf.user", target + "/background.png"},
+            {"sudo", "sh", "-c", "printf '[Theme]\\nCurrent=revish\\n' > /etc/sddm.conf.d/zz-revish.conf"}};
+}
+
+// ------------------------------------------------------------------------------------------------------ uninstall
+// every marked part (a line starting with BEGIN to a line starting with END), with the line break before it, becomes one
+static std::string withoutParts(const std::string& text, const std::string& begin, const std::string& end) {
+    std::string out;
+    size_t at = 0;
+    for (;;) {
+        size_t b = std::string::npos;
+        for (size_t p = at; (p = text.find(begin, p)) != std::string::npos; p++) if (p == 0 || text[p - 1] == '\n') { b = p; break; }
+        if (b == std::string::npos) break;
+        size_t e = std::string::npos;
+        for (size_t p = b + begin.size(); (p = text.find(end, p)) != std::string::npos; p++) if (text[p - 1] == '\n') { e = p; break; }
+        if (e == std::string::npos) break;
+        size_t start = b > at && text[b - 1] == '\n' ? b - 1 : b;
+        size_t nl = text.find('\n', e);
+        size_t stop = nl == std::string::npos ? text.size() : nl + 1;
+        out += text.substr(at, start - at) + "\n";
+        at = stop;
+    }
+    return out + text.substr(at);
+}
+
+static void uninstall() {
+    std::string home = config();
+    say("== removing the ReviSH parts");
+    std::string saved = backup(userConfigs(), "uninstall");
+    if (!saved.empty()) row("your configs backed up", saved);
+    std::vector<std::array<std::string, 3>> blocks = {{home + "/hypr/hyprland.lua", "-- >>> revish", "-- <<< revish"},
+                                                      {home + "/hypr/hyprland.conf", "# >>> revish", "# <<< revish"},
+                                                      {home + "/wayfire.ini", "# >>> revish", "# <<< revish"}};
+    std::error_code ec;
+    for (auto& [path, begin, end] : blocks) {
+        std::string text;
+        if (!fs::is_regular_file(path, ec) || !readFile(path, text)) continue;
+        std::string out = withoutParts(text, begin, end);
+        if (out != text) {
+            writeText(path, trim(out).empty() ? "" : out);
+            row("part removed from", path);
+        }
+    }
+    for (auto p : {"/hypr/revish.lua", "/hypr/revish.conf", "/hypr/revish-session.conf", "/revish/wayfire.ini"}) {
+        std::string path = home + p;
+        if (fs::is_regular_file(path, ec)) { unlink(path.c_str()); row("removed", path); }
+    }
+    bool had = false;
+    for (auto& prof : apps::firefoxProfiles()) if (exists(prof + "/chrome/revish-colors.css")) had = true;
+    apps::firefoxRemove();                                  // what the former Firefox theming left, and its Plasma start guard
+    if (had) row("Firefox colours", "removed (restart Firefox)");
+    apps::removeGuard(home);
+    if (!appentries::remove().empty()) row("menu entries removed", "DRAGNET, GLOAM, GRINDER");
+    std::vector<std::string> names = FORMER_CURSORS;
+    for (auto& n : bundledCursors()) names.push_back(n);
+    int gone = removeCursors(names);
+    if (gone) row("cursor themes removed", std::to_string(gone));
+    makeDirs(home + "/revish");
+    writeText(home + "/revish/stock-off", "");
+    say();
+    say("Kept: your settings and the private profile (~/.config/revish, ~/.local/state/revish). Delete them by hand if you want.");
+    std::vector<std::string> backups;
+    for (auto& e : fs::directory_iterator(home, ec)) if (startsWith(e.path().filename().string(), "labwc.before-revish-")) backups.push_back(e.path().string());
+    std::sort(backups.begin(), backups.end());
+    if (!backups.empty()) say("labwc: ~/.config/labwc is ReviSH's; your own is in " + backups[0] + " (move it back by hand).");
+    say("The login-screen entries need root:");
+    say(std::string("  sudo rm -f /usr/share/wayland-sessions/revish-hyprland.desktop /usr/share/wayland-sessions/revish-wayfire.desktop ") + HOOK);
+}
+
+// ----------------------------------------------------------------------------------------------------------- main
+static const char* HELP =
+    "usage: install.sh [-h] [--check] [--preset PRESET] [--no-stock] [--labwc] [--sddm] [--greeter] [--system] [--uninstall] [--deps-json]\n\n"
+    "Install ReviSH for Hyprland, Wayfire and labwc.\n\n"
+    "options:\n"
+    "  --check          only report; write nothing\n"
+    "  --preset PRESET  the preset to start on\n"
+    "  --no-stock       leave your own compositor configuration alone\n"
+    "  --labwc          also write the labwc configuration (replaces ~/.config/labwc, after a backup)\n"
+    "  --sddm           also stage the SDDM login screen and list its root commands\n"
+    "  --greeter        also stage the ReviSH greeter for greetd and print its root commands\n"
+    "  --system         run the root commands with sudo\n"
+    "  --uninstall      remove the ReviSH parts from your compositor configuration\n"
+    "  --deps-json      print every dependency and whether it is installed, as JSON\n";
+
+namespace installer {
+int main(const std::vector<std::string>& args) {
+    bool check = false, noStock = false, labwc = false, sddm = false, greeter = false, system = false, uninst = false, depsJson = false;
+    std::string preset;
+    for (size_t i = 0; i < args.size(); i++) {
+        const std::string& a = args[i];
+        if (a == "-h" || a == "--help") { fputs(HELP, stdout); return 0; }
+        else if (a == "--check") check = true;
+        else if (a == "--no-stock") noStock = true;
+        else if (a == "--labwc") labwc = true;
+        else if (a == "--sddm") sddm = true;
+        else if (a == "--greeter") greeter = true;
+        else if (a == "--system") system = true;
+        else if (a == "--uninstall") uninst = true;
+        else if (a == "--deps-json") depsJson = true;
+        else if (a == "--preset" && i + 1 < args.size()) preset = args[++i];
+        else if (startsWith(a, "--preset=")) preset = a.substr(9);
+        else { fprintf(stderr, "install.sh: unrecognized argument %s\n%s", a.c_str(), HELP); return 2; }
+    }
+    try {
+        if (depsJson) { printf("%s\n", py::dumps(deps()).c_str()); return 0; }
+        if (geteuid() == 0) { fprintf(stderr, "Run this as your own user, not as root: it sets up your home directory.\n"); return 1; }
+        if (uninst) { uninstall(); return 0; }
+        if (!preset.empty()) {
+            try { presets::publicName(preset); } catch (const std::out_of_range& e) { fprintf(stderr, "%s\n", e.what()); return 1; }
+        }
+        Report r = report();
+        if (check) return !r.missingRequired.empty() || (r.comps.empty() && !which("labwc")) ? 1 : 0;
+        if (!r.missingRequired.empty()) {
+            std::string list;
+            for (auto& p : r.missingRequired) list += (list.empty() ? "" : " ") + p;
+            say();
+            say("Install the required packages first:  sudo pacman -S --needed " + list);
+            return 1;
+        }
+        if (r.comps.empty() && !(labwc && which("labwc"))) {
+            say();
+            say("No compositor found. Install Hyprland, Wayfire or labwc first:  sudo pacman -S --needed hyprland   (or wayfire, labwc)");
+            return 1;
+        }
+        std::string chosen = preset;
+        if (preset.empty()) {
+            std::string saved = config() + "/revish/preset";
+            preset = exists(saved) ? trim(readFile(saved)) : "standard";
+        }
+        say();
+        installUser(preset, r.comps, !noStock, !chosen.empty());
+        if (labwc) installLabwc(preset, !chosen.empty());
+        auto [cmds, unknown] = rootCommands({}, r.missing, r.comps);
+        if (sddm) for (auto& c : sddmCommands(preset)) cmds.push_back(c);
+        if (greeter) {                    // the greeter's steps are printed by its own script (switching the login manager is yours)
+            say();
+            say("== the ReviSH greeter");
+            std::string out;
+            runAll({"sh", g_root + "/scripts/install-greeter.sh", !preset.empty() ? presets::publicName(preset) : "STANDARD"}, out);
+            fputs(out.c_str(), stdout);
+        }
+        say();
+        say("== needs root");
+        if (system) {
+            for (auto& c : cmds) {
+                say("  running: " + shellJoin(c));
+                std::string cmd = shellJoin(c);
+                if (::system(cmd.c_str()) != 0) say("  that command failed; the rest of the installation is unaffected");
+            }
+        } else {
+            for (auto& c : cmds) say("  " + shellJoin(c));
+            say("  (run these yourself, or run install.sh --system)");
+        }
+        if (!unknown.empty()) {
+            std::string list;
+            for (auto& p : unknown) list += (list.empty() ? "" : " ") + p;
+            say("  no pacman here: install these with your package manager: " + list);
+        }
+        say();
+        say("== next");
+        say("  Log out and pick a session at the login screen:");
+        say("    ReviSH (Hyprland) / ReviSH (Wayfire)   after the login-screen entries above are installed");
+        if (!noStock) say("    or your usual Hyprland / Wayfire entry: it now starts the shell too");
+        if (labwc && which("labwc")) say("    labwc: its own entry (labwc starts the shell from ~/.config/labwc/autostart)");
+        else if (which("labwc")) say("    labwc is installed: ./install.sh --labwc sets it up too");
+        say("  After logging in, a report of what runs and what is missing:  sh " + g_root + "/scripts/selfcheck.sh");
+        say("  Window title bars on Hyprland (optional):  sh " + g_root + "/scripts/build-hyprland-plugins.sh");
+        say("  Take it out again:  ./install.sh --uninstall");
+        return 0;
+    } catch (const std::exception& e) {
+        fprintf(stderr, "install.sh: %s\n", e.what());
+        return 1;
+    }
+}
+}  // namespace installer
+
+// ------------------------------------------------------------------------------------------- tests (testhooks.hpp)
+namespace {
+using testhooks::Add;
+Add ih1("installer.stage_hook", [](const js::Value&) { return js::Value(stageHook()); });
+Add ih2("installer.HOOK", [](const js::Value&) { return js::Value(std::string(HOOK)); });
+Add ih3("installer.root_commands", [](const js::Value& a) {
+    auto [cmds, left] = rootCommands(testhooks::strv(a[0]), testhooks::strv(a[1]), testhooks::strv(a[2]));
+    js::Value c = js::Value::array();
+    for (auto& cmd : cmds) c.push(testhooks::strs(cmd));
+    return js::Value::array().push(c).push(testhooks::strs(left));
+});
+Add ih4("app_entries.ENTRIES", [](const js::Value&) { return testhooks::strs(std::vector<std::string>(std::begin(appentries::ENTRIES), std::end(appentries::ENTRIES))); });
+Add ih5("app_entries.ICONS", [](const js::Value&) { return testhooks::strs(std::vector<std::string>(std::begin(appentries::ICONS), std::end(appentries::ICONS))); });
+}  // namespace

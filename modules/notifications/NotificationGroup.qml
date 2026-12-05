@@ -1,0 +1,147 @@
+// NotificationGroup.qml — collapsible history group for one application.
+import QtQuick
+import QtQuick.Layouts
+import Quickshell
+import qs.config
+import qs.services
+import qs.components
+
+Box {
+    id: root
+    required property string groupKey
+    property bool expanded: false
+    readonly property var items: {
+        Notifs.history
+        return Notifs.groupItems(groupKey)
+    }
+    readonly property string appName: items.length > 0 ? (items[0].appName || "System") : "System"
+    readonly property string appIcon: items.length > 0 ? (items[0].appIcon || "") : ""
+    readonly property var latest: items.length > 0 ? items[0] : null
+    readonly property bool critical: latest && Notifs.isCritical(latest)
+
+    color: Theme.tonal ? Theme.alpha(Theme.fg, 0.05) : Theme.bgAlt
+    border.color: critical ? Theme.critical : Theme.tonal ? "transparent" : Theme.lineDim
+    implicitHeight: content.implicitHeight + 2 * Theme.pad
+
+    function openLatest() {
+        if (!latest) return
+        const actions = latest.actions ? Array.from(latest.actions) : []
+        const action = actions.find(a => a.identifier === "default") || null
+        Windows.focusAppSoon([latest.desktopEntry, latest.appName])
+        if (action) action.invoke()
+        Notifs.hidePopup(latest)
+    }
+
+    ColumnLayout {
+        id: content
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.top: parent.top
+        anchors.margins: Theme.pad
+        spacing: 6
+
+        RowLayout {
+            id: groupHeader
+            Layout.fillWidth: true
+            spacing: 7
+
+            AppIcon {
+                Layout.preferredWidth: 18
+                Layout.preferredHeight: 18
+                source: {
+                    Config.iconRevision
+                    return root.appIcon ? Quickshell.iconPath(root.appIcon, true) : ""
+                }
+                fallbackText: root.appName
+                mono: !Config.notificationColorImages
+            }
+            Txt {
+                Layout.fillWidth: true
+                text: Theme.tag(root.appName)
+                color: root.critical ? Theme.critical : Theme.fgDim
+                font.pixelSize: Theme.fontSmall
+                font.bold: true
+                elide: Text.ElideRight
+            }
+            Rectangle {
+                visible: root.items.length > 1
+                implicitWidth: countText.implicitWidth + 10
+                implicitHeight: countText.implicitHeight + 4
+                color: Theme.tonal ? Theme.accentSoft : Theme.bgRaised
+                radius: Theme.tonal ? height / 2 : 0
+                border.width: Theme.tonal ? 0 : 1
+                border.color: Theme.lineDim
+                Txt { id: countText; anchors.centerIn: parent; text: root.items.length; font.pixelSize: 10; font.bold: true; color: Theme.tonal ? Theme.accent : Theme.fg }
+            }
+            Txt { text: root.expanded ? "▴" : "▾"; color: Theme.fgDim; font.bold: true }
+            Txt {
+                text: Theme.gClose
+                color: groupClose.containsMouse ? Theme.fg : Theme.fgDim
+                font.pixelSize: 14
+                MouseArea {
+                    id: groupClose
+                    anchors.fill: parent
+                    anchors.margins: -5
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: Notifs.dismissGroup(root.groupKey)
+                }
+            }
+            TapHandler { onTapped: root.expanded = !root.expanded }
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            visible: !root.expanded && !!root.latest
+            spacing: Theme.pad
+
+            Rectangle {
+                visible: root.latest && root.latest.image !== ""
+                Layout.preferredWidth: 44
+                Layout.preferredHeight: 44
+                color: Theme.bgRaised
+                AppIcon {
+                    anchors.fill: parent
+                    artwork: true
+                    source: root.latest ? root.latest.image : ""
+                    mono: !Config.notificationColorImages
+                }
+            }
+            ColumnLayout {
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
+                spacing: 2
+                Txt { Layout.fillWidth: true; text: root.latest ? root.latest.summary : ""; font.bold: true; elide: Text.ElideRight }
+                Txt {
+                    Layout.fillWidth: true
+                    text: root.latest ? root.latest.body : ""
+                    color: Theme.fgDim
+                    font.pixelSize: Theme.fontSmall
+                    maximumLineCount: 2
+                    wrapMode: Text.Wrap
+                    elide: Text.ElideRight
+                }
+            }
+            TapHandler {
+                onTapped: {
+                    if (root.items.length > 1) root.expanded = true
+                    else root.openLatest()
+                }
+            }
+        }
+
+        Column {
+            Layout.fillWidth: true
+            visible: root.expanded
+            spacing: 6
+            Repeater {
+                model: root.items
+                NotificationCard {
+                    required property var modelData
+                    width: parent.width
+                    notif: modelData
+                }
+            }
+        }
+    }
+}

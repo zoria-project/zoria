@@ -1,0 +1,255 @@
+// NotificationCard.qml — one notification (popup or history entry).
+import QtQuick
+import QtQuick.Layouts
+import Quickshell
+import qs.config
+import qs.services
+import qs.components
+
+Box {
+    id: root
+    required property var notif
+    property bool popup: false
+    readonly property bool critical: Notifs.isCritical(notif)
+    readonly property int timeout: notif && notif.expireTimeout > 0 ? notif.expireTimeout * 1000 : Config.notifTimeout
+
+    // Balloon: a rounded white-to-pale-blue box with a tail toward the tray (popups only).
+    readonly property bool balloon: popup && Config.notificationStyle === "balloon"
+    bare: balloon
+    shadowEnabled: !balloon
+    brackets: popup && Config.notificationStyle === "hud"
+    color: balloon ? "transparent" : (popup ? Theme.glassOverlay : Theme.tonal ? Theme.alpha(Theme.fg, 0.05) : Theme.bgAlt)
+    border.color: balloon ? "transparent" : critical ? Theme.critical
+                           : Theme.tonal ? Theme.alpha(Theme.fg, popup ? 0.08 : 0.0)
+                           : (popup ? Theme.line : Theme.lineDim)
+    implicitHeight: layout.implicitHeight + 2 * Theme.pad
+
+    // a notice arriving on screen slides in from the right and fades up (the history list does not move)
+    property real enterProgress: 1
+    transform: Translate { x: Config.reducedMotion ? 0 : (1 - root.enterProgress) * 48 }
+    opacity: enterProgress
+    Component.onCompleted: if (popup && Config.motionStyle !== "none" && Config.motionDuration > 0) enterAnim.start()
+    NumberAnimation {
+        id: enterAnim
+        target: root; property: "enterProgress"; from: 0; to: 1
+        duration: Config.reducedMotion ? 100 : Math.max(180, Config.motionDuration)
+        easing.type: Config.motionStyle === "mechanical" ? Easing.Linear : Easing.OutCubic
+    }
+
+    // Arrival glitch (NEON NOIR, knob): for 120 ms two offset copies of the outline, one red and one cyan, then they are gone.
+    // A popup only; never under reduced motion; a critical notice keeps its own red.
+    Item {
+        id: glitch
+        visible: root.popup && Config.glitch && !Config.reducedMotion
+        anchors.fill: parent; z: 20
+        opacity: 0
+        Rectangle { x: -3; width: parent.width; height: parent.height; radius: root.radius; color: "transparent"; border.width: 1; border.color: "#ff3860" }
+        Rectangle { x: 3; width: parent.width; height: parent.height; radius: root.radius; color: "transparent"; border.width: 1; border.color: "#00f0ff" }
+        SequentialAnimation on opacity {
+            running: glitch.visible
+            NumberAnimation { to: 0.9; duration: 20 }
+            NumberAnimation { to: 0; duration: 100 }
+        }
+    }
+
+    Rectangle {                                    // balloon body
+        visible: root.balloon
+        z: -1
+        anchors.fill: parent
+        radius: 6
+        border.width: 1; border.color: root.critical ? Theme.critical : "#8fa6c4"
+        gradient: Gradient {
+            GradientStop { position: 0; color: "#ffffff" }
+            GradientStop { position: 1; color: "#f0f5fa" }
+        }
+    }
+    Rectangle {                                    // tail, pointing down at the tray
+        visible: root.balloon && Config.barPosition === "bottom"
+        z: -1
+        width: 10; height: 10; rotation: 45
+        x: parent.width - 36
+        y: parent.height - 5
+        color: "#f0f5fa"
+        border.width: 1; border.color: "#8fa6c4"
+    }
+    Rectangle {                                    // hide the tail's inner half
+        visible: root.balloon && Config.barPosition === "bottom"
+        z: -1
+        x: parent.width - 39; y: parent.height - 6; width: 16; height: 5
+        color: "#f0f5fa"
+    }
+
+    ColumnLayout {
+        id: layout
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.top: parent.top
+        anchors.margins: Theme.pad
+        spacing: 4
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 6
+
+            AppIcon {
+                visible: source !== "" || tile
+                Layout.preferredWidth: 16
+                Layout.preferredHeight: 16
+                source: {
+                    Config.iconRevision
+                    return root.notif && root.notif.appIcon ? Quickshell.iconPath(root.notif.appIcon, true) : ""
+                }
+                fallbackText: root.notif && root.notif.appName ? root.notif.appName : ""
+                mono: !Config.notificationColorImages
+            }
+            Txt {
+                Layout.fillWidth: true
+                text: Config.notificationStyle === "balloon"
+                    ? (root.notif && root.notif.appName ? root.notif.appName : "Notification")
+                    : Config.notificationStyle === "dialog"
+                    ? (root.notif && root.notif.appName ? root.notif.appName : "System Message")
+                    : Config.notificationStyle === "workbench"
+                    ? "Request: " + (root.notif && root.notif.appName ? root.notif.appName : "System")
+                    : Config.notificationStyle === "motif"
+                    ? "MESSAGE // " + (root.notif && root.notif.appName ? root.notif.appName.toUpperCase() : "SYSTEM")
+                    : Theme.tag(root.notif && root.notif.appName ? root.notif.appName : "System")
+                color: root.critical ? Theme.critical : Theme.fgDim
+                font.pixelSize: Theme.fontSmall
+                font.bold: true
+                elide: Text.ElideRight
+            }
+            Txt {
+                text: Theme.gClose
+                color: closeMouse.containsMouse ? Theme.fg : Theme.fgDim
+                font.pixelSize: 14
+                MouseArea {
+                    id: closeMouse
+                    anchors.fill: parent
+                    anchors.margins: -4
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: Notifs.dismiss(root.notif)
+                }
+            }
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: Theme.pad
+
+            Rectangle {
+                visible: !!root.notif && root.notif.image !== ""
+                Layout.preferredWidth: 48
+                Layout.preferredHeight: 48
+                Layout.alignment: Qt.AlignTop
+                color: Theme.bgRaised
+                AppIcon {
+                    anchors.fill: parent
+                    artwork: true
+                    source: root.notif ? root.notif.image : ""
+                    mono: !Config.notificationColorImages
+                }
+            }
+
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 2
+                Txt {
+                    Layout.fillWidth: true
+                    text: root.notif ? root.notif.summary : ""
+                    font.bold: true
+                    wrapMode: Text.Wrap
+                    maximumLineCount: 2
+                    elide: Text.ElideRight
+                }
+                Flickable {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: Math.min(bodyText.implicitHeight, Config.notificationScrollable ? 120 : (root.popup ? 64 : 112))
+                    visible: bodyText.text !== ""
+                    contentWidth: width
+                    contentHeight: bodyText.implicitHeight
+                    clip: true
+                    interactive: Config.notificationScrollable && contentHeight > height
+                    boundsBehavior: Flickable.StopAtBounds
+                    Text {
+                        id: bodyText
+                        width: parent.width
+                        text: root.notif ? root.notif.body : ""
+                        color: Theme.fgDim
+                        font.family: Theme.font
+                        font.pixelSize: Theme.fontSmall
+                        wrapMode: Text.Wrap
+                        elide: Config.notificationScrollable ? Text.ElideNone : Text.ElideRight
+                        maximumLineCount: Config.notificationScrollable ? 1000 : (root.popup ? 4 : 8)
+                        textFormat: Text.PlainText
+                    }
+                }
+            }
+        }
+
+        Flow {
+            Layout.fillWidth: true
+            visible: root.buttons.length > 0
+            spacing: 6
+            Repeater {
+                model: root.buttons
+                Btn {
+                    required property var modelData
+                    label: (modelData.text || modelData.identifier || "OK").toUpperCase()
+                    onClicked: root.invoke(modelData)
+                }
+            }
+        }
+    }
+
+    // countdown line (popup only, not for critical)
+    Rectangle {
+        visible: root.popup && !root.critical
+        anchors.left: parent.left
+        anchors.bottom: parent.bottom
+        anchors.margins: 1
+        height: 2
+        color: root.balloon ? Config.aeroGlowTint : Theme.fg
+        width: parent.width - 2
+        NumberAnimation on width {
+            running: root.popup && !root.critical && !hoverArea.hovered
+            from: root.width - 2
+            to: 0
+            duration: root.timeout
+        }
+    }
+
+    HoverHandler { id: hoverArea }
+
+    // actions: "default" is what a click on the card does; the rest become buttons
+    readonly property var actionList: notif && notif.actions ? Array.from(notif.actions) : []
+    readonly property var defaultAction: actionList.find(a => a.identifier === "default") || null
+    readonly property var buttons: actionList.filter(a => a.identifier !== "default")
+
+    function invoke(action) {
+        const n = notif
+        const names = n ? [n.desktopEntry, n.appName] : []
+        // the app gets the action (it jumps to the chat / tab / file) but may not be allowed to
+        // raise its own window on Wayland — bring it forward ourselves. Scheduled in the
+        // Windows singleton first: invoking or hiding destroys this card.
+        Windows.focusAppSoon(names)
+        if (action) action.invoke()
+        Notifs.hidePopup(n)
+    }
+
+    // click on the card body = default action (or just focus the app)
+    TapHandler {
+        acceptedButtons: Qt.LeftButton
+        onTapped: root.invoke(root.defaultAction)
+    }
+    TapHandler {
+        acceptedButtons: Qt.RightButton
+        onTapped: Notifs.hidePopup(root.notif)
+    }
+
+    Timer {
+        running: root.popup && !root.critical && !hoverArea.hovered
+        interval: root.timeout
+        onTriggered: Notifs.hidePopup(root.notif)
+    }
+}

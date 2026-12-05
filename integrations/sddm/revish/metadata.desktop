@@ -1,0 +1,12 @@
+[SddmGreeterTheme]
+Name=ReviSH
+Description=The ReviSH login screen: user, password, session and power on one panel, in the colours of the active preset
+Author=ReviSH
+License=MPL-2.0
+Type=sddm-theme
+Version=1.0
+MainScript=Main.qml
+ConfigFile=theme.conf
+Theme-Id=revish
+Theme-API=2.0
+QtVersion=6

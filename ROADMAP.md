@@ -1,0 +1,161 @@
+# ReviSH roadmap
+
+Written 2026-10-10, when the shell became fully usable day to day on Hyprland 0.56 and Wayfire 0.11 with no major
+inconsistencies. Nothing here has a date. The items are ordered by how soon they pay off, not by size.
+
+**2026-12-03, before a first release (not released yet).** Licence MPL-2.0 (`LICENSE`), a short `README.md`, a local
+git repository (no commits yet). No third-party product names anywhere the user reads (PRESETS 0.10): FRUTIGER
+became SKY GLASS, the option labels, cursor themes, wallpapers, KDE and qt6ct colour schemes and the KWin decoration are
+named after the presets; `tests/test_presets.py` guards every list value, label and string in QML. Built and tested
+this day: the first-run welcome, the package, `revish-deco` and the greeter (below), and these fixes found on the way:
+a real labwc login (no `-C`) never ran the shell, because labwc reads rc.xml and autostart under the XDG_CONFIG_HOME its
+`environment` file sets, the session profile, which had no `labwc` in it (now linked; `tests/test_labwc.py`); without
+the optional `qmltermwidget` the whole shell failed to load (the admin panel's terminal is now loaded, not declared);
+labwc's desktop menus and frame details still looked for the presets' pre-D17b names; files the shell wrote into its
+own folder (`state/`) now go to `~/.local/state/revish`, so the checkout may be read-only.
+Later the same day: the bundled apps (D22) — SEXTANT became DRAGNET and ZOETROPE became GLOAM; both follow the live
+theme (`services/AppTheme.qml` → `scripts/apptheme.py`), have menu entries and cat icons, DRAGNET keeps a history for
+its address bar, remembers each site's zoom and lists its downloads in SIPHON; GLOAM reads track numbers from file
+names, groups compilations and explains an empty search. GRINDER's panel, which had never been wired, is in PANELS and
+writes whole songs (sections, a `song` line, ramps, chords, pads, stems, gapless playback; `tests/test_grinder.py`,
+`tests/grinder_panel.py`). OCCULT became the Grimoire and NOIR a desk at night (D23); then both were taken out (D24), leaving eighteen presets. TUNER → COLORS shows every installed KDE colour scheme as a small window in its own colours (`modules/settings/KdeSchemeGallery.qml`, `scripts/palette.py --schemes`); a click makes it the shell's palette. STANDARD speaks the tonal language (PRESETS D25): a floating panel with islands, workspace pills and glyphs that carry the state; CONTROL as tiles, rings and a greeting with your picture (`config.avatar`, else ~/.face or the account's); soft hover, sentence case. The other presets are untouched. Footprint (tests/test_footprint.py): the floating panels, the admin panel, the help sheet and the task list are built when first opened and let go two minutes after they close (components/PanelLoader.qml; the admin panel stays), and only the CONTROL build the preset uses exists: 355 → 207 MB PSS and a start 2.5× faster in a headless STANDARD session. Workspaces, the keyboard layout and the network follow compositor and NetworkManager events instead of starting a process every 1–10 s; the system monitor reads every 2 s only while something shows it (15 s otherwise) and asks the GPU only on request, never waking a sleeping NVIDIA card; the wallpaper is decoded at the screen's size. The eighteen presets form six families (PRESETS D26): STANDARD, PORCELAIN, SKY GLASS, PROGMAN, MAXIMALIST (polished: cyan ink on the black HUD) and SLAB WORKSPACE, the rest their variants; the gallery shows six cards, and a switch takes ~0.4 s instead of 2–2.6 s. MAXIMALIST is now the monochrome deck, with two moods as variants: NET DIVE (teal black, aqua phosphor) and CHROME CITY (signal yellow, hot red frames) (PRESETS D27); twenty presets. The six are what the gallery shows (variants behind one switch), each with its own desktop picture; a session screen on Super+Escape; your events from local calendars in the clock's calendar and CONTROL (PRESETS D28). Surfaces glide in and out in the preset's own motion, and one menu reaches everything from the keyboard (Super+Alt+Space) (PRESETS D29). A window scanner (Super+I) marks every window with its program's load, the costliest one first, and a window menu (right click in it, or Super+Alt+I) closes, kills, pins, raises, moves or floats it: a wheel in MAXIMALIST, a NeXT-style column with a submenu and an Inspector in SLAB WORKSPACE (PRESETS D30). SONAR shows who your programs talk to (a sonar, or a column browser), what on this computer can be reached and the firewall, blocks a host through pkexec and tells when a program reaches a new host (PRESETS D31). No Python process sits in a session any more: `bin/revish-helper` (C++) watches Wayfire, supervises idling and reads the scanner and SONAR, ~1 MB each instead of 10–12; the rest of the Python is being rewritten in C/C++ (PRESETS D32). Fixed on the way: Wayfire drew its
+own title bar over the shell's floating panels; a preset switch showed Quickshell's "Config reloaded" box; test
+sessions read your notes and could create `~/Music/grinder` (they have folders of their own now).
+Design decisions and open questions referred to as D14, Q6 and so on are in `PRESETS.md`.
+
+## Soon: prove what is built
+
+These exist in the code but have not been confirmed on a real session.
+
+1. **Root-side features.** The SDDM login theme (`install.sh --sddm`), the snapshots panel (snapper through pkexec) and
+   hibernate have only been run as far as a test allows. Hibernate cannot be tried on this machine at all.
+   The greeter (16) went through real greetd and PAM in a VM on 2026-12-03 (`tests/vm/`): boot into it, a wrong password
+   refused, the right one starting labwc with the shell.
+2. **Real-session checks.** Alt+Tab on a real keyboard on Wayfire, the Zed theme, and the keyring and portals (screen
+   sharing, file dialogs) in both sessions. Firefox is no longer themed (PRESETS D33): a session start takes out what the
+   former option left once (`revish-helper apply firefox-remove`); its stylesheets are in `.work/removed-firefox`.
+3. **More than one screen.** `tests/multimonitor.py` (private headless Hyprland) puts a second output at a fractional
+   scale next to the first, checks the bar and wallpaper are on both and that the bar has the new screen's full logical
+   width, and unplugs and plugs the output twice. `tests/wmultimonitor.py` does the same on Wayfire with two outputs
+   from the start (Wayfire cannot add one while it runs): wallpaper and dock on both, each as wide as its output.
+   labwc with two outputs (the second at 1.5): `tests/lmultimonitor.py` photographs each output on its own (it has no IPC
+   to list the shell's surfaces per output); the panel is on both, full width (2026-12-03). Unchecked: real hardware (a
+   real panel's scaling, a real cable).
+4. **Screenshot references.** Done 2026-11-12: references for Hyprland, Wayfire and labwc (`tests/reference`,
+   `tests/reference/wayfire`, `tests/reference/labwc`; `python3 tests/run.py --shots`). The test shell sees a fixed set of
+   18 applications (`tests/fixtures/xdg`), so the launcher no longer moves with what is installed. BLACKOUT's dashboard
+   is back to two buttons (SETTINGS, LOCK), as decided.
+5. **Hyprland plugins after an update, without root.** The session start now rebuilds `hyprbars` and
+   `borders-plus-plus` in the background when they were built here for another Hyprland
+   (`scripts/build-hyprland-plugins.sh --if-stale`); that start goes without them, the next one has them. The pacman
+   hook that closes the gap is written (`integrations/pacman/revish-hyprland-plugins.hook`: after a Hyprland update it
+   rebuilds them as you, in the background); `install.sh` fills it in and prints the root command that installs it.
+   Seen firing on a real `pacman -S hyprland` in a container (2026-12-03, `tests/pacman_hook_container.sh`): plugins
+   built for another commit were rebuilt as the user. The package does not need the hook (its sessions rebuild).
+   Left: running that root command here.
+6. **labwc: what needs a person at the machine.** Unlocking the lock screen with a real password (hyprlock and PAM),
+   suspend and resume, and a real monitor being plugged in and out, with the confirm-or-revert prompt that follows.
+   labwc is proven in a private headless session by `tests/labwc-smoke.py` (workspaces, windows, presets, output
+   changes, clipboard, notifications, real key injection); none of these three can be proven without a screen, a
+   password and a cable. That test had gone stale after the preset renames and hung for four minutes on any failure; it
+   passes again and now stops at the first failed assertion. Note for labwc: the shell cannot read a panel's native
+   minimised state there, because labwc hides the panels from the window list on purpose (`skipTaskbar`).
+   Found before the live checks (2026-11-19): hyprlock opens its PAM conversation as soon as it starts, and one that
+   ends unanswered (a second hyprlock while locked: the idle lock, then the lock before sleep) counts as a failed login;
+   three lock the account for ten minutes. `scripts/labwc-lock.sh` now never starts a second one
+   (`tests/test_lock_script.py`). Also: the ReviSH sessions take the machine's keyboard layout (`localectl`) when the
+   INPUT page sets none, instead of Hyprland's and Wayfire's built-in US (never in the part added to the user's own
+   files); a settings file without `config.presetName` has the applied preset recognised from its values.
+
+## Later: parity and polish
+
+7. **Colours from the wallpaper, everywhere.** Done 2026-10-28: when the colours come from a colour pack or the wallpaper,
+   the shell sends them along (`Themes.palette`) and GTK, Qt, the window frame, the lock screen, the fish/zsh/bash
+   prompts, Zed and the login screen take them (`tokens.use_palette`); applying a whole preset brings its own
+   colours back. Left: a look on a real session.
+8. **Blur behind shell surfaces on Wayfire** (Q6). Works through the blur plugin's rule per layer namespace; Wayfire
+   0.11 weighs the blur by each pixel's alpha, so transparent margins stay sharp (AURORA GLASS looks the same as on
+   Hyprland). Popups of the bar, checked 2026-12-03 (`tests/popup_blur.py`): Wayfire makes them unmanaged views without
+   an app id, and its blur reaches none of them under any rule, so their glass rim is drawn solid there; their bodies
+   were opaque already.
+9. **labwc parity.** labwc gets the frame, keys, lock screen, the fish, zsh and bash prompts and Zed (the prompts are
+   unit-tested), and each new feature still has to be checked there separately.
+10. **Other terminals and shells.** alacritty, foot and kitty are coloured (foot is checked with `foot --check-config`;
+    kitty is not installed here, so its file is checked as text only). fish, zsh and bash have prompts. bash's comes in
+    through `PROMPT_COMMAND`, so a ~/.bashrc that sets `PROMPT_COMMAND` itself beats it; `REVISH_KEEP_PROMPT=1` keeps your own.
+11. **A dock per workspace.** Done on Hyprland and Wayfire: with "this desktop only" on, the dock and the task strip
+    list only what runs on the workspace in front (a minimised window always stays listed). Hyprland's IPC knows each
+    window's workspace; on Wayfire `scripts/wayfire-ipc.py front-watch` works it out from where each window sits in the
+    viewport and reports again after every Wayfire event (`tests/dockperworkspace.py hyprland|wayfire`). The window
+    list panel (TASKS) still spans workspaces. Left: labwc has no IPC for it (the setting stays marked unavailable
+    there), a check on a real session.
+    Since 2026-10-28 also on labwc (`services/LabwcWindows.qml` learns each window's workspace from activation, and
+    `bin/revish-workspaces watch` reports workspace changes at once), and pinning: PIN / UNPIN in the dock's menu, and
+    "Separate pins on each workspace" (`services/Pins.qml`).
+12. **The settings window, KDE and COSMIC style.** Done 2026-10-28 (outside the SKY GLASS Control Panel, which keeps its
+    own layout):
+    - A sidebar with the search on top, the pages under category headings (Appearance, Desktop, Devices, System, Apps),
+      each with an icon. A dot marks a page with changes. Pages with nothing to set in this session are left out, and
+      the CONTROL page, which was reachable only through search, is now listed (Control centre).
+    - Each page has a title, a line saying what it is for, and a "Reset page" button. Its settings sit in section cards
+      (`modules/settings/settingsPages.js` says which setting goes where). Each row has a plain title and a note on the
+      left and its control on the right: switches, sliders with a typed value and its unit (0..1 values as %), segmented
+      buttons, drop-downs, and search inside the font and icon lists.
+    - Settings that came with one particular preset are folded into "From other presets", each tagged with its preset.
+    - The changed mark now means "differs from the applied preset" (it used to mean "differs from Config.qml", so after
+      applying a preset almost every row was marked). The row's reset puts the preset's value back
+      (`Settings.differs / restore / restoreGroup`; a page reset can be undone like a preset).
+    - Presets are a gallery of cards that sketch each preset's desktop in its own colours. Mix and match lists one row
+      per part with a drop-down. My changes also lists the changed settings that no preset sets. "Reset everything"
+      moved from next to the close button to My changes.
+    - Network, Sound, Bluetooth, Displays, Themes, Wallpaper and Shortcuts use the same cards and rows.
+    - Typing goes straight into the search when the window opens; Esc clears it, then closes the window.
+    Checked in private sessions in STANDARD, PORCELAIN, MAINFRAME GREEN and SKY GLASS. Keyboard-only use since
+    2026-12-03 (`tests/keyboard_settings.py`): Tab goes from the search to the pages, Up and Down move between them,
+    Enter or Space opens one, further Tabs reach the page's controls, which show the focus. Left: a look on a real
+    screen, and the Displays page in a KDE session (it reads outputs only there).
+13. **Housekeeping.**
+    - Bug reports from daily use: Meta+Shift+B or the launcher's `bug <what happened>` saves the screen, the shell's and
+      the compositor's logs, the versions, the preset and settings and the selfcheck to `~/revish-bugs/<date-time>/`
+      (`scripts/bug-report.sh`); `selfcheck.sh` now shows its report as well as writing it.
+    - The first-run welcome of `PRESETS.md` C8 (2026-12-03, `modules/help/Welcome.qml`): at the first start of a
+      ReviSH session it offers the presets, lists what is missing with the command that installs each
+      (`install.sh --deps-json`), sets the terminal, file manager and browser, and shows the keys that matter;
+      `>welcome` opens it again (`tests/welcome.py`).
+    - Done: the presets are data files, `presets/<name>.json` in the order of `presets/index.json`.
+    - One helper decides between Hyprland's Lua and classic dispatchers: `scripts/hypr-dispatch.sh` (used by
+      `scripts/kwin.sh`, `services/Compositor.qml` and `services/HyprWindows.qml`).
+    - Done: the codename `gits-unix` became `re-v1` (Q14, `scripts/rename-to-re-v1.sh`), and on 2026-12-03 the shell
+      was named **ReviSH** (D21): the checkout is `~/.config/quickshell/revish`, with symlinks from both old names; the
+      saved state, the session profiles and every file the shell had written under the old name moved with it
+      (`rename-to-revish.py`, kept in `.work/removed-kde-migrations` since D35; its `rollback` undoes it). `~/.config/gits-unix-extras` (KDE's lock screen) is still
+      read under its old name.
+
+## Someday: the big pieces
+
+14. **`revish-deco`, a Wayfire decoration plugin in C++** (D14, Q16). Done 2026-12-03
+    (`integrations/wayfire/revish-deco`): title bars with their own colours per state and a vertical gradient, borders of
+    outline, band and inner line (single, double, Windows-3-style) or bevelled, gradient bands, buttons on both sides in
+    five styles (box, flat, outline, circle, text), a hard offset shadow and dimmed inactive windows; drag, double click,
+    resize from the edges, the buttons. Drawn with cairo into one texture per window at the output's scale, so it works
+    on any renderer. The look comes from the preset (`wayfire.py deco_conf`, `tokens.DECO`); built as the user
+    (`scripts/build-wayfire-deco.sh`, again by the session start after a Wayfire update) or by the package. Without it
+    the stock frames are used. `tests/wdeco.py` checks ten presets and the buttons on PROGMAN.
+15. **`revish-scroll`, a scrolling layout on Wayfire** (Q17). Dropped with OCCULT, the only preset that scrolled (D24).
+16. **A graphical greeter of our own** (Q7), beyond the SDDM theme. Done 2026-12-03 (`greeter/`): greetd runs it in a
+    labwc of its own with no keys or menus; it looks like the SDDM theme of the active preset (`/etc/revish/greeter.conf`,
+    rewritten on preset changes once install-greeter.sh hands it to you), lists users and sessions (TryExec respected),
+    remembers the last ones, and starts the session through `greeter/session.sh`, which logs its output to
+    `~/.local/state/revish/session.log`. `install.sh --greeter` stages it and prints the root steps; switching the login
+    manager stays yours. Tested against a stand-in greetd (`tests/greeter.py`), in a fresh container from the package,
+    and with real greetd and PAM in a VM (`tests/vm/`).
+17. **A package.** Done 2026-12-03 (`packaging/arch/PKGBUILD`, built from the working tree by `packaging/arch/build.sh`):
+    the shell in /usr/share/revish, the helpers in /usr/lib/revish (labwc's workspace helper, revish-deco), the login
+    entries, the SDDM theme, the greeter, and `revish-setup` / `revish` / `revish-greeter`. Installed on a fresh Arch in a
+    container (`tests/package_container.sh`): a new user's `revish-setup --labwc`, the labwc session from its own
+    autostart, the welcome listing what is missing, the packaged greeter. Not published.
+18. **Compositor releases.** Hyprland 0.57 (2026-11) reads only Lua: ported. The ReviSH session starts from
+    `hypr/revish-session.lua` (through `start-hyprland`), the Lua file says everything the hyprlang one did (scrolling
+    layout, every animation style, shadow offset, blur details), plugins built for another Hyprland can no longer stop the
+    configuration (they are configured only once they loaded), and the tests write Lua and use `hyprctl eval`. The
+    hyprlang file stays for 0.56. Wayfire 1.0 is expected to break the plugin ABI.

@@ -1,0 +1,32 @@
+[
+  {
+    "id": "Suru++-Asprómauros",
+    "name": "Suru++ Asprómauros",
+    "archive": "suru-aspromauros.tar.gz",
+    "source": "https://github.com/suru-plus/suru-plus-aspromauros",
+    "revision": "c92fa86d6be242e30459baf32d1a7bd0941d501a",
+    "authors": "Suru++ Project; Andrea Bonanni; Sam Hewitt; see upstream AUTHORS and CREDITS",
+    "license": "GPL-3.0; component notices in COPYING (LGPL-3.0, MIT and others)",
+    "monochrome": true
+  },
+  {
+    "id": "Cawnonical Mono-Glyph Icon Suite (Black)",
+    "name": "Cawnonical Mono-Glyph (Black)",
+    "archive": "cawnonical-black.tar.gz",
+    "source": "https://github.com/Celeths/Cawnsole-HTPC",
+    "revision": "a8b5aac612d96942915d588ecfdc557a786f7c31",
+    "authors": "Celeths / Crow; see packaged LICENSE and upstream project",
+    "license": "GPL-3.0 (packaged LICENSE)",
+    "monochrome": true,
+    "packaging": {
+      "symlinkFixes": {
+        "apps/glyphs/org.qownnotes.QOwnNotes.svg": "QOwnNotes.svg"
+      },
+      "removeBrokenSymlinks": [
+        "actions/glyphs/draw-watercolor-symbolic.svg",
+        "misc/glyphs/stylus-fountain-pen-symbolic.svg",
+        "misc/glyphs/ink-pen-symbolic.svg"
+      ]
+    }
+  }
+]

@@ -1,0 +1,372 @@
+"""The resident helper (tools/helper, bin/revish-helper): the window scanner, SONAR, Wayfire's IPC and the idle
+supervisor, in C++ so that no Python process sits in a session. What it reads, what it sends to each compositor, what it
+refuses, how it is wired. The live paths run in private sessions (tests/scanner.py, tests/sonar_panel.py)."""
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+HELPER = ROOT / "bin/revish-helper"
+CLK = os.sysconf("SC_CLK_TCK")
+PAGE = os.sysconf("SC_PAGE_SIZE")
+
+
+def setUpModule():
+    subprocess.run(["sh", str(ROOT / "scripts/build-helper.sh"), "--if-stale"], check=True)
+
+
+def helper(*args, stdin="", env=None, ok=True):
+    r = subprocess.run([str(HELPER), *map(str, args)], input=stdin, capture_output=True, text=True, timeout=30,
+                       env={**os.environ, **(env or {})})
+    if ok:
+        assert r.returncode == 0, (args, r.stderr)
+    return r
+
+
+def jhelper(*args, **kw):
+    return json.loads(helper(*args, **kw).stdout)
+
+
+def read(path):
+    return (ROOT / path).read_text()
+
+
+def stat_line(pid, comm, ppid, ticks, start):
+    rest = ["S", ppid, 1, 1, 0, -1, 0, 0, 0, 0, 0, ticks, 0, 0, 0, 20, 0, 1, 0, start]
+    return f"{pid} ({comm}) " + " ".join(str(x) for x in rest) + " 0 0\n"
+
+
+def fake_proc(table, uid=None):
+    """table: pid -> (comm, ppid, ticks, start, resident pages, shared pages[, cmdline])"""
+    d = tempfile.mkdtemp()
+    for pid, row in table.items():
+        comm, ppid, ticks, start, res, shared = row[:6]
+        os.makedirs(f"{d}/{pid}")
+        Path(f"{d}/{pid}/stat").write_text(stat_line(pid, comm, ppid, ticks, start))
+        Path(f"{d}/{pid}/statm").write_text(f"1000 {res} {shared} 1 0 1 0\n")
+        Path(f"{d}/{pid}/cmdline").write_bytes((row[6] if len(row) > 6 else comm).encode() + b"\0")
+        Path(f"{d}/{pid}/status").write_text(f"Name:\t{comm}\nUid:\t{os.getuid() if uid is None else uid}\t0\t0\t0\n")
+    Path(f"{d}/stat").write_text("cpu 1 2 3\nbtime 1000\n")
+    os.makedirs(f"{d}/self")
+    return d
+
+
+class Scanner(unittest.TestCase):
+    def test_a_window_costs_its_whole_tree(self):
+        table = {10: ("firefox", 1, 100, 500, 300, 100), 11: ("Web Content (x)", 10, 50, 600, 200, 50),
+                 12: ("Isolated", 11, 25, 700, 100, 20), 20: ("foot", 1, 5, 800, 30, 10)}
+        d = fake_proc(table)
+        Path(f"{d}/ss.txt").write_text('tcp 0 0 1:2 3:4 users:(("Web Content",pid=11,fd=4))\n' * 3)
+        first = jhelper("scan", "load", d, 10)
+        self.assertIsNone(first["cpu"])                 # one reading is not enough to tell
+        self.assertEqual((first["procs"], first["conns"]), (3, 3))
+        self.assertEqual(first["mem"], (200 + 150 + 80) * PAGE)      # private only: resident minus shared
+        before = fake_proc({10: ("firefox", 1, 100 - CLK, 500, 1, 0), 11: ("Web Content", 10, 50, 600, 1, 0), 12: ("Isolated", 11, 25, 700, 1, 0)})
+        self.assertEqual(jhelper("scan", "load", d, 10, "--prev", before)["cpu"], 100.0)   # one core's worth in a second
+        self.assertEqual(jhelper("scan", "load", d, 99)["procs"], 0)
+
+    def test_names_find_every_instance(self):
+        d = fake_proc({30: ("foot", 1, 1, 100, 10, 1), 31: ("sh", 30, 1, 110, 10, 1), 40: ("foot", 1, 1, 50, 10, 1),
+                       50: ("dolphin", 1, 1, 10, 10, 1), 60: ("MainThrd", 1, 1, 10, 10, 1, "/opt/game/bin/game")})
+        m = jhelper("scan", "names", d, "foot", "org.kde.dolphin", "nothing", "game")
+        self.assertEqual(m["foot"], [40, 30])           # oldest first
+        self.assertEqual(m["org.kde.dolphin"], [50])
+        self.assertEqual(m["game"], [60])               # by its command when its name is a thread's
+        self.assertNotIn("nothing", m)
+
+    MONS = [{"id": 0, "name": "DP-1", "x": 0, "y": 0, "width": 1920, "height": 1080, "focused": False,
+             "activeWorkspace": {"id": 1}, "specialWorkspace": {"name": ""}},
+            {"id": 1, "name": "DP-2", "x": 1920, "y": 0, "width": 2560, "height": 1440, "scale": 1.25, "focused": True,
+             "activeWorkspace": {"id": 5}, "specialWorkspace": {"name": ""}}]
+
+    def client(self, addr, mon, ws, x, y, **kw):
+        return dict({"address": addr, "mapped": True, "hidden": False, "at": [x, y], "size": [400, 300], "monitor": mon,
+                     "workspace": {"id": ws, "name": str(ws)}, "class": "foot", "title": "t", "pid": 9,
+                     "floating": False, "pinned": False, "focusHistoryID": 3, "fullscreen": 0}, **kw)
+
+    def test_hyprland_windows_in_front_relative_to_their_screen(self):
+        clients = [self.client("0xa", 0, 1, 10, 20), self.client("0xb", 1, 5, 2000, 50, focusHistoryID=0),
+                   self.client("0xc", 1, 6, 2000, 50), self.client("0xd", 0, 3, 5, 5, pinned=True),
+                   self.client("0xe", 0, 1, 5, 5, hidden=True)]
+        out = jhelper("scan", "windows", "hyprland", stdin=json.dumps({"clients": clients, "monitors": self.MONS}))
+        wins = out["windows"]
+        self.assertEqual([w["id"] for w in wins], ["0xa", "0xb", "0xd"])     # other workspace and hidden ones left out
+        b = wins[1]
+        self.assertEqual((b["output"], b["x"], b["y"], b["focused"]), ("DP-2", 80, 50, True))
+        self.assertIsNone(b["above"])                   # Hyprland has no "always on top"
+        self.assertEqual(out["focused"], "DP-2")
+
+    def test_wayfire_windows_in_front_relative_to_their_output(self):
+        outputs = [{"id": 1, "name": "HEADLESS-1", "geometry": {"x": 0, "y": 0, "width": 1280, "height": 720},
+                    "workspace": {"x": 1, "y": 0, "grid_width": 2, "grid_height": 2}}]
+
+        def view(i, x, **kw):
+            return dict({"id": i, "pid": 5, "app-id": "foot", "title": "t", "role": "toplevel", "mapped": True,
+                         "output-id": 1, "geometry": {"x": x, "y": 100, "width": 300, "height": 200}, "minimized": False,
+                         "sticky": False, "tiled-edges": 0, "activated": False, "always-on-top": False}, **kw)
+        views = [view(1, 100), view(2, 1400), view(3, 1400, sticky=True), view(4, 100, minimized=True),
+                 view(5, 100, role="background"), view(6, 200, **{"always-on-top": True})]
+        wins = jhelper("scan", "windows", "wayfire", stdin=json.dumps({"views": views, "outputs": outputs}))["windows"]
+        self.assertEqual([w["id"] for w in wins], ["1", "3", "6"])
+        self.assertEqual(wins[0]["ws"], 2)              # grid (1, 0) of a 2-wide grid
+        self.assertTrue(wins[2]["above"])
+        self.assertTrue(wins[0]["floating"])
+
+    def test_hyprland_gets_both_forms(self):
+        self.assertEqual(jhelper("scan", "hypr-commands", "close", "0xa"),
+                         [['hl.dsp.window.close({ window = "address:0xa" })', "closewindow", "address:0xa"]])
+        self.assertEqual(jhelper("scan", "hypr-commands", "move", "0xa", "3")[0][1:], ["movetoworkspacesilent", "3,address:0xa"])
+        self.assertEqual([c[1] for c in jhelper("scan", "hypr-commands", "pin", "0xa", "", "tiled")], ["togglefloating", "pin"])
+        self.assertEqual([c[1] for c in jhelper("scan", "hypr-commands", "pin", "0xa", "", "floating")], ["pin"])
+        self.assertEqual(jhelper("scan", "hypr-commands", "top", "0xa"), [])          # Hyprland has none
+
+    def test_wayfire_calls(self):
+        self.assertEqual(jhelper("scan", "wayfire-calls", "close", 7), [["window-rules/close-view", {"id": 7}]])
+        self.assertEqual(jhelper("scan", "wayfire-calls", "pin", 7, "off"), [["wm-actions/set-sticky", {"view_id": 7, "state": False}]])
+        self.assertEqual(jhelper("scan", "wayfire-calls", "top", 7, "on"), [["wm-actions/set-always-on-top", {"view_id": 7, "state": True}]])
+        self.assertEqual(jhelper("scan", "wayfire-calls", "move", 7, "4", 2), [["vswitch/send-view", {"view-id": 7, "x": 1, "y": 1}]])
+
+    def test_kill_refuses_what_is_not_yours_to_end(self):
+        d = fake_proc({1: ("systemd", 0, 0, 0, 1, 0), 50: ("Hyprland", 1, 0, 0, 1, 0), 60: ("quickshell", 1, 0, 0, 1, 0),
+                       70: ("foot", 1, 0, 0, 1, 0), 80: ("foot", 1, 0, 0, 1, 0)})
+        uid = os.getuid()
+        for pid, me, want in ((1, 2, "no"), (50, 2, "no"), (60, 2, "no"), (70, 70, "no"), (99, 2, "no"), (80, 2, "yes")):
+            self.assertEqual(helper("scan", "may-kill", d, pid, uid, me).stdout.strip(), want, pid)
+        self.assertEqual(helper("scan", "may-kill", d, 80, uid + 1, 2).stdout.strip(), "no")      # another user's
+        self.assertNotEqual(helper("scan", "kill", 1, ok=False).returncode, 0)                  # never pid 1
+
+
+SS = """tcp   0 0 192.168.0.7:45454 160.79.104.10:443 users:(("claude",pid=10,fd=19))
+\t cubic rto:257 rtt:56.867/5.285 bytes_sent:889832 bytes_acked:889833 bytes_received:56775 segs_out:904
+tcp   0 0 192.168.0.7:45455 160.79.104.10:443 users:(("claude",pid=10,fd=20))
+\t cubic rtt:30.1/2 bytes_acked:100 bytes_received:200
+tcp   0 0 192.168.0.7:50123 192.168.0.20:445 users:(("MainThrd",pid=999999,fd=641))
+\t bbr rtt:0.5/0.1 bytes_sent:10 bytes_received:20
+udp   0 0 192.168.0.7:68 192.168.0.1:67
+tcp   0 0 127.0.0.1:5000 127.0.0.1:6000 users:(("x",pid=3,fd=1))
+tcp   0 0 [2a00::5]:5000 [2001:db8::1]:443 users:(("curl",pid=11,fd=3))
+"""
+
+
+class Sonar(unittest.TestCase):
+    def test_sockets_with_round_trip_and_bytes(self):
+        socks = jhelper("sonar", "parse", stdin=SS)
+        self.assertEqual(len(socks), 6)
+        a = socks[0]
+        self.assertEqual((a["proto"], a["peer"], a["port"], a["users"], a["rtt"], a["sent"], a["recv"]),
+                         ("tcp", "160.79.104.10", "443", [["claude", 10]], 56.867, 889832, 56775))
+        self.assertEqual(socks[1]["sent"], 100)          # bytes_acked when there is no bytes_sent
+        self.assertEqual(socks[3]["users"], [])          # another user's socket: no name
+        self.assertEqual(socks[5]["peer"], "2001:db8::1")
+
+    def test_the_map_groups_by_program_and_host(self):
+        hosts = jhelper("sonar", "map", "192.168.0.0/24", stdin=SS)
+        by = {(h["prog"], h["ip"]): h for h in hosts}
+        self.assertNotIn(("x", "127.0.0.1"), by)        # this machine talking to itself
+        claude = by[("claude", "160.79.104.10")]
+        self.assertEqual((claude["conns"], claude["rtt"], claude["zone"], claude["service"]), (2, 30.1, "internet", "https"))
+        self.assertEqual(by[("system", "192.168.0.1")]["zone"], "lan")
+        self.assertTrue(by[("system", "192.168.0.1")]["system"])
+        self.assertEqual(by[("curl", "2001:db8::1")]["zone"], "internet")
+
+    def test_zones(self):
+        for ip, nets, want in (("192.168.0.9", ["192.168.0.0/24"], "lan"), ("10.8.0.1", ["192.168.0.0/24"], "private"),
+                               ("100.101.1.1", [], "private"), ("fe80::1", [], "private"), ("127.0.0.53", [], "local"),
+                               ("::1", [], "local"), ("1.1.1.1", ["192.168.0.0/24"], "internet")):
+            self.assertEqual(helper("sonar", "zone", ip, *nets).stdout.strip(), want, ip)
+
+    def ufw(self, rules="", incoming="DROP", enabled="yes"):
+        d = tempfile.mkdtemp()
+        os.makedirs(f"{d}/etc/ufw")
+        os.makedirs(f"{d}/etc/default")
+        Path(f"{d}/etc/ufw/ufw.conf").write_text(f"ENABLED={enabled}\nLOGLEVEL=low\n")
+        Path(f"{d}/etc/default/ufw").write_text(f'DEFAULT_INPUT_POLICY="{incoming}"\nDEFAULT_OUTPUT_POLICY="ACCEPT"\n')
+        Path(f"{d}/etc/ufw/user.rules").write_text(rules)
+        Path(f"{d}/etc/ufw/user6.rules").write_text("")
+        return d
+
+    RULES = ("### tuple ### allow tcp 22 0.0.0.0/0 any 0.0.0.0/0 in\n-A ufw-user-input -p tcp --dport 22 -j ACCEPT\n"
+             "### tuple ### allow any 22000 0.0.0.0/0 any 192.168.0.0/24 in\n"
+             "### tuple ### deny any any 185.12.4.9 any 0.0.0.0/0 out comment=" + "revish-sonar".encode().hex() + "\n"
+             "### tuple ### allow tcp 80,443 0.0.0.0/0 any 0.0.0.0/0 in_eth0\n")
+
+    def test_the_firewall_as_its_files_say(self):
+        fw = jhelper("sonar", "firewall", self.ufw(self.RULES))
+        self.assertTrue(fw["present"] and fw["active"])
+        self.assertEqual((fw["incoming"], fw["outgoing"]), ("deny", "allow"))
+        self.assertEqual([r["text"] for r in fw["rules"]],
+                         ["allow in 22/tcp", "allow in 22000 from 192.168.0.0/24", "deny out to 185.12.4.9", "allow in on eth0 80,443/tcp"])
+        self.assertEqual(fw["blocked"], ["185.12.4.9"])
+        self.assertFalse(jhelper("sonar", "firewall", "/nonexistent")["present"])
+
+    def test_who_can_reach_what_listens(self):
+        listen = ("tcp LISTEN 0 128 0.0.0.0:22 0.0.0.0:* users:((\"sshd\",pid=5,fd=3))\n"
+                  "tcp LISTEN 0 128 127.0.0.1:631 0.0.0.0:*\n"
+                  "udp UNCONN 0 0 0.0.0.0:22000 0.0.0.0:* users:((\"syncthing\",pid=6,fd=9))\n"
+                  "udp UNCONN 0 0 0.0.0.0:54079 0.0.0.0:* users:((\"game\",pid=7,fd=1))\n"
+                  "tcp LISTEN 0 128 *:1716 *:* users:((\"kdeconnectd\",pid=8,fd=2))\n")
+        got = {(x["proto"], x["port"]): x["verdict"] for x in jhelper("sonar", "listening", self.ufw(self.RULES), stdin=listen)}
+        self.assertEqual(got, {("tcp", 22): "open", ("tcp", 631): "local", ("udp", 22000): "limited", ("tcp", 1716): "denied"})
+        got = {(x["proto"], x["port"]): x["verdict"] for x in jhelper("sonar", "listening", self.ufw(enabled="no"), stdin=listen)}
+        self.assertEqual(got[("tcp", 1716)], "unguarded")
+
+    def test_blocking_is_printed_never_run(self):
+        cmds = jhelper("sonar", "block", "185.12.4.9", "2A00:0::1", env={"REVISH_SONAR_ROOT": self.ufw()})
+        self.assertEqual([c[1:] for c in cmds], [["prepend", "deny", "out", "to", "185.12.4.9", "comment", "revish-sonar"],
+                                                 ["prepend", "deny", "out", "to", "2a00::1", "comment", "revish-sonar"]])
+        both = jhelper("sonar", "block", "185.12.4.9", env={"REVISH_SONAR_ROOT": self.ufw(incoming="ACCEPT")})
+        self.assertEqual([c[3:5] for c in both], [["out", "to"], ["in", "from"]])     # a firewall that lets everything in
+        self.assertEqual(jhelper("sonar", "unblock", "185.12.4.9", env={"REVISH_SONAR_ROOT": self.ufw()})[0][1:],
+                         ["delete", "deny", "out", "to", "185.12.4.9"])
+        for bad in ("1.2.3.4; rm -rf /", "10.0.0.0/8", "any", "-h"):
+            self.assertNotEqual(helper("sonar", "block", bad, ok=False).returncode, 0, bad)
+
+    def test_new_hosts_are_told_once_and_not_on_the_first_look(self):
+        state = tempfile.mkdtemp()
+        ss = Path(state) / "ss.txt"
+        env = {"XDG_STATE_HOME": state, "REVISH_SONAR_SS": str(ss)}
+        ss.write_text('tcp 0 0 10.0.0.2:1 93.184.216.34:443 users:(("curl",pid=11,fd=3))\n')
+        self.assertEqual(jhelper("sonar", "check", env=env)["fresh"], [])          # the first look only learns
+        ss.write_text('tcp 0 0 10.0.0.2:1 93.184.216.34:443 users:(("curl",pid=11,fd=3))\n'
+                      'tcp 0 0 10.0.0.2:2 203.0.113.9:8443 users:(("curl",pid=11,fd=4))\n'
+                      'tcp 0 0 10.0.0.2:3 203.0.113.9:443 users:(("firefox",pid=12,fd=4))\n'
+                      'tcp 0 0 10.0.0.2:4 203.0.113.10:443\n')
+        fresh = jhelper("sonar", "check", env=env)["fresh"]
+        self.assertEqual([(f["prog"], f["ip"], f["ports"]) for f in fresh], [("curl", "203.0.113.9", ["8443"])])  # no browsers, no strangers
+        self.assertEqual(jhelper("sonar", "check", env=env)["fresh"], [])          # told once
+        ss.write_text('tcp 0 0 10.0.0.2:2 198.51.100.7:22 users:(("curl",pid=11,fd=4))\n')
+        helper("sonar", "quiet", "curl", env=env)
+        self.assertEqual(jhelper("sonar", "check", env=env)["fresh"], [])          # silenced
+        helper("sonar", "loud", "firefox", env=env)
+        ss.write_text('tcp 0 0 10.0.0.2:3 198.51.100.8:443 users:(("firefox",pid=12,fd=4))\n')
+        self.assertEqual(len(jhelper("sonar", "check", env=env)["fresh"]), 1)      # asked for
+        self.assertTrue(read_state := (Path(state) / "revish/sonar.tsv").read_text())
+        self.assertIn("quiet\tcurl", read_state)
+
+
+class Idle(unittest.TestCase):
+    def command(self, settings, battery=None):
+        home = tempfile.mkdtemp()
+        os.makedirs(f"{home}/revish")
+        Path(f"{home}/revish/labwc.json").write_text(json.dumps(settings))
+        power = tempfile.mkdtemp()
+        if battery:
+            os.makedirs(f"{power}/BAT0")
+            status, *cap = battery.split()
+            Path(f"{power}/BAT0/status").write_text(status + "\n")
+            if cap:
+                Path(f"{power}/BAT0/capacity").write_text(cap[0] + "\n")
+        return jhelper("idle", "--print", power, env={"REVISH_BASE_CONFIG_HOME": home})
+
+    def test_the_policy_as_swayidle_takes_it(self):
+        lock = "sh " + str(ROOT / "scripts/labwc-lock.sh")
+        power = "sh " + str(ROOT / "scripts/screen-power.sh")
+        self.assertEqual(self.command({}), ["swayidle", "-w", "lock", lock, "timeout", "600", lock, "before-sleep", lock,
+                                            "timeout", "900", power + " off", "resume", power + " on"])     # AC: no suspend
+        cmd = self.command({"autoLock": False, "lockOnResume": False, "batterySuspend": 0, "screenOff": 0}, "Discharging 50")
+        self.assertEqual(cmd, ["swayidle", "-w", "lock", lock])
+        self.assertEqual(self.command({}, "Discharging 50")[-3:], ["timeout", "900", "systemctl suspend"])   # on battery
+        self.assertEqual(self.command({}, "Discharging 5")[-3:], ["timeout", "300", "systemctl suspend"])    # below 10 %
+        self.assertEqual(self.command({}, "Discharging")[-3:], ["timeout", "900", "systemctl suspend"])     # no capacity
+        self.assertEqual(self.command({"lockTimeout": 3, "acSuspend": 600})[4:7], ["timeout", "180", lock])
+
+    def test_bad_settings_keep_the_running_policy(self):
+        home = tempfile.mkdtemp()
+        os.makedirs(f"{home}/revish")
+        for bad in ('{"lockTimeout": 0}', '{"autoLock": "yes"}', '{"screenOff": 1.5}', "{not json"):
+            Path(f"{home}/revish/labwc.json").write_text(bad)
+            self.assertNotEqual(helper("idle", "--print", env={"REVISH_BASE_CONFIG_HOME": home}, ok=False).returncode, 0, bad)
+        for script in ("scripts/session.sh", "scripts/labwc-session.sh"):
+            self.assertIn('start "$root/bin/revish-helper" idle', read(script))
+            self.assertNotIn("labwc-idle.py", read(script))
+
+
+class Agenda(unittest.TestCase):
+    """The calendar reader (tools/helper/agenda.cpp) on a calendar written for today: zones, repeats, exceptions."""
+    def test_repeats_zones_and_exceptions(self):
+        import datetime as dt
+        import calendar as cal
+        from zoneinfo import ZoneInfo
+        t = dt.date.today()
+
+        def d(x):
+            return x.strftime("%Y%m%d")
+        evs = [
+            "X-WR-CALNAME:Home",
+            f"BEGIN:VEVENT\nUID:3\nSUMMARY:Stand-up\nDTSTART;TZID=America/New_York:{d(t)}T090000\nDTEND;TZID=America/New_York:{d(t)}T091500\nEND:VEVENT",
+            f"BEGIN:VEVENT\nUID:4\nSUMMARY:Rent\nDTSTART;VALUE=DATE:{d(t.replace(day=1))}\nRRULE:FREQ=MONTHLY;BYMONTHDAY=-1;COUNT=2\nEND:VEVENT",
+            f"BEGIN:VEVENT\nUID:11\nSUMMARY:Last weekday\nDTSTART:{d(t.replace(day=1))}T080000\nRRULE:FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-1;COUNT=1\nEND:VEVENT",
+            f"BEGIN:VEVENT\nUID:9\nSUMMARY:Series\nDTSTART:{d(t)}T120000Z\nDTEND:{d(t)}T130000Z\nRRULE:FREQ=DAILY;COUNT=4\nEXDATE:{d(t + dt.timedelta(days=1))}T120000Z\nEND:VEVENT",
+            f"BEGIN:VEVENT\nUID:9\nRECURRENCE-ID:{d(t + dt.timedelta(days=2))}T120000Z\nSUMMARY:Moved\nDTSTART:{d(t + dt.timedelta(days=2))}T150000Z\nDTEND:{d(t + dt.timedelta(days=2))}T160000Z\nEND:VEVENT",
+            f"BEGIN:VEVENT\nUID:10\nSUMMARY:Folded long\n  title\nLOCATION:Room 4\\, floor 2\nDTSTART:{d(t)}T160000\nDTEND:{d(t)}T170000\nEND:VEVENT",
+            f"BEGIN:VEVENT\nUID:12\nSUMMARY:Trip\nDTSTART;VALUE=DATE:{d(t + dt.timedelta(days=3))}\nDTEND;VALUE=DATE:{d(t + dt.timedelta(days=6))}\nEND:VEVENT",
+        ]
+        tmp = Path(tempfile.mkdtemp())
+        (tmp / "home.ics").write_text("BEGIN:VCALENDAR\r\nVERSION:2.0\r\n" + "\r\n".join(e.replace("\n", "\r\n") for e in evs) + "\r\nEND:VCALENDAR\r\n")
+        out = jhelper("agenda", "--from", (t - dt.timedelta(days=1)).isoformat(), "--days", 70, tmp / "home.ics")
+        by = {}
+        for e in out["events"]:
+            by.setdefault(e["title"], []).append(e)
+        local = lambda s: dt.datetime.fromisoformat(s)
+        ny = dt.datetime(t.year, t.month, t.day, 9, 0, tzinfo=ZoneInfo("America/New_York"))
+        self.assertEqual(local(by["Stand-up"][0]["start"]), ny)                       # another zone, the same moment
+        last = cal.monthrange(t.year, t.month)[1]
+        self.assertEqual(by["Rent"][0]["start"][:10], t.replace(day=last).isoformat())      # the last day of the month
+        self.assertTrue(by["Rent"][0]["allDay"])
+        lw = max(day for day in range(1, last + 1) if dt.date(t.year, t.month, day).weekday() < 5)
+        self.assertEqual(by["Last weekday"][0]["start"][:10], dt.date(t.year, t.month, lw).isoformat())
+        series = sorted(local(e["start"]).astimezone(dt.timezone.utc).date() for e in by["Series"])
+        self.assertEqual(series, [t, t + dt.timedelta(days=3)])                         # one left out, one moved
+        self.assertEqual(local(by["Moved"][0]["start"]).astimezone(dt.timezone.utc).hour, 15)
+        self.assertEqual(by["Folded long title"][0]["location"], "Room 4, floor 2")      # unfolded, unescaped
+        trip = by["Trip"][0]
+        self.assertEqual((trip["start"][:10], trip["end"][:10]), ((t + dt.timedelta(days=3)).isoformat(), (t + dt.timedelta(days=6)).isoformat()))
+        self.assertEqual(jhelper("agenda", "/nonexistent")["events"], [])
+
+
+class Wiring(unittest.TestCase):
+    def test_no_python_sits_in_a_session(self):
+        for qml in ("services/KWin.qml", "services/WayfireWindows.qml", "modules/osd/WindowSwitcher.qml", "services/Scan.qml"):
+            text = read(qml)
+            self.assertNotIn("wayfire-ipc.py", text, qml)
+            self.assertNotIn('"python3"', text, qml)
+        self.assertIn('[Quickshell.shellPath("bin/revish-helper"), "wf", "state-watch"]', read("services/KWin.qml"))
+        self.assertIn("build-helper.sh", read("scripts/start-session.sh"))
+        self.assertIn("build-helper.sh", read("scripts/labwc-session.sh"))
+        pkg = read("packaging/arch/PKGBUILD")
+        self.assertIn('sh scripts/build-helper.sh "$PWD/bin"', pkg)
+        self.assertIn('install -Dm755 bin/revish-helper "$pkgdir/usr/lib/revish/revish-helper"', pkg)
+
+    def test_the_scanner_keys_and_loader(self):
+        table = json.loads(read("assets/keys.json"))
+        self.assertIn(["Meta+I", ["qs", "ui:scanner"]], table["keys"])
+        self.assertIn(["Meta+Alt+I", ["qs", "ui:winmenu"]], table["keys"])
+        self.assertIn(["Middle", ["qs", "ui:winmenu-pointer"], ["qs", "ui:winmenu-release"]], table["buttons"])   # a plain middle click
+        sc = read("services/Shortcuts.qml")
+        self.assertIn('case "scanner": Ui.toggleScanner(); break', sc)
+        self.assertIn('{ id: "ui:winmenu"', sc)
+        self.assertIn("PanelLoader { wanted: Scan.wanted; linger: 60000; ScanOverlay {} }", read("shell.qml"))
+        self.assertIn("scanner = false; Scan.closeMenu()", read("services/Ui.qml"))
+        s = read("services/Scan.qml")
+        self.assertIn('readonly property bool wanted: Ui.scanner || menuFor !== "" || pendingFocused', s)
+        self.assertIn('running: root.wanted && !Debug.off("scan")', s)
+
+    def test_the_look_is_a_setting_and_slab_workspace_takes_the_inspector(self):
+        self.assertIn('key: "scannerStyle", type: "enum"', read("services/Settings.qml"))
+        self.assertIn('property string scannerStyle: "hud"', read("config/Config.qml"))
+        self.assertIn('"config.scannerStyle": "inspector"', read("presets/slab-workspace.json"))
+        self.assertIn("sourceComponent: root.hud ? wheelComponent : columnComponent", read("modules/scan/ScanOverlay.qml"))
+
+    def test_close_and_kill_never_side_by_side_on_the_wheel(self):
+        s = read("services/Scan.qml")
+        order = [k for k in ("close", "pin", "top", "kill", "move") if f'key: "{k}"' in s]
+        self.assertEqual(order, ["close", "pin", "top", "kill", "move"])    # Close at 0, Kill at 3: opposite
+        self.assertIn("readonly property var columnOrder: [0, 5, 1, 2, 4, 3]", s)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,209 @@
+// CalendarPopup.qml — month calendar (Monday first, ISO week numbers). Days with events carry a dot (services/Agenda.qml);
+// a click on a day lists what is on it under the grid, today's by default.
+import QtQuick
+import qs.config
+import qs.services
+import qs.components
+
+BarPopup {
+    id: root
+    name: "calendar"
+    popupWidth: 330
+
+    property date today: new Date()
+    property int year: today.getFullYear()
+    property int month: today.getMonth()
+
+    property date selected: today
+    readonly property var dayEvents: { Agenda.events; return Agenda.on(selected) }
+    onVisibleChanged: if (visible) { today = new Date(); selected = today; year = today.getFullYear(); month = today.getMonth(); Agenda.refreshSoon() }
+
+    function shift(delta) {
+        let m = month + delta, y = year
+        while (m < 0) { m += 12; y-- }
+        while (m > 11) { m -= 12; y++ }
+        month = m
+        year = y
+    }
+    function isoWeek(d) {
+        const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()))
+        const day = t.getUTCDay() || 7
+        t.setUTCDate(t.getUTCDate() + 4 - day)
+        const y0 = new Date(Date.UTC(t.getUTCFullYear(), 0, 1))
+        return Math.ceil(((t - y0) / 86400000 + 1) / 7)
+    }
+    // 6 weeks × 7 days starting on the Monday before the 1st
+    readonly property var cells: {
+        const first = new Date(year, month, 1)
+        const offset = (first.getDay() + 6) % 7
+        const start = new Date(year, month, 1 - offset)
+        const out = []
+        for (let i = 0; i < 42; i++) out.push(new Date(start.getFullYear(), start.getMonth(), start.getDate() + i))
+        return out
+    }
+
+    Txt {
+        width: parent.width
+        horizontalAlignment: Text.AlignHCenter
+        text: Qt.formatDate(root.today, "dddd")
+        color: Theme.fgDim
+        font.pixelSize: Theme.fontSmall
+    }
+    Txt {
+        width: parent.width
+        horizontalAlignment: Text.AlignHCenter
+        text: Qt.formatDate(root.today, "dd.MM.yyyy")
+        font.family: Theme.fontDisplay
+        font.pixelSize: 26
+    }
+
+    // month switcher spans exactly the grid: < flush left, > flush right, title centred between
+    Item {
+        width: grid.width
+        height: 26
+        anchors.horizontalCenter: parent.horizontalCenter
+        Btn { id: prevBtn; anchors.left: parent.left; anchors.verticalCenter: parent.verticalCenter; label: "<"; onClicked: root.shift(-1) }
+        Txt {
+            anchors.left: prevBtn.right
+            anchors.right: nextBtn.left
+            anchors.verticalCenter: parent.verticalCenter
+            horizontalAlignment: Text.AlignHCenter
+            text: Qt.formatDate(new Date(root.year, root.month, 1), "MMMM yyyy").toUpperCase()
+            font.bold: true
+            MouseArea { anchors.fill: parent; onClicked: root.shift(0 - (root.year - root.today.getFullYear()) * 12 - (root.month - root.today.getMonth())) }
+        }
+        Btn { id: nextBtn; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; label: ">"; onClicked: root.shift(1) }
+    }
+
+    Column {
+        id: grid
+        spacing: 2
+        anchors.horizontalCenter: parent.horizontalCenter
+
+        Row {
+            spacing: 2
+            Repeater {
+                model: ["WK", "MO", "TU", "WE", "TH", "FR", "SA", "SU"]
+                Txt {
+                    required property var modelData
+                    width: 36
+                    height: 22
+                    horizontalAlignment: Text.AlignHCenter
+                    text: modelData
+                    color: Theme.fgFaint
+                    font.pixelSize: 10
+                    font.bold: true
+                }
+            }
+        }
+
+        Repeater {
+            model: 6
+            Row {
+                id: week
+                required property int index
+                readonly property var days: root.cells.slice(index * 7, index * 7 + 7)
+                spacing: 2
+
+                Txt {
+                    width: 36
+                    height: 28
+                    horizontalAlignment: Text.AlignHCenter
+                    text: root.isoWeek(week.days[0])
+                    color: Theme.fgFaint
+                    font.pixelSize: 10
+                }
+
+                Repeater {
+                    model: week.days
+                    Rectangle {
+                        id: dayCell
+                        required property var modelData
+                        required property int index
+                        readonly property bool inMonth: modelData.getMonth() === root.month
+                        readonly property bool isToday: modelData.toDateString() === root.today.toDateString()
+                        readonly property bool isSelected: modelData.toDateString() === root.selected.toDateString()
+                        readonly property bool busy: { Agenda.events; return Agenda.busy(modelData) }
+                        width: 36
+                        height: 28
+                        radius: Theme.tonal ? 8 : 0
+                        color: isToday ? Theme.accent : (dayMouse.containsMouse ? Theme.bgRaised : "transparent")
+                        border.width: isToday ? 0 : (isSelected ? 1 : dayMouse.containsMouse ? 1 : 0)
+                        border.color: isSelected ? Theme.accent : Theme.lineDim
+                        Rectangle {                     // something is on this day
+                            visible: dayCell.busy
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            anchors.bottom: parent.bottom
+                            anchors.bottomMargin: 2
+                            width: 4; height: 4; radius: 2
+                            color: dayCell.isToday ? Theme.onAccent : Theme.accent
+                        }
+
+                        Txt {
+                            anchors.centerIn: parent
+                            text: dayCell.modelData.getDate()
+                            font.pixelSize: Theme.fontSmall
+                            font.bold: dayCell.isToday
+                            color: dayCell.isToday ? Theme.onAccent
+                                : !dayCell.inMonth ? Theme.fgFaint
+                                : dayCell.index >= 5 ? Theme.fgDim : Theme.fg
+                        }
+                        MouseArea { id: dayMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.selected = dayCell.modelData }
+                    }
+                }
+            }
+        }
+    }
+
+    // ---- what is on the chosen day
+    Column {
+        width: parent.width
+        spacing: 4
+        Txt {
+            width: parent.width
+            text: Theme.say(root.selected.toDateString() === root.today.toDateString() ? "TODAY" : Qt.formatDate(root.selected, "dddd d MMMM").toUpperCase())
+                + (root.dayEvents.length ? "  ·  " + root.dayEvents.length : "")
+            color: Theme.fgDim
+            font.pixelSize: Theme.fontSmall
+            font.bold: true
+        }
+        Repeater {
+            model: root.dayEvents.slice(0, 5)
+            Row {
+                required property var modelData
+                width: parent.width
+                spacing: 8
+                Rectangle { width: 3; height: evText.implicitHeight; radius: 1; color: Theme.accent }
+                Column {
+                    id: evText
+                    width: parent.width - 11
+                    Txt { width: parent.width; text: modelData.title; elide: Text.ElideRight; font.pixelSize: Theme.fontSmall; font.bold: true }
+                    Txt {
+                        width: parent.width
+                        text: (modelData.allDay ? "all day" : Qt.formatTime(modelData.start, "HH:mm") + "–" + Qt.formatTime(modelData.end, "HH:mm"))
+                            + (modelData.location !== "" ? "  ·  " + modelData.location : "")
+                        color: Theme.fgDim
+                        elide: Text.ElideRight
+                        font.pixelSize: Math.max(10, Theme.fontSmall - 1)
+                    }
+                }
+            }
+        }
+        Txt {
+            visible: root.dayEvents.length > 5
+            text: "+" + (root.dayEvents.length - 5) + " more"
+            color: Theme.fgFaint
+            font.pixelSize: Theme.fontSmall
+        }
+        Txt {
+            visible: root.dayEvents.length === 0
+            width: parent.width
+            wrapMode: Text.Wrap
+            text: Agenda.error !== "" ? Agenda.error
+                : Agenda.sources === 0 ? "No calendars found. Events from Evolution, Thunderbird or khal show here (Settings → Behaviour → calendars)."
+                : "Nothing on this day."
+            color: Theme.fgFaint
+            font.pixelSize: Theme.fontSmall
+        }
+    }
+}

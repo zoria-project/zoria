@@ -1,0 +1,1502 @@
+// Launcher.qml — prompt-style launcher.
+//   text        -> one search over applications, open windows, shell commands, arithmetic
+//                  and the web; ranked by what you actually use (services/Usage.qml)
+//   >           -> command palette: built-in commands (">kill firefox", ">ping 1.1.1.1", ...)
+//                  or any shell command; runs in the background, output shows right here
+//                  (interactive commands like pacman/ssh/htop go to the admin panel TTY)
+//   ;text       -> clipboard history (Enter copies, Shift+Del removes, ";clear" wipes)
+//   :admin      -> panels (:admin :control :tapedeck :dragnet :hourglass :scribe :sonar :siphon :almanac
+//                  :gloam — the plain words :media :browser :gallery :timer :notes :netmon :downloads :sched work too)
+import QtQuick
+import QtQuick.Layouts
+import Quickshell
+import Quickshell.Wayland
+import qs.config
+import qs.services
+import qs.components
+
+PanelWindow {
+    id: root
+    screen: Ui.targetScreen || Quickshell.screens[0]
+
+    anchors { top: true; bottom: true; left: true; right: true }
+    exclusionMode: ExclusionMode.Ignore
+    color: "transparent"
+    visible: rev.shown                         // stays while it glides away (components/Reveal.qml)
+    readonly property bool opened: Ui.launcher && !Ui.authPending
+    // the menu rises from the panel it belongs to (or grows in the middle, for the palette); the screen dims with it
+    Reveal {
+        id: rev
+        open: root.opened
+        edge: root.fullscreenMode || !root.cornerMode ? "center" : root.cornerAtBottom ? "bottom" : "top"
+        distance: 22
+    }
+
+    WlrLayershell.namespace: "revish-launcher"
+    BackgroundEffect.blurRegion: root.glassStart ? startGlass.blurRegion : null
+    WlrLayershell.layer: WlrLayer.Overlay
+    WlrLayershell.keyboardFocus: opened ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+
+    property string query: ""
+    property int current: 0
+    property bool showJob: false        // output pane instead of results
+    // A freshly launched command may open its live output automatically, but
+    // that pane must not linger after the command exits (including ^C/130).
+    // Explicitly opening >jobs leaves this at 0, so finished history can still
+    // be inspected on purpose.
+    property int autoJobId: 0
+    property bool allPrograms: false
+    // The Apps tab of the Spotlight-style launcher (PORCELAIN): a grid of every application instead of the ranked list.
+    property bool appsView: false
+    // WINDOWS 3.1: the Program Manager shows its categories as group windows (GroupWindows.qml) instead of a list and a grid
+    readonly property bool nbHome: Config.columnBrowser && nextMode && plasmaHome       // ColumnBrowser.qml
+    readonly property bool wbDrawers: Config.workbenchDrawers && Config.launcherStyle === "workbench" && plasmaHome       // DrawerWindows.qml
+    readonly property bool pmGroups: Config.programGroups && Config.launcherStyle === "program-manager" && plasmaHome
+    readonly property bool appsTabOn: Config.launcherAppsTab && Config.launcherStyle === "palette" && !showJob && query.trim() === ""
+    property string selectedCategory: ""
+    property int classicCurrent: 0
+    property string plasmaCategory: "FAVORITES"
+    property int plasmaCurrent: 0
+    onShowJobChanged: Qt.callLater(() => {
+        if (root.showJob) jobTerminal.forceActiveFocus()
+        else {
+            root.autoJobId = 0
+            input.forceActiveFocus()
+        }
+    })
+
+    Connections {
+        target: Jobs
+        function onChanged() {
+            if (!root.showJob || root.autoJobId <= 0) return
+            const job = Jobs.jobs.find(j => j.id === root.autoJobId)
+            if (!job || !job.running) root.showJob = false
+        }
+    }
+
+    readonly property bool separateDock: Config.desktopLayout === "panel+dock" || Config.desktopLayout === "separate"
+    readonly property bool integratedPanel: Config.desktopLayout === "panel" || Config.desktopLayout === "bottom-panel"
+    readonly property bool groupMode: Config.launcherStyle === "program-manager" || Config.launcherStyle === "workbench"
+    readonly property bool plasmaMode: Config.launcherStyle === "plasma" || groupMode
+    readonly property bool fullscreenMode: Config.launcherStyle === "plasma-fullscreen"
+    readonly property bool cellMode: Config.launcherStyle === "menu-numbered" || Config.launcherStyle === "run"   // CellMenu.qml
+    readonly property bool cornerMode: !cellMode && !groupMode && !fullscreenMode && (!separateDock || Config.launcherStyle !== "palette") && Config.launcherCorner !== "center"
+    readonly property bool classicMode: Config.launcherStyle === "win7"
+    readonly property bool nextMode: Config.launcherStyle === "nextstep"
+    property alias inputField: input
+    readonly property bool cornerAtBottom: Config.barPosition === "bottom"
+    readonly property int panelRoom: (Config.barHeight
+        + 2 * Config.barInset
+        + Theme.shadow) + 8
+    readonly property real safeTop: cornerAtBottom ? 6 : panelRoom
+    readonly property real dockRoom: separateDock && Config.dockStyle !== "none" && Config.dockStyle !== "nextstep" && Config.dockStyle !== "fkeys" && Config.dockStyle !== "iconrow"
+        ? Config.dockIconSize * Math.max(1, Config.dockHoverScale) + 30
+          + (Config.dockLabels ? Theme.fontSmall + 4 : 0) + Config.barMargin : 0
+    readonly property real safeBottom: (cornerAtBottom ? panelRoom : 6) + dockRoom
+    readonly property real safeHeight: Math.max(1, height - safeTop - safeBottom)
+    readonly property int cornerGap: 6
+    // the corner menu lines up with a floating tonal panel's edge (barMargin + shadow), else 6 px from the screen's
+    readonly property int cornerInset: Theme.tonal && Config.barInset > 0 ? Config.barInset + Theme.shadow : 6
+    // AERO start menu: glass frame, opaque white programs pane, dark-glass places pane.
+    readonly property bool glassStart: classicHome && Config.surfaceStyle === "glass"
+    readonly property bool classicHome: classicMode && !/^[>:;]/.test(query.trim()) && !showJob
+    readonly property bool plasmaHome: (plasmaMode || fullscreenMode || nextMode) && query.trim() === "" && !showJob
+
+    onClassicHomeChanged: if (visible && classicHome) Qt.callLater(() => {
+        classicSearch.text = root.query
+        classicSearch.forceActiveFocus()
+    })
+
+    readonly property var apps: (DesktopEntries.applications.values || [])
+        .filter(e => e && e.id)
+        .map(e => ({ id: String(e.id), name: String(e.name || e.id), icon: String(e.icon || ""),
+                    genericName: String(e.genericName || ""), comment: String(e.comment || ""),
+                    keywords: Array.from(e.keywords || []), categories: Array.from(e.categories || []) }))
+        .sort((a, b) => a.name.localeCompare(b.name))
+
+    readonly property var categoryDefs: [
+        { label: "ACCESSORIES", keys: ["Utility", "ConsoleOnly"] },
+        { label: "DEVELOPMENT", keys: ["Development"] },
+        { label: "EDUCATION", keys: ["Education", "Science"] },
+        { label: "GAMES", keys: ["Game"] },
+        { label: "GRAPHICS", keys: ["Graphics"] },
+        { label: "INTERNET", keys: ["Network", "WebBrowser", "Email", "Chat"] },
+        { label: "MULTIMEDIA", keys: ["AudioVideo", "Audio", "Video"] },
+        { label: "OFFICE", keys: ["Office"] },
+        { label: "SETTINGS", keys: ["Settings"] },
+        { label: "SYSTEM", keys: ["System"] }
+    ]
+
+    // a glyph for each category (the tonal launcher shows one before the name)
+    function categoryGlyph(label) {
+        const m = { "FAVORITES": 0xF04CE, "ALL APPLICATIONS": 0xF003B, "ACCESSORIES": 0xF1064, "DEVELOPMENT": 0xF0169, "EDUCATION": 0xF0474,
+                    "GAMES": 0xF0297, "GRAPHICS": 0xF03D8, "INTERNET": 0xF01E7, "MULTIMEDIA": 0xF075A, "OFFICE": 0xF0219, "SETTINGS": 0xF0493,
+                    "SYSTEM": 0xF0AAB, "OTHER": 0xF01D8 }
+        return Theme.g(m[label] || 0xF0614)
+    }
+    function categoryFor(entry) {
+        const cats = entry && entry.categories ? entry.categories : []
+        for (const def of categoryDefs)
+            for (const key of def.keys)
+                if (cats.indexOf(key) >= 0) return def.label
+        return "OTHER"
+    }
+
+    readonly property var categoryGroups: {
+        const out = []
+        for (const def of categoryDefs) {
+            const members = apps.filter(e => categoryFor(e) === def.label)
+            if (members.length > 0) out.push({ label: def.label, count: members.length })
+        }
+        const other = apps.filter(e => categoryFor(e) === "OTHER")
+        if (other.length > 0) out.push({ label: "OTHER", count: other.length })
+        return out
+    }
+
+    readonly property var pinnedApps: {
+        const out = []
+        for (const id of (Pins.current || [])) {
+            const key = String(id).replace(/\.desktop$/, "")
+            const entry = apps.find(e => e.id.replace(/\.desktop$/, "") === key)
+            if (entry && out.indexOf(entry) < 0) out.push(entry)
+        }
+        return out
+    }
+
+    readonly property var plasmaCategories: [{ label: "FAVORITES", count: pinnedApps.length }, { label: "ALL APPLICATIONS", count: apps.length }]
+        .concat(categoryGroups)
+    readonly property var plasmaApps: plasmaCategory === "FAVORITES" ? pinnedApps
+        : plasmaCategory === "ALL APPLICATIONS" ? apps
+        : apps.filter(e => categoryFor(e) === plasmaCategory)
+
+    readonly property var classicItems: {
+        if (query.trim() !== "") return results
+        if (!allPrograms)
+            return pinnedApps.map(e => ({ kind: "app", name: e.name, entry: e }))
+        return categoryGroups.map(g => ({ kind: "category", name: g.label, count: g.count }))
+    }
+    readonly property var classicCategoryApps: apps.filter(e => categoryFor(e) === selectedCategory)
+
+    readonly property bool clipMode: query.startsWith(";")
+    readonly property bool paletteMode: query.startsWith(">")
+    onClipModeChanged: if (clipMode) Clipboard.refresh()
+
+    // ------------------------------------------------------------------ command palette
+    // arg: placeholder when the command takes an argument (optional: may be left empty);
+    // cmd(arg) -> shell command, js(arg) -> in-shell action, tty -> run in the admin terminal
+    function sq(s) { return "'" + String(s).replace(/'/g, "'\\''") + "'" }
+    readonly property var palette: [
+        { name: "reload",       desc: "reload the shell",                        js: () => Quickshell.reload(true) },
+        { name: "admin",        desc: "open the sysadmin panel",                 js: () => Ui.toggleAdmin() },
+        { name: "tty",          arg: "command", desc: "run in your SHELL pane of the admin panel", tty: true, cmd: a => a },
+        { name: "lock",         desc: "lock the screen",                         js: () => Compositor.lock() },
+        { name: "bug",          arg: "what happened", optional: true, desc: "save a bug report: screen, logs, versions → ~/revish-bugs",
+          js: a => Quickshell.execDetached(["sh", Quickshell.shellPath("scripts/bug-report.sh"), "--after", "0.8"].concat(a ? [a] : [])) },
+        { name: "suspend",      exact: true, desc: "suspend to RAM",                          cmd: () => "systemctl suspend" },
+        { name: "hibernate",    exact: true, hibernate: true, desc: "suspend to disk",        js: () => Compositor.hibernate() },
+        { name: "logout",       exact: true, desc: "end this session",                        js: () => Compositor.logout() },
+        { name: "reboot",       exact: true, desc: "restart the machine",                     cmd: () => "systemctl reboot" },
+        { name: "poweroff",     exact: true, desc: "shut down",                               cmd: () => "systemctl poweroff" },
+        { name: "kill",         arg: "process", desc: "terminate processes by name (SIGTERM)", cmd: a => "pkill -e -- " + sq(a) + " || echo 'no process named like that'" },
+        { name: "kill9",        arg: "process", desc: "force-kill processes by name (SIGKILL)", cmd: a => "pkill -9 -e -- " + sq(a) + " || echo 'no process named like that'" },
+        { name: "ps",           arg: "filter", optional: true, desc: "processes by memory, optional filter", cmd: a => "ps -eo pid,user,%cpu,%mem,rss,comm --sort=-%mem | " + (a ? "grep -i -- " + sq(a) : "head -n 25") },
+        { name: "night",        desc: "toggle night light",                      js: () => Display.toggleNight() },
+        { name: "wifi",         arg: "on|off", optional: true, desc: "wifi radio",               cmd: a => "nmcli radio wifi " + (a === "off" ? "off" : "on") + " && nmcli radio wifi" },
+        { name: "bt",           arg: "on|off", optional: true, desc: "bluetooth power",          cmd: a => "bluetoothctl power " + (a === "off" ? "off" : "on") },
+        { name: "ip",           desc: "addresses and default route",             cmd: () => "ip -brief addr; echo; ip route show default" },
+        { name: "pubip",        desc: "public IP address",                       cmd: () => "curl -fsS --max-time 5 https://ifconfig.me; echo" },
+        { name: "ping",         arg: "host", optional: true, desc: "ping a host 4 times",        cmd: a => "ping -c 4 -W 2 -- " + sq(a || "1.1.1.1") },
+        { name: "trace",        arg: "host", optional: true, desc: "traceroute (ASCII path)",    cmd: a => sq(Quickshell.shellPath("bin/revish-helper")) + " netmap trace " + sq(a || "1.1.1.1") },
+        { name: "netmap",       desc: "who talks to whom right now",             cmd: () => sq(Quickshell.shellPath("bin/revish-helper")) + " netmap map" },
+        { name: "dns",          arg: "name", optional: true, desc: "resolve a name",             cmd: a => "resolvectl query -- " + sq(a || "archlinux.org") + " 2>&1 || getent ahosts " + sq(a) },
+        { name: "flushdns",     desc: "flush systemd-resolved caches",           cmd: () => "resolvectl flush-caches && echo flushed" },
+        { name: "pipewire",     desc: "restart pipewire + wireplumber",          cmd: () => "systemctl --user restart pipewire pipewire-pulse wireplumber && echo restarted" },
+        { name: "plasmashell",  kde: true, desc: "restart plasmashell (wallpaper/desktop)",  cmd: () => "systemctl --user restart plasma-plasmashell && echo restarted" },
+        { name: "failed",       desc: "failed systemd units",                    cmd: () => "systemctl --failed --no-pager; systemctl --user --failed --no-pager" },
+        { name: "errors",       desc: "errors in this boot's journal",           cmd: () => "journalctl -b -p 3 --no-pager | tail -n 40" },
+        { name: "df",           desc: "disk usage",                              cmd: () => "df -h -x tmpfs -x devtmpfs -x efivarfs" },
+        { name: "updates",      desc: "pending package updates",                 cmd: () => "checkupdates 2>/dev/null || echo 'checkupdates not available (pacman-contrib)'" },
+        { name: "update",       desc: "full system upgrade (in the admin SHELL pane)",         tty: true, cmd: () => "sudo pacman -Syu" },
+        { name: "clipclear",    desc: "wipe clipboard history",                  js: () => Clipboard.clear() },
+        { name: "rec",          arg: "region | screen | window | stop", optional: true,
+          desc: "screen recording — the REC chip on the bar stops it too", js: a => Rec.command(a) },
+        { name: "gif",          arg: "file · or empty for the last recording · [start] [seconds]", optional: true,
+          desc: "turn a recording into a GIF (ffmpeg, own palette)", js: a => Rec.gifCommand(a) },
+        { name: "shot",         desc: "screenshot region to clipboard",          cmd: () => "sleep 0.3; sh " + sq(Quickshell.shellPath("scripts/screenshot.sh")) + " region-clip " + sq(Config.screenshotDir) + " 0" },
+        { name: "snapshots",    desc: "admin: system snapshots (snapper) — take one, see changes, roll back",
+          js: () => { const i = Admin.categoryIndexFor("snapshots"); if (i >= 0) { Admin.selectCategory(i); const v = Admin.views.findIndex(x => x.key === "snapshots"); if (v >= 0) Admin.selectView(v) } Ui.launcher = false; if (!Ui.admin) Ui.toggleAdmin() } },
+        { name: "webapp",       arg: "NAME URL · rm NAME · (nothing: list)", optional: true,
+          desc: "a web site as its own application: launcher entry, window without browser bars",
+          cmd: a => { const w = sq(Quickshell.shellPath("bin/revish-helper")) + " webapp"; const t = String(a || "").trim()
+                      if (t === "") return w + " list"
+                      const parts = t.split(/\s+/)
+                      if (parts[0] === "rm" || parts[0] === "remove") return w + " rm " + sq(parts.slice(1).join(" "))
+                      if (parts.length < 2) return "echo 'usage: >webapp NAME URL'"
+                      return w + " add " + sq(parts.slice(0, -1).join(" ")) + " " + sq(parts[parts.length - 1]) + " && echo 'added: find it in the launcher'" } },
+        { name: "screensaver",  desc: "start the screensaver now", js: () => { Ui.launcher = false; Ui.screensaver = true } },
+        { name: "ocr",          desc: "read the text in a screen region onto the clipboard (tesseract)", js: () => Shortcuts.run("shot:ocr") },
+        { name: "diag",         desc: "admin: diagnostics (temps, fans, cores, gpu, battery)", js: () => { const i = Admin.categoryIndexFor("diag"); if (i >= 0) { Admin.selectCategory(i); const v = Admin.views.findIndex(x => x.key === "diag"); if (v >= 0) Admin.selectView(v) } if (!Ui.admin) Ui.toggleAdmin() } },
+        { name: "timer",        arg: "25m / 1h30 / 12:30", optional: true, desc: "HOURGLASS — timer; with an argument starts a countdown", js: a => { if (a) Timers.addText(a, ""); Panels.setOpen("timer", true) } },
+        { name: "grinder",      arg: "play | stop | edit | render | stems | new <name> | ls | bpm 220 | term", optional: true,
+          desc: "GRINDER — speedcore / breakcore loops and songs; edit opens the panel; scripts live in ~/Music/grinder",
+          js: a => Grinder.command(a) },
+        { name: "beat",         arg: "file.gr", optional: true, desc: "GRINDER in a terminal: live-reloading loop you can watch",
+          cmd: a => { const f = a || "~/Music/grinder/beat.gr"; const g = "'" + Quickshell.shellPath("bin/revish-helper") + "' grinder"
+                      return "mkdir -p \"$(dirname " + f + ")\"; [ -f " + f + " ] || " + g + " demo > " + f
+                           + "; echo \"editing: " + f + "\"; " + g + " watch " + f }, tty: true },
+        { name: "theme",        arg: "next | prev | gruvbox | nord | mocha | tokyo | rose pine | everforest | paper | wallpaper", optional: true,
+          desc: "colour pack — only the palette, the rest of the look stays", js: a => Themes.command(a) },
+        { name: "wall",         arg: "random | path | theme", optional: true,
+          desc: "wallpaper — random one from your folder, or the palette from the current one", js: a => Wallpaper.command(a) },
+        { name: "keys",         desc: "the shortcut sheet — every key this desktop answers to", js: () => Ui.toggleHelp() },
+        { name: "welcome",      desc: "the first-run welcome: a look, what is missing, default apps, the keys", js: () => Ui.openWelcome() },
+        { name: "settings",     desc: "TUNER — settings, theme, shortcuts", js: () => Panels.setOpen("cfg", true) },
+        { name: "quick",        arg: "list | hide NAME | show NAME | toggle NAME", optional: true,
+          desc: "show or hide one quick toggle in CONTROL", js: a => Settings.quickCommand(a) },
+        { name: "blocks",       desc: "COMMANDS — edit custom blocks shown in CONTROL", js: () => Panels.setOpen("commands", true) },
+        { name: "commands",     desc: "COMMANDS — add, order and remove CONTROL blocks", js: () => Panels.setOpen("commands", true) },
+        { name: "game",         desc: "GAME — effects off, performance profile, nothing interrupts", js: () => Game.toggle() },
+        { name: "cinema",       desc: "SEANS — cinema mode: DND, no CRT, panels away, no sleep", js: () => Cinema.toggle() },
+        { name: "remind",       arg: "18:30 call mum / 25m stretch", desc: "reminder — notification at that time",
+          js: a => Reminders.addLine(a) },
+        { name: "notes",        desc: "SCRIBE — markdown scratchpad",            js: () => Panels.setOpen("notes", true) },
+        { name: "media",        desc: "TAPEDECK — media center",                  js: () => Panels.setOpen("media", true) },
+        { name: "web",          arg: "url or search", optional: true, desc: "DRAGNET — browser; opens the page or a search", js: a => Panels.run("web", a ? ["--open", a] : ["--show"]) },
+        { name: "gallery",      arg: "file, folder or link", optional: true, desc: "GLOAM — media gallery; opens / plays the argument", js: a => Panels.run("zoe", a ? ["--open", a] : ["--show"]) },
+        { name: "vsearch",      arg: "title", desc: "GLOAM — search library, YouTube, PeerTube, Archive", js: a => Panels.run("zoe", ["--search", a]) },
+        { name: "play",         arg: "file or link", desc: "GLOAM — play a video, song or stream link",   js: a => Panels.run("zoe", ["--open", a]) },
+        { name: "netmon",       desc: "SONAR — live network monitor",             js: () => Panels.setOpen("net", true) },
+        { name: "dl",           arg: "url", optional: true, desc: "SIPHON — downloads; a link adds it to the queue", js: a => { if (a) Downloads.add(a, "auto"); Panels.setOpen("dl", true) } },
+        { name: "sched",        desc: "ALMANAC — systemd timers and cron",        js: () => Panels.setOpen("sched", true) },
+        { name: "jobs",         desc: "show background jobs",                    jobs: true },
+        { name: "clearjobs",    desc: "forget finished jobs",                    js: () => Jobs.clearFinished() }
+    ].filter(c => (!c.kde || !Compositor.nativeSession) && (!c.hibernate || Compositor.canHibernate))   // KDE-only commands outside KDE; hibernate where the machine can
+
+    // ------------------------------------------------------------------ matching
+    // 0 = no match; a name you start typing beats a name that merely contains the letters
+    function fuzzy(hay, needle) {
+        if (needle === "") return 10
+        const h = String(hay).toLowerCase()
+        if (h === needle) return 120
+        if (h.startsWith(needle)) return 100
+        const words = h.split(/[\s\-_.:/]+/)
+        for (const w of words) if (w.startsWith(needle)) return 80
+        if (h.indexOf(needle) >= 0) return 60
+        let i = 0
+        for (let c = 0; c < h.length && i < needle.length; c++) if (h.charAt(c) === needle.charAt(i)) i++
+        return i === needle.length ? 35 : 0
+    }
+
+    // ------------------------------------------------------------------ arithmetic
+    // "2+2*3", "1024/16", "(5+3)^2" — no eval, just a small recursive descent parser
+    function calc(src) {
+        const s = String(src).replace(/\s+/g, "")
+        if (s === "" || !/^[-+*/%^().0-9]+$/.test(s)) return null
+        if (!/[-+*/%^]/.test(s) || !/[0-9]/.test(s)) return null
+        let i = 0
+        function peek() { return s.charAt(i) }
+        function atom() {
+            if (peek() === "(") { i++; const v = sum(); if (peek() === ")") i++; return v }
+            if (peek() === "-") { i++; return -atom() }
+            if (peek() === "+") { i++; return atom() }
+            let j = i
+            while (j < s.length && /[0-9.]/.test(s.charAt(j))) j++
+            if (j === i) return NaN
+            const v = parseFloat(s.slice(i, j))
+            i = j
+            return v
+        }
+        function power() {
+            let v = atom()
+            while (peek() === "^") { i++; v = Math.pow(v, atom()) }
+            return v
+        }
+        function product() {
+            let v = power()
+            while (peek() === "*" || peek() === "/" || peek() === "%") {
+                const op = s.charAt(i++)
+                const r = power()
+                v = op === "*" ? v * r : op === "/" ? v / r : v % r
+            }
+            return v
+        }
+        function sum() {
+            let v = product()
+            while (peek() === "+" || peek() === "-") {
+                const op = s.charAt(i++)
+                const r = product()
+                v = op === "+" ? v + r : v - r
+            }
+            return v
+        }
+        const v = sum()
+        if (i !== s.length || !isFinite(v)) return null
+        return Math.round(v * 1e9) / 1e9
+    }
+
+    readonly property var results: {
+        if (clipMode) {
+            const f = query.slice(1).trim().toLowerCase()
+            if (f === "clear") return [{ kind: "clipclear", name: "CLEAR CLIPBOARD HISTORY (" + Clipboard.items.length + " entries)" }]
+            return Clipboard.items
+                .filter(i => f === "" || i.text.toLowerCase().indexOf(f) >= 0)
+                .map(i => ({ kind: "clip", name: i.text, id: i.id }))
+        }
+        if (paletteMode) {
+            // Some entry points already prefill `>` in the input. Be tolerant
+            // when the user types another one, instead of passing it to the
+            // shell where it becomes an output-redirection operator.
+            const raw = query.replace(/^>+\s*/, "")
+            const trimmed = raw.trim()
+            const sp = trimmed.search(/\s/)
+            const word = (sp < 0 ? trimmed : trimmed.slice(0, sp)).toLowerCase()
+            const arg = sp < 0 ? "" : trimmed.slice(sp + 1).trim()
+            const out = []
+            for (const p of palette) {
+                // while typing the argument only the exact command stays
+                const ok = sp < 0 ? (word === "" || p.name.startsWith(word) || (word.length > 1 && p.name.indexOf(word) >= 0)) : p.name === word
+                if (ok) out.push({ kind: "palette", name: p.name, entry: p, arg: arg })
+            }
+            out.sort((a, b) => (b.name === word) - (a.name === word) || (b.name.startsWith(word)) - (a.name.startsWith(word)))
+            if (trimmed !== "" && !(out.length > 0 && out[0].name === word && sp < 0 && !out[0].entry.arg))
+                out.push({ kind: "cmd", name: trimmed, cmd: trimmed })
+            return out
+        }
+        const raw = query.trim()
+        const q = raw.toLowerCase()
+        if (q.startsWith(":")) {
+            return [
+                { kind: "special", name: ":admin   — admin panel", act: "admin" },
+                { kind: "special", name: ":control — control center", act: "sidebar" }
+            ].concat(Panels.list.map(p => ({
+                kind: "special",
+                name: (":" + p.label.toLowerCase()).padEnd(11, " ") + "— " + p.desc + (Panels.isOpen(p.key) ? "   [open]" : ""),
+                alias: ":" + p.alias,
+                act: "panel", panel: p.key
+            }))).concat([
+                { kind: "special", name: ":reload  — reload shell", act: "reload" }
+            ]).filter(s => q === ":" || s.name.indexOf(q) === 0 || (s.alias && s.alias.indexOf(q) === 0))
+        }
+        // ---------------- one search over everything
+        const hits = []
+
+        // arithmetic first: it is never what you meant unless it parses
+        const c = calc(raw)
+        if (c !== null) hits.push({ kind: "calc", name: raw + "  =  " + c + "      [Enter copies]", value: String(c), s: 400 })
+
+        // applications
+        for (const e of apps) {
+            let sc = fuzzy(e.name || "", q)
+            if (sc === 0 && q !== "") {
+                const extra = ((e.genericName || "") + " " + (e.comment || "") + " " + (e.keywords || []).join(" ")).toLowerCase()
+                if (extra.indexOf(q) >= 0) sc = 25
+            }
+            if (sc === 0) continue
+            const uid = "app:" + e.name
+            hits.push({ kind: "app", name: e.name, entry: e, uid: uid, s: sc + 6 + Math.min(60, Usage.score(uid) * 12) })
+        }
+
+        // open windows — switch to one by its title
+        if (q !== "") {
+            for (const w of Windows.windows) {
+                const t = Windows.titles[w.id] || w.cls
+                const sc = Math.max(fuzzy(t, q), fuzzy(w.cls, q) - 10)
+                if (sc < 35) continue
+                hits.push({ kind: "window", name: "⇱  " + t + "   [" + w.cls + "]", id: w.id, s: sc + 4 })
+            }
+        }
+
+        // built-in commands (the > palette, searchable without the prefix)
+        if (q !== "") {
+            for (const p of palette) {
+                let sc = fuzzy(p.name, q)
+                if (sc === 0 && q.length >= 3 && p.desc.toLowerCase().indexOf(q) >= 0) sc = 30
+                if (sc < 30) continue
+                const uid = "cmd:" + p.name
+                hits.push({ kind: "palette", name: p.name, entry: p, arg: "", uid: uid,
+                            s: sc - 4 + Math.min(40, Usage.score(uid) * 10) })
+            }
+        }
+
+        hits.sort((a, b) => b.s - a.s || String(a.name).localeCompare(String(b.name)))
+        const out = hits.slice(0, Math.max(10, Config.launcherResults))
+
+        // a path opens in its own app, anything else can still go to the web
+        if (raw.startsWith("/") || raw.startsWith("~/")) out.push({ kind: "path", name: "open  " + raw, path: raw })
+        if (q !== "" && c === null) out.push({ kind: "web", name: "search the web for  “" + raw + "”", q: raw })
+        return out
+    }
+
+    // the menu is set up once it is mapped (a field cannot take the keyboard before)
+    onOpenedChanged: if (opened) Qt.callLater(root.whenOpened)
+    function whenOpened() {
+        if (!opened) return
+            input.text = Ui.launcherPrefix
+            query = input.text
+            current = 0
+            showJob = false
+            allPrograms = false
+            appsView = false
+            selectedCategory = ""
+            classicCurrent = 0
+            // Application Dashboard starts where a fullscreen launcher is
+            // expected to start: the complete application grid.  Kickoff
+            // keeps its more useful compact favourites home.
+            plasmaCategory = root.fullscreenMode ? "ALL APPLICATIONS" : "FAVORITES"
+            plasmaCurrent = 0
+            if (root.classicHome) classicSearch.forceActiveFocus()
+            else if (root.cellMode && cellLoader.item) { cellLoader.item.field.text = root.query; cellLoader.item.focusInput() }
+            else input.forceActiveFocus()
+            header.replay()
+            Windows.fetchTitles(Windows.windows.map(w => w.id))
+            if (clipMode) Clipboard.refresh()
+    }
+    onResultsChanged: current = 0
+    onClassicItemsChanged: Qt.callLater(() => { root.classicCurrent = 0 })
+    onPlasmaAppsChanged: Qt.callLater(() => { root.plasmaCurrent = 0 })
+
+    function acceptClassic(i) {
+        if (query.trim() !== "") { accept(i); return }
+        const item = classicItems[i]
+        if (!item) return
+        if (item.kind === "app") {
+            launchApp(item.entry)
+        } else if (item.kind === "category") {
+            selectedCategory = item.name
+        }
+    }
+
+    function acceptPlasma(i) {
+        const entry = plasmaApps[i]
+        if (!entry) return
+        launchApp(entry)
+    }
+
+    function openDrawer(label) { if (wbLoader.item) wbLoader.item.open(String(label).toUpperCase()) }       // for tests and scripts
+
+    function launchApp(app) {
+        if (!app || !app.id) return
+        // Resolve only at activation; delegates keep plain data, never live QObjects.
+        const entry = DesktopEntries.byId(app.id)
+        if (!entry) { console.warn("Application no longer available: " + app.id); return }
+        try {
+            entry.execute()
+            Usage.bump("app:" + app.name)
+            Ui.launcher = false
+        } catch (error) { console.warn("Could not launch " + app.id + ": " + error) }
+    }
+
+    // run a shell command: background job, or the admin TTY when it needs a terminal
+    // raw = typed by you (your shell's syntax, runs in $SHELL); otherwise a built-in POSIX command
+    function runCommand(cmd, label, forceTty, raw) {
+        if (forceTty || Jobs.interactive(cmd)) {
+            Ui.launcher = false
+            if (AdminTerm.available) {
+                if (!Ui.admin) Ui.toggleAdmin()
+                AdminTerm.switchTo("user")
+                AdminTerm.send("user", cmd, raw)
+                AdminTerm.tty.focus()
+            } else {
+                Quickshell.execDetached([Config.terminal, "-e", raw ? Jobs.userShell : "sh", "-c", cmd])
+            }
+            return
+        }
+        const job = Jobs.run(cmd, label, raw)
+        if (job) {
+            autoJobId = job.id
+            showJob = true
+        }
+    }
+
+    function accept(i) {
+        const r = results[i]
+        if (!r) return
+        if (r.kind === "palette") {
+            const p = r.entry
+            // destructive commands run only when their full name was typed
+            if (p.exact && query.replace(/^>+\s*/, "").trim().split(/\s/)[0].toLowerCase() !== p.name) {
+                input.text = ">" + p.name
+                return
+            }
+            if (p.arg && r.arg === "" && !p.optional) {
+                // needs an argument: complete the name and wait for it
+                input.text = ">" + p.name + " "
+                return
+            }
+            Usage.bump("cmd:" + p.name)
+            if (p.jobs) { autoJobId = 0; showJob = true; return }
+            if (p.js) { Ui.launcher = false; p.js(r.arg); return }
+            runCommand(p.cmd(r.arg), p.name + (r.arg ? " " + r.arg : ""), !!p.tty, p.name === "tty")
+            return
+        }
+        if (r.kind === "cmd") { if (r.cmd.trim() !== "") runCommand(r.cmd, "", false, true); return }
+        Ui.launcher = false
+        if (r.kind === "app") { root.launchApp(r.entry) }
+        else if (r.kind === "window") Windows.activate(r.id)
+        else if (r.kind === "calc") Quickshell.execDetached(["wl-copy", "--", r.value])
+        else if (r.kind === "path") Quickshell.execDetached(["sh", "-c", "xdg-open \"$1\"", "sh", r.path.replace(/^~/, Quickshell.env("HOME") || "~")])
+        else if (r.kind === "web") Panels.run("web", ["--open", r.q])
+        else if (r.kind === "clip") Clipboard.copy(r.id)
+        else if (r.kind === "clipclear") Clipboard.clear()
+        else if (r.act === "admin") Ui.toggleAdmin()
+        else if (r.act === "sidebar") Ui.sidebar = true
+        else if (r.act === "reload") Quickshell.reload(true)
+        else if (r.act === "panel") Panels.toggle(r.panel)
+    }
+
+    function complete() {
+        const r = results[current]
+        if (r && r.kind === "palette") input.text = ">" + r.name + (r.entry.arg ? " " : "")
+    }
+
+    Rectangle {
+        anchors.fill: parent
+        opacity: rev.progress
+        color: root.cornerMode ? "transparent" : Theme.scrim
+        MouseArea { anchors.fill: parent; onClicked: Ui.launcher = false }
+    }
+
+    // The text-mode menus are only built while a preset uses them: an idle one still takes part in focus and layout.
+    Loader {
+        id: cellLoader
+        anchors.fill: parent
+        active: root.cellMode
+        visible: root.cellMode && !root.showJob
+        sourceComponent: CellMenu { launcher: root }
+    }
+
+    Box {
+        id: card
+        visible: !root.cellMode || root.showJob      // the cell menus have no output pane: a job opens the plain card
+        opacity: rev.progress
+        scale: rev.scale
+        transform: Translate { x: rev.dx; y: rev.dy }
+        ceremonial: true
+        x: root.fullscreenMode ? 0 : root.cornerMode
+            ? (Config.launcherCorner === "right" ? parent.width - width - root.cornerInset : root.cornerInset)
+            : Math.round((parent.width - width) / 2)
+        y: root.fullscreenMode ? root.safeTop : root.cornerMode
+            ? (root.cornerAtBottom
+                ? parent.height - root.safeBottom - height
+                : root.safeTop)
+            : root.safeTop + Math.max(0, (root.safeHeight - height) / 2)
+        width: root.fullscreenMode ? parent.width : root.cornerMode
+            ? Math.min(root.classicMode ? 520 : 540, parent.width - 12)
+            : Math.min(root.paletteMode || root.showJob ? Config.launcherWideWidth : Config.launcherWidth, parent.width - 60)
+        height: root.fullscreenMode ? root.safeHeight : root.cornerMode
+            ? Math.min(root.classicMode ? 620 : Config.launcherHeight,
+                root.safeHeight)
+            : Math.min(root.paletteMode || root.showJob ? Config.launcherWideHeight : Config.launcherHeight, root.safeHeight)
+        brackets: !root.cornerMode && !root.fullscreenMode
+        bare: root.glassStart
+        shadowEnabled: !root.glassStart
+        color: root.glassStart ? "transparent" : root.groupMode ? Theme.bgAlt : Config.surfaceStyle === "flat" || Config.surfaceStyle === "slab" || Config.surfaceStyle === "bevel" ? Theme.surface : Theme.glassOverlay
+        Behavior on width { NumberAnimation { duration: Config.motionDuration; easing.type: Config.motionEasing } }
+        Behavior on height { NumberAnimation { duration: Config.motionDuration; easing.type: Config.motionEasing } }
+
+        MouseArea { anchors.fill: parent } // swallow clicks so they do not close the launcher
+
+        GlassSurface {
+            id: startGlass
+            anchors.fill: parent
+            visible: root.glassStart
+            radius: 8
+        }
+
+        ColumnLayout {
+            anchors.fill: parent
+            anchors.margins: root.glassStart ? 7 : Theme.pad + 4
+            anchors.topMargin: root.glassStart ? 7 : Theme.pad + 4
+            spacing: Theme.gap
+
+            RowLayout {
+                Layout.fillWidth: true
+                visible: !root.classicHome
+                TypeText {
+                    id: header
+                    Layout.fillWidth: true
+                    elide: Text.ElideRight
+                    content: root.clipMode
+                        ? "CLIPBOARD // " + (Clipboard.backend === "none" ? "no backend (install cliphist or run copyq)" : Clipboard.backend + " · " + root.results.length)
+                        : root.showJob && Jobs.current ? "JOB #" + Jobs.current.id + " // " + (Jobs.current.running ? "running" : "exit " + Jobs.current.code)
+                        : root.paletteMode ? "COMMAND // " + root.results.length + (Jobs.runningCount > 0 ? "  ·  " + Jobs.runningCount + " running" : "")
+                        : root.classicMode ? (root.allPrograms ? (root.selectedCategory || "All Programs") : "Start")
+                        : root.fullscreenMode ? "APPLICATION DASHBOARD // " + root.plasmaCategory
+                        : root.groupMode ? (Config.launcherStyle === "workbench" ? "Drawers · " : "Programs · ") + root.plasmaCategory
+                        : root.plasmaMode ? (Theme.tonal ? Theme.say(root.plasmaCategory) : "APPLICATIONS // " + root.plasmaCategory)
+                        : "RUN // " + root.results.length + " results"
+                    font.family: Theme.fontDisplay
+                    font.pixelSize: Theme.fontLarge
+                }
+                Txt {
+                    text: root.fullscreenMode ? "FULLSCREEN · CATEGORIES · ESC CLOSE"
+                        : root.cornerMode ? (root.classicMode ? "Programs and places" : Theme.tonal ? "type to search · > commands · ; clipboard" : "APPLICATIONS")
+                        : "apps · windows · commands · math   ·   > command   ; clipboard   : panels"
+                    color: Theme.fgFaint
+                    font.pixelSize: Theme.fontSmall
+                }
+            }
+
+            Rectangle {
+                Layout.fillWidth: true
+                implicitHeight: Theme.tonal ? 44 : 38
+                visible: !root.classicHome
+                color: Theme.tonal ? Theme.alpha(Theme.fg, 0.07) : Theme.bgAlt
+                radius: Theme.tonal ? height / 2 : 0
+                border.width: Theme.tonal ? (input.activeFocus ? 1 : 0) : 1
+                border.color: Theme.tonal ? Theme.alpha(Theme.accent, 0.6) : Theme.line
+
+                Row {
+                    anchors.fill: parent
+                    anchors.leftMargin: Theme.tonal ? 16 : 10
+                    spacing: Theme.tonal ? 10 : 8
+                    Txt { text: Theme.tonal ? Theme.gSearch : ">"; font.bold: !Theme.tonal; color: Theme.tonal ? Theme.fgDim : Theme.fg
+                          font.pixelSize: Theme.tonal ? Theme.fontLarge + 2 : Theme.fontLarge; height: parent.height; verticalAlignment: Text.AlignVCenter }
+                    TextInput {
+                        id: input
+                        width: parent.width - 40
+                        height: parent.height
+                        verticalAlignment: TextInput.AlignVCenter
+                        color: Theme.fg
+                        selectionColor: Theme.fg
+                        selectedTextColor: Theme.bg
+                        font.family: Theme.font
+                        font.pixelSize: Theme.fontLarge
+                        cursorDelegate: Rectangle {
+                            width: Theme.tonal ? 2 : 9
+                            color: Theme.tonal ? Theme.accent : Theme.fg
+                            SequentialAnimation on opacity {
+                                loops: Animation.Infinite
+                                NumberAnimation { to: 0; duration: 500 }
+                                NumberAnimation { to: 1; duration: 500 }
+                            }
+                        }
+                        onTextChanged: root.query = text
+                        onTextEdited: root.showJob = false
+                        Txt {                                   // tonal: say what the field is for
+                            anchors.verticalCenter: parent.verticalCenter
+                            visible: Theme.tonal && input.text === ""
+                            text: "Search apps, windows and commands"
+                            color: Theme.fgFaint
+                            font.pixelSize: Theme.fontNormal
+                        }
+                        Keys.onPressed: ev => {
+                            const ctrl = ev.modifiers & Qt.ControlModifier
+                            if (ev.key === Qt.Key_Escape) {
+                                if (root.showJob) root.showJob = false
+                                else if (root.classicHome && root.selectedCategory !== "") root.selectedCategory = ""
+                                else if (root.classicHome && root.allPrograms) root.allPrograms = false
+                                else Ui.launcher = false
+                                ev.accepted = true
+                            }
+                            else if (root.nbHome && nbLoader.item && !ctrl && nbLoader.item.handle(ev.key)) { ev.accepted = true }      // the column browser takes the arrows and Enter
+                            else if (ev.key === Qt.Key_C && ctrl && root.showJob && Jobs.current && Jobs.current.running && input.selectedText === "") { Jobs.kill(Jobs.current); ev.accepted = true }
+                            else if (ev.key === Qt.Key_Tab) { root.complete(); ev.accepted = true }
+                            else if (ev.key === Qt.Key_Down) {
+                                if (root.classicHome) root.classicCurrent = Math.min(root.classicItems.length - 1, root.classicCurrent + 1)
+                                else if (root.plasmaHome) root.plasmaCurrent = Math.min(root.plasmaApps.length - 1, root.plasmaCurrent + (root.nextMode ? 1 : plasmaGrid.gridColumns))
+                                else root.current = Math.min(root.results.length - 1, root.current + 1)
+                                ev.accepted = true
+                            }
+                            else if (ev.key === Qt.Key_Up) {
+                                if (root.classicHome) root.classicCurrent = Math.max(0, root.classicCurrent - 1)
+                                else if (root.plasmaHome) root.plasmaCurrent = Math.max(0, root.plasmaCurrent - (root.nextMode ? 1 : plasmaGrid.gridColumns))
+                                else root.current = Math.max(0, root.current - 1)
+                                ev.accepted = true
+                            }
+                            else if (root.plasmaHome && ev.key === Qt.Key_Right) {
+                                root.plasmaCurrent = Math.min(root.plasmaApps.length - 1, root.plasmaCurrent + 1); ev.accepted = true
+                            }
+                            else if (root.plasmaHome && ev.key === Qt.Key_Left) {
+                                root.plasmaCurrent = Math.max(0, root.plasmaCurrent - 1); ev.accepted = true
+                            }
+                            else if (ev.key === Qt.Key_Return || ev.key === Qt.Key_Enter) {
+                                if (root.classicHome) root.acceptClassic(root.classicCurrent)
+                                else if (root.plasmaHome) root.acceptPlasma(root.plasmaCurrent)
+                                else root.accept(root.current)
+                                ev.accepted = true
+                            }
+                            else if (ev.key === Qt.Key_Delete && (ev.modifiers & Qt.ShiftModifier) && root.clipMode) {
+                                const r = root.results[root.current]
+                                if (r && r.kind === "clip") Clipboard.remove(r.id)
+                                ev.accepted = true
+                            }
+                        }
+                    }
+                }
+            }
+
+            // ---------------------------------------------------- KDE Plasma launchers
+            // Kickoff-like popup and fullscreen Application Dashboard share
+            // the same category/app model; geometry and tile scale distinguish them.
+            Loader {
+                id: wbLoader
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                active: root.wbDrawers
+                visible: root.wbDrawers
+                sourceComponent: DrawerWindows { launcher: root }
+            }
+            Loader {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                active: root.pmGroups
+                visible: root.pmGroups
+                sourceComponent: GroupWindows { launcher: root }
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                visible: root.plasmaHome && !root.nextMode && !root.pmGroups && !root.wbDrawers
+                spacing: root.fullscreenMode ? 24 : Theme.gap
+
+                Rectangle {
+                    Layout.preferredWidth: root.fullscreenMode ? 210 : Theme.tonal ? 168 : 148
+                    Layout.fillHeight: true
+                    color: Theme.tonal ? Theme.alpha(Theme.fg, 0.04) : Theme.bgAlt
+                    radius: Theme.tonal ? 16 : root.fullscreenMode ? Theme.radius : 6
+                    border.width: Theme.tonal ? 0 : 1
+                    border.color: Theme.lineDim
+
+                    ColumnLayout {
+                        anchors.fill: parent
+                        anchors.margins: 8
+                        spacing: 3
+                        RowLayout {                     // tonal: you, at the head of the menu
+                            visible: Theme.tonal && !root.fullscreenMode
+                            Layout.fillWidth: true
+                            Layout.bottomMargin: 4
+                            spacing: 8
+                            AvatarDisc { size: 28; interactive: true; onClicked: { Ui.launcher = false; Avatar.pick() } }
+                            Txt { Layout.fillWidth: true; text: Avatar.name; font.weight: Font.DemiBold; elide: Text.ElideRight }
+                        }
+                        Txt {
+                            visible: !Theme.tonal || root.fullscreenMode
+                            Layout.fillWidth: true
+                            text: root.fullscreenMode ? "CATEGORIES" : (Quickshell.env("USER") || "APPLICATIONS")
+                            color: Theme.fgDim
+                            font.bold: true
+                            font.pixelSize: Theme.fontSmall
+                            elide: Text.ElideRight
+                        }
+                        ListView {
+                            id: plasmaCategoryList
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            Layout.minimumHeight: 0
+                            clip: true
+                            spacing: 3
+                            boundsBehavior: Flickable.StopAtBounds
+                            model: root.plasmaCategories
+                            delegate: Rectangle {
+                                id: plasmaCat
+                                required property var modelData
+                                width: ListView.view.width
+                                height: root.fullscreenMode ? 34 : Theme.tonal ? 32 : 29
+                                radius: Theme.tonal ? height / 2 : 5
+                                readonly property bool chosen: root.plasmaCategory === modelData.label
+                                color: Theme.tonal ? (chosen ? Theme.accentSoft : plasmaCatMouse.containsMouse ? Theme.hoverLayer : "transparent")
+                                    : chosen ? Theme.accent
+                                    : (plasmaCatMouse.containsMouse ? Theme.bgRaised : "transparent")
+                                RowLayout {
+                                    anchors.fill: parent
+                                    anchors.leftMargin: 8
+                                    anchors.rightMargin: 8
+                                    Txt {
+                                        visible: Theme.tonal
+                                        text: root.categoryGlyph(plasmaCat.modelData.label)
+                                        color: plasmaCat.chosen ? Theme.accent : Theme.fgDim
+                                        font.pixelSize: 15
+                                    }
+                                    Txt {
+                                        Layout.fillWidth: true
+                                        text: Theme.say(plasmaCat.modelData.label)
+                                        color: Theme.tonal ? (plasmaCat.chosen ? Theme.accent : Theme.fg) : plasmaCat.chosen ? Theme.onAccent : Theme.fg
+                                        font.pixelSize: Theme.fontSmall
+                                        font.weight: plasmaCat.chosen ? (Theme.tonal ? Font.DemiBold : Font.Bold) : Font.Normal
+                                        elide: Text.ElideRight
+                                    }
+                                    Txt {
+                                        text: plasmaCat.modelData.count
+                                        color: Theme.tonal ? (plasmaCat.chosen ? Theme.accent : Theme.fgFaint) : plasmaCat.chosen ? Theme.onAccent : Theme.fgFaint
+                                        font.pixelSize: Theme.tonal ? 10 : 9
+                                    }
+                                }
+                                MouseArea {
+                                    id: plasmaCatMouse
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: root.plasmaCategory = plasmaCat.modelData.label
+                                }
+                            }
+                        }
+                        // tonal: the four as one row of round icon buttons (settings, lock, log out, shut down)
+                        RowLayout {
+                            visible: Theme.tonal && !root.fullscreenMode
+                            Layout.fillWidth: true
+                            spacing: 4
+                            Btn { Layout.fillWidth: true; flat: true; label: Theme.g(0xF0493); fontSize: 16; Accessible.name: "Settings"; onClicked: { Ui.launcher = false; Panels.setOpen("cfg", true) } }
+                            Btn { Layout.fillWidth: true; flat: true; label: Theme.gLock; fontSize: 16; Accessible.name: "Lock"; onClicked: { Ui.launcher = false; Compositor.lock() } }
+                            Btn { Layout.fillWidth: true; flat: true; label: Theme.gLogout; fontSize: 16; confirm: true; confirmLabel: "?"; Accessible.name: "Log out"; onClicked: { Ui.launcher = false; Compositor.logout() } }
+                            Btn { Layout.fillWidth: true; flat: true; label: Theme.gPower; fontSize: 16; confirm: true; confirmLabel: "?"; danger: true; Accessible.name: "Shut down"; onClicked: { Ui.launcher = false; Quickshell.execDetached(["systemctl", "poweroff"]) } }
+                        }
+                        Btn { visible: !Theme.tonal || root.fullscreenMode; Layout.fillWidth: true; label: "SETTINGS"; onClicked: { Ui.launcher = false; Panels.setOpen("cfg", true) } }
+                        Btn { visible: !Theme.tonal || root.fullscreenMode; Layout.fillWidth: true; label: "LOCK"; onClicked: { Ui.launcher = false; Compositor.lock() } }
+                        // the application menu ends with the session, as on a workstation desktop: both ask before acting.
+                        // Not on the full-screen dashboard (BLACKOUT): two buttons keep it clean; CONTROL has log out and shut down.
+                        Btn { visible: !root.fullscreenMode && !Theme.tonal; Layout.fillWidth: true; label: "LOG OUT"; confirm: true; onClicked: { Ui.launcher = false; Compositor.logout() } }
+                        Btn { visible: !root.fullscreenMode && !Theme.tonal; Layout.fillWidth: true; label: "SHUT DOWN"; confirm: true; danger: true; onClicked: { Ui.launcher = false; Quickshell.execDetached(["systemctl", "poweroff"]) } }
+                    }
+                }
+
+                GridView {
+                    id: plasmaGrid
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    clip: true
+                    model: root.plasmaApps
+                    // 0 = automatic; launcherIconSize / launcherGridColumns override the preset's grid
+                    readonly property int iconSize: Config.launcherIconSize > 0 ? Config.launcherIconSize : (root.fullscreenMode ? 64 : 46)
+                    readonly property int tileWidth: Math.max(root.fullscreenMode ? 132 : 94, iconSize + 36)
+                    readonly property int gridColumns: Config.launcherGridColumns > 0 ? Config.launcherGridColumns : Math.max(1, Math.floor(width / tileWidth))
+                    cellWidth: Math.max(tileWidth, Math.floor(width / gridColumns))
+                    cellHeight: Math.max(root.fullscreenMode ? 126 : 94, iconSize + 62)
+                    currentIndex: root.plasmaCurrent
+                    highlightMoveDuration: Config.motionDuration
+                    onCurrentIndexChanged: positionViewAtIndex(currentIndex, GridView.Contain)
+
+                    delegate: Rectangle {
+                        id: plasmaTile
+                        required property var modelData
+                        required property int index
+                        width: plasmaGrid.cellWidth - 8
+                        height: plasmaGrid.cellHeight - 8
+                        radius: Theme.tonal ? 16 : Theme.radius
+                        color: Theme.tonal ? (index === root.plasmaCurrent ? Theme.accentSofter : plasmaTileMouse.containsMouse ? Theme.hoverLayer : "transparent")
+                            : index === root.plasmaCurrent ? Theme.accent
+                            : (plasmaTileMouse.containsMouse ? Theme.bgRaised : "transparent")
+                        border.width: Theme.tonal ? (index === root.plasmaCurrent ? 1 : 0) : plasmaTileMouse.containsMouse && index !== root.plasmaCurrent ? 1 : 0
+                        Behavior on color { enabled: Theme.tonal; ColorAnimation { duration: 110 } }
+                        border.color: Theme.tonal ? Theme.alpha(Theme.accent, 0.35) : Theme.lineDim
+
+                        Column {
+                            anchors.centerIn: parent
+                            width: parent.width - 12
+                            spacing: 5
+                            AppIcon {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                width: plasmaGrid.iconSize
+                                height: width
+                                source: Quickshell.iconPath(plasmaTile.modelData.icon, "application-x-executable")
+                                fallbackText: plasmaTile.modelData.name
+                                ink: plasmaTile.index === root.plasmaCurrent && !Theme.tonal ? Theme.onAccent : Theme.fg
+                            }
+                            Txt {
+                                width: parent.width
+                                text: plasmaTile.modelData.name
+                                horizontalAlignment: Text.AlignHCenter
+                                color: plasmaTile.index === root.plasmaCurrent && !Theme.tonal ? Theme.onAccent : Theme.fg
+                                font.pixelSize: Theme.fontSmall
+                                font.weight: plasmaTile.index === root.plasmaCurrent ? (Theme.tonal ? Font.DemiBold : Font.Bold) : Font.Normal
+                                elide: Text.ElideRight
+                            }
+                        }
+                        MouseArea {
+                            id: plasmaTileMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onEntered: if (!root.groupMode) root.plasmaCurrent = plasmaTile.index
+                            onClicked: { root.plasmaCurrent = plasmaTile.index; if (!root.groupMode) root.acceptPlasma(plasmaTile.index) }
+                            onDoubleClicked: if (root.groupMode) root.acceptPlasma(plasmaTile.index)
+                        }
+                    }
+                }
+            }
+
+            // ---------------------------------------------------- Windows-style Start home
+            RowLayout {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                visible: root.classicHome
+                // Windows 7's Start menu is a tall, fairly narrow two-column
+                // menu with only a slim gutter between the panes.
+                spacing: 3
+
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    spacing: 2
+
+                    ListView {
+                        id: classicList
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        clip: true
+                        // opaque white body under the glass frame
+                        Rectangle { z: -1; parent: classicList; anchors.fill: parent; visible: root.glassStart; color: "#ffffff"; radius: 3 }
+                        model: root.classicItems
+                        currentIndex: root.classicCurrent
+                        highlightMoveDuration: 0
+                        onCurrentIndexChanged: positionViewAtIndex(currentIndex, ListView.Contain)
+
+                        delegate: Rectangle {
+                            id: classicRow
+                            required property var modelData
+                            required property int index
+                            readonly property bool selected: index === root.classicCurrent
+                            width: ListView.view.width
+                            height: root.allPrograms ? 31 : 42
+                            color: selected ? (root.glassStart ? "#cde8ff" : Theme.accent) : (classicMouse.containsMouse ? (root.glassStart ? "#eaf1fa" : Theme.bgRaised) : "transparent")
+                            border.width: root.glassStart && selected ? 1 : 0
+                            border.color: "#7da2ce"
+                            radius: root.glassStart ? 3 : 0
+
+                            RowLayout {
+                                anchors.fill: parent
+                                anchors.leftMargin: 8
+                                anchors.rightMargin: 8
+                                spacing: root.allPrograms ? 6 : 9
+                                AppIcon {
+                                    Layout.preferredWidth: root.allPrograms ? 20 : (root.glassStart ? 32 : 28)
+                                    Layout.preferredHeight: root.allPrograms ? 20 : (root.glassStart ? 32 : 28)
+                                    visible: classicRow.modelData.kind === "app"
+                                    source: visible ? Quickshell.iconPath(classicRow.modelData.entry.icon, "application-x-executable") : ""
+                                    fallbackText: visible ? classicRow.modelData.name : ""
+                                ink: root.glassStart ? "#1e1e1e" : classicRow.selected ? Theme.onAccent : Theme.fg
+                                }
+                                Txt {
+                                    visible: classicRow.modelData.kind !== "app"
+                                    text: classicRow.modelData.kind === "back" ? "‹" : "▸"
+                                    font.bold: true
+                                    color: classicRow.selected ? Theme.onAccent : Theme.fgDim
+                                }
+                                Txt {
+                                    Layout.fillWidth: true
+                                    text: classicRow.modelData.name
+                                    color: root.glassStart ? "#1e1e1e" : classicRow.selected ? Theme.onAccent : Theme.fg
+                                    font.bold: classicRow.modelData.kind !== "app"
+                                    elide: Text.ElideRight
+                                }
+                                Txt {
+                                    visible: classicRow.modelData.kind === "category"
+                                    text: visible ? classicRow.modelData.count : ""
+                                    color: classicRow.selected ? Theme.onAccent : Theme.fgFaint
+                                    font.pixelSize: Theme.fontSmall
+                                }
+                            }
+                            MouseArea {
+                                id: classicMouse
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                onEntered: {
+                                    root.classicCurrent = classicRow.index
+                                    // KDE's optional "switch tabs on hover" behaviour:
+                                    // moving across categories updates the application pane.
+                                    if (classicRow.modelData.kind === "category")
+                                        root.selectedCategory = classicRow.modelData.name
+                                }
+                                onClicked: root.acceptClassic(classicRow.index)
+                            }
+                        }
+                    }
+
+                    Btn {
+                        Layout.fillWidth: true
+                        label: root.allPrograms ? "‹  PINNED" : "ALL PROGRAMS  ›"
+                        active: root.allPrograms
+                        onClicked: {
+                            root.allPrograms = !root.allPrograms
+                            root.selectedCategory = root.allPrograms && root.categoryGroups.length > 0
+                                ? root.categoryGroups[0].label : ""
+                            classicSearch.forceActiveFocus()
+                        }
+                    }
+
+                    // Windows 7 keeps search at the foot of the programs pane,
+                    // directly above the taskbar rather than above the menu.
+                    Rectangle {
+                        Layout.fillWidth: true
+                        implicitHeight: 30
+                        color: Theme.bgAlt
+                        border.width: 1
+                        border.color: Theme.line
+
+                        Row {
+                            anchors.fill: parent
+                            anchors.leftMargin: 8
+                            anchors.rightMargin: 6
+                            spacing: 6
+                            TextInput {
+                                id: classicSearch
+                                Text {
+                                    anchors.left: parent.left
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    visible: !parent.text.length
+                                    text: "Search programs and files"
+                                    color: Theme.fgDim
+                                    font: parent.font
+                                }
+                                width: parent.width - searchGlyph.width - parent.spacing
+                                height: parent.height
+                                verticalAlignment: TextInput.AlignVCenter
+                                color: Theme.fg
+                                selectionColor: Theme.fg
+                                selectedTextColor: Theme.bg
+                                font.family: Theme.font
+                                font.pixelSize: Theme.fontSmall
+                                clip: true
+                                onTextEdited: {
+                                    input.text = text
+                                    input.cursorPosition = input.text.length
+                                    if (!root.classicHome) Qt.callLater(() => input.forceActiveFocus())
+                                }
+                                Keys.onPressed: ev => {
+                                    if (ev.key === Qt.Key_Escape) { Ui.launcher = false; ev.accepted = true }
+                                    else if (ev.key === Qt.Key_Down) {
+                                        root.classicCurrent = Math.min(root.classicItems.length - 1, root.classicCurrent + 1)
+                                        ev.accepted = true
+                                    } else if (ev.key === Qt.Key_Up) {
+                                        root.classicCurrent = Math.max(0, root.classicCurrent - 1)
+                                        ev.accepted = true
+                                    } else if (ev.key === Qt.Key_Return || ev.key === Qt.Key_Enter) {
+                                        if (root.query.trim() !== "") root.accept(root.classicCurrent)
+                                        else root.acceptClassic(root.classicCurrent)
+                                        ev.accepted = true
+                                    }
+                                }
+                            }
+                            Txt {
+                                id: searchGlyph
+                                text: "⌕"
+                                color: Theme.fgDim
+                                font.pixelSize: Theme.fontNormal
+                                height: parent.height
+                            }
+                        }
+                    }
+                }
+
+                Rectangle {
+                    Layout.preferredWidth: 192
+                    Layout.fillHeight: true
+                    color: root.glassStart ? Qt.alpha(Qt.darker(Config.glassTint, 3.2), 0.77) : Theme.bgAlt
+                    radius: root.glassStart ? 3 : 0
+                    border.width: 1
+                    border.color: root.glassStart ? Qt.alpha("white", 0.25) : Theme.lineDim
+
+                    ColumnLayout {
+                        visible: !root.allPrograms
+                        anchors.fill: parent
+                        anchors.margins: 7
+                        spacing: 2
+                        Txt { Layout.fillWidth: true; Layout.bottomMargin: 4; text: Quickshell.env("USER") || "USER"; font.bold: true; elide: Text.ElideRight; color: root.glassStart ? "white" : Theme.fg }
+                        Rectangle { Layout.fillWidth: true; height: 1; color: root.glassStart ? Qt.alpha("white", 0.25) : Theme.lineDim }
+                        StartLink { Layout.fillWidth: true; ink: root.glassStart ? "white" : Theme.fg; label: "Documents"; onClicked: { Ui.launcher = false; Quickshell.execDetached(["xdg-open", (Quickshell.env("HOME") || "/") + "/Documents"]) } }
+                        StartLink { Layout.fillWidth: true; ink: root.glassStart ? "white" : Theme.fg; label: "Pictures"; onClicked: { Ui.launcher = false; Quickshell.execDetached(["xdg-open", (Quickshell.env("HOME") || "/") + "/Pictures"]) } }
+                        StartLink { Layout.fillWidth: true; ink: root.glassStart ? "white" : Theme.fg; label: "Music"; onClicked: { Ui.launcher = false; Quickshell.execDetached(["xdg-open", (Quickshell.env("HOME") || "/") + "/Music"]) } }
+                        Rectangle { Layout.fillWidth: true; height: 1; color: root.glassStart ? Qt.alpha("white", 0.25) : Theme.lineDim }
+                        StartLink { Layout.fillWidth: true; ink: root.glassStart ? "white" : Theme.fg; label: "Administrative Tools"; onClicked: { Ui.launcher = false; if (!Ui.admin) Ui.toggleAdmin() } }
+                        StartLink { Layout.fillWidth: true; ink: root.glassStart ? "white" : Theme.fg; label: "Control Panel"; onClicked: { Ui.launcher = false; Panels.setOpen("cfg", true) } }
+                        StartLink { Layout.fillWidth: true; ink: root.glassStart ? "white" : Theme.fg; label: "Quick Settings"; onClicked: { Ui.launcher = false; Ui.sidebar = true } }
+                        Item { Layout.fillHeight: true }
+                        ShutdownButton {
+                            Layout.fillWidth: true
+                            actions: [
+                                { label: "Sleep", run: () => { Ui.launcher = false; Quickshell.execDetached(["systemctl", "suspend"]) } },
+                                { label: "Restart", run: () => { Ui.launcher = false; Quickshell.execDetached(["systemctl", "reboot"]) } },
+                                { label: "Lock", run: () => { Ui.launcher = false; Compositor.lock() } },
+                                { label: "Log out", run: () => { Ui.launcher = false; Compositor.logout() } }
+                            ]
+                            onShutdown: { Ui.launcher = false; Quickshell.execDetached(["systemctl", "poweroff"]) }
+                        }
+                    }
+
+                    ListView {
+                        anchors.fill: parent
+                        anchors.margins: 6
+                        visible: root.allPrograms
+                        clip: true
+                        model: root.classicCategoryApps
+                        spacing: 2
+                        header: Txt {
+                            width: ListView.view ? ListView.view.width : 0
+                            height: 28
+                            text: root.selectedCategory || "APPLICATIONS"
+                            color: root.glassStart ? Qt.alpha("white", 0.75) : Theme.fgDim
+                            font.bold: true
+                            font.pixelSize: Theme.fontSmall
+                            elide: Text.ElideRight
+                        }
+                        delegate: Rectangle {
+                            id: classicApp
+                            required property var modelData
+                            width: ListView.view.width
+                            height: 33
+                            radius: 4
+                            color: classicAppMouse.containsMouse ? (root.glassStart ? Qt.alpha("white", 0.22) : Theme.accent) : "transparent"
+                            RowLayout {
+                                anchors.fill: parent
+                                anchors.leftMargin: 5
+                                anchors.rightMargin: 5
+                                spacing: 6
+                                AppIcon {
+                                    Layout.preferredWidth: 24
+                                    Layout.preferredHeight: 24
+                                    source: Quickshell.iconPath(classicApp.modelData.icon, "application-x-executable")
+                                    fallbackText: classicApp.modelData.name
+                                ink: root.glassStart ? "white" : classicAppMouse.containsMouse ? Theme.onAccent : Theme.fg
+                                }
+                                Txt {
+                                    Layout.fillWidth: true
+                                    text: classicApp.modelData.name
+                                    color: root.glassStart ? "white" : classicAppMouse.containsMouse ? Theme.onAccent : Theme.fg
+                                    font.pixelSize: Theme.fontSmall
+                                    elide: Text.ElideRight
+                                }
+                            }
+                            MouseArea {
+                                id: classicAppMouse
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    root.launchApp(classicApp.modelData)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // NEXTSTEP column browser (Config.columnBrowser); the older two-list block below stays for the knob's off state
+            Loader {
+                id: nbLoader
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                active: root.nbHome
+                visible: root.nbHome
+                sourceComponent: ColumnBrowser { launcher: root }
+            }
+            // NeXT-style browser: categories and applications in adjacent lists.
+            ColumnLayout {
+                visible: root.nextMode && root.plasmaHome && !Config.columnBrowser
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                RowLayout {
+                    Layout.fillWidth: true
+                    Btn { label: "Workspace"; onClicked: { Ui.launcher = false; Quickshell.execDetached(["xdg-open", Quickshell.env("HOME")]) } }
+                    Btn { label: "Preferences"; onClicked: { Ui.launcher = false; Panels.setOpen("cfg", true) } }
+                    Btn { label: "System"; onClicked: { Ui.launcher = false; Ui.toggleAdmin() } }
+                    Item { Layout.fillWidth: true }
+                    Btn { label: "Close ×"; onClicked: Ui.launcher = false }
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    ListView {
+                        Layout.preferredWidth: 155
+                        Layout.minimumWidth: 155
+                        Layout.maximumWidth: 155
+                        Layout.fillHeight: true
+                        clip: true
+                        model: root.plasmaCategories
+                        delegate: Btn {
+                            required property var modelData
+                            width: ListView.view.width
+                            height: 32
+                            label: modelData.label + "  ›"
+                            active: root.plasmaCategory === modelData.label
+                            onClicked: { root.plasmaCategory = modelData.label; input.forceActiveFocus() }
+                        }
+                    }
+                    ListView {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        clip: true
+                        model: root.plasmaApps
+                        currentIndex: root.plasmaCurrent
+                        onCurrentIndexChanged: positionViewAtIndex(currentIndex, ListView.Contain)
+                        delegate: Btn {
+                            required property var modelData
+                            required property int index
+                            width: ListView.view.width
+                            height: 32
+                            label: modelData.name
+                            active: index === root.plasmaCurrent
+                            onClicked: root.acceptPlasma(index)
+                        }
+                    }
+                }
+                Txt { text: "Applications · ↑ ↓ select · Enter open"; color: Theme.fgDim }
+            }
+
+            // ---------------------------------------------------- Search / Apps tabs and the apps grid
+            Row {
+                visible: root.appsTabOn || (Config.launcherAppsTab && Config.launcherStyle === "palette" && root.appsView)
+                spacing: 8
+                Repeater {
+                    model: [{ label: "Search", apps: false }, { label: "Apps", apps: true }]
+                    Btn {
+                        required property var modelData
+                        label: modelData.label
+                        active: root.appsView === modelData.apps
+                        onClicked: { root.appsView = modelData.apps; if (!modelData.apps) input.forceActiveFocus() }
+                    }
+                }
+            }
+            GridView {
+                id: appsGrid
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                visible: root.appsTabOn && root.appsView
+                clip: true
+                model: root.apps
+                readonly property int tile: 96
+                cellWidth: Math.floor(width / Math.max(1, Math.floor(width / tile)))
+                cellHeight: 92
+                delegate: Item {
+                    id: appTile
+                    required property var modelData
+                    width: appsGrid.cellWidth; height: appsGrid.cellHeight
+                    Rectangle {
+                        anchors.fill: parent; anchors.margins: 3
+                        radius: Theme.radius > 0 ? Math.min(Theme.radius, 14) : 0
+                        color: appMouse.containsMouse ? Theme.bgRaised : "transparent"
+                        Column {
+                            anchors.centerIn: parent; width: parent.width - 8; spacing: 4
+                            AppIcon {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                width: 44; height: 44
+                                source: Quickshell.iconPath(appTile.modelData.icon, "application-x-executable")
+                                fallbackText: appTile.modelData.name
+                                ink: Theme.fg
+                            }
+                            Txt {
+                                width: parent.width
+                                text: appTile.modelData.name
+                                horizontalAlignment: Text.AlignHCenter
+                                elide: Text.ElideRight
+                                font.pixelSize: Theme.fontSmall
+                            }
+                        }
+                        MouseArea { id: appMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                                    onClicked: root.launchApp(appTile.modelData) }
+                    }
+                }
+            }
+
+            // ---------------------------------------------------- results
+            ListView {
+                id: list
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                visible: !root.showJob && !root.classicHome && !root.plasmaHome && !(root.appsTabOn && root.appsView)
+                clip: true
+                model: root.results
+                currentIndex: root.current
+                highlightMoveDuration: 0
+                onCurrentIndexChanged: positionViewAtIndex(currentIndex, ListView.Contain)
+
+                delegate: Rectangle {
+                    id: rowItem
+                    required property var modelData
+                    required property int index
+                    readonly property bool sel: index === root.current
+                    readonly property string kind: modelData.kind
+                    width: ListView.view.width
+                    height: kind === "clip" ? 30 : 34
+                    color: sel ? Theme.accent : (rowMouse.containsMouse ? Theme.bgRaised : "transparent")
+
+                    Row {
+                        anchors.fill: parent
+                        anchors.leftMargin: 8
+                        spacing: 10
+                        AppIcon {
+                            ink: rowItem.sel ? Theme.onAccent : Theme.fg
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 22
+                            height: 22
+                            visible: rowItem.kind === "app"
+                            source: {
+                                Config.iconRevision
+                                return rowItem.kind === "app" ? Quickshell.iconPath(rowItem.modelData.entry.icon, "application-x-executable") : ""
+                            }
+                            fallbackText: rowItem.kind === "app" ? rowItem.modelData.name : ""
+                        }
+                        Txt {
+                            anchors.verticalCenter: parent.verticalCenter
+                            visible: rowItem.kind === "palette" || rowItem.kind === "cmd"
+                            width: 150
+                            text: rowItem.kind === "palette"
+                                ? rowItem.modelData.name + (rowItem.modelData.entry.arg ? " ‹" + rowItem.modelData.entry.arg + "›" : "")
+                                : "$ sh"
+                            color: rowItem.sel ? Theme.onAccent : Theme.fg
+                            font.bold: true
+                            elide: Text.ElideRight
+                        }
+                        Txt {
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: rowItem.kind === "clip" ? rowItem.width - 30
+                                 : (rowItem.kind === "palette" || rowItem.kind === "cmd") ? rowItem.width - 190
+                                 : rowItem.kind === "app" ? implicitWidth : rowItem.width - 40
+                            elide: Text.ElideRight
+                            font.pixelSize: rowItem.kind === "clip" ? Theme.fontSmall : Theme.fontNormal
+                            text: rowItem.kind === "palette"
+                                ? rowItem.modelData.entry.desc + (rowItem.modelData.arg ? "   →  " + rowItem.modelData.arg : "")
+                                    + (rowItem.modelData.entry.tty ? "   [admin shell]" : "")
+                                : rowItem.kind === "cmd"
+                                    ? rowItem.modelData.cmd + (Jobs.interactive(rowItem.modelData.cmd) ? "   [admin shell]" : Jobs.needsPrivilege(rowItem.modelData.cmd) ? "   [password dialog]" : "   [background · " + Jobs.userShell.split("/").pop() + "]")
+                                : rowItem.modelData.name
+                            color: rowItem.sel ? Theme.onAccent : (rowItem.kind === "palette" ? Theme.fgDim : Theme.fg)
+                            font.bold: rowItem.sel && rowItem.kind !== "palette"
+                        }
+                        Txt {
+                            anchors.verticalCenter: parent.verticalCenter
+                            visible: rowItem.kind === "app"
+                            text: rowItem.kind === "app" ? (rowItem.modelData.entry.genericName || "") : ""
+                            color: rowItem.sel ? Theme.onAccent : Theme.fgDim
+                            font.pixelSize: Theme.fontSmall
+                        }
+                    }
+
+                    MouseArea {
+                        id: rowMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        onClicked: root.accept(rowItem.index)
+                    }
+                }
+            }
+
+            // ---------------------------------------------------- job output
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                visible: root.showJob
+                color: Theme.bg
+                border.width: 1
+                border.color: Theme.lineDim
+
+                ColumnLayout {
+                    anchors.fill: parent
+                    anchors.margins: 1
+                    spacing: 0
+
+                    // job tabs
+                    Flow {
+                        Layout.fillWidth: true
+                        Layout.margins: 6
+                        spacing: 4
+                        Repeater {
+                            model: Jobs.jobs
+                            Btn {
+                                required property var modelData
+                                required property int index
+                                label: "#" + modelData.id + " " + (modelData.running ? "…" : (modelData.code === 0 ? "ok" : "exit " + modelData.code))
+                                active: Jobs.current === modelData
+                                danger: !modelData.running && modelData.code !== 0
+                                fontSize: 10
+                                onClicked: {
+                                    root.autoJobId = 0
+                                    const rest = Jobs.jobs.filter(j => j !== modelData)
+                                    Jobs.jobs = [modelData].concat(rest)
+                                }
+                            }
+                        }
+                    }
+
+                    Txt {
+                        Layout.fillWidth: true
+                        Layout.leftMargin: 8
+                        Layout.rightMargin: 8
+                        text: Jobs.current ? "$ " + Jobs.current.cmd : "no jobs yet — type >command"
+                        color: Theme.fgDim
+                        font.pixelSize: Theme.fontSmall
+                        font.bold: true
+                        elide: Text.ElideRight
+                    }
+
+                    Flickable {
+                        id: jobOut
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        Layout.margins: 8
+                        clip: true
+                        boundsBehavior: Flickable.StopAtBounds
+                        property bool follow: true
+                        contentWidth: width
+                        contentHeight: Math.max(height, jobTerminal.implicitHeight)
+                        onMovementEnded: follow = atYEnd
+
+                        TextEdit {
+                            id: jobTerminal
+                            width: jobOut.width
+                            height: Math.max(jobOut.height, implicitHeight)
+                            text: {
+                                Jobs.rev
+                                return Jobs.current ? Jobs.current.lines.join("\n") : ""
+                            }
+                            color: Theme.fg
+                            selectionColor: Theme.fg
+                            selectedTextColor: Theme.bg
+                            font.family: Theme.font
+                            font.pixelSize: 12
+                            wrapMode: Text.WrapAnywhere
+                            textFormat: Text.PlainText
+                            readOnly: true
+                            selectByMouse: true
+                            persistentSelection: true
+                            activeFocusOnTab: true
+
+                            onTextChanged: if (jobOut.follow)
+                                Qt.callLater(() => jobOut.contentY = Math.max(0, jobOut.contentHeight - jobOut.height))
+                            Keys.onPressed: ev => {
+                                const ctrl = ev.modifiers & Qt.ControlModifier
+                                if (ctrl && ev.key === Qt.Key_C) {
+                                    if (selectedText !== "") copy()
+                                    else if (Jobs.current && Jobs.current.running) Jobs.kill(Jobs.current)
+                                    ev.accepted = true
+                                } else if (ev.key === Qt.Key_Escape) {
+                                    root.showJob = false
+                                    input.forceActiveFocus()
+                                    ev.accepted = true
+                                }
+                            }
+                        }
+                    }
+
+                    Rectangle {
+                        Layout.fillWidth: true
+                        implicitHeight: 22
+                        color: Theme.bgRaised
+                        RowLayout {
+                            anchors.fill: parent
+                            anchors.leftMargin: 8
+                            anchors.rightMargin: 4
+                            Txt {
+                                Layout.fillWidth: true
+                                font.pixelSize: Theme.fontSmall
+                                color: Theme.fgDim
+                                text: (Jobs.current && Jobs.current.running ? "terminal focused: ^C stop   " : "")
+                                    + "ESC back · drag to select · ^C copies a selection"
+                                elide: Text.ElideRight
+                            }
+                            Btn {
+                                visible: !!Jobs.current && Jobs.current.running
+                                label: "STOP"
+                                danger: true
+                                fontSize: 9
+                                onClicked: Jobs.kill(Jobs.current)
+                            }
+                            Btn { label: "BACK"; fontSize: 9; onClicked: { root.showJob = false; input.forceActiveFocus() } }
+                        }
+                    }
+                }
+            }
+        }
+
+        Crt { anchors.fill: parent; z: 50; running: root.visible }
+    }
+}

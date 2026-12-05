@@ -1,0 +1,167 @@
+// Theme.qml — the whole look in one place.
+//
+// Do NOT rename this singleton to "Palette": QtQuick ships a built-in Palette
+// type that shadows it (every color resolves to undefined and rectangles
+// fall back to white).
+//
+// Colors with alpha use #AARRGGBB (alpha FIRST).
+// Base values come from your KDE color scheme, reduced to pure black & white.
+
+pragma Singleton
+import QtQuick
+import Quickshell
+
+Singleton {
+    id: root
+
+    // --- backgrounds ---
+    property color bg: "#0c0d0f"
+    property color bgAlt: "#121417"
+    property color bgRaised: "#1a1c1f"
+    property color scrim: "#b8000000"
+
+    // --- text ---
+    property color fg: "#e8ecf0"
+    property color fgDim: "#82868c"
+    property color fgFaint: "#4a4d52"
+
+    // --- lines ---
+    property color line: "#c9cdd2"     // panel frame, like your Plasma bar and dock
+    property color lineDim: "#2e3136"  // inner separators
+
+    // --- accent: in monochrome the accent is inversion (white bg, black text) ---
+    property color accent: fg
+    property color onAccent: bg
+    property color critical: "#ff5f46" // errors/critical only
+    property color amber: "#ffcd50"    // focused-window marker (DecorationFocus of your KDE scheme)
+    property color liveColor: "#54c99a" // gaslamp green: what is alive, when Config.liveGreen is on
+    readonly property color live: Config.liveGreen ? liveColor : accent
+    // Text-mode inks: high intensity / titles, hotkey letters, the darkened cell under a popup (PRESETS 4.5, 5.5)
+    property color bevelLight: "transparent"   // top and left bevel edge; transparent = derived from the surface
+    property color bevelDark: "transparent"    // bottom and right bevel edge
+    property color high: fg
+    property color hotkey: "#AA0000"
+    property color shade: "#000000"
+    property color surface: bg           // windows, cards and overlays (glass presets)
+    property color desktop: "transparent"   // the root behind the windows when no picture is set; transparent = the same as bg (RIO: a grey root, pale windows)
+    property color panel: bg             // the bar and dock; the menu / status row: grey in MS-DOS, black in IBM 3270
+    property color panelInk: fg
+
+    // --- typography (fonts you already use in KDE) ---
+    property string font: "Iosevka Nerd Font"
+    property string fontDisplay: "Less Perfect DOS VGA"
+    property string terminalFont: "Iosevka Nerd Font Mono"
+    property int fontSmall: 12
+    property int fontNormal: 14
+    property int fontLarge: 16
+    property int fontClock: 24
+
+    // --- geometry ---
+    property int border: 1
+    property int gap: 8
+    property int pad: 10
+    property int bracket: 6
+    property int anim: 120
+    property int radius: 0              // corner rounding of every box and button
+    property int shadow: 0              // hard drop shadow, px offset (0 = off)
+    property color shadowColor: "#80000000"
+    property int shadowBlur: 0          // > 0: a soft shadow of this blur (px) instead of the hard offset block
+    property int shadowDy: 0            // its vertical offset
+    property bool brackets: true        // master switch for the HUD corner marks
+    property color bracketInk: "transparent"   // the corner marks' own colour (NET DIVE's amber, CHROME CITY's yellow); transparent = the text colour
+    readonly property color markInk: bracketInk.a > 0 ? bracketInk : fg   // the marks' colour as drawn
+    property int bracketThickness: 2
+
+    // --- surfaces: how see-through each kind of window is (1 = solid) ---
+    // KWin cannot be asked for background blur from a layer-shell client, so these are
+    // plain alpha over the background colour — no blur is possible from here.
+    property real opacityBar: 0.92
+    property real opacityDock: 0.92
+    property real opacityPanel: 0.92
+    property real opacityOverlay: 0.94   // control center, launcher, OSD, notifications
+    function alpha(c, a) { return Qt.rgba(c.r, c.g, c.b, Math.max(0, Math.min(1, a))) }
+    // panel = the bar and dock glass, surface = windows, cards and overlays; both follow bg until a preset sets them
+    readonly property color glassBar: alpha(panel, opacityBar)
+    readonly property color glassDock: alpha(panel, opacityDock)
+    readonly property color glassPanel: alpha(surface, opacityPanel)
+    readonly property color glassOverlay: alpha(surface, opacityOverlay)
+    // Aero chrome has its own ink; light content palettes must not make the
+    // superbar's text dark on dark glass.
+    readonly property bool aeroBar: Config.surfaceStyle === "glass" && Config.barStyle === "taskbar"
+    readonly property color barInk: aeroBar ? "#f1f7fc" : fg
+    readonly property color barDim: aeroBar ? "#c2d3e1" : fgDim
+
+    // --- the tonal language (Config.tonal, STANDARD) ---
+    // Hover and press lay a faint tint of the ink over whatever is there, so the thing under the pointer answers without
+    // jumping out; what is ON sits in a soft container of the accent with the accent as its ink. Nothing inverts.
+    readonly property bool tonal: Config.tonal
+    readonly property color hoverLayer: alpha(fg, 0.07)
+    readonly property color pressLayer: alpha(fg, 0.13)
+    readonly property color accentSoft: alpha(accent, 0.2)       // the container of what is on
+    readonly property color accentSofter: alpha(accent, 0.12)    // selection that should not shout (a list's current row)
+    readonly property color criticalSoft: alpha(critical, 0.18)
+    // Words that stay in capitals when a label is put into sentence case.
+    readonly property var acronyms: ["CPU", "GPU", "RAM", "OK", "USB", "VPN", "DNS", "IP", "BT", "KDE", "GTK", "QT", "DPI", "HDR", "FPS",
+        "URL", "ID", "PIN", "SSH", "PDF", "UI", "TV", "AM", "PM", "LAN", "NAS", "IPC", "JSON", "CSV", "DND", "OSD", "CRT", "RGB", "OS",
+        "SSD", "HDD", "NVME", "AC", "DC", "HDMI", "VGA", "MIDI", "MPRIS", "XDG"]
+    readonly property var spelled: ({ "WI-FI": "Wi-Fi" })
+    // A SHOUTED LABEL in sentence case under the tonal language ("SHUT DOWN" -> "Shut down"); anything else as it is.
+    function say(s) {
+        const t = String(s === undefined || s === null ? "" : s)
+        if (!tonal || !/[A-Z]/.test(t) || /[a-z]/.test(t)) return t
+        let first = true
+        return t.replace(/[A-Z][A-Z0-9'-]*/g, w => {
+            const keep = acronyms.indexOf(w.replace(/[^A-Z0-9]/g, "")) >= 0
+            const out = spelled[w] ? spelled[w] : keep ? w : first ? w.charAt(0) + w.slice(1).toLowerCase() : w.toLowerCase()
+            first = false
+            return out
+        })
+    }
+    // A name set off as a tag: "[ FIREFOX ]" in the terminal voices, the name itself under the tonal language.
+    function tag(s) { return tonal ? String(s) : "[ " + String(s).toUpperCase() + " ]" }
+
+    // Nerd Font (Material Design) glyphs, kept in one place.
+    function g(codepoint) { return String.fromCodePoint(codepoint) }
+    property string gApps: g(0xF003B)
+    property string gBell: g(0xF009A)
+    property string gControl: g(0xF062E)   // md-tune
+    property string gTerminal: g(0xF018D)
+    property string gServer: g(0xF048B)
+    property string gOverview: g(0xF056E)
+    property string gPlay: g(0xF040A)
+    property string gPause: g(0xF03E4)
+    property string gNext: g(0xF04AD)
+    property string gPrev: g(0xF04AE)
+    property string gMusic: g(0xF0387)
+    property string gPower: g(0xF0425)
+    property string gLock: g(0xF033E)
+    property string gLogout: g(0xF0343)
+    property string gRestart: g(0xF0709)
+    property string gSleep: g(0xF04B2)
+    property string gClose: g(0xF0156)
+    property string gSearch: g(0xF0349)
+    // Nerd Fonts Material Design glyphs used by compact bar modules.
+    property string gCpu: g(0xF035B)
+    property string gMemory: g(0xF13D3)
+    property string gGpu: g(0xF08BE)
+    property string gTemp: g(0xF050F)
+    property string gTimer: g(0xF051B)
+    property string gDownload: g(0xF01DA)
+    property string gAwake: g(0xF02E3)
+    property string gNetwork: g(0xF06F3)
+    property string gBluetooth: g(0xF00AF)
+    property string gVolume: g(0xF057E)
+    property string gMic: g(0xF036C)
+    property string gBattery: g(0xF0079)
+    property string gBatteryCharging: g(0xF0084)
+    property string gKeyboard: g(0xF030C)
+    property string gRecord: g(0xF044A)
+    property string gGamepad: g(0xF0296)
+    // the window menu (modules/scan)
+    property string gPin: g(0xF0403)
+    property string gOnTop: g(0xF003E)      // md-arrange-bring-to-front
+    property string gKill: g(0xF068C)       // md-skull
+    property string gMoveTo: g(0xF0735)     // md-arrow-right-bold-box
+    property string gFloat: g(0xF05B2)      // md-window-restore
+    property string gScan: g(0xF01A3)       // md-crosshairs
+}

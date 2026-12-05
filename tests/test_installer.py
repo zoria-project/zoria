@@ -1,0 +1,449 @@
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tests/shim"))
+import presets  # noqa: E402
+
+LUA = 'local mainMod = "SUPER"\nhl.bind(mainMod .. " + Q", hl.dsp.window.close())\n'
+INI = "[core]\nplugins = cube expo\n[command]\nbinding_terminal = <ctrl> <alt> KEY_T\ncommand_terminal = konsole\n"
+
+
+def run(home, *args, env=None):
+    """install.sh with a home of its own: nothing of the real user is read or written."""
+    e = {k: v for k, v in os.environ.items() if not k.startswith(("XDG_", "REVISH_"))}
+    e.update(HOME=str(home), **(env or {}))
+    return subprocess.run(["sh", str(ROOT / "install.sh"), *args], env=e, capture_output=True, text=True)
+
+
+class PresetData(unittest.TestCase):
+    def test_public_names_and_keys_meet(self):
+        self.assertEqual(presets.public("bsd"), "BLACK/RED")
+        self.assertEqual(presets.public("black/red"), "BLACK/RED")
+        self.assertEqual(presets.public("graphite-flow"), "GRAPHITE FLOW")
+        self.assertEqual(presets.public("Rio"), "RIO")
+        with self.assertRaises(KeyError):
+            presets.public("nope")
+
+    def test_every_preset_has_a_bundle(self):
+        for name in presets.names():
+            self.assertIn("theme.fg", presets.bundle(name), name)
+
+
+@unittest.skipUnless(any((Path(d) / n).exists() for d in os.environ.get("PATH", "").split(":") for n in ("Hyprland", "wayfire")) and
+                     any((Path(d) / "qs").exists() for d in os.environ.get("PATH", "").split(":")), "needs qs and a compositor")
+class Installer(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.home = Path(self.tmp.name)
+        (self.home / ".config/hypr").mkdir(parents=True)
+        (self.home / ".config/hypr/hyprland.lua").write_text(LUA)
+        (self.home / ".config/wayfire.ini").write_text(INI)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def settings(self):
+        files = list((self.home / ".local/state/revish/native/quickshell/by-shell").glob("*/settings.json"))
+        return json.loads(files[0].read_text()) if files else None
+
+    def test_check_writes_nothing(self):
+        r = run(self.home, "--check")
+        self.assertIn("== required", r.stdout)
+        self.assertFalse((self.home / ".config/revish").exists())
+        self.assertEqual((self.home / ".config/hypr/hyprland.lua").read_text(), LUA)
+
+    def test_install_sets_up_the_user_and_never_calls_sudo(self):
+        r = run(self.home, "--preset", "BLACK/RED", env={"PATH": f"{self.home}/bin:{os.environ['PATH']}"})
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual((self.home / ".config/revish/preset").read_text().strip(), "bsd")
+        self.assertEqual(self.settings()["config.presetName"], "BLACK/RED")
+        self.assertTrue((self.home / ".config/revish/profiles/native").is_dir())
+        self.assertTrue(any((self.home / ".local/share/icons").iterdir()))
+        self.assertIn("sudo install -Dm644", r.stdout)                       # printed, not run
+        self.assertIn("(run these yourself", r.stdout)
+        backups = list((self.home / ".config/revish/migration-backups").glob("install-*"))
+        self.assertEqual(len(backups), 1)
+        self.assertEqual((backups[0] / "wayfire.ini").read_text(), INI)
+
+    def test_stock_parts_are_marked_and_your_lines_stay(self):
+        run(self.home)
+        lua = (self.home / ".config/hypr/hyprland.lua").read_text()
+        ini = (self.home / ".config/wayfire.ini").read_text()
+        if (self.home / ".config/hypr/revish.lua").exists():
+            self.assertTrue(lua.startswith(LUA))
+            self.assertEqual(lua.count("-- >>> revish"), 1)
+            self.assertNotIn('"SUPER + q"', (self.home / ".config/hypr/revish.lua").read_text())     # your Super+Q stays yours
+        if "# >>> revish" in ini:
+            self.assertTrue(ini.startswith(INI))
+            self.assertIn("binding_terminal = none", ini)                       # ReviSH binds Ctrl+Alt+T itself
+            self.assertIn("REVISH_REAL_SESSION=1 sh", ini)
+
+    def test_a_second_run_keeps_your_settings_unless_a_preset_is_named(self):
+        run(self.home, "--preset", "MIDNIGHT")
+        run(self.home)
+        self.assertEqual(self.settings()["config.presetName"], "MIDNIGHT")
+        run(self.home, "--preset", "rio")
+        self.assertEqual(self.settings()["config.presetName"], "RIO")
+        state = next((self.home / ".local/state/revish/native/quickshell/by-shell").glob("*"))
+        self.assertTrue(list(state.glob("settings.json.before-install-*")))
+
+    def test_no_stock_leaves_your_files_alone(self):
+        run(self.home, "--no-stock")
+        self.assertEqual((self.home / ".config/hypr/hyprland.lua").read_text(), LUA)
+        self.assertEqual((self.home / ".config/wayfire.ini").read_text(), INI)
+        self.assertTrue((self.home / ".config/revish/stock-off").exists())
+
+    def test_uninstall_gives_your_files_back(self):
+        run(self.home)
+        r = run(self.home, "--uninstall")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual((self.home / ".config/hypr/hyprland.lua").read_text().strip(), LUA.strip())
+        self.assertEqual((self.home / ".config/wayfire.ini").read_text().strip(), INI.strip())
+        self.assertFalse((self.home / ".config/hypr/revish.lua").exists())
+        self.assertFalse((self.home / ".config/revish/wayfire.ini").exists())
+
+    def test_an_unknown_preset_is_refused_before_anything_is_written(self):
+        r = run(self.home, "--preset", "nope")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertFalse((self.home / ".config/revish").exists())
+
+
+class NativeInput(unittest.TestCase):
+    def call(self, home, *args, comp="wayfire"):
+        e = {k: v for k, v in os.environ.items() if not k.startswith(("XDG_", "REVISH_"))}
+        e.update(HOME=str(home), XDG_CONFIG_HOME=str(home / ".config"), REVISH_BASE_CONFIG_HOME=str(home / ".config"), REVISH_COMPOSITOR=comp,
+                 XDG_DATA_HOME=str(home / "data"))
+        return subprocess.run(["sh", str(ROOT / "scripts/kde-input.sh"), *args], env=e, capture_output=True, text=True)
+
+    def test_input_settings_are_the_sessions_own_outside_kde(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            (home / ".config/revish").mkdir(parents=True)
+            (home / ".config/revish/preset").write_text("graphite-flow\n")
+            before = json.loads(self.call(home, "get").stdout)
+            self.assertEqual(before["repeatRate"], "25")
+            for key, value in (("layouts", "pl,us"), ("repeatRate", "40"), ("numlock", "on"), ("metaKey", "shell"), ("desktops", "6")):
+                self.assertEqual(self.call(home, "set", key, value).returncode, 0, key)
+            after = json.loads(self.call(home, "get").stdout)
+            self.assertEqual((after["layouts"], after["repeatRate"], after["numlock"], after["desktops"]), ("pl,us", "40", "on", "6"))
+            ini = (home / ".config/revish/wayfire.ini").read_text()
+            for line in ("xkb_layout = pl,us", "kb_repeat_rate = 40", "kb_numlock_default_state = true", "binding_meta = <super>"):
+                self.assertIn(line, ini)
+            self.assertNotIn("kb_repeat_delay", ini)                               # never set: left to your own configuration
+            self.assertFalse((home / ".config/kcminputrc").exists())               # nothing of KDE's is written
+            self.assertFalse((home / ".config/kxkbrc").exists())
+            self.call(home, "set", "repeatRate", "33", comp="hyprland")
+            self.assertIn("repeat_rate = 33", (home / ".config/hypr/revish.conf").read_text())
+
+    def test_a_value_that_is_not_plain_is_refused(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            r = self.call(home, "set", "layouts", "us\nexec = rm")
+            self.assertNotEqual(r.returncode, 0)
+            self.assertFalse((home / ".config/revish/input.json").exists())
+
+
+class AppThemes(unittest.TestCase):
+    """Zed and the SDDM login screen follow the preset (revish-helper's apps and login parts)."""
+    def setUp(self):
+        sys.path.insert(0, str(ROOT / "tests/shim"))
+        import apps, sddm, toolkit
+        self.apps, self.sddm, self.toolkit = apps, sddm, toolkit
+
+    def test_zed_theme_is_private_and_your_settings_stay(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            real, look = Path(tmp) / "cfg", Path(tmp) / "cfg/revish/profiles/native"
+            (real / "zed/themes").mkdir(parents=True)
+            original = '// mine\n{\n  "vim_mode": true,\n  "theme": {\n    "mode": "system",\n    "light": "One Light",\n    "dark": "Mine",\n  },\n}\n'
+            (real / "zed/settings.json").write_text(original)
+            (real / "zed/themes/mine.json").write_text("{}")
+            (real / "zed/keymap.json").write_text("[]")
+            _, sc = self.toolkit.resolve("midnight")
+            theme = self.apps.zed_apply(sc, look, real)
+            data = json.loads(theme.read_text())
+            self.assertEqual((data["themes"][0]["name"], data["themes"][0]["appearance"]), ("ReviSH", "dark"))
+            self.assertEqual((real / "zed/settings.json").read_text(), original)
+            private = (look / "zed/settings.json").read_text()
+            self.assertIn('"theme": "ReviSH"', private)
+            self.assertIn('"vim_mode": true', private)
+            self.assertIn("// mine", private)
+            self.assertTrue((look / "zed/keymap.json").is_symlink())
+            self.assertTrue((look / "zed/themes/mine.json").is_symlink())
+            self.assertIsNone(self.apps.zed_apply(sc, real, real))                 # no private profile (KDE): nothing is touched
+
+    def test_zed_theme_key_is_added_when_missing(self):
+        self.assertIn('"theme": "ReviSH"', self.apps.set_zed_theme('{\n  "vim_mode": true\n}\n'))
+        self.assertEqual(self.apps.set_zed_theme('{"theme": "Old", "a": 1}'), '{"theme": "ReviSH", "a": 1}')
+        nested = '{"languages": {"theme": "x"}, "b": 2}'                          # a nested key of that name is not the theme
+        self.assertIn('"languages": {"theme": "x"}', self.apps.set_zed_theme(nested))
+
+    def test_sddm_theme_is_staged_and_synced_only_when_yours(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            stage = self.sddm.stage("aero", Path(tmp) / "revish")
+            conf = (stage / "theme.conf.user").read_text()
+            self.assertIn("layout=card", conf)
+            self.assertIn("background=background.png", conf)
+            self.assertTrue((stage / "Main.qml").exists() and (stage / "background.png").stat().st_size > 0)
+            self.assertIn("layout=console", self.sddm.conf("ibm-3270"))
+            self.assertIsNone(self.sddm.sync("midnight", installed=Path(tmp) / "absent"))
+            self.assertEqual(self.sddm.sync("ibm-3270", installed=stage), stage / "theme.conf.user")
+            self.assertIn("layout=console", (stage / "theme.conf.user").read_text())
+
+
+class CompositorSettings(unittest.TestCase):
+    def setUp(self):
+        sys.path.insert(0, str(ROOT / "tests/shim"))
+        import apply, hyprland, wayfire
+        from tokens import tokens
+        self.apply, self.hyprland, self.wayfire, self.tokens = apply, hyprland, wayfire, tokens
+
+    def test_floating_presets_float_on_hyprland_and_tiling_can_be_switched_off(self):
+        text, _ = self.hyprland.render(self.tokens("bsd"), [], ROOT)               # a floating preset
+        self.assertIn("windowrule = match:class .*, float on", text)
+        text, _ = self.hyprland.render(self.tokens("midnight"), [], ROOT)          # a tiling one
+        self.assertNotIn("float on", text)
+        t = self.apply.compositor_options(dict(self.tokens("midnight")), {"hyprLayout": "floating", "hyprGapsIn": "3", "hyprAnimations": "false",
+                                                                           "hyprFollowMouse": "false", "hyprBlur": "off"}, "hyprland")
+        text, _ = self.hyprland.render(t, [], ROOT)
+        for line in ("float on", "gaps_in = 3", "follow_mouse = 0"):
+            self.assertIn(line, text)
+        self.assertRegex(text, r"blur \{\s+enabled = false")
+        lua, _ = self.hyprland.render_lua(t, [], ROOT)
+        self.assertIn('float = true', lua)
+        self.assertIn("animations = { enabled = false }", lua)
+        t = self.apply.compositor_options(dict(self.tokens("bsd")), {"hyprLayout": "master"}, "hyprland")
+        self.assertIn("layout = master", self.hyprland.render(t, [], ROOT)[0])
+        self.assertNotIn("float on", self.hyprland.render(t, [], ROOT)[0])
+
+    def test_wayfire_settings_reach_only_wayfire(self):
+        o = {"wfTiling": "on", "wfWobbly": "true", "wfAnimations": "false", "hyprLayout": "floating"}
+        t = self.apply.compositor_options(dict(self.tokens("bsd")), o, "wayfire")
+        text, _ = self.wayfire.render(t, [], ROOT)
+        self.assertIn("[simple-tile]", text)
+        self.assertIn("wobbly", text.split("plugins = ")[1].split("\n")[0].split())
+        self.assertIn("open_animation = none", text)
+        same = self.apply.compositor_options(dict(self.tokens("bsd")), o, "hyprland")
+        self.assertNotIn("wf.plugins", same)
+
+
+class WebApps(unittest.TestCase):
+    def test_add_list_remove(self):
+        import shutil
+        if not shutil.which("firefox"):
+            self.skipTest("needs firefox")
+        subprocess.run(["sh", str(ROOT / "scripts/build-helper.sh"), "--if-stale"], check=True)
+        with tempfile.TemporaryDirectory() as tmp:
+            env = {**os.environ, "XDG_DATA_HOME": tmp, "REVISH_WEBAPP_BROWSER": "firefox", "REVISH_WEBAPP_ICON": "0"}   # no network in a test
+
+            def webapp(*args):
+                return subprocess.run([str(ROOT / "bin/revish-helper"), "webapp", *args], env=env, capture_output=True, text=True)
+            added = webapp("add", "My", "Notes", "example.org/notes")
+            self.assertEqual(added.returncode, 0, added.stderr)
+            text = Path(added.stdout.strip()).read_text()
+            self.assertIn("Name=My Notes", text)
+            self.assertIn("https://example.org/notes", text)
+            self.assertIn("--profile", text)                                       # Firefox: a browser profile of its own
+            self.assertTrue((Path(tmp) / "revish/webapps/my-notes/chrome/userChrome.css").exists())
+            self.assertEqual(webapp("list").stdout, "My Notes\thttps://example.org/notes\n")
+            self.assertNotEqual(webapp("add", "x", "http://a.b/$(rm -rf)").returncode, 0)
+            self.assertEqual(webapp("rm", "My Notes").returncode, 0)
+            self.assertEqual(webapp("list").stdout, "")
+            self.assertFalse((Path(tmp) / "revish/webapps/my-notes").exists())
+
+
+class DefaultPreset(unittest.TestCase):
+    """STANDARD is the ordinary desktop and the preset assumed when none was chosen; MAXIMALIST has a frame of its own."""
+    def setUp(self):
+        sys.path.insert(0, str(ROOT / "tests/shim"))
+
+    def test_every_built_in_preset_has_a_frame_a_scheme_and_a_lock_screen(self):
+        import apply, lock, toolkit
+        from tokens import tokens
+        for name in presets.names():
+            key = apply.tokens_key(name)
+            self.assertEqual(tokens(name)["border.width"] >= 0, True, name)
+            self.assertIn("window", toolkit.resolve(name)[1], name)
+            self.assertTrue(lock.render(name), name)
+            self.assertTrue(key)
+
+    def test_maximalist_bundle_is_its_own(self):
+        b = presets.bundle("MAXIMALIST")
+        self.assertEqual((b["theme.bg"], b["config.surfaceStyle"], b["theme.accent"]), ("#050505", "hud", "#f0f0f0"))     # PRESETS D27: the monochrome HUD
+        self.assertNotEqual(b, presets.bundle("FRUTIGER"))
+
+    def test_standard_is_complete_and_first(self):
+        self.assertEqual(presets.names()[0], "STANDARD")
+        b = presets.bundle("standard")
+        self.assertEqual((b["config.barPosition"], b["config.barStyle"], b["config.launcherStyle"]), ("bottom", "taskbar", "plasma"))
+        from tokens import tokens
+        t = tokens("STANDARD")
+        self.assertEqual((t["win.default"], t["titlebar"]["height"], t["buttons.layout"]), ("floating", 32, "icon:minimize,maximize,close"))
+        palettes = json.loads((ROOT / "assets/terminal-palettes.json").read_text())
+        self.assertIn("standard", palettes)
+
+    def test_standard_is_what_a_fresh_install_starts_on(self):
+        import shutil
+        if not (shutil.which("qs") and (shutil.which("Hyprland") or shutil.which("wayfire"))):
+            self.skipTest("needs qs and a compositor")
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            r = run(home)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertEqual((home / ".config/revish/preset").read_text().strip(), "standard")
+            state = next((home / ".local/state/revish/native/quickshell/by-shell").glob("*/settings.json"))
+            self.assertEqual(json.loads(state.read_text())["config.presetName"], "STANDARD")
+
+
+class HyprlandPlugins(unittest.TestCase):
+    """Title bars on Hyprland: the plugins built by scripts/build-hyprland-plugins.sh are loaded by the generated part."""
+    def setUp(self):
+        sys.path.insert(0, str(ROOT / "tests/shim"))
+        import hyprland
+        from tokens import tokens
+        self.hyprland, self.tokens = hyprland, tokens
+        self.tmp = tempfile.TemporaryDirectory()
+        self.old = os.environ.get("REVISH_HYPR_PLUGINS")
+        os.environ["REVISH_HYPR_PLUGINS"] = self.tmp.name
+
+    def tearDown(self):
+        if self.old is None:
+            os.environ.pop("REVISH_HYPR_PLUGINS", None)
+        else:
+            os.environ["REVISH_HYPR_PLUGINS"] = self.old
+        self.tmp.cleanup()
+
+    def test_nothing_is_loaded_until_a_plugin_is_built(self):
+        conf, log = self.hyprland.render(self.tokens("standard"), [], ROOT)
+        self.assertNotIn("plugin = ", conf)
+        self.assertTrue(any("build-hyprland-plugins.sh" in l for l in log))
+        lua, log = self.hyprland.render_lua(self.tokens("standard"), [], ROOT)
+        self.assertNotIn("hl.plugin.load", lua)
+        self.assertTrue(any("build-hyprland-plugins.sh" in l for l in log))
+
+    def test_a_built_plugin_is_loaded_only_by_presets_with_a_title_bar(self):
+        so = Path(self.tmp.name) / "hyprbars.so"
+        so.write_bytes(b"")
+        conf, _ = self.hyprland.render(self.tokens("standard"), [], ROOT)
+        self.assertIn(f"plugin = {so}", conf)
+        self.assertRegex(conf, r"hyprbars-button = rgba\(1b1e24ff\), \d+, \u2715, hyprctl dispatch killactive, rgba\(a9a597ff\)")
+        lua, _ = self.hyprland.render_lua(self.tokens("standard"), [], ROOT)
+        self.assertIn(f'revish_plugin("{so}", "hyprbars") and hl.plugin.hyprbars then', lua)   # configured only once it loaded
+        self.assertIn("pcall(hl.plugin.load, path)", lua)                              # 0.57: one built for another build is refused
+        self.assertEqual(lua.count("hl.plugin.hyprbars.add_button("), 3)
+        self.assertIn("hl.dsp.window.close()", lua)
+        self.assertLess(lua.index(f'revish_plugin("{so}"'), lua.index("hyprbars = {"))    # loaded before it is configured
+        for bare in ("midnight", "rio"):                                               # no title bar: no plugin
+            self.assertNotIn("plugin = ", self.hyprland.render(self.tokens(bare), [], ROOT)[0])
+            self.assertNotIn("hl.plugin.load", self.hyprland.render_lua(self.tokens(bare), [], ROOT)[0])
+
+    def test_a_plugin_built_for_another_hyprland_is_left_out(self):
+        import shutil
+        if not shutil.which("Hyprland"):
+            self.skipTest("needs Hyprland")
+        (Path(self.tmp.name) / "hyprbars.so").write_bytes(b"")
+        (Path(self.tmp.name) / "built-for").write_text("0" * 40 + "\n")
+        self.assertNotIn("plugin = ", self.hyprland.render(self.tokens("standard"), [], ROOT)[0])
+
+
+class WayfireDesktops(unittest.TestCase):
+    def setUp(self):
+        sys.path.insert(0, str(ROOT / "tests/shim"))
+        import apply, wayfire
+        from tokens import tokens
+        self.apply, self.wayfire, self.tokens = apply, wayfire, tokens
+
+    def grid(self, text):
+        import re
+        return int(re.search(r"^vwidth = (\d+)", text, re.M).group(1)), int(re.search(r"^vheight = (\d+)", text, re.M).group(1))
+
+    def test_as_many_desktops_as_the_preset_names(self):
+        self.assertEqual(self.grid(self.wayfire.render(self.tokens("standard"), [], ROOT)[0]), (2, 2))      # 4
+        self.assertEqual(self.grid(self.wayfire.render(self.tokens("amiga"), [], ROOT)[0]), (1, 4))         # its own column
+
+    def test_the_count_set_in_settings_decides(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            os.environ["REVISH_BASE_CONFIG_HOME"] = tmp
+            try:
+                (Path(tmp) / "revish").mkdir()
+                (Path(tmp) / "revish/input.json").write_text(json.dumps({"desktops": 6}))
+                for preset in ("standard", "amiga", "midnight"):
+                    text = self.wayfire.render(self.apply.with_options(self.tokens(preset), "wayfire"), [], ROOT)[0]
+                    self.assertEqual(self.grid(text), (6, 1), preset)
+                    self.assertIn("binding_6 = <super> KEY_6", text)
+                    self.assertNotIn("binding_7 = <super> KEY_7", text)
+            finally:
+                os.environ.pop("REVISH_BASE_CONFIG_HOME", None)
+
+
+class PacmanHookTests(unittest.TestCase):
+    """integrations/pacman/revish-hyprland-plugins.hook: staged by the installer, printed as a root command, never run here."""
+
+    def staged(self, home):
+        import installer
+        old = {k: os.environ.get(k) for k in ("XDG_CACHE_HOME",)}
+        os.environ["XDG_CACHE_HOME"] = str(home / ".cache")
+        try:
+            return installer.stage_hook().read_text()
+        finally:
+            for k, v in old.items():
+                os.environ.pop(k, None) if v is None else os.environ.__setitem__(k, v)
+
+    def test_the_hook_names_hyprland_and_this_checkout(self):
+        import getpass
+        with tempfile.TemporaryDirectory() as tmp:
+            text = self.staged(Path(tmp))
+        self.assertNotIn("@USER@", text)
+        self.assertNotIn("@ROOT@", text)
+        self.assertIn("Target = hyprland", text)
+        self.assertIn("When = PostTransaction", text)
+        self.assertIn(f"runuser -l {getpass.getuser()} -s /bin/sh ", text)          # sh, whatever the login shell is
+        self.assertIn(f"'{ROOT}/scripts/build-hyprland-plugins.sh' --if-stale", text)
+
+    def test_the_command_it_runs_works_as_the_user(self):
+        """The string runuser hands to the user's shell, run as this user with a fake Hyprland: it must reach the script,
+        background itself and write the log (a never-built checkout only reports and leaves everything alone)."""
+        import shlex
+        import time
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            exec_line = next(l for l in self.staged(home).splitlines() if l.startswith("Exec = "))
+            words = shlex.split(exec_line[len("Exec = "):])                 # pacman splits Exec the same way: quotes kept together
+            self.assertEqual(words[:6], ["/usr/bin/runuser", "-l", words[2], "-s", "/bin/sh", "-c"])
+            fake = home / "bin"
+            fake.mkdir()
+            (fake / "Hyprland").write_text("#!/bin/sh\necho 'Hyprland at commit " + "a" * 40 + " x'\n")
+            (fake / "Hyprland").chmod(0o755)
+            env = {"HOME": str(home), "PATH": f"{fake}:{os.environ['PATH']}", "XDG_DATA_HOME": str(home / "data")}
+            r = subprocess.run(["sh", "-c", words[6]], env=env, capture_output=True, text=True, timeout=20)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            log = home / ".cache/revish/hyprland-plugins-rebuild.log"
+            for _ in range(50):
+                if log.exists() and log.read_text():
+                    break
+                time.sleep(0.1)
+            self.assertIn("never built here", log.read_text())
+
+    def test_installer_prints_it_for_hyprland_only(self):
+        import installer
+        with tempfile.TemporaryDirectory() as tmp:
+            os.environ["XDG_CACHE_HOME"] = tmp
+            try:
+                hypr, _ = installer.root_commands([], [], ["hyprland"])
+                wayfire, _ = installer.root_commands([], [], ["wayfire"])
+            finally:
+                os.environ.pop("XDG_CACHE_HOME", None)
+        hook = [c for c in hypr if installer.HOOK in c]
+        if __import__("shutil").which("pacman"):
+            self.assertEqual(len(hook), 1)
+            self.assertEqual(hook[0][:3], ["sudo", "install", "-Dm644"])
+        self.assertFalse([c for c in wayfire if installer.HOOK in c])
+
+
+if __name__ == "__main__":
+    unittest.main()

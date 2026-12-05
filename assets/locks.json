@@ -1,0 +1,234 @@
+{
+  "_comment": "The lock screen per preset (scripts' hyprlock.conf): background \"screenshot\", a picture in assets/wallpapers, or null; the clock's font (the first one installed of a list); a retro requester's colours.",
+  "locks": {
+    "aero": {
+      "background": "liquid-sky.png",
+      "blur": 3,
+      "brightness": 0.9,
+      "clock_font": "Open Sans Light",
+      "frame": "glass"
+    },
+    "blackout": {
+      "background": null,
+      "blur": 0,
+      "brightness": 1.0,
+      "clock_font": "Inter Tight",
+      "frame": null
+    },
+    "terminal": {
+      "background": null,
+      "blur": 0,
+      "brightness": 1.0,
+      "clock_font": "JetBrainsMono Nerd Font Mono",
+      "frame": null
+    },
+    "nextstep": {
+      "background": null,
+      "blur": 0,
+      "brightness": 1.0,
+      "clock_font": [
+        "Liberation Sans",
+        "DejaVu Sans"
+      ],
+      "frame": null,
+      "requester": {
+        "field": "#0F0F11",
+        "slab": "#26262B",
+        "edge": "#8B8B93",
+        "text": "#D7D7DC"
+      }
+    },
+    "win31": {
+      "background": null,
+      "blur": 0,
+      "brightness": 1.0,
+      "clock_font": [
+        "Liberation Sans",
+        "DejaVu Sans"
+      ],
+      "frame": null,
+      "requester": {
+        "field": "#06363A",
+        "slab": "#C6C9C9",
+        "edge": "#24186E",
+        "text": "#000000"
+      }
+    },
+    "amiga": {
+      "background": null,
+      "blur": 0,
+      "brightness": 1.0,
+      "clock_font": [
+        "DejaVu Sans"
+      ],
+      "frame": null,
+      "requester": {
+        "field": "#AAAAAA",
+        "slab": "#AAAAAA",
+        "edge": "#000000",
+        "text": "#000000"
+      }
+    },
+    "ibm-3270": {
+      "background": null,
+      "blur": 0,
+      "brightness": 1.0,
+      "clock_font": [
+        "Terminus",
+        "DejaVu Sans Mono"
+      ],
+      "frame": null,
+      "requester": {
+        "field": "#0A1F0A",
+        "slab": "#000000",
+        "edge": "#1F8F1F",
+        "text": "#33FF33"
+      }
+    },
+    "ms-dos": {
+      "background": null,
+      "blur": 0,
+      "brightness": 1.0,
+      "clock_font": [
+        "Less Perfect DOS VGA",
+        "Unscii",
+        "Terminus"
+      ],
+      "frame": null,
+      "requester": {
+        "field": "#0000AA",
+        "slab": "#0000AA",
+        "edge": "#FFFFFF",
+        "text": "#AAAAAA"
+      }
+    },
+    "porcelain": {
+      "background": "ceramic-glaze.png",
+      "blur": 0,
+      "brightness": 1.0,
+      "clock_font": [
+        "Inter Display",
+        "Inter"
+      ],
+      "frame": null
+    },
+    "aurora-glass": {
+      "background": "aurora-night.png",
+      "blur": 0,
+      "brightness": 0.9,
+      "clock_font": [
+        "Inter Display",
+        "Inter"
+      ],
+      "frame": null
+    },
+    "neon-noir": {
+      "background": "neon-city.png",
+      "blur": 2,
+      "brightness": 0.8,
+      "clock_font": [
+        "FantasqueSansM Nerd Font",
+        "JetBrainsMono Nerd Font Mono"
+      ],
+      "frame": null
+    },
+    "polar-light": {
+      "background": "polar-frost.png",
+      "blur": 0,
+      "brightness": 1.0,
+      "clock_font": [
+        "Inter Display",
+        "Inter"
+      ],
+      "frame": null
+    },
+    "bsd": {
+      "background": "black-red-void.png",
+      "blur": 0,
+      "brightness": 1.0,
+      "clock_font": [
+        "Inter Display",
+        "Inter"
+      ],
+      "frame": null
+    },
+    "rio": {
+      "background": null,
+      "blur": 0,
+      "brightness": 1.0,
+      "clock_font": [
+        "Go Mono",
+        "DejaVu Sans Mono"
+      ],
+      "frame": null,
+      "requester": {
+        "field": "#777777",
+        "slab": "#FFFFEA",
+        "edge": "#55AAAA",
+        "text": "#000000"
+      }
+    },
+    "standard": {
+      "background": "mission-dusk.png",
+      "blur": 0,
+      "brightness": 0.9,
+      "clock_font": [
+        "Inter Display",
+        "Inter",
+        "Noto Sans"
+      ],
+      "frame": null
+    },
+    "maximalist": {
+      "background": "wireframe-horizon.png",
+      "blur": 0,
+      "brightness": 1.0,
+      "clock_font": [
+        "Fira Sans Condensed",
+        "Iosevka Nerd Font",
+        "DejaVu Sans Mono"
+      ],
+      "frame": null
+    },
+    "net-dive": {
+      "background": null,
+      "blur": 0,
+      "brightness": 1.0,
+      "clock_font": [
+        "Fira Sans Condensed",
+        "Iosevka Nerd Font",
+        "DejaVu Sans Mono"
+      ],
+      "frame": null
+    },
+    "chrome-city": {
+      "background": null,
+      "blur": 0,
+      "brightness": 1.0,
+      "clock_font": [
+        "Fira Sans Compressed",
+        "Fira Sans Condensed",
+        "DejaVu Sans"
+      ],
+      "frame": null
+    },
+    "midnight": {
+      "background": "screenshot",
+      "blur": 3,
+      "brightness": 0.5,
+      "clock_font": [
+        "JetBrainsMono Nerd Font",
+        "JetBrains Mono",
+        "DejaVu Sans Mono"
+      ],
+      "frame": null
+    },
+    "graphite-flow": {
+      "background": "screenshot",
+      "blur": 4,
+      "brightness": 0.55,
+      "clock_font": "Inter Display",
+      "frame": null
+    }
+  }
+}

@@ -1,0 +1,29 @@
+// PanelsPopup.qml — open/close the floating panels (modules/panels).
+import QtQuick
+import Quickshell
+import qs.config
+import qs.services
+import qs.components
+
+BarPopup {
+    id: root
+    name: "panels"
+    title: "PANELS // drag header to move, edges to resize"
+    popupWidth: 330
+
+    Repeater {
+        model: Panels.list
+        ListRow {
+            required property var modelData
+            text: modelData.label
+            detail: modelData.desc
+            current: !modelData.external && Panels.isOpen(modelData.key)
+            trailing: modelData.external ? "↗" : Panels.isOpen(modelData.key) ? "OPEN" : ""
+            onClicked: { Ui.targetScreen = root.barWindow.screen; Panels.toggle(modelData.key) }
+        }
+    }
+    Row {
+        spacing: 6
+        Btn { label: "CLOSE ALL"; onClicked: { for (const p of Panels.list) if (!p.external) Panels.setOpen(p.key, false) } }
+    }
+}

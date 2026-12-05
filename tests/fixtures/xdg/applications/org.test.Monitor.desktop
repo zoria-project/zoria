@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=System Monitor
+Comment=Test application for the screenshot references
+Exec=true
+Icon=revish-test-monitor
+Categories=System;Monitor;

@@ -1,0 +1,232 @@
+#!/bin/sh
+# theme-apply.sh — push the shell's palette out to the rest of the desktop.
+# Everything written here is user-level, in ~/.config and ~/.local/share. No root, ever.
+#
+#   theme-apply.sh --kde --alacritty --fish --name "ReviSH NORD" \
+#                  --bg '#1a1b26' --fg '#c0caf5' ... (every Theme key)
+#
+#   --kde        a KDE colour scheme (Plasma apps follow immediately)
+#   --alacritty  ~/.config/alacritty/revish.toml + one import line in alacritty.toml
+#   --fish       ~/.config/fish/conf.d/revish-colors.fish (new shells pick it up)
+set -u
+
+NAME="ReviSH"
+tbg=""; tfg=""; taccent=""; tcritical=""; tamber=""
+DO_KDE=0; DO_ALA=0; DO_FISH=0
+bg=""; bgAlt=""; bgRaised=""; fg=""; fgDim=""; fgFaint=""
+line=""; lineDim=""; accent=""; onAccent=""; critical=""; amber=""
+
+while [ $# -gt 0 ]; do
+    case "$1" in
+    --kde) DO_KDE=1 ;;
+    --alacritty) DO_ALA=1 ;;
+    --fish) DO_FISH=1 ;;
+    --fastfetch) ;;                      # accepted and ignored: fastfetch is no longer themed
+    --name) NAME=$2; shift ;;
+    --terminal-bg) tbg=$2; shift ;;
+    --terminal-fg) tfg=$2; shift ;;
+    --terminal-accent) taccent=$2; shift ;;
+    --terminal-critical) tcritical=$2; shift ;;
+    --terminal-amber) tamber=$2; shift ;;
+    --bg) bg=$2; shift ;;
+    --bgAlt) bgAlt=$2; shift ;;
+    --bgRaised) bgRaised=$2; shift ;;
+    --fg) fg=$2; shift ;;
+    --fgDim) fgDim=$2; shift ;;
+    --fgFaint) fgFaint=$2; shift ;;
+    --line) line=$2; shift ;;
+    --lineDim) lineDim=$2; shift ;;
+    --accent) accent=$2; shift ;;
+    --onAccent) onAccent=$2; shift ;;
+    --critical) critical=$2; shift ;;
+    --amber) amber=$2; shift ;;
+    *) ;;
+    esac
+    shift
+done
+[ -n "$bg" ] || { echo "nothing to apply" >&2; exit 1; }
+
+hex() { printf '%s' "${1#\#}" | cut -c1-6; }          # #aarrggbb or #rrggbb -> rrggbb
+six() {                                                # always six digits, dropping alpha
+    h=$(printf '%s' "${1#\#}")
+    case ${#h} in
+        8) printf '%s' "$(printf '%s' "$h" | cut -c3-8)" ;;
+        *) printf '%s' "$(printf '%s' "$h" | cut -c1-6)" ;;
+    esac
+}
+rgb() {                                                # "#rrggbb" -> "r,g,b"
+    h=$(six "$1")
+    printf '%d,%d,%d' "0x${h%????}" "0x$(printf '%s' "$h" | cut -c3-4)" "0x$(printf '%s' "$h" | cut -c5-6)"
+}
+hash6() { printf '#%s' "$(six "$1")"; }
+
+helper="$(dirname "$0")/../bin/revish-helper"
+CFG=$("$helper" profile path) || exit 1
+# Only a KDE session gets a Plasma colour scheme: labwc, Hyprland and Wayfire write into their private profile and never
+# call plasma-apply-colorscheme (that would repaint KDE from another desktop).
+if [ "$("$helper" profile backend)" != kwin ] || [ "$CFG" != "${XDG_CONFIG_HOME:-$HOME/.config}" ]; then
+    DO_KDE=0
+    mkdir -p "$CFG/alacritty" "$CFG/fish"
+fi
+DATA="${XDG_DATA_HOME:-$HOME/.local/share}"
+
+# ------------------------------------------------------------------ KDE colour scheme
+if [ "$DO_KDE" = 1 ]; then
+    dir="$DATA/color-schemes"
+    mkdir -p "$dir"
+    # Re-applying a rewritten file under the same id is a no-op in Plasma: it sees that
+    # ReviSH is already active and does not notify running applications. Give every distinct
+    # palette a stable id so a real colour change always changes General/ColorScheme too.
+    slug=$(printf '%s' "$NAME" | tr '[:lower:]' '[:upper:]' | tr -cs 'A-Z0-9' '-' | sed 's/^-//;s/-$//' | cut -c1-32)
+    [ -n "$slug" ] || slug=PALETTE
+    sum=$(printf '%s' "$bg|$bgAlt|$bgRaised|$fg|$fgDim|$fgFaint|$line|$lineDim|$accent|$onAccent|$critical|$amber" | cksum | awk '{print $1}')
+    SCHEME_ID="ReviSH-$slug-$sum"
+    f="$dir/$SCHEME_ID.colors"
+    cat >"$f" <<EOF
+[General]
+ColorScheme=$SCHEME_ID
+Name=$NAME
+shadeSortColumn=true
+
+[Colors:Window]
+BackgroundNormal=$(rgb "$bg")
+BackgroundAlternate=$(rgb "$bgAlt")
+ForegroundNormal=$(rgb "$fg")
+ForegroundInactive=$(rgb "$fgDim")
+ForegroundActive=$(rgb "$accent")
+ForegroundLink=$(rgb "$accent")
+ForegroundVisited=$(rgb "$fgDim")
+ForegroundNegative=$(rgb "$critical")
+ForegroundNeutral=$(rgb "$amber")
+ForegroundPositive=$(rgb "$accent")
+DecorationFocus=$(rgb "$accent")
+DecorationHover=$(rgb "$line")
+
+[Colors:View]
+BackgroundNormal=$(rgb "$bgAlt")
+BackgroundAlternate=$(rgb "$bgRaised")
+ForegroundNormal=$(rgb "$fg")
+ForegroundInactive=$(rgb "$fgDim")
+ForegroundActive=$(rgb "$accent")
+ForegroundLink=$(rgb "$accent")
+ForegroundVisited=$(rgb "$fgDim")
+ForegroundNegative=$(rgb "$critical")
+ForegroundNeutral=$(rgb "$amber")
+ForegroundPositive=$(rgb "$accent")
+DecorationFocus=$(rgb "$accent")
+DecorationHover=$(rgb "$line")
+
+[Colors:Button]
+BackgroundNormal=$(rgb "$bgRaised")
+BackgroundAlternate=$(rgb "$bgAlt")
+ForegroundNormal=$(rgb "$fg")
+ForegroundInactive=$(rgb "$fgDim")
+ForegroundActive=$(rgb "$accent")
+ForegroundNegative=$(rgb "$critical")
+ForegroundNeutral=$(rgb "$amber")
+ForegroundPositive=$(rgb "$accent")
+DecorationFocus=$(rgb "$accent")
+DecorationHover=$(rgb "$line")
+
+[Colors:Selection]
+BackgroundNormal=$(rgb "$accent")
+BackgroundAlternate=$(rgb "$accent")
+ForegroundNormal=$(rgb "$onAccent")
+ForegroundInactive=$(rgb "$onAccent")
+ForegroundActive=$(rgb "$onAccent")
+ForegroundLink=$(rgb "$onAccent")
+ForegroundNegative=$(rgb "$critical")
+ForegroundNeutral=$(rgb "$amber")
+ForegroundPositive=$(rgb "$onAccent")
+DecorationFocus=$(rgb "$accent")
+DecorationHover=$(rgb "$line")
+
+[Colors:Tooltip]
+BackgroundNormal=$(rgb "$bgAlt")
+BackgroundAlternate=$(rgb "$bgRaised")
+ForegroundNormal=$(rgb "$fg")
+ForegroundInactive=$(rgb "$fgDim")
+
+[Colors:Complementary]
+BackgroundNormal=$(rgb "$bg")
+BackgroundAlternate=$(rgb "$bgAlt")
+ForegroundNormal=$(rgb "$fg")
+ForegroundInactive=$(rgb "$fgDim")
+ForegroundActive=$(rgb "$accent")
+
+[WM]
+activeBackground=$(rgb "$bgAlt")
+activeForeground=$(rgb "$fg")
+inactiveBackground=$(rgb "$bg")
+inactiveForeground=$(rgb "$fgDim")
+frame=$(rgb "$line")
+inactiveFrame=$(rgb "$lineDim")
+EOF
+    if command -v plasma-apply-colorscheme >/dev/null 2>&1; then
+        if plasma-apply-colorscheme "$SCHEME_ID" >/dev/null 2>&1; then
+            echo "kde: applied $SCHEME_ID"
+        else
+            echo "kde: scheme written to $f, but Plasma could not apply it" >&2
+        fi
+    else
+        echo "kde: scheme written to $f (apply it in System Settings)"
+    fi
+    # Explicitly notify already-running KDE/Qt applications. Depending on the
+    # Plasma version, selecting a generated scheme may update kdeglobals but
+    # omit the legacy KGlobalSettings signal that long-lived apps listen for.
+    if command -v dbus-send >/dev/null 2>&1; then
+        dbus-send --session --type=signal /KGlobalSettings \
+            org.kde.KGlobalSettings.notifyChange int32:0 int32:0 >/dev/null 2>&1 || true
+        dbus-send --session --type=signal /KGlobalSettings \
+            org.kde.KGlobalSettings.notifyChange int32:12 int32:0 >/dev/null 2>&1 || true
+    fi
+    if command -v qdbus6 >/dev/null 2>&1; then
+        qdbus6 org.kde.KWin /KWin reconfigure >/dev/null 2>&1 || true
+    elif command -v qdbus >/dev/null 2>&1; then
+        qdbus org.kde.KWin /KWin reconfigure >/dev/null 2>&1 || true
+    fi
+fi
+
+# Console colours are independent of KDE surfaces. Legacy callers retain their inputs.
+bg=${tbg:-$bg}; fg=${tfg:-$fg}; accent=${taccent:-$accent}
+critical=${tcritical:-$critical}; amber=${tamber:-$amber}
+if [ -n "$tbg" ]; then lineDim=$fg; fgDim=$fg; fi
+
+# ------------------------------------------------------------------ alacritty
+if [ "$DO_ALA" = 1 ] && [ -d "$CFG/alacritty" ]; then
+    f="$CFG/alacritty/revish.toml"
+    "$helper" terminal palette toml "$bg" "$fg" "$accent" "$critical" "$amber" >"$f.tmp" || exit 1
+    mv "$f.tmp" "$f"
+    main="$CFG/alacritty/alacritty.toml"
+    "$helper" terminal alacritty-import "$main" "$f" || exit 1
+    echo "alacritty: colours written"
+fi
+
+# ------------------------------------------------------------------ foot, kitty (same flag: "terminal colours")
+for term in foot:ini:foot.ini kitty:conf:kitty.conf; do
+    name=${term%%:*}; rest=${term#*:}; ext=${rest%%:*}; main=${rest#*:}
+    if [ "$DO_ALA" = 1 ] && [ -d "$CFG/$name" ]; then
+        f="$CFG/$name/revish.$ext"
+        "$helper" terminal palette "$name" "$bg" "$fg" "$accent" "$critical" "$amber" >"$f.tmp" || exit 1
+        mv "$f.tmp" "$f"
+        "$helper" terminal include "$name" "$CFG/$name/$main" "$f" || exit 1
+        echo "$name: colours written"
+    fi
+done
+
+# ------------------------------------------------------------------ fish
+if [ "$DO_FISH" = 1 ] && [ -d "$CFG/fish" ]; then
+    mkdir -p "$CFG/fish/conf.d"
+    f="$CFG/fish/conf.d/revish-colors.fish"
+    "$helper" terminal palette fish "$bg" "$fg" "$accent" "$critical" "$amber" >"$f.tmp" || exit 1
+    mv "$f.tmp" "$f"
+    cat >"$CFG/fish/conf.d/revish-refresh.fish" <<'EOF'
+# Reload generated colours at each prompt after a theme switch.
+set -g __revish_colors_path (path dirname (status filename))/revish-colors.fish
+function __revish_refresh_colors --on-event fish_prompt
+    test -f "$__revish_colors_path"; and source "$__revish_colors_path"
+end
+EOF
+    echo "fish: colours written"
+fi
+

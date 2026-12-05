@@ -1,0 +1,290 @@
+// look.cpp — what a preset's toolkit scheme paints outside the compositor (PRESETS 0.7, 0.8): GTK 3/4 CSS in a marked
+// block, a qt6ct palette (selected in the private profile's qt6ct.conf), a KDE colour scheme (KDE only), the lock
+// screen (hyprlock.conf), and the shells' prompts (fish, zsh with its whole configuration, bash).
+#include "look.hpp"
+
+#include <sys/stat.h>
+#include <unistd.h>
+
+#include <algorithm>
+#include <cstdio>
+#include <cstring>
+#include <set>
+#include "../testhooks.hpp"
+
+using namespace helper;
+
+namespace look {
+
+static std::string joinStr(const std::vector<std::string>& v, const std::string& sep) {
+    std::string out;
+    for (size_t i = 0; i < v.size(); i++) out += (i ? sep : "") + v[i];
+    return out;
+}
+static int hex2(const std::string& s, size_t i) { return int(strtol(s.substr(i, 2).c_str(), nullptr, 16)); }
+static std::string s(const js::Value& v) { return py::str(v); }
+static std::string get(const js::Value& o, const std::string& k, const std::string& def) { return o.has(k) ? py::str(o[k]) : def; }
+
+std::string mixLower(const std::string& a, const std::string& b, double t) {
+    std::string out = "#";
+    for (size_t i : {1, 3, 5}) { char buf[8]; snprintf(buf, sizeof buf, "%02llx", py::round(hex2(a, i) + (hex2(b, i) - hex2(a, i)) * t)); out += buf; }
+    return out;
+}
+
+// ------------------------------------------------------------------------------------------------ toolkit
+static const char* GTK_BEGIN = "/* >>> revish */";
+static const char* GTK_END = "/* <<< revish */";
+
+std::string gtkCss(const std::string& name, const js::Value& sc) {
+    std::string r = s(sc["radius"]), text = s(sc["text"]), baseText = get(sc, "base_text", text);
+    std::vector<std::pair<std::string, std::string>> named = {
+        {"accent_bg_color", s(sc["highlight"])}, {"accent_fg_color", s(sc["highlight_text"])}, {"accent_color", s(sc["link"])},
+        {"window_bg_color", s(sc["window"])}, {"window_fg_color", text}, {"view_bg_color", s(sc["base"])}, {"view_fg_color", baseText},
+        {"headerbar_bg_color", s(sc["window"])}, {"headerbar_fg_color", text}, {"headerbar_border_color", s(sc["border"])},
+        {"card_bg_color", s(sc["alt_base"])}, {"card_fg_color", text}, {"popover_bg_color", s(sc["window"])}, {"popover_fg_color", text},
+        {"dialog_bg_color", s(sc["window"])}, {"dialog_fg_color", text}, {"sidebar_bg_color", s(sc["alt_base"])}, {"sidebar_fg_color", text},
+        {"borders", s(sc["border"])}, {"theme_bg_color", s(sc["window"])}, {"theme_fg_color", text}, {"theme_base_color", s(sc["base"])},
+        {"theme_text_color", baseText}, {"theme_selected_bg_color", s(sc["highlight"])}, {"theme_selected_fg_color", s(sc["highlight_text"])}};
+    std::vector<std::string> lines = {"/* ReviSH " + name + " */"};
+    for (auto& [k, v] : named) lines.push_back("@define-color " + k + " " + v + ";");
+    lines.push_back("window, .background { border-radius: 0; }");
+    lines.push_back("button, entry, .card, popover > contents, menu, .menu { border-radius: " + r + "px; border: 1px solid " + s(sc["border"]) + "; box-shadow: none; }");
+    lines.push_back("button:focus, entry:focus, *:focus-visible { outline: 1px solid " + s(sc["focus"]) + "; outline-offset: -1px; }");
+    lines.push_back("selection, *:selected { background-color: " + s(sc["highlight"]) + "; color: " + s(sc["highlight_text"]) + "; }");
+    lines.push_back("tooltip, tooltip > * { background-color: " + get(sc, "tooltip_bg", s(sc["window"])) + "; color: " + get(sc, "tooltip_fg", text) +
+                    "; border: 1px solid " + s(sc["border"]) + "; border-radius: " + r + "px; box-shadow: none; }");
+    if (sc["font"].truthy()) {
+        std::vector<std::string> fams;
+        for (auto& f : split(sc["font"].str(), ',')) fams.push_back("\"" + trim(f) + "\"");
+        lines.push_back("* { font-family: " + joinStr(fams, ", ") + "; }");
+    }
+    if (sc["bevel"].truthy()) {
+        std::string lt = s(sc["bevel"][0]), dk = s(sc["bevel"][1]);
+        lines.push_back("button, entry, .card, popover > contents, menu, .menu { border: 1px solid " + s(sc["border"]) + "; box-shadow: inset 1px 1px " + lt +
+                        ", inset -1px -1px " + dk + "; }");
+        lines.push_back("button:active, button:checked { box-shadow: inset 1px 1px " + dk + ", inset -1px -1px " + lt + "; }");
+    }
+    if (sc["radius"].num() == 0) lines.push_back("window.csd, window.csd decoration { border-radius: 0; box-shadow: none; }");
+    return std::string(GTK_BEGIN) + "\n" + joinStr(lines, "\n") + "\n" + GTK_END + "\n";
+}
+
+std::string mergeBlock(const std::string& existing, const std::string& block) {
+    size_t b = existing.find(GTK_BEGIN);
+    if (b != std::string::npos) {
+        size_t e = existing.find(GTK_END, b);
+        if (e != std::string::npos) {
+            e += strlen(GTK_END);
+            if (e < existing.size() && existing[e] == '\n') e++;
+            return existing.substr(0, b) + block + existing.substr(e);
+        }
+    }
+    return existing + (!existing.empty() && existing.back() != '\n' ? "\n" : "") + block;
+}
+
+std::string qt6ctPalette(const js::Value& sc) {
+    auto c = [](const std::string& h) { return "#ff" + lower(h.substr(1)); };
+    std::string t = s(sc["text"]), w = s(sc["window"]), b = s(sc["button"]), ab = s(sc["alt_base"]);
+    std::string tipBg = get(sc, "tooltip_bg", w), tipFg = get(sc, "tooltip_fg", t);
+    bool dark = sc["dark"].truthy();
+    std::string light = dark ? mixLower(b, "#ffffff", 0.18) : mixLower(b, "#ffffff", 0.6), darkc = dark ? mixLower(b, "#000000", 0.35) : mixLower(b, "#000000", 0.2);
+    std::string bt = get(sc, "base_text", t);
+    std::vector<std::string> roles = {t, b, light, mixLower(b, light, 0.5), darkc, s(sc["border"]), bt, t, t, s(sc["base"]), w, "#000000",
+                                      s(sc["highlight"]), s(sc["highlight_text"]), s(sc["link"]), s(sc["link"]), ab, w, tipBg, tipFg, s(sc["dim"]), s(sc["highlight"])};
+    std::vector<std::string> disabled = roles;
+    for (int i : {0, 6, 8, 19}) disabled[i] = s(sc["dim"]);
+    auto block = [&](const std::string& name, const std::vector<std::string>& rs) {
+        std::vector<std::string> v;
+        for (auto& x : rs) v.push_back(c(x));
+        return name + "=" + joinStr(v, ", ");
+    };
+    return "[ColorScheme]\n" + block("active_colors", roles) + "\n" + block("inactive_colors", roles) + "\n" + block("disabled_colors", disabled) + "\n";
+}
+
+std::string kdeScheme(const std::string& name, const js::Value& sc) {
+    auto rgb = [](const std::string& h) { return std::to_string(hex2(h, 1)) + "," + std::to_string(hex2(h, 3)) + "," + std::to_string(hex2(h, 5)); };
+    std::string text = s(sc["text"]);
+    std::vector<std::tuple<std::string, std::string, std::string, std::string>> secs = {
+        {"View", s(sc["base"]), get(sc, "base_text", text), s(sc["alt_base"])}, {"Window", s(sc["window"]), text, s(sc["window"])},
+        {"Button", s(sc["button"]), text, s(sc["button"])}, {"Tooltip", s(sc["window"]), text, s(sc["window"])},
+        {"Complementary", s(sc["window"]), text, s(sc["window"])}};
+    std::vector<std::string> sections;
+    for (auto& [sec, bg, fg, alt] : secs)
+        sections.push_back("[Colors:" + sec + "]\nBackgroundNormal=" + rgb(bg) + "\nBackgroundAlternate=" + rgb(alt) + "\nForegroundNormal=" + rgb(fg) +
+                           "\nForegroundInactive=" + rgb(s(sc["dim"])) + "\nForegroundLink=" + rgb(s(sc["link"])) + "\nForegroundVisited=" + rgb(s(sc["link"])) +
+                           "\nDecorationFocus=" + rgb(s(sc["focus"])) + "\nDecorationHover=" + rgb(s(sc["focus"])) + "\n");
+    sections.push_back("[Colors:Selection]\nBackgroundNormal=" + rgb(s(sc["highlight"])) + "\nBackgroundAlternate=" + rgb(s(sc["highlight"])) +
+                       "\nForegroundNormal=" + rgb(s(sc["highlight_text"])) + "\nForegroundInactive=" + rgb(s(sc["highlight_text"])) +
+                       "\nDecorationFocus=" + rgb(s(sc["focus"])) + "\nDecorationHover=" + rgb(s(sc["focus"])) + "\n");
+    return "[General]\nName=ReviSH " + name + "\n\n" + joinStr(sections, "\n");
+}
+
+std::pair<std::string, js::Value> resolve(const std::string& preset, const std::string& phosphor, const std::string& appearance, const js::Value& palette) {
+    auto [key, sc] = tokens::scheme(preset, palette);
+    if (!phosphor.empty()) sc = tokens::withPhosphor(sc, phosphor);
+    if (!appearance.empty()) sc = tokens::withAppearance(key, sc, appearance, palette);
+    return {key, sc};
+}
+
+std::vector<std::string> applyToolkit(const std::string& preset, const std::string& configHome, const std::string& dataHomeIn, const std::string& phosphor,
+                                      const std::string& appearance, bool kde, const js::Value& palette) {
+    auto [key, sc] = resolve(preset, phosphor, appearance, palette);
+    std::string name = tokens::publicName(key), slug = tokens::publicSlug(key);
+    std::string dataHome = !dataHomeIn.empty() ? dataHomeIn : env("HOME") + "/.local/share";
+    std::vector<std::string> touched;
+    auto write = [&](const std::string& path, const std::string& text) { writeFileAtomic(path, text); touched.push_back(path); };
+    std::string css = gtkCss(name, sc);
+    for (auto gtk : {"gtk-3.0", "gtk-4.0"}) {
+        std::string path = configHome + "/" + gtk + "/gtk.css";
+        write(path, mergeBlock(readFile(path), css));
+    }
+    std::string palettePath = configHome + "/qt6ct/colors/revish-" + slug + ".conf";
+    write(palettePath, qt6ctPalette(sc));
+    if (slug != key) unlink((configHome + "/qt6ct/colors/revish-" + key + ".conf").c_str());
+    if (!kde) {
+        std::string conf = configHome + "/qt6ct/qt6ct.conf";
+        auto ini = readIni(readFile(conf));
+        iniSet(ini, "Appearance", "color_scheme_path", palettePath);
+        iniSet(ini, "Appearance", "custom_palette", "true");
+        write(conf, writeIni(ini));
+    }
+    if (kde) {
+        std::string clean = name;
+        std::replace(clean.begin(), clean.end(), '/', '-');
+        write(dataHome + "/color-schemes/ReviSH " + clean + ".colors", kdeScheme(name, sc));
+        std::string former = key;
+        for (auto& ch : former) ch = ch == '-' ? ' ' : char(toupper((unsigned char)ch));
+        if (former != name) unlink((dataHome + "/color-schemes/ReviSH " + former + ".colors").c_str());
+    }
+    return touched;
+}
+
+// ------------------------------------------------------------------------------------------------ the lock screen
+static const js::Value& locks() {
+    static js::Value d = js::parse(readFile(g_root + "/assets/locks.json"));
+    return d["locks"];
+}
+const js::Value& lockOf(const std::string& key) { return locks()[key]; }
+
+static std::string pickFont(const js::Value& wanted) {
+    static std::set<std::string> families;
+    static bool read = false;
+    if (!read) {
+        read = true;
+        for (auto& line : split(run({"fc-list", ":", "family"}, 10000), '\n'))
+            for (auto& f : split(line, ',')) families.insert(trim(f));
+    }
+    for (auto& n : wanted.a) if (families.count(n.str())) return n.str();
+    return wanted.a.back().str();
+}
+
+static std::string lrgba(const std::string& hex, double alpha = 1.0) {
+    std::string h = hex;
+    while (!h.empty() && h[0] == '#') h.erase(0, 1);
+    char b[8];
+    snprintf(b, sizeof b, "%02llx", py::round(alpha * 255));
+    return "rgba(" + h.substr(0, 6) + b + ")";
+}
+
+std::string lockConf(const std::string& preset, const std::string& root, const js::Value& palette) {
+    auto [key, sc] = tokens::scheme(preset, palette);
+    js::Value lk = lockOf(key);
+    std::string font = lk["clock_font"].isArr() ? pickFont(lk["clock_font"]) : lk["clock_font"].str();
+    std::string bg = lk["background"].isStr() ? lk["background"].s : "";
+    std::string path = bg == "screenshot" ? "screenshot" : !bg.empty() ? root + "/assets/wallpapers/" + bg : "";
+    const char* head = "# Generated by ReviSH. Edit through ReviSH settings; changes here are overwritten.";
+    const char* general = "general {\n    hide_cursor = true\n    ignore_empty_input = true\n}";
+    if (lk["requester"].truthy()) {
+        const js::Value& r = lk["requester"];
+        std::vector<std::string> out = {head, general,
+            "background {\n    monitor =\n    color = " + lrgba(r["field"].str()) + "\n    blur_passes = 0\n}",
+            "shape {\n    monitor =\n    size = 360, 190\n    color = " + lrgba(r["slab"].str()) + "\n    rounding = 0\n    border_size = 2\n    border_color = " +
+                lrgba(r["edge"].str()) + "\n    position = 0, 0\n    halign = center\n    valign = center\n}",
+            "label {\n    monitor =\n    text = Name:   $USER\n    color = " + lrgba(r["text"].str()) + "\n    font_size = 16\n    font_family = " + font +
+                "\n    position = 0, 40\n    halign = center\n    valign = center\n}",
+            "input-field {\n    monitor =\n    size = 300, 36\n    outline_thickness = 2\n    rounding = 0\n    outer_color = " + lrgba("#000000") +
+                "\n    inner_color = " + lrgba("#FFFFFF") + "\n    font_color = " + lrgba("#000000") + "\n    fail_color = " + lrgba("#CC0000") +
+                "\n    fade_on_empty = false\n    placeholder_text = Password:\n    position = 0, -20\n    halign = center\n    valign = center\n}"};
+        return joinStr(out, "\n") + "\n";
+    }
+    std::vector<std::string> out = {head, general,
+        "background {\n    monitor =\n" + (path.empty() ? "" : "    path = " + path + "\n") + "    color = " + lrgba(s(sc["base"])) + "\n    blur_passes = " +
+            py::str(lk["blur"]) + "\n    blur_size = 6\n    brightness = " + py::str(lk["brightness"]) + "\n}"};
+    std::string frame = lk["frame"].isStr() ? lk["frame"].s : "";
+    bool aero = key == "aero";
+    if (!frame.empty()) {
+        std::string radius = frame == "glass" ? "12" : "0";
+        std::string fill = frame == "glass" ? lrgba("#4F8FD6", 0.55) : lrgba(s(sc["window"]), 0.92);
+        std::string edge = frame == "glass" ? lrgba("#FFFFFF", 0.5) : lrgba("#B8924A");
+        out.push_back("shape {\n    monitor =\n    size = 380, 250\n    color = " + fill + "\n    rounding = " + radius + "\n    border_size = 1\n    border_color = " + edge +
+                      "\n    position = 0, -40\n    halign = center\n    valign = center\n}");
+    }
+    out.push_back("label {\n    monitor =\n    text = $TIME\n    color = " + lrgba(aero ? "#FFFFFF" : s(sc["text"])) + "\n    font_size = 92\n    font_family = " + font +
+                  "\n    position = 0, 170\n    halign = center\n    valign = center\n}");
+    out.push_back("label {\n    monitor =\n    text = cmd[update:60000] date +\"%A, %d %B\"\n    color = " + lrgba(!aero ? s(sc["dim"]) : "#EAF4FF") +
+                  "\n    font_size = 18\n    font_family = " + font + "\n    position = 0, 100\n    halign = center\n    valign = center\n}");
+    if (!frame.empty())
+        out.push_back("label {\n    monitor =\n    text = $USER\n    color = " + lrgba(aero ? "#FFFFFF" : s(sc["text"])) + "\n    font_size = 20\n    font_family = " + font +
+                      "\n    position = 0, -10\n    halign = center\n    valign = center\n}");
+    out.push_back("input-field {\n    monitor =\n    size = 300, 46\n    outline_thickness = 1\n    rounding = " + std::to_string(sc["radius"].integer() + (aero ? 4 : 0)) +
+                  "\n    outer_color = " + lrgba(!aero ? s(sc["highlight"]) : "#8FA6C4") + "\n    inner_color = " + lrgba(!aero ? s(sc["base"]) : "#FFFFFF") +
+                  "\n    font_color = " + lrgba(!aero ? s(sc["text"]) : "#1E1E1E") + "\n    check_color = " + lrgba(s(sc["link"])) + "\n    fail_color = " + lrgba("#D14A3C") +
+                  "\n    fade_on_empty = false\n    placeholder_text = Password\n    position = 0, " + (frame.empty() ? "-60" : "-70") +
+                  "\n    halign = center\n    valign = center\n}");
+    return joinStr(out, "\n") + "\n";
+}
+
+std::string applyLock(const std::string& preset, const std::string& configHome, const std::string& root, const js::Value& palette) {
+    std::string path = configHome + "/revish/hyprlock.conf";
+    writeFileAtomic(path, lockConf(preset, root, palette));
+    return path;
+}
+
+// ------------------------------------------------------------------------------------------------ prompts
+static std::string templateFile(const std::string& name, const std::string& key) {
+    std::string text = readFile(g_root + "/assets/shell/" + name), upper = key;
+    for (auto& c : upper) c = char(toupper((unsigned char)c));
+    for (size_t p = 0; (p = text.find("@@NAME@@", p)) != std::string::npos; p += upper.size()) text.replace(p, 8, upper);
+    return text;
+}
+static bool special(const std::string& key) { return key == "nextstep" || key == "ibm-3270" || key == "ms-dos"; }
+static void writeIfChanged(const std::string& path, const std::string& text) { std::string old; if (!readFile(path, old) || old != text) writeFileAtomic(path, text); }
+
+std::string applyFishPrompt(const std::string& preset, const std::string& configHome, const js::Value& palette) {
+    std::string key = tokens::scheme(preset, palette).first;
+    std::string path = configHome + "/fish/conf.d/revish-prompt.fish";
+    if (special(key)) { writeFileAtomic(path, templateFile("fish-prompt-" + key + ".fish", key)); return path; }
+    unlink(path.c_str());
+    return "";
+}
+
+std::string zshPrompt(const std::string& preset, const js::Value& palette) {
+    std::string key = tokens::scheme(preset, palette).first;
+    return templateFile("zsh-prompt-" + (special(key) ? key : std::string("default")) + ".zsh", key);
+}
+
+std::string applyZsh(const std::string& preset, const std::string& configHome, const js::Value& palette) {
+    std::string home = configHome + "/zsh";
+    makeDirs(home);
+    static const char* files[][2] = {{".zshenv", "zshenv"}, {".zprofile", "zprofile"}, {".zshrc", "zshrc"}};
+    for (auto& f : files) writeIfChanged(home + "/" + f[0], readFile(g_root + "/assets/shell/" + f[1]));
+    writeIfChanged(home + "/revish-prompt.zsh", zshPrompt(preset, palette));
+    return home;
+}
+
+std::string bashPrompt(const std::string& preset, const js::Value& palette) {
+    std::string key = tokens::scheme(preset, palette).first;
+    return templateFile("bash-prompt-" + (special(key) ? key : std::string("default")) + ".bash", key);
+}
+
+std::string applyBash(const std::string& preset, const std::string& configHome, const js::Value& palette) {
+    std::string path = configHome + "/revish/bash-prompt.bash";
+    writeIfChanged(path, bashPrompt(preset, palette));
+    return path;
+}
+
+}  // namespace look
+
+// ------------------------------------------------------------------------------------------- tests (testhooks.hpp)
+namespace {
+testhooks::Add oh1("toolkit.BEGIN", [](const js::Value&) { return js::Value(std::string(look::GTK_BEGIN)); });
+}  // namespace

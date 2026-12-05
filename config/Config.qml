@@ -1,0 +1,302 @@
+// Config.qml — shell behavior. Everything worth changing without touching modules.
+
+pragma Singleton
+import QtQuick
+import Quickshell
+
+Singleton {
+    id: root
+
+    // --- bar (mirrors your floating Plasma panel: top, 46 px) ---
+    property int barHeight: 44
+    property int barMargin: 8
+    property string barPosition: "top"        // "top" | "bottom" (dropdowns follow)
+    // panel+dock = panel plus a separate dock; panel = one integrated task panel;
+    // bar = panel without the application strip. Position is a separate setting.
+    property string desktopLayout: "panel+dock"
+    property int panelIconSize: 28
+    property bool panelTaskLabels: false
+    property bool barAppName: false            // the focused app's name in semibold after the launcher button (PORCELAIN)
+    property bool barMenus: false              // text menus at the left of the bar: [-] File Options Window Help (WINDOWS 3.1)
+    property string barLabelStyle: "text"      // "text" | "nerd" | "icons" (state in the glyph; a number only where it is news)
+    // The tonal language (STANDARD): a tint for hover and press instead of inverted colours, what is on in a soft accent
+    // container, pills instead of outlines, icons before words, sentence case instead of SHOUTED LABELS and [ brackets ].
+    property bool tonal: false
+    property bool barIslands: false             // the bar's groups sit on soft rounded islands of their own
+    property bool workspacePills: false         // workspaces as round marks; the current one a wide pill
+    // The window scanner and the window menu (modules/scan): "hud" = corner marks and tags on the windows and a wheel
+    // of actions under the pointer (MAXIMALIST); "inspector" = dashed outlines, an Inspector panel and a column menu
+    // with a submenu (SLAB WORKSPACE).
+    property string scannerStyle: "hud"
+    // SONAR (services/Sonar.qml): a notice when a program reaches a host it never reached before (browsers and the like
+    // stay quiet; "Not for …" in the notice silences one more)
+    property bool sonarNewHosts: true
+    property string avatar: ""                  // your picture (a path, ~ allowed); "" = ~/.face, ~/.face.icon or the account's
+    // The gap kept round the bar: an integrated panel lies flush with the screen edge, except under the tonal language,
+    // where it floats like everything else (barMargin away from the edges, with rounded ends).
+    readonly property bool barIntegrated: desktopLayout === "panel" || desktopLayout === "bottom-panel"
+    readonly property int barInset: barIntegrated && !tonal ? 0 : barMargin
+    property string meterStyle: "ascii"        // "ascii" | "blocks" | "nerd"
+    // Structural families selected by presets.  These are deliberately
+    // independent from colours: a historical preset changes construction,
+    // density and motion rather than merely repainting the same QML.
+    property string surfaceStyle: "hud"        // hud | glass | flat | bevel | slab | cell
+    property string barStyle: "hud"            // hud | taskbar | plasma | frontpanel | workbench | oia | menubar
+    property string dockStyle: "floating"      // floating | shelf | tiles | taskstrip | nextstep | fkeys | none
+    property string notificationStyle: "hud"   // hud | toast | dialog | motif | workbench
+    property string motionStyle: "snappy"      // none | snappy | fluid | mechanical
+    property int workspaceColumns: 0
+    property int workspaceGroupSize: 0
+    property string workspaceGroupNames: ""
+    property int workspaceCellSize: 0
+    property int workspaceRadius: 0
+    property int workspaceBorder: 1
+    property int workspaceGap: 2
+    readonly property int motionDuration: motionStyle === "none" ? 0 : motionStyle === "ritual" ? 380 : motionStyle === "mechanical" ? 70 : motionStyle === "fluid" ? 320 : 120
+    readonly property int motionEasing: motionStyle === "mechanical" ? Easing.Linear : motionStyle === "fluid" ? Easing.OutQuint : Easing.OutCubic
+    // which modules the bar shows, in this fixed order; remove a name to hide it
+    property var barModules: ["launcher", "workspaces", "overview", "media",
+        "cpu", "mem", "gpu", "temp", "timer", "downloads", "awake",
+        "net", "bt", "vol", "mic", "bat", "kbd",
+        "clip", "shot", "nite", "rec", "game", "tray", "panels", "admin", "control", "clock"]      // also: "session" (your name: lock, log out, shut down)
+    function barHas(name) { return barModules.indexOf(name) >= 0 }
+    // Qt date/time format strings (see Qt.formatDateTime)
+    property string clockFormat: "HH:mm"
+    property string clockDateFormat: ""       // "ddd dd MMM" etc., empty = time only
+
+    // --- launcher ---
+    property int launcherWidth: 680
+    property int launcherHeight: 520
+    property int launcherWideWidth: 860       // command palette / job output
+    property int launcherWideHeight: 600
+    property int launcherResults: 200         // how many rows RUN keeps after ranking
+    // "palette" = central RUN window, "compact" = edge-attached list,
+    // "plasma" = Kickoff-style popup, "plasma-fullscreen" = Application Dashboard,
+    // "win7" = Start menu with hover categories and a neighbouring app pane.
+    // Layouts without a separate dock always attach the launcher to a panel corner.
+    property string launcherStyle: "palette"
+    property string launcherCorner: "left"
+    property int bevelDepth: 2                // thickness of raised and sunken bevel edges, px (NEXTSTEP, WINDOWS 3.1, AMIGA)
+    property bool workbenchDrawers: false     // the Workbench launcher as drawers that open into windows (AMIGA)
+    property bool columnBrowser: false        // the NEXTSTEP launcher as a column browser with a path line and a shelf
+    property bool programGroups: false        // the Program Manager launcher as group windows (WINDOWS 3.1)
+    property bool launcherAppsTab: false      // Search / Apps tabs in the palette launcher: an Apps view with a grid of every application
+    property int launcherGridColumns: 0       // app grid columns, 0 = fit to width
+    property int launcherIconSize: 0          // app grid icon px, 0 = by launcher style
+
+    // --- dock (macOS style: pinned + running apps) ---
+    // .desktop IDs without extension — same launchers as your Plasma icontasks.
+    property var dockPins: ["nemo", "firefox", "Alacritty"]
+    property bool dockPerDesktop: true   // running apps of the current virtual desktop only
+    property bool dockPinsPerWorkspace: false   // with dockPerDesktop: each workspace its own pinned apps (services/Pins.qml)
+    property var dockWorkspacePins: ({})        // workspace number -> pinned desktop ids; a missing one uses dockPins
+    property int dockIconSize: 40
+    property real dockHoverScale: 1.10     // hovered icon size multiplier
+    property int dockBounce: 3             // hover bounce height in px
+    // Plasma panel visibility modes:
+    //   "always"   always visible, windows are kept out of its area (reserves space)
+    //   "autohide" hidden; touch the bottom edge to reveal
+    //   "dodge"    visible, hides while the focused window overlaps it (Plasma "Dodge windows")
+    //   "cover"    always visible, windows may go over it
+    property string dockVisibility: "autohide"
+    property int dockHideDelay: 1200       // ms after the pointer leaves
+    // "top" = dock always above windows, "bottom" = windows may cover it
+    property string dockLayer: "top"
+    property bool dockLabels: false        // app name under every icon
+    property bool dockMagnify: false       // a bell of magnification around the pointer with a spring settle (PORCELAIN)
+    property bool dockTiles: false         // NEXTSTEP utility tiles in the vertical dock: clock, load, battery, Recycler
+    property bool dockRunning: true        // also show running apps that are not pinned
+
+    // "theme"  your icon theme · "mono" upstream shapes in the local foreground colour
+    // "native" the shell draws its own tiles instead of using the icon theme
+    property string iconStyle: "theme"
+    // Runtime cache buster. Settings increments it after KDE finishes changing icon theme.
+    // The shell's own icon theme (empty = follow the desktop). It never writes KDE: see revish-helper shell-icons.
+    property string shellIconTheme: ""
+    property bool iconThemeMonochrome: false // Runtime metadata; independent of desktop presets.
+    property int iconRevision: 0
+
+    property var enabledPlugins: []
+
+    // --- clipboard ---
+    // wl-clip-persist keeps contents alive after the source app closes, but it breaks
+    // pasting in some apps (Electron, terminals) — off by default
+    property bool clipboardPersist: false
+
+    // --- notifications ---
+    property int notifTimeout: 6000
+    property int notifMaxPopups: 4
+    property int notifHistoryMax: 80
+    property bool notificationColorImages: false // app icons and attached images keep colour
+    property bool notificationScrollable: true   // long bodies scroll inside the card
+    property string controlStyle: "hud"          // "hud" | "compact" | "classic" | "dashboard" | "cards"
+    // Buttons shown in CONTROL's quick grid. This is separate from the block
+    // layout so individual toggles can be hidden without hiding QUICK entirely.
+    property var quickToggles: ["wifi", "bluetooth", "night", "dnd", "mute", "mic", "awake", "remind", "mail"]
+    function quickHas(name) { return quickToggles.indexOf(name) >= 0 }
+
+    // --- media cards / popup ---
+    property bool mediaColorArt: false       // album cover in colour instead of grayscale
+    property bool mediaScrollText: true      // marquee long title and artist
+
+    // --- volume OSD (Plasma may show its own — set false in that case) ---
+    property bool osdEnabled: true
+
+    // --- sleep lock ("caffeine": admin POWER, control center, bar chip while on) ---
+    property bool sleepLockLid: false      // also ignore closing the laptop lid
+
+    // --- night light (KWin Night Color, constant mode while on) ---
+    property int nightTemperature: 4000
+
+    // --- screenshots (spectacle) ---
+    property string screenshotDir: "Pictures/Screenshots"   // relative to $HOME
+
+    // --- screen recording (gpu-screen-recorder through the portal, or spectacle) ---
+    property string recordDir: "Videos"     // relative to $HOME
+    property int recordFps: 60
+    property bool recordAudio: false
+    property int gifWidth: 640
+    property int gifFps: 15
+
+    // --- themes and wallpapers ---
+    property bool themeToKde: true          // write + apply a KDE colour scheme to match
+    property string terminalPalette: "auto" // Independent console palette, selected by preset.
+    property bool themeToTerminal: true     // alacritty colours
+    property bool themeToShell: true        // fish colours
+    property string fastfetchProfile: "maximalist"
+    property string wallpaperDir: "Pictures/Wallpapers"   // relative to $HOME, or absolute
+    property string presetWallpaper: ""         // the preset's own desktop picture (assets/wallpapers/<file>); "" = none
+    property bool wallpaperFromPreset: true     // the desktop shows the preset's picture; choosing your own turns this off
+    // where your events live: .ics files or vdir folders, comma-separated (bin/revish-helper agenda; nothing is fetched)
+    property string calendarSources: "~/.local/share/evolution/calendar, ~/.local/share/calendars, ~/.calendars, ~/.local/share/revish/calendar"
+    property bool wallpaperTheme: false     // rebuild the palette from every new wallpaper
+
+    // --- lock screen (extras/install-lockscreen.sh) ---
+    property bool lockFollowTheme: true     // the locker uses the colours and fonts set here
+    property bool lockShowMedia: true       // what is playing (title and artist)
+    property bool lockShowBattery: true
+    property bool lockShowNotifCount: true  // only how many are waiting, never their text
+    property bool lockShowLayout: true
+
+    // --- audio visualizer (cava in raw mode) ---
+    property bool visualizer: true          // run while music plays
+    property bool visualizerDesktop: false  // big radial HUD on the desktop layer (off)
+    property int visualizerSize: 720        // desktop HUD size in px
+    property string mediaPosition: "left"
+    property string mediaSpectrumPosition: "before"
+    property int mediaTitleLimit: 48
+    property string visualizerStyle: "mirror" // bars | mirror | wave | dots | radial
+
+    // --- ambience ---
+    property bool crtEffects: true         // scanlines + film grain on panels
+    property real scanlineOpacity: 0.22
+    property real grainOpacity: 0.045
+    property bool typewriter: true         // panel headers type themselves out
+    property int typewriterSpeed: 14       // ms per character
+    // "thermoptic camouflage": bar and dock fade out after this many seconds idle (0 = off)
+    property int idleFadeSeconds: 120
+    property bool reducedMotion: false              // cuts instead of fades; no jitter, pulse or drift
+    // Desktop icons (PRESETS 0.8): volumes, home and trash as a column at one edge
+    property bool desktopIconsOn: false
+    property string desktopIconSide: "right"        // left | right
+    property var desktopIconItems: ["volumes", "home", "trash"]
+    property int desktopIconSize: 40
+    property bool desktopHints: false               // a faint line of keys on the empty desktop (presets whose bar says little)
+    property bool barClockOrnaments: true           // the two fans beside the centred clock (MIDNIGHT); off = the clock alone
+    property bool barCenterClock: false            // the hour in the middle of the bar between two sunburst fans
+    // Glass and modern presets (PRESETS 7-11, 16): a two-stop gradient edge, neon glow, aurora ribbons, hairlines, frost
+    property var borderGradient: []                 // [from, to]: the edge of glass surfaces (empty = the single border colour)
+    property real glow: 0                           // 0..1: a coloured glow on principal surfaces and active text (neon.glow)
+    property color glowColor: "#FF2BD6"
+    property string appearance: "light"             // light | dark | auto (follows the platform colour scheme); PORCELAIN
+    property bool glitch: false                     // a 120 ms chromatic offset on arrival (registered; not built yet)
+    property bool auroraOn: false                   // slow ribbons over the desktop layer
+    property real auroraSpeed: 1.0                  // 1 = one drift in 60 s
+    property color auroraA: "#5CFFC3"
+    property color auroraB: "#B57CFF"
+    // Settings that belong to one compositor (shown only there; written into its generated part by scripts/adapters).
+    property string hyprLayout: "preset"            // preset | dwindle | master | scrolling | floating (tiling off)
+    property int hyprGapsIn: -1                     // -1 = the preset's
+    property int hyprGapsOut: -1
+    property string hyprBlur: "preset"              // preset | on | off
+    property bool hyprAnimations: true
+    property bool hyprFollowMouse: true             // the focus follows the pointer
+    property string wfTiling: "preset"              // preset | on | off (simple-tile)
+    property bool wfAnimations: true
+    property bool wfWobbly: false                   // wobbly windows
+    property bool wfFollowFocus: false              // the focus follows the pointer (follow-focus)
+    property bool themeToZed: true                  // the Zed editor started from this session wears the preset (private profile)
+    property int screensaverMinutes: 5              // 0 = never; the screens go dark and something small moves (modules/osd/Screensaver.qml)
+    property string screensaverStyle: "clock"       // clock | starfield | bounce | blank
+    property string screensaverText: ""             // the bouncing word ("" = ReviSH)
+    property bool flatBorders: false                // flat surfaces keep a hairline border (POLAR LIGHT, BLACK/RED)
+    property bool panelTasks: false                 // labelled task buttons in the top panel while a separate dock exists
+    property bool panelTaskGroup: true              // one task button per application; off = one per window, labelled with its title
+    property string launcherLabel: ""               // words next to the launcher button's glyph ("Applications")
+    property bool panelTaskPins: true               // the task strip also shows pinned launchers; off = open windows only (the dock holds the launchers)
+    property string rootMenu: "desktop"             // what a click on the empty desktop does: none | desktop | workstation (right: desktop menu, middle: window list) | plan9 (right: New / Hide / Delete / windows)
+    property string switcherStyle: "list"           // Alt+Tab on Wayfire: list (a classic vertical list of windows, drawn by the shell) | native (the compositor's own switcher)
+    property real frost: 0                          // 0..1: frosted bar and floating panels only (POLAR LIGHT)
+    // Retrofuture motifs (PRESETS D34): a panel's two opposite corners cut off (px; square surfaces only), a light along the
+    // top edge of every surface (machined metal, a glass rim), a status line in the accent colour along the bar's inner
+    // edge, a ribbed grille in the bar (a ceramic appliance's vents)
+    property int cornerCut: 0
+    property color edgeLight: "transparent"
+    property bool barRule: false
+    property bool ribs: false
+    // Text mode (PRESETS 4.12, 5.12): the character grid, the phosphor, the 3270 status row and the DOS key bar.
+    // These exist on every preset; IBM 3270 and MS-DOS set their defaults.
+    property string presetName: ""                  // the preset last applied (for "My changes")
+    property string frameFrom: ""                   // Native frame slot: the preset the compositor frame comes from ("" = the preset itself)
+    property string toolkitFrom: ""                 // Toolkit and icons slot: the preset the toolkit scheme comes from
+    property bool cellGrid: false                   // snap sizes to whole character cells without the `cell` surface
+    property int cellScale: 0                       // 0 = by screen height; otherwise 1..4 (whole numbers only)
+    property string phosphor: "green"               // green | amber | white (recolours shell, toolkit, terminal, fetch)
+    property real bloom: 0                          // glow around text, on its own layer (registered; not built yet)
+    property bool flicker: false                    // a slow, shallow brightness wobble; never under reduced motion
+    property bool curvature: false                  // registered; not built yet
+    property bool oiaShow: true                     // the operator information row (bar style `oia`)
+    property bool pfRowShow: true                   // the PF-key row above the OIA
+    property bool prefsPanes: false                 // CONTROL as a Preferences window: icon row on top, a pane below (NEXTSTEP)
+    property bool dotLeaders: false                 // CONTROL as `Volume . . . . : 40`
+    property bool launcherNumbered: false           // a number plus Enter runs a launcher entry
+    property bool fkeyBarShow: true                 // the DOS function-key bar (dock style `fkeys`)
+    property bool hotkeyHighlight: true             // hotkey letters in red / bright
+    property int shadowCells: 0                     // columns of the hard shadow under popups (rows follow: 1)
+    property bool bordersDouble: false              // double-line frames
+    property string colorVariant: "VGA"             // VGA | CGA | EGA (registered; VGA only)
+    property bool speakerBeep: false                // registered; not built yet
+    property bool bootMemtest: false                // registered; not built yet
+    property bool liveGreen: false                  // running / live state in gaslamp green instead of the accent
+    // AERO simulated glass controls (real layer-shell background blur is not
+    // available on the current KWin path).
+    property real aeroGloss: 0.34
+    property color aeroGlowTint: "#78c9ff"
+    property bool aeroStartOrb: true
+    // Glass recipe (PRESETS 0.5, 6.3): tint over compositor blur, vertical gradient, diagonal band, light/dark borders.
+    property color glassTint: "#4F8FD6"
+    property real glassTintAlpha: 0.55
+    property bool glassHighlightBand: true
+    property string frameVariant: "Sky"       // assets/frame-variants.json; sets glassTint + aeroGlowTint
+    property bool glowFromIcon: true          // taskbar hover glow takes the icon's dominant colour
+    property bool jumpLists: true             // right-click a taskbar icon for its jump list
+    property string blurFallback: "protocol"  // protocol = ask the compositor; none = flat tint, no request
+    property string workspaceNames: "One,Two,Three,Four"
+
+    // --- admin panel shells: native QML PTYs (LOG for actions + SHELL for you) ---
+    property bool adminEmbeddedTerminal: true   // needs the QMLTermWidget module
+
+    // --- floating panels (bar PANELS menu, launcher >diag >timer >notes >netmon >dl >sched) ---
+    property bool timerKeepAwake: true            // sleep lock while a countdown runs
+    property string notesDir: "Documents/notes"   // relative to $HOME, markdown files
+    property string downloadDir: "Downloads"      // relative to $HOME
+    property int downloadParallel: 2
+    property real netAlertMbps: 20                // notify when upload stays above this (0 = off)
+
+    // --- apps ---
+    property string terminal: "alacritty"
+    property string fileManager: "nemo"
+
+    // --- first run (modules/help/Welcome.qml): shown once, at the first start of a session; >welcome opens it again ---
+    property bool welcomeDone: false
+}

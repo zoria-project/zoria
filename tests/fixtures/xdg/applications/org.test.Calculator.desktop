@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Calculator
+Comment=Test application for the screenshot references
+Exec=true
+Icon=revish-test-calculator
+Categories=Utility;Calculator;

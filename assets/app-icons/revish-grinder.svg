@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <!-- Copyright (c) 2026 Re-V0, MPL-2.0. GRINDER: a cat in big headphones, shouting along at 240 bpm. -->
+  <rect width="128" height="128" fill="#000000"/>
+  <!-- the beat, flying off -->
+  <path d="M10 30 L22 34 M8 44 L20 44 M10 58 L22 54" stroke="#c0bfbc" stroke-width="3.5" stroke-linecap="round"/>
+  <path d="M104 6 L92 30 H104 L94 52 L120 22 H106 L116 6 Z" fill="#f6d32d" stroke="#241f31" stroke-width="2.5" stroke-linejoin="round"/>
+  <g transform="translate(64 68) scale(0.94) translate(-64 -66)">
+  <g stroke="#241f31" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round">
+    <!-- ears -->
+    <path d="M23 70 L29 18 L60 42 Z" fill="#f6f5f4"/>
+    <path d="M105 70 L99 18 L68 42 Z" fill="#f6f5f4"/>
+    <path d="M30 56 L33 28 L50 42 Z" fill="#c0bfbc" stroke="none"/>
+    <path d="M98 56 L95 28 L78 42 Z" fill="#c0bfbc" stroke="none"/>
+    <!-- head -->
+    <ellipse cx="64" cy="76" rx="45" ry="37" fill="#f6f5f4"/>
+    <!-- the headphones: a band over the head, big cups on the sides -->
+    <path d="M17 74 Q14 30 64 28 Q114 30 111 74" fill="none" stroke="#241f31" stroke-width="7"/>
+    <path d="M17 74 Q14 30 64 28 Q114 30 111 74" fill="none" stroke="#5e5c64" stroke-width="3"/>
+    <rect x="6" y="62" width="20" height="32" rx="8" fill="#241f31"/>
+    <rect x="102" y="62" width="20" height="32" rx="8" fill="#241f31"/>
+    <rect x="11" y="68" width="10" height="20" rx="4" fill="#e01b24" stroke="none"/>
+    <rect x="107" y="68" width="10" height="20" rx="4" fill="#e01b24" stroke="none"/>
+    <!-- eyes squeezed shut -->
+    <path d="M38 64 L50 69 L38 74" fill="none"/>
+    <path d="M90 64 L78 69 L90 74" fill="none"/>
+    <!-- whiskers -->
+    <path d="M30 84 L41 85" fill="none" stroke-width="3.5"/>
+    <path d="M98 84 L87 85" fill="none" stroke-width="3.5"/>
+    <!-- nose and the shout -->
+    <path d="M60 79 H68 L64 84 Z" fill="#241f31" stroke-width="2.5"/>
+    <path d="M50 89 Q64 85 78 89 Q78 110 64 110 Q50 110 50 89 Z" fill="#241f31" stroke-width="3.5"/>
+    <path d="M55 103 Q64 95 73 103 Q64 109 55 103 Z" fill="#f66151" stroke="none"/>
+    <path d="M54 90 L57 95 L60 90 M68 90 L71 95 L74 90" fill="#ffffff" stroke="none"/>
+  </g>
+  </g>
+</svg>

@@ -1,0 +1,41 @@
+# GRINDER — a starter song. Play it from the GRINDER panel, or: grinder.py watch this-file.gr
+# Everything above the first section is the groundwork every section starts from.
+bpm 220
+steps 16
+bars 4
+seed 9
+
+inst kick  kick  tune=52 bend=8 decay=0.16 drive=12 click=0.35
+inst hat   hat   decay=0.035 tone=0.9
+inst snare snare decay=0.12 tone=0.5 drive=3
+inst bass  bass  wave=saw note=E1 decay=0.18 cutoff=700 drive=6
+inst zap   tone  wave=square note=E4 decay=0.08 cutoff=5000 drive=2
+inst pad   pad   wave=saw note=E3+G3+B3 attack=0.3 release=1.2 cutoff=1800 gain=0.5
+
+pat kick  x...x...x...x...
+pat kick 4 xxxxxxxxxxxxxxxx      # bar 4 = the gabber roll
+pat snare ....x.......x...
+pat hat   euclid(11,16) gain=0.45
+pat bass  x..x..x...x..... notes=E1,E1,G1,A1
+pat pad   x............... len=16 notes=E3+G3+B3,C3+E3+G3,D3+F#3+A3,B2+D3+F#3
+
+fx kick   drive=4
+fx master drive=1.6 limit=1 gain=0.92
+
+section intro
+mute kick snare bass
+fx master lowpass=400>7000       # the filter opens over the intro
+
+section drop
+pat zap   3 ..x...x...x...x. gain=0.5
+
+section break
+bars 2
+mute kick hat
+pat snare x.x.x.x.xxxxXXXX
+
+section outro
+mute bass snare
+fx master gain=0.92>0
+
+song intro drop x2 break drop outro

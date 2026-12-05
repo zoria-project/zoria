@@ -1,0 +1,13 @@
+<?xml version="1.0"?>
+<!-- labwc for the ReviSH greeter (greeter/start.sh): nothing but the login screen. -->
+<labwc_config>
+  <core><decoration>server</decoration></core>
+  <keyboard>
+    <!-- A login screen opens nothing: with one keybind of its own, labwc loads none of its default ones (a terminal among
+         them); see labwc-config(5) <keyboard><default />. Ctrl+Alt+F1..F12 still switch the console. -->
+    <keybind key="XF86Sleep"><action name="None" /></keybind>
+  </keyboard>
+  <mouse>
+    <context name="Root"><mousebind button="Right" action="Press"><action name="None" /></mousebind></context>
+  </mouse>
+</labwc_config>

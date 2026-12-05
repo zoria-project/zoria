@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Mail
+Comment=Test application for the screenshot references
+Exec=true
+Icon=revish-test-mail
+Categories=Network;Email;

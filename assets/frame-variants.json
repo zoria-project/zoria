@@ -1,0 +1,15 @@
+{
+  "default": "Sky",
+  "variants": [
+    {"name": "Sky",      "tint": "#4F8FD6", "glow": "#7FC4FF"},
+    {"name": "Twilight", "tint": "#5B5FC7", "glow": "#9AA2FF"},
+    {"name": "Sea",      "tint": "#2FA6A6", "glow": "#7FE8E0"},
+    {"name": "Leaf",     "tint": "#4FA85A", "glow": "#9BE38A"},
+    {"name": "Lime",     "tint": "#94B83A", "glow": "#D5F07A"},
+    {"name": "Pumpkin",  "tint": "#D9822B", "glow": "#FFC27A"},
+    {"name": "Blush",    "tint": "#D97FA0", "glow": "#FFC4D8"},
+    {"name": "Violet",   "tint": "#8A5CC9", "glow": "#CBA6FF"},
+    {"name": "Slate",    "tint": "#6B7A8F", "glow": "#B8C6D8"},
+    {"name": "Frost",    "tint": "#A9C8E0", "glow": "#EAF6FF"}
+  ]
+}

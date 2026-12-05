@@ -1,0 +1,320 @@
+// SettingRow.qml — one setting in the settings window: what it is on the left, its control on the right (KDE / COSMIC
+// style). A setting that differs from the applied preset has a mark at the left edge and a button that puts the preset's
+// value back. Switches flip from anywhere on the row; long lists of choices and the font and icon pickers open below it.
+import QtQuick
+import QtQuick.Layouts
+import qs.config
+import qs.services
+import qs.components
+import "settingsPages.js" as Pages
+
+Rectangle {
+    id: row
+    property var item: ({})
+    property bool showPage: false          // search results: say which page the setting lives on
+    property bool showPreset: false        // "From other presets": say which preset brought it
+
+    readonly property var d: Pages.describe(item)
+    readonly property string reason: Settings.unmet(item)
+    readonly property string preset: Pages.presetOf(item)
+    readonly property bool dirty: Settings.differs(item)
+    readonly property var value: item.type === "icon" && Config.iconStyle !== "theme" ? "@" + Config.iconStyle
+        : item.type === "shellicon" ? (Config.shellIconTheme === "" ? "@kde" : Config.shellIconTheme) : Settings.get(item)
+    readonly property bool isBool: item.type === "bool"
+    readonly property bool isNumber: item.type === "int" || item.type === "real"
+    readonly property bool isText: item.type === "string" || item.type === "list" || item.type === "color"
+    readonly property bool modules: item.type === "modules"
+    readonly property bool searchPicker: item.type === "font" || item.type === "icon" || item.type === "shellicon"
+    readonly property var pickerValues: item.type === "icon" ? Settings.iconChoices : item.type === "shellicon" ? Settings.shellIconChoices : Settings.fontFamilies
+    // long or numerous options do not fit as a row of buttons: they open below
+    readonly property bool bigEnum: item.type === "enum" && (item.options.length > 4 || item.options.some(o => String(o).length > 9))
+    property bool expanded: false
+    property string pickerQuery: ""
+    function pickerLabel(v) { return v && typeof v === "object" ? String(v.label || v.value) : String(v) }
+    function pickerValue(v) { return v && typeof v === "object" ? String(v.value) : String(v) }
+    readonly property string pickerCurrentLabel: {
+        const found = pickerValues.find(v => pickerValue(v) === String(row.value))
+        return found ? pickerLabel(found) : String(row.value)
+    }
+    readonly property var pickerMatches: pickerValues.filter(v => {
+        const q = pickerQuery.toLowerCase()
+        return q === "" || pickerLabel(v).toLowerCase().indexOf(q) >= 0 || pickerValue(v).toLowerCase().indexOf(q) >= 0
+    }).slice(0, 80)
+    function optionLabel(o) { return Pages.option(o, item.key) }
+    function pick(v) {
+        if (item.type === "icon") Settings.chooseIcons(v)
+        else if (item.type === "shellicon") Settings.chooseShellIcons(v)
+        else Settings.set(item, v)
+        expanded = false
+        pickerQuery = ""
+    }
+
+    enabled: reason === ""
+    implicitHeight: line.height + (modGrid.visible ? modGrid.implicitHeight + 12 : 0)
+        + (optsFlow.visible ? optsFlow.implicitHeight + 12 : 0) + (pickerBox.visible ? pickerBox.implicitHeight + 12 : 0)
+    color: "transparent"
+
+    Rectangle {
+        anchors.fill: parent
+        anchors.margins: 3
+        radius: Math.min(Theme.radius, 6)
+        color: Theme.bgRaised
+        visible: row.isBool && rowMouse.containsMouse && row.enabled
+    }
+    MouseArea {
+        id: rowMouse
+        anchors.fill: parent
+        hoverEnabled: row.isBool
+        acceptedButtons: row.isBool ? Qt.LeftButton : Qt.NoButton
+        cursorShape: row.isBool ? Qt.PointingHandCursor : Qt.ArrowCursor
+        onClicked: Settings.set(row.item, !row.value)
+    }
+    Rectangle {                                    // changed: differs from the applied preset
+        visible: row.dirty
+        x: 3
+        y: 10
+        width: 3
+        height: line.height - 20
+        radius: Theme.radius > 0 ? 1.5 : 0
+        color: Theme.accent
+    }
+
+    RowLayout {
+        id: line
+        x: 14
+        width: parent.width - 26
+        height: Math.max(row.modules ? 36 : 44, texts.implicitHeight + 18)
+        spacing: 12
+
+        // what it is: a plain Column, so a wrapped description cannot make the row's layout chase its own height
+        Column {
+            id: texts
+            Layout.fillWidth: true
+            Layout.preferredWidth: 100
+            Layout.alignment: Qt.AlignVCenter
+            spacing: 2
+            Row {
+                width: parent.width
+                spacing: 6
+                Txt {
+                    id: titleText
+                    width: Math.min(implicitWidth, parent.width - (presetTag.visible ? presetTag.width + 6 : 0))
+                    text: row.d.title
+                    color: row.enabled ? Theme.fg : Theme.fgFaint
+                    font.pixelSize: Theme.fontNormal
+                    elide: Text.ElideRight
+                }
+                Rectangle {
+                    id: presetTag
+                    visible: row.showPreset && row.preset !== ""
+                    anchors.verticalCenter: titleText.verticalCenter
+                    width: tagText.implicitWidth + 10
+                    height: tagText.implicitHeight + 2
+                    radius: Math.min(Theme.radius, 3)
+                    color: "transparent"
+                    border.width: 1
+                    border.color: Theme.lineDim
+                    Txt { id: tagText; anchors.centerIn: parent; text: row.preset; color: Theme.fgDim; font.pixelSize: 9 }
+                }
+            }
+            Txt {
+                width: parent.width
+                visible: text !== ""
+                text: [row.showPage ? Pages.title(row.item.group) : "", row.reason !== "" ? row.reason : row.d.note].filter(s => s !== "").join("  ·  ")
+                color: row.reason !== "" ? Theme.amber : Theme.fgDim
+                font.pixelSize: Math.max(9, Theme.fontSmall - 1)
+                wrapMode: Text.Wrap
+            }
+        }
+
+        Btn {                                      // back to the preset's value
+            visible: row.dirty
+            label: "↺"
+            flat: true
+            fontSize: Theme.fontNormal
+            Accessible.name: "Reset to " + (Config.presetName || "default")
+            onClicked: Settings.restore(row.item)
+        }
+
+        SettingSwitch {
+            visible: row.isBool
+            checked: !!row.value
+            onToggled: Settings.set(row.item, !row.value)
+        }
+
+        // short choices: a segmented row
+        Row {
+            visible: row.item.type === "enum" && !row.bigEnum
+            spacing: 4
+            Repeater {
+                model: row.item.type === "enum" && !row.bigEnum ? row.item.options : []
+                Btn {
+                    required property var modelData
+                    label: row.optionLabel(modelData)
+                    active: String(row.value) === String(modelData)
+                    onClicked: Settings.set(row.item, modelData)
+                }
+            }
+        }
+
+        // long choices, fonts and icon themes: a drop-down that opens below the row
+        SettingCombo {
+            visible: row.bigEnum || row.searchPicker
+            Layout.preferredWidth: 220
+            text: row.searchPicker ? row.pickerCurrentLabel : row.optionLabel(row.value)
+            open: row.expanded
+            onToggled: row.expanded = !row.expanded
+        }
+
+        SettingSlider {
+            visible: row.isNumber
+            value: Number(row.value)
+            from: row.item.min || 0
+            to: row.item.max === undefined ? 1 : row.item.max
+            stepSize: row.item.step || (row.item.type === "real" ? 0.05 : 1)
+            decimal: row.item.type === "real"
+            percent: row.item.type === "real" && (row.item.min || 0) >= 0 && row.item.max <= 1
+            unit: row.d.unit
+            onMoved: v => Settings.set(row.item, v)
+        }
+
+        // text, lists and colours
+        RowLayout {
+            visible: row.isText
+            spacing: 6
+            Rectangle {
+                visible: row.item.type === "color"
+                implicitWidth: 24
+                implicitHeight: 24
+                radius: Math.min(Theme.radius, 4)
+                color: row.item.type === "color" ? row.value : "transparent"
+                border.width: 1
+                border.color: Theme.line
+            }
+            Rectangle {
+                Layout.preferredWidth: row.item.type === "color" ? 130 : 240
+                implicitHeight: 26
+                radius: Math.min(Theme.radius, 4)
+                color: Theme.bg
+                border.width: 1
+                border.color: field.activeFocus ? Theme.accent : Theme.lineDim
+                TextInput {
+                    id: field
+                    anchors.fill: parent
+                    anchors.leftMargin: 7
+                    anchors.rightMargin: 7
+                    verticalAlignment: Text.AlignVCenter
+                    clip: true
+                    color: Theme.fg
+                    font.family: Theme.font
+                    font.pixelSize: Theme.fontSmall
+                    selectByMouse: true
+                    selectionColor: Theme.accent
+                    selectedTextColor: Theme.onAccent
+                    text: String(row.value)
+                    onEditingFinished: if (text !== String(row.value)) Settings.set(row.item, text)
+                    Connections {
+                        target: row
+                        function onValueChanged() { if (!field.activeFocus) field.text = String(row.value) }
+                    }
+                }
+            }
+        }
+    }
+
+    // the bar's (or the control centre's) modules: one toggle each
+    Flow {
+        id: modGrid
+        visible: row.modules
+        anchors.top: line.bottom
+        x: 14
+        width: parent.width - 28
+        spacing: 4
+        Repeater {
+            model: row.modules ? Settings.modulesFor(row.item) : []
+            Btn {
+                required property var modelData
+                label: modelData.label
+                active: Settings.hasModule(row.item, modelData.key)
+                onClicked: Settings.toggleModule(row.item, modelData.key)
+            }
+        }
+    }
+
+    Flow {
+        id: optsFlow
+        visible: row.expanded && !row.searchPicker
+        anchors.top: line.bottom
+        x: 14
+        width: parent.width - 28
+        spacing: 4
+        Repeater {
+            model: row.expanded && !row.searchPicker ? row.item.options : []
+            Btn {
+                required property var modelData
+                label: row.optionLabel(modelData)
+                active: String(row.value) === String(modelData)
+                onClicked: { Settings.set(row.item, modelData); row.expanded = false }
+            }
+        }
+    }
+
+    Column {
+        id: pickerBox
+        visible: row.searchPicker && row.expanded
+        anchors.top: line.bottom
+        x: 14
+        width: parent.width - 28
+        spacing: 6
+
+        Rectangle {
+            width: parent.width
+            height: 28
+            radius: Math.min(Theme.radius, 4)
+            color: Theme.bg
+            border.width: 1
+            border.color: pickerSearch.activeFocus ? Theme.accent : Theme.lineDim
+            TextInput {
+                id: pickerSearch
+                anchors.fill: parent
+                anchors.leftMargin: 8
+                verticalAlignment: TextInput.AlignVCenter
+                color: Theme.fg
+                font.family: Theme.font
+                font.pixelSize: Theme.fontSmall
+                selectByMouse: true
+                text: row.pickerQuery
+                onTextChanged: row.pickerQuery = text
+                onVisibleChanged: if (visible) forceActiveFocus()
+                Keys.onEscapePressed: row.expanded = false
+                Keys.onReturnPressed: if (row.pickerMatches.length) row.pick(row.pickerValue(row.pickerMatches[0]))
+                Txt {
+                    visible: parent.text === ""
+                    text: row.item.type === "icon" || row.item.type === "shellicon" ? "Search icon themes…" : "Search installed fonts…"
+                    color: Theme.fgFaint
+                    font.pixelSize: Theme.fontSmall
+                    height: parent.height
+                }
+            }
+        }
+        Flow {
+            width: parent.width
+            spacing: 4
+            Repeater {
+                model: row.searchPicker && row.expanded ? row.pickerMatches : []
+                Btn {
+                    required property var modelData
+                    label: row.pickerLabel(modelData)
+                    active: String(row.value) === row.pickerValue(modelData)
+                    onClicked: row.pick(row.pickerValue(modelData))
+                }
+            }
+        }
+        Txt {
+            visible: row.pickerMatches.length === 80
+            text: "Showing the first 80 matches; type to narrow the list"
+            color: Theme.fgFaint
+            font.pixelSize: 9
+        }
+    }
+}

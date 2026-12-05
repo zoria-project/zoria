@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=GRINDER
+GenericName=Beat Machine
+Comment=Speedcore, gabber and breakcore loops and songs, in the ReviSH desktop
+Exec=sh -c "qs -p @ROOT@ ipc call panel open beat || notify-send -a GRINDER -i revish-grinder GRINDER 'GRINDER opens inside a ReviSH session'"
+Icon=revish-grinder
+Terminal=false
+Categories=AudioVideo;Audio;Music;
+Keywords=drum;beat;sequencer;breakcore;speedcore;gabber;song;

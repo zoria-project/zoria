@@ -1,0 +1,38 @@
+// MonoIcons.qml — for the mono icon style: the masks revish-imaging mono-icons makes (tools/imaging) for icons that are a full
+// plate, so they come out as their picture and not as a block of ink (components/AppIcon.qml uses them).
+pragma Singleton
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import qs.config
+
+Singleton {
+    id: root
+    readonly property bool wanted: Config.iconStyle === "mono"
+    property var masks: ({})
+    property string index: ""
+
+    // a mask's file URL for an icon source ("image://icon/<name>"), or "" (draw the icon's own silhouette)
+    function mask(source) {
+        const s = String(source || "")
+        if (!wanted || s.indexOf("image://icon/") !== 0) return ""
+        const name = decodeURIComponent(s.slice(13).split("?")[0])
+        return masks[name] || ""
+    }
+
+    function refresh() { if (wanted && !build.running) build.running = true }
+    onWantedChanged: refresh()
+    Connections { target: Config; function onShellIconThemeChanged() { root.refresh() } }
+    Component.onCompleted: refresh()
+
+    Process {
+        id: build
+        command: ["nice", "-n", "10", Quickshell.shellPath("bin/revish-imaging"), "mono-icons", Config.shellIconTheme]
+        stdout: StdioCollector { onStreamFinished: { const f = text.trim(); if (f !== "") { root.index = ""; root.index = f } } }
+    }
+    FileView {
+        path: root.index
+        printErrors: false
+        onLoaded: { try { root.masks = JSON.parse(text()) } catch (e) { root.masks = ({}) } }
+    }
+}

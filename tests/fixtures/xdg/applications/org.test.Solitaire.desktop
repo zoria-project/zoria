@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Solitaire
+Comment=Test application for the screenshot references
+Exec=true
+Icon=revish-test-solitaire
+Categories=Game;CardGame;

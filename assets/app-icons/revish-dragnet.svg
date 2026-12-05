@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <!-- Copyright (c) 2026 Re-V0, MPL-2.0. DRAGNET: a fisherman cat in a sou'wester, hauling in the net. -->
+  <rect width="128" height="128" fill="#000000"/>
+  <g transform="translate(64 66) scale(0.94) translate(-64 -66)">
+  <g stroke="#241f31" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round">
+    <!-- ears, behind the head and the hat -->
+    <path d="M23 70 L27 24 L58 44 Z" fill="#f6f5f4"/>
+    <path d="M105 70 L101 24 L70 44 Z" fill="#f6f5f4"/>
+    <path d="M30 58 L31 34 L48 45 Z" fill="#c0bfbc" stroke="none"/>
+    <path d="M98 58 L97 34 L80 45 Z" fill="#c0bfbc" stroke="none"/>
+    <!-- head -->
+    <ellipse cx="64" cy="78" rx="45" ry="36" fill="#f6f5f4"/>
+    <!-- the sou'wester: a crown and a brim that runs long at the back -->
+    <path d="M40 46 Q42 22 64 21 Q86 22 88 46 Z" fill="#f6d32d"/>
+    <path d="M22 50 Q64 34 106 50 Q110 56 100 57 Q64 46 28 57 Q18 56 22 50 Z" fill="#f6d32d"/>
+    <path d="M47 33 Q64 28 81 33" fill="none" stroke-width="3"/>
+    <!-- eyes, narrowed against the spray -->
+    <path d="M38 71 Q45 63 52 71" fill="none"/>
+    <path d="M76 71 Q83 63 90 71" fill="none"/>
+    <!-- whiskers -->
+    <path d="M24 82 L39 84 M25 92 L39 90" fill="none" stroke-width="3.5"/>
+    <path d="M104 82 L89 84" fill="none" stroke-width="3.5"/>
+    <!-- nose and a pleased mouth -->
+    <path d="M60 85 H68 L64 90 Z" fill="#241f31" stroke-width="2.5"/>
+    <path d="M64 90 V93 M64 93 Q58 99 53 95 M64 93 Q70 99 75 95" fill="none" stroke-width="3"/>
+  </g>
+  <!-- the net, hauled up on its rope: a fish and a little globe caught in the mesh -->
+  <defs><clipPath id="bag"><path d="M72 92 Q100 82 126 94 Q130 124 104 130 Q76 130 70 108 Z"/></clipPath></defs>
+  <path d="M84 90 Q80 78 88 70" fill="none" stroke="#c0bfbc" stroke-width="3.5" stroke-linecap="round"/>
+  <path d="M72 92 Q100 82 126 94 Q130 124 104 130 Q76 130 70 108 Z" fill="#101418"/>
+  <g clip-path="url(#bag)" stroke-linecap="round">
+    <circle cx="94" cy="110" r="11" fill="#3584e4" stroke="#241f31" stroke-width="2.5"/>
+    <path d="M83 110 H105 M94 99 Q87 110 94 121 Q101 110 94 99 M85 104 H103 M85 116 H103" fill="none" stroke="#99c1f1" stroke-width="1.8"/>
+    <path d="M104 100 Q113 93 121 100 Q113 107 104 100 Z M121 100 L127 95 V105 Z" fill="#e66100" stroke="#241f31" stroke-width="2" stroke-linejoin="round"/>
+    <circle cx="109" cy="99" r="1.3" fill="#241f31"/>
+    <g stroke="#deddda" stroke-width="1.8" opacity="0.9">
+      <path d="M60 80 L130 150 M70 80 L140 150 M80 80 L150 150 M50 80 L120 150 M40 80 L110 150 M30 80 L100 150"/>
+      <path d="M140 80 L70 150 M130 80 L60 150 M120 80 L50 150 M150 80 L80 150 M110 80 L40 150 M160 80 L90 150"/>
+    </g>
+  </g>
+  <path d="M72 92 Q100 82 126 94 Q130 124 104 130 Q76 130 70 108 Z" fill="none" stroke="#deddda" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M72 92 Q100 82 126 94" fill="none" stroke="#e5a50a" stroke-width="4" stroke-linecap="round"/>
+  </g>
+</svg>

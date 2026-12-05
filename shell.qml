@@ -1,0 +1,370 @@
+//@ pragma UseQApplication
+//@ pragma NativeTextRendering
+// shell.qml — ReviSH desktop on labwc; the KWin backend is retained for migration rollback.
+// The pragma above is required for tray menus (platform menus need QApplication).
+//
+// Run:      qs -c revish
+// Control:  qs -c revish ipc call launcher toggle
+//           qs -c revish ipc call admin toggle
+//           qs -c revish ipc call control toggle
+//           qs -c revish ipc call media toggle
+//           qs -c revish ipc call clipboard toggle
+//           qs -c revish ipc call screenshot region | regionClip | full
+//           qs -c revish ipc call night toggle
+import QtQuick
+import Quickshell
+import Quickshell.Wayland
+import Quickshell.Io
+import qs.config
+import qs.components
+import qs.services
+import qs.modules.bar
+import qs.modules.dock
+import qs.modules.notifications
+import qs.modules.sidebar
+import qs.modules.osd
+import qs.modules.launcher
+import qs.modules.help
+import qs.modules.admin
+import qs.modules.visualizer
+import qs.modules.desktop
+import qs.modules.scan
+import qs.modules.panels
+
+ShellRoot {
+    id: root
+    // when this generation of the shell finished building (inspect reports it: a preset switch is through when it changes)
+    property real loadedAt: 0
+    Component.onCompleted: loadedAt = Date.now()
+
+    // global shortcuts arrive from the KWin script kwin/revish-shortcuts
+    // The migrated installation must not silently recreate removed KDE integrations.
+    FileView {
+        path: (Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config") + "/revish/labwc-migrated"
+        printErrors: false
+        watchChanges: true
+        onLoaded: if (!Compositor.nativeSession && Quickshell.env("REVISH_ALLOW_KWIN") !== "1") Qt.quit()
+    }
+    readonly property var hotkeys: Hotkeys
+    readonly property var plugins: Plugins
+    readonly property var appTheme: AppTheme      // the live look, written for DRAGNET and GLOAM
+    // A preset switch reloads the whole shell on purpose (services/Settings.qml): Quickshell's own "Config reloaded"
+    // box is a developer's notice, not for that. A reload that fails still shows its box.
+    Connections {
+        target: Quickshell
+        function onReloadCompleted() { Quickshell.inhibitReloadPopup() }
+    }
+
+    // The bar and the dock are made once the settings are in. Quickshell does not push a layer margin that changes to 0
+    // to the compositor, so a bar built with the default margin (8) would keep it on every preset whose margin is 0.
+    Variants {
+        model: !Settings.loaded || Debug.off("bar") ? [] : Quickshell.screens
+        Bar {}
+    }
+
+    Variants {
+        model: !Settings.loaded || Debug.off("dock") || Config.dockStyle === "fkeys" || Config.dockStyle === "iconrow" || (Config.desktopLayout !== "panel+dock" && Config.desktopLayout !== "separate") ? [] : Quickshell.screens
+        Dock {}
+    }
+    // The DOS function-key bar (a knob: it works on any preset). The 3270 PF-key row lives inside the bar (CellBar).
+    Variants { model: Settings.loaded && Config.dockStyle === "fkeys" ? Quickshell.screens : []; FKeyBar {} }
+    // The WINDOWS 3.1 icon row: minimised windows along the bottom of the desktop
+    Variants { model: Settings.loaded && Config.dockStyle === "iconrow" && Compositor.nativeSession ? Quickshell.screens : []; IconRow {} }
+
+    Variants { model: Compositor.nativeSession ? Quickshell.screens : []; DesktopIcons {} }
+    Variants { model: Compositor.nativeSession && Config.desktopHints ? Quickshell.screens : []; DesktopHints {} }
+    Popups {}
+    // CONTROL comes in three builds; only the one the preset uses exists (the other two were built for nothing)
+    LazyLoader { active: !Config.dotLeaders && !Config.prefsPanes; Sidebar {} }
+    LazyLoader { active: Config.dotLeaders; ControlForm {} }
+    LazyLoader { active: Config.prefsPanes; ControlPrefs {} }
+    Osd {}
+    ContextMenu {}
+    Screensaver {}
+    WindowSwitcher { id: windowSwitcher }
+    WorkspaceSwitcher { id: workspaceSwitcher }
+    Launcher { id: launcherPanel }
+    PanelLoader { wanted: Ui.help; CheatSheet {} }
+    PanelLoader { wanted: Ui.session; linger: 30000; SessionScreen {} }
+    PanelLoader { wanted: Ui.menu; linger: 60000; EverythingMenu {} }
+    PanelLoader { wanted: Scan.wanted; linger: 60000; ScanOverlay {} }        // the window scanner and the window menu
+    PanelLoader { wanted: Ui.dropConsole; sticky: true; Console {} }            // stays once built: its shell keeps running
+    PanelLoader { wanted: Ui.welcome; Welcome {} }
+    PanelLoader { wanted: Ui.taskList; TaskList {} }
+    PanelLoader { wanted: Ui.admin; sticky: true; AdminPanel {} }       // stays once built: its terminal may be running
+    LazyLoader { active: Config.visualizerDesktop; AudioHud {} }
+
+    // floating panels (bar → PANELS, launcher >timer >notes >netmon >dl >sched; diagnostics live in the admin panel),
+    // each built when first opened and let go two minutes after it closes (components/PanelLoader.qml)
+    PanelLoader { wanted: Panels.isOpen("media"); MediaPanel {} }
+    PanelLoader { wanted: Panels.isOpen("timer"); TimerPanel {} }
+    PanelLoader { wanted: Panels.isOpen("notes"); NotesPanel {} }
+    PanelLoader { wanted: Panels.isOpen("beat"); GrinderPanel {} }
+    PanelLoader { wanted: Panels.isOpen("net"); NetPanel {} }
+    PanelLoader { wanted: Panels.isOpen("dl"); DownloadsPanel {} }
+    PanelLoader { wanted: Panels.isOpen("sched"); SchedPanel {} }
+    PanelLoader { wanted: Panels.isOpen("commands"); CommandsPanel {} }
+    PanelLoader { wanted: Panels.isOpen("cfg"); SettingsPanel {} }
+    PanelLoader { wanted: Panels.isOpen("windows"); WindowPanel {} }
+    readonly property var netMon: NetMon      // upload alert runs even with the panel closed
+    readonly property var shortcuts: Shortcuts // user key bindings (TUNER → SHORTCUTS)
+    readonly property var recorder: Rec        // screen recording lives as long as the shell
+    readonly property var lockInfo: Lock       // feeds the ReviSH lock screen
+    readonly property var themes: Themes       // colour packs + pushing them out
+    readonly property var wallpaper: Wallpaper
+
+    Variants {
+        model: Compositor.nativeSession ? Quickshell.screens : []
+        PanelWindow {
+            required property var modelData
+            screen: modelData
+            anchors { top: true; bottom: true; left: true; right: true }
+            exclusionMode: ExclusionMode.Ignore
+            WlrLayershell.layer: WlrLayer.Background
+            WlrLayershell.namespace: "revish-wallpaper"
+            color: Theme.desktop.a === 0 ? Theme.bg : Theme.desktop
+            // Fully click-through: otherwise this surface (not "empty desktop" from
+            // labwc's point of view) swallows every pointer event, including the
+            // right-click that should reach labwc's own Root/Desktop context binding
+            // (native per-preset root menu, see tools/helper/labwc.cpp ROOT_MENUS).
+            // On Hyprland and Wayfire there is no such menu, so the shell takes the click itself (services/Menus.qml).
+            mask: Config.rootMenu === "none" ? clickThrough : null
+            Region { id: clickThrough }
+            MouseArea {
+                id: desktopMouse
+                anchors.fill: parent
+                acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
+                onPressed: ev => Menus.desktopClick(ev.button, ev.x, ev.y, modelData)
+                // the compositor has the middle button (the window menu): over the bare desktop it is the desktop's
+                hoverEnabled: true
+                onContainsMouseChanged: Ui.middleHover(desktopMouse, containsMouse, () => Menus.desktopClick(Qt.MiddleButton, desktopMouse.mouseX, desktopMouse.mouseY, modelData))
+            }
+            // decoded at the screen's size, not the file's: a 6000 x 4000 photo is 96 MB in memory at full size
+            Image { anchors.fill: parent; source: Wallpaper.shown ? "file://" + Wallpaper.shown : ""; fillMode: Image.PreserveAspectCrop; asynchronous: true
+                    sourceSize.width: width; sourceSize.height: height }
+            AuroraLayer { anchors.fill: parent; visible: Config.auroraOn }
+        }
+    }
+    IpcHandler {
+        target: "action"
+        function preset(name: string): bool { const p = Settings.presets.find(p => p.name === name); if (!p) return false; Settings.applyPreset(p); return true }
+        function window(operation: string, appId: string): bool {
+            const w = Windows.nativeWindows.find(w => w.appId === appId)
+            if (!w) return false
+            if (operation === "activate") Windows.activate(w)
+            else if (operation === "minimize") Windows.minimize(w)
+            else if (operation === "maximize") w.maximized = true
+            else if (operation === "close") w.close()
+            else return false
+            return true
+        }
+        // what the window scanner sees and has open (tests/test_complete.py, ScannerAndWindowMenu)
+        function scanState(): string { return JSON.stringify({ scanner: Ui.scanner, wanted: Scan.wanted, ready: Scan.ready, pending: Scan.pendingFocused, backend: Scan.backend, target: Scan.target, menuFor: Scan.menuFor, menuOutput: Scan.menuOutput, menuX: Scan.menuX, menuY: Scan.menuY, focusedOutput: Scan.focusedOutput, can: Scan.can, windows: Scan.windows.map(w => ({ id: w.id, app: w.app, output: w.output, x: w.x, y: w.y, w: w.w, h: w.h, pid: w.pid, cpu: w.cpu, focused: w.focused, ws: w.ws, floating: w.floating, pinned: w.pinned })), heaviest: Scan.heaviest ? Scan.heaviest.id : "" }) }
+        function scanAct(key: string, id: string, arg: string): void { const w = Scan.find(id); if (w) Scan.run(key, w, arg === "" ? undefined : arg) }
+        // SONAR (tests/sonar_panel.py): what the panel reads, and choosing and staging as its buttons do (never Apply)
+        function sonarState(): string { return JSON.stringify({ ready: Sonar.ready, hosts: Sonar.hosts.length, programs: Sonar.programs.map(p => p.prog), fresh: Sonar.hosts.filter(h => h.new).length, listen: Sonar.listen.map(l => l.port + "/" + l.proto + ":" + l.verdict), firewall: { present: Sonar.firewall.present, active: Sonar.firewall.active, incoming: Sonar.firewall.incoming, rules: (Sonar.firewall.rules || []).length }, selected: Sonar.selected, program: Sonar.program, staged: Sonar.staged.map(s => s.ip), style: Config.scannerStyle }) }
+        function sonarSelect(prog: string, ip: string): void { const h = Sonar.hosts.find(x => x.prog === prog && x.ip === ip); if (h) Sonar.select(h) }
+        function sonarStage(ip: string): void { const h = Sonar.hosts.find(x => x.ip === ip); Sonar.stage(ip, h ? Sonar.label(h) : ip, Sonar.isBlocked(ip)) }
+        function scanMenu(id: string, x: real, y: real): void { const w = Scan.find(id); if (w) Scan.openMenu(w.id, w.output, x, y) }
+        function inspect(): string { return JSON.stringify({ backend: Compositor.backend, windows: Windows.windows.length, workspace: KWin.current, count: KWin.count, icons: Settings.iconThemes.map(i=>i.value), terminal: TerminalTheme.profile, launcherOpen: Ui.launcher, launcherPrefix: Ui.launcherPrefix, notifs: Notifs.history.length, workspaceSwitcherOpen: Ui.workspaces, workspaceSwitcherSelected: workspaceSwitcher.selected, dpr: Quickshell.screens.length ? Quickshell.screens[0].devicePixelRatio : 0, barMargin: Config.barMargin, barHeight: Config.barHeight, barStyle: Config.barStyle, loadedAt: root.loadedAt, screen: Quickshell.screens.length ? [Quickshell.screens[0].width, Quickshell.screens[0].height] : [] }) }
+        function run(value: string): void { Shortcuts.run(value) }
+        // PARTS (PRESETS 0.15): where each slot's values come from, one slot taken from another preset, and the knobs that differ
+        function parts(): string { const o = {}; for (const s of Settings.slots) o[s.id] = Settings.slotSource(s.id); return JSON.stringify(o) }
+        function slot(id: string, preset: string): bool { if (!Settings.presetByName(preset.replace(/_/g, " "))) return false; Settings.applySlot(id, preset.replace(/_/g, " ")); return true }
+        function overrides(): string { return JSON.stringify(Settings.overrides().map(e => e.id)) }
+        // set one TUNER value through the same path as the panel: setting("config.appearance", "dark"); numbers and JSON are parsed
+        function setting(id: string, value: string): bool {
+            const item = Settings.schema.find(i => Settings.id(i) === id)
+            if (!item) return false
+            let v = value
+            try { v = JSON.parse(value) } catch (e) {}
+            Settings.set(item, v)
+            return true
+        }
+        function get(id: string): string { const item = Settings.schema.find(i => Settings.id(i) === id); if (!item) return ""; const v = Settings.get(item); return JSON.stringify(item.type === "color" ? String(v) : v) }
+        // a click on the empty desktop, for tests: menu("right", 300, 200) -> the labels of the menu it opens
+        function menu(button: string, x: int, y: int): string {
+            if (button === "session") Menus.open(Menus.session(), x, y, null, "session")      // the panel's session button
+            else Menus.desktopClick(button === "middle" ? Qt.MiddleButton : button === "left" ? Qt.LeftButton : Qt.RightButton, x, y, null)
+            return JSON.stringify(Menus.items.map(i => i ? i.label : "-"))
+        }
+        function dockList(): string { return JSON.stringify(Windows.dockWindows.map(w => ({ title: String(w.id.title) }))) }
+        function pins(): string { return JSON.stringify(Pins.current) }                       // the dock's pins on the workspace in front
+        function pin(key: string): void { Pins.toggle(key) }
+        function windowList(): string { return JSON.stringify(Windows.windows.map(w => ({ title: String(w.id.title), minimized: Windows.isMinimized(w.id), active: w.id === Windows.activeId }))) }
+        function minimizeTitle(title: string): bool { const w = Windows.windows.find(w => String(w.id.title) === title); if (!w) return false; Windows.minimize(w.id); return true }
+        function focusTitle(title: string): bool { const w = Windows.windows.find(w => String(w.id.title) === title); if (!w) return false; Windows.activate(w.id); return true }   // bring one window to the front, by title
+        function menuPick(label: string): bool { const e = Menus.items.find(i => i && i.label === label); if (!e) return false; Menus.activate(e); return true }
+        function switcher(): string { return JSON.stringify({ open: windowSwitcher.open, focused: windowSwitcher.focused, index: windowSwitcher.index, titles: windowSwitcher.list.map(w => String(w.id.title)) }) }
+        function themeFromWallpaper(path: string): bool { Themes.fromWallpaper(path); return true }      // "FROM WALLPAPER", for a given picture
+        function goBack(): bool { return Settings.revertPreset() }
+        function avatar(path: string): void { Avatar.set(path) }       // your picture ("" = ~/.face or the account's)           // the REVERT button: the state before the last preset
+        function fkey(n: int): void { FKeys.press(n) }
+        function hotkey(value: string): void { Hotkeys.run(value) }
+    }
+    IpcHandler {
+        target: "debug"
+        function off(part: string): string { Debug.set(part, true); return Debug.list() }
+        function on(part: string): string { Debug.set(part, false); return Debug.list() }
+        function list(): string { return Debug.list() }
+    }
+    IpcHandler {
+        // GRINDER, for the tests and for scripting: the same edits the panel's grid, mixer and song strip make
+        target: "grinder"
+        function state(): string {
+            return JSON.stringify({ file: Grinder.file, running: Grinder.running, mode: Grinder.mode, loop: Grinder.loopName,
+                                    sections: Grinder.sections.map(s => s.name || "main"), order: Grinder.orderNames(),
+                                    errors: Grinder.errors, stale: Grinder.stale, waiting: Grinder.waiting.length, text: Grinder.text,
+                                    ticks: Grinder.ticks, files: Grinder.files })
+        }
+        function open(name: string): void { Grinder.open(Grinder.path(name)) }
+        function command(line: string): void { Grinder.command(line) }
+        function cell(section: int, name: string, bar: int, step: int, accent: bool): void {
+            Grinder.whenFresh(() => Grinder.save(Grinder.toggleCell(Grinder.text, section, name, bar, step, accent)))
+        }
+        function fill(section: int, name: string, bar: int): void { Grinder.whenFresh(() => Grinder.save(Grinder.toggleFill(Grinder.text, section, name, bar))) }
+        function mute(section: int, name: string): void { Grinder.whenFresh(() => Grinder.save(Grinder.toggleMute(Grinder.text, section, name))) }
+        function solo(section: int, name: string): void { Grinder.whenFresh(() => Grinder.save(Grinder.toggleListed(Grinder.text, section, "solo", name))) }
+        function gain(name: string, value: real): void { Grinder.whenFresh(() => Grinder.save(Grinder.setGain(Grinder.text, name, value))) }
+        function value(section: int, key: string, v: string): void { Grinder.whenFresh(() => Grinder.save(Grinder.setBlockValue(Grinder.text, section, key, v))) }
+        function append(name: string): void { Grinder.whenFresh(() => Grinder.save(Grinder.songAppend(Grinder.text, name))) }
+        function remove(k: int): void { Grinder.whenFresh(() => Grinder.save(Grinder.songRemove(Grinder.text, k))) }
+        function move(k: int, by: int): void { Grinder.whenFresh(() => Grinder.save(Grinder.songMove(Grinder.text, k, by))) }
+        function section(name: string): void { Grinder.whenFresh(() => Grinder.save(Grinder.addSection(Grinder.text, name))) }
+        function mode(m: string, name: string): void { Grinder.setMode(m, name) }
+        function play(): void { Grinder.play() }
+        function stop(): void { Grinder.stop() }
+    }
+    IpcHandler {
+        target: "panel"
+        // qs -c revish ipc call panel toggle timer|notes|net|dl|sched
+        function toggle(name: string): void { Panels.toggle(name) }
+        function domain(name: string): void { Settings.openDomain(name.replace(/_/g, " ")) }      // open the settings on one page: PARTS, MY CHANGES, ...
+        function page(): string { return Settings.shownPage }
+        function open(name: string): void { Panels.setOpen(name, true) }
+        function close(name: string): void { Panels.setOpen(name, false) }
+        function minimize(name: string): void { Panels.minimize(name) }
+        function state(name: string): string {
+            const key = Panels.resolve(name)
+            const window = ToplevelManager.toplevels.values.find(w => w.title === Panels.label(key) + "\u200b")
+            return JSON.stringify({open: Panels.isOpen(key), minimized: !!Panels.minimized[key], nativeMinimized: window ? window.minimized : null})
+        }
+    }
+    IpcHandler {
+        target: "timer"
+        // qs -c revish ipc call timer start 25m
+        function start(duration: string): void { Timers.addText(duration, "") }
+        function stopwatch(): void { Timers.swToggle() }
+    }
+    IpcHandler {
+        target: "download"
+        function add(url: string): void { Downloads.add(url, "auto") }
+        // a download DRAGNET runs itself, listed in SIPHON: key "dragnet:N", pct 0..1, status running|done|failed|cancelled
+        function report(key: string, title: string, url: string, pct: real, size: string, status: string, file: string): void {
+            Downloads.report(key, title, url, pct, size, status, file)
+        }
+        function list(): string { return JSON.stringify(Downloads.jobs.map(j => ({ title: j.title, url: j.url, status: j.status, pct: j.pct, tool: j.tool, file: j.file }))) }
+    }
+
+    // lock screen support (no-op unless ~/.config/revish-extras/install-lockscreen.sh ran)
+    Process {
+        running: true
+        command: Compositor.nativeSession ? ["true"] : ["sh", Quickshell.shellPath("scripts/lockinfo.sh")]
+    }
+
+    IpcHandler {
+        target: "game"
+        function toggle(): void { Game.toggle() }
+        function on(): void { Game.setActive(true) }
+        function off(): void { Game.setActive(false) }
+        function state(): string { return Game.active ? "on" : "off" }
+    }
+    IpcHandler {
+        target: "cinema"
+        function toggle(): void { Cinema.toggle() }
+        function on(): void { Cinema.setActive(true) }
+        function off(): void { Cinema.setActive(false) }
+        function state(): string { return Cinema.active ? "on" : "off" }
+    }
+
+    IpcHandler {
+        target: "launcher"
+        function toggle(): void { Ui.toggleLauncher() }
+        function apps(on: bool): void { launcherPanel.appsView = on }
+        function drawer(label: string): void { launcherPanel.openDrawer(label) }
+    }
+    IpcHandler {
+        target: "admin"
+        function toggle(): void { Ui.toggleAdmin() }
+        function close(): void { Ui.admin = false }
+        // Compatibility endpoint for closing Admin from a terminal-oriented binding.
+        function shellEscape(): void { Ui.admin = false; AdminTerm.exitIdle() }
+    }
+    IpcHandler {
+        target: "theme"
+        // qs -c revish ipc call theme set nord | next | wallpaper
+        function set(name: string): void { Themes.apply(name) }
+        function next(): void { Themes.next(1) }
+        function wallpaper(): void { Themes.fromWallpaper() }
+        function kde(file: string, name: string): void { Themes.fromKdeScheme(file, name) }      // one KDE colour scheme as the palette
+        function push(): void { Themes.push() }
+        function current(): string { return Themes.current === "" ? "custom" : Themes.current }
+    }
+    IpcHandler {
+        target: "wall"
+        function random(): void { Wallpaper.random() }
+        function set(path: string): void { Wallpaper.set(path) }
+        function current(): string { return Wallpaper.current }
+    }
+    IpcHandler {
+        target: "keys"
+        function toggle(): void { Ui.toggleHelp() }
+    }
+    IpcHandler {
+        target: "welcome"
+        function open(): void { Ui.openWelcome() }
+        function close(): void { Ui.welcome = false }
+        function finish(): void { Ui.finishWelcome() }
+        function step(n: int): void { Ui.welcomeStep = n }
+        function done(): bool { return Config.welcomeDone }
+    }
+    IpcHandler {
+        target: "control"
+        function toggle(): void { Ui.toggleSidebar() }
+        function pane(n: int): void { Ui.prefsPane = n }
+    }
+    IpcHandler {
+        target: "clipboard"
+        function toggle(): void { if (Ui.launcher) Ui.launcher = false; else Ui.openClipboard() }
+    }
+    IpcHandler {
+        target: "screenshot"
+        function region(): void { Quickshell.execDetached(["sh", Quickshell.shellPath("scripts/screenshot.sh"), "region", Config.screenshotDir, "0"]) }
+        function regionClip(): void { Quickshell.execDetached(["sh", Quickshell.shellPath("scripts/screenshot.sh"), "region-clip", Config.screenshotDir, "0"]) }
+        function full(): void { Quickshell.execDetached(["sh", Quickshell.shellPath("scripts/screenshot.sh"), "full", Config.screenshotDir, "0"]) }
+    }
+    IpcHandler {
+        target: "record"
+        // qs -c revish ipc call record start region|screen|window
+        function start(mode: string): void { Rec.start(mode) }
+        function stop(): void { Rec.stop() }
+        function toggle(mode: string): void { Rec.toggle(mode) }
+        function gif(spec: string): void { Rec.gifCommand(spec) }
+        function state(): string { return Rec.active ? "recording " + Rec.elapsed + "s" : "idle (" + Rec.backend + ")" }
+    }
+    IpcHandler {
+        target: "night"
+        function toggle(): void { Display.toggleNight() }
+    }
+    IpcHandler {
+        target: "bar"
+        // qs -p <ReviSH> ipc call bar popup calendar|net|bt|audio|battery|shot|panels (tests: a popup without a click)
+        function popup(name: string): void { Ui.togglePopup(name, Quickshell.screens[0]) }
+        function current(): string { return Ui.popup }
+    }
+    IpcHandler {
+        target: "media"
+        function toggle(): void { Panels.toggle("media") }
+        function popup(): void { Ui.toggleMedia() }
+    }
+}

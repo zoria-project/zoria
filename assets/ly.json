@@ -1,0 +1,534 @@
+{
+  "_comment": "Ly login looks per preset, Ly 1.4's keys in their order with defaults, what is the user's (carried), what every look shares.",
+  "looks": {
+    "ibm-3270": {
+      "bg": "#000000",
+      "fg": "#33FF33",
+      "border": "#33FF33",
+      "error": "#FF5555",
+      "title": "3270 INFORMATION",
+      "info": "SYSTEM READY",
+      "clock": "%H:%M:%S",
+      "login": "ENTER USERID ===>",
+      "password": "ENTER PASSWORD ===>",
+      "asterisk": "0x002A",
+      "lang": "revish-mainframe"
+    },
+    "ms-dos": {
+      "bg": "#0000AA",
+      "fg": "#AAAAAA",
+      "border": "#FFFFFF",
+      "error": "#FF5555",
+      "title": "Welcome",
+      "info": "Type your name and press Enter",
+      "clock": "%H:%M",
+      "login": "Name:",
+      "password": "Password:",
+      "asterisk": "0x002A",
+      "lang": "revish-vga"
+    },
+    "win31": {
+      "bg": "#06363A",
+      "fg": "#7FF6FF",
+      "border": "#FF4FB0",
+      "error": "#FF4FB0",
+      "title": "Log In",
+      "info": "Enter your name and password",
+      "clock": "%H:%M",
+      "login": "Name:",
+      "password": "Password:",
+      "asterisk": "0x002A",
+      "lang": "revish-progman"
+    },
+    "amiga": {
+      "bg": "#AAAAAA",
+      "fg": "#000000",
+      "border": "#FF8800",
+      "error": "#CC0000",
+      "title": "Login",
+      "info": "Insert your name",
+      "clock": "%H:%M",
+      "login": "Name:",
+      "password": "Password:",
+      "asterisk": "0x002A",
+      "lang": "revish-drawers"
+    },
+    "nextstep": {
+      "bg": "#1B1B1E",
+      "fg": "#D7D7DC",
+      "border": "#8F7BFF",
+      "error": "#FF5C5C",
+      "title": "Login",
+      "info": "Name and password, please",
+      "clock": "%H:%M",
+      "login": "Name:",
+      "password": "Password:",
+      "asterisk": "0x002A",
+      "lang": "revish-slab"
+    }
+  },
+  "groups": [
+    [
+      "Look",
+      [
+        [
+          "bg",
+          "0x00000000"
+        ],
+        [
+          "fg",
+          "0x00FFFFFF"
+        ],
+        [
+          "border_fg",
+          "0x00FFFFFF"
+        ],
+        [
+          "error_bg",
+          "0x00000000"
+        ],
+        [
+          "error_fg",
+          "0x01FF0000"
+        ],
+        [
+          "full_color",
+          "true"
+        ],
+        [
+          "blank_box",
+          "true"
+        ],
+        [
+          "hide_borders",
+          "false"
+        ],
+        [
+          "box_title",
+          "null"
+        ],
+        [
+          "initial_info_text",
+          "null"
+        ],
+        [
+          "text_in_center",
+          "false"
+        ],
+        [
+          "input_len",
+          "34"
+        ],
+        [
+          "margin_box_h",
+          "2"
+        ],
+        [
+          "margin_box_v",
+          "1"
+        ],
+        [
+          "edge_margin",
+          "0"
+        ],
+        [
+          "asterisk",
+          "*"
+        ],
+        [
+          "clock",
+          "null"
+        ],
+        [
+          "bigclock",
+          "none"
+        ],
+        [
+          "bigclock_12hr",
+          "false"
+        ],
+        [
+          "bigclock_seconds",
+          "false"
+        ],
+        [
+          "hide_key_hints",
+          "false"
+        ],
+        [
+          "hide_keyboard_locks",
+          "false"
+        ],
+        [
+          "hide_version_string",
+          "false"
+        ],
+        [
+          "show_tty",
+          "false"
+        ],
+        [
+          "battery_id",
+          "null"
+        ],
+        [
+          "custom_bind_width",
+          "null"
+        ]
+      ]
+    ],
+    [
+      "Animation (none: a plain screen)",
+      [
+        [
+          "animation",
+          "none"
+        ],
+        [
+          "animation_frame_delay",
+          "5"
+        ],
+        [
+          "animation_timeout_sec",
+          "0"
+        ],
+        [
+          "auth_fails",
+          "10"
+        ],
+        [
+          "cmatrix_fg",
+          "0x0000FF00"
+        ],
+        [
+          "cmatrix_head_col",
+          "0x01FFFFFF"
+        ],
+        [
+          "cmatrix_min_codepoint",
+          "0x21"
+        ],
+        [
+          "cmatrix_max_codepoint",
+          "0x7B"
+        ],
+        [
+          "colormix_col1",
+          "0x00FF0000"
+        ],
+        [
+          "colormix_col2",
+          "0x000000FF"
+        ],
+        [
+          "colormix_col3",
+          "0x20000000"
+        ],
+        [
+          "doom_fire_height",
+          "6"
+        ],
+        [
+          "doom_fire_spread",
+          "2"
+        ],
+        [
+          "doom_top_color",
+          "0x009F2707"
+        ],
+        [
+          "doom_middle_color",
+          "0x00C78F17"
+        ],
+        [
+          "doom_bottom_color",
+          "0x00FFFFFF"
+        ],
+        [
+          "dur_file_path",
+          "/etc/ly/example.dur"
+        ],
+        [
+          "dur_offset_alignment",
+          "center"
+        ],
+        [
+          "dur_x_offset",
+          "0"
+        ],
+        [
+          "dur_y_offset",
+          "0"
+        ],
+        [
+          "gameoflife_entropy_interval",
+          "10"
+        ],
+        [
+          "gameoflife_fg",
+          "0x0000FF00"
+        ],
+        [
+          "gameoflife_frame_delay",
+          "6"
+        ],
+        [
+          "gameoflife_initial_density",
+          "0.4"
+        ]
+      ]
+    ],
+    [
+      "Language and input",
+      [
+        [
+          "lang",
+          "en"
+        ],
+        [
+          "default_input",
+          "login"
+        ],
+        [
+          "allow_empty_password",
+          "true"
+        ],
+        [
+          "clear_password",
+          "false"
+        ],
+        [
+          "numlock",
+          "false"
+        ],
+        [
+          "save",
+          "true"
+        ],
+        [
+          "shell",
+          "true"
+        ],
+        [
+          "vi_mode",
+          "false"
+        ],
+        [
+          "vi_default_mode",
+          "normal"
+        ]
+      ]
+    ],
+    [
+      "Keys and commands",
+      [
+        [
+          "shutdown_key",
+          "F1"
+        ],
+        [
+          "shutdown_cmd",
+          "/sbin/shutdown -a now"
+        ],
+        [
+          "restart_key",
+          "F2"
+        ],
+        [
+          "restart_cmd",
+          "/sbin/shutdown -r now"
+        ],
+        [
+          "sleep_key",
+          "F3"
+        ],
+        [
+          "sleep_cmd",
+          "null"
+        ],
+        [
+          "hibernate_key",
+          "F4"
+        ],
+        [
+          "hibernate_cmd",
+          "null"
+        ],
+        [
+          "show_password_key",
+          "F7"
+        ],
+        [
+          "brightness_down_key",
+          "F5"
+        ],
+        [
+          "brightness_down_cmd",
+          "/usr/bin/brightnessctl -q -n s 10%-"
+        ],
+        [
+          "brightness_up_key",
+          "F6"
+        ],
+        [
+          "brightness_up_cmd",
+          "/usr/bin/brightnessctl -q -n s +10%"
+        ],
+        [
+          "inactivity_cmd",
+          "null"
+        ],
+        [
+          "inactivity_delay",
+          "0"
+        ]
+      ]
+    ],
+    [
+      "Session",
+      [
+        [
+          "service_name",
+          "ly"
+        ],
+        [
+          "setup_cmd",
+          "/etc/ly/setup.sh"
+        ],
+        [
+          "start_cmd",
+          "/etc/ly/startup.sh"
+        ],
+        [
+          "login_cmd",
+          "null"
+        ],
+        [
+          "logout_cmd",
+          "null"
+        ],
+        [
+          "path",
+          "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+        ],
+        [
+          "login_defs_path",
+          "/etc/login.defs"
+        ],
+        [
+          "custom_sessions",
+          "/etc/ly/custom-sessions"
+        ],
+        [
+          "waylandsessions",
+          "/usr/share/wayland-sessions"
+        ],
+        [
+          "xsessions",
+          "/usr/share/xsessions"
+        ],
+        [
+          "x_cmd",
+          "/usr/bin/X"
+        ],
+        [
+          "x_vt",
+          "null"
+        ],
+        [
+          "xauth_cmd",
+          "/usr/bin/xauth"
+        ],
+        [
+          "xinitrc",
+          "~/.xinitrc"
+        ],
+        [
+          "ly_log",
+          "/var/log/ly.log"
+        ],
+        [
+          "session_log",
+          ".local/state/ly-session.log"
+        ],
+        [
+          "auto_login_service",
+          "ly-autologin"
+        ],
+        [
+          "auto_login_session",
+          "null"
+        ],
+        [
+          "auto_login_user",
+          "null"
+        ]
+      ]
+    ]
+  ],
+  "carried": [
+    "allow_empty_password",
+    "auth_fails",
+    "auto_login_service",
+    "auto_login_session",
+    "auto_login_user",
+    "battery_id",
+    "brightness_down_cmd",
+    "brightness_down_key",
+    "brightness_up_cmd",
+    "brightness_up_key",
+    "clear_password",
+    "custom_bind_width",
+    "custom_sessions",
+    "default_input",
+    "hibernate_cmd",
+    "hibernate_key",
+    "hide_keyboard_locks",
+    "hide_version_string",
+    "inactivity_cmd",
+    "inactivity_delay",
+    "login_cmd",
+    "login_defs_path",
+    "logout_cmd",
+    "ly_log",
+    "numlock",
+    "path",
+    "restart_cmd",
+    "restart_key",
+    "save",
+    "service_name",
+    "session_log",
+    "setup_cmd",
+    "shell",
+    "show_password_key",
+    "show_tty",
+    "shutdown_cmd",
+    "shutdown_key",
+    "sleep_cmd",
+    "sleep_key",
+    "start_cmd",
+    "vi_default_mode",
+    "vi_mode",
+    "waylandsessions",
+    "x_cmd",
+    "x_vt",
+    "xauth_cmd",
+    "xinitrc",
+    "xsessions"
+  ],
+  "simple": {
+    "animation": "none",
+    "bigclock": "en",
+    "bigclock_seconds": "true",
+    "bigclock_12hr": "false",
+    "blank_box": "true",
+    "hide_borders": "false",
+    "text_in_center": "true",
+    "input_len": "30",
+    "margin_box_h": "5",
+    "margin_box_v": "2",
+    "edge_margin": "2",
+    "full_color": "true",
+    "hide_key_hints": "false"
+  }
+}

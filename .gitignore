@@ -1,0 +1,22 @@
+# runtime state the shell writes next to itself
+state/
+*.log
+*.lock
+
+# python leftovers from the tests
+__pycache__/
+*.pyc
+
+# editor noise
+*.swp
+*~
+
+# work files: drafts, archives, scratch screenshots, private notes (never published)
+.work/
+
+# ReviSH's own programs, built here (scripts/build-*.sh)
+/bin/
+packaging/arch/*.tar.gz
+packaging/arch/*.pkg.tar.zst
+packaging/arch/src/
+packaging/arch/pkg/

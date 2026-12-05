@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Music
+Comment=Test application for the screenshot references
+Exec=true
+Icon=revish-test-music
+Categories=AudioVideo;Audio;

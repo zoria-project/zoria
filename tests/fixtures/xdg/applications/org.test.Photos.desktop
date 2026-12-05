@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Photos
+Comment=Test application for the screenshot references
+Exec=true
+Icon=revish-test-photos
+Categories=Graphics;Viewer;

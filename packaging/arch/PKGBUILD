@@ -1,0 +1,147 @@
+# Maintainer: Re-V0
+# ReviSH as one install: the shell in /usr/share/revish, its login-screen entries, the SDDM theme, and the packages it
+# runs on (packaging/arch/build.sh builds it from the working tree). What each user still runs once, as themselves:
+#   revish-setup            the marked part in your own Hyprland / Wayfire configuration, cursors, the first preset
+#   revish-setup --labwc    the same for labwc (its configuration folder becomes ReviSH's, after a backup)
+pkgname=revish
+pkgver=0.0.20261205
+pkgrel=1
+pkgdesc="ReviSH's Versioned Interface SHell: a desktop shell for Hyprland, Wayfire and labwc, six whole-desktop presets"
+arch=(x86_64)
+url="https://github.com/Re-V0/revish"
+license=(MPL-2.0)
+depends=(
+    quickshell qt6-5compat qt6-svg     # no Python: ReviSH's own programs are C++ (PRESETS D32)
+    ttf-nerd-fonts-symbols            # the shell's icons are Nerd Font glyphs, whatever the preset's text font
+    wayland grim slurp wl-clipboard libnotify playerctl wireplumber
+    hyprlock swayidle qt6ct xdg-desktop-portal-gtk
+)
+makedepends=(gcc pkgconf qt6-base qt6-webengine mpv ffmpeg wayland-protocols cairo pango)   # qt6-base: revish-imaging; qt6-webengine: revish-dragnet; mpv, ffmpeg: revish-gloam; with wayfire installed the package also carries revish-deco, built against its headers
+optdepends=(
+    'hyprland: compositor (the ReviSH (Hyprland) session)'
+    'wayfire: compositor (the ReviSH (Wayfire) session)'
+    'labwc: compositor (revish-setup --labwc)'
+    'alacritty: the terminal the keys open (another one is set in Settings)'
+    'nemo: the file manager key (another one is set in Settings)'
+    'xdg-desktop-portal-wlr: screen sharing'
+    'gnome-keyring: passwords and secrets'
+    'networkmanager: the network panel'
+    'power-profiles-daemon: power profiles'
+    'brightnessctl: brightness keys'
+    'bluez-utils: the bluetooth panel'
+    'gammastep: night light'
+    'wf-recorder: screen recording'
+    'tesseract-data-eng: text from a screen region'
+    'cliphist: clipboard history'
+    'fastfetch: the fetch screen'
+    'cava: the visualizer'
+    'snapper: system snapshots in the admin panel (btrfs)'
+    'fish: the themed shell prompt'
+    'qmltermwidget: the terminal inside the admin panel'
+    'qt6-webengine: the DRAGNET browser'
+    'mpv: the GLOAM media gallery (libmpv plays, libavformat reads music tags)'
+    'aurorae: the ReviSH window decoration in a KDE session'
+    'sddm: the ReviSH login screen (SDDM theme revish)'
+    'greetd: the ReviSH greeter (it runs in labwc; revish-setup --greeter prints the steps)'
+    'inter-font: most presets'
+    'ttf-ibm-plex: BLACK/RED and others'
+    'terminus-font: the text-mode presets'
+    'noto-fonts: fallback text'
+    'ttf-jetbrains-mono-nerd: terminal presets'
+    'ttf-fira-sans: GHOST headings and clock'
+    'wlopm: turning the screens off after inactivity on Wayfire and labwc'
+    'ttf-iosevka-nerd: GHOST and its variants'
+)
+backup=(usr/share/sddm/themes/revish/theme.conf.user)
+source=("$pkgname-$pkgver.tar.gz")
+sha256sums=('SKIP')
+
+build() {
+    cd "$pkgname-$pkgver"
+    sh scripts/build-labwc-tools.sh "$PWD/bin"
+    sh scripts/build-helper.sh "$PWD/bin"
+    sh scripts/build-imaging.sh "$PWD/bin"
+    sh scripts/build-apps.sh "$PWD/bin"
+    if pkg-config --exists wayfire; then sh scripts/build-wayfire-deco.sh "$PWD/wayfire-plugins"; fi   # no Wayfire here: no frames to build
+}
+
+check() {
+    cd "$pkgname-$pkgver"
+    [ -x bin/revish-workspaces ]
+    [ -x bin/revish-helper ]
+    [ -x bin/revish-imaging ]
+    [ -x bin/revish-dragnet ]
+    [ -x bin/revish-gloam ]
+    bin/revish-helper sonar zone 192.168.1.4 192.168.1.0/24 | grep -qx lan
+}
+
+package() {
+    cd "$pkgname-$pkgver"
+    local share="$pkgdir/usr/share/revish"
+    install -d "$share"
+    cp -a shell.qml install.sh assets components config greeter integrations kwin modules presets scripts services "$share/"
+    # the Python left in a checkout is the reference the C++ was compared with (tests/adapter_parity.py), never run
+    find "$share" -name __pycache__ -prune -exec rm -rf {} +
+    find "$share" -name '*.py' -exec rm -f {} +
+    find "$share" -depth -type d -empty -delete
+    # the modes of the files, whatever they were in the working tree: readable by everyone, the scripts runnable
+    find "$share" -type d -exec chmod 755 {} +
+    find "$share" -type f -exec chmod 644 {} +
+    find "$share/scripts" "$share/greeter" -name '*.sh' -exec chmod 755 {} +
+    chmod 755 "$share/install.sh"
+    # labwc's workspace helper is a program: /usr/lib/revish, where the shell finds it as bin/ (a link)
+    install -Dm755 bin/revish-workspaces "$pkgdir/usr/lib/revish/revish-workspaces"
+    install -Dm755 bin/revish-helper "$pkgdir/usr/lib/revish/revish-helper"     # scanner, SONAR, Wayfire's IPC, idle
+    install -Dm755 bin/revish-imaging "$pkgdir/usr/lib/revish/revish-imaging"   # the wallpaper's colours, the mono icon masks (Qt)
+    install -Dm755 bin/revish-dragnet "$pkgdir/usr/lib/revish/revish-dragnet"   # the browser (Qt WebEngine)
+    install -Dm755 bin/revish-gloam "$pkgdir/usr/lib/revish/revish-gloam"       # the media gallery (libmpv)
+    ln -s /usr/lib/revish "$share/bin"
+    # ReviSH's Wayfire frames, built against this Wayfire (a newer Wayfire falls back to the stock frames until a rebuild:
+    # the session start builds one as the user, scripts/build-wayfire-deco.sh --if-stale)
+    if [ -f wayfire-plugins/revish-deco.so ]; then
+        install -Dm755 wayfire-plugins/revish-deco.so "$pkgdir/usr/lib/revish/revish-deco.so"
+        install -Dm644 wayfire-plugins/revish-deco.version "$pkgdir/usr/lib/revish/revish-deco.version"
+    fi
+
+    # DRAGNET, GLOAM and GRINDER in the application menu, with their icons
+    bin/revish-helper app-entries stage /usr/share/revish "$pkgdir" >/dev/null
+
+    # the login-screen entries
+    for comp in hyprland wayfire; do
+        sed "s|^Exec=.*|Exec=/usr/share/revish/scripts/start-session.sh $comp|" "integrations/sessions/revish-$comp.desktop" |
+            install -Dm644 /dev/stdin "$pkgdir/usr/share/wayland-sessions/revish-$comp.desktop"
+    done
+
+    # the SDDM theme in STANDARD's colours (Settings recolours it only where your user owns theme.conf.user)
+    install -d "$pkgdir/usr/share/sddm/themes"
+    bin/revish-helper adapter sddm stage standard "$pkgdir/usr/share/sddm/themes/revish" >/dev/null
+    find "$pkgdir/usr/share/sddm/themes/revish" -type d -exec chmod 755 {} +
+    find "$pkgdir/usr/share/sddm/themes/revish" -type f -exec chmod 644 {} +
+
+    # the greeter (greetd): /usr/share/revish/greeter; greetd's command is revish-greeter (revish-setup --greeter prints the
+    # rest: its look file for your user, and switching the login manager, which stays yours to do)
+    install -Dm755 /dev/stdin "$pkgdir/usr/bin/revish-greeter" <<'SH'
+#!/bin/sh
+exec /usr/share/revish/greeter/start.sh "$@"
+SH
+    install -Dm644 /dev/stdin "$pkgdir/usr/lib/tmpfiles.d/revish-greeter.conf" <<'CONF'
+# what the ReviSH greeter remembers (the last user and session); greetd's greeter user owns it
+d /var/lib/revish-greeter 0755 greeter greeter -
+CONF
+
+    # commands for your user
+    install -Dm755 /dev/stdin "$pkgdir/usr/bin/revish-setup" <<'SH'
+#!/bin/sh
+exec /usr/share/revish/bin/revish-helper install "$@"   # through bin/: the helper finds /usr/share/revish from its path
+SH
+    install -Dm755 /dev/stdin "$pkgdir/usr/bin/revish" <<'SH'
+#!/bin/sh
+# revish ipc call ...   revish log   (Quickshell's own commands, aimed at the packaged shell)
+exec qs -p /usr/share/revish "$@"
+SH
+
+    install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+    install -Dm644 assets/icon-themes/README.md "$pkgdir/usr/share/licenses/$pkgname/icon-themes.md"
+    install -Dm644 README.md "$pkgdir/usr/share/doc/$pkgname/README.md"
+    install -Dm644 ROADMAP.md "$pkgdir/usr/share/doc/$pkgname/ROADMAP.md"
+}

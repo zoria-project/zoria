@@ -1,0 +1,56 @@
+#!/bin/sh
+# avatar.sh — your picture for the shell (services/Avatar.qml).
+#
+#   avatar.sh find [PATH]   print the first readable picture of: PATH, ~/.face, ~/.face.icon, the account's (AccountsService)
+#   avatar.sh pick          ask for a picture (kdialog, else zenity) and print its path; exit 1 when nothing was chosen
+#   avatar.sh keep FILE     copy FILE to $XDG_STATE_HOME/revish/avatar-<time>.<ext> (the shell's own copy: the original may
+#                           move or go) and print the copy's path; older copies are removed
+#
+# Nothing here writes ~/.face or the account's picture: those belong to the login screen and to other desktops.
+set -eu
+
+state="${XDG_STATE_HOME:-$HOME/.local/state}/revish"
+
+picture() {   # a file we are willing to show: readable, a picture by its name, not huge
+    [ -r "$1" ] && [ -f "$1" ] || return 1
+    case "$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')" in
+        *.png|*.jpg|*.jpeg|*.webp|*.svg|*.gif|*.bmp|*/.face|*/.face.icon|/var/lib/accountsservice/icons/*) ;;
+        *) return 1 ;;
+    esac
+    [ "$(wc -c < "$1")" -le 20971520 ]
+}
+
+case "${1:-}" in
+    find)
+        # a test session (REVISH_TEST) looks only at what it was given: the machine's own pictures would make its
+        # screenshots depend on the machine
+        if [ -n "${REVISH_TEST:-}" ]; then set -- find "${2:-}"; else set -- find "${2:-}" "$HOME/.face" "$HOME/.face.icon" "/var/lib/AccountsService/icons/${USER:-}"; fi
+        shift
+        for f in "$@"; do
+            [ -n "$f" ] && picture "$f" && { printf '%s\n' "$f"; exit 0; }
+        done
+        exit 0 ;;
+    pick)
+        if command -v kdialog >/dev/null 2>&1; then
+            kdialog --title "Your picture" --getopenfilename "$HOME" "image/png image/jpeg image/webp image/svg+xml image/gif image/bmp"
+        elif command -v zenity >/dev/null 2>&1; then
+            zenity --file-selection --title="Your picture" --filename="$HOME/" \
+                --file-filter="Pictures | *.png *.jpg *.jpeg *.webp *.svg *.gif *.bmp *.PNG *.JPG *.JPEG"
+        else
+            echo "no file dialog: install kdialog or zenity, or type the path in the settings" >&2
+            exit 2
+        fi ;;
+    keep)
+        src="${2:-}"
+        picture "$src" || { echo "not a picture this shell will show: $src" >&2; exit 1; }
+        ext="$(printf '%s' "${src##*.}" | tr '[:upper:]' '[:lower:]')"
+        case "$ext" in png|jpg|jpeg|webp|svg|gif|bmp) ;; *) ext=png ;; esac
+        mkdir -p "$state"
+        dest="$state/avatar-$(date +%s).$ext"
+        cp -- "$src" "$dest.part" && mv -- "$dest.part" "$dest"
+        for old in "$state"/avatar-*; do [ "$old" = "$dest" ] || rm -f -- "$old"; done
+        printf '%s\n' "$dest" ;;
+    *)
+        sed -n '2,10p' "$0" >&2
+        exit 2 ;;
+esac

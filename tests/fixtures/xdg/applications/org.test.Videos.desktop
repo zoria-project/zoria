@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Videos
+Comment=Test application for the screenshot references
+Exec=true
+Icon=revish-test-videos
+Categories=AudioVideo;Video;
