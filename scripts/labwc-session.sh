@@ -52,7 +52,9 @@ done
 start "$root/bin/revish-helper" idle
 "$root/bin/revish-helper" apply firefox-remove >/dev/null 2>&1 || true     # what the former Firefox theming left (D33), once
 while kill -0 "$LABWC_PID" 2>/dev/null; do
+    revish_shell_started
     env "$REVISH_QS_ENV" qs -p "$root" & shell_pid=$!
     wait "$shell_pid"
+    revish_shell_ended                 # died at once, twice: the next start is in safe mode
     sleep 1
 done

@@ -63,11 +63,13 @@ alive() {
 # The desktop's own icon-theme settings are never touched. REVISH_SUPERVISED tells the shell that it may quit to be restarted.
 while alive; do
     icons=$("$root/bin/revish-helper" shell-icons get 2>/dev/null)
+    revish_shell_started
     if [ -n "$icons" ]; then
         env "$REVISH_QS_ENV" REVISH_SUPERVISED=1 QS_ICON_THEME="$icons" qs -p "$root" & shell_pid=$!
     else
         env "$REVISH_QS_ENV" REVISH_SUPERVISED=1 qs -p "$root" & shell_pid=$!
     fi
     wait "$shell_pid"
+    revish_shell_ended                 # died at once, twice: the next start is in safe mode
     sleep 1
 done

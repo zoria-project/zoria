@@ -364,4 +364,10 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     migration with a test).
 35. **Safe mode** (relatively important among these). When the settings break the shell, the next start falls back to
     a minimal preset and says why, the broken settings kept aside to look at.
+    Done 2026-12-05: the session's supervisor counts a shell that dies within 12 s of its start; after two in a row
+    the next start is in safe mode (`scripts/session-common.sh`, REVISH_SAFE). The shell then puts settings.json and
+    the colour pack aside (`*.broken-<time>.json`, beside where they were), comes up on its built-in defaults and
+    shows why (`modules/help/SafeNotice.qml`): PUT THEM BACK AND TRY AGAIN, or GO ON WITH THE DEFAULTS.
+    `tests/safe_mode.py`, `tests/test_helper.py`. Not covered: a shell that cannot load at all (a QML error after
+    an update) has nothing to show the notice with.
 36. **Power use.** Measure what the shell itself costs a laptop's battery (idle, panels open, animations) and cut it.

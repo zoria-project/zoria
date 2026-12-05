@@ -9,6 +9,24 @@
 # and pages given back at once. Only for the shell's own process (`env $REVISH_QS_ENV qs ...`), never the session's.
 REVISH_QS_ENV="MALLOC_CONF=${REVISH_MALLOC_CONF:-narenas:1,dirty_decay_ms:0,muzzy_decay_ms:0}"
 
+# Safe mode (ROADMAP 35): a shell that dies right after it starts, twice in a row, is most likely broken by its own
+# settings. The next start gets REVISH_SAFE=1: the shell then puts the settings aside, comes up on its defaults and says
+# so (services/Settings.qml, modules/help/SafeNotice.qml). A run that lasts clears the count. The supervisors call
+# revish_shell_started before each start and revish_shell_ended after each end.
+revish_shell_started() { _rv_started=$(date +%s); }
+revish_shell_ended() {
+    _rv_file="${XDG_RUNTIME_DIR:-/tmp}/revish-quick-exits"
+    if [ $(( $(date +%s) - ${_rv_started:-0} )) -lt "${REVISH_QUICK_EXIT:-12}" ]; then
+        _rv_n=$(( $(cat "$_rv_file" 2>/dev/null || echo 0) + 1 ))
+        echo "$_rv_n" > "$_rv_file"
+    else
+        _rv_n=0
+        rm -f "$_rv_file"
+    fi
+    if [ "$_rv_n" -ge 2 ]; then REVISH_SAFE=1; else REVISH_SAFE=0; fi
+    export REVISH_SAFE
+}
+
 # Keyring: SDDM's PAM (pam_gnome_keyring) normally has the daemon running and the login keyring unlocked; --start then
 # only hands back its sockets and turns on the components. Started here from a TTY it is locked until the first prompt.
 # It owns org.freedesktop.secrets (LOCKET, browsers, the Secret portal).

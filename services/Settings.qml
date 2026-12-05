@@ -1277,11 +1277,54 @@ Singleton {
         onLoadFailed: loadedOnce = true
     }
 
+    // ------------------------------------------------------------------ safe mode (ROADMAP 35)
+    // The session's supervisor starts the shell with REVISH_SAFE=1 after it died right after starting twice in a row
+    // (scripts/session-common.sh). The settings and the colour pack are then put aside, not read: the shell comes up on
+    // its built-in defaults and says so (modules/help/SafeNotice.qml). Nothing is deleted: RESTORE puts them back and
+    // reloads, and the files stay beside the settings as *.broken-<time>.json either way.
+    readonly property string runtimeDir: Quickshell.env("XDG_RUNTIME_DIR") || "/tmp"
+    readonly property bool safe: Quickshell.env("REVISH_SAFE") === "1" && safeOff.text().trim() !== "off"
+    property bool safeHandled: false
+    property string safeAside: ""              // where the settings were put, "" when there were none
+    property bool safeNotice: false            // the notice is showing
+    FileView { id: safeOff; path: root.runtimeDir + "/revish-safe-off"; blockLoading: true; printErrors: false }
+    Process {
+        id: setAside
+        property string stamp: ""
+        command: ["sh", "-c", 'd=${1%/}; s=$2; for f in settings theme; do [ -f "$d/$f.json" ] && mv "$d/$f.json" "$d/$f.broken-$s.json"; done; [ -f "$d/settings.broken-$s.json" ] && echo "$d/settings.broken-$s.json"',
+                  "sh", Quickshell.statePath(""), stamp]
+        stdout: StdioCollector { onStreamFinished: root.safeAside = text.trim() }
+        onExited: {
+            if (!root.captured) root.captureDefaults()
+            root.values = ({})
+            root.safeNotice = true
+            root.loaded = true
+            console.warn("safe mode: the shell stopped right after starting twice; the settings were put aside" + (root.safeAside !== "" ? " at " + root.safeAside : ""))
+        }
+    }
+    function safeStart() {
+        safeHandled = true
+        setAside.stamp = Qt.formatDateTime(new Date(), "yyyyMMdd-HHmmss")
+        setAside.running = true
+    }
+    function safeRestore() {                    // put them back and try again: safe mode is off for this session
+        if (safeAside === "") { safeNotice = false; return }
+        restore.running = true
+    }
+    function safeKeep() { safeNotice = false }  // go on with the defaults; the files stay aside
+    Process {
+        id: restore
+        command: ["sh", "-c", 'a=$1; d=$(dirname "$a"); s=${a##*.broken-}; s=${s%.json}; echo off > "$2"; mv -f "$a" "$d/settings.json"; [ -f "$d/theme.broken-$s.json" ] && mv -f "$d/theme.broken-$s.json" "$d/theme.json"; true',
+                  "sh", root.safeAside, root.runtimeDir + "/revish-safe-off"]
+        onExited: ShellLock.reload(true)
+    }
+
     FileView {
         id: file
         path: Quickshell.statePath("settings.json")
         printErrors: false
         onLoaded: {
+            if (root.safe && !root.safeHandled) { root.safeStart(); return }
             if (!root.captured) root.captureDefaults()
             let v = ({})
             try {
@@ -1304,6 +1347,7 @@ Singleton {
             root.loaded = true             // after apply(): what is built on `loaded` (the bar) must see the final values
         }
         onLoadFailed: {
+            if (root.safe && !root.safeHandled) { root.safeStart(); return }       // no settings, a colour pack perhaps
             if (!root.captured) root.captureDefaults()
             root.loaded = true
         }

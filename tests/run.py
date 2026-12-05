@@ -72,6 +72,7 @@ SESSION = [
     ("portals-wayfire", ["tests/portals_session.py", "wayfire"], ["wayfire", "grim", "gnome-keyring-daemon", "secret-tool", "pipewire", "pw-link",
                                                                   "gst-launch-1.0", "/usr/lib/xdg-desktop-portal", "/usr/lib/xdg-desktop-portal-wlr",
                                                                   "/usr/lib/xdg-desktop-portal-gtk", "/usr/lib/xdg-permission-store"], 300),
+    ("safe-mode", ["tests/safe_mode.py"], ["labwc", "grim"], 200),
     ("start-time", ["tests/start_time.py"], ["labwc"], 200),
     ("panels-config", ["tests/panels_config.py"], ["labwc", "grim"], 300),
     ("hosted-app", ["tests/hosted_app.py"], ["labwc", "grim"], 300),

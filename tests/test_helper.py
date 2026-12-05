@@ -296,6 +296,17 @@ class SessionCommon(unittest.TestCase):
         return subprocess.run(["sh", "-c", '. "$1/scripts/session-common.sh"; ' + script, "sh", str(ROOT)], env=env,
                               capture_output=True, text=True, timeout=20)
 
+    def test_two_quick_deaths_ask_for_safe_mode_and_a_long_run_forgets_them(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            env = dict(os.environ, XDG_RUNTIME_DIR=tmp, REVISH_QUICK_EXIT="12")
+            quick = "revish_shell_started; revish_shell_ended; echo $REVISH_SAFE"
+            long = "revish_shell_started; _rv_started=$((_rv_started - 60)); revish_shell_ended; echo $REVISH_SAFE"
+            self.assertEqual([self.sh(s, env).stdout.strip() for s in (quick, quick, quick, long, quick)], ["0", "1", "1", "0", "0"])
+            self.assertEqual(Path(tmp, "revish-quick-exits").read_text().strip(), "1")
+        for name in ("scripts/session.sh", "scripts/labwc-session.sh"):
+            text = read(name)
+            self.assertLess(text.index("revish_shell_started"), text.index("revish_shell_ended"), name)
+
     def test_both_supervisors_use_it_the_same_way(self):
         for name in ("scripts/session.sh", "scripts/labwc-session.sh"):
             text = read(name)
