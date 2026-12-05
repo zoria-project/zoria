@@ -123,6 +123,10 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
       The arrows pass over those rows now; Enter or Right goes into the search.
     - [x] A right click on Settings opens the settings, not SYSADMIN (the desktop's right-click menu).
     - [x] SYSADMIN gets an entry of its own in that menu (System Administration…).
+    - [x] The dock on "autohide" hid whatever the windows did. That mode is "always hidden"; the one meant is
+      "dodge", which hid for any focused window in a ReviSH session. It now steps aside only for a window that
+      reaches it: Wayfire and Hyprland say where each window is (`tests/dock_dodge.py`, both); labwc does not, so
+      there only a maximised or full-screen window counts. The presets' docks default to dodge.
 24. **P2, configuration.**
     - [ ] Panels in the Apps section of the settings.
     - [ ] Panels can be moved.

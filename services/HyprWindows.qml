@@ -20,6 +20,24 @@ Scope {
         onExited: code => root.lua = code === 0
     }
 
+    // Where the windows are, for the dock's "dodge": Hyprland tells a window's place only when asked, and a window dragged
+    // by the mouse sends no event, so while a dock wants to know (`watch`) the list is asked for again a few times a second.
+    property bool watch: false
+    property int asked: 0
+    Timer { interval: 600; running: root.watch; repeat: true; triggeredOnStart: true; onTriggered: { Hyprland.refreshToplevels(); root.asked++ } }
+    // does a window on the workspace in front of that screen cover any of this rectangle (the screen's own coordinates)?
+    function covers(sx, sy, x, y, w, h) {
+        asked                                    // read: the answer is new after every refresh
+        const gx = sx + x, gy = sy + y
+        return Hyprland.toplevels.values.some(t => {
+            const o = t.lastIpcObject
+            if (!o || !o.at || !o.size || !t.workspace || t.workspace.name === hidden) return false
+            if (String(t.title || "").endsWith("\u200b")) return false                       // the shell's own panels
+            if (!t.monitor || !t.monitor.activeWorkspace || t.workspace.id !== t.monitor.activeWorkspace.id) return false
+            return o.at[0] < gx + w && o.at[0] + o.size[0] > gx && o.at[1] < gy + h && o.at[1] + o.size[1] > gy
+        })
+    }
+
     function top(w) { return w ? (Hyprland.toplevels.values.find(t => t.wayland === w) || null) : null }
     // On the workspace in front, or minimised (the hidden workspace is not "in front" but a minimised window must stay
     // reachable from the dock wherever you are). A window this does not know yet counts as present.

@@ -69,7 +69,13 @@ PanelWindow {
             const dw = frame.width + 24, dh = frame.height + Config.barMargin + barOffset
             return Windows.wayfire.covers(screen.name, (screen.width - dw) / 2, screen.height - dh, dw, dh)
         }
-        if (Compositor.nativeSession && mode === "dodge") return Windows.nativeWindows.some(w => w.activated && !Windows.isMinimized(w) && w.screens.indexOf(root.screen) >= 0)
+        if (Compositor.hyprland && mode === "dodge" && Windows.hypr && screen) {
+            const dw = frame.width + 24, dh = frame.height + Config.barMargin + barOffset
+            return Windows.hypr.covers(screen.x, screen.y, (screen.width - dw) / 2, screen.height - dh, dw, dh)
+        }
+        // labwc does not say where a window is: only a maximised or full-screen one in front is known to reach the dock
+        if (Compositor.nativeSession && mode === "dodge")
+            return Windows.nativeWindows.some(w => w.activated && !Windows.isMinimized(w) && (w.maximized || w.fullscreen) && w.screens.indexOf(root.screen) >= 0)
         if (mode !== "dodge" || !g || !screen) return false
         if (!Windows.windows.some(w => w.id === g.id)) return false   // desktop or shell surface focused
         const dw = root.vertical ? root.width : frame.width + 24
@@ -79,6 +85,7 @@ PanelWindow {
         return g.x < dx + dw && g.x + g.w > dx && g.y < dy + dh && g.y + g.h > dy
     }
     readonly property bool autoHides: mode === "autohide" || (mode === "dodge" && overlapped)
+    Binding { target: Windows.hypr; property: "watch"; value: true; when: Compositor.hyprland && root.mode === "dodge" && !!Windows.hypr }
     Binding { target: Windows; property: "watchGeometry"; value: root.mode !== "always"; when: root.mode !== "always" }
 
     property bool revealed: false
