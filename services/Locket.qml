@@ -266,6 +266,7 @@ Singleton {
     property var lockFor: []                   // the files waiting for "Lock for…" (the panel shows the picker)
     property var picked: ({})                  // fp -> true, in that picker
     property string fileNote: ""               // the last outcome, for the panel
+    property var checked: []                   // the last signature check: {file, state, signer, fp, trust, note} a file
     function isLocked(path) { return /\.(gpg|pgp)$/i.test(String(path)) }
     function isSignature(path) { return /\.(sig|asc)$/i.test(String(path)) }
     // what a right click on this path offers (a folder: nothing; gpg locks files)
@@ -297,6 +298,12 @@ Singleton {
                 root.fileNote = lines.join(" · ").slice(0, 400)
                 if (code === 3) { root.page = "shards"; Panels.setOpen("locket", true) }      // it has no key yet: where one is made
                 if (what === "key" || what === "import") root.refreshKey()
+                if (what === "verify") {                       // the answer has a section of its own in SHARDS, the signer's shard in it
+                    root.checked = lines.map(l => { try { return JSON.parse(l) } catch (e) { return null } }).filter(c => c && c.file)
+                    root.fileNote = ""
+                    root.page = "shards"
+                    Panels.setOpen("locket", true)
+                }
                 destroy()
             }
         }

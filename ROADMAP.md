@@ -335,8 +335,10 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     comes as a notification. Nothing is overwritten: a taken name gets " (2)". LOCKET's key is made only by MAKE
     LOCKET'S KEY in SHARDS (locking without one opens that page and locks nothing); Lock for… shows the public
     keys there to pick from, yours always among them; a key is imported from a file or the clipboard.
+    A check's answer has a section of its own in SHARDS (SIGNATURE CHECKED): the signer's shard, drawn from the
+    fingerprint as every key's is, the name, the trust, and in red what is wrong when something is.
     `tests/test_locket_files.py`, `tests/locket_files_panel.py` (keyrings of the tests' own). Not done: the desktop
-    icons (they are folders: gpg locks files), the fingerprint drawn SHARDS's way in the check's answer, keeping
+    icons (they are folders: gpg locks files), keeping
     the passphrase in the keyring (pinentry's own tick box does it), and a try with the real pinentry.
 
 

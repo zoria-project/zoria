@@ -260,7 +260,7 @@ ShellRoot {
         // entry's label, its service and its login; copying and generating as from the panel (the tests' fake keyring)
         target: "locket"
         // its files (ROADMAP 21): what a right click offers, and the same actions by name
-        function fileState(): string { return JSON.stringify({ key: Locket.ownKey ? Locket.ownKey.fp : "", recipients: Locket.recipients.map(k => k.uid), lockFor: Locket.lockFor, note: Locket.fileNote, page: Locket.page }) }
+        function fileState(): string { return JSON.stringify({ key: Locket.ownKey ? Locket.ownKey.fp : "", recipients: Locket.recipients.map(k => k.uid), lockFor: Locket.lockFor, note: Locket.fileNote, page: Locket.page, checked: Locket.checked }) }
         function fileMenu(path: string): string { return JSON.stringify(Locket.fileMenu(path, false, null).map(i => i.label)) }
         function file(what: string, path: string): void { Locket.files(what, [path]) }          // lock, unlock, sign, verify
         function lockFor(path: string): void { Locket.askLockFor([path]) }

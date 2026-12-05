@@ -79,7 +79,16 @@ def main():
             call("locket", "file", "sign", str(paper))
             check(wait(lambda: (tmp / "paper.txt.sig").exists()), "Sign with LOCKET: a .sig beside the file")
             call("locket", "file", "verify", str(paper))
-            check(wait(lambda: '"state":"good"' in fs().get("note", "")), f"Check signature: it matches ({fs().get('note', '')[:90]})")
+            check(wait(lambda: len(fs().get("checked", [])) == 1), "Check signature: the answer has its own section in SHARDS")
+            c = (fs().get("checked") or [{}])[0]
+            check(c.get("state") == "good" and c.get("fp") == fs().get("key") and "ReviSH LOCKET" in c.get("signer", "") and fs().get("page") == "shards",
+                  f"it matches, and names the signer by the fingerprint its shard is drawn from ({c.get('state')}, {c.get('fp', '')[:8]}…)")
+            time.sleep(1.2)
+            subprocess.run(["grim", str(SHOTS / "locket-files-checked.png")], env=env, check=True)
+            paper.write_text("changed afterwards\n")
+            call("locket", "file", "verify", str(paper))
+            check(wait(lambda: (fs().get("checked") or [{}])[0].get("state") == "bad"), "a file changed after it was signed: the signature does not match")
+            paper.write_text("the original\n")
 
             call("locket", "importKey", str(tmp / "else.asc"))
             check(wait(lambda: fs().get("recipients") == ["Someone Else <else@example.org>"]), "someone's public key, imported, is among those a file can be locked for")

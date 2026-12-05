@@ -371,6 +371,73 @@ FloatingPanel {
             id: shards
             width: parent.width
 
+            // ---- the last signature check: who signed, drawn as that key's shard (the same key is the same crystal
+            // wherever it shows, so a signer you know is recognised at a glance; ROADMAP 21)
+            Column {
+                width: parent.width
+                visible: Locket.checked.length > 0
+                spacing: 6
+                RowLayout {
+                    width: parent.width
+                    Text { Layout.fillWidth: true; text: "SIGNATURE CHECKED"; color: Theme.fgDim; font.family: Theme.font; font.pixelSize: Theme.fontSmall; font.bold: true }
+                    Btn { label: "CLEAR"; flat: true; fontSize: 10; onClicked: Locket.checked = [] }
+                }
+                Repeater {
+                    model: Locket.checked
+                    Rectangle {
+                        id: chk
+                        required property var modelData
+                        readonly property bool good: modelData.state === "good"
+                        readonly property bool known: Locket.gpg.some(k => k.fp === modelData.fp)
+                        width: parent.width
+                        implicitHeight: chkRow.implicitHeight + 16
+                        color: "transparent"
+                        border.width: 1; border.color: good ? Theme.lineDim : Theme.critical
+                        radius: Math.min(Theme.radius, 6)
+                        RowLayout {
+                            id: chkRow
+                            x: 10; y: 8
+                            width: parent.width - 20
+                            spacing: 12
+                            LocketShard {
+                                visible: chk.modelData.fp !== ""
+                                fp: chk.modelData.fp
+                                ink: chk.good ? Theme.accent : Theme.critical
+                                Layout.preferredWidth: 48; Layout.preferredHeight: 56
+                            }
+                            Column {
+                                Layout.fillWidth: true
+                                spacing: 2
+                                Text {
+                                    width: parent.width; elide: Text.ElideMiddle
+                                    text: String(chk.modelData.file).split("/").pop() + "  ·  " + ({ good: "the signature matches", bad: "THE SIGNATURE DOES NOT MATCH", expired: "signed, but expired",
+                                        revoked: "SIGNED WITH A REVOKED KEY", unknown: "signed with a key that is not here", none: "not signed" })[chk.modelData.state]
+                                    color: chk.good ? Theme.fg : Theme.critical; font.family: Theme.font; font.pixelSize: Theme.fontSmall; font.bold: true
+                                }
+                                Text {
+                                    visible: text !== ""
+                                    width: parent.width; elide: Text.ElideRight
+                                    text: chk.modelData.signer + (chk.modelData.trust ? "  ·  trust: " + chk.modelData.trust : "")
+                                    color: Theme.fg; font.family: Theme.font; font.pixelSize: Theme.fontSmall
+                                }
+                                Text {
+                                    visible: chk.modelData.fp !== ""
+                                    width: parent.width; elide: Text.ElideRight
+                                    text: String(chk.modelData.fp).replace(/(.{4})/g, "$1 ").trim() + (chk.known ? "" : "  ·  not among your keys")
+                                    color: Theme.fgFaint; font.family: Theme.terminalFont; font.pixelSize: Theme.fontSmall
+                                }
+                                Text {
+                                    visible: !chk.good                      // a match needs no second sentence
+                                    width: parent.width; wrapMode: Text.Wrap
+                                    text: chk.modelData.note
+                                    color: Theme.fgDim; font.family: Theme.font; font.pixelSize: Theme.fontSmall
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
             // ---- LOCKET's own key, and who else a file is locked for (ROADMAP 21; scripts/locket-files.sh)
             Rectangle {
                 width: parent.width
