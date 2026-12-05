@@ -415,6 +415,14 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     hours, a train table at dusk, a cubicle by day. `"onlyOn": "dmi:thinkpad"` in the three files;
     `services/Settings.qml` offeredHere() reads the firmware's family and version, REVISH_DMI stands in for it.
     `tests/test_families.py`. Seen only in test sessions with that variable: this machine is not one of them.
+37. **Snow on the desktop, our own** (the user's wish, 2026-12-05; in the spirit of the old X11 desktop-snow toys, none of
+    their code, pictures or characters). Flakes fall over the wallpaper and behind the windows, in a click-through
+    layer of their own; they settle along the tops of windows, the panel and the dock (window geometry from the
+    compositor) and slide off when a window moves; a little wind now and then. Each preset draws its own flakes (pixel
+    flakes on the pixel presets, soft ones on the glass ones), and the cat may ride by once in a while on something of
+    its own. Off by default; on from Settings, by IPC, or by the season (December to February, if asked). Cheap: a
+    capped frame rate, paused over a fullscreen window, on battery and while the screen is locked (see 36). Its name
+    chosen like the others (an oblique word and a backronym, offered as choices).
 
 ## Very late (the user's list, 2026-12-05)
 
