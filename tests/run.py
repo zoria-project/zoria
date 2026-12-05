@@ -55,6 +55,7 @@ SESSION = [
     ("grinder-panel", ["tests/grinder_panel.py"], ["labwc", "grim"], 300),
     ("apps-theme", ["tests/apps_theme.py"], ["labwc", "grim", "ffmpeg"], 400),
     ("gloam-play", ["tests/gloam_play.py"], ["labwc", "grim", "ffmpeg"], 300),
+    ("alerts-bar", ["tests/alerts_bar.py"], ["labwc", "grim"], 300),
     ("runtime-warnings", ["tests/runtime_warnings.py"], ["Hyprland"], 1800),
 ]
 

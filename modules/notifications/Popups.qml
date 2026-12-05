@@ -24,7 +24,8 @@ PanelWindow {
     implicitWidth: 400 + 2 * inset
     implicitHeight: Math.max(1, stack.implicitHeight + 2 * inset)
     color: "transparent"
-    visible: Notifs.visiblePopups.length > 0 && !Ui.sidebar && !Debug.off("popups")
+    // a critical warning's card stays pinned on top (services/Alerts.qml), the sidebar open or not
+    visible: (Alerts.shown.length > 0 || Notifs.visiblePopups.length > 0 && !Ui.sidebar) && !Debug.off("popups")
 
     WlrLayershell.namespace: "revish-notifications"
     WlrLayershell.layer: WlrLayer.Overlay
@@ -38,7 +39,15 @@ PanelWindow {
         spacing: Theme.gap
 
         Repeater {
-            model: Notifs.visiblePopups
+            model: Alerts.shown
+            AlertCard {
+                required property var modelData
+                Layout.fillWidth: true
+                alert: modelData
+            }
+        }
+        Repeater {
+            model: Ui.sidebar ? [] : Notifs.visiblePopups
             NotificationCard {
                 required property var modelData
                 Layout.fillWidth: true

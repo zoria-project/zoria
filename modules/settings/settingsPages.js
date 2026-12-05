@@ -9,7 +9,7 @@ var categories = [
     { title: "Appearance", groups: ["LOOK", "COLORS", "TYPE", "THEMES", "WALLPAPER", "AMBIENCE"] },
     { title: "Desktop", groups: ["BAR", "DOCK", "WORKSPACES", "CONTROL", "WINDOWS", "BEHAVIOUR", "LOCK"] },
     { title: "Devices", groups: ["NETWORK", "BLUETOOTH", "SOUND", "DISPLAYS", "POWER", "INPUT"] },
-    { title: "System", groups: ["SHORTCUTS", "SESSION", "TIME", "LANGUAGE", "ACCESSIBILITY", "DEFAULT APPS", "CAPTURE"] },
+    { title: "System", groups: ["SHORTCUTS", "SESSION", "ALERTS", "TIME", "LANGUAGE", "ACCESSIBILITY", "DEFAULT APPS", "CAPTURE"] },
     { title: "Apps", groups: ["PATHS", "GLOAM", "COMMANDS", "PLUGINS"] }
 ]
 
@@ -19,6 +19,7 @@ var special = ["PRESETS", "PARTS", "MY CHANGES", "THEMES", "WALLPAPER", "COLORS"
 
 // Material Design glyphs (Nerd Font code points).
 var pages = {
+    "ALERTS": { title: "Critical warnings", icon: 0xF0026, about: "What turns the bar's warning red and pins a card until you acknowledge it" },
     "PRESETS": { title: "Presets", icon: 0xF08B5, about: "Whole looks: colours, shapes, bar, dock and effects in one go" },
     "PARTS": { title: "Mix and match", icon: 0xF0558, about: "Take each part of the look from a different preset" },
     "MY CHANGES": { title: "My changes", icon: 0xF02DA, about: "Everything you set that differs from the preset" },

@@ -203,6 +203,15 @@ ShellRoot {
         function hotkey(value: string): void { Hotkeys.run(value) }
     }
     IpcHandler {
+        // the critical warnings (services/Alerts.qml): what holds now, and a warning of one's own for a test or a script
+        target: "alerts"
+        function list(): string { return JSON.stringify({ active: Alerts.active, pending: Alerts.pending.map(a => a.key), shown: Alerts.shown.map(a => a.key) }) }
+        function inject(key: string, short: string, title: string, text: string): void { Alerts.inject(key, short, title, text) }
+        function clear(): void { Alerts.clearInjected() }
+        function acknowledge(key: string): void { Alerts.acknowledge(key) }
+        function toggle(): void { Alerts.panelOpen = !Alerts.panelOpen }
+    }
+    IpcHandler {
         target: "debug"
         function off(part: string): string { Debug.set(part, true); return Debug.list() }
         function on(part: string): string { Debug.set(part, false); return Debug.list() }

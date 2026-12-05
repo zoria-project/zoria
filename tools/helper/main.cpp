@@ -73,6 +73,7 @@ int main(int argc, char** argv) {
     args.erase(args.begin());
     if (part == "testcall") return testhooks::main(args);         // the test suite's way in (testhooks.hpp)
     if (part == "scan") return scan::main(args);
+    if (part == "alerts") return alerts::main(args);
     if (part == "sonar") return sonar::main(args);
     if (part == "wf") return wf::main(args);
     if (part == "idle") return idle::main(args);

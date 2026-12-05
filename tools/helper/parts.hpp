@@ -52,4 +52,5 @@ namespace displays { int main(const std::vector<std::string>& args); }
 namespace diag { int main(const std::vector<std::string>& args); }
 namespace netmap { int main(const std::vector<std::string>& args); }
 namespace webapp { int main(const std::vector<std::string>& args); }
+namespace alerts { int main(const std::vector<std::string>& args); }
 namespace icons { bool monochrome(const std::string& theme); int main(const std::vector<std::string>& args); }

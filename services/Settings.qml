@@ -229,6 +229,15 @@ Singleton {
         { group: "BEHAVIOUR", target: "config", key: "calendarSources", type: "string", label: "calendars: .ics files or folders, separated by commas", noPreset: true },
         { group: "WALLPAPER", target: "config", key: "wallpaperFromPreset", type: "bool", label: "show the preset's picture (off: your own wallpaper)", noPreset: true },
 
+        // ------------------------------------------------------------------ critical warnings (services/Alerts.qml)
+        { group: "ALERTS", target: "config", key: "alertsEnabled", type: "bool", label: "critical warnings in the bar", noPreset: true },
+        { group: "ALERTS", target: "config", key: "alertBattery", type: "int", min: 0, max: 30, label: "battery at or below (%; 0 never)", noPreset: true },
+        { group: "ALERTS", target: "config", key: "alertDisk", type: "int", min: 50, max: 100, label: "a disk full to (%; 100 never)", noPreset: true },
+        { group: "ALERTS", target: "config", key: "alertTemp", type: "int", min: 60, max: 120, label: "processor temperature at (°C)", noPreset: true },
+        { group: "ALERTS", target: "config", key: "alertSmart", type: "bool", label: "a disk reports it is failing (SMART)", noPreset: true },
+        { group: "ALERTS", target: "config", key: "alertOom", type: "bool", label: "a program was stopped for lack of memory", noPreset: true },
+        { group: "ALERTS", target: "config", key: "alertUnits", type: "bool", label: "a service failed", noPreset: true },
+
         // ------------------------------------------------------------------ colors
         { group: "COLORS", target: "theme", key: "bg", type: "color", label: "background" },
         { group: "COLORS", target: "theme", key: "bgAlt", type: "color", label: "background alt" },

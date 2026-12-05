@@ -299,6 +299,9 @@ PanelWindow {
                 onClicked: { bar.target(); Ui.toggleMedia() }
             }
 
+            // ---------------- critical warnings (services/Alerts.qml): only while one holds
+            AlertChip {}
+
             // ---------------- system load
             Chip {
                 visible: Config.barHas("cpu")

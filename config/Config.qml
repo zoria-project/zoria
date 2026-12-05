@@ -166,6 +166,14 @@ Singleton {
     property string fastfetchProfile: "maximalist"
     property string wallpaperDir: "Pictures/Wallpapers"   // relative to $HOME, or absolute
     property string presetWallpaper: ""         // the preset's own desktop picture (assets/wallpapers/<file>); "" = none
+    // critical warnings (services/Alerts.qml): the bar's module turns red and a card stays pinned until acknowledged
+    property bool alertsEnabled: true
+    property int alertBattery: 5               // % on battery; 0 never
+    property int alertDisk: 95                 // % of a disk in use; 100 never
+    property int alertTemp: 95                 // °C of the processor
+    property bool alertSmart: true             // a drive reports it is failing
+    property bool alertOom: true               // the kernel stopped a program for lack of memory
+    property bool alertUnits: true             // a service is in the failed state
     property bool wallpaperFromPreset: true     // the desktop shows the preset's picture; choosing your own turns this off
     // where your events live: .ics files or vdir folders, comma-separated (bin/revish-helper agenda; nothing is fetched)
     property string calendarSources: "~/.local/share/evolution/calendar, ~/.local/share/calendars, ~/.calendars, ~/.local/share/revish/calendar"
