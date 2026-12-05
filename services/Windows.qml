@@ -79,6 +79,7 @@ Singleton {
     LazyLoader { id: hyprLoader; active: Compositor.hyprland; source: "HyprWindows.qml" }
     readonly property var hypr: hyprLoader.item
     LazyLoader { id: wayfireLoader; active: Compositor.wayfire; source: "WayfireWindows.qml" }
+    readonly property var wayfire: wayfireLoader.item
     LazyLoader { id: labwcLoader; active: Compositor.labwc; source: "LabwcWindows.qml" }
     // who can tell a window's workspace: Hyprland's or Wayfire's IPC, or on labwc what the shell has seen
     readonly property var frontSource: hypr || wayfireLoader.item || labwcLoader.item

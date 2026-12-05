@@ -56,7 +56,7 @@
     "config.clockFormat": "HH:mm",
     "config.clockDateFormat": "",
     "config.iconStyle": "mono",
-    "config.dockVisibility": "autohide",
+    "config.dockVisibility": "dodge",
     "config.dockLayer": "top",
     "config.dockIconSize": 40,
     "config.dockHoverScale": 1.1,

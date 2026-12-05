@@ -72,7 +72,7 @@
     ],
     "config.clockFormat": "HH:mm",
     "config.clockDateFormat": "ddd d MMM",
-    "config.dockVisibility": "autohide",
+    "config.dockVisibility": "dodge",
     "config.dockIconSize": 40,
     "config.dockHoverScale": 1,
     "config.rootMenu": "desktop",

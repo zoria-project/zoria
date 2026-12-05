@@ -98,11 +98,12 @@ std::vector<std::string> workspaces(const std::string& action, int n) {
     return {"CUR " + std::to_string(ws["y"].integer() * gw + ws["x"].integer() + 1), "COUNT " + std::to_string(places())};
 }
 
-// the toplevels in front of their output, plus the sticky and the minimised ones, as [[app-id, title], ...]
+// the toplevels in front of their output, plus the sticky and the minimised ones, as
+// [[app-id, title, output, x, y, width, height, minimised], ...] (where it is on its output: the dock steps aside for it)
 std::string front() {
     js::Value outs = call("window-rules/list-outputs", {}, nullptr);
     js::Value views = call("window-rules/list-views", {}, nullptr);
-    std::vector<std::pair<std::string, std::string>> out;
+    std::vector<std::pair<std::pair<std::string, std::string>, js::Value>> out;
     for (auto& v : views.a) {
         if (!v.isObj() || v["role"].str() != "toplevel" || (v.has("mapped") && !v["mapped"].truthy())) continue;
         const js::Value* o = nullptr;
@@ -113,11 +114,17 @@ std::string front() {
             double cx = g["x"].num() + g["width"].num() / 2, cy = g["y"].num() + g["height"].num() / 2;
             here = cx >= 0 && cx < (*o)["geometry"]["width"].num() && cy >= 0 && cy < (*o)["geometry"]["height"].num();
         }
-        if (here) out.emplace_back(v["app-id"].str(), v["title"].str());
+        if (!here) continue;
+        const js::Value& g = v["geometry"];
+        js::Value row = js::Value::array();
+        row.push(v["app-id"].str()).push(v["title"].str()).push(o ? (*o)["name"].str() : std::string())
+            .push((long long)g["x"].num()).push((long long)g["y"].num()).push((long long)g["width"].num()).push((long long)g["height"].num())
+            .push(v["minimized"].truthy());
+        out.push_back({{v["app-id"].str(), v["title"].str()}, row});
     }
-    std::sort(out.begin(), out.end());
+    std::stable_sort(out.begin(), out.end(), [](auto& a, auto& b) { return a.first < b.first; });
     js::Value list = js::Value::array();
-    for (auto& p : out) { js::Value pair = js::Value::array(); pair.push(p.first).push(p.second); list.push(pair); }
+    for (auto& p : out) list.push(p.second);
     return js::dump(list);
 }
 

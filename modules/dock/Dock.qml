@@ -64,6 +64,11 @@ PanelWindow {
     // "dodge": does the focused (real, non-shell) window intersect the dock area on this screen?
     readonly property bool overlapped: {
         const g = Windows.activeGeom
+        // Wayfire says where each window is: the dock steps aside only for one that really reaches it
+        if (Compositor.wayfire && mode === "dodge" && Windows.wayfire && Windows.wayfire.known && screen) {
+            const dw = frame.width + 24, dh = frame.height + Config.barMargin + barOffset
+            return Windows.wayfire.covers(screen.name, (screen.width - dw) / 2, screen.height - dh, dw, dh)
+        }
         if (Compositor.nativeSession && mode === "dodge") return Windows.nativeWindows.some(w => w.activated && !Windows.isMinimized(w) && w.screens.indexOf(root.screen) >= 0)
         if (mode !== "dodge" || !g || !screen) return false
         if (!Windows.windows.some(w => w.id === g.id)) return false   // desktop or shell surface focused
@@ -78,6 +83,7 @@ PanelWindow {
 
     property bool revealed: false
     readonly property bool shown: (!autoHides || revealed) && (root.vertical || !Game.active) && !fullscreenCovered
+    onShownChanged: Ui.dockShown = shown
     readonly property bool hovering: triggerHover.hovered || hitHover.hovered || frameHover.hovered
         || root.hoverIndex >= 0 || menu.visible
     onHoveringChanged: {

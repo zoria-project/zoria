@@ -10,6 +10,11 @@ Scope {
     id: root
     property var front: ({})        // "app-id\ntitle" -> true
     property bool known: false      // until the first answer every window counts as present
+    property var rects: []          // the same windows, not minimised: { app, output, x, y, w, h } on their output
+    // does a window in front cover any of this rectangle of that output? (the dock's "dodge")
+    function covers(output, x, y, w, h) {
+        return rects.some(r => (r.output === "" || r.output === output) && !r.app.startsWith("revish-") && r.x < x + w && r.x + r.w > x && r.y < y + h && r.y + r.h > y)
+    }
 
     function onFront(w) {
         if (!known || !w) return true
@@ -23,7 +28,10 @@ Scope {
             onRead: line => {
                 try {
                     const next = {}
-                    for (const v of JSON.parse(line)) next[v[0] + "\n" + v[1]] = true
+                    const list = JSON.parse(line)
+                    for (const v of list) next[v[0] + "\n" + v[1]] = true
+                    root.rects = list.filter(v => v.length >= 8 && !v[7] && !String(v[1]).endsWith("\u200b"))
+                        .map(v => ({ app: String(v[0]), output: String(v[2]), x: v[3], y: v[4], w: v[5], h: v[6] }))
                     root.front = next
                     root.known = true
                 } catch (e) {}

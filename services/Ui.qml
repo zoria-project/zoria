@@ -17,6 +17,7 @@ Singleton {
     property bool welcome: false         // the first-run welcome (modules/help/Welcome.qml)
     property int welcomeStep: -1         // set over IPC (tests): the welcome goes to that step
     property int prefsPane: 0           // the pane of the NEXTSTEP Preferences window
+    property bool dockShown: true        // what the dock last said of itself (IPC: action dockShown; tests)
     property bool taskList: false        // the Task List dialog (WINDOWS 3.1, Ctrl+Esc)
     property bool workspaces: false      // workspace grid switcher: tab/arrows stage a
                                           // selection, enter confirms, click is immediate
