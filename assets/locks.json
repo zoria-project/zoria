@@ -425,6 +425,23 @@
         "edge": "#B8AD8A",
         "text": "#EFE7CC"
       }
+    },
+    "attache": {
+      "background": null,
+      "greeter": "attache-office.png",
+      "blur": 0,
+      "brightness": 1.0,
+      "clock_font": [
+        "Liberation Sans",
+        "DejaVu Sans"
+      ],
+      "frame": null,
+      "requester": {
+        "field": "#0A0A0B",
+        "slab": "#1B1B1D",
+        "edge": "#6A6A70",
+        "text": "#DCDCD6"
+      }
     }
   }
 }

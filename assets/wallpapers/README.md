@@ -36,6 +36,7 @@ for the login panel. Signs are made-up strokes: no words, no one else's names or
 | `after-hours` | PROGMAN, ARCHIVE, DRAFTING | The archive at night: a dot-matrix printer's paper down the desk and across the floor, the cat in a pulled-out catalogue drawer, a moth at the screen. | The paper stacked, a box of it on the floor. |
 | `neon` | GHOST, ABYSSAL, TUNGSTEN | A neon city in the rain: the cat's noodle stall, a robot slurping at the counter, someone under a lit umbrella, a drone with a take-away, a koi airship. | The stall, the signs and the rain. |
 | `workshop` | SLAB WORKSPACE, OXIDE, BRASS | The robots' coffee break: one oils another's knee, a third waits at the machine, a small one charges on the bench, the cat in a crate of spare parts. | A mug left under the spout. |
+| `office` | ATTACHE | An office after hours: the matte black laptop open under the desk lamp, red pointing stick and blue Enter key, the tabby on the folders with a paw on the keys and its chart going up, steam off the mug, paper that missed the basket; the blinds and the city at night, the clock at a minute to twelve. | The same office with the screen asleep. |
 
 ## Which picture goes where
 

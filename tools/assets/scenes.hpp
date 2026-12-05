@@ -9,6 +9,7 @@
 //   PROGMAN    after-hours  the archive at night: a dot-matrix printer's paper across the floor, the cat in a drawer
 //   GHOST      neon       a neon city in the rain: the cat's noodle stall, a slurping robot, a koi airship
 //   SLAB       workshop   the robots' coffee break: one oils another's knee, the cat in a crate of spare parts
+//   ATTACHE    office     an office after hours: the black laptop under the lamp, the tabby on the folders at its keys
 //
 // Everything is original; signs are made-up strokes, no words, no one else's names or characters. The centre stays free
 // for the login panel (Main.qml: 440 px wide, centred). Python's random numbers (pyrandom.hpp), rounding (half to even)
@@ -1453,6 +1454,197 @@ inline Canvas workshop(const Colours& k, bool quiet) {
 }
 
 // ================================================================================================ every preset's two pictures
+// ================================================================================================ ATTACHE: the office
+// An office after hours: a matte black business laptop open on the desk under a lamp, its one red pointing stick and its
+// blue Enter key; blinds and the city at night; the clock at a minute to twelve. The playful one: the tabby has taken
+// the chair's place on the folders and works the keyboard, its chart going up. No maker's name or mark anywhere.
+inline Canvas attache(bool quiet) {
+    const RGB bg = hx("#0e0e0f"), s1 = hx("#151516"), s2 = hx("#1b1b1d"), s3 = hx("#242427"), ink = hx("#dcdcd6"),
+              red = hx("#d6261e"), blue = hx("#2f6fd6");
+    auto g = [&](double t) { return mix(bg, ink, t); };
+    const int FLOOR = 140;
+    PyRandom rnd(87);
+    Canvas c(bg);
+    // the wall, the skirting, the carpet tiles
+    for (int y = 0; y < FLOOR - 3; y++)
+        for (int x = 0; x < SW; x++) {
+            double band = double(y) / FLOOR + (BAYER[y % 4][x % 4] / 16.0 - 0.5) * 0.1;
+            c.p(x, y, mix(bg, s2, pyround(band * 4) / 4.0));
+        }
+    c.rect(0, FLOOR - 3, SW - 1, FLOOR, s3);
+    c.rect(0, FLOOR - 3, SW - 1, FLOOR - 3, g(0.22));
+    for (int y = FLOOR + 1; y < SH; y++)
+        for (int x = 0; x < SW; x++) {
+            int row = (y - FLOOR - 1) / 8, col = (x + (row % 2) * 8) / 16;
+            c.p(x, y, (row + col) % 2 ? bg : mix(bg, s1, 0.7));
+        }
+    // the window on the left: the city at night, the blinds two-thirds down
+    int wx0 = 14, wx1 = 106, wy0 = 14, wy1 = 100;
+    c.rect(wx0 - 3, wy0 - 3, wx1 + 3, wy1 + 3, s3);
+    c.frame(wx0 - 3, wy0 - 3, wx1 + 3, wy1 + 3, g(0.28));
+    for (int y = wy0; y <= wy1; y++)
+        for (int x = wx0; x <= wx1; x++) {
+            double band = double(y - wy0) / (wy1 - wy0) + (BAYER[y % 4][x % 4] / 16.0 - 0.5) * 0.15;
+            c.p(x, y, mix(hx("#08090d"), hx("#161b29"), pyround(band * 5) / 5.0));
+        }
+    for (int x = wx0; x <= wx1;) {
+        int w = int(rnd.randrange(7, 17)), top = int(rnd.randrange(wy0 + 22, wy0 + 64));
+        RGB tc = rnd.random() < 0.5 ? hx("#0b0c10") : hx("#101218");
+        c.rect(x, top, std::min(x + w - 1, wx1), wy1, tc);
+        for (int yy = top + 3; yy < wy1 - 1; yy += 4)
+            for (int xx = x + 2; xx < x + w - 2 && xx < wx1; xx += 3) {
+                double r = rnd.random();
+                if (r < 0.16) c.p(xx, yy, mix(tc, ink, 0.4));
+                else if (r < 0.2) c.p(xx, yy, mix(tc, blue, 0.75));
+            }
+        x += w + 1;
+    }
+    c.rect(60, wy0, 61, wy1, s3);                                 // the mullion
+    int blindsEnd = 70;
+    c.rect(wx0, wy0, wx1, wy0 + 5, s3);                           // the blinds' head
+    c.rect(wx0, wy0 + 5, wx1, wy0 + 5, g(0.3));
+    for (int y = wy0 + 6; y < blindsEnd; y++) {
+        int k = (y - wy0 - 6) % 4;
+        if (k == 0) c.rect(wx0, y, wx1, y, g(0.25));
+        else if (k == 1) c.rect(wx0, y, wx1, y, s3);
+    }
+    c.rect(wx0, blindsEnd, wx1, blindsEnd + 1, g(0.3));           // the bottom rail, the cord
+    c.rect(wx0, blindsEnd + 2, wx1, blindsEnd + 2, bg);
+    c.rect(wx1 - 5, wy0 + 6, wx1 - 5, 86, g(0.35));
+    c.rect(wx1 - 6, 87, wx1 - 4, 89, g(0.45));
+    c.rect(wx0 - 6, wy1 + 4, wx1 + 6, wy1 + 6, s3);              // the sill
+    c.rect(wx0 - 6, wy1 + 4, wx1 + 6, wy1 + 4, g(0.3));
+    // the credenza under it: a plant, a tray of papers
+    c.rect(10, 112, 110, FLOOR - 4, s2);
+    c.frame(10, 112, 110, FLOOR - 4, g(0.2));
+    c.rect(10, 112, 110, 112, g(0.32));
+    c.rect(60, 114, 60, FLOOR - 6, bg);
+    c.rect(55, 122, 56, 126, g(0.4)); c.rect(64, 122, 65, 126, g(0.4));
+    RGB leaf = hx("#27302a"), leafLit = hx("#3a463d");
+    for (auto [dx, top] : std::vector<std::pair<int, int>>{{-4, 86}, {-1, 80}, {2, 84}, {5, 90}, {-6, 93}}) {
+        steps({{27, 104}, {27 + dx, top}}, [&](int x, int y) { c.p(x, y, leaf); c.p(x + 1, y, leafLit); });
+    }
+    c.rect(21, 102, 34, 111, s3); c.frame(21, 102, 34, 111, g(0.3)); c.rect(21, 102, 34, 102, g(0.4));
+    c.rect(72, 108, 98, 111, s3); c.frame(72, 108, 98, 111, g(0.3));
+    for (int n = 0; n < 3; n++) c.rect(74 + n, 106 - n, 95 + n, 106 - n, g(0.6 + n * 0.08));
+    // the clock over everything: a minute to twelve
+    c.disc(160, 22, 10, s3);
+    c.disc(160, 22, 8, s1);
+    for (auto [tx, ty] : std::vector<std::pair<int, int>>{{160, 15}, {167, 22}, {160, 29}, {153, 22}}) c.p(tx, ty, g(0.5));
+    steps({{160, 22}, {160, 17}}, [&](int x, int y) { c.p(x, y, g(0.8)); });
+    steps({{160, 22}, {158, 15}}, [&](int x, int y) { c.p(x, y, g(0.8)); });
+    c.p(160, 22, ink);
+    // the desk on the right: the top seen from a little above, a pedestal of drawers, a panel at the left end
+    int dx0 = 192, dx1 = 318, dtop = 112, dfront = 128;
+    c.rect(dx0, dtop, dx1, dfront - 1, s3);
+    c.rect(dx0, dtop, dx1, dtop, g(0.2));
+    c.rect(dx0, dfront, dx1, dfront + 3, s2);
+    c.rect(dx0, dfront, dx1, dfront, g(0.32));
+    for (int y = dfront + 4; y < 172; y++)
+        for (int x = dx0 + 6; x < 278; x++) c.blend(x, y, {0, 0, 0}, 0.45);
+    c.rect(dx0 + 2, dfront + 4, dx0 + 6, 171, s2); c.rect(dx0 + 2, dfront + 4, dx0 + 2, 171, g(0.2));
+    c.rect(278, dfront + 4, 314, 171, s2); c.frame(278, dfront + 4, 314, 171, g(0.18));
+    for (int y : {144, 157}) c.rect(279, y, 313, y, bg);
+    for (int y : {138, 150, 163}) c.rect(292, y, 300, y, g(0.38));
+    // the waste-paper basket
+    for (int y = 152; y <= 171; y++) {
+        int inset = (171 - y) / 6;
+        int xa = 206 - inset, xb = 222 + inset;
+        c.rect(xa, y, xb, y, s2);
+        c.p(xa, y, g(0.25)); c.p(xb, y, g(0.25));
+        if (y % 3 == 0) for (int x = xa + 2; x < xb; x += 3) c.p(x, y, s3);
+    }
+    c.rect(203, 152, 225, 152, g(0.3));
+    // the folders at the left of the desk
+    const std::vector<RGB> folders = {g(0.16), mix(bg, blue, 0.32), g(0.26)};
+    for (int n = 0; n < 3; n++) {
+        int y = 113 - n * 3;
+        c.rect(198 + n, y - 2, 218 - n, y, folders[size_t(n)]);
+        c.rect(198 + n, y - 2, 218 - n, y - 2, mix(folders[size_t(n)], ink, 0.25));
+        c.rect(213 - n, y - 3, 216 - n, y - 3, folders[size_t(n)]);   // the tab
+    }
+    // the laptop: matte black, square edges, the lid up, the deck in perspective
+    RGB matte = hx("#121213"), deck = hx("#161617"), key = hx("#303034");
+    int lx0 = 224, lx1 = 276, ly0 = 78, ly1 = 113;
+    c.rect(lx0, ly0, lx1, ly1, matte);
+    c.rect(lx0, ly0, lx1, ly0, g(0.16)); c.rect(lx0, ly0, lx0, ly1, g(0.12)); c.rect(lx1, ly0, lx1, ly1, bg);
+    int sx0 = 228, sx1 = 272, sy0 = 82, sy1 = 109;
+    RGB screen = quiet ? hx("#0a0b0d") : mix(bg, blue, 0.22);
+    c.rect(sx0, sy0, sx1, sy1, screen);
+    c.frame(sx0 - 1, sy0 - 1, sx1 + 1, sy1 + 1, bg);
+    c.rect(lx0 + 22, ly1 - 2, lx0 + 30, ly1 - 2, g(0.1));          // a blank badge where a name would be: none
+    if (quiet) {
+        for (int n = 0; n < 14; n++) c.blend(sx0 + 6 + n, sy0 + 2 + n * 2, ink, 0.06);   // the dark glass, a reflection
+        for (int n = 0; n < 10; n++) c.blend(sx0 + 12 + n, sy0 + 2 + n * 2, ink, 0.04);
+        c.p(lx1 - 4, ly1 - 2, g(0.55));                             // asleep: one pale light
+    } else {
+        c.rect(sx0, sy0, sx1, sy0 + 2, mix(screen, ink, 0.3));      // a title bar, then the spreadsheet
+        for (int y = sy0 + 6; y < sy1; y += 4) c.rect(sx0 + 1, y, sx0 + 26, y, mix(screen, ink, 0.12));
+        for (int x = sx0 + 1; x < sx0 + 27; x += 9) c.rect(x, sy0 + 3, x, sy1 - 1, mix(screen, ink, 0.12));
+        for (int y = sy0 + 8; y < sy1 - 1; y += 4)
+            for (int x0 = sx0 + 3; x0 < sx0 + 26; x0 += 9) c.rect(x0, y, x0 + int(rnd.randrange(2, 6)), y, mix(screen, ink, 0.5));
+        c.rect(sx0 + 1, sy0 + 15, sx0 + 26, sy0 + 17, mix(screen, blue, 0.7));   // the row it is on
+        int bars[5] = {6, 10, 9, 15, 24};
+        for (int n = 0; n < 5; n++) c.rect(sx0 + 31 + n * 3, sy1 - 3 - bars[n], sx0 + 32 + n * 3, sy1 - 3, n == 4 ? mix(blue, ink, 0.35) : blue);
+        c.rect(sx0 + 29, sy1 - 2, sx1 - 1, sy1 - 2, mix(screen, ink, 0.4));
+        c.sprite(sx0 + 34, sy0 + 5, {".##.#", "#####", ".##.#"}, {{'#', mix(screen, ink, 0.8)}});   // a fish over the top bar
+        c.glow(sx0, sy0, sx1, sy1, blue, 4, 0.1);
+    }
+    c.rect(lx0, ly1 + 1, lx1, ly1 + 1, bg);                         // the hinge
+    for (int y = 115; y <= 124; y++) {
+        double t = (y - 115) / 9.0;
+        int xl = pyround(lx0 - 6 * t), xr = pyround(lx1 + 6 * t);
+        c.rect(xl, y, xr, y, deck);
+        c.p(xl, y, g(0.14)); c.p(xr, y, bg);
+        if (y == 116 || y == 118 || y == 120)
+            for (int x = xl + 3; x <= xr - 3; x++) if ((x - xl) % 3 != 2) c.p(x, y, key);
+        if (y == 122) c.rect(240, y, 260, y, key);                  // the space bar
+        if (y == 124) {                                             // the three buttons under the space bar
+            c.rect(240, 123, 246, 123, key); c.rect(248, 123, 252, 123, key); c.rect(254, 123, 260, 123, key);
+        }
+    }
+    c.rect(219, 125, 281, 126, hx("#0b0b0c"));
+    c.rect(219, 125, 281, 125, g(0.18));
+    c.rect(lx1 - 1, 116, lx1 + 1, 118, blue);                       // the blue Enter key
+    c.rect(lx1 - 3, 116, lx1 - 2, 116, blue);
+    c.p(250, 119, red);                                             // the one red dot
+    // the lamp at the right: base, arm, shade, its light down over the laptop
+    c.rect(296, 121, 308, 124, s3); c.rect(296, 121, 308, 121, g(0.32));
+    for (int y = 84; y < dfront; y++) {                           // the light first: a soft cone, a pool on the desk
+        double t = (y - 84) / double(dfront - 84);
+        int xa = pyround(283 - t * 50), xb = pyround(292 + t * 8);
+        for (int x = xa; x <= xb; x++) c.blend(x, y, ink, y >= dtop ? 0.11 : 0.07 - 0.03 * t);
+    }
+    steps({{302, 121}, {308, 95}, {294, 80}}, [&](int x, int y) { c.p(x, y, g(0.4)); c.p(x + 1, y, g(0.22)); });
+    c.disc(308, 95, 1, g(0.5));
+    c.sprite(280, 75, {".....######.", "...########.", ".##########.", "###########.", "##########.."}, {{'#', s3}});
+    c.sprite(280, 75, {".....######.", "...##.......", ".##.........", "#..........."}, {{'#', g(0.42)}});
+    c.rect(281, 80, 290, 80, ink);
+    c.rect(282, 81, 289, 81, mix(ink, s3, 0.4));
+    // a mug under the lamp
+    c.rect(284, 104, 289, 111, g(0.55)); c.frame(284, 104, 289, 111, g(0.3));
+    c.rect(285, 104, 288, 104, hx("#2a221c"));
+    c.frame(290, 106, 291, 109, g(0.5));
+    if (quiet) return c;
+    // the playful one: steam off the mug, the tabby on the folders working the keyboard, paper that missed the basket
+    for (int n = 0; n < 9; n++) c.p(286 + pyround(std::sin(n * 0.9)), 102 - n, g(n % 2 ? 0.3 : 0.4));
+    RGB fur = g(0.42), stripe = g(0.27), white = g(0.88), eye = mix(blue, ink, 0.5);
+    steps({{207, 122}, {200, 124}, {197, 128}, {197, 136}, {200, 141}}, [&](int x, int y) {   // its tail over the edge
+        c.p(x, y, (y / 3) % 2 ? fur : stripe); c.p(x + 1, y, fur);
+    });
+    c.sprite(205, 105, {"..G.......G...", "..GG.....GG...", "..GGG...GGG...", "..GGGGGGGGG...", ".GGSGGSGGSGG..", ".GGeeGGGeeGG..",
+                        ".GGekGGGekGG..", ".GGGGGwwGGGG..", "..GGGWWWWGG...", "...GGWWWWG....", "..GGGWWWWGG...", ".GGGWWWWWWGG..",
+                        ".GGSWWWWWWSGG.", "GGGGWWWWWWGGG.", "GGSGGWWWWGGSGG", "GGGGGGGGGGGGGG", "GSGGGGGGGGGGSG", "GGGGGGGGGGGGGG",
+                        ".WW.WW...WW..."},
+             {{'G', fur}, {'S', stripe}, {'W', white}, {'w', white}, {'e', eye}, {'k', bg}});
+    steps({{216, 117}, {221, 117}, {226, 118}}, [&](int x, int y) { c.p(x, y, fur); c.p(x, y + 1, stripe); });
+    c.rect(226, 117, 228, 118, white);                              // its paw on the keys
+    for (auto [bx, by] : std::vector<std::pair<int, int>>{{210, 150}, {216, 149}, {234, 168}, {246, 173}}) {
+        c.disc(bx, by, 2, g(0.72)); c.p(bx + 1, by + 1, g(0.5)); c.p(bx - 1, by, g(0.85));
+    }
+    return c;
+}
+
 inline Colours colours(const std::string& bg, const std::string& fg, const std::string& ac, const std::string& cr) { return {hx(bg), hx(fg), hx(ac), hx(cr)}; }
 inline RidgePalette ridgePalette(const std::string& top, const std::string& low, const std::string& far, const std::string& near,
                                  const std::string& ink, const std::string& accent, const std::string& sun, bool night) {
@@ -1495,6 +1687,7 @@ inline std::vector<std::pair<std::string, std::function<pil::Image()>>> all() {
     add("slab-workspace-workshop", [](bool q) { return workshop(colours("#1b1b1e", "#d7d7dc", "#8f7bff", "#ff5c5c"), q); });
     add("oxide-workshop", [](bool q) { return workshop(colours("#111112", "#dcdcdf", "#e5483f", "#ffb020"), q); });
     add("brass-workshop", [](bool q) { return workshop(colours("#26241f", "#efe7cc", "#4fb8ac", "#ff5c5c"), q); });
+    add("attache-office", [](bool q) { return attache(q); });
     return out;
 }
 
