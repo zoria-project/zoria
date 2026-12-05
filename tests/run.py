@@ -62,6 +62,7 @@ SESSION = [
     ("sounds", ["tests/sounds_session.py"], ["labwc", "wtype", "notify-send"], 300),
     ("nox-local-only", ["tests/nox_local_only.py"], ["labwc", "grim"], 300),
     ("nox-places", ["tests/nox_places.py"], ["labwc"], 300),
+    ("compute-models", ["tests/compute_models.py"], ["labwc", "grim", "curl"], 300),
     ("nox-agent", ["tests/nox_agent.py"], ["labwc", "grim"], 300),
     ("nox-panel", ["tests/nox_panel.py"], ["labwc", "grim"], 300),
     ("strata-panel", ["tests/strata_panel.py"], ["labwc", "grim"], 300),

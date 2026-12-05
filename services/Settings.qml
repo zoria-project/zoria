@@ -261,6 +261,7 @@ Singleton {
         { group: "NOX", target: "config", key: "noxExec", type: "enum", label: "running commands (always in its sandbox)", options: ["ask", "allow", "never"], noPreset: true },
         { group: "NOX", target: "config", key: "noxOutside", type: "enum", label: "files outside its folder", options: ["ask", "allow", "never"], noPreset: true },
         { group: "NOX", target: "config", key: "noxModelDirs", type: "string", label: "more folders with models (a:b)", noPreset: true },
+        { group: "NOX", target: "config", key: "noxDownloadDir", type: "string", label: "where downloaded models go", noPreset: true },
         { group: "NOX", target: "config", key: "noxServerArgs", type: "string", label: "llama-server options when NOX starts a model", noPreset: true },
         { group: "NOX", target: "config", key: "noxAutoStart", type: "bool", label: "start the last model when no server answers", noPreset: true },
         { group: "NOX", target: "config", key: "noxInLauncher", type: "bool", label: "in the launcher: ? asks NOX", noPreset: true },

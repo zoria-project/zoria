@@ -438,6 +438,22 @@ ShellRoot {
     }
     IpcHandler {
         target: "admin"
+        // a view by its key, what it shows, and its buttons by their labels (tests; scripts)
+        function view(key: string): bool { return Admin.goTo(key) }
+        function state(): string {
+            return JSON.stringify({ category: Admin.cat.key, view: Admin.pane.key, info: Admin.info, hint: Admin.hint, loading: Admin.loading,
+                                    rows: Admin.filtered.slice(0, 60).map(r => r.cells), prompt: !!Admin.prompt,
+                                    rowActions: Admin.rowActions.map(a => a.label), globalActions: Admin.globalActions.map(a => a.label) })
+        }
+        function rowAction(row: int, label: string): bool {
+            const a = Admin.rowActions.find(x => x.label === label)
+            if (!a || row < 0 || row >= Admin.filtered.length) return false
+            Admin.rowIndex = row
+            Admin.trigger(a, true)
+            return true
+        }
+        function globalAction(label: string): bool { const a = Admin.globalActions.find(x => x.label === label); if (!a) return false; Admin.trigger(a, false); return true }
+        function answer(text: string): void { Admin.submitPrompt(text) }
         function toggle(): void { Ui.toggleAdmin() }
         function close(): void { Ui.admin = false }
         // Compatibility endpoint for closing Admin from a terminal-oriented binding.

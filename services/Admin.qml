@@ -176,6 +176,7 @@ Singleton {
     CatDisks { id: cDisks; admin: root }
     CatContainers { id: cContainers; admin: root }
     CatVirt { id: cVirt; admin: root }
+    CatModels { id: cModels; admin: root }
     CatNetwork { id: cNetwork; admin: root }
     CatFirewall { id: cFirewall; admin: root }
     CatUsers { id: cUsers; admin: root }
@@ -205,7 +206,7 @@ Singleton {
 
     readonly property var systemCategory: mergedCategory("system", "SYSTEM", [cUnits.def, cKernel.def, cLogs.def])
     readonly property var storageCategory: mergedCategory("storage", "STORAGE", [cDisks.def, cSnapshots.def])
-    readonly property var computeCategory: mergedCategory("compute", "COMPUTE", [cContainers.def, cVirt.def])
+    readonly property var computeCategory: mergedCategory("compute", "COMPUTE", [cContainers.def, cVirt.def, cModels.def])
     readonly property var networkCategory: mergedCategory("network", "NETWORK", [cNetwork.def, cFirewall.def])
     readonly property var hardwareCategory: mergedCategory("hardware", "HARDWARE", [cHardware.def, cDiag.def, cPower.def])
 
@@ -271,6 +272,15 @@ Singleton {
         enterPane()
     }
 
+    // straight to a pane by its key (a button in one view that leads to another; IPC)
+    function goTo(key) {
+        const c = categoryIndexFor(key)
+        if (c < 0) return false
+        if (c !== catIndex) selectCategory(c)
+        const v = views.findIndex(x => x.key === key)
+        if (v >= 0 && v !== viewIndex) selectView(v)
+        return true
+    }
     function selectView(i) {
         if (i < 0 || i >= views.length) return
         const m = Object.assign({}, viewByCat)
@@ -312,7 +322,7 @@ Singleton {
     }
 
     function trigger(action, isRow) {
-        if (action.js) { write("info", "# " + action.label); action.js(); return }
+        if (action.js) { write("info", "# " + action.label); action.js(isRow && selected ? selected.data : null); return }
         const data = isRow ? (selected ? selected.data : null) : null
         if (isRow && !data) return
         if (action.input) { prompt = { action: action, isRow: isRow, data: data }; return }

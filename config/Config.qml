@@ -195,6 +195,7 @@ Singleton {
     property string noxOutside: "ask"          // a path outside its folder: ask | allow | never
     // its model: where GGUF files are looked for besides the usual folders, the one last started here, how to start it
     property string noxModelDirs: ""           // more folders, separated by colons
+    property string noxDownloadDir: "~/models" // where SYSADMIN → COMPUTE puts the models it downloads
     property string noxModelFile: ""           // the file last started from the panel
     property string noxServerArgs: "--jinja -c 16384"    // what llama-server gets besides the model and the port
     // where else in the shell NOX is offered: each can be switched off on its own; off, nothing of it shows there and

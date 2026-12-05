@@ -494,7 +494,7 @@ private:
 // ---------------------------------------------------------------------------------------------- what models there are
 // The llama-servers that answer on this machine (the one in the settings first, then the usual ports of llama.cpp, LM
 // Studio and Ollama's OpenAI side) and the GGUF files in the folders people keep them in (REVISH_NOX_MODEL_DIRS, a
-// colon-separated list, replaces those). The shell shows this and starts llama-server for a file you pick.
+// colon-separated list, replaces those: tests; REVISH_NOX_MORE_DIRS adds to them: the settings). The shell shows this and starts llama-server for a file you pick.
 static QJsonObject findModels(const QString& configured) {
     QStringList urls{configured.endsWith('/') ? configured.chopped(1) : configured};
     for (const char* u : {"http://127.0.0.1:8080", "http://127.0.0.1:8081", "http://127.0.0.1:8082", "http://127.0.0.1:1234", "http://127.0.0.1:11434"})
@@ -511,6 +511,9 @@ static QJsonObject findModels(const QString& configured) {
         ? qEnvironmentVariable("REVISH_NOX_MODEL_DIRS").split(':', Qt::SkipEmptyParts)
         : QStringList{home + "/models", home + "/Models", home + "/llama/models", home + "/.cache/llama.cpp", home + "/.local/share/models",
                       home + "/.cache/huggingface/hub", home + "/.lmstudio/models", home + "/.cache/lm-studio/models", "/usr/share/models"};
+    if (!qEnvironmentVariableIsSet("REVISH_NOX_MODEL_DIRS"))            // the user's own folders, on top of the usual ones
+        for (const QString& d : qEnvironmentVariable("REVISH_NOX_MORE_DIRS").split(':', Qt::SkipEmptyParts))
+            dirs << (d.startsWith("~/") ? home + d.mid(1) : d);
     QJsonArray files;
     QSet<QString> seen;
     for (const QString& d : dirs) {

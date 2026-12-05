@@ -343,6 +343,15 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     local models and inference servers: what is installed, start and stop, what each one uses (memory, GPU), which is
     serving where. NOX and anything else then use whichever is running. The same need as NOX's "finding the models
     available by itself and starting them" (item 25): built once in SYSADMIN, used by both.
+    Done 2026-12-05 (`services/admin/CatModels.qml`, `services/Models.qml`; starting and finding stay NOX's, one
+    implementation): COMPUTE → AI MODELS (the GGUF files here, which is serving, SET UP AND START, START, to the
+    trash), AI SERVERS (address, context, process, memory, graphics memory; USE IN NOX, STOP), and, the user's
+    addition, **downloading and setting up**: GET MODELS searches huggingface.co for GGUF repositories (asked only
+    when SEARCH… is used), FILES lists a repository's quantisations with their sizes, DOWNLOAD fetches one into the
+    models folder (curl, resumable, a .part until whole); SET UP picks llama-server's options from the graphics
+    card's free memory (all layers, some, or none; the context) and stores them with the model for NOX.
+    `tests/compute_models.py` (a stand-in hub and a stand-in llama-server). Not tried: a real download from
+    huggingface.co, a real model's start, and the layer guess against a real model.
 29. **Quick look.** Space on a selected file (desktop icons, launcher results, the file manager's action) opens an
     instant preview: PDF, image, video or text, closed again with Space or Escape, nothing opened in an application.
 30. **Touchpad gestures.** Swipes for switching desktops, the overview and showing the desktop, pinch for the

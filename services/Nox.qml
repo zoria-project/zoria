@@ -235,7 +235,7 @@ Singleton {
     Process {
         id: finder
         command: [root.program, "--models", "--server", Config.noxServer]
-        environment: Config.noxModelDirs !== "" ? ({ REVISH_NOX_MODEL_DIRS: Config.noxModelDirs }) : ({})
+        environment: ({ REVISH_NOX_MORE_DIRS: Models.folders })
         stdout: StdioCollector {
             onStreamFinished: {
                 try {

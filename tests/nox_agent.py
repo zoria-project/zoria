@@ -43,7 +43,7 @@ def main():
     (tmp / "project").mkdir()
     url = f"http://127.0.0.1:{free_port()}"
     extra = {"config.noxServer": url, "config.noxModelDirs": str(tmp / "models"), "config.noxServerArgs": "--jinja"}
-    with session("GHOST", extra=extra, env_extra={"REVISH_NOX_ONLY_SERVER": "1"}) as env:
+    with session("GHOST", extra=extra, env_extra={"REVISH_NOX_ONLY_SERVER": "1", "REVISH_NOX_MODEL_DIRS": str(tmp / "models")}) as env:
         def call(*a):
             return subprocess.run(["qs", "-p", str(ROOT), "ipc", "call", *a], env=env, capture_output=True, text=True, timeout=30).stdout.strip()
 
