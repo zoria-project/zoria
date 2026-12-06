@@ -131,7 +131,7 @@ Item {
                             required property var modelData
                             width: 78; height: 68
                             AppIcon { x: (parent.width - 32) / 2; y: 2; width: 32; height: 32
-                                      source: Quickshell.iconPath(cell.modelData.icon, "application-x-executable"); fallbackText: cell.modelData.name; ink: Theme.fg }
+                                      source: root.launcher.iconPathFor(cell.modelData.icon); fallbackText: cell.modelData.name; ink: Theme.fg }
                             Text { x: 2; y: 38; width: parent.width - 4; text: cell.modelData.name; elide: Text.ElideRight
                                    horizontalAlignment: Text.AlignHCenter; color: Theme.fg; font.family: Theme.font; font.pixelSize: Theme.fontSmall }
                             MouseArea { anchors.fill: parent; onClicked: root.open(win.modelData); onDoubleClicked: root.launcher.launchApp(cell.modelData) }

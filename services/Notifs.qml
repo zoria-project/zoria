@@ -49,7 +49,12 @@ Singleton {
     function isLow(n) { return n && n.urgency === NotificationUrgency.Low }
     function isCritical(n) { return n && n.urgency === NotificationUrgency.Critical }
     function hidePopup(n) { popups = popups.filter(p => p !== n) }
-    function dismiss(n) { hidePopup(n); if (n) n.dismiss() }
+    function dismiss(n) {
+        hidePopup(n)
+        if (!n) return
+        try { n.dismiss() } catch (e) {}
+        try { n.tracked = false } catch (e) {}
+    }
     function dismissGroup(key) {
         const items = groupItems(key)
         for (const n of items) dismiss(n)

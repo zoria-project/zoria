@@ -316,6 +316,7 @@ if [ -n "$apps" ]; then
     say "                ${Y}not verified by a signature: you trust what github.com/Re-V0 serves over HTTPS${N}"
 fi
 say "  ${B}ReviSH${N}        the look: $preset$([ -n "$want_labwc" ] && printf ' · labwc gets its configuration (yours is backed up first)')"
+say "  ${B}icon themes${N}   Suru++ Asprómauros, Cawnonical Mono-Glyph (Black) into ~/.local/share/icons ${D}(upstream authors & licences kept)${N}"
 say "  ${B}login screen${N}  a ReviSH entry for:$sessions ${D}(needs root: /usr/share/wayland-sessions)${N}"
 [ -n "$plan_only" ] && { say ""; say "${D}--plan: nothing was changed.${N}"; exit 0; }
 

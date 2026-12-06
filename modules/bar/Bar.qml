@@ -296,6 +296,7 @@ PanelWindow {
                 }
             }
             MediaTicker {
+                id: rightTicker
                 visible: Config.mediaPosition === "right" && Media.hasPlayer && Media.label !== "" && Config.barHas("media")
                 onClicked: { bar.target(); Ui.toggleMedia() }
             }
@@ -538,7 +539,9 @@ PanelWindow {
 
     MediaPopup {
         anchorWindow: bar
-        anchorItem: ticker
+        anchorItem: Config.mediaPosition === "center" ? centerTicker
+                  : Config.mediaPosition === "right" ? rightTicker
+                  : ticker
         shown: Ui.media && bar.here
     }
 

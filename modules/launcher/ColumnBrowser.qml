@@ -104,7 +104,7 @@ Item {
                     required property var modelData
                     width: 40; height: 40; color: favMouse.pressed ? Qt.darker(Theme.bgRaised, 1.15) : "transparent"
                     border.width: 1; border.color: favMouse.containsMouse ? Theme.fg : "transparent"
-                    AppIcon { anchors.centerIn: parent; width: 32; height: 32; source: Quickshell.iconPath(fav.modelData.icon, "application-x-executable")
+                    AppIcon { anchors.centerIn: parent; width: 32; height: 32; source: root.launcher.iconPathFor(fav.modelData.icon)
                               fallbackText: fav.modelData.name; ink: Theme.fg }
                     MouseArea { id: favMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.launcher.launchApp(fav.modelData) }
                 }

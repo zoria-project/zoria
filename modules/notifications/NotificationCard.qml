@@ -244,7 +244,7 @@ Box {
     }
     TapHandler {
         acceptedButtons: Qt.RightButton
-        onTapped: Notifs.hidePopup(root.notif)
+        onTapped: Notifs.dismiss(root.notif)
     }
 
     Timer {

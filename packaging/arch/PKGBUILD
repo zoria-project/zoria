@@ -54,6 +54,7 @@ optdepends=(
     'ttf-fira-sans: GHOST headings and clock'
     'wlopm: turning the screens off after inactivity on Wayfire and labwc'
     'ttf-iosevka-nerd: GHOST and its variants'
+    'papirus-icon-theme: full colour icon theme for applications and settings'
 )
 backup=(usr/share/sddm/themes/revish/theme.conf.user)
 source=("$pkgname-$pkgver.tar.gz")
@@ -84,7 +85,7 @@ package() {
     cd "$pkgname-$pkgver"
     local share="$pkgdir/usr/share/revish"
     install -d "$share"
-    cp -a shell.qml install.sh assets components config greeter integrations kwin modules presets scripts services "$share/"
+    cp -a shell.qml app.qml install.sh assets components config greeter integrations kwin modules presets scripts services "$share/"
     # the Python left in a checkout is the reference the C++ was compared with (tests/adapter_parity.py), never run
     find "$share" -name __pycache__ -prune -exec rm -rf {} +
     find "$share" -name '*.py' -exec rm -f {} +

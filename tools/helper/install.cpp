@@ -14,6 +14,7 @@
 #include "adapters/adapters.hpp"
 #include "adapters/apps.hpp"
 #include "adapters/login.hpp"
+#include "kde.hpp"
 #include "profile.hpp"
 
 #include <pwd.h>
@@ -155,6 +156,7 @@ static const std::vector<Dep> RECOMMENDED = {
     {"/usr/share/xdg-desktop-portal/portals/gtk.portal", "xdg-desktop-portal-gtk", "file dialogs"},
     {"qt6ct", "qt6ct", "Qt applications follow the preset"},
     {"font:Symbols Nerd Font", "ttf-nerd-fonts-symbols", "the shell's icons (Nerd Font glyphs)"},
+    {"icons:color", "papirus-icon-theme", "application and settings icons (colour icon theme)"},
     {"nmcli", "networkmanager", "the network panel"}, {"powerprofilesctl", "power-profiles-daemon", "power profiles"}};
 static const std::vector<Dep> OPTIONAL = {
     {"labwc", "labwc", "a third compositor (install.sh --labwc)"},
@@ -191,6 +193,12 @@ static bool present(const std::string& what) {
         return exists(p);
     }
     if (startsWith(what, "font:")) return fonts().find(lower(what.substr(5))) != std::string::npos;
+    if (what == "icons:color") {
+        // Adwaita 46+ ships symbolic icons only (no colour desktop/settings icons), so it does not count as a colour theme.
+        for (auto name : {"Papirus", "Papirus-Dark", "breeze", "breeze-dark", "Tela", "Qogir", "Colloid"})
+            if (exists("/usr/share/icons/" + std::string(name) + "/index.theme") || exists(dataHome() + "/icons/" + std::string(name) + "/index.theme")) return true;
+        return false;
+    }
     if (startsWith(what, "py:")) {                          // a Python module, for the apps still written in Python
         if (!which("python3")) return false;
         int status = 1;
@@ -221,6 +229,7 @@ js::Value deps() {                                          // for the first-run
             std::string what = d.what;
             if (startsWith(what, "font:")) what = what.substr(5);
             if (startsWith(what, "py:")) what = what.substr(3);
+            if (what == "icons:color") what = "colour icon theme";
             out.push(js::Value::object().set("group", group).set("what", what).set("package", d.package).set("why", d.why)
                          .set("ok", present(d.what)).set("fix", fix));
         }
@@ -245,7 +254,8 @@ static Report report() {
     say("== recommended");
     for (auto& d : RECOMMENDED) {
         bool ok = present(d.what);
-        row(d.what.substr(d.what.rfind('/') == std::string::npos ? 0 : d.what.rfind('/') + 1), ok ? "yes" : "missing  (" + d.package + ": " + d.why + ")");
+        std::string label = d.what == "icons:color" ? "colour icon theme" : d.what.substr(d.what.rfind('/') == std::string::npos ? 0 : d.what.rfind('/') + 1);
+        row(label, ok ? "yes" : "missing  (" + d.package + ": " + d.why + ")");
         if (!ok) r.missing.push_back(d.package);
     }
     bool ok = exists(POLKIT[0]) || exists(POLKIT[1]);
@@ -304,6 +314,26 @@ static std::vector<std::string> bundledCursors() {
     for (auto& e : fs::directory_iterator(g_root + "/assets/cursors", ec)) if (fs::is_directory(e.path(), ec)) out.push_back(e.path().filename().string());
     std::sort(out.begin(), out.end());
     return out;
+}
+
+static int removeBundledIconThemes() {
+    int gone = 0;
+    std::error_code ec;
+    std::string catalogPath = g_root + "/assets/icon-themes/catalog.json";
+    if (!exists(catalogPath)) return 0;
+    try {
+        js::Value catalog = js::parse(readFile(catalogPath));
+        for (auto& theme : catalog.a) {
+            std::string id = theme["id"].str();
+            if (id.empty()) continue;
+            std::string target = dataHome() + "/icons/" + id;
+            if (fs::is_directory(target, ec) && !fs::is_symlink(fs::symlink_status(target, ec)) && exists(target + "/ReviSH-PROVENANCE.json")) {
+                fs::remove_all(target, ec);
+                gone++;
+            }
+        }
+    } catch (const std::exception&) {}
+    return gone;
 }
 
 static int copyCursors() {
@@ -456,6 +486,10 @@ static void installUser(const std::string& preset, const std::vector<std::string
     }
     say("== user-level setup");
     row("cursor themes copied", std::to_string(copyCursors()));
+    if (exists(g_root + "/assets/icon-themes/catalog.json")) {
+        int rc = kde::iconThemesMain({"--destination", dataHome() + "/icons"});
+        row("mono icon themes", rc == 0 ? "installed into " + dataHome() + "/icons (upstream authors and licences preserved)" : "skipped (see above)");
+    }
     if (rootWritable()) {                                   // ReviSH's own programs, built as you (a package ships them)
         std::string out;
         int st = runAll({"sh", g_root + "/scripts/build-helper.sh", "--if-stale"}, out);
@@ -669,6 +703,8 @@ static void uninstall() {
     for (auto& n : bundledCursors()) names.push_back(n);
     int gone = removeCursors(names);
     if (gone) row("cursor themes removed", std::to_string(gone));
+    int iconsGone = removeBundledIconThemes();
+    if (iconsGone) row("mono icon themes removed", std::to_string(iconsGone));
     makeDirs(home + "/revish");
     writeText(home + "/revish/stock-off", "");
     say();

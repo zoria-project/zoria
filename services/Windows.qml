@@ -30,15 +30,31 @@ Singleton {
 
     readonly property var nativeWindows: ToplevelManager.toplevels.values
     function native(id) { return nativeWindows.find(w => w === id) }
-    readonly property var windows: Compositor.nativeSession ? nativeWindows.filter(w => root.ignored.indexOf(w.appId.toLowerCase()) < 0 && !w.title.endsWith("\u200b")).map(w => ({ id: w, cls: w.appId.toLowerCase() })) : ids
+    // Keep `windows` stable across title changes (e.g. Spotify changing track): only emit when the actual
+    // set/order of tracked windows or their classes changes, so the dock and task strip never flicker.
+    readonly property var rawWindows: Compositor.nativeSession ? nativeWindows.filter(w => root.ignored.indexOf(w.appId.toLowerCase()) < 0 && !w.title.endsWith("\u200b")).map(w => ({ id: w, cls: w.appId.toLowerCase() })) : ids
         .map(id => ({ id: id, cls: String(classes[id] || "").toLowerCase() }))
         .filter(w => w.cls !== "" && ignored.indexOf(w.cls) < 0 && !w.cls.startsWith("revish-admin-") && w.cls !== "dragnet" && w.cls !== "gloam")
+    property var windows: []
+    function syncWindows() {
+        const next = rawWindows
+        if (next.length === windows.length && next.every((w, i) => w.id === windows[i].id && w.cls === windows[i].cls)) return
+        windows = next
+    }
+    onRawWindowsChanged: syncWindows()
 
     // What the dock and the task strip list. With "this desktop only" on, Hyprland's or Wayfire's own IPC (which, unlike
     // the standard window-list protocol, know each window's workspace) narrows it to the workspace in front; on labwc,
     // which does not tell, services/LabwcWindows.qml learns it from activation. The window list panel (TASKS) is not
     // the dock: it uses `windows`.
-    readonly property var dockWindows: frontSource && Config.dockPerDesktop ? windows.filter(w => frontSource.onFront(w.id)) : windows
+    readonly property var rawDockWindows: frontSource && Config.dockPerDesktop ? windows.filter(w => frontSource.onFront(w.id)) : windows
+    property var dockWindows: []
+    function syncDockWindows() {
+        const next = rawDockWindows
+        if (next.length === dockWindows.length && next.every((w, i) => w.id === dockWindows[i].id && w.cls === dockWindows[i].cls)) return
+        dockWindows = next
+    }
+    onRawDockWindowsChanged: syncDockWindows()
 
     // Most-recently-used order (labwc), front = last focused. Used by panels that want
     // recency instead of protocol discovery order (TASKS).
@@ -66,7 +82,7 @@ Singleton {
             return (ia < 0 ? mru.length : ia) - (ib < 0 ? mru.length : ib)
         })
     }
-    Component.onCompleted: touchMru(ToplevelManager.activeToplevel)
+    Component.onCompleted: { syncWindows(); syncDockWindows(); touchMru(ToplevelManager.activeToplevel) }
     Connections {
         target: ToplevelManager
         function onActiveToplevelChanged() { root.touchMru(ToplevelManager.activeToplevel) }
@@ -85,7 +101,22 @@ Singleton {
     readonly property var frontSource: hypr || wayfireLoader.item || labwcLoader.item
     readonly property bool knowsWorkspaces: !Compositor.nativeSession || !!frontSource   // KWin: kdotool lists per desktop
     function isMinimized(w) { return !!w && (hypr ? hypr.minimized(w) : !!w.minimized) }
-    function activate(id) { if (Compositor.nativeSession) { const w = native(id); if (w) { if (hypr && hypr.minimized(w)) { hypr.restore(w); return } w.minimized = false; w.activate(); huntWorkspace(w) }; return }; Quickshell.execDetached(script(["activate", id])); soon.restart() }
+    function activate(id) {
+        if (Compositor.nativeSession) {
+            const w = native(id)
+            if (w) {
+                if (hypr && hypr.minimized(w)) { hypr.restore(w); return }
+                w.minimized = false
+                w.activate()
+                // Only labwc lacks compositor IPC for a window's workspace; Wayfire jumps directly via IPC and Hyprland natively.
+                if (Compositor.wayfire && wayfire) wayfire.focus(w)
+                else if (Compositor.labwc) huntWorkspace(w)
+            }
+            return
+        }
+        Quickshell.execDetached(script(["activate", id]))
+        soon.restart()
+    }
     // The foreign-toplevel protocol does not expose which workspace a toplevel is on
     // (integrations/labwc/README.md), so activate() alone raises it without ever
     // bringing its workspace into view. Step through workspaces until the toplevel

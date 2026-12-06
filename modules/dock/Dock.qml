@@ -156,14 +156,29 @@ PanelWindow {
         return map
     }
 
-    // The Repeater model is a plain list of keys and is only replaced when the
-    // set of apps changes — otherwise every window refresh would recreate the icons.
+    // Keep the Repeater backed by a ListModel updated in place so existing dock
+    // icons are never destroyed and recreated when another app opens or closes.
+    ListModel { id: keysModel }
     property var keys: []
     function syncKeys() {
         const pinned = Pins.current.filter(k => groupMap[k] !== undefined)
         const others = Object.keys(groupMap).filter(k => !groupMap[k].pinned)
         const next = pinned.concat(others)
-        if (next.join("\n") !== keys.join("\n")) keys = next
+        if (next.join("\n") === keys.join("\n")) return
+        keys = next
+        for (let i = keysModel.count - 1; i >= 0; i--) {
+            if (next.indexOf(keysModel.get(i).key) < 0) keysModel.remove(i)
+        }
+        for (let i = 0; i < next.length; i++) {
+            const k = next[i]
+            let at = -1
+            for (let j = i; j < keysModel.count; j++) {
+                if (keysModel.get(j).key === k) { at = j; break }
+            }
+            if (at === i) continue
+            if (at > i) keysModel.move(at, i, 1)
+            else keysModel.insert(i, { key: k })
+        }
     }
     onGroupMapChanged: syncKeys()
     Component.onCompleted: syncKeys()
@@ -366,12 +381,13 @@ PanelWindow {
             }
 
             Repeater {
-                model: root.keys
+                model: keysModel
 
                 Item {
                     id: slot
-                    required property string modelData
+                    required property string key
                     required property int index
+                    readonly property string modelData: key
 
                     readonly property var group: root.groupMap[modelData] || null
                     readonly property var entry: group ? group.entry : null

@@ -7,6 +7,7 @@
 #include <unistd.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <functional>
 
@@ -145,9 +146,58 @@ static std::string joinLines(const std::vector<std::string>& lines) {
     return out;
 }
 
+// focus a view by app-id and title: switch directly to its viewport if it sits on another workspace, unminimise if needed, and focus it
+static int focusView(const std::string& appId, const std::string& title) {
+    js::Value outs = call("window-rules/list-outputs", {}, nullptr);
+    js::Value views = call("window-rules/list-views", {}, nullptr);
+    const js::Value* match = nullptr;
+    for (auto& v : views.a) {
+        if (!v.isObj() || v["role"].str() != "toplevel" || (v.has("mapped") && !v["mapped"].truthy())) continue;
+        if (v["app-id"].str() == appId && v["title"].str() == title) { match = &v; break; }
+    }
+    if (!match) {
+        for (auto& v : views.a) {
+            if (!v.isObj() || v["role"].str() != "toplevel" || (v.has("mapped") && !v["mapped"].truthy())) continue;
+            if (v["app-id"].str() == appId) { match = &v; break; }
+        }
+    }
+    if (!match) return 1;
+    long long vid = (*match)["id"].integer(-1);
+    if (vid < 0) return 1;
+    const js::Value* o = nullptr;
+    for (auto& x : outs.a) if (x["id"].integer(-2) == (*match)["output-id"].integer(-1)) o = &x;
+    if (o && !(*match)["minimized"].truthy() && !(*match)["sticky"].truthy()) {
+        const js::Value& g = (*match)["geometry"];
+        double ow = (*o)["geometry"]["width"].num(), oh = (*o)["geometry"]["height"].num();
+        if (ow > 0 && oh > 0) {
+            double cx = g["x"].num() + g["width"].num() / 2.0;
+            double cy = g["y"].num() + g["height"].num() / 2.0;
+            long long dx = (long long)std::floor(cx / ow);
+            long long dy = (long long)std::floor(cy / oh);
+            if (dx != 0 || dy != 0) {
+                const js::Value& ws = (*o)["workspace"];
+                long long gw = std::max(1LL, ws["grid_width"].integer(1));
+                long long gh = std::max(1LL, ws["grid_height"].integer(1));
+                long long tx = std::clamp(ws["x"].integer(0) + dx, 0LL, gw - 1);
+                long long ty = std::clamp(ws["y"].integer(0) + dy, 0LL, gh - 1);
+                js::Value d = js::Value::object();
+                d.set("x", tx).set("y", ty).set("output-id", (*o)["id"]);
+                call("vswitch/set-workspace", d, nullptr);
+            }
+        }
+    }
+    if ((*match)["minimized"].truthy()) {
+        js::Value m = js::Value::object();
+        m.set("view_id", vid).set("state", false);
+        call("wm-actions/set-minimized", m, nullptr);
+    }
+    call("window-rules/focus-view", js::Value::object().set("id", vid), nullptr);
+    return 0;
+}
+
 int main(const std::vector<std::string>& args) {
     if (args.empty()) {
-        fprintf(stderr, "usage: revish-helper wf METHOD [JSON] | watch EVENT... | state | state-watch | switch N | front | front-watch\n");
+        fprintf(stderr, "usage: revish-helper wf METHOD [JSON] | watch EVENT... | state | state-watch | switch N | front | front-watch | focus APP [TITLE]\n");
         return 2;
     }
     const std::string& cmd = args[0];
@@ -160,6 +210,10 @@ int main(const std::vector<std::string>& args) {
     if (cmd == "front") { printf("%s\n", front().c_str()); return 0; }
     if (cmd == "front-watch") { watchChanges(front); return 0; }
     if (cmd == "state-watch") { watchChanges([] { return joinLines(workspaces("state", 0)); }); return 0; }
+    if (cmd == "focus") {
+        if (args.size() < 2) { fprintf(stderr, "usage: revish-helper wf focus APP [TITLE]\n"); return 2; }
+        return focusView(args[1], args.size() > 2 ? args[2] : "");
+    }
     if (cmd == "watch") {
         watchEvents(std::vector<std::string>(args.begin() + 1, args.end()), [](const std::string& body) {
             printf("%s\n", body.c_str());

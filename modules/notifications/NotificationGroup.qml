@@ -87,7 +87,8 @@ Box {
                     onClicked: Notifs.dismissGroup(root.groupKey)
                 }
             }
-            TapHandler { onTapped: root.expanded = !root.expanded }
+            TapHandler { acceptedButtons: Qt.LeftButton; onTapped: root.expanded = !root.expanded }
+            TapHandler { acceptedButtons: Qt.RightButton; onTapped: Notifs.dismissGroup(root.groupKey) }
         }
 
         RowLayout {
@@ -123,10 +124,15 @@ Box {
                 }
             }
             TapHandler {
+                acceptedButtons: Qt.LeftButton
                 onTapped: {
                     if (root.items.length > 1) root.expanded = true
                     else root.openLatest()
                 }
+            }
+            TapHandler {
+                acceptedButtons: Qt.RightButton
+                onTapped: Notifs.dismissGroup(root.groupKey)
             }
         }
 

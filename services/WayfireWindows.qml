@@ -5,10 +5,13 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Quickshell.Wayland
 
 Scope {
     id: root
     property var front: ({})        // "app-id\ntitle" -> true
+    property var frontApps: ({})    // "app-id" -> count of views on the front workspace
+    property var lastOnFront: new Map()
     property bool known: false      // until the first answer every window counts as present
     property var rects: []          // the same windows, not minimised: { app, output, x, y, w, h } on their output
     // does a window in front cover any of this rectangle of that output? (the dock's "dodge")
@@ -18,7 +21,24 @@ Scope {
 
     function onFront(w) {
         if (!known || !w) return true
-        return front[String(w.appId) + "\n" + String(w.title)] === true
+        const app = String(w.appId)
+        const key = app + "\n" + String(w.title)
+        if (front[key] === true) { lastOnFront.set(w, true); return true }
+        // A window whose title just changed (e.g. Spotify changing track) temporarily disagrees with front-watch
+        // until the Wayfire IPC event catches up. Never drop it from the dock while its app still has an unclaimed
+        // view on the front workspace.
+        const count = frontApps[app] || 0
+        if (count <= 0) { lastOnFront.set(w, false); return false }
+        const peers = ToplevelManager.toplevels.values.filter(t => String(t.appId) === app)
+        if (peers.length <= count) { lastOnFront.set(w, true); return true }
+        const claimed = peers.filter(t => t !== w && front[app + "\n" + String(t.title)] === true).length
+        if (claimed < count && lastOnFront.get(w) === true) return true
+        lastOnFront.set(w, false)
+        return false
+    }
+    function focus(w) {
+        if (!w) return
+        Quickshell.execDetached([Quickshell.shellPath("bin/revish-helper"), "wf", "focus", String(w.appId || ""), String(w.title || "")])
     }
     Process {
         id: watch
@@ -28,10 +48,16 @@ Scope {
             onRead: line => {
                 try {
                     const next = {}
+                    const apps = {}
                     const list = JSON.parse(line)
-                    for (const v of list) next[v[0] + "\n" + v[1]] = true
+                    for (const v of list) {
+                        const a = String(v[0])
+                        next[a + "\n" + String(v[1])] = true
+                        apps[a] = (apps[a] || 0) + 1
+                    }
                     root.rects = list.filter(v => v.length >= 8 && !v[7] && !String(v[1]).endsWith("\u200b"))
                         .map(v => ({ app: String(v[0]), output: String(v[2]), x: v[3], y: v[4], w: v[5], h: v[6] }))
+                    root.frontApps = apps
                     root.front = next
                     root.known = true
                 } catch (e) {}

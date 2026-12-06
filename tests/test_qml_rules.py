@@ -137,5 +137,59 @@ class ShellLockRules(unittest.TestCase):
         self.assertLess(text.index("pgrep -u"), text.index("ipc call lock now"))   # never a second hyprlock
 
 
+class Stage1Regressions(unittest.TestCase):
+    """Regressions fixed from real-world daily use and fresh ThinkPad installs."""
+
+    def test_every_icon_path_uses_safe_fallback(self):
+        # Calling Quickshell.iconPath(name) without `true` or with a string fallback that is also absent returns
+        # Qt's magenta-black checkerboard instead of "" (so AppIcon never falls back).
+        bad = []
+        for p in qml_files():
+            text = p.read_text(errors="replace")
+            for m in re.finditer(r"Quickshell\.iconPath\(", text):
+                depth, i = 1, m.end()
+                while depth and i < len(text):
+                    depth += {"(": 1, ")": -1}.get(text[i], 0)
+                    i += 1
+                args = text[m.end():i - 1]
+                if not re.search(r",\s*true\s*$", args):
+                    bad.append(f"{p.relative_to(ROOT)}: Quickshell.iconPath({args})")
+        self.assertEqual(bad, [])
+
+    def test_media_popup_anchors_to_active_ticker(self):
+        bar = (ROOT / "modules/bar/Bar.qml").read_text()
+        self.assertIn("id: rightTicker", bar)
+        self.assertIn('Config.mediaPosition === "center" ? centerTicker', bar)
+        self.assertIn('Config.mediaPosition === "right" ? rightTicker', bar)
+
+    def test_wayfire_activation_never_hunts_workspaces(self):
+        win = (ROOT / "services/Windows.qml").read_text()
+        self.assertIn("if (Compositor.wayfire && wayfire) wayfire.focus(w)", win)
+        self.assertIn("else if (Compositor.labwc) huntWorkspace(w)", win)
+
+    def test_dock_and_windows_stay_stable_across_title_changes(self):
+        win = (ROOT / "services/Windows.qml").read_text()
+        self.assertIn("function syncWindows()", win)
+        self.assertIn("function syncDockWindows()", win)
+        wf = (ROOT / "services/WayfireWindows.qml").read_text()
+        self.assertIn("property var frontApps", wf)
+        for path in ("modules/dock/Dock.qml", "modules/bar/TaskStrip.qml"):
+            self.assertIn("ListModel { id: keysModel }", (ROOT / path).read_text())
+
+    def test_right_click_dismisses_notifications_and_alerts(self):
+        card = (ROOT / "modules/notifications/NotificationCard.qml").read_text()
+        self.assertIn("onTapped: Notifs.dismiss(root.notif)", card)
+        grp = (ROOT / "modules/notifications/NotificationGroup.qml").read_text()
+        self.assertEqual(grp.count("onTapped: Notifs.dismissGroup(root.groupKey)"), 2)
+        alert = (ROOT / "modules/notifications/AlertCard.qml").read_text()
+        self.assertIn("onTapped: Alerts.acknowledge(root.alert.key)", alert)
+        notifs = (ROOT / "services/Notifs.qml").read_text()
+        self.assertIn("n.tracked = false", notifs)
+
+    def test_pkgbuild_ships_app_qml(self):
+        pkg = (ROOT / "packaging/arch/PKGBUILD").read_text()
+        self.assertIn("cp -a shell.qml app.qml ", pkg)
+
+
 if __name__ == "__main__":
     unittest.main()

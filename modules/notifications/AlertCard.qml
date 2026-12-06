@@ -69,4 +69,9 @@ Box {
             }
         }
     }
+
+    TapHandler {
+        acceptedButtons: Qt.RightButton
+        onTapped: Alerts.acknowledge(root.alert.key)
+    }
 }

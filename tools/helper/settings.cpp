@@ -62,14 +62,22 @@ static std::string systemLayout() {            // the layout the machine is set 
     return "us";
 }
 
+static std::string bestInstalledIconTheme() {
+    for (auto name : {"Papirus-Dark", "Papirus", "breeze-dark", "breeze", "Tela", "Qogir", "Colloid", "Suru++-Asprómauros", "Adwaita"})
+        for (auto& root : iconRoots())
+            if (exists(root + "/" + std::string(name) + "/index.theme")) return name;
+    return "hicolor";
+}
+
 static std::string defaultIconTheme() {
     std::string prof = profile::sessionProfile();
-    if (prof.empty()) return "hicolor";
-    auto ini = readIni(readFile(prof + "/qt6ct/qt6ct.conf"));
-    for (auto& [sec, kvs] : ini)
-        if (sec == "Appearance")
-            for (auto& [k, v] : kvs) if (lower(k) == "icon_theme") return v.empty() ? "hicolor" : v;
-    return "hicolor";
+    if (!prof.empty()) {
+        auto ini = readIni(readFile(prof + "/qt6ct/qt6ct.conf"));
+        for (auto& [sec, kvs] : ini)
+            if (sec == "Appearance")
+                for (auto& [k, v] : kvs) if (lower(k) == "icon_theme" && !v.empty() && v != "hicolor") return v;
+    }
+    return bestInstalledIconTheme();
 }
 
 js::Value get() {

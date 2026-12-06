@@ -18,7 +18,7 @@ def run(home, *args, env=None):
     """install.sh with a home of its own: nothing of the real user is read or written."""
     e = {k: v for k, v in os.environ.items() if not k.startswith(("XDG_", "REVISH_"))}
     e.update(HOME=str(home), **(env or {}))
-    return subprocess.run(["sh", str(ROOT / "install.sh"), *args], env=e, capture_output=True, text=True)
+    return subprocess.run(["sh", str(ROOT / "install.sh"), *args], env=e, stdin=subprocess.DEVNULL, capture_output=True, text=True)
 
 
 class PresetData(unittest.TestCase):
@@ -65,6 +65,9 @@ class Installer(unittest.TestCase):
         self.assertEqual(self.settings()["config.presetName"], "BLACK/RED")
         self.assertTrue((self.home / ".config/revish/profiles/native").is_dir())
         self.assertTrue(any((self.home / ".local/share/icons").iterdir()))
+        # Bundled mono icon themes install automatically with upstream authors/licences preserved
+        self.assertTrue((self.home / ".local/share/icons/Suru++-Asprómauros/ReviSH-PROVENANCE.json").is_file())
+        self.assertTrue((self.home / ".local/share/icons/Cawnonical Mono-Glyph Icon Suite (Black)/ReviSH-PROVENANCE.json").is_file())
         self.assertIn("sudo install -Dm644", r.stdout)                       # printed, not run
         self.assertIn("(run these yourself", r.stdout)
         backups = list((self.home / ".config/revish/migration-backups").glob("install-*"))

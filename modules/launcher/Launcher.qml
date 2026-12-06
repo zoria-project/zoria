@@ -58,6 +58,16 @@ PanelWindow {
     property int classicCurrent: 0
     property string plasmaCategory: "FAVORITES"
     property int plasmaCurrent: 0
+
+    function iconPathFor(name) {
+        Config.iconRevision
+        if (!name) return ""
+        try {
+            return Quickshell.iconPath(String(name), true) || Quickshell.iconPath("application-x-executable", true) || ""
+        } catch (e) {
+            return ""
+        }
+    }
     onShowJobChanged: Qt.callLater(() => {
         if (root.showJob) jobTerminal.forceActiveFocus()
         else {
@@ -939,7 +949,7 @@ PanelWindow {
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 width: plasmaGrid.iconSize
                                 height: width
-                                source: Quickshell.iconPath(plasmaTile.modelData.icon, "application-x-executable")
+                                source: root.iconPathFor(plasmaTile.modelData.icon)
                                 fallbackText: plasmaTile.modelData.name
                                 ink: plasmaTile.index === root.plasmaCurrent && !Theme.tonal ? Theme.onAccent : Theme.fg
                             }
@@ -1013,7 +1023,7 @@ PanelWindow {
                                     Layout.preferredWidth: root.allPrograms ? 20 : (root.glassStart ? 32 : 28)
                                     Layout.preferredHeight: root.allPrograms ? 20 : (root.glassStart ? 32 : 28)
                                     visible: classicRow.modelData.kind === "app"
-                                    source: visible ? Quickshell.iconPath(classicRow.modelData.entry.icon, "application-x-executable") : ""
+                                    source: visible ? root.iconPathFor(classicRow.modelData.entry.icon) : ""
                                     fallbackText: visible ? classicRow.modelData.name : ""
                                 ink: root.glassStart ? "#1e1e1e" : classicRow.selected ? Theme.onAccent : Theme.fg
                                 }
@@ -1195,7 +1205,7 @@ PanelWindow {
                                 AppIcon {
                                     Layout.preferredWidth: 24
                                     Layout.preferredHeight: 24
-                                    source: Quickshell.iconPath(classicApp.modelData.icon, "application-x-executable")
+                                    source: root.iconPathFor(classicApp.modelData.icon)
                                     fallbackText: classicApp.modelData.name
                                 ink: root.glassStart ? "white" : classicAppMouse.containsMouse ? Theme.onAccent : Theme.fg
                                 }
@@ -1320,7 +1330,7 @@ PanelWindow {
                             AppIcon {
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 width: 44; height: 44
-                                source: Quickshell.iconPath(appTile.modelData.icon, "application-x-executable")
+                                source: root.iconPathFor(appTile.modelData.icon)
                                 fallbackText: appTile.modelData.name
                                 ink: Theme.fg
                             }
@@ -1370,10 +1380,7 @@ PanelWindow {
                             width: 22
                             height: 22
                             visible: rowItem.kind === "app"
-                            source: {
-                                Config.iconRevision
-                                return rowItem.kind === "app" ? Quickshell.iconPath(rowItem.modelData.entry.icon, "application-x-executable") : ""
-                            }
+                            source: rowItem.kind === "app" ? root.iconPathFor(rowItem.modelData.entry.icon) : ""
                             fallbackText: rowItem.kind === "app" ? rowItem.modelData.name : ""
                         }
                         Txt {

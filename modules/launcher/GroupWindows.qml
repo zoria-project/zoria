@@ -61,7 +61,7 @@ Flickable {
                             width: 74; height: 66
                             AppIcon {
                                 x: (parent.width - 32) / 2; y: 2; width: 32; height: 32
-                                source: Quickshell.iconPath(cell.modelData.icon, "application-x-executable")
+                                source: root.launcher.iconPathFor(cell.modelData.icon)
                                 fallbackText: cell.modelData.name
                                 ink: Theme.fg
                             }

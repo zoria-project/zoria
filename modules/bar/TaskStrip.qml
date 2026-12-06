@@ -46,12 +46,27 @@ Item {
         }
         return map
     }
+    ListModel { id: keysModel }
     property var keys: []
     function syncKeys() {
         const pinned = Pins.current.filter(k => groupMap[k] !== undefined && groupMap[k].pinned)
         const running = Object.keys(groupMap).filter(k => !groupMap[k].pinned)
         const next = pinned.concat(running)
-        if (next.join("\n") !== keys.join("\n")) keys = next
+        if (next.join("\n") === keys.join("\n")) return
+        keys = next
+        for (let i = keysModel.count - 1; i >= 0; i--) {
+            if (next.indexOf(keysModel.get(i).key) < 0) keysModel.remove(i)
+        }
+        for (let i = 0; i < next.length; i++) {
+            const k = next[i]
+            let at = -1
+            for (let j = i; j < keysModel.count; j++) {
+                if (keysModel.get(j).key === k) { at = j; break }
+            }
+            if (at === i) continue
+            if (at > i) keysModel.move(at, i, 1)
+            else keysModel.insert(i, { key: k })
+        }
     }
     onGroupMapChanged: syncKeys()
     Component.onCompleted: syncKeys()
@@ -82,10 +97,11 @@ Item {
         spacing: 3
 
         Repeater {
-            model: root.keys
+            model: keysModel
             Rectangle {
                 id: task
-                required property string modelData
+                required property string key
+                readonly property string modelData: key
                 readonly property var group: root.groupMap[modelData] || null
                 readonly property var entry: group ? group.entry : null
                 readonly property var wins: group ? group.windows : []
