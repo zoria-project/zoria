@@ -93,5 +93,10 @@ class MigrationTests(unittest.TestCase):
             self.assertEqual(ET.parse(Path(tmp)/"labwc/rc.xml").findtext("./theme/cornerRadius"),"0")
             self.assertEqual(ET.parse(Path(tmp)/"labwc/rc.xml").findtext("./windowRules/windowRule/skipTaskbar"), "yes")
             self.assertTrue((Path(tmp)/"revish/profiles/labwc/qt6ct/colors/revish.conf").exists())
+            m.update({"theme":"AERO","frameScale":150})
+            self.assertEqual(ET.parse(Path(tmp)/"labwc/rc.xml").findtext("./theme/cornerRadius"),"12")
+            override=(Path(tmp)/"labwc/themerc-override").read_text()
+            self.assertIn("window.button.height: 44",override)
+            self.assertIn("window.button.width: 50",override)
 
 if __name__=="__main__":unittest.main()

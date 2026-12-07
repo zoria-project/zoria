@@ -49,6 +49,7 @@ js::Value defaults() {
         .set("batterySuspend", 900).set("lowBatterySuspend", 300)
         .set("pointerAccel", false)                   // mouse acceleration is off unless asked for, as on Hyprland and Wayfire
         .set("mouseAccel", "flat").set("pointerSpeed", 0).set("scrollSpeed", 100).set("naturalScroll", "off").set("metaKey", "shell")
+        .set("frameScale", 100)
         .set("theme", "SKY GLASS").set("colors", js::Value::object()).set("shortcuts", js::Value::array());
 }
 
@@ -187,7 +188,9 @@ void render(const js::Value& s) {
     bool haveFt = frameTokens(name, ft);                       // the same frame tokens Hyprland and Wayfire are rendered from
     bool classic = haveFt ? (ft["radius"].num() == 0 && !ft["shadow"].truthy())
                           : (key == "nextstep" || key == "ms-dos" || key == "ibm-3270" || key == "win31" || key == "amiga");
-    theme.add("cornerRadius", haveFt ? py::str(ft["radius"]) : classic ? "0" : key == "aero" ? "8" : "12");
+    double fScale = s.has("frameScale") ? std::clamp((double)pyInt(s["frameScale"]), 75.0, 200.0) / 100.0 : 1.0;
+    long long cornerRad = haveFt ? (long long)std::llround(ft["radius"].num() * fScale) : classic ? 0 : (long long)std::llround((key == "aero" ? 8 : 12) * fScale);
+    theme.add("cornerRadius", std::to_string(cornerRad));
     theme.add("dropShadows", haveFt ? (ft["shadow"].truthy() ? "yes" : "no") : classic ? "no" : "yes");
     theme.add("keepBorder", "yes");
     theme.add("maximizedDecoration", "titlebar");
@@ -205,11 +208,12 @@ void render(const js::Value& s) {
             }
             return out;
         };
+        long long fontSize = std::max(8LL, (long long)std::llround(ft["titlebar"]["size"].num() * fScale));
         title.add("layout", names(left) + ":" + names(right));
-        theme.add("font", {{"name", py::str(ft["titlebar"]["font"])}, {"size", py::str(ft["titlebar"]["size"])}});
+        theme.add("font", {{"name", py::str(ft["titlebar"]["font"])}, {"size", std::to_string(fontSize)}});
     } else {
         title.add("layout", key == "nextstep" ? "icon:close" : key == "porcelain" ? "close:iconify,max" : "icon:iconify,max,close");
-        theme.add("font", {{"name", "sans"}, {"size", "10"}});
+        theme.add("font", {{"name", "sans"}, {"size", std::to_string(std::max(8LL, (long long)std::llround(10 * fScale)))}});
     }
     theme.add("icon", py::str(s["iconTheme"]));
     tree.add("placement").add("policy", py::str(s["placement"]));
@@ -301,12 +305,13 @@ void render(const js::Value& s) {
     std::string active = key == "aero" ? "#b8d7ed" : key == "nextstep" ? "#000000" : cs("bg");
     std::string ink = key == "aero" ? "#132c40" : key == "nextstep" ? "#ffffff" : cs("fg");
     if (haveFt) active = ft["titlebar"]["bg"].str().substr(0, 7), ink = ft["titlebar"]["fg_active"].str().substr(0, 7);
-    long long tbh = haveFt ? ft["titlebar"]["height"].integer() : 0;
-    long long btnH = haveFt && tbh > 0 ? std::clamp(tbh - 4, 20LL, 30LL) : 26;
-    long long btnW = btnH + 4;
-    long long pad = haveFt && tbh > 0 ? std::max(1LL, (long long)std::floor((tbh - btnH) / 2.0)) : 3;
+    long long tbh = haveFt ? (long long)std::llround(ft["titlebar"]["height"].integer() * fScale) : 0;
+    long long btnH = haveFt && tbh > 0 ? std::clamp(tbh - 4, (long long)std::llround(20 * fScale), (long long)std::llround(30 * fScale)) : (long long)std::llround(26 * fScale);
+    long long btnW = btnH + (long long)std::llround(4 * fScale);
+    long long pad = haveFt && tbh > 0 ? std::max(1LL, (long long)std::floor((tbh - btnH) / 2.0)) : (long long)std::llround(3 * fScale);
+    long long borderW = haveFt ? std::max(1LL, (long long)std::llround(ft["border.width"].num() * fScale)) : (long long)std::llround((classic ? 4 : 2) * fScale);
     std::vector<std::pair<std::string, std::string>> props = {
-        {"border.width", haveFt ? py::str(ft["border.width"]) : classic ? "4" : "2"},
+        {"border.width", std::to_string(borderW)},
         {"window.titlebar.padding.height", std::to_string(pad)},
         {"window.active.border.color", haveFt ? ft["border.active"].str().substr(0, 7) : cs("line")},
         {"window.inactive.border.color", haveFt ? ft["border.inactive"].str().substr(0, 7) : cs("bg")},

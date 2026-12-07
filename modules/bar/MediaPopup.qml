@@ -12,14 +12,16 @@ PopupWindow {
     required property Item anchorItem
     property bool shown: false
 
-    // Follow the ticker item itself. The old cached X coordinate became stale
-    // whenever TaskStrip or another panel module changed width.
+    // Follow the ticker item itself, and clear the full bar height + card shadow so the popup
+    // never overlaps a bottom taskbar or top bar even when the ticker is shorter than the bar.
+    readonly property int barClearance: Math.max(0, Math.ceil((Config.barHeight - (anchorItem && anchorItem.height > 0 ? anchorItem.height : 30)) / 2))
+        + Theme.shadow + (anchorWindow && anchorWindow.orbOverhang ? anchorWindow.orbOverhang : 0)
     PopupPlacement {
         id: placement
         anchorWindow: root.anchorWindow
-        requestedWidth: 420
+        requestedWidth: Theme.px(420)
         requestedHeight: card.implicitHeight
-        gap: 8
+        gap: 14 + root.barClearance
     }
     anchor.item: anchorItem
     anchor.edges: placement.upwards ? Edges.Top : Edges.Bottom

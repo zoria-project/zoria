@@ -24,10 +24,11 @@ Singleton {
     readonly property string artist: hasPlayer ? (active.trackArtist || "") : ""
     readonly property string label: artist !== "" ? artist + " — " + title : title
 
-    // control helpers: every jump is followed by a position resync
+    // control helpers: every jump is followed by a position resync (resetting any stale seek guard and snapping to 0 on track restart)
+    function resetClock() { guardUntil = 0; baseline = 0; baseWall = Date.now(); pos = 0 }
     function toggle(p) { const t = p || active; if (t) { t.togglePlaying(); resyncSoon() } }
-    function next(p) { const t = p || active; if (t && t.canGoNext) { t.next(); resyncSoon() } }
-    function previous(p) { const t = p || active; if (t && t.canGoPrevious) { t.previous(); resyncSoon() } }
+    function next(p) { const t = p || active; if (t && t.canGoNext) { resetClock(); t.next(); resyncSoon() } }
+    function previous(p) { const t = p || active; if (t && t.canGoPrevious) { resetClock(); t.previous(); resyncSoon() } }
     function seekBy(sec, p) {
         const t = p || active
         if (!t || !t.canSeek) return
@@ -91,6 +92,7 @@ Singleton {
         if (!playing) { pos = baseline; return }
         const r = active.rate > 0 ? active.rate : 1
         const p = baseline + (Date.now() - baseWall) / 1000 * r
+        if (len > 0 && p >= len + 0.4 && Date.now() >= guardUntil) { syncPosition(); return }   // catch Repeat-One wrap back to 0:00
         pos = len > 0 ? Math.min(len, p) : p
     }
     function seekTo(f, p) {
@@ -133,11 +135,18 @@ Singleton {
         ignoreUnknownSignals: true
         function onIsPlayingChanged() { root.resyncSoon() }
         function onPlaybackStateChanged() { root.resyncSoon() }
-        function onTrackTitleChanged() { root.guardUntil = 0; root.resyncSoon() }
+        function onTrackTitleChanged() { root.resetClock(); root.resyncSoon() }
+        function onUniqueIdChanged() { root.resetClock(); root.resyncSoon() }
         function onTrackAlbumChanged() { root.resyncSoon() }
         function onLengthChanged() { root.resyncSoon() }
         function onMetadataChanged() { root.resyncSoon() }
         function onRateChanged() { root.resyncSoon() }
+        function onPostSeeked() { root.guardUntil = 0; root.resyncSoon() }
+        function onPositionChanged() {
+            if (Date.now() < root.guardUntil || !root.active) return
+            const p = Number(root.active.position)
+            if (isFinite(p) && p >= 0) { root.baseline = p; root.baseWall = Date.now(); root.pos = p }
+        }
     }
-    onActiveChanged: { guardUntil = 0; resyncSoon() }
+    onActiveChanged: { resetClock(); resyncSoon() }
 }

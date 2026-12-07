@@ -222,6 +222,47 @@ class Stage2ScalingAndFrames(unittest.TestCase):
             if h > 0:
                 self.assertGreaterEqual(h, 22, k)
 
+    def test_window_frame_scale_is_wired_end_to_end(self):
+        import json
+        import os
+        import subprocess
+        import tempfile
+        cfg = (ROOT / "config/Config.qml").read_text()
+        settings = (ROOT / "services/Settings.qml").read_text()
+        displays = (ROOT / "modules/settings/DisplaySettings.qml").read_text()
+        floating = (ROOT / "modules/panels/FloatingPanel.qml").read_text()
+        aero_tb = (ROOT / "components/AeroTitleBar.qml").read_text()
+        self.assertIn("property int frameScale: 100", cfg)
+        self.assertIn("readonly property real frameScaleFactor:", cfg)
+        self.assertIn('key: "frameScale", type: "int", min: 75, max: 200, step: 5', settings)
+        self.assertIn("noPreset: true", next(ln for ln in settings.splitlines() if 'key: "frameScale"' in ln))
+        self.assertIn('Settings.setConfig("frameScale", v)', displays)
+        self.assertIn("Config.frameScaleFactor", floating)
+        self.assertIn("Config.frameScaleFactor", aero_tb)
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg_dir = Path(tmp) / "revish"
+            cfg_dir.mkdir(parents=True)
+            (cfg_dir / "preset").write_text("porcelain\n")
+            env = {**os.environ, "XDG_CONFIG_HOME": tmp, "REVISH_BASE_CONFIG_HOME": tmp, "REVISH_COMPOSITOR": "wayfire"}
+            r = subprocess.run([str(ROOT / "bin/revish-helper"), "apply", "option", "frameScale", "150"], env=env, capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            wf = (cfg_dir / "wayfire.ini").read_text()
+            deco = (cfg_dir / "deco.conf").read_text()
+            # PORCELAIN base titlebar height 34 * 1.5 = 51; font 10 * 1.5 = 15; button_size 18 * 1.5 = 27
+            self.assertIn("title_height = 51", wf)
+            self.assertIn("font = Inter 15", wf)
+            self.assertIn("button_size = 27", deco)
+
+    def test_media_popup_clears_taskbar_and_media_resets_clock_on_replay(self):
+        popup = (ROOT / "modules/bar/MediaPopup.qml").read_text()
+        self.assertIn("readonly property int barClearance:", popup)
+        self.assertIn("gap: 14 + root.barClearance", popup)
+        media = (ROOT / "services/Media.qml").read_text()
+        self.assertIn("function resetClock()", media)
+        self.assertIn("function onPostSeeked()", media)
+        self.assertIn("function onPositionChanged()", media)
+        self.assertIn("p >= len + 0.4", media)
+
 
 if __name__ == "__main__":
     unittest.main()

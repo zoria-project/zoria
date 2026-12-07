@@ -19,6 +19,7 @@
 #include "look.hpp"
 #include "wayfire.hpp"
 
+#include <cmath>
 #include <cstdio>
 #include <stdexcept>
 #include "../testhooks.hpp"
@@ -119,6 +120,34 @@ static js::Value withOptions(const js::Value& tok, const std::string& compositor
         }
     }
     t.set("switcher", ostr(o, "switcherStyle") == "native" ? "native" : "list");
+    long long fPct = 100;
+    if (o.has("frameScale") && pyInt(o["frameScale"], fPct) && fPct != 100) {
+        double f = std::clamp((double)fPct, 75.0, 200.0) / 100.0;
+        if (t["border.width"].isNum() && t["border.width"].n > 0)
+            t.set("border.width", std::max(1LL, (long long)std::llround(t["border.width"].n * f)));
+        if (t["radius"].isNum() && t["radius"].n > 0)
+            t.set("radius", std::max(1LL, (long long)std::llround(t["radius"].n * f)));
+        if (t["titlebar"].isObj()) {
+            js::Value tb = t["titlebar"];
+            if (tb["height"].isNum() && tb["height"].n > 0)
+                tb.set("height", std::max(16LL, (long long)std::llround(tb["height"].n * f)));
+            if (tb["size"].isNum() && tb["size"].n > 0)
+                tb.set("size", std::max(8LL, (long long)std::llround(tb["size"].n * f)));
+            t.set("titlebar", tb);
+        }
+        if (t["deco"].isObj()) {
+            js::Value dc = t["deco"];
+            if (dc["button_size"].isNum() && dc["button_size"].n > 0)
+                dc.set("button_size", std::max(10LL, (long long)std::llround(dc["button_size"].n * f)));
+            if (dc["button_width"].isNum() && dc["button_width"].n > 0)
+                dc.set("button_width", std::max(12LL, (long long)std::llround(dc["button_width"].n * f)));
+            if (dc["button_gap"].isNum() && dc["button_gap"].n > 0)
+                dc.set("button_gap", std::max(1LL, (long long)std::llround(dc["button_gap"].n * f)));
+            if (dc["button_margin"].isNum() && dc["button_margin"].n > 0)
+                dc.set("button_margin", std::max(1LL, (long long)std::llround(dc["button_margin"].n * f)));
+            t.set("deco", dc);
+        }
+    }
     return t;
 }
 

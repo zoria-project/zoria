@@ -7,9 +7,11 @@ import Quickshell
 Singleton {
     id: root
 
-    // --- global shell UI scale (75..200 %, independent of monitor resolution/scale; presets leave it alone) ---
+    // --- global shell UI scale & window frame scale (75..200 %, independent of monitor resolution; presets leave them alone) ---
     property int uiScale: 100
     readonly property real uiScaleFactor: Math.max(0.75, Math.min(2.0, (uiScale || 100) / 100))
+    property int frameScale: 100
+    readonly property real frameScaleFactor: Math.max(0.75, Math.min(2.0, (frameScale || 100) / 100))
 
     // --- bar (mirrors your floating Plasma panel: top, 46 px) ---
     property int baseBarHeight: 44

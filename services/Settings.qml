@@ -129,6 +129,7 @@ Singleton {
 
         // ------------------------------------------------------------------ look & scaling
         { group: "LOOK", target: "config", key: "uiScale", type: "int", min: 75, max: 200, step: 5, label: "interface scale", noPreset: true },
+        { group: "LOOK", target: "config", key: "frameScale", type: "int", min: 75, max: 200, step: 5, label: "window frame scale", noPreset: true },
         { group: "LOOK", target: "theme", key: "opacityBar", type: "real", min: 0.3, max: 1, step: 0.02, label: "bar opacity" },
         { group: "LOOK", target: "theme", key: "opacityDock", type: "real", min: 0.3, max: 1, step: 0.02, label: "dock opacity" },
         { group: "LOOK", target: "theme", key: "opacityPanel", type: "real", min: 0.3, max: 1, step: 0.02, label: "panel opacity" },
@@ -786,8 +787,12 @@ Singleton {
         if (item.target === "config" && item.key === "appearance" && loaded && !bulk) applyAppearance(v)
         if (item.target === "config" && item.key === "pfRowShow" && Config.barStyle === "oia" && Cell.h > 0)
             Config.baseBarHeight = Math.round(Cell.h / Config.uiScaleFactor) * (v ? 2 : 1)           // the PF row is the bar's upper row
-        if (item.target === "config" && (["switcherStyle"].indexOf(item.key) >= 0 || item.only) && loaded)
-            Quickshell.execDetached([Quickshell.shellPath("bin/revish-helper"), "apply", "option", item.key, String(v)])
+        if (item.target === "config" && (["switcherStyle", "frameScale"].indexOf(item.key) >= 0 || item.only) && loaded) {
+            if (item.key === "frameScale" && Compositor.labwc)
+                Quickshell.execDetached([Quickshell.shellPath("bin/revish-helper"), "labwc", "set", "frameScale", String(v)])
+            else
+                Quickshell.execDetached([Quickshell.shellPath("bin/revish-helper"), "apply", "option", item.key, String(v)])
+        }
         if (item.target === "config" && item.key === "themeToZed" && loaded)
             Quickshell.execDetached([Quickshell.shellPath("bin/revish-helper"), "apply", "option", "themeZed", String(v)])
     }

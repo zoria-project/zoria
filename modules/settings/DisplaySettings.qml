@@ -84,6 +84,29 @@ Column {
                 }
             }
         }
+        SettingAction {
+            separator: true
+            title: "Window frame scale"
+            note: "Scales window title bars, frame buttons and borders independently"
+            SettingSlider {
+                from: 75; to: 200; stepSize: 5; unit: "%"
+                value: Config.frameScale
+                onMoved: v => Settings.setConfig("frameScale", v)
+            }
+        }
+        SettingAction {
+            separator: true
+            title: "Quick frame sizes"
+            Repeater {
+                model: [100, 115, 125, 150, 175, 200]
+                Btn {
+                    required property int modelData
+                    label: modelData + "%"
+                    active: Config.frameScale === modelData
+                    onClicked: Settings.setConfig("frameScale", modelData)
+                }
+            }
+        }
     }
 
     Txt { width: parent.width; text: root.status; visible: text !== ""; wrapMode: Text.WordWrap; color: Theme.amber; font.pixelSize: Theme.fontSmall }

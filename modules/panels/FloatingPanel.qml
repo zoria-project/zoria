@@ -187,7 +187,7 @@ FloatingWindow {
                 Item {
                     visible: !root.aero || root.subtitle !== "" || (root.headerToolsVisible && extra.children.length > 0)
                     Layout.fillWidth: true
-                    implicitHeight: Theme.px(root.modern ? 38 : 32)
+                    implicitHeight: Math.round(Theme.px(root.modern ? 38 : 32) * Config.frameScaleFactor)
 
                     MouseArea {
                         enabled: !root.aero
@@ -231,8 +231,8 @@ FloatingWindow {
                             // header's RowLayout, Btn's own implicitWidth (derived from its
                             // Text, whose own width is bound back to Btn's width) created a
                             // binding-loop warning on every layout pass.
-                            Layout.preferredWidth: Theme.px(32)
-                            Layout.preferredHeight: Theme.px(28)
+                            Layout.preferredWidth: Math.round(Theme.px(32) * Config.frameScaleFactor)
+                            Layout.preferredHeight: Math.round(Theme.px(28) * Config.frameScaleFactor)
                             onClicked: root.closePanel()
                         }
                     }

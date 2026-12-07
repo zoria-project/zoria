@@ -1,16 +1,18 @@
 import QtQuick
 import QtQuick.Layouts
+import qs.config
 
 // AERO owns its window chrome; no other preset uses this component.
 Item {
     id: root
     property string title: ""
     property bool maximized: false
+    readonly property real fs: Config.frameScaleFactor * Theme.uiScale
     signal moveRequested()
     signal minimizeRequested()
     signal maximizeRequested()
     signal closeRequested()
-    implicitHeight: 34
+    implicitHeight: Math.round(34 * fs)
 
     MouseArea {
         anchors.fill: parent
@@ -27,7 +29,7 @@ Item {
         style: Text.Outline
         styleColor: "#bfffffff"
         font.family: "Noto Sans"
-        font.pixelSize: 12
+        font.pixelSize: Math.max(10, Math.round(12 * root.fs))
     }
     Row {
         id: controls
@@ -40,8 +42,8 @@ Item {
                 id: button
                 required property string modelData
                 readonly property bool closeButton: modelData === "close"
-                width: closeButton ? 48 : 34
-                height: 26
+                width: Math.round((closeButton ? 48 : 34) * root.fs)
+                height: Math.round(26 * root.fs)
                 radius: 3
                 border.width: 1
                 border.color: closeButton ? "#80382c" : "#5e819b"
