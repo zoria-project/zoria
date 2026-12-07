@@ -127,7 +127,8 @@ Singleton {
         { group: "PANELS", target: "config", key: "panelsOrder", type: "list", label: "order of the panels", editorOnly: true, noPreset: true },
         { group: "PANELS", target: "config", key: "panelsTray", type: "list", label: "panels kept running when closed", editorOnly: true, noPreset: true },
 
-        // ------------------------------------------------------------------ look
+        // ------------------------------------------------------------------ look & scaling
+        { group: "LOOK", target: "config", key: "uiScale", type: "int", min: 75, max: 200, step: 5, label: "interface scale", noPreset: true },
         { group: "LOOK", target: "theme", key: "opacityBar", type: "real", min: 0.3, max: 1, step: 0.02, label: "bar opacity" },
         { group: "LOOK", target: "theme", key: "opacityDock", type: "real", min: 0.3, max: 1, step: 0.02, label: "dock opacity" },
         { group: "LOOK", target: "theme", key: "opacityPanel", type: "real", min: 0.3, max: 1, step: 0.02, label: "panel opacity" },
@@ -668,6 +669,16 @@ Singleton {
     function itemsOf(group) { return schema.filter(i => i.group === group) }
 
     function object(target) { return target === "theme" ? Theme : Config }
+    // Scaled properties keep their unscaled preset value in `base*` so uiScale multiplies them live without marking preset rows dirty.
+    readonly property var scaledBaseProp: ({
+        "theme.fontSmall": "baseFontSmall", "theme.fontNormal": "baseFontNormal",
+        "theme.fontLarge": "baseFontLarge", "theme.fontClock": "baseFontClock",
+        "theme.gap": "baseGap", "theme.pad": "basePad",
+        "config.barHeight": "baseBarHeight", "config.panelIconSize": "basePanelIconSize", "config.dockIconSize": "baseDockIconSize",
+        "config.launcherWidth": "baseLauncherWidth", "config.launcherHeight": "baseLauncherHeight",
+        "config.launcherWideWidth": "baseLauncherWideWidth", "config.launcherWideHeight": "baseLauncherWideHeight"
+    })
+    function propName(item) { return scaledBaseProp[id(item)] || item.key }
     readonly property bool gloamLoaded: zoeFile.loadedOnce
     property var gloam: ({})      // the app's own config file
     property var kde: ({})           // KDE's own input settings (read through the script)
@@ -715,7 +726,7 @@ Singleton {
         if (item.target === "system") return SystemSettings.values[item.key]
         if (item.target === "gloam") return gloam[item.key]
         if (item.target === "kde") return kde[item.key] !== undefined ? kde[item.key] : ""
-        return object(item.target)[item.key]
+        return object(item.target)[propName(item)]
     }
     function changed(item) { return values.hasOwnProperty(id(item)) }
     readonly property int changedCount: Object.keys(values).length
@@ -758,7 +769,7 @@ Singleton {
             kdeNext()
             return
         }
-        object(item.target)[item.key] = v
+        object(item.target)[propName(item)] = v
         const o = Object.assign({}, values)
         o[id(item)] = item.type === "color" ? String(v) : v
         values = o
@@ -774,7 +785,7 @@ Singleton {
             Quickshell.execDetached([Quickshell.shellPath("bin/revish-helper"), "apply", "source", item.key === "frameFrom" ? "frame" : "toolkit", String(v)])
         if (item.target === "config" && item.key === "appearance" && loaded && !bulk) applyAppearance(v)
         if (item.target === "config" && item.key === "pfRowShow" && Config.barStyle === "oia" && Cell.h > 0)
-            Config.barHeight = Cell.h * (v ? 2 : 1)           // the PF row is the bar's upper row
+            Config.baseBarHeight = Math.round(Cell.h / Config.uiScaleFactor) * (v ? 2 : 1)           // the PF row is the bar's upper row
         if (item.target === "config" && (["switcherStyle"].indexOf(item.key) >= 0 || item.only) && loaded)
             Quickshell.execDetached([Quickshell.shellPath("bin/revish-helper"), "apply", "option", item.key, String(v)])
         if (item.target === "config" && item.key === "themeToZed" && loaded)
@@ -1106,7 +1117,7 @@ Singleton {
     function reset(item) {
         if (item.target === "system" || item.target === "gloam" || item.target === "kde") return   // not ours to reset
         const key = id(item)
-        if (defaults.hasOwnProperty(key)) object(item.target)[item.key] = defaults[key]
+        if (defaults.hasOwnProperty(key)) object(item.target)[propName(item)] = defaults[key]
         const o = Object.assign({}, values)
         delete o[key]
         values = o
@@ -1116,7 +1127,7 @@ Singleton {
         if (!captured) captureDefaults()
         for (const item of schema) {
             if (item.target === "system" || item.target === "gloam" || item.target === "kde" || item.key === "enabledPlugins" || item.noPreset) continue
-            if (defaults.hasOwnProperty(id(item))) object(item.target)[item.key] = defaults[id(item)]
+            if (defaults.hasOwnProperty(id(item))) object(item.target)[propName(item)] = defaults[id(item)]
         }
         // what a preset never touches (noPreset: your picture, the Hyprland layout, Zed) stays in the file too;
         // dropping it here lost it at the reload that follows every preset
@@ -1140,7 +1151,7 @@ Singleton {
         for (const item of schema) {
             if (item.target === "system" || item.target === "gloam" || item.target === "kde") continue
             const key = id(item)
-            if (values.hasOwnProperty(key)) object(item.target)[item.key] = coerce(item, values[key])
+            if (values.hasOwnProperty(key)) object(item.target)[propName(item)] = coerce(item, values[key])
         }
     }
     function save() {

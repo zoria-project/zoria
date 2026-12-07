@@ -258,11 +258,12 @@ struct frame_t
         int t = look.title_height();
         f.left = f.right = f.bottom = b;
         f.top  = b + t;
-        int size = std::max(8, (int)look.num("button_size", t - 6));
-        int bw   = std::max(size, (int)look.num("button_width", size));     // text buttons ([X]) are wider than tall
-        int gap  = (int)look.num("button_gap", 2);
+        int size = std::clamp((int)look.num("button_size", std::max(18, t - 4)), 12, std::max(12, t - 2));
+        int defaultBw = look.str("button_style", "flat") == "flat" ? (int)std::round(size * 1.25) : size;
+        int bw   = std::max(size, (int)look.num("button_width", defaultBw)); // text and flat buttons are wider than tall
+        int gap  = (int)look.num("button_gap", 4);
         int y    = b + (t - size) / 2;
-        int x    = b + (int)look.num("button_margin", 3);
+        int x    = b + (int)look.num("button_margin", 5);
         for (auto& kind : look.buttons("left"))
         {
             f.buttons.push_back({kind, {x, y, bw, size}});
@@ -270,7 +271,7 @@ struct frame_t
         }
 
         int title_x = x + 4;
-        x = width - b - (int)look.num("button_margin", 3) - bw;
+        x = width - b - (int)look.num("button_margin", 5) - bw;
         auto right = look.buttons("right");
         for (auto it = right.rbegin(); it != right.rend(); ++it)
         {
@@ -393,7 +394,7 @@ static void bevel(cairo_t *cr, double x, double y, double w, double h, rgba_t li
 static void glyph(cairo_t *cr, const std::string& kind, double x, double y, double s, rgba_t ink, bool solid)
 {
     set(cr, ink);
-    double m = s * 0.28, lw = std::max(1.0, std::round(s / 10.0));
+    double m = s * 0.23, lw = std::max(1.2, std::round(s / 9.5));
     cairo_set_line_width(cr, lw);
     if (kind == "close")
     {
@@ -547,7 +548,7 @@ static void draw_button(cairo_t *cr, const look_t& look, const button_box_t& b, 
                 look.state_color("button_hover_bg", active, {ink.r, ink.g, ink.b, 0.18});
             set(cr, pressed ? shade(bg, 0.85) : bg);
             double r = std::min(look.num("radius", 0), s / 4);
-            rounded(cr, x, y, s, s, r, r);
+            rounded(cr, x, y, bw, s, r, r);
             cairo_fill(cr);
             if (close && look.raw.count("button_close_fg"))
             {
@@ -555,7 +556,7 @@ static void draw_button(cairo_t *cr, const look_t& look, const button_box_t& b, 
             }
         }
 
-        glyph(cr, b.kind, x, y, s, ink, false);
+        glyph(cr, b.kind, x + (bw - s) / 2.0, y, s, ink, false);
     }
 }
 

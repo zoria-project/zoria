@@ -302,7 +302,9 @@ void render(const js::Value& s) {
     std::string ink = key == "aero" ? "#132c40" : key == "nextstep" ? "#ffffff" : cs("fg");
     if (haveFt) active = ft["titlebar"]["bg"].str().substr(0, 7), ink = ft["titlebar"]["fg_active"].str().substr(0, 7);
     long long tbh = haveFt ? ft["titlebar"]["height"].integer() : 0;
-    long long pad = haveFt ? std::max(0LL, (long long)std::floor((tbh - 18) / 2.0)) : 3;
+    long long btnH = haveFt && tbh > 0 ? std::clamp(tbh - 4, 20LL, 30LL) : 26;
+    long long btnW = btnH + 4;
+    long long pad = haveFt && tbh > 0 ? std::max(1LL, (long long)std::floor((tbh - btnH) / 2.0)) : 3;
     std::vector<std::pair<std::string, std::string>> props = {
         {"border.width", haveFt ? py::str(ft["border.width"]) : classic ? "4" : "2"},
         {"window.titlebar.padding.height", std::to_string(pad)},
@@ -311,7 +313,7 @@ void render(const js::Value& s) {
         {"window.active.title.bg.color", active}, {"window.inactive.title.bg.color", haveFt ? ft["titlebar"]["bg"].str().substr(0, 7) : cs("bg")},
         {"window.active.label.text.color", ink}, {"window.inactive.label.text.color", cs("fgDim")},
         {"window.active.button.unpressed.image.color", ink}, {"window.inactive.button.unpressed.image.color", cs("fgDim")},
-        {"window.button.width", "25"}, {"window.button.height", "24"}, {"window.label.text.justify", "left"},
+        {"window.button.width", std::to_string(btnW)}, {"window.button.height", std::to_string(btnH)}, {"window.button.spacing", "4"}, {"window.label.text.justify", "left"},
         {"window.active.shadow.size", classic ? "0" : "18"}, {"window.inactive.shadow.size", classic ? "0" : "10"},
         {"menu.items.bg.color", cs("bg")}, {"menu.items.text.color", cs("fg")}, {"menu.items.active.bg.color", cs("accent")},
         {"osd.bg.color", cs("bg")}, {"osd.label.text.color", cs("fg")}};

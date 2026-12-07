@@ -7,8 +7,9 @@
 //   revish-helper kwin-desktops N
 //       KWin's live desktop count (not only kwinrc), through its D-Bus interface
 //   revish-helper displays read | apply JSON | confirm TOKEN | revert TOKEN | watch TOKEN | restore-session
-//       the displays (kscreen-doctor under KDE, wlr-randr on labwc) with a timed way back: a change is undone after
-//       20 s unless kept; on labwc the kept layout is restored at the next session start
+//       the displays (hyprctl on Hyprland, wlr-randr on Wayfire and labwc, kscreen-doctor under KDE) with a timed way
+//       back: a change is undone after 20 s unless kept; kept layouts are restored at the next session start
+#include "adapters/hyprland.hpp"
 #include "common.hpp"
 #include "parts.hpp"
 
@@ -22,6 +23,7 @@
 #include <map>
 #include <random>
 #include <regex>
+#include <set>
 #include <stdexcept>
 
 using namespace helper;
@@ -159,17 +161,89 @@ namespace displays {
 
 static const std::map<long long, std::string> ROTATIONS = {{1, "none"}, {2, "left"}, {4, "inverted"}, {8, "right"}, {16, "flipped"},
                                                            {32, "flipped90"}, {64, "flipped180"}, {128, "flipped270"}};
-static bool labwc() { return env("REVISH_COMPOSITOR") == "labwc"; }
+static bool hyprlandMode() {
+    std::string c = env("REVISH_COMPOSITOR");
+    return c == "hyprland" || (c.empty() && !env("HYPRLAND_INSTANCE_SIGNATURE").empty());
+}
+static bool wlrMode() {
+    std::string c = env("REVISH_COMPOSITOR");
+    return c == "labwc" || c == "wayfire" || (c.empty() && !env("WAYFIRE_SOCKET").empty());
+}
+static bool nativeSession() { return hyprlandMode() || wlrMode(); }
 static std::string stateDir() { return stateHome() + "/revish"; }
 
 static std::string execute(const std::vector<std::string>& cmd) {
     int st = 0;
     std::string out = run(cmd, 15000, &st);
-    if (st != 0) throw std::runtime_error(cmd[0] == "wlr-randr" ? "Output configuration failed" : "Display configuration failed");
+    if (st != 0) {
+        if (cmd[0] == "wlr-randr" && access("/usr/bin/wlr-randr", X_OK) != 0)
+            throw std::runtime_error("wlr-randr is not installed (sudo pacman -S --needed wlr-randr)");
+        throw std::runtime_error(cmd[0] == "wlr-randr" ? "Output configuration failed" : "Display configuration failed");
+    }
     return out;
 }
 
-// wlr-randr's outputs in kscreen-doctor's model (labwc)
+// Hyprland's monitors (`hyprctl monitors all -j`) in the shared display model
+static js::Value hyprOutputs() {
+    js::Value list = js::parse(execute({"hyprctl", "monitors", "all", "-j"}));
+    js::Value out = js::Value::array();
+    long long idx = 0;
+    for (auto& o : list.a) {
+        js::Value modes = js::Value::array();
+        long long curW = o["width"].integer(0), curH = o["height"].integer(0);
+        double curHz = o["refreshRate"].num();
+        std::string selected;
+        double bestDiff = 1e9;
+        std::set<std::string> seenModes;
+        for (auto& raw : o["availableModes"].a) {
+            std::string ms = trim(raw.str());
+            int mw = 0, mh = 0;
+            double mhz = 0;
+            if (sscanf(ms.c_str(), "%dx%d@%lf", &mw, &mh, &mhz) >= 2) {
+                char idBuf[64];
+                if (mhz > 0) snprintf(idBuf, sizeof idBuf, "%dx%d@%.2fHz", mw, mh, mhz);
+                else snprintf(idBuf, sizeof idBuf, "%dx%d", mw, mh);
+                std::string id = idBuf;
+                if (!seenModes.insert(id).second) continue;
+                js::Value mode = js::Value::object();
+                modes.push(mode.set("id", id).set("name", id)
+                               .set("size", js::Value::object().set("width", (long long)mw).set("height", (long long)mh))
+                               .set("refreshRate", mhz));
+                if (mw == curW && mh == curH) {
+                    double diff = std::abs(mhz - curHz);
+                    if (diff < bestDiff) { bestDiff = diff; selected = id; }
+                }
+            }
+        }
+        if ((selected.empty() || bestDiff > 1.0) && curW > 0 && curH > 0) {
+            char idBuf[64];
+            if (curHz > 0) snprintf(idBuf, sizeof idBuf, "%lldx%lld@%.2fHz", curW, curH, curHz);
+            else snprintf(idBuf, sizeof idBuf, "%lldx%lld", curW, curH);
+            std::string curId = idBuf;
+            if (seenModes.insert(curId).second) {
+                js::Value mode = js::Value::object();
+                modes.a.insert(modes.a.begin(),
+                               mode.set("id", curId).set("name", curId)
+                                   .set("size", js::Value::object().set("width", curW).set("height", curH))
+                                   .set("refreshRate", curHz));
+            }
+            selected = curId;
+        }
+        long long tr = std::clamp(o["transform"].integer(0), 0LL, 7LL);
+        long long oid = o.has("id") && o["id"].integer(-1) >= 0 ? o["id"].integer(0) + 1 : ++idx;
+        if (oid <= idx) oid = ++idx;
+        else idx = oid;
+        js::Value v = js::Value::object();
+        out.push(v.set("id", oid).set("name", o["name"]).set("enabled", !o["disabled"].truthy()).set("connected", true).set("modes", modes)
+                  .set("currentModeId", !selected.empty() ? selected : modes.a.empty() ? "" : modes[0]["id"].s)
+                  .set("scale", o.has("scale") ? o["scale"] : js::Value(1))
+                  .set("pos", js::Value::object().set("x", o["x"].integer(0)).set("y", o["y"].integer(0)))
+                  .set("rotation", 1LL << tr));
+    }
+    return out;
+}
+
+// wlr-randr's outputs in kscreen-doctor's model (Wayfire and labwc)
 static js::Value wlrOutputs() {
     static const std::map<std::string, long long> TRANSFORMS = {{"normal", 1}, {"90", 2}, {"180", 4}, {"270", 8}, {"flipped", 16},
                                                                 {"flipped-90", 32}, {"flipped-180", 64}, {"flipped-270", 128}};
@@ -199,15 +273,66 @@ static js::Value wlrOutputs() {
 }
 
 static js::Value outputs() {
-    js::Value all = labwc() ? wlrOutputs() : js::parse(execute({"kscreen-doctor", "-j"}))["outputs"];
+    js::Value all = hyprlandMode() ? hyprOutputs() : wlrMode() ? wlrOutputs() : js::parse(execute({"kscreen-doctor", "-j"}))["outputs"];
     js::Value out = js::Value::array();
     for (auto& o : all.a) if (o["connected"].truthy()) out.push(o);
     return out;
 }
 
-// kscreen-doctor's arguments (output.<id>.mode.<m> ...), or on labwc the same requests as wlr-randr options
+static void hyprApply(const std::vector<std::string>& args) {
+    static const std::map<std::string, int> ROT = {{"none", 0}, {"left", 1}, {"inverted", 2}, {"right", 3}, {"flipped", 4},
+                                                   {"flipped90", 5}, {"flipped180", 6}, {"flipped270", 7}};
+    js::Value current = hyprOutputs();
+    std::map<std::string, std::string> names;
+    for (auto& o : current.a) names[std::to_string(o["id"].integer())] = o["name"].str();
+    struct Spec { bool enabled = true; std::string mode = "preferred", pos = "auto", scale = "1"; int transform = 0; };
+    std::vector<std::string> order;
+    std::map<std::string, Spec> specs;
+    for (auto& a : args) {
+        auto p1 = a.find('.'), p2 = a.find('.', p1 + 1);
+        std::string id = a.substr(p1 + 1, p2 - p1 - 1), command = a.substr(p2 + 1);
+        if (!names.count(id)) throw std::runtime_error("Display disappeared");
+        if (!specs.count(id)) order.push_back(id);
+        Spec& s = specs[id];
+        if (command == "enable") s.enabled = true;
+        else if (command == "disable") s.enabled = false;
+        else {
+            auto dot = command.find('.');
+            std::string key = command.substr(0, dot), value = command.substr(dot + 1);
+            if (key == "rotation") s.transform = ROT.at(value);
+            else if (key == "position") { for (auto& c : value) if (c == ',') c = 'x'; s.pos = value; }
+            else if (key == "scale") s.scale = value;
+            else if (key == "mode") {
+                if (value.size() > 2 && value.substr(value.size() - 2) == "Hz") value.resize(value.size() - 2);
+                s.mode = value;
+            } else throw std::runtime_error("Unsupported output request");
+        }
+    }
+    bool lua = hyprland::luaOnly();
+    for (auto& id : order) {
+        const std::string& name = names[id];
+        const Spec& s = specs[id];
+        if (!s.enabled) {
+            if (lua) execute({"hyprctl", "eval", "hl.monitor({ output = \"" + name + "\", disabled = true })"});
+            else execute({"hyprctl", "keyword", "monitor", name + ",disable"});
+        } else {
+            if (lua) {
+                std::string expr = "hl.monitor({ output = \"" + name + "\", mode = \"" + s.mode + "\", position = \"" + s.pos +
+                                   "\", scale = " + s.scale + (s.transform > 0 ? ", transform = " + std::to_string(s.transform) : "") + " })";
+                execute({"hyprctl", "eval", expr});
+            } else {
+                std::string spec = name + "," + s.mode + "," + s.pos + "," + s.scale +
+                                   (s.transform > 0 ? ",transform," + std::to_string(s.transform) : "");
+                execute({"hyprctl", "keyword", "monitor", spec});
+            }
+        }
+    }
+}
+
+// kscreen-doctor's arguments (output.<id>.mode.<m> ...), or on Hyprland/Wayfire/labwc their native equivalents
 static void apply(const std::vector<std::string>& args) {
-    if (!labwc()) { std::vector<std::string> cmd = {"kscreen-doctor"}; cmd.insert(cmd.end(), args.begin(), args.end()); execute(cmd); return; }
+    if (hyprlandMode()) { hyprApply(args); return; }
+    if (!wlrMode()) { std::vector<std::string> cmd = {"kscreen-doctor"}; cmd.insert(cmd.end(), args.begin(), args.end()); execute(cmd); return; }
     static const std::map<std::string, std::string> ROT = {{"none", "normal"}, {"left", "90"}, {"inverted", "180"}, {"right", "270"}, {"flipped", "flipped"},
                                                            {"flipped90", "flipped-90"}, {"flipped180", "flipped-180"}, {"flipped270", "flipped-270"}};
     js::Value current = wlrOutputs();
@@ -295,7 +420,7 @@ static js::Value transaction(const std::string& action, const js::Value& value) 
     if (action == "confirm" || action == "revert") {
         if (saved.isNull() || saved["token"].str() != value.str()) throw std::runtime_error("Display confirmation has expired");
         if (action == "revert") { std::vector<std::string> args; for (auto& a : saved["restore"].a) args.push_back(a.str()); apply(args); }
-        if (action == "confirm" && labwc()) {
+        if (action == "confirm" && nativeSession()) {
             js::Value layout = js::Value::array();
             for (auto& o : outputs().a) layout.push(normalize(o));
             writeFileAtomic(dir + "/display-layout.json", js::dump(layout));
@@ -329,7 +454,20 @@ int main(const std::vector<std::string>& args) {
         const std::string& action = args[0];
         if (action == "restore-session") {
             std::string saved = stateDir() + "/display-layout.json";
-            if (exists(saved)) apply(arguments(js::parse(readFile(saved)), outputs()));
+            if (exists(saved)) {
+                js::Value savedList = js::parse(readFile(saved));
+                js::Value cur = outputs();
+                std::map<std::string, js::Value> byName;
+                for (auto& s : savedList.a) if (s.isObj() && s["name"].truthy()) byName[s["name"].str()] = s;
+                js::Value merged = js::Value::array();
+                bool matchedAny = false;
+                for (auto& o : cur.a) {
+                    auto it = byName.find(o["name"].str());
+                    if (it != byName.end()) { merged.push(it->second); matchedAny = true; }
+                    else merged.push(normalize(o));
+                }
+                if (matchedAny) apply(arguments(merged, cur));
+            }
             return 0;
         }
         if (action == "watch") {

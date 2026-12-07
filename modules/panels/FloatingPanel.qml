@@ -42,13 +42,13 @@ FloatingWindow {
     title: panelTitle + "\u200b"
     screen: Ui.targetScreen || Quickshell.screens[0]
     color: "transparent"
-    minimumSize: Qt.size(minWidth, minHeight)
+    minimumSize: Qt.size(Math.min(safeWidth, Theme.px(minWidth)), Math.min(safeHeight, Theme.px(minHeight)))
     readonly property bool normalWindow: !maximized && !fullscreen
     readonly property int barReserve: Config.barHeight + Theme.shadow + Config.barMargin * 2
-    readonly property int safeWidth: screen ? screen.width : defaultWidth
-    readonly property int safeHeight: screen ? Math.max(minHeight, screen.height - barReserve) : defaultHeight
-    implicitWidth: Math.min(safeWidth, Panels.geom[key] ? Panels.geom[key].w : defaultWidth)
-    implicitHeight: Math.min(safeHeight, Panels.geom[key] ? Panels.geom[key].h : defaultHeight)
+    readonly property int safeWidth: screen ? screen.width : Theme.px(defaultWidth)
+    readonly property int safeHeight: screen ? Math.max(Theme.px(minHeight), screen.height - barReserve) : Theme.px(defaultHeight)
+    implicitWidth: Math.min(safeWidth, Panels.geom[key] ? Panels.geom[key].w : Theme.px(defaultWidth))
+    implicitHeight: Math.min(safeHeight, Panels.geom[key] ? Panels.geom[key].h : Theme.px(defaultHeight))
     onMaximizedChanged: { saveTimer.stop(); restoreTimer.stop(); moveCapture.stop() }
     onFullscreenChanged: { saveTimer.stop(); restoreTimer.stop(); moveCapture.stop() }
     visible: Panels.loaded && Panels.isOpen(key) && !Ui.authPending && !Debug.off("panels")
@@ -187,7 +187,7 @@ FloatingWindow {
                 Item {
                     visible: !root.aero || root.subtitle !== "" || (root.headerToolsVisible && extra.children.length > 0)
                     Layout.fillWidth: true
-                    implicitHeight: root.modern ? 34 : 26
+                    implicitHeight: Theme.px(root.modern ? 38 : 32)
 
                     MouseArea {
                         enabled: !root.aero
@@ -225,14 +225,14 @@ FloatingWindow {
                             label: "✕"
                             flat: true
                             danger: true
-                            fontSize: Theme.fontSmall
-                            labelPadding: 5
+                            fontSize: Theme.fontNormal
+                            labelPadding: 6
                             // Fixed size instead of relying on implicit sizing: inside this
                             // header's RowLayout, Btn's own implicitWidth (derived from its
                             // Text, whose own width is bound back to Btn's width) created a
                             // binding-loop warning on every layout pass.
-                            Layout.preferredWidth: 24
-                            Layout.preferredHeight: 22
+                            Layout.preferredWidth: Theme.px(32)
+                            Layout.preferredHeight: Theme.px(28)
                             onClicked: root.closePanel()
                         }
                     }

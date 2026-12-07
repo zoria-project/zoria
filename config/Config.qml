@@ -7,14 +7,20 @@ import Quickshell
 Singleton {
     id: root
 
+    // --- global shell UI scale (75..200 %, independent of monitor resolution/scale; presets leave it alone) ---
+    property int uiScale: 100
+    readonly property real uiScaleFactor: Math.max(0.75, Math.min(2.0, (uiScale || 100) / 100))
+
     // --- bar (mirrors your floating Plasma panel: top, 46 px) ---
-    property int barHeight: 44
+    property int baseBarHeight: 44
+    readonly property int barHeight: Math.max(20, Math.round(baseBarHeight * uiScaleFactor))
     property int barMargin: 8
     property string barPosition: "top"        // "top" | "bottom" (dropdowns follow)
     // panel+dock = panel plus a separate dock; panel = one integrated task panel;
     // bar = panel without the application strip. Position is a separate setting.
     property string desktopLayout: "panel+dock"
-    property int panelIconSize: 28
+    property int basePanelIconSize: 28
+    readonly property int panelIconSize: Math.max(14, Math.round(basePanelIconSize * uiScaleFactor))
     property bool panelTaskLabels: false
     property bool barAppName: false            // the focused app's name in semibold after the launcher button (PORCELAIN)
     property bool barMenus: false              // text menus at the left of the bar: [-] File Options Window Help (WINDOWS 3.1)
@@ -65,10 +71,14 @@ Singleton {
     property string clockDateFormat: ""       // "ddd dd MMM" etc., empty = time only
 
     // --- launcher ---
-    property int launcherWidth: 680
-    property int launcherHeight: 520
-    property int launcherWideWidth: 860       // command palette / job output
-    property int launcherWideHeight: 600
+    property int baseLauncherWidth: 680
+    property int baseLauncherHeight: 520
+    property int baseLauncherWideWidth: 860       // command palette / job output
+    property int baseLauncherWideHeight: 600
+    readonly property int launcherWidth: Math.round(baseLauncherWidth * uiScaleFactor)
+    readonly property int launcherHeight: Math.round(baseLauncherHeight * uiScaleFactor)
+    readonly property int launcherWideWidth: Math.round(baseLauncherWideWidth * uiScaleFactor)
+    readonly property int launcherWideHeight: Math.round(baseLauncherWideHeight * uiScaleFactor)
     property int launcherResults: 200         // how many rows RUN keeps after ranking
     // "palette" = central RUN window, "compact" = edge-attached list,
     // "plasma" = Kickoff-style popup, "plasma-fullscreen" = Application Dashboard,
@@ -90,7 +100,8 @@ Singleton {
     property bool dockPerDesktop: true   // running apps of the current virtual desktop only
     property bool dockPinsPerWorkspace: false   // with dockPerDesktop: each workspace its own pinned apps (services/Pins.qml)
     property var dockWorkspacePins: ({})        // workspace number -> pinned desktop ids; a missing one uses dockPins
-    property int dockIconSize: 40
+    property int baseDockIconSize: 40
+    readonly property int dockIconSize: Math.max(20, Math.round(baseDockIconSize * uiScaleFactor))
     property real dockHoverScale: 1.10     // hovered icon size multiplier
     property int dockBounce: 3             // hover bounce height in px
     // Plasma panel visibility modes:

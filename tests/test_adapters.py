@@ -450,7 +450,7 @@ class AeroNativeTests(unittest.TestCase):
         self.assertIn("bar_blur = true", h)
         self.assertIn("borders-plus-plus", h)
         self.assertIn("hyprctl setcursor revish-sky-glass 24", h)
-        self.assertIn("hyprbars-button = rgba(c9473eff), 18", h)   # wide red close
+        self.assertIn("hyprbars-button = rgba(c9473eff), 24", h)   # wide red close
 
     def test_wayfire_stock_uses_title_tint_and_cursor(self):
         w, log = wayfire.render(tokens("aero"), [], ROOT)

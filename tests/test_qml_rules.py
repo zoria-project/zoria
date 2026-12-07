@@ -191,5 +191,37 @@ class Stage1Regressions(unittest.TestCase):
         self.assertIn("cp -a shell.qml app.qml ", pkg)
 
 
+class Stage2ScalingAndFrames(unittest.TestCase):
+    """Bigger window buttons across presets and compositors, plus global shell UI scaling."""
+
+    def test_global_ui_scale_is_registered_as_no_preset_and_wired_through_base_props(self):
+        cfg = (ROOT / "config/Config.qml").read_text()
+        theme = (ROOT / "config/Theme.qml").read_text()
+        settings = (ROOT / "services/Settings.qml").read_text()
+        displays = (ROOT / "modules/settings/DisplaySettings.qml").read_text()
+        self.assertIn("property int uiScale: 100", cfg)
+        self.assertIn("readonly property int barHeight:", cfg)
+        self.assertIn("readonly property int dockIconSize:", cfg)
+        self.assertIn("readonly property int fontNormal:", theme)
+        self.assertIn('key: "uiScale", type: "int", min: 75, max: 200, step: 5', settings)
+        self.assertIn("noPreset: true", next(ln for ln in settings.splitlines() if 'key: "uiScale"' in ln))
+        self.assertIn("readonly property var scaledBaseProp:", settings)
+        self.assertIn('Settings.setConfig("uiScale", v)', displays)
+        self.assertIn("stepSize: 5", displays)
+
+    def test_window_frame_buttons_are_ergonomically_sized_across_families(self):
+        import json
+        frames = json.loads((ROOT / "assets/frames.json").read_text())
+        deco = frames["deco"]
+        for k in ("porcelain", "lichen", "raku"):
+            self.assertGreaterEqual(deco[k]["button_size"], 16, k)
+        for k in ("nextstep", "oxide", "brass", "attache", "bento", "memo", "aero", "starglass", "lagoon", "blackout"):
+            self.assertGreaterEqual(deco[k]["button_size"], 18, k)
+        for k, v in frames["presets"].items():
+            h = v.get("titlebar", {}).get("height", 28)
+            if h > 0:
+                self.assertGreaterEqual(h, 22, k)
+
+
 if __name__ == "__main__":
     unittest.main()

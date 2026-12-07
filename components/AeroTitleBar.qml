@@ -10,7 +10,7 @@ Item {
     signal minimizeRequested()
     signal maximizeRequested()
     signal closeRequested()
-    implicitHeight: 30
+    implicitHeight: 34
 
     MouseArea {
         anchors.fill: parent
@@ -40,8 +40,8 @@ Item {
                 id: button
                 required property string modelData
                 readonly property bool closeButton: modelData === "close"
-                width: closeButton ? 44 : 28
-                height: 22
+                width: closeButton ? 48 : 34
+                height: 26
                 radius: 3
                 border.width: 1
                 border.color: closeButton ? "#80382c" : "#5e819b"
@@ -66,7 +66,7 @@ Item {
                     anchors.centerIn: parent
                     text: button.closeButton ? "×" : button.modelData === "minimize" ? "−" : root.maximized ? "❐" : "□"
                     color: button.closeButton ? "white" : "#16364b"
-                    font.pixelSize: button.closeButton ? 19 : 16
+                    font.pixelSize: button.closeButton ? 21 : 18
                     font.bold: true
                 }
                 Rectangle {

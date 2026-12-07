@@ -31,7 +31,7 @@ var pages = {
     "MY CHANGES": { title: "My changes", icon: 0xF02DA, about: "Everything you set that differs from the preset" },
     "LOOK": { title: "Look", icon: 0xF027C, about: "How shell surfaces are built: style, transparency, shape, shadow and motion",
         sections: [
-            { title: "Style", keys: ["surfaceStyle", "iconStyle", "iconTheme", "shellIconTheme", "meterStyle"] },
+            { title: "Style", keys: ["uiScale", "surfaceStyle", "iconStyle", "iconTheme", "shellIconTheme", "meterStyle"] },
             { title: "Transparency", keys: ["opacityBar", "opacityDock", "opacityPanel", "opacityOverlay", "scrim"] },
             { title: "Shape", keys: ["radius", "border", "gap", "pad"] },
             { title: "Shadow", keys: ["shadow", "shadowBlur", "shadowDy", "shadowColor"] },
@@ -208,6 +208,7 @@ var notes = {
     workspaceNames: "Separated by commas",
     rootMenu: "What a click on the empty desktop opens",
     reducedMotion: "Fewer and shorter animations everywhere",
+    uiScale: "Scales the bar, dock, launcher, panels and text independently of screen resolution",
     adminEmbeddedTerminal: "Run admin commands in the shell instead of an external terminal",
     metaKey: "What a press of the Meta key on its own opens",
     switchKey: "The keys that cycle keyboard layouts",

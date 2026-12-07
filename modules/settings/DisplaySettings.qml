@@ -59,6 +59,33 @@ Column {
         }
     }
 
+    Txt { leftPadding: 2; text: "Shell interface scale"; color: Theme.fgDim; font.pixelSize: Theme.fontSmall; font.bold: true }
+    SettingCard {
+        width: parent.width
+        SettingAction {
+            title: "Interface scale"
+            note: "Scales the bar, dock, launcher, panels and text independently of display resolution"
+            SettingSlider {
+                from: 75; to: 200; stepSize: 5; unit: "%"
+                value: Config.uiScale
+                onMoved: v => Settings.setConfig("uiScale", v)
+            }
+        }
+        SettingAction {
+            separator: true
+            title: "Quick sizes"
+            Repeater {
+                model: [100, 115, 125, 150, 175, 200]
+                Btn {
+                    required property int modelData
+                    label: modelData + "%"
+                    active: Config.uiScale === modelData
+                    onClicked: Settings.setConfig("uiScale", modelData)
+                }
+            }
+        }
+    }
+
     Txt { width: parent.width; text: root.status; visible: text !== ""; wrapMode: Text.WordWrap; color: Theme.amber; font.pixelSize: Theme.fontSmall }
 
     Repeater {
@@ -109,9 +136,22 @@ Column {
                     separator: true
                     title: "Scale"
                     SettingSlider {
-                        from: 50; to: 400; stepSize: 25; unit: "%"
+                        from: 50; to: 400; stepSize: 5; unit: "%"
                         value: Math.round((output.d.scale || 1) * 100)
                         onMoved: v => root.edit(output.index, "scale", v / 100)
+                    }
+                }
+                SettingAction {
+                    separator: true
+                    title: "Common display scales"
+                    Repeater {
+                        model: [100, 125, 150, 175, 200]
+                        Btn {
+                            required property int modelData
+                            label: modelData + "%"
+                            active: Math.round((output.d.scale || 1) * 100) === modelData
+                            onClicked: root.edit(output.index, "scale", modelData / 100)
+                        }
                     }
                 }
                 SettingAction {
@@ -175,6 +215,7 @@ Column {
         id: process
         stdout: StdioCollector {
             onStreamFinished: {
+                if (!text.trim()) return
                 try {
                     const data = JSON.parse(text)
                     root.outputs = data.outputs

@@ -468,5 +468,61 @@ class Wiring(unittest.TestCase):
         self.assertIn("readonly property var columnOrder: [0, 5, 1, 2, 4, 3]", s)
 
 
+class DisplaysNative(unittest.TestCase):
+    """Displays backend on Wayfire (wlr-randr) and Hyprland (hyprctl), plus partial restore after unplugging a monitor."""
+
+    def test_wayfire_uses_wlr_randr_and_partial_restore_survives_unplug(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            t = Path(tmp)
+            bin_dir = t / "bin"
+            bin_dir.mkdir()
+            log = t / "wlr.log"
+            state_json = t / "outputs.json"
+            state_json.write_text(json.dumps([
+                {"name": "eDP-1", "enabled": True, "scale": 1.25, "transform": "normal", "position": {"x": 0, "y": 0},
+                 "modes": [{"width": 1920, "height": 1200, "refresh": 60000, "current": True}]},
+                {"name": "HDMI-A-1", "enabled": True, "scale": 1.0, "transform": "normal", "position": {"x": 1536, "y": 0},
+                 "modes": [{"width": 2560, "height": 1440, "refresh": 60000, "current": True}]},
+            ]))
+            fake = bin_dir / "wlr-randr"
+            fake.write_text(f"#!/bin/sh\nif [ \"$1\" = \"--json\" ]; then cat '{state_json}'; exit 0; fi\necho \"$*\" >> '{log}'\n")
+            fake.chmod(0o755)
+            env = {"REVISH_COMPOSITOR": "wayfire", "XDG_STATE_HOME": str(t / "state"), "PATH": f"{bin_dir}:{os.environ['PATH']}"}
+            read_out = jhelper("displays", "read", env=env)
+            self.assertEqual([o["name"] for o in read_out["outputs"]], ["eDP-1", "HDMI-A-1"])
+            # Save layout directly and simulate booting with HDMI-A-1 unplugged
+            saved = t / "state/revish/display-layout.json"
+            saved.parent.mkdir(parents=True, exist_ok=True)
+            saved.write_text(json.dumps([
+                {"name": "eDP-1", "enabled": True, "mode": "1920x1200@60Hz", "scale": 1.5, "x": 0, "y": 0, "rotation": "none"},
+                {"name": "HDMI-A-1", "enabled": True, "mode": "2560x1440@60Hz", "scale": 1.0, "x": 1536, "y": 0, "rotation": "none"},
+            ]))
+            state_json.write_text(json.dumps([
+                {"name": "eDP-1", "enabled": True, "scale": 1.0, "transform": "normal", "position": {"x": 0, "y": 0},
+                 "modes": [{"width": 1920, "height": 1200, "refresh": 60000, "current": True}]},
+            ]))
+            helper("displays", "restore-session", env=env)
+            self.assertIn("--output eDP-1 --on --mode 1920x1200@60Hz --scale 1.5 --pos 0,0 --transform normal", log.read_text())
+
+    def test_hyprland_reads_monitors_json(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            t = Path(tmp)
+            bin_dir = t / "bin"
+            bin_dir.mkdir()
+            mons = json.dumps([{
+                "id": 0, "name": "eDP-1", "disabled": False, "width": 2880, "height": 1800, "refreshRate": 120.0,
+                "x": 0, "y": 0, "scale": 1.5, "transform": 0,
+                "availableModes": ["2880x1800@120.00Hz", "1920x1200@60.00Hz"]
+            }])
+            fake = bin_dir / "hyprctl"
+            fake.write_text(f"#!/bin/sh\nif [ \"$1\" = \"monitors\" ]; then printf '%s\\n' '{mons}'; exit 0; fi\nexit 0\n")
+            fake.chmod(0o755)
+            env = {"REVISH_COMPOSITOR": "hyprland", "XDG_STATE_HOME": str(t / "state"), "PATH": f"{bin_dir}:{os.environ['PATH']}"}
+            read_out = jhelper("displays", "read", env=env)
+            self.assertEqual(len(read_out["outputs"]), 1)
+            o = read_out["outputs"][0]
+            self.assertEqual((o["name"], o["currentModeId"], o["scale"], o["rotation"]), ("eDP-1", "2880x1800@120.00Hz", 1.5, 1))
+
+
 if __name__ == "__main__":
     unittest.main()

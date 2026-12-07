@@ -47,19 +47,27 @@ Singleton {
     property color panel: bg             // the bar and dock; the menu / status row: grey in MS-DOS, black in IBM 3270
     property color panelInk: fg
 
-    // --- typography (fonts you already use in KDE) ---
+    // --- typography (fonts you already use in KDE; scaled by Config.uiScaleFactor) ---
+    readonly property real uiScale: Config.uiScaleFactor
+    function px(n) { return Math.round(n * uiScale) }
     property string font: "Iosevka Nerd Font"
     property string fontDisplay: "Less Perfect DOS VGA"
     property string terminalFont: "Iosevka Nerd Font Mono"
-    property int fontSmall: 12
-    property int fontNormal: 14
-    property int fontLarge: 16
-    property int fontClock: 24
+    property int baseFontSmall: 12
+    property int baseFontNormal: 14
+    property int baseFontLarge: 16
+    property int baseFontClock: 24
+    readonly property int fontSmall: Math.max(8, px(baseFontSmall))
+    readonly property int fontNormal: Math.max(9, px(baseFontNormal))
+    readonly property int fontLarge: Math.max(10, px(baseFontLarge))
+    readonly property int fontClock: Math.max(12, px(baseFontClock))
 
     // --- geometry ---
     property int border: 1
-    property int gap: 8
-    property int pad: 10
+    property int baseGap: 8
+    property int basePad: 10
+    readonly property int gap: Math.max(0, px(baseGap))
+    readonly property int pad: Math.max(2, px(basePad))
     property int bracket: 6
     property int anim: 120
     property int radius: 0              // corner rounding of every box and button

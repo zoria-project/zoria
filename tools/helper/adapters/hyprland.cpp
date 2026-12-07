@@ -87,8 +87,8 @@ static std::vector<TitleButton> titleButtons(const js::Value& t) {
     for (auto it = names.rbegin(); it != names.rend(); ++it) {
         auto g = GLYPHS.find(*it);
         if (g == GLYPHS.end()) continue;
-        if (bc.truthy()) out.push_back({*it, *it == "close" ? bc["close_bg"].str() : bc["bg"].str(), *it == "close" ? 18 : 10, "", tb["fg"].str()});
-        else out.push_back({*it, tb["bg"].str(), int(std::max(12LL, std::min(18LL, tb["height"].integer() - 12))), g->second, tb["fg"].str()});
+        if (bc.truthy()) out.push_back({*it, *it == "close" ? bc["close_bg"].str() : bc["bg"].str(), *it == "close" ? 24 : 18, "", tb["fg"].str()});
+        else out.push_back({*it, tb["bg"].str(), int(std::max(18LL, std::min(26LL, tb["height"].integer() - 5))), g->second, tb["fg"].str()});
     }
     return out;
 }

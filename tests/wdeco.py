@@ -154,9 +154,11 @@ def main():
                 s.shot(out)
                 check(out.is_file() and out.stat().st_size > 3000, f"{preset}: picture {out.name}")
                 if preset == "PROGMAN":
-                    # [icon] at the left, [minimize][maximize] at the right: 20 px boxes in a 20 px bar, no margin
+                    # [icon] at the left, [minimize][maximize] at the right: full-height boxes in the title bar, no margin
+                    bsize = int(conf.get("button_size", conf["title_height"]))
+                    th = int(conf["title_height"])
                     g = two["geometry"]
-                    right, mid = lambda g, n: g["x"] + g["width"] - border - 20 * n + 10, lambda g: g["y"] + border + 10
+                    right, mid = lambda g, n: g["x"] + g["width"] - border - bsize * n + bsize // 2, lambda g: g["y"] + border + th // 2
                     s.click(right(g, 1), mid(g))
                     v = s.until("two", lambda v: v and v["geometry"]["width"] >= 1270)
                     check(v["geometry"]["width"] >= 1270, f"maximise fills the output ({v['geometry']})")
@@ -179,7 +181,7 @@ def main():
                     v = s.until("two", lambda v: v is None or v.get("minimized") is True)
                     check(v is None or v.get("minimized") is True, "minimise hides it")
                     g = next(v for v in s.views() if v["title"] == "one")["geometry"]
-                    s.ipc("stipc/move_cursor", {"x": g["x"] + border + 10, "y": mid(g)})
+                    s.ipc("stipc/move_cursor", {"x": g["x"] + border + bsize // 2, "y": mid(g)})
                     s.ipc("stipc/feed_button", {"combo": "BTN_LEFT", "mode": "full"})
                     time.sleep(0.1)
                     s.ipc("stipc/feed_button", {"combo": "BTN_LEFT", "mode": "full"})
