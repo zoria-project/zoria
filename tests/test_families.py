@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-HEADS = ["STANDARD", "VESPER", "PORCELAIN", "SKY GLASS", "PROGMAN", "GHOST", "SLAB WORKSPACE", "ATTACHE"]   # ATTACHE: the last, for one kind of laptop (ROADMAP 31)
+HEADS = ["STANDARD", "VESPER", "PORCELAIN", "SKY GLASS", "PROGMAN", "GHOST", "SLAB WORKSPACE", "LOOKING GLASS", "ATTACHE"]   # ATTACHE: the last, for one kind of laptop (ROADMAP 31)
 VARIANTS = {"STANDARD": ["GRAPHITE FLOW", "MIDNIGHT"], "PORCELAIN": ["POLAR LIGHT"], "SKY GLASS": ["AURORA GLASS"],
             "PROGMAN": ["DRAWERS", "VGA BLUE", "MAINFRAME GREEN"], "GHOST": ["NET DIVE", "CHROME CITY", "NEON NOIR", "BLACKOUT", "TERMINAL"],
             "SLAB WORKSPACE": ["BLACK/RED", "RIO"]}
@@ -17,6 +17,7 @@ VARIANTS = {"STANDARD": ["GRAPHITE FLOW", "MIDNIGHT"], "PORCELAIN": ["POLAR LIGH
 OFFERED = {"WARDEN": "STANDARD", "CARBON": "STANDARD", "LANTERN": "VESPER", "ASHEN": "VESPER", "LICHEN": "PORCELAIN",
            "RAKU": "PORCELAIN", "STARGLASS": "SKY GLASS", "LAGOON": "SKY GLASS", "ARCHIVE": "PROGMAN", "DRAFTING": "PROGMAN",
            "ABYSSAL": "GHOST", "TUNGSTEN": "GHOST", "OXIDE": "SLAB WORKSPACE", "BRASS": "SLAB WORKSPACE",
+           "TEA PARTY": "LOOKING GLASS", "RED COURT": "LOOKING GLASS",
            "BENTO": "ATTACHE", "MEMO": "ATTACHE"}
 
 
@@ -275,6 +276,26 @@ class LockLooks(unittest.TestCase):
             shown = subprocess.run([str(ROOT / "bin/revish-helper"), "adapter", "sddm", "wallpaper", p["name"]], capture_output=True,
                                    text=True, check=True).stdout.strip()
             self.assertEqual(shown, str(ROOT / "assets/wallpapers" / greeter), slug)
+
+
+class WonderlandSurrealism(unittest.TestCase):
+    """LOOKING GLASS, TEA PARTY and RED COURT: Wonderland surrealism with warped chessboard trim, pocket-watch ornaments,
+    dreamlike ritual motion and original pixel-art garden scenes."""
+
+    def test_wonderland_family_and_surrealist_chrome(self):
+        lg = json.loads((ROOT / "presets/looking-glass.json").read_text())
+        self.assertEqual((lg["name"], lg["group"], lg.get("variantOf")), ("LOOKING GLASS", "Surreal", None))
+        for slug, name in (("looking-glass", "LOOKING GLASS"), ("tea-party", "TEA PARTY"), ("red-court", "RED COURT")):
+            p = json.loads((ROOT / f"presets/{slug}.json").read_text())
+            v = p["values"]
+            self.assertIs(v["config.checkerTrim"], True, name)
+            self.assertIs(v["config.barCenterClock"], True, name)
+            self.assertIs(v["config.barClockOrnaments"], True, name)
+            self.assertEqual(v["config.motionStyle"], "ritual", name)
+            self.assertGreaterEqual(contrast(v["theme.fg"], v["theme.bg"]), 7, name)
+            self.assertGreaterEqual(contrast(v["theme.accent"], v["theme.onAccent"]), 4.5, name)
+        self.assertIn('kind === "wonderland"', (ROOT / "components/Ornament.qml").read_text())
+        self.assertIn("id: checkerCanvas", (ROOT / "components/Box.qml").read_text())
 
 
 if __name__ == "__main__":

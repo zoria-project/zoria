@@ -322,6 +322,8 @@ Singleton {
     // and the launcher button drawn as a round dot in the critical red, the one accent of that look
     property color slabRule: "transparent"
     property bool launcherDot: false
+    property bool statusLeds: false
+    property bool checkerTrim: false
     property bool ribs: false
     // Text mode (PRESETS 4.12, 5.12): the character grid, the phosphor, the 3270 status row and the DOS key bar.
     // These exist on every preset; IBM 3270 and MS-DOS set their defaults.

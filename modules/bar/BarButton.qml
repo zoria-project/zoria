@@ -15,15 +15,40 @@ Rectangle {
 
     readonly property bool tonal: Theme.tonal && !orb
     readonly property bool hot: mouse.containsMouse || active
-    implicitWidth: orb ? implicitHeight : Math.max(implicitHeight, content.implicitWidth + (tonal ? 20 : 14))
-    implicitHeight: orb ? Math.max(24, Math.min(38, Config.barHeight - 4)) : tonal ? 34 : 30
+    readonly property bool keycap: dot && !tonal && !orb
+    implicitWidth: orb ? implicitHeight : Math.max(implicitHeight, content.implicitWidth + (tonal ? 20 : keycap ? 22 : 14))
+    implicitHeight: orb ? Math.max(24, Math.min(38, Config.barHeight - 4)) : tonal ? Theme.px(34) : keycap ? Math.max(Theme.px(28), Config.barHeight - 8) : Theme.px(30)
     radius: orb ? width / 2 : tonal ? (prominent ? Math.min(12, height / 2) : height / 2) : 0
     color: tonal ? (prominent ? (mouse.pressed ? Qt.tint(Theme.accentSoft, Theme.pressLayer) : hot ? Qt.alpha(Theme.accent, 0.3) : Theme.accentSoft)
                     : active ? Theme.accentSoft : mouse.pressed ? Theme.pressLayer : mouse.containsMouse ? Theme.hoverLayer : "transparent")
+        : keycap ? (mouse.pressed ? Theme.bg : hot ? Theme.accent : Theme.bgRaised)
         : hot ? Theme.accent : (orb ? Qt.alpha(Config.aeroGlowTint, 0.3) : "transparent")
     Behavior on color { enabled: root.tonal; ColorAnimation { duration: 120 } }
-    border.width: orb ? 1 : 0
-    border.color: orb ? Qt.alpha("white", 0.75) : "transparent"
+    border.width: orb || keycap ? 1 : 0
+    border.color: orb ? Qt.alpha("white", 0.75) : keycap ? (hot ? Qt.lighter(Theme.accent, 1.35) : Theme.line) : "transparent"
+
+    // Retro workstation keycap bevel + classic blue top accent bar when resting (ATTACHE)
+    Item {
+        visible: root.keycap
+        anchors.fill: parent; anchors.margins: 1
+        Rectangle {
+            anchors.top: parent.top; anchors.left: parent.left; anchors.right: parent.right
+            height: root.hot ? 1 : 2
+            color: mouse.pressed ? Theme.bevelDark : root.hot ? Qt.lighter(Theme.accent, 1.45) : Theme.accent
+        }
+        Rectangle {
+            anchors.top: parent.top; anchors.bottom: parent.bottom; anchors.left: parent.left
+            width: 1; color: mouse.pressed ? Theme.bevelDark : Theme.bevelLight
+        }
+        Rectangle {
+            anchors.bottom: parent.bottom; anchors.left: parent.left; anchors.right: parent.right
+            height: 1; color: mouse.pressed ? Theme.bevelLight : Theme.bevelDark
+        }
+        Rectangle {
+            anchors.top: parent.top; anchors.bottom: parent.bottom; anchors.right: parent.right
+            width: 1; color: mouse.pressed ? Theme.bevelLight : Theme.bevelDark
+        }
+    }
 
     Rectangle {
         visible: root.orb
@@ -38,20 +63,34 @@ Rectangle {
     Row {
         id: content
         anchors.centerIn: parent
-        spacing: 6
+        anchors.verticalCenterOffset: root.keycap && mouse.pressed ? 1 : 0
+        spacing: root.keycap ? 7 : 6
+        // Textured domed red pointing-stick cap
         Rectangle {
             visible: root.dot
-            width: 12; height: 12; radius: 6
+            width: Theme.px(14); height: Theme.px(14); radius: width / 2
             anchors.verticalCenter: parent.verticalCenter
             color: Theme.critical
-            border.width: 1; border.color: Qt.darker(Theme.critical, 1.5)
+            border.width: 1; border.color: Qt.darker(Theme.critical, 1.8)
+            Rectangle {
+                x: 2; y: 1; width: parent.width - 5; height: Math.max(2, Math.round(parent.height * 0.35)); radius: height / 2
+                color: Qt.alpha("#ffffff", 0.28)
+            }
+            Grid {
+                anchors.centerIn: parent
+                columns: 3; spacing: 2
+                Repeater {
+                    model: 9
+                    Rectangle { width: 1; height: 1; color: index % 2 === 0 ? Qt.darker(Theme.critical, 1.55) : Qt.lighter(Theme.critical, 1.35) }
+                }
+            }
         }
         Text {
             visible: root.glyph !== "" && !root.dot
             text: root.glyph
             color: root.tonal ? (root.prominent || root.active ? Theme.accent : Theme.barInk) : root.hot ? Theme.onAccent : Theme.barInk
             font.family: Theme.font
-            font.pixelSize: 18
+            font.pixelSize: Theme.px(18)
             anchors.verticalCenter: parent.verticalCenter
             style: root.orb ? Text.Outline : Text.Normal
             styleColor: root.orb ? Qt.alpha(Theme.bg, 0.65) : "transparent"
@@ -60,10 +99,20 @@ Rectangle {
             visible: root.text !== ""
             text: Theme.say(root.text)
             color: root.tonal ? (root.prominent || root.active ? Theme.accent : Theme.barInk) : root.hot ? Theme.onAccent : Theme.barInk
-            font.family: Theme.font
+            font.family: root.keycap ? Theme.terminalFont : Theme.font
             font.pixelSize: root.tonal ? Theme.fontNormal : Theme.fontSmall
             font.weight: root.tonal ? Font.DemiBold : Font.Bold
+            font.letterSpacing: root.keycap ? 0.6 : 0
             anchors.verticalCenter: parent.verticalCenter
+        }
+        // Staggered tri-colour retro workstation badge on the keycap
+        Row {
+            visible: root.keycap
+            spacing: 1
+            anchors.verticalCenter: parent.verticalCenter
+            Rectangle { width: 2; height: Theme.px(9); y: 2; color: "#d6261e" }
+            Rectangle { width: 2; height: Theme.px(9); y: 1; color: "#239b56" }
+            Rectangle { width: 2; height: Theme.px(9); y: 0; color: root.hot ? "#ffffff" : "#2c69d0" }
         }
     }
 

@@ -26,8 +26,10 @@ Item {
     // pixel (WINDOWS 3.1, AMIGA): the theme's icon at 16 px, scaled up without smoothing: chunky pixel art from any icon theme.
     // gray (NEXTSTEP): the same icon with the colour taken out.
     readonly property bool pixelStyle: Config.iconStyle === "pixel"
-    // the bundled original pixel icon for this app, when its name or icon says what it is (assets/pixel-icons)
+    // the bundled original pixel icon for this app, when its name or icon says what it is (assets/pixel-icons & 32/)
     readonly property string pixelKind: pixelStyle && !artwork ? Pixels.kind(fallbackText + " " + iconHint + " " + String(source).split("/").pop()) : ""
+    readonly property string resolvedPixelKind: pixelStyle && !artwork ? (pixelKind !== "" ? pixelKind : (img.status !== Image.Ready ? "app" : "")) : ""
+    readonly property bool pixelHiRes: Math.max(width, height) >= 24
     readonly property bool grayStyle: Config.iconStyle === "gray"
     property bool mono: Config.iconStyle === "mono"
     // Surface owners supply their local ink (Aero chrome differs from content).
@@ -38,7 +40,7 @@ Item {
     readonly property int iconRevision: Config.iconRevision
     property bool refreshHidden: false
     readonly property bool forceTile: Config.iconStyle === "native" && fallbackText !== ""
-    readonly property bool tile: fallbackText !== "" && (forceTile || (img.status !== Image.Ready && pixelKind === ""))
+    readonly property bool tile: fallbackText !== "" && (forceTile || (img.status !== Image.Ready && resolvedPixelKind === ""))
     implicitWidth: 24
     implicitHeight: 24
 
@@ -48,11 +50,11 @@ Item {
         source: root.forceTile ? "" : (root.monoMask || root.source)
         asynchronous: true        // loading inside the binding write crashed Qt (see art debounce in Media.qml)
         cache: true
-        sourceSize.width: root.pixelStyle ? 16 : width * 2
-        sourceSize.height: root.pixelStyle ? 16 : height * 2
+        sourceSize.width: root.pixelStyle ? 16 * (root.pixelHiRes ? 2 : 1) : width * 2
+        sourceSize.height: root.pixelStyle ? 16 * (root.pixelHiRes ? 2 : 1) : height * 2
         fillMode: Image.PreserveAspectFit
         smooth: !root.pixelStyle
-        visible: !root.tile && !root.refreshHidden && !root.tint && root.pixelKind === ""
+        visible: !root.tile && !root.refreshHidden && !root.tint && root.resolvedPixelKind === ""
         // Keep the effect alive and animate its value. Recreating the layer while an image is
         // cached can leave Qt displaying the previous texture until the source changes.
         // Never tie it to the image's status (or to `tile`, which follows it): a change of output scale makes Qt
@@ -77,10 +79,12 @@ Item {
         }
     }
 
-    Image {                                       // the pixel icon: 16 x 16, never smoothed
+    Image {                                       // the pixel icon: 32 x 32 at >= 24 px, 16 x 16 below, never smoothed
         anchors.fill: img
-        visible: root.pixelKind !== "" && !root.tile
-        source: root.pixelKind !== "" ? "file://" + Quickshell.shellPath("assets/pixel-icons/" + root.pixelKind + ".png") : ""
+        visible: root.resolvedPixelKind !== "" && !root.forceTile
+        source: root.resolvedPixelKind !== ""
+            ? "file://" + Quickshell.shellPath("assets/pixel-icons/" + (root.pixelHiRes ? "32/" : "") + root.resolvedPixelKind + ".png")
+            : ""
         smooth: false
         fillMode: Image.PreserveAspectFit
         cache: true

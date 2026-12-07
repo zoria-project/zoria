@@ -740,6 +740,7 @@ PanelWindow {
                                 ev.accepted = true
                             }
                             else if (root.nbHome && nbLoader.item && !ctrl && nbLoader.item.handle(ev.key)) { ev.accepted = true }      // the column browser takes the arrows and Enter
+                            else if (root.pmGroups && pmLoader.item && !ctrl && input.text === "" && pmLoader.item.handle(ev.key)) { ev.accepted = true }
                             else if (ev.key === Qt.Key_C && ctrl && root.showJob && Jobs.current && Jobs.current.running && input.selectedText === "") { Jobs.kill(Jobs.current); ev.accepted = true }
                             else if (ev.key === Qt.Key_Space && ctrl) {            // the quick look of the selected file (Space alone types)
                                 const r = root.results[root.current]
@@ -799,6 +800,7 @@ PanelWindow {
                 sourceComponent: DrawerWindows { launcher: root }
             }
             Loader {
+                id: pmLoader
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 active: root.pmGroups

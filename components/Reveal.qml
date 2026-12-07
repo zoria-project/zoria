@@ -33,7 +33,9 @@ Item {
         anim.to = open ? 1 : 0
         anim.duration = open ? duration : Math.round(duration * 0.65)
         anim.easing.type = !open ? Easing.InCubic : Config.motionStyle === "mechanical" ? Easing.Linear
+            : Config.motionStyle === "ritual" ? Easing.OutBack
             : Config.motionStyle === "fluid" ? Easing.OutQuint : Easing.OutCubic
+        anim.easing.overshoot = Config.motionStyle === "ritual" ? 1.12 : 1.70158
         anim.start()
     }
     onOpenChanged: run()

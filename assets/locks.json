@@ -426,6 +426,42 @@
         "text": "#EFE7CC"
       }
     },
+    "looking-glass": {
+      "background": "looking-glass-garden-quiet.png",
+      "greeter": "looking-glass-garden.png",
+      "blur": 0,
+      "brightness": 0.9,
+      "clock_font": [
+        "Crimson Pro",
+        "Inter Display",
+        "Inter"
+      ],
+      "frame": null
+    },
+    "tea-party": {
+      "background": "tea-party-garden-quiet.png",
+      "greeter": "tea-party-garden.png",
+      "blur": 0,
+      "brightness": 0.9,
+      "clock_font": [
+        "Crimson Pro",
+        "Inter Display",
+        "Inter"
+      ],
+      "frame": null
+    },
+    "red-court": {
+      "background": "red-court-garden-quiet.png",
+      "greeter": "red-court-garden.png",
+      "blur": 0,
+      "brightness": 0.95,
+      "clock_font": [
+        "Crimson Pro",
+        "Inter Display",
+        "Inter"
+      ],
+      "frame": null
+    },
     "attache": {
       "background": null,
       "greeter": "attache-office.png",

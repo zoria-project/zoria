@@ -385,6 +385,8 @@ Singleton {
         { group: "COLORS", target: "config", key: "edgeLight", type: "color", label: "light along each panel's top edge (transparent: none)", introducedBy: "SLAB WORKSPACE" },
         { group: "BAR", target: "config", key: "barRule", type: "bool", label: "status line in the accent colour along the bar", introducedBy: "STANDARD" },
         { group: "BAR", target: "config", key: "launcherDot", type: "bool", label: "the launcher button as a red dot", introducedBy: "ATTACHE" },
+        { group: "BAR", target: "config", key: "statusLeds", type: "bool", label: "hardware status LED strip on the bar", introducedBy: "ATTACHE" },
+        { group: "LOOK", target: "config", key: "checkerTrim", type: "bool", label: "warped chessboard trim and pocket-watch ornaments", introducedBy: "LOOKING GLASS" },
         { group: "LOOK", target: "config", key: "slabRule", type: "color", label: "the rule under a slab (transparent: the accent colour)", introducedBy: "ATTACHE" },
         { group: "BAR", target: "config", key: "ribs", type: "bool", label: "ribbed grille in the middle of the bar", introducedBy: "PORCELAIN" },
         { group: "AMBIENCE", target: "config", key: "glitch", type: "bool", label: "arrival glitch (a 120 ms chromatic offset on notices)", introducedBy: "NEON NOIR" },

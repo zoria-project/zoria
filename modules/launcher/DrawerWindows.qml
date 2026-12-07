@@ -129,10 +129,11 @@ Item {
                         Item {
                             id: cell
                             required property var modelData
-                            width: 78; height: 68
-                            AppIcon { x: (parent.width - 32) / 2; y: 2; width: 32; height: 32
-                                      source: root.launcher.iconPathFor(cell.modelData.icon); fallbackText: cell.modelData.name; ink: Theme.fg }
-                            Text { x: 2; y: 38; width: parent.width - 4; text: cell.modelData.name; elide: Text.ElideRight
+                            width: Theme.px(88); height: Theme.px(76)
+                            AppIcon { x: (parent.width - width) / 2; y: 2; width: Theme.px(40); height: Theme.px(40)
+                                      source: root.launcher.iconPathFor(cell.modelData.icon); fallbackText: cell.modelData.name
+                                      iconHint: cell.modelData.icon + " " + cell.modelData.id; ink: Theme.fg }
+                            Text { x: 2; y: Theme.px(45); width: parent.width - 4; text: cell.modelData.name; elide: Text.ElideRight
                                    horizontalAlignment: Text.AlignHCenter; color: Theme.fg; font.family: Theme.font; font.pixelSize: Theme.fontSmall }
                             MouseArea { anchors.fill: parent; onClicked: root.open(win.modelData); onDoubleClicked: root.launcher.launchApp(cell.modelData) }
                         }

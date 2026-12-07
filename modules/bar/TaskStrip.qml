@@ -109,6 +109,7 @@ Item {
                 readonly property string title: single && wins.length > 0 ? String(wins[0].id.title || "") : ""
                 readonly property bool running: wins.length > 0
                 readonly property bool focused: wins.some(w => w.id === Windows.activeId)
+                readonly property bool slabKeycap: Config.surfaceStyle === "slab" && Config.bevelDepth >= 2 && !Theme.tonal && !Theme.aeroBar
                 // label.width comes from TextMetrics; the implicitWidth of an eliding Text loops back into this width
                 width: Config.panelTaskLabels ? Math.max(86, icon.width + label.width + 18) : Theme.aeroBar ? Math.round(Config.panelIconSize * 1.5) : Config.panelIconSize + (Config.barStyle === "taskbar" ? 22 : 8)
                 height: Math.min(parent.height - 4, Config.panelIconSize + 8)
@@ -116,10 +117,29 @@ Item {
                 radius: Theme.tonal ? 12 : Math.min(6, Theme.radius)
                 color: Theme.aeroBar ? "transparent"
                     : Theme.tonal ? (mouse.pressed ? Theme.pressLayer : focused ? Theme.alpha(Theme.fg, 0.1) : mouse.containsMouse ? Theme.hoverLayer : "transparent")
+                    : slabKeycap ? (mouse.pressed ? Theme.bg : focused ? Theme.bgRaised : mouse.containsMouse ? Theme.bgAlt : running ? Qt.alpha(Theme.bgAlt, 0.85) : "transparent")
                     : focused ? Theme.bgRaised : (mouse.containsMouse ? Theme.bgAlt : "transparent")
                 Behavior on color { enabled: Theme.tonal; ColorAnimation { duration: 120 } }
-                border.width: focused && !Theme.aeroBar && !Theme.tonal ? 1 : 0
-                border.color: Theme.accent
+                border.width: slabKeycap ? (running || mouse.containsMouse ? 1 : 0) : (focused && !Theme.aeroBar && !Theme.tonal ? 1 : 0)
+                border.color: focused ? Theme.accent : Theme.lineDim
+
+                // Sculpted workstation keycap edge + classic accent indicator strip (ATTACHE / SLAB)
+                Rectangle {
+                    visible: task.slabKeycap && (task.running || mouse.containsMouse)
+                    anchors.top: parent.top; anchors.left: parent.left; anchors.right: parent.right
+                    anchors.margins: 1
+                    height: 1
+                    color: mouse.pressed ? Theme.bevelDark : Theme.bevelLight
+                }
+                Rectangle {
+                    visible: task.slabKeycap && task.running
+                    anchors.bottom: parent.bottom; anchors.left: parent.left; anchors.right: parent.right
+                    anchors.leftMargin: task.focused ? 1 : Math.round(parent.width * 0.28)
+                    anchors.rightMargin: task.focused ? 1 : Math.round(parent.width * 0.28)
+                    anchors.bottomMargin: 1
+                    height: task.focused ? 2 : 1
+                    color: task.focused ? Theme.accent : Theme.fgDim
+                }
 
                 // Glass tile and pointer-following glow tinted by the icon's own colour.
                 GlowIcon {

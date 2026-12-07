@@ -1888,6 +1888,204 @@ inline Canvas memo(bool quiet) {
     return c;
 }
 
+// ------------------------------------------------------------------- LOOKING GLASS / TEA PARTY / RED COURT: wonderland garden
+inline Canvas wonderland(const Colours& col, const RGB& brass, bool daylight, bool quiet) {
+    PyRandom rnd(1865);
+    RGB bg = col.bg, fg = col.fg, ac = col.ac, cr = col.cr;
+    RGB skyTop = daylight ? mix(bg, hx("#d8cbe8"), 0.45) : mix(bg, hx("#07050d"), 0.55);
+    RGB skyLow = daylight ? mix(bg, ac, 0.14) : mix(bg, ac, 0.22);
+    Canvas c(bg);
+    c.sky(skyTop, skyLow, 122, 10);
+
+    // Swirling dream stars / floating motes in the sky
+    for (int i = 0; i < 68; i++) {
+        int sx = int(rnd.randrange(6, SW - 6));
+        int sy = int(rnd.randrange(6, 110));
+        if (sx > 112 && sx < 208 && sy > 44 && sy < 134) continue;   // keep login centre serene
+        c.p(sx, sy, (i % 3 == 0) ? brass : mix(skyLow, fg, daylight ? 0.35 : 0.65));
+    }
+
+    // Oversized crescent moon / gilded looking-glass ring high in the sky (upper left-of-centre)
+    int mcx = 96, mcy = 28;
+    c.disc(mcx, mcy, 13, daylight ? mix(brass, WHITE, 0.35) : mix(fg, brass, 0.35));
+    c.disc(mcx + 5, mcy - 3, 11, c.get(mcx + 5, 18));
+
+    // Distant hedged horizon & surreal arched looking-glass doorway silhouettes
+    RGB hedgeFar = daylight ? mix(bg, hx("#3a5a46"), 0.55) : mix(bg, hx("#1e3632"), 0.55);
+    RGB hedgeNear = daylight ? mix(bg, hx("#244232"), 0.72) : mix(bg, hx("#122624"), 0.75);
+    for (int x = 0; x < SW; x++) {
+        int h1 = 108 - int(5 * std::sin(x * 0.055) + 3 * std::cos(x * 0.13));
+        c.rect(x, h1, x, 118, hedgeFar);
+        int h2 = 113 - int(4 * std::cos(x * 0.08 + 1.1));
+        c.rect(x, h2, x, 118, hedgeNear);
+    }
+
+    // Warped perspective chessboard floor (y = 118..179): curved looking-glass grid
+    RGB tileDark = daylight ? mix(fg, bg, 0.18) : mix(bg, hx("#050308"), 0.6);
+    RGB tileLight = daylight ? mix(bg, WHITE, 0.55) : mix(bg, fg, 0.24);
+    RGB tileTint = mix(tileLight, ac, 0.18);
+    for (int y = 118; y < SH; y++) {
+        double v = (y - 118.0) / double(SH - 118);                  // 0 at horizon .. 1 at front
+        int rowIdx = int(std::pow(v, 0.62) * 8.0);
+        double spread = 1.0 + v * 1.85;
+        double warp = std::sin(v * PI) * 9.0;                       // surreal mirror bend
+        for (int x = 0; x < SW; x++) {
+            double u = ((x - SW / 2.0 + warp) / (15.0 * spread));
+            int colIdx = int(std::floor(u));
+            bool even = ((rowIdx + colIdx) & 1) == 0;
+            RGB tc = even ? tileDark : ((rowIdx % 3 == 0) ? tileTint : tileLight);
+            if (y == 118) tc = mix(tc, brass, 0.45);
+            c.p(x, y, tc);
+        }
+    }
+
+    // Floating impossible steps & tiny keyhole door suspended in mid-air on the upper left
+    RGB stone = mix(bg, fg, daylight ? 0.35 : 0.42);
+    for (int s = 0; s < 5; s++) {
+        int sx = 54 + s * 5, sy = 54 - s * 4;
+        c.rect(sx, sy, sx + 7, sy + 2, stone);
+        c.rect(sx, sy, sx + 7, sy, mix(stone, fg, 0.4));
+    }
+    c.rect(79, 25, 88, 39, brass);
+    c.rect(80, 26, 87, 38, mix(bg, ac, 0.38));
+    c.disc(83, 31, 1, brass); c.rect(83, 32, 83, 35, brass);        // keyhole
+
+    // Gnarled branch from the left frame & tilted melting brass pocket watch on a chain
+    RGB bark = daylight ? hx("#3e2a28") : hx("#241722");
+    RGB barkHi = mix(bark, fg, 0.22);
+    c.rect(0, 14, 7, 134, bark);
+    steps({{4, 34}, {22, 30}, {42, 33}, {58, 29}}, [&](int x, int y) {
+        c.rect(x, y, x + 2, y + 3, bark);
+        c.p(x, y, barkHi);
+    });
+    // Chain & elongated pocket watch hanging at x = 24, y = 48
+    for (int y = 32; y <= 43; y += 2) c.p(24, y, brass);
+    c.frame(22, 41, 26, 44, brass);                                 // watch bow
+    for (int dy = -11; dy <= 12; dy++) {                            // slightly stretched surreal watch case
+        for (int dx = -9; dx <= 9; dx++) {
+            double r2 = (dx * dx) / 81.0 + (dy * dy) / 132.0;
+            if (r2 <= 1.0) c.p(24 + dx, 56 + dy, r2 > 0.74 ? brass : hx("#f7f0dc"));
+        }
+    }
+    c.p(24, 48, hx("#181219")); c.p(24, 65, hx("#181219"));         // 12, 6, 9, 3 ticks
+    c.p(17, 56, hx("#181219")); c.p(31, 56, hx("#181219"));
+    steps({{24, 56}, {24, 50}}, [&](int x, int y) { c.p(x, y, hx("#181219")); }); // frozen at six/tea-time!
+    steps({{24, 56}, {28, 59}}, [&](int x, int y) { c.p(x, y, cr); });
+
+    // Giant spotted Wonderland mushrooms on the left (x = 18..96)
+    auto mushroom = [&](int cx, int baseY, int stemH, int capRx, int capRy, const RGB& capCol) {
+        RGB stem = mix(fg, bg, daylight ? 0.12 : 0.22);
+        RGB stemSh = mix(stem, bg, 0.35);
+        for (int y = baseY - stemH; y <= baseY; y++) {
+            int bend = pyround(std::sin((baseY - y) * 0.14) * 2.0);
+            int hw = std::max(2, capRx / 4 - (baseY - y) / 16);
+            c.rect(cx + bend - hw, y, cx + bend + hw, y, stem);
+            c.p(cx + bend + hw, y, stemSh);
+        }
+        int topY = baseY - stemH;
+        // Glowing gills
+        c.rect(cx - capRx + 2, topY, cx + capRx - 2, topY + 2, mix(capCol, brass, 0.45));
+        for (int dy = -capRy; dy <= 0; dy++) {
+            int hw = int(std::sqrt(std::max(0.0, 1.0 - double(dy * dy) / (capRy * capRy))) * capRx);
+            c.rect(cx - hw, topY + dy, cx + hw, topY + dy, dy < -capRy / 2 ? mix(capCol, WHITE, 0.22) : capCol);
+        }
+        // Surreal ivory spots
+        for (int dx : {-capRx / 2, 0, capRx / 2})
+            c.disc(cx + dx, topY - capRy / 2 + (dx == 0 ? -2 : 1), std::max(1, capRx / 7), hx("#faf3e3"));
+    };
+    mushroom(52, 146, 36, 22, 11, mix(ac, cr, 0.25));
+    mushroom(82, 152, 22, 13, 7, mix(ac, brass, 0.35));
+    mushroom(26, 156, 18, 11, 6, cr);
+
+    // Right side (x = 214..306): sculpted topiary rose tree with half-painted white & crimson roses + mad tea table
+    int tx = 292;
+    c.rect(tx - 2, 92, tx + 2, 134, bark);
+    c.disc(tx, 78, 16, hedgeNear);
+    c.disc(tx - 6, 74, 11, mix(hedgeNear, fg, 0.12));
+    // Roses: half crimson, half unpainted white!
+    const std::pair<int, int> roses[] = {{283, 71}, {296, 68}, {301, 78}, {287, 83}, {295, 86}, {279, 80}};
+    for (size_t i = 0; i < 6; i++) {
+        RGB rc = (i % 2 == 0) ? cr : hx("#fbf7ee");
+        c.rect(roses[i].first - 1, roses[i].second - 1, roses[i].first + 1, roses[i].second + 1, rc);
+        if (i == 2) c.p(roses[i].first + 1, roses[i].second + 1, cr);   // half-painted!
+    }
+    // Little red paint pot on the chessboard below the rose tree
+    c.rect(297, 131, 303, 137, hx("#d8d4cc")); c.rect(298, 131, 302, 132, cr);
+    c.p(300, 133, cr); c.p(300, 134, cr);
+
+    // Crooked Mad Tea-Party table (x = 218..282, y = 122..154)
+    RGB wood = daylight ? hx("#5e3c2c") : hx("#3a2428");
+    RGB cloth = daylight ? hx("#fffaf0") : mix(fg, bg, 0.14);
+    RGB clothSh = mix(cloth, ac, 0.22);
+    c.rect(223, 128, 226, 152, wood);
+    c.rect(274, 130, 277, 154, wood);
+    for (int x = 218; x <= 283; x++) {
+        int tilt = (x - 218) / 22;                                  // slightly crooked table top
+        c.rect(x, 122 + tilt, x, 127 + tilt, cloth);
+        if ((x / 4) % 2 == 0) c.p(x, 128 + tilt, clothSh);          // scalloped tablecloth fringe
+    }
+    // Stacked mismatched teacups & crooked teapot on the table
+    c.rect(226, 118, 233, 121, ac); c.rect(225, 122, 234, 122, brass);            // cup 1
+    c.rect(228, 114, 235, 117, brass); c.p(236, 115, brass);                      // cup 2 tilted on top!
+    c.rect(230, 110, 236, 113, cr);                                               // cup 3!
+    // Teapot at x = 258
+    c.disc(262, 118, 5, ac);
+    c.rect(259, 112, 265, 113, brass); c.p(262, 111, brass);                      // lid
+    steps({{256, 118}, {252, 114}}, [&](int x, int y) { c.p(x, y, brass); });     // spout
+    c.frame(267, 115, 270, 120, brass);                                           // handle
+
+    if (quiet) {
+        // Only a faint disembodied Cheshire crescent grin glow above the left mushroom & quiet steam from the teapot
+        steps({{47, 89}, {52, 91}, {57, 89}}, [&](int x, int y) { c.blend(x, y, ac, 0.55); });
+        for (int n = 0; n < 5; n++) c.blend(252 + (n % 2), 111 - n * 2, fg, 0.35);
+        return c;
+    }
+
+    // Playful login greeter:
+    // 1. Striped Cheshire cat materializing atop the big mushroom (x = 43, y = 84) with glowing eyes & wide grin
+    Pal catPal = {
+        {'P', ac}, {'S', mix(ac, bg, 0.48)}, {'Y', brass}, {'W', WHITE}, {'K', hx("#120916")}
+    };
+    c.sprite(43, 83, {
+        "..P........P......",
+        ".PPP......PPP.....",
+        ".PSPPPPPPPPSP.....",
+        "PPSSPPPPPPSSPP..PP",
+        "PPYYKPPPPYYKPP.PSS",
+        "PPPPPPPPPPPPPP.PP.",
+        "PPWWWWWWWWWWPP.SP.",
+        ".PPWKWWWWKWPP..PP.",
+        "..PSSPPPPSSPP.PSS.",
+        "..PPPPPPPPPPP.PP..",
+        ".PSSPPPPPPPSSPPP..",
+        "..PP..PPP..PPPP..."
+    }, catPal);
+
+    // 2. Gravity-defying floating teacup & glowing arc of tea poured through mid-air!
+    c.rect(241, 102, 248, 105, hx("#fbf7ee"));
+    c.rect(240, 106, 249, 106, brass);
+    c.p(249, 103, brass);
+    steps({{252, 114}, {249, 106}, {245, 101}}, [&](int x, int y) {
+        c.p(x, y, brass);
+        c.blend(x, y - 1, ac, 0.5);
+    });
+
+    // 3. Miniature ivory playing cards (hearts & spades) drifting upward into the dream sky
+    auto card = [&](int x, int y, bool heart) {
+        c.rect(x, y, x + 6, y + 8, hx("#fcf8ee"));
+        c.frame(x, y, x + 6, y + 8, brass);
+        RGB pip = heart ? cr : hx("#181219");
+        c.p(x + 2, y + 3, pip); c.p(x + 4, y + 3, pip);
+        c.rect(x + 2, y + 4, x + 4, y + 4, pip);
+        c.p(x + 3, y + 5, pip);
+    };
+    card(91, 64, true);
+    card(101, 46, false);
+    card(214, 58, true);
+    card(226, 39, false);
+    return c;
+}
+
 inline Colours colours(const std::string& bg, const std::string& fg, const std::string& ac, const std::string& cr) { return {hx(bg), hx(fg), hx(ac), hx(cr)}; }
 inline RidgePalette ridgePalette(const std::string& top, const std::string& low, const std::string& far, const std::string& near,
                                  const std::string& ink, const std::string& accent, const std::string& sun, bool night) {
@@ -1930,6 +2128,9 @@ inline std::vector<std::pair<std::string, std::function<pil::Image()>>> all() {
     add("slab-workspace-workshop", [](bool q) { return workshop(colours("#1b1b1e", "#d7d7dc", "#8f7bff", "#ff5c5c"), q); });
     add("oxide-workshop", [](bool q) { return workshop(colours("#111112", "#dcdcdf", "#e5483f", "#ffb020"), q); });
     add("brass-workshop", [](bool q) { return workshop(colours("#26241f", "#efe7cc", "#4fb8ac", "#ff5c5c"), q); });
+    add("looking-glass-garden", [](bool q) { return wonderland(colours("#120d1d", "#f4ecd8", "#e87bf2", "#ff4769"), hx("#e6b84d"), false, q); });
+    add("tea-party-garden", [](bool q) { return wonderland(colours("#0b1918", "#f3efe2", "#4be3b5", "#ff5470"), hx("#f0be52"), false, q); });
+    add("red-court-garden", [](bool q) { return wonderland(colours("#f4eee1", "#181219", "#b81d3a", "#d41936"), hx("#c9962c"), true, q); });
     add("attache-office", [](bool q) { return attache(q); });
     add("bento-train", [](bool q) { return bento(q); });
     add("memo-cubicle", [](bool q) { return memo(q); });

@@ -17,21 +17,22 @@ Item {
     signal wheel(int delta)
 
     readonly property bool tonal: Theme.tonal
+    readonly property bool slabWell: !tonal && Config.surfaceStyle === "slab" && Config.statusLeds
     readonly property bool bare: tonal && root.value === "" && root.glyph !== ""     // a glyph alone: a round button
     implicitWidth: bare ? implicitHeight : row.implicitWidth + (tonal ? 18 : 12)
-    implicitHeight: tonal ? 32 : 30
+    implicitHeight: tonal ? Theme.px(32) : Theme.px(30)
 
     Rectangle {
         anchors.fill: parent
-        anchors.topMargin: root.tonal ? Math.max(0, (parent.height - 32) / 2) : 0
+        anchors.topMargin: root.tonal ? Math.max(0, (parent.height - Theme.px(32)) / 2) : root.slabWell ? 2 : 0
         anchors.bottomMargin: anchors.topMargin
         color: root.tonal ? (root.active ? Theme.accentSoft : root.interactive && mouse.pressed ? Theme.pressLayer
                             : root.interactive && mouse.containsMouse ? Theme.hoverLayer : "transparent")
             : root.active ? Theme.accent
             : (root.interactive && mouse.containsMouse ? (Theme.aeroBar ? Qt.alpha(Config.aeroGlowTint, 0.22) : Theme.bgRaised)
-            : (Config.barStyle === "frontpanel" || Config.barStyle === "workbench" ? Theme.bgAlt : "transparent"))
-        border.width: !root.tonal && (Config.barStyle === "frontpanel" || Config.barStyle === "workbench") ? 1 : 0
-        border.color: Theme.lineDim
+            : (Config.barStyle === "frontpanel" || Config.barStyle === "workbench" || root.slabWell ? Theme.bgAlt : "transparent"))
+        border.width: !root.tonal && (Config.barStyle === "frontpanel" || Config.barStyle === "workbench" || root.slabWell) ? 1 : 0
+        border.color: root.active ? Theme.accent : Theme.lineDim
         radius: root.tonal ? height / 2 : Config.barStyle === "plasma" ? Theme.radius : 0
         Behavior on color { enabled: root.tonal; ColorAnimation { duration: 120 } }
     }

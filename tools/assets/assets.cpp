@@ -20,6 +20,7 @@
 // starts the stream where the run that drew the picture in the tree had it (NOISE_BEFORE), so every picture comes out
 // the same whichever are drawn.
 #include "pil.hpp"
+#include "pixel_icons.hpp"
 #include "pyrandom.hpp"
 #include "scenes.hpp"
 #include "sounds.hpp"
@@ -753,63 +754,37 @@ static const std::map<char, std::optional<C3>> PAL = {
     {'y', C3{128, 128, 0}}, {'R', C3{255, 0, 0}}, {'r', C3{128, 0, 0}}, {'B', C3{0, 0, 128}}, {'b', C3{0, 0, 255}}, {'C', C3{0, 128, 128}},
     {'c', C3{0, 255, 255}}, {'N', C3{0, 128, 0}}, {'n', C3{0, 255, 0}}, {'M', C3{255, 0, 255}}};
 
-static const std::vector<std::pair<std::string, std::vector<std::string>>> ICONS = {
-    {"folder", {"................", "................", "..KKKKK.........", ".KYYYYYK........", ".KYYYYYYKKKKKK..", ".KYyyyyyyyyyyyK.",
-                ".KYYYYYYYYYYYyK.", ".KYYYYYYYYYYYyK.", ".KYYYYYYYYYYYyK.", ".KYYYYYYYYYYYyK.", ".KYYYYYYYYYYYyK.",
-                ".KYYYYYYYYYYYyK.", ".KyyyyyyyyyyyyK.", "..KKKKKKKKKKKKK.", "................", "................"}},
-    {"terminal", {"................", "KKKKKKKKKKKKKKKK", "KBBBBBBBBBBBBBGK", "KWWWWWWWWWWWWWWK", "KKKKKKKKKKKKKKKK", "KKnKKKKKKKKKKKKK",
-                  "KKKnKKKKKKKKKKKK", "KKnKKKKKKKKKKKKK", "KKKKKKKKKKKKKKKK", "KKKKnnnnKKKKKKKK", "KKKKKKKKKKKKKKKK",
-                  "KKKKKKKKKKKKKKKK", "KKKKKKKKKKKKKKKK", "KKKKKKKKKKKKKKKK", "KKKKKKKKKKKKKKKK", "................"}},
-    {"globe", {"................", "....KKKKKKKK....", "..KKbbbbbbbbKK..", ".KbbbNNbbbbbbbK.", ".KbbNNNNbbbNNbK.", "KbbbNNNNNbbNNNbK",
-               "KbbbbNNNbbbbNNbK", "KbbbbbbbbbbbbbbK", "KbbbbbNNNNbbbbbK", "KbbbbNNNNNNbbbbK", ".KbbbbNNNNbbbbK.", ".KbbbbbNNbbbbbK.",
-               "..KKbbbbbbbbKK..", "....KKKKKKKK....", "................", "................"}},
-    {"document", {"................", "..KKKKKKKKKK....", "..KWWWWWWWWKK...", "..KWWWWWWWWKWK..", "..KWKKKKKKWKKKK.", "..KWWWWWWWWWWWK.",
-                  "..KWKKKKKKKKWWK.", "..KWWWWWWWWWWWK.", "..KWKKKKKKKKWWK.", "..KWWWWWWWWWWWK.", "..KWKKKKKKWWWWK.", "..KWWWWWWWWWWWK.",
-                  "..KWWWWWWWWWWWK.", "..KKKKKKKKKKKKK.", "................", "................"}},
-    {"gear", {"................", "......KKKK......", "...KK.KGGK.KK...", "..KGGKKGGKKGGK..", "..KGggggggggGK..", "...KgggKKgggK...",
-              ".KKggKKKKKKggKK.", "KGGggKK..KKggGGK", "KGGggKK..KKggGGK", ".KKggKKKKKKggKK.", "...KgggKKgggK...", "..KGggggggggGK..",
-              "..KGGKKGGKKGGK..", "...KK.KGGK.KK...", "......KKKK......", "................"}},
-    {"note", {"................", "......KKKKKKKK..", "......KMMMMMMK..", "......KMKKKKMK..", "......KMK..KMK..", "......KMK..KMK..",
-              "......KMK..KMK..", "......KMK..KMK..", "...KKKKMK.KKKMK.", "..KMMMMMK.KMMMK.", "..KMMMMMK.KMMMK.", "..KMMMMK...KKK..",
-              "...KKKK.........", "................", "................", "................"}},
-    {"mail", {"................", "................", "KKKKKKKKKKKKKKKK", "KWWWWWWWWWWWWWWK", "KWKWWWWWWWWWWKWK", "KWWKWWWWWWWWKWWK",
-              "KWWWKWWWWWWKWWWK", "KWWWWKKWWKKWWWWK", "KWWWWWWKKWWWWWWK", "KWWWWWWWWWWWWWWK", "KWWWWWWWWWWWWWWK", "KWWWWWWWWWWWWWWK",
-              "KKKKKKKKKKKKKKKK", "................", "................", "................"}},
-    {"disk", {"................", ".KKKKKKKKKKKKKK.", ".KGWWWWWWWWWWGKK", ".KGWWWWWWWWWWGGK", ".KGWWWWWWWWWWGGK", ".KGGGGGGGGGGGGGK",
-              ".KGGKKKKKKKKGGGK", ".KGGKggggggKGGGK", ".KGGKggggggKGGGK", ".KGGKggggggKGGGK", ".KGGKggggggKGGGK", ".KGGKggggggKGGGK",
-              ".KGGKKKKKKKKGGGK", ".KKKKKKKKKKKKKKK", "................", "................"}},
-    {"monitor", {"................", ".KKKKKKKKKKKKKK.", ".KgggggggggggGK.", ".KgKKKKKKKKKKGK.", ".KgKccccccccKGK.", ".KgKccWWccccKGK.",
-                 ".KgKccccccccKGK.", ".KgKccccccccKGK.", ".KgKKKKKKKKKKGK.", ".KGGGGGGGGGGGGK.", ".KKKKKKKKKKKKKK.", ".....KKggKK.....",
-                 "...KKKggggKKK...", "...KKKKKKKKKK...", "................", "................"}},
-    {"gamepad", {"................", "................", "................", "..KKKKKKKKKKKK..", ".KGGGGGGGGGGGGK.", "KGGGKGGGGGGRGGGK",
-                 "KGGKKKGGGGRGRGGK", "KGGGKGGGGGGRGGGK", "KGGGGGGGGGGGGGGK", "KGGGGKKKKKKGGGGK", ".KGGGK....KGGGK.", "..KKK......KKK..",
-                 "................", "................", "................", "................"}},
-    {"palette", {"................", "....KKKKKKKK....", "..KKYYYYYYYYKK..", ".KYYYYRRYYYYYYK.", ".KYYYYRRYYYbbYK.", "KYYYYYYYYYYbbYYK",
-                 "KYYYYYYYYYYYYYYK", "KYNNYYYYYYYKKYYK", "KYNNYYYYYYKKKKYK", ".KYYYYYYYYYKKYK.", ".KYYYYYYYYYYYYK.", "..KKYYYYYYYYKK..",
-                 "....KKKKKKKK....", "................", "................", "................"}},
-    {"calculator", {"................", "..KKKKKKKKKKKK..", "..KgggggggggGK..", "..KgKKKKKKKKGK..", "..KgKcccccKKGK..", "..KgKKKKKKKKGK..",
-                    "..KgggggggggGK..", "..KgWgWgWgRgGK..", "..KgggggggggGK..", "..KgWgWgWgRgGK..", "..KgggggggggGK..", "..KgWgWgWgBgGK..",
-                    "..KGGGGGGGGGGK..", "..KKKKKKKKKKKK..", "................", "................"}},
-    {"trash", {"................", ".....KKKKKK.....", "..KKKKKKKKKKKK..", "..KGGGGGGGGGGK..", "...KggKggKggK...", "...KgGKgGKgGK...",
-               "...KgGKgGKgGK...", "...KgGKgGKgGK...", "...KgGKgGKgGK...", "...KgGKgGKgGK...", "...KgGKgGKgGK...", "...KgGKgGKgGK...",
-               "...KGGGGGGGGK...", "....KKKKKKKK....", "................", "................"}},
-    {"app", {"................", ".KKKKKKKKKKKKKK.", ".KBBBBBBBBBBGGK.", ".KWWWWWWWWWWWWK.", ".KWKKKKKKKKKKWK.", ".KWKggggggggKWK.",
-             ".KWKggggggggKWK.", ".KWKggbbbbggKWK.", ".KWKggbbbbggKWK.", ".KWKggggggggKWK.", ".KWKKKKKKKKKKWK.", ".KWWWWWWWWWWWWK.",
-             ".KKKKKKKKKKKKKK.", "................", "................", "................"}},
-};
-
-static int pixelIcons(const fs::path& out) {
+static int drawPixelIconSet(const fs::path& out, const pixel_icons::IconList& list, int dim) {
     makeDirs(out);
-    for (auto& [name, rows] : ICONS) {
-        if (rows.size() != 16) { fprintf(stderr, "revish-assets: %s is not 16 x 16\n", name.c_str()); return 1; }
-        Image img = make(RGBA, 16, 16);
-        for (int y = 0; y < 16; y++) {
-            if (rows[y].size() != 16) { fprintf(stderr, "revish-assets: %s is not 16 x 16\n", name.c_str()); return 1; }
-            for (int x = 0; x < 16; x++)
-                if (auto c = PAL.at(rows[y][x])) point(img, x, y, rgba(*c));
+    for (auto& [name, rows] : list) {
+        if ((int)rows.size() != dim) {
+            fprintf(stderr, "revish-assets: %s (%d) has %zu rows\n", name.c_str(), dim, rows.size());
+            return 1;
+        }
+        Image img = make(RGBA, dim, dim);
+        for (int y = 0; y < dim; y++) {
+            if ((int)rows[y].size() != dim) {
+                fprintf(stderr, "revish-assets: %s (%d) row %d has %zu cols\n", name.c_str(), dim, y, rows[y].size());
+                return 1;
+            }
+            for (int x = 0; x < dim; x++) {
+                auto it = PAL.find(rows[y][x]);
+                if (it == PAL.end()) {
+                    fprintf(stderr, "revish-assets: %s (%d) row %d col %d invalid char '%c'\n", name.c_str(), dim, y, x, rows[y][x]);
+                    return 1;
+                }
+                if (it->second) point(img, x, y, rgba(*it->second));
+            }
         }
         save(img, out / (name + ".png"));
     }
+    return 0;
+}
+
+static int pixelIcons(const fs::path& out) {
+    if (int r = drawPixelIconSet(out, pixel_icons::ICONS_16, 16)) return r;
+    if (!checkOnly || fs::exists(out / "32"))
+        return drawPixelIconSet(out / "32", pixel_icons::ICONS_32, 32);
     return 0;
 }
 

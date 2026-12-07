@@ -31,7 +31,7 @@ var pages = {
     "MY CHANGES": { title: "My changes", icon: 0xF02DA, about: "Everything you set that differs from the preset" },
     "LOOK": { title: "Look", icon: 0xF027C, about: "How shell surfaces are built: style, transparency, shape, shadow and motion",
         sections: [
-            { title: "Style", keys: ["uiScale", "frameScale", "surfaceStyle", "iconStyle", "iconTheme", "shellIconTheme", "meterStyle"] },
+            { title: "Style", keys: ["uiScale", "frameScale", "surfaceStyle", "checkerTrim", "iconStyle", "iconTheme", "shellIconTheme", "meterStyle"] },
             { title: "Transparency", keys: ["opacityBar", "opacityDock", "opacityPanel", "opacityOverlay", "scrim"] },
             { title: "Shape", keys: ["radius", "border", "gap", "pad"] },
             { title: "Shadow", keys: ["shadow", "shadowBlur", "shadowDy", "shadowColor"] },
@@ -66,7 +66,7 @@ var pages = {
     "BAR": { title: "Bar", icon: 0xF06FB, about: "The panel along a screen edge: where it sits and what it holds",
         sections: [
             { title: "Layout", keys: ["desktopLayout", "barStyle", "barPosition", "barHeight", "barMargin"] },
-            { title: "Contents", keys: ["barModules", "barLabelStyle"] },
+            { title: "Contents", keys: ["barModules", "barLabelStyle", "statusLeds"] },
             { title: "Tasks", keys: ["panelIconSize", "panelTaskLabels"] },
             { title: "Clock", keys: ["clockFormat", "clockDateFormat"] },
             { title: "Now playing", keys: ["mediaPosition", "mediaSpectrumPosition", "mediaTitleLimit"] }

@@ -17,7 +17,7 @@ Rectangle {
     radius: Config.surfaceStyle === "cell" || Config.surfaceStyle === "bevel" || Config.surfaceStyle === "slab" || Config.surfaceStyle === "hud" ? 0 : Config.surfaceStyle === "glass" ? (Theme.aeroBar ? Theme.radius : Math.max(10, Theme.radius)) : Theme.radius
     readonly property bool cell: Config.surfaceStyle === "cell"      // character-cell frame (IBM 3270, MS-DOS)
     border.width: Config.surfaceStyle === "cell" ? 0 : Config.surfaceStyle === "flat" ? (Config.flatBorders ? Theme.border : 0) : Config.surfaceStyle === "bevel" ? Math.max(2, Theme.border) : Theme.border
-    readonly property bool gradientEdge: Config.borderGradient.length >= 2 && Config.surfaceStyle === "glass" && !root.plain
+    readonly property bool gradientEdge: Config.borderGradient.length >= 2 && (Config.surfaceStyle === "glass" || Config.checkerTrim) && !root.plain
     border.color: gradientEdge ? "transparent" : Config.surfaceStyle === "glass" ? Qt.alpha(Theme.fg, 0.25) : Theme.line
 
     Rectangle {
@@ -58,6 +58,17 @@ Rectangle {
         anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
         height: Config.slabRule.a > 0 ? 1 : 3
         color: Config.slabRule.a > 0 ? Config.slabRule : Theme.accent
+    }
+    // Machined multi-edge composite bevel on deep slabs (ATTACHE, SLAB WORKSPACE): top-left highlight and bottom-right shadow inside the outer border.
+    Item {
+        visible: Config.surfaceStyle === "slab" && Config.bevelDepth >= 2 && !root.bare
+        anchors.fill: parent
+        anchors.margins: root.border.width
+        z: 8
+        Rectangle { anchors.top: parent.top; anchors.left: parent.left; anchors.right: parent.right; height: 1; color: Theme.bevelLight }
+        Rectangle { anchors.top: parent.top; anchors.bottom: parent.bottom; anchors.left: parent.left; width: 1; color: Theme.bevelLight }
+        Rectangle { anchors.bottom: parent.bottom; anchors.left: parent.left; anchors.right: parent.right; height: 1; color: Theme.bevelDark }
+        Rectangle { anchors.top: parent.top; anchors.bottom: parent.bottom; anchors.right: parent.right; width: 1; color: Theme.bevelDark }
     }
 
     // Soft shadow (PORCELAIN, AURORA GLASS, POLAR LIGHT): a blurred shadow under the box, or a coloured glow when the preset's
@@ -148,6 +159,48 @@ Rectangle {
             width: parent.width - 2 * (cellFrame.ix + 3); height: parent.height - 2 * (cellFrame.iy + 3)
             color: "transparent"; border.width: 1; border.color: Theme.line
         }
+    }
+
+    // Warped Looking-Glass chessboard ribbon + card-diamond corner pips on principal surfaces (LOOKING GLASS family)
+    Canvas {
+        id: checkerCanvas
+        visible: Config.checkerTrim && root.ceremonial && !root.cell && !root.bare
+        z: 8
+        anchors.fill: parent
+        anchors.margins: Math.max(1, root.border.width)
+        onPaint: {
+            const ctx = getContext("2d")
+            ctx.clearRect(0, 0, width, height)
+            if (!visible || width < 24 || height < 12) return
+            const inset = Math.max(4, root.radius * 0.75)
+            const span = Math.max(0, width - inset * 2)
+            // Perspective-warped chessboard strip along the top inner edge (tiles stretch gently through the looking-glass center)
+            let x = inset, idx = 0
+            while (x < inset + span - 1) {
+                const t = (x - inset) / Math.max(1, span)
+                const w = Math.max(4, Math.round(4 + 9 * Math.sin(Math.PI * t)))
+                const cw = Math.min(w, inset + span - x)
+                ctx.fillStyle = (idx % 2 === 0) ? Qt.alpha(Theme.accent, 0.30) : Qt.alpha(Theme.amber, 0.14)
+                ctx.fillRect(x, 0, cw, 2)
+                ctx.fillStyle = (idx % 2 === 1) ? Qt.alpha(Theme.accent, 0.20) : "transparent"
+                ctx.fillRect(x, 2, cw, 2)
+                x += cw
+                idx++
+            }
+            // Subtle diamond card pips near the bottom corners
+            ctx.fillStyle = Qt.alpha(Theme.amber, 0.45)
+            for (const dx of [inset + 2, width - inset - 2]) {
+                const dy = height - 5
+                ctx.beginPath()
+                ctx.moveTo(dx, dy - 3); ctx.lineTo(dx + 2.5, dy); ctx.lineTo(dx, dy + 3); ctx.lineTo(dx - 2.5, dy)
+                ctx.closePath(); ctx.fill()
+            }
+        }
+        onWidthChanged: requestPaint()
+        onHeightChanged: requestPaint()
+        Component.onCompleted: requestPaint()
+        Connections { target: Config; function onCheckerTrimChanged() { checkerCanvas.requestPaint() } }
+        Connections { target: Theme; function onAccentChanged() { checkerCanvas.requestPaint() } }
     }
 
     Brackets { visible: root.brackets && Theme.brackets; z: 10 }

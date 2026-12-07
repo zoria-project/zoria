@@ -110,6 +110,7 @@ PanelWindow {
         anchors.bottomMargin: Theme.shadow
         anchors.topMargin: bar.orbOverhang + bar.halo
         glassChrome: true
+        ceremonial: Config.checkerTrim
         shadowEnabled: !bar.glass     // glass casts no hard offset block
         bare: bar.glass
         color: bar.glass || Ui.ghost ? "transparent" : Theme.aeroBar ? Qt.alpha("#263e55", Config.aeroGloss * 0.2 + 0.8) : Theme.glassBar
@@ -152,19 +153,19 @@ PanelWindow {
             }
         }
 
-        // the hour centred between two sunburst fans (MIDNIGHT)
+        // the hour centred between two sunburst fans (MIDNIGHT) or pocket-watch ornaments (LOOKING GLASS)
         Row {
             visible: Config.barCenterClock && Config.barHas("clock")
             anchors.centerIn: parent
             spacing: 10
-            Ornament { kind: "sunburst"; visible: Config.barClockOrnaments; anchors.verticalCenter: parent.verticalCenter; gold: Theme.line }
+            Ornament { kind: Config.checkerTrim ? "wonderland" : "sunburst"; visible: Config.barClockOrnaments; anchors.verticalCenter: parent.verticalCenter; gold: Config.checkerTrim ? Theme.amber : Theme.line }
             Clock {
                 id: centreClock
                 availableHeight: frame.height
                 active: Ui.popup === "calendar" && bar.here
                 onClicked: bar.pop("calendar")
             }
-            Ornament { kind: "sunburst"; visible: Config.barClockOrnaments; anchors.verticalCenter: parent.verticalCenter; gold: Theme.line; mirror: true }
+            Ornament { kind: Config.checkerTrim ? "wonderland" : "sunburst"; visible: Config.barClockOrnaments; anchors.verticalCenter: parent.verticalCenter; gold: Config.checkerTrim ? Theme.amber : Theme.line; mirror: true }
         }
         RowLayout {
             opacity: Ui.ghost ? 0 : 1
@@ -303,6 +304,58 @@ PanelWindow {
 
             // ---------------- critical warnings (services/Alerts.qml): only while one holds
             AlertChip {}
+
+            // ---------------- retro workstation status LED bezel window (ATTACHE)
+            Rectangle {
+                id: ledBezel
+                visible: Config.statusLeds && !bar.cellBar
+                Layout.preferredHeight: Math.max(Theme.px(24), Config.barHeight - 10)
+                Layout.preferredWidth: ledRow.implicitWidth + 14
+                Layout.alignment: Qt.AlignVCenter
+                color: "#090a0b"
+                border.width: 1
+                border.color: Theme.bevelDark
+                Rectangle { anchors.bottom: parent.bottom; anchors.left: parent.left; anchors.right: parent.right; height: 1; color: Theme.bevelLight }
+                Rectangle { anchors.top: parent.top; anchors.bottom: parent.bottom; anchors.right: parent.right; width: 1; color: Theme.bevelLight }
+                Row {
+                    id: ledRow
+                    anchors.centerIn: parent
+                    spacing: 8
+                    Repeater {
+                        model: [
+                            { tag: "PWR", on: true, col: "#2ee66b" },
+                            { tag: "ACT", on: SysMon.cpu > 0.08, col: SysMon.cpu > 0.8 ? "#ffb020" : "#2ee66b" },
+                            { tag: "NET", on: Net.online, col: "#2ee66b" },
+                            { tag: "BAT", on: SysMon.batPct >= 0, col: SysMon.batStatus === "Charging" ? "#ffb020" : SysMon.batPct >= 0 && SysMon.batPct <= 15 ? "#e0382f" : "#2ee66b" }
+                        ]
+                        Column {
+                            required property var modelData
+                            spacing: 2
+                            anchors.verticalCenter: parent.verticalCenter
+                            Rectangle {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                width: Theme.px(10); height: Theme.px(4); radius: 1
+                                color: modelData.on ? modelData.col : "#1a221d"
+                                border.width: 1
+                                border.color: modelData.on ? Qt.lighter(modelData.col, 1.35) : "#111513"
+                            }
+                            Text {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                text: modelData.tag
+                                font.family: Theme.terminalFont
+                                font.pixelSize: Math.max(7, Theme.px(8))
+                                font.bold: true
+                                color: modelData.on ? "#b8c0b8" : "#565c58"
+                            }
+                        }
+                    }
+                }
+                MouseArea {
+                    anchors.fill: parent
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: { bar.target(); Ui.toggleAdmin() }
+                }
+            }
 
             // ---------------- system load
             Chip {

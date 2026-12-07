@@ -264,5 +264,38 @@ class Stage2ScalingAndFrames(unittest.TestCase):
         self.assertIn("p >= len + 0.4", media)
 
 
+class Stage3AttacheAndProgman(unittest.TestCase):
+    """Richer retro workstation style for ATTACHE and full MDI + 32x32 pixel icons for PROGMAN."""
+
+    def test_attache_has_status_leds_deep_bevels_and_sculpted_keycaps(self):
+        import json
+        for name in ("attache", "bento", "memo"):
+            v = json.loads((ROOT / f"presets/{name}.json").read_text())["values"]
+            self.assertEqual(v["config.bevelDepth"], 2, name)
+            self.assertIs(v["config.statusLeds"], True, name)
+            self.assertIn("cpu", v["config.barModules"], name)
+        self.assertIn("id: ledBezel", (ROOT / "modules/bar/Bar.qml").read_text())
+        self.assertIn("readonly property bool keycap:", (ROOT / "modules/bar/BarButton.qml").read_text())
+
+    def test_progman_has_32x32_vga_pixel_icons_and_full_mdi_features(self):
+        from PIL import Image
+        vga = {(0, 0, 0), (255, 255, 255), (192, 192, 192), (128, 128, 128), (255, 255, 0), (128, 128, 0), (255, 0, 0), (128, 0, 0),
+               (0, 0, 128), (0, 0, 255), (0, 128, 128), (0, 255, 255), (0, 128, 0), (0, 255, 0), (255, 0, 255)}
+        hi_files = sorted((ROOT / "assets/pixel-icons/32").glob("*.png"))
+        self.assertGreaterEqual(len(hi_files), 23)
+        for f in hi_files:
+            with Image.open(f) as im:
+                im = im.convert("RGBA")
+                self.assertEqual(im.size, (32, 32), f.name)
+                for r, g, b, a in (im.get_flattened_data() if hasattr(im, "get_flattened_data") else im.getdata()):
+                    self.assertIn(a, (0, 255), f.name)
+                    if a:
+                        self.assertIn((r, g, b), vga, f.name)
+        gw = (ROOT / "modules/launcher/GroupWindows.qml").read_text()
+        self.assertNotIn(".slice(0, 12)", gw)
+        for token in ("function toggleMaximize", "function setMinimized", "function handle(key)", "function openContext", '"cascade"'):
+            self.assertIn(token, gw)
+
+
 if __name__ == "__main__":
     unittest.main()
