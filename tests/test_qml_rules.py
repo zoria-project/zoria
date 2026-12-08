@@ -389,13 +389,17 @@ class Stage4FileManagerAndIcons(unittest.TestCase):
         self.assertIn("LookingGlassLauncher {", launcher)
         self.assertIn("CommandCenter {", launcher)
         lg = (ROOT / "modules/launcher/LookingGlassLauncher.qml").read_text()
-        self.assertIn("LOOKING-GLASS CURIO", lg)
+        self.assertIn("function itemsForNode(node)", lg)
         self.assertIn("function handle(key)", lg)
+        self.assertIn("function handleEscape()", lg)
         cc = (ROOT / "modules/launcher/CommandCenter.qml").read_text()
         self.assertIn("property bool atelier: false", cc)
         self.assertIn("function handle(key)", cc)
         ws = (ROOT / "modules/bar/Workspaces.qml").read_text()
-        self.assertIn("readonly property string suit:", ws)
+        self.assertNotIn("readonly property string suit:", ws)
+        self.assertTrue((ROOT / "modules/sidebar/LookingGlassControl.qml").is_file())
+        sidebar = (ROOT / "modules/sidebar/Sidebar.qml").read_text()
+        self.assertIn('source: "LookingGlassControl.qml"', sidebar)
 
 
 if __name__ == "__main__":

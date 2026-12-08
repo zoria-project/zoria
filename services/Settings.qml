@@ -442,7 +442,7 @@ Singleton {
         { group: "BEHAVIOUR", target: "config", key: "notificationStyle", type: "enum", label: "notification construction",
           options: ["hud", "toast", "balloon", "dialog", "motif", "workbench"] },
         { group: "CONTROL", target: "config", key: "controlStyle", type: "enum", label: "control panel layout",
-          options: ["hud", "compact", "classic", "dashboard", "cards"] },
+          options: ["hud", "compact", "classic", "dashboard", "cards", "looking-glass"] },
         { group: "CONTROL", target: "config", key: "quickToggles", type: "modules", label: "quick toggles", editorOnly: true },
         { group: "BEHAVIOUR", target: "config", key: "mediaColorArt", type: "bool", label: "colour album art" },
         { group: "BEHAVIOUR", target: "config", key: "mediaScrollText", type: "bool", label: "scroll long media text" },

@@ -50,7 +50,7 @@ class Standard(unittest.TestCase):
         self.assertRegex(SETTINGS, r'key: "tonal", type: "bool"')
         self.assertRegex(SETTINGS, r'key: "barIslands", type: "bool"')
         self.assertRegex(SETTINGS, r'key: "workspacePills", type: "bool"')
-        self.assertIn('options: ["hud", "compact", "classic", "dashboard", "cards"]', SETTINGS)
+        self.assertIn('options: ["hud", "compact", "classic", "dashboard", "cards", "looking-glass"]', SETTINGS)
         self.assertIn('options: ["text", "nerd", "icons"]', SETTINGS)
         self.assertIn('"config.tonal"', SETTINGS)                    # in the frame slot
 

@@ -292,6 +292,8 @@ class WonderlandSurrealism(unittest.TestCase):
             self.assertIs(v["config.barCenterClock"], True, name)
             self.assertIs(v["config.barClockOrnaments"], True, name)
             self.assertEqual(v["config.launcherStyle"], "looking-glass", name)
+            self.assertEqual(v["config.controlStyle"], "looking-glass", name)
+            self.assertNotIn("config.workspaceNames", v, name)
             self.assertEqual(v["config.motionStyle"], "ritual", name)
             self.assertGreaterEqual(contrast(v["theme.fg"], v["theme.bg"]), 7, name)
             self.assertGreaterEqual(contrast(v["theme.accent"], v["theme.onAccent"]), 4.5, name)

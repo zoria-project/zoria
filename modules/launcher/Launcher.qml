@@ -467,6 +467,7 @@ PanelWindow {
             if (root.classicHome) classicSearch.forceActiveFocus()
             else if (root.cellMode && cellLoader.item) { cellLoader.item.field.text = root.query; cellLoader.item.focusInput() }
             else input.forceActiveFocus()
+            if (root.lgMode && lgLoader.item) lgLoader.item.resetMenu()
             header.replay()
             Windows.fetchTitles(Windows.windows.map(w => w.id))
             if (clipMode) Clipboard.refresh()
@@ -733,6 +734,7 @@ PanelWindow {
                             const ctrl = ev.modifiers & Qt.ControlModifier
                             if (ev.key === Qt.Key_Escape) {
                                 if (root.showJob) root.showJob = false
+                                else if (root.lgMode && lgLoader.item && lgLoader.item.handleEscape()) {}
                                 else if (root.classicHome && root.selectedCategory !== "") root.selectedCategory = ""
                                 else if (root.classicHome && root.allPrograms) root.allPrograms = false
                                 else Ui.launcher = false

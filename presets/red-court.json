@@ -62,15 +62,15 @@
     "config.barCenterClock": true,
     "config.barClockOrnaments": true,
     "config.launcherStyle": "looking-glass",
-    "config.launcherWidth": 920,
-    "config.launcherHeight": 580,
-    "config.launcherWideWidth": 980,
-    "config.launcherWideHeight": 620,
+    "config.launcherWidth": 720,
+    "config.launcherHeight": 510,
+    "config.launcherWideWidth": 780,
+    "config.launcherWideHeight": 550,
     "config.launcherAppsTab": true,
     "config.launcherCorner": "center",
     "config.barLabelStyle": "icons",
     "config.meterStyle": "smooth",
-    "config.controlStyle": "dashboard",
+    "config.controlStyle": "looking-glass",
     "config.panelIconSize": 22,
     "config.panelTaskLabels": false,
     "config.barModules": [
@@ -105,7 +105,6 @@
     "config.mediaColorArt": true,
     "config.notificationColorImages": true,
     "config.mediaPosition": "left",
-    "config.workspaceNames": "Rabbit Hole,Tea Table,Croquet Lawn,Looking Glass",
     "config.presetWallpaper": "red-court-garden-quiet.png",
     "config.barRule": false
   }
