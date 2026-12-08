@@ -200,7 +200,7 @@ Singleton {
         { group: "DOCK", target: "config", key: "launcherWideHeight", type: "int", min: 300, max: 1200, step: 10, label: "palette height" },
         { group: "DOCK", target: "config", key: "launcherResults", type: "int", min: 10, max: 500, step: 10, label: "RUN results kept" },
         { group: "DOCK", target: "config", key: "launcherStyle", type: "enum", label: "launcher style",
-          options: ["palette", "compact", "plasma", "plasma-fullscreen", "win7", "program-manager", "workbench", "nextstep", "menu-numbered", "run"] },
+          options: ["palette", "compact", "plasma", "plasma-fullscreen", "win7", "program-manager", "workbench", "nextstep", "menu-numbered", "run", "looking-glass", "command-center", "atelier"] },
         { group: "DOCK", target: "config", key: "workbenchDrawers", type: "bool", label: "drawers that open into windows", introducedBy: "DRAWERS" },
         { group: "DOCK", target: "config", key: "columnBrowser", type: "bool", label: "column-browser launcher", introducedBy: "SLAB WORKSPACE" },
         { group: "DOCK", target: "config", key: "programGroups", type: "bool", label: "group windows inside the program launcher", introducedBy: "PROGMAN" },

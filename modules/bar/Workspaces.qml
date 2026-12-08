@@ -31,18 +31,24 @@ Item {
                 required property int index
                 readonly property int number: index + 1
                 readonly property bool isCurrent: number === KWin.current
-                height: 22
-                width: isCurrent ? Math.max(36, pillText.implicitWidth + 18) : Math.max(22, pillText.implicitWidth + 12)
+                readonly property string suit: ["\u2660", "\u2665", "\u2666", "\u2663"][index % 4]
+                readonly property string wsLabel: (root.workspaceNames[index] || "").trim()
+                height: Theme.px(22)
+                width: isCurrent ? Math.max(Theme.px(36), pillText.implicitWidth + 18) : Math.max(Theme.px(22), pillText.implicitWidth + 12)
                 radius: height / 2
                 color: isCurrent ? Theme.accent : pillMouse.pressed ? Theme.pressLayer : pillMouse.containsMouse ? Theme.alpha(Theme.fg, 0.12) : Theme.alpha(Theme.fg, 0.05)
+                border.width: Config.checkerTrim ? 1 : 0
+                border.color: isCurrent ? Theme.amber : Qt.alpha(Theme.amber, 0.30)
                 Behavior on width { NumberAnimation { duration: Config.reducedMotion ? 0 : 180; easing.type: Easing.OutCubic } }
                 Behavior on color { ColorAnimation { duration: 140 } }
                 Text {
                     id: pillText
                     anchors.centerIn: parent
-                    text: pill.number
-                    color: pill.isCurrent ? Theme.onAccent : pillMouse.containsMouse ? Theme.fg : Theme.fgDim
-                    font.family: Theme.font
+                    text: Config.checkerTrim
+                        ? (pill.isCurrent && pill.wsLabel !== "" ? pill.suit + " " + pill.wsLabel : pill.suit + " " + pill.number)
+                        : pill.number
+                    color: pill.isCurrent ? Theme.onAccent : pillMouse.containsMouse ? Theme.fg : (Config.checkerTrim && (pill.index % 4 === 1 || pill.index % 4 === 2) ? Theme.critical : Theme.fgDim)
+                    font.family: Config.checkerTrim ? Theme.fontDisplay : Theme.font
                     font.pixelSize: Theme.fontSmall
                     font.weight: pill.isCurrent ? Font.Bold : Font.Medium
                 }

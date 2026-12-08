@@ -82,10 +82,13 @@ PanelWindow {
     readonly property bool separateDock: Config.desktopLayout === "panel+dock" || Config.desktopLayout === "separate"
     readonly property bool integratedPanel: Config.desktopLayout === "panel" || Config.desktopLayout === "bottom-panel"
     readonly property bool groupMode: Config.launcherStyle === "program-manager" || Config.launcherStyle === "workbench"
+    readonly property bool lgMode: Config.launcherStyle === "looking-glass" && !showJob
+    readonly property bool ccMode: (Config.launcherStyle === "command-center" || Config.launcherStyle === "atelier") && !showJob
+    readonly property bool richMode: lgMode || ccMode
     readonly property bool plasmaMode: Config.launcherStyle === "plasma" || groupMode
     readonly property bool fullscreenMode: Config.launcherStyle === "plasma-fullscreen"
     readonly property bool cellMode: Config.launcherStyle === "menu-numbered" || Config.launcherStyle === "run"   // CellMenu.qml
-    readonly property bool cornerMode: !cellMode && !groupMode && !fullscreenMode && (!separateDock || Config.launcherStyle !== "palette") && Config.launcherCorner !== "center"
+    readonly property bool cornerMode: !cellMode && !groupMode && !fullscreenMode && !richMode && (!separateDock || Config.launcherStyle !== "palette") && Config.launcherCorner !== "center"
     readonly property bool classicMode: Config.launcherStyle === "win7"
     readonly property bool nextMode: Config.launcherStyle === "nextstep"
     property alias inputField: input
@@ -666,6 +669,8 @@ PanelWindow {
                         : root.paletteMode ? "COMMAND // " + root.results.length + (Jobs.runningCount > 0 ? "  ·  " + Jobs.runningCount + " running" : "")
                         : root.classicMode ? (root.allPrograms ? (root.selectedCategory || "All Programs") : "Start")
                         : root.fullscreenMode ? "APPLICATION DASHBOARD // " + root.plasmaCategory
+                        : root.lgMode ? "THROUGH THE LOOKING-GLASS // " + (root.query.trim() === "" ? root.apps.length + " curios" : root.results.length + " reflections")
+                        : root.ccMode ? (Config.launcherStyle === "atelier" ? "ATELIER DECK // " : "COMMAND CENTER // ") + (root.query.trim() === "" ? root.apps.length + " apps" : root.results.length + " matches")
                         : root.groupMode ? (Config.launcherStyle === "workbench" ? "Drawers · " : "Programs · ") + root.plasmaCategory
                         : root.plasmaMode ? (Theme.tonal ? Theme.say(root.plasmaCategory) : "APPLICATIONS // " + root.plasmaCategory)
                         : "RUN // " + root.results.length + " results"
@@ -683,12 +688,12 @@ PanelWindow {
 
             Rectangle {
                 Layout.fillWidth: true
-                implicitHeight: Theme.tonal ? 44 : 38
+                implicitHeight: Theme.tonal || root.lgMode ? 44 : 38
                 visible: !root.classicHome
                 color: Theme.tonal ? Theme.alpha(Theme.fg, 0.07) : Theme.bgAlt
-                radius: Theme.tonal ? height / 2 : 0
+                radius: Theme.tonal ? height / 2 : root.lgMode ? Math.min(Theme.radius, 10) : 0
                 border.width: Theme.tonal ? (input.activeFocus ? 1 : 0) : 1
-                border.color: Theme.tonal ? Theme.alpha(Theme.accent, 0.6) : Theme.line
+                border.color: Theme.tonal ? Theme.alpha(Theme.accent, 0.6) : root.lgMode ? Qt.alpha(Theme.amber, 0.55) : Theme.line
 
                 Row {
                     anchors.fill: parent
@@ -735,6 +740,8 @@ PanelWindow {
                             }
                             else if (root.nbHome && nbLoader.item && !ctrl && nbLoader.item.handle(ev.key)) { ev.accepted = true }      // the column browser takes the arrows and Enter
                             else if (root.pmGroups && pmLoader.item && !ctrl && input.text === "" && pmLoader.item.handle(ev.key)) { ev.accepted = true }
+                            else if (root.lgMode && lgLoader.item && !ctrl && !(ev.modifiers & Qt.ShiftModifier && root.locketMode) && lgLoader.item.handle(ev.key)) { ev.accepted = true }
+                            else if (root.ccMode && ccLoader.item && !ctrl && !(ev.modifiers & Qt.ShiftModifier && root.locketMode) && ccLoader.item.handle(ev.key)) { ev.accepted = true }
                             else if (ev.key === Qt.Key_C && ctrl && root.showJob && Jobs.current && Jobs.current.running && input.selectedText === "") { Jobs.kill(Jobs.current); ev.accepted = true }
                             else if (ev.key === Qt.Key_Space && ctrl) {            // the quick look of the selected file (Space alone types)
                                 const r = root.results[root.current]
@@ -800,6 +807,22 @@ PanelWindow {
                 active: root.pmGroups
                 visible: root.pmGroups
                 sourceComponent: GroupWindows { launcher: root }
+            }
+            Loader {
+                id: lgLoader
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                active: root.lgMode
+                visible: root.lgMode
+                sourceComponent: LookingGlassLauncher { launcher: root }
+            }
+            Loader {
+                id: ccLoader
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                active: root.ccMode
+                visible: root.ccMode
+                sourceComponent: CommandCenter { launcher: root; atelier: Config.launcherStyle === "atelier" }
             }
             RowLayout {
                 Layout.fillWidth: true
@@ -1349,7 +1372,7 @@ PanelWindow {
                 id: list
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                visible: !root.showJob && !root.classicHome && !root.plasmaHome && !(root.appsTabOn && root.appsView)
+                visible: !root.showJob && !root.richMode && !root.classicHome && !root.plasmaHome && !(root.appsTabOn && root.appsView)
                 clip: true
                 model: root.results
                 currentIndex: root.current

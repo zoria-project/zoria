@@ -1,5 +1,5 @@
 // Ornament.qml — bar clock ornaments: "sunburst" (MIDNIGHT's half fan of rays) or "wonderland" (LOOKING GLASS's
-// pocket-watch dial arc, winding crown loop and floating card diamond). Drawn from lines; nothing copied.
+// pocket-watch medallion dial, tea-time watch hands, fob chain and card diamond filigree). Drawn from lines; nothing copied.
 import QtQuick
 import qs.config
 
@@ -8,8 +8,8 @@ Item {
     property string kind: "sunburst"
     property color gold: Theme.line
     property bool mirror: false       // flip horizontally (the ornament on the clock's right)
-    implicitWidth: kind === "wonderland" ? 34 : 28
-    implicitHeight: kind === "wonderland" ? 18 : 14
+    implicitWidth: kind === "wonderland" ? 42 : 28
+    implicitHeight: kind === "wonderland" ? 20 : 14
 
     onGoldChanged: canvas.requestPaint()
     onKindChanged: canvas.requestPaint()
@@ -23,36 +23,48 @@ Item {
             ctx.clearRect(0, 0, width, height)
             ctx.strokeStyle = root.gold
             ctx.fillStyle = root.gold
-            ctx.lineWidth = 1
+            ctx.lineWidth = 1.15
             if (root.kind === "wonderland") {
-                // Pocket-watch bow, crown stem, half dial arc with Roman-tick marks, and a floating diamond pip
                 const cy = height / 2
-                const rx = width - 4
+                const rx = width - 8
+                // Pocket-watch outer bezel & inner chapter ring
                 ctx.beginPath()
-                ctx.arc(rx, cy, 6.5, Math.PI * 0.58, Math.PI * 1.42)
+                ctx.arc(rx, cy, 7.2, Math.PI * 0.35, Math.PI * 1.65)
                 ctx.stroke()
-                for (let k = -2; k <= 2; k++) {
-                    const a = Math.PI + k * 0.34
+                ctx.lineWidth = 0.8
+                ctx.beginPath()
+                ctx.arc(rx, cy, 5.2, Math.PI * 0.45, Math.PI * 1.55)
+                ctx.stroke()
+                // Dial ticks
+                for (let k = -3; k <= 3; k++) {
+                    const a = Math.PI + k * 0.32
                     ctx.beginPath()
-                    ctx.moveTo(rx + Math.cos(a) * 4.5, cy + Math.sin(a) * 4.5)
-                    ctx.lineTo(rx + Math.cos(a) * 6.5, cy + Math.sin(a) * 6.5)
+                    ctx.moveTo(rx + Math.cos(a) * 5.0, cy + Math.sin(a) * 5.0)
+                    ctx.lineTo(rx + Math.cos(a) * 7.2, cy + Math.sin(a) * 7.2)
                     ctx.stroke()
                 }
-                // Winding stem + bow ring extending outward
+                // Frozen tea-time hands (6 o'clock & 9 o'clock)
+                ctx.lineWidth = 1.1
                 ctx.beginPath()
-                ctx.moveTo(rx - 6.5, cy)
-                ctx.lineTo(rx - 10.5, cy)
+                ctx.moveTo(rx, cy); ctx.lineTo(rx - 4.2, cy)
+                ctx.moveTo(rx, cy); ctx.lineTo(rx, cy + 4.4)
+                ctx.stroke()
+                // Winding stem + bow ring + looped fob chain
+                ctx.beginPath()
+                ctx.moveTo(rx - 7.2, cy); ctx.lineTo(rx - 11.5, cy)
                 ctx.stroke()
                 ctx.beginPath()
-                ctx.arc(rx - 13, cy, 2.5, 0, Math.PI * 2)
+                ctx.arc(rx - 14.2, cy, 2.6, 0, Math.PI * 2)
                 ctx.stroke()
-                // Floating surreal card diamond pip on the outer wing
+                ctx.lineWidth = 0.85
+                ctx.beginPath()
+                ctx.moveTo(rx - 16.8, cy)
+                ctx.quadraticCurveTo(rx - 21, cy + 4, 9, cy)
+                ctx.stroke()
+                // Floating card diamond pip on the outer wing
                 const dx = 5, dy = cy
                 ctx.beginPath()
-                ctx.moveTo(dx, dy - 3.5)
-                ctx.lineTo(dx + 3, dy)
-                ctx.lineTo(dx, dy + 3.5)
-                ctx.lineTo(dx - 3, dy)
+                ctx.moveTo(dx, dy - 3.8); ctx.lineTo(dx + 3.2, dy); ctx.lineTo(dx, dy + 3.8); ctx.lineTo(dx - 3.2, dy)
                 ctx.closePath()
                 ctx.fill()
                 return

@@ -1997,6 +1997,29 @@ inline Canvas wonderland(const Colours& col, const RGB& brass, bool daylight, bo
     mushroom(82, 152, 22, 13, 7, mix(ac, brass, 0.35));
     mushroom(26, 156, 18, 11, 6, cr);
 
+    // Standing gilded Looking-Glass Mirror Arch on the chessboard terrace (x = 97..113, y = 84..128)
+    RGB giltDark = mix(brass, bark, 0.38);
+    c.rect(96, 127, 114, 129, giltDark);
+    c.rect(98, 90, 112, 127, brass);
+    c.disc(105, 90, 7, brass);
+    c.rect(100, 91, 110, 125, mix(skyTop, ac, 0.42));
+    c.disc(105, 91, 5, mix(skyTop, ac, 0.42));
+    // Diagonal mirror reflection glint & mini reflected chessboard inside the portal
+    for (int ry = 116; ry <= 125; ry++)
+        for (int rx = 100; rx <= 110; rx++)
+            c.p(rx, ry, (((rx + ry) / 2) & 1) ? mix(ac, WHITE, 0.35) : mix(bg, ac, 0.28));
+    steps({{101, 95}, {108, 88}}, [&](int x, int y) { c.blend(x, y, WHITE, 0.55); });
+    steps({{102, 106}, {109, 99}}, [&](int x, int y) { c.blend(x, y, WHITE, 0.40); });
+
+    // Croquet wickets & golden hedgehog/croquet sphere on the right terrace (x = 200..215)
+    c.frame(201, 132, 208, 140, hx("#faf3e3"));
+    c.rect(202, 140, 207, 140, c.get(204, 140));                    // open bottom arch
+    c.disc(211, 139, 2, brass);
+    // Glowing garden lantern hanging beside the rose tree
+    c.rect(275, 86, 275, 92, brass);
+    c.rect(273, 92, 277, 98, mix(brass, WHITE, 0.35));
+    c.glow(273, 92, 277, 98, brass, 3, 0.25);
+
     // Right side (x = 214..306): sculpted topiary rose tree with half-painted white & crimson roses + mad tea table
     int tx = 292;
     c.rect(tx - 2, 92, tx + 2, 134, bark);

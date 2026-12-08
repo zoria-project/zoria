@@ -161,7 +161,17 @@ Rectangle {
         }
     }
 
-    // Warped Looking-Glass chessboard ribbon + card-diamond corner pips on principal surfaces (LOOKING GLASS family)
+    // Gilded double-rim mirror frame + warped Looking-Glass chessboard ribbon + card-diamond corner pips (LOOKING GLASS family)
+    Rectangle {
+        visible: Config.checkerTrim && !root.cell && !root.bare
+        z: 8
+        anchors.fill: parent
+        anchors.margins: Math.max(2, root.border.width + 2)
+        radius: Math.max(0, root.radius - 2)
+        color: "transparent"
+        border.width: 1
+        border.color: Qt.alpha(Theme.amber, root.ceremonial ? 0.36 : 0.22)
+    }
     Canvas {
         id: checkerCanvas
         visible: Config.checkerTrim && root.ceremonial && !root.cell && !root.bare
@@ -172,28 +182,32 @@ Rectangle {
             const ctx = getContext("2d")
             ctx.clearRect(0, 0, width, height)
             if (!visible || width < 24 || height < 12) return
-            const inset = Math.max(4, root.radius * 0.75)
+            const inset = Math.max(5, root.radius * 0.8)
             const span = Math.max(0, width - inset * 2)
-            // Perspective-warped chessboard strip along the top inner edge (tiles stretch gently through the looking-glass center)
+            // Perspective-warped chessboard strip along the top inner edge, plus faint mirrored reflection along the bottom
             let x = inset, idx = 0
             while (x < inset + span - 1) {
                 const t = (x - inset) / Math.max(1, span)
                 const w = Math.max(4, Math.round(4 + 9 * Math.sin(Math.PI * t)))
                 const cw = Math.min(w, inset + span - x)
-                ctx.fillStyle = (idx % 2 === 0) ? Qt.alpha(Theme.accent, 0.30) : Qt.alpha(Theme.amber, 0.14)
+                ctx.fillStyle = (idx % 2 === 0) ? Qt.alpha(Theme.accent, 0.32) : Qt.alpha(Theme.amber, 0.16)
                 ctx.fillRect(x, 0, cw, 2)
-                ctx.fillStyle = (idx % 2 === 1) ? Qt.alpha(Theme.accent, 0.20) : "transparent"
+                ctx.fillStyle = (idx % 2 === 1) ? Qt.alpha(Theme.accent, 0.22) : "transparent"
                 ctx.fillRect(x, 2, cw, 2)
+                ctx.fillStyle = (idx % 2 === 0) ? Qt.alpha(Theme.amber, 0.16) : Qt.alpha(Theme.accent, 0.12)
+                ctx.fillRect(x, height - 2, cw, 2)
                 x += cw
                 idx++
             }
-            // Subtle diamond card pips near the bottom corners
-            ctx.fillStyle = Qt.alpha(Theme.amber, 0.45)
+            // Playing-card diamond pips at all four inner corners
+            ctx.fillStyle = Qt.alpha(Theme.amber, 0.52)
             for (const dx of [inset + 2, width - inset - 2]) {
-                const dy = height - 5
-                ctx.beginPath()
-                ctx.moveTo(dx, dy - 3); ctx.lineTo(dx + 2.5, dy); ctx.lineTo(dx, dy + 3); ctx.lineTo(dx - 2.5, dy)
-                ctx.closePath(); ctx.fill()
+                for (const dy of [6, height - 6]) {
+                    if (height < 28 && dy === 6) continue
+                    ctx.beginPath()
+                    ctx.moveTo(dx, dy - 3); ctx.lineTo(dx + 2.5, dy); ctx.lineTo(dx, dy + 3); ctx.lineTo(dx - 2.5, dy)
+                    ctx.closePath(); ctx.fill()
+                }
             }
         }
         onWidthChanged: requestPaint()
