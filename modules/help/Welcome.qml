@@ -68,13 +68,14 @@ PanelWindow {
     property var browsers: []
     property string browser: ""
     readonly property var terminalNames: ["alacritty", "foot", "kitty", "wezterm", "konsole", "gnome-terminal", "xfce4-terminal", "ghostty"]
-    readonly property var fileManagerNames: ["nemo", "nautilus", "dolphin", "thunar", "pcmanfm-qt", "pcmanfm", "caja"]
+    readonly property var fileManagerNames: ["revish-files", "nemo", "nautilus", "dolphin", "thunar", "pcmanfm-qt", "pcmanfm", "caja"]
     readonly property var browserFiles: ["firefox", "librewolf", "zen", "chromium", "google-chrome", "brave-browser", "vivaldi-stable", "org.qutebrowser.qutebrowser", "epiphany"]
     Process {
         id: appsProc
         command: ["sh", "-c",
             "for c in " + root.terminalNames.join(" ") + "; do command -v $c >/dev/null 2>&1 && echo t:$c; done; "
-            + "for c in " + root.fileManagerNames.join(" ") + "; do command -v $c >/dev/null 2>&1 && echo f:$c; done; "
+            + "[ -x '" + Quickshell.shellPath("bin/revish-files") + "' -o -f '" + Quickshell.shellPath("tools/apps/files.cpp") + "' ] && echo f:revish-files; "
+            + "for c in " + root.fileManagerNames.join(" ") + "; do [ \"$c\" != revish-files ] && command -v $c >/dev/null 2>&1 && echo f:$c; done; "
             + "for d in " + root.browserFiles.join(" ") + "; do for dir in ${XDG_DATA_HOME:-$HOME/.local/share} /usr/share /usr/local/share; do "
             + "[ -f \"$dir/applications/$d.desktop\" ] && { echo b:$d.desktop; break; }; done; done; "
             + "echo cur:$(xdg-settings get default-web-browser 2>/dev/null)"]

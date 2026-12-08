@@ -100,7 +100,7 @@ FloatingPanel {
                 Btn { label: "NEW ^N"; fontSize: 10; onClicked: root.startMode("new") }
                 Btn { label: "RENAME"; fontSize: 10; enabled: Notes.current !== ""; onClicked: root.startMode("rename") }
                 Btn { label: "DELETE"; fontSize: 10; danger: true; confirm: true; enabled: Notes.current !== ""; onClicked: Notes.remove() }
-                Btn { label: "FOLDER ↗"; fontSize: 10; onClicked: Quickshell.execDetached([Config.fileManager, Notes.dir]) }
+                Btn { label: "FOLDER ↗"; fontSize: 10; onClicked: Icons.openFolder(Notes.dir) }
             }
         }
 

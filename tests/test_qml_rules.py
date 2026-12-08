@@ -297,5 +297,90 @@ class Stage3AttacheAndProgman(unittest.TestCase):
             self.assertIn(token, gw)
 
 
+class Stage4FileManagerAndIcons(unittest.TestCase):
+    """Native Qt 6 file manager (FOLIO / revish-files), Dolphin & Nemo theming, Trash opening, and icon inheritance/fallbacks."""
+
+    def test_dolphin_and_nemo_session_profile_theming(self):
+        import os
+        import subprocess
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg_dir = Path(tmp) / "revish"
+            cfg_dir.mkdir(parents=True)
+            (cfg_dir / "preset").write_text("looking-glass\n")
+            (cfg_dir / "icon-theme").write_text("Papirus-Dark\n")
+            env = {**os.environ, "XDG_CONFIG_HOME": tmp, "REVISH_BASE_CONFIG_HOME": tmp, "REVISH_COMPOSITOR": "wayfire"}
+            r = subprocess.run([str(ROOT / "bin/revish-helper"), "apply", "theme", "LOOKING GLASS"], env=env, capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            prof = cfg_dir / "profiles/native"
+            kdeg = (prof / "kdeglobals").read_text()
+            self.assertIn("[Colors:Header]", kdeg)
+            self.assertIn("[Colors:Selection]", kdeg)
+            self.assertIn("Theme = Papirus-Dark", kdeg.replace("Theme=Papirus-Dark", "Theme = Papirus-Dark"))
+            self.assertFalse((Path(tmp) / "kdeglobals").exists())
+            gtk3 = (prof / "gtk-3.0/gtk.css").read_text()
+            self.assertIn(".nemo-places-sidebar", gtk3)
+            self.assertIn(".path-bar button", gtk3)
+            gini = (prof / "gtk-3.0/settings.ini").read_text()
+            self.assertIn("1", gini)
+
+    def test_icon_resolver_handles_absolute_paths_inherited_themes_and_missing_fallbacks(self):
+        import json
+        import os
+        import subprocess
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            icons_root = Path(tmp) / "icons"
+            (icons_root / "ChildTheme/scalable/apps").mkdir(parents=True)
+            (icons_root / "ParentTheme/48x48/apps").mkdir(parents=True)
+            (icons_root / "ChildTheme/index.theme").write_text("[Icon Theme]\nName=Child\nInherits=ParentTheme\n")
+            (icons_root / "ParentTheme/index.theme").write_text("[Icon Theme]\nName=Parent\n")
+            child_svg = icons_root / "ChildTheme/scalable/apps/child-app.svg"
+            parent_svg = icons_root / "ParentTheme/48x48/apps/inherited-app.svg"
+            abs_svg = Path(tmp) / "custom-abs.svg"
+            bad_file = Path(tmp) / "corrupt.png"
+            svg_body = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><rect width="16" height="16"/></svg>'
+            child_svg.write_text(svg_body)
+            parent_svg.write_text(svg_body)
+            abs_svg.write_text(svg_body)
+            bad_file.write_text("not an image")
+            env = {**os.environ, "REVISH_ICON_DIRS": str(icons_root)}
+            r = subprocess.run(
+                [str(ROOT / "bin/revish-helper"), "icons", "lookup", "ChildTheme",
+                 "child-app", "inherited-app", str(abs_svg), str(bad_file), "totally-nonexistent-icon-xyz"],
+                env=env, capture_output=True, text=True, check=True)
+            got = json.loads(r.stdout)
+            self.assertEqual(got["child-app"], str(child_svg))
+            self.assertEqual(got["inherited-app"], str(parent_svg))
+            self.assertEqual(got[str(abs_svg)], str(abs_svg))
+            self.assertEqual(got[str(bad_file)], "")
+            self.assertEqual(got["totally-nonexistent-icon-xyz"], "")
+
+    def test_native_qt6_file_manager_and_trash_routing(self):
+        import json
+        import os
+        import subprocess
+        import tempfile
+        self.assertTrue((ROOT / "bin/revish-files").is_file())
+        with tempfile.TemporaryDirectory() as tmp:
+            state = Path(tmp) / "state"
+            (state / "revish").mkdir(parents=True)
+            (state / "revish/app-theme.json").write_text(json.dumps({"preset": "TEA PARTY", "uiScale": 135, "dark": True}))
+            sample = Path(tmp) / "folder"
+            sample.mkdir()
+            (sample / "hello.txt").write_text("hi")
+            env = {**os.environ, "QT_QPA_PLATFORM": "offscreen", "XDG_STATE_HOME": str(state), "XDG_DATA_HOME": str(Path(tmp) / "data")}
+            r = subprocess.run([str(ROOT / "bin/revish-files"), "--dump-json", str(sample)], env=env, capture_output=True, text=True, check=True)
+            line = [ln for ln in r.stdout.splitlines() if ln.startswith("{")][-1]
+            info = json.loads(line)
+            self.assertEqual(info["preset"], "TEA PARTY")
+            self.assertEqual(info["uiScale"], 135)
+            self.assertEqual(info["count"], 1)
+            self.assertEqual(info["entries"][0]["name"], "hello.txt")
+        dock = (ROOT / "modules/dock/Dock.qml").read_text()
+        self.assertIn('Icons.openFolder("trash:///")', dock)
+        self.assertNotIn('["xdg-open", "trash:///"]', dock)
+
+
 if __name__ == "__main__":
     unittest.main()

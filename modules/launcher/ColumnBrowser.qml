@@ -67,7 +67,7 @@ Item {
         if (!e) return
         if (e.app) launcher.launchApp(e.app)
         else if (e.win) { Windows.activate(e.win); Ui.launcher = false }
-        else if (e.path !== undefined) { Quickshell.execDetached(["xdg-open", home + e.path]); Ui.launcher = false }
+        else if (e.path !== undefined) { Icons.openFolder(home + e.path); Ui.launcher = false }
         else if (e.more && n < 2) { depth = n + 1 }
     }
     // keys forwarded by the launcher's input line; true when handled

@@ -1,0 +1,85 @@
+#!/bin/sh
+# open-folder.sh — open a directory, trash:/// or reveal a file (--select) in the configured file manager
+# inside the session's private profile (XDG_CONFIG_HOME), so Dolphin, Nemo and revish-files always follow the active
+# ReviSH preset and trash:/// never falls through to a web browser (ROADMAP 40, 42, 43, 50).
+#
+#   open-folder.sh [--fm COMMAND] [--select] PATH_OR_TRASH
+set -u
+here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+root=$(CDPATH= cd -- "$here/.." && pwd)
+fm=""
+select_mode=0
+
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --fm) fm=${2:-}; shift 2 ;;
+        --select) select_mode=1; shift ;;
+        --) shift; break ;;
+        *) break ;;
+    esac
+done
+
+target=${1:-"$HOME"}
+case "$target" in
+    "~"/*) target="$HOME/${target#\~/}" ;;
+    "~") target="$HOME" ;;
+esac
+
+if [ -z "$fm" ]; then
+    cfg="${REVISH_BASE_CONFIG_HOME:-${XDG_CONFIG_HOME:-$HOME/.config}}/revish/settings.json"
+    if [ -r "$cfg" ]; then
+        fm=$(sed -n 's/.*"config\.fileManager"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$cfg" | head -n 1)
+    fi
+fi
+[ -n "$fm" ] || fm=nemo
+
+# Apply session private profile environment so Qt/KDE (Dolphin, Ark) and GTK (Nemo) use the preset's look
+profile=$("$root/bin/revish-helper" profile path 2>/dev/null || true)
+if [ -n "$profile" ] && [ -d "$profile" ]; then
+    export REVISH_BASE_CONFIG_HOME="${REVISH_BASE_CONFIG_HOME:-${XDG_CONFIG_HOME:-$HOME/.config}}"
+    export XDG_CONFIG_HOME="$profile"
+    export QT_QPA_PLATFORMTHEME="${QT_QPA_PLATFORMTHEME:-qt6ct}"
+fi
+
+fm_bin=${fm%% *}
+case "$fm_bin" in
+    revish-files|zaiac-files|files)
+        if [ "$select_mode" = 1 ]; then
+            exec sh "$here/app.sh" files --select "$target"
+        else
+            exec sh "$here/app.sh" files "$target"
+        fi
+        ;;
+esac
+
+if ! command -v "$fm_bin" >/dev/null 2>&1; then
+    for cand in nemo dolphin thunar pcmanfm-qt pcmanfm nautilus caja; do
+        if command -v "$cand" >/dev/null 2>&1; then fm_bin=$cand; break; fi
+    done
+    if ! command -v "$fm_bin" >/dev/null 2>&1 && [ -x "$root/bin/revish-files" -o -f "$root/tools/apps/files.cpp" ]; then
+        if [ "$select_mode" = 1 ]; then exec sh "$here/app.sh" files --select "$target"; else exec sh "$here/app.sh" files "$target"; fi
+    fi
+fi
+
+# Trash handling: never pass trash:/// to xdg-open (which can open a web browser when browser claims unknown schemes)
+if [ "$target" = "trash:///" ] || [ "$target" = "trash:/" ] || [ "$target" = "trash:" ]; then
+    trash_dir="${XDG_DATA_HOME:-$HOME/.local/share}/Trash/files"
+    mkdir -p "$trash_dir" "${XDG_DATA_HOME:-$HOME/.local/share}/Trash/info" 2>/dev/null || true
+    case "$fm_bin" in
+        dolphin) exec "$fm_bin" "trash:/" ;;
+        nemo|nautilus|thunar|pcmanfm|pcmanfm-qt|caja) exec "$fm_bin" "trash:///" ;;
+        *) exec "$fm_bin" "$trash_dir" ;;
+    esac
+fi
+
+if [ "$select_mode" = 1 ]; then
+    case "$fm_bin" in
+        dolphin|nemo|nautilus) exec "$fm_bin" --select "$target" ;;
+        *) [ -d "$target" ] && exec "$fm_bin" "$target" || exec "$fm_bin" "$(dirname -- "$target")" ;;
+    esac
+fi
+
+if [ -d "$target" ]; then
+    exec "$fm_bin" "$target"
+fi
+exec xdg-open "$target"

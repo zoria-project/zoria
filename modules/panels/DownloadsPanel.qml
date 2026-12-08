@@ -172,7 +172,7 @@ FloatingPanel {
 
         RowLayout {
             Layout.fillWidth: true
-            Btn { label: "FOLDER ↗"; fontSize: 10; onClicked: Quickshell.execDetached([Config.fileManager, Downloads.dir]) }
+            Btn { label: "FOLDER ↗"; fontSize: 10; onClicked: Icons.openFolder(Downloads.dir) }
             Btn { label: "CLEAR FINISHED"; fontSize: 10; enabled: Downloads.jobs.some(j => j.status !== "running" && j.status !== "queued"); onClicked: Downloads.clearFinished() }
             Item { Layout.fillWidth: true }
             Txt { text: Downloads.queuedCount ? Downloads.queuedCount + " queued" : ""; color: Theme.fgFaint; font.pixelSize: 10 }

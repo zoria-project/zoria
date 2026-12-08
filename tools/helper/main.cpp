@@ -101,6 +101,7 @@ int main(int argc, char** argv) {
     if (part == "app-entries") return appentries::main(args);
     if (part == "system") return syssettings::main(args);
     if (part == "mono-theme") return icons::main(args);
+    if (part == "icons") return icons::resolveMain(args);
     fprintf(stderr, "revish-helper: no part called %s\n", part.c_str());
     return 2;
 }

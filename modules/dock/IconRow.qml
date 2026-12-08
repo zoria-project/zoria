@@ -27,8 +27,7 @@ PanelWindow {
 
     function iconOf(w) {
         const entry = DesktopEntries.byId(w.cls) || DesktopEntries.heuristicLookup(w.cls)
-        const name = entry && entry.icon ? entry.icon : w.cls
-        try { return Quickshell.iconPath(String(name), true) || Quickshell.iconPath("application-x-executable", true) } catch (e) { return "" }
+        return Icons.resolve(entry && entry.icon ? entry.icon : "", w.cls)
     }
 
     Row {

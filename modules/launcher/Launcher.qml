@@ -59,14 +59,8 @@ PanelWindow {
     property string plasmaCategory: "FAVORITES"
     property int plasmaCurrent: 0
 
-    function iconPathFor(name) {
-        Config.iconRevision
-        if (!name) return ""
-        try {
-            return Quickshell.iconPath(String(name), true) || Quickshell.iconPath("application-x-executable", true) || ""
-        } catch (e) {
-            return ""
-        }
+    function iconPathFor(name, cls) {
+        return Icons.resolve(name, cls || "")
     }
     onShowJobChanged: Qt.callLater(() => {
         if (root.showJob) jobTerminal.forceActiveFocus()
@@ -580,7 +574,7 @@ PanelWindow {
         if (r.kind === "app") { root.launchApp(r.entry) }
         else if (r.kind === "window") Windows.activate(r.id)
         else if (r.kind === "calc") Quickshell.execDetached(["wl-copy", "--", r.value])
-        else if (r.kind === "path") Quickshell.execDetached(["sh", "-c", "xdg-open \"$1\"", "sh", r.path.replace(/^~/, Quickshell.env("HOME") || "~")])
+        else if (r.kind === "path") Icons.openFolder(r.path.replace(/^~/, Quickshell.env("HOME") || "~"))
         else if (r.kind === "web") Panels.run("web", ["--open", r.q])
         else if (r.kind === "clip") Clipboard.copy(r.id)
         else if (r.kind === "locket") Locket.copy(r.item)
@@ -1156,9 +1150,9 @@ PanelWindow {
                         spacing: 2
                         Txt { Layout.fillWidth: true; Layout.bottomMargin: 4; text: Quickshell.env("USER") || "USER"; font.bold: true; elide: Text.ElideRight; color: root.glassStart ? "white" : Theme.fg }
                         Rectangle { Layout.fillWidth: true; height: 1; color: root.glassStart ? Qt.alpha("white", 0.25) : Theme.lineDim }
-                        StartLink { Layout.fillWidth: true; ink: root.glassStart ? "white" : Theme.fg; label: "Documents"; onClicked: { Ui.launcher = false; Quickshell.execDetached(["xdg-open", (Quickshell.env("HOME") || "/") + "/Documents"]) } }
-                        StartLink { Layout.fillWidth: true; ink: root.glassStart ? "white" : Theme.fg; label: "Pictures"; onClicked: { Ui.launcher = false; Quickshell.execDetached(["xdg-open", (Quickshell.env("HOME") || "/") + "/Pictures"]) } }
-                        StartLink { Layout.fillWidth: true; ink: root.glassStart ? "white" : Theme.fg; label: "Music"; onClicked: { Ui.launcher = false; Quickshell.execDetached(["xdg-open", (Quickshell.env("HOME") || "/") + "/Music"]) } }
+                        StartLink { Layout.fillWidth: true; ink: root.glassStart ? "white" : Theme.fg; label: "Documents"; onClicked: { Ui.launcher = false; Icons.openFolder((Quickshell.env("HOME") || "/") + "/Documents") } }
+                        StartLink { Layout.fillWidth: true; ink: root.glassStart ? "white" : Theme.fg; label: "Pictures"; onClicked: { Ui.launcher = false; Icons.openFolder((Quickshell.env("HOME") || "/") + "/Pictures") } }
+                        StartLink { Layout.fillWidth: true; ink: root.glassStart ? "white" : Theme.fg; label: "Music"; onClicked: { Ui.launcher = false; Icons.openFolder((Quickshell.env("HOME") || "/") + "/Music") } }
                         Rectangle { Layout.fillWidth: true; height: 1; color: root.glassStart ? Qt.alpha("white", 0.25) : Theme.lineDim }
                         StartLink { Layout.fillWidth: true; ink: root.glassStart ? "white" : Theme.fg; label: "Administrative Tools"; onClicked: { Ui.launcher = false; if (!Ui.admin) Ui.toggleAdmin() } }
                         StartLink { Layout.fillWidth: true; ink: root.glassStart ? "white" : Theme.fg; label: "Control Panel"; onClicked: { Ui.launcher = false; Panels.setOpen("cfg", true) } }
@@ -1249,7 +1243,7 @@ PanelWindow {
                 Layout.fillHeight: true
                 RowLayout {
                     Layout.fillWidth: true
-                    Btn { label: "Workspace"; onClicked: { Ui.launcher = false; Quickshell.execDetached(["xdg-open", Quickshell.env("HOME")]) } }
+                    Btn { label: "Workspace"; onClicked: { Ui.launcher = false; Icons.openFolder(Quickshell.env("HOME")) } }
                     Btn { label: "Preferences"; onClicked: { Ui.launcher = false; Panels.setOpen("cfg", true) } }
                     Btn { label: "System"; onClicked: { Ui.launcher = false; Ui.toggleAdmin() } }
                     Item { Layout.fillWidth: true }

@@ -185,6 +185,86 @@ EOF
     elif command -v qdbus >/dev/null 2>&1; then
         qdbus org.kde.KWin /KWin reconfigure >/dev/null 2>&1 || true
     fi
+elif [ "$CFG" != "${REVISH_BASE_CONFIG_HOME:-${XDG_CONFIG_HOME:-$HOME/.config}}" ] && [ -d "$CFG" ]; then
+    # Native isolated profile (Hyprland, Wayfire, labwc): update private profile's kdeglobals so Dolphin and Ark follow live palettes too,
+    # never touching ~/.config/kdeglobals or ~/.local/share/color-schemes.
+    pbgAlt=${bgAlt:-$bg}; pbgRaised=${bgRaised:-$pbgAlt}; pfgDim=${fgDim:-$fg}
+    pline=${line:-$accent}; ponAccent=${onAccent:-$bg}
+    pfile="$CFG/kdeglobals"
+    cat >"$pfile.revish.tmp" <<EOF
+[General]
+ColorScheme=ReviSH-Live
+Name=$NAME
+
+[KDE]
+widgetStyle=Fusion
+
+[Colors:Window]
+BackgroundNormal=$(rgb "$bg")
+BackgroundAlternate=$(rgb "$pbgAlt")
+ForegroundNormal=$(rgb "$fg")
+ForegroundInactive=$(rgb "$pfgDim")
+ForegroundActive=$(rgb "$accent")
+ForegroundLink=$(rgb "$accent")
+DecorationFocus=$(rgb "$accent")
+DecorationHover=$(rgb "$pline")
+
+[Colors:View]
+BackgroundNormal=$(rgb "$pbgAlt")
+BackgroundAlternate=$(rgb "$pbgRaised")
+ForegroundNormal=$(rgb "$fg")
+ForegroundInactive=$(rgb "$pfgDim")
+ForegroundActive=$(rgb "$accent")
+ForegroundLink=$(rgb "$accent")
+DecorationFocus=$(rgb "$accent")
+DecorationHover=$(rgb "$pline")
+
+[Colors:Button]
+BackgroundNormal=$(rgb "$pbgRaised")
+BackgroundAlternate=$(rgb "$pbgAlt")
+ForegroundNormal=$(rgb "$fg")
+ForegroundInactive=$(rgb "$pfgDim")
+ForegroundActive=$(rgb "$accent")
+DecorationFocus=$(rgb "$accent")
+DecorationHover=$(rgb "$pline")
+
+[Colors:Header]
+BackgroundNormal=$(rgb "$bg")
+BackgroundAlternate=$(rgb "$pbgAlt")
+ForegroundNormal=$(rgb "$fg")
+ForegroundInactive=$(rgb "$pfgDim")
+ForegroundActive=$(rgb "$accent")
+DecorationFocus=$(rgb "$accent")
+DecorationHover=$(rgb "$pline")
+
+[Colors:Selection]
+BackgroundNormal=$(rgb "$accent")
+BackgroundAlternate=$(rgb "$accent")
+ForegroundNormal=$(rgb "$ponAccent")
+ForegroundInactive=$(rgb "$ponAccent")
+ForegroundActive=$(rgb "$ponAccent")
+DecorationFocus=$(rgb "$accent")
+DecorationHover=$(rgb "$pline")
+
+[Colors:Tooltip]
+BackgroundNormal=$(rgb "$pbgAlt")
+BackgroundAlternate=$(rgb "$pbgRaised")
+ForegroundNormal=$(rgb "$fg")
+ForegroundInactive=$(rgb "$pfgDim")
+
+[Colors:Complementary]
+BackgroundNormal=$(rgb "$pbgAlt")
+BackgroundAlternate=$(rgb "$bg")
+ForegroundNormal=$(rgb "$fg")
+ForegroundInactive=$(rgb "$pfgDim")
+EOF
+    if [ -f "$pfile" ]; then
+        awk '/^\[Icons\]/{p=1;print;next} /^\[/{p=0} p{print}' "$pfile" >>"$pfile.revish.tmp"
+    fi
+    mv -f "$pfile.revish.tmp" "$pfile"
+    if [ -z "${REVISH_TEST:-}" ] && command -v dbus-send >/dev/null 2>&1; then
+        dbus-send --session --type=signal /KGlobalSettings org.kde.KGlobalSettings.notifyChange int32:0 int32:0 >/dev/null 2>&1 || true
+    fi
 fi
 
 # Console colours are independent of KDE surfaces. Legacy callers retain their inputs.

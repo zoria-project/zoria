@@ -26,7 +26,7 @@ FloatingPanel {
     }
     headerExtra: [
         Btn { visible: Config.noxInStrata; label: "SUMMARISE"; flat: true; fontSize: 10; onClicked: root.summarise() },      // NOX, on this computer
-        Btn { label: "FOLDER"; flat: true; fontSize: 10; onClicked: Quickshell.execDetached(["sh", "-c", "mkdir -p \"$1\" && xdg-open \"$1\"", "sh", Journal.entryDir]) }
+        Btn { label: "FOLDER"; flat: true; fontSize: 10; onClicked: Quickshell.execDetached(["sh", "-c", "mkdir -p \"$1\" && exec sh \"$2\" --fm \"$3\" \"$1\"", "sh", Journal.entryDir, Quickshell.shellPath("scripts/open-folder.sh"), Config.fileManager]) }
     ]
 
     function dur(s) {

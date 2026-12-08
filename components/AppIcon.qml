@@ -37,19 +37,30 @@ Item {
     readonly property bool tint: !artwork && (mono || Config.iconThemeMonochrome || source.indexOf("-symbolic") >= 0)
     // a plate icon (a square or disc with the picture inside) in a mono style: its prepared mask, not its silhouette
     readonly property string monoMask: tint && mono ? MonoIcons.mask(source) : ""
-    readonly property int iconRevision: Config.iconRevision
+    readonly property int iconRevision: Config.iconRevision + Icons.generation
     property bool refreshHidden: false
+    readonly property string effectiveSource: forceTile || refreshHidden ? "" : (monoMask || source)
     readonly property bool forceTile: Config.iconStyle === "native" && fallbackText !== ""
-    readonly property bool tile: fallbackText !== "" && (forceTile || (img.status !== Image.Ready && resolvedPixelKind === ""))
+    readonly property bool tile: fallbackText !== "" && (forceTile || ((effectiveSource === "" || img.status !== Image.Ready) && resolvedPixelKind === ""))
+
+    function computeInitials(raw) {
+        const cleaned = String(raw || "").replace(/^(org|com|net|io)\.[a-z0-9_-]+\./i, "").trim()
+        if (cleaned === "") return "?"
+        const words = cleaned.split(/[\s._\-/]+/).filter(w => w.length > 0)
+        if (words.length >= 2)
+            return (words[0].charAt(0) + words[1].charAt(0)).toUpperCase()
+        const alnum = cleaned.replace(/[^\p{L}\p{N}]/gu, "")
+        return (alnum.length > 0 ? alnum : cleaned).slice(0, 2).toUpperCase()
+    }
     implicitWidth: 24
     implicitHeight: 24
 
     Image {
         id: img
         anchors.fill: parent
-        source: root.forceTile ? "" : (root.monoMask || root.source)
+        source: root.effectiveSource
         asynchronous: true        // loading inside the binding write crashed Qt (see art debounce in Media.qml)
-        cache: true
+        cache: !root.refreshHidden
         sourceSize.width: root.pixelStyle ? 16 * (root.pixelHiRes ? 2 : 1) : width * 2
         sourceSize.height: root.pixelStyle ? 16 * (root.pixelHiRes ? 2 : 1) : height * 2
         fillMode: Image.PreserveAspectFit
@@ -113,14 +124,11 @@ Item {
 
             Text {
                 anchors.centerIn: parent
-                text: root.fallbackText
-                    .replace(/^org\./, "")
-                    .replace(/[^A-Za-z0-9]/g, "")
-                    .slice(0, 2)
-                    .toUpperCase()
+                text: root.computeInitials(root.fallbackText)
                 color: Theme.fg
                 font.family: Theme.fontDisplay
-                font.pixelSize: Math.max(9, parent.height * 0.56)
+                font.weight: Font.DemiBold
+                font.pixelSize: Math.max(9, Math.round(parent.height * 0.48))
             }
         }
         Repeater {

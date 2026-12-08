@@ -6,9 +6,12 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <cstring>
+#include <filesystem>
 #include <map>
 #include <regex>
 #include <set>
+#include <unordered_map>
 
 using namespace helper;
 
@@ -147,6 +150,197 @@ bool monochrome(const std::string& theme) {
 int main(const std::vector<std::string>& args) {
     printf("%s\n", args.size() == 1 && monochrome(args[0]) ? "true" : "false");
     return 0;
+}
+
+static std::vector<std::string> allIconRoots() {
+    std::vector<std::string> out;
+    std::string extra = env("REVISH_ICON_DIRS");
+    if (!extra.empty()) {
+        for (auto& p : split(extra, ':'))
+            if (!trim(p).empty()) out.push_back(trim(p));
+    }
+    for (auto& r : iconRoots()) out.push_back(r);
+    return out;
+}
+
+static std::string detectActiveTheme() {
+    std::string base = env("REVISH_BASE_CONFIG_HOME");
+    if (base.empty()) base = configHome();
+    std::string st = trim(split(readFile(base + "/revish/icon-theme"), '\n')[0]);
+    if (!st.empty()) return st;
+    std::string inText;
+    if (readFile(base + "/revish/input.json", inText)) {
+        try {
+            js::Value d = js::parse(inText);
+            if (d["iconTheme"].isStr() && !trim(d["iconTheme"].s).empty()) return trim(d["iconTheme"].s);
+        } catch (const std::exception&) {}
+    }
+    auto qini = readIni(readFile(configHome() + "/qt6ct/qt6ct.conf"));
+    std::string qt = trim(iniGet(qini, "Appearance", "icon_theme"));
+    if (!qt.empty()) return qt;
+    for (auto cand : {"Papirus-Dark", "Papirus", "breeze-dark", "breeze", "Adwaita", "hicolor"})
+        for (auto& r : allIconRoots())
+            if (exists(r + "/" + cand + "/index.theme")) return cand;
+    return "hicolor";
+}
+
+static void collectInheritedThemes(const std::string& theme, const std::vector<std::string>& roots,
+                                   std::vector<std::string>& order, std::set<std::string>& seen) {
+    std::string t = trim(theme);
+    if (t.empty() || t.find('/') != std::string::npos || seen.count(t)) return;
+    seen.insert(t);
+    order.push_back(t);
+    for (auto& r : roots) {
+        std::string idxText;
+        if (!readFile(r + "/" + t + "/index.theme", idxText)) continue;
+        auto ini = readIni(idxText);
+        std::string inh = iniGet(ini, "Icon Theme", "Inherits");
+        for (auto& parent : split(inh, ','))
+            collectInheritedThemes(parent, roots, order, seen);
+        break;
+    }
+}
+
+static int scoreIconPath(const std::string& rel, const std::string& ext) {
+    int s = (ext == ".svg") ? 500 : (ext == ".png") ? 400 : 150;
+    if (rel.find("apps") != std::string::npos) s += 200;
+    else if (rel.find("places") != std::string::npos || rel.find("devices") != std::string::npos) s += 140;
+    else if (rel.find("Categories") != std::string::npos || rel.find("categories") != std::string::npos) s += 120;
+    if (rel.find("scalable") != std::string::npos) s += 90;
+    else if (rel.find("64") != std::string::npos || rel.find("48") != std::string::npos) s += 80;
+    else if (rel.find("32") != std::string::npos || rel.find("24") != std::string::npos) s += 50;
+    else if (rel.find("128") != std::string::npos || rel.find("256") != std::string::npos) s += 70;
+    if (rel.find("@2x") != std::string::npos) s -= 15;
+    return s;
+}
+
+static std::unordered_map<std::string, std::string> buildThemeMap(const std::string& requestedTheme) {
+    namespace fs = std::filesystem;
+    std::vector<std::string> roots = allIconRoots();
+    std::string start = !trim(requestedTheme).empty() ? trim(requestedTheme) : detectActiveTheme();
+    std::vector<std::string> themes;
+    std::set<std::string> seen;
+    collectInheritedThemes(start, roots, themes, seen);
+    collectInheritedThemes("hicolor", roots, themes, seen);
+
+    std::unordered_map<std::string, std::string> result;
+    std::error_code ec;
+
+    for (auto& th : themes) {
+        std::unordered_map<std::string, std::pair<int, std::string>> themeBest;
+        for (auto& r : roots) {
+            fs::path tdir = fs::path(r) / th;
+            if (!fs::is_directory(tdir, ec)) continue;
+            for (auto it = fs::recursive_directory_iterator(tdir, fs::directory_options::follow_directory_symlink, ec);
+                 it != fs::recursive_directory_iterator(); it.increment(ec)) {
+                if (ec) { ec.clear(); continue; }
+                if (it.depth() > 4) continue;
+                if (!it->is_regular_file(ec) && !it->is_symlink(ec)) continue;
+                fs::path p = it->path();
+                std::string ext = lower(p.extension().string());
+                if (ext != ".svg" && ext != ".png" && ext != ".xpm") continue;
+                std::string stem = p.stem().string();
+                if (stem.empty()) continue;
+                int sc = scoreIconPath(p.string().substr(tdir.string().size()), ext);
+                auto cur = themeBest.find(stem);
+                if (cur == themeBest.end() || sc > cur->second.first)
+                    themeBest[stem] = {sc, p.string()};
+            }
+        }
+        for (auto& [k, v] : themeBest)
+            if (result.find(k) == result.end()) result[k] = v.second;
+    }
+
+    // Pixmaps fallback (/usr/share/pixmaps or custom root/../pixmaps)
+    std::vector<std::string> pixDirs;
+    if (env("REVISH_ICON_DIRS").empty()) pixDirs.push_back("/usr/share/pixmaps");
+    for (auto& r : roots) {
+        fs::path sib = fs::path(r).parent_path() / "pixmaps";
+        if (fs::is_directory(sib, ec)) pixDirs.push_back(sib.string());
+    }
+    for (auto& pd : pixDirs) {
+        if (!fs::is_directory(pd, ec)) continue;
+        for (auto& entry : fs::directory_iterator(pd, ec)) {
+            if (ec) { ec.clear(); continue; }
+            fs::path p = entry.path();
+            std::string ext = lower(p.extension().string());
+            if (ext != ".svg" && ext != ".png" && ext != ".xpm") continue;
+            std::string stem = p.stem().string();
+            if (!stem.empty() && result.find(stem) == result.end()) result[stem] = p.string();
+        }
+    }
+    return result;
+}
+
+static bool validImageFile(const std::string& p) {
+    namespace fs = std::filesystem;
+    std::error_code ec;
+    if (!fs::is_regular_file(p, ec)) return false;
+    auto sz = fs::file_size(p, ec);
+    if (ec || sz < 8) return false;
+    FILE* f = fopen(p.c_str(), "rb");
+    if (!f) return false;
+    unsigned char hdr[64] = {0};
+    size_t n = fread(hdr, 1, sizeof hdr - 1, f);
+    fclose(f);
+    if (n < 8) return false;
+    // PNG magic
+    if (hdr[0] == 0x89 && hdr[1] == 'P' && hdr[2] == 'N' && hdr[3] == 'G') return true;
+    // SVG / XML / XPM text header
+    std::string s((const char*)hdr, n);
+    if (s.find("<svg") != std::string::npos || s.find("<?xml") != std::string::npos || s.find("<!DOCTYPE svg") != std::string::npos ||
+        s.find("/* XPM */") != std::string::npos)
+        return true;
+    // ICO / JPEG / WebP / BMP
+    if ((hdr[0] == 0xFF && hdr[1] == 0xD8) || (hdr[0] == 0 && hdr[1] == 0 && hdr[2] == 1 && hdr[3] == 0) ||
+        (hdr[0] == 'R' && hdr[1] == 'I' && hdr[2] == 'F' && hdr[3] == 'F') || (hdr[0] == 'B' && hdr[1] == 'M'))
+        return true;
+    return false;
+}
+
+static std::string resolveSingle(const std::unordered_map<std::string, std::string>& mp, const std::string& raw) {
+    std::string s = trim(raw);
+    if (s.empty()) return "";
+    if (startsWith(s, "file://")) s = s.substr(7);
+    if (!s.empty() && s[0] == '/') return validImageFile(s) ? s : "";
+    auto tryKey = [&](const std::string& k) -> std::string {
+        auto it = mp.find(k);
+        if (it != mp.end() && validImageFile(it->second)) return it->second;
+        return "";
+    };
+    if (std::string r = tryKey(s); !r.empty()) return r;
+    // Strip trailing .png/.svg/.xpm if a .desktop entry wrote Icon=foo.png
+    for (auto ext : {".png", ".svg", ".xpm"}) {
+        if (s.size() > strlen(ext) && lower(s.substr(s.size() - strlen(ext))) == ext) {
+            std::string stem = s.substr(0, s.size() - strlen(ext));
+            if (std::string r = tryKey(stem); !r.empty()) return r;
+        }
+    }
+    if (std::string r = tryKey(lower(s)); !r.empty()) return r;
+    return "";
+}
+
+int resolveMain(const std::vector<std::string>& args) {
+    std::string cmd = args.empty() ? "map" : args[0];
+    if (cmd == "map") {
+        std::string theme = args.size() >= 2 ? args[1] : "";
+        auto mp = buildThemeMap(theme);
+        js::Value out = js::Value::object();
+        for (auto& [k, v] : mp) out.set(k, v);
+        printf("%s\n", js::dump(out).c_str());
+        return 0;
+    }
+    if (cmd == "lookup" && args.size() >= 2) {
+        std::string theme = args[1];
+        auto mp = buildThemeMap(theme);
+        js::Value out = js::Value::object();
+        for (size_t i = 2; i < args.size(); i++)
+            out.set(args[i], resolveSingle(mp, args[i]));
+        printf("%s\n", js::dump(out).c_str());
+        return 0;
+    }
+    fprintf(stderr, "usage: revish-helper icons map [THEME] | lookup THEME NAME...\n");
+    return 2;
 }
 
 }  // namespace icons

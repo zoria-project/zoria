@@ -12,11 +12,17 @@ Singleton {
     property var masks: ({})
     property string index: ""
 
-    // a mask's file URL for an icon source ("image://icon/<name>"), or "" (draw the icon's own silhouette)
+    // a mask's file URL for an icon source ("image://icon/<name>" or "file:///.../<name>.svg"), or "" (draw the icon's own silhouette)
     function mask(source) {
         const s = String(source || "")
-        if (!wanted || s.indexOf("image://icon/") !== 0) return ""
-        const name = decodeURIComponent(s.slice(13).split("?")[0])
+        if (!wanted || s === "") return ""
+        let name = ""
+        if (s.indexOf("image://icon/") === 0)
+            name = decodeURIComponent(s.slice(13).split("?")[0])
+        else if (s.indexOf("file://") === 0)
+            name = decodeURIComponent(s.split("?")[0].split("/").pop()).replace(/\.(png|svg|xpm)$/i, "")
+        else
+            return ""
         return masks[name] || ""
     }
 

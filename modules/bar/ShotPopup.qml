@@ -39,5 +39,5 @@ BarPopup {
             }
         }
     }
-    Btn { label: "OPEN FOLDER ↗"; onClicked: { Quickshell.execDetached([Config.fileManager, Quickshell.env("HOME") + "/" + Config.screenshotDir]); Ui.popupClosed("shot") } }
+    Btn { label: "OPEN FOLDER ↗"; onClicked: { Icons.openFolder(Quickshell.env("HOME") + "/" + Config.screenshotDir); Ui.popupClosed("shot") } }
 }

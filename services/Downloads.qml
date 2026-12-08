@@ -146,8 +146,8 @@ Singleton {
     function clearFinished() { jobs = jobs.filter(j => j.status === "running" || j.status === "queued") }
     function openFile(j) { Quickshell.execDetached(["xdg-open", j.file || dir]) }
     function showInFolder(j) {
-        if (j.file) Quickshell.execDetached([Config.fileManager, "--select", j.file])
-        else Quickshell.execDetached([Config.fileManager, dir])
+        if (j.file) Icons.openFolder(j.file, true)
+        else Icons.openFolder(dir)
     }
 
     Timer { id: flush; interval: 250; onTriggered: root.touch() }

@@ -87,7 +87,7 @@ PanelWindow {
                     anchors.horizontalCenter: parent.horizontalCenter
                     y: 4
                     width: Config.desktopIconSize; height: width
-                    source: Quickshell.iconPath(tile.modelData.icon, true) || ""
+                    source: Icons.resolve(tile.modelData.icon, "")
                     fallbackText: tile.modelData.name
                     ink: tile.sel ? Theme.onAccent : Theme.fg
                 }
@@ -116,11 +116,11 @@ PanelWindow {
                         const at = tileMouse.mapToItem(null, ev.x, ev.y)
                         const sx = Config.desktopIconSide === "right" ? at.x + root.screen.width - root.width : at.x
                         const path = tile.modelData.path
-                        Menus.open([{ label: "Open", run: () => Quickshell.execDetached(["xdg-open", path]) }]
+                        Menus.open([{ label: "Open", run: () => Icons.openFolder(path) }]
                                    .concat(path.startsWith("/") && Nox.offered("files") ? [{ label: "Send to NOX", run: () => Nox.attachPath(path, true) }] : []),
                                    sx, at.y, root.screen)
                     }
-                    onDoubleClicked: Quickshell.execDetached(["xdg-open", tile.modelData.path])
+                    onDoubleClicked: Icons.openFolder(tile.modelData.path)
                 }
             }
         }

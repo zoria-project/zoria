@@ -53,9 +53,29 @@ std::string gtkCss(const std::string& name, const js::Value& sc) {
     lines.push_back("selection, *:selected { background-color: " + s(sc["highlight"]) + "; color: " + s(sc["highlight_text"]) + "; }");
     lines.push_back("tooltip, tooltip > * { background-color: " + get(sc, "tooltip_bg", s(sc["window"])) + "; color: " + get(sc, "tooltip_fg", text) +
                     "; border: 1px solid " + s(sc["border"]) + "; border-radius: " + r + "px; box-shadow: none; }");
+    // Nemo & GTK 3 file-manager surfaces and Polish-ready typography (ROADMAP 42): consistent toolbar, sidebar, path bar, list and icon grid
+    lines.push_back(".nemo-window, .nemo-window .background, window.nemo-window { background-color: " + s(sc["window"]) + "; color: " + text + "; }");
+    lines.push_back(".nemo-window toolbar, .nemo-window .primary-toolbar, toolbar, .primary-toolbar, menubar, .menubar, statusbar { background-color: " +
+                    s(sc["window"]) + "; color: " + text + "; border-color: " + s(sc["border"]) + "; }");
+    lines.push_back(".nemo-places-sidebar, placessidebar, .sidebar, .nemo-places-sidebar list, .nemo-places-sidebar treeview.view { background-color: " +
+                    s(sc["alt_base"]) + "; color: " + text + "; font-weight: 500; }");
+    lines.push_back(".nemo-places-sidebar row, placessidebar row { padding: 2px 4px; }");
+    lines.push_back(".nemo-places-sidebar row:hover, placessidebar row:hover, .nemo-window treeview.view:hover { background-color: " +
+                    mixLower(s(sc["alt_base"]), s(sc["highlight"]), 0.16) + "; }");
+    lines.push_back(".nemo-places-sidebar row:selected, placessidebar row:selected, .nemo-window .view:selected, treeview.view:selected, iconview:selected, .nemo-canvas-item:selected { background-color: " +
+                    s(sc["highlight"]) + "; color: " + s(sc["highlight_text"]) + "; }");
+    lines.push_back(".nemo-window .view, .nemo-window iconview, .nemo-window treeview.view, scrolledwindow > viewport, .view { background-color: " +
+                    s(sc["base"]) + "; color: " + baseText + "; }");
+    lines.push_back(".nemo-window .path-bar button, .path-bar button { font-weight: 500; padding: 3px 9px; background-color: " + s(sc["alt_base"]) +
+                    "; color: " + text + "; border: 1px solid " + s(sc["border"]) + "; }");
+    lines.push_back(".nemo-window .path-bar button:checked, .path-bar button:checked { font-weight: 600; background-color: " + s(sc["highlight"]) +
+                    "; color: " + s(sc["highlight_text"]) + "; }");
+    lines.push_back(".nemo-canvas-item { border-radius: " + r + "px; font-weight: 400; }");
     if (sc["font"].truthy()) {
         std::vector<std::string> fams;
         for (auto& f : split(sc["font"].str(), ',')) fams.push_back("\"" + trim(f) + "\"");
+        for (auto fb : {"Inter", "Noto Sans", "DejaVu Sans"}) fams.push_back(std::string("\"") + fb + "\"");
+        fams.push_back("sans-serif");
         lines.push_back("* { font-family: " + joinStr(fams, ", ") + "; }");
     }
     if (sc["bevel"].truthy()) {
@@ -102,20 +122,24 @@ std::string qt6ctPalette(const js::Value& sc) {
 
 std::string kdeScheme(const std::string& name, const js::Value& sc) {
     auto rgb = [](const std::string& h) { return std::to_string(hex2(h, 1)) + "," + std::to_string(hex2(h, 3)) + "," + std::to_string(hex2(h, 5)); };
-    std::string text = s(sc["text"]);
+    std::string text = s(sc["text"]), hover = mixLower(s(sc["base"]), s(sc["highlight"]), 0.28);
     std::vector<std::tuple<std::string, std::string, std::string, std::string>> secs = {
-        {"View", s(sc["base"]), get(sc, "base_text", text), s(sc["alt_base"])}, {"Window", s(sc["window"]), text, s(sc["window"])},
-        {"Button", s(sc["button"]), text, s(sc["button"])}, {"Tooltip", s(sc["window"]), text, s(sc["window"])},
-        {"Complementary", s(sc["window"]), text, s(sc["window"])}};
+        {"View", s(sc["base"]), get(sc, "base_text", text), s(sc["alt_base"])}, {"Window", s(sc["window"]), text, s(sc["alt_base"])},
+        {"Button", s(sc["button"]), text, s(sc["alt_base"])}, {"Tooltip", get(sc, "tooltip_bg", s(sc["window"])), get(sc, "tooltip_fg", text), s(sc["alt_base"])},
+        {"Complementary", s(sc["alt_base"]), text, s(sc["window"])}, {"Header", s(sc["window"]), text, s(sc["alt_base"])}};
     std::vector<std::string> sections;
     for (auto& [sec, bg, fg, alt] : secs)
         sections.push_back("[Colors:" + sec + "]\nBackgroundNormal=" + rgb(bg) + "\nBackgroundAlternate=" + rgb(alt) + "\nForegroundNormal=" + rgb(fg) +
-                           "\nForegroundInactive=" + rgb(s(sc["dim"])) + "\nForegroundLink=" + rgb(s(sc["link"])) + "\nForegroundVisited=" + rgb(s(sc["link"])) +
-                           "\nDecorationFocus=" + rgb(s(sc["focus"])) + "\nDecorationHover=" + rgb(s(sc["focus"])) + "\n");
+                           "\nForegroundInactive=" + rgb(s(sc["dim"])) + "\nForegroundActive=" + rgb(s(sc["highlight"])) + "\nForegroundLink=" + rgb(s(sc["link"])) +
+                           "\nForegroundVisited=" + rgb(s(sc["link"])) + "\nDecorationFocus=" + rgb(s(sc["focus"])) + "\nDecorationHover=" + rgb(hover) + "\n");
+    sections.push_back("[Colors:Header][Inactive]\nBackgroundNormal=" + rgb(s(sc["window"])) + "\nBackgroundAlternate=" + rgb(s(sc["alt_base"])) +
+                       "\nForegroundNormal=" + rgb(s(sc["dim"])) + "\nForegroundInactive=" + rgb(s(sc["dim"])) +
+                       "\nDecorationFocus=" + rgb(s(sc["focus"])) + "\nDecorationHover=" + rgb(hover) + "\n");
     sections.push_back("[Colors:Selection]\nBackgroundNormal=" + rgb(s(sc["highlight"])) + "\nBackgroundAlternate=" + rgb(s(sc["highlight"])) +
                        "\nForegroundNormal=" + rgb(s(sc["highlight_text"])) + "\nForegroundInactive=" + rgb(s(sc["highlight_text"])) +
-                       "\nDecorationFocus=" + rgb(s(sc["focus"])) + "\nDecorationHover=" + rgb(s(sc["focus"])) + "\n");
-    return "[General]\nName=ReviSH " + name + "\n\n" + joinStr(sections, "\n");
+                       "\nForegroundActive=" + rgb(s(sc["highlight_text"])) + "\nForegroundLink=" + rgb(s(sc["highlight_text"])) +
+                       "\nDecorationFocus=" + rgb(s(sc["focus"])) + "\nDecorationHover=" + rgb(hover) + "\n");
+    return "[General]\nColorScheme=ReviSH " + name + "\nName=ReviSH " + name + "\n\n" + joinStr(sections, "\n");
 }
 
 std::pair<std::string, js::Value> resolve(const std::string& preset, const std::string& phosphor, const std::string& appearance, const js::Value& palette) {
@@ -145,7 +169,40 @@ std::vector<std::string> applyToolkit(const std::string& preset, const std::stri
         auto ini = readIni(readFile(conf));
         iniSet(ini, "Appearance", "color_scheme_path", palettePath);
         iniSet(ini, "Appearance", "custom_palette", "true");
+        if (iniGet(ini, "Appearance", "style").empty()) iniSet(ini, "Appearance", "style", "Fusion");
+        std::string iconTheme = iniGet(ini, "Appearance", "icon_theme");
+        if (iconTheme.empty()) {
+            std::string baseCfg = env("REVISH_BASE_CONFIG_HOME");
+            if (baseCfg.empty()) baseCfg = configHome;
+            iconTheme = trim(split(readFile(baseCfg + "/revish/icon-theme"), '\n')[0]);
+        }
+        if (!iconTheme.empty()) iniSet(ini, "Appearance", "icon_theme", iconTheme);
         write(conf, writeIni(ini));
+
+        // Inside the private session profile (Hyprland, Wayfire, labwc), keep GTK settings.ini and private kdeglobals
+        // synced so Nemo, Dolphin and Ark inherit dark/light preference, Polish-clean font, palette and icon theme (ROADMAP 42, 43).
+        std::string darkPref = sc["dark"].truthy() ? "1" : "0";
+        std::string primaryFont = sc["font"].truthy() ? trim(split(sc["font"].str(), ',')[0]) : "Inter";
+        for (auto gtk : {"gtk-3.0", "gtk-4.0"}) {
+            std::string spath = configHome + "/" + gtk + "/settings.ini";
+            auto gini = readIni(readFile(spath));
+            iniSet(gini, "Settings", "gtk-application-prefer-dark-theme", darkPref);
+            iniSet(gini, "Settings", "gtk-font-name", primaryFont + " 10");
+            iniSet(gini, "Settings", "gtk-xft-antialias", "1");
+            iniSet(gini, "Settings", "gtk-xft-hinting", "1");
+            iniSet(gini, "Settings", "gtk-xft-hintstyle", "hintslight");
+            if (!iconTheme.empty()) iniSet(gini, "Settings", "gtk-icon-theme-name", iconTheme);
+            write(spath, writeIni(gini));
+        }
+
+        std::string kpath = configHome + "/kdeglobals";
+        auto kini = readIni(readFile(kpath));
+        auto schemeIni = readIni(kdeScheme(name, sc));
+        for (auto& [sec, kvs] : schemeIni)
+            for (auto& [k, v] : kvs) iniSet(kini, sec, k, v);
+        iniSet(kini, "KDE", "widgetStyle", "Fusion");
+        if (!iconTheme.empty()) iniSet(kini, "Icons", "Theme", iconTheme);
+        write(kpath, writeIni(kini));
     }
     if (kde) {
         std::string clean = name;

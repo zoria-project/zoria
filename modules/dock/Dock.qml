@@ -187,24 +187,10 @@ PanelWindow {
     // Icon lookup: a window class is not always a .desktop id, so try the obvious variants
     // before giving up — an unpinned app used to end up with no icon at all.
     function iconOf(name) {
-        Config.iconRevision // dependency: re-resolve every path after an icon-theme change
-        if (!name) return ""
-        try {
-            return Quickshell.iconPath(String(name), true) || ""
-        } catch (e) {
-            return ""
-        }
+        return Icons.resolve(name, "")
     }
     function iconFor(entry, cls) {
-        let p = entry ? iconOf(entry.icon) : ""
-        if (p !== "") return p
-        const c = String(cls || "")
-        const tail = c.indexOf(".") >= 0 ? c.split(".").pop() : c
-        for (const t of [c, c.toLowerCase(), tail, tail.toLowerCase(), c.split("-")[0].toLowerCase()]) {
-            p = iconOf(t)
-            if (p !== "") return p
-        }
-        return iconOf("application-x-executable")
+        return Icons.resolve(entry ? entry.icon : "", cls)
     }
 
     property int hoverIndex: -1
@@ -370,7 +356,7 @@ PanelWindow {
                 id: tileTrash
                 UtilityTile {
                     size: root.icon
-                    onClicked: Quickshell.execDetached(["xdg-open", "trash:///"])
+                    onClicked: Icons.openFolder("trash:///")
                     Item {                                          // the Recycler: a bin drawn in the ink colour
                         anchors.centerIn: parent; width: root.icon * 0.46; height: root.icon * 0.52
                         Rectangle { x: -3; y: 0; width: parent.width + 6; height: 3; color: Theme.fg }

@@ -72,19 +72,10 @@ Item {
     Component.onCompleted: syncKeys()
 
     function iconOf(name) {
-        Config.iconRevision
-        if (!name) return ""
-        try { return Quickshell.iconPath(String(name), true) || "" } catch (e) { return "" }
+        return Icons.resolve(name, "")
     }
     function iconFor(entry, cls) {
-        let p = entry ? iconOf(entry.icon) : ""
-        if (p !== "") return p
-        const c = String(cls || ""), tail = c.split(".").pop()
-        for (const t of [c, c.toLowerCase(), tail, tail.toLowerCase()]) {
-            p = iconOf(t)
-            if (p !== "") return p
-        }
-        return iconOf("application-x-executable")           // (a per-window key carries its class before the separator)
+        return Icons.resolve(entry ? entry.icon : "", cls)
     }
 
     JumpList { id: jump; barWindow: QsWindow.window }

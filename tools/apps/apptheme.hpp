@@ -31,8 +31,8 @@ struct Theme {
     QString line = "#c9cdd2", lineDim = "#2e3136";
     QString accent = "#e8ecf0", onAccent = "#0c0d0f", critical = "#ff5f46", amber = "#ffcd50", live = "#e8ecf0";
     QString font = "Iosevka Nerd Font", fontDisplay = "Less Perfect DOS VGA";
-    int fontSmall = 12, fontNormal = 14, fontLarge = 16, radius = 0, gap = 8, pad = 10;
-    QString surfaceStyle = "hud";
+    int fontSmall = 12, fontNormal = 14, fontLarge = 16, radius = 0, gap = 8, pad = 10, uiScale = 100;
+    QString surfaceStyle = "hud", iconStyle = "theme", iconTheme = "";
 };
 
 inline QString path() {
@@ -59,8 +59,9 @@ inline Theme load() {
     colour("fg", t.fg), colour("fgDim", t.fgDim), colour("fgFaint", t.fgFaint), colour("line", t.line), colour("lineDim", t.lineDim);
     colour("accent", t.accent), colour("onAccent", t.onAccent), colour("critical", t.critical), colour("amber", t.amber), colour("live", t.live);
     text("font", t.font), text("fontDisplay", t.fontDisplay), text("surfaceStyle", t.surfaceStyle);
+    text("iconStyle", t.iconStyle), text("iconTheme", t.iconTheme);
     number("fontSmall", t.fontSmall), number("fontNormal", t.fontNormal), number("fontLarge", t.fontLarge);
-    number("radius", t.radius), number("gap", t.gap), number("pad", t.pad);
+    number("radius", t.radius), number("gap", t.gap), number("pad", t.pad), number("uiScale", t.uiScale);
     return t;
 }
 
@@ -70,7 +71,8 @@ inline QJsonObject json(const Theme& t) {
             {"fg", t.fg}, {"fgDim", t.fgDim}, {"fgFaint", t.fgFaint}, {"line", t.line}, {"lineDim", t.lineDim}, {"accent", t.accent},
             {"onAccent", t.onAccent}, {"critical", t.critical}, {"amber", t.amber}, {"live", t.live}, {"font", t.font},
             {"fontDisplay", t.fontDisplay}, {"fontSmall", t.fontSmall}, {"fontNormal", t.fontNormal}, {"fontLarge", t.fontLarge},
-            {"radius", t.radius}, {"gap", t.gap}, {"pad", t.pad}, {"surfaceStyle", t.surfaceStyle}};
+            {"radius", t.radius}, {"gap", t.gap}, {"pad", t.pad}, {"surfaceStyle", t.surfaceStyle},
+            {"uiScale", t.uiScale}, {"iconStyle", t.iconStyle}, {"iconTheme", t.iconTheme}};
 }
 
 // `a` moved `t` (0..1) of the way to `b`

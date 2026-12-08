@@ -59,7 +59,7 @@ Singleton {
     function proceed(id) { command({ cmd: "proceed", id: id }); confirms = confirms.filter(c => c.id !== id) }
     function cancel(id) { command({ cmd: "cancel", id: id }); confirms = confirms.filter(c => c.id !== id); note(id, { state: "failed", text: "not sent" }) }
     function forget(fp) { command({ cmd: "forget", fp: fp }); peers = peers.map(p => p.fp === fp ? Object.assign({}, p, { known: false }) : p) }
-    function openInbox() { Quickshell.execDetached(["sh", "-c", 'mkdir -p "$1" && xdg-open "$1"', "sh", dir]) }
+    function openInbox() { Quickshell.execDetached(["sh", "-c", 'mkdir -p "$1" && exec sh "$2" --fm "$3" "$1"', "sh", dir, Quickshell.shellPath("scripts/open-folder.sh"), Config.fileManager]) }
     function sizeText(n) { return n >= 1073741824 ? (n / 1073741824).toFixed(1) + " GB" : n >= 1048576 ? (n / 1048576).toFixed(1) + " MB" : n >= 1024 ? Math.round(n / 1024) + " kB" : n + " B" }
 
     function note(id, change) {
