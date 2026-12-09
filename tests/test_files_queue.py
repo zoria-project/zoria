@@ -276,7 +276,7 @@ class Window(unittest.TestCase):
         self.assertIn("Inventory, Navigation, Deletion, EXtraction", entry)
         self.assertIn('setWindowTitle("INDEX")', source)
         self.assertIn('setApplicationName("revish-files")', source)
-        body = source[source.index("class FileManagerWindow"):]
+        body = source[source.index("class FileManagerWindow"):source.index("} // namespace")]   # the window itself, not main()'s test switches
         for direct in ("QFile::copy(", "removeRecursively(", "QFile::remove(", "QFile::rename(e.path"):
             self.assertNotIn(direct, body, direct)               # the window itself copies and deletes nothing
         for kind in ("Copy", "Move", "Trash", "Delete", "Restore", "Extract", "Compress"):
