@@ -120,7 +120,7 @@ class Actions(Base):
         self.assertTrue({"open", "compress", "copy", "trash"} <= ids)
 
     def test_nothing_selected_and_the_trash(self):
-        self.assertEqual(set(self.offered()), {"paste", "paste-link", "new-folder", "new-file", "terminal", "pin-here", "properties"})
+        self.assertEqual(set(self.offered()), {"paste", "paste-link", "new-folder", "new-file", "terminal", "new-tab", "pin-here", "properties"})
         self.do("trash", "a.txt")
         in_trash = self.run_files("trash:///", "--list-actions")["actions"]
         self.assertEqual([a["id"] for a in in_trash], ["empty-trash"])
