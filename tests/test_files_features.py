@@ -950,3 +950,21 @@ class DriveBars(Base):
         self.assertAlmostEqual(used, 1 - real.f_bavail / real.f_blocks, delta=0.05)
         self.assertNotIn("used", places["Home"])                   # a folder is not a drive
         self.assertNotIn("used", places["Trash"])
+
+
+class Questions(Base):
+    def test_the_rename_question_opens_wide_enough_with_the_name_selected_not_its_ending(self):
+        def shape(name):
+            return self.run_files("--ask-shape", name)
+
+        self.assertEqual(shape("report.txt")["stem"], 6)
+        self.assertEqual(shape("backup.tar.gz")["stem"], 6)        # the whole double ending stays
+        self.assertEqual(shape("Makefile")["stem"], 0)             # no ending: all of it selected
+        self.assertEqual(shape(".bashrc")["stem"], 0)
+        self.assertGreaterEqual(shape("a.txt")["width"], 460)      # never the narrow stock window
+        long_name = "a very long file name that would never have fitted in the small window " * 2 + ".pdf"
+        wide = shape(long_name)["width"]
+        self.assertGreater(wide, shape("a.txt")["width"])          # wider for a longer name …
+        self.assertLessEqual(wide, 900)                            # … up to a limit
+        source = (ROOT / "tools/apps/files.cpp").read_text()
+        self.assertNotIn("QInputDialog::getText", source)          # every question goes through the wide one

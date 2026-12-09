@@ -46,7 +46,6 @@
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QIcon>
-#include <QInputDialog>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -466,6 +465,9 @@ public:
         m_tabBar->setCurrentIndex(std::clamp(m_prefs.value("tab").toInt(), 0, int(open.size()) - 1));
     }
     void closeForTest() { close(); }
+    QJsonObject askShapeForTest(const QString& name) const {
+        return QJsonObject{{"stem", nameStem(name)}, {"width", std::max(askWidth(name), px(460))}};
+    }
     void setHold(bool on) { m_hold = on; m_holdBtn->blockSignals(true); m_holdBtn->setChecked(on); m_holdBtn->blockSignals(false); }
     void placeBeforeForTest(const QString& path, const QString& before) { placeBefore(path, before); }
     void setCopied(const QStringList& paths) { m_clipPaths = paths; m_clipCut = false; }
@@ -1648,9 +1650,43 @@ private:
         return path;
     }
     // a question with a text answer; with no one at the window (tests) the answer comes from REVISH_FILES_ANSWER
-    QString askText(const QString& title, const QString& label, const QString& suggestion, bool* ok) {
+    // The window it asks in is wide enough for a long name from the start (the stock one opened too small and had to
+    // be pulled wider). nameOnly: the suggestion is a file's name, so only the part before its ending is selected, and
+    // typing replaces the name while the ending stays.
+    QString askText(const QString& title, const QString& label, const QString& suggestion, bool* ok, bool nameOnly = false) {
         if (m_unattended) { *ok = qEnvironmentVariableIsSet("REVISH_FILES_ANSWER"); return qEnvironmentVariable("REVISH_FILES_ANSWER"); }
-        return QInputDialog::getText(this, title, label, QLineEdit::Normal, suggestion, ok);
+        QDialog dlg(this);
+        dlg.setWindowTitle(title);
+        auto* lay = new QVBoxLayout(&dlg);
+        lay->setContentsMargins(px(16), px(14), px(16), px(12));
+        lay->setSpacing(px(8));
+        auto* text = new QLabel(label, &dlg);
+        text->setWordWrap(true);
+        auto* edit = new QLineEdit(suggestion, &dlg);
+        edit->setMinimumWidth(std::max(askWidth(suggestion), px(460)));
+        auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dlg);
+        lay->addWidget(text);
+        lay->addWidget(edit);
+        lay->addWidget(buttons);
+        connect(buttons, &QDialogButtonBox::accepted, &dlg, &QDialog::accept);
+        connect(buttons, &QDialogButtonBox::rejected, &dlg, &QDialog::reject);
+        auto stem = nameStem(suggestion);
+        if (nameOnly && stem > 0) edit->setSelection(0, stem); else edit->selectAll();
+        edit->setFocus();
+        *ok = dlg.exec() == QDialog::Accepted;
+        return edit->text();
+    }
+    // how wide the field must be to show the whole suggestion, up to most of the screen
+    int askWidth(const QString& suggestion) const {
+        int want = QFontMetrics(font()).horizontalAdvance(suggestion) + px(48);
+        return std::min(want, px(900));
+    }
+    // where a file name's ending begins (archive.tar.gz ends at .tar.gz); 0 when it has none to speak of
+    static int nameStem(const QString& name) {
+        for (const char* two : {".tar.gz", ".tar.xz", ".tar.bz2", ".tar.zst"})
+            if (name.endsWith(two, Qt::CaseInsensitive) && name.size() > int(qstrlen(two))) return int(name.size()) - int(qstrlen(two));
+        int dot = int(name.lastIndexOf('.'));
+        return dot > 0 ? dot : 0;
     }
     void tell(const QString& title, const QString& text) {
         if (m_unattended) m_statusLabel->setText(text); else QMessageBox::warning(this, title, text);
@@ -2129,6 +2165,10 @@ private:
         dlg.setWindowTitle(o.value("name").toString());
         auto* form = new QFormLayout(&dlg);
         form->setLabelAlignment(Qt::AlignRight);
+        form->setContentsMargins(px(18), px(16), px(18), px(12));
+        form->setHorizontalSpacing(px(14));
+        form->setVerticalSpacing(px(8));
+        dlg.setMinimumWidth(px(480));
         auto row = [&](const QString& label, const QString& value) {
             auto* v = new QLabel(value, &dlg);
             v->setTextInteractionFlags(Qt::TextSelectableByMouse);
@@ -2772,7 +2812,7 @@ private:
     void createFile() {
         if (!isPlainFolder(m_currentPath)) return;
         bool ok = false;
-        QString name = askText("New File", "File name:", "New File.txt", &ok).trimmed();
+        QString name = askText("New File", "File name:", "New File.txt", &ok, true).trimmed();
         if (!ok || name.isEmpty() || name.contains('/')) return;
         QString dst = uniqueSibling(m_currentPath, name);
         QFile f(dst);
@@ -2790,7 +2830,7 @@ private:
         if (sel.isEmpty()) return;
         QFileInfo fi(sel.first().path);
         bool ok = false;
-        QString next = askText("Rename", "New name:", fi.fileName(), &ok).trimmed();
+        QString next = askText("Rename", "New name:", fi.fileName(), &ok, !fi.isDir()).trimmed();
         if (!ok || next.isEmpty() || next == fi.fileName() || next.contains('/')) return;
         QString dst = fi.dir().filePath(next);
         if (fq::there(dst)) {
@@ -3167,7 +3207,7 @@ private:
         if (paths.isEmpty() || isTrashUri(m_currentPath)) return;
         bool ok = false;
         QString defName = (paths.size() == 1 ? QFileInfo(paths.first()).completeBaseName() : QFileInfo(m_currentPath).fileName()) + ".tar.gz";
-        QString outName = askText("Compress to Archive", "Archive name (.tar.gz, .tar.xz, .tar.zst or .zip):", defName, &ok).trimmed();
+        QString outName = askText("Compress to Archive", "Archive name (.tar.gz, .tar.xz, .tar.zst or .zip):", defName, &ok, true).trimmed();
         if (!ok || outName.isEmpty() || outName.contains('/')) return;
         enqueue(fq::Kind::Compress, paths, QDir(m_currentPath).filePath(outName));
     }
@@ -3490,7 +3530,7 @@ int main(int argc, char** argv) {
     bool drop = false, icons = false, completing = false, hold = false, placing = false;
     QString placePath, placeBefore, search, chmodLetters, chmodPath, mount, unmount;
     bool eject = false, split = false, right = false, closing = false;
-    QString splitOther;
+    QString splitOther, askShape;
     QStringList copied, thenActions;
     QString view, complete, properties, iconName, iconDir;
     bool listActions = false;
@@ -3510,6 +3550,7 @@ int main(int argc, char** argv) {
         else if (args[i] == "--move") moveHere = true;
         else if (args[i] == "--icons") icons = true;
         else if (args[i] == "--hold") hold = true;
+        else if (args[i] == "--ask-shape" && i + 1 < args.size()) askShape = args[++i];
         else if (args[i] == "--close") closing = true;
         else if (args[i] == "--split") { split = true; if (i + 1 < args.size() && !args[i + 1].startsWith("--")) splitOther = args[++i]; }
         else if (args[i] == "--right") right = true;
@@ -3548,6 +3589,12 @@ int main(int argc, char** argv) {
     if (target.isEmpty() && selectPath.isEmpty()) win.restoreTabs();
     win.restoreSplit();
     if (split) win.splitForTest(splitOther, right);
+    if (!askShape.isNull()) {                                     // how the question for this name would open: tests
+        QByteArray text = QJsonDocument(win.askShapeForTest(askShape)).toJson(QJsonDocument::Compact);
+        fwrite(text.constData(), 1, size_t(text.size()), stdout);
+        fputc('\n', stdout);
+        return 0;
+    }
     if (hold) win.setHold(true);
     if (!chmodPath.isEmpty()) return win.chmodForTest(chmodPath, chmodLetters) ? 0 : 1;
     if (!search.isEmpty()) win.searchForTest(search);
