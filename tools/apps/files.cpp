@@ -47,6 +47,8 @@
 #include <QMessageBox>
 #include <QMimeData>
 #include <QMimeDatabase>
+#include <QPainter>
+#include <QPainterPath>
 #include <QProcess>
 #include <QProgressBar>
 #include <QPushButton>
@@ -150,6 +152,42 @@ public:
     }
 };
 
+// The toolbar's icons, drawn here in the theme's ink so they are the same on every icon theme: a 16-unit box, one line
+// weight, round ends.
+QIcon glyph(const QString& name, const QColor& ink, int size) {
+    const qreal dpr = 2.0;
+    QPixmap pm(int(size * dpr), int(size * dpr));
+    pm.fill(Qt::transparent);
+    QPainter g(&pm);
+    g.setRenderHint(QPainter::Antialiasing);
+    g.scale(size * dpr / 16.0, size * dpr / 16.0);
+    g.setPen(QPen(ink, 1.5, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    g.setBrush(Qt::NoBrush);
+    QPainterPath p;
+    if (name == "back") { p.moveTo(9.5, 3.5); p.lineTo(5, 8); p.lineTo(9.5, 12.5); }
+    else if (name == "forward") { p.moveTo(6.5, 3.5); p.lineTo(11, 8); p.lineTo(6.5, 12.5); }
+    else if (name == "up") { p.moveTo(3.5, 8.5); p.lineTo(8, 4); p.lineTo(12.5, 8.5); p.moveTo(8, 4); p.lineTo(8, 13); }
+    else if (name == "home") { p.moveTo(2.5, 8); p.lineTo(8, 3); p.lineTo(13.5, 8); p.moveTo(4, 7); p.lineTo(4, 13); p.lineTo(12, 13); p.lineTo(12, 7); }
+    else if (name == "new-folder") {
+        p.moveTo(2, 4.5); p.lineTo(6, 4.5); p.lineTo(7.5, 6); p.lineTo(14, 6); p.lineTo(14, 12.5); p.lineTo(2, 12.5); p.closeSubpath();
+        p.moveTo(8, 7.8); p.lineTo(8, 10.8); p.moveTo(6.5, 9.3); p.lineTo(9.5, 9.3);
+    }
+    else if (name == "grid") { for (qreal x : {3.0, 9.0}) for (qreal y : {3.0, 9.0}) p.addRoundedRect(QRectF(x, y, 4, 4), 1, 1); }
+    else if (name == "list") { for (qreal y : {4.0, 8.0, 12.0}) { p.moveTo(2.5, y); p.lineTo(3, y); p.moveTo(6, y); p.lineTo(13.5, y); } }
+    else if (name == "eye" || name == "eye-off") {
+        p.moveTo(1.5, 8); p.quadTo(8, 1.5, 14.5, 8); p.quadTo(8, 14.5, 1.5, 8);
+        p.addEllipse(QPointF(8, 8), 2, 2);
+        if (name == "eye-off") { p.moveTo(3, 13); p.lineTo(13, 3); }
+    }
+    else if (name == "search") { p.addEllipse(QPointF(7, 7), 4, 4); p.moveTo(10, 10); p.lineTo(13.5, 13.5); }
+    else if (name == "trash") { p.moveTo(3, 4.5); p.lineTo(13, 4.5); p.moveTo(6, 4.5); p.lineTo(6.5, 2.8); p.lineTo(9.5, 2.8); p.lineTo(10, 4.5);
+                                p.moveTo(4.2, 4.5); p.lineTo(5, 13.2); p.lineTo(11, 13.2); p.lineTo(11.8, 4.5); }
+    g.drawPath(p);
+    g.end();
+    pm.setDevicePixelRatio(dpr);
+    return QIcon(pm);
+}
+
 // A view that gives its files to a drag and takes dropped ones: what was dropped, on which path (empty: on the view
 // itself), and whether to move (Shift) rather than copy.
 template <class Base>
@@ -240,6 +278,7 @@ public:
             {"count", arr.size()},
             {"entries", arr},
             {"places", placesJson()},
+            {"crumbs", crumbsJson()},
             {"status", m_statusLabel->text()},
             {"title", windowTitle()},
             {"queue", queueJson()},
@@ -254,6 +293,7 @@ public:
         return out;
     }
     void open(const QString& target) { navigateTo(target, true); }
+    void showIcons() { if (!m_gridMode) m_viewBtn->click(); }
     // --drop-on: the same as files let go over a place in the sidebar or a folder
     void dropOn(const QString& target, const QStringList& files, bool move) { handleDrop(files, target, move); }
     // RAVEN's answer is waited for before anything is looked at (--dump-json, --list-actions, --shot)
@@ -283,6 +323,17 @@ protected:
     }
 
     bool eventFilter(QObject* watched, QEvent* event) override {
+        if (watched == m_crumbs && event->type() == QEvent::MouseButtonPress) { typePath(); return true; }
+        if (watched == m_pathEdit && (event->type() == QEvent::FocusOut ||
+                                      (event->type() == QEvent::KeyPress && static_cast<QKeyEvent*>(event)->key() == Qt::Key_Escape))) {
+            m_pathStack->setCurrentIndex(0);
+            m_pathEdit->setText(m_currentPath);
+            return event->type() == QEvent::KeyPress;
+        }
+        if (watched == m_filterEdit && event->type() == QEvent::KeyPress && static_cast<QKeyEvent*>(event)->key() == Qt::Key_Escape) {
+            m_filterBtn->setChecked(false);
+            return true;
+        }
         if ((watched == m_tree || watched == m_grid) && event->type() == QEvent::KeyPress) {
             auto* ke = static_cast<QKeyEvent*>(event);
             if (ke->key() == Qt::Key_Space && ke->modifiers() == Qt::NoModifier) {
@@ -326,7 +377,12 @@ private:
     QWidget* m_toolbar = nullptr;
     QToolButton *m_backBtn = nullptr, *m_fwdBtn = nullptr, *m_upBtn = nullptr, *m_homeBtn = nullptr;
     QLineEdit *m_pathEdit = nullptr, *m_filterEdit = nullptr;
-    QPushButton *m_newDirBtn = nullptr, *m_viewBtn = nullptr, *m_hiddenBtn = nullptr, *m_emptyTrashBtn = nullptr;
+    QToolButton *m_newDirBtn = nullptr, *m_viewBtn = nullptr, *m_hiddenBtn = nullptr, *m_filterBtn = nullptr;
+    QPushButton* m_emptyTrashBtn = nullptr;
+    QStackedWidget* m_pathStack = nullptr;      // the path as crumbs, or as text to type in
+    QWidget* m_crumbs = nullptr;
+    QLabel* m_sideTitle = nullptr;
+    QWidget* m_card = nullptr;
     QSplitter* m_splitter = nullptr;
     DropView<QListWidget>* m_places = nullptr;
     QStackedWidget* m_stack = nullptr;
@@ -386,48 +442,68 @@ private:
         m_toolbar->setObjectName("fmToolbar");
         auto* tb = new QHBoxLayout(m_toolbar);
 
-        auto makeNav = [&](const QString& txt, const QString& tip) {
+        auto tool = [&](const QString& tip, bool checkable = false) {
             auto* b = new QToolButton(m_toolbar);
-            b->setText(txt);
             b->setToolTip(tip);
-            tb->addWidget(b);
+            b->setCheckable(checkable);
+            b->setFocusPolicy(Qt::NoFocus);
             return b;
         };
-        m_backBtn = makeNav("←", "Back (Alt+Left)");
-        m_fwdBtn = makeNav("→", "Forward (Alt+Right)");
-        m_upBtn = makeNav("↑", "Parent folder (Alt+Up / Backspace)");
-        m_homeBtn = makeNav("⌂", "Home");
+        m_backBtn = tool("Back (Alt+Left)");
+        m_fwdBtn = tool("Forward (Alt+Right)");
+        m_upBtn = tool("Parent folder (Alt+Up, Backspace)");
+        m_homeBtn = tool("Home");
+        m_homeBtn->setVisible(false);                               // Home is the first crumb and the first place
+        for (auto* b : {m_backBtn, m_fwdBtn, m_upBtn}) tb->addWidget(b);
 
-        m_pathEdit = new QLineEdit(m_toolbar);
+        // the path: a row of crumbs, one a folder, each a click away; a click beside them (or Ctrl+L) turns it into text
+        m_pathStack = new QStackedWidget(m_toolbar);
+        m_pathStack->setObjectName("fmPath");
+        m_crumbs = new QWidget(m_pathStack);
+        m_crumbs->setObjectName("fmCrumbs");
+        m_crumbs->setCursor(Qt::IBeamCursor);
+        m_crumbs->setToolTip("Click here to type a path (Ctrl+L)");
+        auto* cl = new QHBoxLayout(m_crumbs);
+        cl->setContentsMargins(4, 0, 4, 0);
+        cl->setSpacing(0);
+        m_crumbs->installEventFilter(this);
+        m_pathEdit = new QLineEdit(m_pathStack);
+        m_pathEdit->setObjectName("fmPathEdit");
         m_pathEdit->setPlaceholderText("Path");
-        tb->addWidget(m_pathEdit, 3);
+        m_pathEdit->installEventFilter(this);
+        m_pathStack->addWidget(m_crumbs);
+        m_pathStack->addWidget(m_pathEdit);
+        m_pathStack->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+        tb->addWidget(m_pathStack, 1);
 
         m_filterEdit = new QLineEdit(m_toolbar);
         m_filterEdit->setPlaceholderText("Filter");
-        m_filterEdit->setToolTip("Filter what is shown (Ctrl+F)");
-        m_filterEdit->setMaximumWidth(260);
+        m_filterEdit->setToolTip("Show only names with this in them (Ctrl+F)");
+        m_filterEdit->setMaximumWidth(200);
         m_filterEdit->setClearButtonEnabled(true);
-        tb->addWidget(m_filterEdit, 1);
+        m_filterEdit->setVisible(false);
+        m_filterEdit->installEventFilter(this);
+        tb->addWidget(m_filterEdit);
 
-        m_newDirBtn = new QPushButton("New folder", m_toolbar);
-        m_viewBtn = new QPushButton("Grid", m_toolbar);
-        m_hiddenBtn = new QPushButton("Hidden", m_toolbar);
-        m_hiddenBtn->setToolTip("Show hidden files (Ctrl+H)");
-        m_hiddenBtn->setCheckable(true);
+        m_filterBtn = tool("Filter (Ctrl+F)", true);
+        m_newDirBtn = tool("New folder (Ctrl+Shift+N)");
+        m_viewBtn = tool("Icons or list");
+        m_hiddenBtn = tool("Show hidden files (Ctrl+H)", true);
         m_emptyTrashBtn = new QPushButton("Empty Trash", m_toolbar);
         m_emptyTrashBtn->setVisible(false);
-        tb->addWidget(m_newDirBtn);
-        tb->addWidget(m_viewBtn);
-        tb->addWidget(m_hiddenBtn);
         tb->addWidget(m_emptyTrashBtn);
-        rootLay->addWidget(m_toolbar);
+        for (auto* b : {m_filterBtn, m_newDirBtn, m_viewBtn, m_hiddenBtn}) tb->addWidget(b);
+        connect(m_filterBtn, &QToolButton::toggled, this, [this](bool on) {
+            m_filterEdit->setVisible(on);
+            if (on) { m_filterEdit->setFocus(); m_filterEdit->selectAll(); } else m_filterEdit->clear();
+        });
 
         m_splitter = new QSplitter(Qt::Horizontal, central);
-        m_places = new DropView<QListWidget>(m_splitter);
+        m_places = new DropView<QListWidget>(central);
         m_places->setObjectName("fmPlaces");
         m_places->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
 
-        m_stack = new QStackedWidget(m_splitter);
+        m_stack = new QStackedWidget(central);
         m_tree = new DropView<QTreeWidget>(m_stack);
         m_tree->setObjectName("fmTree");
         m_tree->setColumnCount(4);
@@ -454,7 +530,7 @@ private:
         m_grid->setResizeMode(QListView::Adjust);
         m_grid->setMovement(QListView::Static);
         m_grid->setWordWrap(true);
-        m_grid->setUniformItemSizes(true);
+        m_grid->setUniformItemSizes(false);      // every name gets the width of its cell, not of the first name
         m_grid->setSelectionMode(QAbstractItemView::ExtendedSelection);
         m_grid->setContextMenuPolicy(Qt::CustomContextMenu);
         m_grid->installEventFilter(this);
@@ -479,9 +555,31 @@ private:
 
         m_stack->addWidget(m_tree);
         m_stack->addWidget(m_grid);
-        m_splitter->addWidget(m_places);
-        m_splitter->addWidget(m_stack);
-        m_splitter->setHandleWidth(1);
+        auto* side = new QWidget(m_splitter);
+        side->setObjectName("fmSide");
+        auto* sl = new QVBoxLayout(side);
+        sl->setContentsMargins(0, 0, 0, 0);
+        sl->setSpacing(0);
+        m_sideTitle = new QLabel("INDEX", side);
+        m_sideTitle->setObjectName("fmSideTitle");
+        sl->addWidget(m_sideTitle);
+        sl->addWidget(m_places, 1);
+        auto* right = new QWidget(m_splitter);
+        auto* rl = new QVBoxLayout(right);
+        rl->setContentsMargins(0, 0, 0, 0);
+        rl->setSpacing(0);
+        rl->addWidget(m_toolbar);
+        m_card = new QWidget(right);
+        m_card->setObjectName("fmCard");
+        auto* cardLay = new QVBoxLayout(m_card);
+        cardLay->addWidget(m_stack);
+        auto* cardWrap = new QVBoxLayout();
+        cardWrap->addWidget(m_card);
+        cardWrap->setObjectName("cardWrap");
+        rl->addLayout(cardWrap, 1);
+        m_splitter->addWidget(side);
+        m_splitter->addWidget(right);
+        m_splitter->setHandleWidth(px(8));
         m_splitter->setChildrenCollapsible(false);
         m_splitter->setStretchFactor(0, 0);
         m_splitter->setStretchFactor(1, 1);
@@ -531,16 +629,17 @@ private:
             QString p = m_pathEdit->text().trimmed();
             if (p.startsWith("~/")) p = QDir::homePath() + p.mid(1);
             if (isTrashUri(p) || QFileInfo(p).isDir() || (isRavenUri(p) && !ravenPeer(p).isEmpty())) navigateTo(p, true);
+            m_pathStack->setCurrentIndex(0);
         });
         connect(m_filterEdit, &QLineEdit::textChanged, this, [this] { applyFilter(); });
-        connect(m_newDirBtn, &QPushButton::clicked, this, &FileManagerWindow::createFolder);
-        connect(m_viewBtn, &QPushButton::clicked, this, [this] {
+        connect(m_newDirBtn, &QToolButton::clicked, this, &FileManagerWindow::createFolder);
+        connect(m_viewBtn, &QToolButton::clicked, this, [this] {
             m_gridMode = !m_gridMode;
             m_stack->setCurrentIndex(m_gridMode ? 1 : 0);
-            m_viewBtn->setText(m_gridMode ? "List" : "Grid");
+            paintGlyphs();
             if (m_gridMode) m_grid->setFocus(); else m_tree->setFocus();
         });
-        connect(m_hiddenBtn, &QPushButton::toggled, this, [this](bool on) { m_showHidden = on; refresh(); });
+        connect(m_hiddenBtn, &QToolButton::toggled, this, [this](bool on) { m_showHidden = on; paintGlyphs(); refresh(); });
         connect(m_emptyTrashBtn, &QPushButton::clicked, this, &FileManagerWindow::emptyTrash);
 
         connect(m_places, &QListWidget::itemClicked, this, [this](QListWidgetItem* it) {
@@ -562,8 +661,8 @@ private:
         new QShortcut(QKeySequence("Alt+Left"), this, [this] { m_backBtn->click(); });
         new QShortcut(QKeySequence("Alt+Right"), this, [this] { m_fwdBtn->click(); });
         new QShortcut(QKeySequence("Alt+Up"), this, [this] { goUp(); });
-        new QShortcut(QKeySequence("Ctrl+L"), this, [this] { m_pathEdit->setFocus(); m_pathEdit->selectAll(); });
-        new QShortcut(QKeySequence("Ctrl+F"), this, [this] { m_filterEdit->setFocus(); m_filterEdit->selectAll(); });
+        new QShortcut(QKeySequence("Ctrl+L"), this, [this] { typePath(); });
+        new QShortcut(QKeySequence("Ctrl+F"), this, [this] { if (m_filterBtn->isChecked()) { m_filterEdit->setFocus(); m_filterEdit->selectAll(); } else m_filterBtn->setChecked(true); });
         new QShortcut(QKeySequence("Ctrl+H"), this, [this] { m_hiddenBtn->toggle(); });
         new QShortcut(QKeySequence("Ctrl+Shift+N"), this, [this] { createFolder(); });
         new QShortcut(QKeySequence("Ctrl+C"), this, [this] { copySelected(false); });
@@ -704,67 +803,92 @@ private:
         if (!m_sized) { m_splitter->setSizes({px(190), px(790)}); m_sized = true; }
         m_places->setIconSize(QSize(px(20), px(20)));
         m_tree->setIconSize(QSize(px(22), px(22)));
-        m_grid->setIconSize(QSize(px(48), px(48)));
-        m_grid->setGridSize(QSize(px(116), px(96)));
+        m_grid->setIconSize(QSize(px(56), px(56)));
+        m_grid->setGridSize(QSize(px(124), px(112)));
+        m_grid->setSpacing(px(4));
+        m_grid->setTextElideMode(Qt::ElideMiddle);
         if (auto* tb = qobject_cast<QHBoxLayout*>(m_toolbar->layout())) {
-            tb->setContentsMargins(px(8), px(6), px(8), px(6));
-            tb->setSpacing(px(6));
+            tb->setContentsMargins(0, px(8), px(8), px(8));
+            tb->setSpacing(px(4));
         }
 
-        // Quiet by design: flat surfaces, no frames around buttons, one soft tint for what is selected (never a full
-        // block of the accent), hairlines only where two areas meet.
-        int rad = std::min(t.radius, px(8));
-        QString view = t.bg, side = apptheme::mix(t.bg, t.bgAlt, 0.6);
-        QString hover = apptheme::mix(view, t.fg, 0.06), sel = apptheme::mix(view, t.accent, 0.24), field = apptheme::mix(t.bg, t.fg, 0.07);
-        QString hair = apptheme::mix(t.bg, t.fg, 0.10);
+        // The look. Areas are told apart by a step of tone, not by lines: the window and its sidebar are one tone, the
+        // files lie on a rounded card a step away from it. Rows in the sidebar are pills; what is selected gets one soft
+        // tint, never a block of the accent. The toolbar is icons only, the path a row of crumbs in a rounded field.
+        int rad = std::clamp(t.radius, 6, px(14));
+        QString shellTone = apptheme::mix(t.bg, t.fg, 0.045), card = t.bg;
+        QString hover = apptheme::mix(shellTone, t.fg, 0.07), rowHover = apptheme::mix(card, t.fg, 0.05);
+        QString sel = apptheme::mix(shellTone, t.accent, 0.26), rowSel = apptheme::mix(card, t.accent, 0.22);
+        QString field = apptheme::mix(shellTone, t.fg, 0.06), hair = apptheme::mix(card, t.fg, 0.09);
         QString fontFam = t.font.isEmpty() ? QString("Inter") : t.font.split(',').first().trimmed();
         int fn = std::max(10, t.fontNormal);
         int fs = std::max(9, t.fontSmall);
+        paintGlyphs();
+        rebuildCrumbs();
+        int gap = px(8);
+        if (auto* wrap = m_card->parentWidget()->findChild<QVBoxLayout*>("cardWrap")) wrap->setContentsMargins(0, 0, gap, gap);
+        m_card->layout()->setContentsMargins(px(6), px(4), px(6), px(6));
+        m_pathStack->setFixedHeight(px(32));
+        for (auto* b : {m_backBtn, m_fwdBtn, m_upBtn, m_filterBtn, m_newDirBtn, m_viewBtn, m_hiddenBtn}) b->setFixedSize(px(32), px(32));
 
         QString qss = QString(R"(
             QMainWindow, QWidget { background-color: %1; color: %2; font-family: "%3", "Inter", "Noto Sans", sans-serif; font-size: %4px; }
-            #fmToolbar { background-color: %1; border-bottom: 1px solid %5; }
-            QToolButton, QPushButton { background-color: transparent; color: %2; border: none; border-radius: %6px; padding: %7px %8px; }
-            QToolButton:hover, QPushButton:hover { background-color: %9; }
-            QToolButton:pressed, QPushButton:pressed, QPushButton:checked { background-color: %10; }
-            QToolButton:disabled, QPushButton:disabled { color: %11; }
-            QLineEdit { background-color: %12; color: %2; border: 1px solid transparent; border-radius: %6px; padding: %7px %8px;
-                        selection-background-color: %13; selection-color: %14; }
-            QLineEdit:focus { border-color: %13; }
-            QSplitter::handle { background-color: %5; }
-            #fmPlaces { background-color: %15; border: none; outline: none; padding: %7px; }
-            #fmPlaces::item { border-radius: %6px; padding: 3px 6px; color: %2; }
-            #fmPlaces::item:hover { background-color: %9; }
-            #fmPlaces::item:selected { background-color: %10; color: %2; }
-            #fmPlaces::item:disabled { color: %11; background: transparent; }
-            #fmTree, #fmGrid { background-color: %1; color: %2; border: none; outline: none; }
-            #fmTree::item { padding: %7px 4px; border: none; }
-            #fmGrid::item { border-radius: %6px; padding: 4px; }
-            #fmTree::item:hover, #fmGrid::item:hover { background-color: %9; }
-            #fmTree::item:selected, #fmGrid::item:selected { background-color: %10; color: %2; }
-            QHeaderView { background-color: %1; }
-            QHeaderView::section { background-color: %1; color: %11; border: none; border-bottom: 1px solid %5; padding: %7px 8px; font-size: %16px; }
-            QMenu { background-color: %15; color: %2; border: 1px solid %5; border-radius: %6px; padding: 4px; }
-            QMenu::item { padding: 5px 24px 5px 12px; border-radius: %6px; }
-            QMenu::item:selected { background-color: %10; color: %2; }
-            QMenu::item:disabled { color: %11; }
-            QMenu::separator { height: 1px; background: %5; margin: 4px 8px; }
-            QScrollBar:vertical { background: transparent; width: %17px; margin: 0; }
-            QScrollBar::handle:vertical { background: %5; border-radius: %18px; min-height: 24px; margin: 2px; }
-            QScrollBar::handle:vertical:hover { background: %11; }
+            #fmToolbar, #fmSide, #fmCrumbs, QSplitter::handle { background-color: %1; }
+            #fmSideTitle { background: transparent; font-size: %5px; font-weight: 700; letter-spacing: 2px; padding: %6px %7px %8px %7px; }
+            QToolButton { background-color: transparent; color: %2; border: none; border-radius: %9px; padding: 0; }
+            QToolButton:hover { background-color: %10; }
+            QToolButton:pressed, QToolButton:checked { background-color: %11; }
+            QToolButton:disabled { color: %12; }
+            QPushButton { background-color: %13; color: %2; border: none; border-radius: %9px; padding: %14px %7px; }
+            QPushButton:hover { background-color: %10; }
+            #fmPath { background-color: %13; border-radius: %9px; }
+            #fmCrumbs { background-color: %13; border-radius: %9px; }
+            #fmCrumb, #fmCrumbLast { background: transparent; padding: %14px %8px; border-radius: %15px; color: %12; }
+            #fmCrumbLast { color: %2; font-weight: 600; }
+            #fmCrumb:hover { background-color: %10; color: %2; }
+            #fmCrumbSep { background: transparent; color: %12; padding: 0 1px; }
+            QLineEdit { background-color: %13; color: %2; border: 1px solid transparent; border-radius: %9px; padding: %14px %8px;
+                        selection-background-color: %16; selection-color: %17; }
+            QLineEdit:focus { border-color: %16; }
+            #fmPlaces { background-color: %1; border: none; outline: none; padding: 0 %8px %8px %8px; }
+            #fmPlaces::item { border-radius: %18px; padding: 2px 8px; color: %2; }
+            #fmPlaces::item:hover { background-color: %10; }
+            #fmPlaces::item:selected { background-color: %11; color: %2; }
+            #fmPlaces::item:disabled { color: %12; background: transparent; }
+            #fmCard { background-color: %19; border-radius: %20px; }
+            #fmCard QWidget { background-color: %19; }
+            #fmTree, #fmGrid { background-color: %19; color: %2; border: none; outline: none; }
+            #fmTree::item { padding: %14px 4px; border: none; }
+            #fmTree::item:first { border-top-left-radius: %9px; border-bottom-left-radius: %9px; }
+            #fmTree::item:last { border-top-right-radius: %9px; border-bottom-right-radius: %9px; }
+            #fmGrid::item { border-radius: %20px; padding: %14px 2px; }
+            #fmTree::item:hover, #fmGrid::item:hover { background-color: %21; }
+            #fmTree::item:selected, #fmGrid::item:selected { background-color: %22; color: %2; }
+            QHeaderView { background-color: %19; }
+            QHeaderView::section { background-color: %19; color: %12; border: none; border-bottom: 1px solid %23; padding: %14px 8px; font-size: %24px; }
+            QMenu { background-color: %1; color: %2; border: 1px solid %23; border-radius: %9px; padding: 4px; }
+            QMenu::item { padding: 5px 24px 5px 12px; border-radius: %15px; }
+            QMenu::item:selected { background-color: %11; color: %2; }
+            QMenu::item:disabled { color: %12; }
+            QMenu::separator { height: 1px; background: %23; margin: 4px 8px; }
+            QScrollBar:vertical { background: transparent; width: %25px; margin: 0; }
+            QScrollBar::handle:vertical { background: %23; border-radius: %26px; min-height: 24px; margin: 2px; }
+            QScrollBar::handle:vertical:hover { background: %12; }
             QScrollBar::add-line, QScrollBar::sub-line, QScrollBar::add-page, QScrollBar::sub-page { background: transparent; height: 0; width: 0; }
-            QScrollBar:horizontal { background: transparent; height: %17px; margin: 0; }
-            QScrollBar::handle:horizontal { background: %5; border-radius: %18px; min-width: 24px; margin: 2px; }
-            #fmQueue { background-color: %15; border-top: 1px solid %5; }
+            QScrollBar:horizontal { background: transparent; height: %25px; margin: 0; }
+            QScrollBar::handle:horizontal { background: %23; border-radius: %26px; min-width: 24px; margin: 2px; }
+            #fmQueue { background-color: %1; }
             #fmQueue QLabel { background: transparent; }
-            #fmQueueHead, #fmQueueDetail { color: %11; font-size: %16px; }
-            QProgressBar { background-color: %12; border: none; border-radius: %18px; max-height: %19px; }
-            QProgressBar::chunk { background-color: %13; border-radius: %18px; }
-            QStatusBar { background-color: %1; color: %11; border-top: 1px solid %5; font-size: %16px; }
+            #fmQueueHead, #fmQueueDetail { color: %12; font-size: %24px; }
+            QProgressBar { background-color: %13; border: none; border-radius: %26px; max-height: %27px; }
+            QProgressBar::chunk { background-color: %16; border-radius: %26px; }
+            QStatusBar { background-color: %1; color: %12; border: none; font-size: %24px; }
             QStatusBar::item { border: none; }
-            QStatusBar QLabel { color: %11; background: transparent; }
-        )").arg(view, t.fg, fontFam).arg(fn).arg(hair).arg(rad).arg(px(4)).arg(px(8)).arg(hover, sel, t.fgDim, field, t.accent, t.onAccent, side)
-           .arg(fs).arg(px(10)).arg(px(3)).arg(px(6));
+            QStatusBar QLabel { color: %12; background: transparent; }
+            QToolTip { background-color: %19; color: %2; border: 1px solid %23; padding: 3px 6px; }
+        )").arg(shellTone, t.fg, fontFam).arg(fn).arg(fn + 1).arg(px(12)).arg(px(14)).arg(px(8)).arg(std::min(rad, px(10)))
+           .arg(hover, sel, t.fgDim, field).arg(px(4)).arg(std::min(rad, px(8))).arg(t.accent, t.onAccent).arg(px(15))
+           .arg(card).arg(rad).arg(rowHover, rowSel, hair).arg(fs).arg(px(10)).arg(px(3)).arg(px(6));
         setStyleSheet(qss);
         populatePlaces();
     }
@@ -774,6 +898,7 @@ private:
         if (norm.isEmpty()) norm = target;
         m_currentPath = norm;
         m_pathEdit->setText(m_currentPath);
+        rebuildCrumbs();
         m_emptyTrashBtn->setVisible(isTrashUri(m_currentPath));
         m_newDirBtn->setEnabled(isPlainFolder(m_currentPath));
         setWindowTitle((isRavenUri(m_currentPath) ? "RAVEN: " + ravenPeer(m_currentPath).value("name").toString() : isTrashUri(m_currentPath) ? QString("Trash") : QFileInfo(m_currentPath).fileName().isEmpty() ? QString("/") : QFileInfo(m_currentPath).fileName()) + " — INDEX");
@@ -794,6 +919,90 @@ private:
             pit->setSelected(pit->data(RolePath).toString() == m_currentPath);
         }
         refresh(selectItem);
+    }
+
+    void typePath() {
+        m_pathEdit->setText(m_currentPath);
+        m_pathStack->setCurrentIndex(1);
+        m_pathEdit->setFocus();
+        m_pathEdit->selectAll();
+    }
+
+    // the path as crumbs: Home first when the folder is under it, then one crumb a folder; the last is where you are
+    QList<QPair<QString, QString>> crumbsFor(const QString& path) const {
+        QList<QPair<QString, QString>> out;                        // label, where it leads
+        if (isTrashUri(path)) { out.append(QPair<QString, QString>("Trash", "trash:///")); return out; }
+        if (isRavenUri(path)) {
+            out.append(QPair<QString, QString>("RAVEN", QString()));
+            out.append(QPair<QString, QString>(ravenPeer(path).value("name").toString(), path));
+            return out;
+        }
+        QString home = QDir(QDir::homePath()).canonicalPath(), rest = path, at;
+        if (path == home || path.startsWith(home + "/")) { out.append(QPair<QString, QString>("Home", home)); rest = path.mid(home.size()); at = home; }
+        else out.append(QPair<QString, QString>("/", "/"));
+        for (const QString& part : rest.split('/', Qt::SkipEmptyParts)) {
+            at += "/" + part;
+            out.append(QPair<QString, QString>(part, at));
+        }
+        return out;
+    }
+    void rebuildCrumbs() {
+        auto* lay = static_cast<QHBoxLayout*>(m_crumbs->layout());
+        while (QLayoutItem* it = lay->takeAt(0)) { if (it->widget()) { it->widget()->hide(); it->widget()->deleteLater(); } delete it; }
+        auto crumbs = crumbsFor(m_currentPath);
+        int first = std::max(0, int(crumbs.size()) - 5);           // a long way down: the last five, the rest behind "…"
+        if (first > 0) {
+            auto* more = new QToolButton(m_crumbs);
+            more->setObjectName("fmCrumb");
+            more->setText("…");
+            more->setToolTip(crumbs[first - 1].second);
+            more->setCursor(Qt::ArrowCursor);
+            connect(more, &QToolButton::clicked, this, [this, to = crumbs[first - 1].second] { navigateTo(to, true); });
+            lay->addWidget(more);
+        }
+        for (int i = first; i < crumbs.size(); ++i) {
+            if (i > first || first > 0) {
+                auto* sep = new QLabel("›", m_crumbs);
+                sep->setObjectName("fmCrumbSep");
+                lay->addWidget(sep);
+            }
+            bool last = i == crumbs.size() - 1;
+            auto* b = new QToolButton(m_crumbs);
+            b->setObjectName(last ? "fmCrumbLast" : "fmCrumb");
+            b->setText(crumbs[i].first);
+            b->setCursor(Qt::ArrowCursor);
+            b->setFocusPolicy(Qt::NoFocus);
+            if (i == 0 && crumbs[i].first == "Home") {             // the house before Home, a picture of its own
+                auto* house = new QLabel(m_crumbs);
+                house->setObjectName("fmCrumbSep");
+                house->setPixmap(glyph("home", QColor(last ? m_theme.fg : m_theme.fgDim), px(15)).pixmap(px(15), px(15)));
+                house->setContentsMargins(px(6), 0, 0, 0);
+                lay->addWidget(house);
+            }
+            QString to = crumbs[i].second;
+            if (!to.isEmpty() && !last) connect(b, &QToolButton::clicked, this, [this, to] { navigateTo(to, true); });
+            lay->addWidget(b);
+        }
+        lay->addStretch(1);
+        m_pathStack->setCurrentIndex(0);
+    }
+    QJsonArray crumbsJson() const {
+        QJsonArray out;
+        for (const auto& c : crumbsFor(m_currentPath)) out.append(QJsonObject{{"label", c.first}, {"path", c.second}});
+        return out;
+    }
+    void paintGlyphs() {
+        QColor ink(m_theme.fg);
+        int size = px(16);
+        m_backBtn->setIcon(glyph("back", ink, size));
+        m_fwdBtn->setIcon(glyph("forward", ink, size));
+        m_upBtn->setIcon(glyph("up", ink, size));
+        m_filterBtn->setIcon(glyph("search", ink, size));
+        m_newDirBtn->setIcon(glyph("new-folder", ink, size));
+        m_viewBtn->setIcon(glyph(m_gridMode ? "list" : "grid", ink, size));
+        m_viewBtn->setToolTip(m_gridMode ? "Show as a list" : "Show as icons");
+        m_hiddenBtn->setIcon(glyph(m_showHidden ? "eye" : "eye-off", ink, size));
+        for (auto* b : {m_backBtn, m_fwdBtn, m_upBtn, m_filterBtn, m_newDirBtn, m_viewBtn, m_hiddenBtn}) b->setIconSize(QSize(size, size));
     }
 
     void goUp() {
@@ -1513,7 +1722,7 @@ int main(int argc, char** argv) {
     bool dumpJson = false, moveHere = false;
     QString shot, action, dropOn;
     QStringList droppedFiles;
-    bool drop = false;
+    bool drop = false, icons = false;
     bool listActions = false;
     QStringList picked;
     QStringList takeIn;
@@ -1529,6 +1738,7 @@ int main(int argc, char** argv) {
             while (i + 1 < args.size() && !args[i + 1].startsWith("--")) droppedFiles.append(args[++i]);
         }
         else if (args[i] == "--move") moveHere = true;
+        else if (args[i] == "--icons") icons = true;
         else if (args[i] == "--list-actions" || (args[i] == "--action" && i + 1 < args.size())) {
             if (args[i] == "--action") action = args[++i]; else listActions = true;
             while (i + 1 < args.size() && !args[i + 1].startsWith("--")) picked.append(args[++i]);
@@ -1547,6 +1757,7 @@ int main(int argc, char** argv) {
         win.ready();
         if (isRavenUri(target)) win.open(target);                  // a computer is only known once RAVEN has answered
     }
+    if (icons) win.showIcons();
     if (drop) win.dropOn(dropOn, droppedFiles, moveHere);
     if (!takeIn.isEmpty()) win.takeIn(takeIn, moveHere);
     if (listActions || !action.isEmpty()) {                       // what the right click would offer, or one of them done

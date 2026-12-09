@@ -245,6 +245,27 @@ class Window(unittest.TestCase):
             self.assertEqual(state["queuePanel"], {"shown": True, "rows": 1, "head": "Queue  ·  nothing left to do"})
             self.assertIn("new.txt", [e["name"] for e in state["entries"]])       # the list shows what the job made
 
+    def test_the_path_is_a_row_of_crumbs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            deep = Path(tmp, "Projects/shell/tools/apps/deep/deeper")
+            deep.mkdir(parents=True)
+            env = dict(os.environ, QT_QPA_PLATFORM="offscreen", HOME=tmp, XDG_DATA_HOME=tmp + "/data", XDG_CONFIG_HOME=tmp + "/config",
+                       XDG_STATE_HOME=tmp + "/state", XDG_CACHE_HOME=tmp + "/cache")
+
+            def crumbs(target):
+                r = subprocess.run([str(FILES), str(target), "--dump-json"], env=env, capture_output=True, text=True, timeout=30)
+                self.assertEqual(r.returncode, 0, r.stderr)
+                return [(c["label"], c["path"]) for c in json.loads(r.stdout)["crumbs"]]
+
+            home = str(Path(tmp).resolve())
+            self.assertEqual(crumbs(tmp), [("Home", home)])
+            got = crumbs(deep)
+            self.assertEqual([c[0] for c in got], ["Home", "Projects", "shell", "tools", "apps", "deep", "deeper"])
+            self.assertEqual(got[2][1], home + "/Projects/shell")           # each crumb leads to its own folder
+            self.assertEqual(got[-1][1], str(deep.resolve()))
+            self.assertEqual(crumbs("/usr/share")[:3], [("/", "/"), ("usr", "/usr"), ("share", "/usr/share")])   # outside home: from the root
+            self.assertEqual(crumbs("trash:///"), [("Trash", "trash:///")])
+
     def test_it_is_called_index_and_every_operation_is_queued(self):
         source = (ROOT / "tools/apps/files.cpp").read_text()
         entry = (ROOT / "integrations/applications/revish-files.desktop").read_text()
