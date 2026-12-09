@@ -37,5 +37,5 @@ build() {   # build NAME PKG-CONFIG-MODULES...
 build dragnet Qt6WebEngineWidgets Qt6Network
 build nox Qt6Core Qt6Network
 build raven Qt6Core Qt6Network                 # RAVEN, files over the network (ROADMAP 27)
-build music Qt6Widgets libavformat libavutil     # the music player (its library, playlists and equaliser; music_core.hpp)
+build music Qt6Widgets Qt6DBus mpv libavformat libavcodec libavutil     # the music player (its library, playlists and equaliser; music_core.hpp)
 build files Qt6Widgets                         # Native Qt 6 file manager (ROADMAP 40)

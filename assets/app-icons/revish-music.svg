@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <!-- Copyright (c) 2026 Re-V0, MPL-2.0. The music player: a cat listening, eyes shut, a record turning under a gramophone needle. -->
+  <rect width="128" height="128" fill="#000000"/>
+  <g transform="translate(58 62) scale(0.9) translate(-64 -66)">
+  <g stroke="#241f31" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round">
+    <!-- ears -->
+    <path d="M23 70 L27 24 L58 44 Z" fill="#f6f5f4"/>
+    <path d="M105 70 L101 24 L70 44 Z" fill="#f6f5f4"/>
+    <path d="M30 58 L31 34 L48 45 Z" fill="#c0bfbc" stroke="none"/>
+    <path d="M98 58 L97 34 L80 45 Z" fill="#c0bfbc" stroke="none"/>
+    <!-- head -->
+    <ellipse cx="64" cy="78" rx="45" ry="36" fill="#f6f5f4"/>
+    <!-- eyes shut, listening -->
+    <path d="M38 73 Q45 80 52 73" fill="none"/>
+    <path d="M76 73 Q83 80 90 73" fill="none"/>
+    <!-- whiskers -->
+    <path d="M24 82 L39 84 M25 92 L39 90" fill="none" stroke-width="3.5"/>
+    <path d="M104 82 L89 84" fill="none" stroke-width="3.5"/>
+    <!-- nose and a small content mouth -->
+    <path d="M60 86 H68 L64 91 Z" fill="#241f31" stroke-width="2.5"/>
+    <path d="M64 91 V94 M64 94 Q58 100 53 96 M64 94 Q70 100 75 96" fill="none" stroke-width="3"/>
+  </g>
+  </g>
+  <!-- the record, turning in the corner -->
+  <circle cx="94" cy="100" r="27" fill="#101418" stroke="#241f31" stroke-width="2.5"/>
+  <g fill="none" stroke="#5e5c64" stroke-width="1.4">
+    <circle cx="94" cy="100" r="21"/><circle cx="94" cy="100" r="16"/><circle cx="94" cy="100" r="11.5"/>
+  </g>
+  <circle cx="94" cy="100" r="7.5" fill="#e66100" stroke="#241f31" stroke-width="2"/>
+  <circle cx="94" cy="100" r="1.8" fill="#000000"/>
+  <path d="M76 87 A22 22 0 0 1 90 79" fill="none" stroke="#f6f5f4" stroke-width="2" stroke-linecap="round" opacity="0.55"/>
+  <!-- the needle: a pivot, the arm, the head on the groove -->
+  <circle cx="118" cy="62" r="6.5" fill="#c0bfbc" stroke="#241f31" stroke-width="2.5"/>
+  <circle cx="118" cy="62" r="2" fill="#241f31"/>
+  <path d="M116 66 L103 88" fill="none" stroke="#241f31" stroke-width="8" stroke-linecap="round"/>
+  <path d="M116 66 L103 88" fill="none" stroke="#f6f5f4" stroke-width="4" stroke-linecap="round"/>
+  <path d="M97 84 L109 90 L105 98 L93 92 Z" fill="#f6d32d" stroke="#241f31" stroke-width="2.5" stroke-linejoin="round"/>
+  <path d="M99 96 L98 101" fill="none" stroke="#f6f5f4" stroke-width="2" stroke-linecap="round"/>
+</svg>

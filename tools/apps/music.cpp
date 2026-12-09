@@ -1,8 +1,12 @@
 // music.cpp — ReviSH's music player (its name is still to be chosen: the program is revish-music until then). The
 // music half of what GLOAM was, as a program of its own: a library by genre, artist and album read from the tags,
 // playlists and automatic playlists, ratings and play counts, a queue, and a ten-band equaliser with profiles
-// (music_core.hpp). Its window, with a normal application menu and the shell's look (apptheme.hpp), comes once its
-// look is agreed; what is here already is everything the window will stand on, usable from a terminal and a test:
+// (music_core.hpp), played by libmpv and reachable from the desktop's media keys (music_play.hpp), in a window with a
+// normal application menu and the shell's look (music_ui.hpp).
+//
+//   revish-music [FILE...]                        the window; files given are played
+//   revish-music --shot FILE.png [DIR...]         the window drawn into a picture (for a look, and the tests), then gone
+//   revish-music --play-check FILE [PROFILE]      plays a moment and says what happened, as JSON (for the tests)
 //
 //   revish-music --scan DIR...                    read the library; prints how much there is
 //   revish-music --tracks DIR...                  every track as JSON
@@ -12,9 +16,7 @@
 //   revish-music --auto list | show NAME DIR...
 //   revish-music --debug-theme [mix A B,T | rgba C ALPHA] | --debug-tags FILE...      (for the tests)
 #include "apptheme.hpp"
-#include "music_core.hpp"
-
-#include <QCoreApplication>
+#include "music_ui.hpp"
 
 extern "C" {
 #include <libavutil/log.h>
@@ -35,11 +37,67 @@ static int usage() {
     return 2;
 }
 
+// the window (or its picture, or a moment of playing): everything that needs the toolkit
+static int gui(int argc, char** argv, QStringList args) {
+    QApplication app(argc, argv);
+    app.setApplicationName("revish-music");
+    app.setDesktopFileName("revish-music");
+    const QString mode = !args.isEmpty() && args[0].startsWith("--") ? args.takeFirst() : QString();
+    music::Engine engine;
+    if (!engine.start()) return fail(engine.error);
+    if (mode == "--play-check") {                                   // a moment of real playing, into whatever REVISH_MUSIC_AO says
+        if (args.isEmpty()) return usage();
+        const QString file = QFileInfo(args[0]).absoluteFilePath();
+        if (args.size() > 1) engine.useProfile(args[1]);
+        engine.library = {music::readTags(file)};
+        engine.play({file}, 0);
+        double peak = 0;
+        QTimer watch;
+        QObject::connect(&watch, &QTimer::timeout, &app, [&] { peak = std::max({peak, engine.level[0], engine.level[1]}); });
+        watch.start(30);
+        QTimer::singleShot(1500, &app, [&] {
+            char* af = mpv_get_property_string(engine.mpv, "af");
+            put(QJsonObject{{"playing", engine.playing()}, {"position", engine.position}, {"length", engine.length}, {"level", peak},
+                            {"plays", engine.stats.plays(file)}, {"af", QString::fromUtf8(af ? af : "")}, {"profile", engine.eq.current}});
+            mpv_free(af);
+            app.quit();
+        });
+        return app.exec();
+    }
+    if (mode == "--shot") {
+        if (args.isEmpty()) return usage();
+        const QString out = args.takeFirst();
+        music::Window w(&engine);
+        if (!args.isEmpty()) { w.cfg["folders"] = QJsonArray::fromStringList(args); w.rescan(); }
+        w.show();
+        QTimer::singleShot(400, &app, [&] {
+            if (w.tracks->topLevelItemCount() > 1) w.playFrom(w.tracks->topLevelItem(1));
+        });
+        QTimer::singleShot(1600, &app, [&] { w.grab().save(out); app.quit(); });
+        return app.exec();
+    }
+    music::Mpris mpris(&engine);
+    music::Window w(&engine);
+    mpris.raise = [&w] { w.show(); w.raise(); w.activateWindow(); };
+    mpris.start();                                                  // without a session bus the player still plays
+    w.show();
+    if (!args.isEmpty()) {
+        QStringList files;
+        for (const QString& a : args) files << QFileInfo(a).absoluteFilePath();
+        for (const QString& f : files) if (!w.find(f)) engine.library.push_back(music::readTags(f));
+        engine.play(files, 0);
+    }
+    return app.exec();
+}
+
 int main(int argc, char** argv) {
+    QStringList first;
+    for (int i = 1; i < argc; i++) first << QString::fromLocal8Bit(argv[i]);
+    av_log_set_level(AV_LOG_QUIET);
+    static const QStringList terminal = {"--scan", "--tracks", "--eq", "--rate", "--played", "--stats", "--playlist", "--auto", "--debug-theme", "--debug-tags", "--help"};
+    if (first.isEmpty() || !terminal.contains(first[0])) return gui(argc, argv, first);
     QCoreApplication app(argc, argv);
     QStringList args = app.arguments().mid(1);
-    if (args.isEmpty()) return usage();
-    av_log_set_level(AV_LOG_QUIET);
     const QString cmd = args.takeFirst();
 
     if (cmd == "--debug-theme") {                                   // the apps' look (apptheme.hpp), for the tests

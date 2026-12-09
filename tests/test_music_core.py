@@ -149,5 +149,92 @@ class Core(unittest.TestCase):
             self.assertEqual(r.returncode, 0, name + ": " + r.stderr)
 
 
+@unittest.skipUnless(shutil.which("ffmpeg"), "ffmpeg is not installed")
+class Playing(unittest.TestCase):
+    """The player itself: a moment of real playing (into no sound card: REVISH_MUSIC_AO=null), the window drawn offscreen,
+    and the desktop's way in (MPRIS) on a session bus of the test's own."""
+    @classmethod
+    def setUpClass(cls):
+        built = subprocess.run(["sh", str(ROOT / "scripts/build-apps.sh"), "--if-stale", "--only", "music"], capture_output=True, text=True)
+        if built.returncode != 0 or not MUSIC.exists():
+            raise unittest.SkipTest("revish-music cannot be built here: " + built.stderr[-200:])
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.lib = Path(cls.tmp.name) / "library"
+        cls.songs = []
+        for i, (title, freq) in enumerate((("One", 220), ("Two", 330), ("Three", 440)), 1):
+            f = cls.lib / f"Band/Record/{i:02d}.flac"
+            f.parent.mkdir(parents=True, exist_ok=True)
+            subprocess.run(["ffmpeg", "-v", "quiet", "-f", "lavfi", "-i", f"sine=frequency={freq}:duration=6", "-metadata", f"title={title}", "-metadata", "artist=Band",
+                            "-metadata", "album=Record", "-metadata", "genre=Test", "-metadata", f"track={i}", "-y", str(f)], check=True)
+            cls.songs.append(str(f))
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def setUp(self):
+        self.home = tempfile.TemporaryDirectory()
+        h = self.home.name
+        self.env = {"HOME": h, "XDG_CACHE_HOME": h + "/cache", "XDG_STATE_HOME": h + "/state", "XDG_DATA_HOME": h + "/data", "XDG_CONFIG_HOME": h + "/config",
+                    "XDG_RUNTIME_DIR": h, "PATH": os.environ["PATH"], "QT_QPA_PLATFORM": "offscreen", "REVISH_MUSIC_AO": "null"}
+
+    def tearDown(self):
+        self.home.cleanup()
+
+    def test_it_plays_and_the_equaliser_is_in_the_chain(self):
+        r = subprocess.run([str(MUSIC), "--play-check", self.songs[0], "Bass"], env=self.env, capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        got = json.loads(r.stdout)
+        self.assertTrue(got["playing"])
+        self.assertGreater(got["position"], 0.5)                                  # time moves
+        self.assertAlmostEqual(got["length"], 6, delta=0.3)
+        self.assertGreater(got["level"], 0.1)                                     # the meter reads the real sound
+        self.assertIn("equalizer=f=31:t=o:w=1:g=7.0", got["af"])
+        self.assertIn("astats", got["af"])
+        flat = json.loads(subprocess.run([str(MUSIC), "--play-check", self.songs[0], "Flat"], env=self.env, capture_output=True, text=True, timeout=60).stdout)
+        self.assertNotIn("equalizer", flat["af"])                                 # flat adds nothing to the sound's path
+        self.assertEqual(flat["profile"], "Flat")
+
+    def test_the_window_draws(self):
+        shot = Path(self.home.name) / "window.png"
+        r = subprocess.run([str(MUSIC), "--shot", str(shot), str(self.lib)], env=self.env, capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertGreater(shot.stat().st_size, 20000)
+
+    @unittest.skipUnless(shutil.which("dbus-run-session") and shutil.which("gdbus"), "no private session bus to be had")
+    def test_the_desktop_reaches_it(self):
+        dest, obj = "org.mpris.MediaPlayer2.revish-music", "/org/mpris/MediaPlayer2"
+        script = f'''
+"{MUSIC}" "{self.songs[0]}" "{self.songs[1]}" >/dev/null 2>&1 &
+pid=$!
+for i in $(seq 40); do gdbus introspect --session --dest {dest} --object-path {obj} >/dev/null 2>&1 && break; sleep 0.25; done
+sleep 1.2
+get() {{ gdbus call --session --dest {dest} --object-path {obj} --method org.freedesktop.DBus.Properties.Get org.mpris.MediaPlayer2.Player "$1"; }}
+echo "status1 $(get PlaybackStatus)"
+echo "meta1 $(get Metadata)"
+gdbus call --session --dest {dest} --object-path {obj} --method org.mpris.MediaPlayer2.Player.Pause >/dev/null; sleep 0.5
+echo "status2 $(get PlaybackStatus)"
+gdbus call --session --dest {dest} --object-path {obj} --method org.mpris.MediaPlayer2.Player.Next >/dev/null; sleep 1
+echo "meta2 $(get Metadata)"
+echo "status3 $(get PlaybackStatus)"
+echo "identity $(gdbus call --session --dest {dest} --object-path {obj} --method org.freedesktop.DBus.Properties.Get org.mpris.MediaPlayer2 Identity)"
+gdbus call --session --dest {dest} --object-path {obj} --method org.mpris.MediaPlayer2.Quit >/dev/null
+for i in $(seq 20); do kill -0 $pid 2>/dev/null || break; sleep 0.25; done
+kill -0 $pid 2>/dev/null && {{ echo "still running"; kill $pid; }}
+exit 0
+'''
+        env = {k: v for k, v in self.env.items()}
+        r = subprocess.run(["dbus-run-session", "--", "sh", "-c", script], env=env, capture_output=True, text=True, timeout=120)
+        out = dict(line.split(" ", 1) for line in r.stdout.splitlines() if " " in line)
+        self.assertIn("Playing", out.get("status1", ""), r.stdout + r.stderr)
+        self.assertIn("'xesam:title': <'One'>", out.get("meta1", ""))
+        self.assertIn("Band", out.get("meta1", ""))
+        self.assertIn("Paused", out.get("status2", ""))
+        self.assertIn("'xesam:title': <'Two'>", out.get("meta2", ""))                # Next went to the second song
+        self.assertIn("Playing", out.get("status3", ""))
+        self.assertIn("ReviSH music", out.get("identity", ""))
+        self.assertNotIn("still running", r.stdout)                                # Quit ends it
+
+
 if __name__ == "__main__":
     unittest.main()

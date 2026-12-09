@@ -397,8 +397,8 @@ static void writeText(const std::string& path, const std::string& text) {
 }
 
 namespace appentries {
-static const char* ENTRIES[] = {"dragnet.desktop", "revish-files.desktop"};
-static const char* ICONS[] = {"revish-dragnet.svg", "revish-files.svg"};
+static const char* ENTRIES[] = {"dragnet.desktop", "revish-files.desktop", "revish-music.desktop"};
+static const char* ICONS[] = {"revish-dragnet.svg", "revish-files.svg", "revish-music.svg"};
 // GLOAM and GRINDER were set aside as projects of their own (2026-12-09): the entries and icons an earlier install
 // wrote for them are taken away with the rest, so no menu entry is left pointing at a program that is gone. Only an
 // entry that names this shell's launcher is ours to take (a GLOAM installed by itself keeps its own).
@@ -556,7 +556,7 @@ static void installUser(const std::string& preset, const std::vector<std::string
     row("private profile", profile::prepare("hyprland"));
     if (rootWritable()) {                                   // a package brings these in /usr/share
         appentries::install(g_root);
-        row("DRAGNET, INDEX", "in the application menu (Settings → Default apps makes them the defaults, if you like); Send to NOX in Nemo");
+        row("DRAGNET, INDEX, the music player", "in the application menu (Settings → Default apps makes them the defaults, if you like); Send to NOX in Nemo");
     }
     std::string seeded = seedSettings(preset.empty() ? "standard" : preset, chosen);
     row("shell settings", !seeded.empty() ? "started on " + presets::publicName(preset.empty() ? "standard" : preset) : "kept (already there)");
@@ -748,7 +748,7 @@ static void uninstall() {
     apps::firefoxRemove();                                  // what the former Firefox theming left, and its Plasma start guard
     if (had) row("Firefox colours", "removed (restart Firefox)");
     apps::removeGuard(home);
-    if (!appentries::remove().empty()) row("menu entries removed", "DRAGNET, INDEX");
+    if (!appentries::remove().empty()) row("menu entries removed", "DRAGNET, INDEX, the music player");
     std::vector<std::string> names = FORMER_CURSORS;
     for (auto& n : bundledCursors()) names.push_back(n);
     int gone = removeCursors(names);

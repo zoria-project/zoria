@@ -61,7 +61,19 @@ Design decisions and open questions referred to as D14, Q6 and so on are in `PRE
   playlists and automatic ones, a queue, ratings and play counts, radio and podcasts), a normal application menu,
   the shell's look, and an equaliser with profiles. Its core is in (`tools/apps/music_core.hpp`, `bin/revish-music`,
   `tests/test_music_core.py`: library, ratings, playlists, automatic playlists, ten bands with nine profiles and the
-  user's own); its window waits for the look to be agreed, and its name is still to be chosen.
+  user's own). The look was agreed the same day and the window is built (`music_ui.hpp`, `music_play.hpp`): a normal
+  application menu (Music, Edit, View, Control, Tools, Help), sources at the side (the library, the queue, five
+  automatic playlists, your playlists), genre / artist / album panes over the track list, search, ratings by a
+  click on the stars, play next and add to the queue, playlists made, imported and filled from a right click;
+  libmpv plays; the equaliser is a curve of ten points dragged while it plays, with profiles and "Save as…"; the
+  bar shows the album's picture and the real levels (ffmpeg's astats read back); shuffle, repeat, volume; the
+  shell's look, live. The desktop reaches it over MPRIS (media keys, CONTROL, TAPEDECK, STRATA's "what played").
+  Its icon is the cat with a record under a gramophone needle (the user's pick); a menu entry that takes every
+  kind of sound file, so Settings → Default apps can choose it. `tests/test_music_core.py` (15: a moment of real
+  playing into no sound card, the window drawn offscreen, MPRIS on a bus of the test's own). Not yet: internet
+  radio, podcasts, tag editing, gapless playback and crossfade, ReplayGain, a full-window "now playing" view,
+  remembering the queue between runs; and it has never played through a real sound card. Its name is still to be
+  chosen (the program is `revish-music`, its window says "ReviSH Music").
 - **Monochrome icons, as looked up** (2026-12-09): the desktop the user pointed at converts nothing. It ships
   hand-redrawn icons as colour templates filled with the theme's colours (about 180 an icon set) and recolours only
   symbolic icons through their alpha; every other application keeps its own icon. A converter of arbitrary colour
