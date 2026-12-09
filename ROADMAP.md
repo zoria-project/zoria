@@ -89,6 +89,15 @@ Design decisions and open questions referred to as D14, Q6 and so on are in `PRE
   private session). An application already running keeps its colours until it is started again. Not covered: an
   application started by D-Bus or systemd activation, which never sees the session's profile (the user-wide
   environment deliberately carries no appearance, so that a later KDE login is not repainted).
+- **KDE's applications follow the preset while they run** (the user, 2026-12-09: Gwenview and the rest). They were
+  right when started and stale after the next preset. A ReviSH session now runs Qt under KDE's own platform theme
+  when it is installed (`scripts/qt-theme.sh`; qt6ct otherwise, `REVISH_QT_THEME` overrides): it reads the session
+  profile's kdeglobals (the preset's colours, font, icon theme and a plain widget style) and takes them again when
+  the shell signals the change. No scheme is named for an application there any more (a named one makes it ignore
+  every later change). `tests/kde_apps.py`: one Gwenview, two preset changes, no restart. Without KDE's platform
+  theme installed they stay right at start only.
+- **A browser is not a media player**: a tab that plays stays out of the bar, CONTROL, TAPEDECK and the media
+  keys; Spotify and the players do not (Settings → Control centre → Browsers as media players brings it back).
 - **The mouse against KDE** (23) and what waits for a real session (1 to 6): fine as they are, the user says.
 - **The return to SDDM after logging out** (39) and **power use** (36): the user checks these himself.
 - **No one else's product names** anywhere, comments and commit messages included.

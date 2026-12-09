@@ -23,6 +23,7 @@ while [ $# -gt 0 ]; do
     --fish) DO_FISH=1 ;;
     --fastfetch) ;;                      # accepted and ignored: fastfetch is no longer themed
     --name) NAME=$2; shift ;;
+    --font) FONT=$2; shift ;;                  # the preset's font, for KDE's applications (kdeglobals)
     --terminal-bg) tbg=$2; shift ;;
     --terminal-fg) tfg=$2; shift ;;
     --terminal-accent) taccent=$2; shift ;;
@@ -194,10 +195,20 @@ elif [ "$CFG" != "${REVISH_BASE_CONFIG_HOME:-${XDG_CONFIG_HOME:-$HOME/.config}}"
     pbgAlt=${bgAlt:-$bg}; pbgRaised=${bgRaised:-$pbgAlt}; pfgDim=${fgDim:-$fg}
     pline=${line:-$accent}; ponAccent=${onAccent:-$bg}
     pfile="$CFG/kdeglobals"
+    # the fonts the look adapter wrote stay (this file is written anew for the colours)
+    fonts=$(awk '/^\[General\]/{p=1;next} /^\[/{p=0} p && /^(font|menuFont|toolBarFont|smallestReadableFont)=/{print}' "$pfile" 2>/dev/null)
+    if [ -n "${FONT:-}" ]; then           # the font named now wins (family, size, then Qt's own description of a font)
+        f=$(printf %s "$FONT" | cut -d, -f1)
+        fonts="font=$f,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+menuFont=$f,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+toolBarFont=$f,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+smallestReadableFont=$f,8,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"
+    fi
     cat >"$pfile.revish.tmp" <<EOF
 [General]
 ColorScheme=ReviSH-Live
 Name=ReviSH-Live
+$fonts
 
 [KDE]
 widgetStyle=Fusion
@@ -266,12 +277,17 @@ EOF
         mkdir -p "$DATA/color-schemes" && cp "$pfile.revish.tmp" "$DATA/color-schemes/.ReviSH-Live.colors.tmp" &&
             mv -f "$DATA/color-schemes/.ReviSH-Live.colors.tmp" "$DATA/color-schemes/ReviSH-Live.colors"
     fi
-    printf '\n[UiSettings]\nColorScheme=ReviSH-Live\n\n' >>"$pfile.revish.tmp"
+    # under KDE's own platform theme (scripts/qt-theme.sh) no scheme is named: a named one is "the application's own
+    # choice", and an application with a choice of its own ignores every later change
+    if [ "${QT_QPA_PLATFORMTHEME:-}" = kde ]; then printf '\n' >>"$pfile.revish.tmp"
+    else printf '\n[UiSettings]\nColorScheme=ReviSH-Live\n\n' >>"$pfile.revish.tmp"; fi
     if [ -f "$pfile" ]; then
-        awk '/^\[Icons\]/{p=1;print;next} /^\[/{p=0} p{print}' "$pfile" >>"$pfile.revish.tmp"
+        # what is not colours stays: the icon theme, the widget style, the fonts (the look adapter writes them)
+        awk '/^\[(Icons|KDE|WM)\]/{p=1;print;next} /^\[/{p=0} p{print}' "$pfile" >>"$pfile.revish.tmp"
     fi
     mv -f "$pfile.revish.tmp" "$pfile"
-    if [ -z "${REVISH_TEST:-}" ] && command -v dbus-send >/dev/null 2>&1; then
+    # the running KDE applications take the colours again (a test says so itself: its bus is its own)
+    if { [ -z "${REVISH_TEST:-}" ] || [ -n "${REVISH_KDE_SIGNAL:-}" ]; } && command -v dbus-send >/dev/null 2>&1; then
         dbus-send --session --type=signal /KGlobalSettings org.kde.KGlobalSettings.notifyChange int32:0 int32:0 >/dev/null 2>&1 || true
     fi
 fi

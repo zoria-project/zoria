@@ -279,6 +279,7 @@ Singleton {
         if (Config.themeToShell) args.push("--fish")
         if (args.length === 2) return
         args.push("--name", current === "" ? "ReviSH" : "ReviSH " + current)
+        args.push("--font", String(Theme.font))
         const c = {
             bg: String(Theme.bg), bgAlt: String(Theme.bgAlt), bgRaised: String(Theme.bgRaised),
             fg: String(Theme.fg), fgDim: String(Theme.fgDim), fgFaint: String(Theme.fgFaint),

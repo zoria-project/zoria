@@ -13,7 +13,7 @@ case "$comp" in hyprland|wayfire) ;; *) echo "usage: session.sh hyprland|wayfire
 # One supervisor per display, even when both the ReviSH session file and the stock config start it.
 exec 9>"${XDG_RUNTIME_DIR:-/tmp}/revish-session-${WAYLAND_DISPLAY:-none}.lock"
 flock -n 9 || { echo "session.sh: already running on ${WAYLAND_DISPLAY:-?}" >&2; exit 0; }
-export REVISH_COMPOSITOR=$comp QT_QPA_PLATFORMTHEME=qt6ct
+export REVISH_COMPOSITOR=$comp QT_QPA_PLATFORMTHEME="$(sh "$root/scripts/qt-theme.sh")"      # kde when its platform theme is here (scripts/qt-theme.sh)
 # Preserve the stable roots, then move the shell (and what it starts) into the private profile shared by Hyprland and
 # Wayfire: presets write their colours, terminal and fetch files there, never into the files KDE reads.
 export REVISH_BASE_CONFIG_HOME="${REVISH_BASE_CONFIG_HOME:-${XDG_CONFIG_HOME:-$HOME/.config}}"

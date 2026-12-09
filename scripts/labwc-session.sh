@@ -9,7 +9,7 @@ root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 # Preserve stable roots before selecting the session profile (never recurse).
 export REVISH_BASE_CONFIG_HOME="${REVISH_BASE_CONFIG_HOME:-${XDG_CONFIG_HOME:-$HOME/.config}}"
 export REVISH_BASE_STATE_HOME="${REVISH_BASE_STATE_HOME:-${XDG_STATE_HOME:-$HOME/.local/state}}"
-export REVISH_COMPOSITOR=labwc XDG_CURRENT_DESKTOP=labwc QT_QPA_PLATFORMTHEME=qt6ct
+export REVISH_COMPOSITOR=labwc XDG_CURRENT_DESKTOP=labwc QT_QPA_PLATFORMTHEME="$(sh "$root/scripts/qt-theme.sh")"
 # the helper (tools/helper, C++) prepares the profile below: built here when it is missing or its source is newer (only the
 # changed files compile); a packaged ReviSH ships it built
 [ -w "$root" ] && { nice -n 10 sh "$root/scripts/build-helper.sh" --if-stale >&2 || true; }

@@ -235,9 +235,12 @@ void render(const js::Value& s) {
     rotated.insert(rotated.end(), headPart.begin(), headPart.end());
     std::string xkbLayout;
     for (size_t i = 0; i < rotated.size(); i++) xkbLayout += (i ? "," : "") + rotated[i];
+    // KDE's platform theme when it is installed (scripts/qt-theme.sh says why), else qt6ct
+    std::string qtTheme = trim(run({"sh", g_root + "/scripts/qt-theme.sh"}));
+    if (qtTheme.empty()) qtTheme = "qt6ct";
     std::vector<std::pair<std::string, std::string>> envs = {
         {"REVISH_COMPOSITOR", "labwc"}, {"XDG_CURRENT_DESKTOP", "labwc"}, {"XDG_SESSION_DESKTOP", "labwc"}, {"XDG_SESSION_TYPE", "wayland"},
-        {"QT_QPA_PLATFORMTHEME", "qt6ct"}, {"QT_QPA_PLATFORM", "wayland"}, {"MOZ_ENABLE_WAYLAND", "1"}, {"XKB_DEFAULT_LAYOUT", xkbLayout},
+        {"QT_QPA_PLATFORMTHEME", qtTheme}, {"QT_QPA_PLATFORM", "wayland"}, {"MOZ_ENABLE_WAYLAND", "1"}, {"XKB_DEFAULT_LAYOUT", xkbLayout},
         {"XKB_DEFAULT_VARIANT", py::str(s["variants"])}, {"XKB_DEFAULT_OPTIONS", py::str(s["switchKey"])},
         {"XCURSOR_THEME", py::str(s["cursorTheme"])}, {"XCURSOR_SIZE", py::str(s["cursorSize"])},
         {"REVISH_BASE_CONFIG_HOME", config()}, {"XDG_CONFIG_HOME", labwcProfile()}};

@@ -38,7 +38,7 @@ profile=$("$root/bin/revish-helper" profile path 2>/dev/null || true)
 if [ -n "$profile" ] && [ -d "$profile" ]; then
     export REVISH_BASE_CONFIG_HOME="${REVISH_BASE_CONFIG_HOME:-${XDG_CONFIG_HOME:-$HOME/.config}}"
     export XDG_CONFIG_HOME="$profile"
-    export QT_QPA_PLATFORMTHEME="${QT_QPA_PLATFORMTHEME:-qt6ct}"
+    export QT_QPA_PLATFORMTHEME="${QT_QPA_PLATFORMTHEME:-$(sh "$(dirname "$0")/qt-theme.sh")}"
 fi
 
 fm_bin=${fm%% *}

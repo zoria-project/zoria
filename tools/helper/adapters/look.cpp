@@ -202,13 +202,25 @@ std::vector<std::string> applyToolkit(const std::string& preset, const std::stri
             for (auto& [k, v] : kvs) iniSet(kini, sec, k, v);
         iniSet(kini, "KDE", "widgetStyle", "Fusion");
         if (!iconTheme.empty()) iniSet(kini, "Icons", "Theme", iconTheme);
+        // the preset's font, as KDE's platform theme reads it (family, size, and Qt's font description after it)
+        std::string kfont = primaryFont + ",10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1";
+        for (auto key : {"font", "menuFont", "toolBarFont"}) iniSet(kini, "General", key, kfont);
+        iniSet(kini, "General", "smallestReadableFont", primaryFont + ",8,-1,5,400,0,0,0,0,0,0,0,0,0,0,1");
+        iniSet(kini, "WM", "activeFont", primaryFont + ",10,-1,5,700,0,0,0,0,0,0,0,0,0,0,1");
         // KDE's applications outside Plasma paint with a colour scheme they pick by name (UiSettings/ColorScheme, else
         // light Breeze), not with these colours: the scheme is also a file of that name, and the profile names it
         // (scripts/theme-apply.sh writes the same pair for a live palette). A test without a data folder of its own
         // never writes into the user's.
         iniSet(kini, "General", "ColorScheme", "ReviSH-Live");
         iniSet(kini, "General", "Name", "ReviSH-Live");
-        iniSet(kini, "UiSettings", "ColorScheme", "ReviSH-Live");
+        // Under KDE's own platform theme (scripts/qt-theme.sh) a scheme named here would count as the application's own
+        // choice, and the application would then ignore every later change of colours: there the colours above are
+        // read straight from this file, and read again when the shell signals a change. Under qt6ct the name is what
+        // makes a KDE application use them at all.
+        if (env("QT_QPA_PLATFORMTHEME") == "kde")
+            kini.erase(std::remove_if(kini.begin(), kini.end(), [](auto& sec) { return sec.first == "UiSettings"; }), kini.end());
+        else
+            iniSet(kini, "UiSettings", "ColorScheme", "ReviSH-Live");
         write(kpath, writeIni(kini));
         if (env("REVISH_TEST").empty() || !dataHomeIn.empty() || !env("XDG_DATA_HOME").empty()) {
             auto fileIni = schemeIni;
