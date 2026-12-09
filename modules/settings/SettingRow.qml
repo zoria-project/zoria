@@ -52,6 +52,7 @@ Rectangle {
     enabled: reason === ""
     implicitHeight: line.height + (modGrid.visible ? modGrid.implicitHeight + 12 : 0)
         + (optsFlow.visible ? optsFlow.implicitHeight + 12 : 0) + (pickerBox.visible ? pickerBox.implicitHeight + 12 : 0)
+        + (swatches.visible ? swatches.implicitHeight + 12 : 0)
     color: "transparent"
 
     Rectangle {
@@ -188,8 +189,16 @@ Rectangle {
                 implicitHeight: 24
                 radius: Math.min(Theme.radius, 4)
                 color: row.item.type === "color" ? row.value : "transparent"
-                border.width: 1
-                border.color: Theme.line
+                border.width: row.expanded && row.item.type === "color" ? 2 : 1
+                border.color: row.expanded && row.item.type === "color" ? Theme.accent : Theme.line
+                Accessible.role: Accessible.Button
+                Accessible.name: "Pick a colour"
+                MouseArea {                              // a click opens the colours to pick from: nothing has to be typed
+                    anchors.fill: parent
+                    anchors.margins: -3
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: row.expanded = !row.expanded
+                }
             }
             Rectangle {
                 Layout.preferredWidth: row.item.type === "color" ? 130 : 240
@@ -241,15 +250,52 @@ Rectangle {
         }
     }
 
+    // a colour is picked, not typed: the colours of the look in use first (so things stay in one family), then every hue
+    // in five tones, then the greys. The field beside the swatch still takes a code for the one that is not here.
+    readonly property var tones: [[0.86, 0.80], [0.70, 0.66], [0.80, 0.52], [0.72, 0.38], [0.60, 0.24]]      // [saturation, lightness]
+    readonly property var colourGrid: {
+        if (item.type !== "color" || !expanded) return []
+        const out = []
+        for (const k of ["bg", "bgAlt", "bgRaised", "surface", "fg", "fgDim", "fgFaint", "line", "lineDim", "accent", "amber", "critical"])
+            out.push(String(Theme[k]))
+        for (const t of tones) for (let h = 0; h < 12; h++) out.push(String(Qt.hsla(h / 12, t[0], t[1], 1)))
+        for (let i = 0; i < 12; i++) out.push(String(Qt.hsla(0, 0, i / 11, 1)))
+        return out
+    }
+    Grid {
+        id: swatches
+        visible: row.expanded && row.item.type === "color"
+        anchors.top: line.bottom
+        x: 14
+        columns: 12
+        spacing: 4
+        Repeater {
+            model: row.colourGrid
+            Rectangle {
+                required property string modelData
+                width: 26; height: 22
+                radius: Math.min(Theme.radius, 3)
+                color: modelData
+                border.width: String(row.value).toLowerCase() === modelData.toLowerCase() ? 2 : 1
+                border.color: String(row.value).toLowerCase() === modelData.toLowerCase() ? Theme.fg : Theme.lineDim
+                MouseArea {
+                    anchors.fill: parent
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: { Settings.set(row.item, parent.modelData); row.expanded = false }
+                }
+            }
+        }
+    }
+
     Flow {
         id: optsFlow
-        visible: row.expanded && !row.searchPicker
+        visible: row.expanded && !row.searchPicker && row.item.type !== "color"
         anchors.top: line.bottom
         x: 14
         width: parent.width - 28
         spacing: 4
         Repeater {
-            model: row.expanded && !row.searchPicker ? row.item.options : []
+            model: row.expanded && !row.searchPicker && row.item.type !== "color" ? row.item.options : []
             Btn {
                 required property var modelData
                 label: row.optionLabel(modelData)

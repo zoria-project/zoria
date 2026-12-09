@@ -350,11 +350,8 @@ js::Value read() {
             errors.push("Regional format settings are unavailable");
         }
     }
-    for (auto& [key, label, mime] : DEFAULT_APPS) {
-        try {
-            fields.push(field(key, "DEFAULT APPS", label + " (.desktop ID)", "string", must({"xdg-mime", "query", "default", mime})));
-        } catch (const std::exception&) {}
-    }
+    // The default applications are no longer typed here as desktop IDs: Settings → Default apps picks them from what is
+    // installed (apps.cpp). `system set browser ID.desktop` and its kin still work for scripts.
     return js::Value::object().set("version", 1).set("backend", backend).set("fields", fields).set("errors", errors);
 }
 

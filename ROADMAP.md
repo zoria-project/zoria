@@ -42,6 +42,15 @@ Design decisions and open questions referred to as D14, Q6 and so on are in `PRE
 - **STRATA keeps the whole day and forgets easily.** Every play of the day is listed; a cross on a play forgets
   it, CLEAR the day's music, FORGET DAY the whole record (its file to the Trash; the written entry stays). Also
   `qs ipc call strata forget DAY play:N|music|apps|all`. `tests/strata_panel.py`.
+- **Picking, not typing** (the user, 2026-12-09). Settings → Default apps lists, for each kind (browser, mail, file
+  manager, terminal, text, pictures, video, music, PDF), the applications installed that offer themselves for it, with
+  their icons; a click makes one the default the freedesktop.org way (`revish-helper apps`: MimeType= of the desktop
+  entries, mimeapps.list through xdg-mime, xdg-terminals.list for the terminal), and the terminal and the file manager
+  are the shell's own from then on too. Settings → Icons shows every installed icon theme by its own pictures; a
+  click sets it for the desktop and the shell. A colour setting opens a grid of colours when its swatch is clicked.
+  Under a monochrome icon theme only that theme's icons are tinted; the rest keep their original look.
+  `tests/test_default_apps.py`, `tests/test_icon_default.py`. Seen in private sessions; the clicks themselves were
+  not made there (no pointer in a test session).
 - **The mouse against KDE** (23) and what waits for a real session (1 to 6): fine as they are, the user says.
 - **The return to SDDM after logging out** (39) and **power use** (36): the user checks these himself.
 - **No one else's product names** anywhere, comments and commit messages included.

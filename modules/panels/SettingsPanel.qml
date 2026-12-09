@@ -793,6 +793,7 @@ FloatingPanel {
                 // ----------------------------------------------------------- parts and my changes
                 PartsPage { width: rows.width; visible: !root.searching && root.group === "PARTS" }
                 PanelsPage { width: rows.width; visible: !root.searching && root.group === "PANELS" }
+                DefaultAppsPage { width: rows.width; visible: !root.searching && root.group === "DEFAULT APPS" }
                 ChangesPage { width: rows.width; visible: !root.searching && root.group === "MY CHANGES" }
                 // starting over, the one thing that forgets the preset too
                 Rectangle {
@@ -901,6 +902,12 @@ FloatingPanel {
                         Btn { label: "Choose…"; onClicked: Avatar.pick() }
                         Btn { label: "Automatic"; visible: Avatar.chosen; onClicked: Avatar.clear() }
                     }
+                }
+
+                // ----------------------------------------------------------- every icon theme, by its own pictures
+                IconThemeGallery {
+                    width: rows.width
+                    visible: !root.searching && root.group === "ICONS"
                 }
 
                 // ----------------------------------------------------------- every KDE colour scheme, as a picture

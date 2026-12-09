@@ -362,7 +362,52 @@ int resolveMain(const std::vector<std::string>& args) {
         printf("%s\n", js::dump(out).c_str());
         return 0;
     }
-    fprintf(stderr, "usage: revish-helper icons map [THEME] | lookup THEME NAME...\n");
+    // every icon theme installed, each with where its own picture of a few well-known names is (the gallery in the
+    // settings: a theme is chosen by what it looks like): [{"theme", "label", "mono", "icons": [path or ""]}]
+    if (cmd == "samples" && args.size() >= 2) {
+        namespace fs = std::filesystem;
+        std::error_code ec;
+        std::vector<std::string> names(args.begin() + 1, args.end());
+        std::set<std::string> seen;
+        std::vector<std::pair<std::string, js::Value>> rows;
+        for (auto& r : allIconRoots()) {
+            for (auto& th : listDir(r)) {
+                std::string dir = r + "/" + th, text;
+                if (seen.count(th) || !readFile(dir + "/index.theme", text)) continue;
+                auto ini = readIni(text);
+                if (trim(iniGet(ini, "Icon Theme", "Directories")).empty() || lower(trim(iniGet(ini, "Icon Theme", "Hidden"))) == "true") continue;   // a cursor theme, or a hidden one
+                seen.insert(th);
+                std::vector<std::pair<int, std::string>> best(names.size(), {-1, ""});
+                for (auto it = fs::recursive_directory_iterator(dir, fs::directory_options::follow_directory_symlink, ec);
+                     it != fs::recursive_directory_iterator(); it.increment(ec)) {
+                    if (ec) { ec.clear(); continue; }
+                    if (it.depth() > 4) { it.disable_recursion_pending(); continue; }
+                    fs::path p = it->path();
+                    std::string ext = lower(p.extension().string());
+                    if (ext != ".svg" && ext != ".png") continue;
+                    std::string stem = p.stem().string();
+                    for (size_t i = 0; i < names.size(); i++) {
+                        if (stem != names[i]) continue;
+                        int sc = scoreIconPath(p.string().substr(dir.size()), ext);
+                        if (sc > best[i].first) best[i] = {sc, p.string()};
+                    }
+                }
+                js::Value icons = js::Value::array();
+                int found = 0;
+                for (auto& b : best) { icons.push(b.second); if (!b.second.empty()) found++; }
+                if (found == 0) continue;                                 // nothing to show it by (hicolor, a fragment of a theme)
+                std::string label = trim(iniGet(ini, "Icon Theme", "Name"));
+                if (label.empty()) label = th;
+                rows.push_back({lower(label), js::Value::object().set("theme", th).set("label", label).set("mono", monochrome(th)).set("icons", icons)});
+            }
+        }
+        std::sort(rows.begin(), rows.end(), [](auto& a, auto& b) { return a.first < b.first; });
+        js::Value out = js::Value::array();
+        for (auto& row : rows) out.push(row.second);
+        printf("%s\n", js::dump(out).c_str());
+        return 0;
+    }
+    fprintf(stderr, "usage: revish-helper icons map [THEME] | lookup THEME NAME... | samples NAME...\n");
     return 2;
 }
 

@@ -5,6 +5,7 @@
 //   revish-helper wf …     Wayfire IPC: calls, events, workspaces, front     (wf.cpp)
 //   revish-helper idle     swayidle with the desktop's idle policy           (idle.cpp)
 //   revish-helper agenda   your events from local calendars                  (agenda.cpp)
+#include "apps.hpp"
 #include "common.hpp"
 #include "parts.hpp"
 #include "testhooks.hpp"
@@ -100,6 +101,7 @@ int main(int argc, char** argv) {
     if (part == "icon-themes") return kde::iconThemesMain(args);
     if (part == "app-entries") return appentries::main(args);
     if (part == "system") return syssettings::main(args);
+    if (part == "apps") return defaultapps::main(args);
     if (part == "mono-theme") return icons::main(args);
     if (part == "icons") return icons::resolveMain(args);
     fprintf(stderr, "revish-helper: no part called %s\n", part.c_str());

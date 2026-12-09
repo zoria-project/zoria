@@ -6,7 +6,7 @@
 // The sidebar, top to bottom. The first category has no heading. Ctrl+1..6 open the first page of each category.
 var categories = [
     { title: "", groups: ["PRESETS", "PARTS", "MY CHANGES"] },
-    { title: "Appearance", groups: ["LOOK", "COLORS", "TYPE", "THEMES", "WALLPAPER", "AMBIENCE", "UI SOUNDS"] },
+    { title: "Appearance", groups: ["LOOK", "COLORS", "ICONS", "TYPE", "THEMES", "WALLPAPER", "AMBIENCE", "UI SOUNDS"] },
     { title: "Desktop", groups: ["BAR", "DOCK", "WORKSPACES", "CONTROL", "WINDOWS", "BEHAVIOUR", "LOCK"] },
     { title: "Devices", groups: ["NETWORK", "BLUETOOTH", "SOUND", "DISPLAYS", "POWER", "INPUT"] },
     { title: "System", groups: ["SHORTCUTS", "SESSION", "ALERTS", "TIME", "LANGUAGE", "ACCESSIBILITY", "DEFAULT APPS", "CAPTURE"] },
@@ -15,7 +15,7 @@ var categories = [
 
 // Pages that show something of their own besides (or instead of) rows, so they are listed even with no rows.
 var special = ["PANELS", "PRESETS", "PARTS", "MY CHANGES", "THEMES", "WALLPAPER", "COLORS", "NETWORK", "BLUETOOTH", "SOUND",
-    "DISPLAYS", "SHORTCUTS", "COMMANDS", "PLUGINS"]
+    "DISPLAYS", "SHORTCUTS", "COMMANDS", "PLUGINS", "DEFAULT APPS", "ICONS"]
 
 // Material Design glyphs (Nerd Font code points).
 var pages = {
@@ -102,6 +102,7 @@ var pages = {
             { title: "Locking", keys: ["autoLock", "lockTimeout", "lockOnResume"] },
             { title: "On the lock screen", keys: ["lockFollowTheme", "lockShowMedia", "lockShowBattery", "lockShowNotifCount", "lockShowLayout"] }
         ] },
+    "ICONS": { title: "Icons", icon: 0xF0766, about: "The icon theme, picked by what it looks like; one click sets it for the desktop and the shell" },
     "NETWORK": { title: "Network", icon: 0xF05A9, about: "Wi-Fi, wired connections and VPN" },
     "BLUETOOTH": { title: "Bluetooth", icon: 0xF00AF, about: "Pair and connect wireless devices" },
     "SOUND": { title: "Sound", icon: 0xF057E, about: "Output and input devices and their volume" },
@@ -118,7 +119,7 @@ var pages = {
     "TIME": { title: "Date and time", icon: 0xF0150, about: "Time zone and clock synchronisation" },
     "LANGUAGE": { title: "Language", icon: 0xF05CA, about: "Regional formats and locale" },
     "ACCESSIBILITY": { title: "Accessibility", icon: 0xF02E6, about: "Keyboard aids and visual cues" },
-    "DEFAULT APPS": { title: "Default apps", icon: 0xF03CB, about: "Which application opens links, mail and files" },
+    "DEFAULT APPS": { title: "Default apps", icon: 0xF03CB, about: "Which application opens links, mail, folders and files, and which terminal: picked from what is installed" },
     "CAPTURE": { title: "Screenshots and recording", icon: 0xF0E51, about: "Where captures go and how they are made",
         sections: [
             { title: "Screenshots", keys: ["screenshotDir"] },
@@ -127,7 +128,7 @@ var pages = {
         ] },
     "PATHS": { title: "Apps and folders", icon: 0xF0256, about: "The applications and folders the shell opens",
         sections: [
-            { title: "Applications", keys: ["terminal", "fileManager"] },
+            { title: "Commands (chosen in Default apps; here only for one that is in no menu)", keys: ["terminal", "fileManager"] },
             { title: "Folders", keys: ["notesDir", "downloadDir"] }
         ] },
     "STRATA": { title: "STRATA", icon: 0xF00ED, about: "The day journal: what it keeps of your day, and where your own words go" },
