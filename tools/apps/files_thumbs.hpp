@@ -121,7 +121,6 @@ private:
         auto ran = [&](const QString& program, const QStringList& args) {
             if (QStandardPaths::findExecutable(program).isEmpty()) return false;
             QProcess p;
-            p.setProcessChannelMode(QProcess::ForwardedErrorChannel);
             p.setStandardErrorFile(QProcess::nullDevice());
             p.setStandardOutputFile(QProcess::nullDevice());
             p.start(program, args);

@@ -1248,7 +1248,11 @@ private:
         for (const thumbs::Ready& r : m_thumbs.collect()) {
             auto it = m_thumbRows.find(r.path);
             if (it == m_thumbRows.end()) continue;
-            QIcon icon(QPixmap::fromImage(r.image));
+            int edge = std::max(r.image.width(), r.image.height());   // on a square of its own, so every cell lines up
+            QPixmap square(edge, edge);
+            square.fill(Qt::transparent);
+            { QPainter g(&square); g.drawImage((edge - r.image.width()) / 2, (edge - r.image.height()) / 2, r.image); }
+            QIcon icon(square);
             it.value().first->setIcon(0, icon);
             it.value().second->setIcon(icon);
             it.value().first->setData(0, RoleThumb, true);
