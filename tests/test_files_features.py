@@ -704,3 +704,83 @@ class Drives(Base):
             state = self.dump(self.here, "--eject", where, **self.extra)
             self.assertIn("not a drive that can be unmounted", state["status"])
         self.assertFalse(self.log.exists())                        # nothing was asked of udisksctl
+
+
+class TwoPanes(Base):
+    def setUp(self):
+        super().setUp()
+        self.left, self.right = self.here / "left", self.here / "right"
+        self.left.mkdir()
+        self.right.mkdir()
+        (self.left / "a.txt").write_text("a")
+        (self.left / "b.txt").write_text("b")
+        (self.right / "r.txt").write_text("r")
+
+    def test_two_folders_side_by_side_each_its_own(self):
+        state = self.dump(self.left)
+        self.assertEqual((state["split"], state["panes"]), (False, [str(self.left)]))
+        state = self.dump(self.left, "--split")                    # the second pane opens on the same folder
+        self.assertEqual((state["split"], state["panes"], state["active"]), (True, [str(self.left), str(self.left)], 0))
+        state = self.dump(self.left, "--split", self.right)
+        self.assertEqual((state["panes"], state["active"], state["path"]), ([str(self.left), str(self.right)], 0, str(self.left)))
+        self.assertEqual(([e["name"] for e in state["entries"]], state["otherEntries"]), (["a.txt", "b.txt"], ["r.txt"]))
+        self.assertEqual([c["label"] for c in state["crumbs"]][-1], "left")           # the toolbar speaks for the active pane
+        state = self.dump(self.left, "--split", self.right, "--right")
+        self.assertEqual((state["active"], state["path"], state["title"]), (1, str(self.right), "right — INDEX"))
+        self.assertEqual(([e["name"] for e in state["entries"]], state["otherEntries"]), (["r.txt"], ["a.txt", "b.txt"]))
+        self.assertEqual([c["label"] for c in state["crumbs"]][-1], "right")
+
+    def test_copy_and_move_to_the_other_pane_and_both_show_it(self):
+        self.assertFalse({"copy-to-other", "move-to-other"} & set(self.offered(self.left / "a.txt", where=self.left)))   # one pane: no other
+        out = self.run_files(self.left, "--split", self.right, "--action", "copy-to-other", self.left / "a.txt")
+        state = out["state"]
+        self.assertEqual((state["queue"][0]["kind"], state["queue"][0]["state"]), ("copy", "done"))
+        self.assertEqual(((self.right / "a.txt").read_text(), (self.left / "a.txt").read_text()), ("a", "a"))
+        self.assertEqual(state["otherEntries"], ["a.txt", "r.txt"])                   # the other pane was read again
+        out = self.run_files(self.left, "--split", self.right, "--action", "move-to-other", self.left / "b.txt")
+        state = out["state"]
+        self.assertEqual(([e["name"] for e in state["entries"]], state["otherEntries"]), (["a.txt"], ["a.txt", "b.txt", "r.txt"]))
+        self.assertFalse((self.left / "b.txt").exists())
+        # the same name on the other side is never written over: with no one to answer, it is skipped
+        (self.left / "r.txt").write_text("left's own r")
+        out = self.run_files(self.left, "--split", self.right, "--action", "copy-to-other", self.left / "r.txt")
+        self.assertEqual((out["state"]["queue"][0]["skipped"], (self.right / "r.txt").read_text()), (["r.txt"], "r"))
+
+    def test_from_the_right_pane_the_other_is_the_left(self):
+        out = self.run_files(self.left, "--split", self.right, "--right", "--action", "copy-to-other", self.right / "r.txt")
+        self.assertEqual((self.left / "r.txt").read_text(), "r")
+        self.assertEqual((out["state"]["active"], out["state"]["otherEntries"]), (1, ["a.txt", "b.txt", "r.txt"]))
+
+    def test_what_is_done_in_a_pane_happens_in_its_folder(self):
+        out = self.run_files(self.left, "--split", self.right, "--right", "--action", "new-folder", REVISH_FILES_ANSWER="made here")
+        self.assertTrue((self.right / "made here").is_dir() and not (self.left / "made here").exists())
+        state = self.dump(self.left, "--split", self.right, "--drop-on", "", self.left / "a.txt")      # dropped on the active (left) view: already there
+        self.assertEqual((state["queue"], state["otherEntries"]), ([], ["made here", "r.txt"]))
+        state = self.dump(self.left, "--split", self.right, "--right", "--drop-on", "", self.left / "a.txt")   # on the right view: copied into the right folder
+        self.assertEqual((state["queue"][0]["kind"], (self.right / "a.txt").read_text()), ("copy", "a"))
+
+    def test_the_split_is_remembered_and_can_be_closed(self):
+        out = self.run_files(self.left, "--action", "split")
+        self.assertEqual((out["state"]["split"], out["state"]["panes"]), (True, [str(self.left), str(self.left)]))
+        self.assertTrue(json.loads(self.prefs.read_text())["split"])
+        state = self.dump(self.left)                               # the next window comes up split
+        self.assertTrue(state["split"])
+        out = self.run_files(self.left, "--action", "split")       # again: one pane
+        self.assertEqual((out["state"]["split"], out["state"]["panes"], out["state"]["active"]), (False, [str(self.left)], 0))
+        self.assertFalse(json.loads(self.prefs.read_text())["split"])
+
+    def test_views_sorting_and_tabs_with_two_panes(self):
+        state = self.dump(self.left, "--split", self.right, "--view", "icons")
+        self.assertEqual((state["view"], state["otherEntries"]), ("icons", ["r.txt"]))
+        out = self.run_files(self.left, "--split", self.right, "--right", "--action", "new-tab")      # tabs are the first pane's
+        state = out["state"]
+        self.assertEqual((state["active"], state["tabs"], state["panes"][1]), (0, [str(self.left), str(self.right)], str(self.right)))
+
+    def test_a_picture_of_two_panes_can_be_made(self):
+        shot = self.tmp / "split.png"
+        env = dict(os.environ, QT_QPA_PLATFORM="offscreen", HOME=str(self.tmp), XDG_DATA_HOME=str(self.tmp / "data"),
+                   XDG_CONFIG_HOME=str(self.tmp / "config"), XDG_STATE_HOME=str(self.tmp / "state"), XDG_CACHE_HOME=str(self.tmp / "cache"),
+                   REVISH_FILES_ROOT=str(self.bare))
+        r = subprocess.run([str(FILES), str(self.left), "--split", str(self.right), "--shot", str(shot)], env=env, capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertGreater(shot.stat().st_size, 2000)
