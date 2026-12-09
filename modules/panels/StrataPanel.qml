@@ -33,6 +33,11 @@ FloatingPanel {
         const h = Math.floor(s / 3600), m = Math.round(s % 3600 / 60)
         return h > 0 ? h + " h " + m + " min" : m + " min"
     }
+    function hm(s) {
+        const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60)
+        return (h < 10 ? "0" : "") + h + ":" + (m < 10 ? "0" : "") + m
+    }
+    readonly property var musicPlays: Config.journalMusic ? (Journal.view.music || []) : []
     onVisibleChanged: if (visible) { Journal.save(); Journal.scan(); Agenda.refreshSoon() }
 
     RowLayout {
@@ -109,6 +114,106 @@ FloatingPanel {
 
             StrataMonth { Layout.fillWidth: true }
 
+            // ------------------------------------------------ What played (ROADMAP 47: full chronological play list)
+            RowLayout {
+                Layout.fillWidth: true
+                visible: Config.journalMusic
+                Txt {
+                    Layout.fillWidth: true
+                    text: Theme.say("WHAT PLAYED") + (root.musicPlays.length > 0 ? "  ·  " + root.musicPlays.length : "")
+                    color: Theme.fgDim
+                    font.pixelSize: Theme.fontSmall
+                    font.bold: true
+                }
+            }
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.preferredHeight: root.musicPlays.length > 0 ? Math.min(Theme.px(164), Math.max(Theme.px(72), root.musicPlays.length * Theme.px(36) + 12)) : Theme.px(32)
+                visible: Config.journalMusic
+                color: Theme.bgAlt
+                border.width: 1
+                border.color: Theme.lineDim
+                radius: Math.min(Theme.radius, 8)
+
+                ListView {
+                    id: playHistoryList
+                    anchors.fill: parent
+                    anchors.margins: 6
+                    clip: true
+                    spacing: 4
+                    visible: root.musicPlays.length > 0
+                    model: root.musicPlays
+                    boundsBehavior: Flickable.StopAtBounds
+
+                    delegate: Rectangle {
+                        id: playRow
+                        required property var modelData
+                        required property int index
+                        readonly property var parts: String(modelData.t || "").split(" — ")
+                        readonly property string artistText: modelData.artist || (parts.length > 1 ? parts[0] : "")
+                        readonly property string trackText: modelData.track || (parts.length > 1 ? parts.slice(1).join(" — ") : String(modelData.t || ""))
+                        readonly property string spanTime: modelData.e > modelData.s + 45
+                            ? root.hm(modelData.s) + "–" + root.hm(modelData.e)
+                            : root.hm(modelData.s)
+                        width: ListView.view.width
+                        height: Theme.px(32)
+                        radius: Math.min(Theme.radius, 5)
+                        color: index % 2 === 1 ? Qt.alpha(Theme.fg, 0.03) : "transparent"
+
+                        RowLayout {
+                            anchors.fill: parent
+                            anchors.leftMargin: 6
+                            anchors.rightMargin: 6
+                            spacing: 6
+
+                            Text {
+                                text: "♪"
+                                color: Theme.accent
+                                font.family: Theme.font
+                                font.pixelSize: Theme.fontSmall
+                            }
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                spacing: 0
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: playRow.trackText
+                                    color: Theme.fg
+                                    font.family: Theme.font
+                                    font.pixelSize: Theme.fontSmall
+                                    font.bold: true
+                                    elide: Text.ElideRight
+                                }
+                                Text {
+                                    Layout.fillWidth: true
+                                    visible: playRow.artistText !== ""
+                                    text: playRow.artistText
+                                    color: Theme.fgDim
+                                    font.family: Theme.font
+                                    font.pixelSize: Math.max(9, Theme.fontSmall - 1)
+                                    elide: Text.ElideRight
+                                }
+                            }
+                            Text {
+                                text: playRow.spanTime
+                                color: Theme.fgFaint
+                                font.family: Theme.terminalFont
+                                font.pixelSize: Math.max(9, Theme.fontSmall - 1)
+                            }
+                        }
+                    }
+                }
+
+                Text {
+                    anchors.centerIn: parent
+                    visible: root.musicPlays.length === 0
+                    text: "No tracks recorded on this day."
+                    color: Theme.fgFaint
+                    font.family: Theme.font
+                    font.pixelSize: Theme.fontSmall - 1
+                }
+            }
+
             Column {
                 Layout.fillWidth: true
                 spacing: 2
@@ -123,14 +228,6 @@ FloatingPanel {
                         text: modelData.app + "  " + root.dur(modelData.s)
                         color: Theme.fgDim; font.family: Theme.font; font.pixelSize: Theme.fontSmall
                     }
-                }
-                Text {
-                    readonly property var tunes: [...new Set((Journal.view.music || []).map(m => m.t))]
-                    visible: tunes.length > 0
-                    width: parent.width
-                    text: "♪ " + tunes.slice(0, 2).join(" · ") + (tunes.length > 2 ? " · +" + (tunes.length - 2) : "")
-                    color: Theme.fgDim; font.family: Theme.font; font.pixelSize: Theme.fontSmall
-                    elide: Text.ElideRight
                 }
                 Text {
                     readonly property int nEvents: Journal.events.length

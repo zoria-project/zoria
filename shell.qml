@@ -140,6 +140,7 @@ ShellRoot {
     Connections { target: Theme; function onBgChanged() { HostLook.changed() } function onFgChanged() { HostLook.changed() } function onAccentChanged() { HostLook.changed() } }
     readonly property var themes: Themes       // colour packs + pushing them out
     readonly property var wallpaper: Wallpaper
+    readonly property var zaiacFs: ZaiacFs     // Plan 9 FUSE3 desktop filesystem, Object Plumber & Namespaces
 
     Variants {
         model: Compositor.nativeSession ? Quickshell.screens : []
@@ -561,5 +562,12 @@ ShellRoot {
         target: "media"
         function toggle(): void { Panels.toggle("media") }
         function popup(): void { Ui.toggleMedia() }
+    }
+    IpcHandler {
+        // zaiacfs (services/ZaiacFs.qml): Plan 9 FUSE3 mountpoint, status and last plumbed object
+        target: "zaiacfs"
+        function state(): string { return JSON.stringify({ enabled: ZaiacFs.enabled, mounted: ZaiacFs.mounted, mount: ZaiacFs.mountDir, error: ZaiacFs.lastError, lastPlumb: ZaiacFs.lastPlumb }) }
+        function mount(): void { ZaiacFs.startDaemon() }
+        function sync(): void { ZaiacFs.pushState() }
     }
 }

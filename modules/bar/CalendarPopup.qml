@@ -86,8 +86,8 @@ BarPopup {
                 model: ["WK", "MO", "TU", "WE", "TH", "FR", "SA", "SU"]
                 Txt {
                     required property var modelData
-                    width: 36
-                    height: 22
+                    width: Theme.px(36)
+                    height: Theme.px(22)
                     horizontalAlignment: Text.AlignHCenter
                     text: modelData
                     color: Theme.fgFaint
@@ -106,8 +106,8 @@ BarPopup {
                 spacing: 2
 
                 Txt {
-                    width: 36
-                    height: 28
+                    width: Theme.px(36)
+                    height: Theme.px(28)
                     horizontalAlignment: Text.AlignHCenter
                     text: root.isoWeek(week.days[0])
                     color: Theme.fgFaint

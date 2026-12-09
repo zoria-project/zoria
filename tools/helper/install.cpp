@@ -157,6 +157,7 @@ static const std::vector<Dep> RECOMMENDED = {
     {"qt6ct", "qt6ct", "Qt applications follow the preset"},
     {"font:Symbols Nerd Font", "ttf-nerd-fonts-symbols", "the shell's icons (Nerd Font glyphs)"},
     {"icons:color", "papirus-icon-theme", "application and settings icons (colour icon theme)"},
+    {"wlr-randr", "wlr-randr", "screen resolution and scale (Displays page on Wayfire and labwc)"},
     {"nmcli", "networkmanager", "the network panel"}, {"powerprofilesctl", "power-profiles-daemon", "power profiles"}};
 static const std::vector<Dep> OPTIONAL = {
     {"labwc", "labwc", "a third compositor (install.sh --labwc)"},
@@ -168,7 +169,9 @@ static const std::vector<Dep> OPTIONAL = {
     {"sddm", "sddm", "the ReviSH login screen (install.sh --sddm)"},
     {"cliphist", "cliphist", "clipboard history"}, {"fastfetch", "fastfetch", "the fetch screen"},
     {"cava", "cava", "the visualizer"}, {"bluetoothctl", "bluez-utils", "the bluetooth panel"},
-    {"fish", "fish", "the themed shell prompt"}, {"nemo", "nemo", "the file manager key"},
+    {"fish", "fish", "the themed shell prompt and zaiac CLI"}, {"nemo", "nemo", "the file manager key"},
+    {"fusermount3", "fuse3", "zaiacfs Plan 9 desktop filesystem, Object Plumber and namespaces"},
+    {"bwrap", "bubblewrap", "NOX sandbox and zaiacfs Linux namespaces"},
     {"rsvg-convert", "librsvg", "the mono icon style's masks for SVG icons"},
     {"/usr/lib/qt6/qml/QMLTermWidget", "qmltermwidget", "the terminal inside the admin panel"},
     {"/usr/lib/libQt6WebEngineCore.so.6", "qt6-webengine", "the DRAGNET browser"},
@@ -478,7 +481,8 @@ static void installUser(const std::string& preset, const std::vector<std::string
     std::error_code ec;
     if (rootWritable()) {                                   // a packaged ReviSH (/usr/share/revish) is root's and ready
         std::vector<std::string> scripts = {g_root + "/install.sh"};
-        for (auto& e : fs::directory_iterator(g_root + "/scripts", ec)) if (e.path().extension() == ".sh") scripts.push_back(e.path().string());
+        for (auto& e : fs::directory_iterator(g_root + "/scripts", ec))
+            if (e.path().extension() == ".sh" || e.path().extension() == ".fish") scripts.push_back(e.path().string());
         for (auto& s : scripts) {
             struct stat st;
             if (stat(s.c_str(), &st) == 0) chmod(s.c_str(), st.st_mode | 0111);
@@ -497,6 +501,27 @@ static void installUser(const std::string& preset, const std::vector<std::string
         out.clear();
         st = runAll({"sh", g_root + "/scripts/build-imaging.sh", "--if-stale"}, out);
         row("picture helper", st == 0 ? "built (bin/revish-imaging)" : "not built (needs c++ and Qt 6): " + lastLine(out, "?"));
+        out.clear();
+        st = runAll({"sh", g_root + "/scripts/build-fs.sh", "--if-stale"}, out);
+        row("Plan 9 desktop fs", st == 0 ? "built (bin/zaiacfs)" : "not built (needs fuse3): " + lastLine(out, "?"));
+    }
+    if (exists(g_root + "/integrations/fish/conf.d/zaiac.fish")) {
+        auto installFishInto = [&](const std::string& base) {
+            std::string fishConf = base + "/fish/conf.d", fishComp = base + "/fish/completions";
+            makeDirs(fishConf);
+            makeDirs(fishComp);
+            copyFile2(g_root + "/integrations/fish/conf.d/zaiac.fish", fishConf + "/zaiac.fish");
+            copyFile2(g_root + "/integrations/fish/completions/zaiac.fish", fishComp + "/zaiac.fish");
+        };
+        installFishInto(home);
+        for (const char* p : {"native", "labwc"})
+            if (exists(home + "/revish/profiles/" + std::string(p))) installFishInto(home + "/revish/profiles/" + std::string(p));
+        std::string localBin = env("HOME") + "/.local/bin";
+        makeDirs(localBin);
+        std::string link = localBin + "/zaiac";
+        unlink(link.c_str());
+        (void)symlink((g_root + "/scripts/zaiac.fish").c_str(), link.c_str());
+        row("fish CLI & completions", "installed (zaiac, plumb)");
     }
     if (std::find(comps.begin(), comps.end(), "wayfire") != comps.end() && !exists("/usr/lib/revish/revish-deco.so")) {
         std::string out;

@@ -71,8 +71,8 @@ Item {
         // Never tie it to the image's status (or to `tile`, which follows it): a change of output scale makes Qt
         // reload the image while it walks the item tree, the status drops to Loading, the layer goes and its effect is
         // destroyed mid-walk, and Qt aborts ("pure virtual method called"). The layer follows the image's visibility.
-        layer.enabled: (root.mono && root.artwork) || root.grayStyle
-        layer.effect: MultiEffect { saturation: root.mono || root.grayStyle ? -1.0 : 0.0 }
+        layer.enabled: root.artwork || root.grayStyle
+        layer.effect: MultiEffect { saturation: (root.mono && root.artwork) || root.grayStyle ? -1.0 : 0.0 }
 
         // Assigning the same URL does not invalidate QQuickImage's cache. Hide/show for one
         // event-loop turn after a theme change so even equal fallback paths repaint.

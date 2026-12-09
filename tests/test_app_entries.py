@@ -23,7 +23,7 @@ DEFAULT = {
     "line": "#c9cdd2", "lineDim": "#2e3136",
     "accent": "#e8ecf0", "onAccent": "#0c0d0f", "critical": "#ff5f46", "amber": "#ffcd50", "live": "#e8ecf0",
     "font": "Iosevka Nerd Font", "fontDisplay": "Less Perfect DOS VGA", "fontSmall": 12, "fontNormal": 14, "fontLarge": 16,
-    "radius": 0, "gap": 8, "pad": 10, "surfaceStyle": "hud",
+    "radius": 0, "gap": 8, "pad": 10, "surfaceStyle": "hud", "uiScale": 100, "iconStyle": "theme", "iconTheme": "",
 }
 
 

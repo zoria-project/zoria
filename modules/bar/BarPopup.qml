@@ -19,8 +19,8 @@ PopupWindow {
     PopupPlacement {
         id: placement
         anchorWindow: root.barWindow
-        requestedWidth: root.popupWidth
-        requestedHeight: inner.implicitHeight + 2 * Theme.pad + (root.title !== "" ? 26 : 0)
+        requestedWidth: Theme.px(root.popupWidth)
+        requestedHeight: inner.implicitHeight + 2 * Theme.pad + (root.title !== "" ? Theme.px(26) : 0)
         gap: 10
     }
     anchor.item: anchorItem

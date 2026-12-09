@@ -16,7 +16,7 @@ depends=(
     wayland grim slurp wl-clipboard libnotify playerctl wireplumber
     hyprlock swayidle qt6ct xdg-desktop-portal-gtk
 )
-makedepends=(gcc pkgconf qt6-base qt6-webengine mpv ffmpeg wayland-protocols cairo pango)   # qt6-base: revish-imaging; qt6-webengine: revish-dragnet; mpv, ffmpeg: revish-gloam; with wayfire installed the package also carries revish-deco, built against its headers
+makedepends=(gcc pkgconf fuse3 qt6-base qt6-webengine mpv ffmpeg wayland-protocols cairo pango)   # qt6-base: revish-imaging; fuse3: zaiacfs; qt6-webengine: revish-dragnet; mpv, ffmpeg: revish-gloam; with wayfire installed the package also carries revish-deco, built against its headers
 optdepends=(
     'hyprland: compositor (the ReviSH (Hyprland) session)'
     'wayfire: compositor (the ReviSH (Wayfire) session)'
@@ -55,6 +55,8 @@ optdepends=(
     'wlopm: turning the screens off after inactivity on Wayfire and labwc'
     'ttf-iosevka-nerd: GHOST and its variants'
     'papirus-icon-theme: full colour icon theme for applications and settings'
+    'wlr-randr: screen resolution and scale on Wayfire and labwc'
+    'fuse3: zaiacfs Plan 9 desktop filesystem, Object Plumber and Linux namespaces'
 )
 backup=(usr/share/sddm/themes/revish/theme.conf.user)
 source=("$pkgname-$pkgver.tar.gz")
@@ -65,6 +67,7 @@ build() {
     sh scripts/build-labwc-tools.sh "$PWD/bin"
     sh scripts/build-helper.sh "$PWD/bin"
     sh scripts/build-imaging.sh "$PWD/bin"
+    sh scripts/build-fs.sh "$PWD/bin"
     sh scripts/build-apps.sh "$PWD/bin"
     if pkg-config --exists wayfire; then sh scripts/build-wayfire-deco.sh "$PWD/wayfire-plugins"; fi   # no Wayfire here: no frames to build
 }
@@ -74,6 +77,7 @@ check() {
     [ -x bin/revish-workspaces ]
     [ -x bin/revish-helper ]
     [ -x bin/revish-imaging ]
+    [ -x bin/zaiacfs ]
     [ -x bin/revish-dragnet ]
     [ -x bin/revish-gloam ]
     [ -x bin/revish-nox ]
@@ -93,7 +97,7 @@ package() {
     # the modes of the files, whatever they were in the working tree: readable by everyone, the scripts runnable
     find "$share" -type d -exec chmod 755 {} +
     find "$share" -type f -exec chmod 644 {} +
-    find "$share/scripts" "$share/greeter" -name '*.sh' -exec chmod 755 {} +
+    find "$share/scripts" "$share/greeter" \( -name '*.sh' -o -name '*.fish' \) -exec chmod 755 {} +
     chmod 755 "$share/install.sh"
     # labwc's workspace helper is a program: /usr/lib/revish, where the shell finds it as bin/ (a link)
     install -Dm755 bin/revish-workspaces "$pkgdir/usr/lib/revish/revish-workspaces"
@@ -103,6 +107,7 @@ package() {
     install -Dm755 bin/revish-gloam "$pkgdir/usr/lib/revish/revish-gloam"       # the media gallery (libmpv)
     install -Dm755 bin/revish-nox "$pkgdir/usr/lib/revish/revish-nox"           # the local agent (Qt Core and Network)
     install -Dm755 bin/revish-raven "$pkgdir/usr/lib/revish/revish-raven"       # files over the network (Qt Core and Network; openssl makes its certificate)
+    install -Dm755 bin/zaiacfs "$pkgdir/usr/lib/revish/zaiacfs"                 # Plan 9 FUSE3 desktop filesystem, Object Plumber & namespaces
     ln -s /usr/lib/revish "$share/bin"
     # ReviSH's Wayfire frames, built against this Wayfire (a newer Wayfire falls back to the stock frames until a rebuild:
     # the session start builds one as the user, scripts/build-wayfire-deco.sh --if-stale)
@@ -147,6 +152,12 @@ SH
 # revish ipc call ...   revish log   (Quickshell's own commands, aimed at the packaged shell)
 exec qs -p /usr/share/revish "$@"
 SH
+    install -Dm755 /dev/stdin "$pkgdir/usr/bin/zaiac" <<'SH'
+#!/bin/sh
+exec /usr/share/revish/scripts/zaiac.fish "$@"
+SH
+    install -Dm644 integrations/fish/conf.d/zaiac.fish "$pkgdir/usr/share/fish/vendor_conf.d/zaiac.fish"
+    install -Dm644 integrations/fish/completions/zaiac.fish "$pkgdir/usr/share/fish/vendor_completions.d/zaiac.fish"
 
     install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
     install -Dm644 assets/icon-themes/README.md "$pkgdir/usr/share/licenses/$pkgname/icon-themes.md"

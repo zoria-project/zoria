@@ -1,4 +1,4 @@
-// LookingGlassLauncher.qml — keyboard-driven hierarchical command menu (Omarchy-inspired workflow)
+// LookingGlassLauncher.qml — keyboard-driven hierarchical command menu
 // dressed in LOOKING GLASS / TEA PARTY / RED COURT surrealist aesthetic:
 //   - Instant drill-down action tree: Apps, Learn, Trigger, Style, Setup, Install, System
 //   - ↑ / ↓ navigate, Enter / → drills in or runs, ← / Backspace (empty query) / Esc steps back up
@@ -101,7 +101,7 @@ Item {
         return "Menu"
     }
 
-    // Hierarchical Omarchy-style menu nodes
+    // Hierarchical menu nodes
     function itemsForNode(node) {
         if (node === "root") {
             return [
@@ -294,7 +294,7 @@ Item {
         return []
     }
 
-    // Flat searchable index of Omarchy-style menu actions so typing "capture", "style", "tea party", "night", etc. finds them immediately!
+    // Flat searchable index of the menu actions so typing "capture", "style", "tea party", "night", etc. finds them immediately!
     readonly property var searchableMenuActions: {
         const nodes = ["learn", "capture", "record", "toggle", "style", "style:family", "setup", "install", "system"]
         const acc = []
@@ -562,7 +562,7 @@ Item {
             }
         }
 
-        // ---------------------------------------------------- Main Split: Omarchy-style Menu List + Curio Preview
+        // ---------------------------------------------------- Main Split: Menu List + Curio Preview
         RowLayout {
             Layout.fillWidth: true
             Layout.fillHeight: true

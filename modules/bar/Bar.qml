@@ -604,6 +604,6 @@ PanelWindow {
     // Clickable battery tray popup.
     BatteryPopup { barWindow: bar; anchorItem: batChip }
     ShotPopup { barWindow: bar; anchorItem: shotButton }
-    CalendarPopup { barWindow: bar; anchorItem: clock }
+    CalendarPopup { barWindow: bar; anchorItem: bar.cellBar ? cellBarView.clockItem : (Config.barCenterClock ? centreClock : clock) }
     PanelsPopup { barWindow: bar; anchorItem: bar.cellBar ? cellBarView.panelsItem : panelsButton }
 }

@@ -22,10 +22,11 @@ Singleton {
     readonly property bool playing: hasPlayer && active.isPlaying
     readonly property string title: hasPlayer ? (active.trackTitle || "") : ""
     readonly property string artist: hasPlayer ? (active.trackArtist || "") : ""
+    readonly property string track: title      // the song's name, for STRATA (which keeps no window titles: tests/test_strata.py)
     readonly property string label: artist !== "" ? artist + " — " + title : title
 
     // control helpers: every jump is followed by a position resync (resetting any stale seek guard and snapping to 0 on track restart)
-    function resetClock() { guardUntil = 0; baseline = 0; baseWall = Date.now(); pos = 0 }
+    function resetClock() { guardUntil = 0; baseline = 0; baseWall = Date.now(); pos = 0; peakPos = 0; playGeneration++ }
     function toggle(p) { const t = p || active; if (t) { t.togglePlaying(); resyncSoon() } }
     function next(p) { const t = p || active; if (t && t.canGoNext) { resetClock(); t.next(); resyncSoon() } }
     function previous(p) { const t = p || active; if (t && t.canGoPrevious) { resetClock(); t.previous(); resyncSoon() } }
@@ -59,33 +60,46 @@ Singleton {
     // from what the player reports, ticks with wall time while playing, and is pulled back to
     // the player every couple of seconds (and on every jump).
     property real pos: 0                       // seconds — this is what the UI shows
+    property int playGeneration: 0             // increments whenever a track starts afresh or replays from the beginning
+    property real peakPos: 0                   // furthest position reached during the current play
     readonly property real len: hasPlayer && active.length > 0 ? active.length : 0
     readonly property real frac: len > 0 ? Math.max(0, Math.min(1, pos / len)) : 0
 
     property real baseline: 0                  // last position read from the player
     property double baseWall: 0                // Date.now() at that read
     property double guardUntil: 0              // ignore the player right after our own seek
+    property bool asking: false                // inside playerPosition(): the signal we emit ourselves
+    property bool syncing: false               // inside syncPosition(): a signal raised on the way never re-enters it
 
     function playerPosition() {
         if (!active) return 0
+        asking = true                          // our own question is not news: its echo must not start another round
         try {
             active.positionChanged()           // ask the player for a current value
         } catch (e) {}
+        asking = false
         const p = Number(active.position)
         return isFinite(p) && p >= 0 ? p : 0
     }
     function hold(v) {                          // we know where the track is: trust it for a moment
+        if (peakPos > 5 && v < 2.5 && v + 4 < peakPos) { peakPos = 0; playGeneration++ }
         baseline = Math.max(0, v)
         baseWall = Date.now()
         guardUntil = baseWall + 1200
         pos = baseline
+        if (pos > peakPos) peakPos = pos
     }
     function syncPosition() {
-        if (!active) { baseline = 0; pos = 0; return }
-        if (Date.now() < guardUntil) return
-        baseline = playerPosition()
+        if (!active) { baseline = 0; pos = 0; peakPos = 0; return }
+        if (Date.now() < guardUntil || syncing) return
+        syncing = true
+        const fresh = playerPosition()
+        syncing = false
+        if (peakPos > 5 && fresh < 2.5 && fresh + 4 < peakPos) { peakPos = 0; playGeneration++ }
+        baseline = fresh
         baseWall = Date.now()
         pos = baseline
+        if (pos > peakPos) peakPos = pos
     }
     function tick() {
         if (!hasPlayer) { pos = 0; return }
@@ -94,6 +108,7 @@ Singleton {
         const p = baseline + (Date.now() - baseWall) / 1000 * r
         if (len > 0 && p >= len + 0.4 && Date.now() >= guardUntil) { syncPosition(); return }   // catch Repeat-One wrap back to 0:00
         pos = len > 0 ? Math.min(len, p) : p
+        if (pos > peakPos) peakPos = pos
     }
     function seekTo(f, p) {
         const t = p || active
@@ -143,9 +158,13 @@ Singleton {
         function onRateChanged() { root.resyncSoon() }
         function onPostSeeked() { root.guardUntil = 0; root.resyncSoon() }
         function onPositionChanged() {
-            if (Date.now() < root.guardUntil || !root.active) return
+            if (root.asking || root.syncing || Date.now() < root.guardUntil || !root.active) return
             const p = Number(root.active.position)
-            if (isFinite(p) && p >= 0) { root.baseline = p; root.baseWall = Date.now(); root.pos = p }
+            if (isFinite(p) && p >= 0) {
+                if (root.peakPos > 5 && p < 2.5 && p + 4 < root.peakPos) { root.peakPos = 0; root.playGeneration++ }
+                root.baseline = p; root.baseWall = Date.now(); root.pos = p
+                if (p > root.peakPos) root.peakPos = p
+            }
         }
     }
     onActiveChanged: { resetClock(); resyncSoon() }

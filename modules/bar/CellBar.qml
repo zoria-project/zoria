@@ -13,6 +13,7 @@ Item {
     id: root
     required property var bar
     property alias panelsItem: panelsItem
+    readonly property Item clockItem: oia ? oiaClock : dosClock
     readonly property bool oia: Config.barStyle === "oia"
     property date now: new Date()
     Timer { interval: 1000; running: true; repeat: true; triggeredOnStart: true; onTriggered: root.now = new Date() }
@@ -58,7 +59,8 @@ Item {
         CellText { visible: Config.barHas("vol"); text: "VOL " + (Audio.muted ? "MUT" : root.pad3(Audio.volume * 100)) + "  "; color: Theme.panelInk }
         CellText { visible: Config.barHas("bat") && SysMon.batPct >= 0; text: "BAT " + root.pad3(SysMon.batPct) + "%  "; color: SysMon.batPct <= 15 ? Theme.critical : Theme.panelInk }
         CellText { visible: Config.barHas("kbd") && Kbd.current !== ""; text: String(Kbd.current).toUpperCase().slice(0, 4).padEnd(4, " ") + "  "; color: Theme.panelInk }
-        CellText { visible: Config.barHas("clock"); text: Qt.formatDateTime(root.now, Config.clockFormat); color: Theme.high }
+        CellText { id: oiaClock; visible: Config.barHas("clock"); text: Qt.formatDateTime(root.now, Config.clockFormat); color: Theme.high
+            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.bar.pop("calendar") } }
     }
 
     // ---------------------------------------------------------------- MS-DOS: the menu bar
@@ -110,6 +112,7 @@ Item {
         CellText { text: "  " }
         CellText { visible: Config.barHas("cpu"); text: "CPU " + Math.round(SysMon.cpu * 100) + "%  "; color: Theme.panelInk }
         CellText { visible: Config.barHas("mem"); text: "MEM " + Math.round(SysMon.mem * 100) + "%  "; color: Theme.panelInk }
-        CellText { visible: Config.barHas("clock"); text: Qt.formatDateTime(root.now, Config.clockFormat); color: Theme.panelInk }
+        CellText { id: dosClock; visible: Config.barHas("clock"); text: Qt.formatDateTime(root.now, Config.clockFormat); color: Theme.panelInk
+            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.bar.pop("calendar") } }
     }
 }

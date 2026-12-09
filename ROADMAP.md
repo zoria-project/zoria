@@ -429,13 +429,134 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     its own. Off by default; on from Settings, by IPC, or by the season (December to February, if asked). Cheap: a
     capped frame rate, paused over a fullscreen window, on battery and while the screen is locked (see 36). Its name
     chosen like the others (an oblique word and a backronym, offered as choices).
-38. **Screenshot thumbnails in notifications** (the user's wish, 2026-12-05). Today `scripts/screenshot.sh` hands the
+38. **Improve ReviSH screenshot capture and previews.** Use the existing grim/slurp helper to capture the full
+    screen or a selected region on Wayfire, Hyprland and labwc. Let the user save the capture to a file or copy it
+    to the clipboard. Cancelling a selection should preserve the clipboard and leave no partial screenshot.
+    Today `scripts/screenshot.sh` hands the
     picture to `notify-send -i` and the card shows it as a 48 px square icon (`NotificationCard.qml`, monochrome unless
     colour images are on). Instead: a real thumbnail, wide and in its own proportions, under the text of a screenshot's
     notification, in the popup and in the history; always in colour. A click opens the picture, and the card's actions
     are open, show in folder, copy and edit (the region tool), as far as the file still exists (a cached region shot
     stays while its notification does). Any notification with an image hint of a picture (not an app icon) can get
-    the same, so other screenshot tools benefit too.
+    the same, so other screenshot tools benefit too. On Wayfire, Hyprland and labwc, verify the flow with the
+    existing grim/slurp capture helper, from selecting a region through opening its preview. Show “Saved” only
+    after the PNG reaches the chosen destination, and report a failed save with the destination path.
+
+39. **Return to SDDM after Log Out.** When SDDM starts a ReviSH session, choosing Log Out should end that
+    session and bring back the SDDM greeter on the same seat. Verify on Wayfire, Hyprland and labwc that the user
+    can select a session and log in again.
+
+40. **A native Qt 6 file manager (`FOLIO` / `revish-files`).** Open folders from desktop icons and launcher results in the same file manager.
+    Follow the active ReviSH preset, icon theme and UI scale live (`app-theme.json`). Support Places sidebar, list and icon-grid views,
+    keyboard navigation, copy, cut/move, rename and Freedesktop Trash (including restore and empty trash). Integrate archive workflows
+    with `Ark` (open in Ark, extract here, compress selection, with `bsdtar`/`unzip`/`tar` fallbacks). `Space` opens the selection in Quick Look.
+    Its context menu passes the selected files directly to RAVEN for sharing, LOCKET for encryption/signing and NOX for attachments/summaries.
+    Keep the existing file-manager choice in Settings.
+
+41. **Fix application icons and their fallbacks.** Check the same app in the launcher, dock, taskbar and on the
+    desktop. In theme mode, resolve its desktop entry’s `Icon=` value as a theme name or an absolute path.
+    For a missing theme icon, try inherited themes. If the image is missing or unreadable, show a legible tile
+    with the app’s initials. Verify named icons, absolute paths and missing icons before and after a theme switch
+    in TUNER, including mono mode, so a failed lookup never leaves an empty slot or the previous app’s icon.
+
+42. **Polish Nemo typography.** Review the font family, size and weight in the sidebar, path bar, file list and
+    icon captions together. Check long filenames and Polish characters at normal and fractional display scales.
+43. **Improve Dolphin's appearance.** Carry the active ReviSH palette and icons through the toolbar, sidebar and
+    file view. Check selected, hovered and inactive items against both light and dark preset backgrounds.
+44. **Choose and crop an account picture.** Clicking the account photo opens the file manager with image previews.
+    Select an image, adjust the square crop and preview the result before applying it. Save the cropped avatar
+    separately so the original image stays intact. Cancelling either step keeps the current photo.
+45. **Fix Previous and Next click feedback in CONTROL and TAPEDECK.** Show the pressed state while the button is
+    held, clear it on release or cancellation, and perform one track change per completed click. Check repeated
+    clicks and dragging the pointer off the button before releasing.
+46. **Keep the song clock in sync on replay.** Resync elapsed time and the seek bar with the player's reported
+    position even when the artist, title and track ID stay the same. Check restarting halfway through a song,
+    repeat-one at the end and seeking backwards in both CONTROL and TAPEDECK.
+47. **Show the full “What played” history in STRATA.** For the selected day, show each play in order with artist,
+    title and playback times, including consecutive plays of the same track. Verify that shorter plays are kept,
+    that the whole list is reachable and that reopening a past day restores it. Respect the music logging setting.
+48. **Fix the COLOR/MONO switch in TAPEDECK.** Switching modes should immediately change the displayed cover
+    between its original colours and monochrome. Verify with a colourful cover and again after skipping a track.
+49. **Expand zaiacfs and its integration tests.** Extend the desktop filesystem and fish CLI together. Start with
+    stable window IDs so a saved path keeps addressing the same window as others open or close. Test real FUSE
+    reads and writes in a private desktop session, verify the resulting desktop action, and cover focus changes,
+    custom mount paths, daemon restarts, ~~namespace views~~ and CLI errors. Report skipped live tests explicitly.
+    ~~Named namespaces (`nox`, `minimal`, `airgap`).~~ Struck by the user, 2026-12-09: not to be extended or
+    tested further; the code that exists stays as it is.
+
+50. **Open Trash in the file manager from the SLAB WORKSPACE dock.** The Trash button currently passes
+    `trash:///` to `xdg-open`, which can launch a web browser. Open the configured file manager's Trash view
+    directly. Verify with Nemo and Dolphin that a click shows deleted files even when a web browser is the
+    default URL handler.
+
+51. **Give LOOKING GLASS its own application launcher (`looking-glass`).** Open it with the usual launcher shortcut and menu
+    button. Carry the family's surrealist visual style (warped chessboard trim, pocket-watch dial, playing-card suit tabs
+    `♠ ♥ ♦ ♣`, tarot/card application tiles and side curio preview card) through search results, categories, actions and
+    keyboard selection in LOOKING GLASS, TEA PARTY and RED COURT.
+52. **Open the calendar directly below the clock and date.** Anchor the popup to the visible clock/date panel
+    on the monitor where it was opened. Keep it aligned after changing preset, panel layout or display scale.
+    Verify the position on each monitor with the clock in different places along the bar.
+
+53. **Ship a ReviSH profile for interactive fish sessions.** Offer it in the installer alongside the existing
+    preset-aware prompt and zaiac completions. Use `eza` for interactive `ls` when available, with `ll` for a
+    long listing and `la` to include hidden files. Fall back to the system `ls` when eza is absent. Load the
+    profile separately from the user's `config.fish`, respect existing aliases, and leave scripts and other
+    non-interactive sessions alone. Verify enabling and removing it with an existing user configuration.
+
+54. **Richer multi-pane launchers (at least two new elaborate launcher styles).** Alongside the surrealist
+    `looking-glass` curio-salon launcher (item 51), add at least one more general-purpose power-user launcher
+    (`command-center`, plus an optional `atelier` / bento-deck mode) selectable in Settings (`config.launcherStyle`):
+    a three-zone workbench with a quick-mode & pinned-apps rail (`Apps`, `Windows`, `Files`, `Commands >`, `Clipboard ;`,
+    `LOCKET *`, `NOX ?`), fuzzy ranked results / categorized grid in the centre, and a live right-hand Inspector & Action
+    pane (app desktop actions, running windows of that app with focus/close, file metadata + Quick Look / NOX / LOCKET /
+    RAVEN actions, live calculator conversions, and quick system vitals).
+
+55. **Polish and deepen the LOOKING GLASS surrealist preset family.** Elevate `LOOKING GLASS`, `TEA PARTY` and `RED COURT`
+    with their dedicated `looking-glass` launcher by default, double-rimmed gilded mirror borders and playing-card suit
+    workspace markers (`♠ ♥ ♦ ♣`), refined pocket-watch bar ornament with hands and dial ticks, richer surrealist details
+    in the pixel-art garden scenes, and contrast-verified typography across bars, cards, notifications and window frames.
+
+## Independent applications and desktop companion
+
+56. **Separate the applications from the desktop shell.** Keep session UI, window switching and the launcher in
+    the shell. Give each application its own launch entry, settings, data ownership and tests. Start with GRINDER
+    and STRATA. GLOAM and DRAGNET already have Qt executables. STRATA runs through `app.qml` and the shell owns
+    its journal recorder. Move recording into a single optional service that also works with STRATA on its own.
+    Test opening each application from the desktop menu with the shell stopped, restarting the shell while the
+    app has unsaved work, and closing or crashing an app while the desktop stays usable. Share theme and file
+    actions through optional integration points. Keep existing projects and journal entries readable.
+
+57. **Give the applications complete window frames.** Start with GLOAM and DRAGNET, then check GRINDER and
+    STRATA as they become independent. Use the preset's frame in the ZAIAC session and a normal decorated window
+    elsewhere. Test title, drag, edge and corner resize, minimise, maximise, restore, close and fullscreen return.
+    Check Wayfire first, then Hyprland and labwc, including a display with fractional scaling.
+
+58. **Develop GRINDER into a multitrack DAW.** Keep the section language, patterns and stem export. First make an
+    arrangement editable on a timeline with tracks, clips, undo and reliable project save/reopen. Then add audio
+    and MIDI recording, monitoring, mixer routing, effects and automation. Verify with a song built from a
+    recorded take and a programmed part. Reopen it, edit the mix, and export the master and aligned stems.
+    Closing the editor or restarting the desktop must give the musician a way to preserve the session.
+
+59. **Develop STRATA into a full local journal with tasks and habits.** Write, edit, date, tag and search entries.
+    Show the day's writing alongside the optional activity and playback history from item 47. Give tasks a due
+    date, completion and a view of upcoming work. Give habits a recurrence and a dated check-in history. A past
+    day's view should show what was recorded on that date. Verify edits, restart, backup and restore with real
+    entries, open tasks and several weeks of check-ins.
+
+60. **Develop GLOAM into a media manager for local libraries and external sites.** Make browsing large folders,
+    searching metadata, arranging collections and resuming playback dependable. Let the user paste a supported
+    site's URL, preview the media, save its source in a collection and reopen it later. Identify supported sites
+    in the UI and show when a source has gone offline. Test a mixed collection across restart and offline use,
+    including access to the local items while a remote source is unavailable.
+
+61. **Polish DRAGNET as an independent browser.** Prioritise everyday navigation, tab and session recovery,
+    keyboard focus, downloads and the full window frame from item 57. Verify opening a link from another app,
+    restoring a multi-tab session and finding a finished download with the desktop shell stopped.
+
+62. **An optional pixel-art hare Tamagotchi.** Draw original hare sprites for resting, hopping and playing.
+    Let the user summon or hide it and interact on their own time. It never sends notifications, steals focus or
+    dies. Time away carries no penalty. Pause animation while hidden. Verify that returning after weeks away
+    brings back the same healthy hare in the user's chosen visible or hidden state.
 
 ## Very late (the user's list, 2026-12-05)
 
@@ -454,3 +575,18 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     `tests/safe_mode.py`, `tests/test_helper.py`. Not covered: a shell that cannot load at all (a QML error after
     an update) has nothing to show the notice with.
 36. **Power use.** Measure what the shell itself costs a laptop's battery (idle, panels open, animations) and cut it.
+
+## Window switching (high priority)
+
+63. **Improve the TASKS menu.** Make windows easy to distinguish by title, application and workspace, especially
+    when several belong to the same app. Keep the keyboard selection stable as windows open or close. Verify that
+    selecting a window on another workspace switches to it and focuses the intended window.
+64. **Verify overview support on Hyprland.** Check window overview and workspace overview separately on the
+    supported Hyprland version. Test a stock session first, then any compatible overview plugin. Record the
+    version, dependencies and working invocation for each view. Exercise Meta+W and Meta+G in a real session
+    and verify a usable fallback when the corresponding view is unavailable.
+65. **Add a Wayland navigation preset for stacking and tiling.** In stacking mode, let the user cycle through
+    overlapping windows and raise the selected one. In tiling mode, let the user focus the neighbouring tile by
+    direction and move a window within the layout. Keep workspace switching and sending a window to another
+    workspace consistent across both modes. Verify the bindings on Wayfire, Hyprland and labwc for the modes
+    each compositor supports, and show the available shortcuts in the shell's key guide.

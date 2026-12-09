@@ -18,17 +18,25 @@ Rectangle {
     property int fontSize: Theme.fontSmall
     property int labelPadding: 6
     property bool armed: false
+    property bool keyFocused: false
     activeFocusOnTab: true
+    onActiveFocusChanged: if (!activeFocus) keyFocused = false
     Accessible.role: Accessible.Button
     Accessible.name: armed ? confirmLabel : label
     Accessible.onPressAction: activate()
     Keys.onPressed: event => {
+        if (event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab) {
+            keyFocused = true
+            return
+        }
         if (event.key === Qt.Key_Space || event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+            keyFocused = true
             if (!event.isAutoRepeat) activate()
             event.accepted = true
         }
     }
-    readonly property bool hot: enabled && (mouse.containsMouse || activeFocus || active || armed)
+    readonly property bool down: enabled && mouse.pressed && mouse.containsMouse
+    readonly property bool hot: enabled && (mouse.containsMouse || (activeFocus && keyFocused) || active || armed)
     readonly property bool bevel: Config.surfaceStyle === "bevel"
     readonly property bool glass: Config.surfaceStyle === "glass"
     readonly property bool aero: glass && Config.barStyle === "taskbar"
@@ -47,15 +55,18 @@ Rectangle {
     implicitWidth: label_.implicitWidth + 14
     implicitHeight: label_.implicitHeight + (tonal ? 14 : glass ? 12 : bevel ? 10 : 6)
     radius: tonal ? height / 2 : bevel || Config.surfaceStyle === "slab" ? 0 : rounded ? height / 2 : Math.min(Theme.radius, height / 2)
+    scale: down && !bevel ? 0.96 : 1.0
+    Behavior on scale { NumberAnimation { duration: 70; easing.type: Easing.OutQuad } }
     color: tonal ? (armed || (danger && mouse.containsMouse) ? Theme.criticalSoft
-                    : active ? (mouse.containsMouse ? Qt.tint(Theme.accentSoft, Theme.hoverLayer) : Theme.accentSoft)
-                    : mouse.pressed ? Theme.pressLayer
-                    : mouse.containsMouse || activeFocus ? Theme.alpha(Theme.fg, flat ? 0.08 : 0.12)
+                    : active ? (down ? Qt.darker(Theme.accentSoft, 1.15) : mouse.containsMouse ? Qt.tint(Theme.accentSoft, Theme.hoverLayer) : Theme.accentSoft)
+                    : down ? Theme.pressLayer
+                    : mouse.containsMouse || (activeFocus && keyFocused) ? Theme.alpha(Theme.fg, flat ? 0.08 : 0.12)
                     : flat ? "transparent" : Theme.alpha(Theme.fg, 0.06))
         : Config.liveGreen && active && !mouse.containsMouse ? Theme.live       // alive: gaslamp green
-        : bevel ? (active || mouse.pressed ? Qt.darker(Theme.bgRaised, 1.12) : Theme.bgRaised)
-        : aero ? (Theme.lightInk ? (hot ? Qt.tint(Theme.bgRaised, Theme.alpha(Theme.accent, 0.35)) : Theme.bgRaised)   // dark glass
-                         : (hot ? "#d6ecfa" : "#e9edf1"))
+        : bevel ? (active || down ? Qt.darker(Theme.bgRaised, 1.14) : Theme.bgRaised)
+        : aero ? (Theme.lightInk ? (down ? Qt.tint(Theme.bgRaised, Theme.alpha(Theme.accent, 0.55)) : hot ? Qt.tint(Theme.bgRaised, Theme.alpha(Theme.accent, 0.35)) : Theme.bgRaised)   // dark glass
+                         : (down ? "#b8ddf6" : hot ? "#d6ecfa" : "#e9edf1"))
+        : down ? Qt.darker(armed || danger ? Theme.critical : Theme.accent, 1.22)
         : hot ? (armed || (danger && mouse.containsMouse) ? Theme.critical : Theme.accent)
         : (quiet || bevel || glass ? Theme.bgRaised : "transparent")
     border.width: flat || quiet || tonal ? 0 : 1
@@ -70,7 +81,7 @@ Rectangle {
             GradientStop { position: 1; color: "transparent" }
         }
     }
-    MotifBevel { visible: root.bevel; anchors.fill: parent; sunken: mouse.pressed || root.active; base: root.color }
+    MotifBevel { visible: root.bevel; anchors.fill: parent; sunken: root.down || root.active; base: root.color }
 
     Rectangle {
         visible: root.aero
@@ -87,13 +98,14 @@ Rectangle {
     Text {
         id: label_
         anchors.centerIn: parent
+        anchors.verticalCenterOffset: root.down && root.bevel ? 1 : 0
         width: Math.max(0, parent.width - 2 * root.labelPadding)
         horizontalAlignment: Text.AlignHCenter
         elide: Text.ElideRight
         text: Theme.say(root.armed ? root.confirmLabel : root.label)
         color: root.tonal ? (root.armed || (root.danger && mouse.containsMouse) ? Theme.critical : root.active ? Theme.accent : Theme.fg)
             : root.bevel || root.aero ? (root.danger ? Theme.critical : Theme.fg)
-            : root.hot ? Theme.onAccent : (root.danger ? Theme.critical : Theme.fg)
+            : root.hot || root.down ? Theme.onAccent : (root.danger ? Theme.critical : Theme.fg)
         font.family: Theme.font
         font.pixelSize: root.fontSize
         font.weight: root.tonal ? Font.Medium : (!root.bevel && !root.aero ? Font.Bold : Font.Normal)
@@ -104,8 +116,14 @@ Rectangle {
         anchors.fill: parent
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
-        onPressed: root.forceActiveFocus(Qt.MouseFocusReason)
-        onClicked: root.activate()
+        onPressed: {
+            root.keyFocused = false
+            root.forceActiveFocus(Qt.MouseFocusReason)
+        }
+        onReleased: ev => {
+            if (containsMouse && ev.button === Qt.LeftButton)
+                root.activate()
+        }
     }
 
     Rectangle {
@@ -115,7 +133,7 @@ Rectangle {
         color: "transparent"
         border.width: 1
         border.color: root.hot && !root.tonal ? Theme.onAccent : Theme.accent
-        visible: root.activeFocus
+        visible: root.activeFocus && root.keyFocused
     }
 
     Timer { id: disarm; interval: 3000; onTriggered: root.armed = false }

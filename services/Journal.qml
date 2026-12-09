@@ -33,6 +33,7 @@ Singleton {
     property var record: ({ date: today, apps: [], music: [], notes: [] })
     property bool recordLoaded: false
     property bool dirty: false
+    property int lastMusicGen: -1
     readonly property int sampleMs: 30000
     readonly property int gap: sampleMs / 1000 * 2 + 5             // a span goes on across this much silence, not more
 
@@ -60,6 +61,24 @@ Singleton {
         l.push(span)
         return l
     }
+    // Music plays: extend the current play while the same song continues uninterrupted, or open a distinct chronological
+    // entry on a new song OR a replay of the same song (`gen` increments on track change, rewind-to-start, or Repeat-One).
+    function touchMusic(list, labelText, artistName, trackName, s, gen) {
+        const l = list.slice()
+        const last = l.length ? l[l.length - 1] : null
+        const sameGen = gen === lastMusicGen || lastMusicGen < 0
+        if (last && last.e >= s - gap) {
+            if (last.t === labelText && sameGen) {
+                lastMusicGen = gen
+                l[l.length - 1] = Object.assign({}, last, { e: Math.max(last.s, s), artist: artistName || last.artist || "", track: trackName || last.track || "" })
+                return l
+            }
+            l[l.length - 1] = Object.assign({}, last, { e: Math.max(last.s, s) })
+        }
+        lastMusicGen = gen
+        l.push({ t: labelText, artist: artistName || "", track: trackName || "", s: s, e: s })
+        return l
+    }
     function sample() {
         if (!Config.journal || !recordLoaded || !recorder) return
         const now = new Date()
@@ -70,7 +89,7 @@ Singleton {
         let changed = false
         const app = activeApp()
         if (Config.journalApps && !idleMon.isIdle && app !== "") { r.apps = touch(r.apps || [], "a", app, s); changed = true }
-        if (Config.journalMusic && Media.playing && Media.label !== "") { r.music = touch(r.music || [], "t", Media.label, s); changed = true }
+        if (Config.journalMusic && Media.playing && Media.label !== "") { r.music = touchMusic(r.music || [], Media.label, Media.artist, Media.track, s, Media.playGeneration); changed = true }
         if (changed) { record = r; dirty = true }
     }
     // notes saved today (SCRIBE): the latest time of each
@@ -106,7 +125,7 @@ Singleton {
     Timer { interval: root.sampleMs; running: Config.journal && root.recorder; repeat: true; triggeredOnStart: true; onTriggered: root.sample() }
     Timer { interval: 60000; running: Config.journal && root.recorder; repeat: true; onTriggered: root.save() }
     Connections { target: Windows; function onActiveIdChanged() { root.sample() } }
-    Connections { target: Media; function onLabelChanged() { root.sample() } function onPlayingChanged() { root.sample() } }
+    Connections { target: Media; function onLabelChanged() { root.sample() } function onPlayingChanged() { root.sample() } function onPlayGenerationChanged() { root.sample() } }
     Connections { target: Notes; function onFilesChanged() { root.noteNotes() } }
     Component.onDestruction: save()
 

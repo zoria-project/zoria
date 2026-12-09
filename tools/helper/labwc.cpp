@@ -514,29 +514,86 @@ static int runtime(const std::string& action, const std::vector<std::string>& ar
     if (action == "screenshot") {
         std::string mode = args.empty() ? "region" : args[0];
         std::string folder = args.size() > 1 && !args[1].empty() ? args[1] : env("HOME") + "/Pictures/Screenshots";
-        if (startsWith(folder, "~")) folder = env("HOME") + folder.substr(1);
-        makeDirs(folder);
-        char name[64];
-        time_t t = time(nullptr);
-        strftime(name, sizeof name, "Screenshot-%Y%m%d-%H%M%S.png", localtime(&t));
-        std::string target = folder + "/" + name;
+        if (startsWith(folder, "~/")) folder = env("HOME") + folder.substr(1);
+        else if (folder == "~") folder = env("HOME");
+        else if (!startsWith(folder, "/")) folder = env("HOME") + "/" + folder;
+        long long delayMs = args.size() > 2 ? strtoll(args[2].c_str(), nullptr, 10) : 0;
+        if (delayMs > 0 && delayMs <= 60000) usleep((useconds_t)(delayMs * 1000));
+
+        bool clipOnly = endsWith(mode, "clip");
+        std::string cacheDir = env("XDG_CACHE_HOME", env("HOME") + "/.cache") + "/revish";
+        makeDirs(cacheDir);
+        if (!clipOnly && !makeDirs(folder)) {
+            run({"notify-send", "-a", "Screenshot", "Screenshot failed", "Cannot create folder: " + folder}, 5000);
+            return 1;
+        }
+
+        // Select region BEFORE creating any file or touching the clipboard so cancel leaves zero trace
         std::vector<std::string> cmd = {"grim"};
         if (startsWith(mode, "region")) {
             int status = 0;
             std::string geometry = trim(run({"slurp"}, 600000, &status));
-            if (status != 0) return 0;
+            if (status != 0 || geometry.empty()) return 0;
             cmd.insert(cmd.end(), {"-g", geometry});
         }
-        cmd.push_back(target);
+
+        char name[96];
+        time_t t = time(nullptr);
+        struct tm tmv{};
+        localtime_r(&t, &tmv);
+        if (clipOnly) {
+            char ts[48];
+            strftime(ts, sizeof ts, "%Y%m%d-%H%M%S", &tmv);
+            snprintf(name, sizeof name, "shot-%s-%d.png", ts, (int)getpid());
+        } else {
+            strftime(name, sizeof name, "Screenshot-%Y%m%d-%H%M%S.png", &tmv);
+        }
+        std::string target = (clipOnly ? cacheDir : folder) + "/" + name;
+        std::string tmpTarget = cacheDir + "/.tmp-" + std::to_string((int)getpid()) + "-" + name;
+
+        cmd.push_back(tmpTarget);
         int status = 0;
         run(cmd, 60000, &status);
-        if (status != 0) throw std::runtime_error("grim failed");
-        if (endsWith(mode, "clip")) {
+        std::string raw;
+        bool validPng = (status == 0) && readFile(tmpTarget, raw) && raw.size() > 24
+            && raw.compare(0, 8, "\x89PNG\r\n\x1a\n", 8) == 0;
+        if (!validPng) {
+            std::error_code ec;
+            fs::remove(tmpTarget, ec);
+            run({"notify-send", "-a", "Screenshot", "Screenshot failed", "Could not capture PNG to " + target}, 5000);
+            return 1;
+        }
+
+        std::error_code ec;
+        fs::rename(tmpTarget, target, ec);
+        if (ec) {
+            ec.clear();
+            fs::copy_file(tmpTarget, target, fs::copy_options::overwrite_existing, ec);
+            std::error_code rmEc;
+            fs::remove(tmpTarget, rmEc);
+        }
+        std::string verifyRaw;
+        if (ec || !readFile(target, verifyRaw) || verifyRaw.size() <= 24 || verifyRaw.compare(0, 8, "\x89PNG\r\n\x1a\n", 8) != 0) {
+            fs::remove(target, ec);
+            run({"notify-send", "-a", "Screenshot", "Screenshot failed", "Failed to save screenshot to " + target}, 5000);
+            return 1;
+        }
+
+        if (clipOnly) {
             int st = system((shellJoin({"wl-copy", "--type", "image/png"}) + " < " + shellQuote(target)).c_str());
-            if (st != 0) throw std::runtime_error("wl-copy failed");
+            if (st != 0) {
+                run({"notify-send", "-a", "Screenshot", "Screenshot failed", "Could not copy image to clipboard"}, 5000);
+                return 1;
+            }
+            // Prune stale cached region-clip shots beyond the 120 most recent
+            system(("find " + shellQuote(cacheDir) + " -maxdepth 1 -type f -name 'shot-*.png' -printf '%T@ %p\\n' 2>/dev/null "
+                    "| sort -rn | awk 'NR > 120 { sub(/^[^ ]+ /, \"\"); print }' "
+                    "| while IFS= read -r stale; do [ -n \"$stale\" ] && rm -f -- \"$stale\"; done").c_str());
         }
         // as scripts/screenshot.sh says it: app "Screenshot", which is also what plays the shutter (services/Sounds.qml)
-        run({"notify-send", "-a", "Screenshot", "-i", target, endsWith(mode, "clip") ? "Screenshot copied" : "Screenshot saved", target}, 5000);
+        run({"notify-send", "-a", "Screenshot", "-i", target,
+             clipOnly ? "Screenshot copied" : "Screenshot saved",
+             clipOnly ? (mode + " → clipboard") : target}, 5000);
         return 0;
     }
     throw std::invalid_argument("Unknown action");
