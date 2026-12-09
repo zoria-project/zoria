@@ -240,6 +240,15 @@ static std::unordered_map<std::string, std::string> buildThemeMap(const std::str
     std::unordered_map<std::string, std::string> result;
     std::error_code ec;
 
+    // where the monochrome themes of the chain are (the key starts with a space: no icon is named so). An icon from
+    // one of them is drawn in the surface's ink; one from anywhere else keeps its own colours.
+    std::string monoDirs;
+    for (auto& th : themes)
+        if (monochrome(th))
+            for (auto& r : roots)
+                if (fs::is_directory(fs::path(r) / th, ec)) monoDirs += (monoDirs.empty() ? "" : "\n") + r + "/" + th + "/";
+    result[" mono"] = monoDirs;
+
     for (auto& th : themes) {
         std::unordered_map<std::string, std::pair<int, std::string>> themeBest;
         for (auto& r : roots) {

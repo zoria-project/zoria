@@ -69,6 +69,18 @@ class Default(unittest.TestCase):
         self.assertIn("/Child/", m["only-in-child"])
         self.assertIn("/Base/", m["only-in-base"])
 
+    def test_under_a_monochrome_theme_only_its_own_icons_are_tinted(self):
+        self.theme("Plain-Mono", "firefox", inherits="Colourful")
+        self.theme("Colourful", "gimp")
+        m = self.map("Plain-Mono")
+        dirs = m[" mono"].split("\n")
+        self.assertEqual(dirs, [str(self.base / "data/icons/Plain-Mono") + "/"])       # the colourful parent is not one
+        self.assertTrue(m["firefox"].startswith(dirs[0]))
+        self.assertFalse(m["gimp"].startswith(dirs[0]))
+        self.assertEqual(self.map("Colourful")[" mono"], "")
+        icon = (ROOT / "components/AppIcon.qml").read_text()
+        self.assertIn("(Config.iconThemeMonochrome && Icons.monoThemed(source))", icon)
+
     def test_masks_are_used_whenever_icons_are_tinted_and_found_by_a_whole_path(self):
         icon = (ROOT / "components/AppIcon.qml").read_text()
         self.assertIn('readonly property string monoMask: tint && source.indexOf("-symbolic") < 0 ? MonoIcons.mask(source) : ""', icon)

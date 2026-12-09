@@ -46,6 +46,16 @@ Singleton {
         }
     }
 
+    // Under a monochrome icon theme only that theme's own icons are drawn in the surface's ink; an icon that comes
+    // from anywhere else (hicolor, pixmaps, a path of its own) keeps its original look (the user, 2026-12-09).
+    readonly property var monoDirs: String((themeMap || {})[" mono"] || "").split("\n").filter(d => d !== "")
+    function monoThemed(source) {
+        const s = String(source || "")
+        if (s.indexOf("file://") !== 0) return true                 // Qt's own lookup: the desktop's theme
+        const path = decodeURIComponent(s.slice(7).split("?")[0])
+        return monoDirs.some(d => path.indexOf(d) === 0)
+    }
+
     function lookupSingle(name) {
         const unusedRev = Config.iconRevision
         const unusedGen = root.generation

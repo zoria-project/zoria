@@ -34,7 +34,7 @@ Item {
     property bool mono: Config.iconStyle === "mono"
     // Surface owners supply their local ink (Aero chrome differs from content).
     property color ink: Theme.fg
-    readonly property bool tint: !artwork && (mono || Config.iconThemeMonochrome || source.indexOf("-symbolic") >= 0)
+    readonly property bool tint: !artwork && (mono || (Config.iconThemeMonochrome && Icons.monoThemed(source)) || source.indexOf("-symbolic") >= 0)
     // a plate icon (a square or disc with the picture inside) in a mono style: its prepared mask, not its silhouette
     readonly property string monoMask: tint && source.indexOf("-symbolic") < 0 ? MonoIcons.mask(source) : ""
     readonly property int iconRevision: Config.iconRevision + Icons.generation
