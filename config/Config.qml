@@ -375,6 +375,7 @@ Singleton {
     property real netAlertMbps: 20                // notify when upload stays above this (0 = off)
 
     // --- apps ---
+    property bool mediaBrowsers: false          // a browser tab that plays counts as a media player (off: only real players)
     property string terminal: "alacritty"
     property string fileManager: "nemo"
 

@@ -43,6 +43,18 @@ class Keeping(unittest.TestCase):
             self.assertIsNotNone(pattern.search(other.lower()), other)
         self.assertIn("if (!p.isPlaying || !isMusic(p)) continue", m)
 
+    def test_a_browser_is_no_media_player_unless_asked(self):
+        import re
+        m = read("services/Media.qml")
+        pattern = re.compile(m.split("readonly property var browsers: /")[1].split("/\n")[0])
+        for b in ("firefox Firefox org.mpris.MediaPlayer2.firefox.instance_1_124", "chromium", "google-chrome", "brave-browser", "plasma-browser-integration", "dragnet"):
+            self.assertIsNotNone(pattern.search(b.lower()), b)
+        for player in ("spotify Spotify org.mpris.MediaPlayer2.spotify", "revish-music SHELLAC org.mpris.MediaPlayer2.revish-music", "mpv mpv org.mpris.MediaPlayer2.mpv",
+                       "vlc VLC media player", "org.gnome.Rhythmbox3 Rhythmbox", "elisa", "haruna"):
+            self.assertIsNone(pattern.search(player.lower()), player)              # video players stay: they are players
+        self.assertIn("(Mpris.players.values || []).filter(p => Config.mediaBrowsers || !isBrowser(p))", m)
+        self.assertIn("property bool mediaBrowsers: false", read("config/Config.qml"))
+
     def test_where_it_is_kept(self):
         j = read("services/Journal.qml")
         self.assertIn('"/revish/strata"', j)                                        # the record: the state folder

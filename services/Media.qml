@@ -6,7 +6,13 @@ import Quickshell.Services.Mpris
 
 Singleton {
     id: root
-    readonly property var players: Mpris.players.values || []
+    // A browser is not a media player (the user, 2026-12-09): whatever plays in a tab stays out of the bar, CONTROL,
+    // TAPEDECK and the media keys' target; Spotify and the real players are what is shown. "Browsers as media
+    // players" in the settings brings them back.
+    readonly property var browsers: /firefox|librewolf|zen|chrom|brave|vivaldi|opera|epiphany|falkon|qutebrowser|dragnet|browser/
+    function who(p) { return (String(p.desktopEntry || "") + " " + String(p.identity || "") + " " + String(p.dbusName || "")).toLowerCase() }
+    function isBrowser(p) { return !!p && browsers.test(who(p)) }
+    readonly property var players: (Mpris.players.values || []).filter(p => Config.mediaBrowsers || !isBrowser(p))
     // a player picked in the MEDIA panel wins while it exists; otherwise the playing one
     property string pinned: ""        // dbusName
     readonly property var active: {
@@ -31,8 +37,7 @@ Singleton {
     readonly property var notMusic: /firefox|librewolf|zen|chrom|brave|vivaldi|opera|epiphany|falkon|qutebrowser|dragnet|browser|mpv|vlc|celluloid|haruna|totem|smplayer|kodi|showtime|clapper|dragon|kaffeine|parole/
     function isMusic(p) {
         if (!p) return false
-        const who = (String(p.desktopEntry || "") + " " + String(p.identity || "") + " " + String(p.dbusName || "")).toLowerCase()
-        return !notMusic.test(who)
+        return !notMusic.test(who(p))
     }
     // the players making music now, each as { who, artist, track, label }
     readonly property var musicNow: {

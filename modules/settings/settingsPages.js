@@ -85,7 +85,7 @@ var pages = {
             { title: "Switcher", keys: ["workspaceCellSize", "workspaceRadius", "workspaceBorder", "workspaceGap"] }
         ] },
     "CONTROL": { title: "Control centre", icon: 0xF1542, about: "The panel of quick toggles and system vitals",
-        sections: [{ title: "", keys: ["controlStyle"] }] },
+        sections: [{ title: "", keys: ["controlStyle"] }, { title: "Media", keys: ["mediaBrowsers"] }] },
     "WINDOWS": { title: "Windows", icon: 0xF05B2, about: "Focus, placement and snapping of application windows" },
     "BEHAVIOUR": { title: "Behaviour", icon: 0xF0CFD, about: "Notifications, window management, the screensaver and other habits of the shell",
         sections: [
@@ -165,7 +165,7 @@ var titles = {
     anim: "Animation duration", desktopLayout: "Arrangement", barPosition: "Screen edge", barStyle: "Bar style",
     barLabelStyle: "Status labels", panelIconSize: "Task icon size", panelTaskLabels: "Task labels", barModules: "Modules",
     dockVisibility: "Visibility", dockLayer: "Layer", dockStyle: "Dock style", dockPerDesktop: "Only this workspace's windows",
-    dockRunning: "Show running applications", dockPins: "Pinned applications", dockPinsPerWorkspace: "Separate pins on each workspace", dockHideDelay: "Hide delay",
+    dockRunning: "Show running applications", dockPins: "Pinned applications", mediaBrowsers: "Browsers as media players", dockPinsPerWorkspace: "Separate pins on each workspace", dockHideDelay: "Hide delay",
     dockIconSize: "Icon size", dockHoverScale: "Hover scale", dockBounce: "Launch bounce",
     launcherResults: "Run history size", launcherCorner: "Launcher position",
     notificationStyle: "Notification style", idleFadeSeconds: "Fade the shell when idle", controlStyle: "Layout",
@@ -192,6 +192,7 @@ var notes = {
     dockPerDesktop: "A minimised window is always listed. On labwc the shell learns each window's workspace as you use it",
     dockRunning: "Besides the pinned ones",
     dockPins: "Desktop file names, separated by commas",
+    mediaBrowsers: "Off: only real players (Spotify, SHELLAC and the like) show in the bar, here and under the media keys. On: a tab that plays counts too",
     dockPinsPerWorkspace: "Pin from the dock's menu; a workspace with no pins of its own shows the shared ones",
     dockLayer: "Bottom: windows can cover it",
     launcherWideWidth: "Size of the wide palette launcher", launcherWideHeight: "Size of the wide palette launcher",
