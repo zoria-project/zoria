@@ -777,9 +777,15 @@ class TwoPanes(Base):
     def test_views_sorting_and_tabs_with_two_panes(self):
         state = self.dump(self.left, "--split", self.right, "--view", "icons")
         self.assertEqual((state["view"], state["otherEntries"]), ("icons", ["r.txt"]))
-        out = self.run_files(self.left, "--split", self.right, "--right", "--action", "new-tab")      # tabs are the first pane's
+        out = self.run_files(self.left, "--split", self.right, "--right", "--action", "new-tab")      # each pane has tabs of its own
         state = out["state"]
-        self.assertEqual((state["active"], state["tabs"], state["panes"][1]), (0, [str(self.left), str(self.right)], str(self.right)))
+        self.assertEqual((state["active"], state["tabs"], state["panes"]), (1, [str(self.right), str(self.right)], [str(self.left), str(self.right)]))
+        (self.right / "deeper").mkdir()
+        out = self.run_files(self.left, "--split", self.right, "--right", "--action", "open-tab", self.right / "deeper")
+        state = out["state"]
+        self.assertEqual((state["tabs"], state["tab"], state["path"], state["panes"][0]), ([str(self.right), str(self.right / "deeper")], 1, str(self.right / "deeper"), str(self.left)))
+        out = self.run_files(self.left, "--split", self.right, "--action", "open-tab", self.right)     # and the left one its own
+        self.assertEqual((out["state"]["active"], out["state"]["tabs"]), (0, [str(self.here), str(self.right)]))   # (picking it showed its folder first)
 
     def test_a_picture_of_two_panes_can_be_made(self):
         shot = self.tmp / "split.png"
@@ -867,3 +873,68 @@ class Niceties(Base):
         self.assertEqual(state["tabs"], [str(self.here / "one")])
         (self.here / "two").rmdir()                                # one of them gone since: no tabs to bring back
         self.assertEqual(self.dump()["tabs"], [str(self.tmp)])
+
+
+class InfoPanel(Base):
+    def test_the_panel_says_what_is_selected(self):
+        from PIL import Image
+        Image.new("RGB", (300, 200), (10, 120, 200)).save(self.here / "sky.png")
+        (self.here / "notes.txt").write_text("hello")
+        (self.here / "dir").mkdir()
+        (self.here / "dir/x").write_text("x")
+        self.assertFalse(self.dump(self.here)["info"]["shown"])    # off to begin with
+        self.prefs.parent.mkdir(parents=True)
+        self.prefs.write_text(json.dumps({"info": True}))
+        info = self.dump(self.here, "--select", self.here / "notes.txt")["info"]
+        self.assertEqual((info["shown"], info["name"]), (True, "notes.txt"))
+        self.assertIn("5 B", info["text"])
+        self.assertIn(str(self.here), info["text"])
+        self.assertIn("rw-", info["text"])
+        info = self.dump(self.here, "--select", self.here / "sky.png")["info"]
+        self.assertTrue(info["picture"])
+        info = self.run_files(self.here, "--action", "select-all")["state"]["info"]
+        self.assertEqual(info["name"], "3 selected")
+        self.assertIn("1 folders, 2 files", info["text"])
+        info = self.dump(self.here / "dir", "--select", self.here / "dir/x")["info"]
+        self.assertEqual(info["name"], "x")
+        info = self.dump("trash:///")["info"]
+        self.assertEqual(info["name"], "Trash")
+
+
+class Templates(Base):
+    def test_built_in_beginnings_and_your_own_templates(self):
+        acts = {a["id"]: a for a in self.run_files(self.here, "--list-actions")["actions"]}
+        self.assertEqual((acts["template:=script"]["label"], acts["template:=script"]["menu"]), ("Shell Script", "New From Template"))
+        self.do("template:=script")
+        script = self.here / "script.sh"
+        self.assertEqual(script.read_text(), "#!/bin/sh\nset -eu\n\n")
+        self.assertTrue(os.access(script, os.X_OK))
+        self.do("template:=script")                                # again: a numbered name, the first one untouched
+        self.assertTrue((self.here / "script (2).sh").exists())
+        self.do("template:=markdown")
+        self.assertEqual((self.here / "Note.md").read_text(), "# \n")
+        templates = self.tmp / "Templates"
+        templates.mkdir()
+        (templates / "Letter.odt").write_bytes(b"a letter to start from")
+        (templates / "sub").mkdir()
+        acts = [a["id"] for a in self.run_files(self.here, "--list-actions")["actions"]]
+        self.assertIn("template:Letter.odt", acts)
+        self.assertNotIn("template:sub", acts)
+        state = self.do("template:Letter.odt")
+        self.assertEqual((self.here / "Letter.odt").read_bytes(), b"a letter to start from")
+        self.assertEqual((state["queue"][0]["kind"], state["queue"][0]["state"]), ("copy", "done"))   # a copy like any other
+        self.do("template:Letter.odt")
+        self.assertTrue((self.here / "Letter (2).odt").exists() and (templates / "Letter.odt").exists())
+        out = self.run_files(self.here, "--action", "template:=text", "--then", "undo")
+        self.assertFalse((self.here / "Text.txt").exists())
+
+
+class DriveBars(Base):
+    def test_drives_say_how_full_they_are(self):
+        places = {p["label"]: p for p in self.dump(self.here)["places"]}
+        used = places["System"]["used"]
+        self.assertTrue(0.0 <= used <= 1.0)
+        real = os.statvfs("/")
+        self.assertAlmostEqual(used, 1 - real.f_bavail / real.f_blocks, delta=0.05)
+        self.assertNotIn("used", places["Home"])                   # a folder is not a drive
+        self.assertNotIn("used", places["Trash"])
