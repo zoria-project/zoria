@@ -31,8 +31,8 @@ Design decisions and open questions referred to as D14, Q6 and so on are in `PRE
   Not started (the user: not now). The tests
   keep using a private labwc where it is only the cheapest place to run a shell.
 - **One file manager, our own** (item 40). Nemo and Dolphin are no longer polished (42 and 43 closed). It gets the
-  ecosystem inside it (RAVEN, LOCKET, NOX, quick look), Ark, and a queue of file operations. It is not to be called
-  FOLIO: a new name is to be offered as choices. RAVEN's drive over the LAN (27) waits for it.
+  ecosystem inside it (RAVEN, LOCKET, NOX, quick look), Ark, and a queue of file operations. Its name is
+  **INDEX** (Inventory, Navigation, Deletion, EXtraction), its icon a hare with a folder. RAVEN's drive over the LAN (27) waits for it.
 - **zaiacfs stays a thing of its own** (49), beside NOX's desktop.md; its named namespaces are struck. Not
   supported on labwc (no stable window identifiers there).
 - **Print is the screenshot key** (38): Print a region to the clipboard, Meta+Print the whole screen, Ctrl+Meta+Print
@@ -469,7 +469,8 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     session and bring back the SDDM greeter on the same seat. Verify on Wayfire, Hyprland and labwc that the user
     can select a session and log in again.
 
-40. **A native Qt 6 file manager (`revish-files`; its name is still to be chosen).** Open folders from desktop icons and launcher results in the same file manager.
+40. **INDEX, the native Qt 6 file manager** (Inventory, Navigation, Deletion, EXtraction; the user's name, 2026-12-09; the
+    program stays `revish-files`; its icon is a hare with a folder, the user's call). Open folders from desktop icons and launcher results in the same file manager.
     Follow the active ReviSH preset, icon theme and UI scale live (`app-theme.json`). Support Places sidebar, list and icon-grid views,
     keyboard navigation, copy, cut/move, rename and Freedesktop Trash (including restore and empty trash). Integrate archive workflows
     with `Ark` (open in Ark, extract here, compress selection, with `bsdtar`/`unzip`/`tar` fallbacks). `Space` opens the selection in Quick Look.
@@ -604,6 +605,14 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
 63. **Improve the TASKS menu.** Make windows easy to distinguish by title, application and workspace, especially
     when several belong to the same app. Keep the keyboard selection stable as windows open or close. Verify that
     selecting a window on another workspace switches to it and focuses the intended window.
+    Done 2026-12-09 (`modules/panels/WindowPanel.qml`): a row is the window's icon, its title, its application, the
+    workspace it is on (Hyprland's IPC; Wayfire's through `revish-helper wf where-watch`, asked only while the list
+    is open) and "minimised"; two windows with one title get a number; letters find a window by title or
+    application. The selection is a window, not a row, so it stays put while others open and close. The window you
+    are in is left out and the one you came from is first, also on Hyprland and Wayfire, where the list itself
+    takes the focus (`Windows.whereYouAre()`). `tests/check_tasks.qml.py` (offscreen), `tests/tasks_switch.py`
+    (private Hyprland and Wayfire: a digit on a window of another workspace goes there and focuses that window,
+    two windows of one application included). labwc: as before, what the shell has seen.
 64. **Verify overview support on Hyprland.** Check window overview and workspace overview separately on the
     supported Hyprland version. Test a stock session first, then any compatible overview plugin. Record the
     version, dependencies and working invocation for each view. Exercise Meta+W and Meta+G in a real session

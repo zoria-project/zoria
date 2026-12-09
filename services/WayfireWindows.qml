@@ -36,6 +36,28 @@ Scope {
         lastOnFront.set(w, false)
         return false
     }
+    // where each window is: "app-id\ntitle" -> workspace number (0 = on every one). Asked only while something shows it
+    // (the window list), so nothing runs for it otherwise.
+    property bool wantPlaces: false
+    property var places: ({})
+    function workspaceLabel(w) {
+        if (!w) return ""
+        const n = places[String(w.appId) + "\n" + String(w.title)]
+        return n === undefined ? "" : n === 0 ? "all" : String(n)
+    }
+    Process {
+        running: root.wantPlaces
+        command: [Quickshell.shellPath("bin/revish-helper"), "wf", "where-watch"]
+        stdout: SplitParser {
+            onRead: line => {
+                try {
+                    const next = {}
+                    for (const v of JSON.parse(line)) next[String(v[0]) + "\n" + String(v[1])] = v[2]
+                    root.places = next
+                } catch (e) {}
+            }
+        }
+    }
     function focus(w) {
         if (!w) return
         Quickshell.execDetached([Quickshell.shellPath("bin/revish-helper"), "wf", "focus", String(w.appId || ""), String(w.title || "")])

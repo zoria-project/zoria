@@ -225,6 +225,8 @@ ShellRoot {
         function dockList(): string { return JSON.stringify(Windows.dockWindows.map(w => ({ title: String(w.id.title) }))) }
         function pins(): string { return JSON.stringify(Pins.current) }                       // the dock's pins on the workspace in front
         function pin(key: string): void { Pins.toggle(key) }
+        // TASKS as it lists them (ROADMAP 63): the previous window first, each with the workspace it is on
+        function taskList(): string { return JSON.stringify(Windows.byRecency(Windows.windows).filter(w => w.id !== Windows.tasksFrom).map(w => ({ title: String(w.id.title), app: w.cls, place: Windows.workspaceLabel(w.id), minimized: Windows.isMinimized(w.id) }))) }
         function windowList(): string { return JSON.stringify(Windows.windows.map(w => ({ title: String(w.id.title), minimized: Windows.isMinimized(w.id), active: w.id === Windows.activeId }))) }
         function minimizeTitle(title: string): bool { const w = Windows.windows.find(w => String(w.id.title) === title); if (!w) return false; Windows.minimize(w.id); return true }
         function focusTitle(title: string): bool { const w = Windows.windows.find(w => String(w.id.title) === title); if (!w) return false; Windows.activate(w.id); return true }   // bring one window to the front, by title

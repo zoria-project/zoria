@@ -129,6 +129,38 @@ std::string front() {
     return js::dump(list);
 }
 
+// every toplevel with the workspace it is on, as [[app-id, title, workspace (1.., 0 = on all of them), minimised], ...]:
+// the window list (TASKS) says where each window is
+std::string everywhere() {
+    js::Value outs = call("window-rules/list-outputs", {}, nullptr);
+    js::Value views = call("window-rules/list-views", {}, nullptr);
+    std::vector<std::pair<std::pair<std::string, std::string>, js::Value>> out;
+    for (auto& v : views.a) {
+        if (!v.isObj() || v["role"].str() != "toplevel" || (v.has("mapped") && !v["mapped"].truthy())) continue;
+        const js::Value* o = nullptr;
+        for (auto& x : outs.a) if (x["id"].integer(-2) == v["output-id"].integer(-1)) o = &x;
+        long long n = 0;
+        if (o && !v["sticky"].truthy()) {
+            const js::Value& g = v["geometry"];
+            const js::Value& ws = (*o)["workspace"];
+            double ow = (*o)["geometry"]["width"].num(), oh = (*o)["geometry"]["height"].num();
+            long long gw = std::max(1LL, ws["grid_width"].integer(1)), gh = std::max(1LL, ws["grid_height"].integer(1));
+            if (ow > 0 && oh > 0) {
+                long long x = std::clamp(ws["x"].integer(0) + (long long)std::floor((g["x"].num() + g["width"].num() / 2.0) / ow), 0LL, gw - 1);
+                long long y = std::clamp(ws["y"].integer(0) + (long long)std::floor((g["y"].num() + g["height"].num() / 2.0) / oh), 0LL, gh - 1);
+                n = y * gw + x + 1;
+            }
+        }
+        js::Value row = js::Value::array();
+        row.push(v["app-id"].str()).push(v["title"].str()).push(n).push(v["minimized"].truthy());
+        out.push_back({{v["app-id"].str(), v["title"].str()}, row});
+    }
+    std::stable_sort(out.begin(), out.end(), [](auto& a, auto& b) { return a.first < b.first; });
+    js::Value list = js::Value::array();
+    for (auto& p : out) list.push(p.second);
+    return js::dump(list);
+}
+
 // print produce() now and again after every Wayfire event, whenever it changed
 static void watchChanges(const std::function<std::string()>& produce) {
     std::string last;
@@ -197,7 +229,7 @@ static int focusView(const std::string& appId, const std::string& title) {
 
 int main(const std::vector<std::string>& args) {
     if (args.empty()) {
-        fprintf(stderr, "usage: revish-helper wf METHOD [JSON] | watch EVENT... | state | state-watch | switch N | front | front-watch | focus APP [TITLE]\n");
+        fprintf(stderr, "usage: revish-helper wf METHOD [JSON] | watch EVENT... | state | state-watch | switch N | front | front-watch | where | where-watch | focus APP [TITLE]\n");
         return 2;
     }
     const std::string& cmd = args[0];
@@ -209,6 +241,8 @@ int main(const std::vector<std::string>& args) {
     }
     if (cmd == "front") { printf("%s\n", front().c_str()); return 0; }
     if (cmd == "front-watch") { watchChanges(front); return 0; }
+    if (cmd == "where") { printf("%s\n", everywhere().c_str()); return 0; }
+    if (cmd == "where-watch") { watchChanges(everywhere); return 0; }
     if (cmd == "state-watch") { watchChanges([] { return joinLines(workspaces("state", 0)); }); return 0; }
     if (cmd == "focus") {
         if (args.size() < 2) { fprintf(stderr, "usage: revish-helper wf focus APP [TITLE]\n"); return 2; }

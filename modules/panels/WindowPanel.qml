@@ -1,17 +1,12 @@
-// WindowPanel.qml — TASKS: fast keyboard-driven window switcher. Flat list (grouping by
-// workspace was tried and dropped — see ROADMAP-2026-09-28.md: the protocol gives no way
-// to know a window's workspace without visibly cycling through every workspace to check,
-// which is not worth the flicker for a power-user list. Meta+Shift+` opens labwc's own
-// native menu instead, grouped by workspace at zero cost, since labwc knows that mapping
-// internally).
+// WindowPanel.qml — TASKS: the keyboard-driven window list (ROADMAP 63). Every window of every workspace, the one you
+// came from first (most recently used), the one you are in left out. A row says which window it is: its title, its
+// application, the workspace it is on (Hyprland's and Wayfire's IPC know; elsewhere what the shell has seen) and
+// whether it is minimised; two windows with the same title are told apart by a number.
 //
-// Arrows move the selection. A digit jumps AND activates immediately, no Enter needed:
-// with 9 or fewer windows one keypress always commits; past 9, it waits briefly (like the
-// admin panel's own category jump) in case a second digit turns "1" into "12". Typing
-// letters filters by name and still needs Enter (a fuzzy match is exploratory, unlike an
-// exact row number) — but repeating the SAME letter cycles to the next match instead of
-// re-landing on the first one, so several windows sharing a name (e.g. two Alacritty
-// terminals) are each reachable by tapping the letter again rather than being stuck.
+// Arrows move the selection. A digit jumps AND activates immediately, no Enter needed: with 9 or fewer windows one
+// keypress always commits; past 9 it waits briefly in case a second digit turns "1" into "12". Typing letters finds a
+// window by its title or its application and still needs Enter; repeating the SAME letter goes to the next match.
+// The selection stays on its window while others open and close.
 import QtQuick
 import QtQuick.Layouts
 import qs.config
@@ -33,14 +28,36 @@ FloatingPanel {
     // already in left out entirely — switching "to" the window you're currently in isn't
     // a real option, and leaving it in would waste row/digit 1 on a no-op. This way 1 is
     // always "my previous task", so tapping it twice bounces you back and forth like Alt-Tab.
-    readonly property var sortedWindows: Windows.byRecency(Windows.windows).filter(w => w.id !== Windows.activeId)
+    // The window you are in is remembered as the list opens: on Hyprland and Wayfire the list itself takes the focus,
+    // so a moment later no window is the active one any more.
+    readonly property var sortedWindows: Windows.byRecency(Windows.windows).filter(w => w.id !== Windows.tasksFrom)
+    // the selection is a window, not a row: when the list changes under it, it stays on that window
+    property var selectedWin: null
+    function keep() { selectedWin = selectedIndex >= 0 && selectedIndex < sortedWindows.length ? sortedWindows[selectedIndex].id : null }
     onSortedWindowsChanged: {
-        selectedIndex = Math.max(0, Math.min(selectedIndex, sortedWindows.length - 1))
+        const at = selectedWin === null ? -1 : sortedWindows.findIndex(w => w.id === selectedWin)
+        selectedIndex = at >= 0 ? at : Math.max(0, Math.min(selectedIndex, sortedWindows.length - 1))
+        if (at < 0) keep()
         Qt.callLater(ensureSelectionVisible)
+    }
+    Binding { target: Windows; property: "wantPlaces"; value: root.visible }
+
+    function titleOf(w) { return String(Compositor.nativeSession ? (w.id.title || "") : (Windows.titles[w.id] || "")) }
+    function appOf(w) { const c = String(w.cls || ""); return c.indexOf(".") >= 0 ? c.split(".").pop() : c }
+    // what a row is called: the title, or the application when there is none; the same name twice gets a number
+    readonly property var names: {
+        const seen = {}, out = []
+        for (const w of sortedWindows) {
+            const base = titleOf(w) || appOf(w)
+            const k = w.cls + "\n" + base
+            seen[k] = (seen[k] || 0) + 1
+            out.push(seen[k] > 1 ? base + "  (" + seen[k] + ")" : base)
+        }
+        return out
     }
 
     function cancelInput() { digitTimer.stop(); typeTimer.stop(); typeBuffer = ""; digitBuffer = "" }
-    function openPanel() { cancelInput(); selectedIndex = 0; scroll.contentY = 0; scope.forceActiveFocus() }
+    function openPanel() { cancelInput(); Windows.tasksFrom = Windows.whereYouAre(); selectedIndex = 0; keep(); scroll.contentY = 0; scope.forceActiveFocus() }
     onVisibleChanged: { if (visible) openPanel(); else cancelInput() }
     onSelectedIndexChanged: Qt.callLater(ensureSelectionVisible)
     function ensureSelectionVisible() {
@@ -55,6 +72,7 @@ FloatingPanel {
         cancelInput()
         if (sortedWindows.length === 0) return
         selectedIndex = (selectedIndex + d + sortedWindows.length) % sortedWindows.length
+        keep()
     }
     function activateSelected() {
         cancelInput()
@@ -76,15 +94,16 @@ FloatingPanel {
         if (!root.visible) { digitBuffer = ""; return }
         const idx = Number(digitBuffer) - 1
         digitBuffer = ""
-        if (idx >= 0 && idx < sortedWindows.length) { selectedIndex = idx; root.activateSelected() }
+        if (idx >= 0 && idx < sortedWindows.length) { selectedIndex = idx; keep(); root.activateSelected() }
     }
     Timer { id: typeTimer; interval: 600; onTriggered: root.typeBuffer = "" }
-    function windowName(w) { return (Compositor.nativeSession ? w.id.title : w.cls).toLowerCase() }
+    function windowName(w) { return (titleOf(w) + " " + w.cls).toLowerCase() }
     function typeChar(ch) {
         digitTimer.stop(); digitBuffer = ""
         const match = TaskSearch.advance(typeBuffer, ch, sortedWindows.map(w => windowName(w)), selectedIndex)
         typeBuffer = match.buffer
         selectedIndex = match.index
+        keep()
         typeTimer.restart()
     }
 
@@ -122,23 +141,72 @@ FloatingPanel {
                         height: 40
                         radius: Theme.radius
                         color: isSelected ? Theme.accent : (mouse.containsMouse ? Theme.bgRaised : "transparent")
-                        Txt {
+                        readonly property color ink: isSelected ? Theme.onAccent : Theme.fg
+                        readonly property color dim: isSelected ? Theme.onAccent : Theme.fgDim
+                        readonly property string place: Windows.workspaceLabel(modelData.id)
+                        readonly property bool away: Windows.isMinimized(modelData.id)
+                        RowLayout {
                             anchors.fill: parent
                             anchors.leftMargin: 10
                             anchors.rightMargin: 10
-                            verticalAlignment: Text.AlignVCenter
-                            elide: Text.ElideRight
-                            text: (row.index + 1) + ". " + (Compositor.nativeSession ? row.modelData.id.title : row.modelData.cls) +
-                                (Compositor.nativeSession && Windows.workspaceOf.has(row.modelData.id) ? "  ·  ws" + Windows.workspaceOf.get(row.modelData.id) : "")
-                            color: row.isSelected ? Theme.onAccent : Theme.fg
-                            font.pixelSize: Theme.fontLarge
+                            spacing: 10
+                            Txt {
+                                Layout.preferredWidth: 22
+                                horizontalAlignment: Text.AlignRight
+                                text: row.index + 1
+                                color: row.dim
+                                font.pixelSize: Theme.fontLarge
+                            }
+                            AppIcon {
+                                Layout.preferredWidth: 22
+                                Layout.preferredHeight: 22
+                                source: Icons.resolve("", row.modelData.cls)
+                                fallbackText: root.appOf(row.modelData)
+                                ink: row.ink
+                            }
+                            Txt {
+                                Layout.fillWidth: true
+                                elide: Text.ElideRight
+                                text: root.names[row.index] || ""
+                                color: row.ink
+                                opacity: row.away ? 0.7 : 1
+                                font.pixelSize: Theme.fontLarge
+                            }
+                            Txt {
+                                visible: text !== "" && text.toLowerCase() !== String(root.names[row.index] || "").toLowerCase()
+                                text: root.appOf(row.modelData)
+                                color: row.dim
+                                font.pixelSize: Theme.fontSmall
+                            }
+                            Txt {
+                                visible: row.away
+                                text: "minimised"
+                                color: row.dim
+                                font.pixelSize: Theme.fontSmall
+                            }
+                            Rectangle {
+                                visible: row.place !== ""
+                                Layout.preferredWidth: placeText.implicitWidth + 12
+                                Layout.preferredHeight: 20
+                                radius: Math.min(Theme.radius, 4)
+                                color: "transparent"
+                                border.width: 1
+                                border.color: row.dim
+                                Txt {
+                                    id: placeText
+                                    anchors.centerIn: parent
+                                    text: row.place
+                                    color: row.dim
+                                    font.pixelSize: Theme.fontSmall
+                                }
+                            }
                         }
                         MouseArea {
                             id: mouse
                             anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: { root.selectedIndex = row.index; root.activateSelected() }
+                            onClicked: { root.selectedIndex = row.index; root.keep(); root.activateSelected() }
                         }
                     }
                 }

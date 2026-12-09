@@ -19,6 +19,8 @@ Scope {
         const n = place.get(w)
         return n === undefined || n === KWin.current
     }
+    property bool wantPlaces: false
+    function workspaceLabel(w) { const n = place.get(w); return n === undefined ? "" : String(n) }
     function learn(w) {
         if (!w) return
         const next = new Map(place)

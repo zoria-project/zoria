@@ -46,6 +46,13 @@ Scope {
         if (!t || !t.workspace) return true
         return t.workspace.name === hidden || (!!Hyprland.focusedWorkspace && t.workspace.id === Hyprland.focusedWorkspace.id)
     }
+    // the workspace a window is on, by its name (the window list shows it); a minimised one sits on the hidden one
+    property bool wantPlaces: false
+    function workspaceLabel(w) {
+        const t = top(w)
+        if (!t || !t.workspace) return ""
+        return t.workspace.name === hidden ? "" : String(t.workspace.name || t.workspace.id)
+    }
     function address(t) { const a = String(t.address); return a.startsWith("0x") ? a : "0x" + a }
     function minimized(w) {
         const t = top(w)

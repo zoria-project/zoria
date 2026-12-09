@@ -85,7 +85,12 @@ Singleton {
     Component.onCompleted: { syncWindows(); syncDockWindows(); touchMru(ToplevelManager.activeToplevel) }
     Connections {
         target: ToplevelManager
-        function onActiveToplevelChanged() { root.touchMru(ToplevelManager.activeToplevel) }
+        function onActiveToplevelChanged() {
+            const a = ToplevelManager.activeToplevel
+            if (a && root.windows.some(w => w.id === a)) { root.lastReal = a; root.lastRealLost = 0 }
+            else if (root.lastRealLost === 0) root.lastRealLost = Date.now()
+            root.touchMru(a)
+        }
     }
 
     function script(args) { return ["sh", Quickshell.shellPath("scripts/windows.sh")].concat(args) }
@@ -100,6 +105,27 @@ Singleton {
     // who can tell a window's workspace: Hyprland's or Wayfire's IPC, or on labwc what the shell has seen
     readonly property var frontSource: hypr || wayfireLoader.item || labwcLoader.item
     readonly property bool knowsWorkspaces: !Compositor.nativeSession || !!frontSource   // KWin: kdotool lists per desktop
+    // the workspace a window is on, as the compositor names it ("" = not known); the window list sets wantPlaces
+    // while it is open so that nothing is asked otherwise
+    function workspaceLabel(w) {
+        if (!w) return ""
+        if (frontSource) return frontSource.workspaceLabel(w)
+        return workspaceOf.has(w) ? String(workspaceOf.get(w)) : ""
+    }
+    property var tasksFrom: null               // the window TASKS was opened from (it is not offered there)
+    // The window you were in a moment ago: a list that opens takes the focus itself (on Hyprland and Wayfire the
+    // active window is then none, or the list's own), so "where you are" is the last real window, if it lost the
+    // focus only just now. On an empty workspace it lost it long ago, and nothing is "where you are".
+    property var lastReal: null
+    property double lastRealLost: 0
+    function whereYouAre() {
+        const a = Compositor.nativeSession ? ToplevelManager.activeToplevel : activeId
+        if (a && windows.some(w => w.id === a)) return a
+        return lastReal && windows.some(w => w.id === lastReal) && Date.now() - lastRealLost < 700 ? lastReal : null
+    }
+    property bool wantPlaces: false
+    onWantPlacesChanged: if (frontSource) frontSource.wantPlaces = wantPlaces
+    onFrontSourceChanged: if (frontSource) frontSource.wantPlaces = wantPlaces
     function isMinimized(w) { return !!w && (hypr ? hypr.minimized(w) : !!w.minimized) }
     function activate(id) {
         if (Compositor.nativeSession) {
