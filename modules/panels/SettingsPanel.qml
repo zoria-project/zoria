@@ -793,6 +793,7 @@ FloatingPanel {
                 PartsPage { width: rows.width; visible: !root.searching && root.group === "PARTS" }
                 PanelsPage { width: rows.width; visible: !root.searching && root.group === "PANELS" }
                 DefaultAppsPage { width: rows.width; visible: !root.searching && root.group === "DEFAULT APPS" }
+                PinsPicker { width: rows.width; visible: !root.searching && root.group === "DOCK" }
                 ChangesPage { width: rows.width; visible: !root.searching && root.group === "MY CHANGES" }
                 // starting over, the one thing that forgets the preset too
                 Rectangle {

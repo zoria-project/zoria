@@ -29,6 +29,18 @@ Singleton {
         }
     }
     function toggle(key) { set(key, !has(key)) }
+    // one place earlier (-1) or later (1) in the row
+    function move(key, by) {
+        const list = current.slice(), i = list.indexOf(key), j = i + by
+        if (i < 0 || j < 0 || j >= list.length) return
+        list.splice(i, 1)
+        list.splice(j, 0, key)
+        if (perWorkspace) {
+            const map = Object.assign({}, Config.dockWorkspacePins)
+            map[workspace] = list
+            Settings.set(Settings.schema.find(i => i.key === "dockWorkspacePins"), map)
+        } else Settings.set(Settings.schema.find(i => i.key === "dockPins"), list)
+    }
     // this workspace back to the shared list
     function shareAgain() {
         if (!own) return

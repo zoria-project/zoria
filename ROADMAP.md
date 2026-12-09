@@ -49,6 +49,8 @@ Design decisions and open questions referred to as D14, Q6 and so on are in `PRE
   are the shell's own from then on too. Settings → Icons shows every installed icon theme by its own pictures; a
   click sets it for the desktop and the shell. A colour setting opens a grid of colours when its swatch is clicked.
   Under a monochrome icon theme only that theme's icons are tinted; the rest keep their original look.
+  Settings → Dock and launcher shows the pinned applications as icons (reorder, unpin) over a search of every
+  installed application with its icon; a click pins or unpins (`modules/settings/PinsPicker.qml`).
   `tests/test_default_apps.py`, `tests/test_icon_default.py`. Seen in private sessions; the clicks themselves were
   not made there (no pointer in a test session).
 - **GLOAM and GRINDER are projects of their own** (the user, 2026-12-09; item 56 for these two). Their sources, with a

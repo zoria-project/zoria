@@ -193,7 +193,7 @@ Singleton {
         { group: "DOCK", target: "config", key: "dockPinsPerWorkspace", type: "bool", label: "pinned applications per workspace", noPreset: true,
           requires: ["config:dockPerDesktop"] },
         { group: "DOCK", target: "config", key: "dockWorkspacePins", type: "map", label: "pinned applications of each workspace", editorOnly: true, noPreset: true },
-        { group: "DOCK", target: "config", key: "dockPins", type: "list", label: "dock pins (desktop ids)" },
+        { group: "DOCK", target: "config", key: "dockPins", type: "list", label: "dock pins (desktop ids)", editorOnly: true },      // picked by icon (modules/settings/PinsPicker.qml)
         { group: "DOCK", target: "config", key: "launcherWidth", type: "int", min: 420, max: 1400, step: 10, label: "launcher width" },
         { group: "DOCK", target: "config", key: "launcherHeight", type: "int", min: 300, max: 1200, step: 10, label: "launcher height" },
         { group: "DOCK", target: "config", key: "launcherWideWidth", type: "int", min: 500, max: 1600, step: 10, label: "palette width" },
