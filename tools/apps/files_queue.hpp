@@ -68,7 +68,7 @@ inline bool removeTree(const QString& path) {
 }
 
 enum class Kind { Copy, Move, Trash, Delete, Restore, Extract, Compress };
-enum class State { Pending, Running, Conflict, Done, Failed, Cancelled };
+enum class State { Held, Pending, Running, Conflict, Done, Failed, Cancelled };   // Held: waiting to be looked at and let go
 enum class Policy { Ask, Skip, KeepBoth, Replace };
 
 inline const char* name(Kind k) {
@@ -81,7 +81,7 @@ inline const char* name(Kind k) {
 }
 inline const char* name(State s) {
     switch (s) {
-        case State::Pending: return "pending"; case State::Running: return "running"; case State::Conflict: return "conflict";
+        case State::Held: return "held"; case State::Pending: return "pending"; case State::Running: return "running"; case State::Conflict: return "conflict";
         case State::Done: return "done"; case State::Failed: return "failed"; case State::Cancelled: return "cancelled";
     }
     return "";
@@ -111,6 +111,7 @@ struct Job {
     QString conflict;               // the place that is taken, while it asks
     QString message;                // how it ended
     QStringList results, skipped, errors;
+    QStringList moves;              // what went where, in pairs (from, to): what an undo needs
 
     bool finished() const { return state == State::Done || state == State::Failed || state == State::Cancelled; }
     QString title() const {
@@ -130,7 +131,7 @@ struct Job {
         return QJsonObject{{"id", id}, {"kind", name(kind)}, {"state", name(state)}, {"total", total}, {"done", done},
                            {"items", items}, {"itemsDone", itemsDone}, {"message", message}, {"conflict", conflict},
                            {"results", QJsonArray::fromStringList(results)}, {"skipped", QJsonArray::fromStringList(skipped)},
-                           {"errors", QJsonArray::fromStringList(errors)}};
+                           {"errors", QJsonArray::fromStringList(errors)}, {"moves", QJsonArray::fromStringList(moves)}};
     }
 };
 
@@ -153,10 +154,11 @@ public:
         m_thread->wait();
     }
 
-    int add(Job job) {
+    // held: the job waits, untouched, until release() lets it go (the window's review mode)
+    int add(Job job, bool held = false) {
         QMutexLocker lock(&m_mutex);
         job.id = m_nextId++;
-        job.state = State::Pending;
+        job.state = held ? State::Held : State::Pending;
         auto slot = std::make_unique<Slot>();
         slot->job = job;
         m_slots.push_back(std::move(slot));
@@ -168,8 +170,19 @@ public:
         for (auto& s : m_slots)
             if (s->job.id == id && !s->job.finished()) {
                 s->cancel = true;
-                if (s->job.state == State::Pending) { s->job.state = State::Cancelled; s->job.message = "Cancelled before it started"; m_serial++; }
+                if (s->job.state == State::Pending || s->job.state == State::Held) {
+                    s->job.state = State::Cancelled;
+                    s->job.message = "Cancelled before it started";
+                    m_serial++;
+                }
             }
+        m_wake.wakeAll();
+    }
+    // let a held job go (id), or all of them (0); they run in the order they were added
+    void release(int id = 0) {
+        QMutexLocker lock(&m_mutex);
+        for (auto& s : m_slots)
+            if (s->job.state == State::Held && (id == 0 || s->job.id == id)) s->job.state = State::Pending;
         m_wake.wakeAll();
     }
     // the answer to a job that asked: what to do with the place that is taken, for this one or for the rest of the job
@@ -196,7 +209,7 @@ public:
     }
     bool idle() {
         QMutexLocker lock(&m_mutex);
-        for (auto& s : m_slots) if (!s->job.finished()) return false;
+        for (auto& s : m_slots) if (!s->job.finished() && s->job.state != State::Held) return false;   // a held job is not work under way
         return true;
     }
     int serial() { QMutexLocker lock(&m_mutex); return m_serial; }      // goes up whenever a job ends
@@ -339,7 +352,7 @@ private:
         return true;
     }
 
-    bool toTrash(Slot& s, const QString& srcPath) {
+    bool toTrash(Slot& s, const QString& srcPath, QString* where = nullptr) {
         QFileInfo fi(srcPath);
         if (!fi.exists() && !fi.isSymLink()) { error(s, srcPath + " is not there any more"); return false; }
         QString filesDir = trashFilesDir(), infoDir = trashInfoDir();
@@ -357,6 +370,7 @@ private:
                    QDateTime::currentDateTime().toString("yyyy-MM-ddTHH:mm:ss").toUtf8() + "\n");
         info.close();
         QString dstPath = filesDir + "/" + chosen;
+        if (where) *where = dstPath;
         if (QFile::rename(srcPath, dstPath)) return true;
         if (copyTree(s, srcPath, dstPath) && removeTree(srcPath)) return true;      // another filesystem
         removeTree(dstPath);
@@ -399,7 +413,7 @@ private:
         if (there(target)) target = uniqueSibling(destDir, fileName);                   // taken in the meantime: both stay
         if (!QFile::rename(part, target)) { undo(); error(s, "Cannot finish " + target); return; }
         if (move && !renamed && !removeTree(src)) error(s, fileName + " was copied, but the original could not be removed");
-        with(s, [&](Job& j) { j.results.append(target); });
+        with(s, [&](Job& j) { j.results.append(target); j.moves.append(src); j.moves.append(target); });
     }
 
     // what no job may move away, trash or delete: the root, your home, and anything your home is inside
@@ -532,7 +546,8 @@ private:
                     if (s.cancel) return;
                     with(s, [&](Job& j) { j.current = src; });
                     if (guarded(src)) { error(s, src + " is not to be trashed"); continue; }
-                    if (toTrash(s, src)) with(s, [&](Job& j) { j.results.append(src); });
+                    QString where;
+                    if (toTrash(s, src, &where)) with(s, [&](Job& j) { j.results.append(src); j.moves.append(src); j.moves.append(where); });
                     with(s, [](Job& j) { j.itemsDone = int(j.results.size()); });
                 }
                 return;
@@ -562,8 +577,11 @@ private:
                         if (!ok) { removeTree(part); if (!s.cancel) error(s, "Cannot restore " + home.fileName()); }
                     }
                     if (ok) {
-                        QFile::remove(trashInfoDir() + "/" + QFileInfo(job.sources[i]).fileName() + ".trashinfo");
-                        with(s, [&](Job& j) { j.results.append(target); j.itemsDone++; });
+                        // the Trash's record goes with what came out of the Trash, and only then: a restore is also how
+                        // an undo puts a moved file back, and that has no record to lose
+                        if (QFileInfo(job.sources[i]).absolutePath() == QFileInfo(trashFilesDir()).absoluteFilePath())
+                            QFile::remove(trashInfoDir() + "/" + QFileInfo(job.sources[i]).fileName() + ".trashinfo");
+                        with(s, [&](Job& j) { j.results.append(target); j.itemsDone++; j.moves.append(job.sources[i]); j.moves.append(target); });
                     }
                 }
                 return;

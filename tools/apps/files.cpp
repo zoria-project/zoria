@@ -236,6 +236,8 @@ QIcon glyph(const QString& name, const QColor& ink, int size) {
     }
     else if (name == "grid") { for (qreal x : {3.0, 9.0}) for (qreal y : {3.0, 9.0}) p.addRoundedRect(QRectF(x, y, 4, 4), 1, 1); }
     else if (name == "list") { for (qreal y : {4.0, 8.0, 12.0}) { p.moveTo(2.5, y); p.lineTo(3, y); p.moveTo(6, y); p.lineTo(13.5, y); } }
+    else if (name == "hold") { p.addRoundedRect(QRectF(2.5, 3, 11, 3), 1, 1); p.addRoundedRect(QRectF(2.5, 8, 11, 3), 1, 1); p.moveTo(4, 13.2); p.lineTo(12, 13.2); }
+    else if (name == "undo") { p.moveTo(6, 3.5); p.lineTo(3, 6.5); p.lineTo(6, 9.5); p.moveTo(3, 6.5); p.lineTo(9.5, 6.5); p.quadTo(13, 6.5, 13, 9.75); p.quadTo(13, 13, 9.5, 13); p.lineTo(6, 13); }
     else if (name == "compact") { for (qreal x : {2.5, 9.0}) for (qreal y : {4.0, 8.0, 12.0}) { p.moveTo(x, y); p.lineTo(x + 4.5, y); } }
     else if (name == "eye" || name == "eye-off") {
         p.moveTo(1.5, 8); p.quadTo(8, 1.5, 14.5, 8); p.quadTo(8, 14.5, 1.5, 8);
@@ -260,11 +262,15 @@ public:
     std::function<void(const QStringList&, const QString&, bool)> dropped;
     std::function<QString(const QPoint&)> pathAt;
     std::function<QStringList()> dragging;
+    std::function<QMimeData*()> dragMime;                           // a drag of the view's own kind (the sidebar: a place)
+    std::function<bool(const QMimeData*, const QPoint&)> ownDrop;   // gets a drop first; true when it took it
 
 protected:
-    void dragEnterEvent(QDragEnterEvent* e) override { if (e->mimeData()->hasUrls()) e->acceptProposedAction(); else e->ignore(); }
-    void dragMoveEvent(QDragMoveEvent* e) override { if (e->mimeData()->hasUrls()) e->acceptProposedAction(); else e->ignore(); }
+    static bool takes(const QMimeData* m) { return m->hasUrls() || m->hasFormat("application/x-revish-place"); }
+    void dragEnterEvent(QDragEnterEvent* e) override { if (takes(e->mimeData())) e->acceptProposedAction(); else e->ignore(); }
+    void dragMoveEvent(QDragMoveEvent* e) override { if (takes(e->mimeData())) e->acceptProposedAction(); else e->ignore(); }
     void dropEvent(QDropEvent* e) override {
+        if (ownDrop && ownDrop(e->mimeData(), e->position().toPoint())) { e->setDropAction(Qt::CopyAction); e->accept(); return; }
         QStringList files;
         for (const QUrl& u : e->mimeData()->urls())
             if (u.isLocalFile()) files.append(u.toLocalFile());
@@ -274,6 +280,14 @@ protected:
         e->accept();
     }
     void startDrag(Qt::DropActions) override {
+        if (dragMime) {
+            if (QMimeData* own = dragMime()) {
+                auto* drag = new QDrag(this);
+                drag->setMimeData(own);
+                drag->exec(Qt::MoveAction, Qt::MoveAction);
+            }
+            return;
+        }
         QStringList paths = dragging ? dragging() : QStringList();
         if (paths.isEmpty()) return;
         QList<QUrl> urls;
@@ -302,6 +316,7 @@ public:
         loadPrefs();
         buildUi();
         m_hiddenBtn->setChecked(m_showHidden);
+        m_holdBtn->setChecked(m_hold);
         applyTheme(m_theme);
         setView(m_view);
         ravenAsk();
@@ -351,6 +366,9 @@ public:
             {"hidden", m_showHidden},
             {"status", m_statusLabel->text()},
             {"title", windowTitle()},
+            {"hold", m_hold},
+            {"undo", m_undo.isEmpty() ? QString() : m_undo.last().title},
+            {"sort", QString(m_sortKey + (m_sortDown ? " down" : ""))},
             {"queue", queueJson()},
             {"queuePanel", QJsonObject{{"shown", !m_queuePanel->isHidden()}, {"rows", int(m_rows.size())}, {"head", m_queueHead->text()}}}
         };
@@ -364,6 +382,9 @@ public:
     }
     void open(const QString& target) { navigateTo(target, true); }
     void showIcons() { setView(IconsView); }
+    void setHold(bool on) { m_hold = on; m_holdBtn->blockSignals(true); m_holdBtn->setChecked(on); m_holdBtn->blockSignals(false); }
+    void placeBeforeForTest(const QString& path, const QString& before) { placeBefore(path, before); }
+    void setCopied(const QStringList& paths) { m_clipPaths = paths; m_clipCut = false; }
     void showView(const QString& v) { setView(v == "icons" ? IconsView : v == "compact" ? CompactView : ListView); }
     QJsonArray completionsJson(const QString& text) const { return QJsonArray::fromStringList(pathCompletions(text)); }
     QJsonObject propertiesJson(const QString& path) const { return propertiesOf(path, true); }
@@ -425,7 +446,7 @@ protected:
                 return true;
             }
             if (ke->key() == Qt::Key_F2 && ke->modifiers() == Qt::NoModifier) {
-                renameSelected();
+                if (selectedEntries().size() > 1) renameMany(); else renameSelected();
                 return true;
             }
             if (ke->key() == Qt::Key_Delete) {
@@ -452,6 +473,14 @@ private:
     thumbs::Maker m_thumbs;
     QHash<QString, QPair<QTreeWidgetItem*, QListWidgetItem*>> m_thumbRows;   // who is waiting for which thumbnail
     QStringListModel* m_pathModel = nullptr;
+    bool m_hold = false;                // review mode: what is asked for waits in the queue until it is let go
+    QToolButton *m_holdBtn = nullptr, *m_undoBtn = nullptr;
+    QPushButton* m_runAllBtn = nullptr;
+    struct Undo { QString title; std::function<void()> run; };
+    QList<Undo> m_undo;                 // what can be taken back, the latest last
+    QSet<int> m_recorded, m_undoJobs;   // jobs already looked at for an undo; jobs that are undos themselves
+    QString m_sortKey = "name";
+    bool m_sortDown = false, m_foldersFirst = true;
     QStringList m_clipPaths;
     bool m_clipCut = false;
     QMimeDatabase m_mimes;
@@ -478,7 +507,7 @@ private:
     QString m_counts;
 
     // the action queue and its panel at the bottom of the window
-    struct QueueRow { QWidget* box = nullptr; QLabel *title = nullptr, *detail = nullptr; QProgressBar* bar = nullptr; QPushButton* cancel = nullptr; };
+    struct QueueRow { QWidget* box = nullptr; QLabel *title = nullptr, *detail = nullptr; QProgressBar* bar = nullptr; QPushButton *cancel = nullptr, *run = nullptr; };
     mutable fq::Queue m_queue;
     QWidget *m_queuePanel = nullptr, *m_queueRows = nullptr;
     QLabel* m_queueHead = nullptr;
@@ -537,6 +566,8 @@ private:
         m_upBtn = tool("Parent folder (Alt+Up, Backspace)");
         m_homeBtn = tool("Home");
         m_homeBtn->setVisible(false);                               // Home is the first crumb and the first place
+        m_undoBtn = tool("Undo (Ctrl+Z)");
+        m_holdBtn = tool("Review mode: what you ask for waits in the queue until you run it", true);
         for (auto* b : {m_backBtn, m_fwdBtn, m_upBtn}) tb->addWidget(b);
 
         // the path: a row of crumbs, one a folder, each a click away; a click beside them (or Ctrl+L) turns it into text
@@ -575,7 +606,10 @@ private:
         m_emptyTrashBtn = new QPushButton("Empty Trash", m_toolbar);
         m_emptyTrashBtn->setVisible(false);
         tb->addWidget(m_emptyTrashBtn);
-        for (auto* b : {m_filterBtn, m_newDirBtn, m_viewBtn, m_hiddenBtn}) tb->addWidget(b);
+        for (auto* b : {m_undoBtn, m_holdBtn, m_filterBtn, m_newDirBtn, m_viewBtn, m_hiddenBtn}) tb->addWidget(b);
+        connect(m_undoBtn, &QToolButton::clicked, this, [this] { undoLast(); });
+        connect(m_holdBtn, &QToolButton::toggled, this, [this](bool on) { m_hold = on; m_prefs.insert("hold", on); savePrefs(); pollQueue(); });
+        new QShortcut(QKeySequence("Ctrl+Z"), this, [this] { undoLast(); });
         connect(m_filterBtn, &QToolButton::toggled, this, [this](bool on) {
             m_filterEdit->setVisible(on);
             if (on) { m_filterEdit->setFocus(); m_filterEdit->selectAll(); } else m_filterEdit->clear();
@@ -598,8 +632,14 @@ private:
         m_tree->setAllColumnsShowFocus(true);
         m_tree->setSelectionMode(QAbstractItemView::ExtendedSelection);
         m_tree->setContextMenuPolicy(Qt::CustomContextMenu);
-        m_tree->setSortingEnabled(true);
-        m_tree->sortByColumn(0, Qt::AscendingOrder);
+        m_tree->setSortingEnabled(false);                           // the order is made here, so the other views have it too
+        m_tree->header()->setSectionsClickable(true);
+        m_tree->header()->setSortIndicatorShown(true);
+        connect(m_tree->header(), &QHeaderView::sectionClicked, this, [this](int column) {
+            if (!isPlainFolder(m_currentPath) && !isTrashUri(m_currentPath)) return;
+            QString key = QStringList{"name", "size", "date", "type"}.value(column, "name");
+            sortBy(key, key == m_sortKey ? !m_sortDown : false);
+        });
         m_tree->header()->setStretchLastSection(false);
         m_tree->header()->setSectionResizeMode(0, QHeaderView::Stretch);
         m_tree->header()->setSectionResizeMode(1, QHeaderView::ResizeToContents);
@@ -626,7 +666,22 @@ private:
         m_tree->dragging = own; m_grid->dragging = own;
         m_tree->pathAt = [this](const QPoint& pos) { auto* it = m_tree->itemAt(pos); return it && it->data(0, RoleIsDir).toBool() ? it->data(0, RolePath).toString() : QString(); };
         m_grid->pathAt = [this](const QPoint& pos) { auto* it = m_grid->itemAt(pos); return it && it->data(RoleIsDir).toBool() ? it->data(RolePath).toString() : QString(); };
-        m_places->pathAt = [this](const QPoint& pos) { auto* it = m_places->itemAt(pos); return it ? it->data(RolePath).toString() : QString("-"); };
+        m_places->pathAt = [this](const QPoint& pos) { return placeAt(pos); };
+        m_places->dragMime = [this]() -> QMimeData* {
+            auto* it = m_places->currentItem();
+            if (!it || !isPlace(it->data(RolePath).toString())) return nullptr;
+            auto* mime = new QMimeData();
+            mime->setData("application/x-revish-place", it->data(RolePath).toString().toUtf8());
+            return mime;
+        };
+        m_places->ownDrop = [this](const QMimeData* mime, const QPoint& pos) {
+            if (!mime->hasFormat("application/x-revish-place")) return false;
+            QString moved = QString::fromUtf8(mime->data("application/x-revish-place")), at = placeAt(pos);
+            if (at.startsWith("pin-before:")) placeBefore(moved, at.mid(11));
+            else if (at == "-") placeBefore(moved, QString());
+            else if (isPlace(at)) placeBefore(moved, at);            // let go on a row: before that row
+            return true;
+        };
         for (QAbstractItemView* v : {static_cast<QAbstractItemView*>(m_tree), static_cast<QAbstractItemView*>(m_grid)}) {
             v->setDragEnabled(true);
             v->setAcceptDrops(true);
@@ -634,7 +689,8 @@ private:
             v->setDragDropMode(QAbstractItemView::DragDrop);
         }
         m_places->setAcceptDrops(true);
-        m_places->setDragDropMode(QAbstractItemView::DropOnly);
+        m_places->setDragEnabled(true);
+        m_places->setDragDropMode(QAbstractItemView::DragDrop);
 
         m_stack->addWidget(m_tree);
         m_stack->addWidget(m_grid);
@@ -675,8 +731,11 @@ private:
         m_queueHead = new QLabel("Queue", m_queuePanel);
         m_queueHead->setObjectName("fmQueueHead");
         auto* clearBtn = new QPushButton("Clear finished", m_queuePanel);
+        m_runAllBtn = new QPushButton("Run all", m_queuePanel);
         qh->addWidget(m_queueHead, 1);
+        qh->addWidget(m_runAllBtn);
         qh->addWidget(clearBtn);
+        connect(m_runAllBtn, &QPushButton::clicked, this, [this] { m_queue.release(); pollQueue(); });
         ql->addLayout(qh);
         m_queueRows = new QWidget(m_queuePanel);
         auto* rowsLay = new QVBoxLayout(m_queueRows);
@@ -720,6 +779,12 @@ private:
         const QPair<QString, View> kinds[] = {{"List\tCtrl+1", ListView}, {"Icons\tCtrl+2", IconsView}, {"Compact\tCtrl+3", CompactView}};
         for (const auto& k : kinds) connect(views->addAction(k.first), &QAction::triggered, this, [this, v = k.second] { setView(v); savePrefs(); });
         views->addSeparator();
+        QMenu* sorts = views->addMenu("Sort By");
+        const QPair<QString, QString> keys[] = {{"Name", "name"}, {"Size", "size"}, {"Date", "date"}, {"Type", "type"}};
+        for (const auto& k : keys) connect(sorts->addAction(k.first), &QAction::triggered, this, [this, key = k.second] { sortBy(key, key == m_sortKey ? !m_sortDown : false); });
+        sorts->addSeparator();
+        connect(sorts->addAction("Folders First (on or off)"), &QAction::triggered, this, [this] { m_foldersFirst = !m_foldersFirst; sortBy(m_sortKey, m_sortDown); });
+        views->addSeparator();
         connect(views->addAction("Bigger\tCtrl++"), &QAction::triggered, this, [this] { zoom(1); });
         connect(views->addAction("Smaller\tCtrl+-"), &QAction::triggered, this, [this] { zoom(-1); });
         m_viewBtn->setMenu(views);
@@ -756,7 +821,15 @@ private:
                 connect(menu.addAction("Open in New Window"), &QAction::triggered, this, [path] { QProcess::startDetached(QCoreApplication::applicationFilePath(), {path}); });
                 connect(menu.addAction("Change Icon…"), &QAction::triggered, this, [this, path] { chooseFolderIcon(path); });
             }
-            if (pins().contains(path)) connect(menu.addAction("Unpin"), &QAction::triggered, this, [this, path] { setPinned(path, false); });
+            if (isPlace(path)) {
+                QStringList list = placesList();
+                int at = int(list.indexOf(path));
+                if (at > 0) connect(menu.addAction("Move Up"), &QAction::triggered, this, [this, path, list, at] { placeBefore(path, list[at - 1]); });
+                if (at + 1 < list.size()) connect(menu.addAction("Move Down"), &QAction::triggered, this, [this, path, list, at] { placeBefore(path, list.value(at + 2)); });
+                connect(menu.addAction("Remove from Places"), &QAction::triggered, this, [this, path] { setPinned(path, false); });
+            }
+            menu.addSeparator();
+            connect(menu.addAction("The Usual Places Again"), &QAction::triggered, this, [this] { m_prefs.remove("places"); m_prefs.remove("pins"); savePrefs(); populatePlaces(); });
             menu.exec(m_places->viewport()->mapToGlobal(pos));
         });
         connect(m_emptyTrashBtn, &QPushButton::clicked, this, &FileManagerWindow::emptyTrash);
@@ -807,29 +880,23 @@ private:
             it->setData(RolePath, path);
             it->setSizeHint(QSize(px(160), px(30)));
         };
-        QString home = QDir::homePath();
         heading("Places");
-        addPlace("Home", home, "user-home", "folder");
-        addPlace("Recent", "recent:///", "document-open-recent", "document");
-        addPlace("Desktop", home + "/Desktop", "user-desktop", "monitor");
-        addPlace("Documents", home + "/Documents", "folder-documents", "document");
-        addPlace("Downloads", home + "/Downloads", "folder-download", "disk");
-        addPlace("Music", home + "/Music", "folder-music", "note");
-        addPlace("Pictures", home + "/Pictures", "folder-pictures", "palette");
-        addPlace("Videos", home + "/Videos", "folder-videos", "video");
-        addPlace("Trash", "trash:///", "user-trash", "trash");
-        for (const QString& pin : pins()) {                         // your own, after the usual ones, each with its folder's icon
-            if (!QFileInfo(pin).isDir()) continue;
-            auto* it = new QListWidgetItem(iconFor(QFileInfo(pin), true), QFileInfo(pin).fileName(), m_places);
-            it->setData(RolePath, pin);
-            it->setToolTip(pin);
-            it->setSizeHint(QSize(px(160), px(30)));
+        for (const QString& path : placesList()) {                  // in your order
+            Known k = known(path);
+            if (!k.label.isEmpty()) addPlace(k.label, path, k.icon, k.pixel);
+            else if (QFileInfo(path).isDir()) {                     // a folder of your own, with its folder's icon
+                auto* it = new QListWidgetItem(iconFor(QFileInfo(path), true), QFileInfo(path).fileName(), m_places);
+                it->setData(RolePath, path);
+                it->setToolTip(path);
+                it->setSizeHint(QSize(px(160), px(30)));
+            }
         }
 
         // Drives: the system's own, then what is plugged in or mounted by hand. Not the system's inner mounts: one line a
         // device (a filesystem mounted in several places, such as subvolumes, shows once), nothing under the system's
         // own directories, nothing that is not a block device.
         heading("Devices");
+        QString home = QDir::homePath();
         addPlace("System", "/", "drive-harddisk", "disk");
         QSet<QByteArray> seen;
         for (const QStorageInfo& vol : QStorageInfo::mountedVolumes())
@@ -909,8 +976,9 @@ private:
     // files dropped on a path ("" the view itself, "-" nothing): a job for the queue, or a sending
     void handleDrop(const QStringList& files, const QString& on, bool move) {
         QString target = on.isEmpty() ? m_currentPath : on;
-        if (target == "-") {                                        // let go beside the places: a folder becomes one of them
-            for (const QString& f : files) if (QFileInfo(f).isDir()) setPinned(QFileInfo(f).canonicalFilePath(), true);
+        if (target == "-" || target.startsWith("pin-before:")) {    // let go beside or between the places: a folder becomes one, there
+            QString before = target == "-" ? QString() : target.mid(11);
+            for (const QString& f : files) if (QFileInfo(f).isDir()) placeBefore(QFileInfo(f).canonicalFilePath(), before);
             return;
         }
         if (files.isEmpty() || isRecentUri(target)) return;
@@ -957,7 +1025,7 @@ private:
         if (auto* wrap = m_card->parentWidget()->findChild<QVBoxLayout*>("cardWrap")) wrap->setContentsMargins(0, 0, gap, gap);
         m_card->layout()->setContentsMargins(px(6), px(4), px(6), px(6));
         m_pathStack->setFixedHeight(px(32));
-        for (auto* b : {m_backBtn, m_fwdBtn, m_upBtn, m_filterBtn, m_newDirBtn, m_viewBtn, m_hiddenBtn}) b->setFixedSize(px(32), px(32));
+        for (auto* b : {m_backBtn, m_fwdBtn, m_upBtn, m_undoBtn, m_holdBtn, m_filterBtn, m_newDirBtn, m_viewBtn, m_hiddenBtn}) b->setFixedSize(px(32), px(32));
 
         QString qss = QString(R"(
             QMainWindow, QWidget { background-color: %1; color: %2; font-family: "%3", "Inter", "Noto Sans", sans-serif; font-size: %4px; }
@@ -1063,6 +1131,42 @@ private:
         m_view = v == "icons" ? IconsView : v == "compact" ? CompactView : ListView;
         m_showHidden = m_prefs.value("hidden").toBool();
         m_zoom = std::clamp(m_prefs.value("zoom").toInt(), -2, 6);
+        m_hold = m_prefs.value("hold").toBool();
+        QString key = m_prefs.value("sort").toString();
+        m_sortKey = QStringList{"name", "size", "date", "type"}.contains(key) ? key : QString("name");
+        m_sortDown = m_prefs.value("sortDown").toBool();
+        m_foldersFirst = m_prefs.value("foldersFirst").toBool(true);
+    }
+    void sortBy(const QString& key, bool down) {
+        m_sortKey = key;
+        m_sortDown = down;
+        m_prefs.insert("sort", key);
+        m_prefs.insert("sortDown", down);
+        m_prefs.insert("foldersFirst", m_foldersFirst);
+        savePrefs();
+        refresh(currentItemPath());
+    }
+    void sortEntries(QFileInfoList& list) const {
+        QHash<QString, QString> kinds;
+        if (m_sortKey == "type") for (const QFileInfo& fi : list) kinds.insert(fi.absoluteFilePath(), fi.isDir() ? QString() : m_mimes.mimeTypeForFile(fi).comment());
+        auto byName = [](const QFileInfo& a, const QFileInfo& b) { return QString::localeAwareCompare(a.fileName().toLower(), b.fileName().toLower()); };
+        std::stable_sort(list.begin(), list.end(), [&](const QFileInfo& a, const QFileInfo& b) {
+            bool ad = a.isDir() && !a.isSymLink(), bd = b.isDir() && !b.isSymLink();
+            if (m_foldersFirst && ad != bd) return ad;
+            int c = 0;
+            if (m_sortKey == "size" && !ad && !bd) c = a.size() < b.size() ? -1 : a.size() > b.size() ? 1 : 0;
+            else if (m_sortKey == "date") c = a.lastModified() < b.lastModified() ? -1 : a.lastModified() > b.lastModified() ? 1 : 0;
+            else if (m_sortKey == "type") c = QString::localeAwareCompare(kinds.value(a.absoluteFilePath()), kinds.value(b.absoluteFilePath()));
+            if (c == 0) return byName(a, b) < 0;                    // the same: by name, always upwards
+            return m_sortDown ? c > 0 : c < 0;
+        });
+        if (m_sortKey == "name" && m_sortDown) {                     // names downwards, folders still first when asked
+            std::stable_sort(list.begin(), list.end(), [&](const QFileInfo& a, const QFileInfo& b) {
+                bool ad = a.isDir() && !a.isSymLink(), bd = b.isDir() && !b.isSymLink();
+                if (m_foldersFirst && ad != bd) return ad;
+                return byName(a, b) > 0;
+            });
+        }
     }
     void savePrefs() {
         m_prefs.insert("view", m_view == IconsView ? "icons" : m_view == CompactView ? "compact" : "list");
@@ -1074,18 +1178,71 @@ private:
         f.write(QJsonDocument(m_prefs).toJson());
         f.commit();
     }
-    QStringList pins() const {
+    // The Places of the sidebar: one list in your order. The usual ones to begin with (and any pins of before); from then
+    // on whatever you add, take out or move.
+    struct Known { QString label, icon, pixel; };
+    Known known(const QString& path) const {
+        QString home = QDir::homePath();
+        if (path == home) return {"Home", "user-home", "folder"};
+        if (isRecentUri(path)) return {"Recent", "document-open-recent", "document"};
+        if (isTrashUri(path)) return {"Trash", "user-trash", "trash"};
+        if (path == home + "/Desktop") return {"Desktop", "user-desktop", "monitor"};
+        if (path == home + "/Documents") return {"Documents", "folder-documents", "document"};
+        if (path == home + "/Downloads") return {"Downloads", "folder-download", "disk"};
+        if (path == home + "/Music") return {"Music", "folder-music", "note"};
+        if (path == home + "/Pictures") return {"Pictures", "folder-pictures", "palette"};
+        if (path == home + "/Videos") return {"Videos", "folder-videos", "video"};
+        return {};
+    }
+    QStringList usualPlaces() const {
+        QString home = QDir::homePath();
+        return {home, "recent:///", home + "/Desktop", home + "/Documents", home + "/Downloads", home + "/Music", home + "/Pictures", home + "/Videos", "trash:///"};
+    }
+    QStringList placesList() const {
         QStringList out;
-        for (const QJsonValue& v : m_prefs.value("pins").toArray()) out.append(v.toString());
+        if (m_prefs.contains("places")) { for (const QJsonValue& v : m_prefs.value("places").toArray()) out.append(v.toString()); return out; }
+        out = usualPlaces();
+        for (const QJsonValue& v : m_prefs.value("pins").toArray()) if (!out.contains(v.toString())) out.append(v.toString());
         return out;
     }
-    void setPinned(const QString& path, bool on) {
-        QStringList list = pins();
-        list.removeAll(path);
-        if (on) list.append(path);
-        m_prefs.insert("pins", QJsonArray::fromStringList(list));
+    QStringList pins() const {                                      // the ones that are yours, not the usual ones
+        QStringList out, usual = usualPlaces();
+        for (const QString& p : placesList()) if (!usual.contains(p)) out.append(p);
+        return out;
+    }
+    void keepPlaces(const QStringList& list) {
+        m_prefs.insert("places", QJsonArray::fromStringList(list));
+        m_prefs.insert("pins", QJsonArray::fromStringList(pins()));
         savePrefs();
         populatePlaces();
+    }
+    // put a place before another one ("" or one that is not there: at the end); a new path is added that way too
+    void placeBefore(const QString& path, const QString& before) {
+        QStringList list = placesList();
+        list.removeAll(path);
+        int at = before.isEmpty() || before == path ? -1 : list.indexOf(before);
+        if (at < 0) list.append(path); else list.insert(at, path);
+        keepPlaces(list);
+    }
+    void setPinned(const QString& path, bool on) {
+        QStringList list = placesList();
+        if (on) { if (!list.contains(path)) list.append(path); }
+        else list.removeAll(path);
+        keepPlaces(list);
+    }
+    bool isPlace(const QString& path) const { return placesList().contains(path); }
+    // where in the sidebar a point is: on a row's middle (the row's path), between rows of Places ("pin-before:PATH"),
+    // or beside everything ("-")
+    QString placeAt(const QPoint& pos) const {
+        auto* it = m_places->itemAt(pos);
+        if (!it) return "-";
+        QString path = it->data(RolePath).toString();
+        QStringList list = placesList();
+        if (!list.contains(path)) return path.isEmpty() ? QString("-") : path;      // a heading, a drive, a computer
+        QRect r = m_places->visualItemRect(it);
+        if (pos.y() < r.top() + r.height() / 4) return "pin-before:" + path;
+        if (pos.y() > r.bottom() - r.height() / 4) return "pin-before:" + list.value(list.indexOf(path) + 1);
+        return path;
     }
     // a question with a text answer; with no one at the window (tests) the answer comes from REVISH_FILES_ANSWER
     QString askText(const QString& title, const QString& label, const QString& suggestion, bool* ok) {
@@ -1465,7 +1622,9 @@ private:
         m_viewBtn->setIcon(glyph(m_view == IconsView ? "grid" : m_view == CompactView ? "compact" : "list", ink, size));
         m_viewBtn->setToolTip("List, icons or compact (Ctrl+1, 2, 3)");
         m_hiddenBtn->setIcon(glyph(m_showHidden ? "eye" : "eye-off", ink, size));
-        for (auto* b : {m_backBtn, m_fwdBtn, m_upBtn, m_filterBtn, m_newDirBtn, m_viewBtn, m_hiddenBtn}) b->setIconSize(QSize(size, size));
+        m_undoBtn->setIcon(glyph("undo", ink, size));
+        m_holdBtn->setIcon(glyph("hold", ink, size));
+        for (auto* b : {m_backBtn, m_fwdBtn, m_upBtn, m_undoBtn, m_holdBtn, m_filterBtn, m_newDirBtn, m_viewBtn, m_hiddenBtn}) b->setIconSize(QSize(size, size));
     }
 
     void goUp() {
@@ -1493,7 +1652,10 @@ private:
         QDir dir(dirPath);
         QDir::Filters flags = QDir::AllEntries | QDir::NoDotAndDotDot | QDir::System;
         if (m_showHidden) flags |= QDir::Hidden;
-        QFileInfoList list = dir.entryInfoList(flags, QDir::DirsFirst | QDir::Name | QDir::IgnoreCase);
+        QFileInfoList list = dir.entryInfoList(flags, QDir::NoSort);
+        sortEntries(list);
+        int column = m_sortKey == "size" ? 1 : m_sortKey == "date" ? 2 : m_sortKey == "type" ? 3 : 0;
+        m_tree->header()->setSortIndicator(column, m_sortDown ? Qt::DescendingOrder : Qt::AscendingOrder);
 
         int dirsCount = 0, filesCount = 0;
         QTreeWidgetItem* toSelectTree = nullptr;
@@ -1552,7 +1714,6 @@ private:
             }
         }
 
-        m_tree->setSortingEnabled(true);
         applyFilter();
 
         if (toSelectTree) {
@@ -1712,7 +1873,7 @@ private:
         QString name = askText("New Folder", "Folder name:", "New Folder", &ok).trimmed();
         if (!ok || name.isEmpty() || name.contains('/')) return;
         QString dst = uniqueSibling(m_currentPath, name);
-        if (QDir().mkpath(dst)) refresh(dst);
+        if (QDir().mkpath(dst)) { refresh(dst); canUndo("New folder " + QFileInfo(dst).fileName(), [this, dst] { trashForUndo({dst}); }); }
     }
 
     // an empty file under a name that is free (a taken name gets a number: nothing is written over)
@@ -1723,7 +1884,11 @@ private:
         if (!ok || name.isEmpty() || name.contains('/')) return;
         QString dst = uniqueSibling(m_currentPath, name);
         QFile f(dst);
-        if (f.open(QIODevice::WriteOnly | QIODevice::NewOnly)) { f.close(); refresh(dst); }
+        if (f.open(QIODevice::WriteOnly | QIODevice::NewOnly)) {
+            f.close();
+            refresh(dst);
+            canUndo("New file " + QFileInfo(dst).fileName(), [this, dst] { trashForUndo({dst}); });
+        }
         else tell("New File", "The file could not be made here.");
     }
 
@@ -1740,7 +1905,94 @@ private:
             tell("Rename", "That name is taken here.");
             return;
         }
-        if (QFile::rename(fi.absoluteFilePath(), dst)) refresh(dst);
+        QString was = fi.absoluteFilePath();
+        if (QFile::rename(was, dst)) {
+            refresh(dst);
+            canUndo("Rename " + fi.fileName(), [this, was, dst] {
+                if (fq::there(was)) { tell("Undo", "The old name is taken again."); return; }
+                if (QFile::rename(dst, was)) refresh(was);
+            });
+        }
+    }
+
+    // Several at once: one pattern for all. "#" becomes the number (as many digits as there are #), "{name}" the old
+    // name without its ending; the ending stays. Nothing is renamed unless every new name is free.
+    QList<QPair<QString, QString>> renamePlan(const QStringList& paths, QString pattern, QString* why) const {
+        QList<QPair<QString, QString>> plan;
+        if (pattern.contains('/') || pattern.trimmed().isEmpty()) { *why = "A name cannot be empty or hold a slash."; return {}; }
+        if (!pattern.contains('#') && !pattern.contains("{name}")) pattern += " #";
+        int digits = int(pattern.count('#'));
+        int hash = int(pattern.indexOf('#'));
+        QSet<QString> targets, moving;
+        for (const QString& p : paths) moving.insert(p);
+        for (int i = 0; i < paths.size(); ++i) {
+            QFileInfo fi(paths[i]);
+            QString base = fi.fileName();
+            int dot = fi.isDir() ? -1 : int(base.lastIndexOf('.'));
+            QString stem = dot > 0 ? base.left(dot) : base, ext = dot > 0 ? base.mid(dot) : QString();
+            QString name = pattern;
+            if (digits) name = name.left(hash) + QString::number(i + 1).rightJustified(digits, '0') + QString(name.mid(hash)).remove('#');
+            name.replace("{name}", stem);
+            QString to = fi.dir().filePath(name + ext);
+            if (targets.contains(to)) { *why = "Two of them would get the name " + name + ext + "."; return {}; }
+            if (fq::there(to) && !moving.contains(to)) { *why = name + ext + " is taken here."; return {}; }
+            targets.insert(to);
+            plan.append({paths[i], to});
+        }
+        return plan;
+    }
+    bool applyRenames(const QList<QPair<QString, QString>>& plan) {
+        // by way of names no one has, so two files can swap names
+        QList<QPair<QString, QString>> parked;
+        for (int i = 0; i < plan.size(); ++i) {
+            if (plan[i].first == plan[i].second) continue;
+            QString park = uniqueSibling(QFileInfo(plan[i].first).absolutePath(), QString(".revish-rename-%1-%2").arg(i).arg(QFileInfo(plan[i].first).fileName()));
+            if (!QFile::rename(plan[i].first, park)) { for (const auto& p : parked) QFile::rename(p.first, p.second); return false; }
+            parked.append({park, plan[i].first});
+        }
+        int n = 0;
+        for (int i = 0; i < plan.size(); ++i) {
+            if (plan[i].first == plan[i].second) continue;
+            QFile::rename(parked[n++].first, plan[i].second);
+        }
+        return true;
+    }
+    void renameMany() {
+        if (!isPlainFolder(m_currentPath)) return;
+        QStringList paths = selectedPaths();
+        if (paths.size() < 2) return;
+        bool ok = false;
+        QString pattern = askText(QString("Rename %1 Items").arg(paths.size()), "New name (# is the number, {name} the old name):", "{name} #", &ok);
+        if (!ok) return;
+        QString why;
+        auto plan = renamePlan(paths, pattern, &why);
+        if (plan.isEmpty()) { tell("Rename", why); return; }
+        if (!applyRenames(plan)) { tell("Rename", "They could not be renamed."); return; }
+        refresh(plan.first().second);
+        canUndo(QString("Rename %1 items").arg(plan.size()), [this, plan] {
+            QList<QPair<QString, QString>> back;
+            for (const auto& p : plan) {
+                if (fq::there(p.first) && p.first != p.second) { bool ours = false; for (const auto& q : plan) ours = ours || q.second == p.first; if (!ours) { tell("Undo", "An old name is taken again."); return; } }
+                back.append({p.second, p.first});
+            }
+            if (applyRenames(back)) refresh(back.first().second);
+        });
+    }
+
+    // what was copied, as links here: each a link to the original, under a name that is free
+    void pasteLinks() {
+        if (!isPlainFolder(m_currentPath)) return;
+        QStringList sources = m_clipPaths, made;
+        if (sources.isEmpty() && QApplication::clipboard()->mimeData() && QApplication::clipboard()->mimeData()->hasUrls())
+            for (const QUrl& u : QApplication::clipboard()->mimeData()->urls()) if (u.isLocalFile()) sources.append(u.toLocalFile());
+        for (const QString& src : sources) {
+            if (!fq::there(src)) continue;
+            QString link = uniqueSibling(m_currentPath, QFileInfo(src).fileName());
+            if (QFile::link(QFileInfo(src).absoluteFilePath(), link)) made.append(link);
+        }
+        if (made.isEmpty()) return;
+        refresh(made.last());
+        canUndo(QString("Link %1").arg(made.size() == 1 ? QFileInfo(made.first()).fileName() : QString("%1 items").arg(made.size())), [this, made] { trashForUndo(made); });
     }
 
     void copySelected(bool cut) {
@@ -1772,7 +2024,63 @@ private:
         job.sources = sources;
         job.dest = dest;
         job.extra = extra;
-        m_queue.add(job);
+        m_queue.add(job, m_hold);
+        pollQueue();
+    }
+
+    // a held job, said plainly: what, how much, where to
+    QString heldDetail(const fq::Job& j) const {
+        QString from = j.sources.isEmpty() ? QString() : QFileInfo(j.sources.first()).absolutePath();
+        QString what = j.sources.size() == 1 ? j.sources.first() : QString("%1 items from %2").arg(j.sources.size()).arg(from);
+        QString to = j.dest.isEmpty() ? QString() : "  →  " + j.dest;
+        return "Waiting for you  ·  " + what + to;
+    }
+
+    // ------------------------------------------------------------------------------------------ undo
+    // What a finished job can be taken back with. A copy, an unpacking or a packing: what it made goes to the Trash.
+    // A move: back where it was. The Trash: out of it again. A permanent delete cannot be taken back, so it is not here.
+    void recordUndo(const fq::Job& j) {
+        if (m_undoJobs.contains(j.id) || (j.moves.isEmpty() && j.results.isEmpty())) return;
+        QStringList from, to;
+        for (int i = 0; i + 1 < j.moves.size(); i += 2) { from.append(j.moves[i]); to.append(j.moves[i + 1]); }
+        auto job = [this](fq::Kind kind, const QStringList& sources, const QStringList& extra) {
+            return [this, kind, sources, extra] {
+                fq::Job u;
+                u.kind = kind;
+                u.sources = sources;
+                u.extra = extra;
+                m_undoJobs.insert(m_queue.add(u));                  // an undo runs at once, also in review mode, and has no undo of its own
+                pollQueue();
+            };
+        };
+        switch (j.kind) {
+            case fq::Kind::Copy: case fq::Kind::Extract: case fq::Kind::Compress: case fq::Kind::Restore:
+                if (!j.results.isEmpty()) m_undo.append({j.title(), job(fq::Kind::Trash, j.results, {})});
+                break;
+            case fq::Kind::Move: case fq::Kind::Trash:
+                if (!to.isEmpty()) m_undo.append({j.title(), job(fq::Kind::Restore, to, from)});
+                break;
+            case fq::Kind::Delete: break;
+        }
+        while (m_undo.size() > 30) m_undo.removeFirst();
+    }
+    void undoLast() {
+        if (m_undo.isEmpty()) { m_statusLabel->setText("Nothing to undo"); return; }
+        Undo u = m_undo.takeLast();
+        u.run();
+        m_statusLabel->setText("Undone: " + u.title);
+        pollQueue();
+    }
+    // something the window did itself (a rename, a new folder): how to take it back
+    void canUndo(const QString& title, std::function<void()> run) {
+        m_undo.append({title, std::move(run)});
+        m_undoBtn->setEnabled(true);
+    }
+    void trashForUndo(const QStringList& paths) {
+        fq::Job u;
+        u.kind = fq::Kind::Trash;
+        u.sources = paths;
+        m_undoJobs.insert(m_queue.add(u));
         pollQueue();
     }
 
@@ -1786,9 +2094,10 @@ private:
         collectThumbs();
         const QList<fq::Job> jobs = m_queue.snapshot();
         QSet<int> alive;
-        int waiting = 0, running = 0;
+        int waiting = 0, running = 0, held = 0;
         for (const fq::Job& j : jobs) {
             alive.insert(j.id);
+            if (j.finished() && !m_recorded.contains(j.id)) { m_recorded.insert(j.id); recordUndo(j); }
             if (!m_rows.contains(j.id)) {
                 QueueRow r;
                 r.box = new QWidget(m_queueRows);
@@ -1805,9 +2114,12 @@ private:
                 r.bar->setFixedWidth(px(180));
                 r.bar->setTextVisible(false);
                 r.cancel = new QPushButton("Cancel", r.box);
+                r.run = new QPushButton("Run", r.box);
                 lay->addLayout(text, 1);
                 lay->addWidget(r.bar);
+                lay->addWidget(r.run);
                 lay->addWidget(r.cancel);
+                connect(r.run, &QPushButton::clicked, this, [this, id = j.id] { m_queue.release(id); pollQueue(); });
                 connect(r.cancel, &QPushButton::clicked, this, [this, id = j.id] { m_queue.cancel(id); pollQueue(); });
                 m_queueRows->layout()->addWidget(r.box);
                 m_rows.insert(j.id, r);
@@ -1816,6 +2128,7 @@ private:
             r.title->setText(j.title());
             QString detail;
             switch (j.state) {
+                case fq::State::Held: held++; detail = heldDetail(j); break;
                 case fq::State::Pending: detail = "Waiting its turn"; waiting++; break;
                 case fq::State::Conflict: detail = "Waiting for your answer: " + QFileInfo(j.conflict).fileName() + " is already there"; running++; break;
                 case fq::State::Running:
@@ -1828,19 +2141,28 @@ private:
             }
             r.detail->setText(detail);
             if (j.finished()) { r.bar->setRange(0, 1); r.bar->setValue(j.state == fq::State::Done ? 1 : 0); }
-            else if (j.state == fq::State::Pending) { r.bar->setRange(0, 1); r.bar->setValue(0); }
+            else if (j.state == fq::State::Pending || j.state == fq::State::Held) { r.bar->setRange(0, 1); r.bar->setValue(0); }
             else if (j.total > 0) { r.bar->setRange(0, 1000); r.bar->setValue(int(std::min<qint64>(1000, j.done * 1000 / j.total))); }
             else if (j.items > 1) { r.bar->setRange(0, j.items); r.bar->setValue(std::min(j.itemsDone, j.items)); }
             else r.bar->setRange(0, 0);
             r.cancel->setVisible(!j.finished());
+            r.cancel->setText(j.state == fq::State::Held ? "Remove" : "Cancel");
+            r.run->setVisible(j.state == fq::State::Held);
+            r.bar->setVisible(j.state != fq::State::Held);
         }
         for (auto it = m_rows.begin(); it != m_rows.end();) {
             if (alive.contains(it.key())) { ++it; continue; }
             it.value().box->deleteLater();
             it = m_rows.erase(it);
         }
-        m_queueHead->setText(running + waiting ? QString("Queue  ·  %1 working, %2 waiting").arg(running).arg(waiting) : QString("Queue  ·  nothing left to do"));
-        m_queuePanel->setVisible(!jobs.isEmpty());
+        QString head = running + waiting ? QString("Queue  ·  %1 working, %2 waiting").arg(running).arg(waiting) : QString("Queue  ·  nothing left to do");
+        if (held) head = QString("Queue  ·  %1 waiting for you").arg(held) + (running + waiting ? QString(", %1 working").arg(running + waiting) : QString());
+        else if (m_hold && jobs.isEmpty()) head = "Review mode  ·  what you ask for will wait here until you run it";
+        m_queueHead->setText(head);
+        m_runAllBtn->setVisible(held > 0);
+        m_queuePanel->setVisible(!jobs.isEmpty() || m_hold);
+        m_undoBtn->setEnabled(!m_undo.isEmpty());
+        m_undoBtn->setToolTip(m_undo.isEmpty() ? QString("Nothing to undo") : "Undo: " + m_undo.last().title + " (Ctrl+Z)");
 
         int serial = m_queue.serial();
         if (serial != m_queueSerial) {                              // something ended: show what the folder holds now
@@ -2091,7 +2413,7 @@ private:
 
             if (one && sel.first().isDir) {                          // a folder of your own: in the sidebar, with its own icon
                 sep = true;
-                if (pins().contains(paths.first())) add("unpin", "Unpin from Places", [this, p = paths.first()] { setPinned(p, false); });
+                if (isPlace(paths.first())) add("unpin", "Unpin from Places", [this, p = paths.first()] { setPinned(p, false); });
                 else add("pin", "Pin to Places", [this, p = paths.first()] { setPinned(p, true); });
                 add("change-icon", "Change Icon…", [this, p = paths.first()] { chooseFolderIcon(p); });
             }
@@ -2105,6 +2427,7 @@ private:
             add("copy", "Copy\tCtrl+C", [this] { copySelected(false); });
             if (!inRecent) add("cut", "Cut\tCtrl+X", [this] { copySelected(true); });
             if (one && !inRecent) add("rename", "Rename…\tF2", [this] { renameSelected(); });
+            if (sel.size() > 1 && !inRecent) add("rename-many", QString("Rename %1 Items…\tF2").arg(sel.size()), [this] { renameMany(); });
             add("copy-path", "Copy Path", [paths] { QApplication::clipboard()->setText(paths.join('\n')); });
             if (!inRecent) add("trash", "Move to Trash\tDel", [this] { trashSelected(); });
             if (one) add("properties", "Properties\tAlt+Return", [this, p = paths.first()] { showProperties(p); });
@@ -2114,14 +2437,22 @@ private:
         }
 
         sep = !out.isEmpty();
+        if (!m_undo.isEmpty()) add("undo", "Undo: " + m_undo.last().title + "\tCtrl+Z", [this] { undoLast(); });
+        bool held = false;
+        for (const fq::Job& j : m_queue.snapshot()) held = held || j.state == fq::State::Held;
+        if (held) {
+            add("queue-run", "Run What Is Waiting", [this] { m_queue.release(); pollQueue(); });
+            add("queue-drop", "Drop What Is Waiting", [this] { for (const fq::Job& j : m_queue.snapshot()) if (j.state == fq::State::Held) m_queue.cancel(j.id); pollQueue(); });
+        }
         if (inRecent) return out;
         if (!inTrash) {
             add("paste", "Paste\tCtrl+V", [this] { pasteClipboard(); });
+            add("paste-link", "Paste as Links", [this] { pasteLinks(); });
             add("new-folder", "New Folder…\tCtrl+Shift+N", [this] { createFolder(); });
             add("new-file", "New File…", [this] { createFile(); });
             add("terminal", "Open Terminal Here", [this] { openTerminalHere(m_currentPath); });
             if (sel.isEmpty()) {
-                if (pins().contains(m_currentPath)) add("unpin-here", "Unpin This Folder", [this] { setPinned(m_currentPath, false); });
+                if (isPlace(m_currentPath)) add("unpin-here", "Unpin This Folder", [this] { setPinned(m_currentPath, false); });
                 else add("pin-here", "Pin This Folder to Places", [this] { setPinned(m_currentPath, true); });
                 add("properties", "Properties", [this] { showProperties(m_currentPath); });
             }
@@ -2225,7 +2556,9 @@ int main(int argc, char** argv) {
     bool dumpJson = false, moveHere = false;
     QString shot, action, dropOn;
     QStringList droppedFiles;
-    bool drop = false, icons = false, completing = false;
+    bool drop = false, icons = false, completing = false, hold = false, placing = false;
+    QString placePath, placeBefore;
+    QStringList copied, thenActions;
     QString view, complete, properties, iconName, iconDir;
     bool listActions = false;
     QStringList picked;
@@ -2243,6 +2576,10 @@ int main(int argc, char** argv) {
         }
         else if (args[i] == "--move") moveHere = true;
         else if (args[i] == "--icons") icons = true;
+        else if (args[i] == "--hold") hold = true;
+        else if (args[i] == "--place-before" && i + 2 < args.size()) { placePath = args[++i]; placeBefore = args[++i]; placing = true; }
+        else if (args[i] == "--copied" && i + 1 < args.size()) { while (i + 1 < args.size() && !args[i + 1].startsWith("--")) copied.append(args[++i]); }
+        else if (args[i] == "--then" && i + 1 < args.size()) thenActions.append(args[++i]);
         else if (args[i] == "--view" && i + 1 < args.size()) view = args[++i];
         else if (args[i] == "--complete" && i + 1 < args.size()) { complete = args[++i]; completing = true; }
         else if (args[i] == "--properties" && i + 1 < args.size()) properties = args[++i];
@@ -2267,6 +2604,9 @@ int main(int argc, char** argv) {
         if (isRavenUri(target)) win.open(target);                  // a computer is only known once RAVEN has answered
     }
     if (icons) win.showIcons();
+    if (hold) win.setHold(true);
+    if (placing) win.placeBeforeForTest(placePath, placeBefore);
+    if (!copied.isEmpty()) win.setCopied(copied);
     if (!view.isEmpty()) win.showView(view);
     if (completing || !properties.isEmpty()) {                    // what the path field would offer; what Properties would say
         QJsonDocument doc = completing ? QJsonDocument(win.completionsJson(complete)) : QJsonDocument(win.propertiesJson(properties));
@@ -2279,12 +2619,18 @@ int main(int argc, char** argv) {
     if (drop) win.dropOn(dropOn, droppedFiles, moveHere);
     if (!takeIn.isEmpty()) win.takeIn(takeIn, moveHere);
     if (listActions || !action.isEmpty()) {                       // what the right click would offer, or one of them done
+        win.settle();                                               // what was dropped or handed over first has ended by now
         win.selectPaths(picked);
         QJsonObject out;
         if (listActions) out.insert("actions", win.listActions());
         else {
             out.insert("ran", win.runAction(action));
             win.settle();
+            for (const QString& next : thenActions) {              // --then ID: more of them, one after another, in the same window
+                win.selectPaths(picked);
+                out.insert("ran:" + next, win.runAction(next));
+                win.settle();
+            }
             out.insert("state", win.dumpState());
         }
         QByteArray text = QJsonDocument(out).toJson(QJsonDocument::Compact);

@@ -343,3 +343,183 @@ class Things(Base):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ReviewMode(Base):
+    """The explicit queue: with review mode on, what is asked for waits, untouched, until it is run."""
+
+    def test_held_jobs_touch_nothing_until_they_are_run(self):
+        other = self.tmp / "other"
+        other.mkdir()
+        (other / "a.txt").write_text("a")
+        (self.here / "gone.txt").write_text("g")
+        state = self.dump(self.here, "--hold", "--drop-on", "", other / "a.txt")
+        (job,) = state["queue"]
+        self.assertEqual((job["kind"], job["state"], state["hold"]), ("copy", "held", True))
+        self.assertFalse((self.here / "a.txt").exists())
+        self.assertEqual(state["queuePanel"]["head"], "Queue  ·  1 waiting for you")
+        # trash is held too, and nothing is in the Trash
+        out = self.run_files(self.here, "--hold", "--action", "trash", self.here / "gone.txt")
+        self.assertEqual(out["state"]["queue"][0]["state"], "held")
+        self.assertTrue((self.here / "gone.txt").exists())
+        # run what waits: both go, in the order they were asked for
+        out = self.run_files(self.here, "--hold", "--drop-on", "", other / "a.txt", "--action", "trash", self.here / "gone.txt", "--then", "queue-run")
+        self.assertEqual([(j["kind"], j["state"]) for j in out["state"]["queue"]], [("copy", "done"), ("trash", "done")])
+        self.assertTrue((self.here / "a.txt").exists() and not (self.here / "gone.txt").exists())
+
+    def test_what_waits_can_be_dropped_and_the_menu_says_so(self):
+        other = self.tmp / "other"
+        other.mkdir()
+        (other / "a.txt").write_text("a")
+        acts = [a["id"] for a in self.run_files(self.here, "--hold", "--drop-on", "", other / "a.txt", "--list-actions")["actions"]]
+        self.assertTrue({"queue-run", "queue-drop"} <= set(acts))
+        self.assertFalse({"queue-run", "queue-drop"} & set(self.offered()))
+        out = self.run_files(self.here, "--hold", "--drop-on", "", other / "a.txt", "--action", "queue-drop")
+        self.assertEqual(out["state"]["queue"][0]["state"], "cancelled")
+        self.assertFalse((self.here / "a.txt").exists())
+
+    def test_the_mode_is_remembered_and_off_to_begin_with(self):
+        self.assertFalse(self.dump(self.here)["hold"])
+        self.prefs.parent.mkdir(parents=True)
+        self.prefs.write_text(json.dumps({"hold": True}))
+        state = self.dump(self.here)
+        self.assertTrue(state["hold"])
+        self.assertTrue(state["queuePanel"]["shown"])               # the panel is there, saying what the mode does
+        self.assertIn("Review mode", state["queuePanel"]["head"])
+
+
+class Undo(Base):
+    def test_a_copy_is_undone_into_the_trash_and_a_move_goes_back(self):
+        other = self.tmp / "other"
+        other.mkdir()
+        (other / "a.txt").write_text("a")
+        out = self.run_files(self.here, "--drop-on", "", other / "a.txt", "--action", "undo")
+        self.assertTrue(out["ran"])
+        self.assertFalse((self.here / "a.txt").exists())
+        self.assertEqual(((other / "a.txt").read_text(), (self.tmp / "data/Trash/files/a.txt").read_text()), ("a", "a"))   # the copy, recoverable
+        self.assertEqual(out["state"]["undo"], "")                  # an undo has no undo of its own
+        out = self.run_files(self.here, "--drop-on", "", other / "a.txt", "--move", "--action", "undo")
+        self.assertEqual(((other / "a.txt").read_text(), (self.here / "a.txt").exists()), ("a", False))
+
+    def test_the_trash_is_undone_out_of_the_trash(self):
+        (self.here / "doc.txt").write_text("doc")
+        out = self.run_files(self.here, "--action", "trash", self.here / "doc.txt", "--then", "undo")
+        self.assertEqual((self.here / "doc.txt").read_text(), "doc")
+        self.assertEqual(list((self.tmp / "data/Trash/files").iterdir()) + list((self.tmp / "data/Trash/info").iterdir()), [])
+
+    def test_a_move_back_never_lands_on_a_file_that_took_its_place(self):
+        other = self.tmp / "other"
+        other.mkdir()
+        (other / "a.txt").write_text("moved")
+        env_json = self.run_files(self.here, "--drop-on", "", other / "a.txt", "--move", "--dump-json")
+        self.assertEqual(env_json["undo"], "Move a.txt to here")
+        # (a second window has no memory of it: undo lives with the window that did the thing)
+        self.assertEqual(self.dump(self.here)["undo"], "")
+
+    def test_new_folder_rename_and_links_can_be_undone(self):
+        (self.here / "a.txt").write_text("a")
+        out = self.run_files(self.here, "--action", "new-folder", "--then", "undo", REVISH_FILES_ANSWER="made")
+        self.assertFalse((self.here / "made").exists())
+        out = self.run_files(self.here, "--action", "rename", self.here / "a.txt", "--then", "undo", REVISH_FILES_ANSWER="b.txt")
+        self.assertEqual(sorted(p.name for p in self.here.iterdir()), ["a.txt"])
+        out = self.run_files(self.here, "--copied", self.here / "a.txt", "--action", "paste-link")
+        link = self.here / "a (2).txt"
+        self.assertEqual((link.is_symlink(), os.readlink(link), out["state"]["undo"]), (True, str(self.here / "a.txt"), "Link a (2).txt"))
+
+    def test_nothing_to_undo_says_so_and_a_permanent_delete_is_not_offered_back(self):
+        self.assertNotIn("undo", self.offered())
+        state = self.dump(self.here)
+        self.assertEqual(state["undo"], "")
+
+
+class PlacesOrder(Base):
+    def labels(self, state):
+        out = []
+        for p in state["places"]:
+            if p["label"] == "Devices":
+                break
+            out.append(p["label"])
+        return out[1:]
+
+    def test_places_keep_your_order(self):
+        for name in ("Documents", "Music", "work"):
+            (self.tmp / name).mkdir()
+        self.assertEqual(self.labels(self.dump(self.here)), ["Home", "Recent", "Documents", "Music", "Trash"])
+        state = self.dump(self.here, "--place-before", self.tmp / "Music", self.tmp)          # Music to the top
+        self.assertEqual(self.labels(state), ["Music", "Home", "Recent", "Documents", "Trash"])
+        state = self.dump(self.here, "--place-before", self.tmp, "")                          # Home to the end
+        self.assertEqual(self.labels(state), ["Music", "Recent", "Documents", "Trash", "Home"])
+        state = self.dump(self.here, "--place-before", self.tmp / "work", "recent:///")       # a new one, at a place of your choosing
+        self.assertEqual(self.labels(state), ["Music", "work", "Recent", "Documents", "Trash", "Home"])
+        self.assertEqual(self.labels(self.dump(self.here)), ["Music", "work", "Recent", "Documents", "Trash", "Home"])   # the next window too
+
+    def test_a_folder_dropped_between_two_places_is_pinned_there(self):
+        for name in ("Documents", "proj"):
+            (self.tmp / name).mkdir()
+        (self.here / "f.txt").write_text("f")
+        state = self.dump(self.here, "--drop-on", f"pin-before:{self.tmp}/Documents", self.tmp / "proj", self.here / "f.txt")
+        self.assertEqual(self.labels(state), ["Home", "Recent", "proj", "Documents", "Trash"])
+        self.assertEqual(state["queue"], [])
+        state = self.do("unpin", self.tmp / "proj", where=self.tmp)
+        self.assertEqual(self.labels(state), ["Home", "Recent", "Documents", "Trash"])
+
+    def test_a_usual_place_can_be_taken_out_and_pins_of_before_are_kept(self):
+        (self.tmp / "old-pin").mkdir()
+        self.prefs.parent.mkdir(parents=True)
+        self.prefs.write_text(json.dumps({"pins": [str(self.tmp / "old-pin")]}))   # written by an earlier version
+        self.assertEqual(self.labels(self.dump(self.here)), ["Home", "Recent", "Trash", "old-pin"])
+        state = self.do("unpin-here", where=self.tmp)               # Home itself
+        self.assertEqual(self.labels(state), ["Recent", "Trash", "old-pin"])
+
+
+class Sorting(Base):
+    def names(self, *args):
+        return [e["name"] for e in self.dump(self.here, *args)["entries"]]
+
+    def test_the_order_is_yours_in_every_view(self):
+        (self.here / "zeta").mkdir()
+        for name, size, age in (("b.txt", 300, 30), ("A.md", 10, 10), ("c.png", 2000, 20)):
+            f = self.here / name
+            f.write_bytes(b"x" * size)
+            os.utime(f, (time.time() - age * 1000, time.time() - age * 1000))
+        self.assertEqual(self.names(), ["zeta", "A.md", "b.txt", "c.png"])            # by name, any case, folders first
+        self.prefs.parent.mkdir(parents=True)
+        for prefs, want in (({"sort": "size"}, ["zeta", "A.md", "b.txt", "c.png"]), ({"sort": "size", "sortDown": True}, ["zeta", "c.png", "b.txt", "A.md"]),
+                            ({"sort": "date"}, ["zeta", "b.txt", "c.png", "A.md"]), ({"sort": "name", "sortDown": True}, ["zeta", "c.png", "b.txt", "A.md"]),
+                            ({"sort": "name", "foldersFirst": False}, ["A.md", "b.txt", "c.png", "zeta"]), ({"sort": "nonsense"}, ["zeta", "A.md", "b.txt", "c.png"])):
+            self.prefs.write_text(json.dumps(prefs))
+            for view in ("list", "icons", "compact"):
+                self.assertEqual(self.names("--view", view), want, (prefs, view))
+
+
+class RenameMany(Base):
+    def test_one_pattern_for_several(self):
+        for name in ("IMG_1.jpg", "IMG_2.jpg", "notes.txt"):
+            (self.here / name).write_text(name)
+        paths = [self.here / n for n in ("IMG_1.jpg", "IMG_2.jpg", "notes.txt")]
+        self.assertIn("rename-many", self.offered(*paths))
+        self.assertNotIn("rename", self.offered(*paths))
+        self.do("rename-many", *paths, REVISH_FILES_ANSWER="trip ##")
+        self.assertEqual(sorted(p.name for p in self.here.iterdir()), ["trip 01.jpg", "trip 02.jpg", "trip 03.txt"])   # endings kept
+        self.assertEqual((self.here / "trip 03.txt").read_text(), "notes.txt")
+
+    def test_nothing_is_renamed_unless_every_name_is_free(self):
+        for name in ("a.txt", "b.txt", "taken 1.txt"):
+            (self.here / name).write_text(name)
+        before = {p.name: p.read_text() for p in self.here.iterdir()}
+        state = self.do("rename-many", self.here / "a.txt", self.here / "b.txt", REVISH_FILES_ANSWER="taken #")
+        self.assertIn("taken", state["status"])
+        self.assertEqual({p.name: p.read_text() for p in self.here.iterdir()}, before)
+        for bad in ("x/y #", "   "):
+            self.do("rename-many", self.here / "a.txt", self.here / "b.txt", REVISH_FILES_ANSWER=bad)
+            self.assertEqual({p.name: p.read_text() for p in self.here.iterdir()}, before, bad)
+
+    def test_names_can_be_swapped_and_the_rename_undone(self):
+        (self.here / "x 1.txt").write_text("was x1")
+        (self.here / "x 2.txt").write_text("was x2")
+        # {name} keeps each old name: a prefix for all
+        self.do("rename-many", self.here / "x 1.txt", self.here / "x 2.txt", REVISH_FILES_ANSWER="old {name}")
+        self.assertEqual(sorted(p.name for p in self.here.iterdir()), ["old x 1.txt", "old x 2.txt"])
+        out = self.run_files(self.here, "--action", "rename-many", self.here / "old x 1.txt", self.here / "old x 2.txt", "--then", "undo",
+                             REVISH_FILES_ANSWER="y #")
+        self.assertEqual({p.name: p.read_text() for p in self.here.iterdir()}, {"old x 1.txt": "was x1", "old x 2.txt": "was x2"})
