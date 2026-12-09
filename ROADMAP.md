@@ -483,6 +483,13 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     with the app’s initials. Verify named icons, absolute paths and missing icons before and after a theme switch
     in TUNER, including mono mode, so a failed lookup never leaves an empty slot or the previous app’s icon.
 
+    2026-12-09 (the user: the icon set installed and the fallbacks, at the least). Checked in a private session: a
+    missing name, a missing path, a file that is no picture and an entry with no icon all get the tile with the
+    application's initials, in the theme style and the mono one. Fixed: under a monochrome icon theme the icons it
+    lacks (B.LAIR_QT, HOARD: a full plate with the picture inside) were tinted whole into blocks of ink; they get
+    their plate masks now, as in the mono style, also when the entry names its icon by a whole path. With no theme
+    chosen, one that is named but not installed is passed over, and without a full colour set the two sets the
+    installer brings (assets/icon-themes) are used and known to be monochrome. `tests/test_icon_default.py`.
 42. ~~**Polish Nemo typography.**~~ Closed 2026-12-09: only our own file manager is maintained. Review the font family, size and weight in the sidebar, path bar, file list and
     icon captions together. Check long filenames and Polish characters at normal and fractional display scales.
 43. ~~**Improve Dolphin's appearance.**~~ Closed 2026-12-09: only our own file manager is maintained. Carry the active ReviSH palette and icons through the toolbar, sidebar and
@@ -613,6 +620,8 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     takes the focus (`Windows.whereYouAre()`). `tests/check_tasks.qml.py` (offscreen), `tests/tasks_switch.py`
     (private Hyprland and Wayfire: a digit on a window of another workspace goes there and focuses that window,
     two windows of one application included). labwc: as before, what the shell has seen.
+    Then, the user: smaller and always in the middle. It is a layer of the shell's own now (`WindowPanel.qml`
+    around `WindowList.qml`), so every compositor shows it in the centre whatever its placement policy.
 64. **Verify overview support on Hyprland.** Check window overview and workspace overview separately on the
     supported Hyprland version. Test a stock session first, then any compatible overview plugin. Record the
     version, dependencies and working invocation for each view. Exercise Meta+W and Meta+G in a real session

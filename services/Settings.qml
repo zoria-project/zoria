@@ -721,7 +721,13 @@ Singleton {
         if (Config.shellIconTheme !== "") {
             shellMono.command = [Quickshell.shellPath("bin/revish-helper"), "mono-theme", Config.shellIconTheme]
             shellMono.running = true
-        } else if (kde.iconMonochrome !== undefined) Config.iconThemeMonochrome = kde.iconMonochrome === "true"
+        } else if (kde.iconMonochrome === "true") Config.iconThemeMonochrome = true
+        else {
+            // none chosen here or in the session: the helper says what the theme it falls back on is (it may be one
+            // of the monochrome sets ReviSH installs, which must be drawn in the surface's ink)
+            shellMono.command = [Quickshell.shellPath("bin/revish-helper"), "mono-theme", ""]
+            shellMono.running = true
+        }
     }
     property var fontFamilies: ["Iosevka Nerd Font", "monospace"]
     function id(item) { return item.target + "." + item.key }
