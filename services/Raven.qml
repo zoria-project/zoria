@@ -49,6 +49,9 @@ Singleton {
         Panels.setOpen("raven", true)
         if (!Config.ravenOn) lastError = "RAVEN is switched off: switch it on to see the other computers"
     }
+    // one more file for the next sendTo, without opening the panel (INDEX and scripts: several files, one sending;
+    // one call a file, since qs ipc splits an argument at commas)
+    function add(path) { const p = String(path || ""); if (p !== "" && pending.indexOf(p) < 0) pending = pending.concat([p]) }
     function sendTo(peerId) {
         if (pending.length === 0) return
         command({ cmd: "send", to: peerId, paths: pending })

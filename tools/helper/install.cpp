@@ -397,7 +397,7 @@ static void writeText(const std::string& path, const std::string& text) {
 }
 
 namespace appentries {
-static const char* ENTRIES[] = {"dragnet.desktop", "gloam.desktop", "revish-grinder.desktop"};
+static const char* ENTRIES[] = {"dragnet.desktop", "gloam.desktop", "revish-grinder.desktop", "revish-files.desktop"};
 static const char* ICONS[] = {"revish-dragnet.svg", "revish-gloam.svg", "revish-grinder.svg", "revish-files.svg"};
 
 // NOX in Nemo's right-click menu (PRESETS D40): send to it, summarise with it, rename by content; and NOX's icon, which

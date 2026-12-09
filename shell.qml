@@ -456,6 +456,7 @@ ShellRoot {
     IpcHandler {
         target: "raven"
         function offer(path: string): void { Raven.offer([path]) }             // "Send with RAVEN…": the panel asks to whom
+        function add(path: string): void { Raven.add(path) }                   // several files: add each, then sendTo once; no panel
         function sendTo(peer: string): void { const p = Raven.peers.find(x => x.id === peer || x.name === peer); if (p) Raven.sendTo(p.id) }
         function accept(id: string): void { Raven.accept(id) }
         function refuse(id: string): void { Raven.refuse(id) }
