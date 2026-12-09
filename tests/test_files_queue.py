@@ -229,6 +229,21 @@ class Window(unittest.TestCase):
             state = json.loads(r.stdout)
             self.assertEqual([(e["name"], e["isDir"]) for e in state["entries"]], [("folder", True), ("Zebra", True), ("apple.txt", False), ("file.txt", False)])           # folders first
             self.assertEqual(state["queue"], [])
+            self.assertEqual((state["queuePanel"]["shown"], state["queuePanel"]["rows"]), (False, 0))
+            # files handed to the window become jobs in its panel; with no one to answer, the taken name is skipped
+            other = Path(tmp, "other")
+            other.mkdir()
+            (other / "new.txt").write_text("new")
+            (other / "file.txt").write_text("theirs")
+            r = subprocess.run([str(FILES), str(here), "--copy-here", str(other / "new.txt"), str(other / "file.txt"), "--dump-json"],
+                               env=env, capture_output=True, text=True, timeout=30)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            state = json.loads(r.stdout)
+            (job,) = state["queue"]
+            self.assertEqual((job["state"], job["skipped"], job["results"]), ("done", ["file.txt"], [str(here / "new.txt")]))
+            self.assertEqual((here / "file.txt").read_text(), "f")
+            self.assertEqual(state["queuePanel"], {"shown": True, "rows": 1, "head": "Queue  ·  nothing left to do"})
+            self.assertIn("new.txt", [e["name"] for e in state["entries"]])       # the list shows what the job made
 
     def test_it_has_no_name_yet_and_every_operation_is_queued(self):
         source = (ROOT / "tools/apps/files.cpp").read_text()

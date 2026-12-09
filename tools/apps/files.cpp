@@ -4,7 +4,7 @@
 // goes through the action queue (files_queue.hpp): shown with its progress at the bottom of the window, cancellable,
 // and never writing over anything without being told.
 //
-//   revish-files [FOLDER | trash:///] [--select FILE] [--dump-json]
+//   revish-files [FOLDER | trash:///] [--select FILE] [--copy-here FILE... | --move-here FILE...] [--dump-json]
 //   revish-files --run-ops FILE.json      the queue without a window: {"ops": [{"kind": "copy", "sources": [...],
 //                                         "dest": "...", "policy": "skip|keep-both|replace", ...}]}; prints the jobs
 #include "apptheme.hpp"
@@ -182,8 +182,18 @@ public:
             {"path", m_currentPath},
             {"count", arr.size()},
             {"entries", arr},
-            {"queue", queueJson()}
+            {"queue", queueJson()},
+            {"queuePanel", QJsonObject{{"shown", !m_queuePanel->isHidden()}, {"rows", int(m_rows.size())}, {"head", m_queueHead->text()}}}
         };
+    }
+
+    // files handed over on the command line (--copy-here, --move-here): jobs into the folder shown
+    void takeIn(const QStringList& sources, bool move) { enqueue(move ? fq::Kind::Move : fq::Kind::Copy, sources, m_currentPath); }
+    // --dump-json: there is no one to answer, so a job that asks skips; returns once the queue has nothing left
+    void settle() {
+        m_unattended = true;
+        while (!m_queue.idle()) { QThread::msleep(10); pollQueue(); QCoreApplication::processEvents(); }
+        pollQueue();
     }
 
 protected:
@@ -257,7 +267,7 @@ private:
     QMap<int, QueueRow> m_rows;
     QTimer* m_queueTimer = nullptr;
     int m_queueSerial = 0;
-    bool m_asking = false;
+    bool m_asking = false, m_unattended = false;
 
     double scaleFactor() const {
         return std::clamp(m_theme.uiScale > 0 ? m_theme.uiScale : 100, 75, 200) / 100.0;
@@ -947,7 +957,10 @@ private:
         }
         if (!m_asking)
             for (const fq::Job& j : jobs)
-                if (j.state == fq::State::Conflict) { askConflict(j); break; }
+                if (j.state == fq::State::Conflict) {
+                    if (m_unattended) m_queue.resolve(j.id, fq::Policy::Skip, true); else askConflict(j);
+                    break;
+                }
     }
 
     // the place is taken: nothing is replaced unless the user says so
@@ -1212,19 +1225,26 @@ int main(int argc, char** argv) {
 
     QString target;
     QString selectPath;
-    bool dumpJson = false;
+    bool dumpJson = false, moveHere = false;
+    QStringList takeIn;
     const QStringList args = app.arguments().mid(1);
     for (int i = 0; i < args.size(); ++i) {
         if (args[i] == "--select" && i + 1 < args.size()) selectPath = args[++i];
         else if (args[i] == "--open" && i + 1 < args.size()) target = args[++i];
         else if (args[i] == "--dump-json") dumpJson = true;
+        else if ((args[i] == "--copy-here" || args[i] == "--move-here") && i + 1 < args.size()) {
+            moveHere = args[i] == "--move-here";
+            while (i + 1 < args.size() && !args[i + 1].startsWith("--")) takeIn.append(args[++i]);
+        }
         else if (!args[i].startsWith('-')) target = args[i];
     }
     if (target.startsWith("file://")) target = QUrl(target).toLocalFile();
     if (selectPath.startsWith("file://")) selectPath = QUrl(selectPath).toLocalFile();
 
     FileManagerWindow win(target, selectPath);
+    if (!takeIn.isEmpty()) win.takeIn(takeIn, moveHere);
     if (dumpJson) {
+        win.settle();
         QByteArray out = QJsonDocument(win.dumpState()).toJson(QJsonDocument::Compact);
         fwrite(out.constData(), 1, size_t(out.size()), stdout);
         fputc('\n', stdout);

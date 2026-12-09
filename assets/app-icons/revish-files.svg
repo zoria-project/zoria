@@ -31,7 +31,7 @@
     <path d="M73 106 H120" fill="none" stroke="#e5a50a" stroke-width="3"/>
   </g>
   <!-- a paw over its edge -->
-  <g stroke="#241f31" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round">
+  <g transform="translate(-3 7)" stroke="#241f31" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round">
     <path d="M56 104 Q56 95 65 95 Q74 95 74 104 Q74 110 65 110 Q56 110 56 104 Z" fill="#f6f5f4"/>
     <path d="M62 109 V104 M68 109 V104" fill="none" stroke-width="2.5"/>
   </g>
