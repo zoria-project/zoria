@@ -24,10 +24,24 @@ class Keeping(unittest.TestCase):
         self.assertIn("Config.journalApps && !idleMon.isIdle", sample)
         self.assertIn('return own(app) ? "" : app', j)                              # the shell itself is not counted
         self.assertIn('app === "org.quickshell"', j)              # idle time is not counted
-        self.assertIn("Config.journalMusic && Media.playing", sample)
+        self.assertIn("if (Config.journalMusic) {", sample)
+        self.assertIn("for (const m of Media.musicNow)", sample)                   # every music player, not only the one shown
         for not_kept in ("Screenshot", "Alerts", "Notifs", "Clipboard"):            # the user left these out
             self.assertNotIn(not_kept, j)
         self.assertIn("timeout: 300", j)
+
+    def test_music_is_any_music_player_and_never_a_browser_or_a_video_player(self):
+        import re
+        m = read("services/Media.qml")
+        pattern = re.compile(m.split("readonly property var notMusic: /")[1].split("/\n")[0])
+        for music in ("spotify Spotify org.mpris.MediaPlayer2.spotify", "gloam GLOAM org.mpris.MediaPlayer2.gloam",
+                      "org.gnome.Rhythmbox3 Rhythmbox org.mpris.MediaPlayer2.rhythmbox", "audacious", "strawberry", "elisa", "mpd"):
+            self.assertIsNone(pattern.search(music.lower()), music)
+        for other in ("firefox Firefox org.mpris.MediaPlayer2.firefox.instance_1_124", "chromium", "google-chrome", "brave-browser",
+                      "mpv mpv org.mpris.MediaPlayer2.mpv", "vlc VLC media player", "io.github.celluloid_player.Celluloid", "haruna",
+                      "plasma-browser-integration", "dragnet"):
+            self.assertIsNotNone(pattern.search(other.lower()), other)
+        self.assertIn("if (!p.isPlaying || !isMusic(p)) continue", m)
 
     def test_where_it_is_kept(self):
         j = read("services/Journal.qml")

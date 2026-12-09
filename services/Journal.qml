@@ -63,18 +63,20 @@ Singleton {
     }
     // Music plays: extend the current play while the same song continues uninterrupted, or open a distinct chronological
     // entry on a new song OR a replay of the same song (`gen` increments on track change, rewind-to-start, or Repeat-One).
-    function touchMusic(list, labelText, artistName, trackName, s, gen) {
+    function touchMusic(list, labelText, artistName, trackName, s, gen, solo) {
         const l = list.slice()
-        const last = l.length ? l[l.length - 1] : null
         const sameGen = gen === lastMusicGen || lastMusicGen < 0
-        if (last && last.e >= s - gap) {
-            if (last.t === labelText && sameGen) {
-                lastMusicGen = gen
-                l[l.length - 1] = Object.assign({}, last, { e: Math.max(last.s, s), artist: artistName || last.artist || "", track: trackName || last.track || "" })
-                return l
-            }
-            l[l.length - 1] = Object.assign({}, last, { e: Math.max(last.s, s) })
+        // the play that goes on: the latest entry of this song (two players at once take turns being the last one)
+        for (let i = l.length - 1; i >= Math.max(0, l.length - 4); i--) {
+            const m = l[i]
+            if (m.t !== labelText || m.e < s - gap) continue
+            if (!sameGen && i === l.length - 1) break                  // the same song started again: a play of its own
+            lastMusicGen = gen
+            l[i] = Object.assign({}, m, { e: Math.max(m.s, s), artist: artistName || m.artist || "", track: trackName || m.track || "" })
+            return l
         }
+        const last = l.length ? l[l.length - 1] : null
+        if (solo && last && last.e >= s - gap) l[l.length - 1] = Object.assign({}, last, { e: Math.max(last.s, s) })
         lastMusicGen = gen
         l.push({ t: labelText, artist: artistName || "", track: trackName || "", s: s, e: s })
         return l
@@ -89,7 +91,14 @@ Singleton {
         let changed = false
         const app = activeApp()
         if (Config.journalApps && !idleMon.isIdle && app !== "") { r.apps = touch(r.apps || [], "a", app, s); changed = true }
-        if (Config.journalMusic && Media.playing && Media.label !== "") { r.music = touchMusic(r.music || [], Media.label, Media.artist, Media.track, s, Media.playGeneration); changed = true }
+        if (Config.journalMusic) {
+            // every music player that plays (not only the one the panel shows; never a browser or a video player)
+            const shown = Media.active ? String(Media.active.dbusName || "") : ""
+            for (const m of Media.musicNow) {
+                r.music = touchMusic(r.music || [], m.label, m.artist, m.track, s, m.who === shown ? Media.playGeneration : lastMusicGen, Media.musicNow.length === 1)
+                changed = true
+            }
+        }
         if (changed) { record = r; dirty = true }
     }
     // notes saved today (SCRIBE): the latest time of each
@@ -125,7 +134,7 @@ Singleton {
     Timer { interval: root.sampleMs; running: Config.journal && root.recorder; repeat: true; triggeredOnStart: true; onTriggered: root.sample() }
     Timer { interval: 60000; running: Config.journal && root.recorder; repeat: true; onTriggered: root.save() }
     Connections { target: Windows; function onActiveIdChanged() { root.sample() } }
-    Connections { target: Media; function onLabelChanged() { root.sample() } function onPlayingChanged() { root.sample() } function onPlayGenerationChanged() { root.sample() } }
+    Connections { target: Media; function onLabelChanged() { root.sample() } function onPlayingChanged() { root.sample() } function onPlayGenerationChanged() { root.sample() } function onMusicNowChanged() { root.sample() } }
     Connections { target: Notes; function onFilesChanged() { root.noteNotes() } }
     Component.onDestruction: save()
 

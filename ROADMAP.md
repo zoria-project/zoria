@@ -23,6 +23,25 @@ own title bar over the shell's floating panels; a preset switch showed Quickshel
 sessions read your notes and could create `~/Music/grinder` (they have folders of their own now).
 Design decisions and open questions referred to as D14, Q6 and so on are in `PRESETS.md`.
 
+## The user's decisions, 2026-12-09
+
+- **labwc is experimental.** ReviSH supports Hyprland and Wayfire. labwc stays and the installer offers it, marked
+  EXPERIMENTAL; nothing new has to work there and items 6 and 9 below are closed. The user also asked for "a
+  separate labwc version": what that is (a branch, a package of its own) is still to be settled with them. The tests
+  keep using a private labwc where it is only the cheapest place to run a shell.
+- **One file manager, our own** (item 40). Nemo and Dolphin are no longer polished (42 and 43 closed). It gets the
+  ecosystem inside it (RAVEN, LOCKET, NOX, quick look), Ark, and a queue of file operations. It is not to be called
+  FOLIO: a new name is to be offered as choices. RAVEN's drive over the LAN (27) waits for it.
+- **zaiacfs stays a thing of its own** (49), beside NOX's desktop.md; its named namespaces are struck. Not
+  supported on labwc (no stable window identifiers there).
+- **Print is the screenshot key** (38): Print a region to the clipboard, Meta+Print the whole screen, Ctrl+Meta+Print
+  text from a region. Bound by default on every compositor already (`assets/keys.json`).
+- **STRATA's "what played"** (47) counts every music player, not only the one the panel shows, and never a browser
+  or a video player (`Media.musicNow`, `tests/test_strata.py`).
+- **The mouse against KDE** (23) and what waits for a real session (1 to 6): fine as they are, the user says.
+- **The return to SDDM after logging out** (39) and **power use** (36): the user checks these himself.
+- **No one else's product names** anywhere, comments and commit messages included.
+
 ## Soon: prove what is built
 
 These exist in the code but have not been confirmed on a real session.
@@ -66,7 +85,7 @@ These exist in the code but have not been confirmed on a real session.
    Seen firing on a real `pacman -S hyprland` in a container (2026-12-03, `tests/pacman_hook_container.sh`): plugins
    built for another commit were rebuilt as the user. The package does not need the hook (its sessions rebuild).
    Left: running that root command here.
-6. **labwc: what needs a person at the machine.** Unlocking the lock screen with a real password (hyprlock and PAM),
+6. ~~**labwc: what needs a person at the machine.**~~ Closed 2026-12-09 (labwc is experimental). Unlocking the lock screen with a real password (hyprlock and PAM),
    suspend and resume, and a real monitor being plugged in and out, with the confirm-or-revert prompt that follows.
    labwc is proven in a private headless session by `tests/labwc-smoke.py` (workspaces, windows, presets, output
    changes, clipboard, notifications, real key injection); none of these three can be proven without a screen, a
@@ -108,7 +127,7 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
 23. **P1, basic ergonomics.**
     - [x] Mouse settings: sensitivity, acceleration, scrolling. Settings → Keyboard and mouse: pointer speed,
       acceleration (flat unless chosen), scrolling speed, natural scrolling; on Hyprland, Wayfire and labwc.
-    - [ ] The mouse feels different from KDE at the same DPI: compare what KDE sets and match it. Found so far: KDE
+    - [x] (2026-12-09, the user: it is fine as it is.) The mouse feels different from KDE at the same DPI: compare what KDE sets and match it. Found so far: KDE
       has pointer acceleration on for the Rival 5 (speed 0) and off for the Rival 3; a ReviSH session is flat for
       every mouse. The user does not want acceleration added, so nothing was changed; the scrolling speed is the
       other candidate (KDE: 5 on its own scale).
@@ -189,7 +208,7 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
    Hyprland). Popups of the bar, checked 2026-12-03 (`tests/popup_blur.py`): Wayfire makes them unmanaged views without
    an app id, and its blur reaches none of them under any rule, so their glass rim is drawn solid there; their bodies
    were opaque already.
-9. **labwc parity.** labwc gets the frame, keys, lock screen, the fish, zsh and bash prompts and Zed (the prompts are
+9. ~~**labwc parity.**~~ Closed 2026-12-09 (labwc is experimental). labwc gets the frame, keys, lock screen, the fish, zsh and bash prompts and Zed (the prompts are
    unit-tested), and each new feature still has to be checked there separately.
 10. **Other terminals and shells.** alacritty, foot and kitty are coloured (foot is checked with `foot --check-config`;
     kitty is not installed here, so its file is checked as text only). fish, zsh and bash have prompts. bash's comes in
@@ -459,9 +478,9 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     with the app’s initials. Verify named icons, absolute paths and missing icons before and after a theme switch
     in TUNER, including mono mode, so a failed lookup never leaves an empty slot or the previous app’s icon.
 
-42. **Polish Nemo typography.** Review the font family, size and weight in the sidebar, path bar, file list and
+42. ~~**Polish Nemo typography.**~~ Closed 2026-12-09: only our own file manager is maintained. Review the font family, size and weight in the sidebar, path bar, file list and
     icon captions together. Check long filenames and Polish characters at normal and fractional display scales.
-43. **Improve Dolphin's appearance.** Carry the active ReviSH palette and icons through the toolbar, sidebar and
+43. ~~**Improve Dolphin's appearance.**~~ Closed 2026-12-09: only our own file manager is maintained. Carry the active ReviSH palette and icons through the toolbar, sidebar and
     file view. Check selected, hovered and inactive items against both light and dark preset backgrounds.
 44. **Choose and crop an account picture.** Clicking the account photo opens the file manager with image previews.
     Select an image, adjust the square crop and preview the result before applying it. Save the cropped avatar

@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <!-- Copyright (c) 2026 Re-V0, MPL-2.0. ReviSH's file manager: a cat with a folder, a sheet sticking out of it. -->
+  <rect width="128" height="128" fill="#000000"/>
+  <g transform="translate(64 66) scale(0.94) translate(-64 -66)">
+  <g stroke="#241f31" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round">
+    <!-- ears -->
+    <path d="M23 70 L29 18 L60 42 Z" fill="#f6f5f4"/>
+    <path d="M105 70 L99 18 L68 42 Z" fill="#f6f5f4"/>
+    <path d="M30 56 L33 28 L50 42 Z" fill="#c0bfbc" stroke="none"/>
+    <path d="M98 56 L95 28 L78 42 Z" fill="#c0bfbc" stroke="none"/>
+    <!-- head -->
+    <ellipse cx="64" cy="76" rx="45" ry="37" fill="#f6f5f4"/>
+    <!-- eyes, on the folder -->
+    <ellipse cx="45" cy="68" rx="6" ry="7.5" fill="#241f31" stroke="none"/>
+    <ellipse cx="83" cy="68" rx="6" ry="7.5" fill="#241f31" stroke="none"/>
+    <circle cx="47.5" cy="66" r="2.2" fill="#f6f5f4" stroke="none"/>
+    <circle cx="85.5" cy="66" r="2.2" fill="#f6f5f4" stroke="none"/>
+    <!-- whiskers -->
+    <path d="M24 82 L39 84 M25 92 L39 90" fill="none" stroke-width="3.5"/>
+    <path d="M104 82 L89 84" fill="none" stroke-width="3.5"/>
+    <!-- nose and mouth -->
+    <path d="M60 82 H68 L64 87 Z" fill="#241f31" stroke-width="2.5"/>
+    <path d="M64 87 V90 M64 90 Q58 96 53 92 M64 90 Q70 96 75 92" fill="none" stroke-width="3"/>
+  </g>
+  <!-- the folder: its back with the tab, a sheet, its front -->
+  <g stroke="#241f31" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M70 96 L70 88 Q70 85 73 85 L88 85 L93 91 L122 91 Q125 91 125 94 L125 100 Z" fill="#e5a50a"/>
+    <path d="M80 99 L82 80 L112 83 L111 101 Z" fill="#ffffff"/>
+    <path d="M88 87 L105 89 M87 93 L100 94" fill="none" stroke="#9a9996" stroke-width="2.5"/>
+    <path d="M66 98 L128 98 L123 128 L71 128 Z" fill="#f6d32d"/>
+    <path d="M73 106 H120" fill="none" stroke="#e5a50a" stroke-width="3"/>
+  </g>
+  <!-- a paw over its edge -->
+  <g stroke="#241f31" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M56 104 Q56 95 65 95 Q74 95 74 104 Q74 110 65 110 Q56 110 56 104 Z" fill="#f6f5f4"/>
+    <path d="M62 109 V104 M68 109 V104" fill="none" stroke-width="2.5"/>
+  </g>
+  </g>
+</svg>

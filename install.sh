@@ -1,5 +1,5 @@
 #!/bin/sh
-# ReviSH installer for Hyprland, Wayfire and labwc.
+# ReviSH installer for Hyprland and Wayfire (labwc is offered as experimental).
 #
 #   ./install.sh               ask what you want, show the plan, then do it
 #   ./install.sh --plan        ask, show the plan, and stop there (nothing is changed)
@@ -9,7 +9,7 @@
 #   ./install.sh --help        every option of the setup itself (--preset, --labwc, --sddm, --greeter, --system ...)
 #
 # It asks five things, each with what is on this computer already marked:
-#   1. the compositors (at least one, at most the three ReviSH runs on: Hyprland, Wayfire, labwc)
+#   1. the compositors (at least one: Hyprland and Wayfire are supported, labwc is experimental)
 #   2. the look to start on (the preset families; every one can be changed later in Settings)
 #   3. optional software, by kind: terminals, file managers, browsers, media, virtual machines, containers, local AI
 #   4. what ReviSH's own features use and is missing here
@@ -134,7 +134,7 @@ width=$( (stty size 2>/dev/null || echo "24 100") | cut -d' ' -f2); case "$width
 [ "$width" -gt 120 ] && width=120; [ "$width" -lt 50 ] && width=50
 wrap() { printf '%s\n' "$1" | fold -s -w $((width - 9)) | sed 's/[[:space:]]*$//; s/^/        /'; }
 
-say "${B}ReviSH${N}  a desktop shell for Hyprland, Wayfire and labwc"
+say "${B}ReviSH${N}  a desktop shell for Hyprland and Wayfire"
 say "${D}Nothing is installed or changed until you have seen the plan and said yes.${N}"
 
 wanted=""                                   # every package asked for: one a line
@@ -142,10 +142,10 @@ want() { for p in $1; do wanted="$wanted$p$nl"; done; }          # an entry's pa
 want_all() { old=$IFS; IFS=$nl; for e in $1; do IFS=$old; want "$e"; IFS=$nl; done; IFS=$old; }
 
 # ---------------------------------------------------------------------------------------------- 1. the compositors
-title "1. Compositors" "ReviSH runs on these three. At least one, as many as all three; you pick one at login."
+title "1. Compositors" "Hyprland and Wayfire are supported; labwc is experimental. At least one; you pick one at login."
 comps_all="hyprland${tab}tiling and floating, the most effects
 wayfire${tab}floating, plugins, the 3D desktop
-labwc${tab}light, classic stacking windows"
+labwc${tab}EXPERIMENTAL: light stacking windows; parts of ReviSH are missing there"
 show "$comps_all"
 there=""; for c in hyprland wayfire labwc; do have "$c" && there="$there $c"; done
 if [ -n "$there" ]; then say "${D}Here already:$there. Add more?${N}"; else say "${Y}None is installed yet: pick at least one.${N}"; fi
@@ -154,11 +154,12 @@ while :; do
     choose "$(first_column "$comps_all")"
     compositors=$picked
     [ -n "$there$compositors" ] && break
-    [ -n "$yes" ] && { compositors="labwc$nl"; say "${D}(none here and no one to ask: labwc, the lightest)${N}"; break; }
+    [ -n "$yes" ] && { compositors="wayfire$nl"; say "${D}(none here and no one to ask: wayfire)${N}"; break; }
     say "${R}ReviSH needs one of them.${N}"
 done
 want_all "$compositors"
-# labwc newly chosen gets ReviSH's configuration written; one that is here already keeps yours (--labwc asks for it)
+# labwc (experimental since 2026-12-09) newly chosen gets ReviSH's configuration written; one that is here already
+# keeps yours (--labwc asks for it)
 want_labwc=""
 case "$nl$compositors" in *"${nl}labwc$nl"*) case " $there " in *" labwc "*) ;; *) want_labwc=1 ;; esac ;; esac
 sessions=""; for c in hyprland wayfire labwc; do case "$nl$compositors $there " in *"$nl$c$nl"*|*" $c "*) sessions="$sessions $c" ;; esac; done
@@ -315,7 +316,7 @@ if [ -n "$apps" ]; then
     say "  ${B}programs${N}      sudo pacman -U $(oneline "$files")"
     say "                ${Y}not verified by a signature: you trust what github.com/Re-V0 serves over HTTPS${N}"
 fi
-say "  ${B}ReviSH${N}        the look: $preset$([ -n "$want_labwc" ] && printf ' · labwc gets its configuration (yours is backed up first)')"
+say "  ${B}ReviSH${N}        the look: $preset$([ -n "$want_labwc" ] && printf ' · labwc (experimental) gets its configuration (yours is backed up first)')"
 say "  ${B}icon themes${N}   Suru++ Asprómauros, Cawnonical Mono-Glyph (Black) into ~/.local/share/icons ${D}(upstream authors & licences kept)${N}"
 say "  ${B}login screen${N}  a ReviSH entry for:$sessions ${D}(needs root: /usr/share/wayland-sessions)${N}"
 [ -n "$plan_only" ] && { say ""; say "${D}--plan: nothing was changed.${N}"; exit 0; }

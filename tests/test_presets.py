@@ -372,7 +372,7 @@ class RetroDocks(unittest.TestCase):
 
 
 class PorcelainInteractions(unittest.TestCase):
-    """PRESETS 7.8: dock magnification and the Search / Apps tabs of the Spotlight-style launcher."""
+    """PRESETS 7.8: dock magnification and the Search / Apps tabs of the search-and-apps launcher."""
 
     def test_porcelain_turns_them_on_and_they_are_knobs(self):
         b = bundle("PORCELAIN")

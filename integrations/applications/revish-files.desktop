@@ -1,12 +1,12 @@
 [Desktop Entry]
 Type=Application
-Name=FOLIO
+Name=Files
 GenericName=File Manager
-Comment=Fast, Orthogonal Local Index & Organiser: native Qt 6 file manager following the active preset
+Comment=ReviSH's file manager: follows the active preset; copying, moving and deleting go through a queue
 Exec=sh @ROOT@/scripts/app.sh files %u
-Icon=system-file-manager
+Icon=revish-files
 Terminal=false
 Categories=System;FileTools;FileManager;
 MimeType=inode/directory;
-Keywords=files;folders;manager;trash;archive;
+Keywords=files;folders;manager;trash;archive;queue;copy;move;
 StartupWMClass=revish-files

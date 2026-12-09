@@ -96,7 +96,7 @@ Singleton {
     property int launcherGridColumns: 0       // app grid columns, 0 = fit to width
     property int launcherIconSize: 0          // app grid icon px, 0 = by launcher style
 
-    // --- dock (macOS style: pinned + running apps) ---
+    // --- dock (pinned + running apps) ---
     // .desktop IDs without extension — same launchers as your Plasma icontasks.
     property var dockPins: ["nemo", "firefox", "Alacritty"]
     property bool dockPerDesktop: true   // running apps of the current virtual desktop only

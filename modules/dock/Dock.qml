@@ -1,4 +1,4 @@
-// Dock.qml — macOS-style dock: pinned apps + every running app, grouped by window class.
+// Dock.qml — the dock: pinned apps + every running app, grouped by window class.
 //
 //   hover        icon grows (neighbours a little) and does a small hop
 //   left click   not running -> launch (icon keeps hopping until a window shows up)

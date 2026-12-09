@@ -47,16 +47,17 @@ class Wizard(unittest.TestCase):
         self.assertNotIn("pacman -U", plan)
         self.assertIn("--plan: nothing was changed.", plan)
 
-    def test_at_least_one_compositor_and_at_most_the_three(self):
+    def test_at_least_one_compositor_and_labwc_is_marked_experimental(self):
         out = self.run_(["", "9", "2 3"] + self.QUIET[1:], installed="quickshell")
         self.assertEqual(out.count("ReviSH needs one of them."), 1)                # none picked and none here
         self.assertIn("not in the list: 9 (there are 3)", out)                     # a number that is no compositor: asked again
+        self.assertRegex(out, r"(?m)^\s+3\s+labwc\s+EXPERIMENTAL")                  # offered, and said to be an experiment
         plan = self.plan(out)
         self.assertEqual(self.packages(out), ["wayfire", "labwc"])
-        self.assertIn("labwc gets its configuration", plan)                        # newly chosen: written for it
+        self.assertIn("labwc (experimental) gets its configuration", plan)         # newly chosen: written for it
         self.assertIn("a ReviSH entry for: wayfire labwc", plan)                   # the login screen gets its entries
         here = self.plan(self.run_(self.QUIET, installed="quickshell hyprland labwc"))
-        self.assertNotIn("labwc gets its configuration", here)                     # one that is here already keeps its own
+        self.assertNotIn("gets its configuration", here)                           # one that is here already keeps its own
         self.assertIn("a ReviSH entry for: hyprland labwc", here)
 
     def test_what_is_picked_and_missing_is_in_one_command(self):

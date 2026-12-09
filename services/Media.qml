@@ -25,6 +25,27 @@ Singleton {
     readonly property string track: title      // the song's name, for STRATA (which keeps no window titles: tests/test_strata.py)
     readonly property string label: artist !== "" ? artist + " — " + title : title
 
+    // ------------------------------------------------------------------ music, for STRATA's "what played"
+    // Every player that plays music counts, whichever it is and whether or not it is the one the panel shows; a
+    // browser or a video player is not music, whatever it plays (a film's name is not a song).
+    readonly property var notMusic: /firefox|librewolf|zen|chrom|brave|vivaldi|opera|epiphany|falkon|qutebrowser|dragnet|browser|mpv|vlc|celluloid|haruna|totem|smplayer|kodi|showtime|clapper|dragon|kaffeine|parole/
+    function isMusic(p) {
+        if (!p) return false
+        const who = (String(p.desktopEntry || "") + " " + String(p.identity || "") + " " + String(p.dbusName || "")).toLowerCase()
+        return !notMusic.test(who)
+    }
+    // the players making music now, each as { who, artist, track, label }
+    readonly property var musicNow: {
+        const out = []
+        for (const p of players) {
+            if (!p.isPlaying || !isMusic(p)) continue
+            const track = String(p.trackTitle || ""), by = String(p.trackArtist || "")
+            if (track === "") continue
+            out.push({ who: String(p.dbusName || ""), artist: by, track: track, label: by !== "" ? by + " — " + track : track })
+        }
+        return out
+    }
+
     // control helpers: every jump is followed by a position resync (resetting any stale seek guard and snapping to 0 on track restart)
     function resetClock() { guardUntil = 0; baseline = 0; baseWall = Date.now(); pos = 0; peakPos = 0; playGeneration++ }
     function toggle(p) { const t = p || active; if (t) { t.togglePlaying(); resyncSoon() } }

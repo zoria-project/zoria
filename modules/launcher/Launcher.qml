@@ -47,7 +47,7 @@ PanelWindow {
     // be inspected on purpose.
     property int autoJobId: 0
     property bool allPrograms: false
-    // The Apps tab of the Spotlight-style launcher (PORCELAIN): a grid of every application instead of the ranked list.
+    // The Apps tab of the search-and-apps launcher (PORCELAIN): a grid of every application instead of the ranked list.
     property bool appsView: false
     // WINDOWS 3.1: the Program Manager shows its categories as group windows (GroupWindows.qml) instead of a list and a grid
     readonly property bool nbHome: Config.columnBrowser && nextMode && plasmaHome       // ColumnBrowser.qml

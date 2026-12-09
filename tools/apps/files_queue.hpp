@@ -1,0 +1,555 @@
+// files_queue.hpp — the file manager's action queue (ROADMAP 40). Copying, moving, trashing, deleting, restoring,
+// extracting and compressing never happen in the window's own thread: each is a job in a queue, done one after another
+// by one worker, shown with its progress, and can be cancelled. Rules the queue keeps:
+//
+//   - Nothing is overwritten silently. When the place is taken the job stops and asks (Policy::Ask), or does what it was
+//     told: skip, keep both (a numbered name), or replace, and replace moves the old one to the Trash first.
+//   - A copy appears under its real name only when it is whole: it is written beside it as .NAME.revish-part-N and
+//     renamed at the end, so a cancelled or failed copy leaves nothing half-made.
+//   - A move across filesystems removes the original only after the copy is whole.
+//   - An archive is unpacked into a folder of its own beside it and moved into place afterwards, so it cannot write over
+//     what is there.
+//
+// No signals: the window asks for a snapshot on a timer (Queue::snapshot), a headless run does the same (files.cpp,
+// --run-ops), so the tests drive the very queue the window uses.
+#pragma once
+
+#include <QDateTime>
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QJsonArray>
+#include <QJsonObject>
+#include <QMutex>
+#include <QProcess>
+#include <QStandardPaths>
+#include <QThread>
+#include <QUrl>
+#include <QWaitCondition>
+
+#include <algorithm>
+#include <atomic>
+#include <filesystem>
+#include <functional>
+#include <memory>
+#include <vector>
+
+namespace fq {
+
+inline QString dataHome() {
+    QString data = qEnvironmentVariable("XDG_DATA_HOME");
+    return data.isEmpty() ? QDir::homePath() + "/.local/share" : data;
+}
+inline QString trashFilesDir() { return dataHome() + "/Trash/files"; }
+inline QString trashInfoDir() { return dataHome() + "/Trash/info"; }
+
+inline bool there(const QString& path) { QFileInfo fi(path); return fi.exists() || fi.isSymLink(); }
+
+// NAME, then "NAME (2).ext", "NAME (3).ext" …: the first one that is free
+inline QString uniqueSibling(const QString& dir, const QString& baseName) {
+    QDir d(dir);
+    if (!there(d.filePath(baseName))) return d.filePath(baseName);
+    int dot = baseName.lastIndexOf('.');
+    for (const char* two : {".tar.gz", ".tar.xz", ".tar.bz2", ".tar.zst"})
+        if (baseName.endsWith(two, Qt::CaseInsensitive)) dot = baseName.size() - int(qstrlen(two));
+    QString stem = dot > 0 ? baseName.left(dot) : baseName;
+    QString ext = dot > 0 ? baseName.mid(dot) : QString();
+    for (int i = 2; i < 100000; ++i) {
+        QString cand = d.filePath(QString("%1 (%2)%3").arg(stem).arg(i).arg(ext));
+        if (!there(cand)) return cand;
+    }
+    return d.filePath(baseName + "." + QString::number(QDateTime::currentMSecsSinceEpoch()));
+}
+
+inline bool removeTree(const QString& path) {
+    QFileInfo fi(path);
+    if (!fi.exists() && !fi.isSymLink()) return true;
+    return fi.isDir() && !fi.isSymLink() ? QDir(path).removeRecursively() : QFile::remove(path);
+}
+
+enum class Kind { Copy, Move, Trash, Delete, Restore, Extract, Compress };
+enum class State { Pending, Running, Conflict, Done, Failed, Cancelled };
+enum class Policy { Ask, Skip, KeepBoth, Replace };
+
+inline const char* name(Kind k) {
+    switch (k) {
+        case Kind::Copy: return "copy"; case Kind::Move: return "move"; case Kind::Trash: return "trash";
+        case Kind::Delete: return "delete"; case Kind::Restore: return "restore"; case Kind::Extract: return "extract";
+        case Kind::Compress: return "compress";
+    }
+    return "";
+}
+inline const char* name(State s) {
+    switch (s) {
+        case State::Pending: return "pending"; case State::Running: return "running"; case State::Conflict: return "conflict";
+        case State::Done: return "done"; case State::Failed: return "failed"; case State::Cancelled: return "cancelled";
+    }
+    return "";
+}
+inline bool kindOf(const QString& s, Kind* out) {
+    for (Kind k : {Kind::Copy, Kind::Move, Kind::Trash, Kind::Delete, Kind::Restore, Kind::Extract, Kind::Compress})
+        if (s == name(k)) { *out = k; return true; }
+    return false;
+}
+inline Policy policyOf(const QString& s) {
+    return s == "skip" ? Policy::Skip : s == "keep-both" ? Policy::KeepBoth : s == "replace" ? Policy::Replace : Policy::Ask;
+}
+
+struct Job {
+    int id = 0;
+    Kind kind = Kind::Copy;
+    QStringList sources;            // what it works on
+    QString dest;                   // copy, move, extract: the folder; compress: the archive to make
+    QStringList extra;              // delete: Trash info files that go with the sources; restore: where each goes back
+    Policy policy = Policy::Ask;
+    qint64 cancelAtBytes = -1;      // tests: cancel itself once this much is written
+    // what the worker reports
+    State state = State::Pending;
+    qint64 total = 0, done = 0;     // bytes, when they can be known (0: no measure, a busy bar)
+    int items = 0, itemsDone = 0;
+    QString current;                // the file in hand
+    QString conflict;               // the place that is taken, while it asks
+    QString message;                // how it ended
+    QStringList results, skipped, errors;
+
+    bool finished() const { return state == State::Done || state == State::Failed || state == State::Cancelled; }
+    QString title() const {
+        QString what = sources.size() == 1 ? QFileInfo(sources.first()).fileName() : QString("%1 items").arg(sources.size());
+        switch (kind) {
+            case Kind::Copy: return "Copy " + what + " to " + QFileInfo(dest).fileName();
+            case Kind::Move: return "Move " + what + " to " + QFileInfo(dest).fileName();
+            case Kind::Trash: return "Move " + what + " to the Trash";
+            case Kind::Delete: return "Delete " + what;
+            case Kind::Restore: return "Restore " + what;
+            case Kind::Extract: return "Extract " + what;
+            case Kind::Compress: return "Compress " + what + " to " + QFileInfo(dest).fileName();
+        }
+        return what;
+    }
+    QJsonObject toJson() const {
+        return QJsonObject{{"id", id}, {"kind", name(kind)}, {"state", name(state)}, {"total", total}, {"done", done},
+                           {"items", items}, {"itemsDone", itemsDone}, {"message", message}, {"conflict", conflict},
+                           {"results", QJsonArray::fromStringList(results)}, {"skipped", QJsonArray::fromStringList(skipped)},
+                           {"errors", QJsonArray::fromStringList(errors)}};
+    }
+};
+
+class Queue {
+public:
+    Queue() {
+        bool ok = false;
+        int chunk = qEnvironmentVariableIntValue("REVISH_FILES_CHUNK", &ok);
+        if (ok && chunk > 0) m_chunk = chunk;
+        m_thread.reset(QThread::create([this] { run(); }));
+        m_thread->start();
+    }
+    ~Queue() {
+        {
+            QMutexLocker lock(&m_mutex);
+            m_quit = true;
+            for (auto& s : m_slots) s->cancel = true;
+            m_wake.wakeAll();
+        }
+        m_thread->wait();
+    }
+
+    int add(Job job) {
+        QMutexLocker lock(&m_mutex);
+        job.id = m_nextId++;
+        job.state = State::Pending;
+        auto slot = std::make_unique<Slot>();
+        slot->job = job;
+        m_slots.push_back(std::move(slot));
+        m_wake.wakeAll();
+        return job.id;
+    }
+    void cancel(int id) {
+        QMutexLocker lock(&m_mutex);
+        for (auto& s : m_slots)
+            if (s->job.id == id && !s->job.finished()) {
+                s->cancel = true;
+                if (s->job.state == State::Pending) { s->job.state = State::Cancelled; s->job.message = "Cancelled before it started"; m_serial++; }
+            }
+        m_wake.wakeAll();
+    }
+    // the answer to a job that asked: what to do with the place that is taken, for this one or for the rest of the job
+    void resolve(int id, Policy answer, bool forTheRest) {
+        QMutexLocker lock(&m_mutex);
+        for (auto& s : m_slots)
+            if (s->job.id == id && s->job.state == State::Conflict) {
+                s->answer = answer;
+                s->answered = true;
+                if (forTheRest) s->job.policy = answer;
+            }
+        m_wake.wakeAll();
+    }
+    QList<Job> snapshot() {
+        QMutexLocker lock(&m_mutex);
+        QList<Job> out;
+        for (auto& s : m_slots) out.append(s->job);
+        return out;
+    }
+    void clearFinished() {
+        QMutexLocker lock(&m_mutex);
+        m_slots.erase(std::remove_if(m_slots.begin(), m_slots.end(), [](const std::unique_ptr<Slot>& s) { return s->job.finished(); }),
+                      m_slots.end());
+    }
+    bool idle() {
+        QMutexLocker lock(&m_mutex);
+        for (auto& s : m_slots) if (!s->job.finished()) return false;
+        return true;
+    }
+    int serial() { QMutexLocker lock(&m_mutex); return m_serial; }      // goes up whenever a job ends
+
+private:
+    struct Slot {
+        Job job;
+        std::atomic<bool> cancel{false};
+        Policy answer = Policy::Skip;
+        bool answered = false;
+    };
+    QMutex m_mutex;
+    QWaitCondition m_wake;
+    std::vector<std::unique_ptr<Slot>> m_slots;
+    std::unique_ptr<QThread> m_thread;
+    int m_nextId = 1, m_serial = 0;
+    qint64 m_chunk = 1 << 20;
+    bool m_quit = false;
+
+    void run() {
+        for (;;) {
+            Slot* slot = nullptr;
+            {
+                QMutexLocker lock(&m_mutex);
+                for (;;) {
+                    if (m_quit) return;
+                    for (auto& s : m_slots) if (s->job.state == State::Pending) { slot = s.get(); break; }
+                    if (slot) break;
+                    m_wake.wait(&m_mutex);
+                }
+                slot->job.state = State::Running;
+            }
+            execute(*slot);
+            QMutexLocker lock(&m_mutex);
+            Job& j = slot->job;
+            if (slot->cancel) {
+                j.state = State::Cancelled;
+                j.message = j.results.isEmpty() ? "Cancelled" : QString("Cancelled; %1 already done").arg(j.results.size());
+            } else if (!j.errors.isEmpty()) {
+                j.state = State::Failed;
+                j.message = j.errors.first() + (j.errors.size() > 1 ? QString(" (and %1 more)").arg(j.errors.size() - 1) : QString());
+            } else {
+                j.state = State::Done;
+                j.message = j.skipped.isEmpty() ? "Done" : QString("Done; %1 skipped").arg(j.skipped.size());
+            }
+            j.current.clear();
+            j.conflict.clear();
+            m_serial++;
+        }
+    }
+
+    // ------------------------------------------------------------------------------------------ reporting
+    void with(Slot& s, const std::function<void(Job&)>& change) { QMutexLocker lock(&m_mutex); change(s.job); }
+    void error(Slot& s, const QString& text) { with(s, [&](Job& j) { j.errors.append(text); }); }
+    void advance(Slot& s, qint64 bytes, const QString& current = QString()) {
+        QMutexLocker lock(&m_mutex);
+        s.job.done += bytes;
+        if (!current.isEmpty()) s.job.current = current;
+        if (s.job.cancelAtBytes >= 0 && s.job.done >= s.job.cancelAtBytes) s.cancel = true;
+    }
+    // the place is taken: what now. Asks the window when the job has no standing answer.
+    Policy decide(Slot& s, const QString& target) {
+        QMutexLocker lock(&m_mutex);
+        if (s.job.policy != Policy::Ask) return s.job.policy;
+        s.job.state = State::Conflict;
+        s.job.conflict = target;
+        s.answered = false;
+        while (!s.answered && !s.cancel && !m_quit) m_wake.wait(&m_mutex);
+        s.job.state = State::Running;
+        s.job.conflict.clear();
+        return s.answered ? s.answer : Policy::Skip;
+    }
+
+    // ------------------------------------------------------------------------------------------ the work
+    static qint64 measure(const QString& path, int* items, const std::atomic<bool>& cancel) {
+        QFileInfo fi(path);
+        (*items)++;
+        if (fi.isSymLink() || !fi.isDir()) return fi.isSymLink() ? 0 : fi.size();
+        qint64 sum = 0;
+        const auto entries = QDir(path).entryInfoList(QDir::AllEntries | QDir::NoDotAndDotDot | QDir::Hidden | QDir::System);
+        for (const QFileInfo& child : entries) {
+            if (cancel) break;
+            sum += measure(child.absoluteFilePath(), items, cancel);
+        }
+        return sum;
+    }
+
+    bool copyFile(Slot& s, const QString& src, const QString& dst) {
+        QFile in(src), out(dst);
+        if (!in.open(QIODevice::ReadOnly)) { error(s, "Cannot read " + src + ": " + in.errorString()); return false; }
+        if (!out.open(QIODevice::WriteOnly | QIODevice::NewOnly)) { error(s, "Cannot write " + dst + ": " + out.errorString()); return false; }
+        QByteArray buffer(int(m_chunk), Qt::Uninitialized);
+        advance(s, 0, src);
+        for (;;) {
+            if (s.cancel) { out.close(); QFile::remove(dst); return false; }
+            qint64 n = in.read(buffer.data(), buffer.size());
+            if (n < 0) { error(s, "Reading " + src + " failed: " + in.errorString()); out.close(); QFile::remove(dst); return false; }
+            if (n == 0) break;
+            if (out.write(buffer.constData(), n) != n) {
+                error(s, "Writing " + dst + " failed: " + out.errorString());
+                out.close(); QFile::remove(dst);
+                return false;
+            }
+            advance(s, n);
+        }
+        out.flush();
+        out.setPermissions(in.permissions());
+        out.setFileTime(QFileInfo(src).lastModified(), QFileDevice::FileModificationTime);
+        out.close();
+        return true;
+    }
+
+    // src to dst, which does not exist yet. Links stay links; what is neither a file, a folder nor a link is left out.
+    bool copyTree(Slot& s, const QString& src, const QString& dst) {
+        if (s.cancel) return false;
+        QFileInfo fi(src);
+        if (fi.isSymLink()) {
+            std::error_code ec;
+            auto to = std::filesystem::read_symlink(src.toStdString(), ec);
+            if (!ec) std::filesystem::create_symlink(to, dst.toStdString(), ec);
+            if (ec) { error(s, "Cannot copy the link " + src); return false; }
+            with(s, [](Job& j) { j.itemsDone++; });
+            return true;
+        }
+        if (fi.isDir()) {
+            if (!QDir().mkdir(dst)) { error(s, "Cannot make the folder " + dst); return false; }
+            const auto entries = QDir(src).entryInfoList(QDir::AllEntries | QDir::NoDotAndDotDot | QDir::Hidden | QDir::System);
+            for (const QFileInfo& child : entries)
+                if (!copyTree(s, child.absoluteFilePath(), QDir(dst).filePath(child.fileName()))) return false;
+            QFile::setPermissions(dst, fi.permissions());
+            with(s, [](Job& j) { j.itemsDone++; });
+            return true;
+        }
+        if (!fi.isFile()) {
+            with(s, [&](Job& j) { j.skipped.append(src + " (not a file)"); j.itemsDone++; });
+            return true;
+        }
+        if (!copyFile(s, src, dst)) return false;
+        with(s, [](Job& j) { j.itemsDone++; });
+        return true;
+    }
+
+    bool toTrash(Slot& s, const QString& srcPath) {
+        QFileInfo fi(srcPath);
+        if (!fi.exists() && !fi.isSymLink()) { error(s, srcPath + " is not there any more"); return false; }
+        QString filesDir = trashFilesDir(), infoDir = trashInfoDir();
+        QDir().mkpath(filesDir);
+        QDir().mkpath(infoDir);
+        QString base = fi.fileName(), chosen = base;
+        int dot = base.lastIndexOf('.');
+        QString stem = dot > 0 ? base.left(dot) : base, ext = dot > 0 ? base.mid(dot) : QString();
+        for (int i = 2; there(filesDir + "/" + chosen) || there(infoDir + "/" + chosen + ".trashinfo"); ++i)
+            chosen = QString("%1.%2%3").arg(stem).arg(i).arg(ext);
+        QString infoPath = infoDir + "/" + chosen + ".trashinfo";
+        QFile info(infoPath);
+        if (!info.open(QIODevice::WriteOnly | QIODevice::NewOnly)) { error(s, "Cannot write the Trash's record for " + base); return false; }
+        info.write("[Trash Info]\nPath=" + QUrl::toPercentEncoding(fi.absoluteFilePath(), "/") + "\nDeletionDate=" +
+                   QDateTime::currentDateTime().toString("yyyy-MM-ddTHH:mm:ss").toUtf8() + "\n");
+        info.close();
+        QString dstPath = filesDir + "/" + chosen;
+        if (QFile::rename(srcPath, dstPath)) return true;
+        if (copyTree(s, srcPath, dstPath) && removeTree(srcPath)) return true;      // another filesystem
+        removeTree(dstPath);
+        QFile::remove(infoPath);
+        if (!s.cancel) error(s, "Cannot move " + base + " to the Trash");
+        return false;
+    }
+
+    // one of a copy's or a move's sources into the folder
+    void place(Slot& s, const QString& src, qint64 size, bool move) {
+        const QString destDir = s.job.dest;
+        QFileInfo sfi(src);
+        if (!sfi.exists() && !sfi.isSymLink()) { error(s, src + " is not there any more"); return; }
+        const QString fileName = sfi.fileName();
+        QString target = QDir(destDir).filePath(fileName);
+        const bool sameFolder = QFileInfo(sfi.absolutePath()).canonicalFilePath() == QFileInfo(destDir).canonicalFilePath();
+        if (move && sameFolder) { with(s, [&](Job& j) { j.skipped.append(fileName + " (already here)"); j.done += size; }); return; }
+        if (sfi.isDir() && !sfi.isSymLink()) {
+            QString inner = QFileInfo(destDir).canonicalFilePath() + "/", outer = sfi.canonicalFilePath() + "/";
+            if (inner.startsWith(outer)) { error(s, "Cannot put the folder " + fileName + " inside itself"); return; }
+        }
+        if (there(target)) {
+            Policy p = (!move && sameFolder) ? Policy::KeepBoth : decide(s, target);     // a copy beside itself: a duplicate
+            if (s.cancel) return;
+            if (p == Policy::Skip || p == Policy::Ask) { with(s, [&](Job& j) { j.skipped.append(fileName); j.done += size; }); return; }
+            if (p == Policy::KeepBoth) target = uniqueSibling(destDir, fileName);
+            else if (!toTrash(s, target)) return;                                         // replace: the old one to the Trash
+        }
+        if (move && QFile::rename(src, target)) {
+            with(s, [&](Job& j) { j.results.append(target); j.done += size; });
+            return;
+        }
+        QString part = QDir(destDir).filePath("." + fileName + ".revish-part-" + QString::number(s.job.id));
+        removeTree(part);
+        if (!copyTree(s, src, part)) { removeTree(part); return; }
+        if (there(target)) target = uniqueSibling(destDir, fileName);                   // taken in the meantime: both stay
+        if (!QFile::rename(part, target)) { removeTree(part); error(s, "Cannot finish " + target); return; }
+        if (move && !removeTree(src)) error(s, fileName + " was copied, but the original could not be removed");
+        with(s, [&](Job& j) { j.results.append(target); });
+    }
+
+    bool erase(Slot& s, const QString& path) {
+        if (s.cancel) return false;
+        QFileInfo fi(path);
+        if (fi.isDir() && !fi.isSymLink()) {
+            const auto entries = QDir(path).entryInfoList(QDir::AllEntries | QDir::NoDotAndDotDot | QDir::Hidden | QDir::System);
+            for (const QFileInfo& child : entries)
+                if (!erase(s, child.absoluteFilePath())) return false;
+            if (!QDir().rmdir(path)) { error(s, "Cannot remove the folder " + path); return false; }
+        } else if ((fi.exists() || fi.isSymLink()) && !QFile::remove(path)) {
+            error(s, "Cannot remove " + path);
+            return false;
+        }
+        with(s, [&](Job& j) { j.itemsDone++; j.current = path; });
+        return true;
+    }
+
+    // a program, waited for; cancelling ends it
+    bool runProgram(Slot& s, const QString& program, const QStringList& args, const QString& cwd) {
+        QProcess p;
+        p.setWorkingDirectory(cwd);
+        p.setProcessChannelMode(QProcess::MergedChannels);
+        p.start(program, args);
+        if (!p.waitForStarted(5000)) { error(s, "Cannot start " + program); return false; }
+        while (!p.waitForFinished(100)) {
+            if (s.cancel) { p.kill(); p.waitForFinished(3000); return false; }
+            if (p.state() == QProcess::NotRunning) break;
+        }
+        if (p.exitStatus() == QProcess::NormalExit && p.exitCode() == 0) return true;
+        QString tail = QString::fromUtf8(p.readAll()).trimmed().right(240);
+        error(s, program + " failed" + (tail.isEmpty() ? QString() : ": " + tail));
+        return false;
+    }
+    static bool have(const char* program) { return !QStandardPaths::findExecutable(program).isEmpty(); }
+
+    void extract(Slot& s) {
+        const QString archive = s.job.sources.value(0), destDir = s.job.dest;
+        QString stem = QFileInfo(archive).fileName();
+        for (const char* ext : {".tar.gz", ".tar.xz", ".tar.bz2", ".tar.zst", ".tgz", ".txz", ".tbz2", ".tzst", ".zip", ".tar", ".7z", ".rar", ".iso"})
+            if (stem.endsWith(ext, Qt::CaseInsensitive)) { stem.chop(int(qstrlen(ext))); break; }
+        if (stem.isEmpty()) stem = "archive";
+        QString work = QDir(destDir).filePath("." + stem + ".revish-extract-" + QString::number(s.job.id));
+        removeTree(work);
+        if (!QDir().mkdir(work)) { error(s, "Cannot write in " + destDir); return; }
+        with(s, [&](Job& j) { j.current = archive; });
+        bool zip = archive.endsWith(".zip", Qt::CaseInsensitive), ok = false;
+        if (have("bsdtar")) ok = runProgram(s, "bsdtar", {"-xf", archive, "-C", work}, destDir);
+        else if (zip && have("unzip")) ok = runProgram(s, "unzip", {"-q", archive, "-d", work}, destDir);
+        else if ((archive.endsWith(".7z", Qt::CaseInsensitive) || archive.endsWith(".rar", Qt::CaseInsensitive)) && have("7z"))
+            ok = runProgram(s, "7z", {"x", "-y", "-o" + work, archive}, destDir);
+        else if (!zip && have("tar")) ok = runProgram(s, "tar", {"-xf", archive, "-C", work}, destDir);
+        else if (have("ark")) ok = runProgram(s, "ark", {"--batch", "--destination", work, archive}, destDir);
+        else error(s, "No program here can unpack " + QFileInfo(archive).fileName());
+        if (!ok) { removeTree(work); return; }
+        // one thing inside: that thing, under its own name; otherwise a folder named after the archive
+        const auto entries = QDir(work).entryInfoList(QDir::AllEntries | QDir::NoDotAndDotDot | QDir::Hidden | QDir::System);
+        QString target;
+        if (entries.size() == 1) {
+            target = uniqueSibling(destDir, entries.first().fileName());
+            if (!QFile::rename(entries.first().absoluteFilePath(), target)) { error(s, "Cannot finish " + target); removeTree(work); return; }
+            removeTree(work);
+        } else {
+            target = uniqueSibling(destDir, stem);
+            if (!QFile::rename(work, target)) { error(s, "Cannot finish " + target); removeTree(work); return; }
+        }
+        with(s, [&](Job& j) { j.results.append(target); });
+    }
+
+    void compress(Slot& s) {
+        QFileInfo out(s.job.dest);
+        const QString destDir = out.absolutePath();
+        if (s.job.sources.isEmpty()) return;
+        const QString base = QFileInfo(s.job.sources.first()).absolutePath();
+        QStringList rels;
+        for (const QString& p : s.job.sources) rels.append(QDir(base).relativeFilePath(p));
+        QString part = QDir(destDir).filePath("." + out.fileName() + ".revish-part-" + QString::number(s.job.id));
+        removeTree(part);
+        with(s, [&](Job& j) { j.current = out.fileName(); });
+        bool ok = false;
+        if (out.fileName().endsWith(".zip", Qt::CaseInsensitive)) {
+            if (have("zip")) ok = runProgram(s, "zip", QStringList{"-q", "-r", "-y", part, "--"} + rels, base);
+            else if (have("bsdtar")) ok = runProgram(s, "bsdtar", QStringList{"-a", "-cf", part, "--format", "zip", "--"} + rels, base);
+            else error(s, "No program here can make a zip archive");
+            if (ok && !there(part) && there(part + ".zip")) QFile::rename(part + ".zip", part);   // zip adds its suffix
+        } else {
+            QString how = out.fileName().endsWith(".tar", Qt::CaseInsensitive) ? "-cf" :
+                          out.fileName().endsWith("xz", Qt::CaseInsensitive) ? "-cJf" :
+                          out.fileName().endsWith("zst", Qt::CaseInsensitive) ? "--zstd -cf" : "-czf";
+            ok = runProgram(s, "tar", how.split(' ') + QStringList{part, "--"} + rels, base);
+        }
+        if (!ok || !there(part)) { removeTree(part); removeTree(part + ".zip"); return; }
+        QString target = uniqueSibling(destDir, out.fileName());
+        if (!QFile::rename(part, target)) { removeTree(part); error(s, "Cannot finish " + target); return; }
+        with(s, [&](Job& j) { j.results.append(target); });
+    }
+
+    void execute(Slot& s) {
+        const Job job = s.job;        // what was asked; the slot's copy takes the reports
+        switch (job.kind) {
+            case Kind::Copy:
+            case Kind::Move: {
+                if (!QFileInfo(job.dest).isDir()) { error(s, job.dest + " is not a folder"); return; }
+                QList<qint64> sizes;
+                qint64 total = 0;
+                int items = 0;
+                for (const QString& src : job.sources) { sizes.append(measure(src, &items, s.cancel)); total += sizes.last(); }
+                with(s, [&](Job& j) { j.total = total; j.items = items; });
+                for (int i = 0; i < job.sources.size() && !s.cancel; ++i) place(s, job.sources[i], sizes[i], job.kind == Kind::Move);
+                return;
+            }
+            case Kind::Trash:
+                with(s, [&](Job& j) { j.items = int(job.sources.size()); });
+                for (const QString& src : job.sources) {
+                    if (s.cancel) return;
+                    with(s, [&](Job& j) { j.current = src; });
+                    if (toTrash(s, src)) with(s, [&](Job& j) { j.results.append(src); });
+                    with(s, [](Job& j) { j.itemsDone = int(j.results.size()); });
+                }
+                return;
+            case Kind::Delete: {
+                int items = 0;
+                for (const QString& src : job.sources) measure(src, &items, s.cancel);
+                with(s, [&](Job& j) { j.items = items; });
+                for (int i = 0; i < job.sources.size() && !s.cancel; ++i)
+                    if (erase(s, job.sources[i])) {
+                        if (!job.extra.value(i).isEmpty()) QFile::remove(job.extra[i]);
+                        with(s, [&](Job& j) { j.results.append(job.sources[i]); });
+                    }
+                return;
+            }
+            case Kind::Restore:
+                with(s, [&](Job& j) { j.items = int(job.sources.size()); });
+                for (int i = 0; i < job.sources.size() && !s.cancel; ++i) {
+                    QFileInfo home(job.extra.value(i));
+                    if (job.extra.value(i).isEmpty()) { error(s, QFileInfo(job.sources[i]).fileName() + " has no record of where it was"); continue; }
+                    QDir().mkpath(home.absolutePath());
+                    QString target = uniqueSibling(home.absolutePath(), home.fileName());      // its place taken since: both stay
+                    bool ok = QFile::rename(job.sources[i], target);
+                    if (!ok) {
+                        QString part = QDir(home.absolutePath()).filePath("." + home.fileName() + ".revish-part-" + QString::number(job.id));
+                        ok = copyTree(s, job.sources[i], part) && QFile::rename(part, target) && removeTree(job.sources[i]);
+                        if (!ok) { removeTree(part); if (!s.cancel) error(s, "Cannot restore " + home.fileName()); }
+                    }
+                    if (ok) {
+                        QFile::remove(trashInfoDir() + "/" + QFileInfo(job.sources[i]).fileName() + ".trashinfo");
+                        with(s, [&](Job& j) { j.results.append(target); j.itemsDone++; });
+                    }
+                }
+                return;
+            case Kind::Extract: extract(s); return;
+            case Kind::Compress: compress(s); return;
+        }
+    }
+};
+
+}  // namespace fq

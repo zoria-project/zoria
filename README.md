@@ -3,7 +3,7 @@
 **R Versioned Interface SHell**
 *ReviSH's Versioned Interface SHell*
 
-A desktop shell for Hyprland, Wayfire and labwc, built on Quickshell. Seven families of presets (modern, gothic,
+A desktop shell for Hyprland and Wayfire (labwc: experimental), built on Quickshell. Seven families of presets (modern, gothic,
 light, glass, retro, cyberpunk, workstation; twenty-one looks with their variants), each a whole desktop: bar, dock, launcher, window
 frames, colours, cursor, lock screen and login screen. Switch the whole look, or mix parts of several.
 
@@ -27,7 +27,7 @@ git clone <this repository> ~/.config/quickshell/revish
 ~/.config/quickshell/revish/install.sh --plan   # the same questions and the plan, nothing changed
 ```
 
-Then log out and pick **ReviSH (Hyprland)** or **ReviSH (Wayfire)**. labwc: `revish-setup --labwc` (or `install.sh --labwc`).
+Then log out and pick **ReviSH (Hyprland)** or **ReviSH (Wayfire)**. labwc is experimental: the installer offers it marked so (`install.sh --labwc`).
 The first start opens a short welcome: a look, what is missing, default apps, the keys. `Meta+/` shows every key.
 
 Login screens: `--sddm` stages an SDDM theme, `--greeter` a greetd greeter of ReviSH's own. Both print their root commands;
