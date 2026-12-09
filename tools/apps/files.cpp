@@ -10,6 +10,7 @@
 //   revish-files [FOLDER] --action ID [FILE...]        do one of them, wait for it, print what became of it
 //   revish-files [FOLDER] --shot PICTURE.png           a picture of the window (offscreen)
 //   revish-files [FOLDER] --view list|icons|compact    in that view, this once
+//   revish-files FOLDER --search TEXT                  names with the text, in the folder and below it
 //   revish-files --complete TEXT                       what the path field would offer for this text, as JSON
 //   revish-files --properties PATH                     what Properties says about it, as JSON
 //   revish-files --set-icon ICON FOLDER                give the folder an icon of its own ("" for the usual one)
@@ -65,6 +66,7 @@
 #include <QPushButton>
 #include <QShortcut>
 #include <QSplitter>
+#include <QTabBar>
 #include <QStackedWidget>
 #include <QStandardPaths>
 #include <QStatusBar>
@@ -112,7 +114,10 @@ bool isTrashUri(const QString& p) {
 bool isRavenUri(const QString& p) { return p.startsWith("raven://"); }
 // what was opened lately, here and by other programs (the desktop's recently-used list): recent:///
 bool isRecentUri(const QString& p) { return p == "recent:///" || p == "recent:/" || p == "recent:"; }
-bool isPlainFolder(const QString& p) { return !isTrashUri(p) && !isRavenUri(p) && !isRecentUri(p); }
+// what a search under a folder found: search:///
+bool isSearchUri(const QString& p) { return p.startsWith("search:"); }
+bool isVirtualList(const QString& p) { return isRecentUri(p) || isSearchUri(p); }      // a list of files from many folders
+bool isPlainFolder(const QString& p) { return !isTrashUri(p) && !isRavenUri(p) && !isVirtualList(p); }
 
 // A folder's own icon, the way other file managers keep it: Icon= in the folder's .directory file. A theme icon's name
 // or a picture's path; empty when it has none.
@@ -366,6 +371,8 @@ public:
             {"hidden", m_showHidden},
             {"status", m_statusLabel->text()},
             {"title", windowTitle()},
+            {"tabs", tabsJson()},
+            {"tab", m_tab},
             {"hold", m_hold},
             {"undo", m_undo.isEmpty() ? QString() : m_undo.last().title},
             {"sort", QString(m_sortKey + (m_sortDown ? " down" : ""))},
@@ -382,6 +389,10 @@ public:
     }
     void open(const QString& target) { navigateTo(target, true); }
     void showIcons() { setView(IconsView); }
+    bool chmodForTest(const QString& path, const QString& letters) { return setPermissionLetters(path, letters); }
+    void searchForTest(const QString& text) { startSearch(text); }
+    void mountForTest(const QString& device) { mountDrive(device); }
+    void unmountForTest(const QString& where, bool off) { unmountDrive(where, off); }
     void setHold(bool on) { m_hold = on; m_holdBtn->blockSignals(true); m_holdBtn->setChecked(on); m_holdBtn->blockSignals(false); }
     void placeBeforeForTest(const QString& path, const QString& before) { placeBefore(path, before); }
     void setCopied(const QStringList& paths) { m_clipPaths = paths; m_clipCut = false; }
@@ -402,7 +413,7 @@ public:
     // --dump-json: there is no one to answer, so a job that asks skips; returns once the queue has nothing left
     void settle() {
         m_unattended = true;
-        while (!m_queue.idle() || m_tools > 0 || !m_thumbs.idle()) { QThread::msleep(10); pollQueue(); QCoreApplication::processEvents(); }
+        while (!m_queue.idle() || m_tools > 0 || !m_thumbs.idle() || searching()) { QThread::msleep(10); pollQueue(); QCoreApplication::processEvents(); }
         pollQueue();
     }
 
@@ -473,6 +484,12 @@ private:
     thumbs::Maker m_thumbs;
     QHash<QString, QPair<QTreeWidgetItem*, QListWidgetItem*>> m_thumbRows;   // who is waiting for which thumbnail
     QStringListModel* m_pathModel = nullptr;
+    // tabs: one set of views, and for each tab where it is and where it has been
+    struct Tab { QString path; QStringList history; int index = -1; };
+    QList<Tab> m_tabs;
+    int m_tab = 0;
+    QTabBar* m_tabBar = nullptr;
+    bool m_switching = false;
     bool m_hold = false;                // review mode: what is asked for waits in the queue until it is let go
     QToolButton *m_holdBtn = nullptr, *m_undoBtn = nullptr;
     QPushButton* m_runAllBtn = nullptr;
@@ -708,6 +725,24 @@ private:
         rl->setContentsMargins(0, 0, 0, 0);
         rl->setSpacing(0);
         rl->addWidget(m_toolbar);
+        m_tabBar = new QTabBar(right);
+        m_tabBar->setObjectName("fmTabs");
+        m_tabBar->setTabsClosable(true);
+        m_tabBar->setMovable(true);
+        m_tabBar->setExpanding(false);
+        m_tabBar->setDrawBase(false);
+        m_tabBar->setFocusPolicy(Qt::NoFocus);
+        m_tabBar->setVisible(false);                                // one folder: no bar
+        rl->addWidget(m_tabBar);
+        m_tabs.append(Tab());
+        m_tabBar->addTab(QString());
+        connect(m_tabBar, &QTabBar::currentChanged, this, [this](int i) { switchTab(i); });
+        connect(m_tabBar, &QTabBar::tabCloseRequested, this, [this](int i) { closeTab(i); });
+        connect(m_tabBar, &QTabBar::tabMoved, this, [this](int from, int to) { m_tabs.move(from, to); m_tab = m_tabBar->currentIndex(); });
+        new QShortcut(QKeySequence("Ctrl+T"), this, [this] { openTab(m_currentPath); });
+        new QShortcut(QKeySequence("Ctrl+W"), this, [this] { if (m_tabs.size() > 1) closeTab(m_tab); else close(); });
+        new QShortcut(QKeySequence("Ctrl+Tab"), this, [this] { if (m_tabs.size() > 1) m_tabBar->setCurrentIndex((m_tab + 1) % int(m_tabs.size())); });
+        new QShortcut(QKeySequence("Ctrl+Shift+Tab"), this, [this] { if (m_tabs.size() > 1) m_tabBar->setCurrentIndex((m_tab + int(m_tabs.size()) - 1) % int(m_tabs.size())); });
         m_card = new QWidget(right);
         m_card->setObjectName("fmCard");
         auto* cardLay = new QVBoxLayout(m_card);
@@ -774,6 +809,8 @@ private:
             m_pathStack->setCurrentIndex(0);
         });
         connect(m_filterEdit, &QLineEdit::textChanged, this, [this] { applyFilter(); });
+        connect(m_filterEdit, &QLineEdit::returnPressed, this, [this] { startSearch(m_filterEdit->text()); });   // Enter: the folders below too
+        m_filterEdit->setToolTip("Show only names with this in them; Enter looks in the folders below too (Ctrl+F)");
         connect(m_newDirBtn, &QToolButton::clicked, this, &FileManagerWindow::createFolder);
         auto* views = new QMenu(m_viewBtn);
         const QPair<QString, View> kinds[] = {{"List\tCtrl+1", ListView}, {"Icons\tCtrl+2", IconsView}, {"Compact\tCtrl+3", CompactView}};
@@ -817,7 +854,13 @@ private:
             if (path.isEmpty()) return;
             QMenu menu(this);
             connect(menu.addAction("Open"), &QAction::triggered, this, [this, path] { navigateTo(path, true); });
+            if (path.startsWith("mount://")) { mountDrive(path.mid(8)); return; }
+            if (isDriveMount(path)) {
+                connect(menu.addAction("Unmount"), &QAction::triggered, this, [this, path] { unmountDrive(path, false); });
+                connect(menu.addAction("Eject"), &QAction::triggered, this, [this, path] { unmountDrive(path, true); });
+            }
             if (QFileInfo(path).isDir()) {
+                connect(menu.addAction("Open in New Tab"), &QAction::triggered, this, [this, path] { openTab(path); });
                 connect(menu.addAction("Open in New Window"), &QAction::triggered, this, [path] { QProcess::startDetached(QCoreApplication::applicationFilePath(), {path}); });
                 connect(menu.addAction("Change Icon…"), &QAction::triggered, this, [this, path] { chooseFolderIcon(path); });
             }
@@ -835,7 +878,9 @@ private:
         connect(m_emptyTrashBtn, &QPushButton::clicked, this, &FileManagerWindow::emptyTrash);
 
         connect(m_places, &QListWidget::itemClicked, this, [this](QListWidgetItem* it) {
-            if (it && !it->data(RolePath).toString().isEmpty()) navigateTo(it->data(RolePath).toString(), true);
+            QString to = it ? it->data(RolePath).toString() : QString();
+            if (to.startsWith("mount://")) mountDrive(to.mid(8));
+            else if (!to.isEmpty()) navigateTo(to, true);
         });
         connect(m_tree, &QTreeWidget::itemSelectionChanged, this, [this] { updateStatus(); });
         connect(m_grid, &QListWidget::itemSelectionChanged, this, [this] { updateStatus(); });
@@ -910,6 +955,14 @@ private:
             seen.insert(vol.device());
             QString label = vol.displayName().isEmpty() || vol.displayName() == mp ? QFileInfo(mp).fileName() : vol.displayName();
             addPlace(label, mp, "drive-removable-media", "disk");
+        }
+        for (const QJsonObject& d : unmounted()) {                  // there, but not mounted: a click mounts it
+            QString label = d.value("label").toString().isEmpty() ? d.value("size").toString() + " drive" : d.value("label").toString();
+            auto* it = new QListWidgetItem(resolveIcon("drive-removable-media", "disk"), label, m_places);
+            it->setData(RolePath, "mount://" + d.value("path").toString());
+            it->setToolTip(d.value("path").toString() + ", " + d.value("size").toString() + ", " + d.value("fstype").toString() + ": not mounted; click to mount");
+            it->setForeground(QColor(m_theme.fgDim));
+            it->setSizeHint(QSize(px(160), px(30)));
         }
 
         // RAVEN: where what you receive lands, and every computer it sees on the network, each a place to drop files on
@@ -1073,6 +1126,10 @@ private:
             QScrollBar::add-line, QScrollBar::sub-line, QScrollBar::add-page, QScrollBar::sub-page { background: transparent; height: 0; width: 0; }
             QScrollBar:horizontal { background: transparent; height: %25px; margin: 0; }
             QScrollBar::handle:horizontal { background: %23; border-radius: %26px; min-width: 24px; margin: 2px; }
+            QTabBar { background-color: %1; }
+            QTabBar::tab { background-color: transparent; color: %12; padding: %14px %7px; margin: 0 2px %14px 0; border-radius: %15px; }
+            QTabBar::tab:hover { background-color: %10; color: %2; }
+            QTabBar::tab:selected { background-color: %19; color: %2; }
             #fmQueue { background-color: %1; }
             #fmQueue QLabel { background: transparent; }
             #fmQueueHead, #fmQueueDetail { color: %12; font-size: %24px; }
@@ -1090,7 +1147,7 @@ private:
     }
 
     void navigateTo(const QString& target, bool recordHistory, const QString& selectItem = QString()) {
-        QString norm = isTrashUri(target) ? QString("trash:///") : isRecentUri(target) ? QString("recent:///") : isRavenUri(target) ? target
+        QString norm = isTrashUri(target) ? QString("trash:///") : isRecentUri(target) ? QString("recent:///") : isRavenUri(target) || isSearchUri(target) ? target
                                                                                                                  : QDir(target).canonicalPath();
         if (norm.isEmpty()) norm = target;
         m_currentPath = norm;
@@ -1098,7 +1155,8 @@ private:
         rebuildCrumbs();
         m_emptyTrashBtn->setVisible(isTrashUri(m_currentPath));
         m_newDirBtn->setEnabled(isPlainFolder(m_currentPath));
-        setWindowTitle((isRavenUri(m_currentPath) ? "RAVEN: " + ravenPeer(m_currentPath).value("name").toString() : isRecentUri(m_currentPath) ? QString("Recent") :
+        setWindowTitle((isRavenUri(m_currentPath) ? "RAVEN: " + ravenPeer(m_currentPath).value("name").toString() : isSearchUri(m_currentPath) ? "Search: " + m_searchText :
+                        isRecentUri(m_currentPath) ? QString("Recent") :
                         isTrashUri(m_currentPath) ? QString("Trash") : QFileInfo(m_currentPath).fileName().isEmpty() ? QString("/") : QFileInfo(m_currentPath).fileName()) + " — INDEX");
 
         if (recordHistory) {
@@ -1111,6 +1169,7 @@ private:
         m_backBtn->setEnabled(m_historyIndex > 0);
         m_fwdBtn->setEnabled(m_historyIndex + 1 < m_history.size());
         m_upBtn->setEnabled(!isTrashUri(m_currentPath) && m_currentPath != "/");
+        keepTab();
 
         for (int i = 0; i < m_places->count(); ++i) {
             auto* pit = m_places->item(i);
@@ -1351,6 +1410,202 @@ private:
         savePrefs();
         refresh();
     }
+    // ------------------------------------------------------------------------------------------ open with
+    // The programs that say they open a kind of file: the desktop entries of the data directories. The one you chose
+    // for a kind is kept where the desktop standard keeps it ($XDG_CONFIG_HOME/mimeapps.list), so other programs agree.
+    struct App { QString id, name, exec, file; QStringList mimes; };
+    QList<App> m_apps;
+    bool m_appsRead = false;
+    const QList<App>& apps() {
+        if (m_appsRead) return m_apps;
+        m_appsRead = true;
+        QStringList dirs{fq::dataHome() + "/applications"};
+        QString sys = qEnvironmentVariable("XDG_DATA_DIRS");
+        for (const QString& d : (sys.isEmpty() ? QString("/usr/local/share:/usr/share") : sys).split(':', Qt::SkipEmptyParts)) dirs.append(d + "/applications");
+        QSet<QString> seen;
+        for (const QString& dir : dirs) {
+            for (const QFileInfo& fi : QDir(dir).entryInfoList({"*.desktop"}, QDir::Files, QDir::Name)) {
+                if (seen.contains(fi.fileName())) continue;         // the first directory wins, as the standard says
+                seen.insert(fi.fileName());
+                QFile f(fi.absoluteFilePath());
+                if (!f.open(QIODevice::ReadOnly)) continue;
+                App a;
+                a.id = fi.fileName();
+                a.file = fi.absoluteFilePath();
+                bool inEntry = false, hidden = false, isApp = false;
+                for (const QByteArray& raw : f.readAll().split('\n')) {
+                    QString line = QString::fromUtf8(raw).trimmed();
+                    if (line.startsWith('[')) { inEntry = line == "[Desktop Entry]"; continue; }
+                    if (!inEntry) continue;
+                    if (line.startsWith("Name=")) a.name = line.mid(5);
+                    else if (line.startsWith("Exec=")) a.exec = line.mid(5);
+                    else if (line.startsWith("MimeType=")) a.mimes = line.mid(9).split(';', Qt::SkipEmptyParts);
+                    else if (line == "NoDisplay=true" || line == "Hidden=true") hidden = true;
+                    else if (line == "Type=Application") isApp = true;
+                }
+                if (isApp && !hidden && !a.exec.isEmpty() && !a.mimes.isEmpty()) m_apps.append(a);
+            }
+        }
+        return m_apps;
+    }
+    QList<App> appsFor(const QString& path) {
+        QMimeType mt = m_mimes.mimeTypeForFile(path);
+        QStringList kinds{mt.name()};
+        kinds += mt.aliases();
+        kinds += mt.allAncestors();
+        QList<App> out;
+        QString chosen = defaultAppId(mt.name());
+        for (const QString& kind : kinds)
+            for (const App& a : apps())
+                if (a.mimes.contains(kind) && std::none_of(out.begin(), out.end(), [&](const App& o) { return o.id == a.id; })) {
+                    if (a.id == chosen) out.prepend(a); else out.append(a);
+                }
+        return out;
+    }
+    static QString mimeappsPath() {
+        QString c = qEnvironmentVariable("XDG_CONFIG_HOME");
+        return (c.isEmpty() ? QDir::homePath() + "/.config" : c) + "/mimeapps.list";
+    }
+    QString defaultAppId(const QString& mime) const {
+        for (const QString& file : {mimeappsPath(), fq::dataHome() + "/applications/mimeapps.list"}) {
+            QFile f(file);
+            if (!f.open(QIODevice::ReadOnly)) continue;
+            bool in = false;
+            for (const QByteArray& raw : f.readAll().split('\n')) {
+                QString line = QString::fromUtf8(raw).trimmed();
+                if (line.startsWith('[')) { in = line == "[Default Applications]"; continue; }
+                if (in && line.startsWith(mime + "=")) return line.mid(mime.size() + 1).split(';', Qt::SkipEmptyParts).value(0);
+            }
+        }
+        return QString();
+    }
+    bool setDefaultApp(const QString& mime, const QString& id) {
+        QList<QByteArray> lines, out;
+        QFile f(mimeappsPath());
+        if (f.open(QIODevice::ReadOnly)) { lines = f.readAll().split('\n'); f.close(); }
+        while (!lines.isEmpty() && lines.last().trimmed().isEmpty()) lines.removeLast();
+        bool in = false, saw = false, placed = false;
+        QByteArray mine = (mime + "=" + id).toUtf8();
+        for (const QByteArray& raw : lines) {
+            QByteArray line = raw.trimmed();
+            if (line.startsWith('[')) {
+                if (in && !placed) { out.append(mine); placed = true; }
+                in = line == "[Default Applications]";
+                saw = saw || in;
+            } else if (in && line.startsWith((mime + "=").toUtf8())) { if (!placed) out.append(mine); placed = true; continue; }
+            out.append(raw);
+        }
+        if (in && !placed) out.append(mine);
+        if (!saw) { out.append("[Default Applications]"); out.append(mine); }
+        QDir().mkpath(QFileInfo(mimeappsPath()).absolutePath());
+        QSaveFile save(mimeappsPath());
+        if (!save.open(QIODevice::WriteOnly)) return false;
+        save.write(out.join('\n') + "\n");
+        return save.commit();
+    }
+    // start a program on files, its Exec line read the standard way (%f one file, %F all, %u and %U the same as URLs)
+    void launch(const App& app, const QStringList& paths) {
+        QStringList words = QProcess::splitCommand(app.exec), args;
+        bool placed = false;
+        for (const QString& w : words) {
+            if (w == "%f" || w == "%u") { if (!paths.isEmpty()) args.append(w == "%u" ? QUrl::fromLocalFile(paths.first()).toString() : paths.first()); placed = true; }
+            else if (w == "%F") { args += paths; placed = true; }
+            else if (w == "%U") { for (const QString& p : paths) args.append(QUrl::fromLocalFile(p).toString()); placed = true; }
+            else if (w == "%i" || w == "%c" || w == "%k") continue;
+            else args.append(QString(w).replace("%%", "%"));
+        }
+        if (args.isEmpty()) return;
+        if (!placed) args += paths;
+        QString program = args.takeFirst();
+        QProcess::startDetached(program, args, QFileInfo(paths.value(0)).absolutePath());
+        for (const QString& p : paths) noteOpened(p);
+    }
+
+    // ------------------------------------------------------------------------------------------ search
+    // Names with the text in them, in the folder shown and every folder below it. Walked by a thread of its own, the
+    // list filling as it goes; links are not followed, hidden things only when they are shown.
+    struct Search {
+        QMutex mutex;
+        QStringList found;
+        std::atomic<bool> stop{false}, done{false};
+    };
+    std::shared_ptr<Search> m_search;
+    QString m_searchText, m_searchRoot;
+    int m_searchShown = 0;
+    void startSearch(const QString& text) {
+        QString needle = text.trimmed();
+        QString root = isSearchUri(m_currentPath) ? m_searchRoot : m_currentPath;
+        if (needle.isEmpty() || !QFileInfo(root).isDir()) return;
+        if (m_search) m_search->stop = true;
+        m_search = std::make_shared<Search>();
+        m_searchText = needle;
+        m_searchRoot = root;
+        m_searchShown = 0;
+        auto state = m_search;
+        bool hidden = m_showHidden;
+        QThread* worker = QThread::create([state, root, needle, hidden] {
+            QStringList todo{root};
+            while (!todo.isEmpty() && !state->stop) {
+                QString dir = todo.takeFirst();
+                QDir::Filters flags = QDir::AllEntries | QDir::NoDotAndDotDot | QDir::System;
+                if (hidden) flags |= QDir::Hidden;
+                const auto entries = QDir(dir).entryInfoList(flags, QDir::Name | QDir::IgnoreCase);
+                QStringList hits;
+                for (const QFileInfo& e : entries) {
+                    if (e.fileName().contains(needle, Qt::CaseInsensitive)) hits.append(e.absoluteFilePath());
+                    if (e.isDir() && !e.isSymLink()) todo.append(e.absoluteFilePath());
+                }
+                if (!hits.isEmpty()) {
+                    QMutexLocker lock(&state->mutex);
+                    if (state->found.size() < 5000) state->found.append(hits);
+                    else state->stop = true;                         // enough: a narrower word is what is needed
+                }
+            }
+            state->done = true;
+        });
+        connect(worker, &QThread::finished, worker, &QObject::deleteLater);
+        worker->start(QThread::LowPriority);
+        navigateTo("search:///" + needle, true);
+    }
+    bool searching() const { return m_search && !m_search->done; }
+    void collectSearch() {
+        if (!m_search || !isSearchUri(m_currentPath)) return;
+        int have;
+        { QMutexLocker lock(&m_search->mutex); have = int(m_search->found.size()); }
+        if (have != m_searchShown || (m_search->done && !m_searchDoneShown)) { m_searchDoneShown = m_search->done; refresh(currentItemPath()); }
+    }
+    bool m_searchDoneShown = false;
+    void showSearch() {
+        m_tree->setHeaderLabels({"Name", "Size", "Modified", "Folder"});
+        QStringList found;
+        if (m_search) { QMutexLocker lock(&m_search->mutex); found = m_search->found; }
+        m_searchShown = int(found.size());
+        for (const QString& path : found) {
+            QFileInfo fi(path);
+            if (!fi.exists() && !fi.isSymLink()) continue;
+            bool isDir = fi.isDir() && !fi.isSymLink();
+            QIcon icon = iconFor(fi, isDir);
+            auto* tit = new EntryItem(m_tree);
+            tit->setIcon(0, icon);
+            tit->setText(0, fi.fileName());
+            tit->setText(1, isDir ? QString() : formatSize(fi.size()));
+            tit->setText(2, friendlyDate(fi.lastModified()));
+            tit->setText(3, QDir(m_searchRoot).relativeFilePath(fi.absolutePath()));
+            tit->setTextAlignment(1, Qt::AlignRight | Qt::AlignVCenter);
+            tit->setData(0, RolePath, path);
+            tit->setData(0, RoleIsDir, isDir);
+            for (int c = 1; c < 4; ++c) tit->setForeground(c, QColor(m_theme.fgDim));
+            auto* git = new QListWidgetItem(icon, fi.fileName(), m_grid);
+            git->setData(RolePath, path);
+            git->setData(RoleIsDir, isDir);
+            git->setToolTip(path);
+            if (!isDir) wantThumb(path, tit, git);
+        }
+        m_counts = QString("%1 found in %2%3").arg(found.size()).arg(QFileInfo(m_searchRoot).fileName().isEmpty() ? QString("/") : QFileInfo(m_searchRoot).fileName(),
+                                                          searching() ? QString("  ·  still looking…") : found.size() >= 5000 ? QString("  ·  stopped at 5000: try a longer word") : QString());
+        updateStatus();
+    }
+
     void showRecent() {
         m_tree->setHeaderLabels({"Name", "Size", "Opened", "Folder"});
         int n = 0;
@@ -1499,6 +1754,22 @@ private:
         }
         return o;
     }
+    // who may do what, from nine letters (rwxr-x---); true when the file took it
+    static bool setPermissionLetters(const QString& path, const QString& letters) {
+        if (letters.size() != 9) return false;
+        const QFile::Permission order[] = {QFile::ReadOwner, QFile::WriteOwner, QFile::ExeOwner, QFile::ReadGroup, QFile::WriteGroup, QFile::ExeGroup,
+                                           QFile::ReadOther, QFile::WriteOther, QFile::ExeOther};
+        QFile::Permissions pm;
+        for (int i = 0; i < 9; ++i) {
+            if (letters[i] == QChar("rwx"[i % 3])) pm |= order[i];
+            else if (letters[i] != '-') return false;
+        }
+        if (pm.testFlag(QFile::ReadOwner)) pm |= QFile::ReadUser;
+        if (pm.testFlag(QFile::WriteOwner)) pm |= QFile::WriteUser;
+        if (pm.testFlag(QFile::ExeOwner)) pm |= QFile::ExeUser;
+        return !QFileInfo(path).isSymLink() && QFile::setPermissions(path, pm);
+    }
+
     void showProperties(const QString& path) {
         QJsonObject o = propertiesOf(path, false);
         QDialog dlg(this);
@@ -1518,7 +1789,25 @@ private:
         row("Modified", o.value("modified").toString());
         if (o.contains("created")) row("Created", o.value("created").toString());
         row("Owner", o.value("owner").toString() + " : " + o.value("group").toString());
-        row("Permissions", o.value("permissions").toString());
+        // permissions: nine letters to read, or to change (owner, group, others: read, write, run)
+        auto* perms = new QLineEdit(o.value("permissions").toString(), &dlg);
+        perms->setMaxLength(9);
+        perms->setToolTip("Owner, group, others: r to read, w to write, x to run or enter, - for not. Enter applies.");
+        auto* isProgram = new QCheckBox("Can be run as a program", &dlg);
+        isProgram->setChecked(o.value("permissions").toString().mid(2, 1) == "x");
+        isProgram->setVisible(QFileInfo(path).isFile());
+        form->addRow("Permissions", perms);
+        form->addRow(QString(), isProgram);
+        connect(perms, &QLineEdit::returnPressed, &dlg, [perms, path, isProgram] {
+            if (!setPermissionLetters(path, perms->text())) perms->setText(QString());
+            else isProgram->setChecked(perms->text().mid(2, 1) == "x");
+        });
+        connect(isProgram, &QCheckBox::clicked, &dlg, [perms, path](bool on) {
+            QString now = perms->text().size() == 9 ? perms->text() : QString("rw-r--r--");
+            now[2] = on ? 'x' : '-';
+            if (on) { if (now[3] == 'r') now[5] = 'x'; if (now[6] == 'r') now[8] = 'x'; } else { now[5] = '-'; now[8] = '-'; }
+            if (setPermissionLetters(path, now)) perms->setText(now);
+        });
         auto* buttons = new QDialogButtonBox(QDialogButtonBox::Close, &dlg);
         connect(buttons, &QDialogButtonBox::rejected, &dlg, &QDialog::reject);
         form->addRow(buttons);
@@ -1540,6 +1829,124 @@ private:
         dlg.exec();
     }
 
+    // ------------------------------------------------------------------------------------------ drives
+    // Partitions with a filesystem that are not mounted (lsblk), asked at most every few seconds. Mounting, unmounting
+    // and powering off go through udisksctl, as you, with no password asked here: what needs one is refused and said.
+    QList<QJsonObject> m_unmounted;
+    QElapsedTimer m_unmountedAge;
+    QList<QJsonObject> unmounted() {
+        if (m_unmountedAge.isValid() && m_unmountedAge.elapsed() < 4000) return m_unmounted;
+        m_unmountedAge.start();
+        m_unmounted.clear();
+        if (QStandardPaths::findExecutable("lsblk").isEmpty()) return m_unmounted;
+        QProcess p;
+        p.start("lsblk", {"-J", "-o", "PATH,LABEL,SIZE,MOUNTPOINT,TYPE,FSTYPE"});
+        if (!p.waitForFinished(1500)) { p.kill(); p.waitForFinished(500); return m_unmounted; }
+        std::function<void(const QJsonArray&)> walk = [&](const QJsonArray& list) {
+            for (const QJsonValue& v : list) {
+                QJsonObject d = v.toObject();
+                QString fs = d.value("fstype").toString(), type = d.value("type").toString();
+                bool plain = !fs.isEmpty() && fs != "swap" && fs != "crypto_LUKS" && fs != "LVM2_member" && fs != "linux_raid_member" && fs != "squashfs";
+                if (plain && (type == "part" || type == "disk") && d.value("mountpoint").isNull() && d.value("children").toArray().isEmpty()) m_unmounted.append(d);
+                walk(d.value("children").toArray());
+            }
+        };
+        walk(QJsonDocument::fromJson(p.readAllStandardOutput()).object().value("blockdevices").toArray());
+        return m_unmounted;
+    }
+    void drive(const QStringList& args, std::function<void(bool, const QString&)> then) {
+        if (QStandardPaths::findExecutable("udisksctl").isEmpty()) { m_statusLabel->setText("udisksctl is not here: drives cannot be mounted from INDEX"); return; }
+        auto* p = new QProcess(this);
+        m_tools++;
+        p->setProcessChannelMode(QProcess::MergedChannels);
+        connect(p, &QProcess::finished, this, [this, p, then](int code, QProcess::ExitStatus) {
+            m_tools--;
+            QString said = QString::fromUtf8(p->readAll()).trimmed().section('\n', -1);
+            m_unmountedAge.invalidate();
+            then(code == 0, said);
+            populatePlaces();
+            p->deleteLater();
+        });
+        p->start("udisksctl", args + QStringList{"--no-user-interaction"});
+    }
+    void mountDrive(const QString& device) {
+        m_statusLabel->setText("Mounting " + device + "…");
+        drive({"mount", "-b", device}, [this, device](bool ok, const QString& said) {
+            m_statusLabel->setText(ok ? said : "Could not mount " + device + ": " + said);
+            int at = int(said.indexOf(" at "));                      // "Mounted /dev/sdb1 at /run/media/you/NAME"
+            QString where = ok && at > 0 ? said.mid(at + 4).trimmed() : QString();
+            if (where.endsWith('.')) where.chop(1);
+            if (QFileInfo(where).isDir()) navigateTo(where, true);
+        });
+    }
+    void unmountDrive(const QString& mountPoint, bool powerOff) {
+        if (!isDriveMount(mountPoint)) { m_statusLabel->setText(mountPoint + " is not a drive that can be unmounted from here"); return; }
+        QString device = QString::fromUtf8(QStorageInfo(mountPoint).device());
+        if (device.isEmpty()) return;
+        if (m_currentPath == mountPoint || m_currentPath.startsWith(mountPoint + "/")) navigateTo(QDir::homePath(), true);   // not from inside it
+        drive({"unmount", "-b", device}, [this, device, powerOff](bool ok, const QString& said) {
+            m_statusLabel->setText(ok ? said : "Could not unmount " + device + ": " + said);
+            if (ok && powerOff) drive({"power-off", "-b", device}, [this, device](bool off, const QString& what) {
+                m_statusLabel->setText(off ? device + " can be taken out now" : "Unmounted, but not powered off: " + what);
+            });
+        });
+    }
+    bool isDriveMount(const QString& path) const {
+        if (path == "/" || !QFileInfo(path).isDir()) return false;
+        QStorageInfo vol(path);
+        return vol.isValid() && vol.rootPath() == path && vol.device().startsWith("/dev/") && !isPlace(path);
+    }
+
+    // ------------------------------------------------------------------------------------------ tabs
+    static QString tabLabel(const QString& path) {
+        if (isTrashUri(path)) return "Trash";
+        if (isRecentUri(path)) return "Recent";
+        if (isSearchUri(path)) return "Search";
+        if (isRavenUri(path)) return "RAVEN";
+        QString name = QFileInfo(path).fileName();
+        return name.isEmpty() ? QString("/") : name;
+    }
+    void keepTab() {                                                // the tab in front takes note of where the window is
+        if (m_tab < 0 || m_tab >= m_tabs.size()) return;
+        m_tabs[m_tab] = {m_currentPath, m_history, m_historyIndex};
+        m_tabBar->setTabText(m_tab, tabLabel(m_currentPath));
+        m_tabBar->setTabToolTip(m_tab, m_currentPath);
+    }
+    void openTab(const QString& path) {
+        keepTab();
+        Tab t{path, {path}, 0};
+        m_tabs.append(t);
+        m_switching = true;
+        m_tabBar->addTab(tabLabel(path));
+        m_switching = false;
+        m_tabBar->setVisible(true);
+        m_tabBar->setCurrentIndex(int(m_tabs.size()) - 1);
+    }
+    void switchTab(int i) {
+        if (m_switching || i < 0 || i >= m_tabs.size() || i == m_tab) return;
+        keepTab();
+        m_tab = i;
+        m_history = m_tabs[i].history;
+        m_historyIndex = m_tabs[i].index;
+        navigateTo(m_tabs[i].path, false);
+    }
+    void closeTab(int i) {
+        if (m_tabs.size() < 2 || i < 0 || i >= m_tabs.size()) return;
+        keepTab();
+        m_switching = true;
+        m_tabs.removeAt(i);
+        m_tabBar->removeTab(i);
+        m_switching = false;
+        m_tab = -1;                                                 // whichever the bar shows now is taken up afresh
+        switchTab(std::clamp(m_tabBar->currentIndex(), 0, int(m_tabs.size()) - 1));
+        m_tabBar->setVisible(m_tabs.size() > 1);
+    }
+    QJsonArray tabsJson() const {
+        QJsonArray out;
+        for (int i = 0; i < m_tabs.size(); ++i) out.append(i == m_tab ? m_currentPath : m_tabs[i].path);
+        return out;
+    }
+
     void typePath() {
         m_pathEdit->setText(m_currentPath);
         m_pathStack->setCurrentIndex(1);
@@ -1552,6 +1959,11 @@ private:
         QList<QPair<QString, QString>> out;                        // label, where it leads
         if (isTrashUri(path)) { out.append(QPair<QString, QString>("Trash", "trash:///")); return out; }
         if (isRecentUri(path)) { out.append(QPair<QString, QString>("Recent", "recent:///")); return out; }
+        if (isSearchUri(path)) {
+            for (const auto& c : crumbsFor(m_searchRoot)) out.append(c);
+            out.append(QPair<QString, QString>("“" + m_searchText + "”", path));
+            return out;
+        }
         if (isRavenUri(path)) {
             out.append(QPair<QString, QString>("RAVEN", QString()));
             out.append(QPair<QString, QString>(ravenPeer(path).value("name").toString(), path));
@@ -1642,6 +2054,7 @@ private:
         m_thumbs.forget();
         m_tree->setSortingEnabled(false);
         if (isRavenUri(m_currentPath)) { showRaven(); return; }
+        if (isSearchUri(m_currentPath)) { showSearch(); return; }
         if (isRecentUri(m_currentPath)) { showRecent(); applyFilter(); return; }
         const bool inTrash = isTrashUri(m_currentPath);
         QString dirPath = inTrash ? trashFilesDir() : m_currentPath;
@@ -1795,7 +2208,7 @@ private:
             text = QString("%1 selected").arg(sel.size()) + (folders ? QString() : "  ·  " + formatSize(sum));
         }
         m_statusLabel->setText(text);
-        if (isRavenUri(m_currentPath) || (isRecentUri(m_currentPath) && selectedEntries().isEmpty())) { m_statusLabel->setText(m_counts); m_freeLabel->clear(); return; }
+        if (isRavenUri(m_currentPath) || (isVirtualList(m_currentPath) && selectedEntries().isEmpty())) { m_statusLabel->setText(m_counts); m_freeLabel->clear(); return; }
         QStorageInfo vol(isTrashUri(m_currentPath) ? trashFilesDir() : m_currentPath);
         m_freeLabel->setText(vol.isValid() ? formatSize(vol.bytesAvailable()) + " free" : QString());
     }
@@ -1854,6 +2267,10 @@ private:
         }
         noteOpened(first.path);
         if (m_unattended) return;                                   // no one at the window: nothing is started
+        QString chosen = defaultAppId(m_mimes.mimeTypeForFile(first.path).name());   // the program you chose for this kind
+        if (!chosen.isEmpty())
+            for (const App& a : apps())
+                if (a.id == chosen) { launch(a, {first.path}); return; }
         if (isArchiveName(first.path) && !QStandardPaths::findExecutable("ark").isEmpty()) {
             QProcess::startDetached("ark", {first.path});
             return;
@@ -1997,7 +2414,7 @@ private:
 
     void copySelected(bool cut) {
         if (isRavenUri(m_currentPath)) return;
-        if (isRecentUri(m_currentPath)) cut = false;
+        if (isVirtualList(m_currentPath)) cut = false;
         auto paths = selectedPaths();
         if (paths.isEmpty()) return;
         m_clipPaths = paths;
@@ -2092,6 +2509,7 @@ private:
 
     void pollQueue() {
         collectThumbs();
+        collectSearch();
         const QList<fq::Job> jobs = m_queue.snapshot();
         QSet<int> alive;
         int waiting = 0, running = 0, held = 0;
@@ -2213,14 +2631,14 @@ private:
             cut = false;
         }
         if (sources.isEmpty()) return;
-        if (isRecentUri(m_currentPath)) return;
+        if (isVirtualList(m_currentPath)) return;
         if (isRavenUri(m_currentPath)) { ravenSend(m_currentPath, sources); return; }      // pasted on a computer: sent to it
         enqueue(cut ? fq::Kind::Move : fq::Kind::Copy, sources, m_currentPath);
         if (cut) { m_clipPaths.clear(); m_clipCut = false; }
     }
 
     void trashSelected() {
-        if (isRavenUri(m_currentPath) || isRecentUri(m_currentPath)) return;
+        if (isRavenUri(m_currentPath) || isVirtualList(m_currentPath)) return;
         if (isTrashUri(m_currentPath)) { deletePermanentlySelected(); return; }
         enqueue(fq::Kind::Trash, selectedPaths());
     }
@@ -2233,7 +2651,7 @@ private:
     }
 
     void deletePermanentlySelected() {
-        if (isRavenUri(m_currentPath) || isRecentUri(m_currentPath)) return;
+        if (isRavenUri(m_currentPath) || isVirtualList(m_currentPath)) return;
         auto sel = selectedEntries();
         if (sel.isEmpty()) return;
         if (QMessageBox::question(this, "Delete Permanently",
@@ -2360,13 +2778,23 @@ private:
             if (!sel.isEmpty() && QFileInfo::exists(paths.first())) add("open", "Open", [this] { activateSelected(); });
             return out;
         }
-        const bool inTrash = isTrashUri(m_currentPath), inRecent = isRecentUri(m_currentPath), one = sel.size() == 1, filesOnly = !sel.isEmpty() && !anyDir;
+        const bool inTrash = isTrashUri(m_currentPath), inRecent = isVirtualList(m_currentPath), one = sel.size() == 1, filesOnly = !sel.isEmpty() && !anyDir;
         const bool archiveProgram = !QStandardPaths::findExecutable("ark").isEmpty();
 
         if (!sel.isEmpty() && !inTrash) {
             add("open", "Open", [this] { activateSelected(); });
+            if (one && sel.first().isDir) add("open-tab", "Open in New Tab", [this, p = paths.first()] { openTab(p); });
             if (one && sel.first().isDir)
                 add("open-window", "Open in New Window", [p = paths.first()] { QProcess::startDetached(QCoreApplication::applicationFilePath(), {p}); });
+            if (filesOnly) {                                         // the programs that open this kind; the first is the one in use
+                const QList<App> can = appsFor(paths.first());
+                QString kind = m_mimes.mimeTypeForFile(paths.first()).name();
+                for (const App& a : can) add("open-with:" + a.id, a.name, [this, a, paths] { launch(a, paths); }, "Open With");
+                for (const App& a : can)
+                    add("always-with:" + a.id, a.name, [this, a, kind] {
+                        if (setDefaultApp(kind, a.id)) m_statusLabel->setText(kind + " opens with " + a.name + " from now on");
+                    }, "Always Open With");
+            }
             if (one && hasScript("quicklook.sh")) add("quick-look", "Quick look\tSpace", [this] { triggerQuickLook(); });
 
             // archives: unpacking and packing are jobs in the queue; the archive program opens one to look inside
@@ -2420,7 +2848,7 @@ private:
             if (inRecent) {
                 sep = true;
                 if (one) add("show-in-folder", "Show in Its Folder", [this, p = paths.first()] { navigateTo(QFileInfo(p).absolutePath(), true, p); });
-                add("forget", "Forget", [this, paths] { forgetOpened(paths); });
+                if (isRecentUri(m_currentPath)) add("forget", "Forget", [this, paths] { forgetOpened(paths); });
             }
 
             sep = true;
@@ -2452,6 +2880,8 @@ private:
             add("new-file", "New File…", [this] { createFile(); });
             add("terminal", "Open Terminal Here", [this] { openTerminalHere(m_currentPath); });
             if (sel.isEmpty()) {
+                add("new-tab", "New Tab\tCtrl+T", [this] { openTab(m_currentPath); });
+                if (m_tabs.size() > 1) add("close-tab", "Close Tab\tCtrl+W", [this] { closeTab(m_tab); });
                 if (isPlace(m_currentPath)) add("unpin-here", "Unpin This Folder", [this] { setPinned(m_currentPath, false); });
                 else add("pin-here", "Pin This Folder to Places", [this] { setPinned(m_currentPath, true); });
                 add("properties", "Properties", [this] { showProperties(m_currentPath); });
@@ -2500,6 +2930,8 @@ public:
     bool runAction(const QString& id) {
         for (const Act& a : actionsFor(selectedEntries()))
             if (a.id == id) { a.run(); return true; }
+        for (const Act& a : actionsFor({}))                         // one of the folder's own (a right click beside the rows)
+            if (a.id == id) { m_tree->clearSelection(); m_grid->clearSelection(); a.run(); return true; }
         return false;
     }
 
@@ -2557,7 +2989,8 @@ int main(int argc, char** argv) {
     QString shot, action, dropOn;
     QStringList droppedFiles;
     bool drop = false, icons = false, completing = false, hold = false, placing = false;
-    QString placePath, placeBefore;
+    QString placePath, placeBefore, search, chmodLetters, chmodPath, mount, unmount;
+    bool eject = false;
     QStringList copied, thenActions;
     QString view, complete, properties, iconName, iconDir;
     bool listActions = false;
@@ -2577,6 +3010,11 @@ int main(int argc, char** argv) {
         else if (args[i] == "--move") moveHere = true;
         else if (args[i] == "--icons") icons = true;
         else if (args[i] == "--hold") hold = true;
+        else if (args[i] == "--search" && i + 1 < args.size()) search = args[++i];
+        else if (args[i] == "--chmod" && i + 2 < args.size()) { chmodLetters = args[++i]; chmodPath = args[++i]; }
+        else if (args[i] == "--mount" && i + 1 < args.size()) mount = args[++i];
+        else if (args[i] == "--unmount" && i + 1 < args.size()) unmount = args[++i];
+        else if (args[i] == "--eject" && i + 1 < args.size()) { unmount = args[++i]; eject = true; }
         else if (args[i] == "--place-before" && i + 2 < args.size()) { placePath = args[++i]; placeBefore = args[++i]; placing = true; }
         else if (args[i] == "--copied" && i + 1 < args.size()) { while (i + 1 < args.size() && !args[i + 1].startsWith("--")) copied.append(args[++i]); }
         else if (args[i] == "--then" && i + 1 < args.size()) thenActions.append(args[++i]);
@@ -2605,6 +3043,10 @@ int main(int argc, char** argv) {
     }
     if (icons) win.showIcons();
     if (hold) win.setHold(true);
+    if (!chmodPath.isEmpty()) return win.chmodForTest(chmodPath, chmodLetters) ? 0 : 1;
+    if (!search.isEmpty()) win.searchForTest(search);
+    if (!mount.isEmpty()) win.mountForTest(mount);
+    if (!unmount.isEmpty()) win.unmountForTest(unmount, eject);
     if (placing) win.placeBeforeForTest(placePath, placeBefore);
     if (!copied.isEmpty()) win.setCopied(copied);
     if (!view.isEmpty()) win.showView(view);
@@ -2627,7 +3069,6 @@ int main(int argc, char** argv) {
             out.insert("ran", win.runAction(action));
             win.settle();
             for (const QString& next : thenActions) {              // --then ID: more of them, one after another, in the same window
-                win.selectPaths(picked);
                 out.insert("ran:" + next, win.runAction(next));
                 win.settle();
             }

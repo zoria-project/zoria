@@ -523,3 +523,184 @@ class RenameMany(Base):
         out = self.run_files(self.here, "--action", "rename-many", self.here / "old x 1.txt", self.here / "old x 2.txt", "--then", "undo",
                              REVISH_FILES_ANSWER="y #")
         self.assertEqual({p.name: p.read_text() for p in self.here.iterdir()}, {"old x 1.txt": "was x1", "old x 2.txt": "was x2"})
+
+
+class OpenWith(Base):
+    def setUp(self):
+        super().setUp()
+        self.apps = self.tmp / "sys/applications"
+        self.apps.mkdir(parents=True)
+        self.log = self.tmp / "opened.log"
+        stub = self.tmp / "viewer.sh"
+        stub.write_text('#!/bin/sh\n{ printf "%s" "$0"; for a in "$@"; do printf " [%s]" "$a"; done; echo; } >> "$OPEN_LOG"\n')
+        stub.chmod(0o755)
+        for ident, name, mimes, exe in (("viewer.desktop", "Viewer", "text/plain;", f"{stub} --view %f"),
+                                        ("editor.desktop", "Editor", "text/plain;text/markdown;", f"{stub} --edit %F"),
+                                        ("web.desktop", "Web", "text/html;", f"{stub} %U"),
+                                        ("hidden.desktop", "Hidden", "text/plain;", f"{stub} nope")):
+            (self.apps / ident).write_text(f"[Desktop Entry]\nType=Application\nName={name}\nExec={exe}\nMimeType={mimes}\n"
+                                           + ("NoDisplay=true\n" if ident == "hidden.desktop" else ""))
+        # the stand-in programs first, then the system's own data (the list of file kinds lives there; its programs may
+        # show up in the lists too, so the tests look only for their own)
+        self.extra = {"XDG_DATA_DIRS": f"{self.tmp / 'sys'}:/usr/share", "OPEN_LOG": str(self.log)}
+        (self.here / "a b.txt").write_text("text")
+        (self.here / "c.txt").write_text("text")
+
+    def acts(self, *paths):
+        return {a["id"]: a for a in self.run_files(self.here, "--list-actions", *paths, **self.extra)["actions"]}
+
+    def opened(self):
+        for _ in range(50):
+            if self.log.exists() and self.log.read_text().strip():
+                return self.log.read_text().splitlines()
+            time.sleep(0.1)
+        return []
+
+    def test_the_programs_for_a_kind_are_offered_and_one_can_be_chosen_for_good(self):
+        acts = self.acts(self.here / "a b.txt")
+        ours = [(a["label"], a["menu"]) for i, a in acts.items() if i in ("open-with:editor.desktop", "open-with:viewer.desktop")]
+        self.assertEqual(ours, [("Editor", "Open With"), ("Viewer", "Open With")])
+        self.assertNotIn("open-with:hidden.desktop", acts)
+        self.assertNotIn("open-with:web.desktop", acts)
+        self.assertFalse([i for i in self.acts(self.here) if i.startswith("open-with")])   # nothing selected: nothing to open
+        out = self.run_files(self.here, "--action", "always-with:viewer.desktop", self.here / "a b.txt", **self.extra)
+        self.assertIn("opens with Viewer", out["state"]["status"])
+        self.assertEqual((self.tmp / "config/mimeapps.list").read_text(), "[Default Applications]\ntext/plain=viewer.desktop\n")
+        acts = self.acts(self.here / "a b.txt")
+        self.assertEqual([a["label"] for i, a in acts.items() if i.startswith("open-with:")][0], "Viewer")   # the chosen one first
+
+    def test_the_program_gets_the_files_the_way_its_entry_asks(self):
+        self.run_files(self.here, "--action", "open-with:editor.desktop", self.here / "a b.txt", self.here / "c.txt", **self.extra)
+        self.assertEqual(self.opened(), [f"{self.tmp}/viewer.sh [--edit] [{self.here}/a b.txt] [{self.here}/c.txt]"])
+        self.log.unlink()
+        self.run_files(self.here, "--action", "open-with:viewer.desktop", self.here / "a b.txt", **self.extra)
+        self.assertEqual(self.opened(), [f"{self.tmp}/viewer.sh [--view] [{self.here}/a b.txt]"])
+        self.assertEqual([e["name"] for e in self.dump("recent:///", **self.extra)["entries"]][:1], ["a b.txt"])   # opening is remembered
+
+    def test_what_else_the_list_of_chosen_programs_holds_is_kept(self):
+        cfg = self.tmp / "config"
+        cfg.mkdir()
+        theirs = "[Added Associations]\nimage/png=gimp.desktop;\n\n[Default Applications]\nimage/png=imv.desktop\ntext/plain=old.desktop\n\n[Removed Associations]\nx=y\n"
+        (cfg / "mimeapps.list").write_text(theirs)
+        out = self.run_files(self.here, "--action", "always-with:editor.desktop", self.here / "a b.txt", **self.extra)
+        self.assertTrue(out["ran"])
+        self.assertEqual((cfg / "mimeapps.list").read_text(), theirs.replace("text/plain=old.desktop", "text/plain=editor.desktop"))
+
+
+class SearchBelow(Base):
+    def test_names_are_found_in_the_folder_and_below_it(self):
+        deep = self.here / "one/two/three"
+        deep.mkdir(parents=True)
+        for path in ("Report 2026.txt", "one/report-draft.md", "one/two/three/final REPORT.pdf", "one/other.txt", "one/.hidden-report"):
+            (self.here / path).write_text("x")
+        (self.here / "reports").mkdir()
+        (self.here / "loop").symlink_to(self.here)                 # a link back up: not followed, so the search ends
+        state = self.dump(self.here, "--search", "report")
+        found = sorted(e["name"] for e in state["entries"])
+        self.assertEqual(found, ["Report 2026.txt", "final REPORT.pdf", "report-draft.md", "reports"])   # any case; hidden ones not shown
+        self.assertEqual(state["status"], "4 found in here")
+        self.assertEqual(state["title"], "Search: report — INDEX")
+        self.assertEqual([c["label"] for c in state["crumbs"]][-2:], ["here", "“report”"])
+        self.assertEqual(self.dump(self.here, "--search", "nothing-like-this")["status"], "0 found in here")
+
+    def test_what_is_found_can_be_opened_where_it_is_but_not_lost_from_there(self):
+        (self.here / "sub").mkdir()
+        (self.here / "sub/needle.txt").write_text("n")
+        acts = [a["id"] for a in self.run_files(self.here, "--search", "needle", "--list-actions", self.here / "sub/needle.txt")["actions"]]
+        self.assertTrue({"open", "show-in-folder", "copy", "properties"} <= set(acts))
+        self.assertFalse({"trash", "cut", "rename", "forget", "paste", "new-folder"} & set(acts))
+        out = self.run_files(self.here, "--search", "needle", "--action", "show-in-folder", self.here / "sub/needle.txt")
+        self.assertEqual(out["state"]["path"], str(self.here / "sub"))
+
+
+class Tabs(Base):
+    def test_a_folder_opens_in_a_tab_of_its_own_and_tabs_close(self):
+        (self.here / "a").mkdir()
+        (self.here / "a/inner.txt").write_text("i")
+        state = self.dump(self.here)
+        self.assertEqual((state["tabs"], state["tab"]), ([str(self.here)], 0))
+        out = self.run_files(self.here, "--action", "open-tab", self.here / "a")
+        state = out["state"]
+        self.assertEqual((state["tabs"], state["tab"], state["path"]), ([str(self.here), str(self.here / "a")], 1, str(self.here / "a")))
+        self.assertEqual([e["name"] for e in state["entries"]], ["inner.txt"])
+        out = self.run_files(self.here, "--action", "open-tab", self.here / "a", "--then", "close-tab")
+        state = out["state"]
+        self.assertEqual((state["tabs"], state["tab"], state["path"]), ([str(self.here)], 0, str(self.here)))   # back on the one that is left
+        self.assertNotIn("close-tab", self.offered())              # one tab: nothing to close
+        self.assertIn("new-tab", self.offered())
+
+
+class Permissions(Base):
+    def test_nine_letters_set_who_may_do_what(self):
+        f = self.here / "script.sh"
+        f.write_text("#!/bin/sh\n")
+        f.chmod(0o644)
+        env = dict(os.environ, QT_QPA_PLATFORM="offscreen", HOME=str(self.tmp), XDG_CONFIG_HOME=str(self.tmp / "config"), XDG_CACHE_HOME=str(self.tmp / "cache"),
+                   XDG_DATA_HOME=str(self.tmp / "data"), XDG_STATE_HOME=str(self.tmp / "state"), REVISH_FILES_ROOT=str(self.bare))
+
+        def chmod(letters, path=f):
+            return subprocess.run([str(FILES), "--chmod", letters, str(path)], env=env, capture_output=True, timeout=30).returncode
+
+        self.assertEqual(chmod("rwxr-x---"), 0)
+        self.assertEqual(oct(f.stat().st_mode & 0o777), "0o750")
+        self.assertEqual(self.run_files("--properties", f)["permissions"], "rwxr-x---")
+        for bad in ("rwx", "rwxrwxrwxr", "abcdefghi", "wrxr-x---"):
+            self.assertNotEqual(chmod(bad), 0, bad)
+            self.assertEqual(oct(f.stat().st_mode & 0o777), "0o750", bad)
+        target = self.here / "target"
+        target.write_text("t")
+        target.chmod(0o600)
+        (self.here / "link").symlink_to(target)
+        self.assertNotEqual(chmod("rwxrwxrwx", self.here / "link"), 0)   # a link's target is not changed through the link
+        self.assertEqual(oct(target.stat().st_mode & 0o777), "0o600")
+
+
+class Drives(Base):
+    """Drives that are there but not mounted, and mounting one: against stand-ins for lsblk and udisksctl, which only
+    write down what they were asked. No real drive is touched."""
+
+    def setUp(self):
+        super().setUp()
+        self.bin = self.tmp / "bin"
+        self.bin.mkdir()
+        self.log = self.tmp / "drives.log"
+        self.usb = self.tmp / "media/USB STICK"
+        self.usb.mkdir(parents=True)
+        lsblk = {"blockdevices": [
+            {"path": "/dev/fake0", "label": None, "size": "500G", "mountpoint": None, "type": "disk", "fstype": None, "children": [
+                {"path": "/dev/fake0p1", "label": "ROOT", "size": "400G", "mountpoint": "/", "type": "part", "fstype": "btrfs"},
+                {"path": "/dev/fake0p2", "label": None, "size": "16G", "mountpoint": None, "type": "part", "fstype": "swap"},
+                {"path": "/dev/fake0p3", "label": "DATA", "size": "84G", "mountpoint": None, "type": "part", "fstype": "ext4"}]},
+            {"path": "/dev/fake1", "label": None, "size": "32G", "mountpoint": None, "type": "disk", "fstype": None, "children": [
+                {"path": "/dev/fake1p1", "label": None, "size": "32G", "mountpoint": None, "type": "part", "fstype": "vfat"}]},
+            {"path": "/dev/fake2", "label": None, "size": "1T", "mountpoint": None, "type": "disk", "fstype": "crypto_LUKS"}]}
+        (self.bin / "lsblk").write_text("#!/bin/sh\ncat <<'EOF'\n" + json.dumps(lsblk) + "\nEOF\n")
+        (self.bin / "udisksctl").write_text(f'#!/bin/sh\necho "$@" >> "{self.log}"\n'
+                                            f'case "$1 $3" in "mount /dev/fake1p1") echo "Mounted /dev/fake1p1 at {self.usb}" ;; '
+                                            '"mount /dev/fake0p3") echo "Error mounting /dev/fake0p3: Not authorized to perform operation"; exit 1 ;; esac\n')
+        for tool in ("lsblk", "udisksctl"):
+            (self.bin / tool).chmod(0o755)
+        self.extra = {"PATH": f"{self.bin}:{os.environ['PATH']}"}
+
+    def test_what_is_not_mounted_is_listed_among_the_devices(self):
+        places = [(p["label"], p["path"]) for p in self.dump(self.here, **self.extra)["places"]]
+        self.assertIn(("DATA", "mount:///dev/fake0p3"), places)
+        self.assertIn(("32G drive", "mount:///dev/fake1p1"), places)      # no label: its size
+        paths = [p for _, p in places]
+        for never in ("mount:///dev/fake0p2", "mount:///dev/fake0p1", "mount:///dev/fake2", "mount:///dev/fake0", "mount:///dev/fake1"):
+            self.assertNotIn(never, paths)                              # swap, what is mounted, what is locked, whole disks with partitions
+
+    def test_mounting_goes_there_and_a_refusal_is_said(self):
+        state = self.dump(self.here, "--mount", "/dev/fake1p1", **self.extra)
+        self.assertEqual(self.log.read_text().splitlines(), ["mount -b /dev/fake1p1 --no-user-interaction"])   # as you, no password asked
+        self.assertEqual(state["path"], str(self.usb))
+        state = self.dump(self.here, "--mount", "/dev/fake0p3", **self.extra)
+        self.assertEqual(state["path"], str(self.here))
+        self.assertIn("Could not mount /dev/fake0p3", state["status"])
+        self.assertIn("Not authorized", state["status"])
+
+    def test_only_a_drives_own_mount_point_can_be_unmounted(self):
+        for where in (self.here, self.tmp, Path("/")):
+            state = self.dump(self.here, "--eject", where, **self.extra)
+            self.assertIn("not a drive that can be unmounted", state["status"])
+        self.assertFalse(self.log.exists())                        # nothing was asked of udisksctl
