@@ -264,8 +264,8 @@ class Stage2ScalingAndFrames(unittest.TestCase):
         self.assertIn("p >= len + 0.4", media)
 
 
-class Stage3AttacheAndProgman(unittest.TestCase):
-    """Richer retro workstation style for ATTACHE and full MDI + 32x32 pixel icons for PROGMAN."""
+class Stage3AttacheAndGroupWindows(unittest.TestCase):
+    """Richer retro workstation style for ATTACHE and full MDI + 32x32 pixel icons for the group windows (once PROGMAN's; still a launcher style)."""
 
     def test_attache_has_status_leds_deep_bevels_and_sculpted_keycaps(self):
         import json
@@ -277,7 +277,7 @@ class Stage3AttacheAndProgman(unittest.TestCase):
         self.assertIn("id: ledBezel", (ROOT / "modules/bar/Bar.qml").read_text())
         self.assertIn("readonly property bool keycap:", (ROOT / "modules/bar/BarButton.qml").read_text())
 
-    def test_progman_has_32x32_vga_pixel_icons_and_full_mdi_features(self):
+    def test_group_windows_have_32x32_vga_pixel_icons_and_full_mdi_features(self):
         from PIL import Image
         vga = {(0, 0, 0), (255, 255, 255), (192, 192, 192), (128, 128, 128), (255, 255, 0), (128, 128, 0), (255, 0, 0), (128, 0, 0),
                (0, 0, 128), (0, 0, 255), (0, 128, 128), (0, 255, 255), (0, 128, 0), (0, 255, 0), (255, 0, 255)}
@@ -400,6 +400,22 @@ class Stage4FileManagerAndIcons(unittest.TestCase):
         self.assertTrue((ROOT / "modules/sidebar/LookingGlassControl.qml").is_file())
         sidebar = (ROOT / "modules/sidebar/Sidebar.qml").read_text()
         self.assertIn('source: "LookingGlassControl.qml"', sidebar)
+
+
+class Imports(unittest.TestCase):
+    def test_a_file_that_uses_the_settings_imports_them(self):
+        # Config and Theme live in qs.config. A file that names them without importing it loads all the same, and every
+        # binding that touches them fails with a ReferenceError: that is how the shell stopped seeing every media player
+        # for an afternoon (services/Media.qml, 2026-12-09).
+        import re
+        missing = []
+        files = list((ROOT / "services").glob("*.qml")) + list((ROOT / "modules").rglob("*.qml")) + list((ROOT / "components").glob("*.qml"))
+        for p in files:
+            text = p.read_text()
+            code = re.sub(r"//[^\n]*", "", text)
+            if re.search(r"\b(Config|Theme)\.", code) and "import qs.config" not in text:
+                missing.append(str(p.relative_to(ROOT)))
+        self.assertEqual(missing, [])
 
 
 if __name__ == "__main__":

@@ -538,6 +538,8 @@ ShellRoot {
         target: "media"
         function toggle(): void { Panels.toggle("media") }
         function popup(): void { Ui.toggleMedia() }
+        // what the shell sees of the players (for the tests): each by its name on the bus, and the one it shows
+        function state(): string { return JSON.stringify({ players: Media.players.map(p => ({ bus: String(p.dbusName || ""), identity: String(p.identity || ""), playing: !!p.isPlaying, title: String(p.trackTitle || "") })), active: Media.active ? String(Media.active.dbusName || "") : "", playing: Media.playing, label: Media.label, visualiser: Cava.active }) }
     }
     IpcHandler {
         // zaiacfs (services/ZaiacFs.qml): Plan 9 FUSE3 mountpoint, status and last plumbed object
