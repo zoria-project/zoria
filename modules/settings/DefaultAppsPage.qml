@@ -21,7 +21,8 @@ Column {
         font.pixelSize: Theme.fontSmall
         color: Theme.fgDim
         text: "Pick from what is installed. The choice is kept where every program looks for it (mimeapps.list), so links, files "
-            + "and folders open in it from anywhere; the terminal and the file manager are also what the shell's own keys start."
+            + "and folders open in it from anywhere. A viewer or player takes every kind of picture, sound or film it says it opens. "
+            + "The terminal and the file manager are also what the shell's own keys start."
     }
     Txt {
         width: parent.width

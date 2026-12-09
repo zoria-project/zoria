@@ -69,6 +69,20 @@ class DefaultApps(unittest.TestCase):
         self.assertIn("x-scheme-handler/https=beta-browser.desktop", kept)
         self.assertIn("text/html=alpha-browser.desktop", kept)
 
+    def test_the_whole_family_goes_with_the_choice(self):
+        self.entry("pictures", "Pictures", "pictures %F", "image/png;image/jpeg;image/tiff;image/x-raw;audio/mpeg;")
+        self.entry("tunes", "Tunes", "tunes %U", "audio/mpeg;audio/flac;audio/x-opus+ogg;video/mp4;text/html;")
+        self.assertEqual(self.run_("set", "imageViewer", "pictures.desktop").returncode, 0)
+        self.assertEqual(self.run_("set", "musicPlayer", "tunes.desktop").returncode, 0)
+        kept = (self.base / "config/mimeapps.list").read_text()
+        for mime in ("image/png", "image/jpeg", "image/tiff", "image/x-raw"):
+            self.assertIn(f"{mime}=pictures.desktop", kept)                    # every picture it opens, not only PNG
+        for mime in ("audio/mpeg", "audio/flac", "audio/x-opus+ogg"):
+            self.assertIn(f"{mime}=tunes.desktop", kept)
+        self.assertNotIn("audio/mpeg=pictures.desktop", kept)                # not what belongs to another kind
+        self.assertNotIn("video/mp4=tunes.desktop", kept)
+        self.assertNotIn("text/html=", kept)
+
     def test_the_terminal_goes_first_in_its_list(self):
         self.assertEqual(self.choices()["terminal"]["current"], "")
         self.assertEqual(self.run_("set", "terminal", "term-one.desktop").returncode, 0)

@@ -19,17 +19,19 @@ using namespace helper;
 
 namespace defaultapps {
 
-struct Kind { std::string key, label; std::vector<std::string> mimes; std::string category; };
+// mimes[0] is the type that makes an application a choice; `family` is the prefix of everything else that goes with it:
+// the picture viewer chosen opens every kind of picture it says it can, not only PNG
+struct Kind { std::string key, label; std::vector<std::string> mimes; std::string category; std::string family; };
 static const std::vector<Kind> KINDS = {
-    {"browser", "Web browser", {"x-scheme-handler/https", "x-scheme-handler/http", "text/html"}, ""},
-    {"email", "Email", {"x-scheme-handler/mailto"}, ""},
-    {"fileManager", "File manager", {"inode/directory"}, ""},
-    {"terminal", "Terminal", {}, "TerminalEmulator"},
-    {"textEditor", "Text editor", {"text/plain"}, ""},
-    {"imageViewer", "Image viewer", {"image/png", "image/jpeg", "image/gif", "image/webp"}, ""},
-    {"videoPlayer", "Video player", {"video/mp4", "video/x-matroska", "video/webm"}, ""},
-    {"musicPlayer", "Music player", {"audio/mpeg", "audio/flac", "audio/ogg"}, ""},
-    {"pdfViewer", "PDF viewer", {"application/pdf"}, ""},
+    {"browser", "Web browser", {"x-scheme-handler/https", "x-scheme-handler/http", "text/html", "application/xhtml+xml"}, "", ""},
+    {"email", "Email", {"x-scheme-handler/mailto"}, "", ""},
+    {"fileManager", "File manager", {"inode/directory"}, "", ""},
+    {"terminal", "Terminal", {}, "TerminalEmulator", ""},
+    {"textEditor", "Text editor", {"text/plain"}, "", "text/"},
+    {"imageViewer", "Image viewer", {"image/png"}, "", "image/"},
+    {"videoPlayer", "Video player", {"video/mp4"}, "", "video/"},
+    {"musicPlayer", "Music player", {"audio/mpeg"}, "", "audio/"},
+    {"pdfViewer", "PDF viewer", {"application/pdf"}, "", ""},
 };
 
 struct Entry { std::string id, name, icon, exec; std::set<std::string> mimes, categories; };
@@ -121,12 +123,18 @@ static int set(const std::string& key, const std::string& id) {
         for (auto& l : split(readFile(terminalsList()), '\n')) if (!trim(l).empty() && trim(l) != id) text += trim(l) + "\n";
         if (!writeFileAtomic(terminalsList(), text)) { fprintf(stderr, "revish-helper apps: cannot write %s\n", terminalsList().c_str()); return 1; }
     } else {
-        for (auto& m : k->mimes) {
-            if (m != k->mimes[0] && !e->mimes.count(m)) continue;        // only what the application says it opens
-            int status = 0;
-            run({"xdg-mime", "default", id, m}, 5000, &status);
-            if (status != 0) { fprintf(stderr, "revish-helper apps: xdg-mime refused %s for %s\n", id.c_str(), m.c_str()); return 1; }
-        }
+        // every type of the kind that the application says it opens: the named ones, and the whole family (every
+        // picture, every sound, every film); never one it did not offer itself for. text/html stays the browser's.
+        std::vector<std::string> types;
+        for (auto& m : k->mimes) if (m == k->mimes[0] || e->mimes.count(m)) types.push_back(m);
+        if (!k->family.empty())
+            for (auto& m : e->mimes)
+                if (startsWith(m, k->family) && m != "text/html" && std::find(types.begin(), types.end(), m) == types.end()) types.push_back(m);
+        int status = 0;
+        std::vector<std::string> argv = {"xdg-mime", "default", id};
+        argv.insert(argv.end(), types.begin(), types.end());
+        run(argv, 15000, &status);
+        if (status != 0) { fprintf(stderr, "revish-helper apps: xdg-mime refused %s\n", id.c_str()); return 1; }
     }
     printf("%s\n", js::dump(js::Value::object().set("key", key).set("id", id).set("exec", e->exec)).c_str());
     return 0;
