@@ -11,6 +11,15 @@
 #include <QActionGroup>
 #include <QApplication>
 #include <QComboBox>
+#include <QDialog>
+#include <QDialogButtonBox>
+#include <QDragEnterEvent>
+#include <QFormLayout>
+#include <QMimeData>
+#include <QNetworkAccessManager>
+#include <QNetworkReply>
+#include <QNetworkRequest>
+#include <QStackedWidget>
 #include <QFileDialog>
 #include <QHBoxLayout>
 #include <QHeaderView>
@@ -142,10 +151,18 @@ public:
     QToolButton *playBtn = new QToolButton, *shuffleBtn = new QToolButton, *repeatBtn = new QToolButton;
     QAction *actShuffle = nullptr, *actBrowser = nullptr, *actEq = nullptr;
     bool seeking = false, filling = false;
+    QStackedWidget* pages = new QStackedWidget;                 // 0: the library, 1: "now playing" over the whole window
+    QLabel *bigCover = new QLabel, *bigTitle = new QLabel, *bigBy = new QLabel;
+    Levels* bigLevels;
+    QListWidget* upNext = new QListWidget;
+    QHash<QString, Track> streams;                             // stations and episodes, by their address: what the bar calls them
+    QNetworkAccessManager net;
+    int sortColumn = -1;
+    Qt::SortOrder sortOrder = Qt::AscendingOrder;
     QString coverFor;
     enum { COL_N, COL_TITLE, COL_ARTIST, COL_ALBUM, COL_GENRE, COL_RATING, COL_PLAYS, COL_TIME };
 
-    explicit Window(Engine* engine) : e(engine), levels(new Levels(engine)) {
+    explicit Window(Engine* engine) : e(engine), levels(new Levels(engine)), bigLevels(new Levels(engine)) {
         cfg = readObject(cfgFile);
         setWindowTitle("SHELLAC");
         resize(1040, 680);
@@ -157,10 +174,13 @@ public:
         e->changed.push_back([this] { refreshBar(); });
         e->trackChanged.push_back([this] { markPlaying(); });
         auto* tick = new QTimer(this);
-        QObject::connect(tick, &QTimer::timeout, this, [this] { levels->push(); });
+        QObject::connect(tick, &QTimer::timeout, this, [this] { levels->push(); if (pages->currentIndex() == 1) bigLevels->push(); });
         tick->start(50);
+        e->restoreSession();                                   // the queue and the place in it, as they were left
         e->shuffle = cfg.value("shuffle").toBool();
         e->repeat = cfg.value("repeat").toInt();
+        e->setGain(cfg.value("gain").toString("no"));
+        setAcceptDrops(true);
         e->setVolume(cfg.contains("volume") ? cfg.value("volume").toDouble() : 100);
         browser->setVisible(cfg.value("browser").toBool(true));
         eqBox->setVisible(cfg.value("equaliser").toBool(true));
@@ -168,7 +188,7 @@ public:
         rescan();
     }
     void saveCfg() {
-        cfg["shuffle"] = e->shuffle, cfg["repeat"] = e->repeat, cfg["volume"] = e->volume;
+        cfg["shuffle"] = e->shuffle, cfg["repeat"] = e->repeat, cfg["volume"] = e->volume, cfg["gain"] = e->gain;
         cfg["browser"] = !browser->isHidden(), cfg["equaliser"] = !eqBox->isHidden();
         writeObject(cfgFile, cfg);
     }
@@ -249,7 +269,36 @@ public:
         col->addWidget(eqBox);
         split->addWidget(right);
         split->setStretchFactor(1, 1);
-        outer->addWidget(split, 1);
+        pages->addWidget(split);
+        // "now playing": the album's picture large, what plays, the levels wide, what comes next
+        auto* now = new QWidget;
+        now->setObjectName("nowPage");
+        auto* nowRow = new QHBoxLayout(now);
+        nowRow->setContentsMargins(36, 28, 36, 20);
+        nowRow->setSpacing(32);
+        bigCover->setFixedSize(300, 300);
+        bigCover->setObjectName("cover");
+        bigCover->setAlignment(Qt::AlignCenter);
+        nowRow->addWidget(bigCover, 0, Qt::AlignTop);
+        auto* nowCol = new QVBoxLayout;
+        bigTitle->setObjectName("bigTitle");
+        bigTitle->setWordWrap(true);
+        bigBy->setObjectName("byline");
+        bigLevels->setMinimumHeight(110);
+        auto* nextHead = new QLabel("Up next");
+        nextHead->setObjectName("paneHead");
+        upNext->setObjectName("pane");
+        nowCol->addWidget(bigTitle);
+        nowCol->addWidget(bigBy);
+        nowCol->addSpacing(10);
+        nowCol->addWidget(bigLevels);
+        nowCol->addSpacing(10);
+        nowCol->addWidget(nextHead);
+        nowCol->addWidget(upNext, 1);
+        nowRow->addLayout(nowCol, 1);
+        pages->addWidget(now);
+        QObject::connect(upNext, &QListWidget::itemDoubleClicked, this, [this](QListWidgetItem* it) { e->playAt(it->data(Qt::UserRole).toInt()); });
+        outer->addWidget(pages, 1);
 
         // the playing bar
         auto* bar = new QWidget;
@@ -281,13 +330,13 @@ public:
             row->addWidget(b);
         };
         shuffleBtn->setCheckable(true);
-        tool(shuffleBtn, QString(QChar(0x21C4)), "Shuffle", [this] { e->shuffle = shuffleBtn->isChecked(); e->tell(); saveCfg(); });
+        tool(shuffleBtn, QString(QChar(0x21C4)), "Shuffle", [this] { e->setShuffle(shuffleBtn->isChecked()); saveCfg(); });
         tool(new QToolButton, QString(QChar(0x23EE)), "Previous", [this] { e->previous(); });
         playBtn->setObjectName("play");
         tool(playBtn, QString(QChar(0x25B6)), "Play", [this] { playOrStart(); });
         playBtn->setObjectName("play");
         tool(new QToolButton, QString(QChar(0x23ED)), "Next", [this] { e->next(); });
-        tool(repeatBtn, QString(QChar(0x21BB)), "Repeat", [this] { e->repeat = (e->repeat + 1) % 3; e->tell(); saveCfg(); });
+        tool(repeatBtn, QString(QChar(0x21BB)), "Repeat", [this] { e->setRepeat((e->repeat + 1) % 3); saveCfg(); });
         vol->setRange(0, 100);
         vol->setFixedWidth(90);
         vol->setToolTip("Volume");
@@ -325,6 +374,10 @@ public:
         add(m, "New playlist…", QKeySequence("Ctrl+N"), [this] { newPlaylist({}); });
         add(m, "Import a playlist…", {}, [this] { importPlaylist(); });
         m->addSeparator();
+        add(m, "Add a radio station…", {}, [this] { addStationAsk(); });
+        add(m, "Add a podcast…", {}, [this] { addPodcastAsk(); });
+        add(m, "Ask the podcasts for new episodes", {}, [this] { for (auto& f : feeds()) fetchFeed(f.url); });
+        m->addSeparator();
         add(m, "Quit", QKeySequence("Ctrl+Q"), [] { QApplication::quit(); });
 
         m = menuBar()->addMenu("&Edit");
@@ -343,7 +396,8 @@ public:
         actEq->setCheckable(true);
         QObject::connect(m, &QMenu::aboutToShow, this, [this] { actBrowser->setChecked(!browser->isHidden()); actEq->setChecked(!eqBox->isHidden()); });
         m->addSeparator();
-        add(m, "Go to the playing song", QKeySequence("Ctrl+J"), [this] { markPlaying(true); });
+        add(m, "Now playing", QKeySequence("Ctrl+L"), [this] { showNow(pages->currentIndex() == 0); });
+        add(m, "Go to the playing song", QKeySequence("Ctrl+J"), [this] { showNow(false); markPlaying(true); });
 
         m = menuBar()->addMenu("&Control");
         add(m, "Play or pause", QKeySequence("Ctrl+Space"), [this] { playOrStart(); });
@@ -351,18 +405,28 @@ public:
         add(m, "Previous", QKeySequence("Alt+Left"), [this] { e->previous(); });
         add(m, "Stop", {}, [this] { e->stop(); });
         m->addSeparator();
-        actShuffle = add(m, "Shuffle", QKeySequence("Ctrl+U"), [this] { e->shuffle = !e->shuffle; e->tell(); saveCfg(); });
+        actShuffle = add(m, "Shuffle", QKeySequence("Ctrl+U"), [this] { e->setShuffle(!e->shuffle); saveCfg(); });
         actShuffle->setCheckable(true);
         QMenu* rep = m->addMenu("Repeat");
         auto* group = new QActionGroup(this);
         const char* names[] = {"Off", "The whole queue", "This song"};
         for (int i = 0; i < 3; i++) {
-            QAction* a = add(rep, names[i], {}, [this, i] { e->repeat = i; e->tell(); saveCfg(); });
+            QAction* a = add(rep, names[i], {}, [this, i] { e->setRepeat(i); saveCfg(); });
             a->setCheckable(true);
             group->addAction(a);
             QObject::connect(rep, &QMenu::aboutToShow, a, [this, a, i] { a->setChecked(e->repeat == i); });
         }
         QObject::connect(m, &QMenu::aboutToShow, this, [this] { actShuffle->setChecked(e->shuffle); });
+        QMenu* lev = m->addMenu("Volume levelling");
+        auto* levGroup = new QActionGroup(this);
+        const char* levNames[] = {"Off", "By the song (ReplayGain)", "By the album (ReplayGain)"};
+        const char* levModes[] = {"no", "track", "album"};
+        for (int i = 0; i < 3; i++) {
+            QAction* a = add(lev, levNames[i], {}, [this, mode = QString(levModes[i])] { e->setGain(mode); saveCfg(); });
+            a->setCheckable(true);
+            levGroup->addAction(a);
+            QObject::connect(lev, &QMenu::aboutToShow, a, [this, a, mode = QString(levModes[i])] { a->setChecked(e->gain == mode); });
+        }
         m->addSeparator();
         add(m, "Louder", QKeySequence("Ctrl+Up"), [this] { e->setVolume(e->volume + 5); saveCfg(); });
         add(m, "Quieter", QKeySequence("Ctrl+Down"), [this] { e->setVolume(e->volume - 5); saveCfg(); });
@@ -379,11 +443,14 @@ public:
             }
         });
         add(m, "Save the equaliser as a profile…", {}, [this] { saveProfile(); });
+        m->addSeparator();
+        add(m, "Edit the tags of the selection…", QKeySequence("Ctrl+T"), [this] { editTags(selected()); });
 
         m = menuBar()->addMenu("&Help");
         add(m, "Keys", {}, [this] {
             QMessageBox::information(this, "Keys", "Ctrl+Space  play or pause\nAlt+Right / Alt+Left  next / previous\nCtrl+E  add to the queue\nCtrl+Shift+E  play next\n"
-                                                    "Ctrl+F  find\nCtrl+B  the panes\nCtrl+G  the equaliser\nCtrl+J  go to the playing song\nF5  read the library again");
+                                                    "Ctrl+F  find\nCtrl+B  the panes\nCtrl+G  the equaliser\nCtrl+L  now playing\nCtrl+J  go to the playing song\nCtrl+T  edit tags\n"
+                                                    "Delete  out of the queue\nF5  read the library again");
         });
         add(m, "About", {}, [this] { QMessageBox::about(this, "SHELLAC", "SHELLAC: Songs, History, Equaliser, Library, Lists, Albums, Cues.\nReviSH's music player.\nYour library, your playlists and your equaliser are files of your own; nothing is sent anywhere."); });
     }
@@ -426,6 +493,8 @@ QPushButton:checked { background: %8; color: %6; border-color: %6; }
 #eqBox QLabel, #bar QLabel, #eqBox QWidget, #bar QWidget { background: transparent; }
 #cover { background: %8; border-radius: %9px; color: %6; font-size: 26px; }
 #title { font-size: %11px; font-weight: 600; }
+#bigTitle { font-size: 26px; font-weight: 600; background: transparent; }
+#nowPage QLabel { background: transparent; }
 #byline { color: %4; }
 QToolButton#transport, QToolButton#play { background: transparent; border: none; color: %4; font-size: 18px; padding: 4px 6px; border-radius: 14px; }
 QToolButton#transport:hover { color: %2; background: %7; }
@@ -442,6 +511,7 @@ QStatusBar { background: %3; color: %4; }
 )").arg(T.bg, T.fg, T.bgAlt, T.fgDim, T.lineDim, T.accent, hover, sel).arg(r).arg(std::max(9, T.fontSmall * T.uiScale / 100 - 1)).arg(T.fontNormal * T.uiScale / 100 + 1);
         qApp->setStyleSheet(css);
         levels->ink = QColor(T.accent), levels->faint = QColor(T.lineDim);
+        bigLevels->ink = QColor(T.accent), bigLevels->faint = QColor(T.lineDim);
         curve->ink = QColor(T.accent), curve->faint = QColor(T.lineDim), curve->text = QColor(T.fgDim);
         levels->update();
         curve->update();
@@ -479,22 +549,45 @@ QStatusBar { background: %3; color: %4; }
         for (auto& a : autos()) row(a.name, "auto:" + a.name);
         head("Playlists");
         for (const QString& n : playlists()) row(n, "list:" + n);
+        head("Radio");
+        row(QString("Stations  %1").arg(stations().size()), "radio");
+        head("Podcasts");
+        for (auto& f : feeds()) row(f.name, "pod:" + f.url);
         for (int i = 0; i < sources->count(); i++)
             if (sources->item(i)->data(Qt::UserRole).toString() == keep) sources->setCurrentRow(i);
         if (!sources->currentItem()) sources->setCurrentRow(1);
         filling = false;
     }
-    const Track* find(const QString& path) const { for (auto& t : e->library) if (t.path == path) return &t; return nullptr; }
+    const Track* find(const QString& path) const {
+        for (auto& t : e->library) if (t.path == path) return &t;
+        auto it = streams.constFind(path);
+        return it == streams.constEnd() ? nullptr : &it.value();
+    }
     void pickSource() {
         auto* it = sources->currentItem();
         source = it ? it->data(Qt::UserRole).toString() : "library";
         shown.clear();
-        if (source == "library") shown = e->library;
+        if (source == "library") { for (auto& t : e->library) if (!Engine::isStream(t.path)) shown.push_back(t); }
         else if (source == "queue") { for (const QString& p : e->queue) if (auto* t = find(p)) shown.push_back(*t); }
         else if (source.startsWith("auto:")) {
             for (auto& a : autos()) if (a.name == source.mid(5)) shown = autoTracks(e->library, e->stats, a, QDateTime::currentSecsSinceEpoch());
         } else if (source.startsWith("list:")) {
             for (const QString& p : readPlaylist(source.mid(5))) if (auto* t = find(p)) shown.push_back(*t);
+        } else if (source == "radio") {                        // a station is a row like a song: its name, and "Radio" for the rest
+            for (auto& st : stations()) {
+                Track t;
+                t.path = st.url, t.title = st.name, t.artist = t.trackartist = "Radio", t.album = st.url, t.genre = "Stream";
+                streams[t.path] = t;
+                shown.push_back(t);
+            }
+        } else if (source.startsWith("pod:")) {
+            Feed f = loadFeed(source.mid(4));
+            for (auto& ep : f.episodes) {
+                Track t;
+                t.path = ep.url, t.title = ep.title, t.artist = t.trackartist = f.title, t.album = ep.date.left(16), t.genre = "Podcast", t.length = ep.length;
+                streams[t.path] = t;
+                shown.push_back(t);
+            }
         }
         fillPanes(nullptr);
         fillTracks();
@@ -527,6 +620,7 @@ QStatusBar { background: %3; color: %4; }
     void narrowed(QListWidget* w) { fillPanes(w); fillTracks(); }
     void fillTracks() {
         QString g = chosen(genres), a = chosen(artists), b = chosen(albums), q = search->text().trimmed();
+        if (tracks->isSortingEnabled()) { sortColumn = tracks->header()->sortIndicatorSection(); sortOrder = tracks->header()->sortIndicatorOrder(); }
         tracks->setSortingEnabled(false);
         tracks->clear();
         QString playing = e->currentPath();
@@ -537,8 +631,10 @@ QStatusBar { background: %3; color: %4; }
             if (!b.isEmpty() && t.album != b) continue;
             if (!q.isEmpty() && !t.title.contains(q, Qt::CaseInsensitive) && !t.artist.contains(q, Qt::CaseInsensitive) && !t.trackartist.contains(q, Qt::CaseInsensitive)
                 && !t.album.contains(q, Qt::CaseInsensitive) && !t.genre.contains(q, Qt::CaseInsensitive)) continue;
-            auto* it = new QTreeWidgetItem(tracks);
+            auto* it = new Row(tracks);
             it->setData(0, Qt::UserRole, t.path);
+            it->setData(COL_TIME, Qt::UserRole + 1, t.length);
+            it->setData(COL_RATING, Qt::UserRole + 1, e->stats.rating(t.path));
             it->setText(COL_N, source == "library" && t.track ? QString::number(t.track) : QString::number(++n));
             it->setText(COL_TITLE, t.title), it->setText(COL_ARTIST, t.trackartist), it->setText(COL_ALBUM, t.album), it->setText(COL_GENRE, t.genre);
             it->setText(COL_RATING, stars(e->stats.rating(t.path)));
@@ -550,6 +646,34 @@ QStatusBar { background: %3; color: %4; }
             it->setTextAlignment(COL_PLAYS, Qt::AlignRight | Qt::AlignVCenter);
             if (t.path == playing) bold(it, true);
         }
+        // as listed (an album in its own order) until a column's head is clicked; then that order is kept
+        tracks->header()->setSortIndicator(source == "queue" ? -1 : sortColumn, sortOrder);
+        tracks->setSortingEnabled(source != "queue");
+        tracks->header()->setSortIndicatorShown(sortColumn >= 0 && source != "queue");
+    }
+    // a row that sorts numbers as numbers (the track, the plays, the length, the rating) and words as words
+    struct Row : QTreeWidgetItem {
+        using QTreeWidgetItem::QTreeWidgetItem;
+        bool operator<(const QTreeWidgetItem& o) const override {
+            int c = treeWidget() ? treeWidget()->sortColumn() : 0;
+            QVariant a = data(c, Qt::UserRole + 1), b = o.data(c, Qt::UserRole + 1);
+            if (a.isValid() && b.isValid()) return a.toDouble() < b.toDouble();
+            bool x = false, y = false;
+            double m = text(c).toDouble(&x), n = o.text(c).toDouble(&y);
+            if (x && y) return m < n;
+            return text(c).localeAwareCompare(o.text(c)) < 0;
+        }
+    };
+    void showNow(bool on) {
+        pages->setCurrentIndex(on ? 1 : 0);
+        coverFor.clear();                                      // drawn again at the size of the page shown
+        refreshBar();
+    }
+    void dropFromQueue() {
+        QList<int> rows;
+        for (auto* it : tracks->selectedItems()) rows << tracks->indexOfTopLevelItem(it);
+        e->dequeue(rows);
+        pickSource();
     }
     void bold(QTreeWidgetItem* it, bool on) {
         for (int c = 0; c < tracks->columnCount(); c++) { QFont f = it->font(c); f.setBold(on); it->setFont(c, f); if (c != COL_RATING) it->setForeground(c, on ? QBrush(QColor(T.accent)) : QBrush()); }
@@ -603,6 +727,27 @@ QStatusBar { background: %3; color: %4; }
         QObject::connect(to->addAction("New playlist…"), &QAction::triggered, this, [this, paths] { newPlaylist(paths); });
         QMenu* r = m.addMenu("Rate");
         for (int n = 5; n >= 0; n--) QObject::connect(r->addAction(n ? stars(n) : "No rating"), &QAction::triggered, this, [this, paths, n] { rate(paths, n); });
+        if (source == "queue") {
+            m.addSeparator();
+            QObject::connect(m.addAction("Take out of the queue"), &QAction::triggered, this, [this] { dropFromQueue(); });
+            int row = tracks->indexOfTopLevelItem(tracks->currentItem());
+            QObject::connect(m.addAction("Earlier in the queue"), &QAction::triggered, this, [this, row] { e->moveInQueue(row, -1); pickSource(); });
+            QObject::connect(m.addAction("Later in the queue"), &QAction::triggered, this, [this, row] { e->moveInQueue(row, 1); pickSource(); });
+        }
+        if (source == "radio") {
+            m.addSeparator();
+            QObject::connect(m.addAction("Take this station off the list"), &QAction::triggered, this, [this, paths] { for (const QString& u : paths) removeStation(u); fillSources(); pickSource(); });
+        }
+        if (source.startsWith("pod:")) {
+            m.addSeparator();
+            QObject::connect(m.addAction("Ask this podcast for new episodes"), &QAction::triggered, this, [this] { fetchFeed(source.mid(4)); });
+            QObject::connect(m.addAction("Stop following this podcast"), &QAction::triggered, this, [this] { removeFeed(source.mid(4)); source = "library"; fillSources(); pickSource(); });
+        }
+        bool files = std::all_of(paths.begin(), paths.end(), [](const QString& p) { return !Engine::isStream(p); });
+        if (files) {
+            m.addSeparator();
+            QObject::connect(m.addAction(paths.size() > 1 ? QString("Edit the tags of these %1…").arg(paths.size()) : QString("Edit tags…")), &QAction::triggered, this, [this, paths] { editTags(paths); });
+        }
         if (source.startsWith("list:")) {
             m.addSeparator();
             QObject::connect(m.addAction("Take out of this playlist"), &QAction::triggered, this, [this, paths] {
@@ -612,8 +757,10 @@ QStatusBar { background: %3; color: %4; }
                 pickSource();
             });
         }
-        m.addSeparator();
-        QObject::connect(m.addAction("Show in the file manager"), &QAction::triggered, this, [paths] { QDesktopServicesOpen(QFileInfo(paths.first()).path()); });
+        if (files) {
+            m.addSeparator();
+            QObject::connect(m.addAction("Show in the file manager"), &QAction::triggered, this, [paths] { QDesktopServicesOpen(QFileInfo(paths.first()).path()); });
+        }
         m.exec(tracks->viewport()->mapToGlobal(at));
     }
     static void QDesktopServicesOpen(const QString& dir);      // defined below (keeps <QDesktopServices> out of the class)
@@ -644,6 +791,91 @@ QStatusBar { background: %3; color: %4; }
         source = "list:" + safeName(name);
         fillSources();
         pickSource();
+    }
+    void addStationAsk() {
+        bool ok = false;
+        QString url = QInputDialog::getText(this, "Add a radio station", "The stream's address (http:// or https://)", QLineEdit::Normal, QString(), &ok).trimmed();
+        if (!ok || url.isEmpty()) return;
+        if (!streamAddress(url)) { QMessageBox::warning(this, "Add a radio station", "That is not the address of a stream."); return; }
+        QString name = QInputDialog::getText(this, "Add a radio station", "A name for it", QLineEdit::Normal, QUrl(url).host(), &ok);
+        if (!ok) return;
+        addStation(name, url);
+        source = "radio";
+        fillSources();
+        pickSource();
+    }
+    void addPodcastAsk() {
+        bool ok = false;
+        QString url = QInputDialog::getText(this, "Add a podcast", "The address of its feed (RSS)", QLineEdit::Normal, QString(), &ok).trimmed();
+        if (!ok || url.isEmpty()) return;
+        if (!streamAddress(url)) { QMessageBox::warning(this, "Add a podcast", "That is not the address of a feed."); return; }
+        fetchFeed(url, true);
+    }
+    // the feed is asked for now (only ever on the user's word: adding it, or asking for new episodes)
+    void fetchFeed(const QString& url, bool go = false) {
+        statusBar()->showMessage("asking " + QUrl(url).host() + "…");
+        QNetworkRequest req{QUrl(url)};
+        req.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
+        req.setHeader(QNetworkRequest::UserAgentHeader, "revish-music");
+        QNetworkReply* reply = net.get(req);
+        QObject::connect(reply, &QNetworkReply::finished, this, [this, reply, url, go] {
+            reply->deleteLater();
+            if (reply->error() != QNetworkReply::NoError) { statusBar()->showMessage("the feed did not answer: " + reply->errorString(), 8000); return; }
+            Feed f = parseFeed(reply->readAll(), url);
+            if (f.episodes.empty()) { statusBar()->showMessage("that address is no podcast feed (no episodes in it)", 8000); return; }
+            keepFeed(f);
+            statusBar()->showMessage(QString("%1: %2 episodes").arg(f.title).arg(f.episodes.size()), 6000);
+            if (go) source = "pod:" + url;
+            fillSources();
+            if (go || source == "pod:" + url) pickSource();
+        });
+    }
+    // the tags of one song (every field) or of several at once (only what they share: a field left empty is left alone)
+    void editTags(const QStringList& paths) {
+        QStringList files;
+        for (const QString& p : paths) if (!Engine::isStream(p) && QFileInfo(p).isFile()) files << p;
+        if (files.isEmpty()) return;
+        const bool one = files.size() == 1;
+        const Track* t = find(files.first());
+        QDialog d(this);
+        d.setWindowTitle(one ? "Tags" : QString("Tags of %1 songs").arg(files.size()));
+        d.setMinimumWidth(480);
+        auto* form = new QFormLayout(&d);
+        struct Field { const char* key; const char* label; QString now; bool single; };
+        std::vector<Field> fields = {{"title", "Title", t ? t->title : QString(), true}, {"artist", "Artist", t ? t->trackartist : QString(), false},
+                                     {"album_artist", "Album artist", t ? t->albumartist : QString(), false}, {"album", "Album", t ? t->album : QString(), false},
+                                     {"genre", "Genre", t ? t->genre : QString(), false}, {"track", "Number", t && t->track ? QString::number(t->track) : QString(), true},
+                                     {"date", "Year", t ? t->year : QString(), false}};
+        std::vector<std::pair<QString, QLineEdit*>> edits;
+        for (auto& f : fields) {
+            if (!one && f.single) continue;
+            auto* e1 = new QLineEdit(one ? f.now : QString());
+            if (!one) e1->setPlaceholderText("leave as it is");
+            form->addRow(f.label, e1);
+            edits.push_back({f.key, e1});
+        }
+        auto* note = new QLabel("The file is written anew with these tags; the one it replaces goes to the Trash.");
+        note->setWordWrap(true);
+        form->addRow(note);
+        auto* buttons = new QDialogButtonBox(QDialogButtonBox::Save | QDialogButtonBox::Cancel);
+        form->addRow(buttons);
+        QObject::connect(buttons, &QDialogButtonBox::accepted, &d, &QDialog::accept);
+        QObject::connect(buttons, &QDialogButtonBox::rejected, &d, &QDialog::reject);
+        if (d.exec() != QDialog::Accepted) return;
+        QMap<QString, QString> tags;
+        for (auto& [key, edit] : edits) {
+            QString v = edit->text().trimmed();
+            if (one || !v.isEmpty()) tags[key] = v;
+        }
+        if (tags.isEmpty()) return;
+        QStringList failed;
+        for (const QString& f : files) {
+            if (f == e->currentPath() && !e->idle) { failed << QFileInfo(f).fileName() + ": it is playing"; continue; }
+            QString why = retag(f, tags);
+            if (!why.isEmpty()) failed << QFileInfo(f).fileName() + ": " + why;
+        }
+        if (!failed.isEmpty()) QMessageBox::warning(this, "Tags", "Not written:\n\n" + failed.join("\n"));
+        rescan();
     }
     void addFolder() {
         QString d = QFileDialog::getExistingDirectory(this, "Add a folder to the library", folders().value(0));
@@ -703,9 +935,24 @@ QStatusBar { background: %3; color: %4; }
 
     // ---------------------------------------------------------------- the playing bar
     void refreshBar() {
-        const Track* t = e->current();
-        title->setText(t ? t->title : "Nothing is playing");
-        byline->setText(!e->error.isEmpty() ? e->error : t ? t->trackartist + "  ·  " + t->album : "Double-click a song, or press Ctrl+Space");
+        const Track* t = find(e->currentPath());
+        const bool stream = Engine::isStream(e->currentPath());
+        // a stream says for itself what is on (a radio's song, an episode's name); its row gives the station
+        QString what = stream && !e->streamTitle.isEmpty() && e->streamTitle != e->currentPath() ? e->streamTitle : t ? t->title : e->currentPath().isEmpty() ? "Nothing is playing" : e->currentPath();
+        QString by = !e->error.isEmpty() ? e->error : t ? (stream ? t->trackartist + (t->title != what ? "  ·  " + t->title : QString()) : t->trackartist + "  ·  " + t->album)
+                                                        : "Double-click a song, or press Ctrl+Space";
+        title->setText(what);
+        byline->setText(by);
+        bigTitle->setText(what);
+        bigBy->setText(by);
+        if (pages->currentIndex() == 1) {                      // what comes next, as the queue has it
+            upNext->clear();
+            for (int i = e->at + 1; i < e->queue.size() && upNext->count() < 12; i++) {
+                const Track* n = find(e->queue[i]);
+                auto* it = new QListWidgetItem(n ? n->title + "  ·  " + n->trackartist : e->queue[i], upNext);
+                it->setData(Qt::UserRole, i);
+            }
+        }
         if (!seeking) seek->setValue(e->length > 0 ? int(1000 * e->position / e->length) : 0);
         posLabel->setText(clock(e->position));
         lenLabel->setText(clock(e->length > 0 ? e->length : t ? t->length : 0));
@@ -715,13 +962,14 @@ QStatusBar { background: %3; color: %4; }
         repeatBtn->setText(e->repeat == 2 ? QString(QChar(0x21BB)) + "1" : QString(QChar(0x21BB)));
         repeatBtn->setStyleSheet(e->repeat ? QString("color: %1;").arg(T.accent) : QString());
         if (vol->value() != int(e->volume)) { vol->blockSignals(true); vol->setValue(int(std::min(100.0, e->volume))); vol->blockSignals(false); }
-        setWindowTitle(t ? t->title + " — " + t->trackartist : "SHELLAC");
+        setWindowTitle(t ? what + " — " + t->trackartist : "SHELLAC");
         QString path = e->currentPath();
         if (path != coverFor) {
             coverFor = path;
-            QImage img = path.isEmpty() ? QImage() : coverOf(path);
-            if (img.isNull()) { cover->setPixmap(QPixmap()); cover->setText(QString(QChar(0x266A))); }
+            QImage img = path.isEmpty() || stream ? QImage() : coverOf(path);
+            if (img.isNull()) { cover->setPixmap(QPixmap()); cover->setText(QString(QChar(0x266A))); bigCover->setPixmap(QPixmap()); bigCover->setText(QString(QChar(0x266A))); }
             else {
+                bigCover->setPixmap(QPixmap::fromImage(img.scaled(300, 300, Qt::KeepAspectRatio, Qt::SmoothTransformation)));
                 QPixmap pm = QPixmap::fromImage(img.scaled(128, 128, Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation));
                 pm.setDevicePixelRatio(2);
                 QPixmap round(pm.size());
@@ -737,7 +985,34 @@ QStatusBar { background: %3; color: %4; }
             }
         }
     }
-    void closeEvent(QCloseEvent* ev) override { saveCfg(); QMainWindow::closeEvent(ev); }
+    void closeEvent(QCloseEvent* ev) override { saveCfg(); e->saveSession(); QMainWindow::closeEvent(ev); }
+    // files dropped on the window join the queue (and play, when nothing does)
+    void dragEnterEvent(QDragEnterEvent* ev) override { if (ev->mimeData()->hasUrls()) ev->acceptProposedAction(); }
+    void dropEvent(QDropEvent* ev) override {
+        QStringList files;
+        for (const QUrl& u : ev->mimeData()->urls()) if (u.isLocalFile()) files << u.toLocalFile();
+        open(files, false);
+    }
+    // files from outside the library (a drop, a second start of the program, "open with"): known by their tags, then queued
+    void open(const QStringList& files, bool now) {
+        QStringList ok;
+        for (const QString& f : files) {
+            QFileInfo fi(f);
+            if (!fi.isFile() || !AUDIO_EXT.contains(fi.suffix().toLower())) continue;
+            QString p = fi.absoluteFilePath();
+            if (!find(p)) e->library.push_back(readTags(p));
+            ok << p;
+        }
+        if (ok.isEmpty()) return;
+        if (now) e->play(ok, 0);
+        else e->enqueue(ok, false);
+        markPlaying();
+    }
+    void keyPressEvent(QKeyEvent* ev) override {
+        if (ev->key() == Qt::Key_Escape && pages->currentIndex() == 1) { showNow(false); return; }
+        if (ev->key() == Qt::Key_Delete && source == "queue" && tracks->hasFocus()) { dropFromQueue(); return; }
+        QMainWindow::keyPressEvent(ev);
+    }
 };
 
 }  // namespace music

@@ -7,7 +7,13 @@
 //
 //   revish-music [FILE...]                        the window; files given are played
 //   revish-music --shot FILE.png [DIR...]         the window drawn into a picture (for a look, and the tests), then gone
+//   revish-music --shot-now FILE.png [DIR...]     the same, with "now playing" over the whole window
 //   revish-music --play-check FILE [PROFILE]      plays a moment and says what happened, as JSON (for the tests)
+//   revish-music --gapless-check FILE FILE        plays the first to its end and says how the second began
+//   revish-music --station list | add NAME URL | remove URL
+//   revish-music --feed-parse FILE.xml URL        what a podcast feed holds (no network: the file is read)
+//   revish-music --retag FILE KEY=VALUE...        writes tags (title, artist, album_artist, album, genre, track, disc, date)
+// A second start hands its files to the one that runs (over MPRIS) and ends.
 //
 //   revish-music --scan DIR...                    read the library; prints how much there is
 //   revish-music --tracks DIR...                  every track as JSON
@@ -18,6 +24,8 @@
 //   revish-music --debug-theme [mix A B,T | rgba C ALPHA] | --debug-tags FILE...      (for the tests)
 #include "apptheme.hpp"
 #include "music_ui.hpp"
+
+#include <QDBusConnectionInterface>
 
 extern "C" {
 #include <libavutil/log.h>
@@ -44,6 +52,16 @@ static int gui(int argc, char** argv, QStringList args) {
     app.setApplicationName("revish-music");
     app.setDesktopFileName("revish-music");
     const QString mode = !args.isEmpty() && args[0].startsWith("--") ? args.takeFirst() : QString();
+    if (mode.isEmpty()) {                                           // one SHELLAC: a second start hands over its files and ends
+        QDBusConnection bus = QDBusConnection::sessionBus();
+        if (bus.isConnected() && bus.interface() && bus.interface()->isServiceRegistered("org.mpris.MediaPlayer2.revish-music")) {
+            for (const QString& a : args)
+                bus.call(QDBusMessage::createMethodCall("org.mpris.MediaPlayer2.revish-music", "/org/mpris/MediaPlayer2", "org.mpris.MediaPlayer2.Player", "OpenUri")
+                         << QUrl::fromLocalFile(QFileInfo(a).absoluteFilePath()).toString());
+            bus.call(QDBusMessage::createMethodCall("org.mpris.MediaPlayer2.revish-music", "/org/mpris/MediaPlayer2", "org.mpris.MediaPlayer2", "Raise"));
+            return 0;
+        }
+    }
     music::Engine engine;
     if (!engine.start()) return fail(engine.error);
     if (mode == "--play-check") {                                   // a moment of real playing, into whatever REVISH_MUSIC_AO says
@@ -65,10 +83,35 @@ static int gui(int argc, char** argv, QStringList args) {
         });
         return app.exec();
     }
-    if (mode == "--shot") {
+    if (mode == "--gapless-check") {                                // the second song begins as the first ends: mpv is never idle between
+        if (args.size() != 2) return usage();
+        QStringList files = {QFileInfo(args[0]).absoluteFilePath(), QFileInfo(args[1]).absoluteFilePath()};
+        engine.library = {music::readTags(files[0]), music::readTags(files[1])};
+        engine.sessionFile = music::stateDir() + "/check-session.json";
+        engine.play(files, 0);
+        bool wentIdle = false, started = false;
+        int changes = 0;
+        engine.trackChanged.push_back([&] { changes++; });
+        QTimer watch;
+        QObject::connect(&watch, &QTimer::timeout, &app, [&] {
+            if (!engine.idle) started = true;
+            if (started && engine.idle && engine.at == 0) wentIdle = true;
+            if (engine.at == 1 && engine.position > 0.3) {
+                engine.saveSession();
+                put(QJsonObject{{"second", engine.at == 1}, {"idleBetween", wentIdle}, {"firstCounted", engine.stats.plays(files[0])}, {"position", engine.position},
+                                {"changes", changes}, {"session", music::readObject(engine.sessionFile)}});
+                app.quit();
+            }
+        });
+        watch.start(20);
+        QTimer::singleShot(20000, &app, [&] { put(QJsonObject{{"second", false}, {"timeout", true}}); app.quit(); });
+        return app.exec();
+    }
+    if (mode == "--shot" || mode == "--shot-now") {
         if (args.isEmpty()) return usage();
         const QString out = args.takeFirst();
         music::Window w(&engine);
+        if (mode == "--shot-now") QTimer::singleShot(900, &app, [&] { w.showNow(true); });
         if (!args.isEmpty()) { w.cfg["folders"] = QJsonArray::fromStringList(args); w.rescan(); }
         w.show();
         QTimer::singleShot(400, &app, [&] {
@@ -80,13 +123,14 @@ static int gui(int argc, char** argv, QStringList args) {
     music::Mpris mpris(&engine);
     music::Window w(&engine);
     mpris.raise = [&w] { w.show(); w.raise(); w.activateWindow(); };
+    mpris.openUri = [&w](const QString& path) { w.open({path}, true); };
+    QObject::connect(&app, &QApplication::aboutToQuit, &app, [&] { w.saveCfg(); engine.saveSession(); });
     mpris.start();                                                  // without a session bus the player still plays
     w.show();
     if (!args.isEmpty()) {
         QStringList files;
         for (const QString& a : args) files << QFileInfo(a).absoluteFilePath();
-        for (const QString& f : files) if (!w.find(f)) engine.library.push_back(music::readTags(f));
-        engine.play(files, 0);
+        w.open(files, true);
     }
     return app.exec();
 }
@@ -95,7 +139,8 @@ int main(int argc, char** argv) {
     QStringList first;
     for (int i = 1; i < argc; i++) first << QString::fromLocal8Bit(argv[i]);
     av_log_set_level(AV_LOG_QUIET);
-    static const QStringList terminal = {"--scan", "--tracks", "--eq", "--rate", "--played", "--stats", "--playlist", "--auto", "--debug-theme", "--debug-tags", "--help"};
+    static const QStringList terminal = {"--scan", "--tracks", "--eq", "--rate", "--played", "--stats", "--playlist", "--auto", "--debug-theme", "--debug-tags", "--help",
+                                         "--station", "--feed-parse", "--retag"};
     if (first.isEmpty() || !terminal.contains(first[0])) return gui(argc, argv, first);
     QCoreApplication app(argc, argv);
     QStringList args = app.arguments().mid(1);
@@ -210,6 +255,40 @@ int main(int argc, char** argv) {
         }
         if (what == "remove") return music::removePlaylist(name) ? 0 : fail("there is no playlist called " + name);
         return usage();
+    }
+    if (cmd == "--station") {
+        if (args.isEmpty()) return usage();
+        const QString what = args.takeFirst();
+        if (what == "list") {
+            QJsonArray out;
+            for (auto& st : music::stations()) out.append(QJsonObject{{"name", st.name}, {"url", st.url}});
+            put(out);
+            return 0;
+        }
+        if (what == "add" && args.size() == 2) return music::addStation(args[0], args[1]) ? 0 : fail("that is not the address of a stream");
+        if (what == "remove" && args.size() == 1) return music::removeStation(args[0]) ? 0 : fail("there is no such station");
+        return usage();
+    }
+    if (cmd == "--feed-parse") {
+        if (args.size() != 2) return usage();
+        QFile f(args[0]);
+        if (!f.open(QIODevice::ReadOnly)) return fail("that file cannot be read");
+        music::Feed feed = music::parseFeed(f.readAll(), args[1]);
+        QJsonArray eps;
+        for (auto& e : feed.episodes) eps.append(QJsonObject{{"title", e.title}, {"url", e.url}, {"date", e.date}, {"length", e.length}});
+        put(QJsonObject{{"title", feed.title}, {"url", feed.url}, {"episodes", eps}});
+        return 0;
+    }
+    if (cmd == "--retag") {
+        if (args.size() < 2) return usage();
+        QMap<QString, QString> tags;
+        for (int i = 1; i < args.size(); i++) {
+            int eq = args[i].indexOf('=');
+            if (eq <= 0) return fail(args[i] + " is not KEY=VALUE");
+            tags[args[i].left(eq)] = args[i].mid(eq + 1);
+        }
+        QString why = music::retag(QFileInfo(args[0]).absoluteFilePath(), tags);
+        return why.isEmpty() ? 0 : fail(why);
     }
     if (cmd == "--auto") {
         if (args.isEmpty()) return usage();

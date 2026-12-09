@@ -150,6 +150,87 @@ class Core(unittest.TestCase):
 
 
 @unittest.skipUnless(shutil.which("ffmpeg"), "ffmpeg is not installed")
+class Sources(unittest.TestCase):
+    """Radio stations, podcast feeds and writing tags: files and folders of the test's own, and no network (a feed is
+    read from a file)."""
+    @classmethod
+    def setUpClass(cls):
+        built = subprocess.run(["sh", str(ROOT / "scripts/build-apps.sh"), "--if-stale", "--only", "music"], capture_output=True, text=True)
+        if built.returncode != 0 or not MUSIC.exists():
+            raise unittest.SkipTest("revish-music cannot be built here: " + built.stderr[-200:])
+
+    def setUp(self):
+        self.home = tempfile.TemporaryDirectory()
+        h = self.home.name
+        self.env = {"HOME": h, "XDG_CACHE_HOME": h + "/cache", "XDG_STATE_HOME": h + "/state", "XDG_DATA_HOME": h + "/data", "XDG_CONFIG_HOME": h + "/config",
+                    "PATH": os.environ["PATH"]}
+
+    def tearDown(self):
+        self.home.cleanup()
+
+    def run_(self, *args):
+        return subprocess.run([str(MUSIC), *args], env=self.env, capture_output=True, text=True, timeout=120)
+
+    def test_stations_are_only_what_the_user_adds(self):
+        self.assertEqual(json.loads(self.run_("--station", "list").stdout), [])                  # none is built in
+        self.assertEqual(self.run_("--station", "add", "Night jazz", "https://radio.example/jazz.ogg").returncode, 0)
+        self.assertEqual(self.run_("--station", "add", "", "http://radio.example:8000/live").returncode, 0)
+        for bad in ("file:///etc/passwd", "/home/me/a.mp3", "javascript:alert(1)", "ftp://radio.example/x", "https://", "not an address"):
+            self.assertNotEqual(self.run_("--station", "add", "Bad", bad).returncode, 0, bad)
+        got = json.loads(self.run_("--station", "list").stdout)
+        self.assertEqual(got, [{"name": "Night jazz", "url": "https://radio.example/jazz.ogg"}, {"name": "http://radio.example:8000/live", "url": "http://radio.example:8000/live"}])
+        self.run_("--station", "add", "Jazz at night", "https://radio.example/jazz.ogg")           # the same address again: renamed, not doubled
+        self.assertEqual(json.loads(self.run_("--station", "list").stdout)[0]["name"], "Jazz at night")
+        self.assertEqual(self.run_("--station", "remove", "https://radio.example/jazz.ogg").returncode, 0)
+        self.assertEqual(len(json.loads(self.run_("--station", "list").stdout)), 1)
+
+    def test_a_podcast_feed_is_read_for_its_episodes(self):
+        feed = Path(self.home.name) / "feed.xml"
+        feed.write_text('''<?xml version="1.0"?>
+<rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd"><channel>
+<title>Slow Radio &amp; Friends</title><link>https://pod.example</link>
+<image><title>the picture, not the show</title></image>
+<item><title>Episode two</title><pubDate>Tue, 08 Dec 2026 07:00:00 GMT</pubDate><itunes:duration>1:02:03</itunes:duration>
+  <enclosure url="https://pod.example/2.mp3" type="audio/mpeg" length="123"/></item>
+<item><title>Episode one</title><itunes:duration>754</itunes:duration><enclosure url="https://pod.example/1.mp3" type="audio/mpeg"/></item>
+<item><title>A post with nothing to play</title></item>
+<item><title>A local file is not an episode</title><enclosure url="file:///etc/passwd"/></item>
+</channel></rss>''')
+        got = json.loads(self.run_("--feed-parse", str(feed), "https://pod.example/feed").stdout)
+        self.assertEqual(got["title"], "Slow Radio & Friends")
+        self.assertEqual([e["title"] for e in got["episodes"]], ["Episode two", "Episode one"])
+        self.assertEqual(got["episodes"][0], {"title": "Episode two", "url": "https://pod.example/2.mp3", "date": "Tue, 08 Dec 2026 07:00:00 GMT", "length": 3723})
+        self.assertEqual(got["episodes"][1]["length"], 754)
+        broken = Path(self.home.name) / "broken.xml"
+        broken.write_text("<rss><channel><title>Cut off</title><item><title>half")
+        self.assertEqual(json.loads(self.run_("--feed-parse", str(broken), "https://x.example/f").stdout)["episodes"], [])
+
+    def test_tags_are_written_and_the_old_file_is_kept(self):
+        song = Path(self.home.name) / "music/song.flac"
+        song.parent.mkdir()
+        subprocess.run(["ffmpeg", "-v", "quiet", "-f", "lavfi", "-i", "sine=frequency=300:duration=3", "-metadata", "title=Old name", "-metadata", "artist=Someone",
+                        "-metadata", "genre=Test", "-y", str(song)], check=True)
+        before = song.read_bytes()
+        r = self.run_("--retag", str(song), "title=New name", "album=A record", "track=4", "date=2024")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        tags = json.loads(self.run_("--debug-tags", str(song)).stdout)[0]
+        self.assertEqual((tags["title"], tags["album"], tags["track"], tags["year"]), ("New name", "A record", 4, "2024"))
+        self.assertEqual((tags["artist"], tags["genre"]), ("Someone", "Test"))                    # what was not named is as it was
+        self.assertAlmostEqual(tags["length"], 3.0, delta=0.2)                                    # the sound is the same sound
+        kept = list(Path(self.home.name).rglob("song*.flac"))
+        old = [p for p in kept if p != song]
+        self.assertEqual(len(old), 1, [str(p) for p in kept])                                    # in the Trash (the test's own) or beside it
+        self.assertEqual(old[0].read_bytes(), before)
+        self.assertEqual(list(song.parent.glob(".*revish-tags*")), [])                            # nothing half written is left
+        self.assertNotEqual(self.run_("--retag", str(song), "comment=nope").returncode, 0)          # only the tags it knows
+        self.assertNotEqual(self.run_("--retag", str(Path(self.home.name) / "missing.flac"), "title=x").returncode, 0)
+        text = Path(self.home.name) / "music/notes.txt"
+        text.write_text("not a song")
+        self.assertNotEqual(self.run_("--retag", str(text), "title=x").returncode, 0)
+        self.assertEqual(text.read_text(), "not a song")
+
+
+@unittest.skipUnless(shutil.which("ffmpeg"), "ffmpeg is not installed")
 class Playing(unittest.TestCase):
     """The player itself: a moment of real playing (into no sound card: REVISH_MUSIC_AO=null), the window drawn offscreen,
     and the desktop's way in (MPRIS) on a session bus of the test's own."""
@@ -195,6 +276,26 @@ class Playing(unittest.TestCase):
         self.assertNotIn("equalizer", flat["af"])                                 # flat adds nothing to the sound's path
         self.assertEqual(flat["profile"], "Flat")
 
+    def test_the_next_song_begins_without_a_gap_and_the_queue_is_remembered(self):
+        short = Path(self.home.name) / "short.flac"
+        subprocess.run(["ffmpeg", "-v", "quiet", "-f", "lavfi", "-i", "sine=frequency=500:duration=2", "-metadata", "title=Short", "-y", str(short)], check=True)
+        r = subprocess.run([str(MUSIC), "--gapless-check", str(short), self.songs[1]], env=self.env, capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        got = json.loads(r.stdout)
+        self.assertTrue(got["second"], got)                                       # it went on by itself
+        self.assertFalse(got["idleBetween"])                                      # and the player was never silent between the two
+        self.assertEqual(got["firstCounted"], 1)                                  # the first was heard to its end: one play
+        self.assertEqual(got["changes"], 1)                                       # one change of song since it began
+        self.assertEqual(got["session"]["queue"], [str(short), self.songs[1]])    # what a next start picks up again
+        self.assertEqual(got["session"]["at"], 1)
+        self.assertGreater(got["session"]["position"], 0.2)
+
+    def test_now_playing_draws(self):
+        shot = Path(self.home.name) / "now.png"
+        r = subprocess.run([str(MUSIC), "--shot-now", str(shot), str(self.lib)], env=self.env, capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertGreater(shot.stat().st_size, 15000)
+
     def test_the_window_draws(self):
         shot = Path(self.home.name) / "window.png"
         r = subprocess.run([str(MUSIC), "--shot", str(shot), str(self.lib)], env=self.env, capture_output=True, text=True, timeout=60)
@@ -218,6 +319,8 @@ gdbus call --session --dest {dest} --object-path {obj} --method org.mpris.MediaP
 echo "meta2 $(get Metadata)"
 echo "status3 $(get PlaybackStatus)"
 echo "identity $(gdbus call --session --dest {dest} --object-path {obj} --method org.freedesktop.DBus.Properties.Get org.mpris.MediaPlayer2 Identity)"
+"{MUSIC}" "{self.songs[2]}"; echo "second-start $?"; sleep 1
+echo "meta3 $(get Metadata)"
 gdbus call --session --dest {dest} --object-path {obj} --method org.mpris.MediaPlayer2.Quit >/dev/null
 for i in $(seq 20); do kill -0 $pid 2>/dev/null || break; sleep 0.25; done
 kill -0 $pid 2>/dev/null && {{ echo "still running"; kill $pid; }}
@@ -233,6 +336,8 @@ exit 0
         self.assertIn("'xesam:title': <'Two'>", out.get("meta2", ""))                # Next went to the second song
         self.assertIn("Playing", out.get("status3", ""))
         self.assertIn("SHELLAC", out.get("identity", ""))
+        self.assertEqual(out.get("second-start"), "0")                             # a second start ends at once…
+        self.assertIn("'xesam:title': <'Three'>", out.get("meta3", ""))              # …and its file plays in the one that runs
         self.assertNotIn("still running", r.stdout)                                # Quit ends it
 
 

@@ -60,6 +60,11 @@ public:
     bool paused = true, idle = true;
     double level[2] = {0, 0};                    // left and right, 0..1 (from RMS in dB)
     bool counted = false;                        // this play already counted
+    int pendingNext = -1;                        // the queue's index mpv already holds after the playing one (played without a gap)
+    double resumeAt = 0;                         // where the song left off last time (sought once it is loaded)
+    QString streamTitle;                         // what a stream says is on (a radio's "now playing")
+    QString gain = "no";                         // volume levelling from the files' ReplayGain tags: no | track | album
+    QString sessionFile = stateDir() + "/session.json";
     std::vector<std::function<void()>> changed;  // anything the window shows changed
     std::vector<std::function<void()>> trackChanged;
     QTimer poll;
@@ -79,12 +84,15 @@ public:
         opt("config", "no"), opt("load-scripts", "no"), opt("vo", "null"), opt("vid", "no"), opt("audio-display", "no");
         opt("idle", "yes"), opt("keep-open", "no"), opt("terminal", "no"), opt("input-default-bindings", "no"), opt("ytdl", "no");
         opt("audio-client-name", "revish-music");
+        opt("gapless-audio", "yes"), opt("prefetch-playlist", "yes");          // the next song is opened before this one ends
         QByteArray ao = qgetenv("REVISH_MUSIC_AO");          // the tests play into nothing
         if (!ao.isEmpty()) opt("ao", ao);
         if (mpv_initialize(mpv) < 0) { error = "libmpv did not start"; mpv_terminate_destroy(mpv); mpv = nullptr; return false; }
         for (const char* name : {"time-pos", "duration", "pause", "idle-active", "volume"}) mpv_observe_property(mpv, 0, name, MPV_FORMAT_DOUBLE);
         mpv_observe_property(mpv, 0, "pause", MPV_FORMAT_FLAG);
         mpv_observe_property(mpv, 0, "idle-active", MPV_FORMAT_FLAG);
+        mpv_observe_property(mpv, 0, "playlist-pos", MPV_FORMAT_INT64);
+        mpv_observe_property(mpv, 0, "media-title", MPV_FORMAT_STRING);
         eq.load();
         stats.load();
         applyEq();
@@ -125,7 +133,7 @@ public:
     }
 
     void drain() {
-        bool any = false, ended = false;
+        bool any = false, ended = false, advanced = false;
         while (mpv) {
             mpv_event* ev = mpv_wait_event(mpv, 0);
             if (ev->event_id == MPV_EVENT_NONE) break;
@@ -141,12 +149,17 @@ public:
                     bool v = *static_cast<int*>(prop->data);
                     if (name == "pause") paused = v;
                     else if (name == "idle-active") idle = v;
+                } else if (prop->format == MPV_FORMAT_INT64 && name == "playlist-pos") {
+                    if (*static_cast<int64_t*>(prop->data) == 1 && pendingNext >= 0) advanced = true;    // mpv went on to the song it held ready
+                } else if (prop->format == MPV_FORMAT_STRING && name == "media-title") {
+                    streamTitle = QString::fromUtf8(*static_cast<char**>(prop->data));
                 } else if (name == "time-pos") position = 0;
                 any = true;
             } else if (ev->event_id == MPV_EVENT_END_FILE) {
                 auto* end = static_cast<mpv_event_end_file*>(ev->data);
-                if (end->reason == MPV_END_FILE_REASON_EOF) ended = true;
-                else if (end->reason == MPV_END_FILE_REASON_ERROR) { error = "that file could not be played"; ended = true; }
+                if (end->reason == MPV_END_FILE_REASON_ERROR) { error = "that could not be played"; ended = true; }
+            } else if (ev->event_id == MPV_EVENT_FILE_LOADED) {
+                if (resumeAt > 0) { cmd({"seek", QString::number(resumeAt, 'f', 2), "absolute"}); resumeAt = 0; }
             }
         }
         // a play counts once the song is half heard (or four minutes of it), as most players count it
@@ -156,8 +169,17 @@ public:
             stats.save();
             any = true;
         }
+        if (advanced) {                                        // the next song began by itself, without a gap
+            at = pendingNext;
+            pendingNext = -1;
+            counted = false;
+            position = 0;
+            cmd({"playlist-remove", "0"});                     // what played is done with: the playing one is first again
+            holdNext();
+            for (auto& fn : trackChanged) fn();
+        }
         if (ended) next(true);
-        if (any) tell();
+        if (any || advanced) tell();
     }
     void readLevels() {
         if (!mpv || paused || idle) { level[0] *= 0.8; level[1] *= 0.8; return; }
@@ -181,32 +203,86 @@ public:
     // ---- the queue
     void playAt(int i) {
         if (!mpv || i < 0 || i >= queue.size()) return;
+        if (i != at) resumeAt = 0;                             // the remembered place belongs to the song that was left
         at = i;
         counted = false;
         position = 0;
         error.clear();
+        streamTitle.clear();
         cmd({"loadfile", queue[at], "replace"});
         int f = 0;
         mpv_set_property(mpv, "pause", MPV_FORMAT_FLAG, &f);
+        holdNext();
         for (auto& fn : trackChanged) fn();
         tell();
+    }
+    // which song follows the playing one by itself (-1: none: the queue ends)
+    int following() const {
+        if (queue.isEmpty() || at < 0) return -1;
+        if (repeat == 2) return at;
+        if (shuffle && queue.size() > 1) { int n; do n = int(QRandomGenerator::global()->bounded(quint32(queue.size()))); while (n == at); return n; }
+        return at + 1 < queue.size() ? at + 1 : (repeat == 1 ? 0 : -1);
+    }
+    // mpv is given the following song now, so that it opens it before this one ends (no gap between the two)
+    void holdNext() {
+        if (!mpv) return;
+        cmd({"playlist-clear"});                               // everything but the playing one
+        pendingNext = following();
+        if (pendingNext >= 0) cmd({"loadfile", queue[pendingNext], "append"});
+    }
+    void setShuffle(bool on) { shuffle = on; holdNext(); tell(); }
+    void setRepeat(int mode) { repeat = mode; holdNext(); tell(); }
+    void setGain(const QString& mode) {                        // no | track | album
+        gain = mode == "track" || mode == "album" ? mode : "no";
+        if (mpv) mpv_set_property_string(mpv, "replaygain", gain.toUtf8().constData());
+        tell();
+    }
+    static bool isStream(const QString& p) { return p.startsWith("http://") || p.startsWith("https://"); }
+    // ---- what was playing, kept between runs: the queue, the place in it and in the song
+    void saveSession() const {
+        writeObject(sessionFile, {{"queue", QJsonArray::fromStringList(queue)}, {"at", at}, {"position", idle ? 0.0 : position}});
+    }
+    void restoreSession() {
+        QJsonObject o = readObject(sessionFile);
+        QStringList q;
+        for (const QJsonValue& v : o.value("queue").toArray()) if (isStream(v.toString()) || QFile::exists(v.toString())) q << v.toString();
+        if (q.isEmpty() || q.size() != o.value("queue").toArray().size()) { if (!q.isEmpty()) { queue = q; at = 0; } return; }
+        queue = q;
+        at = std::clamp(o.value("at").toInt(), 0, int(q.size()) - 1);
+        resumeAt = isStream(queue[at]) ? 0 : std::max(0.0, o.value("position").toDouble());
     }
     void play(const QStringList& paths, int start) { queue = paths; playAt(std::clamp(start, 0, int(paths.size()) - 1)); }
     void enqueue(const QStringList& paths, bool next) {
         if (next && at >= 0) for (int i = 0; i < paths.size(); i++) queue.insert(at + 1 + i, paths[i]);
         else queue += paths;
         if (at < 0 && !queue.isEmpty()) playAt(0);
+        else holdNext();
+        tell();
+    }
+    void dequeue(const QList<int>& rows) {                     // out of the queue (the playing one stays until it ends)
+        QList<int> r = rows;
+        std::sort(r.begin(), r.end(), std::greater<int>());
+        for (int i : r) {
+            if (i < 0 || i >= queue.size() || i == at) continue;
+            queue.removeAt(i);
+            if (i < at) at--;
+        }
+        holdNext();
+        tell();
+    }
+    void moveInQueue(int row, int by) {
+        int to = row + by;
+        if (row < 0 || to < 0 || row >= queue.size() || to >= queue.size()) return;
+        queue.move(row, to);
+        if (at == row) at = to;
+        else if (at == to) at = row;
+        holdNext();
         tell();
     }
     void next(bool byItself = false) {
         if (queue.isEmpty()) return;
-        if (byItself && repeat == 2) { playAt(at); return; }
-        int n = at + 1;
-        if (shuffle && queue.size() > 1) { do n = int(QRandomGenerator::global()->bounded(quint32(queue.size()))); while (n == at); }
-        if (n >= queue.size()) {
-            if (repeat == 1) n = 0;
-            else { stop(); return; }
-        }
+        int n = byItself ? following() : (pendingNext >= 0 && repeat != 2 ? pendingNext : at + 1 < queue.size() ? at + 1 : (repeat == 1 ? 0 : -1));
+        if (n < 0) { stop(); return; }
         playAt(n);
     }
     void previous() {
@@ -232,6 +308,7 @@ class Mpris : public QDBusVirtualObject {
 public:
     Engine* e;
     std::function<void()> raise;
+    std::function<void(const QString&)> openUri;
     QString lastStatus, lastTrack;
     explicit Mpris(Engine* engine) : e(engine) {}
 
@@ -247,6 +324,10 @@ public:
         QVariantMap m;
         const Track* t = e->current();
         m["mpris:trackid"] = QVariant::fromValue(QDBusObjectPath(t ? QString("/org/revish/music/track/%1").arg(e->at) : "/org/mpris/MediaPlayer2/TrackList/NoTrack"));
+        if (!t && e->at >= 0 && e->at < e->queue.size()) {           // a stream: what it says is on
+            m["xesam:title"] = e->streamTitle.isEmpty() ? e->queue[e->at] : e->streamTitle;
+            m["xesam:url"] = e->queue[e->at];
+        }
         if (!t) return m;
         m["xesam:title"] = t->title, m["xesam:album"] = t->album, m["xesam:artist"] = QStringList{t->trackartist};
         m["xesam:albumArtist"] = QStringList{t->artist}, m["xesam:genre"] = QStringList{t->genre};
@@ -267,7 +348,7 @@ public:
                 {"CanSeek", !e->idle}, {"CanControl", true}};
     }
     void announce() {                                          // PropertiesChanged, only when what a listener sees changed
-        QString st = status(), tr = e->currentPath();
+        QString st = status(), tr = e->currentPath() + "\n" + e->streamTitle;
         if (st == lastStatus && tr == lastTrack) return;
         lastStatus = st, lastTrack = tr;
         QDBusMessage sig = QDBusMessage::createSignal("/org/mpris/MediaPlayer2", "org.freedesktop.DBus.Properties", "PropertiesChanged");
@@ -282,6 +363,7 @@ public:
 <interface name="org.mpris.MediaPlayer2.Player"><method name="Next"/><method name="Previous"/><method name="Pause"/><method name="PlayPause"/><method name="Stop"/><method name="Play"/>
 <method name="Seek"><arg name="Offset" type="x" direction="in"/></method>
 <method name="SetPosition"><arg name="TrackId" type="o" direction="in"/><arg name="Position" type="x" direction="in"/></method>
+<method name="OpenUri"><arg name="Uri" type="s" direction="in"/></method>
 <signal name="Seeked"><arg name="Position" type="x"/></signal>
 <property name="PlaybackStatus" type="s" access="read"/><property name="LoopStatus" type="s" access="readwrite"/><property name="Rate" type="d" access="readwrite"/>
 <property name="Shuffle" type="b" access="readwrite"/><property name="Metadata" type="a{sv}" access="read"/><property name="Volume" type="d" access="readwrite"/>
@@ -307,8 +389,8 @@ public:
                 QVariant v = a[2].value<QDBusVariant>().variant();
                 QString name = a[1].toString();
                 if (name == "Volume") e->setVolume(v.toDouble() * 100);
-                else if (name == "Shuffle") { e->shuffle = v.toBool(); e->tell(); }
-                else if (name == "LoopStatus") { e->repeat = v.toString() == "Track" ? 2 : v.toString() == "Playlist" ? 1 : 0; e->tell(); }
+                else if (name == "Shuffle") e->setShuffle(v.toBool());
+                else if (name == "LoopStatus") e->setRepeat(v.toString() == "Track" ? 2 : v.toString() == "Playlist" ? 1 : 0);
                 bus.send(msg.createReply());
                 return true;
             }
@@ -330,6 +412,11 @@ public:
             else if (member == "Stop") e->stop();
             else if (member == "Seek" && a.size() == 1) e->seek(e->position + double(a[0].toLongLong()) / 1e6);
             else if (member == "SetPosition" && a.size() == 2) e->seek(double(a[1].toLongLong()) / 1e6);
+            else if (member == "OpenUri" && a.size() == 1) {      // a file handed over by a second start of the program
+                QUrl u(a[0].toString());
+                QString path = u.isLocalFile() ? u.toLocalFile() : a[0].toString();
+                if (openUri) openUri(path);
+            }
             else return false;
             bus.send(msg.createReply());
             return true;

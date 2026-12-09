@@ -399,4 +399,162 @@ inline QString filterChain(const Profile& p, bool on = true) {
     return "lavfi=[" + parts.join(',') + "]";
 }
 
+// ================================================================== radio stations
+// Streams the user adds by their address: $XDG_CONFIG_HOME/revish-music/stations.json, [{ name, url }]. None is built
+// in: nothing is fetched or listed that the user did not put there.
+struct Station { QString name, url; };
+inline std::vector<Station> stations() {
+    std::vector<Station> out;
+    QFile f(configDir() + "/stations.json");
+    if (!f.open(QIODevice::ReadOnly)) return out;
+    for (const QJsonValue& v : QJsonDocument::fromJson(f.readAll()).array()) {
+        QJsonObject o = v.toObject();
+        if (!o.value("url").toString().isEmpty()) out.push_back({o.value("name").toString(), o.value("url").toString()});
+    }
+    return out;
+}
+inline bool saveStations(const std::vector<Station>& list) {
+    QJsonArray a;
+    for (auto& s : list) a.append(QJsonObject{{"name", s.name}, {"url", s.url}});
+    return writeWhole(configDir() + "/stations.json", QJsonDocument(a).toJson(QJsonDocument::Indented));
+}
+inline bool streamAddress(const QString& url) {                // only what a stream can be: http or https, nothing local
+    static const QRegularExpression re("^https?://[^\\s/]+\\S*$");
+    return re.match(url.trimmed()).hasMatch();
+}
+inline bool addStation(const QString& name, const QString& url) {
+    if (!streamAddress(url)) return false;
+    auto list = stations();
+    for (auto& s : list) if (s.url == url.trimmed()) { s.name = name.trimmed().isEmpty() ? s.name : name.trimmed(); return saveStations(list); }
+    list.push_back({name.trimmed().isEmpty() ? url.trimmed() : name.trimmed(), url.trimmed()});
+    return saveStations(list);
+}
+inline bool removeStation(const QString& url) {
+    auto list = stations();
+    size_t before = list.size();
+    list.erase(std::remove_if(list.begin(), list.end(), [&](const Station& s) { return s.url == url; }), list.end());
+    return list.size() != before && saveStations(list);
+}
+
+}  // namespace music
+
+#include <QCryptographicHash>
+#include <QProcess>
+#include <QXmlStreamReader>
+
+namespace music {
+
+// ================================================================== podcasts
+// A feed is an RSS file somewhere: its address is kept ($XDG_CONFIG_HOME/revish-music/podcasts.json, [{ title, url }])
+// and what it listed when last asked ($XDG_CACHE_HOME/revish-music/podcasts/<hash>.json). An episode is played from
+// where the feed says it is; nothing is fetched until the user adds a feed or asks for it again.
+struct Episode { QString title, url, date; double length = 0; };
+struct Feed { QString title, url; std::vector<Episode> episodes; };
+inline double clockSeconds(const QString& s) {                 // "1:02:03", "62:03" or plain seconds
+    double total = 0;
+    for (const QString& part : s.trimmed().split(':')) total = total * 60 + part.toDouble();
+    return total;
+}
+inline Feed parseFeed(const QByteArray& xml, const QString& url) {
+    Feed feed;
+    feed.url = url;
+    QXmlStreamReader r(xml);
+    bool inItem = false;
+    Episode e;
+    while (!r.atEnd()) {
+        r.readNext();
+        if (r.isStartElement()) {
+            const QString name = r.qualifiedName().toString();
+            if (name == "item") { inItem = true; e = Episode(); }
+            else if (name == "title") { QString t = r.readElementText(QXmlStreamReader::IncludeChildElements).trimmed(); if (inItem) e.title = t; else if (feed.title.isEmpty()) feed.title = t; }
+            else if (inItem && name == "enclosure") e.url = r.attributes().value("url").toString();
+            else if (inItem && name == "pubDate") e.date = r.readElementText().trimmed();
+            else if (inItem && name == "itunes:duration") e.length = clockSeconds(r.readElementText());
+        } else if (r.isEndElement() && r.qualifiedName() == QLatin1String("item")) {
+            inItem = false;
+            if (streamAddress(e.url)) feed.episodes.push_back(e);          // an episode with nothing to play is no episode
+        }
+    }
+    if (feed.title.isEmpty()) feed.title = url;
+    return feed;
+}
+inline QString feedCache(const QString& url) {
+    return cacheDir() + "/podcasts/" + QString::fromLatin1(QCryptographicHash::hash(url.toUtf8(), QCryptographicHash::Sha1).toHex().left(16)) + ".json";
+}
+inline bool saveFeed(const Feed& f) {
+    QJsonArray eps;
+    for (auto& e : f.episodes) eps.append(QJsonObject{{"title", e.title}, {"url", e.url}, {"date", e.date}, {"length", e.length}});
+    return writeObject(feedCache(f.url), {{"title", f.title}, {"url", f.url}, {"episodes", eps}});
+}
+inline Feed loadFeed(const QString& url) {
+    QJsonObject o = readObject(feedCache(url));
+    Feed f{o.value("title").toString(), url, {}};
+    for (const QJsonValue& v : o.value("episodes").toArray()) {
+        QJsonObject e = v.toObject();
+        f.episodes.push_back({e.value("title").toString(), e.value("url").toString(), e.value("date").toString(), e.value("length").toDouble()});
+    }
+    return f;
+}
+inline std::vector<Station> feeds() {                          // { name: the feed's title, url }
+    std::vector<Station> out;
+    QFile f(configDir() + "/podcasts.json");
+    if (!f.open(QIODevice::ReadOnly)) return out;
+    for (const QJsonValue& v : QJsonDocument::fromJson(f.readAll()).array())
+        out.push_back({v.toObject().value("title").toString(), v.toObject().value("url").toString()});
+    return out;
+}
+inline bool saveFeeds(const std::vector<Station>& list) {
+    QJsonArray a;
+    for (auto& s : list) a.append(QJsonObject{{"title", s.name}, {"url", s.url}});
+    return writeWhole(configDir() + "/podcasts.json", QJsonDocument(a).toJson(QJsonDocument::Indented));
+}
+inline bool keepFeed(const Feed& f) {                          // a feed just read: listed (once) and its episodes cached
+    if (!streamAddress(f.url)) return false;
+    auto list = feeds();
+    bool known = false;
+    for (auto& s : list) if (s.url == f.url) { s.name = f.title; known = true; }
+    if (!known) list.push_back({f.title, f.url});
+    return saveFeeds(list) && saveFeed(f);
+}
+inline bool removeFeed(const QString& url) {
+    auto list = feeds();
+    size_t before = list.size();
+    list.erase(std::remove_if(list.begin(), list.end(), [&](const Station& s) { return s.url == url; }), list.end());
+    QFile::remove(feedCache(url));
+    return list.size() != before && saveFeeds(list);
+}
+
+// ================================================================== writing tags
+// ffmpeg writes them (it reads every format the library holds): the sound is copied as it is into a new file beside
+// the old one, the new file is checked to be a song of the same length, and only then takes the old one's place; the
+// old one goes to the Trash (gio), so a tag written wrong can always be taken back.
+inline const QStringList TAGS = {"title", "artist", "album_artist", "album", "genre", "track", "disc", "date"};
+inline QString retag(const QString& path, const QMap<QString, QString>& tags) {      // "" when done, else what went wrong
+    QFileInfo fi(path);
+    if (!fi.isFile() || !fi.isWritable()) return "that file cannot be written";
+    for (auto it = tags.begin(); it != tags.end(); ++it) if (!TAGS.contains(it.key())) return it.key() + " is not a tag this writes";
+    const Track before = readTags(path);
+    const QString tmp = fi.path() + "/." + fi.completeBaseName() + ".revish-tags." + fi.suffix();
+    QStringList args = {"-v", "error", "-y", "-i", path, "-map", "0", "-c", "copy", "-map_metadata", "0"};
+    for (auto it = tags.begin(); it != tags.end(); ++it) args << "-metadata" << it.key() + "=" + it.value();
+    args << tmp;
+    QProcess ff;
+    ff.start("ffmpeg", args);
+    if (!ff.waitForStarted(5000)) return "ffmpeg is not installed";
+    ff.waitForFinished(120000);
+    if (ff.exitStatus() != QProcess::NormalExit || ff.exitCode() != 0) { QFile::remove(tmp); return "ffmpeg could not write the tags: " + QString::fromUtf8(ff.readAllStandardError()).trimmed().left(200); }
+    const Track after = readTags(tmp);
+    if (before.length > 0 && std::fabs(after.length - before.length) > std::max(1.0, before.length * 0.02)) { QFile::remove(tmp); return "the rewritten file is not the same song: left as it was"; }
+    QProcess trash;
+    trash.start("gio", {"trash", "--", path});
+    bool trashed = trash.waitForStarted(3000) && trash.waitForFinished(15000) && trash.exitCode() == 0;
+    if (!trashed) {                                            // no Trash here: the old file is kept beside the new one
+        QString keep = fi.path() + "/" + fi.completeBaseName() + ".before-tags." + fi.suffix();
+        QFile::remove(keep);
+        if (!QFile::rename(path, keep)) { QFile::remove(tmp); return "the old file could not be put aside: left as it was"; }
+    }
+    if (!QFile::rename(tmp, path)) return "the new file could not take the old one's place: it is " + tmp;
+    return QString();
+}
+
 }  // namespace music
