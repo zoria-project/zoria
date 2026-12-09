@@ -206,6 +206,7 @@ QString detectSystemIconTheme(const QString& root, const apptheme::Theme& t) {
 constexpr int RoleSize = Qt::UserRole + 5;
 constexpr int RoleWhen = Qt::UserRole + 6;
 constexpr int RoleThumb = Qt::UserRole + 7;
+constexpr int RoleGroup = Qt::UserRole + 8;
 class EntryItem : public QTreeWidgetItem {
 public:
     using QTreeWidgetItem::QTreeWidgetItem;
@@ -351,8 +352,10 @@ public:
 
     QJsonObject dumpState() const {
         QJsonArray arr;
+        QJsonArray groups;
         for (int i = 0; i < m_tree->topLevelItemCount(); ++i) {
             auto* it = m_tree->topLevelItem(i);
+            if (it->data(0, RoleGroup).toBool()) { groups.append(it->text(0)); continue; }
             arr.append(QJsonObject{
                 {"name", it->text(0)},
                 {"path", it->data(0, RolePath).toString()},
@@ -370,6 +373,9 @@ public:
             {"entries", arr},
             {"places", placesJson()},
             {"crumbs", crumbsJson()},
+            {"groups", groups},
+            {"empty", m_panes[m_active].empty->isHidden() ? QString() : m_panes[m_active].empty->text()},
+            {"selected", QJsonArray::fromStringList(selectedPaths())},
             {"view", m_view == IconsView ? "icons" : m_view == CompactView ? "compact" : "list"},
             {"hidden", m_showHidden},
             {"status", m_statusLabel->text()},
@@ -393,7 +399,8 @@ public:
         QJsonArray out;
         if (!m_split) return out;
         const Pane& other = m_panes[1 - m_active];
-        for (int i = 0; i < other.tree->topLevelItemCount(); ++i) out.append(other.tree->topLevelItem(i)->text(0));
+        for (int i = 0; i < other.tree->topLevelItemCount(); ++i)
+            if (!other.tree->topLevelItem(i)->data(0, RoleGroup).toBool()) out.append(other.tree->topLevelItem(i)->text(0));
         return out;
     }
     QJsonArray placesJson() const {
@@ -416,6 +423,17 @@ public:
         updateStatus();
     }
     void restoreSplit() { if (m_wantSplit) setSplit(true); }
+    // no folder was asked for: the tabs of last time, the one that was in front in front
+    void restoreTabs() {
+        QStringList open;
+        for (const QJsonValue& v : m_prefs.value("tabs").toArray())
+            if (isTrashUri(v.toString()) || isRecentUri(v.toString()) || QFileInfo(v.toString()).isDir()) open.append(v.toString());
+        if (open.size() < 2) return;
+        navigateTo(open.first(), true);
+        for (int i = 1; i < open.size(); ++i) openTab(open[i]);
+        m_tabBar->setCurrentIndex(std::clamp(m_prefs.value("tab").toInt(), 0, int(open.size()) - 1));
+    }
+    void closeForTest() { close(); }
     void setHold(bool on) { m_hold = on; m_holdBtn->blockSignals(true); m_holdBtn->setChecked(on); m_holdBtn->blockSignals(false); }
     void placeBeforeForTest(const QString& path, const QString& before) { placeBefore(path, before); }
     void setCopied(const QStringList& paths) { m_clipPaths = paths; m_clipCut = false; }
@@ -448,6 +466,12 @@ protected:
             event->ignore();
             return;
         }
+        keepTab();                                                  // the tabs that were open come back next time
+        QStringList open;
+        for (int i = 0; i < m_tabs.size(); ++i) open.append(i == m_tab && m_active == 0 ? m_currentPath : m_tabs[i].path);
+        m_prefs.insert("tabs", m_tabs.size() > 1 ? QJsonArray::fromStringList(open) : QJsonArray());
+        m_prefs.insert("tab", m_tab);
+        savePrefs();
         QMainWindow::closeEvent(event);
     }
 
@@ -464,6 +488,21 @@ protected:
         if (watched == m_filterEdit && event->type() == QEvent::KeyPress && static_cast<QKeyEvent*>(event)->key() == Qt::Key_Escape) {
             m_filterBtn->setChecked(false);
             return true;
+        }
+        for (Pane& p : m_panes) {
+            if (!p.tree) continue;
+            if (watched == p.stack && event->type() == QEvent::Resize) p.empty->setGeometry(p.stack->rect());
+            bool port = watched == p.tree->viewport() || watched == p.grid->viewport();
+            if (port && event->type() == QEvent::MouseButtonPress) {
+                auto* me = static_cast<QMouseEvent*>(event);
+                int which = int(&p - m_panes);
+                if (me->button() == Qt::BackButton) { activate(which); m_backBtn->click(); return true; }       // the mouse's own back and forward
+                if (me->button() == Qt::ForwardButton) { activate(which); m_fwdBtn->click(); return true; }
+                if (me->button() == Qt::MiddleButton) {                 // a folder, middle click: in a tab of its own
+                    QString dir = watched == p.tree->viewport() ? p.tree->pathAt(me->pos()) : p.grid->pathAt(me->pos());
+                    if (!dir.isEmpty()) { openTab(dir); return true; }
+                }
+            }
         }
         int pane = -1;
         for (int i = 0; i < 2; ++i) if (m_panes[i].tree && (watched == m_panes[i].tree || watched == m_panes[i].grid)) pane = i;
@@ -521,6 +560,7 @@ private:
         QStackedWidget* stack = nullptr;
         QWidget* card = nullptr;
         QLabel* where = nullptr;                                    // the pane's own path, shown when there are two
+        QLabel* empty = nullptr;                                    // what to say when there is nothing to list
         QString path;
         QStringList history;
         int index = -1;
@@ -821,6 +861,9 @@ private:
         for (const auto& k : keys) connect(sorts->addAction(k.first), &QAction::triggered, this, [this, key = k.second] { sortBy(key, key == m_sortKey ? !m_sortDown : false); });
         sorts->addSeparator();
         connect(sorts->addAction("Folders First (on or off)"), &QAction::triggered, this, [this] { m_foldersFirst = !m_foldersFirst; sortBy(m_sortKey, m_sortDown); });
+        QMenu* groupsMenu = views->addMenu("Group By");
+        const QPair<QString, QString> hows[] = {{"Nothing", "none"}, {"Kind", "type"}, {"Date", "date"}, {"First Letter", "letter"}};
+        for (const auto& h : hows) connect(groupsMenu->addAction(h.first), &QAction::triggered, this, [this, how = h.second] { groupBy(how); });
         views->addSeparator();
         connect(views->addAction("Bigger\tCtrl++"), &QAction::triggered, this, [this] { zoom(1); });
         connect(views->addAction("Smaller\tCtrl+-"), &QAction::triggered, this, [this] { zoom(-1); });
@@ -835,7 +878,10 @@ private:
         new QShortcut(QKeySequence("Ctrl++"), this, [this] { zoom(1); });
         new QShortcut(QKeySequence("Ctrl+-"), this, [this] { zoom(-1); });
         new QShortcut(QKeySequence("Ctrl+0"), this, [this] { zoom(0); });
-        new QShortcut(QKeySequence("Ctrl+A"), this, [this] { if (m_gridMode) m_grid->selectAll(); else m_tree->selectAll(); });
+        new QShortcut(QKeySequence("Ctrl+A"), this, [this] { selectWhere([](const QString&, bool) { return true; }); });
+        new QShortcut(QKeySequence("Ctrl+Shift+A"), this, [this] { selectWhere([](const QString&, bool on) { return !on; }); });
+        new QShortcut(QKeySequence("Ctrl+S"), this, [this] { selectByPattern(); });
+        new QShortcut(QKeySequence("Ctrl+D"), this, [this] { duplicateSelected(); });
         new QShortcut(QKeySequence("Alt+Return"), this, [this] { auto p = selectedPaths(); showProperties(p.isEmpty() ? m_currentPath : p.first()); });
 
         // the path, typed: the folders it could become, as you type
@@ -1095,6 +1141,7 @@ private:
             #fmCard { background-color: %19; border-radius: %20px; border: 1px solid transparent; }
             #fmCard[active="true"] { border-color: %11; }
             #fmPaneWhere { color: %12; font-size: %24px; padding: 2px %8px %14px %8px; }
+            #fmEmpty { background: transparent; color: %12; font-size: %5px; }
             #fmPaneWhere[active="true"] { color: %2; }
             #fmCard QWidget { background-color: %19; }
             #fmTree, #fmGrid { background-color: %19; color: %2; border: none; outline: none; }
@@ -1208,6 +1255,14 @@ private:
         grid->installEventFilter(this);
         pane.stack->addWidget(tree);
         pane.stack->addWidget(grid);
+        pane.empty = new QLabel(pane.stack);                        // over the views, letting clicks and drops through
+        pane.empty->setObjectName("fmEmpty");
+        pane.empty->setAlignment(Qt::AlignCenter);
+        pane.empty->setAttribute(Qt::WA_TransparentForMouseEvents);
+        pane.empty->setVisible(false);
+        pane.stack->installEventFilter(this);
+        tree->viewport()->installEventFilter(this);
+        grid->viewport()->installEventFilter(this);
 
         // dragging out, dropping in: on a folder's row into that folder, elsewhere into the folder the pane shows
         auto take = [this, which](const QStringList& files, const QString& on, bool move) { activate(which); handleDrop(files, on, move); };
@@ -1339,6 +1394,8 @@ private:
         m_showHidden = m_prefs.value("hidden").toBool();
         m_zoom = std::clamp(m_prefs.value("zoom").toInt(), -2, 6);
         m_hold = m_prefs.value("hold").toBool();
+        QString grouping = m_prefs.value("group").toString();
+        m_group = QStringList{"type", "date", "letter"}.contains(grouping) ? grouping : QString("none");
         QString key = m_prefs.value("sort").toString();
         m_sortKey = QStringList{"name", "size", "date", "type"}.contains(key) ? key : QString("name");
         m_sortDown = m_prefs.value("sortDown").toBool();
@@ -1353,6 +1410,51 @@ private:
         savePrefs();
         refreshAll();
     }
+    // Groups in the list: by kind, by when it was changed, or by first letter; inside a group the order above holds.
+    QString m_group = "none";
+    QString groupOf(const QFileInfo& fi) const {
+        if (m_group == "type") return fi.isDir() && !fi.isSymLink() ? QString("Folders") : m_mimes.mimeTypeForFile(fi).comment();
+        if (m_group == "letter") {
+            QChar c = fi.fileName().isEmpty() ? QChar('#') : fi.fileName().at(0).toUpper();
+            return c.isLetter() ? QString(c) : c.isDigit() ? QString("0–9") : QString("#");
+        }
+        if (m_group == "date") {
+            QDate day = fi.lastModified().date(), today = QDate::currentDate();
+            if (day == today) return "Today";
+            if (day == today.addDays(-1)) return "Yesterday";
+            if (day > today.addDays(-7)) return "The last seven days";
+            if (day.year() == today.year() && day.month() == today.month()) return "Earlier this month";
+            if (day.year() == today.year()) return day.toString("MMMM");
+            return QString::number(day.year());
+        }
+        return QString();
+    }
+    void groupEntries(QFileInfoList& list) const {
+        if (m_group == "none") return;
+        if (m_group == "date") {                                    // the newest group first
+            std::stable_sort(list.begin(), list.end(), [](const QFileInfo& a, const QFileInfo& b) {
+                QDate x = a.lastModified().date(), y = b.lastModified().date(), t = QDate::currentDate();
+                auto rank = [&](const QDate& d) { return d == t ? 0 : d == t.addDays(-1) ? 1 : d > t.addDays(-7) ? 2 : d.year() == t.year() && d.month() == t.month() ? 3
+                                                         : 4 + (t.year() - d.year()) * 12 + (d.year() == t.year() ? t.month() - d.month() : 12); };
+                return rank(x) < rank(y);
+            });
+            return;
+        }
+        QHash<QString, QString> key;
+        for (const QFileInfo& fi : list) key.insert(fi.absoluteFilePath(), groupOf(fi));
+        std::stable_sort(list.begin(), list.end(), [&](const QFileInfo& a, const QFileInfo& b) {
+            QString x = key.value(a.absoluteFilePath()), y = key.value(b.absoluteFilePath());
+            if (m_group == "type" && (x == "Folders") != (y == "Folders")) return x == "Folders";
+            return QString::localeAwareCompare(x, y) < 0;
+        });
+    }
+    void groupBy(const QString& how) {
+        m_group = how;
+        m_prefs.insert("group", how);
+        savePrefs();
+        refreshAll();
+    }
+
     void sortEntries(QFileInfoList& list) const {
         QHash<QString, QString> kinds;
         if (m_sortKey == "type") for (const QFileInfo& fi : list) kinds.insert(fi.absoluteFilePath(), fi.isDir() ? QString() : m_mimes.mimeTypeForFile(fi).comment());
@@ -2211,9 +2313,9 @@ private:
 
         m_panes[m_active].thumbRows.clear();
         m_tree->setSortingEnabled(false);
-        if (isRavenUri(m_currentPath)) { showRaven(); return; }
-        if (isSearchUri(m_currentPath)) { showSearch(); return; }
-        if (isRecentUri(m_currentPath)) { showRecent(); applyFilter(); return; }
+        if (isRavenUri(m_currentPath)) { showRaven(); noteEmpty(); return; }
+        if (isSearchUri(m_currentPath)) { showSearch(); noteEmpty(); return; }
+        if (isRecentUri(m_currentPath)) { showRecent(); applyFilter(); noteEmpty(); return; }
         const bool inTrash = isTrashUri(m_currentPath);
         QString dirPath = inTrash ? trashFilesDir() : m_currentPath;
         if (inTrash) QDir().mkpath(dirPath);
@@ -2225,6 +2327,9 @@ private:
         if (m_showHidden) flags |= QDir::Hidden;
         QFileInfoList list = dir.entryInfoList(flags, QDir::NoSort);
         sortEntries(list);
+        groupEntries(list);
+        QString lastGroup;
+        bool grouped = m_group != "none" && !inTrash;
         int column = m_sortKey == "size" ? 1 : m_sortKey == "date" ? 2 : m_sortKey == "type" ? 3 : 0;
         m_tree->header()->setSortIndicator(column, m_sortDown ? Qt::DescendingOrder : Qt::AscendingOrder);
 
@@ -2236,6 +2341,18 @@ private:
             QString abs = fi.absoluteFilePath();
             bool isDir = fi.isDir() && !fi.isSymLink();
             if (isDir) dirsCount++; else filesCount++;
+            if (grouped && groupOf(fi) != lastGroup) {              // a new group: its name on a row of its own
+                lastGroup = groupOf(fi);
+                auto* head = new EntryItem(m_tree);
+                head->setText(0, lastGroup);
+                head->setFlags(Qt::NoItemFlags);
+                head->setFirstColumnSpanned(true);
+                QFont f = head->font(0);
+                f.setBold(true);
+                head->setFont(0, f);
+                head->setForeground(0, QColor(m_theme.fgDim));
+                head->setData(0, RoleGroup, true);
+            }
 
             QIcon icon = iconFor(fi, isDir);
 
@@ -2290,8 +2407,9 @@ private:
         if (toSelectTree) {
             m_tree->setCurrentItem(toSelectTree);
             m_tree->scrollToItem(toSelectTree, QAbstractItemView::PositionAtCenter);
-        } else if (m_tree->topLevelItemCount() > 0) {
-            m_tree->setCurrentItem(m_tree->topLevelItem(0));
+        } else {
+            for (int i = 0; i < m_tree->topLevelItemCount(); ++i)   // the first row that is a file, not a group's name
+                if (!m_tree->topLevelItem(i)->data(0, RoleGroup).toBool()) { m_tree->setCurrentItem(m_tree->topLevelItem(i)); break; }
         }
         if (toSelectGrid) {
             m_grid->setCurrentItem(toSelectGrid);
@@ -2302,6 +2420,7 @@ private:
 
         m_counts = QString("%1 %2, %3 %4").arg(dirsCount).arg(dirsCount == 1 ? "folder" : "folders").arg(filesCount).arg(filesCount == 1 ? "file" : "files");
         updateStatus();
+        noteEmpty();
     }
 
     // one of RAVEN's computers: nothing to list there, so the view is what RAVEN is sending and receiving, its own queue
@@ -2340,6 +2459,21 @@ private:
         updateStatus();
     }
 
+    // nothing to list: say what kind of nothing
+    void noteEmpty() {
+        Pane& pane = m_panes[m_active];
+        bool none = m_tree->topLevelItemCount() == 0;
+        QString text;
+        if (none) text = isTrashUri(m_currentPath) ? "The Trash is empty" : isRecentUri(m_currentPath) ? "Nothing opened lately"
+                       : isSearchUri(m_currentPath) ? (searching() ? "Looking…" : "Nothing found with “" + m_searchText + "” in its name")
+                       : isRavenUri(m_currentPath) ? "Nothing sent or received yet\nDrop files here to send them"
+                       : !QFileInfo(m_currentPath).isReadable() ? "This folder cannot be read" : "This folder is empty";
+        pane.empty->setText(text);
+        pane.empty->setGeometry(pane.stack->rect());
+        pane.empty->setVisible(none);
+        if (none) pane.empty->raise();
+    }
+
     static QString friendlyDate(const QDateTime& when) {
         QDate day = when.date(), today = QDate::currentDate();
         if (day == today) return "Today " + when.toString("HH:mm");
@@ -2375,7 +2509,7 @@ private:
         QString q = m_filterEdit->text().trimmed().toLower();
         for (int i = 0; i < m_tree->topLevelItemCount(); ++i) {
             auto* it = m_tree->topLevelItem(i);
-            it->setHidden(!q.isEmpty() && !it->text(0).toLower().contains(q));
+            it->setHidden(!q.isEmpty() && (it->data(0, RoleGroup).toBool() || !it->text(0).toLower().contains(q)));
         }
         for (int i = 0; i < m_grid->count(); ++i) {
             auto* it = m_grid->item(i);
@@ -2402,6 +2536,27 @@ private:
                             it->data(0, RoleTrashOrig).toString(), it->data(0, RoleTrashInfo).toString()});
         }
         return out;
+    }
+
+    // every row, none, the other ones, or the ones whose names fit a pattern (*.jpg, report*)
+    void selectWhere(const std::function<bool(const QString& name, bool selected)>& want) {
+        for (int i = 0; i < m_tree->topLevelItemCount(); ++i) {
+            auto* it = m_tree->topLevelItem(i);
+            if (it->data(0, RoleGroup).toBool() || it->isHidden()) continue;
+            it->setSelected(want(it->text(0), it->isSelected()));
+        }
+        for (int i = 0; i < m_grid->count(); ++i) {
+            auto* it = m_grid->item(i);
+            if (!it->isHidden()) it->setSelected(want(it->text(), it->isSelected()));
+        }
+        updateStatus();
+    }
+    void selectByPattern() {
+        bool ok = false;
+        QString pattern = askText("Select", "Names like (* for anything, ? for one letter):", "*", &ok).trimmed();
+        if (!ok || pattern.isEmpty()) return;
+        QRegularExpression re(QRegularExpression::wildcardToRegularExpression(pattern), QRegularExpression::CaseInsensitiveOption);
+        selectWhere([&](const QString& name, bool) { return re.match(name).hasMatch(); });
     }
 
     QStringList selectedPaths() const {
@@ -2795,8 +2950,14 @@ private:
         if (cut) { m_clipPaths.clear(); m_clipCut = false; }
     }
 
+    // a copy beside the original, under a numbered name
+    void duplicateSelected() {
+        if (!isPlainFolder(m_currentPath)) return;
+        enqueue(fq::Kind::Copy, selectedPaths(), m_currentPath);
+    }
+
     void trashSelected() {
-        if (isRavenUri(m_currentPath) || isVirtualList(m_currentPath)) return;
+        if (isRavenUri(m_currentPath) || isRecentUri(m_currentPath)) return;        // from a search the Trash is fine: it gives back
         if (isTrashUri(m_currentPath)) { deletePermanentlySelected(); return; }
         enqueue(fq::Kind::Trash, selectedPaths());
     }
@@ -3010,12 +3171,14 @@ private:
             }
 
             sep = true;
+            if (sel.size() > 0 && !inRecent) add("invert-selection", "Invert Selection\tCtrl+Shift+A", [this] { selectWhere([](const QString&, bool on) { return !on; }); });
             add("copy", "Copy\tCtrl+C", [this] { copySelected(false); });
             if (!inRecent) add("cut", "Cut\tCtrl+X", [this] { copySelected(true); });
             if (one && !inRecent) add("rename", "Rename…\tF2", [this] { renameSelected(); });
             if (sel.size() > 1 && !inRecent) add("rename-many", QString("Rename %1 Items…\tF2").arg(sel.size()), [this] { renameMany(); });
             add("copy-path", "Copy Path", [paths] { QApplication::clipboard()->setText(paths.join('\n')); });
-            if (!inRecent) add("trash", "Move to Trash\tDel", [this] { trashSelected(); });
+            if (!inRecent) add("duplicate", "Duplicate\tCtrl+D", [this] { duplicateSelected(); });
+            if (!isRecentUri(m_currentPath)) add("trash", "Move to Trash\tDel", [this] { trashSelected(); });
             if (one) add("properties", "Properties\tAlt+Return", [this, p = paths.first()] { showProperties(p); });
         } else if (inTrash && !sel.isEmpty()) {
             add("restore", "Restore", [this] { restoreFromTrashSelected(); });
@@ -3043,6 +3206,8 @@ private:
                 add("move-to-other", "Move to the Other Pane", [this, paths, other] { enqueue(fq::Kind::Move, paths, other); });
             }
             if (sel.isEmpty()) {
+                add("select-all", "Select All\tCtrl+A", [this] { selectWhere([](const QString&, bool) { return true; }); });
+                add("select-pattern", "Select by Name…\tCtrl+S", [this] { selectByPattern(); });
                 add("split", m_split ? "One Pane\tF3" : "Two Panes\tF3", [this] { setSplit(!m_split); });
                 add("new-tab", "New Tab\tCtrl+T", [this] { openTab(m_currentPath); });
                 if (m_tabs.size() > 1) add("close-tab", "Close Tab\tCtrl+W", [this] { closeTab(m_tab); });
@@ -3154,7 +3319,7 @@ int main(int argc, char** argv) {
     QStringList droppedFiles;
     bool drop = false, icons = false, completing = false, hold = false, placing = false;
     QString placePath, placeBefore, search, chmodLetters, chmodPath, mount, unmount;
-    bool eject = false, split = false, right = false;
+    bool eject = false, split = false, right = false, closing = false;
     QString splitOther;
     QStringList copied, thenActions;
     QString view, complete, properties, iconName, iconDir;
@@ -3175,6 +3340,7 @@ int main(int argc, char** argv) {
         else if (args[i] == "--move") moveHere = true;
         else if (args[i] == "--icons") icons = true;
         else if (args[i] == "--hold") hold = true;
+        else if (args[i] == "--close") closing = true;
         else if (args[i] == "--split") { split = true; if (i + 1 < args.size() && !args[i + 1].startsWith("--")) splitOther = args[++i]; }
         else if (args[i] == "--right") right = true;
         else if (args[i] == "--search" && i + 1 < args.size()) search = args[++i];
@@ -3209,6 +3375,7 @@ int main(int argc, char** argv) {
         if (isRavenUri(target)) win.open(target);                  // a computer is only known once RAVEN has answered
     }
     if (icons) win.showIcons();
+    if (target.isEmpty() && selectPath.isEmpty()) win.restoreTabs();
     win.restoreSplit();
     if (split) win.splitForTest(splitOther, right);
     if (hold) win.setHold(true);
@@ -3237,6 +3404,7 @@ int main(int argc, char** argv) {
         else {
             out.insert("ran", win.runAction(action));
             win.settle();
+            if (closing) win.closeForTest();                      // as when the window is closed: what it remembers is written
             for (const QString& next : thenActions) {              // --then ID: more of them, one after another, in the same window
                 out.insert("ran:" + next, win.runAction(next));
                 win.settle();

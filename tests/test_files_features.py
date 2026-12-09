@@ -603,14 +603,19 @@ class SearchBelow(Base):
         self.assertEqual([c["label"] for c in state["crumbs"]][-2:], ["here", "“report”"])
         self.assertEqual(self.dump(self.here, "--search", "nothing-like-this")["status"], "0 found in here")
 
-    def test_what_is_found_can_be_opened_where_it_is_but_not_lost_from_there(self):
+    def test_what_is_found_can_be_opened_where_it_is_and_trashed_with_a_way_back(self):
         (self.here / "sub").mkdir()
         (self.here / "sub/needle.txt").write_text("n")
         acts = [a["id"] for a in self.run_files(self.here, "--search", "needle", "--list-actions", self.here / "sub/needle.txt")["actions"]]
-        self.assertTrue({"open", "show-in-folder", "copy", "properties"} <= set(acts))
-        self.assertFalse({"trash", "cut", "rename", "forget", "paste", "new-folder"} & set(acts))
+        self.assertTrue({"open", "show-in-folder", "copy", "properties", "trash"} <= set(acts))
+        self.assertFalse({"cut", "rename", "forget", "paste", "new-folder", "duplicate"} & set(acts))
         out = self.run_files(self.here, "--search", "needle", "--action", "show-in-folder", self.here / "sub/needle.txt")
         self.assertEqual(out["state"]["path"], str(self.here / "sub"))
+        # what was found can go to the Trash from the list (it gives back), and the list no longer shows it
+        out = self.run_files(self.here, "--search", "needle", "--action", "trash", self.here / "sub/needle.txt")
+        self.assertEqual((out["state"]["entries"], (self.tmp / "data/Trash/files/needle.txt").read_text()), ([], "n"))
+        self.assertEqual(out["state"]["empty"], "Nothing found with “needle” in its name")
+        out = self.run_files(self.here, "--search", "needle", "--action", "trash", self.here / "sub/needle.txt", "--then", "undo")
 
 
 class Tabs(Base):
@@ -784,3 +789,81 @@ class TwoPanes(Base):
         r = subprocess.run([str(FILES), str(self.left), "--split", str(self.right), "--shot", str(shot)], env=env, capture_output=True, text=True, timeout=60)
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertGreater(shot.stat().st_size, 2000)
+
+
+class Niceties(Base):
+    def test_an_empty_place_says_what_kind_of_empty(self):
+        self.assertEqual(self.dump(self.here)["empty"], "This folder is empty")
+        self.assertEqual(self.dump("trash:///")["empty"], "The Trash is empty")
+        self.assertEqual(self.dump("recent:///")["empty"], "Nothing opened lately")
+        (self.here / "f.txt").write_text("f")
+        self.assertEqual(self.dump(self.here)["empty"], "")
+        if os.geteuid() != 0:
+            locked = self.here / "locked"
+            locked.mkdir()
+            locked.chmod(0)
+            self.addCleanup(locked.chmod, 0o755)
+            self.assertEqual(self.dump(locked)["empty"], "This folder cannot be read")
+
+    def test_groups_by_kind_letter_and_date(self):
+        (self.here / "zeta").mkdir()
+        now = time.time()
+        for name, age_days in (("apple.txt", 0), ("Avocado.txt", 40), ("banana.md", 1), ("3d.txt", 400)):
+            f = self.here / name
+            f.write_text("x")
+            os.utime(f, (now - age_days * 86400, now - age_days * 86400))
+        self.prefs.parent.mkdir(parents=True)
+        self.prefs.write_text(json.dumps({"group": "letter"}))
+        state = self.dump(self.here)
+        self.assertEqual(state["groups"], ["0–9", "A", "B", "Z"])
+        self.assertEqual([e["name"] for e in state["entries"]], ["3d.txt", "apple.txt", "Avocado.txt", "banana.md", "zeta"])   # every file still once
+        self.prefs.write_text(json.dumps({"group": "type"}))
+        state = self.dump(self.here)
+        self.assertEqual(state["groups"][0], "Folders")
+        self.assertEqual(len(state["groups"]), 3)
+        self.assertEqual(state["entries"][0]["name"], "zeta")
+        self.prefs.write_text(json.dumps({"group": "date"}))
+        state = self.dump(self.here)
+        self.assertEqual(state["groups"][:2], ["Today", "Yesterday"])           # the newest first
+        self.assertEqual(len(state["groups"]), 4)
+        self.assertEqual(sorted(e["name"] for e in state["entries"]), ["3d.txt", "Avocado.txt", "apple.txt", "banana.md", "zeta"])
+        self.assertIn(state["selected"][0], [str(self.here / "apple.txt"), str(self.here / "zeta")])   # a file is selected, never a group's name
+        self.prefs.write_text(json.dumps({"group": "nonsense"}))
+        self.assertEqual(self.dump(self.here)["groups"], [])
+        for view in ("icons", "compact"):                          # the other views keep the order, without the names of groups
+            self.prefs.write_text(json.dumps({"group": "letter"}))
+            self.assertEqual([e["name"] for e in self.dump(self.here, "--view", view)["entries"]], ["3d.txt", "apple.txt", "Avocado.txt", "banana.md", "zeta"])
+
+    def test_select_by_name_invert_and_all(self):
+        for name in ("a.jpg", "b.JPG", "c.txt", "d.md"):
+            (self.here / name).write_text(name)
+        state = self.do("select-pattern", REVISH_FILES_ANSWER="*.jpg")
+        self.assertEqual(sorted(Path(p).name for p in state["selected"]), ["a.jpg", "b.JPG"])        # any case
+        out = self.run_files(self.here, "--action", "select-pattern", "--then", "invert-selection", REVISH_FILES_ANSWER="?.txt")
+        self.assertEqual(sorted(Path(p).name for p in out["state"]["selected"]), ["a.jpg", "b.JPG", "d.md"])
+        state = self.do("select-all")
+        self.assertEqual(len(state["selected"]), 4)
+        state = self.do("select-pattern", REVISH_FILES_ANSWER="nothing*")
+        self.assertEqual(state["selected"], [])
+
+    def test_duplicate_makes_a_numbered_copy_beside_and_undo_takes_it_back(self):
+        (self.here / "plan.txt").write_text("plan")
+        (self.here / "dir").mkdir()
+        (self.here / "dir/x").write_text("x")
+        state = self.do("duplicate", self.here / "plan.txt", self.here / "dir")
+        self.assertEqual(((self.here / "plan (2).txt").read_text(), (self.here / "dir (2)/x").read_text(), (self.here / "plan.txt").read_text()), ("plan", "x", "plan"))
+        out = self.run_files(self.here, "--action", "duplicate", self.here / "plan.txt", "--then", "undo")
+        self.assertFalse((self.here / "plan (3).txt").exists())
+
+    def test_the_tabs_of_last_time_come_back_when_no_folder_is_asked_for(self):
+        for name in ("one", "two"):
+            (self.here / name).mkdir()
+        self.run_files(self.here / "one", "--action", "open-tab", self.here / "two", "--close")
+        saved = json.loads(self.prefs.read_text())
+        self.assertEqual((saved["tabs"], saved["tab"]), ([str(self.here), str(self.here / "two")], 1))
+        state = self.dump()                                        # started with no folder
+        self.assertEqual((state["tabs"], state["tab"], state["path"]), ([str(self.here), str(self.here / "two")], 1, str(self.here / "two")))
+        state = self.dump(self.here / "one")                       # a folder asked for: that folder, alone
+        self.assertEqual(state["tabs"], [str(self.here / "one")])
+        (self.here / "two").rmdir()                                # one of them gone since: no tabs to bring back
+        self.assertEqual(self.dump()["tabs"], [str(self.tmp)])
