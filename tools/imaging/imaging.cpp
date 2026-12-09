@@ -140,6 +140,46 @@ static std::string hexc(const RGB& c) {
 static RGB mix(const RGB& a, const RGB& b, double t) { return {a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t}; }
 static double lum(const RGB& c) { return (0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]) / 255.0; }
 static double saturation(const RGB& c) { return (std::max({c[0], c[1], c[2]}) - std::min({c[0], c[1], c[2]})) / 255.0; }
+// ---- contrast (WCAG 2: relative luminance of linear light; the ratio runs from 1 to 21)
+static double linear(double v) { v /= 255.0; return v <= 0.03928 ? v / 12.92 : std::pow((v + 0.055) / 1.055, 2.4); }
+static double relLum(const RGB& c) { return 0.2126 * linear(c[0]) + 0.7152 * linear(c[1]) + 0.0722 * linear(c[2]); }
+static double contrast(const RGB& a, const RGB& b) {
+    double x = relLum(a), y = relLum(b);
+    return (std::max(x, y) + 0.05) / (std::min(x, y) + 0.05);
+}
+static void toHsl(const RGB& c, double& h, double& s, double& l) {
+    double r = c[0] / 255.0, g = c[1] / 255.0, b = c[2] / 255.0, mx = std::max({r, g, b}), mn = std::min({r, g, b}), d = mx - mn;
+    l = (mx + mn) / 2;
+    s = d == 0 ? 0 : d / (1 - std::fabs(2 * l - 1));
+    h = d == 0 ? 0 : mx == r ? std::fmod((g - b) / d, 6.0) : mx == g ? (b - r) / d + 2 : (r - g) / d + 4;
+    h /= 6;
+    if (h < 0) h += 1;
+}
+static RGB fromHsl(double h, double s, double l) {
+    h = h - std::floor(h);
+    double c = (1 - std::fabs(2 * l - 1)) * s, x = c * (1 - std::fabs(std::fmod(h * 6, 2.0) - 1)), m = l - c / 2, r = 0, g = 0, b = 0;
+    int seg = int(h * 6) % 6;
+    if (seg == 0) r = c, g = x; else if (seg == 1) r = x, g = c; else if (seg == 2) g = c, b = x;
+    else if (seg == 3) g = x, b = c; else if (seg == 4) r = x, b = c; else r = c, b = x;
+    return {std::clamp((r + m) * 255, 0.0, 255.0), std::clamp((g + m) * 255, 0.0, 255.0), std::clamp((b + m) * 255, 0.0, 255.0)};
+}
+// `c` moved along its own hue, lighter or darker (whichever way is away from `against`), until it stands `ratio`
+// apart from it; when the hue runs out of room at full saturation, the saturation gives way (towards white or black).
+// awayFrom: `against` is the colour drawn on `c` (text on an accent), so `c` moves away from it the same way.
+static RGB ensure(RGB c, const RGB& against, double ratio, bool awayFrom = false) {
+    (void)awayFrom;
+    if (contrast(c, against) >= ratio) return c;
+    double h, s, l;
+    toHsl(c, h, s, l);
+    bool lighter = relLum(against) < 0.18;                   // on a dark ground go up, on a light one go down
+    for (int step = 0; step < 200 && contrast(c, against) < ratio; step++) {
+        l += lighter ? 0.005 : -0.005;
+        if (l > 0.97 || l < 0.03) { l = std::clamp(l, 0.03, 0.97); s *= 0.9; if (s < 0.01) break; }
+        c = fromHsl(h, s, l);
+    }
+    if (contrast(c, against) < ratio) c = lighter ? RGB{255, 255, 255} : RGB{0, 0, 0};
+    return c;
+}
 
 // the thumbnail's size the way Pillow's thumbnail() picks it: the aspect kept, inside 200 × 200
 static std::pair<int, int> thumbSize(int w, int h, int x, int y) {
@@ -351,13 +391,28 @@ static int palette(const std::string& path) {
     });
     RGB vivid = vividList.back().second;
     bool darkDesktop = lum(darkest) < 1 - lum(brightest);
-    RGB bg = darkDesktop ? mix(darkest, {0, 0, 0}, 0.45) : mix(brightest, {255, 255, 255}, 0.45);
-    RGB fg = darkDesktop ? RGB{238, 240, 244} : RGB{20, 21, 24};
+    // The picture gives the hues; the lightness is ours (the user, 2026-12-09: not one to one, with contrast). A colour
+    // lifted straight out of a wallpaper is whatever the photograph happened to hold: a mid-grey background, an accent
+    // one cannot read on it. So the background keeps the picture's tint but is taken to the dark or the light end,
+    // and every colour drawn on it is moved along its own hue until it has the contrast its job needs (WCAG's ratio):
+    // text 12 and more, dim text 5.5, faint text 3.2, the accent and the warning colours 4.5 (they are used as text),
+    // frames 3; the text on the accent 4.5 against the accent.
+    auto tinted = [&](const RGB& from, double lightness, double maxSat) {
+        double h, sat, l;
+        toHsl(from, h, sat, l);
+        return fromHsl(h, std::min(sat, maxSat), lightness);
+    };
+    RGB bg = darkDesktop ? tinted(darkest, 0.075, 0.38) : tinted(brightest, 0.945, 0.42);
+    RGB fg = ensure(darkDesktop ? tinted(brightest, 0.93, 0.16) : tinted(darkest, 0.09, 0.22), bg, 12.0);
     RGB accent = saturation(vivid) > 0.12 ? vivid : fg;
-    for (int i = 0; i < 6; i++) {                           // readable on the background, not merely present in the picture
-        if (std::fabs(lum(accent) - lum(bg)) >= 0.35) break;
-        accent = mix(accent, fg, 0.3);
+    {
+        double h, sat, l;
+        toHsl(accent, h, sat, l);
+        if (saturation(vivid) > 0.12) accent = fromHsl(h, std::max(sat, 0.5), l);     // a washed-out swatch is no accent
     }
+    accent = ensure(accent, bg, 4.5);
+    RGB onAccent = contrast(RGB{12, 12, 14}, accent) >= contrast(RGB{250, 250, 250}, accent) ? RGB{12, 12, 14} : RGB{250, 250, 250};
+    if (contrast(onAccent, accent) < 4.5) accent = ensure(accent, onAccent, 4.5, /*awayFrom*/ true);
     // the semantic colours come from the picture too: a reddish swatch for errors, a warm one for warnings
     auto best = [&](const std::function<double(const RGB&)>& key) {
         RGB pick = cols[0].second;
@@ -369,10 +424,23 @@ static int palette(const std::string& path) {
     RGB amber = best([](const RGB& c) { return (std::min(c[0], c[1]) - c[2]) * (0.5 + saturation(c)); });
     if (saturation(critical) < 0.12 || critical[0] <= std::max(critical[1], critical[2])) critical = mix(accent, {255, 72, 72}, 0.65);
     if (saturation(amber) < 0.12 || std::min(amber[0], amber[1]) <= amber[2]) amber = mix(accent, {255, 196, 72}, 0.65);
-    printJson({{"theme.bg", hexc(bg)}, {"theme.bgAlt", hexc(mix(bg, fg, 0.06))}, {"theme.bgRaised", hexc(mix(bg, fg, 0.13))}, {"theme.fg", hexc(fg)},
-               {"theme.fgDim", hexc(mix(bg, fg, 0.55))}, {"theme.fgFaint", hexc(mix(bg, fg, 0.3))},
-               {"theme.line", hexc(mix(mix(bg, fg, 0.62), accent, 0.45))}, {"theme.lineDim", hexc(mix(bg, fg, 0.18))},
-               {"theme.accent", hexc(accent)}, {"theme.onAccent", hexc(lum(accent) > 0.5 ? RGB{15, 15, 15} : RGB{245, 245, 245})},
+    // an error must not be mistaken for the accent or for a warning: red stays red (hue within 20° of it), amber stays
+    // amber (25°..50°), each vivid, each readable
+    auto held = [&](const RGB& c, double lo, double hi) {
+        double h, sat, l;
+        toHsl(c, h, sat, l);
+        double deg = h * 360;
+        if (deg > 180) deg -= 360;
+        return fromHsl(std::clamp(deg, lo, hi) / 360.0 + (std::clamp(deg, lo, hi) < 0 ? 1 : 0), std::max(sat, 0.7), l);
+    };
+    critical = ensure(held(critical, -8, 12), bg, 4.5);
+    amber = ensure(held(amber, 28, 48), bg, 4.5);
+    RGB fgDim = ensure(mix(bg, fg, 0.55), bg, 5.5), fgFaint = ensure(mix(bg, fg, 0.3), bg, 3.2);
+    RGB line = ensure(mix(mix(bg, fg, 0.62), accent, 0.45), bg, 3.0), lineDim = ensure(mix(bg, fg, 0.18), bg, 1.45);
+    printJson({{"theme.bg", hexc(bg)}, {"theme.bgAlt", hexc(ensure(mix(bg, fg, 0.06), bg, 1.1))}, {"theme.bgRaised", hexc(ensure(mix(bg, fg, 0.13), bg, 1.22))}, {"theme.fg", hexc(fg)},
+               {"theme.fgDim", hexc(fgDim)}, {"theme.fgFaint", hexc(fgFaint)},
+               {"theme.line", hexc(line)}, {"theme.lineDim", hexc(lineDim)},
+               {"theme.accent", hexc(accent)}, {"theme.onAccent", hexc(onAccent)},
                {"theme.critical", hexc(critical)}, {"theme.amber", hexc(amber)}, {"theme.scrim", "#b8" + hexc(mix(bg, {0, 0, 0}, 0.5)).substr(1)},
                {"_source", "wallpaper: " + fs::path(path).filename().string()}});
     return 0;
