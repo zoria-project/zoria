@@ -1,4 +1,4 @@
-"""app_entries: the menu entries and icons of DRAGNET, GLOAM and GRINDER (revish-helper app-entries)."""
+"""app_entries: the menu entries and icons of DRAGNET and INDEX (revish-helper app-entries)."""
 from pathlib import Path
 
 from _helper import call

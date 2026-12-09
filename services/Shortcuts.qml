@@ -74,7 +74,6 @@ Singleton {
             { id: "media:toggle", label: "play / pause" },
             { id: "media:next", label: "next track" },
             { id: "media:previous", label: "previous track" },
-            { id: "grinder:toggle", label: "GRINDER play / stop" },
             { id: "nox:selection", label: "NOX: send the selected text" },
             { id: "nox:clipboard", label: "NOX: send what is in the clipboard" },
             { id: "nox:window", label: "NOX: what is the focused window's program doing" },
@@ -222,7 +221,6 @@ Singleton {
         }
         if (a === "nox:window") { Nox.aboutWindow(); return }
         if (a.startsWith("nox:")) { Nox.attachPaste(arg === "selection" ? "selection" : "clipboard"); return }    // services/Nox.qml
-        if (a.startsWith("grinder:")) { Grinder.command(arg === "toggle" ? "toggle" : arg); return }
         if (a.startsWith("theme:")) {
             if (arg === "prev") Themes.next(-1)
             else if (arg === "wallpaper") Themes.fromWallpaper()

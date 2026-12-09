@@ -1,4 +1,4 @@
-// AppTheme.qml — the live look, for ReviSH's own apps (DRAGNET, GLOAM): every colour and font of the theme as JSON in
+// AppTheme.qml — the live look, for ReviSH's own apps (DRAGNET, INDEX, the music player): every colour and font of the theme as JSON in
 // $XDG_STATE_HOME/revish/app-theme.json, written again whenever a preset, a colour pack or the wallpaper's palette
 // changes it. The apps read it when they start and watch it, so they change with the desktop (tools/apps/apptheme.hpp).
 pragma Singleton

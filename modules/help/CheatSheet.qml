@@ -42,9 +42,9 @@ PanelWindow {
             title: "LAUNCHER",
             rows: [
                 ["type", "apps, open windows, commands, arithmetic — Enter runs the top hit"],
-                [">", "command palette (>rec, >gif, >grinder, >timer, >remind …)"],
+                [">", "command palette (>rec, >gif, >timer, >remind …)"],
                 [";", "clipboard history · ;clear wipes it · Shift+Del removes one"],
-                [":", "panels — :tapedeck :gloam :tuner :sonar :almanac :scribe …"],
+                [":", "panels — :tapedeck :tuner :sonar :almanac :scribe …"],
                 ["Tab", "complete the command name"],
                 ["↑ ↓", "move · Enter accept · Esc close"],
                 ["Ctrl+C", "kill the running background job"]

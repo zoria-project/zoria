@@ -6,7 +6,7 @@
 //                  (interactive commands like pacman/ssh/htop go to the admin panel TTY)
 //   ;text       -> clipboard history (Enter copies, Shift+Del removes, ";clear" wipes)
 //   :admin      -> panels (:admin :control :tapedeck :dragnet :hourglass :scribe :sonar :siphon :almanac
-//                  :gloam — the plain words :media :browser :gallery :timer :notes :netmon :downloads :sched work too)
+//                  :tuner — the plain words :media :browser :gallery :timer :notes :netmon :downloads :sched work too)
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
@@ -248,13 +248,6 @@ PanelWindow {
         { name: "ocr",          desc: "read the text in a screen region onto the clipboard (tesseract)", js: () => Shortcuts.run("shot:ocr") },
         { name: "diag",         desc: "admin: diagnostics (temps, fans, cores, gpu, battery)", js: () => { const i = Admin.categoryIndexFor("diag"); if (i >= 0) { Admin.selectCategory(i); const v = Admin.views.findIndex(x => x.key === "diag"); if (v >= 0) Admin.selectView(v) } if (!Ui.admin) Ui.toggleAdmin() } },
         { name: "timer",        arg: "25m / 1h30 / 12:30", optional: true, desc: "HOURGLASS — timer; with an argument starts a countdown", js: a => { if (a) Timers.addText(a, ""); Panels.setOpen("timer", true) } },
-        { name: "grinder",      arg: "play | stop | edit | render | stems | new <name> | ls | bpm 220 | term", optional: true,
-          desc: "GRINDER — speedcore / breakcore loops and songs; edit opens the panel; scripts live in ~/Music/grinder",
-          js: a => Grinder.command(a) },
-        { name: "beat",         arg: "file.gr", optional: true, desc: "GRINDER in a terminal: live-reloading loop you can watch",
-          cmd: a => { const f = a || "~/Music/grinder/beat.gr"; const g = "'" + Quickshell.shellPath("bin/revish-helper") + "' grinder"
-                      return "mkdir -p \"$(dirname " + f + ")\"; [ -f " + f + " ] || " + g + " demo > " + f
-                           + "; echo \"editing: " + f + "\"; " + g + " watch " + f }, tty: true },
         { name: "theme",        arg: "next | prev | gruvbox | nord | mocha | tokyo | rose pine | everforest | paper | wallpaper", optional: true,
           desc: "colour pack — only the palette, the rest of the look stays", js: a => Themes.command(a) },
         { name: "wall",         arg: "random | path | theme", optional: true,
@@ -273,9 +266,6 @@ PanelWindow {
         { name: "notes",        desc: "SCRIBE — markdown scratchpad",            js: () => Panels.setOpen("notes", true) },
         { name: "media",        desc: "TAPEDECK — media center",                  js: () => Panels.setOpen("media", true) },
         { name: "web",          arg: "url or search", optional: true, desc: "DRAGNET — browser; opens the page or a search", js: a => Panels.run("web", a ? ["--open", a] : ["--show"]) },
-        { name: "gallery",      arg: "file, folder or link", optional: true, desc: "GLOAM — media gallery; opens / plays the argument", js: a => Panels.run("zoe", a ? ["--open", a] : ["--show"]) },
-        { name: "vsearch",      arg: "title", desc: "GLOAM — search library, YouTube, PeerTube, Archive", js: a => Panels.run("zoe", ["--search", a]) },
-        { name: "play",         arg: "file or link", desc: "GLOAM — play a video, song or stream link",   js: a => Panels.run("zoe", ["--open", a]) },
         { name: "netmon",       desc: "SONAR — live network monitor",             js: () => Panels.setOpen("net", true) },
         { name: "dl",           arg: "url", optional: true, desc: "SIPHON — downloads; a link adds it to the queue", js: a => { if (a) Downloads.add(a, "auto"); Panels.setOpen("dl", true) } },
         { name: "sched",        desc: "ALMANAC — systemd timers and cron",        js: () => Panels.setOpen("sched", true) },

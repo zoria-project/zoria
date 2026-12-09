@@ -34,7 +34,7 @@ class Keeping(unittest.TestCase):
         import re
         m = read("services/Media.qml")
         pattern = re.compile(m.split("readonly property var notMusic: /")[1].split("/\n")[0])
-        for music in ("spotify Spotify org.mpris.MediaPlayer2.spotify", "gloam GLOAM org.mpris.MediaPlayer2.gloam",
+        for music in ("spotify Spotify org.mpris.MediaPlayer2.spotify", "revish-music org.mpris.MediaPlayer2.revish-music",
                       "org.gnome.Rhythmbox3 Rhythmbox org.mpris.MediaPlayer2.rhythmbox", "audacious", "strawberry", "elisa", "mpd"):
             self.assertIsNone(pattern.search(music.lower()), music)
         for other in ("firefox Firefox org.mpris.MediaPlayer2.firefox.instance_1_124", "chromium", "google-chrome", "brave-browser",

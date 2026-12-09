@@ -20,7 +20,7 @@ from shots import ROOT  # noqa: E402
 PRESETS = ["STANDARD", "PORCELAIN", "SKY GLASS", "PROGMAN", "GHOST", "SLAB WORKSPACE"]   # the six families (PRESETS D33)
 TOGGLES = ["ui:launcher", "ui:control", "ui:admin", "ui:help", "ui:session", "ui:menu", "ui:scanner", "ui:winmenu", "ui:tasklist", "ui:workspaces", "ui:clipboard", "ui:media",
            "popup-audio", "popup-calendar", "popup-net"]
-PANELS = ["windows", "media", "timer", "notes", "beat", "net", "dl", "sched", "commands", "cfg"]
+PANELS = ["windows", "media", "timer", "notes", "net", "dl", "sched", "commands", "cfg"]
 KNOWN = re.compile(r"Could not load icon|variable-width|qt\.qpa\.services|Failed to register with host portal|background effect"
                    r"|qt\.svg\.draw: The requested buffer size is too big"
                    # bar popups opened over IPC: the bar never received an input event to hang a grabbing popup on

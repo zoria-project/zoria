@@ -25,20 +25,6 @@ class MigrationTests(unittest.TestCase):
         self.assertIn("theme=PersonalTheme",clean)
         self.assertIn("Alt=keep",clean)
 
-    def test_gloam_copied_home_defaults_only(self):
-        # bin/revish-gloam (tools/apps/gloam.cpp) repairs a copied account's library folders, keeping the custom ones
-        import subprocess
-        built=subprocess.run(["sh",str(ROOT/"scripts/build-apps.sh"),"--if-stale","--only","gloam"],capture_output=True,text=True)
-        if built.returncode!=0 or not (ROOT/"bin/revish-gloam").exists():
-            self.skipTest("revish-gloam cannot be built here: "+built.stderr[-200:])
-        with tempfile.TemporaryDirectory() as tmp:          # no user-dirs.dirs: the defaults are ~/Videos, ~/Music, ~/Pictures
-            out=subprocess.run([str(ROOT/"bin/revish-gloam"),"--debug-roots",json.dumps({"video":["/home/nonexistent-legacy-user/Videos","/mnt/my-media"],"music":["~/Albums"]})],
-                               capture_output=True,text=True,env={**os.environ,"XDG_CONFIG_HOME":tmp},check=True).stdout
-        roots=json.loads(out)
-        self.assertEqual(roots["video"][0],str(Path.home()/"Videos"))
-        self.assertEqual(roots["video"][1],"/mnt/my-media")
-        self.assertEqual(roots["music"][0],str(Path.home()/"Albums"))
-
     def test_every_prompt_follows_the_preset_in_the_labwc_profile(self):
         # fish, zsh and bash: labwc's session reads its profile as XDG_CONFIG_HOME / ZDOTDIR / PROMPT_COMMAND.
         with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ,{"XDG_CONFIG_HOME":tmp,"REVISH_BASE_CONFIG_HOME":tmp,"REVISH_LABWC_CONFIG":tmp+"/labwc","REVISH_COMPOSITOR":"labwc"}):

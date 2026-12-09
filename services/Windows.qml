@@ -34,7 +34,7 @@ Singleton {
     // set/order of tracked windows or their classes changes, so the dock and task strip never flicker.
     readonly property var rawWindows: Compositor.nativeSession ? nativeWindows.filter(w => root.ignored.indexOf(w.appId.toLowerCase()) < 0 && !w.title.endsWith("\u200b")).map(w => ({ id: w, cls: w.appId.toLowerCase() })) : ids
         .map(id => ({ id: id, cls: String(classes[id] || "").toLowerCase() }))
-        .filter(w => w.cls !== "" && ignored.indexOf(w.cls) < 0 && !w.cls.startsWith("revish-admin-") && w.cls !== "dragnet" && w.cls !== "gloam")
+        .filter(w => w.cls !== "" && ignored.indexOf(w.cls) < 0 && !w.cls.startsWith("revish-admin-") && w.cls !== "dragnet")
     property var windows: []
     function syncWindows() {
         const next = rawWindows

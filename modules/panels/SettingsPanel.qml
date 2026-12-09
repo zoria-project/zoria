@@ -127,8 +127,7 @@ FloatingPanel {
         return Pages.sectionsOf(group, Settings.itemsOf(group).filter(i => !i.editorOnly && Settings.shown(i)), Config.presetName)
     }
     // what a page needs said before its settings
-    readonly property string pageNote: group === "GLOAM" ? "GLOAM reads its config when it starts: after a change run  pkill -x revish-gloam"
-        : group === "LOCK" ? (Compositor.nativeSession ? "Session locking uses hyprlock. Inactivity and locking before sleep are managed by the desktop idle service."
+    readonly property string pageNote: group === "LOCK" ? (Compositor.nativeSession ? "Session locking uses hyprlock. Inactivity and locking before sleep are managed by the desktop idle service."
             : "the ReviSH lock screen is Plasma's own locker (real PAM) with our screen on top — "
             + "install it once with  sh ~/.config/revish-extras/install-lockscreen.sh  ·  "
             + "notification text never leaves the shell, only the count does")

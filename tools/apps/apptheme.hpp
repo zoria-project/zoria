@@ -1,4 +1,4 @@
-// apptheme.hpp — the desktop's live look for ReviSH's own apps (DRAGNET, GLOAM): the successor of scripts/apptheme.py.
+// apptheme.hpp — the desktop's live look for ReviSH's own apps (DRAGNET, INDEX, the music player): the successor of scripts/apptheme.py.
 //
 // The shell writes every colour and font of its theme to $XDG_STATE_HOME/revish/app-theme.json whenever a preset, a
 // colour pack or the wallpaper's palette changes it (services/AppTheme.qml). load() reads it over the classic dark look;

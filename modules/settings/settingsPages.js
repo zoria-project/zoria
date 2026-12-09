@@ -10,7 +10,7 @@ var categories = [
     { title: "Desktop", groups: ["BAR", "DOCK", "WORKSPACES", "CONTROL", "WINDOWS", "BEHAVIOUR", "LOCK"] },
     { title: "Devices", groups: ["NETWORK", "BLUETOOTH", "SOUND", "DISPLAYS", "POWER", "INPUT"] },
     { title: "System", groups: ["SHORTCUTS", "SESSION", "ALERTS", "TIME", "LANGUAGE", "ACCESSIBILITY", "DEFAULT APPS", "CAPTURE"] },
-    { title: "Apps", groups: ["PANELS", "PATHS", "GLOAM", "NOX", "STRATA", "LOCKET", "RAVEN", "COMMANDS", "PLUGINS"] }
+    { title: "Apps", groups: ["PANELS", "PATHS", "NOX", "STRATA", "LOCKET", "RAVEN", "COMMANDS", "PLUGINS"] }
 ]
 
 // Pages that show something of their own besides (or instead of) rows, so they are listed even with no rows.
@@ -134,11 +134,6 @@ var pages = {
     "STRATA": { title: "STRATA", icon: 0xF00ED, about: "The day journal: what it keeps of your day, and where your own words go" },
     "LOCKET": { title: "LOCKET", icon: 0xF0306, about: "Passwords from your keyring and your SSH and GPG keys: how long a copy stays, what GENERATE makes" },
     "NOX": { title: "NOX", icon: 0xF011B, about: "The local agent: where its model runs and the folder it works in" },
-    "GLOAM": { title: "Gloam", icon: 0xF0FCE, about: "The media player: playback and search",
-        sections: [
-            { title: "Playback", keys: ["hwdec", "resume", "slideshow_seconds", "mpv_config", "mpv_scripts"] },
-            { title: "Search", keys: ["search_sources", "search_limit"] }
-        ] },
     "PANELS": { title: "Panels", icon: 0xF0A1D, about: "Which panels the shell offers, their order, and which stay in the tray" },
     "RAVEN": { title: "RAVEN", icon: 0xF0A79, about: "Files between your computers on one network: nothing leaves it, nothing arrives unasked" },
     "COMMANDS": { title: "Commands", icon: 0xF07B7, about: "Your own command blocks in the control centre" },

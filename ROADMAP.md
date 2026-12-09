@@ -51,6 +51,21 @@ Design decisions and open questions referred to as D14, Q6 and so on are in `PRE
   Under a monochrome icon theme only that theme's icons are tinted; the rest keep their original look.
   `tests/test_default_apps.py`, `tests/test_icon_default.py`. Seen in private sessions; the clicks themselves were
   not made there (no pointer in a test session).
+- **GLOAM and GRINDER are projects of their own** (the user, 2026-12-09; item 56 for these two). Their sources, with a
+  build of their own and what is next, are in `~/Projects/gloam` and `~/Projects/grinder` (a git repository each);
+  ReviSH no longer builds, installs, lists or tests them: GRINDER's panel, service, helper part, keys and commands
+  and GLOAM's entry, settings page, launcher commands and window rules are gone from here. An install takes away
+  the menu entries an earlier one wrote for them. GRINDER's engine runs alone (`bin/grinder`); its panel was the
+  shell's and does not, so it has no window until it gets one of its own. Items 58 and 60 are those projects' plans.
+- **A music player of ReviSH's own** takes GLOAM's music: Rhythmbox's range (a library by genre, artist and album,
+  playlists and automatic ones, a queue, ratings and play counts, radio and podcasts), a normal application menu,
+  the shell's look, and an equaliser with profiles. Its core is in (`tools/apps/music_core.hpp`, `bin/revish-music`,
+  `tests/test_music_core.py`: library, ratings, playlists, automatic playlists, ten bands with nine profiles and the
+  user's own); its window waits for the look to be agreed, and its name is still to be chosen.
+- **Monochrome icons, as looked up** (2026-12-09): the desktop the user pointed at converts nothing. It ships
+  hand-redrawn icons as colour templates filled with the theme's colours (about 180 an icon set) and recolours only
+  symbolic icons through their alpha; every other application keeps its own icon. A converter of arbitrary colour
+  icons does not exist there.
 - **The mouse against KDE** (23) and what waits for a real session (1 to 6): fine as they are, the user says.
 - **The return to SDDM after logging out** (39) and **power use** (36): the user checks these himself.
 - **No one else's product names** anywhere, comments and commit messages included.

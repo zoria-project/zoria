@@ -15,10 +15,8 @@ Singleton {
         // alias = the plain word that also works in the launcher and IPC
         { key: "media", label: "TAPEDECK",  alias: "media",     desc: "media center: cover, seek, players, output", hosted: true },
         { key: "web",   label: "DRAGNET",   alias: "browser",   desc: "light web browser (separate process)", external: true, app: "dragnet" },
-        { key: "zoe",   label: "GLOAM",  alias: "gallery",   desc: "media gallery: video, music, images, links", external: true, app: "gloam" },
         { key: "timer", label: "HOURGLASS", alias: "timer",     desc: "stopwatch, countdowns, pomodoro" },
         { key: "notes", label: "SCRIBE",    alias: "notes",     desc: "markdown scratchpad", hosted: true },
-        { key: "beat",  label: "GRINDER",   alias: "grinder",   desc: "beat machine and song sketcher: sections, step grid, live loop" },
         { key: "strata", label: "STRATA",   alias: "journal",   desc: "the day journal: the hours you worked, what played, your own words for the day", hosted: true },
         { key: "locket", label: "LOCKET",   alias: "passwords", desc: "passwords from your keyring, copied and gone again; your SSH and GPG keys" },
         { key: "raven", label: "RAVEN",     alias: "send",      desc: "files to and from your other computers on this network" },
@@ -102,7 +100,7 @@ Singleton {
     function setBackground(key, v) { if (!!background[key] === !!v) return; const b = Object.assign({}, background); if (v) b[key] = true; else delete b[key]; background = b }
     function isOpen(key) { key = resolve(key); return hostKey !== "" ? key === hostKey && !hostHidden : !!open[key] }
     function entry(key) { return all.find(x => x.key === key) }
-    // external panels (DRAGNET, GLOAM) are their own processes, driven over their sockets
+    // external panels (DRAGNET) are their own processes, driven over their sockets
     function external(key, flag) {
         const p = entry(key)
         if (!p || !p.external) return false
@@ -134,7 +132,7 @@ Singleton {
         open = o
         saveTimer.restart()
     }
-    // the browser (DRAGNET, bin/revish-dragnet) and the gallery (GLOAM, bin/revish-gloam) are their own processes: toggled
+    // the browser (DRAGNET, bin/revish-dragnet) is a process of its own: toggled
     // over their sockets
     function toggle(key) {
         key = resolve(key)

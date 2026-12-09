@@ -10,7 +10,6 @@
 #include "parts.hpp"
 #include "testhooks.hpp"
 #include "adapters/adapters.hpp"
-#include "grinder.hpp"
 #include "install.hpp"
 #include "kde.hpp"
 #include "labwc.hpp"
@@ -96,7 +95,6 @@ int main(int argc, char** argv) {
     if (part == "input") return nativeinput::main(args);
     if (part == "palette") return palette::main(args);
     if (part == "install") return installer::main(args);
-    if (part == "grinder") return grinder::main(args);
     if (part == "kde-cleanup") return kde::cleanupMain(args);
     if (part == "icon-themes") return kde::iconThemesMain(args);
     if (part == "app-entries") return appentries::main(args);

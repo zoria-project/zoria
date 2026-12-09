@@ -1,5 +1,6 @@
-"""DRAGNET, GLOAM and GRINDER: their menu entries and icons (revish-helper app-entries), and the theme file the shell writes
-for the apps (tools/apps/apptheme.hpp, read here through bin/revish-gloam --debug-theme)."""
+"""DRAGNET and INDEX: their menu entries and icons (revish-helper app-entries), and the theme file the shell writes for
+its own programs (tools/apps/apptheme.hpp, read here through bin/revish-music --debug-theme). GLOAM and GRINDER were set
+aside as projects of their own (2026-12-09): the entries an earlier install wrote for them are taken away."""
 import importlib.util
 import json
 import os
@@ -15,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tests/shim"))
 import app_entries  # noqa: E402
 
-GLOAM = ROOT / "bin/revish-gloam"
+MUSIC = ROOT / "bin/revish-music"
 DEFAULT = {
     "preset": "", "dark": True,
     "bg": "#0c0d0f", "bgAlt": "#121417", "bgRaised": "#1a1c1f", "surface": "#0c0d0f",
@@ -28,7 +29,7 @@ DEFAULT = {
 
 
 def theme(*args, env=None):
-    out = subprocess.run([str(GLOAM), "--debug-theme", *args], capture_output=True, text=True, env=env, check=True).stdout.strip()
+    out = subprocess.run([str(MUSIC), "--debug-theme", *args], capture_output=True, text=True, env=env, check=True).stdout.strip()
     return out if args else json.loads(out)
 
 
@@ -36,7 +37,7 @@ class Entries(unittest.TestCase):
     def test_install_names_the_checkout_and_remove_takes_it_all(self):
         with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {"XDG_DATA_HOME": tmp}):
             made = app_entries.install(Path("/opt/somewhere/revish"))
-            self.assertEqual(len(made), 18)                               # … the file manager's icon, and LOCKET's four file actions (ROADMAP 21)
+            self.assertEqual(len(made), 14)                               # … the file manager's icon, and LOCKET's four file actions (ROADMAP 21)
             action = (Path(tmp) / "nemo/actions/revish-nox.nemo_action").read_text()      # Send to NOX in Nemo (D40)
             for verb in ("lock", "unlock", "sign", "verify"):                   # LOCKET in Nemo: the script, by its full path
                 lk = (Path(tmp) / f"nemo/actions/revish-locket-{verb}.nemo_action").read_text()
@@ -57,12 +58,12 @@ class Entries(unittest.TestCase):
             if shutil.which("desktop-file-validate"):
                 out = subprocess.run(["desktop-file-validate", *map(str, (Path(tmp) / "applications").glob("*.desktop"))], capture_output=True, text=True)
                 self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
-            self.assertEqual(len(app_entries.remove()), 18)
+            self.assertEqual(len(app_entries.remove()), 14)
             self.assertEqual(list((Path(tmp) / "applications").iterdir()), [])
 
     def test_the_app_ids_match_the_entries(self):
         # a window's app id names its entry: that is how the dock and the menus find the icon
-        for script, entry in (("tools/apps/dragnet.cpp", "dragnet.desktop"), ("tools/apps/gloam.cpp", "gloam.desktop")):
+        for script, entry in (("tools/apps/dragnet.cpp", "dragnet.desktop"),):
             src = (ROOT / script).read_text()
             self.assertTrue('setDesktopFileName("dragnet")' in src or "setDesktopFileName(APP)" in src)
             self.assertIn("StartupWMClass=" + entry.split(".")[0], (ROOT / "integrations/applications" / entry).read_text())
@@ -78,9 +79,9 @@ class Entries(unittest.TestCase):
 class Theme(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        built = subprocess.run(["sh", str(ROOT / "scripts/build-apps.sh"), "--if-stale", "--only", "gloam"], capture_output=True, text=True)
-        if built.returncode != 0 or not GLOAM.exists():
-            raise unittest.SkipTest("revish-gloam cannot be built here: " + built.stderr[-200:])
+        built = subprocess.run(["sh", str(ROOT / "scripts/build-apps.sh"), "--if-stale", "--only", "music"], capture_output=True, text=True)
+        if built.returncode != 0 or not MUSIC.exists():
+            raise unittest.SkipTest("revish-music cannot be built here: " + built.stderr[-200:])
 
     def test_load_takes_good_values_and_keeps_defaults_for_bad_ones(self):
         with tempfile.TemporaryDirectory() as tmp:

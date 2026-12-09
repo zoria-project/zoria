@@ -14,7 +14,7 @@ export REVISH_COMPOSITOR=labwc XDG_CURRENT_DESKTOP=labwc QT_QPA_PLATFORMTHEME=qt
 # changed files compile); a packaged ReviSH ships it built
 [ -w "$root" ] && { nice -n 10 sh "$root/scripts/build-helper.sh" --if-stale >&2 || true; }
 [ -w "$root" ] && ( nice -n 19 sh "$root/scripts/build-imaging.sh" --if-stale >/dev/null 2>&1 & )   # pictures (tools/imaging, Qt): no hurry
-[ -w "$root" ] && ( nice -n 19 sh "$root/scripts/build-apps.sh" --if-stale >/dev/null 2>&1 & )      # DRAGNET, GLOAM (tools/apps, Qt): no hurry either
+[ -w "$root" ] && ( nice -n 19 sh "$root/scripts/build-apps.sh" --if-stale >/dev/null 2>&1 & )      # the shell's own programs (tools/apps, Qt): no hurry either
 XDG_CONFIG_HOME=$("$root/bin/revish-helper" profile prepare) || exit 1
 XDG_STATE_HOME=$("$root/bin/revish-helper" profile state) || exit 1
 export XDG_CONFIG_HOME XDG_STATE_HOME

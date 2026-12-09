@@ -50,7 +50,7 @@ ShellRoot {
     readonly property var hotkeys: Hotkeys
     readonly property var plugins: Plugins
     readonly property var sounds: Sounds          // from the start: it listens for panels, workspaces and warnings itself
-    readonly property var appTheme: AppTheme      // the live look, written for DRAGNET and GLOAM
+    readonly property var appTheme: AppTheme      // the live look, written for the shell's own programs (DRAGNET, INDEX, the music player)
     // A preset switch reloads the whole shell on purpose (services/Settings.qml): Quickshell's own "Config reloaded"
     // box is a developer's notice, not for that. A reload that fails still shows its box.
     Connections {
@@ -115,7 +115,6 @@ ShellRoot {
     PanelLoader { wanted: Panels.isOpen("media") && !Panels.hosted("media"); MediaPanel {} }
     PanelLoader { wanted: Panels.isOpen("timer"); TimerPanel {} }
     PanelLoader { wanted: Panels.isOpen("notes") && !Panels.hosted("notes"); NotesPanel {} }      // its own process (app.qml)
-    PanelLoader { wanted: Panels.isOpen("beat"); GrinderPanel {} }
     PanelLoader { wanted: Panels.isOpen("net"); NetPanel {} }
     PanelLoader { wanted: Panels.isOpen("dl"); DownloadsPanel {} }
     PanelLoader { wanted: Panels.isOpen("sched") && !Panels.hosted("sched"); SchedPanel {} }
@@ -361,33 +360,6 @@ ShellRoot {
         function off(part: string): string { Debug.set(part, true); return Debug.list() }
         function on(part: string): string { Debug.set(part, false); return Debug.list() }
         function list(): string { return Debug.list() }
-    }
-    IpcHandler {
-        // GRINDER, for the tests and for scripting: the same edits the panel's grid, mixer and song strip make
-        target: "grinder"
-        function state(): string {
-            return JSON.stringify({ file: Grinder.file, running: Grinder.running, mode: Grinder.mode, loop: Grinder.loopName,
-                                    sections: Grinder.sections.map(s => s.name || "main"), order: Grinder.orderNames(),
-                                    errors: Grinder.errors, stale: Grinder.stale, waiting: Grinder.waiting.length, text: Grinder.text,
-                                    ticks: Grinder.ticks, files: Grinder.files })
-        }
-        function open(name: string): void { Grinder.open(Grinder.path(name)) }
-        function command(line: string): void { Grinder.command(line) }
-        function cell(section: int, name: string, bar: int, step: int, accent: bool): void {
-            Grinder.whenFresh(() => Grinder.save(Grinder.toggleCell(Grinder.text, section, name, bar, step, accent)))
-        }
-        function fill(section: int, name: string, bar: int): void { Grinder.whenFresh(() => Grinder.save(Grinder.toggleFill(Grinder.text, section, name, bar))) }
-        function mute(section: int, name: string): void { Grinder.whenFresh(() => Grinder.save(Grinder.toggleMute(Grinder.text, section, name))) }
-        function solo(section: int, name: string): void { Grinder.whenFresh(() => Grinder.save(Grinder.toggleListed(Grinder.text, section, "solo", name))) }
-        function gain(name: string, value: real): void { Grinder.whenFresh(() => Grinder.save(Grinder.setGain(Grinder.text, name, value))) }
-        function value(section: int, key: string, v: string): void { Grinder.whenFresh(() => Grinder.save(Grinder.setBlockValue(Grinder.text, section, key, v))) }
-        function append(name: string): void { Grinder.whenFresh(() => Grinder.save(Grinder.songAppend(Grinder.text, name))) }
-        function remove(k: int): void { Grinder.whenFresh(() => Grinder.save(Grinder.songRemove(Grinder.text, k))) }
-        function move(k: int, by: int): void { Grinder.whenFresh(() => Grinder.save(Grinder.songMove(Grinder.text, k, by))) }
-        function section(name: string): void { Grinder.whenFresh(() => Grinder.save(Grinder.addSection(Grinder.text, name))) }
-        function mode(m: string, name: string): void { Grinder.setMode(m, name) }
-        function play(): void { Grinder.play() }
-        function stop(): void { Grinder.stop() }
     }
     IpcHandler {
         target: "panel"

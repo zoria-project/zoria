@@ -26,7 +26,7 @@ static const std::vector<std::string> PLUGINS = {"autostart", "command", "decora
     "move", "resize", "grid", "switcher", "scale", "expo", "foreign-toplevel", "ext-toplevel", "session-lock", "idle", "ipc", "ipc-rules", "wsets", "shortcuts-inhibit", "xdg-activation"};
 static const std::vector<std::string> OPTIONAL = {"winshadows", "focus-change", "workspace-names"};
 static const std::vector<std::string> BLUR_NAMESPACES = {"dock", "revish-launcher", "revish-notifications", "revish-osd", "revish-sidebar", "revish-admin"};
-static const std::vector<std::string> OWN_FRAMES = {"dragnet", "gloam"};
+static const std::vector<std::string> OWN_FRAMES = {"dragnet"};
 const char* BEGIN = "# >>> revish";
 const char* END = "# <<< revish";
 

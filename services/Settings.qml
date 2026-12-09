@@ -92,7 +92,7 @@ Singleton {
     readonly property var groupSlot: ({
         BAR: "structure", DOCK: "structure", CONTROL: "structure", WORKSPACES: "structure", BEHAVIOUR: "structure",
         COLORS: "palette", THEMES: "palette", WALLPAPER: "palette", TYPE: "type", AMBIENCE: "ambience",
-        LOOK: "frame", INPUT: "system", CAPTURE: "system", PATHS: "system", LOCK: "system", GLOAM: "system", PLUGINS: "system"
+        LOOK: "frame", INPUT: "system", CAPTURE: "system", PATHS: "system", LOCK: "system", PLUGINS: "system"
     })
     readonly property var riskyKeys: ["barPosition", "desktopLayout", "dockVisibility", "launcherStyle"]
     function withMeta(item) {
@@ -503,15 +503,6 @@ Singleton {
         { group: "PATHS", target: "config", key: "notesDir", type: "string", label: "notes (~/…)" },
         { group: "PATHS", target: "config", key: "downloadDir", type: "string", label: "downloads (~/…)" },
 
-        // ------------------------------------------------------------------ GLOAM (its own config file)
-        { group: "GLOAM", target: "gloam", key: "hwdec", type: "enum", label: "video decoding",
-          options: ["nvdec-copy,vaapi-copy,no", "auto-copy-safe", "auto-safe", "vaapi-copy", "no"] },
-        { group: "GLOAM", target: "gloam", key: "mpv_config", type: "bool", label: "read your mpv.conf" },
-        { group: "GLOAM", target: "gloam", key: "mpv_scripts", type: "bool", label: "load your mpv lua scripts" },
-        { group: "GLOAM", target: "gloam", key: "resume", type: "bool", label: "resume where you stopped" },
-        { group: "GLOAM", target: "gloam", key: "slideshow_seconds", type: "int", min: 1, max: 60, label: "slideshow (s)" },
-        { group: "GLOAM", target: "gloam", key: "search_limit", type: "int", min: 5, max: 60, step: 5, label: "search results per source" },
-        { group: "GLOAM", target: "gloam", key: "search_sources", type: "string", label: "search sources" }
     ]
 
     // Whole looks, each written out in full in presets/<name>.json (presets/index.json gives their order), so applying one
@@ -565,7 +556,7 @@ Singleton {
     function fullState() {
         const out = {}
         for (const item of schema) {
-            if (item.target === "system" || item.target === "gloam" || item.target === "kde" || item.key === "enabledPlugins" || item.noPreset) continue
+            if (item.target === "system" || item.target === "kde" || item.key === "enabledPlugins" || item.noPreset) continue
             const value = get(item)
             // a colour is a QColor object here: JSON.stringify writes it as {}, so the saved snapshot (presets.json: the
             // undo history, custom presets) came back black. Keep the text form.
@@ -614,7 +605,7 @@ Singleton {
         for (const key in presetValues) {
             const item = byId[key]
             // noPreset values stay as they are, except the name of the preset itself (and a revert carries the old one)
-            if (!item || item.target === "system" || item.target === "gloam" || item.target === "kde" || (item.noPreset && key !== "config.presetName")) continue
+            if (!item || item.target === "system" || item.target === "kde" || (item.noPreset && key !== "config.presetName")) continue
             const v = coerce(item, presetValues[key])
             next[key] = item.type === "color" ? String(v) : Array.isArray(v) ? v.slice() : v
         }
@@ -682,8 +673,6 @@ Singleton {
         "config.launcherWideWidth": "baseLauncherWideWidth", "config.launcherWideHeight": "baseLauncherWideHeight"
     })
     function propName(item) { return scaledBaseProp[id(item)] || item.key }
-    readonly property bool gloamLoaded: zoeFile.loadedOnce
-    property var gloam: ({})      // the app's own config file
     property var kde: ({})           // KDE's own input settings (read through the script)
     property var cursorThemes: ["breeze_cursors"]
     property var iconThemes: [{ value: "breeze", label: "Breeze" }]
@@ -733,7 +722,6 @@ Singleton {
     function id(item) { return item.target + "." + item.key }
     function get(item) {
         if (item.target === "system") return SystemSettings.values[item.key]
-        if (item.target === "gloam") return gloam[item.key]
         if (item.target === "kde") return kde[item.key] !== undefined ? kde[item.key] : ""
         return object(item.target)[propName(item)]
     }
@@ -763,13 +751,6 @@ Singleton {
     function set(item, v) {
         v = coerce(item, v)
         if (item.target === "system") { SystemSettings.set(item.key, v); return }
-        if (item.target === "gloam") {
-            const z = Object.assign({}, gloam)
-            z[item.key] = v
-            gloam = z
-            zoeFile.setText(JSON.stringify(z, null, 2) + "\n")
-            return
-        }
         if (item.target === "kde") {
             const k = Object.assign({}, kde)
             k[item.key] = v
@@ -943,7 +924,7 @@ Singleton {
     }
     // The settings window's "changed" mark and its reset: a knob differs when it is not what the applied preset says
     // (or, with no preset applied or for a knob no preset sets, when it is not the shipped default). KDE, system and
-    // Gloam knobs belong to other programs and are never marked.
+    // knobs that belong to other programs are never marked.
     function differs(item) {
         values
         if (item.target !== "theme" && item.target !== "config") return false
@@ -1128,7 +1109,7 @@ Singleton {
     }
 
     function reset(item) {
-        if (item.target === "system" || item.target === "gloam" || item.target === "kde") return   // not ours to reset
+        if (item.target === "system" || item.target === "kde") return   // not ours to reset
         const key = id(item)
         if (defaults.hasOwnProperty(key)) object(item.target)[propName(item)] = defaults[key]
         const o = Object.assign({}, values)
@@ -1139,7 +1120,7 @@ Singleton {
     function resetAll() {
         if (!captured) captureDefaults()
         for (const item of schema) {
-            if (item.target === "system" || item.target === "gloam" || item.target === "kde" || item.key === "enabledPlugins" || item.noPreset) continue
+            if (item.target === "system" || item.target === "kde" || item.key === "enabledPlugins" || item.noPreset) continue
             if (defaults.hasOwnProperty(id(item))) object(item.target)[propName(item)] = defaults[id(item)]
         }
         // what a preset never touches (noPreset: your picture, the Hyprland layout, Zed) stays in the file too;
@@ -1154,7 +1135,7 @@ Singleton {
     function captureDefaults() {
         const d = {}
         for (const item of schema) {
-            if (item.target === "system" || item.target === "gloam" || item.target === "kde") continue
+            if (item.target === "system" || item.target === "kde") continue
             d[id(item)] = get(item)
         }
         defaults = d
@@ -1162,7 +1143,7 @@ Singleton {
     }
     function apply() {
         for (const item of schema) {
-            if (item.target === "system" || item.target === "gloam" || item.target === "kde") continue
+            if (item.target === "system" || item.target === "kde") continue
             const key = id(item)
             if (values.hasOwnProperty(key)) object(item.target)[propName(item)] = coerce(item, values[key])
         }
@@ -1302,29 +1283,6 @@ Singleton {
         }
     }
 
-    // GLOAM keeps its own json; the panel edits it in place (the app reads it when it starts). Until GLOAM has run once
-    // under its new name, its settings are still in ZOETROPE's folder (GLOAM moves that folder when it starts).
-    readonly property string appConfig: Quickshell.env("XDG_CONFIG_HOME") || (Quickshell.env("HOME") + "/.config")
-    Process {
-        running: true
-        command: ["sh", "-c", '[ -e "$1/gloam/config.json" ] || [ ! -e "$1/zoetrope/config.json" ] || echo former', "sh", root.appConfig]
-        stdout: StdioCollector { onStreamFinished: if (text.trim() === "former") zoeFile.path = root.appConfig + "/zoetrope/config.json" }
-    }
-    FileView {
-        id: zoeFile
-        property bool loadedOnce: false
-        path: root.appConfig + "/gloam/config.json"
-        printErrors: false
-        onLoaded: {
-            try {
-                root.gloam = JSON.parse(zoeFile.text()) || ({})
-            } catch (e) {
-                root.gloam = ({})
-            }
-            loadedOnce = true
-        }
-        onLoadFailed: loadedOnce = true
-    }
 
     // ------------------------------------------------------------------ safe mode (ROADMAP 35)
     // The session's supervisor starts the shell with REVISH_SAFE=1 after it died right after starting twice in a row

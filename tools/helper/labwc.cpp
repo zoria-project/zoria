@@ -280,7 +280,7 @@ void render(const js::Value& s) {
     rule.add("skipTaskbar", key == "aero" ? "no" : "yes");
     rule.add("skipWindowSwitcher", key == "aero" ? "no" : "yes");
     rule.add("action", {{"name", "AutoPlace"}});
-    for (auto app : {"dragnet", "gloam"}) rules.add("windowRule", {{"identifier", app}, {"serverDecoration", "no"}});
+    for (auto app : {"dragnet"}) rules.add("windowRule", {{"identifier", app}, {"serverDecoration", "no"}});
     if (haveFt && !ft["titlebar"]["height"].truthy())            // a preset without title bars (RIO, MIDNIGHT): the border only
         rules.add("windowRule", {{"identifier", "*"}}).add("action", {{"name", "SetDecorations"}, {"decorations", "border"}});
     xml::indent(tree);

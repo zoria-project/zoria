@@ -93,9 +93,9 @@ function isPanel(w) {
     return c.length > 0 && c.charAt(c.length - 1) === "\u200b";
 }
 
-// The shell's own apps, DRAGNET (browser) and GLOAM (media gallery), behave like the panels.
+// The shell's own apps, DRAGNET (the browser) behaves like the panels.
 function tameBrowser(w) {
-    if (!w || ["dragnet", "gloam"].indexOf(String(w.resourceClass)) < 0) return;
+    if (!w || ["dragnet"].indexOf(String(w.resourceClass)) < 0) return;
     w.skipSwitcher = true;
     w.skipTaskbar = true;
     w.skipPager = true;

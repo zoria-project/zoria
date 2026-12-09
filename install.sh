@@ -213,8 +213,8 @@ thunar${tab}light
 pcmanfm-qt${tab}the lightest"
 group "Browsers" "firefox${tab}
 chromium${tab}"
-group "Media" "mpv${tab}video and music (GLOAM uses it)
-yt-dlp${tab}links and downloads (SIPHON, GLOAM)
+group "Media" "mpv${tab}video and music (the music player plays through it)
+yt-dlp${tab}links and downloads (SIPHON)
 imv${tab}a picture viewer"
 group "Virtual machines" "qemu-full${tab}QEMU, every architecture
 libvirt${tab}the service SYSADMIN's COMPUTE talks to

@@ -175,7 +175,7 @@ static const std::vector<Dep> OPTIONAL = {
     {"rsvg-convert", "librsvg", "the mono icon style's masks for SVG icons"},
     {"/usr/lib/qt6/qml/QMLTermWidget", "qmltermwidget", "the terminal inside the admin panel"},
     {"/usr/lib/libQt6WebEngineCore.so.6", "qt6-webengine", "the DRAGNET browser"},
-    {"/usr/lib/libmpv.so.2", "mpv", "the GLOAM media gallery (its player)"},
+    {"/usr/lib/libmpv.so.2", "mpv", "the music player (it plays through libmpv)"},
     {"~/.local/share/revish/hyprland-plugins/hyprbars.so", "(sh scripts/build-hyprland-plugins.sh)", "title bars on Hyprland; built as your user, no root"},
     {"~/.local/share/revish/wayfire-plugins/revish-deco.so", "(sh scripts/build-wayfire-deco.sh)", "ReviSH's own window frames on Wayfire; built as your user, no root"},
     {"font:Inter", "inter-font", "most presets"}, {"font:IBM Plex Sans", "ttf-ibm-plex", "BLACK/RED and others"},
@@ -397,8 +397,31 @@ static void writeText(const std::string& path, const std::string& text) {
 }
 
 namespace appentries {
-static const char* ENTRIES[] = {"dragnet.desktop", "gloam.desktop", "revish-grinder.desktop", "revish-files.desktop"};
-static const char* ICONS[] = {"revish-dragnet.svg", "revish-gloam.svg", "revish-grinder.svg", "revish-files.svg"};
+static const char* ENTRIES[] = {"dragnet.desktop", "revish-files.desktop"};
+static const char* ICONS[] = {"revish-dragnet.svg", "revish-files.svg"};
+// GLOAM and GRINDER were set aside as projects of their own (2026-12-09): the entries and icons an earlier install
+// wrote for them are taken away with the rest, so no menu entry is left pointing at a program that is gone. Only an
+// entry that names this shell's launcher is ours to take (a GLOAM installed by itself keeps its own).
+static const char* FORMER_ENTRIES[] = {"gloam.desktop", "revish-grinder.desktop"};
+static const char* FORMER_ICONS[] = {"revish-gloam.svg", "revish-grinder.svg"};
+static bool formerOurs(const std::string& path) {
+    std::string text = readFile(path);
+    return text.find("/scripts/app.sh gloam") != std::string::npos || text.find("ipc call panel open beat") != std::string::npos;
+}
+static std::vector<std::string> removeFormer() {
+    std::vector<std::string> gone;
+    bool any = false;
+    for (auto n : FORMER_ENTRIES) {
+        std::string p = dataHome() + "/applications/" + n;
+        if (exists(p) && formerOurs(p)) { unlink(p.c_str()); gone.push_back(p); any = true; }
+    }
+    if (any)
+        for (auto n : FORMER_ICONS) {
+            std::string p = dataHome() + "/icons/hicolor/scalable/apps/" + n;
+            if (exists(p)) { unlink(p.c_str()); gone.push_back(p); }
+        }
+    return gone;
+}
 
 // NOX in Nemo's right-click menu (PRESETS D40): send to it, summarise with it, rename by content; and NOX's icon, which
 // those show; the icon is the user's own drawing (pixel art), not one of the cats on black above
@@ -447,6 +470,7 @@ std::vector<std::string> write(const std::string& root, const std::string& appsD
     return done;
 }
 std::vector<std::string> install(const std::string& root) {
+    removeFormer();
     return write(root, dataHome() + "/applications", dataHome() + "/icons/hicolor/scalable/apps", 0644, dataHome() + "/nemo/actions");
 }
 std::vector<std::string> remove() {
@@ -457,6 +481,7 @@ std::vector<std::string> remove() {
     for (auto n : NEMO_ACTIONS) paths.push_back(dataHome() + "/nemo/actions/" + n);
     paths.push_back(dataHome() + "/icons/hicolor/scalable/apps/" + NOX_ICON);
     for (auto& p : paths) if (exists(p)) { unlink(p.c_str()); gone.push_back(p); }
+    for (auto& p : removeFormer()) gone.push_back(p);
     return gone;
 }
 std::vector<std::string> stage(const std::string& root, const std::string& dest) {
@@ -531,7 +556,7 @@ static void installUser(const std::string& preset, const std::vector<std::string
     row("private profile", profile::prepare("hyprland"));
     if (rootWritable()) {                                   // a package brings these in /usr/share
         appentries::install(g_root);
-        row("DRAGNET, GLOAM, GRINDER", "in the application menu (pick DRAGNET / GLOAM as defaults in TUNER, if you like); Send to NOX in Nemo");
+        row("DRAGNET, INDEX", "in the application menu (Settings → Default apps makes them the defaults, if you like); Send to NOX in Nemo");
     }
     std::string seeded = seedSettings(preset.empty() ? "standard" : preset, chosen);
     row("shell settings", !seeded.empty() ? "started on " + presets::publicName(preset.empty() ? "standard" : preset) : "kept (already there)");
@@ -723,7 +748,7 @@ static void uninstall() {
     apps::firefoxRemove();                                  // what the former Firefox theming left, and its Plasma start guard
     if (had) row("Firefox colours", "removed (restart Firefox)");
     apps::removeGuard(home);
-    if (!appentries::remove().empty()) row("menu entries removed", "DRAGNET, GLOAM, GRINDER");
+    if (!appentries::remove().empty()) row("menu entries removed", "DRAGNET, INDEX");
     std::vector<std::string> names = FORMER_CURSORS;
     for (auto& n : bundledCursors()) names.push_back(n);
     int gone = removeCursors(names);

@@ -122,7 +122,7 @@ elif [ "$BACKEND" != "hyprland" ] && [ "$BACKEND" != "wayfire" ]; then
         report_tool "$t"
     done
 fi
-for app in helper imaging dragnet gloam; do                  # ReviSH's own programs (scripts/build-*.sh)
+for app in helper imaging dragnet music; do                  # ReviSH's own programs (scripts/build-*.sh)
     if [ -x "$HERE/bin/revish-$app" ]; then printf '%-28s yes\n' "revish-$app"; else printf '%-28s NOT BUILT\n' "revish-$app"; fi
 done
 
