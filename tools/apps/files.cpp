@@ -1,4 +1,5 @@
-// files.cpp — bin/revish-files (ROADMAP 40): ReviSH's own file manager, in Qt 6. It follows the active preset, icon
+// files.cpp — bin/revish-files (ROADMAP 40): INDEX (Inventory, Navigation, Deletion, EXtraction; the user's name),
+// ReviSH's own file manager, in Qt 6. It follows the active preset, icon
 // theme and UI scale; keyboard navigation, rename, the Trash; Space is Quick look; the right click sends files to
 // RAVEN, LOCKET and NOX and works with archives. Everything that copies, moves, deletes, restores, unpacks or packs
 // goes through the action queue (files_queue.hpp): shown with its progress at the bottom of the window, cancellable,
@@ -138,7 +139,7 @@ public:
     explicit FileManagerWindow(const QString& initialTarget, const QString& selectPath)
         : m_root(shellRoot()), m_theme(apptheme::load()) {
         setObjectName("revish-files");
-        setWindowTitle("Files");
+        setWindowTitle("INDEX");
 
         QStringList searchPaths = QIcon::themeSearchPaths();
         QString userIcons = QDir::homePath() + "/.local/share/icons";
@@ -199,7 +200,7 @@ public:
 protected:
     void closeEvent(QCloseEvent* event) override {
         if (!m_queue.idle() &&
-            QMessageBox::question(this, "Files", "The queue is still working. Closing the window cancels what is left; "
+            QMessageBox::question(this, "INDEX", "The queue is still working. Closing the window cancels what is left; "
                                   "what is already done stays.", QMessageBox::Close | QMessageBox::Cancel, QMessageBox::Cancel) != QMessageBox::Close) {
             event->ignore();
             return;
@@ -653,7 +654,7 @@ private:
         m_currentPath = norm;
         m_pathEdit->setText(m_currentPath);
         m_emptyTrashBtn->setVisible(isTrashUri(m_currentPath));
-        setWindowTitle((isTrashUri(m_currentPath) ? QString("Trash") : QFileInfo(m_currentPath).fileName().isEmpty() ? QString("/") : QFileInfo(m_currentPath).fileName()) + " — Files");
+        setWindowTitle((isTrashUri(m_currentPath) ? QString("Trash") : QFileInfo(m_currentPath).fileName().isEmpty() ? QString("/") : QFileInfo(m_currentPath).fileName()) + " — INDEX");
 
         if (recordHistory) {
             while (m_history.size() > m_historyIndex + 1) m_history.removeLast();

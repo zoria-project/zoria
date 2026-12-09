@@ -245,12 +245,16 @@ class Window(unittest.TestCase):
             self.assertEqual(state["queuePanel"], {"shown": True, "rows": 1, "head": "Queue  ·  nothing left to do"})
             self.assertIn("new.txt", [e["name"] for e in state["entries"]])       # the list shows what the job made
 
-    def test_it_has_no_name_yet_and_every_operation_is_queued(self):
+    def test_it_is_called_index_and_every_operation_is_queued(self):
         source = (ROOT / "tools/apps/files.cpp").read_text()
         entry = (ROOT / "integrations/applications/revish-files.desktop").read_text()
         for text in (source, entry, (ROOT / "tools/apps/files_queue.hpp").read_text()):
             self.assertNotIn("FOLIO", text)
         self.assertIn("StartupWMClass=revish-files", entry)
+        self.assertIn("Name=INDEX\n", entry)                    # the user's name; the program stays revish-files
+        self.assertIn("Inventory, Navigation, Deletion, EXtraction", entry)
+        self.assertIn('setWindowTitle("INDEX")', source)
+        self.assertIn('setApplicationName("revish-files")', source)
         body = source[source.index("class FileManagerWindow"):]
         for direct in ("QFile::copy(", "removeRecursively(", "QFile::remove(", "QFile::rename(e.path"):
             self.assertNotIn(direct, body, direct)               # the window itself copies and deletes nothing
