@@ -50,7 +50,9 @@ Box {
                 Layout.preferredHeight: 18
                 source: {
                     Config.iconRevision
-                    return root.appIcon ? Quickshell.iconPath(root.appIcon, true) : ""
+                    // a theme icon by its name; a picture's path (a screenshot's) is no icon: the application's initials stand in
+                    const icon = String(root.appIcon || "")
+                    return icon === "" || icon.indexOf("/") === 0 || icon.indexOf("file://") === 0 ? "" : Icons.resolve(icon, "")
                 }
                 fallbackText: root.appName
                 mono: !Config.notificationColorImages
@@ -97,15 +99,18 @@ Box {
             spacing: Theme.pad
 
             Rectangle {
-                visible: root.latest && root.latest.image !== ""
+                // the latest notice's picture, small: a screenshot's own file (in colour), or what the notice sent
+                readonly property string shot: Notifs.pictureOf(root.latest)
+                readonly property string side: { Config.iconRevision; return Notifs.sideOf(root.latest) }
+                visible: shot !== "" || side !== ""
                 Layout.preferredWidth: 44
                 Layout.preferredHeight: 44
                 color: Theme.bgRaised
                 AppIcon {
                     anchors.fill: parent
                     artwork: true
-                    source: root.latest ? root.latest.image : ""
-                    mono: !Config.notificationColorImages
+                    source: parent.shot !== "" ? parent.shot : parent.side
+                    mono: parent.shot === "" && !Config.notificationColorImages
                 }
             }
             ColumnLayout {

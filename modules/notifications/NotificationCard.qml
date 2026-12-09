@@ -24,6 +24,16 @@ Box {
                            : (popup ? Theme.line : Theme.lineDim)
     implicitHeight: layout.implicitHeight + 2 * Theme.pad
 
+    // A picture that came with the notice (a screenshot, a photo): its file, when it is one (ROADMAP 38). notify-send -i
+    // FILE puts the path where the application's icon goes; an image hint may name a file too. Shown wide, in its own
+    // proportions and always in colour, under the text: it is content, not an icon.
+    readonly property string picture: Notifs.pictureOf(notif)
+    readonly property string picturePath: decodeURIComponent(picture.replace(/^file:\/\//, ""))
+    readonly property bool pictureShown: picture !== "" && thumb.status === Image.Ready
+    // the small picture beside the text (an avatar, a cover): what the notice sent, or its icon found in the icon theme;
+    // an icon name nothing has a picture for shows nothing (never the toolkit's "missing" chequers)
+    readonly property string sidePicture: { Config.iconRevision; return Notifs.sideOf(notif) }
+
     // a notice arriving on screen slides in from the right and fades up (the history list does not move)
     property real enterProgress: 1
     transform: Translate { x: Config.reducedMotion ? 0 : (1 - root.enterProgress) * 48 }
@@ -97,7 +107,9 @@ Box {
                 Layout.preferredHeight: 16
                 source: {
                     Config.iconRevision
-                    return root.notif && root.notif.appIcon ? Quickshell.iconPath(root.notif.appIcon, true) : ""
+                    const icon = root.notif ? String(root.notif.appIcon || "") : ""
+                    if (icon === "" || Notifs.pictureFile(icon) !== "") return ""            // a picture is shown below, not squeezed in here
+                    return icon.indexOf("/") === 0 ? "file://" + icon : icon.indexOf("file://") === 0 ? icon : Icons.resolve(icon, "")
                 }
                 fallbackText: root.notif && root.notif.appName ? root.notif.appName : ""
                 mono: !Config.notificationColorImages
@@ -138,7 +150,7 @@ Box {
             spacing: Theme.pad
 
             Rectangle {
-                visible: !!root.notif && root.notif.image !== ""
+                visible: root.sidePicture !== ""
                 Layout.preferredWidth: 48
                 Layout.preferredHeight: 48
                 Layout.alignment: Qt.AlignTop
@@ -146,7 +158,7 @@ Box {
                 AppIcon {
                     anchors.fill: parent
                     artwork: true
-                    source: root.notif ? root.notif.image : ""
+                    source: root.sidePicture
                     mono: !Config.notificationColorImages
                 }
             }
@@ -185,6 +197,38 @@ Box {
                     }
                 }
             }
+        }
+
+        Rectangle {                                   // the picture itself; a click opens it
+            Layout.fillWidth: true
+            Layout.preferredHeight: thumb.implicitWidth > 0
+                ? Math.min(root.popup ? 150 : 200, Math.round(width * thumb.implicitHeight / thumb.implicitWidth)) : 0
+            visible: root.pictureShown
+            color: Theme.bgRaised
+            radius: Math.min(Theme.radius, 6)
+            clip: true
+            Image {
+                id: thumb
+                anchors.fill: parent
+                source: root.picture
+                fillMode: Image.PreserveAspectFit
+                asynchronous: true
+                cache: false
+                sourceSize.width: 720
+            }
+            MouseArea {
+                anchors.fill: parent
+                cursorShape: Qt.PointingHandCursor
+                onClicked: Quickshell.execDetached(["xdg-open", root.picturePath])
+            }
+        }
+        Flow {                                        // what one does with a picture: while its file is still there
+            Layout.fillWidth: true
+            visible: root.pictureShown
+            spacing: 6
+            Btn { label: "OPEN"; flat: true; fontSize: 10; onClicked: Quickshell.execDetached(["xdg-open", root.picturePath]) }
+            Btn { label: "SHOW IN FOLDER"; flat: true; fontSize: 10; onClicked: Icons.openFolder(root.picturePath, true) }
+            Btn { label: "COPY"; flat: true; fontSize: 10; onClicked: Quickshell.execDetached(["sh", "-c", 'wl-copy --type "$(file -b --mime-type "$1")" < "$1"', "sh", root.picturePath]) }
         }
 
         Flow {

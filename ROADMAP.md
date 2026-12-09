@@ -501,6 +501,15 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     existing grim/slurp capture helper, from selecting a region through opening its preview. Show “Saved” only
     after the PNG reaches the chosen destination, and report a failed save with the destination path.
 
+    Done 2026-12-09: the capture half was in already (a cancelled selection leaves no file and the clipboard as it
+    was; "saved" only once the PNG is where it should be). The notice now shows the picture itself: wide, in its own
+    proportions and always in colour, under the text, in the popup and in the history; a click opens it, and OPEN,
+    SHOW IN FOLDER and COPY sit under it while the file is there (`modules/notifications/NotificationCard.qml`,
+    `services/Notifs.qml` pictureOf / sideOf). Any notice whose icon or image is a picture's file gets the same. An
+    icon name nothing has a picture for shows nothing instead of the toolkit's chequers, and the shell no longer
+    logs a failed icon for every screenshot. `tests/notification_picture.py`. Not done: EDIT (there is no
+    annotation tool in the shell to hand the picture to).
+
 39. **Return to SDDM after Log Out.** When SDDM starts a ReviSH session, choosing Log Out should end that
     session and bring back the SDDM greeter on the same seat. Verify on Wayfire, Hyprland and labwc that the user
     can select a session and log in again.

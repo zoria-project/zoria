@@ -47,6 +47,24 @@ Singleton {
     }
 
     function isLow(n) { return n && n.urgency === NotificationUrgency.Low }
+    // ---- the pictures of a notice (ROADMAP 38). A picture that came with it as a file (notify-send -i /a/shot.png puts
+    // the path where the icon goes; the server hands it on as image://icon//a/shot.png) is content: pictureOf().
+    // Anything else it sent is the small picture beside the text: sideOf(), where an icon's name is looked up in the
+    // icon theme and one that nothing has a picture for is nothing (never the toolkit's "missing" chequers).
+    function pictureFile(v) {
+        let s = String(v || "").split("?")[0]
+        if (s.indexOf("image://icon//") === 0) s = s.slice(13)
+        if (!/\.(png|jpe?g|webp|gif|bmp)$/i.test(s)) return ""
+        return s.indexOf("file://") === 0 ? s : s.indexOf("/") === 0 ? "file://" + s : ""
+    }
+    function pictureOf(n) { return n ? (pictureFile(n.image) || pictureFile(n.appIcon)) : "" }
+    function sideOf(n) {
+        if (!n || pictureOf(n) !== "") return ""
+        const img = String(n.image || "")
+        if (img.indexOf("image://icon/") !== 0) return img
+        const name = decodeURIComponent(img.slice(13).split("?")[0])
+        return name.indexOf("/") === 0 ? "file://" + name : Icons.resolve(name, "")
+    }
     function isCritical(n) { return n && n.urgency === NotificationUrgency.Critical }
     function hidePopup(n) { popups = popups.filter(p => p !== n) }
     function dismiss(n) {

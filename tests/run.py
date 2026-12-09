@@ -60,6 +60,7 @@ SESSION = [
     ("greeter", ["tests/greeter.py"], ["labwc", "wtype"], 200),
     ("keyboard-settings", ["tests/keyboard_settings.py"], ["labwc", "wtype"], 300),
     ("terminal-follows", ["tests/terminal_follows.py"], ["labwc", "grim", "alacritty"], 300),
+    ("notification-picture", ["tests/notification_picture.py"], ["labwc", "grim", "ffmpeg", "notify-send"], 300),
     ("apps-theme", ["tests/apps_theme.py"], ["labwc", "grim", "ffmpeg"], 400),
     ("alerts-bar", ["tests/alerts_bar.py"], ["labwc", "grim"], 300),
     ("sounds", ["tests/sounds_session.py"], ["labwc", "wtype", "notify-send"], 300),
