@@ -1,0 +1,188 @@
+"""What a right click offers in INDEX, the file manager (ROADMAP 40): RAVEN, LOCKET, NOX, quick look and archives, for
+which selection, and what each one starts. The window runs offscreen with a root of stand-in scripts that only write
+down how they were called: the real shell, gpg and NOX are never reached."""
+import json
+import os
+import subprocess
+import tarfile
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+FILES = ROOT / "bin/revish-files"
+
+STUB = """#!/bin/sh
+# a stand-in: one line a call, each argument in brackets
+{ printf '%s' "$(basename "$0" .sh)"; for a in "$@"; do printf ' [%s]' "$a"; done; echo; } >> "$CALLS"
+"""
+LOCKET = STUB + """case "$1" in
+    key) [ -n "$NO_KEY" ] && echo '{}' || echo '{"fp":"AAAA1111","uid":"LOCKET <locket@localhost>","created":"2026-12-05"}' ;;
+    recipients) [ -n "$NO_KEY" ] || { echo '{"fp":"AAAA1111","uid":"LOCKET"}'; echo '{"fp":"BBBB2222","uid":"Ada <ada@example.org>"}'; } ;;
+    lock) for f in "$@"; do case "$f" in /*) echo locked > "$f.gpg"; echo "ok lock $f.gpg" ;; esac; done ;;
+esac
+"""
+
+
+def setUpModule():
+    subprocess.run(["sh", str(ROOT / "scripts/build-apps.sh"), "--if-stale", "--only", "files"], check=True)
+
+
+class Actions(unittest.TestCase):
+    def setUp(self):
+        t = tempfile.TemporaryDirectory()
+        self.addCleanup(t.cleanup)
+        self.tmp = Path(t.name)
+        self.here = self.tmp / "here"
+        self.here.mkdir()
+        self.fake = self.tmp / "root"
+        (self.fake / "scripts").mkdir(parents=True)
+        for name in ("raven-send", "nox-send", "quicklook"):
+            (self.fake / "scripts" / (name + ".sh")).write_text(STUB)
+        (self.fake / "scripts/locket-files.sh").write_text(LOCKET)
+        self.calls = self.tmp / "calls"
+        for name in ("a.txt", "b c.md", "-dash.txt", "sealed.gpg", "other.pgp"):
+            (self.here / name).write_text(name)
+        (self.here / "folder").mkdir()
+        for n in (1, 2):
+            with tarfile.open(self.here / f"pack{n}.tar.gz", "w:gz") as t:
+                t.add(self.here / "a.txt", f"inside{n}.txt")
+
+    def run_files(self, *args, root=None, **extra):
+        env = dict(os.environ, QT_QPA_PLATFORM="offscreen", HOME=str(self.tmp), XDG_DATA_HOME=str(self.tmp / "data"),
+                   XDG_CONFIG_HOME=str(self.tmp / "config"), XDG_STATE_HOME=str(self.tmp / "state"), XDG_CACHE_HOME=str(self.tmp / "cache"),
+                   REVISH_FILES_ROOT=str(root or self.fake), CALLS=str(self.calls), **extra)
+        r = subprocess.run([str(FILES), *map(str, args)], env=env, capture_output=True, text=True, timeout=40)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return json.loads(r.stdout)
+
+    def offered(self, *names, where=None, **extra):
+        acts = self.run_files(where or self.here, "--list-actions", *[self.here / n for n in names], **extra)["actions"]
+        return {a["id"]: a for a in acts}
+
+    def do(self, action, *names, **extra):
+        out = self.run_files(self.here, "--action", action, *[self.here / n for n in names], **extra)
+        self.assertTrue(out["ran"], action)
+        return out["state"], (self.calls.read_text().splitlines() if self.calls.exists() else [])
+
+    # ---------------------------------------------------------------- what is offered
+    def test_one_file_gets_everything_that_fits_a_file(self):
+        acts = self.offered("a.txt")
+        for want in ("open", "quick-look", "compress", "raven-send", "locket-lock", "locket-lock-for:BBBB2222", "locket-lock-password",
+                     "locket-sign", "locket-verify", "nox-send", "nox-summarise", "nox-rename", "copy", "cut", "rename", "copy-path", "trash",
+                     "paste", "new-folder", "terminal"):
+            self.assertIn(want, acts)
+        for never in ("extract", "locket-unlock", "locket-key", "open-window", "restore", "delete", "empty-trash"):
+            self.assertNotIn(never, acts)
+        self.assertEqual((acts["locket-lock"]["menu"], acts["nox-summarise"]["menu"], acts["raven-send"]["menu"]), ("LOCKET", "NOX", ""))
+        self.assertEqual(acts["locket-lock-for:BBBB2222"]["label"], "Lock for Ada <ada@example.org>")
+        self.assertEqual(acts["quick-look"]["label"], "Quick look")
+
+    def test_a_folder_is_not_sent_locked_or_renamed_by_content(self):
+        acts = self.offered("folder")
+        self.assertTrue({"open", "open-window", "quick-look", "compress", "nox-send", "nox-summarise", "trash"} <= set(acts))
+        self.assertFalse({"raven-send", "nox-rename", "extract"} & set(acts))
+        self.assertFalse([a for a in acts if a.startswith("locket")])
+        mixed = self.offered("folder", "a.txt")
+        self.assertFalse({"raven-send", "locket-lock", "nox-summarise", "rename", "quick-look"} & set(mixed))
+        self.assertIn("nox-send", mixed)
+
+    def test_several_files(self):
+        acts = self.offered("a.txt", "b c.md")
+        self.assertTrue({"raven-send", "locket-lock", "locket-sign", "nox-send", "compress", "copy", "trash"} <= set(acts))
+        self.assertFalse({"nox-summarise", "nox-rename", "rename", "quick-look", "locket-unlock", "extract"} & set(acts))
+
+    def test_locked_files_can_be_unlocked_only_when_all_of_them_are(self):
+        self.assertIn("locket-unlock", self.offered("sealed.gpg"))
+        self.assertIn("locket-unlock", self.offered("sealed.gpg", "other.pgp"))
+        self.assertNotIn("locket-unlock", self.offered("sealed.gpg", "a.txt"))
+
+    def test_archives_can_be_extracted_one_or_several(self):
+        self.assertEqual(self.offered("pack1.tar.gz")["extract"]["label"], "Extract Here")
+        self.assertEqual(self.offered("pack1.tar.gz", "pack2.tar.gz")["extract"]["label"], "Extract 2 Archives Here")
+        self.assertNotIn("extract", self.offered("pack1.tar.gz", "a.txt"))
+
+    def test_without_a_key_locket_offers_to_make_one(self):
+        acts = self.offered("a.txt", NO_KEY="1")
+        self.assertTrue({"locket-key", "locket-lock-password", "locket-verify"} <= set(acts))
+        self.assertFalse({"locket-lock", "locket-sign"} & set(acts))
+        self.assertFalse([a for a in acts if a.startswith("locket-lock-for")])
+
+    def test_without_the_scripts_their_actions_are_not_there(self):
+        bare = self.tmp / "bare"
+        bare.mkdir()
+        acts = self.run_files(self.here, "--list-actions", self.here / "a.txt", root=bare)["actions"]
+        ids = {a["id"] for a in acts}
+        self.assertFalse([i for i in ids if i.startswith(("raven", "locket", "nox", "quick"))])
+        self.assertTrue({"open", "compress", "copy", "trash"} <= ids)
+
+    def test_nothing_selected_and_the_trash(self):
+        self.assertEqual(set(self.offered()), {"paste", "new-folder", "terminal"})
+        self.do("trash", "a.txt")
+        in_trash = self.run_files("trash:///", "--list-actions")["actions"]
+        self.assertEqual([a["id"] for a in in_trash], ["empty-trash"])
+        state = self.run_files("trash:///", "--dump-json")
+        self.assertEqual([e["name"] for e in state["entries"]], ["a.txt"])
+
+    # ---------------------------------------------------------------- what each one starts
+    def test_raven_nox_and_quick_look_get_the_files_as_they_are_named(self):
+        _, calls = self.do("raven-send", "a.txt", "b c.md", "-dash.txt")
+        self.assertEqual(calls[-1], f"raven-send [{self.here}/-dash.txt] [{self.here}/a.txt] [{self.here}/b c.md]")
+        _, calls = self.do("nox-send", "folder", "b c.md")
+        self.assertEqual(calls[-1], f"nox-send [{self.here}/folder] [{self.here}/b c.md]")
+        _, calls = self.do("nox-summarise", "b c.md")
+        self.assertEqual(calls[-1], f"nox-send [--summarise] [{self.here}/b c.md]")
+        _, calls = self.do("nox-rename", "b c.md")
+        self.assertEqual(calls[-1], f"nox-send [--rename] [{self.here}/b c.md]")
+        _, calls = self.do("quick-look", "b c.md")
+        self.assertEqual(calls[-1], f"quicklook [{self.here}/b c.md]")
+
+    def test_locket_verbs_and_the_folder_shows_what_locket_made(self):
+        state, calls = self.do("locket-lock", "a.txt", "b c.md")
+        self.assertEqual(calls[-1], f"locket-files [lock] [--notify] [--] [{self.here}/a.txt] [{self.here}/b c.md]")
+        names = [e["name"] for e in state["entries"]]
+        self.assertIn("a.txt.gpg", names)                         # read again once LOCKET had finished
+        self.assertIn("b c.md.gpg", names)
+        self.assertEqual((self.here / "a.txt").read_text(), "a.txt")
+        for action, verb in (("locket-lock-for:BBBB2222", "[lock] [--for] [BBBB2222]"), ("locket-lock-password", "[lock] [--password]"),
+                             ("locket-sign", "[sign]"), ("locket-verify", "[verify]")):
+            _, calls = self.do(action, "-dash.txt")
+            self.assertEqual(calls[-1], f"locket-files {verb} [--notify] [--] [{self.here}/-dash.txt]", action)
+        _, calls = self.do("locket-unlock", "sealed.gpg", "other.pgp")
+        self.assertEqual(calls[-1], f"locket-files [unlock] [--notify] [--] [{self.here}/other.pgp] [{self.here}/sealed.gpg]")
+        _, calls = self.do("locket-key", "a.txt", NO_KEY="1")
+        self.assertEqual(calls[-1], "locket-files [key] [--make]")
+
+    def test_extract_and_trash_go_through_the_queue(self):
+        state, _ = self.do("extract", "pack1.tar.gz", "pack2.tar.gz")
+        self.assertEqual([(j["kind"], j["state"]) for j in state["queue"]], [("extract", "done"), ("extract", "done")])
+        self.assertEqual(((self.here / "inside1.txt").read_text(), (self.here / "inside2.txt").read_text()), ("a.txt", "a.txt"))
+        state, _ = self.do("extract", "pack1.tar.gz")             # again: beside the first, never over it
+        self.assertEqual(state["queue"][0]["results"], [str(self.here / "inside1 (2).txt")])
+        state, _ = self.do("trash", "b c.md", "folder")
+        self.assertEqual((state["queue"][0]["kind"], state["queue"][0]["state"]), ("trash", "done"))
+        self.assertFalse((self.here / "b c.md").exists() or (self.here / "folder").exists())
+        self.assertEqual(sorted(p.name for p in (self.tmp / "data/Trash/files").iterdir()), ["b c.md", "folder"])
+        self.assertNotIn("b c.md", [e["name"] for e in state["entries"]])
+
+    def test_an_action_that_is_not_offered_does_nothing(self):
+        out = self.run_files(self.here, "--action", "locket-unlock", self.here / "a.txt")
+        self.assertFalse(out["ran"])
+        out = self.run_files(self.here, "--action", "format-disk", self.here / "a.txt")
+        self.assertFalse(out["ran"])
+        started = [c for c in self.calls.read_text().splitlines() if not c.startswith(("locket-files [key]", "locket-files [recipients]"))]
+        self.assertEqual(started, [])                             # LOCKET was only asked what it has
+
+    def test_the_real_scripts_take_what_the_actions_send(self):
+        # the stand-ins above are only as good as the real scripts' own usage lines
+        for script, words in (("raven-send.sh", ("raven-send.sh PATH...",)), ("nox-send.sh", ("[--summarise | --rename] PATH...",)),
+                              ("quicklook.sh", ("quicklook.sh PATH",)),
+                              ("locket-files.sh", ("lock [--for FP]... FILE...", "lock --password FILE...", "unlock FILE.gpg...", "sign FILE...",
+                                                   "verify FILE...", "key --make", "recipients", "--notify"))):
+            text = (ROOT / "scripts" / script).read_text()
+            for w in words:
+                self.assertIn(w, text, script)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -6,6 +6,9 @@
 // and never writing over anything without being told.
 //
 //   revish-files [FOLDER | trash:///] [--select FILE] [--copy-here FILE... | --move-here FILE...] [--dump-json]
+//   revish-files [FOLDER] --list-actions [FILE...]     what the right click offers for these files, as JSON
+//   revish-files [FOLDER] --action ID [FILE...]        do one of them, wait for it, print what became of it
+//   revish-files [FOLDER] --shot PICTURE.png           a picture of the window (offscreen)
 //   revish-files --run-ops FILE.json      the queue without a window: {"ops": [{"kind": "copy", "sources": [...],
 //                                         "dest": "...", "policy": "skip|keep-both|replace", ...}]}; prints the jobs
 #include "apptheme.hpp"
@@ -29,6 +32,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QElapsedTimer>
 #include <QKeyEvent>
 #include <QLabel>
 #include <QLineEdit>
@@ -55,6 +59,7 @@
 #include <QVBoxLayout>
 
 #include <algorithm>
+#include <functional>
 #include <cstdio>
 
 namespace {
@@ -65,6 +70,8 @@ constexpr int RoleTrashOrig = Qt::UserRole + 3;
 constexpr int RoleTrashInfo = Qt::UserRole + 4;
 
 QString shellRoot() {
+    QString told = qEnvironmentVariable("REVISH_FILES_ROOT");      // tests: a root of stand-in scripts
+    if (!told.isEmpty()) return told;
     QDir d(QCoreApplication::applicationDirPath());
     d.cdUp();
     if (QFileInfo::exists(d.filePath("shell.qml"))) return d.absolutePath();
@@ -193,7 +200,7 @@ public:
     // --dump-json: there is no one to answer, so a job that asks skips; returns once the queue has nothing left
     void settle() {
         m_unattended = true;
-        while (!m_queue.idle()) { QThread::msleep(10); pollQueue(); QCoreApplication::processEvents(); }
+        while (!m_queue.idle() || m_tools > 0) { QThread::msleep(10); pollQueue(); QCoreApplication::processEvents(); }
         pollQueue();
     }
 
@@ -258,7 +265,8 @@ private:
     QStackedWidget* m_stack = nullptr;
     QTreeWidget* m_tree = nullptr;
     QListWidget* m_grid = nullptr;
-    QLabel* m_statusLabel = nullptr;
+    QLabel *m_statusLabel = nullptr, *m_freeLabel = nullptr;
+    QString m_counts;
 
     // the action queue and its panel at the bottom of the window
     struct QueueRow { QWidget* box = nullptr; QLabel *title = nullptr, *detail = nullptr; QProgressBar* bar = nullptr; QPushButton* cancel = nullptr; };
@@ -268,7 +276,7 @@ private:
     QMap<int, QueueRow> m_rows;
     QTimer* m_queueTimer = nullptr;
     int m_queueSerial = 0;
-    bool m_asking = false, m_unattended = false;
+    bool m_asking = false, m_unattended = false, m_sized = false;
 
     double scaleFactor() const {
         return std::clamp(m_theme.uiScale > 0 ? m_theme.uiScale : 100, 75, 200) / 100.0;
@@ -321,17 +329,20 @@ private:
         m_homeBtn = makeNav("⌂", "Home");
 
         m_pathEdit = new QLineEdit(m_toolbar);
-        m_pathEdit->setPlaceholderText("Path…");
+        m_pathEdit->setPlaceholderText("Path");
         tb->addWidget(m_pathEdit, 3);
 
         m_filterEdit = new QLineEdit(m_toolbar);
-        m_filterEdit->setPlaceholderText("Filter (Ctrl+F)…");
+        m_filterEdit->setPlaceholderText("Filter");
+        m_filterEdit->setToolTip("Filter what is shown (Ctrl+F)");
+        m_filterEdit->setMaximumWidth(260);
         m_filterEdit->setClearButtonEnabled(true);
         tb->addWidget(m_filterEdit, 1);
 
-        m_newDirBtn = new QPushButton("+ Folder", m_toolbar);
+        m_newDirBtn = new QPushButton("New folder", m_toolbar);
         m_viewBtn = new QPushButton("Grid", m_toolbar);
         m_hiddenBtn = new QPushButton("Hidden", m_toolbar);
+        m_hiddenBtn->setToolTip("Show hidden files (Ctrl+H)");
         m_hiddenBtn->setCheckable(true);
         m_emptyTrashBtn = new QPushButton("Empty Trash", m_toolbar);
         m_emptyTrashBtn->setVisible(false);
@@ -353,7 +364,9 @@ private:
         m_tree->setHeaderLabels({"Name", "Size", "Modified", "Type"});
         m_tree->setRootIsDecorated(false);
         m_tree->setUniformRowHeights(true);
-        m_tree->setAlternatingRowColors(true);
+        m_tree->setAlternatingRowColors(false);
+        m_tree->setIndentation(0);
+        m_tree->setAllColumnsShowFocus(true);
         m_tree->setSelectionMode(QAbstractItemView::ExtendedSelection);
         m_tree->setContextMenuPolicy(Qt::CustomContextMenu);
         m_tree->setSortingEnabled(true);
@@ -380,6 +393,8 @@ private:
         m_stack->addWidget(m_grid);
         m_splitter->addWidget(m_places);
         m_splitter->addWidget(m_stack);
+        m_splitter->setHandleWidth(1);
+        m_splitter->setChildrenCollapsible(false);
         m_splitter->setStretchFactor(0, 0);
         m_splitter->setStretchFactor(1, 1);
         rootLay->addWidget(m_splitter, 1);
@@ -408,7 +423,12 @@ private:
 
         setCentralWidget(central);
         m_statusLabel = new QLabel(this);
+        m_statusLabel->setContentsMargins(8, 0, 0, 0);
         statusBar()->addWidget(m_statusLabel, 1);
+        m_freeLabel = new QLabel(this);
+        m_freeLabel->setContentsMargins(0, 0, 8, 0);
+        statusBar()->addPermanentWidget(m_freeLabel);
+        statusBar()->setSizeGripEnabled(false);
 
         // Signals & keyboard shortcuts
         connect(m_backBtn, &QToolButton::clicked, this, [this] {
@@ -436,14 +456,18 @@ private:
         connect(m_emptyTrashBtn, &QPushButton::clicked, this, &FileManagerWindow::emptyTrash);
 
         connect(m_places, &QListWidget::itemClicked, this, [this](QListWidgetItem* it) {
-            if (it) navigateTo(it->data(RolePath).toString(), true);
+            if (it && !it->data(RolePath).toString().isEmpty()) navigateTo(it->data(RolePath).toString(), true);
         });
+        connect(m_tree, &QTreeWidget::itemSelectionChanged, this, [this] { updateStatus(); });
+        connect(m_grid, &QListWidget::itemSelectionChanged, this, [this] { updateStatus(); });
         connect(m_tree, &QTreeWidget::itemActivated, this, [this](QTreeWidgetItem*) { activateSelected(); });
         connect(m_grid, &QListWidget::itemActivated, this, [this](QListWidgetItem*) { activateSelected(); });
         connect(m_tree, &QTreeWidget::customContextMenuRequested, this, [this](const QPoint& pos) {
+            if (!m_tree->itemAt(pos)) m_tree->clearSelection();      // a click on the empty part is about the folder
             openContextMenu(m_tree->viewport()->mapToGlobal(pos));
         });
         connect(m_grid, &QListWidget::customContextMenuRequested, this, [this](const QPoint& pos) {
+            if (!m_grid->itemAt(pos)) m_grid->clearSelection();
             openContextMenu(m_grid->viewport()->mapToGlobal(pos));
         });
 
@@ -463,6 +487,14 @@ private:
 
     void populatePlaces() {
         m_places->clear();
+        auto heading = [&](const QString& label) {
+            auto* it = new QListWidgetItem(label, m_places);
+            it->setFlags(Qt::NoItemFlags);
+            QFont f = it->font();
+            f.setPointSizeF(f.pointSizeF() * 0.86);
+            it->setFont(f);
+            it->setSizeHint(QSize(px(160), px(26)));
+        };
         auto addPlace = [&](const QString& label, const QString& path, const QString& icon, const QString& pxIcon) {
             if (!isTrashUri(path) && path != "/" && !QFileInfo::exists(path)) return;
             auto* it = new QListWidgetItem(resolveIcon(icon, pxIcon), label, m_places);
@@ -470,6 +502,7 @@ private:
             it->setSizeHint(QSize(px(160), px(30)));
         };
         QString home = QDir::homePath();
+        heading("Places");
         addPlace("Home", home, "user-home", "folder");
         addPlace("Desktop", home + "/Desktop", "user-desktop", "monitor");
         addPlace("Documents", home + "/Documents", "folder-documents", "document");
@@ -478,15 +511,23 @@ private:
         addPlace("Pictures", home + "/Pictures", "folder-pictures", "palette");
         addPlace("Videos", home + "/Videos", "folder-videos", "video");
         addPlace("Trash", "trash:///", "user-trash", "trash");
-        addPlace("System (/)", "/", "drive-harddisk", "disk");
 
+        // Drives: the system's own, then what is plugged in or mounted by hand. Not the system's inner mounts: one line a
+        // device (a filesystem mounted in several places, such as subvolumes, shows once), nothing under the system's
+        // own directories, nothing that is not a block device.
+        heading("Devices");
+        addPlace("System", "/", "drive-harddisk", "disk");
+        QSet<QByteArray> seen;
+        for (const QStorageInfo& vol : QStorageInfo::mountedVolumes())
+            if (vol.rootPath() == "/") seen.insert(vol.device());
         for (const QStorageInfo& vol : QStorageInfo::mountedVolumes()) {
             if (!vol.isValid() || !vol.isReady()) continue;
             QString mp = vol.rootPath();
-            if (mp == "/" || mp == home || mp.startsWith("/boot") || mp.startsWith("/sys") || mp.startsWith("/proc") ||
-                mp.startsWith("/dev") || mp.startsWith("/run/user"))
-                continue;
-            QString label = vol.displayName().isEmpty() ? QFileInfo(mp).fileName() : vol.displayName();
+            if (!vol.device().startsWith("/dev/") || seen.contains(vol.device())) continue;
+            bool users = mp.startsWith("/run/media/") || mp.startsWith("/media/") || mp.startsWith("/mnt/") || mp == "/mnt" || mp.startsWith(home + "/");
+            if (!users) continue;
+            seen.insert(vol.device());
+            QString label = vol.displayName().isEmpty() || vol.displayName() == mp ? QFileInfo(mp).fileName() : vol.displayName();
             addPlace(label, mp, "drive-removable-media", "disk");
         }
     }
@@ -496,7 +537,9 @@ private:
         if (!activeIcons.isEmpty()) QIcon::setThemeName(activeIcons);
 
         resize(std::max(width(), px(980)), std::max(height(), px(640)));
-        m_places->setFixedWidth(px(196));
+        m_places->setMinimumWidth(px(150));
+        m_places->setMaximumWidth(px(320));
+        if (!m_sized) { m_splitter->setSizes({px(190), px(790)}); m_sized = true; }
         m_places->setIconSize(QSize(px(20), px(20)));
         m_tree->setIconSize(QSize(px(22), px(22)));
         m_grid->setIconSize(QSize(px(48), px(48)));
@@ -506,144 +549,60 @@ private:
             tb->setSpacing(px(6));
         }
 
-        int rad = std::min(t.radius, px(10));
-        QString hoverBg = apptheme::mix(t.bgAlt, t.accent, 0.16);
-        QString altRow = apptheme::mix(t.surface, t.bgAlt, 0.55);
+        // Quiet by design: flat surfaces, no frames around buttons, one soft tint for what is selected (never a full
+        // block of the accent), hairlines only where two areas meet.
+        int rad = std::min(t.radius, px(8));
+        QString view = t.bg, side = apptheme::mix(t.bg, t.bgAlt, 0.6);
+        QString hover = apptheme::mix(view, t.fg, 0.06), sel = apptheme::mix(view, t.accent, 0.24), field = apptheme::mix(t.bg, t.fg, 0.07);
+        QString hair = apptheme::mix(t.bg, t.fg, 0.10);
         QString fontFam = t.font.isEmpty() ? QString("Inter") : t.font.split(',').first().trimmed();
         int fn = std::max(10, t.fontNormal);
         int fs = std::max(9, t.fontSmall);
 
         QString qss = QString(R"(
-            QMainWindow, QWidget {
-                background-color: %1;
-                color: %2;
-                font-family: "%3", "Inter", "Noto Sans", sans-serif;
-                font-size: %4px;
-            }
-            #fmToolbar {
-                background-color: %5;
-                border-bottom: 1px solid %6;
-            }
-            QToolButton, QPushButton {
-                background-color: %7;
-                color: %2;
-                border: 1px solid %6;
-                border-radius: %8px;
-                padding: %9px %10px;
-                font-weight: 500;
-            }
-            QToolButton:hover, QPushButton:hover {
-                background-color: %11;
-                border-color: %12;
-            }
-            QToolButton:pressed, QPushButton:pressed, QPushButton:checked {
-                background-color: %12;
-                color: %13;
-            }
-            QLineEdit {
-                background-color: %1;
-                color: %2;
-                border: 1px solid %6;
-                border-radius: %8px;
-                padding: %9px %10px;
-                selection-background-color: %12;
-                selection-color: %13;
-            }
-            QLineEdit:focus {
-                border-color: %12;
-            }
-            #fmPlaces {
-                background-color: %5;
-                color: %2;
-                border: none;
-                border-right: 1px solid %6;
-                padding: %9px;
-                outline: none;
-            }
-            #fmPlaces::item {
-                border-radius: %8px;
-                padding: 4px 6px;
-            }
-            #fmPlaces::item:hover {
-                background-color: %11;
-            }
-            #fmPlaces::item:selected {
-                background-color: %12;
-                color: %13;
-            }
-            #fmTree, #fmGrid {
-                background-color: %14;
-                alternate-background-color: %15;
-                color: %2;
-                border: none;
-                outline: none;
-            }
-            #fmTree::item {
-                padding: %16px 4px;
-            }
-            #fmTree::item:hover, #fmGrid::item:hover {
-                background-color: %11;
-            }
-            #fmTree::item:selected, #fmGrid::item:selected {
-                background-color: %12;
-                color: %13;
-            }
-            QHeaderView::section {
-                background-color: %5;
-                color: %17;
-                border: none;
-                border-bottom: 1px solid %6;
-                border-right: 1px solid %6;
-                padding: %9px 8px;
-                font-size: %18px;
-                font-weight: 600;
-            }
-            QMenu {
-                background-color: %5;
-                color: %2;
-                border: 1px solid %19;
-                padding: 4px;
-            }
-            QMenu::item {
-                padding: 5px 22px 5px 12px;
-                border-radius: %8px;
-            }
-            QMenu::item:selected {
-                background-color: %12;
-                color: %13;
-            }
-            QMenu::separator {
-                height: 1px;
-                background: %6;
-                margin: 4px 6px;
-            }
-            #fmQueue {
-                background-color: %5;
-                border-top: 1px solid %6;
-            }
+            QMainWindow, QWidget { background-color: %1; color: %2; font-family: "%3", "Inter", "Noto Sans", sans-serif; font-size: %4px; }
+            #fmToolbar { background-color: %1; border-bottom: 1px solid %5; }
+            QToolButton, QPushButton { background-color: transparent; color: %2; border: none; border-radius: %6px; padding: %7px %8px; }
+            QToolButton:hover, QPushButton:hover { background-color: %9; }
+            QToolButton:pressed, QPushButton:pressed, QPushButton:checked { background-color: %10; }
+            QToolButton:disabled, QPushButton:disabled { color: %11; }
+            QLineEdit { background-color: %12; color: %2; border: 1px solid transparent; border-radius: %6px; padding: %7px %8px;
+                        selection-background-color: %13; selection-color: %14; }
+            QLineEdit:focus { border-color: %13; }
+            QSplitter::handle { background-color: %5; }
+            #fmPlaces { background-color: %15; border: none; outline: none; padding: %7px; }
+            #fmPlaces::item { border-radius: %6px; padding: 3px 6px; color: %2; }
+            #fmPlaces::item:hover { background-color: %9; }
+            #fmPlaces::item:selected { background-color: %10; color: %2; }
+            #fmPlaces::item:disabled { color: %11; background: transparent; }
+            #fmTree, #fmGrid { background-color: %1; color: %2; border: none; outline: none; }
+            #fmTree::item { padding: %7px 4px; border: none; }
+            #fmGrid::item { border-radius: %6px; padding: 4px; }
+            #fmTree::item:hover, #fmGrid::item:hover { background-color: %9; }
+            #fmTree::item:selected, #fmGrid::item:selected { background-color: %10; color: %2; }
+            QHeaderView { background-color: %1; }
+            QHeaderView::section { background-color: %1; color: %11; border: none; border-bottom: 1px solid %5; padding: %7px 8px; font-size: %16px; }
+            QMenu { background-color: %15; color: %2; border: 1px solid %5; border-radius: %6px; padding: 4px; }
+            QMenu::item { padding: 5px 24px 5px 12px; border-radius: %6px; }
+            QMenu::item:selected { background-color: %10; color: %2; }
+            QMenu::item:disabled { color: %11; }
+            QMenu::separator { height: 1px; background: %5; margin: 4px 8px; }
+            QScrollBar:vertical { background: transparent; width: %17px; margin: 0; }
+            QScrollBar::handle:vertical { background: %5; border-radius: %18px; min-height: 24px; margin: 2px; }
+            QScrollBar::handle:vertical:hover { background: %11; }
+            QScrollBar::add-line, QScrollBar::sub-line, QScrollBar::add-page, QScrollBar::sub-page { background: transparent; height: 0; width: 0; }
+            QScrollBar:horizontal { background: transparent; height: %17px; margin: 0; }
+            QScrollBar::handle:horizontal { background: %5; border-radius: %18px; min-width: 24px; margin: 2px; }
+            #fmQueue { background-color: %15; border-top: 1px solid %5; }
             #fmQueue QLabel { background: transparent; }
-            #fmQueueHead { font-weight: 600; }
-            QProgressBar {
-                background-color: %1;
-                border: 1px solid %6;
-                border-radius: %8px;
-                max-height: %9px;
-                text-align: center;
-                color: transparent;
-            }
-            QProgressBar::chunk {
-                background-color: %12;
-                border-radius: %8px;
-            }
-            QStatusBar {
-                background-color: %5;
-                color: %17;
-                border-top: 1px solid %6;
-                font-size: %18px;
-            }
-        )").arg(t.bg, t.fg, fontFam).arg(fn)
-           .arg(t.bgAlt, t.lineDim, t.bgRaised).arg(rad).arg(px(4)).arg(px(9))
-           .arg(hoverBg, t.accent, t.onAccent, t.surface, altRow).arg(px(4)).arg(t.fgDim).arg(fs).arg(t.line);
+            #fmQueueHead, #fmQueueDetail { color: %11; font-size: %16px; }
+            QProgressBar { background-color: %12; border: none; border-radius: %18px; max-height: %19px; }
+            QProgressBar::chunk { background-color: %13; border-radius: %18px; }
+            QStatusBar { background-color: %1; color: %11; border-top: 1px solid %5; font-size: %16px; }
+            QStatusBar::item { border: none; }
+            QStatusBar QLabel { color: %11; background: transparent; }
+        )").arg(view, t.fg, fontFam).arg(fn).arg(hair).arg(rad).arg(px(4)).arg(px(8)).arg(hover, sel, t.fgDim, field, t.accent, t.onAccent, side)
+           .arg(fs).arg(px(10)).arg(px(3)).arg(px(6));
         setStyleSheet(qss);
         populatePlaces();
     }
@@ -708,7 +667,7 @@ private:
             QString pxKind = isDir ? "folder" : isArchiveName(fi.fileName()) ? "archive" : "document";
             QIcon icon = resolveIcon(isDir ? "folder" : "", pxKind, &fi);
 
-            QString col2 = fi.lastModified().toString("yyyy-MM-dd HH:mm");
+            QString col2 = friendlyDate(fi.lastModified());
             QString col3 = isDir ? "Folder" : m_mimes.mimeTypeForFile(fi).comment();
             QString origPath, infoPath;
 
@@ -728,7 +687,11 @@ private:
             tit->setData(0, RoleSize, isDir ? qint64(-1) : fi.size());
             tit->setIcon(0, icon);
             tit->setText(0, fi.fileName());
-            tit->setText(1, isDir ? "—" : formatSize(fi.size()));
+            tit->setText(1, isDir ? folderCount(abs) : formatSize(fi.size()));
+            tit->setTextAlignment(1, Qt::AlignRight | Qt::AlignVCenter);
+            tit->setForeground(1, QColor(m_theme.fgDim));
+            tit->setForeground(2, QColor(m_theme.fgDim));
+            tit->setForeground(3, QColor(m_theme.fgDim));
             tit->setText(2, col2);
             tit->setText(3, col3);
             tit->setData(0, RolePath, abs);
@@ -765,8 +728,38 @@ private:
             m_grid->setCurrentItem(m_grid->item(0));
         }
 
-        m_statusLabel->setText(QString("%1 folders, %2 files  ·  Space: Quick Look  ·  Right-click: archives, RAVEN, LOCKET, NOX")
-                                   .arg(dirsCount).arg(filesCount));
+        m_counts = QString("%1 %2, %3 %4").arg(dirsCount).arg(dirsCount == 1 ? "folder" : "folders").arg(filesCount).arg(filesCount == 1 ? "file" : "files");
+        updateStatus();
+    }
+
+    static QString friendlyDate(const QDateTime& when) {
+        QDate day = when.date(), today = QDate::currentDate();
+        if (day == today) return "Today " + when.toString("HH:mm");
+        if (day == today.addDays(-1)) return "Yesterday " + when.toString("HH:mm");
+        return when.toString(day.year() == today.year() ? "d MMM HH:mm" : "d MMM yyyy");
+    }
+    static QString folderCount(const QString& path) {
+        QDir d(path);
+        if (!d.isReadable()) return QString();
+        int n = int(d.entryList(QDir::AllEntries | QDir::NoDotAndDotDot | QDir::System).size());
+        return n == 1 ? QString("1 item") : QString("%1 items").arg(n);
+    }
+    // the status line: what the folder holds, or what is selected; the free space at the right
+    void updateStatus() {
+        auto sel = selectedEntries();
+        QString text = m_counts;
+        if (sel.size() == 1) {
+            QFileInfo fi(sel.first().path);
+            text = fi.fileName() + (sel.first().isDir ? QString() : "  ·  " + formatSize(fi.size()));
+        } else if (sel.size() > 1) {
+            qint64 sum = 0;
+            bool folders = false;
+            for (const auto& e : sel) { if (e.isDir) folders = true; else sum += QFileInfo(e.path).size(); }
+            text = QString("%1 selected").arg(sel.size()) + (folders ? QString() : "  ·  " + formatSize(sum));
+        }
+        m_statusLabel->setText(text);
+        QStorageInfo vol(isTrashUri(m_currentPath) ? trashFilesDir() : m_currentPath);
+        m_freeLabel->setText(vol.isValid() ? formatSize(vol.bytesAvailable()) + " free" : QString());
     }
 
     void applyFilter() {
@@ -827,7 +820,7 @@ private:
     void triggerQuickLook() {
         auto paths = selectedPaths();
         if (paths.isEmpty()) return;
-        QProcess::startDetached("sh", {m_root + "/scripts/quicklook.sh", paths.first()});
+        runTool("quicklook.sh", {paths.first()});
     }
 
     void createFolder() {
@@ -866,7 +859,7 @@ private:
         mime->setUrls(urls);
         mime->setText(paths.join('\n'));
         QApplication::clipboard()->setMimeData(mime);
-        m_statusLabel->setText(QString("%1 %2 item(s) to clipboard").arg(cut ? "Cut" : "Copied").arg(paths.size()));
+        m_statusLabel->setText(QString("%1 %2 to paste").arg(paths.size()).arg(cut ? "cut" : "copied"));
     }
 
     // ------------------------------------------------------------------------------------------ the action queue
@@ -1069,115 +1062,182 @@ private:
         QProcess::startDetached("sh", {m_root + "/scripts/with-profile.sh", term}, dirPath);
     }
 
-    void openContextMenu(const QPoint& globalPos) {
-        auto sel = selectedEntries();
+    // ------------------------------------------------------------------------------------------ what a selection offers
+    // One table for the right-click menu, --list-actions and --action, so what the menu shows is what the tests see.
+    struct Act {
+        QString id, label, menu;        // menu: "" for the top level, else the submenu it sits in
+        bool sepBefore = false;
+        std::function<void()> run;
+    };
+
+    bool hasScript(const char* name) const { return QFileInfo::exists(m_root + "/scripts/" + name); }
+
+    // one of ReviSH's own scripts, not waited for in the window's thread; the folder is read again when it ends, since
+    // LOCKET writes its files beside the ones it was given
+    void runTool(const char* script, const QStringList& args, bool refreshAfter = false) {
+        auto* p = new QProcess(this);
+        m_tools++;
+        connect(p, &QProcess::finished, this, [this, p, refreshAfter](int code, QProcess::ExitStatus) {
+            m_tools--;
+            QString last = QString::fromUtf8(p->readAllStandardOutput()).trimmed().section('\n', -1);
+            if (code != 0 && last.isEmpty()) last = QString::fromUtf8(p->readAllStandardError()).trimmed().section('\n', -1);
+            if (!last.isEmpty()) m_statusLabel->setText(last);
+            if (refreshAfter) refresh(currentItemPath());
+            p->deleteLater();
+        });
+        connect(p, &QProcess::errorOccurred, this, [this, p](QProcess::ProcessError e) {
+            if (e != QProcess::FailedToStart) return;
+            m_tools--;
+            m_statusLabel->setText("Could not start " + p->arguments().value(0));
+            p->deleteLater();
+        });
+        p->start("sh", QStringList{m_root + "/scripts/" + script} + args);
+    }
+
+    // LOCKET's key and the people a file can be locked for: asked of LOCKET itself, remembered for half a minute
+    struct LocketState { bool known = false, hasKey = false; QList<QPair<QString, QString>> people; QElapsedTimer age; };
+    LocketState m_locket;
+    const LocketState& locket() {
+        if (m_locket.known && m_locket.age.elapsed() < 30000) return m_locket;
+        m_locket = LocketState();
+        auto ask = [this](const QStringList& args) {
+            QProcess p;
+            p.start("sh", QStringList{m_root + "/scripts/locket-files.sh"} + args);
+            return p.waitForFinished(3000) ? p.readAllStandardOutput() : QByteArray();
+        };
+        m_locket.hasKey = !QJsonDocument::fromJson(ask({"key"}).trimmed()).object().value("fp").toString().isEmpty();
+        for (const QByteArray& line : ask({"recipients"}).split('\n')) {
+            QJsonObject o = QJsonDocument::fromJson(line.trimmed()).object();
+            if (!o.value("fp").toString().isEmpty()) m_locket.people.append({o.value("fp").toString(), o.value("uid").toString()});
+        }
+        m_locket.known = true;
+        m_locket.age.start();
+        return m_locket;
+    }
+
+    QList<Act> actionsFor(const QList<SelectedEntry>& sel) {
+        QList<Act> out;
+        bool sep = false;
+        auto add = [&](const QString& id, const QString& label, std::function<void()> run, const QString& menu = QString()) {
+            out.append({id, label, menu, sep, std::move(run)});
+            sep = false;
+        };
         QStringList paths;
-        bool anyDir = false, allFiles = !sel.isEmpty();
+        bool anyDir = false, allArchives = !sel.isEmpty(), allLocked = !sel.isEmpty();
         for (const auto& e : sel) {
             paths.append(e.path);
-            if (e.isDir) { anyDir = true; allFiles = false; }
+            if (e.isDir) anyDir = true;
+            if (e.isDir || !isArchiveName(e.path)) allArchives = false;
+            if (e.isDir || !(e.path.endsWith(".gpg", Qt::CaseInsensitive) || e.path.endsWith(".pgp", Qt::CaseInsensitive))) allLocked = false;
         }
-        const bool inTrash = isTrashUri(m_currentPath);
+        const bool inTrash = isTrashUri(m_currentPath), one = sel.size() == 1, filesOnly = !sel.isEmpty() && !anyDir;
+        const bool archiveProgram = !QStandardPaths::findExecutable("ark").isEmpty();
 
-        QMenu menu(this);
         if (!sel.isEmpty() && !inTrash) {
-            QAction* openAct = menu.addAction("Open");
-            connect(openAct, &QAction::triggered, this, &FileManagerWindow::activateSelected);
-            if (sel.size() == 1 && sel.first().isDir) {
-                connect(menu.addAction("Open in New Window"), &QAction::triggered, this, [this, p = sel.first().path] {
-                    QProcess::startDetached(QCoreApplication::applicationFilePath(), {p});
-                });
-            }
-            connect(menu.addAction("Quick Look (Space)"), &QAction::triggered, this, &FileManagerWindow::triggerQuickLook);
-            menu.addSeparator();
+            add("open", "Open", [this] { activateSelected(); });
+            if (one && sel.first().isDir)
+                add("open-window", "Open in New Window", [p = paths.first()] { QProcess::startDetached(QCoreApplication::applicationFilePath(), {p}); });
+            if (one && hasScript("quicklook.sh")) add("quick-look", "Quick look\tSpace", [this] { triggerQuickLook(); });
 
             // archives: unpacking and packing are jobs in the queue; the archive program opens one to look inside
-            if (sel.size() == 1 && !sel.first().isDir && isArchiveName(sel.first().path)) {
-                if (!QStandardPaths::findExecutable("ark").isEmpty()) {
-                    connect(menu.addAction("Open in Ark"), &QAction::triggered, this, [p = sel.first().path] {
-                        QProcess::startDetached("ark", {p});
-                    });
+            sep = true;
+            if (one && allArchives && archiveProgram)
+                add("archive-open", "Open in Ark", [p = paths.first()] { QProcess::startDetached("ark", {p}); });
+            if (allArchives)
+                add("extract", one ? "Extract Here" : QString("Extract %1 Archives Here").arg(sel.size()),
+                    [this, paths] { for (const QString& p : paths) extractArchiveHere(p); });
+            add("compress", "Compress…", [this, paths] { compressSelection(paths); });
+            if (archiveProgram) add("compress-program", "Compress with Ark…", [this, paths] { compressInArchiveProgram(paths); });
+
+            // ReviSH's own: RAVEN sends, LOCKET locks and signs, NOX reads
+            sep = true;
+            if (filesOnly && hasScript("raven-send.sh")) add("raven-send", "Send with RAVEN…", [this, paths] { runTool("raven-send.sh", paths); });
+            if (filesOnly && hasScript("locket-files.sh")) {
+                auto lk = [this, paths](const QStringList& verb) { runTool("locket-files.sh", verb + QStringList{"--notify", "--"} + paths, true); };
+                const LocketState& state = locket();
+                if (state.hasKey) {
+                    add("locket-lock", "Lock", [lk] { lk({"lock"}); }, "LOCKET");
+                    for (const auto& person : state.people)
+                        add("locket-lock-for:" + person.first, "Lock for " + person.second, [lk, fp = person.first] { lk({"lock", "--for", fp}); }, "LOCKET");
+                } else {
+                    add("locket-key", "Make LOCKET's Key…", [this] { m_locket.known = false; runTool("locket-files.sh", {"key", "--make"}); }, "LOCKET");
                 }
-                connect(menu.addAction("Extract Here"), &QAction::triggered, this, [this, p = sel.first().path] {
-                    extractArchiveHere(p);
-                });
+                add("locket-lock-password", "Lock with a Password…", [lk] { lk({"lock", "--password"}); }, "LOCKET");
+                if (allLocked) add("locket-unlock", "Unlock", [lk] { lk({"unlock"}); }, "LOCKET");
+                if (state.hasKey) add("locket-sign", "Sign", [lk] { lk({"sign"}); }, "LOCKET");
+                add("locket-verify", "Check Signature", [lk] { lk({"verify"}); }, "LOCKET");
             }
-            connect(menu.addAction("Compress to Archive…"), &QAction::triggered, this, [this, paths] {
-                compressSelection(paths);
-            });
-            if (!QStandardPaths::findExecutable("ark").isEmpty())
-                connect(menu.addAction("Compress with Ark…"), &QAction::triggered, this, [this, paths] { compressInArchiveProgram(paths); });
-            menu.addSeparator();
-
-            // RAVEN, LOCKET & NOX direct shell integration (ROADMAP 40)
-            if (allFiles) {
-                connect(menu.addAction("Send with RAVEN…"), &QAction::triggered, this, [this, paths] {
-                    QStringList args = {m_root + "/scripts/raven-send.sh"};
-                    args.append(paths);
-                    QProcess::startDetached("sh", args);
-                });
+            if (hasScript("nox-send.sh")) {
+                add("nox-send", "Send to NOX", [this, paths] { runTool("nox-send.sh", paths); }, "NOX");
+                if (one) add("nox-summarise", "Summarise", [this, paths] { runTool("nox-send.sh", QStringList{"--summarise"} + paths); }, "NOX");
+                if (one && !anyDir) add("nox-rename", "Rename by Content", [this, paths] { runTool("nox-send.sh", QStringList{"--rename"} + paths); }, "NOX");
             }
 
-            if (allFiles) {
-                QMenu* locketMenu = menu.addMenu("LOCKET");
-                auto runLocket = [this](const QStringList& extra, const QStringList& files) {
-                    QStringList args = {m_root + "/scripts/locket-files.sh"};
-                    args.append(extra);
-                    args.append("--notify");
-                    args.append("--");
-                    args.append(files);
-                    QProcess::startDetached("sh", args);
-                };
-                connect(locketMenu->addAction("Lock with LOCKET"), &QAction::triggered, this, [=] { runLocket({"lock"}, paths); });
-                connect(locketMenu->addAction("Lock with a password…"), &QAction::triggered, this, [=] { runLocket({"lock", "--password"}, paths); });
-                connect(locketMenu->addAction("Sign"), &QAction::triggered, this, [=] { runLocket({"sign"}, paths); });
-                if (paths.size() == 1 && (paths.first().endsWith(".gpg", Qt::CaseInsensitive) || paths.first().endsWith(".pgp", Qt::CaseInsensitive)))
-                    connect(locketMenu->addAction("Unlock"), &QAction::triggered, this, [=] { runLocket({"unlock"}, paths); });
-                connect(locketMenu->addAction("Check signature"), &QAction::triggered, this, [=] { runLocket({"verify"}, paths); });
-            }
-
-            QMenu* noxMenu = menu.addMenu("NOX");
-            connect(noxMenu->addAction("Send to NOX"), &QAction::triggered, this, [this, paths] {
-                QStringList args = {m_root + "/scripts/nox-send.sh"};
-                args.append(paths);
-                QProcess::startDetached("sh", args);
-            });
-            if (paths.size() == 1) {
-                connect(noxMenu->addAction("Summarise with NOX"), &QAction::triggered, this, [this, paths] {
-                    QProcess::startDetached("sh", {m_root + "/scripts/nox-send.sh", "--summarise", paths.first()});
-                });
-                if (!anyDir) {
-                    connect(noxMenu->addAction("Rename by content (NOX)"), &QAction::triggered, this, [this, paths] {
-                        QProcess::startDetached("sh", {m_root + "/scripts/nox-send.sh", "--rename", paths.first()});
-                    });
-                }
-            }
-            menu.addSeparator();
-
-            connect(menu.addAction("Copy (Ctrl+C)"), &QAction::triggered, this, [this] { copySelected(false); });
-            connect(menu.addAction("Cut (Ctrl+X)"), &QAction::triggered, this, [this] { copySelected(true); });
-            if (sel.size() == 1)
-                connect(menu.addAction("Rename… (F2)"), &QAction::triggered, this, &FileManagerWindow::renameSelected);
-            connect(menu.addAction("Copy Path"), &QAction::triggered, this, [paths] {
-                QApplication::clipboard()->setText(paths.join('\n'));
-            });
-            connect(menu.addAction("Move to Trash (Del)"), &QAction::triggered, this, &FileManagerWindow::trashSelected);
+            sep = true;
+            add("copy", "Copy\tCtrl+C", [this] { copySelected(false); });
+            add("cut", "Cut\tCtrl+X", [this] { copySelected(true); });
+            if (one) add("rename", "Rename…\tF2", [this] { renameSelected(); });
+            add("copy-path", "Copy Path", [paths] { QApplication::clipboard()->setText(paths.join('\n')); });
+            add("trash", "Move to Trash\tDel", [this] { trashSelected(); });
         } else if (inTrash && !sel.isEmpty()) {
-            connect(menu.addAction("Restore to Original Folder"), &QAction::triggered, this, &FileManagerWindow::restoreFromTrashSelected);
-            connect(menu.addAction("Delete Permanently"), &QAction::triggered, this, &FileManagerWindow::deletePermanentlySelected);
+            add("restore", "Restore", [this] { restoreFromTrashSelected(); });
+            add("delete", "Delete Permanently…", [this] { deletePermanentlySelected(); });
         }
 
+        sep = !out.isEmpty();
         if (!inTrash) {
-            if (!menu.isEmpty()) menu.addSeparator();
-            connect(menu.addAction("Paste (Ctrl+V)"), &QAction::triggered, this, &FileManagerWindow::pasteClipboard);
-            connect(menu.addAction("New Folder… (Ctrl+Shift+N)"), &QAction::triggered, this, &FileManagerWindow::createFolder);
-            connect(menu.addAction("Open Terminal Here"), &QAction::triggered, this, [this] { openTerminalHere(m_currentPath); });
+            add("paste", "Paste\tCtrl+V", [this] { pasteClipboard(); });
+            add("new-folder", "New Folder…\tCtrl+Shift+N", [this] { createFolder(); });
+            add("terminal", "Open Terminal Here", [this] { openTerminalHere(m_currentPath); });
         } else {
-            if (!menu.isEmpty()) menu.addSeparator();
-            connect(menu.addAction("Empty Trash…"), &QAction::triggered, this, &FileManagerWindow::emptyTrash);
+            add("empty-trash", "Empty Trash…", [this] { emptyTrash(); });
+        }
+        return out;
+    }
+
+    void openContextMenu(const QPoint& globalPos) {
+        QMenu menu(this);
+        QMap<QString, QMenu*> subs;
+        for (const Act& a : actionsFor(selectedEntries())) {
+            if (a.sepBefore && !menu.isEmpty()) menu.addSeparator();
+            QMenu* into = &menu;
+            if (!a.menu.isEmpty()) {
+                if (!subs.contains(a.menu)) subs.insert(a.menu, menu.addMenu(a.menu));
+                into = subs[a.menu];
+            }
+            connect(into->addAction(a.label), &QAction::triggered, this, a.run);
         }
         menu.exec(globalPos);
     }
+
+public:
+    // --list-actions and --action: the files named become the selection, then the same table answers
+    void selectPaths(const QStringList& paths) {
+        if (paths.isEmpty()) { m_tree->clearSelection(); m_grid->clearSelection(); return; }
+        QFileInfo first(paths.first());
+        if (!isTrashUri(m_currentPath)) navigateTo(first.absolutePath(), true);
+        QSet<QString> want;
+        for (const QString& p : paths) want.insert(QFileInfo(p).absoluteFilePath());
+        m_tree->clearSelection();
+        for (int i = 0; i < m_tree->topLevelItemCount(); ++i) {
+            auto* it = m_tree->topLevelItem(i);
+            it->setSelected(want.contains(it->data(0, RolePath).toString()));
+        }
+    }
+    QJsonArray listActions() {
+        QJsonArray out;
+        for (const Act& a : actionsFor(selectedEntries()))
+            out.append(QJsonObject{{"id", a.id}, {"label", a.label.section('\t', 0, 0)}, {"menu", a.menu}});
+        return out;
+    }
+    bool runAction(const QString& id) {
+        for (const Act& a : actionsFor(selectedEntries()))
+            if (a.id == id) { a.run(); return true; }
+        return false;
+    }
+
+private:
+    int m_tools = 0;
 };
 
 } // namespace
@@ -1227,12 +1287,20 @@ int main(int argc, char** argv) {
     QString target;
     QString selectPath;
     bool dumpJson = false, moveHere = false;
+    QString shot, action;
+    bool listActions = false;
+    QStringList picked;
     QStringList takeIn;
     const QStringList args = app.arguments().mid(1);
     for (int i = 0; i < args.size(); ++i) {
         if (args[i] == "--select" && i + 1 < args.size()) selectPath = args[++i];
         else if (args[i] == "--open" && i + 1 < args.size()) target = args[++i];
         else if (args[i] == "--dump-json") dumpJson = true;
+        else if (args[i] == "--shot" && i + 1 < args.size()) shot = args[++i];
+        else if (args[i] == "--list-actions" || (args[i] == "--action" && i + 1 < args.size())) {
+            if (args[i] == "--action") action = args[++i]; else listActions = true;
+            while (i + 1 < args.size() && !args[i + 1].startsWith("--")) picked.append(args[++i]);
+        }
         else if ((args[i] == "--copy-here" || args[i] == "--move-here") && i + 1 < args.size()) {
             moveHere = args[i] == "--move-here";
             while (i + 1 < args.size() && !args[i + 1].startsWith("--")) takeIn.append(args[++i]);
@@ -1244,6 +1312,26 @@ int main(int argc, char** argv) {
 
     FileManagerWindow win(target, selectPath);
     if (!takeIn.isEmpty()) win.takeIn(takeIn, moveHere);
+    if (listActions || !action.isEmpty()) {                       // what the right click would offer, or one of them done
+        win.selectPaths(picked);
+        QJsonObject out;
+        if (listActions) out.insert("actions", win.listActions());
+        else {
+            out.insert("ran", win.runAction(action));
+            win.settle();
+            out.insert("state", win.dumpState());
+        }
+        QByteArray text = QJsonDocument(out).toJson(QJsonDocument::Compact);
+        fwrite(text.constData(), 1, size_t(text.size()), stdout);
+        fputc('\n', stdout);
+        return 0;
+    }
+    if (!shot.isEmpty()) {                                        // a picture of the window, for looking at it offscreen
+        win.show();
+        win.settle();
+        QCoreApplication::processEvents();
+        return win.grab().save(shot) ? 0 : 1;
+    }
     if (dumpJson) {
         win.settle();
         QByteArray out = QJsonDocument(win.dumpState()).toJson(QJsonDocument::Compact);
