@@ -8,7 +8,9 @@ import qs.config
 
 Singleton {
     id: root
-    readonly property bool wanted: Config.iconStyle === "mono"
+    // also when the icon theme itself is monochrome: the icons it lacks come from elsewhere in full colour, and tinted
+    // like the rest a plate (a square with the picture inside) would be a block of ink
+    readonly property bool wanted: Config.iconStyle === "mono" || Config.iconThemeMonochrome
     property var masks: ({})
     property string index: ""
 
@@ -19,8 +21,11 @@ Singleton {
         let name = ""
         if (s.indexOf("image://icon/") === 0)
             name = decodeURIComponent(s.slice(13).split("?")[0])
-        else if (s.indexOf("file://") === 0)
-            name = decodeURIComponent(s.split("?")[0].split("/").pop()).replace(/\.(png|svg|xpm)$/i, "")
+        else if (s.indexOf("file://") === 0) {
+            const path = decodeURIComponent(s.split("?")[0].slice(7))
+            if (masks[path]) return masks[path]                   // an entry that names its icon by a whole path
+            name = path.split("/").pop().replace(/\.(png|svg|xpm)$/i, "")
+        }
         else
             return ""
         return masks[name] || ""

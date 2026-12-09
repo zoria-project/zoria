@@ -1,4 +1,4 @@
-"""Load the real TASKS panel offscreen with isolated service fixtures."""
+"""Load the real TASKS list offscreen with isolated service fixtures."""
 import os
 from pathlib import Path
 import shutil
@@ -11,7 +11,7 @@ with tempfile.TemporaryDirectory(prefix="rev-tasks-") as tmp:
     for folder in ("config", "services", "components", "modules/panels", "runtime"):
         (root / folder).mkdir(parents=True)
     (root / "runtime").chmod(0o700)
-    shutil.copy(repo / "modules/panels/WindowPanel.qml", root / "modules/panels")
+    shutil.copy(repo / "modules/panels/WindowList.qml", root / "modules/panels")
     shutil.copy(repo / "components/taskSearch.js", root / "components")
     (root / "components/Txt.qml").write_text("import QtQuick\nText {}")
     (root / "components/AppIcon.qml").write_text("import QtQuick\nItem { property string source; property string fallbackText; property color ink }")
@@ -56,7 +56,7 @@ import Quickshell
 import qs.services
 import qs.modules.panels
 ShellRoot {
-    WindowPanel { id: panel }
+    WindowList { id: panel; width: 440; height: 300 }
     Timer { interval: 100; running: true; onTriggered: {
         const wins = []
         for (let i = 0; i < 12; i++) wins.push({id: {title: i === 1 ? "Firefox" : i > 9 ? "Notes" : "Files " + i, ws: i % 3 + 1}, cls: i === 4 ? "org.example.Editor" : "app"})
@@ -79,13 +79,13 @@ ShellRoot {
         Windows.windows = wins
         panel.cancelInput(); panel.selectedIndex = 0; panel.keep()
         panel.pushDigit(1)
-        panel.visible = false
+        panel.shown = false
         check.restart()
     } }
     Timer { id: check; interval: 650; onTriggered: {
         if (Windows.activations !== 0) console.log("FAIL delayed activation after close")
         else {
-            panel.visible = true
+            panel.shown = true
             panel.pushDigit(1)
             panel.moveSelection(1)
             finalCheck.restart()

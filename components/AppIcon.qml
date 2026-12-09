@@ -36,7 +36,7 @@ Item {
     property color ink: Theme.fg
     readonly property bool tint: !artwork && (mono || Config.iconThemeMonochrome || source.indexOf("-symbolic") >= 0)
     // a plate icon (a square or disc with the picture inside) in a mono style: its prepared mask, not its silhouette
-    readonly property string monoMask: tint && mono ? MonoIcons.mask(source) : ""
+    readonly property string monoMask: tint && source.indexOf("-symbolic") < 0 ? MonoIcons.mask(source) : ""
     readonly property int iconRevision: Config.iconRevision + Icons.generation
     property bool refreshHidden: false
     readonly property string effectiveSource: forceTile || refreshHidden ? "" : (monoMask || source)

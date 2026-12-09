@@ -1,4 +1,4 @@
-// WindowPanel.qml — TASKS: the keyboard-driven window list (ROADMAP 63). Every window of every workspace, the one you
+// WindowList.qml — TASKS: the keyboard-driven window list (ROADMAP 63); WindowPanel.qml is the small window it sits in. Every window of every workspace, the one you
 // came from first (most recently used), the one you are in left out. A row says which window it is: its title, its
 // application, the workspace it is on (Hyprland's and Wayfire's IPC know; elsewhere what the shell has seen) and
 // whether it is minimised; two windows with the same title are told apart by a number.
@@ -14,11 +14,13 @@ import qs.services
 import qs.components
 import "../../components/taskSearch.js" as TaskSearch
 
-FloatingPanel {
+Item {
     id: root
-    key: "windows"
-    modern: true
-    defaultWidth: 600
+    property bool shown: false                 // set by the window around it
+    onShownChanged: { if (shown) openPanel(); else cancelInput() }
+    Component.onCompleted: if (shown) Qt.callLater(openPanel)      // built on the first open: that change has passed already
+    implicitHeight: list.implicitHeight
+    readonly property int rowHeight: 32
 
     property int selectedIndex: 0
     property string typeBuffer: ""
@@ -40,7 +42,7 @@ FloatingPanel {
         if (at < 0) keep()
         Qt.callLater(ensureSelectionVisible)
     }
-    Binding { target: Windows; property: "wantPlaces"; value: root.visible }
+    Binding { target: Windows; property: "wantPlaces"; value: root.shown }
 
     function titleOf(w) { return String(Compositor.nativeSession ? (w.id.title || "") : (Windows.titles[w.id] || "")) }
     function appOf(w) { const c = String(w.cls || ""); return c.indexOf(".") >= 0 ? c.split(".").pop() : c }
@@ -58,7 +60,6 @@ FloatingPanel {
 
     function cancelInput() { digitTimer.stop(); typeTimer.stop(); typeBuffer = ""; digitBuffer = "" }
     function openPanel() { cancelInput(); Windows.tasksFrom = Windows.whereYouAre(); selectedIndex = 0; keep(); scroll.contentY = 0; scope.forceActiveFocus() }
-    onVisibleChanged: { if (visible) openPanel(); else cancelInput() }
     onSelectedIndexChanged: Qt.callLater(ensureSelectionVisible)
     function ensureSelectionVisible() {
         const row = windowRows.itemAt(selectedIndex)
@@ -78,9 +79,13 @@ FloatingPanel {
         cancelInput()
         const list = sortedWindows
         if (selectedIndex < 0 || selectedIndex >= list.length) return
-        Windows.activate(list[selectedIndex].id)
+        // The list lets go of the keyboard first: Hyprland gives a window no focus while a layer holds the keyboard
+        // exclusively, so the window is asked for a moment after the list has closed.
+        go.target = list[selectedIndex].id
         Panels.setOpen("windows", false)
+        go.restart()
     }
+    Timer { id: go; property var target: null; interval: 90; onTriggered: { if (target) Windows.activate(target); target = null } }
     Timer { id: digitTimer; interval: 450; onTriggered: root.commitDigit() }
     function pushDigit(d) {
         typeTimer.stop(); typeBuffer = ""
@@ -91,7 +96,7 @@ FloatingPanel {
     }
     function commitDigit() {
         digitTimer.stop()
-        if (!root.visible) { digitBuffer = ""; return }
+        if (!root.shown) { digitBuffer = ""; return }
         const idx = Number(digitBuffer) - 1
         digitBuffer = ""
         if (idx >= 0 && idx < sortedWindows.length) { selectedIndex = idx; keep(); root.activateSelected() }
@@ -128,7 +133,7 @@ FloatingPanel {
             Column {
                 id: list
                 width: parent.width
-                spacing: 6
+                spacing: 2
                 Repeater {
                     id: windowRows
                     model: root.sortedWindows
@@ -138,7 +143,7 @@ FloatingPanel {
                         required property int index
                         readonly property bool isSelected: index === root.selectedIndex
                         width: list.width
-                        height: 40
+                        height: root.rowHeight
                         radius: Theme.radius
                         color: isSelected ? Theme.accent : (mouse.containsMouse ? Theme.bgRaised : "transparent")
                         readonly property color ink: isSelected ? Theme.onAccent : Theme.fg
@@ -155,11 +160,11 @@ FloatingPanel {
                                 horizontalAlignment: Text.AlignRight
                                 text: row.index + 1
                                 color: row.dim
-                                font.pixelSize: Theme.fontLarge
+                                font.pixelSize: Theme.fontNormal
                             }
                             AppIcon {
-                                Layout.preferredWidth: 22
-                                Layout.preferredHeight: 22
+                                Layout.preferredWidth: 18
+                                Layout.preferredHeight: 18
                                 source: Icons.resolve("", row.modelData.cls)
                                 fallbackText: root.appOf(row.modelData)
                                 ink: row.ink
@@ -170,7 +175,7 @@ FloatingPanel {
                                 text: root.names[row.index] || ""
                                 color: row.ink
                                 opacity: row.away ? 0.7 : 1
-                                font.pixelSize: Theme.fontLarge
+                                font.pixelSize: Theme.fontNormal
                             }
                             Txt {
                                 visible: text !== "" && text.toLowerCase() !== String(root.names[row.index] || "").toLowerCase()
