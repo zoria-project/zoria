@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
-Name=ReviSH Music
+Name=SHELLAC
 GenericName=Music Player
-Comment=ReviSH's music player: your library by genre, artist and album, playlists, a queue, and an equaliser with profiles
+Comment=Songs, History, Equaliser, Library, Lists, Albums, Cues. ReviSH's music player: your library by genre, artist and album, playlists, a queue, and an equaliser with profiles
 Exec=sh @ROOT@/scripts/app.sh music %F
 Icon=revish-music
 Terminal=false

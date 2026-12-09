@@ -1,4 +1,5 @@
-// music.cpp — ReviSH's music player (its name is still to be chosen: the program is revish-music until then). The
+// music.cpp — SHELLAC (Songs, History, Equaliser, Library, Lists, Albums, Cues; the user's name, 2026-12-09), ReviSH's
+// music player. The program and its app id stay revish-music. The
 // music half of what GLOAM was, as a program of its own: a library by genre, artist and album read from the tags,
 // playlists and automatic playlists, ratings and play counts, a queue, and a ten-band equaliser with profiles
 // (music_core.hpp), played by libmpv and reachable from the desktop's media keys (music_play.hpp), in a window with a

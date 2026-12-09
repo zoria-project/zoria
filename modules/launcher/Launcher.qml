@@ -266,7 +266,7 @@ PanelWindow {
         { name: "notes",        desc: "SCRIBE — markdown scratchpad",            js: () => Panels.setOpen("notes", true) },
         { name: "media",        desc: "TAPEDECK — media center",                  js: () => Panels.setOpen("media", true) },
         { name: "web",          arg: "url or search", optional: true, desc: "DRAGNET — browser; opens the page or a search", js: a => Panels.run("web", a ? ["--open", a] : ["--show"]) },
-        { name: "music",        arg: "file", optional: true, desc: "the music player: your library, playlists and equaliser; plays the argument", js: a => Quickshell.execDetached(["sh", Quickshell.shellPath("scripts/app.sh"), "music"].concat(a ? [a] : [])) },
+        { name: "music",        arg: "file", optional: true, desc: "SHELLAC — the music player: your library, playlists and equaliser; plays the argument", js: a => Quickshell.execDetached(["sh", Quickshell.shellPath("scripts/app.sh"), "music"].concat(a ? [a] : [])) },
         { name: "netmon",       desc: "SONAR — live network monitor",             js: () => Panels.setOpen("net", true) },
         { name: "dl",           arg: "url", optional: true, desc: "SIPHON — downloads; a link adds it to the queue", js: a => { if (a) Downloads.add(a, "auto"); Panels.setOpen("dl", true) } },
         { name: "sched",        desc: "ALMANAC — systemd timers and cron",        js: () => Panels.setOpen("sched", true) },

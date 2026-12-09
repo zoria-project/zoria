@@ -256,7 +256,7 @@ public:
         return m;
     }
     QVariantMap root() const {
-        return {{"CanQuit", true}, {"CanRaise", true}, {"HasTrackList", false}, {"Identity", "ReviSH music"}, {"DesktopEntry", "revish-music"},
+        return {{"CanQuit", true}, {"CanRaise", true}, {"HasTrackList", false}, {"Identity", "SHELLAC"}, {"DesktopEntry", "revish-music"},
                 {"SupportedUriSchemes", QStringList{"file"}}, {"SupportedMimeTypes", QStringList{"audio/mpeg", "audio/flac", "audio/ogg"}}};
     }
     QVariantMap player() const {

@@ -556,7 +556,7 @@ static void installUser(const std::string& preset, const std::vector<std::string
     row("private profile", profile::prepare("hyprland"));
     if (rootWritable()) {                                   // a package brings these in /usr/share
         appentries::install(g_root);
-        row("DRAGNET, INDEX, the music player", "in the application menu (Settings → Default apps makes them the defaults, if you like); Send to NOX in Nemo");
+        row("DRAGNET, INDEX, SHELLAC", "in the application menu (Settings → Default apps makes them the defaults, if you like); Send to NOX in Nemo");
     }
     std::string seeded = seedSettings(preset.empty() ? "standard" : preset, chosen);
     row("shell settings", !seeded.empty() ? "started on " + presets::publicName(preset.empty() ? "standard" : preset) : "kept (already there)");
@@ -748,7 +748,7 @@ static void uninstall() {
     apps::firefoxRemove();                                  // what the former Firefox theming left, and its Plasma start guard
     if (had) row("Firefox colours", "removed (restart Firefox)");
     apps::removeGuard(home);
-    if (!appentries::remove().empty()) row("menu entries removed", "DRAGNET, INDEX, the music player");
+    if (!appentries::remove().empty()) row("menu entries removed", "DRAGNET, INDEX, SHELLAC");
     std::vector<std::string> names = FORMER_CURSORS;
     for (auto& n : bundledCursors()) names.push_back(n);
     int gone = removeCursors(names);

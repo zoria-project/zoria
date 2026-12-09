@@ -147,7 +147,7 @@ public:
 
     explicit Window(Engine* engine) : e(engine), levels(new Levels(engine)) {
         cfg = readObject(cfgFile);
-        setWindowTitle("ReviSH music");
+        setWindowTitle("SHELLAC");
         resize(1040, 680);
         build();
         menus();
@@ -385,7 +385,7 @@ public:
             QMessageBox::information(this, "Keys", "Ctrl+Space  play or pause\nAlt+Right / Alt+Left  next / previous\nCtrl+E  add to the queue\nCtrl+Shift+E  play next\n"
                                                     "Ctrl+F  find\nCtrl+B  the panes\nCtrl+G  the equaliser\nCtrl+J  go to the playing song\nF5  read the library again");
         });
-        add(m, "About", {}, [this] { QMessageBox::about(this, "ReviSH music", "ReviSH's music player.\nYour library, your playlists and your equaliser are files of your own; nothing is sent anywhere."); });
+        add(m, "About", {}, [this] { QMessageBox::about(this, "SHELLAC", "SHELLAC: Songs, History, Equaliser, Library, Lists, Albums, Cues.\nReviSH's music player.\nYour library, your playlists and your equaliser are files of your own; nothing is sent anywhere."); });
     }
 
     // ---------------------------------------------------------------- the look
@@ -715,7 +715,7 @@ QStatusBar { background: %3; color: %4; }
         repeatBtn->setText(e->repeat == 2 ? QString(QChar(0x21BB)) + "1" : QString(QChar(0x21BB)));
         repeatBtn->setStyleSheet(e->repeat ? QString("color: %1;").arg(T.accent) : QString());
         if (vol->value() != int(e->volume)) { vol->blockSignals(true); vol->setValue(int(std::min(100.0, e->volume))); vol->blockSignals(false); }
-        setWindowTitle(t ? t->title + " — " + t->trackartist : "ReviSH music");
+        setWindowTitle(t ? t->title + " — " + t->trackartist : "SHELLAC");
         QString path = e->currentPath();
         if (path != coverFor) {
             coverFor = path;

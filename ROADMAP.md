@@ -57,7 +57,7 @@ Design decisions and open questions referred to as D14, Q6 and so on are in `PRE
   and GLOAM's entry, settings page, launcher commands and window rules are gone from here. An install takes away
   the menu entries an earlier one wrote for them. GRINDER's engine runs alone (`bin/grinder`); its panel was the
   shell's and does not, so it has no window until it gets one of its own. Items 58 and 60 are those projects' plans.
-- **A music player of ReviSH's own** takes GLOAM's music: Rhythmbox's range (a library by genre, artist and album,
+- **SHELLAC, a music player of ReviSH's own**, takes GLOAM's music: Rhythmbox's range (a library by genre, artist and album,
   playlists and automatic ones, a queue, ratings and play counts, radio and podcasts), a normal application menu,
   the shell's look, and an equaliser with profiles. Its core is in (`tools/apps/music_core.hpp`, `bin/revish-music`,
   `tests/test_music_core.py`: library, ratings, playlists, automatic playlists, ten bands with nine profiles and the
@@ -72,8 +72,8 @@ Design decisions and open questions referred to as D14, Q6 and so on are in `PRE
   kind of sound file, so Settings → Default apps can choose it. `tests/test_music_core.py` (15: a moment of real
   playing into no sound card, the window drawn offscreen, MPRIS on a bus of the test's own). Not yet: internet
   radio, podcasts, tag editing, gapless playback and crossfade, ReplayGain, a full-window "now playing" view,
-  remembering the queue between runs; and it has never played through a real sound card. Its name is still to be
-  chosen (the program is `revish-music`, its window says "ReviSH Music").
+  remembering the queue between runs; and it has never played through a real sound card. Its name is **SHELLAC**
+  (Songs, History, Equaliser, Library, Lists, Albums, Cues; the user's pick); the program stays `revish-music`.
 - **Monochrome icons, as looked up** (2026-12-09): the desktop the user pointed at converts nothing. It ships
   hand-redrawn icons as colour templates filled with the theme's colours (about 180 an icon set) and recolours only
   symbolic icons through their alpha; every other application keeps its own icon. A converter of arbitrary colour

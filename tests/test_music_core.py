@@ -232,7 +232,7 @@ exit 0
         self.assertIn("Paused", out.get("status2", ""))
         self.assertIn("'xesam:title': <'Two'>", out.get("meta2", ""))                # Next went to the second song
         self.assertIn("Playing", out.get("status3", ""))
-        self.assertIn("ReviSH music", out.get("identity", ""))
+        self.assertIn("SHELLAC", out.get("identity", ""))
         self.assertNotIn("still running", r.stdout)                                # Quit ends it
 
 
