@@ -465,8 +465,26 @@ public:
         m_tabBar->setCurrentIndex(std::clamp(m_prefs.value("tab").toInt(), 0, int(open.size()) - 1));
     }
     void closeForTest() { close(); }
-    QJsonObject askShapeForTest(const QString& name) const {
-        return QJsonObject{{"stem", nameStem(name)}, {"width", std::max(askWidth(name), px(460))}};
+    // the rename question for this name, built as it is shown: the least size it insists on, and a picture of it
+    QJsonObject askShapeForTest(const QString& name, const QString& picture) {
+        QDialog dlg(this);
+        QLineEdit* edit = buildAsk(dlg, "Rename", "New name:", name, true);
+        if (!picture.isEmpty()) { dlg.show(); QCoreApplication::processEvents(); dlg.grab().save(picture); dlg.hide(); }
+        return QJsonObject{{"stem", nameStem(name)}, {"width", std::max(askWidth(name), px(460))},
+                           {"leastWidth", dlg.minimumWidth()}, {"leastHeight", dlg.minimumHeight()}, {"fieldHeight", edit->minimumHeight()},
+                           {"selected", edit->selectedText()}};
+    }
+    // as if the pointer were on this file's row and Space were pressed
+    void lookAtForTest(const QString& path) {
+        show();
+        QCoreApplication::processEvents();
+        QAbstractItemView* view = m_gridMode ? static_cast<QAbstractItemView*>(m_grid) : static_cast<QAbstractItemView*>(m_tree);
+        QRect row;
+        if (m_gridMode) { for (int i = 0; i < m_grid->count(); ++i) if (m_grid->item(i)->data(RolePath).toString() == path) row = m_grid->visualItemRect(m_grid->item(i)); }
+        else { for (int i = 0; i < m_tree->topLevelItemCount(); ++i) if (m_tree->topLevelItem(i)->data(0, RolePath).toString() == path) row = m_tree->visualItemRect(m_tree->topLevelItem(i)); }
+        QCursor::setPos(view->viewport()->mapToGlobal(row.isValid() ? row.center() : QPoint(view->viewport()->width() - 4, view->viewport()->height() - 4)));
+        QKeyEvent press(QEvent::KeyPress, Qt::Key_Space, Qt::NoModifier, " ");
+        QApplication::sendEvent(view, &press);
     }
     void setHold(bool on) { m_hold = on; m_holdBtn->blockSignals(true); m_holdBtn->setChecked(on); m_holdBtn->blockSignals(false); }
     void placeBeforeForTest(const QString& path, const QString& before) { placeBefore(path, before); }
@@ -528,6 +546,10 @@ protected:
             if (!p.tree) continue;
             if (watched == p.stack && event->type() == QEvent::Resize) p.empty->setGeometry(p.stack->rect());
             bool port = watched == p.tree->viewport() || watched == p.grid->viewport();
+            if (port && event->type() == QEvent::Enter && isActiveWindow() && !qobject_cast<QLineEdit*>(QApplication::focusWidget())) {
+                activate(int(&p - m_panes));                        // Space then looks at what the pointer is on
+                if (m_gridMode) m_grid->setFocus(Qt::OtherFocusReason); else m_tree->setFocus(Qt::OtherFocusReason);
+            }
             if (port && event->type() == QEvent::MouseButtonPress) {
                 auto* me = static_cast<QMouseEvent*>(event);
                 int which = int(&p - m_panes);
@@ -550,7 +572,7 @@ protected:
         if ((watched == m_tree || watched == m_grid) && event->type() == QEvent::KeyPress) {
             auto* ke = static_cast<QKeyEvent*>(event);
             if (ke->key() == Qt::Key_Space && ke->modifiers() == Qt::NoModifier) {
-                triggerQuickLook();
+                triggerQuickLook(hoveredPath());                    // what the pointer is on, selected or not; Space never selects
                 return true;
             }
             if ((ke->key() == Qt::Key_Return || ke->key() == Qt::Key_Enter) && ke->modifiers() == Qt::NoModifier) {
@@ -1656,6 +1678,12 @@ private:
     QString askText(const QString& title, const QString& label, const QString& suggestion, bool* ok, bool nameOnly = false) {
         if (m_unattended) { *ok = qEnvironmentVariableIsSet("REVISH_FILES_ANSWER"); return qEnvironmentVariable("REVISH_FILES_ANSWER"); }
         QDialog dlg(this);
+        QLineEdit* edit = buildAsk(dlg, title, label, suggestion, nameOnly);
+        *ok = dlg.exec() == QDialog::Accepted;
+        return edit->text();
+    }
+    // the question's window, made ready to show: the text, the field, OK and Cancel, its size held
+    QLineEdit* buildAsk(QDialog& dlg, const QString& title, const QString& label, const QString& suggestion, bool nameOnly) const {
         dlg.setWindowTitle(title);
         auto* lay = new QVBoxLayout(&dlg);
         lay->setContentsMargins(px(16), px(14), px(16), px(12));
@@ -1664,7 +1692,9 @@ private:
         text->setWordWrap(true);
         auto* edit = new QLineEdit(suggestion, &dlg);
         edit->setMinimumWidth(std::max(askWidth(suggestion), px(460)));
+        edit->setMinimumHeight(px(34));
         auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dlg);
+        for (QAbstractButton* b : buttons->buttons()) b->setMinimumHeight(px(32));
         lay->addWidget(text);
         lay->addWidget(edit);
         lay->addWidget(buttons);
@@ -1673,8 +1703,18 @@ private:
         auto stem = nameStem(suggestion);
         if (nameOnly && stem > 0) edit->setSelection(0, stem); else edit->selectAll();
         edit->setFocus();
-        *ok = dlg.exec() == QDialog::Accepted;
-        return edit->text();
+        holdSize(dlg, px(500), px(150));
+        return edit;
+    }
+    // A dialog's size, settled before it shows and given to the window manager as its least: some of them hand a new
+    // window less room than it asked for, and a dialog squeezed under its content is unusable (a field a few pixels
+    // high, buttons cut off).
+    static void holdSize(QDialog& dlg, int leastWidth, int leastHeight) {
+        dlg.ensurePolished();
+        if (dlg.layout()) dlg.layout()->activate();
+        QSize want = dlg.sizeHint().expandedTo(QSize(leastWidth, leastHeight));
+        dlg.setMinimumSize(want);
+        dlg.resize(want);
     }
     // how wide the field must be to show the whole suggestion, up to most of the screen
     int askWidth(const QString& suggestion) const {
@@ -2103,6 +2143,7 @@ private:
         });
         connect(usual, &QPushButton::clicked, &dlg, [&] { chosen.clear(); decided = true; dlg.accept(); });
         connect(buttons, &QDialogButtonBox::rejected, &dlg, &QDialog::reject);
+        holdSize(dlg, px(500), px(420));
         dlg.exec();
         if (decided) applyFolderIcon(dir, chosen);
     }
@@ -2219,6 +2260,8 @@ private:
             });
             timer->start(100);
         }
+        perms->setMinimumHeight(px(32));
+        holdSize(dlg, px(480), px(320));
         dlg.exec();
     }
 
@@ -2772,10 +2815,23 @@ private:
         QProcess::startDetached("xdg-open", {first.path});
     }
 
-    void triggerQuickLook() {
+    // the row the pointer is on in the active pane's view, or nothing
+    QString hoveredPath() const {
+        if (m_gridMode) {
+            QPoint at = m_grid->viewport()->mapFromGlobal(QCursor::pos());
+            auto* it = m_grid->viewport()->rect().contains(at) ? m_grid->itemAt(at) : nullptr;
+            return it ? it->data(RolePath).toString() : QString();
+        }
+        QPoint at = m_tree->viewport()->mapFromGlobal(QCursor::pos());
+        auto* it = m_tree->viewport()->rect().contains(at) ? m_tree->itemAt(at) : nullptr;
+        return it ? it->data(0, RolePath).toString() : QString();
+    }
+    // the quick look of one file: the one pointed at when there is one, else the one selected; nothing is selected by it
+    void triggerQuickLook(const QString& pointedAt = QString()) {
         auto paths = selectedPaths();
-        if (paths.isEmpty() || !QFileInfo::exists(paths.first())) return;
-        runTool("quicklook.sh", {paths.first()});
+        QString path = !pointedAt.isEmpty() ? pointedAt : paths.value(0);
+        if (path.isEmpty() || !QFileInfo::exists(path)) return;
+        runTool("quicklook.sh", {path});
     }
 
     void createFolder() {
@@ -3130,6 +3186,7 @@ private:
         box.setCheckBox(rest);
         box.setDefaultButton(skip);
         box.setEscapeButton(skip);
+        holdSize(box, px(520), px(180));
         box.exec();
         if (box.clickedButton() == stop) m_queue.cancel(j.id);
         else m_queue.resolve(j.id, box.clickedButton() == both ? fq::Policy::KeepBoth : box.clickedButton() == replace ? fq::Policy::Replace : fq::Policy::Skip,
@@ -3530,7 +3587,8 @@ int main(int argc, char** argv) {
     bool drop = false, icons = false, completing = false, hold = false, placing = false;
     QString placePath, placeBefore, search, chmodLetters, chmodPath, mount, unmount;
     bool eject = false, split = false, right = false, closing = false;
-    QString splitOther, askShape;
+    QString splitOther, askShape, lookAt;
+    bool looking = false;
     QStringList copied, thenActions;
     QString view, complete, properties, iconName, iconDir;
     bool listActions = false;
@@ -3550,6 +3608,7 @@ int main(int argc, char** argv) {
         else if (args[i] == "--move") moveHere = true;
         else if (args[i] == "--icons") icons = true;
         else if (args[i] == "--hold") hold = true;
+        else if (args[i] == "--look-at" && i + 1 < args.size()) { lookAt = args[++i]; looking = true; }
         else if (args[i] == "--ask-shape" && i + 1 < args.size()) askShape = args[++i];
         else if (args[i] == "--close") closing = true;
         else if (args[i] == "--split") { split = true; if (i + 1 < args.size() && !args[i + 1].startsWith("--")) splitOther = args[++i]; }
@@ -3590,12 +3649,13 @@ int main(int argc, char** argv) {
     win.restoreSplit();
     if (split) win.splitForTest(splitOther, right);
     if (!askShape.isNull()) {                                     // how the question for this name would open: tests
-        QByteArray text = QJsonDocument(win.askShapeForTest(askShape)).toJson(QJsonDocument::Compact);
+        QByteArray text = QJsonDocument(win.askShapeForTest(askShape, shot)).toJson(QJsonDocument::Compact);
         fwrite(text.constData(), 1, size_t(text.size()), stdout);
         fputc('\n', stdout);
         return 0;
     }
     if (hold) win.setHold(true);
+    if (looking) win.lookAtForTest(lookAt);
     if (!chmodPath.isEmpty()) return win.chmodForTest(chmodPath, chmodLetters) ? 0 : 1;
     if (!search.isEmpty()) win.searchForTest(search);
     if (!mount.isEmpty()) win.mountForTest(mount);

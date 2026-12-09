@@ -962,6 +962,10 @@ class Questions(Base):
         self.assertEqual(shape("Makefile")["stem"], 0)             # no ending: all of it selected
         self.assertEqual(shape(".bashrc")["stem"], 0)
         self.assertGreaterEqual(shape("a.txt")["width"], 460)      # never the narrow stock window
+        least = shape("a.txt")
+        self.assertGreaterEqual(least["leastWidth"], 500)          # and the window manager may not make it smaller than this:
+        self.assertGreaterEqual(least["leastHeight"], 150)         # squeezed, its field was a few pixels high and its buttons cut off
+        self.assertGreaterEqual(least["fieldHeight"], 34)
         long_name = "a very long file name that would never have fitted in the small window " * 2 + ".pdf"
         wide = shape(long_name)["width"]
         self.assertGreater(wide, shape("a.txt")["width"])          # wider for a longer name …

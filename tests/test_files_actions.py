@@ -141,6 +141,18 @@ class Actions(Base):
         _, calls = self.do("quick-look", "b c.md")
         self.assertEqual(calls[-1], f"quicklook [{self.here}/b c.md]")
 
+    def test_space_looks_at_the_file_the_pointer_is_on_and_selects_nothing(self):
+        # the first row (-dash.txt) is the selected one; the pointer is on another
+        for view in ("list", "icons"):
+            self.calls.unlink(missing_ok=True)
+            state = self.run_files(self.here, "--view", view, "--look-at", self.here / "b c.md", "--dump-json")
+            self.assertEqual(self.calls.read_text().splitlines(), [f"quicklook [{self.here}/b c.md]"], view)
+            self.assertNotIn(str(self.here / "b c.md"), state["selected"])        # looked at, not selected
+        self.calls.unlink()
+        state = self.run_files(self.here, "--look-at", "", "--dump-json")         # the pointer on no row: the selected file
+        self.assertEqual(len(self.calls.read_text().splitlines()), 1)
+        self.assertIn("quicklook [", self.calls.read_text())
+
     def test_locket_verbs_and_the_folder_shows_what_locket_made(self):
         state, calls = self.do("locket-lock", "a.txt", "b c.md")
         self.assertEqual(calls[-1], f"locket-files [lock] [--notify] [--] [{self.here}/a.txt] [{self.here}/b c.md]")
