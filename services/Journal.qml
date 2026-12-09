@@ -128,6 +128,59 @@ Singleton {
         record = { date: k, apps: [], music: [], notes: [] }
     }
 
+    // ------------------------------------------------------------------ forgetting (the user: "easy to delete")
+    // what: "play:N" (one line of what played), "music", "apps", or "all" (the whole record of that day: the file goes
+    // to the Trash; your own words for the day, the markdown entry, are never touched). Only the recorder changes a
+    // record; STRATA's own window asks the shell (ipc: strata forget DAY WHAT).
+    function pruned(d, what) {
+        const r = { date: d.date, apps: (d.apps || []).slice(), music: (d.music || []).slice(), notes: (d.notes || []).slice() }
+        if (what === "music") r.music = []
+        else if (what === "apps") r.apps = []
+        else if (what === "all") { r.apps = []; r.music = []; r.notes = [] }
+        else if (what.startsWith("play:")) { const i = parseInt(what.slice(5)); if (i >= 0 && i < r.music.length) r.music.splice(i, 1) }
+        return r
+    }
+    function forget(day, what) {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(String(day)) || !/^(music|apps|all|play:\d+)$/.test(String(what))) return
+        if (!recorder) { Quickshell.execDetached(["qs", "-p", Quickshell.shellDir, "ipc", "call", "strata", "forget", day, what]); return }
+        if (day === today) {
+            record = pruned(record, what)
+            if (what === "music" || what === "all") lastMusicGen = -1
+            dirty = true
+            save()
+            return
+        }
+        if (what === "all") {
+            trasher.day = day
+            trasher.command = ["sh", "-c", "f=\"$1\"; [ -f \"$f\" ] || exit 0; gio trash -- \"$f\" 2>/dev/null || rm -f -- \"$f\"", "sh", stateDir + "/" + day + ".json"]
+            trasher.running = true
+            return
+        }
+        editor.what = what
+        editor.path = ""
+        editor.path = stateDir + "/" + day + ".json"
+    }
+    Process {
+        id: trasher
+        property string day: ""
+        onExited: { if (root.viewDate === day) root.viewRecord = { date: day, apps: [], music: [], notes: [] }; root.scan() }
+    }
+    FileView {
+        id: editor
+        property string what: ""
+        printErrors: false
+        onLoaded: {
+            if (what === "") return
+            const w = what
+            what = ""
+            try {
+                const r = root.pruned(JSON.parse(text()), w)
+                setText(JSON.stringify(r) + "\n")
+                if (root.viewDate === r.date) root.viewRecord = r
+            } catch (e) {}
+        }
+    }
+
     // Only the shell keeps the record. STRATA's window is a process of its own (services/Panels.qml, hosted): there this
     // service reads the day the shell writes, follows the file, and never samples or saves.
     readonly property bool recorder: (Quickshell.env("REVISH_APP") || "") === ""
@@ -165,6 +218,8 @@ Singleton {
         id: dayFile
         path: root.viewDate !== root.today ? root.stateDir + "/" + root.viewDate + ".json" : ""
         printErrors: false
+        watchChanges: !root.recorder                // the window follows what the shell forgets
+        onFileChanged: reload()
         onLoaded: { try { const d = JSON.parse(text()); root.viewRecord = { date: d.date, apps: d.apps || [], music: d.music || [], notes: d.notes || [] } } catch (e) { root.viewRecord = { date: root.viewDate, apps: [], music: [], notes: [] } } }
         onLoadFailed: root.viewRecord = { date: root.viewDate, apps: [], music: [], notes: [] }
     }

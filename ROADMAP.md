@@ -27,7 +27,8 @@ Design decisions and open questions referred to as D14, Q6 and so on are in `PRE
 
 - **labwc is experimental.** ReviSH supports Hyprland and Wayfire. labwc stays and the installer offers it, marked
   EXPERIMENTAL; nothing new has to work there and items 6 and 9 below are closed. The user also asked for "a
-  separate labwc version": what that is (a branch, a package of its own) is still to be settled with them. The tests
+  separate labwc version": decided the same day, a package of its own, `revish-labwc`, built from this repository.
+  Not started (the user: not now). The tests
   keep using a private labwc where it is only the cheapest place to run a shell.
 - **One file manager, our own** (item 40). Nemo and Dolphin are no longer polished (42 and 43 closed). It gets the
   ecosystem inside it (RAVEN, LOCKET, NOX, quick look), Ark, and a queue of file operations. It is not to be called
@@ -38,6 +39,9 @@ Design decisions and open questions referred to as D14, Q6 and so on are in `PRE
   text from a region. Bound by default on every compositor already (`assets/keys.json`).
 - **STRATA's "what played"** (47) counts every music player, not only the one the panel shows, and never a browser
   or a video player (`Media.musicNow`, `tests/test_strata.py`).
+- **STRATA keeps the whole day and forgets easily.** Every play of the day is listed; a cross on a play forgets
+  it, CLEAR the day's music, FORGET DAY the whole record (its file to the Trash; the written entry stays). Also
+  `qs ipc call strata forget DAY play:N|music|apps|all`. `tests/strata_panel.py`.
 - **The mouse against KDE** (23) and what waits for a real session (1 to 6): fine as they are, the user says.
 - **The return to SDDM after logging out** (39) and **power use** (36): the user checks these himself.
 - **No one else's product names** anywhere, comments and commit messages included.

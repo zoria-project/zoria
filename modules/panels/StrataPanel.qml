@@ -25,6 +25,8 @@ FloatingPanel {
         else Nox.summariseDay(Journal.viewDate)
     }
     headerExtra: [
+        // the record of the day shown, gone at two clicks (its file to the Trash; the written entry stays)
+        Btn { label: "FORGET DAY"; confirm: true; danger: true; flat: true; fontSize: 10; onClicked: Journal.forget(Journal.viewDate, "all") },
         Btn { visible: Config.noxInStrata; label: "SUMMARISE"; flat: true; fontSize: 10; onClicked: root.summarise() },      // NOX, on this computer
         Btn { label: "FOLDER"; flat: true; fontSize: 10; onClicked: Quickshell.execDetached(["sh", "-c", "mkdir -p \"$1\" && exec sh \"$2\" --fm \"$3\" \"$1\"", "sh", Journal.entryDir, Quickshell.shellPath("scripts/open-folder.sh"), Config.fileManager]) }
     ]
@@ -125,6 +127,7 @@ FloatingPanel {
                     font.pixelSize: Theme.fontSmall
                     font.bold: true
                 }
+                Btn { visible: root.musicPlays.length > 0; label: "CLEAR"; confirm: true; flat: true; fontSize: 10; onClicked: Journal.forget(Journal.viewDate, "music") }
             }
             Rectangle {
                 Layout.fillWidth: true
@@ -199,6 +202,19 @@ FloatingPanel {
                                 color: Theme.fgFaint
                                 font.family: Theme.terminalFont
                                 font.pixelSize: Math.max(9, Theme.fontSmall - 1)
+                            }
+                            Text {                                      // this one play, forgotten at a click
+                                text: Theme.gClose
+                                color: forgetOne.containsMouse ? Theme.critical : Theme.fgFaint
+                                font.family: Theme.font
+                                font.pixelSize: Theme.fontSmall
+                                Accessible.name: "Forget this play"
+                                MouseArea {
+                                    id: forgetOne
+                                    anchors.fill: parent; anchors.margins: -5
+                                    hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                                    onClicked: Journal.forget(Journal.viewDate, "play:" + playRow.index)
+                                }
                             }
                         }
                     }

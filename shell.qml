@@ -256,6 +256,7 @@ ShellRoot {
         function showDay(day: string): void { Journal.show(day) }    // not "show": qs ipc call … show is taken by "qs ipc show"
         function setEntry(text: string): void { Journal.setEntry(text) }
         function sample(): void { Journal.sample(); Journal.save() }
+        function forget(day: string, what: string): void { Journal.forget(day, what) }   // play:N, music, apps, all
         function scan(): void { Journal.scan() }
         function open(): void { Panels.setOpen("strata", true) }
     }
