@@ -9,6 +9,8 @@
 //   revish-files [FOLDER] --list-actions [FILE...]     what the right click offers for these files, as JSON
 //   revish-files [FOLDER] --action ID [FILE...]        do one of them, wait for it, print what became of it
 //   revish-files [FOLDER] --shot PICTURE.png           a picture of the window (offscreen)
+//   revish-files [FOLDER] --drop-on TARGET FILE... [--move]   as if the files were dropped on a folder, a place or
+//                                                      one of RAVEN's computers (raven://ID)
 //   revish-files --run-ops FILE.json      the queue without a window: {"ops": [{"kind": "copy", "sources": [...],
 //                                         "dest": "...", "policy": "skip|keep-both|replace", ...}]}; prints the jobs
 #include "apptheme.hpp"
@@ -22,6 +24,9 @@
 #include <QCloseEvent>
 #include <QDateTime>
 #include <QDir>
+#include <QDrag>
+#include <QDragEnterEvent>
+#include <QDropEvent>
 #include <QFile>
 #include <QFileIconProvider>
 #include <QFileInfo>
@@ -87,6 +92,10 @@ bool isTrashUri(const QString& p) {
     return p == "trash:///" || p == "trash:/" || p == "trash:";
 }
 
+// RAVEN's computers are places too: raven://ID (scripts/raven-drive.sh). Nothing can be listed there, only sent.
+bool isRavenUri(const QString& p) { return p.startsWith("raven://"); }
+bool isPlainFolder(const QString& p) { return !isTrashUri(p) && !isRavenUri(p); }
+
 bool isArchiveName(const QString& name) {
     QString l = name.toLower();
     static const QStringList exts = {".zip", ".tar", ".tar.gz", ".tgz", ".tar.xz", ".txz", ".tar.bz2", ".tbz2", ".tar.zst", ".tzst", ".7z", ".rar", ".iso"};
@@ -141,6 +150,41 @@ public:
     }
 };
 
+// A view that gives its files to a drag and takes dropped ones: what was dropped, on which path (empty: on the view
+// itself), and whether to move (Shift) rather than copy.
+template <class Base>
+class DropView : public Base {
+public:
+    using Base::Base;
+    std::function<void(const QStringList&, const QString&, bool)> dropped;
+    std::function<QString(const QPoint&)> pathAt;
+    std::function<QStringList()> dragging;
+
+protected:
+    void dragEnterEvent(QDragEnterEvent* e) override { if (e->mimeData()->hasUrls()) e->acceptProposedAction(); else e->ignore(); }
+    void dragMoveEvent(QDragMoveEvent* e) override { if (e->mimeData()->hasUrls()) e->acceptProposedAction(); else e->ignore(); }
+    void dropEvent(QDropEvent* e) override {
+        QStringList files;
+        for (const QUrl& u : e->mimeData()->urls())
+            if (u.isLocalFile()) files.append(u.toLocalFile());
+        if (files.isEmpty() || !dropped) { e->ignore(); return; }
+        dropped(files, pathAt ? pathAt(e->position().toPoint()) : QString(), e->modifiers().testFlag(Qt::ShiftModifier));
+        e->setDropAction(Qt::CopyAction);                           // the queue does the work; the source is told nothing was moved
+        e->accept();
+    }
+    void startDrag(Qt::DropActions) override {
+        QStringList paths = dragging ? dragging() : QStringList();
+        if (paths.isEmpty()) return;
+        QList<QUrl> urls;
+        for (const QString& p : paths) urls.append(QUrl::fromLocalFile(p));
+        auto* mime = new QMimeData();
+        mime->setUrls(urls);
+        auto* drag = new QDrag(this);
+        drag->setMimeData(mime);
+        drag->exec(Qt::CopyAction | Qt::MoveAction, Qt::CopyAction);
+    }
+};
+
 class FileManagerWindow : public QMainWindow {
 public:
     explicit FileManagerWindow(const QString& initialTarget, const QString& selectPath)
@@ -156,6 +200,11 @@ public:
 
         buildUi();
         applyTheme(m_theme);
+        ravenAsk();
+        m_ravenTimer = new QTimer(this);
+        m_ravenTimer->setInterval(2500);
+        connect(m_ravenTimer, &QTimer::timeout, this, [this] { if (isVisible()) ravenAsk(); });
+        m_ravenTimer->start();
         apptheme::watch(this, [this](const apptheme::Theme& next) {
             m_theme = next;
             applyTheme(m_theme);
@@ -190,9 +239,27 @@ public:
             {"path", m_currentPath},
             {"count", arr.size()},
             {"entries", arr},
+            {"places", placesJson()},
+            {"status", m_statusLabel->text()},
+            {"title", windowTitle()},
             {"queue", queueJson()},
             {"queuePanel", QJsonObject{{"shown", !m_queuePanel->isHidden()}, {"rows", int(m_rows.size())}, {"head", m_queueHead->text()}}}
         };
+    }
+
+    QJsonArray placesJson() const {
+        QJsonArray out;
+        for (int i = 0; i < m_places->count(); ++i)
+            out.append(QJsonObject{{"label", m_places->item(i)->text()}, {"path", m_places->item(i)->data(RolePath).toString()}});
+        return out;
+    }
+    void open(const QString& target) { navigateTo(target, true); }
+    // --drop-on: the same as files let go over a place in the sidebar or a folder
+    void dropOn(const QString& target, const QStringList& files, bool move) { handleDrop(files, target, move); }
+    // RAVEN's answer is waited for before anything is looked at (--dump-json, --list-actions, --shot)
+    void ready() {
+        m_unattended = true;
+        while (m_ravenAsking) { QThread::msleep(5); QCoreApplication::processEvents(); }
     }
 
     // files handed over on the command line (--copy-here, --move-here): jobs into the folder shown
@@ -261,10 +328,13 @@ private:
     QLineEdit *m_pathEdit = nullptr, *m_filterEdit = nullptr;
     QPushButton *m_newDirBtn = nullptr, *m_viewBtn = nullptr, *m_hiddenBtn = nullptr, *m_emptyTrashBtn = nullptr;
     QSplitter* m_splitter = nullptr;
-    QListWidget* m_places = nullptr;
+    DropView<QListWidget>* m_places = nullptr;
     QStackedWidget* m_stack = nullptr;
-    QTreeWidget* m_tree = nullptr;
-    QListWidget* m_grid = nullptr;
+    DropView<QTreeWidget>* m_tree = nullptr;
+    DropView<QListWidget>* m_grid = nullptr;
+    QJsonObject m_raven;                // what RAVEN last said: {on, peers, transfers, dir}
+    QTimer* m_ravenTimer = nullptr;
+    bool m_ravenAsking = false;
     QLabel *m_statusLabel = nullptr, *m_freeLabel = nullptr;
     QString m_counts;
 
@@ -353,12 +423,12 @@ private:
         rootLay->addWidget(m_toolbar);
 
         m_splitter = new QSplitter(Qt::Horizontal, central);
-        m_places = new QListWidget(m_splitter);
+        m_places = new DropView<QListWidget>(m_splitter);
         m_places->setObjectName("fmPlaces");
         m_places->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
 
         m_stack = new QStackedWidget(m_splitter);
-        m_tree = new QTreeWidget(m_stack);
+        m_tree = new DropView<QTreeWidget>(m_stack);
         m_tree->setObjectName("fmTree");
         m_tree->setColumnCount(4);
         m_tree->setHeaderLabels({"Name", "Size", "Modified", "Type"});
@@ -378,7 +448,7 @@ private:
         m_tree->header()->setSectionResizeMode(3, QHeaderView::ResizeToContents);
         m_tree->installEventFilter(this);
 
-        m_grid = new QListWidget(m_stack);
+        m_grid = new DropView<QListWidget>(m_stack);
         m_grid->setObjectName("fmGrid");
         m_grid->setViewMode(QListView::IconMode);
         m_grid->setResizeMode(QListView::Adjust);
@@ -388,6 +458,24 @@ private:
         m_grid->setSelectionMode(QAbstractItemView::ExtendedSelection);
         m_grid->setContextMenuPolicy(Qt::CustomContextMenu);
         m_grid->installEventFilter(this);
+
+        // dragging out, dropping in: on a folder's row into that folder, elsewhere into the folder shown; on a place in
+        // the sidebar into that place, and on one of RAVEN's computers to that computer
+        auto take = [this](const QStringList& files, const QString& on, bool move) { handleDrop(files, on, move); };
+        auto own = [this] { return isPlainFolder(m_currentPath) ? selectedPaths() : QStringList(); };
+        m_tree->dropped = take; m_grid->dropped = take; m_places->dropped = take;
+        m_tree->dragging = own; m_grid->dragging = own;
+        m_tree->pathAt = [this](const QPoint& pos) { auto* it = m_tree->itemAt(pos); return it && it->data(0, RoleIsDir).toBool() ? it->data(0, RolePath).toString() : QString(); };
+        m_grid->pathAt = [this](const QPoint& pos) { auto* it = m_grid->itemAt(pos); return it && it->data(RoleIsDir).toBool() ? it->data(RolePath).toString() : QString(); };
+        m_places->pathAt = [this](const QPoint& pos) { auto* it = m_places->itemAt(pos); return it ? it->data(RolePath).toString() : QString("-"); };
+        for (QAbstractItemView* v : {static_cast<QAbstractItemView*>(m_tree), static_cast<QAbstractItemView*>(m_grid)}) {
+            v->setDragEnabled(true);
+            v->setAcceptDrops(true);
+            v->setDropIndicatorShown(false);
+            v->setDragDropMode(QAbstractItemView::DragDrop);
+        }
+        m_places->setAcceptDrops(true);
+        m_places->setDragDropMode(QAbstractItemView::DropOnly);
 
         m_stack->addWidget(m_tree);
         m_stack->addWidget(m_grid);
@@ -442,7 +530,7 @@ private:
         connect(m_pathEdit, &QLineEdit::returnPressed, this, [this] {
             QString p = m_pathEdit->text().trimmed();
             if (p.startsWith("~/")) p = QDir::homePath() + p.mid(1);
-            if (isTrashUri(p) || QFileInfo(p).isDir()) navigateTo(p, true);
+            if (isTrashUri(p) || QFileInfo(p).isDir() || (isRavenUri(p) && !ravenPeer(p).isEmpty())) navigateTo(p, true);
         });
         connect(m_filterEdit, &QLineEdit::textChanged, this, [this] { applyFilter(); });
         connect(m_newDirBtn, &QPushButton::clicked, this, &FileManagerWindow::createFolder);
@@ -530,6 +618,80 @@ private:
             QString label = vol.displayName().isEmpty() || vol.displayName() == mp ? QFileInfo(mp).fileName() : vol.displayName();
             addPlace(label, mp, "drive-removable-media", "disk");
         }
+
+        // RAVEN: where what you receive lands, and every computer it sees on the network, each a place to drop files on
+        if (m_raven.value("on").toBool()) {
+            heading("RAVEN");
+            QString inbox = m_raven.value("dir").toString();
+            if (!inbox.isEmpty()) { QDir().mkpath(inbox); addPlace("Received", inbox, "folder-download", "disk"); }
+            const QJsonArray peers = m_raven.value("peers").toArray();
+            for (const QJsonValue& v : peers) {
+                QJsonObject peer = v.toObject();
+                auto* it = new QListWidgetItem(resolveIcon("computer", "monitor"), peer.value("name").toString(), m_places);
+                it->setData(RolePath, "raven://" + peer.value("id").toString());
+                it->setToolTip("Drop files here to send them to " + peer.value("name").toString());
+                it->setSizeHint(QSize(px(160), px(30)));
+            }
+            if (peers.isEmpty()) {
+                auto* none = new QListWidgetItem("No one on the network", m_places);
+                none->setFlags(Qt::NoItemFlags);
+                none->setSizeHint(QSize(px(160), px(26)));
+            }
+        }
+        for (int i = 0; i < m_places->count(); ++i)
+            m_places->item(i)->setSelected(!m_currentPath.isEmpty() && m_places->item(i)->data(RolePath).toString() == m_currentPath);
+    }
+
+    // ------------------------------------------------------------------------------------------ RAVEN
+    QJsonObject ravenPeer(const QString& uri) const {
+        for (const QJsonValue& v : m_raven.value("peers").toArray())
+            if ("raven://" + v.toObject().value("id").toString() == uri) return v.toObject();
+        return QJsonObject();
+    }
+    // ask RAVEN what it sees; the sidebar and an open RAVEN view follow
+    void ravenAsk() {
+        if (m_ravenAsking || !hasScript("raven-drive.sh")) return;
+        m_ravenAsking = true;
+        m_tools++;
+        auto* p = new QProcess(this);
+        auto finish = [this, p](bool ok) {
+            if (!m_ravenAsking) return;
+            m_ravenAsking = false;
+            m_tools--;
+            QJsonObject next = ok ? QJsonDocument::fromJson(p->readAllStandardOutput().trimmed()).object() : QJsonObject();
+            bool places = next.value("on") != m_raven.value("on") || next.value("peers") != m_raven.value("peers") || next.value("dir") != m_raven.value("dir");
+            bool rows = next.value("transfers") != m_raven.value("transfers");
+            m_raven = next;
+            if (places) populatePlaces();
+            if (isRavenUri(m_currentPath) && (rows || places)) refresh();
+            p->deleteLater();
+        };
+        connect(p, &QProcess::finished, this, [finish](int code, QProcess::ExitStatus) { finish(code == 0); });
+        connect(p, &QProcess::errorOccurred, this, [finish](QProcess::ProcessError e) { if (e == QProcess::FailedToStart) finish(false); });
+        p->start("sh", {m_root + "/scripts/raven-drive.sh", "state"});
+    }
+    void ravenSend(const QString& uri, const QStringList& files) {
+        QStringList plain;
+        for (const QString& f : files)
+            if (QFileInfo(f).isFile()) plain.append(f);
+        QString who = ravenPeer(uri).value("name").toString();
+        if (plain.isEmpty()) { m_statusLabel->setText("RAVEN sends files, not folders"); return; }
+        m_statusLabel->setText(QString("Sending %1 to %2…").arg(plain.size() == 1 ? QFileInfo(plain.first()).fileName() : QString("%1 files").arg(plain.size()), who));
+        runTool("raven-drive.sh", QStringList{"send", uri.mid(8)} + plain, false, [this] { ravenAsk(); });
+    }
+
+    // files dropped on a path ("" the view itself, "-" nothing): a job for the queue, or a sending
+    void handleDrop(const QStringList& files, const QString& on, bool move) {
+        QString target = on.isEmpty() ? m_currentPath : on;
+        if (target == "-" || files.isEmpty()) return;
+        if (isRavenUri(target)) { ravenSend(target, files); return; }
+        if (isTrashUri(target)) { enqueue(fq::Kind::Trash, files); return; }
+        if (!QFileInfo(target).isDir()) return;
+        QStringList coming;                                         // dropped where it already is: nothing to do
+        QString there = QFileInfo(target).canonicalFilePath();
+        for (const QString& f : files)
+            if (QFileInfo(QFileInfo(f).absolutePath()).canonicalFilePath() != there && QFileInfo(f).canonicalFilePath() != there) coming.append(f);
+        enqueue(move ? fq::Kind::Move : fq::Kind::Copy, coming, target);
     }
 
     void applyTheme(const apptheme::Theme& t) {
@@ -608,12 +770,13 @@ private:
     }
 
     void navigateTo(const QString& target, bool recordHistory, const QString& selectItem = QString()) {
-        QString norm = isTrashUri(target) ? QString("trash:///") : QDir(target).canonicalPath();
+        QString norm = isTrashUri(target) ? QString("trash:///") : isRavenUri(target) ? target : QDir(target).canonicalPath();
         if (norm.isEmpty()) norm = target;
         m_currentPath = norm;
         m_pathEdit->setText(m_currentPath);
         m_emptyTrashBtn->setVisible(isTrashUri(m_currentPath));
-        setWindowTitle((isTrashUri(m_currentPath) ? QString("Trash") : QFileInfo(m_currentPath).fileName().isEmpty() ? QString("/") : QFileInfo(m_currentPath).fileName()) + " — INDEX");
+        m_newDirBtn->setEnabled(isPlainFolder(m_currentPath));
+        setWindowTitle((isRavenUri(m_currentPath) ? "RAVEN: " + ravenPeer(m_currentPath).value("name").toString() : isTrashUri(m_currentPath) ? QString("Trash") : QFileInfo(m_currentPath).fileName().isEmpty() ? QString("/") : QFileInfo(m_currentPath).fileName()) + " — INDEX");
 
         if (recordHistory) {
             while (m_history.size() > m_historyIndex + 1) m_history.removeLast();
@@ -634,7 +797,7 @@ private:
     }
 
     void goUp() {
-        if (isTrashUri(m_currentPath)) { navigateTo(QDir::homePath(), true); return; }
+        if (!isPlainFolder(m_currentPath)) { navigateTo(QDir::homePath(), true); return; }
         QDir d(m_currentPath);
         if (d.cdUp()) navigateTo(d.absolutePath(), true);
     }
@@ -644,6 +807,7 @@ private:
         m_tree->clear();
         m_grid->clear();
 
+        if (isRavenUri(m_currentPath)) { showRaven(); return; }
         const bool inTrash = isTrashUri(m_currentPath);
         QString dirPath = inTrash ? trashFilesDir() : m_currentPath;
         if (inTrash) QDir().mkpath(dirPath);
@@ -732,6 +896,42 @@ private:
         updateStatus();
     }
 
+    // one of RAVEN's computers: nothing to list there, so the view is what RAVEN is sending and receiving, its own queue
+    void showRaven() {
+        QString who = ravenPeer(m_currentPath).value("name").toString();
+        m_tree->setHeaderLabels({"Transfer", "Size", "State", "Way"});
+        const QJsonArray transfers = m_raven.value("transfers").toArray();
+        for (int i = int(transfers.size()) - 1; i >= 0; --i) {
+            QJsonObject t = transfers[i].toObject();
+            bool out = t.value("way").toString() == "out";
+            QString label = t.value("label").toString();
+            if (label.isEmpty()) label = out ? "Sending…" : "Receiving…";
+            qint64 total = qint64(t.value("total").toDouble()), done = qint64(t.value("done").toDouble());
+            QString state = t.value("state").toString();
+            if (state == "going") state = total > 0 ? QString("%1%").arg(done * 100 / total) : QString("Waiting");
+            else if (state == "failed") state = "Failed" + (t.value("text").toString().isEmpty() ? QString() : ": " + t.value("text").toString());
+            else state = "Done";
+            QString path = t.value("paths").toArray().first().toString();
+            QIcon icon = resolveIcon(out ? "document-send" : "document-save", "document");
+            auto* tit = new EntryItem(m_tree);
+            tit->setIcon(0, icon);
+            tit->setText(0, label);
+            tit->setText(1, total > 0 ? formatSize(total) : QString());
+            tit->setText(2, state);
+            tit->setText(3, out ? "Sent" : "Received");
+            tit->setData(0, RolePath, path);
+            tit->setData(0, RoleIsDir, false);
+            tit->setData(0, RoleSize, total);
+            for (int c = 1; c < 4; ++c) tit->setForeground(c, QColor(m_theme.fgDim));
+            auto* git = new QListWidgetItem(icon, label, m_grid);
+            git->setData(RolePath, path);
+            git->setData(RoleIsDir, false);
+        }
+        m_counts = who.isEmpty() ? QString("This computer is not on the network any more")
+                                 : QString("Drop files here, or paste them, to send them to %1").arg(who);
+        updateStatus();
+    }
+
     static QString friendlyDate(const QDateTime& when) {
         QDate day = when.date(), today = QDate::currentDate();
         if (day == today) return "Today " + when.toString("HH:mm");
@@ -758,6 +958,7 @@ private:
             text = QString("%1 selected").arg(sel.size()) + (folders ? QString() : "  ·  " + formatSize(sum));
         }
         m_statusLabel->setText(text);
+        if (isRavenUri(m_currentPath)) { m_statusLabel->setText(m_counts); m_freeLabel->clear(); return; }
         QStorageInfo vol(isTrashUri(m_currentPath) ? trashFilesDir() : m_currentPath);
         m_freeLabel->setText(vol.isValid() ? formatSize(vol.bytesAvailable()) + " free" : QString());
     }
@@ -806,6 +1007,10 @@ private:
         if (sel.isEmpty()) return;
         const auto& first = sel.first();
         if (isTrashUri(m_currentPath)) return;
+        if (isRavenUri(m_currentPath)) {                            // a finished transfer: the file itself
+            if (QFileInfo::exists(first.path)) QProcess::startDetached("xdg-open", {first.path});
+            return;
+        }
         if (first.isDir) {
             navigateTo(first.path, true);
             return;
@@ -819,12 +1024,12 @@ private:
 
     void triggerQuickLook() {
         auto paths = selectedPaths();
-        if (paths.isEmpty()) return;
+        if (paths.isEmpty() || !QFileInfo::exists(paths.first())) return;
         runTool("quicklook.sh", {paths.first()});
     }
 
     void createFolder() {
-        if (isTrashUri(m_currentPath)) return;
+        if (!isPlainFolder(m_currentPath)) return;
         bool ok = false;
         QString name = QInputDialog::getText(this, "New Folder", "Folder name:", QLineEdit::Normal, "New Folder", &ok).trimmed();
         if (!ok || name.isEmpty() || name.contains('/')) return;
@@ -833,7 +1038,7 @@ private:
     }
 
     void renameSelected() {
-        if (isTrashUri(m_currentPath)) return;
+        if (!isPlainFolder(m_currentPath)) return;
         auto sel = selectedEntries();
         if (sel.isEmpty()) return;
         QFileInfo fi(sel.first().path);
@@ -849,6 +1054,7 @@ private:
     }
 
     void copySelected(bool cut) {
+        if (isRavenUri(m_currentPath)) return;
         auto paths = selectedPaths();
         if (paths.isEmpty()) return;
         m_clipPaths = paths;
@@ -993,11 +1199,13 @@ private:
             cut = false;
         }
         if (sources.isEmpty()) return;
+        if (isRavenUri(m_currentPath)) { ravenSend(m_currentPath, sources); return; }      // pasted on a computer: sent to it
         enqueue(cut ? fq::Kind::Move : fq::Kind::Copy, sources, m_currentPath);
         if (cut) { m_clipPaths.clear(); m_clipCut = false; }
     }
 
     void trashSelected() {
+        if (isRavenUri(m_currentPath)) return;
         if (isTrashUri(m_currentPath)) { deletePermanentlySelected(); return; }
         enqueue(fq::Kind::Trash, selectedPaths());
     }
@@ -1010,6 +1218,7 @@ private:
     }
 
     void deletePermanentlySelected() {
+        if (isRavenUri(m_currentPath)) return;
         auto sel = selectedEntries();
         if (sel.isEmpty()) return;
         if (QMessageBox::question(this, "Delete Permanently",
@@ -1074,15 +1283,16 @@ private:
 
     // one of ReviSH's own scripts, not waited for in the window's thread; the folder is read again when it ends, since
     // LOCKET writes its files beside the ones it was given
-    void runTool(const char* script, const QStringList& args, bool refreshAfter = false) {
+    void runTool(const char* script, const QStringList& args, bool refreshAfter = false, std::function<void()> then = nullptr) {
         auto* p = new QProcess(this);
         m_tools++;
-        connect(p, &QProcess::finished, this, [this, p, refreshAfter](int code, QProcess::ExitStatus) {
+        connect(p, &QProcess::finished, this, [this, p, refreshAfter, then](int code, QProcess::ExitStatus) {
             m_tools--;
             QString last = QString::fromUtf8(p->readAllStandardOutput()).trimmed().section('\n', -1);
             if (code != 0 && last.isEmpty()) last = QString::fromUtf8(p->readAllStandardError()).trimmed().section('\n', -1);
             if (!last.isEmpty()) m_statusLabel->setText(last);
             if (refreshAfter) refresh(currentItemPath());
+            if (then) then();
             p->deleteLater();
         });
         connect(p, &QProcess::errorOccurred, this, [this, p](QProcess::ProcessError e) {
@@ -1130,6 +1340,12 @@ private:
             if (e.isDir || !isArchiveName(e.path)) allArchives = false;
             if (e.isDir || !(e.path.endsWith(".gpg", Qt::CaseInsensitive) || e.path.endsWith(".pgp", Qt::CaseInsensitive))) allLocked = false;
         }
+        if (isRavenUri(m_currentPath)) {
+            QString who = ravenPeer(m_currentPath).value("name").toString();
+            add("raven-paste", "Send What Was Copied to " + who + "\tCtrl+V", [this] { pasteClipboard(); });
+            if (!sel.isEmpty() && QFileInfo::exists(paths.first())) add("open", "Open", [this] { activateSelected(); });
+            return out;
+        }
         const bool inTrash = isTrashUri(m_currentPath), one = sel.size() == 1, filesOnly = !sel.isEmpty() && !anyDir;
         const bool archiveProgram = !QStandardPaths::findExecutable("ark").isEmpty();
 
@@ -1151,7 +1367,15 @@ private:
 
             // ReviSH's own: RAVEN sends, LOCKET locks and signs, NOX reads
             sep = true;
-            if (filesOnly && hasScript("raven-send.sh")) add("raven-send", "Send with RAVEN…", [this, paths] { runTool("raven-send.sh", paths); });
+            const QJsonArray peers = m_raven.value("on").toBool() ? m_raven.value("peers").toArray() : QJsonArray();
+            if (filesOnly && !peers.isEmpty()) {                       // the computers RAVEN sees, by name
+                for (const QJsonValue& v : peers) {
+                    QString uri = "raven://" + v.toObject().value("id").toString();
+                    add("raven-to:" + v.toObject().value("id").toString(), "Send to " + v.toObject().value("name").toString(),
+                        [this, uri, paths] { ravenSend(uri, paths); }, "RAVEN");
+                }
+                if (hasScript("raven-send.sh")) add("raven-send", "Choose in RAVEN's Panel…", [this, paths] { runTool("raven-send.sh", paths); }, "RAVEN");
+            } else if (filesOnly && hasScript("raven-send.sh")) add("raven-send", "Send with RAVEN…", [this, paths] { runTool("raven-send.sh", paths); });
             if (filesOnly && hasScript("locket-files.sh")) {
                 auto lk = [this, paths](const QStringList& verb) { runTool("locket-files.sh", verb + QStringList{"--notify", "--"} + paths, true); };
                 const LocketState& state = locket();
@@ -1287,7 +1511,9 @@ int main(int argc, char** argv) {
     QString target;
     QString selectPath;
     bool dumpJson = false, moveHere = false;
-    QString shot, action;
+    QString shot, action, dropOn;
+    QStringList droppedFiles;
+    bool drop = false;
     bool listActions = false;
     QStringList picked;
     QStringList takeIn;
@@ -1297,6 +1523,12 @@ int main(int argc, char** argv) {
         else if (args[i] == "--open" && i + 1 < args.size()) target = args[++i];
         else if (args[i] == "--dump-json") dumpJson = true;
         else if (args[i] == "--shot" && i + 1 < args.size()) shot = args[++i];
+        else if (args[i] == "--drop-on" && i + 1 < args.size()) {
+            dropOn = args[++i];
+            drop = true;
+            while (i + 1 < args.size() && !args[i + 1].startsWith("--")) droppedFiles.append(args[++i]);
+        }
+        else if (args[i] == "--move") moveHere = true;
         else if (args[i] == "--list-actions" || (args[i] == "--action" && i + 1 < args.size())) {
             if (args[i] == "--action") action = args[++i]; else listActions = true;
             while (i + 1 < args.size() && !args[i + 1].startsWith("--")) picked.append(args[++i]);
@@ -1311,6 +1543,11 @@ int main(int argc, char** argv) {
     if (selectPath.startsWith("file://")) selectPath = QUrl(selectPath).toLocalFile();
 
     FileManagerWindow win(target, selectPath);
+    if (dumpJson || listActions || !action.isEmpty() || !shot.isEmpty() || drop) {
+        win.ready();
+        if (isRavenUri(target)) win.open(target);                  // a computer is only known once RAVEN has answered
+    }
+    if (drop) win.dropOn(dropOn, droppedFiles, moveHere);
     if (!takeIn.isEmpty()) win.takeIn(takeIn, moveHere);
     if (listActions || !action.isEmpty()) {                       // what the right click would offer, or one of them done
         win.selectPaths(picked);

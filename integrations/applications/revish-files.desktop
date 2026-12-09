@@ -8,5 +8,5 @@ Icon=revish-files
 Terminal=false
 Categories=System;FileTools;FileManager;
 MimeType=inode/directory;
-Keywords=index;files;folders;manager;trash;archive;queue;copy;move;
+Keywords=files;folders;manager;trash;archive;queue;copy;move;
 StartupWMClass=revish-files

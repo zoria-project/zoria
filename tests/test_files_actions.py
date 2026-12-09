@@ -28,7 +28,7 @@ def setUpModule():
     subprocess.run(["sh", str(ROOT / "scripts/build-apps.sh"), "--if-stale", "--only", "files"], check=True)
 
 
-class Actions(unittest.TestCase):
+class Base(unittest.TestCase):
     def setUp(self):
         t = tempfile.TemporaryDirectory()
         self.addCleanup(t.cleanup)
@@ -65,6 +65,9 @@ class Actions(unittest.TestCase):
         self.assertTrue(out["ran"], action)
         return out["state"], (self.calls.read_text().splitlines() if self.calls.exists() else [])
 
+
+
+class Actions(Base):
     # ---------------------------------------------------------------- what is offered
     def test_one_file_gets_everything_that_fits_a_file(self):
         acts = self.offered("a.txt")
@@ -186,3 +189,109 @@ class Actions(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+RAVEN_STATE = {"on": True, "running": True, "dir": "@INBOX@", "error": "",
+               "peers": [{"id": "p-ada", "name": "ada-laptop", "addr": "192.0.2.7", "port": 4777, "fp": "AA", "known": True},
+                         {"id": "p-bob", "name": "bob desk", "addr": "192.0.2.8", "port": 4777, "fp": "BB", "known": False}],
+               "transfers": [{"id": "t1", "way": "out", "done": 50, "total": 200, "state": "going", "label": "", "paths": [], "text": ""},
+                             {"id": "t2", "way": "in", "done": 9, "total": 9, "state": "done", "label": "photo.png from ada-laptop",
+                              "paths": ["@INBOX@/photo.png"], "text": ""},
+                             {"id": "t3", "way": "out", "done": 0, "total": 5, "state": "failed", "label": "to bob desk", "paths": [], "text": "refused"}]}
+RAVEN_DRIVE = STUB + """case "$1" in
+    state) cat "$RAVEN_STATE_FILE" ;;
+    send) shift; who=$1; shift; echo "ok sent $# to $who" ;;
+esac
+"""
+
+
+class RavenPlaces(Base):
+    """RAVEN's computers as places in the sidebar: files dropped on one are sent to it (scripts/raven-drive.sh, here a
+    stand-in that answers with a made-up network and writes down what it was asked to send)."""
+
+    def setUp(self):
+        super().setUp()
+        (self.fake / "scripts/raven-drive.sh").write_text(RAVEN_DRIVE)
+        self.inbox = self.tmp / "inbox"
+        self.state_file = self.tmp / "raven.json"
+        self.set_state(RAVEN_STATE)
+
+    def set_state(self, state):
+        self.state_file.write_text(json.dumps(state).replace("@INBOX@", str(self.inbox)) + "\n")
+
+    def run_files(self, *args, **extra):
+        return super().run_files(*args, RAVEN_STATE_FILE=str(self.state_file), **extra)
+
+    def sends(self):
+        return [c for c in (self.calls.read_text().splitlines() if self.calls.exists() else []) if c.startswith("raven-drive [send]")]
+
+    def test_the_computers_raven_sees_are_places(self):
+        state = self.run_files(self.here, "--dump-json")
+        places = [(p["label"], p["path"]) for p in state["places"]]
+        self.assertEqual(places[-4:], [("RAVEN", ""), ("Received", str(self.inbox)), ("ada-laptop", "raven://p-ada"), ("bob desk", "raven://p-bob")])
+        self.assertTrue(self.inbox.is_dir())
+        self.assertIn(("Places", ""), places)
+        self.assertIn(("Devices", ""), places)
+        self.set_state(dict(RAVEN_STATE, peers=[]))
+        places = [p["label"] for p in self.run_files(self.here, "--dump-json")["places"]]
+        self.assertEqual(places[-3:], ["RAVEN", "Received", "No one on the network"])
+        for off in (dict(RAVEN_STATE, on=False), {}):              # switched off, or the shell does not answer: no section
+            self.set_state(off)
+            self.assertNotIn("RAVEN", [p["label"] for p in self.run_files(self.here, "--dump-json")["places"]])
+
+    def test_files_dropped_on_a_computer_are_sent_to_it_and_folders_are_not(self):
+        state = self.run_files(self.here, "--drop-on", "raven://p-bob", self.here / "a.txt", self.here / "b c.md", self.here / "folder", "--dump-json")
+        self.assertEqual(self.sends(), [f"raven-drive [send] [p-bob] [{self.here}/a.txt] [{self.here}/b c.md]"])
+        self.assertEqual(state["status"], "ok sent 2 to p-bob")
+        self.assertEqual(state["queue"], [])                       # RAVEN does the sending, not the copy queue
+        self.assertTrue((self.here / "a.txt").exists())
+        self.calls.unlink()
+        state = self.run_files(self.here, "--drop-on", "raven://p-bob", self.here / "folder", "--dump-json")
+        self.assertEqual((self.sends(), state["status"]), ([], "RAVEN sends files, not folders"))
+
+    def test_a_computer_opens_as_ravens_own_queue(self):
+        state = self.run_files("raven://p-ada", "--dump-json")
+        self.assertEqual((state["path"], state["title"]), ("raven://p-ada", "RAVEN: ada-laptop — INDEX"))
+        self.assertEqual([e["name"] for e in state["entries"]], ["to bob desk", "photo.png from ada-laptop", "Sending…"])   # the newest first
+        self.assertEqual(state["status"], "Drop files here, or paste them, to send them to ada-laptop")
+        acts = self.run_files("raven://p-ada", "--list-actions")["actions"]
+        self.assertEqual([a["id"] for a in acts], ["raven-paste"])   # nothing here can be renamed, trashed or pasted into
+        self.assertEqual(acts[0]["label"], "Send What Was Copied to ada-laptop")
+        # dropped on the open view: to that computer
+        self.run_files("raven://p-ada", "--drop-on", "", self.here / "a.txt", "--dump-json")
+        self.assertEqual(self.sends(), [f"raven-drive [send] [p-ada] [{self.here}/a.txt]"])
+
+    def test_the_right_click_names_the_computers(self):
+        acts = self.offered("a.txt", "b c.md")
+        self.assertEqual((acts["raven-to:p-ada"]["label"], acts["raven-to:p-ada"]["menu"]), ("Send to ada-laptop", "RAVEN"))
+        self.assertEqual((acts["raven-send"]["label"], acts["raven-send"]["menu"]), ("Choose in RAVEN's Panel…", "RAVEN"))
+        self.assertFalse([a for a in self.offered("folder") if a.startswith("raven")])
+        self.do("raven-to:p-bob", "-dash.txt")
+        self.assertEqual(self.sends(), [f"raven-drive [send] [p-bob] [{self.here}/-dash.txt]"])
+
+    def test_drops_on_folders_places_and_the_trash_are_queued_jobs(self):
+        other = self.tmp / "other"
+        other.mkdir()
+        (other / "new.txt").write_text("new")
+        (other / "a.txt").write_text("theirs")
+        state = self.run_files(self.here, "--drop-on", "", other / "new.txt", other / "a.txt", "--dump-json")     # on the view: copied in
+        (job,) = state["queue"]
+        self.assertEqual((job["kind"], job["state"], job["skipped"]), ("copy", "done", ["a.txt"]))           # a taken name is never written over
+        self.assertEqual(((self.here / "new.txt").read_text(), (self.here / "a.txt").read_text(), (other / "new.txt").read_text()), ("new", "a.txt", "new"))
+        state = self.run_files(self.here, "--drop-on", self.here / "folder", other / "new.txt", "--move", "--dump-json")   # on a folder's row, with Shift
+        self.assertEqual((state["queue"][0]["kind"], (self.here / "folder/new.txt").read_text(), (other / "new.txt").exists()), ("move", "new", False))
+        state = self.run_files(self.here, "--drop-on", self.here, self.here / "b c.md", "--dump-json")       # where it already is: nothing
+        self.assertEqual(state["queue"], [])
+        state = self.run_files(self.here, "--drop-on", "trash:///", self.here / "b c.md", "--dump-json")
+        self.assertEqual((state["queue"][0]["kind"], (self.here / "b c.md").exists()), ("trash", False))
+        state = self.run_files(self.here, "--drop-on", self.here / "a.txt", other / "a.txt", "--dump-json")  # on a file: nowhere
+        self.assertEqual((state["queue"], (self.here / "a.txt").read_text()), ([], "a.txt"))
+
+    def test_the_real_script_asks_only_the_shell(self):
+        text = (ROOT / "scripts/raven-drive.sh").read_text()
+        self.assertEqual(subprocess.run(["sh", "-n", str(ROOT / "scripts/raven-drive.sh")]).returncode, 0)
+        for w in ("raven-drive.sh state", "raven-drive.sh send PEER PATH...", "ipc call raven", "ipc offer", "ipc sendTo"):
+            self.assertIn(w, text)
+        shell = (ROOT / "shell.qml").read_text()
+        for fn in ("function offer(path: string)", "function sendTo(peer: string)", "function state(): string"):
+            self.assertIn(fn, shell)                               # what the script calls is there to be called

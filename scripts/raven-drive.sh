@@ -1,0 +1,30 @@
+#!/bin/sh
+# raven-drive.sh — RAVEN as a place in INDEX, the file manager (ROADMAP 27, 40): the computers RAVEN sees on your network
+# show in its sidebar like drives, and files dropped on one are sent to it. RAVEN itself runs in the shell
+# (services/Raven.qml); this script only asks it. Nothing is sent that you did not drop there, and a computer you have
+# not met before still waits for the six digits in RAVEN's panel.
+#
+#   raven-drive.sh state                 one JSON line: {on, running, me, peers, transfers, dir, error}; {} when the
+#                                        shell does not answer
+#   raven-drive.sh send PEER PATH...     send these files to that computer (its id or its name); folders are left out
+set -u
+root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+ipc() { qs -p "$root" ipc call raven "$@" 2>/dev/null; }
+case "${1:-}" in
+    state)
+        out=$(ipc state) && [ -n "$out" ] && printf '%s\n' "$out" || echo '{}' ;;
+    send)
+        [ $# -ge 3 ] || { echo "usage: raven-drive.sh send PEER PATH..." >&2; exit 2; }
+        peer=$2; shift 2
+        sent=0
+        for f in "$@"; do
+            p=$(realpath -- "$f" 2>/dev/null) || continue
+            [ -f "$p" ] || { echo "skipped $f: not a file"; continue; }
+            # one file a call: the shell's "offer" holds one path, and sendTo sends what is held
+            ipc offer "$p" >/dev/null || { echo "error: the shell does not answer"; exit 1; }
+            ipc sendTo "$peer" >/dev/null || { echo "error: the shell does not answer"; exit 1; }
+            sent=$((sent + 1))
+        done
+        echo "ok sent $sent to $peer" ;;
+    *) echo "usage: raven-drive.sh state | send PEER PATH..." >&2; exit 2 ;;
+esac
