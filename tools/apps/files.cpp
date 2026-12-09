@@ -12,6 +12,7 @@
 //   revish-files [FOLDER] --view list|icons|compact    in that view, this once
 //   revish-files FOLDER --split [OTHER] [--right]      two panes, the second on OTHER; --right makes it the active one
 //   revish-files FOLDER --search TEXT                  names with the text, in the folder and below it
+//   revish-files [FOLDER] --dialogs [PICTURES-DIR]     every dialog there is, shown offscreen and measured, as JSON
 //   revish-files --complete TEXT                       what the path field would offer for this text, as JSON
 //   revish-files --properties PATH                     what Properties says about it, as JSON
 //   revish-files --set-icon ICON FOLDER                give the folder an icon of its own ("" for the usual one)
@@ -57,7 +58,6 @@
 #include <QListWidget>
 #include <QMainWindow>
 #include <QMenu>
-#include <QMessageBox>
 #include <QMimeData>
 #include <QMimeDatabase>
 #include <QPainter>
@@ -476,6 +476,60 @@ public:
                            {"leastWidth", dlg.minimumWidth()}, {"leastHeight", dlg.minimumHeight()}, {"fieldHeight", edit->minimumHeight()},
                            {"selected", edit->selectedText()}};
     }
+    // Every dialog INDEX can open, built the way it is shown and shown offscreen: its kind, the least size its kind
+    // promises, the size it holds, and whether anything in it is cut off or squeezed. With a folder to write into, a
+    // picture of each.
+    QJsonArray dialogsForTest(const QString& pictures) {
+        QJsonArray out;
+        QString longName = "a file with a rather long name that has to fit somewhere sensible.tar.gz";
+        auto report = [&](const QString& what, QDialog& dlg) {
+            dlg.show();
+            QCoreApplication::processEvents();
+            const char* kind = dlg.property("kind").toByteArray().constData();
+            int w = 0, h = 0;
+            QByteArray kindName = dlg.property("kind").toByteArray();
+            for (const DialogKind& k : Dialogs) if (kindName == k.name) { w = px(k.width); h = px(k.height); }
+            Q_UNUSED(kind);
+            bool cut = false, squeezed = false;
+            for (QWidget* child : dlg.findChildren<QWidget*>()) {
+                if (!child->isVisibleTo(&dlg) || child->window() != &dlg) continue;
+                bool control = qobject_cast<QPushButton*>(child) || qobject_cast<QLineEdit*>(child) || qobject_cast<QCheckBox*>(child);
+                if (!control && !qobject_cast<QLabel*>(child)) continue;
+                QRect r(child->mapTo(&dlg, QPoint(0, 0)), child->size());
+                if (!dlg.rect().contains(r)) cut = true;
+                if (control && (child->height() < px(22) || child->width() < px(40)) && !qobject_cast<QCheckBox*>(child)) squeezed = true;
+                if (auto* label = qobject_cast<QLabel*>(child))
+                    if (label->wordWrap() && label->height() < label->heightForWidth(label->width())) squeezed = true;
+            }
+            if (!pictures.isEmpty()) dlg.grab().save(pictures + "/" + what + ".png");
+            out.append(QJsonObject{{"dialog", what}, {"kind", QString::fromLatin1(kindName)}, {"leastWidth", w}, {"leastHeight", h},
+                                   {"minimumWidth", dlg.minimumWidth()}, {"minimumHeight", dlg.minimumHeight()},
+                                   {"width", dlg.width()}, {"height", dlg.height()}, {"cut", cut}, {"squeezed", squeezed}});
+            dlg.hide();
+        };
+        { QDialog d(this); buildAsk(d, "Rename", "New name:", longName, true); report("rename", d); }
+        { QDialog d(this); buildAsk(d, "New Folder", "Folder name:", "New Folder", false); report("new-folder", d); }
+        { QDialog d(this); buildAsk(d, "New File", "File name:", "New File.txt", true); report("new-file", d); }
+        { QDialog d(this); buildAsk(d, "Rename 12 Items", "New name (# is the number, {name} the old name):", "{name} #", false); report("rename-many", d); }
+        { QDialog d(this); buildAsk(d, "Compress to Archive", "Archive name (.tar.gz, .tar.xz, .tar.zst or .zip):", "folder.tar.gz", true); report("compress", d); }
+        { QDialog d(this); buildAsk(d, "Select", "Names like (* for anything, ? for one letter):", "*", false); report("select-by-name", d); }
+        { QDialog d(this); buildChoice(d, "confirm", "Empty Trash", "Delete everything in the Trash for good?", "This cannot be undone.", {"Cancel", "Empty the Trash"}, 0);
+          report("empty-trash", d); }
+        { QDialog d(this); buildChoice(d, "confirm", "Delete Permanently", "Delete “" + longName + "” for good?", "This cannot be undone: they do not go to the Trash.",
+                                       {"Cancel", "Delete"}, 0); report("delete", d); }
+        { QDialog d(this); buildChoice(d, "confirm", "INDEX", "The queue is still working.", "Closing the window cancels what is left; what is already done stays.",
+                                       {"Keep It Open", "Close"}, 0); report("close-while-working", d); }
+        { QDialog d(this); QCheckBox* box = nullptr;
+          buildChoice(d, "conflict", "Copy 3 items to Documents", "“" + longName + "” is already in /home/someone/Documents/a folder/another folder.",
+                      "Skip leaves it as it is. Keep both gives the new one a numbered name. Replace moves the one that is there to the Trash first.",
+                      {"Skip", "Keep Both", "Replace", "Cancel the Job"}, 0, "Do the same for the rest of this job", &box); report("name-taken", d); }
+        { QDialog d(this); buildChoice(d, "notice", "Rename", "That name is taken here.", QString(), {"OK"}, 0); report("notice", d); }
+        { QDialog d(this); buildProperties(d, m_currentPath); report("properties", d); }
+        { QDialog d(this); QString chosen; bool decided = false; buildIconChooser(d, m_currentPath, &chosen, &decided); report("folder-icon", d); }
+        { QFileDialog d(this, "A picture for the folder", QDir::homePath(), "Pictures (*.png)"); d.setOption(QFileDialog::DontUseNativeDialog); holdSize(d, "picture");
+          report("picture-for-icon", d); }
+        return out;
+    }
     // as if the pointer were on this file's row and Space were pressed
     void lookAtForTest(const QString& path) {
         show();
@@ -515,9 +569,9 @@ public:
 
 protected:
     void closeEvent(QCloseEvent* event) override {
-        if (!m_queue.idle() &&
-            QMessageBox::question(this, "INDEX", "The queue is still working. Closing the window cancels what is left; "
-                                  "what is already done stays.", QMessageBox::Close | QMessageBox::Cancel, QMessageBox::Cancel) != QMessageBox::Close) {
+        if (!m_queue.idle() && !m_unattended &&
+            choose("confirm", "INDEX", "The queue is still working.", "Closing the window cancels what is left; what is already done stays.",
+                   {"Keep It Open", "Close"}, 0) != 1) {
             event->ignore();
             return;
         }
@@ -1235,6 +1289,12 @@ private:
             #fmCard { background-color: %19; border-radius: %20px; border: 1px solid transparent; }
             #fmCard[active="true"] { border-color: %11; }
             #fmPaneWhere { color: %12; font-size: %24px; padding: 2px %8px %14px %8px; }
+            QPushButton:default { border: 1px solid %16; }
+            QCheckBox::indicator { width: %7px; height: %7px; border: 1px solid %12; border-radius: 3px; background: %13; }
+            QCheckBox::indicator:checked { background: %16; border-color: %16; }
+            #fmDialogText { font-weight: 600; background: transparent; }
+            #fmDialogDetail { color: %12; background: transparent; }
+            QDialog QLabel, QDialog QCheckBox { background: transparent; }
             #fmEmpty { background: transparent; color: %12; font-size: %5px; }
             #fmPaneWhere[active="true"] { color: %2; }
             #fmCard QWidget { background-color: %19; }
@@ -1748,18 +1808,93 @@ private:
         auto stem = nameStem(suggestion);
         if (nameOnly && stem > 0) edit->setSelection(0, stem); else edit->selectAll();
         edit->setFocus();
-        holdSize(dlg, px(500), px(150));
+        holdSize(dlg, "question");
         return edit;
     }
-    // A dialog's size, settled before it shows and given to the window manager as its least: some of them hand a new
-    // window less room than it asked for, and a dialog squeezed under its content is unusable (a field a few pixels
-    // high, buttons cut off).
-    static void holdSize(QDialog& dlg, int leastWidth, int leastHeight) {
+    // Every dialog INDEX opens has a kind, and every kind a least size it can never open below (at the usual scale;
+    // a bigger interface scales them). A window manager may hand a new window less room than it asks for, and a
+    // dialog squeezed under its content is unusable: a field a few pixels high, buttons cut off. So each dialog
+    // settles its size before it shows and gives it to the window manager as its least; its text wraps inside it.
+    struct DialogKind { const char* name; int width, height; };
+    static constexpr DialogKind Dialogs[] = {
+        {"question", 500, 150},      // a text answer: rename, new folder, new file, compress, select by name
+        {"confirm", 480, 180},       // yes or no: delete for good, empty the Trash, close with work under way
+        {"conflict", 560, 240},      // a name is taken: skip, keep both, replace
+        {"notice", 440, 150},        // something could not be done
+        {"properties", 480, 340},
+        {"icons", 500, 420},         // a folder's own icon
+        {"picture", 720, 480},       // choosing a picture file for it
+    };
+    void holdSize(QDialog& dlg, const char* kind) const {
+        int w = 440, h = 150;
+        for (const DialogKind& k : Dialogs) if (!qstrcmp(k.name, kind)) { w = k.width; h = k.height; }
+        dlg.setProperty("kind", kind);
         dlg.ensurePolished();
         if (dlg.layout()) dlg.layout()->activate();
-        QSize want = dlg.sizeHint().expandedTo(QSize(leastWidth, leastHeight));
+        QSize want = dlg.sizeHint().expandedTo(QSize(px(w), px(h)));
         dlg.setMinimumSize(want);
         dlg.resize(want);
+    }
+    // A dialog of buttons: what is asked, a line of explanation, perhaps a box to tick, and the buttons in a row that
+    // is never cut. The buttons are returned in order; the one clicked is the dialog's "picked".
+    QList<QPushButton*> buildChoice(QDialog& dlg, const char* kind, const QString& title, const QString& text, const QString& detail,
+                                    const QStringList& labels, int safe, const QString& tick = QString(), QCheckBox** box = nullptr) const {
+        dlg.setWindowTitle(title);
+        dlg.setProperty("picked", safe);
+        auto* lay = new QVBoxLayout(&dlg);
+        lay->setContentsMargins(px(18), px(16), px(18), px(14));
+        lay->setSpacing(px(8));
+        auto* head = new QLabel(text, &dlg);
+        head->setObjectName("fmDialogText");
+        head->setWordWrap(true);
+        head->setTextInteractionFlags(Qt::TextSelectableByMouse);
+        lay->addWidget(head);
+        if (!detail.isEmpty()) {
+            auto* more = new QLabel(detail, &dlg);
+            more->setObjectName("fmDialogDetail");
+            more->setWordWrap(true);
+            lay->addWidget(more);
+        }
+        if (!tick.isEmpty()) {
+            auto* check = new QCheckBox(tick, &dlg);
+            lay->addWidget(check);
+            if (box) *box = check;
+        }
+        lay->addStretch(1);
+        auto* row = new QHBoxLayout();
+        row->setSpacing(px(8));
+        row->addStretch(1);
+        QList<QPushButton*> buttons;
+        for (int i = 0; i < labels.size(); ++i) {
+            auto* b = new QPushButton(labels[i], &dlg);
+            b->setMinimumHeight(px(32));
+            b->setMinimumWidth(px(84));
+            b->setAutoDefault(false);
+            b->setDefault(i == safe);                               // Enter and Escape take the safe one
+            QObject::connect(b, &QPushButton::clicked, &dlg, [&dlg, i] { dlg.setProperty("picked", i); dlg.accept(); });
+            row->addWidget(b);
+            buttons.append(b);
+        }
+        lay->addLayout(row);
+        if (safe >= 0 && safe < buttons.size()) buttons[safe]->setFocus();
+        holdSize(dlg, kind);
+        return buttons;
+    }
+    // ask with buttons; the index of the one chosen. Closing the dialog or Escape is the safe one. With no one at the
+    // window (tests) the answer is the button REVISH_FILES_ANSWER names, else the safe one.
+    int choose(const char* kind, const QString& title, const QString& text, const QString& detail, const QStringList& labels, int safe,
+               const QString& tick = QString(), bool* ticked = nullptr) {
+        if (m_unattended) {
+            QString said = qEnvironmentVariable("REVISH_FILES_ANSWER");
+            for (int i = 0; i < labels.size(); ++i) if (!said.isEmpty() && labels[i].compare(said, Qt::CaseInsensitive) == 0) return i;
+            return safe;
+        }
+        QDialog dlg(this);
+        QCheckBox* box = nullptr;
+        buildChoice(dlg, kind, title, text, detail, labels, safe, tick, &box);
+        if (dlg.exec() != QDialog::Accepted) return safe;
+        if (ticked && box) *ticked = box->isChecked();
+        return dlg.property("picked").toInt();
     }
     // how wide the field must be to show the whole suggestion, up to most of the screen
     int askWidth(const QString& suggestion) const {
@@ -1774,7 +1909,7 @@ private:
         return dot > 0 ? dot : 0;
     }
     void tell(const QString& title, const QString& text) {
-        if (m_unattended) m_statusLabel->setText(text); else QMessageBox::warning(this, title, text);
+        if (m_unattended) m_statusLabel->setText(text); else choose("notice", title, text, QString(), {"OK"}, 0);
     }
 
     // ------------------------------------------------------------------------------------------ three views
@@ -2149,6 +2284,15 @@ private:
     // the folder's own icon: a few of the theme's folders to pick from, any picture, or back to the usual one
     void chooseFolderIcon(const QString& dir) {
         QDialog dlg(this);
+        QString chosen;
+        bool decided = false;
+        buildIconChooser(dlg, dir, &chosen, &decided);
+        dlg.exec();
+        if (decided) applyFolderIcon(dir, chosen);
+    }
+    void buildIconChooser(QDialog& dlg, const QString& dir, QString* chosenOut, bool* decidedOut) {
+        QString& chosen = *chosenOut;
+        bool& decided = *decidedOut;
         dlg.setWindowTitle("Icon for " + QFileInfo(dir).fileName());
         auto* lay = new QVBoxLayout(&dlg);
         auto* list = new QListWidget(&dlg);
@@ -2179,18 +2323,19 @@ private:
         auto* usual = buttons->addButton("The Usual Icon", QDialogButtonBox::ResetRole);
         buttons->addButton(QDialogButtonBox::Cancel);
         lay->addWidget(buttons);
-        QString chosen;
-        bool decided = false;
         connect(list, &QListWidget::itemClicked, &dlg, [&](QListWidgetItem* it) { chosen = it->data(RolePath).toString(); decided = true; dlg.accept(); });
         connect(picture, &QPushButton::clicked, &dlg, [&] {
-            QString file = QFileDialog::getOpenFileName(&dlg, "A picture for the folder", QDir::homePath(), "Pictures (*.png *.svg *.jpg *.jpeg *.webp *.ico)");
+            QFileDialog pick(&dlg, "A picture for the folder", QDir::homePath(), "Pictures (*.png *.svg *.jpg *.jpeg *.webp *.ico)");
+            pick.setOption(QFileDialog::DontUseNativeDialog);       // ours, so it holds its size like the rest
+            pick.setFileMode(QFileDialog::ExistingFile);
+            holdSize(pick, "picture");
+            QString file = pick.exec() == QDialog::Accepted ? pick.selectedFiles().value(0) : QString();
             if (!file.isEmpty()) { chosen = file; decided = true; dlg.accept(); }
         });
         connect(usual, &QPushButton::clicked, &dlg, [&] { chosen.clear(); decided = true; dlg.accept(); });
         connect(buttons, &QDialogButtonBox::rejected, &dlg, &QDialog::reject);
-        holdSize(dlg, px(500), px(420));
-        dlg.exec();
-        if (decided) applyFolderIcon(dir, chosen);
+        for (QAbstractButton* b : buttons->buttons()) b->setMinimumHeight(px(32));
+        holdSize(dlg, "icons");
     }
     void applyFolderIcon(const QString& dir, const QString& icon) {
         if (!setFolderIcon(dir, icon)) { tell("Icon", "The icon could not be kept: the folder cannot be written in."); return; }
@@ -2246,8 +2391,12 @@ private:
     }
 
     void showProperties(const QString& path) {
-        QJsonObject o = propertiesOf(path, false);
         QDialog dlg(this);
+        buildProperties(dlg, path);
+        dlg.exec();
+    }
+    void buildProperties(QDialog& dlg, const QString& path) {
+        QJsonObject o = propertiesOf(path, false);
         dlg.setWindowTitle(o.value("name").toString());
         auto* form = new QFormLayout(&dlg);
         form->setLabelAlignment(Qt::AlignRight);
@@ -2306,8 +2455,8 @@ private:
             timer->start(100);
         }
         perms->setMinimumHeight(px(32));
-        holdSize(dlg, px(480), px(320));
-        dlg.exec();
+        for (QAbstractButton* b : buttons->buttons()) b->setMinimumHeight(px(32));
+        holdSize(dlg, "properties");
     }
 
     // ------------------------------------------------------------------------------------------ drives
@@ -3227,26 +3376,12 @@ private:
     void askConflict(const fq::Job& j) {
         m_asking = true;
         QFileInfo taken(j.conflict);
-        QMessageBox box(this);
-        box.setWindowTitle(j.title());
-        box.setIcon(QMessageBox::Question);
-        box.setText(QString("“%1” is already in %2.").arg(taken.fileName(), taken.absolutePath()));
-        box.setInformativeText("Skip leaves it as it is. Keep both gives the new one a numbered name. "
-                               "Replace moves the one that is there to the Trash first.");
-        auto* skip = box.addButton("Skip", QMessageBox::RejectRole);
-        auto* both = box.addButton("Keep both", QMessageBox::AcceptRole);
-        auto* replace = box.addButton("Replace", QMessageBox::DestructiveRole);
-        auto* stop = box.addButton("Cancel the job", QMessageBox::ResetRole);
-        auto* rest = new QCheckBox("Do the same for the rest of this job", &box);
-        box.setCheckBox(rest);
-        box.setDefaultButton(skip);
-        box.setEscapeButton(skip);
-        holdSize(box, px(520), px(180));
-        box.exec();
-        if (box.clickedButton() == stop) m_queue.cancel(j.id);
-        else m_queue.resolve(j.id, box.clickedButton() == both ? fq::Policy::KeepBoth : box.clickedButton() == replace ? fq::Policy::Replace : fq::Policy::Skip,
-                             rest->isChecked());
-        Q_UNUSED(skip);
+        bool rest = false;
+        int picked = choose("conflict", j.title(), QString("“%1” is already in %2.").arg(taken.fileName(), taken.absolutePath()),
+                            "Skip leaves it as it is. Keep both gives the new one a numbered name. Replace moves the one that is there to the Trash first.",
+                            {"Skip", "Keep Both", "Replace", "Cancel the Job"}, 0, "Do the same for the rest of this job", &rest);
+        if (picked == 3) m_queue.cancel(j.id);
+        else m_queue.resolve(j.id, picked == 1 ? fq::Policy::KeepBoth : picked == 2 ? fq::Policy::Replace : fq::Policy::Skip, rest);
         m_asking = false;
     }
 
@@ -3289,9 +3424,10 @@ private:
         if (isRavenUri(m_currentPath) || isVirtualList(m_currentPath)) return;
         auto sel = selectedEntries();
         if (sel.isEmpty()) return;
-        if (QMessageBox::question(this, "Delete Permanently",
-                                  QString("Permanently delete %1 item(s)? This cannot be undone.").arg(sel.size()),
-                                  QMessageBox::Yes | QMessageBox::Cancel, QMessageBox::Cancel) != QMessageBox::Yes)
+        if (choose("confirm", "Delete Permanently", QString("Delete %1 for good?").arg(sel.size() == 1 ? "“" + QFileInfo(sel.first().path).fileName() + "”"
+                                                                                                       : QString("these %1 items").arg(sel.size())),
+                   sel.size() == 1 ? "This cannot be undone: it does not go to the Trash." : "This cannot be undone: they do not go to the Trash.",
+                   {"Cancel", "Delete"}, 0) != 1)
             return;
         QStringList sources, infos;
         for (const auto& e : sel) { sources.append(e.path); infos.append(e.trashInfo); }
@@ -3299,8 +3435,7 @@ private:
     }
 
     void emptyTrash() {
-        if (QMessageBox::question(this, "Empty Trash", "Permanently delete all items in the Trash? This cannot be undone.",
-                                  QMessageBox::Yes | QMessageBox::Cancel, QMessageBox::Cancel) != QMessageBox::Yes)
+        if (choose("confirm", "Empty Trash", "Delete everything in the Trash for good?", "This cannot be undone.", {"Cancel", "Empty the Trash"}, 0) != 1)
             return;
         QStringList sources, infos;
         for (const fq::TrashPlace& place : fq::allTrashes()) {      // every drive's Trash
@@ -3644,7 +3779,8 @@ int main(int argc, char** argv) {
     bool drop = false, icons = false, completing = false, hold = false, placing = false;
     QString placePath, placeBefore, search, chmodLetters, chmodPath, mount, unmount;
     bool eject = false, split = false, right = false, closing = false;
-    QString splitOther, askShape, lookAt;
+    QString splitOther, askShape, lookAt, dialogPictures;
+    bool dialogs = false;
     QStringList outside, outsideAfter;
     auto changeOutside = [](const QStringList& changes) {          // as another program would: "+PATH" makes a file, "-PATH" removes one
         for (const QString& change : changes) {
@@ -3676,6 +3812,7 @@ int main(int argc, char** argv) {
         else if (args[i] == "--then-outside" && i + 1 < args.size()) { while (i + 1 < args.size() && !args[i + 1].startsWith("--")) outsideAfter.append(args[++i]); }
         else if (args[i] == "--look-at" && i + 1 < args.size()) { lookAt = args[++i]; looking = true; }
         else if (args[i] == "--ask-shape" && i + 1 < args.size()) askShape = args[++i];
+        else if (args[i] == "--dialogs") { dialogs = true; if (i + 1 < args.size() && !args[i + 1].startsWith("--")) dialogPictures = args[++i]; }
         else if (args[i] == "--close") closing = true;
         else if (args[i] == "--split") { split = true; if (i + 1 < args.size() && !args[i + 1].startsWith("--")) splitOther = args[++i]; }
         else if (args[i] == "--right") right = true;
@@ -3716,6 +3853,13 @@ int main(int argc, char** argv) {
     if (split) win.splitForTest(splitOther, right);
     if (!askShape.isNull()) {                                     // how the question for this name would open: tests
         QByteArray text = QJsonDocument(win.askShapeForTest(askShape, shot)).toJson(QJsonDocument::Compact);
+        fwrite(text.constData(), 1, size_t(text.size()), stdout);
+        fputc('\n', stdout);
+        return 0;
+    }
+    if (dialogs) {                                                // every dialog there is, measured: tests
+        win.show();
+        QByteArray text = QJsonDocument(win.dialogsForTest(dialogPictures)).toJson(QJsonDocument::Compact);
         fwrite(text.constData(), 1, size_t(text.size()), stdout);
         fputc('\n', stdout);
         return 0;

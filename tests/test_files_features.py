@@ -1000,3 +1000,66 @@ class LiveFolders(Base):
         self.assertEqual(sorted(Path(p).name for p in state["selected"]), ["b.txt", "d.txt"])          # still the two that were chosen
         out = self.run_files(self.here, "--action", "select-pattern", "--then-outside", f"-{self.here}/b.txt", REVISH_FILES_ANSWER="[bd].txt")
         self.assertEqual([Path(p).name for p in out["state"]["selected"]], ["d.txt"])               # one of them gone: the other stays chosen
+
+
+class Dialogs(Base):
+    """Every dialog INDEX opens has a kind with a least size it can never open below. They are all built the way they
+    are shown, shown offscreen and measured."""
+
+    LEAST = {"question": (500, 150), "confirm": (480, 180), "conflict": (560, 240), "notice": (440, 150), "properties": (480, 340),
+             "icons": (500, 420), "picture": (720, 480)}
+    ALL = {"rename", "new-folder", "new-file", "rename-many", "compress", "select-by-name", "empty-trash", "delete", "close-while-working",
+           "name-taken", "notice", "properties", "folder-icon", "picture-for-icon"}
+
+    def test_every_dialog_holds_its_least_size_and_cuts_nothing(self):
+        pictures = self.tmp / "pictures"
+        pictures.mkdir()
+        (self.here / "a folder").mkdir()
+        found = self.run_files(self.here, "--dialogs", pictures)
+        self.assertEqual({d["dialog"] for d in found}, self.ALL)
+        for d in found:
+            with self.subTest(dialog=d["dialog"]):
+                self.assertEqual((d["leastWidth"], d["leastHeight"]), self.LEAST[d["kind"]])        # its kind's promise
+                self.assertGreaterEqual(d["minimumWidth"], d["leastWidth"])                        # is what the window manager is told
+                self.assertGreaterEqual(d["minimumHeight"], d["leastHeight"])
+                self.assertGreaterEqual(d["width"], d["minimumWidth"])                             # and what it opens at
+                self.assertGreaterEqual(d["height"], d["minimumHeight"])
+                self.assertFalse(d["cut"], "something sticks out of the dialog")
+                self.assertFalse(d["squeezed"], "a button, a field or a wrapped text has less room than it needs")
+                self.assertGreater((pictures / (d["dialog"] + ".png")).stat().st_size, 1000)
+
+    def test_no_stock_message_or_input_box_is_left_and_every_dialog_passes_through_the_one_helper(self):
+        source = (ROOT / "tools/apps/files.cpp").read_text()
+        window = source[source.index("class FileManagerWindow"):source.index("} // namespace")]
+        for stock in ("QMessageBox", "QInputDialog", "QFileDialog::getOpenFileName", "QColorDialog", "QFontDialog", "QErrorMessage"):
+            self.assertNotIn(stock, source, stock)
+        # a dialog is only ever made to be handed to one of the builders, each of which ends in holdSize
+        import re
+        made = len(re.findall(r"\bQDialog (?:dlg|d)\(this\)", window))
+        built = len(re.findall(r"build(?:Ask|Choice|Properties|IconChooser)\((?:dlg|d),", window))
+        self.assertGreater(made, 10)
+        self.assertEqual(made, built)
+        for builder in ("QLineEdit* buildAsk(", "QList<QPushButton*> buildChoice(", "void buildProperties(", "void buildIconChooser("):
+            body = window[window.index(builder):]
+            body = body[:body.index("\n    }\n")]
+            self.assertIn("holdSize(dlg, ", body, builder)
+        for kind in self.LEAST:
+            self.assertIn(f'{{"{kind}", {self.LEAST[kind][0]}, {self.LEAST[kind][1]}}}', window)
+
+    def test_a_confirmation_does_nothing_unless_it_is_answered_yes(self):
+        (self.here / "doomed.txt").write_text("d")
+        self.do("trash", self.here / "doomed.txt")
+        trashed = self.tmp / "data/Trash/files/doomed.txt"
+        for answer in (None, "Cancel", "nonsense"):                 # no answer, the safe one, something else: nothing goes
+            extra = {} if answer is None else {"REVISH_FILES_ANSWER": answer}
+            self.run_files("trash:///", "--action", "empty-trash", **extra)
+            self.run_files("trash:///", "--action", "delete", trashed, **extra)
+            self.assertTrue(trashed.exists(), answer)
+        out = self.run_files("trash:///", "--action", "delete", trashed, REVISH_FILES_ANSWER="Delete")
+        self.assertFalse(trashed.exists())
+        self.assertEqual(list((self.tmp / "data/Trash/info").iterdir()), [])
+        (self.here / "a.txt").write_text("a")
+        (self.here / "b.txt").write_text("b")
+        self.do("trash", self.here / "a.txt", self.here / "b.txt")
+        self.run_files("trash:///", "--action", "empty-trash", REVISH_FILES_ANSWER="empty the trash")
+        self.assertEqual(list((self.tmp / "data/Trash/files").iterdir()), [])
