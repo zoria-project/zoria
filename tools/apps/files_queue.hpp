@@ -378,24 +378,37 @@ private:
             QString inner = QFileInfo(destDir).canonicalFilePath() + "/", outer = sfi.canonicalFilePath() + "/";
             if (inner.startsWith(outer)) { error(s, "Cannot put the folder " + fileName + " inside itself"); return; }
         }
+        bool replace = false;
         if (there(target)) {
             Policy p = (!move && sameFolder) ? Policy::KeepBoth : decide(s, target);     // a copy beside itself: a duplicate
             if (s.cancel) return;
             if (p == Policy::Skip || p == Policy::Ask) { with(s, [&](Job& j) { j.skipped.append(fileName); j.done += size; }); return; }
             if (p == Policy::KeepBoth) target = uniqueSibling(destDir, fileName);
-            else if (!toTrash(s, target)) return;                                         // replace: the old one to the Trash
+            else replace = true;
         }
-        if (move && QFile::rename(src, target)) {
-            with(s, [&](Job& j) { j.results.append(target); j.done += size; });
-            return;
-        }
+        // The new one is made whole beside its place first (a rename when it is a move within one filesystem, a copy
+        // otherwise). Only then does a replaced one go to the Trash, so a copy that fails or is cancelled has cost nothing.
         QString part = QDir(destDir).filePath("." + fileName + ".revish-part-" + QString::number(s.job.id));
-        removeTree(part);
-        if (!copyTree(s, src, part)) { removeTree(part); return; }
+        if (there(part)) part = uniqueSibling(destDir, "." + fileName + ".revish-part-" + QString::number(s.job.id));   // never ours to remove
+        const bool renamed = move && QFile::rename(src, part);
+        if (renamed) with(s, [&](Job& j) { j.done += size; });
+        else if (!copyTree(s, src, part)) { removeTree(part); return; }
+        auto undo = [&] { if (renamed) QFile::rename(part, src); else removeTree(part); };
+        if (s.cancel) { undo(); return; }
+        if (replace && there(target) && !toTrash(s, target)) { undo(); return; }
         if (there(target)) target = uniqueSibling(destDir, fileName);                   // taken in the meantime: both stay
-        if (!QFile::rename(part, target)) { removeTree(part); error(s, "Cannot finish " + target); return; }
-        if (move && !removeTree(src)) error(s, fileName + " was copied, but the original could not be removed");
+        if (!QFile::rename(part, target)) { undo(); error(s, "Cannot finish " + target); return; }
+        if (move && !renamed && !removeTree(src)) error(s, fileName + " was copied, but the original could not be removed");
         with(s, [&](Job& j) { j.results.append(target); });
+    }
+
+    // what no job may move away, trash or delete: the root, your home, and anything your home is inside
+    static bool guarded(const QString& path) {
+        QFileInfo fi(path);
+        if (fi.isSymLink()) return false;                           // a link is only a link
+        QString real = fi.canonicalFilePath(), home = QFileInfo(QDir::homePath()).canonicalFilePath();
+        if (real.isEmpty()) return false;
+        return real == "/" || real == home || home.startsWith(real + "/");
     }
 
     bool erase(Slot& s, const QString& path) {
@@ -504,7 +517,10 @@ private:
                 int items = 0;
                 for (const QString& src : job.sources) { sizes.append(measure(src, &items, s.cancel)); total += sizes.last(); }
                 with(s, [&](Job& j) { j.total = total; j.items = items; });
-                for (int i = 0; i < job.sources.size() && !s.cancel; ++i) place(s, job.sources[i], sizes[i], job.kind == Kind::Move);
+                for (int i = 0; i < job.sources.size() && !s.cancel; ++i) {
+                    if (job.kind == Kind::Move && guarded(job.sources[i])) { error(s, job.sources[i] + " is not to be moved"); continue; }
+                    place(s, job.sources[i], sizes[i], job.kind == Kind::Move);
+                }
                 return;
             }
             case Kind::Trash:
@@ -512,16 +528,18 @@ private:
                 for (const QString& src : job.sources) {
                     if (s.cancel) return;
                     with(s, [&](Job& j) { j.current = src; });
+                    if (guarded(src)) { error(s, src + " is not to be trashed"); continue; }
                     if (toTrash(s, src)) with(s, [&](Job& j) { j.results.append(src); });
                     with(s, [](Job& j) { j.itemsDone = int(j.results.size()); });
                 }
                 return;
             case Kind::Delete: {
                 int items = 0;
-                for (const QString& src : job.sources) measure(src, &items, s.cancel);
+                for (const QString& src : job.sources) if (!guarded(src)) measure(src, &items, s.cancel);
                 with(s, [&](Job& j) { j.items = items; });
                 for (int i = 0; i < job.sources.size() && !s.cancel; ++i)
-                    if (erase(s, job.sources[i])) {
+                    if (guarded(job.sources[i]) || job.sources[i].trimmed().isEmpty()) error(s, "\"" + job.sources[i] + "\" is not to be deleted");
+                    else if (erase(s, job.sources[i])) {
                         if (!job.extra.value(i).isEmpty()) QFile::remove(job.extra[i]);
                         with(s, [&](Job& j) { j.results.append(job.sources[i]); });
                     }

@@ -12,6 +12,7 @@ ColumnLayout {
     id: root
     spacing: 4
     property bool available: false
+    property bool salon: false                 // LOOKING GLASS's CONTROL: the same pills as its other rows, in sentence case
 
     // is a profiles daemon on the system bus at all?
     Process {
@@ -21,13 +22,56 @@ ColumnLayout {
     }
 
     readonly property var modes: [
-        { label: "SAVER", value: PowerProfile.PowerSaver, tip: "power saver" },
+        { label: "SAVER", value: PowerProfile.PowerSaver, tip: "saver" },
         { label: "BALANCED", value: PowerProfile.Balanced, tip: "balanced" },
         { label: "PERFORMANCE", value: PowerProfile.Performance, tip: "performance" }
     ]
 
     RowLayout {
         Layout.fillWidth: true
+        visible: root.salon
+        spacing: 6
+        Text {
+            text: "Power"
+            color: Theme.amber
+            font.family: Theme.fontDisplay
+            font.pixelSize: Theme.fontNormal
+            font.bold: true
+            Layout.rightMargin: 4
+        }
+        Repeater {
+            model: root.modes
+            Rectangle {
+                id: pill
+                required property var modelData
+                readonly property bool usable: root.available && (modelData.value !== PowerProfile.Performance || PowerProfiles.hasPerformanceProfile)
+                readonly property bool current: root.available && PowerProfiles.profile === modelData.value
+                Layout.fillWidth: true
+                Layout.preferredHeight: Theme.px(28)
+                radius: height / 2
+                opacity: usable ? 1 : 0.45
+                color: current ? Qt.alpha(Theme.accent, 0.24) : pillMouse.containsMouse && usable ? Theme.bgRaised : Theme.bgAlt
+                border.width: 1
+                border.color: current ? Theme.accent : Qt.alpha(Theme.amber, 0.3)
+                Text {
+                    anchors.centerIn: parent
+                    text: pill.modelData.tip.charAt(0).toUpperCase() + pill.modelData.tip.slice(1)
+                    color: pill.current ? Theme.fg : Theme.fgDim
+                    font.family: Theme.fontDisplay
+                    font.pixelSize: Theme.fontSmall
+                    font.bold: pill.current
+                }
+                MouseArea {
+                    id: pillMouse
+                    anchors.fill: parent; hoverEnabled: true; enabled: pill.usable; cursorShape: Qt.PointingHandCursor
+                    onClicked: PowerProfiles.profile = pill.modelData.value
+                }
+            }
+        }
+    }
+    RowLayout {
+        Layout.fillWidth: true
+        visible: !root.salon
         spacing: 6
         Txt { text: Theme.say("POWER"); color: Theme.fgDim; font.pixelSize: Theme.fontSmall; font.weight: Theme.tonal ? Font.DemiBold : Font.Bold; Layout.preferredWidth: 44 }
         Repeater {

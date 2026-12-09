@@ -56,7 +56,15 @@ PanelWindow {
     WlrLayershell.layer: WlrLayer.Top
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
 
+    // a card is named after the thing, and lit while that thing is on (the shared list names some after the act:
+    // "Speaker mute", "No sleep", which read as the opposite of the state under them)
     function quickLabel(key) {
+        if (key === "mute") return "Sound"
+        if (key === "mic") return "Microphone"
+        if (key === "awake") return "Stay awake"
+        if (key === "night") return "Night light"
+        if (key === "dnd") return "Do not disturb"
+        if (key === "remind") return "Reminders"
         const item = QuickToggles.get(key)
         return item ? item.title : key
     }
@@ -65,8 +73,8 @@ PanelWindow {
         if (key === "bluetooth") return Bt.enabled
         if (key === "night") return Display.night
         if (key === "dnd") return Notifs.dnd
-        if (key === "mute") return Audio.muted
-        if (key === "mic") return Audio.micMuted
+        if (key === "mute") return !Audio.muted
+        if (key === "mic") return Audio.micReady && !Audio.micMuted
         if (key === "awake") return SleepLock.active
         if (key === "remind") return reminders.open
         return false
@@ -94,13 +102,13 @@ PanelWindow {
         }
         if (key === "bluetooth") return !Bt.enabled ? "Off" : Bt.connected.length === 1 ? Bt.connected[0].name
             : Bt.connected.length > 1 ? Bt.connected.length + " devices" : "Ready"
-        if (key === "night") return on ? "Warm lamp" : "Daylight"
-        if (key === "dnd") return on ? "Hushed" : "Listening"
-        if (key === "mute") return on ? "Muted" : Math.round(Audio.volume * 100) + "%"
-        if (key === "mic") return on ? "Muted" : "Live"
-        if (key === "awake") return on ? "Wide awake" : "Auto sleep"
-        if (key === "remind") return Reminders.count > 0 ? Reminders.count + " waiting" : "None"
-        if (key === "mail") return "Compose"
+        if (key === "night") return on ? "Warm lamp" : "Off"
+        if (key === "dnd") return on ? "Hushed" : "Off"
+        if (key === "mute") return on ? Math.round(Audio.volume * 100) + "%" : "Muted"
+        if (key === "mic") return on ? "Live" : "Muted"
+        if (key === "awake") return on ? "Never sleeps" : "Sleeps when idle"
+        if (key === "remind") return Reminders.count > 0 ? Reminders.count + " waiting" : "None set"
+        if (key === "mail") return "Write a letter"
         return "Invoke"
     }
     function quickEnabled(key) {
@@ -109,7 +117,7 @@ PanelWindow {
         return true
     }
     function triggerQuick(key) {
-        Sounds.toggle(key === "mail" || QuickToggles.get(key) && QuickToggles.get(key).command ? true : !quickActive(key))
+        Sounds.toggle(key === "mail" || QuickToggles.get(key) && QuickToggles.get(key).command ? true : !quickActive(key))   // the sound of what it becomes
         if (key === "wifi") Net.setWifi(!Net.wifiEnabled)
         else if (key === "bluetooth") Bt.toggle()
         else if (key === "night") Display.toggleNight()
@@ -329,6 +337,9 @@ PanelWindow {
                             Rectangle {
                                 id: qCard
                                 required property string modelData
+                                required property int index
+                                // an odd one out at the end takes the whole row instead of leaving a hole beside it
+                                Layout.columnSpan: index === QuickToggles.visibleIds.length - 1 && index % 2 === 0 ? 2 : 1
                                 readonly property bool active: root.quickActive(modelData)
                                 readonly property bool avail: root.quickEnabled(modelData)
                                 Layout.fillWidth: true
@@ -407,6 +418,7 @@ PanelWindow {
                         Layout.preferredHeight: item ? item.implicitHeight : 0
                         visible: ControlLayout.shown("power")
                         source: "PowerModes.qml"
+                        onLoaded: item.salon = true
                     }
 
                     // ------------------------------------------------ 4. Sound & Brightness Sliders

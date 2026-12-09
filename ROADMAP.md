@@ -465,7 +465,7 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     session and bring back the SDDM greeter on the same seat. Verify on Wayfire, Hyprland and labwc that the user
     can select a session and log in again.
 
-40. **A native Qt 6 file manager (`FOLIO` / `revish-files`).** Open folders from desktop icons and launcher results in the same file manager.
+40. **A native Qt 6 file manager (`revish-files`; its name is still to be chosen).** Open folders from desktop icons and launcher results in the same file manager.
     Follow the active ReviSH preset, icon theme and UI scale live (`app-theme.json`). Support Places sidebar, list and icon-grid views,
     keyboard navigation, copy, cut/move, rename and Freedesktop Trash (including restore and empty trash). Integrate archive workflows
     with `Ark` (open in Ark, extract here, compress selection, with `bsdtar`/`unzip`/`tar` fallbacks). `Space` opens the selection in Quick Look.

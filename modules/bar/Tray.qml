@@ -4,6 +4,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Services.SystemTray
 import qs.config
+import qs.services
 import qs.components
 
 Row {

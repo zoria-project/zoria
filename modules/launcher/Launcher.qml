@@ -657,7 +657,7 @@ PanelWindow {
 
             RowLayout {
                 Layout.fillWidth: true
-                visible: !root.classicHome
+                visible: !root.classicHome && !root.lgMode       // the Looking Glass menu has no title line: the field, then the list
                 TypeText {
                     id: header
                     Layout.fillWidth: true

@@ -298,7 +298,7 @@ class Stage3AttacheAndProgman(unittest.TestCase):
 
 
 class Stage4FileManagerAndIcons(unittest.TestCase):
-    """Native Qt 6 file manager (FOLIO / revish-files), Dolphin & Nemo theming, Trash opening, and icon inheritance/fallbacks."""
+    """Native Qt 6 file manager (revish-files; its name is still to be chosen), Dolphin & Nemo theming, Trash opening, and icon inheritance/fallbacks."""
 
     def test_dolphin_and_nemo_session_profile_theming(self):
         import os

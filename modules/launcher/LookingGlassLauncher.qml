@@ -3,7 +3,7 @@
 //   - Instant drill-down action tree: Apps, Learn, Trigger, Style, Setup, Install, System
 //   - ↑ / ↓ navigate, Enter / → drills in or runs, ← / Backspace (empty query) / Esc steps back up
 //   - Typing immediately filters both menu actions and desktop search results (apps, windows, math, commands, files)
-//   - Right-hand Looking-Glass Curio card shows contextual details & quick actions
+//   - One narrow column: the field, then the list; no side pane, no chips (the user, 2026-12-09)
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
@@ -17,22 +17,13 @@ Item {
 
     property var pathStack: []
     property int menuIndex: 0
-    property int tickRev: 0
 
     readonly property bool searching: launcher.query.trim() !== ""
     readonly property string currentNode: pathStack.length > 0 ? pathStack[pathStack.length - 1] : "root"
 
-    Timer {
-        interval: 1000
-        running: root.visible && Ui.launcher
-        repeat: true
-        onTriggered: { root.tickRev++; watchCanvas.requestPaint() }
-    }
-
     function resetMenu() {
         pathStack = []
         menuIndex = 0
-        watchCanvas.requestPaint()
     }
 
     onVisibleChanged: if (visible) resetMenu()
@@ -406,459 +397,156 @@ Item {
         return false
     }
 
-    readonly property var inspected: {
-        if (searching) {
-            const s = combinedSearchResults[searchIndex]
-            if (!s) return null
-            if (s.isMenuAction) {
-                const m = s.menuItem
-                return { kind: "menu", name: m.label, subtitle: m.menuGroup + (m.badge ? " · " + m.badge : ""), comment: m.desc || "", glyph: m.glyph || "\u2666", icon: "", cls: "" }
-            }
-            const r = s.raw
-            if (!r) return null
-            if (r.kind === "app" && r.entry)
-                return { kind: "app", name: r.name, subtitle: r.entry.genericName || launcher.categoryFor(r.entry), comment: r.entry.comment || "Installed application", icon: r.entry.icon, cls: r.entry.id, entry: r.entry }
-            if (r.kind === "calc")
-                return { kind: "calc", name: "= " + r.value, subtitle: "Calculator", comment: "Press Enter to copy this result to the clipboard.", glyph: "󰃬", icon: "", cls: "" }
-            if (r.kind === "path")
-                return { kind: "path", name: r.name, subtitle: r.path, comment: "Enter opens in file manager · Ctrl+Space opens Quick Look.", icon: "folder", cls: "", path: r.path.replace(/^~/, Quickshell.env("HOME") || "~") }
-            if (r.kind === "window")
-                return { kind: "window", name: r.name, subtitle: "Open window", comment: "Press Enter to focus this window.", icon: r.cls || "", cls: r.cls || "", winId: r.id }
-            if (r.kind === "palette")
-                return { kind: "palette", name: ">" + r.name, subtitle: "Command", comment: (r.entry && r.entry.desc) || "", glyph: "󰆍", icon: "", cls: "" }
-            return { kind: r.kind, name: r.name || launcher.query, subtitle: r.kind.toUpperCase(), comment: "Press Enter to execute.", glyph: "\u2666", icon: "", cls: "" }
-        }
-        const it = activeList[menuIndex]
-        if (!it) return null
-        if (it.kind === "app" && it.entry)
-            return { kind: "app", name: it.entry.name, subtitle: it.entry.genericName || launcher.categoryFor(it.entry), comment: it.desc || "", icon: it.entry.icon, cls: it.entry.id, entry: it.entry }
-        return { kind: it.kind, name: it.label, subtitle: it.kind === "sub" ? "Submenu · " + (it.badge || "") : (it.badge || "Action"), comment: it.desc || "", glyph: it.glyph || "\u2666", icon: "", cls: "" }
-    }
-
+    // One narrow column, keyboard first: the search field (the launcher's own, above), then the menu. No side pane, no
+    // chips, no hints: a row is a sign and a name; a submenu replaces the list and a thin line says where you are.
     ColumnLayout {
         anchors.fill: parent
-        spacing: Theme.gap
+        spacing: 4
 
-        // ---------------------------------------------------- Breadcrumb & Pocket-Watch Bar
-        Rectangle {
-            Layout.fillWidth: true
-            implicitHeight: Theme.px(38)
-            radius: Math.min(Theme.radius, Theme.px(10))
-            color: Theme.bgAlt
-            border.width: 1
-            border.color: Qt.alpha(Theme.amber, 0.42)
-
-            RowLayout {
-                anchors.fill: parent
-                anchors.leftMargin: 10
-                anchors.rightMargin: 10
-                spacing: 8
-
-                Canvas {
-                    id: watchCanvas
-                    Layout.preferredWidth: Theme.px(24)
-                    Layout.preferredHeight: Theme.px(24)
-                    onPaint: {
-                        const unusedTick = root.tickRev
-                        void unusedTick
-                        const ctx = getContext("2d")
-                        ctx.clearRect(0, 0, width, height)
-                        const cx = width / 2, cy = height / 2 + 1, r = Math.min(width, height) * 0.38
-                        ctx.strokeStyle = Theme.amber
-                        ctx.lineWidth = 1.3
-                        ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke()
-                        ctx.beginPath(); ctx.arc(cx, cy - r - 2, 1.6, 0, Math.PI * 2); ctx.stroke()
-                        const now = new Date()
-                        const ha = ((now.getHours() % 12) + now.getMinutes() / 60) * Math.PI / 6 - Math.PI / 2
-                        const ma = now.getMinutes() * Math.PI / 30 - Math.PI / 2
-                        ctx.strokeStyle = Theme.fg
-                        ctx.lineWidth = 1.4
-                        ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(ha) * r * 0.55, cy + Math.sin(ha) * r * 0.55); ctx.stroke()
-                        ctx.strokeStyle = Theme.accent
-                        ctx.lineWidth = 1.1
-                        ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(ma) * r * 0.78, cy + Math.sin(ma) * r * 0.78); ctx.stroke()
-                    }
-                }
-
-                // Back pill when inside a submenu
-                Rectangle {
-                    visible: !root.searching && root.pathStack.length > 0
-                    Layout.preferredHeight: Theme.px(24)
-                    Layout.preferredWidth: backTxt.implicitWidth + 14
-                    radius: height / 2
-                    color: backMouse.containsMouse ? Theme.bgRaised : Theme.surface
-                    border.width: 1
-                    border.color: Qt.alpha(Theme.amber, 0.45)
-                    Text {
-                        id: backTxt
-                        anchors.centerIn: parent
-                        text: "\u2190 Back"
-                        color: Theme.amber
-                        font.family: Theme.font
-                        font.pixelSize: Theme.fontSmall
-                        font.bold: true
-                    }
-                    MouseArea {
-                        id: backMouse
-                        anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                        onClicked: { root.popNode(); root.launcher.inputField.forceActiveFocus() }
-                    }
-                }
-
-                // Breadcrumb trail
-                Row {
-                    spacing: 6
-                    Text {
-                        text: root.searching ? "Search" : "Looking Glass"
-                        color: root.pathStack.length === 0 && !root.searching ? Theme.amber : Theme.fgDim
-                        font.family: Theme.fontDisplay
-                        font.pixelSize: Theme.fontNormal
-                        font.bold: root.pathStack.length === 0
-                        MouseArea {
-                            anchors.fill: parent; cursorShape: Qt.PointingHandCursor
-                            onClicked: {
-                                if (root.searching) root.launcher.inputField.text = ""
-                                root.resetMenu()
-                                root.launcher.inputField.forceActiveFocus()
-                            }
-                        }
-                    }
-                    Repeater {
-                        model: root.searching ? [] : root.pathStack
-                        Row {
-                            required property string modelData
-                            required property int index
-                            spacing: 6
-                            Text { text: "\u203A"; color: Theme.fgFaint; font.pixelSize: Theme.fontNormal }
-                            Text {
-                                text: root.nodeTitle(modelData)
-                                color: index === root.pathStack.length - 1 ? Theme.accent : Theme.fgDim
-                                font.family: Theme.fontDisplay
-                                font.pixelSize: Theme.fontNormal
-                                font.bold: index === root.pathStack.length - 1
-                                MouseArea {
-                                    anchors.fill: parent; cursorShape: Qt.PointingHandCursor
-                                    onClicked: {
-                                        root.pathStack = root.pathStack.slice(0, index + 1)
-                                        root.menuIndex = 0
-                                        root.launcher.inputField.forceActiveFocus()
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                Item { Layout.fillWidth: true }
-
-                Text {
-                    text: root.searching ? "\u2191\u2193 select  \u00B7  Enter run  \u00B7  Esc clear"
-                        : root.pathStack.length > 0 ? "\u2190/Esc back  \u00B7  \u2192/Enter open"
-                        : "\u2191\u2193 move  \u00B7  \u2192/Enter open  \u00B7  type anywhere"
-                    color: Theme.fgFaint
-                    font.family: Theme.font
-                    font.pixelSize: Theme.fontSmall - 1
-                }
-            }
-        }
-
-        // ---------------------------------------------------- Main Split: Menu List + Curio Preview
+        // where you are: only inside a submenu
         RowLayout {
             Layout.fillWidth: true
-            Layout.fillHeight: true
-            spacing: Theme.gap
-
-            // Left: Clean, ultra-responsive command/menu list
-            Rectangle {
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                radius: Math.min(Theme.radius, Theme.px(12))
-                color: Theme.bgAlt
-                border.width: 1
-                border.color: Qt.alpha(Theme.amber, 0.35)
-
-                ListView {
-                    id: menuList
-                    anchors.fill: parent
-                    anchors.margins: 6
-                    clip: true
-                    spacing: 4
-                    model: root.activeList
-                    currentIndex: root.searching ? root.searchIndex : root.menuIndex
-                    highlightMoveDuration: 0
-                    onCurrentIndexChanged: positionViewAtIndex(currentIndex, ListView.Contain)
-
-                    delegate: Rectangle {
-                        id: rowItem
-                        required property var modelData
-                        required property int index
-                        readonly property bool sel: index === (root.searching ? root.searchIndex : root.menuIndex)
-
-                        readonly property bool isSearchMenu: root.searching && !!modelData.isMenuAction
-                        readonly property bool isSearchRaw: root.searching && !modelData.isMenuAction
-                        readonly property var itemObj: isSearchMenu ? modelData.menuItem : isSearchRaw ? modelData.raw : modelData
-
-                        readonly property bool isApp: (!root.searching && modelData.kind === "app")
-                            || (isSearchRaw && itemObj && itemObj.kind === "app")
-                        readonly property var appEntry: isApp ? itemObj.entry : null
-                        readonly property bool isSub: !root.searching && modelData.kind === "sub"
-                        readonly property bool isDanger: !!(itemObj && itemObj.danger)
-
-                        width: ListView.view.width
-                        height: Theme.px(42)
-                        radius: Math.min(Theme.radius, Theme.px(9))
-                        color: sel ? (isDanger ? Qt.alpha(Theme.critical, 0.24) : Qt.alpha(Theme.accent, 0.22))
-                             : rowMouse.containsMouse ? Theme.bgRaised : "transparent"
-                        border.width: sel ? 1 : 0
-                        border.color: isDanger ? Theme.critical : Theme.accent
-
-                        RowLayout {
-                            anchors.fill: parent
-                            anchors.leftMargin: 12
-                            anchors.rightMargin: 12
-                            spacing: 12
-
-                            AppIcon {
-                                visible: rowItem.isApp
-                                Layout.preferredWidth: Theme.px(26)
-                                Layout.preferredHeight: Theme.px(26)
-                                source: rowItem.appEntry ? root.launcher.iconPathFor(rowItem.appEntry.icon, rowItem.appEntry.id) : ""
-                                fallbackText: rowItem.appEntry ? rowItem.appEntry.name : ""
-                                ink: Theme.fg
-                            }
-
-                            Rectangle {
-                                visible: !rowItem.isApp
-                                Layout.preferredWidth: Theme.px(26)
-                                Layout.preferredHeight: Theme.px(26)
-                                radius: Math.min(Theme.radius, Theme.px(7))
-                                color: rowItem.sel ? (rowItem.isDanger ? Theme.critical : Theme.accent) : Qt.alpha(Theme.amber, 0.14)
-                                Text {
-                                    anchors.centerIn: parent
-                                    text: rowItem.itemObj && rowItem.itemObj.glyph ? rowItem.itemObj.glyph
-                                        : rowItem.isSearchRaw && rowItem.itemObj.kind === "calc" ? "="
-                                        : rowItem.isSearchRaw && rowItem.itemObj.kind === "palette" ? ">"
-                                        : rowItem.isSearchRaw && rowItem.itemObj.kind === "window" ? "󰖯"
-                                        : "\u2666"
-                                    color: rowItem.sel ? Theme.onAccent : (rowItem.isDanger ? Theme.critical : Theme.amber)
-                                    font.family: Theme.font
-                                    font.pixelSize: Theme.fontNormal
-                                }
-                            }
-
-                            ColumnLayout {
-                                Layout.fillWidth: true
-                                spacing: 0
-                                Text {
-                                    Layout.fillWidth: true
-                                    elide: Text.ElideRight
-                                    text: rowItem.isSearchMenu ? rowItem.itemObj.label
-                                        : rowItem.isSearchRaw ? (rowItem.itemObj.kind === "palette" ? ">" + rowItem.itemObj.name : rowItem.itemObj.name)
-                                        : rowItem.modelData.label
-                                    color: rowItem.isDanger ? Theme.critical : Theme.fg
-                                    font.family: Theme.fontDisplay
-                                    font.pixelSize: Theme.fontNormal + 2
-                                    font.weight: rowItem.sel ? Font.Bold : Font.Medium
-                                }
-                                Text {
-                                    Layout.fillWidth: true
-                                    visible: text !== ""
-                                    elide: Text.ElideRight
-                                    text: rowItem.isSearchMenu ? (rowItem.itemObj.menuGroup + " · " + (rowItem.itemObj.desc || ""))
-                                        : rowItem.isSearchRaw && rowItem.itemObj.kind === "app" ? (rowItem.itemObj.entry.genericName || rowItem.itemObj.entry.comment || "")
-                                        : rowItem.isSearchRaw && rowItem.itemObj.kind === "palette" ? rowItem.itemObj.entry.desc
-                                        : ""
-                                    color: Theme.fgDim
-                                    font.family: Theme.font
-                                    font.pixelSize: Theme.fontSmall - 1
-                                }
-                            }
-
-                            // Right-hand badge or submenu chevron
-                            Rectangle {
-                                readonly property string bText: rowItem.isSearchMenu ? rowItem.itemObj.menuGroup
-                                    : (!root.searching && rowItem.modelData.badge ? rowItem.modelData.badge : "")
-                                visible: bText !== ""
-                                Layout.preferredHeight: Theme.px(20)
-                                Layout.preferredWidth: badgeLbl.implicitWidth + 12
-                                radius: height / 2
-                                color: rowItem.sel ? Qt.alpha(Theme.amber, 0.22) : Theme.surface
-                                border.width: 1
-                                border.color: Qt.alpha(Theme.amber, rowItem.sel ? 0.55 : 0.22)
-                                Text {
-                                    id: badgeLbl
-                                    anchors.centerIn: parent
-                                    text: parent.bText
-                                    color: rowItem.sel ? Theme.amber : Theme.fgDim
-                                    font.family: Theme.font
-                                    font.pixelSize: Theme.fontSmall - 2
-                                }
-                            }
-
-                            Text {
-                                visible: rowItem.isSub
-                                text: "\u203A"
-                                color: rowItem.sel ? Theme.accent : Theme.amber
-                                font.family: Theme.fontDisplay
-                                font.pixelSize: Theme.fontLarge + 2
-                                font.bold: true
-                            }
-                        }
-
-                        MouseArea {
-                            id: rowMouse
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            acceptedButtons: Qt.LeftButton | Qt.RightButton
-                            cursorShape: Qt.PointingHandCursor
-                            onEntered: {
-                                if (root.searching) root.searchIndex = rowItem.index
-                                else root.menuIndex = rowItem.index
-                            }
-                            onClicked: ev => {
-                                if (root.searching) root.searchIndex = rowItem.index
-                                else root.menuIndex = rowItem.index
-                                if (ev.button === Qt.RightButton) {
-                                    if (rowItem.isApp && rowItem.appEntry)
-                                        Pins.toggle(root.pinKeyFor(rowItem.appEntry))
-                                    else if (rowItem.isSearchRaw)
-                                        root.launcher.noxMenu(rowItem.itemObj, rowMouse.mapToItem(null, ev.x, ev.y))
-                                } else {
-                                    root.activateItem(rowItem.index)
-                                }
-                            }
-                        }
-                    }
-                }
+            Layout.leftMargin: 10
+            Layout.rightMargin: 10
+            visible: !root.searching && root.pathStack.length > 0
+            spacing: 8
+            Text {
+                text: "\u2039"
+                color: Theme.amber
+                font.family: Theme.fontDisplay
+                font.pixelSize: Theme.fontLarge
+                font.bold: true
             }
+            Text {
+                Layout.fillWidth: true
+                text: root.pathStack.map(n => root.nodeTitle(n)).join("  \u203A  ")
+                color: Theme.amber
+                font.family: Theme.fontDisplay
+                font.pixelSize: Theme.fontNormal
+                font.bold: true
+                elide: Text.ElideRight
+            }
+            TapHandler { onTapped: { root.popNode(); root.launcher.inputField.forceActiveFocus() } }
+        }
+        Rectangle {
+            Layout.fillWidth: true
+            visible: !root.searching && root.pathStack.length > 0
+            height: 1
+            color: Qt.alpha(Theme.amber, 0.25)
+        }
 
-            // Right: Gilded Looking-Glass Curio Inspector
-            Rectangle {
-                Layout.preferredWidth: Theme.px(228)
-                Layout.fillHeight: true
-                radius: Math.min(Theme.radius, Theme.px(12))
-                color: Theme.bgAlt
-                border.width: 1
-                border.color: Qt.alpha(Theme.amber, 0.48)
+        ListView {
+            id: menuList
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            clip: true
+            spacing: 1
+            model: root.activeList
+            currentIndex: root.searching ? root.searchIndex : root.menuIndex
+            highlightMoveDuration: 0
+            onCurrentIndexChanged: positionViewAtIndex(currentIndex, ListView.Contain)
 
-                Rectangle {
-                    anchors.fill: parent; anchors.margins: 4
-                    radius: Math.max(0, parent.radius - 4)
-                    color: "transparent"
-                    border.width: 1
-                    border.color: Qt.alpha(Theme.accent, 0.28)
+            delegate: Rectangle {
+                id: rowItem
+                required property var modelData
+                required property int index
+                readonly property bool sel: index === (root.searching ? root.searchIndex : root.menuIndex)
+
+                readonly property bool isSearchMenu: root.searching && !!modelData.isMenuAction
+                readonly property bool isSearchRaw: root.searching && !modelData.isMenuAction
+                readonly property var itemObj: isSearchMenu ? modelData.menuItem : isSearchRaw ? modelData.raw : modelData
+
+                readonly property bool isApp: (!root.searching && modelData.kind === "app")
+                    || (isSearchRaw && itemObj && itemObj.kind === "app")
+                readonly property var appEntry: isApp ? itemObj.entry : null
+                readonly property bool isSub: !root.searching && modelData.kind === "sub"
+                readonly property bool isDanger: !!(itemObj && itemObj.danger)
+                readonly property color ink: isDanger ? Theme.critical : sel ? Theme.accent : Theme.fg
+
+                width: ListView.view.width
+                height: Theme.px(34)
+                radius: Math.min(Theme.radius, Theme.px(6))
+                color: sel ? Qt.alpha(isDanger ? Theme.critical : Theme.accent, 0.14)
+                     : rowMouse.containsMouse ? Qt.alpha(Theme.fg, 0.05) : "transparent"
+
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: 12
+                    anchors.rightMargin: 12
+                    spacing: 12
+
+                    AppIcon {
+                        visible: rowItem.isApp
+                        Layout.preferredWidth: Theme.px(20)
+                        Layout.preferredHeight: Theme.px(20)
+                        source: rowItem.appEntry ? root.launcher.iconPathFor(rowItem.appEntry.icon, rowItem.appEntry.id) : ""
+                        fallbackText: rowItem.appEntry ? rowItem.appEntry.name : ""
+                        ink: Theme.fg
+                    }
+                    Text {
+                        visible: !rowItem.isApp
+                        Layout.preferredWidth: Theme.px(20)
+                        horizontalAlignment: Text.AlignHCenter
+                        text: rowItem.itemObj && rowItem.itemObj.glyph ? rowItem.itemObj.glyph
+                            : rowItem.isSearchRaw && rowItem.itemObj.kind === "calc" ? "="
+                            : rowItem.isSearchRaw && rowItem.itemObj.kind === "palette" ? ">"
+                            : rowItem.isSearchRaw && rowItem.itemObj.kind === "window" ? "󰖯"
+                            : "\u2666"
+                        color: rowItem.isDanger ? Theme.critical : rowItem.sel ? Theme.accent : Theme.amber
+                        font.family: Theme.font
+                        font.pixelSize: Theme.fontNormal + 1
+                    }
+
+                    Text {
+                        Layout.fillWidth: true
+                        elide: Text.ElideRight
+                        text: rowItem.isSearchMenu ? rowItem.itemObj.label
+                            : rowItem.isSearchRaw ? (rowItem.itemObj.kind === "palette" ? ">" + rowItem.itemObj.name : String(rowItem.itemObj.name || ""))
+                            : String(rowItem.modelData.label || "")
+                        color: rowItem.ink
+                        font.family: Theme.font
+                        font.pixelSize: Theme.fontNormal + 1
+                        font.weight: rowItem.sel ? Font.DemiBold : Font.Normal
+                    }
+
+                    // where a found menu action lives; nothing else sits on the right
+                    Text {
+                        visible: rowItem.isSearchMenu
+                        text: rowItem.isSearchMenu ? String(rowItem.itemObj.menuGroup || "") : ""
+                        color: Theme.fgFaint
+                        font.family: Theme.font
+                        font.pixelSize: Theme.fontSmall
+                    }
+                    Text {
+                        visible: rowItem.isSub
+                        text: "\u203A"
+                        color: rowItem.sel ? Theme.accent : Theme.fgFaint
+                        font.family: Theme.font
+                        font.pixelSize: Theme.fontLarge
+                    }
                 }
 
-                ColumnLayout {
+                MouseArea {
+                    id: rowMouse
                     anchors.fill: parent
-                    anchors.margins: 14
-                    spacing: 8
-                    visible: root.inspected !== null
-
-                    RowLayout {
-                        Layout.fillWidth: true
-                        Text { text: "\u2666"; color: Theme.amber; font.family: Theme.fontDisplay; font.pixelSize: Theme.fontSmall }
-                        Text {
-                            Layout.fillWidth: true
-                            horizontalAlignment: Text.AlignHCenter
-                            text: "LOOKING GLASS"
-                            color: Theme.amber
-                            font.family: Theme.fontDisplay
-                            font.pixelSize: Theme.fontSmall - 1
-                            font.letterSpacing: 1.1
-                            font.bold: true
+                    hoverEnabled: true
+                    acceptedButtons: Qt.LeftButton | Qt.RightButton
+                    cursorShape: Qt.PointingHandCursor
+                    onEntered: {
+                        if (root.searching) root.searchIndex = rowItem.index
+                        else root.menuIndex = rowItem.index
+                    }
+                    onClicked: ev => {
+                        if (root.searching) root.searchIndex = rowItem.index
+                        else root.menuIndex = rowItem.index
+                        if (ev.button === Qt.RightButton) {
+                            if (rowItem.isApp && rowItem.appEntry)
+                                Pins.toggle(root.pinKeyFor(rowItem.appEntry))
+                            else if (rowItem.isSearchRaw)
+                                root.launcher.noxMenu(rowItem.itemObj, rowMouse.mapToItem(null, ev.x, ev.y))
+                        } else {
+                            root.activateItem(rowItem.index)
                         }
-                        Text { text: "\u2666"; color: Theme.amber; font.family: Theme.fontDisplay; font.pixelSize: Theme.fontSmall }
-                    }
-
-                    Rectangle { Layout.fillWidth: true; height: 1; color: Qt.alpha(Theme.amber, 0.22) }
-
-                    Item {
-                        Layout.alignment: Qt.AlignHCenter
-                        Layout.preferredWidth: Theme.px(56)
-                        Layout.preferredHeight: Theme.px(56)
-                        AppIcon {
-                            anchors.fill: parent
-                            visible: !!(root.inspected && (root.inspected.icon !== "" || root.inspected.kind === "app"))
-                            source: root.inspected ? root.launcher.iconPathFor(root.inspected.icon, root.inspected.cls) : ""
-                            fallbackText: root.inspected ? root.inspected.name : ""
-                            ink: Theme.fg
-                        }
-                        Rectangle {
-                            anchors.fill: parent
-                            visible: !(root.inspected && (root.inspected.icon !== "" || root.inspected.kind === "app"))
-                            radius: width / 2
-                            color: Qt.alpha(Theme.accent, 0.14)
-                            border.width: 1
-                            border.color: Qt.alpha(Theme.amber, 0.5)
-                            Text {
-                                anchors.centerIn: parent
-                                text: root.inspected && root.inspected.glyph ? root.inspected.glyph : "\u2666"
-                                color: Theme.amber
-                                font.family: Theme.font
-                                font.pixelSize: Theme.px(24)
-                            }
-                        }
-                    }
-
-                    Text {
-                        Layout.fillWidth: true
-                        horizontalAlignment: Text.AlignHCenter
-                        wrapMode: Text.Wrap
-                        maximumLineCount: 2
-                        elide: Text.ElideRight
-                        text: root.inspected ? root.inspected.name : ""
-                        color: Theme.fg
-                        font.family: Theme.fontDisplay
-                        font.pixelSize: Theme.fontLarge
-                        font.bold: true
-                    }
-
-                    Text {
-                        Layout.fillWidth: true
-                        horizontalAlignment: Text.AlignHCenter
-                        elide: Text.ElideRight
-                        visible: text !== ""
-                        text: root.inspected ? String(root.inspected.subtitle || "") : ""
-                        color: Theme.accent
-                        font.family: Theme.font
-                        font.pixelSize: Theme.fontSmall
-                    }
-
-                    Text {
-                        Layout.fillWidth: true
-                        wrapMode: Text.Wrap
-                        maximumLineCount: 4
-                        elide: Text.ElideRight
-                        text: root.inspected ? String(root.inspected.comment || "") : ""
-                        color: Theme.fgDim
-                        font.family: Theme.font
-                        font.pixelSize: Theme.fontSmall
-                        horizontalAlignment: Text.AlignHCenter
-                    }
-
-                    Item { Layout.fillHeight: true }
-
-                    Btn {
-                        readonly property var appWins: root.inspected && root.inspected.entry ? root.openWindowsFor(root.inspected.entry) : []
-                        visible: appWins.length > 0
-                        Layout.fillWidth: true
-                        label: "Focus Window (" + appWins.length + ")"
-                        onClicked: if (appWins.length > 0) { Ui.launcher = false; Windows.activate(appWins[0].id) }
-                    }
-
-                    Btn {
-                        visible: !!(root.inspected && root.inspected.entry)
-                        Layout.fillWidth: true
-                        label: root.inspected && root.inspected.entry && root.isPinned(root.inspected.entry) ? "Unpin App" : "Pin App"
-                        onClicked: if (root.inspected && root.inspected.entry) Pins.toggle(root.pinKeyFor(root.inspected.entry))
-                    }
-
-                    Btn {
-                        Layout.fillWidth: true
-                        active: true
-                        label: root.inspected && root.inspected.kind === "sub" ? "Open Menu \u203A" : "Invoke \u21B5"
-                        onClicked: root.activateItem(root.searching ? root.searchIndex : root.menuIndex)
                     }
                 }
             }
