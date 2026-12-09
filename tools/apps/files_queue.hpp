@@ -515,7 +515,10 @@ private:
                 QList<qint64> sizes;
                 qint64 total = 0;
                 int items = 0;
-                for (const QString& src : job.sources) { sizes.append(measure(src, &items, s.cancel)); total += sizes.last(); }
+                for (const QString& src : job.sources) {            // what may not be moved is not even walked
+                    sizes.append(job.kind == Kind::Move && guarded(src) ? 0 : measure(src, &items, s.cancel));
+                    total += sizes.last();
+                }
                 with(s, [&](Job& j) { j.total = total; j.items = items; });
                 for (int i = 0; i < job.sources.size() && !s.cancel; ++i) {
                     if (job.kind == Kind::Move && guarded(job.sources[i])) { error(s, job.sources[i] + " is not to be moved"); continue; }
