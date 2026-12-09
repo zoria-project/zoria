@@ -290,8 +290,34 @@ class RavenPlaces(Base):
     def test_the_real_script_asks_only_the_shell(self):
         text = (ROOT / "scripts/raven-drive.sh").read_text()
         self.assertEqual(subprocess.run(["sh", "-n", str(ROOT / "scripts/raven-drive.sh")]).returncode, 0)
-        for w in ("raven-drive.sh state", "raven-drive.sh send PEER PATH...", "ipc call raven", "ipc offer", "ipc sendTo"):
+        for w in ("raven-drive.sh state", "raven-drive.sh send PEER PATH...", "ipc call raven", "ipc add", "ipc sendTo"):
             self.assertIn(w, text)
         shell = (ROOT / "shell.qml").read_text()
-        for fn in ("function offer(path: string)", "function sendTo(peer: string)", "function state(): string"):
+        for fn in ("function offer(path: string)", "function add(path: string)", "function sendTo(peer: string)", "function state(): string"):
             self.assertIn(fn, shell)                               # what the script calls is there to be called
+
+    def test_the_real_script_sends_several_files_as_one_sending(self):
+        # the real scripts/raven-drive.sh against a stand-in `qs` that writes its calls down: the shell is never reached
+        bin_dir = self.tmp / "bin"
+        bin_dir.mkdir()
+        log = self.tmp / "qs.log"
+        (bin_dir / "qs").write_text('#!/bin/sh\nshift 2\n{ for a in "$@"; do printf "[%s] " "$a"; done; echo; } >> "$QS_LOG"\n'
+                                    '[ "$4" = state ] && echo \'{"on":true}\'\nexit 0\n')
+        (bin_dir / "qs").chmod(0o755)
+        env = dict(os.environ, PATH=f"{bin_dir}:{os.environ['PATH']}", QS_LOG=str(log))
+        comma = self.here / "one, two.txt"
+        comma.write_text("x")
+        r = subprocess.run(["sh", str(ROOT / "scripts/raven-drive.sh"), "send", "p-ada", str(self.here / "a.txt"), str(self.here / "folder"),
+                            str(self.here / "b c.md"), str(comma), str(self.here / "missing")], env=env, capture_output=True, text=True, timeout=20)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(r.stdout.splitlines()[-1], "ok sent 3 to p-ada")
+        self.assertIn(f"skipped {self.here}/folder: not a file", r.stdout)
+        calls = [c.strip() for c in log.read_text().splitlines()]
+        self.assertEqual(calls, [f"[ipc] [call] [raven] [add] [{self.here}/a.txt]", f"[ipc] [call] [raven] [add] [{self.here}/b c.md]",
+                                 "[ipc] [call] [raven] [sendTo] [p-ada]",                      # the two gathered go as one sending
+                                 f"[ipc] [call] [raven] [offer] [{comma}]", "[ipc] [call] [raven] [sendTo] [p-ada]"])   # a comma: alone, whole
+        r = subprocess.run(["sh", str(ROOT / "scripts/raven-drive.sh"), "state"], env=env, capture_output=True, text=True, timeout=20)
+        self.assertEqual(json.loads(r.stdout), {"on": True})
+        (bin_dir / "qs").write_text("#!/bin/sh\nexit 1\n")          # a shell that does not answer: an empty answer, not an error
+        r = subprocess.run(["sh", str(ROOT / "scripts/raven-drive.sh"), "state"], env=env, capture_output=True, text=True, timeout=20)
+        self.assertEqual((r.returncode, r.stdout.strip()), (0, "{}"))

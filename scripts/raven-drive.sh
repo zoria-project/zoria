@@ -20,11 +20,18 @@ case "${1:-}" in
         for f in "$@"; do
             p=$(realpath -- "$f" 2>/dev/null) || continue
             [ -f "$p" ] || { echo "skipped $f: not a file"; continue; }
-            # one file a call: the shell's "offer" holds one path, and sendTo sends what is held
-            ipc offer "$p" >/dev/null || { echo "error: the shell does not answer"; exit 1; }
-            ipc sendTo "$peer" >/dev/null || { echo "error: the shell does not answer"; exit 1; }
-            sent=$((sent + 1))
+            # "add" collects a file for the next sendTo without opening RAVEN's panel (one call a file: qs ipc splits an
+            # argument at commas, so a name with a comma in it goes alone, through "offer", which takes it whole)
+            case $p in
+                *,*) [ "$sent" -gt 0 ] && { ipc sendTo "$peer" >/dev/null; sent=0; }
+                     ipc offer "$p" >/dev/null && ipc sendTo "$peer" >/dev/null || { echo "error: the shell does not answer"; exit 1; }
+                     total=$((${total:-0} + 1)) ;;
+                *) ipc add "$p" >/dev/null || { echo "error: the shell does not answer"; exit 1; }
+                   sent=$((sent + 1)); total=$((${total:-0} + 1)) ;;
+            esac
         done
+        [ "$sent" -gt 0 ] && { ipc sendTo "$peer" >/dev/null || { echo "error: the shell does not answer"; exit 1; }; }
+        sent=${total:-0}
         echo "ok sent $sent to $peer" ;;
     *) echo "usage: raven-drive.sh state | send PEER PATH..." >&2; exit 2 ;;
 esac
