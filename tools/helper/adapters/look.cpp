@@ -202,7 +202,22 @@ std::vector<std::string> applyToolkit(const std::string& preset, const std::stri
             for (auto& [k, v] : kvs) iniSet(kini, sec, k, v);
         iniSet(kini, "KDE", "widgetStyle", "Fusion");
         if (!iconTheme.empty()) iniSet(kini, "Icons", "Theme", iconTheme);
+        // KDE's applications outside Plasma paint with a colour scheme they pick by name (UiSettings/ColorScheme, else
+        // light Breeze), not with these colours: the scheme is also a file of that name, and the profile names it
+        // (scripts/theme-apply.sh writes the same pair for a live palette). A test without a data folder of its own
+        // never writes into the user's.
+        iniSet(kini, "General", "ColorScheme", "ReviSH-Live");
+        iniSet(kini, "General", "Name", "ReviSH-Live");
+        iniSet(kini, "UiSettings", "ColorScheme", "ReviSH-Live");
         write(kpath, writeIni(kini));
+        if (env("REVISH_TEST").empty() || !dataHomeIn.empty() || !env("XDG_DATA_HOME").empty()) {
+            auto fileIni = schemeIni;
+            iniSet(fileIni, "General", "ColorScheme", "ReviSH-Live");
+            iniSet(fileIni, "General", "Name", "ReviSH-Live");
+            std::string where = (!dataHomeIn.empty() ? dataHomeIn : env("XDG_DATA_HOME", env("HOME") + "/.local/share")) + "/color-schemes";
+            makeDirs(where);
+            write(where + "/ReviSH-Live.colors", writeIni(fileIni));
+        }
     }
     if (kde) {
         std::string clean = name;

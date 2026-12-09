@@ -186,15 +186,18 @@ EOF
         qdbus org.kde.KWin /KWin reconfigure >/dev/null 2>&1 || true
     fi
 elif [ "$CFG" != "${REVISH_BASE_CONFIG_HOME:-${XDG_CONFIG_HOME:-$HOME/.config}}" ] && [ -d "$CFG" ]; then
-    # Native isolated profile (Hyprland, Wayfire, labwc): update private profile's kdeglobals so Dolphin and Ark follow live palettes too,
-    # never touching ~/.config/kdeglobals or ~/.local/share/color-schemes.
+    # Native isolated profile (Hyprland, Wayfire, labwc): the private profile's kdeglobals, never ~/.config/kdeglobals.
+    # KDE's applications (Gwenview, Dolphin, Kate, Ark…) do not take their palette from it outside Plasma: there they
+    # pick a colour scheme BY NAME (UiSettings/ColorScheme, else light Breeze) from the color-schemes folder, and paint
+    # every toolbar and status bar with it. So the same colours are also one scheme file, ReviSH-Live.colors, and the
+    # profile names it; that file is the only thing written outside the profile (KDE merely lists one more scheme).
     pbgAlt=${bgAlt:-$bg}; pbgRaised=${bgRaised:-$pbgAlt}; pfgDim=${fgDim:-$fg}
     pline=${line:-$accent}; ponAccent=${onAccent:-$bg}
     pfile="$CFG/kdeglobals"
     cat >"$pfile.revish.tmp" <<EOF
 [General]
 ColorScheme=ReviSH-Live
-Name=$NAME
+Name=ReviSH-Live
 
 [KDE]
 widgetStyle=Fusion
@@ -258,6 +261,12 @@ BackgroundAlternate=$(rgb "$bg")
 ForegroundNormal=$(rgb "$fg")
 ForegroundInactive=$(rgb "$pfgDim")
 EOF
+    # a test session without a data folder of its own never writes into yours
+    if [ -z "${REVISH_TEST:-}" ] || [ -n "${XDG_DATA_HOME:-}" ]; then
+        mkdir -p "$DATA/color-schemes" && cp "$pfile.revish.tmp" "$DATA/color-schemes/.ReviSH-Live.colors.tmp" &&
+            mv -f "$DATA/color-schemes/.ReviSH-Live.colors.tmp" "$DATA/color-schemes/ReviSH-Live.colors"
+    fi
+    printf '\n[UiSettings]\nColorScheme=ReviSH-Live\n\n' >>"$pfile.revish.tmp"
     if [ -f "$pfile" ]; then
         awk '/^\[Icons\]/{p=1;print;next} /^\[/{p=0} p{print}' "$pfile" >>"$pfile.revish.tmp"
     fi

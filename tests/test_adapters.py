@@ -760,8 +760,16 @@ class StockSessionTests(unittest.TestCase):
                    "XDG_DATA_HOME": tmp + "/data", "REVISH_COMPOSITOR": "wayfire"}
             subprocess.run(["sh", str(ROOT / "scripts/theme-apply.sh"), "--bg", "#000000", "--fg", "#ffffff", "--accent", "#ff0000"],
                            capture_output=True, text=True, env=env)
-            self.assertFalse((Path(tmp) / "data/color-schemes").exists())
-            self.assertTrue((Path(tmp) / "cfg/revish/profiles/native").exists() or not (Path(tmp) / "cfg/kdeglobals").exists())
+            # Plasma is never repainted from another desktop: no per-palette scheme, nothing in the global kdeglobals. The
+            # one file outside the profile is the scheme KDE's applications pick by name (2026-12-09: Gwenview kept light
+            # toolbars under a dark preset without it; tests/kde_apps_theme.py).
+            schemes = sorted(p.name for p in (Path(tmp) / "data/color-schemes").iterdir())
+            self.assertEqual(schemes, ["ReviSH-Live.colors"])
+            self.assertIn("BackgroundNormal=0,0,0", (Path(tmp) / "data/color-schemes/ReviSH-Live.colors").read_text())
+            self.assertFalse((Path(tmp) / "cfg/kdeglobals").exists())
+            profile = Path(tmp) / "cfg/revish/profiles/native/kdeglobals"
+            if profile.exists():
+                self.assertIn("[UiSettings]\nColorScheme=ReviSH-Live", profile.read_text())
 
 
 class SystemLookTests(unittest.TestCase):

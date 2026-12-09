@@ -80,6 +80,15 @@ Design decisions and open questions referred to as D14, Q6 and so on are in `PRE
   hand-redrawn icons as colour templates filled with the theme's colours (about 180 an icon set) and recolours only
   symbolic icons through their alpha; every other application keeps its own icon. A converter of arbitrary colour
   icons does not exist there.
+- **KDE's applications follow the preset** (the user: "force theming" of Gwenview and the KDE applications). Under a
+  dark preset Gwenview's toolbars and status bar stayed light: outside Plasma, KDE's applications paint with a colour
+  scheme they pick by name (UiSettings/ColorScheme, else light Breeze), not with the colours in kdeglobals or the Qt
+  palette. The shell now writes its colours as one scheme file (`color-schemes/ReviSH-Live.colors`, the one file
+  outside the session's profile) and names it in the profile, from both places that write them
+  (`tools/helper/adapters/look.cpp`, `scripts/theme-apply.sh`). `tests/kde_apps_theme.py` (a real Gwenview in a
+  private session). An application already running keeps its colours until it is started again. Not covered: an
+  application started by D-Bus or systemd activation, which never sees the session's profile (the user-wide
+  environment deliberately carries no appearance, so that a later KDE login is not repainted).
 - **The mouse against KDE** (23) and what waits for a real session (1 to 6): fine as they are, the user says.
 - **The return to SDDM after logging out** (39) and **power use** (36): the user checks these himself.
 - **No one else's product names** anywhere, comments and commit messages included.
@@ -635,6 +644,15 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     Let the user summon or hide it and interact on their own time. It never sends notifications, steals focus or
     dies. Time away carries no penalty. Pause animation while hidden. Verify that returning after weeks away
     brings back the same healthy hare in the user's chosen visible or hidden state.
+
+66. **PROGMAN gives way to a late-nineties desktop** (the user's wish, 2026-12-09, given to the fork). PROGMAN is a fine
+    idea, but its paradigm (program groups in MDI windows, no taskbar) is not good to work in and stands far apart
+    from the other presets. Its place is taken by a setup in the manner of the late-nineties desktops that today's
+    hobby systems still love: grey bevelled chrome, a taskbar with a start menu and a clock, title bars with
+    buttons, crisp bitmap-like fonts, small pixel icons, a desktop with icons. Nothing of anyone's own artwork,
+    names or marks. Its name is **HALCYON** (Honest, Angular, Late-nineties Chrome, Yet Open and New; the user's
+    pick, 2026-12-09, from the fork's four). To decide when it is built: whether PROGMAN
+    stays as a sub-preset or goes, and what becomes of its family (ARCHIVE, DRAFTING) and its scene.
 
 ## Very late (the user's list, 2026-12-05)
 
