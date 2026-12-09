@@ -31,7 +31,7 @@ class Base(unittest.TestCase):
         self.prefs = self.tmp / "config/revish/index.json"
 
     def run_files(self, *args, **extra):
-        env = dict(os.environ, QT_QPA_PLATFORM="offscreen", HOME=str(self.tmp), XDG_DATA_HOME=str(self.tmp / "data"),
+        env = dict(os.environ, QT_QPA_PLATFORM="offscreen", REVISH_FILES_DRIVES="", HOME=str(self.tmp), XDG_DATA_HOME=str(self.tmp / "data"),
                    XDG_CONFIG_HOME=str(self.tmp / "config"), XDG_STATE_HOME=str(self.tmp / "state"), XDG_CACHE_HOME=str(self.tmp / "cache"),
                    REVISH_FILES_ROOT=str(self.bare), **extra)
         r = subprocess.run([str(FILES), *map(str, args)], env=env, capture_output=True, text=True, timeout=60)
@@ -210,7 +210,7 @@ class Views(Base):
         (self.here / "folder").mkdir()
         for view in ("list", "icons", "compact"):
             shot = self.tmp / f"{view}.png"
-            env = dict(os.environ, QT_QPA_PLATFORM="offscreen", HOME=str(self.tmp), XDG_DATA_HOME=str(self.tmp / "data"),
+            env = dict(os.environ, QT_QPA_PLATFORM="offscreen", REVISH_FILES_DRIVES="", HOME=str(self.tmp), XDG_DATA_HOME=str(self.tmp / "data"),
                        XDG_CONFIG_HOME=str(self.tmp / "config"), XDG_STATE_HOME=str(self.tmp / "state"), XDG_CACHE_HOME=str(self.tmp / "cache"),
                        REVISH_FILES_ROOT=str(self.bare))
             r = subprocess.run([str(FILES), str(self.here), "--view", view, "--shot", str(shot)], env=env, capture_output=True, text=True, timeout=60)
@@ -640,7 +640,7 @@ class Permissions(Base):
         f = self.here / "script.sh"
         f.write_text("#!/bin/sh\n")
         f.chmod(0o644)
-        env = dict(os.environ, QT_QPA_PLATFORM="offscreen", HOME=str(self.tmp), XDG_CONFIG_HOME=str(self.tmp / "config"), XDG_CACHE_HOME=str(self.tmp / "cache"),
+        env = dict(os.environ, QT_QPA_PLATFORM="offscreen", REVISH_FILES_DRIVES="", HOME=str(self.tmp), XDG_CONFIG_HOME=str(self.tmp / "config"), XDG_CACHE_HOME=str(self.tmp / "cache"),
                    XDG_DATA_HOME=str(self.tmp / "data"), XDG_STATE_HOME=str(self.tmp / "state"), REVISH_FILES_ROOT=str(self.bare))
 
         def chmod(letters, path=f):
@@ -789,7 +789,7 @@ class TwoPanes(Base):
 
     def test_a_picture_of_two_panes_can_be_made(self):
         shot = self.tmp / "split.png"
-        env = dict(os.environ, QT_QPA_PLATFORM="offscreen", HOME=str(self.tmp), XDG_DATA_HOME=str(self.tmp / "data"),
+        env = dict(os.environ, QT_QPA_PLATFORM="offscreen", REVISH_FILES_DRIVES="", HOME=str(self.tmp), XDG_DATA_HOME=str(self.tmp / "data"),
                    XDG_CONFIG_HOME=str(self.tmp / "config"), XDG_STATE_HOME=str(self.tmp / "state"), XDG_CACHE_HOME=str(self.tmp / "cache"),
                    REVISH_FILES_ROOT=str(self.bare))
         r = subprocess.run([str(FILES), str(self.left), "--split", str(self.right), "--shot", str(shot)], env=env, capture_output=True, text=True, timeout=60)

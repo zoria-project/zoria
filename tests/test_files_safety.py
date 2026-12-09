@@ -406,7 +406,7 @@ class Trouble(Base):
         b = self.box
         (b.a / "f.txt").write_text("f")
         spec = b.tmp / "bad.json"
-        env = dict(os.environ, HOME=str(b.tmp), XDG_DATA_HOME=str(b.data))
+        env = dict(os.environ, HOME=str(b.tmp), XDG_DATA_HOME=str(b.data), REVISH_FILES_DRIVES="")
         for text in ("not json", json.dumps({"ops": [{"kind": "shred", "sources": [str(b.a / "f.txt")]}]})):
             spec.write_text(text)
             r = subprocess.run([str(FILES), "--run-ops", str(spec)], env=env, capture_output=True, text=True, timeout=30)
@@ -578,7 +578,7 @@ class Archives(Base):
 
 class WindowChecks(unittest.TestCase):
     def dump(self, tmp, *args):
-        env = dict(os.environ, QT_QPA_PLATFORM="offscreen", HOME=tmp, XDG_DATA_HOME=tmp + "/data", XDG_CONFIG_HOME=tmp + "/config",
+        env = dict(os.environ, QT_QPA_PLATFORM="offscreen", REVISH_FILES_DRIVES="", HOME=tmp, XDG_DATA_HOME=tmp + "/data", XDG_CONFIG_HOME=tmp + "/config",
                    XDG_STATE_HOME=tmp + "/state", XDG_CACHE_HOME=tmp + "/cache")
         r = subprocess.run([str(FILES), *args, "--dump-json"], env=env, capture_output=True, text=True, timeout=30)
         self.assertEqual(r.returncode, 0, r.stderr)
@@ -601,7 +601,7 @@ class WindowChecks(unittest.TestCase):
             (here / "gone.txt").write_text("g")
             spec = Path(tmp, "ops.json")
             spec.write_text(json.dumps({"ops": [{"kind": "trash", "sources": [str(here / "gone.txt")]}]}))
-            env = dict(os.environ, HOME=tmp, XDG_DATA_HOME=tmp + "/data")
+            env = dict(os.environ, HOME=tmp, XDG_DATA_HOME=tmp + "/data", REVISH_FILES_DRIVES="")
             subprocess.run([str(FILES), "--run-ops", str(spec)], env=env, check=True, capture_output=True, timeout=30)
             state = self.dump(tmp, "trash:///")
             self.assertEqual(state["path"], "trash:///")
@@ -625,3 +625,82 @@ class WindowChecks(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class DriveTrash(Base):
+    """What is thrown away on another drive goes to that drive's own Trash (TOP/.Trash-UID), as the desktop's Trash
+    standard says. The "drive" here is a folder on another filesystem that the test names; no real drive is touched."""
+
+    def setUp(self):
+        super().setUp()
+        self.drive = self.other_filesystem()
+        self.box.drives = str(self.drive)
+        self.its_trash = self.drive / f".Trash-{os.getuid()}"
+
+    def test_a_file_on_a_drive_goes_to_the_drives_own_trash_without_being_copied_home(self):
+        b = self.box
+        (self.drive / "sub").mkdir()
+        f = self.drive / "sub/big film.mkv"
+        f.write_bytes(os.urandom(300_000))
+        inode = f.stat().st_ino
+        (job,) = b.run({"kind": "trash", "sources": [str(f)]})
+        self.assertEqual(job["state"], "done", job)
+        kept = self.its_trash / "files/big film.mkv"
+        self.assertEqual(kept.stat().st_ino, inode)                 # the very same file: renamed, not copied
+        self.assertFalse((b.trash / "files").exists() and list((b.trash / "files").iterdir()))   # nothing went to the home Trash
+        record = (self.its_trash / "info/big film.mkv.trashinfo").read_text()
+        self.assertIn("Path=sub/big%20film.mkv\n", record)         # from the drive's top, so it holds wherever the drive is mounted
+        self.assertEqual(oct(self.its_trash.stat().st_mode & 0o777), "0o700")
+        self.assertEqual(job["moves"], [str(f), str(kept)])
+
+    def test_it_comes_back_from_there_and_its_record_goes(self):
+        b = self.box
+        f = self.drive / "doc.txt"
+        f.write_text("on the drive")
+        b.run({"kind": "trash", "sources": [str(f)]})
+        kept = self.its_trash / "files/doc.txt"
+        (job,) = b.run({"kind": "restore", "sources": [str(kept)], "extra": [str(f)]})
+        self.assertEqual((job["state"], f.read_text()), ("done", "on the drive"))
+        self.assertEqual(list((self.its_trash / "files").iterdir()) + list((self.its_trash / "info").iterdir()), [])
+
+    def test_home_files_still_go_to_the_home_trash_and_each_trash_numbers_its_own(self):
+        b = self.box
+        (b.a / "same.txt").write_text("home")
+        (self.drive / "same.txt").write_text("drive")
+        (self.drive / "d").mkdir()
+        (self.drive / "d/same.txt").write_text("drive again")
+        for path in (b.a / "same.txt", self.drive / "same.txt", self.drive / "d/same.txt"):
+            (job,) = b.run({"kind": "trash", "sources": [str(path)]})
+            self.assertEqual(job["state"], "done", job)
+        self.assertEqual([p.name for p in (b.trash / "files").iterdir()], ["same.txt"])
+        self.assertEqual(sorted(p.name for p in (self.its_trash / "files").iterdir()), ["same.2.txt", "same.txt"])
+        self.assertEqual((b.trash / "files/same.txt").read_text(), "home")
+
+    def test_a_drive_that_cannot_hold_a_trash_falls_back_to_the_home_one(self):
+        if os.geteuid() == 0:
+            self.skipTest("root writes everywhere")
+        b = self.box
+        f = self.drive / "locked/f.txt"
+        f.parent.mkdir()
+        f.write_text("f")
+        self.drive.chmod(0o555)                                     # no room for a .Trash on its top
+        self.addCleanup(self.drive.chmod, 0o755)
+        (job,) = b.run({"kind": "trash", "sources": [str(f)]})
+        self.assertEqual(job["state"], "done", job)
+        self.assertEqual((b.trash / "files/f.txt").read_text(), "f")
+        self.assertFalse(f.exists() or self.its_trash.exists())
+
+    def test_the_trash_view_shows_every_trash_as_one_and_empties_them_all(self):
+        b = self.box
+        (b.a / "from home.txt").write_text("h")
+        (self.drive / "from drive.txt").write_text("d")
+        b.run({"kind": "trash", "sources": [str(b.a / "from home.txt"), str(self.drive / "from drive.txt")]})
+        env = dict(os.environ, QT_QPA_PLATFORM="offscreen", HOME=str(b.tmp), XDG_DATA_HOME=str(b.data), XDG_CONFIG_HOME=str(b.tmp / "config"),
+                   XDG_STATE_HOME=str(b.tmp / "state"), XDG_CACHE_HOME=str(b.tmp / "cache"), REVISH_FILES_DRIVES=str(self.drive), REVISH_FILES_ROOT=str(b.tmp))
+        r = subprocess.run([str(FILES), "trash:///", "--dump-json"], env=env, capture_output=True, text=True, timeout=30)
+        state = json.loads(r.stdout)
+        self.assertEqual(sorted(e["name"] for e in state["entries"]), ["from drive.txt", "from home.txt"])
+        r = subprocess.run([str(FILES), "trash:///", "--action", "restore", str(self.its_trash / "files/from drive.txt")], env=env, capture_output=True, text=True, timeout=30)
+        self.assertTrue(json.loads(r.stdout)["ran"])
+        self.assertEqual((self.drive / "from drive.txt").read_text(), "d")       # back on its drive, at the place its record named
+        self.assertEqual([e["name"] for e in json.loads(r.stdout)["state"]["entries"]], ["from home.txt"])

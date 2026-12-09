@@ -27,11 +27,13 @@ class Box:
         for d in (self.a, self.b, self.data):
             d.mkdir()
         self.trash = self.data / "Trash"
+        self.drives = ""
 
     def run(self, *ops, chunk=None):
         spec = self.tmp / "ops.json"
         spec.write_text(json.dumps({"ops": list(ops)}))
-        env = dict(os.environ, XDG_DATA_HOME=str(self.data), HOME=str(self.tmp), QT_QPA_PLATFORM="offscreen")
+        # no real drive's Trash is ever used: only the folders a test names in self.drives count as drives
+        env = dict(os.environ, XDG_DATA_HOME=str(self.data), HOME=str(self.tmp), QT_QPA_PLATFORM="offscreen", REVISH_FILES_DRIVES=self.drives)
         if chunk:
             env["REVISH_FILES_CHUNK"] = str(chunk)
         r = subprocess.run([str(FILES), "--run-ops", str(spec)], env=env, capture_output=True, text=True, timeout=60)
@@ -222,7 +224,7 @@ class Window(unittest.TestCase):
             (here / "Zebra").mkdir()
             (here / "file.txt").write_text("f")
             (here / "apple.txt").write_text("a")
-            env = dict(os.environ, QT_QPA_PLATFORM="offscreen", HOME=tmp, XDG_DATA_HOME=tmp + "/data", XDG_CONFIG_HOME=tmp + "/config",
+            env = dict(os.environ, QT_QPA_PLATFORM="offscreen", REVISH_FILES_DRIVES="", HOME=tmp, XDG_DATA_HOME=tmp + "/data", XDG_CONFIG_HOME=tmp + "/config",
                        XDG_STATE_HOME=tmp + "/state", XDG_CACHE_HOME=tmp + "/cache")
             r = subprocess.run([str(FILES), str(here), "--dump-json"], env=env, capture_output=True, text=True, timeout=30)
             self.assertEqual(r.returncode, 0, r.stderr)
@@ -249,7 +251,7 @@ class Window(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             deep = Path(tmp, "Projects/shell/tools/apps/deep/deeper")
             deep.mkdir(parents=True)
-            env = dict(os.environ, QT_QPA_PLATFORM="offscreen", HOME=tmp, XDG_DATA_HOME=tmp + "/data", XDG_CONFIG_HOME=tmp + "/config",
+            env = dict(os.environ, QT_QPA_PLATFORM="offscreen", REVISH_FILES_DRIVES="", HOME=tmp, XDG_DATA_HOME=tmp + "/data", XDG_CONFIG_HOME=tmp + "/config",
                        XDG_STATE_HOME=tmp + "/state", XDG_CACHE_HOME=tmp + "/cache")
 
             def crumbs(target):

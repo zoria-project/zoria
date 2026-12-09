@@ -1478,7 +1478,7 @@ private:
         for (int i = 0; i < 2; ++i) {
             if (!m_panes[i].tree || (i == 1 && !m_split)) continue;
             QString path = i == m_active ? m_currentPath : m_panes[i].path;
-            if (isTrashUri(path)) want.append(trashFilesDir());
+            if (isTrashUri(path)) { for (const fq::TrashPlace& t : fq::allTrashes()) want.append(t.files); }
             else if (isPlainFolder(path) && QFileInfo(path).isDir()) want.append(path);
         }
         QStringList have = m_watcher->directories();
@@ -2548,6 +2548,12 @@ private:
         QDir::Filters flags = QDir::AllEntries | QDir::NoDotAndDotDot | QDir::System;
         if (m_showHidden) flags |= QDir::Hidden;
         QFileInfoList list = dir.entryInfoList(flags, QDir::NoSort);
+        QHash<QString, fq::TrashPlace> trashOf;                     // the Trash view shows every drive's Trash as one
+        if (inTrash) {
+            list.clear();
+            for (const fq::TrashPlace& place : fq::allTrashes())
+                for (const QFileInfo& fi : QDir(place.files).entryInfoList(flags | QDir::Hidden, QDir::NoSort)) { list.append(fi); trashOf.insert(fi.absoluteFilePath(), place); }
+        }
         sortEntries(list);
         groupEntries(list);
         QString lastGroup;
@@ -2583,11 +2589,15 @@ private:
             QString origPath, infoPath;
 
             if (inTrash) {
-                infoPath = trashInfoDir() + "/" + fi.fileName() + ".trashinfo";
+                const fq::TrashPlace place = trashOf.value(abs);
+                infoPath = place.info + "/" + fi.fileName() + ".trashinfo";
                 QFile tf(infoPath);
                 if (tf.open(QIODevice::ReadOnly)) {
                     for (const QByteArray& line : tf.readAll().split('\n')) {
-                        if (line.startsWith("Path=")) origPath = QUrl::fromPercentEncoding(line.mid(5).trimmed());
+                        if (line.startsWith("Path=")) {
+                            origPath = QUrl::fromPercentEncoding(line.mid(5).trimmed());
+                            if (!origPath.startsWith('/') && !place.top.isEmpty()) origPath = place.top + "/" + origPath;   // from the drive's top
+                        }
                         else if (line.startsWith("DeletionDate=")) col2 = QString::fromUtf8(line.mid(13).trimmed()).replace('T', ' ');
                     }
                 }
@@ -3293,10 +3303,12 @@ private:
                                   QMessageBox::Yes | QMessageBox::Cancel, QMessageBox::Cancel) != QMessageBox::Yes)
             return;
         QStringList sources, infos;
-        const auto entries = QDir(trashFilesDir()).entryInfoList(QDir::AllEntries | QDir::NoDotAndDotDot | QDir::Hidden | QDir::System);
-        for (const QFileInfo& fi : entries) {
-            sources.append(fi.absoluteFilePath());
-            infos.append(trashInfoDir() + "/" + fi.fileName() + ".trashinfo");
+        for (const fq::TrashPlace& place : fq::allTrashes()) {      // every drive's Trash
+            const auto entries = QDir(place.files).entryInfoList(QDir::AllEntries | QDir::NoDotAndDotDot | QDir::Hidden | QDir::System);
+            for (const QFileInfo& fi : entries) {
+                sources.append(fi.absoluteFilePath());
+                infos.append(place.info + "/" + fi.fileName() + ".trashinfo");
+            }
         }
         enqueue(fq::Kind::Delete, sources, QString(), infos);
     }

@@ -23,6 +23,7 @@
 #include <QMutex>
 #include <QProcess>
 #include <QStandardPaths>
+#include <QStorageInfo>
 #include <QThread>
 #include <QUrl>
 #include <QWaitCondition>
@@ -34,6 +35,8 @@
 #include <memory>
 #include <vector>
 
+#include <unistd.h>
+
 namespace fq {
 
 inline QString dataHome() {
@@ -42,6 +45,59 @@ inline QString dataHome() {
 }
 inline QString trashFilesDir() { return dataHome() + "/Trash/files"; }
 inline QString trashInfoDir() { return dataHome() + "/Trash/info"; }
+
+// Every drive has a Trash of its own, the way the desktop's Trash standard says: what is thrown away on another drive
+// than your home's goes to TOP/.Trash-UID on that drive (a rename, no copying across), with its place written relative
+// to the top of the drive. The home Trash is $XDG_DATA_HOME/Trash.
+struct TrashPlace { QString files, info, top; };                   // top: the drive's top folder; empty for the home Trash
+inline QString uidText() { return QString::number(getuid()); }
+// the top folder of the drive a path is on ("" when that is the home Trash's drive). When REVISH_FILES_DRIVES is set
+// (tests), only the folders it names count as drives' tops and the real drives are left alone; set but empty: none.
+inline QString driveTopOf(const QString& path) {
+    QString real = QFileInfo(path).isSymLink() ? QFileInfo(path).absolutePath() : QFileInfo(path).canonicalFilePath();
+    if (real.isEmpty()) real = QFileInfo(path).absoluteFilePath();
+    QString best;
+    for (const QString& top : qEnvironmentVariable("REVISH_FILES_DRIVES").split(':', Qt::SkipEmptyParts))
+        if ((real == top || real.startsWith(top + "/")) && top.size() > best.size()) best = top;
+    if (!best.isEmpty() || qEnvironmentVariableIsSet("REVISH_FILES_DRIVES")) return best;
+    QDir().mkpath(dataHome());
+    QString mine = QStorageInfo(dataHome()).rootPath(), its = QStorageInfo(QFileInfo(real).absolutePath()).rootPath();
+    return its.isEmpty() || its == mine ? QString() : its;
+}
+inline TrashPlace homeTrash() { return {trashFilesDir(), trashInfoDir(), QString()}; }
+inline TrashPlace driveTrash(const QString& top) { QString t = top + "/.Trash-" + uidText(); return {t + "/files", t + "/info", top}; }
+// where a path goes when it is thrown away: its drive's Trash when that can be made, else the home Trash
+inline TrashPlace trashFor(const QString& path) {
+    QString top = driveTopOf(path);
+    if (top.isEmpty()) return homeTrash();
+    TrashPlace place = driveTrash(top);
+    if (QDir().mkpath(place.files) && QDir().mkpath(place.info)) {
+        QFile::setPermissions(top + "/.Trash-" + uidText(), QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+        return place;
+    }
+    return homeTrash();
+}
+// every Trash there is to look into: the home one, and each mounted drive's (and each of REVISH_FILES_DRIVES) that exists
+inline QList<TrashPlace> allTrashes() {
+    QList<TrashPlace> out{homeTrash()};
+    QStringList tops = qEnvironmentVariable("REVISH_FILES_DRIVES").split(':', Qt::SkipEmptyParts);
+    if (!qEnvironmentVariableIsSet("REVISH_FILES_DRIVES"))
+        for (const QStorageInfo& vol : QStorageInfo::mountedVolumes())
+            if (vol.isValid() && vol.isReady() && !tops.contains(vol.rootPath())) tops.append(vol.rootPath());
+    for (const QString& top : tops) {
+        TrashPlace place = driveTrash(top);
+        if (QFileInfo(place.files).isDir() && place.files != out.first().files) out.append(place);
+    }
+    return out;
+}
+// the Trash's record beside a thing that lies in a Trash's files folder ("" when it does not lie in one)
+inline QString trashInfoOf(const QString& trashed) {
+    QFileInfo fi(trashed);
+    QDir files(fi.absolutePath());
+    if (files.dirName() != "files") return QString();
+    QString info = QDir::cleanPath(files.filePath("../info/" + fi.fileName() + ".trashinfo"));
+    return QFileInfo::exists(info) ? info : QString();
+}
 
 inline bool there(const QString& path) { QFileInfo fi(path); return fi.exists() || fi.isSymLink(); }
 
@@ -355,9 +411,14 @@ private:
     bool toTrash(Slot& s, const QString& srcPath, QString* where = nullptr) {
         QFileInfo fi(srcPath);
         if (!fi.exists() && !fi.isSymLink()) { error(s, srcPath + " is not there any more"); return false; }
-        QString filesDir = trashFilesDir(), infoDir = trashInfoDir();
+        TrashPlace place = trashFor(srcPath);                       // its own drive's Trash: a rename, nothing copied across
+        QString filesDir = place.files, infoDir = place.info;
         QDir().mkpath(filesDir);
         QDir().mkpath(infoDir);
+        // on a drive's Trash the place is written from the top of the drive, so it still holds when the drive is
+        // mounted somewhere else
+        QString was = fi.isSymLink() ? fi.absoluteFilePath() : QFileInfo(fi.absolutePath()).canonicalFilePath() + "/" + fi.fileName();
+        QString written = place.top.isEmpty() ? fi.absoluteFilePath() : QDir(place.top).relativeFilePath(was);
         QString base = fi.fileName(), chosen = base;
         int dot = base.lastIndexOf('.');
         QString stem = dot > 0 ? base.left(dot) : base, ext = dot > 0 ? base.mid(dot) : QString();
@@ -366,7 +427,7 @@ private:
         QString infoPath = infoDir + "/" + chosen + ".trashinfo";
         QFile info(infoPath);
         if (!info.open(QIODevice::WriteOnly | QIODevice::NewOnly)) { error(s, "Cannot write the Trash's record for " + base); return false; }
-        info.write("[Trash Info]\nPath=" + QUrl::toPercentEncoding(fi.absoluteFilePath(), "/") + "\nDeletionDate=" +
+        info.write("[Trash Info]\nPath=" + QUrl::toPercentEncoding(written, "/") + "\nDeletionDate=" +
                    QDateTime::currentDateTime().toString("yyyy-MM-ddTHH:mm:ss").toUtf8() + "\n");
         info.close();
         QString dstPath = filesDir + "/" + chosen;
@@ -570,6 +631,7 @@ private:
                     if (job.extra.value(i).isEmpty()) { error(s, QFileInfo(job.sources[i]).fileName() + " has no record of where it was"); continue; }
                     QDir().mkpath(home.absolutePath());
                     QString target = uniqueSibling(home.absolutePath(), home.fileName());      // its place taken since: both stay
+                    QString infoBefore = trashInfoOf(job.sources[i]);                          // looked up before it moves away
                     bool ok = QFile::rename(job.sources[i], target);
                     if (!ok) {
                         QString part = QDir(home.absolutePath()).filePath("." + home.fileName() + ".revish-part-" + QString::number(job.id));
@@ -579,8 +641,7 @@ private:
                     if (ok) {
                         // the Trash's record goes with what came out of the Trash, and only then: a restore is also how
                         // an undo puts a moved file back, and that has no record to lose
-                        if (QFileInfo(job.sources[i]).absolutePath() == QFileInfo(trashFilesDir()).absoluteFilePath())
-                            QFile::remove(trashInfoDir() + "/" + QFileInfo(job.sources[i]).fileName() + ".trashinfo");
+                        QFile::remove(infoBefore);
                         with(s, [&](Job& j) { j.results.append(target); j.itemsDone++; j.moves.append(job.sources[i]); j.moves.append(target); });
                     }
                 }
