@@ -901,6 +901,18 @@ class InfoPanel(Base):
         self.assertEqual(info["name"], "Trash")
 
 
+class GoneFolders(Base):
+    def test_a_folder_that_is_not_there_shows_the_nearest_one_that_is(self):
+        (self.here / "a").mkdir()
+        state = self.dump(self.here, "--select", self.here / "a/b/c/file.txt")
+        self.assertEqual((state["path"], state["empty"]), (str(self.here / "a"), "This folder is empty"))
+        state = self.dump("/nowhere/at/all/x", "--select", "/nowhere/at/all/x/y.txt")
+        self.assertEqual(state["path"], "/")
+        self.prefs.parent.mkdir(parents=True)
+        self.prefs.write_text(json.dumps({"info": True}))
+        self.assertEqual(self.dump(self.here, "--select", self.here / "gone/x.txt")["info"]["name"], "a")   # the first row of the folder it fell back to
+
+
 class Templates(Base):
     def test_built_in_beginnings_and_your_own_templates(self):
         acts = {a["id"]: a for a in self.run_files(self.here, "--list-actions")["actions"]}

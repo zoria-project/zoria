@@ -1259,6 +1259,11 @@ private:
         QString norm = isTrashUri(target) ? QString("trash:///") : isRecentUri(target) ? QString("recent:///") : isRavenUri(target) || isSearchUri(target) ? target
                                                                                                                  : QDir(target).canonicalPath();
         if (norm.isEmpty()) norm = target;
+        if (isPlainFolder(norm) && !QFileInfo(norm).isDir()) {      // not there (any more): the nearest folder above that is
+            norm = QDir::cleanPath(norm.startsWith('/') ? norm : QDir::homePath());
+            while (!QFileInfo(norm).isDir() && norm != "/") norm = QFileInfo(norm).absolutePath();
+            norm = QDir(norm).canonicalPath();
+        }
         m_currentPath = norm;
         if (recordHistory) {
             while (m_history.size() > m_historyIndex + 1) m_history.removeLast();
@@ -2600,7 +2605,7 @@ private:
             if (sum > 0) lines << formatSize(sum) + (folders ? " in the files" : "");
             pic = QIcon::fromTheme("document-multiple", QIcon::fromTheme("folder")).pixmap(px(96), px(96));
         } else if (path.isEmpty() || !fq::there(path)) {
-            m_infoName->setText(isTrashUri(m_currentPath) ? "Trash" : isRecentUri(m_currentPath) ? "Recent" : isSearchUri(m_currentPath) ? "Search" : "RAVEN");
+            m_infoName->setText(tabLabel(m_currentPath));
             lines << m_counts;
         } else {
             QFileInfo fi(path);
