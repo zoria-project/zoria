@@ -972,3 +972,31 @@ class Questions(Base):
         self.assertLessEqual(wide, 900)                            # … up to a limit
         source = (ROOT / "tools/apps/files.cpp").read_text()
         self.assertNotIn("QInputDialog::getText", source)          # every question goes through the wide one
+
+
+class LiveFolders(Base):
+    def test_what_another_program_changes_shows_by_itself(self):
+        for name in ("a.txt", "b.txt", "c.txt"):
+            (self.here / name).write_text(name)
+        state = self.dump(self.here, "--outside", f"+{self.here}/new from outside.txt", f"-{self.here}/b.txt")
+        self.assertEqual([e["name"] for e in state["entries"]], ["a.txt", "c.txt", "new from outside.txt"])
+        self.assertEqual(state["status"], "a.txt  ·  5 B")            # the selection stayed where it was
+        # both panes of a split follow, each its own folder
+        other = self.here / "other"
+        other.mkdir()
+        state = self.dump(self.here, "--split", other, "--outside", f"+{other}/landed.txt")
+        self.assertEqual(state["otherEntries"], ["landed.txt"])
+        # the Trash view too
+        state = self.dump("trash:///", "--outside", f"+{self.tmp}/data/Trash/files/thrown.txt")
+        self.assertEqual([e["name"] for e in state["entries"]], ["thrown.txt"])
+
+    def test_several_selected_stay_selected_when_the_folder_is_read_again(self):
+        for name in ("a.txt", "b.txt", "c.txt", "d.txt"):
+            (self.here / name).write_text(name)
+        out = self.run_files(self.here, "--action", "select-pattern", "--then-outside", f"+{self.here}/a2.txt", f"-{self.here}/c.txt",
+                             REVISH_FILES_ANSWER="[bd].txt")
+        state = out["state"]
+        self.assertEqual([e["name"] for e in state["entries"]], ["a.txt", "a2.txt", "b.txt", "d.txt"])
+        self.assertEqual(sorted(Path(p).name for p in state["selected"]), ["b.txt", "d.txt"])          # still the two that were chosen
+        out = self.run_files(self.here, "--action", "select-pattern", "--then-outside", f"-{self.here}/b.txt", REVISH_FILES_ANSWER="[bd].txt")
+        self.assertEqual([Path(p).name for p in out["state"]["selected"]], ["d.txt"])               # one of them gone: the other stays chosen

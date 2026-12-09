@@ -43,6 +43,7 @@
 #include <QFile>
 #include <QFileIconProvider>
 #include <QFileInfo>
+#include <QFileSystemWatcher>
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QIcon>
@@ -71,6 +72,7 @@
 #include <QStandardPaths>
 #include <QStatusBar>
 #include <QSaveFile>
+#include <QScrollBar>
 #include <QStorageInfo>
 #include <QStringListModel>
 #include <QXmlStreamReader>
@@ -486,6 +488,7 @@ public:
         QKeyEvent press(QEvent::KeyPress, Qt::Key_Space, Qt::NoModifier, " ");
         QApplication::sendEvent(view, &press);
     }
+    void waitForTest(int ms) { QElapsedTimer t; t.start(); while (t.elapsed() < ms) { QThread::msleep(10); QCoreApplication::processEvents(); } }
     void setHold(bool on) { m_hold = on; m_holdBtn->blockSignals(true); m_holdBtn->setChecked(on); m_holdBtn->blockSignals(false); }
     void placeBeforeForTest(const QString& path, const QString& before) { placeBefore(path, before); }
     void setCopied(const QStringList& paths) { m_clipPaths = paths; m_clipCut = false; }
@@ -1300,6 +1303,7 @@ private:
         chrome();
         keepTab();
         refresh(selectItem);
+        watchShown();
     }
 
     // ------------------------------------------------------------------------------------------ panes
@@ -1440,7 +1444,47 @@ private:
         if (m_panes[other].tree && (other == 0 || m_split)) withPane(other, work);
         work();
     }
-    void refreshAll() { forEachPane([this] { refresh(currentItemPath()); }); }
+    void refreshAll() { forEachPane([this] { refreshKeeping(); }); }
+    // read the folder again and leave the view as it was: the same rows selected, the same place scrolled to
+    void refreshKeeping() {
+        QStringList selected = selectedPaths();
+        QString current = currentItemPath();
+        int listAt = m_tree->verticalScrollBar()->value(), gridAt = m_grid->verticalScrollBar()->value(), gridAcross = m_grid->horizontalScrollBar()->value();
+        refresh(current);
+        if (selected.size() > 1 || (selected.size() == 1 && selected.first() != current)) {
+            QSet<QString> want(selected.begin(), selected.end());
+            for (int i = 0; i < m_tree->topLevelItemCount(); ++i) m_tree->topLevelItem(i)->setSelected(want.contains(m_tree->topLevelItem(i)->data(0, RolePath).toString()));
+            for (int i = 0; i < m_grid->count(); ++i) m_grid->item(i)->setSelected(want.contains(m_grid->item(i)->data(RolePath).toString()));
+        } else if (selected.isEmpty()) { m_tree->clearSelection(); m_grid->clearSelection(); }
+        m_tree->verticalScrollBar()->setValue(listAt);
+        m_grid->verticalScrollBar()->setValue(gridAt);
+        m_grid->horizontalScrollBar()->setValue(gridAcross);
+        updateStatus();
+    }
+    // The folders on screen are watched: when another program adds, removes or renames something in one, the list
+    // follows by itself, a moment later (many changes at once are one reading).
+    QFileSystemWatcher* m_watcher = nullptr;
+    QTimer* m_changed = nullptr;
+    void watchShown() {
+        if (!m_watcher) {
+            m_watcher = new QFileSystemWatcher(this);
+            m_changed = new QTimer(this);
+            m_changed->setSingleShot(true);
+            m_changed->setInterval(350);
+            connect(m_watcher, &QFileSystemWatcher::directoryChanged, this, [this] { m_changed->start(); });
+            connect(m_changed, &QTimer::timeout, this, [this] { if (!m_asking) refreshAll(); else m_changed->start(); });
+        }
+        QStringList want;
+        for (int i = 0; i < 2; ++i) {
+            if (!m_panes[i].tree || (i == 1 && !m_split)) continue;
+            QString path = i == m_active ? m_currentPath : m_panes[i].path;
+            if (isTrashUri(path)) want.append(trashFilesDir());
+            else if (isPlainFolder(path) && QFileInfo(path).isDir()) want.append(path);
+        }
+        QStringList have = m_watcher->directories();
+        for (const QString& d : have) if (!want.contains(d)) m_watcher->removePath(d);
+        for (const QString& d : want) if (!have.contains(d)) m_watcher->addPath(d);
+    }
     // everything around the files that says where the window is
     void chrome() {
         m_pathEdit->setText(m_currentPath);
@@ -1490,6 +1534,7 @@ private:
             m_split = false;
             m_panes[1].card->setVisible(false);
         }
+        watchShown();
         m_splitBtn->setChecked(m_split);
         m_prefs.insert("split", m_split);
         savePrefs();
@@ -3588,6 +3633,13 @@ int main(int argc, char** argv) {
     QString placePath, placeBefore, search, chmodLetters, chmodPath, mount, unmount;
     bool eject = false, split = false, right = false, closing = false;
     QString splitOther, askShape, lookAt;
+    QStringList outside, outsideAfter;
+    auto changeOutside = [](const QStringList& changes) {          // as another program would: "+PATH" makes a file, "-PATH" removes one
+        for (const QString& change : changes) {
+            if (change.startsWith('+')) { QFile f(change.mid(1)); if (f.open(QIODevice::WriteOnly)) f.write("made outside"); }
+            else if (change.startsWith('-')) QFile::remove(change.mid(1));
+        }
+    };
     bool looking = false;
     QStringList copied, thenActions;
     QString view, complete, properties, iconName, iconDir;
@@ -3608,6 +3660,8 @@ int main(int argc, char** argv) {
         else if (args[i] == "--move") moveHere = true;
         else if (args[i] == "--icons") icons = true;
         else if (args[i] == "--hold") hold = true;
+        else if (args[i] == "--outside" && i + 1 < args.size()) { while (i + 1 < args.size() && !args[i + 1].startsWith("--")) outside.append(args[++i]); }
+        else if (args[i] == "--then-outside" && i + 1 < args.size()) { while (i + 1 < args.size() && !args[i + 1].startsWith("--")) outsideAfter.append(args[++i]); }
         else if (args[i] == "--look-at" && i + 1 < args.size()) { lookAt = args[++i]; looking = true; }
         else if (args[i] == "--ask-shape" && i + 1 < args.size()) askShape = args[++i];
         else if (args[i] == "--close") closing = true;
@@ -3656,6 +3710,7 @@ int main(int argc, char** argv) {
     }
     if (hold) win.setHold(true);
     if (looking) win.lookAtForTest(lookAt);
+    if (!outside.isEmpty()) { win.waitForTest(50); changeOutside(outside); win.waitForTest(900); }
     if (!chmodPath.isEmpty()) return win.chmodForTest(chmodPath, chmodLetters) ? 0 : 1;
     if (!search.isEmpty()) win.searchForTest(search);
     if (!mount.isEmpty()) win.mountForTest(mount);
@@ -3681,6 +3736,7 @@ int main(int argc, char** argv) {
         else {
             out.insert("ran", win.runAction(action));
             win.settle();
+            if (!outsideAfter.isEmpty()) { changeOutside(outsideAfter); win.waitForTest(900); }
             if (closing) win.closeForTest();                      // as when the window is closed: what it remembers is written
             for (const QString& next : thenActions) {              // --then ID: more of them, one after another, in the same window
                 out.insert("ran:" + next, win.runAction(next));
