@@ -47,7 +47,7 @@ class Base(unittest.TestCase):
         return out["state"]
 
     def offered(self, *paths, where=None):
-        return [a["id"] for a in self.run_files(where or self.here, "--list-actions", *paths)["actions"]]
+        return [a["id"] for a in self.run_files(where or self.here, "--list-actions", *paths)["all"]]
 
 
 class Pins(Base):
@@ -205,7 +205,7 @@ class Lately(Base):
     def test_the_recent_view_offers_no_way_to_lose_the_file(self):
         (self.here / "one.txt").write_text("1")
         self.do("open", self.here / "one.txt")
-        acts = [a["id"] for a in self.run_files("recent:///", "--list-actions", self.here / "one.txt")["actions"]]
+        acts = [a["id"] for a in self.run_files("recent:///", "--list-actions", self.here / "one.txt")["all"]]
         self.assertTrue({"open", "show-in-folder", "forget", "copy", "copy-path", "properties"} <= set(acts))
         self.assertFalse({"trash", "cut", "rename", "paste", "new-folder", "new-file", "pin-here"} & set(acts))
         out = self.run_files("recent:///", "--action", "forget", self.here / "one.txt")
@@ -396,7 +396,7 @@ class ReviewMode(Base):
         other = self.tmp / "other"
         other.mkdir()
         (other / "a.txt").write_text("a")
-        acts = [a["id"] for a in self.run_files(self.here, "--hold", "--drop-on", "", other / "a.txt", "--list-actions")["actions"]]
+        acts = [a["id"] for a in self.run_files(self.here, "--hold", "--drop-on", "", other / "a.txt", "--list-actions")["all"]]
         self.assertTrue({"queue-run", "queue-drop"} <= set(acts))
         self.assertFalse({"queue-run", "queue-drop"} & set(self.offered()))
         out = self.run_files(self.here, "--hold", "--drop-on", "", other / "a.txt", "--action", "queue-drop")
@@ -572,7 +572,7 @@ class OpenWith(Base):
         (self.here / "c.txt").write_text("text")
 
     def acts(self, *paths):
-        return {a["id"]: a for a in self.run_files(self.here, "--list-actions", *paths, **self.extra)["actions"]}
+        return {a["id"]: a for a in self.run_files(self.here, "--list-actions", *paths, **self.extra)["all"]}
 
     def opened(self):
         for _ in range(50):
@@ -631,7 +631,7 @@ class SearchBelow(Base):
     def test_what_is_found_can_be_opened_where_it_is_and_trashed_with_a_way_back(self):
         (self.here / "sub").mkdir()
         (self.here / "sub/needle.txt").write_text("n")
-        acts = [a["id"] for a in self.run_files(self.here, "--search", "needle", "--list-actions", self.here / "sub/needle.txt")["actions"]]
+        acts = [a["id"] for a in self.run_files(self.here, "--search", "needle", "--list-actions", self.here / "sub/needle.txt")["all"]]
         self.assertTrue({"open", "show-in-folder", "copy", "properties", "trash"} <= set(acts))
         self.assertFalse({"cut", "rename", "forget", "paste", "new-folder", "duplicate"} & set(acts))
         out = self.run_files(self.here, "--search", "needle", "--action", "show-in-folder", self.here / "sub/needle.txt")
@@ -940,7 +940,7 @@ class GoneFolders(Base):
 
 class Templates(Base):
     def test_built_in_beginnings_and_your_own_templates(self):
-        acts = {a["id"]: a for a in self.run_files(self.here, "--list-actions")["actions"]}
+        acts = {a["id"]: a for a in self.run_files(self.here, "--list-actions")["all"]}
         self.assertEqual((acts["template:=script"]["label"], acts["template:=script"]["menu"]), ("Shell Script", "New From Template"))
         self.do("template:=script")
         script = self.here / "script.sh"
@@ -954,7 +954,7 @@ class Templates(Base):
         templates.mkdir()
         (templates / "Letter.odt").write_bytes(b"a letter to start from")
         (templates / "sub").mkdir()
-        acts = [a["id"] for a in self.run_files(self.here, "--list-actions")["actions"]]
+        acts = [a["id"] for a in self.run_files(self.here, "--list-actions")["all"]]
         self.assertIn("template:Letter.odt", acts)
         self.assertNotIn("template:sub", acts)
         state = self.do("template:Letter.odt")
@@ -1032,9 +1032,9 @@ class Dialogs(Base):
     are shown, shown offscreen and measured."""
 
     LEAST = {"question": (500, 150), "confirm": (480, 180), "conflict": (560, 240), "notice": (440, 150), "properties": (480, 340),
-             "icons": (500, 420), "picture": (720, 480), "details": (600, 340)}
+             "icons": (500, 420), "picture": (720, 480), "details": (600, 340), "menu": (520, 600)}
     ALL = {"rename", "new-folder", "new-file", "rename-many", "compress", "select-by-name", "empty-trash", "delete", "close-while-working",
-           "name-taken", "notice", "properties", "folder-icon", "picture-for-icon", "job-details"}
+           "name-taken", "notice", "properties", "folder-icon", "picture-for-icon", "job-details", "menu-settings"}
 
     def test_every_dialog_holds_its_least_size_and_cuts_nothing(self):
         pictures = self.tmp / "pictures"
@@ -1061,10 +1061,10 @@ class Dialogs(Base):
         # a dialog is only ever made to be handed to one of the builders, each of which ends in holdSize
         import re
         made = len(re.findall(r"\bQDialog (?:dlg|d)\(this\)", window))
-        built = len(re.findall(r"build(?:Ask|Choice|Properties|IconChooser|Details)\((?:dlg|d),", window))
+        built = len(re.findall(r"build(?:Ask|Choice|Properties|IconChooser|Details|MenuSettings)\((?:dlg|d)[,)]", window))
         self.assertGreater(made, 10)
         self.assertEqual(made, built)
-        for builder in ("QLineEdit* buildAsk(", "QList<QPushButton*> buildChoice(", "void buildProperties(", "void buildIconChooser(", "void buildDetails("):
+        for builder in ("QLineEdit* buildAsk(", "QList<QPushButton*> buildChoice(", "void buildProperties(", "void buildIconChooser(", "void buildDetails(", "void buildMenuSettings("):
             body = window[window.index(builder):]
             body = body[:body.index("\n    }\n")]
             self.assertIn("holdSize(dlg, ", body, builder)
