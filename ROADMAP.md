@@ -925,6 +925,13 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     calendar sources, the terminal command, the clock formats.
 85. **SHELLAC's Now Playing closer to the big-cover players**: the cover large, the title and artist beside it,
     the queue under it.
+    Done 2026-12-10 to the sketch the user said yes to: the cover large on the left; beside it the album and
+    year, the title large, the artist, the levels, and the seek bar and the buttons themselves (they move there
+    from the playing bar, which is put away while this view is up, and back with it); under them, across the
+    window, the queue from the next song on: number, a small cover, title, artist, time, and a head line that
+    counts the songs and their time. A double click plays from that row. `shellac --now-check` and its test: the
+    view put up, away and up again. Seen offscreen only. Not there: reordering the queue by dragging, a rating
+    beside the buttons.
 86. **A few radio stations in SHELLAC that send FLAC, good jazz among them.** Checked to play before they ship.
     Done 2026-12-10 (SHELLAC db1399b, vendored). Ten stations come with SHELLAC, all lossless: two jazz (a hi-fi
     maker's jazz stream and the Czech public radio's jazz channel), four mixes of a listener-supported station,

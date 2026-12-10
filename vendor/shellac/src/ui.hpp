@@ -296,9 +296,15 @@ public:
     QList<QToolButton*> signs;                                  // the transport's buttons: their signs are drawn again when the look changes
     QLabel* volSign = new QLabel;
     QStackedWidget* pages = new QStackedWidget;                 // 0: the library, 1: "now playing" over the whole window
-    QLabel *bigCover = new QLabel, *bigTitle = new QLabel, *bigBy = new QLabel;
+    QLabel *bigCover = new QLabel, *bigTitle = new QLabel, *bigBy = new QLabel, *bigMeta = new QLabel, *nextHead = new QLabel;
     Levels* bigLevels;
-    QListWidget* upNext = new QListWidget;
+    QTreeWidget* upNext = new QTreeWidget;                      // the queue under the cover: number, small cover and title, artist, time
+    QString nextFor;                                           // the queue it was last filled for
+    QHash<QString, QIcon> thumbs;                              // small covers, one a folder and album
+    // the seek bar and the buttons live in the playing bar, and beside the cover while "now playing" is up
+    QWidget *bar = new QWidget, *seekBox = new QWidget, *transportBox = new QWidget;
+    QHBoxLayout* barRow = nullptr;
+    QVBoxLayout *barMid = nullptr, *nowCol = nullptr;
     QHash<QString, Track> streams;                             // stations and episodes, by their address: what the bar calls them
     QNetworkAccessManager net;
     int sortColumn = -1;
@@ -414,67 +420,93 @@ public:
         split->addWidget(right);
         split->setStretchFactor(1, 1);
         pages->addWidget(split);
-        // "now playing": the album's picture large, what plays, the levels wide, what comes next
+        // "now playing": the cover large, beside it what plays with the levels, the seek bar and the buttons, and under
+        // them the queue across the whole window (the user, 2026-12-10)
         auto* now = new QWidget;
         now->setObjectName("nowPage");
-        auto* nowRow = new QHBoxLayout(now);
-        nowRow->setContentsMargins(36, 28, 36, 20);
-        nowRow->setSpacing(32);
-        bigCover->setFixedSize(300, 300);
+        auto* nowOuter = new QVBoxLayout(now);
+        nowOuter->setContentsMargins(36, 26, 36, 18);
+        nowOuter->setSpacing(10);
+        auto* nowRow = new QHBoxLayout;
+        nowRow->setSpacing(28);
+        bigCover->setFixedSize(260, 260);
         bigCover->setObjectName("cover");
         bigCover->setAlignment(Qt::AlignCenter);
-        nowRow->addWidget(bigCover, 0, Qt::AlignTop);
-        auto* nowCol = new QVBoxLayout;
+        nowRow->addWidget(bigCover, 0, Qt::AlignBottom);
+        nowCol = new QVBoxLayout;
+        nowCol->setSpacing(4);
+        bigMeta->setObjectName("paneHead");
         bigTitle->setObjectName("bigTitle");
         bigTitle->setWordWrap(true);
-        bigBy->setObjectName("byline");
-        bigLevels->setMinimumHeight(110);
-        auto* nextHead = new QLabel("Up next");
-        nextHead->setObjectName("paneHead");
-        upNext->setObjectName("pane");
+        bigBy->setObjectName("bigBy");
+        bigLevels->setFixedHeight(64);
+        nowCol->addStretch(1);
+        nowCol->addWidget(bigMeta);
         nowCol->addWidget(bigTitle);
         nowCol->addWidget(bigBy);
         nowCol->addSpacing(10);
         nowCol->addWidget(bigLevels);
-        nowCol->addSpacing(10);
-        nowCol->addWidget(nextHead);
-        nowCol->addWidget(upNext, 1);
         nowRow->addLayout(nowCol, 1);
+        nowOuter->addLayout(nowRow);
+        nowOuter->addSpacing(8);
+        nextHead->setObjectName("paneHead");
+        upNext->setObjectName("pane");
+        upNext->setColumnCount(4);
+        upNext->setHeaderHidden(true);
+        upNext->setRootIsDecorated(false);
+        upNext->setUniformRowHeights(true);
+        upNext->setIconSize(QSize(28, 28));
+        upNext->setSelectionMode(QAbstractItemView::SingleSelection);
+        upNext->setEditTriggers(QAbstractItemView::NoEditTriggers);
+        upNext->header()->setStretchLastSection(false);
+        upNext->header()->setSectionResizeMode(0, QHeaderView::Fixed);
+        upNext->header()->setSectionResizeMode(1, QHeaderView::Stretch);
+        upNext->header()->setSectionResizeMode(2, QHeaderView::Stretch);
+        upNext->header()->setSectionResizeMode(3, QHeaderView::Fixed);
+        upNext->setColumnWidth(0, 44);
+        upNext->setColumnWidth(3, 64);
+        nowOuter->addWidget(nextHead);
+        nowOuter->addWidget(upNext, 1);
         pages->addWidget(now);
-        QObject::connect(upNext, &QListWidget::itemDoubleClicked, this, [this](QListWidgetItem* it) { e->playAt(it->data(Qt::UserRole).toInt()); });
+        QObject::connect(upNext, &QTreeWidget::itemDoubleClicked, this, [this](QTreeWidgetItem* it, int) { e->playAt(it->data(0, Qt::UserRole).toInt()); });
         outer->addWidget(pages, 1);
 
         // the playing bar
-        auto* bar = new QWidget;
         bar->setObjectName("bar");
-        auto* row = new QHBoxLayout(bar);
+        auto* row = barRow = new QHBoxLayout(bar);
         row->setContentsMargins(12, 8, 12, 8);
         row->setSpacing(12);
         cover->setFixedSize(64, 64);
         cover->setObjectName("cover");
         cover->setAlignment(Qt::AlignCenter);
         row->addWidget(cover);
-        auto* mid = new QVBoxLayout;
+        auto* mid = barMid = new QVBoxLayout;
         mid->setSpacing(2);
         title->setObjectName("title");
         byline->setObjectName("byline");
         mid->addWidget(title);
         mid->addWidget(byline);
         mid->addWidget(levels);
-        auto* seekRow = new QHBoxLayout;
+        seekBox->setObjectName("ctl");
+        auto* seekRow = new QHBoxLayout(seekBox);
+        seekRow->setContentsMargins(0, 0, 0, 0);
         seek->jump = [this](double f) { if (e->length > 0) e->seek(e->length * f); };
         seek->step = [this](int by) { skip(by); };
         seekRow->addWidget(posLabel);
         seekRow->addWidget(seek, 1);
         seekRow->addWidget(lenLabel);
-        mid->addLayout(seekRow);
+        mid->addWidget(seekBox);
         row->addLayout(mid, 1);
+        transportBox->setObjectName("ctl");
+        auto* tRow = new QHBoxLayout(transportBox);
+        tRow->setContentsMargins(0, 0, 0, 0);
+        tRow->setSpacing(12);
         auto tool = [&](QToolButton* b, const QString& kind, const QString& tip, std::function<void()> fn) {
             b->setProperty("sign", kind); b->setToolTip(tip); b->setAccessibleName(tip); b->setObjectName("transport");
             b->setIconSize(QSize(22, 22)); b->setCursor(Qt::PointingHandCursor);
             signs.push_back(b);
             QObject::connect(b, &QToolButton::clicked, this, fn);
-            row->addWidget(b);
+            tRow->addWidget(b);
         };
         shuffleBtn->setCheckable(true);
         tool(shuffleBtn, "shuffle", "Shuffle", [this] { e->setShuffle(shuffleBtn->isChecked()); saveCfg(); });
@@ -488,11 +520,12 @@ public:
         tool(repeatBtn, "repeat", "Repeat", [this] { e->setRepeat((e->repeat + 1) % 3); saveCfg(); });
         volSign->setFixedSize(20, 20);
         volSign->setStyleSheet("background: transparent;");
-        row->addWidget(volSign);
+        tRow->addWidget(volSign);
         vol->setRange(0, 100);
         vol->setFixedWidth(90);
         vol->setToolTip("Volume");
-        row->addWidget(vol);
+        tRow->addWidget(vol);
+        row->addWidget(transportBox);
         outer->addWidget(bar);
         setCentralWidget(central);
 
@@ -652,7 +685,8 @@ QPushButton:checked { background: %8; color: %6; border-color: %6; }
 #cover { background: %8; border-radius: %9px; color: %6; font-size: 26px; }
 #title { font-size: %11px; font-weight: 600; }
 #bigTitle { font-size: 26px; font-weight: 600; background: transparent; }
-#nowPage QLabel { background: transparent; }
+#nowPage QLabel, #nowPage QWidget#ctl, #nowPage QWidget#ctl QSlider { background: transparent; }
+#bigBy { font-size: 15px; color: %4; background: transparent; }
 #byline { color: %4; }
 QToolButton#transport, QToolButton#play { background: transparent; border: none; min-width: 34px; min-height: 34px; max-width: 34px; max-height: 34px; padding: 0; border-radius: 17px; }
 QToolButton#transport:hover { background: %7; }
@@ -861,7 +895,24 @@ QStatusBar { background: %3; color: %4; }
         e->seek(std::max(0.0, to));
     }
     void showNow(bool on) {
+        if (on != (pages->currentIndex() == 1)) {              // the seek bar and the buttons go where the eye is
+            if (on) {
+                barMid->removeWidget(seekBox);
+                barRow->removeWidget(transportBox);
+                nowCol->addWidget(seekBox);
+                nowCol->addWidget(transportBox, 0, Qt::AlignLeft);
+            } else {
+                nowCol->removeWidget(seekBox);
+                nowCol->removeWidget(transportBox);
+                barMid->addWidget(seekBox);
+                barRow->addWidget(transportBox);
+            }
+            bar->setVisible(!on);
+            seekBox->show();
+            transportBox->show();
+        }
         pages->setCurrentIndex(on ? 1 : 0);
+        nextFor.clear();
         coverFor.clear();                                      // drawn again at the size of the page shown
         refreshBar();
     }
@@ -1127,6 +1178,19 @@ QStatusBar { background: %3; color: %4; }
         syncEq();
     }
 
+    // a small cover for a row of the queue: one picture a folder and album, a drawn note where there is none
+    QIcon thumb(const QString& path, const Track* t) {
+        if (Engine::isStream(path)) return sign("note", QColor(T.fgDim), 28);
+        const QString key = QFileInfo(path).absolutePath() + "\n" + (t ? t->album : QString());
+        auto it = thumbs.constFind(key);
+        if (it != thumbs.constEnd()) return it.value();
+        QImage img = coverOf(path);
+        QIcon icon = img.isNull() ? sign("note", QColor(T.fgDim), 28)
+                                  : QIcon(QPixmap::fromImage(img.scaled(56, 56, Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation)));
+        thumbs.insert(key, icon);
+        return icon;
+    }
+
     // ---------------------------------------------------------------- the playing bar
     void refreshBar() {
         const Track* t = find(e->currentPath());
@@ -1138,14 +1202,34 @@ QStatusBar { background: %3; color: %4; }
         title->setText(what);
         byline->setText(by);
         bigTitle->setText(what);
-        bigBy->setText(by);
-        if (pages->currentIndex() == 1) {                      // what comes next, as the queue has it
+        bigBy->setText(t && !stream && e->error.isEmpty() ? t->trackartist : by);
+        bigMeta->setText(t && !stream ? t->album + (t->year.isEmpty() ? QString() : "  ·  " + t->year) : QString());
+        // what comes next, as the queue has it: filled again only when the queue or the place in it changed
+        const QString nextKey = QString("%1/%2/%3").arg(e->at).arg(e->queue.size()).arg(e->queue.isEmpty() ? QString() : e->queue.last());
+        if (pages->currentIndex() == 1 && nextKey != nextFor) {
+            nextFor = nextKey;
             upNext->clear();
-            for (int i = e->at + 1; i < e->queue.size() && upNext->count() < 12; i++) {
+            double total = 0;
+            int more = 0;
+            for (int i = e->at + 1; i < e->queue.size(); i++) {
                 const Track* n = find(e->queue[i]);
-                auto* it = new QListWidgetItem(n ? n->title + "  ·  " + n->trackartist : e->queue[i], upNext);
-                it->setData(Qt::UserRole, i);
+                total += n ? n->length : 0;
+                more++;
+                if (upNext->topLevelItemCount() >= 100) continue;       // a long queue is counted whole and listed to here
+                auto* it = new QTreeWidgetItem(upNext);
+                it->setText(0, QString::number(i + 1));
+                it->setText(1, n ? n->title : e->queue[i]);
+                it->setText(2, n ? n->trackartist : QString());
+                it->setText(3, n && n->length > 0 ? clock(n->length) : QString());
+                it->setTextAlignment(3, Qt::AlignRight | Qt::AlignVCenter);
+                it->setForeground(0, QColor(T.fgDim));
+                it->setForeground(2, QColor(T.fgDim));
+                it->setForeground(3, QColor(T.fgDim));
+                it->setIcon(1, thumb(e->queue[i], n));
+                it->setData(0, Qt::UserRole, i);
             }
+            nextHead->setText(more == 0 ? "Nothing comes after this"
+                                        : QString("Up next  ·  %1 %2%3").arg(more).arg(more == 1 ? "song" : "songs").arg(total > 0 ? "  ·  " + clock(total) : QString()));
         }
         if (!seeking) seek->setValue(e->length > 0 ? int(1000 * e->position / e->length) : 0);
         posLabel->setText(clock(e->position));
@@ -1167,7 +1251,7 @@ QStatusBar { background: %3; color: %4; }
                 bigCover->setPixmap(sign("note", QColor(T.accent), 96).pixmap(96, 96));
             } else {
                 noteShown = false;
-                bigCover->setPixmap(QPixmap::fromImage(img.scaled(300, 300, Qt::KeepAspectRatio, Qt::SmoothTransformation)));
+                bigCover->setPixmap(QPixmap::fromImage(img.scaled(260, 260, Qt::KeepAspectRatio, Qt::SmoothTransformation)));
                 QPixmap pm = QPixmap::fromImage(img.scaled(128, 128, Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation));
                 pm.setDevicePixelRatio(2);
                 QPixmap round(pm.size());

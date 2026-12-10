@@ -320,6 +320,25 @@ class Playing(unittest.TestCase):
         self.assertEqual(got["session"]["at"], 1)
         self.assertGreater(got["session"]["position"], 0.2)
 
+    def test_now_playing_has_the_controls_beside_the_cover_and_the_queue_under_it(self):
+        folder = Path(self.home.name) / "record"
+        folder.mkdir()
+        for n in range(1, 6):
+            subprocess.run(["ffmpeg", "-v", "quiet", "-f", "lavfi", "-i", f"sine=frequency={200 + 50 * n}:duration=20", "-metadata", f"title=Number {n}",
+                            "-metadata", "artist=The Players", "-metadata", "album=A Record", "-metadata", "date=1962", "-metadata", f"track={n}", "-y", str(folder / f"0{n}.flac")], check=True)
+        r = subprocess.run([str(MUSIC), "--now-check", str(folder)], env={**self.env, "QT_QPA_PLATFORM": "offscreen"}, capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        got = json.loads(r.stdout)
+        lib, now, back, again = got["library"], got["now"], got["back"], got["again"]
+        self.assertTrue(lib["bar"] and lib["seekInBar"] and lib["buttonsInBar"], lib)            # the library: everything in the bar
+        self.assertFalse(now["bar"] or now["seekInBar"] or now["buttonsInBar"], now)              # now playing: the bar is away,
+        self.assertTrue(now["seekShown"] and now["buttonsShown"], now)                            # its controls beside the cover
+        self.assertEqual((now["title"], now["by"], now["meta"]), ("Number 2", "The Players", "A Record  ·  1962"))
+        self.assertEqual((now["rows"], now["first"]), (3, "Number 3"))                            # the queue from the next song on
+        self.assertEqual(now["head"], "Up next  ·  3 songs  ·  1:00")
+        self.assertTrue(back["bar"] and back["seekInBar"] and back["buttonsInBar"] and back["seekShown"] and back["buttonsShown"], back)   # and back again
+        self.assertEqual({k: again[k] for k in ("bar", "seekInBar", "seekShown", "rows")}, {k: now[k] for k in ("bar", "seekInBar", "seekShown", "rows")})
+
     def test_five_seconds_on_and_back_and_a_click_on_the_bar(self):
         long = Path(self.home.name) / "long.flac"
         subprocess.run(["ffmpeg", "-v", "quiet", "-f", "lavfi", "-i", "sine=frequency=300:duration=40", "-metadata", "title=Long", "-y", str(long)], check=True)

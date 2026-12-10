@@ -150,6 +150,26 @@ static int gui(int argc, char** argv, QStringList args) {
         QTimer::singleShot(4500, &app, [&] { got["end"] = engine.position; got["length"] = engine.length; got["still"] = !engine.idle; put(got); app.quit(); });
         return app.exec();
     }
+    if (mode == "--now-check") {                                    // "now playing" put up and away again: where the controls are each time
+        music::Window w(&engine);
+        if (!args.isEmpty()) { w.cfg["folders"] = QJsonArray::fromStringList(args); w.rescan(); }
+        w.show();
+        QTimer::singleShot(400, &app, [&] { if (w.tracks->topLevelItemCount() > 1) w.playFrom(w.tracks->topLevelItem(1)); });
+        QJsonObject out;
+        auto where = [&](const char* key) {
+            w.refreshBar();
+            QCoreApplication::processEvents();
+            out[key] = QJsonObject{{"bar", w.bar->isVisible()}, {"seekInBar", w.seekBox->parentWidget() == w.bar}, {"buttonsInBar", w.transportBox->parentWidget() == w.bar},
+                                   {"seekShown", w.seekBox->isVisible()}, {"buttonsShown", w.transportBox->isVisible()}, {"rows", w.upNext->topLevelItemCount()},
+                                   {"head", w.nextHead->text()}, {"first", w.upNext->topLevelItemCount() ? w.upNext->topLevelItem(0)->text(1) : QString()},
+                                   {"title", w.bigTitle->text()}, {"by", w.bigBy->text()}, {"meta", w.bigMeta->text()}};
+        };
+        QTimer::singleShot(1200, &app, [&] { where("library"); w.showNow(true); });
+        QTimer::singleShot(1700, &app, [&] { where("now"); w.showNow(false); });
+        QTimer::singleShot(2200, &app, [&] { where("back"); w.showNow(true); });
+        QTimer::singleShot(2700, &app, [&] { where("again"); put(out); app.quit(); });
+        return app.exec();
+    }
     if (mode == "--shot" || mode == "--shot-now") {
         if (args.isEmpty()) return usage();
         const QString out = args.takeFirst();
