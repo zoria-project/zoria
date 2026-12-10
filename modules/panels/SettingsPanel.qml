@@ -63,6 +63,11 @@ FloatingPanel {
     Shortcut { sequence: "Alt+Left"; enabled: root.aero; onActivated: root.travel(true) }
     Shortcut { sequence: "Alt+Right"; enabled: root.aero; onActivated: root.travel(false) }
     // The sidebar lists only the pages that have something in this session (KDE lists only the modules that apply).
+    // more colour schemes: the community catalogue's page of them (checked 2026-12-10) and the folder one is saved into
+    readonly property string moreColours: "https://store.kde.org/browse?cat=112&ord=rating"
+    function openSchemes() {
+        Quickshell.execDetached(["sh", "-c", "mkdir -p \"$1\" && exec sh \"$2\" \"$1\"", "sh", (Quickshell.env("XDG_DATA_HOME") || Quickshell.env("HOME") + "/.local/share") + "/color-schemes", Quickshell.shellPath("scripts/open-folder.sh")])
+    }
     function pageShown(g) { return Pages.special.indexOf(g) >= 0 || Settings.itemsOf(g).some(i => !i.editorOnly && Settings.shown(i)) }
     readonly property var navCategories: Pages.categories
         .map(c => ({ title: c.title, groups: c.groups.filter(g => root.pageShown(g)) }))
@@ -845,6 +850,8 @@ FloatingPanel {
                     spacing: 6
                     Btn { label: "IMPORT KDE SCHEME"; fontSize: 10; onClicked: Settings.importPalette("kde") }
                     Btn { label: "FROM WALLPAPER"; fontSize: 10; onClicked: Themes.fromWallpaper() }
+                    Btn { label: "FIND MORE…"; fontSize: 10; onClicked: Qt.openUrlExternally(root.moreColours) }
+                    Btn { label: "SCHEMES FOLDER"; fontSize: 10; onClicked: root.openSchemes() }
                     Txt {
                         anchors.verticalCenter: parent.verticalCenter
                         text: Settings.paletteStatus
@@ -861,6 +868,12 @@ FloatingPanel {
                         note: Settings.paletteStatus !== "" ? Settings.paletteStatus : "Take the colours from KDE's colour scheme or from the wallpaper"
                         Btn { label: "KDE scheme"; onClicked: Settings.importPalette("kde") }
                         Btn { label: "Wallpaper"; onClicked: Themes.fromWallpaper() }
+                    }
+                    SettingAction {
+                        title: "More colour schemes"
+                        note: "Browse the community catalogue; a scheme saved into the schemes folder shows in the list above"
+                        Btn { label: "Find more…"; onClicked: Qt.openUrlExternally(root.moreColours) }
+                        Btn { label: "Schemes folder"; onClicked: root.openSchemes() }
                     }
                 }
 

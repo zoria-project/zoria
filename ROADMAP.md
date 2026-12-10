@@ -901,6 +901,10 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     `tasks/`.
 78. **Find more icons and colours, as the big desktops do.** A button by the icon themes and one by the colour
     schemes that opens the freedesktop.org catalogue pages for each (see 69; check the pages before shipping).
+    Done 2026-12-10: "Find more…" by the icon themes and by the colour schemes opens the community catalogue's page
+    of each in your browser (both pages opened and read that day), and a button beside each opens the folder a
+    download goes into (icons: unpack and Reload; schemes: save the file). Installing from inside the settings, as
+    the big desktops do, is not built.
 79. **The old colours taken out.** The colour packs and palettes left from looks that no longer exist: list them,
     show the list, remove what nothing uses (kept in `.work`, as always).
 80. **Slightly smaller gaps around the bars by default.** Done 2026-12-10: the default from 8 to 6, and the presets that

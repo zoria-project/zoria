@@ -80,6 +80,10 @@ ColumnLayout {
             }
         }
         Btn { label: "Reload"; onClicked: root.refresh() }
+        // more of them: the community catalogue's page of whole icon themes (checked 2026-12-10), and the folder a
+        // downloaded one is unpacked into (then Reload)
+        Btn { label: "Find more…"; onClicked: Qt.openUrlExternally("https://store.kde.org/browse?cat=132&ord=rating") }
+        Btn { label: "Icons folder"; onClicked: Quickshell.execDetached(["sh", "-c", "mkdir -p \"$1\" && exec sh \"$2\" \"$1\"", "sh", (Quickshell.env("XDG_DATA_HOME") || Quickshell.env("HOME") + "/.local/share") + "/icons", Quickshell.shellPath("scripts/open-folder.sh")]) }
     }
 
     Flow {
