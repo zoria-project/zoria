@@ -67,6 +67,22 @@ Scope {
         return true
     }
     // back to the workspace in front, focused and on top
+    // Bring a window to the front, wherever it is. Hyprland does not act on the window list's own "activate" unless
+    // misc:focus_on_activate is on (it is off by default), so the shell asks by the window's address: Hyprland goes
+    // to its workspace, focuses it and raises it. (Found by tests/zaiac_session.py hyprland, 2026-12-10.)
+    function focus(w) {
+        const t = top(w)
+        if (!t) return false
+        const a = address(t)
+        if (lua) {
+            Hyprland.dispatch("hl.dsp.focus({ window = \"address:" + a + "\" })")
+            Hyprland.dispatch("hl.dsp.window.alter_zorder({ mode = \"top\", window = \"address:" + a + "\" })")
+        } else {
+            Hyprland.dispatch("focuswindow address:" + a)
+            Hyprland.dispatch("alterzorder top,address:" + a)
+        }
+        return true
+    }
     function restore(w) {
         const t = top(w)
         if (!t) return false

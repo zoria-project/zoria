@@ -921,7 +921,10 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     (4) tests: `tests/test_zaiacfs.py`, 19 on real FUSE mounts (reads, writes, a daemon killed and replaced on the
     same mount, a mount path with spaces, what the daemon and the fish CLI refuse); `tests/zaiac_session.py`, a
     private session with real windows where the effect is looked for on the desktop: Wayfire 37 good, none skipped;
-    labwc 36 good, one skipped and said to be (labwc does not act on a focus request); Hyprland not run.
+    labwc 36 good, one skipped and said to be (labwc does not act on a focus request); Hyprland all good after
+    a fault the test found was fixed: the shell's "bring this window forward" did nothing on Hyprland for a window
+    that was not minimised (Hyprland ignores the window list's request by default); it is asked by the window's
+    address now (`HyprWindows.focus`), which also mends the dock, the task strip and TASKS there.
     The fish CLI has `zaiac panel`, `pins` and `task` with completions. Found and fixed on the way: asked to quit, the
     daemon stayed until the next look at a file (a shell restart left the old one behind).
 
@@ -950,6 +953,15 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     floated their bar at 8 or 6 now do at 6 or 4 (a bar that sits on the edge is as it was). A setting of your own is kept.
 81. **Does any combination break or look terrible outside the presets?** Mix and match walked through: every bar
     style with every surface, dock and launcher; what breaks is fixed or the combination is not offered.
+    Walked through 2026-12-10 by the keys session (396bd08, `tests/mix_sweep.py`): sixty mixes on STANDARD's
+    colours in one private session, every bar style with every surface style at both edges, the dock, launcher and
+    control styles turning so each meets each bar; the log read for script errors and three pictures taken of each
+    (desktop, launcher, CONTROL). No script errors; the launcher and CONTROL opened in every mix; nothing unreadable,
+    overlapping or off the screen at thumbnail size. Fixed: the dock styles "none" and "taskstrip" still drew a dock
+    under "panel+dock"; "panel edge" is shown as without effect while the bar is the desk panel. Open, the user's to
+    decide: the desk panel with "panel+dock" stacks a dock above a panel that has its own launchers (not to be
+    offered?); the glass two-pane menu's white pane on a dark desktop. Not covered: light presets' colours, a second
+    screen, other scales, the settings window, every launcher with every control style (60 of 6300 mixes).
 82. **HALCYON's sub-presets.** Two of them; names offered as choices (66).
     Done 2026-12-10, the user's names: **KILN** (the user: nearer the grey-chrome hobby desktop of the late nineties
     than the workstation's front panel: fired-clay chrome, brick title bars with the buttons at the right, a taskbar

@@ -144,6 +144,7 @@ Singleton {
                 w.activate()
                 // Only labwc lacks compositor IPC for a window's workspace; Wayfire jumps directly via IPC and Hyprland natively.
                 if (Compositor.wayfire && wayfire) wayfire.focus(w)
+                else if (hypr) hypr.focus(w)                 // Hyprland ignores the list's own request: asked by address
                 else if (Compositor.labwc) huntWorkspace(w)
             }
             return
