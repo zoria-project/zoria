@@ -354,8 +354,24 @@ public:
     }
 };
 
+// What a drag out of INDEX carries: the files as file URLs (what every other program reads: a browser uploads them,
+// an editor opens them, a chat attaches them, another file manager copies them) and a mark saying they come from
+// INDEX itself, so that a drop on INDEX moves them when they stay on the same drive (as file managers do).
+static QMimeData* indexDragMime(const QStringList& paths) {
+    QList<QUrl> urls;
+    for (const QString& p : paths) if (QFileInfo::exists(p)) urls.append(QUrl::fromLocalFile(p));
+    if (urls.isEmpty()) return nullptr;
+    auto* mime = new QMimeData();
+    mime->setUrls(urls);
+    mime->setData("application/x-revish-index-files", QByteArray("1"));
+    return mime;
+}
+// tests: a drag that would start is handed here instead of to the system (offscreen there is no one to drop it on)
+static std::function<void(QMimeData*, const QPixmap&)> s_dragProbe;
+
 // A view that gives its files to a drag and takes dropped ones: what was dropped, on which path (empty: on the view
-// itself), and whether to move (Shift) rather than copy.
+// itself), and whether to move rather than copy. Shift moves, Ctrl copies; with neither, files dragged from INDEX
+// move when they stay on their drive and are copied to another one, and files from other programs are copied.
 template <class Base>
 class DropView : public Base {
 public:
@@ -365,19 +381,63 @@ public:
     std::function<QStringList()> dragging;
     std::function<QMimeData*()> dragMime;                           // a drag of the view's own kind (the sidebar: a place)
     std::function<bool(const QMimeData*, const QPoint&)> ownDrop;   // gets a drop first; true when it took it
+    bool dragFromStaticItems = false;                               // QListView::Static otherwise selects an icon but never starts its drag
+    std::function<bool(const QStringList&, const QString&)> sameDrive;   // these files and the folder they would go to: one drive
+    Qt::DropAction lastDrop = Qt::IgnoreAction;                     // tests: what the last drop did
 
 protected:
+    QPoint pressedAt;
+    bool pressedOnItem = false;
+    void mousePressEvent(QMouseEvent* e) override {
+        Base::mousePressEvent(e);
+        pressedOnItem = dragFromStaticItems && e->button() == Qt::LeftButton && Base::indexAt(e->pos()).isValid();
+        if (pressedOnItem) pressedAt = e->pos();
+    }
+    void mouseMoveEvent(QMouseEvent* e) override {
+        if (pressedOnItem && (e->buttons() & Qt::LeftButton) &&
+            (e->pos() - pressedAt).manhattanLength() >= QApplication::startDragDistance()) {
+            pressedOnItem = false;
+            startDrag(Qt::CopyAction | Qt::MoveAction);
+            return;
+        }
+        Base::mouseMoveEvent(e);
+    }
+    void mouseReleaseEvent(QMouseEvent* e) override {
+        pressedOnItem = false;
+        Base::mouseReleaseEvent(e);
+    }
     static bool takes(const QMimeData* m) { return m->hasUrls() || m->hasFormat("application/x-revish-place"); }
-    void dragEnterEvent(QDragEnterEvent* e) override { if (takes(e->mimeData())) e->acceptProposedAction(); else e->ignore(); }
-    void dragMoveEvent(QDragMoveEvent* e) override { if (takes(e->mimeData())) e->acceptProposedAction(); else e->ignore(); }
+    static bool internalFileDrag(const QMimeData* mime) { return mime->hasFormat("application/x-revish-index-files"); }
+    static QStringList localFiles(const QMimeData* mime) {
+        QStringList files;
+        for (const QUrl& u : mime->urls()) if (u.isLocalFile()) files.append(u.toLocalFile());
+        return files;
+    }
+    bool moves(const QMimeData* mime, Qt::KeyboardModifiers modifiers, const QPoint& pos) const {
+        if (modifiers.testFlag(Qt::ShiftModifier)) return true;
+        if (modifiers.testFlag(Qt::ControlModifier) || !internalFileDrag(mime)) return false;
+        return sameDrive && sameDrive(localFiles(mime), pathAt ? pathAt(pos) : QString());
+    }
+    void dragEnterEvent(QDragEnterEvent* e) override {
+        if (!takes(e->mimeData())) { e->ignore(); return; }
+        if (e->mimeData()->hasUrls()) { e->setDropAction(moves(e->mimeData(), e->modifiers(), e->position().toPoint()) ? Qt::MoveAction : Qt::CopyAction); e->accept(); }
+        else e->acceptProposedAction();
+    }
+    void dragMoveEvent(QDragMoveEvent* e) override {
+        if (!takes(e->mimeData())) { e->ignore(); return; }
+        if (e->mimeData()->hasUrls()) { e->setDropAction(moves(e->mimeData(), e->modifiers(), e->position().toPoint()) ? Qt::MoveAction : Qt::CopyAction); e->accept(); }
+        else e->acceptProposedAction();
+    }
     void dropEvent(QDropEvent* e) override {
         if (ownDrop && ownDrop(e->mimeData(), e->position().toPoint())) { e->setDropAction(Qt::CopyAction); e->accept(); return; }
-        QStringList files;
-        for (const QUrl& u : e->mimeData()->urls())
-            if (u.isLocalFile()) files.append(u.toLocalFile());
+        QStringList files = localFiles(e->mimeData());
         if (files.isEmpty() || !dropped) { e->ignore(); return; }
-        dropped(files, pathAt ? pathAt(e->position().toPoint()) : QString(), e->modifiers().testFlag(Qt::ShiftModifier));
-        e->setDropAction(Qt::CopyAction);                           // the queue does the work; the source is told nothing was moved
+        const bool move = moves(e->mimeData(), e->modifiers(), e->position().toPoint());
+        dropped(files, pathAt ? pathAt(e->position().toPoint()) : QString(), move);
+        // The queue does the work, a move included: the source is told it was a copy, so no program deletes its
+        // originals itself (INDEX's own drag does nothing with the answer either way).
+        e->setDropAction(Qt::CopyAction);
+        lastDrop = move ? Qt::MoveAction : Qt::CopyAction;
         e->accept();
     }
     void startDrag(Qt::DropActions) override {
@@ -386,18 +446,40 @@ protected:
                 auto* drag = new QDrag(this);
                 drag->setMimeData(own);
                 drag->exec(Qt::MoveAction, Qt::MoveAction);
+                drag->deleteLater();
             }
             return;
         }
         QStringList paths = dragging ? dragging() : QStringList();
         if (paths.isEmpty()) return;
-        QList<QUrl> urls;
-        for (const QString& p : paths) urls.append(QUrl::fromLocalFile(p));
-        auto* mime = new QMimeData();
-        mime->setUrls(urls);
+        QMimeData* mime = indexDragMime(paths);
+        if (!mime) return;
+        const QList<QUrl> urls = mime->urls();
+        QIcon icon = Base::currentIndex().data(Qt::DecorationRole).template value<QIcon>();
+        if (icon.isNull()) icon = QFileIconProvider().icon(QFileInfo(paths.first()));
+        QPixmap preview(64, 64);
+        preview.fill(Qt::transparent);
+        {
+            QPainter painter(&preview);
+            painter.setRenderHint(QPainter::Antialiasing);
+            painter.setPen(Qt::NoPen);
+            painter.setBrush(QColor(24, 28, 36, 210));
+            painter.drawRoundedRect(QRect(3, 3, 58, 58), 10, 10);
+            painter.drawPixmap(8, 8, 48, 48, icon.pixmap(48, 48));
+            if (urls.size() > 1) {
+                painter.setBrush(QColor(78, 159, 231));
+                painter.drawEllipse(QRect(41, 0, 23, 23));
+                painter.setPen(Qt::white);
+                painter.drawText(QRect(41, 0, 23, 23), Qt::AlignCenter, urls.size() > 99 ? QString("99+") : QString::number(urls.size()));
+            }
+        }
+        if (s_dragProbe) { s_dragProbe(mime, preview); delete mime; return; }
         auto* drag = new QDrag(this);
         drag->setMimeData(mime);
+        drag->setPixmap(preview);
+        drag->setHotSpot(QPoint(12, 12));
         drag->exec(Qt::CopyAction | Qt::MoveAction, Qt::CopyAction);
+        drag->deleteLater();
     }
 };
 
@@ -617,6 +699,69 @@ public:
         refreshAll();
         chrome();
         updateChooseBar();
+    }
+    // tests: NAMES selected in the view shown and dragged with the pointer, as far as a drag would start; what it carries
+    QJsonObject dragForTest(const QStringList& names) {
+        settle();
+        show();
+        QCoreApplication::processEvents();
+        QJsonObject out{{"started", false}};
+        s_dragProbe = [&out](QMimeData* mime, const QPixmap& picture) {
+            QJsonArray urls;
+            for (const QUrl& u : mime->urls()) urls.append(u.toString());
+            out = QJsonObject{{"started", true}, {"urls", urls}, {"formats", QJsonArray::fromStringList(mime->formats())}, {"picture", picture.width()}};
+        };
+        QAbstractItemView* view = m_gridMode ? static_cast<QAbstractItemView*>(m_grid) : static_cast<QAbstractItemView*>(m_tree);
+        QStringList paths;
+        for (const QString& n : names) paths.append(QDir(m_currentPath).filePath(n));
+        selectPaths(paths);
+        if (m_gridMode) for (int i = 0; i < m_grid->count(); ++i) m_grid->item(i)->setSelected(paths.contains(m_grid->item(i)->data(RolePath).toString()));
+        QRect r;
+        if (m_gridMode) { for (int i = 0; i < m_grid->count(); ++i) if (m_grid->item(i)->data(RolePath).toString() == paths.value(0)) r = m_grid->visualItemRect(m_grid->item(i)); }
+        else for (int i = 0; i < m_tree->topLevelItemCount(); ++i) if (m_tree->topLevelItem(i)->data(0, RolePath).toString() == paths.value(0)) r = m_tree->visualItemRect(m_tree->topLevelItem(i));
+        if (r.isNull()) { s_dragProbe = nullptr; return out; }
+        QPoint at = r.center(), to = at + QPoint(QApplication::startDragDistance() * 3, QApplication::startDragDistance() * 3);
+        auto send = [view](QEvent::Type type, QPoint pos, Qt::MouseButton button, Qt::MouseButtons buttons, Qt::KeyboardModifiers mods) {
+            QMouseEvent e(type, QPointF(pos), QPointF(view->viewport()->mapToGlobal(pos)), button, buttons, mods);
+            QCoreApplication::sendEvent(view->viewport(), &e);
+        };
+        // a press on one of several selected rows keeps them all selected (it would select only that one on release)
+        send(QEvent::MouseButtonPress, at, Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
+        send(QEvent::MouseMove, at + QPoint(2, 2), Qt::NoButton, Qt::LeftButton, Qt::NoModifier);
+        send(QEvent::MouseMove, to, Qt::NoButton, Qt::LeftButton, Qt::NoModifier);
+        send(QEvent::MouseButtonRelease, to, Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
+        s_dragProbe = nullptr;
+        return out;
+    }
+    // tests: FILES dropped on the row named ONTO (empty: on the view itself), from INDEX or from another program, with
+    // Shift or Ctrl held; what the drop did ("move", "copy") and where things are once the queue is done
+    QJsonObject dropForTest(const QStringList& files, const QString& onto, const QString& mods, bool external) {
+        settle();
+        show();
+        QCoreApplication::processEvents();
+        QMimeData* mime = external ? new QMimeData() : indexDragMime(files);
+        if (external) { QList<QUrl> urls; for (const QString& f : files) urls.append(QUrl::fromLocalFile(f)); mime->setUrls(urls); }
+        QAbstractItemView* view = m_gridMode ? static_cast<QAbstractItemView*>(m_grid) : static_cast<QAbstractItemView*>(m_tree);
+        QPoint at(view->viewport()->width() - 4, view->viewport()->height() - 4);
+        if (!onto.isEmpty()) {
+            QString want = QDir(m_currentPath).filePath(onto);
+            if (m_gridMode) { for (int i = 0; i < m_grid->count(); ++i) if (m_grid->item(i)->data(RolePath).toString() == want) at = m_grid->visualItemRect(m_grid->item(i)).center(); }
+            else for (int i = 0; i < m_tree->topLevelItemCount(); ++i) if (m_tree->topLevelItem(i)->data(0, RolePath).toString() == want) at = m_tree->visualItemRect(m_tree->topLevelItem(i)).center();
+        }
+        Qt::KeyboardModifiers km = mods == "shift" ? Qt::ShiftModifier : mods == "ctrl" ? Qt::ControlModifier : Qt::NoModifier;
+        QDragEnterEvent enter(QPointF(at), Qt::CopyAction | Qt::MoveAction, mime, Qt::NoButton, km);
+        QCoreApplication::sendEvent(view->viewport(), &enter);
+        QDragMoveEvent move(QPointF(at), Qt::CopyAction | Qt::MoveAction, mime, Qt::NoButton, km);
+        QCoreApplication::sendEvent(view->viewport(), &move);
+        QString offered = move.dropAction() == Qt::MoveAction ? "move" : "copy";
+        QDropEvent drop(QPointF(at), Qt::CopyAction | Qt::MoveAction, mime, Qt::NoButton, km);
+        QCoreApplication::sendEvent(view->viewport(), &drop);
+        Qt::DropAction did = m_gridMode ? m_grid->lastDrop : m_tree->lastDrop;
+        m_tree->lastDrop = m_grid->lastDrop = Qt::IgnoreAction;
+        settle();
+        delete mime;
+        return QJsonObject{{"offered", offered}, {"did", did == Qt::MoveAction ? "move" : did == Qt::CopyAction ? "copy" : "none"},
+                           {"told", drop.dropAction() == Qt::MoveAction ? "move" : "copy"}, {"state", dumpState()}};
     }
     QString chosen() const { return m_chosen; }
     bool chooser() const { return !m_chooseKind.isEmpty(); }
@@ -922,8 +1067,9 @@ private:
     bool m_hold = false;                // review mode: what is asked for waits in the queue until it is let go
     QToolButton *m_holdBtn = nullptr, *m_undoBtn = nullptr;
     QPushButton* m_runAllBtn = nullptr;
-    struct Undo { QString title; std::function<void()> run; };
+    struct Undo { QString title; std::function<void()> run; int jobId = 0; };
     QList<Undo> m_undo;                 // what can be taken back, the latest last
+    int m_deferredTrashUndo = 0;        // Ctrl+Z while the queued move to Trash is still running
     QHash<int, qint64> m_beganAt;       // when a job was first seen at work
     QSet<int> m_recorded, m_undoJobs;   // jobs already looked at for an undo; jobs that are undos themselves
     QString m_sortKey = "name";
@@ -1830,6 +1976,7 @@ private:
         grid->setViewMode(QListView::IconMode);
         grid->setResizeMode(QListView::Adjust);
         grid->setMovement(QListView::Static);
+        grid->dragFromStaticItems = true;
         grid->setWordWrap(true);
         grid->setUniformItemSizes(false);                           // every name gets the width of its cell, not of the first name
         grid->setSelectionMode(QAbstractItemView::ExtendedSelection);
@@ -1853,11 +2000,23 @@ private:
 
         // dragging out, dropping in: on a folder's row into that folder, elsewhere into the folder the pane shows
         auto take = [this, which](const QStringList& files, const QString& on, bool move) { activate(which); handleDrop(files, on, move); };
-        auto own = [this, which] { activate(which); return isPlainFolder(m_currentPath) ? selectedPaths() : QStringList(); };
+        // Search and Recent contain real local paths too; they must drag out just like an ordinary folder.
+        auto own = [this, which] { activate(which); return isTrashUri(m_currentPath) || isRavenUri(m_currentPath) ? QStringList() : selectedPaths(); };
         tree->dropped = take; grid->dropped = take;
         tree->dragging = own; grid->dragging = own;
         tree->pathAt = [tree](const QPoint& pos) { auto* it = tree->itemAt(pos); return it && it->data(0, RoleIsDir).toBool() ? it->data(0, RolePath).toString() : QString(); };
         grid->pathAt = [grid](const QPoint& pos) { auto* it = grid->itemAt(pos); return it && it->data(RoleIsDir).toBool() ? it->data(RolePath).toString() : QString(); };
+        auto oneDrive = [this, which](const QStringList& files, const QString& on) {
+            QString target = !on.isEmpty() ? on : which == m_active ? m_currentPath : m_panes[which].path;
+            struct stat t;
+            if (!isPlainFolder(target) || stat(QFile::encodeName(target).constData(), &t) != 0) return false;
+            for (const QString& f : files) {
+                struct stat st;
+                if (lstat(QFile::encodeName(f).constData(), &st) != 0 || st.st_dev != t.st_dev) return false;
+            }
+            return !files.isEmpty();
+        };
+        tree->sameDrive = oneDrive; grid->sameDrive = oneDrive;
         for (QAbstractItemView* v : {static_cast<QAbstractItemView*>(tree), static_cast<QAbstractItemView*>(grid)}) {
             v->setDragEnabled(true);
             v->setAcceptDrops(true);
@@ -1870,12 +2029,16 @@ private:
         connect(grid, &QListWidget::itemActivated, this, [this, which](QListWidgetItem*) { activate(which); activateSelected(); });
         connect(tree, &QTreeWidget::customContextMenuRequested, this, [this, which, tree](const QPoint& pos) {
             activate(which);
-            if (!tree->itemAt(pos)) tree->clearSelection();          // a click on the empty part is about the folder
+            auto* item = tree->itemAt(pos);
+            if (!item) tree->clearSelection();                       // a click on the empty part is about the folder
+            else if (!item->isSelected()) { tree->clearSelection(); item->setSelected(true); }
             openContextMenu(tree->viewport()->mapToGlobal(pos));
         });
         connect(grid, &QListWidget::customContextMenuRequested, this, [this, which, grid](const QPoint& pos) {
             activate(which);
-            if (!grid->itemAt(pos)) grid->clearSelection();
+            auto* item = grid->itemAt(pos);
+            if (!item) grid->clearSelection();
+            else if (!item->isSelected()) { grid->clearSelection(); item->setSelected(true); }
             openContextMenu(grid->viewport()->mapToGlobal(pos));
         });
     }
@@ -4194,16 +4357,42 @@ private:
             case fq::Kind::Copy: case fq::Kind::Extract: case fq::Kind::Compress: case fq::Kind::Restore:
                 // what a copy made on a server is taken back by deleting it there: the Trash would mean fetching it first
                 if (!j.results.isEmpty())
-                    m_undo.append({j.title(), job(std::any_of(j.results.begin(), j.results.end(), [this](const QString& r) { return onNetwork(r); }) ? fq::Kind::Delete : fq::Kind::Trash, j.results, {})});
+                    m_undo.append({j.title(), job(std::any_of(j.results.begin(), j.results.end(), [this](const QString& r) { return onNetwork(r); }) ? fq::Kind::Delete : fq::Kind::Trash, j.results, {}), j.id});
                 break;
             case fq::Kind::Move: case fq::Kind::Trash:
-                if (!to.isEmpty()) m_undo.append({j.title(), job(fq::Kind::Restore, to, from)});
+                if (!to.isEmpty()) m_undo.append({j.title(), job(fq::Kind::Restore, to, from), j.id});
                 break;
             case fq::Kind::Delete: break;
         }
         while (m_undo.size() > 30) m_undo.removeFirst();
     }
+    int pendingTrashJob() {
+        const QList<fq::Job> jobs = m_queue.snapshot();
+        for (auto it = jobs.crbegin(); it != jobs.crend(); ++it) {
+            if (m_undoJobs.contains(it->id)) continue;
+            return it->kind == fq::Kind::Trash && !it->finished() ? it->id : 0;
+        }
+        return 0;
+    }
     void undoLast() {
+        if (m_deferredTrashUndo) { pollQueue(); return; }
+        // A fast Ctrl+Z can arrive before the worker has finished moving the file or before its undo was recorded.
+        // Reserve that exact job; do not undo an older, unrelated operation instead.
+        pollQueue();
+        const int pending = pendingTrashJob();
+        if (pending) {
+            for (const fq::Job& j : m_queue.snapshot()) if (j.id == pending && j.state == fq::State::Held) {
+                m_queue.cancel(pending);
+                m_statusLabel->setText("Cancelled the move to Trash");
+                pollQueue();
+                return;
+            }
+            if (m_deferredTrashUndo == pending) return;
+            m_deferredTrashUndo = pending;
+            m_statusLabel->setText("Restoring when the move to Trash finishes…");
+            pollQueue();
+            return;
+        }
         if (m_undo.isEmpty()) { m_statusLabel->setText("Nothing to undo"); return; }
         Undo u = m_undo.takeLast();
         u.run();
@@ -4298,7 +4487,23 @@ private:
                 if (!m_clock.isValid()) m_clock.start();
                 m_beganAt.insert(j.id, m_clock.elapsed());
             }
-            if (j.finished() && !m_recorded.contains(j.id)) { m_recorded.insert(j.id); recordUndo(j); tellWhenAway(j); }
+            if (j.finished() && !m_recorded.contains(j.id)) {
+                m_recorded.insert(j.id);
+                recordUndo(j);
+                tellWhenAway(j);
+                if (m_deferredTrashUndo == j.id) {
+                    m_deferredTrashUndo = 0;
+                    bool restored = false;
+                    for (int i = m_undo.size() - 1; i >= 0; --i) if (m_undo[i].jobId == j.id) {
+                        Undo undo = m_undo.takeAt(i);
+                        undo.run();
+                        m_statusLabel->setText("Restoring from the Trash…");
+                        restored = true;
+                        break;
+                    }
+                    if (!restored) m_statusLabel->setText("Nothing was moved to the Trash");
+                }
+            }
             if (!m_rows.contains(j.id)) {
                 QueueRow r;
                 r.box = new QFrame(m_queueRows);
@@ -4442,8 +4647,10 @@ private:
         m_queueHead->setText(head);
         m_runAllBtn->setVisible(held > 0);
         m_queuePanel->setVisible(!jobs.isEmpty() || m_hold);
-        m_undoBtn->setEnabled(!m_undo.isEmpty());
-        m_undoBtn->setToolTip(m_undo.isEmpty() ? QString("Nothing to undo") : "Undo: " + m_undo.last().title + " (Ctrl+Z)");
+        const bool trashPending = pendingTrashJob() != 0 && m_deferredTrashUndo == 0;
+        m_undoBtn->setEnabled(!m_undo.isEmpty() || trashPending);
+        m_undoBtn->setToolTip(trashPending ? QString("Undo: move to Trash when it finishes (Ctrl+Z)")
+                                       : m_undo.isEmpty() ? QString("Nothing to undo") : "Undo: " + m_undo.last().title + " (Ctrl+Z)");
 
         int serial = m_queue.serial();
         if (serial != m_queueSerial) {                              // something ended: show what the folder holds now
@@ -4849,7 +5056,8 @@ private:
         }
 
         sep = !out.isEmpty();
-        if (!m_undo.isEmpty()) add("undo", "Undo: " + m_undo.last().title + "\tCtrl+Z", [this] { undoLast(); });
+        if (pendingTrashJob() && !m_deferredTrashUndo) add("undo", "Undo: Move to Trash\tCtrl+Z", [this] { undoLast(); });   // still on its way
+        else if (!m_undo.isEmpty()) add("undo", "Undo: " + m_undo.last().title + "\tCtrl+Z", [this] { undoLast(); });
         bool held = false;
         for (const fq::Job& j : m_queue.snapshot()) held = held || j.state == fq::State::Held;
         if (held) {
@@ -5176,6 +5384,9 @@ int main(int argc, char** argv) {
     QStringList chosenViews;
     QString connectTo, disconnectFrom;
     QString chooseKind, chooseTitle, chooseTest;
+    QStringList dragNames, dropFiles;
+    QString dropOnto, dropMods;
+    bool dragTest = false, dropTest = false, dropExternal = false;
     bool chooseTesting = false;
     auto changeOutside = [](const QStringList& changes) {          // as another program would: "+PATH" makes a file, "-PATH" removes one
         for (const QString& change : changes) {
@@ -5218,6 +5429,12 @@ int main(int argc, char** argv) {
         else if (args[i] == "--quit-after" && i + 1 < args.size()) quitAfter = args[++i].toInt();
         else if (args[i] == "--connect" && i + 1 < args.size()) connectTo = args[++i];
         else if (args[i] == "--choose" && i + 1 < args.size()) chooseKind = args[++i];
+        else if (args[i] == "--drag-for-test") { dragTest = true; while (i + 1 < args.size() && !args[i + 1].startsWith("--")) dragNames.append(args[++i]); }
+        else if (args[i] == "--drop-for-test" && i + 2 < args.size()) {   // --drop-for-test ONTO none|shift|ctrl|external FILES...
+            dropTest = true; dropOnto = args[++i]; dropMods = args[++i];
+            if (dropMods == "external") { dropExternal = true; dropMods = "none"; }
+            while (i + 1 < args.size() && !args[i + 1].startsWith("--")) dropFiles.append(args[++i]);
+        }
         else if (args[i] == "--title" && i + 1 < args.size()) chooseTitle = args[++i];
         else if (args[i] == "--choose-for-test" && i + 1 < args.size()) { chooseTest = args[++i]; chooseTesting = true; }
         else if (args[i] == "--disconnect" && i + 1 < args.size()) disconnectFrom = args[++i];
@@ -5265,6 +5482,14 @@ int main(int argc, char** argv) {
     } else {
         if (target.isEmpty() && selectPath.isEmpty()) win.restoreTabs();
         win.restoreSplit();
+    }
+    if (dragTest || dropTest) {
+        if (!view.isEmpty()) win.showView(view);
+        QJsonObject o = dragTest ? win.dragForTest(dragNames) : win.dropForTest(dropFiles, dropOnto, dropMods, dropExternal);
+        QByteArray text = QJsonDocument(o).toJson(QJsonDocument::Compact);
+        fwrite(text.constData(), 1, size_t(text.size()), stdout);
+        fputc('\n', stdout);
+        return 0;
     }
     if (chooseTesting) {                                          // tests: what CHOOSE would print, and how
         win.chooseForTest(chooseTest);

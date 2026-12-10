@@ -401,6 +401,11 @@ class ReviewMode(Base):
         out = self.run_files(self.here, "--hold", "--action", "trash", self.here / "gone.txt")
         self.assertEqual(out["state"]["queue"][0]["state"], "held")
         self.assertTrue((self.here / "gone.txt").exists())
+        # undone while it waits: taken out of the queue, the file never went
+        out = self.run_files(self.here, "--hold", "--action", "trash", self.here / "gone.txt", "--then", "undo")
+        self.assertTrue(out["ran:undo"])
+        self.assertEqual([j["state"] for j in out["state"]["queue"]], ["cancelled"])
+        self.assertTrue((self.here / "gone.txt").exists())
         # run what waits: both go, in the order they were asked for
         out = self.run_files(self.here, "--hold", "--drop-on", "", other / "a.txt", "--action", "trash", self.here / "gone.txt", "--then", "queue-run")
         self.assertEqual([(j["kind"], j["state"]) for j in out["state"]["queue"]], [("copy", "done"), ("trash", "done")])
@@ -927,6 +932,85 @@ class Wallpaper(Base):
         out = self.run_files(self.here, "--action", "wallpaper", self.here / "broken.png", **self.screen)
         self.assertIn("Could not read broken.png", out["state"]["status"])           # said, and nothing is handed over
         self.assertFalse(self.log.exists())
+
+
+class Dragging(Base):
+    """Files dragged out of INDEX carry file URLs (what other programs read) and INDEX's own mark; the icon view
+    starts a drag too. A drop moves what stays on its drive and copies what crosses to another one, or comes from
+    another program; Shift always moves, Ctrl always copies. These are real pointer and drop events on the views."""
+
+    def setUp(self):
+        super().setUp()
+        for n in ("a.txt", "b.txt"):
+            (self.here / n).write_text(n)
+        (self.here / "box").mkdir()
+
+    def test_a_drag_from_the_list_and_from_the_icons_carries_the_files(self):
+        for view in ("list", "icons"):
+            out = self.run_files(self.here, "--view", view, "--drag-for-test", "a.txt")
+            self.assertTrue(out["started"], view)
+            self.assertEqual(out["urls"], [(self.here / "a.txt").as_uri()])
+            self.assertIn("text/uri-list", out["formats"])
+            self.assertIn("application/x-revish-index-files", out["formats"])
+            self.assertEqual(out["picture"], 64)
+        out = self.run_files(self.here, "--drag-for-test", "a.txt", "b.txt")
+        self.assertEqual(sorted(out["urls"]), sorted((self.here / n).as_uri() for n in ("a.txt", "b.txt")))
+
+    def test_a_drag_from_search_results_carries_files_and_from_the_trash_nothing(self):
+        out = self.run_files(self.here, "--search", "a.txt", "--drag-for-test", "a.txt")
+        self.assertEqual(out["urls"], [(self.here / "a.txt").as_uri()])
+        trash = self.tmp / "data/Trash"
+        (trash / "files").mkdir(parents=True)
+        (trash / "info").mkdir()
+        (trash / "files/gone.txt").write_text("x")
+        (trash / "info/gone.txt.trashinfo").write_text(f"[Trash Info]\nPath={self.here}/gone.txt\nDeletionDate=2026-12-10T10:00:00\n")
+        out = self.run_files("trash:///", "--drag-for-test", str(trash / "files/gone.txt"))
+        self.assertFalse(out["started"])                            # what is in the Trash is restored, not dragged away
+
+    def drop(self, onto, mods, *files):
+        return self.run_files(self.here, "--drop-for-test", onto, mods, *files)
+
+    def test_on_the_same_drive_a_drop_moves(self):
+        out = self.drop("box", "none", self.here / "a.txt")
+        self.assertEqual((out["offered"], out["did"], out["told"]), ("move", "move", "copy"))   # the source is never told to delete
+        self.assertTrue((self.here / "box/a.txt").exists())
+        self.assertFalse((self.here / "a.txt").exists())
+
+    def test_ctrl_copies_and_shift_moves(self):
+        out = self.drop("box", "ctrl", self.here / "a.txt")
+        self.assertEqual(out["did"], "copy")
+        self.assertTrue((self.here / "a.txt").exists() and (self.here / "box/a.txt").exists())
+        out = self.drop("box", "shift", self.here / "b.txt")
+        self.assertEqual(out["did"], "move")
+        self.assertFalse((self.here / "b.txt").exists())
+
+    def test_from_another_program_a_drop_copies_unless_shift(self):
+        other = self.tmp / "elsewhere"
+        other.mkdir()
+        (other / "c.txt").write_text("c")
+        (other / "d.txt").write_text("d")
+        out = self.drop("", "external", other / "c.txt")
+        self.assertEqual(out["did"], "copy")
+        self.assertTrue((other / "c.txt").exists() and (self.here / "c.txt").exists())
+        out = self.drop("", "shift", other / "d.txt")
+        self.assertEqual(out["did"], "move")
+        self.assertFalse((other / "d.txt").exists())
+
+    def test_to_another_drive_a_drop_copies(self):
+        shm = Path("/dev/shm")
+        if not shm.is_dir() or os.stat(shm).st_dev == os.stat(self.tmp).st_dev:
+            self.skipTest("no second filesystem to drop onto")
+        far = Path(tempfile.mkdtemp(dir=shm))
+        self.addCleanup(shutil.rmtree, far, True)
+        (far / "e.txt").write_text("e")
+        out = self.drop("", "none", far / "e.txt")
+        self.assertEqual(out["did"], "copy")
+        self.assertTrue((far / "e.txt").exists() and (self.here / "e.txt").exists())
+
+    def test_a_drop_where_the_files_already_are_does_nothing(self):
+        out = self.drop("", "none", self.here / "a.txt")
+        self.assertTrue((self.here / "a.txt").exists())
+        self.assertEqual(sorted(e["name"] for e in out["state"]["entries"]), ["a.txt", "b.txt", "box"])
 
 
 class Chooser(Base):
