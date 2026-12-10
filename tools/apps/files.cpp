@@ -559,6 +559,85 @@ public:
         updateStatus();
     }
     void restoreSplit() { if (m_wantSplit) setSplit(true); }
+
+    // INDEX as the shell's file chooser (--choose file|picture|folder): the same window, a bar at the foot with what is
+    // chosen and CHOOSE / CANCEL. Pictures open as icons, so you see them; a double click (or Enter) on a file chooses
+    // it; a folder is gone into, and in a folder chooser CHOOSE takes the folder selected, else the one shown.
+    // What was chosen is printed by main(); closing the window chooses nothing.
+    static bool pictureName(const QString& path) {
+        static const QStringList kinds{"png", "jpg", "jpeg", "webp", "svg", "gif", "bmp"};
+        return kinds.contains(QFileInfo(path).suffix().toLower());
+    }
+    bool choosable(const QString& path) const {
+        if (m_chooseKind == "folder") return QFileInfo(path).isDir();
+        if (m_chooseKind == "picture") return QFileInfo(path).isFile() && pictureName(path);
+        return QFileInfo(path).isFile();
+    }
+    QString chooseCandidate() const {
+        auto sel = selectedEntries();
+        if (m_chooseKind == "folder") {
+            if (sel.size() == 1 && sel.first().isDir) return sel.first().path;
+            return isPlainFolder(m_currentPath) ? m_currentPath : QString();
+        }
+        return sel.size() == 1 && !sel.first().isDir && choosable(sel.first().path) ? sel.first().path : QString();
+    }
+    void chooseNow(const QString& path) { m_chosen = path; close(); }
+    void updateChooseBar() {
+        if (!m_chooseBar) return;
+        QString c = chooseCandidate();
+        m_chooseName->setFull(c.isEmpty() ? (m_chooseKind == "picture" ? "Select a picture" : m_chooseKind == "folder" ? "Select a folder" : "Select a file")
+                                          : QFileInfo(c).fileName().isEmpty() ? c : QFileInfo(c).fileName());
+        m_chooseName->setEnabled(!c.isEmpty());
+        m_chooseName->update();
+        m_chooseBtn->setEnabled(!c.isEmpty());
+    }
+    void beChooser(const QString& kind, const QString& title) {
+        m_chooseKind = kind == "picture" || kind == "folder" ? kind : "file";
+        m_chooseTitle = title.isEmpty() ? (m_chooseKind == "picture" ? "Choose a Picture" : m_chooseKind == "folder" ? "Choose a Folder" : "Choose a File") : title;
+        m_chooseBar = new QWidget(centralWidget());
+        m_chooseBar->setObjectName("fmChooseBar");
+        auto* lay = new QHBoxLayout(m_chooseBar);
+        lay->setContentsMargins(px(12), px(8), px(12), px(8));
+        lay->setSpacing(px(8));
+        m_chooseName = new ElideLabel(m_chooseBar);
+        m_chooseName->setObjectName("fmChooseName");
+        auto* cancel = new QPushButton("Cancel", m_chooseBar);
+        m_chooseBtn = new QPushButton("Choose", m_chooseBar);
+        m_chooseBtn->setDefault(true);
+        lay->addWidget(m_chooseName, 1);
+        lay->addWidget(cancel);
+        lay->addWidget(m_chooseBtn);
+        static_cast<QVBoxLayout*>(centralWidget()->layout())->addWidget(m_chooseBar);
+        connect(cancel, &QPushButton::clicked, this, [this] { m_chosen.clear(); close(); });
+        connect(m_chooseBtn, &QPushButton::clicked, this, [this] { QString c = chooseCandidate(); if (!c.isEmpty()) chooseNow(c); });
+        auto* esc = new QShortcut(QKeySequence(Qt::Key_Escape), this);
+        esc->setContext(Qt::WindowShortcut);
+        connect(esc, &QShortcut::activated, this, [this] { if (!m_asking) { m_chosen.clear(); close(); } });
+        if (m_chooseKind == "picture") { m_viewForced = true; forEachPane([this] { setView(IconsView); }); }
+        refreshAll();
+        chrome();
+        updateChooseBar();
+    }
+    QString chosen() const { return m_chosen; }
+    bool chooser() const { return !m_chooseKind.isEmpty(); }
+    // tests: NAME selected in the folder shown and CHOOSE pressed ("" presses it with nothing selected; "-" cancels)
+    void chooseForTest(const QString& name) {
+        settle();
+        if (name == "-") { m_chosen.clear(); return; }
+        if (name.isEmpty()) { m_tree->clearSelection(); m_grid->clearSelection(); }
+        else {
+            QString want = QDir(m_currentPath).filePath(name);
+            selectPaths({want});
+            m_grid->clearSelection();                               // the icons show: select it there as well
+            for (int i = 0; i < m_grid->count(); ++i) if (m_grid->item(i)->data(RolePath).toString() == want) m_grid->item(i)->setSelected(true);
+        }
+        QString c = chooseCandidate();
+        if (!c.isEmpty()) m_chosen = c;
+    }
+    QString m_chooseKind, m_chooseTitle, m_chosen;
+    QWidget* m_chooseBar = nullptr;
+    ElideLabel* m_chooseName = nullptr;
+    QPushButton* m_chooseBtn = nullptr;
     // no folder was asked for: the tabs of last time, the one that was in front in front
     void restoreTabs() {
         QStringList open;
@@ -697,6 +776,7 @@ public:
 
 protected:
     void closeEvent(QCloseEvent* event) override {
+        if (!m_chooseKind.isEmpty() && m_queue.idle()) { QMainWindow::closeEvent(event); return; }   // a chooser: your tabs stay as they were
         if (!m_queue.idle() && !m_unattended &&
             choose("confirm", "INDEX", "The queue is still working.", "Closing the window cancels what is left; what is already done stays.",
                    {"Keep It Open", "Close"}, 0) != 1) {
@@ -1882,7 +1962,8 @@ private:
         m_newDirBtn->setEnabled(isPlainFolder(m_currentPath));
         setWindowTitle((isRavenUri(m_currentPath) ? "RAVEN: " + ravenPeer(m_currentPath).value("name").toString() : isSearchUri(m_currentPath) ? "Search: " + m_searchText :
                         isRecentUri(m_currentPath) ? QString("Recent") :
-                        isTrashUri(m_currentPath) ? QString("Trash") : QFileInfo(m_currentPath).fileName().isEmpty() ? QString("/") : QFileInfo(m_currentPath).fileName()) + " — INDEX");
+                        isTrashUri(m_currentPath) ? QString("Trash") : QFileInfo(m_currentPath).fileName().isEmpty() ? QString("/") : QFileInfo(m_currentPath).fileName()) +
+                       (m_chooseKind.isEmpty() ? QString(" — INDEX") : " — " + m_chooseTitle));
         m_backBtn->setEnabled(m_historyIndex > 0);
         m_fwdBtn->setEnabled(m_historyIndex + 1 < m_history.size());
         m_upBtn->setEnabled(!isTrashUri(m_currentPath) && m_currentPath != "/");
@@ -3498,6 +3579,8 @@ private:
             for (const fq::TrashPlace& place : fq::allTrashes())
                 for (const QFileInfo& fi : QDir(place.files).entryInfoList(flags | QDir::Hidden, QDir::NoSort)) { list.append(fi); trashOf.insert(fi.absoluteFilePath(), place); }
         }
+        if (!m_chooseKind.isEmpty())                                // choosing: only what can be chosen, and the folders to go through
+            list.erase(std::remove_if(list.begin(), list.end(), [this](const QFileInfo& fi) { return !fi.isDir() && !choosable(fi.absoluteFilePath()); }), list.end());
         sortEntries(list);
         groupEntries(list);
         QString lastGroup;
@@ -3717,6 +3800,7 @@ private:
 
     void updateStatus() {
         updateInfo();
+        updateChooseBar();
         auto sel = selectedEntries();
         QString text = m_counts;
         if (sel.size() == 1) {
@@ -3807,6 +3891,7 @@ private:
             navigateTo(first.path, true);
             return;
         }
+        if (!m_chooseKind.isEmpty()) { if (choosable(first.path)) chooseNow(first.path); return; }
         noteOpened(first.path);
         if (m_unattended) return;                                   // no one at the window: nothing is started
         QString chosen = defaultAppId(m_mimes.mimeTypeForFile(first.path).name());   // the program you chose for this kind
@@ -5090,6 +5175,8 @@ int main(int argc, char** argv) {
     int quitAfter = -1;                                             // tests: the window as you would have it, closed by itself after this long
     QStringList chosenViews;
     QString connectTo, disconnectFrom;
+    QString chooseKind, chooseTitle, chooseTest;
+    bool chooseTesting = false;
     auto changeOutside = [](const QStringList& changes) {          // as another program would: "+PATH" makes a file, "-PATH" removes one
         for (const QString& change : changes) {
             if (change.startsWith('+')) { QFile f(change.mid(1)); if (f.open(QIODevice::WriteOnly)) f.write("made outside"); }
@@ -5130,6 +5217,9 @@ int main(int argc, char** argv) {
         else if (args[i] == "--lazy-thumbs") lazyThumbs = true;
         else if (args[i] == "--quit-after" && i + 1 < args.size()) quitAfter = args[++i].toInt();
         else if (args[i] == "--connect" && i + 1 < args.size()) connectTo = args[++i];
+        else if (args[i] == "--choose" && i + 1 < args.size()) chooseKind = args[++i];
+        else if (args[i] == "--title" && i + 1 < args.size()) chooseTitle = args[++i];
+        else if (args[i] == "--choose-for-test" && i + 1 < args.size()) { chooseTest = args[++i]; chooseTesting = true; }
         else if (args[i] == "--disconnect" && i + 1 < args.size()) disconnectFrom = args[++i];
         else if (args[i] == "--choose-view" && i + 1 < args.size()) chosenViews.append(args[++i]);
         else if (args[i] == "--click-header") { while (i + 1 < args.size() && !args[i + 1].startsWith("--")) headerClicks.append(args[++i].toInt()); }
@@ -5170,8 +5260,18 @@ int main(int argc, char** argv) {
         if (isRavenUri(target)) win.open(target);                  // a computer is only known once RAVEN has answered
     }
     if (icons) win.showIcons();
-    if (target.isEmpty() && selectPath.isEmpty()) win.restoreTabs();
-    win.restoreSplit();
+    if (!chooseKind.isEmpty()) {
+        win.beChooser(chooseKind, chooseTitle);
+    } else {
+        if (target.isEmpty() && selectPath.isEmpty()) win.restoreTabs();
+        win.restoreSplit();
+    }
+    if (chooseTesting) {                                          // tests: what CHOOSE would print, and how
+        win.chooseForTest(chooseTest);
+        if (win.chosen().isEmpty()) return 1;
+        printf("%s\n", qPrintable(win.chosen()));
+        return 0;
+    }
     if (split) win.splitForTest(splitOther, right);
     if (!askShape.isNull()) {                                     // how the question for this name would open: tests
         QByteArray text = QJsonDocument(win.askShapeForTest(askShape, shot)).toJson(QJsonDocument::Compact);
@@ -5264,5 +5364,11 @@ int main(int argc, char** argv) {
     }
     win.show();
     if (quitAfter >= 0) QTimer::singleShot(quitAfter, &win, [&win] { win.close(); QCoreApplication::quit(); });
-    return app.exec();
+    int code = app.exec();
+    if (win.chooser()) {                                          // the chooser's answer: the path, or exit 1 for nothing
+        if (win.chosen().isEmpty()) return 1;
+        printf("%s\n", qPrintable(win.chosen()));
+        return 0;
+    }
+    return code;
 }

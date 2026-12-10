@@ -929,6 +929,55 @@ class Wallpaper(Base):
         self.assertFalse(self.log.exists())
 
 
+class Chooser(Base):
+    """INDEX as the shell's file chooser (--choose file|picture|folder): what it lists, what CHOOSE prints, that
+    cancelling prints nothing (exit 1), and that your own tabs are left as they were."""
+
+    def setUp(self):
+        super().setUp()
+        from PIL import Image
+        Image.new("RGB", (64, 48), (200, 30, 30)).save(self.here / "me.png")
+        Image.new("RGB", (32, 32), (30, 200, 30)).save(self.here / "Cat.JPG")
+        (self.here / "notes.txt").write_text("x")
+        (self.here / "album").mkdir()
+        (self.here / "fake.png").mkdir()                            # a folder with a picture's name is still a folder
+
+    def choose(self, *args, **extra):
+        env = dict(os.environ, QT_QPA_PLATFORM="offscreen", REVISH_FILES_DRIVES="", HOME=str(self.tmp), XDG_DATA_HOME=str(self.tmp / "data"),
+                   XDG_CONFIG_HOME=str(self.tmp / "config"), XDG_STATE_HOME=str(self.tmp / "state"), XDG_CACHE_HOME=str(self.tmp / "cache"),
+                   REVISH_FILES_ROOT=str(self.bare), REVISH_FILES_GVFS=str(self.tmp / "no-servers"), **extra)
+        r = subprocess.run([str(FILES), *map(str, args)], env=env, capture_output=True, text=True, timeout=60)
+        return r.returncode, r.stdout
+
+    def test_a_picture_chooser_lists_pictures_and_folders_as_icons(self):
+        state = self.dump(self.here, "--choose", "picture", "--title", "Your picture")
+        self.assertEqual(sorted(e["name"] for e in state["entries"]), ["Cat.JPG", "album", "fake.png", "me.png"])
+        self.assertEqual(state["view"], "icons")
+        self.assertEqual(state["title"], "here — Your picture")
+
+    def test_choose_prints_the_picture_and_cancel_prints_nothing(self):
+        self.assertEqual(self.choose(self.here, "--choose", "picture", "--choose-for-test", "me.png"), (0, f"{self.here / 'me.png'}\n"))
+        self.assertEqual(self.choose(self.here, "--choose", "picture", "--choose-for-test", "-"), (1, ""))
+        self.assertEqual(self.choose(self.here, "--choose", "picture", "--choose-for-test", "album"), (1, ""))      # a folder is gone into, not chosen
+        self.assertEqual(self.choose(self.here, "--choose", "picture", "--choose-for-test", ""), (1, ""))
+
+    def test_a_file_chooser_takes_any_file_a_folder_chooser_a_folder(self):
+        state = self.dump(self.here, "--choose", "file")
+        self.assertIn("notes.txt", [e["name"] for e in state["entries"]])
+        self.assertEqual(self.choose(self.here, "--choose", "file", "--choose-for-test", "notes.txt")[1].strip(), str(self.here / "notes.txt"))
+        state = self.dump(self.here, "--choose", "folder")
+        self.assertEqual(sorted(e["name"] for e in state["entries"]), ["album", "fake.png"])
+        self.assertEqual(self.choose(self.here, "--choose", "folder", "--choose-for-test", "album")[1].strip(), str(self.here / "album"))
+        self.assertEqual(self.choose(self.here, "--choose", "folder", "--choose-for-test", "")[1].strip(), str(self.here))   # none selected: the one shown
+
+    def test_closing_the_chooser_chooses_nothing_and_keeps_your_tabs(self):
+        self.prefs.parent.mkdir(parents=True)
+        self.prefs.write_text(json.dumps({"tabs": [str(self.here), str(self.here / "album")], "tab": 1}))
+        code, out = self.choose(self.here, "--choose", "picture", "--quit-after", "300")
+        self.assertEqual((code, out), (1, ""))
+        self.assertEqual(json.loads(self.prefs.read_text())["tabs"], [str(self.here), str(self.here / "album")])
+
+
 class Headings(Base):
     """A click on a heading of the list orders by it; a second click turns the order round; the heading says which."""
 
