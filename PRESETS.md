@@ -971,11 +971,11 @@ All three roles use one monospace family.
 
 ## Preset 4 — IBM 3270 (removed)
 
-MAINFRAME GREEN (first IBM 3270) was taken out on 2026-12-09 (D48) with the whole PROGMAN family. The chapter's full text and every file only these looks used are set aside in `.work/removed-progman/`; the style options they brought (bevelled and cell surfaces, the text-mode bar, program groups, drawers, desktop icons, pixel icons, phosphor) stay selectable in Mix and match.
+MAINFRAME GREEN (first IBM 3270) was taken out on 2026-12-09 (D48) with the whole PROGMAN family. The chapter's full text and every file only these looks used are set aside in `.work/removed-progman/`; the style code only they used went too on 2026-12-10 (D48); the bevelled surface stays (HALCYON stands on it), and so do the desktop icons (a way in for NOX, LOCKET and quick look).
 
 ## Preset 5 — MS-DOS (removed)
 
-VGA BLUE (first MS-DOS) was taken out on 2026-12-09 (D48) with the whole PROGMAN family. The chapter's full text and every file only these looks used are set aside in `.work/removed-progman/`; the style options they brought (bevelled and cell surfaces, the text-mode bar, program groups, drawers, desktop icons, pixel icons, phosphor) stay selectable in Mix and match.
+VGA BLUE (first MS-DOS) was taken out on 2026-12-09 (D48) with the whole PROGMAN family. The chapter's full text and every file only these looks used are set aside in `.work/removed-progman/`; the style code only they used went too on 2026-12-10 (D48); the bevelled surface stays (HALCYON stands on it), and so do the desktop icons (a way in for NOX, LOCKET and quick look).
 
 # Part 2 — Glass and modern presets
 
@@ -2277,11 +2277,11 @@ The NeXTSTEP and OPENSTEP desktop (about 1989–1999).
 
 ## Preset 13 — WINDOWS 3.1 (removed)
 
-PROGMAN (first WINDOWS 3.1), with its sub-presets ARCHIVE and DRAFTING, was taken out on 2026-12-09 (D48) with the whole PROGMAN family. The chapter's full text and every file only these looks used are set aside in `.work/removed-progman/`; the style options they brought (bevelled and cell surfaces, the text-mode bar, program groups, drawers, desktop icons, pixel icons, phosphor) stay selectable in Mix and match.
+PROGMAN (first WINDOWS 3.1), with its sub-presets ARCHIVE and DRAFTING, was taken out on 2026-12-09 (D48) with the whole PROGMAN family. The chapter's full text and every file only these looks used are set aside in `.work/removed-progman/`; the style code only they used went too on 2026-12-10 (D48); the bevelled surface stays (HALCYON stands on it), and so do the desktop icons (a way in for NOX, LOCKET and quick look).
 
 ## Preset 14 — AMIGA WORKBENCH (removed)
 
-DRAWERS (first AMIGA WORKBENCH) was taken out on 2026-12-09 (D48) with the whole PROGMAN family. The chapter's full text and every file only these looks used are set aside in `.work/removed-progman/`; the style options they brought (bevelled and cell surfaces, the text-mode bar, program groups, drawers, desktop icons, pixel icons, phosphor) stay selectable in Mix and match.
+DRAWERS (first AMIGA WORKBENCH) was taken out on 2026-12-09 (D48) with the whole PROGMAN family. The chapter's full text and every file only these looks used are set aside in `.work/removed-progman/`; the style code only they used went too on 2026-12-10 (D48); the bevelled surface stays (HALCYON stands on it), and so do the desktop icons (a way in for NOX, LOCKET and quick look).
 
 ## Preset 15 — OCCULT (removed)
 
