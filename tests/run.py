@@ -43,6 +43,7 @@ SESSION = [
     ("media-clock", ["tests/media_clock.py"], ["labwc", "busctl", "gdbus"], 300),
     ("strata-plays", ["tests/strata_plays.py"], ["labwc", "gdbus"], 300),
     ("calendar-place", ["tests/calendar_place.py"], ["wayfire", "grim"], 500),
+    ("media-popup-gap", ["tests/media_popup_gap.py"], ["wayfire", "grim"], 400),
     ("hypr-overview", ["tests/hypr_overview.py"], ["Hyprland", "alacritty"], 300),
     ("nav-keys-wayfire", ["tests/nav_keys.py", "wayfire"], ["wayfire", "foot"], 300),
     ("nav-keys-hyprland", ["tests/nav_keys.py", "hyprland"], ["Hyprland", "alacritty"], 300),

@@ -76,6 +76,7 @@ PanelWindow {
 
     function target() { Ui.targetScreen = bar.screen }
     function pop(name) { Ui.togglePopup(name, bar.screen) }
+    readonly property Item frameItem: frame        // the bar as it is drawn (its window is larger: shadow, overhang)
     // what the calendar hangs from: the clock that is shown
     readonly property Item calendarAnchor: Config.barCenterClock ? centreClock : clock
     Connections {
@@ -84,7 +85,8 @@ PanelWindow {
             if (name !== "calendar" || bar.screen !== (Ui.targetScreen || Quickshell.screens[0])) return
             const at = bar.calendarAnchor.mapToItem(null, 0, 0)
             Ui.popupAnchor = { name: name, x: at.x, y: at.y, w: bar.calendarAnchor.width, h: bar.calendarAnchor.height,
-                               screen: bar.screen ? bar.screen.name : "", barWidth: bar.width, barHeight: bar.height, position: Config.barPosition }
+                               screen: bar.screen ? bar.screen.name : "", barWidth: bar.width, barHeight: bar.height, position: Config.barPosition,
+                               frameY: frame.y, frameHeight: frame.height }
         }
     }
     readonly property bool here: Ui.targetScreen === bar.screen
