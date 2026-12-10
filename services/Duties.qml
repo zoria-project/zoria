@@ -36,6 +36,35 @@ Singleton {
 
     function store() {
         file.setText(JSON.stringify({ tasks: tasks, habits: habits, reminded: reminded }, null, 1) + "\n")
+        if (keeper) icsFile.setText(ics())
+    }
+    // The list as a calendar of the shell's own ($XDG_STATE_HOME/revish/strata/tasks.ics), for a phone or another
+    // calendar to read (synced by whatever syncs files): a task with a day is an event on it, at its time for 15 minutes
+    // with an alarm, else all day; a habit with a time repeats daily from its first day. Done tasks are left out.
+    function ics() {
+        const esc = t => String(t).replace(/\\/g, "\\\\").replace(/[,;]/g, m => "\\" + m).replace(/\n/g, "\\n")
+        const ymd = day => String(day).replace(/-/g, "")
+        const hm = at => String(at).replace(":", "") + "00"
+        const stamp = new Date().toISOString().replace(/[-:]/g, "").slice(0, 15) + "Z"
+        const L = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//ZAIAC//STRATA//EN", "X-WR-CALNAME:STRATA"]
+        const event = (id, text, start, extra) => {
+            L.push("BEGIN:VEVENT", "UID:" + id + "@strata.zaiac", "DTSTAMP:" + stamp, "SUMMARY:" + esc(text))
+            L.push.apply(L, start.concat(extra || []))
+            L.push("END:VEVENT")
+        }
+        const alarm = ["BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:Reminder", "TRIGGER:PT0S", "END:VALARM"]
+        for (const t of tasks) {
+            if (t.done || !t.day) continue
+            if (t.at) event(t.id, t.text, ["DTSTART:" + ymd(t.day) + "T" + hm(t.at), "DURATION:PT15M"], alarm)
+            else {
+                const next = Journal.dateKey(new Date(Journal.dateOf(t.day).getTime() + 86400000 + 3600000))
+                event(t.id, t.text, ["DTSTART;VALUE=DATE:" + ymd(t.day), "DTEND;VALUE=DATE:" + ymd(next)])
+            }
+        }
+        for (const h of habits)
+            if (h.at) event(h.id, h.text, ["DTSTART:" + ymd(h.since || Journal.today) + "T" + hm(h.at), "DURATION:PT15M", "RRULE:FREQ=DAILY"], alarm)
+        L.push("END:VCALENDAR")
+        return L.join("\r\n") + "\r\n"
     }
     function addTask(raw, day) {
         const p = parse(raw)
@@ -199,6 +228,7 @@ Singleton {
 
     // no file yet (nothing was ever put on the list) is ready too: a file that is not there may say nothing at all
     Timer { interval: 1500; running: !root.ready; onTriggered: root.ready = true }
+    FileView { id: icsFile; path: Journal.stateDir + "/tasks.ics"; printErrors: false }
     FileView { id: todayFile; path: Journal.stateDir + "/today"; printErrors: false }
     FileView {
         id: file

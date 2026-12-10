@@ -131,6 +131,12 @@ def main():
         timers = subprocess.run(["qs", "-p", str(ROOT), "ipc", "call", "timer", "list"], env=env, capture_output=True, text=True).stdout
         check(row.get("spent") == 1, f"a countdown run out notes its minutes on the task ({row}, {timers})")
 
+        # the list as a calendar of the shell's own, for a phone: timed tasks with an alarm, the daily habit repeating
+        cal = (Path(env["XDG_STATE_HOME"]) / "revish/strata/tasks.ics").read_bytes().decode() if (Path(env["XDG_STATE_HOME"]) / "revish/strata/tasks.ics").exists() else ""
+        check(cal.startswith("BEGIN:VCALENDAR\r\n") and cal.rstrip().endswith("END:VCALENDAR"), f"STRATA keeps its list as a calendar file ({cal[:40]!r} … {cal[-20:]!r})")
+        check("SUMMARY:call the bank" in cal and "BEGIN:VALARM" in cal, "a task with a time is an event with an alarm")
+        check("RRULE:FREQ=DAILY" in cal and "SUMMARY:water the plants" in cal, "a habit with a time repeats every day")
+        check("SUMMARY:write the report" not in cal, f"a done task is left out")
         # a calendar file of the user's: its event of today stands above the checklist, read only (seen in the picture)
         ics = entries / "cal.ics"
         d = today.strftime("%Y%m%d")

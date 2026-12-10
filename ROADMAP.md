@@ -960,8 +960,10 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
       tests never lock (no PAM);
     - NOX: "what is on today", and a task made from what it was asked to remember (only when asked);
     - ~~the calendar's own events (the .ics sources) on STRATA's checklist as read-only rows~~ done 2026-12-10: above
-      the checklist, with their hours and place (`tests/strata_duties.py`, pictured). Still open: a task with a
-      time written back as an event to a calendar file of the shell's own, for the phone to read;
+      the checklist, with their hours and place (`tests/strata_duties.py`, pictured). And the list written back as a
+      calendar of the shell's own, `$XDG_STATE_HOME/revish/strata/tasks.ics`, for a phone or another calendar to read
+      (synced by whatever syncs files): a task with a time is an event with an alarm, one without all day, a habit
+      with a time repeats daily, done tasks are left out (`Duties.ics`; checked in the same test);
     - ~~HOURGLASS~~ done 2026-12-10: TIMER beside the reminder field starts a countdown named after the task (the
       minutes typed, "+40", else 25); when it runs out its minutes are noted beside the task ("25 min")
       (`Duties.startTimer`, `addSpent`; `tests/strata_duties.py`, through the IPC; the button not clicked);
