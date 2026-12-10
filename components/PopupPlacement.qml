@@ -28,4 +28,14 @@ QtObject {
         - nearReserved - farReserved - gap * 2)
     readonly property int height: Math.max(1, Math.min(Math.ceil(requestedHeight), availableHeight))
     readonly property int anchorMargin: gap + nearReserved
+    // The gap every bar popup keeps to the bar, and how far an item's edge is from the edge of the bar as it is drawn
+    // (measured: the bar's height, frame and shadow differ by preset). A popup's gap is breath + that distance, and its
+    // margin goes, negative, on the side it opens from: that is the edge the margin moves.
+    readonly property int breath: 6
+    function clearanceOf(item) {
+        const f = anchorWindow && anchorWindow.frameItem ? anchorWindow.frameItem : null
+        if (!f || !item) return 0
+        const at = item.mapToItem(f, 0, 0)
+        return Math.max(0, Math.ceil(upwards ? at.y : f.height - at.y - item.height))
+    }
 }

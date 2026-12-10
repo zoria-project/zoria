@@ -35,15 +35,18 @@ PopupWindow {
     anchor.item: anchorItem
     anchor.edges: Config.barPosition === "bottom" ? Edges.Top : Edges.Bottom
     anchor.gravity: Config.barPosition === "bottom" ? Edges.Top : Edges.Bottom
-    anchor.margins.top: Config.barPosition === "bottom" ? 0 : 8
-    anchor.margins.bottom: Config.barPosition === "bottom" ? 8 : 0
+    // the same gap to the bar as the bar's other popups (components/PopupPlacement.qml)
+    PopupPlacement { id: placement; anchorWindow: root.barWindow }
+    property int barClearance: 0
+    anchor.margins.top: Config.barPosition === "bottom" ? -(placement.breath + barClearance) : 0
+    anchor.margins.bottom: Config.barPosition === "bottom" ? 0 : -(placement.breath + barClearance)
     anchor.adjustment: PopupAdjustment.All
     implicitWidth: 230
     implicitHeight: col.implicitHeight + 16
     color: "transparent"
     grabFocus: true
     visible: shown
-    onVisibleChanged: if (!visible) shown = false
+    onVisibleChanged: { if (visible) barClearance = placement.clearanceOf(anchorItem); else shown = false }
     BackgroundEffect.blurRegion: glass.blurRegion
 
     readonly property color ink: "#1e1e1e"

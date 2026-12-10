@@ -255,8 +255,16 @@ class Stage2ScalingAndFrames(unittest.TestCase):
 
     def test_media_popup_clears_taskbar_and_media_resets_clock_on_replay(self):
         popup = (ROOT / "modules/bar/MediaPopup.qml").read_text()
-        self.assertIn("readonly property int barClearance:", popup)
-        self.assertIn("gap: 14 + root.barClearance", popup)
+        # the gap to the bar is measured to the bar as drawn and shared by every bar popup (the user, 2026-12-10)
+        placement = (ROOT / "components/PopupPlacement.qml").read_text()
+        self.assertIn("readonly property int breath:", placement)
+        self.assertIn("function clearanceOf(item)", placement)
+        for name in ("MediaPopup", "BarPopup"):
+            text = (ROOT / f"modules/bar/{name}.qml").read_text()
+            self.assertIn("gap: placement.breath + root.barClearance", text, name)
+            self.assertIn("anchor.margins.top: placement.upwards ? -placement.anchorMargin : 0", text, name)
+            self.assertIn("anchor.margins.bottom: placement.upwards ? 0 : -placement.anchorMargin", text, name)
+        self.assertIn("placement.clearanceOf(anchorItem)", (ROOT / "modules/bar/JumpList.qml").read_text())
         media = (ROOT / "services/Media.qml").read_text()
         self.assertIn("function resetClock()", media)
         self.assertIn("function onPostSeeked()", media)

@@ -21,14 +21,15 @@ PopupWindow {
         anchorWindow: root.barWindow
         requestedWidth: Theme.px(root.popupWidth)
         requestedHeight: inner.implicitHeight + 2 * Theme.pad + (root.title !== "" ? Theme.px(26) : 0)
-        gap: 10
+        gap: placement.breath + root.barClearance
     }
+    property int barClearance: 0
     anchor.item: anchorItem
     anchor.edges: placement.upwards ? Edges.Top : Edges.Bottom
     anchor.gravity: placement.upwards ? Edges.Top : Edges.Bottom
     anchor.adjustment: PopupAdjustment.All
-    anchor.margins.top: placement.upwards ? 0 : placement.anchorMargin
-    anchor.margins.bottom: placement.upwards ? placement.anchorMargin : 0
+    anchor.margins.top: placement.upwards ? -placement.anchorMargin : 0
+    anchor.margins.bottom: placement.upwards ? 0 : -placement.anchorMargin
     implicitWidth: placement.width
     implicitHeight: placement.height
     color: "transparent"
@@ -36,7 +37,11 @@ PopupWindow {
     grabFocus: true
     visible: false
 
-    function sync() { visible = Ui.popup === name && Ui.targetScreen === barWindow.screen }
+    function sync() {
+        const want = Ui.popup === name && Ui.targetScreen === barWindow.screen
+        if (want && !visible) barClearance = placement.clearanceOf(anchorItem)
+        visible = want
+    }
     Connections {
         target: Ui
         function onPopupChanged() { root.sync() }

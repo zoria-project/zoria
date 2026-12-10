@@ -69,7 +69,7 @@ def case(preset, name, settings=()):
         time.sleep(1.0)
         after = shot("open")
         # what changed away from the bar is the popup (the clock itself lights up under the click)
-        diff = ImageChops.difference(before, after).convert("L").point(lambda v: 255 if v > 24 else 0)
+        diff = ImageChops.difference(before, after).convert("L").point(lambda v: 255 if v > 2 else 0)
         bar_top = before.height - side - a["barHeight"] if a["position"] == "bottom" else 0
         bar_bottom = before.height if a["position"] == "bottom" else side + a["barHeight"]
         from PIL import ImageDraw
@@ -82,10 +82,11 @@ def case(preset, name, settings=()):
         inside = left - 4 <= x <= right + 4
         flush = (x > right and before.width - right <= 28) or (x < left and left <= 28)
         check(inside or flush, f"{name}: the calendar is at the clock (clock's middle at {x:.0f}, calendar {left}..{right} of {before.width})")
-        if a["position"] == "bottom":
-            check(abs(bar_top - bottom) <= 40, f"{name}: and right above the bar (its bottom at {bottom}, the bar's top at {bar_top:.0f})")
-        else:
-            check(abs(top - bar_bottom) <= 40, f"{name}: and right below the bar (its top at {top}, the bar's bottom at {bar_bottom:.0f})")
+        # the same small gap to the bar as it is drawn that every bar popup keeps (components/PopupPlacement.qml)
+        window_top = before.height - side - a["barHeight"] if a["position"] == "bottom" else side
+        drawn_top, drawn_bottom = window_top + a["frameY"], window_top + a["frameY"] + a["frameHeight"]
+        gap = drawn_top - bottom if a["position"] == "bottom" else top - drawn_bottom
+        check(3 <= gap <= 16, f"{name}: with a small gap to the bar ({gap:.0f} px; the bar is drawn at {drawn_top:.0f}..{drawn_bottom:.0f}, the calendar at {top}..{bottom})")
 
 
 def main():
