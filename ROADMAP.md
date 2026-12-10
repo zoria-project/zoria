@@ -830,6 +830,19 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     `--plain`, an answers file, `--yes` or no terminal ask in plain lines as before. `tests/test_install_pages.py`
     drives it through a pseudo-terminal with `--plan`. Not tried: a real installation from the pages (sudo, pacman).
 
+72. **SKY GLASS opens its folders in INDEX, if you want.** The user, 2026-12-10 (said in the INDEX session): the
+    Documents, Pictures and Music entries of SKY GLASS (the launcher's right column and wherever else it links to
+    those folders) open in INDEX, as a setting the user chooses: INDEX or the system's default file manager.
+    INDEX's side is ready (`bin/revish-files PATH`, `scripts/open-folder.sh`).
+
+73. **A review of all the launchers: redundancy and looks.** The user, 2026-12-10: go through every launcher style,
+    find which duplicate each other and how each looks; merge or drop what is redundant, and bring the rest to one
+    standard of finish.
+
+74. **SKY GLASS closer to its model.** The user, 2026-12-10: the glassy late-2000s desktop look it is modelled on,
+    closer still, above all the bottom panel and the launcher (translucent glass with a sheen, the round start
+    button, the two-column menu, the task buttons with their glow). Show the concept before it goes in.
+
 67. **Improve the Panels section in every launcher.** Use the same panel names and actions across launcher
     styles. Make the list easy to find, search and navigate with the keyboard. Clicking an entry or pressing
     Enter opens the selected panel and brings it forward if it is already open.
