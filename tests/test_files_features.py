@@ -736,6 +736,101 @@ class Drives(Base):
         self.assertFalse(self.log.exists())                        # nothing was asked of udisksctl
 
 
+class DrivesTheSystemMounts(Base):
+    """A drive the system mounts by itself on first use leaves a mount point of type autofs behind when it is
+    unmounted, and anything that looks under it has the system mount the drive again: also a drive that was just
+    unmounted or is being powered off. So INDEX reads what is mounted from the kernel's table (here a made-up one) and
+    never from the paths. lsblk, udisksctl and the helper that wakes a drive are stand-ins; no real drive is touched."""
+
+    def setUp(self):
+        super().setUp()
+        self.bin = self.tmp / "bin"
+        self.bin.mkdir()
+        self.log = self.tmp / "drives.log"
+        self.table = self.tmp / "mountinfo"
+        self.fstab = self.tmp / "fstab"
+        self.adata = self.tmp / "mnt/adata"                        # plugged in, not mounted; the folder does not even exist
+        self.lexar = self.tmp / "mnt/lexar"                        # not plugged in
+        self.usb = self.tmp / "mnt/usb"                            # mounted
+        (self.usb / "sub").mkdir(parents=True)
+        self.root_line = "1 0 0:1 / / rw - btrfs /dev/fake0p1 rw\n"
+        self.asleep = "".join(f"3{i} 1 0:4{i} / {m} rw - autofs systemd-1 rw\n" for i, m in enumerate((self.adata, self.lexar, self.usb)))
+        self.usb_line = f"40 32 8:17 / {self.usb} rw - btrfs /dev/fake3p1 rw\n"
+        self.table.write_text(self.root_line + self.asleep + self.usb_line)
+        self.fstab.write_text(f"# made up\nUUID=AAAA-1 {self.adata} btrfs nofail,x-systemd.automount 0 0\n"
+                              f"UUID=GONE-2 {self.lexar} btrfs nofail,x-systemd.automount 0 0\nUUID=CCCC-3 {self.usb} btrfs nofail,x-systemd.automount 0 0\n")
+        lsblk = {"blockdevices": [
+            {"path": "/dev/fake1p1", "label": "adata", "size": "1T", "mountpoint": None, "type": "part", "fstype": "btrfs", "uuid": "AAAA-1"},
+            {"path": "/dev/fake3p1", "label": "usb", "size": "64G", "mountpoint": str(self.usb), "type": "part", "fstype": "btrfs", "uuid": "CCCC-3"}]}
+        (self.bin / "lsblk").write_text("#!/bin/sh\ncat <<'EOF'\n" + json.dumps(lsblk) + "\nEOF\n")
+        # unmounting leaves the autofs point; the folder under it is taken away, as a look at it would bring the drive back
+        (self.bin / "udisksctl").write_text(f'#!/bin/sh\necho "$@" >> "{self.log}"\n'
+                                            f'if [ "$1" = unmount ]; then mv "{self.usb}" "{self.tmp}/gone"; printf \'%s\' "{self.root_line}{self.asleep}" > "{self.table}"; echo "Unmounted $3."; fi\n')
+        # waking: the system mounts it, so the table says so and the folder is there
+        (self.bin / "wake").write_text(f'#!/bin/sh\necho "wake $1" >> "{self.log}"\nmkdir -p "$1/films"\n'
+                                       f'echo "41 30 8:33 / $1 rw - btrfs /dev/fake1p1 rw" >> "{self.table}"\n')
+        for tool in ("lsblk", "udisksctl", "wake"):
+            (self.bin / tool).chmod(0o755)
+        self.extra = {"PATH": f"{self.bin}:{os.environ['PATH']}", "REVISH_FILES_MOUNTINFO": str(self.table), "REVISH_FILES_FSTAB": str(self.fstab),
+                      "REVISH_FILES_WAKE": str(self.bin / "wake")}
+
+    def places(self, state):
+        return [(p["label"], p["path"]) for p in state["places"]]
+
+    def test_a_place_that_is_not_mounted_is_shown_so_without_being_looked_at(self):
+        self.prefs.parent.mkdir(parents=True)
+        pin = self.adata / "films/old"
+        self.prefs.write_text(json.dumps({"places": [str(self.tmp), str(pin)], "tabs": [str(self.adata / "a"), str(self.adata / "b")],
+                                          "recent": [{"path": str(self.adata / "a/x.txt"), "at": 1}]}))
+        state = self.dump(**self.extra)
+        places = self.places(state)
+        self.assertIn(("adata", f"wake://{self.adata}"), places)   # plugged in: a click mounts it
+        self.assertIn(("lexar", f"absent://{self.lexar}"), places)  # its device is nowhere: said, not tried
+        self.assertIn(("usb", str(self.usb)), places)
+        self.assertNotIn("mount:///dev/fake1p1", [p for _, p in places])   # the same drive is not listed twice
+        self.assertIn(("old", str(pin)), places)                    # kept in Places though it cannot be seen: nobody asked whether it exists
+        self.assertEqual(state["path"], str(self.tmp))              # the tabs of last time are not gone back to
+        self.assertEqual(len(state["tabs"]), 1)
+        self.assertFalse(self.adata.exists())
+        self.assertFalse(self.log.exists())                         # nothing was woken, nothing asked of udisksctl
+
+    def test_a_folder_on_a_drive_that_is_not_mounted_is_not_gone_to(self):
+        state = self.dump(self.adata / "films", **self.extra)
+        self.assertEqual(state["path"], str(self.tmp))
+        state = self.dump(self.here, "--split", self.adata, **self.extra)
+        self.assertEqual(state["panes"], [str(self.here), str(self.here)])
+        self.assertEqual(self.run_files("--complete", str(self.adata) + "/", **self.extra), [])   # nor does typing its path wake it
+        self.assertFalse(self.log.exists())
+
+    def test_a_click_on_it_has_the_system_mount_it_and_goes_there(self):
+        state = self.dump(self.here, "--mount", f"wake://{self.adata}", **self.extra)
+        self.assertEqual(self.log.read_text().splitlines(), [f"wake {self.adata}"])
+        self.assertEqual(state["path"], str(self.adata))
+        self.assertEqual([e["name"] for e in state["entries"]], ["films"])
+        self.assertIn(("adata", str(self.adata)), self.places(state))   # a drive like any other now
+
+    def test_unmounting_leaves_the_drive_first_and_only_unmounts(self):
+        self.prefs.parent.mkdir(parents=True)
+        self.prefs.write_text(json.dumps({"places": [str(self.tmp)]}))
+        state = self.dump(self.usb, "--split", self.usb / "sub", "--unmount", self.usb, **self.extra)
+        self.assertEqual(self.log.read_text().splitlines(), ["unmount -b /dev/fake3p1 --no-user-interaction"])   # no powering off
+        self.assertEqual(state["panes"], [str(self.tmp), str(self.tmp)])   # both panes are out of it
+        self.assertIn("comes back when it is opened", state["status"])
+        self.assertIn(("usb", f"wake://{self.usb}"), self.places(state))   # not mounted, still plugged in
+        self.assertFalse(self.usb.exists())                         # and nobody looked: the folder was not made again
+
+    def test_removing_safely_is_unmounting_and_then_powering_off(self):
+        state = self.dump(self.usb, "--eject", self.usb, **self.extra)
+        self.assertEqual(self.log.read_text().splitlines(), ["unmount -b /dev/fake3p1 --no-user-interaction", "power-off -b /dev/fake3p1 --no-user-interaction"])
+        self.assertEqual(state["path"], str(self.tmp))
+        self.assertIn("powered off", state["status"])
+
+    def test_a_drive_that_is_not_mounted_cannot_be_unmounted(self):
+        state = self.dump(self.here, "--unmount", self.adata, **self.extra)
+        self.assertIn("not a drive that can be unmounted", state["status"])
+        self.assertFalse(self.log.exists())
+
+
 class TwoPanes(Base):
     def setUp(self):
         super().setUp()

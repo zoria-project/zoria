@@ -460,7 +460,7 @@ public:
     void showIcons() { setView(IconsView); }
     bool chmodForTest(const QString& path, const QString& letters) { return setPermissionLetters(path, letters); }
     void searchForTest(const QString& text) { startSearch(text); }
-    void mountForTest(const QString& device) { mountDrive(device); }
+    void mountForTest(const QString& device) { if (device.startsWith("wake://")) wakeDrive(device.mid(7), device.mid(7)); else mountDrive(device); }
     void unmountForTest(const QString& where, bool off) { unmountDrive(where, off); }
     void splitForTest(const QString& otherFolder, bool rightActive) {
         setSplit(true);
@@ -474,7 +474,7 @@ public:
     void restoreTabs() {
         QStringList open;
         for (const QJsonValue& v : m_prefs.value("tabs").toArray())
-            if (isTrashUri(v.toString()) || isRecentUri(v.toString()) || QFileInfo(v.toString()).isDir()) open.append(v.toString());
+            if (isTrashUri(v.toString()) || isRecentUri(v.toString()) || (fq::awake(v.toString()) && QFileInfo(v.toString()).isDir())) open.append(v.toString());
         if (open.size() < 2) return;
         navigateTo(open.first(), true);
         for (int i = 1; i < open.size(); ++i) openTab(open[i]);
@@ -1073,15 +1073,19 @@ private:
         connect(m_places, &QListWidget::customContextMenuRequested, this, [this](const QPoint& pos) {
             auto* it = m_places->itemAt(pos);
             QString path = it ? it->data(RolePath).toString() : QString();
-            if (path.isEmpty()) return;
-            QMenu menu(this);
-            connect(menu.addAction("Open"), &QAction::triggered, this, [this, path] { navigateTo(path, true); });
+            if (path.isEmpty() || path.startsWith("absent://")) return;
             if (path.startsWith("mount://")) { mountDrive(path.mid(8)); return; }
-            if (isDriveMount(path)) {
+            if (path.startsWith("wake://")) { wakeDrive(path.mid(7), path.mid(7)); return; }
+            bool asleep = !fq::awake(path);
+            QMenu menu(this);
+            connect(menu.addAction(asleep ? "Mount and Open" : "Open"), &QAction::triggered, this, [this, path] {
+                if (QString mp = fq::asleepUnder(path); !mp.isEmpty()) wakeDrive(mp, path); else navigateTo(path, true);
+            });
+            if (isDriveMount(path)) {                               // two different things, said apart
                 connect(menu.addAction("Unmount"), &QAction::triggered, this, [this, path] { unmountDrive(path, false); });
-                connect(menu.addAction("Eject"), &QAction::triggered, this, [this, path] { unmountDrive(path, true); });
+                connect(menu.addAction("Safely Remove (Unmount and Power Off)"), &QAction::triggered, this, [this, path] { unmountDrive(path, true); });
             }
-            if (QFileInfo(path).isDir()) {
+            if (!asleep && QFileInfo(path).isDir()) {
                 connect(menu.addAction("Open in New Tab"), &QAction::triggered, this, [this, path] { openTab(path); });
                 connect(menu.addAction("Open in New Window"), &QAction::triggered, this, [path] { QProcess::startDetached(QCoreApplication::applicationFilePath(), {path}); });
                 connect(menu.addAction("Change Icon…"), &QAction::triggered, this, [this, path] { chooseFolderIcon(path); });
@@ -1102,6 +1106,9 @@ private:
         connect(m_places, &QListWidget::itemClicked, this, [this](QListWidgetItem* it) {
             QString to = it ? it->data(RolePath).toString() : QString();
             if (to.startsWith("mount://")) mountDrive(to.mid(8));
+            else if (to.startsWith("wake://")) wakeDrive(to.mid(7), to.mid(7));
+            else if (to.startsWith("absent://")) m_statusLabel->setText(to.mid(9) + ": the drive is not connected. Plug it in again to use it");
+            else if (QString mp = fq::asleepUnder(to); !mp.isEmpty()) wakeDrive(mp, to);     // a place on a drive that is not mounted
             else if (!to.isEmpty()) navigateTo(to, true);
         });
 
@@ -1130,15 +1137,18 @@ private:
             it->setSizeHint(QSize(px(160), px(26)));
         };
         auto addPlace = [&](const QString& label, const QString& path, const QString& icon, const QString& pxIcon) {
-            if (!isTrashUri(path) && !isRecentUri(path) && path != "/" && !QFileInfo::exists(path)) return;
+            bool asleep = !fq::awake(path);                         // on a drive that is not mounted: shown, never looked at
+            if (!asleep && !isTrashUri(path) && !isRecentUri(path) && path != "/" && !QFileInfo::exists(path)) return;
             auto* it = new QListWidgetItem(resolveIcon(icon, pxIcon), label, m_places);
             it->setData(RolePath, path);
             it->setSizeHint(QSize(px(160), px(30)));
+            if (asleep) { it->setForeground(QColor(m_theme.fgDim)); it->setToolTip(path + ": its drive is not mounted; click to mount it"); }
         };
         heading("Places");
         for (const QString& path : placesList()) {                  // in your order
             Known k = known(path);
             if (!k.label.isEmpty()) addPlace(k.label, path, k.icon, k.pixel);
+            else if (!fq::awake(path)) addPlace(QFileInfo(path).fileName(), path, "folder", "folder");
             else if (QFileInfo(path).isDir()) {                     // a folder of your own, with its folder's icon
                 auto* it = new QListWidgetItem(iconFor(QFileInfo(path), true), QFileInfo(path).fileName(), m_places);
                 it->setData(RolePath, path);
@@ -1162,21 +1172,40 @@ private:
             it->setSizeHint(QSize(px(160), px(34)));
         };
         usage("/");
-        QSet<QByteArray> seen;
-        for (const QStorageInfo& vol : QStorageInfo::mountedVolumes())
-            if (vol.rootPath() == "/") seen.insert(vol.device());
-        for (const QStorageInfo& vol : QStorageInfo::mountedVolumes()) {
-            if (!vol.isValid() || !vol.isReady()) continue;
-            QString mp = vol.rootPath();
-            if (!vol.device().startsWith("/dev/") || seen.contains(vol.device())) continue;
-            bool users = mp.startsWith("/run/media/") || mp.startsWith("/media/") || mp.startsWith("/mnt/") || mp == "/mnt" || mp.startsWith(home + "/");
-            if (!users) continue;
-            seen.insert(vol.device());
-            QString label = vol.displayName().isEmpty() || vol.displayName() == mp ? QFileInfo(mp).fileName() : vol.displayName();
-            addPlace(label, mp, "drive-removable-media", "disk");
-            usage(mp);
+        // What is mounted comes from the kernel's table, what is not from lsblk: no path is tried to find out. A drive
+        // the system mounts by itself and that is not mounted now is one dim row: "wake://" when it is plugged in (a
+        // click has the system mount it), "absent://" when it is not.
+        auto usersPlace = [&](const QString& mp) {
+            return mp.startsWith("/run/media/") || mp.startsWith("/media/") || mp.startsWith("/mnt/") || mp == "/mnt" || mp.startsWith(home + "/");
+        };
+        const QList<fq::Mount> table = fq::mountTable();
+        QSet<QString> seen;
+        for (const fq::Mount& m : table) if (m.point == "/") seen.insert(m.source);
+        for (const fq::Mount& m : table) {
+            if (m.type == "autofs" || !m.source.startsWith("/dev/") || seen.contains(m.source) || !usersPlace(m.point)) continue;
+            seen.insert(m.source);
+            QStorageInfo vol(m.point);                              // mounted: asking how full it is wakes nothing
+            QString label = vol.rootPath() != m.point || vol.displayName().isEmpty() || vol.displayName() == m.point ? QFileInfo(m.point).fileName() : vol.displayName();
+            addPlace(label, m.point, "drive-removable-media", "disk");
+            usage(m.point);
         }
-        for (const QJsonObject& d : unmounted()) {                  // there, but not mounted: a click mounts it
+        QList<QJsonObject> loose = unmounted();
+        for (const fq::Mount& m : table) {
+            if (m.type != "autofs" || !usersPlace(m.point)) continue;
+            QString spec = fq::fstabSpec(m.point), device;
+            for (const QJsonObject& d : std::as_const(m_blocks))
+                if (!spec.isEmpty() && (spec == d.value("path").toString() || spec == "UUID=" + d.value("uuid").toString()
+                                        || spec == "LABEL=" + d.value("label").toString() || spec == "PARTUUID=" + d.value("partuuid").toString()))
+                    device = d.value("path").toString();
+            bool here = spec.isEmpty() || !device.isEmpty() || (!spec.contains('=') && m_blocks.isEmpty());
+            for (int i = int(loose.size()) - 1; i >= 0; --i) if (loose[i].value("path").toString() == device) loose.removeAt(i);
+            auto* it = new QListWidgetItem(resolveIcon("drive-removable-media", "disk"), QFileInfo(m.point).fileName(), m_places);
+            it->setData(RolePath, (here ? "wake://" : "absent://") + m.point);
+            it->setToolTip(here ? m.point + ": not mounted; click to mount" : m.point + ": the drive is not connected");
+            it->setForeground(QColor(m_theme.fgDim));
+            it->setSizeHint(QSize(px(160), px(30)));
+        }
+        for (const QJsonObject& d : std::as_const(loose)) {         // there, but not mounted: a click mounts it
             QString label = d.value("label").toString().isEmpty() ? d.value("size").toString() + " drive" : d.value("label").toString();
             auto* it = new QListWidgetItem(resolveIcon("drive-removable-media", "disk"), label, m_places);
             it->setData(RolePath, "mount://" + d.value("path").toString());
@@ -1390,6 +1419,13 @@ private:
     }
 
     void navigateTo(const QString& target, bool recordHistory, const QString& selectItem = QString()) {
+        // A folder on a drive that is not mounted is not gone to: going would make the system mount the drive, which
+        // only a click on the drive itself may ask for.
+        if (isPlainFolder(target) && !fq::awake(target)) {
+            if (m_currentPath.isEmpty()) navigateTo(QDir::homePath(), recordHistory);
+            m_statusLabel->setText(fq::asleepUnder(target) + " is not mounted: click it among the Devices to mount it");
+            return;
+        }
         QString norm = isTrashUri(target) ? QString("trash:///") : isRecentUri(target) ? QString("recent:///") : isRavenUri(target) || isSearchUri(target) ? target
                                                                                                                  : QDir(target).canonicalPath();
         if (norm.isEmpty()) norm = target;
@@ -1586,7 +1622,7 @@ private:
             if (!m_panes[i].tree || (i == 1 && !m_split)) continue;
             QString path = i == m_active ? m_currentPath : m_panes[i].path;
             if (isTrashUri(path)) { for (const fq::TrashPlace& t : fq::allTrashes()) want.append(t.files); }
-            else if (isPlainFolder(path) && QFileInfo(path).isDir()) want.append(path);
+            else if (isPlainFolder(path) && fq::awake(path) && QFileInfo(path).isDir()) want.append(path);
         }
         QStringList have = m_watcher->directories();
         for (const QString& d : have) if (!want.contains(d)) m_watcher->removePath(d);
@@ -2013,6 +2049,7 @@ private:
         if (!text.startsWith('/')) return {};
         int slash = text.lastIndexOf('/');
         QString parent = slash == 0 ? QString("/") : text.left(slash), stem = text.mid(slash + 1);
+        if (!fq::awake(text)) return {};                            // typing a path must not mount a drive
         QDir d(parent);
         if (!d.exists()) return {};
         QDir::Filters flags = QDir::Dirs | QDir::NoDotAndDotDot;
@@ -2060,7 +2097,7 @@ private:
     QList<Lately> lately() const {
         QHash<QString, QDateTime> seen;
         auto note = [&](const QString& path, const QDateTime& when) {
-            if (path.isEmpty() || !QFileInfo::exists(path)) return;
+            if (path.isEmpty() || !fq::awake(path) || !QFileInfo::exists(path)) return;
             if (!seen.contains(path) || seen[path] < when) seen[path] = when;
         };
         for (const QJsonValue& v : m_prefs.value("recent").toArray())
@@ -2575,21 +2612,23 @@ private:
     // Partitions with a filesystem that are not mounted (lsblk), asked at most every few seconds. Mounting, unmounting
     // and powering off go through udisksctl, as you; what needs an administrator is asked for by the session's own
     // password agent, never by INDEX, and a refusal is said.
-    QList<QJsonObject> m_unmounted;
+    QList<QJsonObject> m_unmounted, m_blocks;                       // m_blocks: every partition with a filesystem, mounted or not
     QElapsedTimer m_unmountedAge;
     QList<QJsonObject> unmounted() {
         if (m_unmountedAge.isValid() && m_unmountedAge.elapsed() < 4000) return m_unmounted;
         m_unmountedAge.start();
         m_unmounted.clear();
+        m_blocks.clear();
         if (QStandardPaths::findExecutable("lsblk").isEmpty()) return m_unmounted;
         QProcess p;
-        p.start("lsblk", {"-J", "-o", "PATH,LABEL,SIZE,MOUNTPOINT,TYPE,FSTYPE"});
+        p.start("lsblk", {"-J", "-o", "PATH,LABEL,SIZE,MOUNTPOINT,TYPE,FSTYPE,UUID,PARTUUID"});
         if (!p.waitForFinished(1500)) { p.kill(); p.waitForFinished(500); return m_unmounted; }
         std::function<void(const QJsonArray&)> walk = [&](const QJsonArray& list) {
             for (const QJsonValue& v : list) {
                 QJsonObject d = v.toObject();
                 QString fs = d.value("fstype").toString(), type = d.value("type").toString();
                 bool plain = !fs.isEmpty() && fs != "swap" && fs != "crypto_LUKS" && fs != "LVM2_member" && fs != "linux_raid_member" && fs != "squashfs";
+                if (plain && (type == "part" || type == "disk")) m_blocks.append(d);
                 if (plain && (type == "part" || type == "disk") && d.value("mountpoint").isNull() && d.value("children").toArray().isEmpty()) m_unmounted.append(d);
                 walk(d.value("children").toArray());
             }
@@ -2608,6 +2647,7 @@ private:
             // a drive the system mounts itself (a line in fstab) asks for an administrator's say-so
             if (code != 0 && said.contains("NotAuthorized")) said = "an administrator's password is needed and none was given (the system mounts this drive itself)";
             m_unmountedAge.invalidate();
+            fq::mountsChanged() = true;
             then(code == 0, said);
             populatePlaces();
             p->deleteLater();
@@ -2626,22 +2666,69 @@ private:
             if (QFileInfo(where).isDir()) navigateTo(where, true);
         });
     }
+    // A drive the system mounts by itself, asked for: something looks at its place once (a helper, so that a drive
+    // that does not answer holds no window), the system mounts it, and the window goes where it was asked to.
+    void wakeDrive(const QString& mountPoint, const QString& then) {
+        m_statusLabel->setText("Mounting " + mountPoint + "…");
+        auto* p = new QProcess(this);
+        m_tools++;
+        connect(p, &QProcess::finished, this, [this, p, mountPoint, then](int, QProcess::ExitStatus) {
+            m_tools--;
+            p->deleteLater();
+            m_unmountedAge.invalidate();
+            fq::mountsChanged() = true;
+            if (fq::awake(mountPoint) && QFileInfo(mountPoint).isDir()) { m_statusLabel->setText(mountPoint + " is mounted"); navigateTo(then, true); }
+            else m_statusLabel->setText("Could not mount " + mountPoint + ": the system did not bring it (is the drive connected?)");
+            populatePlaces();
+        });
+        QTimer::singleShot(15000, p, [p] { if (p->state() != QProcess::NotRunning) p->kill(); });
+        QString stand = qEnvironmentVariable("REVISH_FILES_WAKE");  // tests: a stand-in is told instead
+        if (!stand.isEmpty()) p->start(stand, {mountPoint});
+        else p->start(QCoreApplication::applicationFilePath(), {"--touch", mountPoint});
+    }
+    // every view that is inside a drive leaves it (both panes, every tab, what waits for a thumbnail, what is watched),
+    // so that nothing of INDEX's holds the drive or looks at it again
+    void leaveDrive(const QString& mountPoint) {
+        auto inside = [&](const QString& path) { return path == mountPoint || path.startsWith(mountPoint + "/"); };
+        m_thumbs.forget();
+        if (m_watcher) for (const QString& d : m_watcher->directories()) if (inside(d)) m_watcher->removePath(d);
+        QString home = QDir::homePath();
+        for (int i = 0; i < 2; ++i) {
+            if (!m_panes[i].tree) continue;
+            withPane(i, [&] {
+                for (int t = 0; t < m_tabs.size(); ++t)
+                    if (t != m_tab && inside(m_tabs[t].path)) { m_tabs[t] = {home, {home}, 0}; m_tabBar->setTabText(t, tabLabel(home)); }
+                QStringList kept;
+                for (const QString& h : std::as_const(m_history)) if (!inside(h)) kept.append(h);
+                bool was = inside(m_currentPath);
+                m_history = kept;
+                m_historyIndex = int(kept.size()) - 1;
+                if (was) navigateTo(home, true);
+                else keepTab();
+            });
+        }
+        updateInfo();
+    }
     void unmountDrive(const QString& mountPoint, bool powerOff) {
         if (!isDriveMount(mountPoint)) { m_statusLabel->setText(mountPoint + " is not a drive that can be unmounted from here"); return; }
-        QString device = QString::fromUtf8(QStorageInfo(mountPoint).device());
+        QString device = fq::mountOf(mountPoint).source;
         if (device.isEmpty()) return;
-        if (m_currentPath == mountPoint || m_currentPath.startsWith(mountPoint + "/")) navigateTo(QDir::homePath(), true);   // not from inside it
-        drive({"unmount", "-b", device}, [this, device, powerOff](bool ok, const QString& said) {
-            m_statusLabel->setText(ok ? said : "Could not unmount " + device + ": " + said);
-            if (ok && powerOff) drive({"power-off", "-b", device}, [this, device](bool off, const QString& what) {
-                m_statusLabel->setText(off ? device + " can be taken out now" : "Unmounted, but not powered off: " + what);
+        bool systems = !fq::fstabSpec(mountPoint).isEmpty();        // the system mounts it itself: it comes back when opened
+        leaveDrive(mountPoint);                                     // first out of it, then the unmounting, and only that
+        drive({"unmount", "-b", device}, [this, device, mountPoint, powerOff, systems](bool ok, const QString& said) {
+            if (!ok) { m_statusLabel->setText("Could not unmount " + device + ": " + said); return; }
+            m_statusLabel->setText(systems ? "Unmounted " + mountPoint + ". The system mounts this drive by itself: it comes back when it is opened"
+                                           : "Unmounted " + mountPoint);
+            if (powerOff) drive({"power-off", "-b", device}, [this, device](bool off, const QString& what) {
+                m_statusLabel->setText(off ? device + " is powered off and can be taken out. Plug it in again to use it"
+                                           : "Unmounted, but not powered off: " + what);
             });
         });
     }
-    bool isDriveMount(const QString& path) const {
-        if (path == "/" || !QFileInfo(path).isDir()) return false;
-        QStorageInfo vol(path);
-        return vol.isValid() && vol.rootPath() == path && vol.device().startsWith("/dev/") && !isPlace(path);
+    bool isDriveMount(const QString& path) const {                  // by the table, without looking at the path
+        if (path == "/" || !path.startsWith('/')) return false;
+        fq::Mount m = fq::mountOf(path);
+        return m.point == QDir::cleanPath(path) && m.type != "autofs" && m.source.startsWith("/dev/") && !isPlace(path);
     }
 
     // ------------------------------------------------------------------------------------------ tabs
@@ -4117,6 +4204,9 @@ static int runOps(int argc, char** argv, const QString& file) {
 }
 
 int main(int argc, char** argv) {
+    // "--touch PLACE": look at a place once and say whether it is there. What a window sends to have the system mount
+    // a drive of its own, so that a drive that does not answer holds this small process and not the window.
+    if (argc == 3 && QByteArray(argv[1]) == "--touch") { struct stat st; return stat((QByteArray(argv[2]) + "/.").constData(), &st) == 0 ? 0 : 1; }
     for (int i = 1; i + 1 < argc; ++i)
         if (QString::fromLocal8Bit(argv[i]) == "--run-ops") return runOps(argc, argv, QString::fromLocal8Bit(argv[i + 1]));
     QApplication app(argc, argv);

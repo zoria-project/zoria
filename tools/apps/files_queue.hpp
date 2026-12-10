@@ -16,6 +16,7 @@
 
 #include <QDateTime>
 #include <QDir>
+#include <QElapsedTimer>
 #include <QFile>
 #include <QFileInfo>
 #include <QJsonArray>
@@ -47,6 +48,75 @@ inline QString dataHome() {
 inline QString trashFilesDir() { return dataHome() + "/Trash/files"; }
 inline QString trashInfoDir() { return dataHome() + "/Trash/info"; }
 
+// What is mounted where, read from the kernel's own table and never found out by touching paths. A drive the system
+// mounts by itself on first use (an fstab line with x-systemd.automount) leaves a mount point of type autofs behind
+// when it is unmounted: looking at anything under it, even asking whether it exists, makes the system mount the drive
+// again, which must not happen to a drive that was just unmounted or is being powered off. So such a place is
+// "asleep", and a path under it is never looked at. REVISH_FILES_MOUNTINFO and REVISH_FILES_FSTAB (tests) name files
+// to read instead of the real ones.
+struct Mount { QString point, type, source; };
+inline QString mountText(const QString& escaped) {                  // "\040" is a space, the table's way
+    QString out;
+    for (int i = 0; i < escaped.size(); ++i) {
+        bool ok = false;
+        int code = escaped[i] == '\\' && i + 3 < escaped.size() ? escaped.mid(i + 1, 3).toInt(&ok, 8) : 0;
+        if (ok) { out += QChar(code); i += 3; } else out += escaped[i];
+    }
+    return out;
+}
+// after mounting or unmounting something oneself: the table is read anew at the next asking
+inline std::atomic<bool>& mountsChanged() { static std::atomic<bool> changed{false}; return changed; }
+// the mounts that count: for each mount point the one on top (the last line that names it)
+inline QList<Mount> mountTable() {
+    static QMutex mutex;
+    static QList<Mount> kept;
+    static QElapsedTimer age;
+    QMutexLocker lock(&mutex);
+    if (age.isValid() && age.elapsed() < 250 && !mountsChanged().exchange(false)) return kept;
+    age.start();
+    kept.clear();
+    QString from = qEnvironmentVariable("REVISH_FILES_MOUNTINFO");
+    QFile f(from.isEmpty() ? QString("/proc/self/mountinfo") : from);
+    if (!f.open(QIODevice::ReadOnly)) return kept;
+    const QStringList lines = QString::fromUtf8(f.readAll()).split('\n', Qt::SkipEmptyParts);
+    for (const QString& line : lines) {
+        int dash = int(line.indexOf(" - "));
+        QStringList head = line.left(dash).split(' ', Qt::SkipEmptyParts), tail = line.mid(dash + 3).split(' ', Qt::SkipEmptyParts);
+        if (dash < 0 || head.size() < 5 || tail.size() < 2) continue;
+        Mount m{QDir::cleanPath(mountText(head[4])), tail[0], mountText(tail[1])};
+        for (int i = 0; i < kept.size(); ++i) if (kept[i].point == m.point) { kept.removeAt(i); break; }
+        kept.append(m);
+    }
+    return kept;
+}
+// the mount a path lies on (the deepest mount point that is the path or above it); read from the path's text alone
+inline Mount mountOf(const QString& path) {
+    QString clean = QDir::cleanPath(path);
+    Mount best;
+    for (const Mount& m : mountTable())
+        if ((clean == m.point || m.point == "/" || clean.startsWith(m.point + "/")) && m.point.size() >= best.point.size()) best = m;
+    return best;
+}
+// the mount point a path sleeps under ("" when what it lies on is mounted): such a path is not to be touched
+inline QString asleepUnder(const QString& path) {
+    if (!path.startsWith('/')) return QString();
+    Mount m = mountOf(path);
+    return m.type == "autofs" ? m.point : QString();
+}
+inline bool awake(const QString& path) { return asleepUnder(path).isEmpty(); }
+// what the system's own list of drives says is to be mounted there: "UUID=…", "LABEL=…", "PARTUUID=…", "/dev/…" or ""
+inline QString fstabSpec(const QString& point) {
+    QString from = qEnvironmentVariable("REVISH_FILES_FSTAB");
+    QFile f(from.isEmpty() ? QString("/etc/fstab") : from);
+    if (!f.open(QIODevice::ReadOnly)) return QString();
+    const QStringList lines = QString::fromUtf8(f.readAll()).split('\n', Qt::SkipEmptyParts);
+    for (const QString& line : lines) {
+        QStringList parts = line.simplified().split(' ', Qt::SkipEmptyParts);
+        if (parts.size() >= 2 && !parts[0].startsWith('#') && QDir::cleanPath(mountText(parts[1])) == point) return parts[0];
+    }
+    return QString();
+}
+
 // Every drive has a Trash of its own, the way the desktop's Trash standard says: what is thrown away on another drive
 // than your home's goes to TOP/.Trash-UID on that drive (a rename, no copying across), with its place written relative
 // to the top of the drive. The home Trash is $XDG_DATA_HOME/Trash.
@@ -55,6 +125,7 @@ inline QString uidText() { return QString::number(getuid()); }
 // the top folder of the drive a path is on ("" when that is the home Trash's drive). When REVISH_FILES_DRIVES is set
 // (tests), only the folders it names count as drives' tops and the real drives are left alone; set but empty: none.
 inline QString driveTopOf(const QString& path) {
+    if (!awake(path)) return QString();
     QString real = QFileInfo(path).isSymLink() ? QFileInfo(path).absolutePath() : QFileInfo(path).canonicalFilePath();
     if (real.isEmpty()) real = QFileInfo(path).absoluteFilePath();
     QString best;
@@ -83,8 +154,9 @@ inline QList<TrashPlace> allTrashes() {
     QList<TrashPlace> out{homeTrash()};
     QStringList tops = qEnvironmentVariable("REVISH_FILES_DRIVES").split(':', Qt::SkipEmptyParts);
     if (!qEnvironmentVariableIsSet("REVISH_FILES_DRIVES"))
-        for (const QStorageInfo& vol : QStorageInfo::mountedVolumes())
-            if (vol.isValid() && vol.isReady() && !tops.contains(vol.rootPath())) tops.append(vol.rootPath());
+        for (const Mount& m : mountTable())                           // from the table: an unmounted drive's place is not asked
+            if (m.type != "autofs" && (m.source.startsWith("/dev/") || m.type.startsWith("fuse") || m.type == "nfs" || m.type == "nfs4" || m.type == "cifs")
+                && !tops.contains(m.point)) tops.append(m.point);
     for (const QString& top : tops) {
         TrashPlace place = driveTrash(top);
         if (QFileInfo(place.files).isDir() && place.files != out.first().files) out.append(place);
