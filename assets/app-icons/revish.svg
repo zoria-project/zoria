@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <!-- Copyright (c) 2026 Re-V0, MPL-2.0. ReviSH itself: a hare by a pocket watch, a finger on the hands at a minute to twelve. -->
+  <rect width="128" height="128" fill="#000000"/>
+  <g stroke="#241f31" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round">
+    <!-- tail, body, back foot -->
+    <circle cx="114" cy="100" r="9" fill="#f6f5f4"/>
+    <path d="M68 64 C 94 60, 116 80, 116 102 C 116 117, 104 123, 88 123 L 64 123 C 57 104, 57 78, 68 64 Z" fill="#f6f5f4"/>
+    <path d="M70 121 C 68 112, 74 108, 84 109 C 94 110, 96 119, 92 121 Z" fill="#f6f5f4"/>
+    <path d="M78 113 V119 M84 112 V119" fill="none" stroke-width="2.5"/>
+    <path d="M96 92 Q 104 98 104 110" fill="none" stroke-width="3"/>
+    <!-- ears: long and narrow at the root, dark at the tips -->
+    <g transform="translate(75 47) rotate(-9) scale(0.94 1.02)">
+      <path d="M-5.5 0 C -12 -16, -11 -40, 0 -50 C 11 -40, 12 -16, 5.5 0 Z" fill="#f6f5f4"/>
+      <path d="M-9 -31 C -7 -41, -3.5 -47, 0 -49.5 C 3.5 -47, 7 -41, 9 -31 C 3.5 -35, -3.5 -35, -9 -31 Z" fill="#5e5c64" stroke="none"/>
+      <path d="M-2.6 -2 C -6.5 -13, -6 -27, 0 -32 C 6 -27, 6.5 -13, 2.6 -2 Z" fill="#c0bfbc" stroke="none"/>
+    </g>
+    <g transform="translate(97 49) rotate(28) scale(1 1.04)">
+      <path d="M-5.5 0 C -12 -16, -11 -40, 0 -50 C 11 -40, 12 -16, 5.5 0 Z" fill="#f6f5f4"/>
+      <path d="M-9 -31 C -7 -41, -3.5 -47, 0 -49.5 C 3.5 -47, 7 -41, 9 -31 C 3.5 -35, -3.5 -35, -9 -31 Z" fill="#5e5c64" stroke="none"/>
+      <path d="M-2.6 -2 C -6.5 -13, -6 -27, 0 -32 C 6 -27, 6.5 -13, 2.6 -2 Z" fill="#c0bfbc" stroke="none"/>
+    </g>
+    <g transform="translate(0 9)">
+    <!-- head -->
+    <ellipse cx="84" cy="52" rx="25" ry="22" fill="#f6f5f4"/>
+    <!-- a worried face: brows up in the middle, eyes on the watch, an "o" -->
+    <path d="M64 40 Q 70 36 77 37 M90 39 Q 96 40 101 45" fill="none" stroke-width="3"/>
+    <ellipse cx="73" cy="48" rx="5.5" ry="6.5" fill="#241f31" stroke="none"/>
+    <ellipse cx="93" cy="51" rx="5.2" ry="6.2" fill="#241f31" stroke="none"/>
+    <circle cx="74.6" cy="45.8" r="2" fill="#f6f5f4" stroke="none"/>
+    <circle cx="94.5" cy="48.8" r="1.9" fill="#f6f5f4" stroke="none"/>
+    <path d="M77 57 Q 80 55.5 83 57 Q 81.5 60 80 60 Q 78.5 60 77 57 Z" fill="#241f31" stroke-width="1.5"/>
+    <ellipse cx="80" cy="65" rx="2.8" ry="3.4" fill="#f66151" stroke-width="2.5"/>
+    <path d="M92 61 L106 62 M91 65 L104 70" fill="none" stroke-width="2.5"/>
+    <path d="M67 59 L56 55 M67 63 L57 64" fill="none" stroke-width="2.5"/>
+    </g>
+    <!-- the watch, leaning on him -->
+    <g transform="rotate(-10 46 86) translate(46 86) scale(1.12) translate(-46 -86)">
+      <rect x="41" y="47" width="10" height="9" rx="2" fill="#f6d32d"/>
+      <circle cx="46" cy="42" r="6" fill="none" stroke-width="9"/>
+      <circle cx="46" cy="42" r="6" fill="none" stroke="#f6d32d" stroke-width="3.5"/>
+      <circle cx="46" cy="86" r="32" fill="#f6d32d"/>
+      <circle cx="46" cy="86" r="24.5" fill="#f6f5f4" stroke-width="3.5"/>
+      <path d="M46 65 V70 M46 102 V107 M25 86 H30 M62 86 H67" fill="none" stroke-width="3"/>
+      <path d="M46 86 V66.5" fill="none" stroke="#e01b24" stroke-width="3"/>
+      <path d="M46 86 L42 71" fill="none" stroke="#e01b24" stroke-width="4"/>
+      <circle cx="46" cy="86" r="3" fill="#e01b24" stroke="none"/>
+      <path d="M26 72 A 24 24 0 0 1 36 62" fill="none" stroke="#fff6c8" stroke-width="2.5" opacity="0.9"/>
+    </g>
+    <!-- the other paw over the rim, holding the watch: the arm behind it, the fingers curled over the front -->
+    <g transform="translate(23 58) rotate(-42)">
+      <path d="M-13 -4 C -13 -12, -4 -14, 4 -13 C 12 -12, 15 -6, 13 1 C 11 7, 2 8, -6 7 C -12 6, -13 2, -13 -4 Z" fill="#f6f5f4"/>
+      <path d="M-6 7 V2 M0 8 V2.5 M6 7.5 V2.5" fill="none" stroke-width="2.4"/>
+    </g>
+    <!-- the arm from the shoulder, the paw on the dial, one finger on the hands -->
+    <path d="M92 95 C 82 96, 72 96, 65 97 L 67 109 C 76 110, 85 110, 94 108" fill="#f6f5f4"/>
+    <g transform="translate(3 12)">
+    <path d="M58 86 L 50 77.5" fill="none" stroke-width="11.5"/>
+    <path d="M58 86 L 50 77.5" fill="none" stroke="#f6f5f4" stroke-width="6.5"/>
+    <path d="M52 90 C 51 84, 56 81, 61 82 C 67 83, 70 88, 68 94 C 66 99, 58 100, 54 97 C 52 95.5, 52 93, 52 90 Z" fill="#f6f5f4"/>
+    <path d="M52.5 92 L 57 91 M54.5 96.5 L 59 95" fill="none" stroke-width="2.2"/>
+    </g>
+  </g>
+</svg>
