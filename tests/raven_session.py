@@ -102,6 +102,21 @@ def main():
             check(got.read_text() == "from this computer\n" and wait(lambda s: any(t["state"] == "done" and t["way"] == "out" for t in s.get("transfers", []))),
                   "and arrives there, whole; the panel says done")
 
+            # a folder, whole: it arrives as a folder of its own, named in the panel, and OPEN opens it (not the inbox)
+            album = tmp / "Photos"
+            (album / "2024").mkdir(parents=True)
+            (album / "2024" / "a.txt").write_text("a\n")
+            (album / "b.txt").write_text("b\n")
+            birch.cmd(cmd="send", addr=f"127.0.0.1:{port}", paths=[str(album)])
+            s = wait(lambda s: any(any("Photos/" in f.get("name", "") for f in o.get("files", [])) for o in s.get("offers", [])))
+            offer = next((o for o in s.get("offers", []) if any("Photos/" in f.get("name", "") for f in o.get("files", []))), {})
+            call("raven", "accept", offer.get("id", ""))
+            s = wait(lambda s: any(t.get("folder") and t["state"] == "done" for t in s.get("transfers", [])))
+            t = next((t for t in s.get("transfers", []) if t.get("folder")), {})
+            check((inbox / "Photos" / "2024" / "a.txt").read_text() == "a\n" if (inbox / "Photos" / "2024" / "a.txt").exists() else False,
+                  "a folder sent whole lands as a folder, with its own folders")
+            check(t.get("label", "").startswith("Photos from birch") and t.get("paths") == [str(inbox / "Photos")], f"the panel names the folder, not its files ({t.get('label')})")
+
             call("action", "setting", "config.ravenOn", "false")
             check(wait(lambda s: not s.get("running"), 10).get("running") is False and not listening(port), "switched off again: the port is closed")
     finally:

@@ -96,6 +96,8 @@ Singleton {
     function setDriveId(id) { if (mirror.inApp) return; command({ cmd: "driveid", id: String(id || "") }) }
     function shareDrive(peerId) { if (mirror.forward("shareDrive", [peerId])) return; command({ cmd: "drive", to: peerId, id: RavenDrive.state.id || "" }) }
     function forget(fp) { if (mirror.forward("forget", [fp])) return; command({ cmd: "forget", fp: fp }); peers = peers.map(p => p.fp === fp ? Object.assign({}, p, { known: false }) : p) }
+    // what came in: a folder that arrived whole opens itself (Icons.openFolder: the file manager of the settings)
+    function openReceived(t) { if (t && t.folder && t.paths && t.paths.length === 1) Icons.openFolder(String(t.paths[0])); else openInbox() }
     function openInbox() { Quickshell.execDetached(["sh", "-c", 'mkdir -p "$1" && exec sh "$2" --fm "$3" "$1"', "sh", dir, Quickshell.shellPath("scripts/open-folder.sh"), Config.fileManager]) }
     function sizeText(n) { return n >= 1073741824 ? (n / 1073741824).toFixed(1) + " GB" : n >= 1048576 ? (n / 1048576).toFixed(1) + " MB" : n >= 1024 ? Math.round(n / 1024) + " kB" : n + " B" }
 
@@ -129,8 +131,14 @@ Singleton {
         case "confirm": confirms = confirms.filter(c => c.id !== e.id).concat([e]); note(e.id, { way: "out", label: "to " + e.to }); Panels.setOpen("raven", true); break
         case "progress": note(e.id, { way: e.way, done: e.done || 0, total: e.total || 0 }); break
         case "done":
-            note(e.id, { way: e.way, state: "done", paths: e.paths || [], label: (e.paths || []).map(p => String(p).split("/").pop()).join(", ") + (e.way === "in" ? " from " + e.from : " to " + e.to) })
-            if (e.way === "in") Quickshell.execDetached(["notify-send", "-a", "RAVEN", "-i", Quickshell.shellPath("assets/app-icons/revish-raven.svg"), "Received " + (e.paths || []).length + " file(s) from " + e.from, dir.replace(home, "~")])
+            // a folder sent whole arrives as a folder of its own (e.folders): it is named, not its files counted
+            const folders = (e.folders || []).map(String)
+            const names = folders.length ? folders.map(f => f.split("/").pop()) : (e.paths || []).map(p => String(p).split("/").pop())
+            note(e.id, { way: e.way, state: "done", paths: folders.length ? folders : (e.paths || []), folder: folders.length === 1, label: names.join(", ") + (e.way === "in" ? " from " + e.from : " to " + e.to) })
+            if (e.way === "in") Quickshell.execDetached(["notify-send", "-a", "RAVEN", "-i", Quickshell.shellPath("assets/app-icons/revish-raven.svg"),
+                folders.length ? "Received " + (folders.length === 1 ? "the folder " + names[0] : folders.length + " folders") + " from " + e.from
+                               : "Received " + (e.paths || []).length + " file(s) from " + e.from,
+                (folders.length === 1 ? folders[0] : dir).replace(home, "~")])
             break
         case "drive":                                         // the drive ids were exchanged: know the other computer's
             if (e.drive) RavenDrive.pair(e.drive, e.name || "")

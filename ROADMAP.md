@@ -501,6 +501,10 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     second RAVEN offers, the offer accepted, it hears this computer's drive id and this one knows its own (a real
     Syncthing id). RAVEN's notifications carry its icon (the two ravens, 0b5b139). Not yet: a try between two real
     machines and a real phone; the QR code was made but not pictured.
+    Folders: done 2026-12-10 by the INDEX session (4b3f2c0): sent whole, kept in their folders, never mixed into one
+    that is there. In the shell: a folder that came in is named in the panel and the notification ("Received the
+    folder Photos from birch"), and OPEN beside it opens that folder, a file the inbox (`Raven.openReceived`;
+    `tests/raven_session.py`, a folder with a folder in it).
 28. **SYSADMIN → COMPUTE: AI models and servers, and starting them** (relatively important). COMPUTE already holds
     containers and virtual machines (`services/Admin.qml`, `CatContainers`, `CatVirt`); a third part of it for the
     local models and inference servers: what is installed, start and stop, what each one uses (memory, GPU), which is

@@ -165,9 +165,15 @@ FloatingPanel {
                     required property var modelData
                     Layout.fillWidth: true
                     spacing: 2
-                    Txt { Layout.fillWidth: true; elide: Text.ElideMiddle; font.pixelSize: Theme.fontSmall
-                          color: tr.modelData.state === "failed" ? Theme.critical : Theme.fg
-                          text: (tr.modelData.way === "in" ? "↓ " : "↑ ") + (tr.modelData.label || "…") + (tr.modelData.state === "failed" ? "  ·  " + tr.modelData.text : tr.modelData.state === "done" ? "  ·  done" : "") }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 6
+                        Txt { Layout.fillWidth: true; elide: Text.ElideMiddle; font.pixelSize: Theme.fontSmall
+                              color: tr.modelData.state === "failed" ? Theme.critical : Theme.fg
+                              text: (tr.modelData.way === "in" ? "↓ " : "↑ ") + (tr.modelData.folder ? Theme.g(0xF024B) + " " : "") + (tr.modelData.label || "…")
+                                    + (tr.modelData.state === "failed" ? "  ·  " + tr.modelData.text : tr.modelData.state === "done" ? "  ·  done" : "") }
+                        Btn { visible: tr.modelData.way === "in" && tr.modelData.state === "done"; label: "OPEN"; flat: true; fontSize: 10; onClicked: Raven.openReceived(tr.modelData) }
+                    }
                     Rectangle {
                         visible: tr.modelData.state === "going" && tr.modelData.total > 0
                         Layout.fillWidth: true; height: 3; color: Theme.bgRaised
