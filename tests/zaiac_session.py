@@ -104,7 +104,7 @@ def main():
             state = until(lambda: (lambda s: s if s.get("mounted") else None)(json.loads(ipc("zaiacfs", "state") or "{}")), timeout=30)
             check(bool(state) and state["mount"] == str(mnt), f"the shell mounted it where it was told ({state and state.get('mount')})")
             if not state:
-                print(Path(env["REVISH_WORK"], "qs2.log").read_text(errors="replace")[-1500:])
+                print("the shell did not mount it; its log is kept under .work/shots")
                 return 1
             check("ZAIACFS" in read("README") and str(mnt) in read("README"), "the mount answers, and says where it is")
             check(read("preset").strip() == "STANDARD", f"preset is the session's ({read('preset').strip()})")
