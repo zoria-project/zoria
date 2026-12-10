@@ -8,7 +8,8 @@
 // Mounted at $XDG_RUNTIME_DIR/zaiac (by default) and exposed inside Linux namespaces at /zaiac.
 // When run under the shell (services/ZaiacFs.qml), reads JSON-line state snapshots on stdin:
 //   {"cmd":"state", "preset":"...", "workspace":1, "desktopMd":"...", "windows":[...], "clip":{...},
-//    "media":{...}, "alerts":{...}, "sonar":{...}, "peers":[...], "nox":{...}, "locket":{...}, "strata":{...}}
+//    "media":{...}, "alerts":{...}, "sonar":{...}, "peers":[...], "nox":{...}, "locket":{...}, "strata":{...},
+//    "panels":[{"key","label","glyph","hint","open"}], "pins":[{"id","name"}], "tasks":[{"id","text","day","at","habit"}]}
 //   {"cmd":"quit"}
 // And emits JSON-line events on stdout whenever any control file, Plumber sink, or RAVEN dropbox is written:
 //   {"ev":"ready", "mount":"..."}
@@ -23,6 +24,9 @@
 //   {"ev":"nox", "kind":"ask|attach|ctl", "text":"..."}
 //   {"ev":"locket", "cmd":"..."}
 //   {"ev":"strata_note", "text":"..."}
+//   {"ev":"panel", "key":"notes", "cmd":"open|close|toggle"}
+//   {"ev":"pin", "cmd":"add|remove|move", "id":"firefox", "by":-1}
+//   {"ev":"task", "cmd":"done", "id":"..."}   {"ev":"task", "cmd":"add", "text":"buy milk 14:30"}
 //   {"ev":"raven_send", "peer":"thinkpad", "name":"file.pdf", "path":"/run/.../file.pdf"}
 //   {"ev":"plumb", "kind":"file", "verb":"lock", "target":"/tmp/a", "extra":"", "action":"locket:lock"}
 
@@ -34,6 +38,7 @@
 #include "plumber.hpp"
 
 #include <fcntl.h>
+#include <pthread.h>
 #include <sys/stat.h>
 #include <sys/types.h>
 #include <unistd.h>
@@ -83,6 +88,22 @@ struct PeerInfo {
     bool known = false;
 };
 
+// A panel of the shell, as the launcher lists it.
+struct PanelInfo {
+    std::string key, label, glyph, hint;
+    bool open = false;
+};
+// A pinned application, in the order of the dock.
+struct PinInfo {
+    std::string id, name;
+};
+// Something on today's checklist that is still open: a task, or a habit not yet done today.
+struct TaskInfo {
+    std::string id, text, day, at;
+    bool habit = false;
+    std::string file;   // its file's name under tasks/: what it says, made safe, and its id
+};
+
 struct DesktopState {
     std::string preset = "STANDARD";
     long long workspace = 1;
@@ -103,6 +124,9 @@ struct DesktopState {
     std::string locketKeys;
     std::string strataToday;
     std::string strataNote;
+    std::vector<PanelInfo> panels;
+    std::vector<PinInfo> pins;
+    std::vector<TaskInfo> tasks;
 
     std::string rulesPath;
     std::string rulesText;
@@ -221,6 +245,32 @@ const WindowInfo* findWinLocked(const std::string& id) {
     return nullptr;
 }
 
+// A name that can be a file's: no slash, no leading dot, nothing a shell would trip over.
+bool safeName(const std::string& name) {
+    if (name.empty() || name == "." || name == ".." || name.size() > 200) return false;
+    for (unsigned char c : name)
+        if (c == '/' || c < 0x20 || c == 0x7f) return false;
+    return true;
+}
+
+const PanelInfo* findPanelLocked(const std::string& key) {
+    for (const auto& p : g_d.st.panels)
+        if (p.key == key) return &p;
+    return nullptr;
+}
+
+const PinInfo* findPinLocked(const std::string& id) {
+    for (const auto& p : g_d.st.pins)
+        if (p.id == id) return &p;
+    return nullptr;
+}
+
+const TaskInfo* findTaskLocked(const std::string& file) {
+    for (const auto& t : g_d.st.tasks)
+        if (t.file == file) return &t;
+    return nullptr;
+}
+
 const PeerInfo* findPeerLocked(const std::string& slug) {
     for (const auto& p : g_d.st.peers)
         if (p.slug == slug || p.id == slug || p.name == slug) return &p;
@@ -251,6 +301,9 @@ std::string readmeTextLocked() {
        << "  nox/                     local AI agent (state, ask, attach, ctl)\n"
        << "  locket/                  secrets metadata & file crypto (entries, keys, ctl — never raw secrets)\n"
        << "  strata/                  day journal (today, note [rw])\n"
+       << "  panels/                  the shell's panels (index, <key>/{label,glyph,hint,state,ctl: open|close|toggle})\n"
+       << "  pins/                    pinned applications (index, <id>: rm unpins, touch pins; ctl: add|remove|move ID [-1|1])\n"
+       << "  tasks/                   today's open tasks (index, one file a task: rm ticks it; new: a line adds one)\n"
        << "  ns/                      Linux namespace profiles (index, full|work|nox|minimal|airgap)\n";
     return ss.str();
 }
@@ -328,6 +381,48 @@ void applyStateJsonLocked(const js::Value& v) {
         g_d.st.strataToday = ensureNl(v["strata"]["today"].str());
         g_d.st.strataNote = v["strata"]["note"].str();
     }
+    if (v.has("panels") && v["panels"].isArr()) {
+        g_d.st.panels.clear();
+        for (const auto& pv : v["panels"].a) {
+            if (!pv.isObj()) continue;
+            PanelInfo p;
+            p.key = pv["key"].str();
+            if (!safeName(p.key) || findPanelLocked(p.key)) continue;
+            p.label = pv["label"].str();
+            p.glyph = pv["glyph"].str();
+            p.hint = pv["hint"].str();
+            p.open = pv["open"].truthy();
+            g_d.st.panels.push_back(std::move(p));
+        }
+    }
+    if (v.has("pins") && v["pins"].isArr()) {
+        g_d.st.pins.clear();
+        for (const auto& pv : v["pins"].a) {
+            PinInfo p;
+            p.id = pv.isObj() ? pv["id"].str() : pv.str();
+            if (!safeName(p.id) || p.id == "index" || p.id == "ctl" || findPinLocked(p.id)) continue;
+            p.name = pv.isObj() ? pv["name"].str() : "";
+            g_d.st.pins.push_back(std::move(p));
+        }
+    }
+    if (v.has("tasks") && v["tasks"].isArr()) {
+        g_d.st.tasks.clear();
+        for (const auto& tv : v["tasks"].a) {
+            if (!tv.isObj()) continue;
+            TaskInfo t;
+            t.id = tv["id"].str();
+            t.text = tv["text"].str();
+            if (t.id.empty() || t.text.empty()) continue;
+            t.day = tv["day"].str();
+            t.at = tv["at"].str();
+            t.habit = tv["habit"].truthy();
+            // the name says what the task is, the id keeps it the same file while others come and go
+            std::string said = slugify(t.text).substr(0, 48), id = slugify(t.id);
+            t.file = (said == "peer" ? std::string("task") : said) + "." + id;
+            if (findTaskLocked(t.file)) continue;
+            g_d.st.tasks.push_back(std::move(t));
+        }
+    }
 }
 
 enum class NodeKind { None, Dir, File, Symlink, DropFile };
@@ -372,8 +467,9 @@ NodeInfo resolveNodeLocked(const std::vector<std::string>& p) {
         }
         if (a == "plumb.rules") return mkFile(g_d.st.rulesText, true);
         if (a == "win" || a == "clip" || a == "media" || a == "alerts" || a == "sonar" ||
-            a == "peers" || a == "nox" || a == "locket" || a == "strata" || a == "ns")
+            a == "peers" || a == "nox" || a == "locket" || a == "strata" || a == "ns" || a == "panels")
             return mkDir();
+        if (a == "pins" || a == "tasks") return mkDir(true);        // files come and go there: rm, touch
         return n;
     }
 
@@ -521,6 +617,53 @@ NodeInfo resolveNodeLocked(const std::vector<std::string>& p) {
         return n;
     }
 
+    if (top == "panels") {
+        if (p.size() == 2) {
+            if (p[1] == "index") {
+                std::ostringstream ss;
+                for (const auto& panel : g_d.st.panels)
+                    ss << panel.key << "\t" << (panel.open ? "open" : "closed") << "\t" << panel.label << "\t" << panel.hint << "\n";
+                return mkFile(ss.str(), false);
+            }
+            if (findPanelLocked(p[1])) return mkDir();
+            return n;
+        }
+        if (p.size() == 3) {
+            const PanelInfo* panel = findPanelLocked(p[1]);
+            if (!panel) return n;
+            if (p[2] == "label") return mkFile(ensureNl(panel->label), false);
+            if (p[2] == "glyph") return mkFile(ensureNl(panel->glyph), false);
+            if (p[2] == "hint") return mkFile(ensureNl(panel->hint), false);
+            if (p[2] == "state") return mkFile(panel->open ? "open\n" : "closed\n", false);
+            if (p[2] == "ctl") return mkFile("", true);
+        }
+        return n;
+    }
+
+    if (top == "pins" && p.size() == 2) {
+        if (p[1] == "index") {
+            std::ostringstream ss;
+            int at = 1;
+            for (const auto& pin : g_d.st.pins) ss << at++ << "\t" << pin.id << "\t" << pin.name << "\n";
+            return mkFile(ss.str(), false);
+        }
+        if (p[1] == "ctl") return mkFile("", true);
+        if (const PinInfo* pin = findPinLocked(p[1])) return mkFile(ensureNl(pin->name.empty() ? pin->id : pin->name), false);
+        return n;
+    }
+
+    if (top == "tasks" && p.size() == 2) {
+        if (p[1] == "index") {
+            std::ostringstream ss;
+            for (const auto& t : g_d.st.tasks)
+                ss << t.file << "\t" << (t.habit ? "habit" : "task") << "\t" << (t.day.empty() ? "-" : t.day) << "\t" << (t.at.empty() ? "-" : t.at) << "\t" << t.text << "\n";
+            return mkFile(ss.str(), false);
+        }
+        if (p[1] == "new") return mkFile("", true);
+        if (const TaskInfo* t = findTaskLocked(p[1])) return mkFile(ensureNl(t->text + (t->at.empty() ? "" : " " + t->at)), false);
+        return n;
+    }
+
     if (top == "ns" && p.size() == 2) {
         if (p[1] == "index") return mkFile(namespacesIndexText(), false);
         auto list = builtinNamespaces();
@@ -646,6 +789,43 @@ void handleVirtualWrite(const std::string& path, const std::string& data) {
         g_d.emit(js::Value::object().set("ev", "locket").set("cmd", trimmed));
         return;
     }
+    if (p.size() == 3 && p[0] == "panels" && p[2] == "ctl" && !trimmed.empty()) {
+        std::string verb = pLower(trimmed.substr(0, trimmed.find_first_of(" \t\n")));
+        if (verb != "open" && verb != "close" && verb != "toggle") return;
+        {
+            std::lock_guard<std::mutex> lk(g_d.mu);                 // shown at once; the shell's next state says what came of it
+            for (auto& panel : g_d.st.panels)
+                if (panel.key == p[1]) panel.open = verb == "open" ? true : verb == "close" ? false : !panel.open;
+        }
+        g_d.emit(js::Value::object().set("ev", "panel").set("key", p[1]).set("cmd", verb));
+        return;
+    }
+    if (p.size() == 2 && p[0] == "pins" && p[1] == "ctl" && !trimmed.empty()) {
+        std::istringstream in(trimmed);
+        std::string line;
+        while (std::getline(in, line)) {
+            std::istringstream words(line);
+            std::string verb, id;
+            long long by = 0;
+            words >> verb >> id >> by;
+            verb = pLower(verb);
+            if (!safeName(id) || (verb != "add" && verb != "remove" && verb != "move")) continue;
+            if (verb == "move" && by != -1 && by != 1) continue;
+            js::Value ev = js::Value::object().set("ev", "pin").set("cmd", verb).set("id", id);
+            if (verb == "move") ev.set("by", by);
+            g_d.emit(ev);
+        }
+        return;
+    }
+    if (p.size() == 2 && p[0] == "tasks" && p[1] == "new" && !trimmed.empty()) {
+        std::istringstream in(trimmed);
+        std::string line;
+        while (std::getline(in, line)) {
+            line = pTrim(line);
+            if (!line.empty()) g_d.emit(js::Value::object().set("ev", "task").set("cmd", "add").set("text", line));
+        }
+        return;
+    }
     if (p.size() == 2 && p[0] == "strata" && p[1] == "note") {
         {
             std::lock_guard<std::mutex> lk(g_d.mu);
@@ -710,7 +890,7 @@ int z_readdir(const char* path, void* buf, fuse_fill_dir_t filler, off_t, struct
         for (const char* name : {"README", "ctl", "desktop.md", "preset", "workspace",
                                  "plumb", "plumb.log", "plumb.rules",
                                  "win", "clip", "media", "alerts", "sonar", "peers",
-                                 "nox", "locket", "strata", "ns"})
+                                 "nox", "locket", "strata", "panels", "pins", "tasks", "ns"})
             add(name);
         return 0;
     }
@@ -738,6 +918,15 @@ int z_readdir(const char* path, void* buf, fuse_fill_dir_t filler, off_t, struct
             add("entries"); add("keys"); add("ctl");
         } else if (top == "strata") {
             add("today"); add("note");
+        } else if (top == "panels") {
+            add("index");
+            for (const auto& panel : g_d.st.panels) add(panel.key);
+        } else if (top == "pins") {
+            add("index"); add("ctl");
+            for (const auto& pin : g_d.st.pins) add(pin.id);
+        } else if (top == "tasks") {
+            add("index"); add("new");
+            for (const auto& t : g_d.st.tasks) add(t.file);
         } else if (top == "ns") {
             add("index");
             for (const auto& prof : builtinNamespaces()) add(prof.name);
@@ -747,6 +936,10 @@ int z_readdir(const char* path, void* buf, fuse_fill_dir_t filler, off_t, struct
 
     if (parts.size() == 2 && top == "win") {
         for (const char* f : {"app", "title", "pid", "ws", "geom", "cpu", "state", "ctl"}) add(f);
+        return 0;
+    }
+    if (parts.size() == 2 && top == "panels") {
+        for (const char* f : {"label", "glyph", "hint", "state", "ctl"}) add(f);
         return 0;
     }
     if (parts.size() == 2 && top == "peers") {
@@ -825,6 +1018,17 @@ int z_create(const char* path, mode_t, struct fuse_file_info* fi) {
         h->peerSlug = peer->slug;
         h->dropName = name;
         h->stagedPath = staged;
+        fi->fh = reinterpret_cast<uint64_t>(h);
+        return 0;
+    }
+    // `touch pins/<id>` pins that application
+    if (parts.size() == 2 && parts[0] == "pins" && parts[1] != "index" && parts[1] != "ctl" && !findPinLocked(parts[1])) {
+        if (!safeName(parts[1])) return -EINVAL;
+        g_d.st.pins.push_back({parts[1], ""});                      // there at once; the shell's next state confirms or takes it back
+        g_d.emit(js::Value::object().set("ev", "pin").set("cmd", "add").set("id", parts[1]));
+        auto* h = new OpenHandle();
+        h->path = path;
+        fi->direct_io = 1;
         fi->fh = reinterpret_cast<uint64_t>(h);
         return 0;
     }
@@ -922,7 +1126,27 @@ int z_unlink(const char* path) {
     if (n.kind == NodeKind::DropFile) {
         return ::unlink(n.stagedPath.c_str()) == 0 ? 0 : -errno;
     }
-    return -EACCES;
+    // `rm pins/<id>` unpins; `rm tasks/<file>` ticks the task. Gone from the tree at once, so a listing right after
+    // does not show it; the shell's next state is what holds.
+    if (parts.size() == 2 && parts[0] == "pins" && n.kind == NodeKind::File && findPinLocked(parts[1])) {
+        std::string id = parts[1];
+        auto& pins = g_d.st.pins;
+        for (size_t i = 0; i < pins.size(); i++)
+            if (pins[i].id == id) { pins.erase(pins.begin() + static_cast<long>(i)); break; }
+        g_d.emit(js::Value::object().set("ev", "pin").set("cmd", "remove").set("id", id));
+        return 0;
+    }
+    if (parts.size() == 2 && parts[0] == "tasks" && n.kind == NodeKind::File) {
+        if (const TaskInfo* t = findTaskLocked(parts[1])) {
+            std::string id = t->id;
+            auto& tasks = g_d.st.tasks;
+            for (size_t i = 0; i < tasks.size(); i++)
+                if (tasks[i].file == parts[1]) { tasks.erase(tasks.begin() + static_cast<long>(i)); break; }
+            g_d.emit(js::Value::object().set("ev", "task").set("cmd", "done").set("id", id));
+            return 0;
+        }
+    }
+    return n.kind == NodeKind::None ? -ENOENT : -EACCES;
 }
 
 int z_utimens(const char*, const struct timespec[2], struct fuse_file_info*) {
@@ -941,6 +1165,17 @@ void* z_init(struct fuse_conn_info*, struct fuse_config* cfg) {
 void onSignal(int) {
     g_d.stopping = true;
     if (g_d.fuseHandle) fuse_exit(g_d.fuseHandle);
+}
+
+// The loop that serves the mount waits in a read for the next request, and fuse_exit only leaves it a note: asked to
+// end from the reader's thread (quit, or the shell's end of input), it would stay until somebody next looked at a
+// file. A signal with nothing to do breaks the read, and the loop sees the note.
+pthread_t g_loopThread;
+void onWake(int) {}
+void endLoop() {
+    g_d.stopping = true;
+    if (g_d.fuseHandle) fuse_exit(g_d.fuseHandle);
+    pthread_kill(g_loopThread, SIGUSR1);
 }
 
 int cmdServe(const std::vector<std::string>& args) {
@@ -1031,6 +1266,11 @@ int cmdServe(const std::vector<std::string>& args) {
     }
 
     g_d.fuseHandle = f;
+    g_loopThread = pthread_self();
+    struct sigaction wake {};
+    wake.sa_handler = onWake;                                        // no SA_RESTART: the read is to come back
+    sigemptyset(&wake.sa_mask);
+    sigaction(SIGUSR1, &wake, nullptr);
     std::signal(SIGINT, onSignal);
     std::signal(SIGTERM, onSignal);
 
@@ -1048,15 +1288,11 @@ int cmdServe(const std::vector<std::string>& args) {
                 std::lock_guard<std::mutex> lk(g_d.mu);
                 applyStateJsonLocked(v);
             } else if (cmd == "quit") {
-                g_d.stopping = true;
-                if (g_d.fuseHandle) fuse_exit(g_d.fuseHandle);
+                endLoop();
                 break;
             }
         }
-        if (exitOnEof && !g_d.stopping) {
-            g_d.stopping = true;
-            if (g_d.fuseHandle) fuse_exit(g_d.fuseHandle);
-        }
+        if (exitOnEof && !g_d.stopping) endLoop();
     });
 
     int rc = fuse_loop(f);

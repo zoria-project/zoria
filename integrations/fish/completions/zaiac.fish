@@ -24,6 +24,27 @@ function __zaiac_peers
     end
 end
 
+function __zaiac_panels
+    set -l m (__zaiac_mnt)
+    if test -r "$m/panels/index"
+        awk -F '\t' '{printf "%s\t%s (%s)\n", $1, $3, $2}' "$m/panels/index"
+    end
+end
+
+function __zaiac_pins
+    set -l m (__zaiac_mnt)
+    if test -r "$m/pins/index"
+        awk -F '\t' '{printf "%s\t%s\n", $2, $3}' "$m/pins/index"
+    end
+end
+
+function __zaiac_tasks
+    set -l m (__zaiac_mnt)
+    if test -r "$m/tasks/index"
+        awk -F '\t' '{printf "%s\t%s\n", $1, $5}' "$m/tasks/index"
+    end
+end
+
 function __zaiac_namespaces
     set -l m (__zaiac_mnt)
     if test -r "$m/ns/index"
@@ -42,7 +63,7 @@ function __zaiac_fs_paths
     end
 end
 
-set -l cmds status ls cat preset ws win plumb send nox locket clip media sonar ns mount unmount help
+set -l cmds status ls cat preset ws win panel pins task plumb send nox locket clip media sonar ns mount unmount help
 
 complete -c zaiac -f
 complete -c zaiac -n "not __fish_seen_subcommand_from $cmds" -a status  -d "Show zaiacfs overview"
@@ -51,6 +72,9 @@ complete -c zaiac -n "not __fish_seen_subcommand_from $cmds" -a cat     -d "Read
 complete -c zaiac -n "not __fish_seen_subcommand_from $cmds" -a preset  -d "Get or switch desktop preset"
 complete -c zaiac -n "not __fish_seen_subcommand_from $cmds" -a ws      -d "Get or switch workspace"
 complete -c zaiac -n "not __fish_seen_subcommand_from $cmds" -a win     -d "Inspect or control windows"
+complete -c zaiac -n "not __fish_seen_subcommand_from $cmds" -a panel   -d "List, open or close the shell's panels"
+complete -c zaiac -n "not __fish_seen_subcommand_from $cmds" -a pins    -d "Pinned applications"
+complete -c zaiac -n "not __fish_seen_subcommand_from $cmds" -a task    -d "Today's open tasks"
 complete -c zaiac -n "not __fish_seen_subcommand_from $cmds" -a plumb   -d "Route object via Plan 9 Plumber"
 complete -c zaiac -n "not __fish_seen_subcommand_from $cmds" -a send    -d "Send files to RAVEN peer"
 complete -c zaiac -n "not __fish_seen_subcommand_from $cmds" -a nox     -d "Control NOX local agent"
@@ -65,6 +89,12 @@ complete -c zaiac -n "not __fish_seen_subcommand_from $cmds" -a unmount -d "Unmo
 complete -c zaiac -n "__fish_seen_subcommand_from ls cat" -a "(__zaiac_fs_paths)"
 complete -c zaiac -n "__fish_seen_subcommand_from win" -a "list focus min max close nox"
 complete -c zaiac -n "__fish_seen_subcommand_from win" -a "(__zaiac_windows)"
+complete -c zaiac -n "__fish_seen_subcommand_from panel" -a "list open close toggle"
+complete -c zaiac -n "__fish_seen_subcommand_from panel" -a "(__zaiac_panels)"
+complete -c zaiac -n "__fish_seen_subcommand_from pins" -a "list add remove move"
+complete -c zaiac -n "__fish_seen_subcommand_from pins" -a "(__zaiac_pins)"
+complete -c zaiac -n "__fish_seen_subcommand_from task" -a "list add done"
+complete -c zaiac -n "__fish_seen_subcommand_from task; and __fish_seen_subcommand_from done" -a "(__zaiac_tasks)"
 complete -c zaiac -n "__fish_seen_subcommand_from send" -a "(__zaiac_peers)"
 complete -c zaiac -n "__fish_seen_subcommand_from send" -F
 complete -c zaiac -n "__fish_seen_subcommand_from plumb" -s v -l verb -r -a "default preview open lock unlock sign verify nox send download block clip notify" -d "Plumber verb"

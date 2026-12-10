@@ -23,17 +23,26 @@ def can_mount_fuse():
 
 
 def read_event(proc, timeout=5.0):
+    """The daemon's next line. Read from the pipe itself, with what is left over kept for the next call: two events
+    written at once are two answers, not one and a silence."""
+    left = getattr(proc, "_left", b"")
     deadline = time.monotonic() + timeout
-    while time.monotonic() < deadline:
-        rem = max(0.05, deadline - time.monotonic())
-        r, _, _ = select.select([proc.stdout], [], [], rem)
-        if r:
-            line = proc.stdout.readline()
-            if not line:
-                return None
-            line = line.strip()
-            if line:
+    while True:
+        while b"\n" in left:
+            line, left = left.split(b"\n", 1)
+            if line.strip():
+                proc._left = left
                 return json.loads(line)
+        rem = deadline - time.monotonic()
+        if rem <= 0:
+            break
+        r, _, _ = select.select([proc.stdout], [], [], max(0.05, rem))
+        if r:
+            chunk = os.read(proc.stdout.fileno(), 65536)
+            if not chunk:
+                break
+            left += chunk
+    proc._left = left
     return None
 
 
@@ -124,6 +133,7 @@ class LiveFuseAndNamespacesTests(unittest.TestCase):
         ensure_built()
 
     def setUp(self):
+        self.more = []
         self.td = tempfile.TemporaryDirectory()
         self.base = Path(self.td.name)
         self.mnt = self.base / "mnt"
@@ -172,6 +182,12 @@ class LiveFuseAndNamespacesTests(unittest.TestCase):
             "nox": {"state": "connected=1 busy=0 mode=code to=local"},
             "locket": {"entries": "GitHub\tgithub.com\tre-v0", "keys": "gpg\tDEADBEEF\tre-v0"},
             "strata": {"today": "alacritty\t45m", "note": "Built zaiacfs."},
+            "panels": [{"key": "notes", "label": "SCRIBE", "glyph": "\U000f03eb", "hint": "notes", "open": True},
+                       {"key": "net", "label": "SONAR", "glyph": "\U000f0437", "hint": "network", "open": False}],
+            "pins": [{"id": "firefox", "name": "Firefox"}, {"id": "org.kde.dolphin", "name": "Dolphin"}, {"id": "alacritty", "name": ""}],
+            "tasks": [{"id": "m3x9k2", "text": "Buy milk", "day": "2026-12-10", "at": "14:30", "habit": False},
+                      {"id": "h1", "text": "Water the plants", "day": "", "at": "", "habit": True},
+                      {"id": "x/../y", "text": "../../etc/passwd", "day": "", "at": "", "habit": False}],
         }
         self.proc.stdin.write(json.dumps(state) + "\n")
         self.proc.stdin.flush()
@@ -193,6 +209,16 @@ class LiveFuseAndNamespacesTests(unittest.TestCase):
             except Exception:
                 pass
         subprocess.run(["fusermount3", "-uz", str(self.mnt)], stderr=subprocess.DEVNULL)
+        for proc, mount in self.more:
+            if proc.poll() is None:
+                proc.kill()
+            proc.wait(timeout=3)
+            for f in (proc.stdin, proc.stdout, proc.stderr):
+                try:
+                    f.close()
+                except Exception:
+                    pass
+            subprocess.run(["fusermount3", "-uz", str(mount)], stderr=subprocess.DEVNULL)
         self.td.cleanup()
 
     def test_reads_symlinks_and_readonly_guards(self):
@@ -252,6 +278,95 @@ class LiveFuseAndNamespacesTests(unittest.TestCase):
         ev = read_event(self.proc)
         self.assertEqual(ev["action"], "alerts:notify")
 
+    def state(self, **parts):
+        self.proc.stdin.write(json.dumps(dict(cmd="state", **parts)) + "\n")
+        self.proc.stdin.flush()
+        time.sleep(0.05)
+
+    def test_panels_are_files_and_a_write_opens_one(self):
+        self.assertEqual((self.mnt / "panels/index").read_text(), "notes\topen\tSCRIBE\tnotes\nnet\tclosed\tSONAR\tnetwork\n")
+        self.assertEqual(sorted(os.listdir(self.mnt / "panels")), ["index", "net", "notes"])
+        self.assertEqual(sorted(os.listdir(self.mnt / "panels/net")), ["ctl", "glyph", "hint", "label", "state"])
+        self.assertEqual((self.mnt / "panels/notes/label").read_text(), "SCRIBE\n")
+        self.assertEqual((self.mnt / "panels/notes/glyph").read_text(), "\U000f03eb\n")
+        self.assertEqual((self.mnt / "panels/net/state").read_text(), "closed\n")
+        (self.mnt / "panels/net/ctl").write_text("open\n")
+        self.assertEqual(read_event(self.proc), {"ev": "panel", "key": "net", "cmd": "open"})
+        self.assertEqual((self.mnt / "panels/net/state").read_text(), "open\n")           # said at once
+        (self.mnt / "panels/notes/ctl").write_text("Toggle")
+        self.assertEqual(read_event(self.proc), {"ev": "panel", "key": "notes", "cmd": "toggle"})
+        (self.mnt / "panels/net/ctl").write_text("explode\n")                             # not a thing a panel does: nothing is sent
+        (self.mnt / "ctl").write_text("lock\n")
+        self.assertEqual(read_event(self.proc), {"ev": "ctl", "line": "lock"})
+        with self.assertRaises(PermissionError):
+            (self.mnt / "panels/net/state").write_text("open")
+        with self.assertRaises(FileNotFoundError):
+            (self.mnt / "panels/nothing/ctl").write_text("open")
+        self.state(panels=[{"key": "net", "label": "SONAR", "glyph": "", "hint": "network", "open": False}])   # the shell's word holds
+        self.assertEqual((self.mnt / "panels/index").read_text(), "net\tclosed\tSONAR\tnetwork\n")
+
+    def test_pins_are_files_removed_to_unpin_and_touched_to_pin(self):
+        self.assertEqual((self.mnt / "pins/index").read_text(), "1\tfirefox\tFirefox\n2\torg.kde.dolphin\tDolphin\n3\talacritty\t\n")
+        self.assertEqual(sorted(os.listdir(self.mnt / "pins")), ["alacritty", "ctl", "firefox", "index", "org.kde.dolphin"])
+        self.assertEqual((self.mnt / "pins/firefox").read_text(), "Firefox\n")
+        self.assertEqual((self.mnt / "pins/alacritty").read_text(), "alacritty\n")        # no name known: its id
+        os.remove(self.mnt / "pins/firefox")
+        self.assertEqual(read_event(self.proc), {"ev": "pin", "cmd": "remove", "id": "firefox"})
+        self.assertNotIn("firefox", os.listdir(self.mnt / "pins"))
+        (self.mnt / "pins/org.gimp.GIMP").touch()
+        self.assertEqual(read_event(self.proc), {"ev": "pin", "cmd": "add", "id": "org.gimp.GIMP"})
+        self.assertIn("org.gimp.GIMP", os.listdir(self.mnt / "pins"))
+        (self.mnt / "pins/org.gimp.GIMP").touch()                                         # already pinned: nothing more is asked
+        (self.mnt / "pins/ctl").write_text("move alacritty -1\nmove alacritty 7\nremove org.kde.dolphin\nfly away\n")
+        self.assertEqual(read_event(self.proc), {"ev": "pin", "cmd": "move", "id": "alacritty", "by": -1})
+        self.assertEqual(read_event(self.proc), {"ev": "pin", "cmd": "remove", "id": "org.kde.dolphin"})
+        for never in ("index", "ctl"):
+            with self.assertRaises(PermissionError):
+                os.remove(self.mnt / "pins" / never)
+        with self.assertRaises(FileNotFoundError):
+            os.remove(self.mnt / "pins/not-pinned")
+        self.assertIsNone(read_event(self.proc, timeout=0.3))                             # and nothing else was said
+
+    def test_tasks_are_files_removed_to_tick_and_a_line_adds_one(self):
+        names = sorted(os.listdir(self.mnt / "tasks"))
+        # a task whose words and id would climb out of the folder is a plain file's name like any other
+        self.assertEqual(names, ["buy-milk.m3x9k2", "etcpasswd.x..y", "index", "new", "water-the-plants.h1"])
+        os.remove(self.mnt / "tasks/etcpasswd.x..y")
+        self.assertEqual(read_event(self.proc), {"ev": "task", "cmd": "done", "id": "x/../y"})   # ticked by its real id
+        self.assertEqual((self.mnt / "tasks/buy-milk.m3x9k2").read_text(), "Buy milk 14:30\n")
+        self.assertEqual((self.mnt / "tasks/index").read_text(),
+                         "buy-milk.m3x9k2\ttask\t2026-12-10\t14:30\tBuy milk\nwater-the-plants.h1\thabit\t-\t-\tWater the plants\n")
+        os.remove(self.mnt / "tasks/buy-milk.m3x9k2")
+        self.assertEqual(read_event(self.proc), {"ev": "task", "cmd": "done", "id": "m3x9k2"})
+        self.assertEqual(sorted(os.listdir(self.mnt / "tasks")), ["index", "new", "water-the-plants.h1"])
+        (self.mnt / "tasks/new").write_text("call the bank 9:15\n\n  feed the cat  \n")
+        self.assertEqual(read_event(self.proc), {"ev": "task", "cmd": "add", "text": "call the bank 9:15"})
+        self.assertEqual(read_event(self.proc), {"ev": "task", "cmd": "add", "text": "feed the cat"})
+        with self.assertRaises(PermissionError):
+            os.remove(self.mnt / "tasks/index")
+        with self.assertRaises(PermissionError):
+            (self.mnt / "tasks/water-the-plants.h1").write_text("changed")
+        # the same task keeps its file while others come and go
+        self.state(tasks=[{"id": "zz", "text": "Water the plants", "day": "", "at": "", "habit": False},
+                          {"id": "h1", "text": "Water the plants", "day": "", "at": "", "habit": True}])
+        self.assertEqual(sorted(os.listdir(self.mnt / "tasks")), ["index", "new", "water-the-plants.h1", "water-the-plants.zz"])
+
+    def test_a_window_keeps_its_path_while_others_open_and_close(self):
+        # the ids are the shell's to give (services/ZaiacFs.qml gives each window one for as long as it lives); here:
+        # whatever ids come, a path is that window's and nobody else's, in any order, and `current` follows the focus
+        self.state(windows=[{"id": "7", "app": "mpv", "title": "film", "focused": False},
+                            {"id": "2", "app": "firefox", "title": "Plan 9", "focused": True}])
+        self.assertEqual(sorted(os.listdir(self.mnt / "win")), ["2", "7", "current", "index"])
+        self.assertEqual((self.mnt / "win/2/app").read_text(), "firefox\n")
+        self.assertEqual((self.mnt / "win/7/app").read_text(), "mpv\n")
+        self.assertEqual(os.readlink(self.mnt / "win/current"), "2")
+        with self.assertRaises(FileNotFoundError):
+            (self.mnt / "win/1/app").read_text()                                          # closed: its path is gone, not handed to another
+        (self.mnt / "win/7/ctl").write_text("close\n")
+        self.assertEqual(read_event(self.proc), {"ev": "win", "id": "7", "cmd": "close"})
+        self.state(windows=[])
+        self.assertEqual(sorted(os.listdir(self.mnt / "win")), ["index"])                  # nothing focused: no `current` left dangling
+
     def test_fish_cli_against_live_mount(self):
         if not shutil.which("fish"):
             self.skipTest("fish not installed")
@@ -260,6 +375,101 @@ class LiveFuseAndNamespacesTests(unittest.TestCase):
         self.assertEqual(r.stdout.strip(), "ATTACHE")
         r = subprocess.run([str(FISH_CLI), "win", "list"], env=env, capture_output=True, text=True, check=True)
         self.assertIn("alacritty", r.stdout)
+
+    def serve(self, mount, *more):
+        proc = subprocess.Popen([str(BIN), "serve", "--mount", str(mount), "--drop-dir", str(self.drop), "--rules", str(self.rules), "--exit-on-eof", *more],
+                                stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        self.more.append((proc, mount))                             # ended and unmounted in tearDown, before the folder is removed
+        return proc
+
+    def test_a_daemon_that_died_is_replaced_on_the_same_mount(self):
+        self.assertEqual((self.mnt / "pins/firefox").read_text(), "Firefox\n")
+        self.proc.kill()                                            # as a crash: nothing is unmounted behind it
+        self.proc.wait(timeout=3)
+        with self.assertRaises(OSError):
+            os.listdir(self.mnt)                                    # the mount point is dead
+        again = self.serve(self.mnt)
+        self.assertEqual(read_event(again), {"ev": "ready", "mount": str(self.mnt)})     # it cleared the dead one itself
+        self.assertEqual(os.listdir(self.mnt / "pins"), ["index", "ctl"])                # alive, and empty until the shell says what there is
+        again.stdin.write(json.dumps({"cmd": "state", "windows": [{"id": "7", "app": "mpv", "title": "film", "focused": True}],
+                                      "pins": [{"id": "firefox", "name": "Firefox"}]}) + "\n")
+        again.stdin.flush()
+        time.sleep(0.05)
+        self.assertEqual((self.mnt / "win/7/app").read_text(), "mpv\n")                  # the window is under the number it had
+        (self.mnt / "win/7/ctl").write_text("focus\n")
+        self.assertEqual(read_event(again), {"ev": "win", "id": "7", "cmd": "focus"})
+
+    def test_a_mount_path_of_your_own_with_spaces_and_letters_of_any_kind(self):
+        odd = self.base / "mój pulpit" / "za ż ółć"
+        proc = self.serve(odd, "--state", str(self.base / "state.json")) if (self.base / "state.json").write_text(
+            json.dumps({"preset": "VESPER", "panels": [{"key": "notes", "label": "SCRIBE", "glyph": "", "hint": "notes", "open": False}]})) else None
+        self.assertEqual(read_event(proc), {"ev": "ready", "mount": str(odd)})
+        self.assertEqual((odd / "preset").read_text(), "VESPER\n")                       # the state it was started with
+        (odd / "panels/notes/ctl").write_text("open\n")
+        self.assertEqual(read_event(proc), {"ev": "panel", "key": "notes", "cmd": "open"})
+        rc, out, err = self.cli("panel", mount=odd)
+        self.assertEqual((rc, out), (0, "notes\topen\tSCRIBE\tnotes\n"))
+        self.assertIn(str(odd), (odd / "README").read_text())
+        proc.stdin.close()                                          # its input ends: it goes, and takes its mount with it
+        self.assertEqual(proc.wait(timeout=5), 0)
+        self.assertEqual(os.listdir(odd), [])
+
+    def test_the_daemon_refuses_what_it_does_not_know(self):
+        r = subprocess.run([str(BIN), "serve", "--mount", str(self.base / "x"), "--frobnicate"], capture_output=True, text=True, timeout=10)
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("unknown option '--frobnicate'", r.stderr)
+        self.assertFalse((self.base / "x").exists())                # and made nothing
+        r = subprocess.run([str(BIN), "frobnicate"], capture_output=True, text=True, timeout=10)
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("unknown command", r.stderr)
+        r = subprocess.run([str(BIN), "serve", "--mount", "/proc/nowhere/zaiac"], capture_output=True, text=True, timeout=10, stdin=subprocess.DEVNULL)
+        self.assertNotEqual(r.returncode, 0)                        # a place that cannot be mounted on: said, and ended
+        self.assertIn("zaiacfs:", r.stderr)
+
+    def cli(self, *args, mount=None):
+        env = dict(os.environ, ZAIAC_FS=str(mount or self.mnt))
+        r = subprocess.run([str(FISH_CLI), *args], env=env, capture_output=True, text=True, timeout=20)
+        return r.returncode, r.stdout, r.stderr
+
+    def test_fish_cli_panels_pins_and_tasks_do_what_the_files_do(self):
+        if not shutil.which("fish"):
+            self.skipTest("fish not installed")
+        self.assertEqual(self.cli("panel")[1], "notes\topen\tSCRIBE\tnotes\nnet\tclosed\tSONAR\tnetwork\n")
+        self.assertEqual(self.cli("panel", "open", "net")[0], 0)
+        self.assertEqual(read_event(self.proc), {"ev": "panel", "key": "net", "cmd": "open"})
+        self.assertIn("firefox\tFirefox", self.cli("pins")[1])
+        self.assertEqual(self.cli("pins", "remove", "firefox")[0], 0)
+        self.assertEqual(read_event(self.proc), {"ev": "pin", "cmd": "remove", "id": "firefox"})
+        self.assertEqual(self.cli("pins", "add", "org.gimp.GIMP")[0], 0)
+        self.assertEqual(read_event(self.proc), {"ev": "pin", "cmd": "add", "id": "org.gimp.GIMP"})
+        self.assertEqual(self.cli("pins", "move", "alacritty", "up")[0], 0)
+        self.assertEqual(read_event(self.proc), {"ev": "pin", "cmd": "move", "id": "alacritty", "by": -1})
+        self.assertIn("Buy milk", self.cli("task")[1])
+        self.assertEqual(self.cli("task", "add", "call", "the", "bank", "9:15")[0], 0)
+        self.assertEqual(read_event(self.proc), {"ev": "task", "cmd": "add", "text": "call the bank 9:15"})
+        self.assertEqual(self.cli("task", "done", "buy-milk")[0], 0)                       # by the start of its name
+        self.assertEqual(read_event(self.proc), {"ev": "task", "cmd": "done", "id": "m3x9k2"})
+
+    def test_fish_cli_says_what_is_wrong_and_does_nothing(self):
+        if not shutil.which("fish"):
+            self.skipTest("fish not installed")
+        wrong = [(("panel", "open", "nothing"), 1, "no panel 'nothing'"), (("panel", "explode", "net"), 2, "usage: zaiac panel"),
+                 (("panel", "open"), 2, "usage: zaiac panel"), (("pins", "remove", "not-pinned"), 1, "is not pinned"),
+                 (("pins", "move", "firefox", "sideways"), 2, "usage: zaiac pins move"), (("pins", "add", "../../etc"), 2, "not an application's id"),
+                 (("pins", "remove", "index"), 2, "not an application's id"), (("task", "done", "no-such"), 1, "no open task"),
+                 (("task", "done"), 2, "usage: zaiac task done"), (("task", "add"), 2, "usage: zaiac task add"),
+                 (("win", "focus", "99"), 1, "no window '99'"), (("cat",), 2, "usage: zaiac cat"), (("send", "nobody", "/etc/hostname"), 1, "is not online"),
+                 (("frobnicate",), 2, "unknown subcommand")]
+        for args, code, said in wrong:
+            rc, out, err = self.cli(*args)
+            self.assertEqual((rc, out), (code, ""), args)
+            self.assertIn(said, err, args)
+        self.state(tasks=[{"id": "a1", "text": "Water the plants", "day": "", "at": "", "habit": False},
+                          {"id": "b2", "text": "Water the garden", "day": "", "at": "", "habit": False}])
+        rc, out, err = self.cli("task", "done", "water-the")
+        self.assertEqual(rc, 1)
+        self.assertIn("the start of several", err)
+        self.assertIsNone(read_event(self.proc, timeout=0.4))                             # none of it reached the desktop
 
     def test_linux_namespaces_filter_zaiac_tree(self):
         if not shutil.which("bwrap"):

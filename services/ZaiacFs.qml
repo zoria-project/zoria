@@ -20,6 +20,10 @@ Singleton {
     property string lastError: ""
     property var lastPlumb: null
     property var winMap: ({})     // string id -> native toplevel or window id
+    // A window keeps the number it was given for as long as it lives: a saved path (win/7/ctl) names the same window
+    // while others open and close, and a closed window's number is not handed to the next one.
+    property var winIds: new Map()
+    property int winNext: 1
 
     // Check that bin/zaiacfs exists before starting; a fresh checkout without fuse3 simply stays idle.
     Process {
@@ -60,10 +64,13 @@ Singleton {
         const out = []
         const map = {}
         const list = Windows.windows || []
+        const seen = new Set()
         for (let i = 0; i < list.length; i++) {
             const w = list[i]
-            const idStr = String(i + 1)
             const obj = w.id
+            if (!winIds.has(obj)) winIds.set(obj, String(winNext++))
+            const idStr = winIds.get(obj)
+            seen.add(obj)
             const isObj = obj && typeof obj === "object"
             const title = isObj ? String(obj.title || "") : String(Windows.titles[obj] || "")
             const app = isObj ? String(obj.appId || w.cls || "") : String(w.cls || "")
@@ -73,8 +80,26 @@ Singleton {
             map[idStr] = obj
             out.push({ id: idStr, app: app, title: title, pid: 0, ws: ws, geom: "", cpu: 0, focused: focused, minimized: minimized, floating: false, pinned: false })
         }
+        for (const known of Array.from(winIds.keys())) if (!seen.has(known)) winIds.delete(known)
         winMap = map
         return out
+    }
+
+    // the launcher's panel list, the dock's pins and today's open checklist: the same state the desktop shows
+    function buildPanels() {
+        return (Panels.list || []).map(p => ({ key: String(p.key), label: String(Panels.label(p.key)), glyph: String.fromCodePoint(p.glyph),
+                                               hint: String(p.hint || ""), open: Panels.isOpen(p.key) }))
+    }
+    function buildPins() {
+        return (Pins.current || []).map(k => {
+            const e = DesktopEntries.byId ? DesktopEntries.byId(String(k)) : null
+            return { id: String(k), name: e ? String(e.name || "") : "" }
+        })
+    }
+    function buildTasks() {
+        const day = Journal.today
+        const out = Duties.tasksOn(day).filter(t => !t.done).map(t => ({ id: String(t.id), text: String(t.text), day: String(t.day || ""), at: String(t.at || ""), habit: false }))
+        return out.concat(Duties.habitsOn(day).filter(h => !h.checks[day]).map(h => ({ id: String(h.id), text: String(h.text), day: "", at: String(h.at || ""), habit: true })))
     }
 
     function pushState() {
@@ -111,7 +136,10 @@ Singleton {
             peers: peers,
             nox: { state: noxState },
             locket: { entries: locketEntries, keys: locketKeys },
-            strata: { today: strataToday, note: String(Journal.entry || "") }
+            strata: { today: strataToday, note: String(Journal.entry || "") },
+            panels: buildPanels(),
+            pins: buildPins(),
+            tasks: buildTasks()
         }
         try { proc.write(JSON.stringify(payload) + "\n") } catch (e) {}
     }
@@ -122,6 +150,9 @@ Singleton {
     Connections { target: Media; function onLabelChanged() { root.scheduleSync() } function onPlayingChanged() { root.scheduleSync() } }
     Connections { target: Raven; function onPeersChanged() { root.scheduleSync() } }
     Connections { target: Alerts; function onActiveChanged() { root.scheduleSync() } }
+    Connections { target: Panels; function onOpenChanged() { root.scheduleSync() } function onListChanged() { root.scheduleSync() } }
+    Connections { target: Pins; function onCurrentChanged() { root.scheduleSync() } }
+    Connections { target: Duties; function onTasksChanged() { root.scheduleSync() } function onHabitsChanged() { root.scheduleSync() } }
 
     // ------------------------------------------------------------------ incoming FUSE events (zaiacfs -> shell)
     function handleEvent(line) {
@@ -169,6 +200,36 @@ Singleton {
         case "strata_note":
             Journal.setEntry(String(ev.text || ""))
             break
+        case "panel": {
+            const key = String(ev.key || ""), op = String(ev.cmd || "")
+            if (!(Panels.list || []).some(p => p.key === key)) break
+            if (op === "open") Panels.setOpen(key, true)
+            else if (op === "close") Panels.setOpen(key, false)
+            else if (op === "toggle") Panels.toggle(key)
+            scheduleSync()
+            break
+        }
+        case "pin": {
+            const id = String(ev.id || ""), op = String(ev.cmd || "")
+            if (id === "") break
+            if (op === "add") Pins.set(id, true)
+            else if (op === "remove") Pins.set(id, false)
+            else if (op === "move") Pins.move(id, Number(ev.by) < 0 ? -1 : 1)
+            scheduleSync()
+            break
+        }
+        case "task": {
+            const day = Journal.today
+            if (ev.cmd === "add") Duties.addTask(String(ev.text || ""), day)
+            else if (ev.cmd === "done") {
+                // only what is still open is ticked: removing a file twice does not untick it
+                const id = String(ev.id || "")
+                const open = Duties.tasks.some(t => t.id === id && !t.done) || Duties.habits.some(h => h.id === id && !h.checks[day])
+                if (open) Duties.toggle(id, day)
+            }
+            scheduleSync()
+            break
+        }
         case "raven_send": {
             const target = String(ev.peer || "")
             const path = String(ev.path || "")

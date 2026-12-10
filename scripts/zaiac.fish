@@ -78,6 +78,9 @@ function _zaiac_usage
     echo "  zaiac preset [NAME]                        get or switch active preset"
     echo "  zaiac ws [N]                               get or switch active workspace"
     echo "  zaiac win [list|focus|min|max|close|nox]   inspect or control windows"
+    echo "  zaiac panel [list|open|close|toggle KEY]   the shell's panels"
+    echo "  zaiac pins [list|add|remove ID|move ID up|down]   pinned applications"
+    echo "  zaiac task [list|add TEXT|done NAME]       today's open tasks (NAME: a file under tasks/, or its start)"
     echo "  zaiac plumb [--verb V] [--extra A] [OBJ]   route object/pipeline through Object Plumber"
     echo "  zaiac send <PEER> <FILE...>                send files via RAVEN (/zaiac/peers/<peer>/drop/)"
     echo "  zaiac nox <state|ask|attach|mode|workspace|open|stop|reset> ..."
@@ -161,6 +164,117 @@ switch $cmd
             exit 1
         end
         printf '%s\n' "$op" > "$mnt/win/$id/ctl"
+
+    case panel panels
+        _zaiac_need_mount "$mnt" "$fs_bin" "$repo_root"; or exit 1
+        if test (count $rest) -eq 0; or test "$rest[1]" = list
+            cat "$mnt/panels/index"
+            exit 0
+        end
+        if not contains -- "$rest[1]" open close toggle; or test (count $rest) -lt 2
+            echo "usage: zaiac panel [list|open|close|toggle KEY]" >&2
+            exit 2
+        end
+        if not test -e "$mnt/panels/$rest[2]/ctl"
+            echo "zaiac panel: no panel '$rest[2]' (see: zaiac panel list)" >&2
+            exit 1
+        end
+        printf '%s\n' "$rest[1]" > "$mnt/panels/$rest[2]/ctl"
+
+    case pins pin
+        _zaiac_need_mount "$mnt" "$fs_bin" "$repo_root"; or exit 1
+        if test (count $rest) -eq 0; or test "$rest[1]" = list
+            cat "$mnt/pins/index"
+            exit 0
+        end
+        if test (count $rest) -lt 2
+            echo "usage: zaiac pins [list|add ID|remove ID|move ID up|down]" >&2
+            exit 2
+        end
+        set -l id $rest[2]
+        if string match -q '*/*' -- "$id"; or test "$id" = index -o "$id" = ctl
+            echo "zaiac pins: '$id' is not an application's id" >&2
+            exit 2
+        end
+        switch $rest[1]
+            case add
+                if test -e "$mnt/pins/$id"
+                    exit 0
+                end
+                touch "$mnt/pins/$id"
+            case remove rm
+                if not test -e "$mnt/pins/$id"
+                    echo "zaiac pins: '$id' is not pinned (see: zaiac pins list)" >&2
+                    exit 1
+                end
+                rm -- "$mnt/pins/$id"
+            case move
+                if not test -e "$mnt/pins/$id"
+                    echo "zaiac pins: '$id' is not pinned (see: zaiac pins list)" >&2
+                    exit 1
+                end
+                set -l by 0
+                switch "$rest[3]"
+                    case up left -1
+                        set by -1
+                    case down right 1 +1
+                        set by 1
+                end
+                if test $by -eq 0
+                    echo "usage: zaiac pins move ID up|down" >&2
+                    exit 2
+                end
+                printf 'move %s %s\n' "$id" $by > "$mnt/pins/ctl"
+            case '*'
+                echo "usage: zaiac pins [list|add ID|remove ID|move ID up|down]" >&2
+                exit 2
+        end
+
+    case task tasks
+        _zaiac_need_mount "$mnt" "$fs_bin" "$repo_root"; or exit 1
+        if test (count $rest) -eq 0; or test "$rest[1]" = list
+            cat "$mnt/tasks/index"
+            exit 0
+        end
+        switch $rest[1]
+            case add
+                if test (count $rest) -lt 2
+                    echo "usage: zaiac task add TEXT [HH:MM]" >&2
+                    exit 2
+                end
+                printf '%s\n' (string join ' ' -- $rest[2..-1]) > "$mnt/tasks/new"
+            case done tick
+                if test (count $rest) -lt 2
+                    echo "usage: zaiac task done NAME" >&2
+                    exit 2
+                end
+                # its file's name, or what the name starts with when that names one task only
+                set -l found
+                for f in "$mnt/tasks/"*
+                    set -l name (basename -- $f)
+                    if test "$name" = index -o "$name" = new
+                        continue
+                    end
+                    if test "$name" = "$rest[2]"
+                        set found $name
+                        break
+                    end
+                    if string match -q -- "$rest[2]*" "$name"
+                        set -a found $name
+                    end
+                end
+                if test (count $found) -eq 0
+                    echo "zaiac task: no open task '$rest[2]' (see: zaiac task list)" >&2
+                    exit 1
+                else if test (count $found) -gt 1
+                    echo "zaiac task: '$rest[2]' is the start of several: $found" >&2
+                    exit 1
+                end
+                rm -- "$mnt/tasks/$found[1]"
+            case '*'
+                echo "usage: zaiac task [list|add TEXT|done NAME]" >&2
+                exit 2
+        end
 
     case plumb
         if not test -x "$fs_bin"
