@@ -970,7 +970,11 @@ Singleton {
             const equal = keys.filter(k => values.hasOwnProperty(k) && same(values[k], p.values[k])).length
             return { name: p.name, score: keys.length ? equal / keys.length : 0 }
         }).sort((a, b) => b.score - a.score)
-        if (scores[0].score < 0.75 || scores[0].score - scores[1].score < 0.2) return
+        // the best match by a clear head: three quarters of its knobs, and more of them than any other preset has. A
+        // family's sub-presets differ from their head in a handful of colours only, so "far more than any other" (a
+        // fifth of the knobs) never held between them; one whole knob more is what tells them apart.
+        const knob = 1 / Math.max(1, Object.keys(known).length)
+        if (scores[0].score < 0.75 || scores[0].score - scores[1].score < knob) return
         const item = schema.find(i => i.target === "config" && i.key === "presetName")
         if (item) set(item, scores[0].name)
     }
