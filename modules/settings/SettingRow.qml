@@ -3,6 +3,8 @@
 // value back. Switches flip from anywhere on the row; long lists of choices and the font and icon pickers open below it.
 import QtQuick
 import QtQuick.Layouts
+import Quickshell
+import Quickshell.Io
 import qs.config
 import qs.services
 import qs.components
@@ -52,7 +54,7 @@ Rectangle {
     enabled: reason === ""
     implicitHeight: line.height + (modGrid.visible ? modGrid.implicitHeight + 12 : 0)
         + (optsFlow.visible ? optsFlow.implicitHeight + 12 : 0) + (pickerBox.visible ? pickerBox.implicitHeight + 12 : 0)
-        + (swatches.visible ? swatches.implicitHeight + 12 : 0)
+        + (swatches.visible ? swatches.implicitHeight + 12 : 0) + (choiceRow.visible ? choiceRow.implicitHeight + 12 : 0)
     color: "transparent"
 
     Rectangle {
@@ -227,6 +229,46 @@ Rectangle {
                         function onValueChanged() { if (!field.activeFocus) field.text = String(row.value) }
                     }
                 }
+            }
+            // a folder is picked in the desktop's dialog, not typed (ROADMAP 84)
+            Btn {
+                visible: !!row.item.folder
+                label: folderPick.running ? "…" : "Choose…"
+                enabled: !folderPick.running
+                onClicked: { folderPick.command = ["sh", Quickshell.shellPath("scripts/pick-folder.sh"), String(row.value), row.item.label]; folderPick.running = true }
+                Process {
+                    id: folderPick
+                    stdout: StdioCollector {
+                        onStreamFinished: {
+                            const home = Quickshell.env("HOME") || ""
+                            let f = text.trim()
+                            if (f === "") return
+                            if (home !== "" && (f === home || f.indexOf(home + "/") === 0)) f = "~" + f.slice(home.length)
+                            Settings.set(row.item, f)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // the usual answers to a typed setting, one click each; a time format shows what it gives now
+    Flow {
+        id: choiceRow
+        visible: !!row.item.choices && row.item.choices.length > 0
+        anchors.top: line.bottom
+        x: 14
+        width: parent.width - 28
+        spacing: 4
+        Repeater {
+            model: row.item.choices || []
+            Btn {
+                required property var modelData
+                label: modelData === "" ? "none" : row.item.example === "time" ? Qt.formatDateTime(new Date(), modelData) : modelData
+                fontSize: Theme.fontSmall - 1
+                flat: true
+                active: String(row.value) === modelData
+                onClicked: Settings.set(row.item, modelData)
             }
         }
     }

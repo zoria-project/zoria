@@ -122,7 +122,7 @@ Singleton {
         { group: "PLUGINS", target: "config", key: "enabledPlugins", type: "list", label: "enabled plugins", editorOnly: true },
         { group: "RAVEN", target: "config", key: "ravenOn", type: "bool", label: "listen on this network (off: no port is open and no one sees this computer)", noPreset: true },
         { group: "RAVEN", target: "config", key: "ravenName", type: "string", label: "this computer's name to the others (empty: its host name)", noPreset: true },
-        { group: "RAVEN", target: "config", key: "ravenDir", type: "string", label: "where received files go", noPreset: true },
+        { group: "RAVEN", target: "config", key: "ravenDir", type: "string", folder: true, label: "where received files go", noPreset: true },
         { group: "PANELS", target: "config", key: "panelsOff", type: "list", label: "panels switched off", editorOnly: true, noPreset: true },
         { group: "PANELS", target: "config", key: "panelsOrder", type: "list", label: "order of the panels", editorOnly: true, noPreset: true },
         { group: "PANELS", target: "config", key: "panelsTray", type: "list", label: "panels kept running when closed", editorOnly: true, noPreset: true },
@@ -162,8 +162,8 @@ Singleton {
         { group: "BAR", target: "config", key: "barPosition", type: "enum", label: "panel edge", options: ["top", "bottom"] },
         { group: "BAR", target: "config", key: "barHeight", type: "int", min: 24, max: 80, label: "bar height" },
         { group: "BAR", target: "config", key: "barMargin", type: "int", min: 0, max: 32, label: "bar margin" },
-        { group: "BAR", target: "config", key: "clockFormat", type: "string", label: "clock format (HH:mm)" },
-        { group: "BAR", target: "config", key: "clockDateFormat", type: "string", label: "date under the clock (ddd dd MMM)" },
+        { group: "BAR", target: "config", key: "clockFormat", type: "string", label: "clock format (HH:mm)", choices: ["HH:mm", "HH:mm:ss", "h:mm AP"], example: "time" },
+        { group: "BAR", target: "config", key: "clockDateFormat", type: "string", label: "date under the clock (ddd dd MMM)", choices: ["", "ddd dd MMM", "dddd d MMMM", "dd.MM.yyyy", "yyyy-MM-dd"], example: "time" },
         { group: "BAR", target: "config", key: "panelIconSize", type: "int", min: 18, max: 42, label: "integrated task icon size" },
         { group: "BAR", target: "config", key: "panelTaskLabels", type: "bool", label: "integrated task labels" },
         { group: "BAR", target: "config", key: "barLabelStyle", type: "enum", label: "system module labels",
@@ -231,7 +231,7 @@ Singleton {
         { group: "WORKSPACES", target: "config", key: "workspaceNames", type: "string", label: "workspace names, separated by commas" },
 
         // ------------------------------------------------------------------ wallpaper
-        { group: "WALLPAPER", target: "config", key: "wallpaperDir", type: "string", label: "wallpaper folder (~/…)" },
+        { group: "WALLPAPER", target: "config", key: "wallpaperDir", type: "string", folder: true, label: "wallpaper folder (~/…)" },
         { group: "WALLPAPER", target: "config", key: "wallpaperTheme", type: "bool", label: "new wallpaper → new palette" },
         { group: "WALLPAPER", target: "config", key: "wallpaperThemeOpposite", type: "bool", label: "colours from the wallpaper: the other side (light on a dark picture, dark on a light one)", noPreset: true },
         { group: "WALLPAPER", target: "config", key: "presetWallpaper", type: "string", label: "the preset's desktop picture (assets/wallpapers)", editorOnly: true },
@@ -260,14 +260,14 @@ Singleton {
 
         // ------------------------------------------------------------------ NOX, the local agent (services/Nox.qml)
         { group: "NOX", target: "config", key: "noxServer", type: "string", label: "llama-server address", noPreset: true },
-        { group: "NOX", target: "config", key: "noxWorkspace", type: "string", label: "folder it works in (empty: the folder of what you send)", noPreset: true },
+        { group: "NOX", target: "config", key: "noxWorkspace", type: "string", folder: true, label: "folder it works in (empty: the folder of what you send)", noPreset: true },
         { group: "NOX", target: "config", key: "noxModel", type: "string", label: "model (empty: what the server serves)", noPreset: true },
         { group: "NOX", target: "config", key: "noxMode", type: "enum", label: "what it is for", options: ["general", "desktop", "code"], noPreset: true },
         { group: "NOX", target: "config", key: "noxWrite", type: "enum", label: "changing files", options: ["ask", "allow", "never"], noPreset: true },
         { group: "NOX", target: "config", key: "noxExec", type: "enum", label: "running commands (always in its sandbox)", options: ["ask", "allow", "never"], noPreset: true },
         { group: "NOX", target: "config", key: "noxOutside", type: "enum", label: "files outside its folder", options: ["ask", "allow", "never"], noPreset: true },
         { group: "NOX", target: "config", key: "noxModelDirs", type: "string", label: "more folders with models (a:b)", noPreset: true },
-        { group: "NOX", target: "config", key: "noxDownloadDir", type: "string", label: "where downloaded models go", noPreset: true },
+        { group: "NOX", target: "config", key: "noxDownloadDir", type: "string", folder: true, label: "where downloaded models go", noPreset: true },
         { group: "NOX", target: "config", key: "noxServerArgs", type: "string", label: "llama-server options when NOX starts a model", noPreset: true },
         { group: "NOX", target: "config", key: "noxAutoStart", type: "bool", label: "start the last model when no server answers", noPreset: true },
         { group: "NOX", target: "config", key: "noxInLauncher", type: "bool", label: "in the launcher: ? asks NOX", noPreset: true },
@@ -282,7 +282,7 @@ Singleton {
         { group: "STRATA", target: "config", key: "journalApps", type: "bool", label: "which application was in front (its name, never a title)", noPreset: true },
         { group: "STRATA", target: "config", key: "journalMusic", type: "bool", label: "what played", noPreset: true },
         { group: "STRATA", target: "config", key: "journalReminders", type: "bool", label: "remind me of tasks and habits that have a time", noPreset: true },
-        { group: "STRATA", target: "config", key: "journalDir", type: "string", label: "folder of your entries (~/…)", noPreset: true },
+        { group: "STRATA", target: "config", key: "journalDir", type: "string", folder: true, label: "folder of your entries (~/…)", noPreset: true },
         // ------------------------------------------------------------------ LOCKET, the passwords and the keys (services/Locket.qml)
         { group: "LOCKET", target: "config", key: "locketClearSecs", type: "int", min: 5, max: 120, label: "a copied password is gone after (s)", noPreset: true },
         { group: "LOCKET", target: "config", key: "locketLength", type: "int", min: 12, max: 64, label: "generated passwords: length", noPreset: true },
@@ -442,8 +442,8 @@ Singleton {
         { group: "LOCK", target: "config", key: "lockShowLayout", type: "bool", label: "show the keyboard layout", kdeOnly: true },
 
         // ------------------------------------------------------------------ capture
-        { group: "CAPTURE", target: "config", key: "screenshotDir", type: "string", label: "screenshots (~/…)" },
-        { group: "CAPTURE", target: "config", key: "recordDir", type: "string", label: "recordings (~/…)" },
+        { group: "CAPTURE", target: "config", key: "screenshotDir", type: "string", folder: true, label: "screenshots (~/…)" },
+        { group: "CAPTURE", target: "config", key: "recordDir", type: "string", folder: true, label: "recordings (~/…)" },
         { group: "CAPTURE", target: "config", key: "recordFps", type: "int", min: 15, max: 144, label: "recording fps" },
         { group: "CAPTURE", target: "config", key: "recordAudio", type: "bool", label: "record the output audio too" },
         { group: "CAPTURE", target: "config", key: "gifWidth", type: "int", min: 160, max: 1600, step: 20, label: "gif width" },
@@ -452,7 +452,7 @@ Singleton {
         // ------------------------------------------------------------------ KDE input (user level)
         { group: "INPUT", target: "kde", key: "cursorTheme", type: "enum", label: "cursor theme", options: root.cursorThemes },
         { group: "LOOK", target: "kde", key: "iconTheme", type: "icon", label: "Icon theme" },
-        { group: "LOOK", target: "config", key: "avatar", type: "string", label: "your picture (a path; empty = ~/.face or the account's)", noPreset: true },
+        { group: "LOOK", target: "config", key: "avatar", type: "string", label: "your picture (a path; empty = ~/.face or the account's)", noPreset: true, editorOnly: true },      // chosen by a click on the picture, and framed there
         { group: "LOOK", target: "config", key: "shellIconTheme", type: "shellicon", label: "Shell icon theme (not KDE)", noPreset: true,
           introducedBy: "SKY GLASS" },
         { group: "INPUT", target: "kde", key: "cursorSize", type: "enum", label: "cursor size", options: ["16", "24", "32", "48", "64"] },
@@ -477,11 +477,11 @@ Singleton {
           options: ["none", "grp:alt_shift_toggle", "grp:ctrl_shift_toggle", "grp:win_space_toggle", "grp:caps_toggle", "grp:alt_caps_toggle"] },
 
         // ------------------------------------------------------------------ paths & apps
-        { group: "PATHS", target: "config", key: "terminal", type: "string", label: "terminal" },
+        { group: "PATHS", target: "config", key: "terminal", type: "string", label: "terminal", choices: ["alacritty", "foot", "kitty", "konsole"] },
         { group: "PATHS", target: "config", key: "fileManager", type: "enum", label: "file manager (what Documents, Pictures, FOLDER and the like open in)",
           options: ["revish-files", "system", "nemo", "dolphin", "thunar", "pcmanfm-qt", "nautilus"], noPreset: true },      // picked, not typed (ROADMAP 72, 84)
-        { group: "PATHS", target: "config", key: "notesDir", type: "string", label: "notes (~/…)" },
-        { group: "PATHS", target: "config", key: "downloadDir", type: "string", label: "downloads (~/…)" },
+        { group: "PATHS", target: "config", key: "notesDir", type: "string", folder: true, label: "notes (~/…)" },
+        { group: "PATHS", target: "config", key: "downloadDir", type: "string", folder: true, label: "downloads (~/…)" },
 
     ]
 
