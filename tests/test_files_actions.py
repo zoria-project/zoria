@@ -10,7 +10,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-FILES = ROOT / "bin/revish-files"
+FILES = Path(os.environ.get("REVISH_FILES_BIN") or ROOT / "bin/revish-files")      # another build of it (one with sanitizers), when asked
 
 STUB = """#!/bin/sh
 # a stand-in: one line a call, each argument in brackets

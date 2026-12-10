@@ -378,6 +378,8 @@ public:
         }
     }
 
+    ~FileManagerWindow() override { if (m_search) m_search->stop = true; }
+
     QJsonObject dumpState() const {
         QJsonArray arr;
         QJsonArray groups;
@@ -1970,6 +1972,7 @@ private:
         m_tree->setColumnHidden(3, m_split);                        // two panes: the names need the room the kind took
     }
     void sizeViews() {
+        m_thumbs.setEdge(thumbEdge());
         double z = 1.0 + m_zoom * 0.2;
         int list = int(px(22) * z), icons = int(px(64) * z), compact = int(px(20) * z);
         m_tree->setIconSize(QSize(list, list));
@@ -1986,6 +1989,7 @@ private:
     void zoom(int by) {
         m_zoom = by == 0 ? 0 : std::clamp(m_zoom + by, -2, 6);
         forEachPane([this] { sizeViews(); });
+        refreshAll();                                               // thumbnails again, at the size they are shown at now
         savePrefs();
     }
 
@@ -2326,12 +2330,27 @@ private:
         m_panes[m_active].thumbRows.insert(path, {tit, git});
         m_thumbs.want(path);
     }
+    // the biggest a thumbnail is drawn in any view at the present zoom, in the screen's own pixels
+    int thumbEdge() const {
+        double z = 1.0 + m_zoom * 0.2;
+        return std::clamp(int(px(64) * z * devicePixelRatioF()), 32, thumbs::Edge);
+    }
+    // the thumbnails still asked for are those of the folders on screen; a folder left behind is not worked through
+    void wantOnlyShown() {
+        QSet<QString> shown;
+        for (const Pane& pane : m_panes)
+            for (auto it = pane.thumbRows.begin(); it != pane.thumbRows.end(); ++it) shown.insert(it.key());
+        m_thumbs.keep(shown);
+    }
     void collectThumbs() {
         for (const thumbs::Ready& r : m_thumbs.collect()) {
-            int edge = std::max(r.image.width(), r.image.height());   // on a square of its own, so every cell lines up
+            // Held at the size it is shown at, not at the cache's 256: a folder of thousands of pictures would otherwise
+            // take a quarter of a megabyte each. On a square of its own, so every cell lines up.
+            int edge = thumbEdge();
+            QImage shown = r.image.width() > edge || r.image.height() > edge ? r.image.scaled(edge, edge, Qt::KeepAspectRatio, Qt::SmoothTransformation) : r.image;
             QPixmap square(edge, edge);
             square.fill(Qt::transparent);
-            { QPainter g(&square); g.drawImage((edge - r.image.width()) / 2, (edge - r.image.height()) / 2, r.image); }
+            { QPainter g(&square); g.drawImage((edge - shown.width()) / 2, (edge - shown.height()) / 2, shown); }
             QIcon icon(square);
             for (Pane& pane : m_panes) {                            // both panes may show the same file
                 auto it = pane.thumbRows.find(r.path);
@@ -2508,7 +2527,22 @@ private:
             auto* timer = new QTimer(&dlg);
             auto result = std::make_shared<QJsonObject>();
             auto done = std::make_shared<std::atomic<bool>>(false);
-            QThread* worker = QThread::create([this, path, result, done] { *result = propertiesOf(path, true); *done = true; });
+            // counted aside by a function that needs nothing of the window: Properties may be closed, and the window
+            // with it, while a big folder is still being walked
+            QThread* worker = QThread::create([path, result, done] {
+                qint64 sum = 0;
+                int files = 0, folders = 0;
+                QStringList todo{path};
+                while (!todo.isEmpty()) {
+                    const auto entries = QDir(todo.takeLast()).entryInfoList(QDir::AllEntries | QDir::NoDotAndDotDot | QDir::Hidden | QDir::System);
+                    for (const QFileInfo& e : entries) {
+                        if (e.isDir() && !e.isSymLink()) { folders++; todo.append(e.absoluteFilePath()); }
+                        else { files++; if (!e.isSymLink()) sum += e.size(); }
+                    }
+                }
+                *result = QJsonObject{{"size", double(sum)}, {"files", files}, {"folders", folders}};
+                *done = true;
+            });
             connect(worker, &QThread::finished, worker, &QObject::deleteLater);
             worker->start();
             connect(timer, &QTimer::timeout, &dlg, [=] {
@@ -2872,6 +2906,7 @@ private:
         m_counts = QString("%1 %2, %3 %4").arg(dirsCount).arg(dirsCount == 1 ? "folder" : "folders").arg(filesCount).arg(filesCount == 1 ? "file" : "files");
         updateStatus();
         noteEmpty();
+        wantOnlyShown();
     }
 
     // one of RAVEN's computers: nothing to list there, so the view is what RAVEN is sending and receiving, its own queue

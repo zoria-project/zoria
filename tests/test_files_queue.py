@@ -11,7 +11,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-FILES = ROOT / "bin/revish-files"
+FILES = Path(os.environ.get("REVISH_FILES_BIN") or ROOT / "bin/revish-files")      # another build of it (one with sanitizers), when asked
 
 
 def setUpModule():
