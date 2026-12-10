@@ -105,6 +105,8 @@ Gestures gestures(const js::Value& user) {
     return g;
 }
 
+bool wrapsAround(const js::Value& user) { return user["workspaceWrap"].str() != "off"; }
+
 bool metaOpensLauncher(const js::Value& user) { return user["metaKey"].str() != "none" && user["metaKey"].str() != "plasma"; }
 
 std::string decimal(double v) {

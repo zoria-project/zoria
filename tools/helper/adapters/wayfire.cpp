@@ -281,21 +281,33 @@ Result render(const js::Value& t, const js::Value& shortcuts, const std::string&
     L.insert(L.end(), {"[wm-actions]", "toggle_fullscreen = <super> KEY_F"});
     if (focus) {
         L.push_back("[focus-change]");
-        for (auto d : {"left", "right", "up", "down"}) L.push_back(std::string(d) + " = <super> KEY_" + upper(d));
+        for (auto d : {"left", "right", "up", "down"}) {
+            std::vector<std::string> acts;
+            for (auto& [k, act] : table) if (act[0].str() == "wm" && act[1].str() == "focus" && act.size() > 2 && act[2].str() == d) acts.push_back(activator(k));
+            if (acts.empty()) acts.push_back(std::string("<super> KEY_") + upper(d));
+            L.push_back(std::string(d) + " = " + joinStr(acts, " | "));
+        }
     } else if (!(tiled && opt.tiledPlugin)) log.push_back("Meta+Arrows focus needs the focus-change plugin or tiling; not bound");
     L.push_back("[vswitch]");
-    if (t["grid"].isArr() && t["grid"].a.size() == 2 && t["grid"][0].num() == 1 && t["grid"][1].num() == 4)
-        L.insert(L.end(), {"binding_up = <super> KEY_PAGEUP", "binding_down = <super> KEY_PAGEDOWN"});
+    std::map<std::string, std::vector<std::string>> vsw;
+    if (t["grid"].isArr() && t["grid"].a.size() == 2 && t["grid"][0].num() == 1 && t["grid"][1].num() == 4) {
+        vsw["binding_up"].push_back("<super> KEY_PAGEUP");
+        vsw["binding_down"].push_back("<super> KEY_PAGEDOWN");
+    }
     if ((t.has("places") ? t["places"].num() : 4) >= 9) L.push_back("duration = 0ms");
     // the neighbouring workspace, and the window taken along (vswitch's own bindings; the keys are the table's)
     for (auto& [k, act] : table) {
         if (act[0].str() != "wm" || act.size() < 3 || !act[2].isStr()) continue;
         std::string what = act[1].str(), to = act[2].str();
-        if (to != "prev" && to != "next") continue;
-        std::string side = to == "prev" ? "left" : "right";
-        if (what == "workspace") L.push_back("binding_" + side + " = " + activator(k));
-        else if (what == "sendto") L.push_back("with_win_" + side + " = " + activator(k));
+        static const std::set<std::string> SIDES = {"left", "right", "up", "down", "prev", "next"};
+        if (!SIDES.count(to)) continue;
+        std::string side = to == "prev" ? "left" : to == "next" ? "right" : to;
+        if (what == "workspace") vsw[std::string("binding_") + side].push_back(activator(k));
+        else if (what == "sendto") vsw[std::string("with_win_") + side].push_back(activator(k));
     }
+    for (auto& [name, acts] : vsw) L.push_back(name + " = " + joinStr(acts, " | "));
+    // at the edge of the grid: on to the far side of the same row or column, or stay
+    L.push_back(std::string("wraparound = ") + (keys::wrapsAround(orObj(t["input.user"])) ? "true" : "false"));
     for (long long n = 1; n <= std::min(9LL, gw * gh); n++) {
         L.push_back("binding_" + std::to_string(n) + " = <super> KEY_" + std::to_string(n));
         L.push_back("send_win_" + std::to_string(n) + " = <super> <shift> KEY_" + std::to_string(n));

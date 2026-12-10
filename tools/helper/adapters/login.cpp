@@ -248,10 +248,10 @@ std::string label(const keys::Action& a) {
         return word + (endsWith(what, "+") ? " up" : endsWith(what, "-") ? " down" : "");
     }
     std::string to = a.size() > 2 ? py::str(a[2]) : "";
-    if (kind == "wm" && (to == "prev" || to == "next")) {
-        std::string which = to == "prev" ? "previous" : "next";
-        if (what == "workspace") return "go to the " + which + " workspace";
-        if (what == "sendto") return "send the window to the " + which + " workspace";
+    static const std::map<std::string, std::string> SIDE = {{"prev", "on the left"}, {"next", "on the right"}, {"left", "on the left"}, {"right", "on the right"}, {"up", "above"}, {"down", "below"}};
+    if (kind == "wm" && SIDE.count(to)) {
+        if (what == "workspace") return "go to the workspace " + SIDE.at(to);
+        if (what == "sendto") return "take the window to the workspace " + SIDE.at(to);
     }
     const std::string* f = find(WM, what);
     std::string text = f ? *f : what;

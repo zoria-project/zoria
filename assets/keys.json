@@ -115,11 +115,43 @@
    ]
   ],
   [
+   "Meta+Alt+Left",
+   [
+    "wm",
+    "focus",
+    "left"
+   ]
+  ],
+  [
+   "Meta+Alt+Right",
+   [
+    "wm",
+    "focus",
+    "right"
+   ]
+  ],
+  [
+   "Meta+Alt+Up",
+   [
+    "wm",
+    "focus",
+    "up"
+   ]
+  ],
+  [
+   "Meta+Alt+Down",
+   [
+    "wm",
+    "focus",
+    "down"
+   ]
+  ],
+  [
    "Meta+Ctrl+Left",
    [
     "wm",
     "workspace",
-    "prev"
+    "left"
    ]
   ],
   [
@@ -127,7 +159,23 @@
    [
     "wm",
     "workspace",
-    "next"
+    "right"
+   ]
+  ],
+  [
+   "Meta+Ctrl+Up",
+   [
+    "wm",
+    "workspace",
+    "up"
+   ]
+  ],
+  [
+   "Meta+Ctrl+Down",
+   [
+    "wm",
+    "workspace",
+    "down"
    ]
   ],
   [
@@ -135,7 +183,7 @@
    [
     "wm",
     "sendto",
-    "prev"
+    "left"
    ]
   ],
   [
@@ -143,7 +191,23 @@
    [
     "wm",
     "sendto",
-    "next"
+    "right"
+   ]
+  ],
+  [
+   "Meta+Ctrl+Shift+Up",
+   [
+    "wm",
+    "sendto",
+    "up"
+   ]
+  ],
+  [
+   "Meta+Ctrl+Shift+Down",
+   [
+    "wm",
+    "sendto",
+    "down"
    ]
   ],
   [

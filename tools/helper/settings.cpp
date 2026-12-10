@@ -35,6 +35,7 @@ static const std::vector<Field>& fields() {
         {"pointerSpeed", 0, "int", {}, -100, 100}, {"mouseAccel", "flat", "enum", {"flat", "adaptive"}, 0, 0},
         {"scrollSpeed", 100, "int", {}, 25, 400}, {"naturalScroll", "off", "enum", {"off", "on"}, 0, 0},
         // touchpad gestures (ROADMAP 30): a swipe sideways changes desktop, up the overview, down the bare desktop, a pinch the grid
+        {"workspaceWrap", "on", "enum", {"on", "off"}, 0, 0},
         {"gestures", "on", "enum", {"on", "off"}, 0, 0}, {"gestureFingers", 3, "int", {}, 3, 4}};
     return f;
 }

@@ -461,6 +461,8 @@ Singleton {
         { group: "INPUT", target: "kde", key: "naturalScroll", type: "enum", label: "natural (inverted) scrolling", options: ["off", "on"], nativeOnly: true },
         { group: "INPUT", target: "kde", key: "gestures", type: "enum", label: "touchpad gestures: sideways the desktops, up the overview, down the desktop, pinch the grid",
           options: ["on", "off"], nativeOnly: true, requires: [], unavailableOn: "labwc" },
+        { group: "INPUT", target: "kde", key: "workspaceWrap", type: "enum", label: "workspaces wrap around: past the last one comes the first (Meta+Ctrl+Arrows)",
+          options: ["on", "off"], nativeOnly: true },
         { group: "INPUT", target: "kde", key: "gestureFingers", type: "enum", label: "fingers for a gesture", options: ["3", "4"], nativeOnly: true, unavailableOn: "labwc" },
         { group: "INPUT", target: "kde", key: "layouts", type: "string", label: "keyboard layouts (pl,us)" },
         { group: "INPUT", target: "kde", key: "variants", type: "string", label: "layout variants (,dvorak)" },

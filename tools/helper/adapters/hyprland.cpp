@@ -1,6 +1,7 @@
 // hyprland.cpp — Hyprland adapter: tokens -> the generated hyprlang file (hypr/revish.conf, 0.56 and older) or Lua
 // (hypr/revish.lua and the session's own revish-session.lua, 0.57 reads only Lua). The user's own files are only ever
 // given one marked block that loads ReviSH's (and a key they bind themselves stays theirs).
+#include "wayfire.hpp"
 #include "hyprland.hpp"
 
 #include <sys/stat.h>
@@ -111,6 +112,17 @@ static std::pair<std::vector<std::string>, std::string> parseKey(const std::stri
     return {parts, k};
 }
 
+// the workspaces as a grid, the way the shell shows them: 1..columns in the first row, and so on
+static long long g_cols = 2, g_rows = 2;
+static bool g_wrap = true;
+static void readGrid(const js::Value& t) {
+    if (t["grid"].isArr() && t["grid"].a.size() == 2) { g_cols = t["grid"][0].integer(); g_rows = t["grid"][1].integer(); }
+    else std::tie(g_cols, g_rows) = wayfire::workspaceGrid(t.has("places") ? (long long)t["places"].num() : 4);
+    g_cols = std::max(1LL, g_cols), g_rows = std::max(1LL, g_rows);
+    g_wrap = keys::wrapsAround(t["input.user"].isObj() ? t["input.user"] : js::Value::object());
+}
+static const std::map<std::string, std::pair<int, int>> STEP = {{"left", {-1, 0}}, {"right", {1, 0}}, {"up", {0, -1}}, {"down", {0, 1}}, {"prev", {-1, 0}}, {"next", {1, 0}}};
+
 std::string bindLine(const std::string& key, const keys::Action& action, const std::string& root) {
     auto [mods, k0] = parseKey(key);
     std::vector<std::string> m;
@@ -143,9 +155,13 @@ std::string bindLine(const std::string& key, const keys::Action& action, const s
         else if (name == "float") rest = "togglefloating,";
         else if (name == "focus") rest = "movefocus, " + d;
         else if (name == "move") rest = "movewindow, " + d;
-        // "prev" / "next": the neighbouring workspace of this monitor (r-1, r+1: empty ones count, as on the others)
-        else if (name == "workspace") rest = "workspace, " + (arg == "prev" ? "r-1" : arg == "next" ? "r+1" : arg);
-        else if (name == "sendto") rest = "movetoworkspace, " + (arg == "prev" ? "r-1" : arg == "next" ? "r+1" : arg);
+        // a direction: the neighbour in the grid, counted from here (this older file cannot wrap around: the Lua one does)
+        else if ((name == "workspace" || name == "sendto") && STEP.count(arg)) {
+            long long by = STEP.at(arg).first + STEP.at(arg).second * g_cols;
+            rest = std::string(name == "workspace" ? "workspace" : "movetoworkspace") + ", r" + (by < 0 ? "-" : "+") + std::to_string(std::llabs(by));
+        }
+        else if (name == "workspace") rest = "workspace, " + arg;
+        else if (name == "sendto") rest = "movetoworkspace, " + arg;
         else throw std::out_of_range(name);
     }
     return replaceAll("bind = " + mod + ", " + k + ", " + rest, " ,", ",");
@@ -262,6 +278,7 @@ Result render(const js::Value& t, const js::Value& shortcuts, const std::string&
             log.push_back("titlebar needs the hyprbars plugin: sh scripts/build-hyprland-plugins.sh (or hyprpm); without it windows have a border only");
     }
     if (t["win.placement"].str() != "center") log.push_back("win.placement=" + t["win.placement"].str() + " has no static Hyprland setting; handled by the window-open script");
+    readGrid(t);
     for (auto& [key, action] : keys::merged(shortcuts)) out.push_back(bindLine(key, action, root));
     if (autostart) {
         if (which("hyprpm")) out.push_back("exec-once = hyprpm reload -n");
@@ -462,6 +479,22 @@ Result renderLua(const js::Value& t, const js::Value& shortcuts, const std::stri
         out.push_back("hl.env(\"XCURSOR_THEME\", " + luaString(py::str(cur["theme"])) + ")");
         out.push_back("hl.env(\"XCURSOR_SIZE\", \"" + py::str(cur["size"]) + "\")");
     }
+    // Meta+Ctrl+Arrows: the neighbouring workspace in the grid; at an edge the far side of the same row or column,
+    // or nothing where wrapping is off. A workspace outside the grid has only neighbours by number.
+    readGrid(t);
+    out.insert(out.end(), {"function revish_place(dx, dy)",
+        "    local cols, rows, wrap = " + std::to_string(g_cols) + ", " + std::to_string(g_rows) + ", " + (g_wrap ? "true" : "false"),
+        "    local w = hl.get_active_workspace and hl.get_active_workspace()",
+        "    local ok, id = pcall(function() return tonumber(w.id) end)",
+        "    if not ok or not id then id = tonumber(tostring(w):match(\"%((%-?%d+)\")) or 1 end",
+        "    if id < 1 or id > cols * rows then return (dx + dy) > 0 and \"r+1\" or \"r-1\" end",
+        "    local c, r = (id - 1) % cols + dx, math.floor((id - 1) / cols) + dy",
+        "    if wrap then c, r = c % cols, r % rows",
+        "    elseif c < 0 or c >= cols or r < 0 or r >= rows then return nil end",
+        "    local n = r * cols + c + 1",
+        "    if n == id then return nil end",
+        "    return n",
+        "end"});
     std::vector<std::string> skipped;
     for (auto& [key, action] : keys::merged(shortcuts)) {
         if (taken(takenKeys, norm(luaKey(key)))) { skipped.push_back(key); continue; }
@@ -483,8 +516,14 @@ Result renderLua(const js::Value& t, const js::Value& shortcuts, const std::stri
             else if (name == "float") dsp = "hl.dsp.window.float({ action = \"toggle\" })";
             else if (name == "focus") dsp = "hl.dsp.focus({ direction = " + luaString(action.size() > 2 ? a : "None") + " })";
             else if (name == "move") dsp = "hl.dsp.window.move({ direction = " + luaString(action.size() > 2 ? a : "None") + " })";
-            else if (name == "workspace") dsp = "hl.dsp.focus({ workspace = " + (a == "prev" ? "\"r-1\"" : a == "next" ? "\"r+1\"" : a) + " })";
-            else if (name == "sendto") dsp = "hl.dsp.window.move({ workspace = " + (a == "prev" ? "\"r-1\"" : a == "next" ? "\"r+1\"" : a) + " })";
+            else if ((name == "workspace" || name == "sendto") && STEP.count(a)) {
+                auto [dx, dy] = STEP.at(a);
+                std::string go = name == "workspace" ? "hl.dsp.focus({ workspace = n })" : "hl.dsp.window.move({ workspace = n })";
+                out.push_back("hl.bind(" + k + ", function() local n = revish_place(" + std::to_string(dx) + ", " + std::to_string(dy) + "); if n then hl.dispatch(" + go + ") end end)");
+                continue;
+            }
+            else if (name == "workspace") dsp = "hl.dsp.focus({ workspace = " + a + " })";
+            else if (name == "sendto") dsp = "hl.dsp.window.move({ workspace = " + a + " })";
             if (name == "cycle") {
                 std::string arg = a == "next" ? "" : "{ next = false }";
                 out.push_back("hl.bind(" + k + ", function() hl.dispatch(hl.dsp.window.cycle_next(" + arg + ")); hl.dispatch(hl.dsp.window.bring_to_top()) end)");

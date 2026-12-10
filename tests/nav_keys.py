@@ -3,8 +3,8 @@
 
     python3 tests/nav_keys.py [wayfire|hyprland]      default: wayfire
 
-Wayfire (keys pressed for real through its stipc plugin): Super+Ctrl+Right and Left go to the neighbouring workspace,
-with Shift the window in front is taken along; Super+Shift+Left / Right put a stacking window on that half of the
+Wayfire (keys pressed for real through its stipc plugin): Super+Ctrl+Arrows go to the neighbouring workspace in the
+grid and round the edge to the far side (unless wrapping is switched off), with Shift the window in front is taken along; Super+Shift+Left / Right put a stacking window on that half of the
 screen, Up fills the screen, Down gives it its own size back; Super+Arrows move the focus where the plugin for it is
 there. Hyprland (a nested one runs no binding for a test's keys, so each dispatcher the adapter writes is run by
 Hyprland itself): the neighbouring workspace, the window taken along, focus and move by direction.
@@ -56,7 +56,11 @@ def wayfire():
             return next((v[2] for v in out if v[0] == "foot"), 0)
 
         ini = "".join(p.read_text() for p in list(Path(env["XDG_CONFIG_HOME"]).rglob("wayfire.ini")) + list(Path(env["REVISH_WORK"]).parent.glob("wayfire.ini")) + list(Path(env["REVISH_WORK"]).glob("wayfire.ini")))
-        check("binding_left = <super> <ctrl> KEY_LEFT" in ini and "with_win_right = <super> <ctrl> <shift> KEY_RIGHT" in ini, "Wayfire's file has the neighbouring-workspace keys")
+        check("binding_left = <super> <ctrl> KEY_LEFT" in ini and "with_win_right = <super> <ctrl> <shift> KEY_RIGHT" in ini
+              and "binding_down = <super> <ctrl> KEY_DOWN" in ini, "Wayfire's file has the neighbouring-workspace keys, four ways")
+        check("wraparound = true" in ini, "and wraps around at the edge of the grid")
+        if "[focus-change]" in ini:
+            check("<super> <alt> KEY_LEFT" in ini, "Super+Alt+Arrows move the focus as well")
         check("slot_l = <super> <shift> KEY_LEFT" in ini and "restore = <super> <shift> KEY_DOWN" in ini, "and the half-screen keys for stacking windows")
         subprocess.Popen(["foot", "-T", "one"], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         t0 = time.time()
@@ -73,6 +77,33 @@ def wayfire():
         check(current() == 2 and where() == 2, f"with Shift the window comes along (workspace {current()}, window on {where()})")
         chord("KEY_LEFTMETA", "KEY_LEFTCTRL", "KEY_LEFTSHIFT", "KEY_LEFT")
         check(current() == 1 and where() == 1, f"and back again (workspace {current()}, window on {where()})")
+
+        # the grid here is two by two: 1 2 / 3 4
+        def wrap(to):
+            subprocess.run([str(ROOT / "bin/revish-helper"), "input", "set", "workspaceWrap", to], env=env, capture_output=True, text=True, timeout=30)
+            written = "".join(p.read_text() for p in Path(env["XDG_CONFIG_HOME"]).rglob("wayfire.ini"))
+            line = "wraparound = " + ("true" if to == "on" else "false")
+            check(line in written, f"the setting reaches Wayfire's file ({line})")
+            # (this session's Wayfire reads its own copy of the file: hand it the same line)
+            for own in list(Path(env["REVISH_WORK"]).parent.glob("wayfire.ini")) + list(Path(env["REVISH_WORK"]).glob("wayfire.ini")):
+                own.write_text(own.read_text().replace("wraparound = true", line).replace("wraparound = false", line))
+            time.sleep(2.5)
+
+        chord("KEY_LEFTMETA", "KEY_LEFTCTRL", "KEY_DOWN")
+        check(current() == 3, f"Super+Ctrl+Down: the workspace below ({current()})")
+        chord("KEY_LEFTMETA", "KEY_LEFTCTRL", "KEY_DOWN")
+        check(current() == 1, f"down again at the bottom: round to the top ({current()})")
+        chord("KEY_LEFTMETA", "KEY_LEFTCTRL", "KEY_LEFT")
+        check(current() == 2, f"left at the left edge: round to the right end of the row ({current()})")
+        chord("KEY_LEFTMETA", "KEY_LEFTCTRL", "KEY_RIGHT")
+        check(current() == 1, f"and right from there: round to the start ({current()})")
+        wrap("off")
+        chord("KEY_LEFTMETA", "KEY_LEFTCTRL", "KEY_LEFT")
+        check(current() == 1, f"wrapping switched off: left at the edge stays ({current()})")
+        wrap("on")
+        chord("KEY_LEFTMETA", "KEY_LEFTCTRL", "KEY_LEFT")
+        check(current() == 2, f"and on again: round it goes ({current()})")
+        chord("KEY_LEFTMETA", "KEY_LEFTCTRL", "KEY_LEFT")
 
         out = wf("window-rules/list-outputs")[0]["geometry"]
         own = dict(win()["geometry"])
@@ -96,8 +127,8 @@ def hyprland():
         def hypr(*a):
             return subprocess.run(["hyprctl", *a], env=env, capture_output=True, text=True).stdout.strip()
 
-        def do(dispatcher):
-            out = hypr("eval", f"hl.dispatch({dispatcher})")
+        def do(dispatcher):                             # a dispatcher, or a function that works one out
+            out = hypr("eval", f"({dispatcher})()" if dispatcher.startswith("function()") else f"hl.dispatch({dispatcher})")
             time.sleep(1.0)
             return out
 
@@ -109,7 +140,7 @@ def hyprland():
 
         conf = "".join(p.read_text() for p in Path(env["XDG_CONFIG_HOME"]).rglob("revish*.lua"))
         lines = {k: next((l for l in conf.splitlines() if l.startswith(f'hl.bind("{k}"')), "") for k in
-                 ("SUPER + CTRL + left", "SUPER + CTRL + right", "SUPER + CTRL + SHIFT + left", "SUPER + CTRL + SHIFT + right", "SUPER + left", "SUPER + SHIFT + right")}
+                 ("SUPER + CTRL + left", "SUPER + CTRL + right", "SUPER + CTRL + SHIFT + left", "SUPER + CTRL + SHIFT + right", "SUPER + left", "SUPER + SHIFT + right", "SUPER + CTRL + down", "SUPER + ALT + left")}
         check(all(lines.values()), f"Hyprland's file binds them all ({[k for k, v in lines.items() if not v]} missing)")
         check(hypr("configerrors") == "", "and Hyprland takes the file without a complaint")
 
@@ -117,14 +148,37 @@ def hyprland():
             line = lines[key]
             return line[line.index(", ") + 2:-1] if line else "nil"
 
+        # the nested Hyprland runs a bare file: give it the function the bindings call
+        block = conf[conf.index("function revish_place("):]
+        block = block[:block.index("\nend\n") + 5]
+        check("local cols, rows, wrap = 2, 2, true" in block, "the grid is two by two and wraps around")
+        part = Path(env["XDG_STATE_HOME"]) / "place.lua"
+
+        def give(text):
+            part.write_text(text)
+            hypr("eval", f'dofile("{part}")')
+
+        give(block)
         for title in ("one", "two"):
             subprocess.Popen(["alacritty", "--title", title, "--class", title], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             time.sleep(2.5)
         start = workspace()
         do(dispatcher("SUPER + CTRL + right"))
         check(workspace() == start + 1, f"the next workspace ({start} -> {workspace()})")
+        do(dispatcher("SUPER + CTRL + right"))
+        check(workspace() == start, f"right again at the edge: round to the start of the row ({workspace()})")
+        do(dispatcher("SUPER + CTRL + down"))
+        check(workspace() == start + 2, f"down: the workspace below ({workspace()})")
+        do(dispatcher("SUPER + CTRL + down"))
+        check(workspace() == start, f"down again: round to the top ({workspace()})")
         do(dispatcher("SUPER + CTRL + left"))
-        check(workspace() == start, f"and the previous one ({workspace()})")
+        check(workspace() == start + 1, f"left at the edge: the right end of the row ({workspace()})")
+        give(block.replace("2, 2, true", "2, 2, false"))
+        do(dispatcher("SUPER + CTRL + right"))
+        check(workspace() == start + 1, f"wrapping off: right at the edge stays ({workspace()})")
+        give(block)
+        do(dispatcher("SUPER + CTRL + left"))
+        check(workspace() == start, f"and the workspace on the left ({workspace()})")
         do(dispatcher("SUPER + CTRL + SHIFT + right"))
         check(workspace() == start + 1 and client("two")["workspace"]["id"] == start + 1 and client("one")["workspace"]["id"] == start,
               f"the window in front is taken along, the other stays (workspace {workspace()}, two on {client('two')['workspace']['id']})")

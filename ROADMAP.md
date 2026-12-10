@@ -783,7 +783,15 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     it its size back (Down) through the grid plugin. On Hyprland Super+Shift+Arrows move the window within the
     layout as before. The key guide (Super+/) lists them in words. `tests/nav_keys.py`: on Wayfire every key is
     pressed for real; on Hyprland each dispatcher the adapter writes is run by Hyprland (a nested Hyprland runs no
-    binding for a test's keys). Not there: moving a tiled window by key on Wayfire (simple-tile moves with the
+    binding for a test's keys). **The user, 2026-12-10: wrap around, and by direction as on a Plasma desktop.**
+    The workspaces are a grid (the shape the grid view shows: four are 1 2 / 3 4) and **Super+Ctrl+Arrows** go to
+    the neighbour on that side, **with Shift** the window comes along; at an edge the far side of the same row or
+    column comes next. INPUT → "workspaces wrap around" switches that off (`workspaceWrap`, on unless set).
+    **Super+Alt+Arrows** move the focus to the window on that side, next to Super+Arrows. Wayfire: vswitch's own
+    bindings and its `wraparound`; Hyprland: a small function in the generated Lua file works the target out of
+    the active workspace (the older hyprlang file goes by number and cannot wrap); labwc: its desktops are one
+    row, so left and right only, with its own wrap. Tested on both: every edge, up and down, wrapping off and on.
+    Not there: moving a tiled window by key on Wayfire (simple-tile moves with the
     pointer only), and no check on labwc (experimental; its bindings are written, not pressed).
 
 ## Launchers and desktop customisation

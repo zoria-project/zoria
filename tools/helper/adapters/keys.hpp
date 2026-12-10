@@ -20,6 +20,7 @@ struct Pointer { std::string accel; double speed = 0, scroll = 1; bool natural =
 Pointer pointer(const js::Value& user, const std::string& accel = "flat");
 struct Gestures { bool on = true; int fingers = 3; };                             // the touchpad's (ROADMAP 30)
 Gestures gestures(const js::Value& user);
+bool wrapsAround(const js::Value& user);                                          // past the last workspace comes the first, unless switched off
 bool metaOpensLauncher(const js::Value& user);                                    // Meta alone: the launcher, unless switched off
 std::string decimal(double v);                                                    // 0.5, 1, -0.25: no trailing zeros
 }  // namespace keys
