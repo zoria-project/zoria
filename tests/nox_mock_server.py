@@ -123,7 +123,10 @@ if __name__ == "__main__":
     args = sys.argv[1:]
     port = int(args[args.index("--port") + 1]) if "--port" in args else 8080
     model = args[args.index("-m") + 1].split("/")[-1].removesuffix(".gguf") if "-m" in args else "mock-model"
-    mock = MockLlama([{"content": "hello from the stand-in"}] * 50, model=model)
+    if "--ollama" in args:                      # tests/bin/ollama serve: one model in memory, as after a request
+        mock = MockLlama([{"content": "hello from the stand-in ollama"}] * 50, model="mock-ollama", ollama=["mock-ollama"])
+    else:
+        mock = MockLlama([{"content": "hello from the stand-in"}] * 50, model=model)
     mock.start(port=port)
     try:
         while True:

@@ -569,7 +569,8 @@ static QJsonObject findModels(const QString& configured) {
             files.append(QJsonObject{{"path", fi.absoluteFilePath()}, {"name", fi.completeBaseName()}, {"size", double(fi.size())}});
         }
     }
-    return {{"servers", servers}, {"files", files}, {"llama_server", QStandardPaths::findExecutable("llama-server")}};
+    return {{"servers", servers}, {"files", files}, {"llama_server", QStandardPaths::findExecutable("llama-server")},
+            {"ollama", QStandardPaths::findExecutable("ollama")}};
 }
 
 int main(int argc, char** argv) {

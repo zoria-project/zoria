@@ -50,7 +50,9 @@ Singleton {
     readonly property int contextTokens: context.reduce((s, c) => s + (c.tokens || 0), 0)
 
     // ------------------------------------------------------------------ commands
+    property var queued: []                    // commands given while the engine was ending: they go to the next one
     function command(obj) {
+        if (engineEnding) { queued = queued.concat([obj]); return }
         if (!proc.running) start()
         if (proc.running) proc.write(JSON.stringify(obj) + "\n")
     }
@@ -66,7 +68,8 @@ Singleton {
         proc.command = args
         proc.running = true
     }
-    function stopEngine() { if (proc.running) proc.signal(15) }
+    property bool engineEnding: false          // asked to stop, not gone yet: nothing is written to it meanwhile
+    function stopEngine() { if (proc.running) { engineEnding = true; proc.signal(15) } }
 
     // ------------------------------------------------------------------ local models only (PRESETS D45)
     // NOX sends nothing to a model that is not on this machine or your own network. Using one that is elsewhere is an
@@ -200,6 +203,8 @@ Singleton {
         function onNoxExecChanged() { if (proc.running) root.command({ cmd: "policy", exec: Config.noxExec }) }
         function onNoxOutsideChanged() { if (proc.running) root.command({ cmd: "policy", outside: Config.noxOutside }) }
         function onNoxInZoriafsChanged() { if (proc.running) root.command({ cmd: "zoriafs", path: Config.noxInZoriafs && ZoriaFs.mounted ? ZoriaFs.mountDir : "" }) }
+        // another server (Settings, the panel's USE, NOX starting Ollama): the engine meets it afresh, never mid-answer
+        function onNoxServerChanged() { if (proc.running && !root.busy) root.stopEngine(); root.findModels() }
     }
     Connections {
         target: ZoriaFs
@@ -210,9 +215,20 @@ Singleton {
     property var servers: []                   // llama-servers that answer here: {url, model, n_ctx}
     property var modelFiles: []                // GGUF files found: {path, name, size}
     property string llamaServer: ""            // the llama-server program, "" when it is not installed
+    property string ollamaProgram: ""          // the ollama program, "" when it is not installed
+    // Ollama's own address (OLLAMA_HOST, else its default); when NOX is set to it and nothing answers, NOX may start
+    // `ollama serve` itself, and then stops it again when done (ROADMAP 98). Ollama run as a service is never stopped.
+    readonly property string ollamaUrl: {
+        let h = String(Quickshell.env("OLLAMA_HOST") || "127.0.0.1:11434").replace(/^https?:\/\//, "").replace(/\/$/, "")
+        if (h.startsWith(":")) h = "127.0.0.1" + h
+        if (!/:\d+$/.test(h)) h += ":11434"
+        return "http://" + h.replace(/^0\.0\.0\.0:/, "127.0.0.1:")
+    }
+    readonly property bool onOllama: String(Config.noxServer).replace(/\/$/, "") === ollamaUrl
+    readonly property bool ollamaServing: ollama.running
     property bool looking: false
     property string starting: ""               // the file being started (its name), "" when none is
-    readonly property bool serving: llama.running
+    readonly property bool serving: llama.running || ollama.running
     function findModels() {
         if (finder.running || !engineThere) return
         looking = true
@@ -233,7 +249,27 @@ Singleton {
         note("started the model " + starting)
         return true
     }
-    function stopModel() { idleStopped = ""; if (llama.running) { llama.signal(15); note("stopped the model") } }
+    function stopModel() {
+        idleStopped = ""
+        if (llama.running) { llama.signal(15); note("stopped the model") }
+        if (ollama.running) { ollama.signal(15); note("stopped Ollama") }
+    }
+    // Start `ollama serve` at Ollama's address and point NOX at it; only when it is installed and nothing answers there
+    function startOllama(evenIfListed) {
+        if (ollama.running || llama.running || ollamaProgram === "" || starting !== "" || (!evenIfListed && servers.some(s => s.url === ollamaUrl))) return false
+        idleStopped = ""
+        if (!onOllama) set("noxServer", ollamaUrl)
+        starting = "Ollama"
+        lastError = ""
+        // one that already runs (a service: the usual way) is only used, never a second started nor that one stopped
+        ollama.command = ["sh", "-c", '"$1" ps >/dev/null 2>&1 && exit 0; exec "$1" serve', "sh", ollamaProgram]
+        ollama.environment = { OLLAMA_HOST: ollamaUrl.replace(/^http:\/\//, "") }
+        ollama.running = true
+        waitModel.tries = 0
+        waitModel.restart()
+        note("started Ollama")
+        return true
+    }
     function useServer(url) {
         set("noxServer", url)
         stopEngine()
@@ -250,13 +286,18 @@ Singleton {
                     root.servers = o.servers || []
                     root.modelFiles = (o.files || []).sort((a, b) => a.name.localeCompare(b.name))
                     root.llamaServer = o.llama_server || ""
+                    root.ollamaProgram = o.ollama || ""
                 } catch (e) {}
                 root.looking = false
                 const here = String(Config.noxServer).replace(/\/$/, "")
                 if (root.starting !== "" && root.servers.some(s => s.url === here)) {      // the model is up: the engine meets it afresh
                     root.starting = ""
                     waitModel.stop()
-                    if (root.resuming) { root.flushPending(); return }      // back after idling: the same conversation goes on
+                    if (root.resuming) {                     // back after idling: the same conversation goes on
+                        if (root.connected || !proc.running) root.flushPending()
+                        else { root.flushAfterExit = true; root.stopEngine() }   // the engine never met a model: it meets this one afresh
+                        return
+                    }
                     root.stopEngine()
                     root.messages = root.messages.concat([{ role: "info", text: "the model is up" }])
                 }
@@ -269,12 +310,23 @@ Singleton {
         property int tries: 0
         interval: 1500; repeat: true
         onTriggered: {
-            if (!llama.running || ++tries > 120) {
+            if ((!llama.running && !ollama.running) || ++tries > 120) {
                 stop()
                 if (root.starting !== "") { root.lastError = "the model did not come up"; root.starting = "" }
                 root.pendingSend = null; root.resuming = false
                 return
             }
+            root.findModels()
+        }
+    }
+    Process {
+        id: ollama
+        onExited: (code, status) => {
+            if (root.starting !== "" && code === 0) {          // it was running already: not NOX's to stop, the request goes now
+                root.starting = ""
+                waitModel.stop()
+                root.flushPending()
+            } else if (root.starting !== "") { root.lastError = "ollama stopped (" + code + ")"; root.starting = ""; root.pendingSend = null; root.resuming = false }
             root.findModels()
         }
     }
@@ -305,7 +357,19 @@ Singleton {
     function send(text) {
         const t = String(text || "").trim()
         if (t === "" && attachments.length === 0) return
-        if (idleStopped !== "" && starting === "" && !llama.running && llamaServer !== "") {
+        if (starting === "" && onOllama && ollamaProgram !== "" && !ollama.running && !llama.running) {
+            // NOX is on Ollama: the request waits while `ollama ps` asks whether it runs (a list of servers can be old);
+            // it goes at once if it does, else NOX starts Ollama and the request waits for it
+            idleStopped = ""
+            if (startOllama(true)) {
+                resuming = true
+                messages = messages.concat([{ role: "user", text: t, attached: attachments.map(a => a.name) }])
+                pendingSend = sendCommand(t)
+                attachments = []
+                return
+            }
+        }
+        if (idleStopped !== "" && idleStopped !== "ollama" && starting === "" && !llama.running && llamaServer !== "") {
             // NOX let the model go while idle: it comes back for this request, which waits for it (the conversation stays)
             const file = idleStopped
             idleStopped = ""
@@ -340,13 +404,20 @@ Singleton {
     property string idleStopped: ""            // the file stopped for idling: the next request starts it again
     property bool resuming: false              // that start is under way: the engine keeps its conversation
     property var pendingSend: null             // the request waiting for it
+    property bool flushAfterExit: false        // send it once the engine has ended and starts again
     onBusyChanged: { if (busy) { used = true; idle.stop() } else armIdle() }
     function armIdle() { if (used && Config.noxUnloadAfter > 0) idle.restart(); else idle.stop() }
     function letGo() {
         if (busy || approvals.length > 0 || asks.length > 0 || starting !== "") { armIdle(); return }
         used = false
         const after = Config.noxUnloadAfter + (Config.noxUnloadAfter === 1 ? " idle minute" : " idle minutes")
-        if (llama.running) {
+        if (ollama.running) {                      // NOX started Ollama: stopping it takes its models with it
+            idleStopped = "ollama"
+            servers = servers.filter(x => x.url !== ollamaUrl)
+            ollama.signal(15)
+            note("stopped Ollama after " + after)
+            messages = messages.concat([{ role: "info", text: "Ollama and its models left memory after " + after + "; the next request starts it again" }])
+        } else if (llama.running) {
             idleStopped = Config.noxModelFile
             const here = String(Config.noxServer).replace(/\/$/, "")
             servers = servers.filter(x => x.url !== here)        // gone now, not when the next look says so
@@ -384,6 +455,7 @@ Singleton {
         }
     }
     function flushPending() {
+        if (engineEnding) { flushAfterExit = true; return }       // it goes to the engine that starts next
         const p = pendingSend
         pendingSend = null
         resuming = false
@@ -591,7 +663,15 @@ Singleton {
         stdinEnabled: true
         stdout: SplitParser { onRead: line => root.handle(line) }
         stderr: SplitParser { onRead: line => { if (String(line).trim() !== "") console.info("nox: " + line) } }
-        onRunningChanged: if (!running) { root.connected = false; root.busy = false }
+        onRunningChanged: if (!running) {
+            root.connected = false; root.busy = false; root.engineEnding = false
+            if (root.flushAfterExit) { root.flushAfterExit = false; Qt.callLater(root.flushPending) }
+            if (root.queued.length > 0) {
+                const q = root.queued
+                root.queued = []
+                Qt.callLater(() => { for (const c of q) root.command(c) })
+            }
+        }
         onExited: (code, status) => {
             if (code !== 0 && code !== 15) {
                 root.lastError = "the engine stopped (" + code + ")"

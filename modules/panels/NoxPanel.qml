@@ -172,6 +172,12 @@ FloatingPanel {
                             Btn { visible: srv.current && Nox.serving; fontSize: 10; flat: true; label: "STOP"; onClicked: Nox.stopModel() }
                         }
                     }
+                    RowLayout {                  // Ollama installed and not answering: NOX can start it (and stops it when done)
+                        visible: Nox.ollamaProgram !== "" && !Nox.servers.some(s => s.url === Nox.ollamaUrl)
+                        width: modelList.width
+                        Txt { Layout.fillWidth: true; elide: Text.ElideRight; color: Theme.fgDim; text: "Ollama  ·  " + Nox.ollamaUrl + "  ·  not running" }
+                        Btn { fontSize: 10; label: "START"; enabled: Nox.starting === "" && !Nox.serving && !Nox.busy; onClicked: Nox.startOllama() }
+                    }
                     Txt { visible: Nox.servers.length > 0 && Nox.modelFiles.length > 0; color: Theme.fgDim; font.pixelSize: Theme.fontSmall; text: "On this computer:" }
                     Repeater {
                         model: Nox.modelFiles
