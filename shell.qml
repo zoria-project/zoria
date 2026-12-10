@@ -557,6 +557,8 @@ ShellRoot {
         // qs -p <ReviSH> ipc call bar popup calendar|net|bt|audio|battery|shot|panels (tests: a popup without a click)
         function popup(name: string): void { Ui.togglePopup(name, Quickshell.screens[0]) }
         function current(): string { return Ui.popup }
+        // where the open popup's anchor is inside its bar (the tests: is the calendar under the clock?)
+        function anchor(name: string): string { return JSON.stringify(Ui.anchorOf(name)) }
     }
     IpcHandler {
         target: "media"

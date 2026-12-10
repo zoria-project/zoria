@@ -642,6 +642,14 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     on the monitor where it was opened. Keep it aligned after changing preset, panel layout or display scale.
     Verify the position on each monitor with the clock in different places along the bar.
 
+    Looked at 2026-12-10 (`tests/calendar_place.py`, private Wayfire sessions, the clock clicked with a real
+    pointer): the calendar hangs from the clock that is shown. Clock at the end of a bottom bar (STANDARD): the
+    calendar is above the bar with the clock inside its width; clock in the middle of a top bar (LOOKING GLASS):
+    centred under it; the same bar moved to the top: below it. The bar now answers where its clock is
+    (`bar anchor calendar`), which is what the test measures against. Not covered: a second monitor and a display
+    scale other than 1 (the popup is anchored to the clock's own item on the bar of the screen clicked, so nothing
+    in it is per screen, but neither was seen).
+
 53. **Ship a ReviSH profile for interactive fish sessions.** Offer it in the installer alongside the existing
     preset-aware prompt and zaiac completions. Use `eza` for interactive `ls` when available, with `ll` for a
     long listing and `la` to include hidden files. Fall back to the system `ls` when eza is absent. Load the

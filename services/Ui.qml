@@ -148,6 +148,11 @@ Singleton {
     }
     function toggleMedia() { if (!targetScreen) targetScreen = Quickshell.screens[0]; const v = !media; popup = ""; media = v }
 
+    // where the thing a bar popup hangs from is, said by the bar of the screen in use when asked (for the tests: is the
+    // popup under it?)
+    property var popupAnchor: ({})
+    signal anchorAsked(string name)
+    function anchorOf(name) { popupAnchor = ({}); anchorAsked(name); return popupAnchor }
     function togglePopup(name, screen) {
         // a popup that was just dismissed by clicking its own button must not reopen
         if (popup === "" && _lastClosed === name && Date.now() - _lastClosedAt < 250) return

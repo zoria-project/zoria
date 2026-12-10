@@ -76,6 +76,17 @@ PanelWindow {
 
     function target() { Ui.targetScreen = bar.screen }
     function pop(name) { Ui.togglePopup(name, bar.screen) }
+    // what the calendar hangs from: the clock that is shown
+    readonly property Item calendarAnchor: Config.barCenterClock ? centreClock : clock
+    Connections {
+        target: Ui
+        function onAnchorAsked(name) {
+            if (name !== "calendar" || bar.screen !== (Ui.targetScreen || Quickshell.screens[0])) return
+            const at = bar.calendarAnchor.mapToItem(null, 0, 0)
+            Ui.popupAnchor = { name: name, x: at.x, y: at.y, w: bar.calendarAnchor.width, h: bar.calendarAnchor.height,
+                               screen: bar.screen ? bar.screen.name : "", barWidth: bar.width, barHeight: bar.height, position: Config.barPosition }
+        }
+    }
     readonly property bool here: Ui.targetScreen === bar.screen
     readonly property bool loadVisible: Config.barHas("cpu") || Config.barHas("mem")
         || (SysMon.gpu >= 0 && Config.barHas("gpu")) || (SysMon.temp > 0 && Config.barHas("temp"))
@@ -556,6 +567,6 @@ PanelWindow {
     // Clickable battery tray popup.
     BatteryPopup { barWindow: bar; anchorItem: batChip }
     ShotPopup { barWindow: bar; anchorItem: shotButton }
-    CalendarPopup { barWindow: bar; anchorItem: Config.barCenterClock ? centreClock : clock }
+    CalendarPopup { barWindow: bar; anchorItem: bar.calendarAnchor }
     PanelsPopup { barWindow: bar; anchorItem: panelsButton }
 }
