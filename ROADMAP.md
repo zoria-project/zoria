@@ -903,7 +903,8 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     schemes that opens the freedesktop.org catalogue pages for each (see 69; check the pages before shipping).
 79. **The old colours taken out.** The colour packs and palettes left from looks that no longer exist: list them,
     show the list, remove what nothing uses (kept in `.work`, as always).
-80. **Slightly smaller gaps around the bars by default.**
+80. **Slightly smaller gaps around the bars by default.** Done 2026-12-10: the default from 8 to 6, and the presets that
+    floated their bar at 8 or 6 now do at 6 or 4 (a bar that sits on the edge is as it was). A setting of your own is kept.
 81. **Does any combination break or look terrible outside the presets?** Mix and match walked through: every bar
     style with every surface, dock and launcher; what breaks is fixed or the combination is not offered.
 82. **HALCYON's sub-presets.** Two of them; names offered as choices (66).

@@ -47,7 +47,7 @@
     "config.iconStyle": "theme",
     "config.desktopLayout": "panel+dock",
     "config.barPosition": "top",
-    "config.barMargin": 6,
+    "config.barMargin": 4,
     "config.barHeight": 32,
     "config.launcherStyle": "palette",
     "config.launcherAppsTab": true,

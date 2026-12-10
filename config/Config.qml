@@ -16,7 +16,7 @@ Singleton {
     // --- bar (mirrors your floating Plasma panel: top, 46 px) ---
     property int baseBarHeight: 44
     readonly property int barHeight: Math.max(20, Math.round(baseBarHeight * uiScaleFactor))
-    property int barMargin: 8
+    property int barMargin: 6
     property string barPosition: "top"        // "top" | "bottom" (dropdowns follow)
     // panel+dock = panel plus a separate dock; panel = one integrated task panel;
     // bar = panel without the application strip. Position is a separate setting.

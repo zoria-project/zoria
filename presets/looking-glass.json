@@ -57,7 +57,7 @@
     "config.desktopLayout": "panel+dock",
     "config.barPosition": "top",
     "config.barHeight": 38,
-    "config.barMargin": 8,
+    "config.barMargin": 6,
     "config.barCenterClock": true,
     "config.barClockOrnaments": true,
     "config.launcherStyle": "looking-glass",

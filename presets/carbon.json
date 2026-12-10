@@ -49,7 +49,7 @@
     "config.desktopLayout": "panel",
     "config.barPosition": "bottom",
     "config.barHeight": 48,
-    "config.barMargin": 6,
+    "config.barMargin": 4,
     "config.launcherStyle": "menu",
     "config.launcherCorner": "left",
     "config.barLabelStyle": "nerd",

@@ -53,7 +53,7 @@
     "config.launcherCorner": "left",
     "config.barPosition": "top",
     "config.barHeight": 44,
-    "config.barMargin": 8,
+    "config.barMargin": 6,
     "config.clockFormat": "HH:mm",
     "config.clockDateFormat": "",
     "config.iconStyle": "mono",
