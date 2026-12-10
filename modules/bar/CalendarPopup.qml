@@ -166,17 +166,22 @@ BarPopup {
                                 : !dayCell.inMonth ? Theme.fgFaint
                                 : dayCell.index >= 5 ? Theme.fgDim : Theme.fg
                         }
-                        MouseArea { id: dayMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.selected = dayCell.modelData }
+                        // picked as the button goes down, not when it comes up: a popup that is resized or moved while the button is
+                        // held can lose the release, and the pick with it (seen with a real pointer, now and then)
+                        MouseArea { id: dayMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onPressed: root.selected = dayCell.modelData }
                     }
                 }
             }
         }
     }
 
-    // ---- what is on the chosen day
+    // ---- what is on the chosen day. It keeps room for a few lines whatever the day holds: a popup that changes its
+    // height at every pick is moved by the compositor at every pick.
     Column {
+        id: dayList
         width: parent.width
         spacing: 4
+        height: Math.max(implicitHeight, Theme.px(112))
         Txt {
             width: parent.width
             text: Theme.say(root.selected.toDateString() === root.today.toDateString() ? "TODAY" : Qt.formatDate(root.selected, "dddd d MMMM").toUpperCase())
