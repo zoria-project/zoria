@@ -1,5 +1,7 @@
 # ReviSH roadmap
 
+> **The name.** The shell is ZAIAC since 2026-12-10 (item 75). Entries written before that say ReviSH; they are left as they were written.
+
 Written 2026-10-10, when the shell became fully usable day to day on Hyprland 0.56 and Wayfire 0.11 with no major
 inconsistencies. Nothing here has a date. The items are ordered by how soon they pay off, not by size.
 

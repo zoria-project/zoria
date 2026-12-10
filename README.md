@@ -18,7 +18,7 @@ As a package:
 ```sh
 packaging/arch/build.sh
 sudo pacman -U packaging/arch/revish-*.pkg.tar.zst
-revish-setup              # as your user: cursors, your first preset, the ReviSH part of your own compositor config
+revish-setup              # as your user: cursors, your first preset, the ZAIAC part of your own compositor config
 ```
 
 From a checkout:
@@ -32,7 +32,7 @@ git clone <this repository> ~/.config/quickshell/revish
 Then log out and pick **ZAIAC (Hyprland)** or **ZAIAC (Wayfire)**. labwc is experimental: the installer offers it marked so (`install.sh --labwc`).
 The first start opens a short welcome: a look, what is missing, default apps, the keys. `Meta+/` shows every key.
 
-Login screens: `--sddm` stages an SDDM theme, `--greeter` a greetd greeter of ReviSH's own. Both print their root commands;
+Login screens: `--sddm` stages an SDDM theme, `--greeter` a greetd greeter of ZAIAC's own. Both print their root commands;
 nothing is switched for you.
 
 ## Bugs

@@ -1,5 +1,7 @@
 # ReviSH — Preset Guidelines
 
+> **The name.** The shell is ZAIAC since 2026-12-10 (ROADMAP 75). This document keeps the name ReviSH where it was written under it: it is a record, and the folders, programs and settings still carry that name until the rename's last stage.
+
 *Companion to `ReviSH SPEC.md` · written 2026-10-01 · status: working draft (rev 2: Wayfire + Hyprland, one desktop environment, all options in Settings)*
 
 This file holds the full design guidelines for every ReviSH preset. It replaces the preset notes in the spec (§6.2, §9.2–§9.5) once Re-V0 has reviewed it.
