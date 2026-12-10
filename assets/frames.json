@@ -92,8 +92,8 @@
         "color": "#00000059"
       },
       "blur": {
-        "size": 8,
-        "passes": 3,
+        "size": 12,
+        "passes": 4,
         "noise": 0.02,
         "brightness": 1.05
       },
@@ -787,8 +787,8 @@
         "color": "#00000059"
       },
       "blur": {
-        "size": 8,
-        "passes": 3,
+        "size": 12,
+        "passes": 4,
         "noise": 0.02,
         "brightness": 1.05
       },
@@ -839,8 +839,8 @@
         "color": "#00000059"
       },
       "blur": {
-        "size": 8,
-        "passes": 3,
+        "size": 12,
+        "passes": 4,
         "noise": 0.02,
         "brightness": 1.05
       },
@@ -1372,10 +1372,11 @@
       "title_bg_inactive": "#9DB3CC8C",
       "title_bg2_inactive": "#C9D6E4B3",
       "title_highlight": 0.18,
-      "button_style": "flat",
+      "button_style": "gloss",
       "button_size": 24,
       "button_width": 32,
-      "button_gap": 2
+      "button_gap": 3,
+      "button_radius": 4
     },
     "blackout": {
       "title_upper": 1,
@@ -1431,20 +1432,22 @@
     },
     "starglass": {
       "title_highlight": 0.14,
-      "button_style": "flat",
+      "button_style": "gloss",
       "button_size": 24,
       "button_width": 32,
-      "button_gap": 2
+      "button_gap": 3,
+      "button_radius": 4
     },
     "lagoon": {
       "title_bg2_active": "#A7CDF2B3",
       "title_bg_inactive": "#9DB3CC8C",
       "title_bg2_inactive": "#C9D6E4B3",
       "title_highlight": 0.18,
-      "button_style": "flat",
+      "button_style": "gloss",
       "button_size": 24,
       "button_width": 32,
-      "button_gap": 2
+      "button_gap": 3,
+      "button_radius": 4
     },
     "looking-glass": {
       "buttons_left": "",

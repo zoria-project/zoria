@@ -885,6 +885,12 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     drawn anew), the menu is no taller than its panes. The start button is the user's own glass tile with the
     hare (`assets/app-icons/zaiac-glass.png`), in place of the round orb. The task buttons already frame a running program in glass (looked at with
     two terminals running).
+    The user, the same day: a stronger blur under the glass, subtle reflections, window buttons with more depth.
+    Done in the code: the glass looks' blur from 8 x 3 to 12 x 4; two faint reflections beside the highlight band on
+    every shell glass surface; a new button style `gloss` in the Wayfire frame plugin (a lit body, a bright upper
+    half, a light rim inside a dark one, a glow under the pointer) set for SKY GLASS, STARGLASS and LAGOON. The
+    plugin compiles; NOT yet looked at in a private session (`tests/wdeco.py`), and it reaches a running Wayfire
+    only at the next login. On Hyprland the title-bar buttons are the bar plugin's own and stay flat.
 
 75. **ZAIAC: the new name, in stages.** The user, 2026-12-10: the shell is renamed ZAIAC (Zeitgeist of Artistic
     Interfaces and Computing; zając, the hare of its mark). "Zeitgeist is a strong word, but we offer a great deal":

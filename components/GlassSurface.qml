@@ -68,6 +68,26 @@ Item {
             }
         }
     }
+    Item {                                        // 4b two thin reflections beside the band, as light catches a pane's edge
+        anchors.fill: parent; anchors.margins: 1
+        visible: root.band && root.gloss > 0
+        clip: true
+        Repeater {
+            model: [{ at: 0.62, w: 0.05, a: 0.5 }, { at: 0.70, w: 0.02, a: 0.35 }]
+            Rectangle {
+                required property var modelData
+                width: Math.max(3, parent.width * modelData.w); height: parent.height * 3
+                x: parent.width * modelData.at; y: -parent.height
+                rotation: 28
+                gradient: Gradient {
+                    orientation: Gradient.Horizontal
+                    GradientStop { position: 0; color: "transparent" }
+                    GradientStop { position: 0.5; color: Qt.alpha("white", (0.06 + root.gloss * 0.14) * modelData.a) }
+                    GradientStop { position: 1; color: "transparent" }
+                }
+            }
+        }
+    }
     Rectangle {                                   // 5 light inner border
         anchors.fill: parent; anchors.margins: 1
         radius: Math.max(0, root.radius - 1)

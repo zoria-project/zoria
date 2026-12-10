@@ -14,7 +14,7 @@
 //   title_bg title_bg2 (vertical gradient) title_fg
 //   border_style(single|bevel) outline_width outline band_width band band2 (gradient across) inner_width inner
 //   bevel_light bevel_dark radius
-//   buttons_left buttons_right (close,maximize,minimize,icon) button_style(flat|box|outline|circle|text) button_size
+//   buttons_left buttons_right (close,maximize,minimize,icon) button_style(flat|box|outline|circle|text|gloss) button_size
 //   button_gap button_margin button_solid button_bg button_fg button_close_bg button_close_fg button_hover_bg
 //   button_<kind>_bg button_<kind>_text button_frame button_inactive_bg
 //   dim_inactive (0..1) shadow_dx shadow_dy shadow_color (a hard shadow)
@@ -540,6 +540,73 @@ static void draw_button(cairo_t *cr, const look_t& look, const button_box_t& b, 
         cairo_rectangle(cr, x + 0.5, y + 0.5, s - 1, s - 1);
         cairo_stroke(cr);
         glyph(cr, b.kind, x + 1, y + 1, s - 2, ink, false);
+    } else if (style == "gloss") // a key of glass: a body lit from above, a bright upper half, a light rim inside a dark one
+    {
+        rgba_t face = close ? look.color("button_close_bg", {0.79, 0.28, 0.24, 1}) : look.color("button_bg", {1, 1, 1, 0.35});
+        if (!active && !hover)
+        {
+            face = close ? rgba_t{face.r, face.g, face.b, face.a * 0.55} : rgba_t{face.r, face.g, face.b, face.a * 0.6};
+        }
+
+        if (hover)
+        {
+            face = close ? shade(face, 1.18) : rgba_t{face.r, face.g, face.b, std::min(1.0, face.a + 0.22)};
+        }
+
+        if (pressed)
+        {
+            face = shade(face, 0.8);
+        }
+
+        double r = std::max(2.0, std::min(look.num("button_radius", 4), s / 3));
+        double by = y + 1, bh = s - 2;                      // one pixel of air above and below, so the keys read as keys
+        // the body: lighter at the top, the colour itself at the foot
+        cairo_pattern_t *body = cairo_pattern_create_linear(0, by, 0, by + bh);
+        rgba_t top = shade(face, 1.35), foot = shade(face, pressed ? 0.9 : 0.82);
+        cairo_pattern_add_color_stop_rgba(body, 0, top.r, top.g, top.b, std::min(1.0, face.a + 0.1));
+        cairo_pattern_add_color_stop_rgba(body, 0.5, face.r, face.g, face.b, face.a);
+        cairo_pattern_add_color_stop_rgba(body, 1, foot.r, foot.g, foot.b, std::min(1.0, face.a + 0.08));
+        rounded(cr, x, by, bw, bh, r, r);
+        cairo_set_source(cr, body);
+        cairo_fill(cr);
+        cairo_pattern_destroy(body);
+        // the sheen: the upper half, white fading out
+        cairo_pattern_t *sheen = cairo_pattern_create_linear(0, by, 0, by + bh * 0.5);
+        cairo_pattern_add_color_stop_rgba(sheen, 0, 1, 1, 1, pressed ? 0.18 : 0.55);
+        cairo_pattern_add_color_stop_rgba(sheen, 1, 1, 1, 1, pressed ? 0.04 : 0.12);
+        rounded(cr, x + 1, by + 1, bw - 2, bh * 0.5 - 1, std::max(1.0, r - 1), 0);
+        cairo_set_source(cr, sheen);
+        cairo_fill(cr);
+        cairo_pattern_destroy(sheen);
+        // a glow rising from the foot under the pointer
+        if (hover && !pressed)
+        {
+            cairo_pattern_t *glow = cairo_pattern_create_linear(0, by + bh * 0.55, 0, by + bh);
+            cairo_pattern_add_color_stop_rgba(glow, 0, 1, 1, 1, 0);
+            cairo_pattern_add_color_stop_rgba(glow, 1, 1, 1, 1, close ? 0.35 : 0.45);
+            rounded(cr, x + 1, by + bh * 0.55, bw - 2, bh * 0.45 - 1, 0, std::max(1.0, r - 1));
+            cairo_set_source(cr, glow);
+            cairo_fill(cr);
+            cairo_pattern_destroy(glow);
+        }
+
+        // the rims: dark outside, light just inside
+        cairo_set_line_width(cr, 1);
+        set(cr, close ? rgba_t{0.35, 0.06, 0.05, 0.85} : rgba_t{0.05, 0.16, 0.28, active ? 0.6 : 0.35});
+        rounded(cr, x + 0.5, by + 0.5, bw - 1, bh - 1, r, r);
+        cairo_stroke(cr);
+        set(cr, {1, 1, 1, pressed ? 0.15 : 0.5});
+        rounded(cr, x + 1.5, by + 1.5, bw - 3, bh - 3, std::max(1.0, r - 1), std::max(1.0, r - 1));
+        cairo_stroke(cr);
+        if (close && look.raw.count("button_close_fg"))
+        {
+            ink = look.color("button_close_fg");
+        }
+
+        // the mark, with a thin shadow under it so it stands on the glass
+        double gs = std::min(s, bh) * 0.92, gx = x + (bw - gs) / 2.0, gy = by + (bh - gs) / 2.0 + (pressed ? 1 : 0);
+        glyph(cr, b.kind, gx, gy + 1, gs, {0, 0, 0, close ? 0.35 : 0.18}, false);
+        glyph(cr, b.kind, gx, gy, gs, ink, false);
     } else // flat: the glyph alone, a soft square under the pointer
     {
         if (hover || pressed)
