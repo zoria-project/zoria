@@ -299,6 +299,8 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
    Hyprland). Popups of the bar, checked 2026-12-03 (`tests/popup_blur.py`): Wayfire makes them unmanaged views without
    an app id, and its blur reaches none of them under any rule, so their glass rim is drawn solid there; their bodies
    were opaque already.
+   2026-12-10: the rule had joined its names with "or", which Wayfire reads as the first name only, so only the
+   taskbar was ever blurred; now "|", and full-screen windows put a `GlassUnder` under their glass (see 92).
 9. ~~**labwc parity.**~~ Closed 2026-12-09 (labwc is experimental). labwc gets the frame, keys, lock screen, the fish, zsh and bash prompts and Zed (the prompts are
    unit-tested), and each new feature still has to be checked there separately.
 10. **Other terminals and shells.** alacritty, foot and kitty are coloured (foot is checked with `foot --check-config`;
@@ -1086,6 +1088,9 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
 91. **Window buttons with depth.** Minimise, maximise and close are too flat next to the rest of the interface, in
     every look, not only SKY GLASS (74's `gloss` style is the first step; the frames' other button styles and
     Hyprland's title buttons follow).
+    Done 2026-12-10 for the glass looks, where the line came from (SKY GLASS, STARGLASS, LAGOON): the `gloss` buttons,
+    seen in a private Wayfire session. The other looks keep their own buttons (bevelled boxes, circles), drawn to
+    match their surfaces; Hyprland's title buttons are still flat.
 92. **A gentle blur under the start menu** where the look has glass, so its text reads over a busy wallpaper.
     Done 2026-12-10 on Wayfire. Its blur rule joined the names with "or", which Wayfire reads as the first name
     only: nothing but the taskbar was ever blurred. Now "|", and the full-screen windows (the launcher, the admin
