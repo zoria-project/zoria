@@ -95,6 +95,17 @@ Singleton {
         reminded = r
         store()
     }
+    // a task about a file or a note (INDEX's and SCRIBE's "Remind Me of This…"): the task remembers it and opens it
+    function setFile(id, path) {
+        tasks = tasks.map(t => t.id === id ? Object.assign({}, t, { file: String(path || "") }) : t)
+        store()
+    }
+    function openFile(id) {
+        const t = tasks.find(x => x.id === id)
+        if (!t || !t.file) return false
+        Quickshell.execDetached(["xdg-open", t.file])
+        return true
+    }
     function remove(id) {
         tasks = tasks.filter(t => t.id !== id)
         habits = habits.filter(h => h.id !== id)

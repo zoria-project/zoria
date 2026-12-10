@@ -14,7 +14,7 @@ ColumnLayout {
     readonly property string day: Journal.viewDate
     readonly property var rowsOf: {
         Duties.tasks; Duties.habits
-        return Duties.tasksOn(day).map(t => ({ id: t.id, text: t.text, at: t.at, done: t.done !== "", habit: false,
+        return Duties.tasksOn(day).map(t => ({ id: t.id, text: t.text, at: t.at, done: t.done !== "", habit: false, file: t.file || "",
                                                note: Duties.late(t, day) ? "since " + Qt.formatDate(Journal.dateOf(t.day), "d MMM") : "" }))
             .concat(Duties.habitsOn(day).map(h => ({ id: h.id, text: h.text, at: h.at, done: !!h.checks[day], habit: true,
                                                      note: Duties.run(h, day) > 0 ? Duties.run(h, day) + " d" : "" })))
@@ -87,6 +87,15 @@ ColumnLayout {
                         text: duty.modelData.note
                         color: duty.modelData.habit ? Theme.fgDim : Theme.amber
                         font.family: Theme.font; font.pixelSize: Math.max(9, Theme.fontSmall - 2)
+                    }
+                    Text {                         // the file or note the task is about: a click opens it
+                        visible: !!duty.modelData.file
+                        text: Theme.g(0xF0224)
+                        color: fileOpen.containsMouse ? Theme.accent : Theme.fgDim
+                        font.family: Theme.font; font.pixelSize: Theme.fontSmall
+                        Accessible.role: Accessible.Button
+                        Accessible.name: "Open what this is about"
+                        MouseArea { id: fileOpen; anchors.fill: parent; anchors.margins: -5; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: Duties.openFile(duty.modelData.id) }
                     }
                     Text {                         // the reminder: its time, or a bell to set one
                         text: duty.modelData.at !== "" ? Theme.g(0xF009A) + " " + duty.modelData.at : Theme.g(0xF009C)

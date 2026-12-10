@@ -228,6 +228,10 @@ ShellRoot {
         function dockList(): string { return JSON.stringify(Windows.dockWindows.map(w => ({ title: String(w.id.title) }))) }
         function pins(): string { return JSON.stringify(Pins.current) }                       // the dock's pins on the workspace in front
         function pin(key: string): void { Pins.toggle(key) }
+        // STRATA's checklist for the shell's own programs (INDEX: scripts/index-remind.sh): a task, its time, the file it is about
+        function taskAdd(text: string, day: string): string { return Duties.addTask(text, day) }
+        function dutyAt(id: string, at: string): bool { if (at === "") { Duties.setAt(id, ""); return true } return Duties.setWhen(id, at) }
+        function dutyFile(id: string, path: string): void { Duties.setFile(id, path) }
         // ROADMAP 70: an application on the desktop, a picture of your own for it, and what a right click on it offers
         function deskShortcut(id: string, on: bool): void { Icons.setOnDesk(id, on) }
         function ownIcon(id: string, path: string): void { Icons.setOwn(id, path) }
@@ -280,6 +284,8 @@ ShellRoot {
         function habitAdd(text: string): string { return Duties.addHabit(text) }
         function dutyToggle(id: string, day: string): void { Duties.toggle(id, day) }
         function dutyRemove(id: string): void { Duties.remove(id) }
+        function dutyFile(id: string, path: string): void { Duties.setFile(id, path) }
+        function dutyOpen(id: string): bool { return Duties.openFile(id) }
         function dutyAt(id: string, at: string): bool { if (at === "") { Duties.setAt(id, ""); return true } return Duties.setWhen(id, at) }      // its reminder: "22:40", "+5" (minutes from now), or "" for none
         function duties(day: string): string {
             const d = day || Journal.today

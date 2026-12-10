@@ -907,7 +907,9 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
       time written back as an event to a calendar file of the shell's own, for the phone to read;
     - HOURGLASS: a timer started from a task ("25 min on this"), the time spent noted beside the task;
     - zaiacfs: `tasks/` as files (one a task; removing the file ticks it), for scripts;
-    - INDEX and SCRIBE: "remind me of this file / note" from the right click, a task that opens it.
+    - INDEX: done 2026-12-10 by the INDEX session (325ab2c): "Remind Me of This…" in a file's menu (under More)
+      asks when and puts "Look at NAME" on the checklist; the task keeps the file and a mark on its row opens it
+      (`Duties.setFile`, `openFile`). Tried with stand-ins only. SCRIBE's half is still to do.
 
 ### The user's list, 2026-12-10 (evening)
 
@@ -959,8 +961,8 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     control styles turning so each meets each bar; the log read for script errors and three pictures taken of each
     (desktop, launcher, CONTROL). No script errors; the launcher and CONTROL opened in every mix; nothing unreadable,
     overlapping or off the screen at thumbnail size. Fixed: the dock styles "none" and "taskstrip" still drew a dock
-    under "panel+dock"; "panel edge" is shown as without effect while the bar is the desk panel. Decided by the user the same
-    day and done: under the desk panel there is no dock and the arrangement is shown as without effect; the glass
+    under "panel+dock"; "panel edge" is shown as without effect while the bar is the desk panel. Decided by the user in the main session
+    the same day and done (in the keys session they said "for a later decision": asked which stands): under the desk panel there is no dock and the arrangement is shown as without effect; the glass
     two-pane menu's left pane is dark glass with light ink on a dark palette (seen on STARGLASS). Not covered: light presets' colours, a second
     screen, other scales, the settings window, every launcher with every control style (60 of 6300 mixes).
 82. **HALCYON's sub-presets.** Two of them; names offered as choices (66).
