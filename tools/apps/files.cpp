@@ -4519,6 +4519,14 @@ private:
         }
         return dir + "/" + name;
     }
+    // A file or a folder as a task on STRATA's checklist (scripts/index-remind.sh asks the shell): when, as you would
+    // say it; nothing typed is today with no reminder.
+    void remindOf(const QString& path) {
+        bool ok = false;
+        QString when = askText("Remind Me of This", "When? (14:30, +30 for minutes from now, tomorrow, tomorrow 9:00; nothing: today, no reminder)", QString(), &ok).trimmed();
+        if (!ok) return;
+        runTool("index-remind.sh", when.isEmpty() ? QStringList{path} : QStringList{path, when});
+    }
     void setAsWallpaper(const QString& path) {
         QString why, fitted = fittedWallpaper(path, &why);
         if (fitted.isEmpty()) { m_statusLabel->setText(why); return; }
@@ -4614,6 +4622,8 @@ private:
                     }, "Always Open With");
             }
             if (one && hasScript("quicklook.sh")) add("quick-look", "Quick look\tSpace", [this] { triggerQuickLook(); });
+            if (one && hasScript("index-remind.sh") && isPlainFolder(m_currentPath))
+                add("remind", "Remind Me of This…", [this, p = paths.first()] { remindOf(p); });
             if (one && !anyDir && hasScript("index-wallpaper.sh") && isPicture(paths.first()))
                 add("wallpaper", "Set as Wallpaper", [this, p = paths.first()] { setAsWallpaper(p); });
 
@@ -4738,6 +4748,7 @@ private:
         {"open", "Open", "Open", true}, {"open-tab", "Open", "Open in New Tab", true}, {"open-window", "Open", "Open in New Window", false},
         {"quick-look", "Open", "Quick look", true}, {"open-with", "Open", "Open With", true}, {"always-with", "Open", "Always Open With", false},
         {"show-in-folder", "Open", "Show in Its Folder", true}, {"wallpaper", "Open", "Set as Wallpaper", true},
+        {"remind", "Open", "Remind Me of This…", false},
         {"archive-open", "Archives", "Open in Ark", true}, {"extract", "Archives", "Extract Here", true}, {"compress", "Archives", "Compress…", true},
         {"compress-program", "Archives", "Compress with Ark…", false},
         {"raven-send", "RAVEN, LOCKET and NOX", "Send with RAVEN…", true}, {"raven-to", "RAVEN, LOCKET and NOX", "RAVEN: send to a computer", true},

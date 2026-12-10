@@ -385,6 +385,59 @@ class MenuChoice(RavenPlaces):
         self.assertNotEqual(run(self.here / "one, two.png").returncode, 0)
         self.assertFalse(log.exists())
 
+    def test_remind_me_of_this_hands_the_file_and_the_time_to_its_script(self):
+        log = self.tmp / "remind.log"
+        (self.fake / "scripts/index-remind.sh").write_text(f'#!/bin/sh\n{{ for a in "$@"; do printf "[%s]" "$a"; done; echo; }} >> "{log}"\necho "On the checklist"\n')
+        m = self.menu("a.txt")
+        self.assertIn("remind", self.ids(m["more"]))                # there, but not in the short menu
+        self.assertNotIn("remind", self.ids(m["actions"]))
+        out = self.run_files(self.here, "--action", "remind", self.here / "a.txt", REVISH_FILES_ANSWER="tomorrow 9:00")
+        self.assertTrue(out["ran"])
+        self.assertEqual(out["state"]["status"], "On the checklist")
+        out = self.run_files(self.here, "--action", "remind", self.here / "folder", REVISH_FILES_ANSWER="")
+        self.assertEqual(log.read_text().splitlines(), [f"[{self.here}/a.txt][tomorrow 9:00]", f"[{self.here}/folder]"])   # nothing typed: no time handed on
+        log.unlink()
+        self.run_files(self.here, "--action", "remind", self.here / "a.txt")           # the question was closed: nothing is asked of the shell
+        self.assertFalse(log.exists())
+
+    def test_the_reminder_script_asks_the_shell_for_a_task_and_its_time(self):
+        # scripts/index-remind.sh against a stand-in `qs` that writes its calls down and answers as the shell would
+        self.assertEqual(subprocess.run(["sh", "-n", str(ROOT / "scripts/index-remind.sh")]).returncode, 0)
+        bin_dir = self.tmp / "remindbin"
+        bin_dir.mkdir()
+        log = self.tmp / "qs.log"
+        (bin_dir / "qs").write_text('#!/bin/sh\nshift 2\n{ for a in "$@"; do printf "[%s]" "$a"; done; echo; } >> "$QS_LOG"\n'
+                                    '[ "${QS_DOWN:-}" = 1 ] && exit 1\n[ "$4" = taskAdd ] && echo \'"t1d"\'\nexit 0\n')
+        (bin_dir / "qs").chmod(0o755)
+        pic = self.here / "plan, final.txt"
+        pic.write_text("x")
+        today = subprocess.run(["date", "+%F"], capture_output=True, text=True).stdout.strip()
+        tomorrow = subprocess.run(["date", "-d", "tomorrow", "+%F"], capture_output=True, text=True).stdout.strip()
+
+        def run(*args, **extra):
+            log.unlink(missing_ok=True)
+            env = dict(os.environ, PATH=f"{bin_dir}:{os.environ['PATH']}", QS_LOG=str(log), **extra)
+            r = subprocess.run(["sh", str(ROOT / "scripts/index-remind.sh"), *map(str, args)], env=env, capture_output=True, text=True, timeout=20)
+            calls = [c[len("[ipc][call][action]"):] for c in log.read_text().splitlines()] if log.exists() else []
+            return r.returncode, r.stdout.strip(), calls
+
+        a = self.here / "a.txt"
+        self.assertEqual(run(a), (0, "On STRATA's checklist: Look at a.txt", [f"[taskAdd][Look at a.txt][{today}]", f"[dutyFile][t1d][{a}]"]))
+        rc, said, calls = run(a, "14:30")
+        self.assertEqual((rc, calls), (0, [f"[taskAdd][Look at a.txt][{today}]", "[dutyAt][t1d][14:30]", f"[dutyFile][t1d][{a}]"]))
+        self.assertIn("(14:30)", said)
+        self.assertEqual(run(a, "+45")[2][1], "[dutyAt][t1d][+45]")
+        self.assertEqual(run(a, "Tomorrow", "9:00")[2][:2], [f"[taskAdd][Look at a.txt][{tomorrow}]", "[dutyAt][t1d][9:00]"])
+        self.assertEqual(run(a, "tomorrow")[2], [f"[taskAdd][Look at a.txt][{tomorrow}]", f"[dutyFile][t1d][{a}]"])
+        self.assertEqual(run(pic)[2], [f"[taskAdd][Look at plan  final.txt][{today}]"])            # a comma: out of the words, and the path is not handed over
+        for bad in ("soon", "25:00", "14:3", "+", "tomorrow noon", "14:30; rm -rf x"):
+            rc, said, calls = run(a, bad)
+            self.assertEqual((rc, calls), (2, []), bad)             # not a time: nothing is asked
+        rc, said, calls = run(a, "14:30", QS_DOWN="1")
+        self.assertEqual(rc, 1)
+        self.assertIn("nothing was added", said)
+        self.assertEqual(run(self.here / "missing")[0], 2)
+
     def test_the_menu_is_short_by_default_and_the_rest_waits_under_more(self):
         m = self.menu("folder")
         shown = self.ids(m["actions"])
@@ -465,6 +518,7 @@ class MenuChoice(RavenPlaces):
         take(self.menu("sealed.gpg"))
         take(self.menu("pack1.tar.gz"))
         (self.fake / "scripts/index-wallpaper.sh").write_text("#!/bin/sh\n")
+        (self.fake / "scripts/index-remind.sh").write_text("#!/bin/sh\n")
         from PIL import Image
         Image.new("RGB", (64, 48), (9, 9, 9)).save(self.here / "pic.png")
         take(self.menu("pic.png"))
