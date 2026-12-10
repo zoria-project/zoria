@@ -494,8 +494,13 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     default; on, the shell starts it now and at every start, off stops it; `services/RavenDrive.qml`), and in RAVEN's
     panel THE DRIVE: its state (folders, devices, who asks to join), ON/OFF, and ADD A PHONE, this computer's id as a
     QR code on white for the phone's Syncthing app to scan. `tests/raven_drive.py` (a private session; Syncthing on
-    the loopback, not announced): on, running, the code made, off, stopped. Not yet: pairing two computers through
-    RAVEN without typing ids, a try between two real machines and a real phone; the code was made but not pictured.
+    the loopback, not announced): on, running, the code made, off, stopped. Then pairing through RAVEN, no ids typed
+    (the engine's side by the INDEX session, 8b0c00f): SHARE THE DRIVE beside a computer in the panel; the other side
+    is asked like for a file ("NAME wants to share RAVEN's drive", the six digits the first time), and on ACCEPT each
+    side's drive knows the other's (`Raven.shareDrive`, the "drive" event → `RavenDrive.pair`). In the same test: a
+    second RAVEN offers, the offer accepted, it hears this computer's drive id and this one knows its own (a real
+    Syncthing id). RAVEN's notifications carry its icon (the two ravens, 0b5b139). Not yet: a try between two real
+    machines and a real phone; the QR code was made but not pictured.
 28. **SYSADMIN → COMPUTE: AI models and servers, and starting them** (relatively important). COMPUTE already holds
     containers and virtual machines (`services/Admin.qml`, `CatContainers`, `CatVirt`); a third part of it for the
     local models and inference servers: what is installed, start and stop, what each one uses (memory, GPU), which is

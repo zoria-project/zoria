@@ -35,6 +35,11 @@ Singleton {
         qrProc.running = true
     }
 
+    // a computer met through RAVEN told its drive id (Raven.qml, "drive"): know it; its address is found on the network
+    function pair(id, name) {
+        pairProc.command = ["sh", script, "pair", String(id), String(name || "RAVEN")]
+        pairProc.running = true
+    }
     function apply() {
         if (!keeper) return
         ctl.command = ["sh", script, Config.ravenDrive ? "start" : "stop"]
@@ -50,6 +55,7 @@ Singleton {
             onStreamFinished: {
                 const t = text.trim()
                 root.error = t.startsWith("error:") ? t.slice(6).trim() : ""
+                if (!Config.ravenDrive) { root.state = ({}); Raven.setDriveId("") }
                 root.refresh()
             }
         }
@@ -61,7 +67,23 @@ Singleton {
             onStreamFinished: {
                 const t = text.trim()
                 if (t.startsWith("error:")) { root.error = t.slice(6).trim(); root.state = ({}); return }
-                try { root.state = JSON.parse(t); if (Config.ravenDrive && root.state.running) root.error = "" } catch (e) {}
+                try {
+                    const was = root.state.id || ""
+                    root.state = JSON.parse(t)
+                    if (Config.ravenDrive && root.state.running) root.error = ""
+                    const now = root.state.running ? (root.state.id || "") : ""
+                    if (root.keeper && now !== was) Raven.setDriveId(now)      // RAVEN tells it to the computers it meets
+                } catch (e) {}
+            }
+        }
+    }
+    Process {
+        id: pairProc
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const t = text.trim()
+                if (t.startsWith("error:")) root.error = t.slice(6).trim()
+                root.refresh()
             }
         }
     }

@@ -92,7 +92,8 @@ FloatingPanel {
                         id: offCol
                         x: 10; y: 10; width: parent.width - 20; spacing: 6
                         Txt { Layout.fillWidth: true; wrapMode: Text.Wrap; font.bold: true
-                              text: off.modelData.from + " wants to send you " + off.modelData.files.map(f => f.name).join(", ") + "  ·  " + Raven.sizeText(off.modelData.total) }
+                              text: off.modelData.kind === "drive" ? off.modelData.from + " wants to share RAVEN's drive with this computer"
+                                  : off.modelData.from + " wants to send you " + off.modelData.files.map(f => f.name).join(", ") + "  ·  " + Raven.sizeText(off.modelData.total) }
                         Txt { Layout.fillWidth: true; wrapMode: Text.Wrap; color: off.modelData.known ? Theme.fgDim : Theme.fg; font.pixelSize: Theme.fontSmall
                               text: off.modelData.known ? "A computer you have accepted before  ·  " + root.fpText(off.modelData.fp)
                                   : "You have not met this computer. Its screen shows six digits now: accept only if they are " + off.modelData.code + "." }
@@ -147,6 +148,8 @@ FloatingPanel {
                         Txt { text: peer.modelData.name; font.bold: true }
                         Txt { color: Theme.fgFaint; font.pixelSize: Theme.fontSmall; text: peer.modelData.addr + "  ·  " + (peer.modelData.known ? "met before" : "not met yet") + "  ·  " + root.fpText(peer.modelData.fp) }
                     }
+                    Btn { visible: Config.ravenDrive && RavenDrive.running; label: "SHARE THE DRIVE"; flat: true; fontSize: 10
+                          Accessible.name: "Share RAVEN's drive with " + peer.modelData.name; onClicked: Raven.shareDrive(peer.modelData.id) }
                     Btn { visible: peer.modelData.known; label: "FORGET"; flat: true; fontSize: 10; onClicked: Raven.forget(peer.modelData.fp) }
                     Btn { visible: Raven.pending.length > 0; label: "SEND"; active: true; fontSize: 10; onClicked: Raven.sendTo(peer.modelData.id) }
                 }

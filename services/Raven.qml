@@ -92,6 +92,9 @@ Singleton {
     function refuse(id) { if (mirror.forward("refuse", [id])) return; command({ cmd: "refuse", id: id }); offers = offers.filter(o => o.id !== id) }
     function proceed(id) { if (mirror.forward("proceed", [id])) return; command({ cmd: "proceed", id: id }); confirms = confirms.filter(c => c.id !== id) }
     function cancel(id) { if (mirror.forward("cancel", [id])) return; command({ cmd: "cancel", id: id }); confirms = confirms.filter(c => c.id !== id); note(id, { state: "failed", text: "not sent" }) }
+    // the drive (services/RavenDrive.qml): this computer's drive id, told to the engine, and shared with a device
+    function setDriveId(id) { if (mirror.inApp) return; command({ cmd: "driveid", id: String(id || "") }) }
+    function shareDrive(peerId) { if (mirror.forward("shareDrive", [peerId])) return; command({ cmd: "drive", to: peerId, id: RavenDrive.state.id || "" }) }
     function forget(fp) { if (mirror.forward("forget", [fp])) return; command({ cmd: "forget", fp: fp }); peers = peers.map(p => p.fp === fp ? Object.assign({}, p, { known: false }) : p) }
     function openInbox() { Quickshell.execDetached(["sh", "-c", 'mkdir -p "$1" && exec sh "$2" --fm "$3" "$1"', "sh", dir, Quickshell.shellPath("scripts/open-folder.sh"), Config.fileManager]) }
     function sizeText(n) { return n >= 1073741824 ? (n / 1073741824).toFixed(1) + " GB" : n >= 1048576 ? (n / 1048576).toFixed(1) + " MB" : n >= 1024 ? Math.round(n / 1024) + " kB" : n + " B" }
@@ -107,21 +110,31 @@ Singleton {
         try { e = JSON.parse(line) } catch (err) { return false }
         if (!e || !e.ev) return false
         switch (e.ev) {
-        case "hello": me = e; running = e.ok !== false; lastError = ""; break
+        case "hello": me = e; running = e.ok !== false; lastError = ""; if (RavenDrive.running) setDriveId(RavenDrive.state.id); break
         case "peer": peers = peers.filter(p => p.id !== e.id).concat([e]).sort((a, b) => String(a.name).localeCompare(String(b.name))); break
         case "gone": peers = peers.filter(p => p.id !== e.id); break
         case "offer":
             offers = offers.filter(o => o.id !== e.id).concat([e])
+            if (e.kind === "drive") {                         // another computer wants to share RAVEN's drive with this one
+                Panels.setOpen("raven", true)
+                Quickshell.execDetached(["notify-send", "-a", "RAVEN", "-i", Quickshell.shellPath("assets/app-icons/revish-raven.svg"), e.from + " wants to share RAVEN's drive",
+                                         (e.known ? "" : "A device you have not met: compare the digits " + e.code + ". ") + "Accept or refuse in RAVEN."])
+                break
+            }
             note(e.id, { way: "in", total: e.total || 0, label: (e.files || []).map(f => f.name).join(", ") + " from " + e.from })
             Panels.setOpen("raven", true)                    // someone is asking: it is shown, not hidden in a tray
-            Quickshell.execDetached(["notify-send", "-a", "RAVEN", "-i", "document-send", e.from + " wants to send you " + ((e.files || []).length === 1 ? e.files[0].name : (e.files || []).length + " files"),
+            Quickshell.execDetached(["notify-send", "-a", "RAVEN", "-i", Quickshell.shellPath("assets/app-icons/revish-raven.svg"), e.from + " wants to send you " + ((e.files || []).length === 1 ? e.files[0].name : (e.files || []).length + " files"),
                                      sizeText(e.total || 0) + (e.known ? "" : " · a device you have not met: compare the digits " + e.code) + ". Accept or refuse in RAVEN."])
             break
         case "confirm": confirms = confirms.filter(c => c.id !== e.id).concat([e]); note(e.id, { way: "out", label: "to " + e.to }); Panels.setOpen("raven", true); break
         case "progress": note(e.id, { way: e.way, done: e.done || 0, total: e.total || 0 }); break
         case "done":
             note(e.id, { way: e.way, state: "done", paths: e.paths || [], label: (e.paths || []).map(p => String(p).split("/").pop()).join(", ") + (e.way === "in" ? " from " + e.from : " to " + e.to) })
-            if (e.way === "in") Quickshell.execDetached(["notify-send", "-a", "RAVEN", "-i", "document-save", "Received " + (e.paths || []).length + " file(s) from " + e.from, dir.replace(home, "~")])
+            if (e.way === "in") Quickshell.execDetached(["notify-send", "-a", "RAVEN", "-i", Quickshell.shellPath("assets/app-icons/revish-raven.svg"), "Received " + (e.paths || []).length + " file(s) from " + e.from, dir.replace(home, "~")])
+            break
+        case "drive":                                         // the drive ids were exchanged: know the other computer's
+            if (e.drive) RavenDrive.pair(e.drive, e.name || "")
+            else lastError = (e.name || "The other computer") + "'s drive is off: switch it on there, then share again"
             break
         case "error":
             lastError = e.text || ""
