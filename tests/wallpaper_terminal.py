@@ -100,8 +100,10 @@ def main():
         check(terminal(env).get("foreground", "").lower() == fg, f"and its text colour too ({terminal(env).get('foreground')} / {fg})")
         check(bg != named[0].lower(), "which is not the palette the preset named")
         call(env, "preset", "STANDARD")
-        ok = wait(lambda: terminal(env).get("background", "").lower() == named[0].lower())
-        check(ok, f"applying the preset brings its own terminal palette back ({terminal(env).get('background')} / {named[0]})")
+        # STANDARD's terminal follows the desktop ("config.terminalPalette": "shell"): its ground is the preset's own
+        own = json.loads((ROOT / "presets/standard.json").read_text())["values"]["theme.bg"].lower()
+        ok = wait(lambda: terminal(env).get("background", "").lower() == own)
+        check(ok, f"applying the preset brings the preset's own colours back to the terminal ({terminal(env).get('background')} / {own})")
 
     print("FAILED: " + "; ".join(fails) if fails else "grain switch and wallpaper colours: all checks passed")
     return 1 if fails else 0
