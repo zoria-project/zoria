@@ -456,6 +456,8 @@ PanelWindow {
                         }
                     }
 
+                    TodayDuties { Layout.fillWidth: true }      // today's open tasks and habits (STRATA)
+
                     // ------------------------------------------------ 5. Media Card
                     MediaCard {
                         Layout.fillWidth: true

@@ -317,6 +317,11 @@ PanelWindow {
                 }
             }
 
+            TodayDuties {                          // today's open tasks and habits (STRATA), only while there are any
+                Layout.row: 2 + ControlLayout.row("reminders") * 10
+                Layout.fillWidth: true
+            }
+
             MediaCard {
                 Layout.row: 1 + ControlLayout.row("media") * 10
                 Layout.fillWidth: true

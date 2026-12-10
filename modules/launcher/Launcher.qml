@@ -254,6 +254,8 @@ PanelWindow {
         { name: "keys",         desc: "the shortcut sheet — every key this desktop answers to", js: () => Ui.toggleHelp() },
         { name: "welcome",      desc: "the first-run welcome: a look, what is missing, default apps, the keys", js: () => Ui.openWelcome() },
         { name: "settings",     desc: "TUNER — settings, theme, shortcuts", js: () => Panels.setOpen("cfg", true) },
+        // STRATA's checklist from here (ROADMAP 76): "todo call the bank 14:30", "todo tomorrow renew the passport"
+        { name: "todo",         arg: "[tomorrow] what [14:30]", desc: "STRATA — put a task on today's checklist (or tomorrow's); a time at the end reminds", js: a => root.addTask(a) },
         { name: "quick",        arg: "list | hide NAME | show NAME | toggle NAME", optional: true,
           desc: "show or hide one quick toggle in CONTROL", js: a => Settings.quickCommand(a) },
         { name: "blocks",       desc: "COMMANDS — edit custom blocks shown in CONTROL", js: () => Panels.setOpen("commands", true) },
@@ -595,6 +597,16 @@ PanelWindow {
         else if (r.act === "sidebar") Ui.sidebar = true
         else if (r.act === "reload") ShellLock.reload(true)
         else if (r.act === "panel") Panels.bring(r.panel)
+    }
+
+    // "todo …": a task for today, or for tomorrow when it starts with that word; said back as a notification
+    function addTask(words) {
+        let text = String(words || "").trim(), day = new Date()
+        if (text === "") { Journal.openDay(Journal.today); return }
+        const m = text.match(/^(tomorrow|jutro)\s+(.*)$/i)
+        if (m) { day.setDate(day.getDate() + 1); text = m[2] }
+        const id = Duties.addTask(text, Journal.dateKey(day))
+        if (id !== "") Quickshell.execDetached(["notify-send", "-a", "STRATA", "-i", "appointment-new", "TASK // " + Duties.parse(text).text, (m ? "tomorrow" : "today") + (Duties.parse(text).at ? " · " + Duties.parse(text).at : "")])
     }
 
     function complete() {

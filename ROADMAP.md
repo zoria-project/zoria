@@ -893,8 +893,10 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
 76. **STRATA in the rest of the desktop.** The user, 2026-12-10. Done the same day: the bar's calendar shows the
     chosen day's checklist (a click ticks a task), a ring under every day with a task still open, and OPEN IN
     STRATA takes the panel to that day (`Journal.openDay`). Worth doing next, in this order:
-    - the launcher: `todo buy milk tomorrow 14:30` adds a task; open tasks are found by the ordinary search;
-    - CONTROL: today's open tasks as a block (tick from there), beside the reminders it has;
+    - ~~the launcher~~ done 2026-12-10: `>todo call the bank 14:30`, `>todo tomorrow renew the passport` (a
+      notification says it back); open tasks in the ordinary search are still to do;
+    - ~~CONTROL~~ done 2026-12-10: today's open tasks and habits under the quick toggles, a click ticks one, STRATA
+      opens the day (`modules/sidebar/TodayDuties.qml`; shown only while something is open);
     - the lock screen and the greeting: "3 things today" under the date;
     - NOX: "what is on today", and a task made from what it was asked to remember (only when asked);
     - the calendar's own events (the .ics sources) on STRATA's checklist as read-only rows, and a task with a
