@@ -896,7 +896,7 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     chosen day's checklist (a click ticks a task), a ring under every day with a task still open, and OPEN IN
     STRATA takes the panel to that day (`Journal.openDay`). Worth doing next, in this order:
     - ~~the launcher~~ done 2026-12-10: `>todo call the bank 14:30`, `>todo tomorrow renew the passport` (a
-      notification says it back); open tasks in the ordinary search are still to do;
+      notification says it back); an open task is found by its words in the ordinary search, Enter opens its day;
     - ~~CONTROL~~ done 2026-12-10: today's open tasks and habits under the quick toggles, a click ticks one, STRATA
       opens the day (`modules/sidebar/TodayDuties.qml`; shown only while something is open);
     - the lock screen and the greeting: "3 things today" under the date;

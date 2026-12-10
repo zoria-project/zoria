@@ -432,6 +432,15 @@ PanelWindow {
             }
         }
 
+        // STRATA's open tasks, by their words: Enter opens the day one is on (ROADMAP 76)
+        if (q.length >= 3) {
+            for (const t of Duties.tasks) {
+                if (t.done || String(t.text).toLowerCase().indexOf(q) < 0) continue
+                const when = t.day === "" || t.day === Journal.today ? "today" : Qt.formatDate(Journal.dateOf(t.day), "ddd d MMM")
+                hits.push({ kind: "special", name: Theme.g(0xF0328) + "  " + t.text + "   · to do, " + when + (t.at ? " " + t.at : ""), act: "task", day: t.day || Journal.today, s: 38 })
+            }
+        }
+
         // built-in commands (the > palette, searchable without the prefix)
         if (q !== "") {
             for (const p of palette) {
@@ -597,6 +606,7 @@ PanelWindow {
         else if (r.act === "sidebar") Ui.sidebar = true
         else if (r.act === "reload") ShellLock.reload(true)
         else if (r.act === "panel") Panels.bring(r.panel)
+        else if (r.act === "task") Journal.openDay(r.day)
     }
 
     // "todo …": a task for today, or for tomorrow when it starts with that word; said back as a notification
