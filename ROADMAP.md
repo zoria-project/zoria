@@ -912,11 +912,19 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
 
 77. **zaiacfs, built out.** See 49: stable window ids, the panels and the pins as files, real FUSE tests; and 76's
     `tasks/`.
-    Done 2026-12-10 by the INDEX session (50e7115 and the commits before it): a window keeps its number while others
-    open and close, across a reload of the shell (a preset switch) and after the daemon is killed; `win/`, `panels/`,
-    `pins/` and `tasks/` are files that act (a window closed, a panel opened, the shell's pins, STRATA's checklist).
-    `tests/zaiac_session.py`: a private session with real windows, all good; on labwc the focus steps are skipped
-    and said to be. Not tried: Hyprland and Wayfire in that test, custom mount paths beyond what it covers.
+    Done 2026-12-10 by the INDEX session (69378dd, 50e7115 and a follow-up), all four parts:
+    (1) a window has a number for as long as it lives, a closed window's number is not used again, and the numbers
+    survive a reload of the shell (a preset switch; kept in a file beside the mount) and a restart of the daemon;
+    (2) `panels/` (each with its label, glyph, hint, state and a `ctl` that opens, closes or toggles) and `pins/`
+    (a file a pin: `rm` unpins, `touch` pins; `ctl` adds, removes, moves);
+    (3) `tasks/` (a file an open task or habit of today: `rm` ticks it; a line into `tasks/new` adds one);
+    (4) tests: `tests/test_zaiacfs.py`, 19 on real FUSE mounts (reads, writes, a daemon killed and replaced on the
+    same mount, a mount path with spaces, what the daemon and the fish CLI refuse); `tests/zaiac_session.py`, a
+    private session with real windows where the effect is looked for on the desktop: Wayfire 37 good, none skipped;
+    labwc 36 good, one skipped and said to be (labwc does not act on a focus request); Hyprland not run.
+    The fish CLI has `zaiac panel`, `pins` and `task` with completions. Found and fixed on the way: asked to quit, the
+    daemon stayed until the next look at a file (a shell restart left the old one behind).
+
 78. **Find more icons and colours, as the big desktops do.** A button by the icon themes and one by the colour
     schemes that opens the freedesktop.org catalogue pages for each (see 69; check the pages before shipping).
     Done 2026-12-10: "Find more…" by the icon themes and by the colour schemes opens the community catalogue's page
