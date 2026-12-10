@@ -416,7 +416,7 @@
     },
     "halcyon": {
       "background": null,
-      "greeter": "halcyon-root.png",
+      "greeter": "halcyon-lab.png",
       "blur": 0,
       "brightness": 1.0,
       "clock_font": [

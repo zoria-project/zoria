@@ -45,6 +45,23 @@ inline QImage coverOf(const QString& path) {
     return img;
 }
 
+// the same picture as a file other programs can show (a desktop's media panel is given its address over MPRIS): kept in
+// the cache under a name made of the song's path and time, so it is made once; "" when the song has no picture
+inline QString coverFile(const QString& path) {
+    QFileInfo fi(path);
+    if (!fi.isFile()) return QString();
+    const QString key = QString::fromLatin1(QCryptographicHash::hash((fi.absoluteFilePath() + ":" + QString::number(fi.lastModified().toSecsSinceEpoch())).toUtf8(),
+                                                                     QCryptographicHash::Sha1).toHex().left(20));
+    const QString dir = cacheDir() + "/covers", file = dir + "/" + key + ".jpg", none = dir + "/" + key + ".none";
+    if (QFileInfo::exists(file)) return file;
+    if (QFileInfo::exists(none)) return QString();
+    QDir().mkpath(dir);
+    QImage img = coverOf(path);
+    if (img.isNull()) { QFile f(none); (void)f.open(QIODevice::WriteOnly); return QString(); }       // remembered: not looked for again
+    if (img.width() > 640 || img.height() > 640) img = img.scaled(640, 640, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+    return img.convertToFormat(QImage::Format_RGB888).save(file, "JPEG", 90) ? file : QString();
+}
+
 class Engine {
 public:
     mpv_handle* mpv = nullptr;
@@ -335,6 +352,8 @@ public:
         m["xesam:url"] = QUrl::fromLocalFile(t->path).toString();
         m["mpris:length"] = qlonglong((e->length > 0 ? e->length : t->length) * 1e6);
         if (t->track) m["xesam:trackNumber"] = t->track;
+        QString art = coverFile(t->path);                      // the album's picture, for whoever shows what plays
+        if (!art.isEmpty()) m["mpris:artUrl"] = QUrl::fromLocalFile(art).toString();
         return m;
     }
     QVariantMap root() const {

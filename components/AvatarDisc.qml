@@ -47,7 +47,13 @@ Item {
             if (!ready) return
             ctx.save()
             ctx.beginPath(); ctx.arc(width / 2, height / 2, width / 2, 0, 2 * Math.PI); ctx.closePath(); ctx.clip()
-            ctx.drawImage(src, 0, 0, width, height)
+            // a picture that is not square shows its middle square, never squeezed (one framed in the crop is square already)
+            const probe = ctx.createImageData(src)
+            const iw = probe ? probe.width : 0, ih = probe ? probe.height : 0
+            if (iw > 0 && ih > 0 && iw !== ih) {
+                const side = Math.min(iw, ih)
+                ctx.drawImage(src, (iw - side) / 2, (ih - side) / 2, side, side, 0, 0, width, height)
+            } else ctx.drawImage(src, 0, 0, width, height)
             ctx.restore()
         }
     }

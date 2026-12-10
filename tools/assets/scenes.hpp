@@ -11,6 +11,7 @@
 //   ATTACHE    office     an office after hours: the black laptop under the lamp, the tabby on the folders at its keys
 //   BENTO      train      a train's table at dusk: the grey laptop charging, the tabby watching a bird keep pace
 //   MEMO       cubicle    a cubicle by day: the laptop docked by a beige monitor, the tabby asleep on top of it
+//   HALCYON    lab        a workstation room by day: a deep monitor on a beige desk, tapes and a printer, the cat on the monitor
 //
 // Everything is original; signs are made-up strokes, no words, no one else's names or characters. The centre stays free
 // for the login panel (Main.qml: 440 px wide, centred). Python's random numbers (pyrandom.hpp), rounding (half to even)
@@ -1925,6 +1926,165 @@ inline Canvas wonderland(const Colours& col, const RGB& brass, bool daylight, bo
     return c;
 }
 
+// ================================================================================================ HALCYON: the lab
+// A workstation room of the early nineties, by day: a deep monitor on a beige desk with its flat base unit, a keyboard
+// and a three-button mouse, manuals in ring binders on the shelf above; across the room a cabinet with a tape drive and
+// a row of lights, a line printer with its fanfold paper. The playful one: the cat on top of the warm monitor with its
+// tail down over the screen, a pair of eyes on the screen watching it, a mug, a real mouse by the mouse. The quiet one:
+// the room alone, the screen showing its clock. Nothing of anyone's own marks, names or pictures.
+inline Canvas halcyon(bool quiet) {
+    const RGB bg = hx("#c9c5bb"), alt = hx("#bcb8ad"), raised = hx("#d2cec4"), ink = hx("#1c1f24"), dim = hx("#55585e"), faint = hx("#a39f95"),
+              light = hx("#f3f1ea"), teal = hx("#2f6f73"), red = hx("#a8322a"), amber = hx("#8a5a12"), putty = hx("#d8d0bc"), puttyDark = hx("#b3aa94");
+    const int FLOOR = 140;
+    PyRandom rnd(66);
+    Canvas c(bg);
+    // a bevelled box the way the preset draws its own: light above and left, dark below and right
+    auto box = [&](int x0, int y0, int x1, int y1, const RGB& fill) {
+        c.rect(x0, y0, x1, y1, fill);
+        c.rect(x0, y0, x1, y0, mix(fill, light, 0.7)); c.rect(x0, y0, x0, y1, mix(fill, light, 0.7));
+        c.rect(x0, y1, x1, y1, mix(fill, ink, 0.45)); c.rect(x1, y0, x1, y1, mix(fill, ink, 0.45));
+    };
+    // the wall: a faint dither towards the ceiling, a dado rail, the skirting; the floor in big tiles
+    for (int y = 0; y < FLOOR; y++)
+        for (int x = 0; x < SW; x++)
+            if (y < 40 && BAYER[y % 4][x % 4] < 4 - y / 10) c.p(x, y, mix(bg, raised, 0.8));
+    c.rect(0, 96, SW - 1, 97, alt); c.rect(0, 98, SW - 1, 98, faint);
+    for (int y = 99; y < FLOOR - 3; y++) for (int x = 0; x < SW; x++) c.p(x, y, mix(bg, alt, 0.55));
+    c.rect(0, FLOOR - 3, SW - 1, FLOOR, alt); c.rect(0, FLOOR - 3, SW - 1, FLOOR - 3, dim);
+    for (int y = FLOOR + 1; y < SH; y++) {
+        int row = (y - FLOOR - 1) / 10;
+        for (int x = 0; x < SW; x++) {
+            int col = (x + (row % 2) * 12) / 24;
+            c.p(x, y, (row + col) % 2 ? mix(bg, alt, 0.9) : mix(alt, dim, 0.18));
+        }
+    }
+    // the window in the middle of the wall, high: slatted light across the floor below it
+    int wx0 = 132, wx1 = 188, wy0 = 12, wy1 = 46;
+    box(wx0 - 3, wy0 - 3, wx1 + 3, wy1 + 3, alt);
+    c.rect(wx0, wy0, wx1, wy1, light);
+    for (int y = wy0 + 2; y <= wy1; y += 4) c.rect(wx0, y, wx1, y + 1, mix(light, teal, 0.22));   // the blinds, half turned
+    c.rect(160, wy0, 160, wy1, dim); c.frame(wx0, wy0, wx1, wy1, dim);
+    for (int y = FLOOR + 2; y < SH; y++) {
+        int n = y - FLOOR;
+        for (int x = wx0 - 6 + n / 2; x < wx1 - 6 + n / 2; x++)
+            if (((y / 3) % 2) == 0) c.blend(x, y, light, 0.35);
+    }
+    // ---------------------------------------------------------------- left: the desk and the workstation
+    int dx0 = 6, dx1 = 126, dtop = 108;
+    box(dx0, dtop, dx1, dtop + 5, putty);
+    box(dx0 + 3, dtop + 6, dx0 + 30, FLOOR - 1, puttyDark);                       // a pedestal of drawers
+    for (int n = 0; n < 3; n++) { box(dx0 + 5, dtop + 8 + n * 8, dx0 + 28, dtop + 14 + n * 8, putty); c.rect(dx0 + 14, dtop + 11 + n * 8, dx0 + 19, dtop + 11 + n * 8, dim); }
+    c.rect(dx1 - 6, dtop + 6, dx1 - 3, FLOOR - 1, puttyDark); c.rect(dx1 - 6, dtop + 6, dx1 - 6, FLOOR - 1, dim);
+    // the shelf above, the manuals in ring binders, a box of tapes
+    box(8, 42, 104, 45, puttyDark);
+    c.rect(12, 46, 13, 50, dim); c.rect(98, 46, 99, 50, dim);                     // its brackets
+    const std::vector<RGB> spines = {light, mix(light, teal, 0.5), mix(light, amber, 0.4), raised, mix(light, red, 0.35), mix(light, ink, 0.25)};
+    for (int x = 11; x < 76;) {
+        int w = int(rnd.randrange(5, 9)), hgt = int(rnd.randrange(20, 27));
+        RGB spine = rnd.choice(spines);
+        if (rnd.random() < 0.15 && x < 66) {                                      // one leaning on the next
+            for (int n = 0; n < hgt; n++) { c.rect(x + n / 6, 41 - n, x + w + n / 6, 41 - n, spine); c.p(x + n / 6, 41 - n, dim); c.p(x + w + n / 6, 41 - n, dim); }
+            x += w + 5;
+            continue;
+        }
+        c.rect(x, 42 - hgt, x + w, 41, spine); c.frame(x, 42 - hgt, x + w, 41, dim);
+        c.rect(x + 1, 46 - hgt, x + w - 1, 50 - hgt, mix(spine, ink, 0.25));        // the label, strokes for a title
+        c.p(x + w / 2, 37, dim); c.p(x + w / 2, 39, dim);                           // the ring's rivets
+        x += w + 1;
+    }
+    box(80, 30, 100, 41, alt); c.rect(82, 33, 98, 33, dim); c.rect(82, 36, 98, 36, dim); c.rect(82, 39, 98, 39, dim);   // tapes in their cases
+    // the base unit, flat, the monitor on it: deep, its back running off behind
+    box(34, 100, 96, 107, putty);
+    c.rect(38, 103, 60, 104, ink);                                                // the drive's slot
+    c.p(90, 103, hx("#2f9f5a")); c.rect(64, 105, 84, 105, puttyDark);
+    int mx0 = 40, mx1 = 90, my0 = 60, my1 = 98;
+    for (int n = 0; n < 12; n++) c.rect(mx1 + 1 + n, my0 + 3 + n / 2, mx1 + 1 + n, my1 - 3 - n / 2, mix(puttyDark, ink, 0.1 + n * 0.01));   // the tube's back
+    box(mx0, my0, mx1, my1, putty);
+    c.rect(mx0 + 16, my1 + 1, mx1 - 16, my1 + 1, puttyDark);                       // its foot
+    int sx0 = mx0 + 5, sx1 = mx1 - 5, sy0 = my0 + 4, sy1 = my1 - 8;
+    c.rect(sx0 - 1, sy0 - 1, sx1 + 1, sy1 + 1, ink);
+    for (int y = sy0; y <= sy1; y++) for (int x = sx0; x <= sx1; x++) c.p(x, y, (x + y) % 2 ? hx("#5a6a6c") : hx("#3f4c4e"));   // the root's grey weave
+    c.p(sx0, sy0, ink); c.p(sx1, sy0, ink); c.p(sx0, sy1, ink); c.p(sx1, sy1, ink);   // the glass's round corners
+    c.p(mx1 - 6, my1 - 4, hx("#2f9f5a")); c.rect(mx0 + 5, my1 - 4, mx0 + 12, my1 - 4, puttyDark);
+    auto window = [&](int x0, int y0, int x1, int y1) {                           // a window on the screen: a title bar, a white page
+        c.rect(x0, y0, x1, y1, light); c.frame(x0, y0, x1, y1, ink);
+        c.rect(x0 + 1, y0 + 1, x1 - 1, y0 + 2, teal);
+    };
+    window(sx0 + 2, sy0 + 2, sx0 + 22, sy0 + 17);                                 // a terminal: lines of made-up strokes, a cursor
+    for (int n = 0; n < 4; n++) c.rect(sx0 + 4, sy0 + 6 + n * 3, sx0 + 6 + int(rnd.randrange(5, 15)), sy0 + 6 + n * 3, dim);
+    c.rect(sx0 + 4, sy0 + 15, sx0 + 5, sy0 + 15, ink);
+    window(sx1 - 14, sy0 + 2, sx1 - 2, sy0 + 15);                                 // the clock: a round face, its hands at ten past ten
+    c.disc(sx1 - 8, sy0 + 10, 4, light);
+    for (auto [tx, ty] : std::vector<std::pair<int, int>>{{sx1 - 8, sy0 + 6}, {sx1 - 4, sy0 + 10}, {sx1 - 8, sy0 + 14}, {sx1 - 12, sy0 + 10}}) c.p(tx, ty, dim);
+    steps({{sx1 - 8, sy0 + 10}, {sx1 - 10, sy0 + 8}}, [&](int x, int y) { c.p(x, y, ink); });
+    steps({{sx1 - 8, sy0 + 10}, {sx1 - 6, sy0 + 7}}, [&](int x, int y) { c.p(x, y, ink); });
+    // the keyboard, the mouse on its pad with three buttons, its tail to the base unit
+    box(36, 111, 84, 115, raised);
+    for (int y = 112; y <= 114; y++) for (int x = 38; x < 83; x += 2) c.p(x + (y % 2), y, puttyDark);
+    c.rect(96, 110, 116, 116, mix(teal, bg, 0.55)); c.frame(96, 110, 116, 116, mix(teal, ink, 0.3));
+    box(102, 111, 109, 115, raised);
+    c.p(103, 112, dim); c.p(105, 112, dim); c.p(107, 112, dim);                   // one, two, three
+    steps({{105, 110}, {104, 108}, {98, 107}}, [&](int x, int y) { c.p(x, y, dim); });
+    // the chair, pushed back, seen from behind
+    box(52, 118, 78, 134, mix(teal, ink, 0.35));
+    c.rect(63, 135, 66, 150, dim);
+    c.rect(52, 151, 78, 152, dim);
+    for (int wx : {52, 65, 78}) c.disc(wx, 154, 1, ink);
+    // ---------------------------------------------------------------- right: the cabinet with its tape, the printer
+    int cx0 = 250, cx1 = 312, cy0 = 34;
+    box(cx0, cy0, cx1, FLOOR - 1, alt);
+    box(cx0 + 4, cy0 + 4, cx1 - 4, cy0 + 40, mix(alt, ink, 0.55));               // the tape drive's dark window
+    for (int cxr : {cx0 + 18, cx1 - 18}) {                                        // two reels, the tape between them
+        c.disc(cxr, cy0 + 18, 10, mix(light, ink, 0.2)); c.disc(cxr, cy0 + 18, 7, mix(amber, ink, 0.5)); c.disc(cxr, cy0 + 18, 2, light);
+        for (auto [ox, oy] : std::vector<std::pair<int, int>>{{0, -5}, {4, 3}, {-4, 3}}) c.p(cxr + ox, cy0 + 18 + oy, light);
+    }
+    steps({{cx0 + 18, cy0 + 28}, {cx0 + 26, cy0 + 35}, {cx1 - 26, cy0 + 35}, {cx1 - 18, cy0 + 28}}, [&](int x, int y) { c.p(x, y, mix(amber, ink, 0.6)); });
+    box(cx0 + 4, cy0 + 44, cx1 - 4, cy0 + 56, raised);                           // the panel of lights and switches
+    for (int n = 0; n < 12; n++) {
+        RGB lamp = rnd.random() < 0.55 ? hx("#2f9f5a") : rnd.random() < 0.6 ? mix(amber, light, 0.3) : mix(alt, ink, 0.4);
+        c.rect(cx0 + 8 + n * 4, cy0 + 47, cx0 + 9 + n * 4, cy0 + 48, lamp);
+        c.rect(cx0 + 8 + n * 4, cy0 + 52, cx0 + 9 + n * 4, cy0 + 53, dim);
+    }
+    c.p(cx1 - 8, cy0 + 47, red);
+    for (int y = cy0 + 62; y < FLOOR - 6; y += 3) c.rect(cx0 + 6, y, cx1 - 6, y, mix(alt, ink, 0.3));   // the vents below
+    c.rect(cx0, FLOOR, cx1, FLOOR, dim);
+    // the line printer beside it, fanfold paper out of its top and down into a box
+    int px0 = 204, px1 = 244, py0 = 96;
+    box(px0, py0, px1, FLOOR - 1, putty);
+    box(px0 + 3, py0 + 3, px1 - 3, py0 + 12, mix(putty, ink, 0.6));              // its smoked lid
+    c.rect(px0 + 5, py0 + 16, px0 + 12, py0 + 17, dim); c.p(px1 - 6, py0 + 16, hx("#2f9f5a"));
+    RGB paper = light, bar = mix(light, hx("#7fb08a"), 0.45);
+    for (int y = py0 - 16; y <= py0 + 2; y++) {
+        c.rect(px0 + 7, y, px1 - 7, y, (y / 3) % 2 ? bar : paper);
+        c.p(px0 + 7, y, faint); c.p(px1 - 7, y, faint);
+        if (y % 2 == 0) { c.p(px0 + 8, y, faint); c.p(px1 - 8, y, faint); }      // the sprocket holes
+    }
+    c.rect(px0 + 7, py0 - 17, px1 - 7, py0 - 17, faint);
+    box(px0 + 4, FLOOR + 6, px1 - 4, FLOOR + 22, mix(amber, light, 0.55));       // the box the paper folds into
+    for (int n = 0; n < 5; n++) c.rect(px0 + 7, FLOOR + 4 - n, px1 - 7, FLOOR + 4 - n, n % 2 ? bar : paper);
+    if (quiet) return c;
+    // ---------------------------------------------------------------- the playful one
+    // a pair of eyes on the screen, looking up at the cat
+    window(sx0 + 3, sy1 - 12, sx0 + 19, sy1 - 2);
+    for (int ex : {sx0 + 8, sx0 + 14}) { c.disc(ex, sy1 - 6, 2, light); c.frame(ex - 2, sy1 - 8, ex + 2, sy1 - 4, ink); c.p(ex + 1, sy1 - 8, ink); c.p(ex + 1, sy1 - 7, ink); }
+    // the cat on top of the warm monitor, its tail down over the glass
+    RGB black{24, 24, 27}, white{240, 240, 236};
+    c.sprite(mx0 + 14, my0 - 12, {"..B.....B..", "..BB...BB..", "..BBBBBBB..", ".BBeBBBeBB.", ".BBBBpBBBB.", "..BBWWWBB..", "..BBWWWBB..", ".BBBWWWBBB.",
+                                  ".BBBWWWBBB.", "BBBBWWWBBBB", "BBBBBBBBBBB", "BWWBBBBBWWB"},
+             {{'B', black}, {'W', white}, {'e', hx("#9fd8a0")}, {'p', {230, 140, 150}}});
+    steps({{mx0 + 25, my0 - 2}, {mx0 + 29, my0 + 2}, {mx0 + 30, my0 + 9}, {mx0 + 28, my0 + 15}, {mx0 + 30, my0 + 19}}, [&](int x, int y) { c.p(x, y, black); c.p(x + 1, y, black); });
+    // a mug with steam, and a real mouse come to look at the other one
+    box(88, 111, 93, 116, light); c.rect(89, 111, 92, 111, hx("#5a3c28")); c.frame(94, 112, 95, 115, faint);
+    for (int n = 0; n < 6; n++) c.p(90 + pyround(std::sin(n * 1.1)), 109 - n, mix(bg, light, n % 2 ? 0.9 : 0.6));
+    c.sprite(118, 113, {"..GG.", ".GGGG", "GGGGG"}, {{'G', mix(dim, bg, 0.2)}});
+    c.p(123, 114, ink); c.p(117, 115, {230, 140, 150});
+    steps({{118, 115}, {114, 117}, {111, 116}}, [&](int x, int y) { c.p(x, y, mix(dim, bg, 0.2)); });
+    // a printout torn off, on the floor, and a moth at the window's light
+    c.rect(196, FLOOR + 26, 214, FLOOR + 30, paper); c.rect(196, FLOOR + 28, 214, FLOOR + 28, bar); c.p(215, FLOOR + 30, faint);
+    c.sprite(176, 52, {"#.#", "###", ".#."}, {{'#', dim}});
+    return c;
+}
+
 inline Colours colours(const std::string& bg, const std::string& fg, const std::string& ac, const std::string& cr) { return {hx(bg), hx(fg), hx(ac), hx(cr)}; }
 inline RidgePalette ridgePalette(const std::string& top, const std::string& low, const std::string& far, const std::string& near,
                                  const std::string& ink, const std::string& accent, const std::string& sun, bool night) {
@@ -1970,6 +2130,7 @@ inline std::vector<std::pair<std::string, std::function<pil::Image()>>> all() {
     add("attache-office", [](bool q) { return attache(q); });
     add("bento-train", [](bool q) { return bento(q); });
     add("memo-cubicle", [](bool q) { return memo(q); });
+    add("halcyon-lab", [](bool q) { return halcyon(q); });
     return out;
 }
 

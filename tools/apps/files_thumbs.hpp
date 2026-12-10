@@ -22,6 +22,8 @@
 #include <QUrl>
 #include <QWaitCondition>
 
+#include <algorithm>
+#include <atomic>
 #include <memory>
 
 namespace thumbs {
@@ -84,6 +86,17 @@ public:
         return true;
     }
     void forget() { QMutexLocker lock(&m_mutex); m_wanted.clear(); }   // another folder now: what was asked is not needed
+    // only these are still wanted: the folders on screen changed, and what was asked for the ones left is dropped
+    void keep(const QSet<QString>& paths) {
+        QMutexLocker lock(&m_mutex);
+        QStringList still;
+        for (const QString& p : m_wanted) if (paths.contains(p)) still.append(p);
+        m_wanted = still;
+    }
+    // how big the window shows a thumbnail: what is handed over is made that size here, in the worker, so the full-size
+    // ones never pile up on their way to the window (the cache keeps its 256 all the same)
+    void setEdge(int edge) { m_edge = std::clamp(edge, 16, Edge); }
+    int waiting() { QMutexLocker lock(&m_mutex); return int(m_wanted.size()); }
     QList<Ready> collect() { QMutexLocker lock(&m_mutex); QList<Ready> out; out.swap(m_ready); return out; }
     bool idle() { QMutexLocker lock(&m_mutex); return m_wanted.isEmpty() && !m_busy; }
 
@@ -105,6 +118,7 @@ private:
     QSet<QString> m_failed;
     std::unique_ptr<QThread> m_thread;
     bool m_quit = false, m_busy = false;
+    std::atomic<int> m_edge{Edge};
 
     static QImage picture(const QString& path) {
         QImageReader reader(path);
@@ -165,6 +179,8 @@ private:
                     }
                 }
             }
+            int edge = m_edge;
+            if (!img.isNull() && (img.width() > edge || img.height() > edge)) img = img.scaled(edge, edge, Qt::KeepAspectRatio, Qt::SmoothTransformation);
             QMutexLocker lock(&m_mutex);
             if (img.isNull()) m_failed.insert(path);
             else m_ready.append({path, img});

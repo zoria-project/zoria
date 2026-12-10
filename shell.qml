@@ -121,6 +121,7 @@ ShellRoot {
     PanelLoader { wanted: Panels.isOpen("commands"); CommandsPanel {} }
     PanelLoader { wanted: Panels.isOpen("cfg"); SettingsPanel {} }
     PanelLoader { wanted: Panels.isOpen("windows"); WindowPanel {} }
+    LazyLoader { active: Avatar.cropping; AvatarCrop {} }                         // framing your picture (services/Avatar.qml)
     PanelLoader { wanted: Panels.isOpen("raven"); RavenPanel {} }              // RAVEN, files over the network (services/Raven.qml)
     PanelLoader { wanted: Panels.isOpen("nox"); NoxPanel {} }                  // NOX, the local agent (services/Nox.qml)
     PanelLoader { wanted: Panels.isOpen("strata") && !Panels.hosted("strata"); StrataPanel {} }            // STRATA, the day journal (services/Journal.qml)
@@ -233,6 +234,11 @@ ShellRoot {
         function switcher(): string { return JSON.stringify({ open: windowSwitcher.open, focused: windowSwitcher.focused, index: windowSwitcher.index, titles: windowSwitcher.list.map(w => String(w.id.title)) }) }
         function themeFromWallpaper(path: string): bool { Themes.fromWallpaper(path); return true }      // "FROM WALLPAPER", for a given picture
         function goBack(): bool { return Settings.revertPreset() }
+        // framing a picture (modules/help/AvatarCrop.qml): offer a file, read what is framed, take it or leave it
+        function avatarOffer(path: string): void { Avatar.offer(path) }
+        function avatarCrop(x: int, y: int, side: int): void { Avatar.frame(x, y, side) }
+        function avatarCancel(): void { Avatar.cancelCrop() }
+        function avatarState(): string { return JSON.stringify({ cropping: Avatar.cropping, candidate: Avatar.candidate, width: Avatar.candidateW, height: Avatar.candidateH, path: Avatar.path, chosen: Avatar.chosen, status: Avatar.status }) }
         function avatar(path: string): void { Avatar.set(path) }       // your picture ("" = ~/.face or the account's)           // the REVERT button: the state before the last preset
         function fkey(n: int): void { FKeys.press(n) }
         function hotkey(value: string): void { Hotkeys.run(value) }
@@ -538,7 +544,7 @@ ShellRoot {
         function toggle(): void { Panels.toggle("media") }
         function popup(): void { Ui.toggleMedia() }
         // what the shell sees of the players (for the tests): each by its name on the bus, and the one it shows
-        function state(): string { return JSON.stringify({ players: Media.players.map(p => ({ bus: String(p.dbusName || ""), identity: String(p.identity || ""), playing: !!p.isPlaying, title: String(p.trackTitle || "") })), active: Media.active ? String(Media.active.dbusName || "") : "", playing: Media.playing, label: Media.label, visualiser: Cava.active }) }
+        function state(): string { return JSON.stringify({ players: Media.players.map(p => ({ bus: String(p.dbusName || ""), identity: String(p.identity || ""), playing: !!p.isPlaying, title: String(p.trackTitle || "") })), active: Media.active ? String(Media.active.dbusName || "") : "", playing: Media.playing, label: Media.label, art: Media.art, file: Media.localFile, visualiser: Cava.active }) }
     }
     IpcHandler {
         // zaiacfs (services/ZaiacFs.qml): Plan 9 FUSE3 mountpoint, status and last plumbed object

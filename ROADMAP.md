@@ -582,6 +582,16 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
 44. **Choose and crop an account picture in INDEX.** Clicking the account photo opens INDEX with image previews.
     Select an image, adjust the square crop and preview the result inside INDEX before applying it. Save the cropped avatar
     separately so the original image stays intact. Cancelling either step keeps the current photo.
+    Done 2026-12-10 (the user: the crop when the picture is chosen from the launcher, CONTROL and Settings; raised to
+    a priority). Every way of choosing a picture now goes through one crop (`modules/help/AvatarCrop.qml`,
+    `services/Avatar.qml`): the picture lies under a square window with the disc drawn on it; drag it, turn the wheel,
+    use the slider or the keys (arrows, + and -, 0 to put it back), see it at three sizes beside it, then USE THIS or
+    CANCEL (Enter, Esc). The framed square is kept as the shell's own 512 px copy (`scripts/avatar.sh crop`,
+    `revish-imaging crop`); the original is never changed; cancelling either step keeps the picture you had. A picture
+    that is not square is no longer squeezed into the disc. Also fixed: the file dialog's own warnings were shown as
+    a message under your name in CONTROL. `tests/test_avatar.py`, `tests/avatar_crop.py` (a private session, the
+    keyboard). The file dialog is still the desktop's (kdialog, zenity), not INDEX; dragging with the pointer was
+    not tried in a test.
 45. **Fix Previous and Next click feedback in CONTROL and TAPEDECK.** Show the pressed state while the button is
     held, clear it on release or cancellation, and perform one track change per completed click. Check repeated
     clicks and dragging the pointer off the button before releasing.
