@@ -570,8 +570,8 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     icon captions together. Check long filenames and Polish characters at normal and fractional display scales.
 43. ~~**Improve Dolphin's appearance.**~~ Closed 2026-12-09: only our own file manager is maintained. Carry the active ReviSH palette and icons through the toolbar, sidebar and
     file view. Check selected, hovered and inactive items against both light and dark preset backgrounds.
-44. **Choose and crop an account picture.** Clicking the account photo opens the file manager with image previews.
-    Select an image, adjust the square crop and preview the result before applying it. Save the cropped avatar
+44. **Choose and crop an account picture in INDEX.** Clicking the account photo opens INDEX with image previews.
+    Select an image, adjust the square crop and preview the result inside INDEX before applying it. Save the cropped avatar
     separately so the original image stays intact. Cancelling either step keeps the current photo.
 45. **Fix Previous and Next click feedback in CONTROL and TAPEDECK.** Show the pressed state while the button is
     held, clear it on release or cancellation, and perform one track change per completed click. Check repeated
@@ -584,7 +584,8 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     that the whole list is reachable and that reopening a past day restores it. Respect the music logging setting.
 48. **Fix the COLOR/MONO switch in TAPEDECK.** Switching modes should immediately change the displayed cover
     between its original colours and monochrome. Verify with a colourful cover and again after skipping a track.
-49. **Expand zaiacfs and its integration tests.** Extend the desktop filesystem and fish CLI together. Start with
+49. **Expand zaiacfs and its integration tests.** Extend the desktop filesystem and fish CLI together. Expose the
+    launcher’s panel list and pinned applications so scripts can inspect the same state the desktop displays. Start with
     stable window IDs so a saved path keeps addressing the same window as others open or close. Test real FUSE
     reads and writes in a private desktop session, verify the resulting desktop action, and cover focus changes,
     custom mount paths, daemon restarts, ~~namespace views~~ and CLI errors. Report skipped live tests explicitly.
@@ -720,3 +721,18 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     direction and move a window within the layout. Keep workspace switching and sending a window to another
     workspace consistent across both modes. Verify the bindings on Wayfire, Hyprland and labwc for the modes
     each compositor supports, and show the available shortcuts in the shell's key guide.
+
+## Launchers and desktop customisation
+
+67. **Improve the Panels section in every launcher.** Use the same panel names and actions across launcher
+    styles. Make the list easy to find, search and navigate with the keyboard. Clicking an entry or pressing
+    Enter opens the selected panel and brings it forward if it is already open.
+68. **Preserve pins across preset changes.** Store the user's pins and their order independently of visual
+    presets. Test pinning two apps, switching to a different launcher style, unpinning one there and switching
+    back. The remaining pin and its position relative to other pins should survive a shell restart.
+69. **Browse icon themes and colour schemes from TUNER.** Add separate discovery actions for icons and colours,
+    as in KDE. Check the requested freedesktop.org destination and the community catalogue links before shipping
+    so each action opens a page where the user can actually browse the corresponding themes.
+70. **Add right-click actions to launcher entries and desktop shortcuts.** From an application entry, offer
+    Pin/Unpin, Add desktop shortcut and Change icon. On an existing shortcut, offer Change icon and Restore
+    default icon. Store overrides per user and keep shortcuts tied to the same application after a preset change.
