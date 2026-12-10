@@ -478,6 +478,8 @@ ShellRoot {
         function off(part: string): string { Debug.set(part, true); return Debug.list() }
         function on(part: string): string { Debug.set(part, false); return Debug.list() }
         function list(): string { return Debug.list() }
+        // what SysMon reads and how often (ROADMAP 36): live (the full read every 2 s) or only the network's counts
+        function sysmon(): string { return JSON.stringify({ live: SysMon.live, netWatch: SysMon.netWatch, rx: SysMon.rxRate, tx: SysMon.txRate, cpu: SysMon.cpu, netReads: SysMon.netReads }) }
     }
     // what the Settings application sends: changes, and actions the shell does for it (services/Settings.qml, ROADMAP 7.3)
     IpcHandler {

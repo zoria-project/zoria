@@ -1,4 +1,5 @@
-// SysMon.qml — resource usage from /proc and /sys (scripts/sysmon.sh): every 2 s while shown, every 15 s otherwise.
+// SysMon.qml — resource usage from /proc and /sys (scripts/sysmon.sh): every 2 s while shown, every 15 s otherwise; the
+// upload alert alone reads /proc/net/dev itself every 2 s, without starting a process (ROADMAP 36).
 pragma Singleton
 import QtQuick
 import Quickshell
@@ -112,13 +113,36 @@ Singleton {
     }
 
     // How often to read: every 2 s while something on screen shows these numbers live (CONTROL, the admin panel, the bar's
-    // load chips, the dock's meters, the upload alert, a desktop widget), every 15 s otherwise, for the battery and the
-    // heat. Each read starts a shell and a few tools (~30 ms of CPU); at 2 s round the clock that is a core's 1.5 %.
+    // load chips, the dock's meters, a desktop widget), every 15 s otherwise, for the battery and the heat. Each read starts a shell and a
+    // few tools (~30 ms of CPU); at 2 s round the clock that is a core's 1.5 %. The upload alert (on by default) kept it
+    // at 2 s for everyone: it needs only the network's byte counts, read below straight from /proc (ROADMAP 36).
     readonly property bool live: Ui.sidebar || Ui.admin || Ui.popup === "battery"
         || Config.barHas("cpu") || Config.barHas("mem") || Config.barHas("gpu") || Config.barHas("temp")
         || (Config.dockTiles && Config.dockStyle === "nextstep")
-        || Config.netAlertMbps > 0
         || DeskWidgets.wantsNumbers      // a graph or system widget on the desktop
+    readonly property bool netWatch: Config.netAlertMbps > 0 && !live
+    FileView { id: netDev; path: "/proc/net/dev"; blockLoading: true; printErrors: false }
+    property int netReads: 0                   // counts that came through that way (tests)
+    function netSample(text) {
+        let rx = 0, tx = 0, seen = 0
+        for (const line of String(text).split("\n").slice(2)) {
+            const p = line.trim().split(/[:\s]+/)
+            if (p.length < 10 || p[0] === "lo") continue
+            rx += Number(p[1]) || 0
+            tx += Number(p[9]) || 0
+            seen++
+        }
+        if (seen === 0) return
+        netReads++
+        parse("NET " + rx + " " + tx)
+    }
+    Timer {
+        interval: 2000
+        running: root.netWatch && !Debug.off("sysmon")
+        repeat: true
+        triggeredOnStart: true
+        onTriggered: { netDev.reload(); root.netSample(netDev.text()) }
+    }
     // The GPU is read only when something shows it: on a laptop with two GPUs, asking the discrete one wakes it.
     readonly property bool gpuWanted: Config.barHas("gpu") || Ui.admin
     readonly property int interval: live ? 2000 : 15000
