@@ -77,6 +77,8 @@
 #include <QSaveFile>
 #include <QScrollBar>
 #include <QStorageInfo>
+#include <QImageReader>
+#include <QScreen>
 #include <QStringListModel>
 #include <QXmlStreamReader>
 #include <QStyleFactory>
@@ -736,6 +738,7 @@ private:
     // the information panel: what is selected, with its picture
     QWidget* m_info = nullptr;
     QLabel *m_infoPic = nullptr, *m_infoName = nullptr, *m_infoText = nullptr;
+    QPushButton* m_infoWall = nullptr;
     PlaceDelegate* m_placeDelegate = nullptr;
     QStringListModel* m_pathModel = nullptr;
     QList<Tab> m_tabs;                  // the active pane's tabs (swapped in with it)
@@ -960,9 +963,15 @@ private:
         m_infoText->setObjectName("fmInfoText");
         m_infoText->setWordWrap(true);
         m_infoText->setTextInteractionFlags(Qt::TextSelectableByMouse);
+        m_infoWall = new QPushButton("Set as Wallpaper", m_info);  // under a picture only
+        m_infoWall->setObjectName("fmInfoWall");
+        m_infoWall->setMinimumHeight(px(30));
+        m_infoWall->hide();
+        connect(m_infoWall, &QPushButton::clicked, this, [this] { auto sel = selectedEntries(); if (sel.size() == 1) setAsWallpaper(sel.first().path); });
         il->addWidget(m_infoPic);
         il->addWidget(m_infoName);
         il->addWidget(m_infoText);
+        il->addWidget(m_infoWall);
         il->addStretch(1);
         m_info->setVisible(false);
         m_paneRow->addWidget(m_info);                               // always the last in the row, after the panes
@@ -3085,6 +3094,7 @@ private:
         if (!m_info || m_info->isHidden()) return;
         auto sel = selectedEntries();
         QString path = sel.size() == 1 ? sel.first().path : isPlainFolder(m_currentPath) ? m_currentPath : QString();
+        m_infoWall->setVisible(sel.size() == 1 && !sel.first().isDir && hasScript("index-wallpaper.sh") && isPicture(sel.first().path));
         QStringList lines;
         QPixmap pic;
         int edge = px(160);
@@ -3767,6 +3777,67 @@ private:
         std::function<void()> run;
     };
 
+    // ------------------------------------------------------------------------------------------ wallpaper
+    // A picture as the wallpaper, made to fit the screen by cutting, never by stretching or by bars: when its proportions
+    // are not the screen's (by more than 2 %), a copy is cut to them (from the middle; a tall picture on a wide screen
+    // from its upper part, where faces and horizons are) and made no larger than the screen; never larger than the
+    // picture is. The copy lies in $XDG_DATA_HOME/revish/wallpapers under the picture's name; the original is not
+    // changed. REVISH_FILES_SCREEN=WxH (tests) says the screen's size.
+    QSize screenPixels() const {
+        QStringList told = qEnvironmentVariable("REVISH_FILES_SCREEN").split('x');
+        if (told.size() == 2 && told[0].toInt() > 0 && told[1].toInt() > 0) return {told[0].toInt(), told[1].toInt()};
+        QScreen* s = screen() ? screen() : QGuiApplication::primaryScreen();
+        return s ? s->size() * s->devicePixelRatio() : QSize(1920, 1080);
+    }
+    bool isPicture(const QString& path) const { QFileInfo fi(path); return fi.isFile() && thumbs::kindOf(fi) == thumbs::Kind::Picture; }
+    // the file to set for a picture: itself when it fits, else the cut copy ("" and why when it cannot be read or written)
+    QString fittedWallpaper(const QString& path, QString* why) const {
+        QSize want = screenPixels();
+        QImageReader reader(path);
+        reader.setAutoTransform(true);
+        QSize has = reader.size();
+        if (reader.transformation() & QImageIOHandler::TransformationRotate90) has.transpose();
+        if (!has.isValid() || has.isEmpty()) { *why = "Could not read " + QFileInfo(path).fileName() + " as a picture"; return QString(); }
+        double screenShape = double(want.width()) / want.height(), shape = double(has.width()) / has.height();
+        bool fits = std::abs(shape - screenShape) / screenShape <= 0.02;
+        if (fits && !path.contains(',')) return path;
+        QImage img = reader.read();
+        if (img.isNull()) { *why = "Could not read " + QFileInfo(path).fileName() + ": " + reader.errorString(); return QString(); }
+        if (!fits) {
+            QRect cut;
+            if (shape > screenShape) {                              // too wide: the sides go
+                int w = std::min(img.width(), qRound(img.height() * screenShape));
+                cut = QRect((img.width() - w) / 2, 0, w, img.height());
+            } else {                                                // too tall: top and bottom go
+                int h = std::min(img.height(), qRound(img.width() / screenShape));
+                bool tall = img.height() > img.width() && want.width() > want.height();
+                cut = QRect(0, tall ? (img.height() - h) / 3 : (img.height() - h) / 2, img.width(), h);
+            }
+            img = img.copy(cut);
+            if (img.width() > want.width()) img = img.scaled(want, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+        }
+        QString dir = fq::dataHome() + "/revish/wallpapers";
+        QDir().mkpath(dir);
+        QFileInfo fi(path);
+        bool jpeg = fi.suffix().toLower() == "jpg" || fi.suffix().toLower() == "jpeg";
+        QString name = fi.completeBaseName().replace(',', '_') + QString("-%1x%2.").arg(img.width()).arg(img.height()) + (jpeg ? "jpg" : "png");
+        QSaveFile out(dir + "/" + name);
+        if (!out.open(QIODevice::WriteOnly) || !img.save(&out, jpeg ? "JPG" : "PNG", jpeg ? 95 : -1) || !out.commit()) {
+            *why = "Could not write the fitted picture to " + dir;
+            return QString();
+        }
+        return dir + "/" + name;
+    }
+    void setAsWallpaper(const QString& path) {
+        QString why, fitted = fittedWallpaper(path, &why);
+        if (fitted.isEmpty()) { m_statusLabel->setText(why); return; }
+        m_statusLabel->setText("Setting the wallpaper…");
+        bool cut = fitted != path;
+        runTool("index-wallpaper.sh", {fitted}, false, [this, cut] {
+            if (cut && m_statusLabel->text().startsWith("Wallpaper set")) m_statusLabel->setText(m_statusLabel->text() + " (cut to fit the screen; the original is as it was)");
+        });
+    }
+
     bool hasScript(const char* name) const { return QFileInfo::exists(m_root + "/scripts/" + name); }
 
     // one of ReviSH's own scripts, not waited for in the window's thread; the folder is read again when it ends, since
@@ -3852,6 +3923,8 @@ private:
                     }, "Always Open With");
             }
             if (one && hasScript("quicklook.sh")) add("quick-look", "Quick look\tSpace", [this] { triggerQuickLook(); });
+            if (one && !anyDir && hasScript("index-wallpaper.sh") && isPicture(paths.first()))
+                add("wallpaper", "Set as Wallpaper", [this, p = paths.first()] { setAsWallpaper(p); });
 
             // archives: unpacking and packing are jobs in the queue; the archive program opens one to look inside
             sep = true;
@@ -3973,7 +4046,7 @@ private:
     static constexpr MenuEntry MenuEntries[] = {
         {"open", "Open", "Open", true}, {"open-tab", "Open", "Open in New Tab", true}, {"open-window", "Open", "Open in New Window", false},
         {"quick-look", "Open", "Quick look", true}, {"open-with", "Open", "Open With", true}, {"always-with", "Open", "Always Open With", false},
-        {"show-in-folder", "Open", "Show in Its Folder", true},
+        {"show-in-folder", "Open", "Show in Its Folder", true}, {"wallpaper", "Open", "Set as Wallpaper", true},
         {"archive-open", "Archives", "Open in Ark", true}, {"extract", "Archives", "Extract Here", true}, {"compress", "Archives", "Compress…", true},
         {"compress-program", "Archives", "Compress with Ark…", false},
         {"raven-send", "RAVEN, LOCKET and NOX", "Send with RAVEN…", true}, {"raven-to", "RAVEN, LOCKET and NOX", "RAVEN: send to a computer", true},

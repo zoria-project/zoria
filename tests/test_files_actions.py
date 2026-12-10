@@ -354,6 +354,37 @@ class MenuChoice(RavenPlaces):
     def ids(self, part):
         return [a["id"] for a in part]
 
+    def test_the_wallpaper_script_asks_the_shell_and_else_sets_it_itself(self):
+        # scripts/index-wallpaper.sh in a root of its own, with stand-ins for `qs` and for wallpaper.sh: no real wallpaper is set
+        import shutil
+        root = self.tmp / "wallroot"
+        (root / "scripts").mkdir(parents=True)
+        shutil.copy(ROOT / "scripts/index-wallpaper.sh", root / "scripts/index-wallpaper.sh")
+        self.assertEqual(subprocess.run(["sh", "-n", str(root / "scripts/index-wallpaper.sh")]).returncode, 0)
+        log = self.tmp / "wall.log"
+        (root / "scripts/wallpaper.sh").write_text(f'#!/bin/sh\necho "script $*" >> "{log}"\n')
+        bin_dir = self.tmp / "wallbin"
+        bin_dir.mkdir()
+        (bin_dir / "qs").write_text(f'#!/bin/sh\necho "qs $*" >> "{log}"\nexit ${{QS_ANSWERS:-0}}\n')
+        (bin_dir / "qs").chmod(0o755)
+        pic = self.here / "a.txt"                                   # the script only hands a file over; what it is was INDEX's to judge
+
+        def run(*args, **extra):
+            env = dict(os.environ, PATH=f"{bin_dir}:{os.environ['PATH']}", **extra)
+            return subprocess.run(["sh", str(root / "scripts/index-wallpaper.sh"), *map(str, args)], env=env, capture_output=True, text=True, timeout=20)
+
+        r = run(pic)
+        self.assertEqual((r.returncode, r.stdout.strip()), (0, "Wallpaper set: a.txt"))
+        self.assertEqual(log.read_text().splitlines(), [f"qs -p {root} ipc call wall set {pic}"])      # the shell answered: it alone was asked
+        log.unlink()
+        r = run(pic, QS_ANSWERS="1")                                # no shell: the script the shell would have used
+        self.assertEqual(r.returncode, 0)
+        self.assertEqual(log.read_text().splitlines()[-1], f"script set {pic}")
+        log.unlink()
+        self.assertNotEqual(run(self.here / "missing.png").returncode, 0)
+        self.assertNotEqual(run(self.here / "one, two.png").returncode, 0)
+        self.assertFalse(log.exists())
+
     def test_the_menu_is_short_by_default_and_the_rest_waits_under_more(self):
         m = self.menu("folder")
         shown = self.ids(m["actions"])
@@ -414,7 +445,7 @@ class MenuChoice(RavenPlaces):
         self.assertEqual(len(keys), len(set(keys)))
         self.assertTrue(all(e["group"] and e["label"] for e in entries))
         on = sorted(e["key"] for e in entries if e["default"])
-        self.assertEqual(on, sorted(["open", "open-tab", "quick-look", "open-with", "show-in-folder", "archive-open", "extract", "compress", "raven-send",
+        self.assertEqual(on, sorted(["open", "open-tab", "quick-look", "open-with", "show-in-folder", "wallpaper", "archive-open", "extract", "compress", "raven-send",
                                      "raven-to", "locket-lock", "locket-lock-for", "locket-lock-password", "locket-unlock", "locket-sign", "locket-verify",
                                      "locket-key", "nox-send", "nox-summarise", "nox-rename", "cut", "copy", "paste", "rename", "rename-many", "trash", "undo",
                                      "properties", "new-folder", "terminal", "copy-to-other", "move-to-other", "restore", "delete", "empty-trash", "forget",
@@ -433,6 +464,10 @@ class MenuChoice(RavenPlaces):
         take(self.menu("folder", flags=("--copied", self.here / "a.txt")))
         take(self.menu("sealed.gpg"))
         take(self.menu("pack1.tar.gz"))
+        (self.fake / "scripts/index-wallpaper.sh").write_text("#!/bin/sh\n")
+        from PIL import Image
+        Image.new("RGB", (64, 48), (9, 9, 9)).save(self.here / "pic.png")
+        take(self.menu("pic.png"))
         take(self.menu("a.txt", NO_KEY="1"))
         take(self.menu(flags=("--copied", self.here / "a.txt")))
         take(self.menu("a.txt", flags=("--split", other)))

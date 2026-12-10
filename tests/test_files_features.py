@@ -831,6 +831,72 @@ class DrivesTheSystemMounts(Base):
         self.assertFalse(self.log.exists())
 
 
+class Wallpaper(Base):
+    """Set as Wallpaper: the picture is made to fit the screen by cutting a copy, never by changing the original, and
+    what would reach the shell is written down by a stand-in for scripts/index-wallpaper.sh."""
+
+    def setUp(self):
+        super().setUp()
+        (self.bare / "scripts").mkdir()
+        self.log = self.tmp / "wall.log"
+        (self.bare / "scripts/index-wallpaper.sh").write_text(f'#!/bin/sh\necho "$1" >> "{self.log}"\necho "Wallpaper set: $(basename -- "$1")"\n')
+        self.screen = {"REVISH_FILES_SCREEN": "1920x1080"}
+        self.copies = self.tmp / "data/revish/wallpapers"
+
+    def picture(self, name, size):
+        from PIL import Image
+        img = Image.new("RGB", size, (20, 20, 20))
+        img.paste((250, 250, 250), (0, 0, size[0], size[1] // 3))      # the upper third is light
+        img.save(self.here / name)
+        return self.here / name
+
+    def set(self, pic):
+        from PIL import Image
+        before = pic.read_bytes()
+        state = self.do("wallpaper", pic, **self.screen)
+        self.assertEqual(pic.read_bytes(), before)                  # the original is as it was
+        sent = Path(self.log.read_text().splitlines()[-1])
+        with Image.open(sent) as opened:
+            return state, sent, opened.copy()
+
+    def test_a_picture_of_another_shape_is_cut_to_the_screens(self):
+        state, sent, img = self.set(self.picture("old photo.png", (4000, 3000)))       # 4:3, larger than the screen
+        self.assertEqual(sent, self.copies / "old photo-1920x1080.png")
+        self.assertEqual(img.size, (1920, 1080))
+        self.assertIn("cut to fit", state["status"])
+        state, sent, img = self.set(self.picture("small.jpg", (800, 600)))             # smaller: cut, never made larger
+        self.assertEqual((sent.name, img.size), ("small-800x450.jpg", (800, 450)))
+        state, sent, img = self.set(self.picture("tall.png", (1080, 1920)))            # 9:16 on a wide screen: from its upper part
+        self.assertEqual(img.size, (1080, 608))
+        self.assertEqual(sent.name, "tall-1080x608.png")
+        self.assertGreater(img.getpixel((540, 100))[0], 200)        # cut from 437 down: the light third still shows on top
+        self.assertLess(img.getpixel((540, 400))[0], 60)
+
+    def test_a_picture_of_the_screens_shape_is_set_as_it_is(self):
+        pic = self.picture("fits.png", (3840, 2160))
+        state, sent, img = self.set(pic)
+        self.assertEqual(sent, pic)
+        self.assertFalse(self.copies.exists())
+        self.assertEqual(state["status"], "Wallpaper set: fits.png")
+        pic = self.picture("nearly.png", (1900, 1080))              # within 2 %: not worth a copy
+        self.assertEqual(self.set(pic)[1], pic)
+        pic = self.picture("a, b.png", (1920, 1080))                # a comma cannot be handed to the shell: a copy without one
+        self.assertEqual(self.set(pic)[1], self.copies / "a_ b-1920x1080.png")
+
+    def test_only_a_picture_is_offered_it(self):
+        pic = self.picture("p.png", (640, 480))
+        (self.here / "notes.txt").write_text("x")
+        (self.here / "broken.png").write_bytes(b"not a picture")
+        (self.here / "dir.png").mkdir()
+        self.assertIn("wallpaper", [a["id"] for a in self.run_files(self.here, "--list-actions", pic)["actions"]])   # in the menu itself, not under More
+        for other in ("notes.txt", "dir.png"):
+            self.assertNotIn("wallpaper", self.offered(self.here / other))
+        self.assertNotIn("wallpaper", self.offered(pic, self.here / "notes.txt"))
+        out = self.run_files(self.here, "--action", "wallpaper", self.here / "broken.png", **self.screen)
+        self.assertIn("Could not read broken.png", out["state"]["status"])           # said, and nothing is handed over
+        self.assertFalse(self.log.exists())
+
+
 class TwoPanes(Base):
     def setUp(self):
         super().setUp()
