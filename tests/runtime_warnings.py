@@ -17,7 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from hsession import session  # noqa: E402
 from shots import ROOT  # noqa: E402
 
-PRESETS = ["STANDARD", "PORCELAIN", "SKY GLASS", "PROGMAN", "GHOST", "SLAB WORKSPACE"]   # the six families (PRESETS D33)
+PRESETS = ["STANDARD", "PORCELAIN", "SKY GLASS", "GHOST", "SLAB WORKSPACE"]   # the families of PRESETS D33 that are left
 TOGGLES = ["ui:launcher", "ui:control", "ui:admin", "ui:help", "ui:session", "ui:menu", "ui:scanner", "ui:winmenu", "ui:tasklist", "ui:workspaces", "ui:clipboard", "ui:media",
            "popup-audio", "popup-calendar", "popup-net"]
 PANELS = ["windows", "media", "timer", "notes", "net", "dl", "sched", "commands", "cfg"]

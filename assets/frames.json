@@ -164,138 +164,6 @@
       },
       "places": 4
     },
-    "win31": {
-      "border.width": 4,
-      "border.active": "#C6C9C9",
-      "border.inactive": "#C6C9C9",
-      "border.style": "double",
-      "border.inner": {
-        "width": 1,
-        "active": "#000000",
-        "inactive": "#000000"
-      },
-      "titlebar": {
-        "height": 26,
-        "bg": "#24186E",
-        "fg": "#7FF6FF",
-        "fg_active": "#7FF6FF",
-        "font": "Liberation Sans Bold",
-        "size": 10,
-        "align": "center"
-      },
-      "buttons.layout": "icon:minimize,maximize",
-      "anim": {
-        "style": "none",
-        "ms": 0
-      },
-      "win.default": "floating",
-      "win.placement": "cascade",
-      "wayfire.frame": "title",
-      "cursor": {
-        "theme": "revish-progman",
-        "size": 24
-      }
-    },
-    "amiga": {
-      "border.width": 2,
-      "border.active": "#000000",
-      "border.inactive": "#000000",
-      "border.style": "bevel",
-      "border.inner": {
-        "width": 1,
-        "active": "#FFFFFF",
-        "inactive": "#AAAAAA"
-      },
-      "titlebar": {
-        "height": 24,
-        "bg": "#6688BB",
-        "fg": "#000000",
-        "fg_active": "#000000",
-        "font": "DejaVu Sans",
-        "size": 10,
-        "align": "left"
-      },
-      "buttons.layout": "icon:close,maximize,minimize",
-      "anim": {
-        "style": "none",
-        "ms": 0
-      },
-      "win.default": "floating",
-      "win.placement": "cascade",
-      "wayfire.frame": "title",
-      "places": 4,
-      "grid": [
-        1,
-        4
-      ],
-      "anim.workspace": "slidevert",
-      "cursor": {
-        "theme": "revish-drawers",
-        "size": 24
-      }
-    },
-    "ibm-3270": {
-      "border.width": 1,
-      "border.active": "#33FF33",
-      "border.inactive": "#145214",
-      "border.style": "single",
-      "titlebar": {
-        "height": 24,
-        "bg": "#000000",
-        "fg": "#33FF33",
-        "fg_active": "#33FF33",
-        "font": "Terminus",
-        "size": 12,
-        "align": "left"
-      },
-      "buttons.layout": "close",
-      "anim": {
-        "style": "none",
-        "ms": 0
-      },
-      "win.default": "tiled",
-      "win.placement": "smart",
-      "hyprbars": false,
-      "wayfire.frame": "border",
-      "places": 4,
-      "cursor": {
-        "theme": "revish-mainframe-green",
-        "size": 24
-      }
-    },
-    "ms-dos": {
-      "border.width": 4,
-      "border.active": "#FFFFFF",
-      "border.inactive": "#AAAAAA",
-      "border.style": "double",
-      "border.inner": {
-        "width": 1,
-        "active": "#0000AA",
-        "inactive": "#0000AA"
-      },
-      "titlebar": {
-        "height": 22,
-        "bg": "#0000AA",
-        "fg": "#FFFFFF",
-        "fg_active": "#FFFFFF",
-        "font": "Less Perfect DOS VGA",
-        "size": 12,
-        "align": "center"
-      },
-      "buttons.layout": "icon:close,maximize",
-      "anim": {
-        "style": "none",
-        "ms": 0
-      },
-      "win.default": "tiled",
-      "win.placement": "center",
-      "wayfire.frame": "title",
-      "places": 4,
-      "cursor": {
-        "theme": "revish-vga-blue",
-        "size": 24
-      }
-    },
     "porcelain": {
       "border.width": 1,
       "border.active": "#D6CFC1",
@@ -1010,70 +878,6 @@
       },
       "wayfire.frame": "title"
     },
-    "archive": {
-      "border.width": 4,
-      "border.active": "#17418F",
-      "border.inactive": "#FFFFFF",
-      "border.style": "double",
-      "border.inner": {
-        "width": 1,
-        "active": "#0b1630",
-        "inactive": "#0b1630"
-      },
-      "titlebar": {
-        "height": 26,
-        "bg": "#17418F",
-        "fg": "#FFB04A",
-        "fg_active": "#FFB04A",
-        "font": "Liberation Sans Bold",
-        "size": 10,
-        "align": "center"
-      },
-      "buttons.layout": "icon:minimize,maximize",
-      "anim": {
-        "style": "none",
-        "ms": 0
-      },
-      "win.default": "floating",
-      "win.placement": "cascade",
-      "wayfire.frame": "title",
-      "cursor": {
-        "theme": "revish-progman",
-        "size": 24
-      }
-    },
-    "drafting": {
-      "border.width": 4,
-      "border.active": "#00D8E0",
-      "border.inactive": "#6F86FF",
-      "border.style": "double",
-      "border.inner": {
-        "width": 1,
-        "active": "#f2f6ff",
-        "inactive": "#f2f6ff"
-      },
-      "titlebar": {
-        "height": 26,
-        "bg": "#00D8E0",
-        "fg": "#001A3D",
-        "fg_active": "#001A3D",
-        "font": "Liberation Sans Bold",
-        "size": 10,
-        "align": "center"
-      },
-      "buttons.layout": "icon:minimize,maximize",
-      "anim": {
-        "style": "none",
-        "ms": 0
-      },
-      "win.default": "floating",
-      "win.placement": "cascade",
-      "wayfire.frame": "title",
-      "cursor": {
-        "theme": "revish-progman",
-        "size": 24
-      }
-    },
     "abyssal": {
       "border.width": 1,
       "border.active": "#3CFFD0",
@@ -1462,45 +1266,6 @@
     }
   },
   "deco": {
-    "win31": {
-      "buttons_left": "icon",
-      "buttons_right": "minimize,maximize",
-      "button_style": "box",
-      "button_solid": 1,
-      "button_bg": "#C0C0C0",
-      "button_fg": "#000000",
-      "bevel_light": "#FFFFFF",
-      "bevel_dark": "#808080",
-      "button_margin": 0,
-      "button_gap": 0,
-      "button_size": 26,
-      "title_bg_inactive": "#FFFFFF",
-      "title_fg_inactive": "#000000"
-    },
-    "ms-dos": {
-      "buttons_left": "close",
-      "buttons_right": "maximize",
-      "button_style": "text",
-      "button_width": 36,
-      "title_fg_inactive": "#AAAAAA",
-      "shadow_dx": 16,
-      "shadow_dy": 16,
-      "shadow_color": "#000000"
-    },
-    "ibm-3270": {
-      "buttons_left": "",
-      "buttons_right": "close",
-      "button_style": "text",
-      "button_close_text": "[X]",
-      "button_width": 36,
-      "title_bg_active": "#33FF33",
-      "title_fg_active": "#000000",
-      "title_bg_inactive": "#000000",
-      "title_fg_inactive": "#1FA01F",
-      "button_fg_active": "#000000",
-      "button_fg_inactive": "#1FA01F",
-      "title_upper": 1
-    },
     "nextstep": {
       "buttons_left": "minimize",
       "buttons_right": "close",
@@ -1514,20 +1279,6 @@
       "title_fg_inactive": "#000000",
       "button_size": 22,
       "button_margin": 3
-    },
-    "amiga": {
-      "buttons_left": "close",
-      "buttons_right": "maximize,minimize",
-      "button_style": "box",
-      "button_solid": 0,
-      "button_bg": "#AAAAAA",
-      "button_fg": "#000000",
-      "bevel_light": "#FFFFFF",
-      "bevel_dark": "#000000",
-      "title_bg_inactive": "#AAAAAA",
-      "button_size": 20,
-      "button_margin": 2,
-      "button_gap": 2
     },
     "porcelain": {
       "buttons_left": "close,minimize,maximize",
@@ -1552,36 +1303,6 @@
       "title_upper": 1,
       "button_style": "outline",
       "button_size": 20
-    },
-    "archive": {
-      "buttons_left": "icon",
-      "buttons_right": "minimize,maximize",
-      "button_style": "box",
-      "button_solid": 1,
-      "button_bg": "#D8D2C2",
-      "button_fg": "#000000",
-      "bevel_light": "#F5F0E4",
-      "bevel_dark": "#7C7567",
-      "button_margin": 0,
-      "button_gap": 0,
-      "button_size": 26,
-      "title_bg_inactive": "#E6E0D0",
-      "title_fg_inactive": "#2B2620"
-    },
-    "drafting": {
-      "buttons_left": "icon",
-      "buttons_right": "minimize,maximize",
-      "button_style": "box",
-      "button_solid": 1,
-      "button_bg": "#DCE6F0",
-      "button_fg": "#000000",
-      "bevel_light": "#FFFFFF",
-      "bevel_dark": "#6E8299",
-      "button_margin": 0,
-      "button_gap": 0,
-      "button_size": 26,
-      "title_bg_inactive": "#EBF1F7",
-      "title_fg_inactive": "#14283C"
     },
     "oxide": {
       "buttons_left": "minimize",
@@ -1817,81 +1538,6 @@
         "#8B8B93",
         "#0F0F11"
       ]
-    },
-    "win31": {
-      "window": "#C6C9C9",
-      "base": "#FFFFFF",
-      "alt_base": "#C6C9C9",
-      "text": "#000000",
-      "dim": "#5F6464",
-      "highlight": "#24186E",
-      "highlight_text": "#FFFFFF",
-      "link": "#24186E",
-      "button": "#C6C9C9",
-      "border": "#000000",
-      "radius": 0,
-      "focus": "#24186E",
-      "dark": false,
-      "bevel": [
-        "#FFFFFF",
-        "#7D8282"
-      ]
-    },
-    "amiga": {
-      "window": "#AAAAAA",
-      "base": "#AAAAAA",
-      "alt_base": "#FFFFFF",
-      "text": "#000000",
-      "dim": "#555555",
-      "highlight": "#FF8800",
-      "highlight_text": "#000000",
-      "link": "#6688BB",
-      "button": "#AAAAAA",
-      "border": "#000000",
-      "radius": 0,
-      "focus": "#FF8800",
-      "dark": false,
-      "bevel": [
-        "#FFFFFF",
-        "#000000"
-      ]
-    },
-    "ibm-3270": {
-      "window": "#000000",
-      "base": "#000000",
-      "alt_base": "#0A1F0A",
-      "text": "#33FF33",
-      "dim": "#1FA01F",
-      "highlight": "#33FF33",
-      "highlight_text": "#000000",
-      "link": "#B8FFB8",
-      "button": "#000000",
-      "border": "#1F8F1F",
-      "radius": 0,
-      "focus": "#33FF33",
-      "dark": true,
-      "font": "Terminus, DejaVu Sans Mono"
-    },
-    "ms-dos": {
-      "window": "#AAAAAA",
-      "base": "#0000AA",
-      "alt_base": "#0000AA",
-      "text": "#000000",
-      "base_text": "#AAAAAA",
-      "dim": "#555555",
-      "highlight": "#00AAAA",
-      "highlight_text": "#000000",
-      "link": "#0000AA",
-      "button": "#AAAAAA",
-      "border": "#FFFFFF",
-      "radius": 0,
-      "focus": "#FFFFFF",
-      "dark": false,
-      "bevel": [
-        "#FFFFFF",
-        "#555555"
-      ],
-      "font": "Less Perfect DOS VGA, Unscii, Terminus"
     },
     "porcelain": {
       "window": "#F6F3ED",
@@ -2178,44 +1824,6 @@
       "focus": "#8EE6CF",
       "dark": false
     },
-    "archive": {
-      "window": "#AAB3C2",
-      "base": "#E4E7EC",
-      "alt_base": "#AAB3C2",
-      "text": "#0B1630",
-      "dim": "#3C4A63",
-      "highlight": "#17418F",
-      "highlight_text": "#FFB04A",
-      "link": "#17418F",
-      "button": "#AAB3C2",
-      "border": "#0b1630",
-      "radius": 0,
-      "focus": "#17418F",
-      "dark": false,
-      "bevel": [
-        "#E4E7EC",
-        "#5B6578"
-      ]
-    },
-    "drafting": {
-      "window": "#0D1A6E",
-      "base": "#16258A",
-      "alt_base": "#0D1A6E",
-      "text": "#F2F6FF",
-      "dim": "#B3C1FF",
-      "highlight": "#00D8E0",
-      "highlight_text": "#001A3D",
-      "link": "#00D8E0",
-      "button": "#0D1A6E",
-      "border": "#f2f6ff",
-      "radius": 0,
-      "focus": "#00D8E0",
-      "dark": true,
-      "bevel": [
-        "#16258A",
-        "#000A3D"
-      ]
-    },
     "abyssal": {
       "window": "#071113",
       "base": "#030809",
@@ -2430,20 +2038,12 @@
   },
   "publicNames": {
     "aero": "SKY GLASS",
-    "ibm-3270": "MAINFRAME GREEN",
-    "ms-dos": "VGA BLUE",
     "nextstep": "SLAB WORKSPACE",
-    "win31": "PROGMAN",
-    "amiga": "DRAWERS",
     "bsd": "BLACK/RED",
     "maximalist": "GHOST"
   },
   "aliases": {
-    "mainframe-green": "ibm-3270",
-    "vga-blue": "ms-dos",
     "slab-workspace": "nextstep",
-    "progman": "win31",
-    "drawers": "amiga",
     "black/red": "bsd",
     "tahoe": "porcelain",
     "aurora": "aurora-glass",
@@ -2451,14 +2051,6 @@
     "polar": "polar-light",
     "black/red-bsd": "bsd",
     "black-red-bsd": "bsd",
-    "ibm": "ibm-3270",
-    "ibm3270": "ibm-3270",
-    "3270": "ibm-3270",
-    "dos": "ms-dos",
-    "msdos": "ms-dos",
-    "windows-3.1": "win31",
-    "windows31": "win31",
-    "amiga-workbench": "amiga",
     "graphite": "graphite-flow",
     "frutiger": "aero",
     "glass-7": "aero",

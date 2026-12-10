@@ -42,7 +42,6 @@ SESSION = [
     ("safe-apply", ["tests/safeapply.py"], ["Hyprland"], 300),
     ("wallpaper-terminal", ["tests/wallpaper_terminal.py"], ["Hyprland"], 300),
     ("parts", ["tests/parts.py"], ["Hyprland"], 300),
-    ("text-mode", ["tests/textmode.py"], ["Hyprland"], 300),
     ("retro", ["tests/retro.py"], ["Hyprland"], 600),
     ("wayfire-clicks", ["tests/clicks.py"], ["wayfire"], 300),
     ("wayfire-frames", ["tests/wdeco.py"], ["wayfire", "alacritty", "c++"], 600),

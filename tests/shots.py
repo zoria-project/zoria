@@ -65,9 +65,9 @@ def diff(a, b):
 
 
 PUBLIC = {"aero": "SKY GLASS", "blackout": "BLACKOUT", "terminal": "TERMINAL",
-          "graphite-flow": "GRAPHITE FLOW", "ibm-3270": "MAINFRAME GREEN", "porcelain": "PORCELAIN", "aurora-glass": "AURORA GLASS",
-          "neon-noir": "NEON NOIR", "polar-light": "POLAR LIGHT", "bsd": "BLACK/RED", "ms-dos": "VGA BLUE",
-          "amiga": "DRAWERS", "nextstep": "SLAB WORKSPACE", "win31": "PROGMAN", "net-dive": "NET DIVE", "chrome-city": "CHROME CITY"}
+          "graphite-flow": "GRAPHITE FLOW", "porcelain": "PORCELAIN", "aurora-glass": "AURORA GLASS",
+          "neon-noir": "NEON NOIR", "polar-light": "POLAR LIGHT", "bsd": "BLACK/RED",
+          "nextstep": "SLAB WORKSPACE", "net-dive": "NET DIVE", "chrome-city": "CHROME CITY"}
 
 
 def overrides(pairs):

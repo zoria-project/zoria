@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-"""The retro surfaces in a private session (PRESETS 12.8, 13.8, 14.8): Workbench drawers, the Preferences window, the Task List
-and the column browser.
+"""The retro surfaces in a private session (PRESETS 12.8): SLAB WORKSPACE's Preferences window and its column browser.
 
     python3 tests/retro.py [--shots DIR]
 
@@ -68,23 +67,6 @@ def main():
         if not ok:
             fails.append(what)
 
-    with session("DRAWERS") as env:
-        wl.move_cursor(env, 1279, 719)
-        call(env, "action", "run", "ui:launcher")
-        time.sleep(2)
-        closed = grim(env, out / "amiga-closed.png")
-        check(count(closed, (0x66, 0x88, 0xBB)) < 200, "no drawer window is open to start with")
-        call(env, "launcher", "drawer", "favorites")
-        time.sleep(1.5)
-        call(env, "launcher", "drawer", "games")
-        time.sleep(1.5)
-        im = grim(env, out / "amiga-drawers.png")
-        blue = count(im, (0x66, 0x88, 0xBB))
-        check(blue > 3000, f"the front drawer has the Workbench-blue title bar ({blue} px)")
-        grey = count(im, (0xAA, 0xAA, 0xAA), box=(330, 280, 700, 300))
-        check(grey > 200, f"the drawer behind keeps an inactive title bar ({grey} px)")
-        call(env, "launcher", "apps", "false")
-
     with session("SLAB WORKSPACE") as env:
         wl.move_cursor(env, 1279, 719)
         call(env, "action", "run", "ui:control")
@@ -108,18 +90,6 @@ def main():
         diff = sum(1 for p, q in zip(before.crop(box).getdata(), after.crop(box).getdata()) if p != q)
         check(diff > 100, f"the arrow keys move through the columns and the path changes ({diff} px)")
         check(count(after, theme("slab-workspace", "accent"), box=(182, 245, 342, 275)) > 800, "the selection in the second column is lit")
-
-    with session("PROGMAN") as env:
-        wl.move_cursor(env, 1279, 719)
-        call(env, "action", "run", "ui:tasklist")
-        time.sleep(1.5)
-        check("revish-tasklist" in namespaces(env), "the Task List dialog opens")
-        im = grim(env, out / "win31-tasklist.png")
-        title = count(im, theme("progman", "accent"))
-        check(title > 4000, f"it has the indigo title bar ({title} px)")
-        call(env, "action", "run", "ui:tasklist")
-        time.sleep(1)
-        check("revish-tasklist" not in namespaces(env), "it closes again")
 
     print("PASS" if not fails else "FAIL")
     return 1 if fails else 0

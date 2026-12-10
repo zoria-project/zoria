@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-THEMES = {f"revish-{n}": ROOT / f"assets/cursors/revish-{n}" for n in ("sky-glass", "porcelain", "aurora", "neon", "polar", "black-red", "slab-workspace", "progman", "drawers", "mainframe-green", "vga-blue")}
+THEMES = {f"revish-{n}": ROOT / f"assets/cursors/revish-{n}" for n in ("sky-glass", "porcelain", "aurora", "neon", "polar", "black-red", "slab-workspace")}
 
 
 class XcursorImage(ctypes.Structure):

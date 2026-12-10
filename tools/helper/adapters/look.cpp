@@ -330,7 +330,7 @@ static std::string templateFile(const std::string& name, const std::string& key)
     for (size_t p = 0; (p = text.find("@@NAME@@", p)) != std::string::npos; p += upper.size()) text.replace(p, 8, upper);
     return text;
 }
-static bool special(const std::string& key) { return key == "nextstep" || key == "ibm-3270" || key == "ms-dos"; }
+static bool special(const std::string& key) { return key == "nextstep"; }
 static void writeIfChanged(const std::string& path, const std::string& text) { std::string old; if (!readFile(path, old) || old != text) writeFileAtomic(path, text); }
 
 std::string applyFishPrompt(const std::string& preset, const std::string& configHome, const js::Value& palette) {

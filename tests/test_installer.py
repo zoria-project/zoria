@@ -193,9 +193,9 @@ class AppThemes(unittest.TestCase):
             self.assertIn("layout=card", conf)
             self.assertIn("background=background.png", conf)
             self.assertTrue((stage / "Main.qml").exists() and (stage / "background.png").stat().st_size > 0)
-            self.assertIn("layout=console", self.sddm.conf("ibm-3270"))
+            self.assertIn("layout=console", self.sddm.conf("terminal"))
             self.assertIsNone(self.sddm.sync("midnight", installed=Path(tmp) / "absent"))
-            self.assertEqual(self.sddm.sync("ibm-3270", installed=stage), stage / "theme.conf.user")
+            self.assertEqual(self.sddm.sync("terminal", installed=stage), stage / "theme.conf.user")
             self.assertIn("layout=console", (stage / "theme.conf.user").read_text())
 
     def test_a_test_session_never_repaints_the_real_login_screens(self):
@@ -393,7 +393,10 @@ class WayfireDesktops(unittest.TestCase):
 
     def test_as_many_desktops_as_the_preset_names(self):
         self.assertEqual(self.grid(self.wayfire.render(self.tokens("standard"), [], ROOT)[0]), (2, 2))      # 4
-        self.assertEqual(self.grid(self.wayfire.render(self.tokens("amiga"), [], ROOT)[0]), (1, 4))         # its own column
+        # no look names a grid of its own any more: the token is given by hand
+        column = dict(self.tokens("nextstep"), grid=[1, 4])
+        self.assertEqual(self.grid(self.wayfire.render(column, [], ROOT)[0]), (1, 4))                       # its own column
+        self.assertIn("binding_down = <super> KEY_PAGEDOWN", self.wayfire.render(column, [], ROOT)[0])
 
     def test_the_count_set_in_settings_decides(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -401,8 +404,9 @@ class WayfireDesktops(unittest.TestCase):
             try:
                 (Path(tmp) / "revish").mkdir()
                 (Path(tmp) / "revish/input.json").write_text(json.dumps({"desktops": 6}))
-                for preset in ("standard", "amiga", "midnight"):
-                    text = self.wayfire.render(self.apply.with_options(self.tokens(preset), "wayfire"), [], ROOT)[0]
+                column = dict(self.tokens("nextstep"), grid=[1, 4])              # a grid of the look's own gives way too
+                for preset, t in (("standard", self.tokens("standard")), ("a column", column), ("midnight", self.tokens("midnight"))):
+                    text = self.wayfire.render(self.apply.with_options(t, "wayfire"), [], ROOT)[0]
                     self.assertEqual(self.grid(text), (6, 1), preset)
                     self.assertIn("binding_6 = <super> KEY_6", text)
                     self.assertNotIn("binding_7 = <super> KEY_7", text)

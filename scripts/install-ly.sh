@@ -1,7 +1,7 @@
 #!/bin/sh
 # install-ly.sh — stage a ReviSH Ly login look and print the commands that install it (they need root; this script does not).
 #
-#   install-ly.sh PRESET      PRESET: mainframe-green, vga-blue, progman, drawers, slab-workspace (or the internal ids)
+#   install-ly.sh PRESET      PRESET: slab-workspace (or its internal id, nextstep)
 #
 # It writes a COMPLETE config.ini from scratch (a plain screen with a big clock in the preset's colours) that replaces the whole
 # file; your own settings (battery id, power commands and keys, numlock, auth_fails, custom commands) are carried over from the

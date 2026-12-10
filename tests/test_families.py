@@ -1,4 +1,5 @@
-"""Preset families (PRESETS D26, 2026-12-03; VESPER the seventh since D38): STANDARD, PORCELAIN, SKY GLASS, PROGMAN, MAXIMALIST and SLAB WORKSPACE.
+"""Preset families (PRESETS D26, 2026-12-03; VESPER the seventh since D38): STANDARD, PORCELAIN, SKY GLASS, MAXIMALIST and SLAB WORKSPACE
+(PROGMAN and its looks were taken out on 2026-12-09).
 Since D33 (2026-12-04) only the six are offered; their former sub-presets (`variantOf`) are no longer listed anywhere, but
 their values are kept, whole, in presets/variants, and a session on one keeps its settings. A switch writes the next
 shell's settings and reloads at once (no live restyle, no fixed wait)."""
@@ -8,14 +9,14 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-HEADS = ["STANDARD", "VESPER", "PORCELAIN", "SKY GLASS", "PROGMAN", "GHOST", "SLAB WORKSPACE", "LOOKING GLASS", "ATTACHE"]   # ATTACHE: the last, for one kind of laptop (ROADMAP 31)
+HEADS = ["STANDARD", "VESPER", "PORCELAIN", "SKY GLASS", "GHOST", "SLAB WORKSPACE", "LOOKING GLASS", "ATTACHE"]   # ATTACHE: the last, for one kind of laptop (ROADMAP 31)
 VARIANTS = {"STANDARD": ["GRAPHITE FLOW", "MIDNIGHT"], "PORCELAIN": ["POLAR LIGHT"], "SKY GLASS": ["AURORA GLASS"],
-            "PROGMAN": ["DRAWERS", "VGA BLUE", "MAINFRAME GREEN"], "GHOST": ["NET DIVE", "CHROME CITY", "NEON NOIR", "BLACKOUT", "TERMINAL"],
+            "GHOST": ["NET DIVE", "CHROME CITY", "NEON NOIR", "BLACKOUT", "TERMINAL"],
             "SLAB WORKSPACE": ["BLACK/RED", "RIO"]}
 
 # the sub-presets offered again (PRESETS D39, the user's call: new ones, loosely after the old, two at most for each preset)
 OFFERED = {"WARDEN": "STANDARD", "CARBON": "STANDARD", "LANTERN": "VESPER", "ASHEN": "VESPER", "LICHEN": "PORCELAIN",
-           "RAKU": "PORCELAIN", "STARGLASS": "SKY GLASS", "LAGOON": "SKY GLASS", "ARCHIVE": "PROGMAN", "DRAFTING": "PROGMAN",
+           "RAKU": "PORCELAIN", "STARGLASS": "SKY GLASS", "LAGOON": "SKY GLASS",
            "ABYSSAL": "GHOST", "TUNGSTEN": "GHOST", "OXIDE": "SLAB WORKSPACE", "BRASS": "SLAB WORKSPACE",
            "TEA PARTY": "LOOKING GLASS", "RED COURT": "LOOKING GLASS",
            "BENTO": "ATTACHE", "MEMO": "ATTACHE"}
@@ -236,9 +237,9 @@ class FastSwitch(unittest.TestCase):
 class AppSchemes(unittest.TestCase):
     def test_text_can_be_read_on_every_surface(self):
         # the colours other programs get (KDE, GTK, the login screen): text on windows, views, fields and buttons. STARGLASS
-        # once kept SKY GLASS's light surfaces under its own light text (2026-12-05). ms-dos is a text console of its own.
+        # once kept SKY GLASS's light surfaces under its own light text (2026-12-05).
         schemes = json.loads((ROOT / "assets/frames.json").read_text())["schemes"]
-        low = [f"{k}: {role} {round(contrast(s['text'], s[role]), 2)}" for k, s in schemes.items() if k != "ms-dos"
+        low = [f"{k}: {role} {round(contrast(s['text'], s[role]), 2)}" for k, s in schemes.items()
                for role in ("window", "base", "alt_base", "button") if role in s and contrast(s["text"], s[role]) < 4.5]
         self.assertEqual(low, [])
 

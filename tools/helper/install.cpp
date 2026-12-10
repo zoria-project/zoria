@@ -179,7 +179,7 @@ static const std::vector<Dep> OPTIONAL = {
     {"~/.local/share/revish/hyprland-plugins/hyprbars.so", "(sh scripts/build-hyprland-plugins.sh)", "title bars on Hyprland; built as your user, no root"},
     {"~/.local/share/revish/wayfire-plugins/revish-deco.so", "(sh scripts/build-wayfire-deco.sh)", "ReviSH's own window frames on Wayfire; built as your user, no root"},
     {"font:Inter", "inter-font", "most presets"}, {"font:IBM Plex Sans", "ttf-ibm-plex", "BLACK/RED and others"},
-    {"font:Terminus", "terminus-font", "the text-mode presets"}, {"font:Noto Sans", "noto-fonts", "fallback text"},
+    {"font:Noto Sans", "noto-fonts", "fallback text"},
     {"font:JetBrainsMono Nerd Font", "ttf-jetbrains-mono-nerd", "terminal presets"}};
 static const char* POLKIT[] = {"/usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1", "/usr/lib/polkit-kde-authentication-agent-1"};
 
@@ -291,7 +291,9 @@ static std::string backup(const std::vector<std::string>& paths, const std::stri
 static std::vector<std::string> userConfigs() { return {config() + "/hypr/hyprland.lua", config() + "/hypr/hyprland.conf", config() + "/wayfire.ini"}; }
 
 // cursor themes shipped under names that were product names until 2026-12 (PRESETS 0.10); their copies go away
-static const std::vector<std::string> FORMER_CURSORS = {"revish-aero", "revish-win31", "revish-amiga", "revish-ibm-3270", "revish-ms-dos", "revish-nextstep", "revish-bsd"};
+static const std::vector<std::string> FORMER_CURSORS = {"revish-aero", "revish-win31", "revish-amiga", "revish-ibm-3270", "revish-ms-dos", "revish-nextstep", "revish-bsd",
+                                                        // the PROGMAN family, taken out 2026-12-09
+                                                        "revish-progman", "revish-drawers", "revish-mainframe-green", "revish-vga-blue"};
 
 static bool ours(const std::string& theme) {                // a folder ReviSH put there, not one of yours with the same name
     std::string text;

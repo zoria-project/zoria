@@ -111,34 +111,10 @@ Singleton {
                 accent: "#8839ef", onAccent: "#ffffff", critical: "#d20f39", amber: "#df8e1d" }
         },
         {
-            name: "MAINFRAME GREEN", about: "mainframe phosphor: green text on deep black",
-            colors: { bg: "#050805", bgAlt: "#091109", bgRaised: "#102010", fg: "#66ff66",
-                fgDim: "#43b543", fgFaint: "#245f24", line: "#33dd66", lineDim: "#163c20",
-                accent: "#8aff80", onAccent: "#031003", critical: "#ff5f56", amber: "#ffd75f" }
-        },
-        {
             name: "SLAB WORKSPACE", about: "graphite workstation: warm paper and precise black",
             colors: { bg: "#2b2b2b", bgAlt: "#3a3a3a", bgRaised: "#505050", fg: "#f1eee5",
                 fgDim: "#b8b4aa", fgFaint: "#77736b", line: "#d7d2c7", lineDim: "#606060",
                 accent: "#eeeeee", onAccent: "#161616", critical: "#c7473d", amber: "#d2a84a" }
-        },
-        {
-            name: "VGA BLUE", about: "text mode: VGA blue, grey ink and cyan selection",
-            colors: { bg: "#0000aa", bgAlt: "#000088", bgRaised: "#000066", fg: "#aaaaaa",
-                fgDim: "#ffffff", fgFaint: "#5555ff", line: "#55ffff", lineDim: "#000055",
-                accent: "#55ffff", onAccent: "#000000", critical: "#ff5555", amber: "#ffff55" }
-        },
-        {
-            name: "PROGMAN", about: "early graphical desktop: teal field, silver chrome, navy selection",
-            colors: { bg: "#008080", bgAlt: "#c0c0c0", bgRaised: "#dfdfdf", fg: "#000000",
-                fgDim: "#404040", fgFaint: "#808080", line: "#ffffff", lineDim: "#808080",
-                accent: "#000080", onAccent: "#ffffff", critical: "#800000", amber: "#808000" }
-        },
-        {
-            name: "COBALT BENCH", about: "cobalt, orange, white and black",
-            colors: { bg: "#0055aa", bgAlt: "#ffffff", bgRaised: "#ff8800", fg: "#000000",
-                fgDim: "#333333", fgFaint: "#777777", line: "#ffffff", lineDim: "#0055aa",
-                accent: "#ff8800", onAccent: "#000000", critical: "#cc0000", amber: "#ffbb00" }
         },
         {
             name: "PURPLE BASIC", about: "light blue on a purple-blue field",

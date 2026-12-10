@@ -12,7 +12,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-HEADS = ["standard", "vesper", "porcelain", "sky-glass", "progman", "ghost", "slab-workspace", "looking-glass", "attache"]
+HEADS = ["standard", "vesper", "porcelain", "sky-glass", "ghost", "slab-workspace", "looking-glass", "attache"]
 
 
 def read(path):

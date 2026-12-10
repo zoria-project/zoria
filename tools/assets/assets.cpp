@@ -5,7 +5,7 @@
 //
 //   revish-assets wallpapers [OUT_DIR] [NAME ...]    default assets/wallpapers; NAME e.g. sky-glass.png
 //   revish-assets cursor [OUT_DIR]                   SKY GLASS's cursors, default assets/cursors/revish-sky-glass
-//   revish-assets cursor NAME [OUT_DIR]              a plain theme (porcelain, progman, ...), default assets/cursors/revish-NAME
+//   revish-assets cursor NAME [OUT_DIR]              a plain theme (porcelain, slab-workspace, ...), default assets/cursors/revish-NAME
 //   revish-assets pixel-icons [OUT_DIR]              default assets/pixel-icons
 //   revish-assets app-icons [OUT_DIR]               NOX's pixel logo, default assets/app-icons
 //   revish-assets nox-cat [OUT_DIR]                 NOX's mascot, four 32 x 32 frames, default assets/nox
@@ -367,23 +367,6 @@ static Image maximalist() {
     return img;
 }
 
-// PROGMAN: a small repeating weave in slate greys, crisp to the pixel
-static Image progman() {
-    Image tile = make(RGB, 16, 16, ink(132, 140, 158));
-    Draw d(tile);
-    Ink hi = ink(152, 160, 178), lo = ink(112, 120, 138);
-    for (int k = 0; k < 16; k += 4) {                         // an over-under weave of two-pixel threads
-        d.line({{0, k}, {7, k}}, hi);
-        d.line({{8, k + 2}, {15, k + 2}}, hi);
-        d.line({{k, 8}, {k, 15}}, lo);
-        d.line({{k + 2, 0}, {k + 2, 7}}, lo);
-    }
-    Image img = make(RGB, W, H);
-    for (int x = 0; x < W; x += 16)
-        for (int y = 0; y < H; y += 16) paste(img, tile, x, y);
-    return img;
-}
-
 // SLAB WORKSPACE (former): graphite slabs leaning on one another, light upper-left edges and dark lower-right ones
 static Image slab() {
     Image img = vgradient({{0, {92, 92, 92}}, {1, {58, 58, 58}}});
@@ -453,22 +436,6 @@ static Image liquidSky() {
     Draw(band).rectangle(0, 930, W, 960, ink(230, 246, 255, 70));
     img = alphaComposite(img, gaussianBlur(band, 10));
     return grain(img, 4);
-}
-
-// PROGMAN, Program Manager 3000: deep teal space ruled into a crisp grid, a few cyan and magenta crossings
-static Image gridSpace() {
-    Image img = make(RGB, W, H, ink(6, 54, 58));
-    Draw d(img);
-    for (int x = 0; x < W; x += 24) d.line({{x, 0}, {x, H}}, x % 120 == 0 ? ink(18, 92, 98) : ink(11, 72, 77));
-    for (int y = 0; y < H; y += 24) d.line({{0, y}, {W, y}}, y % 120 == 0 ? ink(18, 92, 98) : ink(11, 72, 77));
-    PyRandom rnd(31);
-    for (int i = 0; i < 40; i++) {
-        long long x = rnd.randrange(0, W, 24);
-        long long y = rnd.randrange(0, H, 24);
-        C3 c = rnd.choice(std::vector<C3>{{127, 246, 255}, {255, 79, 176}, {127, 246, 255}});
-        d.rectangle(x - 2, y - 2, x + 2, y + 2, rgba(c));
-    }
-    return img;
 }
 
 // GHOST, vector deck: black, a white horizon, a wireframe floor to a vanishing point, a faint grid and one sighting mark
@@ -565,8 +532,8 @@ static Image ashen() {                                                       // 
 static const std::vector<std::pair<std::string, std::function<Image()>>> WALLPAPERS = {
     {"sky-glass.png", aero}, {"porcelain-light.png", porcelain}, {"aurora-night.png", aurora}, {"neon-city.png", neon},
     {"polar-frost.png", polar}, {"black-red-void.png", bsd}, {"standard-dusk.png", standard}, {"maximalist-deck.png", maximalist},
-    {"progman-weave.png", progman}, {"slab-graphite.png", slab}, {"mission-dusk.png", mission}, {"ceramic-glaze.png", ceramic},
-    {"liquid-sky.png", liquidSky}, {"grid-space.png", gridSpace}, {"wireframe-horizon.png", wireframe}, {"magnesium-slab.png", magnesium},
+    {"slab-graphite.png", slab}, {"mission-dusk.png", mission}, {"ceramic-glaze.png", ceramic},
+    {"liquid-sky.png", liquidSky}, {"wireframe-horizon.png", wireframe}, {"magnesium-slab.png", magnesium},
     {"vesper-nave.png", vesper}, {"lantern-nave.png", lantern}, {"ashen-nave.png", ashen}};
 
 // The noise drawn before each grained picture in the run that made the tree's copy: STANDARD's dusk was drawn first in a
@@ -698,10 +665,6 @@ static const std::map<std::string, Look> PLAIN = {
     {"black-red", {{10, 10, 10}, {255, 255, 255}, {224, 68, 62}}},
     // retro and text mode: no shadow, hard pixels
     {"slab-workspace", {{255, 255, 255}, {0, 0, 0}, {85, 85, 85}, true}},      // white arrow, black outline
-    {"progman", {{255, 255, 255}, {0, 0, 0}, {0, 0, 128}, true}},
-    {"drawers", {{255, 136, 0}, {0, 0, 0}, {102, 136, 187}, true}},           // an orange pointer
-    {"mainframe-green", {{51, 255, 51}, {51, 255, 51}, {184, 255, 184}, true, true}},
-    {"vga-blue", {{255, 255, 255}, {255, 255, 255}, {85, 255, 255}, true, true}},
 };
 
 static Frame plainBlock(int size, const Look& look) {         // a solid character cell, hot spot at its top left

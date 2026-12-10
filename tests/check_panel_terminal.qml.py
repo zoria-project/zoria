@@ -35,8 +35,8 @@ ShellRoot {
         try {
         if (String(TerminalTheme.bg) !== "#0c0c0c") throw new Error("Aero palette failed")
         if (panel.implicitHeight > panel.safeHeight || panel.implicitWidth > panel.safeWidth) throw new Error("Oversized saved geometry")
-        Config.terminalPalette = "ibm"
-        if (String(TerminalTheme.bg) !== "#031008") throw new Error("Explicit palette failed")
+        Config.terminalPalette = "nextstep"
+        if (String(TerminalTheme.bg) !== "#eeeeee") throw new Error("Explicit palette failed")
         console.log("PASS independent terminal palette and bounded panel geometry")
         } catch (e) { console.log("FAIL " + e) }
         Qt.quit()

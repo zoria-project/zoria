@@ -104,10 +104,10 @@ class WayfireTests(unittest.TestCase):
         for n in range(1, 11):
             self.assertIn(f"Meta+F{n}", names)
         self.assertNotIn("F3", names)                       # a bare F-key belongs to the focused app
-        self.assertIn("Ctrl+Escape", names)                 # the Windows 3.1 Task List
+        self.assertIn("Ctrl+Escape", names)                 # the Task List
         import apply
-        hypr = apply.apply("hyprland", "ms-dos", dry_run=True)[0]
-        wf = apply.apply("wayfire", "ms-dos", dry_run=True)[0]
+        hypr = apply.apply("hyprland", "terminal", dry_run=True)[0]
+        wf = apply.apply("wayfire", "terminal", dry_run=True)[0]
         self.assertIn("bind = SUPER, F10, exec,", hypr)
         self.assertIn("fkey:10", wf)
         self.assertIn("<super> KEY_F10", wf)
@@ -139,11 +139,11 @@ class PartsSources(unittest.TestCase):
     def test_frame_follows_the_preset_until_a_source_is_chosen(self):
         self.apply.live("hyprland", "refresh", "")
         self.assertIn("rounding = 22", self.frame_text())                 # PORCELAIN's own frame
-        self.apply.main(["source", "frame", "VGA BLUE"])
+        self.apply.main(["source", "frame", "SLAB WORKSPACE"])
         os.environ["REVISH_COMPOSITOR"] = "hyprland"
         self.apply.live("hyprland", "refresh", "")
         self.assertIn("rounding = 0", self.frame_text())                  # the frame of the other preset
-        self.assertIn("border_size = 4", self.frame_text())
+        self.assertIn("border_size = 2", self.frame_text())
         look = self.home / "revish/profiles/native"                       # Hyprland's toolkit files live in the private profile
         self.assertTrue((look / "gtk-3.0/gtk.css").exists())              # the toolkit still follows the applied preset
         self.assertFalse((self.home / "gtk-3.0/gtk.css").exists())        # and never in the global files KDE reads
@@ -151,19 +151,19 @@ class PartsSources(unittest.TestCase):
         os.environ.pop("REVISH_COMPOSITOR", None)
 
     def test_the_toolkit_source_is_independent_of_the_frame(self):
-        self.apply.main(["source", "toolkit", "VGA BLUE"])
+        self.apply.main(["source", "toolkit", "SLAB WORKSPACE"])
         self.apply.live("hyprland", "refresh", "")
         self.assertIn("rounding = 22", self.frame_text())                 # the frame is still PORCELAIN's
-        self.assertTrue((self.home / "revish/profiles/native/qt6ct/colors/revish-vga-blue.conf").exists())
+        self.assertTrue((self.home / "revish/profiles/native/qt6ct/colors/revish-slab-workspace.conf").exists())
 
     def test_choosing_a_whole_preset_puts_the_slots_back(self):
-        self.apply.main(["source", "frame", "VGA BLUE"])
-        self.assertEqual(self.apply.options().get("frame"), "VGA BLUE")
+        self.apply.main(["source", "frame", "SLAB WORKSPACE"])
+        self.assertEqual(self.apply.options().get("frame"), "SLAB WORKSPACE")
         self.apply.live("hyprland", "theme", "midnight")
         self.assertNotIn("frame", self.apply.options())
 
     def test_an_empty_source_means_follow_the_preset(self):
-        self.apply.main(["source", "frame", "VGA BLUE"])
+        self.apply.main(["source", "frame", "SLAB WORKSPACE"])
         self.apply.main(["source", "frame", ""])
         self.assertNotIn("frame", self.apply.options())
 
@@ -186,8 +186,10 @@ class HyprlandLuaSession(unittest.TestCase):
         scrolling = hyprland.render_lua(dict(tokens("standard"), **{"win.default": "scrolling", "scroll": {"column": 0.5}}), None, ROOT, autostart=False)[0]
         self.assertIn("scrolling = { column_width = 0.5", scrolling)
         self.assertIn("misc = { disable_hyprland_logo = true", scrolling)
-        amiga = hyprland.render_lua(tokens("amiga"), None, ROOT, autostart=False)[0]
-        self.assertRegex(amiga, r'hl.animation\(\{ leaf = "workspaces", enabled = true, speed = 4, bezier = "re1", style = "slidevert"')
+        # no look names a desktop animation of its own any more: the token is given by hand, as the scrolling one is
+        column = dict(tokens("nextstep"), **{"anim.workspace": "slidevert"})
+        self.assertIn("animation = workspaces, 1, 4, re1, slidevert", hyprland.render(column, [], ROOT)[0])
+        self.assertRegex(hyprland.render_lua(column, None, ROOT, autostart=False)[0], r'hl.animation\(\{ leaf = "workspaces", enabled = true, speed = 4, bezier = "re1", style = "slidevert"')
         std = hyprland.render_lua(tokens("standard"), None, ROOT, autostart=False)[0]
         self.assertIn("offset = { 0, 6 }", std)                                                    # the shadow's offset
 
@@ -288,9 +290,9 @@ class PaletteTests(unittest.TestCase):
 
 
 class LyLooks(unittest.TestCase):
-    """The Ly login looks of the text-mode and retro presets: only look keys change, and everything stays inside Ly's own key set."""
+    """The Ly login look of the retro preset: only look keys change, and everything stays inside Ly's own key set."""
 
-    RETRO = ("mainframe-green", "vga-blue", "progman", "drawers", "slab-workspace")
+    RETRO = ("slab-workspace",)
 
     def setUp(self):
         import ly
@@ -302,21 +304,20 @@ class LyLooks(unittest.TestCase):
         self.assertEqual(self.ly.keys("graphite-flow"), {})           # a preset without a login look changes nothing
 
     def test_colours_follow_the_preset_and_are_ly_colours(self):
-        k = self.ly.keys("mainframe-green")
-        self.assertEqual((k["bg"], k["fg"]), ("0x00000000", "0x0033FF33"))
-        self.assertEqual(self.ly.keys("vga-blue")["bg"], "0x000000AA")
+        k = self.ly.keys("slab-workspace")
+        self.assertEqual((k["bg"], k["fg"], k["border_fg"]), ("0x001B1B1E", "0x00D7D7DC", "0x008F7BFF"))
         for name in self.RETRO:
             for key in ("bg", "fg", "border_fg", "error_fg"):
                 self.assertRegex(self.ly.keys(name)[key], r"^0x[0-9A-F]{8}$", f"{name} {key}")
 
     def test_old_names_resolve(self):
-        self.assertEqual(self.ly.keys("IBM 3270"), self.ly.keys("MAINFRAME GREEN"))
-        self.assertEqual(self.ly.keys("ms-dos"), self.ly.keys("VGA BLUE"))
+        self.assertEqual(self.ly.keys("NEXTSTEP"), self.ly.keys("SLAB WORKSPACE"))
+        self.assertEqual(self.ly.keys("nextstep"), self.ly.keys("slab-workspace"))
 
-    def test_the_mainframe_asks_for_a_userid(self):
-        text = self.ly.lang("mainframe-green", base="login = login\npassword = password\nshutdown = shutdown\n")
-        self.assertIn("login = ENTER USERID ===>", text)
-        self.assertIn("password = ENTER PASSWORD ===>", text)
+    def test_the_look_has_its_own_words_for_name_and_password(self):
+        text = self.ly.lang("slab-workspace", base="login = login\npassword = password\nshutdown = shutdown\n")
+        self.assertIn("login = Name:", text)
+        self.assertIn("password = Password:", text)
         self.assertIn("shutdown = shutdown", text)                    # the other words are the stock ones
 
     def test_full_config_is_complete_and_has_every_key_once(self):
@@ -331,21 +332,21 @@ class LyLooks(unittest.TestCase):
             self.assertEqual(sorted(written), sorted(known), name)             # the whole of Ly 1.4's key set, none twice
 
     def test_the_screen_is_simple_with_a_big_clock(self):
-        cfg = self.ly.parse(self.ly.full("vga-blue"))
+        cfg = self.ly.parse(self.ly.full("slab-workspace"))
         self.assertEqual((cfg["animation"], cfg["bigclock"], cfg["blank_box"]), ("none", "en", "true"))
-        self.assertEqual((cfg["bg"], cfg["box_title"], cfg["lang"]), ("0x000000AA", "Welcome", "revish-vga"))
+        self.assertEqual((cfg["bg"], cfg["box_title"], cfg["lang"]), ("0x001B1B1E", "Login", "revish-slab"))
 
     def test_your_settings_are_carried_and_the_old_look_is_not(self):
         current = ("battery_id = BAT7\nshutdown_cmd = /sbin/halt\nanimation = colormix\nbg = 0x00123456\nbox_title = OLD\nnumlock = true\n"
                    "[cmd:F8]\ncmd = touch /tmp/x\nname = mine\n")
-        text = self.ly.full("drawers", current)
+        text = self.ly.full("slab-workspace", current)
         cfg = self.ly.parse(text)
         self.assertEqual((cfg["battery_id"], cfg["shutdown_cmd"], cfg["numlock"]), ("BAT7", "/sbin/halt", "true"))
-        self.assertEqual((cfg["animation"], cfg["bg"], cfg["box_title"]), ("none", "0x00AAAAAA", "Login"))   # the look is ours
+        self.assertEqual((cfg["animation"], cfg["bg"], cfg["box_title"]), ("none", "0x001B1B1E", "Login"))   # the look is ours
         self.assertIn("[cmd:F8]\ncmd = touch /tmp/x", text)                                              # custom commands are kept
 
     def test_a_missing_value_takes_lys_default(self):
-        cfg = self.ly.parse(self.ly.full("progman", ""))
+        cfg = self.ly.parse(self.ly.full("slab-workspace", ""))
         self.assertEqual((cfg["shutdown_key"], cfg["restart_key"], cfg["service_name"]), ("F1", "F2", "ly"))
 
     def test_every_key_is_a_real_ly_key(self):
@@ -365,9 +366,9 @@ class LyLooks(unittest.TestCase):
         self.assertNotIn("\nsudo ", text)                             # sudo appears only inside echo, for you to run
         self.assertEqual(subprocess.run(["sh", "-n", str(script)]).returncode, 0)
         if Path("/etc/ly/config.ini").exists():
-            out = subprocess.run(["sh", str(script), "drawers"], capture_output=True, text=True, timeout=60).stdout
+            out = subprocess.run(["sh", str(script), "slab-workspace"], capture_output=True, text=True, timeout=60).stdout
             self.assertIn("sudo install", out)
-            self.assertIn("revish-drawers.ini", out)
+            self.assertIn("revish-slab-workspace.ini", out)
 
 
 class BashPromptTests(unittest.TestCase):
@@ -386,14 +387,8 @@ class BashPromptTests(unittest.TestCase):
             result = subprocess.run(["bash", "--norc", "--noprofile", "-i"], input=script, env=env, capture_output=True, text=True, cwd=tmp)
             return re.findall(r"<<(.*?)>>", result.stdout, re.S), tmp
 
-    def test_the_text_presets_have_their_own_prompts(self):
-        self.assertEqual(self.ps1("ibm-3270", 'echo "<<$PS1>>"\n')[0], ["===> "])
+    def test_the_retro_preset_has_its_own_prompt(self):
         self.assertEqual(self.ps1("nextstep", 'echo "<<$PS1>>"\n')[0], [r"\h:\w> "])
-
-    def test_dos_prompt_is_the_directory_in_capitals(self):
-        # PS1 holds two backslashes per backslash shown: bash turns each pair into one when it draws the prompt.
-        got, _ = self.ps1("ms-dos", 'cd "$HOME"\necho "<<$PS1>>"\nmkdir sub\ncd sub\necho "<<$PS1>>"\n')
-        self.assertEqual(got, ["C:\\\\HOME> ", "C:\\\\HOME\\\\SUB> "])
 
     def test_default_prompt_marks_a_failed_command_in_red(self):
         got, _ = self.ps1("standard", 'true\necho "<<$PS1>>"\nfalse\necho "<<$PS1>>"\n')
@@ -401,8 +396,8 @@ class BashPromptTests(unittest.TestCase):
         self.assertIn("[31m", got[1])
 
     def test_a_prompt_of_your_own_is_kept_on_request(self):
-        got, _ = self.ps1("ibm-3270", 'echo "<<$PS1>>"\necho "<<$PROMPT_COMMAND>>"\n', keep=True)
-        self.assertNotIn("===>", got[0])
+        got, _ = self.ps1("nextstep", 'echo "<<$PS1>>"\necho "<<$PROMPT_COMMAND>>"\n', keep=True)
+        self.assertNotIn(r"\h:\w> ", got[0])
         self.assertEqual(got[1], "")
 
     def test_the_file_is_written_once_and_never_outside_the_profile(self):
@@ -815,9 +810,8 @@ class SystemLookTests(unittest.TestCase):
             self.assertIn('source "$HOME/.zprofile"', (d / ".zprofile").read_text())
             zsh.apply("standard", home)                                  # another preset replaces the prompt
             self.assertIn("vcs_info", (d / "revish-prompt.zsh").read_text())
-        self.assertIn("PROMPT='===> '", zsh.prompt("ibm-3270"))
         self.assertIn("PROMPT='%m:%~> '", zsh.prompt("nextstep"))
-        self.assertIn('PROMPT="C:', zsh.prompt("ms-dos"))
+        self.assertIn("vcs_info", zsh.prompt("terminal"))                # every other preset has the default prompt
 
     def test_zsh_files_load_in_zsh(self):
         import shutil
@@ -825,7 +819,7 @@ class SystemLookTests(unittest.TestCase):
         import zsh
         if not shutil.which("zsh"):
             self.skipTest("zsh is not installed")
-        expect = {"standard": "~/Work/a", "nextstep": ":~/Work/a> ", "ibm-3270": "===> ", "ms-dos": "C:\\HOME\\WORK\\A> "}
+        expect = {"standard": "~/Work/a", "nextstep": ":~/Work/a> "}
         show = 'for f in $precmd_functions; do $f; done; print -r -- "${(%%)PROMPT}"; alias mine 2>/dev/null'
         for preset, shown in expect.items():
             with tempfile.TemporaryDirectory() as tmp:
@@ -846,7 +840,7 @@ class SystemLookTests(unittest.TestCase):
 
 class RetroTests(unittest.TestCase):
     def test_retro_presets_float_cascade_and_do_not_animate_windows(self):
-        for name in ("nextstep", "win31", "amiga"):
+        for name in ("nextstep", "oxide", "brass"):
             t = tokens(name)
             self.assertEqual((t["win.default"], t["win.placement"], t["radius"]), ("floating", "cascade", 0))
             h, _ = hyprland.render(t, [], ROOT)
@@ -855,18 +849,10 @@ class RetroTests(unittest.TestCase):
     def test_button_blocks_follow_the_originals(self):
         w, _ = wayfire.render(tokens("nextstep"), [], ROOT)
         self.assertIn("button_order = minimize close", w)           # miniaturise and close
-        w, _ = wayfire.render(tokens("win31"), [], ROOT)
-        self.assertIn("button_order = minimize maximize", w)        # no close button on Windows 3.1
-        w, _ = wayfire.render(tokens("amiga"), [], ROOT)
-        self.assertIn("button_order = close maximize minimize", w)  # close, zoom, depth
-
-    def test_amiga_screens_pull_down(self):
-        h, _ = hyprland.render(tokens("amiga"), [], ROOT)
-        self.assertIn("animation = workspaces, 1, 4, re1, slidevert", h)
-        w, _ = wayfire.render(tokens("amiga"), [], ROOT)
-        self.assertIn("vwidth = 1", w)
-        self.assertIn("vheight = 4", w)
-        self.assertIn("binding_down = <super> KEY_PAGEDOWN", w)
+        w, _ = wayfire.render(tokens("porcelain"), [], ROOT)
+        self.assertIn("button_order = close minimize maximize", w)  # close first
+        w, _ = wayfire.render(tokens("terminal"), [], ROOT)
+        self.assertRegex(w, r"(?m)^button_order = close$")          # a single button
 
     def test_gtk_bevels_have_a_consistent_light_direction(self):
         import toolkit
@@ -877,7 +863,7 @@ class RetroTests(unittest.TestCase):
 
     def test_retro_lock_is_a_slab_with_name_and_password(self):
         import lock
-        for name, field in (("nextstep", "0F0F11"), ("win31", "06363A"), ("amiga", "AAAAAA")):
+        for name, field in (("nextstep", "0F0F11"), ("oxide", "070708"), ("brass", "14130F"), ("rio", "777777")):
             text = lock.render(name, ROOT)
             self.assertIn(f"color = rgba({field}ff)", text)
             self.assertIn("Name:   $USER", text)
@@ -890,6 +876,6 @@ class RetroTests(unittest.TestCase):
 
     def test_schemes_for_all_three_exist(self):
         import toolkit
-        for name in ("nextstep", "win31", "amiga"):
+        for name in ("nextstep", "oxide", "brass"):
             with tempfile.TemporaryDirectory() as h, tempfile.TemporaryDirectory() as d:
                 toolkit.apply(name, h, d)

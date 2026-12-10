@@ -228,8 +228,6 @@ var optionNames = {
     "launcherStyle.plasma": "Start menu", "launcherStyle.plasma-fullscreen": "Full-screen grid", "launcherStyle.win7": "Glass start menu",
     "launcherStyle.program-manager": "Program groups", "launcherStyle.workbench": "Drawer windows", "launcherStyle.nextstep": "Column browser",
     "terminalPalette.aero": "Sky glass", "terminalPalette.tahoe": "Porcelain dark", "terminalPalette.tahoe-light": "Porcelain light",
-    "terminalPalette.dos": "VGA blue", "terminalPalette.win31": "Progman", "terminalPalette.ibm": "Mainframe green",
-    "terminalPalette.ibm-amber": "Mainframe amber", "terminalPalette.ibm-white": "Mainframe white", "terminalPalette.amiga": "Drawers",
     "terminalPalette.nextstep": "Slab workspace", "terminalPalette.bsd": "Black/red",
     "rootMenu.plan9": "Window menu (RIO)",
     "notificationStyle.motif": "Message bar", "notificationStyle.workbench": "Requester",

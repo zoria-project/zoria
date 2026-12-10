@@ -230,7 +230,7 @@ Rectangle {
         color: Config.edgeLight
     }
 
-    // Cut corners (GHOST, PROGMAN): the top-left and bottom-right corners cut off at 45 degrees, the frame drawn along
+    // Cut corners (GHOST): the top-left and bottom-right corners cut off at 45 degrees, the frame drawn along
     // the cut. Square surfaces only; the box is masked, so nothing of it shows past the cut.
     readonly property int cut: root.radius === 0 && !root.cell && !root.bare ? Math.min(Config.cornerCut, Math.floor(Math.min(width, height) / 3)) : 0
     layer.enabled: root.cut > 0

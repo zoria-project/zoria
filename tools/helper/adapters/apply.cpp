@@ -29,10 +29,7 @@ using namespace helper;
 namespace applier {
 
 static std::string tokensKey(const std::string& name) {
-    std::string k = lower(trim(name));
-    for (auto& c : k) if (c == ' ') c = '-';
-    const js::Value& aliases = tokens::data()["aliases"];
-    return aliases.has(k) ? aliases[k].str() : k;
+    return tokens::key(name);                 // one place knows the aliases, and which looks are gone (they are STANDARD)
 }
 
 static std::string home() { return configHome(); }

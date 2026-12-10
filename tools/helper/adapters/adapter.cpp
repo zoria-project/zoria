@@ -126,7 +126,7 @@ int main(const std::vector<std::string>& args) {
                 printf("%s\n", name.c_str());
                 return 0;
             }
-            std::string preset = pos.empty() ? "mainframe-green" : pos[0];
+            std::string preset = pos.empty() ? "slab-workspace" : pos[0];
             fputs((lang ? ly::lang(preset, haveBase ? &base : nullptr) : ly::full(preset, readFile(current))).c_str(), stdout);
             return 0;
         }

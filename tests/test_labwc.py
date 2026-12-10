@@ -30,16 +30,14 @@ class MigrationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ,{"XDG_CONFIG_HOME":tmp,"REVISH_BASE_CONFIG_HOME":tmp,"REVISH_LABWC_CONFIG":tmp+"/labwc","REVISH_COMPOSITOR":"labwc"}):
             m=module("labwc-config")
             profile=Path(tmp)/"revish/profiles/labwc"
-            m.follow_theme("MS-DOS")
-            self.assertIn("C:%s>",(profile/"fish/conf.d/revish-prompt.fish").read_text())
-            self.assertIn("C:",(profile/"revish/bash-prompt.bash").read_text())
-            self.assertTrue((profile/"zsh/revish-prompt.zsh").exists())
-            m.follow_theme("IBM 3270")
-            self.assertIn("===> ",(profile/"fish/conf.d/revish-prompt.fish").read_text())
-            self.assertIn("===> ",(profile/"revish/bash-prompt.bash").read_text())
+            m.follow_theme("SLAB WORKSPACE")
+            self.assertIn("printf '%s:%s> ' (prompt_hostname) (prompt_pwd)",(profile/"fish/conf.d/revish-prompt.fish").read_text())
+            self.assertIn("PS1='\\h:\\w> '",(profile/"revish/bash-prompt.bash").read_text())
+            self.assertIn("PROMPT='%m:%~> '",(profile/"zsh/revish-prompt.zsh").read_text())
             m.follow_theme("GRAPHITE FLOW")                    # a preset without a prompt of its own: no stale fish prompt left behind
             self.assertFalse((profile/"fish/conf.d/revish-prompt.fish").exists())
-            self.assertNotIn("===> ",(profile/"revish/bash-prompt.bash").read_text())
+            self.assertNotIn("\\h:\\w> ",(profile/"revish/bash-prompt.bash").read_text())
+            self.assertIn("vcs_info",(profile/"zsh/revish-prompt.zsh").read_text())
             self.assertIn("revish",(profile/"gtk-3.0/gtk.css").read_text())        # GTK reads the profile: it follows too
             m.follow_theme("GRAPHITE FLOW",{"bg":"#101820","fg":"#E8E0D0","accent":"#D07040"})   # a colour pack / the wallpaper
             self.assertIn("#d07040",(profile/"gtk-4.0/gtk.css").read_text().lower())
@@ -52,14 +50,14 @@ class MigrationTests(unittest.TestCase):
         # those must be found there too, or a login with no -C starts a bare labwc without the shell.
         with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ,{"XDG_CONFIG_HOME":tmp,"REVISH_BASE_CONFIG_HOME":tmp,"REVISH_LABWC_CONFIG":tmp+"/labwc","REVISH_COMPOSITOR":"test"}):
             m=module("labwc-config")
-            m.update({"theme":"PROGMAN","layouts":""})
+            m.update({"theme":"SLAB WORKSPACE","layouts":""})
             env=dict(line.split("=",1) for line in (Path(tmp)/"labwc/environment").read_text().splitlines())
             profile=Path(env["XDG_CONFIG_HOME"])
             self.assertTrue((profile/"labwc/rc.xml").is_file())
             self.assertEqual((profile/"labwc").resolve(),(Path(tmp)/"labwc").resolve())
             self.assertNotIn("XKB_DEFAULT_LAYOUT",env)                      # empty: labwc's own default, not an empty layout
             menu=(Path(tmp)/"labwc/menu.xml").read_text()
-            self.assertIn("Run...",menu)                                     # the preset's own desktop menu, found by its key
+            self.assertIn("Workspace Manager",menu)                                     # the preset's own desktop menu, found by its key
 
     def test_config_shortcuts_escape_and_decorations(self):
         with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ,{"XDG_CONFIG_HOME":tmp,"REVISH_BASE_CONFIG_HOME":tmp,"REVISH_LABWC_CONFIG":tmp+"/labwc","REVISH_COMPOSITOR":"test"}):

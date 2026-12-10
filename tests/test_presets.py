@@ -20,11 +20,6 @@ def bundle(name):
     return {k: v if isinstance(v, str) else json.dumps(v) for k, v in P.bundle(name).items()}
 
 
-def bundle_text(name):
-    import json
-    return json.dumps(P.bundle(name))
-
-
 def lum(h):
     h = h.lstrip("#")[-6:]
     c = [int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)]
@@ -90,7 +85,8 @@ class Graphite(unittest.TestCase):
 
 class Removed(unittest.TestCase):
     """OCCULT and NOIR were taken out (PRESETS D24): no preset file, nothing in the shell that only they used, and a
-    settings file that still names one of them starts again from STANDARD."""
+    settings file that still names one of them starts again from STANDARD. So were PROGMAN and its five (2026-12-09);
+    the style options they used stay, only the looks are gone."""
 
     def test_no_preset_files_and_not_in_the_index(self):
         import json
@@ -107,8 +103,62 @@ class Removed(unittest.TestCase):
                 self.assertNotIn(word, text, f"{word} in {f.relative_to(ROOT)}")
 
     def test_a_saved_occult_or_noir_falls_back_to_standard(self):
-        self.assertIn('readonly property var removedPresets: ["OCCULT", "NOIR"]', SRC)
+        self.assertIn('readonly property var removedPresets: ["OCCULT", "NOIR", ', SRC)
         self.assertIn('builtinPresets.find(p => p.name === "STANDARD")', SRC)
+
+    # the PROGMAN family and the three old looks kept as its variants (taken out 2026-12-09): public name, file, frame key
+    GONE = (("PROGMAN", "progman", "win31"), ("ARCHIVE", "archive", "archive"), ("DRAFTING", "drafting", "drafting"),
+            ("DRAWERS", "drawers", "amiga"), ("MAINFRAME GREEN", "mainframe-green", "ibm-3270"), ("VGA BLUE", "vga-blue", "ms-dos"))
+    GONE_OLD_NAMES = ("WINDOWS 3.1", "AMIGA WORKBENCH", "COBALT BENCH", "IBM 3270", "MS-DOS")
+
+    def removed_presets(self):
+        block = re.search(r"readonly property var removedPresets: \[(.*?)\]", SRC, re.S).group(1)
+        return re.findall(r'"([^"]*)"', block)
+
+    def test_a_saved_progman_look_falls_back_to_standard(self):
+        listed = self.removed_presets()
+        for name in [public for public, _, _ in self.GONE] + list(self.GONE_OLD_NAMES):
+            self.assertIn(name, listed)
+        self.assertIn("removedPresets.indexOf(Config.presetName) >= 0", SRC)
+        for name in listed:                                              # and none of them is offered or kept as a variant
+            self.assertNotIn(name, P.names() + [v["name"] for v in P.variants()], name)
+
+    def test_no_file_or_index_entry_of_the_progman_looks(self):
+        import json
+        index = json.loads((ROOT / "presets/index.json").read_text())
+        for public, slug, key in self.GONE:
+            for name in {slug, key}:
+                self.assertFalse((ROOT / f"presets/{name}.json").exists(), name)
+                self.assertFalse((ROOT / f"presets/variants/{name}.json").exists(), name)
+                self.assertNotIn(name, index)
+        for f in [*(ROOT / "presets").glob("*.json"), *(ROOT / "presets/variants").glob("*.json")]:
+            if f.name != "index.json":
+                self.assertNotIn(json.loads(f.read_text()).get("name"), [public for public, _, _ in self.GONE], f.name)
+
+    def test_no_frame_lock_or_login_look_of_the_progman_looks(self):
+        import json
+        frames = json.loads((ROOT / "assets/frames.json").read_text())
+        locks = json.loads((ROOT / "assets/locks.json").read_text())
+        looks = json.loads((ROOT / "assets/ly.json").read_text())["looks"]
+        for public, slug, key in self.GONE:
+            for name in {slug, key}:
+                for table in (v for v in frames.values() if isinstance(v, dict)):      # presets, schemes, names, aliases, ...
+                    self.assertNotIn(name, table)
+                for table in (v for v in locks.values() if isinstance(v, dict)):
+                    self.assertNotIn(name, table)
+                self.assertNotIn(name, looks)
+            self.assertNotIn(key, T.PRESETS)
+            self.assertNotIn(key, T.SCHEMES)
+            self.assertNotIn(public, T.PUBLIC_NAMES.values())
+
+    def test_the_helper_resolves_a_progman_look_to_standard(self):
+        standard = T.tokens("standard")
+        for public, slug, key in self.GONE:
+            for name in (public, slug, key):
+                self.assertEqual(T.scheme(name)[0], "standard", name)      # the key the helper resolves the name to
+                self.assertEqual(T.tokens(name), standard, name)
+        for old in ("WINDOWS 3.1", "AMIGA WORKBENCH", "IBM 3270", "MS-DOS"):
+            self.assertEqual(T.scheme(old)[0], "standard", old)
 
     def test_no_scheme_frame_or_palette_left(self):
         import json
@@ -138,54 +188,15 @@ class DesktopLayer(unittest.TestCase):
         self.assertTrue((ROOT / "modules/desktop/DesktopIcons.qml").exists())
         for key in ("desktopIconsOn", "desktopIconSide", "desktopIconItems", "desktopIconSize"):
             self.assertRegex(SRC, rf'key: "{key}"')
-        self.assertIn('"config.desktopIconsOn": true', bundle_text("DRAWERS"))
 
     def test_icon_layer_reads_mountpoints_plural(self):
         text = (ROOT / "modules/desktop/DesktopIcons.qml").read_text()
         self.assertIn("MOUNTPOINTS", text)
 
 
-VGA = {"#000000", "#0000aa", "#00aa00", "#00aaaa", "#aa0000", "#aa00aa", "#aa5500", "#aaaaaa",
-       "#555555", "#5555ff", "#55ff55", "#55ffff", "#ff5555", "#ff55ff", "#ffff55", "#ffffff"}
-
-
 class TextModeTests(unittest.TestCase):
-    """PRESETS 4 and 5: the 3270 and DOS bundles, their axes, and the knobs and enum values the shell needs."""
-
-    def test_dos_uses_only_the_sixteen_vga_colours(self):
-        b = bundle("VGA BLUE")
-        colours = {v.lower() for k, v in b.items() if k.startswith("theme.") and isinstance(v, str) and v.startswith("#")
-                   and k not in ("theme.scrim", "theme.shadowColor")}
-        self.assertTrue(colours <= VGA, colours - VGA)
-
-    def test_3270_palette_is_the_doc_palette(self):
-        b = bundle("MAINFRAME GREEN")
-        self.assertEqual((b["theme.bg"], b["theme.fg"], b["theme.high"], b["theme.accent"], b["theme.onAccent"]),
-                         ("#000000", "#33ff33", "#b8ffb8", "#33ff33", "#000000"))     # reverse video: green ground, black ink
-        for fg in ("theme.fg", "theme.fgDim", "theme.high", "theme.critical", "theme.amber"):
-            self.assertGreaterEqual(contrast(b[fg], b["theme.bg"]), 4.5, fg)
-
-    def test_dos_text_is_readable_on_blue_and_on_grey(self):
-        b = bundle("VGA BLUE")
-        self.assertGreaterEqual(contrast(b["theme.fg"], b["theme.bg"]), 4.5)
-        self.assertGreaterEqual(contrast(b["theme.fgDim"], b["theme.bg"]), 4.5)
-        self.assertGreaterEqual(contrast(b["theme.panelInk"], b["theme.panel"]), 4.5)
-        self.assertGreaterEqual(contrast(b["theme.onAccent"], b["theme.accent"]), 4.5)
-
-    def test_axes(self):
-        i, d = bundle("MAINFRAME GREEN"), bundle("VGA BLUE")
-        self.assertEqual((i["config.surfaceStyle"], i["config.barStyle"], i["config.launcherStyle"], i["config.motionStyle"]),
-                         ("cell", "oia", "menu-numbered", "none"))
-        self.assertEqual((d["config.surfaceStyle"], d["config.barStyle"], d["config.dockStyle"], d["config.launcherStyle"]),
-                         ("cell", "menubar", "fkeys", "run"))
-        self.assertEqual((i["config.cellGrid"], d["config.cellGrid"]), ("true", "true"))
-        self.assertEqual(d["config.shadowCells"], "2")                  # the doc's 2 columns by 1 row
-        self.assertEqual(d["theme.shadow"], "16")                        # windows leave room for it
-
-    def test_bars_are_whole_rows_of_the_font_cell(self):
-        # Terminus 18 px is 10 x 18, the DOS VGA font 16 px is 8 x 16 (config/Cell.qml measures the same).
-        self.assertEqual(int(bundle("MAINFRAME GREEN")["config.barHeight"]) % 18, 0)
-        self.assertEqual(int(bundle("VGA BLUE")["config.barHeight"]) % 16, 0)
+    """PRESETS 4 and 5: the text-mode looks were taken out (2026-12-09); their knobs and enum values stay as options, and no
+    name the shell shows is a third party's."""
 
     def test_enum_values_and_knobs_are_registered(self):
         for value in ('"cell"', '"oia"', '"menubar"', '"fkeys"', '"menu-numbered"', '"run"'):
@@ -197,15 +208,10 @@ class TextModeTests(unittest.TestCase):
             self.assertIn(f"property", (ROOT / "config/Config.qml").read_text())
             self.assertRegex((ROOT / "config/Config.qml").read_text(), rf"property \w+ {key}\b")
 
-    def test_phosphors_recolour_the_toolkit_scheme_and_the_terminal(self):
-        import json
-        sc = T.scheme("ibm-3270")[1]
-        amber = T.with_phosphor(sc, "amber")
-        self.assertEqual((amber["text"], amber["highlight"]), ("#FFB000", "#FFB000"))
-        self.assertEqual(T.with_phosphor(sc, "green"), dict(sc, **T.PHOSPHORS["green"], highlight="#33FF33", focus="#33FF33"))
-        self.assertIs(T.with_phosphor(T.scheme("midnight")[1], "amber"), T.scheme("midnight")[1])      # only the 3270 scheme changes
-        pal = json.loads((ROOT / "assets/terminal-palettes.json").read_text())
-        self.assertEqual(pal["ibm-amber"][1], "#ffb000")
+    def test_phosphors_are_readable_and_leave_every_scheme_alone(self):
+        # the one scheme a phosphor recoloured (green on black) went with its look: no scheme left changes
+        for key in T.PRESETS:
+            self.assertIs(T.with_phosphor(T.scheme(key)[1], "amber"), T.scheme(key)[1], key)
         for name in ("green", "amber", "white"):
             self.assertIn(f"{name}: {{ fg:", SRC)
             self.assertGreaterEqual(contrast(T.PHOSPHORS[name]["text"], "#000000"), 7)
@@ -214,12 +220,11 @@ class TextModeTests(unittest.TestCase):
     def test_public_names_are_neutral_and_old_names_still_resolve(self):
         sys.path.insert(0, str(ROOT / "tests/shim"))
         import apply as A
-        for public, key in (("MAINFRAME GREEN", "ibm-3270"), ("VGA BLUE", "ms-dos"), ("SKY GLASS", "aero"), ("SLAB WORKSPACE", "nextstep"),
-                            ("PROGMAN", "win31"), ("DRAWERS", "amiga"), ("BLACK/RED", "bsd")):
+        for public, key in (("SKY GLASS", "aero"), ("SLAB WORKSPACE", "nextstep"), ("GHOST", "maximalist"), ("BLACK/RED", "bsd")):
             self.assertIn(public, P.names() + [v["name"] for v in P.variants()])      # a family, or a former sub-preset (D33)
             self.assertEqual(A.tokens_key(public), key)
             self.assertEqual(T.public_name(key), public)
-        for old in ("IBM 3270", "MS-DOS", "AERO", "FRUTIGER", "NEXTSTEP", "WINDOWS 3.1", "AMIGA WORKBENCH", "BLACK/RED BSD"):
+        for old in ("AERO", "FRUTIGER", "NEXTSTEP", "BLACK/RED BSD", "MAXIMALIST"):
             self.assertNotIn(old, P.names())                                         # a preset is never shown under a third-party name
             self.assertIn(A.tokens_key(old), T.PRESETS)                              # but a saved setting that names it still works
             self.assertIn(f'"{old}": "', SRC.split("formerPresetNames")[1].split("})")[0])   # and so does the shell's
@@ -285,13 +290,6 @@ class TextModeTests(unittest.TestCase):
                         found.append(f"{f.relative_to(ROOT)}:{n}: {s}")
         self.assertEqual(found, [])
 
-    def test_adapters_know_both_presets(self):
-        for name in ("ibm", "3270", "dos", "msdos"):
-            self.assertIn(T.ALIASES[name], T.PRESETS)
-        self.assertEqual(T.tokens("ibm-3270")["border.style"], "single")
-        self.assertEqual(T.tokens("ms-dos")["border.style"], "double")
-        self.assertEqual(T.scheme("ms-dos")[1]["base_text"], "#AAAAAA")     # lists are grey on blue, dialogs black on grey
-
 
 class GlassAndModernAdapters(unittest.TestCase):
     """PRESETS 7-11, 16: frame tokens and toolkit schemes for the five presets of build step 9."""
@@ -334,7 +332,7 @@ class GlassAndModernAdapters(unittest.TestCase):
 
 
 class RetroDocks(unittest.TestCase):
-    """PRESETS 12.8, 13.8: the NEXTSTEP utility tiles and the Windows 3.1 icon row."""
+    """PRESETS 12.8, 13.8: the NEXTSTEP utility tiles; the group windows and the icon row, which no look sets any more."""
 
     def test_nextstep_dock_carries_the_utility_tiles(self):
         b = bundle("SLAB WORKSPACE")
@@ -356,16 +354,15 @@ class RetroDocks(unittest.TestCase):
         self.assertIn("handle(key)", text)                                  # Left / Right / Up / Down / Enter
         self.assertIn("nbLoader.item.handle", (ROOT / "modules/launcher/Launcher.qml").read_text())
 
-    def test_win31_program_manager_is_group_windows(self):
-        b = bundle("PROGMAN")
-        self.assertEqual((b["config.launcherStyle"], b["config.programGroups"], b["config.barMenus"]), ("program-manager", "true", "true"))
+    def test_group_windows_stay_a_launcher_style(self):
+        self.assertIn('"program-manager"', SRC)
+        for key in ("programGroups", "barMenus"):
+            self.assertRegex(SRC, rf'key: "{key}"')
         text = (ROOT / "modules/launcher/GroupWindows.qml").read_text()
         self.assertIn("onDoubleClicked", text)                            # a double-click starts the application
         self.assertIn("categoryGroups", text)                             # groups are the launcher's own categories
 
-    def test_win31_has_a_top_menu_bar_and_an_icon_row(self):
-        b = bundle("PROGMAN")
-        self.assertEqual((b["config.dockStyle"], b["config.barPosition"], b["config.desktopLayout"]), ("iconrow", "top", "panel+dock"))
+    def test_the_icon_row_stays_a_dock_style(self):
         self.assertIn('"iconrow"', SRC)
         self.assertIn("IconRow {}", (ROOT / "shell.qml").read_text())
         self.assertIn("Windows.isMinimized", (ROOT / "modules/dock/IconRow.qml").read_text())     # the row is the minimised windows
@@ -418,9 +415,9 @@ class PorcelainAppearance(unittest.TestCase):
 class RetroSurfaces(unittest.TestCase):
     """PRESETS 12-14: drawers, the Preferences window, the Task List, bevels and the retro icon styles."""
 
-    def test_amiga_launcher_is_drawers_that_open_into_windows(self):
-        b = bundle("DRAWERS")
-        self.assertEqual((b["config.launcherStyle"], b["config.workbenchDrawers"]), ("workbench", "true"))
+    def test_drawer_windows_stay_a_launcher_style(self):
+        self.assertIn('"program-manager", "workbench", "nextstep"', SRC)                 # the launcher's styles
+        self.assertRegex(SRC, r'key: "workbenchDrawers"')
         text = (ROOT / "modules/launcher/DrawerWindows.qml").read_text()
         for word in ("onDoubleClicked", "by Icon", "by Name", "function close(", "zoomed"):    # a window per drawer, with close and zoom
             self.assertIn(word, text)
@@ -442,7 +439,8 @@ class RetroSurfaces(unittest.TestCase):
             self.assertIn(word, text)
 
     def test_bevels_are_named_per_preset_and_adjustable(self):
-        for name, light, dark in (("SLAB WORKSPACE", "#8b8b93", "#0f0f11"), ("PROGMAN", "#ffffff", "#7d8282"), ("DRAWERS", "#ffffff", "#000000")):
+        for name, light, dark in (("SLAB WORKSPACE", "#8b8b93", "#0f0f11"), ("OXIDE", "#6e6e74", "#070708"), ("BRASS", "#b8ad8a", "#14130f"),
+                                  ("MEMO", "#fdfbf3", "#827e72")):
             b = bundle(name)
             self.assertEqual((b["theme.bevelLight"], b["theme.bevelDark"]), (light, dark), name)
             self.assertEqual(b["config.bevelDepth"], "2", name)
@@ -480,8 +478,8 @@ class RetroSurfaces(unittest.TestCase):
 
     def test_retro_icon_styles(self):
         self.assertEqual(bundle("SLAB WORKSPACE")["config.iconStyle"], "gray")
-        self.assertEqual(bundle("PROGMAN")["config.iconStyle"], "pixel")
-        self.assertEqual(bundle("DRAWERS")["config.iconStyle"], "pixel")
+        self.assertEqual(bundle("OXIDE")["config.iconStyle"], "gray")
+        self.assertEqual(bundle("GHOST")["config.iconStyle"], "mono")
         self.assertIn('"pixel", "gray"', SRC)
         icon = (ROOT / "components/AppIcon.qml").read_text()
         self.assertIn("root.pixelStyle ? 16", icon)                        # the icon at 16 px, scaled up without smoothing

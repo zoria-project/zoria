@@ -40,71 +40,6 @@
         "text": "#D7D7DC"
       }
     },
-    "win31": {
-      "background": null,
-      "greeter": "progman-after-hours.png",
-      "blur": 0,
-      "brightness": 1.0,
-      "clock_font": [
-        "Liberation Sans",
-        "DejaVu Sans"
-      ],
-      "frame": null,
-      "requester": {
-        "field": "#06363A",
-        "slab": "#C6C9C9",
-        "edge": "#24186E",
-        "text": "#000000"
-      }
-    },
-    "amiga": {
-      "background": null,
-      "blur": 0,
-      "brightness": 1.0,
-      "clock_font": [
-        "DejaVu Sans"
-      ],
-      "frame": null,
-      "requester": {
-        "field": "#AAAAAA",
-        "slab": "#AAAAAA",
-        "edge": "#000000",
-        "text": "#000000"
-      }
-    },
-    "ibm-3270": {
-      "background": null,
-      "blur": 0,
-      "brightness": 1.0,
-      "clock_font": [
-        "Terminus",
-        "DejaVu Sans Mono"
-      ],
-      "frame": null,
-      "requester": {
-        "field": "#0A1F0A",
-        "slab": "#000000",
-        "edge": "#1F8F1F",
-        "text": "#33FF33"
-      }
-    },
-    "ms-dos": {
-      "background": null,
-      "blur": 0,
-      "brightness": 1.0,
-      "clock_font": [
-        "Less Perfect DOS VGA",
-        "Unscii",
-        "Terminus"
-      ],
-      "frame": null,
-      "requester": {
-        "field": "#0000AA",
-        "slab": "#0000AA",
-        "edge": "#FFFFFF",
-        "text": "#AAAAAA"
-      }
-    },
     "porcelain": {
       "background": "ceramic-glaze.png",
       "greeter": "porcelain-teahouse.png",
@@ -357,40 +292,6 @@
         "DejaVu Sans Mono"
       ],
       "frame": null
-    },
-    "archive": {
-      "background": null,
-      "greeter": "archive-after-hours.png",
-      "blur": 0,
-      "brightness": 1.0,
-      "clock_font": [
-        "Liberation Sans",
-        "DejaVu Sans"
-      ],
-      "frame": null,
-      "requester": {
-        "field": "#5B6578",
-        "slab": "#AAB3C2",
-        "edge": "#17418F",
-        "text": "#0B1630"
-      }
-    },
-    "drafting": {
-      "background": null,
-      "greeter": "drafting-after-hours.png",
-      "blur": 0,
-      "brightness": 1.0,
-      "clock_font": [
-        "Liberation Sans",
-        "DejaVu Sans"
-      ],
-      "frame": null,
-      "requester": {
-        "field": "#000A3D",
-        "slab": "#0D1A6E",
-        "edge": "#00D8E0",
-        "text": "#F2F6FF"
-      }
     },
     "oxide": {
       "background": null,

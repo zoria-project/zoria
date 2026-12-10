@@ -10,7 +10,8 @@ export XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=$comp XDG_SESSION_DESKTOP=$c
 export QT_QPA_PLATFORMTHEME="$(sh "$root/scripts/qt-theme.sh")" QT_QPA_PLATFORM="wayland;xcb" MOZ_ENABLE_WAYLAND=1
 # Original cursor theme ships in the repo; make it visible to the toolkits (never overwrite the user's copy).
 icons="${XDG_DATA_HOME:-$HOME/.local/share}/icons"
-for name in revish-aero revish-win31 revish-amiga revish-ibm-3270 revish-ms-dos revish-nextstep revish-bsd; do    # renamed in 2026-12
+for name in revish-aero revish-win31 revish-amiga revish-ibm-3270 revish-ms-dos revish-nextstep revish-bsd \
+            revish-progman revish-drawers revish-mainframe-green revish-vga-blue; do    # renamed in 2026-12; the PROGMAN family taken out
     grep -qs "ReviSH" "$icons/$name/index.theme" && rm -rf "${icons:?}/$name"
 done
 for theme in "$root"/assets/cursors/*/; do

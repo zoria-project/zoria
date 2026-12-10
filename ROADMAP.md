@@ -72,9 +72,16 @@ Design decisions and open questions referred to as D14, Q6 and so on are in `PRE
   shell's look, live. The desktop reaches it over MPRIS (media keys, CONTROL, TAPEDECK, STRATA's "what played").
   Its icon is the cat with a record under a gramophone needle (the user's pick); a menu entry that takes every
   kind of sound file, so Settings → Default apps can choose it. `tests/test_music_core.py` (15: a moment of real
-  playing into no sound card, the window drawn offscreen, MPRIS on a bus of the test's own). Not yet: internet
-  radio, podcasts, tag editing, gapless playback and crossfade, ReplayGain, a full-window "now playing" view,
-  remembering the queue between runs; and it has never played through a real sound card. Its name is **SHELLAC**
+  playing into no sound card, the window drawn offscreen, MPRIS on a bus of the test's own). Finished the same day (the user: "finish the music
+  application"): the next song begins without a gap (it is handed to libmpv before the playing one ends); the queue,
+  the place in it and in the song are kept between runs; volume levelling from ReplayGain tags (by the song or the
+  album); radio stations by their address and podcasts by their feed (asked for only when you add one or ask for
+  new episodes; none is built in); tags edited for one song or several (ffmpeg writes a new file, checked, the old
+  one to the Trash); "now playing" over the whole window with what comes next; columns sort; the queue is edited
+  (take out, earlier, later); files dropped on the window or handed over by a second start join the one that runs.
+  `tests/test_music_core.py` (22). Not done: crossfade (libmpv has none), downloading episodes (they are played
+  from where the feed has them), lyrics and scrobbling; and it has never played through a real sound card, nor
+  has a real station or feed been asked. Its name is **SHELLAC**
   (Songs, History, Equaliser, Library, Lists, Albums, Cues; the user's pick); the program stays `revish-music`.
 - **Monochrome icons, as looked up** (2026-12-09): the desktop the user pointed at converts nothing. It ships
   hand-redrawn icons as colour templates filled with the theme's colours (about 180 an icon set) and recolours only
@@ -98,6 +105,10 @@ Design decisions and open questions referred to as D14, Q6 and so on are in `PRE
   theme installed they stay right at start only.
 - **A browser is not a media player**: a tab that plays stays out of the bar, CONTROL, TAPEDECK and the media
   keys; Spotify and the players do not (Settings → Control centre → Browsers as media players brings it back).
+- **The PROGMAN family is gone, to zero; HALCYON comes in its place** (PRESETS D48, ROADMAP 66). PROGMAN, ARCHIVE,
+  DRAFTING and the old DRAWERS, MAINFRAME GREEN and VGA BLUE, with their frames, lock and login looks, cursors,
+  prompts, palettes, colour packs, wallpapers and references: all set aside in `.work/removed-progman/`. A saved
+  name starts again from STANDARD. The style options they brought stay selectable.
 - **The mouse against KDE** (23) and what waits for a real session (1 to 6): fine as they are, the user says.
 - **The return to SDDM after logging out** (39) and **power use** (36): the user checks these himself.
 - **No one else's product names** anywhere, comments and commit messages included.
@@ -654,14 +665,18 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     dies. Time away carries no penalty. Pause animation while hidden. Verify that returning after weeks away
     brings back the same healthy hare in the user's chosen visible or hidden state.
 
-66. **PROGMAN gives way to a late-nineties desktop** (the user's wish, 2026-12-09, given to the fork). PROGMAN is a fine
-    idea, but its paradigm (program groups in MDI windows, no taskbar) is not good to work in and stands far apart
-    from the other presets. Its place is taken by a setup in the manner of the late-nineties desktops that today's
-    hobby systems still love: grey bevelled chrome, a taskbar with a start menu and a clock, title bars with
-    buttons, crisp bitmap-like fonts, small pixel icons, a desktop with icons. Nothing of anyone's own artwork,
-    names or marks. Its name is **HALCYON** (Honest, Angular, Late-nineties Chrome, Yet Open and New; the user's
-    pick, 2026-12-09, from the fork's four). To decide when it is built: whether PROGMAN
-    stays as a sub-preset or goes, and what becomes of its family (ARCHIVE, DRAFTING) and its scene.
+66. **HALCYON, a late-nineties desktop in PROGMAN's place** (the user's wish, 2026-12-09, given to the fork). PROGMAN was a
+    fine idea, but its paradigm (program groups in MDI windows, no taskbar) was not good to work in and stood far apart
+    from the other presets. In its place: a setup in the manner of the late-nineties desktops that today's hobby
+    systems still love: grey bevelled chrome, a taskbar with a start menu and a clock, title bars with buttons, crisp
+    bitmap-like fonts, small pixel icons, a desktop with icons. Nothing of anyone's own artwork, names or marks. Its
+    name is **HALCYON** (Honest, Angular, Late-nineties Chrome, Yet Open and New; the user's pick).
+    The PROGMAN family itself is gone (PRESETS D48, the user: "everything to zero"): PROGMAN, ARCHIVE, DRAFTING and
+    the old DRAWERS, MAINFRAME GREEN and VGA BLUE, with all their data; a saved name falls back to STANDARD. HALCYON
+    is built from scratch; the style options the old looks brought are still in the shell for it to draw on
+    (bevelled surfaces, pixel icons, desktop icons, a menu bar). Still to decide once it exists: which of those
+    options no look uses any more and should go (the text-mode cell grid, the operator and function-key rows, the
+    program-groups and drawer launchers, phosphor), and its sub-presets and scene.
 
 ## Very late (the user's list, 2026-12-05)
 

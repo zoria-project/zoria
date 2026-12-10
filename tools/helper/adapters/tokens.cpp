@@ -24,7 +24,13 @@ static std::string normal(const std::string& preset) {
 std::string key(const std::string& preset) {
     std::string k = normal(preset);
     const js::Value& a = data()["aliases"];
-    return a.has(k) ? a[k].s : k;
+    if (a.has(k)) return a[k].s;
+    // the PROGMAN family and the old looks kept as its variants were taken out (2026-12-09): a computer that still has one
+    // of them saved (~/.config/revish/preset, an install command) gets STANDARD instead of an error
+    static const char* GONE[] = {"win31", "progman", "windows-3.1", "windows31", "archive", "drafting", "amiga", "drawers", "amiga-workbench",
+                                 "ibm-3270", "ibm", "ibm3270", "3270", "mainframe-green", "ms-dos", "msdos", "dos", "vga-blue", "cobalt-bench"};
+    for (auto g : GONE) if (k == g) return "standard";
+    return k;
 }
 
 static void merge(js::Value& into, const js::Value& from) { for (auto& [k, v] : from.o) into.set(k, v); }

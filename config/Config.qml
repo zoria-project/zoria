@@ -89,7 +89,7 @@ Singleton {
     property string launcherStyle: "palette"
     property string launcherCorner: "left"
     property int bevelDepth: 2                // thickness of raised and sunken bevel edges, px (NEXTSTEP, WINDOWS 3.1, AMIGA)
-    property bool workbenchDrawers: false     // the Workbench launcher as drawers that open into windows (AMIGA)
+    property bool workbenchDrawers: false     // the workbench launcher as drawers that open into windows
     property bool columnBrowser: false        // the NEXTSTEP launcher as a column browser with a path line and a shelf
     property bool programGroups: false        // the Program Manager launcher as group windows (WINDOWS 3.1)
     property bool launcherAppsTab: false      // Search / Apps tabs in the palette launcher: an Apps view with a grid of every application

@@ -172,7 +172,7 @@ Singleton {
         { group: "BAR", target: "config", key: "barStyle", type: "enum", label: "bar construction",
           options: ["hud", "taskbar", "plasma", "frontpanel", "workbench", "oia", "menubar"] },
         { group: "BAR", target: "config", key: "barAppName", type: "bool", label: "focused app name in the bar", introducedBy: "PORCELAIN" },
-        { group: "BAR", target: "config", key: "barMenus", type: "bool", label: "text menus: File Options Window Help", introducedBy: "PROGMAN" },
+        { group: "BAR", target: "config", key: "barMenus", type: "bool", label: "text menus: File Options Window Help", introducedBy: "retro parts" },
         { group: "BAR", target: "config", key: "barModules", type: "modules", label: "modules on the bar" },
 
         // ------------------------------------------------------------------ dock & launcher
@@ -201,9 +201,9 @@ Singleton {
         { group: "DOCK", target: "config", key: "launcherResults", type: "int", min: 10, max: 500, step: 10, label: "RUN results kept" },
         { group: "DOCK", target: "config", key: "launcherStyle", type: "enum", label: "launcher style",
           options: ["palette", "compact", "plasma", "plasma-fullscreen", "win7", "program-manager", "workbench", "nextstep", "menu-numbered", "run", "looking-glass", "command-center", "atelier"] },
-        { group: "DOCK", target: "config", key: "workbenchDrawers", type: "bool", label: "drawers that open into windows", introducedBy: "DRAWERS" },
+        { group: "DOCK", target: "config", key: "workbenchDrawers", type: "bool", label: "drawers that open into windows", introducedBy: "retro parts" },
         { group: "DOCK", target: "config", key: "columnBrowser", type: "bool", label: "column-browser launcher", introducedBy: "SLAB WORKSPACE" },
-        { group: "DOCK", target: "config", key: "programGroups", type: "bool", label: "group windows inside the program launcher", introducedBy: "PROGMAN" },
+        { group: "DOCK", target: "config", key: "programGroups", type: "bool", label: "group windows inside the program launcher", introducedBy: "retro parts" },
         { group: "DOCK", target: "config", key: "launcherAppsTab", type: "bool", label: "Apps tab in the palette launcher", introducedBy: "PORCELAIN" },
         { group: "DOCK", target: "config", key: "launcherGridColumns", type: "int", min: 0, max: 16, label: "app grid columns (0 = fit)", introducedBy: "BLACKOUT" },
         { group: "DOCK", target: "config", key: "launcherIconSize", type: "int", min: 0, max: 128, step: 4, label: "app grid icon size (0 = auto)", introducedBy: "BLACKOUT" },
@@ -212,7 +212,7 @@ Singleton {
 
         // ------------------------------------------------------------------ themes
         { group: "THEMES", target: "config", key: "themeToKde", type: "bool", label: "also restyle KDE apps", kdeOnly: true },
-        { group: "THEMES", target: "config", key: "terminalPalette", type: "enum", label: "Terminal palette", options: ["auto", "aero", "tahoe", "dos", "win31", "ibm", "ibm-amber", "ibm-white", "tahoe-light", "amiga", "nextstep", "bsd", "rio", "midnight", "standard", "terminal", "shell"] },
+        { group: "THEMES", target: "config", key: "terminalPalette", type: "enum", label: "Terminal palette", options: ["auto", "aero", "tahoe", "tahoe-light", "nextstep", "bsd", "rio", "midnight", "standard", "terminal", "shell"] },
         { group: "THEMES", target: "config", key: "themeToTerminal", type: "bool", label: "also restyle alacritty" },
         { group: "THEMES", target: "config", key: "themeToZed", type: "bool", label: "also restyle Zed (in this session only)", noPreset: true },
         { group: "THEMES", target: "config", key: "themeToShell", type: "bool", label: "also restyle fish" },
@@ -300,17 +300,17 @@ Singleton {
         { group: "COLORS", target: "theme", key: "lineDim", type: "color", label: "separator" },
         { group: "COLORS", target: "theme", key: "critical", type: "color", label: "critical" },
         { group: "COLORS", target: "theme", key: "amber", type: "color", label: "amber accent" },
-        { group: "COLORS", target: "theme", key: "high", type: "color", label: "high intensity / title ink", introducedBy: "MAINFRAME GREEN" },
-        { group: "COLORS", target: "theme", key: "hotkey", type: "color", label: "hotkey letter", introducedBy: "VGA BLUE" },
-        { group: "COLORS", target: "theme", key: "shade", type: "color", label: "shadow cell", introducedBy: "VGA BLUE" },
+        { group: "COLORS", target: "theme", key: "high", type: "color", label: "high intensity / title ink", introducedBy: "text mode" },
+        { group: "COLORS", target: "theme", key: "hotkey", type: "color", label: "hotkey letter", introducedBy: "text mode" },
+        { group: "COLORS", target: "theme", key: "shade", type: "color", label: "shadow cell", introducedBy: "text mode" },
         { group: "COLORS", target: "theme", key: "surface", type: "color", label: "window / card / overlay body", introducedBy: "PORCELAIN" },
         { group: "COLORS", target: "theme", key: "desktop", type: "color", label: "empty desktop (transparent: same as the background)", introducedBy: "RIO" },
         { group: "LOOK", target: "theme", key: "shadowBlur", type: "int", min: 0, max: 60, label: "soft shadow blur (px, 0 = hard offset)", introducedBy: "PORCELAIN" },
         { group: "LOOK", target: "theme", key: "shadowDy", type: "int", min: 0, max: 30, label: "soft shadow offset (px)", introducedBy: "PORCELAIN" },
         { group: "COLORS", target: "theme", key: "bevelLight", type: "color", label: "bevel light edge (empty = derived)", introducedBy: "SLAB WORKSPACE" },
         { group: "COLORS", target: "theme", key: "bevelDark", type: "color", label: "bevel dark edge (empty = derived)", introducedBy: "SLAB WORKSPACE" },
-        { group: "COLORS", target: "theme", key: "panel", type: "color", label: "menu / status row", introducedBy: "VGA BLUE" },
-        { group: "COLORS", target: "theme", key: "panelInk", type: "color", label: "menu / status row text", introducedBy: "VGA BLUE" },
+        { group: "COLORS", target: "theme", key: "panel", type: "color", label: "menu / status row", introducedBy: "text mode" },
+        { group: "COLORS", target: "theme", key: "panelInk", type: "color", label: "menu / status row text", introducedBy: "text mode" },
         { group: "COLORS", target: "theme", key: "accent", type: "color", label: "accent (selection)" },
         { group: "COLORS", target: "theme", key: "onAccent", type: "color", label: "text on accent" },
 
@@ -340,10 +340,10 @@ Singleton {
         { group: "AMBIENCE", target: "config", key: "visualizerSize", type: "int", min: 240, max: 1600, step: 20, label: "HUD size" },
         { group: "AMBIENCE", target: "config", key: "visualizerStyle", type: "enum", label: "visualizer style",
           options: ["bars", "mirror", "wave", "dots", "radial"] },
-        { group: "WORKSPACES", target: "config", key: "desktopIconsOn", type: "bool", label: "desktop icons (volumes, home, trash)", introducedBy: "DRAWERS" },
-        { group: "WORKSPACES", target: "config", key: "desktopIconSide", type: "enum", label: "desktop icon edge", introducedBy: "DRAWERS", options: ["right", "left"] },
-        { group: "WORKSPACES", target: "config", key: "desktopIconItems", type: "list", label: "desktop icon items (volumes, home, trash)", introducedBy: "DRAWERS" },
-        { group: "WORKSPACES", target: "config", key: "desktopIconSize", type: "int", min: 24, max: 96, step: 4, label: "desktop icon size", introducedBy: "DRAWERS" },
+        { group: "WORKSPACES", target: "config", key: "desktopIconsOn", type: "bool", label: "desktop icons (volumes, home, trash)", introducedBy: "retro parts" },
+        { group: "WORKSPACES", target: "config", key: "desktopIconSide", type: "enum", label: "desktop icon edge", introducedBy: "retro parts", options: ["right", "left"] },
+        { group: "WORKSPACES", target: "config", key: "desktopIconItems", type: "list", label: "desktop icon items (volumes, home, trash)", introducedBy: "retro parts" },
+        { group: "WORKSPACES", target: "config", key: "desktopIconSize", type: "int", min: 24, max: 96, step: 4, label: "desktop icon size", introducedBy: "retro parts" },
         { group: "LOOK", target: "config", key: "liveGreen", type: "bool", label: "live state in green", introducedBy: "AURORA GLASS" },
         { group: "BAR", target: "config", key: "barCenterClock", type: "bool", label: "hour centred between two sunburst fans", introducedBy: "MIDNIGHT" },
         { group: "LOOK", target: "config", key: "borderGradient", type: "list", label: "edge gradient (two colours)", introducedBy: "AURORA GLASS" },
@@ -395,29 +395,29 @@ Singleton {
         { group: "PARTS", target: "config", key: "toolkitFrom", type: "string", label: "toolkit and icons come from preset", editorOnly: true, introducedBy: "PARTS" },
         { group: "PARTS", target: "config", key: "presetName", type: "string", label: "the preset last applied", editorOnly: true, noPreset: true, introducedBy: "PARTS" },
         { group: "PARTS", target: "config", key: "welcomeDone", type: "bool", label: "the first-run welcome was closed", editorOnly: true, noPreset: true, introducedBy: "PARTS" },
-        { group: "LOOK", target: "config", key: "cellGrid", type: "bool", label: "snap sizes to whole character cells", introducedBy: "MAINFRAME GREEN" },
-        { group: "LOOK", target: "config", key: "cellScale", type: "int", min: 0, max: 4, label: "cell scale (0 = by screen height; whole numbers)", introducedBy: "MAINFRAME GREEN" },
-        { group: "LOOK", target: "config", key: "phosphor", type: "enum", label: "phosphor colour", introducedBy: "MAINFRAME GREEN", options: ["green", "amber", "white"] },
-        { group: "AMBIENCE", target: "config", key: "flicker", type: "bool", label: "phosphor flicker (never under reduced motion)", introducedBy: "MAINFRAME GREEN" },
-        { group: "BAR", target: "config", key: "oiaShow", type: "bool", label: "operator information row", introducedBy: "MAINFRAME GREEN" },
-        { group: "BAR", target: "config", key: "pfRowShow", type: "bool", label: "PF-key row", introducedBy: "MAINFRAME GREEN" },
+        { group: "LOOK", target: "config", key: "cellGrid", type: "bool", label: "snap sizes to whole character cells", introducedBy: "text mode" },
+        { group: "LOOK", target: "config", key: "cellScale", type: "int", min: 0, max: 4, label: "cell scale (0 = by screen height; whole numbers)", introducedBy: "text mode" },
+        { group: "LOOK", target: "config", key: "phosphor", type: "enum", label: "phosphor colour", introducedBy: "text mode", options: ["green", "amber", "white"] },
+        { group: "AMBIENCE", target: "config", key: "flicker", type: "bool", label: "phosphor flicker (never under reduced motion)", introducedBy: "text mode" },
+        { group: "BAR", target: "config", key: "oiaShow", type: "bool", label: "operator information row", introducedBy: "text mode" },
+        { group: "BAR", target: "config", key: "pfRowShow", type: "bool", label: "PF-key row", introducedBy: "text mode" },
         { group: "CONTROL", target: "config", key: "prefsPanes", type: "bool", label: "settings window: an icon row chooses the pane", introducedBy: "SLAB WORKSPACE" },
-        { group: "CONTROL", target: "config", key: "dotLeaders", type: "bool", label: "dot leaders: Volume . . . : 40", introducedBy: "MAINFRAME GREEN" },
-        { group: "DOCK", target: "config", key: "launcherNumbered", type: "bool", label: "number plus Enter runs an entry", introducedBy: "MAINFRAME GREEN" },
-        { group: "DOCK", target: "config", key: "fkeyBarShow", type: "bool", label: "function-key bar", introducedBy: "VGA BLUE" },
-        { group: "LOOK", target: "config", key: "hotkeyHighlight", type: "bool", label: "highlight hotkey letters", introducedBy: "VGA BLUE" },
-        { group: "LOOK", target: "config", key: "shadowCells", type: "int", min: 0, max: 4, label: "shadow cells under popups (columns)", introducedBy: "VGA BLUE" },
-        { group: "LOOK", target: "config", key: "bordersDouble", type: "bool", label: "double-line frames", introducedBy: "VGA BLUE" },
+        { group: "CONTROL", target: "config", key: "dotLeaders", type: "bool", label: "dot leaders: Volume . . . : 40", introducedBy: "text mode" },
+        { group: "DOCK", target: "config", key: "launcherNumbered", type: "bool", label: "number plus Enter runs an entry", introducedBy: "text mode" },
+        { group: "DOCK", target: "config", key: "fkeyBarShow", type: "bool", label: "function-key bar", introducedBy: "text mode" },
+        { group: "LOOK", target: "config", key: "hotkeyHighlight", type: "bool", label: "highlight hotkey letters", introducedBy: "text mode" },
+        { group: "LOOK", target: "config", key: "shadowCells", type: "int", min: 0, max: 4, label: "shadow cells under popups (columns)", introducedBy: "text mode" },
+        { group: "LOOK", target: "config", key: "bordersDouble", type: "bool", label: "double-line frames", introducedBy: "text mode" },
         // Registered now, built later: dimmed with the reason (PRESETS 0.15 rule 7).
-        { group: "AMBIENCE", target: "config", key: "bloom", type: "real", min: 0, max: 0.5, step: 0.05, label: "phosphor bloom", introducedBy: "MAINFRAME GREEN",
+        { group: "AMBIENCE", target: "config", key: "bloom", type: "real", min: 0, max: 0.5, step: 0.05, label: "phosphor bloom", introducedBy: "text mode",
           available: false, unavailableReason: "Bloom needs its own text layer, which is not built yet" },
-        { group: "AMBIENCE", target: "config", key: "curvature", type: "bool", label: "screen curvature", introducedBy: "MAINFRAME GREEN",
+        { group: "AMBIENCE", target: "config", key: "curvature", type: "bool", label: "screen curvature", introducedBy: "text mode",
           available: false, unavailableReason: "Curvature is not built yet" },
-        { group: "LOOK", target: "config", key: "colorVariant", type: "enum", label: "text-mode colour set", introducedBy: "VGA BLUE", options: ["VGA", "CGA", "EGA"],
+        { group: "LOOK", target: "config", key: "colorVariant", type: "enum", label: "text-mode colour set", introducedBy: "text mode", options: ["VGA", "CGA", "EGA"],
           available: false, unavailableReason: "Only the 16 VGA colours are built" },
-        { group: "AMBIENCE", target: "config", key: "speakerBeep", type: "bool", label: "PC-speaker beep for notifications", introducedBy: "VGA BLUE",
+        { group: "AMBIENCE", target: "config", key: "speakerBeep", type: "bool", label: "PC-speaker beep for notifications", introducedBy: "text mode",
           available: false, unavailableReason: "No sound is shipped" },
-        { group: "AMBIENCE", target: "config", key: "bootMemtest", type: "bool", label: "boot lines: a fake memory test", introducedBy: "VGA BLUE",
+        { group: "AMBIENCE", target: "config", key: "bootMemtest", type: "bool", label: "boot lines: a fake memory test", introducedBy: "text mode",
           available: false, unavailableReason: "Not built yet" },
         { group: "BEHAVIOUR", target: "config", key: "reducedMotion", type: "bool", label: "reduced motion" },
         { group: "AMBIENCE", target: "config", key: "aeroGloss", type: "real", min: 0, max: 0.75, step: 0.01, label: "glass gloss" },
@@ -834,8 +834,7 @@ Singleton {
             && slotOf(i) === slot && (presetKeys[id(i)] === true || slotKeys[slot] && slotKeys[slot].indexOf(id(i)) >= 0))
     }
     // Public names that changed (third-party marks out, PRESETS D17b); a saved name still finds its preset.
-    readonly property var formerPresetNames: ({ "FRUTIGER": "SKY GLASS", "AERO": "SKY GLASS", "IBM 3270": "MAINFRAME GREEN",
-        "MS-DOS": "VGA BLUE", "NEXTSTEP": "SLAB WORKSPACE", "WINDOWS 3.1": "PROGMAN", "AMIGA WORKBENCH": "DRAWERS", "BLACK/RED BSD": "BLACK/RED",
+    readonly property var formerPresetNames: ({ "FRUTIGER": "SKY GLASS", "AERO": "SKY GLASS", "NEXTSTEP": "SLAB WORKSPACE", "BLACK/RED BSD": "BLACK/RED",
         "MAXIMALIST": "GHOST" })
     function presetByName(name) {
         const now = formerPresetNames[name] || name
@@ -938,11 +937,14 @@ Singleton {
     // A settings file from before the shell remembered which preset was applied has no config.presetName, and the
     // settings window would then compare everything with the shipped defaults. When the values plainly are one preset
     // (three quarters of its knobs equal, and far more than for any other), that preset is named.
-    readonly property var removedPresets: ["OCCULT", "NOIR"]        // taken out (PRESETS D24): their users start again from STANDARD
+    // taken out: OCCULT and NOIR (PRESETS D24), and the whole PROGMAN family with the old looks kept as its variants (the user,
+    // 2026-12-09; HALCYON is to stand in its place). Their users start again from STANDARD.
+    readonly property var removedPresets: ["OCCULT", "NOIR", "PROGMAN", "ARCHIVE", "DRAFTING", "DRAWERS", "MAINFRAME GREEN", "VGA BLUE",
+                                           "WINDOWS 3.1", "AMIGA WORKBENCH", "COBALT BENCH", "IBM 3270", "MS-DOS"]
     // The former sub-presets (PRESETS D33): no longer offered (their values are kept in presets/variants). A session on
     // one keeps every setting it has; only the name it shows becomes its family's.
     readonly property var foldedPresets: ({ "GRAPHITE FLOW": "STANDARD", "MIDNIGHT": "STANDARD", "POLAR LIGHT": "PORCELAIN",
-        "AURORA GLASS": "SKY GLASS", "DRAWERS": "PROGMAN", "VGA BLUE": "PROGMAN", "MAINFRAME GREEN": "PROGMAN",
+        "AURORA GLASS": "SKY GLASS",
         "NET DIVE": "GHOST", "CHROME CITY": "GHOST", "NEON NOIR": "GHOST", "BLACKOUT": "GHOST",
         "TERMINAL": "GHOST", "BLACK/RED": "SLAB WORKSPACE", "RIO": "SLAB WORKSPACE" })
     function inferPreset() {
@@ -1033,11 +1035,11 @@ Singleton {
         Themes.pushSoon()
     }
     Connections { target: Qt.styleHints; function onColorSchemeChanged() { if (Config.appearance === "auto" && root.loaded) root.applyAppearance("auto") } }
-    // The 3270 phosphor recolours the shell, the terminal and the toolkit scheme (PRESETS 4.12). Every colour stays editable afterwards.
+    // The phosphor option recolours the shell, the terminal and the toolkit scheme (PRESETS 4.12). Every colour stays editable afterwards.
     readonly property var phosphors: ({
-        green: { fg: "#33ff33", fgDim: "#1fa01f", fgFaint: "#145214", line: "#1f8f1f", lineDim: "#145214", accent: "#33ff33", high: "#b8ffb8", bgAlt: "#0a1f0a", terminal: "ibm" },
-        amber: { fg: "#ffb000", fgDim: "#a87400", fgFaint: "#5a3d00", line: "#a87400", lineDim: "#5a3d00", accent: "#ffb000", high: "#ffd98a", bgAlt: "#1f1500", terminal: "ibm-amber" },
-        white: { fg: "#e0e0e0", fgDim: "#9a9a9a", fgFaint: "#4a4a4a", line: "#8a8a8a", lineDim: "#4a4a4a", accent: "#e0e0e0", high: "#ffffff", bgAlt: "#151515", terminal: "ibm-white" }
+        green: { fg: "#33ff33", fgDim: "#1fa01f", fgFaint: "#145214", line: "#1f8f1f", lineDim: "#145214", accent: "#33ff33", high: "#b8ffb8", bgAlt: "#0a1f0a", terminal: "phosphor-green" },
+        amber: { fg: "#ffb000", fgDim: "#a87400", fgFaint: "#5a3d00", line: "#a87400", lineDim: "#5a3d00", accent: "#ffb000", high: "#ffd98a", bgAlt: "#1f1500", terminal: "phosphor-amber" },
+        white: { fg: "#e0e0e0", fgDim: "#9a9a9a", fgFaint: "#4a4a4a", line: "#8a8a8a", lineDim: "#4a4a4a", accent: "#e0e0e0", high: "#ffffff", bgAlt: "#151515", terminal: "phosphor-white" }
     })
     function applyPhosphor(name) {
         const p = phosphors[name]

@@ -3,8 +3,8 @@
 **R Versioned Interface SHell**
 *ReviSH's Versioned Interface SHell*
 
-A desktop shell for Hyprland and Wayfire (labwc: experimental), built on Quickshell. Seven families of presets (modern, gothic,
-light, glass, retro, cyberpunk, workstation; twenty-one looks with their variants), each a whole desktop: bar, dock, launcher, window
+A desktop shell for Hyprland and Wayfire (labwc: experimental), built on Quickshell. Eight families of presets (modern, gothic,
+light, glass, cyberpunk, workstation, surreal, and one for a kind of laptop; twenty-four looks with their variants), each a whole desktop: bar, dock, launcher, window
 frames, colours, cursor, lock screen and login screen. Switch the whole look, or mix parts of several.
 
 Not released yet.

@@ -7,7 +7,7 @@ import qs.config
 Singleton {
     id: root
     property var profiles: ({})
-    readonly property var aliases: ({"MAINFRAME GREEN": "ibm", "COBALT BENCH": "amiga", "VGA BLUE": "dos", "PROGMAN": "win31", "SLAB WORKSPACE": "nextstep", "DRAWERS": "amiga", "BLACK/RED": "bsd", "SKY GLASS": "aero", "FRUTIGER": "aero", "PORCELAIN": "tahoe", "MS-DOS": "dos", "WINDOWS 3.1": "win31", "IBM 3270": "ibm", "AMIGA WORKBENCH": "amiga", "BLACK/RED BSD": "bsd"})
+    readonly property var aliases: ({"SLAB WORKSPACE": "nextstep", "BLACK/RED": "bsd", "SKY GLASS": "aero", "FRUTIGER": "aero", "PORCELAIN": "tahoe", "BLACK/RED BSD": "bsd"})
     readonly property string themeProfile: aliases[Themes.current] || String(Themes.current || "").toLowerCase()
     // Colours taken from the wallpaper have no named console palette: the console then follows the shell's live colours,
     // whatever palette the preset had named. A colour pack without a palette of its own does the same under "auto".

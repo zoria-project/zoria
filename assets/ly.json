@@ -1,58 +1,6 @@
 {
   "_comment": "Ly login looks per preset, Ly 1.4's keys in their order with defaults, what is the user's (carried), what every look shares.",
   "looks": {
-    "ibm-3270": {
-      "bg": "#000000",
-      "fg": "#33FF33",
-      "border": "#33FF33",
-      "error": "#FF5555",
-      "title": "3270 INFORMATION",
-      "info": "SYSTEM READY",
-      "clock": "%H:%M:%S",
-      "login": "ENTER USERID ===>",
-      "password": "ENTER PASSWORD ===>",
-      "asterisk": "0x002A",
-      "lang": "revish-mainframe"
-    },
-    "ms-dos": {
-      "bg": "#0000AA",
-      "fg": "#AAAAAA",
-      "border": "#FFFFFF",
-      "error": "#FF5555",
-      "title": "Welcome",
-      "info": "Type your name and press Enter",
-      "clock": "%H:%M",
-      "login": "Name:",
-      "password": "Password:",
-      "asterisk": "0x002A",
-      "lang": "revish-vga"
-    },
-    "win31": {
-      "bg": "#06363A",
-      "fg": "#7FF6FF",
-      "border": "#FF4FB0",
-      "error": "#FF4FB0",
-      "title": "Log In",
-      "info": "Enter your name and password",
-      "clock": "%H:%M",
-      "login": "Name:",
-      "password": "Password:",
-      "asterisk": "0x002A",
-      "lang": "revish-progman"
-    },
-    "amiga": {
-      "bg": "#AAAAAA",
-      "fg": "#000000",
-      "border": "#FF8800",
-      "error": "#CC0000",
-      "title": "Login",
-      "info": "Insert your name",
-      "clock": "%H:%M",
-      "login": "Name:",
-      "password": "Password:",
-      "asterisk": "0x002A",
-      "lang": "revish-drawers"
-    },
     "nextstep": {
       "bg": "#1B1B1E",
       "fg": "#D7D7DC",

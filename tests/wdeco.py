@@ -5,7 +5,7 @@
 
 The plugin is built for the installed Wayfire into the test's own folder and loaded instead of the stock `decoration`
 from the preset's generated wayfire.ini; Wayfire's `stipc` test plugin moves and clicks the pointer. Two Qt windows per
-preset: the frame is drawn (pictures .work/shots/deco-<preset>.png), the client sits inside it, and on PROGMAN the
+preset: the frame is drawn (pictures .work/shots/deco-<preset>.png), the client sits inside it, and on STANDARD the
 buttons work: maximise fills the output, minimise hides, a drag on the title moves, close closes. No shell runs here.
 """
 import json
@@ -24,8 +24,25 @@ sys.path.insert(0, str(ROOT / "tests"))
 import privatewl as wl  # noqa: E402
 
 SHOTS = ROOT / ".work/shots"
-PRESETS = ["PROGMAN", "VGA BLUE", "SLAB WORKSPACE", "DRAWERS", "MAINFRAME GREEN", "PORCELAIN", "SKY GLASS", "AURORA GLASS",
-           "BLACKOUT", "STANDARD"]
+PRESETS = ["SLAB WORKSPACE", "PORCELAIN", "SKY GLASS", "AURORA GLASS", "BLACKOUT", "STANDARD"]
+BUTTONS = "STANDARD"                # the preset whose buttons are clicked: minimise, maximise and close at the right
+
+
+def button_centres(conf, width, border):
+    """Where each button's middle is, from the frame's left edge: the plugin's own layout (revish-deco.cpp, layout())."""
+    th = int(conf["title_height"])
+    size = min(max(int(conf.get("button_size", max(18, th - 4))), 12), max(12, th - 2))
+    wide = int(size * 1.25 + 0.5) if conf.get("button_style", "flat") == "flat" else size
+    bw, gap, margin = max(size, int(conf.get("button_width", wide))), int(conf.get("button_gap", 4)), int(conf.get("button_margin", 5))
+    at, x = {}, border + margin
+    for kind in filter(None, conf.get("buttons_left", "").strip().split(",")):
+        at[kind] = x + bw // 2
+        x += bw + gap
+    x = width - border - margin - bw
+    for kind in reversed(list(filter(None, conf.get("buttons_right", "").strip().split(",")))):
+        at[kind] = x + bw // 2
+        x -= bw + gap
+    return at
 
 
 def terminal(title, columns=60, lines=16):
@@ -153,16 +170,14 @@ def main():
                 out = SHOTS / f"deco-{preset.lower().replace(' ', '-').replace('/', '-')}.png"
                 s.shot(out)
                 check(out.is_file() and out.stat().st_size > 3000, f"{preset}: picture {out.name}")
-                if preset == "PROGMAN":
-                    # [icon] at the left, [minimize][maximize] at the right: full-height boxes in the title bar, no margin
-                    bsize = int(conf.get("button_size", conf["title_height"]))
+                if preset == BUTTONS:
                     th = int(conf["title_height"])
                     g = two["geometry"]
-                    right, mid = lambda g, n: g["x"] + g["width"] - border - bsize * n + bsize // 2, lambda g: g["y"] + border + th // 2
-                    s.click(right(g, 1), mid(g))
+                    at, mid = lambda g, kind: g["x"] + button_centres(conf, g["width"], border)[kind], lambda g: g["y"] + border + th // 2
+                    s.click(at(g, "maximize"), mid(g))
                     v = s.until("two", lambda v: v and v["geometry"]["width"] >= 1270)
                     check(v["geometry"]["width"] >= 1270, f"maximise fills the output ({v['geometry']})")
-                    s.click(right(v["geometry"], 1), mid(v["geometry"]))
+                    s.click(at(v["geometry"], "maximize"), mid(v["geometry"]))
                     v = s.until("two", lambda v: v and v["geometry"]["width"] == g["width"])
                     check(v["geometry"]["width"] == g["width"], f"and a second click restores it ({v['geometry']})")
                     g = v["geometry"]
@@ -177,16 +192,13 @@ def main():
                     moved = (v["geometry"]["x"] - g["x"], v["geometry"]["y"] - g["y"])
                     check(moved == (80, 50), f"a drag on the title moves the window {moved}")
                     g = v["geometry"]
-                    s.click(right(g, 2), mid(g))                                             # minimise, left of maximise
+                    s.click(at(g, "minimize"), mid(g))                                       # minimise, left of maximise
                     v = s.until("two", lambda v: v is None or v.get("minimized") is True)
                     check(v is None or v.get("minimized") is True, "minimise hides it")
                     g = next(v for v in s.views() if v["title"] == "one")["geometry"]
-                    s.ipc("stipc/move_cursor", {"x": g["x"] + border + bsize // 2, "y": mid(g)})
-                    s.ipc("stipc/feed_button", {"combo": "BTN_LEFT", "mode": "full"})
-                    time.sleep(0.1)
-                    s.ipc("stipc/feed_button", {"combo": "BTN_LEFT", "mode": "full"})
+                    s.click(at(g, "close"), mid(g))
                     v = s.until("one", lambda v: v is None)
-                    check(v is None, "a double click on the window menu box closes, as it did")
+                    check(v is None, "close closes the other window")
                     time.sleep(0.5)
                     check(s.procs[0].poll() is None, "Wayfire keeps running after a framed window is gone")
             finally:

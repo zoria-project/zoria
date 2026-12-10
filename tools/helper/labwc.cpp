@@ -161,10 +161,6 @@ static const Menu DEFAULT_ROOT_MENU = {{"New Terminal", "alacritty"}, {"Launcher
 static const std::vector<std::pair<std::string, Menu>> ROOT_MENUS = {
     {"aero", {{"New Terminal", "alacritty"}, {"", ""}, {"Personalize", "panel:cfg"}, {"Refresh", "ui:reload"}}},
     {"nextstep", {{"New Shell", "alacritty"}, {"Workspace Manager", "ui:control"}, {"", ""}, {"Reload", "ui:reload"}}},
-    {"win31", {{"Run...", "ui:launcher"}, {"Task List", "@client-list-combined-menu"}, {"", ""}, {"Reload", "ui:reload"}}},
-    {"amiga", {{"Execute Command...", "ui:launcher"}, {"Shell", "alacritty"}, {"", ""}, {"Reload", "ui:reload"}}},
-    {"ibm-3270", {{"New Session", "alacritty"}, {"PF Menu", "ui:help"}, {"", ""}, {"Reload", "ui:reload"}}},
-    {"ms-dos", {{"Command Prompt", "alacritty"}, {"Task Swap", "@client-list-combined-menu"}, {"", ""}, {"Reload", "ui:reload"}}},
     {"rio", {{"New", "alacritty"}, {"", ""}, {"Windows", "@client-list-combined-menu"}}},
     {"porcelain", {{"Change Desktop Picture", "wall:random"}, {"New Terminal", "alacritty"}, {"", ""}, {"Get Info", "ui:admin"}}},
     {"bsd", {{"Open Terminal Here", "alacritty"}, {"Applications", "ui:launcher"}, {"", ""}, {"Desktop Settings", "ui:admin"}}}};
@@ -187,7 +183,7 @@ void render(const js::Value& s) {
     js::Value ft;
     bool haveFt = frameTokens(name, ft);                       // the same frame tokens Hyprland and Wayfire are rendered from
     bool classic = haveFt ? (ft["radius"].num() == 0 && !ft["shadow"].truthy())
-                          : (key == "nextstep" || key == "ms-dos" || key == "ibm-3270" || key == "win31" || key == "amiga");
+                          : (key == "nextstep");
     double fScale = s.has("frameScale") ? std::clamp((double)pyInt(s["frameScale"]), 75.0, 200.0) / 100.0 : 1.0;
     long long cornerRad = haveFt ? (long long)std::llround(ft["radius"].num() * fScale) : classic ? 0 : (long long)std::llround((key == "aero" ? 8 : 12) * fScale);
     theme.add("cornerRadius", std::to_string(cornerRad));

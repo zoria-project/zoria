@@ -8,7 +8,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 TOOL = ROOT / "bin/revish-assets"
-PLAIN = ["porcelain", "aurora", "neon", "polar", "black-red", "slab-workspace", "progman", "drawers", "mainframe-green", "vga-blue"]
+PLAIN = ["porcelain", "aurora", "neon", "polar", "black-red", "slab-workspace"]
 
 
 class Assets(unittest.TestCase):

@@ -14,7 +14,6 @@ whose pixels did not change is left alone; `--check` only compares).
 | `black-red-void.png` | BLACK/RED | Near-black with one thin red rule low on the screen. |
 | `standard-dusk.png` | STANDARD | A quiet dusk in deep blue-grey, one soft blue light high on the right, a dim violet one low on the left. |
 | `maximalist-deck.png` | MAXIMALIST | Monochrome: black, a fine grid, an off-centre reticle of thin rings, ticks and arcs, a column of short data bars. |
-| `progman-weave.png` | PROGMAN | A small over-under weave in slate greys, tiled crisp to the pixel. |
 | `slab-graphite.png` | SLAB WORKSPACE | Graphite: three large faint slabs with light and dark bevel edges on a grey field. |
 | `vesper-nave.png` | VESPER | Night stone: a cool near-black, a lancet window drawn in hairlines like a mason's elevation (three orders, a mullion, two lights), a dim moon in its head, fog along the floor, one small garnet mark. Quiet enough for your own gothic pictures to take its place. |
 | `lantern-nave.png` | LANTERN | The same nave before dawn: a colder, brighter moon, a blue-grey halo, a silver-blue mark. |

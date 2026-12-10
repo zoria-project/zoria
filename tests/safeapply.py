@@ -4,7 +4,7 @@
     python3 tests/safeapply.py
 
 The regression: a revert writes every knob, the default phosphor "green" among them, and that knob's hook recoloured the
-restored state as the 3270 (green ink, terminal palette "ibm"); colours saved as objects came back black. Presets no
+restored state in green phosphor (green ink, the phosphor's terminal palette "phosphor-green"); colours saved as objects came back black. Presets no
 longer count down or go back by themselves: a preset stays until REVERT is pressed.
 """
 import json
@@ -58,7 +58,7 @@ def main():
         wait_shell(env)
         after = look(env)
         check(after == before, f"GO BACK restores STANDARD exactly\n       before {before}\n       after  {after}")
-        check(after["config.terminalPalette"] != "ibm" and after["theme.fg"].lower() != "#33ff33", "no 3270 green after going back")
+        check(after["config.terminalPalette"] != "phosphor-green" and after["theme.fg"].lower() != "#33ff33", "no phosphor green after going back")
         # 2. nothing goes back by itself
         call(env, "preset", "GHOST")
         time.sleep(3)
