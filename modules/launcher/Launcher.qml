@@ -1188,7 +1188,7 @@ PanelWindow {
                             color: Qt.alpha("white", 0.22)
                             border.width: 1; border.color: Qt.alpha("white", 0.7)
                             Rectangle { anchors.fill: parent; anchors.margins: 1; radius: 5; color: "transparent"; border.width: 1; border.color: Qt.alpha("#0a2a44", 0.45) }
-                            AvatarDisc { anchors.centerIn: parent; size: 50; interactive: true; Accessible.name: "Choose your picture"; onClicked: { Ui.launcher = false; Avatar.pick() } }
+                            AvatarDisc { anchors.centerIn: parent; size: 54; square: true; interactive: true; Accessible.name: "Choose your picture"; onClicked: { Ui.launcher = false; Avatar.pick() } }
                         }
                         Txt { Layout.fillWidth: true; Layout.bottomMargin: 4; horizontalAlignment: root.glassStart ? Text.AlignHCenter : Text.AlignLeft; text: Avatar.name || Quickshell.env("USER") || "USER"; font.bold: true; elide: Text.ElideRight; color: root.glassStart ? "white" : Theme.fg }
                         Rectangle { Layout.fillWidth: true; height: 1; color: root.glassStart ? Qt.alpha("white", 0.25) : Theme.lineDim }

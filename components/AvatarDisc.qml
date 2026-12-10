@@ -8,13 +8,14 @@ Item {
     id: root
     property int size: 44
     property bool interactive: false
+    property bool square: false            // the picture as a square (a framed portrait), not cut to a disc
     signal clicked()
     implicitWidth: size
     implicitHeight: size
 
     Rectangle {
         anchors.fill: parent
-        radius: width / 2
+        radius: root.square ? 2 : width / 2
         color: Theme.accentSoft
         Text {
             anchors.centerIn: parent
@@ -40,6 +41,8 @@ Item {
         property string src: Avatar.source
         property string loaded: ""
         property bool ready: false
+        readonly property bool squared: root.square
+        onSquaredChanged: requestPaint()
         onSrcChanged: {
             ready = false
             if (loaded !== "") unloadImage(loaded)
@@ -55,7 +58,7 @@ Item {
             ctx.clearRect(0, 0, width, height)
             if (!ready) return
             ctx.save()
-            ctx.beginPath(); ctx.arc(width / 2, height / 2, width / 2, 0, 2 * Math.PI); ctx.closePath(); ctx.clip()
+            if (!root.square) { ctx.beginPath(); ctx.arc(width / 2, height / 2, width / 2, 0, 2 * Math.PI); ctx.closePath(); ctx.clip() }
             // a picture that is not square shows its middle square, never squeezed (one framed in the crop is square already)
             const probe = ctx.createImageData(src)
             const iw = probe ? probe.width : 0, ih = probe ? probe.height : 0
@@ -68,7 +71,7 @@ Item {
     }
     Rectangle {                       // a hover ring when the disc can be clicked (to choose a picture)
         anchors.fill: parent
-        radius: width / 2
+        radius: root.square ? 2 : width / 2
         color: "transparent"
         border.width: 2
         border.color: Theme.accent
