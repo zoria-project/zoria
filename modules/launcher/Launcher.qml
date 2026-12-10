@@ -414,13 +414,14 @@ PanelWindow {
         }
 
         // the panels, by name, by short name or by what they are for (the same list as ":" and every other launcher)
-        const panelNames = []
+        const panelNames = [], panelWords = []
         if (q.length >= 2) {
             for (const p of Panels.list) {
                 let sc = Math.max(fuzzy(p.label || "", q), fuzzy(p.alias || "", q))
                 if (sc < 35 && q.length >= 3 && String(p.desc || "").toLowerCase().indexOf(q) >= 0) sc = 35
                 if (sc < 35) continue
                 panelNames.push(String(p.label))
+                panelWords.push(String(p.alias || ""))
                 hits.push({ kind: "special", name: Theme.g(p.glyph) + "  " + p.label + "   " + p.hint + (Panels.isOpen(p.key) ? "   · open" : ""), act: "panel", panel: p.key, s: sc + 8 })
             }
         }
@@ -428,7 +429,8 @@ PanelWindow {
         // built-in commands (the > palette, searchable without the prefix)
         if (q !== "") {
             for (const p of palette) {
-                if (panelNames.some(n => p.desc.indexOf(n + " ") === 0)) continue      // that panel is in the list already
+                // that panel is in the list already: the command is named as the panel's plain word, or says its name first
+                if (panelWords.indexOf(p.name) >= 0 || panelNames.some(n => p.desc.indexOf(n + " ") === 0)) continue
                 let sc = fuzzy(p.name, q)
                 if (sc === 0 && q.length >= 3 && p.desc.toLowerCase().indexOf(q) >= 0) sc = 30
                 if (sc < 30) continue
