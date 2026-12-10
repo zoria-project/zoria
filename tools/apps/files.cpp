@@ -510,6 +510,11 @@ public:
         m_ravenTimer->setInterval(2500);
         connect(m_ravenTimer, &QTimer::timeout, this, [this] { if (isVisible()) ravenAsk(); });
         m_ravenTimer->start();
+        driveAsk();
+        m_driveTimer = new QTimer(this);
+        m_driveTimer->setInterval(5000);
+        connect(m_driveTimer, &QTimer::timeout, this, [this] { if (isVisible()) driveAsk(); });
+        m_driveTimer->start();
         apptheme::watch(this, [this](const apptheme::Theme& next) {
             m_theme = next;
             applyTheme(m_theme);
@@ -605,6 +610,7 @@ public:
             QJsonObject o{{"label", m_places->item(i)->text()}, {"path", m_places->item(i)->data(RolePath).toString()}};
             if (m_places->item(i)->data(RoleUsage).isValid()) o.insert("used", m_places->item(i)->data(RoleUsage).toDouble());
             if (m_places->item(i)->data(RoleEject).toBool()) o.insert("eject", true);
+            if (!m_places->item(i)->toolTip().isEmpty()) o.insert("tip", m_places->item(i)->toolTip());
             out.append(o);
         }
         return out;
@@ -875,6 +881,7 @@ public:
           j.skipped = {"two (already here)", longName};
           buildDetails(d, j); report("job-details", d); }
         { QDialog d(this); buildMenuSettings(d); report("menu-settings", d); }
+        { QDialog d(this); buildShare(d, longName, {{"AAAAAAA-B", "the laptop"}, {"CCCCCCC-D", "a phone with a long name of its own"}}); report("drive-share", d); }
         { QDialog d(this); buildProperties(d, m_currentPath); report("properties", d); }
         { QDialog d(this); QString chosen; bool decided = false; buildIconChooser(d, m_currentPath, &chosen, &decided); report("folder-icon", d); }
         { QFileDialog d(this, "A picture for the folder", QDir::homePath(), "Pictures (*.png)"); d.setOption(QFileDialog::DontUseNativeDialog); holdSize(d, "picture");
@@ -1509,6 +1516,8 @@ private:
             if (to == "shared://") { browseShared(); return; }
             if (to == "connect://") { askForServer(); return; }
             if (to.startsWith("server://")) { connectServer(to.mid(9)); return; }
+            if (to.startsWith("driveoffer://")) { driveOffer(to.mid(13).section('/', 0, 0), to.mid(13).section('/', 1)); return; }
+            if (to.startsWith("driveask://")) { driveAsking(to.mid(11)); return; }
             if (to.startsWith("mount://")) mountDrive(to.mid(8));
             else if (to.startsWith("wake://")) wakeDrive(to.mid(7), to.mid(7));
             else if (QString mp = fq::asleepUnder(to); !mp.isEmpty()) wakeDrive(mp, to);     // a place on a drive that is not mounted
@@ -1684,8 +1693,202 @@ private:
                 none->setSizeHint(QSize(px(160), px(26)));
             }
         }
+        // RAVEN's drive: the folders kept the same on your computers, how each stands, and what others offer
+        if (m_drive.value("running").toBool()) {
+            heading("Drive");
+            for (const QJsonValue& v : m_drive.value("folders").toArray()) {
+                QJsonObject f = v.toObject();
+                auto* it = new QListWidgetItem(resolveIcon("folder-sync", "folder"), f.value("label").toString() + driveMark(f), m_places);
+                it->setData(RolePath, f.value("path").toString());
+                it->setToolTip(f.value("path").toString() + "\n" + driveSays(f));
+                it->setSizeHint(QSize(px(160), px(30)));
+                if (!driveFine(f)) it->setForeground(QColor(m_theme.amber));
+            }
+            for (const QJsonValue& v : m_drive.value("offers").toArray()) {
+                QJsonObject o = v.toObject();
+                auto* it = new QListWidgetItem(resolveIcon("folder-new", "folder"), o.value("label").toString() + ", from " + driveName(o.value("device").toString()), m_places);
+                it->setData(RolePath, "driveoffer://" + o.value("folder").toString() + "/" + o.value("device").toString());
+                it->setToolTip("Offered to you: click to take it or say no");
+                it->setForeground(QColor(m_theme.accent));
+                it->setSizeHint(QSize(px(160), px(30)));
+            }
+            for (const QJsonValue& v : m_drive.value("asking").toArray()) {
+                QJsonObject a = v.toObject();
+                auto* it = new QListWidgetItem(resolveIcon("dialog-question", "monitor"), a.value("name").toString() + " asks to join", m_places);
+                it->setData(RolePath, "driveask://" + a.value("id").toString());
+                it->setToolTip("A computer or phone you have not paired asks to join the drive: click to answer");
+                it->setForeground(QColor(m_theme.accent));
+                it->setSizeHint(QSize(px(160), px(30)));
+            }
+            if (m_drive.value("folders").toArray().isEmpty() && m_drive.value("offers").toArray().isEmpty()) {
+                auto* none = new QListWidgetItem("Nothing on the drive yet", m_places);
+                none->setFlags(Qt::NoItemFlags);
+                none->setToolTip("Right-click a folder: Share on the Drive…");
+                none->setSizeHint(QSize(px(160), px(26)));
+            }
+        }
         for (int i = 0; i < m_places->count(); ++i)
             m_places->item(i)->setSelected(!m_currentPath.isEmpty() && m_places->item(i)->data(RolePath).toString() == m_currentPath);
+    }
+
+    // ------------------------------------------------------------------------------------------ RAVEN's drive
+    // Folders kept the same on your own computers and phone (scripts/raven-sync.sh: Syncthing of RAVEN's own, on your
+    // network only). INDEX shows them among the places, takes or refuses what others offer, and shares a folder.
+    QJsonObject m_drive;
+    bool m_driveAsking = false;
+    QTimer* m_driveTimer = nullptr;
+    QString driveName(const QString& id) const {
+        for (const QJsonValue& v : m_drive.value("devices").toArray())
+            if (v.toObject().value("id").toString() == id) return v.toObject().value("name").toString();
+        for (const QJsonValue& v : m_drive.value("asking").toArray())
+            if (v.toObject().value("id").toString() == id) return v.toObject().value("name").toString();
+        return id.left(7);
+    }
+    bool driveConnected(const QString& id) const {
+        for (const QJsonValue& v : m_drive.value("devices").toArray())
+            if (v.toObject().value("id").toString() == id) return v.toObject().value("connected").toBool();
+        return false;
+    }
+    bool driveFine(const QJsonObject& f) const { return f.value("error").toString().isEmpty() && f.value("conflicts").toInt() == 0; }
+    // after the name in the sidebar: how far, or what is wrong, in a word
+    QString driveMark(const QJsonObject& f) const {
+        if (!f.value("error").toString().isEmpty()) return "  · !";
+        if (int c = f.value("conflicts").toInt()) return QString("  · ⚠ %1").arg(c);       // the tooltip says what
+        QString state = f.value("state").toString();
+        if (state == "syncing" || state == "sync-preparing") return QString("  · %1 %").arg(f.value("done").toInt());
+        return QString();
+    }
+    // the whole of it, for the tooltip and the status line
+    QString driveSays(const QJsonObject& f) const {
+        if (!f.value("error").toString().isEmpty()) return "Cannot sync: " + f.value("error").toString();
+        QStringList with, away;
+        for (const QJsonValue& d : f.value("devices").toArray()) (driveConnected(d.toString()) ? with : away).append(driveName(d.toString()));
+        QString state = f.value("state").toString();
+        QString line = state == "syncing" || state == "sync-preparing" ? QString("Syncing, %1 % there").arg(f.value("done").toInt())
+                     : state == "scanning" ? QString("Looking for changes")
+                     : with.isEmpty() && !away.isEmpty() ? QString("Waiting for the others") : QString("Up to date");
+        if (!with.isEmpty()) line += " with " + with.join(", ");
+        if (!away.isEmpty()) line += "; away: " + away.join(", ");
+        if (with.isEmpty() && away.isEmpty()) line = "On this computer only: share it with another one";
+        if (int c = f.value("conflicts").toInt())
+            line += QString("\n%1 file%2 changed on two computers at once: both kept, the other as “….sync-conflict-…”").arg(c).arg(c == 1 ? "" : "s");
+        return line;
+    }
+    QJsonObject driveFolderAt(const QString& path) const {
+        QString canonical = QFileInfo(path).canonicalFilePath();
+        for (const QJsonValue& v : m_drive.value("folders").toArray())
+            if (QFileInfo(v.toObject().value("path").toString()).canonicalFilePath() == canonical && !canonical.isEmpty()) return v.toObject();
+        return QJsonObject();
+    }
+    void driveAsk() {
+        if (m_driveAsking || !hasScript("raven-sync.sh")) return;
+        m_driveAsking = true;
+        m_tools++;
+        auto* p = new QProcess(this);
+        auto finish = [this, p](bool ok) {
+            if (!m_driveAsking) return;
+            m_driveAsking = false;
+            m_tools--;
+            QJsonObject next = ok ? QJsonDocument::fromJson(p->readAllStandardOutput().trimmed()).object() : QJsonObject();
+            if (next != m_drive) { m_drive = next; populatePlaces(); }
+            p->deleteLater();
+        };
+        connect(p, &QProcess::finished, this, [finish](int code, QProcess::ExitStatus) { finish(code == 0); });
+        connect(p, &QProcess::errorOccurred, this, [finish](QProcess::ProcessError e) { if (e == QProcess::FailedToStart) finish(false); });
+        p->start("sh", {m_root + "/scripts/raven-sync.sh", "state"});
+    }
+    void driveRun(const QStringList& args) { runTool("raven-sync.sh", args, false, [this] { driveAsk(); }); }
+    // a folder offered by another computer: taken (into ~/RAVEN, or a folder you choose), refused, or left for later
+    void driveOffer(const QString& folder, const QString& device) {
+        QJsonObject offer;
+        for (const QJsonValue& v : m_drive.value("offers").toArray())
+            if (v.toObject().value("folder").toString() == folder && v.toObject().value("device").toString() == device) offer = v.toObject();
+        if (offer.isEmpty()) return;
+        QString label = offer.value("label").toString(), who = driveName(device);
+        int answer = choose("confirm", "RAVEN's Drive", who + " offers you the folder “" + label + "”.",
+                            "Taken, it is kept the same on both computers from now on: what changes on one changes on the other. "
+                            "It goes into ~/RAVEN/" + label + " unless you choose another empty folder.",
+                            {"Later", "Say No", "Choose a Folder…", "Take It"}, 0);
+        if (answer == 1) driveRun({"refuse", folder, device});
+        else if (answer == 3) driveRun({"accept", folder, device});
+        else if (answer == 2) {
+            QString where = m_unattended ? qEnvironmentVariable("REVISH_FILES_DRIVE_INTO")
+                                         : QFileDialog::getExistingDirectory(this, "Where “" + label + "” goes (an empty folder)", QDir::homePath());
+            if (!where.isEmpty()) driveRun({"accept", folder, device, where});
+        }
+    }
+    // a computer or phone not paired asks to join: only if you know it (its id is shown to compare with its screen)
+    void driveAsking(const QString& id) {
+        QString name = driveName(id);
+        int answer = choose("confirm", "RAVEN's Drive", name + " asks to join your drive.",
+                            "Its id begins " + id.left(15) + ". Pair it only if that is what your computer or phone shows: "
+                            "a paired device can be offered your folders.", {"Not Now", "Pair"}, 0);
+        if (answer == 1) driveRun({"pair", id, name});
+    }
+    // share a folder on the drive with the computers you tick; a folder already on it gains more of them
+    void driveShare(const QString& path) {
+        QJsonObject on = driveFolderAt(path);
+        QStringList already;
+        for (const QJsonValue& d : on.value("devices").toArray()) already.append(d.toString());
+        QList<QPair<QString, QString>> devices;
+        for (const QJsonValue& v : m_drive.value("devices").toArray())
+            if (!already.contains(v.toObject().value("id").toString())) devices.append({v.toObject().value("id").toString(), v.toObject().value("name").toString()});
+        if (devices.isEmpty()) {
+            m_statusLabel->setText(already.isEmpty() ? "No computer is paired with the drive yet (RAVEN's panel)" : "It is shared with every paired computer already");
+            return;
+        }
+        QStringList picked;
+        if (m_unattended) {
+            const QStringList want = qEnvironmentVariable("REVISH_FILES_DRIVE_WITH").split(',', Qt::SkipEmptyParts);
+            for (const auto& d : devices) if (want.contains(d.second)) picked.append(d.first);
+        } else {
+            QDialog dlg(this);
+            QList<QCheckBox*> boxes = buildShare(dlg, QFileInfo(path).fileName(), devices);
+            if (dlg.exec() != QDialog::Accepted) return;
+            for (int i = 0; i < boxes.size(); ++i) if (boxes[i]->isChecked()) picked.append(devices[i].first);
+        }
+        if (picked.isEmpty()) return;
+        driveRun(on.isEmpty() ? QStringList{"share", path} + picked : QStringList{"with", on.value("id").toString()} + picked);
+    }
+    QList<QCheckBox*> buildShare(QDialog& dlg, const QString& name, const QList<QPair<QString, QString>>& devices) const {
+        dlg.setWindowTitle("Share on the Drive");
+        auto* lay = new QVBoxLayout(&dlg);
+        lay->setContentsMargins(px(18), px(16), px(18), px(14));
+        lay->setSpacing(px(8));
+        auto* head = new QLabel("Keep “" + name + "” the same on:", &dlg);
+        head->setObjectName("fmDialogText");
+        head->setWordWrap(true);
+        lay->addWidget(head);
+        QList<QCheckBox*> boxes;
+        for (const auto& d : devices) {
+            auto* box = new QCheckBox(d.second, &dlg);
+            box->setChecked(devices.size() == 1);
+            box->setToolTip(d.first);
+            lay->addWidget(box);
+            boxes.append(box);
+        }
+        auto* more = new QLabel("Each one is asked first; on yours it stays where it is. Over your own network only.", &dlg);
+        more->setObjectName("fmDialogDetail");
+        more->setWordWrap(true);
+        lay->addWidget(more);
+        lay->addStretch(1);
+        auto* buttons = new QDialogButtonBox(QDialogButtonBox::Cancel, &dlg);
+        auto* share = buttons->addButton("Share", QDialogButtonBox::AcceptRole);
+        for (QAbstractButton* b : buttons->buttons()) b->setMinimumHeight(px(32));
+        share->setDefault(true);
+        QObject::connect(buttons, &QDialogButtonBox::accepted, &dlg, &QDialog::accept);
+        QObject::connect(buttons, &QDialogButtonBox::rejected, &dlg, &QDialog::reject);
+        lay->addWidget(buttons);
+        holdSize(dlg, "share");
+        return boxes;
+    }
+    void driveStop(const QString& path) {
+        QJsonObject on = driveFolderAt(path);
+        if (on.isEmpty()) return;
+        if (choose("confirm", "RAVEN's Drive", "Stop keeping “" + on.value("label").toString() + "” on the drive?",
+                   "Its files stay here as they are; the other computers keep their copies but stop hearing of changes.",
+                   {"Cancel", "Stop"}, 0) != 1) return;
+        driveRun({"unshare", on.value("id").toString()});
     }
 
     // ------------------------------------------------------------------------------------------ RAVEN
@@ -2404,6 +2607,7 @@ private:
         {"picture", 880, 600},       // choosing a picture file for it
         {"details", 720, 440},       // what a job could not do, or left out
         {"menu", 580, 680},          // what the right-click menu shows
+        {"share", 560, 300},         // which computers a folder on RAVEN's drive is kept on
     };
     void holdSize(QDialog& dlg, const char* kind) const {
         int w = appdialogs::LeastWidth, h = appdialogs::LeastHeight;
@@ -5009,6 +5213,12 @@ private:
                 }
                 if (hasScript("raven-send.sh")) add("raven-send", "Choose in RAVEN's Panel…", [this, paths] { runTool("raven-send.sh", paths); }, "RAVEN");
             } else if (filesOnly && hasScript("raven-send.sh")) add("raven-send", "Send with RAVEN…", [this, paths] { runTool("raven-send.sh", paths); });
+            if (one && sel.first().isDir && isPlainFolder(m_currentPath) && m_drive.value("running").toBool()) {   // RAVEN's drive
+                const QString dir = paths.first();
+                const bool on = !driveFolderAt(dir).isEmpty();
+                add("drive-share", on ? "Share with More Computers…" : "Share on the Drive…", [this, dir] { driveShare(dir); }, "RAVEN");
+                if (on) add("drive-stop", "Stop Keeping on the Drive", [this, dir] { driveStop(dir); }, "RAVEN");
+            }
             if (filesOnly && hasScript("locket-files.sh")) {
                 auto lk = [this, paths](const QStringList& verb) { runTool("locket-files.sh", verb + QStringList{"--notify", "--"} + paths, true); };
                 const LocketState& state = locket();
@@ -5125,6 +5335,7 @@ private:
         {"nox-send", "RAVEN, LOCKET and NOX", "NOX: send", true}, {"nox-summarise", "RAVEN, LOCKET and NOX", "NOX: summarise", true},
         {"nox-rename", "RAVEN, LOCKET and NOX", "NOX: rename by content", true},
         {"siphon", "Edit", "Open in SIPHON", true},
+        {"drive-share", "RAVEN, LOCKET and NOX", "Share on the Drive…", true}, {"drive-stop", "RAVEN, LOCKET and NOX", "Stop Keeping on the Drive", true},
         {"cut", "Edit", "Cut", true}, {"copy", "Edit", "Copy", true}, {"paste", "Edit", "Paste", true}, {"paste-link", "Edit", "Paste as Links", false},
         {"rename", "Edit", "Rename…", true}, {"rename-many", "Edit", "Rename several…", true}, {"duplicate", "Edit", "Duplicate", false},
         {"copy-path", "Edit", "Copy Path", false}, {"trash", "Edit", "Move to Trash", true}, {"undo", "Edit", "Undo", true},

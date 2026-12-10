@@ -1014,6 +1014,78 @@ class Dragging(Base):
         self.assertEqual(sorted(e["name"] for e in out["state"]["entries"]), ["a.txt", "b.txt", "box"])
 
 
+class RavensDrive(Base):
+    """RAVEN's drive in INDEX: the folders kept on your computers among the places with how each stands, offers taken
+    or refused, a folder shared from its right click. scripts/raven-sync.sh is a stand-in that writes down what it
+    was asked and answers from a file (the real one is tests/test_raven_sync.py)."""
+
+    def setUp(self):
+        super().setUp()
+        (self.bare / "scripts").mkdir()
+        self.log = self.tmp / "sync.log"
+        self.answer = self.tmp / "state.json"
+        (self.bare / "scripts/raven-sync.sh").write_text(
+            f'#!/bin/sh\nif [ "$1" = state ]; then cat "{self.answer}"; exit 0; fi\necho "$*" >> "{self.log}"\necho "ok $1"\n')
+        self.docs = self.here / "Docs"
+        self.docs.mkdir()
+        (self.here / "Music").mkdir()
+        self.laptop, self.phone = "LAPTOP1-" + "A" * 7, "PHONE22-" + "B" * 7
+        self.set_state(folders=[{"id": "abcde-12345", "label": "Docs", "path": str(self.docs), "state": "syncing", "done": 40,
+                                 "error": "", "conflicts": 0, "devices": [self.laptop, self.phone]}],
+                       offers=[{"folder": "fffff-00000", "device": self.laptop, "label": "Photos", "at": ""}])
+
+    def set_state(self, folders=(), offers=(), asking=(), running=True):
+        self.answer.write_text(json.dumps({"running": running, "id": "ME", "folders": list(folders), "offers": list(offers), "asking": list(asking),
+                                           "devices": [{"id": self.laptop, "name": "laptop", "connected": True},
+                                                       {"id": self.phone, "name": "phone", "connected": False}]}))
+
+    def asked(self):
+        return self.log.read_text().splitlines() if self.log.exists() else []
+
+    def test_the_drive_is_among_the_places_with_how_each_folder_stands(self):
+        places = {p["label"]: p for p in self.dump(self.here)["places"]}
+        self.assertIn("Docs  · 40 %", places)
+        self.assertEqual(places["Docs  · 40 %"]["path"], str(self.docs))
+        self.assertIn("Syncing, 40 % there with laptop; away: phone", places["Docs  · 40 %"]["tip"])
+        self.assertEqual(places["Photos, from laptop"]["path"], f"driveoffer://fffff-00000/{self.laptop}")
+        self.set_state(running=False)
+        self.assertFalse(any("Photos" in label for label in (p["label"] for p in self.dump(self.here)["places"])))
+
+    def test_conflicts_and_an_unknown_device_asking_are_said(self):
+        self.set_state(folders=[{"id": "abcde-12345", "label": "Docs", "path": str(self.docs), "state": "idle", "done": 100,
+                                 "error": "", "conflicts": 2, "devices": [self.laptop]}],
+                       asking=[{"id": "STRANGE-" + "C" * 7, "name": "pixel", "address": ""}])
+        places = {p["label"]: p for p in self.dump(self.here)["places"]}
+        self.assertIn("2 files changed on two computers at once", places["Docs  · ⚠ 2"]["tip"])
+        self.assertIn("pixel asks to join", places)
+
+    def test_a_folder_is_shared_from_its_right_click_with_the_computers_ticked(self):
+        offered = self.offered(self.here / "Music")
+        self.assertIn("drive-share", offered)
+        self.assertNotIn("drive-stop", offered)
+        self.do("drive-share", self.here / "Music", REVISH_FILES_DRIVE_WITH="phone")
+        self.assertEqual(self.asked(), [f"share {self.here / 'Music'} {self.phone}"])
+
+    def test_a_folder_on_the_drive_gains_computers_or_leaves_it(self):
+        self.set_state(folders=[{"id": "abcde-12345", "label": "Docs", "path": str(self.docs), "state": "idle", "done": 100,
+                                 "error": "", "conflicts": 0, "devices": [self.laptop]}])
+        acts = {a["id"]: a["label"] for a in self.run_files(self.here, "--list-actions", self.docs)["all"]}
+        self.assertEqual(acts["drive-share"], "Share with More Computers…")
+        self.do("drive-share", self.docs, REVISH_FILES_DRIVE_WITH="phone,laptop")      # the laptop has it already: only the phone
+        self.assertEqual(self.asked(), [f"with abcde-12345 {self.phone}"])
+        self.do("drive-stop", self.docs)                            # asked first: not without a yes
+        self.assertEqual(len(self.asked()), 1)
+        self.do("drive-stop", self.docs, REVISH_FILES_ANSWER="Stop")
+        self.assertEqual(self.asked()[-1], "unshare abcde-12345")
+
+    def test_files_and_places_that_are_not_folders_get_nothing_of_it(self):
+        (self.here / "a.txt").write_text("a")
+        self.assertNotIn("drive-share", self.offered(self.here / "a.txt"))
+        self.assertNotIn("drive-share", self.offered(self.docs, self.here / "Music"))
+        self.set_state(running=False)
+        self.assertNotIn("drive-share", self.offered(self.here / "Music"))
+
+
 class Chooser(Base):
     """INDEX as the shell's file chooser (--choose file|picture|folder): what it lists, what CHOOSE prints, that
     cancelling prints nothing (exit 1), and that your own tabs are left as they were."""
@@ -1677,9 +1749,10 @@ class Dialogs(Base):
     are shown, shown offscreen and measured."""
 
     LEAST = {"question": (580, 190), "archive": (680, 240), "confirm": (560, 210), "conflict": (640, 280), "notice": (520, 190), "properties": (580, 440),
-             "icons": (620, 520), "picture": (880, 600), "details": (720, 440), "menu": (580, 680)}
+             "icons": (620, 520), "picture": (880, 600), "details": (720, 440), "menu": (580, 680),
+             "share": (560, 300)}
     ALL = {"rename", "new-folder", "new-file", "rename-many", "compress", "select-by-name", "empty-trash", "delete", "close-while-working",
-           "name-taken", "notice", "properties", "folder-icon", "picture-for-icon", "job-details", "menu-settings"}
+           "name-taken", "notice", "properties", "folder-icon", "picture-for-icon", "job-details", "menu-settings", "drive-share"}
 
     def test_every_dialog_holds_its_least_size_and_cuts_nothing(self):
         pictures = self.tmp / "pictures"
@@ -1724,10 +1797,10 @@ class Dialogs(Base):
         # a dialog is only ever made to be handed to one of the builders, each of which ends in holdSize
         import re
         made = len(re.findall(r"\bQDialog (?:dlg|d)\(this\)", window))
-        built = len(re.findall(r"build(?:Ask|Choice|Properties|IconChooser|Details|MenuSettings)\((?:dlg|d)[,)]", window))
+        built = len(re.findall(r"build(?:Ask|Choice|Properties|IconChooser|Details|MenuSettings|Share)\((?:dlg|d)[,)]", window))
         self.assertGreater(made, 10)
         self.assertEqual(made, built)
-        for builder in ("QLineEdit* buildAsk(", "QList<QPushButton*> buildChoice(", "void buildProperties(", "void buildIconChooser(", "void buildDetails(", "void buildMenuSettings("):
+        for builder in ("QLineEdit* buildAsk(", "QList<QPushButton*> buildChoice(", "void buildProperties(", "void buildIconChooser(", "void buildDetails(", "void buildMenuSettings(", "QList<QCheckBox*> buildShare("):
             body = window[window.index(builder):]
             body = body[:body.index("\n    }\n")]
             self.assertIn("holdSize(dlg, ", body, builder)
