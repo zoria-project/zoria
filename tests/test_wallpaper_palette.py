@@ -62,6 +62,7 @@ class Palette(unittest.TestCase):
             "pale beige": picture("beige.png", (236, 226, 208), [((0, 150, 320, 200), (214, 198, 170)), ((250, 20, 300, 60), (196, 150, 120))]),
             "neon on black": picture("neon.png", (4, 4, 8), [((40, 40, 120, 120), (255, 0, 180)), ((200, 60, 300, 160), (0, 255, 200)), ((10, 170, 60, 195), (255, 30, 30))]),
             "dark blue, accent as dark as the ground": picture("navy.png", (10, 18, 60), [((0, 0, 320, 60), (14, 26, 84)), ((240, 120, 300, 180), (40, 30, 110))]),
+            "dark wine, a small blue patch": picture("wine.png", (44, 28, 34), [((0, 0, 320, 70), (58, 38, 44)), ((230, 30, 262, 62), (40, 70, 200)), ((240, 90, 300, 190), (236, 236, 240))]),
             "bright red everywhere": picture("red.png", (200, 20, 20), [((0, 0, 320, 80), (230, 60, 40)), ((100, 120, 220, 200), (150, 10, 10))]),
         }
 
@@ -104,6 +105,22 @@ class Palette(unittest.TestCase):
         navy = self.palette(self.pictures["dark blue, accent as dark as the ground"])
         self.assertTrue(200 <= hue(navy["bg"]) <= 270, navy["bg"])
         self.assertTrue(200 <= hue(navy["accent"]) <= 280, navy["accent"])                     # still blue, only lighter
+
+    def test_the_shell_stands_apart_from_the_picture(self):
+        """The user, 2026-12-10: more contrast with the wallpaper than one to one. The accent is the colour that stands
+        apart in the picture (a small vivid patch wins over the wall around it), the ground takes that hue, not the
+        wall's, and on a dark picture it is a step lighter than the wall; asked for, the shell takes the other side."""
+        wine = self.pictures["dark wine, a small blue patch"]
+        p = self.palette(wine)
+        self.assertTrue(215 <= hue(p["accent"]) <= 245, p["accent"])              # the blue patch, 1 % of the picture
+        self.assertTrue(200 <= hue(p["bg"]) <= 250, p["bg"])                      # not the wine of the wall
+        self.assertGreater(lum(p["bg"]), lum("#2c1c22"))                          # lighter than the wall it lies on
+        self.assertLess(lum(p["bg"]), 0.03)
+        out = subprocess.run([str(IMAGING), "palette", wine, "opposite"], capture_output=True, text=True, timeout=60)
+        other = {k.replace("theme.", ""): v for k, v in json.loads(out.stdout).items()}
+        self.assertGreater(lum(other["bg"]), 0.78)                               # a dark picture, light panels
+        self.assertGreaterEqual(contrast(other["fg"], other["bg"]), 12)
+        self.assertGreaterEqual(contrast(other["accent"], other["bg"]), 4.4)
 
     def test_red_is_red_and_amber_is_amber_whatever_the_picture(self):
         for name, path in self.pictures.items():

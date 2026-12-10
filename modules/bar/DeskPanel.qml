@@ -251,10 +251,16 @@ PanelWindow {
                 }
             }
 
-            Tray {
+            Tray {                                 // small keys in two rows, like the workspace keys beside them
                 visible: Config.barHas("tray")
                 Layout.alignment: Qt.AlignVCenter
                 barWindow: panel
+                keys: true
+                keySide: Math.floor((panel.tile - 3) / 2)
+                keyEdge: panel.edge
+                keyFace: panel.face
+                keyLight: panel.light
+                keyDark: panel.dark
             }
 
             Column {                               // lock above, exit below

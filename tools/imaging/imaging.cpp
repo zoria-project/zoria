@@ -371,7 +371,7 @@ static void printJson(const std::vector<std::pair<std::string, std::string>>& kv
     printf("}\n");
 }
 
-static int palette(const std::string& path) {
+static int palette(const std::string& path, bool opposite = false) {
     QImage src(QString::fromStdString(path));
     if (src.isNull()) {
         printJson({{"error", "cannot read " + fs::path(path).filename().string() + " (not a picture Qt can read)"}});
@@ -391,7 +391,56 @@ static int palette(const std::string& path) {
         return saturation(a.second) * (0.4 + a.first / top) < saturation(b.second) * (0.4 + b.first / top);
     });
     RGB vivid = vividList.back().second;
-    bool darkDesktop = lum(darkest) < 1 - lum(brightest);
+    // The shell is to stand out from the picture, not to melt into it (the user, 2026-12-10: "more contrast with the
+    // wallpaper than one to one"). So first what the picture is as a whole: its mean colour and how light it is.
+    RGB mean{0, 0, 0};
+    RGB darkMean{0, 0, 0};                                    // the dark part of the picture, on average
+    double wallLum = 0, darkShare = 0;                       // darkShare: how much of the picture is as dark as a dark ground
+    const size_t count = size_t(rgb.w) * rgb.h;
+    for (size_t i = 0; i < count; i++) {
+        RGB c{double(rgb.px[i * 3]), double(rgb.px[i * 3 + 1]), double(rgb.px[i * 3 + 2])};
+        for (int k = 0; k < 3; k++) mean[k] += c[k] / count;
+        wallLum += relLum(c) / count;
+        if (relLum(c) < 0.05) { darkShare += 1.0 / count; for (int k = 0; k < 3; k++) darkMean[k] += c[k]; }
+    }
+    double meanHue = 0, meanSat = 0, meanL = 0;
+    toHsl(mean, meanHue, meanSat, meanL);
+    const bool wallHasHue = saturation(mean) > 0.06;
+    // The accent is the colour that stands apart in the picture: every vivid pixel votes for its hue, a hue far from
+    // the picture's own counts for more, and a small patch can win (the blue hair on a wall of dark wine), which the
+    // twelve averaged swatches above lose.
+    const int BINS = 36;
+    double votes[BINS] = {}, chroma[BINS] = {};
+    RGB sum[BINS] = {};
+    for (size_t i = 0; i < count; i++) {
+        RGB c{double(rgb.px[i * 3]), double(rgb.px[i * 3 + 1]), double(rgb.px[i * 3 + 2])};
+        double h, sat, l;
+        toHsl(c, h, sat, l);
+        if (sat < 0.3 || l < 0.18 || l > 0.88) continue;
+        int b = int(h * BINS) % BINS;
+        votes[b] += 1;
+        chroma[b] += sat * (1 - std::fabs(2 * l - 1));
+        for (int k = 0; k < 3; k++) sum[b][k] += c[k];
+    }
+    int bestBin = -1;
+    double bestScore = 0;
+    for (int b = 0; b < BINS; b++) {
+        int lo = (b + BINS - 1) % BINS, hi = (b + 1) % BINS;
+        double n = votes[lo] + votes[b] + votes[hi];
+        if (votes[b] == 0 || n / count < 0.003) continue;
+        double away = 1;
+        if (wallHasHue) {
+            double d = std::fabs((b + 0.5) / BINS - meanHue);
+            away = std::min(d, 1 - d) / 0.5;                  // 0: the picture's own hue, 1: across the wheel
+        }
+        double score = std::sqrt(n / count) * ((chroma[lo] + chroma[b] + chroma[hi]) / n) * (0.3 + 0.7 * away);
+        if (score > bestScore) bestScore = score, bestBin = b;
+    }
+    if (bestBin >= 0) vivid = {sum[bestBin][0] / votes[bestBin], sum[bestBin][1] / votes[bestBin], sum[bestBin][2] / votes[bestBin]};
+    // Dark or light: as the picture is, or (asked for) the other way round, so that the panels lie on it like paper
+    // on a dark desk or slate on a light one.
+    // (By the picture as a whole, not by its two extremes: a white figure on a dark wall is a dark picture.)
+    bool darkDesktop = (wallLum < 0.18) != opposite;
     // The picture gives the hues; the lightness is ours (the user, 2026-12-09: not one to one, with contrast). A colour
     // lifted straight out of a wallpaper is whatever the photograph happened to hold: a mid-grey background, an accent
     // one cannot read on it. So the background keeps the picture's tint but is taken to the dark or the light end,
@@ -403,7 +452,20 @@ static int palette(const std::string& path) {
         toHsl(from, h, sat, l);
         return fromHsl(h, std::min(sat, maxSat), lightness);
     };
-    RGB bg = darkDesktop ? tinted(darkest, 0.075, 0.38) : tinted(brightest, 0.945, 0.42);
+    // The ground takes the accent's hue, not the picture's own, and where the picture is as dark as the ground would
+    // be, the ground is a step lighter: an edge one can see against the wallpaper.
+    const bool vividFound = saturation(vivid) > 0.12;
+    const RGB& groundFrom = vividFound ? vivid : (darkDesktop ? darkest : brightest);
+    RGB bg = darkDesktop ? tinted(groundFrom, 0.075, vividFound ? 0.3 : 0.38) : tinted(groundFrom, 0.945, vividFound ? 0.34 : 0.42);
+    if (darkDesktop && darkShare > 0.5) {
+        for (int k = 0; k < 3; k++) darkMean[k] /= darkShare * count;
+        // up to a contrast of 1.3 with the wall, and never past what still counts as a dark ground
+        for (double l = 0.08; l <= 0.24 && contrast(bg, darkMean) < 1.3; l += 0.005) {
+            RGB next = tinted(groundFrom, l, vividFound ? 0.3 : 0.38);
+            if (relLum(next) > 0.028) break;
+            if (relLum(next) > relLum(darkMean)) bg = next;
+        }
+    }
     RGB fg = ensure(darkDesktop ? tinted(brightest, 0.93, 0.16) : tinted(darkest, 0.09, 0.22), bg, 12.0);
     RGB accent = saturation(vivid) > 0.12 ? vivid : fg;
     {
@@ -788,7 +850,7 @@ int main(int argc, char** argv) {
     QCoreApplication app(argc, argv);                       // image format plugins (JPEG, WebP, …) are found through it
     setlocale(LC_NUMERIC, "C");                             // Qt took the user's locale: numbers are read and written the C way
     std::string cmd = argc > 1 ? argv[1] : "";
-    if (cmd == "palette" && argc > 2) return palette(argv[2]);
+    if (cmd == "palette" && argc > 2) return palette(argv[2], argc > 3 && std::string(argv[3]) == "opposite");
     // crop FILE X Y SIDE OUT.png [SIZE]: the square at (X, Y) with that side, in the picture's own pixels (as it is shown:
     // a camera's turn is applied first), scaled to SIZE x SIZE (512) and written as a PNG; the square is kept inside
     // the picture. `size FILE` prints "WIDTH HEIGHT" as shown. Your account picture, chosen and cropped (ROADMAP 44).
