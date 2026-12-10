@@ -139,6 +139,48 @@ class Raven(unittest.TestCase):
         self.assertIn("said no", self.a.until("error")["text"])
         self.assertFalse(self.b.dir.exists() and any(self.b.dir.iterdir()))
 
+    DRIVE_A = "AAAAAAA-BBBBBBB-CCCCCCC-DDDDDDD-EEEEEEE-FFFFFFF-GGGGGGG-HHHHHHH"
+    DRIVE_B = "ZZZZZZZ-YYYYYYY-XXXXXXX-WWWWWWW-VVVVVVV-UUUUUUU-TTTTTTT-SSSSSSS"
+
+    def test_the_drive_ids_go_across_once_the_six_digits_were_compared(self):
+        """RAVEN's drive: the two Syncthing ids carried over RAVEN's TLS, so no one types them. The first time, the
+        same six digits on both sides first; between devices that know each other, at once both ways."""
+        self.b.cmd(cmd="driveid", id=self.DRIVE_B)
+        peer = self.a.until("peer", name="birch")
+        self.a.cmd(cmd="drive", to=peer["id"], id=self.DRIVE_A)
+        confirm = self.a.until("confirm")
+        self.assertTrue(self.b.nothing("drive", 0.8))
+        self.a.cmd(cmd="proceed", id=confirm["id"])
+        offer = self.b.until("offer")
+        self.assertEqual((offer["kind"], offer["code"], offer["known"]), ("drive", confirm["code"], False))
+        self.assertTrue(self.a.nothing("drive", 0.8))               # nothing told before B says yes
+        self.b.cmd(cmd="accept", id=offer["id"])
+        got_b, got_a = self.b.until("drive"), self.a.until("drive")
+        self.assertEqual((got_b["way"], got_b["name"], got_b["drive"], got_b["fp"]), ("in", "alder", self.DRIVE_A, self.a.hello["fp"]))
+        self.assertEqual((got_a["way"], got_a["name"], got_a["drive"], got_a["fp"]), ("out", "birch", self.DRIVE_B, self.b.hello["fp"]))
+        # known now: the other way round, no digits, no question
+        peer_b = next((e for e in self.b.seen if e["ev"] == "peer" and e["name"] == "alder"), None) or self.b.until("peer", name="alder")
+        self.b.cmd(cmd="drive", to=peer_b["id"], id=self.DRIVE_B)
+        self.assertEqual(self.a.until("drive")["drive"], self.DRIVE_B)
+        self.assertEqual(self.b.until("drive")["drive"], self.DRIVE_A)
+        self.assertFalse(any(e["ev"] in ("confirm", "offer") for e in self.a.seen[self.a.seen.index(got_a):]))
+
+    def test_a_drive_id_is_refused_or_not_told(self):
+        peer = self.a.until("peer", name="birch")
+        self.a.cmd(cmd="drive", to=peer["id"], id="not an id")      # the drive is off: nothing to tell
+        self.assertIn("drive is off", self.a.until("error")["text"])
+        self.a.cmd(cmd="drive", to=peer["id"], id=self.DRIVE_A)
+        self.a.cmd(cmd="proceed", id=self.a.until("confirm")["id"])
+        self.b.cmd(cmd="refuse", id=self.b.until("offer", kind="drive")["id"])
+        self.assertIn("said no", self.a.until("error")["text"])
+        self.assertTrue(self.b.nothing("drive", 0.5))
+        # B's drive off: it still learns A's id, A hears none back
+        self.a.cmd(cmd="drive", to=peer["id"], id=self.DRIVE_A)
+        self.a.cmd(cmd="proceed", id=self.a.until("confirm")["id"])
+        self.b.cmd(cmd="accept", id=self.b.until("offer", kind="drive")["id"])
+        self.assertEqual(self.b.until("drive")["drive"], self.DRIVE_A)
+        self.assertEqual(self.a.until("drive")["drive"], "")
+
     def test_an_impostor_at_a_known_address_gets_nothing(self):
         self.a.until("peer", name="birch")
         fake = json.dumps({"raven": 1, "id": "impostor", "name": "birch", "port": self.b.hello["port"], "fp": "00" * 32}).encode()

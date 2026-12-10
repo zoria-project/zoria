@@ -16,9 +16,14 @@
 // Events ("ev"): hello {id, name, fp, port, dir} · peer {id, name, addr, port, fp, known} · gone {id} ·
 //   offer {id, from, fp, known, code, files: [{name, size}], total} · progress {id, way: in | out, done, total} ·
 //   done {id, way, paths, to | from} · confirm {id, to, fp, code} (sending to a device not met before waits for this) ·
-//   error {id, text}
+//   error {id, text} · drive {id, way: in | out, name, fp, drive} (the other side's id on RAVEN's drive)
 // Commands ("cmd"): send {to: peer id | addr: "host:port", paths: [...]} · accept {id} · refuse {id} ·
-//   proceed {id} | cancel {id} (the answer to confirm) · forget {fp} · quit
+//   proceed {id} | cancel {id} (the answer to confirm) · forget {fp} · quit ·
+//   driveid {id} (this computer's id on RAVEN's drive, "" when it is off) · drive {to | addr, id} (tell that device
+//   this computer's drive id and hear its own: an offer of kind "drive", with the six digits the first time they meet)
+//
+// RAVEN's drive (scripts/raven-sync.sh, Syncthing of RAVEN's own) pairs two computers by their Syncthing ids; RAVEN
+// carries them over its TLS, between devices that have compared the six digits, so no one types an id.
 #include <QCommandLineParser>
 #include <QCoreApplication>
 #include <QCryptographicHash>
@@ -32,6 +37,7 @@
 #include <QNetworkDatagram>
 #include <QNetworkInterface>
 #include <QProcess>
+#include <QRegularExpression>
 #include <QSocketNotifier>
 #include <QSslCertificate>
 #include <QSslConfiguration>
@@ -63,6 +69,11 @@ static QString code(const QString& a, const QString& b) {
     const QByteArray h = QCryptographicHash::hash((a < b ? a + b : b + a).toLatin1(), QCryptographicHash::Sha256);
     const quint32 n = (quint32(quint8(h[0])) << 24 | quint32(quint8(h[1])) << 16 | quint32(quint8(h[2])) << 8 | quint32(quint8(h[3]))) % 1000000u;
     return QString("%1").arg(n, 6, 10, QChar('0'));
+}
+// a Syncthing device id: eight groups of seven, A-Z and 2-7
+static bool driveIdOk(const QString& d) {
+    static const QRegularExpression re("^[A-Z2-7]{7}(-[A-Z2-7]{7}){7}$");
+    return re.match(d).hasMatch();
 }
 // a name that is only a name: no folders, no dots that climb, nothing hidden
 static QString safeName(QString n) {
@@ -139,8 +150,8 @@ struct Identity {
 // ---------------------------------------------------------------------------------------------- a file coming in
 class Incoming : public QObject {
 public:
-    Incoming(QSslSocket* s, const Identity& me, const QString& dir, const QString& id, QObject* parent)
-        : QObject(parent), id(id), sock(s), me(me), dir(dir) {
+    Incoming(QSslSocket* s, const Identity& me, const QString& dir, const QString& id, const QString* myDrive, const QString* myName, QObject* parent)
+        : QObject(parent), id(id), sock(s), me(me), dir(dir), myDrive(myDrive), myName(myName) {
         s->setParent(this);
         connect(s, &QSslSocket::readyRead, this, [this] { read(); });
         connect(s, &QSslSocket::disconnected, this, [this] { if (!finished) fail("the other side went away"); deleteLater(); });
@@ -150,6 +161,7 @@ public:
         if (state != Asked) return;
         if (!yes) { sock->write(line({{"accept", false}})); sock->flush(); finished = true; sock->disconnectFromHost(); return; }
         me.remember(fp, from);
+        if (!theirDrive.isNull()) { swapDrive(); return; }
         QDir().mkpath(dir);
         sock->write(line({{"accept", true}}));
         state = Meta;
@@ -162,6 +174,9 @@ private:
     QSslSocket* sock;
     const Identity& me;
     QString dir, from, fp;
+    const QString* myDrive;
+    const QString* myName;
+    QString theirDrive;                                   // not null: this connection only tells each other the drive ids
     qint64 total = 0, got = 0, left = 0;
     int index = 0, count = 0;
     QFile file;
@@ -171,6 +186,14 @@ private:
     bool finished = false;
     qint64 told = 0;
 
+    void swapDrive() {
+        sock->write(line({{"accept", true}, {"drive", *myDrive}, {"name", *myName}}));
+        sock->flush();
+        finished = true;
+        state = Done;
+        out({{"id", id}, {"way", "in"}, {"name", from}, {"fp", fp}, {"drive", theirDrive}}, "drive");
+        sock->disconnectFromHost();
+    }
     void fail(const QString& why) {
         if (finished) return;
         finished = true;
@@ -187,6 +210,15 @@ private:
                     fp = fingerprint(sock->peerCertificate());
                     if (fp.isEmpty() || o.value("v").toInt() != 1) { fail("not RAVEN's protocol"); return; }
                     from = o.value("from").toString().left(80);
+                    if (o.contains("drive")) {                // the drive ids, not files
+                        theirDrive = o.value("drive").toString();
+                        if (!driveIdOk(theirDrive)) { fail("not a drive id"); return; }
+                        state = Asked;
+                        if (me.knows(fp)) { swapDrive(); return; }
+                        out({{"id", id}, {"kind", "drive"}, {"from", from}, {"fp", fp}, {"known", false}, {"code", code(me.fp, fp)}, {"files", QJsonArray()},
+                             {"total", 0}, {"addr", sock->peerAddress().toString()}}, "offer");
+                        return;
+                    }
                     QJsonArray files;
                     for (const auto& f : o.value("files").toArray()) {
                         const QJsonObject fo = f.toObject();
@@ -252,7 +284,7 @@ private:
 class Outgoing : public QObject {
 public:
     Outgoing(const Identity& me, const QString& name, const QString& host, quint16 port, const QString& expectFp, const QStringList& paths, const QString& id,
-             QObject* parent) : QObject(parent), id(id), me(me), name(name), expect(expectFp), paths(paths) {
+             QObject* parent, const QString& drive = QString()) : QObject(parent), id(id), me(me), name(name), expect(expectFp), paths(paths), drive(drive) {
         sock = new QSslSocket(this);
         sock->setSslConfiguration(me.tls());
         connect(sock, &QSslSocket::sslErrors, this, [this](const QList<QSslError>&) { sock->ignoreSslErrors(); });      // self-made certificates: checked below, by fingerprint
@@ -277,6 +309,7 @@ private:
     QSslSocket* sock;
     QString name, expect, to, fp;
     QStringList paths;
+    QString drive;                                        // not null: tell the drive id instead of sending files
     QList<QPair<QString, qint64>> files;
     qint64 total = 0, sent = 0, told = 0;
     int index = -1;
@@ -303,6 +336,7 @@ private:
         offer();
     }
     void offer() {
+        if (!drive.isNull()) { sock->write(line({{"v", 1}, {"from", name}, {"drive", drive}})); return; }
         QJsonArray list;
         for (const QString& p : paths) {
             const QFileInfo fi(p);
@@ -321,6 +355,14 @@ private:
                 if (!o.value("accept").toBool()) { fail("the other side said no"); return; }
                 accepted = true;
                 me.remember(fp, to);
+                if (!drive.isNull()) {
+                    const QString theirs = o.value("drive").toString();
+                    finished = true;
+                    out({{"id", id}, {"way", "out"}, {"name", o.value("name").toString().left(80)}, {"fp", fp},
+                         {"drive", driveIdOk(theirs) ? theirs : QString()}}, "drive");
+                    sock->disconnectFromHost();
+                    return;
+                }
                 next();
             } else if (o.value("ok").toBool()) {
                 finished = true;
@@ -370,7 +412,7 @@ public:
         connect(&server, &QSslServer::pendingConnectionAvailable, this, [this] {
             while (auto* s = qobject_cast<QSslSocket*>(server.nextPendingConnection())) {
                 const QString id = QString("r%1").arg(++seq);
-                incoming.insert(id, new Incoming(s, this->me, this->dir, id, this));
+                incoming.insert(id, new Incoming(s, this->me, this->dir, id, &driveId, &this->name, this));
                 connect(incoming[id], &QObject::destroyed, this, [this, id] { incoming.remove(id); });
             }
         });
@@ -389,7 +431,12 @@ public:
         if (cmd == "accept" || cmd == "refuse") { if (auto* in = incoming.value(id)) in->answer(cmd == "accept"); }
         else if (cmd == "proceed" || cmd == "cancel") { if (auto* o = outgoing.value(id)) o->proceed(cmd == "proceed"); }
         else if (cmd == "forget") me.forget(c.value("fp").toString());
-        else if (cmd == "send") {
+        else if (cmd == "driveid") driveId = driveIdOk(c.value("id").toString()) ? c.value("id").toString() : QString("");
+        else if (cmd == "send" || cmd == "drive") {
+            if (cmd == "drive") {
+                driveId = c.value("id").toString();
+                if (!driveIdOk(driveId)) { driveId = ""; out({{"id", QString("s%1").arg(++seq)}, {"text", "RAVEN's drive is off: no id to tell"}}, "error"); return; }
+            }
             QString host, fp;
             quint16 port = 0;
             if (c.contains("to")) {
@@ -403,7 +450,7 @@ public:
             for (const auto& p : c.value("paths").toArray()) paths << p.toString();
             const QString tid = QString("s%1").arg(++seq);
             if (host.isEmpty() || port == 0) { out({{"id", tid}, {"text", "that device is not on the network now"}}, "error"); return; }
-            outgoing.insert(tid, new Outgoing(me, name, host, port, fp, paths, tid, this));
+            outgoing.insert(tid, new Outgoing(me, name, host, port, fp, paths, tid, this, cmd == "drive" ? driveId : QString()));
             connect(outgoing[tid], &QObject::destroyed, this, [this, tid] { outgoing.remove(tid); });
         }
     }
@@ -420,6 +467,7 @@ private:
     QHash<QString, Peer> peers;
     QHash<QString, Incoming*> incoming;
     QHash<QString, Outgoing*> outgoing;
+    QString driveId = "";                                 // this computer's id on RAVEN's drive; "" when it is off
     int seq = 0;
 
     // "I am here": to this network only (each interface's broadcast address), never beyond it
