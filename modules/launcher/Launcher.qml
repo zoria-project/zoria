@@ -649,7 +649,8 @@ PanelWindow {
                 visible: !root.classicHome && !root.lgMode       // the Looking Glass menu has no title line: the field, then the list
                 TypeText {
                     id: header
-                    Layout.fillWidth: true
+                    // the name keeps its room; the line of hints beside it is what gives way (it cut the name to "RUN // 200 r…")
+                    Layout.maximumWidth: parent.width * 0.7
                     elide: Text.ElideRight
                     content: root.clipMode
                         ? "CLIPBOARD // " + (Clipboard.backend === "none" ? "no backend (install cliphist or run copyq)" : Clipboard.backend + " · " + root.results.length)
@@ -662,7 +663,7 @@ PanelWindow {
                         : root.lgMode ? "THROUGH THE LOOKING-GLASS // " + (root.query.trim() === "" ? root.apps.length + " curios" : root.results.length + " reflections")
                         : root.ccMode ? (Config.launcherStyle === "atelier" ? "ATELIER DECK // " : "COMMAND CENTER // ") + (root.query.trim() === "" ? root.apps.length + " apps" : root.results.length + " matches")
                         : root.plasmaMode ? (Theme.tonal ? Theme.say(root.plasmaCategory) : "APPLICATIONS // " + root.plasmaCategory)
-                        : "RUN // " + root.results.length + " results"
+                        : root.query.trim() === "" ? "RUN" : "RUN // " + root.results.length + (root.results.length === 1 ? " result" : " results")
                     font.family: Theme.fontDisplay
                     font.pixelSize: Theme.fontLarge
                 }
@@ -670,6 +671,9 @@ PanelWindow {
                     text: root.fullscreenMode ? "FULLSCREEN · CATEGORIES · ESC CLOSE"
                         : root.cornerMode ? (root.classicMode ? "Programs and places" : Theme.tonal ? "type to search · > commands · ; clipboard" : "APPLICATIONS")
                         : "apps · windows · commands · math   ·   > command   ; clipboard   : panels   * passwords"
+                    Layout.fillWidth: true
+                    horizontalAlignment: Text.AlignRight
+                    elide: Text.ElideRight
                     color: Theme.fgFaint
                     font.pixelSize: Theme.fontSmall
                 }
