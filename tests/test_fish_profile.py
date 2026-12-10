@@ -78,6 +78,53 @@ class FishProfile(unittest.TestCase):
 
     def test_the_helper_leaves_no_function_behind(self):
         self.assertEqual(self.fish("functions -q __revish_taken; echo $status"), "1")
+        self.assertEqual(self.fish("functions -q __revish_free; echo $status"), "1")
+
+    def stand_in(self, name):
+        (self.bin / name).write_text(f'#!/bin/sh\necho "{name.upper()} $*"\n')
+        (self.bin / name).chmod(0o755)
+
+    def test_the_shortcuts(self):
+        self.stand_in("git")
+        self.assertEqual(self.fish("lt"), "EZA --tree --level=2 --long --group-directories-first --icons=auto")
+        self.assertEqual(self.fish("lta x"), "EZA --tree --level=2 --long --all --group-directories-first --icons=auto x")
+        self.assertEqual(self.fish("cd /usr/share/fish; ...; pwd"), "/usr")
+        self.assertEqual(self.fish("cd /usr/share/fish; ....; pwd"), "/")
+        self.assertEqual(self.fish("g status"), "GIT status")
+        self.assertEqual(self.fish("gcm words"), "GIT commit -m words")
+        self.assertEqual(self.fish("gcad"), "GIT commit -a --amend")
+        (self.home / "note.txt").write_text("kept")
+        self.fish(f"backup {self.home}/note.txt")
+        self.assertEqual((self.home / "note.txt.bak").read_text(), "kept")
+        (self.home / "box").mkdir()
+        (self.home / "box/in.txt").write_text("inside")
+        self.fish(f"cd {self.home}; compress box/; rm -r box; decompress box.tar.gz")
+        self.assertEqual((self.home / "box/in.txt").read_text(), "inside")
+
+    def test_a_shortcut_needs_its_program_and_a_free_name(self):
+        self.assertEqual(self.fish("functions -q g; echo $status", eza=False), "1")       # no git on that PATH: no g
+        self.stand_in("git")
+        self.stand_in("open")                                                               # a program of that name already
+        self.stand_in("xdg-open")
+        self.assertEqual(self.fish("open x"), "OPEN x")
+        (self.conf / "config.fish").write_text("alias g 'echo mine-g'\n")
+        self.assertEqual(self.fish("g"), "mine-g")
+        (self.conf / "conf.d/00-mine.fish").write_text("function lt\n    echo mine-lt\nend\n")
+        self.assertEqual(self.fish("lt"), "mine-lt")
+
+    def test_the_shortcuts_alone_can_be_switched_off(self):
+        self.stand_in("git")
+        out = self.fish("functions -q lt; echo $status; functions -q g; echo $status; ls", env={"revish_fish_extras": "off"})
+        self.assertEqual(out.splitlines(), ["1", "1", "EZA --group-directories-first --icons=auto"])
+        self.assertEqual(self.fish("functions -q lt; echo $status", env={"revish_fish_profile": "off"}), "1")
+
+    def test_without_eza_the_other_shortcuts_still_come(self):
+        self.assertEqual(self.fish("cd /usr/share/fish; ...; pwd; functions -q lt; echo $status", eza=False).splitlines(), ["/usr", "1"])
+
+    def test_bang_bang_is_bound_unless_the_key_is_taken(self):
+        self.assertIn("__revish_bang", self.fish("bind !"))
+        (self.conf / "conf.d/00-mine.fish").write_text("bind ! 'commandline -i X'\n")
+        self.assertNotIn("__revish_bang", self.fish("bind !"))
 
 
 @unittest.skipUnless(any((Path(d) / n).exists() for d in os.environ.get("PATH", "").split(":") for n in ("Hyprland", "wayfire")) and shutil.which("qs"),

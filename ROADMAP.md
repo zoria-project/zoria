@@ -678,7 +678,13 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     `set -U revish_fish_profile off`. The installer puts it in with the rest of the fish side and says so;
     `--no-fish-profile` leaves it out and takes an installed one away, `--uninstall` removes it; eza is listed
     among the optional programs. `tests/test_fish_profile.py` (homes of their own, a stand-in eza): all of the
-    above, and install / leave out / remove beside an existing configuration. Not there: a question of its own
+    above, and install / leave out / remove beside an existing configuration. **The user, 2026-12-10: the
+    shortcuts people know from other desktops as well.** Added, each only where its program is installed and the
+    name is free (not a function, abbreviation or program of the user's): `lt` `lta` `l.` (eza), `...` `....`
+    `.....`, `ff` (fzf, with a look inside), `open`, `backup`, `compress` / `decompress` / `tarnow` / `untar`,
+    `g` `gcm` `gcam` `gcad`, `psmem` `psmem10`, `jctl`, the pacman ones (`update`, `cleanup`, `big`, `gitpkg`,
+    `rip`), and `!!` / `!$` at the prompt. `set -U revish_fish_extras off` keeps ls, ll and la only. Left out on
+    purpose: anything that replaces a program's own name (cat, cd, grep). Not there: a question of its own
     in install.sh's pages (it is on unless the option says otherwise). Not installed into the user's own fish by
     this work: the next `./install.sh` does that.
 
