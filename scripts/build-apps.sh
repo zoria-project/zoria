@@ -37,5 +37,26 @@ build() {   # build NAME PKG-CONFIG-MODULES...
 build dragnet Qt6WebEngineWidgets Qt6Network
 build nox Qt6Core Qt6Network
 build raven Qt6Core Qt6Network                 # RAVEN, files over the network (ROADMAP 27)
-build music Qt6Widgets Qt6DBus Qt6Network mpv libavformat libavcodec libavutil     # the music player (its library, playlists and equaliser; music_core.hpp)
 build files Qt6Widgets                         # Native Qt 6 file manager (ROADMAP 40)
+
+# SHELLAC, the music player, is a project of its own (~/Projects/shellac). ReviSH ships it: built from the project when
+# it is beside this checkout (or where SHELLAC_SRC says), else from the copy this repository carries (vendor/shellac,
+# kept equal to the project's last commit by scripts/vendor-shellac.sh). Here its program is bin/revish-music, so that
+# scripts/app.sh music starts it like the others.
+build_shellac() {
+    [ -z "$only" ] || [ "$only" = music ] || return 0
+    s=${SHELLAC_SRC:-}
+    if [ -z "$s" ]; then
+        if [ -z "${REVISH_PACKAGING:-}" ] && [ -f "$HOME/Projects/shellac/build.sh" ]; then s="$HOME/Projects/shellac"; else s="$root/vendor/shellac"; fi
+    fi
+    [ -f "$s/build.sh" ] || return 0
+    if [ "$stale" = 1 ] && [ -x "$out/revish-music" ]; then
+        newer=$(find "$s/src" "$s/build.sh" -newer "$out/revish-music" 2>/dev/null | head -n 1)
+        [ -z "$newer" ] && return 0
+    fi
+    tmp=$(mktemp -d)
+    if sh "$s/build.sh" "$tmp"; then mv -f "$tmp/shellac" "$out/revish-music"; rc=0; else rc=1; fi
+    rmdir "$tmp" 2>/dev/null || true
+    return $rc
+}
+build_shellac

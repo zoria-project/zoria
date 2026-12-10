@@ -1,30 +1,30 @@
-// music.cpp — SHELLAC (Songs, History, Equaliser, Library, Lists, Albums, Cues; the user's name, 2026-12-09), ReviSH's
-// music player. The program and its app id stay revish-music. The
-// music half of what GLOAM was, as a program of its own: a library by genre, artist and album read from the tags,
+// shellac.cpp — SHELLAC: Songs, History, Equaliser, Library, Lists, Albums, Cues. A music player. The
+// A program of its own (it began inside the ReviSH desktop shell and still wears that shell's look when it runs in
+// one): a library by genre, artist and album read from the tags,
 // playlists and automatic playlists, ratings and play counts, a queue, and a ten-band equaliser with profiles
-// (music_core.hpp), played by libmpv and reachable from the desktop's media keys (music_play.hpp), in a window with a
-// normal application menu and the shell's look (music_ui.hpp).
+// (core.hpp), played by libmpv and reachable from the desktop's media keys (play.hpp), in a window with a
+// normal application menu and the shell's look (ui.hpp).
 //
-//   revish-music [FILE...]                        the window; files given are played
-//   revish-music --shot FILE.png [DIR...]         the window drawn into a picture (for a look, and the tests), then gone
-//   revish-music --shot-now FILE.png [DIR...]     the same, with "now playing" over the whole window
-//   revish-music --play-check FILE [PROFILE]      plays a moment and says what happened, as JSON (for the tests)
-//   revish-music --gapless-check FILE FILE        plays the first to its end and says how the second began
-//   revish-music --seek-check FILE                skips and clicks through a song and says where it was each time
-//   revish-music --station list | add NAME URL | remove URL
-//   revish-music --feed-parse FILE.xml URL        what a podcast feed holds (no network: the file is read)
-//   revish-music --retag FILE KEY=VALUE...        writes tags (title, artist, album_artist, album, genre, track, disc, date)
+//   shellac [FILE...]                        the window; files given are played
+//   shellac --shot FILE.png [DIR...]         the window drawn into a picture (for a look, and the tests), then gone
+//   shellac --shot-now FILE.png [DIR...]     the same, with "now playing" over the whole window
+//   shellac --play-check FILE [PROFILE]      plays a moment and says what happened, as JSON (for the tests)
+//   shellac --gapless-check FILE FILE        plays the first to its end and says how the second began
+//   shellac --seek-check FILE                skips and clicks through a song and says where it was each time
+//   shellac --station list | add NAME URL | remove URL
+//   shellac --feed-parse FILE.xml URL        what a podcast feed holds (no network: the file is read)
+//   shellac --retag FILE KEY=VALUE...        writes tags (title, artist, album_artist, album, genre, track, disc, date)
 // A second start hands its files to the one that runs (over MPRIS) and ends.
 //
-//   revish-music --scan DIR...                    read the library; prints how much there is
-//   revish-music --tracks DIR...                  every track as JSON
-//   revish-music --eq list | af NAME | use NAME | save NAME G31 G62 G125 G250 G500 G1k G2k G4k G8k G16k | forget NAME
-//   revish-music --rate FILE 0..5 | --played FILE | --stats FILE
-//   revish-music --playlist list | show NAME | add NAME FILE... | remove NAME
-//   revish-music --auto list | show NAME DIR...
-//   revish-music --debug-theme [mix A B,T | rgba C ALPHA] | --debug-tags FILE...      (for the tests)
-#include "apptheme.hpp"
-#include "music_ui.hpp"
+//   shellac --scan DIR...                    read the library; prints how much there is
+//   shellac --tracks DIR...                  every track as JSON
+//   shellac --eq list | af NAME | use NAME | save NAME G31 G62 G125 G250 G500 G1k G2k G4k G8k G16k | forget NAME
+//   shellac --rate FILE 0..5 | --played FILE | --stats FILE
+//   shellac --playlist list | show NAME | add NAME FILE... | remove NAME
+//   shellac --auto list | show NAME DIR...
+//   shellac --debug-theme [mix A B,T | rgba C ALPHA] | --debug-tags FILE...      (for the tests)
+#include "theme.hpp"
+#include "ui.hpp"
 
 #include <QDBusConnectionInterface>
 
@@ -37,11 +37,11 @@ extern "C" {
 static void put(const QJsonDocument& d) { printf("%s\n", d.toJson(QJsonDocument::Indented).constData()); }
 static void put(const QJsonObject& o) { put(QJsonDocument(o)); }
 static void put(const QJsonArray& a) { put(QJsonDocument(a)); }
-static int fail(const QString& why) { fprintf(stderr, "revish-music: %s\n", qPrintable(why)); return 1; }
+static int fail(const QString& why) { fprintf(stderr, "shellac: %s\n", qPrintable(why)); return 1; }
 static QJsonObject shown(const music::Track& t) { QJsonObject o = t.json(); o.remove("m"); return o; }
 
 static int usage() {
-    fprintf(stderr, "usage: revish-music --scan DIR... | --tracks DIR... | --eq list|af NAME|use NAME|save NAME G×10|forget NAME\n"
+    fprintf(stderr, "usage: shellac --scan DIR... | --tracks DIR... | --eq list|af NAME|use NAME|save NAME G×10|forget NAME\n"
                     "       | --rate FILE N | --played FILE | --stats FILE | --playlist list|show NAME|add NAME FILE...|remove NAME\n"
                     "       | --auto list|show NAME DIR...\n");
     return 2;
@@ -50,22 +50,23 @@ static int usage() {
 // the window (or its picture, or a moment of playing): everything that needs the toolkit
 static int gui(int argc, char** argv, QStringList args) {
     QApplication app(argc, argv);
-    app.setApplicationName("revish-music");
-    app.setDesktopFileName("revish-music");
+    app.setApplicationName("shellac");
+    app.setWindowIcon(QIcon::fromTheme("shellac"));
+    app.setDesktopFileName("shellac");
     const QString mode = !args.isEmpty() && args[0].startsWith("--") ? args.takeFirst() : QString();
     if (mode.isEmpty()) {                                           // one SHELLAC: a second start hands over its files and ends
         QDBusConnection bus = QDBusConnection::sessionBus();
-        if (bus.isConnected() && bus.interface() && bus.interface()->isServiceRegistered("org.mpris.MediaPlayer2.revish-music")) {
+        if (bus.isConnected() && bus.interface() && bus.interface()->isServiceRegistered("org.mpris.MediaPlayer2.shellac")) {
             for (const QString& a : args)
-                bus.call(QDBusMessage::createMethodCall("org.mpris.MediaPlayer2.revish-music", "/org/mpris/MediaPlayer2", "org.mpris.MediaPlayer2.Player", "OpenUri")
+                bus.call(QDBusMessage::createMethodCall("org.mpris.MediaPlayer2.shellac", "/org/mpris/MediaPlayer2", "org.mpris.MediaPlayer2.Player", "OpenUri")
                          << QUrl::fromLocalFile(QFileInfo(a).absoluteFilePath()).toString());
-            bus.call(QDBusMessage::createMethodCall("org.mpris.MediaPlayer2.revish-music", "/org/mpris/MediaPlayer2", "org.mpris.MediaPlayer2", "Raise"));
+            bus.call(QDBusMessage::createMethodCall("org.mpris.MediaPlayer2.shellac", "/org/mpris/MediaPlayer2", "org.mpris.MediaPlayer2", "Raise"));
             return 0;
         }
     }
     music::Engine engine;
     if (!engine.start()) return fail(engine.error);
-    if (mode == "--play-check") {                                   // a moment of real playing, into whatever REVISH_MUSIC_AO says
+    if (mode == "--play-check") {                                   // a moment of real playing, into whatever SHELLAC_AO says
         if (args.isEmpty()) return usage();
         const QString file = QFileInfo(args[0]).absoluteFilePath();
         if (args.size() > 1) engine.useProfile(args[1]);
@@ -150,7 +151,22 @@ static int gui(int argc, char** argv, QStringList args) {
     return app.exec();
 }
 
+// SHELLAC kept its files under "revish-music" while it lived inside ReviSH: they move over once, whole, and only when
+// nothing is under the new name yet (nothing is ever merged or overwritten).
+static void migrate() {
+    using namespace music;
+    const std::pair<QString, QString> homes[] = {
+        {envDir("XDG_CACHE_HOME", QDir::homePath() + "/.cache"), "cache"}, {envDir("XDG_STATE_HOME", QDir::homePath() + "/.local/state"), "state"},
+        {envDir("XDG_DATA_HOME", QDir::homePath() + "/.local/share"), "data"}, {envDir("XDG_CONFIG_HOME", QDir::homePath() + "/.config"), "config"}};
+    for (auto& [base, kind] : homes) {
+        Q_UNUSED(kind);
+        QString was = base + "/revish-music", now = base + "/shellac";
+        if (QFileInfo(was).isDir() && !QFileInfo::exists(now)) QDir().rename(was, now);
+    }
+}
+
 int main(int argc, char** argv) {
+    migrate();
     QStringList first;
     for (int i = 1; i < argc; i++) first << QString::fromLocal8Bit(argv[i]);
     av_log_set_level(AV_LOG_QUIET);
@@ -161,7 +177,7 @@ int main(int argc, char** argv) {
     QStringList args = app.arguments().mid(1);
     const QString cmd = args.takeFirst();
 
-    if (cmd == "--debug-theme") {                                   // the apps' look (apptheme.hpp), for the tests
+    if (cmd == "--debug-theme") {                                   // the apps' look (theme.hpp), for the tests
         if (args.size() == 3 && args[0] == "mix") printf("%s\n", qPrintable(apptheme::mix(args[1], args[2].section(',', 0, 0), args[2].section(',', 1).toDouble())));
         else if (args.size() == 3 && args[0] == "rgba") printf("%s\n", qPrintable(apptheme::rgba(args[1], args[2].toDouble())));
         else printf("%s\n", QJsonDocument(apptheme::json(apptheme::load())).toJson(QJsonDocument::Compact).constData());

@@ -399,16 +399,17 @@ static void writeText(const std::string& path, const std::string& text) {
 }
 
 namespace appentries {
-static const char* ENTRIES[] = {"dragnet.desktop", "revish-files.desktop", "revish-music.desktop"};
-static const char* ICONS[] = {"revish-dragnet.svg", "revish-files.svg", "revish-music.svg"};
+static const char* ENTRIES[] = {"dragnet.desktop", "revish-files.desktop", "shellac.desktop"};
+static const char* ICONS[] = {"revish-dragnet.svg", "revish-files.svg", "shellac.svg"};
 // GLOAM and GRINDER were set aside as projects of their own (2026-12-09): the entries and icons an earlier install
 // wrote for them are taken away with the rest, so no menu entry is left pointing at a program that is gone. Only an
 // entry that names this shell's launcher is ours to take (a GLOAM installed by itself keeps its own).
-static const char* FORMER_ENTRIES[] = {"gloam.desktop", "revish-grinder.desktop"};
-static const char* FORMER_ICONS[] = {"revish-gloam.svg", "revish-grinder.svg"};
+static const char* FORMER_ENTRIES[] = {"gloam.desktop", "revish-grinder.desktop", "revish-music.desktop"};      // the last: SHELLAC under its first name
+static const char* FORMER_ICONS[] = {"revish-gloam.svg", "revish-grinder.svg", "revish-music.svg"};
 static bool formerOurs(const std::string& path) {
     std::string text = readFile(path);
-    return text.find("/scripts/app.sh gloam") != std::string::npos || text.find("ipc call panel open beat") != std::string::npos;
+    return text.find("/scripts/app.sh gloam") != std::string::npos || text.find("ipc call panel open beat") != std::string::npos
+        || text.find("StartupWMClass=revish-music") != std::string::npos;
 }
 static std::vector<std::string> removeFormer() {
     std::vector<std::string> gone;

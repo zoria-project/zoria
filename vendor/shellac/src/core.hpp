@@ -1,13 +1,13 @@
-// music_core.hpp — what the music player knows and keeps, without a window (music.cpp draws it): the library read
-// from the tags (ffmpeg's libavformat, as GLOAM read them), ratings and play counts, playlists (plain M3U files any
+// core.hpp — what SHELLAC knows and keeps, without a window (ui.hpp draws it): the library read
+// from the tags (ffmpeg's libavformat), ratings and play counts, playlists (plain M3U files any
 // player reads, and automatic ones made by a rule), and the equaliser with its profiles. Everything is a file of the
 // user's own: nothing is sent anywhere.
 //
-//   library cache   $XDG_CACHE_HOME/revish-music/library.json      path -> tags, read again only when the file changed
-//   ratings, plays  $XDG_STATE_HOME/revish-music/stats.json         path -> { rating 0..5, plays, last (unix seconds), added }
-//   playlists       $XDG_DATA_HOME/revish-music/playlists/NAME.m3u8
-//   automatic ones  $XDG_CONFIG_HOME/revish-music/auto.json         [{ name, field, op, value, sort, limit }]
-//   equaliser       $XDG_CONFIG_HOME/revish-music/eq.json           { current, profiles: { NAME: [10 gains in dB] } }
+//   library cache   $XDG_CACHE_HOME/shellac/library.json      path -> tags, read again only when the file changed
+//   ratings, plays  $XDG_STATE_HOME/shellac/stats.json         path -> { rating 0..5, plays, last (unix seconds), added }
+//   playlists       $XDG_DATA_HOME/shellac/playlists/NAME.m3u8
+//   automatic ones  $XDG_CONFIG_HOME/shellac/auto.json         [{ name, field, op, value, sort, limit }]
+//   equaliser       $XDG_CONFIG_HOME/shellac/eq.json           { current, profiles: { NAME: [10 gains in dB] } }
 #pragma once
 
 #include <QDateTime>
@@ -40,10 +40,10 @@ namespace music {
 inline const QSet<QString> AUDIO_EXT = {"mp3", "flac", "ogg", "opus", "m4a", "aac", "wav", "wv", "ape", "alac", "aiff", "mka", "wma"};
 
 inline QString envDir(const char* var, const QString& fallback) { QString v = qEnvironmentVariable(var); return v.isEmpty() ? fallback : v; }
-inline QString cacheDir() { return envDir("XDG_CACHE_HOME", QDir::homePath() + "/.cache") + "/revish-music"; }
-inline QString stateDir() { return envDir("XDG_STATE_HOME", QDir::homePath() + "/.local/state") + "/revish-music"; }
-inline QString dataDir() { return envDir("XDG_DATA_HOME", QDir::homePath() + "/.local/share") + "/revish-music"; }
-inline QString configDir() { return envDir("XDG_CONFIG_HOME", QDir::homePath() + "/.config") + "/revish-music"; }
+inline QString cacheDir() { return envDir("XDG_CACHE_HOME", QDir::homePath() + "/.cache") + "/shellac"; }
+inline QString stateDir() { return envDir("XDG_STATE_HOME", QDir::homePath() + "/.local/state") + "/shellac"; }
+inline QString dataDir() { return envDir("XDG_DATA_HOME", QDir::homePath() + "/.local/share") + "/shellac"; }
+inline QString configDir() { return envDir("XDG_CONFIG_HOME", QDir::homePath() + "/.config") + "/shellac"; }
 
 inline QJsonObject readObject(const QString& path) {
     QFile f(path);
@@ -400,7 +400,7 @@ inline QString filterChain(const Profile& p, bool on = true) {
 }
 
 // ================================================================== radio stations
-// Streams the user adds by their address: $XDG_CONFIG_HOME/revish-music/stations.json, [{ name, url }]. None is built
+// Streams the user adds by their address: $XDG_CONFIG_HOME/shellac/stations.json, [{ name, url }]. None is built
 // in: nothing is fetched or listed that the user did not put there.
 struct Station { QString name, url; };
 inline std::vector<Station> stations() {
@@ -445,8 +445,8 @@ inline bool removeStation(const QString& url) {
 namespace music {
 
 // ================================================================== podcasts
-// A feed is an RSS file somewhere: its address is kept ($XDG_CONFIG_HOME/revish-music/podcasts.json, [{ title, url }])
-// and what it listed when last asked ($XDG_CACHE_HOME/revish-music/podcasts/<hash>.json). An episode is played from
+// A feed is an RSS file somewhere: its address is kept ($XDG_CONFIG_HOME/shellac/podcasts.json, [{ title, url }])
+// and what it listed when last asked ($XDG_CACHE_HOME/shellac/podcasts/<hash>.json). An episode is played from
 // where the feed says it is; nothing is fetched until the user adds a feed or asks for it again.
 struct Episode { QString title, url, date; double length = 0; };
 struct Feed { QString title, url; std::vector<Episode> episodes; };
@@ -534,7 +534,7 @@ inline QString retag(const QString& path, const QMap<QString, QString>& tags) { 
     if (!fi.isFile() || !fi.isWritable()) return "that file cannot be written";
     for (auto it = tags.begin(); it != tags.end(); ++it) if (!TAGS.contains(it.key())) return it.key() + " is not a tag this writes";
     const Track before = readTags(path);
-    const QString tmp = fi.path() + "/." + fi.completeBaseName() + ".revish-tags." + fi.suffix();
+    const QString tmp = fi.path() + "/." + fi.completeBaseName() + ".shellac-tags." + fi.suffix();
     QStringList args = {"-v", "error", "-y", "-i", path, "-map", "0", "-c", "copy", "-map_metadata", "0"};
     for (auto it = tags.begin(); it != tags.end(); ++it) args << "-metadata" << it.key() + "=" + it.value();
     args << tmp;

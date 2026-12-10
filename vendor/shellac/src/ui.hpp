@@ -1,11 +1,12 @@
-// music_ui.hpp — the music player's window: a normal application menu, the library as genre / artist / album panes over
+// ui.hpp — SHELLAC's window: a normal application menu, the library as genre / artist / album panes over
 // the track list, the sources at the side (the library, the queue, the automatic playlists, your playlists), the
-// equaliser with its profiles, and the playing bar with the album's picture and the real levels. It wears the shell's
-// look (apptheme.hpp) and changes with it while it runs.
+// equaliser with its profiles, and the playing bar with the album's picture and the real levels. Inside a ReviSH session it wears the
+// shell's look (theme.hpp reads the file the shell writes) and changes with it while it runs; anywhere else it has a
+// look of its own.
 #pragma once
 
-#include "apptheme.hpp"
-#include "music_play.hpp"
+#include "theme.hpp"
+#include "play.hpp"
 
 #include <QAction>
 #include <QActionGroup>
@@ -21,6 +22,7 @@
 #include <QNetworkRequest>
 #include <QStackedWidget>
 #include <QFileDialog>
+#include <QFontDatabase>
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QInputDialog>
@@ -254,6 +256,20 @@ inline QString chooseFile(QWidget* parent, const QString& title, const QString& 
     return d.exec() == QDialog::Accepted && !d.selectedFiles().isEmpty() ? d.selectedFiles().first() : QString();
 }
 
+// Outside a ReviSH session there is no look to follow (the shell has written none): SHELLAC then wears its own, a dark
+// slate with the amber of a valve's glow and the system's font. Inside one, the shell's look is taken as it is.
+inline apptheme::Theme ownLook(apptheme::Theme t) {
+    if (QFile::exists(apptheme::path())) return t;
+    t.preset = "SHELLAC", t.dark = true;
+    t.bg = "#14161a", t.bgAlt = "#1b1e24", t.bgRaised = "#252932", t.surface = "#1b1e24";
+    t.fg = "#eceef2", t.fgDim = "#9aa0ab", t.fgFaint = "#5d636e", t.line = "#c9a45a", t.lineDim = "#2f343d";
+    t.accent = "#f0a53a", t.onAccent = "#17120a", t.critical = "#ff5f56", t.amber = "#f0c24a", t.live = "#f0a53a";
+    t.font = QFontDatabase::systemFont(QFontDatabase::GeneralFont).family(), t.fontDisplay = t.font;
+    t.fontSmall = 12, t.fontNormal = 14, t.fontLarge = 16, t.radius = 8, t.gap = 8, t.pad = 12, t.uiScale = 100;
+    t.surfaceStyle = "flat";
+    return t;
+}
+
 class Window : public QMainWindow {
 public:
     Engine* e;
@@ -296,9 +312,9 @@ public:
         resize(1040, 680);
         build();
         menus();
-        T = apptheme::load();
+        T = ownLook(apptheme::load());
         restyle();
-        apptheme::watch(this, [this](const apptheme::Theme& t) { T = t; restyle(); });
+        apptheme::watch(this, [this](const apptheme::Theme& t) { T = ownLook(t); restyle(); });
         e->changed.push_back([this] { refreshBar(); });
         e->trackChanged.push_back([this] { markPlaying(); });
         auto* tick = new QTimer(this);
@@ -993,7 +1009,7 @@ QStatusBar { background: %3; color: %4; }
         statusBar()->showMessage("asking " + QUrl(url).host() + "…");
         QNetworkRequest req{QUrl(url)};
         req.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
-        req.setHeader(QNetworkRequest::UserAgentHeader, "revish-music");
+        req.setHeader(QNetworkRequest::UserAgentHeader, "shellac");
         QNetworkReply* reply = net.get(req);
         QObject::connect(reply, &QNetworkReply::finished, this, [this, reply, url, go] {
             reply->deleteLater();

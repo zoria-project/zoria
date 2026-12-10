@@ -1,4 +1,4 @@
-"""The music player's core (tools/apps/music_core.hpp, through bin/revish-music): the library read from tags, ratings and
+"""SHELLAC's core (src/core.hpp, through the program): the library read from tags, ratings and
 plays, playlists, automatic playlists and the equaliser's profiles. Sound files are made here with ffmpeg; every
 folder is temporary, nothing of the user's music or settings is read or written."""
 import json
@@ -11,16 +11,23 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-MUSIC = ROOT / "bin/revish-music"
+# the program under test: this project's own build, or the one a caller names (ReviSH tests the copy it ships)
+MUSIC = Path(os.environ.get("SHELLAC_BIN") or ROOT / "bin/shellac")
+
+
+def build():
+    if os.environ.get("SHELLAC_BIN"):
+        return subprocess.CompletedProcess([], 0, "", "")
+    return subprocess.run(["sh", str(ROOT / "build.sh")], capture_output=True, text=True)
 
 
 @unittest.skipUnless(shutil.which("ffmpeg"), "ffmpeg is not installed")
 class Core(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        built = subprocess.run(["sh", str(ROOT / "scripts/build-apps.sh"), "--if-stale", "--only", "music"], capture_output=True, text=True)
+        built = build()
         if built.returncode != 0 or not MUSIC.exists():
-            raise unittest.SkipTest("revish-music cannot be built here: " + built.stderr[-200:])
+            raise unittest.SkipTest("shellac cannot be built here: " + built.stderr[-200:])
         cls.tmp = tempfile.TemporaryDirectory()
         cls.lib = Path(cls.tmp.name) / "library"
 
@@ -74,7 +81,7 @@ class Core(unittest.TestCase):
 
     def test_the_cache_is_used_until_a_file_changes(self):
         self.out("--scan", str(self.lib))
-        cache = Path(self.home.name) / "cache/revish-music/library.json"
+        cache = Path(self.home.name) / "cache/shellac/library.json"
         db = json.loads(cache.read_text())
         db[self.tram]["title"] = "from the cache"
         cache.write_text(json.dumps(db))
@@ -95,7 +102,7 @@ class Core(unittest.TestCase):
         self.out("--playlist", "add", "Night drive", self.glass, self.tram)
         self.out("--playlist", "add", "Night drive", self.frost)
         self.assertEqual(self.out("--playlist", "show", "Night drive"), [self.glass, self.tram, self.frost])
-        f = Path(self.home.name) / "data/revish-music/playlists/Night drive.m3u8"
+        f = Path(self.home.name) / "data/shellac/playlists/Night drive.m3u8"
         self.assertEqual(f.read_text(), "#EXTM3U\n" + "\n".join([self.glass, self.tram, self.frost]) + "\n")
         self.assertEqual(self.out("--playlist", "list"), ["Night drive"])
         self.out("--playlist", "add", "../../escape", self.glass)                 # a name is a name, never a path
@@ -155,9 +162,9 @@ class Sources(unittest.TestCase):
     read from a file)."""
     @classmethod
     def setUpClass(cls):
-        built = subprocess.run(["sh", str(ROOT / "scripts/build-apps.sh"), "--if-stale", "--only", "music"], capture_output=True, text=True)
+        built = build()
         if built.returncode != 0 or not MUSIC.exists():
-            raise unittest.SkipTest("revish-music cannot be built here: " + built.stderr[-200:])
+            raise unittest.SkipTest("shellac cannot be built here: " + built.stderr[-200:])
 
     def setUp(self):
         self.home = tempfile.TemporaryDirectory()
@@ -221,7 +228,7 @@ class Sources(unittest.TestCase):
         old = [p for p in kept if p != song]
         self.assertEqual(len(old), 1, [str(p) for p in kept])                                    # in the Trash (the test's own) or beside it
         self.assertEqual(old[0].read_bytes(), before)
-        self.assertEqual(list(song.parent.glob(".*revish-tags*")), [])                            # nothing half written is left
+        self.assertEqual(list(song.parent.glob(".*shellac-tags*")), [])                            # nothing half written is left
         self.assertNotEqual(self.run_("--retag", str(song), "comment=nope").returncode, 0)          # only the tags it knows
         self.assertNotEqual(self.run_("--retag", str(Path(self.home.name) / "missing.flac"), "title=x").returncode, 0)
         text = Path(self.home.name) / "music/notes.txt"
@@ -232,13 +239,13 @@ class Sources(unittest.TestCase):
 
 @unittest.skipUnless(shutil.which("ffmpeg"), "ffmpeg is not installed")
 class Playing(unittest.TestCase):
-    """The player itself: a moment of real playing (into no sound card: REVISH_MUSIC_AO=null), the window drawn offscreen,
+    """The player itself: a moment of real playing (into no sound card: SHELLAC_AO=null), the window drawn offscreen,
     and the desktop's way in (MPRIS) on a session bus of the test's own."""
     @classmethod
     def setUpClass(cls):
-        built = subprocess.run(["sh", str(ROOT / "scripts/build-apps.sh"), "--if-stale", "--only", "music"], capture_output=True, text=True)
+        built = build()
         if built.returncode != 0 or not MUSIC.exists():
-            raise unittest.SkipTest("revish-music cannot be built here: " + built.stderr[-200:])
+            raise unittest.SkipTest("shellac cannot be built here: " + built.stderr[-200:])
         cls.tmp = tempfile.TemporaryDirectory()
         cls.lib = Path(cls.tmp.name) / "library"
         cls.songs = []
@@ -257,7 +264,7 @@ class Playing(unittest.TestCase):
         self.home = tempfile.TemporaryDirectory()
         h = self.home.name
         self.env = {"HOME": h, "XDG_CACHE_HOME": h + "/cache", "XDG_STATE_HOME": h + "/state", "XDG_DATA_HOME": h + "/data", "XDG_CONFIG_HOME": h + "/config",
-                    "XDG_RUNTIME_DIR": h, "PATH": os.environ["PATH"], "QT_QPA_PLATFORM": "offscreen", "REVISH_MUSIC_AO": "null"}
+                    "XDG_RUNTIME_DIR": h, "PATH": os.environ["PATH"], "QT_QPA_PLATFORM": "offscreen", "SHELLAC_AO": "null"}
 
     def tearDown(self):
         self.home.cleanup()
@@ -316,7 +323,7 @@ class Playing(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which("dbus-run-session") and shutil.which("gdbus"), "no private session bus to be had")
     def test_the_desktop_reaches_it(self):
-        dest, obj = "org.mpris.MediaPlayer2.revish-music", "/org/mpris/MediaPlayer2"
+        dest, obj = "org.mpris.MediaPlayer2.shellac", "/org/mpris/MediaPlayer2"
         script = f'''
 "{MUSIC}" "{self.songs[0]}" "{self.songs[1]}" >/dev/null 2>&1 &
 pid=$!
@@ -351,6 +358,80 @@ exit 0
         self.assertEqual(out.get("second-start"), "0")                             # a second start ends at once…
         self.assertIn("'xesam:title': <'Three'>", out.get("meta3", ""))              # …and its file plays in the one that runs
         self.assertNotIn("still running", r.stdout)                                # Quit ends it
+
+
+class OnItsOwn(unittest.TestCase):
+    """SHELLAC outside ReviSH: a look of its own when no shell has written one, the files it kept under its old name
+    moved over once, and an install for one user that needs no root. Everything in temporary folders."""
+    @classmethod
+    def setUpClass(cls):
+        built = build()
+        if built.returncode != 0 or not MUSIC.exists():
+            raise unittest.SkipTest("shellac cannot be built here: " + built.stderr[-200:])
+
+    def setUp(self):
+        self.home = tempfile.TemporaryDirectory()
+        h = self.home.name
+        self.env = {"HOME": h, "XDG_CACHE_HOME": h + "/cache", "XDG_STATE_HOME": h + "/state", "XDG_DATA_HOME": h + "/data", "XDG_CONFIG_HOME": h + "/config",
+                    "XDG_RUNTIME_DIR": h, "PATH": os.environ["PATH"], "QT_QPA_PLATFORM": "offscreen", "SHELLAC_AO": "null"}
+
+    def tearDown(self):
+        self.home.cleanup()
+
+    def test_what_was_kept_under_the_old_name_moves_over_once(self):
+        h = Path(self.home.name)
+        (h / "config/revish-music").mkdir(parents=True)
+        (h / "config/revish-music/eq.json").write_text(json.dumps({"current": "Mine", "on": True, "profiles": {"Mine": [1, 2, 3, 4, 5, 6, 5, 4, 3, 2]}}))
+        (h / "data/revish-music/playlists").mkdir(parents=True)
+        (h / "data/revish-music/playlists/Old list.m3u8").write_text("#EXTM3U\n/music/a.flac\n")
+        r = subprocess.run([str(MUSIC), "--eq", "list"], env=self.env, capture_output=True, text=True, timeout=60)
+        mine = {p["name"]: p for p in json.loads(r.stdout)}["Mine"]
+        self.assertTrue(mine["current"])                                           # the equaliser came along
+        self.assertFalse((h / "config/revish-music").exists())
+        self.assertEqual(json.loads(subprocess.run([str(MUSIC), "--playlist", "list"], env=self.env, capture_output=True, text=True).stdout), ["Old list"])
+        # a second time there is nothing to move, and what is under the new name is never overwritten by an old folder
+        (h / "config/revish-music").mkdir()
+        (h / "config/revish-music/eq.json").write_text(json.dumps({"current": "Flat", "profiles": {}}))
+        again = {p["name"]: p for p in json.loads(subprocess.run([str(MUSIC), "--eq", "list"], env=self.env, capture_output=True, text=True).stdout)}
+        self.assertIn("Mine", again)
+        self.assertTrue((h / "config/revish-music/eq.json").exists())
+
+    def test_it_has_a_look_of_its_own_and_takes_a_shells_when_there_is_one(self):
+        from PIL import Image
+        lib = Path(self.home.name) / "lib"
+        lib.mkdir()
+        subprocess.run(["ffmpeg", "-v", "quiet", "-f", "lavfi", "-i", "sine=frequency=300:duration=3", "-metadata", "title=One", "-y", str(lib / "one.flac")], check=True)
+        alone = Path(self.home.name) / "alone.png"
+        subprocess.run([str(MUSIC), "--shot", str(alone), str(lib)], env=self.env, capture_output=True, text=True, timeout=60)
+        self.assertEqual(Image.open(alone).convert("RGB").getpixel((600, 300)), (0x1b, 0x1e, 0x24))     # its own slate (the track list's ground)
+        state = Path(self.home.name) / "state/revish"
+        state.mkdir(parents=True, exist_ok=True)
+        (state / "app-theme.json").write_text(json.dumps({"dark": False, "bg": "#f4f1ea", "bgAlt": "#fbf9f5", "fg": "#2b2924", "accent": "#c4420a", "lineDim": "#d6cfc1",
+                                                           "fgDim": "#6f6a60", "font": "sans-serif", "radius": 6}))
+        inside = Path(self.home.name) / "inside.png"
+        subprocess.run([str(MUSIC), "--shot", str(inside), str(lib)], env=self.env, capture_output=True, text=True, timeout=60)
+        self.assertEqual(Image.open(inside).convert("RGB").getpixel((600, 300)), (0xfb, 0xf9, 0xf5))    # the shell's look, as written
+
+    def test_the_install_is_one_users_and_comes_away_again(self):
+        if os.environ.get("SHELLAC_BIN"):
+            self.skipTest("the caller ships its own copy: this project's install is not its way in")
+        r = subprocess.run(["sh", str(ROOT / "install.sh")], env=self.env, capture_output=True, text=True, timeout=600)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        h = Path(self.home.name)
+        program, entry, icon = h / ".local/bin/shellac", h / "data/applications/shellac.desktop", h / "data/icons/hicolor/scalable/apps/shellac.svg"
+        self.assertTrue(os.access(program, os.X_OK))
+        self.assertIn(f"Exec={program} %F", entry.read_text())
+        self.assertIn("Name=SHELLAC", entry.read_text())
+        self.assertTrue(icon.exists())
+        if shutil.which("desktop-file-validate"):
+            self.assertEqual(subprocess.run(["desktop-file-validate", str(entry)], capture_output=True).returncode, 0)
+        written = sorted(str(p.relative_to(h)) for p in h.rglob("*") if p.is_file())
+        self.assertEqual([w for w in written if not w.endswith(".cache")], [".local/bin/shellac", "data/applications/shellac.desktop", "data/icons/hicolor/scalable/apps/shellac.svg"])
+        (h / "config/shellac").mkdir(parents=True)
+        (h / "config/shellac/eq.json").write_text("{}")
+        self.assertEqual(subprocess.run(["sh", str(ROOT / "install.sh"), "--uninstall"], env=self.env, capture_output=True).returncode, 0)
+        self.assertFalse(program.exists() or entry.exists() or icon.exists())
+        self.assertTrue((h / "config/shellac/eq.json").exists())                   # what is yours stays
 
 
 if __name__ == "__main__":

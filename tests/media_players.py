@@ -49,14 +49,14 @@ def main():
 
         time.sleep(5)
         check(state().get("players") == [], "no player yet")
-        menv = {**env, "REVISH_MUSIC_AO": "null", "XDG_CONFIG_HOME": str(work / "mcfg"), "XDG_STATE_HOME": str(work / "mstate"),
+        menv = {**env, "SHELLAC_AO": "null", "XDG_CONFIG_HOME": str(work / "mcfg"), "XDG_STATE_HOME": str(work / "mstate"),
                 "XDG_CACHE_HOME": str(work / "mcache"), "XDG_DATA_HOME": str(work / "mdata")}
         app = subprocess.Popen([str(ROOT / "bin/revish-music"), str(song)], env=menv, stdout=open(work / "music.log", "w"), stderr=subprocess.STDOUT)
         s = until(lambda s: s.get("playing"))
         check(any(p["identity"] == "SHELLAC" and p["playing"] for p in s.get("players", [])), f"the shell lists SHELLAC, playing ({s.get('players')})")
         check(s.get("label") == "Tester — Test song", f"with what it plays ({s.get('label')!r})")
         check(s.get("visualiser") is True or not s.get("visualiser") is None, "and the visualiser is asked to run for it" + ("" if s.get("visualiser") else " (cava is not installed here: it stays off)"))
-        subprocess.run(["gdbus", "call", "--session", "--dest", "org.mpris.MediaPlayer2.revish-music", "--object-path", "/org/mpris/MediaPlayer2",
+        subprocess.run(["gdbus", "call", "--session", "--dest", "org.mpris.MediaPlayer2.shellac", "--object-path", "/org/mpris/MediaPlayer2",
                         "--method", "org.mpris.MediaPlayer2.Player.Pause"], env=env, capture_output=True)
         s = until(lambda s: s.get("playing") is False)
         check(s.get("playing") is False and s.get("players"), "paused, the shell says so and still shows it")

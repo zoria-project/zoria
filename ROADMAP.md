@@ -109,6 +109,15 @@ Design decisions and open questions referred to as D14, Q6 and so on are in `PRE
   DRAFTING and the old DRAWERS, MAINFRAME GREEN and VGA BLUE, with their frames, lock and login looks, cursors,
   prompts, palettes, colour packs, wallpapers and references: all set aside in `.work/removed-progman/`. A saved
   name starts again from STANDARD. The style options they brought stay selectable.
+- **SHELLAC is a project of its own that ReviSH ships** (the user, 2026-12-10: standalone, and still in the
+  package). Its home is `~/Projects/shellac` (its own git repository, build, user-level install, look and 19
+  tests; it runs on any desktop, wears its own look outside ReviSH and the shell's inside it; its program,
+  bus name and folders are `shellac`, and what it kept under `revish-music` moves over at its first start).
+  ReviSH builds it from that project when it is beside the checkout (`scripts/build-apps.sh`, `SHELLAC_SRC`), else
+  from `vendor/shellac`, a copy that is the project's last commit and nothing else (`scripts/vendor-shellac.sh`;
+  the package always builds the copy). Nothing of SHELLAC is edited inside ReviSH any more: change the project,
+  commit there, run the script. `tests/test_shellac_vendor.py` holds the two together and runs the project's
+  tests against ReviSH's build. Item 56 for this one.
 - **The mouse against KDE** (23) and what waits for a real session (1 to 6): fine as they are, the user says.
 - **The return to SDDM after logging out** (39) and **power use** (36): the user checks these himself.
 - **No one else's product names** anywhere, comments and commit messages included.
@@ -666,18 +675,19 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     dies. Time away carries no penalty. Pause animation while hidden. Verify that returning after weeks away
     brings back the same healthy hare in the user's chosen visible or hidden state.
 
-66. **HALCYON, a late-nineties desktop in PROGMAN's place** (the user's wish, 2026-12-09, given to the fork). PROGMAN was a
-    fine idea, but its paradigm (program groups in MDI windows, no taskbar) was not good to work in and stood far apart
-    from the other presets. In its place: a setup in the manner of the late-nineties desktops that today's hobby
-    systems still love: grey bevelled chrome, a taskbar with a start menu and a clock, title bars with buttons, crisp
-    bitmap-like fonts, small pixel icons, a desktop with icons. Nothing of anyone's own artwork, names or marks. Its
-    name is **HALCYON** (Honest, Angular, Late-nineties Chrome, Yet Open and New; the user's pick).
-    The PROGMAN family itself is gone (PRESETS D48, the user: "everything to zero"): PROGMAN, ARCHIVE, DRAFTING and
-    the old DRAWERS, MAINFRAME GREEN and VGA BLUE, with all their data; a saved name falls back to STANDARD. HALCYON
-    is built from scratch; the style options the old looks brought are still in the shell for it to draw on
-    (bevelled surfaces, pixel icons, desktop icons, a menu bar). Still to decide once it exists: which of those
-    options no look uses any more and should go (the text-mode cell grid, the operator and function-key rows, the
-    program-groups and drawer launchers, phosphor), and its sub-presets and scene.
+66. **HALCYON, an old Unix workstation** (PRESETS D49). First asked for as a late-nineties desktop in PROGMAN's place;
+    then the user, 2026-12-10: nothing of PROGMAN in it, "full on old Unix workstation look", and not in SLAB
+    WORKSPACE's manner. Its name is the user's pick (Honest, Angular, Late-nineties Chrome, Yet Open and New).
+    Built 2026-12-10, from scratch: warm grey bevelled chrome on a slate root window, teal title bars, and its own
+    front panel (`modules/bar/DeskPanel.qml`: a box of raised tiles in the middle of the bottom edge with the clock,
+    the applications, the workspaces as named keys, the menus, the tray, LOCK and EXIT). Seen in a private Wayfire
+    session. To do: two sub-presets, a pixel scene for the login screen (the fork's scenes), a cursor, a Ly look,
+    the window frame checked with revish-deco, screenshot references once the user has looked.
+    The style options the PROGMAN family left behind are not HALCYON's (the user: "throw PROGMAN's parts out of
+    HALCYON"): the text-mode cell grid with its operator and function-key rows, the program-groups and drawer
+    launchers, the icon row and tile docks, the menu bar, desktop icons, pixel icons and phosphor are used by no
+    look now. Taking their code out is the next step of D48 (a large cut across the bar, the launcher, the dock
+    and the helper; not done yet).
 
 ## Very late (the user's list, 2026-12-05)
 
