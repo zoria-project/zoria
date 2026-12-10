@@ -1179,7 +1179,7 @@ private:
         connect(m_places, &QListWidget::customContextMenuRequested, this, [this](const QPoint& pos) {
             auto* it = m_places->itemAt(pos);
             QString path = it ? it->data(RolePath).toString() : QString();
-            if (path.isEmpty() || path.startsWith("absent://")) return;
+            if (path.isEmpty()) return;
             if (path.startsWith("mount://")) { mountDrive(path.mid(8)); return; }
             if (path.startsWith("wake://")) { wakeDrive(path.mid(7), path.mid(7)); return; }
             bool asleep = !fq::awake(path);
@@ -1213,7 +1213,6 @@ private:
             QString to = it ? it->data(RolePath).toString() : QString();
             if (to.startsWith("mount://")) mountDrive(to.mid(8));
             else if (to.startsWith("wake://")) wakeDrive(to.mid(7), to.mid(7));
-            else if (to.startsWith("absent://")) m_statusLabel->setText(to.mid(9) + ": the drive is not connected. Plug it in again to use it");
             else if (QString mp = fq::asleepUnder(to); !mp.isEmpty()) wakeDrive(mp, to);     // a place on a drive that is not mounted
             else if (!to.isEmpty()) navigateTo(to, true);
         });
@@ -1296,18 +1295,29 @@ private:
             usage(m.point);
         }
         QList<QJsonObject> loose = unmounted();
+        QSet<QString> mountedNow;
+        for (const fq::Mount& m : table) mountedNow.insert(m.source);
+        for (int i = int(loose.size()) - 1; i >= 0; --i) if (mountedNow.contains(loose[i].value("path").toString())) loose.removeAt(i);   // lsblk's answer may be a moment old
         for (const fq::Mount& m : table) {
             if (m.type != "autofs" || !usersPlace(m.point)) continue;
+            // Is its drive plugged in? The system's own names for the drives it knows say so at once (/dev/disk/by-uuid
+            // and the like, kept by udev): no program is asked and no drive is touched. A drive that is not there has
+            // no row at all.
             QString spec = fq::fstabSpec(m.point), device;
-            for (const QJsonObject& d : std::as_const(m_blocks))
-                if (!spec.isEmpty() && (spec == d.value("path").toString() || spec == "UUID=" + d.value("uuid").toString()
-                                        || spec == "LABEL=" + d.value("label").toString() || spec == "PARTUUID=" + d.value("partuuid").toString()))
-                    device = d.value("path").toString();
-            bool here = spec.isEmpty() || !device.isEmpty() || (!spec.contains('=') && m_blocks.isEmpty());
+            bool here = true;
+            if (!spec.isEmpty()) {
+                QString told = qEnvironmentVariable("REVISH_FILES_DEVDIR"), kind = spec.section('=', 0, 0), name = spec.section('=', 1);
+                QString link = !spec.contains('=') ? spec
+                             : (!told.isEmpty() ? told : QString("/dev/disk/by-") + (kind == "UUID" ? "uuid" : kind == "LABEL" ? "label" : kind == "PARTUUID" ? "partuuid" : "partlabel")) + "/" + name;
+                QFileInfo fi(link);
+                here = fi.isSymLink() || fi.exists();
+                device = fi.isSymLink() ? QDir::cleanPath(QDir(fi.absolutePath()).absoluteFilePath(QFile::symLinkTarget(link))) : link;
+            }
+            if (!here) continue;
             for (int i = int(loose.size()) - 1; i >= 0; --i) if (loose[i].value("path").toString() == device) loose.removeAt(i);
             auto* it = new QListWidgetItem(resolveIcon("drive-removable-media", "disk"), QFileInfo(m.point).fileName(), m_places);
-            it->setData(RolePath, (here ? "wake://" : "absent://") + m.point);
-            it->setToolTip(here ? m.point + ": not mounted; click to mount" : m.point + ": the drive is not connected");
+            it->setData(RolePath, "wake://" + m.point);
+            it->setToolTip(m.point + ": not mounted; click to mount");
             it->setForeground(QColor(m_theme.fgDim));
             it->setSizeHint(QSize(px(160), px(30)));
         }
@@ -2765,7 +2775,7 @@ private:
     // Partitions with a filesystem that are not mounted (lsblk), asked at most every few seconds. Mounting, unmounting
     // and powering off go through udisksctl, as you; what needs an administrator is asked for by the session's own
     // password agent, never by INDEX, and a refusal is said.
-    QList<QJsonObject> m_unmounted, m_blocks;                       // m_blocks: every partition with a filesystem, mounted or not
+    QList<QJsonObject> m_unmounted;
     QElapsedTimer m_unmountedAge;
     QString m_drivesWere;
     QString drivesNow() const {
@@ -2782,26 +2792,43 @@ private:
         }
         return QDir(dev.isEmpty() ? QString("/dev/disk/by-uuid") : dev).entryList(QDir::AllEntries | QDir::System | QDir::NoDotAndDotDot).join(' ') + '\n' + mounts;
     }
+    // lsblk is asked beside the window, never waited for in it (a drive that is going away can keep it busy for
+    // seconds); the list is drawn with the last answer and drawn again when a new one differs.
+    QProcess* m_lsblk = nullptr;
     QList<QJsonObject> unmounted() {
-        if (m_unmountedAge.isValid() && m_unmountedAge.elapsed() < 4000) return m_unmounted;
+        if ((m_unmountedAge.isValid() && m_unmountedAge.elapsed() < 4000) || m_lsblk) return m_unmounted;
         m_unmountedAge.start();
-        m_unmounted.clear();
-        m_blocks.clear();
-        if (QStandardPaths::findExecutable("lsblk").isEmpty()) return m_unmounted;
-        QProcess p;
-        p.start("lsblk", {"-J", "-o", "PATH,LABEL,SIZE,MOUNTPOINT,TYPE,FSTYPE,UUID,PARTUUID"});
-        if (!p.waitForFinished(1500)) { p.kill(); p.waitForFinished(500); return m_unmounted; }
-        std::function<void(const QJsonArray&)> walk = [&](const QJsonArray& list) {
-            for (const QJsonValue& v : list) {
-                QJsonObject d = v.toObject();
-                QString fs = d.value("fstype").toString(), type = d.value("type").toString();
-                bool plain = !fs.isEmpty() && fs != "swap" && fs != "crypto_LUKS" && fs != "LVM2_member" && fs != "linux_raid_member" && fs != "squashfs";
-                if (plain && (type == "part" || type == "disk")) m_blocks.append(d);
-                if (plain && (type == "part" || type == "disk") && d.value("mountpoint").isNull() && d.value("children").toArray().isEmpty()) m_unmounted.append(d);
-                walk(d.value("children").toArray());
-            }
-        };
-        walk(QJsonDocument::fromJson(p.readAllStandardOutput()).object().value("blockdevices").toArray());
+        if (QStandardPaths::findExecutable("lsblk").isEmpty()) { m_unmounted.clear(); return m_unmounted; }
+        auto* p = m_lsblk = new QProcess(this);
+        m_tools++;
+        connect(p, &QProcess::finished, this, [this, p](int, QProcess::ExitStatus) {
+            m_tools--;
+            m_lsblk = nullptr;
+            p->deleteLater();
+            QList<QJsonObject> found;
+            std::function<void(const QJsonArray&)> walk = [&](const QJsonArray& list) {
+                for (const QJsonValue& v : list) {
+                    QJsonObject d = v.toObject();
+                    QString fs = d.value("fstype").toString(), type = d.value("type").toString();
+                    bool plain = !fs.isEmpty() && fs != "swap" && fs != "crypto_LUKS" && fs != "LVM2_member" && fs != "linux_raid_member" && fs != "squashfs";
+                    if (plain && (type == "part" || type == "disk") && d.value("mountpoint").isNull() && d.value("children").toArray().isEmpty()) found.append(d);
+                    walk(d.value("children").toArray());
+                }
+            };
+            walk(QJsonDocument::fromJson(p->readAllStandardOutput()).object().value("blockdevices").toArray());
+            if (found == m_unmounted) return;
+            m_unmounted = found;
+            m_unmountedAge.start();
+            populatePlaces();
+        });
+        connect(p, &QProcess::errorOccurred, this, [this, p](QProcess::ProcessError e) {
+            if (e != QProcess::FailedToStart) return;
+            m_tools--;
+            m_lsblk = nullptr;
+            p->deleteLater();
+        });
+        QTimer::singleShot(5000, p, [p] { if (p->state() != QProcess::NotRunning) p->kill(); });
+        p->start("lsblk", {"-J", "-o", "PATH,LABEL,SIZE,MOUNTPOINT,TYPE,FSTYPE"});
         return m_unmounted;
     }
     void drive(const QStringList& args, std::function<void(bool, const QString&)> then) {

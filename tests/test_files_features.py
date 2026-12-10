@@ -785,8 +785,12 @@ class DrivesTheSystemMounts(Base):
                                        f'echo "41 30 8:33 / $1 rw - btrfs /dev/fake1p1 rw" >> "{self.table}"\n')
         for tool in ("lsblk", "udisksctl", "wake"):
             (self.bin / tool).chmod(0o755)
+        self.dev = self.tmp / "by-uuid"                             # the drives the system knows, as udev names them
+        self.dev.mkdir()
+        (self.dev / "AAAA-1").symlink_to("/dev/fake1p1")
+        (self.dev / "CCCC-3").symlink_to("/dev/fake3p1")
         self.extra = {"PATH": f"{self.bin}:{os.environ['PATH']}", "REVISH_FILES_MOUNTINFO": str(self.table), "REVISH_FILES_FSTAB": str(self.fstab),
-                      "REVISH_FILES_WAKE": str(self.bin / "wake")}
+                      "REVISH_FILES_WAKE": str(self.bin / "wake"), "REVISH_FILES_DEVDIR": str(self.dev)}
 
     def places(self, state):
         return [(p["label"], p["path"]) for p in state["places"]]
@@ -799,7 +803,7 @@ class DrivesTheSystemMounts(Base):
         state = self.dump(**self.extra)
         places = self.places(state)
         self.assertIn(("adata", f"wake://{self.adata}"), places)   # plugged in: a click mounts it
-        self.assertIn(("lexar", f"absent://{self.lexar}"), places)  # its device is nowhere: said, not tried
+        self.assertFalse([p for p in places if "lexar" in p[0] or str(self.lexar) in p[1]])   # its drive is nowhere: no row at all, and nothing tried
         self.assertIn(("usb", str(self.usb)), places)
         self.assertNotIn("mount:///dev/fake1p1", [p for _, p in places])   # the same drive is not listed twice
         self.assertIn(("old", str(pin)), places)                    # kept in Places though it cannot be seen: nobody asked whether it exists
@@ -839,15 +843,15 @@ class DrivesTheSystemMounts(Base):
         self.assertEqual(state["path"], str(self.tmp))
         self.assertIn("powered off", state["status"])
 
-    def test_a_drive_plugged_in_while_the_window_is_open_shows_by_itself(self):
-        dev = self.tmp / "by-uuid"
-        dev.mkdir()
-        lexar = {"blockdevices": [{"path": "/dev/fake2p1", "label": "lexar", "size": "2T", "mountpoint": None, "type": "part", "fstype": "btrfs", "uuid": "GONE-2"}]}
-        (self.bin / "lsblk").write_text(f"#!/bin/sh\n[ -e '{dev}/GONE-2' ] || {{ echo '{{}}'; exit 0; }}\ncat <<'EOF'\n" + json.dumps(lexar) + "\nEOF\n")
-        extra = dict(self.extra, REVISH_FILES_DEVDIR=str(dev))
-        self.assertIn(f"absent://{self.lexar}", [p for _, p in self.places(self.dump(self.here, **extra))])
-        state = self.dump(self.here, "--outside", f"+{dev}/GONE-2", **extra)      # plugged in: the system names it
+    def test_a_drive_plugged_in_or_taken_out_while_the_window_is_open_shows_by_itself(self):
+        (self.bin / "lsblk").write_text("#!/bin/sh\nsleep 30\n")    # a drive on its way out can keep lsblk busy: the list does not wait for it
+        self.assertNotIn(f"wake://{self.lexar}", [p for _, p in self.places(self.dump(self.here, "--close", **self.extra))])
+        (self.bin / "lsblk").write_text("#!/bin/sh\necho '{}'\n")
+        (self.tmp / "lexar-link").symlink_to("/dev/fake2p1")
+        state = self.dump(self.here, "--outside", f"+{self.dev}/GONE-2", **self.extra)      # plugged in: the system names it
         self.assertIn(("lexar", f"wake://{self.lexar}"), self.places(state))
+        state = self.dump(self.here, "--outside", f"-{self.dev}/AAAA-1", **self.extra)     # taken out: its row goes
+        self.assertNotIn(f"wake://{self.adata}", [p for _, p in self.places(state)])
         self.assertFalse(self.log.exists())                         # seen, not mounted, not touched
 
     def test_a_drive_that_is_not_mounted_cannot_be_unmounted(self):
