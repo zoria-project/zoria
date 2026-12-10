@@ -16,7 +16,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-RAVEN = ROOT / "bin/revish-raven"
+RAVEN = Path(os.environ.get("REVISH_RAVEN_BIN") or ROOT / "bin/revish-raven")      # another build of it (one with sanitizers), when asked
 
 
 def free_port(kind=socket.SOCK_STREAM):
