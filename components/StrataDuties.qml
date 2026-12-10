@@ -2,6 +2,8 @@
 // a click; what is late says since when; a habit shows its run of days. One field adds: Enter (or TASK) a task for
 // this day, HABIT a habit for every day. The bell on a row sets its reminder (optional), typed to the
 // minute: "+5" or "+120" are minutes from now, "22:40" is that time; Enter or SET keeps it, OFF takes it away.
+// TIMER there starts a HOURGLASS countdown named after the task instead: the minutes typed ("+40"), else 25; when it
+// runs out, its minutes are noted beside the task.
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
@@ -15,7 +17,8 @@ ColumnLayout {
     readonly property var rowsOf: {
         Duties.tasks; Duties.habits
         return Duties.tasksOn(day).map(t => ({ id: t.id, text: t.text, at: t.at, done: t.done !== "", habit: false, file: t.file || "",
-                                               note: Duties.late(t, day) ? "since " + Qt.formatDate(Journal.dateOf(t.day), "d MMM") : "" }))
+                                               note: [t.spent ? t.spent + " min" : "",
+                                                      Duties.late(t, day) ? "since " + Qt.formatDate(Journal.dateOf(t.day), "d MMM") : ""].filter(x => x).join(" · ") }))
             .concat(Duties.habitsOn(day).map(h => ({ id: h.id, text: h.text, at: h.at, done: !!h.checks[day], habit: true,
                                                      note: Duties.run(h, day) > 0 ? Duties.run(h, day) + " d" : "" })))
     }
@@ -28,6 +31,12 @@ ColumnLayout {
         if (timing === row.id) { timing = ""; return }
         typed = row.at
         timing = row.id
+    }
+    // a HOURGLASS countdown for the task (services/Timers.qml): "+N" minutes, or 25 when nothing is typed
+    readonly property bool typedMinutes: typed.trim() === "" || /^\+\d+$/.test(typed.trim())
+    function countdown(row) {
+        const m = /^\+(\d+)$/.exec(typed.trim())
+        if (Duties.startTimer(row.id, m ? Number(m[1]) : 25)) timing = ""
     }
     function keep(id) {
         if (!Duties.setWhen(id, typed)) return
@@ -169,6 +178,7 @@ ColumnLayout {
                         color: Theme.fgDim; font.family: Theme.font; font.pixelSize: Theme.fontSmall - 1
                     }
                     Btn { label: "SET"; fontSize: 10; enabled: !!root.typedWhen; onClicked: root.keep(duty.modelData.id) }
+                    Btn { label: "TIMER"; flat: true; fontSize: 10; enabled: root.typedMinutes; onClicked: root.countdown(duty.modelData) }
                     Btn { visible: duty.modelData.at !== ""; label: "OFF"; flat: true; fontSize: 10; onClicked: { Duties.setAt(duty.modelData.id, ""); root.timing = "" } }
                 }
             }

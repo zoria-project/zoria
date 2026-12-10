@@ -374,6 +374,7 @@ ShellRoot {
         function dutyRemove(id: string): void { Duties.remove(id) }
         function dutyFile(id: string, path: string): void { Duties.setFile(id, path) }
         function dutyOpen(id: string): bool { return Duties.openFile(id) }
+        function dutyTimer(id: string, minutes: int): bool { return Duties.startTimer(id, minutes) }
         function dutyAt(id: string, at: string): bool { if (at === "") { Duties.setAt(id, ""); return true } return Duties.setWhen(id, at) }      // its reminder: "22:40", "+5" (minutes from now), or "" for none
         function duties(day: string): string {
             const d = day || Journal.today
@@ -435,7 +436,8 @@ ShellRoot {
                                     attachments: Nox.attachments.map(a => a.name), open: Panels.isOpen("nox"),
                                     external: Nox.external, overrideStep: Nox.overrideStep, to: Nox.destination, blocked: Nox.blocked, mode: Nox.mode, policy: Nox.policy, grants: Nox.grants, servers: Nox.servers,
                                     models: Nox.modelFiles.map(f => f.name), llama: Nox.llamaServer !== "", starting: Nox.starting, serving: Nox.serving,
-                                    idleStopped: Nox.idleStopped, pending: Nox.pendingSend !== null })
+                                    idleStopped: Nox.idleStopped, pending: Nox.pendingSend !== null, ollamaUrl: Nox.ollamaUrl, ollamaServing: Nox.ollamaServing,
+                                    ollama: Nox.ollamaProgram !== "" })
         }
         // PRESETS D45: the override's three screens, as their buttons answer them (a step out of turn does nothing)
         function overrideBegin(): void { Nox.beginOverride() }
@@ -448,6 +450,7 @@ ShellRoot {
         function models(): void { Nox.findModels() }
         function startModel(name: string): bool { const f = Nox.modelFiles.find(m => m.name === name); return f ? Nox.startModel(f.path) : false }
         function stopModel(): void { Nox.stopModel() }
+        function startOllama(): bool { return Nox.startOllama() }
         function inject(line: string): bool { return Nox.handle(line) }
         function send(text: string): void { Nox.send(text) }
         // the file manager's action and scripts/nox-send.sh come in here: refused when that place is switched off
@@ -516,6 +519,7 @@ ShellRoot {
         // qs -c revish ipc call timer start 25m
         function start(duration: string): void { Timers.addText(duration, "") }
         function stopwatch(): void { Timers.swToggle() }
+        function list(): string { return JSON.stringify(Timers.timers.map(t => ({ label: t.label, duration: t.duration, done: t.done }))) }
     }
     IpcHandler {
         target: "download"

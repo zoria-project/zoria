@@ -104,7 +104,7 @@ Singleton {
         const o = options || ({})
         const t = { id: nextId++, label: label || fmt(duration), duration: duration,
             endsAt: o.endsAt || Date.now() + duration, left: 0, paused: false, done: false,
-            silent: !!o.silent, reminderId: o.reminderId || 0 }
+            silent: !!o.silent, reminderId: o.reminderId || 0, duty: o.duty || "" }
         timers = timers.concat([t])
         return t
     }
@@ -145,6 +145,7 @@ Singleton {
         const c = Object.assign({}, t)
         c.done = true
         update(c)
+        if (c.duty) Duties.addSpent(c.duty, c.duration)            // a countdown started from a STRATA task: its time noted there
         if (!c.silent) {
             Quickshell.execDetached(["notify-send", "-a", "ZORIA", "-u", "critical", "-i", "alarm-symbolic",
                 "TIMER // " + c.label, "finished · " + fmt(c.duration)])

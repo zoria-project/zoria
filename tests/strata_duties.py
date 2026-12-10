@@ -118,6 +118,19 @@ def main():
         check(d["habits"][0]["done"] and d["habits"][0]["run"] == 2, f"the habit ticked two days running ({d['habits'][0]})")
         check(d["open"] == 2, f"two left open ({d['open']})")
 
+        # TIMER on a task: a HOURGLASS countdown named after it
+        check(call("dutyTimer", plain, "40") == "true", "a countdown started from a task")
+        time.sleep(1)
+        timers = json.loads(subprocess.run(["qs", "-p", str(ROOT), "ipc", "call", "timer", "list"], env=env, capture_output=True, text=True).stdout or "[]")
+        check(any(t["duration"] == 40 * 60000 and t["label"] == next(x for x in duties()["tasks"] if x["id"] == plain)["text"] for t in timers),
+              f"HOURGLASS counts 40 minutes under the task's name ({timers})")
+        check(call("dutyTimer", "no-such-task", "5") == "false", "no countdown for a task that is not there")
+        call("dutyTimer", plain, "1")                # a minute; when it runs out, the minute is noted beside the task
+        time.sleep(70)
+        row = next(t for t in duties()["tasks"] if t["id"] == plain)
+        timers = subprocess.run(["qs", "-p", str(ROOT), "ipc", "call", "timer", "list"], env=env, capture_output=True, text=True).stdout
+        check(row.get("spent") == 1, f"a countdown run out notes its minutes on the task ({row}, {timers})")
+
         call("open")
         time.sleep(4)
         subprocess.run(["grim", str(SHOTS / "strata-duties.png")], env=env)

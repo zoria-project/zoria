@@ -958,7 +958,9 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     - NOX: "what is on today", and a task made from what it was asked to remember (only when asked);
     - the calendar's own events (the .ics sources) on STRATA's checklist as read-only rows, and a task with a
       time written back as an event to a calendar file of the shell's own, for the phone to read;
-    - HOURGLASS: a timer started from a task ("25 min on this"), the time spent noted beside the task;
+    - ~~HOURGLASS~~ done 2026-12-10: TIMER beside the reminder field starts a countdown named after the task (the
+      minutes typed, "+40", else 25); when it runs out its minutes are noted beside the task ("25 min")
+      (`Duties.startTimer`, `addSpent`; `tests/strata_duties.py`, through the IPC; the button not clicked);
     - zaiacfs: `tasks/` as files (one a task; removing the file ticks it), for scripts;
     - INDEX: done 2026-12-10 by the INDEX session (325ab2c): "Remind Me of This…" in a file's menu (under More)
       asks when and puts "Look at NAME" on the checklist; the task keeps the file and a mark on its row opens it

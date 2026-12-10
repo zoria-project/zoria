@@ -100,6 +100,18 @@ Singleton {
         tasks = tasks.map(t => t.id === id ? Object.assign({}, t, { file: String(path || "") }) : t)
         store()
     }
+    // a HOURGLASS countdown named after a task or habit (STRATA's TIMER)
+    function startTimer(id, minutes) {
+        const d = tasks.find(t => t.id === id) || habits.find(h => h.id === id)
+        if (!d || !(minutes > 0)) return false
+        return Timers.add(minutes * 60000, d.text, { duty: id }) !== null
+    }
+    // a countdown for a task ran out: the minutes are added to the task ("25 min" beside it)
+    function addSpent(id, ms) {
+        if (!tasks.some(t => t.id === id)) return
+        tasks = tasks.map(t => t.id === id ? Object.assign({}, t, { spent: (t.spent || 0) + Math.round(ms / 60000) }) : t)
+        store()
+    }
     // a file dropped from a file manager (STRATA): a file:// address, the first of several
     function droppedPath(urls) {
         const u = String((urls && urls.length) ? urls[0] : "")
