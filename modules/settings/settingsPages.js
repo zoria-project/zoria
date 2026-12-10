@@ -223,7 +223,7 @@ var optionNames = {
     "menu-numbered": "Numbered menu", iconrow: "Icon row", taskstrip: "Task strip", frontpanel: "Front panel", menubar: "Menu bar",
     "auto-copy-safe": "Auto (copy, safe)", "auto-safe": "Auto (safe)", "vaapi-copy": "VA-API (copy)",
     "nvdec-copy,vaapi-copy,no": "NVDEC, then VA-API, then none", no: "None", "double-rule": "Double rule",
-    "barStyle.plasma": "Floating panel", "barStyle.workbench": "Screen title bar",
+    "barStyle.plasma": "Floating panel", "barStyle.deskpanel": "Front panel of tiles", "barStyle.workbench": "Screen title bar",
     "dockStyle.nextstep": "Tile column",
     "launcherStyle.plasma": "Start menu", "launcherStyle.plasma-fullscreen": "Full-screen grid", "launcherStyle.win7": "Glass start menu",
     "launcherStyle.program-manager": "Program groups", "launcherStyle.workbench": "Drawer windows", "launcherStyle.nextstep": "Column browser",

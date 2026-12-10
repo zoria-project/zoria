@@ -413,6 +413,23 @@
         "edge": "#8A8578",
         "text": "#1C1C1A"
       }
+    },
+    "halcyon": {
+      "background": null,
+      "greeter": "halcyon-root.png",
+      "blur": 0,
+      "brightness": 1.0,
+      "clock_font": [
+        "Bitstream Charter",
+        "DejaVu Serif"
+      ],
+      "frame": null,
+      "requester": {
+        "field": "#F6F3EA",
+        "slab": "#C9C5BB",
+        "edge": "#F3F1EA",
+        "text": "#1C1F24"
+      }
     }
   }
 }

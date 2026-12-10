@@ -61,8 +61,13 @@ ShellRoot {
     // The bar and the dock are made once the settings are in. Quickshell does not push a layer margin that changes to 0
     // to the compositor, so a bar built with the default margin (8) would keep it on every preset whose margin is 0.
     Variants {
-        model: !Settings.loaded || Debug.off("bar") ? [] : Quickshell.screens
+        model: !Settings.loaded || Debug.off("bar") || Config.barStyle === "deskpanel" ? [] : Quickshell.screens
         Bar {}
+    }
+    // HALCYON's front panel (modules/bar/DeskPanel.qml): a box of tiles in the middle of the bottom edge, in the bar's place
+    Variants {
+        model: Settings.loaded && !Debug.off("bar") && Config.barStyle === "deskpanel" ? Quickshell.screens : []
+        DeskPanel {}
     }
 
     Variants {

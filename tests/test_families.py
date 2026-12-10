@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-HEADS = ["STANDARD", "VESPER", "PORCELAIN", "SKY GLASS", "GHOST", "SLAB WORKSPACE", "LOOKING GLASS", "ATTACHE"]   # ATTACHE: the last, for one kind of laptop (ROADMAP 31)
+HEADS = ["STANDARD", "VESPER", "PORCELAIN", "SKY GLASS", "HALCYON", "GHOST", "SLAB WORKSPACE", "LOOKING GLASS", "ATTACHE"]   # ATTACHE: the last, for one kind of laptop (ROADMAP 31)
 VARIANTS = {"STANDARD": ["GRAPHITE FLOW", "MIDNIGHT"], "PORCELAIN": ["POLAR LIGHT"], "SKY GLASS": ["AURORA GLASS"],
             "GHOST": ["NET DIVE", "CHROME CITY", "NEON NOIR", "BLACKOUT", "TERMINAL"],
             "SLAB WORKSPACE": ["BLACK/RED", "RIO"]}

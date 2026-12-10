@@ -95,12 +95,12 @@ class Wizard(unittest.TestCase):
     def test_the_hint_names_the_real_range_and_a_wrong_number_asks_again(self):
         out = self.run_(["", "", "5", "2"] + self.QUIET[3:])
         for hint in ("numbers from 1 to 3 (for example: 1 3)", "numbers from 1 to 4 (for example: 1 4)", "numbers from 1 to 5 (for example: 1 5)",
-                     "numbers from 1 to 2 (for example: 1 2)", "1 to take it, Enter = no:", "a number from 1 to 21, Enter = STANDARD:"):
+                     "numbers from 1 to 2 (for example: 1 2)", "1 to take it, Enter = no:", "a number from 1 to 22, Enter = STANDARD:"):
             self.assertIn(hint, out)
         self.assertNotIn("numbers (1 3)", out)
         self.assertIn("not in the list: 5 (there are 3)", out)                     # terminals: there are three
         self.assertEqual(self.packages(out), ["foot"])
-        self.assertIn("a number from 1 to 24, Enter = STANDARD:", self.run_(self.QUIET, dmi="ThinkPad T42"))     # with the three for that laptop
+        self.assertIn("a number from 1 to 25, Enter = STANDARD:", self.run_(self.QUIET, dmi="ThinkPad T42"))     # with the three for that laptop
 
     def test_a_looks_description_is_wrapped_not_cut(self):
         about = json.loads((ROOT / "presets/standard.json").read_text())["about"]

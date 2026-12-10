@@ -382,6 +382,19 @@ static Image slab() {
     return img;
 }
 
+// HALCYON (PRESETS D49): a workstation's root window, a plain slate field under a fine diagonal hatch, darker towards the
+// foot; nothing on it, so that what stands on the desk is the windows and the front panel
+static Image halcyonRoot(bool cross) {
+    Image img = vgradient({{0, {146, 158, 170}}, {1, {124, 136, 150}}});
+    Draw d(img);
+    for (int k = -H; k < W; k += 6) d.line({{double(k), 0.0}, {double(k + H), double(H)}}, ink(136, 148, 161), 1);
+    // the login screen's: the hatch crossed the other way too, a weave (a pixel scene is still to be drawn for it)
+    if (cross) for (int k = 0; k < W + H; k += 6) d.line({{double(k), 0.0}, {double(k - H), double(H)}}, ink(128, 140, 153), 1);
+    return img;
+}
+static Image halcyonQuiet() { return halcyonRoot(false); }
+static Image halcyonLogin() { return halcyonRoot(true); }
+
 // ----------------------------------------------------------------- the retrofuture families (PRESETS D34)
 // STANDARD, mission console: a blue-black field, three faint orbits, one orange marker, a warm planet's rim low right
 static Image mission() {
@@ -532,7 +545,7 @@ static Image ashen() {                                                       // 
 static const std::vector<std::pair<std::string, std::function<Image()>>> WALLPAPERS = {
     {"sky-glass.png", aero}, {"porcelain-light.png", porcelain}, {"aurora-night.png", aurora}, {"neon-city.png", neon},
     {"polar-frost.png", polar}, {"black-red-void.png", bsd}, {"standard-dusk.png", standard}, {"maximalist-deck.png", maximalist},
-    {"slab-graphite.png", slab}, {"mission-dusk.png", mission}, {"ceramic-glaze.png", ceramic},
+    {"slab-graphite.png", slab}, {"halcyon-root-quiet.png", halcyonQuiet}, {"halcyon-root.png", halcyonLogin}, {"mission-dusk.png", mission}, {"ceramic-glaze.png", ceramic},
     {"liquid-sky.png", liquidSky}, {"wireframe-horizon.png", wireframe}, {"magnesium-slab.png", magnesium},
     {"vesper-nave.png", vesper}, {"lantern-nave.png", lantern}, {"ashen-nave.png", ashen}};
 

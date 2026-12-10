@@ -170,7 +170,7 @@ Singleton {
           options: ["text", "nerd", "icons"] },
         { group: "BAR", target: "config", key: "barIslands", type: "bool", label: "bar groups on rounded islands", introducedBy: "STANDARD" },
         { group: "BAR", target: "config", key: "barStyle", type: "enum", label: "bar construction",
-          options: ["hud", "taskbar", "plasma", "frontpanel", "workbench", "oia", "menubar"] },
+          options: ["hud", "taskbar", "plasma", "frontpanel", "deskpanel", "workbench", "oia", "menubar"] },
         { group: "BAR", target: "config", key: "barAppName", type: "bool", label: "focused app name in the bar", introducedBy: "PORCELAIN" },
         { group: "BAR", target: "config", key: "barMenus", type: "bool", label: "text menus: File Options Window Help", introducedBy: "retro parts" },
         { group: "BAR", target: "config", key: "barModules", type: "modules", label: "modules on the bar" },

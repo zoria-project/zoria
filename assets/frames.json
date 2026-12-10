@@ -1263,6 +1263,32 @@
       "win.default": "floating",
       "win.placement": "center",
       "wayfire.frame": "title"
+    },
+    "halcyon": {
+      "border.width": 5,
+      "border.active": "#C9C5BB",
+      "border.inactive": "#BCB8AD",
+      "border.style": "bevel",
+      "titlebar": {
+        "height": 26,
+        "bg": "#2F6F73",
+        "bg_inactive": "#BCB8AD",
+        "fg": "#45484E",
+        "fg_active": "#F3F1EA",
+        "font": "Bitstream Vera Sans Bold",
+        "size": 10,
+        "align": "center"
+      },
+      "buttons.layout": "close:minimize,maximize",
+      "anim": {
+        "style": "none",
+        "ms": 0
+      },
+      "win.default": "floating",
+      "win.placement": "cascade",
+      "wayfire.frame": "title",
+      "radius": 0,
+      "places": 4
     }
   },
   "deco": {
@@ -1457,6 +1483,21 @@
       "button_close_fg": "#FFFFFF",
       "bevel_light": "#FFFFFF",
       "bevel_dark": "#8F8B7F"
+    },
+    "halcyon": {
+      "buttons_left": "close",
+      "buttons_right": "minimize,maximize",
+      "button_style": "box",
+      "button_solid": 0,
+      "button_size": 20,
+      "button_gap": 2,
+      "button_margin": 3,
+      "button_bg": "#C9C5BB",
+      "button_fg": "#1C1F24",
+      "bevel_light": "#F3F1EA",
+      "bevel_dark": "#55585E",
+      "title_bg_inactive": "#BCB8AD",
+      "title_fg_inactive": "#45484E"
     }
   },
   "schemes": {
@@ -2011,6 +2052,25 @@
       "radius": 0,
       "focus": "#1F7A45",
       "dark": false
+    },
+    "halcyon": {
+      "window": "#C9C5BB",
+      "base": "#F6F3EA",
+      "alt_base": "#D2CEC4",
+      "text": "#1C1F24",
+      "dim": "#45484E",
+      "highlight": "#2F6F73",
+      "highlight_text": "#F3F1EA",
+      "link": "#1F5559",
+      "button": "#D2CEC4",
+      "border": "#55585E",
+      "radius": 0,
+      "focus": "#2F6F73",
+      "dark": false,
+      "bevel": [
+        "#F3F1EA",
+        "#55585E"
+      ]
     }
   },
   "phosphors": {
