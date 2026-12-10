@@ -1,6 +1,6 @@
-// ReviSH's own fastfetch: the hare by the watch, white on black, no colour. Used only when you have no fastfetch
+// ReviSH's own fastfetch: the hare, white on black, no colour. Used only when you have no fastfetch
 // configuration of your own (~/.config/fastfetch): yours is linked into the session and always wins (D33).
-// The art is integrations/fastfetch/hare.txt, made from the monochrome icon.
+// The art is integrations/fastfetch/hare.txt, the hare the user drew for it (2026-12-10).
 {
   "$schema": "https://github.com/fastfetch-cli/fastfetch/raw/dev/doc/json_schema.json",
   "logo": {
