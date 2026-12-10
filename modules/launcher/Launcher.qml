@@ -638,7 +638,7 @@ PanelWindow {
             ? Math.min(root.classicMode ? 520 : 540, parent.width - 12)
             : Math.min(root.paletteMode || root.showJob ? Config.launcherWideWidth : Config.launcherWidth, parent.width - 60)
         height: root.fullscreenMode ? root.safeHeight : root.cornerMode
-            ? Math.min(root.classicMode ? 620 : Config.launcherHeight,
+            ? Math.min(root.classicMode ? 470 : Config.launcherHeight,      // the two-pane menu: no taller than its two panes need
                 root.safeHeight)
             : Math.min(root.paletteMode || root.showJob ? Config.launcherWideHeight : Config.launcherHeight, root.safeHeight)
         brackets: !root.cornerMode && !root.fullscreenMode
