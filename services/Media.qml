@@ -56,8 +56,14 @@ Singleton {
     // control helpers: every jump is followed by a position resync (resetting any stale seek guard and snapping to 0 on track restart)
     function resetClock() { guardUntil = 0; baseline = 0; baseWall = Date.now(); pos = 0; peakPos = 0; playGeneration++ }
     function toggle(p) { const t = p || active; if (t) { t.togglePlaying(); resyncSoon() } }
-    function next(p) { const t = p || active; if (t && t.canGoNext) { resetClock(); t.next(); resyncSoon() } }
-    function previous(p) { const t = p || active; if (t && t.canGoPrevious) { resetClock(); t.previous(); resyncSoon() } }
+    // A player takes back "can go next" for a moment while it changes the track. The buttons must not dim under the
+    // pointer then, nor a second click be lost: for that moment the last answer stands.
+    property bool changing: false
+    property Timer changed: Timer { interval: 900; onTriggered: root.changing = false }
+    function canNext(p) { const t = p || active; return !!t && (t.canGoNext || changing) }
+    function canPrevious(p) { const t = p || active; return !!t && (t.canGoPrevious || changing) }
+    function next(p) { const t = p || active; if (canNext(t)) { changing = true; changed.restart(); resetClock(); t.next(); resyncSoon() } }
+    function previous(p) { const t = p || active; if (canPrevious(t)) { changing = true; changed.restart(); resetClock(); t.previous(); resyncSoon() } }
     function seekBy(sec, p) {
         const t = p || active
         if (!t || !t.canSeek) return

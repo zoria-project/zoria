@@ -140,7 +140,7 @@ Box {
                 Btn {
                     label: Theme.gPrev
                     fontSize: 16
-                    enabled: !!Media.active && Media.active.canGoPrevious
+                    enabled: !!Media.active && (Media.active.canGoPrevious || Media.changing)
                     onClicked: Media.previous()
                 }
                 Btn {
@@ -152,7 +152,7 @@ Box {
                 Btn {
                     label: Theme.gNext
                     fontSize: 16
-                    enabled: !!Media.active && Media.active.canGoNext
+                    enabled: !!Media.active && (Media.active.canGoNext || Media.changing)
                     onClicked: Media.next()
                 }
             }

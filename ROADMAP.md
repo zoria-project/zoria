@@ -595,6 +595,11 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
 45. **Fix Previous and Next click feedback in CONTROL and TAPEDECK.** Show the pressed state while the button is
     held, clear it on release or cancellation, and perform one track change per completed click. Check repeated
     clicks and dragging the pointer off the button before releasing.
+    Changed 2026-12-10, not yet seen with a pointer (the test sessions have none): every button keeps its pressed
+    look for a moment after a click, so a quick click shows; Previous and Next no longer dim under the pointer while
+    the player changes the track (it takes back "can go next" for that moment), and a second click then is not lost
+    (`Media.changing`). One change per completed click and no change when the pointer leaves before release were
+    already so in `components/Btn.qml`. To check by hand: repeated clicks, dragging off.
 46. **Keep the song clock in sync on replay.** Resync elapsed time and the seek bar with the player's reported
     position even when the artist, title and track ID stay the same. Check restarting halfway through a song,
     repeat-one at the end and seeking backwards in both CONTROL and TAPEDECK.

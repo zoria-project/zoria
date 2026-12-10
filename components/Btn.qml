@@ -35,7 +35,9 @@ Rectangle {
             event.accepted = true
         }
     }
-    readonly property bool down: enabled && mouse.pressed && mouse.containsMouse
+    // held, or just let go: a quick click is over before the pressed look could be seen, so it stays a moment
+    property bool justPressed: false
+    readonly property bool down: enabled && ((mouse.pressed && mouse.containsMouse) || justPressed)
     readonly property bool hot: enabled && (mouse.containsMouse || (activeFocus && keyFocused) || active || armed)
     readonly property bool bevel: Config.surfaceStyle === "bevel"
     readonly property bool glass: Config.surfaceStyle === "glass"
@@ -49,6 +51,8 @@ Rectangle {
         if (!enabled) return
         if (confirm && !armed) { armed = true; disarm.restart(); return }
         armed = false
+        justPressed = true
+        letGo.restart()
         clicked()
     }
 
@@ -137,4 +141,5 @@ Rectangle {
     }
 
     Timer { id: disarm; interval: 3000; onTriggered: root.armed = false }
+    Timer { id: letGo; interval: 130; onTriggered: root.justPressed = false }
 }

@@ -174,9 +174,9 @@ FloatingPanel {
                             active: !!root.p && root.p.shuffle
                             onClicked: root.p.shuffle = !root.p.shuffle
                         }
-                        Btn { label: Theme.gPrev; fontSize: 22; enabled: !!root.p && root.p.canGoPrevious; onClicked: Media.previous(root.p) }
+                        Btn { label: Theme.gPrev; fontSize: 22; enabled: !!root.p && (root.p.canGoPrevious || Media.changing); onClicked: Media.previous(root.p) }
                         Btn { label: root.p && root.p.isPlaying ? Theme.gPause : Theme.gPlay; fontSize: 30; active: !!root.p && root.p.isPlaying; onClicked: Media.toggle(root.p) }
-                        Btn { label: Theme.gNext; fontSize: 22; enabled: !!root.p && root.p.canGoNext; onClicked: Media.next(root.p) }
+                        Btn { label: Theme.gNext; fontSize: 22; enabled: !!root.p && (root.p.canGoNext || Media.changing); onClicked: Media.next(root.p) }
                         Btn {
                             visible: !!root.p && root.p.loopSupported
                             fontSize: 11
