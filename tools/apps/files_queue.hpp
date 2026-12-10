@@ -339,6 +339,11 @@ public:
         for (auto& s : m_slots) out.append(s->job);
         return out;
     }
+    void forget(int id) {                                           // one finished job, out of the list
+        QMutexLocker lock(&m_mutex);
+        m_slots.erase(std::remove_if(m_slots.begin(), m_slots.end(), [id](const std::unique_ptr<Slot>& s) { return s->job.id == id && s->job.finished(); }),
+                      m_slots.end());
+    }
     void clearFinished() {
         QMutexLocker lock(&m_mutex);
         m_slots.erase(std::remove_if(m_slots.begin(), m_slots.end(), [](const std::unique_ptr<Slot>& s) { return s->job.finished(); }),

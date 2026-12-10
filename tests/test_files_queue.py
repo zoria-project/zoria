@@ -244,7 +244,7 @@ class Window(unittest.TestCase):
             (job,) = state["queue"]
             self.assertEqual((job["state"], job["skipped"], job["results"]), ("done", ["file.txt"], [str(here / "new.txt")]))
             self.assertEqual((here / "file.txt").read_text(), "f")
-            self.assertEqual(state["queuePanel"], {"shown": True, "rows": 1, "head": "Queue  ·  nothing left to do"})
+            self.assertEqual({k: state["queuePanel"][k] for k in ("shown", "rows", "head")}, {"shown": True, "rows": 1, "head": "Queue  ·  nothing left to do"})
             self.assertIn("new.txt", [e["name"] for e in state["entries"]])       # the list shows what the job made
 
     def test_the_path_is_a_row_of_crumbs(self):

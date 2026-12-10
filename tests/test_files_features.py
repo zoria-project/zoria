@@ -908,6 +908,85 @@ class Wallpaper(Base):
         self.assertFalse(self.log.exists())
 
 
+class Headings(Base):
+    """A click on a heading of the list orders by it; a second click turns the order round; the heading says which."""
+
+    def setUp(self):
+        super().setUp()
+        (self.here / "dir").mkdir()
+        (self.here / "big.txt").write_text("aaaa")
+        (self.here / "small.md").write_text("a")
+        os.utime(self.here / "big.txt", (1_000_000, 1_000_000))
+
+    def clicked(self, *columns):
+        state = self.dump(self.here, "--view", "list", "--click-header", *columns)
+        return state["sort"], state["header"], [e["name"] for e in state["entries"]]
+
+    def test_a_click_orders_by_that_column_and_a_second_turns_it_round(self):
+        self.assertEqual(self.clicked(1), ("size", ["Name", "Size  ↑", "Modified", "Type"], ["dir", "small.md", "big.txt"]))
+        self.assertEqual(self.clicked(1), ("size down", ["Name", "Size  ↓", "Modified", "Type"], ["dir", "big.txt", "small.md"]))   # kept, and turned
+        self.assertEqual(self.clicked(2)[:2], ("date", ["Name", "Size", "Modified  ↑", "Type"]))
+        self.assertEqual(self.clicked(2, 2, 2)[2][-1], "big.txt")   # three more clicks: downwards, the oldest last
+        self.assertEqual(self.clicked(3)[0], "type")
+        self.assertEqual(self.clicked(0, 0), ("name down", ["Name  ↓", "Size", "Modified", "Type"], ["dir", "small.md", "big.txt"]))
+
+    def test_the_headings_still_answer_after_other_lists_were_shown(self):
+        state = self.dump("recent:///", "--view", "list")           # Recent keeps its own order
+        self.assertEqual(state["path"], "recent:///")
+        self.assertEqual(self.clicked(1)[0], "size")
+
+
+class QueuePanel(Base):
+    """The queue's rows, one of every kind a job can be in (made up, with no work behind them): what each says and
+    offers, and that long names and many jobs do not take the window."""
+
+    def rows(self, many=11, *more):
+        return self.dump(self.here, "--queue-demo", many, *more)["queuePanel"]
+
+    def test_every_state_says_what_it_is_and_offers_what_fits(self):
+        panel = self.rows()
+        by = {r["mark"]: r for r in panel["list"]}
+        offers = {r["title"].split(" to ")[0]: r["offers"] for r in panel["list"]}
+        marks = [r["mark"] for r in panel["list"]]
+        self.assertEqual(marks, ["working", "pause", "question", "clock", "hold", "check", "alert", "alert", "stopped", "working", "working"])
+        self.assertEqual(panel["list"][0]["offers"], ["Pause", "Cancel"])
+        self.assertEqual(panel["list"][1]["offers"], ["Go on", "Cancel"])
+        self.assertEqual(panel["list"][2]["offers"], ["Cancel"])                        # asking: only the answer or a cancel moves it
+        self.assertEqual(by["hold"]["offers"], ["Run this now", "Remove: it will not be done"])
+        self.assertEqual(by["check"]["offers"], ["Take this off the list"])
+        self.assertEqual(panel["list"][6]["offers"], ["What went wrong, and what was left out", "Take this off the list"])   # done, but some left out
+        self.assertEqual(panel["list"][7]["offers"][0], "What went wrong, and what was left out")
+        self.assertNotIn("\n", panel["list"][7]["detail"])           # a message of two lines is one line in the row
+        self.assertEqual((panel["list"][0]["share"], panel["list"][1]["share"], panel["list"][2]["share"]), ("39 %", "33 %", "0 %"))
+        self.assertEqual((panel["list"][9]["share"], panel["list"][9]["barAt"]), ("", -1))   # nothing measured: a busy bar and no made-up share
+        self.assertEqual((panel["list"][10]["share"], panel["list"][10]["barAt"]), ("100 %", 1))   # more written than was counted: never past the end
+        for r in panel["list"]:
+            self.assertEqual(r["bar"], r["mark"] in ("working", "pause", "question", "clock"), r["title"])
+            self.assertTrue(r["detail"], r["title"])                # never an empty second line
+        self.assertTrue(panel["clear"])
+        self.assertIn("1 waiting for you", panel["head"])
+
+    def test_long_names_and_many_jobs_do_not_take_the_window(self):
+        few, many = self.rows(2), self.rows(60)
+        self.assertEqual(few["window"], many["window"])             # a name of 250 letters widens nothing
+        self.assertEqual(many["rows"], 60)
+        self.assertLess(many["height"], many["window"][1] // 2)     # sixty jobs: the files keep more than half of the window
+        self.assertGreater(many["height"], few["height"])
+        self.assertLessEqual(max(r["width"] for r in many["list"]), many["window"][0])
+        self.assertFalse(self.rows(1)["clear"])                     # nothing finished: nothing to clear
+
+    def test_what_went_well_leaves_by_itself_and_what_did_not_stays(self):
+        src = self.tmp / "src"
+        src.mkdir()
+        (src / "a.txt").write_text("a")
+        state = self.dump(self.here, "--drop-on", "", src / "a.txt", "--tidy", 0)
+        self.assertTrue((self.here / "a.txt").exists())
+        self.assertEqual(state["queuePanel"]["rows"], 0)            # done and gone from the list
+        self.assertEqual(state["undo"], "Copy a.txt to here")       # and still to be undone
+        state = self.dump(self.here, "--drop-on", "", src / "missing.txt", "--tidy", 0)
+        self.assertEqual(state["queuePanel"]["rows"], 1)            # what failed waits to be read
+
+
 class TwoPanes(Base):
     def setUp(self):
         super().setUp()

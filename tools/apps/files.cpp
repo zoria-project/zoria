@@ -77,6 +77,7 @@
 #include <QSaveFile>
 #include <QScrollBar>
 #include <QStorageInfo>
+#include <QScrollArea>
 #include <QImageReader>
 #include <QScreen>
 #include <QStringListModel>
@@ -261,6 +262,15 @@ QIcon glyph(const QString& name, const QColor& ink, int size) {
         p.addEllipse(QPointF(8, 8), 2, 2);
         if (name == "eye-off") { p.moveTo(3, 13); p.lineTo(13, 3); }
     }
+    else if (name == "pause") { p.moveTo(5.5, 3.5); p.lineTo(5.5, 12.5); p.moveTo(10.5, 3.5); p.lineTo(10.5, 12.5); }
+    else if (name == "play") { p.moveTo(5, 3.2); p.lineTo(12.5, 8); p.lineTo(5, 12.8); p.closeSubpath(); }
+    else if (name == "close") { p.moveTo(4, 4); p.lineTo(12, 12); p.moveTo(12, 4); p.lineTo(4, 12); }
+    else if (name == "check") { p.addEllipse(QPointF(8, 8), 6, 6); p.moveTo(5.2, 8.2); p.lineTo(7.2, 10.2); p.lineTo(10.8, 6); }
+    else if (name == "alert") { p.moveTo(8, 2.5); p.lineTo(14, 13); p.lineTo(2, 13); p.closeSubpath(); p.moveTo(8, 6.5); p.lineTo(8, 9.5); p.moveTo(8, 11.2); p.lineTo(8, 11.4); }
+    else if (name == "clock") { p.addEllipse(QPointF(8, 8), 6, 6); p.moveTo(8, 4.8); p.lineTo(8, 8); p.lineTo(10.4, 9.6); }
+    else if (name == "stopped") { p.addEllipse(QPointF(8, 8), 6, 6); p.moveTo(5.5, 8); p.lineTo(10.5, 8); }
+    else if (name == "working") { p.moveTo(8, 2.5); p.lineTo(8, 10.5); p.moveTo(4.5, 7.5); p.lineTo(8, 11); p.lineTo(11.5, 7.5); p.moveTo(3, 13.5); p.lineTo(13, 13.5); }
+    else if (name == "question") { p.addEllipse(QPointF(8, 8), 6, 6); p.moveTo(6.2, 6.4); p.quadTo(6.2, 4.6, 8, 4.6); p.quadTo(9.9, 4.6, 9.9, 6.3); p.quadTo(9.9, 7.6, 8, 8.4); p.lineTo(8, 9.4); p.moveTo(8, 11.2); p.lineTo(8, 11.4); }
     else if (name == "search") { p.addEllipse(QPointF(7, 7), 4, 4); p.moveTo(10, 10); p.lineTo(13.5, 13.5); }
     else if (name == "trash") { p.moveTo(3, 4.5); p.lineTo(13, 4.5); p.moveTo(6, 4.5); p.lineTo(6.5, 2.8); p.lineTo(9.5, 2.8); p.lineTo(10, 4.5);
                                 p.moveTo(4.2, 4.5); p.lineTo(5, 13.2); p.lineTo(11, 13.2); p.lineTo(11.8, 4.5); }
@@ -269,6 +279,33 @@ QIcon glyph(const QString& name, const QColor& ink, int size) {
     pm.setDevicePixelRatio(dpr);
     return QIcon(pm);
 }
+
+// A line of text that never asks for more room than there is: what does not fit is cut with "…" (in the middle, where a
+// path can best spare it) and the whole of it is the tooltip. A plain label would make the window as wide as its text.
+class ElideLabel : public QLabel {
+public:
+    using QLabel::QLabel;
+    Qt::TextElideMode mode = Qt::ElideMiddle;
+    void setFull(const QString& text) {
+        if (text == m_full) return;
+        m_full = text;
+        updateGeometry();
+        update();
+    }
+    QString full() const { return m_full; }
+    QSize minimumSizeHint() const override { return QSize(fontMetrics().horizontalAdvance("mmmm…"), fontMetrics().height() + 2); }
+    QSize sizeHint() const override { return QSize(fontMetrics().horizontalAdvance(m_full) + 2, fontMetrics().height() + 2); }
+protected:
+    void paintEvent(QPaintEvent*) override {
+        QPainter g(this);
+        g.setPen(palette().color(QPalette::WindowText));
+        QString shown = fontMetrics().elidedText(m_full, mode, width());
+        setToolTip(shown == m_full ? QString() : m_full);
+        g.drawText(rect(), Qt::AlignVCenter | Qt::AlignLeft | Qt::TextSingleLine, shown);
+    }
+private:
+    QString m_full;
+};
 
 // A row of the sidebar; a drive's row carries a thin bar of how full it is (RoleUsage, 0 to 1).
 class PlaceDelegate : public QStyledItemDelegate {
@@ -435,8 +472,11 @@ public:
             {"hold", m_hold},
             {"undo", m_undo.isEmpty() ? QString() : m_undo.last().title},
             {"sort", QString(m_sortKey + (m_sortDown ? " down" : ""))},
+            {"header", headerJson()},
             {"queue", queueJson()},
-            {"queuePanel", QJsonObject{{"shown", !m_queuePanel->isHidden()}, {"rows", int(m_rows.size())}, {"head", m_queueHead->text()}}}
+            {"queuePanel", QJsonObject{{"shown", !m_queuePanel->isHidden()}, {"rows", int(m_rows.size())}, {"head", m_queueHead->text()},
+                                       {"height", m_queuePanel->isHidden() ? 0 : m_queuePanel->height()}, {"clear", !m_clearBtn->isHidden()},
+                                       {"window", QJsonArray{width(), height()}}, {"list", queueRowsJson()}}}
         };
     }
 
@@ -462,6 +502,21 @@ public:
     void showIcons() { setView(IconsView); }
     bool chmodForTest(const QString& path, const QString& letters) { return setPermissionLetters(path, letters); }
     void searchForTest(const QString& text) { startSearch(text); }
+    // a real click on a heading of the list, as the mouse would make it
+    void clickHeaderForTest(int column) {
+        show();
+        QCoreApplication::processEvents();
+        QHeaderView* h = m_tree->header();
+        QPoint at(h->sectionViewportPosition(column) + h->sectionSize(column) / 2, h->height() / 2);
+        for (QEvent::Type type : {QEvent::MouseButtonPress, QEvent::MouseButtonRelease}) {
+            QMouseEvent e(type, at, h->viewport()->mapToGlobal(at), Qt::LeftButton, type == QEvent::MouseButtonPress ? Qt::LeftButton : Qt::NoButton, Qt::NoModifier);
+            QCoreApplication::sendEvent(h->viewport(), &e);
+        }
+        QCoreApplication::processEvents();
+    }
+    QJsonArray headerJson() const { QJsonArray out; for (int c = 0; c < 4; ++c) out.append(m_tree->headerItem()->text(c)); return out; }
+    void queueDemoForTest(int many) { queueDemo(many); show(); QCoreApplication::processEvents(); pollQueue(); QCoreApplication::processEvents(); }
+    void tidyAfterForTest(int ms) { m_tidyAfter = ms; m_tidyTold = true; }
     void mountForTest(const QString& device) { if (device.startsWith("wake://")) wakeDrive(device.mid(7), device.mid(7)); else mountDrive(device); }
     void unmountForTest(const QString& where, bool off) { unmountDrive(where, off); }
     void splitForTest(const QString& otherFolder, bool rightActive) {
@@ -779,8 +834,15 @@ private:
     QString m_counts;
 
     // the action queue and its panel at the bottom of the window
-    struct QueueRow { QWidget* box = nullptr; QLabel *title = nullptr, *detail = nullptr; QProgressBar* bar = nullptr;
-                      QPushButton *cancel = nullptr, *run = nullptr, *pause = nullptr, *more = nullptr; };
+    struct QueueRow { QWidget* box = nullptr; ElideLabel *title = nullptr, *detail = nullptr; QProgressBar* bar = nullptr;
+                      QLabel *mark = nullptr, *share = nullptr; QString markKey;
+                      QToolButton *cancel = nullptr, *act = nullptr; QString actKey; };   // act: the one thing the row's state calls for
+    QScrollArea* m_queueScroll = nullptr;
+    QPushButton* m_clearBtn = nullptr;
+    QList<fq::Job> m_demoJobs;                                      // tests and pictures: rows of every kind, with no work behind them
+    QHash<int, qint64> m_endedAt;                                   // when a job was first seen finished
+    bool m_tidyTold = false;
+    int m_tidyAfter = 6000;                                         // a job that went well leaves the list by itself after this long; < 0: never
     struct Pace { qint64 done = 0, at = 0; double rate = 0; };      // how fast a job is going, smoothed over the readings
     QHash<int, Pace> m_pace;
     QElapsedTimer m_clock;
@@ -990,17 +1052,30 @@ private:
         auto* qh = new QHBoxLayout();
         m_queueHead = new QLabel("Queue", m_queuePanel);
         m_queueHead->setObjectName("fmQueueHead");
-        auto* clearBtn = new QPushButton("Clear finished", m_queuePanel);
+        auto* clearBtn = m_clearBtn = new QPushButton("Clear finished", m_queuePanel);
+        m_queueHead->setMinimumWidth(px(80));
+        ql->setContentsMargins(px(12), px(8), px(12), px(10));
+        ql->setSpacing(px(6));
         m_runAllBtn = new QPushButton("Run all", m_queuePanel);
         qh->addWidget(m_queueHead, 1);
         qh->addWidget(m_runAllBtn);
         qh->addWidget(clearBtn);
         connect(m_runAllBtn, &QPushButton::clicked, this, [this] { m_queue.release(); pollQueue(); });
         ql->addLayout(qh);
-        m_queueRows = new QWidget(m_queuePanel);
+        // the rows scroll: many jobs never take the window from the files
+        m_queueScroll = new QScrollArea(m_queuePanel);
+        m_queueScroll->setObjectName("fmQueueScroll");
+        m_queueScroll->setFrameShape(QFrame::NoFrame);
+        m_queueScroll->setWidgetResizable(true);
+        m_queueScroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+        m_queueRows = new QWidget(m_queueScroll);
+        m_queueRows->setObjectName("fmQueueRows");
         auto* rowsLay = new QVBoxLayout(m_queueRows);
         rowsLay->setContentsMargins(0, 0, 0, 0);
-        ql->addWidget(m_queueRows);
+        rowsLay->setSpacing(px(4));
+        rowsLay->addStretch(1);
+        m_queueScroll->setWidget(m_queueRows);
+        ql->addWidget(m_queueScroll);
         m_queuePanel->setVisible(false);
         rootLay->addWidget(m_queuePanel);
         connect(clearBtn, &QPushButton::clicked, this, [this] { m_queue.clearFinished(); pollQueue(); });
@@ -1410,6 +1485,8 @@ private:
             #fmTree::item:selected, #fmGrid::item:selected { background-color: %22; color: %2; }
             QHeaderView { background-color: %19; }
             QHeaderView::section { background-color: %19; color: %12; border: none; border-bottom: 1px solid %23; padding: %14px 8px; font-size: %24px; }
+            QHeaderView::section:hover { background-color: %21; color: %2; }
+            QHeaderView::section:pressed { background-color: %22; color: %2; }
             QMenu { background-color: %1; color: %2; border: 1px solid %23; border-radius: %9px; padding: 4px; }
             QMenu::item { padding: 5px 24px 5px 12px; border-radius: %15px; }
             QMenu::item:selected { background-color: %11; color: %2; }
@@ -1431,7 +1508,11 @@ private:
             #fmInfoText { color: %12; font-size: %24px; }
             #fmQueue { background-color: %1; }
             #fmQueue QLabel { background: transparent; }
-            #fmQueueHead, #fmQueueDetail { color: %12; font-size: %24px; }
+            #fmQueueHead, #fmQueueDetail, #fmQueueShare { color: %12; font-size: %24px; }
+            #fmQueueScroll, #fmQueueRows { background: transparent; }
+            #fmQueueRow { background-color: %19; border-radius: %15px; }
+            #fmQueueRow QToolButton { border-radius: %15px; }
+            #fmQueueRow QProgressBar { max-height: %26px; }
             QProgressBar { background-color: %13; border: none; border-radius: %26px; max-height: %27px; }
             QProgressBar::chunk { background-color: %16; border-radius: %26px; }
             QStatusBar { background-color: %1; color: %12; border: none; font-size: %24px; }
@@ -1520,7 +1601,8 @@ private:
         tree->setContextMenuPolicy(Qt::CustomContextMenu);
         tree->setSortingEnabled(false);                             // the order is made here, so the other views have it too
         tree->header()->setSectionsClickable(true);
-        tree->header()->setSortIndicatorShown(true);
+        tree->header()->setSortIndicatorShown(false);               // the heading's own arrow says it (see refresh)
+        tree->header()->setHighlightSections(false);
         connect(tree->header(), &QHeaderView::sectionClicked, this, [this, which](int column) {
             activate(which);
             if (!isPlainFolder(m_currentPath) && !isTrashUri(m_currentPath)) return;
@@ -2383,7 +2465,7 @@ private:
             wantThumb(l.path, tit, git);
             n++;
         }
-        m_tree->setSortingEnabled(false);                           // newest first, as gathered
+        m_tree->header()->setSectionsClickable(true);                           // newest first, as gathered
         m_counts = n == 0 ? QString("Nothing opened lately") : QString("%1 opened lately").arg(n);
         updateStatus();
     }
@@ -2924,12 +3006,12 @@ private:
     }
 
     void refresh(const QString& selectPath = QString()) {
-        m_tree->setSortingEnabled(false);
+        m_tree->header()->setSectionsClickable(true);
         m_tree->clear();
         m_grid->clear();
 
         m_panes[m_active].thumbRows.clear();
-        m_tree->setSortingEnabled(false);
+        m_tree->header()->setSectionsClickable(true);
         if (isRavenUri(m_currentPath)) { showRaven(); noteEmpty(); return; }
         if (isSearchUri(m_currentPath)) { showSearch(); noteEmpty(); return; }
         if (isRecentUri(m_currentPath)) { showRecent(); applyFilter(); noteEmpty(); return; }
@@ -2955,6 +3037,10 @@ private:
         bool grouped = m_group != "none" && !inTrash;
         int column = m_sortKey == "size" ? 1 : m_sortKey == "date" ? 2 : m_sortKey == "type" ? 3 : 0;
         m_tree->header()->setSortIndicator(column, m_sortDown ? Qt::DescendingOrder : Qt::AscendingOrder);
+        // which column orders the list, and which way, is said in the heading itself (a click on a heading orders by it,
+        // a second click turns it round)
+        m_tree->headerItem()->setText(column, m_tree->headerItem()->text(column) + (m_sortDown ? "  ↓" : "  ↑"));
+        for (int c = 0; c < 4; ++c) m_tree->headerItem()->setToolTip(c, c == column ? "Click to turn the order round" : "Click to order by this");
 
         int dirsCount = 0, filesCount = 0;
         QTreeWidgetItem* toSelectTree = nullptr;
@@ -3589,87 +3675,191 @@ private:
         return out;
     }
 
+    QList<fq::Job> queueShown() const { return m_demoJobs.isEmpty() ? m_queue.snapshot() : m_demoJobs; }
+    // rows of every kind a job can be in, with long names: for pictures of the panel and for testing how it holds them
+    void queueDemo(int many) {
+        auto job = [&](fq::Kind kind, fq::State state, const QStringList& sources, const QString& dest) {
+            fq::Job j;
+            j.id = 9000 + int(m_demoJobs.size());
+            j.kind = kind; j.state = state; j.sources = sources; j.dest = dest;
+            m_demoJobs.append(j);
+            return &m_demoJobs.last();
+        };
+        QString longName = "/home/you/Films/" + QString("a very long name that goes on and on ").repeated(6) + "final cut (2).mkv";
+        auto* a = job(fq::Kind::Copy, fq::State::Running, {longName}, "/run/media/you/USB STICK/films");
+        a->total = 4'800'000'000; a->done = 1'900'000'000; a->current = longName;
+        auto* b = job(fq::Kind::Move, fq::State::Running, {"/a/one", "/a/two", "/a/three"}, "/home/you/Documents"); b->paused = true; b->items = 3; b->itemsDone = 1;
+        auto* c = job(fq::Kind::Copy, fq::State::Conflict, {"/a/report.pdf"}, "/home/you/Documents"); c->conflict = "/home/you/Documents/report.pdf"; c->total = 100; c->done = 0;
+        job(fq::Kind::Extract, fq::State::Pending, {"/a/pack.tar.gz"}, "/a");
+        job(fq::Kind::Trash, fq::State::Held, {"/a/old notes.txt"}, QString());
+        auto* f = job(fq::Kind::Compress, fq::State::Done, {"/a/x", "/a/y"}, "/a/both.zip"); f->message = "Done";
+        auto* g = job(fq::Kind::Copy, fq::State::Done, {"/a/album"}, "/mnt/usb"); g->message = "Done, 2 left out"; g->skipped = {"/a/album/a.jpg", "/a/album/b.jpg"};
+        auto* h = job(fq::Kind::Delete, fq::State::Failed, {"/a/locked"}, QString()); h->message = "Could not delete locked: permission denied\nand a second line"; h->errors = {"locked: permission denied"};
+        auto* i = job(fq::Kind::Move, fq::State::Cancelled, {"/a/big.iso"}, "/mnt/usb"); i->message = "Cancelled";
+        job(fq::Kind::Copy, fq::State::Running, {"/a/unknown size"}, "/b");       // nothing measured yet: a busy bar, no share
+        auto* over = job(fq::Kind::Copy, fq::State::Running, {"/a/grew"}, "/b"); over->total = 10; over->done = 25; over->current = "/a/grew";   // grew while copied
+        while (m_demoJobs.size() > many) m_demoJobs.removeLast();
+        for (int n = int(m_demoJobs.size()); n < many; ++n) job(fq::Kind::Copy, fq::State::Pending, {QString("/a/file %1").arg(n)}, "/b");
+        pollQueue();
+    }
+    QJsonArray queueRowsJson() const {                              // what each row says and offers, top to bottom
+        QJsonArray out;
+        for (const QueueRow& r : m_rows) {
+            QJsonArray offers;
+            for (QToolButton* b : {r.act, r.cancel}) if (!b->isHidden()) offers.append(b->toolTip());
+            out.append(QJsonObject{{"title", r.title->full()}, {"detail", r.detail->full()}, {"mark", r.markKey.section('#', 0, 0)}, {"share", r.share->isHidden() ? QString() : r.share->text()},
+                                   {"bar", !r.bar->isHidden()}, {"barAt", r.bar->maximum() > 0 ? double(r.bar->value()) / r.bar->maximum() : -1.0},
+                                   {"offers", offers}, {"width", r.box->width()}, {"height", r.box->height()}});
+        }
+        return out;
+    }
     void pollQueue() {
         collectThumbs();
         collectSearch();
-        const QList<fq::Job> jobs = m_queue.snapshot();
+        const QList<fq::Job> jobs = queueShown();
         QSet<int> alive;
-        int waiting = 0, running = 0, held = 0;
+        int waiting = 0, running = 0, held = 0, finished = 0;
+        bool tidied = false;
         for (const fq::Job& j : jobs) {
             alive.insert(j.id);
             if (j.finished() && !m_recorded.contains(j.id)) { m_recorded.insert(j.id); recordUndo(j); }
             if (!m_rows.contains(j.id)) {
                 QueueRow r;
-                r.box = new QWidget(m_queueRows);
+                r.box = new QFrame(m_queueRows);
+                r.box->setObjectName("fmQueueRow");
                 auto* lay = new QHBoxLayout(r.box);
-                lay->setContentsMargins(0, 0, 0, 0);
+                lay->setContentsMargins(px(10), px(6), px(6), px(6));
+                lay->setSpacing(px(8));
+                r.mark = new QLabel(r.box);
+                r.mark->setFixedSize(px(18), px(18));
                 auto* text = new QVBoxLayout();
-                text->setSpacing(0);
-                r.title = new QLabel(r.box);
-                r.detail = new QLabel(r.box);
+                text->setSpacing(px(2));
+                r.title = new ElideLabel(r.box);
+                r.detail = new ElideLabel(r.box);
                 r.detail->setObjectName("fmQueueDetail");
+                r.bar = new QProgressBar(r.box);
+                r.bar->setTextVisible(false);
+                r.bar->setFixedHeight(px(3));
                 text->addWidget(r.title);
                 text->addWidget(r.detail);
-                r.bar = new QProgressBar(r.box);
-                r.bar->setFixedWidth(px(180));
-                r.bar->setTextVisible(false);
-                r.cancel = new QPushButton("Cancel", r.box);
-                r.run = new QPushButton("Run", r.box);
-                r.pause = new QPushButton("Pause", r.box);
-                r.more = new QPushButton("Details", r.box);
+                text->addWidget(r.bar);
+                r.share = new QLabel(r.box);
+                r.share->setObjectName("fmQueueShare");
+                r.share->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+                r.share->setFixedWidth(r.share->fontMetrics().horizontalAdvance("100 %") + px(4));
+                auto button = [&](const char* icon, const QString& says) {
+                    auto* b = new QToolButton(r.box);
+                    b->setIcon(glyph(icon, QColor(m_theme.fg), px(16)));
+                    b->setIconSize(QSize(px(16), px(16)));
+                    b->setFixedSize(px(28), px(28));
+                    b->setToolTip(says);
+                    b->setAccessibleName(says);
+                    return b;
+                };
+                r.act = button("pause", "Pause");
+                r.cancel = button("close", "Cancel");
+                for (QWidget* w : {static_cast<QWidget*>(r.act), static_cast<QWidget*>(r.share), static_cast<QWidget*>(r.bar)}) {
+                    QSizePolicy keep = w->sizePolicy();             // each keeps its place when it has nothing to show: the rows line up
+                    keep.setRetainSizeWhenHidden(true);
+                    w->setSizePolicy(keep);
+                }
+                lay->addWidget(r.mark);
                 lay->addLayout(text, 1);
-                lay->addWidget(r.bar);
-                lay->addWidget(r.more);
-                lay->addWidget(r.run);
-                lay->addWidget(r.pause);
+                lay->addWidget(r.share);
+                lay->addWidget(r.act);
                 lay->addWidget(r.cancel);
-                connect(r.pause, &QPushButton::clicked, this, [this, id = j.id] {
-                    for (const fq::Job& now : m_queue.snapshot()) if (now.id == id) m_queue.pause(id, !now.paused);
+                connect(r.act, &QToolButton::clicked, this, [this, id = j.id] {         // as the job is now, not as it was when the row was made
+                    for (const fq::Job& now : queueShown()) {
+                        if (now.id != id) continue;
+                        if (now.state == fq::State::Held) m_queue.release(id);
+                        else if (now.state == fq::State::Running) m_queue.pause(id, !now.paused);
+                        else if (now.finished()) { showDetails(now); return; }
+                    }
                     pollQueue();
                 });
-                connect(r.more, &QPushButton::clicked, this, [this, id = j.id] {
-                    for (const fq::Job& now : m_queue.snapshot()) if (now.id == id) showDetails(now);
+                connect(r.cancel, &QToolButton::clicked, this, [this, id = j.id] {      // what is over is taken off the list instead
+                    for (const fq::Job& now : m_queue.snapshot()) if (now.id == id) { if (now.finished()) m_queue.forget(id); else m_queue.cancel(id); }
+                    pollQueue();
                 });
-                connect(r.run, &QPushButton::clicked, this, [this, id = j.id] { m_queue.release(id); pollQueue(); });
-                connect(r.cancel, &QPushButton::clicked, this, [this, id = j.id] { m_queue.cancel(id); pollQueue(); });
-                m_queueRows->layout()->addWidget(r.box);
+                static_cast<QVBoxLayout*>(m_queueRows->layout())->insertWidget(m_queueRows->layout()->count() - 1, r.box);
                 m_rows.insert(j.id, r);
             }
             QueueRow& r = m_rows[j.id];
-            r.title->setText(j.title());
-            QString detail;
+            r.title->setFull(j.title());
+            QString detail, mark = "clock";
+            QColor ink(m_theme.fgDim);
+            bool trouble = !j.errors.isEmpty() || !j.skipped.isEmpty();
             switch (j.state) {
-                case fq::State::Held: held++; detail = heldDetail(j); break;
+                case fq::State::Held: held++; detail = heldDetail(j); mark = "hold"; break;
                 case fq::State::Pending: detail = "Waiting its turn"; waiting++; break;
-                case fq::State::Conflict: detail = "Waiting for your answer: " + QFileInfo(j.conflict).fileName() + " is already there"; running++; break;
+                case fq::State::Conflict: detail = "Waiting for your answer: " + QFileInfo(j.conflict).fileName() + " is already there"; running++;
+                                          mark = "question"; ink = QColor(m_theme.accent); break;
                 case fq::State::Running:
                     running++;
+                    mark = j.paused ? "pause" : "working";
+                    if (!j.paused) ink = QColor(m_theme.accent);
                     detail = j.paused ? QString("Paused") : QFileInfo(j.current).fileName();
                     if (j.total > 0) detail += QString("  ·  %1 of %2").arg(formatSize(j.done), formatSize(j.total));
                     else if (j.items > 0) detail += QString("  ·  %1 of %2").arg(j.itemsDone).arg(j.items);
                     if (!j.paused) detail += paceText(j);
+                    if (detail.startsWith("  ·  ")) detail = detail.mid(5);      // no file in hand yet
+                    if (detail.isEmpty()) detail = "Starting…";
                     break;
-                default: detail = j.message; break;
+                case fq::State::Done: detail = j.message; mark = trouble ? "alert" : "check"; if (trouble) ink = QColor(m_theme.critical); break;
+                case fq::State::Failed: detail = j.message; mark = "alert"; ink = QColor(m_theme.critical); break;
+                case fq::State::Cancelled: detail = j.message; mark = "stopped"; break;
             }
-            r.detail->setText(detail);
-            if (j.finished()) { r.bar->setRange(0, 1); r.bar->setValue(j.state == fq::State::Done ? 1 : 0); }
-            else if (j.state == fq::State::Pending || j.state == fq::State::Held) { r.bar->setRange(0, 1); r.bar->setValue(0); }
-            else if (j.total > 0) { r.bar->setRange(0, 1000); r.bar->setValue(int(std::min<qint64>(1000, j.done * 1000 / j.total))); }
-            else if (j.items > 1) { r.bar->setRange(0, j.items); r.bar->setValue(std::min(j.itemsDone, j.items)); }
-            else r.bar->setRange(0, 0);
-            r.cancel->setVisible(!j.finished());
-            r.cancel->setText(j.state == fq::State::Held ? "Remove" : "Cancel");
-            r.pause->setVisible(j.state == fq::State::Running);
-            r.pause->setText(j.paused ? "Resume" : "Pause");
-            r.more->setVisible(j.finished() && (!j.errors.isEmpty() || !j.skipped.isEmpty()));
-            r.run->setVisible(j.state == fq::State::Held);
-            r.bar->setVisible(j.state != fq::State::Held);
+            if (detail.isEmpty() && j.finished()) detail = j.state == fq::State::Done ? "Done" : j.state == fq::State::Failed ? "Failed" : "Cancelled";
+            r.detail->setFull(detail.replace('\n', ' '));
+            if (r.markKey != mark + ink.name()) { r.markKey = mark + ink.name(); r.mark->setPixmap(glyph(mark, ink, px(18)).pixmap(px(18), px(18))); }
+            bool measured = j.state == fq::State::Running || j.state == fq::State::Conflict;
+            if (j.state == fq::State::Pending) { r.bar->setRange(0, 1); r.bar->setValue(0); }
+            else if (j.total > 0) { r.bar->setRange(0, 1000); r.bar->setValue(int(std::clamp<qint64>(j.done * 1000 / j.total, 0, 1000))); }
+            else if (j.items > 1) { r.bar->setRange(0, j.items); r.bar->setValue(std::clamp(j.itemsDone, 0, j.items)); }
+            else r.bar->setRange(0, measured && !j.paused ? 0 : 1);
+            r.bar->setVisible(measured || j.state == fq::State::Pending);
+            int share = !measured ? -1 : j.total > 0 ? int(std::clamp<qint64>(j.done * 100 / j.total, 0, 100))
+                                                    : j.items > 1 ? std::clamp(j.itemsDone * 100 / j.items, 0, 100) : -1;
+            r.share->setText(share < 0 ? QString() : QString("%1 %").arg(share));
+            r.share->setVisible(share >= 0);
+            r.cancel->setToolTip(j.finished() ? "Take this off the list" : j.state == fq::State::Held ? "Remove: it will not be done" : "Cancel");
+            QString key = j.state == fq::State::Held ? "play" : j.state == fq::State::Running ? (j.paused ? "play" : "pause") : j.finished() && trouble ? "list" : "";
+            QString says = j.state == fq::State::Held ? "Run this now" : j.state == fq::State::Running ? (j.paused ? "Go on" : "Pause") : "What went wrong, and what was left out";
+            r.act->setVisible(!key.isEmpty());
+            if (!key.isEmpty() && r.actKey != key + says) {
+                r.actKey = key + says;
+                r.act->setIcon(glyph(key, QColor(m_theme.fg), px(16)));
+                r.act->setToolTip(says);
+                r.act->setAccessibleName(says);
+            }
+            if (j.finished()) {                                     // what went well leaves by itself; what did not stays to be read
+                if (!m_clock.isValid()) m_clock.start();
+                if (!m_endedAt.contains(j.id)) m_endedAt.insert(j.id, m_clock.elapsed());
+                if (m_tidyAfter >= 0 && (!m_unattended || m_tidyTold) && m_demoJobs.isEmpty() && j.state == fq::State::Done && !trouble
+                    && m_clock.elapsed() - m_endedAt[j.id] >= m_tidyAfter && !r.box->underMouse()) { m_queue.forget(j.id); tidied = true; }
+                finished++;
+            }
         }
         for (auto it = m_rows.begin(); it != m_rows.end();) {
             if (alive.contains(it.key())) { ++it; continue; }
+            it.value().box->hide();
             it.value().box->deleteLater();
+            m_endedAt.remove(it.key());
+            m_pace.remove(it.key());
             it = m_rows.erase(it);
         }
+        if (tidied) { pollQueue(); return; }                        // the list without what just left it
+        m_clearBtn->setVisible(finished > 0);
+        // as tall as its rows up to four of them; more than that scroll
+        int tall = 0, shown = 0, cap = 0;
+        for (const QueueRow& r : std::as_const(m_rows)) {
+            int h = r.box->sizeHint().height();
+            tall += h + (shown ? px(4) : 0);
+            if (shown < 4) cap = tall;
+            shown++;
+        }
+        m_queueScroll->setFixedHeight(std::min(tall, cap + (shown > 4 ? px(14) : 0)));   // a sliver of the fifth says there is more
+        m_queueScroll->setVisible(shown > 0);
         QString head = running + waiting ? QString("Queue  ·  %1 working, %2 waiting").arg(running).arg(waiting) : QString("Queue  ·  nothing left to do");
         if (held) head = QString("Queue  ·  %1 waiting for you").arg(held) + (running + waiting ? QString(", %1 working").arg(running + waiting) : QString());
         else if (m_hold && jobs.isEmpty()) head = "Review mode  ·  what you ask for will wait here until you run it";
@@ -4336,6 +4526,8 @@ int main(int argc, char** argv) {
     double paceRate = 0;
     qint64 paceLeft = 0;
     QStringList outside, outsideAfter;
+    int queueDemo = 0, tidy = -2;
+    QList<int> headerClicks;
     auto changeOutside = [](const QStringList& changes) {          // as another program would: "+PATH" makes a file, "-PATH" removes one
         for (const QString& change : changes) {
             if (change.startsWith('+')) { QFile f(change.mid(1)); if (f.open(QIODevice::WriteOnly)) f.write("made outside"); }
@@ -4373,6 +4565,9 @@ int main(int argc, char** argv) {
         else if (args[i] == "--pace" && i + 2 < args.size()) { paceRate = args[++i].toDouble(); paceLeft = args[++i].toLongLong(); pacing = true; }
         else if (args[i] == "--dialogs") { dialogs = true; if (i + 1 < args.size() && !args[i + 1].startsWith("--")) dialogPictures = args[++i]; }
         else if (args[i] == "--close") closing = true;
+        else if (args[i] == "--click-header") { while (i + 1 < args.size() && !args[i + 1].startsWith("--")) headerClicks.append(args[++i].toInt()); }
+        else if (args[i] == "--queue-demo") { queueDemo = 11; if (i + 1 < args.size() && !args[i + 1].startsWith("--")) queueDemo = args[++i].toInt(); }
+        else if (args[i] == "--tidy" && i + 1 < args.size()) tidy = args[++i].toInt();
         else if (args[i] == "--split") { split = true; if (i + 1 < args.size() && !args[i + 1].startsWith("--")) splitOther = args[++i]; }
         else if (args[i] == "--right") right = true;
         else if (args[i] == "--search" && i + 1 < args.size()) search = args[++i];
@@ -4444,6 +4639,9 @@ int main(int argc, char** argv) {
     if (!outside.isEmpty()) { win.waitForTest(50); changeOutside(outside); win.waitForTest(900); }
     if (!chmodPath.isEmpty()) return win.chmodForTest(chmodPath, chmodLetters) ? 0 : 1;
     if (!search.isEmpty()) win.searchForTest(search);
+    for (int column : headerClicks) win.clickHeaderForTest(column);
+    if (tidy > -2) win.tidyAfterForTest(tidy);
+    if (queueDemo > 0) win.queueDemoForTest(queueDemo);
     if (!mount.isEmpty()) win.mountForTest(mount);
     if (!unmount.isEmpty()) win.unmountForTest(unmount, eject);
     if (placing) win.placeBeforeForTest(placePath, placeBefore);
