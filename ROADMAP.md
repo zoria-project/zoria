@@ -130,6 +130,7 @@ These exist in the code but have not been confirmed on a real session.
    hibernate have only been run as far as a test allows. Hibernate cannot be tried on this machine at all.
    The greeter (16) went through real greetd and PAM in a VM on 2026-12-03 (`tests/vm/`): boot into it, a wrong password
    refused, the right one starting labwc with the shell.
+    The user, 2026-12-10: works on the real machine.
 2. **Real-session checks.** Alt+Tab on a real keyboard on Wayfire and the Zed theme. The keyring and portals went
    through private labwc and Wayfire sessions on 2026-12-05 (`tests/portals_session.py`: the real xdg-desktop-portal,
    gtk and wlr, gnome-keyring started as SDDM's PAM does, a PipeWire of the test's own): the session reuses PAM's
@@ -146,6 +147,7 @@ These exist in the code but have not been confirmed on a real session.
    the shell again a second later and it locks once more with a fresh field.
    Firefox is no longer themed (PRESETS D33): a session start takes out what the former option left once (`revish-helper
    apply firefox-remove`); its stylesheets are in `.work/removed-firefox`.
+    The user, 2026-12-10: works in the real session.
 3. **More than one screen.** `tests/multimonitor.py` (private headless Hyprland) puts a second output at a fractional
    scale next to the first, checks the bar and wallpaper are on both and that the bar has the new screen's full logical
    width, and unplugs and plugs the output twice. `tests/wmultimonitor.py` does the same on Wayfire with two outputs
@@ -153,6 +155,7 @@ These exist in the code but have not been confirmed on a real session.
    labwc with two outputs (the second at 1.5): `tests/lmultimonitor.py` photographs each output on its own (it has no IPC
    to list the shell's surfaces per output); the panel is on both, full width (2026-12-03). Unchecked: real hardware (a
    real panel's scaling, a real cable).
+    The user, 2026-12-10: works on real hardware.
 4. **Screenshot references.** Done 2026-11-12: references for Hyprland, Wayfire and labwc (`tests/reference`,
    `tests/reference/wayfire`, `tests/reference/labwc`; `python3 tests/run.py --shots`). The test shell sees a fixed set of
    18 applications (`tests/fixtures/xdg`), so the launcher no longer moves with what is installed. BLACKOUT's dashboard
@@ -178,6 +181,7 @@ These exist in the code but have not been confirmed on a real session.
    (`tests/test_lock_script.py`). Also: the ReviSH sessions take the machine's keyboard layout (`localectl`) when the
    INPUT page sets none, instead of Hyprland's and Wayfire's built-in US (never in the part added to the user's own
    files); a settings file without `config.presetName` has the applied preset recognised from its values.
+    The user, 2026-12-10: seems to work after an update ("chyba działa").
 
 ## Next: the user's list (2026-12-05)
 
@@ -427,6 +431,7 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     `tools/assets/scenes.hpp`, 42 pictures (`<preset>-<scene>.png` and `-quiet.png`, assets/wallpapers/README.md),
     pixel for pixel the sketches; `greeter` in assets/locks.json for the login screen, `config.presetWallpaper` the
     quiet one. Still to see: the real login screen once the user has run the root steps.
+    The user, 2026-12-10: works.
 21. **LOCKET: files locked from a right click** (the user's wish, 2026-12-05; PRESETS D43 has passwords and read-only
     keys so far). Encrypt and decrypt files as Kleopatra does, from the shell: a right click on a file (desktop icons,
     launcher results, the Nemo action, as NOX's "send to") offers **Lock with LOCKET**, which writes `NAME.gpg` beside
@@ -600,6 +605,7 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     the player changes the track (it takes back "can go next" for that moment), and a second click then is not lost
     (`Media.changing`). One change per completed click and no change when the pointer leaves before release were
     already so in `components/Btn.qml`. To check by hand: repeated clicks, dragging off.
+    The user, 2026-12-10: checked with the pointer, fine.
 46. **Keep the song clock in sync on replay.** Resync elapsed time and the seek bar with the player's reported
     position even when the artist, title and track ID stay the same. Check restarting halfway through a song,
     repeat-one at the end and seeking backwards in both CONTROL and TAPEDECK.
@@ -615,7 +621,7 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     custom mount paths, daemon restarts, ~~namespace views~~ and CLI errors. Report skipped live tests explicitly.
     ~~Named namespaces (`nox`, `minimal`, `airgap`).~~ Struck by the user, 2026-12-09: not to be extended or
     tested further; the code that exists stays as it is.
-
+    The user, 2026-12-10: zaiacfs is to be worked on further anyway.
 50. **Open Trash in the file manager from the SLAB WORKSPACE dock.** The Trash button currently passes
     `trash:///` to `xdg-open`, which can launch a web browser. Open the configured file manager's Trash view
     directly. Verify with Nemo and Dolphin that a click shows deleted files even when a web browser is the
@@ -642,11 +648,12 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     `LOCKET *`, `NOX ?`), fuzzy ranked results / categorized grid in the centre, and a live right-hand Inspector & Action
     pane (app desktop actions, running windows of that app with focus/close, file metadata + Quick Look / NOX / LOCKET /
     RAVEN actions, live calculator conversions, and quick system vitals).
-
+    The user, 2026-12-10: probably there already, and they look clean; nothing more asked.
 55. **Polish and deepen the LOOKING GLASS surrealist preset family.** Elevate `LOOKING GLASS`, `TEA PARTY` and `RED COURT`
     with their dedicated `looking-glass` launcher by default, double-rimmed gilded mirror borders and playing-card suit
     workspace markers (`♠ ♥ ♦ ♣`), refined pocket-watch bar ornament with hands and dial ticks, richer surrealist details
     in the pixel-art garden scenes, and contrast-verified typography across bars, cards, notifications and window frames.
+    The user, 2026-12-10: the family is polished; closed.
 
 ## Independent applications and desktop companion
 
@@ -657,7 +664,7 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     Test opening each application from the desktop menu with the shell stopped, restarting the shell while the
     app has unsaved work, and closing or crashing an app while the desktop stays usable. Share theme and file
     actions through optional integration points. Keep existing projects and journal entries readable.
-
+    The user, 2026-12-10: not necessarily now (56 and 57).
 57. **Give the applications complete window frames.** Start with GLOAM and DRAGNET, then check GRINDER and
     STRATA as they become independent. Use the preset's frame in the ZAIAC session and a normal decorated window
     elsewhere. Test title, drag, edge and corner resize, minimise, maximise, restore, close and fullscreen return.
@@ -674,7 +681,7 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     date, completion and a view of upcoming work. Give habits a recurrence and a dated check-in history. A past
     day's view should show what was recorded on that date. Verify edits, restart, backup and restore with real
     entries, open tasks and several weeks of check-ins.
-
+    The user, 2026-12-10: only tasks and habits with reminders; a small piece of work, not the full journal described above.
 60. **Develop GLOAM into a media manager for local libraries and external sites.** Make browsing large folders,
     searching metadata, arranging collections and resuming playback dependable. Let the user paste a supported
     site's URL, preview the media, save its source in a collection and reopen it later. Identify supported sites
@@ -698,6 +705,10 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     the applications, the workspaces as named keys, the menus, the tray, LOCK and EXIT). Seen in a private Wayfire
     session. To do: two sub-presets, a pixel scene for the login screen (the fork's scenes), a cursor, a Ly look,
     the window frame checked with revish-deco, screenshot references once the user has looked.
+    The user, 2026-12-10: no Ly look, SDDM instead (it has one: `assets/locks.json` "halcyon", the lab scene and a
+    paper requester); the pixel scene is in (halcyon-lab); the frame was checked with revish-deco; "looks fine as it
+    is". The tray is small bevelled keys in two rows (the user: it looked too modern). Left: two sub-presets (names
+    to be offered), a cursor, references.
     The style code the PROGMAN family left behind was taken out on 2026-12-10 (D48): the text-mode cell grid with
     its operator and function-key rows and the dot-leader CONTROL, the program-groups, drawer and cell-menu
     launchers, the icon row, tile and function-key docks, the bar's text menus, the requester notification, pixel
