@@ -622,6 +622,7 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     ~~Named namespaces (`nox`, `minimal`, `airgap`).~~ Struck by the user, 2026-12-09: not to be extended or
     tested further; the code that exists stays as it is.
     The user, 2026-12-10: zaiacfs is to be worked on further anyway.
+
 50. **Open Trash in the file manager from the SLAB WORKSPACE dock.** The Trash button currently passes
     `trash:///` to `xdg-open`, which can launch a web browser. Open the configured file manager's Trash view
     directly. Verify with Nemo and Dolphin that a click shows deleted files even when a web browser is the
@@ -649,6 +650,7 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     pane (app desktop actions, running windows of that app with focus/close, file metadata + Quick Look / NOX / LOCKET /
     RAVEN actions, live calculator conversions, and quick system vitals).
     The user, 2026-12-10: probably there already, and they look clean; nothing more asked.
+
 55. **Polish and deepen the LOOKING GLASS surrealist preset family.** Elevate `LOOKING GLASS`, `TEA PARTY` and `RED COURT`
     with their dedicated `looking-glass` launcher by default, double-rimmed gilded mirror borders and playing-card suit
     workspace markers (`♠ ♥ ♦ ♣`), refined pocket-watch bar ornament with hands and dial ticks, richer surrealist details
@@ -665,6 +667,7 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     app has unsaved work, and closing or crashing an app while the desktop stays usable. Share theme and file
     actions through optional integration points. Keep existing projects and journal entries readable.
     The user, 2026-12-10: not necessarily now (56 and 57).
+
 57. **Give the applications complete window frames.** Start with GLOAM and DRAGNET, then check GRINDER and
     STRATA as they become independent. Use the preset's frame in the ZAIAC session and a normal decorated window
     elsewhere. Test title, drag, edge and corner resize, minimise, maximise, restore, close and fullscreen return.
@@ -682,6 +685,7 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     day's view should show what was recorded on that date. Verify edits, restart, backup and restore with real
     entries, open tasks and several weeks of check-ins.
     The user, 2026-12-10: only tasks and habits with reminders; a small piece of work, not the full journal described above.
+
 60. **Develop GLOAM into a media manager for local libraries and external sites.** Make browsing large folders,
     searching metadata, arranging collections and resuming playback dependable. Let the user paste a supported
     site's URL, preview the media, save its source in a collection and reopen it later. Identify supported sites
