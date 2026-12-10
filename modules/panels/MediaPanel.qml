@@ -18,11 +18,11 @@ FloatingPanel {
     minHeight: 380
 
     readonly property var p: Media.active
-    property bool colorArt: true
+    readonly property bool colorArt: Media.colorArt
     subtitle: p ? (p.identity || "player") + (Media.players.length > 1 ? "  ·  " + Media.players.length + " players" : "") : "no player"
 
     headerExtra: [
-        Btn { label: root.colorArt ? "COLOR" : "MONO"; flat: true; fontSize: 10; onClicked: root.colorArt = !root.colorArt },
+        Btn { label: root.colorArt ? "COLOR" : "MONO"; flat: true; fontSize: 10; onClicked: Media.colorArt = !Media.colorArt },
         Btn { label: "RAISE ↗"; flat: true; fontSize: 10; enabled: !!root.p && root.p.canRaise; onClicked: root.p.raise() }
     ]
 
@@ -72,6 +72,7 @@ FloatingPanel {
                     border.color: Theme.lineDim
 
                     AppIcon {
+                        id: coverPicture
                         artwork: true
                         anchors.fill: parent
                         anchors.margins: 1
@@ -80,7 +81,7 @@ FloatingPanel {
                     }
                     Text {
                         anchors.centerIn: parent
-                        visible: !root.p || !root.p.trackArtUrl
+                        visible: coverPicture.source === ""         // a cover the shell found itself (beside the file) counts too
                         text: Theme.gMusic
                         color: Theme.fgFaint
                         font.family: Theme.font

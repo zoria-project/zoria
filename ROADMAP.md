@@ -623,6 +623,12 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     tested further; the code that exists stays as it is.
     The user, 2026-12-10: zaiacfs is to be worked on further anyway.
 
+    Looked at 2026-12-10 in a private session (`tests/media_cover.py`): the switch does what it says. A strongly
+    coloured cover loses its colour the moment MONO is set, the next track's cover comes up without colour too,
+    and COLOR brings it back. The switch now lives in `Media.colorArt` (it was the panel's own), and TAPEDECK's
+    process answers `app cover color|mono` for the test (TAPEDECK is a hosted panel, a process of its own). Found
+    and fixed on the way: the "no cover" note was drawn over a cover the shell had found itself beside the file.
+    Not seen: the button under a real pointer (the test sets the switch, it does not click).
 50. **Open Trash in the file manager from the SLAB WORKSPACE dock.** The Trash button currently passes
     `trash:///` to `xdg-open`, which can launch a web browser. Open the configured file manager's Trash view
     directly. Verify with Nemo and Dolphin that a click shows deleted files even when a web browser is the

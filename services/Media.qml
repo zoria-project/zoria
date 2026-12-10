@@ -59,6 +59,8 @@ Singleton {
     // A player takes back "can go next" for a moment while it changes the track. The buttons must not dim under the
     // pointer then, nor a second click be lost: for that moment the last answer stands.
     property bool changing: false
+    // TAPEDECK's COLOR / MONO switch: the cover in its own colours, or with the colour taken out
+    property bool colorArt: true
     property Timer changed: Timer { interval: 900; onTriggered: root.changing = false }
     function canNext(p) { const t = p || active; return !!t && (t.canGoNext || changing) }
     function canPrevious(p) { const t = p || active; return !!t && (t.canGoPrevious || changing) }

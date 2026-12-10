@@ -21,6 +21,8 @@ ShellRoot {
         function hide(): void { Panels.hostHidden = true }
         function reveal(): void { Panels.setOpen(Panels.hostKey, true); Panels.activated(Panels.hostKey) }      // not "show": qs ipc has a command of that name
         function key(): string { return Panels.hostKey }
+        // TAPEDECK's cover: "color" or "mono" (what its COLOR / MONO button switches); anything else only asks
+        function cover(how: string): string { if (how === "mono" || how === "color") Media.colorArt = how === "color"; return Media.colorArt ? "color" : "mono" }
     }
     Component.onCompleted: if (Panels.hostKey === "") Qt.quit()
     // It belongs to one shell: when that shell is gone (a crash, a logout) so is this, or the next shell would start a second.

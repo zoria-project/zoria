@@ -39,6 +39,7 @@ SESSION = [
     ("tasks-panel", ["tests/check_tasks.qml.py"], ["qs"], 60),
     ("tasks-hyprland", ["tests/tasks_switch.py", "hyprland"], ["Hyprland", "alacritty", "wtype"], 300),
     ("tasks-wayfire", ["tests/tasks_switch.py", "wayfire"], ["wayfire", "alacritty", "wtype"], 300),
+    ("media-cover", ["tests/media_cover.py"], ["labwc", "grim", "ffmpeg"], 300),
     ("hypr-overview", ["tests/hypr_overview.py"], ["Hyprland", "alacritty"], 300),
     ("nav-keys-wayfire", ["tests/nav_keys.py", "wayfire"], ["wayfire", "foot"], 300),
     ("nav-keys-hyprland", ["tests/nav_keys.py", "hyprland"], ["Hyprland", "alacritty"], 300),
