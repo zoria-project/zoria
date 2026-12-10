@@ -348,7 +348,7 @@ class RetroDocks(unittest.TestCase):
             self.assertIn(tile, dock)
 
     def test_nextstep_launcher_is_a_column_browser(self):
-        self.assertEqual((bundle("SLAB WORKSPACE")["config.launcherStyle"], bundle("SLAB WORKSPACE")["config.columnBrowser"]), ("nextstep", "true"))
+        self.assertEqual(bundle("SLAB WORKSPACE")["config.launcherStyle"], "columns")
         text = (ROOT / "modules/launcher/ColumnBrowser.qml").read_text()
         for label in ("Applications", "Windows", "Files", "Commands", "Clipboard", "Panels"):    # the first column of the doc
             self.assertIn(f'label: "{label}"', text)

@@ -1,4 +1,4 @@
-// CommandCenter.qml — multi-pane power-user launcher ("command-center" three-zone workbench & "atelier" visual bento deck,
+// CommandCenter.qml — multi-pane power-user launcher (the "deck" style: a three-zone workbench, or with Config.launcherDeckTiles a deck of tiles,
 // ROADMAP 54): left mode & category rail, centre ranked list or visual bento gallery, and right live Inspector & Action pane
 // (running app windows with focus/close, file Quick Look / NOX / LOCKET / RAVEN actions, hex/bin calculator conversions, vitals).
 import QtQuick
@@ -11,7 +11,7 @@ import qs.components
 Item {
     id: root
     required property var launcher
-    property bool atelier: false                    // false: "command-center" workbench, true: "atelier" bento gallery deck
+    property bool atelier: false                    // false: the workbench, true: the results as tiles (Config.launcherDeckTiles)
 
     property string mode: "all"                     // "all" | "favs" | "windows" | "panels" | "cat:<LABEL>"
     property int selectedIdx: 0

@@ -46,7 +46,7 @@
     "config.desktopLayout": "panel",
     "config.barPosition": "bottom",
     "config.barMargin": 0,
-    "config.launcherStyle": "win7",
+    "config.launcherStyle": "two-pane",
     "config.launcherCorner": "left",
     "config.barLabelStyle": "nerd",
     "config.meterStyle": "smooth",

@@ -49,7 +49,7 @@
     "config.barPosition": "bottom",
     "config.barHeight": 48,
     "config.barMargin": 6,
-    "config.launcherStyle": "plasma",
+    "config.launcherStyle": "menu",
     "config.launcherCorner": "left",
     "config.barLabelStyle": "icons",
     "config.meterStyle": "smooth",

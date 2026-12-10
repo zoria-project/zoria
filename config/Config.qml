@@ -81,14 +81,18 @@ Singleton {
     readonly property int launcherWideWidth: Math.round(baseLauncherWideWidth * uiScaleFactor)
     readonly property int launcherWideHeight: Math.round(baseLauncherWideHeight * uiScaleFactor)
     property int launcherResults: 200         // how many rows RUN keeps after ranking
-    // "palette" = central RUN window, "compact" = edge-attached list,
-    // "plasma" = Kickoff-style popup, "plasma-fullscreen" = Application Dashboard,
-    // "win7" = Start menu with hover categories and a neighbouring app pane.
+    // "palette" = the RUN window: a field and one list (in the middle, or at the panel's corner: launcherAnchored),
+    // "menu" = a popup with categories and favourites, "grid" = the same over the whole screen,
+    // "two-pane" = the glass menu: programs on the left, places on the right,
+    // "columns" = a column browser with a path line and a shelf, "looking-glass" = one cascading column,
+    // "deck" = categories, results and an inspector side by side (launcherDeckTiles: the results as tiles).
+    // (Renamed 2026-12-10, ROADMAP 73: the old names were other products' names; Settings.renamedValues maps them.)
     // Layouts without a separate dock always attach the launcher to a panel corner.
     property string launcherStyle: "palette"
     property string launcherCorner: "left"
     property int bevelDepth: 2                // thickness of raised and sunken bevel edges, px
-    property bool columnBrowser: false        // the NEXTSTEP launcher as a column browser with a path line and a shelf
+    property bool launcherAnchored: false     // the palette at the panel's corner even when the dock is separate (the old "compact")
+    property bool launcherDeckTiles: false    // the deck's results as tiles (the old "atelier")
     property bool launcherAppsTab: false      // Search / Apps tabs in the palette launcher: an Apps view with a grid of every application
     property int launcherGridColumns: 0       // app grid columns, 0 = fit to width
     property int launcherIconSize: 0          // app grid icon px, 0 = by launcher style

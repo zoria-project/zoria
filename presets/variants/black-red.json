@@ -59,7 +59,7 @@
     "config.panelTaskGroup": false,
     "config.launcherLabel": "Applications",
     "config.workspaceColumns": 4,
-    "config.launcherStyle": "plasma",
+    "config.launcherStyle": "menu",
     "config.launcherCorner": "left",
     "config.barLabelStyle": "text",
     "config.meterStyle": "blocks",

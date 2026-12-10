@@ -48,7 +48,7 @@
     "config.barPosition": "top",
     "config.barHeight": 34,
     "config.barMargin": 0,
-    "config.launcherStyle": "plasma-fullscreen",
+    "config.launcherStyle": "grid",
     "config.launcherCorner": "left",
     "config.launcherIconSize": 96,
     "config.launcherGridColumns": 0,

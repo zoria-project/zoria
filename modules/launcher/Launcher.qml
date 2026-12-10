@@ -49,7 +49,7 @@ PanelWindow {
     property bool allPrograms: false
     // The Apps tab of the search-and-apps launcher (PORCELAIN): a grid of every application instead of the ranked list.
     property bool appsView: false
-    readonly property bool nbHome: Config.columnBrowser && nextMode && plasmaHome       // ColumnBrowser.qml
+    readonly property bool nbHome: nextMode && plasmaHome       // ColumnBrowser.qml
     readonly property bool appsTabOn: Config.launcherAppsTab && Config.launcherStyle === "palette" && !showJob && query.trim() === ""
     property string selectedCategory: ""
     property int classicCurrent: 0
@@ -79,13 +79,13 @@ PanelWindow {
     readonly property bool separateDock: Config.desktopLayout === "panel+dock" || Config.desktopLayout === "separate"
     readonly property bool integratedPanel: Config.desktopLayout === "panel" || Config.desktopLayout === "bottom-panel"
     readonly property bool lgMode: Config.launcherStyle === "looking-glass" && !showJob
-    readonly property bool ccMode: (Config.launcherStyle === "command-center" || Config.launcherStyle === "atelier") && !showJob
+    readonly property bool ccMode: Config.launcherStyle === "deck" && !showJob
     readonly property bool richMode: lgMode || ccMode
-    readonly property bool plasmaMode: Config.launcherStyle === "plasma"
-    readonly property bool fullscreenMode: Config.launcherStyle === "plasma-fullscreen"
-    readonly property bool cornerMode: !fullscreenMode && !richMode && (!separateDock || Config.launcherStyle !== "palette") && Config.launcherCorner !== "center"
-    readonly property bool classicMode: Config.launcherStyle === "win7"
-    readonly property bool nextMode: Config.launcherStyle === "nextstep"
+    readonly property bool plasmaMode: Config.launcherStyle === "menu"
+    readonly property bool fullscreenMode: Config.launcherStyle === "grid"
+    readonly property bool cornerMode: !fullscreenMode && !richMode && (!separateDock || Config.launcherStyle !== "palette" || Config.launcherAnchored) && Config.launcherCorner !== "center"
+    readonly property bool classicMode: Config.launcherStyle === "two-pane"
+    readonly property bool nextMode: Config.launcherStyle === "columns"
     property alias inputField: input
     readonly property bool cornerAtBottom: Config.barPosition === "bottom"
     readonly property int panelRoom: (Config.barHeight
@@ -661,7 +661,7 @@ PanelWindow {
                         : root.classicMode ? (root.allPrograms ? (root.selectedCategory || "All Programs") : "Start")
                         : root.fullscreenMode ? "APPLICATION DASHBOARD // " + root.plasmaCategory
                         : root.lgMode ? "THROUGH THE LOOKING-GLASS // " + (root.query.trim() === "" ? root.apps.length + " curios" : root.results.length + " reflections")
-                        : root.ccMode ? (Config.launcherStyle === "atelier" ? "ATELIER DECK // " : "COMMAND CENTER // ") + (root.query.trim() === "" ? root.apps.length + " apps" : root.results.length + " matches")
+                        : root.ccMode ? "DECK // " + (root.query.trim() === "" ? root.apps.length + " apps" : root.results.length + " matches")
                         : root.plasmaMode ? (Theme.tonal ? Theme.say(root.plasmaCategory) : "APPLICATIONS // " + root.plasmaCategory)
                         : root.query.trim() === "" ? "RUN" : "RUN // " + root.results.length + (root.results.length === 1 ? " result" : " results")
                     font.family: Theme.fontDisplay
@@ -799,7 +799,7 @@ PanelWindow {
                 Layout.fillHeight: true
                 active: root.ccMode
                 visible: root.ccMode
-                sourceComponent: CommandCenter { launcher: root; atelier: Config.launcherStyle === "atelier" }
+                sourceComponent: CommandCenter { launcher: root; atelier: Config.launcherDeckTiles }
             }
             RowLayout {
                 Layout.fillWidth: true
@@ -1226,7 +1226,7 @@ PanelWindow {
                 }
             }
 
-            // NEXTSTEP column browser (Config.columnBrowser); the older two-list block below stays for the knob's off state
+            // the column browser (the "columns" style)
             Loader {
                 id: nbLoader
                 Layout.fillWidth: true
@@ -1234,58 +1234,6 @@ PanelWindow {
                 active: root.nbHome
                 visible: root.nbHome
                 sourceComponent: ColumnBrowser { launcher: root }
-            }
-            // NeXT-style browser: categories and applications in adjacent lists.
-            ColumnLayout {
-                visible: root.nextMode && root.plasmaHome && !Config.columnBrowser
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                RowLayout {
-                    Layout.fillWidth: true
-                    Btn { label: "Workspace"; onClicked: { Ui.launcher = false; Icons.openFolder(Quickshell.env("HOME")) } }
-                    Btn { label: "Preferences"; onClicked: { Ui.launcher = false; Panels.setOpen("cfg", true) } }
-                    Btn { label: "System"; onClicked: { Ui.launcher = false; Ui.toggleAdmin() } }
-                    Item { Layout.fillWidth: true }
-                    Btn { label: "Close ×"; onClicked: Ui.launcher = false }
-                }
-                RowLayout {
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    ListView {
-                        Layout.preferredWidth: 155
-                        Layout.minimumWidth: 155
-                        Layout.maximumWidth: 155
-                        Layout.fillHeight: true
-                        clip: true
-                        model: root.plasmaCategories
-                        delegate: Btn {
-                            required property var modelData
-                            width: ListView.view.width
-                            height: 32
-                            label: modelData.label + "  ›"
-                            active: root.plasmaCategory === modelData.label
-                            onClicked: { root.plasmaCategory = modelData.label; input.forceActiveFocus() }
-                        }
-                    }
-                    ListView {
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
-                        clip: true
-                        model: root.plasmaApps
-                        currentIndex: root.plasmaCurrent
-                        onCurrentIndexChanged: positionViewAtIndex(currentIndex, ListView.Contain)
-                        delegate: Btn {
-                            required property var modelData
-                            required property int index
-                            width: ListView.view.width
-                            height: 32
-                            label: modelData.name
-                            active: index === root.plasmaCurrent
-                            onClicked: root.acceptPlasma(index)
-                        }
-                    }
-                }
-                Txt { text: "Applications · ↑ ↓ select · Enter open"; color: Theme.fgDim }
             }
 
             // ---------------------------------------------------- Search / Apps tabs and the apps grid

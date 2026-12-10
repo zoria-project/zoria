@@ -309,7 +309,7 @@ class DefaultPreset(unittest.TestCase):
     def test_standard_is_complete_and_first(self):
         self.assertEqual(presets.names()[0], "STANDARD")
         b = presets.bundle("standard")
-        self.assertEqual((b["config.barPosition"], b["config.barStyle"], b["config.launcherStyle"]), ("bottom", "taskbar", "plasma"))
+        self.assertEqual((b["config.barPosition"], b["config.barStyle"], b["config.launcherStyle"]), ("bottom", "taskbar", "menu"))
         from tokens import tokens
         t = tokens("STANDARD")
         self.assertEqual((t["win.default"], t["titlebar"]["height"], t["buttons.layout"]), ("floating", 32, "icon:minimize,maximize,close"))

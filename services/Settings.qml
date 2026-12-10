@@ -199,8 +199,9 @@ Singleton {
         { group: "DOCK", target: "config", key: "launcherWideHeight", type: "int", min: 300, max: 1200, step: 10, label: "palette height" },
         { group: "DOCK", target: "config", key: "launcherResults", type: "int", min: 10, max: 500, step: 10, label: "RUN results kept" },
         { group: "DOCK", target: "config", key: "launcherStyle", type: "enum", label: "launcher style",
-          options: ["palette", "compact", "plasma", "plasma-fullscreen", "win7", "nextstep", "looking-glass", "command-center", "atelier"] },
-        { group: "DOCK", target: "config", key: "columnBrowser", type: "bool", label: "column-browser launcher", introducedBy: "SLAB WORKSPACE" },
+          options: ["palette", "menu", "grid", "two-pane", "columns", "looking-glass", "deck"] },
+        { group: "DOCK", target: "config", key: "launcherAnchored", type: "bool", label: "the palette at the panel's corner" },
+        { group: "DOCK", target: "config", key: "launcherDeckTiles", type: "bool", label: "the deck's results as tiles" },
         { group: "DOCK", target: "config", key: "launcherAppsTab", type: "bool", label: "Apps tab in the palette launcher", introducedBy: "PORCELAIN" },
         { group: "DOCK", target: "config", key: "launcherGridColumns", type: "int", min: 0, max: 16, label: "app grid columns (0 = fit)", introducedBy: "BLACKOUT" },
         { group: "DOCK", target: "config", key: "launcherIconSize", type: "int", min: 0, max: 128, step: 4, label: "app grid icon size (0 = auto)", introducedBy: "BLACKOUT" },
@@ -1106,9 +1107,26 @@ Singleton {
         "config.notificationStyle": ["workbench"],
         "config.terminalPalette": ["phosphor-green", "phosphor-amber", "phosphor-white"]
     })
+    // Values that were renamed or folded into another (ROADMAP 73, 2026-12-10: the launchers; their old names were other
+    // products' names). An old settings file, custom preset or kept state is read as if it had said the new thing;
+    // "also" are the keys the old value implied.
+    readonly property var renamedValues: ({
+        "config.launcherStyle": {
+            "plasma": { to: "menu" }, "plasma-fullscreen": { to: "grid" }, "win7": { to: "two-pane" }, "nextstep": { to: "columns" },
+            "compact": { to: "palette", also: { "config.launcherAnchored": true } },
+            "command-center": { to: "deck" }, "atelier": { to: "deck", also: { "config.launcherDeckTiles": true } }
+        }
+    })
+    readonly property var goneKeys: ["config.columnBrowser"]          // knobs that no longer exist (the column browser is a style)
     function withoutRetired(v) {
         const out = {}
-        for (const k in v) if (!(retiredValues[k] && retiredValues[k].indexOf(v[k]) >= 0)) out[k] = v[k]
+        for (const k in v) {
+            if (goneKeys.indexOf(k) >= 0) continue
+            if (retiredValues[k] && retiredValues[k].indexOf(v[k]) >= 0) continue
+            const r = renamedValues[k] && renamedValues[k][v[k]]
+            if (r) { out[k] = r.to; for (const a in (r.also || {})) if (v[a] === undefined) out[a] = r.also[a] }
+            else out[k] = v[k]
+        }
         return out
     }
     function captureDefaults() {

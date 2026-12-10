@@ -862,6 +862,12 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
 73. **A review of all the launchers: redundancy and looks.** The user, 2026-12-10: go through every launcher style,
     find which duplicate each other and how each looks; merge or drop what is redundant, and bring the rest to one
     standard of finish.
+    Done 2026-12-10, the four changes the review proposed (PRESETS D50): `compact` folded into `palette`
+    (`launcherAnchored`), `command-center` and `atelier` one style `deck` (`launcherDeckTiles`), the unused two-list
+    browser removed (the column browser is the style `columns`), and the styles named after other products renamed
+    (`menu`, `grid`, `two-pane`, `columns`); old settings are read as the new values. Each style photographed in a
+    private session under its new name. Still to do, the user's next wish: navigation simpler and cascading, as in
+    the one-column launcher, where it suits (not in every style); show the concept first.
 
 74. **SKY GLASS closer to its model.** The user, 2026-12-10: the glassy late-2000s desktop look it is modelled on,
     closer still, above all the bottom panel and the launcher (translucent glass with a sheen, the round start

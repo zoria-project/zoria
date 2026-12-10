@@ -51,7 +51,7 @@
     "config.barPosition": "bottom",
     "config.barHeight": 38,
     "config.barMargin": 0,
-    "config.launcherStyle": "plasma",
+    "config.launcherStyle": "menu",
     "config.launcherCorner": "left",
     "config.barLabelStyle": "text",
     "config.meterStyle": "blocks",
