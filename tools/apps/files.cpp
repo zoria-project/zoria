@@ -1340,6 +1340,9 @@ private:
             QCheckBox::indicator { width: %7px; height: %7px; border: 1px solid %12; border-radius: 3px; background: %13; }
             QCheckBox::indicator:checked { background: %16; border-color: %16; }
             #fmDetails { background-color: %13; border: none; border-radius: %9px; padding: %14px; }
+            #fmDetails::item { padding: 3px 2px; }
+            QListView::indicator { width: %7px; height: %7px; border: 1px solid %12; border-radius: 3px; background: %1; margin-right: 4px; }
+            QListView::indicator:checked { background: %16; border-color: %16; }
             #fmDialogText { font-weight: 600; background: transparent; }
             #fmDialogDetail { color: %12; background: transparent; }
             QDialog QLabel, QDialog QCheckBox { background: transparent; }
@@ -4005,7 +4008,10 @@ private:
         lay->addWidget(list, 1);
         auto* buttons = new QDialogButtonBox(&dlg);
         auto* usual = buttons->addButton("Back to the Default", QDialogButtonBox::ResetRole);
-        buttons->addButton(QDialogButtonBox::Close);
+        auto* shut = buttons->addButton(QDialogButtonBox::Close);
+        usual->setAutoDefault(false);
+        usual->setDefault(false);
+        shut->setDefault(true);                                     // Enter closes; it does not undo your choices
         for (QAbstractButton* b : buttons->buttons()) b->setMinimumHeight(px(32));
         lay->addWidget(buttons);
         connect(usual, &QPushButton::clicked, &dlg, [this, fill] { m_prefs.remove("menu"); savePrefs(); fill(); });
