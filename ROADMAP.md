@@ -677,6 +677,11 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     `trash:///` to `xdg-open`, which can launch a web browser. Open the configured file manager's Trash view
     directly. Verify with Nemo and Dolphin that a click shows deleted files even when a web browser is the
     default URL handler.
+    Done (it already was, in `scripts/open-folder.sh` through `Icons.openFolder`); 2026-12-10 checked by behaviour in
+    `tests/test_open_trash.py` (b0f0b5d): stand-in file managers and xdg-open on a PATH of their own; nemo, thunar and
+    nautilus get trash:///, dolphin trash:/, a missing one falls back to one that is installed, an unknown one gets
+    ~/.local/share/Trash/files, "system" asks gio; xdg-open is never called. Not done: a real Nemo or Dolphin window
+    with a browser as the default handler (it would open a window).
 
 51. **Give LOOKING GLASS its own application launcher (`looking-glass`).** Open it with the usual launcher shortcut and menu
     button. Carry the family's surrealist visual style (warped chessboard trim, pocket-watch dial, playing-card suit tabs
@@ -1094,8 +1099,9 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
 96. **Dialogs in the shell's programs are too small, in every one.** A common minimum size, and each dialog
     sized to what it holds.
 97. **Avatars at a much higher resolution** wherever they are drawn (launchers, lock screen, greeter, CONTROL).
-98. **NOX unloads the models when it is done.** After use, the models leave memory: the text model and the vision
-    model of INKLING alike, through the local model server, and the server itself stopped if NOX started it.
+98. **NOX unloads the models when it is done.** The user's words: "nox po końcu użycia wywala modele+widzenie modela
+    inkling czyli ollama + ollama server". After use the models leave memory, those served through Ollama included,
+    and a model server NOX started is stopped. ("inkling" is not a name known in the code; read here as Ollama.)
 
 67. **Improve the Panels section in every launcher.** Use the same panel names and actions across launcher
     styles. Make the list easy to find, search and navigate with the keyboard. Clicking an entry or pressing
