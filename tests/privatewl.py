@@ -165,6 +165,22 @@ def sweep(work):
                 os.kill(int(proc.name), signal.SIGKILL)
         except OSError:
             pass
+    # and what it mounted: the shell's desktop file system (zaiacfs, FUSE) under the session's runtime folder. Its
+    # process is gone by now, but the mount point stays in the kernel's table, dead, until it is taken out: fifteen of
+    # them were found on 2026-12-10, one a session.
+    import shutil
+    import subprocess
+    under = str(Path(work)) + "/"
+    try:
+        points = [line.split()[1].replace("\\040", " ") for line in Path("/proc/self/mounts").read_text().splitlines() if len(line.split()) > 2]
+    except OSError:
+        points = []
+    for point in points:
+        if not point.startswith(under):
+            continue
+        for tool in ("fusermount3", "fusermount"):
+            if shutil.which(tool) and subprocess.run([tool, "-uz", point], capture_output=True).returncode == 0:
+                break
 
 
 def own_shell(env, proc):
