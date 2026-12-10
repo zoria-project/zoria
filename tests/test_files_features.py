@@ -150,6 +150,31 @@ class TypedPath(Base):
         self.assertIn("/usr", self.complete("/us"))
 
 
+class TypedPathArrows(Base):
+    def typed(self, text, *keys):
+        return self.run_files("--type-path", text, *keys)
+
+    def test_arrows_walk_the_suggestions_and_right_takes_one(self):
+        for name in ("Documents", "Downloads", "Music"):
+            (self.tmp / name).mkdir()
+        (self.tmp / "Documents/work").mkdir()
+        (self.tmp / "Documents/letters").mkdir()
+        home = str(self.tmp)
+        # Right at the end of the text takes the first suggestion, with a slash, ready for the next folder
+        self.assertEqual(self.typed(home + "/Do", "right"), [home + "/Do", home + "/Documents/"])
+        self.assertEqual(self.typed(home + "/Do", "tab"), [home + "/Do", home + "/Documents/"])
+        # Down and Up walk them; Right takes the one walked to
+        self.assertEqual(self.typed(home + "/Do", "down", "down", "right"), [home + "/Do", home + "/Documents", home + "/Downloads", home + "/Downloads/"])
+        self.assertEqual(self.typed(home + "/Do", "up"), [home + "/Do", home + "/Downloads"])                     # Up from the text: the last one
+        self.assertEqual(self.typed(home + "/Do", "down", "down", "down"), [home + "/Do", home + "/Documents", home + "/Downloads", home + "/Do"])   # past the end: what was typed
+        # an arrow at a time down a path
+        self.assertEqual(self.typed(home + "/Do", "right", "right", "right")[-2:], [home + "/Documents/letters/", home + "/Documents/letters/"])
+        self.assertEqual(self.typed(home + "/Do", "right", "down", "down", "right")[-1], home + "/Documents/work/")
+        # nothing to suggest: the keys are the field's own
+        self.assertEqual(self.typed(home + "/zzz", "right", "down", "tab"), [home + "/zzz"] * 4)
+        self.assertEqual(self.typed("~/Mu", "right"), ["~/Mu", home + "/Music/"])
+
+
 class Lately(Base):
     def test_what_was_opened_here_is_listed_newest_first(self):
         for name in ("one.txt", "two.txt", "three.txt"):

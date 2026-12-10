@@ -469,6 +469,22 @@ public:
     void closeForTest() { close(); }
     // the rename question for this name, built as it is shown: the least size it insists on, and a picture of it
     QString paceForTest(double rate, qint64 left) const { return paceWords(rate, left); }
+    // text typed into the path field, then keys pressed on it: what the field holds after each
+    QJsonArray typeForTest(const QString& text, const QStringList& keys) {
+        typePath();
+        m_pathEdit->setText(text);
+        m_pathEdit->setCursorPosition(int(text.size()));
+        suggestFor(text);
+        QJsonArray out;
+        out.append(m_pathEdit->text());
+        for (const QString& k : keys) {
+            int key = k == "right" ? Qt::Key_Right : k == "down" ? Qt::Key_Down : k == "up" ? Qt::Key_Up : k == "tab" ? Qt::Key_Tab : k == "left" ? Qt::Key_Left : Qt::Key_End;
+            QKeyEvent press(QEvent::KeyPress, key, Qt::NoModifier);
+            QApplication::sendEvent(m_pathEdit, &press);
+            out.append(m_pathEdit->text());
+        }
+        return out;
+    }
     QJsonObject askShapeForTest(const QString& name, const QString& picture) {
         QDialog dlg(this);
         QLineEdit* edit = buildAsk(dlg, "Rename", "New name:", name, true);
@@ -593,6 +609,12 @@ protected:
 
     bool eventFilter(QObject* watched, QEvent* event) override {
         if (watched == m_crumbs && event->type() == QEvent::MouseButtonPress) { typePath(); return true; }
+        if (watched == m_pathEdit && event->type() == QEvent::KeyPress) {
+            auto* ke = static_cast<QKeyEvent*>(event);
+            bool atEnd = m_pathEdit->cursorPosition() == m_pathEdit->text().size() && !m_pathEdit->hasSelectedText();
+            if ((ke->key() == Qt::Key_Right && atEnd && ke->modifiers() == Qt::NoModifier) || ke->key() == Qt::Key_Tab) { if (takeSuggestion()) return true; }
+            if ((ke->key() == Qt::Key_Down || ke->key() == Qt::Key_Up) && ke->modifiers() == Qt::NoModifier && stepSuggestion(ke->key() == Qt::Key_Down ? 1 : -1)) return true;
+        }
         if (watched == m_pathEdit && event->type() == QEvent::FocusOut && static_cast<QFocusEvent*>(event)->reason() == Qt::PopupFocusReason)
             return QMainWindow::eventFilter(watched, event);        // the list of completions took the focus: still typing
         if (watched == m_pathEdit && (event->type() == QEvent::FocusOut ||
@@ -1033,7 +1055,7 @@ private:
         completer->setCompletionMode(QCompleter::UnfilteredPopupCompletion);
         completer->setCaseSensitivity(Qt::CaseInsensitive);
         m_pathEdit->setCompleter(completer);
-        connect(m_pathEdit, &QLineEdit::textEdited, this, [this](const QString& text) { m_pathModel->setStringList(pathCompletions(text)); });
+        connect(m_pathEdit, &QLineEdit::textEdited, this, [this](const QString& text) { suggestFor(text); });
 
         // the sidebar's own right click: a pinned folder can be let go
         m_places->setContextMenuPolicy(Qt::CustomContextMenu);
@@ -1984,6 +2006,37 @@ private:
         return out;
     }
 
+    // The suggestions under the path field, by the arrows. Down and Up walk them, the one walked to shown in the field.
+    // Right (at the end of the text) or Tab takes it: the one walked to, or the first when none was, with a slash
+    // after it, and the suggestions become that folder's own, so a path is built an arrow at a time.
+    QStringList m_suggested;            // what the field offered for the text that was typed
+    int m_suggestedAt = -1;             // which of them the arrows are on; -1: the typed text itself
+    QString m_typed;                    // the text as typed, before the arrows walked
+    void suggestFor(const QString& text) {
+        m_typed = text;
+        m_suggested = pathCompletions(text);
+        m_suggestedAt = -1;
+        m_pathModel->setStringList(m_suggested);
+    }
+    bool stepSuggestion(int by) {
+        if (m_suggested.isEmpty()) return false;
+        int n = int(m_suggested.size());
+        m_suggestedAt = m_suggestedAt < 0 ? (by > 0 ? 0 : n - 1) : m_suggestedAt + by;
+        if (m_suggestedAt < 0 || m_suggestedAt >= n) { m_suggestedAt = -1; m_pathEdit->setText(m_typed); return true; }   // past an end: the typed text again
+        m_pathEdit->setText(m_suggested[m_suggestedAt]);
+        if (auto* c = m_pathEdit->completer(); c && c->popup() && c->popup()->isVisible())
+            c->popup()->setCurrentIndex(c->completionModel()->index(m_suggestedAt, 0));
+        return true;
+    }
+    bool takeSuggestion() {
+        if (m_suggested.isEmpty()) return false;
+        QString taken = m_suggested.value(m_suggestedAt < 0 ? 0 : m_suggestedAt) + "/";
+        m_pathEdit->setText(taken);
+        suggestFor(taken);
+        if (auto* c = m_pathEdit->completer(); c && !m_unattended && !m_suggested.isEmpty()) c->complete();   // the next folder's suggestions, open
+        return true;
+    }
+
     // ------------------------------------------------------------------------------------------ lately
     struct Lately { QString path; QDateTime when; };
     // what was opened lately: here (kept in index.json) and by any program that tells the desktop (recently-used.xbel)
@@ -2473,7 +2526,8 @@ private:
 
     // ------------------------------------------------------------------------------------------ drives
     // Partitions with a filesystem that are not mounted (lsblk), asked at most every few seconds. Mounting, unmounting
-    // and powering off go through udisksctl, as you, with no password asked here: what needs one is refused and said.
+    // and powering off go through udisksctl, as you; what needs an administrator is asked for by the session's own
+    // password agent, never by INDEX, and a refusal is said.
     QList<QJsonObject> m_unmounted;
     QElapsedTimer m_unmountedAge;
     QList<QJsonObject> unmounted() {
@@ -2504,12 +2558,16 @@ private:
         connect(p, &QProcess::finished, this, [this, p, then](int code, QProcess::ExitStatus) {
             m_tools--;
             QString said = QString::fromUtf8(p->readAll()).trimmed().section('\n', -1);
+            // a drive the system mounts itself (a line in fstab) asks for an administrator's say-so
+            if (code != 0 && said.contains("NotAuthorized")) said = "an administrator's password is needed and none was given (the system mounts this drive itself)";
             m_unmountedAge.invalidate();
             then(code == 0, said);
             populatePlaces();
             p->deleteLater();
         });
-        p->start("udisksctl", args + QStringList{"--no-user-interaction"});
+        // The session's password agent may ask (a drive the system mounted needs an administrator to unmount it). Only
+        // with no one at the window (tests) is asking ruled out.
+        p->start("udisksctl", m_unattended ? args + QStringList{"--no-user-interaction"} : args);
     }
     void mountDrive(const QString& device) {
         m_statusLabel->setText("Mounting " + device + "…");
@@ -3879,7 +3937,9 @@ int main(int argc, char** argv) {
     QString placePath, placeBefore, search, chmodLetters, chmodPath, mount, unmount;
     bool eject = false, split = false, right = false, closing = false;
     QString splitOther, askShape, lookAt, dialogPictures;
-    bool dialogs = false, pacing = false;
+    bool dialogs = false, pacing = false, typing = false;
+    QString typed;
+    QStringList typedKeys;
     double paceRate = 0;
     qint64 paceLeft = 0;
     QStringList outside, outsideAfter;
@@ -3913,6 +3973,7 @@ int main(int argc, char** argv) {
         else if (args[i] == "--then-outside" && i + 1 < args.size()) { while (i + 1 < args.size() && !args[i + 1].startsWith("--")) outsideAfter.append(args[++i]); }
         else if (args[i] == "--look-at" && i + 1 < args.size()) { lookAt = args[++i]; looking = true; }
         else if (args[i] == "--ask-shape" && i + 1 < args.size()) askShape = args[++i];
+        else if (args[i] == "--type-path" && i + 1 < args.size()) { typed = args[++i]; typing = true; while (i + 1 < args.size() && !args[i + 1].startsWith("--")) typedKeys.append(args[++i]); }
         else if (args[i] == "--pace" && i + 2 < args.size()) { paceRate = args[++i].toDouble(); paceLeft = args[++i].toLongLong(); pacing = true; }
         else if (args[i] == "--dialogs") { dialogs = true; if (i + 1 < args.size() && !args[i + 1].startsWith("--")) dialogPictures = args[++i]; }
         else if (args[i] == "--close") closing = true;
@@ -3955,6 +4016,13 @@ int main(int argc, char** argv) {
     if (split) win.splitForTest(splitOther, right);
     if (!askShape.isNull()) {                                     // how the question for this name would open: tests
         QByteArray text = QJsonDocument(win.askShapeForTest(askShape, shot)).toJson(QJsonDocument::Compact);
+        fwrite(text.constData(), 1, size_t(text.size()), stdout);
+        fputc('\n', stdout);
+        return 0;
+    }
+    if (typing) {
+        win.ready();
+        QByteArray text = QJsonDocument(win.typeForTest(typed, typedKeys)).toJson(QJsonDocument::Compact);
         fwrite(text.constData(), 1, size_t(text.size()), stdout);
         fputc('\n', stdout);
         return 0;
