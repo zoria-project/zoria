@@ -11,7 +11,8 @@ import qs.components
 
 Item {
     id: radar
-    implicitHeight: 320
+    // as large as the panel lets it be: the further the rim, the further apart everything on it
+    implicitHeight: Math.max(360, Math.min(Math.round(width * 0.56), 460))
     readonly property real cx: width / 2
     readonly property real cy: height / 2
     readonly property real outer: Math.max(40, Math.min(width, height) / 2 - 22)
@@ -31,7 +32,42 @@ Item {
         const i = progs.findIndex(p => p.prog === h.prog)
         const mine = Sonar.hostsOf(h.prog)
         const j = mine.findIndex(x => x.ip === h.ip)
-        return -90 + i * span + span * (j + 1) / (mine.length + 1)
+        const w = wedges[i] || { start: -90, span: 360 }
+        return w.start + w.span * (j + 1) / (mine.length + 1)
+    }
+    // Where everything stands (the user, 2026-12-10: the points further apart). A program's wedge is as wide as it has
+    // hosts, not one equal slice each, so a program that talks to twenty places is not squeezed into the slice of one
+    // that talks to one; and two points that would still touch are moved apart along their bearing (the round trip a
+    // ring stands for is approximate anyway, a point one can not pick is no use).
+    readonly property var wedges: {
+        const counts = progs.map(p => Sonar.hostsOf(p.prog).length)
+        const total = counts.reduce((n, c) => n + c + 1, 0) || 1
+        const out = []
+        let at = -90
+        for (let i = 0; i < progs.length; i++) { const w = 360 * (counts[i] + 1) / total; out.push({ start: at, span: w }); at += w }
+        return out
+    }
+    readonly property var places: {
+        const list = []
+        for (const h of Sonar.hosts) list.push({ key: Sonar.key(h), r: radius(h), a: bearing(h) })
+        list.sort((x, y) => x.a - y.a || (x.key < y.key ? -1 : 1))
+        const apart = 20
+        for (let pass = 0; pass < 6; pass++) {
+            let moved = false
+            for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
+                const p = list[i], q = list[j]
+                const dx = px(p.r, p.a) - px(q.r, q.a), dy = py(p.r, p.a) - py(q.r, q.a)
+                if (dx * dx + dy * dy >= apart * apart) continue
+                const step = apart * 0.6
+                // the later one steps out, or in when the rim is in the way; never into the middle
+                q.r = q.r + step <= outer ? q.r + step : Math.max(inner + 10, q.r - step * 2)
+                moved = true
+            }
+            if (!moved) break
+        }
+        const out = {}
+        for (const p of list) out[p.key] = p
+        return out
     }
     function px(r, deg) { return cx + r * Math.cos(deg * Math.PI / 180) }
     function py(r, deg) { return cy + r * Math.sin(deg * Math.PI / 180) }
@@ -65,8 +101,9 @@ Item {
         delegate: Item {
             required property var modelData
             required property int index
-            readonly property real a0: -90 + index * radar.span
-            readonly property real mid: a0 + radar.span / 2
+            readonly property var wedge: radar.wedges[index] || { start: -90, span: radar.span }
+            readonly property real a0: wedge.start
+            readonly property real mid: a0 + wedge.span / 2
             Rectangle {
                 visible: radar.progs.length > 1
                 x: radar.cx; y: radar.cy; width: radar.outer; height: 1
@@ -118,8 +155,9 @@ Item {
             required property var modelData
             readonly property var h: modelData
             readonly property bool chosen: Sonar.selected === Sonar.key(h)
-            readonly property real r: radar.radius(h)
-            readonly property real a: radar.bearing(h)
+            readonly property var place: radar.places[Sonar.key(h)] || { r: radar.radius(h), a: radar.bearing(h) }
+            readonly property real r: place.r
+            readonly property real a: place.a
             readonly property real size: 6 + Math.min(10, Math.log(1 + h.rateIn + h.rateOut) / Math.LN10 * 1.6)
             readonly property color tint: h.new ? Theme.critical : h.zone === "lan" ? Theme.fgDim : radar.ink
             x: radar.px(r, a) - width / 2

@@ -914,7 +914,9 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     the queue under it.
 86. **A few radio stations in SHELLAC that send FLAC, good jazz among them.** Checked to play before they ship.
 87. **INDEX's compress window a little larger.**
-88. **SONAR's look: the points further apart.**
+88. **SONAR's look: the points further apart.** Done 2026-12-10: the radar grows with the panel, a program's wedge is as wide as it
+    has hosts, and two points that would touch are moved apart along their bearing (`SonarRadar.qml`). Seen on the
+    test's seven hosts; not on a busy real network.
 89. **An easier look through "What played".**
 90. **The shell's own programs still opened another file manager.** Done 2026-12-10: INDEX is the default
     (`Config.fileManager`, `scripts/open-folder.sh`, `services/Icons.qml`); a setting that names another is kept.
