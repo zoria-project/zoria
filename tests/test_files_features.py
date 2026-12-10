@@ -989,6 +989,38 @@ class QueuePanel(Base):
         self.assertLessEqual(max(r["width"] for r in many["list"]), many["window"][0])
         self.assertFalse(self.rows(1)["clear"])                     # nothing finished: nothing to clear
 
+    def test_a_job_that_ended_while_you_were_away_is_said_by_the_desktop(self):
+        bin_dir = self.tmp / "bin"
+        bin_dir.mkdir()
+        log = self.tmp / "notes.log"
+        (bin_dir / "notify-send").write_text(f'#!/bin/sh\n{{ for a in "$@"; do printf "[%s]" "$a"; done; echo; }} >> "{log}"\n')
+        (bin_dir / "notify-send").chmod(0o755)
+        src = self.tmp / "src"
+        src.mkdir()
+        (src / "a.txt").write_text("a")
+        path = {"PATH": f"{bin_dir}:{os.environ['PATH']}"}
+
+        def said():
+            for _ in range(100):                                    # the stand-in is started apart from the window
+                if log.exists() and log.read_text().endswith("\n"):
+                    break
+                time.sleep(0.02)
+            lines = log.read_text().splitlines() if log.exists() else []
+            log.unlink(missing_ok=True)
+            return lines
+
+        self.dump(self.here, "--drop-on", "", src / "a.txt", REVISH_FILES_NOTIFY_AFTER="0", **path)
+        self.assertEqual(said(), ["[-a][INDEX][-i][revish-files][-u][low][--][Copy a.txt to here][Done]"])
+        self.dump(self.here, "--drop-on", "", src / "missing.txt", REVISH_FILES_NOTIFY_AFTER="600000", **path)
+        lines = said()
+        self.assertEqual(len(lines), 1)                             # it failed: said however short it was
+        self.assertIn("[-u][normal][--][Copy missing.txt to here]", lines[0])
+        (src / "b.txt").write_text("b")
+        self.dump(self.here, "--drop-on", "", src / "b.txt", REVISH_FILES_NOTIFY_AFTER="600000", **path)
+        self.dump(self.here, "--drop-on", "", src / "b.txt", **path)
+        time.sleep(0.3)
+        self.assertFalse(log.exists())                              # quick and well: nothing; and nothing ever from a window with no one at it
+
     def test_what_went_well_leaves_by_itself_and_what_did_not_stays(self):
         src = self.tmp / "src"
         src.mkdir()

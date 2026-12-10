@@ -808,6 +808,7 @@ private:
     QPushButton* m_runAllBtn = nullptr;
     struct Undo { QString title; std::function<void()> run; };
     QList<Undo> m_undo;                 // what can be taken back, the latest last
+    QHash<int, qint64> m_beganAt;       // when a job was first seen at work
     QSet<int> m_recorded, m_undoJobs;   // jobs already looked at for an undo; jobs that are undos themselves
     QString m_sortKey = "name";
     bool m_sortDown = false, m_foldersFirst = true;
@@ -3718,6 +3719,24 @@ private:
         return out;
     }
 
+    // A job that took a while, or one that did not go well, is said by the desktop's own notification when it ends
+    // while you are in another window: a long copy need not be watched. Nothing is said for what you saw end, nor for
+    // a cancel (you did that). REVISH_FILES_NOTIFY_AFTER=MS (tests) sets how long "a while" is; with no one at the
+    // window nothing is said unless it is set.
+    void tellWhenAway(const fq::Job& j) {
+        bool told = false;
+        int after = qEnvironmentVariable("REVISH_FILES_NOTIFY_AFTER").toInt(&told);
+        if (!told) { if (m_unattended) return; after = 8000; }
+        if (isActiveWindow() || j.state == fq::State::Cancelled || m_undoJobs.contains(j.id) || !m_demoJobs.isEmpty()) return;
+        bool trouble = j.state == fq::State::Failed || !j.errors.isEmpty() || !j.skipped.isEmpty();
+        qint64 took = m_beganAt.contains(j.id) ? m_clock.elapsed() - m_beganAt.value(j.id) : 0;
+        m_beganAt.remove(j.id);
+        if (!trouble && took < after) return;
+        if (QStandardPaths::findExecutable("notify-send").isEmpty()) return;
+        QString body = j.message.section('\n', 0, 0);
+        if (body.isEmpty()) body = trouble ? "It did not go through" : "Done";
+        QProcess::startDetached("notify-send", {"-a", "INDEX", "-i", "revish-files", "-u", trouble ? "normal" : "low", "--", j.title(), body});
+    }
     QList<fq::Job> queueShown() const { return m_demoJobs.isEmpty() ? m_queue.snapshot() : m_demoJobs; }
     // rows of every kind a job can be in, with long names: for pictures of the panel and for testing how it holds them
     void queueDemo(int many) {
@@ -3765,7 +3784,11 @@ private:
         bool tidied = false;
         for (const fq::Job& j : jobs) {
             alive.insert(j.id);
-            if (j.finished() && !m_recorded.contains(j.id)) { m_recorded.insert(j.id); recordUndo(j); }
+            if (!j.finished() && j.state != fq::State::Held && j.state != fq::State::Pending && !m_beganAt.contains(j.id)) {
+                if (!m_clock.isValid()) m_clock.start();
+                m_beganAt.insert(j.id, m_clock.elapsed());
+            }
+            if (j.finished() && !m_recorded.contains(j.id)) { m_recorded.insert(j.id); recordUndo(j); tellWhenAway(j); }
             if (!m_rows.contains(j.id)) {
                 QueueRow r;
                 r.box = new QFrame(m_queueRows);
