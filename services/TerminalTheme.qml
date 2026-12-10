@@ -7,12 +7,14 @@ import qs.config
 Singleton {
     id: root
     property var profiles: ({})
-    readonly property var aliases: ({"SLAB WORKSPACE": "nextstep", "BLACK/RED": "bsd", "SKY GLASS": "aero", "FRUTIGER": "aero", "PORCELAIN": "tahoe", "BLACK/RED BSD": "bsd"})
+    readonly property var aliases: ({"BLACK/RED": "bsd", "BLACK/RED BSD": "bsd"})      // the other named consoles went on 2026-12-10 (ROADMAP 79): the console follows the desktop
     readonly property string themeProfile: aliases[Themes.current] || String(Themes.current || "").toLowerCase()
     // Colours taken from the wallpaper have no named console palette: the console then follows the shell's live colours,
     // whatever palette the preset had named. A colour pack without a palette of its own does the same under "auto".
     // Applying a preset clears Themes.current, and the preset's palette is back.
-    readonly property string profile: Themes.current === "WALLPAPER" ? "shell"
+    // a name with no palette behind it (one of those taken out) is the desktop's own colours, not a stray default
+    readonly property string profile: wanted === "shell" || profiles[wanted] ? wanted : "shell"
+    readonly property string wanted: Themes.current === "WALLPAPER" ? "shell"
         : Config.terminalPalette !== "auto" ? Config.terminalPalette
         : !Themes.current ? Config.fastfetchProfile : profiles[themeProfile] ? themeProfile : "shell"
     readonly property var seeds: profile === "shell" ? [String(Theme.bg), String(Theme.fg), String(Theme.accent), String(Theme.critical), String(Theme.amber)]

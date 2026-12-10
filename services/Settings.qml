@@ -210,7 +210,7 @@ Singleton {
 
         // ------------------------------------------------------------------ themes
         { group: "THEMES", target: "config", key: "themeToKde", type: "bool", label: "also restyle KDE apps", kdeOnly: true },
-        { group: "THEMES", target: "config", key: "terminalPalette", type: "enum", label: "Terminal palette", options: ["auto", "aero", "tahoe", "tahoe-light", "nextstep", "bsd", "rio", "midnight", "standard", "terminal", "shell"] },
+        { group: "THEMES", target: "config", key: "terminalPalette", type: "enum", label: "Terminal palette", options: ["shell", "auto", "bsd", "rio", "midnight", "aurora", "neon", "polar", "terminal"] },
         { group: "THEMES", target: "config", key: "themeToTerminal", type: "bool", label: "also restyle alacritty" },
         { group: "THEMES", target: "config", key: "themeToZed", type: "bool", label: "also restyle Zed (in this session only)", noPreset: true },
         { group: "THEMES", target: "config", key: "themeToShell", type: "bool", label: "also restyle fish" },
@@ -340,6 +340,7 @@ Singleton {
         { group: "WORKSPACES", target: "config", key: "desktopIconSide", type: "enum", label: "desktop icon edge", introducedBy: "desktop icons", options: ["right", "left"] },
         { group: "WORKSPACES", target: "config", key: "desktopIconItems", type: "list", label: "desktop icon items (volumes, home, trash)", introducedBy: "desktop icons" },
         { group: "WORKSPACES", target: "config", key: "desktopShortcuts", type: "list", label: "applications on the desktop (desktop ids)", editorOnly: true, noPreset: true },
+        { group: "COLORS", target: "config", key: "ownPalettes", type: "map", label: "palettes of your own", editorOnly: true, noPreset: true },
         { group: "LOOK", target: "config", key: "iconOverrides", type: "map", label: "your own pictures for applications", editorOnly: true, noPreset: true },
         { group: "WORKSPACES", target: "config", key: "desktopIconSize", type: "int", min: 24, max: 96, step: 4, label: "desktop icon size", introducedBy: "desktop icons" },
         { group: "LOOK", target: "config", key: "liveGreen", type: "bool", label: "live state in green", introducedBy: "AURORA GLASS" },
@@ -996,10 +997,10 @@ Singleton {
     readonly property var appearances: ({
         light: { bg: "#edeff4", panel: "#ffffff", surface: "#ffffff", bgAlt: "#f2f2f7", bgRaised: "#ffffff", fg: "#1d1d1f", fgDim: "#6e6e73", fgFaint: "#a1a1a6",
                  line: "#d1d1d6", lineDim: "#e5e5ea", accent: "#0070f0", onAccent: "#ffffff", critical: "#ff3b30", amber: "#ff9500", shadowColor: "#38000000",
-                 scrim: "#40202225", terminal: "tahoe-light" },
+                 scrim: "#40202225", terminal: "shell" },
         dark: { bg: "#1c1c1e", panel: "#2c2c2e", surface: "#2c2c2e", bgAlt: "#3a3a3c", bgRaised: "#3a3a3c", fg: "#f5f5f7", fgDim: "#a1a1a6", fgFaint: "#6e6e73",
                 line: "#48484a", lineDim: "#38383a", accent: "#0a84ff", onAccent: "#ffffff", critical: "#ff453a", amber: "#ff9f0a", shadowColor: "#66000000",
-                scrim: "#80000000", terminal: "tahoe" }
+                scrim: "#80000000", terminal: "shell" }
     })
     readonly property bool platformDark: Qt.styleHints.colorScheme === Qt.Dark
     function applyAppearance(name) {
@@ -1105,7 +1106,7 @@ Singleton {
         "config.dockStyle": ["tiles", "fkeys", "iconrow"],
         "config.launcherStyle": ["program-manager", "workbench", "menu-numbered", "run"],
         "config.notificationStyle": ["workbench"],
-        "config.terminalPalette": ["phosphor-green", "phosphor-amber", "phosphor-white"]
+        "config.terminalPalette": ["phosphor-green", "phosphor-amber", "phosphor-white", "aero", "tahoe", "tahoe-light", "nextstep", "aero-orb", "standard", "maximalist"]
     })
     // Values that were renamed or folded into another (ROADMAP 73, 2026-12-10: the launchers; their old names were other
     // products' names). An old settings file, custom preset or kept state is read as if it had said the new thing;

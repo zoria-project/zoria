@@ -843,6 +843,8 @@ FloatingPanel {
                     visible: !root.searching && root.group === "COMMANDS"
                 }
 
+                Loader { width: rows.width; active: !root.searching && root.group === "COLORS"; visible: active; sourceComponent: OwnPalettes {} }      // your own, kept by name
+
                 // ----------------------------------------------------------- colour import
                 Row {
                     width: rows.width

@@ -106,6 +106,7 @@ Singleton {
     // the pictures you gave applications in place of their own icon (desktop id -> a picture's path)
     property var desktopShortcuts: []
     property var iconOverrides: ({})
+    property var ownPalettes: ({})            // palettes you made and named (services/Themes.qml): name -> its colours
     property var dockWorkspacePins: ({})        // workspace number -> pinned desktop ids; a missing one uses dockPins
     property int baseDockIconSize: 40
     readonly property int dockIconSize: Math.max(20, Math.round(baseDockIconSize * uiScaleFactor))
@@ -178,7 +179,7 @@ Singleton {
 
     // --- themes and wallpapers ---
     property bool themeToKde: true          // write + apply a KDE colour scheme to match
-    property string terminalPalette: "auto" // Independent console palette, selected by preset.
+    property string terminalPalette: "shell" // the console follows the desktop; a name: one of assets/terminal-palettes.json. Was: Independent console palette, selected by preset.
     property bool themeToTerminal: true     // alacritty colours
     property bool themeToShell: true        // fish colours
     property string fastfetchProfile: "maximalist"

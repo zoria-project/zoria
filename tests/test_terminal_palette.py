@@ -30,7 +30,7 @@ class PaletteTests(unittest.TestCase):
             (Path(tmp) / "alacritty").mkdir()
             args = ["sh", str(root / "scripts/theme-apply.sh"), "--alacritty", "--fish",
                     "--bg", "#f4f6f8", "--fg", "#18232d", "--accent", "#b8dcf5"]
-            for key, value in zip(("bg", "fg", "accent", "critical", "amber"), profiles["aero"]):
+            for key, value in zip(("bg", "fg", "accent", "critical", "amber"), ["#0c0c0c", "#cccccc", "#61a8f2", "#e76b70", "#e5c35c"]):      # any five colours: the console's own, apart from the desktop's
                 args.extend(["--terminal-" + key, value])
             subprocess.run(args, env=env, capture_output=True, check=True)
             actual = tomllib.loads((Path(tmp) / "alacritty/revish.toml").read_text())

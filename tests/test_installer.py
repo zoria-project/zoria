@@ -313,8 +313,7 @@ class DefaultPreset(unittest.TestCase):
         from tokens import tokens
         t = tokens("STANDARD")
         self.assertEqual((t["win.default"], t["titlebar"]["height"], t["buttons.layout"]), ("floating", 32, "icon:minimize,maximize,close"))
-        palettes = json.loads((ROOT / "assets/terminal-palettes.json").read_text())
-        self.assertIn("standard", palettes)
+        self.assertEqual(b["config.terminalPalette"], "shell")          # its console follows the desktop (no palette of its own)
 
     def test_standard_is_what_a_fresh_install_starts_on(self):
         import shutil

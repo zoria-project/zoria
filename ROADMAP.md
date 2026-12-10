@@ -907,6 +907,13 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     the big desktops do, is not built.
 79. **The old colours taken out.** The colour packs and palettes left from looks that no longer exist: list them,
     show the list, remove what nothing uses (kept in `.work`, as always).
+    Done 2026-12-10 (the user: the unused ones out, the packs cut down to the most popular, and your own with a live
+    preview): seven console palettes no look named are gone (a name with no palette is the desktop's own colours);
+    the theme switch's extra packs went from twenty-two to eight (the shell's two plain ones and six community
+    palettes); Settings → Colours has "Your own palettes": a small window that wears the live colours, a name to
+    keep them under, the kept ones as chips to wear or forget (`modules/settings/OwnPalettes.qml`,
+    `Themes.keepOwn`). What was removed is in `.work/removed-colours`. Keeping and wearing a palette of your own
+    was not clicked through in a test.
 80. **Slightly smaller gaps around the bars by default.** Done 2026-12-10: the default from 8 to 6, and the presets that
     floated their bar at 8 or 6 now do at 6 or 4 (a bar that sits on the edge is as it was). A setting of your own is kept.
 81. **Does any combination break or look terrible outside the presets?** Mix and match walked through: every bar

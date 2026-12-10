@@ -397,9 +397,10 @@ class PorcelainAppearance(unittest.TestCase):
         self.assertIn('dark: { bg: "#1c1c1e"', SRC)
         self.assertIn('light: { bg: "#edeff4"', SRC)
         self.assertRegex(SRC, r'options: \["light", "dark", "auto"\]')
+        # the console follows the desktop in both (their named palettes went on 2026-12-10, ROADMAP 79)
         pal = json.loads((ROOT / "assets/terminal-palettes.json").read_text())
-        self.assertEqual(pal["tahoe"][0], "#1e1e1e")
-        self.assertEqual(pal["tahoe-light"][0], "#f2f2f7")
+        self.assertNotIn("tahoe", pal)
+        self.assertEqual(SRC.count('terminal: "shell" }'), 2)
 
 
 class RetroSurfaces(unittest.TestCase):

@@ -24,7 +24,34 @@ Singleton {
             ? p.values["theme." + key] : Settings.maximalist["theme." + key]
         return { name: p.name, about: "Palette from " + p.name, colors: colors }
     })
-    readonly property var packs: presetPacks.concat(extraPacks.filter(p => !presetPacks.some(s => s.name === p.name)))
+    readonly property var packs: presetPacks.concat(extraPacks.filter(p => !presetPacks.some(s => s.name === p.name))).concat(ownPacks)
+    // ---- palettes of your own (Settings → Colours, modules/settings/OwnPalettes.qml): the colours as they are, kept
+    // under a name (Config.ownPalettes: name -> the twelve colours); they join the switch and the cycle key
+    readonly property var packKeys: ["bg", "bgAlt", "bgRaised", "fg", "fgDim", "fgFaint", "line", "lineDim", "accent", "onAccent", "critical", "amber"]
+    readonly property var ownPacks: {
+        const m = Config.ownPalettes || {}
+        return Object.keys(m).sort().map(n => ({ name: n, about: "yours", colors: m[n], own: true }))
+    }
+    function keepOwn(name) {
+        const n = String(name).trim().toUpperCase()
+        if (n === "") return
+        const colors = {}
+        for (const k of packKeys) colors[k] = String(Theme[k])
+        const m = Object.assign({}, Config.ownPalettes || {})
+        m[n] = colors
+        Settings.set(Settings.schema.find(i => i.key === "ownPalettes"), m)
+        current = n
+        save()
+    }
+    function forgetOwn(name) {
+        const m = Object.assign({}, Config.ownPalettes || {})
+        delete m[name]
+        Settings.set(Settings.schema.find(i => i.key === "ownPalettes"), m)
+        if (current === name) { current = ""; save() }
+    }
+    // The packs beside the presets' own: the shell's two plain ones and the six community palettes people ask for most
+    // (cut down from twenty-two on 2026-12-10, ROADMAP 79; the rest are in .work/removed-colours). Your own are made in
+    // Settings → Colours (services/Themes.qml ownPacks).
     readonly property var extraPacks: [
         {
             name: "MONOCHROME", about: "the original: black paper, white ink, nothing else",
@@ -57,18 +84,6 @@ Singleton {
                 accent: "#7aa2f7", onAccent: "#1a1b26", critical: "#f7768e", amber: "#e0af68" }
         },
         {
-            name: "ROSE PINE", about: "muted plum and gold, easy at night",
-            colors: { bg: "#191724", bgAlt: "#1f1d2e", bgRaised: "#26233a", fg: "#e0def4",
-                fgDim: "#908caa", fgFaint: "#6e6a86", line: "#c4a7e7", lineDim: "#26233a",
-                accent: "#c4a7e7", onAccent: "#191724", critical: "#eb6f92", amber: "#f6c177" }
-        },
-        {
-            name: "EVERFOREST", about: "green-grey forest, matte",
-            colors: { bg: "#2d353b", bgAlt: "#343f44", bgRaised: "#3d484d", fg: "#d3c6aa",
-                fgDim: "#a3ab96", fgFaint: "#7a8478", line: "#a7c080", lineDim: "#3d484d",
-                accent: "#a7c080", onAccent: "#2d353b", critical: "#e67e80", amber: "#dbbc7f" }
-        },
-        {
             name: "PAPER", about: "light: ink on paper, for daylight",
             colors: { bg: "#f4f5f7", bgAlt: "#eceef1", bgRaised: "#ffffff", fg: "#1b1d21",
                 fgDim: "#5c6168", fgFaint: "#9aa0a8", line: "#c3c8ce", lineDim: "#dfe3e7",
@@ -81,88 +96,10 @@ Singleton {
                 accent: "#bd93f9", onAccent: "#282a36", critical: "#ff5555", amber: "#f1fa8c" }
         },
         {
-            name: "KANAGAWA", about: "deep sumi ink with muted wave blue",
-            colors: { bg: "#1f1f28", bgAlt: "#16161d", bgRaised: "#2a2a37", fg: "#dcd7ba",
-                fgDim: "#a6a69c", fgFaint: "#727169", line: "#7e9cd8", lineDim: "#363646",
-                accent: "#7e9cd8", onAccent: "#16161d", critical: "#e82424", amber: "#e6c384" }
-        },
-        {
             name: "SOLARIZED", about: "solarized dark: restrained blue and cyan",
             colors: { bg: "#002b36", bgAlt: "#073642", bgRaised: "#0b4652", fg: "#eee8d5",
                 fgDim: "#93a1a1", fgFaint: "#586e75", line: "#2aa198", lineDim: "#164b56",
                 accent: "#268bd2", onAccent: "#fdf6e3", critical: "#dc322f", amber: "#b58900" }
-        },
-        {
-            name: "OXOCARBON", about: "carbon black with electric violet",
-            colors: { bg: "#161616", bgAlt: "#262626", bgRaised: "#393939", fg: "#f2f4f8",
-                fgDim: "#b6b8bb", fgFaint: "#6f6f6f", line: "#78a9ff", lineDim: "#393939",
-                accent: "#be95ff", onAccent: "#161616", critical: "#ff7eb6", amber: "#f1c21b" }
-        },
-        {
-            name: "AYU", about: "near-black blue with warm orange accents",
-            colors: { bg: "#0b0e14", bgAlt: "#11151c", bgRaised: "#1b202a", fg: "#bfbdb6",
-                fgDim: "#828594", fgFaint: "#565b66", line: "#59c2ff", lineDim: "#2d3440",
-                accent: "#e6b450", onAccent: "#0b0e14", critical: "#f07178", amber: "#ffb454" }
-        },
-        {
-            name: "LATTE", about: "catppuccin latte: soft light lavender",
-            colors: { bg: "#eff1f5", bgAlt: "#e6e9ef", bgRaised: "#ffffff", fg: "#4c4f69",
-                fgDim: "#6c6f85", fgFaint: "#9ca0b0", line: "#1e66f5", lineDim: "#ccd0da",
-                accent: "#8839ef", onAccent: "#ffffff", critical: "#d20f39", amber: "#df8e1d" }
-        },
-        {
-            name: "SLAB WORKSPACE", about: "graphite workstation: warm paper and precise black",
-            colors: { bg: "#2b2b2b", bgAlt: "#3a3a3a", bgRaised: "#505050", fg: "#f1eee5",
-                fgDim: "#b8b4aa", fgFaint: "#77736b", line: "#d7d2c7", lineDim: "#606060",
-                accent: "#eeeeee", onAccent: "#161616", critical: "#c7473d", amber: "#d2a84a" }
-        },
-        {
-            name: "PURPLE BASIC", about: "light blue on a purple-blue field",
-            colors: { bg: "#40318d", bgAlt: "#352879", bgRaised: "#5145a8", fg: "#7869c4",
-                fgDim: "#a59be3", fgFaint: "#5e50a6", line: "#7869c4", lineDim: "#2f2569",
-                accent: "#a59be3", onAccent: "#241b57", critical: "#e65f5c", amber: "#d8b35a" }
-        },
-        {
-            name: "GREEN SCREEN", about: "green phosphor monitor",
-            colors: { bg: "#020702", bgAlt: "#061106", bgRaised: "#0b1c0b", fg: "#62ff62",
-                fgDim: "#3dbb3d", fgFaint: "#1f681f", line: "#62ff62", lineDim: "#123d12",
-                accent: "#a0ffa0", onAccent: "#001000", critical: "#ff6262", amber: "#ffd762" }
-        },
-        {
-            name: "AURORA GLASS", about: "deep indigo glass with cyan and ultraviolet light",
-            colors: { bg: "#0b1020", bgAlt: "#111a2e", bgRaised: "#1a2740", fg: "#edf5ff",
-                fgDim: "#a1b5d1", fgFaint: "#5e7191", line: "#55d6ff", lineDim: "#263a5c",
-                accent: "#9b7bff", onAccent: "#080d18", critical: "#ff5d8f", amber: "#ffc857" }
-        },
-        {
-            name: "GRAPHITE FLOW", about: "neutral product UI: graphite surfaces and a teal accent",
-            colors: { bg: "#17181a", bgAlt: "#1e2023", bgRaised: "#25282c", fg: "#eceff3",
-                fgDim: "#9aa3ae", fgFaint: "#5d6570", line: "#3a3f46", lineDim: "#2e3238",
-                accent: "#2dd4bf", onAccent: "#04201c", critical: "#f87171", amber: "#fbbf24" }
-        },
-        {
-            name: "POLAR", about: "bright cool canvas with arctic blue and clean contrast",
-            colors: { bg: "#f3f7fb", bgAlt: "#e8eff7", bgRaised: "#ffffff", fg: "#172033",
-                fgDim: "#58677d", fgFaint: "#96a5b9", line: "#2f7df4", lineDim: "#cbd8e7",
-                accent: "#216de0", onAccent: "#ffffff", critical: "#d93f5b", amber: "#b87800" }
-        },
-        {
-            name: "OLED PULSE", about: "true black, electric mint and minimal luminous edges",
-            colors: { bg: "#000000", bgAlt: "#080b0d", bgRaised: "#101619", fg: "#effffc",
-                fgDim: "#91aaa6", fgFaint: "#40514f", line: "#38f2c4", lineDim: "#173b33",
-                accent: "#38f2c4", onAccent: "#00130e", critical: "#ff4d6d", amber: "#ffd166" }
-        },
-        {
-            name: "SAGE", about: "soft mineral green with warm neutral surfaces",
-            colors: { bg: "#151a18", bgAlt: "#1d2421", bgRaised: "#28302c", fg: "#eef3ef",
-                fgDim: "#abb8af", fgFaint: "#68766d", line: "#91c8a5", lineDim: "#39463f",
-                accent: "#a3d9b1", onAccent: "#102016", critical: "#e66f7d", amber: "#e2bd72" }
-        },
-        {
-            name: "BLACK/RED", about: "near-black workstation with red accents",
-            colors: { bg: "#050505", bgAlt: "#0b0b0b", bgRaised: "#151010", fg: "#dedede",
-                fgDim: "#999292", fgFaint: "#554848", line: "#a3131d", lineDim: "#35080c",
-                accent: "#d3202d", onAccent: "#ffffff", critical: "#ff3344", amber: "#e0642c" }
         }
     ]
     readonly property var names: packs.map(p => p.name)
