@@ -224,6 +224,27 @@ Singleton {
         onLoadFailed: root.viewRecord = { date: root.viewDate, apps: [], music: [], notes: [] }
     }
     // the time in each application that day, most first: [{app, s}]
+    // ---- "show me this day" from elsewhere (the bar's calendar): STRATA's window is a process of its own, so the day
+    // asked for is left in a file it reads (and empties: the next opening is today again)
+    function openDay(day) {
+        if (Panels.hostKey === "strata") { show(day); return }
+        asked.setText(String(day) + "\n")
+        Panels.bring("strata")
+    }
+    FileView {
+        id: asked
+        path: root.stateDir + "/show-day"
+        printErrors: false
+        watchChanges: Panels.hostKey === "strata"
+        onFileChanged: reload()
+        onLoaded: {
+            const day = text().trim()
+            if (Panels.hostKey !== "strata" || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return
+            root.show(day)
+            setText("")
+        }
+    }
+
     readonly property var appTotals: {
         const t = {}
         for (const a of (view.apps || [])) t[a.a] = (t[a.a] || 0) + Math.max(0, a.e - a.s)
@@ -241,10 +262,48 @@ Singleton {
         return top
     }
     function laneOf(app) { const i = appTotals.findIndex(a => a.app === app); return i < 0 ? 0 : Math.min(i, lanes.length - 1) }
+    // A column's colour: hues set well apart, whatever the theme's accent is (a theme whose accent is its ink made
+    // every column the same white), toned for a dark or a light ground; the shared last column is grey.
     function laneColor(i) {
-        const pal = [Theme.accent, Theme.amber, Qt.tint(Theme.accent, Theme.alpha(Theme.fg, 0.5)), Qt.tint(Theme.amber, Theme.alpha(Theme.fg, 0.45)),
-                     Qt.tint(Theme.accent, Theme.alpha(Theme.amber, 0.5)), Theme.fgDim]
-        return pal[Math.min(i, pal.length - 1)]
+        const hues = [0.08, 0.52, 0.74, 0.38, 0.94]
+        if (i >= hues.length || (lanes[i] && lanes[i].rest)) return Theme.fgDim
+        return Qt.hsla(hues[i], 0.6, Theme.lightInk ? 0.62 : 0.42, 1)
+    }
+    // An application by the name people know it by (its menu entry), not its window class
+    function appName(cls) {
+        const c = String(cls || "")
+        if (c.indexOf("other (") === 0) return c
+        const e = DesktopEntries.byId(c) || DesktopEntries.heuristicLookup(c)
+        if (e && e.name) return e.name
+        const tail = c.indexOf(".") >= 0 ? c.split(".").pop() : c
+        return tail.charAt(0).toUpperCase() + tail.slice(1)
+    }
+    // The day's spans as blocks one can read: an application's spans less than five minutes apart are one block
+    // (leaving a window for a moment and coming back is not two sittings), each with its column.
+    readonly property var blocks: {
+        const by = {}
+        for (const a of (view.apps || [])) (by[a.a] = by[a.a] || []).push(a)
+        const out = []
+        for (const app in by) {
+            const list = by[app].slice().sort((x, y) => x.s - y.s)
+            let cur = null
+            for (const a of list) {
+                if (cur && a.s - cur.e <= 300) cur.e = Math.max(cur.e, a.e)
+                else { if (cur) out.push(cur); cur = { a: app, s: a.s, e: a.e, lane: laneOf(app) } }
+            }
+            if (cur) out.push(cur)
+        }
+        return out
+    }
+    // the hours worth showing: from the hour before the first thing of the day to the hour after the last
+    readonly property int firstHour: {
+        const starts = (view.apps || []).map(a => a.s).concat((view.music || []).map(m => m.s))
+        return starts.length ? Math.max(0, Math.floor(Math.min(...starts) / 3600) - 1) : 8
+    }
+    readonly property int lastHour: {
+        const ends = (view.apps || []).map(a => a.e).concat((view.music || []).map(m => m.e))
+        const now = viewDate === today ? secs(new Date()) : 0
+        return ends.length ? Math.min(24, Math.ceil(Math.max(now, ...ends) / 3600) + 1) : 20
     }
 
     // ------------------------------------------------------------------ your words for the day

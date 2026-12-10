@@ -873,6 +873,28 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     closer still, above all the bottom panel and the launcher (translucent glass with a sheen, the round start
     button, the two-column menu, the task buttons with their glow). Show the concept before it goes in.
 
+75. **ZAIAC: the new name, in stages.** The user, 2026-12-10: the shell is renamed ZAIAC (Zeitgeist of Artistic
+    Interfaces and Computing; zając, the hare of its mark). "Zeitgeist is a strong word, but we offer a great deal":
+    a workstation desk, a glass desktop, a dock-and-menu-bar desktop, a panel desktop, the user's own cyberpunk.
+    Stage 1, done 2026-12-10: what is seen. The session entries, the login screens' title, the welcome, the
+    notifications' sender, the installer's words, the README's head, the package's description.
+    Stage 2: the helper's and the scripts' messages, the documents (PRESETS, this file), the process name.
+    Stage 3: the names of things: the package, `revish-*` programs, `REVISH_*` variables, the configuration and
+    state folders, with a migration of what is already on a computer. Each stage on its own, tested, never mixed.
+
+76. **STRATA in the rest of the desktop.** The user, 2026-12-10. Done the same day: the bar's calendar shows the
+    chosen day's checklist (a click ticks a task), a ring under every day with a task still open, and OPEN IN
+    STRATA takes the panel to that day (`Journal.openDay`). Worth doing next, in this order:
+    - the launcher: `todo buy milk tomorrow 14:30` adds a task; open tasks are found by the ordinary search;
+    - CONTROL: today's open tasks as a block (tick from there), beside the reminders it has;
+    - the lock screen and the greeting: "3 things today" under the date;
+    - NOX: "what is on today", and a task made from what it was asked to remember (only when asked);
+    - the calendar's own events (the .ics sources) on STRATA's checklist as read-only rows, and a task with a
+      time written back as an event to a calendar file of the shell's own, for the phone to read;
+    - HOURGLASS: a timer started from a task ("25 min on this"), the time spent noted beside the task;
+    - zaiacfs: `tasks/` as files (one a task; removing the file ticks it), for scripts;
+    - INDEX and SCRIBE: "remind me of this file / note" from the right click, a task that opens it.
+
 67. **Improve the Panels section in every launcher.** Use the same panel names and actions across launcher
     styles. Make the list easy to find, search and navigate with the keyboard. Clicking an entry or pressing
     Enter opens the selected panel and brings it forward if it is already open.

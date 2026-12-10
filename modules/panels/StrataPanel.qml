@@ -267,7 +267,7 @@ FloatingPanel {
                             anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
                             width: 142
                             horizontalAlignment: Text.AlignRight
-                            text: total.modelData.app + "  " + root.dur(total.modelData.s)
+                            text: Journal.appName(total.modelData.app) + "  " + root.dur(total.modelData.s)
                             color: Theme.fgDim; font.family: Theme.font; font.pixelSize: Theme.fontSmall
                             elide: Text.ElideLeft
                         }

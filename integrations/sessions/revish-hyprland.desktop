@@ -1,6 +1,6 @@
 [Desktop Entry]
-Name=ReviSH (Hyprland)
-Comment=ReviSH desktop on Hyprland
+Name=ZAIAC (Hyprland)
+Comment=ZAIAC desktop on Hyprland
 Exec=@ROOT@/scripts/start-session.sh hyprland
 TryExec=Hyprland
 Type=Application

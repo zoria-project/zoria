@@ -373,7 +373,7 @@ Singleton {
         { group: "BEHAVIOUR", target: "config", key: "wfFollowFocus", type: "bool", label: "Wayfire: focus follows the pointer", only: "wayfire", noPreset: true },
         { group: "BEHAVIOUR", target: "config", key: "screensaverMinutes", type: "int", min: 0, max: 120, label: "screensaver after (minutes; 0 = never)", noPreset: true },
         { group: "BEHAVIOUR", target: "config", key: "screensaverStyle", type: "enum", label: "screensaver", options: ["clock", "starfield", "bounce", "blank"], noPreset: true },
-        { group: "BEHAVIOUR", target: "config", key: "screensaverText", type: "string", label: "the bouncing word (empty: ReviSH)", noPreset: true },
+        { group: "BEHAVIOUR", target: "config", key: "screensaverText", type: "string", label: "the bouncing word (empty: ZAIAC)", noPreset: true },
         { group: "BEHAVIOUR", target: "config", key: "desktopHints", type: "bool", label: "key hints on the empty desktop" },
         { group: "BEHAVIOUR", target: "config", key: "rootMenu", type: "enum", label: "click on the empty desktop", introducedBy: "RIO",
           options: ["none", "desktop", "workstation", "plan9"] },
@@ -654,7 +654,7 @@ Singleton {
     property var kde: ({})           // KDE's own input settings (read through the script)
     property var cursorThemes: ["breeze_cursors"]
     property var iconThemes: [{ value: "breeze", label: "Breeze" }]
-    readonly property var iconChoices: [{value: "@mono", label: "Mono — recolour selected set"}, {value: "@native", label: "Native — ReviSH tiles"}].concat(iconThemes)
+    readonly property var iconChoices: [{value: "@mono", label: "Mono — recolour selected set"}, {value: "@native", label: "Native — ZAIAC tiles"}].concat(iconThemes)
     function chooseIcons(value) {
         const mode = schema.find(i => i.target === "config" && i.key === "iconStyle")
         set(mode, value === "@mono" ? "mono" : value === "@native" ? "native" : "theme")

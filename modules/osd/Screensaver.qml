@@ -110,7 +110,7 @@ Variants {
             anchors.fill: parent
             Text {
                 id: word
-                text: Config.screensaverText || "ReviSH"
+                text: Config.screensaverText || "ZAIAC"
                 color: root.ink
                 font.family: Theme.fontDisplay
                 font.pixelSize: Math.round(root.height / 10)

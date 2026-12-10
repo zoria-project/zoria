@@ -86,7 +86,7 @@ class Pages(unittest.TestCase):
             ("1 Compositors", " \r"),                        # the bar is on hyprland: pick it
             ("The look to start on", "\r"),                  # STANDARD is ticked already
             ("Optional software", "j \r"),                   # the second terminal: foot
-            ("What ReviSH's own features use", "\r"),        # none
+            ("What ZAIAC's own features use", "\r"),        # none
             ("Look at GitHub now", "j\r"),                   # Skip
         ])
         tail = re.sub(r"\x1b\[[0-9;?]*[A-Za-z]", "", buf[buf.rfind("The plan"):])
@@ -94,7 +94,7 @@ class Pages(unittest.TestCase):
         self.assertIn("the look: STANDARD", tail)
         self.assertIn("--plan: nothing was changed", tail)
         first = seen[0]
-        self.assertIn("ReviSH", first)
+        self.assertIn("ZAIAC", first)
         self.assertIn("installed", first)                    # wayfire is here already, and says so
         self.assertIn("experimental", first)                 # labwc
         self.assertIn("Space pick", first)

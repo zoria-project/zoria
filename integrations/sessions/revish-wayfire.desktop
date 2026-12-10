@@ -1,6 +1,6 @@
 [Desktop Entry]
-Name=ReviSH (Wayfire)
-Comment=ReviSH desktop on Wayfire
+Name=ZAIAC (Wayfire)
+Comment=ZAIAC desktop on Wayfire
 Exec=@ROOT@/scripts/start-session.sh wayfire
 TryExec=wayfire
 Type=Application

@@ -107,12 +107,12 @@ Singleton {
             j.speed = ""; j.eta = ""
         } else if (code === 0) {
             j.status = "done"; j.pct = 1; j.eta = ""; j.speed = ""
-            Quickshell.execDetached(["notify-send", "-a", "ReviSH", "-i", "folder-download",
+            Quickshell.execDetached(["notify-send", "-a", "ZAIAC", "-i", "folder-download",
                 "DOWNLOADED // " + j.title, j.file || dir])
         } else {
             j.status = "failed"
             const last = j.lines.length ? j.lines[j.lines.length - 1] : "exit " + code
-            Quickshell.execDetached(["notify-send", "-a", "ReviSH", "-u", "critical", "-i", "dialog-error",
+            Quickshell.execDetached(["notify-send", "-a", "ZAIAC", "-u", "critical", "-i", "dialog-error",
                 "DOWNLOAD FAILED // " + j.title, last])
         }
         j.proc = null

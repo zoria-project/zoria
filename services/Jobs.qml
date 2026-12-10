@@ -77,7 +77,7 @@ Singleton {
                 root.touch()
                 if (!Ui.launcher) {
                     const last = job.lines.length > 0 ? job.lines[job.lines.length - 1] : ""
-                    Quickshell.execDetached(["notify-send", "-a", "ReviSH", "-i", code === 0 ? "dialog-information" : "dialog-error",
+                    Quickshell.execDetached(["notify-send", "-a", "ZAIAC", "-i", code === 0 ? "dialog-information" : "dialog-error",
                         "JOB #" + job.id + (code === 0 ? " done" : " failed (exit " + code + ")"),
                         "$ " + job.cmd + (last !== "" ? "\n" + last : "")])
                 }

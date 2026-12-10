@@ -108,7 +108,7 @@ Singleton {
             // SysMon samples every 2 s: ~10 s above the limit, at most one alert per 5 minutes
             if (root.overCount >= 5 && Date.now() - root.lastAlert > 300000) {
                 root.lastAlert = Date.now()
-                Quickshell.execDetached(["notify-send", "-a", "ReviSH", "-u", "critical", "-i", "network-transmit",
+                Quickshell.execDetached(["notify-send", "-a", "ZAIAC", "-u", "critical", "-i", "network-transmit",
                     "UPLOAD // " + mbps.toFixed(1) + " Mb/s", "sustained upload above " + Config.netAlertMbps + " Mb/s — open NET MONITOR to see who"])
             }
         }

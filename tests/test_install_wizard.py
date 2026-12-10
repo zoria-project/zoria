@@ -49,16 +49,16 @@ class Wizard(unittest.TestCase):
 
     def test_at_least_one_compositor_and_labwc_is_marked_experimental(self):
         out = self.run_(["", "9", "2 3"] + self.QUIET[1:], installed="quickshell")
-        self.assertEqual(out.count("ReviSH needs one of them."), 1)                # none picked and none here
+        self.assertEqual(out.count("ZAIAC needs one of them."), 1)                # none picked and none here
         self.assertIn("not in the list: 9 (there are 3)", out)                     # a number that is no compositor: asked again
         self.assertRegex(out, r"(?m)^\s+3\s+labwc\s+EXPERIMENTAL")                  # offered, and said to be an experiment
         plan = self.plan(out)
         self.assertEqual(self.packages(out), ["wayfire", "labwc"])
         self.assertIn("labwc (experimental) gets its configuration", plan)         # newly chosen: written for it
-        self.assertIn("a ReviSH entry for: wayfire labwc", plan)                   # the login screen gets its entries
+        self.assertIn("a ZAIAC entry for: wayfire labwc", plan)                   # the login screen gets its entries
         here = self.plan(self.run_(self.QUIET, installed="quickshell hyprland labwc"))
         self.assertNotIn("gets its configuration", here)                           # one that is here already keeps its own
-        self.assertIn("a ReviSH entry for: hyprland labwc", here)
+        self.assertIn("a ZAIAC entry for: hyprland labwc", here)
 
     def test_what_is_picked_and_missing_is_in_one_command(self):
         answers = ["2", "3", "1 2", "1", "", "1", "1 2 3", "", "1", "", "", "n"]
@@ -79,7 +79,7 @@ class Wizard(unittest.TestCase):
     def test_a_feature_picked_by_its_number_is_the_one_installed(self):
         # an entry of two packages (tesseract and its data) used to shift every number after it by one
         out = self.run_(self.QUIET)
-        section = out[out.index("4. What ReviSH's own features use"):out.index("5. More from the same author")]
+        section = out[out.index("4. What ZAIAC's own features use"):out.index("5. More from the same author")]
         number = {}
         for ln in section.splitlines():
             parts = ln.split()

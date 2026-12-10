@@ -6,7 +6,7 @@
 pkgname=revish
 pkgver=0.0.20261205
 pkgrel=1
-pkgdesc="ReviSH's Versioned Interface SHell: a desktop shell for Hyprland, Wayfire and labwc, six whole-desktop presets"
+pkgdesc="ZAIAC (Zeitgeist of Artistic Interfaces and Computing): a desktop shell for Hyprland and Wayfire (labwc experimental), whole-desktop presets"
 arch=(x86_64)
 url="https://github.com/Re-V0/revish"
 license=(MPL-2.0)
@@ -18,8 +18,8 @@ depends=(
 )
 makedepends=(gcc pkgconf fuse3 qt6-base qt6-webengine mpv ffmpeg wayland-protocols cairo pango)   # qt6-base: revish-imaging; fuse3: zaiacfs; qt6-webengine: revish-dragnet; mpv, ffmpeg: revish-music; with wayfire installed the package also carries revish-deco, built against its headers
 optdepends=(
-    'hyprland: compositor (the ReviSH (Hyprland) session)'
-    'wayfire: compositor (the ReviSH (Wayfire) session)'
+    'hyprland: compositor (the ZAIAC (Hyprland) session)'
+    'wayfire: compositor (the ZAIAC (Wayfire) session)'
     'labwc: compositor (revish-setup --labwc)'
     'alacritty: the terminal the keys open (another one is set in Settings)'
     'nemo: the file manager key (another one is set in Settings)'

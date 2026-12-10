@@ -48,9 +48,9 @@ class LocalOnly(unittest.TestCase):
                      "Cloud models do not exist in an imaginary cloud. They run on computers owned and controlled by private companies.",
                      "By enabling external inference, you are choosing to send information from your computer to someone else's infrastructure.",
                      "Your data leaves your machine.",
-                     "Their privacy policies, retention rules and terms of service apply. ReviSH cannot guarantee what happens to your data once it leaves your computer.",
+                     "Their privacy policies, retention rules and terms of service apply. ZAIAC cannot guarantee what happens to your data once it leaves your computer.",
                      "Your machine. Your decision.",
-                     "ReviSH believes that intelligence running on your computer should serve you, not its provider.",
+                     "ZAIAC believes that intelligence running on your computer should serve you, not its provider.",
                      "External inference is supported because your freedom to choose matters more than our preference for local computing.",
                      "You are deliberately overriding NOX's default privacy policy.", "L opsec."):
             self.assertIn('"' + line + '"', panel, line)

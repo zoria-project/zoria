@@ -139,7 +139,7 @@ struct Page {
         if (W < 60 || H < 16) { s += at(1, 1) + std::string(INK) + "The window is too small for this page (60 x 16 at least)."; out(s); return; }
         const int width = std::min(W - 4, 118), left = (W - width) / 2 + 1;
         // the head: the mark, where you are among the steps
-        s += at(2, left) + std::string(BARBG) + BOLD + " ReviSH " + OFF + std::string(DIM) + "  installer" + OFF;
+        s += at(2, left) + std::string(BARBG) + BOLD + " ZAIAC " + OFF + std::string(DIM) + "  installer" + OFF;
         if (!steps.empty()) {
             std::vector<std::string> names = split(steps, '|');
             std::string chips;

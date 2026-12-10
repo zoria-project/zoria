@@ -86,7 +86,7 @@ Singleton {
     }
 
     function fire(r, missed) {
-        Quickshell.execDetached(["notify-send", "-a", "ReviSH", "-u", "critical", "-i", "appointment-soon",
+        Quickshell.execDetached(["notify-send", "-a", "ZAIAC", "-u", "critical", "-i", "appointment-soon",
             "REMINDER" + (missed ? " // missed" : ""), r.text])
         Quickshell.execDetached(["sh", "-c",
             "f=/usr/share/sounds/freedesktop/stereo/message.oga; [ -f \"$f\" ] || f=/usr/share/sounds/freedesktop/stereo/complete.oga; "

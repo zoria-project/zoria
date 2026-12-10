@@ -1,9 +1,9 @@
-# ReviSH
+# ZAIAC
 
-<img src="assets/app-icons/revish.svg" width="96" alt="ReviSH: a hare leaning on a pocket watch">
+<img src="assets/app-icons/revish.svg" width="96" alt="ZAIAC: a hare leaning on a pocket watch">
 
-**R Versioned Interface SHell**
-*ReviSH's Versioned Interface SHell*
+**Zeitgeist of Artistic Interfaces and Computing**
+*zając: the hare. Formerly ReviSH; the folders, programs and settings still carry that name while the change is made in stages.*
 
 A desktop shell for Hyprland and Wayfire (labwc: experimental), built on Quickshell. Eight families of presets (modern, gothic,
 light, glass, cyberpunk, workstation, surreal, and one for a kind of laptop; twenty-four looks with their variants), each a whole desktop: bar, dock, launcher, window
@@ -29,7 +29,7 @@ git clone <this repository> ~/.config/quickshell/revish
 ~/.config/quickshell/revish/install.sh --plan   # the same questions and the plan, nothing changed
 ```
 
-Then log out and pick **ReviSH (Hyprland)** or **ReviSH (Wayfire)**. labwc is experimental: the installer offers it marked so (`install.sh --labwc`).
+Then log out and pick **ZAIAC (Hyprland)** or **ZAIAC (Wayfire)**. labwc is experimental: the installer offers it marked so (`install.sh --labwc`).
 The first start opens a short welcome: a look, what is missing, default apps, the keys. `Meta+/` shows every key.
 
 Login screens: `--sddm` stages an SDDM theme, `--greeter` a greetd greeter of ReviSH's own. Both print their root commands;

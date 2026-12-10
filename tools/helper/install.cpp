@@ -918,7 +918,7 @@ int main(const std::vector<std::string>& args) {
         say();
         say("== next");
         say("  Log out and pick a session at the login screen:");
-        say("    ReviSH (Hyprland) / ReviSH (Wayfire)   after the login-screen entries above are installed");
+        say("    ZAIAC (Hyprland) / ZAIAC (Wayfire)   after the login-screen entries above are installed");
         if (!noStock) say("    or your usual Hyprland / Wayfire entry: it now starts the shell too");
         if (labwc && which("labwc")) say("    labwc: its own entry (labwc starts the shell from ~/.config/labwc/autostart)");
         else if (which("labwc")) say("    labwc is installed: ./install.sh --labwc sets it up too");

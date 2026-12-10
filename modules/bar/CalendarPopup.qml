@@ -16,6 +16,10 @@ BarPopup {
 
     property date selected: today
     readonly property var dayEvents: { Agenda.events; return Agenda.on(selected) }
+    // STRATA's checklist for the chosen day (services/Duties.qml): what you put on that day shows here too
+    readonly property string selectedKey: Journal.dateKey(selected)
+    readonly property var dayTasks: { Duties.tasks; return Duties.tasksOn(selectedKey) }
+    readonly property var owed: { const out = {}; for (const t of Duties.tasks) if (!t.done && t.day !== "") out[t.day] = true; return out }
     onVisibleChanged: if (visible) { today = new Date(); selected = today; year = today.getFullYear(); month = today.getMonth(); Agenda.refreshSoon() }
 
     function shift(delta) {
@@ -124,6 +128,7 @@ BarPopup {
                         readonly property bool isToday: modelData.toDateString() === root.today.toDateString()
                         readonly property bool isSelected: modelData.toDateString() === root.selected.toDateString()
                         readonly property bool busy: { Agenda.events; return Agenda.busy(modelData) }
+                        readonly property bool owes: !!root.owed[Journal.dateKey(modelData)]      // a task of yours still open that day
                         width: 36
                         height: 28
                         radius: Theme.tonal ? 8 : 0
@@ -133,10 +138,23 @@ BarPopup {
                         Rectangle {                     // something is on this day
                             visible: dayCell.busy
                             anchors.horizontalCenter: parent.horizontalCenter
+                            anchors.horizontalCenterOffset: dayCell.owes ? -4 : 0
                             anchors.bottom: parent.bottom
                             anchors.bottomMargin: 2
                             width: 4; height: 4; radius: 2
                             color: dayCell.isToday ? Theme.onAccent : Theme.accent
+                        }
+
+                        Rectangle {                     // something of your own to do that day: a ring
+                            visible: dayCell.owes
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            anchors.horizontalCenterOffset: dayCell.busy ? 4 : 0
+                            anchors.bottom: parent.bottom
+                            anchors.bottomMargin: 1
+                            width: 6; height: 6; radius: 3
+                            color: "transparent"
+                            border.width: 1
+                            border.color: dayCell.isToday ? Theme.onAccent : Theme.amber
                         }
 
                         Txt {
@@ -162,7 +180,7 @@ BarPopup {
         Txt {
             width: parent.width
             text: Theme.say(root.selected.toDateString() === root.today.toDateString() ? "TODAY" : Qt.formatDate(root.selected, "dddd d MMMM").toUpperCase())
-                + (root.dayEvents.length ? "  ·  " + root.dayEvents.length : "")
+                + (root.dayEvents.length + root.dayTasks.length ? "  ·  " + (root.dayEvents.length + root.dayTasks.length) : "")
             color: Theme.fgDim
             font.pixelSize: Theme.fontSmall
             font.bold: true
@@ -189,6 +207,40 @@ BarPopup {
                 }
             }
         }
+        Repeater {                              // your checklist for that day: a click ticks it
+            model: root.dayTasks.slice(0, 6)
+            Item {
+                id: taskRow
+                required property var modelData
+                readonly property bool done: modelData.done !== ""
+                width: parent.width
+                height: 20
+                MouseArea { id: taskMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: Duties.toggle(taskRow.modelData.id, root.selectedKey) }
+                Rectangle {
+                    y: 3; width: 13; height: 13; radius: 2
+                    color: taskRow.done ? Theme.accent : "transparent"
+                    border.width: 1; border.color: taskRow.done ? Theme.accent : taskMouse.containsMouse ? Theme.fg : Theme.fgDim
+                    Text { anchors.centerIn: parent; visible: taskRow.done; text: "✓"; color: Theme.onAccent; font.pixelSize: 9; font.bold: true }
+                }
+                Txt {
+                    x: 21; width: parent.width - 21 - (when.visible ? when.width + 6 : 0)
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: taskRow.modelData.text
+                    elide: Text.ElideRight
+                    color: taskRow.done ? Theme.fgFaint : Theme.fg
+                    font.pixelSize: Theme.fontSmall
+                    font.strikeout: taskRow.done
+                }
+                Txt {
+                    id: when
+                    visible: taskRow.modelData.at !== ""
+                    anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+                    text: taskRow.modelData.at
+                    color: Theme.fgDim
+                    font.pixelSize: Math.max(10, Theme.fontSmall - 1)
+                }
+            }
+        }
         Txt {
             visible: root.dayEvents.length > 5
             text: "+" + (root.dayEvents.length - 5) + " more"
@@ -196,7 +248,7 @@ BarPopup {
             font.pixelSize: Theme.fontSmall
         }
         Txt {
-            visible: root.dayEvents.length === 0
+            visible: root.dayEvents.length === 0 && root.dayTasks.length === 0
             width: parent.width
             wrapMode: Text.Wrap
             text: Agenda.error !== "" ? Agenda.error
@@ -204,6 +256,12 @@ BarPopup {
                 : "Nothing on this day."
             color: Theme.fgFaint
             font.pixelSize: Theme.fontSmall
+        }
+        Btn {                                   // the day in STRATA: its whole checklist, a new task for it
+            label: "OPEN IN STRATA"
+            flat: true
+            fontSize: 10
+            onClicked: Journal.openDay(root.selectedKey)
         }
     }
 }

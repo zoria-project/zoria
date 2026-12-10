@@ -1,19 +1,19 @@
 #!/bin/sh
-# ReviSH installer for Hyprland and Wayfire (labwc is offered as experimental).
+# ZAIAC installer for Hyprland and Wayfire (labwc is offered as experimental).
 #
 #   ./install.sh               ask what you want, show the plan, then do it (in a terminal: full-screen pages, the keys
 #                              at the foot of each; --plain asks in plain lines instead)
 #   ./install.sh --plan        ask, show the plan, and stop there (nothing is changed)
 #   ./install.sh --yes         no questions: what is installed already, the default preset, no extras
 #   ./install.sh --check       only report what is installed and what is missing
-#   ./install.sh --uninstall   remove the ReviSH parts again
+#   ./install.sh --uninstall   remove the ZAIAC parts again
 #   ./install.sh --help        every option of the setup itself (--preset, --labwc, --sddm, --greeter, --system ...)
 #
 # It asks five things, each with what is on this computer already marked:
 #   1. the compositors (at least one: Hyprland and Wayfire are supported, labwc is experimental)
 #   2. the look to start on (the preset families; every one can be changed later in Settings)
 #   3. optional software, by kind: terminals, file managers, browsers, media, virtual machines, containers, local AI
-#   4. what ReviSH's own features use and is missing here
+#   4. what ZAIAC's own features use and is missing here
 #   5. the author's other programs, as they are on GitHub today (github.com/Re-V0: asked when you get there)
 # Then it shows one plan: the packages, the downloads, the setup. Nothing is installed before you say yes to it. The
 # commands that need root are run with sudo only if you say so; otherwise they are printed for you to run. When a
@@ -22,7 +22,7 @@
 # Inside, every list (what was picked, the packages, the files) is one entry a line, never words glued together, and a
 # command is run from its separate words: a name can not run into its neighbour.
 #
-# The setup itself is part of ReviSH's own program (tools/helper, C++): a checkout builds it first (c++ and nothing else).
+# The setup itself is part of ZAIAC's own program (tools/helper, C++): a checkout builds it first (c++ and nothing else).
 set -u
 here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 helper="$here/bin/revish-helper"
@@ -37,14 +37,14 @@ say() { printf '%s\n' "$*"; }
 ui=""               # set further down: the questions as full-screen pages
 title() { [ -n "$ui" ] && return 0; printf '\n%s%s%s\n' "$B" "$1" "$N"; [ -n "${2:-}" ] && printf '%s%s%s\n' "$D" "$2" "$N"; return 0; }
 
-# ---- ReviSH's own program, built here when it is missing or older than its source; what it compiles is shown
+# ---- ZAIAC's own program, built here when it is missing or older than its source; what it compiles is shown
 if [ ! -x "$helper" ] || [ -w "$here" ]; then
-    command -v c++ >/dev/null 2>&1 || [ -x "$helper" ] || { echo "a C++ compiler is required to build ReviSH (sudo pacman -S --needed gcc)" >&2; exit 1; }
+    command -v c++ >/dev/null 2>&1 || [ -x "$helper" ] || { echo "a C++ compiler is required to build ZAIAC (sudo pacman -S --needed gcc)" >&2; exit 1; }
     stale=""
     [ -x "$helper" ] || stale=1
     [ -n "$stale" ] || [ -n "$(find "$here/tools/helper" -newer "$helper" \( -name '*.cpp' -o -name '*.hpp' \) 2>/dev/null | sed -n 1p)" ] && stale=1
     if [ -n "$stale" ]; then
-        say "${B}Building ReviSH's own program${N} ${D}(tools/helper; the first time takes about a minute)${N}" >&2
+        say "${B}Building ZAIAC's own program${N} ${D}(tools/helper; the first time takes about a minute)${N}" >&2
         REVISH_BUILD_PROGRESS=1 sh "$here/scripts/build-helper.sh" --if-stale >&2 || { [ -x "$helper" ] || { say "${R}it did not build: see the compiler's words above${N}" >&2; exit 1; }; }
         say "${G}built${N}" >&2
     fi
@@ -92,7 +92,7 @@ have() {            # is this package on the computer
     pacman -Qq "$1" >/dev/null 2>&1
 }
 command -v pacman >/dev/null 2>&1 || [ -n "${REVISH_INSTALL_INSTALLED+x}" ] || {
-    say "${Y}This installer proposes packages by their Arch names (pacman). On another system it only sets ReviSH up:${N}"
+    say "${Y}This installer proposes packages by their Arch names (pacman). On another system it only sets ZAIAC up:${N}"
     if [ -n "$preset" ]; then setup --preset "$preset"; else setup; fi
 }
 
@@ -167,7 +167,7 @@ width=$( (stty size 2>/dev/null || echo "24 100") | cut -d' ' -f2); case "$width
 [ "$width" -gt 120 ] && width=120; [ "$width" -lt 50 ] && width=50
 wrap() { printf '%s\n' "$1" | fold -s -w $((width - 9)) | sed 's/[[:space:]]*$//; s/^/        /'; }
 
-say "${B}ReviSH${N}  a desktop shell for Hyprland and Wayfire"
+say "${B}ZAIAC${N}  a desktop shell for Hyprland and Wayfire"
 say "${D}Nothing is installed or changed until you have seen the plan and said yes.${N}"
 
 wanted=""                                   # every package asked for: one a line
@@ -178,7 +178,7 @@ want_all() { old=$IFS; IFS=$nl; for e in $1; do IFS=$old; want "$e"; IFS=$nl; do
 title "1. Compositors" "Hyprland and Wayfire are supported; labwc is experimental. At least one; you pick one at login."
 comps_all="hyprland${tab}tiling and floating, the most effects
 wayfire${tab}floating, plugins, the 3D desktop
-labwc${tab}EXPERIMENTAL: light stacking windows; parts of ReviSH are missing there"
+labwc${tab}EXPERIMENTAL: light stacking windows; parts of ZAIAC are missing there"
 there=""; for c in hyprland wayfire labwc; do have "$c" && there="$there $c"; done
 if [ -z "$ui" ]; then
     show "$comps_all"
@@ -190,15 +190,15 @@ while :; do
         entries "$comps_all" > "$spec"
         page multi 1 "Compositors" "Hyprland and Wayfire are supported; labwc is experimental. You pick one at login.$([ -n "$there" ] && printf ' Here already:%s; add more if you like.' "$there" || printf ' None is installed yet: pick at least one.')$comp_note" \
             || { show "$comps_all"; choose "$(first_column "$comps_all")"; }
-        comp_note=" ReviSH needs one of them."
+        comp_note=" ZAIAC needs one of them."
     else choose "$(first_column "$comps_all")"; fi
     compositors=$picked
     [ -n "$there$compositors" ] && break
     [ -n "$yes" ] && { compositors="wayfire$nl"; say "${D}(none here and no one to ask: wayfire)${N}"; break; }
-    say "${R}ReviSH needs one of them.${N}"
+    say "${R}ZAIAC needs one of them.${N}"
 done
 want_all "$compositors"
-# labwc (experimental since 2026-12-09) newly chosen gets ReviSH's configuration written; one that is here already
+# labwc (experimental since 2026-12-09) newly chosen gets ZAIAC's configuration written; one that is here already
 # keeps yours (--labwc asks for it)
 want_labwc=""
 case "$nl$compositors" in *"${nl}labwc$nl"*) case " $there " in *" labwc "*) ;; *) want_labwc=1 ;; esac ;; esac
@@ -258,10 +258,10 @@ group() {           # group TITLE ITEMS ("name<TAB>words" lines)
     want_all "$picked"
     for p in $(first_column "$2"); do asked="$asked$p "; done
 }
-group "Terminals" "alacritty${tab}the one ReviSH's keys open by default
+group "Terminals" "alacritty${tab}the one ZAIAC's keys open by default
 foot${tab}small and fast
 kitty${tab}tabs, images, ligatures"
-group "File managers" "nemo${tab}the one ReviSH's right-click actions are made for
+group "File managers" "nemo${tab}the one ZAIAC's right-click actions are made for
 dolphin${tab}KDE's
 thunar${tab}light
 pcmanfm-qt${tab}the lightest"
@@ -279,14 +279,14 @@ group "Containers" "podman${tab}rootless containers (COMPUTE)
 docker${tab}
 distrobox${tab}other distributions in a container"
 group "Local AI" "llama-cpp${tab}the server NOX and COMPUTE start models with"
-group "Login screen" "sddm${tab}the graphical login ReviSH has a theme for
-greetd${tab}the small one ReviSH's own greeter uses"
+group "Login screen" "sddm${tab}the graphical login ZAIAC has a theme for
+greetd${tab}the small one ZAIAC's own greeter uses"
 if [ -n "$ui" ]; then
     page multi 3 "Optional software" "None of it is needed. Pick what you want on this desktop; what is here already is marked." && want_all "$picked"
 fi
 
-# ---------------------------------------------------------------------------------------------- 4. what ReviSH's features use
-title "4. What ReviSH's own features use" "Missing on this computer. Each feature works without its program, it just is not there."
+# ---------------------------------------------------------------------------------------------- 4. what ZAIAC's features use
+title "4. What ZAIAC's own features use" "Missing on this computer. Each feature works without its program, it just is not there."
 deps=$("$helper" install --deps-tsv 2>/dev/null)
 features=""                                    # "packages<TAB>what for" lines: an entry may be two packages, it is still one entry
 old_ifs=$IFS; IFS=$nl
@@ -295,7 +295,7 @@ for row in $deps; do
     grp=$(printf '%s' "$row" | cut -f1); pkg=$(printf '%s' "$row" | cut -f3); why=$(printf '%s' "$row" | cut -f4); ok=$(printf '%s' "$row" | cut -f5)
     IFS=$nl
     [ "$grp" = recommended ] || [ "$grp" = optional ] || continue
-    case "$pkg" in "("*|"") continue ;; esac                 # built as your user by a script of ReviSH's: not a package
+    case "$pkg" in "("*|"") continue ;; esac                 # built as your user by a script of ZAIAC's: not a package
     IFS=$old_ifs
     skip=""; all=1
     for p in $pkg; do
@@ -310,7 +310,7 @@ done
 IFS=$old_ifs
 if [ -z "$features" ]; then say "  ${G}nothing is missing${N}"
 else
-    if [ -n "$ui" ] && entries "$features" > "$spec" && page multi 4 "What ReviSH's own features use" "Missing on this computer. Each feature works without its program, it just is not there."; then :
+    if [ -n "$ui" ] && entries "$features" > "$spec" && page multi 4 "What ZAIAC's own features use" "Missing on this computer. Each feature works without its program, it just is not there."; then :
     else show "$features"; choose "$(first_column "$features")"; fi
     want_all "$picked"
 fi
@@ -384,9 +384,9 @@ if [ -n "$ui" ] && [ -z "$plan_only" ]; then
             printf 'T\tprograms      sudo pacman -U (the downloads, from %s)\n' "$cache"
             printf 'T\t              not verified by a signature: you trust what github.com/Re-V0 serves over HTTPS\n'
         fi
-        printf 'T\tReviSH        the look: %s%s\n' "$preset" "$([ -n "$want_labwc" ] && printf ' · labwc (experimental) gets its configuration (yours is backed up first)')"
+        printf 'T\tZAIAC         the look: %s%s\n' "$preset" "$([ -n "$want_labwc" ] && printf ' · labwc (experimental) gets its configuration (yours is backed up first)')"
         printf 'T\ticon themes   two icon sets into ~/.local/share/icons (upstream authors and licences kept)\n'
-        printf 'T\tlogin screen  a ReviSH entry for:%s (needs root: /usr/share/wayland-sessions)\n' "$sessions"
+        printf 'T\tlogin screen  a ZAIAC entry for:%s (needs root: /usr/share/wayland-sessions)\n' "$sessions"
         printf 'I\tsudo\tInstall, with sudo\tpackages and the login-screen entries are run with sudo (it asks for your password)\t\n'
         printf 'I\tprint\tInstall, no root\twhat needs root is printed for you to run yourself\t\n'
         printf 'I\tcancel\tCancel\tnothing is changed\t\n'
@@ -407,9 +407,9 @@ if [ -n "$apps" ]; then
     say "  ${B}programs${N}      sudo pacman -U $(oneline "$files")"
     say "                ${Y}not verified by a signature: you trust what github.com/Re-V0 serves over HTTPS${N}"
 fi
-say "  ${B}ReviSH${N}        the look: $preset$([ -n "$want_labwc" ] && printf ' · labwc (experimental) gets its configuration (yours is backed up first)')"
+say "  ${B}ZAIAC${N}         the look: $preset$([ -n "$want_labwc" ] && printf ' · labwc (experimental) gets its configuration (yours is backed up first)')"
 say "  ${B}icon themes${N}   Suru++ Asprómauros, Cawnonical Mono-Glyph (Black) into ~/.local/share/icons ${D}(upstream authors & licences kept)${N}"
-say "  ${B}login screen${N}  a ReviSH entry for:$sessions ${D}(needs root: /usr/share/wayland-sessions)${N}"
+say "  ${B}login screen${N}  a ZAIAC entry for:$sessions ${D}(needs root: /usr/share/wayland-sessions)${N}"
 [ -n "$plan_only" ] && { say ""; say "${D}--plan: nothing was changed.${N}"; exit 0; }
 
 if [ -z "$plan_choice" ]; then

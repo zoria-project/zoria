@@ -110,7 +110,7 @@ Singleton {
         c.done = true
         update(c)
         if (!c.silent) {
-            Quickshell.execDetached(["notify-send", "-a", "ReviSH", "-u", "critical", "-i", "alarm-symbolic",
+            Quickshell.execDetached(["notify-send", "-a", "ZAIAC", "-u", "critical", "-i", "alarm-symbolic",
                 "TIMER // " + c.label, "finished · " + fmt(c.duration)])
             Quickshell.execDetached(["sh", "-c",
                 "f=/usr/share/sounds/freedesktop/stereo/alarm-clock-elapsed.oga; [ -f \"$f\" ] || f=/usr/share/sounds/freedesktop/stereo/complete.oga; "
