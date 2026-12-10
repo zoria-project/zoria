@@ -805,6 +805,9 @@ class DrivesTheSystemMounts(Base):
         self.assertIn(("adata", f"wake://{self.adata}"), places)   # plugged in: a click mounts it
         self.assertFalse([p for p in places if "lexar" in p[0] or str(self.lexar) in p[1]])   # its drive is nowhere: no row at all, and nothing tried
         self.assertIn(("usb", str(self.usb)), places)
+        marks = {p["path"]: p.get("eject", False) for p in state["places"]}
+        self.assertTrue(marks[str(self.usb)])                       # a mounted drive carries the mark that unmounts it
+        self.assertEqual([path for path, on in marks.items() if on], [str(self.usb)])   # nothing else does: not the system, not a sleeping drive
         self.assertNotIn("mount:///dev/fake1p1", [p for _, p in places])   # the same drive is not listed twice
         self.assertIn(("old", str(pin)), places)                    # kept in Places though it cannot be seen: nobody asked whether it exists
         self.assertEqual(state["path"], str(self.tmp))              # the tabs of last time are not gone back to

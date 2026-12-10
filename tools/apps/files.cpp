@@ -216,6 +216,7 @@ constexpr int RoleWhen = Qt::UserRole + 6;
 constexpr int RoleThumb = Qt::UserRole + 7;
 constexpr int RoleGroup = Qt::UserRole + 8;
 constexpr int RoleUsage = Qt::UserRole + 9;
+constexpr int RoleEject = Qt::UserRole + 19;                      // a drive's row that can be unmounted: it carries the mark for it
 class EntryItem : public QTreeWidgetItem {
 public:
     using QTreeWidgetItem::QTreeWidgetItem;
@@ -311,12 +312,31 @@ private:
 class PlaceDelegate : public QStyledItemDelegate {
 public:
     using QStyledItemDelegate::QStyledItemDelegate;
-    QColor track, fill, warn;
+    QColor track, fill, warn, ink, inkOver;
+    QPoint over{-1, -1};                                             // where the pointer is in the list, for the mark under it
+    // the square at a row's right end where its unmount mark is
+    static QRect ejectSpot(const QRect& row) { return QRect(row.right() - 26, row.top() + (row.height() - 22) / 2, 22, 22); }
     void paint(QPainter* g, const QStyleOptionViewItem& option, const QModelIndex& index) const override {
         QStyledItemDelegate::paint(g, option, index);
+        if (index.data(RoleEject).toBool()) {                       // a bar with an arrowhead over it, as on any player
+            QRect spot = ejectSpot(option.rect);
+            g->save();
+            g->setRenderHint(QPainter::Antialiasing);
+            bool on = spot.contains(over);
+            if (on) { g->setPen(Qt::NoPen); g->setBrush(track); g->drawRoundedRect(spot, 5, 5); }
+            QPen pen(on ? inkOver : ink, 1.4, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin);
+            g->setPen(pen);
+            g->setBrush(Qt::NoBrush);
+            QPointF c = spot.center();
+            QPainterPath p;
+            p.moveTo(c.x() - 4.5, c.y() + 0.5); p.lineTo(c.x(), c.y() - 4.5); p.lineTo(c.x() + 4.5, c.y() + 0.5); p.closeSubpath();
+            p.moveTo(c.x() - 4.5, c.y() + 4); p.lineTo(c.x() + 4.5, c.y() + 4);
+            g->drawPath(p);
+            g->restore();
+        }
         QVariant used = index.data(RoleUsage);
         if (!used.isValid()) return;
-        QRectF r(option.rect.left() + 38, option.rect.bottom() - 5, option.rect.width() - 52, 3);
+        QRectF r(option.rect.left() + 38, option.rect.bottom() - 5, option.rect.width() - 52 - (index.data(RoleEject).toBool() ? 20 : 0), 3);
         if (r.width() < 12) return;
         g->save();
         g->setRenderHint(QPainter::Antialiasing);
@@ -494,6 +514,7 @@ public:
         {
             QJsonObject o{{"label", m_places->item(i)->text()}, {"path", m_places->item(i)->data(RolePath).toString()}};
             if (m_places->item(i)->data(RoleUsage).isValid()) o.insert("used", m_places->item(i)->data(RoleUsage).toDouble());
+            if (m_places->item(i)->data(RoleEject).toBool()) o.insert("eject", true);
             out.append(o);
         }
         return out;
@@ -683,6 +704,10 @@ protected:
     }
 
     bool eventFilter(QObject* watched, QEvent* event) override {
+        if (m_places && watched == m_places->viewport() && (event->type() == QEvent::MouseMove || event->type() == QEvent::Leave)) {
+            m_placeDelegate->over = event->type() == QEvent::Leave ? QPoint(-1, -1) : static_cast<QMouseEvent*>(event)->pos();
+            m_places->viewport()->update();                         // the unmount mark lights up under the pointer
+        }
         if (watched == m_crumbs && event->type() == QEvent::MouseButtonPress) { typePath(); return true; }
         if (watched == m_pathEdit && event->type() == QEvent::KeyPress) {
             auto* ke = static_cast<QKeyEvent*>(event);
@@ -963,6 +988,8 @@ private:
         m_places = new DropView<QListWidget>(central);
         m_places->setObjectName("fmPlaces");
         m_placeDelegate = new PlaceDelegate(m_places);
+        m_places->setMouseTracking(true);
+        m_places->viewport()->installEventFilter(this);
         m_places->setItemDelegate(m_placeDelegate);
         m_places->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
 
@@ -1211,6 +1238,10 @@ private:
 
         connect(m_places, &QListWidget::itemClicked, this, [this](QListWidgetItem* it) {
             QString to = it ? it->data(RolePath).toString() : QString();
+            if (it && it->data(RoleEject).toBool() && PlaceDelegate::ejectSpot(m_places->visualItemRect(it)).contains(m_places->viewport()->mapFromGlobal(QCursor::pos()))) {
+                unmountDrive(to, false);                            // the mark, not the row: unmount, do not go there
+                return;
+            }
             if (to.startsWith("mount://")) mountDrive(to.mid(8));
             else if (to.startsWith("wake://")) wakeDrive(to.mid(7), to.mid(7));
             else if (QString mp = fq::asleepUnder(to); !mp.isEmpty()) wakeDrive(mp, to);     // a place on a drive that is not mounted
@@ -1293,6 +1324,10 @@ private:
             QString label = vol.rootPath() != m.point || vol.displayName().isEmpty() || vol.displayName() == m.point ? QFileInfo(m.point).fileName() : vol.displayName();
             addPlace(label, m.point, "drive-removable-media", "disk");
             usage(m.point);
+            if (auto* row = m_places->item(m_places->count() - 1); row && row->data(RolePath).toString() == m.point && isDriveMount(m.point)) {
+                row->setData(RoleEject, true);
+                row->setToolTip(row->toolTip() + (row->toolTip().isEmpty() ? "" : "\n") + "The mark at the right unmounts it");
+            }
         }
         QList<QJsonObject> loose = unmounted();
         QSet<QString> mountedNow;
@@ -1449,6 +1484,8 @@ private:
         m_placeDelegate->track = QColor(apptheme::mix(shellTone, t.fg, 0.14));
         m_placeDelegate->fill = QColor(apptheme::mix(shellTone, t.accent, 0.75));
         m_placeDelegate->warn = QColor(t.critical);
+        m_placeDelegate->ink = QColor(t.fgDim);
+        m_placeDelegate->inkOver = QColor(t.fg);
 
         QString qss = QString(R"(
             QMainWindow, QWidget { background-color: %1; color: %2; font-family: "%3", "Inter", "Noto Sans", sans-serif; font-size: %4px; }
