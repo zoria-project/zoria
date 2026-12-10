@@ -37,7 +37,7 @@ ShellRoot {
     id: root
     // when this generation of the shell finished building (inspect reports it: a preset switch is through when it changes)
     property real loadedAt: 0
-    Component.onCompleted: loadedAt = Date.now()
+    Component.onCompleted: { loadedAt = Date.now(); Duties.keeper }       // Duties: awake from the start, it is what reminds
 
     // global shortcuts arrive from the KWin script kwin/revish-shortcuts
     // The migrated installation must not silently recreate removed KDE integrations.
@@ -225,6 +225,11 @@ ShellRoot {
         function dockList(): string { return JSON.stringify(Windows.dockWindows.map(w => ({ title: String(w.id.title) }))) }
         function pins(): string { return JSON.stringify(Pins.current) }                       // the dock's pins on the workspace in front
         function pin(key: string): void { Pins.toggle(key) }
+        // ROADMAP 70: an application on the desktop, a picture of your own for it, and what a right click on it offers
+        function deskShortcut(id: string, on: bool): void { Icons.setOnDesk(id, on) }
+        function ownIcon(id: string, path: string): void { Icons.setOwn(id, path) }
+        function iconOf(id: string): string { const e = DesktopEntries.byId(id); return Icons.resolve(e ? e.icon : "", id) }
+        function appMenu(id: string): string { return JSON.stringify(Icons.appMenu(DesktopEntries.byId(id)).map(i => i ? i.label : "-")) }
         // TASKS as it lists them (ROADMAP 63): the previous window first, each with the workspace it is on
         function taskList(): string { return JSON.stringify(Windows.byRecency(Windows.windows).filter(w => w.id !== Windows.tasksFrom).map(w => ({ title: String(w.id.title), app: w.cls, place: Windows.workspaceLabel(w.id), minimized: Windows.isMinimized(w.id) }))) }
         function windowList(): string { return JSON.stringify(Windows.windows.map(w => ({ title: String(w.id.title), minimized: Windows.isMinimized(w.id), active: w.id === Windows.activeId }))) }
@@ -266,6 +271,18 @@ ShellRoot {
         function forget(day: string, what: string): void { Journal.forget(day, what) }   // play:N, music, apps, all
         function scan(): void { Journal.scan() }
         function open(): void { Panels.setOpen("strata", true) }
+        // tasks and habits (services/Duties.qml); a time at the end of the text is its reminder
+        function taskAdd(text: string, day: string): string { return Duties.addTask(text, day) }
+        function habitAdd(text: string): string { return Duties.addHabit(text) }
+        function dutyToggle(id: string, day: string): void { Duties.toggle(id, day) }
+        function dutyRemove(id: string): void { Duties.remove(id) }
+        function dutyAt(id: string, at: string): bool { if (at === "") { Duties.setAt(id, ""); return true } return Duties.setWhen(id, at) }      // its reminder: "22:40", "+5" (minutes from now), or "" for none
+        function duties(day: string): string {
+            const d = day || Journal.today
+            return JSON.stringify({ tasks: Duties.tasksOn(d), habits: Duties.habitsOn(d).map(h => ({ id: h.id, text: h.text, at: h.at, done: !!h.checks[d], run: Duties.run(h, d) })),
+                                    open: Duties.openCount(d), lastReminder: Duties.lastReminder, ready: Duties.ready, keeper: Duties.keeper })
+        }
+        function remind(): void { Duties.remind() }
     }
     IpcHandler {
         // LOCKET, the passwords and the keys (services/Locket.qml): what is known, never a secret, and no attribute beyond an
@@ -374,6 +391,8 @@ ShellRoot {
         function domain(name: string): void { Settings.openDomain(name.replace(/_/g, " ")) }      // open the settings on one page: PARTS, MY CHANGES, ...
         function page(): string { return Settings.shownPage }
         function open(name: string): void { Panels.setOpen(name, true) }
+        function bring(name: string): void { Panels.bring(name) }                                  // what a launcher does: open, or forward
+        function isOpen(name: string): bool { return Panels.isOpen(name) }
         function close(name: string): void { Panels.setOpen(name, false) }
         function minimize(name: string): void { Panels.minimize(name) }
         // what Settings → Apps → Panels does (an argument with a comma is split by `qs ipc`, so lists are not passed whole)

@@ -83,8 +83,59 @@ Singleton {
         return ""
     }
 
+    // ---- your own picture for an application (ROADMAP 70; Config.iconOverrides, desktop id -> path). Every place asks
+    // resolve() with the entry's icon name or the window's class, so the picture is found by either.
+    readonly property var ownByIcon: {
+        const out = {}, own = Config.iconOverrides || {}
+        for (const id in own) {
+            const e = DesktopEntries.byId(id) || DesktopEntries.byId(String(id).replace(/\.desktop$/, ""))
+            if (e && e.icon) out[String(e.icon)] = own[id]
+            out["id:" + String(id).replace(/\.desktop$/, "").toLowerCase()] = own[id]
+        }
+        return out
+    }
+    function own(iconName, cls) {
+        const m = ownByIcon
+        const p = (iconName && m[String(iconName)]) || (cls && m["id:" + String(cls).toLowerCase()]) || ""
+        return p ? "file://" + p : ""
+    }
+    function hasOwn(id) { return !!(Config.iconOverrides || {})[id] }
+    function setOwn(id, path) {
+        const m = Object.assign({}, Config.iconOverrides || {})
+        if (path) m[id] = path; else delete m[id]
+        Settings.set(Settings.schema.find(i => i.key === "iconOverrides"), m)
+    }
+    // the file dialog, then that picture for that application
+    property string pickingFor: ""
+    function pickOwn(id) { pickingFor = id; ownPicker.running = false; ownPicker.running = true }
+    property Process ownPicker: Process {
+        command: ["sh", Quickshell.shellPath("scripts/avatar.sh"), "pick", "A picture for this application"]
+        stdout: StdioCollector { onStreamFinished: { const f = text.trim(); if (f !== "" && root.pickingFor !== "") root.setOwn(root.pickingFor, f); root.pickingFor = "" } }
+    }
+    // ---- applications on the desktop as shortcuts (Config.desktopShortcuts)
+    function onDesk(id) { return (Config.desktopShortcuts || []).indexOf(id) >= 0 }
+    function setOnDesk(id, on) {
+        const list = (Config.desktopShortcuts || []).filter(k => k !== id)
+        if (on) list.push(id)
+        Settings.set(Settings.schema.find(i => i.key === "desktopShortcuts"), list)
+    }
+    // what a right click on an application offers, everywhere (launchers, the desktop): the same list
+    function appMenu(entry, after) {
+        if (!entry) return []
+        const id = String(entry.id), done = after || (() => {})
+        const list = [{ label: "Open", run: () => { done(); entry.execute() } },
+                      { label: Pins.has(id) ? "Unpin" : "Pin", run: () => Pins.toggle(id) },
+                      { label: onDesk(id) ? "Remove Desktop Shortcut" : "Add Desktop Shortcut", run: () => setOnDesk(id, !onDesk(id)) },
+                      null,
+                      { label: "Change Icon…", run: () => { done(); pickOwn(id) } }]
+        if (hasOwn(id)) list.push({ label: "Restore Default Icon", run: () => setOwn(id, "") })
+        return list
+    }
+
     function resolve(iconName, cls) {
-        let p = lookupSingle(iconName)
+        let p = own(iconName, cls)
+        if (p !== "") return p
+        p = lookupSingle(iconName)
         if (p !== "") return p
         const c = String(cls || "").trim()
         if (c === "") return ""

@@ -230,6 +230,22 @@ Singleton {
         return Object.keys(t).map(k => ({ app: k, s: t[k] })).sort((x, y) => y.s - x.s)
     }
     readonly property int activeSecs: appTotals.reduce((n, a) => n + a.s, 0)
+    // The applications as columns (the user, 2026-12-10: bars, not one mixed lane): the five with the most time have a
+    // column each, in that order; whatever else was in front shares the last one. A column has one colour, the same in
+    // the day's hours and in the totals beside them.
+    readonly property int laneMax: 5
+    readonly property var lanes: {
+        const top = appTotals.slice(0, laneMax).map(a => ({ app: a.app, s: a.s, rest: false }))
+        const rest = appTotals.slice(laneMax)
+        if (rest.length) top.push({ app: rest.length === 1 ? rest[0].app : "other (" + rest.length + ")", s: rest.reduce((n, a) => n + a.s, 0), rest: rest.length > 1 })
+        return top
+    }
+    function laneOf(app) { const i = appTotals.findIndex(a => a.app === app); return i < 0 ? 0 : Math.min(i, lanes.length - 1) }
+    function laneColor(i) {
+        const pal = [Theme.accent, Theme.amber, Qt.tint(Theme.accent, Theme.alpha(Theme.fg, 0.5)), Qt.tint(Theme.amber, Theme.alpha(Theme.fg, 0.45)),
+                     Qt.tint(Theme.accent, Theme.alpha(Theme.amber, 0.5)), Theme.fgDim]
+        return pal[Math.min(i, pal.length - 1)]
+    }
 
     // ------------------------------------------------------------------ your words for the day
     property string entry: ""

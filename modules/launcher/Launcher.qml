@@ -412,9 +412,22 @@ PanelWindow {
             }
         }
 
+        // the panels, by name, by short name or by what they are for (the same list as ":" and every other launcher)
+        const panelNames = []
+        if (q.length >= 2) {
+            for (const p of Panels.list) {
+                let sc = Math.max(fuzzy(p.label || "", q), fuzzy(p.alias || "", q))
+                if (sc < 35 && q.length >= 3 && String(p.desc || "").toLowerCase().indexOf(q) >= 0) sc = 35
+                if (sc < 35) continue
+                panelNames.push(String(p.label))
+                hits.push({ kind: "special", name: p.label + "  —  " + p.desc + (Panels.isOpen(p.key) ? "   [open]" : ""), act: "panel", panel: p.key, s: sc + 8 })
+            }
+        }
+
         // built-in commands (the > palette, searchable without the prefix)
         if (q !== "") {
             for (const p of palette) {
+                if (panelNames.some(n => p.desc.indexOf(n + " ") === 0)) continue      // that panel is in the list already
                 let sc = fuzzy(p.name, q)
                 if (sc === 0 && q.length >= 3 && p.desc.toLowerCase().indexOf(q) >= 0) sc = 30
                 if (sc < 30) continue
@@ -515,6 +528,8 @@ PanelWindow {
     // a right click on a path or a clipboard entry: send it to NOX, the local agent (services/Nox.qml); a path also gets
     // the quick verbs, summarise and (a file) rename by its content
     function noxMenu(r, at) {
+        // an application: pin, desktop shortcut, its icon (the same menu in every launcher and on the desktop)
+        if (r && r.kind === "app" && r.entry) { Menus.open(Icons.appMenu(r.entry, () => { Ui.launcher = false }), at.x, at.y, root.screen); return }
         if (!r || (r.kind !== "path" && r.kind !== "clip")) return
         const home = Quickshell.env("HOME") || "~"
         const nox = Nox.offered("files")
@@ -570,7 +585,7 @@ PanelWindow {
         else if (r.act === "admin") Ui.toggleAdmin()
         else if (r.act === "sidebar") Ui.sidebar = true
         else if (r.act === "reload") ShellLock.reload(true)
-        else if (r.act === "panel") Panels.toggle(r.panel)
+        else if (r.act === "panel") Panels.bring(r.panel)
     }
 
     function complete() {

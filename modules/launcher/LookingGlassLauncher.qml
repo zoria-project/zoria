@@ -259,8 +259,8 @@ Item {
                 glyph: "󰕮",
                 label: p.label || p.key.toUpperCase(),
                 badge: Panels.isOpen(p.key) ? "open" : "",
-                desc: "Toggle the " + (p.label || p.key) + " desktop application.",
-                run: () => { Ui.launcher = false; Panels.toggle(p.key) }
+                desc: p.desc || "",
+                run: () => { Ui.launcher = false; Panels.bring(p.key) }
             }))
         }
         if (node === "install") {
@@ -540,8 +540,10 @@ Item {
                         if (root.searching) root.searchIndex = rowItem.index
                         else root.menuIndex = rowItem.index
                         if (ev.button === Qt.RightButton) {
-                            if (rowItem.isApp && rowItem.appEntry)
-                                Pins.toggle(root.pinKeyFor(rowItem.appEntry))
+                            if (rowItem.isApp && rowItem.appEntry) {
+                                const at = rowMouse.mapToItem(null, ev.x, ev.y)
+                                Menus.open(Icons.appMenu(rowItem.appEntry, () => { Ui.launcher = false }), at.x, at.y, root.launcher.screen)
+                            }
                             else if (rowItem.isSearchRaw)
                                 root.launcher.noxMenu(rowItem.itemObj, rowMouse.mapToItem(null, ev.x, ev.y))
                         } else {

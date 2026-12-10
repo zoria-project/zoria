@@ -10,18 +10,22 @@ Flickable {
     clip: true
     boundsBehavior: Flickable.StopAtBounds
     contentHeight: 24 * hourH + 12
+    topMargin: Journal.lanes.length > 0 ? headH : 0
+    readonly property real headH: 34
 
     property real hourH: 44
     readonly property real labelW: 44
     readonly property real laneW: Math.max(60, width - labelW - 16)
     readonly property real appsX: labelW + 6
-    readonly property real appsW: laneW * 0.46
+    readonly property real appsW: laneW * 0.56
+    readonly property real colW: appsW / Math.max(1, Journal.lanes.length)      // one column an application
     readonly property real eventsX: appsX + appsW + 6
-    readonly property real eventsW: laneW * 0.34
+    readonly property real eventsW: laneW * 0.26
     readonly property real musicX: eventsX + eventsW + 6
     readonly property real notesX: musicX + 14
     readonly property bool isToday: Journal.viewDate === Journal.today
     function yOf(s) { return 6 + s / 3600 * hourH }
+    function short(s) { const h = Math.floor(s / 3600), m = Math.round(s % 3600 / 60); return h > 0 ? h + " h " + m : m + " min" }
     function hm(s) { const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return (h < 10 ? "0" : "") + h + ":" + (m < 10 ? "0" : "") + m }
     // each application keeps its colour from day to day: a hash of its name into the theme's few colours
     function appColor(app) {
@@ -65,26 +69,29 @@ Flickable {
             }
         }
 
-        Repeater {                                                      // the applications in front
+        Repeater {                                                      // each column's track, faint, the whole day long
+            model: Journal.lanes.length
+            Rectangle {
+                required property int index
+                x: root.appsX + index * root.colW
+                y: root.yOf(0)
+                width: root.colW - 3
+                height: 24 * root.hourH
+                color: Theme.alpha(Theme.fg, 0.035)
+            }
+        }
+        Repeater {                                                      // the applications in front: one column each
             model: Journal.view.apps || []
             Rectangle {
                 id: span
                 required property var modelData
-                x: root.appsX
+                readonly property int lane: Journal.laneOf(modelData.a)
+                x: root.appsX + lane * root.colW
                 y: root.yOf(modelData.s)
-                width: root.appsW
+                width: root.colW - 3
                 height: Math.max(2, root.yOf(modelData.e) - y)
-                radius: Math.min(Theme.radius, 3)
-                color: root.appColor(modelData.a)
-                opacity: 0.85
-                Text {
-                    visible: span.height >= 13
-                    x: 5; y: 1
-                    width: span.width - 10
-                    text: span.modelData.a
-                    color: Theme.bg; font.family: Theme.font; font.pixelSize: Theme.fontSmall - 1; font.bold: true
-                    elide: Text.ElideRight
-                }
+                radius: Math.min(Theme.radius, 2)
+                color: Journal.laneColor(lane)
                 MouseArea { id: spanMouse; anchors.fill: parent; hoverEnabled: true }
                 Rectangle {
                     visible: spanMouse.containsMouse
@@ -169,6 +176,39 @@ Flickable {
             width: root.laneW + 14; height: 1
             color: Theme.accent
             Timer { interval: 60000; running: parent.visible; repeat: true; onTriggered: parent.nowS = Journal.secs(new Date()) }
+        }
+    }
+
+    Rectangle {                                                         // the columns' names, staying at the top
+        visible: Journal.lanes.length > 0
+        parent: root                                                    // not the moving content
+        x: 0; y: 0; z: 6
+        width: root.width; height: root.headH
+        color: Theme.bg
+        Rectangle { anchors.bottom: parent.bottom; x: root.labelW; width: root.laneW + 10; height: 1; color: Theme.line }
+        Repeater {
+            model: Journal.lanes
+            Item {
+                id: head
+                required property var modelData
+                required property int index
+                x: root.appsX + index * root.colW
+                width: root.colW - 3
+                height: root.headH - 3
+                Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 3; color: Journal.laneColor(head.index) }
+                Text {
+                    y: 2; width: parent.width
+                    text: head.modelData.app
+                    color: Theme.fg; font.family: Theme.font; font.pixelSize: Theme.fontSmall - 1; font.bold: true
+                    elide: Text.ElideRight
+                }
+                Text {
+                    y: 15; width: parent.width
+                    text: root.short(head.modelData.s)
+                    color: Theme.fgDim; font.family: Theme.font; font.pixelSize: Theme.fontSmall - 2
+                    elide: Text.ElideRight
+                }
+            }
         }
     }
 

@@ -45,8 +45,8 @@ Item {
             })
         }
         if (mode === "panels") {
-            return (Panels.ordered || []).map(p => ({
-                bKind: "panel", panelKey: p.key, name: p.title, subtitle: p.tag, comment: p.about, icon: p.icon || "", cls: ""
+            return (Panels.list || []).map(p => ({
+                bKind: "panel", panelKey: p.key, name: p.label, subtitle: p.alias + (Panels.isOpen(p.key) ? " · open" : ""), comment: p.desc, icon: p.icon || "", cls: ""
             }))
         }
         if (mode.indexOf("cat:") === 0) {
@@ -126,7 +126,7 @@ Item {
         if (!b) return
         if (b.bKind === "app") launcher.launchApp(b.entry)
         else if (b.bKind === "window") { Ui.launcher = false; Windows.activate(b.winId) }
-        else if (b.bKind === "panel") { Ui.launcher = false; Panels.toggle(b.panelKey) }
+        else if (b.bKind === "panel") { Ui.launcher = false; Panels.bring(b.panelKey) }
     }
 
     function handle(key) {

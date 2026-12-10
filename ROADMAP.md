@@ -691,6 +691,11 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     day's view should show what was recorded on that date. Verify edits, restart, backup and restore with real
     entries, open tasks and several weeks of check-ins.
     The user, 2026-12-10: only tasks and habits with reminders; a small piece of work, not the full journal described above.
+    Done 2026-12-10 (`services/Duties.qml`, `components/StrataDuties.qml`): a checklist for the day shown, tasks
+    (late ones stay until done) and habits (every day, with the run of days); the bell on a row sets an optional
+    reminder typed to the minute, `+5` / `+120` (minutes from now) or `22:40`; the shell announces it once.
+    Also the user's, the same day: songs are kept only when asked (SONGS: ON/OFF in the panel, off by default), and
+    the applications are columns, one each, with the totals as bars. `tests/strata_duties.py`.
 
 60. **Develop GLOAM into a media manager for local libraries and external sites.** Make browsing large folders,
     searching metadata, arranging collections and resuming playback dependable. Let the user paste a supported
@@ -805,12 +810,22 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
 67. **Improve the Panels section in every launcher.** Use the same panel names and actions across launcher
     styles. Make the list easy to find, search and navigate with the keyboard. Clicking an entry or pressing
     Enter opens the selected panel and brings it forward if it is already open.
+    Done 2026-12-10: every launcher brings a picked panel forward (`Panels.bring`: open, or back from minimised;
+    never closes, which they did before), the ordinary search finds panels by name, short name or purpose, and the
+    command-centre launcher's panel rows have their names again (they read fields that did not exist).
+    `tests/launcher_panels.py` (the keyboard).
 68. **Preserve pins across preset changes.** Store the user's pins and their order independently of visual
     presets. Test pinning two apps, switching to a different launcher style, unpinning one there and switching
     back. The remaining pin and its position relative to other pins should survive a shell restart.
+    Done 2026-12-10: the pins were not marked as the user's own, so every preset switch reset them (the user lost
+    theirs that way). `dockPins` is `noPreset` now. `tests/pins_keep.py`.
 69. **Browse icon themes and colour schemes from TUNER.** Add separate discovery actions for icons and colours,
     as in KDE. Check the requested freedesktop.org destination and the community catalogue links before shipping
     so each action opens a page where the user can actually browse the corresponding themes.
 70. **Add right-click actions to launcher entries and desktop shortcuts.** From an application entry, offer
     Pin/Unpin, Add desktop shortcut and Change icon. On an existing shortcut, offer Change icon and Restore
     default icon. Store overrides per user and keep shortcuts tied to the same application after a preset change.
+    Done 2026-12-10 for the launcher's search results, the LOOKING GLASS launcher and the desktop (`Icons.appMenu`,
+    `Config.desktopShortcuts`, `Config.iconOverrides`, both the user's own across presets); the picture is chosen in
+    the file dialog. `tests/app_actions.py` (through the IPC; no pointer in a test). Not yet: the application grids
+    of the other launcher styles.

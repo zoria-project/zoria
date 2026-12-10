@@ -280,6 +280,7 @@ Singleton {
         { group: "STRATA", target: "config", key: "journal", type: "bool", label: "keep the day (on this computer only)", noPreset: true },
         { group: "STRATA", target: "config", key: "journalApps", type: "bool", label: "which application was in front (its name, never a title)", noPreset: true },
         { group: "STRATA", target: "config", key: "journalMusic", type: "bool", label: "what played", noPreset: true },
+        { group: "STRATA", target: "config", key: "journalReminders", type: "bool", label: "remind me of tasks and habits that have a time", noPreset: true },
         { group: "STRATA", target: "config", key: "journalDir", type: "string", label: "folder of your entries (~/…)", noPreset: true },
         // ------------------------------------------------------------------ LOCKET, the passwords and the keys (services/Locket.qml)
         { group: "LOCKET", target: "config", key: "locketClearSecs", type: "int", min: 5, max: 120, label: "a copied password is gone after (s)", noPreset: true },
@@ -337,6 +338,8 @@ Singleton {
         { group: "WORKSPACES", target: "config", key: "desktopIconsOn", type: "bool", label: "desktop icons (volumes, home, trash)", introducedBy: "desktop icons" },
         { group: "WORKSPACES", target: "config", key: "desktopIconSide", type: "enum", label: "desktop icon edge", introducedBy: "desktop icons", options: ["right", "left"] },
         { group: "WORKSPACES", target: "config", key: "desktopIconItems", type: "list", label: "desktop icon items (volumes, home, trash)", introducedBy: "desktop icons" },
+        { group: "WORKSPACES", target: "config", key: "desktopShortcuts", type: "list", label: "applications on the desktop (desktop ids)", editorOnly: true, noPreset: true },
+        { group: "LOOK", target: "config", key: "iconOverrides", type: "map", label: "your own pictures for applications", editorOnly: true, noPreset: true },
         { group: "WORKSPACES", target: "config", key: "desktopIconSize", type: "int", min: 24, max: 96, step: 4, label: "desktop icon size", introducedBy: "desktop icons" },
         { group: "LOOK", target: "config", key: "liveGreen", type: "bool", label: "live state in green", introducedBy: "AURORA GLASS" },
         { group: "BAR", target: "config", key: "barCenterClock", type: "bool", label: "hour centred between two sunburst fans", introducedBy: "MIDNIGHT" },

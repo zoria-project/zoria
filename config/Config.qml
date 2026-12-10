@@ -98,6 +98,10 @@ Singleton {
     property var dockPins: ["nemo", "firefox", "Alacritty"]
     property bool dockPerDesktop: true   // running apps of the current virtual desktop only
     property bool dockPinsPerWorkspace: false   // with dockPerDesktop: each workspace its own pinned apps (services/Pins.qml)
+    // yours, whatever the look (ROADMAP 70): applications put on the desktop as shortcuts (desktop ids, in order) and
+    // the pictures you gave applications in place of their own icon (desktop id -> a picture's path)
+    property var desktopShortcuts: []
+    property var iconOverrides: ({})
     property var dockWorkspacePins: ({})        // workspace number -> pinned desktop ids; a missing one uses dockPins
     property int baseDockIconSize: 40
     readonly property int dockIconSize: Math.max(20, Math.round(baseDockIconSize * uiScaleFactor))
@@ -219,7 +223,8 @@ Singleton {
     // STRATA, the day journal (services/Journal.qml, PRESETS D42): what it keeps, on this computer only, and where your words go
     property bool journal: true                // keep the day at all
     property bool journalApps: true            // which application was in front, and how long (its name only)
-    property bool journalMusic: true           // what played
+    property bool journalMusic: false          // what played (off unless you ask: the user, 2026-12-10)
+    property bool journalReminders: true       // tasks and habits with a time are announced at that time (services/Duties.qml)
     property string journalDir: "Documents/Journal"   // relative to $HOME: one markdown file a day
     // LOCKET, the passwords and the keys (services/Locket.qml, PRESETS D43)
     property int locketClearSecs: 20           // a copied password leaves the clipboard after this

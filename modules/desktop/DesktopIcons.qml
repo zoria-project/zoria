@@ -18,7 +18,9 @@ PanelWindow {
     implicitWidth: Config.desktopIconSize + 52
     exclusionMode: ExclusionMode.Ignore
     color: "transparent"
-    visible: Config.desktopIconsOn
+    // the look's own icons (volumes, home, trash) when it has them on; your shortcuts always, whatever the look
+    readonly property bool own: (Config.desktopShortcuts || []).length > 0
+    visible: Config.desktopIconsOn || own
     mask: Region { item: column }
     WlrLayershell.layer: WlrLayer.Bottom
     WlrLayershell.namespace: "revish-desktop"
@@ -55,10 +57,16 @@ PanelWindow {
 
     readonly property var entries: {
         const out = []
-        for (const k of Config.desktopIconItems) {
+        for (const k of (Config.desktopIconsOn ? Config.desktopIconItems : [])) {
             if (k === "volumes") for (const v of volumes) out.push(v)
             else if (k === "home") out.push({ name: "Home", path: Quickshell.env("HOME") || "/", icon: "user-home" })
             else if (k === "trash") out.push({ name: "Trash", path: "trash:///", icon: "user-trash" })
+        }
+        // the applications you put here (ROADMAP 70): tied to the application, not to a look
+        DesktopEntries.applications.values
+        for (const id of (Config.desktopShortcuts || [])) {
+            const e = DesktopEntries.byId(id) || DesktopEntries.byId(String(id).replace(/\.desktop$/, ""))
+            if (e) out.push({ name: e.name, path: "", icon: e.icon, app: e, appId: String(id) })
         }
         return out
     }
@@ -87,7 +95,7 @@ PanelWindow {
                     anchors.horizontalCenter: parent.horizontalCenter
                     y: 4
                     width: Config.desktopIconSize; height: width
-                    source: Icons.resolve(tile.modelData.icon, "")
+                    source: Icons.resolve(tile.modelData.icon, tile.modelData.appId || "")
                     fallbackText: tile.modelData.name
                     ink: tile.sel ? Theme.onAccent : Theme.fg
                 }
@@ -115,12 +123,21 @@ PanelWindow {
                         // the window hugs one side of the screen: the menu wants screen coordinates
                         const at = tileMouse.mapToItem(null, ev.x, ev.y)
                         const sx = Config.desktopIconSide === "right" ? at.x + root.screen.width - root.width : at.x
+                        if (tile.modelData.app) {
+                            const id = tile.modelData.appId, e = tile.modelData.app
+                            const list = [{ label: "Open", run: () => e.execute() }, { label: "Change Icon…", run: () => Icons.pickOwn(id) }]
+                            if (Icons.hasOwn(id)) list.push({ label: "Restore Default Icon", run: () => Icons.setOwn(id, "") })
+                            list.push(null)
+                            list.push({ label: "Remove Desktop Shortcut", run: () => Icons.setOnDesk(id, false) })
+                            Menus.open(list, sx, at.y, root.screen)
+                            return
+                        }
                         const path = tile.modelData.path
                         Menus.open([{ label: "Open", run: () => Icons.openFolder(path) }]
                                    .concat(path.startsWith("/") && Nox.offered("files") ? [{ label: "Send to NOX", run: () => Nox.attachPath(path, true) }] : []),
                                    sx, at.y, root.screen)
                     }
-                    onDoubleClicked: Icons.openFolder(tile.modelData.path)
+                    onDoubleClicked: { if (tile.modelData.app) tile.modelData.app.execute(); else Icons.openFolder(tile.modelData.path) }
                 }
             }
         }

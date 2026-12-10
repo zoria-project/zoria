@@ -36,9 +36,9 @@ case "${1:-}" in
         if command -v kdialog >/dev/null 2>&1; then
             # the dialog's own chatter on stderr (toolkit warnings) is not a message for the user: the shell shows what this
             # script says there, under your name
-            kdialog --title "Your picture" --getopenfilename "$HOME" "image/png image/jpeg image/webp image/svg+xml image/gif image/bmp" 2>/dev/null
+            kdialog --title "${2:-Your picture}" --getopenfilename "$HOME" "image/png image/jpeg image/webp image/svg+xml image/gif image/bmp" 2>/dev/null
         elif command -v zenity >/dev/null 2>&1; then
-            zenity --file-selection --title="Your picture" --filename="$HOME/" \
+            zenity --file-selection --title="${2:-Your picture}" --filename="$HOME/" \
                 --file-filter="Pictures | *.png *.jpg *.jpeg *.webp *.svg *.gif *.bmp *.PNG *.JPG *.JPEG" 2>/dev/null
         else
             echo "no file dialog: install kdialog or zenity, or type the path in the settings" >&2

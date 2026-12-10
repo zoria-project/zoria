@@ -24,7 +24,16 @@ FloatingPanel {
         if (Panels.hostKey !== "") Quickshell.execDetached(["qs", "-p", Quickshell.shellDir, "ipc", "call", "nox", "strata", Journal.viewDate])
         else Nox.summariseDay(Journal.viewDate)
     }
+    // Songs are kept only when asked (off by default; the user, 2026-12-10): one switch, here and in Settings → STRATA.
+    // The window is a process of its own, so the shell is told (it does the keeping) and this one follows at once.
+    function keepSongs(on) {
+        if (Panels.hostKey !== "") {
+            Quickshell.execDetached(["qs", "-p", Quickshell.shellDir, "ipc", "call", "action", "setting", "config.journalMusic", on ? "true" : "false"])
+            Config.journalMusic = on
+        } else Settings.set(Settings.schema.find(i => i.key === "journalMusic"), on)
+    }
     headerExtra: [
+        Btn { label: Config.journalMusic ? "SONGS: ON" : "SONGS: OFF"; active: Config.journalMusic; flat: true; fontSize: 10; onClicked: root.keepSongs(!Config.journalMusic) },
         // the record of the day shown, gone at two clicks (its file to the Trash; the written entry stays)
         Btn { label: "FORGET DAY"; confirm: true; danger: true; flat: true; fontSize: 10; onClicked: Journal.forget(Journal.viewDate, "all") },
         Btn { visible: Config.noxInStrata; label: "SUMMARISE"; flat: true; fontSize: 10; onClicked: root.summarise() },      // NOX, on this computer
@@ -69,6 +78,8 @@ FloatingPanel {
                 Btn { label: "›"; flat: true; fontSize: 12; enabled: Journal.viewDate < Journal.today; onClicked: Journal.step(1) }
                 Btn { label: "TODAY"; flat: true; fontSize: 10; visible: Journal.viewDate !== Journal.today; onClicked: Journal.show(Journal.today) }
             }
+
+            StrataDuties { Layout.fillWidth: true }          // tasks and habits of the day shown
 
             Txt { text: Theme.say("YOUR ENTRY"); color: Theme.fgDim; font.pixelSize: Theme.fontSmall; font.bold: true }
             Rectangle {
@@ -238,11 +249,28 @@ FloatingPanel {
                     color: Theme.fg; font.family: Theme.font; font.pixelSize: Theme.fontNormal
                 }
                 Repeater {
-                    model: Journal.appTotals.slice(0, 3)
-                    Text {
+                    model: Journal.lanes                // every column of the day, as a bar of its time
+                    Item {
+                        id: total
                         required property var modelData
-                        text: modelData.app + "  " + root.dur(modelData.s)
-                        color: Theme.fgDim; font.family: Theme.font; font.pixelSize: Theme.fontSmall
+                        required property int index
+                        width: parent.width
+                        height: Theme.px(18)
+                        Rectangle {
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: Math.max(3, (parent.width - 150) * total.modelData.s / Math.max(1, Journal.lanes[0].s))
+                            height: 8
+                            radius: 2
+                            color: Journal.laneColor(total.index)
+                        }
+                        Text {
+                            anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+                            width: 142
+                            horizontalAlignment: Text.AlignRight
+                            text: total.modelData.app + "  " + root.dur(total.modelData.s)
+                            color: Theme.fgDim; font.family: Theme.font; font.pixelSize: Theme.fontSmall
+                            elide: Text.ElideLeft
+                        }
                     }
                 }
                 Text {

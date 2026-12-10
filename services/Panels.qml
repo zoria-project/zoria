@@ -132,6 +132,9 @@ Singleton {
         open = o
         saveTimer.restart()
     }
+    // What every launcher does with a panel you pick (ROADMAP 67): open it, or bring it forward when it is open already
+    // (also back from minimised). Never closes: picking a thing by name is asking for it.
+    function bring(key) { setOpen(key, true) }
     // the browser (DRAGNET, bin/revish-dragnet) is a process of its own: toggled
     // over their sockets
     function toggle(key) {
