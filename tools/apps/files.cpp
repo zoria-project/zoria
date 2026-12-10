@@ -538,6 +538,8 @@ public:
     }
     QJsonArray headerJson() const { QJsonArray out; for (int c = 0; c < 4; ++c) out.append(m_tree->headerItem()->text(c)); return out; }
     static void thumbsByNeedForTest(bool on) { s_thumbsByNeed = on; }
+    void connectForTest(const QString& uri) { if (uri == "ask") askForServer(); else connectServer(uri); }
+    void disconnectForTest(const QString& path) { disconnectServer(path); }
     void queueDemoForTest(int many) { queueDemo(many); show(); QCoreApplication::processEvents(); pollQueue(); QCoreApplication::processEvents(); }
     void tidyAfterForTest(int ms) { m_tidyAfter = ms; m_tidyTold = true; }
     void mountForTest(const QString& device) { if (device.startsWith("wake://")) wakeDrive(device.mid(7), device.mid(7)); else mountDrive(device); }
@@ -1212,11 +1214,24 @@ private:
             if (path.isEmpty()) return;
             if (path.startsWith("mount://")) { mountDrive(path.mid(8)); return; }
             if (path.startsWith("wake://")) { wakeDrive(path.mid(7), path.mid(7)); return; }
+            if (path == "connect://") { askForServer(); return; }
+            if (path.startsWith("server://")) {
+                QMenu menu(this);
+                QString uri = path.mid(9);
+                connect(menu.addAction("Connect"), &QAction::triggered, this, [this, uri] { connectServer(uri); });
+                connect(menu.addAction("Forget This Server"), &QAction::triggered, this, [this, uri] { rememberServer(uri, false); });
+                menu.exec(m_places->viewport()->mapToGlobal(pos));
+                return;
+            }
             bool asleep = !fq::awake(path);
             QMenu menu(this);
             connect(menu.addAction(asleep ? "Mount and Open" : "Open"), &QAction::triggered, this, [this, path] {
                 if (QString mp = fq::asleepUnder(path); !mp.isEmpty()) wakeDrive(mp, path); else navigateTo(path, true);
             });
+            if (isServerTop(path)) {
+                connect(menu.addAction("Disconnect"), &QAction::triggered, this, [this, path] { disconnectServer(path); });
+                connect(menu.addAction("Disconnect and Forget"), &QAction::triggered, this, [this, path] { rememberServer(serverOf(path).uri, false); disconnectServer(path); });
+            }
             if (isDriveMount(path)) {                               // two different things, said apart
                 connect(menu.addAction("Unmount"), &QAction::triggered, this, [this, path] { unmountDrive(path, false); });
                 connect(menu.addAction("Safely Remove (Unmount and Power Off)"), &QAction::triggered, this, [this, path] { unmountDrive(path, true); });
@@ -1242,9 +1257,11 @@ private:
         connect(m_places, &QListWidget::itemClicked, this, [this](QListWidgetItem* it) {
             QString to = it ? it->data(RolePath).toString() : QString();
             if (it && it->data(RoleEject).toBool() && PlaceDelegate::ejectSpot(m_places->visualItemRect(it)).contains(m_places->viewport()->mapFromGlobal(QCursor::pos()))) {
-                unmountDrive(to, false);                            // the mark, not the row: unmount, do not go there
+                if (onNetwork(to)) disconnectServer(to); else unmountDrive(to, false);   // the mark, not the row: unmount, do not go there
                 return;
             }
+            if (to == "connect://") { askForServer(); return; }
+            if (to.startsWith("server://")) { connectServer(to.mid(9)); return; }
             if (to.startsWith("mount://")) mountDrive(to.mid(8));
             else if (to.startsWith("wake://")) wakeDrive(to.mid(7), to.mid(7));
             else if (QString mp = fq::asleepUnder(to); !mp.isEmpty()) wakeDrive(mp, to);     // a place on a drive that is not mounted
@@ -1366,6 +1383,34 @@ private:
             it->setToolTip(d.value("path").toString() + ", " + d.value("size").toString() + ", " + d.value("fstype").toString() + ": not mounted; click to mount");
             it->setForeground(QColor(m_theme.fgDim));
             it->setSizeHint(QSize(px(160), px(30)));
+        }
+
+        // Network: the servers that are connected (folders like any other once they are), the ones you connected to
+        // before, and the way to a new one
+        if (networkAble()) {
+            heading("Network");
+            QStringList shownUris;
+            for (const Server& sv : mountedServers()) {
+                auto* it = new QListWidgetItem(resolveIcon("folder-remote", "disk"), sv.label, m_places);
+                it->setData(RolePath, sv.dir);
+                it->setData(RoleEject, true);
+                it->setToolTip(sv.uri + "\nThe mark at the right disconnects");
+                it->setSizeHint(QSize(px(160), px(30)));
+                shownUris.append(serverKey(sv.uri));
+            }
+            for (const QJsonValue& v : m_prefs.value("servers").toArray()) {
+                QString uri = v.toString();
+                if (uri.isEmpty() || shownUris.contains(serverKey(uri))) continue;
+                auto* it = new QListWidgetItem(resolveIcon("folder-remote", "disk"), serverLabel(QUrl(uri)), m_places);
+                it->setData(RolePath, "server://" + uri);
+                it->setToolTip(uri + ": not connected; click to connect");
+                it->setForeground(QColor(m_theme.fgDim));
+                it->setSizeHint(QSize(px(160), px(30)));
+            }
+            auto* add = new QListWidgetItem(resolveIcon("list-add", "disk"), "Connect to Server…", m_places);
+            add->setData(RolePath, "connect://");
+            add->setForeground(QColor(m_theme.fgDim));
+            add->setSizeHint(QSize(px(160), px(30)));
         }
 
         // RAVEN: where what you receive lands, and every computer it sees on the network, each a place to drop files on
@@ -2860,6 +2905,152 @@ private:
         holdSize(dlg, "properties");
     }
 
+    // ------------------------------------------------------------------------------------------ network
+    // Servers (SFTP, FTP and what else the system's own mounter knows) are connected by `gio mount` and then lie as
+    // folders under $XDG_RUNTIME_DIR/gvfs: everything INDEX does with a folder it does there. INDEX speaks no protocol
+    // itself. A password, when one is needed, is asked for in a field that does not show it, handed to gio on its
+    // input, and kept nowhere: not in the preferences, not in the status line, not in any log; an address is
+    // remembered without one. REVISH_FILES_GVFS (tests) names the folder the connected servers lie in.
+    struct Server { QString dir, uri, label; };
+    QString gvfsRoot() const {
+        QString told = qEnvironmentVariable("REVISH_FILES_GVFS");
+        if (!told.isEmpty()) return told;
+        QString run = qEnvironmentVariable("XDG_RUNTIME_DIR");
+        return run.isEmpty() ? QString() : run + "/gvfs";
+    }
+    bool networkAble() const { return !gvfsRoot().isEmpty() && !QStandardPaths::findExecutable("gio").isEmpty(); }
+    bool onNetwork(const QString& path) const { QString root = gvfsRoot(); return !root.isEmpty() && path.startsWith(root + "/"); }
+    bool isServerTop(const QString& path) const { return onNetwork(path) && !path.mid(gvfsRoot().size() + 1).contains('/'); }
+    static QString serverLabel(const QUrl& u) {
+        QString share = u.scheme() == "smb" ? u.path().section('/', 1, 1) : QString();
+        return (share.isEmpty() ? QString() : share + " on ") + u.host() + (u.userName().isEmpty() ? QString() : " (" + u.userName() + ")");
+    }
+    // what two addresses of the same server have in common: its kind, who, where (and for a share, which)
+    static QString serverKey(const QString& uri) {
+        QUrl u(uri);
+        return u.scheme() + "|" + u.userName() + "|" + u.host().toLower() + "|" + QString::number(u.port()) + "|" + (u.scheme() == "smb" ? u.path().section('/', 1, 1) : QString());
+    }
+    // a connected server by its folder's name, which is the mounter's own: "sftp:host=box,user=you", "smb-share:server=nas,share=films"
+    Server serverOf(const QString& path) const {
+        QString name = path.mid(gvfsRoot().size() + 1).section('/', 0, 0);
+        QHash<QString, QString> part;
+        for (const QString& kv : name.section(':', 1).split(',', Qt::SkipEmptyParts)) part.insert(kv.section('=', 0, 0), QUrl::fromPercentEncoding(kv.section('=', 1).toUtf8()));
+        QString kind = name.section(':', 0, 0);
+        QUrl u;
+        u.setScheme(kind == "smb-share" ? "smb" : kind);
+        u.setHost(part.value("host", part.value("server")));
+        if (part.contains("user")) u.setUserName(part.value("user"));
+        if (part.contains("port")) u.setPort(part.value("port").toInt());
+        u.setPath(kind == "smb-share" ? "/" + part.value("share") + "/" : "/");
+        return {gvfsRoot() + "/" + name, u.toString(), u.host().isEmpty() ? name : serverLabel(u)};
+    }
+    QList<Server> mountedServers() const {
+        QList<Server> out;
+        QString root = gvfsRoot();
+        if (root.isEmpty() || !QFileInfo(root).isDir()) return out;
+        for (const QString& name : QDir(root).entryList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name)) out.append(serverOf(root + "/" + name));
+        return out;
+    }
+    void rememberServer(const QString& uri, bool on) {
+        QUrl u(uri);
+        u.setPassword(QString());                                   // an address is kept without its password, always
+        QJsonArray kept;
+        for (const QJsonValue& v : m_prefs.value("servers").toArray()) if (serverKey(v.toString()) != serverKey(u.toString())) kept.append(v);
+        if (on) kept.append(u.toString());
+        m_prefs.insert("servers", kept);
+        savePrefs();
+        populatePlaces();
+    }
+    void askForServer() {
+        bool ok = false;
+        QString typed = askText("Connect to Server", "Address (sftp://you@host/folder, ftp://host, smb://host/share):", "sftp://", &ok).trimmed();
+        if (ok && !typed.isEmpty()) connectServer(typed);
+    }
+    // gio, beside the window; what it says last is handed on. `input` goes to its standard input and nowhere else.
+    void gio(const QStringList& args, const QByteArray& input, std::function<void(bool, const QString&)> then) {
+        auto* p = new QProcess(this);
+        m_tools++;
+        p->setProcessChannelMode(QProcess::MergedChannels);
+        connect(p, &QProcess::finished, this, [this, p, then](int code, QProcess::ExitStatus) {
+            m_tools--;
+            QString said = QString::fromUtf8(p->readAll()).trimmed();
+            p->deleteLater();
+            then(code == 0, said);
+        });
+        connect(p, &QProcess::errorOccurred, this, [this, p, then](QProcess::ProcessError e) {
+            if (e != QProcess::FailedToStart) return;
+            m_tools--;
+            p->deleteLater();
+            then(false, "gio could not be started");
+        });
+        QTimer::singleShot(60000, p, [p] { if (p->state() != QProcess::NotRunning) p->kill(); });
+        p->start("gio", args);
+        if (!input.isEmpty()) p->write(input);
+        p->closeWriteChannel();                                     // nothing more will be typed: a question it still has ends it instead of hanging
+    }
+    QString askPassword(const QString& forWhat, bool* ok) {
+        if (m_unattended) { *ok = qEnvironmentVariableIsSet("REVISH_FILES_PASSWORD"); return qEnvironmentVariable("REVISH_FILES_PASSWORD"); }
+        QDialog dlg(this);
+        QLineEdit* edit = buildAsk(dlg, "Password", "Password for " + forWhat + " (it is used once and kept nowhere):", QString(), false);
+        edit->setEchoMode(QLineEdit::Password);
+        edit->setInputMethodHints(Qt::ImhHiddenText | Qt::ImhNoPredictiveText | Qt::ImhSensitiveData);
+        *ok = dlg.exec() == QDialog::Accepted;
+        QString typed = edit->text();
+        edit->clear();
+        return typed;
+    }
+    void connectServer(const QString& typed, QString password = QString(), bool asked = false) {
+        QString text = typed.contains("://") ? typed : "sftp://" + typed;      // "you@host" alone: the usual kind
+        QUrl u(text.startsWith("ssh://") ? "sftp://" + text.mid(6) : text);
+        static const QStringList kinds = {"sftp", "ftp", "ftps", "smb", "dav", "davs", "nfs", "afp"};
+        if (!u.isValid() || u.host().isEmpty() || !kinds.contains(u.scheme())) {
+            m_statusLabel->setText("That is not a server's address. For example: sftp://you@host/folder");
+            return;
+        }
+        if (!u.password().isEmpty()) { if (password.isEmpty()) password = u.password(); u.setPassword(QString()); }   // out of the address at once
+        if (!networkAble()) { m_statusLabel->setText("gio is not here: servers cannot be connected from INDEX"); return; }
+        if (!password.isEmpty() && u.userName().isEmpty()) u.setUserName(qEnvironmentVariable("USER"));   // so that only the password is asked of us
+        QString uri = u.toString(), host = u.host();
+        m_statusLabel->setText("Connecting to " + host + "…");
+        QByteArray input = password.isEmpty() ? QByteArray() : password.toUtf8() + "\n";
+        password.fill('x');
+        gio({"mount", uri}, input, [this, uri, host, asked](bool ok, const QString& said) {
+            QUrl u(uri);
+            QString last = said.section('\n', -1);
+            if (ok || said.contains("already mounted", Qt::CaseInsensitive)) {
+                rememberServer(uri, true);
+                for (const Server& sv : mountedServers())
+                    if (serverKey(sv.uri) == serverKey(uri) || (QUrl(sv.uri).host().compare(host, Qt::CaseInsensitive) == 0 && QUrl(sv.uri).scheme() == u.scheme())) {
+                        QString inside = u.scheme() == "smb" ? "/" + u.path().section('/', 2) : u.path();
+                        QString to = QDir::cleanPath(sv.dir + "/" + inside);
+                        m_statusLabel->setText("Connected to " + host);
+                        navigateTo(QFileInfo(to).isDir() ? to : sv.dir, true);
+                        return;
+                    }
+                m_statusLabel->setText("Connected to " + host + ", but its folder did not appear");
+                return;
+            }
+            bool wantsPassword = said.contains("password", Qt::CaseInsensitive) || said.contains("authentication", Qt::CaseInsensitive) || said.contains("permission denied", Qt::CaseInsensitive);
+            if (wantsPassword && !asked) {
+                bool given = false;
+                QString typedPassword = askPassword(u.userName().isEmpty() ? host : u.userName() + "@" + host, &given);
+                if (given && !typedPassword.isEmpty()) { connectServer(uri, typedPassword, true); typedPassword.fill('x'); return; }
+                m_statusLabel->setText("Not connected to " + host + ": it asks for a password");
+                return;
+            }
+            m_statusLabel->setText("Could not connect to " + host + (asked && wantsPassword ? ": the password was not taken" : ": " + last));
+        });
+    }
+    void disconnectServer(const QString& path) {
+        if (!onNetwork(path)) return;
+        Server sv = serverOf(path);
+        leaveDrive(sv.dir);
+        gio({"mount", "-u", sv.uri}, QByteArray(), [this, sv](bool ok, const QString& said) {
+            m_statusLabel->setText(ok ? "Disconnected from " + sv.label : "Could not disconnect from " + sv.label + ": " + said.section('\n', -1));
+            populatePlaces();
+        });
+    }
+
     // ------------------------------------------------------------------------------------------ drives
     // Partitions with a filesystem that are not mounted (lsblk), asked at most every few seconds. Mounting, unmounting
     // and powering off go through udisksctl, as you; what needs an administrator is asked for by the session's own
@@ -2879,7 +3070,9 @@ private:
                 if (parts.size() > 4 && dash > 0 && dash + 2 < parts.size()) mounts += parts[4] + ' ' + parts[dash + 1] + ' ' + parts[dash + 2] + '\n';
             }
         }
-        return QDir(dev.isEmpty() ? QString("/dev/disk/by-uuid") : dev).entryList(QDir::AllEntries | QDir::System | QDir::NoDotAndDotDot).join(' ') + '\n' + mounts;
+        QString servers;
+        for (const Server& sv : mountedServers()) servers += sv.dir + ' ';
+        return QDir(dev.isEmpty() ? QString("/dev/disk/by-uuid") : dev).entryList(QDir::AllEntries | QDir::System | QDir::NoDotAndDotDot).join(' ') + '\n' + mounts + servers;
     }
     // lsblk is asked beside the window, never waited for in it (a drive that is going away can keep it busy for
     // seconds); the list is drawn with the last answer and drawn again when a new one differs.
@@ -4109,6 +4302,10 @@ private:
     void trashSelected() {
         if (isRavenUri(m_currentPath) || isRecentUri(m_currentPath)) return;        // from a search the Trash is fine: it gives back
         if (isTrashUri(m_currentPath)) { deletePermanentlySelected(); return; }
+        // A server has no Trash, and yours would mean fetching the file over the network first: deleting there is for
+        // good, and is asked.
+        const QStringList picked = selectedPaths();
+        if (std::any_of(picked.begin(), picked.end(), [this](const QString& p) { return onNetwork(p); })) { deletePermanentlySelected(); return; }
         enqueue(fq::Kind::Trash, selectedPaths());
     }
 
@@ -4712,6 +4909,7 @@ int main(int argc, char** argv) {
     QList<int> headerClicks;
     bool lazyThumbs = false;
     QStringList chosenViews;
+    QString connectTo, disconnectFrom;
     auto changeOutside = [](const QStringList& changes) {          // as another program would: "+PATH" makes a file, "-PATH" removes one
         for (const QString& change : changes) {
             if (change.startsWith('+')) { QFile f(change.mid(1)); if (f.open(QIODevice::WriteOnly)) f.write("made outside"); }
@@ -4750,6 +4948,8 @@ int main(int argc, char** argv) {
         else if (args[i] == "--dialogs") { dialogs = true; if (i + 1 < args.size() && !args[i + 1].startsWith("--")) dialogPictures = args[++i]; }
         else if (args[i] == "--close") closing = true;
         else if (args[i] == "--lazy-thumbs") lazyThumbs = true;
+        else if (args[i] == "--connect" && i + 1 < args.size()) connectTo = args[++i];
+        else if (args[i] == "--disconnect" && i + 1 < args.size()) disconnectFrom = args[++i];
         else if (args[i] == "--choose-view" && i + 1 < args.size()) chosenViews.append(args[++i]);
         else if (args[i] == "--click-header") { while (i + 1 < args.size() && !args[i + 1].startsWith("--")) headerClicks.append(args[++i].toInt()); }
         else if (args[i] == "--queue-demo") { queueDemo = 11; if (i + 1 < args.size() && !args[i + 1].startsWith("--")) queueDemo = args[++i].toInt(); }
@@ -4829,6 +5029,8 @@ int main(int argc, char** argv) {
     for (int column : headerClicks) win.clickHeaderForTest(column);
     if (tidy > -2) win.tidyAfterForTest(tidy);
     if (queueDemo > 0) win.queueDemoForTest(queueDemo);
+    if (!connectTo.isEmpty()) win.connectForTest(connectTo);
+    if (!disconnectFrom.isEmpty()) win.disconnectForTest(disconnectFrom);
     if (!mount.isEmpty()) win.mountForTest(mount);
     if (!unmount.isEmpty()) win.unmountForTest(unmount, eject);
     if (placing) win.placeBeforeForTest(placePath, placeBefore);

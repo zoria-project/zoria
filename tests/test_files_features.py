@@ -33,7 +33,7 @@ class Base(unittest.TestCase):
     def run_files(self, *args, **extra):
         env = dict(os.environ, QT_QPA_PLATFORM="offscreen", REVISH_FILES_DRIVES="", HOME=str(self.tmp), XDG_DATA_HOME=str(self.tmp / "data"),
                    XDG_CONFIG_HOME=str(self.tmp / "config"), XDG_STATE_HOME=str(self.tmp / "state"), XDG_CACHE_HOME=str(self.tmp / "cache"),
-                   REVISH_FILES_ROOT=str(self.bare), **extra)
+                   REVISH_FILES_ROOT=str(self.bare), **{"REVISH_FILES_GVFS": str(self.tmp / "no-servers"), **extra})
         r = subprocess.run([str(FILES), *map(str, args)], env=env, capture_output=True, text=True, timeout=60)
         self.assertEqual(r.returncode, 0, r.stderr)
         return json.loads(r.stdout)
@@ -1086,6 +1086,108 @@ class AFoldersOwnView(Base):
         self.assertEqual(self.view(self.pics), "compact")
         self.assertEqual(self.view(self.pics, "--view", "list"), "list")   # asked for on the command line: that one, and nothing is remembered
         self.assertEqual(json.loads(self.prefs.read_text()).get("views", {}), {})
+
+
+class Servers(Base):
+    """Servers in the sidebar: connected by a stand-in for `gio mount` (which makes a folder where the real one would
+    mount), remembered without any password, disconnected again. No network and no real mounter is touched; the
+    password here is made up, and it must show up nowhere but on the stand-in's input."""
+
+    SECRET = "made-up-pass-93"
+
+    def setUp(self):
+        super().setUp()
+        self.bin = self.tmp / "bin"
+        self.bin.mkdir()
+        self.log = self.tmp / "gio.log"
+        self.gvfs = self.tmp / "gvfs"
+        self.gvfs.mkdir()
+        # mount: "box" lets anyone in, "vault" wants a password on its input (any line; whether one came is written down, not which)
+        (self.bin / "gio").write_text(f"""#!/bin/sh
+echo "$*" >> "{self.log}"
+uri=$2; [ "$2" = -u ] && uri=$3
+rest=${{uri#*://}}; kind=${{uri%%://*}}; who=${{rest%%/*}}; host=${{who#*@}}; user=${{who%%@*}}; [ "$user" = "$who" ] && user=
+name="$kind:host=$host"; [ -n "$user" ] && name="$name,user=$user"
+if [ "$2" = -u ]; then rm -rf "{self.gvfs}/$name"; exit 0; fi
+case $host in
+    vault) IFS= read -r line || {{ echo "gio: $uri: Password required"; exit 2; }}
+           echo "password given: $([ -n "$line" ] && echo yes || echo no)" >> "{self.log}"
+           [ "$line" = "{self.SECRET}" ] || {{ echo "gio: $uri: Permission denied"; exit 2; }} ;;
+    nowhere) echo "gio: $uri: Could not resolve host"; exit 2 ;;
+esac
+mkdir -p "{self.gvfs}/$name/docs"
+""")
+        (self.bin / "gio").chmod(0o755)
+        self.extra = {"PATH": f"{self.bin}:{os.environ['PATH']}", "REVISH_FILES_GVFS": str(self.gvfs), "USER": "you"}
+
+    def places(self, state):
+        return [(p["label"], p["path"]) for p in state["places"]]
+
+    def calls(self):
+        lines = self.log.read_text().splitlines() if self.log.exists() else []
+        self.log.unlink(missing_ok=True)
+        return lines
+
+    def test_a_server_is_connected_opened_remembered_and_disconnected(self):
+        self.assertIn(("Connect to Server…", "connect://"), self.places(self.dump(self.here, **self.extra)))
+        state = self.dump(self.here, "--connect", "sftp://ada@box/docs", **self.extra)
+        self.assertEqual(self.calls(), ["mount sftp://ada@box/docs"])
+        top = self.gvfs / "sftp:host=box,user=ada"
+        self.assertEqual(state["path"], str(top / "docs"))          # into the folder that was asked for
+        row = [p for p in state["places"] if p["path"] == str(top)][0]
+        self.assertEqual((row["label"], row.get("eject")), ("box (ada)", True))
+        self.assertEqual(json.loads(self.prefs.read_text())["servers"], ["sftp://ada@box/docs"])
+        state = self.dump(top / "docs", "--disconnect", top / "docs", **self.extra)
+        self.assertEqual(self.calls(), ["mount -u sftp://ada@box/"])
+        self.assertEqual(state["path"], str(self.tmp))              # out of it first
+        self.assertIn(("box (ada)", "server://sftp://ada@box/docs"), self.places(state))   # remembered: a click connects again
+        self.assertFalse(top.exists())
+
+    def test_what_is_typed_is_understood_or_refused_without_trying(self):
+        state = self.dump(self.here, "--connect", "ask", REVISH_FILES_ANSWER="ada@box", **self.extra)    # no kind typed: the usual one
+        self.assertEqual(self.calls(), ["mount sftp://ada@box"])
+        self.assertEqual(state["path"], str(self.gvfs / "sftp:host=box,user=ada"))
+        for bad in ("file:///etc", "sftp://", "http://example.org", "not an address"):
+            state = self.dump(self.here, "--connect", bad, **self.extra)
+            self.assertIn("not a server's address", state["status"], bad)
+        self.assertEqual(self.calls(), [])
+        state = self.dump(self.here, "--connect", "sftp://nowhere/", **self.extra)
+        self.assertIn("Could not connect to nowhere", state["status"])
+        self.assertIn("Could not resolve host", state["status"])
+
+    def test_a_password_goes_to_the_mounter_and_nowhere_else(self):
+        state = self.dump(self.here, "--connect", "sftp://ada@vault/", **self.extra)           # nobody to ask: said, not connected
+        self.assertIn("asks for a password", state["status"])
+        self.assertEqual(self.calls(), ["mount sftp://ada@vault/"])
+        r = subprocess.run([str(FILES), str(self.here), "--connect", "sftp://vault/", "--dump-json"], capture_output=True, text=True, timeout=60,
+                           env=dict(os.environ, QT_QPA_PLATFORM="offscreen", REVISH_FILES_DRIVES="", HOME=str(self.tmp), XDG_DATA_HOME=str(self.tmp / "data"),
+                                    XDG_CONFIG_HOME=str(self.tmp / "config"), XDG_STATE_HOME=str(self.tmp / "state"), XDG_CACHE_HOME=str(self.tmp / "cache"),
+                                    REVISH_FILES_ROOT=str(self.bare), REVISH_FILES_PASSWORD=self.SECRET, **self.extra))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        state = json.loads(r.stdout)
+        self.assertEqual(state["path"], str(self.gvfs / "sftp:host=vault,user=you"))            # asked once, then in; your own name when none was typed
+        self.assertEqual(self.calls(), ["mount sftp://vault/", "mount sftp://you@vault/", "password given: yes"])
+        kept = self.prefs.read_text()
+        for where in (r.stdout, r.stderr, kept):
+            self.assertNotIn(self.SECRET, where)                    # not in the state, not in what it printed, not in the preferences
+        state = self.dump(self.here, "--connect", f"sftp://ada:{self.SECRET}@vault/", **self.extra)   # typed into the address: used, and cut out of it
+        self.assertEqual(state["path"], str(self.gvfs / "sftp:host=vault,user=ada"))
+        self.assertEqual(self.calls(), ["mount sftp://ada@vault/", "password given: yes"])
+        self.assertNotIn(self.SECRET, self.prefs.read_text())
+        state = self.dump(self.here, "--connect", "sftp://bob@vault/", REVISH_FILES_PASSWORD="wrong", **self.extra)
+        self.assertIn("the password was not taken", state["status"])
+        self.assertNotIn("wrong", json.dumps(state))
+
+    def test_deleting_on_a_server_is_for_good_and_asked(self):
+        top = self.gvfs / "sftp:host=box"
+        (top / "docs").mkdir(parents=True)
+        (top / "docs/a.txt").write_text("remote")
+        self.do("trash", top / "docs/a.txt", where=top / "docs", **self.extra)                  # no answer: nothing happens
+        self.assertTrue((top / "docs/a.txt").exists())
+        self.assertFalse((self.tmp / "data/Trash/files/a.txt").exists())                        # never fetched into your Trash
+        self.do("trash", top / "docs/a.txt", where=top / "docs", REVISH_FILES_ANSWER="Delete", **self.extra)
+        self.assertFalse((top / "docs/a.txt").exists())
+        self.assertFalse((self.tmp / "data/Trash/files/a.txt").exists())
 
 
 class TwoPanes(Base):
