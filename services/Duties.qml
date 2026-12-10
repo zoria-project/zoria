@@ -100,6 +100,19 @@ Singleton {
         tasks = tasks.map(t => t.id === id ? Object.assign({}, t, { file: String(path || "") }) : t)
         store()
     }
+    // a file dropped from a file manager (STRATA): a file:// address, the first of several
+    function droppedPath(urls) {
+        const u = String((urls && urls.length) ? urls[0] : "")
+        if (!u.startsWith("file://")) return ""
+        return decodeURIComponent(u.slice(7))
+    }
+    // dropped on the list, not on a task: a task to look at it, on that day
+    function addFileTask(path, day) {
+        if (!path) return ""
+        const id = addTask("Look at " + path.replace(/\/+$/, "").split("/").pop(), day)
+        if (id !== "") setFile(id, path)
+        return id
+    }
     function openFile(id) {
         const t = tasks.find(x => x.id === id)
         if (!t || !t.file) return false

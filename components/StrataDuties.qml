@@ -49,6 +49,20 @@ ColumnLayout {
             text: "nothing on the list for this day"
             color: Theme.fgFaint; font.pixelSize: Theme.fontSmall
         }
+        // a file dragged in from INDEX (or any file manager): onto a task, it becomes what the task is about; onto
+        // the rest of the list, a new task "Look at NAME" with it, on this day
+        DropArea {
+            id: listDrop
+            anchors.fill: parent
+            keys: ["text/uri-list"]
+            onDropped: drop => { if (Duties.addFileTask(Duties.droppedPath(drop.urls), root.day) !== "") drop.accept(Qt.CopyAction) }
+        }
+        Rectangle {
+            anchors.fill: parent
+            visible: listDrop.containsDrag
+            color: "transparent"; radius: parent.radius
+            border.width: 2; border.color: Theme.accent
+        }
         ListView {
             anchors.fill: parent; anchors.margins: 6
             clip: true
@@ -64,6 +78,14 @@ ColumnLayout {
                 Accessible.name: modelData.text
                 Accessible.checked: modelData.done
                 MouseArea { id: over; width: parent.width; height: Theme.px(26); hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: Duties.toggle(duty.modelData.id, root.day) }
+                DropArea {
+                    id: rowDrop
+                    enabled: !duty.modelData.habit
+                    width: parent.width; height: Theme.px(26)
+                    keys: ["text/uri-list"]
+                    onDropped: drop => { const f = Duties.droppedPath(drop.urls); if (f !== "") { Duties.setFile(duty.modelData.id, f); drop.accept(Qt.CopyAction) } }
+                }
+                Rectangle { width: parent.width; height: Theme.px(26); visible: rowDrop.containsDrag; color: Qt.alpha(Theme.accent, 0.18); radius: 3 }
                 RowLayout {
                     width: parent.width; height: Theme.px(26)
                     spacing: 7

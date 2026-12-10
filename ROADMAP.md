@@ -1106,7 +1106,9 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     deletes its originals itself. Right click selects the row under it. Ctrl+Z on a move to Trash still on its way
     cancels it (waiting) or restores it once done. `test_files_features.Dragging` (7, real pointer and drop events),
     ReviewMode. Not tried: a drop into a real other program on a live desktop. The sweep: DRAGNET, NOX and RAVEN show
-    no file lists to drag from; the shell's QML has no drag or drop anywhere yet (STRATA's attachments, SCRIBE).
+    no file lists to drag from; the shell's QML had no drag or drop anywhere. Then STRATA's checklist takes files:
+    one dropped on a task becomes what the task is about, one dropped on the rest of the list a new task "Look at
+    NAME" on that day (`Duties.droppedPath`, `addFileTask`). Not tried with a real drag yet.
 96. **Dialogs in the shell's programs are too small, in every one.** A common minimum size, and each dialog
     sized to what it holds.
 97. **Avatars at a much higher resolution** wherever they are drawn (launchers, lock screen, greeter, CONTROL).
