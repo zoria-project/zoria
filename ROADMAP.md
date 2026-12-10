@@ -741,6 +741,18 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     supported Hyprland version. Test a stock session first, then any compatible overview plugin. Record the
     version, dependencies and working invocation for each view. Exercise Meta+W and Meta+G in a real session
     and verify a usable fallback when the corresponding view is unavailable.
+    Looked at 2026-12-10 on **Hyprland 0.57.2** (commit 11cbc6c5, the installed build). **Stock:** it has no overview
+    of windows and none of workspaces (nothing of the kind among its dispatchers). **Plugins:** the official set
+    pinned for this build (hyprland-plugins d2427d4, the one `scripts/build-hyprland-plugins.sh` builds from) holds
+    borders-plus-plus, csgo-vulkan-fix, hyprbars and hyprfocus; the workspace-overview plugin its README still
+    names is no longer in the tree, so there is nothing compatible to build. No third-party plugin was fetched.
+    **So the shell's own views are the overview there**, and they work: Super+W is TASKS (the window list of
+    item 63, every workspace, a digit goes there), Super+G the grid of workspaces, Super+D the bare desktop and
+    back. `tests/hypr_overview.py` (a private nested Hyprland with ReviSH's bindings loaded): each of the three is
+    bound under Super and what it is bound to opens its view and closes it again. Not covered: the keyboard's own
+    path (Hyprland runs no binding for a key from a test's virtual keyboard), so the keys themselves are for a real
+    session. If a later Hyprland or plugin set brings an overview back, `services/KWin.qml` overview() / grid() is
+    the one place to prefer it.
 65. **Add a Wayland navigation preset for stacking and tiling.** In stacking mode, let the user cycle through
     overlapping windows and raise the selected one. In tiling mode, let the user focus the neighbouring tile by
     direction and move a window within the layout. Keep workspace switching and sending a window to another
