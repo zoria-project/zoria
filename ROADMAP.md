@@ -620,6 +620,12 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
 47. **Show the full “What played” history in STRATA.** For the selected day, show each play in order with artist,
     title and playback times, including consecutive plays of the same track. Verify that shorter plays are kept,
     that the whole list is reachable and that reopening a past day restores it. Respect the music logging setting.
+    Looked at 2026-12-10, after the clock fix of item 46 (a silent start-over is now seen at all).
+    `tests/strata_plays.py`, a private session with a stub player and one song whose title and id never change:
+    started over it is a second play and a third, in order, each with its own times, the short one kept; with
+    music logging off the next play is not written; the day's file holds the same list and the day shown again
+    brings it back. (How a kept day is listed and forgotten play by play: `tests/strata_panel.py`.) A limit that
+    stays: the journal looks every 30 seconds, so two start-overs inside one such stretch are one play.
 48. **Fix the COLOR/MONO switch in TAPEDECK.** Switching modes should immediately change the displayed cover
     between its original colours and monochrome. Verify with a colourful cover and again after skipping a track.
     Looked at 2026-12-10 in a private session (`tests/media_cover.py`): the switch does what it says. A strongly
