@@ -909,7 +909,8 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     - zaiacfs: `tasks/` as files (one a task; removing the file ticks it), for scripts;
     - INDEX: done 2026-12-10 by the INDEX session (325ab2c): "Remind Me of This…" in a file's menu (under More)
       asks when and puts "Look at NAME" on the checklist; the task keeps the file and a mark on its row opens it
-      (`Duties.setFile`, `openFile`). Tried with stand-ins only. SCRIBE's half is still to do.
+      (`Duties.setFile`, `openFile`). Tried with stand-ins only. SCRIBE: REMIND beside RENAME puts "Look at NOTE" on today's
+      checklist with the note as its file (the time is set in STRATA, with the bell); not clicked in a test.
 
 ### The user's list, 2026-12-10 (evening)
 
@@ -962,7 +963,7 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     (desktop, launcher, CONTROL). No script errors; the launcher and CONTROL opened in every mix; nothing unreadable,
     overlapping or off the screen at thumbnail size. Fixed: the dock styles "none" and "taskstrip" still drew a dock
     under "panel+dock"; "panel edge" is shown as without effect while the bar is the desk panel. Decided by the user in the main session
-    the same day and done (in the keys session they said "for a later decision": asked which stands): under the desk panel there is no dock and the arrangement is shown as without effect; the glass
+    the same day and done (confirmed when asked: they stand): under the desk panel there is no dock and the arrangement is shown as without effect; the glass
     two-pane menu's left pane is dark glass with light ink on a dark palette (seen on STARGLASS). Not covered: light presets' colours, a second
     screen, other scales, the settings window, every launcher with every control style (60 of 6300 mixes).
 82. **HALCYON's sub-presets.** Two of them; names offered as choices (66).

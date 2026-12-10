@@ -99,6 +99,19 @@ FloatingPanel {
                 spacing: 4
                 Btn { label: "NEW ^N"; fontSize: 10; onClicked: root.startMode("new") }
                 Btn { label: "RENAME"; fontSize: 10; enabled: Notes.current !== ""; onClicked: root.startMode("rename") }
+                // "remind me of this note" (ROADMAP 76): a task on today's checklist in STRATA that opens the note; its
+                // time is set there, with the bell
+                Btn {
+                    id: remindBtn
+                    property string said: ""
+                    label: said === Notes.current && said !== "" ? "ON THE LIST" : "REMIND"
+                    fontSize: 10
+                    enabled: Notes.current !== "" && said !== Notes.current
+                    onClicked: {
+                        const id = Duties.addTask("Look at " + Notes.current.replace(/\.md$/, ""), Journal.today)
+                        if (id !== "") { Duties.setFile(id, Notes.pathOf(Notes.current)); said = Notes.current }
+                    }
+                }
                 Btn { label: "DELETE"; fontSize: 10; danger: true; confirm: true; enabled: Notes.current !== ""; onClicked: Notes.remove() }
                 Btn { label: "FOLDER ↗"; fontSize: 10; onClicked: Icons.openFolder(Notes.dir) }
             }
