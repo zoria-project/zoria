@@ -2556,3 +2556,10 @@ Entries 138–173 are tracked separately from this historical count.
 
 Deferred ideas such as ORACLE (103) and separate projects such as GRINDER and
 GLOAM (58, 60) are outside this count.
+
+189. **INDEX's icon is gone after the rename to ZAIAC (to check).** The user, 2026-12-10, after the rename went live:
+    INDEX's icon fell out. Suspects: its icon is zaiac-files now and the old revish-files.svg went into the backup
+    (scripts/rename-to-zaiac.sh); something may still ask for the old name (a pinned app or the dock keyed by
+    revish-files, an INDEX still running under the old app id, the one-colour icon cache in ~/.cache/zaiac/mono-icons
+    with revish-files.png, an icon override saved in the settings). Look where it shows broken, then fix the cause,
+    not only this computer.
