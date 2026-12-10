@@ -704,3 +704,57 @@ class DriveTrash(Base):
         self.assertTrue(json.loads(r.stdout)["ran"])
         self.assertEqual((self.drive / "from drive.txt").read_text(), "d")       # back on its drive, at the place its record named
         self.assertEqual([e["name"] for e in json.loads(r.stdout)["state"]["entries"]], ["from home.txt"])
+
+
+class RoomAndPause(Base):
+    def run_with(self, *ops, free=None, chunk=None):
+        b = self.box
+        spec = b.tmp / "ops.json"
+        spec.write_text(json.dumps({"ops": list(ops)}))
+        env = dict(os.environ, XDG_DATA_HOME=str(b.data), HOME=str(b.tmp), QT_QPA_PLATFORM="offscreen", REVISH_FILES_DRIVES="")
+        if free is not None:
+            env["REVISH_FILES_FREE"] = str(free)
+        if chunk:
+            env["REVISH_FILES_CHUNK"] = str(chunk)
+        r = subprocess.run([str(FILES), "--run-ops", str(spec)], env=env, capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return json.loads(r.stdout)
+
+    def test_a_copy_that_cannot_fit_writes_nothing(self):
+        b = self.box
+        (b.a / "big.bin").write_bytes(os.urandom(500_000))
+        (b.a / "small.txt").write_text("s")
+        op = {"kind": "copy", "sources": [str(b.a / "small.txt"), str(b.a / "big.bin")], "dest": str(b.b)}
+        (job,) = self.run_with(op, free=400_000)
+        self.assertEqual(job["state"], "failed", job)
+        self.assertIn("Not enough room in b: 488.3 kB needed, 390.6 kB free", job["message"])
+        self.assertEqual(list(b.b.iterdir()), [])                   # not even the small one: room is asked about first, for all of it
+        self.assertEqual(job["done"], 0)
+        (job,) = self.run_with(op, free=500_001)                   # exactly enough: it goes
+        self.assertEqual((job["state"], sorted(p.name for p in b.b.iterdir())), ("done", ["big.bin", "small.txt"]))
+
+    def test_a_move_within_one_drive_needs_no_room_and_one_across_does(self):
+        b = self.box
+        (b.a / "big.bin").write_bytes(os.urandom(300_000))
+        (job,) = self.run_with({"kind": "move", "sources": [str(b.a / "big.bin")], "dest": str(b.b)}, free=10)
+        self.assertEqual(job["state"], "done", job)                # a rename: nothing new is written
+        far = self.other_filesystem()
+        (job,) = self.run_with({"kind": "move", "sources": [str(b.b / "big.bin")], "dest": str(far)}, free=10)
+        self.assertEqual(job["state"], "failed", job)
+        self.assertIn("Not enough room", job["message"])
+        self.assertTrue((b.b / "big.bin").exists() and list(far.iterdir()) == [])
+
+    def test_a_paused_job_stands_still_and_finishes_when_let_go(self):
+        b = self.box
+        data = os.urandom(1_200_000)
+        (b.a / "big.bin").write_bytes(data)
+        (b.a / "dir").mkdir()
+        for n in range(40):
+            (b.a / "dir" / f"{n}").write_text("x")
+        copy, delete = self.run_with({"kind": "copy", "sources": [str(b.a / "big.bin")], "dest": str(b.b), "pause": True},
+                                     {"kind": "delete", "sources": [str(b.a / "dir")]}, chunk=4096)
+        self.assertTrue(copy["stoodStill"], copy)                  # two readings a while apart: not a byte further
+        self.assertEqual((copy["state"], copy["paused"], (b.b / "big.bin").read_bytes() == data), ("done", False, True))
+        self.assertEqual(delete["state"], "done")                  # the one after it waited its turn and then ran
+        self.assertFalse((b.a / "dir").exists())
+        self.assertEqual(b.leftovers(), [])

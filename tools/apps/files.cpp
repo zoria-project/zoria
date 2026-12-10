@@ -468,6 +468,7 @@ public:
     }
     void closeForTest() { close(); }
     // the rename question for this name, built as it is shown: the least size it insists on, and a picture of it
+    QString paceForTest(double rate, qint64 left) const { return paceWords(rate, left); }
     QJsonObject askShapeForTest(const QString& name, const QString& picture) {
         QDialog dlg(this);
         QLineEdit* edit = buildAsk(dlg, "Rename", "New name:", name, true);
@@ -524,6 +525,11 @@ public:
                       "Skip leaves it as it is. Keep both gives the new one a numbered name. Replace moves the one that is there to the Trash first.",
                       {"Skip", "Keep Both", "Replace", "Cancel the Job"}, 0, "Do the same for the rest of this job", &box); report("name-taken", d); }
         { QDialog d(this); buildChoice(d, "notice", "Rename", "That name is taken here.", QString(), {"OK"}, 0); report("notice", d); }
+        { QDialog d(this); fq::Job j; j.kind = fq::Kind::Copy; j.sources = {"/a/one", "/a/two"}; j.dest = "/somewhere/Documents";
+          j.message = "Cannot read /a/one: Permission denied (and 1 more)";
+          j.errors = {"Cannot read /a/one: Permission denied", "Writing /somewhere/Documents/" + longName + " failed: No space left on device"};
+          j.skipped = {"two (already here)", longName};
+          buildDetails(d, j); report("job-details", d); }
         { QDialog d(this); buildProperties(d, m_currentPath); report("properties", d); }
         { QDialog d(this); QString chosen; bool decided = false; buildIconChooser(d, m_currentPath, &chosen, &decided); report("folder-icon", d); }
         { QFileDialog d(this, "A picture for the folder", QDir::homePath(), "Pictures (*.png)"); d.setOption(QFileDialog::DontUseNativeDialog); holdSize(d, "picture");
@@ -733,7 +739,11 @@ private:
     QString m_counts;
 
     // the action queue and its panel at the bottom of the window
-    struct QueueRow { QWidget* box = nullptr; QLabel *title = nullptr, *detail = nullptr; QProgressBar* bar = nullptr; QPushButton *cancel = nullptr, *run = nullptr; };
+    struct QueueRow { QWidget* box = nullptr; QLabel *title = nullptr, *detail = nullptr; QProgressBar* bar = nullptr;
+                      QPushButton *cancel = nullptr, *run = nullptr, *pause = nullptr, *more = nullptr; };
+    struct Pace { qint64 done = 0, at = 0; double rate = 0; };      // how fast a job is going, smoothed over the readings
+    QHash<int, Pace> m_pace;
+    QElapsedTimer m_clock;
     mutable fq::Queue m_queue;
     QWidget *m_queuePanel = nullptr, *m_queueRows = nullptr;
     QLabel* m_queueHead = nullptr;
@@ -1292,6 +1302,7 @@ private:
             QPushButton:default { border: 1px solid %16; }
             QCheckBox::indicator { width: %7px; height: %7px; border: 1px solid %12; border-radius: 3px; background: %13; }
             QCheckBox::indicator:checked { background: %16; border-color: %16; }
+            #fmDetails { background-color: %13; border: none; border-radius: %9px; padding: %14px; }
             #fmDialogText { font-weight: 600; background: transparent; }
             #fmDialogDetail { color: %12; background: transparent; }
             QDialog QLabel, QDialog QCheckBox { background: transparent; }
@@ -1824,6 +1835,7 @@ private:
         {"properties", 480, 340},
         {"icons", 500, 420},         // a folder's own icon
         {"picture", 720, 480},       // choosing a picture file for it
+        {"details", 600, 340},       // what a job could not do, or left out
     };
     void holdSize(QDialog& dlg, const char* kind) const {
         int w = 440, h = 150;
@@ -3222,6 +3234,63 @@ private:
         pollQueue();
     }
 
+    // how fast a job goes and how long it has left, from one reading of the queue to the next
+    QString paceText(const fq::Job& j) {
+        if (!m_clock.isValid()) m_clock.start();
+        Pace& p = m_pace[j.id];
+        qint64 now = m_clock.elapsed();
+        if (p.at == 0) { p = {j.done, now, 0}; return QString(); }
+        if (now - p.at >= 500) {                                    // a new reading every half second
+            double rate = double(j.done - p.done) * 1000.0 / double(now - p.at);
+            p.rate = p.rate <= 0 ? rate : p.rate * 0.6 + rate * 0.4;
+            p.done = j.done;
+            p.at = now;
+        }
+        return paceWords(p.rate, j.total - j.done);
+    }
+    static QString paceWords(double bytesASecond, qint64 left) {
+        if (bytesASecond < 1) return QString();
+        QString out = "  ·  " + formatSize(qint64(bytesASecond)) + "/s";
+        if (left <= 0) return out;
+        qint64 seconds = qint64(double(left) / bytesASecond);
+        out += seconds < 5 ? QString("  ·  a few seconds left") : seconds < 90 ? QString("  ·  %1 s left").arg(seconds)
+             : seconds < 5400 ? QString("  ·  about %1 min left").arg((seconds + 30) / 60) : QString("  ·  about %1 h left").arg(QString::number(seconds / 3600.0, 'f', 1));
+        return out;
+    }
+    // what a job could not do and what it left out, every line of it
+    void buildDetails(QDialog& dlg, const fq::Job& j) const {
+        dlg.setWindowTitle(j.title());
+        auto* lay = new QVBoxLayout(&dlg);
+        lay->setContentsMargins(px(18), px(16), px(18), px(14));
+        lay->setSpacing(px(8));
+        auto* head = new QLabel(j.message, &dlg);
+        head->setObjectName("fmDialogText");
+        head->setWordWrap(true);
+        lay->addWidget(head);
+        auto* list = new QListWidget(&dlg);
+        list->setObjectName("fmDetails");
+        list->setWordWrap(true);
+        list->setSelectionMode(QAbstractItemView::ExtendedSelection);
+        for (const QString& e : j.errors) list->addItem("Failed: " + e);
+        for (const QString& k : j.skipped) list->addItem("Skipped: " + k);
+        lay->addWidget(list, 1);
+        auto* buttons = new QDialogButtonBox(&dlg);
+        auto* copy = buttons->addButton("Copy the List", QDialogButtonBox::ActionRole);
+        buttons->addButton(QDialogButtonBox::Close);
+        for (QAbstractButton* b : buttons->buttons()) b->setMinimumHeight(px(32));
+        lay->addWidget(buttons);
+        QStringList lines;
+        for (int i = 0; i < list->count(); ++i) lines.append(list->item(i)->text());
+        connect(copy, &QPushButton::clicked, &dlg, [lines] { QApplication::clipboard()->setText(lines.join('\n')); });
+        connect(buttons, &QDialogButtonBox::rejected, &dlg, &QDialog::reject);
+        holdSize(dlg, "details");
+    }
+    void showDetails(const fq::Job& j) {
+        QDialog dlg(this);
+        buildDetails(dlg, j);
+        dlg.exec();
+    }
+
     // a held job, said plainly: what, how much, where to
     QString heldDetail(const fq::Job& j) const {
         QString from = j.sources.isEmpty() ? QString() : QFileInfo(j.sources.first()).absolutePath();
@@ -3310,10 +3379,21 @@ private:
                 r.bar->setTextVisible(false);
                 r.cancel = new QPushButton("Cancel", r.box);
                 r.run = new QPushButton("Run", r.box);
+                r.pause = new QPushButton("Pause", r.box);
+                r.more = new QPushButton("Details", r.box);
                 lay->addLayout(text, 1);
                 lay->addWidget(r.bar);
+                lay->addWidget(r.more);
                 lay->addWidget(r.run);
+                lay->addWidget(r.pause);
                 lay->addWidget(r.cancel);
+                connect(r.pause, &QPushButton::clicked, this, [this, id = j.id] {
+                    for (const fq::Job& now : m_queue.snapshot()) if (now.id == id) m_queue.pause(id, !now.paused);
+                    pollQueue();
+                });
+                connect(r.more, &QPushButton::clicked, this, [this, id = j.id] {
+                    for (const fq::Job& now : m_queue.snapshot()) if (now.id == id) showDetails(now);
+                });
                 connect(r.run, &QPushButton::clicked, this, [this, id = j.id] { m_queue.release(id); pollQueue(); });
                 connect(r.cancel, &QPushButton::clicked, this, [this, id = j.id] { m_queue.cancel(id); pollQueue(); });
                 m_queueRows->layout()->addWidget(r.box);
@@ -3328,9 +3408,10 @@ private:
                 case fq::State::Conflict: detail = "Waiting for your answer: " + QFileInfo(j.conflict).fileName() + " is already there"; running++; break;
                 case fq::State::Running:
                     running++;
-                    detail = QFileInfo(j.current).fileName();
+                    detail = j.paused ? QString("Paused") : QFileInfo(j.current).fileName();
                     if (j.total > 0) detail += QString("  ·  %1 of %2").arg(formatSize(j.done), formatSize(j.total));
                     else if (j.items > 0) detail += QString("  ·  %1 of %2").arg(j.itemsDone).arg(j.items);
+                    if (!j.paused) detail += paceText(j);
                     break;
                 default: detail = j.message; break;
             }
@@ -3342,6 +3423,9 @@ private:
             else r.bar->setRange(0, 0);
             r.cancel->setVisible(!j.finished());
             r.cancel->setText(j.state == fq::State::Held ? "Remove" : "Cancel");
+            r.pause->setVisible(j.state == fq::State::Running);
+            r.pause->setText(j.paused ? "Resume" : "Pause");
+            r.more->setVisible(j.finished() && (!j.errors.isEmpty() || !j.skipped.isEmpty()));
             r.run->setVisible(j.state == fq::State::Held);
             r.bar->setVisible(j.state != fq::State::Held);
         }
@@ -3739,7 +3823,7 @@ static int runOps(int argc, char** argv, const QString& file) {
     QJsonArray out;
     {
         fq::Queue queue;
-        QList<int> cancelFirst;
+        QList<int> cancelFirst, pausedFirst;
         for (const QJsonValue& v : ops) {
             QJsonObject o = v.toObject();
             fq::Job job;
@@ -3752,10 +3836,25 @@ static int runOps(int argc, char** argv, const QString& file) {
             job.cancelAtBytes = qint64(o.value("cancelAtBytes").toDouble(-1));
             int id = queue.add(job);
             if (o.value("cancel").toBool()) cancelFirst.append(id);
+            if (o.value("pause").toBool()) { queue.pause(id, true); pausedFirst.append(id); }
         }
         for (int id : cancelFirst) queue.cancel(id);
+        // a job asked to pause: two readings a while apart must find it standing still; then it is let go on
+        QHash<int, bool> stoodStill;
+        if (!pausedFirst.isEmpty()) {
+            QThread::msleep(150);
+            QHash<int, qint64> first;
+            for (const fq::Job& j : queue.snapshot()) first.insert(j.id, j.done);
+            QThread::msleep(250);
+            for (const fq::Job& j : queue.snapshot()) if (pausedFirst.contains(j.id)) stoodStill.insert(j.id, j.paused && !j.finished() && j.done == first.value(j.id));
+            for (int id : pausedFirst) queue.pause(id, false);
+        }
         while (!queue.idle()) QThread::msleep(10);
-        for (const fq::Job& j : queue.snapshot()) out.append(j.toJson());
+        for (const fq::Job& j : queue.snapshot()) {
+            QJsonObject o = j.toJson();
+            if (stoodStill.contains(j.id)) o.insert("stoodStill", stoodStill.value(j.id));
+            out.append(o);
+        }
     }
     QByteArray text = QJsonDocument(out).toJson(QJsonDocument::Compact);
     fwrite(text.constData(), 1, size_t(text.size()), stdout);
@@ -3780,7 +3879,9 @@ int main(int argc, char** argv) {
     QString placePath, placeBefore, search, chmodLetters, chmodPath, mount, unmount;
     bool eject = false, split = false, right = false, closing = false;
     QString splitOther, askShape, lookAt, dialogPictures;
-    bool dialogs = false;
+    bool dialogs = false, pacing = false;
+    double paceRate = 0;
+    qint64 paceLeft = 0;
     QStringList outside, outsideAfter;
     auto changeOutside = [](const QStringList& changes) {          // as another program would: "+PATH" makes a file, "-PATH" removes one
         for (const QString& change : changes) {
@@ -3812,6 +3913,7 @@ int main(int argc, char** argv) {
         else if (args[i] == "--then-outside" && i + 1 < args.size()) { while (i + 1 < args.size() && !args[i + 1].startsWith("--")) outsideAfter.append(args[++i]); }
         else if (args[i] == "--look-at" && i + 1 < args.size()) { lookAt = args[++i]; looking = true; }
         else if (args[i] == "--ask-shape" && i + 1 < args.size()) askShape = args[++i];
+        else if (args[i] == "--pace" && i + 2 < args.size()) { paceRate = args[++i].toDouble(); paceLeft = args[++i].toLongLong(); pacing = true; }
         else if (args[i] == "--dialogs") { dialogs = true; if (i + 1 < args.size() && !args[i + 1].startsWith("--")) dialogPictures = args[++i]; }
         else if (args[i] == "--close") closing = true;
         else if (args[i] == "--split") { split = true; if (i + 1 < args.size() && !args[i + 1].startsWith("--")) splitOther = args[++i]; }
@@ -3857,6 +3959,7 @@ int main(int argc, char** argv) {
         fputc('\n', stdout);
         return 0;
     }
+    if (pacing) { printf("%s\n", qPrintable(win.paceForTest(paceRate, paceLeft))); return 0; }
     if (dialogs) {                                                // every dialog there is, measured: tests
         win.show();
         QByteArray text = QJsonDocument(win.dialogsForTest(dialogPictures)).toJson(QJsonDocument::Compact);

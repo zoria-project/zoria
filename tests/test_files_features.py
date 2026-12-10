@@ -1007,9 +1007,9 @@ class Dialogs(Base):
     are shown, shown offscreen and measured."""
 
     LEAST = {"question": (500, 150), "confirm": (480, 180), "conflict": (560, 240), "notice": (440, 150), "properties": (480, 340),
-             "icons": (500, 420), "picture": (720, 480)}
+             "icons": (500, 420), "picture": (720, 480), "details": (600, 340)}
     ALL = {"rename", "new-folder", "new-file", "rename-many", "compress", "select-by-name", "empty-trash", "delete", "close-while-working",
-           "name-taken", "notice", "properties", "folder-icon", "picture-for-icon"}
+           "name-taken", "notice", "properties", "folder-icon", "picture-for-icon", "job-details"}
 
     def test_every_dialog_holds_its_least_size_and_cuts_nothing(self):
         pictures = self.tmp / "pictures"
@@ -1036,10 +1036,10 @@ class Dialogs(Base):
         # a dialog is only ever made to be handed to one of the builders, each of which ends in holdSize
         import re
         made = len(re.findall(r"\bQDialog (?:dlg|d)\(this\)", window))
-        built = len(re.findall(r"build(?:Ask|Choice|Properties|IconChooser)\((?:dlg|d),", window))
+        built = len(re.findall(r"build(?:Ask|Choice|Properties|IconChooser|Details)\((?:dlg|d),", window))
         self.assertGreater(made, 10)
         self.assertEqual(made, built)
-        for builder in ("QLineEdit* buildAsk(", "QList<QPushButton*> buildChoice(", "void buildProperties(", "void buildIconChooser("):
+        for builder in ("QLineEdit* buildAsk(", "QList<QPushButton*> buildChoice(", "void buildProperties(", "void buildIconChooser(", "void buildDetails("):
             body = window[window.index(builder):]
             body = body[:body.index("\n    }\n")]
             self.assertIn("holdSize(dlg, ", body, builder)
@@ -1063,3 +1063,20 @@ class Dialogs(Base):
         self.do("trash", self.here / "a.txt", self.here / "b.txt")
         self.run_files("trash:///", "--action", "empty-trash", REVISH_FILES_ANSWER="empty the trash")
         self.assertEqual(list((self.tmp / "data/Trash/files").iterdir()), [])
+
+
+class QueueComforts(Base):
+    def test_speed_and_time_left_read_like_words(self):
+        env = dict(os.environ, QT_QPA_PLATFORM="offscreen", REVISH_FILES_DRIVES="", HOME=str(self.tmp), XDG_CONFIG_HOME=str(self.tmp / "config"),
+                   XDG_CACHE_HOME=str(self.tmp / "cache"), XDG_DATA_HOME=str(self.tmp / "data"), XDG_STATE_HOME=str(self.tmp / "state"), REVISH_FILES_ROOT=str(self.bare))
+
+        def pace(rate, left):
+            return subprocess.run([str(FILES), "--pace", str(rate), str(left)], env=env, capture_output=True, text=True, timeout=30).stdout.strip()
+
+        mb = 1048576
+        self.assertEqual(pace(10 * mb, 20 * mb), "·  10.0 MB/s  ·  a few seconds left")
+        self.assertEqual(pace(10 * mb, 600 * mb), "·  10.0 MB/s  ·  60 s left")
+        self.assertEqual(pace(10 * mb, 3000 * mb), "·  10.0 MB/s  ·  about 5 min left")
+        self.assertEqual(pace(1 * mb, 9000 * mb), "·  1.0 MB/s  ·  about 2.5 h left")
+        self.assertEqual(pace(10 * mb, 0), "·  10.0 MB/s")
+        self.assertEqual(pace(0, 100), "")                         # no speed known yet: nothing is claimed

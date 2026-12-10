@@ -35,6 +35,7 @@
 #include <memory>
 #include <vector>
 
+#include <sys/stat.h>
 #include <unistd.h>
 
 namespace fq {
@@ -164,6 +165,7 @@ struct Job {
     qint64 total = 0, done = 0;     // bytes, when they can be known (0: no measure, a busy bar)
     int items = 0, itemsDone = 0;
     QString current;                // the file in hand
+    bool paused = false;            // stopped where it is until it is let go on
     QString conflict;               // the place that is taken, while it asks
     QString message;                // how it ended
     QStringList results, skipped, errors;
@@ -187,7 +189,7 @@ struct Job {
         return QJsonObject{{"id", id}, {"kind", name(kind)}, {"state", name(state)}, {"total", total}, {"done", done},
                            {"items", items}, {"itemsDone", itemsDone}, {"message", message}, {"conflict", conflict},
                            {"results", QJsonArray::fromStringList(results)}, {"skipped", QJsonArray::fromStringList(skipped)},
-                           {"errors", QJsonArray::fromStringList(errors)}, {"moves", QJsonArray::fromStringList(moves)}};
+                           {"errors", QJsonArray::fromStringList(errors)}, {"moves", QJsonArray::fromStringList(moves)}, {"paused", paused}};
     }
 };
 
@@ -234,6 +236,13 @@ public:
             }
         m_wake.wakeAll();
     }
+    // stop a running job where it is, or let it go on; what it has written stays as it is meanwhile
+    void pause(int id, bool on) {
+        QMutexLocker lock(&m_mutex);
+        for (auto& s : m_slots)
+            if (s->job.id == id && !s->job.finished()) { s->paused = on; s->job.paused = on; }
+        m_wake.wakeAll();
+    }
     // let a held job go (id), or all of them (0); they run in the order they were added
     void release(int id = 0) {
         QMutexLocker lock(&m_mutex);
@@ -273,7 +282,7 @@ public:
 private:
     struct Slot {
         Job job;
-        std::atomic<bool> cancel{false};
+        std::atomic<bool> cancel{false}, paused{false};
         Policy answer = Policy::Skip;
         bool answered = false;
     };
@@ -353,6 +362,27 @@ private:
         return sum;
     }
 
+    // a paused job waits here, between two pieces of work, until it is let go on or cancelled
+    static void rest(Slot& s) { while (s.paused && !s.cancel) QThread::msleep(30); }
+    // how much room a folder's drive has left; REVISH_FILES_FREE (tests) says it instead
+    static qint64 roomIn(const QString& dir) {
+        bool told = false;
+        qint64 pretend = qEnvironmentVariable("REVISH_FILES_FREE").toLongLong(&told);
+        if (told) return pretend;
+        QStorageInfo vol(dir);
+        return vol.isValid() && vol.bytesTotal() > 0 ? vol.bytesAvailable() : -1;      // -1: not known, so not judged
+    }
+    static bool sameDrive(const QString& a, const QString& b) {
+        struct stat x, y;
+        return lstat(QFile::encodeName(a).constData(), &x) == 0 && stat(QFile::encodeName(b).constData(), &y) == 0 && x.st_dev == y.st_dev;
+    }
+    static QString sizeText(qint64 n) {
+        if (n >= 1073741824LL) return QString::number(double(n) / 1073741824.0, 'f', 1) + " GB";
+        if (n >= 1048576LL) return QString::number(double(n) / 1048576.0, 'f', 1) + " MB";
+        if (n >= 1024LL) return QString::number(double(n) / 1024.0, 'f', 1) + " kB";
+        return QString::number(n) + " B";
+    }
+
     bool copyFile(Slot& s, const QString& src, const QString& dst) {
         QFile in(src), out(dst);
         if (!in.open(QIODevice::ReadOnly)) { error(s, "Cannot read " + src + ": " + in.errorString()); return false; }
@@ -360,6 +390,7 @@ private:
         QByteArray buffer(int(m_chunk), Qt::Uninitialized);
         advance(s, 0, src);
         for (;;) {
+            rest(s);
             if (s.cancel) { out.close(); QFile::remove(dst); return false; }
             qint64 n = in.read(buffer.data(), buffer.size());
             if (n < 0) { error(s, "Reading " + src + " failed: " + in.errorString()); out.close(); QFile::remove(dst); return false; }
@@ -487,6 +518,7 @@ private:
     }
 
     bool erase(Slot& s, const QString& path) {
+        rest(s);
         if (s.cancel) return false;
         QFileInfo fi(path);
         if (fi.isDir() && !fi.isSymLink()) {
@@ -595,6 +627,17 @@ private:
                     total += sizes.last();
                 }
                 with(s, [&](Job& j) { j.total = total; j.items = items; });
+                // Is there room? Asked before anything is written, so a copy that cannot fit does not fill the drive and
+                // then fail. A move within one drive needs none.
+                qint64 need = 0;
+                for (int i = 0; i < job.sources.size(); ++i)
+                    if (job.kind == Kind::Copy || !sameDrive(job.sources[i], job.dest)) need += sizes[i];
+                qint64 room = need > 0 ? roomIn(job.dest) : -1;
+                if (room >= 0 && need > room) {
+                    error(s, QString("Not enough room in %1: %2 needed, %3 free").arg(QFileInfo(job.dest).fileName().isEmpty() ? job.dest : QFileInfo(job.dest).fileName(),
+                                                                                    sizeText(need), sizeText(room)));
+                    return;
+                }
                 for (int i = 0; i < job.sources.size() && !s.cancel; ++i) {
                     if (job.kind == Kind::Move && guarded(job.sources[i])) { error(s, job.sources[i] + " is not to be moved"); continue; }
                     place(s, job.sources[i], sizes[i], job.kind == Kind::Move);
