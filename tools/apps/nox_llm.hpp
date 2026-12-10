@@ -70,6 +70,26 @@ public:
         return si;
     }
 
+    // Asks the server to let its models go (ROADMAP 98), for the servers that can do it without stopping: llama-server
+    // in router mode (GET /models, POST /models/unload) and Ollama (GET /api/ps, then each with keep_alive 0). A plain
+    // llama-server holds its one model for as long as it runs: only stopping it frees the memory (the shell does that
+    // when it started it). Returns the names that were let go.
+    QJsonArray unload() {
+        QJsonArray gone;
+        for (const auto& v : get("/models").value("data").toArray()) {
+            const QJsonObject m = v.toObject();
+            const QJsonValue st = m.value("status");
+            const QString state = st.isObject() ? st.toObject().value("value").toString() : st.toString();
+            if (state != "loaded" && state != "loading") continue;
+            if (post("/models/unload", {{"model", m.value("id").toString()}})) gone.append(m.value("id").toString());
+        }
+        for (const auto& v : get("/api/ps").value("models").toArray()) {
+            const QString name = v.toObject().value("name").toString(v.toObject().value("model").toString());
+            if (!name.isEmpty() && post("/api/generate", {{"model", name}, {"keep_alive", 0}})) gone.append(name);
+        }
+        return gone;
+    }
+
     // one streamed completion; onDelta(kind, text) for "reasoning" and "content", onTool(name) when a call starts
     Completion chat(const QJsonArray& messages, const QJsonArray& tools, const QString& model, int maxTokens,
                     const std::function<void(const QString&, const QString&)>& onDelta,
@@ -164,6 +184,19 @@ public:
 
 private:
     QNetworkAccessManager nam;
+    bool post(const QString& path, const QJsonObject& body) {
+        QNetworkRequest req(QUrl(url + path));
+        req.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
+        req.setTransferTimeout(8000);
+        if (!key.isEmpty()) req.setRawHeader("Authorization", "Bearer " + key);
+        QNetworkReply* r = nam.post(req, QJsonDocument(body).toJson(QJsonDocument::Compact));
+        QEventLoop loop;
+        QObject::connect(r, &QNetworkReply::finished, &loop, &QEventLoop::quit);
+        if (!r->isFinished()) loop.exec();
+        const bool ok = r->error() == QNetworkReply::NoError;
+        r->deleteLater();
+        return ok;
+    }
     QJsonObject get(const QString& path) {
         QNetworkRequest req(QUrl(url + path));
         req.setTransferTimeout(4000);

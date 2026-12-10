@@ -222,6 +222,7 @@ Singleton {
     // Start llama-server for a file, at the address in the settings; it is the shell's child and ends with it.
     function startModel(path) {
         if (llama.running || llamaServer === "" || servers.some(s => s.url === String(Config.noxServer).replace(/\/$/, ""))) return false
+        idleStopped = ""
         set("noxModelFile", path)
         starting = String(path).split("/").pop()
         lastError = ""
@@ -232,7 +233,7 @@ Singleton {
         note("started the model " + starting)
         return true
     }
-    function stopModel() { if (llama.running) { llama.signal(15); note("stopped the model") } }
+    function stopModel() { idleStopped = ""; if (llama.running) { llama.signal(15); note("stopped the model") } }
     function useServer(url) {
         set("noxServer", url)
         stopEngine()
@@ -255,6 +256,7 @@ Singleton {
                 if (root.starting !== "" && root.servers.some(s => s.url === here)) {      // the model is up: the engine meets it afresh
                     root.starting = ""
                     waitModel.stop()
+                    if (root.resuming) { root.flushPending(); return }      // back after idling: the same conversation goes on
                     root.stopEngine()
                     root.messages = root.messages.concat([{ role: "info", text: "the model is up" }])
                 }
@@ -267,14 +269,19 @@ Singleton {
         property int tries: 0
         interval: 1500; repeat: true
         onTriggered: {
-            if (!llama.running || ++tries > 120) { stop(); if (root.starting !== "") { root.lastError = "the model did not come up"; root.starting = "" } return }
+            if (!llama.running || ++tries > 120) {
+                stop()
+                if (root.starting !== "") { root.lastError = "the model did not come up"; root.starting = "" }
+                root.pendingSend = null; root.resuming = false
+                return
+            }
             root.findModels()
         }
     }
     Process {
         id: llama
         onExited: (code, status) => {
-            if (root.starting !== "") { root.lastError = "llama-server stopped (" + code + ")"; root.starting = "" }
+            if (root.starting !== "") { root.lastError = "llama-server stopped (" + code + ")"; root.starting = ""; root.pendingSend = null; root.resuming = false }
             root.findModels()
         }
     }
@@ -298,15 +305,89 @@ Singleton {
     function send(text) {
         const t = String(text || "").trim()
         if (t === "" && attachments.length === 0) return
+        if (idleStopped !== "" && starting === "" && !llama.running && llamaServer !== "") {
+            // NOX let the model go while idle: it comes back for this request, which waits for it (the conversation stays)
+            const file = idleStopped
+            idleStopped = ""
+            if (startModel(file)) {
+                resuming = true
+                messages = messages.concat([{ role: "user", text: t, attached: attachments.map(a => a.name) }])
+                pendingSend = sendCommand(t)
+                attachments = []
+                return
+            }
+        }
         if (Config.noxAutoStart && Config.noxModelFile !== "" && !connected && starting === "" && !llama.running && servers.length === 0 && llamaServer !== "")
             startModel(Config.noxModelFile)             // the answer comes once it is up: send again then
         // a request that brings files from another folder, with nothing going on, moves the work there
         const ws = workspaceFor(attachments)
         if (ws !== "" && workspace !== "" && ws !== workspace && !busy && Config.noxWorkspace === "") command({ cmd: "workspace", path: ws })
         messages = messages.concat([{ role: "user", text: t, attached: attachments.map(a => a.name) }])
-        command({ cmd: "send", text: t, attach: attachments.map(a => a.path ? { name: a.name, path: expand(a.path) } : { name: a.name, text: a.text }),
-                  desktop: DesktopMd.text() })
+        command(sendCommand(t))
         attachments = []
+    }
+    function sendCommand(t) {
+        return { cmd: "send", text: t, attach: attachments.map(a => a.path ? { name: a.name, path: expand(a.path) } : { name: a.name, text: a.text }),
+                 desktop: DesktopMd.text() }
+    }
+
+    // ------------------------------------------------------------------ done with, the models leave memory (ROADMAP 98)
+    // After the last answer and Config.noxUnloadAfter idle minutes: a llama-server NOX started is stopped (only that frees
+    // a plain server's memory) and starts again with the next request, which waits for it; a server NOX did not start is
+    // asked to let its models go where it can (router-mode llama-server, Ollama: `revish-nox --unload`), and loads them
+    // again by itself when asked. A server elsewhere is never touched.
+    property bool used: false                  // a request went to a model since it was last let go
+    property string idleStopped: ""            // the file stopped for idling: the next request starts it again
+    property bool resuming: false              // that start is under way: the engine keeps its conversation
+    property var pendingSend: null             // the request waiting for it
+    onBusyChanged: { if (busy) { used = true; idle.stop() } else armIdle() }
+    function armIdle() { if (used && Config.noxUnloadAfter > 0) idle.restart(); else idle.stop() }
+    function letGo() {
+        if (busy || approvals.length > 0 || asks.length > 0 || starting !== "") { armIdle(); return }
+        used = false
+        const after = Config.noxUnloadAfter + (Config.noxUnloadAfter === 1 ? " idle minute" : " idle minutes")
+        if (llama.running) {
+            idleStopped = Config.noxModelFile
+            const here = String(Config.noxServer).replace(/\/$/, "")
+            servers = servers.filter(x => x.url !== here)        // gone now, not when the next look says so
+            llama.signal(15)
+            note("let the model go after " + after)
+            messages = messages.concat([{ role: "info", text: "the model left memory after " + after + "; the next request starts it again" }])
+        } else if (!external && engineThere) {
+            unloader.after = after
+            unloader.running = true
+        }
+    }
+    Timer {
+        id: idle
+        // a test may count in seconds (REVISH_TEST and REVISH_NOX_IDLE_MS); otherwise minutes
+        interval: Quickshell.env("REVISH_TEST") === "1" && Quickshell.env("REVISH_NOX_IDLE_MS") ? Number(Quickshell.env("REVISH_NOX_IDLE_MS"))
+                  : Math.max(1, Config.noxUnloadAfter) * 60000
+        onTriggered: root.letGo()
+    }
+    Connections {
+        target: Config
+        function onNoxUnloadAfterChanged() { root.armIdle() }
+    }
+    Process {
+        id: unloader
+        property string after: ""
+        command: [root.program, "--unload", "--server", Config.noxServer]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                let gone = []
+                try { gone = JSON.parse(text).unloaded || [] } catch (e) {}
+                if (gone.length === 0) return
+                root.note("let " + gone.join(", ") + " go after " + unloader.after)
+                root.messages = root.messages.concat([{ role: "info", text: gone.join(", ") + " left memory after " + unloader.after }])
+            }
+        }
+    }
+    function flushPending() {
+        const p = pendingSend
+        pendingSend = null
+        resuming = false
+        if (p) command(p)
     }
     function approve(id, answer, feedback) {
         const a = approvals.find(x => x.id === id)

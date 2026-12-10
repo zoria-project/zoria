@@ -17,6 +17,7 @@
 //
 //   revish-nox --where URL                 "local", or the host a request to that address would leave for
 //   revish-nox --models [--server URL]     which llama-servers answer on this machine and which GGUF files it has, as JSON
+//   revish-nox --unload [--server URL]     ask that server to let its models go (router-mode llama-server, Ollama), as JSON
 //
 //   revish-nox --server URL [--workspace DIR] [--model NAME] [--max-tokens N] [--max-steps N]
 //              [--mode general|desktop|code] [--write ask|allow|never] [--exec ask|allow|never] [--outside ask|allow|never]
@@ -587,6 +588,7 @@ int main(int argc, char** argv) {
     p.addOption({"outside", "paths outside the workspace: ask, allow or never", "LEVEL", "ask"});
     p.addOption({"zoriafs", "mounted ZORIAFS directory exposed safely at /zoria", "DIR"});
     p.addOption({"models", "list the llama-servers that answer and the GGUF files found, then exit"});
+    p.addOption({"unload", "ask the server to let its models go, then exit"});
     p.addOption({"external", "the user overrode \"local models only\": a server that is not local may be used"});
     p.addOption({"where", "say whether an address is local, then exit", "URL"});
     p.process(app);
@@ -597,6 +599,14 @@ int main(int argc, char** argv) {
     }
     if (p.isSet("models")) {
         printf("%s\n", QJsonDocument(findModels(p.value("server"))).toJson(QJsonDocument::Compact).constData());
+        return 0;
+    }
+    if (p.isSet("unload")) {               // never a server elsewhere: it is not ours to empty
+        const QString h = externalHost(p.value("server"));
+        QJsonObject o{{"server", p.value("server")}};
+        if (!h.isEmpty()) o.insert("refused", h);
+        else o.insert("unloaded", Llm(p.value("server")).unload());
+        printf("%s\n", QJsonDocument(o).toJson(QJsonDocument::Compact).constData());
         return 0;
     }
     Agent agent(p.value("server"), p.value("workspace"), p.value("model"));

@@ -268,6 +268,33 @@ class Engine(unittest.TestCase):
         self.assertEqual(sorted(f["name"] for f in found["files"]), ["big-00001-of-00002", "small-q4"])     # no projector, no later part
         self.assertIn("llama_server", found)
 
+    # ---- ROADMAP 98: the models leave memory after use
+    def unload(self, url):
+        r = subprocess.run([str(NOX), "--unload", "--server", url], capture_output=True, text=True, timeout=30)
+        return json.loads(r.stdout)
+
+    def test_unload_asks_a_router_to_let_its_loaded_models_go(self):
+        server = MockLlama([], router={"text-model": "loaded", "vision-model": "loaded", "spare": "unloaded"}).start()
+        self.servers.append(server)
+        self.assertEqual(sorted(self.unload(server.url)["unloaded"]), ["text-model", "vision-model"])
+        self.assertEqual(sorted(server.unloads), ["text-model", "vision-model"])          # the one already out is left alone
+        self.assertEqual(set(server.router.values()), {"unloaded"})
+
+    def test_unload_tells_ollama_to_keep_nothing(self):
+        server = MockLlama([], ollama=["qwen:7b", "llava:7b"]).start()
+        self.servers.append(server)
+        self.assertEqual(self.unload(server.url)["unloaded"], ["qwen:7b", "llava:7b"])
+        self.assertEqual(server.ollama, [])
+
+    def test_unload_on_a_plain_server_does_nothing_and_says_so(self):
+        server = MockLlama([]).start()
+        self.servers.append(server)
+        self.assertEqual(self.unload(server.url)["unloaded"], [])
+        self.assertEqual(server.requests, [])                                              # no completion asked for
+
+    def test_unload_never_reaches_a_server_elsewhere(self):
+        self.assertEqual(self.unload("http://8.8.8.8:8080"), {"server": "http://8.8.8.8:8080", "refused": "8.8.8.8"})
+
     # ---- PRESETS D45: local models only; anything else is a deliberate override
     def test_where_an_address_is(self):
         def where(url):

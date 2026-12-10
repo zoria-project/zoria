@@ -15,8 +15,11 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 
 class MockLlama:
-    def __init__(self, script, model="mock-model", n_ctx=8192):
+    def __init__(self, script, model="mock-model", n_ctx=8192, router=None, ollama=None):
         self.script = list(script)
+        self.router = dict(router or {})      # router-mode llama-server: model name -> "loaded" | "unloaded" (GET /models)
+        self.ollama = list(ollama or [])      # Ollama: the models in memory (GET /api/ps)
+        self.unloads = []                     # what was asked to go, in order
         self.model, self.n_ctx = model, n_ctx
         self.requests = []
         self.auth = []          # the Authorization header of each request (a hosted provider's key; none for a local server)
@@ -48,12 +51,24 @@ class MockLlama:
                 mock.gets.append(self.path)
                 if self.path == "/v1/models":
                     return self.json({"data": [{"id": mock.model, "meta": {"n_ctx": mock.n_ctx}}]})
+                if self.path == "/models" and mock.router:
+                    return self.json({"data": [{"id": m, "status": {"value": v}} for m, v in mock.router.items()]})
+                if self.path == "/api/ps" and mock.ollama:
+                    return self.json({"models": [{"name": m, "model": m} for m in mock.ollama]})
                 if self.path == "/props":
                     return self.json({"total_slots": 1, "default_generation_settings": {"n_ctx": mock.n_ctx}})
                 self.json({"error": "not found"}, 404)
 
             def do_POST(self):
                 body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
+                if self.path == "/models/unload" and body.get("model") in mock.router:
+                    mock.router[body["model"]] = "unloaded"
+                    mock.unloads.append(body["model"])
+                    return self.json({"success": True})
+                if self.path == "/api/generate" and body.get("keep_alive") == 0 and body.get("model") in mock.ollama:
+                    mock.ollama.remove(body["model"])
+                    mock.unloads.append(body["model"])
+                    return self.json({"model": body["model"], "done": True, "done_reason": "unload"})
                 with mock.lock:
                     mock.requests.append(body)
                     mock.auth.append(self.headers.get("Authorization", ""))
