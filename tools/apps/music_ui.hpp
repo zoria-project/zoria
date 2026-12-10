@@ -128,6 +128,64 @@ public:
     void mouseReleaseEvent(QMouseEvent*) override { held = -1; update(); if (released) released(); }
 };
 
+// ---- the signs on the transport's buttons, drawn here in the look's own colour. (Their characters in a font come out
+// as the system's colour emoji: blue squares that belong to no look.)
+inline QIcon sign(const QString& kind, const QColor& ink, int size = 22) {
+    QPixmap pm(size * 2, size * 2);
+    pm.setDevicePixelRatio(2);
+    pm.fill(Qt::transparent);
+    QPainter p(&pm);
+    p.setRenderHint(QPainter::Antialiasing);
+    p.scale(size / 24.0, size / 24.0);                         // every sign is drawn in a box of 24
+    QPen line(ink, 2, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin);
+    auto solid = [&](std::initializer_list<QPointF> pts) {
+        QPainterPath path;
+        bool first = true;
+        for (auto& pt : pts) { if (first) path.moveTo(pt); else path.lineTo(pt); first = false; }
+        path.closeSubpath();
+        p.setPen(QPen(ink, 1.6, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));       // the pen rounds the corners a little
+        p.setBrush(ink);
+        p.drawPath(path);
+    };
+    auto bar = [&](double x) { p.setPen(Qt::NoPen); p.setBrush(ink); p.drawRoundedRect(QRectF(x, 5.5, 2.6, 13), 1.2, 1.2); };
+    if (kind == "play") solid({{8.5, 5.5}, {19, 12}, {8.5, 18.5}});
+    else if (kind == "pause") { p.setPen(Qt::NoPen); p.setBrush(ink); p.drawRoundedRect(QRectF(6.5, 5, 4, 14), 1.3, 1.3); p.drawRoundedRect(QRectF(13.5, 5, 4, 14), 1.3, 1.3); }
+    else if (kind == "next") { solid({{5.5, 6}, {14.5, 12}, {5.5, 18}}); bar(16.2); }
+    else if (kind == "previous") { solid({{18.5, 6}, {9.5, 12}, {18.5, 18}}); bar(5.2); }
+    else if (kind == "forward") { solid({{3.5, 6.5}, {11, 12}, {3.5, 17.5}}); solid({{12.5, 6.5}, {20, 12}, {12.5, 17.5}}); }
+    else if (kind == "back") { solid({{20.5, 6.5}, {13, 12}, {20.5, 17.5}}); solid({{11.5, 6.5}, {4, 12}, {11.5, 17.5}}); }
+    else if (kind == "shuffle") {
+        p.setPen(line); p.setBrush(Qt::NoBrush);
+        QPainterPath a, b;
+        a.moveTo(3.5, 7.5); a.lineTo(7, 7.5); a.cubicTo(11.5, 7.5, 11.5, 16.5, 16, 16.5); a.lineTo(19.5, 16.5);
+        b.moveTo(3.5, 16.5); b.lineTo(7, 16.5); b.cubicTo(11.5, 16.5, 11.5, 7.5, 16, 7.5); b.lineTo(19.5, 7.5);
+        p.drawPath(a); p.drawPath(b);
+        p.drawPolyline(QPolygonF({{17.5, 5.2}, {20, 7.5}, {17.5, 9.8}}));
+        p.drawPolyline(QPolygonF({{17.5, 14.2}, {20, 16.5}, {17.5, 18.8}}));
+    } else if (kind == "repeat" || kind == "repeat-one") {
+        p.setPen(line); p.setBrush(Qt::NoBrush);
+        QPainterPath top, bottom;
+        top.moveTo(4.5, 11); top.lineTo(4.5, 10); top.quadTo(4.5, 7, 7.5, 7); top.lineTo(18.5, 7);
+        bottom.moveTo(19.5, 13); bottom.lineTo(19.5, 14); bottom.quadTo(19.5, 17, 16.5, 17); bottom.lineTo(5.5, 17);
+        p.drawPath(top); p.drawPath(bottom);
+        p.drawPolyline(QPolygonF({{16.3, 4.6}, {18.8, 7}, {16.3, 9.4}}));
+        p.drawPolyline(QPolygonF({{7.7, 14.6}, {5.2, 17}, {7.7, 19.4}}));
+        if (kind == "repeat-one") { p.setPen(QPen(ink, 1.7, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin)); p.drawPolyline(QPolygonF({{10.9, 10.9}, {12.3, 9.9}, {12.3, 14.3}})); }
+    } else if (kind == "volume") {
+        solid({{4.5, 9.8}, {8, 9.8}, {12, 6.5}, {12, 17.5}, {8, 14.2}, {4.5, 14.2}});
+        p.setPen(line); p.setBrush(Qt::NoBrush);
+        p.drawArc(QRectF(10.5, 8.2, 7.6, 7.6), -50 * 16, 100 * 16);
+        p.drawArc(QRectF(8.5, 5, 14, 14), -45 * 16, 90 * 16);
+    } else if (kind == "note") {
+        p.setPen(line); p.setBrush(ink);
+        p.drawEllipse(QPointF(8.3, 17), 2.6, 2.1);
+        p.drawEllipse(QPointF(16.8, 15), 2.6, 2.1);
+        p.setBrush(Qt::NoBrush);
+        p.drawPolyline(QPolygonF({{10.8, 17}, {10.8, 6.8}, {19.3, 4.8}, {19.3, 15}}));
+    }
+    return QIcon(pm);
+}
+
 // ---- the place in the song: a click goes there (no dragging needed), the wheel steps five seconds
 class SeekBar : public QSlider {
 public:
@@ -219,6 +277,8 @@ public:
     QToolButton *playBtn = new QToolButton, *shuffleBtn = new QToolButton, *repeatBtn = new QToolButton;
     QAction *actShuffle = nullptr, *actBrowser = nullptr, *actEq = nullptr;
     bool seeking = false, filling = false;
+    QList<QToolButton*> signs;                                  // the transport's buttons: their signs are drawn again when the look changes
+    QLabel* volSign = new QLabel;
     QStackedWidget* pages = new QStackedWidget;                 // 0: the library, 1: "now playing" over the whole window
     QLabel *bigCover = new QLabel, *bigTitle = new QLabel, *bigBy = new QLabel;
     Levels* bigLevels;
@@ -393,21 +453,26 @@ public:
         seekRow->addWidget(lenLabel);
         mid->addLayout(seekRow);
         row->addLayout(mid, 1);
-        auto tool = [&](QToolButton* b, const QString& text, const QString& tip, std::function<void()> fn) {
-            b->setText(text); b->setToolTip(tip); b->setAccessibleName(tip); b->setObjectName("transport");
+        auto tool = [&](QToolButton* b, const QString& kind, const QString& tip, std::function<void()> fn) {
+            b->setProperty("sign", kind); b->setToolTip(tip); b->setAccessibleName(tip); b->setObjectName("transport");
+            b->setIconSize(QSize(22, 22)); b->setCursor(Qt::PointingHandCursor);
+            signs.push_back(b);
             QObject::connect(b, &QToolButton::clicked, this, fn);
             row->addWidget(b);
         };
         shuffleBtn->setCheckable(true);
-        tool(shuffleBtn, QString(QChar(0x21C4)), "Shuffle", [this] { e->setShuffle(shuffleBtn->isChecked()); saveCfg(); });
-        tool(new QToolButton, QString(QChar(0x23EE)), "Previous", [this] { e->previous(); });
-        tool(new QToolButton, QString(QChar(0x23EA)), "Back 5 seconds", [this] { skip(-5); });
+        tool(shuffleBtn, "shuffle", "Shuffle", [this] { e->setShuffle(shuffleBtn->isChecked()); saveCfg(); });
+        tool(new QToolButton, "previous", "Previous", [this] { e->previous(); });
+        tool(new QToolButton, "back", "Back 5 seconds", [this] { skip(-5); });
         playBtn->setObjectName("play");
-        tool(playBtn, QString(QChar(0x25B6)), "Play", [this] { playOrStart(); });
+        tool(playBtn, "play", "Play", [this] { playOrStart(); });
         playBtn->setObjectName("play");
-        tool(new QToolButton, QString(QChar(0x23E9)), "Forward 5 seconds", [this] { skip(5); });
-        tool(new QToolButton, QString(QChar(0x23ED)), "Next", [this] { e->next(); });
-        tool(repeatBtn, QString(QChar(0x21BB)), "Repeat", [this] { e->setRepeat((e->repeat + 1) % 3); saveCfg(); });
+        tool(new QToolButton, "forward", "Forward 5 seconds", [this] { skip(5); });
+        tool(new QToolButton, "next", "Next", [this] { e->next(); });
+        tool(repeatBtn, "repeat", "Repeat", [this] { e->setRepeat((e->repeat + 1) % 3); saveCfg(); });
+        volSign->setFixedSize(20, 20);
+        volSign->setStyleSheet("background: transparent;");
+        row->addWidget(volSign);
         vol->setRange(0, 100);
         vol->setFixedWidth(90);
         vol->setToolTip("Volume");
@@ -573,10 +638,13 @@ QPushButton:checked { background: %8; color: %6; border-color: %6; }
 #bigTitle { font-size: 26px; font-weight: 600; background: transparent; }
 #nowPage QLabel { background: transparent; }
 #byline { color: %4; }
-QToolButton#transport, QToolButton#play { background: transparent; border: none; color: %4; font-size: 18px; padding: 4px 6px; border-radius: 14px; }
-QToolButton#transport:hover { color: %2; background: %7; }
-QToolButton#transport:checked { color: %6; }
-QToolButton#play { background: %8; color: %6; min-width: 34px; min-height: 34px; border-radius: 17px; }
+QToolButton#transport, QToolButton#play { background: transparent; border: none; min-width: 34px; min-height: 34px; max-width: 34px; max-height: 34px; padding: 0; border-radius: 17px; }
+QToolButton#transport:hover { background: %7; }
+QToolButton#transport:pressed { background: %8; }
+QToolButton#transport:checked { background: %8; }
+QToolButton#play { background: %6; min-width: 42px; min-height: 42px; max-width: 42px; max-height: 42px; border-radius: 21px; }
+QToolButton#play:hover { background: %6; border: 2px solid %2; }
+QToolButton#play:pressed { background: %8; }
 QSlider::groove:horizontal { height: 4px; background: %5; border-radius: 2px; }
 QSlider::sub-page:horizontal { background: %6; border-radius: 2px; }
 QSlider::handle:horizontal { width: 12px; margin: -4px 0; border-radius: 6px; background: %6; }
@@ -587,6 +655,7 @@ QSplitter::handle { background: %5; width: 1px; }
 QStatusBar { background: %3; color: %4; }
 )").arg(T.bg, T.fg, T.bgAlt, T.fgDim, T.lineDim, T.accent, hover, sel).arg(r).arg(std::max(9, T.fontSmall * T.uiScale / 100 - 1)).arg(T.fontNormal * T.uiScale / 100 + 1);
         qApp->setStyleSheet(css);
+        paintSigns();
         levels->ink = QColor(T.accent), levels->faint = QColor(T.lineDim);
         bigLevels->ink = QColor(T.accent), bigLevels->faint = QColor(T.lineDim);
         curve->ink = QColor(T.accent), curve->faint = QColor(T.lineDim), curve->text = QColor(T.fgDim);
@@ -741,6 +810,23 @@ QStatusBar { background: %3; color: %4; }
             return text(c).localeAwareCompare(o.text(c)) < 0;
         }
     };
+    // each button's sign in the colour of its state: dim at rest, the accent when it is on, the look's "on accent" on
+    // the round play button
+    void paintSigns() {
+        for (QToolButton* b : signs) {
+            QString kind = b->property("sign").toString();
+            if (b == playBtn) { b->setIconSize(QSize(24, 24)); b->setIcon(sign(e->playing() ? "pause" : "play", QColor(T.onAccent), 24)); continue; }
+            if (b == repeatBtn) kind = e->repeat == 2 ? "repeat-one" : "repeat";
+            bool on = (b == shuffleBtn && e->shuffle) || (b == repeatBtn && e->repeat != 0);
+            b->setIcon(sign(kind, QColor(on ? T.accent : T.fgDim)));
+        }
+        QPixmap v = sign("volume", QColor(T.fgDim), 20).pixmap(20, 20);
+        volSign->setPixmap(v);
+        QPixmap note = sign("note", QColor(T.accent), 30).pixmap(30, 30);
+        if (coverFor.isEmpty() || cover->pixmap().isNull() || noteShown) { cover->setPixmap(note); noteShown = true; }
+    }
+    bool noteShown = false;
+    QString signsFor;                                          // the state the signs were last painted for
     // a few seconds back or forth in the song, never past its ends
     void skip(int seconds) {
         if (e->idle) return;
@@ -1048,19 +1134,23 @@ QStatusBar { background: %3; color: %4; }
         if (!seeking) seek->setValue(e->length > 0 ? int(1000 * e->position / e->length) : 0);
         posLabel->setText(clock(e->position));
         lenLabel->setText(clock(e->length > 0 ? e->length : t ? t->length : 0));
-        playBtn->setText(e->playing() ? QString(QChar(0x23F8)) : QString(QChar(0x25B6)));
         playBtn->setToolTip(e->playing() ? "Pause" : "Play");
         shuffleBtn->setChecked(e->shuffle);
-        repeatBtn->setText(e->repeat == 2 ? QString(QChar(0x21BB)) + "1" : QString(QChar(0x21BB)));
-        repeatBtn->setStyleSheet(e->repeat ? QString("color: %1;").arg(T.accent) : QString());
+        repeatBtn->setToolTip(e->repeat == 2 ? "Repeat: this song" : e->repeat == 1 ? "Repeat: the whole queue" : "Repeat: off");
+        QString state = QString("%1/%2/%3").arg(e->playing()).arg(e->shuffle).arg(e->repeat);
+        if (state != signsFor) { signsFor = state; paintSigns(); }
         if (vol->value() != int(e->volume)) { vol->blockSignals(true); vol->setValue(int(std::min(100.0, e->volume))); vol->blockSignals(false); }
         setWindowTitle(t ? what + " — " + t->trackartist : "SHELLAC");
         QString path = e->currentPath();
         if (path != coverFor) {
             coverFor = path;
             QImage img = path.isEmpty() || stream ? QImage() : coverOf(path);
-            if (img.isNull()) { cover->setPixmap(QPixmap()); cover->setText(QString(QChar(0x266A))); bigCover->setPixmap(QPixmap()); bigCover->setText(QString(QChar(0x266A))); }
-            else {
+            if (img.isNull()) {                                 // no picture: a note, drawn (not a character from a font)
+                noteShown = true;
+                cover->setPixmap(sign("note", QColor(T.accent), 30).pixmap(30, 30));
+                bigCover->setPixmap(sign("note", QColor(T.accent), 96).pixmap(96, 96));
+            } else {
+                noteShown = false;
                 bigCover->setPixmap(QPixmap::fromImage(img.scaled(300, 300, Qt::KeepAspectRatio, Qt::SmoothTransformation)));
                 QPixmap pm = QPixmap::fromImage(img.scaled(128, 128, Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation));
                 pm.setDevicePixelRatio(2);
