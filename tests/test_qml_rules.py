@@ -272,6 +272,20 @@ class Stage2ScalingAndFrames(unittest.TestCase):
         self.assertIn("p >= len + 0.4", media)
 
 
+class MixAndMatch(unittest.TestCase):
+    """What the walk through the mixes outside the presets found (ROADMAP 81, tests/mix_sweep.py)."""
+
+    def test_no_dock_where_the_dock_style_says_so(self):
+        shell = (ROOT / "shell.qml").read_text()
+        self.assertIn('Config.dockStyle === "none" || Config.dockStyle === "taskstrip" ? [] : Quickshell.screens', shell)
+        self.assertIn('Config.dockStyle !== "none" && Config.dockStyle !== "taskstrip"', (ROOT / "components/PopupPlacement.qml").read_text())
+
+    def test_the_panel_edge_says_it_has_no_effect_under_the_desk_panel(self):
+        settings = (ROOT / "services/Settings.qml").read_text()
+        self.assertIn('requires: ["unless:barStyle=deskpanel"]', settings)
+        self.assertIn('if (kind === "unless")', settings)
+
+
 class Stage3Attache(unittest.TestCase):
     """Richer retro workstation style for ATTACHE (the group windows went with PROGMAN's style code, 2026-12-10)."""
 

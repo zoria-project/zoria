@@ -71,7 +71,9 @@ ShellRoot {
     }
 
     Variants {
-        model: !Settings.loaded || Debug.off("dock") || (Config.desktopLayout !== "panel+dock" && Config.desktopLayout !== "separate") ? [] : Quickshell.screens
+        // no dock of its own where the dock style says so: "none", and "taskstrip" (the bar's strip of tasks is the dock)
+        model: !Settings.loaded || Debug.off("dock") || (Config.desktopLayout !== "panel+dock" && Config.desktopLayout !== "separate")
+               || Config.dockStyle === "none" || Config.dockStyle === "taskstrip" ? [] : Quickshell.screens
         Dock {}
     }
 
@@ -560,6 +562,12 @@ ShellRoot {
         function current(): string { return Ui.popup }
         // where the open popup's anchor is inside its bar (the tests: is the calendar under the clock?)
         function anchor(name: string): string { return JSON.stringify(Ui.anchorOf(name)) }
+    }
+    IpcHandler {
+        // what of the shell's own is up, and all of it put away (the tests: a sweep that must know where it stands)
+        target: "overlays"
+        function state(): string { return JSON.stringify({ launcher: Ui.launcher, control: Ui.sidebar, popup: Ui.popup, menu: Ui.menu }) }
+        function close(): void { Ui.closeOverlays(); Ui.closeSidebar() }
     }
     IpcHandler {
         target: "media"

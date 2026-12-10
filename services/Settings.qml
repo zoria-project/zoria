@@ -111,6 +111,12 @@ Singleton {
             const i = r.indexOf(":"), kind = r.slice(0, i), what = r.slice(i + 1)
             if (kind === "compositor" && Compositor.backend !== what) return "Needs " + what
             if (kind === "font" && Qt.fontFamilies().indexOf(what) < 0) return "Needs the font " + what
+            if (kind === "unless") {                    // "unless:barStyle=deskpanel": no effect while that other setting has this value
+                const eq = what.indexOf("="), key = what.slice(0, eq), value = what.slice(eq + 1)
+                const other = baseSchema.find(i => i.target === "config" && i.key === key)
+                if (String(Config[key]) === value) return "No effect while “" + (other ? other.label : key) + "” is " + value
+                continue
+            }
             if (kind === "config" && !Config[what]) {
                 const other = baseSchema.find(i => i.target === "config" && i.key === what)
                 return "Needs “" + (other ? other.label : what) + "” on"
@@ -159,7 +165,8 @@ Singleton {
         // ------------------------------------------------------------------ bar
         { group: "BAR", target: "config", key: "desktopLayout", type: "enum", label: "surface type",
           options: ["panel+dock", "panel", "bar"] },
-        { group: "BAR", target: "config", key: "barPosition", type: "enum", label: "panel edge", options: ["top", "bottom"] },
+        { group: "BAR", target: "config", key: "barPosition", type: "enum", label: "panel edge", options: ["top", "bottom"],
+          requires: ["unless:barStyle=deskpanel"] },          // the desk panel is always at the bottom (ROADMAP 81)
         { group: "BAR", target: "config", key: "barHeight", type: "int", min: 24, max: 80, label: "bar height" },
         { group: "BAR", target: "config", key: "barMargin", type: "int", min: 0, max: 32, label: "bar margin" },
         { group: "BAR", target: "config", key: "clockFormat", type: "string", label: "clock format (HH:mm)", choices: ["HH:mm", "HH:mm:ss", "h:mm AP"], example: "time" },
