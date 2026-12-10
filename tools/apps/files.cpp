@@ -515,6 +515,7 @@ public:
         QCoreApplication::processEvents();
     }
     QJsonArray headerJson() const { QJsonArray out; for (int c = 0; c < 4; ++c) out.append(m_tree->headerItem()->text(c)); return out; }
+    static void thumbsByNeedForTest(bool on) { s_thumbsByNeed = on; }
     void queueDemoForTest(int many) { queueDemo(many); show(); QCoreApplication::processEvents(); pollQueue(); QCoreApplication::processEvents(); }
     void tidyAfterForTest(int ms) { m_tidyAfter = ms; m_tidyTold = true; }
     void mountForTest(const QString& device) { if (device.startsWith("wake://")) wakeDrive(device.mid(7), device.mid(7)); else mountDrive(device); }
@@ -657,6 +658,8 @@ public:
     // --dump-json: there is no one to answer, so a job that asks skips; returns once the queue has nothing left
     void settle() {
         m_unattended = true;
+        QCoreApplication::processEvents();
+        if (m_thumbAsk && m_thumbAsk->isActive()) askShownThumbs();
         while (!m_queue.idle() || m_tools > 0 || !m_thumbs.idle() || searching()) { QThread::msleep(10); pollQueue(); QCoreApplication::processEvents(); }
         pollQueue();
     }
@@ -1632,6 +1635,10 @@ private:
         pane.empty->setAlignment(Qt::AlignCenter);
         pane.empty->setAttribute(Qt::WA_TransparentForMouseEvents);
         pane.empty->setVisible(false);
+        for (QScrollBar* bar : {tree->verticalScrollBar(), grid->verticalScrollBar(), grid->horizontalScrollBar()}) {
+            connect(bar, &QScrollBar::valueChanged, this, [this] { if (thumbsByNeed()) askThumbsSoon(); });     // scrolled: the ones now on screen
+            connect(bar, &QScrollBar::rangeChanged, this, [this] { if (thumbsByNeed()) askThumbsSoon(); });     // resized, zoomed, another view
+        }
         pane.stack->installEventFilter(this);
         tree->viewport()->installEventFilter(this);
         grid->viewport()->installEventFilter(this);
@@ -2127,6 +2134,7 @@ private:
         m_grid->setVerticalScrollBarPolicy(v == CompactView ? Qt::ScrollBarAlwaysOff : Qt::ScrollBarAsNeeded);
         sizeViews();
         m_stack->setCurrentIndex(m_gridMode ? 1 : 0);
+        if (thumbsByNeed()) askThumbsSoon();
         m_tree->setColumnHidden(3, m_split);                        // two panes: the names need the room the kind took
     }
     void sizeViews() {
@@ -2487,7 +2495,47 @@ private:
     void wantThumb(const QString& path, QTreeWidgetItem* tit, QListWidgetItem* git) {
         if (thumbs::kindOf(QFileInfo(path)) == thumbs::Kind::None) return;
         m_panes[m_active].thumbRows.insert(path, {tit, git});
-        m_thumbs.want(path);
+        if (thumbsByNeed()) askThumbsSoon(); else m_thumbs.want(path);
+    }
+    // Thumbnails are made for what is on screen (and a screenful beyond, so a slow scroll finds them ready), not for
+    // the whole folder: ten thousand photographs cost what a screenful costs, and scrolling asks for the next ones.
+    // A window that is not on screen (--dump-json and the like) has no "on screen", so it asks for all of them.
+    static inline bool s_thumbsByNeed = false;                      // --lazy-thumbs (tests): as a window on screen would
+    bool thumbsByNeed() const { return isVisible() || s_thumbsByNeed; }
+    QTimer* m_thumbAsk = nullptr;
+    void askThumbsSoon() {
+        if (!m_thumbAsk) {
+            m_thumbAsk = new QTimer(this);
+            m_thumbAsk->setSingleShot(true);
+            m_thumbAsk->setInterval(60);
+            connect(m_thumbAsk, &QTimer::timeout, this, [this] { askShownThumbs(); });
+        }
+        if (!m_thumbAsk->isActive()) m_thumbAsk->start();
+    }
+    void askShownThumbs() {
+        if (m_thumbAsk) m_thumbAsk->stop();
+        QStringList ask;                                            // in the order shown; the maker takes the last asked first
+        QSet<QString> keep;
+        for (const Pane& pane : m_panes) {
+            if (!pane.tree || pane.thumbRows.isEmpty()) continue;
+            if (!thumbsByNeed()) { for (auto it = pane.thumbRows.begin(); it != pane.thumbRows.end(); ++it) ask.append(it.key()); continue; }
+            if (pane.stack->currentWidget() == pane.tree) {
+                int tall = std::max(pane.tree->viewport()->height(), 1);
+                for (QTreeWidgetItem* it = pane.tree->itemAt(0, 0); it; it = pane.tree->itemBelow(it)) {
+                    if (pane.tree->visualItemRect(it).top() > 2 * tall) break;
+                    QString path = it->data(0, RolePath).toString();
+                    if (pane.thumbRows.contains(path)) ask.append(path);
+                }
+            } else {
+                QRect port = pane.grid->viewport()->rect();
+                port.adjust(-port.width() / 2, -port.height() / 2, port.width(), port.height());   // the compact view scrolls sideways
+                for (auto it = pane.thumbRows.begin(); it != pane.thumbRows.end(); ++it)
+                    if (port.intersects(pane.grid->visualItemRect(it.value().second))) ask.append(it.key());
+            }
+        }
+        for (const QString& path : std::as_const(ask)) keep.insert(path);
+        m_thumbs.keep(keep);                                        // what scrolled away before its turn is not made
+        for (auto it = ask.crbegin(); it != ask.crend(); ++it) m_thumbs.want(*it);   // the topmost asked last: it is made first
     }
     // the biggest a thumbnail is drawn in any view at the present zoom, in the screen's own pixels
     int thumbEdge() const {
@@ -2495,12 +2543,7 @@ private:
         return std::clamp(int(px(64) * z * devicePixelRatioF()), 32, thumbs::Edge);
     }
     // the thumbnails still asked for are those of the folders on screen; a folder left behind is not worked through
-    void wantOnlyShown() {
-        QSet<QString> shown;
-        for (const Pane& pane : m_panes)
-            for (auto it = pane.thumbRows.begin(); it != pane.thumbRows.end(); ++it) shown.insert(it.key());
-        m_thumbs.keep(shown);
-    }
+    void wantOnlyShown() { askShownThumbs(); }
     void collectThumbs() {
         for (const thumbs::Ready& r : m_thumbs.collect()) {
             // Held at the size it is shown at, not at the cache's 256: a folder of thousands of pictures would otherwise
@@ -4528,6 +4571,7 @@ int main(int argc, char** argv) {
     QStringList outside, outsideAfter;
     int queueDemo = 0, tidy = -2;
     QList<int> headerClicks;
+    bool lazyThumbs = false;
     auto changeOutside = [](const QStringList& changes) {          // as another program would: "+PATH" makes a file, "-PATH" removes one
         for (const QString& change : changes) {
             if (change.startsWith('+')) { QFile f(change.mid(1)); if (f.open(QIODevice::WriteOnly)) f.write("made outside"); }
@@ -4565,6 +4609,7 @@ int main(int argc, char** argv) {
         else if (args[i] == "--pace" && i + 2 < args.size()) { paceRate = args[++i].toDouble(); paceLeft = args[++i].toLongLong(); pacing = true; }
         else if (args[i] == "--dialogs") { dialogs = true; if (i + 1 < args.size() && !args[i + 1].startsWith("--")) dialogPictures = args[++i]; }
         else if (args[i] == "--close") closing = true;
+        else if (args[i] == "--lazy-thumbs") lazyThumbs = true;
         else if (args[i] == "--click-header") { while (i + 1 < args.size() && !args[i + 1].startsWith("--")) headerClicks.append(args[++i].toInt()); }
         else if (args[i] == "--queue-demo") { queueDemo = 11; if (i + 1 < args.size() && !args[i + 1].startsWith("--")) queueDemo = args[++i].toInt(); }
         else if (args[i] == "--tidy" && i + 1 < args.size()) tidy = args[++i].toInt();
@@ -4596,6 +4641,7 @@ int main(int argc, char** argv) {
     if (isRecentUri(target)) selectPath.clear();
     if (selectPath.startsWith("file://")) selectPath = QUrl(selectPath).toLocalFile();
 
+    FileManagerWindow::thumbsByNeedForTest(lazyThumbs);
     FileManagerWindow win(target, selectPath);
     if (dumpJson || listActions || !action.isEmpty() || !shot.isEmpty() || drop) {
         win.ready();

@@ -272,6 +272,20 @@ class Thumbnails(Base):
         self.assertEqual(sorted(p.name for p in self.here.iterdir()), ["broken.png", "empty.jpg", "holiday photo.png", "notes.txt"])   # nothing beside the files
         self.assertEqual(oct(kept.stat().st_mode & 0o777), "0o600")
 
+    def test_a_window_on_screen_makes_only_the_thumbnails_it_shows(self):
+        from PIL import Image
+        img = Image.new("RGB", (40, 30), (10, 120, 200))
+        for i in range(400):
+            img.save(self.here / f"photo {i:03}.png")
+        for view in ("list", "icons", "compact"):
+            state = self.dump(self.here, "--view", view, "--lazy-thumbs")
+            made = [e["name"] for e in state["entries"] if e["thumb"]]
+            self.assertGreater(len(made), 0, view)
+            self.assertLess(len(made), 200, view)                   # not the whole folder
+            self.assertIn("photo 000.png", made, view)              # the top of the list, which is what shows
+            self.assertNotIn("photo 399.png", made, view)
+        self.assertEqual(sum(e["thumb"] for e in self.dump(self.here)["entries"]), 400)   # with no screen to go by: all, as before
+
     def test_a_changed_picture_gets_a_new_thumbnail_and_a_kept_one_is_reused(self):
         from PIL import Image
         pic = self.here / "p.png"
