@@ -33,7 +33,8 @@ class Base(unittest.TestCase):
     def run_files(self, *args, **extra):
         env = dict(os.environ, QT_QPA_PLATFORM="offscreen", REVISH_FILES_DRIVES="", HOME=str(self.tmp), XDG_DATA_HOME=str(self.tmp / "data"),
                    XDG_CONFIG_HOME=str(self.tmp / "config"), XDG_STATE_HOME=str(self.tmp / "state"), XDG_CACHE_HOME=str(self.tmp / "cache"),
-                   REVISH_FILES_ROOT=str(self.bare), **{"REVISH_FILES_GVFS": str(self.tmp / "no-servers"), **extra})
+                   REVISH_FILES_ROOT=str(self.bare), REVISH_FILES_GVFS=str(self.tmp / "no-servers"))
+        env.update(extra)
         r = subprocess.run([str(FILES), *map(str, args)], env=env, capture_output=True, text=True, timeout=60)
         self.assertEqual(r.returncode, 0, r.stderr)
         return json.loads(r.stdout)
@@ -1675,8 +1676,8 @@ class Dialogs(Base):
     """Every dialog INDEX opens has a kind with a least size it can never open below. They are all built the way they
     are shown, shown offscreen and measured."""
 
-    LEAST = {"question": (500, 150), "archive": (620, 210), "confirm": (480, 180), "conflict": (560, 240), "notice": (440, 150), "properties": (480, 340),
-             "icons": (500, 420), "picture": (720, 480), "details": (600, 340), "menu": (520, 600)}
+    LEAST = {"question": (580, 190), "archive": (680, 240), "confirm": (560, 210), "conflict": (640, 280), "notice": (520, 190), "properties": (580, 440),
+             "icons": (620, 520), "picture": (880, 600), "details": (720, 440), "menu": (580, 680)}
     ALL = {"rename", "new-folder", "new-file", "rename-many", "compress", "select-by-name", "empty-trash", "delete", "close-while-working",
            "name-taken", "notice", "properties", "folder-icon", "picture-for-icon", "job-details", "menu-settings"}
 
@@ -1684,7 +1685,7 @@ class Dialogs(Base):
         pictures = self.tmp / "pictures"
         pictures.mkdir()
         (self.here / "a folder").mkdir()
-        found = self.run_files(self.here, "--dialogs", pictures)
+        found = self.run_files(self.here, "--dialogs", pictures, QT_QPA_PLATFORM=self.screen(1920, 1080))
         self.assertEqual({d["dialog"] for d in found}, self.ALL)
         for d in found:
             with self.subTest(dialog=d["dialog"]):
@@ -1696,6 +1697,24 @@ class Dialogs(Base):
                 self.assertFalse(d["cut"], "something sticks out of the dialog")
                 self.assertFalse(d["squeezed"], "a button, a field or a wrapped text has less room than it needs")
                 self.assertGreater((pictures / (d["dialog"] + ".png")).stat().st_size, 1000)
+
+    def screen(self, w, h):                                         # an offscreen screen of this size
+        config = self.tmp / f"screen-{w}x{h}.json"
+        config.write_text(json.dumps({"screens": [{"name": "s", "x": 0, "y": 0, "width": w, "height": h, "logicalDpi": 96, "logicalBaseDpi": 96, "dpr": 1}]}))
+        return f"offscreen:configfile={config}"
+
+    def test_a_dialog_grows_with_the_interface_and_never_past_the_screen(self):
+        state = self.tmp / "state/revish"
+        state.mkdir(parents=True)
+        (state / "app-theme.json").write_text(json.dumps({"uiScale": 125}))
+        big = {d["dialog"]: d for d in self.run_files(self.here, "--dialogs", QT_QPA_PLATFORM=self.screen(2560, 1440))}
+        self.assertGreaterEqual(big["rename"]["width"], 725)       # 580 at 125 %
+        self.assertGreaterEqual(big["picture-for-icon"]["width"], 1100)
+        small = {d["dialog"]: d for d in self.run_files(self.here, "--dialogs", QT_QPA_PLATFORM=self.screen(1024, 600))}
+        for d in small.values():
+            with self.subTest(dialog=d["dialog"]):
+                self.assertLessEqual(d["width"], 922)
+                self.assertLessEqual(d["height"], 540)
 
     def test_no_stock_message_or_input_box_is_left_and_every_dialog_passes_through_the_one_helper(self):
         source = (ROOT / "tools/apps/files.cpp").read_text()

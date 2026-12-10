@@ -25,6 +25,7 @@
 //   revish-files --run-ops FILE.json      the queue without a window: {"ops": [{"kind": "copy", "sources": [...],
 //                                         "dest": "...", "policy": "skip|keep-both|replace", ...}]}; prints the jobs
 #include "apptheme.hpp"
+#include "appdialogs.hpp"
 #include "files_queue.hpp"
 #include "files_thumbs.hpp"
 #include "files_drive.hpp"
@@ -2375,6 +2376,7 @@ private:
         for (QAbstractButton* b : buttons->buttons()) b->setMinimumHeight(px(32));
         lay->addWidget(text);
         lay->addWidget(edit);
+        lay->addStretch(1);                                         // the room a bigger dialog has goes under the field
         lay->addWidget(buttons);
         connect(buttons, &QDialogButtonBox::accepted, &dlg, &QDialog::accept);
         connect(buttons, &QDialogButtonBox::rejected, &dlg, &QDialog::reject);
@@ -2385,31 +2387,29 @@ private:
         return edit;
     }
     // Every dialog INDEX opens has a kind, and every kind a least size it can never open below (at the usual scale;
-    // a bigger interface scales them). A window manager may hand a new window less room than it asks for, and a
-    // dialog squeezed under its content is unusable: a field a few pixels high, buttons cut off. So each dialog
-    // settles its size before it shows and gives it to the window manager as its least; its text wraps inside it.
+    // a bigger interface scales them), never under the shell's common least (appdialogs.hpp, the same in every
+    // program) and never past nine tenths of the screen. A window manager may hand a new window less room than it
+    // asks for, and a dialog squeezed under its content is unusable: a field a few pixels high, buttons cut off. So
+    // each dialog settles its size before it shows and gives it to the window manager as its least; its text wraps
+    // inside it. The user, 2026-12-10: they were too small, in every program (ROADMAP 96): all of them grew.
     struct DialogKind { const char* name; int width, height; };
     static constexpr DialogKind Dialogs[] = {
-        {"question", 500, 150},      // a text answer: rename, new folder, new file, select by name
-        {"archive", 620, 210},       // the archive's name: asked for with more room
-        {"confirm", 480, 180},       // yes or no: delete for good, empty the Trash, close with work under way
-        {"conflict", 560, 240},      // a name is taken: skip, keep both, replace
-        {"notice", 440, 150},        // something could not be done
-        {"properties", 480, 340},
-        {"icons", 500, 420},         // a folder's own icon
-        {"picture", 720, 480},       // choosing a picture file for it
-        {"details", 600, 340},       // what a job could not do, or left out
-        {"menu", 520, 600},          // what the right-click menu shows
+        {"question", 580, 190},      // a text answer: rename, new folder, new file, select by name
+        {"archive", 680, 240},       // the archive's name: asked for with more room
+        {"confirm", 560, 210},       // yes or no: delete for good, empty the Trash, close with work under way
+        {"conflict", 640, 280},      // a name is taken: skip, keep both, replace
+        {"notice", 520, 190},        // something could not be done
+        {"properties", 580, 440},
+        {"icons", 620, 520},         // a folder's own icon
+        {"picture", 880, 600},       // choosing a picture file for it
+        {"details", 720, 440},       // what a job could not do, or left out
+        {"menu", 580, 680},          // what the right-click menu shows
     };
     void holdSize(QDialog& dlg, const char* kind) const {
-        int w = 440, h = 150;
+        int w = appdialogs::LeastWidth, h = appdialogs::LeastHeight;
         for (const DialogKind& k : Dialogs) if (!qstrcmp(k.name, kind)) { w = k.width; h = k.height; }
         dlg.setProperty("kind", kind);
-        dlg.ensurePolished();
-        if (dlg.layout()) dlg.layout()->activate();
-        QSize want = dlg.sizeHint().expandedTo(QSize(px(w), px(h)));
-        dlg.setMinimumSize(want);
-        dlg.resize(want);
+        appdialogs::fit(&dlg, w, h, m_theme.uiScale);
     }
     // A dialog of buttons: what is asked, a line of explanation, perhaps a box to tick, and the buttons in a row that
     // is never cut. The buttons are returned in order; the one clicked is the dialog's "picked".
@@ -3110,7 +3110,6 @@ private:
         form->setContentsMargins(px(18), px(16), px(18), px(12));
         form->setHorizontalSpacing(px(14));
         form->setVerticalSpacing(px(8));
-        dlg.setMinimumWidth(px(480));
         auto row = [&](const QString& label, const QString& value) {
             auto* v = new QLabel(value, &dlg);
             v->setTextInteractionFlags(Qt::TextSelectableByMouse);
@@ -3145,6 +3144,9 @@ private:
         });
         auto* buttons = new QDialogButtonBox(QDialogButtonBox::Close, &dlg);
         connect(buttons, &QDialogButtonBox::rejected, &dlg, &QDialog::reject);
+        auto* room = new QWidget(&dlg);                             // the room a bigger dialog has goes above Close
+        room->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Expanding);
+        form->addRow(room);
         form->addRow(buttons);
         if (!o.contains("size")) {                                  // a folder: counted aside, shown when known
             auto* timer = new QTimer(&dlg);
@@ -5360,6 +5362,7 @@ int main(int argc, char** argv) {
     app.setApplicationName("revish-files");
     app.setDesktopFileName("revish-files");
     app.setStyle(QStyleFactory::create("Fusion"));
+    appdialogs::install(&app, apptheme::load().uiScale);         // any dialog without a kind of its own: the common least
 
     QString target;
     QString selectPath;

@@ -15,6 +15,7 @@
 //
 // Data: ~/.local/share/dragnet (cookies, cache, history)   ~/.config/dragnet/bookmarks.txt, state.json
 #include "apptheme.hpp"
+#include "appdialogs.hpp"
 
 #include <QAbstractItemView>
 #include <QApplication>
@@ -655,6 +656,8 @@ int main(int argc, char** argv) {
     QDir().mkpath(dataDir());
     QString downloads = downloadsDir();
     app.setStyleSheet(sheet());
+    // a page's alert, confirm and prompt, its file chooser: dialogs Qt makes by itself, held to the shell's least size
+    auto* dialogSizer = appdialogs::install(&app, T.uiScale);
 
     auto* profile = new QWebEngineProfile("dragnet", &app);
     profile->setPersistentStoragePath(dataDir() + "/storage");
@@ -666,7 +669,7 @@ int main(int argc, char** argv) {
         profile->settings()->setAttribute(a, true);
 
     Window win(profile);
-    apptheme::watch(&win, [&win](const apptheme::Theme& t) { win.restyle(t); });
+    apptheme::watch(&win, [&win, dialogSizer](const apptheme::Theme& t) { win.restyle(t); dialogSizer->setScale(t.uiScale); });
 
     // downloads: QtWebEngine fetches them (with this profile's cookies); SIPHON, the shell's download list, shows them
     QString shell = QFileInfo(QCoreApplication::applicationDirPath()).path();     // bin/revish-dragnet in a checkout
