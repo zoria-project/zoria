@@ -49,15 +49,16 @@ Singleton {
     // the dock: it uses `windows`.
     readonly property var rawDockWindows: frontSource && Config.dockPerDesktop ? windows.filter(w => frontSource.onFront(w.id)) : windows
     property var dockWindows: []
+    property var arrival: new Map()                 // window -> its number in the order of coming (not bound to: plain bookkeeping)
+    property int arrivals: 0
     function syncDockWindows() {
         // In the order the windows came, whatever order the compositor lists them in now (some list the one in front
-        // first: a click on an application then moved it along the dock). A window keeps its place until it closes;
-        // a new one goes to the end.
-        const raw = rawDockWindows
-        const byId = new Map(raw.map(w => [w.id, w]))
-        const kept = dockWindows.filter(w => byId.has(w.id)).map(w => byId.get(w.id))
-        const had = new Set(kept.map(w => w.id))
-        const next = kept.concat(raw.filter(w => !had.has(w.id)))
+        // first: a click on an application then moved it along the dock). A window keeps its place until it closes,
+        // also while it is on another workspace; a new one goes to the end.
+        const all = new Set(windows.map(w => w.id))
+        for (const id of Array.from(arrival.keys())) if (!all.has(id)) arrival.delete(id)
+        for (const w of windows) if (!arrival.has(w.id)) arrival.set(w.id, ++arrivals)
+        const next = rawDockWindows.slice().sort((a, b) => (arrival.get(a.id) || 0) - (arrival.get(b.id) || 0))
         if (next.length === dockWindows.length && next.every((w, i) => w.id === dockWindows[i].id && w.cls === dockWindows[i].cls)) return
         dockWindows = next
     }
