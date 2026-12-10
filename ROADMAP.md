@@ -909,6 +909,11 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
 
 77. **zaiacfs, built out.** See 49: stable window ids, the panels and the pins as files, real FUSE tests; and 76's
     `tasks/`.
+    Done 2026-12-10 by the INDEX session (50e7115 and the commits before it): a window keeps its number while others
+    open and close, across a reload of the shell (a preset switch) and after the daemon is killed; `win/`, `panels/`,
+    `pins/` and `tasks/` are files that act (a window closed, a panel opened, the shell's pins, STRATA's checklist).
+    `tests/zaiac_session.py`: a private session with real windows, all good; on labwc the focus steps are skipped
+    and said to be. Not tried: Hyprland and Wayfire in that test, custom mount paths beyond what it covers.
 78. **Find more icons and colours, as the big desktops do.** A button by the icon themes and one by the colour
     schemes that opens the freedesktop.org catalogue pages for each (see 69; check the pages before shipping).
     Done 2026-12-10: "Find more…" by the icon themes and by the colour schemes opens the community catalogue's page
