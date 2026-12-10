@@ -1128,6 +1128,11 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     prompt, file chooser) to the same size. NOX and RAVEN have no dialogs. `test_files_features.Dialogs` (125 % on
     2560x1440, and 1024x600), `tests/test_appdialogs.py`. Not seen on the live desktop.
 97. **Avatars at a much higher resolution** wherever they are drawn (launchers, lock screen, greeter, CONTROL).
+    Done 2026-12-10: the disc is still drawn six times too big, but now shrunk through a mipmapped layer
+    (`components/AvatarDisc.qml`); scaled straight down, the scene took one pixel in six and the picture looked
+    grainy. Seen in SKY GLASS's start menu (a private session, a detailed test picture). An Image handed to the
+    canvas, scaled as it was read, drew nothing there and was dropped. The lock screen and the greeter draw their
+    own pictures and were not looked at.
 99. **GHOST's icons need not be one colour.** The user, 2026-12-10: the one-colour icons not forced, colour icons and
     the system's offered beside them. Done: "Icons in one-colour presets" (`config.presetIcons`, the user's own across
     presets): As the preset says, Colour icons, System icons (also the desktop's icon theme); in Settings (Look,
