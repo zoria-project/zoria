@@ -520,7 +520,8 @@ public:
         return out;
     }
     void open(const QString& target) { navigateTo(target, true); }
-    void showIcons() { setView(IconsView); }
+    void showIcons() { m_viewForced = true; forEachPane([this] { setView(IconsView); }); }
+    void chooseViewForTest(const QString& v) { if (v == "everywhere") useViewEverywhere(); else chooseView(viewNamed(v)); }
     bool chmodForTest(const QString& path, const QString& letters) { return setPermissionLetters(path, letters); }
     void searchForTest(const QString& text) { startSearch(text); }
     // a real click on a heading of the list, as the mouse would make it
@@ -662,7 +663,7 @@ public:
     void setHold(bool on) { m_hold = on; m_holdBtn->blockSignals(true); m_holdBtn->setChecked(on); m_holdBtn->blockSignals(false); }
     void placeBeforeForTest(const QString& path, const QString& before) { placeBefore(path, before); }
     void setCopied(const QStringList& paths) { m_clipPaths = paths; m_clipCut = false; }
-    void showView(const QString& v) { setView(v == "icons" ? IconsView : v == "compact" ? CompactView : ListView); }
+    void showView(const QString& v) { m_viewForced = true; forEachPane([this, v] { setView(viewNamed(v)); }); }
     QJsonArray completionsJson(const QString& text) const { return QJsonArray::fromStringList(pathCompletions(text)); }
     QJsonObject propertiesJson(const QString& path) const { return propertiesOf(path, true); }
     void setIconOf(const QString& dir, const QString& icon) { applyFolderIcon(dir, icon); }
@@ -811,6 +812,7 @@ private:
         QString path;
         QStringList history;
         int index = -1;
+        int view = 0;                                               // each pane has its own view: its folder may ask for another
         QHash<QString, QPair<QTreeWidgetItem*, QListWidgetItem*>> thumbRows;   // who is waiting for which thumbnail
     };
     Pane m_panes[2];
@@ -1163,7 +1165,8 @@ private:
         connect(m_newDirBtn, &QToolButton::clicked, this, &FileManagerWindow::createFolder);
         auto* views = new QMenu(m_viewBtn);
         const QPair<QString, View> kinds[] = {{"List\tCtrl+1", ListView}, {"Icons\tCtrl+2", IconsView}, {"Compact\tCtrl+3", CompactView}};
-        for (const auto& k : kinds) connect(views->addAction(k.first), &QAction::triggered, this, [this, v = k.second] { setView(v); savePrefs(); });
+        for (const auto& k : kinds) connect(views->addAction(k.first), &QAction::triggered, this, [this, v = k.second] { chooseView(v); });
+        connect(views->addAction("Use This View Everywhere"), &QAction::triggered, this, [this] { useViewEverywhere(); });
         views->addSeparator();
         QMenu* sorts = views->addMenu("Sort By");
         const QPair<QString, QString> keys[] = {{"Name", "name"}, {"Size", "size"}, {"Date", "date"}, {"Type", "type"}};
@@ -1180,9 +1183,9 @@ private:
         m_viewBtn->setPopupMode(QToolButton::InstantPopup);
         m_viewBtn->setStyleSheet("QToolButton::menu-indicator { image: none; }");
         connect(m_hiddenBtn, &QToolButton::toggled, this, [this](bool on) { m_showHidden = on; paintGlyphs(); savePrefs(); refreshAll(); });
-        new QShortcut(QKeySequence("Ctrl+1"), this, [this] { setView(ListView); savePrefs(); });
-        new QShortcut(QKeySequence("Ctrl+2"), this, [this] { setView(IconsView); savePrefs(); });
-        new QShortcut(QKeySequence("Ctrl+3"), this, [this] { setView(CompactView); savePrefs(); });
+        new QShortcut(QKeySequence("Ctrl+1"), this, [this] { chooseView(ListView); });
+        new QShortcut(QKeySequence("Ctrl+2"), this, [this] { chooseView(IconsView); });
+        new QShortcut(QKeySequence("Ctrl+3"), this, [this] { chooseView(CompactView); });
         new QShortcut(QKeySequence("Ctrl+="), this, [this] { zoom(1); });
         new QShortcut(QKeySequence("Ctrl++"), this, [this] { zoom(1); });
         new QShortcut(QKeySequence("Ctrl+-"), this, [this] { zoom(-1); });
@@ -1602,6 +1605,7 @@ private:
             }
         }
         m_panes[m_active].path = m_currentPath;
+        followFoldersView();
         chrome();
         keepTab();
         refresh(selectItem);
@@ -1724,18 +1728,20 @@ private:
         if (which == m_active || !m_panes[which].tree) return;
         Pane& old = m_panes[m_active];
         old.path = m_currentPath; old.history = m_history; old.index = m_historyIndex;
-        old.tabs = m_tabs; old.tab = m_tab;
+        old.tabs = m_tabs; old.tab = m_tab; old.view = int(m_view);
         m_active = which;
         Pane& now = m_panes[which];
         m_tree = now.tree; m_grid = now.grid; m_stack = now.stack;
         m_currentPath = now.path; m_history = now.history; m_historyIndex = now.index;
         m_tabs = now.tabs; m_tab = now.tab; m_tabBar = now.tabBar;
+        m_view = View(now.view); m_gridMode = m_view != ListView;
     }
     // the same, and the toolbar, the crumbs, the title and the sidebar follow
     void activate(int which) {
         if (which == m_active || !m_panes[which].tree) return;
         swapTo(which);
         chrome();
+        paintGlyphs();                                              // the view button shows this pane's view
         updateStatus();
     }
     void withPane(int which, const std::function<void()>& work) {
@@ -1827,7 +1833,7 @@ private:
     void setSplit(bool on) {
         if (on == m_split) return;
         if (on) {
-            if (!m_panes[1].tree) { makeViews(1); m_paneRow->insertWidget(1, m_panes[1].card, 1); applyTheme(m_theme); }
+            if (!m_panes[1].tree) { makeViews(1); m_paneRow->insertWidget(1, m_panes[1].card, 1); applyTheme(m_theme); m_panes[1 - m_active].view = int(m_view); }
             m_split = true;
             m_panes[1].card->setVisible(true);
             QString here = m_active == 0 ? m_currentPath : m_panes[0].path;
@@ -1860,7 +1866,7 @@ private:
         QFile f(prefsPath());
         if (f.open(QIODevice::ReadOnly)) m_prefs = QJsonDocument::fromJson(f.readAll()).object();
         QString v = m_prefs.value("view").toString();
-        m_view = v == "icons" ? IconsView : v == "compact" ? CompactView : ListView;
+        m_view = m_usualView = viewNamed(v);
         m_showHidden = m_prefs.value("hidden").toBool();
         m_zoom = std::clamp(m_prefs.value("zoom").toInt(), -2, 6);
         m_hold = m_prefs.value("hold").toBool();
@@ -1948,7 +1954,7 @@ private:
         }
     }
     void savePrefs() {
-        m_prefs.insert("view", m_view == IconsView ? "icons" : m_view == CompactView ? "compact" : "list");
+        m_prefs.insert("view", viewName(m_usualView));
         m_prefs.insert("hidden", m_showHidden);
         m_prefs.insert("zoom", m_zoom);
         QDir().mkpath(QFileInfo(prefsPath()).absolutePath());
@@ -2163,10 +2169,56 @@ private:
 
     // ------------------------------------------------------------------------------------------ three views
     // a list with columns, icons in a grid, or compact: small icons with names beside them, flowing in columns
+    // ------------------------------------------------------------------------------------------ a folder's own view
+    // A view chosen in a folder is that folder's from then on, and its subfolders' until one of them is given its own:
+    // Pictures in icons, Documents as a list. Folders nobody chose for show the usual view (prefs "view"), which
+    // "Use This View Everywhere" sets, forgetting the folders' own. Kept in index.json under "views".
+    View m_usualView = ListView;
+    static QString viewName(View v) { return v == IconsView ? "icons" : v == CompactView ? "compact" : "list"; }
+    static View viewNamed(const QString& n) { return n == "icons" ? IconsView : n == "compact" ? CompactView : ListView; }
+    // the view a folder shows by what is remembered, leaving out its own entry when asked (what it would inherit)
+    View viewFor(const QString& path, bool own = true) const {
+        const QJsonObject views = m_prefs.value("views").toObject();
+        QString at = own ? path : QFileInfo(path).absolutePath();
+        for (int guard = 0; guard < 64 && !at.isEmpty(); ++guard) {
+            if (views.contains(at)) return viewNamed(views.value(at).toString());
+            if (at == "/") break;
+            QString up = QFileInfo(at).absolutePath();              // by the text of the path: nothing is looked at
+            if (up == at) break;
+            at = up;
+        }
+        return m_usualView;
+    }
+    void chooseView(View v) {                                       // by you, for the folder shown
+        setView(v);
+        if (isPlainFolder(m_currentPath)) {
+            QJsonObject views = m_prefs.value("views").toObject();
+            if (viewFor(m_currentPath, false) == v) views.remove(m_currentPath); else views.insert(m_currentPath, viewName(v));
+            m_prefs.insert("views", views);
+        } else m_usualView = v;                                     // in the Trash or a list of findings there is no folder to remember it for
+        savePrefs();
+    }
+    void useViewEverywhere() {
+        m_usualView = m_view;
+        m_prefs.remove("views");
+        savePrefs();
+        forEachPane([this] { followFoldersView(); });
+        m_statusLabel->setText(QString("Every folder shows as %1 now").arg(viewName(m_view)));
+    }
+    void followFoldersView() {                                      // on arriving in a folder
+        if (!isPlainFolder(m_currentPath)) return;
+        View want = viewFor(m_currentPath);
+        if (want == m_view || m_viewForced) return;
+        m_view = want;
+        m_gridMode = want != ListView;
+        applyView();
+        paintGlyphs();
+    }
+    bool m_viewForced = false;                                      // --view (tests, pictures): this view whatever the folders say
     void setView(View v) {
         m_view = v;
         m_gridMode = v != ListView;
-        forEachPane([this] { applyView(); });
+        applyView();
         paintGlyphs();
         if (m_gridMode) m_grid->setFocus(); else m_tree->setFocus();
     }
@@ -4659,6 +4711,7 @@ int main(int argc, char** argv) {
     int queueDemo = 0, tidy = -2;
     QList<int> headerClicks;
     bool lazyThumbs = false;
+    QStringList chosenViews;
     auto changeOutside = [](const QStringList& changes) {          // as another program would: "+PATH" makes a file, "-PATH" removes one
         for (const QString& change : changes) {
             if (change.startsWith('+')) { QFile f(change.mid(1)); if (f.open(QIODevice::WriteOnly)) f.write("made outside"); }
@@ -4697,6 +4750,7 @@ int main(int argc, char** argv) {
         else if (args[i] == "--dialogs") { dialogs = true; if (i + 1 < args.size() && !args[i + 1].startsWith("--")) dialogPictures = args[++i]; }
         else if (args[i] == "--close") closing = true;
         else if (args[i] == "--lazy-thumbs") lazyThumbs = true;
+        else if (args[i] == "--choose-view" && i + 1 < args.size()) chosenViews.append(args[++i]);
         else if (args[i] == "--click-header") { while (i + 1 < args.size() && !args[i + 1].startsWith("--")) headerClicks.append(args[++i].toInt()); }
         else if (args[i] == "--queue-demo") { queueDemo = 11; if (i + 1 < args.size() && !args[i + 1].startsWith("--")) queueDemo = args[++i].toInt(); }
         else if (args[i] == "--tidy" && i + 1 < args.size()) tidy = args[++i].toInt();
@@ -4780,6 +4834,7 @@ int main(int argc, char** argv) {
     if (placing) win.placeBeforeForTest(placePath, placeBefore);
     if (!copied.isEmpty()) win.setCopied(copied);
     if (!view.isEmpty()) win.showView(view);
+    for (const QString& v : chosenViews) win.chooseViewForTest(v);
     if (completing || !properties.isEmpty()) {                    // what the path field would offer; what Properties would say
         QJsonDocument doc = completing ? QJsonDocument(win.completionsJson(complete)) : QJsonDocument(win.propertiesJson(properties));
         QByteArray text = doc.toJson(QJsonDocument::Compact);

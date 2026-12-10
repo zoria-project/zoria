@@ -1040,6 +1040,54 @@ class QueuePanel(Base):
         self.assertEqual(state["queuePanel"]["rows"], 1)            # what failed waits to be read
 
 
+class AFoldersOwnView(Base):
+    """A view chosen in a folder is that folder's and its subfolders' from then on; the others keep the usual one."""
+
+    def setUp(self):
+        super().setUp()
+        self.pics = self.tmp / "Pictures"
+        self.docs = self.tmp / "Documents"
+        (self.pics / "2024/summer").mkdir(parents=True)
+        self.docs.mkdir()
+
+    def view(self, where, *more):
+        return self.dump(where, *more)["view"]
+
+    def test_a_chosen_view_stays_with_its_folder_and_goes_down_to_its_subfolders(self):
+        self.assertEqual(self.view(self.pics, "--choose-view", "icons"), "icons")
+        self.assertEqual(self.view(self.pics), "icons")                    # the next window
+        self.assertEqual(self.view(self.pics / "2024/summer"), "icons")    # its subfolders, until one has its own
+        self.assertEqual(self.view(self.docs), "list")                     # another folder: the usual view
+        self.assertEqual(self.view(self.tmp), "list")                      # also the folder above
+        self.assertEqual(self.view(self.pics / "2024", "--choose-view", "compact"), "compact")
+        self.assertEqual(self.view(self.pics / "2024/summer"), "compact")
+        self.assertEqual(self.view(self.pics), "icons")
+        prefs = json.loads(self.prefs.read_text())
+        self.assertEqual(prefs["views"], {str(self.pics): "icons", str(self.pics / "2024"): "compact"})
+        self.assertEqual(prefs["view"], "list")                            # the usual view is not changed by it
+        self.view(self.pics / "2024", "--choose-view", "icons")           # the same as above it again: nothing of its own is kept
+        self.assertEqual(json.loads(self.prefs.read_text())["views"], {str(self.pics): "icons"})
+
+    def test_each_pane_and_each_tab_shows_its_folders_view(self):
+        self.view(self.pics, "--choose-view", "icons")
+        state = self.dump(self.docs, "--split", self.pics)                 # left Documents (active), right Pictures
+        self.assertEqual(state["view"], "list")
+        state = self.dump(self.docs, "--split", self.pics, "--right")
+        self.assertEqual(state["view"], "icons")
+        self.prefs.write_text(json.dumps(dict(json.loads(self.prefs.read_text()), tabs=[str(self.pics), str(self.docs)])))
+        state = self.dump()                                                # the tabs of last time, the first in front: opening the second did not change its view
+        self.assertEqual((state["path"], state["view"]), (str(self.pics), "icons"))
+
+    def test_one_view_everywhere_forgets_the_folders_own(self):
+        self.view(self.pics, "--choose-view", "icons")
+        self.assertEqual(self.view(self.docs, "--choose-view", "compact", "--choose-view", "everywhere"), "compact")
+        prefs = json.loads(self.prefs.read_text())
+        self.assertEqual((prefs["view"], prefs.get("views", {})), ("compact", {}))
+        self.assertEqual(self.view(self.pics), "compact")
+        self.assertEqual(self.view(self.pics, "--view", "list"), "list")   # asked for on the command line: that one, and nothing is remembered
+        self.assertEqual(json.loads(self.prefs.read_text()).get("views", {}), {})
+
+
 class TwoPanes(Base):
     def setUp(self):
         super().setUp()
