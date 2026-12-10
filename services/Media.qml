@@ -54,7 +54,7 @@ Singleton {
     }
 
     // control helpers: every jump is followed by a position resync (resetting any stale seek guard and snapping to 0 on track restart)
-    function resetClock() { guardUntil = 0; baseline = 0; baseWall = Date.now(); pos = 0; peakPos = 0; playGeneration++ }
+    function resetClock() { guardUntil = 0; drift = 0; baseline = 0; baseWall = Date.now(); pos = 0; peakPos = 0; playGeneration++ }
     function toggle(p) { const t = p || active; if (t) { t.togglePlaying(); resyncSoon() } }
     // A player takes back "can go next" for a moment while it changes the track. The buttons must not dim under the
     // pointer then, nor a second click be lost: for that moment the last answer stands.
@@ -140,8 +140,46 @@ Singleton {
             active.positionChanged()           // ask the player for a current value
         } catch (e) {}
         asking = false
-        const p = Number(active.position)
+        const p = Number(active.position) + drift
         return isFinite(p) && p >= 0 ? p : 0
+    }
+
+    // What the player itself says. The position read above is worked out from the last change the player announced, so a
+    // song that starts over, is rewound or wraps at its end (repeat one) without a word is missed, and the clock runs on
+    // past the song. Every couple of seconds the player is asked on the bus; when it is somewhere else, the clock goes
+    // there, and `drift` keeps it there until the player next announces a change itself.
+    property real drift: 0
+    Process {
+        id: truth
+        property string bus: ""
+        command: ["busctl", "--user", "get-property", bus, "/org/mpris/MediaPlayer2", "org.mpris.MediaPlayer2.Player", "Position"]
+        stdout: StdioCollector { onStreamFinished: root.heardPosition(truth.bus, text) }
+    }
+    function askPlayer() {
+        if (truth.running || !active) return
+        truth.bus = String(active.dbusName || "")
+        if (truth.bus !== "") truth.running = true
+    }
+    function heardPosition(bus, text) {
+        if (!active || String(active.dbusName || "") !== bus || Date.now() < guardUntil) return
+        const m = /^x\s+(-?\d+)/.exec(String(text).trim())
+        if (!m) return
+        const real = Math.max(0, Number(m[1]) / 1e6)
+        const r = active.rate > 0 ? active.rate : 1
+        const mine = playing ? baseline + (Date.now() - baseWall) / 1000 * r : baseline
+        if (Math.abs(real - mine) < 1.2) return                 // in step
+        drift += real - mine
+        if (peakPos > 5 && real < 2.5 && real + 4 < peakPos) { peakPos = 0; playGeneration++ }
+        baseline = real
+        baseWall = Date.now()
+        pos = real
+        if (pos > peakPos) peakPos = pos
+    }
+    Timer {
+        interval: 2000
+        repeat: true
+        running: root.playing
+        onTriggered: root.askPlayer()
     }
     function hold(v) {                          // we know where the track is: trust it for a moment
         if (peakPos > 5 && v < 2.5 && v + 4 < peakPos) { peakPos = 0; playGeneration++ }
@@ -168,7 +206,7 @@ Singleton {
         if (!playing) { pos = baseline; return }
         const r = active.rate > 0 ? active.rate : 1
         const p = baseline + (Date.now() - baseWall) / 1000 * r
-        if (len > 0 && p >= len + 0.4 && Date.now() >= guardUntil) { syncPosition(); return }   // catch Repeat-One wrap back to 0:00
+        if (len > 0 && p >= len + 0.4 && Date.now() >= guardUntil) { syncPosition(); askPlayer(); return }   // catch Repeat-One wrap back to 0:00
         pos = len > 0 ? Math.min(len, p) : p
         if (pos > peakPos) peakPos = pos
     }
@@ -218,11 +256,12 @@ Singleton {
         function onLengthChanged() { root.resyncSoon() }
         function onMetadataChanged() { root.resyncSoon() }
         function onRateChanged() { root.resyncSoon() }
-        function onPostSeeked() { root.guardUntil = 0; root.resyncSoon() }
+        function onPostSeeked() { root.guardUntil = 0; root.drift = 0; root.resyncSoon() }
         function onPositionChanged() {
             if (root.asking || root.syncing || Date.now() < root.guardUntil || !root.active) return
             const p = Number(root.active.position)
             if (isFinite(p) && p >= 0) {
+                root.drift = 0                                  // the player's own news: nothing to correct any more
                 if (root.peakPos > 5 && p < 2.5 && p + 4 < root.peakPos) { root.peakPos = 0; root.playGeneration++ }
                 root.baseline = p; root.baseWall = Date.now(); root.pos = p
                 if (p > root.peakPos) root.peakPos = p

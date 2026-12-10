@@ -609,6 +609,14 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
 46. **Keep the song clock in sync on replay.** Resync elapsed time and the seek bar with the player's reported
     position even when the artist, title and track ID stay the same. Check restarting halfway through a song,
     repeat-one at the end and seeking backwards in both CONTROL and TAPEDECK.
+    Fixed 2026-12-10. The clock did not follow a song that started over, was rewound or wrapped at its end
+    without the player announcing it: the position the shell read is worked out from the last change the player
+    announced, so the clock ran on (past the song's length on repeat-one). `services/Media.qml` now asks the
+    player itself on the bus every two seconds while it plays and moves the clock when the two differ by more than
+    a second; a restart found this way counts as a new play (STRATA). CONTROL and TAPEDECK both show this one
+    clock. `tests/media_clock.py` (a stub player with a running clock, one song whose title and id never change):
+    restarted halfway without a word, rewound without a word, sought forwards and backwards from the shell,
+    repeat-one at the end. Not seen: with a real player and a real pointer on the seek bar.
 47. **Show the full “What played” history in STRATA.** For the selected day, show each play in order with artist,
     title and playback times, including consecutive plays of the same track. Verify that shorter plays are kept,
     that the whole list is reachable and that reopening a past day restores it. Respect the music logging setting.

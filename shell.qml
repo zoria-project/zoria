@@ -564,6 +564,9 @@ ShellRoot {
         target: "media"
         function toggle(): void { Panels.toggle("media") }
         function popup(): void { Ui.toggleMedia() }
+        // the song clock the shell shows, in seconds, and how many times the song has started afresh (for the tests)
+        function clock(): string { return JSON.stringify({ pos: Media.pos, length: Media.len, plays: Media.playGeneration }) }
+        function seek(fraction: string): void { Media.seekTo(Number(fraction)) }
         // what the shell sees of the players (for the tests): each by its name on the bus, and the one it shows
         function state(): string { return JSON.stringify({ players: Media.players.map(p => ({ bus: String(p.dbusName || ""), identity: String(p.identity || ""), playing: !!p.isPlaying, title: String(p.trackTitle || "") })), active: Media.active ? String(Media.active.dbusName || "") : "", playing: Media.playing, label: Media.label, art: Media.art, file: Media.localFile, visualiser: Cava.active }) }
     }
