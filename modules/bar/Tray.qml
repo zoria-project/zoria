@@ -18,24 +18,47 @@ Grid {
     property color keyFace: Theme.bgRaised
     property color keyLight: Theme.fg
     property color keyDark: Theme.bg
+    // glass (the glass taskbar): the icons in their own colours, small, a lit glass box under the pointer; more than
+    // `fold` of them are kept behind a chevron until it is clicked
+    readonly property bool glass: Theme.aeroBar && !keys
+    property int fold: 4
+    property bool unfolded: false
+    readonly property var all: SystemTray.items.values || []
+    readonly property bool folding: glass && all.length > fold
     rows: keys ? 2 : 1
     flow: Grid.TopToBottom
     spacing: keys ? 3 : 4
 
+    Item {                                 // the chevron: show the icons kept back, or put them away again
+        visible: root.folding
+        width: 16; height: 30
+        Accessible.role: Accessible.Button
+        Accessible.name: root.unfolded ? "Hide icons" : "Show hidden icons"
+        Rectangle { anchors.fill: parent; anchors.topMargin: 4; anchors.bottomMargin: 4; radius: 2
+                    color: chevron.containsMouse ? Qt.alpha("white", 0.16) : "transparent"; border.width: chevron.containsMouse ? 1 : 0; border.color: Qt.alpha("white", 0.55) }
+        Text { anchors.centerIn: parent; text: root.unfolded ? "▸" : "◂"; rotation: 90; color: Theme.barInk; font.pixelSize: 9 }
+        MouseArea { id: chevron; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.unfolded = !root.unfolded }
+    }
     Repeater {
-        model: SystemTray.items.values || []
+        model: root.folding && !root.unfolded ? root.all.slice(root.all.length - root.fold) : root.all
 
         Item {
             id: trayItem
             required property var modelData
-            width: root.keys ? root.keySide : 26
+            width: root.keys ? root.keySide : root.glass ? 24 : 26
             height: root.keys ? root.keySide : 30
             readonly property bool sunk: root.keys && trayMouse.pressed
 
             Rectangle {
                 anchors.fill: parent
                 color: root.keys ? (trayItem.sunk ? Qt.darker(root.keyFace, 1.06) : trayMouse.containsMouse ? Qt.lighter(root.keyFace, 1.05) : root.keyFace)
+                     : root.glass ? (trayMouse.containsMouse ? Qt.alpha("white", 0.16) : "transparent")
                      : trayMouse.containsMouse ? Theme.bgRaised : "transparent"
+                anchors.topMargin: root.glass ? 4 : 0
+                anchors.bottomMargin: root.glass ? 4 : 0
+                radius: root.glass ? 2 : 0
+                border.width: root.glass && trayMouse.containsMouse ? 1 : 0
+                border.color: Qt.alpha("white", 0.55)
             }
             Item {
                 visible: root.keys
@@ -50,7 +73,10 @@ Grid {
                 ink: root.keys || trayMouse.containsMouse ? Theme.fg : Theme.barInk
                 anchors.centerIn: parent
                 anchors.verticalCenterOffset: trayItem.sunk ? 1 : 0
-                width: root.keys ? Math.max(12, root.keySide - 2 * root.keyEdge - 8) : 18
+                width: root.keys ? Math.max(12, root.keySide - 2 * root.keyEdge - 8) : root.glass ? 16 : 18
+                // a program's own tray picture is not a silhouette to be filled with one colour (it came out a white
+                // blob); only a symbolic one takes the bar's ink
+                mono: false
                 height: width
                 source: trayItem.modelData.icon
                 iconHint: trayItem.modelData.title || trayItem.modelData.id || ""

@@ -11,10 +11,11 @@ Item {
     readonly property string dateText: Config.clockDateFormat !== "" ? Qt.formatDateTime(root.now, Config.clockDateFormat) : ""
     implicitWidth: Math.max(time.implicitWidth, date.implicitWidth) + (Theme.tonal ? 24 : 16)
     implicitHeight: Math.max(20, availableHeight)
-    readonly property int timeSize: dateText !== ""
+    readonly property int timeSize: Theme.aeroBar && dateText !== "" ? Math.max(11, Math.min(13, Math.floor(availableHeight * 0.3)))
+        : dateText !== ""
         ? Math.max(10, Math.floor(availableHeight * 0.43))
         : Math.max(11, Math.floor(availableHeight * 0.56))
-    readonly property int dateSize: Math.max(8, Math.floor(availableHeight * 0.22))
+    readonly property int dateSize: Theme.aeroBar ? timeSize : Math.max(8, Math.floor(availableHeight * 0.22))
 
     Timer {
         interval: 1000
@@ -50,7 +51,7 @@ Item {
             anchors.horizontalCenter: parent.horizontalCenter
             visible: root.dateText !== ""
             text: root.dateText
-            color: Theme.tonal ? Theme.barDim : root.active ? Theme.onAccent : Theme.barDim
+            color: Theme.aeroBar ? Theme.barInk : Theme.tonal ? Theme.barDim : root.active ? Theme.onAccent : Theme.barDim
             font.family: Theme.font
             font.pixelSize: root.dateSize
         }
