@@ -21,6 +21,8 @@ FloatingPanel {
         Btn { label: "INBOX"; flat: true; fontSize: 10; onClicked: Raven.openInbox() },
         Btn { label: Config.ravenOn ? "ON" : "OFF"; fontSize: 10; active: Config.ravenOn; onClicked: Settings.set(Settings.schema.find(i => i.key === "ravenOn"), !Config.ravenOn) }
     ]
+    property bool phoneShown: false
+    Timer { interval: 5000; repeat: true; triggeredOnStart: true; running: root.visible && Config.ravenDrive; onTriggered: RavenDrive.refresh() }
     function fpText(fp) { return String(fp).slice(0, 16).replace(/(.{4})/g, "$1 ").trim() + " …" }
 
     Flickable {
@@ -34,6 +36,48 @@ FloatingPanel {
             spacing: 10
 
             Txt { visible: Raven.lastError !== ""; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.critical; font.pixelSize: Theme.fontSmall; text: Raven.lastError }
+
+            // ---- the drive: folders kept the same on your computers and the phone (services/RavenDrive.qml)
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 6
+                Txt { text: "THE DRIVE"; color: Theme.fgDim; font.pixelSize: Theme.fontSmall; font.bold: true }
+                Txt { Layout.fillWidth: true; elide: Text.ElideRight; color: RavenDrive.error !== "" ? Theme.critical : Theme.fgFaint; font.pixelSize: Theme.fontSmall; text: RavenDrive.summary }
+                Btn { visible: Config.ravenDrive; label: root.phoneShown ? "HIDE THE CODE" : "ADD A PHONE"; flat: true; fontSize: 10
+                      onClicked: { root.phoneShown = !root.phoneShown; if (root.phoneShown) RavenDrive.makeQr() } }
+                Btn { label: Config.ravenDrive ? "ON" : "OFF"; fontSize: 10; active: Config.ravenDrive; onClicked: RavenDrive.setOn(!Config.ravenDrive) }
+            }
+            Rectangle {
+                visible: root.phoneShown && Config.ravenDrive
+                Layout.fillWidth: true
+                implicitHeight: phoneRow.implicitHeight + 20
+                color: Theme.bgAlt; border.width: 1; border.color: Theme.lineDim; radius: Math.min(Theme.radius, 6)
+                RowLayout {
+                    id: phoneRow
+                    x: 10; y: 10; width: parent.width - 20
+                    spacing: 12
+                    Rectangle {                    // the code on white, whatever the look: phones read dark on light
+                        implicitWidth: 168; implicitHeight: 168
+                        color: "white"; radius: 4
+                        Image {
+                            anchors.fill: parent; anchors.margins: 6
+                            visible: RavenDrive.qrReady
+                            source: RavenDrive.qrReady ? "file://" + RavenDrive.qrPath + "?" + RavenDrive.qrRevision : ""
+                            sourceSize: Qt.size(312, 312)
+                            smooth: false
+                            cache: false
+                        }
+                    }
+                    Txt {
+                        Layout.fillWidth: true
+                        wrapMode: Text.Wrap
+                        font.pixelSize: Theme.fontSmall
+                        text: "On the phone, in the Syncthing app: Add Device, then scan this code. The phone then asks to join; "
+                            + "answer it in INDEX, under Drive, and share folders from a folder's right click there."
+                            + (RavenDrive.state.id ? "\n\n" + String(RavenDrive.state.id).slice(0, 15) + "…" : "")
+                    }
+                }
+            }
 
             // ---- someone wants to send you something
             Repeater {

@@ -490,8 +490,12 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     The drive, first half, 2026-12-10 by the INDEX session (d513753): `scripts/raven-sync.sh` around Syncthing (a
     copy of its own in $XDG_STATE_HOME/revish/raven-sync, your network only: no global discovery, relays or NAT;
     deletions kept 30 days), INDEX's Drive places, offers and sharing; `tests/test_raven_sync.py` (two real copies on
-    the loopback). Not yet: the switch in Settings, pairing through RAVEN, the phone's QR code, a try between two real
-    machines.
+    the loopback). Then the shell's side, the same day: Settings → RAVEN "the drive" (`config.ravenDrive`, off by
+    default; on, the shell starts it now and at every start, off stops it; `services/RavenDrive.qml`), and in RAVEN's
+    panel THE DRIVE: its state (folders, devices, who asks to join), ON/OFF, and ADD A PHONE, this computer's id as a
+    QR code on white for the phone's Syncthing app to scan. `tests/raven_drive.py` (a private session; Syncthing on
+    the loopback, not announced): on, running, the code made, off, stopped. Not yet: pairing two computers through
+    RAVEN without typing ids, a try between two real machines and a real phone; the code was made but not pictured.
 28. **SYSADMIN → COMPUTE: AI models and servers, and starting them** (relatively important). COMPUTE already holds
     containers and virtual machines (`services/Admin.qml`, `CatContainers`, `CatVirt`); a third part of it for the
     local models and inference servers: what is installed, start and stop, what each one uses (memory, GPU), which is

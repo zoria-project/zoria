@@ -251,6 +251,7 @@ Singleton {
         { group: "PLUGINS", target: "config", key: "enabledPlugins", type: "list", label: "enabled plugins", editorOnly: true },
         { group: "RAVEN", target: "config", key: "ravenOn", type: "bool", label: "listen on this network (off: no port is open and no one sees this computer)", noPreset: true },
         { group: "RAVEN", target: "config", key: "ravenName", type: "string", label: "this computer's name to the others (empty: its host name)", noPreset: true },
+        { group: "RAVEN", target: "config", key: "ravenDrive", type: "bool", label: "the drive: folders kept the same on your computers and your phone (Syncthing, your network only)", noPreset: true },
         { group: "RAVEN", target: "config", key: "ravenDir", type: "string", folder: true, label: "where received files go", noPreset: true },
         { group: "PANELS", target: "config", key: "panelsOff", type: "list", label: "panels switched off", editorOnly: true, noPreset: true },
         { group: "PANELS", target: "config", key: "panelsOrder", type: "list", label: "order of the panels", editorOnly: true, noPreset: true },

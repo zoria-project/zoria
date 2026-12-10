@@ -39,7 +39,7 @@ ShellRoot {
     id: root
     // when this generation of the shell finished building (inspect reports it: a preset switch is through when it changes)
     property real loadedAt: 0
-    Component.onCompleted: { loadedAt = Date.now(); Duties.keeper; Agenda.feeds; FetchLogo.target; Sonar.active }       // Duties: awake from the start, it is what reminds; FetchLogo: the fetch shows the preset; Sonar: SONAR is an application of its own, and only the shell reads (without zoriafs nothing else woke it)
+    Component.onCompleted: { loadedAt = Date.now(); Duties.keeper; Agenda.feeds; FetchLogo.target; Sonar.active; RavenDrive.keeper }       // Duties: awake from the start, it is what reminds; RavenDrive starts the drive; FetchLogo: the fetch shows the preset; Sonar: SONAR is an application of its own, and only the shell reads (without zoriafs nothing else woke it)
 
     // global shortcuts arrive from the KWin script kwin/revish-shortcuts
     // The migrated installation must not silently recreate removed KDE integrations.
@@ -579,6 +579,9 @@ ShellRoot {
     IpcHandler {
         target: "raven"
         function offer(path: string): void { Raven.offer([path]) }             // "Send with RAVEN…": the panel asks to whom
+        // the drive (services/RavenDrive.qml): its state as the panel sees it, and the phone's code made (tests)
+        function driveState(): string { RavenDrive.refresh(); return JSON.stringify({ on: Config.ravenDrive, running: RavenDrive.running, summary: RavenDrive.summary, error: RavenDrive.error, qr: RavenDrive.qrReady ? RavenDrive.qrPath : "" }) }
+        function drivePhone(): void { RavenDrive.makeQr() }
         function add(path: string): void { Raven.add(path) }                   // several files: add each, then sendTo once; no panel
         function sendTo(peer: string): void { const p = Raven.peers.find(x => x.id === peer || x.name === peer); if (p) Raven.sendTo(p.id) }
         function accept(id: string): void { Raven.accept(id) }
