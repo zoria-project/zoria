@@ -487,6 +487,11 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     on. `tests/test_raven.py`, `tests/raven_session.py` (two of them on the loopback; nothing touched the network).
     Not done: the drive of your own over the LAN (folders shared to your other computers and the phone), an icon
     of its own (the cat with a prop), folders (files only), and a try between two real machines.
+    The drive, first half, 2026-12-10 by the INDEX session (d513753): `scripts/raven-sync.sh` around Syncthing (a
+    copy of its own in $XDG_STATE_HOME/revish/raven-sync, your network only: no global discovery, relays or NAT;
+    deletions kept 30 days), INDEX's Drive places, offers and sharing; `tests/test_raven_sync.py` (two real copies on
+    the loopback). Not yet: the switch in Settings, pairing through RAVEN, the phone's QR code, a try between two real
+    machines.
 28. **SYSADMIN → COMPUTE: AI models and servers, and starting them** (relatively important). COMPUTE already holds
     containers and virtual machines (`services/Admin.qml`, `CatContainers`, `CatVirt`); a third part of it for the
     local models and inference servers: what is installed, start and stop, what each one uses (memory, GPU), which is
@@ -580,6 +585,10 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
 39. **Return to SDDM after Log Out.** When SDDM starts a ReviSH session, choosing Log Out should end that
     session and bring back the SDDM greeter on the same seat. Verify on Wayfire, Hyprland and labwc that the user
     can select a session and log in again.
+    Done 2026-12-10 by the SHELLAC session (a5b34d0): Log Out on Wayfire did nothing when SDDM started it (the
+    shell had no XDG_SESSION_ID: `loginctl terminate-session ""`); now `${XDG_SESSION_ID:-auto}` (logind's auto is the
+    user's graphical session; checked read-only: the SDDM one). `tests/test_logout.py` (a stand-in loginctl). labwc and
+    Hyprland unchanged (the compositor exits). Not tried for real: it would log you out; try Log Out once.
 
     2026-12-12. Native logout now goes through `scripts/logout.sh`. Wayfire resolves the calling login
     through logind and checks it against XDG_SESSION_ID when present. Hyprland and labwc ask their own
@@ -692,6 +701,8 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     button. Carry the family's surrealist visual style (warped chessboard trim, pocket-watch dial, playing-card suit tabs
     `♠ ♥ ♦ ♣`, tarot/card application tiles and side curio preview card) through search results, categories, actions and
     keyboard selection in LOOKING GLASS, TEA PARTY and RED COURT.
+    Done earlier: the `looking-glass` launcher style (`modules/launcher/LookingGlassLauncher.qml`), opened by the usual
+    shortcut and button in the LOOKING GLASS family (closed 2026-12-10 on review).
 52. **Open the calendar directly below the clock and date.** Anchor the popup to the visible clock/date panel
     on the monitor where it was opened. Keep it aligned after changing preset, panel layout or display scale.
     Verify the position on each monitor with the clock in different places along the bar.
@@ -818,6 +829,11 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     Chinese.
 34. **Updates.** The settings migrated from one release to the next (a version in the saved settings, each step a
     migration with a test).
+    Done 2026-12-10 by the SHELLAC session (ba44928): settings.json carries "_version";
+    `services/settingsMigrations.js` runs each step after the file's version, keeps the file as it was beside it
+    (settings.v<N>.json) and writes it anew; a newer file is read as it is. Steps 1 (CDE fallbacks) and 2 (retired and
+    renamed values) are the old ad-hoc ones. `tests/test_settings_migrations.py` (7). The live shell has migrated your
+    file already: 105 keys equal, settings.v0.json kept.
 35. **Safe mode** (relatively important among these). When the settings break the shell, the next start falls back to
     a minimal preset and says why, the broken settings kept aside to look at.
     Done 2026-12-05: the session's supervisor counts a shell that dies within 12 s of its start; after two in a row
@@ -958,7 +974,9 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
       under the date, after the date in CONTROL's greeting, and on hyprlock, which reads it from a file the shell keeps
       (`$XDG_STATE_HOME/revish/strata/today`, a `cmd` label, so it needs no shell running). Not seen locked: the
       tests never lock (no PAM);
-    - NOX: "what is on today", and a task made from what it was asked to remember (only when asked);
+    - ~~NOX~~ done 2026-12-10 by the SHELLAC session (d13022f): the page NOX reads with every request has today (the
+      calendar's events, the tasks, the habits); `task:WORDS` is an action it may ask for only when asked to remember
+      something, run after your click; both only while NOX's "in STRATA" is on. `tests/nox_today.py` (10/10);
     - ~~the calendar's own events (the .ics sources) on STRATA's checklist as read-only rows~~ done 2026-12-10: above
       the checklist, with their hours and place (`tests/strata_duties.py`, pictured). And the list written back as a
       calendar of the shell's own, `$XDG_STATE_HOME/revish/strata/tasks.ics`, for a phone or another calendar to read
@@ -967,7 +985,8 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     - ~~HOURGLASS~~ done 2026-12-10: TIMER beside the reminder field starts a countdown named after the task (the
       minutes typed, "+40", else 25); when it runs out its minutes are noted beside the task ("25 min")
       (`Duties.startTimer`, `addSpent`; `tests/strata_duties.py`, through the IPC; the button not clicked);
-    - zaiacfs: `tasks/` as files (one a task; removing the file ticks it), for scripts;
+    - ~~zaiacfs~~ done 2026-12-10 by the INDEX session (69378dd): `tasks/` as files, rm ticks, a line written to
+      `tasks/new` adds one; `zaiac task` in fish;
     - INDEX: done 2026-12-10 by the INDEX session (325ab2c): "Remind Me of This…" in a file's menu (under More)
       asks when and puts "Look at NAME" on the checklist; the task keeps the file and a mark on its row opens it
       (`Duties.setFile`, `openFile`). Run for real in a private session by the INDEX session: six of six good
@@ -1158,6 +1177,12 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     (keep_alive 0), through `revish-nox --unload`; a server elsewhere is refused. `tests/test_nox.py` (4 new),
     `tests/nox_unload.py` (a private session; stage nox-unload). Open: if "inkling" is a vision helper with a server
     of its own, it is not covered.
+    Then Ollama, as the user said (1fcb8b6): with NOX set to Ollama's address each request first asks whether it
+    runs; your own (a system service) is only used and, when idle, asked to unload every model (vision ones too), never
+    stopped. Not running, NOX starts `ollama serve`, the request waits, and after the idle minutes NOX stops it; the
+    next request starts it again. The panel's model list has an "Ollama · not running · START" row. Fixed on the way:
+    changing NOX's server in Settings did not reach the running engine; commands given while it restarts are queued.
+    `tests/nox_unload.py` has the Ollama parts (a stand-in ollama; yours untouched).
 
 67. **Improve the Panels section in every launcher.** Use the same panel names and actions across launcher
     styles. Make the list easy to find, search and navigate with the keyboard. Clicking an entry or pressing
@@ -1174,6 +1199,7 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
 69. **Browse icon themes and colour schemes from TUNER.** Add separate discovery actions for icons and colours,
     as in KDE. Check the requested freedesktop.org destination and the community catalogue links before shipping
     so each action opens a page where the user can actually browse the corresponding themes.
+    Done by 78 (the catalogue and installing from Settings); closed 2026-12-10 on review.
 70. **Add right-click actions to launcher entries and desktop shortcuts.** From an application entry, offer
     Pin/Unpin, Add desktop shortcut and Change icon. On an existing shortcut, offer Change icon and Restore
     default icon. Store overrides per user and keep shortcuts tied to the same application after a preset change.
