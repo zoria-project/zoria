@@ -39,7 +39,8 @@ RowLayout {
         Text {
             Layout.fillWidth: true
             text: Avatar.status !== "" ? Avatar.status
-                : Qt.formatDateTime(root.now, "dddd, d MMMM") + (SysMon.uptime > 0 ? "  ·  up " + SysMon.fmtUptime(SysMon.uptime) : "")
+                : Qt.formatDateTime(root.now, "dddd, d MMMM") + (Duties.todayLine !== "" ? "  ·  " + Duties.todayLine
+                                                                 : SysMon.uptime > 0 ? "  ·  up " + SysMon.fmtUptime(SysMon.uptime) : "")
             color: Avatar.status !== "" ? Theme.critical : Theme.fgDim
             font.family: Theme.font
             font.pixelSize: Theme.fontSmall

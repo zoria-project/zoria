@@ -154,6 +154,14 @@ Singleton {
         while (h.checks[Journal.dateKey(d)]) { n++; d.setDate(d.getDate() - 1) }
         return n
     }
+    // "3 things today": for the lock screens and the greetings; the shell writes it to a file the lock screen of the
+    // compositor (hyprlock) reads with a command, so that one needs no shell running
+    readonly property string todayLine: {
+        tasks; habits
+        const n = ready ? openCount(Journal.today) : 0
+        return n === 0 ? "" : n === 1 ? "1 thing today" : n + " things today"
+    }
+    onTodayLineChanged: if (keeper && ready) todayFile.setText(todayLine === "" ? "" : todayLine + "\n")
     function openCount(day) { return tasksOn(day).filter(t => !t.done).length + habitsOn(day).filter(h => !h.checks[day]).length }
 
     // ---- reminders: what has a time, is due and undone, once
@@ -191,6 +199,7 @@ Singleton {
 
     // no file yet (nothing was ever put on the list) is ready too: a file that is not there may say nothing at all
     Timer { interval: 1500; running: !root.ready; onTriggered: root.ready = true }
+    FileView { id: todayFile; path: Journal.stateDir + "/today"; printErrors: false }
     FileView {
         id: file
         path: Journal.stateDir + "/duties.json"

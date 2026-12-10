@@ -131,6 +131,13 @@ def main():
         timers = subprocess.run(["qs", "-p", str(ROOT), "ipc", "call", "timer", "list"], env=env, capture_output=True, text=True).stdout
         check(row.get("spent") == 1, f"a countdown run out notes its minutes on the task ({row}, {timers})")
 
+        # a calendar file of the user's: its event of today stands above the checklist, read only (seen in the picture)
+        ics = entries / "cal.ics"
+        d = today.strftime("%Y%m%d")
+        ics.write_text("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:t1\r\nSUMMARY:Dentist\r\nLOCATION:Main St\r\n"
+                       f"DTSTART:{d}T090000Z\r\nDTEND:{d}T100000Z\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n")
+        subprocess.run(["qs", "-p", str(ROOT), "ipc", "call", "action", "setting", "config.calendarSources", str(ics)], env=env, capture_output=True)
+        time.sleep(2)
         call("open")
         time.sleep(4)
         subprocess.run(["grim", str(SHOTS / "strata-duties.png")], env=env)

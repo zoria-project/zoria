@@ -107,6 +107,7 @@ Item {
         anchors.right: parent.right; anchors.rightMargin: 40 * root.k; y: 20 * root.k
         Text { anchors.right: parent.right; text: root.now.split("|")[0]; color: root.ink; font.family: Theme.fontDisplay; font.pixelSize: 13 * root.k }
         Text { anchors.right: parent.right; text: root.now.split("|")[1] || ""; color: root.dim; font.family: Theme.font; font.pixelSize: 7.5 * root.k }
+        Text { anchors.right: parent.right; visible: text !== ""; text: Duties.todayLine.toUpperCase(); color: root.ink; font.family: Theme.font; font.pixelSize: 7.5 * root.k; topPadding: 3 * root.k }
     }
 
     // the plan, centred

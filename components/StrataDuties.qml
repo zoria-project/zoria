@@ -3,7 +3,7 @@
 // this day, HABIT a habit for every day. The bell on a row sets its reminder (optional), typed to the
 // minute: "+5" or "+120" are minutes from now, "22:40" is that time; Enter or SET keeps it, OFF takes it away.
 // TIMER there starts a HOURGLASS countdown named after the task instead: the minutes typed ("+40"), else 25; when it
-// runs out, its minutes are noted beside the task.
+// runs out, its minutes are noted beside the task. The calendars' events of the day stand above the list, read only.
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
@@ -42,9 +42,33 @@ ColumnLayout {
         if (!Duties.setWhen(id, typed)) return
         timing = ""
     }
+    // the calendars' own events on this day (Settings: calendars, .ics; services/Agenda.qml), above the list, read only
+    readonly property var eventsOf: { Agenda.events; return Agenda.on(Journal.dateOf(day)) }
+    Component.onCompleted: Agenda.refreshSoon()
     Txt {
         text: Theme.say("CHECKLIST") + (root.rowsOf.length > 0 ? "  ·  " + (root.openCount > 0 ? root.openCount + " open" : "all done") : "")
         color: Theme.fgDim; font.pixelSize: Theme.fontSmall; font.bold: true
+    }
+    Repeater {
+        model: root.eventsOf
+        RowLayout {
+            required property var modelData
+            Layout.fillWidth: true
+            spacing: 7
+            Accessible.role: Accessible.StaticText
+            Accessible.name: modelData.title
+            Text { text: Theme.g(0xF00ED); color: Theme.accent; font.family: Theme.font; font.pixelSize: Theme.fontSmall }
+            Text {
+                text: parent.modelData.allDay ? "all day" : Qt.formatTime(parent.modelData.start, "HH:mm") + "–" + Qt.formatTime(parent.modelData.end, "HH:mm")
+                color: Theme.fgDim; font.family: Theme.terminalFont; font.pixelSize: Math.max(9, Theme.fontSmall - 1)
+            }
+            Text {
+                Layout.fillWidth: true
+                text: parent.modelData.title + (parent.modelData.location ? "  ·  " + parent.modelData.location : "")
+                color: Theme.fg; font.family: Theme.font; font.pixelSize: Theme.fontSmall
+                elide: Text.ElideRight
+            }
+        }
     }
     Rectangle {
         Layout.fillWidth: true

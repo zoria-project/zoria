@@ -954,9 +954,13 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
       notification says it back); an open task is found by its words in the ordinary search, Enter opens its day;
     - ~~CONTROL~~ done 2026-12-10: today's open tasks and habits under the quick toggles, a click ticks one, STRATA
       opens the day (`modules/sidebar/TodayDuties.qml`; shown only while something is open);
-    - the lock screen and the greeting: "3 things today" under the date;
+    - ~~the lock screen and the greeting~~ done 2026-12-10: "3 things today" (`Duties.todayLine`) on GHOST's own lock
+      under the date, after the date in CONTROL's greeting, and on hyprlock, which reads it from a file the shell keeps
+      (`$XDG_STATE_HOME/revish/strata/today`, a `cmd` label, so it needs no shell running). Not seen locked: the
+      tests never lock (no PAM);
     - NOX: "what is on today", and a task made from what it was asked to remember (only when asked);
-    - the calendar's own events (the .ics sources) on STRATA's checklist as read-only rows, and a task with a
+    - ~~the calendar's own events (the .ics sources) on STRATA's checklist as read-only rows~~ done 2026-12-10: above
+      the checklist, with their hours and place (`tests/strata_duties.py`, pictured). Still open: a task with a
       time written back as an event to a calendar file of the shell's own, for the phone to read;
     - ~~HOURGLASS~~ done 2026-12-10: TIMER beside the reminder field starts a countdown named after the task (the
       minutes typed, "+40", else 25); when it runs out its minutes are noted beside the task ("25 min")

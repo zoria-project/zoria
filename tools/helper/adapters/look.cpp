@@ -407,6 +407,9 @@ std::string lockConf(const std::string& preset, const std::string& root, const j
                   "\n    position = 0, 170\n    halign = center\n    valign = center\n}");
     out.push_back("label {\n    monitor =\n    text = cmd[update:60000] date +\"%A, %d %B\"\n    color = " + lrgba(!aero ? s(sc["dim"]) : "#EAF4FF") +
                   "\n    font_size = 18\n    font_family = " + font + "\n    position = 0, 100\n    halign = center\n    valign = center\n}");
+    // STRATA's open tasks and habits of today ("3 things today"), from the file the shell keeps (services/Duties.qml)
+    out.push_back("label {\n    monitor =\n    text = cmd[update:60000] cat \"${XDG_STATE_HOME:-$HOME/.local/state}/revish/strata/today\" 2>/dev/null\n    color = " +
+                  lrgba(!aero ? s(sc["text"]) : "#FFFFFF") + "\n    font_size = 14\n    font_family = " + font + "\n    position = 0, 70\n    halign = center\n    valign = center\n}");
     if (!frame.empty())
         out.push_back("label {\n    monitor =\n    text = $USER\n    color = " + lrgba(aero ? "#FFFFFF" : s(sc["text"])) + "\n    font_size = 20\n    font_family = " + font +
                       "\n    position = 0, -10\n    halign = center\n    valign = center\n}");
