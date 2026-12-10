@@ -365,7 +365,7 @@ Singleton {
     // --- apps ---
     property bool mediaBrowsers: false          // a browser tab that plays counts as a media player (off: only real players)
     property string terminal: "alacritty"
-    property string fileManager: "nemo"
+    property string fileManager: "revish-files"   // INDEX, the shell's own (the user, 2026-12-10: the panels still opened another one)
 
     // --- first run (modules/help/Welcome.qml): shown once, at the first start of a session; >welcome opens it again ---
     property bool welcomeDone: false

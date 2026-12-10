@@ -895,6 +895,29 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     - zaiacfs: `tasks/` as files (one a task; removing the file ticks it), for scripts;
     - INDEX and SCRIBE: "remind me of this file / note" from the right click, a task that opens it.
 
+### The user's list, 2026-12-10 (evening)
+
+77. **zaiacfs, built out.** See 49: stable window ids, the panels and the pins as files, real FUSE tests; and 76's
+    `tasks/`.
+78. **Find more icons and colours, as the big desktops do.** A button by the icon themes and one by the colour
+    schemes that opens the freedesktop.org catalogue pages for each (see 69; check the pages before shipping).
+79. **The old colours taken out.** The colour packs and palettes left from looks that no longer exist: list them,
+    show the list, remove what nothing uses (kept in `.work`, as always).
+80. **Slightly smaller gaps around the bars by default.**
+81. **Does any combination break or look terrible outside the presets?** Mix and match walked through: every bar
+    style with every surface, dock and launcher; what breaks is fixed or the combination is not offered.
+82. **HALCYON's sub-presets.** Two of them; names offered as choices (66).
+83. **Super+Arrows move windows on Wayfire** (to the half, the neighbouring screen or workspace, as on Hyprland).
+84. **The niche settings looked at and made simple.** For example choosing the keyboard layout: picked, not typed.
+85. **SHELLAC's Now Playing closer to the big-cover players**: the cover large, the title and artist beside it,
+    the queue under it.
+86. **A few radio stations in SHELLAC that send FLAC, good jazz among them.** Checked to play before they ship.
+87. **INDEX's compress window a little larger.**
+88. **SONAR's look: the points further apart.**
+89. **An easier look through "What played".**
+90. **The shell's own programs still opened another file manager.** Done 2026-12-10: INDEX is the default
+    (`Config.fileManager`, `scripts/open-folder.sh`, `services/Icons.qml`); a setting that names another is kept.
+
 67. **Improve the Panels section in every launcher.** Use the same panel names and actions across launcher
     styles. Make the list easy to find, search and navigate with the keyboard. Clicking an entry or pressing
     Enter opens the selected panel and brings it forward if it is already open.

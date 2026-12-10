@@ -151,7 +151,7 @@ Singleton {
     // Open a folder, trash:/// or --select FILE in the configured file manager inside the session's private profile (ROADMAP 40, 50)
     function openFolder(target, selectFile) {
         const script = Quickshell.shellPath("scripts/open-folder.sh")
-        const fm = Config.fileManager || "nemo"
+        const fm = Config.fileManager || "revish-files"
         if (selectFile)
             Quickshell.execDetached(["sh", script, "--fm", fm, "--select", String(target)])
         else

@@ -31,7 +31,7 @@ if [ -z "$fm" ]; then
         fm=$(sed -n 's/.*"config\.fileManager"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$cfg" | head -n 1)
     fi
 fi
-[ -n "$fm" ] || fm=nemo
+[ -n "$fm" ] || fm=revish-files            # INDEX, the shell's own
 
 # Apply session private profile environment so Qt/KDE (Dolphin, Ark) and GTK (Nemo) use the preset's look
 profile=$("$root/bin/revish-helper" profile path 2>/dev/null || true)
