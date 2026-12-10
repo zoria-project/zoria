@@ -12,7 +12,7 @@ QtObject {
 
     readonly property var screen: anchorWindow ? anchorWindow.screen : null
     readonly property bool upwards: Config.barPosition === "bottom"
-    readonly property bool hasDock: Config.desktopLayout === "panel+dock" && Config.dockStyle !== "none" && Config.dockStyle !== "fkeys" && Config.dockStyle !== "iconrow"
+    readonly property bool hasDock: Config.desktopLayout === "panel+dock" && Config.dockStyle !== "none"
     readonly property int dockExtent: hasDock
         ? Config.dockIconSize + 22 + (Config.dockLabels ? Math.max(16, Theme.fontSmall + 4) : 0) + Config.barMargin
         : 0

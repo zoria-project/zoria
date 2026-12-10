@@ -49,10 +49,7 @@ PanelWindow {
     property bool allPrograms: false
     // The Apps tab of the search-and-apps launcher (PORCELAIN): a grid of every application instead of the ranked list.
     property bool appsView: false
-    // WINDOWS 3.1: the Program Manager shows its categories as group windows (GroupWindows.qml) instead of a list and a grid
     readonly property bool nbHome: Config.columnBrowser && nextMode && plasmaHome       // ColumnBrowser.qml
-    readonly property bool wbDrawers: Config.workbenchDrawers && Config.launcherStyle === "workbench" && plasmaHome       // DrawerWindows.qml
-    readonly property bool pmGroups: Config.programGroups && Config.launcherStyle === "program-manager" && plasmaHome
     readonly property bool appsTabOn: Config.launcherAppsTab && Config.launcherStyle === "palette" && !showJob && query.trim() === ""
     property string selectedCategory: ""
     property int classicCurrent: 0
@@ -81,14 +78,12 @@ PanelWindow {
 
     readonly property bool separateDock: Config.desktopLayout === "panel+dock" || Config.desktopLayout === "separate"
     readonly property bool integratedPanel: Config.desktopLayout === "panel" || Config.desktopLayout === "bottom-panel"
-    readonly property bool groupMode: Config.launcherStyle === "program-manager" || Config.launcherStyle === "workbench"
     readonly property bool lgMode: Config.launcherStyle === "looking-glass" && !showJob
     readonly property bool ccMode: (Config.launcherStyle === "command-center" || Config.launcherStyle === "atelier") && !showJob
     readonly property bool richMode: lgMode || ccMode
-    readonly property bool plasmaMode: Config.launcherStyle === "plasma" || groupMode
+    readonly property bool plasmaMode: Config.launcherStyle === "plasma"
     readonly property bool fullscreenMode: Config.launcherStyle === "plasma-fullscreen"
-    readonly property bool cellMode: Config.launcherStyle === "menu-numbered" || Config.launcherStyle === "run"   // CellMenu.qml
-    readonly property bool cornerMode: !cellMode && !groupMode && !fullscreenMode && !richMode && (!separateDock || Config.launcherStyle !== "palette") && Config.launcherCorner !== "center"
+    readonly property bool cornerMode: !fullscreenMode && !richMode && (!separateDock || Config.launcherStyle !== "palette") && Config.launcherCorner !== "center"
     readonly property bool classicMode: Config.launcherStyle === "win7"
     readonly property bool nextMode: Config.launcherStyle === "nextstep"
     property alias inputField: input
@@ -97,7 +92,7 @@ PanelWindow {
         + 2 * Config.barInset
         + Theme.shadow) + 8
     readonly property real safeTop: cornerAtBottom ? 6 : panelRoom
-    readonly property real dockRoom: separateDock && Config.dockStyle !== "none" && Config.dockStyle !== "nextstep" && Config.dockStyle !== "fkeys" && Config.dockStyle !== "iconrow"
+    readonly property real dockRoom: separateDock && Config.dockStyle !== "none" && Config.dockStyle !== "nextstep"
         ? Config.dockIconSize * Math.max(1, Config.dockHoverScale) + 30
           + (Config.dockLabels ? Theme.fontSmall + 4 : 0) + Config.barMargin : 0
     readonly property real safeBottom: (cornerAtBottom ? panelRoom : 6) + dockRoom
@@ -456,7 +451,6 @@ PanelWindow {
             plasmaCategory = root.fullscreenMode ? "ALL APPLICATIONS" : "FAVORITES"
             plasmaCurrent = 0
             if (root.classicHome) classicSearch.forceActiveFocus()
-            else if (root.cellMode && cellLoader.item) { cellLoader.item.field.text = root.query; cellLoader.item.focusInput() }
             else input.forceActiveFocus()
             if (root.lgMode && lgLoader.item) lgLoader.item.resetMenu()
             header.replay()
@@ -483,8 +477,6 @@ PanelWindow {
         if (!entry) return
         launchApp(entry)
     }
-
-    function openDrawer(label) { if (wbLoader.item) wbLoader.item.open(String(label).toUpperCase()) }       // for tests and scripts
 
     function launchApp(app) {
         if (!app || !app.id) return
@@ -593,18 +585,8 @@ PanelWindow {
         MouseArea { anchors.fill: parent; onClicked: Ui.launcher = false }
     }
 
-    // The text-mode menus are only built while a preset uses them: an idle one still takes part in focus and layout.
-    Loader {
-        id: cellLoader
-        anchors.fill: parent
-        active: root.cellMode
-        visible: root.cellMode && !root.showJob
-        sourceComponent: CellMenu { launcher: root }
-    }
-
     Box {
         id: card
-        visible: !root.cellMode || root.showJob      // the cell menus have no output pane: a job opens the plain card
         opacity: rev.progress
         scale: rev.scale
         transform: Translate { x: rev.dx; y: rev.dy }
@@ -627,7 +609,7 @@ PanelWindow {
         brackets: !root.cornerMode && !root.fullscreenMode
         bare: root.glassStart
         shadowEnabled: !root.glassStart
-        color: root.glassStart ? "transparent" : root.groupMode ? Theme.bgAlt : Config.surfaceStyle === "flat" || Config.surfaceStyle === "slab" || Config.surfaceStyle === "bevel" ? Theme.surface : Theme.glassOverlay
+        color: root.glassStart ? "transparent" : Config.surfaceStyle === "flat" || Config.surfaceStyle === "slab" || Config.surfaceStyle === "bevel" ? Theme.surface : Theme.glassOverlay
         Behavior on width { NumberAnimation { duration: Config.motionDuration; easing.type: Config.motionEasing } }
         Behavior on height { NumberAnimation { duration: Config.motionDuration; easing.type: Config.motionEasing } }
 
@@ -663,7 +645,6 @@ PanelWindow {
                         : root.fullscreenMode ? "APPLICATION DASHBOARD // " + root.plasmaCategory
                         : root.lgMode ? "THROUGH THE LOOKING-GLASS // " + (root.query.trim() === "" ? root.apps.length + " curios" : root.results.length + " reflections")
                         : root.ccMode ? (Config.launcherStyle === "atelier" ? "ATELIER DECK // " : "COMMAND CENTER // ") + (root.query.trim() === "" ? root.apps.length + " apps" : root.results.length + " matches")
-                        : root.groupMode ? (Config.launcherStyle === "workbench" ? "Drawers · " : "Programs · ") + root.plasmaCategory
                         : root.plasmaMode ? (Theme.tonal ? Theme.say(root.plasmaCategory) : "APPLICATIONS // " + root.plasmaCategory)
                         : "RUN // " + root.results.length + " results"
                     font.family: Theme.fontDisplay
@@ -732,7 +713,6 @@ PanelWindow {
                                 ev.accepted = true
                             }
                             else if (root.nbHome && nbLoader.item && !ctrl && nbLoader.item.handle(ev.key)) { ev.accepted = true }      // the column browser takes the arrows and Enter
-                            else if (root.pmGroups && pmLoader.item && !ctrl && input.text === "" && pmLoader.item.handle(ev.key)) { ev.accepted = true }
                             else if (root.lgMode && lgLoader.item && !ctrl && !(ev.modifiers & Qt.ShiftModifier && root.locketMode) && lgLoader.item.handle(ev.key)) { ev.accepted = true }
                             else if (root.ccMode && ccLoader.item && !ctrl && !(ev.modifiers & Qt.ShiftModifier && root.locketMode) && ccLoader.item.handle(ev.key)) { ev.accepted = true }
                             else if (ev.key === Qt.Key_C && ctrl && root.showJob && Jobs.current && Jobs.current.running && input.selectedText === "") { Jobs.kill(Jobs.current); ev.accepted = true }
@@ -786,22 +766,6 @@ PanelWindow {
             // Kickoff-like popup and fullscreen Application Dashboard share
             // the same category/app model; geometry and tile scale distinguish them.
             Loader {
-                id: wbLoader
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                active: root.wbDrawers
-                visible: root.wbDrawers
-                sourceComponent: DrawerWindows { launcher: root }
-            }
-            Loader {
-                id: pmLoader
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                active: root.pmGroups
-                visible: root.pmGroups
-                sourceComponent: GroupWindows { launcher: root }
-            }
-            Loader {
                 id: lgLoader
                 Layout.fillWidth: true
                 Layout.fillHeight: true
@@ -820,7 +784,7 @@ PanelWindow {
             RowLayout {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                visible: root.plasmaHome && !root.nextMode && !root.pmGroups && !root.wbDrawers
+                visible: root.plasmaHome && !root.nextMode
                 spacing: root.fullscreenMode ? 24 : Theme.gap
 
                 Rectangle {
@@ -980,9 +944,8 @@ PanelWindow {
                             anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
-                            onEntered: if (!root.groupMode) root.plasmaCurrent = plasmaTile.index
-                            onClicked: { root.plasmaCurrent = plasmaTile.index; if (!root.groupMode) root.acceptPlasma(plasmaTile.index) }
-                            onDoubleClicked: if (root.groupMode) root.acceptPlasma(plasmaTile.index)
+                            onEntered: root.plasmaCurrent = plasmaTile.index
+                            onClicked: { root.plasmaCurrent = plasmaTile.index; root.acceptPlasma(plasmaTile.index) }
                         }
                     }
                 }

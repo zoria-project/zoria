@@ -277,25 +277,6 @@ class Stage3AttacheAndGroupWindows(unittest.TestCase):
         self.assertIn("id: ledBezel", (ROOT / "modules/bar/Bar.qml").read_text())
         self.assertIn("readonly property bool keycap:", (ROOT / "modules/bar/BarButton.qml").read_text())
 
-    def test_group_windows_have_32x32_vga_pixel_icons_and_full_mdi_features(self):
-        from PIL import Image
-        vga = {(0, 0, 0), (255, 255, 255), (192, 192, 192), (128, 128, 128), (255, 255, 0), (128, 128, 0), (255, 0, 0), (128, 0, 0),
-               (0, 0, 128), (0, 0, 255), (0, 128, 128), (0, 255, 255), (0, 128, 0), (0, 255, 0), (255, 0, 255)}
-        hi_files = sorted((ROOT / "assets/pixel-icons/32").glob("*.png"))
-        self.assertGreaterEqual(len(hi_files), 23)
-        for f in hi_files:
-            with Image.open(f) as im:
-                im = im.convert("RGBA")
-                self.assertEqual(im.size, (32, 32), f.name)
-                for r, g, b, a in (im.get_flattened_data() if hasattr(im, "get_flattened_data") else im.getdata()):
-                    self.assertIn(a, (0, 255), f.name)
-                    if a:
-                        self.assertIn((r, g, b), vga, f.name)
-        gw = (ROOT / "modules/launcher/GroupWindows.qml").read_text()
-        self.assertNotIn(".slice(0, 12)", gw)
-        for token in ("function toggleMaximize", "function setMinimized", "function handle(key)", "function openContext", '"cascade"'):
-            self.assertIn(token, gw)
-
 
 class Stage4FileManagerAndIcons(unittest.TestCase):
     """Native Qt 6 file manager (revish-files; its name is still to be chosen), Dolphin & Nemo theming, Trash opening, and icon inheritance/fallbacks."""

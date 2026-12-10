@@ -120,8 +120,6 @@ Box {
                     ? (root.notif && root.notif.appName ? root.notif.appName : "Notification")
                     : Config.notificationStyle === "dialog"
                     ? (root.notif && root.notif.appName ? root.notif.appName : "System Message")
-                    : Config.notificationStyle === "workbench"
-                    ? "Request: " + (root.notif && root.notif.appName ? root.notif.appName : "System")
                     : Config.notificationStyle === "motif"
                     ? "MESSAGE // " + (root.notif && root.notif.appName ? root.notif.appName.toUpperCase() : "SYSTEM")
                     : Theme.tag(root.notif && root.notif.appName ? root.notif.appName : "System")

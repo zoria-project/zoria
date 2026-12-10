@@ -71,13 +71,9 @@ ShellRoot {
     }
 
     Variants {
-        model: !Settings.loaded || Debug.off("dock") || Config.dockStyle === "fkeys" || Config.dockStyle === "iconrow" || (Config.desktopLayout !== "panel+dock" && Config.desktopLayout !== "separate") ? [] : Quickshell.screens
+        model: !Settings.loaded || Debug.off("dock") || (Config.desktopLayout !== "panel+dock" && Config.desktopLayout !== "separate") ? [] : Quickshell.screens
         Dock {}
     }
-    // The DOS function-key bar (a knob: it works on any preset). The 3270 PF-key row lives inside the bar (CellBar).
-    Variants { model: Settings.loaded && Config.dockStyle === "fkeys" ? Quickshell.screens : []; FKeyBar {} }
-    // The WINDOWS 3.1 icon row: minimised windows along the bottom of the desktop
-    Variants { model: Settings.loaded && Config.dockStyle === "iconrow" && Compositor.nativeSession ? Quickshell.screens : []; IconRow {} }
 
     Variants { model: Compositor.nativeSession ? Quickshell.screens : []; DesktopIcons {} }
     Variants { model: Compositor.nativeSession && Config.desktopHints ? Quickshell.screens : []; DesktopHints {} }
@@ -428,7 +424,6 @@ ShellRoot {
         target: "launcher"
         function toggle(): void { Ui.toggleLauncher() }
         function apps(on: bool): void { launcherLoader.active = true; launcherLoader.item.appsView = on }
-        function drawer(label: string): void { launcherLoader.active = true; launcherLoader.item.openDrawer(label) }
     }
     IpcHandler {
         target: "raven"

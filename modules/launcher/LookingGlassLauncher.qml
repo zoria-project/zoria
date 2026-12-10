@@ -221,7 +221,7 @@ Item {
             }))
         }
         if (node === "style:launcher") {
-            return ["looking-glass", "command-center", "atelier", "palette", "plasma", "program-manager"].map(st => ({
+            return ["looking-glass", "command-center", "atelier", "palette", "plasma"].map(st => ({
                 kind: "act",
                 glyph: Config.launcherStyle === st ? "󰄬" : "󰕮",
                 label: st,

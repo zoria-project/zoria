@@ -217,7 +217,7 @@ PanelWindow {
         id: frame
         x: root.vertical ? parent.width - width - Config.barMargin : (parent.width - width) / 2
         y: root.vertical ? Config.barHeight + Config.barMargin + 8 : parent.height - height - Config.barMargin - root.barOffset
-        width: row.implicitWidth + (Config.dockStyle === "tiles" ? 8 : Config.dockStyle === "shelf" ? 14 : 20)
+        width: row.implicitWidth + (Config.dockStyle === "shelf" ? 14 : 20)
         height: root.vertical ? row.implicitHeight + 8 : root.icon + 22 + (Config.dockLabels ? Math.max(16, Theme.fontSmall + 4) : 0)
         color: Config.surfaceStyle === "glass" || Config.surfaceStyle === "hud" ? Theme.glassDock : Theme.bg
         brackets: Config.dockStyle === "floating" && Config.surfaceStyle === "hud"
@@ -240,7 +240,7 @@ PanelWindow {
             anchors.centerIn: parent
             flow: root.vertical ? Grid.TopToBottom : Grid.LeftToRight
             rows: root.vertical ? Math.max(1, Math.floor(((root.screen ? root.screen.height : 1080) - Config.barHeight - 40) / (root.icon + 18))) : 1
-            spacing: root.vertical ? 2 : Config.dockStyle === "tiles" ? 2 : Config.dockStyle === "shelf" ? 4 : 10
+            spacing: root.vertical ? 2 : Config.dockStyle === "shelf" ? 4 : 10
 
             // NEXTSTEP utility tiles (the bar's modules live here): clock, load, battery, Recycler
             Component {
@@ -422,7 +422,7 @@ PanelWindow {
                     }
 
                     Box {
-                        visible: root.vertical || Config.dockStyle === "tiles" || Config.dockStyle === "shelf"
+                        visible: root.vertical || Config.dockStyle === "shelf"
                         x: appIcon.x - 2
                         y: 0
                         width: root.icon + 4
@@ -432,7 +432,7 @@ PanelWindow {
 
                     AppIcon {
                         id: appIcon
-                        ink: slot.hovered && (root.vertical || Config.dockStyle === "tiles" || Config.dockStyle === "shelf") ? Theme.onAccent : Theme.fg
+                        ink: slot.hovered && (root.vertical || Config.dockStyle === "shelf") ? Theme.onAccent : Theme.fg
                         x: (slot.width - width + (slot.firstUnpinned ? 16 : 0)) / 2
                         y: 2
                         width: root.icon

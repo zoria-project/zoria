@@ -354,18 +354,6 @@ class RetroDocks(unittest.TestCase):
         self.assertIn("handle(key)", text)                                  # Left / Right / Up / Down / Enter
         self.assertIn("nbLoader.item.handle", (ROOT / "modules/launcher/Launcher.qml").read_text())
 
-    def test_group_windows_stay_a_launcher_style(self):
-        self.assertIn('"program-manager"', SRC)
-        for key in ("programGroups", "barMenus"):
-            self.assertRegex(SRC, rf'key: "{key}"')
-        text = (ROOT / "modules/launcher/GroupWindows.qml").read_text()
-        self.assertIn("onDoubleClicked", text)                            # a double-click starts the application
-        self.assertIn("categoryGroups", text)                             # groups are the launcher's own categories
-
-    def test_the_icon_row_stays_a_dock_style(self):
-        self.assertIn('"iconrow"', SRC)
-        self.assertIn("IconRow {}", (ROOT / "shell.qml").read_text())
-        self.assertIn("Windows.isMinimized", (ROOT / "modules/dock/IconRow.qml").read_text())     # the row is the minimised windows
 
 
 class PorcelainInteractions(unittest.TestCase):
@@ -415,13 +403,6 @@ class PorcelainAppearance(unittest.TestCase):
 class RetroSurfaces(unittest.TestCase):
     """PRESETS 12-14: drawers, the Preferences window, the Task List, bevels and the retro icon styles."""
 
-    def test_drawer_windows_stay_a_launcher_style(self):
-        self.assertIn('"program-manager", "workbench", "nextstep"', SRC)                 # the launcher's styles
-        self.assertRegex(SRC, r'key: "workbenchDrawers"')
-        text = (ROOT / "modules/launcher/DrawerWindows.qml").read_text()
-        for word in ("onDoubleClicked", "by Icon", "by Name", "function close(", "zoomed"):    # a window per drawer, with close and zoom
-            self.assertIn(word, text)
-        self.assertIn("function openDrawer", (ROOT / "modules/launcher/Launcher.qml").read_text())
 
     def test_nextstep_control_is_a_preferences_window(self):
         self.assertEqual(bundle("SLAB WORKSPACE")["config.prefsPanes"], "true")
