@@ -929,7 +929,8 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     are offered once: written into the user's list at the first start, a removed one stays away, and a later
     version can bring a new one. Nothing is fetched from a station until it is played. Not heard: through a real
     sound card (the check plays into none).
-87. **INDEX's compress window a little larger.**
+87. **INDEX's compress window a little larger.** Done 2026-12-10 by the INDEX session (818af53): a dialog kind of its own, 620x210 at
+    least.
 88. **SONAR's look: the points further apart.** Done 2026-12-10: the radar grows with the panel, a program's wedge is as wide as it
     has hosts, and two points that would touch are moved apart along their bearing (`SonarRadar.qml`). Seen on the
     test's seven hosts; not on a busy real network.
