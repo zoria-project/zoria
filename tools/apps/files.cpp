@@ -77,6 +77,8 @@
 #include <QSaveFile>
 #include <QScrollBar>
 #include <QStorageInfo>
+#include <QPointer>
+#include <thread>
 #include <QScrollArea>
 #include <QImageReader>
 #include <QScreen>
@@ -674,7 +676,7 @@ public:
     // RAVEN's answer is waited for before anything is looked at (--dump-json, --list-actions, --shot)
     void ready() {
         m_unattended = true;
-        while (m_ravenAsking) { QThread::msleep(5); QCoreApplication::processEvents(); }
+        while (m_ravenAsking || !m_listing.isEmpty()) { QThread::msleep(5); QCoreApplication::processEvents(); }
     }
 
     // files handed over on the command line (--copy-here, --move-here): jobs into the folder shown
@@ -684,7 +686,7 @@ public:
         m_unattended = true;
         QCoreApplication::processEvents();
         if (m_thumbAsk && m_thumbAsk->isActive()) askShownThumbs();
-        while (!m_queue.idle() || m_tools > 0 || !m_thumbs.idle() || searching()) { QThread::msleep(10); pollQueue(); QCoreApplication::processEvents(); }
+        while (!m_queue.idle() || m_tools > 0 || !m_thumbs.idle() || searching() || !m_listing.isEmpty()) { QThread::msleep(10); pollQueue(); QCoreApplication::processEvents(); }
         pollQueue();
     }
 
@@ -902,7 +904,7 @@ private:
                 QIcon f = QIcon::fromTheme("folder");
                 if (!f.isNull()) return f;
             } else {
-                QMimeType mt = m_mimes.mimeTypeForFile(*fi);
+                QMimeType mt = mimeOf(*fi);
                 QIcon m = QIcon::fromTheme(mt.iconName(), QIcon::fromTheme(mt.genericIconName()));
                 if (!m.isNull()) return m;
             }
@@ -1934,7 +1936,7 @@ private:
     // Groups in the list: by kind, by when it was changed, or by first letter; inside a group the order above holds.
     QString m_group = "none";
     QString groupOf(const QFileInfo& fi) const {
-        if (m_group == "type") return fi.isDir() && !fi.isSymLink() ? QString("Folders") : m_mimes.mimeTypeForFile(fi).comment();
+        if (m_group == "type") return fi.isDir() && !fi.isSymLink() ? QString("Folders") : mimeOf(fi).comment();
         if (m_group == "letter") {
             QChar c = fi.fileName().isEmpty() ? QChar('#') : fi.fileName().at(0).toUpper();
             return c.isLetter() ? QString(c) : c.isDigit() ? QString("0–9") : QString("#");
@@ -1978,7 +1980,7 @@ private:
 
     void sortEntries(QFileInfoList& list) const {
         QHash<QString, QString> kinds;
-        if (m_sortKey == "type") for (const QFileInfo& fi : list) kinds.insert(fi.absoluteFilePath(), fi.isDir() ? QString() : m_mimes.mimeTypeForFile(fi).comment());
+        if (m_sortKey == "type") for (const QFileInfo& fi : list) kinds.insert(fi.absoluteFilePath(), fi.isDir() ? QString() : mimeOf(fi).comment());
         auto byName = [](const QFileInfo& a, const QFileInfo& b) { return QString::localeAwareCompare(a.fileName().toLower(), b.fileName().toLower()); };
         std::stable_sort(list.begin(), list.end(), [&](const QFileInfo& a, const QFileInfo& b) {
             bool ad = a.isDir() && !a.isSymLink(), bd = b.isDir() && !b.isSymLink();
@@ -2626,7 +2628,7 @@ private:
     // ------------------------------------------------------------------------------------------ icons and thumbnails
     QIcon iconFor(const QFileInfo& fi, bool isDir) const {
         if (isDir) {
-            QString own = folderIconOf(fi.absoluteFilePath());
+            QString own = m_slowHere ? QString() : folderIconOf(fi.absoluteFilePath());
             if (!own.isEmpty()) {
                 QIcon ic = own.startsWith('/') ? QIcon(own) : QIcon::fromTheme(own);
                 if (!ic.isNull() && !ic.availableSizes().isEmpty()) return ic;
@@ -3358,6 +3360,65 @@ private:
         if (d.cdUp()) navigateTo(d.absolutePath(), true);
     }
 
+    // ------------------------------------------------------------------------------------------ slow places
+    // A folder on a server (or any mount that answers over a network) is read beside the window: the window says
+    // "Reading…" and stays yours meanwhile, and a server that does not answer freezes nothing. A folder seen before
+    // shows what it held at once and is corrected when the new reading differs. There, nothing looks into a file to
+    // tell its kind (the name says it), folders are not counted, and a folder's own icon is not looked for.
+    // REVISH_FILES_SLOW (tests) names folders to treat so, and REVISH_FILES_SLOW_MS how long a reading takes.
+    bool m_slowHere = false, m_delivering = false;
+    QHash<QString, QFileInfoList> m_listed;
+    QStringList m_listedOrder;
+    QSet<QString> m_listing;
+    QHash<QString, QString> m_listSelect;
+    bool slowPlace(const QString& path) const {
+        if (onNetwork(path)) return true;
+        for (const QString& told : qEnvironmentVariable("REVISH_FILES_SLOW").split(':', Qt::SkipEmptyParts))
+            if (path == told || path.startsWith(told + "/")) return true;
+        static const QStringList kinds = {"nfs", "nfs4", "cifs", "smb3", "davfs", "fuse.sshfs", "fuse.rclone", "fuse.gvfsd-fuse", "fuse.kio-fuse", "9p"};
+        return kinds.contains(fq::mountOf(path).type);
+    }
+    QMimeType mimeOf(const QFileInfo& fi) const {
+        return m_slowHere ? m_mimes.mimeTypeForFile(fi.fileName(), QMimeDatabase::MatchExtension) : m_mimes.mimeTypeForFile(fi);
+    }
+    void readBeside(const QString& path, QDir::Filters flags, const QString& key) {
+        if (m_listing.contains(key)) return;
+        m_listing.insert(key);
+        QPointer<FileManagerWindow> window(this);
+        int wait = qEnvironmentVariable("REVISH_FILES_SLOW_MS").toInt();
+        std::thread([window, path, flags, key, wait] {
+            if (wait > 0) QThread::msleep(wait);
+            QFileInfoList list = QDir(path).entryInfoList(flags, QDir::NoSort);
+            for (const QFileInfo& fi : std::as_const(list)) { fi.size(); fi.isDir(); fi.isSymLink(); fi.lastModified(); }   // asked here, remembered by each
+            if (!QCoreApplication::instance()) return;
+            QMetaObject::invokeMethod(QCoreApplication::instance(), [window, key, path, list] { if (window) window->listed(key, path, list); }, Qt::QueuedConnection);
+        }).detach();
+    }
+    static bool sameListing(const QFileInfoList& a, const QFileInfoList& b) {
+        if (a.size() != b.size()) return false;
+        for (int i = 0; i < a.size(); ++i)
+            if (a[i].fileName() != b[i].fileName() || a[i].size() != b[i].size() || a[i].lastModified() != b[i].lastModified()) return false;
+        return true;
+    }
+    void listed(const QString& key, const QString& path, const QFileInfoList& list) {
+        m_listing.remove(key);
+        bool same = m_listed.contains(key) && sameListing(m_listed.value(key), list);
+        m_listed.insert(key, list);
+        m_listedOrder.removeAll(key);
+        m_listedOrder.append(key);
+        while (m_listedOrder.size() > 8) m_listed.remove(m_listedOrder.takeFirst());
+        if (same) return;
+        m_delivering = true;
+        QString select = m_listSelect.take(key);
+        for (int i = 0; i < 2; ++i) {
+            if (!m_panes[i].tree || (i != m_active && !m_split)) continue;
+            if ((i == m_active ? m_currentPath : m_panes[i].path) != path) continue;
+            withPane(i, [this, select] { if (select.isEmpty()) refreshKeeping(); else refresh(select); });
+        }
+        m_delivering = false;
+        updateStatus();
+    }
+
     void refresh(const QString& selectPath = QString()) {
         m_tree->header()->setSectionsClickable(true);
         m_tree->clear();
@@ -3377,7 +3438,25 @@ private:
         QDir dir(dirPath);
         QDir::Filters flags = QDir::AllEntries | QDir::NoDotAndDotDot | QDir::System;
         if (m_showHidden) flags |= QDir::Hidden;
-        QFileInfoList list = dir.entryInfoList(flags, QDir::NoSort);
+        QFileInfoList list;
+        m_slowHere = !inTrash && slowPlace(dirPath);
+        if (m_slowHere) {                                           // read beside the window; shown when it has come
+            QString key = dirPath + (m_showHidden ? "\n." : "");
+            bool have = m_listed.contains(key);
+            if (have) list = m_listed.value(key);                   // what it held a moment ago, at once; the new reading follows
+            if (!m_delivering) readBeside(dirPath, flags, key);
+            if (!have) {
+                if (!selectPath.isEmpty()) m_listSelect.insert(key, selectPath);
+                Pane& pane = m_panes[m_active];
+                pane.empty->setText("Reading " + tabLabel(dirPath) + "…");
+                pane.empty->setGeometry(pane.stack->rect());
+                pane.empty->setVisible(true);
+                pane.empty->raise();
+                m_counts = "Reading…";
+                updateStatus();
+                return;
+            }
+        } else list = dir.entryInfoList(flags, QDir::NoSort);
         QHash<QString, fq::TrashPlace> trashOf;                     // the Trash view shows every drive's Trash as one
         if (inTrash) {
             list.clear();
@@ -3419,7 +3498,7 @@ private:
             QIcon icon = iconFor(fi, isDir);
 
             QString col2 = friendlyDate(fi.lastModified());
-            QString col3 = isDir ? "Folder" : m_mimes.mimeTypeForFile(fi).comment();
+            QString col3 = isDir ? "Folder" : mimeOf(fi).comment();
             QString origPath, infoPath;
 
             if (inTrash) {
@@ -3442,7 +3521,7 @@ private:
             tit->setData(0, RoleSize, isDir ? qint64(-1) : fi.size());
             tit->setIcon(0, icon);
             tit->setText(0, fi.fileName());
-            tit->setText(1, isDir ? folderCount(abs) : formatSize(fi.size()));
+            tit->setText(1, isDir ? (m_slowHere ? QString() : folderCount(abs)) : formatSize(fi.size()));
             tit->setTextAlignment(1, Qt::AlignRight | Qt::AlignVCenter);
             tit->setForeground(1, QColor(m_theme.fgDim));
             tit->setForeground(2, QColor(m_theme.fgDim));
@@ -3461,7 +3540,7 @@ private:
             git->setData(RoleTrashInfo, infoPath);
             git->setToolTip(fi.fileName());
 
-            if (!inTrash && !isDir) wantThumb(abs, tit, git);
+            if (!inTrash && !isDir && (!m_slowHere || thumbs::likelyByName(fi.fileName()))) wantThumb(abs, tit, git);
             if (!selectPath.isEmpty() && abs == selectPath) {
                 toSelectTree = tit;
                 toSelectGrid = git;
@@ -3993,7 +4072,9 @@ private:
         };
         switch (j.kind) {
             case fq::Kind::Copy: case fq::Kind::Extract: case fq::Kind::Compress: case fq::Kind::Restore:
-                if (!j.results.isEmpty()) m_undo.append({j.title(), job(fq::Kind::Trash, j.results, {})});
+                // what a copy made on a server is taken back by deleting it there: the Trash would mean fetching it first
+                if (!j.results.isEmpty())
+                    m_undo.append({j.title(), job(std::any_of(j.results.begin(), j.results.end(), [this](const QString& r) { return onNetwork(r); }) ? fq::Kind::Delete : fq::Kind::Trash, j.results, {})});
                 break;
             case fq::Kind::Move: case fq::Kind::Trash:
                 if (!to.isEmpty()) m_undo.append({j.title(), job(fq::Kind::Restore, to, from)});

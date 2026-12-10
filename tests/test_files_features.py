@@ -1178,6 +1178,17 @@ mkdir -p "{self.gvfs}/$name/docs"
         self.assertIn("the password was not taken", state["status"])
         self.assertNotIn("wrong", json.dumps(state))
 
+    def test_a_copy_to_a_server_is_undone_there_not_fetched_into_the_trash(self):
+        top = self.gvfs / "sftp:host=box"
+        (top / "docs").mkdir(parents=True)
+        src = self.tmp / "report.txt"
+        src.write_text("r")
+        out = self.run_files(top / "docs", "--drop-on", "", src, "--action", "undo", **self.extra)
+        self.assertTrue(out["ran"])
+        self.assertFalse((top / "docs/report.txt").exists())        # the copy is gone from the server
+        self.assertTrue(src.exists())
+        self.assertFalse((self.tmp / "data/Trash/files/report.txt").exists())
+
     def test_deleting_on_a_server_is_for_good_and_asked(self):
         top = self.gvfs / "sftp:host=box"
         (top / "docs").mkdir(parents=True)
@@ -1188,6 +1199,41 @@ mkdir -p "{self.gvfs}/$name/docs"
         self.do("trash", top / "docs/a.txt", where=top / "docs", REVISH_FILES_ANSWER="Delete", **self.extra)
         self.assertFalse((top / "docs/a.txt").exists())
         self.assertFalse((self.tmp / "data/Trash/files/a.txt").exists())
+
+
+class SlowPlaces(Base):
+    """A folder that answers over a network is read beside the window (here a folder that is only said to be slow, with
+    a reading made to take a while): it shows what it holds once it has come, nothing looks into its files, and what
+    is done there still works."""
+
+    def setUp(self):
+        super().setUp()
+        self.far = self.tmp / "far"
+        (self.far / "sub/deep").mkdir(parents=True)
+        (self.far / "notes.txt").write_text("words")
+        (self.far / "looks-like.png").write_text("#!/bin/sh\n")      # a script by its content, a picture by its name
+        (self.far / "bare").write_text("#!/bin/sh\n")
+        self.extra = {"REVISH_FILES_SLOW": str(self.far), "REVISH_FILES_SLOW_MS": "250"}
+
+    def test_it_is_listed_once_read_and_by_names_alone(self):
+        state = self.dump(self.far, **self.extra)
+        rows = {e["name"]: e for e in state["entries"]}
+        self.assertEqual(sorted(rows), ["bare", "looks-like.png", "notes.txt", "sub"])
+        self.assertEqual(state["empty"], "")                        # "Reading…" is gone
+        near = {e["name"]: e for e in self.dump(self.far)["entries"]}
+        self.assertEqual(sorted(near), sorted(rows))                # the same folder read the usual way holds the same
+
+    def test_what_is_done_there_shows_when_it_is_done(self):
+        state = self.do("new-folder", where=self.far, REVISH_FILES_ANSWER="made here", **self.extra)
+        self.assertTrue((self.far / "made here").is_dir())
+        self.assertIn("made here", [e["name"] for e in state["entries"]])            # read again, and shown
+        src = self.tmp / "src.txt"
+        src.write_text("x")
+        state = self.dump(self.far, "--drop-on", "", src, **self.extra)
+        self.assertIn("src.txt", [e["name"] for e in state["entries"]])
+        state = self.dump(self.here, "--split", self.far, "--right", **self.extra)     # in a pane beside a folder that is near
+        self.assertIn("notes.txt", [e["name"] for e in state["entries"]])
+        self.assertEqual(state["otherEntries"], [])
 
 
 class TwoPanes(Base):

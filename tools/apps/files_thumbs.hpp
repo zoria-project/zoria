@@ -42,6 +42,16 @@ inline QString fileFor(const QString& path) {
 
 enum class Kind { None, Picture, Film };
 
+// by the name alone, without a look at the file: for places where every look costs (a server)
+inline bool likelyByName(const QString& fileName) {
+    static const QSet<QByteArray> known = [] {
+        QSet<QByteArray> s = {"mp4", "mkv", "webm", "avi", "mov", "m4v", "mpg", "mpeg", "wmv", "flv", "ogv", "ts", "m2ts", "3gp"};
+        for (const QByteArray& f : QImageReader::supportedImageFormats()) s.insert(f.toLower());
+        return s;
+    }();
+    return known.contains(QFileInfo(fileName).suffix().toLower().toLatin1());
+}
+
 inline Kind kindOf(const QFileInfo& fi) {
     static const QSet<QByteArray> readable = [] {
         QSet<QByteArray> s;
