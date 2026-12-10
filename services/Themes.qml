@@ -208,6 +208,11 @@ Singleton {
         Settings.importPalette("scheme", file)
     }
     property bool waitingWallpaper: false
+    // the side switch, flipped while the colours are the wallpaper's: taken again at once
+    Connections {
+        target: Config
+        function onWallpaperThemeOppositeChanged() { if (root.current === "WALLPAPER" && Settings.captured && !root.waitingWallpaper) root.fromWallpaper() }
+    }
     property bool wallpaperKdePending: false
     Connections {
         target: Settings

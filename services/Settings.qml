@@ -192,7 +192,7 @@ Singleton {
         { group: "DOCK", target: "config", key: "dockPinsPerWorkspace", type: "bool", label: "pinned applications per workspace", noPreset: true,
           requires: ["config:dockPerDesktop"] },
         { group: "DOCK", target: "config", key: "dockWorkspacePins", type: "map", label: "pinned applications of each workspace", editorOnly: true, noPreset: true },
-        { group: "DOCK", target: "config", key: "dockPins", type: "list", label: "dock pins (desktop ids)", editorOnly: true },      // picked by icon (modules/settings/PinsPicker.qml)
+        { group: "DOCK", target: "config", key: "dockPins", type: "list", label: "dock pins (desktop ids)", editorOnly: true, noPreset: true },      // picked by icon (modules/settings/PinsPicker.qml)
         { group: "DOCK", target: "config", key: "launcherWidth", type: "int", min: 420, max: 1400, step: 10, label: "launcher width" },
         { group: "DOCK", target: "config", key: "launcherHeight", type: "int", min: 300, max: 1200, step: 10, label: "launcher height" },
         { group: "DOCK", target: "config", key: "launcherWideWidth", type: "int", min: 500, max: 1600, step: 10, label: "palette width" },
@@ -232,6 +232,7 @@ Singleton {
         // ------------------------------------------------------------------ wallpaper
         { group: "WALLPAPER", target: "config", key: "wallpaperDir", type: "string", label: "wallpaper folder (~/…)" },
         { group: "WALLPAPER", target: "config", key: "wallpaperTheme", type: "bool", label: "new wallpaper → new palette" },
+        { group: "WALLPAPER", target: "config", key: "wallpaperThemeOpposite", type: "bool", label: "colours from the wallpaper: the other side (light on a dark picture, dark on a light one)", noPreset: true },
         { group: "WALLPAPER", target: "config", key: "presetWallpaper", type: "string", label: "the preset's desktop picture (assets/wallpapers)", editorOnly: true },
         { group: "BEHAVIOUR", target: "config", key: "calendarSources", type: "string", label: "calendars: .ics files or folders, separated by commas", noPreset: true },
         { group: "WALLPAPER", target: "config", key: "wallpaperFromPreset", type: "bool", label: "show the preset's picture (off: your own wallpaper)", noPreset: true },
@@ -1137,8 +1138,8 @@ Singleton {
     // writes its own config lazily, so asking it right after a change returns the old one
     function importPalette(kind, path) {
         paletteStatus = "reading…"
-        const cmd = [Quickshell.shellPath("bin/revish-helper"), "palette",
-                     kind === "wallpaper" ? "--wallpaper" : kind === "scheme" ? "--scheme" : "--kde"]
+        const cmd = (kind === "wallpaper" && Config.wallpaperThemeOpposite ? ["env", "REVISH_PALETTE_SIDE=opposite"] : []).concat([Quickshell.shellPath("bin/revish-helper"), "palette",
+                     kind === "wallpaper" ? "--wallpaper" : kind === "scheme" ? "--scheme" : "--kde"])
         if ((kind === "wallpaper" || kind === "scheme") && path) cmd.push(String(path))
         paletteProc.running = false
         paletteProc.kind = kind

@@ -230,6 +230,7 @@ Singleton {
     // where your events live: .ics files or vdir folders, comma-separated (bin/revish-helper agenda; nothing is fetched)
     property string calendarSources: "~/.local/share/evolution/calendar, ~/.local/share/calendars, ~/.calendars, ~/.local/share/revish/calendar"
     property bool wallpaperTheme: false     // rebuild the palette from every new wallpaper
+    property bool wallpaperThemeOpposite: false   // colours from the wallpaper take the other side: light panels on a dark picture, dark on a light one
 
     // --- lock screen (extras/install-lockscreen.sh) ---
     // the panels (services/Panels.qml; Settings → Apps → Panels): which are switched off, their order in the menus

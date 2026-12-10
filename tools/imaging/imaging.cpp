@@ -850,7 +850,7 @@ int main(int argc, char** argv) {
     QCoreApplication app(argc, argv);                       // image format plugins (JPEG, WebP, …) are found through it
     setlocale(LC_NUMERIC, "C");                             // Qt took the user's locale: numbers are read and written the C way
     std::string cmd = argc > 1 ? argv[1] : "";
-    if (cmd == "palette" && argc > 2) return palette(argv[2], argc > 3 && std::string(argv[3]) == "opposite");
+    if (cmd == "palette" && argc > 2) return palette(argv[2], (argc > 3 && std::string(argv[3]) == "opposite") || env("REVISH_PALETTE_SIDE", "") == "opposite");   // the setting comes by the environment (through revish-helper)
     // crop FILE X Y SIDE OUT.png [SIZE]: the square at (X, Y) with that side, in the picture's own pixels (as it is shown:
     // a camera's turn is applied first), scaled to SIZE x SIZE (512) and written as a PNG; the square is kept inside
     // the picture. `size FILE` prints "WIDTH HEIGHT" as shown. Your account picture, chosen and cropped (ROADMAP 44).

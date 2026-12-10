@@ -1088,6 +1088,7 @@ FloatingPanel {
                         Btn { label: "Random"; onClicked: Wallpaper.random() }
                         Btn { label: "Rescan"; onClicked: Wallpaper.refresh() }
                         Btn { label: "Palette from this one"; onClicked: Themes.fromWallpaper() }
+                        Btn { label: Config.wallpaperThemeOpposite ? "Contrast: other side" : "Contrast: same side"; active: Config.wallpaperThemeOpposite; onClicked: Settings.set(Settings.schema.find(i => i.key === "wallpaperThemeOpposite"), !Config.wallpaperThemeOpposite) }      // which side the colours take against the picture
                     }
                 }
                 Column {
@@ -1100,6 +1101,7 @@ FloatingPanel {
                         Btn { label: "RANDOM"; fontSize: 10; onClicked: Wallpaper.random() }
                         Btn { label: "RESCAN"; fontSize: 10; onClicked: Wallpaper.refresh() }
                         Btn { label: "PALETTE FROM THIS ONE"; fontSize: 10; onClicked: Themes.fromWallpaper() }
+                        Btn { label: Config.wallpaperThemeOpposite ? "CONTRAST: OTHER SIDE" : "CONTRAST: SAME SIDE"; fontSize: 10; active: Config.wallpaperThemeOpposite; onClicked: Settings.set(Settings.schema.find(i => i.key === "wallpaperThemeOpposite"), !Config.wallpaperThemeOpposite) }      // which side the colours take against the picture
                         Txt {
                             anchors.verticalCenter: parent.verticalCenter
                             text: Wallpaper.files.length + " images  ·  " + (Wallpaper.status || Wallpaper.current.split("/").pop())

@@ -177,7 +177,7 @@ var titles = {
     fgFaint: "Faint text", line: "Frame", lineDim: "Separator", critical: "Critical", amber: "Warning",
     accent: "Accent", onAccent: "Text on accent", surface: "Windows and cards", desktop: "Empty desktop",
     themeToKde: "KDE applications", themeToTerminal: "Alacritty", themeToShell: "fish", themeToZed: "Zed",
-    terminalPalette: "Terminal palette", wallpaperTheme: "New wallpaper, new palette",
+    terminalPalette: "Terminal palette", wallpaperTheme: "New wallpaper, new palette", wallpaperThemeOpposite: "Contrast side",
     wallpaperDir: "Wallpaper folder", adminEmbeddedTerminal: "Built-in terminal for admin tasks"
 }
 
@@ -200,6 +200,7 @@ var notes = {
     themeToShell: "Prompt and syntax colours", themeToZed: "Only in this session",
     terminalPalette: "Auto: the one that comes with the preset",
     wallpaperTheme: "Derive the colours from each new wallpaper",
+    wallpaperThemeOpposite: "Colours from the wallpaper take the other side: light panels on a dark picture, dark on a light one",
     idleFadeSeconds: "0 never fades",
     scrim: "#AARRGGBB", shadowColor: "#AARRGGBB",
     workspaceNames: "Separated by commas",
