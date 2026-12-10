@@ -249,12 +249,14 @@ class Playing(unittest.TestCase):
         cls.tmp = tempfile.TemporaryDirectory()
         cls.lib = Path(cls.tmp.name) / "library"
         cls.songs = []
+        # the first two songs' folder has a picture; the third song sits alone in a folder without one
         for i, (title, freq) in enumerate((("One", 220), ("Two", 330), ("Three", 440)), 1):
-            f = cls.lib / f"Band/Record/{i:02d}.flac"
+            f = cls.lib / (f"Band/Record/{i:02d}.flac" if i < 3 else f"Band/Loose/{i:02d}.flac")
             f.parent.mkdir(parents=True, exist_ok=True)
             subprocess.run(["ffmpeg", "-v", "quiet", "-f", "lavfi", "-i", f"sine=frequency={freq}:duration=6", "-metadata", f"title={title}", "-metadata", "artist=Band",
                             "-metadata", "album=Record", "-metadata", "genre=Test", "-metadata", f"track={i}", "-y", str(f)], check=True)
             cls.songs.append(str(f))
+        subprocess.run(["ffmpeg", "-v", "quiet", "-f", "lavfi", "-i", "color=c=0x7755cc:s=300x300", "-frames:v", "1", "-y", str(cls.lib / "Band/Record/cover.png")], check=True)
 
     @classmethod
     def tearDownClass(cls):
@@ -350,6 +352,10 @@ exit 0
         out = dict(line.split(" ", 1) for line in r.stdout.splitlines() if " " in line)
         self.assertIn("Playing", out.get("status1", ""), r.stdout + r.stderr)
         self.assertIn("'xesam:title': <'One'>", out.get("meta1", ""))
+        self.assertIn("'mpris:artUrl': <'file://", out.get("meta1", ""))            # the album's picture, as a file a panel can show
+        art = out["meta1"].split("'mpris:artUrl': <'file://")[1].split("'")[0]
+        self.assertTrue(art.startswith(self.home.name + "/cache/shellac/covers/") and art.endswith(".jpg"), art)
+        self.assertNotIn("mpris:artUrl", out.get("meta3", ""))                      # a song with no picture names none
         self.assertIn("Band", out.get("meta1", ""))
         self.assertIn("Paused", out.get("status2", ""))
         self.assertIn("'xesam:title': <'Two'>", out.get("meta2", ""))                # Next went to the second song

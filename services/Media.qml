@@ -2,6 +2,7 @@
 pragma Singleton
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import Quickshell.Services.Mpris
 import qs.config
 
@@ -67,8 +68,34 @@ Singleton {
     // Cover art arrives with every MPRIS property burst. Feeding an Image straight from that
     // binding crashed quickshell inside QQuickImageBase::loadPixmap, so the URL settles here first.
     property string art: ""
-    readonly property string rawArt: hasPlayer ? (active.trackArtUrl || "") : ""
+    // The picture a player names, or, for one that says which file plays and names no picture, the one found for
+    // that file (scripts/cover-art.sh: inside the file, else cover.jpg and the like beside it).
+    readonly property string localFile: {
+        if (!hasPlayer) return ""
+        const meta = active.metadata || ({})
+        const url = String(meta["xesam:url"] || "")
+        return url.indexOf("file://") === 0 ? decodeURIComponent(url.slice(7)) : url.indexOf("/") === 0 ? url : ""
+    }
+    property string foundArt: ""               // for foundFor only
+    property string foundFor: ""
+    readonly property string rawArt: !hasPlayer ? "" : String(active.trackArtUrl || "") !== "" ? String(active.trackArtUrl)
+        : (foundFor === localFile && foundArt !== "" ? "file://" + foundArt : "")
     onRawArtChanged: artDelay.restart()
+    onLocalFileChanged: lookForArt()
+    function lookForArt() {
+        if (!hasPlayer || localFile === "" || String(active.trackArtUrl || "") !== "" || foundFor === localFile) return
+        if (finder.running) { finder.again = true; return }
+        finder.file = localFile
+        finder.command = ["sh", Quickshell.shellPath("scripts/cover-art.sh"), localFile]
+        finder.running = true
+    }
+    Process {
+        id: finder
+        property string file: ""
+        property bool again: false
+        stdout: StdioCollector { onStreamFinished: { root.foundArt = text.trim(); root.foundFor = finder.file } }
+        onExited: if (again) { again = false; root.lookForArt() }
+    }
     Timer {
         id: artDelay
         interval: 120
