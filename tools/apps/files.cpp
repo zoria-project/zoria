@@ -626,7 +626,7 @@ public:
         { QDialog d(this); buildAsk(d, "New Folder", "Folder name:", "New Folder", false); report("new-folder", d); }
         { QDialog d(this); buildAsk(d, "New File", "File name:", "New File.txt", true); report("new-file", d); }
         { QDialog d(this); buildAsk(d, "Rename 12 Items", "New name (# is the number, {name} the old name):", "{name} #", false); report("rename-many", d); }
-        { QDialog d(this); buildAsk(d, "Compress to Archive", "Archive name (.tar.gz, .tar.xz, .tar.zst or .zip):", "folder.tar.gz", true); report("compress", d); }
+        { QDialog d(this); buildAsk(d, "Compress to Archive", "Archive name (.tar.gz, .tar.xz, .tar.zst or .zip):", "folder.tar.gz", true, "archive"); report("compress", d); }
         { QDialog d(this); buildAsk(d, "Select", "Names like (* for anything, ? for one letter):", "*", false); report("select-by-name", d); }
         { QDialog d(this); buildChoice(d, "confirm", "Empty Trash", "Delete everything in the Trash for good?", "This cannot be undone.", {"Cancel", "Empty the Trash"}, 0);
           report("empty-trash", d); }
@@ -2080,15 +2080,15 @@ private:
     // The window it asks in is wide enough for a long name from the start (the stock one opened too small and had to
     // be pulled wider). nameOnly: the suggestion is a file's name, so only the part before its ending is selected, and
     // typing replaces the name while the ending stays.
-    QString askText(const QString& title, const QString& label, const QString& suggestion, bool* ok, bool nameOnly = false) {
+    QString askText(const QString& title, const QString& label, const QString& suggestion, bool* ok, bool nameOnly = false, const char* kind = "question") {
         if (m_unattended) { *ok = qEnvironmentVariableIsSet("REVISH_FILES_ANSWER"); return qEnvironmentVariable("REVISH_FILES_ANSWER"); }
         QDialog dlg(this);
-        QLineEdit* edit = buildAsk(dlg, title, label, suggestion, nameOnly);
+        QLineEdit* edit = buildAsk(dlg, title, label, suggestion, nameOnly, kind);
         *ok = dlg.exec() == QDialog::Accepted;
         return edit->text();
     }
     // the question's window, made ready to show: the text, the field, OK and Cancel, its size held
-    QLineEdit* buildAsk(QDialog& dlg, const QString& title, const QString& label, const QString& suggestion, bool nameOnly) const {
+    QLineEdit* buildAsk(QDialog& dlg, const QString& title, const QString& label, const QString& suggestion, bool nameOnly, const char* kind = "question") const {
         dlg.setWindowTitle(title);
         auto* lay = new QVBoxLayout(&dlg);
         lay->setContentsMargins(px(16), px(14), px(16), px(12));
@@ -2108,7 +2108,7 @@ private:
         auto stem = nameStem(suggestion);
         if (nameOnly && stem > 0) edit->setSelection(0, stem); else edit->selectAll();
         edit->setFocus();
-        holdSize(dlg, "question");
+        holdSize(dlg, kind);
         return edit;
     }
     // Every dialog INDEX opens has a kind, and every kind a least size it can never open below (at the usual scale;
@@ -2117,7 +2117,8 @@ private:
     // settles its size before it shows and gives it to the window manager as its least; its text wraps inside it.
     struct DialogKind { const char* name; int width, height; };
     static constexpr DialogKind Dialogs[] = {
-        {"question", 500, 150},      // a text answer: rename, new folder, new file, compress, select by name
+        {"question", 500, 150},      // a text answer: rename, new folder, new file, select by name
+        {"archive", 620, 210},       // the archive's name: asked for with more room
         {"confirm", 480, 180},       // yes or no: delete for good, empty the Trash, close with work under way
         {"conflict", 560, 240},      // a name is taken: skip, keep both, replace
         {"notice", 440, 150},        // something could not be done
@@ -4433,7 +4434,7 @@ private:
         if (paths.isEmpty() || isTrashUri(m_currentPath)) return;
         bool ok = false;
         QString defName = (paths.size() == 1 ? QFileInfo(paths.first()).completeBaseName() : QFileInfo(m_currentPath).fileName()) + ".tar.gz";
-        QString outName = askText("Compress to Archive", "Archive name (.tar.gz, .tar.xz, .tar.zst or .zip):", defName, &ok, true).trimmed();
+        QString outName = askText("Compress to Archive", "Archive name (.tar.gz, .tar.xz, .tar.zst or .zip):", defName, &ok, true, "archive").trimmed();
         if (!ok || outName.isEmpty() || outName.contains('/')) return;
         enqueue(fq::Kind::Compress, paths, QDir(m_currentPath).filePath(outName));
     }

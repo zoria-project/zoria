@@ -1531,7 +1531,7 @@ class Dialogs(Base):
     """Every dialog INDEX opens has a kind with a least size it can never open below. They are all built the way they
     are shown, shown offscreen and measured."""
 
-    LEAST = {"question": (500, 150), "confirm": (480, 180), "conflict": (560, 240), "notice": (440, 150), "properties": (480, 340),
+    LEAST = {"question": (500, 150), "archive": (620, 210), "confirm": (480, 180), "conflict": (560, 240), "notice": (440, 150), "properties": (480, 340),
              "icons": (500, 420), "picture": (720, 480), "details": (600, 340), "menu": (520, 600)}
     ALL = {"rename", "new-folder", "new-file", "rename-many", "compress", "select-by-name", "empty-trash", "delete", "close-while-working",
            "name-taken", "notice", "properties", "folder-icon", "picture-for-icon", "job-details", "menu-settings"}
