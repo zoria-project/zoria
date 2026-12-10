@@ -779,11 +779,7 @@ private:
     }
     int px(int base) const { return std::max(1, int(std::llround(base * scaleFactor()))); }
 
-    QIcon resolveIcon(const QString& themeIcon, const QString& pixelName, const QFileInfo* fi = nullptr) const {
-        if (m_theme.iconStyle == "pixel" && !pixelName.isEmpty()) {
-            QString p32 = m_root + "/assets/pixel-icons/32/" + pixelName + ".png";
-            if (QFileInfo::exists(p32)) return QIcon(p32);
-        }
+    QIcon resolveIcon(const QString& themeIcon, const QString& /*kind*/, const QFileInfo* fi = nullptr) const {
         if (!themeIcon.isEmpty()) {
             QIcon ic = QIcon::fromTheme(themeIcon);
             if (!ic.isNull()) return ic;

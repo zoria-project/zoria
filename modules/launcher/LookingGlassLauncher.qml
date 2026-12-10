@@ -192,8 +192,8 @@ Item {
                 { kind: "act", glyph: "󰸉", label: "Next Random Wallpaper", badge: "shuffle", desc: "Pick a random wallpaper from your wallpaper folder.", run: () => { Ui.launcher = false; Wallpaper.random() } },
                 { kind: "act", glyph: "󰔎", label: "Palette from Wallpaper", badge: "extract", desc: "Generate live shell & terminal colours from the current wallpaper.", run: () => { Ui.launcher = false; Themes.fromWallpaper() } },
                 { kind: "act", glyph: "󰓡", label: "Cycle Colour Pack", badge: Themes.current || "preset", desc: "Step to the next built-in colour pack.", keepOpen: true, run: () => Themes.next(1) },
-                { kind: "sub", target: "style:launcher", glyph: "🚀", label: "Launcher Layout", badge: Config.launcherStyle, desc: "Try Looking Glass, Command Center, Atelier, Palette or Groups." },
-                { kind: "sub", target: "style:icons", glyph: "󰀻", label: "Icon Rendering", badge: Config.iconStyle, desc: "Switch between Theme, Mono, Native tiles, Pixel or Grayscale icons." },
+                { kind: "sub", target: "style:launcher", glyph: "🚀", label: "Launcher Layout", badge: Config.launcherStyle, desc: "Try Looking Glass, Command Center, Atelier, Palette or the start menu." },
+                { kind: "sub", target: "style:icons", glyph: "󰀻", label: "Icon Rendering", badge: Config.iconStyle, desc: "Switch between Theme, Mono, Native tiles or Grayscale icons." },
                 { kind: "act", glyph: "󰒓", label: "Open Appearance Settings", badge: "LOOK", desc: "Fine-tune UI scale, frame scale, fonts, borders and motion.", run: () => { Ui.launcher = false; Settings.openDomain("LOOK"); Panels.setOpen("cfg", true) } }
             ]
         }
@@ -232,7 +232,7 @@ Item {
             }))
         }
         if (node === "style:icons") {
-            return ["theme", "mono", "native", "pixel", "gray"].map(ic => ({
+            return ["theme", "mono", "native", "gray"].map(ic => ({
                 kind: "act",
                 glyph: Config.iconStyle === ic ? "󰄬" : "󰀻",
                 label: ic,

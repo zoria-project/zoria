@@ -264,8 +264,8 @@ class Stage2ScalingAndFrames(unittest.TestCase):
         self.assertIn("p >= len + 0.4", media)
 
 
-class Stage3AttacheAndGroupWindows(unittest.TestCase):
-    """Richer retro workstation style for ATTACHE and full MDI + 32x32 pixel icons for the group windows (once PROGMAN's; still a launcher style)."""
+class Stage3Attache(unittest.TestCase):
+    """Richer retro workstation style for ATTACHE (the group windows went with PROGMAN's style code, 2026-12-10)."""
 
     def test_attache_has_status_leds_deep_bevels_and_sculpted_keycaps(self):
         import json

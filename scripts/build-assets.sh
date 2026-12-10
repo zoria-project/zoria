@@ -1,6 +1,6 @@
 #!/bin/sh
 # build-assets.sh — build bin/revish-assets (tools/assets, C++ with QtGui's PNG writer): the tool that draws ReviSH's own
-# wallpapers, cursors and pixel icons (assets/). Only needed to change or redraw them; the pictures are in the tree.
+# wallpapers and cursors (assets/). Only needed to change or redraw them; the pictures are in the tree.
 #
 #   build-assets.sh [--if-stale] [OUT_DIR]     --if-stale: only when a source file is newer than the program
 set -eu

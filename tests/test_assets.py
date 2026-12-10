@@ -1,5 +1,5 @@
 """ReviSH's own pictures (assets/): bin/revish-assets (tools/assets, scripts/build-assets.sh) draws every wallpaper,
-cursor theme and pixel icon exactly as they are in the tree. `--check` draws in memory and compares, writing nothing."""
+cursor theme and the NOX cat exactly as they are in the tree. `--check` draws in memory and compares, writing nothing."""
 import shutil
 import subprocess
 import tempfile
@@ -39,17 +39,17 @@ class Assets(unittest.TestCase):
         for name in PLAIN:
             self.check("cursor", name)
 
-    def test_the_pixel_icons(self):
-        self.check("pixel-icons")
+    def test_the_nox_cat(self):
+        self.check("nox-cat")
 
     def test_check_notices_a_changed_picture(self):
         with tempfile.TemporaryDirectory() as tmp:
-            for f in (ROOT / "assets/pixel-icons").glob("*.png"):
+            for f in (ROOT / "assets/nox").glob("*.png"):
                 shutil.copy(f, tmp)
-            shutil.copy(ROOT / "assets/pixel-icons/folder.png", Path(tmp) / "trash.png")
-            r = subprocess.run([str(TOOL), "--check", "pixel-icons", tmp], capture_output=True, text=True)
+            shutil.copy(ROOT / "assets/nox/cat-idle.png", Path(tmp) / "cat-blink.png")
+            r = subprocess.run([str(TOOL), "--check", "nox-cat", tmp], capture_output=True, text=True)
             self.assertEqual(r.returncode, 1)
-            self.assertIn("DIFF " + str(Path(tmp) / "trash.png"), r.stdout)
+            self.assertIn("DIFF " + str(Path(tmp) / "cat-blink.png"), r.stdout)
             self.assertEqual(r.stdout.count("DIFF "), 1)
 
 

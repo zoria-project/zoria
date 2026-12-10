@@ -683,11 +683,11 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     the applications, the workspaces as named keys, the menus, the tray, LOCK and EXIT). Seen in a private Wayfire
     session. To do: two sub-presets, a pixel scene for the login screen (the fork's scenes), a cursor, a Ly look,
     the window frame checked with revish-deco, screenshot references once the user has looked.
-    The style options the PROGMAN family left behind are not HALCYON's (the user: "throw PROGMAN's parts out of
-    HALCYON"): the text-mode cell grid with its operator and function-key rows, the program-groups and drawer
-    launchers, the icon row and tile docks, the menu bar, desktop icons, pixel icons and phosphor are used by no
-    look now. Taking their code out is the next step of D48 (a large cut across the bar, the launcher, the dock
-    and the helper; not done yet).
+    The style code the PROGMAN family left behind was taken out on 2026-12-10 (D48): the text-mode cell grid with
+    its operator and function-key rows and the dot-leader CONTROL, the program-groups, drawer and cell-menu
+    launchers, the icon row, tile and function-key docks, the bar's text menus, the requester notification, pixel
+    icons and phosphor. An old settings file or custom preset that names one of their values falls back to the
+    default (`Settings.retiredValues`). Desktop icons stay: NOX's right click uses them.
 
 ## Very late (the user's list, 2026-12-05)
 

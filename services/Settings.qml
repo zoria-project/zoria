@@ -146,11 +146,11 @@ Singleton {
         { group: "LOOK", target: "theme", key: "pad", type: "int", min: 2, max: 28, label: "padding" },
         { group: "LOOK", target: "theme", key: "anim", type: "int", min: 0, max: 400, step: 10, label: "animation (ms)" },
         { group: "LOOK", target: "config", key: "iconStyle", type: "enum", label: "app icons",
-          options: ["theme", "mono", "native", "pixel", "gray"] },
+          options: ["theme", "mono", "native", "gray"] },
         { group: "LOOK", target: "config", key: "meterStyle", type: "enum", label: "meters and sliders",
           options: ["ascii", "blocks", "nerd", "smooth", "hairline"] },
         { group: "LOOK", target: "config", key: "surfaceStyle", type: "enum", label: "surface construction",
-          options: ["hud", "glass", "flat", "bevel", "slab", "cell"] },
+          options: ["hud", "glass", "flat", "bevel", "slab"] },
         { group: "LOOK", target: "config", key: "motionStyle", type: "enum", label: "motion family",
           options: ["none", "snappy", "fluid", "mechanical", "ritual"] },
         { group: "LOOK", target: "config", key: "scannerStyle", type: "enum", label: "window scanner, window menu and SONAR's map",
@@ -170,9 +170,8 @@ Singleton {
           options: ["text", "nerd", "icons"] },
         { group: "BAR", target: "config", key: "barIslands", type: "bool", label: "bar groups on rounded islands", introducedBy: "STANDARD" },
         { group: "BAR", target: "config", key: "barStyle", type: "enum", label: "bar construction",
-          options: ["hud", "taskbar", "plasma", "frontpanel", "deskpanel", "workbench", "oia", "menubar"] },
+          options: ["hud", "taskbar", "plasma", "frontpanel", "deskpanel", "workbench"] },
         { group: "BAR", target: "config", key: "barAppName", type: "bool", label: "focused app name in the bar", introducedBy: "PORCELAIN" },
-        { group: "BAR", target: "config", key: "barMenus", type: "bool", label: "text menus: File Options Window Help", introducedBy: "retro parts" },
         { group: "BAR", target: "config", key: "barModules", type: "modules", label: "modules on the bar" },
 
         // ------------------------------------------------------------------ dock & launcher
@@ -188,7 +187,7 @@ Singleton {
         { group: "DOCK", target: "config", key: "dockMagnify", type: "bool", label: "dock magnification (a bell around the pointer)", introducedBy: "PORCELAIN" },
         { group: "DOCK", target: "config", key: "dockTiles", type: "bool", label: "utility tiles in the vertical dock", introducedBy: "SLAB WORKSPACE" },
         { group: "DOCK", target: "config", key: "dockStyle", type: "enum", label: "dock construction",
-          options: ["floating", "shelf", "tiles", "taskstrip", "nextstep", "fkeys", "iconrow", "none"] },
+          options: ["floating", "shelf", "taskstrip", "nextstep", "none"] },
         { group: "DOCK", target: "config", key: "dockPerDesktop", type: "bool", label: "this desktop only" },
         { group: "DOCK", target: "config", key: "dockPinsPerWorkspace", type: "bool", label: "pinned applications per workspace", noPreset: true,
           requires: ["config:dockPerDesktop"] },
@@ -200,10 +199,8 @@ Singleton {
         { group: "DOCK", target: "config", key: "launcherWideHeight", type: "int", min: 300, max: 1200, step: 10, label: "palette height" },
         { group: "DOCK", target: "config", key: "launcherResults", type: "int", min: 10, max: 500, step: 10, label: "RUN results kept" },
         { group: "DOCK", target: "config", key: "launcherStyle", type: "enum", label: "launcher style",
-          options: ["palette", "compact", "plasma", "plasma-fullscreen", "win7", "program-manager", "workbench", "nextstep", "menu-numbered", "run", "looking-glass", "command-center", "atelier"] },
-        { group: "DOCK", target: "config", key: "workbenchDrawers", type: "bool", label: "drawers that open into windows", introducedBy: "retro parts" },
+          options: ["palette", "compact", "plasma", "plasma-fullscreen", "win7", "nextstep", "looking-glass", "command-center", "atelier"] },
         { group: "DOCK", target: "config", key: "columnBrowser", type: "bool", label: "column-browser launcher", introducedBy: "SLAB WORKSPACE" },
-        { group: "DOCK", target: "config", key: "programGroups", type: "bool", label: "group windows inside the program launcher", introducedBy: "retro parts" },
         { group: "DOCK", target: "config", key: "launcherAppsTab", type: "bool", label: "Apps tab in the palette launcher", introducedBy: "PORCELAIN" },
         { group: "DOCK", target: "config", key: "launcherGridColumns", type: "int", min: 0, max: 16, label: "app grid columns (0 = fit)", introducedBy: "BLACKOUT" },
         { group: "DOCK", target: "config", key: "launcherIconSize", type: "int", min: 0, max: 128, step: 4, label: "app grid icon size (0 = auto)", introducedBy: "BLACKOUT" },
@@ -300,17 +297,13 @@ Singleton {
         { group: "COLORS", target: "theme", key: "lineDim", type: "color", label: "separator" },
         { group: "COLORS", target: "theme", key: "critical", type: "color", label: "critical" },
         { group: "COLORS", target: "theme", key: "amber", type: "color", label: "amber accent" },
-        { group: "COLORS", target: "theme", key: "high", type: "color", label: "high intensity / title ink", introducedBy: "text mode" },
-        { group: "COLORS", target: "theme", key: "hotkey", type: "color", label: "hotkey letter", introducedBy: "text mode" },
-        { group: "COLORS", target: "theme", key: "shade", type: "color", label: "shadow cell", introducedBy: "text mode" },
         { group: "COLORS", target: "theme", key: "surface", type: "color", label: "window / card / overlay body", introducedBy: "PORCELAIN" },
         { group: "COLORS", target: "theme", key: "desktop", type: "color", label: "empty desktop (transparent: same as the background)", introducedBy: "RIO" },
         { group: "LOOK", target: "theme", key: "shadowBlur", type: "int", min: 0, max: 60, label: "soft shadow blur (px, 0 = hard offset)", introducedBy: "PORCELAIN" },
         { group: "LOOK", target: "theme", key: "shadowDy", type: "int", min: 0, max: 30, label: "soft shadow offset (px)", introducedBy: "PORCELAIN" },
         { group: "COLORS", target: "theme", key: "bevelLight", type: "color", label: "bevel light edge (empty = derived)", introducedBy: "SLAB WORKSPACE" },
         { group: "COLORS", target: "theme", key: "bevelDark", type: "color", label: "bevel dark edge (empty = derived)", introducedBy: "SLAB WORKSPACE" },
-        { group: "COLORS", target: "theme", key: "panel", type: "color", label: "menu / status row", introducedBy: "text mode" },
-        { group: "COLORS", target: "theme", key: "panelInk", type: "color", label: "menu / status row text", introducedBy: "text mode" },
+        { group: "COLORS", target: "theme", key: "panel", type: "color", label: "bar and dock" },
         { group: "COLORS", target: "theme", key: "accent", type: "color", label: "accent (selection)" },
         { group: "COLORS", target: "theme", key: "onAccent", type: "color", label: "text on accent" },
 
@@ -395,29 +388,7 @@ Singleton {
         { group: "PARTS", target: "config", key: "toolkitFrom", type: "string", label: "toolkit and icons come from preset", editorOnly: true, introducedBy: "PARTS" },
         { group: "PARTS", target: "config", key: "presetName", type: "string", label: "the preset last applied", editorOnly: true, noPreset: true, introducedBy: "PARTS" },
         { group: "PARTS", target: "config", key: "welcomeDone", type: "bool", label: "the first-run welcome was closed", editorOnly: true, noPreset: true, introducedBy: "PARTS" },
-        { group: "LOOK", target: "config", key: "cellGrid", type: "bool", label: "snap sizes to whole character cells", introducedBy: "text mode" },
-        { group: "LOOK", target: "config", key: "cellScale", type: "int", min: 0, max: 4, label: "cell scale (0 = by screen height; whole numbers)", introducedBy: "text mode" },
-        { group: "AMBIENCE", target: "config", key: "flicker", type: "bool", label: "phosphor flicker (never under reduced motion)", introducedBy: "text mode" },
-        { group: "BAR", target: "config", key: "oiaShow", type: "bool", label: "operator information row", introducedBy: "text mode" },
-        { group: "BAR", target: "config", key: "pfRowShow", type: "bool", label: "PF-key row", introducedBy: "text mode" },
         { group: "CONTROL", target: "config", key: "prefsPanes", type: "bool", label: "settings window: an icon row chooses the pane", introducedBy: "SLAB WORKSPACE" },
-        { group: "CONTROL", target: "config", key: "dotLeaders", type: "bool", label: "dot leaders: Volume . . . : 40", introducedBy: "text mode" },
-        { group: "DOCK", target: "config", key: "launcherNumbered", type: "bool", label: "number plus Enter runs an entry", introducedBy: "text mode" },
-        { group: "DOCK", target: "config", key: "fkeyBarShow", type: "bool", label: "function-key bar", introducedBy: "text mode" },
-        { group: "LOOK", target: "config", key: "hotkeyHighlight", type: "bool", label: "highlight hotkey letters", introducedBy: "text mode" },
-        { group: "LOOK", target: "config", key: "shadowCells", type: "int", min: 0, max: 4, label: "shadow cells under popups (columns)", introducedBy: "text mode" },
-        { group: "LOOK", target: "config", key: "bordersDouble", type: "bool", label: "double-line frames", introducedBy: "text mode" },
-        // Registered now, built later: dimmed with the reason (PRESETS 0.15 rule 7).
-        { group: "AMBIENCE", target: "config", key: "bloom", type: "real", min: 0, max: 0.5, step: 0.05, label: "phosphor bloom", introducedBy: "text mode",
-          available: false, unavailableReason: "Bloom needs its own text layer, which is not built yet" },
-        { group: "AMBIENCE", target: "config", key: "curvature", type: "bool", label: "screen curvature", introducedBy: "text mode",
-          available: false, unavailableReason: "Curvature is not built yet" },
-        { group: "LOOK", target: "config", key: "colorVariant", type: "enum", label: "text-mode colour set", introducedBy: "text mode", options: ["VGA", "CGA", "EGA"],
-          available: false, unavailableReason: "Only the 16 VGA colours are built" },
-        { group: "AMBIENCE", target: "config", key: "speakerBeep", type: "bool", label: "PC-speaker beep for notifications", introducedBy: "text mode",
-          available: false, unavailableReason: "No sound is shipped" },
-        { group: "AMBIENCE", target: "config", key: "bootMemtest", type: "bool", label: "boot lines: a fake memory test", introducedBy: "text mode",
-          available: false, unavailableReason: "Not built yet" },
         { group: "BEHAVIOUR", target: "config", key: "reducedMotion", type: "bool", label: "reduced motion" },
         { group: "AMBIENCE", target: "config", key: "aeroGloss", type: "real", min: 0, max: 0.75, step: 0.01, label: "glass gloss" },
         { group: "AMBIENCE", target: "config", key: "glassTint", type: "color", label: "glass tint (#RRGGBB)", introducedBy: "SKY GLASS" },
@@ -439,7 +410,7 @@ Singleton {
         { group: "BEHAVIOUR", target: "config", key: "notificationColorImages", type: "bool", label: "colour notification images" },
         { group: "BEHAVIOUR", target: "config", key: "notificationScrollable", type: "bool", label: "scroll long notifications" },
         { group: "BEHAVIOUR", target: "config", key: "notificationStyle", type: "enum", label: "notification construction",
-          options: ["hud", "toast", "balloon", "dialog", "motif", "workbench"] },
+          options: ["hud", "toast", "balloon", "dialog", "motif"] },
         { group: "CONTROL", target: "config", key: "mediaBrowsers", type: "bool", label: "browsers as media players", noPreset: true },
         { group: "CONTROL", target: "config", key: "controlStyle", type: "enum", label: "control panel layout",
           options: ["hud", "compact", "classic", "dashboard", "cards", "looking-glass"] },
@@ -796,18 +767,18 @@ Singleton {
     ]
     readonly property var slotKeys: ({
         palette: ["theme.bg", "theme.desktop", "theme.bgAlt", "theme.bgRaised", "theme.scrim", "theme.fg", "theme.fgDim", "theme.fgFaint", "theme.line", "theme.lineDim",
-                  "theme.accent", "theme.onAccent", "theme.critical", "theme.amber", "theme.liveColor", "theme.high", "theme.hotkey", "theme.shade", "theme.panel",
-                  "theme.panelInk", "theme.surface", "theme.bevelLight", "theme.bevelDark", "theme.opacityBar", "theme.opacityDock", "theme.opacityPanel",
+                  "theme.accent", "theme.onAccent", "theme.critical", "theme.amber", "theme.liveColor", "theme.panel",
+                  "theme.surface", "theme.bevelLight", "theme.bevelDark", "theme.opacityBar", "theme.opacityDock", "theme.opacityPanel",
                   "theme.opacityOverlay", "theme.bracketInk", "config.glowColor", "config.auroraA", "config.auroraB", "config.liveGreen"],
         type: ["theme.font", "theme.fontDisplay", "theme.terminalFont", "theme.fontSmall", "theme.fontNormal", "theme.fontLarge", "theme.fontClock"],
         motion: ["theme.anim", "config.motionStyle", "config.reducedMotion", "config.dockBounce", "config.dockMagnify"],
         ambience: ["config.crtEffects", "config.scanlineOpacity", "config.grainOpacity", "config.typewriter", "config.typewriterSpeed", "config.idleFadeSeconds",
-                   "config.flicker", "config.bloom", "config.glow",
+                   "config.glow",
                    "config.glitch", "config.auroraOn", "config.auroraSpeed", "config.visualizer", "config.visualizerStyle", "config.visualizerDesktop",
                    "config.frost"],
         frame: ["theme.radius", "theme.shadow", "theme.shadowColor", "theme.shadowBlur", "theme.shadowDy", "theme.border", "theme.gap", "theme.pad",
                 "theme.brackets", "theme.bracket", "theme.bracketThickness", "config.borderGradient",
-                "config.flatBorders", "config.tonal", "config.bevelDepth", "config.shadowCells", "config.bordersDouble", "config.frameFrom"],
+                "config.flatBorders", "config.tonal", "config.bevelDepth", "config.frameFrom"],
         toolkit: ["config.iconStyle", "config.terminalPalette", "config.fastfetchProfile", "config.toolkitFrom"],
         language: ["config.workspaceNames"]
     })
@@ -1118,6 +1089,22 @@ Singleton {
         save()
     }
 
+    // Values that went with the looks that used them (PRESETS D48; the style code on 2026-12-10). A settings file, a custom
+    // preset or a kept state that still holds one loses that key, so the key falls back to its default.
+    readonly property var retiredValues: ({
+        "config.iconStyle": ["pixel"],
+        "config.surfaceStyle": ["cell"],
+        "config.barStyle": ["oia", "menubar"],
+        "config.dockStyle": ["tiles", "fkeys", "iconrow"],
+        "config.launcherStyle": ["program-manager", "workbench", "menu-numbered", "run"],
+        "config.notificationStyle": ["workbench"],
+        "config.terminalPalette": ["phosphor-green", "phosphor-amber", "phosphor-white"]
+    })
+    function withoutRetired(v) {
+        const out = {}
+        for (const k in v) if (!(retiredValues[k] && retiredValues[k].indexOf(v[k]) >= 0)) out[k] = v[k]
+        return out
+    }
     function captureDefaults() {
         const d = {}
         for (const item of schema) {
@@ -1333,7 +1320,7 @@ Singleton {
             // Retired CDE selections fall back to the supported default family.
             if (clean["config.iconStyle"] === "cde") clean["config.iconStyle"] = "theme"
             if (clean["config.fastfetchProfile"] === "cde") clean["config.fastfetchProfile"] = "maximalist"
-            root.values = clean
+            root.values = root.withoutRetired(clean)
             root.apply()
             root.inferPreset()
             root.refreshMonochrome()
@@ -1353,8 +1340,9 @@ Singleton {
         onLoaded: {
             try {
                 const o = JSON.parse(presetFile.text()) || ({})
-                root.customPresets = Array.isArray(o.custom) ? o.custom.filter(p => p && p.name && p.values) : []
-                root.presetHistory = Array.isArray(o.history) ? o.history.slice(0, 10) : []
+                root.customPresets = Array.isArray(o.custom)
+                    ? o.custom.filter(p => p && p.name && p.values).map(p => Object.assign({}, p, { values: root.withoutRetired(p.values) })) : []
+                root.presetHistory = Array.isArray(o.history) ? o.history.slice(0, 10).map(root.withoutRetired) : []
                 if (o.pushAfterReload === true) {                 // a preset switch reloaded us: send the new look out now
                     loadedOnce = true
                     root.pushAfterReload = false

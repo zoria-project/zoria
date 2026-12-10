@@ -6,7 +6,6 @@
 //   revish-assets wallpapers [OUT_DIR] [NAME ...]    default assets/wallpapers; NAME e.g. sky-glass.png
 //   revish-assets cursor [OUT_DIR]                   SKY GLASS's cursors, default assets/cursors/revish-sky-glass
 //   revish-assets cursor NAME [OUT_DIR]              a plain theme (porcelain, slab-workspace, ...), default assets/cursors/revish-NAME
-//   revish-assets pixel-icons [OUT_DIR]              default assets/pixel-icons
 //   revish-assets app-icons [OUT_DIR]               NOX's pixel logo, default assets/app-icons
 //   revish-assets nox-cat [OUT_DIR]                 NOX's mascot, four 32 x 32 frames, default assets/nox
 //   revish-assets sounds [OUT_DIR]                   the interface sounds (sounds.hpp), default assets/sounds
@@ -20,7 +19,6 @@
 // starts the stream where the run that drew the picture in the tree had it (NOISE_BEFORE), so every picture comes out
 // the same whichever are drawn.
 #include "pil.hpp"
-#include "pixel_icons.hpp"
 #include "pyrandom.hpp"
 #include "scenes.hpp"
 #include "sounds.hpp"
@@ -723,47 +721,6 @@ static void plainTheme(const fs::path& out, const std::string& name) {
     finishTheme(out, "revish-" + name, "ReviSH " + name + " cursors: a plain arrow");
 }
 
-// ============================================================================================ pixel icons
-// 16 × 16 in the 16 VGA colours, hand-placed pixels (WINDOWS 3.1 / AMIGA presets, iconStyle `pixel`)
-static const std::map<char, std::optional<C3>> PAL = {
-    {'.', std::nullopt}, {'K', C3{0, 0, 0}}, {'W', C3{255, 255, 255}}, {'g', C3{192, 192, 192}}, {'G', C3{128, 128, 128}}, {'Y', C3{255, 255, 0}},
-    {'y', C3{128, 128, 0}}, {'R', C3{255, 0, 0}}, {'r', C3{128, 0, 0}}, {'B', C3{0, 0, 128}}, {'b', C3{0, 0, 255}}, {'C', C3{0, 128, 128}},
-    {'c', C3{0, 255, 255}}, {'N', C3{0, 128, 0}}, {'n', C3{0, 255, 0}}, {'M', C3{255, 0, 255}}};
-
-static int drawPixelIconSet(const fs::path& out, const pixel_icons::IconList& list, int dim) {
-    makeDirs(out);
-    for (auto& [name, rows] : list) {
-        if ((int)rows.size() != dim) {
-            fprintf(stderr, "revish-assets: %s (%d) has %zu rows\n", name.c_str(), dim, rows.size());
-            return 1;
-        }
-        Image img = make(RGBA, dim, dim);
-        for (int y = 0; y < dim; y++) {
-            if ((int)rows[y].size() != dim) {
-                fprintf(stderr, "revish-assets: %s (%d) row %d has %zu cols\n", name.c_str(), dim, y, rows[y].size());
-                return 1;
-            }
-            for (int x = 0; x < dim; x++) {
-                auto it = PAL.find(rows[y][x]);
-                if (it == PAL.end()) {
-                    fprintf(stderr, "revish-assets: %s (%d) row %d col %d invalid char '%c'\n", name.c_str(), dim, y, x, rows[y][x]);
-                    return 1;
-                }
-                if (it->second) point(img, x, y, rgba(*it->second));
-            }
-        }
-        save(img, out / (name + ".png"));
-    }
-    return 0;
-}
-
-static int pixelIcons(const fs::path& out) {
-    if (int r = drawPixelIconSet(out, pixel_icons::ICONS_16, 16)) return r;
-    if (!checkOnly || fs::exists(out / "32"))
-        return drawPixelIconSet(out / "32", pixel_icons::ICONS_32, 32);
-    return 0;
-}
-
 // ===================================================================================================== app icons
 // NOX's logo (PRESETS D40): the user's own drawing (a black cat peering over a wizard's hat, its tail curled, one paw on the
 // brim, a star hanging from the hat's tip) as 48 × 48 pixel art, at the user's request. Written as the shell's pixel icons
@@ -1039,7 +996,7 @@ int main(int argc, char** argv) {
     }
     fs::path root = fs::weakly_canonical(fs::path(argv[0])).parent_path().parent_path();   // bin/revish-assets in a checkout
     if (args.empty()) {
-        fprintf(stderr, "usage: revish-assets wallpapers [OUT_DIR] [NAME ...] | cursor [NAME] [OUT_DIR] | pixel-icons [OUT_DIR] | app-icons [OUT_DIR] | nox-cat [OUT_DIR] | sounds [OUT_DIR] | sound-demo FILE  [--force|--check]\n");
+        fprintf(stderr, "usage: revish-assets wallpapers [OUT_DIR] [NAME ...] | cursor [NAME] [OUT_DIR] | app-icons [OUT_DIR] | nox-cat [OUT_DIR] | sounds [OUT_DIR] | sound-demo FILE  [--force|--check]\n");
         return 2;
     }
     std::string cmd = args[0];
@@ -1063,7 +1020,6 @@ static int run(const std::string& cmd, std::vector<std::string> args, const fs::
         skyGlass(args.empty() ? root / "assets/cursors/revish-sky-glass" : fs::path(args[0]));
         return 0;
     }
-    if (cmd == "pixel-icons") return pixelIcons(args.empty() ? root / "assets/pixel-icons" : fs::path(args[0]));
     if (cmd == "app-icons") return appIcons(args.empty() ? root / "assets/app-icons" : fs::path(args[0]));
     if (cmd == "nox-cat") return noxCat(args.empty() ? root / "assets/nox" : fs::path(args[0]));
     if (cmd == "sounds") return soundFiles(args.empty() ? root / "assets/sounds" : fs::path(args[0]));

@@ -195,18 +195,28 @@ class DesktopLayer(unittest.TestCase):
 
 
 class TextModeTests(unittest.TestCase):
-    """PRESETS 4 and 5: the text-mode looks were taken out (2026-12-09); their knobs and enum values stay as options, and no
+    """PRESETS 4 and 5: the text-mode looks were taken out (2026-12-09) and their style code with them (2026-12-10); no
     name the shell shows is a third party's."""
 
-    def test_enum_values_and_knobs_are_registered(self):
-        for value in ('"cell"', '"oia"', '"menubar"', '"fkeys"', '"menu-numbered"', '"run"'):
-            self.assertIn(value, SRC)
-        for key in ("cellScale", "oiaShow", "pfRowShow", "dotLeaders", "launcherNumbered", "fkeyBarShow",
+    def test_removed_values_are_retired_and_their_knobs_are_gone(self):
+        retired = SRC.split("readonly property var retiredValues: ({")[1].split("})")[0]
+        schema = SRC.split("readonly property var retiredValues")[0]
+        for key, values in (("iconStyle", ("pixel",)), ("surfaceStyle", ("cell",)), ("barStyle", ("oia", "menubar")),
+                            ("dockStyle", ("tiles", "fkeys", "iconrow")), ("notificationStyle", ("workbench",)),
+                            ("launcherStyle", ("program-manager", "workbench", "menu-numbered", "run"))):
+            line = re.search(rf'"config\.{key}": \[([^\]]*)\]', retired).group(1)
+            options = re.search(rf'key: "{key}"[^\n]*\n?[^\n]*options: \[([^\]]*)\]', schema).group(1)
+            for value in values:
+                self.assertIn(f'"{value}"', line, key)                    # an old settings file falls back to the default
+                self.assertNotIn(f'"{value}"', options, key)              # and nobody can choose it any more
+        self.assertIn("root.values = root.withoutRetired(clean)", SRC)                   # settings.json
+        self.assertIn("values: root.withoutRetired(p.values)", SRC)                      # custom presets
+        config = (ROOT / "config/Config.qml").read_text()
+        for key in ("phosphor", "cellScale", "oiaShow", "pfRowShow", "dotLeaders", "launcherNumbered", "fkeyBarShow",
                     "hotkeyHighlight", "shadowCells", "bordersDouble", "flicker", "bloom", "curvature", "colorVariant",
-                    "speakerBeep", "bootMemtest"):
-            self.assertIn(f'key: "{key}"', SRC, key)
-            self.assertIn(f"property", (ROOT / "config/Config.qml").read_text())
-            self.assertRegex((ROOT / "config/Config.qml").read_text(), rf"property \w+ {key}\b")
+                    "speakerBeep", "bootMemtest", "programGroups", "workbenchDrawers", "barMenus", "cellGrid"):
+            self.assertNotIn(f'key: "{key}"', SRC, key)
+            self.assertNotRegex(config, rf"property \w+ {key}\b")
 
 
     def test_public_names_are_neutral_and_old_names_still_resolve(self):
@@ -393,7 +403,7 @@ class PorcelainAppearance(unittest.TestCase):
 
 
 class RetroSurfaces(unittest.TestCase):
-    """PRESETS 12-14: drawers, the Preferences window, the Task List, bevels and the retro icon styles."""
+    """PRESETS 12-14: the Preferences window, the Task List, bevels and the retro icon styles."""
 
 
     def test_nextstep_control_is_a_preferences_window(self):
@@ -422,41 +432,14 @@ class RetroSurfaces(unittest.TestCase):
         self.assertIn("Config.bevelDepth", bevel)
         self.assertIn("Theme.bevelLight", bevel)
 
-    def test_pixel_icons_are_sixteen_colour_16_by_16(self):
-        from PIL import Image
-        vga = {(0, 0, 0), (255, 255, 255), (192, 192, 192), (128, 128, 128), (255, 255, 0), (128, 128, 0), (255, 0, 0), (128, 0, 0),
-               (0, 0, 128), (0, 0, 255), (0, 128, 128), (0, 255, 255), (0, 128, 0), (0, 255, 0), (255, 0, 255)}
-        files = sorted((ROOT / "assets/pixel-icons").glob("*.png"))
-        self.assertGreaterEqual(len(files), 14)
-        for f in files:
-            with Image.open(f) as im:
-                im = im.convert("RGBA")
-                self.assertEqual(im.size, (16, 16), f.name)
-                for r, g, b, a in (im.get_flattened_data() if hasattr(im, "get_flattened_data") else im.getdata()):
-                    self.assertIn(a, (0, 255), f.name)                          # no soft edges
-                    if a:
-                        self.assertIn((r, g, b), vga, f.name)
 
-    def test_apps_map_to_pixel_icons_by_name(self):
-        import subprocess
-        script = (ROOT / "components/pixelicons.js").read_text().replace(".pragma library\n", "") + (
-            "\nconsole.log(JSON.stringify(['Alacritty Terminal','Firefox','Files','Mail','Spotify','Some Unknown Tool'].map(kind)))")
-        try:
-            r = subprocess.run(["node", "-e", script], capture_output=True, text=True, timeout=20)
-        except OSError:
-            self.skipTest("node is not installed")
-        if r.returncode == 127:
-            self.skipTest("node does not start: " + r.stderr.strip()[:120])
-        self.assertEqual(r.stdout.strip(), '["terminal","globe","folder","mail","note",""]')
 
     def test_retro_icon_styles(self):
         self.assertEqual(bundle("SLAB WORKSPACE")["config.iconStyle"], "gray")
         self.assertEqual(bundle("OXIDE")["config.iconStyle"], "gray")
         self.assertEqual(bundle("GHOST")["config.iconStyle"], "mono")
-        self.assertIn('"pixel", "gray"', SRC)
-        icon = (ROOT / "components/AppIcon.qml").read_text()
-        self.assertIn("root.pixelStyle ? 16", icon)                        # the icon at 16 px, scaled up without smoothing
-        self.assertIn("smooth: !root.pixelStyle", icon)
+        self.assertIn('"native", "gray"', SRC)
+        self.assertIn('readonly property bool grayStyle: Config.iconStyle === "gray"', (ROOT / "components/AppIcon.qml").read_text())
 
     def test_gray_layer_does_not_follow_the_image_status(self):
         # A change of output scale reloads the image while Qt walks the item tree: a layer bound to the status (or to

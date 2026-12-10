@@ -25,7 +25,6 @@ Singleton {
     readonly property int panelIconSize: Math.max(14, Math.round(basePanelIconSize * uiScaleFactor))
     property bool panelTaskLabels: false
     property bool barAppName: false            // the focused app's name in semibold after the launcher button (PORCELAIN)
-    property bool barMenus: false              // text menus at the left of the bar: [-] File Options Window Help (WINDOWS 3.1)
     property string barLabelStyle: "text"      // "text" | "nerd" | "icons" (state in the glyph; a number only where it is news)
     // The tonal language (STANDARD): a tint for hover and press instead of inverted colours, what is on in a soft accent
     // container, pills instead of outlines, icons before words, sentence case instead of SHOUTED LABELS and [ brackets ].
@@ -48,10 +47,10 @@ Singleton {
     // Structural families selected by presets.  These are deliberately
     // independent from colours: a historical preset changes construction,
     // density and motion rather than merely repainting the same QML.
-    property string surfaceStyle: "hud"        // hud | glass | flat | bevel | slab | cell
-    property string barStyle: "hud"            // hud | taskbar | plasma | frontpanel | workbench | oia | menubar
-    property string dockStyle: "floating"      // floating | shelf | tiles | taskstrip | nextstep | fkeys | none
-    property string notificationStyle: "hud"   // hud | toast | dialog | motif | workbench
+    property string surfaceStyle: "hud"        // hud | glass | flat | bevel | slab
+    property string barStyle: "hud"            // hud | taskbar | plasma | frontpanel | deskpanel | workbench
+    property string dockStyle: "floating"      // floating | shelf | taskstrip | nextstep | none
+    property string notificationStyle: "hud"   // hud | toast | balloon | dialog | motif
     property string motionStyle: "snappy"      // none | snappy | fluid | mechanical
     property int workspaceColumns: 0
     property int workspaceGroupSize: 0
@@ -88,10 +87,8 @@ Singleton {
     // Layouts without a separate dock always attach the launcher to a panel corner.
     property string launcherStyle: "palette"
     property string launcherCorner: "left"
-    property int bevelDepth: 2                // thickness of raised and sunken bevel edges, px (NEXTSTEP, WINDOWS 3.1, AMIGA)
-    property bool workbenchDrawers: false     // the workbench launcher as drawers that open into windows
+    property int bevelDepth: 2                // thickness of raised and sunken bevel edges, px
     property bool columnBrowser: false        // the NEXTSTEP launcher as a column browser with a path line and a shelf
-    property bool programGroups: false        // the Program Manager launcher as group windows (WINDOWS 3.1)
     property bool launcherAppsTab: false      // Search / Apps tabs in the palette launcher: an Apps view with a grid of every application
     property int launcherGridColumns: 0       // app grid columns, 0 = fit to width
     property int launcherIconSize: 0          // app grid icon px, 0 = by launcher style
@@ -325,28 +322,10 @@ Singleton {
     property bool statusLeds: false
     property bool checkerTrim: false
     property bool ribs: false
-    // Text mode (PRESETS 4.12, 5.12): the character grid, the phosphor, the 3270 status row and the DOS key bar.
-    // These exist on every preset; IBM 3270 and MS-DOS set their defaults.
     property string presetName: ""                  // the preset last applied (for "My changes")
     property string frameFrom: ""                   // Native frame slot: the preset the compositor frame comes from ("" = the preset itself)
     property string toolkitFrom: ""                 // Toolkit and icons slot: the preset the toolkit scheme comes from
-    property bool cellGrid: false                   // snap sizes to whole character cells without the `cell` surface
-    property int cellScale: 0                       // 0 = by screen height; otherwise 1..4 (whole numbers only)
-    property real bloom: 0                          // glow around text, on its own layer (registered; not built yet)
-    property bool flicker: false                    // a slow, shallow brightness wobble; never under reduced motion
-    property bool curvature: false                  // registered; not built yet
-    property bool oiaShow: true                     // the operator information row (bar style `oia`)
-    property bool pfRowShow: true                   // the PF-key row above the OIA
     property bool prefsPanes: false                 // CONTROL as a Preferences window: icon row on top, a pane below (NEXTSTEP)
-    property bool dotLeaders: false                 // CONTROL as `Volume . . . . : 40`
-    property bool launcherNumbered: false           // a number plus Enter runs a launcher entry
-    property bool fkeyBarShow: true                 // the DOS function-key bar (dock style `fkeys`)
-    property bool hotkeyHighlight: true             // hotkey letters in red / bright
-    property int shadowCells: 0                     // columns of the hard shadow under popups (rows follow: 1)
-    property bool bordersDouble: false              // double-line frames
-    property string colorVariant: "VGA"             // VGA | CGA | EGA (registered; VGA only)
-    property bool speakerBeep: false                // registered; not built yet
-    property bool bootMemtest: false                // registered; not built yet
     property bool liveGreen: false                  // running / live state in gaslamp green instead of the accent
     // AERO simulated glass controls (real layer-shell background blur is not
     // available on the current KWin path).

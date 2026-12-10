@@ -219,18 +219,18 @@ var notes = {
 // product (PRESETS 0.10), so those read as what they look like, or as the preset that brought them ("key.value"
 // wins over "value": the same id means different things in different settings).
 var optionNames = {
-    hud: "HUD", oia: "Status row", ascii: "ASCII", fkeys: "Function keys", "panel+dock": "Panel and dock",
-    "menu-numbered": "Numbered menu", iconrow: "Icon row", taskstrip: "Task strip", frontpanel: "Front panel", menubar: "Menu bar",
+    hud: "HUD", ascii: "ASCII", "panel+dock": "Panel and dock",
+    taskstrip: "Task strip", frontpanel: "Front panel",
     "auto-copy-safe": "Auto (copy, safe)", "auto-safe": "Auto (safe)", "vaapi-copy": "VA-API (copy)",
     "nvdec-copy,vaapi-copy,no": "NVDEC, then VA-API, then none", no: "None", "double-rule": "Double rule",
     "barStyle.plasma": "Floating panel", "barStyle.deskpanel": "Front panel of tiles", "barStyle.workbench": "Screen title bar",
     "dockStyle.nextstep": "Tile column",
     "launcherStyle.plasma": "Start menu", "launcherStyle.plasma-fullscreen": "Full-screen grid", "launcherStyle.win7": "Glass start menu",
-    "launcherStyle.program-manager": "Program groups", "launcherStyle.workbench": "Drawer windows", "launcherStyle.nextstep": "Column browser",
+    "launcherStyle.nextstep": "Column browser",
     "terminalPalette.aero": "Sky glass", "terminalPalette.tahoe": "Porcelain dark", "terminalPalette.tahoe-light": "Porcelain light",
     "terminalPalette.nextstep": "Slab workspace", "terminalPalette.bsd": "Black/red",
     "rootMenu.plan9": "Window menu (RIO)",
-    "notificationStyle.motif": "Message bar", "notificationStyle.workbench": "Requester",
+    "notificationStyle.motif": "Message bar",
     "metaKey.plasma": "Plasma's launcher"
 }
 function option(o, key) {

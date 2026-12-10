@@ -14,7 +14,6 @@ import Quickshell
 import Qt5Compat.GraphicalEffects
 import qs.config
 import qs.services
-import "pixelicons.js" as Pixels
 
 Item {
     id: root
@@ -23,13 +22,7 @@ Item {
     property string iconHint: fallbackText
     // Album covers and notification attachments are content, not theme icons.
     property bool artwork: false
-    // pixel (WINDOWS 3.1, AMIGA): the theme's icon at 16 px, scaled up without smoothing: chunky pixel art from any icon theme.
-    // gray (NEXTSTEP): the same icon with the colour taken out.
-    readonly property bool pixelStyle: Config.iconStyle === "pixel"
-    // the bundled original pixel icon for this app, when its name or icon says what it is (assets/pixel-icons & 32/)
-    readonly property string pixelKind: pixelStyle && !artwork ? Pixels.kind(fallbackText + " " + iconHint + " " + String(source).split("/").pop()) : ""
-    readonly property string resolvedPixelKind: pixelStyle && !artwork ? (pixelKind !== "" ? pixelKind : (img.status !== Image.Ready ? "app" : "")) : ""
-    readonly property bool pixelHiRes: Math.max(width, height) >= 24
+    // gray (NEXTSTEP): the icon with the colour taken out.
     readonly property bool grayStyle: Config.iconStyle === "gray"
     property bool mono: Config.iconStyle === "mono"
     // Surface owners supply their local ink (Aero chrome differs from content).
@@ -41,7 +34,7 @@ Item {
     property bool refreshHidden: false
     readonly property string effectiveSource: forceTile || refreshHidden ? "" : (monoMask || source)
     readonly property bool forceTile: Config.iconStyle === "native" && fallbackText !== ""
-    readonly property bool tile: fallbackText !== "" && (forceTile || ((effectiveSource === "" || img.status !== Image.Ready) && resolvedPixelKind === ""))
+    readonly property bool tile: fallbackText !== "" && (forceTile || effectiveSource === "" || img.status !== Image.Ready)
 
     function computeInitials(raw) {
         const cleaned = String(raw || "").replace(/^(org|com|net|io)\.[a-z0-9_-]+\./i, "").trim()
@@ -61,11 +54,10 @@ Item {
         source: root.effectiveSource
         asynchronous: true        // loading inside the binding write crashed Qt (see art debounce in Media.qml)
         cache: !root.refreshHidden
-        sourceSize.width: root.pixelStyle ? 16 * (root.pixelHiRes ? 2 : 1) : width * 2
-        sourceSize.height: root.pixelStyle ? 16 * (root.pixelHiRes ? 2 : 1) : height * 2
+        sourceSize.width: width * 2
+        sourceSize.height: height * 2
         fillMode: Image.PreserveAspectFit
-        smooth: !root.pixelStyle
-        visible: !root.tile && !root.refreshHidden && !root.tint && root.resolvedPixelKind === ""
+        visible: !root.tile && !root.refreshHidden && !root.tint
         // Keep the effect alive and animate its value. Recreating the layer while an image is
         // cached can leave Qt displaying the previous texture until the source changes.
         // Never tie it to the image's status (or to `tile`, which follows it): a change of output scale makes Qt
@@ -88,17 +80,6 @@ Item {
             interval: 0
             onTriggered: root.refreshHidden = false
         }
-    }
-
-    Image {                                       // the pixel icon: 32 x 32 at >= 24 px, 16 x 16 below, never smoothed
-        anchors.fill: img
-        visible: root.resolvedPixelKind !== "" && !root.forceTile
-        source: root.resolvedPixelKind !== ""
-            ? "file://" + Quickshell.shellPath("assets/pixel-icons/" + (root.pixelHiRes ? "32/" : "") + root.resolvedPixelKind + ".png")
-            : ""
-        smooth: false
-        fillMode: Image.PreserveAspectFit
-        cache: true
     }
 
     ColorOverlay {

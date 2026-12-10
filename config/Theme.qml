@@ -36,16 +36,11 @@ Singleton {
     property color amber: "#ffcd50"    // focused-window marker (DecorationFocus of your KDE scheme)
     property color liveColor: "#54c99a" // gaslamp green: what is alive, when Config.liveGreen is on
     readonly property color live: Config.liveGreen ? liveColor : accent
-    // Text-mode inks: high intensity / titles, hotkey letters, the darkened cell under a popup (PRESETS 4.5, 5.5)
     property color bevelLight: "transparent"   // top and left bevel edge; transparent = derived from the surface
     property color bevelDark: "transparent"    // bottom and right bevel edge
-    property color high: fg
-    property color hotkey: "#AA0000"
-    property color shade: "#000000"
     property color surface: bg           // windows, cards and overlays (glass presets)
     property color desktop: "transparent"   // the root behind the windows when no picture is set; transparent = the same as bg (RIO: a grey root, pale windows)
-    property color panel: bg             // the bar and dock; the menu / status row: grey in MS-DOS, black in IBM 3270
-    property color panelInk: fg
+    property color panel: bg             // the bar and dock
 
     // --- typography (fonts you already use in KDE; scaled by Config.uiScaleFactor) ---
     readonly property real uiScale: Config.uiScaleFactor

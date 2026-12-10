@@ -71,7 +71,7 @@ def main():
 
     work = Path(tempfile.mkdtemp(prefix="revish-wt-"))
     # MAXIMALIST has the effect on; the same panel is looked at with the switch on and off.
-    with session("MAXIMALIST", {"config.presetName": "MAXIMALIST", "config.flicker": False, "config.visualizer": False}) as env:
+    with session("MAXIMALIST", {"config.presetName": "MAXIMALIST", "config.visualizer": False}) as env:
         for panel, action in (("settings", "panel:cfg"), ("admin", "ui:admin")):
             call(env, "setting", "config.crtEffects", "true")
             call(env, "run", action)
