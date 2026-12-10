@@ -145,6 +145,7 @@ Singleton {
     // "theme"  your icon theme · "mono" upstream shapes in the local foreground colour
     // "native" the shell draws its own tiles instead of using the icon theme
     property string iconStyle: "theme"
+    property string presetIcons: "preset"       // "icons" / "system": a preset's one-colour icons left out (Settings.presetIconStyle)
     // Runtime cache buster. Settings increments it after KDE finishes changing icon theme.
     // The shell's own icon theme (empty = follow the desktop). It never writes KDE: see revish-helper shell-icons.
     property string shellIconTheme: ""
@@ -235,6 +236,7 @@ Singleton {
     property bool noxInSysadmin: true          // SYSADMIN: ASK NOX about what a view shows
     property bool noxInZoriafs: true           // ZORIAFS: read the agent-safe /zoria view and ask before writing controls
     property bool noxAutoStart: false          // start that file when NOX wakes and no server answers
+    property int noxUnloadAfter: 5             // idle minutes before NOX lets its models go (ROADMAP 98); 0 keeps them
     // STRATA, the day journal (services/Journal.qml, PRESETS D42): what it keeps, on this computer only, and where your words go
     property bool journal: true                // keep the day at all
     property bool journalApps: true            // which application was in front, and how long (its name only)

@@ -306,6 +306,26 @@ Column {
         onClicked: root.showVariants = !root.showVariants
     }
 
+    // a preset that draws every icon in its ink (GHOST and its variants): keep that, or the colour icons, or the system's
+    readonly property bool monoChosen: {
+        const p = chosen || Settings.presets.find(x => x.name === Config.presetName)
+        return !!(p && p.values && p.values["config.iconStyle"] === "mono")
+    }
+    Row {
+        visible: root.monoChosen
+        spacing: 4
+        Txt { text: "ICONS"; color: Theme.fgDim; font.pixelSize: Theme.fontSmall; font.bold: true; anchors.verticalCenter: parent.verticalCenter; rightPadding: 6 }
+        Repeater {
+            model: ["preset", "icons", "system"]
+            Btn {
+                required property string modelData
+                label: Pages.option(modelData, "presetIcons")
+                active: Config.presetIcons === modelData
+                onClicked: Settings.set(Settings.schema.find(i => i.target === "config" && i.key === "presetIcons"), modelData)
+            }
+        }
+    }
+
     // ---- your own presets
     Txt {
         visible: root.mine

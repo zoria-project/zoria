@@ -1113,6 +1113,12 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
 96. **Dialogs in the shell's programs are too small, in every one.** A common minimum size, and each dialog
     sized to what it holds.
 97. **Avatars at a much higher resolution** wherever they are drawn (launchers, lock screen, greeter, CONTROL).
+99. **GHOST's icons need not be one colour.** The user, 2026-12-10: the one-colour icons not forced, colour icons and
+    the system's offered beside them. Done: "Icons in one-colour presets" (`config.presetIcons`, the user's own across
+    presets): As the preset says, Colour icons, System icons (also the desktop's icon theme); in Settings (Look,
+    Style) and in the preset gallery under a preset that draws its icons in one colour. A switch to GHOST or a
+    variant honours it; changing it applies at once. `tests/preset_icons.py` (a private session; the dock pictured
+    both ways).
 98. **NOX unloads the models when it is done.** The user's words: "nox po końcu użycia wywala modele+widzenie modela
     inkling czyli ollama + ollama server". After use the models leave memory, those served through Ollama included,
     and a model server NOX started is stopped. ("inkling" is not a name known in the code; read here as Ollama.)

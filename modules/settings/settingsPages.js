@@ -25,7 +25,7 @@ var pages = {
     "MY CHANGES": { title: "My changes", icon: 0xF02DA, about: "Everything you set that differs from the preset" },
     "LOOK": { title: "Look", icon: 0xF027C, about: "How shell surfaces are built: style, transparency, shape, shadow and motion",
         sections: [
-            { title: "Style", keys: ["uiScale", "frameScale", "surfaceStyle", "checkerTrim", "iconStyle", "iconTheme", "shellIconTheme", "meterStyle"] },
+            { title: "Style", keys: ["uiScale", "frameScale", "surfaceStyle", "checkerTrim", "iconStyle", "presetIcons", "iconTheme", "shellIconTheme", "meterStyle"] },
             { title: "Transparency", keys: ["opacityBar", "opacityDock", "opacityPanel", "opacityOverlay", "scrim"] },
             { title: "Shape", keys: ["radius", "border", "gap", "pad"] },
             { title: "Shadow", keys: ["shadow", "shadowBlur", "shadowDy", "shadowColor"] },
@@ -162,7 +162,7 @@ function presetOf(item) {
 
 // Plain titles for the labels that name an implementation rather than what you see.
 var titles = {
-    surfaceStyle: "Surface style", iconStyle: "Application icons", meterStyle: "Meters and sliders", motionStyle: "Motion style",
+    surfaceStyle: "Surface style", iconStyle: "Application icons", presetIcons: "Icons in one-colour presets", meterStyle: "Meters and sliders", motionStyle: "Motion style",
     scrim: "Dim behind overlays", brackets: "Corner marks", bracket: "Corner mark length", bracketThickness: "Corner mark thickness",
     anim: "Animation duration", desktopLayout: "Arrangement", barPosition: "Screen edge", barStyle: "Bar style",
     barLabelStyle: "Status labels", panelIconSize: "Task icon size", panelTaskLabels: "Task display", barModules: "Modules",
@@ -190,6 +190,7 @@ var titles = {
 var notes = {
     surfaceStyle: "How panels and cards are built: glass, flat, bevel and so on",
     iconStyle: "Theme: the icon theme as it is. The others redraw icons in the shell's own style",
+    presetIcons: "GHOST and its variants draw every icon in their ink. Colour icons keep the icon theme's colours; System icons also follow the desktop's icon theme",
     meterStyle: "How volume, brightness and other levels are drawn",
     desktopLayout: "A panel and a dock, a panel alone, or a slim bar",
     barLabelStyle: "Words or Nerd Font glyphs for the status modules",
@@ -231,6 +232,7 @@ var notes = {
 // product (PRESETS 0.10), so those read as what they look like, or as the preset that brought them ("key.value"
 // wins over "value": the same id means different things in different settings).
 var optionNames = {
+    "presetIcons.preset": "As the preset says", "presetIcons.icons": "Colour icons", "presetIcons.system": "System icons",
     hud: "HUD", ascii: "ASCII", "panel+dock": "Panel and dock",
     taskstrip: "Task strip", frontpanel: "Front panel",
     "auto-copy-safe": "Auto (copy, safe)", "auto-safe": "Auto (safe)", "vaapi-copy": "VA-API (copy)",

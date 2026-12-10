@@ -276,6 +276,9 @@ Singleton {
         { group: "LOOK", target: "theme", key: "anim", type: "int", min: 0, max: 400, step: 10, label: "animation (ms)" },
         { group: "LOOK", target: "config", key: "iconStyle", type: "enum", label: "app icons",
           options: ["theme", "mono", "native", "gray"] },
+        { group: "LOOK", target: "config", key: "presetIcons", type: "enum", noPreset: true,
+          label: "app icons when a preset draws them in one colour (GHOST and its variants)",
+          options: ["preset", "icons", "system"] },
         { group: "LOOK", target: "config", key: "meterStyle", type: "enum", label: "meters and sliders",
           options: ["ascii", "blocks", "nerd", "smooth", "hairline"] },
         { group: "LOOK", target: "config", key: "surfaceStyle", type: "enum", label: "surface construction",
@@ -398,6 +401,7 @@ Singleton {
         { group: "NOX", target: "config", key: "noxDownloadDir", type: "string", folder: true, label: "where downloaded models go", noPreset: true },
         { group: "NOX", target: "config", key: "noxServerArgs", type: "string", label: "llama-server options when NOX starts a model", noPreset: true },
         { group: "NOX", target: "config", key: "noxAutoStart", type: "bool", label: "start the last model when no server answers", noPreset: true },
+        { group: "NOX", target: "config", key: "noxUnloadAfter", type: "int", min: 0, max: 120, step: 1, label: "free the model's memory after this many idle minutes (0: keep it)", noPreset: true },
         { group: "NOX", target: "config", key: "noxInLauncher", type: "bool", label: "in the launcher: ? asks NOX", noPreset: true },
         { group: "NOX", target: "config", key: "noxInFiles", type: "bool", label: "on a right click: Send to NOX (desktop, launcher, file manager)", noPreset: true },
         { group: "NOX", target: "config", key: "noxInStrata", type: "bool", label: "in STRATA: a summary of the day", noPreset: true },
@@ -729,6 +733,19 @@ Singleton {
             bulk = false
         }
     }
+    // What a preset says for the app icons, unless the user chose otherwise (presetIcons): "icons" keeps the colour icons
+    // where the preset recolours them in its ink, "system" also follows the desktop's icon theme.
+    function presetIconStyle(fromPreset) {
+        return Config.presetIcons !== "preset" && fromPreset === "mono" ? "theme" : fromPreset
+    }
+    function applyPresetIcons(v) {
+        const p = presets.find(x => x.name === Config.presetName)
+        const said = p && p.values && p.values["config.iconStyle"] !== undefined ? p.values["config.iconStyle"] : Config.iconStyle
+        const style = schema.find(i => i.target === "config" && i.key === "iconStyle")
+        if (v === "preset") { if (said !== Config.iconStyle) set(style, said) }
+        else if (Config.iconStyle === "mono") set(style, "theme")
+        if (v === "system" && Config.shellIconTheme !== "") chooseShellIcons("@kde")
+    }
     function applyPreset(preset) {
         if (forward("applyPreset", arguments)) return true
         if (settingsError || !preset || !preset.values) return
@@ -751,7 +768,7 @@ Singleton {
             const item = byId[key]
             // noPreset values stay as they are, except the name of the preset itself (and a revert carries the old one)
             if (!item || item.target === "system" || item.target === "kde" || (item.noPreset && key !== "config.presetName")) continue
-            const v = coerce(item, presetValues[key])
+            const v = coerce(item, key === "config.iconStyle" ? presetIconStyle(presetValues[key]) : presetValues[key])
             next[key] = item.type === "color" ? String(v) : Array.isArray(v) ? v.slice() : v
         }
         values = next
@@ -989,6 +1006,7 @@ Singleton {
         if (item.target === "config" && (item.key === "frameFrom" || item.key === "toolkitFrom") && loaded)
             Quickshell.execDetached([Quickshell.shellPath("bin/revish-helper"), "apply", "source", item.key === "frameFrom" ? "frame" : "toolkit", String(v)])
         if (item.target === "config" && item.key === "appearance" && loaded && !bulk) applyAppearance(v)
+        if (item.target === "config" && item.key === "presetIcons" && loaded && !bulk) applyPresetIcons(v)
         if (item.target === "config" && (["switcherStyle", "frameScale"].indexOf(item.key) >= 0 || item.only) && loaded) {
             if (item.key === "frameScale" && Compositor.labwc)
                 Quickshell.execDetached([Quickshell.shellPath("bin/revish-helper"), "labwc", "set", "frameScale", String(v)])
