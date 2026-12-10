@@ -77,6 +77,7 @@
 #include <QSaveFile>
 #include <QScrollBar>
 #include <QStorageInfo>
+#include <mutex>
 #include <QPointer>
 #include <thread>
 #include <QScrollArea>
@@ -443,6 +444,7 @@ public:
     }
 
     ~FileManagerWindow() override {
+        { std::lock_guard<std::mutex> shut(s_gate); s_open = false; }   // a folder still being read beside the window hands nothing over any more
         if (m_search) m_search->stop = true;
         // A script still running (RAVEN being asked, LOCKET at work, a drive being mounted) must not answer a window
         // that is going: its answer would reach members that no longer exist. Cut loose, and ended.
@@ -3367,6 +3369,8 @@ private:
     // shows what it held at once and is corrected when the new reading differs. There, nothing looks into a file to
     // tell its kind (the name says it), folders are not counted, and a folder's own icon is not looked for.
     // REVISH_FILES_SLOW (tests) names folders to treat so, and REVISH_FILES_SLOW_MS how long a reading takes.
+    static inline std::mutex s_gate;
+    static inline bool s_open = true;
     bool m_slowHere = false, m_delivering = false;
     QHash<QString, QFileInfoList> m_listed;
     QStringList m_listedOrder;
@@ -3391,7 +3395,10 @@ private:
             if (wait > 0) QThread::msleep(wait);
             QFileInfoList list = QDir(path).entryInfoList(flags, QDir::NoSort);
             for (const QFileInfo& fi : std::as_const(list)) { fi.size(); fi.isDir(); fi.isSymLink(); fi.lastModified(); }   // asked here, remembered by each
-            if (!QCoreApplication::instance()) return;
+            // The window may have gone meanwhile (closed while a server had not answered yet), and the program with it:
+            // handing over and going are never at the same moment, and after the going nothing is touched.
+            std::lock_guard<std::mutex> hand(s_gate);
+            if (!s_open || !QCoreApplication::instance()) return;
             QMetaObject::invokeMethod(QCoreApplication::instance(), [window, key, path, list] { if (window) window->listed(key, path, list); }, Qt::QueuedConnection);
         }).detach();
     }
@@ -4990,6 +4997,7 @@ int main(int argc, char** argv) {
     int queueDemo = 0, tidy = -2;
     QList<int> headerClicks;
     bool lazyThumbs = false;
+    int quitAfter = -1;                                             // tests: the window as you would have it, closed by itself after this long
     QStringList chosenViews;
     QString connectTo, disconnectFrom;
     auto changeOutside = [](const QStringList& changes) {          // as another program would: "+PATH" makes a file, "-PATH" removes one
@@ -5030,6 +5038,7 @@ int main(int argc, char** argv) {
         else if (args[i] == "--dialogs") { dialogs = true; if (i + 1 < args.size() && !args[i + 1].startsWith("--")) dialogPictures = args[++i]; }
         else if (args[i] == "--close") closing = true;
         else if (args[i] == "--lazy-thumbs") lazyThumbs = true;
+        else if (args[i] == "--quit-after" && i + 1 < args.size()) quitAfter = args[++i].toInt();
         else if (args[i] == "--connect" && i + 1 < args.size()) connectTo = args[++i];
         else if (args[i] == "--disconnect" && i + 1 < args.size()) disconnectFrom = args[++i];
         else if (args[i] == "--choose-view" && i + 1 < args.size()) chosenViews.append(args[++i]);
@@ -5164,5 +5173,6 @@ int main(int argc, char** argv) {
         return 0;
     }
     win.show();
+    if (quitAfter >= 0) QTimer::singleShot(quitAfter, &win, [&win] { win.close(); QCoreApplication::quit(); });
     return app.exec();
 }

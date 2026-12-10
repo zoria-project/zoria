@@ -1223,6 +1223,17 @@ class SlowPlaces(Base):
         near = {e["name"]: e for e in self.dump(self.far)["entries"]}
         self.assertEqual(sorted(near), sorted(rows))                # the same folder read the usual way holds the same
 
+    def test_a_window_closed_before_the_folder_has_answered_ends_cleanly(self):
+        env = dict(os.environ, QT_QPA_PLATFORM="offscreen", REVISH_FILES_DRIVES="", HOME=str(self.tmp), XDG_DATA_HOME=str(self.tmp / "data"),
+                   XDG_CONFIG_HOME=str(self.tmp / "config"), XDG_CACHE_HOME=str(self.tmp / "cache"), REVISH_FILES_ROOT=str(self.bare),
+                   REVISH_FILES_GVFS=str(self.tmp / "none"), REVISH_FILES_SLOW=str(self.far))
+        for wait, quit_at in ((600, 50), (120, 100), (100, 100), (80, 100), (60, 100), (0, 30)):       # closed before, around and after the answer
+            started = time.monotonic()
+            r = subprocess.run([str(FILES), str(self.far), "--quit-after", str(quit_at)], env=dict(env, REVISH_FILES_SLOW_MS=str(wait)),
+                               capture_output=True, text=True, timeout=30)
+            self.assertEqual((r.returncode, r.stderr), (0, ""), (wait, quit_at))
+            self.assertLess(time.monotonic() - started, 5)          # the window does not stay for the folder
+
     def test_what_is_done_there_shows_when_it_is_done(self):
         state = self.do("new-folder", where=self.far, REVISH_FILES_ANSWER="made here", **self.extra)
         self.assertTrue((self.far / "made here").is_dir())
