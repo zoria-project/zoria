@@ -1049,6 +1049,8 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     path of your picture is no longer a row (it is chosen by a click on the picture). The calendars are a list: each a chip to take
     out, more added with "Add a file…" or "Add a folder…". Still typed: the workspace names, NOX's server
     settings, the words on the launcher button (words are typed; that is what they are).
+    Closed 2026-12-10: what is left typed is words or addresses (names, a server's address, its options), which
+    have no list to pick from.
 85. **SHELLAC's Now Playing closer to the big-cover players**: the cover large, the title and artist beside it,
     the queue under it.
     Done 2026-12-10 to the sketch the user said yes to: the cover large on the left; beside it the album and
