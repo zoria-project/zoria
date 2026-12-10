@@ -135,6 +135,17 @@ PanelWindow {
             tint: Qt.darker(Config.glassTint, 1.7)
             tintAlpha: 0.6
         }
+        // the sheen of the glass: a lighter upper half that ends in a line, as light lies on a thick pane
+        Rectangle {
+            visible: bar.glass && !Ui.ghost
+            anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
+            height: Math.round(parent.height * 0.48)
+            gradient: Gradient {
+                GradientStop { position: 0; color: Qt.alpha("white", 0.30) }
+                GradientStop { position: 1; color: Qt.alpha("white", 0.07) }
+            }
+        }
+        Rectangle { visible: bar.glass && !Ui.ghost; anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top; height: 1; color: Qt.alpha("white", 0.65) }
 
         // a status line in the accent colour on the edge that faces the desktop (STANDARD's mission console)
         Rectangle {
@@ -192,14 +203,13 @@ PanelWindow {
                     width: height
                     hot: Ui.launcher && Ui.launcherPrefix === ""
                     onClicked: { bar.target(); Ui.toggleLauncher() }
-                    emblem: Text {
+                    // the shell's own mark in the orb (the hare, white on the glass), not a grid of dots
+                    emblem: Image {
                         anchors.centerIn: parent
-                        text: Theme.gApps
-                        color: "white"
-                        font.family: Theme.font
-                        font.pixelSize: Math.round(orb.height * 0.4)
-                        style: Text.Outline
-                        styleColor: "#80103a6e"
+                        width: Math.round(orb.height * 0.62); height: width
+                        source: Quickshell.shellPath("assets/app-icons/revish-mark.svg")
+                        sourceSize.width: width * 2; sourceSize.height: height * 2
+                        smooth: true
                     }
                 }
             }

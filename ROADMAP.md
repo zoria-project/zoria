@@ -875,6 +875,11 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
 74. **SKY GLASS closer to its model.** The user, 2026-12-10: the glassy late-2000s desktop look it is modelled on,
     closer still, above all the bottom panel and the launcher (translucent glass with a sheen, the round start
     button, the two-column menu, the task buttons with their glow). Show the concept before it goes in.
+    Begun 2026-12-10: the notification area (pictures alone, a lit glass box under the pointer, tray icons in
+    colour behind a chevron, a two-line clock); the bar's sheen (a lighter upper half ending in a line); the start
+    orb carries the shell's own mark; the menu's right pane has your picture in a glass frame over your name, and
+    "All Programs" reads as a row with its arrow. Seen in a private session. Still to bring closer: the task
+    buttons' frames for running programs, the picture as a square in its frame, the shut-down button.
 
 75. **ZAIAC: the new name, in stages.** The user, 2026-12-10: the shell is renamed ZAIAC (Zeitgeist of Artistic
     Interfaces and Computing; zając, the hare of its mark). "Zeitgeist is a strong word, but we offer a great deal":
