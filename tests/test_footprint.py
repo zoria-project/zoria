@@ -30,8 +30,7 @@ class LazyPanels(unittest.TestCase):
 
     def test_only_the_control_build_in_use_exists(self):
         shell = read("shell.qml")
-        self.assertIn("LazyLoader { active: !Config.dotLeaders && !Config.prefsPanes; Sidebar {} }", shell)
-        self.assertIn("LazyLoader { active: Config.dotLeaders; ControlForm {} }", shell)
+        self.assertIn("LazyLoader { active: !Config.prefsPanes; Sidebar {} }", shell)
         self.assertIn("LazyLoader { active: Config.prefsPanes; ControlPrefs {} }", shell)
 
     def test_the_loader_lets_go_after_a_while(self):

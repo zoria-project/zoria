@@ -332,7 +332,6 @@ Singleton {
     property string toolkitFrom: ""                 // Toolkit and icons slot: the preset the toolkit scheme comes from
     property bool cellGrid: false                   // snap sizes to whole character cells without the `cell` surface
     property int cellScale: 0                       // 0 = by screen height; otherwise 1..4 (whole numbers only)
-    property string phosphor: "green"               // green | amber | white (recolours shell, toolkit, terminal, fetch)
     property real bloom: 0                          // glow around text, on its own layer (registered; not built yet)
     property bool flicker: false                    // a slow, shallow brightness wobble; never under reduced motion
     property bool curvature: false                  // registered; not built yet

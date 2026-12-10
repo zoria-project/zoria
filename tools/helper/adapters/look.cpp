@@ -142,16 +142,14 @@ std::string kdeScheme(const std::string& name, const js::Value& sc) {
     return "[General]\nColorScheme=ReviSH " + name + "\nName=ReviSH " + name + "\n\n" + joinStr(sections, "\n");
 }
 
-std::pair<std::string, js::Value> resolve(const std::string& preset, const std::string& phosphor, const std::string& appearance, const js::Value& palette) {
+std::pair<std::string, js::Value> resolve(const std::string& preset, const std::string& appearance, const js::Value& palette) {
     auto [key, sc] = tokens::scheme(preset, palette);
-    if (!phosphor.empty()) sc = tokens::withPhosphor(sc, phosphor);
     if (!appearance.empty()) sc = tokens::withAppearance(key, sc, appearance, palette);
     return {key, sc};
 }
 
-std::vector<std::string> applyToolkit(const std::string& preset, const std::string& configHome, const std::string& dataHomeIn, const std::string& phosphor,
-                                      const std::string& appearance, bool kde, const js::Value& palette) {
-    auto [key, sc] = resolve(preset, phosphor, appearance, palette);
+std::vector<std::string> applyToolkit(const std::string& preset, const std::string& configHome, const std::string& dataHomeIn, const std::string& appearance, bool kde, const js::Value& palette) {
+    auto [key, sc] = resolve(preset, appearance, palette);
     std::string name = tokens::publicName(key), slug = tokens::publicSlug(key);
     std::string dataHome = !dataHomeIn.empty() ? dataHomeIn : env("HOME") + "/.local/share";
     std::vector<std::string> touched;

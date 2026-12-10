@@ -16,13 +16,13 @@ js::Value bundle(const std::string& name);                // the values of one p
 }  // namespace presets
 
 namespace login {
-std::string conf(const std::string& preset, const std::string& phosphor, const std::string& appearance, const std::string& background,
+std::string conf(const std::string& preset, const std::string& appearance, const std::string& background,
                  const js::Value& palette);
 std::string wallpaper(const std::string& preset);         // "" when the preset's lock has no picture of its own
 std::string stage(const std::string& preset, const std::string& dest);
-std::string sync(const std::string& preset, const std::string& phosphor, const std::string& appearance, const js::Value& palette,
+std::string sync(const std::string& preset, const std::string& appearance, const js::Value& palette,
                  const std::string& installed = "/usr/share/sddm/themes/revish");
-std::string greeterSync(const std::string& preset, const std::string& phosphor, const std::string& appearance, const js::Value& palette,
+std::string greeterSync(const std::string& preset, const std::string& appearance, const js::Value& palette,
                         const std::string& target = "/etc/revish/greeter.conf");
 }  // namespace login
 

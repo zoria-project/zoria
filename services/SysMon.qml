@@ -112,11 +112,11 @@ Singleton {
     }
 
     // How often to read: every 2 s while something on screen shows these numbers live (CONTROL, the admin panel, the bar's
-    // load chips, the text-mode bars, the dock's meters, the upload alert), every 15 s otherwise, for the battery and the
+    // load chips, the dock's meters, the upload alert), every 15 s otherwise, for the battery and the
     // heat. Each read starts a shell and a few tools (~30 ms of CPU); at 2 s round the clock that is a core's 1.5 %.
     readonly property bool live: Ui.sidebar || Ui.admin || Ui.popup === "battery"
         || Config.barHas("cpu") || Config.barHas("mem") || Config.barHas("gpu") || Config.barHas("temp")
-        || Config.barStyle === "oia" || Config.barStyle === "menubar" || (Config.dockTiles && Config.dockStyle === "nextstep")
+        || (Config.dockTiles && Config.dockStyle === "nextstep")
         || Config.netAlertMbps > 0
     // The GPU is read only when something shows it: on a laptop with two GPUs, asking the discrete one wakes it.
     readonly property bool gpuWanted: Config.barHas("gpu") || Ui.admin

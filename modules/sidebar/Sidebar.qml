@@ -113,10 +113,10 @@ PanelWindow {
     implicitWidth: 2 * inset + Math.min((screen ? screen.width : 1920) - 16,
         Math.round((cardsStyle ? 452 : dashboardStyle ? 500 : classicStyle ? 430 : compactStyle ? 350 : 400) * Math.max(0.85, Theme.fontNormal / 14)))
     color: "transparent"
-    visible: rev.shown && !Config.dotLeaders && !Config.prefsPanes && Config.controlStyle !== "looking-glass"        // stays while it glides away
+    visible: rev.shown && !Config.prefsPanes && Config.controlStyle !== "looking-glass"        // stays while it glides away
 
     Loader {
-        active: Config.controlStyle === "looking-glass" && !Config.dotLeaders && !Config.prefsPanes
+        active: Config.controlStyle === "looking-glass" && !Config.prefsPanes
         source: "LookingGlassControl.qml"
     }
 

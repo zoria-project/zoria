@@ -397,7 +397,6 @@ Singleton {
         { group: "PARTS", target: "config", key: "welcomeDone", type: "bool", label: "the first-run welcome was closed", editorOnly: true, noPreset: true, introducedBy: "PARTS" },
         { group: "LOOK", target: "config", key: "cellGrid", type: "bool", label: "snap sizes to whole character cells", introducedBy: "text mode" },
         { group: "LOOK", target: "config", key: "cellScale", type: "int", min: 0, max: 4, label: "cell scale (0 = by screen height; whole numbers)", introducedBy: "text mode" },
-        { group: "LOOK", target: "config", key: "phosphor", type: "enum", label: "phosphor colour", introducedBy: "text mode", options: ["green", "amber", "white"] },
         { group: "AMBIENCE", target: "config", key: "flicker", type: "bool", label: "phosphor flicker (never under reduced motion)", introducedBy: "text mode" },
         { group: "BAR", target: "config", key: "oiaShow", type: "bool", label: "operator information row", introducedBy: "text mode" },
         { group: "BAR", target: "config", key: "pfRowShow", type: "bool", label: "PF-key row", introducedBy: "text mode" },
@@ -566,8 +565,8 @@ Singleton {
         return out
     }
     // While a whole set of values is written (a preset, a revert, a slot, imported changes), the knobs that recolour other
-    // knobs (phosphor, appearance, frame variant) must not fire: the set already holds the colours it wants. A revert writes
-    // every knob, defaults included, so without this the default phosphor "green" repainted any restored state as the 3270.
+    // knobs (appearance, frame variant) must not fire: the set already holds the colours it wants. A revert writes
+    // every knob, defaults included, so without this a default would repaint the restored state.
     property bool bulk: false
     // A knob that only does something in a KDE session (it feeds Plasma's locker, KDE's colour scheme, ...) is left out
     // of the settings pages on Hyprland, Wayfire and labwc instead of being shown as a switch that does nothing.
@@ -771,12 +770,9 @@ Singleton {
             shellIconSet.command = [Quickshell.shellPath("bin/revish-helper"), "shell-icons"].concat(v === "" ? ["clear"] : ["set", v])
             shellIconSet.running = true
         }
-        if (item.target === "config" && item.key === "phosphor" && loaded && !bulk) applyPhosphor(v)
         if (item.target === "config" && (item.key === "frameFrom" || item.key === "toolkitFrom") && loaded)
             Quickshell.execDetached([Quickshell.shellPath("bin/revish-helper"), "apply", "source", item.key === "frameFrom" ? "frame" : "toolkit", String(v)])
         if (item.target === "config" && item.key === "appearance" && loaded && !bulk) applyAppearance(v)
-        if (item.target === "config" && item.key === "pfRowShow" && Config.barStyle === "oia" && Cell.h > 0)
-            Config.baseBarHeight = Math.round(Cell.h / Config.uiScaleFactor) * (v ? 2 : 1)           // the PF row is the bar's upper row
         if (item.target === "config" && (["switcherStyle", "frameScale"].indexOf(item.key) >= 0 || item.only) && loaded) {
             if (item.key === "frameScale" && Compositor.labwc)
                 Quickshell.execDetached([Quickshell.shellPath("bin/revish-helper"), "labwc", "set", "frameScale", String(v)])
@@ -827,8 +823,8 @@ Singleton {
         for (const p of builtinPresets) for (const k in p.values) m[k] = true
         return m
     }
-    // knobs that recolour other knobs when set (appearance, phosphor) are not part of a slot: the colours themselves are
-    readonly property var slotSkip: ["config.appearance", "config.phosphor"]
+    // knobs that recolour other knobs when set (appearance) are not part of a slot: the colours themselves are
+    readonly property var slotSkip: ["config.appearance"]
     function slotItems(slot) {
         return schema.filter(i => (i.target === "theme" || i.target === "config") && !i.noPreset && !i.editorOnly && slotSkip.indexOf(id(i)) < 0
             && slotOf(i) === slot && (presetKeys[id(i)] === true || slotKeys[slot] && slotKeys[slot].indexOf(id(i)) >= 0))
@@ -1039,23 +1035,6 @@ Singleton {
         Themes.pushSoon()
     }
     Connections { target: Qt.styleHints; function onColorSchemeChanged() { if (Config.appearance === "auto" && root.loaded) root.applyAppearance("auto") } }
-    // The phosphor option recolours the shell, the terminal and the toolkit scheme (PRESETS 4.12). Every colour stays editable afterwards.
-    readonly property var phosphors: ({
-        green: { fg: "#33ff33", fgDim: "#1fa01f", fgFaint: "#145214", line: "#1f8f1f", lineDim: "#145214", accent: "#33ff33", high: "#b8ffb8", bgAlt: "#0a1f0a", terminal: "phosphor-green" },
-        amber: { fg: "#ffb000", fgDim: "#a87400", fgFaint: "#5a3d00", line: "#a87400", lineDim: "#5a3d00", accent: "#ffb000", high: "#ffd98a", bgAlt: "#1f1500", terminal: "phosphor-amber" },
-        white: { fg: "#e0e0e0", fgDim: "#9a9a9a", fgFaint: "#4a4a4a", line: "#8a8a8a", lineDim: "#4a4a4a", accent: "#e0e0e0", high: "#ffffff", bgAlt: "#151515", terminal: "phosphor-white" }
-    })
-    function applyPhosphor(name) {
-        const p = phosphors[name]
-        if (!p) return
-        for (const k of ["fg", "fgDim", "fgFaint", "line", "lineDim", "accent", "high", "bgAlt"])
-            set(schema.find(i => i.target === "theme" && i.key === k), p[k])
-        set(schema.find(i => i.target === "theme" && i.key === "bgRaised"), p.bgAlt)
-        set(schema.find(i => i.target === "theme" && i.key === "panelInk"), p.fg)
-        set(schema.find(i => i.target === "config" && i.key === "terminalPalette"), p.terminal)
-        Quickshell.execDetached([Quickshell.shellPath("bin/revish-helper"), "apply", "phosphor", name])
-        Themes.pushSoon()
-    }
     // A frame colour variant changes the glass tint and the glow only (PRESETS 5.5). Both stay editable afterwards.
     property var frameVariants: []
     function applyFrameVariant(name) {

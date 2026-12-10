@@ -201,21 +201,13 @@ class TextModeTests(unittest.TestCase):
     def test_enum_values_and_knobs_are_registered(self):
         for value in ('"cell"', '"oia"', '"menubar"', '"fkeys"', '"menu-numbered"', '"run"'):
             self.assertIn(value, SRC)
-        for key in ("phosphor", "cellScale", "oiaShow", "pfRowShow", "dotLeaders", "launcherNumbered", "fkeyBarShow",
+        for key in ("cellScale", "oiaShow", "pfRowShow", "dotLeaders", "launcherNumbered", "fkeyBarShow",
                     "hotkeyHighlight", "shadowCells", "bordersDouble", "flicker", "bloom", "curvature", "colorVariant",
                     "speakerBeep", "bootMemtest"):
             self.assertIn(f'key: "{key}"', SRC, key)
             self.assertIn(f"property", (ROOT / "config/Config.qml").read_text())
             self.assertRegex((ROOT / "config/Config.qml").read_text(), rf"property \w+ {key}\b")
 
-    def test_phosphors_are_readable_and_leave_every_scheme_alone(self):
-        # the one scheme a phosphor recoloured (green on black) went with its look: no scheme left changes
-        for key in T.PRESETS:
-            self.assertIs(T.with_phosphor(T.scheme(key)[1], "amber"), T.scheme(key)[1], key)
-        for name in ("green", "amber", "white"):
-            self.assertIn(f"{name}: {{ fg:", SRC)
-            self.assertGreaterEqual(contrast(T.PHOSPHORS[name]["text"], "#000000"), 7)
-            self.assertGreaterEqual(contrast(T.PHOSPHORS[name]["dim"], "#000000"), 4.5)
 
     def test_public_names_are_neutral_and_old_names_still_resolve(self):
         sys.path.insert(0, str(ROOT / "tests/shim"))
@@ -494,7 +486,7 @@ class PartsPages(unittest.TestCase):
             self.assertIn(f'"{key}"', body[body.index("type:"):body.index("motion:")])
 
     def test_slot_helpers_do_not_trigger_the_recolouring_hooks(self):
-        self.assertIn('slotSkip: ["config.appearance", "config.phosphor"]', SRC)      # they would overwrite the palette just applied
+        self.assertIn('slotSkip: ["config.appearance"]', SRC)      # they would overwrite the palette just applied
 
     def test_pages_exist_and_are_reachable(self):
         for page in ("PartsPage", "ChangesPage"):

@@ -6,7 +6,7 @@
 //   revish-helper apply shortcuts JSON                    the user's own keys changed
 //   revish-helper apply option KEY VALUE                  one TUNER option (options.json), then a refresh
 //   revish-helper apply source frame|toolkit [PRESET]     a slot taken from another preset ("" follows the preset)
-//   revish-helper apply phosphor|appearance NAME          the toolkit scheme in another phosphor / appearance
+//   revish-helper apply appearance NAME                   the toolkit scheme in another appearance
 //   revish-helper apply variant [NAME]                    the glass presets' frame variant
 //   revish-helper apply firefox-remove                     what the former Firefox theming left behind, taken out (once)
 //
@@ -257,16 +257,16 @@ static void reload(const std::string& compositor) {
 
 // what a preset paints outside the compositor: toolkit colours, the lock screen, the prompts, the login screens, Zed
 static void paint(const std::string& tool, const js::Value& o, const js::Value& palette) {
-    std::string look = lookHome(), phosphor = o["phosphor"].truthy() ? py::str(o["phosphor"]) : "";
+    std::string look = lookHome();
     std::string appearance = o["appearance"].truthy() ? py::str(o["appearance"]) : "";
-    look::applyToolkit(tool, look, "", phosphor, appearance, false, palette);
+    look::applyToolkit(tool, look, "", appearance, false, palette);
     look::applyLock(tool, home(), g_root, palette);
     look::applyFishPrompt(tool, look, palette);
     look::applyZsh(tool, look, palette);                      // zsh reads ZDOTDIR, which the private profile sets
     look::applyBash(tool, look, palette);                     // and bash takes its prompt from PROMPT_COMMAND, set the same way
-    login::sync(tool, phosphor, appearance, palette);         // only after install-sddm.sh made its two files yours
-    login::greeterSync(tool, phosphor, appearance, palette);  // and the greeter's, after install-greeter.sh
-    js::Value sc = look::resolve(tool, phosphor, appearance, palette).second;
+    login::sync(tool, appearance, palette);         // only after install-sddm.sh made its two files yours
+    login::greeterSync(tool, appearance, palette);  // and the greeter's, after install-greeter.sh
+    js::Value sc = look::resolve(tool, appearance, palette).second;
     if (ostr(o, "themeZed") != "false") apps::zedApply(sc, look, home());     // inside the private profile only
 }
 
@@ -338,7 +338,7 @@ int main(const std::vector<std::string>& argv) {
             refresh();
             return 0;
         }
-        if ((cmd == "phosphor" || cmd == "appearance") && n >= 2) {
+        if (cmd == "appearance" && n >= 2) {
             js::Value o = options();
             o.set(cmd, argv[1]);
             saveOptions(o);
@@ -376,7 +376,7 @@ int main(const std::vector<std::string>& argv) {
         }
         if (pos.size() != 2 || (pos[0] != "hyprland" && pos[0] != "wayfire")) {
             fprintf(stderr, "usage: revish-helper apply hyprland|wayfire PRESET [--dry-run] [--out PATH] [--plugin NAME]\n"
-                            "       revish-helper apply theme|shortcuts|option|source|phosphor|appearance|variant|firefox-remove ...\n");
+                            "       revish-helper apply theme|shortcuts|option|source|appearance|variant|firefox-remove ...\n");
             return 2;
         }
         Applied a = apply(pos[0], pos[1], out, dryRun, plugins, js::Value());

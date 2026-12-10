@@ -22,7 +22,6 @@ js::Value cleanPalette(const js::Value& pal);               // null unless bg, f
 js::Value withPalette(const js::Value& sc, const js::Value& p);
 js::Value framePalette(const js::Value& t, const js::Value& p);
 std::pair<std::string, js::Value> scheme(const std::string& preset, const js::Value& palette);   // throws
-js::Value withPhosphor(const js::Value& sc, const std::string& name);
 js::Value withAppearance(const std::string& key, const js::Value& sc, const std::string& appearance, const js::Value& palette);
 std::string publicName(const std::string& key);
 std::string publicSlug(const std::string& key);

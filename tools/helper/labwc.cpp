@@ -385,15 +385,15 @@ static void followTheme(const std::string& name, const js::Value& paletteIn) {
         look::applyZsh(name, prof, palette);                   // the session's ZDOTDIR
         look::applyFishPrompt(name, prof, palette);            // fish reads the profile as its XDG_CONFIG_HOME
         look::applyBash(name, prof, palette);                  // bash takes it from PROMPT_COMMAND (labwc-session.sh)
-        auto [key, sc] = look::resolve(name, "", "", palette);
+        auto [key, sc] = look::resolve(name, "", palette);
         std::string css = look::gtkCss(tokens::publicName(key), sc);
         for (auto gtk : {"gtk-3.0", "gtk-4.0"}) {               // GTK reads the profile too; Qt has its palette from render()
             std::string path = prof + "/" + gtk + "/gtk.css";
             write(path, look::mergeBlock(readFile(path), css));
         }
         apps::zedApply(sc, prof, config());
-        login::sync(name, "", "", palette);
-        login::greeterSync(name, "", "", palette);
+        login::sync(name, "", palette);
+        login::greeterSync(name, "", palette);
     } catch (const std::exception& e) {                       // a theme target failing must not undo the frame that was written
         fprintf(stderr, "note: %s\n", e.what());
     }

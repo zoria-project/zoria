@@ -185,7 +185,7 @@ static QString homeHtml() {
     for (auto& [u, t] : loadBookmarks())
         marks += QString("<a class=\"mark\" href=\"%1\"><span>%2</span><small>%1</small></a>").arg(u.toHtmlEscaped(), t.toHtmlEscaped());
     if (marks.isEmpty()) marks = "<p class=\"dim\">no bookmarks yet — Ctrl+D on any page</p>";
-    QString lines = T.surfaceStyle == "hud" || T.surfaceStyle == "cell" ? "background-image:repeating-linear-gradient(0deg,rgba(0,0,0,.28) 0 1px,transparent 1px 3px)" : "";
+    QString lines = T.surfaceStyle == "hud" ? "background-image:repeating-linear-gradient(0deg,rgba(0,0,0,.28) 0 1px,transparent 1px 3px)" : "";
     QString r = QString::number(std::min(8, T.radius));
     return QString(R"(<!doctype html><html><head><meta charset="utf-8"><title>DRAGNET</title>
 <style>

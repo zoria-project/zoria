@@ -50,7 +50,7 @@ PanelWindow {
     exclusionMode: ExclusionMode.Ignore
     implicitWidth: 2 * inset + Math.min((screen ? screen.width : 1920) - 16, Theme.px(476))
     color: "transparent"
-    visible: rev.shown && Config.controlStyle === "looking-glass" && !Config.dotLeaders && !Config.prefsPanes
+    visible: rev.shown && Config.controlStyle === "looking-glass" && !Config.prefsPanes
 
     WlrLayershell.namespace: "revish-sidebar"
     WlrLayershell.layer: WlrLayer.Top

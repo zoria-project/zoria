@@ -19,7 +19,7 @@ Item {
     implicitWidth: 320
     implicitHeight: Math.max(24, Theme.fontNormal + 10)
     readonly property bool smooth: Config.meterStyle === "smooth"
-    readonly property bool graphical: smooth || (Config.meterStyle === "blocks" && Config.surfaceStyle !== "hud" && Config.surfaceStyle !== "cell")
+    readonly property bool graphical: smooth || (Config.meterStyle === "blocks" && Config.surfaceStyle !== "hud")
     readonly property real fraction: Math.max(0, Math.min(1, value))
     TextMetrics { id: glyph; font.family: Theme.terminalFont; font.pixelSize: Theme.fontNormal; text: "M" }
 

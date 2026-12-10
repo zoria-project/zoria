@@ -78,9 +78,8 @@ ShellRoot {
     Variants { model: Compositor.nativeSession ? Quickshell.screens : []; DesktopIcons {} }
     Variants { model: Compositor.nativeSession && Config.desktopHints ? Quickshell.screens : []; DesktopHints {} }
     Popups {}
-    // CONTROL comes in three builds; only the one the preset uses exists (the other two were built for nothing)
-    LazyLoader { active: !Config.dotLeaders && !Config.prefsPanes; Sidebar {} }
-    LazyLoader { active: Config.dotLeaders; ControlForm {} }
+    // CONTROL comes in two builds; only the one the preset uses exists (the other was built for nothing)
+    LazyLoader { active: !Config.prefsPanes; Sidebar {} }
     LazyLoader { active: Config.prefsPanes; ControlPrefs {} }
     Osd {}
     ContextMenu {}

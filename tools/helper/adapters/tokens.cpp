@@ -145,15 +145,6 @@ std::pair<std::string, js::Value> scheme(const std::string& preset, const js::Va
     return {k, palette.isObj() ? withPalette(sc, palette) : sc};
 }
 
-js::Value withPhosphor(const js::Value& sc, const std::string& name) {
-    const js::Value& p = data()["phosphors"][name];
-    if (!p.isObj() || sc["window"].str() != "#000000" || sc["highlight"].str() != "#33FF33") return sc;
-    js::Value out = sc;
-    merge(out, p);
-    out.set("highlight", p["text"]).set("focus", p["text"]);
-    return out;
-}
-
 js::Value withAppearance(const std::string& key, const js::Value& sc, const std::string& appearance, const js::Value& palette) {
     return key == "porcelain" && appearance == "dark" && !palette.isObj() ? data()["schemes"]["porcelain-dark"] : sc;
 }

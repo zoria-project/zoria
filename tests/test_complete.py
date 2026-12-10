@@ -83,7 +83,7 @@ class Motion(unittest.TestCase):
         self.assertIn("Config.reducedMotion ? 0 :", r)                                     # reduced motion: a fade only
 
     def test_the_surfaces_use_it(self):
-        self.assertIn("visible: rev.shown && !Config.dotLeaders", read("modules/sidebar/Sidebar.qml"))
+        self.assertIn("visible: rev.shown && !Config.prefsPanes", read("modules/sidebar/Sidebar.qml"))
         self.assertIn("visible: rev.shown", read("modules/launcher/Launcher.qml"))
         self.assertIn("visible: rev.shown", read("modules/osd/SessionScreen.qml"))
         self.assertIn("visible: rev.shown", read("modules/osd/Osd.qml"))

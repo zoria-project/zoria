@@ -9,7 +9,6 @@ PRESETS = _DATA["presets"]
 PUBLIC_NAMES = _DATA["publicNames"]
 ALIASES = _DATA["aliases"]
 SCHEMES = _DATA["schemes"]
-PHOSPHORS = _DATA["phosphors"]
 PALETTE = None                                  # a colour pack or the wallpaper's colours, as the shell sends them
 
 
@@ -57,10 +56,6 @@ def use_palette(pal):
 def scheme(preset):
     key, sc = call("tokens.scheme", preset, PALETTE)
     return key, _same(sc) if PALETTE is None else sc
-
-
-def with_phosphor(sc, name):
-    return _same(call("tokens.with_phosphor", sc, name), sc)
 
 
 def with_appearance(key, sc, appearance):

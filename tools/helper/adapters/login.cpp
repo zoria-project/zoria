@@ -88,9 +88,9 @@ static std::pair<std::string, std::string> fonts(const std::string& key) {
     return {face, mono};
 }
 
-std::string conf(const std::string& preset, const std::string& phosphor, const std::string& appearance, const std::string& background,
+std::string conf(const std::string& preset, const std::string& appearance, const std::string& background,
                  const js::Value& palette) {
-    auto resolved = look::resolve(preset, phosphor, appearance, palette);
+    auto resolved = look::resolve(preset, appearance, palette);
     const std::string& key = resolved.first;
     const js::Value& sc = resolved.second;
     auto [face, mono] = fonts(key);
@@ -117,7 +117,7 @@ std::string conf(const std::string& preset, const std::string& phosphor, const s
 
 // the login screen's picture: the preset's pixel-art scene ("greeter", ROADMAP 20), else the lock screen's background
 std::string wallpaper(const std::string& preset) {
-    auto [key, sc] = look::resolve(preset, "", "", js::Value());
+    auto [key, sc] = look::resolve(preset, "", js::Value());
     const js::Value& lk = look::lockOf(key);
     std::string name = lk["greeter"].str();
     if (name.empty()) name = lk["background"].str();
@@ -135,7 +135,7 @@ std::string stage(const std::string& preset, const std::string& dest) {
     std::string picture = wallpaper(preset);
     if (!picture.empty()) fs::copy_file(picture, dest + "/background.png", fs::copy_options::overwrite_existing, ec);
     else writeFileAtomic(dest + "/background.png", "");      // the file exists so its owner can be set once; empty = no picture
-    writeFileAtomic(dest + "/theme.conf.user", conf(preset, "", "", picture.empty() ? "" : "background.png", js::Value()));
+    writeFileAtomic(dest + "/theme.conf.user", conf(preset, "", picture.empty() ? "" : "background.png", js::Value()));
     return dest;
 }
 
@@ -162,25 +162,25 @@ static bool copyInto(const std::string& from, const std::string& to) {
     return readFile(from, data) && overwrite(to, data);
 }
 
-std::string sync(const std::string& preset, const std::string& phosphor, const std::string& appearance, const js::Value& palette,
+std::string sync(const std::string& preset, const std::string& appearance, const js::Value& palette,
                  const std::string& installed) {
     std::string target = installed + "/theme.conf.user", back = installed + "/background.png";
     if (systemWide(installed) || !writable(target)) return "";
     std::string picture = wallpaper(preset);
     bool use = !picture.empty() && writable(back);
     if (use) copyInto(picture, back);
-    overwrite(target, conf(preset, phosphor, appearance, use ? "background.png" : "", palette));
+    overwrite(target, conf(preset, appearance, use ? "background.png" : "", palette));
     return target;
 }
 
-std::string greeterSync(const std::string& preset, const std::string& phosphor, const std::string& appearance, const js::Value& palette,
+std::string greeterSync(const std::string& preset, const std::string& appearance, const js::Value& palette,
                         const std::string& target) {
     if (systemWide(target) || !writable(target)) return "";
     std::string back = target.substr(0, target.rfind('/') + 1) + "greeter-background.png";
     std::string picture = wallpaper(preset);
     bool use = !picture.empty() && writable(back);
     if (use) copyInto(picture, back);
-    overwrite(target, conf(preset, phosphor, appearance, use ? back : "", palette));
+    overwrite(target, conf(preset, appearance, use ? back : "", palette));
     return target;
 }
 

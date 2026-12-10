@@ -14,9 +14,8 @@ Rectangle {
     property bool plain: false     // no gradient edge (glass)
     property bool bare: false      // a GlassSurface underneath supplies tint, gloss and borders
     color: Theme.bg
-    radius: Config.surfaceStyle === "cell" || Config.surfaceStyle === "bevel" || Config.surfaceStyle === "slab" || Config.surfaceStyle === "hud" ? 0 : Config.surfaceStyle === "glass" ? (Theme.aeroBar ? Theme.radius : Math.max(10, Theme.radius)) : Theme.radius
-    readonly property bool cell: Config.surfaceStyle === "cell"      // character-cell frame (IBM 3270, MS-DOS)
-    border.width: Config.surfaceStyle === "cell" ? 0 : Config.surfaceStyle === "flat" ? (Config.flatBorders ? Theme.border : 0) : Config.surfaceStyle === "bevel" ? Math.max(2, Theme.border) : Theme.border
+    radius: Config.surfaceStyle === "bevel" || Config.surfaceStyle === "slab" || Config.surfaceStyle === "hud" ? 0 : Config.surfaceStyle === "glass" ? (Theme.aeroBar ? Theme.radius : Math.max(10, Theme.radius)) : Theme.radius
+    border.width: Config.surfaceStyle === "flat" ? (Config.flatBorders ? Theme.border : 0) : Config.surfaceStyle === "bevel" ? Math.max(2, Theme.border) : Theme.border
     readonly property bool gradientEdge: Config.borderGradient.length >= 2 && (Config.surfaceStyle === "glass" || Config.checkerTrim) && !root.plain
     border.color: gradientEdge ? "transparent" : Config.surfaceStyle === "glass" ? Qt.alpha(Theme.fg, 0.25) : Theme.line
 
@@ -75,7 +74,7 @@ Rectangle {
     // shadow colour is bright. The window must leave room for it: the bar, the dock and the panels reserve Theme.shadow.
     ShadowRings {
         z: -2
-        visible: root.shadowEnabled && Theme.shadowBlur > 0 && !root.cell
+        visible: root.shadowEnabled && Theme.shadowBlur > 0
         dy: Theme.shadowDy
         radius: root.radius
         blur: Theme.shadowBlur
@@ -122,10 +121,10 @@ Rectangle {
     // hard offset shadow: two strips outside the box (right and bottom), so a translucent or half-transparent shadow colour
     // never darkens the box itself. The window has to leave room for it: the bar, the dock and the panels do.
     readonly property bool hardShadow: root.shadowEnabled && Config.surfaceStyle !== "flat" && Config.surfaceStyle !== "bevel" && Theme.shadowBlur === 0
-        && (root.cell ? Config.shadowCells > 0 && root.ceremonial : Theme.shadow > 0)
-    readonly property int shadowX: root.cell ? Config.shadowCells * Cell.w : Theme.shadow       // shadow cells: columns right, one row down
-    readonly property int shadowY: root.cell ? Cell.h : Theme.shadow
-    readonly property color shadowInk: root.cell ? Theme.shade : Theme.shadowColor
+        && Theme.shadow > 0
+    readonly property int shadowX: Theme.shadow
+    readonly property int shadowY: Theme.shadow
+    readonly property color shadowInk: Theme.shadowColor
     Rectangle {                                                      // right edge
         z: -1; visible: root.hardShadow
         x: root.width; y: root.shadowY; width: root.shadowX; height: Math.max(0, root.height - root.shadowY + root.shadowY)
@@ -139,31 +138,9 @@ Rectangle {
         radius: root.radius > 0 ? root.radius : 0
     }
 
-    // Character-cell frame: box-drawing lines run through the middle of the outer ring of cells. Double lines (1 px,
-    // 2 px gap, 1 px) on principal surfaces when bordersDouble is on; single otherwise.
-    Item {
-        id: cellFrame
-        visible: root.cell && !root.bare
-        anchors.fill: parent; z: 9
-        readonly property bool dbl: Config.bordersDouble && root.ceremonial
-        readonly property int ix: Math.max(0, Math.floor(Cell.w / 2) - (dbl ? 2 : 0))
-        readonly property int iy: Math.max(0, Math.floor(Cell.h / 2) - (dbl ? 2 : 0))
-        Rectangle {
-            x: cellFrame.ix; y: cellFrame.iy
-            width: parent.width - 2 * cellFrame.ix; height: parent.height - 2 * cellFrame.iy
-            color: "transparent"; border.width: 1; border.color: Theme.line
-        }
-        Rectangle {
-            visible: cellFrame.dbl
-            x: cellFrame.ix + 3; y: cellFrame.iy + 3
-            width: parent.width - 2 * (cellFrame.ix + 3); height: parent.height - 2 * (cellFrame.iy + 3)
-            color: "transparent"; border.width: 1; border.color: Theme.line
-        }
-    }
-
     // Gilded double-rim mirror frame + warped Looking-Glass chessboard ribbon + card-diamond corner pips (LOOKING GLASS family)
     Rectangle {
-        visible: Config.checkerTrim && !root.cell && !root.bare
+        visible: Config.checkerTrim && !root.bare
         z: 8
         anchors.fill: parent
         anchors.margins: Math.max(2, root.border.width + 2)
@@ -174,7 +151,7 @@ Rectangle {
     }
     Canvas {
         id: checkerCanvas
-        visible: Config.checkerTrim && root.ceremonial && !root.cell && !root.bare
+        visible: Config.checkerTrim && root.ceremonial && !root.bare
         z: 8
         anchors.fill: parent
         anchors.margins: Math.max(1, root.border.width)
@@ -221,7 +198,7 @@ Rectangle {
 
     // A light along the top edge (SLAB WORKSPACE's machined magnesium, SKY GLASS's rim): inside the corners' curve
     Rectangle {
-        visible: Config.edgeLight.a > 0 && !root.cell && !root.bare
+        visible: Config.edgeLight.a > 0 && !root.bare
         z: 9
         anchors.top: parent.top; anchors.left: parent.left; anchors.right: parent.right
         anchors.topMargin: root.border.width
@@ -232,7 +209,7 @@ Rectangle {
 
     // Cut corners (GHOST): the top-left and bottom-right corners cut off at 45 degrees, the frame drawn along
     // the cut. Square surfaces only; the box is masked, so nothing of it shows past the cut.
-    readonly property int cut: root.radius === 0 && !root.cell && !root.bare ? Math.min(Config.cornerCut, Math.floor(Math.min(width, height) / 3)) : 0
+    readonly property int cut: root.radius === 0 && !root.bare ? Math.min(Config.cornerCut, Math.floor(Math.min(width, height) / 3)) : 0
     layer.enabled: root.cut > 0
     layer.effect: OpacityMask {
         maskSource: Shape {

@@ -25,14 +25,13 @@ PanelWindow {
     }
     // AERO taskbar: real glass (compositor blur behind a tinted GlassSurface) and a start orb that
     // rises above the bar's top edge. Axes decide this, not the preset name.
-    readonly property bool cellBar: Config.barStyle === "oia" || Config.barStyle === "menubar"   // IBM 3270 OIA, MS-DOS menu bar
-    readonly property int shade: cellBar ? 0 : Theme.shadow       // text-mode bars are flush rows: no shadow to leave room for
+    readonly property int shade: Theme.shadow       // room for the frame's shadow
     readonly property bool glass: Theme.aeroBar && integrated
     readonly property bool hasOrb: glass && Config.aeroStartOrb && Config.barHas("launcher")
     readonly property int orbOverhang: hasOrb ? 7 : 0
     // A floating tonal panel (STANDARD) keeps its soft shadow on every side and the same gap all round: room for the shadow
     // above it as well, the frame inset equally left and right, and input only where the frame is.
-    readonly property bool soft: Theme.tonal && Config.barInset > 0 && !cellBar
+    readonly property bool soft: Theme.tonal && Config.barInset > 0
     readonly property int halo: soft ? Theme.shadow : 0
     implicitHeight: Config.barHeight + bar.shade + orbOverhang + halo
     exclusiveZone: Config.barHeight + bar.shade + (bar.atBottom ? 0 : bar.halo)
@@ -94,16 +93,8 @@ PanelWindow {
         || ticker.visible || integrated || loadVisible || transientVisible || controlsVisible
         || actionsVisible || Config.barHas("tray") || tailVisible
 
-    // Text-mode rows (IBM 3270 OIA, MS-DOS menu bar): whole cells, no frame
-    CellBar {
-        id: cellBarView
-        anchors.fill: parent
-        bar: bar
-        visible: bar.cellBar
-    }
     Box {
         id: frame
-        visible: !bar.cellBar
         anchors.fill: parent
         anchors.rightMargin: Theme.shadow
         anchors.leftMargin: bar.soft ? Theme.shadow : 0
@@ -199,45 +190,6 @@ PanelWindow {
                     }
                 }
             }
-            // WINDOWS 3.1 menu bar (PRESETS 13.8): the system-menu box and File Options Window Help, mapped to shell actions
-            Row {
-                visible: Config.barMenus
-                Layout.fillHeight: true
-                spacing: 0
-                Repeater {
-                    model: [{ t: "[\u2500]", a: "system" }, { t: "<u>F</u>ile", a: "file" }, { t: "<u>O</u>ptions", a: "options" },
-                            { t: "<u>W</u>indow", a: "window" }, { t: "<u>H</u>elp", a: "help" }]
-                    Rectangle {
-                        id: menuItem
-                        required property var modelData
-                        readonly property bool open: (modelData.a === "system" || modelData.a === "file") && Ui.launcher
-                            || (modelData.a === "window" && Ui.workspaces) || (modelData.a === "help" && Ui.help)
-                        width: menuText.implicitWidth + 18
-                        height: parent.height
-                        color: menuMouse.containsMouse || open ? Theme.accent : "transparent"
-                        Text {
-                            id: menuText
-                            anchors.centerIn: parent
-                            textFormat: Text.StyledText
-                            text: menuItem.modelData.t
-                            color: menuMouse.containsMouse || menuItem.open ? Theme.onAccent : Theme.fg
-                            font.family: Theme.font; font.pixelSize: Theme.fontNormal
-                        }
-                        MouseArea {
-                            id: menuMouse
-                            anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                            onClicked: {
-                                bar.target()
-                                const a = menuItem.modelData.a
-                                if (a === "system" || a === "file") Ui.toggleLauncher()          // the Program Manager and its Run box
-                                else if (a === "options") Panels.setOpen("cfg", true)
-                                else if (a === "window") Ui.toggleWorkspaces()
-                                else Ui.toggleHelp()
-                            }
-                        }
-                    }
-                }
-            }
             BarButton {
                 visible: Config.barHas("launcher") && !bar.hasOrb
                 glyph: Theme.gApps
@@ -308,7 +260,7 @@ PanelWindow {
             // ---------------- retro workstation status LED bezel window (ATTACHE)
             Rectangle {
                 id: ledBezel
-                visible: Config.statusLeds && !bar.cellBar
+                visible: Config.statusLeds
                 Layout.preferredHeight: Math.max(Theme.px(24), Config.barHeight - 10)
                 Layout.preferredWidth: ledRow.implicitWidth + 14
                 Layout.alignment: Qt.AlignVCenter
@@ -604,6 +556,6 @@ PanelWindow {
     // Clickable battery tray popup.
     BatteryPopup { barWindow: bar; anchorItem: batChip }
     ShotPopup { barWindow: bar; anchorItem: shotButton }
-    CalendarPopup { barWindow: bar; anchorItem: bar.cellBar ? cellBarView.clockItem : (Config.barCenterClock ? centreClock : clock) }
-    PanelsPopup { barWindow: bar; anchorItem: bar.cellBar ? cellBarView.panelsItem : panelsButton }
+    CalendarPopup { barWindow: bar; anchorItem: Config.barCenterClock ? centreClock : clock }
+    PanelsPopup { barWindow: bar; anchorItem: panelsButton }
 }

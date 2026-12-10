@@ -19,10 +19,10 @@ def kde_scheme(name, sc):
     return call("toolkit.kde_scheme", name, sc)
 
 
-def resolve(preset, phosphor=None, appearance=None):
-    return tuple(call("toolkit.resolve", preset, phosphor, appearance, _tokens.PALETTE))
+def resolve(preset, appearance=None):
+    return tuple(call("toolkit.resolve", preset, appearance, _tokens.PALETTE))
 
 
-def apply(preset, config_home, data_home=None, phosphor=None, appearance=None, kde=True):
-    return [Path(p) for p in call("toolkit.apply", preset, str(config_home), str(data_home) if data_home else None, phosphor, appearance, kde,
+def apply(preset, config_home, data_home=None, appearance=None, kde=True):
+    return [Path(p) for p in call("toolkit.apply", preset, str(config_home), str(data_home) if data_home else None, appearance, kde,
                                   _tokens.PALETTE)]

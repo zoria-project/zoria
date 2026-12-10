@@ -100,7 +100,7 @@ class Wiring(unittest.TestCase):
     def test_switches_and_events_sound(self):
         self.assertIn("function flip() { Sounds.toggle(!checked); toggled() }", self.read("modules/settings/SettingSwitch.qml"))
         self.assertIn("Sounds.toggle(checked)", self.read("modules/settings/AeroSettingRow.qml"))
-        for f in ["modules/sidebar/Sidebar.qml", "modules/sidebar/ControlForm.qml", "modules/sidebar/ControlPrefs.qml", "modules/launcher/EverythingMenu.qml"]:
+        for f in ["modules/sidebar/Sidebar.qml", "modules/sidebar/ControlPrefs.qml", "modules/launcher/EverythingMenu.qml"]:
             self.assertIn("Sounds.toggle(", self.read(f), f)
         self.assertIn("Sounds.notification(n.appName, n.summary)", self.read("services/Notifs.qml"))
         self.assertIn("readonly property var sounds: Sounds", self.read("shell.qml"))     # made at the start, not at its first use

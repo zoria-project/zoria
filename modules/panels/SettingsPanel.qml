@@ -368,7 +368,6 @@ FloatingPanel {
                                             anchors.rightMargin: 9
                                             spacing: 9
                                             Txt {
-                                                visible: !Config.cellGrid
                                                 Layout.preferredWidth: 18
                                                 horizontalAlignment: Text.AlignHCenter
                                                 text: navItem.modelData === "BAR" && Config.barPosition === "top" ? Theme.g(0xF06FC) : Pages.icon(navItem.modelData)
@@ -553,7 +552,6 @@ FloatingPanel {
                     border.color: Theme.alpha(Theme.accent, 0.35)
                     Txt {
                         id: noteIcon
-                        visible: !Config.cellGrid
                         x: 12
                         y: 10
                         text: Theme.g(0xF02FD)
@@ -599,7 +597,7 @@ FloatingPanel {
                             anchors.leftMargin: 14
                             anchors.rightMargin: 14
                             spacing: 12
-                            Txt { visible: !Config.cellGrid; text: Pages.icon(pageLink.modelData); color: Theme.fgDim; font.pixelSize: Theme.fontNormal + 4 }
+                            Txt { text: Pages.icon(pageLink.modelData); color: Theme.fgDim; font.pixelSize: Theme.fontNormal + 4 }
                             ColumnLayout {
                                 Layout.fillWidth: true
                                 spacing: 1

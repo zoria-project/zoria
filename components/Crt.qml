@@ -36,21 +36,6 @@ Item {
 
     readonly property var pieces: Holes.pieces(width, height, holes)
 
-    // Phosphor flicker (IBM 3270 knob, off by default): a shallow, slow dip in brightness. Never under reduced motion.
-    Rectangle {
-        id: flick
-        anchors.fill: parent; z: 5
-        color: "black"
-        opacity: 0
-        visible: Config.flicker && !Config.reducedMotion
-        SequentialAnimation on opacity {
-            running: flick.visible && root.running
-            loops: Animation.Infinite
-            NumberAnimation { to: 0.07; duration: 700 }
-            NumberAnimation { to: 0.0; duration: 900 }
-        }
-    }
-
     Repeater {
         model: root.pieces
         Item {

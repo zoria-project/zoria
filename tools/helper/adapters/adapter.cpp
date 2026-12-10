@@ -57,21 +57,20 @@ int main(const std::vector<std::string>& args) {
             printf("%s\n", js::dump(js::Value::object().set("text", text).set("log", log)).c_str());
             return 0;
         }
-        //   look PRESET LOOK_HOME CONFIG_HOME DATA_HOME [--palette JSON] [--phosphor P] [--appearance A] [--root D] [--private]
+        //   look PRESET LOOK_HOME CONFIG_HOME DATA_HOME [--palette JSON] [--appearance A] [--root D] [--private]
         //     the toolkit colours, the lock screen and the prompts, written as apply.py's live() writes them
         if (args.size() >= 5 && args[0] == "look") {
             js::Value pal;
-            std::string phosphor, appearance, root = g_root;
+            std::string appearance, root = g_root;
             bool priv = false;
             for (size_t i = 5; i < args.size(); i++) {
                 if (args[i] == "--palette" && i + 1 < args.size()) pal = tokens::cleanPalette(js::parse(args[++i]));
-                else if (args[i] == "--phosphor" && i + 1 < args.size()) phosphor = args[++i];
                 else if (args[i] == "--appearance" && i + 1 < args.size()) appearance = args[++i];
                 else if (args[i] == "--root" && i + 1 < args.size()) root = args[++i];
                 else if (args[i] == "--private") priv = true;
             }
             const std::string &tool = args[1], &look = args[2];
-            look::applyToolkit(tool, look, args[4], phosphor, appearance, !priv, pal);
+            look::applyToolkit(tool, look, args[4], appearance, !priv, pal);
             look::applyLock(tool, args[3], root, pal);
             look::applyFishPrompt(tool, look, pal);
             if (priv) { look::applyZsh(tool, look, pal); look::applyBash(tool, look, pal); }
@@ -82,29 +81,28 @@ int main(const std::vector<std::string>& args) {
             for (size_t i = from; i < args.size(); i++) out += (i > from ? " " : "") + args[i];
             return out;
         };
-        //   login-sync PRESET INSTALLED GREETER [--palette JSON] [--phosphor P] [--appearance A]   (test hook: sync + greeterSync)
+        //   login-sync PRESET INSTALLED GREETER [--palette JSON] [--appearance A]   (test hook: sync + greeterSync)
         if (args.size() >= 4 && args[0] == "login-sync") {
             js::Value pal;
-            std::string phosphor, appearance;
+            std::string appearance;
             for (size_t i = 4; i < args.size(); i++) {
                 if (args[i] == "--palette" && i + 1 < args.size()) pal = tokens::cleanPalette(js::parse(args[++i]));
-                else if (args[i] == "--phosphor" && i + 1 < args.size()) phosphor = args[++i];
                 else if (args[i] == "--appearance" && i + 1 < args.size()) appearance = args[++i];
             }
-            login::sync(args[1], phosphor, appearance, pal, args[2]);
-            login::greeterSync(args[1], phosphor, appearance, pal, args[3]);
+            login::sync(args[1], appearance, pal, args[2]);
+            login::greeterSync(args[1], appearance, pal, args[3]);
             return 0;
         }
         //   sddm sync PRESET: recolour the installed theme now (only once its two files are yours: install-sddm.sh)
         if (args.size() >= 3 && args[0] == "sddm" && args[1] == "sync") {
-            std::string done = login::sync(rest(2), "", "", js::Value(), "/usr/share/sddm/themes/revish");
+            std::string done = login::sync(rest(2), "", js::Value(), "/usr/share/sddm/themes/revish");
             if (done.empty()) { fprintf(stderr, "the login theme's colours are not yours to write (install-sddm.sh prints the two commands)\n"); return 1; }
             printf("%s\n", done.c_str());
             return 0;
         }
         if (args.size() >= 3 && args[0] == "sddm" && args[1] == "wallpaper") { printf("%s\n", login::wallpaper(rest(2)).c_str()); return 0; }
         if (args.size() >= 4 && args[0] == "sddm" && args[1] == "stage") { printf("%s\n", login::stage(args[2], args[3]).c_str()); return 0; }
-        if (args.size() >= 2 && args[0] == "sddm") { fputs(login::conf(rest(1), "", "", "", js::Value()).c_str(), stdout); return 0; }
+        if (args.size() >= 2 && args[0] == "sddm") { fputs(login::conf(rest(1), "", "", js::Value()).c_str(), stdout); return 0; }
         if (args.size() >= 3 && args[0] == "presets" && args[1] == "bundle") { printf("%s\n", py::dumpsIndent(presets::bundle(rest(2)), 2).c_str()); return 0; }
         if (args.size() == 2 && args[0] == "presets" && args[1] == "table") { fputs(presets::table().c_str(), stdout); return 0; }
         if (args.size() == 1 && args[0] == "presets") { for (auto& n : presets::names()) printf("%s\n", n.c_str()); return 0; }
@@ -132,16 +130,15 @@ int main(const std::vector<std::string>& args) {
         }
         if (args.size() == 1 && args[0] == "zed-settings") { fputs(apps::setZedTheme(readStdin()).c_str(), stdout); return 0; }   // test hook
         // test hooks: zed PRESET LOOK_HOME REAL_HOME [OPTS] · firefox remove - HOME
-        //   OPTS: --palette JSON --phosphor P --appearance A
+        //   OPTS: --palette JSON --appearance A
         if (args.size() >= 4 && (args[0] == "zed" || args[0] == "firefox")) {
             js::Value pal;
-            std::string phosphor, appearance;
+            std::string appearance;
             for (size_t i = 4; i < args.size(); i++) {
                 if (args[i] == "--palette" && i + 1 < args.size()) pal = tokens::cleanPalette(js::parse(args[++i]));
-                else if (args[i] == "--phosphor" && i + 1 < args.size()) phosphor = args[++i];
                 else if (args[i] == "--appearance" && i + 1 < args.size()) appearance = args[++i];
             }
-            if (args[0] == "zed") { apps::zedApply(look::resolve(args[1], phosphor, appearance, pal).second, args[2], args[3]); return 0; }
+            if (args[0] == "zed") { apps::zedApply(look::resolve(args[1], appearance, pal).second, args[2], args[3]); return 0; }
             if (args[1] == "remove") apps::firefoxRemove(args[3]);
             return 0;
         }

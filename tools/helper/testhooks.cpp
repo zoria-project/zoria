@@ -67,7 +67,6 @@ static Add t5("tokens.public_slug", [](const js::Value& a) { return js::Value(to
 static Add t6("tokens.with_variant", [](const js::Value& a) { return tokens::withVariant(a[0], S(a[1])); });
 static Add t7("tokens.clean_palette", [](const js::Value& a) { return tokens::cleanPalette(a[0]); });
 static Add t8("tokens.scheme", [](const js::Value& a) { auto [k, sc] = tokens::scheme(S(a[0]), a[1]); return pair(k, sc); });
-static Add t9("tokens.with_phosphor", [](const js::Value& a) { return tokens::withPhosphor(a[0], S(a[1])); });
 static Add t10("tokens.with_appearance", [](const js::Value& a) { return tokens::withAppearance(S(a[0]), a[1], S(a[2]), a[3]); });
 
 static Add p1("presets.load", [](const js::Value&) { return presets::load(); });
@@ -142,12 +141,12 @@ static Add k3("keys.session_input", [](const js::Value& a) { return keys::sessio
 
 // ------------------------------------------------------------------------------------- toolkit, lock and prompts
 static Add l1("toolkit.apply", [](const js::Value& a) {
-    return strs(look::applyToolkit(S(a[0]), S(a[1]), S(a[2]), S(a[3]), S(a[4]), a[5].isNull() ? true : a[5].truthy(), a[6]));
+    return strs(look::applyToolkit(S(a[0]), S(a[1]), S(a[2]), S(a[3]), a[4].isNull() ? true : a[4].truthy(), a[5]));
 });
 static Add l2("toolkit.gtk_css", [](const js::Value& a) { return js::Value(look::gtkCss(S(a[0]), a[1])); });
 static Add l3("toolkit.qt6ct_palette", [](const js::Value& a) { return js::Value(look::qt6ctPalette(a[0])); });
 static Add l4("toolkit.kde_scheme", [](const js::Value& a) { return js::Value(look::kdeScheme(S(a[0]), a[1])); });
-static Add l5("toolkit.resolve", [](const js::Value& a) { auto [k, sc] = look::resolve(S(a[0]), S(a[1]), S(a[2]), a[3]); return pair(k, sc); });
+static Add l5("toolkit.resolve", [](const js::Value& a) { auto [k, sc] = look::resolve(S(a[0]), S(a[1]), a[2]); return pair(k, sc); });
 static Add l6("lock.render", [](const js::Value& a) { return js::Value(look::lockConf(S(a[0]), S(a[1]), a[2])); });
 static Add l7("lock.apply", [](const js::Value& a) { return js::Value(look::applyLock(S(a[0]), S(a[1]), S(a[2]), a[3])); });
 static Add l8("prompt.apply", [](const js::Value& a) { return orNull(look::applyFishPrompt(S(a[0]), S(a[1]), a[2])); });
@@ -171,10 +170,10 @@ static Add y3("ly.full", [](const js::Value& a) { return js::Value(ly::full(S(a[
 static Add z1("apps.set_zed_theme", [](const js::Value& a) { return js::Value(apps::setZedTheme(S(a[0]))); });
 static Add z2("apps.zed_apply", [](const js::Value& a) { return orNull(apps::zedApply(a[0], S(a[1]), S(a[2]))); });
 static Add z3("apps.contrast", [](const js::Value& a) { return js::Value(apps::contrast(S(a[0]), S(a[1]))); });
-static Add s1("sddm.conf", [](const js::Value& a) { return js::Value(login::conf(S(a[0]), S(a[1]), S(a[2]), S(a[3]), a[4])); });
+static Add s1("sddm.conf", [](const js::Value& a) { return js::Value(login::conf(S(a[0]), S(a[1]), S(a[2]), a[3])); });
 static Add s2("sddm.stage", [](const js::Value& a) { return js::Value(login::stage(S(a[0]), S(a[1]))); });
 static Add s3("sddm.sync", [](const js::Value& a) {
-    return orNull(a[4].isNull() ? login::sync(S(a[0]), S(a[1]), S(a[2]), a[3]) : login::sync(S(a[0]), S(a[1]), S(a[2]), a[3], S(a[4])));
+    return orNull(a[3].isNull() ? login::sync(S(a[0]), S(a[1]), a[2]) : login::sync(S(a[0]), S(a[1]), a[2], S(a[3])));
 });
 static Add s4("keysheet.sheet", [](const js::Value&) { return keysheet::sheet(); });
 
