@@ -19,7 +19,7 @@ RowLayout {
     Timer { interval: 30000; running: root.visible; repeat: true; triggeredOnStart: true; onTriggered: root.now = new Date() }
 
     AvatarDisc {
-        size: 44
+        size: Theme.px(56)
         interactive: true
         Accessible.name: "Choose your picture"
         onClicked: Avatar.pick()

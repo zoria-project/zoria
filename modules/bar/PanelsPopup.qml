@@ -8,15 +8,16 @@ import qs.components
 BarPopup {
     id: root
     name: "panels"
-    title: "PANELS // drag header to move, edges to resize"
-    popupWidth: 330
+    title: "PANELS"
+    popupWidth: 300
 
     Repeater {
         model: Panels.list
         ListRow {
             required property var modelData
+            glyph: Theme.g(modelData.glyph)
             text: modelData.label
-            detail: modelData.desc
+            aside: modelData.hint
             current: !modelData.external && Panels.isOpen(modelData.key)
             trailing: modelData.external ? "↗" : Panels.isOpen(modelData.key) ? "OPEN" : Panels.background[modelData.key] ? "TRAY" : ""
             onClicked: { Ui.targetScreen = root.barWindow.screen; Panels.toggle(modelData.key) }

@@ -10,22 +10,23 @@ Singleton {
     id: root
 
     readonly property var all: [
-        { key: "windows", label: "TASKS", alias: "tasks", desc: "recent windows with keyboard switching" },
+        { key: "windows", glyph: 0xF05AF, hint: "open windows", label: "TASKS", alias: "tasks", desc: "recent windows with keyboard switching" },
         // label = the panel's own name (window title, PANELS menu, launcher ":name");
+        // glyph = its picture in every list of panels (a codepoint of the symbols font); hint = what it is, in two words
         // alias = the plain word that also works in the launcher and IPC
-        { key: "media", label: "TAPEDECK",  alias: "media",     desc: "media center: cover, seek, players, output", hosted: true },
-        { key: "web",   label: "DRAGNET",   alias: "browser",   desc: "light web browser (separate process)", external: true, app: "dragnet" },
-        { key: "timer", label: "HOURGLASS", alias: "timer",     desc: "stopwatch, countdowns, pomodoro" },
-        { key: "notes", label: "SCRIBE",    alias: "notes",     desc: "markdown scratchpad", hosted: true },
-        { key: "strata", label: "STRATA",   alias: "journal",   desc: "the day journal: the hours you worked, what played, your own words for the day", hosted: true },
-        { key: "locket", label: "LOCKET",   alias: "passwords", desc: "passwords from your keyring, copied and gone again; your SSH and GPG keys" },
-        { key: "raven", label: "RAVEN",     alias: "send",      desc: "files to and from your other computers on this network" },
-        { key: "nox",   label: "NOX",       alias: "agent",     desc: "the local agent: its tasks, the files it touches and the flow of its work" },
-        { key: "net",   label: "SONAR",     alias: "netmon",    desc: "who your programs talk to, what can be reached, the firewall, live traffic" },
-        { key: "dl",    label: "SIPHON",    alias: "downloads", desc: "yt-dlp / aria2 / curl queue" },
-        { key: "sched", label: "ALMANAC",   alias: "sched",     desc: "systemd timers and cron", hosted: true },
-        { key: "commands", label: "COMMANDS", alias: "commands", desc: "create, order and remove custom CONTROL blocks" },
-        { key: "cfg",   label: "SETTINGS",  alias: "settings",  desc: "system settings, appearance, tuner and plugins" }
+        { key: "media", glyph: 0xF075A, hint: "music and players", label: "TAPEDECK",  alias: "media",     desc: "media center: cover, seek, players, output", hosted: true },
+        { key: "web", glyph: 0xF059F, hint: "web browser",   label: "DRAGNET",   alias: "browser",   desc: "light web browser (separate process)", external: true, app: "dragnet" },
+        { key: "timer", glyph: 0xF051F, hint: "timers", label: "HOURGLASS", alias: "timer",     desc: "stopwatch, countdowns, pomodoro" },
+        { key: "notes", glyph: 0xF03EB, hint: "notes", label: "SCRIBE",    alias: "notes",     desc: "markdown scratchpad", hosted: true },
+        { key: "strata", glyph: 0xF0328, hint: "day journal", label: "STRATA",   alias: "journal",   desc: "the day journal: the hours you worked, what played, your own words for the day", hosted: true },
+        { key: "locket", glyph: 0xF0306, hint: "passwords and keys", label: "LOCKET",   alias: "passwords", desc: "passwords from your keyring, copied and gone again; your SSH and GPG keys" },
+        { key: "raven", glyph: 0xF15C6, hint: "send files", label: "RAVEN",     alias: "send",      desc: "files to and from your other computers on this network" },
+        { key: "nox", glyph: 0xF06A9, hint: "local agent",   label: "NOX",       alias: "agent",     desc: "the local agent: its tasks, the files it touches and the flow of its work" },
+        { key: "net", glyph: 0xF0437, hint: "network",   label: "SONAR",     alias: "netmon",    desc: "who your programs talk to, what can be reached, the firewall, live traffic" },
+        { key: "dl", glyph: 0xF01DA, hint: "downloads",    label: "SIPHON",    alias: "downloads", desc: "yt-dlp / aria2 / curl queue" },
+        { key: "sched", glyph: 0xF00F0, hint: "schedules", label: "ALMANAC",   alias: "sched",     desc: "systemd timers and cron", hosted: true },
+        { key: "commands", glyph: 0xF018D, hint: "control blocks", label: "COMMANDS", alias: "commands", desc: "create, order and remove custom CONTROL blocks" },
+        { key: "cfg", glyph: 0xF0493, hint: "settings",   label: "SETTINGS",  alias: "settings",  desc: "system settings, appearance, tuner and plugins" }
     ]
     // What the menus show (bar → PANELS, the launcher's ":", the shortcut list): your order, without the ones switched off
     // (Settings → Apps → Panels; Config.panelsOrder, Config.panelsOff). SETTINGS cannot be switched off: it is the way back.

@@ -8,6 +8,8 @@ Rectangle {
     property string text: ""
     property string detail: ""
     property string trailing: ""
+    property string glyph: ""            // a picture before the name (then no "> " marker: the row's ground says which is current)
+    property string aside: ""            // a few dim words after the name, on its line
     property bool current: false
     property bool busy: false
     signal clicked()
@@ -18,13 +20,15 @@ Rectangle {
 
     Column {
         anchors.left: parent.left
-        anchors.leftMargin: 6
+        anchors.leftMargin: root.glyph !== "" ? 32 : 6
         anchors.right: rightText.left
         anchors.rightMargin: 6
         anchors.verticalCenter: parent.verticalCenter
         Text {
             width: parent.width
-            text: (root.current ? "> " : "  ") + root.text + (root.busy ? "  …" : "")
+            textFormat: root.aside !== "" ? Text.StyledText : Text.PlainText
+            text: root.aside !== "" ? root.text + "<font color='" + (mouse.containsMouse ? Theme.onAccent : Theme.fgDim) + "'>&nbsp;&nbsp;&nbsp;" + root.aside + "</font>"
+                : (root.glyph !== "" ? "" : root.current ? "> " : "  ") + root.text + (root.busy ? "  …" : "")
             elide: Text.ElideRight
             color: mouse.containsMouse ? Theme.onAccent : Theme.fg
             font.family: Theme.font
@@ -41,6 +45,18 @@ Rectangle {
             font.family: Theme.font
             font.pixelSize: 10
         }
+    }
+
+    Text {
+        visible: root.glyph !== ""
+        x: 8
+        width: 18
+        horizontalAlignment: Text.AlignHCenter
+        anchors.verticalCenter: parent.verticalCenter
+        text: root.glyph
+        color: mouse.containsMouse ? Theme.onAccent : root.current ? Theme.accent : Theme.fgDim
+        font.family: Theme.font
+        font.pixelSize: Theme.fontNormal + 2
     }
 
     Text {

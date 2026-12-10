@@ -376,12 +376,13 @@ PanelWindow {
                 { kind: "special", name: ":control — control center", act: "sidebar" }
             ].concat(Panels.list.map(p => ({
                 kind: "special",
-                name: (":" + p.label.toLowerCase()).padEnd(11, " ") + "— " + p.desc + (Panels.isOpen(p.key) ? "   [open]" : ""),
+                name: Theme.g(p.glyph) + "  " + p.label.padEnd(10, " ") + "  " + p.hint + (Panels.isOpen(p.key) ? "   · open" : ""),
+                find: ":" + p.label.toLowerCase(),
                 alias: ":" + p.alias,
                 act: "panel", panel: p.key
             }))).concat([
                 { kind: "special", name: ":reload  — reload shell", act: "reload" }
-            ]).filter(s => q === ":" || s.name.indexOf(q) === 0 || (s.alias && s.alias.indexOf(q) === 0))
+            ]).filter(s => q === ":" || (s.find || s.name).indexOf(q) === 0 || (s.alias && s.alias.indexOf(q) === 0))
         }
         // ---------------- one search over everything
         const hits = []
@@ -420,7 +421,7 @@ PanelWindow {
                 if (sc < 35 && q.length >= 3 && String(p.desc || "").toLowerCase().indexOf(q) >= 0) sc = 35
                 if (sc < 35) continue
                 panelNames.push(String(p.label))
-                hits.push({ kind: "special", name: p.label + "  —  " + p.desc + (Panels.isOpen(p.key) ? "   [open]" : ""), act: "panel", panel: p.key, s: sc + 8 })
+                hits.push({ kind: "special", name: Theme.g(p.glyph) + "  " + p.label + "   " + p.hint + (Panels.isOpen(p.key) ? "   · open" : ""), act: "panel", panel: p.key, s: sc + 8 })
             }
         }
 

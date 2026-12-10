@@ -550,39 +550,88 @@ PanelWindow {
 
                             readonly property string content: Admin.loading && Admin.text === "" ? "loading…" : Admin.text
 
-                            // measured once at the base size; the visible text picks the largest size that fits
-                            Text {
-                                id: measure
-                                visible: false
-                                text: textPane.content
-                                font.family: Theme.terminalFont
-                                font.pixelSize: 12
-                                textFormat: Text.PlainText
+                            // A terminal's grid, not flowing text (the user, 2026-12-10: fastfetch came apart): an icon or
+                            // a CJK letter comes from another font with another width, and every column after it slid.
+                            // Each character is put in its own cell, a wide one (CJK, full-width forms) in two.
+                            readonly property var lines: content.split("\n")
+                            function wide(c) {
+                                return (c >= 0x1100 && c <= 0x115F) || (c >= 0x2E80 && c <= 0xA4CF) || (c >= 0xAC00 && c <= 0xD7A3) || (c >= 0xF900 && c <= 0xFAFF)
+                                    || (c >= 0xFE30 && c <= 0xFE4F) || (c >= 0xFF00 && c <= 0xFF60) || (c >= 0xFFE0 && c <= 0xFFE6) || (c >= 0x1F300 && c <= 0x1FAFF)
                             }
-                            readonly property real fit: measure.implicitWidth > 0
-                                ? Math.min((width - 48) / measure.implicitWidth, (height - 48) / measure.implicitHeight) : 1
+                            function cellsOf(line) { let n = 0; for (const ch of line) n += wide(ch.codePointAt(0)) ? 2 : 1; return n }
+                            readonly property int cols: lines.reduce((n, l) => Math.max(n, cellsOf(l)), 1)
+                            // one cell, measured on real text (ten letters, for the fraction): at the base size and as shown
+                            Text { id: base; visible: false; text: "MMMMMMMMMM"; font.family: Theme.terminalFont; font.pixelSize: 12; textFormat: Text.PlainText }
+                            Text { id: cell; visible: false; text: "MMMMMMMMMM"; font.family: Theme.terminalFont; font.pixelSize: textPane.fittedSize; textFormat: Text.PlainText }
+                            readonly property real cw: cell.implicitWidth / 10
+                            readonly property real lh: Math.ceil(cell.implicitHeight)
+                            // measured at the base size; the visible text picks the largest size that fits
+                            readonly property real fit: Math.min((width - 48) / Math.max(1, cols * base.implicitWidth / 10), (height - 48) / Math.max(1, lines.length * base.implicitHeight))
                             readonly property int fittedSize: Admin.pane.align === "left"
                                 ? Math.max(10, Math.min(15, Math.floor(12 * fit)))
                                 : Math.max(10, Math.min(26, Math.floor(12 * fit)))
+                            // the text as pieces with a place on the grid: a run of plain letters is one piece (the terminal
+                            // font keeps its own columns), anything else (an icon, a braille dot of the picture, a CJK letter)
+                            // is a piece of its own, centred in its cell or its two
+                            readonly property var pieces: {
+                                const out = []
+                                for (let r = 0; r < lines.length; r++) {
+                                    let col = 0, run = "", at = 0
+                                    for (const ch of lines[r]) {
+                                        const c = ch.codePointAt(0)
+                                        if (c < 0x250 || (c >= 0x2500 && c <= 0x259F)) {       // letters, and box drawing (the font's own)
+                                            if (c >= 0x2500) { if (run.trim() !== "") out.push({ r: r, c: at, t: run, w: 0 }); run = ""; out.push({ r: r, c: col, t: ch, w: 1 }); col += 1; at = col; continue }
+                                            if (run === "") at = col
+                                            run += ch
+                                            col += 1
+                                            continue
+                                        }
+                                        if (run.trim() !== "") out.push({ r: r, c: at, t: run, w: 0 })
+                                        run = ""
+                                        const w = wide(c) ? 2 : 1
+                                        out.push({ r: r, c: col, t: ch, w: w })
+                                        col += w
+                                        at = col
+                                    }
+                                    if (run.trim() !== "") out.push({ r: r, c: at, t: run, w: 0 })
+                                }
+                                return out
+                            }
 
                             Flickable {
                                 anchors.fill: parent
                                 anchors.margins: 14
                                 clip: true
-                                contentWidth: Math.max(width, rawText.implicitWidth)
-                                contentHeight: Math.max(height, rawText.implicitHeight)
+                                contentWidth: Math.max(width, rawText.width)
+                                contentHeight: Math.max(height, rawText.height)
                                 boundsBehavior: Flickable.StopAtBounds
 
-                                Text {
+                                Item {
                                     id: rawText
                                     readonly property bool leftAligned: Admin.pane.align === "left"
-                                    x: leftAligned ? 6 : Math.max(0, (parent.width - implicitWidth) / 2)
-                                    y: leftAligned ? 4 : Math.max(0, (parent.height - implicitHeight) / 2)
-                                    text: textPane.content
-                                    color: Theme.fg
-                                    font.family: Theme.terminalFont
-                                    font.pixelSize: textPane.fittedSize
-                                    textFormat: Text.PlainText
+                                    x: leftAligned ? 6 : Math.max(0, (parent.width - width) / 2)
+                                    y: leftAligned ? 4 : Math.max(0, (parent.height - height) / 2)
+                                    width: Math.ceil(textPane.cols * textPane.cw) + 2
+                                    height: textPane.lines.length * textPane.lh + 2
+                                    Accessible.role: Accessible.StaticText
+                                    Accessible.name: textPane.content
+                                    Repeater {
+                                        model: textPane.pieces
+                                        Text {
+                                            required property var modelData
+                                            x: modelData.c * textPane.cw
+                                            y: modelData.r * textPane.lh
+                                            width: modelData.w > 0 ? modelData.w * textPane.cw : implicitWidth
+                                            height: textPane.lh
+                                            horizontalAlignment: modelData.w > 0 ? Text.AlignHCenter : Text.AlignLeft
+                                            verticalAlignment: Text.AlignVCenter
+                                            text: modelData.t
+                                            color: Theme.fg
+                                            font.family: Theme.terminalFont
+                                            font.pixelSize: textPane.fittedSize
+                                            textFormat: Text.PlainText
+                                        }
+                                    }
                                 }
                             }
                         }

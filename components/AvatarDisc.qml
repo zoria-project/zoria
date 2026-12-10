@@ -28,7 +28,15 @@ Item {
     }
     Canvas {
         id: face
-        anchors.fill: parent
+        // Drawn at three times its size and shown scaled down: a canvas has one pixel a unit, whatever the screen's
+        // scale, and a 512 px picture put straight into 44 of them came out coarse (the user, 2026-12-10).
+        readonly property int over: 3
+        width: root.size * over
+        height: root.size * over
+        scale: 1 / over
+        transformOrigin: Item.TopLeft
+        smooth: true
+        antialiasing: true
         property string src: Avatar.source
         property string loaded: ""
         property bool ready: false
@@ -43,6 +51,7 @@ Item {
         onImageLoaded: { ready = src !== "" && isImageLoaded(src) && !isImageError(src); requestPaint() }
         onPaint: {
             const ctx = getContext("2d")
+            ctx.imageSmoothingEnabled = true
             ctx.clearRect(0, 0, width, height)
             if (!ready) return
             ctx.save()

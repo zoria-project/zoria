@@ -256,7 +256,7 @@ Item {
         if (node === "panels") {
             return (Panels.list || []).map(p => ({
                 kind: "act",
-                glyph: "󰕮",
+                glyph: Theme.g(p.glyph),
                 label: p.label || p.key.toUpperCase(),
                 badge: Panels.isOpen(p.key) ? "open" : "",
                 desc: p.desc || "",

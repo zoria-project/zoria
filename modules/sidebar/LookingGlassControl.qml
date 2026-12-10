@@ -259,7 +259,7 @@ PanelWindow {
                             }
 
                             AvatarDisc {
-                                size: Theme.px(36)
+                                size: Theme.px(52)
                                 interactive: true
                                 Accessible.name: "Choose account picture"
                                 onClicked: Avatar.pick()
