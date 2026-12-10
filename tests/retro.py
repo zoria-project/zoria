@@ -71,7 +71,7 @@ def main():
         wl.move_cursor(env, 1279, 719)
         call(env, "action", "run", "ui:control")
         time.sleep(2)
-        check("revish-sidebar" in namespaces(env), "CONTROL opens the Preferences window")
+        check("revish-prefs" in namespaces(env), "CONTROL opens the Preferences window")
         first = grim(env, out / "next-prefs-0.png")
         check(count(first, theme("slab-workspace", "bgAlt"), box=(380, 240, 900, 450)) > 40000, "the pane is a well in the preset's own colour")
         call(env, "control", "pane", "1")

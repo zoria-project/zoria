@@ -190,6 +190,14 @@ PanelWindow {
             return pinnedApps.map(e => ({ kind: "app", name: e.name, entry: e }))
         return categoryGroups.map(g => ({ kind: "category", name: g.label, count: g.count }))
     }
+    // the two-pane menu's height: what the places pane and the pins need (room for five rows at least, for the
+    // categories of All Programs), never more than 470; a few pins no longer leave an empty white well
+    readonly property real classicNeed: {
+        const frame = glassStart ? 14 : 2 * (Theme.pad + 4)
+        const left = Math.max(5, pinnedApps.length) * 42 + 4 + 2 + 30 + 2 + 34
+        const right = (classicPlaces ? classicPlaces.implicitHeight : 0) + 24
+        return Math.min(470, Math.max(left, right) + frame)
+    }
     readonly property var classicCategoryApps: apps.filter(e => categoryFor(e) === selectedCategory)
 
     readonly property bool clipMode: query.startsWith(";")
@@ -655,6 +663,13 @@ PanelWindow {
         MouseArea { anchors.fill: parent; onClicked: Ui.launcher = false }
     }
 
+    GlassUnder {                                   // Wayfire: the blur under the glass start menu only
+        id: startUnder
+        screen: root.screen
+        wanted: root.glassStart && root.opened && root.cornerMode
+        area: Qt.rect(card.x, card.y, card.width, card.height)
+    }
+
     Loader {                                       // the plain start menu, at the corner the launcher opens from
         id: cascadeLoader
         active: Config.launcherStyle === "cascade"
@@ -684,7 +699,7 @@ PanelWindow {
             ? Math.min(root.attacheMenu ? 460 : root.classicMode && Config.surfaceStyle === "glass" ? 472 : root.classicMode ? 520 : 540, parent.width - 12)
             : Math.min(root.paletteMode || root.showJob ? Config.launcherWideWidth : Config.launcherWidth, parent.width - 60)
         height: root.fullscreenMode ? root.safeHeight : root.cornerMode
-            ? Math.min(root.attacheMenu ? 480 : root.classicMode ? 470 : Config.launcherHeight,      // the two-pane menu: no taller than its two panes need
+            ? Math.min(root.attacheMenu ? 480 : root.classicHome ? root.classicNeed : root.classicMode ? 470 : Config.launcherHeight,      // the two-pane menu: no taller than its two panes need
                 root.safeHeight)
             : Math.min(root.paletteMode || root.showJob ? Config.launcherWideHeight : Config.launcherHeight, root.safeHeight)
         brackets: !root.cornerMode && !root.fullscreenMode
@@ -701,6 +716,7 @@ PanelWindow {
             anchors.fill: parent
             visible: root.glassStart
             radius: 8
+            tintAlpha: startUnder.active ? 0 : Config.glassTintAlpha
         }
 
         ColumnLayout {
@@ -1252,6 +1268,7 @@ PanelWindow {
                     border.color: root.glassStart ? Qt.alpha("white", 0.25) : Theme.lineDim
 
                     ColumnLayout {
+                        id: classicPlaces
                         visible: !root.allPrograms
                         anchors.fill: parent
                         anchors.margins: 7

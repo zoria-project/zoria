@@ -461,7 +461,7 @@ class AeroTests(unittest.TestCase):
         h, _ = hyprland.render(tokens("aero"), [], ROOT)
         self.assertRegex(h, r"blur \{\s+enabled = true\s+size = 12\s+passes = 4")
         w, log = wayfire.render(tokens("aero"), [], ROOT)
-        self.assertIn('blur_by_default = app_id is "dock" or', w)
+        self.assertIn('blur_by_default = app_id is "dock" | app_id is "revish-glass" | ', w)
         self.assertTrue(any("namespace rule" in l for l in log))
 
     def test_non_glass_presets_do_not_blur(self):

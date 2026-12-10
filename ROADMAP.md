@@ -924,8 +924,8 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     Done in the code: the glass looks' blur from 8 x 3 to 12 x 4; two faint reflections beside the highlight band on
     every shell glass surface; a new button style `gloss` in the Wayfire frame plugin (a lit body, a bright upper
     half, a light rim inside a dark one, a glow under the pointer) set for SKY GLASS, STARGLASS and LAGOON. The
-    plugin compiles; NOT yet looked at in a private session (`tests/wdeco.py`), and it reaches a running Wayfire
-    only at the next login. On Hyprland the title-bar buttons are the bar plugin's own and stay flat.
+    plugin compiles; looked at in a private session (`tests/wdeco.py`): three lit glass keys, close in red glass;
+    it reaches a running Wayfire only at the next login. On Hyprland the title-bar buttons are the bar plugin's own and stay flat.
 
 75. **ZAIAC: the new name, in stages.** The user, 2026-12-10: the shell is renamed ZAIAC (Zeitgeist of Artistic
     Interfaces and Computing; zając, the hare of its mark). "Zeitgeist is a strong word, but we offer a great deal":
@@ -1079,8 +1079,15 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     every look, not only SKY GLASS (74's `gloss` style is the first step; the frames' other button styles and
     Hyprland's title buttons follow).
 92. **A gentle blur under the start menu** where the look has glass, so its text reads over a busy wallpaper.
+    Done 2026-12-10 on Wayfire. Its blur rule joined the names with "or", which Wayfire reads as the first name
+    only: nothing but the taskbar was ever blurred. Now "|", and the full-screen windows (the launcher, the admin
+    panel, CONTROL's preferences, now "revish-prefs") are out of the rule, since Wayfire blurs a whole surface; the
+    glass start menu puts `components/GlassUnder.qml` under itself instead, a surface of its shape carrying the
+    glass's tint (Wayfire shows the blur in proportion to the surface's alpha). Seen over a striped wallpaper.
 93. **An empty start menu stays small.** With only three pins it takes far more room than it needs: the pinned
     part grows with the pins, the menu with it.
+    Done 2026-12-10: the two-pane menu is as tall as its places pane or its pins need (five rows at least, 470 at
+    most): 332 with three pins (`Launcher.classicNeed`).
 94. **LOOKING GLASS improved** (the launcher; what exactly to be shown as a concept first).
 95. **Dragging files out of INDEX and the other utilities** (into other programs, onto the desktop, into
     STRATA's attachments), and a sweep for any utility where it was forgotten.

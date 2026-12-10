@@ -25,7 +25,9 @@ static const std::map<std::string, std::string> KEYS = {{"Return", "KEY_ENTER"},
 static const std::vector<std::string> PLUGINS = {"autostart", "command", "decoration", "place", "animate", "blur", "wm-actions", "vswitch", "window-rules",
     "move", "resize", "grid", "switcher", "scale", "expo", "foreign-toplevel", "ext-toplevel", "session-lock", "idle", "ipc", "ipc-rules", "wsets", "shortcuts-inhibit", "xdg-activation"};
 static const std::vector<std::string> OPTIONAL = {"winshadows", "focus-change", "workspace-names"};
-static const std::vector<std::string> BLUR_NAMESPACES = {"dock", "revish-launcher", "revish-notifications", "revish-osd", "revish-sidebar", "revish-admin"};
+// whole surfaces: only those the size of their glass; a full-screen window with glass in it puts a GlassUnder
+// (components/GlassUnder.qml, "revish-glass") under that glass instead
+static const std::vector<std::string> BLUR_NAMESPACES = {"dock", "revish-glass", "revish-notifications", "revish-osd", "revish-sidebar"};
 static const std::vector<std::string> OWN_FRAMES = {"dragnet"};
 const char* BEGIN = "# >>> revish";
 const char* END = "# <<< revish";
@@ -265,7 +267,7 @@ Result render(const js::Value& t, const js::Value& shortcuts, const std::string&
     for (auto& n : BLUR_NAMESPACES) blurRule.push_back("app_id is \"" + n + "\"");
     L.insert(L.end(), {"[blur]", "method = kawase", "kawase_offset = " + (bl.truthy() ? py::flt(bl["size"].num() / 4) : std::string("2")),
                        "kawase_iterations = " + (bl.truthy() ? py::str(bl["passes"]) : std::string("2")),
-                       "blur_by_default = " + (bl.truthy() ? joinStr(blurRule, " or ") : std::string("none"))});
+                       "blur_by_default = " + (bl.truthy() ? joinStr(blurRule, " | ") : std::string("none"))});
     if (!bl.truthy()) log.push_back("blur=none: stock blur plugin loaded but blur_by_default = none");
     else log.push_back("Wayfire blurs shell surfaces by namespace rule (whole surface; no protocol support in 0.11)");
     const js::Value& sh = t["shadow"];
