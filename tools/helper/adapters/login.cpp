@@ -247,6 +247,12 @@ std::string label(const keys::Action& a) {
         if (!found) word = firstWord(what);
         return word + (endsWith(what, "+") ? " up" : endsWith(what, "-") ? " down" : "");
     }
+    std::string to = a.size() > 2 ? py::str(a[2]) : "";
+    if (kind == "wm" && (to == "prev" || to == "next")) {
+        std::string which = to == "prev" ? "previous" : "next";
+        if (what == "workspace") return "go to the " + which + " workspace";
+        if (what == "sendto") return "send the window to the " + which + " workspace";
+    }
     const std::string* f = find(WM, what);
     std::string text = f ? *f : what;
     size_t p = text.find("{0}");

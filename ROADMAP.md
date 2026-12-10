@@ -774,6 +774,18 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     workspace consistent across both modes. Verify the bindings on Wayfire, Hyprland and labwc for the modes
     each compositor supports, and show the available shortcuts in the shell's key guide.
 
+    Done 2026-12-10, as one table of keys for both ways of working (`assets/keys.json`), each compositor doing
+    what it can with it. Already there: Alt+Tab and Alt+Shift+Tab go through the windows and raise the one chosen;
+    Super+Arrows move the focus to the neighbour; Super+1..9 go to a workspace and Super+Shift+1..9 send the window
+    there. Added: **Super+Ctrl+Left / Right** go to the neighbouring workspace and **with Shift** take the window
+    along (Wayfire's vswitch, Hyprland's relative workspaces, labwc's own actions); **Super+Shift+Arrows** on
+    Wayfire, where they did nothing, put a stacking window on the left or right half, fill the screen (Up) and give
+    it its size back (Down) through the grid plugin. On Hyprland Super+Shift+Arrows move the window within the
+    layout as before. The key guide (Super+/) lists them in words. `tests/nav_keys.py`: on Wayfire every key is
+    pressed for real; on Hyprland each dispatcher the adapter writes is run by Hyprland (a nested Hyprland runs no
+    binding for a test's keys). Not there: moving a tiled window by key on Wayfire (simple-tile moves with the
+    pointer only), and no check on labwc (experimental; its bindings are written, not pressed).
+
 ## Launchers and desktop customisation
 
 67. **Improve the Panels section in every launcher.** Use the same panel names and actions across launcher

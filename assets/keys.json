@@ -115,6 +115,38 @@
    ]
   ],
   [
+   "Meta+Ctrl+Left",
+   [
+    "wm",
+    "workspace",
+    "prev"
+   ]
+  ],
+  [
+   "Meta+Ctrl+Right",
+   [
+    "wm",
+    "workspace",
+    "next"
+   ]
+  ],
+  [
+   "Meta+Ctrl+Shift+Left",
+   [
+    "wm",
+    "sendto",
+    "prev"
+   ]
+  ],
+  [
+   "Meta+Ctrl+Shift+Right",
+   [
+    "wm",
+    "sendto",
+    "next"
+   ]
+  ],
+  [
    "Meta+Tab",
    [
     "qs",

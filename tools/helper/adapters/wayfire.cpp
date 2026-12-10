@@ -242,6 +242,14 @@ Result render(const js::Value& t, const js::Value& shortcuts, const std::string&
                            "fade_duration = " + ms + "ms linear", "zoom_duration = " + ms + "ms linear"});
     }
     L.insert(L.end(), {"[grid]", "type = crossfade", "duration = 200ms circle"});
+    // Windows that stack are moved by the grid plugin: to the left or the right half, up to the whole screen, down to
+    // where they were. (Tiled windows keep their place in the layout: simple-tile moves them with the pointer only.)
+    if (!(tiled && opt.tiledPlugin)) {
+        static const std::map<std::string, std::string> SLOT = {{"left", "slot_l"}, {"right", "slot_r"}, {"up", "slot_c"}, {"down", "restore"}};
+        for (auto& [k, act] : table)
+            if (act[0].str() == "wm" && act[1].str() == "move" && act.size() > 2 && SLOT.count(act[2].str()))
+                L.push_back(SLOT.at(act[2].str()) + " = " + activator(k));
+    }
     const js::Value& bl = t["blur"];
     std::vector<std::string> blurRule;
     for (auto& n : BLUR_NAMESPACES) blurRule.push_back("app_id is \"" + n + "\"");
@@ -279,6 +287,15 @@ Result render(const js::Value& t, const js::Value& shortcuts, const std::string&
     if (t["grid"].isArr() && t["grid"].a.size() == 2 && t["grid"][0].num() == 1 && t["grid"][1].num() == 4)
         L.insert(L.end(), {"binding_up = <super> KEY_PAGEUP", "binding_down = <super> KEY_PAGEDOWN"});
     if ((t.has("places") ? t["places"].num() : 4) >= 9) L.push_back("duration = 0ms");
+    // the neighbouring workspace, and the window taken along (vswitch's own bindings; the keys are the table's)
+    for (auto& [k, act] : table) {
+        if (act[0].str() != "wm" || act.size() < 3 || !act[2].isStr()) continue;
+        std::string what = act[1].str(), to = act[2].str();
+        if (to != "prev" && to != "next") continue;
+        std::string side = to == "prev" ? "left" : "right";
+        if (what == "workspace") L.push_back("binding_" + side + " = " + activator(k));
+        else if (what == "sendto") L.push_back("with_win_" + side + " = " + activator(k));
+    }
     for (long long n = 1; n <= std::min(9LL, gw * gh); n++) {
         L.push_back("binding_" + std::to_string(n) + " = <super> KEY_" + std::to_string(n));
         L.push_back("send_win_" + std::to_string(n) + " = <super> <shift> KEY_" + std::to_string(n));
@@ -323,7 +340,8 @@ Result render(const js::Value& t, const js::Value& shortcuts, const std::string&
             continue;
         }
         if (kind == "wm") {
-            if (act[1].str() == "move" && act[2].str() == "left") log.push_back("Meta+Shift+Arrows (move window) has no stock Wayfire action; use the grid plugin or drag");
+            if (act[1].str() == "move" && act[2].str() == "left" && tiled && opt.tiledPlugin)
+                log.push_back("Meta+Shift+Arrows: tiled windows are moved with the pointer (simple-tile has no key for it); stacking windows snap by the grid plugin");
             continue;
         }
         if (kind == "qs" && OWN.count(act[1].str())) continue;

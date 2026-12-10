@@ -146,6 +146,8 @@ static void bindShared(xml::Node& keyboard, const js::Value& s) {
         else if (what == "float") bind().add("action", {{"name", "ToggleMaximize"}});
         else if (what == "move") bind().add("action", {{"name", "SnapToEdge"}, {"direction", arg}});
         else if (what == "cycle") bind().add("action", {{"name", arg == "next" ? "NextWindow" : "PreviousWindow"}});
+        else if (what == "workspace" && (arg == "prev" || arg == "next")) bind().add("action", {{"name", "GoToDesktop"}, {"to", arg == "prev" ? "left" : "right"}});
+        else if (what == "sendto" && (arg == "prev" || arg == "next")) bind().add("action", {{"name", "SendToDesktop"}, {"to", arg == "prev" ? "left" : "right"}});
         else if (what == "workspace" && pyInt(action[2]) <= desktops) bind().add("action", {{"name", "GoToDesktop"}, {"to", arg}});
         else if (what == "sendto" && pyInt(action[2]) <= desktops) bind().add("action", {{"name", "SendToDesktop"}, {"to", arg}});
     }

@@ -143,8 +143,9 @@ std::string bindLine(const std::string& key, const keys::Action& action, const s
         else if (name == "float") rest = "togglefloating,";
         else if (name == "focus") rest = "movefocus, " + d;
         else if (name == "move") rest = "movewindow, " + d;
-        else if (name == "workspace") rest = "workspace, " + arg;
-        else if (name == "sendto") rest = "movetoworkspace, " + arg;
+        // "prev" / "next": the neighbouring workspace of this monitor (r-1, r+1: empty ones count, as on the others)
+        else if (name == "workspace") rest = "workspace, " + (arg == "prev" ? "r-1" : arg == "next" ? "r+1" : arg);
+        else if (name == "sendto") rest = "movetoworkspace, " + (arg == "prev" ? "r-1" : arg == "next" ? "r+1" : arg);
         else throw std::out_of_range(name);
     }
     return replaceAll("bind = " + mod + ", " + k + ", " + rest, " ,", ",");
@@ -482,8 +483,8 @@ Result renderLua(const js::Value& t, const js::Value& shortcuts, const std::stri
             else if (name == "float") dsp = "hl.dsp.window.float({ action = \"toggle\" })";
             else if (name == "focus") dsp = "hl.dsp.focus({ direction = " + luaString(action.size() > 2 ? a : "None") + " })";
             else if (name == "move") dsp = "hl.dsp.window.move({ direction = " + luaString(action.size() > 2 ? a : "None") + " })";
-            else if (name == "workspace") dsp = "hl.dsp.focus({ workspace = " + a + " })";
-            else if (name == "sendto") dsp = "hl.dsp.window.move({ workspace = " + a + " })";
+            else if (name == "workspace") dsp = "hl.dsp.focus({ workspace = " + (a == "prev" ? "\"r-1\"" : a == "next" ? "\"r+1\"" : a) + " })";
+            else if (name == "sendto") dsp = "hl.dsp.window.move({ workspace = " + (a == "prev" ? "\"r-1\"" : a == "next" ? "\"r+1\"" : a) + " })";
             if (name == "cycle") {
                 std::string arg = a == "next" ? "" : "{ next = false }";
                 out.push_back("hl.bind(" + k + ", function() hl.dispatch(hl.dsp.window.cycle_next(" + arg + ")); hl.dispatch(hl.dsp.window.bring_to_top()) end)");
