@@ -913,6 +913,11 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     style with every surface, dock and launcher; what breaks is fixed or the combination is not offered.
 82. **HALCYON's sub-presets.** Two of them; names offered as choices (66).
 83. **Super+Arrows move windows on Wayfire** (to the half, the neighbouring screen or workspace, as on Hyprland).
+    Done 2026-12-10 by the keys session (b388388): where windows stack, Super+Left/Right put the window on that
+    half, Up fills the screen, Down gives its size back; focus by direction is Super+Alt+Arrows there. Where
+    windows tile, Super+Arrows stay the focus (a tiled window can not be moved by key). To the neighbouring
+    workspace is Super+Ctrl+Shift+Arrows. `tests/nav_keys.py wayfire`, real key presses. Not done: to the
+    neighbouring screen (no key yet).
 84. **The niche settings looked at and made simple.** For example choosing the keyboard layout: picked, not typed.
     Begun 2026-12-10: the keyboard layouts are picked by name (`modules/settings/KeyboardLayouts.qml`: chosen ones as
     chips to reorder, a click for a layout's variants, every layout the system knows found by typing), and the
