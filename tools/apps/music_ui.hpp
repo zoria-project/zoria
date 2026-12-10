@@ -69,14 +69,13 @@ public:
         QPainter p(this);
         const int bar = 3, gap = 1, n = std::max(1, width() / (bar + gap));
         const double mid = height() / 2.0;
-        p.fillRect(QRectF(0, mid - 0.5, width(), 1), faint);
+        p.fillRect(QRect(0, int(mid), width(), 1), faint);
         int start = std::max(0, int(past.size()) - n);
         for (int i = start; i < int(past.size()); i++) {
             double x = width() - double(past.size() - i) * (bar + gap);
             double up = past[size_t(i)].first * (mid - 1), down = past[size_t(i)].second * (mid - 1);
-            QColor c = ink;
-            c.setAlphaF(0.35 + 0.65 * double(i - start) / std::max(1, int(past.size()) - start));   // older, fainter
-            p.fillRect(QRectF(x, mid - up, bar, up + down), c);
+            // whole pixels and one solid colour: the bars stay sharp however old they are
+            p.fillRect(QRect(int(x), int(std::lround(mid - up)), bar, std::max(1, int(std::lround(up + down)))), ink);
         }
     }
 };
@@ -129,6 +128,74 @@ public:
     void mouseReleaseEvent(QMouseEvent*) override { held = -1; update(); if (released) released(); }
 };
 
+// ---- the place in the song: a click goes there (no dragging needed), the wheel steps five seconds
+class SeekBar : public QSlider {
+public:
+    std::function<void(double)> jump;            // 0..1 of the song
+    std::function<void(int)> step;               // seconds, back or forth
+    SeekBar() : QSlider(Qt::Horizontal) { setRange(0, 1000); setCursor(Qt::PointingHandCursor); setFocusPolicy(Qt::NoFocus); }
+    void mousePressEvent(QMouseEvent* ev) override {
+        if (ev->button() == Qt::LeftButton && width() > 0) {
+            double f = std::clamp(ev->position().x() / double(width()), 0.0, 1.0);
+            setValue(int(std::lround(f * 1000)));
+            if (jump) jump(f);
+        }
+        QSlider::mousePressEvent(ev);
+    }
+    void wheelEvent(QWheelEvent* ev) override { if (step) step(ev->angleDelta().y() > 0 ? 5 : -5); ev->accept(); }
+};
+
+// ---- questions and choices: one window for each kind, wide enough to read and never smaller than its minimum
+inline bool askText(QWidget* parent, const QString& title, const QString& label, QString& value, const QString& placeholder = QString()) {
+    QDialog d(parent);
+    d.setWindowTitle(title);
+    d.setMinimumSize(480, 150);
+    auto* col = new QVBoxLayout(&d);
+    col->setContentsMargins(18, 16, 18, 14);
+    col->setSpacing(10);
+    auto* l = new QLabel(label);
+    l->setWordWrap(true);
+    auto* edit = new QLineEdit(value);
+    edit->setPlaceholderText(placeholder);
+    edit->selectAll();
+    auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
+    col->addWidget(l);
+    col->addWidget(edit);
+    col->addStretch(1);
+    col->addWidget(buttons);
+    QObject::connect(buttons, &QDialogButtonBox::accepted, &d, &QDialog::accept);
+    QObject::connect(buttons, &QDialogButtonBox::rejected, &d, &QDialog::reject);
+    if (d.exec() != QDialog::Accepted) return false;
+    value = edit->text().trimmed();
+    return true;
+}
+inline void tellUser(QWidget* parent, const QString& title, const QString& text) {
+    QDialog d(parent);
+    d.setWindowTitle(title);
+    d.setMinimumSize(460, 170);
+    auto* col = new QVBoxLayout(&d);
+    col->setContentsMargins(18, 16, 18, 14);
+    auto* l = new QLabel(text);
+    l->setWordWrap(true);
+    l->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok);
+    col->addWidget(l, 1);
+    col->addWidget(buttons);
+    QObject::connect(buttons, &QDialogButtonBox::accepted, &d, &QDialog::accept);
+    d.exec();
+}
+// a file or a folder to choose: the toolkit's own chooser in the player's look, opened large enough to work in
+inline QString chooseFile(QWidget* parent, const QString& title, const QString& from, const QString& filter, bool folder) {
+    QFileDialog d(parent, title, from, filter);
+    d.setOption(QFileDialog::DontUseNativeDialog, true);
+    d.setFileMode(folder ? QFileDialog::Directory : QFileDialog::ExistingFile);
+    if (folder) d.setOption(QFileDialog::ShowDirsOnly, true);
+    d.setMinimumSize(820, 540);
+    d.resize(900, 600);
+    d.setViewMode(QFileDialog::Detail);
+    return d.exec() == QDialog::Accepted && !d.selectedFiles().isEmpty() ? d.selectedFiles().first() : QString();
+}
+
 class Window : public QMainWindow {
 public:
     Engine* e;
@@ -147,7 +214,8 @@ public:
     QPushButton* eqOn = new QPushButton("On");
     Levels* levels;
     QLabel *cover = new QLabel, *title = new QLabel, *byline = new QLabel, *posLabel = new QLabel("0:00"), *lenLabel = new QLabel("0:00");
-    QSlider *seek = new QSlider(Qt::Horizontal), *vol = new QSlider(Qt::Horizontal);
+    SeekBar* seek = new SeekBar;
+    QSlider* vol = new QSlider(Qt::Horizontal);
     QToolButton *playBtn = new QToolButton, *shuffleBtn = new QToolButton, *repeatBtn = new QToolButton;
     QAction *actShuffle = nullptr, *actBrowser = nullptr, *actEq = nullptr;
     bool seeking = false, filling = false;
@@ -318,7 +386,8 @@ public:
         mid->addWidget(byline);
         mid->addWidget(levels);
         auto* seekRow = new QHBoxLayout;
-        seek->setRange(0, 1000);
+        seek->jump = [this](double f) { if (e->length > 0) e->seek(e->length * f); };
+        seek->step = [this](int by) { skip(by); };
         seekRow->addWidget(posLabel);
         seekRow->addWidget(seek, 1);
         seekRow->addWidget(lenLabel);
@@ -332,9 +401,11 @@ public:
         shuffleBtn->setCheckable(true);
         tool(shuffleBtn, QString(QChar(0x21C4)), "Shuffle", [this] { e->setShuffle(shuffleBtn->isChecked()); saveCfg(); });
         tool(new QToolButton, QString(QChar(0x23EE)), "Previous", [this] { e->previous(); });
+        tool(new QToolButton, QString(QChar(0x23EA)), "Back 5 seconds", [this] { skip(-5); });
         playBtn->setObjectName("play");
         tool(playBtn, QString(QChar(0x25B6)), "Play", [this] { playOrStart(); });
         playBtn->setObjectName("play");
+        tool(new QToolButton, QString(QChar(0x23E9)), "Forward 5 seconds", [this] { skip(5); });
         tool(new QToolButton, QString(QChar(0x23ED)), "Next", [this] { e->next(); });
         tool(repeatBtn, QString(QChar(0x21BB)), "Repeat", [this] { e->setRepeat((e->repeat + 1) % 3); saveCfg(); });
         vol->setRange(0, 100);
@@ -405,6 +476,12 @@ public:
         add(m, "Previous", QKeySequence("Alt+Left"), [this] { e->previous(); });
         add(m, "Stop", {}, [this] { e->stop(); });
         m->addSeparator();
+        add(m, "Forward 5 seconds", QKeySequence("Ctrl+Right"), [this] { skip(5); });
+        add(m, "Back 5 seconds", QKeySequence("Ctrl+Left"), [this] { skip(-5); });
+        add(m, "Forward 30 seconds", QKeySequence("Ctrl+Shift+Right"), [this] { skip(30); });
+        add(m, "Back 30 seconds", QKeySequence("Ctrl+Shift+Left"), [this] { skip(-30); });
+        add(m, "Go to a time…", QKeySequence("Ctrl+K"), [this] { goToTime(); });
+        m->addSeparator();
         actShuffle = add(m, "Shuffle", QKeySequence("Ctrl+U"), [this] { e->setShuffle(!e->shuffle); saveCfg(); });
         actShuffle->setCheckable(true);
         QMenu* rep = m->addMenu("Repeat");
@@ -448,11 +525,11 @@ public:
 
         m = menuBar()->addMenu("&Help");
         add(m, "Keys", {}, [this] {
-            QMessageBox::information(this, "Keys", "Ctrl+Space  play or pause\nAlt+Right / Alt+Left  next / previous\nCtrl+E  add to the queue\nCtrl+Shift+E  play next\n"
-                                                    "Ctrl+F  find\nCtrl+B  the panes\nCtrl+G  the equaliser\nCtrl+L  now playing\nCtrl+J  go to the playing song\nCtrl+T  edit tags\n"
+            tellUser(this, "Keys", "Ctrl+Space  play or pause\nAlt+Right / Alt+Left  next / previous\nCtrl+E  add to the queue\nCtrl+Shift+E  play next\n"
+                                                    "Ctrl+Right / Ctrl+Left  five seconds on / back (with Shift: thirty)\nCtrl+K  go to a time\nCtrl+F  find\nCtrl+B  the panes\nCtrl+G  the equaliser\nCtrl+L  now playing\nCtrl+J  go to the playing song\nCtrl+T  edit tags\n"
                                                     "Delete  out of the queue\nF5  read the library again");
         });
-        add(m, "About", {}, [this] { QMessageBox::about(this, "SHELLAC", "SHELLAC: Songs, History, Equaliser, Library, Lists, Albums, Cues.\nReviSH's music player.\nYour library, your playlists and your equaliser are files of your own; nothing is sent anywhere."); });
+        add(m, "About", {}, [this] { tellUser(this, "SHELLAC", "SHELLAC: Songs, History, Equaliser, Library, Lists, Albums, Cues.\nReviSH's music player.\nYour library, your playlists and your equaliser are files of your own; nothing is sent anywhere."); });
     }
 
     // ---------------------------------------------------------------- the look
@@ -664,6 +741,23 @@ QStatusBar { background: %3; color: %4; }
             return text(c).localeAwareCompare(o.text(c)) < 0;
         }
     };
+    // a few seconds back or forth in the song, never past its ends
+    void skip(int seconds) {
+        if (e->idle) return;
+        double to = std::max(0.0, e->position + seconds);
+        if (e->length > 0) to = std::min(to, std::max(0.0, e->length - 0.5));
+        e->position = to;                                      // shown at once; the player follows
+        e->seek(to);
+        refreshBar();
+    }
+    void goToTime() {                                          // "1:25", "85" or "1:02:03"
+        if (e->idle) return;
+        QString v = clock(e->position);
+        if (!askText(this, "Go to a time", "Where in the song (minutes:seconds)", v)) return;
+        double to = clockSeconds(v);
+        if (e->length > 0) to = std::min(to, std::max(0.0, e->length - 0.5));
+        e->seek(std::max(0.0, to));
+    }
     void showNow(bool on) {
         pages->setCurrentIndex(on ? 1 : 0);
         coverFor.clear();                                      // drawn again at the size of the page shown
@@ -767,16 +861,15 @@ QStatusBar { background: %3; color: %4; }
 
     // ---------------------------------------------------------------- playlists and folders
     void newPlaylist(const QStringList& with) {
-        bool ok = false;
-        QString name = QInputDialog::getText(this, "New playlist", "Its name", QLineEdit::Normal, QString(), &ok);
-        if (!ok || safeName(name).isEmpty()) return;
+        QString name;
+        if (!askText(this, "New playlist", "A name for the playlist", name, "Night drive") || safeName(name).isEmpty()) return;
         writePlaylist(name, readPlaylist(name) + with);
         source = "list:" + safeName(name);
         fillSources();
         pickSource();
     }
     void importPlaylist() {
-        QString f = QFileDialog::getOpenFileName(this, "Import a playlist", QDir::homePath(), "Playlists (*.m3u *.m3u8)");
+        QString f = chooseFile(this, "Import a playlist", QDir::homePath(), "Playlists (*.m3u *.m3u8)", false);
         if (f.isEmpty()) return;
         QStringList paths;
         QFile file(f);
@@ -793,22 +886,20 @@ QStatusBar { background: %3; color: %4; }
         pickSource();
     }
     void addStationAsk() {
-        bool ok = false;
-        QString url = QInputDialog::getText(this, "Add a radio station", "The stream's address (http:// or https://)", QLineEdit::Normal, QString(), &ok).trimmed();
-        if (!ok || url.isEmpty()) return;
-        if (!streamAddress(url)) { QMessageBox::warning(this, "Add a radio station", "That is not the address of a stream."); return; }
-        QString name = QInputDialog::getText(this, "Add a radio station", "A name for it", QLineEdit::Normal, QUrl(url).host(), &ok);
-        if (!ok) return;
+        QString url;
+        if (!askText(this, "Add a radio station", "The stream's address", url, "https://…") || url.isEmpty()) return;
+        if (!streamAddress(url)) { tellUser(this, "Add a radio station", "That is not the address of a stream: it begins with http:// or https://."); return; }
+        QString name = QUrl(url).host();
+        if (!askText(this, "Add a radio station", "A name for the station", name)) return;
         addStation(name, url);
         source = "radio";
         fillSources();
         pickSource();
     }
     void addPodcastAsk() {
-        bool ok = false;
-        QString url = QInputDialog::getText(this, "Add a podcast", "The address of its feed (RSS)", QLineEdit::Normal, QString(), &ok).trimmed();
-        if (!ok || url.isEmpty()) return;
-        if (!streamAddress(url)) { QMessageBox::warning(this, "Add a podcast", "That is not the address of a feed."); return; }
+        QString url;
+        if (!askText(this, "Add a podcast", "The address of the podcast's feed (RSS)", url, "https://…") || url.isEmpty()) return;
+        if (!streamAddress(url)) { tellUser(this, "Add a podcast", "That is not the address of a feed: it begins with http:// or https://."); return; }
         fetchFeed(url, true);
     }
     // the feed is asked for now (only ever on the user's word: adding it, or asking for new episodes)
@@ -839,8 +930,10 @@ QStatusBar { background: %3; color: %4; }
         const Track* t = find(files.first());
         QDialog d(this);
         d.setWindowTitle(one ? "Tags" : QString("Tags of %1 songs").arg(files.size()));
-        d.setMinimumWidth(480);
+        d.setMinimumSize(520, one ? 360 : 300);
         auto* form = new QFormLayout(&d);
+        form->setContentsMargins(18, 16, 18, 14);
+        form->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
         struct Field { const char* key; const char* label; QString now; bool single; };
         std::vector<Field> fields = {{"title", "Title", t ? t->title : QString(), true}, {"artist", "Artist", t ? t->trackartist : QString(), false},
                                      {"album_artist", "Album artist", t ? t->albumartist : QString(), false}, {"album", "Album", t ? t->album : QString(), false},
@@ -874,11 +967,11 @@ QStatusBar { background: %3; color: %4; }
             QString why = retag(f, tags);
             if (!why.isEmpty()) failed << QFileInfo(f).fileName() + ": " + why;
         }
-        if (!failed.isEmpty()) QMessageBox::warning(this, "Tags", "Not written:\n\n" + failed.join("\n"));
+        if (!failed.isEmpty()) tellUser(this, "Tags", "Not written:\n\n" + failed.join("\n"));
         rescan();
     }
     void addFolder() {
-        QString d = QFileDialog::getExistingDirectory(this, "Add a folder to the library", folders().value(0));
+        QString d = chooseFile(this, "Add a folder to the library", folders().value(0), QString(), true);
         if (d.isEmpty()) return;
         QStringList fs = folders();
         if (!fs.contains(d)) fs << d;
@@ -923,10 +1016,9 @@ QStatusBar { background: %3; color: %4; }
         syncEq();
     }
     void saveProfile() {
-        bool ok = false;
-        QString name = QInputDialog::getText(this, "Save the equaliser", "A name for this profile", QLineEdit::Normal, Equaliser::isBuiltin(e->eq.current) ? QString() : e->eq.current, &ok);
-        if (!ok) return;
-        if (!e->eq.store(name, curve->gain)) { QMessageBox::warning(this, "Save the equaliser", Equaliser::isBuiltin(name) ? "That is a built-in profile: give yours another name." : "That is no name for a profile."); return; }
+        QString name = Equaliser::isBuiltin(e->eq.current) ? QString() : e->eq.current;
+        if (!askText(this, "Save the equaliser", "A name for this profile", name, "My headphones")) return;
+        if (!e->eq.store(name, curve->gain)) { tellUser(this, "Save the equaliser", Equaliser::isBuiltin(name) ? "That is a built-in profile: give yours another name." : "That is no name for a profile."); return; }
         e->eq.current = safeName(name);
         e->eq.save();
         e->applyEq();

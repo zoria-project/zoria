@@ -10,6 +10,7 @@
 //   revish-music --shot-now FILE.png [DIR...]     the same, with "now playing" over the whole window
 //   revish-music --play-check FILE [PROFILE]      plays a moment and says what happened, as JSON (for the tests)
 //   revish-music --gapless-check FILE FILE        plays the first to its end and says how the second began
+//   revish-music --seek-check FILE                skips and clicks through a song and says where it was each time
 //   revish-music --station list | add NAME URL | remove URL
 //   revish-music --feed-parse FILE.xml URL        what a podcast feed holds (no network: the file is read)
 //   revish-music --retag FILE KEY=VALUE...        writes tags (title, artist, album_artist, album, genre, track, disc, date)
@@ -105,6 +106,20 @@ static int gui(int argc, char** argv, QStringList args) {
         });
         watch.start(20);
         QTimer::singleShot(20000, &app, [&] { put(QJsonObject{{"second", false}, {"timeout", true}}); app.quit(); });
+        return app.exec();
+    }
+    if (mode == "--seek-check") {                                   // five seconds on, back, and a click on the bar: where the song is after each
+        if (args.isEmpty()) return usage();
+        const QString file = QFileInfo(args[0]).absoluteFilePath();
+        music::Window w(&engine);
+        w.open({file}, true);
+        QJsonObject got;
+        QTimer::singleShot(700, &app, [&] { w.skip(5); });
+        QTimer::singleShot(1500, &app, [&] { got["forward"] = engine.position; w.skip(-5); });
+        QTimer::singleShot(2300, &app, [&] { got["back"] = engine.position; w.skip(-5); w.skip(-5); });
+        QTimer::singleShot(3000, &app, [&] { got["start"] = engine.position; w.seek->jump(0.75); });
+        QTimer::singleShot(3800, &app, [&] { got["click"] = engine.position; w.skip(500); });
+        QTimer::singleShot(4500, &app, [&] { got["end"] = engine.position; got["length"] = engine.length; got["still"] = !engine.idle; put(got); app.quit(); });
         return app.exec();
     }
     if (mode == "--shot" || mode == "--shot-now") {

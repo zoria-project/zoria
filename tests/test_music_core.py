@@ -290,6 +290,18 @@ class Playing(unittest.TestCase):
         self.assertEqual(got["session"]["at"], 1)
         self.assertGreater(got["session"]["position"], 0.2)
 
+    def test_five_seconds_on_and_back_and_a_click_on_the_bar(self):
+        long = Path(self.home.name) / "long.flac"
+        subprocess.run(["ffmpeg", "-v", "quiet", "-f", "lavfi", "-i", "sine=frequency=300:duration=40", "-metadata", "title=Long", "-y", str(long)], check=True)
+        r = subprocess.run([str(MUSIC), "--seek-check", str(long)], env=self.env, capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        got = json.loads(r.stdout)
+        self.assertTrue(5.5 < got["forward"] < 8, got)                           # about 0.7 s in, then five seconds on
+        self.assertTrue(1.0 < got["back"] < 4, got)                              # and five back
+        self.assertTrue(got["start"] < 1.5, got)                                 # never before the start
+        self.assertTrue(29 < got["click"] < 32.5, got)                           # a click at three quarters of the bar goes there
+        self.assertLessEqual(got["end"], got["length"], got)                     # a skip past the end stops half a second short of it (the song then ends by itself)
+
     def test_now_playing_draws(self):
         shot = Path(self.home.name) / "now.png"
         r = subprocess.run([str(MUSIC), "--shot-now", str(shot), str(self.lib)], env=self.env, capture_output=True, text=True, timeout=60)
