@@ -624,6 +624,9 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     a message under your name in CONTROL. `tests/test_avatar.py`, `tests/avatar_crop.py` (a private session, the
     keyboard). The file dialog is still the desktop's (kdialog, zenity), not INDEX; dragging with the pointer was
     not tried in a test.
+    Then INDEX became a chooser (the INDEX session, f5a1621: `revish-files START --choose picture|file|folder`), and
+    the picture, file and folder pickers ask it first (`scripts/avatar.sh pick`, `pick-file.sh`, `pick-folder.sh`;
+    kdialog and zenity only without INDEX). Not yet opened from the shell in a test session.
 45. **Fix Previous and Next click feedback in CONTROL and TAPEDECK.** Show the pressed state while the button is
     held, clear it on release or cancellation, and perform one track change per completed click. Check repeated
     clicks and dragging the pointer off the button before releasing.

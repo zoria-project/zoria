@@ -2,7 +2,7 @@
 # avatar.sh — your picture for the shell (services/Avatar.qml).
 #
 #   avatar.sh find [PATH]   print the first readable picture of: PATH, ~/.face, ~/.face.icon, the account's (AccountsService)
-#   avatar.sh pick          ask for a picture (kdialog, else zenity) and print its path; exit 1 when nothing was chosen
+#   avatar.sh pick          ask for a picture (INDEX's chooser, else kdialog, else zenity) and print its path; exit 1 when nothing was chosen
 #   avatar.sh keep FILE     copy FILE to $XDG_STATE_HOME/revish/avatar-<time>.<ext> (the shell's own copy: the original may
 #                           move or go) and print the copy's path; older copies are removed
 #   avatar.sh crop FILE X Y SIDE   the square at (X, Y) of FILE, as the shell's own 1024 px copy (the original is never
@@ -33,6 +33,12 @@ case "${1:-}" in
         done
         exit 0 ;;
     pick)
+        index="$(dirname "$0")/../bin/revish-files"            # INDEX chooses when it is built: pictures with thumbnails
+        if [ -x "$index" ] && [ -z "${REVISH_NO_INDEX_PICKER:-}" ]; then
+            from="$HOME"; [ -d "$HOME/Pictures" ] && from="$HOME/Pictures"
+            "$index" "$from" --choose picture --title "${2:-Your picture}" 2>/dev/null
+            exit $?
+        fi
         if command -v kdialog >/dev/null 2>&1; then
             # the dialog's own chatter on stderr (toolkit warnings) is not a message for the user: the shell shows what this
             # script says there, under your name
