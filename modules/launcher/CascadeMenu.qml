@@ -190,10 +190,15 @@ Item {
                     elide: Text.ElideRight
                 }
                 MouseArea {
+                    id: itemMouse
                     anchors.fill: parent
                     hoverEnabled: true
+                    acceptedButtons: Qt.LeftButton | Qt.RightButton
                     onEntered: root.subAt = item.index
-                    onClicked: item.modelData.run()
+                    onClicked: ev => {
+                        if (ev.button === Qt.RightButton && item.modelData.entry) root.launcher.appMenuAt(item.modelData.entry, itemMouse, ev)
+                        else if (ev.button === Qt.LeftButton) item.modelData.run()
+                    }
                 }
             }
         }

@@ -623,6 +623,14 @@ PanelWindow {
         if (id !== "") Quickshell.execDetached(["notify-send", "-a", "STRATA", "-i", "appointment-new", "TASK // " + Duties.parse(text).text, (m ? "tomorrow" : "today") + (Duties.parse(text).at ? " · " + Duties.parse(text).at : "")])
     }
 
+    // a right click on an application, in every style: pin, desktop shortcut, its icon (Icons.appMenu, ROADMAP 70)
+    function appMenuAt(entry, area, ev) {
+        const e = entry && entry.id ? (DesktopEntries.byId(entry.id) || entry) : entry
+        if (!e) return
+        const at = area.mapToItem(null, ev.x, ev.y)
+        Menus.open(Icons.appMenu(e, () => { Ui.launcher = false }), at.x, at.y, root.screen)
+    }
+
     function complete() {
         const r = results[current]
         if (r && r.kind === "palette") input.text = ">" + r.name + (r.entry.arg ? " " : "")
@@ -1009,8 +1017,13 @@ PanelWindow {
                             anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
+                            acceptedButtons: Qt.LeftButton | Qt.RightButton
                             onEntered: root.plasmaCurrent = plasmaTile.index
-                            onClicked: { root.plasmaCurrent = plasmaTile.index; root.acceptPlasma(plasmaTile.index) }
+                            onClicked: ev => {
+                                root.plasmaCurrent = plasmaTile.index
+                                if (ev.button === Qt.RightButton) root.appMenuAt(root.plasmaApps[plasmaTile.index], plasmaTileMouse, ev)
+                                else root.acceptPlasma(plasmaTile.index)
+                            }
                         }
                     }
                 }
@@ -1099,7 +1112,11 @@ PanelWindow {
                                     if (classicRow.modelData.kind === "category")
                                         root.selectedCategory = classicRow.modelData.name
                                 }
-                                onClicked: root.acceptClassic(classicRow.index)
+                                acceptedButtons: Qt.LeftButton | Qt.RightButton
+                                onClicked: ev => {
+                                    if (ev.button === Qt.RightButton) { if (classicRow.modelData.kind === "app") root.appMenuAt(classicRow.modelData.entry, classicMouse, ev) }
+                                    else root.acceptClassic(classicRow.index)
+                                }
                             }
                         }
                     }
@@ -1275,8 +1292,10 @@ PanelWindow {
                                 anchors.fill: parent
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
-                                onClicked: {
-                                    root.launchApp(classicApp.modelData)
+                                acceptedButtons: Qt.LeftButton | Qt.RightButton
+                                onClicked: ev => {
+                                    if (ev.button === Qt.RightButton) root.appMenuAt(classicApp.modelData, classicAppMouse, ev)
+                                    else root.launchApp(classicApp.modelData)
                                 }
                             }
                         }
@@ -1344,7 +1363,8 @@ PanelWindow {
                             }
                         }
                         MouseArea { id: appMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                                    onClicked: root.launchApp(appTile.modelData) }
+                                    acceptedButtons: Qt.LeftButton | Qt.RightButton
+                                    onClicked: ev => { if (ev.button === Qt.RightButton) root.appMenuAt(appTile.modelData, appMouse, ev); else root.launchApp(appTile.modelData) } }
                     }
                 }
             }

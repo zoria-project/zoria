@@ -881,8 +881,8 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     "All Programs" reads as a row with its arrow. Seen in a private session. Then: the picture is a square in its frame, the shut-down button is dark glass with white
     words (raised keys on a bevelled look), the orb's hare sits turned to the right (the user's sketch, mirrored,
     drawn anew), the menu is no taller than its panes. The start button is the user's own glass tile with the
-    hare (`assets/app-icons/zaiac-glass.png`), in place of the round orb. Still to bring closer: the task buttons'
-    frames for running programs.
+    hare (`assets/app-icons/zaiac-glass.png`), in place of the round orb. The task buttons already frame a running program in glass (looked at with
+    two terminals running).
 
 75. **ZAIAC: the new name, in stages.** The user, 2026-12-10: the shell is renamed ZAIAC (Zeitgeist of Artistic
     Interfaces and Computing; zając, the hare of its mark). "Zeitgeist is a strong word, but we offer a great deal":
@@ -1045,5 +1045,6 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     default icon. Store overrides per user and keep shortcuts tied to the same application after a preset change.
     Done 2026-12-10 for the launcher's search results, the LOOKING GLASS launcher and the desktop (`Icons.appMenu`,
     `Config.desktopShortcuts`, `Config.iconOverrides`, both the user's own across presets); the picture is chosen in
-    the file dialog. `tests/app_actions.py` (through the IPC; no pointer in a test). Not yet: the application grids
-    of the other launcher styles.
+    the file dialog. `tests/app_actions.py` (through the IPC). Then every style's application tiles and rows got
+    the same menu (the menu and grid tiles, the two-pane rows and its All Programs, the plain menu's second box);
+    the menu was opened by a real right click on a tile in a private Wayfire session.
