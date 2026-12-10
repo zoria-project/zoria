@@ -5,6 +5,8 @@
 #   avatar.sh pick          ask for a picture (kdialog, else zenity) and print its path; exit 1 when nothing was chosen
 #   avatar.sh keep FILE     copy FILE to $XDG_STATE_HOME/revish/avatar-<time>.<ext> (the shell's own copy: the original may
 #                           move or go) and print the copy's path; older copies are removed
+#   avatar.sh crop FILE X Y SIDE   the square at (X, Y) of FILE, as the shell's own 512 px copy (the original is never
+#                           touched); prints the copy's path. avatar.sh size FILE prints its width and height.
 #
 # Nothing here writes ~/.face or the account's picture: those belong to the login screen and to other desktops.
 set -eu
@@ -32,10 +34,12 @@ case "${1:-}" in
         exit 0 ;;
     pick)
         if command -v kdialog >/dev/null 2>&1; then
-            kdialog --title "Your picture" --getopenfilename "$HOME" "image/png image/jpeg image/webp image/svg+xml image/gif image/bmp"
+            # the dialog's own chatter on stderr (toolkit warnings) is not a message for the user: the shell shows what this
+            # script says there, under your name
+            kdialog --title "Your picture" --getopenfilename "$HOME" "image/png image/jpeg image/webp image/svg+xml image/gif image/bmp" 2>/dev/null
         elif command -v zenity >/dev/null 2>&1; then
             zenity --file-selection --title="Your picture" --filename="$HOME/" \
-                --file-filter="Pictures | *.png *.jpg *.jpeg *.webp *.svg *.gif *.bmp *.PNG *.JPG *.JPEG"
+                --file-filter="Pictures | *.png *.jpg *.jpeg *.webp *.svg *.gif *.bmp *.PNG *.JPG *.JPEG" 2>/dev/null
         else
             echo "no file dialog: install kdialog or zenity, or type the path in the settings" >&2
             exit 2
@@ -50,7 +54,19 @@ case "${1:-}" in
         cp -- "$src" "$dest.part" && mv -- "$dest.part" "$dest"
         for old in "$state"/avatar-*; do [ "$old" = "$dest" ] || rm -f -- "$old"; done
         printf '%s\n' "$dest" ;;
+    crop|size)
+        src="${2:-}"
+        picture "$src" || { echo "not a picture this shell will show: $src" >&2; exit 1; }
+        tool="$(dirname "$0")/../bin/revish-imaging"
+        [ -x "$tool" ] || { echo "the picture tool is not built (scripts/build-imaging.sh)" >&2; exit 2; }
+        if [ "$1" = size ]; then exec "$tool" size "$src"; fi
+        mkdir -p "$state"
+        dest="$state/avatar-$(date +%s).png"
+        "$tool" crop "$src" "${3:-0}" "${4:-0}" "${5:-0}" "$dest.part.png" >/dev/null || { rm -f -- "$dest.part.png"; exit 1; }
+        mv -- "$dest.part.png" "$dest"
+        for old in "$state"/avatar-*; do [ "$old" = "$dest" ] || rm -f -- "$old"; done
+        printf '%s\n' "$dest" ;;
     *)
-        sed -n '2,10p' "$0" >&2
+        sed -n '2,12p' "$0" >&2
         exit 2 ;;
 esac

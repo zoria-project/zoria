@@ -8,6 +8,7 @@
 // thumbnails come out as the Python forerunner made them; the median cut is the same idea as Pillow's, not its code.
 #include <QCoreApplication>
 #include <QImage>
+#include <QImageReader>
 
 #include <sys/stat.h>
 #include <unistd.h>
@@ -788,6 +789,23 @@ int main(int argc, char** argv) {
     setlocale(LC_NUMERIC, "C");                             // Qt took the user's locale: numbers are read and written the C way
     std::string cmd = argc > 1 ? argv[1] : "";
     if (cmd == "palette" && argc > 2) return palette(argv[2]);
+    // crop FILE X Y SIDE OUT.png [SIZE]: the square at (X, Y) with that side, in the picture's own pixels (as it is shown:
+    // a camera's turn is applied first), scaled to SIZE x SIZE (512) and written as a PNG; the square is kept inside
+    // the picture. `size FILE` prints "WIDTH HEIGHT" as shown. Your account picture, chosen and cropped (ROADMAP 44).
+    if ((cmd == "crop" && argc > 6) || (cmd == "size" && argc > 2)) {
+        QImageReader reader(QString::fromLocal8Bit(argv[2]));
+        reader.setAutoTransform(true);
+        QImage img = reader.read();
+        if (img.isNull()) { fprintf(stderr, "revish-imaging: %s is no picture this can read\n", argv[2]); return 1; }
+        if (cmd == "size") { printf("%d %d\n", img.width(), img.height()); return 0; }
+        int side = std::max(1, std::min({atoi(argv[5]), img.width(), img.height()}));
+        int x = std::max(0, std::min(atoi(argv[3]), img.width() - side)), y = std::max(0, std::min(atoi(argv[4]), img.height() - side));
+        int out = argc > 7 ? std::max(16, std::min(2048, atoi(argv[7]))) : 512;
+        QImage cut = img.copy(x, y, side, side).scaled(out, out, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+        if (!cut.save(QString::fromLocal8Bit(argv[6]), "PNG")) { fprintf(stderr, "revish-imaging: cannot write %s\n", argv[6]); return 1; }
+        printf("%d %d %d\n", x, y, side);
+        return 0;
+    }
     if (cmd == "debug-reduce" && argc > 4) {                 // Pillow's reduce() alone, raw RGB
         Bands r = reduceBy(bandsOf(QImage(QString::fromLocal8Bit(argv[2])), 3), atoi(argv[3]), atoi(argv[4]));
         fwrite(r.px.data(), 1, r.px.size(), stdout);

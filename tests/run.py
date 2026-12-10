@@ -62,6 +62,7 @@ SESSION = [
     ("notification-picture", ["tests/notification_picture.py"], ["labwc", "grim", "ffmpeg", "notify-send"], 300),
     ("kde-apps", ["tests/kde_apps.py"], ["labwc", "grim", "ffmpeg", "gwenview"], 300),
     ("kde-apps-theme", ["tests/kde_apps_theme.py"], ["labwc", "grim", "ffmpeg"], 300),
+    ("avatar-crop", ["tests/avatar_crop.py"], ["labwc", "grim", "ffmpeg", "wtype"], 300),
     ("apps-theme", ["tests/apps_theme.py"], ["labwc", "grim", "ffmpeg"], 400),
     ("alerts-bar", ["tests/alerts_bar.py"], ["labwc", "grim"], 300),
     ("sounds", ["tests/sounds_session.py"], ["labwc", "wtype", "notify-send"], 300),
