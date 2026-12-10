@@ -61,7 +61,10 @@ def wayfire():
         check("wraparound = true" in ini, "and wraps around at the edge of the grid")
         if "[focus-change]" in ini:
             check("<super> <alt> KEY_LEFT" in ini, "Super+Alt+Arrows move the focus as well")
-        check("slot_l = <super> <shift> KEY_LEFT" in ini and "restore = <super> <shift> KEY_DOWN" in ini, "and the half-screen keys for stacking windows")
+        slot = next((l for l in ini.splitlines() if l.startswith("slot_l = ")), "")
+        check("<super> KEY_LEFT" in slot and "<super> <shift> KEY_LEFT" in slot and "restore = " in ini, f"and the half-screen keys for stacking windows, Super+Arrows among them ({slot})")
+        focus_line = next((l for l in ini.splitlines() if l.startswith("left = ")), "")
+        check("<super> KEY_LEFT" not in focus_line.replace("<super> <alt> KEY_LEFT", ""), f"Super+Left is not the focus key as well ({focus_line or 'no focus line'})")
         subprocess.Popen(["foot", "-T", "one"], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         t0 = time.time()
         while not win() and time.time() - t0 < 15:
@@ -119,6 +122,19 @@ def wayfire():
         chord("KEY_LEFTMETA", "KEY_LEFTSHIFT", "KEY_DOWN")
         g = win()["geometry"]
         check(abs(g["width"] - own["width"]) < 30 and abs(g["height"] - own["height"]) < 30, f"Super+Shift+Down: its own size again ({g}, was {own})")
+        # the same with Super and the arrow alone (the user, 2026-12-10)
+        chord("KEY_LEFTMETA", "KEY_LEFT")
+        g = win()["geometry"]
+        check(g["x"] <= 20 and abs(g["width"] - out["width"] / 2) < 60, f"Super+Left: the left half ({g})")
+        chord("KEY_LEFTMETA", "KEY_RIGHT")
+        g = win()["geometry"]
+        check(abs(g["x"] - out["width"] / 2) < 60 and abs(g["width"] - out["width"] / 2) < 60, f"Super+Right: the right half ({g})")
+        chord("KEY_LEFTMETA", "KEY_UP")
+        g = win()["geometry"]
+        check(g["width"] > out["width"] * 0.9, f"Super+Up: the whole screen ({g})")
+        chord("KEY_LEFTMETA", "KEY_DOWN")
+        g = win()["geometry"]
+        check(abs(g["width"] - own["width"]) < 30 and abs(g["height"] - own["height"]) < 30, f"Super+Down: its own size again ({g})")
 
 
 def hyprland():

@@ -168,6 +168,11 @@ std::pair<long long, long long> workspaceGrid(long long n) {
 static const std::vector<std::pair<const char*, const char*>> KB_NAMES = {{"layout", "xkb_layout"}, {"variant", "xkb_variant"}, {"options", "xkb_options"},
     {"repeat_rate", "kb_repeat_rate"}, {"repeat_delay", "kb_repeat_delay"}, {"numlock", "kb_numlock_default_state"}};
 
+// Super and an arrow, nothing else held
+static bool plainSuper(const std::string& key) {
+    return key == "Meta+Left" || key == "Meta+Right" || key == "Meta+Up" || key == "Meta+Down";
+}
+
 Result render(const js::Value& t, const js::Value& shortcuts, const std::string& root, const Options& opt) {
     Result r;
     auto& log = r.log;
@@ -244,11 +249,16 @@ Result render(const js::Value& t, const js::Value& shortcuts, const std::string&
     L.insert(L.end(), {"[grid]", "type = crossfade", "duration = 200ms circle"});
     // Windows that stack are moved by the grid plugin: to the left or the right half, up to the whole screen, down to
     // where they were. (Tiled windows keep their place in the layout: simple-tile moves them with the pointer only.)
+    // Plain Super+Arrows do the same there (the user, 2026-12-10: as the common desktops do); the focus keeps
+    // Super+Alt+Arrows. Where windows tile, Super+Arrows stay the focus.
     if (!(tiled && opt.tiledPlugin)) {
         static const std::map<std::string, std::string> SLOT = {{"left", "slot_l"}, {"right", "slot_r"}, {"up", "slot_c"}, {"down", "restore"}};
-        for (auto& [k, act] : table)
-            if (act[0].str() == "wm" && act[1].str() == "move" && act.size() > 2 && SLOT.count(act[2].str()))
-                L.push_back(SLOT.at(act[2].str()) + " = " + activator(k));
+        std::map<std::string, std::vector<std::string>> slots;
+        for (auto& [k, act] : table) {
+            if (act[0].str() != "wm" || act.size() < 3 || !act[2].isStr() || !SLOT.count(act[2].str())) continue;
+            if (act[1].str() == "move" || (act[1].str() == "focus" && plainSuper(k))) slots[SLOT.at(act[2].str())].push_back(activator(k));
+        }
+        for (auto& [name, acts] : slots) L.push_back(name + " = " + joinStr(acts, " | "));
     }
     const js::Value& bl = t["blur"];
     std::vector<std::string> blurRule;
@@ -283,9 +293,9 @@ Result render(const js::Value& t, const js::Value& shortcuts, const std::string&
         L.push_back("[focus-change]");
         for (auto d : {"left", "right", "up", "down"}) {
             std::vector<std::string> acts;
-            for (auto& [k, act] : table) if (act[0].str() == "wm" && act[1].str() == "focus" && act.size() > 2 && act[2].str() == d) acts.push_back(activator(k));
-            if (acts.empty()) acts.push_back(std::string("<super> KEY_") + upper(d));
-            L.push_back(std::string(d) + " = " + joinStr(acts, " | "));
+            for (auto& [k, act] : table)
+                if (act[0].str() == "wm" && act[1].str() == "focus" && act.size() > 2 && act[2].str() == d && (tiled || !plainSuper(k))) acts.push_back(activator(k));
+            if (!acts.empty()) L.push_back(std::string(d) + " = " + joinStr(acts, " | "));
         }
     } else if (!(tiled && opt.tiledPlugin)) log.push_back("Meta+Arrows focus needs the focus-change plugin or tiling; not bound");
     L.push_back("[vswitch]");

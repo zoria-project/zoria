@@ -260,6 +260,15 @@ std::string label(const keys::Action& a) {
     return text;
 }
 
+// Wayfire: where windows stack, Super and an arrow alone move the window (tools/helper/adapters/wayfire.cpp)
+static std::string wayfireArrow(const std::string& key, const keys::Action& a) {
+    if (!getenv("WAYFIRE_SOCKET") || a.size() < 3 || a[0].str() != "wm" || py::str(a[1]) != "focus") return "";
+    std::string d = py::str(a[2]);
+    if (key != "Meta+Left" && key != "Meta+Right" && key != "Meta+Up" && key != "Meta+Down") return "";
+    std::string does = d == "up" ? "the window fills the screen" : d == "down" ? "the window gets its own size back" : "the window to the " + d + " half";
+    return does + " (where windows tile: move focus " + d + ")";
+}
+
 js::Value sheet() {
     js::Value user = js::Value::array();
     std::string text;
@@ -271,7 +280,8 @@ js::Value sheet() {
         std::string key = k;
         for (auto [from, to] : {std::pair<const char*, const char*>{"comma", ","}, std::pair<const char*, const char*>{"slash", "/"}})
             for (size_t p = 0; (p = key.find(from, p)) != std::string::npos; p += strlen(to)) key.replace(p, strlen(from), to);
-        out.push(js::Value::object().set("key", key).set("label", label(a)));
+        std::string arrow = wayfireArrow(k, a);
+        out.push(js::Value::object().set("key", key).set("label", arrow.empty() ? label(a) : arrow));
     }
     return out;
 }
