@@ -73,7 +73,8 @@ ShellRoot {
     Variants {
         // no dock of its own where the dock style says so: "none", and "taskstrip" (the bar's strip of tasks is the dock)
         model: !Settings.loaded || Debug.off("dock") || (Config.desktopLayout !== "panel+dock" && Config.desktopLayout !== "separate")
-               || Config.dockStyle === "none" || Config.dockStyle === "taskstrip" ? [] : Quickshell.screens
+               || Config.dockStyle === "none" || Config.dockStyle === "taskstrip"
+               || Config.barStyle === "deskpanel" ? [] : Quickshell.screens      // the desk panel has its own launchers (ROADMAP 81)
         Dock {}
     }
 

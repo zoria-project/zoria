@@ -164,7 +164,7 @@ Singleton {
 
         // ------------------------------------------------------------------ bar
         { group: "BAR", target: "config", key: "desktopLayout", type: "enum", label: "surface type",
-          options: ["panel+dock", "panel", "bar"] },
+          options: ["panel+dock", "panel", "bar"], requires: ["unless:barStyle=deskpanel"] },      // the desk panel is the whole arrangement
         { group: "BAR", target: "config", key: "barPosition", type: "enum", label: "panel edge", options: ["top", "bottom"],
           requires: ["unless:barStyle=deskpanel"] },          // the desk panel is always at the bottom (ROADMAP 81)
         { group: "BAR", target: "config", key: "barHeight", type: "int", min: 24, max: 80, label: "bar height" },

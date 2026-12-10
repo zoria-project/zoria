@@ -106,6 +106,10 @@ PanelWindow {
     readonly property int cornerInset: Theme.tonal && Config.barInset > 0 ? Config.barInset + Theme.shadow : 6
     // AERO start menu: glass frame, opaque white programs pane, dark-glass places pane.
     readonly property bool glassStart: classicHome && Config.surfaceStyle === "glass"
+    // on a dark palette the glass menu's left pane is dark glass with light ink, not the model's white sheet (the user,
+    // 2026-12-10: it jumped out of a dark desktop)
+    readonly property bool glassDark: glassStart && Theme.lightInk
+    readonly property color paneInk: glassDark ? "#f1f7fc" : "#1e1e1e"
     readonly property bool classicHome: classicMode && !/^[>:;]/.test(query.trim()) && !showJob
     readonly property bool plasmaHome: (plasmaMode || fullscreenMode || nextMode) && query.trim() === "" && !showJob
 
@@ -1032,7 +1036,8 @@ PanelWindow {
                         Layout.fillHeight: true
                         clip: true
                         // opaque white body under the glass frame
-                        Rectangle { z: -1; parent: classicList; anchors.fill: parent; visible: root.glassStart; color: "#ffffff"; radius: 3 }
+                        Rectangle { z: -1; parent: classicList; anchors.fill: parent; visible: root.glassStart; color: root.glassDark ? Qt.alpha("#0b1826", 0.78) : "#ffffff"; radius: 3
+                                    border.width: root.glassDark ? 1 : 0; border.color: Qt.alpha("white", 0.2) }
                         model: root.classicItems
                         currentIndex: root.classicCurrent
                         highlightMoveDuration: 0
@@ -1045,7 +1050,7 @@ PanelWindow {
                             readonly property bool selected: index === root.classicCurrent
                             width: ListView.view.width
                             height: root.allPrograms ? 31 : 42
-                            color: selected ? (root.glassStart ? "#cde8ff" : Theme.accent) : (classicMouse.containsMouse ? (root.glassStart ? "#eaf1fa" : Theme.bgRaised) : "transparent")
+                            color: selected ? (root.glassDark ? Qt.alpha(Config.aeroGlowTint, 0.38) : root.glassStart ? "#cde8ff" : Theme.accent) : (classicMouse.containsMouse ? (root.glassDark ? Qt.alpha("white", 0.12) : root.glassStart ? "#eaf1fa" : Theme.bgRaised) : "transparent")
                             border.width: root.glassStart && selected ? 1 : 0
                             border.color: "#7da2ce"
                             radius: root.glassStart ? 3 : 0
@@ -1061,7 +1066,7 @@ PanelWindow {
                                     visible: classicRow.modelData.kind === "app"
                                     source: visible ? root.iconPathFor(classicRow.modelData.entry.icon) : ""
                                     fallbackText: visible ? classicRow.modelData.name : ""
-                                ink: root.glassStart ? "#1e1e1e" : classicRow.selected ? Theme.onAccent : Theme.fg
+                                ink: root.glassStart ? root.paneInk : classicRow.selected ? Theme.onAccent : Theme.fg
                                 }
                                 Txt {
                                     visible: classicRow.modelData.kind !== "app"
@@ -1072,7 +1077,7 @@ PanelWindow {
                                 Txt {
                                     Layout.fillWidth: true
                                     text: classicRow.modelData.name
-                                    color: root.glassStart ? "#1e1e1e" : classicRow.selected ? Theme.onAccent : Theme.fg
+                                    color: root.glassStart ? root.paneInk : classicRow.selected ? Theme.onAccent : Theme.fg
                                     font.bold: classicRow.modelData.kind !== "app"
                                     elide: Text.ElideRight
                                 }

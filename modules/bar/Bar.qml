@@ -203,6 +203,7 @@ PanelWindow {
                     width: height
                     hot: Ui.launcher && Ui.launcherPrefix === ""
                     onClicked: { bar.target(); Ui.toggleLauncher() }
+                    picture: Quickshell.shellPath("assets/app-icons/zaiac-glass.png")      // the glass tile with the hare (the user's)
                     // the shell's own mark in the orb (the hare, white on the glass), not a grid of dots
                     emblem: Image {
                         anchors.centerIn: parent

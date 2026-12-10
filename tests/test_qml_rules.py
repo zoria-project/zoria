@@ -277,7 +277,8 @@ class MixAndMatch(unittest.TestCase):
 
     def test_no_dock_where_the_dock_style_says_so(self):
         shell = (ROOT / "shell.qml").read_text()
-        self.assertIn('Config.dockStyle === "none" || Config.dockStyle === "taskstrip" ? [] : Quickshell.screens', shell)
+        self.assertIn('Config.dockStyle === "none" || Config.dockStyle === "taskstrip"', shell)
+        self.assertIn('|| Config.barStyle === "deskpanel" ? [] : Quickshell.screens', shell)       # nor over the desk panel, which has its own launchers
         self.assertIn('Config.dockStyle !== "none" && Config.dockStyle !== "taskstrip"', (ROOT / "components/PopupPlacement.qml").read_text())
 
     def test_the_panel_edge_says_it_has_no_effect_under_the_desk_panel(self):

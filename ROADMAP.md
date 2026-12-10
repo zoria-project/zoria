@@ -880,8 +880,9 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     orb carries the shell's own mark; the menu's right pane has your picture in a glass frame over your name, and
     "All Programs" reads as a row with its arrow. Seen in a private session. Then: the picture is a square in its frame, the shut-down button is dark glass with white
     words (raised keys on a bevelled look), the orb's hare sits turned to the right (the user's sketch, mirrored,
-    drawn anew), the menu is no taller than its panes. Still to bring closer: the task buttons' frames for running
-    programs.
+    drawn anew), the menu is no taller than its panes. The start button is the user's own glass tile with the
+    hare (`assets/app-icons/zaiac-glass.png`), in place of the round orb. Still to bring closer: the task buttons'
+    frames for running programs.
 
 75. **ZAIAC: the new name, in stages.** The user, 2026-12-10: the shell is renamed ZAIAC (Zeitgeist of Artistic
     Interfaces and Computing; zając, the hare of its mark). "Zeitgeist is a strong word, but we offer a great deal":
@@ -958,9 +959,9 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     control styles turning so each meets each bar; the log read for script errors and three pictures taken of each
     (desktop, launcher, CONTROL). No script errors; the launcher and CONTROL opened in every mix; nothing unreadable,
     overlapping or off the screen at thumbnail size. Fixed: the dock styles "none" and "taskstrip" still drew a dock
-    under "panel+dock"; "panel edge" is shown as without effect while the bar is the desk panel. Open, the user's to
-    decide: the desk panel with "panel+dock" stacks a dock above a panel that has its own launchers (not to be
-    offered?); the glass two-pane menu's white pane on a dark desktop. Not covered: light presets' colours, a second
+    under "panel+dock"; "panel edge" is shown as without effect while the bar is the desk panel. Decided by the user the same
+    day and done: under the desk panel there is no dock and the arrangement is shown as without effect; the glass
+    two-pane menu's left pane is dark glass with light ink on a dark palette (seen on STARGLASS). Not covered: light presets' colours, a second
     screen, other scales, the settings window, every launcher with every control style (60 of 6300 mixes).
 82. **HALCYON's sub-presets.** Two of them; names offered as choices (66).
     Done 2026-12-10, the user's names: **KILN** (the user: nearer the grey-chrome hobby desktop of the late nineties
