@@ -1135,6 +1135,14 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
 98. **NOX unloads the models when it is done.** The user's words: "nox po końcu użycia wywala modele+widzenie modela
     inkling czyli ollama + ollama server". After use the models leave memory, those served through Ollama included,
     and a model server NOX started is stopped. ("inkling" is not a name known in the code; read here as Ollama.)
+    Done 2026-12-10 by the SHELLAC session (1f30a43). A setting under NOX, "free the model's memory after this many
+    idle minutes (0: keep it)" (`config.noxUnloadAfter`, 5). After the last answer and that idle time a llama-server
+    NOX started is stopped (the only way a plain server frees memory) and started again by the next request, which
+    waits for it and keeps the conversation; a server NOX did not start is asked to let go where it can:
+    router-mode llama-server (each loaded model unloaded, a vision model loaded through it too) and Ollama
+    (keep_alive 0), through `revish-nox --unload`; a server elsewhere is refused. `tests/test_nox.py` (4 new),
+    `tests/nox_unload.py` (a private session; stage nox-unload). Open: if "inkling" is a vision helper with a server
+    of its own, it is not covered.
 
 67. **Improve the Panels section in every launcher.** Use the same panel names and actions across launcher
     styles. Make the list easy to find, search and navigate with the keyboard. Clicking an entry or pressing
