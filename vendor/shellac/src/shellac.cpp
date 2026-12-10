@@ -25,6 +25,7 @@
 //   shellac --debug-theme [mix A B,T | rgba C ALPHA] | --debug-tags FILE...      (for the tests)
 #include "theme.hpp"
 #include "ui.hpp"
+#include "icon.gen.hpp"       // made by build.sh from packaging/shellac.svg
 
 #include <QDBusConnectionInterface>
 
@@ -51,7 +52,10 @@ static int usage() {
 static int gui(int argc, char** argv, QStringList args) {
     QApplication app(argc, argv);
     app.setApplicationName("shellac");
-    app.setWindowIcon(QIcon::fromTheme("shellac"));
+    // its icon: the installed one (the desktop's icon theme may restyle it), else the one built into the program
+    QIcon icon = QIcon::fromTheme("shellac");
+    if (icon.isNull()) { QPixmap pm; if (pm.loadFromData(QByteArray(SHELLAC_ICON_SVG), "SVG")) icon = QIcon(pm); }
+    app.setWindowIcon(icon);
     app.setDesktopFileName("shellac");
     const QString mode = !args.isEmpty() && args[0].startsWith("--") ? args.takeFirst() : QString();
     if (mode.isEmpty()) {                                           // one SHELLAC: a second start hands over its files and ends
@@ -183,7 +187,7 @@ int main(int argc, char** argv) {
     for (int i = 1; i < argc; i++) first << QString::fromLocal8Bit(argv[i]);
     av_log_set_level(AV_LOG_QUIET);
     static const QStringList terminal = {"--scan", "--tracks", "--eq", "--rate", "--played", "--stats", "--playlist", "--auto", "--debug-theme", "--debug-tags", "--help",
-                                         "--station", "--feed-parse", "--retag"};
+                                         "--station", "--feed-parse", "--retag", "--icon"};
     if (first.isEmpty() || !terminal.contains(first[0])) return gui(argc, argv, first);
     QCoreApplication app(argc, argv);
     QStringList args = app.arguments().mid(1);
@@ -195,6 +199,7 @@ int main(int argc, char** argv) {
         else printf("%s\n", QJsonDocument(apptheme::json(apptheme::load())).toJson(QJsonDocument::Compact).constData());
         return 0;
     }
+    if (cmd == "--icon") { fputs(SHELLAC_ICON_SVG, stdout); return 0; }     // the icon it carries, as SVG
     if (cmd == "--debug-tags") {
         std::vector<music::Track> ts;
         for (const QString& f : args) ts.push_back(music::readTags(f));

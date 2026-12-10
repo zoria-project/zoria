@@ -433,6 +433,10 @@ class OnItsOwn(unittest.TestCase):
         subprocess.run([str(MUSIC), "--shot", str(inside), str(lib)], env=self.env, capture_output=True, text=True, timeout=60)
         self.assertEqual(Image.open(inside).convert("RGB").getpixel((600, 300)), (0xfb, 0xf9, 0xf5))    # the shell's look, as written
 
+    def test_it_carries_its_own_icon(self):
+        got = subprocess.run([str(MUSIC), "--icon"], env=self.env, capture_output=True, text=True, timeout=60).stdout
+        self.assertEqual(got, (ROOT / "packaging/shellac.svg").read_text())          # the same picture the menu entry names
+
     def test_the_install_is_one_users_and_comes_away_again(self):
         if os.environ.get("SHELLAC_BIN"):
             self.skipTest("the caller ships its own copy: this project's install is not its way in")
