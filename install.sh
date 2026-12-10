@@ -7,6 +7,9 @@
 #   ./install.sh --yes         no questions: what is installed already, the default preset, no extras
 #   ./install.sh --check       only report what is installed and what is missing
 #   ./install.sh --uninstall   remove the ZAIAC parts again
+#   ./install.sh --no-fish-profile   with any of the above that install: leave out the profile for interactive fish
+#                              (and take away one that was installed); without it the profile goes in beside your
+#                              config.fish, which is never touched: ls, ll and la through eza, and the usual shortcuts
 #   ./install.sh --help        every option of the setup itself (--preset, --labwc, --sddm, --greeter, --system ...)
 #
 # It asks five things, each with what is on this computer already marked:
@@ -371,6 +374,14 @@ old_ifs=$IFS; IFS=$nl
 for line in $apps; do files="$files$cache/$(printf '%s' "$line" | cut -f2)$nl"; done
 IFS=$old_ifs
 oneline() { printf '%s' "$1" | tr '\n' ' ' | sed 's/ $//'; }
+# the profile for interactive fish: said in the plan where fish is (or is about to be) on this computer
+fish_plan=""
+if command -v fish >/dev/null 2>&1 || printf '%s\n' "$packages" | grep -qx fish; then
+    case "$nl$pass" in
+        *"$nl--no-fish-profile$nl"*) fish_plan="left out, and taken away if it was installed (--no-fish-profile)" ;;
+        *) fish_plan="a profile for interactive shells beside your config.fish, which is not touched: ls, ll and la through eza, the usual shortcuts (leave out: --no-fish-profile)" ;;
+    esac
+fi
 
 # In pages, the plan is the last page and its buttons are the two questions below (go on? with sudo?) in one.
 plan_choice=""
@@ -386,6 +397,7 @@ if [ -n "$ui" ] && [ -z "$plan_only" ]; then
         fi
         printf 'T\tZAIAC         the look: %s%s\n' "$preset" "$([ -n "$want_labwc" ] && printf ' · labwc (experimental) gets its configuration (yours is backed up first)')"
         printf 'T\ticon themes   two icon sets into ~/.local/share/icons (upstream authors and licences kept)\n'
+        [ -n "$fish_plan" ] && printf 'T\tfish          %s\n' "$fish_plan"
         printf 'T\tlogin screen  a ZAIAC entry for:%s (needs root: /usr/share/wayland-sessions)\n' "$sessions"
         printf 'I\tsudo\tInstall, with sudo\tpackages and the login-screen entries are run with sudo (it asks for your password)\t\n'
         printf 'I\tprint\tInstall, no root\twhat needs root is printed for you to run yourself\t\n'
@@ -409,6 +421,7 @@ if [ -n "$apps" ]; then
 fi
 say "  ${B}ZAIAC${N}         the look: $preset$([ -n "$want_labwc" ] && printf ' · labwc (experimental) gets its configuration (yours is backed up first)')"
 say "  ${B}icon themes${N}   Suru++ Asprómauros, Cawnonical Mono-Glyph (Black) into ~/.local/share/icons ${D}(upstream authors & licences kept)${N}"
+[ -n "$fish_plan" ] && say "  ${B}fish${N}          $fish_plan"
 say "  ${B}login screen${N}  a ZAIAC entry for:$sessions ${D}(needs root: /usr/share/wayland-sessions)${N}"
 [ -n "$plan_only" ] && { say ""; say "${D}--plan: nothing was changed.${N}"; exit 0; }
 
