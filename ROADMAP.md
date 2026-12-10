@@ -622,6 +622,12 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     that the whole list is reachable and that reopening a past day restores it. Respect the music logging setting.
 48. **Fix the COLOR/MONO switch in TAPEDECK.** Switching modes should immediately change the displayed cover
     between its original colours and monochrome. Verify with a colourful cover and again after skipping a track.
+    Looked at 2026-12-10 in a private session (`tests/media_cover.py`): the switch does what it says. A strongly
+    coloured cover loses its colour the moment MONO is set, the next track's cover comes up without colour too,
+    and COLOR brings it back. The switch now lives in `Media.colorArt` (it was the panel's own), and TAPEDECK's
+    process answers `app cover color|mono` for the test (TAPEDECK is a hosted panel, a process of its own). Found
+    and fixed on the way: the "no cover" note was drawn over a cover the shell had found itself beside the file.
+    Not seen: the button under a real pointer (the test sets the switch, it does not click).
 49. **Expand zaiacfs and its integration tests.** Extend the desktop filesystem and fish CLI together. Expose the
     launcher’s panel list and pinned applications so scripts can inspect the same state the desktop displays. Start with
     stable window IDs so a saved path keeps addressing the same window as others open or close. Test real FUSE
@@ -631,12 +637,6 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     tested further; the code that exists stays as it is.
     The user, 2026-12-10: zaiacfs is to be worked on further anyway.
 
-    Looked at 2026-12-10 in a private session (`tests/media_cover.py`): the switch does what it says. A strongly
-    coloured cover loses its colour the moment MONO is set, the next track's cover comes up without colour too,
-    and COLOR brings it back. The switch now lives in `Media.colorArt` (it was the panel's own), and TAPEDECK's
-    process answers `app cover color|mono` for the test (TAPEDECK is a hosted panel, a process of its own). Found
-    and fixed on the way: the "no cover" note was drawn over a cover the shell had found itself beside the file.
-    Not seen: the button under a real pointer (the test sets the switch, it does not click).
 50. **Open Trash in the file manager from the SLAB WORKSPACE dock.** The Trash button currently passes
     `trash:///` to `xdg-open`, which can launch a web browser. Open the configured file manager's Trash view
     directly. Verify with Nemo and Dolphin that a click shows deleted files even when a web browser is the
@@ -663,6 +663,18 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     long listing and `la` to include hidden files. Fall back to the system `ls` when eza is absent. Load the
     profile separately from the user's `config.fish`, respect existing aliases, and leave scripts and other
     non-interactive sessions alone. Verify enabling and removing it with an existing user configuration.
+
+    Done 2026-12-10: `integrations/fish/conf.d/revish-profile.fish`, a file of its own in fish's conf.d beside
+    the prompt colours and the zaiac commands; the user's `config.fish` is never opened. Interactive shells only.
+    With eza there: `ls` (directories first, icons where the terminal has them), `ll` (long), `la` (long, hidden
+    too); without eza nothing is defined and the three stay the system's. A name the user already has (a function
+    of their own, an abbreviation, an alias in config.fish) is left to them. Off without removing:
+    `set -U revish_fish_profile off`. The installer puts it in with the rest of the fish side and says so;
+    `--no-fish-profile` leaves it out and takes an installed one away, `--uninstall` removes it; eza is listed
+    among the optional programs. `tests/test_fish_profile.py` (homes of their own, a stand-in eza): all of the
+    above, and install / leave out / remove beside an existing configuration. Not there: a question of its own
+    in install.sh's pages (it is on unless the option says otherwise). Not installed into the user's own fish by
+    this work: the next `./install.sh` does that.
 
 54. **Richer multi-pane launchers (at least two new elaborate launcher styles).** Alongside the surrealist
     `looking-glass` curio-salon launcher (item 51), add at least one more general-purpose power-user launcher

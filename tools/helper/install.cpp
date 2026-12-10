@@ -169,7 +169,7 @@ static const std::vector<Dep> OPTIONAL = {
     {"sddm", "sddm", "the ReviSH login screen (install.sh --sddm)"},
     {"cliphist", "cliphist", "clipboard history"}, {"fastfetch", "fastfetch", "the fetch screen"},
     {"cava", "cava", "the visualizer"}, {"bluetoothctl", "bluez-utils", "the bluetooth panel"},
-    {"fish", "fish", "the themed shell prompt and zaiac CLI"}, {"nemo", "nemo", "the file manager key"},
+    {"fish", "fish", "the themed shell prompt and zaiac CLI"}, {"eza", "eza", "ls, ll and la in the fish profile"}, {"nemo", "nemo", "the file manager key"},
     {"fusermount3", "fuse3", "zaiacfs Plan 9 desktop filesystem, Object Plumber and namespaces"},
     {"bwrap", "bubblewrap", "NOX sandbox and zaiacfs Linux namespaces"},
     {"rsvg-convert", "librsvg", "the mono icon style's masks for SVG icons"},
@@ -501,6 +501,18 @@ int main(const std::vector<std::string>& args) {
 }
 }  // namespace appentries
 
+// ReviSH's profile for interactive fish (integrations/fish/conf.d/revish-profile.fish): a file of its own in conf.d,
+// beside the user's config.fish, which is never touched. --no-fish-profile leaves it out and takes one away.
+static bool g_fishProfile = true;
+static const char* FISH_PROFILE = "/fish/conf.d/revish-profile.fish";
+static int removeFishProfile(const std::string& home) {
+    int gone = 0;
+    std::vector<std::string> bases = {home};
+    for (const char* p : {"native", "labwc"}) bases.push_back(home + "/revish/profiles/" + std::string(p));
+    for (auto& b : bases) if (exists(b + FISH_PROFILE) && unlink((b + FISH_PROFILE).c_str()) == 0) gone++;
+    return gone;
+}
+
 static void installUser(const std::string& preset, const std::vector<std::string>& comps, bool stock, bool chosen) {
     std::string key = !preset.empty() ? tokensKey(presets::publicName(preset)) : "";
     std::string home = config();
@@ -540,6 +552,7 @@ static void installUser(const std::string& preset, const std::vector<std::string
             makeDirs(fishComp);
             copyFile2(g_root + "/integrations/fish/conf.d/zaiac.fish", fishConf + "/zaiac.fish");
             copyFile2(g_root + "/integrations/fish/completions/zaiac.fish", fishComp + "/zaiac.fish");
+            if (g_fishProfile && exists(g_root + "/integrations" + FISH_PROFILE)) copyFile2(g_root + "/integrations" + FISH_PROFILE, base + FISH_PROFILE);
         };
         installFishInto(home);
         for (const char* p : {"native", "labwc"})
@@ -550,6 +563,9 @@ static void installUser(const std::string& preset, const std::vector<std::string
         unlink(link.c_str());
         (void)symlink((g_root + "/scripts/zaiac.fish").c_str(), link.c_str());
         row("fish CLI & completions", "installed (zaiac, plumb)");
+        if (!g_fishProfile) { if (removeFishProfile(home)) row("fish profile", "removed"); else row("fish profile", "left out"); }
+        else row("fish profile", which("eza") ? "installed: ls, ll and la through eza in interactive shells (your config.fish is untouched)"
+                                               : "installed; it does nothing until eza is there (ls, ll and la stay the system's)");
     }
     if (std::find(comps.begin(), comps.end(), "wayfire") != comps.end() && !exists("/usr/lib/revish/revish-deco.so")) {
         std::string out;
@@ -751,6 +767,7 @@ static void uninstall() {
     apps::firefoxRemove();                                  // what the former Firefox theming left, and its Plasma start guard
     if (had) row("Firefox colours", "removed (restart Firefox)");
     apps::removeGuard(home);
+    if (removeFishProfile(home)) row("fish profile", "removed");
     if (!appentries::remove().empty()) row("menu entries removed", "DRAGNET, INDEX, SHELLAC");
     std::vector<std::string> names = FORMER_CURSORS;
     for (auto& n : bundledCursors()) names.push_back(n);
@@ -772,7 +789,7 @@ static void uninstall() {
 
 // ----------------------------------------------------------------------------------------------------------- main
 static const char* HELP =
-    "usage: install.sh [-h] [--check] [--preset PRESET] [--no-stock] [--labwc] [--sddm] [--greeter] [--system] [--uninstall] [--deps-json]\n\n"
+    "usage: install.sh [-h] [--check] [--preset PRESET] [--no-stock] [--labwc] [--sddm] [--greeter] [--system] [--no-fish-profile] [--uninstall] [--deps-json]\n\n"
     "Install ReviSH for Hyprland, Wayfire and labwc.\n\n"
     "options:\n"
     "  --check          only report; write nothing\n"
@@ -783,6 +800,7 @@ static const char* HELP =
     "  --greeter        also stage the ReviSH greeter for greetd and print its root commands\n"
     "  --system         run the root commands with sudo\n"
     "  --no-packages    leave the packages alone (install.sh asked about them itself); the login entries are still set up\n"
+    "  --no-fish-profile  leave out (and take away) the profile for interactive fish: ls, ll and la through eza\n"
     "  --uninstall      remove the ReviSH parts from your compositor configuration\n"
     "  --deps-json      print every dependency and whether it is installed, as JSON\n"
     "\nFor install.sh's own questions (it reads these; you need not):\n"
@@ -804,6 +822,7 @@ int main(const std::vector<std::string>& args) {
         else if (a == "--greeter") greeter = true;
         else if (a == "--system") system = true;
         else if (a == "--no-packages") noPackages = true;
+        else if (a == "--no-fish-profile") g_fishProfile = false;
         else if (a == "--uninstall") uninst = true;
         else if (a == "--deps-json") depsJson = true;
         else if (a == "--deps-tsv") {
