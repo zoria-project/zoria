@@ -79,6 +79,21 @@ def main():
         said = json.loads(kept.read_text()).get("reminded", {})
         check(list(said) == [f"{timed}@{today.isoformat()}"], f"once, and not the habit whose time has not come ({list(said)})")
 
+        # a task is put on any day: one for tomorrow shows there and not today; one whose time passed on a day when no
+        # one was logged in is the first thing said at the next chance, as missed
+        tomorrow = (today + datetime.timedelta(days=1)).isoformat()
+        ahead = call("taskAdd", "renew the passport", tomorrow).strip('"')
+        time.sleep(1)
+        check("renew the passport" not in [t["text"] for t in duties()["tasks"]], "a task for tomorrow is not on today's list")
+        check([t["text"] for t in duties(tomorrow)["tasks"]] == ["renew the passport"], "it is on tomorrow's")
+        call("dutyRemove", ahead)
+        missed = call("taskAdd", "pay the rent 00:01", yesterday).strip('"')
+        call("remind")
+        time.sleep(1.5)
+        check(duties()["lastReminder"] == "TASK pay the rent", f"what came due on a day gone by is said ({duties()['lastReminder']})")
+        call("dutyRemove", missed)
+        time.sleep(1)
+
         # the reminder is set by the bell: a time given later, or taken away
         call("dutyAt", plain, "23:58")
         time.sleep(1)

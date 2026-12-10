@@ -75,7 +75,7 @@ FloatingPanel {
                     elide: Text.ElideRight
                 }
                 Btn { label: "‹"; flat: true; fontSize: 12; onClicked: Journal.step(-1) }
-                Btn { label: "›"; flat: true; fontSize: 12; enabled: Journal.viewDate < Journal.today; onClicked: Journal.step(1) }
+                Btn { label: "›"; flat: true; fontSize: 12; onClicked: Journal.step(1) }
                 Btn { label: "TODAY"; flat: true; fontSize: 10; visible: Journal.viewDate !== Journal.today; onClicked: Journal.show(Journal.today) }
             }
 

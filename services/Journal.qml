@@ -213,7 +213,7 @@ Singleton {
     readonly property var view: viewDate === today ? record : viewRecord
     readonly property var events: Agenda.on(dateOf(viewDate))
     function show(key) { viewDate = key; Agenda.refreshSoon() }
-    function step(days) { const d = dateOf(viewDate); d.setDate(d.getDate() + days); if (dateKey(d) <= today) show(dateKey(d)) }
+    function step(days) { const d = dateOf(viewDate); d.setDate(d.getDate() + days); show(dateKey(d)) }      // the days to come too: their checklist is set ahead (services/Duties.qml)
     FileView {
         id: dayFile
         path: root.viewDate !== root.today ? root.stateDir + "/" + root.viewDate + ".json" : ""

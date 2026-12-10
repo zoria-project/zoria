@@ -6,6 +6,8 @@
 // A task with a day shows on that day and, undone, on every day after it up to today; done, on the day it was done.
 // A habit shows on every day since it began. A time written at the end of the text ("call the bank 14:30") is its
 // time: at that time, undone, it is announced as a notification, by the shell (the panel's own process only shows).
+// A task can be put on any day, the days to come too (the panel shows them; the month marks them); what came due while
+// no one was logged in is said first thing at the next start, as missed.
 // (No curly brace above the pragma: Quickshell stops looking for it at the first one.)
 pragma Singleton
 import QtQuick
@@ -38,7 +40,7 @@ Singleton {
     function addTask(raw, day) {
         const p = parse(raw)
         if (p.text === "") return ""
-        const t = { id: uid(), text: p.text, day: day || "", at: p.at, done: "" }
+        const t = { id: uid(), text: p.text, day: day || "", at: p.at, done: "", made: Journal.dateKey(new Date()) }
         tasks = tasks.concat([t])
         store()
         return t.id
@@ -123,8 +125,19 @@ Singleton {
         if (!keeper || !ready || !Config.journalReminders) return
         const today = Journal.dateKey(new Date()), now = nowHm()
         const due = []
-        for (const t of tasks) if (!t.done && t.at !== "" && t.day !== "" && (t.day < today || (t.day === today && t.at <= now))) due.push({ id: t.id, text: t.text, at: t.at, kind: "TASK" })
-        for (const h of habits) if (h.at !== "" && h.at <= now && !h.checks[today] && h.since <= today) due.push({ id: h.id, text: h.text, at: h.at, kind: "HABIT", habit: h })
+        // A task with a time: when the time has come, today or on a day already gone (the computer was off, no one was
+        // logged in: it is the first thing said at the next start). A task put ahead on a day, without a time: said
+        // once that day has come. A habit: at its time, while it is not ticked today.
+        const dayName = k => Qt.formatDate(Journal.dateOf(k), "d MMM")
+        for (const t of tasks) {
+            if (t.done || t.day === "") continue
+            if (t.at !== "" && (t.day < today || (t.day === today && t.at <= now)))
+                due.push({ id: t.id, text: t.text, kind: "TASK", note: t.day < today ? "missed: was for " + dayName(t.day) + ", " + t.at : t.at })
+            else if (t.at === "" && t.day <= today && (t.made || t.day) < t.day)
+                due.push({ id: t.id, text: t.text, kind: "TASK", note: t.day < today ? "missed: was for " + dayName(t.day) : "for today" })
+        }
+        for (const h of habits) if (h.at !== "" && h.at <= now && !h.checks[today] && h.since <= today)
+            due.push({ id: h.id, text: h.text, kind: "HABIT", note: h.at + "  ·  " + run(h, today) + " days in a row" })
         const said = {}
         let changed = false
         for (const k in reminded) if (k.endsWith("@" + today)) said[k] = true; else changed = true      // yesterday's are forgotten
@@ -134,7 +147,7 @@ Singleton {
             said[k] = true
             changed = true
             lastReminder = d.kind + " " + d.text
-            Quickshell.execDetached(["notify-send", "-a", "STRATA", "-i", "appointment-soon", d.kind + " // " + d.text, d.at + (d.kind === "HABIT" ? "  ·  " + run(d.habit, today) + " days in a row" : "")])
+            Quickshell.execDetached(["notify-send", "-a", "STRATA", "-i", "appointment-soon", d.kind + " // " + d.text, d.note])
         }
         if (changed) { reminded = said; store() }
     }

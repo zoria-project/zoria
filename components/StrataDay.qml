@@ -218,7 +218,7 @@ Flickable {
         width: parent.width - 40
         horizontalAlignment: Text.AlignHCenter
         wrapMode: Text.Wrap
-        text: Config.journal ? (root.isToday ? "The day fills in as you work: what was in front, what played." : "Nothing was kept that day.")
+        text: Config.journal ? (root.isToday ? "The day fills in as you work: what was in front, what played." : Journal.viewDate > Journal.today ? "A day still to come. Put on its checklist what you mean to do then." : "Nothing was kept that day.")
                              : "STRATA keeps nothing now (Settings → STRATA)."
         color: Theme.fgFaint; font.family: Theme.font; font.pixelSize: Theme.fontSmall
     }

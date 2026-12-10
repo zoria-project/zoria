@@ -28,9 +28,9 @@ Item {
     }
     Canvas {
         id: face
-        // Drawn at three times its size and shown scaled down: a canvas has one pixel a unit, whatever the screen's
+        // Drawn at six times its size and shown scaled down: a canvas has one pixel a unit, whatever the screen's
         // scale, and a 512 px picture put straight into 44 of them came out coarse (the user, 2026-12-10).
-        readonly property int over: 3
+        readonly property int over: 6
         width: root.size * over
         height: root.size * over
         scale: 1 / over
