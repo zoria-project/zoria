@@ -858,6 +858,9 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     Documents, Pictures and Music entries of SKY GLASS (the launcher's right column and wherever else it links to
     those folders) open in INDEX, as a setting the user chooses: INDEX or the system's default file manager.
     INDEX's side is ready (`bin/revish-files PATH`, `scripts/open-folder.sh`).
+    Done 2026-12-10: those entries (and every other place the shell opens a folder) go through one setting, now
+    a choice and not a typed command: Settings → Paths → file manager: INDEX (the default), the system's default
+    (what the desktop opens a folder with), or one of the known others. `scripts/open-folder.sh` "system".
 
 73. **A review of all the launchers: redundancy and looks.** The user, 2026-12-10: go through every launcher style,
     find which duplicate each other and how each looks; merge or drop what is redundant, and bring the rest to one

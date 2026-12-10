@@ -478,7 +478,8 @@ Singleton {
 
         // ------------------------------------------------------------------ paths & apps
         { group: "PATHS", target: "config", key: "terminal", type: "string", label: "terminal" },
-        { group: "PATHS", target: "config", key: "fileManager", type: "string", label: "file manager" },
+        { group: "PATHS", target: "config", key: "fileManager", type: "enum", label: "file manager (what Documents, Pictures, FOLDER and the like open in)",
+          options: ["revish-files", "system", "nemo", "dolphin", "thunar", "pcmanfm-qt", "nautilus"], noPreset: true },      // picked, not typed (ROADMAP 72, 84)
         { group: "PATHS", target: "config", key: "notesDir", type: "string", label: "notes (~/…)" },
         { group: "PATHS", target: "config", key: "downloadDir", type: "string", label: "downloads (~/…)" },
 

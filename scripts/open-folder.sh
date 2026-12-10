@@ -41,6 +41,13 @@ if [ -n "$profile" ] && [ -d "$profile" ]; then
     export QT_QPA_PLATFORMTHEME="${QT_QPA_PLATFORMTHEME:-$(sh "$(dirname "$0")/qt-theme.sh")}"
 fi
 
+# "system": whatever the desktop opens folders with (the freedesktop default for a folder), asked through xdg-open
+if [ "$fm" = system ]; then
+    case "$target" in trash:*) exec gio open "$target" ;; esac
+    if [ "$select_mode" = 1 ] && [ ! -d "$target" ]; then target=$(dirname -- "$target"); fi
+    exec xdg-open "$target"
+fi
+
 fm_bin=${fm%% *}
 case "$fm_bin" in
     revish-files|zaiac-files|files)
