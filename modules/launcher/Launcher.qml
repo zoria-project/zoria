@@ -79,6 +79,10 @@ PanelWindow {
     readonly property bool separateDock: Config.desktopLayout === "panel+dock" || Config.desktopLayout === "separate"
     readonly property bool integratedPanel: Config.desktopLayout === "panel" || Config.desktopLayout === "bottom-panel"
     readonly property bool lgMode: Config.launcherStyle === "looking-glass" && !showJob
+    // the plain start menu (CascadeMenu.qml): shown in place of the card until something is typed (or Run… is picked)
+    property bool cascadeTyped: false
+    readonly property bool cascadeMode: Config.launcherStyle === "cascade" && !showJob && !cascadeTyped && query.trim() === ""
+    function typeFromMenu(text) { cascadeTyped = true; input.text = text; query = text; input.forceActiveFocus(); input.cursorPosition = input.text.length }
     readonly property bool ccMode: Config.launcherStyle === "deck" && !showJob
     readonly property bool richMode: lgMode || ccMode
     readonly property bool plasmaMode: Config.launcherStyle === "menu"
@@ -469,6 +473,8 @@ PanelWindow {
             if (root.classicHome) classicSearch.forceActiveFocus()
             else input.forceActiveFocus()
             if (root.lgMode && lgLoader.item) lgLoader.item.resetMenu()
+            cascadeTyped = false
+            if (Config.launcherStyle === "cascade" && cascadeLoader.item) cascadeLoader.item.reset()
             header.replay()
             Windows.fetchTitles(Windows.windows.map(w => w.id))
             if (clipMode) Clipboard.refresh()
@@ -603,8 +609,19 @@ PanelWindow {
         MouseArea { anchors.fill: parent; onClicked: Ui.launcher = false }
     }
 
+    Loader {                                       // the plain start menu, at the corner the launcher opens from
+        id: cascadeLoader
+        active: Config.launcherStyle === "cascade"
+        visible: root.cascadeMode
+        opacity: rev.progress
+        x: Config.launcherCorner === "right" ? parent.width - width - root.cornerInset : root.cornerInset
+        y: root.cornerAtBottom ? parent.height - root.safeBottom - height : root.safeTop
+        sourceComponent: CascadeMenu { launcher: root }
+    }
+
     Box {
         id: card
+        visible: !root.cascadeMode
         opacity: rev.progress
         scale: rev.scale
         transform: Translate { x: rev.dx; y: rev.dy }

@@ -2,7 +2,7 @@
   "name": "KILN",
   "variantOf": "HALCYON",
   "group": "Retro",
-  "about": "HALCYON out of the kiln · fired-clay chrome and brick title bars · a taskbar along the bottom: a start key, the four workspaces as a small grid, the open windows as raised keys, the clock in a well · the start key opens a menu that cascades, column by column · icons down the left of the desktop",
+  "about": "HALCYON out of the kiln · fired-clay chrome and brick title bars · a taskbar along the bottom: a start key, the four workspaces as a small grid, the open windows as raised keys, the clock in a well · the start key opens a plain menu: a box of rows, the programs of a kind in a second box beside it · icons down the left of the desktop",
   "values": {
     "theme.bg": "#cdc6ba",
     "theme.bgAlt": "#bfb7aa",
@@ -44,7 +44,7 @@
     "config.notificationStyle": "dialog",
     "config.motionStyle": "none",
     "config.fastfetchProfile": "standard",
-    "config.launcherStyle": "columns",
+    "config.launcherStyle": "cascade",
     "config.launcherCorner": "left",
     "config.barLabelStyle": "text",
     "config.meterStyle": "blocks",

@@ -85,6 +85,7 @@ Singleton {
     // "menu" = a popup with categories and favourites, "grid" = the same over the whole screen,
     // "two-pane" = the glass menu: programs on the left, places on the right,
     // "columns" = a column browser with a path line and a shelf, "looking-glass" = one cascading column,
+    // "cascade" = the plain start menu: a box of rows, a second box beside it (CascadeMenu.qml),
     // "deck" = categories, results and an inspector side by side (launcherDeckTiles: the results as tiles).
     // (Renamed 2026-12-10, ROADMAP 73: the old names were other products' names; Settings.renamedValues maps them.)
     // Layouts without a separate dock always attach the launcher to a panel corner.

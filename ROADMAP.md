@@ -933,7 +933,12 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     along the bottom whose start button and open windows are raised keys, the clock in a well, a two-pane menu at
     its corner) and **VERDIGRIS** (HALCYON's own desk in grey-green chrome with brass title bars). Both have their
     frames, toolkit schemes and login look; both use HALCYON's lab scene until they have scenes of their own. Seen in
-    a private session. Left: KILN's menu still has the glass shut-down button; no scenes or cursors of their own.
+    a private session. Then, after the user showed the model and said its launcher is "very simple indeed": KILN's
+    start key opens the plain menu, a new launcher style `cascade` (`modules/launcher/CascadeMenu.qml`): one box of
+    rows (About, the kinds of programs, Looks, Settings, Help, Run…, Exit…), a second box beside it with the programs
+    of the kind under the bar; no field, no path line; a letter typed goes to the ordinary search. Driven by the
+    keyboard in a private session (the second box, Looks, typing); hovering and clicking were not tried.
+    Left: title bars without the model's stripes; no scenes or cursors of their own.
 83. **Super+Arrows move windows on Wayfire** (to the half, the neighbouring screen or workspace, as on Hyprland).
     Done 2026-12-10 by the keys session (b388388): where windows stack, Super+Left/Right put the window on that
     half, Up fills the screen, Down gives its size back; focus by direction is Super+Alt+Arrows there. Where

@@ -199,7 +199,7 @@ Singleton {
         { group: "DOCK", target: "config", key: "launcherWideHeight", type: "int", min: 300, max: 1200, step: 10, label: "palette height" },
         { group: "DOCK", target: "config", key: "launcherResults", type: "int", min: 10, max: 500, step: 10, label: "RUN results kept" },
         { group: "DOCK", target: "config", key: "launcherStyle", type: "enum", label: "launcher style",
-          options: ["palette", "menu", "grid", "two-pane", "columns", "looking-glass", "deck"] },
+          options: ["palette", "menu", "grid", "two-pane", "columns", "cascade", "looking-glass", "deck"] },
         { group: "DOCK", target: "config", key: "launcherAnchored", type: "bool", label: "the palette at the panel's corner" },
         { group: "DOCK", target: "config", key: "launcherDeckTiles", type: "bool", label: "the deck's results as tiles" },
         { group: "DOCK", target: "config", key: "launcherAppsTab", type: "bool", label: "Apps tab in the palette launcher", introducedBy: "PORCELAIN" },
