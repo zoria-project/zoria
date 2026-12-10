@@ -1117,6 +1117,14 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     NAME" on that day (`Duties.droppedPath`, `addFileTask`). Not tried with a real drag yet.
 96. **Dialogs in the shell's programs are too small, in every one.** A common minimum size, and each dialog
     sized to what it holds.
+    Done 2026-12-10 by the INDEX session (b41e324): one size rule for the dialogs of the shell's own programs,
+    `tools/apps/appdialogs.hpp`: a common least size (520x190 at the usual scale), never below what the dialog holds,
+    scaled with the interface scale, never past nine tenths of the screen, given to the window manager as the least.
+    INDEX's dialog kinds all grew (rename 580x190, confirm 560x210, name taken 640x280, properties 580x440, folder
+    icon 620x520, picture 880x600, job details 720x440, menu 580x680, archive 680x240); the extra room goes under the
+    field or above Close, not between the lines. DRAGNET holds the dialogs Qt makes for a web page (alert, confirm,
+    prompt, file chooser) to the same size. NOX and RAVEN have no dialogs. `test_files_features.Dialogs` (125 % on
+    2560x1440, and 1024x600), `tests/test_appdialogs.py`. Not seen on the live desktop.
 97. **Avatars at a much higher resolution** wherever they are drawn (launchers, lock screen, greeter, CONTROL).
 99. **GHOST's icons need not be one colour.** The user, 2026-12-10: the one-colour icons not forced, colour icons and
     the system's offered beside them. Done: "Icons in one-colour presets" (`config.presetIcons`, the user's own across
