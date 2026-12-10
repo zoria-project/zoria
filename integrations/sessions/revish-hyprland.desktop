@@ -4,4 +4,5 @@ Comment=ReviSH desktop on Hyprland
 Exec=@ROOT@/scripts/start-session.sh hyprland
 TryExec=Hyprland
 Type=Application
+Icon=revish
 DesktopNames=hyprland

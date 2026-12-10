@@ -1,5 +1,7 @@
 # ReviSH
 
+<img src="assets/app-icons/revish.svg" width="96" alt="ReviSH: a hare leaning on a pocket watch">
+
 **R Versioned Interface SHell**
 *ReviSH's Versioned Interface SHell*
 

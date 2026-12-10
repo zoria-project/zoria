@@ -400,7 +400,7 @@ static void writeText(const std::string& path, const std::string& text) {
 
 namespace appentries {
 static const char* ENTRIES[] = {"dragnet.desktop", "revish-files.desktop", "shellac.desktop"};
-static const char* ICONS[] = {"revish-dragnet.svg", "revish-files.svg", "shellac.svg"};
+static const char* ICONS[] = {"revish-dragnet.svg", "revish-files.svg", "shellac.svg", "revish.svg"};   // revish.svg: the shell's own mark (the session entries name it)
 // GLOAM and GRINDER were set aside as projects of their own (2026-12-09): the entries and icons an earlier install
 // wrote for them are taken away with the rest, so no menu entry is left pointing at a program that is gone. Only an
 // entry that names this shell's launcher is ours to take (a GLOAM installed by itself keeps its own).
