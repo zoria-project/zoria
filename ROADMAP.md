@@ -1097,6 +1097,7 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     Done 2026-12-10: the two-pane menu is as tall as its places pane or its pins need (five rows at least, 470 at
     most): 332 with three pins (`Launcher.classicNeed`).
 94. **LOOKING GLASS improved** (the launcher; what exactly to be shown as a concept first).
+    Dropped 2026-12-10: the user, asked what to improve, found nothing; a line left over from earlier.
 95. **Dragging files out of INDEX and the other utilities** (into other programs, onto the desktop, into
     STRATA's attachments), and a sweep for any utility where it was forgotten.
     Done 2026-12-10 for INDEX by the INDEX session (e0b54bd): files drag out of every view (the icon view too, which
