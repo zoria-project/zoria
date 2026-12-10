@@ -1107,6 +1107,9 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     are offered once: written into the user's list at the first start, a removed one stays away, and a later
     version can bring a new one. Nothing is fetched from a station until it is played. Not heard: through a real
     sound card (the check plays into none).
+    The same day, by the SHELLAC session (37bd534, carried in with fd159d7): an album added again (the same folder
+    through a link, or a folder inside one already read) shows once; Add a folder refuses one already covered, and a
+    folder holding listed ones takes their place. The user's list had their Music folder twice, once through a link.
 87. **INDEX's compress window a little larger.** Done 2026-12-10 by the INDEX session (818af53): a dialog kind of its own, 620x210 at
     least.
 88. **SONAR's look: the points further apart.** Done 2026-12-10: the radar grows with the panel, a program's wedge is as wide as it
