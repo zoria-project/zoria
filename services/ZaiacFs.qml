@@ -23,7 +23,34 @@ Singleton {
     // A window keeps the number it was given for as long as it lives: a saved path (win/7/ctl) names the same window
     // while others open and close, and a closed window's number is not handed to the next one.
     property var winIds: new Map()
+    property bool sawWindows: false
+    // A reload of the shell (a preset switch does a hard one) makes every window a new object, and nothing in the
+    // shell's memory outlives it. What was known of each window is kept in a file beside the mount (in the session's
+    // runtime directory: gone at logout, as the windows are), and a window that looks the same (application and title) gets the number
+    // it had; the count goes on.
+    FileView {
+        id: keptFile
+        path: root.mountDir + ".windows.json"      // beside the mount, so a mount of one's own has numbers of its own
+        blockLoading: true
+        printErrors: false
+    }
     property int winNext: 1
+    property var winKnown: []             // [{ id, app, title }] as of the last look
+    property string winKept: ""
+    Component.onCompleted: {
+        try {
+            const k = JSON.parse(String(keptFile.text()))
+            if (k && k.next >= 1) winNext = Number(k.next)
+            if (k && Array.isArray(k.known)) winKnown = k.known
+        } catch (e) {}
+    }
+    function keepWindows(known) {
+        winKnown = known
+        const text = JSON.stringify({ next: winNext, known: known })
+        if (text === winKept) return
+        winKept = text
+        keptFile.setText(text)
+    }
 
     // Check that bin/zaiacfs exists before starting; a fresh checkout without fuse3 simply stays idle.
     Process {
@@ -65,22 +92,37 @@ Singleton {
         const map = {}
         const list = Windows.windows || []
         const seen = new Set()
+        const before = winKnown
+        const taken = new Set(Array.from(winIds.values()))
+        const now = []
         for (let i = 0; i < list.length; i++) {
             const w = list[i]
             const obj = w.id
-            if (!winIds.has(obj)) winIds.set(obj, String(winNext++))
+            if (!winIds.has(obj)) {
+                const isO = obj && typeof obj === "object"
+                const t = isO ? String(obj.title || "") : String(Windows.titles[obj] || "")
+                const a = isO ? String(obj.appId || w.cls || "") : String(w.cls || "")
+                const was = before.find(k => !taken.has(k.id) && k.app === a && k.title === t)
+                const given = was ? was.id : String(winNext++)
+                taken.add(given)
+                winIds.set(obj, given)
+            }
             const idStr = winIds.get(obj)
             seen.add(obj)
             const isObj = obj && typeof obj === "object"
             const title = isObj ? String(obj.title || "") : String(Windows.titles[obj] || "")
             const app = isObj ? String(obj.appId || w.cls || "") : String(w.cls || "")
-            const focused = obj === Windows.activeId
+            const focused = isObj && obj.activated !== undefined ? !!obj.activated : obj === Windows.activeId
             const minimized = Windows.isMinimized(obj)
             const ws = (Windows.workspaceOf && isObj && Windows.workspaceOf.get) ? (Windows.workspaceOf.get(obj) || KWin.current) : KWin.current
             map[idStr] = obj
+            now.push({ id: idStr, app: app, title: title })
             out.push({ id: idStr, app: app, title: title, pid: 0, ws: ws, geom: "", cpu: 0, focused: focused, minimized: minimized, floating: false, pinned: false })
         }
         for (const known of Array.from(winIds.keys())) if (!seen.has(known)) winIds.delete(known)
+        // right after a reload the list may still be filling: what was known is only replaced by a list that has windows
+        if (now.length > 0) { sawWindows = true; keepWindows(now) }
+        else if (sawWindows) keepWindows([])                            // they were here and are all closed: nothing to hand on
         winMap = map
         return out
     }
