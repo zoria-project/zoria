@@ -50,7 +50,14 @@ Singleton {
     readonly property var rawDockWindows: frontSource && Config.dockPerDesktop ? windows.filter(w => frontSource.onFront(w.id)) : windows
     property var dockWindows: []
     function syncDockWindows() {
-        const next = rawDockWindows
+        // In the order the windows came, whatever order the compositor lists them in now (some list the one in front
+        // first: a click on an application then moved it along the dock). A window keeps its place until it closes;
+        // a new one goes to the end.
+        const raw = rawDockWindows
+        const byId = new Map(raw.map(w => [w.id, w]))
+        const kept = dockWindows.filter(w => byId.has(w.id)).map(w => byId.get(w.id))
+        const had = new Set(kept.map(w => w.id))
+        const next = kept.concat(raw.filter(w => !had.has(w.id)))
         if (next.length === dockWindows.length && next.every((w, i) => w.id === dockWindows[i].id && w.cls === dockWindows[i].cls)) return
         dockWindows = next
     }
