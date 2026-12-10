@@ -78,7 +78,13 @@ check() {
     [ -x bin/revish-imaging ]
     [ -x bin/zaiacfs ]
     [ -x bin/revish-dragnet ]
+    [ -x bin/revish-files ]
     [ -x bin/revish-music ]
+    # it runs, and it is SHELLAC: asked in folders of the build's own, never the builder's (it would move its old files)
+    local probe; probe=$(mktemp -d)
+    env -i PATH="$PATH" HOME="$probe" XDG_CONFIG_HOME="$probe/c" XDG_STATE_HOME="$probe/s" XDG_DATA_HOME="$probe/d" XDG_CACHE_HOME="$probe/k" \
+        bin/revish-music --eq list | grep -q '"Headphones"'
+    rm -rf "$probe"
     [ -x bin/revish-nox ]
     [ -x bin/revish-raven ]
     bin/revish-helper sonar zone 192.168.1.4 192.168.1.0/24 | grep -qx lan
@@ -103,7 +109,10 @@ package() {
     install -Dm755 bin/revish-helper "$pkgdir/usr/lib/revish/revish-helper"     # scanner, SONAR, Wayfire's IPC, idle
     install -Dm755 bin/revish-imaging "$pkgdir/usr/lib/revish/revish-imaging"   # the wallpaper's colours, the mono icon masks (Qt)
     install -Dm755 bin/revish-dragnet "$pkgdir/usr/lib/revish/revish-dragnet"   # the browser (Qt WebEngine)
-    install -Dm755 bin/revish-music "$pkgdir/usr/lib/revish/revish-music"       # the music player
+    install -Dm755 bin/revish-files "$pkgdir/usr/lib/revish/revish-files"       # INDEX, the file manager (its menu entry is staged below)
+    install -Dm755 bin/revish-music "$pkgdir/usr/lib/revish/revish-music"       # SHELLAC, the music player (a project of its own, shipped here: vendor/shellac)
+    install -d "$pkgdir/usr/bin"
+    ln -s /usr/lib/revish/revish-music "$pkgdir/usr/bin/shellac"                # also by its own name, on any desktop
     install -Dm755 bin/revish-nox "$pkgdir/usr/lib/revish/revish-nox"           # the local agent (Qt Core and Network)
     install -Dm755 bin/revish-raven "$pkgdir/usr/lib/revish/revish-raven"       # files over the network (Qt Core and Network; openssl makes its certificate)
     install -Dm755 bin/zaiacfs "$pkgdir/usr/lib/revish/zaiacfs"                 # Plan 9 FUSE3 desktop filesystem, Object Plumber & namespaces
@@ -115,7 +124,7 @@ package() {
         install -Dm644 wayfire-plugins/revish-deco.version "$pkgdir/usr/lib/revish/revish-deco.version"
     fi
 
-    # DRAGNET and INDEX in the application menu, with their icons
+    # DRAGNET, INDEX and SHELLAC in the application menu, with their icons
     bin/revish-helper app-entries stage /usr/share/revish "$pkgdir" >/dev/null
 
     # the login-screen entries

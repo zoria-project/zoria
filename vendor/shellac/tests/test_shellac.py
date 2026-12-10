@@ -396,6 +396,21 @@ class OnItsOwn(unittest.TestCase):
         self.assertIn("Mine", again)
         self.assertTrue((h / "config/revish-music/eq.json").exists())
 
+    def test_its_settings_are_the_users_not_a_looks(self):
+        # inside a ReviSH session XDG_CONFIG_HOME is the look's private folder; the real one is named beside it
+        h = Path(self.home.name)
+        profile, real = h / "config/revish/profiles/native", h / "realconfig"
+        (profile / "revish-music").mkdir(parents=True)
+        (profile / "revish-music/stations.json").write_text(json.dumps([{"name": "Kept", "url": "https://radio.example/kept"}]))
+        env = {**self.env, "XDG_CONFIG_HOME": str(profile), "REVISH_BASE_CONFIG_HOME": str(real)}
+        got = json.loads(subprocess.run([str(MUSIC), "--station", "list"], env=env, capture_output=True, text=True, timeout=60).stdout)
+        self.assertEqual(got, [{"name": "Kept", "url": "https://radio.example/kept"}])       # what was in the look's folder came out
+        self.assertTrue((real / "shellac/stations.json").exists())
+        self.assertFalse((profile / "revish-music").exists())
+        subprocess.run([str(MUSIC), "--station", "add", "New", "https://radio.example/new"], env=env, capture_output=True, timeout=60)
+        self.assertEqual(len(json.loads((real / "shellac/stations.json").read_text())), 2)
+        self.assertFalse((profile / "shellac").exists())                             # nothing is written into the look's folder again
+
     def test_it_has_a_look_of_its_own_and_takes_a_shells_when_there_is_one(self):
         from PIL import Image
         lib = Path(self.home.name) / "lib"

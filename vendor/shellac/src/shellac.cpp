@@ -157,11 +157,23 @@ static void migrate() {
     using namespace music;
     const std::pair<QString, QString> homes[] = {
         {envDir("XDG_CACHE_HOME", QDir::homePath() + "/.cache"), "cache"}, {envDir("XDG_STATE_HOME", QDir::homePath() + "/.local/state"), "state"},
-        {envDir("XDG_DATA_HOME", QDir::homePath() + "/.local/share"), "data"}, {envDir("XDG_CONFIG_HOME", QDir::homePath() + "/.config"), "config"}};
+        {envDir("XDG_DATA_HOME", QDir::homePath() + "/.local/share"), "data"}, {configHome(), "config"}};
     for (auto& [base, kind] : homes) {
         Q_UNUSED(kind);
         QString was = base + "/revish-music", now = base + "/shellac";
         if (QFileInfo(was).isDir() && !QFileInfo::exists(now)) QDir().rename(was, now);
+    }
+    // its settings also sat inside a ReviSH session's private folder (under either name): they come out to the user's own
+    QString session = envDir("XDG_CONFIG_HOME", QDir::homePath() + "/.config");
+    if (session != configHome() && !QFileInfo::exists(configDir())) {
+        QDir().mkpath(configHome());
+        for (const char* name : {"/shellac", "/revish-music"})
+            if (QFileInfo(session + name).isDir() && !QFileInfo::exists(configDir())) {
+                if (!QDir().rename(session + name, configDir())) {            // another file system: copied, the old one left where it is
+                    QDir().mkpath(configDir());
+                    for (const QString& f : QDir(session + name).entryList(QDir::Files)) QFile::copy(session + name + "/" + f, configDir() + "/" + f);
+                }
+            }
     }
 }
 
