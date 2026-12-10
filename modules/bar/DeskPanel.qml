@@ -163,7 +163,23 @@ PanelWindow {
                     tip: modelData.name
                     held: open > 0 && panel.activeCls() === modelData.cls
                     onClicked: panel.press(modelData)
-                    onMenu: Pins.toggle(modelData.entry ? String(modelData.entry.id) : modelData.cls)       // a right click pins or unpins
+                    // a right click opens the application's menu (pin or unpin, its windows, close); it changes nothing
+                    // by itself (the user, 2026-12-10: a stray right click took applications off the panel)
+                    onMenu: {
+                        const key = modelData.entry ? String(modelData.entry.id) : modelData.cls, app = modelData
+                        const ws = panel.windowsOf(app.cls)
+                        const list = []
+                        if (app.entry) list.push({ label: ws.length ? "New Window" : "Open", run: () => app.entry.execute() })
+                        list.push({ label: Pins.has(key) ? "Unpin from the Panel" : "Pin to the Panel", run: () => Pins.toggle(key) })
+                        if (ws.length) {
+                            const w = ws.find(x => x.id === Windows.activeId) || ws[0]
+                            list.push(null)
+                            list.push({ label: Windows.isMinimized(w.id) ? "Show" : "Minimize", run: () => { if (Windows.isMinimized(w.id)) Windows.activate(w.id); else Windows.minimize(w.id) } })
+                            list.push({ label: ws.length > 1 ? "Close All " + ws.length : "Close", run: () => { for (const x of ws) Windows.closeWindow(x.id) } })
+                        }
+                        const at = appTile.mapToItem(null, 0, 0)
+                        Menus.open(list, at.x, 100000, panel.screen)
+                    }
                     AppIcon {
                         anchors.centerIn: parent
                         anchors.verticalCenterOffset: appTile.open > 0 ? -2 : 0
