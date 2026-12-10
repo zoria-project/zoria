@@ -178,8 +178,29 @@ class Sources(unittest.TestCase):
     def run_(self, *args):
         return subprocess.run([str(MUSIC), *args], env=self.env, capture_output=True, text=True, timeout=120)
 
-    def test_stations_are_only_what_the_user_adds(self):
-        self.assertEqual(json.loads(self.run_("--station", "list").stdout), [])                  # none is built in
+    def test_the_stations_that_come_along_are_offered_once(self):
+        shipped = json.loads(self.run_("--station", "shipped").stdout)
+        self.assertGreaterEqual(len(shipped), 5)
+        self.assertTrue(all(s["url"].startswith(("http://", "https://")) and "FLAC" in s["name"] for s in shipped), shipped)
+        self.assertGreaterEqual(sum("jazz" in s["name"].lower() for s in shipped), 2)
+        self.assertEqual(json.loads(self.run_("--station", "list").stdout), shipped)              # a new user's list
+        gone = shipped[0]["url"]
+        self.assertEqual(self.run_("--station", "remove", gone).returncode, 0)
+        self.run_("--station", "add", "Mine", "https://radio.example/mine")
+        got = json.loads(self.run_("--station", "list").stdout)                                   # removed stays removed; theirs is kept
+        self.assertEqual([s["url"] for s in got], [s["url"] for s in shipped[1:]] + ["https://radio.example/mine"])
+
+    @unittest.skipUnless(os.environ.get("SHELLAC_NET") == "1", "plays real stations from the network: SHELLAC_NET=1")
+    def test_every_station_that_comes_along_plays_and_sends_flac(self):
+        for st in json.loads(self.run_("--station", "shipped").stdout):
+            heard = json.loads(subprocess.run([str(MUSIC), "--stream-check", st["url"]], env={**self.env, "SHELLAC_AO": "null", "QT_QPA_PLATFORM": "offscreen"},
+                                              capture_output=True, text=True, timeout=60).stdout)
+            self.assertTrue(heard["playing"] and heard["level"] > 0 and heard["codec"] == "flac", (st, heard))
+
+    def test_stations_the_user_adds(self):
+        for st in json.loads(self.run_("--station", "shipped").stdout):                           # theirs alone, for what follows
+            self.run_("--station", "remove", st["url"])
+        self.assertEqual(json.loads(self.run_("--station", "list").stdout), [])
         self.assertEqual(self.run_("--station", "add", "Night jazz", "https://radio.example/jazz.ogg").returncode, 0)
         self.assertEqual(self.run_("--station", "add", "", "http://radio.example:8000/live").returncode, 0)
         for bad in ("file:///etc/passwd", "/home/me/a.mp3", "javascript:alert(1)", "ftp://radio.example/x", "https://", "not an address"):
@@ -410,11 +431,12 @@ class OnItsOwn(unittest.TestCase):
         (profile / "revish-music/stations.json").write_text(json.dumps([{"name": "Kept", "url": "https://radio.example/kept"}]))
         env = {**self.env, "XDG_CONFIG_HOME": str(profile), "REVISH_BASE_CONFIG_HOME": str(real)}
         got = json.loads(subprocess.run([str(MUSIC), "--station", "list"], env=env, capture_output=True, text=True, timeout=60).stdout)
-        self.assertEqual(got, [{"name": "Kept", "url": "https://radio.example/kept"}])       # what was in the look's folder came out
+        self.assertEqual(got[0], {"name": "Kept", "url": "https://radio.example/kept"})      # what was in the look's folder came out
+        shipped = len(got) - 1                                                               # with the stations that come along after it
         self.assertTrue((real / "shellac/stations.json").exists())
         self.assertFalse((profile / "revish-music").exists())
         subprocess.run([str(MUSIC), "--station", "add", "New", "https://radio.example/new"], env=env, capture_output=True, timeout=60)
-        self.assertEqual(len(json.loads((real / "shellac/stations.json").read_text())), 2)
+        self.assertEqual(len(json.loads((real / "shellac/stations.json").read_text())), 2 + shipped)
         self.assertFalse((profile / "shellac").exists())                             # nothing is written into the look's folder again
 
     def test_it_has_a_look_of_its_own_and_takes_a_shells_when_there_is_one(self):

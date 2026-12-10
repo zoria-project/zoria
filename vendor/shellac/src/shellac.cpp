@@ -9,6 +9,7 @@
 //   shellac --shot FILE.png [DIR...]         the window drawn into a picture (for a look, and the tests), then gone
 //   shellac --shot-now FILE.png [DIR...]     the same, with "now playing" over the whole window
 //   shellac --play-check FILE [PROFILE]      plays a moment and says what happened, as JSON (for the tests)
+//   shellac --stream-check URL               plays a station until sound comes (20 s at most): playing, codec, level
 //   shellac --gapless-check FILE FILE        plays the first to its end and says how the second began
 //   shellac --seek-check FILE                skips and clicks through a song and says where it was each time
 //   shellac --station list | add NAME URL | remove URL
@@ -87,6 +88,28 @@ static int gui(int argc, char** argv, QStringList args) {
             mpv_free(af);
             app.quit();
         });
+        return app.exec();
+    }
+    if (mode == "--stream-check") {                                 // a station heard for real: does it play, and what does it send
+        if (args.isEmpty() || !music::streamAddress(args[0])) return usage();
+        const QString url = args[0];
+        engine.play({url}, 0);
+        double peak = 0;
+        int waited = 0;
+        QTimer watch;
+        QObject::connect(&watch, &QTimer::timeout, &app, [&] {
+            peak = std::max({peak, engine.level[0], engine.level[1]});
+            waited += 100;
+            if ((engine.position < 2.0 || peak <= 0) && waited < 20000) return;
+            char* codec = mpv_get_property_string(engine.mpv, "audio-codec-name");
+            char* rate = mpv_get_property_string(engine.mpv, "audio-params/samplerate");
+            put(QJsonObject{{"url", url}, {"playing", engine.playing()}, {"position", engine.position}, {"level", peak},
+                            {"codec", QString::fromUtf8(codec ? codec : "")}, {"samplerate", QString::fromUtf8(rate ? rate : "")}});
+            mpv_free(codec);
+            mpv_free(rate);
+            app.quit();
+        });
+        watch.start(100);
         return app.exec();
     }
     if (mode == "--gapless-check") {                                // the second song begins as the first ends: mpv is never idle between
@@ -310,6 +333,12 @@ int main(int argc, char** argv) {
         if (what == "list") {
             QJsonArray out;
             for (auto& st : music::stations()) out.append(QJsonObject{{"name", st.name}, {"url", st.url}});
+            put(out);
+            return 0;
+        }
+        if (what == "shipped") {                                    // the ones that come with the program
+            QJsonArray out;
+            for (auto& st : music::shippedStations()) out.append(QJsonObject{{"name", st.name}, {"url", st.url}});
             put(out);
             return 0;
         }

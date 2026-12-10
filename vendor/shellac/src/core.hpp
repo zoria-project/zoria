@@ -407,10 +407,29 @@ inline QString filterChain(const Profile& p, bool on = true) {
 }
 
 // ================================================================== radio stations
-// Streams the user adds by their address: $XDG_CONFIG_HOME/shellac/stations.json, [{ name, url }]. None is built
-// in: nothing is fetched or listed that the user did not put there.
+// Streams by their address: $XDG_CONFIG_HOME/shellac/stations.json, [{ name, url }]: the user's own, and a few that
+// come with the program (the user, 2026-12-10: "a few radio stations that send FLAC, good jazz among them").
 struct Station { QString name, url; };
-inline std::vector<Station> stations() {
+// The ones that come along: lossless streams, each heard to play through this program (--stream-check) on 2026-12-10
+// before it was put here. They are offered once: written into the user's list the first time, and noted in
+// stations-offered.json, so one the user removes stays away and a later version can bring a new one. Nothing is
+// fetched from any of them until it is played.
+inline const std::vector<Station>& shippedStations() {
+    static const std::vector<Station> list = {
+        {"Naim Jazz  ·  FLAC", "http://mscp3.live-streams.nl:8340/jazz-flac.flac"},
+        {"ČRo Jazz  ·  FLAC", "http://amp.cesnet.cz:8000/cro-jazz.flac"},
+        {"Radio Paradise: Mellow Mix  ·  FLAC", "https://stream.radioparadise.com/mellow-flac"},
+        {"Radio Paradise: Main Mix  ·  FLAC", "https://stream.radioparadise.com/flac"},
+        {"Radio Paradise: Global Mix  ·  FLAC", "https://stream.radioparadise.com/global-flac"},
+        {"Radio Paradise: Rock Mix  ·  FLAC", "https://stream.radioparadise.com/rock-flac"},
+        {"Naim Radio  ·  FLAC", "http://mscp3.live-streams.nl:8360/flac.flac"},
+        {"Naim Classical  ·  FLAC", "http://mscp3.live-streams.nl:8250/class-flac.flac"},
+        {"ČRo D-dur (classical)  ·  FLAC", "http://amp.cesnet.cz:8000/cro-d-dur.flac"},
+        {"ČRo Vltava  ·  FLAC", "http://amp.cesnet.cz:8000/cro3.flac"},
+    };
+    return list;
+}
+inline std::vector<Station> readStations() {
     std::vector<Station> out;
     QFile f(configDir() + "/stations.json");
     if (!f.open(QIODevice::ReadOnly)) return out;
@@ -424,6 +443,24 @@ inline bool saveStations(const std::vector<Station>& list) {
     QJsonArray a;
     for (auto& s : list) a.append(QJsonObject{{"name", s.name}, {"url", s.url}});
     return writeWhole(configDir() + "/stations.json", QJsonDocument(a).toJson(QJsonDocument::Indented));
+}
+inline std::vector<Station> stations() {
+    std::vector<Station> list = readStations();
+    static bool looked = false;                                 // once a run is enough
+    if (looked) return list;
+    looked = true;
+    QStringList offered;
+    QFile f(configDir() + "/stations-offered.json");
+    if (f.open(QIODevice::ReadOnly)) for (const QJsonValue& v : QJsonDocument::fromJson(f.readAll()).array()) offered << v.toString();
+    bool fresh = false;
+    for (auto& s : shippedStations()) {
+        if (offered.contains(s.url)) continue;
+        offered << s.url;
+        fresh = true;
+        if (std::none_of(list.begin(), list.end(), [&](const Station& have) { return have.url == s.url; })) list.push_back(s);
+    }
+    if (fresh && saveStations(list)) writeWhole(configDir() + "/stations-offered.json", QJsonDocument(QJsonArray::fromStringList(offered)).toJson(QJsonDocument::Indented));
+    return list;
 }
 inline bool streamAddress(const QString& url) {                // only what a stream can be: http or https, nothing local
     static const QRegularExpression re("^https?://[^\\s/]+\\S*$");

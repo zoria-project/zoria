@@ -913,6 +913,14 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
 85. **SHELLAC's Now Playing closer to the big-cover players**: the cover large, the title and artist beside it,
     the queue under it.
 86. **A few radio stations in SHELLAC that send FLAC, good jazz among them.** Checked to play before they ship.
+    Done 2026-12-10 (SHELLAC db1399b, vendored). Ten stations come with SHELLAC, all lossless: two jazz (a hi-fi
+    maker's jazz stream and the Czech public radio's jazz channel), four mixes of a listener-supported station,
+    two more of the hi-fi maker's (its radio and its classical), and the Czech classical and culture channels.
+    Each was played through SHELLAC itself on that day (`shellac --stream-check URL`: it plays, sound comes, the
+    stream is FLAC at 44.1 or 48 kHz); `SHELLAC_NET=1` runs that check for all of them in SHELLAC's tests. They
+    are offered once: written into the user's list at the first start, a removed one stays away, and a later
+    version can bring a new one. Nothing is fetched from a station until it is played. Not heard: through a real
+    sound card (the check plays into none).
 87. **INDEX's compress window a little larger.**
 88. **SONAR's look: the points further apart.** Done 2026-12-10: the radar grows with the panel, a program's wedge is as wide as it
     has hosts, and two points that would touch are moved apart along their bearing (`SonarRadar.qml`). Seen on the

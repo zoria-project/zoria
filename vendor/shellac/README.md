@@ -5,7 +5,7 @@ artist and album read from the tags, playlists (plain M3U) and automatic ones, a
 ratings and play counts, radio stations and podcasts by their address, tag editing, and a ten-band equaliser with
 profiles you drag into shape while the music plays. libmpv plays; ffmpeg reads and writes the tags. Everything it
 keeps is a file of your own, and nothing is sent anywhere (a podcast's feed is asked for only when you add it or ask
-for new episodes; no station or feed is built in).
+for new episodes; ten lossless stations come along, two of them jazz, and can be removed; no feed is built in).
 
 It began inside the ReviSH desktop shell and is a project of its own since 2026-12-10. It runs on any desktop:
 
@@ -36,7 +36,7 @@ What it kept under `revish-music` while it lived inside ReviSH moves over once, 
 ## From a terminal
 
 `shellac --scan DIR`, `--tracks DIR`, `--eq list|af NAME|use NAME|save NAME G×10|forget NAME`, `--rate FILE N`,
-`--playlist list|show|add|remove`, `--auto list|show`, `--station list|add|remove`, `--retag FILE KEY=VALUE…`.
+`--playlist list|show|add|remove`, `--auto list|show`, `--station list|shipped|add|remove`, `--stream-check URL`, `--retag FILE KEY=VALUE…`.
 The header of `src/shellac.cpp` lists them all.
 
 ## Tests
