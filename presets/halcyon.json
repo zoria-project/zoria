@@ -59,7 +59,7 @@
     "config.crtEffects": false,
     "config.typewriter": false,
     "config.iconStyle": "theme",
-    "config.presetWallpaper": "halcyon-root-quiet.png",
+    "config.presetWallpaper": "halcyon-lab-quiet.png",
     "config.terminalPalette": "shell"
   }
 }
