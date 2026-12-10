@@ -22,6 +22,8 @@ ShellRoot {
         function reveal(): void { Panels.setOpen(Panels.hostKey, true); Panels.activated(Panels.hostKey) }      // not "show": qs ipc has a command of that name
         function key(): string { return Panels.hostKey }
         // TAPEDECK's cover: "color" or "mono" (what its COLOR / MONO button switches); anything else only asks
+        // STRATA: what played, looked through: "order", "song", "artist", or "" for the day itself; and the words to find by
+        function plays(mode: string, filter: string): string { Journal.playsMode = mode; Journal.playsFilter = filter; return JSON.stringify(Journal.playRows(Journal.view.music || [], mode || "order", filter)) }
         function cover(how: string): string { if (how === "mono" || how === "color") Media.colorArt = how === "color"; return Media.colorArt ? "color" : "mono" }
     }
     Component.onCompleted: if (Panels.hostKey === "") Qt.quit()

@@ -209,6 +209,47 @@ Singleton {
 
     // ------------------------------------------------------------------ the day shown in the panel
     property string viewDate: today
+    // ---- looking through what played (ROADMAP 89): "" is the day itself; "order" every play with the hours between,
+    // "song" each song once with how often and how long, "artist" the same by artist. `playsFilter` narrows any of them.
+    property string playsMode: ""
+    property string playsFilter: ""
+    function playParts(m) {
+        const parts = String(m.t || "").split(" — ")
+        return { artist: m.artist || (parts.length > 1 ? parts[0] : ""), track: m.track || (parts.length > 1 ? parts.slice(1).join(" — ") : String(m.t || "")) }
+    }
+    function playRows(list, mode, filter) {
+        const want = String(filter || "").trim().toLowerCase()
+        const plays = []
+        for (let i = 0; i < (list || []).length; i++) {
+            const p = playParts(list[i])
+            if (want !== "" && (p.track + "\n" + p.artist).toLowerCase().indexOf(want) < 0) continue
+            plays.push({ kind: "play", index: i, s: list[i].s, secs: Math.max(0, list[i].e - list[i].s), track: p.track, artist: p.artist,
+                         again: i > 0 && list[i - 1].t === list[i].t })
+        }
+        if (mode === "song" || mode === "artist") {
+            const by = {}, out = []
+            for (const p of plays) {
+                const key = mode === "song" ? p.track + "\n" + p.artist : p.artist
+                if (!by[key]) { by[key] = { kind: "sum", track: mode === "song" ? p.track : (p.artist || "unknown artist"), artist: mode === "song" ? p.artist : "", n: 0, secs: 0, songs: {} }; out.push(by[key]) }
+                by[key].n++
+                by[key].secs += p.secs
+                by[key].songs[p.track] = true
+            }
+            for (const r of out) { r.songs = Object.keys(r.songs).length; if (mode === "artist") r.artist = r.songs + (r.songs === 1 ? " song" : " songs") }
+            out.sort((a, b) => b.n - a.n || b.secs - a.secs || a.track.localeCompare(b.track))
+            return out
+        }
+        const out = []
+        let hour = -1
+        for (const p of plays) {
+            const h = Math.floor(p.s / 3600)
+            if (h !== hour) { hour = h; out.push({ kind: "hour", label: (h < 10 ? "0" : "") + h + ":00" }) }
+            out.push(p)
+        }
+        return out
+    }
+    function playsTotal(list) { let n = 0; for (const m of list || []) n += Math.max(0, m.e - m.s); return n }
+
     property var viewRecord: ({ date: "", apps: [], music: [], notes: [] })
     readonly property var view: viewDate === today ? record : viewRecord
     readonly property var events: Agenda.on(dateOf(viewDate))

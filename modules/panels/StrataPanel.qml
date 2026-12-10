@@ -55,7 +55,9 @@ FloatingPanel {
         anchors.fill: parent
         spacing: 10
 
-        StrataDay { Layout.fillWidth: true; Layout.fillHeight: true }
+        StrataDay { Layout.fillWidth: true; Layout.fillHeight: true; visible: Journal.playsMode === "" }
+        // what played, looked through at the pane's whole height (LOOK THROUGH under WHAT PLAYED puts it up)
+        StrataPlays { Layout.fillWidth: true; Layout.fillHeight: true; visible: Journal.playsMode !== ""; onBack: { Journal.playsMode = ""; Journal.playsFilter = "" } }
 
         Rectangle { Layout.fillHeight: true; width: 1; color: Theme.lineDim }
 
@@ -133,10 +135,16 @@ FloatingPanel {
                 visible: Config.journalMusic
                 Txt {
                     Layout.fillWidth: true
-                    text: Theme.say("WHAT PLAYED") + (root.musicPlays.length > 0 ? "  ·  " + root.musicPlays.length : "")
+                    text: Theme.say("WHAT PLAYED") + (root.musicPlays.length > 0 ? "  ·  " + root.musicPlays.length + "  ·  " + root.dur(Journal.playsTotal(root.musicPlays)) : "")
                     color: Theme.fgDim
                     font.pixelSize: Theme.fontSmall
                     font.bold: true
+                }
+                Btn {
+                    visible: root.musicPlays.length > 0
+                    label: Journal.playsMode === "" ? "LOOK THROUGH" : "THE DAY"
+                    flat: true; fontSize: 10
+                    onClicked: { Journal.playsMode = Journal.playsMode === "" ? "order" : ""; Journal.playsFilter = "" }
                 }
                 Btn { visible: root.musicPlays.length > 0; label: "CLEAR"; confirm: true; flat: true; fontSize: 10; onClicked: Journal.forget(Journal.viewDate, "music") }
             }

@@ -954,6 +954,15 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     has hosts, and two points that would touch are moved apart along their bearing (`SonarRadar.qml`). Seen on the
     test's seven hosts; not on a busy real network.
 89. **An easier look through "What played".**
+    Done 2026-12-10 to the sketch the user said yes to. LOOK THROUGH under WHAT PLAYED puts the list up in the
+    place of the day's hours, at the pane's whole height (it was four rows): IN ORDER, every play with the hour
+    lines between them, when it began, song, artist, how long, "again" on a song played straight after itself,
+    and the cross that forgets that one play; BY SONG, each song once with how often and how long, the most
+    played first; BY ARTIST, the same by artist with the number of songs; a field to find a song or an artist
+    by in any of the three (Esc empties it, then goes back to the day). The head line counts the plays and
+    their time, in the small list too. `components/StrataPlays.qml`, the rows from `Journal.playRows`;
+    `tests/strata_look.py` (a private session, a day of nine plays in three hours: the three ways, finding, and
+    pictures in tests/out). Not seen: with a real pointer.
 90. **The shell's own programs still opened another file manager.** Done 2026-12-10: INDEX is the default
     (`Config.fileManager`, `scripts/open-folder.sh`, `services/Icons.qml`); a setting that names another is kept.
 
