@@ -6,7 +6,6 @@
 //   STANDARD   servers    a server room after hours: the cat asleep on a warm rack, a robot vacuum dragging a cable
 //   PORCELAIN  teahouse   a tea house of cats; the black one has just pawed the raku cup off the table
 //   SKY GLASS  ridges     ridge after ridge in the Appalachians: a bear with a picnic basket, the cat in a balloon
-//   PROGMAN    after-hours  the archive at night: a dot-matrix printer's paper across the floor, the cat in a drawer
 //   GHOST      neon       a neon city in the rain: the cat's noodle stall, a slurping robot, a koi airship
 //   SLAB       workshop   the robots' coffee break: one oils another's knee, the cat in a crate of spare parts
 //   ATTACHE    office     an office after hours: the black laptop under the lamp, the tabby on the folders at its keys
@@ -1087,189 +1086,6 @@ inline Canvas teahouse(const Colours& k, bool quiet) {
     return c;
 }
 
-// ================================================================================================ PROGMAN: the archive after hours
-inline Canvas afterHours(const std::string& name, const Colours& k, bool quiet) {
-    const RGB &bg = k.bg, &fg = k.fg, &ac = k.ac, &cr = k.cr;
-    const int FLOOR = 132;
-    bool blueprint = name == "drafting";
-    PyRandom rnd(41);
-    Canvas c(bg);
-    const RGB& ink = fg;
-    auto fill_of = [&](double t) { return mix(bg, fg, t); };
-    auto box = [&](int x0, int y0, int x1, int y1, const RGB& fill, bool bevel = true) {
-        c.rect(x0, y0, x1, y1, fill);
-        if (bevel && !blueprint) {
-            c.rect(x0 + 1, y0 + 1, x1 - 1, y0 + 1, mix(fill, WHITE, 0.6));
-            c.rect(x0 + 1, y0 + 1, x0 + 1, y1 - 1, mix(fill, WHITE, 0.6));
-            c.rect(x0 + 1, y1 - 1, x1 - 1, y1 - 1, mix(fill, ink, 0.35));
-            c.rect(x1 - 1, y0 + 1, x1 - 1, y1 - 1, mix(fill, ink, 0.35));
-        }
-        c.frame(x0, y0, x1, y1, ink);
-    };
-    // the wall, the skirting, the floor tiles
-    for (int y = 0; y < FLOOR; y++)
-        for (int x = 0; x < SW; x++)
-            if (!blueprint && (x + y) % 2 == 0 && y < 8) c.p(x, y, mix(bg, ink, 0.15));
-    if (blueprint) {                                              // the blueprint's grid
-        for (int x = 0; x < SW; x += 10) c.rect(x, 0, x, SH - 1, mix(bg, fg, 0.08));
-        for (int y = 0; y < SH; y += 10) c.rect(0, y, SW - 1, y, mix(bg, fg, 0.08));
-    }
-    c.rect(0, FLOOR - 3, SW - 1, FLOOR, fill_of(0.35));
-    c.rect(0, FLOOR - 3, SW - 1, FLOOR - 3, ink);
-    for (int y = FLOOR + 1; y < SH; y++) {
-        int row = (y - FLOOR - 1) / 6;
-        for (int x = 0; x < SW; x++) {
-            int col = (x + (row % 2) * 6) / 12;
-            c.p(x, y, fill_of((row + col) % 2 ? 0.12 : 0.2));
-        }
-        if ((y - FLOOR - 1) % 6 == 0) c.rect(0, y, SW - 1, y, fill_of(0.3));
-    }
-    // the high window in the middle, the moon, its light down onto the floor
-    int wx0 = 134, wx1 = 186, wy0 = 10, wy1 = 40;
-    RGB night = !blueprint ? mix(ac, {0, 0, 0}, 0.55) : mix(bg, {0, 0, 0}, 0.4);
-    box(wx0 - 2, wy0 - 2, wx1 + 2, wy1 + 2, fill_of(0.3));
-    c.rect(wx0, wy0, wx1, wy1, night);
-    for (int n = 0; n < 18; n++) {
-        int x = int(rnd.randrange(wx0 + 1, wx1)), y = int(rnd.randrange(wy0 + 1, wy1));
-        c.p(x, y, mix(night, WHITE, 0.7));
-    }
-    c.disc(174, 19, 4, mix(WHITE, ac, 0.1)); c.disc(176, 18, 3, night);
-    c.rect(160, wy0, 160, wy1, ink); c.rect(wx0, 25, wx1, 25, ink);
-    c.frame(wx0, wy0, wx1, wy1, ink);
-    for (int y = wy1 + 3; y < SH; y++) {
-        int n = y - wy1;
-        for (int x = wx0 + n / 3; x < wx1 + n / 3 + 1; x++)
-            if (BAYER[y % 4][x % 4] < 3) c.blend(x, y, WHITE, !blueprint ? 0.25 : 0.12);
-    }
-    // the shelves on the left: box files, a ladder
-    box(2, 14, 72, FLOOR - 4, fill_of(0.22), false);
-    const std::vector<int> widths = {4, 5, 5, 6, 8};
-    const std::vector<RGB> files = {fill_of(0.05), fill_of(0.12), mix(ac, bg, 0.55), !blueprint ? mix(cr, bg, 0.75) : fill_of(0.05)};
-    for (int sy = 14; sy < FLOOR - 4 - 21; sy += 22) {
-        c.rect(2, sy, 72, sy + 1, ink);
-        int x = 4;
-        while (x < 70) {
-            int w = rnd.choice(widths);
-            int hgt = int(rnd.randrange(14, 20));
-            RGB fillc = rnd.choice(files);
-            if (rnd.random() < 0.12) {                            // one leaning
-                for (int n = 0; n < hgt; n++) {
-                    c.rect(x + n / 5, sy + 21 - n, x + w + n / 5, sy + 21 - n, fillc);
-                    c.p(x + n / 5, sy + 21 - n, ink); c.p(x + w + n / 5, sy + 21 - n, ink);
-                }
-                c.rect(x, sy + 21, x + w, sy + 21, ink);
-                x += w + 4;
-                continue;
-            }
-            box(x, sy + 22 - hgt, x + w, sy + 21, fillc, false);
-            c.rect(x + 1, sy + 25 - hgt, x + w - 1, sy + 26 - hgt, mix(WHITE, fillc, 0.3));   // the label
-            c.disc(x + w / 2, sy + 14, 0, ink);                   // the finger hole
-            x += w + 1;
-        }
-    }
-    for (int n = 0; n < FLOOR - 2 - 10; n++) {                    // the rolling ladder
-        int y = 10 + n, xl = 64 + n / 6;
-        c.p(xl, y, ink); c.p(xl + 8, y, ink);
-        if (n % 8 == 0) c.rect(xl, y, xl + 8, y, ink);
-    }
-    c.disc(64 + (FLOOR - 12) / 6, FLOOR - 1, 1, ink); c.disc(72 + (FLOOR - 12) / 6, FLOOR - 1, 1, ink);
-    // the card catalogue
-    int cx0 = 82, cy0 = 84, cx1 = 116, cy1 = FLOOR - 1;
-    box(cx0, cy0, cx1, cy1, fill_of(0.28));
-    c.rect(cx0 - 2, cy0 - 2, cx1 + 2, cy0, fill_of(0.4)); c.frame(cx0 - 2, cy0 - 2, cx1 + 2, cy0, ink);
-    for (int row = 0; row < 5; row++)
-        for (int col = 0; col < 3; col++) {
-            int dx0 = cx0 + 2 + col * 11, dy0 = cy0 + 3 + row * 9;
-            if (!quiet && row == 3 && col == 2) { c.rect(dx0, dy0, dx0 + 9, dy0 + 7, mix(fill_of(0.28), ink, 0.6)); continue; }
-            box(dx0, dy0, dx0 + 9, dy0 + 7, fill_of(0.18));
-            c.rect(dx0 + 3, dy0 + 2, dx0 + 6, dy0 + 3, mix(WHITE, bg, 0.2));
-            c.rect(dx0 + 4, dy0 + 5, dx0 + 5, dy0 + 5, ink);
-        }
-    // the desk on the right, the printer, the computer
-    int dkx0 = 208, dkx1 = 300, dky = 112;
-    box(dkx0, dky, dkx1, dky + 4, fill_of(0.3));
-    box(dkx0 + 2, dky + 5, dkx0 + 24, FLOOR - 1, fill_of(0.25));
-    for (int n = 0; n < 3; n++) box(dkx0 + 4, dky + 7 + n * 6, dkx0 + 22, dky + 11 + n * 6, fill_of(0.18));
-    c.rect(dkx1 - 4, dky + 5, dkx1 - 2, FLOOR - 1, ink);
-    int px0 = 214, py0 = 100;
-    box(px0, py0, px0 + 30, dky - 1, fill_of(0.16));
-    c.rect(px0 + 3, py0 + 3, px0 + 27, py0 + 4, ink);
-    c.p(px0 + 26, py0 + 8, blueprint ? mix(ac, WHITE, 0.2) : RGB{60, 200, 80});
-    c.p(px0 + 23, py0 + 8, cr);
-    int mx0 = 258, my0 = 82;
-    box(mx0, my0, mx0 + 30, my0 + 24, fill_of(0.16));
-    c.rect(mx0 + 3, my0 + 3, mx0 + 27, my0 + 19, !blueprint ? ac : mix(bg, ac, 0.4));
-    c.rect(mx0 + 5, my0 + 6, mx0 + 25, my0 + 6, mix(WHITE, ac, 0.3));
-    c.rect(mx0 + 7, my0 + 11, mx0 + 23, my0 + 14, mix(WHITE, ac, 0.6));
-    c.frame(mx0 + 7, my0 + 11, mx0 + 23, my0 + 14, ink);
-    c.rect(mx0 + 8, my0 + 13, mx0 + 18, my0 + 13, ac);
-    box(mx0 - 2, my0 + 25, mx0 + 32, dky - 1, fill_of(0.2));
-    c.rect(mx0 + 20, my0 + 27, mx0 + 28, my0 + 27, ink);
-    c.rect(mx0 + 2, dky - 4, mx0 + 4, dky - 3, mix(ac, WHITE, 0.3));
-    c.glow(mx0 + 3, my0 + 3, mx0 + 27, my0 + 19, !blueprint ? ac : WHITE, 4, 0.12);
-    for (int n = 0; n < 4; n++) {                                 // the filing cabinets at the far right
-        box(302, 40 + n * 23, 319, 62 + n * 23, fill_of(0.22));
-        c.rect(308, 44 + n * 23, 313, 45 + n * 23, mix(WHITE, bg, 0.2));
-        c.rect(309, 50 + n * 23, 312, 50 + n * 23, ink);
-    }
-    // the paper
-    RGB paper = !blueprint ? mix(WHITE, bg, 0.15) : mix(bg, WHITE, 0.3);
-    RGB bar = !blueprint ? mix({150, 210, 160}, bg, 0.3) : mix(bg, ac, 0.4);
-    if (quiet) {
-        for (int n = 0; n < 5; n++) box(px0 + 2, dky - 1 - n, px0 + 26, dky - 1 - n, paper, false);   // a neat stack
-        box(244, FLOOR - 12, 270, FLOOR - 1, paper, false);       // a box of it on the floor
-        for (int y = FLOOR - 10; y < FLOOR - 1; y += 3) c.rect(245, y, 269, y, bar);
-        return c;
-    }
-    for (int y = py0 - 14; y < py0 + 1; y++) {                    // out of the top, down the desk, across the floor
-        c.rect(px0 + 5, y, px0 + 25, y, (y / 3) % 2 ? bar : paper);
-        c.p(px0 + 5, y, ink); c.p(px0 + 25, y, ink);
-    }
-    c.rect(px0 + 5, py0 - 15, px0 + 25, py0 - 15, ink);
-    for (int y = dky + 5; y < FLOOR + 4; y++) {
-        int x = px0 - 8 + int(2 * std::sin(y * 0.3));
-        c.rect(x, y, x + 14, y, (y / 3) % 2 ? bar : paper);
-        c.p(x, y, ink); c.p(x + 14, y, ink);
-    }
-    int hx0 = px0 - 12, hy = FLOOR + 2;                           // the heap of folds
-    for (int n = 0; n < 7; n++) {
-        int sh = n % 2 ? 3 : -3;
-        c.rect(hx0 + sh, hy + 12 - n * 2, hx0 + 24 + sh, hy + 13 - n * 2, paper);
-        c.rect(hx0 + sh, hy + 13 - n * 2, hx0 + 24 + sh, hy + 13 - n * 2, bar);
-        c.p(hx0 + sh - 1, hy + 12 - n * 2, ink); c.p(hx0 + 25 + sh, hy + 12 - n * 2, ink);
-        c.rect(hx0 + sh, hy + 14 - n * 2, hx0 + 24 + sh, hy + 14 - n * 2, mix(paper, ink, 0.5));
-    }
-    for (int x = hx0 - 4; x > 108; x--) {                         // a ribbon away to the left
-        double t = double(hx0 - 4 - x) / (hx0 - 112);
-        int y = int(FLOOR + 18 + t * 18 + 4 * std::sin(t * 7));
-        RGB col = (x / 4) % 2 ? bar : paper;
-        c.rect(x, y - 2, x, y + 2, col);
-        c.p(x, y - 3, ink); c.p(x, y + 3, ink);
-        if (x % 3 == 0) { c.p(x, y - 2, mix(col, ink, 0.4)); c.p(x, y + 2, mix(col, ink, 0.4)); }   // sprocket holes
-    }
-    for (auto [sx, sy] : std::vector<std::pair<int, int>>{{120, 168}, {114, 172}, {226, 152}}) {   // torn bits
-        c.rect(sx, sy, sx + 2, sy + 1, paper); c.p(sx + 3, sy + 1, ink);
-    }
-    // the cat in the drawer, the drawer pulled well out to hold it
-    int dx0 = cx0 + 2 + 2 * 11, dy0 = cy0 + 3 + 3 * 9;
-    RGB black{16, 16, 18}, white{240, 240, 236};
-    c.sprite(dx0 - 1, dy0 - 9, {"B.......B..", "BB.....BB..", "BBB...BBB..", "BBBBBBBBB..", "BBeBBBeBB..", "BBBBpBBBB..", ".BBWWWBB...",
-                                "BBBWWWWBB..", "BBBWWWWBBB."},
-             {{'B', black}, {'W', white}, {'e', mix(ac, {240, 240, 120}, 0.6)}, {'p', {230, 140, 150}}});
-    box(dx0 - 3, dy0, dx0 + 12, dy0 + 9, fill_of(0.18));
-    c.rect(dx0 + 4, dy0 + 5, dx0 + 5, dy0 + 5, ink);
-    c.rect(dx0 - 1, dy0 - 1, dx0 + 1, dy0, black); c.rect(dx0 + 6, dy0 - 1, dx0 + 8, dy0, black);   // paws on its edge
-    c.sprite(dx0 + 12, dy0 - 10, {".#", "#.", "#.", ".#", ".#"}, {{'#', black}});                   // its tail up
-    for (int n = 0; n < 4; n++) {                                 // index cards flung out
-        int x0 = dx0 - 30 + n * 7, y0 = dy0 + 14 + (n % 2) * 3;
-        c.rect(x0, y0, x0 + 4, y0 + 2, mix(WHITE, bg, 0.2));
-        c.frame(x0, y0, x0 + 4, y0 + 2, ink);
-    }
-    c.sprite(mx0 + 33, my0 + 2, {"##.##", "#####", ".#.#."}, {{'#', mix(ink, bg, 0.2)}});   // a moth at the screen
-    for (int n = 0; n < 6; n++) c.p(mx0 + 30 - n, my0 + 6 + (n % 2), mix(ink, bg, 0.6));
-    return c;
-}
-
 // ================================================================================================ SLAB: the workshop
 inline Canvas workshop(const Colours& k, bool quiet) {
     const RGB &bg = k.bg, &fg = k.fg, &ac = k.ac, &cr = k.cr;
@@ -2142,9 +1958,6 @@ inline std::vector<std::pair<std::string, std::function<pil::Image()>>> all() {
     add("starglass-ridges", [](bool q) {
         return ridges(ridgePalette("#0b1228", "#1f3160", "#2a3d70", "#0a1326", "#060b18", "#7fd0ff", "#e8f1ff", true), q);
     });
-    add("progman-after-hours", [](bool q) { return afterHours("progman", colours("#c6c9c9", "#000000", "#24186e", "#b0003a"), q); });
-    add("archive-after-hours", [](bool q) { return afterHours("archive", colours("#aab3c2", "#0b1630", "#17418f", "#b0003a"), q); });
-    add("drafting-after-hours", [](bool q) { return afterHours("drafting", colours("#0d1a6e", "#f2f6ff", "#00d8e0", "#ff4f7a"), q); });
     add("ghost-neon", [](bool q) { return neon("ghost", colours("#050505", "#ececec", "#f0f0f0", "#ff3b3b"), q); });
     add("abyssal-neon", [](bool q) { return neon("abyssal", colours("#030809", "#c9fff1", "#3cffd0", "#ff4b4b"), q); });
     add("tungsten-neon", [](bool q) { return neon("tungsten", colours("#080604", "#ffe2b0", "#ffb000", "#ff3b3b"), q); });
