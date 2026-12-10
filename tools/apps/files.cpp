@@ -6,7 +6,10 @@
 // and never writing over anything without being told.
 //
 //   revish-files [FOLDER | trash:///] [--select FILE] [--copy-here FILE... | --move-here FILE...] [--dump-json]
-//   revish-files [FOLDER] --list-actions [FILE...]     what the right click offers for these files, as JSON
+//   revish-files [FOLDER] --list-actions [FILE...]     what the right click shows for these files ("actions"), what waits
+//                                                      under More ("more") and everything that applies ("all"), as JSON
+//   revish-files --menu-entries                        every entry the menu can hold, with its group and whether it shows
+//   revish-files --menu-on KEY | --menu-off KEY | --menu-default     as ticking it in "What This Menu Shows…"
 //   revish-files [FOLDER] --action ID [FILE...]        do one of them, wait for it, print what became of it
 //   revish-files [FOLDER] --shot PICTURE.png           a picture of the window (offscreen)
 //   revish-files [FOLDER] --view list|icons|compact    in that view, this once
@@ -378,7 +381,16 @@ public:
         }
     }
 
-    ~FileManagerWindow() override { if (m_search) m_search->stop = true; }
+    ~FileManagerWindow() override {
+        if (m_search) m_search->stop = true;
+        // A script still running (RAVEN being asked, LOCKET at work, a drive being mounted) must not answer a window
+        // that is going: its answer would reach members that no longer exist. Cut loose, and ended.
+        const auto running = findChildren<QProcess*>();
+        for (QProcess* p : running) {
+            p->disconnect(this);
+            if (p->state() != QProcess::NotRunning) { p->kill(); p->waitForFinished(500); }
+        }
+    }
 
     QJsonObject dumpState() const {
         QJsonArray arr;
@@ -548,6 +560,7 @@ public:
           j.errors = {"Cannot read /a/one: Permission denied", "Writing /somewhere/Documents/" + longName + " failed: No space left on device"};
           j.skipped = {"two (already here)", longName};
           buildDetails(d, j); report("job-details", d); }
+        { QDialog d(this); buildMenuSettings(d); report("menu-settings", d); }
         { QDialog d(this); buildProperties(d, m_currentPath); report("properties", d); }
         { QDialog d(this); QString chosen; bool decided = false; buildIconChooser(d, m_currentPath, &chosen, &decided); report("folder-icon", d); }
         { QFileDialog d(this, "A picture for the folder", QDir::homePath(), "Pictures (*.png)"); d.setOption(QFileDialog::DontUseNativeDialog); holdSize(d, "picture");
@@ -1860,6 +1873,7 @@ private:
         {"icons", 500, 420},         // a folder's own icon
         {"picture", 720, 480},       // choosing a picture file for it
         {"details", 600, 340},       // what a job could not do, or left out
+        {"menu", 520, 600},          // what the right-click menu shows
     };
     void holdSize(QDialog& dlg, const char* kind) const {
         int w = 440, h = 150;
@@ -3562,6 +3576,13 @@ private:
         m_asking = false;
     }
 
+    bool somethingCopied() const {
+        if (!m_clipPaths.isEmpty()) return true;
+        const QMimeData* mime = QApplication::clipboard()->mimeData();
+        if (!mime || !mime->hasUrls()) return false;
+        for (const QUrl& u : mime->urls()) if (u.isLocalFile()) return true;
+        return false;
+    }
     void pasteClipboard() {
         if (isTrashUri(m_currentPath)) return;
         QStringList sources = m_clipPaths;
@@ -3825,8 +3846,10 @@ private:
         }
         if (inRecent) return out;
         if (!inTrash) {
-            add("paste", "Paste\tCtrl+V", [this] { pasteClipboard(); });
-            add("paste-link", "Paste as Links", [this] { pasteLinks(); });
+            if (somethingCopied()) {                                 // nothing copied: nothing to paste, so it is not offered
+                add("paste", "Paste\tCtrl+V", [this] { pasteClipboard(); });
+                add("paste-link", "Paste as Links", [this] { pasteLinks(); });
+            }
             add("new-folder", "New Folder…\tCtrl+Shift+N", [this] { createFolder(); });
             add("new-file", "New File…", [this] { createFile(); });
             // ready-made beginnings: the files of your Templates folder, and three that are always there
@@ -3857,10 +3880,67 @@ private:
         return out;
     }
 
+    // Every entry the right-click menu can hold, by group, and whether it shows unless you say otherwise. The menu is
+    // short by default: what is used every day. An entry that is switched off is not lost: it sits under More at the
+    // menu's end, keeps its key, and comes back with a tick in "What This Menu Shows…".
+    struct MenuEntry { const char* key; const char* group; const char* label; bool on; };
+    static constexpr MenuEntry MenuEntries[] = {
+        {"open", "Open", "Open", true}, {"open-tab", "Open", "Open in New Tab", true}, {"open-window", "Open", "Open in New Window", false},
+        {"quick-look", "Open", "Quick look", true}, {"open-with", "Open", "Open With", true}, {"always-with", "Open", "Always Open With", false},
+        {"show-in-folder", "Open", "Show in Its Folder", true},
+        {"archive-open", "Archives", "Open in Ark", true}, {"extract", "Archives", "Extract Here", true}, {"compress", "Archives", "Compress…", true},
+        {"compress-program", "Archives", "Compress with Ark…", false},
+        {"raven-send", "RAVEN, LOCKET and NOX", "Send with RAVEN…", true}, {"raven-to", "RAVEN, LOCKET and NOX", "RAVEN: send to a computer", true},
+        {"locket-lock", "RAVEN, LOCKET and NOX", "LOCKET: lock", true}, {"locket-lock-for", "RAVEN, LOCKET and NOX", "LOCKET: lock for someone", true},
+        {"locket-lock-password", "RAVEN, LOCKET and NOX", "LOCKET: lock with a password", true}, {"locket-unlock", "RAVEN, LOCKET and NOX", "LOCKET: unlock", true},
+        {"locket-sign", "RAVEN, LOCKET and NOX", "LOCKET: sign", true}, {"locket-verify", "RAVEN, LOCKET and NOX", "LOCKET: check a signature", true},
+        {"locket-key", "RAVEN, LOCKET and NOX", "LOCKET: make its key", true},
+        {"nox-send", "RAVEN, LOCKET and NOX", "NOX: send", true}, {"nox-summarise", "RAVEN, LOCKET and NOX", "NOX: summarise", true},
+        {"nox-rename", "RAVEN, LOCKET and NOX", "NOX: rename by content", true},
+        {"cut", "Edit", "Cut", true}, {"copy", "Edit", "Copy", true}, {"paste", "Edit", "Paste", true}, {"paste-link", "Edit", "Paste as Links", false},
+        {"rename", "Edit", "Rename…", true}, {"rename-many", "Edit", "Rename several…", true}, {"duplicate", "Edit", "Duplicate", false},
+        {"copy-path", "Edit", "Copy Path", false}, {"trash", "Edit", "Move to Trash", true}, {"undo", "Edit", "Undo", true},
+        {"properties", "Edit", "Properties", true},
+        {"select-all", "Selection", "Select All", false}, {"select-pattern", "Selection", "Select by Name…", false},
+        {"invert-selection", "Selection", "Invert Selection", false},
+        {"new-folder", "New", "New Folder…", true}, {"new-file", "New", "New File…", false}, {"template", "New", "New From Template", false},
+        {"terminal", "New", "Open Terminal Here", true},
+        {"pin", "Places and icons", "Pin to Places, Unpin", false}, {"pin-here", "Places and icons", "Pin This Folder, Unpin", false},
+        {"change-icon", "Places and icons", "Change Icon…", false},
+        {"copy-to-other", "Two panes and tabs", "Copy to the Other Pane", true}, {"move-to-other", "Two panes and tabs", "Move to the Other Pane", true},
+        {"split", "Two panes and tabs", "Two Panes, One Pane", false}, {"new-tab", "Two panes and tabs", "New Tab", false},
+        {"close-tab", "Two panes and tabs", "Close Tab", false},
+        {"restore", "The Trash and lists", "Restore", true}, {"delete", "The Trash and lists", "Delete Permanently…", true},
+        {"empty-trash", "The Trash and lists", "Empty Trash…", true}, {"forget", "The Trash and lists", "Forget (Recent)", true},
+        {"raven-paste", "The Trash and lists", "RAVEN: send what was copied", true},
+        {"queue-run", "The queue", "Run What Is Waiting", true}, {"queue-drop", "The queue", "Drop What Is Waiting", true},
+    };
+    // the entry an action belongs to: its id up to a colon (open-with:x.desktop is open-with), a pair under one name
+    static QString menuKey(const QString& id) {
+        QString key = id.section(':', 0, 0);
+        return key == "unpin" ? QString("pin") : key == "unpin-here" ? QString("pin-here") : key;
+    }
+    bool menuShows(const QString& key) const {
+        QJsonObject chosen = m_prefs.value("menu").toObject();
+        if (chosen.contains(key)) return chosen.value(key).toBool();
+        for (const MenuEntry& e : MenuEntries) if (key == e.key) return e.on;
+        return true;                                                // not in the catalogue: never hidden
+    }
+    void setMenuShows(const QString& key, bool on) {
+        QJsonObject chosen = m_prefs.value("menu").toObject();
+        bool usual = true;
+        for (const MenuEntry& e : MenuEntries) if (key == e.key) usual = e.on;
+        if (on == usual) chosen.remove(key); else chosen.insert(key, on);      // only what differs from the default is kept
+        m_prefs.insert("menu", chosen);
+        savePrefs();
+    }
     void openContextMenu(const QPoint& globalPos) {
         QMenu menu(this);
         QMap<QString, QMenu*> subs;
+        QMenu* more = nullptr;
+        QList<Act> hidden;
         for (const Act& a : actionsFor(selectedEntries())) {
+            if (!menuShows(menuKey(a.id))) { hidden.append(a); continue; }
             if (a.sepBefore && !menu.isEmpty()) menu.addSeparator();
             QMenu* into = &menu;
             if (!a.menu.isEmpty()) {
@@ -3869,7 +3949,73 @@ private:
             }
             connect(into->addAction(a.label), &QAction::triggered, this, a.run);
         }
+        // what is switched off, one step away, and the way to choose
+        if (!menu.isEmpty()) menu.addSeparator();
+        more = menu.addMenu("More");
+        QMap<QString, QMenu*> moreSubs;
+        for (const Act& a : hidden) {
+            QMenu* into = more;
+            if (!a.menu.isEmpty()) {
+                if (!moreSubs.contains(a.menu)) moreSubs.insert(a.menu, more->addMenu(a.menu));
+                into = moreSubs[a.menu];
+            }
+            connect(into->addAction(a.label), &QAction::triggered, this, a.run);
+        }
+        if (!hidden.isEmpty()) more->addSeparator();
+        connect(more->addAction("What This Menu Shows…"), &QAction::triggered, this, [this] { showMenuSettings(); });
         menu.exec(globalPos);
+    }
+    // the menu's entries by group, a tick each; Back to the Default unticks what you chose
+    void buildMenuSettings(QDialog& dlg) {
+        dlg.setWindowTitle("What the Right-Click Menu Shows");
+        auto* lay = new QVBoxLayout(&dlg);
+        lay->setContentsMargins(px(18), px(16), px(18), px(14));
+        lay->setSpacing(px(8));
+        auto* head = new QLabel("Ticked entries show in the menu when they apply. The others wait under More at its end, and keep their keys.", &dlg);
+        head->setObjectName("fmDialogDetail");
+        head->setWordWrap(true);
+        lay->addWidget(head);
+        auto* list = new QListWidget(&dlg);
+        list->setObjectName("fmDetails");
+        auto fill = [this, list] {
+            list->blockSignals(true);
+            list->clear();
+            QString group;
+            for (const MenuEntry& e : MenuEntries) {
+                if (group != e.group) {
+                    group = e.group;
+                    auto* headRow = new QListWidgetItem(group, list);
+                    headRow->setFlags(Qt::NoItemFlags);
+                    QFont f = headRow->font();
+                    f.setBold(true);
+                    headRow->setFont(f);
+                    headRow->setForeground(QColor(m_theme.fgDim));
+                }
+                auto* row = new QListWidgetItem(e.label, list);
+                row->setFlags(Qt::ItemIsEnabled | Qt::ItemIsUserCheckable);
+                row->setData(RolePath, QString(e.key));
+                row->setCheckState(menuShows(e.key) ? Qt::Checked : Qt::Unchecked);
+            }
+            list->blockSignals(false);
+        };
+        fill();
+        connect(list, &QListWidget::itemChanged, &dlg, [this](QListWidgetItem* row) {
+            if (!row->data(RolePath).toString().isEmpty()) setMenuShows(row->data(RolePath).toString(), row->checkState() == Qt::Checked);
+        });
+        lay->addWidget(list, 1);
+        auto* buttons = new QDialogButtonBox(&dlg);
+        auto* usual = buttons->addButton("Back to the Default", QDialogButtonBox::ResetRole);
+        buttons->addButton(QDialogButtonBox::Close);
+        for (QAbstractButton* b : buttons->buttons()) b->setMinimumHeight(px(32));
+        lay->addWidget(buttons);
+        connect(usual, &QPushButton::clicked, &dlg, [this, fill] { m_prefs.remove("menu"); savePrefs(); fill(); });
+        connect(buttons, &QDialogButtonBox::rejected, &dlg, &QDialog::reject);
+        holdSize(dlg, "menu");
+    }
+    void showMenuSettings() {
+        QDialog dlg(this);
+        buildMenuSettings(dlg);
+        dlg.exec();
     }
 
 public:
@@ -3886,12 +4032,25 @@ public:
             it->setSelected(want.contains(it->data(0, RolePath).toString()));
         }
     }
-    QJsonArray listActions() {
+    // what the right click shows for the selection: the menu as it is ("actions"), what waits under More ("more"),
+    // and with everything the table could offer whether shown or not ("all")
+    QJsonObject listActions() {
+        QJsonArray shown, more, all;
+        for (const Act& a : actionsFor(selectedEntries())) {
+            QJsonObject o{{"id", a.id}, {"label", a.label.section('\t', 0, 0)}, {"menu", a.menu}, {"key", menuKey(a.id)}};
+            all.append(o);
+            if (menuShows(menuKey(a.id))) shown.append(o); else more.append(o);
+        }
+        return QJsonObject{{"actions", shown}, {"more", more}, {"all", all}};
+    }
+    QJsonArray menuEntriesJson() const {
         QJsonArray out;
-        for (const Act& a : actionsFor(selectedEntries()))
-            out.append(QJsonObject{{"id", a.id}, {"label", a.label.section('\t', 0, 0)}, {"menu", a.menu}});
+        for (const MenuEntry& e : MenuEntries)
+            out.append(QJsonObject{{"key", e.key}, {"group", e.group}, {"label", e.label}, {"default", e.on}, {"shown", menuShows(e.key)}});
         return out;
     }
+    void setMenuForTest(const QString& key, bool on) { setMenuShows(key, on); }
+    void resetMenuForTest() { m_prefs.remove("menu"); savePrefs(); }
     bool runAction(const QString& id) {
         for (const Act& a : actionsFor(selectedEntries()))
             if (a.id == id) { a.run(); return true; }
@@ -3972,7 +4131,8 @@ int main(int argc, char** argv) {
     QString placePath, placeBefore, search, chmodLetters, chmodPath, mount, unmount;
     bool eject = false, split = false, right = false, closing = false;
     QString splitOther, askShape, lookAt, dialogPictures;
-    bool dialogs = false, pacing = false, typing = false;
+    bool dialogs = false, pacing = false, typing = false, menuEntries = false, menuDefault = false;
+    QList<QPair<QString, bool>> menuChanges;
     QString typed;
     QStringList typedKeys;
     double paceRate = 0;
@@ -4008,6 +4168,9 @@ int main(int argc, char** argv) {
         else if (args[i] == "--then-outside" && i + 1 < args.size()) { while (i + 1 < args.size() && !args[i + 1].startsWith("--")) outsideAfter.append(args[++i]); }
         else if (args[i] == "--look-at" && i + 1 < args.size()) { lookAt = args[++i]; looking = true; }
         else if (args[i] == "--ask-shape" && i + 1 < args.size()) askShape = args[++i];
+        else if (args[i] == "--menu-entries") menuEntries = true;
+        else if ((args[i] == "--menu-on" || args[i] == "--menu-off") && i + 1 < args.size()) menuChanges.append({args[i + 1], args[i] == "--menu-on"}), ++i;
+        else if (args[i] == "--menu-default") menuDefault = true;
         else if (args[i] == "--type-path" && i + 1 < args.size()) { typed = args[++i]; typing = true; while (i + 1 < args.size() && !args[i + 1].startsWith("--")) typedKeys.append(args[++i]); }
         else if (args[i] == "--pace" && i + 2 < args.size()) { paceRate = args[++i].toDouble(); paceLeft = args[++i].toLongLong(); pacing = true; }
         else if (args[i] == "--dialogs") { dialogs = true; if (i + 1 < args.size() && !args[i + 1].startsWith("--")) dialogPictures = args[++i]; }
@@ -4055,6 +4218,14 @@ int main(int argc, char** argv) {
         fputc('\n', stdout);
         return 0;
     }
+    if (menuDefault) win.resetMenuForTest();
+    for (const auto& change : menuChanges) win.setMenuForTest(change.first, change.second);      // as ticking it in the settings
+    if (menuEntries) {
+        QByteArray text = QJsonDocument(win.menuEntriesJson()).toJson(QJsonDocument::Compact);
+        fwrite(text.constData(), 1, size_t(text.size()), stdout);
+        fputc('\n', stdout);
+        return 0;
+    }
     if (typing) {
         win.ready();
         QByteArray text = QJsonDocument(win.typeForTest(typed, typedKeys)).toJson(QJsonDocument::Compact);
@@ -4094,7 +4265,7 @@ int main(int argc, char** argv) {
         win.settle();                                               // what was dropped or handed over first has ended by now
         win.selectPaths(picked);
         QJsonObject out;
-        if (listActions) out.insert("actions", win.listActions());
+        if (listActions) out = win.listActions();
         else {
             out.insert("ran", win.runAction(action));
             win.settle();

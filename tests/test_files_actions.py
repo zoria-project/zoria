@@ -57,7 +57,7 @@ class Base(unittest.TestCase):
         return json.loads(r.stdout)
 
     def offered(self, *names, where=None, **extra):
-        acts = self.run_files(where or self.here, "--list-actions", *[self.here / n for n in names], **extra)["actions"]
+        acts = self.run_files(where or self.here, "--list-actions", *[self.here / n for n in names], **extra)["all"]
         return {a["id"]: a for a in acts}
 
     def do(self, action, *names, **extra):
@@ -73,9 +73,9 @@ class Actions(Base):
         acts = self.offered("a.txt")
         for want in ("open", "quick-look", "compress", "raven-send", "locket-lock", "locket-lock-for:BBBB2222", "locket-lock-password",
                      "locket-sign", "locket-verify", "nox-send", "nox-summarise", "nox-rename", "copy", "cut", "rename", "copy-path", "trash",
-                     "paste", "new-folder", "terminal"):
+                     "new-folder", "terminal"):
             self.assertIn(want, acts)
-        for never in ("extract", "locket-unlock", "locket-key", "open-window", "restore", "delete", "empty-trash"):
+        for never in ("extract", "locket-unlock", "locket-key", "open-window", "restore", "delete", "empty-trash", "paste"):   # nothing copied: no Paste
             self.assertNotIn(never, acts)
         self.assertEqual((acts["locket-lock"]["menu"], acts["nox-summarise"]["menu"], acts["raven-send"]["menu"]), ("LOCKET", "NOX", ""))
         self.assertEqual(acts["locket-lock-for:BBBB2222"]["label"], "Lock for Ada <ada@example.org>")
@@ -114,16 +114,16 @@ class Actions(Base):
     def test_without_the_scripts_their_actions_are_not_there(self):
         bare = self.tmp / "bare"
         bare.mkdir()
-        acts = self.run_files(self.here, "--list-actions", self.here / "a.txt", root=bare)["actions"]
+        acts = self.run_files(self.here, "--list-actions", self.here / "a.txt", root=bare)["all"]
         ids = {a["id"] for a in acts}
         self.assertFalse([i for i in ids if i.startswith(("raven", "locket", "nox", "quick"))])
         self.assertTrue({"open", "compress", "copy", "trash"} <= ids)
 
     def test_nothing_selected_and_the_trash(self):
-        self.assertEqual(set(self.offered()), {"paste", "paste-link", "new-folder", "new-file", "template:=text", "template:=markdown", "template:=script", "terminal", "select-all",
-                          "select-pattern", "split", "new-tab", "pin-here", "properties"})
+        self.assertEqual(set(self.offered()), {"new-folder", "new-file", "template:=text", "template:=markdown", "template:=script", "terminal", "select-all",
+                          "select-pattern", "split", "new-tab", "pin-here", "properties"})          # nothing copied: no Paste
         self.do("trash", "a.txt")
-        in_trash = self.run_files("trash:///", "--list-actions")["actions"]
+        in_trash = self.run_files("trash:///", "--list-actions")["all"]
         self.assertEqual([a["id"] for a in in_trash], ["empty-trash"])
         state = self.run_files("trash:///", "--dump-json")
         self.assertEqual([e["name"] for e in state["entries"]], ["a.txt"])
@@ -267,7 +267,7 @@ class RavenPlaces(Base):
         self.assertEqual((state["path"], state["title"]), ("raven://p-ada", "RAVEN: ada-laptop — INDEX"))
         self.assertEqual([e["name"] for e in state["entries"]], ["to bob desk", "photo.png from ada-laptop", "Sending…"])   # the newest first
         self.assertEqual(state["status"], "Drop files here, or paste them, to send them to ada-laptop")
-        acts = self.run_files("raven://p-ada", "--list-actions")["actions"]
+        acts = self.run_files("raven://p-ada", "--list-actions")["all"]
         self.assertEqual([a["id"] for a in acts], ["raven-paste"])   # nothing here can be renamed, trashed or pasted into
         self.assertEqual(acts[0]["label"], "Send What Was Copied to ada-laptop")
         # dropped on the open view: to that computer
@@ -334,3 +334,119 @@ class RavenPlaces(Base):
         (bin_dir / "qs").write_text("#!/bin/sh\nexit 1\n")          # a shell that does not answer: an empty answer, not an error
         r = subprocess.run(["sh", str(ROOT / "scripts/raven-drive.sh"), "state"], env=env, capture_output=True, text=True, timeout=20)
         self.assertEqual((r.returncode, r.stdout.strip()), (0, "{}"))
+
+
+class MenuChoice(RavenPlaces):
+    """The right-click menu is short by default and yours to change: a catalogue of its entries, each on or off, kept
+    between runs; what is off waits under More and still runs."""
+
+    test_the_computers_raven_sees_are_places = None            # the parent's tests are not run again here
+    test_files_dropped_on_a_computer_are_sent_to_it_and_folders_are_not = None
+    test_a_computer_opens_as_ravens_own_queue = None
+    test_the_right_click_names_the_computers = None
+    test_drops_on_folders_places_and_the_trash_are_queued_jobs = None
+    test_the_real_script_asks_only_the_shell = None
+    test_the_real_script_sends_several_files_as_one_sending = None
+
+    def menu(self, *names, where=None, flags=(), **extra):
+        return self.run_files(where or self.here, *flags, "--list-actions", *[self.here / n for n in names], **extra)
+
+    def ids(self, part):
+        return [a["id"] for a in part]
+
+    def test_the_menu_is_short_by_default_and_the_rest_waits_under_more(self):
+        m = self.menu("folder")
+        shown = self.ids(m["actions"])
+        self.assertEqual(shown, ["open", "open-tab", "quick-look", "compress", "nox-send", "nox-summarise", "copy", "cut", "rename", "trash", "properties",
+                                 "new-folder", "terminal"])
+        more = self.ids(m["more"])
+        for key in ("open-window", "pin", "change-icon", "invert-selection", "copy-path", "duplicate", "new-file", "template:=text"):
+            self.assertIn(key, more)
+        self.assertEqual(sorted(shown + more), sorted(self.ids(m["all"])))       # nothing is lost between the two
+        on_a_file = self.ids(self.menu("a.txt")["actions"])
+        self.assertTrue({"raven-to:p-ada", "locket-lock", "nox-rename", "open", "quick-look"} <= set(on_a_file))
+        beside = self.ids(self.menu()["actions"])
+        self.assertEqual(beside, ["new-folder", "terminal", "properties"])        # nothing copied: no Paste; the folder's own few
+        copied = self.ids(self.menu(flags=("--copied", self.here / "a.txt"))["actions"])
+        self.assertEqual(copied, ["paste", "new-folder", "terminal", "properties"])
+
+    def test_an_entry_can_be_taken_out_and_put_back_and_the_choice_is_kept(self):
+        m = self.menu("folder", flags=("--menu-off", "quick-look", "--menu-on", "duplicate"))
+        self.assertNotIn("quick-look", self.ids(m["actions"]))
+        self.assertIn("quick-look", self.ids(m["more"]))
+        self.assertIn("duplicate", self.ids(m["actions"]))
+        kept = json.loads((self.tmp / "config/revish/index.json").read_text())["menu"]
+        self.assertEqual(kept, {"quick-look": False, "duplicate": True})         # only what differs from the default
+        m = self.menu("folder")                                                 # the next window: the same menu
+        self.assertNotIn("quick-look", self.ids(m["actions"]))
+        self.assertIn("duplicate", self.ids(m["actions"]))
+        state, calls = self.do("quick-look", "a.txt")                           # switched off, it still runs
+        self.assertEqual(calls[-1], f"quicklook [{self.here}/a.txt]")
+        m = self.menu("folder", flags=("--menu-on", "quick-look"))              # ticked again: back to the default, nothing kept for it
+        self.assertIn("quick-look", self.ids(m["actions"]))
+        self.assertEqual(json.loads((self.tmp / "config/revish/index.json").read_text())["menu"], {"duplicate": True})
+        m = self.menu("folder", flags=("--menu-default",))
+        self.assertNotIn("duplicate", self.ids(m["actions"]))
+        self.assertNotIn("menu", json.loads((self.tmp / "config/revish/index.json").read_text()))
+
+    def test_the_window_can_go_while_a_script_is_still_answering(self):
+        # RAVEN is asked when the window comes up; a run that ends at once closes the window under that answer
+        slow = self.fake / "scripts/raven-drive.sh"
+        slow.write_text(RAVEN_DRIVE.replace('state) cat "$RAVEN_STATE_FILE" ;;', 'state) sleep 0.3; cat "$RAVEN_STATE_FILE" ;;'))
+        for _ in range(12):
+            self.run_files("--menu-entries")                       # used to end in a crash now and then
+
+    def test_a_pair_and_a_family_of_entries_go_by_one_key(self):
+        m = self.menu("folder", flags=("--menu-on", "pin", "--menu-off", "nox-send"))
+        self.assertIn("pin", self.ids(m["actions"]))
+        self.assertNotIn("nox-send", self.ids(m["actions"]))
+        self.assertIn("nox-summarise", self.ids(m["actions"]))                  # its neighbours are their own entries
+        self.do("pin", "folder")
+        m = self.menu("folder")
+        self.assertIn("unpin", self.ids(m["actions"]))                          # Pin and Unpin are one entry
+        m = self.menu("a.txt", flags=("--menu-off", "raven-to"))
+        self.assertFalse([i for i in self.ids(m["actions"]) if i.startswith("raven-to:")])
+        self.assertEqual(sorted(i for i in self.ids(m["more"]) if i.startswith("raven-to:")), ["raven-to:p-ada", "raven-to:p-bob"])
+
+    def test_the_settings_list_is_the_list_the_menu_can_build(self):
+        entries = self.run_files("--menu-entries")
+        keys = [e["key"] for e in entries]
+        self.assertEqual(len(keys), len(set(keys)))
+        self.assertTrue(all(e["group"] and e["label"] for e in entries))
+        on = sorted(e["key"] for e in entries if e["default"])
+        self.assertEqual(on, sorted(["open", "open-tab", "quick-look", "open-with", "show-in-folder", "archive-open", "extract", "compress", "raven-send",
+                                     "raven-to", "locket-lock", "locket-lock-for", "locket-lock-password", "locket-unlock", "locket-sign", "locket-verify",
+                                     "locket-key", "nox-send", "nox-summarise", "nox-rename", "cut", "copy", "paste", "rename", "rename-many", "trash", "undo",
+                                     "properties", "new-folder", "terminal", "copy-to-other", "move-to-other", "restore", "delete", "empty-trash", "forget",
+                                     "raven-paste", "queue-run", "queue-drop"]))
+        # every key the action table can produce, over the situations there are, is in the catalogue, and the other way round
+        seen = set()
+
+        def take(m):
+            seen.update(a["key"] for a in m["all"])
+
+        other = self.tmp / "other"
+        other.mkdir()
+        (other / "x.txt").write_text("x")
+        take(self.menu("a.txt"))
+        take(self.menu("a.txt", "b c.md"))
+        take(self.menu("folder", flags=("--copied", self.here / "a.txt")))
+        take(self.menu("sealed.gpg"))
+        take(self.menu("pack1.tar.gz"))
+        take(self.menu("a.txt", NO_KEY="1"))
+        take(self.menu(flags=("--copied", self.here / "a.txt")))
+        take(self.menu("a.txt", flags=("--split", other)))
+        take(self.run_files(self.here, "--action", "trash", self.here / "b c.md"))  if False else None
+        self.do("trash", "b c.md")
+        take(self.run_files("trash:///", "--list-actions", self.tmp / "data/Trash/files/b c.md"))
+        take(self.run_files("trash:///", "--list-actions"))
+        self.do("open", "a.txt")
+        take(self.run_files("recent:///", "--list-actions", self.here / "a.txt"))
+        take(self.run_files("raven://p-ada", "--list-actions"))
+        take(self.run_files(self.here, "--hold", "--drop-on", "", other / "x.txt", "--list-actions"))        # something waiting in the queue
+        take(self.run_files(self.here, "--drop-on", "", other / "x.txt", "--list-actions"))                  # something to undo
+        take(self.run_files(self.here, "--action", "new-tab", "--then", "select-all")["state"] and self.menu())
+        take(self.run_files(self.here, "--action", "pin-here") and self.menu("folder"))
+        missing = set(keys) - seen - {"archive-open", "compress-program", "close-tab", "open-with", "always-with", "template"}
+        self.assertEqual(missing, set(), "in the settings, but no situation here builds it")
+        self.assertEqual(seen - set(keys), set(), "the menu can build it, but the settings do not list it")
