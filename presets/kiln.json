@@ -2,7 +2,7 @@
   "name": "KILN",
   "variantOf": "HALCYON",
   "group": "Retro",
-  "about": "HALCYON out of the kiln · fired-clay chrome and brick title bars · not a front panel but a taskbar along the bottom with a start button, the open windows as raised buttons, and a menu of programs at its corner",
+  "about": "HALCYON out of the kiln · fired-clay chrome and brick title bars · a taskbar along the bottom: a start key, the four workspaces as a small grid, the open windows as raised keys, the clock in a well · the start key opens a menu that cascades, column by column · icons down the left of the desktop",
   "values": {
     "theme.bg": "#cdc6ba",
     "theme.bgAlt": "#bfb7aa",
@@ -44,13 +44,14 @@
     "config.notificationStyle": "dialog",
     "config.motionStyle": "none",
     "config.fastfetchProfile": "standard",
-    "config.launcherStyle": "two-pane",
+    "config.launcherStyle": "columns",
     "config.launcherCorner": "left",
     "config.barLabelStyle": "text",
     "config.meterStyle": "blocks",
     "config.controlStyle": "classic",
     "config.barModules": [
       "launcher",
+      "workspaces",
       "tray",
       "control",
       "clock"
@@ -67,6 +68,8 @@
     "config.dockLabels": false,
     "config.panelTaskLabels": true,
     "config.panelIconSize": 18,
-    "config.launcherLabel": "ZAIAC"
+    "config.launcherLabel": "ZAIAC",
+    "config.desktopIconsOn": true,
+    "config.desktopIconSide": "left"
   }
 }
