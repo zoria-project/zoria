@@ -1407,7 +1407,7 @@ private:
                 it->setForeground(QColor(m_theme.fgDim));
                 it->setSizeHint(QSize(px(160), px(30)));
             }
-            auto* add = new QListWidgetItem(resolveIcon("list-add", "disk"), "Connect to Server…", m_places);
+            auto* add = new QListWidgetItem(resolveIcon("list-add", "disk"), "Add a Server…", m_places);
             add->setData(RolePath, "connect://");
             add->setForeground(QColor(m_theme.fgDim));
             add->setSizeHint(QSize(px(160), px(30)));

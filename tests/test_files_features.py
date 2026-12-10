@@ -1129,7 +1129,7 @@ mkdir -p "{self.gvfs}/$name/docs"
         return lines
 
     def test_a_server_is_connected_opened_remembered_and_disconnected(self):
-        self.assertIn(("Connect to Server…", "connect://"), self.places(self.dump(self.here, **self.extra)))
+        self.assertIn(("Add a Server…", "connect://"), self.places(self.dump(self.here, **self.extra)))
         state = self.dump(self.here, "--connect", "sftp://ada@box/docs", **self.extra)
         self.assertEqual(self.calls(), ["mount sftp://ada@box/docs"])
         top = self.gvfs / "sftp:host=box,user=ada"
