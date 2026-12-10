@@ -6,7 +6,7 @@
 #
 #   raven-drive.sh state                 one JSON line: {on, running, me, peers, transfers, dir, error}; {} when the
 #                                        shell does not answer
-#   raven-drive.sh send PEER PATH...     send these files to that computer (its id or its name); folders are left out
+#   raven-drive.sh send PEER PATH...     send these files and folders to that computer (its id or its name); a folder goes whole
 set -u
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 ipc() { qs -p "$root" ipc call raven "$@" 2>/dev/null; }
@@ -19,7 +19,7 @@ case "${1:-}" in
         sent=0
         for f in "$@"; do
             p=$(realpath -- "$f" 2>/dev/null) || continue
-            [ -f "$p" ] || { echo "skipped $f: not a file"; continue; }
+            { [ -f "$p" ] || { [ -d "$p" ] && [ ! -L "$f" ]; }; } || { echo "skipped $f: not a file or a folder"; continue; }
             # "add" collects a file for the next sendTo without opening RAVEN's panel (one call a file: qs ipc splits an
             # argument at commas, so a name with a comma in it goes alone, through "offer", which takes it whole)
             case $p in

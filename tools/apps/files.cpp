@@ -1926,12 +1926,12 @@ private:
         p->start("sh", {m_root + "/scripts/raven-drive.sh", "state"});
     }
     void ravenSend(const QString& uri, const QStringList& files) {
-        QStringList plain;
+        QStringList plain;                                          // files and whole folders (RAVEN keeps a folder's own folders)
         for (const QString& f : files)
-            if (QFileInfo(f).isFile()) plain.append(f);
+            if (QFileInfo(f).isFile() || (QFileInfo(f).isDir() && !QFileInfo(f).isSymLink())) plain.append(f);
         QString who = ravenPeer(uri).value("name").toString();
-        if (plain.isEmpty()) { m_statusLabel->setText("RAVEN sends files, not folders"); return; }
-        m_statusLabel->setText(QString("Sending %1 to %2…").arg(plain.size() == 1 ? QFileInfo(plain.first()).fileName() : QString("%1 files").arg(plain.size()), who));
+        if (plain.isEmpty()) { m_statusLabel->setText("Nothing RAVEN can send"); return; }
+        m_statusLabel->setText(QString("Sending %1 to %2…").arg(plain.size() == 1 ? QFileInfo(plain.first()).fileName() : QString("%1 things").arg(plain.size()), who));
         runTool("raven-drive.sh", QStringList{"send", uri.mid(8)} + plain, false, [this] { ravenAsk(); });
     }
 
@@ -5205,14 +5205,15 @@ private:
             // ReviSH's own: RAVEN sends, LOCKET locks and signs, NOX reads
             sep = true;
             const QJsonArray peers = m_raven.value("on").toBool() ? m_raven.value("peers").toArray() : QJsonArray();
-            if (filesOnly && !peers.isEmpty()) {                       // the computers RAVEN sees, by name
+            const bool sendable = !sel.isEmpty() && !inTrash && !inRecent;     // RAVEN sends folders too, whole
+            if (sendable && !peers.isEmpty()) {                       // the computers RAVEN sees, by name
                 for (const QJsonValue& v : peers) {
                     QString uri = "raven://" + v.toObject().value("id").toString();
                     add("raven-to:" + v.toObject().value("id").toString(), "Send to " + v.toObject().value("name").toString(),
                         [this, uri, paths] { ravenSend(uri, paths); }, "RAVEN");
                 }
                 if (hasScript("raven-send.sh")) add("raven-send", "Choose in RAVEN's Panel…", [this, paths] { runTool("raven-send.sh", paths); }, "RAVEN");
-            } else if (filesOnly && hasScript("raven-send.sh")) add("raven-send", "Send with RAVEN…", [this, paths] { runTool("raven-send.sh", paths); });
+            } else if (sendable && hasScript("raven-send.sh")) add("raven-send", "Send with RAVEN…", [this, paths] { runTool("raven-send.sh", paths); });
             if (one && sel.first().isDir && isPlainFolder(m_currentPath) && m_drive.value("running").toBool()) {   // RAVEN's drive
                 const QString dir = paths.first();
                 const bool on = !driveFolderAt(dir).isEmpty();

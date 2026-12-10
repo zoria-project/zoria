@@ -28,6 +28,7 @@
 #include <QCoreApplication>
 #include <QCryptographicHash>
 #include <QDir>
+#include <QDirIterator>
 #include <QFile>
 #include <QFileInfo>
 #include <QHostInfo>
@@ -81,6 +82,21 @@ static QString safeName(QString n) {
     while (n.startsWith('.')) n.remove(0, 1);
     n.remove(QChar('\0'));
     return n.isEmpty() ? QString("file") : n.left(200);
+}
+// a path inside the folder things arrive in: each part only a name, nothing that climbs out ("" when nothing is left)
+static QString safeRel(QString n) {
+    n.replace('\\', '/');
+    QStringList parts;
+    for (const QString& part : n.split('/', Qt::SkipEmptyParts)) {
+        if (part == ".." || part == ".") continue;           // nothing climbs: "../../x" is x, here
+        // only the top is kept from hiding (what lands in the inbox is seen); inside a folder a dot file stays one
+        QString name = part.trimmed();
+        name.remove(QChar('\0'));
+        if (parts.isEmpty() || name.isEmpty() || name.count('.') == name.size()) name = safeName(part);
+        parts.append(name.left(200));
+    }
+    if (parts.isEmpty() || parts.size() > 64) return QString();
+    return parts.join('/');
 }
 static QString freePath(const QString& dir, const QString& name) {
     QString p = dir + "/" + name;
@@ -177,6 +193,8 @@ private:
     const QString* myDrive;
     const QString* myName;
     QString theirDrive;                                   // not null: this connection only tells each other the drive ids
+    QStringList names;                                    // what was offered, each a path inside the inbox
+    QHash<QString, QString> tops;                         // a folder that was offered -> where it is made here
     qint64 total = 0, got = 0, left = 0;
     int index = 0, count = 0;
     QFile file;
@@ -224,7 +242,10 @@ private:
                         const QJsonObject fo = f.toObject();
                         const qint64 size = qint64(fo.value("size").toDouble());
                         if (size < 0) { fail("not RAVEN's protocol"); return; }
-                        files.append(QJsonObject{{"name", safeName(fo.value("name").toString())}, {"size", double(size)}});
+                        const QString rel = safeRel(fo.value("name").toString());
+                        if (rel.isEmpty()) { fail("a file without a name was offered"); return; }
+                        files.append(QJsonObject{{"name", rel}, {"size", double(size)}});
+                        names.append(rel);
                         total += size;
                     }
                     count = files.size();
@@ -237,7 +258,18 @@ private:
                 if (state == Meta) {
                     left = qint64(o.value("size").toDouble(-1));
                     if (left < 0 || got + left > total) { fail("the sender sent more than it offered"); return; }
-                    target = freePath(dir, safeName(o.value("file").toString()));
+                    // only what was offered, in its order; a file in a folder goes into that folder, made anew beside
+                    // what is there ("Photos (2)" when "Photos" is taken)
+                    const QString rel = safeRel(o.value("file").toString());
+                    if (rel.isEmpty() || rel != names.value(index)) { fail("the sender sent what it had not offered"); return; }
+                    if (!rel.contains('/')) target = freePath(dir, rel);
+                    else {
+                        const QString top = rel.section('/', 0, 0);
+                        if (!tops.contains(top)) tops.insert(top, freePath(dir, top));
+                        target = tops.value(top) + "/" + rel.section('/', 1);
+                        if (!QDir().mkpath(QFileInfo(target).absolutePath())) { fail("cannot write into " + dir); return; }
+                        target = freePath(QFileInfo(target).absolutePath(), QFileInfo(target).fileName());
+                    }
                     file.setFileName(target + ".part");
                     if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate)) { fail("cannot write into " + dir); return; }
                     hash.reset();
@@ -254,7 +286,7 @@ private:
                     sock->flush();
                     finished = true;
                     state = Done;
-                    out({{"id", id}, {"way", "in"}, {"paths", saved}, {"from", from}}, "done");
+                    out({{"id", id}, {"way", "in"}, {"paths", saved}, {"folders", QJsonArray::fromStringList(tops.values())}, {"from", from}}, "done");
                     sock->disconnectFromHost();
                     return;
                 }
@@ -311,6 +343,7 @@ private:
     QStringList paths;
     QString drive;                                        // not null: tell the drive id instead of sending files
     QList<QPair<QString, qint64>> files;
+    QStringList rels;                                     // each file's path as the other side sees it: a name, or folder/…/name
     qint64 total = 0, sent = 0, told = 0;
     int index = -1;
     QFile file;
@@ -338,13 +371,28 @@ private:
     void offer() {
         if (!drive.isNull()) { sock->write(line({{"v", 1}, {"from", name}, {"drive", drive}})); return; }
         QJsonArray list;
+        auto take = [&](const QFileInfo& fi, const QString& rel) {
+            files.append({fi.absoluteFilePath(), fi.size()});
+            rels.append(rel);
+            total += fi.size();
+            list.append(QJsonObject{{"name", rel}, {"size", double(fi.size())}});
+        };
         for (const QString& p : paths) {
             const QFileInfo fi(p);
+            if (fi.isDir() && !fi.isSymLink()) {               // a folder: every file in it, kept in its folders; links are not followed
+                const QDir base(fi.absoluteFilePath());
+                QDirIterator it(base.path(), QDir::Files | QDir::Hidden | QDir::NoSymLinks, QDirIterator::Subdirectories);
+                while (it.hasNext()) {
+                    const QFileInfo f(it.next());
+                    if (!f.isReadable()) { fail(f.absoluteFilePath() + " cannot be read"); return; }
+                    take(f, fi.fileName() + "/" + base.relativeFilePath(f.absoluteFilePath()));
+                }
+                continue;
+            }
             if (!fi.isFile() || !fi.isReadable()) { fail(p + " is not a file that can be read"); return; }
-            files.append({fi.absoluteFilePath(), fi.size()});
-            total += fi.size();
-            list.append(QJsonObject{{"name", fi.fileName()}, {"size", double(fi.size())}});
+            take(fi, fi.fileName());
         }
+        if (files.size() > 10000) { fail("more than 10 000 files at once"); return; }
         if (files.isEmpty()) { fail("nothing to send"); return; }
         sock->write(line({{"v", 1}, {"from", name}, {"files", list}}));
     }
@@ -379,7 +427,7 @@ private:
         if (!file.open(QIODevice::ReadOnly)) { fail(files[index].first + " cannot be read"); return; }
         hash.reset();
         tail = false;
-        sock->write(line({{"file", QFileInfo(files[index].first).fileName()}, {"size", double(files[index].second)}}));
+        sock->write(line({{"file", rels[index]}, {"size", double(files[index].second)}}));
         pump();
     }
     void pump() {

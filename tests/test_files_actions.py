@@ -81,14 +81,14 @@ class Actions(Base):
         self.assertEqual(acts["locket-lock-for:BBBB2222"]["label"], "Lock for Ada <ada@example.org>")
         self.assertEqual(acts["quick-look"]["label"], "Quick look")
 
-    def test_a_folder_is_not_sent_locked_or_renamed_by_content(self):
+    def test_a_folder_is_sent_whole_but_not_locked_or_renamed_by_content(self):
         acts = self.offered("folder")
-        self.assertTrue({"open", "open-window", "quick-look", "compress", "nox-send", "nox-summarise", "trash"} <= set(acts))
-        self.assertFalse({"raven-send", "nox-rename", "extract"} & set(acts))
+        self.assertTrue({"open", "open-window", "quick-look", "compress", "nox-send", "nox-summarise", "trash", "raven-send"} <= set(acts))
+        self.assertFalse({"nox-rename", "extract"} & set(acts))
         self.assertFalse([a for a in acts if a.startswith("locket")])
         mixed = self.offered("folder", "a.txt")
-        self.assertFalse({"raven-send", "locket-lock", "nox-summarise", "rename", "quick-look"} & set(mixed))
-        self.assertIn("nox-send", mixed)
+        self.assertFalse({"locket-lock", "nox-summarise", "rename", "quick-look"} & set(mixed))
+        self.assertTrue({"nox-send", "raven-send"} <= set(mixed))
 
     def test_several_files(self):
         acts = self.offered("a.txt", "b c.md")
@@ -252,15 +252,16 @@ class RavenPlaces(Base):
             self.set_state(off)
             self.assertNotIn("RAVEN", [p["label"] for p in self.run_files(self.here, "--dump-json")["places"]])
 
-    def test_files_dropped_on_a_computer_are_sent_to_it_and_folders_are_not(self):
+    def test_files_and_folders_dropped_on_a_computer_are_sent_to_it(self):
         state = self.run_files(self.here, "--drop-on", "raven://p-bob", self.here / "a.txt", self.here / "b c.md", self.here / "folder", "--dump-json")
-        self.assertEqual(self.sends(), [f"raven-drive [send] [p-bob] [{self.here}/a.txt] [{self.here}/b c.md]"])
-        self.assertEqual(state["status"], "ok sent 2 to p-bob")
+        self.assertEqual(self.sends(), [f"raven-drive [send] [p-bob] [{self.here}/a.txt] [{self.here}/b c.md] [{self.here}/folder]"])
+        self.assertEqual(state["status"], "ok sent 3 to p-bob")
         self.assertEqual(state["queue"], [])                       # RAVEN does the sending, not the copy queue
         self.assertTrue((self.here / "a.txt").exists())
         self.calls.unlink()
-        state = self.run_files(self.here, "--drop-on", "raven://p-bob", self.here / "folder", "--dump-json")
-        self.assertEqual((self.sends(), state["status"]), ([], "RAVEN sends files, not folders"))
+        (self.here / "link").symlink_to(self.here / "folder")       # a link to a folder is not followed out
+        state = self.run_files(self.here, "--drop-on", "raven://p-bob", self.here / "link", "--dump-json")
+        self.assertEqual((self.sends(), state["status"]), ([], "Nothing RAVEN can send"))
 
     def test_a_computer_opens_as_ravens_own_queue(self):
         state = self.run_files("raven://p-ada", "--dump-json")
@@ -278,7 +279,7 @@ class RavenPlaces(Base):
         acts = self.offered("a.txt", "b c.md")
         self.assertEqual((acts["raven-to:p-ada"]["label"], acts["raven-to:p-ada"]["menu"]), ("Send to ada-laptop", "RAVEN"))
         self.assertEqual((acts["raven-send"]["label"], acts["raven-send"]["menu"]), ("Choose in RAVEN's Panel…", "RAVEN"))
-        self.assertFalse([a for a in self.offered("folder") if a.startswith("raven")])
+        self.assertIn("raven-to:p-ada", self.offered("folder"))           # a folder goes whole
         self.do("raven-to:p-bob", "-dash.txt")
         self.assertEqual(self.sends(), [f"raven-drive [send] [p-bob] [{self.here}/-dash.txt]"])
 
@@ -323,10 +324,11 @@ class RavenPlaces(Base):
         r = subprocess.run(["sh", str(ROOT / "scripts/raven-drive.sh"), "send", "p-ada", str(self.here / "a.txt"), str(self.here / "folder"),
                             str(self.here / "b c.md"), str(comma), str(self.here / "missing")], env=env, capture_output=True, text=True, timeout=20)
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertEqual(r.stdout.splitlines()[-1], "ok sent 3 to p-ada")
-        self.assertIn(f"skipped {self.here}/folder: not a file", r.stdout)
+        self.assertEqual(r.stdout.splitlines()[-1], "ok sent 4 to p-ada")
+        self.assertIn(f"skipped {self.here}/missing: not a file or a folder", r.stdout)
         calls = [c.strip() for c in log.read_text().splitlines()]
-        self.assertEqual(calls, [f"[ipc] [call] [raven] [add] [{self.here}/a.txt]", f"[ipc] [call] [raven] [add] [{self.here}/b c.md]",
+        self.assertEqual(calls, [f"[ipc] [call] [raven] [add] [{self.here}/a.txt]", f"[ipc] [call] [raven] [add] [{self.here}/folder]",
+                                 f"[ipc] [call] [raven] [add] [{self.here}/b c.md]",
                                  "[ipc] [call] [raven] [sendTo] [p-ada]",                      # the two gathered go as one sending
                                  f"[ipc] [call] [raven] [offer] [{comma}]", "[ipc] [call] [raven] [sendTo] [p-ada]"])   # a comma: alone, whole
         r = subprocess.run(["sh", str(ROOT / "scripts/raven-drive.sh"), "state"], env=env, capture_output=True, text=True, timeout=20)
@@ -441,8 +443,8 @@ class MenuChoice(RavenPlaces):
     def test_the_menu_is_short_by_default_and_the_rest_waits_under_more(self):
         m = self.menu("folder")
         shown = self.ids(m["actions"])
-        self.assertEqual(shown, ["open", "open-tab", "quick-look", "compress", "nox-send", "nox-summarise", "copy", "cut", "rename", "trash", "properties",
-                                 "new-folder", "terminal"])
+        self.assertEqual(shown, ["open", "open-tab", "quick-look", "compress", "raven-to:p-ada", "raven-to:p-bob", "raven-send", "nox-send",
+                                 "nox-summarise", "copy", "cut", "rename", "trash", "properties", "new-folder", "terminal"])
         more = self.ids(m["more"])
         for key in ("open-window", "pin", "change-icon", "invert-selection", "copy-path", "duplicate", "new-file", "template:=text"):
             self.assertIn(key, more)

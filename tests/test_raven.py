@@ -212,13 +212,49 @@ class Raven(unittest.TestCase):
     def test_a_name_is_only_a_name(self):
         body = b"climbing\n"
         s, offer = self.raw({"v": 1, "from": "stranger", "files": [{"name": "../../../escape.txt", "size": len(body)}]},
-                            [(json.dumps({"file": "../../../.hidden/escape.txt", "size": len(body)}) + "\n").encode(), body,
+                            [(json.dumps({"file": "../../../escape.txt", "size": len(body)}) + "\n").encode(), body,
                              (json.dumps({"sha256": hashlib.sha256(body).hexdigest()}) + "\n").encode()])
         self.assertEqual(offer["files"][0]["name"], "escape.txt")
         saved = Path(self.b.until("done")["paths"][0])
         self.assertEqual((saved.parent, saved.name, saved.read_bytes()), (self.b.dir, "escape.txt", body))
         self.assertFalse((self.base / "escape.txt").exists() or (self.base / "birch" / "escape.txt").exists())
         s.close()
+
+    def test_only_what_was_offered_is_written(self):
+        body = b"swapped\n"
+        s, _ = self.raw({"v": 1, "from": "stranger", "files": [{"name": "shown.txt", "size": len(body)}]},
+                        [(json.dumps({"file": "other/.bashrc", "size": len(body)}) + "\n").encode(), body])
+        self.assertIn("had not offered", self.b.until("error")["text"])
+        self.assertFalse(self.b.dir.exists() and any(self.b.dir.rglob("*")))
+        s.close()
+        body = b"deep\n"                                            # a folder offered with ".." in it: kept inside, flattened
+        s, offer = self.raw({"v": 1, "from": "stranger", "files": [{"name": "Box/../../../../etc/x.txt", "size": len(body)}]},
+                            [(json.dumps({"file": "Box/../../../../etc/x.txt", "size": len(body)}) + "\n").encode(), body,
+                             (json.dumps({"sha256": hashlib.sha256(body).hexdigest()}) + "\n").encode()])
+        self.assertEqual(offer["files"][0]["name"], "Box/etc/x.txt")
+        saved = Path(self.b.until("done")["paths"][0])
+        self.assertEqual(saved, self.b.dir / "Box/etc/x.txt")
+        s.close()
+
+    def test_a_folder_goes_across_whole_and_never_into_one_that_is_there(self):
+        tree = self.base / "Photos"
+        (tree / "2024/summer").mkdir(parents=True)
+        (tree / "a.txt").write_text("a")
+        (tree / "2024/summer/b.jpg").write_bytes(b"b" * 300000)
+        (tree / ".hidden").write_text("h")
+        (tree / "link").symlink_to(self.paper)                     # a link is not followed: what it points at stays here
+        (tree / "empty").mkdir()
+        _, offer = self.send([tree, self.paper], first=True)
+        self.assertEqual(sorted(f["name"] for f in offer["files"]),
+                         ["Photos/.hidden", "Photos/2024/summer/b.jpg", "Photos/a.txt", "paper.txt"])
+        done = self.b.until("done")
+        self.assertEqual(done["folders"], [str(self.b.dir / "Photos")])
+        self.assertEqual((self.b.dir / "Photos/2024/summer/b.jpg").read_bytes(), b"b" * 300000)
+        self.assertEqual((self.b.dir / "paper.txt").read_bytes(), self.paper.read_bytes())
+        self.assertFalse((self.b.dir / "Photos/link").exists())
+        self.send([tree])                                           # again: beside it, never mixed into it
+        self.assertEqual(self.b.until("done")["folders"], [str(self.b.dir / "Photos (2)")])
+        self.assertTrue((self.b.dir / "Photos (2)/a.txt").exists())
 
     def test_what_arrives_damaged_or_too_long_is_not_kept(self):
         body = b"what was sent\n"
