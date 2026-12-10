@@ -990,8 +990,9 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     layout switch reads "Alt + Shift", not its xkb option. Then, the same day: the file manager is a choice (72); every
     folder setting has "Choose…" (the desktop's folder dialog, `scripts/pick-folder.sh`); the clock and date
     formats and the terminal have their usual answers as one click each (a format shows what it gives now); the
-    path of your picture is no longer a row (it is chosen by a click on the picture). Still typed: the calendar
-    sources, the workspace names, NOX's server settings, the words on the launcher button.
+    path of your picture is no longer a row (it is chosen by a click on the picture). The calendars are a list: each a chip to take
+    out, more added with "Add a file…" or "Add a folder…". Still typed: the workspace names, NOX's server
+    settings, the words on the launcher button (words are typed; that is what they are).
 85. **SHELLAC's Now Playing closer to the big-cover players**: the cover large, the title and artist beside it,
     the queue under it.
     Done 2026-12-10 to the sketch the user said yes to: the cover large on the left; beside it the album and

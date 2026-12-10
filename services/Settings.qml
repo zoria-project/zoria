@@ -242,7 +242,7 @@ Singleton {
         { group: "WALLPAPER", target: "config", key: "wallpaperTheme", type: "bool", label: "new wallpaper → new palette" },
         { group: "WALLPAPER", target: "config", key: "wallpaperThemeOpposite", type: "bool", label: "colours from the wallpaper: the other side (light on a dark picture, dark on a light one)", noPreset: true },
         { group: "WALLPAPER", target: "config", key: "presetWallpaper", type: "string", label: "the preset's desktop picture (assets/wallpapers)", editorOnly: true },
-        { group: "BEHAVIOUR", target: "config", key: "calendarSources", type: "string", label: "calendars: .ics files or folders, separated by commas", noPreset: true },
+        { group: "BEHAVIOUR", target: "config", key: "calendarSources", type: "string", label: "calendars: .ics files or folders", sources: true, noPreset: true },      // added by a dialog, shown as a list (ROADMAP 84)
         { group: "WALLPAPER", target: "config", key: "wallpaperFromPreset", type: "bool", label: "show the preset's picture (off: your own wallpaper)", noPreset: true },
 
         // ------------------------------------------------------------------ critical warnings (services/Alerts.qml)

@@ -55,6 +55,7 @@ Rectangle {
     implicitHeight: line.height + (modGrid.visible ? modGrid.implicitHeight + 12 : 0)
         + (optsFlow.visible ? optsFlow.implicitHeight + 12 : 0) + (pickerBox.visible ? pickerBox.implicitHeight + 12 : 0)
         + (swatches.visible ? swatches.implicitHeight + 12 : 0) + (choiceRow.visible ? choiceRow.implicitHeight + 12 : 0)
+        + (sourceRow.visible ? sourceRow.implicitHeight + 12 : 0)
     color: "transparent"
 
     Rectangle {
@@ -250,6 +251,47 @@ Rectangle {
                 }
             }
         }
+    }
+
+    // a list of files and folders (the calendars): each one a chip to take out, more added through the desktop's dialog
+    readonly property var sourceList: row.item.sources ? String(row.value).split(",").map(x => x.trim()).filter(x => x !== "") : []
+    function addSource(path) {
+        const home = Quickshell.env("HOME") || ""
+        let f = String(path).trim()
+        if (f === "" || f.indexOf(",") >= 0) return
+        if (home !== "" && (f === home || f.indexOf(home + "/") === 0)) f = "~" + f.slice(home.length)
+        if (sourceList.indexOf(f) < 0) Settings.set(row.item, sourceList.concat([f]).join(", "))
+    }
+    Flow {
+        id: sourceRow
+        visible: !!row.item.sources
+        anchors.top: line.bottom
+        x: 14
+        width: parent.width - 28
+        spacing: 5
+        Repeater {
+            model: row.sourceList
+            Rectangle {
+                id: src
+                required property string modelData
+                width: srcRow.implicitWidth + 14; height: 26
+                radius: Math.min(Theme.radius, 6)
+                color: Theme.bg; border.width: 1; border.color: Theme.lineDim
+                Row {
+                    id: srcRow
+                    anchors.centerIn: parent
+                    spacing: 6
+                    Txt { text: src.modelData; font.pixelSize: Theme.fontSmall - 1 }
+                    Txt { text: Theme.gClose; color: Theme.fgDim; font.pixelSize: Theme.fontSmall - 1; Accessible.name: "Take out"
+                          TapHandler { onTapped: Settings.set(row.item, row.sourceList.filter(x => x !== src.modelData).join(", ")) } }
+                }
+            }
+        }
+        Btn { label: sourcePick.running ? "…" : "Add a file…"; fontSize: Theme.fontSmall - 1; enabled: !sourcePick.running
+              onClicked: { sourcePick.command = ["sh", Quickshell.shellPath("scripts/pick-file.sh"), "", row.item.label]; sourcePick.running = true } }
+        Btn { label: "Add a folder…"; fontSize: Theme.fontSmall - 1; enabled: !sourcePick.running
+              onClicked: { sourcePick.command = ["sh", Quickshell.shellPath("scripts/pick-folder.sh"), "", row.item.label]; sourcePick.running = true } }
+        Process { id: sourcePick; stdout: StdioCollector { onStreamFinished: row.addSource(text) } }
     }
 
     // the usual answers to a typed setting, one click each; a time format shows what it gives now
