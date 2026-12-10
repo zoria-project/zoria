@@ -35,17 +35,33 @@ Singleton {
         const apps = DesktopEntries.applications.values || []
         return apps.find(a => String(a.id).toLowerCase() === want) || apps.find(a => String(a.name).toLowerCase() === want) || null
     }
-    function allows(id) { return actions.some(a => a.id === id) || !!windowOf(id) || !!appOf(id) }
+    // ROADMAP 76: a task on STRATA's checklist from what NOX was asked to remember (task:WORDS, task:tomorrow WORDS, a
+    // time at the end reminds). Offered only while STRATA may talk to NOX (Settings → NOX: in STRATA); like every action
+    // it runs only after the user's click, so a task is made only when asked and approved.
+    function taskOf(id) {
+        if (!String(id).startsWith("task:") || !Config.noxInStrata) return null
+        let text = String(id).slice(5).trim(), tomorrow = false
+        const m = text.match(/^(tomorrow|jutro)\s+(.*)$/i)
+        if (m) { tomorrow = true; text = m[2].trim() }
+        if (text === "" || text.length > 200 || /[\r\n`]/.test(text)) return null
+        const day = new Date()
+        if (tomorrow) day.setDate(day.getDate() + 1)
+        return { raw: text, day: Journal.dateKey(day), tomorrow: tomorrow, parsed: Duties.parse(text) }
+    }
+    function allows(id) { return actions.some(a => a.id === id) || !!windowOf(id) || !!appOf(id) || !!taskOf(id) }
     function label(id) {
         const w = windowOf(id)
         if (w) return w.verb + " window " + w.n + " (" + (w.win.app || "?") + (w.win.title ? " — " + w.win.title : "") + ")"
         const app = appOf(id)
         if (app) return "start " + app.name
+        const t = taskOf(id)
+        if (t) return "put on the checklist: " + t.parsed.text + " (" + (t.tomorrow ? "tomorrow" : "today") + (t.parsed.at ? " · " + t.parsed.at : "") + ")"
         const a = actions.find(x => x.id === id); return a ? a.label : id
     }
     function run(id) {
         if (!allows(id)) return false
-        const w = windowOf(id), app = w ? null : appOf(id)
+        const w = windowOf(id), app = w ? null : appOf(id), task = w || app ? null : taskOf(id)
+        if (task) return Duties.addTask(task.raw, task.day) !== ""
         if (w) {
             if (w.verb === "focus") Windows.activate(w.win.id)
             else if (w.verb === "minimize") Windows.minimize(w.win.id)
@@ -94,12 +110,29 @@ Singleton {
             out.push("## playing")
             out.push("- " + line(Media.label) + (Media.playing ? "" : " (paused)"))
         }
+        if (Config.noxInStrata && Duties.ready) {
+            // what is on today (ROADMAP 76): STRATA's checklist and the calendar's events, so "what is on today" is answered
+            const today = Journal.today, now = new Date()
+            out.push("")
+            out.push("## today (STRATA's checklist and the calendar)")
+            const tasks = Duties.tasksOn(today), habits = Duties.habitsOn(today), events = Agenda.on(now)
+            if (tasks.length + habits.length + events.length === 0) out.push("- (nothing)")
+            for (const e of events)
+                out.push("- event: " + line(e.summary || e.title || "?") + " · " + (e.allDay ? "all day" : Qt.formatTime(e.start, "HH:mm") + "–" + Qt.formatTime(e.end, "HH:mm"))
+                         + (e.location ? " · " + line(e.location) : ""))
+            for (const t of tasks)
+                out.push("- [" + (t.done ? "x" : " ") + "] task: " + line(t.text) + (t.at ? " · " + t.at : "") + (Duties.late(t, today) ? " (late, from " + t.day + ")" : ""))
+            for (const h of habits)
+                out.push("- [" + (h.checks[today] ? "x" : " ") + "] habit: " + line(h.text) + (h.at ? " · " + h.at : ""))
+        }
         out.push("")
         out.push("## actions you may ask for (the user approves each)")
         out.push("```revish")
         for (const a of actions) out.push(a.id + "  # " + a.label)
         out.push("window:focus:N  # bring window N of the list above to the front (also window:minimize:N, window:close:N)")
         out.push("launch:ID  # start an installed application by its id, for example launch:firefox")
+        if (Config.noxInStrata)
+            out.push("task:WORDS  # only when the user asks you to remember something: a task on today's checklist; task:tomorrow WORDS for tomorrow; a time at the end (WORDS 14:30) reminds")
         out.push("```")
         return out.join("\n") + "\n"
     }
