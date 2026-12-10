@@ -7,7 +7,7 @@
 // The user-level part, all under your home directory: the scripts made executable, the bundled cursor themes copied to
 // ~/.local/share/icons (never over your own), the private profile of the Hyprland and Wayfire sessions prepared, the
 // shell's first settings (the chosen preset) when it has none, the preset's frame and keys rendered for each installed
-// compositor and, unless --no-stock, one marked ReviSH part in your own compositor configuration (your files are copied to
+// compositor and, unless --no-stock, one marked ZAIAC part in your own compositor configuration (your files are copied to
 // ~/.config/revish/migration-backups first). Nothing outside the marked parts is edited, no compositor is started, and
 // sudo runs only with --system.
 #include "install.hpp"
@@ -162,11 +162,11 @@ static const std::vector<Dep> RECOMMENDED = {
 static const std::vector<Dep> OPTIONAL = {
     {"labwc", "labwc", "a third compositor (install.sh --labwc)"},
     {"wayland-scanner", "wayland", "building labwc's workspace helper (install.sh --labwc)"},
-    {"cc", "gcc", "building ReviSH's own programs from a checkout, labwc's workspace helper and the Hyprland title bars"},
+    {"cc", "gcc", "building ZAIAC's own programs from a checkout, labwc's workspace helper and the Hyprland title bars"},
     {"gammastep", "gammastep", "night light"}, {"wf-recorder", "wf-recorder", "screen recording"},
     {"tesseract", "tesseract tesseract-data-eng", "text from a screen region (Ctrl+Meta+Print)"},
     {"snapper", "snapper", "system snapshots in the admin panel (btrfs)"},
-    {"sddm", "sddm", "the ReviSH login screen (install.sh --sddm)"},
+    {"sddm", "sddm", "the ZAIAC login screen (install.sh --sddm)"},
     {"cliphist", "cliphist", "clipboard history"}, {"fastfetch", "fastfetch", "the fetch screen"},
     {"cava", "cava", "the visualizer"}, {"bluetoothctl", "bluez-utils", "the bluetooth panel"},
     {"fish", "fish", "the themed shell prompt and zaiac CLI"}, {"eza", "eza", "ls, ll and la in the fish profile"}, {"nemo", "nemo", "the file manager key"},
@@ -177,7 +177,7 @@ static const std::vector<Dep> OPTIONAL = {
     {"/usr/lib/libQt6WebEngineCore.so.6", "qt6-webengine", "the DRAGNET browser"},
     {"/usr/lib/libmpv.so.2", "mpv", "the music player (it plays through libmpv)"},
     {"~/.local/share/revish/hyprland-plugins/hyprbars.so", "(sh scripts/build-hyprland-plugins.sh)", "title bars on Hyprland; built as your user, no root"},
-    {"~/.local/share/revish/wayfire-plugins/revish-deco.so", "(sh scripts/build-wayfire-deco.sh)", "ReviSH's own window frames on Wayfire; built as your user, no root"},
+    {"~/.local/share/revish/wayfire-plugins/revish-deco.so", "(sh scripts/build-wayfire-deco.sh)", "ZAIAC's own window frames on Wayfire; built as your user, no root"},
     {"font:Inter", "inter-font", "most presets"}, {"font:IBM Plex Sans", "ttf-ibm-plex", "BLACK/RED and others"},
     {"font:Noto Sans", "noto-fonts", "fallback text"},
     {"font:JetBrainsMono Nerd Font", "ttf-jetbrains-mono-nerd", "terminal presets"}};
@@ -607,10 +607,10 @@ static void installUser(const std::string& preset, const std::vector<std::string
     if (stock) {
         for (auto& path : userConfigs()) {
             std::string text;
-            if (fs::is_regular_file(path, ec) && readFile(path, text) && text.find("revish") != std::string::npos) row("ReviSH part in", path);
+            if (fs::is_regular_file(path, ec) && readFile(path, text) && text.find("revish") != std::string::npos) row("ZAIAC part in", path);
         }
     } else {
-        row("your compositor configs", "not touched (--no-stock); use the ReviSH login entries");
+        row("your compositor configs", "not touched (--no-stock); use the ZAIAC login entries");
     }
 }
 
@@ -742,7 +742,7 @@ static std::string withoutParts(const std::string& text, const std::string& begi
 
 static void uninstall() {
     std::string home = config();
-    say("== removing the ReviSH parts");
+    say("== removing the ZAIAC parts");
     std::string saved = backup(userConfigs(), "uninstall");
     if (!saved.empty()) row("your configs backed up", saved);
     std::vector<std::array<std::string, 3>> blocks = {{home + "/hypr/hyprland.lua", "-- >>> revish", "-- <<< revish"},
@@ -782,7 +782,7 @@ static void uninstall() {
     std::vector<std::string> backups;
     for (auto& e : fs::directory_iterator(home, ec)) if (startsWith(e.path().filename().string(), "labwc.before-revish-")) backups.push_back(e.path().string());
     std::sort(backups.begin(), backups.end());
-    if (!backups.empty()) say("labwc: ~/.config/labwc is ReviSH's; your own is in " + backups[0] + " (move it back by hand).");
+    if (!backups.empty()) say("labwc: ~/.config/labwc is ZAIAC's; your own is in " + backups[0] + " (move it back by hand).");
     say("The login-screen entries need root:");
     say(std::string("  sudo rm -f /usr/share/wayland-sessions/revish-hyprland.desktop /usr/share/wayland-sessions/revish-wayfire.desktop ") + HOOK);
 }
@@ -790,18 +790,18 @@ static void uninstall() {
 // ----------------------------------------------------------------------------------------------------------- main
 static const char* HELP =
     "usage: install.sh [-h] [--check] [--preset PRESET] [--no-stock] [--labwc] [--sddm] [--greeter] [--system] [--no-fish-profile] [--uninstall] [--deps-json]\n\n"
-    "Install ReviSH for Hyprland, Wayfire and labwc.\n\n"
+    "Install ZAIAC for Hyprland, Wayfire and labwc.\n\n"
     "options:\n"
     "  --check          only report; write nothing\n"
     "  --preset PRESET  the preset to start on\n"
     "  --no-stock       leave your own compositor configuration alone\n"
     "  --labwc          also write the labwc configuration (replaces ~/.config/labwc, after a backup)\n"
     "  --sddm           also stage the SDDM login screen and list its root commands\n"
-    "  --greeter        also stage the ReviSH greeter for greetd and print its root commands\n"
+    "  --greeter        also stage the ZAIAC greeter for greetd and print its root commands\n"
     "  --system         run the root commands with sudo\n"
     "  --no-packages    leave the packages alone (install.sh asked about them itself); the login entries are still set up\n"
     "  --no-fish-profile  leave out (and take away) the profile for interactive fish: ls, ll and la through eza\n"
-    "  --uninstall      remove the ReviSH parts from your compositor configuration\n"
+    "  --uninstall      remove the ZAIAC parts from your compositor configuration\n"
     "  --deps-json      print every dependency and whether it is installed, as JSON\n"
     "\nFor install.sh's own questions (it reads these; you need not):\n"
     "  --deps-tsv         the same as lines: group, program, package, what it is for, 1 when installed\n"
@@ -892,7 +892,7 @@ int main(const std::vector<std::string>& args) {
         if (sddm) for (auto& c : sddmCommands(preset)) cmds.push_back(c);
         if (greeter) {                    // the greeter's steps are printed by its own script (switching the login manager is yours)
             say();
-            say("== the ReviSH greeter");
+            say("== the ZAIAC greeter");
             std::string out;
             runAll({"sh", g_root + "/scripts/install-greeter.sh", !preset.empty() ? presets::publicName(preset) : "STANDARD"}, out);
             fputs(out.c_str(), stdout);

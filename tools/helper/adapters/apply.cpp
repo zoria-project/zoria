@@ -382,7 +382,7 @@ int main(const std::vector<std::string>& argv) {
         Applied a = apply(pos[0], pos[1], out, dryRun, plugins, js::Value());
         if (dryRun) fputs(a.text.c_str(), stdout);
         for (auto& l : a.log) fprintf(stderr, "note: %s\n", l.c_str());
-        for (auto& s : a.conflicts) fprintf(stderr, "warning: [%s] is also defined outside the ReviSH block; duplicates may override it\n", s.c_str());
+        for (auto& s : a.conflicts) fprintf(stderr, "warning: [%s] is also defined outside the ZAIAC block; duplicates may override it\n", s.c_str());
         return 0;
     } catch (const std::exception& e) {
         fprintf(stderr, "revish-helper apply: %s\n", e.what());

@@ -32,7 +32,7 @@ case "$root" in
 esac
 printf '[terminal]\nvt = 1\n\n[default_session]\ncommand = "%s"\nuser = "greeter"\n' "$start" > "$stage/config.toml"
 user=$(id -un)
-echo "Staged the ReviSH greeter for preset '$preset' in:"
+echo "Staged the ZAIAC greeter for preset '$preset' in:"
 echo "  $stage"
 echo
 echo "Install it (these need root; run them yourself):"

@@ -888,7 +888,8 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     a workstation desk, a glass desktop, a dock-and-menu-bar desktop, a panel desktop, the user's own cyberpunk.
     Stage 1, done 2026-12-10: what is seen. The session entries, the login screens' title, the welcome, the
     notifications' sender, the installer's words, the README's head, the package's description.
-    Stage 2: the helper's and the scripts' messages, the documents (PRESETS, this file), the process name.
+    Stage 2: the helper's and the scripts' messages (done 2026-12-10: the setup's words, its help, the staging
+    scripts' and the bug report's), the documents (PRESETS, this file), the process name.
     Stage 3: the names of things: the package, `revish-*` programs, `REVISH_*` variables, the configuration and
     state folders, with a migration of what is already on a computer. Each stage on its own, tested, never mixed.
 

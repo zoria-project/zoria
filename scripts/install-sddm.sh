@@ -20,7 +20,7 @@ user=$(id -un)
 theme=/usr/share/sddm/themes/revish
 # the ReviSH package already put the theme there: only its two colour files and the choice of theme need root
 if command -v pacman >/dev/null 2>&1 && pacman -Qoq "$theme" >/dev/null 2>&1; then
-    echo "The ReviSH package installed the login theme ($theme). Two commands need root; run them yourself:"
+    echo "The ZAIAC package installed the login theme ($theme). Two commands need root; run them yourself:"
     echo "  sudo chown $user $theme/theme.conf.user $theme/background.png"
     echo "  printf '[Theme]\\nCurrent=revish\\n' | sudo tee /etc/sddm.conf.d/zz-revish.conf >/dev/null"
     echo
@@ -34,7 +34,7 @@ if command -v pacman >/dev/null 2>&1 && pacman -Qoq "$theme" >/dev/null 2>&1; th
     echo "  sudo rm /etc/sddm.conf.d/zz-revish.conf"
     exit 0
 fi
-echo "Staged the ReviSH login screen for preset '$preset' in:"
+echo "Staged the ZAIAC login screen for preset '$preset' in:"
 echo "  $stage"
 echo
 echo "Install it (these need root; run them yourself):"
