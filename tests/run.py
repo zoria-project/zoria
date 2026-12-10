@@ -86,6 +86,7 @@ SESSION = [
     ("nox-panel", ["tests/nox_panel.py"], ["labwc", "grim"], 300),
     ("strata-panel", ["tests/strata_panel.py"], ["labwc", "grim"], 300),
     ("strata-duties", ["tests/strata_duties.py"], ["labwc", "grim"], 300),
+    ("index-remind", ["tests/index_remind_session.py"], ["labwc"], 300),
     ("zaiac-session", ["tests/zaiac_session.py", "labwc"], ["labwc"], 400),
     ("zaiac-session-wayfire", ["tests/zaiac_session.py", "wayfire"], ["wayfire"], 400),
     ("raven", ["tests/raven_session.py"], ["labwc", "grim", "openssl"], 300),

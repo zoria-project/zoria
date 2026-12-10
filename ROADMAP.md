@@ -911,7 +911,8 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     - zaiacfs: `tasks/` as files (one a task; removing the file ticks it), for scripts;
     - INDEX: done 2026-12-10 by the INDEX session (325ab2c): "Remind Me of This…" in a file's menu (under More)
       asks when and puts "Look at NAME" on the checklist; the task keeps the file and a mark on its row opens it
-      (`Duties.setFile`, `openFile`). Tried with stand-ins only. SCRIBE: REMIND beside RENAME puts "Look at NOTE" on today's
+      (`Duties.setFile`, `openFile`). Run for real in a private session by the INDEX session: six of six good
+      (`tests/index_remind_session.py`); the mark that opens the file was not clicked. SCRIBE: REMIND beside RENAME puts "Look at NOTE" on today's
       checklist with the note as its file (the time is set in STRATA, with the bell); not clicked in a test.
 
 ### The user's list, 2026-12-10 (evening)
