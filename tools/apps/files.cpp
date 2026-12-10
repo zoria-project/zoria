@@ -1008,6 +1008,24 @@ private:
         m_queueTimer->setInterval(150);
         connect(m_queueTimer, &QTimer::timeout, this, [this] { pollQueue(); });
         m_queueTimer->start();
+        // A drive plugged in, taken out, mounted or unmounted by anyone shows among the Devices within a second: twice a
+        // second the kernel's mount table and the list of the drives it knows (/dev/disk/by-uuid; REVISH_FILES_DEVDIR
+        // in tests) are compared with what they were. Reading both touches no drive.
+        auto* drivesTimer = new QTimer(this);
+        drivesTimer->setInterval(500);
+        connect(drivesTimer, &QTimer::timeout, this, [this] {
+            QString now = drivesNow();
+            if (now == m_drivesWere) return;
+            if (m_asking || QApplication::activePopupWidget() || QApplication::mouseButtons() != Qt::NoButton) return;   // not under a menu or a drag
+            m_drivesWere = now;
+            m_unmountedAge.invalidate();
+            fq::mountsChanged() = true;
+            populatePlaces();
+            // udev names a new drive before lsblk knows its filesystem: once more, a moment later
+            QTimer::singleShot(1200, this, [this] { m_unmountedAge.invalidate(); populatePlaces(); });
+        });
+        m_drivesWere = drivesNow();
+        drivesTimer->start();
 
         setCentralWidget(central);
         m_statusLabel = new QLabel(this);
@@ -2623,6 +2641,21 @@ private:
     // password agent, never by INDEX, and a refusal is said.
     QList<QJsonObject> m_unmounted, m_blocks;                       // m_blocks: every partition with a filesystem, mounted or not
     QElapsedTimer m_unmountedAge;
+    QString m_drivesWere;
+    QString drivesNow() const {
+        QString dev = qEnvironmentVariable("REVISH_FILES_DEVDIR"), table = qEnvironmentVariable("REVISH_FILES_MOUNTINFO");
+        QFile f(table.isEmpty() ? QString("/proc/self/mountinfo") : table);
+        QString mounts;
+        if (f.open(QIODevice::ReadOnly)) {                          // only what is mounted where, not the numbers that change by themselves
+            const QList<QByteArray> lines = f.readAll().split('\n');
+            for (const QByteArray& line : lines) {
+                QList<QByteArray> parts = line.split(' ');
+                int dash = int(parts.indexOf("-"));
+                if (parts.size() > 4 && dash > 0 && dash + 2 < parts.size()) mounts += parts[4] + ' ' + parts[dash + 1] + ' ' + parts[dash + 2] + '\n';
+            }
+        }
+        return QDir(dev.isEmpty() ? QString("/dev/disk/by-uuid") : dev).entryList(QDir::AllEntries | QDir::System | QDir::NoDotAndDotDot).join(' ') + '\n' + mounts;
+    }
     QList<QJsonObject> unmounted() {
         if (m_unmountedAge.isValid() && m_unmountedAge.elapsed() < 4000) return m_unmounted;
         m_unmountedAge.start();

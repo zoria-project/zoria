@@ -825,6 +825,17 @@ class DrivesTheSystemMounts(Base):
         self.assertEqual(state["path"], str(self.tmp))
         self.assertIn("powered off", state["status"])
 
+    def test_a_drive_plugged_in_while_the_window_is_open_shows_by_itself(self):
+        dev = self.tmp / "by-uuid"
+        dev.mkdir()
+        lexar = {"blockdevices": [{"path": "/dev/fake2p1", "label": "lexar", "size": "2T", "mountpoint": None, "type": "part", "fstype": "btrfs", "uuid": "GONE-2"}]}
+        (self.bin / "lsblk").write_text(f"#!/bin/sh\n[ -e '{dev}/GONE-2' ] || {{ echo '{{}}'; exit 0; }}\ncat <<'EOF'\n" + json.dumps(lexar) + "\nEOF\n")
+        extra = dict(self.extra, REVISH_FILES_DEVDIR=str(dev))
+        self.assertIn(f"absent://{self.lexar}", [p for _, p in self.places(self.dump(self.here, **extra))])
+        state = self.dump(self.here, "--outside", f"+{dev}/GONE-2", **extra)      # plugged in: the system names it
+        self.assertIn(("lexar", f"wake://{self.lexar}"), self.places(state))
+        self.assertFalse(self.log.exists())                         # seen, not mounted, not touched
+
     def test_a_drive_that_is_not_mounted_cannot_be_unmounted(self):
         state = self.dump(self.here, "--unmount", self.adata, **self.extra)
         self.assertIn("not a drive that can be unmounted", state["status"])
