@@ -95,6 +95,7 @@ int main(int argc, char** argv) {
     if (part == "input") return nativeinput::main(args);
     if (part == "palette") return palette::main(args);
     if (part == "install") return installer::main(args);
+    if (part == "tui") return tui::main(args);               // one full-screen page of choices (install.sh)
     if (part == "kde-cleanup") return kde::cleanupMain(args);
     if (part == "icon-themes") return kde::iconThemesMain(args);
     if (part == "app-entries") return appentries::main(args);

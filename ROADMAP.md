@@ -823,6 +823,13 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
 
 ## Launchers and desktop customisation
 
+71. **The installer in full-screen pages.** Done 2026-12-10 (the user: "a nice TUI installer"): in a terminal `install.sh`
+    asks each of its questions as one page (`revish-helper tui`, `tools/helper/tui.cpp`: the steps along the top, a list
+    with what is here already marked, the entry under the bar described beside it, the keys at the foot), the software
+    kinds as headings of one page, the plan as the last page with its three ways on (with sudo, without root, cancel).
+    `--plain`, an answers file, `--yes` or no terminal ask in plain lines as before. `tests/test_install_pages.py`
+    drives it through a pseudo-terminal with `--plan`. Not tried: a real installation from the pages (sudo, pacman).
+
 67. **Improve the Panels section in every launcher.** Use the same panel names and actions across launcher
     styles. Make the list easy to find, search and navigate with the keyboard. Clicking an entry or pressing
     Enter opens the selected panel and brings it forward if it is already open.
