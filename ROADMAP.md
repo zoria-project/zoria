@@ -903,8 +903,14 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     schemes that opens the freedesktop.org catalogue pages for each (see 69; check the pages before shipping).
     Done 2026-12-10: "Find more…" by the icon themes and by the colour schemes opens the community catalogue's page
     of each in your browser (both pages opened and read that day), and a button beside each opens the folder a
-    download goes into (icons: unpack and Reload; schemes: save the file). Installing from inside the settings, as
-    the big desktops do, is not built.
+    download goes into (icons: unpack and Reload; schemes: save the file).
+    Installing from inside the settings, the same day (the user: "daj instalowanie z poziomu ustawień"): "Find
+    more…" opens the catalogue in the page itself (`modules/settings/CatalogueBrowser.qml`): cards with a picture,
+    the author, the score and the size; search; best, most used, newest; INSTALL downloads the first file, checks
+    it and puts the theme or the scheme where the rest live (`scripts/catalogue.sh`: a size cap, the archive listed
+    before it is unpacked, paths that leave its folder refused, nothing run, only what is recognised moved in).
+    `tests/test_catalogue.py` (no network: archives the test makes). The listing was seen against the real
+    catalogue; a real download and install from a click was not tried.
 79. **The old colours taken out.** The colour packs and palettes left from looks that no longer exist: list them,
     show the list, remove what nothing uses (kept in `.work`, as always).
     Done 2026-12-10 (the user: the unused ones out, the packs cut down to the most popular, and your own with a live

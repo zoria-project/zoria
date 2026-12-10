@@ -82,10 +82,18 @@ ColumnLayout {
         Btn { label: "Reload"; onClicked: root.refresh() }
         // more of them: the community catalogue's page of whole icon themes (checked 2026-12-10), and the folder a
         // downloaded one is unpacked into (then Reload)
-        Btn { label: "Find more…"; onClicked: Qt.openUrlExternally("https://store.kde.org/browse?cat=132&ord=rating") }
+        Btn { label: root.browsing ? "Close the catalogue" : "Find more…"; active: root.browsing; onClicked: root.browsing = !root.browsing }
         Btn { label: "Icons folder"; onClicked: Quickshell.execDetached(["sh", "-c", "mkdir -p \"$1\" && exec sh \"$2\" \"$1\"", "sh", (Quickshell.env("XDG_DATA_HOME") || Quickshell.env("HOME") + "/.local/share") + "/icons", Quickshell.shellPath("scripts/open-folder.sh")]) }
     }
 
+    // the catalogue, looked through and installed from here (opened by "Find more…")
+    property bool browsing: Quickshell.env("REVISH_CATALOGUE_OPEN") === "1"      // (the tests open it without a click)
+    Loader {
+        Layout.fillWidth: true
+        active: root.browsing
+        visible: active
+        sourceComponent: CatalogueBrowser { kind: "icons"; onInstalled: root.refresh() }
+    }
     Flow {
         Layout.fillWidth: true
         spacing: 10

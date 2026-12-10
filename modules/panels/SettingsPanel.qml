@@ -64,6 +64,7 @@ FloatingPanel {
     Shortcut { sequence: "Alt+Right"; enabled: root.aero; onActivated: root.travel(false) }
     // The sidebar lists only the pages that have something in this session (KDE lists only the modules that apply).
     // more colour schemes: the community catalogue's page of them (checked 2026-12-10) and the folder one is saved into
+    property bool browsingColours: false
     readonly property string moreColours: "https://store.kde.org/browse?cat=112&ord=rating"
     function openSchemes() {
         Quickshell.execDetached(["sh", "-c", "mkdir -p \"$1\" && exec sh \"$2\" \"$1\"", "sh", (Quickshell.env("XDG_DATA_HOME") || Quickshell.env("HOME") + "/.local/share") + "/color-schemes", Quickshell.shellPath("scripts/open-folder.sh")])
@@ -844,6 +845,9 @@ FloatingPanel {
                 }
 
                 Loader { width: rows.width; active: !root.searching && root.group === "COLORS"; visible: active; sourceComponent: OwnPalettes {} }      // your own, kept by name
+                // the catalogue of colour schemes, looked through and installed from here (opened by "Find more…")
+                Loader { width: rows.width; active: root.browsingColours && !root.searching && root.group === "COLORS"; visible: active
+                         sourceComponent: CatalogueBrowser { kind: "colours"; onInstalled: schemeGallery.refresh() } }
 
                 // ----------------------------------------------------------- colour import
                 Row {
@@ -852,7 +856,7 @@ FloatingPanel {
                     spacing: 6
                     Btn { label: "IMPORT KDE SCHEME"; fontSize: 10; onClicked: Settings.importPalette("kde") }
                     Btn { label: "FROM WALLPAPER"; fontSize: 10; onClicked: Themes.fromWallpaper() }
-                    Btn { label: "FIND MORE…"; fontSize: 10; onClicked: Qt.openUrlExternally(root.moreColours) }
+                    Btn { label: root.browsingColours ? "CLOSE THE CATALOGUE" : "FIND MORE…"; fontSize: 10; active: root.browsingColours; onClicked: root.browsingColours = !root.browsingColours }
                     Btn { label: "SCHEMES FOLDER"; fontSize: 10; onClicked: root.openSchemes() }
                     Txt {
                         anchors.verticalCenter: parent.verticalCenter
@@ -874,7 +878,7 @@ FloatingPanel {
                     SettingAction {
                         title: "More colour schemes"
                         note: "Browse the community catalogue; a scheme saved into the schemes folder shows in the list above"
-                        Btn { label: "Find more…"; onClicked: Qt.openUrlExternally(root.moreColours) }
+                        Btn { label: root.browsingColours ? "Close the catalogue" : "Find more…"; active: root.browsingColours; onClicked: root.browsingColours = !root.browsingColours }
                         Btn { label: "Schemes folder"; onClicked: root.openSchemes() }
                     }
                 }
@@ -926,6 +930,7 @@ FloatingPanel {
 
                 // ----------------------------------------------------------- every KDE colour scheme, as a picture
                 KdeSchemeGallery {
+                    id: schemeGallery
                     width: rows.width
                     visible: !root.searching && root.group === "COLORS"
                 }
