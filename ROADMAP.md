@@ -1099,6 +1099,14 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
 94. **LOOKING GLASS improved** (the launcher; what exactly to be shown as a concept first).
 95. **Dragging files out of INDEX and the other utilities** (into other programs, onto the desktop, into
     STRATA's attachments), and a sweep for any utility where it was forgotten.
+    Done 2026-12-10 for INDEX by the INDEX session (e0b54bd): files drag out of every view (the icon view too, which
+    never started a drag; Search and Recent; not the Trash) as file URLs, which browsers, editors, chats and other
+    file managers take, with a picture of what goes (a count when several). A drop moves on the same drive and copies
+    across drives or from other programs; Shift moves, Ctrl copies; the source is always told "copy", so no program
+    deletes its originals itself. Right click selects the row under it. Ctrl+Z on a move to Trash still on its way
+    cancels it (waiting) or restores it once done. `test_files_features.Dragging` (7, real pointer and drop events),
+    ReviewMode. Not tried: a drop into a real other program on a live desktop. The sweep: DRAGNET, NOX and RAVEN show
+    no file lists to drag from; the shell's QML has no drag or drop anywhere yet (STRATA's attachments, SCRIBE).
 96. **Dialogs in the shell's programs are too small, in every one.** A common minimum size, and each dialog
     sized to what it holds.
 97. **Avatars at a much higher resolution** wherever they are drawn (launchers, lock screen, greeter, CONTROL).
