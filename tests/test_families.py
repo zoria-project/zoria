@@ -19,7 +19,7 @@ OFFERED = {"WARDEN": "STANDARD", "CARBON": "STANDARD", "LANTERN": "VESPER", "ASH
            "RAKU": "PORCELAIN", "STARGLASS": "SKY GLASS", "LAGOON": "SKY GLASS",
            "ABYSSAL": "GHOST", "TUNGSTEN": "GHOST", "OXIDE": "SLAB WORKSPACE", "BRASS": "SLAB WORKSPACE",
            "TEA PARTY": "LOOKING GLASS", "RED COURT": "LOOKING GLASS",
-           "BENTO": "ATTACHE", "MEMO": "ATTACHE"}
+           "BENTO": "ATTACHE", "MEMO": "ATTACHE", "KILN": "HALCYON", "VERDIGRIS": "HALCYON"}
 
 
 def contrast(a, b):
@@ -84,14 +84,19 @@ class Families(unittest.TestCase):
             if "variantOf" not in p:
                 continue
             v, h = p["values"], heads[p["variantOf"]]["values"]
+            # KILN is HALCYON's chrome on another desk (the user, 2026-12-10: a taskbar and a start menu, not the front
+            # panel): its bar and launcher are its own
+            own = {"KILN": ("config.barStyle", "config.launcherStyle")}.get(p["name"], ())
             for key in ("config.surfaceStyle", "config.barStyle", "config.launcherStyle", "config.controlStyle", "theme.font"):
-                if key in h:
+                if key in h and key not in own:
                     self.assertEqual(v.get(key), h[key], p["name"] + " " + key)          # the same shell
             self.assertNotEqual(v["theme.accent"], h["theme.accent"], p["name"])
             self.assertEqual(v["config.terminalPalette"], "shell", p["name"])          # the console follows its colours
             self.assertTrue((ROOT / "assets/wallpapers" / v["config.presetWallpaper"]).is_file(), p["name"])
             key = p["name"].lower().replace(" ", "-")
-            self.assertEqual(frames["presets"][key]["border.active"].lower(), v["theme.accent"], p["name"])
+            # the frame wears the accent: as its border, or (a bevelled frame, whose border is the chrome) as its title bar
+            frame = frames["presets"][key]
+            self.assertIn(v["theme.accent"], (frame["border.active"].lower(), frame.get("titlebar", {}).get("bg", "").lower()), p["name"])
             self.assertEqual(frames["schemes"][key]["highlight"].lower(), v["theme.accent"], p["name"])
             self.assertGreaterEqual(contrast(v["theme.fg"], v["theme.bg"]), 7, p["name"])
             self.assertGreaterEqual(contrast(v["theme.accent"], v["theme.onAccent"]), 4.5, p["name"])

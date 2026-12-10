@@ -91,6 +91,8 @@ Singleton {
     // Aero chrome has its own ink; light content palettes must not make the
     // superbar's text dark on dark glass.
     readonly property bool aeroBar: Config.surfaceStyle === "glass" && Config.barStyle === "taskbar"
+    // the bevelled taskbar (KILN): the start button and the open windows are raised keys, the one in front pressed in
+    readonly property bool keyBar: Config.surfaceStyle === "bevel" && Config.barStyle === "taskbar"
     readonly property color barInk: aeroBar ? "#f1f7fc" : fg
     readonly property color barDim: aeroBar ? "#c2d3e1" : fgDim
 

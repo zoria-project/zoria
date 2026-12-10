@@ -1,6 +1,7 @@
 // BarButton.qml — square bar button (Nerd Font glyph and/or text).
 import QtQuick
 import qs.config
+import qs.components
 
 Rectangle {
     id: root
@@ -16,16 +17,20 @@ Rectangle {
     readonly property bool tonal: Theme.tonal && !orb
     readonly property bool hot: mouse.containsMouse || active
     readonly property bool keycap: dot && !tonal && !orb
+    readonly property bool raisedKey: Theme.keyBar && !orb         // the bevelled taskbar: every bar button is a raised key
     implicitWidth: orb ? implicitHeight : Math.max(implicitHeight, content.implicitWidth + (tonal ? 20 : keycap ? 22 : 14))
     implicitHeight: orb ? Math.max(24, Math.min(38, Config.barHeight - 4)) : tonal ? Theme.px(34) : keycap ? Math.max(Theme.px(28), Config.barHeight - 8) : Theme.px(30)
     radius: orb ? width / 2 : tonal ? (prominent ? Math.min(12, height / 2) : height / 2) : 0
     color: tonal ? (prominent ? (mouse.pressed ? Qt.tint(Theme.accentSoft, Theme.pressLayer) : hot ? Qt.alpha(Theme.accent, 0.3) : Theme.accentSoft)
                     : active ? Theme.accentSoft : mouse.pressed ? Theme.pressLayer : mouse.containsMouse ? Theme.hoverLayer : "transparent")
         : keycap ? (mouse.pressed ? Theme.bg : hot ? Theme.accent : Theme.bgRaised)
+        : raisedKey ? (mouse.pressed || active ? Qt.darker(Theme.bgRaised, 1.06) : Theme.bgRaised)
         : hot ? Theme.accent : (orb ? Qt.alpha(Config.aeroGlowTint, 0.3) : "transparent")
     Behavior on color { enabled: root.tonal; ColorAnimation { duration: 120 } }
     border.width: orb || keycap ? 1 : 0
     border.color: orb ? Qt.alpha("white", 0.75) : keycap ? (hot ? Qt.lighter(Theme.accent, 1.35) : Theme.line) : "transparent"
+
+    MotifBevel { visible: root.raisedKey; anchors.fill: parent; sunken: mouse.pressed || root.active; base: root.color }
 
     // Retro workstation keycap bevel + classic blue top accent bar when resting (ATTACHE)
     Item {
@@ -88,9 +93,9 @@ Rectangle {
         Text {
             visible: root.glyph !== "" && !root.dot
             text: root.glyph
-            color: root.tonal ? (root.prominent || root.active ? Theme.accent : Theme.barInk) : root.hot ? Theme.onAccent : Theme.barInk
+            color: root.tonal ? (root.prominent || root.active ? Theme.accent : Theme.barInk) : root.raisedKey ? Theme.barInk : root.hot ? Theme.onAccent : Theme.barInk
             font.family: Theme.font
-            font.pixelSize: Theme.px(18)
+            font.pixelSize: Theme.px(root.raisedKey ? 15 : 18)
             anchors.verticalCenter: parent.verticalCenter
             style: root.orb ? Text.Outline : Text.Normal
             styleColor: root.orb ? Qt.alpha(Theme.bg, 0.65) : "transparent"
@@ -98,7 +103,7 @@ Rectangle {
         Text {
             visible: root.text !== ""
             text: Theme.say(root.text)
-            color: root.tonal ? (root.prominent || root.active ? Theme.accent : Theme.barInk) : root.hot ? Theme.onAccent : Theme.barInk
+            color: root.tonal ? (root.prominent || root.active ? Theme.accent : Theme.barInk) : root.raisedKey ? Theme.barInk : root.hot ? Theme.onAccent : Theme.barInk
             font.family: root.keycap ? Theme.terminalFont : Theme.font
             font.pixelSize: root.tonal ? Theme.fontNormal : Theme.fontSmall
             font.weight: root.tonal ? Font.DemiBold : Font.Bold

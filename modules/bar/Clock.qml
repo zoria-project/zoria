@@ -1,6 +1,7 @@
 // Clock.qml — DOS-font clock; click opens the calendar.
 import QtQuick
 import qs.config
+import qs.components
 
 Item {
     id: root
@@ -33,6 +34,8 @@ Item {
             : root.active ? Theme.accent : (mouse.containsMouse ? (Theme.aeroBar ? Qt.alpha(Config.aeroGlowTint, 0.22) : Theme.bgRaised) : "transparent")
     }
 
+
+    MotifBevel { visible: Theme.keyBar; anchors.fill: parent; anchors.topMargin: 3; anchors.bottomMargin: 3; sunken: true; thickness: 1; base: Theme.bgAlt }
 
     Column {
         anchors.centerIn: parent

@@ -430,6 +430,40 @@
         "edge": "#F3F1EA",
         "text": "#1C1F24"
       }
+    },
+    "verdigris": {
+      "background": null,
+      "greeter": "halcyon-lab.png",
+      "blur": 0,
+      "brightness": 1.0,
+      "clock_font": [
+        "Bitstream Charter",
+        "DejaVu Serif"
+      ],
+      "frame": null,
+      "requester": {
+        "field": "#EEF2EC",
+        "slab": "#B7C3BC",
+        "edge": "#F1F4EE",
+        "text": "#17201D"
+      }
+    },
+    "kiln": {
+      "background": null,
+      "greeter": "halcyon-lab.png",
+      "blur": 0,
+      "brightness": 1.0,
+      "clock_font": [
+        "Bitstream Charter",
+        "DejaVu Serif"
+      ],
+      "frame": null,
+      "requester": {
+        "field": "#F8F4EC",
+        "slab": "#CDC6BA",
+        "edge": "#F6F1E8",
+        "text": "#211C18"
+      }
     }
   }
 }

@@ -919,6 +919,12 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
 81. **Does any combination break or look terrible outside the presets?** Mix and match walked through: every bar
     style with every surface, dock and launcher; what breaks is fixed or the combination is not offered.
 82. **HALCYON's sub-presets.** Two of them; names offered as choices (66).
+    Done 2026-12-10, the user's names: **KILN** (the user: nearer the grey-chrome hobby desktop of the late nineties
+    than the workstation's front panel: fired-clay chrome, brick title bars with the buttons at the right, a taskbar
+    along the bottom whose start button and open windows are raised keys, the clock in a well, a two-pane menu at
+    its corner) and **VERDIGRIS** (HALCYON's own desk in grey-green chrome with brass title bars). Both have their
+    frames, toolkit schemes and login look; both use HALCYON's lab scene until they have scenes of their own. Seen in
+    a private session. Left: KILN's menu still has the glass shut-down button; no scenes or cursors of their own.
 83. **Super+Arrows move windows on Wayfire** (to the half, the neighbouring screen or workspace, as on Hyprland).
     Done 2026-12-10 by the keys session (b388388): where windows stack, Super+Left/Right put the window on that
     half, Up fills the screen, Down gives its size back; focus by direction is Super+Alt+Arrows there. Where

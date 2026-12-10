@@ -109,10 +109,14 @@ Item {
                 color: Theme.aeroBar ? "transparent"
                     : Theme.tonal ? (mouse.pressed ? Theme.pressLayer : focused ? Theme.alpha(Theme.fg, 0.1) : mouse.containsMouse ? Theme.hoverLayer : "transparent")
                     : slabKeycap ? (mouse.pressed ? Theme.bg : focused ? Theme.bgRaised : mouse.containsMouse ? Theme.bgAlt : running ? Qt.alpha(Theme.bgAlt, 0.85) : "transparent")
+                    : Theme.keyBar ? (focused || mouse.pressed ? Qt.darker(Theme.bgRaised, 1.06) : Theme.bgRaised)
                     : focused ? Theme.bgRaised : (mouse.containsMouse ? Theme.bgAlt : "transparent")
                 Behavior on color { enabled: Theme.tonal; ColorAnimation { duration: 120 } }
-                border.width: slabKeycap ? (running || mouse.containsMouse ? 1 : 0) : (focused && !Theme.aeroBar && !Theme.tonal ? 1 : 0)
+                border.width: Theme.keyBar ? 0 : slabKeycap ? (running || mouse.containsMouse ? 1 : 0) : (focused && !Theme.aeroBar && !Theme.tonal ? 1 : 0)
                 border.color: focused ? Theme.accent : Theme.lineDim
+
+                // the bevelled taskbar: a raised key, pressed in while its window is in front or the button is down
+                MotifBevel { visible: Theme.keyBar; anchors.fill: parent; sunken: task.focused || mouse.pressed; base: task.color }
 
                 // Sculpted workstation keycap edge + classic accent indicator strip (ATTACHE / SLAB)
                 Rectangle {
@@ -174,8 +178,9 @@ Item {
                         width: visible ? Math.min(task.single ? 170 : 110, Math.ceil(labelMetrics.advanceWidth)) : 0
                         anchors.verticalCenter: parent.verticalCenter
                         text: task.title !== "" ? task.title : task.entry ? task.entry.name : task.modelData.split("\u0001")[0]
-                        color: task.focused ? Theme.barInk : Theme.barDim
-                        font.pixelSize: 10
+                        color: task.focused || Theme.keyBar ? Theme.barInk : Theme.barDim
+                        font.pixelSize: Theme.keyBar ? Theme.fontSmall : 10
+                        font.bold: Theme.keyBar && task.focused
                         elide: Text.ElideRight
                     }
                 }
