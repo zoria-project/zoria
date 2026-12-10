@@ -468,8 +468,8 @@ Singleton {
         { group: "INPUT", target: "kde", key: "workspaceWrap", type: "enum", label: "workspaces wrap around: past the last one comes the first (Meta+Ctrl+Arrows)",
           options: ["on", "off"], nativeOnly: true },
         { group: "INPUT", target: "kde", key: "gestureFingers", type: "enum", label: "fingers for a gesture", options: ["3", "4"], nativeOnly: true, unavailableOn: "labwc" },
-        { group: "INPUT", target: "kde", key: "layouts", type: "string", label: "keyboard layouts (pl,us)" },
-        { group: "INPUT", target: "kde", key: "variants", type: "string", label: "layout variants (,dvorak)" },
+        { group: "INPUT", target: "kde", key: "layouts", type: "string", label: "keyboard layouts (pl,us)", editorOnly: true },      // picked by name (modules/settings/KeyboardLayouts.qml)
+        { group: "INPUT", target: "kde", key: "variants", type: "string", label: "layout variants (,dvorak)", editorOnly: true },
         { group: "INPUT", target: "kde", key: "metaKey", type: "enum", label: "Meta alone opens",
           options: Compositor.nativeSession ? ["shell", "none"] : ["shell", "plasma", "none"] },
         { group: "INPUT", target: "kde", key: "switchKey", type: "enum", label: "layout switch",

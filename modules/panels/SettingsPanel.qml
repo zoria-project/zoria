@@ -792,6 +792,7 @@ FloatingPanel {
                 PanelsPage { width: rows.width; visible: !root.searching && root.group === "PANELS" }
                 DefaultAppsPage { width: rows.width; visible: !root.searching && root.group === "DEFAULT APPS" }
                 PinsPicker { width: rows.width; visible: !root.searching && root.group === "DOCK" }
+                Loader { width: rows.width; active: !root.searching && root.group === "INPUT"; visible: active; sourceComponent: KeyboardLayouts {} }      // the layouts, by name
                 ChangesPage { width: rows.width; visible: !root.searching && root.group === "MY CHANGES" }
                 // starting over, the one thing that forgets the preset too
                 Rectangle {

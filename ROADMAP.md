@@ -910,6 +910,10 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
 82. **HALCYON's sub-presets.** Two of them; names offered as choices (66).
 83. **Super+Arrows move windows on Wayfire** (to the half, the neighbouring screen or workspace, as on Hyprland).
 84. **The niche settings looked at and made simple.** For example choosing the keyboard layout: picked, not typed.
+    Begun 2026-12-10: the keyboard layouts are picked by name (`modules/settings/KeyboardLayouts.qml`: chosen ones as
+    chips to reorder, a click for a layout's variants, every layout the system knows found by typing), and the
+    layout switch reads "Alt + Shift", not its xkb option. Still typed and to be gone through: the paths page, the
+    calendar sources, the terminal command, the clock formats.
 85. **SHELLAC's Now Playing closer to the big-cover players**: the cover large, the title and artist beside it,
     the queue under it.
 86. **A few radio stations in SHELLAC that send FLAC, good jazz among them.** Checked to play before they ship.
