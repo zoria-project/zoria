@@ -1073,6 +1073,23 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
 90. **The shell's own programs still opened another file manager.** Done 2026-12-10: INDEX is the default
     (`Config.fileManager`, `scripts/open-folder.sh`, `services/Icons.qml`); a setting that names another is kept.
 
+### The user's list, 2026-12-10 (night)
+
+91. **Window buttons with depth.** Minimise, maximise and close are too flat next to the rest of the interface, in
+    every look, not only SKY GLASS (74's `gloss` style is the first step; the frames' other button styles and
+    Hyprland's title buttons follow).
+92. **A gentle blur under the start menu** where the look has glass, so its text reads over a busy wallpaper.
+93. **An empty start menu stays small.** With only three pins it takes far more room than it needs: the pinned
+    part grows with the pins, the menu with it.
+94. **LOOKING GLASS improved** (the launcher; what exactly to be shown as a concept first).
+95. **Dragging files out of INDEX and the other utilities** (into other programs, onto the desktop, into
+    STRATA's attachments), and a sweep for any utility where it was forgotten.
+96. **Dialogs in the shell's programs are too small, in every one.** A common minimum size, and each dialog
+    sized to what it holds.
+97. **Avatars at a much higher resolution** wherever they are drawn (launchers, lock screen, greeter, CONTROL).
+98. **NOX unloads the models when it is done.** After use, the models leave memory: the text model and the vision
+    model of INKLING alike, through the local model server, and the server itself stopped if NOX started it.
+
 67. **Improve the Panels section in every launcher.** Use the same panel names and actions across launcher
     styles. Make the list easy to find, search and navigate with the keyboard. Clicking an entry or pressing
     Enter opens the selected panel and brings it forward if it is already open.
