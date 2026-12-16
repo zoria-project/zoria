@@ -18,7 +18,13 @@ std::vector<std::pair<std::string, js::Value>> keyboard(const js::Value& user); 
 // the mouse as the INPUT page has it: speed -1..1, scrolling as a factor; `accel` is what applies when nothing was chosen
 struct Pointer { std::string accel; double speed = 0, scroll = 1; bool natural = false; };
 Pointer pointer(const js::Value& user, const std::string& accel = "flat");
-struct Gestures { bool on = true; int fingers = 3; };                             // the touchpad's (ROADMAP 30)
+struct GestureBinding { std::string direction, wayfire, action; };
+struct Gestures {
+    bool on = true;
+    int fingers = 3;
+    std::vector<GestureBinding> bindings;
+};
+const std::vector<std::string>& gestureActions();
 Gestures gestures(const js::Value& user);
 bool wrapsAround(const js::Value& user);                                          // past the last workspace comes the first, unless switched off
 bool metaOpensLauncher(const js::Value& user);                                    // Meta alone: the launcher, unless switched off

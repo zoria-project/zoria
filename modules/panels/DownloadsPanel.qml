@@ -18,9 +18,44 @@ FloatingPanel {
 
     property string mode: "auto"
 
+    property bool clipping: false
+    readonly property var clipInfo: clipping ? Downloads.clipRange(startTime.text, endTime.text) : null
+    property bool invalidLink: false
+    function resetClip() {
+        clipping = false
+        startTime.text = ""
+        endTime.text = ""
+        invalidLink = false
+    }
+
+    function fillLink() {
+        if (!Downloads.pendingUrl || !visible) return
+        resetClip()
+        urlField.text = Downloads.pendingUrl
+        Downloads.pendingUrl = ""
+        urlField.forceActiveFocus()
+        urlField.selectAll()
+    }
+    Component.onCompleted: Qt.callLater(root.fillLink)
+    Connections {
+        target: Downloads
+        function onPendingUrlChanged() { root.fillLink() }
+    }
+    Connections {
+        target: root
+        function onVisibleChanged() { if (root.visible) Qt.callLater(root.fillLink) }
+    }
     function submit() {
-        if (Downloads.add(urlField.text, mode)) urlField.text = ""
-        else urlField.forceActiveFocus()
+        if (clipping && clipInfo.error) return
+        const ok = clipping ? Downloads.add(urlField.text, mode, startTime.text, endTime.text)
+                            : Downloads.add(urlField.text, mode)
+        if (ok) {
+            urlField.text = ""
+            resetClip()
+        } else {
+            invalidLink = true
+            urlField.forceActiveFocus()
+        }
     }
     function statusColor(s) { return s === "failed" ? Theme.critical : s === "done" ? Theme.fg : s === "running" ? Theme.fg : Theme.fgDim }
 
@@ -39,6 +74,7 @@ FloatingPanel {
                 border.color: urlField.activeFocus ? Theme.line : Theme.lineDim
                 TextInput {
                     id: urlField
+                    onTextChanged: root.invalidLink = false
                     anchors.fill: parent
                     anchors.leftMargin: 8
                     anchors.rightMargin: 8
@@ -57,7 +93,7 @@ FloatingPanel {
                 label: "PASTE"
                 onClicked: { urlField.text = String(Quickshell.clipboardText || "").trim(); urlField.forceActiveFocus() }
             }
-            Btn { label: "ADD"; onClicked: root.submit() }
+            Btn { label: "ADD"; enabled: !root.clipping || !root.clipInfo.error; onClicked: root.submit() }
         }
         Row {
             spacing: 4
@@ -69,9 +105,43 @@ FloatingPanel {
                     active: root.mode === modelData[0]
                     enabled: (modelData[0] !== "video" && modelData[0] !== "audio") || Downloads.has("yt-dlp")
                     fontSize: 10
-                    onClicked: root.mode = modelData[0]
+                    onClicked: { root.mode = modelData[0]; if (root.mode === "file") root.resetClip() }
                 }
             }
+            Btn {
+                label: "CLIP"
+                fontSize: 10
+                active: root.clipping
+                enabled: root.mode !== "file"
+                onClicked: {
+                    root.clipping = !root.clipping
+                    root.invalidLink = false
+                    if (root.clipping) startTime.focusInput()
+                }
+            }
+        }
+        RowLayout {
+            visible: root.clipping
+            Layout.fillWidth: true
+            spacing: 6
+            Txt { text: "FROM"; font.pixelSize: 10; color: Theme.fgDim }
+            TimeField { id: startTime; hint: "00:00"; onAccepted: root.submit() }
+            Txt { text: "TO"; font.pixelSize: 10; color: Theme.fgDim }
+            TimeField { id: endTime; hint: "End"; onAccepted: root.submit() }
+            Txt {
+                text: root.clipInfo && !root.clipInfo.error ? root.clipInfo.duration : ""
+                color: Theme.fgDim
+                font.pixelSize: Theme.fontSmall
+            }
+        }
+        Txt {
+            Layout.fillWidth: true
+            visible: text !== ""
+            text: root.invalidLink ? (root.clipping ? "Enter an HTTP or HTTPS media link" : "Check the link")
+                : root.clipInfo ? root.clipInfo.error : ""
+            color: Theme.critical
+            font.pixelSize: Theme.fontSmall
+            wrapMode: Text.Wrap
         }
 
         ListView {
@@ -80,11 +150,11 @@ FloatingPanel {
             clip: true
             spacing: 6
             boundsBehavior: Flickable.StopAtBounds
-            model: { Downloads.rev; return Downloads.jobs.slice().reverse() }
+            model: Downloads.jobs.slice().reverse()
             delegate: Rectangle {
                 id: row
                 required property var modelData
-                readonly property var j: modelData
+                readonly property var j: { Downloads.rev; return Object.assign({}, modelData) }
                 width: ListView.view.width
                 implicitHeight: body.implicitHeight + 14
                 color: "transparent"
@@ -101,22 +171,38 @@ FloatingPanel {
                     RowLayout {
                         Layout.fillWidth: true
                         Txt { Layout.fillWidth: true; text: row.j.title; elide: Text.ElideMiddle; font.pixelSize: Theme.fontSmall; font.bold: true }
+                        Txt { visible: !!row.j.clip; text: row.j.clip ? row.j.clip.label : ""; color: Theme.fgDim; font.pixelSize: 10 }
                         Txt { text: row.j.tool + " · " + row.j.status; color: root.statusColor(row.j.status); font.pixelSize: 10 }
                     }
                     RowLayout {
                         Layout.fillWidth: true
                         visible: row.j.status === "running" || row.j.status === "queued" || row.j.pct > 0
-                        AsciiBar {
+                        Rectangle {
+                            id: track
                             Layout.fillWidth: true
-                            Layout.preferredWidth: 1
+                            Layout.minimumWidth: 50
+                            implicitHeight: 8
+                            color: Theme.bgRaised
                             clip: true
-                            value: row.j.pct
-                            nerdIcon: "󰇚"
-                            cells: Math.max(6, Math.floor(width / 6.8) - 2)
-                            color: Theme.fg
+                            readonly property bool waiting: row.j.status === "running" && row.j.pct < 0
+                            Rectangle {
+                                height: parent.height
+                                width: parent.width * (track.waiting ? 0.25 : Math.max(0, row.j.pct))
+                                color: row.j.status === "failed" ? Theme.critical : Theme.accent
+                                x: track.waiting ? travel * (parent.width - width) : 0
+                                property real travel: 0
+                                SequentialAnimation on travel {
+                                    running: track.waiting && root.visible
+                                    loops: Animation.Infinite
+                                    NumberAnimation { to: 1; duration: 850 }
+                                    NumberAnimation { to: 0; duration: 850 }
+                                }
+                            }
                         }
                         Txt {
-                            text: Math.round(row.j.pct * 100) + "%" + (row.j.speed ? "  " + row.j.speed : "") + (row.j.eta ? "  eta " + row.j.eta : "") + (row.j.size ? "  " + row.j.size : "")
+                            Layout.maximumWidth: body.width * 0.55
+                            elide: Text.ElideRight
+                            text: (row.j.pct < 0 ? "—" : Math.round(row.j.pct * 100) + "%") + (row.j.speed ? "  " + row.j.speed : "") + (row.j.eta ? "  eta " + row.j.eta : "") + (row.j.size ? "  " + row.j.size : "")
                             font.pixelSize: 10
                             color: Theme.fgDim
                         }
@@ -133,12 +219,12 @@ FloatingPanel {
                     }
                     Row {
                         spacing: 4
-                        Btn { visible: (row.j.status === "running" || row.j.status === "queued") && !Downloads.external(row.j); label: "CANCEL"; fontSize: 10; danger: true; onClicked: Downloads.cancel(row.j) }
-                        Btn { visible: row.j.status === "failed" || row.j.status === "cancelled"; label: "RETRY"; fontSize: 10; onClicked: Downloads.retry(row.j) }
+                        Btn { visible: (row.j.status === "running" || row.j.status === "queued") && !Downloads.external(row.j); label: "CANCEL"; fontSize: 10; danger: true; onClicked: Downloads.cancel(row.modelData) }
+                        Btn { visible: row.j.status === "failed" || row.j.status === "cancelled"; label: "RETRY"; fontSize: 10; onClicked: Downloads.retry(row.modelData) }
                         Btn { visible: row.j.status === "done"; label: "OPEN"; fontSize: 10; onClicked: Downloads.openFile(row.j) }
                         Btn { visible: row.j.status === "done"; label: "SHOW ↗"; fontSize: 10; onClicked: Downloads.showInFolder(row.j) }
                         Btn { label: "COPY URL"; fontSize: 10; flat: true; onClicked: Quickshell.clipboardText = row.j.url }
-                        Btn { visible: row.j.status !== "running"; label: "×"; fontSize: 10; flat: true; onClicked: Downloads.forget(row.j) }
+                        Btn { visible: !Downloads.pending(row.j); label: "×"; fontSize: 10; flat: true; onClicked: Downloads.forget(row.modelData) }
                     }
                 }
             }
@@ -173,7 +259,7 @@ FloatingPanel {
         RowLayout {
             Layout.fillWidth: true
             Btn { label: "FOLDER ↗"; fontSize: 10; onClicked: Icons.openFolder(Downloads.dir) }
-            Btn { label: "CLEAR FINISHED"; fontSize: 10; enabled: Downloads.jobs.some(j => j.status !== "running" && j.status !== "queued"); onClicked: Downloads.clearFinished() }
+            Btn { label: "CLEAR FINISHED"; fontSize: 10; enabled: Downloads.jobs.some(j => !Downloads.pending(j)); onClicked: Downloads.clearFinished() }
             Item { Layout.fillWidth: true }
             Txt { text: Downloads.queuedCount ? Downloads.queuedCount + " queued" : ""; color: Theme.fgFaint; font.pixelSize: 10 }
         }

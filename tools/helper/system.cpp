@@ -254,21 +254,48 @@ static std::unordered_map<std::string, std::string> buildThemeMap(const std::str
         for (auto& r : roots) {
             fs::path tdir = fs::path(r) / th;
             if (!fs::is_directory(tdir, ec)) continue;
-            for (auto it = fs::recursive_directory_iterator(tdir, fs::directory_options::follow_directory_symlink, ec);
-                 it != fs::recursive_directory_iterator(); it.increment(ec)) {
-                if (ec) { ec.clear(); continue; }
-                if (it.depth() > 4) continue;
-                if (!it->is_regular_file(ec) && !it->is_symlink(ec)) continue;
-                fs::path p = it->path();
-                std::string ext = lower(p.extension().string());
-                if (ext != ".svg" && ext != ".png" && ext != ".xpm") continue;
-                std::string stem = p.stem().string();
-                if (stem.empty()) continue;
-                int sc = scoreIconPath(p.string().substr(tdir.string().size()), ext);
-                auto cur = themeBest.find(stem);
-                if (cur == themeBest.end() || sc > cur->second.first)
-                    themeBest[stem] = {sc, p.string()};
-            }
+            // Walk directories ourselves. recursive_directory_iterator with
+            // follow_directory_symlink stats every icon alias as a possible
+            // directory, and a depth check alone never stops a symlink loop.
+            const auto prefix = tdir.native().size();
+            auto visit = [&](auto& self, const fs::path& dir, int depth) -> void {
+                std::error_code err;
+                for (fs::directory_iterator it(dir, err), end; it != end; it.increment(err)) {
+                    const auto& p = it->path();
+                    const auto ext = lower(p.extension().string());
+                    const bool link = it->is_symlink(err);
+                    if (ext != ".svg" && ext != ".png" && ext != ".xpm") {
+                        if (depth >= 4) continue;
+                        // A size@2x link to its own sibling has identical files
+                        // and always scores below it. Keep real HiDPI folders.
+                        if (link) {
+                            const auto name = p.filename().string();
+                            if (name.size() > 3 && name.compare(name.size() - 3, 3, "@2x") == 0
+                                && fs::read_symlink(p, err) == name.substr(0, name.size() - 3)) continue;
+                        }
+                        if (!it->is_directory(err)) continue;
+                        if (link) {
+                            bool cycle = false;
+                            auto parent = dir;
+                            for (int i = 0; i <= depth; ++i) {
+                                if (fs::equivalent(p, parent, err)) { cycle = true; break; }
+                                parent = parent.parent_path();
+                            }
+                            if (cycle) continue;
+                        }
+                        self(self, p, depth + 1);
+                        continue;
+                    }
+                    if (!link && !it->is_regular_file(err)) continue;
+                    const auto stem = p.stem().string();
+                    if (stem.empty()) continue;
+                    const int score = scoreIconPath(p.native().substr(prefix), ext);
+                    auto best = themeBest.find(stem);
+                    if (best == themeBest.end() || score > best->second.first)
+                        themeBest[stem] = {score, p.string()};
+                }
+            };
+            visit(visit, tdir, 0);
         }
         for (auto& [k, v] : themeBest)
             if (result.find(k) == result.end()) result[k] = v.second;
@@ -349,7 +376,10 @@ int resolveMain(const std::vector<std::string>& args) {
         std::string theme = args.size() >= 2 ? args[1] : "";
         auto mp = buildThemeMap(theme);
         js::Value out = js::Value::object();
-        for (auto& [k, v] : mp) out.set(k, v);
+        // The map already has unique keys. Value::set would linearly search
+        // all preceding entries for every one of the tens of thousands of names.
+        out.o.reserve(mp.size());
+        for (auto& [k, v] : mp) out.o.emplace_back(k, std::move(v));
         printf("%s\n", js::dump(out).c_str());
         return 0;
     }

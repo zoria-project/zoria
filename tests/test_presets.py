@@ -222,21 +222,23 @@ class TextModeTests(unittest.TestCase):
     def test_public_names_are_neutral_and_old_names_still_resolve(self):
         sys.path.insert(0, str(ROOT / "tests/shim"))
         import apply as A
-        for public, key in (("SKY GLASS", "aero"), ("SLAB WORKSPACE", "nextstep"), ("GHOST", "maximalist"), ("BLACK/RED", "bsd")):
+        for public, key in (("CIRRUS", "aero"), ("SLAB WORKSPACE", "nextstep"), ("GHOST", "maximalist"), ("BLACK/RED", "bsd")):
             self.assertIn(public, P.names() + [v["name"] for v in P.variants()])      # a family, or a former sub-preset (D33)
             self.assertEqual(A.tokens_key(public), key)
             self.assertEqual(T.public_name(key), public)
-        for old in ("AERO", "FRUTIGER", "NEXTSTEP", "BLACK/RED BSD", "MAXIMALIST"):
+        for old in ("AERO", "FRUTIGER", "NEXTSTEP", "BLACK/RED BSD", "MAXIMALIST", "SKY GLASS", "LOOKING GLASS"):
             self.assertNotIn(old, P.names())                                         # a preset is never shown under a third-party name
             self.assertIn(A.tokens_key(old), T.PRESETS)                              # but a saved setting that names it still works
             self.assertIn(f'"{old}": "', SRC.split("formerPresetNames")[1].split("})")[0])   # and so does the shell's
         shown = " ".join(re.findall(r'(?:name|about): "([^"]*)"', SRC) + [p["name"] + " " + p["about"] for p in PRESETS])
-        for mark in ("IBM", "NeXT", "NEXTSTEP", "Windows", "macOS", "Amiga", "AMIGA", "Commodore", "Apple", "Plasma", "Win7", "Frutiger", "FRUTIGER"):
+        for mark in ("IBM", "NeXT", "NEXTSTEP", "Windows", "macOS", "Amiga", "AMIGA", "Commodore", "Apple", "Plasma", "Win7", "Frutiger", "FRUTIGER",
+                     "SKY GLASS", "Sky Glass", "LOOKING GLASS", "Looking Glass"):
             self.assertNotIn(mark, shown, mark)
 
     # what a third-party product is called, in any of the ways the UI could spell it (PRESETS 0.10)
     MARKS = re.compile(r"\b(Windows ?(?:3|7|95|98|XP|NT|Vista|10|11)|Microsoft|Win ?7|Win ?31|NeXT|NEXTSTEP|NeXTSTEP|Amiga|AMIGA|Workbench|IBM|ISPF|3270|MS-DOS|DOS|Plasma|macOS|Mac ?OS|"
-                       r"Tahoe|Aero|AERO|Apple|Commodore|Plan 9|BSD|Topaz|Fixedsys|Segoe|Program Manager|Motif|Frutiger|FRUTIGER|Liquid Glass)\b")
+                       r"Tahoe|Aero|AERO|Apple|Commodore|Plan 9|BSD|Topaz|Fixedsys|Segoe|Program Manager|Motif|Frutiger|FRUTIGER|Liquid Glass|"
+                       r"Sky Glass|SKY GLASS|Looking Glass|LOOKING GLASS|ACME|Plumber)\b")
 
     def test_no_choice_in_settings_reads_as_a_product_name(self):
         """Every value of every list in the settings window, as settingsPages.js option() shows it."""
@@ -483,7 +485,7 @@ class PartsPages(unittest.TestCase):
 
     def test_my_changes_has_the_four_resets_and_the_json_file(self):
         text = (ROOT / "modules/settings/ChangesPage.qml").read_text()
-        for label in ("Reset all to", "Export", "Import", "Save as my preset", "Reset"):
+        for label in ("Reset preset to default", "Export", "Import", "Save as my preset", "Reset"):
             self.assertIn(label, text)
         self.assertIn("revish-changes", SRC)
 

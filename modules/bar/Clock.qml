@@ -1,11 +1,15 @@
 // Clock.qml — DOS-font clock; click opens the calendar.
 import QtQuick
+import Quickshell
 import qs.config
 import qs.components
 
 Item {
     id: root
-    property date now: new Date()
+    readonly property date now: sourceClock.date
+    // A quoted 's' is literal in Qt date formats. The other clock in the
+    // layout (centre vs edge) stays asleep until it actually becomes visible.
+    readonly property bool seconds: /[sz]/.test((Config.clockFormat + " " + Config.clockDateFormat).replace(/'[^']*'/g, ""))
     property bool active: false
     property real availableHeight: parent ? parent.height : Config.barHeight
     signal clicked()
@@ -18,12 +22,10 @@ Item {
         : Math.max(11, Math.floor(availableHeight * 0.56))
     readonly property int dateSize: Theme.aeroBar ? timeSize : Math.max(8, Math.floor(availableHeight * 0.22))
 
-    Timer {
-        interval: 1000
-        running: true
-        repeat: true
-        triggeredOnStart: true
-        onTriggered: root.now = new Date()
+    SystemClock {
+        id: sourceClock
+        enabled: root.visible
+        precision: root.seconds ? SystemClock.Seconds : SystemClock.Minutes
     }
 
     Rectangle {

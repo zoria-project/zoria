@@ -262,6 +262,12 @@ BarPopup {
             color: Theme.fgFaint
             font.pixelSize: Theme.fontSmall
         }
+        Btn {
+            visible: Agenda.feeds.length > 0
+            label: Agenda.syncing ? "SYNCING…" : Agenda.stale ? "OFFLINE COPY · RETRY" : "SYNC CALENDARS"
+            flat: true; fontSize: 10; enabled: !Agenda.syncing
+            onClicked: Agenda.syncNow()
+        }
         Btn {                                   // the day in STRATA: its whole checklist, a new task for it
             label: "OPEN IN STRATA"
             flat: true

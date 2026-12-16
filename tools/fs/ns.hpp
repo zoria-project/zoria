@@ -1,8 +1,8 @@
-// ns.hpp — Real Linux Namespaces (Plan 9 per-process /zaiac views) for zaiacfs.
+// ns.hpp — Real Linux Namespaces (per-process /zoria views) for zoriafs.
 //
 // Runs any command (including an interactive `fish` shell, a script, or a local agent) inside an unprivileged Linux
 // user + mount (and optionally network) namespace via bubblewrap (`bwrap`), exposing ONLY the chosen subtrees of
-// the live zaiacfs mount at `/zaiac` while masking the raw host mountpoint so the child genuinely cannot see
+// the live zoriafs mount at `/zoria` while masking the raw host mountpoint so the child genuinely cannot see
 // excluded desktop surfaces (e.g. hiding `locket/`, `clip/`, `ctl`, or `peers/` from untrusted tools or agents).
 #pragma once
 
@@ -18,13 +18,13 @@
 #include <string>
 #include <vector>
 
-namespace zaiac {
+namespace zoria {
 
 struct NsProfile {
     std::string name;
     std::string about;
-    std::vector<std::string> rw;  // entries under /zaiac bound read-write
-    std::vector<std::string> ro;  // entries under /zaiac bound read-only
+    std::vector<std::string> rw;  // entries under /zoria bound read-write
+    std::vector<std::string> ro;  // entries under /zoria bound read-only
     bool airgap = false;          // Linux --unshare-net
 };
 
@@ -32,7 +32,7 @@ inline std::vector<NsProfile> builtinNamespaces() {
     return {
         {
             "full",
-            "Complete /zaiac desktop filesystem (read-write, all subsystems)",
+            "Complete /zoria desktop filesystem (read-write, all subsystems)",
             {"README", "ctl", "desktop.md", "preset", "workspace", "plumb", "plumb.log", "plumb.rules",
              "win", "clip", "media", "alerts", "sonar", "peers", "nox", "locket", "strata", "ns"},
             {},
@@ -40,14 +40,14 @@ inline std::vector<NsProfile> builtinNamespaces() {
         },
         {
             "work",
-            "Project workspace namespace: full /zaiac except locket and raw ctl",
+            "Project workspace namespace: full /zoria except locket and raw ctl",
             {"plumb", "win", "clip", "media", "alerts", "sonar", "peers", "nox", "strata"},
             {"README", "desktop.md", "preset", "workspace", "plumb.log", "plumb.rules", "ns"},
             false,
         },
         {
             "nox",
-            "Agent-safe namespace: desktop state, windows, SONAR, STRATA and Plumber (no locket, no clip, no peers, no ctl)",
+            "Agent-safe namespace: desktop state, windows, SONAR, STRATA and STYX (no locket, no clip, no peers, no ctl)",
             {"plumb"},
             {"README", "desktop.md", "preset", "workspace", "win", "sonar", "strata", "plumb.log", "ns"},
             false,
@@ -61,7 +61,7 @@ inline std::vector<NsProfile> builtinNamespaces() {
         },
         {
             "airgap",
-            "Network-isolated Linux netns (--unshare-net) with read-only minimal /zaiac view",
+            "Network-isolated Linux netns (--unshare-net) with read-only minimal /zoria view",
             {},
             {"README", "desktop.md", "preset", "workspace", "ns"},
             true,
@@ -156,7 +156,7 @@ inline int runInNamespace(const std::string& mountDir, const std::vector<std::st
 
     const NsProfile* prof = findNamespace(profiles, profileName);
     if (!prof) {
-        fprintf(stderr, "zaiacfs ns: unknown profile '%s' (available: full, work, nox, minimal, airgap)\n", profileName.c_str());
+        fprintf(stderr, "zoriafs ns: unknown profile '%s' (available: full, work, nox, minimal, airgap)\n", profileName.c_str());
         return 2;
     }
 
@@ -168,7 +168,7 @@ inline int runInNamespace(const std::string& mountDir, const std::vector<std::st
 
     std::error_code ec;
     if (!dryRun && !std::filesystem::is_directory(mountDir, ec)) {
-        fprintf(stderr, "zaiacfs ns: mount directory '%s' is not mounted (start zaiacfs serve first)\n", mountDir.c_str());
+        fprintf(stderr, "zoriafs ns: mount directory '%s' is not mounted (start zoriafs serve first)\n", mountDir.c_str());
         return 1;
     }
 
@@ -182,7 +182,7 @@ inline int runInNamespace(const std::string& mountDir, const std::vector<std::st
     };
 
     // Build a clean tmpfs `/` (automatic in bwrap when `/` itself is not bound) by replicating top-level host entries.
-    // Because `/` is a user-owned tmpfs inside the mount namespace, unprivileged bwrap can create `/zaiac` and `/work`
+    // Because `/` is a user-owned tmpfs inside the mount namespace, unprivileged bwrap can create `/zoria` and `/work`
     // directly at `/` without root.
     if (dryRun) {
         argv.insert(argv.end(), {"--ro-bind", "/usr", "/usr", "--symlink", "usr/bin", "/bin",
@@ -191,7 +191,7 @@ inline int runInNamespace(const std::string& mountDir, const std::vector<std::st
     } else {
         for (const auto& entry : std::filesystem::directory_iterator("/", ec)) {
             std::string name = entry.path().filename().string();
-            if (name == "dev" || name == "proc" || name == "zaiac" || name == "work") continue;
+            if (name == "dev" || name == "proc" || name == "zoria" || name == "work") continue;
             std::string full = "/" + name;
             std::error_code lec;
             auto st = std::filesystem::symlink_status(entry.path(), lec);
@@ -215,18 +215,18 @@ inline int runInNamespace(const std::string& mountDir, const std::vector<std::st
 
     if (airgap) argv.push_back("--unshare-net");
 
-    // Mask the unfiltered host mountpoint first so the process cannot bypass /zaiac by reading XDG_RUNTIME_DIR/zaiac.
+    // Mask the unfiltered host mountpoint first so the process cannot bypass /zoria by reading XDG_RUNTIME_DIR/zoria.
     // Because bwrap evaluates mounts sequentially from the host filesystem (for source paths) into the new root
-    // (for destination paths), we mask mountDir AFTER binding allowed entries from host mountDir into /zaiac.
+    // (for destination paths), we mask mountDir AFTER binding allowed entries from host mountDir into /zoria.
     argv.push_back("--tmpfs");
-    argv.push_back("/zaiac");
+    argv.push_back("/zoria");
 
     for (const auto& entry : rw) {
         std::string src = mountDir + "/" + entry;
         if (dryRun || std::filesystem::exists(src, ec)) {
             argv.push_back("--bind");
             argv.push_back(src);
-            argv.push_back("/zaiac/" + entry);
+            argv.push_back("/zoria/" + entry);
         }
     }
     for (const auto& entry : ro) {
@@ -234,12 +234,12 @@ inline int runInNamespace(const std::string& mountDir, const std::vector<std::st
         if (dryRun || std::filesystem::exists(src, ec)) {
             argv.push_back("--ro-bind");
             argv.push_back(src);
-            argv.push_back("/zaiac/" + entry);
+            argv.push_back("/zoria/" + entry);
         }
     }
 
     // Hide the unfiltered host mountpoint inside the child's mount namespace.
-    if (mountDir != "/zaiac") {
+    if (mountDir != "/zoria") {
         argv.push_back("--tmpfs");
         argv.push_back(mountDir);
     }
@@ -268,8 +268,8 @@ inline int runInNamespace(const std::string& mountDir, const std::vector<std::st
         argv.push_back(d);
     }
 
-    argv.push_back("--setenv"); argv.push_back("ZAIAC_FS"); argv.push_back("/zaiac");
-    argv.push_back("--setenv"); argv.push_back("ZAIAC_NS"); argv.push_back(profileName);
+    argv.push_back("--setenv"); argv.push_back("ZORIA_FS"); argv.push_back("/zoria");
+    argv.push_back("--setenv"); argv.push_back("ZORIA_NS"); argv.push_back(profileName);
     argv.push_back("--");
     for (const auto& c : cmd) argv.push_back(c);
 
@@ -288,8 +288,8 @@ inline int runInNamespace(const std::string& mountDir, const std::vector<std::st
     cargv.push_back(nullptr);
 
     execvp("bwrap", cargv.data());
-    perror("zaiacfs ns: execvp(bwrap)");
+    perror("zoriafs ns: execvp(bwrap)");
     return 127;
 }
 
-}  // namespace zaiac
+}  // namespace zoria

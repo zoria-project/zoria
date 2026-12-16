@@ -9,7 +9,7 @@ import qs.config
 Singleton {
     id: root
 
-    property bool active: Panels.isOpen("net")
+    property bool active: Panels.isOpen("net") && !Panels.hosted("net")       // hosted: the application reads it itself
     property var ifaces: []           // [{ name, type, state, signal, rx, tx, rxRate, txRate, rxHist, txHist, peakRx, peakTx }]
     property var procs: []            // [{ name, conns }]
     property var addrs: ({})          // iface -> "addr addr"
@@ -100,7 +100,7 @@ Singleton {
     property int overCount: 0
     property real lastAlert: 0
     Connections {
-        target: SysMon
+        target: Panels.hostKey === "" ? SysMon : null          // the shell's alone: an application would warn a second time
         function onTxRateChanged() {
             if (!(Config.netAlertMbps > 0)) return
             const mbps = SysMon.txRate * 8 / 1e6
@@ -108,7 +108,7 @@ Singleton {
             // SysMon samples every 2 s: ~10 s above the limit, at most one alert per 5 minutes
             if (root.overCount >= 5 && Date.now() - root.lastAlert > 300000) {
                 root.lastAlert = Date.now()
-                Quickshell.execDetached(["notify-send", "-a", "ZAIAC", "-u", "critical", "-i", "network-transmit",
+                Quickshell.execDetached(["notify-send", "-a", "ZORIA", "-u", "critical", "-i", "network-transmit",
                     "UPLOAD // " + mbps.toFixed(1) + " Mb/s", "sustained upload above " + Config.netAlertMbps + " Mb/s — open NET MONITOR to see who"])
             }
         }

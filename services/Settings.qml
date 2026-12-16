@@ -12,22 +12,144 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import qs.config
+import "settingsFile.js" as SettingsFile
+import "PresetMemory.js" as PresetMemory
 
 Singleton {
     id: root
 
+    readonly property var gestureActions: ["off", "overview", "desktop", "grid", "launcher", "control", "tasklist", "clipboard", "media"]
+    property string settingsError: ""
     property var values: ({})          // "config.barHeight" -> value
     property var defaults: ({})        // captured before anything is applied
     property bool loaded: false
     property bool captured: false
-    property string requestedDomain: "PRESETS"
+    property string requestedDomain: Panels.hostKey === "cfg" && (Quickshell.env("REVISH_APP_ARG") || "") !== "" ? Quickshell.env("REVISH_APP_ARG") : "PRESETS"
     property string shownPage: ""          // the page the settings window shows (IPC: panel page; tests)
     signal domainRequested(string domain)
     function openDomain(domain) {
-        SystemSettings.refresh()
         requestedDomain = domain
+        if (Panels.hosted("cfg")) {        // the window is the Settings application: it opens on that page, or turns to it
+            Panels.setHostArg("cfg", domain)
+            Panels.setOpen("cfg", true)
+            Panels.hostCall("cfg", "page", domain)
+            return
+        }
+        SystemSettings.refresh()
         Panels.setOpen("cfg", true)
         domainRequested(domain)
+    }
+    // "Arrange on desktop": the window goes, the desktop's edit mode opens (modules/desktop/DesktopEditor.qml)
+    function arrangeDesktop() {
+        if (remote) { tellShell(["desk", "edit"]); Panels.setOpen("cfg", false); return }
+        Panels.setOpen("cfg", false)
+        DeskWidgets.enter("")
+    }
+    // the application tells the shell which page it shows (app.qml), for `panel page`
+    onShownPageChanged: if (Panels.hostKey === "cfg") tellShell(["panel", "shown", shownPage])
+
+    // ================================================================ Settings as an application (ROADMAP Open work 7.3)
+    // The settings window runs as a process of its own (app.qml, REVISH_APP=cfg). It holds the same Settings, but writes
+    // nothing: every change goes to the shell, which sets it, writes settings.json and does what a setting does beyond
+    // itself (helpers, a preset's reload) once. The window shows a change at once and follows settings.json, which both
+    // processes watch, so a change made anywhere else (the desktop's edit mode, the file by hand) shows in the other.
+    // every application of its own process (SCRIBE, RAVEN, SONAR, ...) sends its changes the same way: the shell is the one writer
+    readonly property bool remote: Panels.hostKey !== ""
+    readonly property string stateDir: Quickshell.env("REVISH_STATE") || ""
+    function statePathOf(name) { return stateDir !== "" ? stateDir + "/" + name : Quickshell.statePath(name) }
+    function tellShell(args) { Quickshell.execDetached(["qs", "-p", Quickshell.shellDir, "ipc", "call"].concat(args)) }
+    // a schema item travels as its id; `qs ipc` splits an argument at a comma, so the JSON goes URI-encoded
+    function pack(v) {
+        if (v === null || typeof v !== "object") return v
+        if (schema.indexOf(v) >= 0) return { "__item": id(v) }
+        if (Array.isArray(v)) return v.map(pack)
+        if (v.r !== undefined && v.g !== undefined && v.b !== undefined && v.a !== undefined) return String(v)
+        const o = {}
+        for (const k in v) if (typeof v[k] !== "function") o[k] = pack(v[k])
+        return o
+    }
+    function unpack(v) {
+        if (v === null || typeof v !== "object") return v
+        if (Array.isArray(v)) return v.map(unpack)
+        if (typeof v.__item === "string") return schema.find(i => id(i) === v.__item) || null
+        const o = {}
+        for (const k in v) o[k] = unpack(v[k])
+        return o
+    }
+    function encodeArg(v) { return encodeURIComponent(JSON.stringify(pack(v))) }
+    function decodeArg(s) { return unpack(JSON.parse(decodeURIComponent(s))) }
+    // changes made in a burst (a slider's drag) go as one message
+    property var outbox: ({})
+    function send(item, value) {
+        const o = Object.assign({}, outbox)
+        o[id(item)] = value === undefined ? { "__reset": true } : pack(value)
+        outbox = o
+        quietUntil = Date.now() + 600
+        outboxTimer.restart()
+    }
+    function flush() {
+        outboxTimer.stop()
+        if (!Object.keys(outbox).length) return
+        tellShell(["settings", "apply", encodeURIComponent(JSON.stringify(outbox))])
+        outbox = ({})
+    }
+    Timer { id: outboxTimer; interval: 80; onTriggered: root.flush() }
+    // one of the actions below, done by the shell; true when it went there
+    readonly property var remoteActions: ["applyPreset", "revertPreset", "saveCustomPreset", "deleteCustomPreset", "applySlot", "resetOverride",
+        "resetAllOverrides", "restoreGroup", "importChanges", "resetAll", "importPalette", "applyAppearance", "applyPresetValues"]
+    function forward(name, args) {
+        if (!remote) return false
+        flush()
+        tellShell(["settings", "call", name, encodeArg(Array.from(args))])
+        return true
+    }
+    // in the shell: what the application sends (shell.qml, IPC "settings")
+    function applyFromApp(text) {
+        const o = JSON.parse(decodeURIComponent(text))
+        bulk = Object.keys(o).length > 1
+        try {
+            for (const k in o) {
+                const item = schema.find(i => id(i) === k)
+                if (!item) continue
+                if (o[k] && typeof o[k] === "object" && o[k].__reset === true) reset(item)
+                else set(item, unpack(o[k]))
+            }
+        } finally { bulk = false }
+    }
+    function callFromApp(name, text) {
+        if (remoteActions.indexOf(name) < 0 || typeof root[name] !== "function") return false
+        root[name].apply(root, decodeArg(text))
+        return true
+    }
+    // settings.json changed outside this process: take what differs (the other process wrote it, or a hand did)
+    property var written: []               // what this process wrote last: its own writes coming back are not changes
+    property real quietUntil: 0            // the application: while its own changes are on their way, the file lags behind
+    Timer { id: lateMerge; interval: 700; onTriggered: file.reload() }
+    function merge(text) {
+        if (written.indexOf(text) >= 0) return
+        if (remote && Date.now() < quietUntil) { lateMerge.restart(); return }
+        const decoded = SettingsFile.decode(text)
+        if (decoded.error) return
+        const known = {}
+        for (const item of schema) known[id(item)] = item
+        const next = {}
+        for (const k in decoded.values) if (known[k]) next[k] = decoded.values[k]
+        const clean = withoutRetired(next)
+        const changedItems = []
+        for (const k in Object.assign({}, values, clean)) {
+            if (JSON.stringify(values[k]) === JSON.stringify(clean[k])) continue
+            const item = known[k]
+            if (!item) continue
+            changedItems.push(item)
+            if (item.target === "system" || item.target === "kde") continue
+            if (clean.hasOwnProperty(k)) object(item.target)[propName(item)] = runtimeValue(item, coerce(item, clean[k]))
+            else if (defaults.hasOwnProperty(k)) object(item.target)[propName(item)] = defaults[k]
+        }
+        if (!changedItems.length) return
+        values = clean
+        inferPreset()
+        refreshMonochrome()
+        for (const item of changedItems) updateAppPresets(item)
     }
 
     // every module the bar can show, in the order the bar draws them
@@ -124,6 +246,7 @@ Singleton {
         }
         return ""
     }
+    readonly property var appPresets: ["Follow desktop"].concat(builtinPresets.map(p => p.name))
     readonly property var baseSchema: [
         { group: "PLUGINS", target: "config", key: "enabledPlugins", type: "list", label: "enabled plugins", editorOnly: true },
         { group: "RAVEN", target: "config", key: "ravenOn", type: "bool", label: "listen on this network (off: no port is open and no one sees this computer)", noPreset: true },
@@ -172,14 +295,16 @@ Singleton {
         { group: "BAR", target: "config", key: "clockFormat", type: "string", label: "clock format (HH:mm)", choices: ["HH:mm", "HH:mm:ss", "h:mm AP"], example: "time" },
         { group: "BAR", target: "config", key: "clockDateFormat", type: "string", label: "date under the clock (ddd dd MMM)", choices: ["", "ddd dd MMM", "dddd d MMMM", "dd.MM.yyyy", "yyyy-MM-dd"], example: "time" },
         { group: "BAR", target: "config", key: "panelIconSize", type: "int", min: 18, max: 42, label: "integrated task icon size" },
-        { group: "BAR", target: "config", key: "panelTaskLabels", type: "bool", label: "integrated task labels" },
+        { group: "BAR", target: "config", key: "panelTaskLabels", type: "enum", options: ["icons", "icons + names", "names"], label: "task display" },
         { group: "BAR", target: "config", key: "barLabelStyle", type: "enum", label: "system module labels",
           options: ["text", "nerd", "icons"] },
         { group: "BAR", target: "config", key: "barIslands", type: "bool", label: "bar groups on rounded islands", introducedBy: "STANDARD" },
         { group: "BAR", target: "config", key: "barStyle", type: "enum", label: "bar construction",
-          options: ["hud", "taskbar", "plasma", "frontpanel", "deskpanel", "workbench"] },
+          options: ["hud", "taskbar", "plasma", "frontpanel", "deskpanel", "workbench", "attache"] },
         { group: "BAR", target: "config", key: "barAppName", type: "bool", label: "focused app name in the bar", introducedBy: "PORCELAIN" },
         { group: "BAR", target: "config", key: "barModules", type: "modules", label: "modules on the bar" },
+        { group: "BAR", target: "config", key: "barOrder", type: "list", label: "order of the bar's groups", editorOnly: true, noPreset: true },
+        { group: "BAR", target: "config", key: "userPanels", type: "list", label: "panels of your own", editorOnly: true, noPreset: true },
 
         // ------------------------------------------------------------------ dock & launcher
         { group: "DOCK", target: "config", key: "dockVisibility", type: "enum", label: "dock mode",
@@ -206,7 +331,7 @@ Singleton {
         { group: "DOCK", target: "config", key: "launcherWideHeight", type: "int", min: 300, max: 1200, step: 10, label: "palette height" },
         { group: "DOCK", target: "config", key: "launcherResults", type: "int", min: 10, max: 500, step: 10, label: "RUN results kept" },
         { group: "DOCK", target: "config", key: "launcherStyle", type: "enum", label: "launcher style",
-          options: ["palette", "menu", "grid", "two-pane", "columns", "cascade", "looking-glass", "deck"] },
+          options: ["palette", "menu", "grid", "two-pane", "columns", "cascade", "looking-glass", "deck", "attache"] },
         { group: "DOCK", target: "config", key: "launcherAnchored", type: "bool", label: "the palette at the panel's corner" },
         { group: "DOCK", target: "config", key: "launcherDeckTiles", type: "bool", label: "the deck's results as tiles" },
         { group: "DOCK", target: "config", key: "launcherAppsTab", type: "bool", label: "Apps tab in the palette launcher", introducedBy: "PORCELAIN" },
@@ -216,6 +341,8 @@ Singleton {
           options: ["left", "right", "center"] },
 
         // ------------------------------------------------------------------ themes
+        { group: "THEMES", target: "config", key: "qtPreset", type: "enum", options: root.appPresets, label: "Qt and KDE preset", noPreset: true, nativeOnly: true },
+        { group: "THEMES", target: "config", key: "gtkPreset", type: "enum", options: root.appPresets, label: "GTK 3 and 4 preset", noPreset: true, nativeOnly: true },
         { group: "THEMES", target: "config", key: "themeToKde", type: "bool", label: "also restyle KDE apps", kdeOnly: true },
         { group: "THEMES", target: "config", key: "terminalPalette", type: "enum", label: "Terminal palette", options: ["shell", "auto", "bsd", "rio", "midnight", "aurora", "neon", "polar", "terminal"] },
         { group: "THEMES", target: "config", key: "themeToTerminal", type: "bool", label: "also restyle alacritty" },
@@ -242,6 +369,7 @@ Singleton {
         { group: "WALLPAPER", target: "config", key: "wallpaperTheme", type: "bool", label: "new wallpaper → new palette" },
         { group: "WALLPAPER", target: "config", key: "wallpaperThemeOpposite", type: "bool", label: "colours from the wallpaper: the other side (light on a dark picture, dark on a light one)", noPreset: true },
         { group: "WALLPAPER", target: "config", key: "presetWallpaper", type: "string", label: "the preset's desktop picture (assets/wallpapers)", editorOnly: true },
+        { group: "BEHAVIOUR", target: "config", key: "calendarSync", type: "enum", options: ["manual", "15 min", "hourly", "6 hours"], label: "refresh subscriptions", noPreset: true },
         { group: "BEHAVIOUR", target: "config", key: "calendarSources", type: "string", label: "calendars: .ics files or folders", sources: true, noPreset: true },      // added by a dialog, shown as a list (ROADMAP 84)
         { group: "WALLPAPER", target: "config", key: "wallpaperFromPreset", type: "bool", label: "show the preset's picture (off: your own wallpaper)", noPreset: true },
 
@@ -254,16 +382,6 @@ Singleton {
         { group: "ALERTS", target: "config", key: "alertOom", type: "bool", label: "a program was stopped for lack of memory", noPreset: true },
         { group: "ALERTS", target: "config", key: "alertUnits", type: "bool", label: "a service failed", noPreset: true },
 
-        // ------------------------------------------------------------------ interface sounds (services/Sounds.qml)
-        { group: "UI SOUNDS", target: "config", key: "sounds", type: "bool", label: "interface sounds", noPreset: true },
-        { group: "UI SOUNDS", target: "config", key: "soundVolume", type: "real", min: 0, max: 1, step: 0.05, label: "volume", noPreset: true },
-        { group: "UI SOUNDS", target: "config", key: "soundTyping", type: "bool", label: "typing in the shell's fields", noPreset: true },
-        { group: "UI SOUNDS", target: "config", key: "soundPanels", type: "bool", label: "panels opening and closing", noPreset: true },
-        { group: "UI SOUNDS", target: "config", key: "soundToggles", type: "bool", label: "switches and quick toggles", noPreset: true },
-        { group: "UI SOUNDS", target: "config", key: "soundNotify", type: "bool", label: "notifications", noPreset: true },
-        { group: "UI SOUNDS", target: "config", key: "soundAlerts", type: "bool", label: "critical warnings", noPreset: true },
-        { group: "UI SOUNDS", target: "config", key: "soundWorkspaces", type: "bool", label: "another workspace", noPreset: true },
-        { group: "UI SOUNDS", target: "config", key: "soundShutter", type: "bool", label: "a screenshot taken", noPreset: true },
 
         // ------------------------------------------------------------------ NOX, the local agent (services/Nox.qml)
         { group: "NOX", target: "config", key: "noxServer", type: "string", label: "llama-server address", noPreset: true },
@@ -282,6 +400,7 @@ Singleton {
         { group: "NOX", target: "config", key: "noxInStrata", type: "bool", label: "in STRATA: a summary of the day", noPreset: true },
         { group: "NOX", target: "config", key: "noxInSonar", type: "bool", label: "in SONAR and the scanner: what a program is doing", noPreset: true },
         { group: "NOX", target: "config", key: "noxInSysadmin", type: "bool", label: "in SYSADMIN: ASK NOX about a view", noPreset: true },
+        { group: "NOX", target: "config", key: "noxInZoriafs", type: "bool", label: "in ZORIAFS: expose safe /zoria view and confirm controls", noPreset: true },
         { group: "NOX", target: "config", key: "noxModelFile", type: "string", label: "the model last started here", noPreset: true, editorOnly: true },
 
         // ------------------------------------------------------------------ STRATA, the day journal (services/Journal.qml)
@@ -346,9 +465,11 @@ Singleton {
         { group: "WORKSPACES", target: "config", key: "desktopIconsOn", type: "bool", label: "desktop icons (volumes, home, trash)", introducedBy: "desktop icons" },
         { group: "WORKSPACES", target: "config", key: "desktopIconSide", type: "enum", label: "desktop icon edge", introducedBy: "desktop icons", options: ["right", "left"] },
         { group: "WORKSPACES", target: "config", key: "desktopIconItems", type: "list", label: "desktop icon items (volumes, home, trash)", introducedBy: "desktop icons" },
+        { group: "WORKSPACES", target: "config", key: "desktopFiles", type: "list", label: "file shortcuts on the desktop", editorOnly: true, noPreset: true },
         { group: "WORKSPACES", target: "config", key: "desktopShortcuts", type: "list", label: "applications on the desktop (desktop ids)", editorOnly: true, noPreset: true },
         { group: "COLORS", target: "config", key: "ownPalettes", type: "map", label: "palettes of your own", editorOnly: true, noPreset: true },
         { group: "LOOK", target: "config", key: "iconOverrides", type: "map", label: "your own pictures for applications", editorOnly: true, noPreset: true },
+        { group: "WORKSPACES", target: "config", key: "desktopIconLabels", type: "bool", label: "desktop icon labels" },
         { group: "WORKSPACES", target: "config", key: "desktopIconSize", type: "int", min: 24, max: 96, step: 4, label: "desktop icon size", introducedBy: "desktop icons" },
         { group: "LOOK", target: "config", key: "liveGreen", type: "bool", label: "live state in green", introducedBy: "AURORA GLASS" },
         { group: "BAR", target: "config", key: "barCenterClock", type: "bool", label: "hour centred between two sunburst fans", introducedBy: "MIDNIGHT" },
@@ -381,10 +502,18 @@ Singleton {
         { group: "BEHAVIOUR", target: "config", key: "wfFollowFocus", type: "bool", label: "Wayfire: focus follows the pointer", only: "wayfire", noPreset: true },
         { group: "BEHAVIOUR", target: "config", key: "screensaverMinutes", type: "int", min: 0, max: 120, label: "screensaver after (minutes; 0 = never)", noPreset: true },
         { group: "BEHAVIOUR", target: "config", key: "screensaverStyle", type: "enum", label: "screensaver", options: ["clock", "starfield", "bounce", "blank"], noPreset: true },
-        { group: "BEHAVIOUR", target: "config", key: "screensaverText", type: "string", label: "the bouncing word (empty: ZAIAC)", noPreset: true },
+        { group: "BEHAVIOUR", target: "config", key: "screensaverText", type: "string", label: "the bouncing word (empty: ZORIA)", noPreset: true },
+        { group: "BEHAVIOUR", target: "config", key: "snowMode", type: "enum", options: ["off", "on", "winter"], label: "desktop snow", noPreset: true },
+        { group: "BEHAVIOUR", target: "config", key: "snowDensity", type: "int", min: 10, max: 100, label: "flakes per megapixel", noPreset: true, requires: ["unless:snowMode=off"] },
+        { group: "BEHAVIOUR", target: "config", key: "snowCat", type: "bool", label: "cat on a sled", noPreset: true, requires: ["unless:snowMode=off"] },
+        { group: "BEHAVIOUR", target: "config", key: "desktopHare", type: "bool", label: "desktop rabbit", noPreset: true },
+        { group: "BEHAVIOUR", target: "config", key: "hareSide", type: "enum", options: ["left", "right"], label: "rabbit corner", noPreset: true, requires: ["config:desktopHare"] },
+        { group: "BEHAVIOUR", target: "config", key: "hareSize", type: "int", min: 2, max: 6, label: "rabbit pixel size", noPreset: true, requires: ["config:desktopHare"] },
         { group: "BEHAVIOUR", target: "config", key: "desktopHints", type: "bool", label: "key hints on the empty desktop" },
-        { group: "BEHAVIOUR", target: "config", key: "rootMenu", type: "enum", label: "click on the empty desktop", introducedBy: "RIO",
-          options: ["none", "desktop", "workstation", "plan9"] },
+        { group: "BEHAVIOUR", target: "config", key: "desktopMenuItems", type: "list", label: "Desktop right-click menu", noPreset: true },
+        { group: "BEHAVIOUR", target: "config", key: "desktopMiddleWindows", type: "bool", label: "Middle-click the desktop for a window list", noPreset: true },
+        { group: "BEHAVIOUR", target: "config", key: "desktopLeftClick", type: "enum", label: "Left-click the desktop", options: ["edit", "none"], noPreset: true },
+        { group: "WORKSPACES", target: "config", key: "desktopWidgets", type: "list", label: "widgets on the desktop", editorOnly: true, noPreset: true },
         { group: "BEHAVIOUR", target: "config", key: "switcherStyle", type: "enum", label: "Wayfire: Alt+Tab (list: a classic vertical list)", options: ["list", "native"], only: "wayfire", noPreset: true },
         { group: "LOOK", target: "config", key: "frost", type: "real", min: 0, max: 1, step: 0.05, label: "frosted bar and floating panels", introducedBy: "POLAR LIGHT" },
         { group: "LOOK", target: "config", key: "cornerCut", type: "int", min: 0, max: 24, label: "cut corners on square panels (0 = none)", introducedBy: "GHOST" },
@@ -392,7 +521,7 @@ Singleton {
         { group: "BAR", target: "config", key: "barRule", type: "bool", label: "status line in the accent colour along the bar", introducedBy: "STANDARD" },
         { group: "BAR", target: "config", key: "launcherDot", type: "bool", label: "the launcher button as a red dot", introducedBy: "ATTACHE" },
         { group: "BAR", target: "config", key: "statusLeds", type: "bool", label: "hardware status LED strip on the bar", introducedBy: "ATTACHE" },
-        { group: "LOOK", target: "config", key: "checkerTrim", type: "bool", label: "warped chessboard trim and pocket-watch ornaments", introducedBy: "LOOKING GLASS" },
+        { group: "LOOK", target: "config", key: "checkerTrim", type: "bool", label: "warped chessboard trim and pocket-watch ornaments", introducedBy: "WONDERLAND" },
         { group: "LOOK", target: "config", key: "slabRule", type: "color", label: "the rule under a slab (transparent: the accent colour)", introducedBy: "ATTACHE" },
         { group: "BAR", target: "config", key: "ribs", type: "bool", label: "ribbed grille in the middle of the bar", introducedBy: "PORCELAIN" },
         { group: "AMBIENCE", target: "config", key: "glitch", type: "bool", label: "arrival glitch (a 120 ms chromatic offset on notices)", introducedBy: "NEON NOIR" },
@@ -404,14 +533,14 @@ Singleton {
         { group: "CONTROL", target: "config", key: "prefsPanes", type: "bool", label: "settings window: an icon row chooses the pane", introducedBy: "SLAB WORKSPACE" },
         { group: "BEHAVIOUR", target: "config", key: "reducedMotion", type: "bool", label: "reduced motion" },
         { group: "AMBIENCE", target: "config", key: "aeroGloss", type: "real", min: 0, max: 0.75, step: 0.01, label: "glass gloss" },
-        { group: "AMBIENCE", target: "config", key: "glassTint", type: "color", label: "glass tint (#RRGGBB)", introducedBy: "SKY GLASS" },
-        { group: "AMBIENCE", target: "config", key: "glassTintAlpha", type: "real", min: 0.3, max: 0.9, step: 0.01, label: "glass tint opacity", introducedBy: "SKY GLASS" },
-        { group: "AMBIENCE", target: "config", key: "glassHighlightBand", type: "bool", label: "glass diagonal highlight band", introducedBy: "SKY GLASS" },
-        { group: "AMBIENCE", target: "config", key: "frameVariant", type: "enum", label: "glass frame colour", introducedBy: "SKY GLASS",
+        { group: "AMBIENCE", target: "config", key: "glassTint", type: "color", label: "glass tint (#RRGGBB)", introducedBy: "CIRRUS" },
+        { group: "AMBIENCE", target: "config", key: "glassTintAlpha", type: "real", min: 0.3, max: 0.9, step: 0.01, label: "glass tint opacity", introducedBy: "CIRRUS" },
+        { group: "AMBIENCE", target: "config", key: "glassHighlightBand", type: "bool", label: "glass diagonal highlight band", introducedBy: "CIRRUS" },
+        { group: "AMBIENCE", target: "config", key: "frameVariant", type: "enum", label: "glass frame colour", introducedBy: "CIRRUS",
           options: ["Sky", "Twilight", "Sea", "Leaf", "Lime", "Pumpkin", "Blush", "Violet", "Slate", "Frost"] },
-        { group: "AMBIENCE", target: "config", key: "glowFromIcon", type: "bool", label: "taskbar glow follows the icon's colour", introducedBy: "SKY GLASS" },
-        { group: "AMBIENCE", target: "config", key: "jumpLists", type: "bool", label: "taskbar jump lists (right-click)", introducedBy: "SKY GLASS" },
-        { group: "AMBIENCE", target: "config", key: "blurFallback", type: "enum", label: "glass blur request", introducedBy: "SKY GLASS",
+        { group: "AMBIENCE", target: "config", key: "glowFromIcon", type: "bool", label: "taskbar glow follows the icon's colour", introducedBy: "CIRRUS" },
+        { group: "AMBIENCE", target: "config", key: "jumpLists", type: "bool", label: "taskbar jump lists (right-click)", introducedBy: "CIRRUS" },
+        { group: "AMBIENCE", target: "config", key: "blurFallback", type: "enum", label: "glass blur request", introducedBy: "CIRRUS",
           options: ["protocol", "none"] },
         { group: "AMBIENCE", target: "config", key: "aeroGlowTint", type: "color", label: "glow tint (#RRGGBB)" },
         { group: "AMBIENCE", target: "config", key: "aeroStartOrb", type: "bool", label: "start orb" },
@@ -442,6 +571,7 @@ Singleton {
 
         // ------------------------------------------------------------------ lock screen
         { group: "LOCK", target: "config", key: "lockScan", type: "bool", label: "identity scan: the shell locks the screen itself (GHOST)", nativeOnly: true },
+        { group: "BEHAVIOUR", target: "config", key: "wallpaperDetails", type: "bool", label: "animate pixel art wallpapers", nativeOnly: true, noPreset: true },
         { group: "LOCK", target: "config", key: "lockFollowTheme", type: "bool", label: "lock screen follows this theme", kdeOnly: true },
         { group: "LOCK", target: "config", key: "lockShowMedia", type: "bool", label: "show what is playing", kdeOnly: true },
         { group: "LOCK", target: "config", key: "lockShowBattery", type: "bool", label: "show the battery", kdeOnly: true },
@@ -461,7 +591,7 @@ Singleton {
         { group: "LOOK", target: "kde", key: "iconTheme", type: "icon", label: "Icon theme" },
         { group: "LOOK", target: "config", key: "avatar", type: "string", label: "your picture (a path; empty = ~/.face or the account's)", noPreset: true, editorOnly: true },      // chosen by a click on the picture, and framed there
         { group: "LOOK", target: "config", key: "shellIconTheme", type: "shellicon", label: "Shell icon theme (not KDE)", noPreset: true,
-          introducedBy: "SKY GLASS" },
+          introducedBy: "CIRRUS" },
         { group: "INPUT", target: "kde", key: "cursorSize", type: "enum", label: "cursor size", options: ["16", "24", "32", "48", "64"] },
         { group: "INPUT", target: "kde", key: "repeatDelay", type: "int", min: 150, max: 1200, step: 25, label: "key repeat delay (ms)" },
         { group: "INPUT", target: "kde", key: "repeatRate", type: "int", min: 5, max: 100, label: "key repeat rate (/s)" },
@@ -471,11 +601,15 @@ Singleton {
         { group: "INPUT", target: "kde", key: "mouseAccel", type: "enum", label: "pointer acceleration", options: ["flat", "adaptive"], nativeOnly: true },
         { group: "INPUT", target: "kde", key: "scrollSpeed", type: "int", min: 25, max: 400, step: 25, label: "scrolling speed (%)", nativeOnly: true },
         { group: "INPUT", target: "kde", key: "naturalScroll", type: "enum", label: "natural (inverted) scrolling", options: ["off", "on"], nativeOnly: true },
-        { group: "INPUT", target: "kde", key: "gestures", type: "enum", label: "touchpad gestures: sideways the desktops, up the overview, down the desktop, pinch the grid",
+        { group: "INPUT", target: "kde", key: "gestures", type: "enum", label: "touchpad gestures (swipe sideways to switch desktops)",
           options: ["on", "off"], nativeOnly: true, requires: [], unavailableOn: "labwc" },
         { group: "INPUT", target: "kde", key: "workspaceWrap", type: "enum", label: "workspaces wrap around: past the last one comes the first (Meta+Ctrl+Arrows)",
           options: ["on", "off"], nativeOnly: true },
         { group: "INPUT", target: "kde", key: "gestureFingers", type: "enum", label: "fingers for a gesture", options: ["3", "4"], nativeOnly: true, unavailableOn: "labwc" },
+        { group: "INPUT", target: "kde", key: "gestureUp", type: "enum", label: "swipe up", options: root.gestureActions, nativeOnly: true, unavailableOn: "labwc" },
+        { group: "INPUT", target: "kde", key: "gestureDown", type: "enum", label: "swipe down", options: root.gestureActions, nativeOnly: true, unavailableOn: "labwc" },
+        { group: "INPUT", target: "kde", key: "gesturePinchIn", type: "enum", label: "pinch in", options: root.gestureActions, nativeOnly: true, unavailableOn: "labwc" },
+        { group: "INPUT", target: "kde", key: "gesturePinchOut", type: "enum", label: "pinch out", options: root.gestureActions, nativeOnly: true, unavailableOn: "labwc" },
         { group: "INPUT", target: "kde", key: "layouts", type: "string", label: "keyboard layouts (pl,us)", editorOnly: true },      // picked by name (modules/settings/KeyboardLayouts.qml)
         { group: "INPUT", target: "kde", key: "variants", type: "string", label: "layout variants (,dvorak)", editorOnly: true },
         { group: "INPUT", target: "kde", key: "metaKey", type: "enum", label: "Meta alone opens",
@@ -524,6 +658,11 @@ Singleton {
 
     property var customPresets: []
     property var presetHistory: []
+    property var presetMemory: ({})
+    function rememberCurrentPreset() {
+        if (!captured || !presetByName(Config.presetName)) return
+        presetMemory = PresetMemory.remember(presetMemory, Config.presetName, overrides())
+    }
     // A preset stays until REVERT is pressed (the C11 countdown is gone, tests/safeapply.py); the undo history lives in
     // presets.json because applying reloads the shell.
     property string presetStatus: ""
@@ -557,8 +696,11 @@ Singleton {
     property bool bulk: false
     // A knob that only does something in a KDE session (it feeds Plasma's locker, KDE's colour scheme, ...) is left out
     // of the settings pages on Hyprland, Wayfire and labwc instead of being shown as a switch that does nothing.
-    function shown(item) { return !(item.kdeOnly && Compositor.nativeSession) && !(item.nativeOnly && !Compositor.nativeSession) && (!item.only || item.only === Compositor.backend) }
+    function shown(item) {
+        if (item.key === "qtPreset" || item.key === "gtkPreset") return Compositor.hyprland || Compositor.wayfire
+        return !(item.kdeOnly && Compositor.nativeSession) && !(item.nativeOnly && !Compositor.nativeSession) && (!item.only || item.only === Compositor.backend) }
     function applyPresetValues(values) {
+        if (forward("applyPresetValues", arguments)) return true
         const plugins = Config.enabledPlugins.slice()
         resetAll()
         set(schema.find(i => i.key === "enabledPlugins"), plugins)
@@ -575,15 +717,18 @@ Singleton {
         }
     }
     function applyPreset(preset) {
-        if (!preset || !preset.values) return
+        if (forward("applyPreset", arguments)) return true
+        if (settingsError || !preset || !preset.values) return
         presetHistory = [Object.assign(fullState(), { "config.presetName": Config.presetName })].concat(presetHistory).slice(0, 10)       // REVERT goes back to this
-        switchTo(Object.assign({}, preset.values, { "config.presetName": preset.name }), "applied " + preset.name + " · previous state available")
+        rememberCurrentPreset()
+        switchTo(PresetMemory.resolve(presetMemory, preset), "applied " + preset.name + " · previous state available")
     }
     // A switch writes the settings the next shell starts from and reloads at once. Nothing is restyled live first: that
     // took 60-740 ms of morphing through half-old, half-new states, then a fixed 1.2 s wait, all thrown away by the
     // reload (2.0-2.6 s in all; now the reload alone). What a preset does not own (noPreset) is carried over; the new
     // shell pushes the look out to GTK, Qt, the compositor and the terminal once it is up (pushAfterReload).
     function switchTo(presetValues, status) {
+        if (settingsError) { presetStatus = settingsError; return }
         const byId = {}
         for (const item of schema) byId[id(item)] = item
         const next = {}
@@ -597,7 +742,7 @@ Singleton {
             next[key] = item.type === "color" ? String(v) : Array.isArray(v) ? v.slice() : v
         }
         values = next
-        file.setText(JSON.stringify(next, null, 2) + "\n")
+        file.setText(SettingsFile.encode(next))
         pushAfterReload = true
         savePresetData()
         presetStatus = status
@@ -608,13 +753,16 @@ Singleton {
     property bool pushAfterReload: false
     Timer { id: presetReload; interval: 30; onTriggered: { file.waitForJob(); presetFile.waitForJob(); Themes.waitForSave(); ShellLock.reload(true) } }
     function revertPreset() {
-        if (presetHistory.length === 0) return false
+        if (forward("revertPreset", arguments)) return true
+        if (settingsError || presetHistory.length === 0) return false
+        rememberCurrentPreset()
         const state = presetHistory[0]
         presetHistory = presetHistory.slice(1)
         switchTo(state, "restored the previous state")
         return true
     }
     function saveCustomPreset(name) {
+        if (forward("saveCustomPreset", arguments)) return true
         const n = String(name || "").trim()
         if (n === "") { presetStatus = "give the preset a name"; return false }
         const upper = n.toUpperCase()
@@ -623,23 +771,28 @@ Singleton {
             return false
         }
         const item = { name: n, about: "user preset · complete saved state", values: fullState(), custom: true }
+        for (const old of customPresets) if (old.name.toUpperCase() === upper)
+            presetMemory = PresetMemory.remember(presetMemory, old.name, [])
         customPresets = customPresets.filter(p => p.name.toUpperCase() !== upper).concat([item])
         savePresetData()
         presetStatus = "saved custom preset " + n
         return true
     }
     function deleteCustomPreset(name) {
+        if (forward("deleteCustomPreset", arguments)) return true
         const n = String(name || "").toUpperCase()
         const next = customPresets.filter(p => p.name.toUpperCase() !== n)
         if (next.length === customPresets.length) return false
+        for (const old of customPresets) if (old.name.toUpperCase() === n)
+            presetMemory = PresetMemory.remember(presetMemory, old.name, [])
         customPresets = next
         savePresetData()
         presetStatus = "deleted custom preset " + name
         return true
     }
     function savePresetData() {
-        if (presetFile.loadedOnce)
-            presetFile.setText(JSON.stringify({ custom: customPresets, history: presetHistory, pushAfterReload: pushAfterReload }, null, 2) + "\n")
+        if (presetFile.loadedOnce && !remote)
+            presetFile.setText(JSON.stringify({ custom: customPresets, history: presetHistory, memory: presetMemory, pushAfterReload: pushAfterReload }, null, 2) + "\n")
     }
 
     readonly property var groups: {
@@ -663,7 +816,7 @@ Singleton {
     property var kde: ({})           // KDE's own input settings (read through the script)
     property var cursorThemes: ["breeze_cursors"]
     property var iconThemes: [{ value: "breeze", label: "Breeze" }]
-    readonly property var iconChoices: [{value: "@mono", label: "Mono — recolour selected set"}, {value: "@native", label: "Native — ZAIAC tiles"}].concat(iconThemes)
+    readonly property var iconChoices: [{value: "@mono", label: "Mono — recolour selected set"}, {value: "@native", label: "Native — ZORIA tiles"}].concat(iconThemes)
     function chooseIcons(value) {
         const mode = schema.find(i => i.target === "config" && i.key === "iconStyle")
         set(mode, value === "@mono" ? "mono" : value === "@native" ? "native" : "theme")
@@ -683,11 +836,22 @@ Singleton {
             if (code !== 0) { root.iconStatus = "that icon theme is not installed"; return }
             Config.iconRevision++
             root.refreshMonochrome()
-            if (Quickshell.env("REVISH_SUPERVISED") === "1") { root.iconStatus = "restarting the shell"; shellRestart.restart() }
+            if (Quickshell.env("REVISH_SUPERVISED") === "1") { root.iconStatus = "restarting the shell"; shellRestart.pending = true }
             else root.iconStatus = "restart the shell to apply " + (wanted === "" ? "the desktop theme" : wanted)
         }
     }
-    Timer { id: shellRestart; interval: 400; onTriggered: { file.waitForJob(); Qt.quit() } }
+    // A theme change must not take down the window holding the session lock.
+    Timer {
+        id: shellRestart
+        property bool pending: false
+        interval: 400
+        running: pending && !ShellLock.locked
+        onTriggered: {
+            pending = false
+            file.waitForJob()
+            Qt.quit()
+        }
+    }
     Process {
         id: shellMono
         stdout: StdioCollector { onStreamFinished: Config.iconThemeMonochrome = text.trim() === "true" }
@@ -705,9 +869,14 @@ Singleton {
             shellMono.running = true
         }
     }
+    function refreshFonts() { if (!fonts.running) fonts.running = true }
     property var fontFamilies: ["Iosevka Nerd Font", "monospace"]
     function id(item) { return item.target + "." + item.key }
+    function runtimeValue(item, v) {
+        return item.type === "font" ? SettingsFile.face(v, Qt.fontFamilies()) : v
+    }
     function get(item) {
+        if (item.type === "font" && values[id(item)] !== undefined) return values[id(item)]
         if (item.target === "system") return SystemSettings.values[item.key]
         if (item.target === "kde") return kde[item.key] !== undefined ? kde[item.key] : ""
         return object(item.target)[propName(item)]
@@ -716,6 +885,8 @@ Singleton {
     readonly property int changedCount: Object.keys(values).length
 
     function coerce(item, v) {
+        // Old settings and shipped presets use a boolean.
+        if (item.key === "panelTaskLabels") return v === true ? "icons + names" : item.options.includes(v) ? v : "icons"
         if (item.type === "list" || item.type === "modules") {
             if (Array.isArray(v)) return v.slice()
             return String(v).split(",").map(x => x.trim()).filter(x => x !== "")
@@ -735,8 +906,41 @@ Singleton {
         const item = schema.find(i => i.target === "config" && i.key === key)
         if (item) set(item, v)
     }
+    // Also cover changes from the type slot, scale slider and settings reload.
+    readonly property string applicationFonts: JSON.stringify({
+        "theme.font": Theme.font, "theme.terminalFont": Theme.terminalFont,
+        "theme.fontNormal": Theme.baseFontNormal, "theme.fontSmall": Theme.baseFontSmall,
+        scale: Theme.uiScale
+    })
+    function syncApplicationFonts() {
+        if (loaded && !safe && !settingsError && (Compositor.hyprland || Compositor.wayfire) && Panels.hostKey === "")
+            appPresetTimer.restart()
+    }
+    onApplicationFontsChanged: syncApplicationFonts()
+    onLoadedChanged: syncApplicationFonts()
+    function updateAppPresets(item) {
+        if (loaded && !remote && (Compositor.hyprland || Compositor.wayfire) && (item.key === "qtPreset" || item.key === "gtkPreset"))
+            appPresetTimer.restart()
+    }
+    Timer {
+        id: appPresetTimer
+        interval: 100
+        onTriggered: Quickshell.execDetached([Quickshell.shellPath("bin/revish-helper"), "apply", "app-presets",
+            Config.qtPreset === "Follow desktop" ? "" : Config.qtPreset,
+            Config.gtkPreset === "Follow desktop" ? "" : Config.gtkPreset, root.applicationFonts])
+    }
     function set(item, v) {
         v = coerce(item, v)
+        if (remote) {
+            // shown here at once; set, written and acted on by the shell
+            send(item, v)
+            if (item.target === "system" || item.target === "kde") return
+            object(item.target)[propName(item)] = runtimeValue(item, v)
+            const o = Object.assign({}, values)
+            o[id(item)] = item.type === "color" ? String(v) : v
+            values = o
+            return
+        }
         if (item.target === "system") { SystemSettings.set(item.key, v); return }
         if (item.target === "kde") {
             const k = Object.assign({}, kde)
@@ -746,11 +950,23 @@ Singleton {
             kdeNext()
             return
         }
-        object(item.target)[propName(item)] = v
+        // Apply the layout once on explicit selection. Subsequent edits and
+        // preset restores must keep the user's module list and edge choices.
+        if (!bulk && item.target === "config" && item.key === "barStyle" && v === "attache") {
+            setConfig("desktopLayout", "panel")
+            setConfig("barPosition", "bottom")
+            setConfig("barHeight", 38)
+            setConfig("barMargin", 0)
+            setConfig("barIslands", false)
+            setConfig("launcherDot", true)
+            setConfig("statusLeds", true)
+        }
+        object(item.target)[propName(item)] = runtimeValue(item, v)
         const o = Object.assign({}, values)
         o[id(item)] = item.type === "color" ? String(v) : v
         values = o
         save()
+        updateAppPresets(item)
         if (item.target === "config" && item.key === "frameVariant" && !bulk) applyFrameVariant(v)
         if (item.target === "config" && item.key === "shellIconTheme" && loaded) {
             shellIconSet.wanted = v
@@ -817,7 +1033,7 @@ Singleton {
             && slotOf(i) === slot && (presetKeys[id(i)] === true || slotKeys[slot] && slotKeys[slot].indexOf(id(i)) >= 0))
     }
     // Public names that changed (third-party marks out, PRESETS D17b); a saved name still finds its preset.
-    readonly property var formerPresetNames: ({ "FRUTIGER": "SKY GLASS", "AERO": "SKY GLASS", "NEXTSTEP": "SLAB WORKSPACE", "BLACK/RED BSD": "BLACK/RED",
+    readonly property var formerPresetNames: ({ "SKY GLASS": "CIRRUS", "LOOKING GLASS": "WONDERLAND", "FRUTIGER": "CIRRUS", "AERO": "CIRRUS", "NEXTSTEP": "SLAB WORKSPACE", "BLACK/RED BSD": "BLACK/RED",
         "MAXIMALIST": "GHOST" })
     function presetByName(name) {
         const now = formerPresetNames[name] || name
@@ -826,7 +1042,8 @@ Singleton {
     // what a preset says for one knob: its own value, else the shipped default
     function valueFor(preset, item) {
         const key = id(item)
-        return preset && preset.values && preset.values.hasOwnProperty(key) ? preset.values[key] : defaults[key]
+        const value = preset && preset.values && preset.values.hasOwnProperty(key) ? preset.values[key] : defaults[key]
+        return item.key === "panelTaskLabels" ? coerce(item, value) : value
     }
     function same(a, b) {
         if (Array.isArray(a) || Array.isArray(b)) return JSON.stringify(a) === JSON.stringify(b)
@@ -855,6 +1072,7 @@ Singleton {
         return "custom"
     }
     function applySlot(slot, presetName) {
+        if (forward("applySlot", arguments)) return true
         const preset = presetByName(presetName)
         if (!preset) return
         presetHistory = [fullState()].concat(presetHistory).slice(0, 10)
@@ -892,13 +1110,16 @@ Singleton {
         return out
     }
     function resetOverride(entry) {
+        if (forward("resetOverride", arguments)) return true
         const preset = presetByName(Config.presetName)
         if (preset) set(entry.item, valueFor(preset, entry.item))
     }
     function resetAllOverrides() {
+        if (forward("resetAllOverrides", arguments)) return true
         const preset = presetByName(Config.presetName)
         if (!preset) return
-        presetHistory = [fullState()].concat(presetHistory).slice(0, 10)
+        presetMemory = PresetMemory.remember(presetMemory, preset.name, [])
+        presetHistory = [Object.assign(fullState(), { "config.presetName": preset.name })].concat(presetHistory).slice(0, 10)
         const list = overrides()
         bulk = true
         try { for (const e of list) set(e.item, valueFor(preset, e.item)) } finally { bulk = false }
@@ -927,7 +1148,7 @@ Singleton {
     // The former sub-presets (PRESETS D33): no longer offered (their values are kept in presets/variants). A session on
     // one keeps every setting it has; only the name it shows becomes its family's.
     readonly property var foldedPresets: ({ "GRAPHITE FLOW": "STANDARD", "MIDNIGHT": "STANDARD", "POLAR LIGHT": "PORCELAIN",
-        "AURORA GLASS": "SKY GLASS",
+        "AURORA GLASS": "CIRRUS",
         "NET DIVE": "GHOST", "CHROME CITY": "GHOST", "NEON NOIR": "GHOST", "BLACKOUT": "GHOST",
         "TERMINAL": "GHOST", "BLACK/RED": "SLAB WORKSPACE", "RIO": "SLAB WORKSPACE" })
     function inferPreset() {
@@ -968,6 +1189,7 @@ Singleton {
     }
     // every differing knob of one settings page at once; "revert" undoes it like a preset
     function restoreGroup(group) {
+        if (forward("restoreGroup", arguments)) return true
         const list = schema.filter(i => i.group === group && !i.editorOnly && shown(i) && differs(i))
         if (!list.length) return
         presetHistory = [fullState()].concat(presetHistory).slice(0, 10)
@@ -987,6 +1209,7 @@ Singleton {
         changesStatus = "wrote " + Object.keys(o).length + " changes to " + exportPath
     }
     function importChanges() {
+        if (forward("importChanges", arguments)) return true
         let doc = null
         try { doc = JSON.parse(exportFile.text()) } catch (e) {}
         if (!doc || doc.format !== "revish-changes" || !doc.changes) { changesStatus = "no valid file at " + exportPath; return }
@@ -1012,6 +1235,7 @@ Singleton {
     })
     readonly property bool platformDark: Qt.styleHints.colorScheme === Qt.Dark
     function applyAppearance(name) {
+        if (forward("applyAppearance", arguments)) return true
         const resolved = name === "auto" ? (platformDark ? "dark" : "light") : name
         const p = appearances[resolved]
         if (!p) return
@@ -1083,14 +1307,17 @@ Singleton {
 
     function reset(item) {
         if (item.target === "system" || item.target === "kde") return   // not ours to reset
+        if (remote) send(item, undefined)
         const key = id(item)
         if (defaults.hasOwnProperty(key)) object(item.target)[propName(item)] = defaults[key]
         const o = Object.assign({}, values)
         delete o[key]
         values = o
         save()
+        updateAppPresets(item)
     }
     function resetAll() {
+        if (forward("resetAll", arguments)) return true
         if (!captured) captureDefaults()
         for (const item of schema) {
             if (item.target === "system" || item.target === "kde" || item.key === "enabledPlugins" || item.noPreset) continue
@@ -1151,11 +1378,16 @@ Singleton {
         for (const item of schema) {
             if (item.target === "system" || item.target === "kde") continue
             const key = id(item)
-            if (values.hasOwnProperty(key)) object(item.target)[propName(item)] = coerce(item, values[key])
+            if (values.hasOwnProperty(key)) object(item.target)[propName(item)] = runtimeValue(item, coerce(item, values[key]))
         }
     }
     function save() {
-        if (loaded) file.setText(JSON.stringify(values, null, 2) + "\n")
+        if (remote) return
+        if (loaded && !settingsError) {
+            const text = SettingsFile.encode(values)
+            written = written.concat([text]).slice(-8)
+            file.setText(text)
+        }
     }
 
     // defaults must be read before anything is applied on top of them — if the settings file
@@ -1169,6 +1401,7 @@ Singleton {
     // path: only for "wallpaper", when the caller knows which picture it means — Plasma
     // writes its own config lazily, so asking it right after a change returns the old one
     function importPalette(kind, path) {
+        if (forward("importPalette", arguments)) return true
         paletteStatus = "reading…"
         const cmd = (kind === "wallpaper" && Config.wallpaperThemeOpposite ? ["env", "REVISH_PALETTE_SIDE=opposite"] : []).concat([Quickshell.shellPath("bin/revish-helper"), "palette",
                      kind === "wallpaper" ? "--wallpaper" : kind === "scheme" ? "--scheme" : "--kde"])
@@ -1285,6 +1518,9 @@ Singleton {
             onStreamFinished: {
                 const list = text.split("\n").map(x => x.trim()).filter(x => x !== "")
                 if (list.length > 0) root.fontFamilies = list
+                if (root.loaded) for (const item of root.schema)
+                    if (item.type === "font" && root.changed(item))
+                        root.object(item.target)[root.propName(item)] = root.runtimeValue(item, root.get(item))
             }
         }
     }
@@ -1334,25 +1570,36 @@ Singleton {
 
     FileView {
         id: file
-        path: Quickshell.statePath("settings.json")
+        path: root.statePathOf("settings.json")
         printErrors: false
+        watchChanges: true
+        onFileChanged: reload()
         onLoaded: {
+            if (root.loaded) { root.merge(file.text()); return }       // a change from outside, after the start
             if (root.safe && !root.safeHandled) { root.safeStart(); return }
             if (!root.captured) root.captureDefaults()
-            let v = ({})
-            try {
-                v = JSON.parse(file.text()) || ({})
-            } catch (e) {
-                v = ({})
+            const decoded = SettingsFile.decode(file.text())
+            const v = decoded.values
+            // Import the previous click behaviour once. Later preset changes never own these lists.
+            if (v["config.desktopMenuItems"] === undefined) {
+                const legacy = v["config.rootMenu"]
+                if (legacy === "plan9") v["config.desktopMenuItems"] = ["terminal", "hide", "close", "workspaceTerminal", "separator", "windows"]
+                if (legacy === "none") v["config.desktopMenuItems"] = ["workspaceTerminal"]
+                if (legacy === "workstation") {
+                    v["config.desktopMenuItems"] = ["terminal", "workspaceTerminal", "launcher", "separator", "settings", "admin", "panel:windows"]
+                    if (v["config.desktopMiddleWindows"] === undefined) v["config.desktopMiddleWindows"] = true
+                }
+            }
+            root.settingsError = decoded.error
+            if (decoded.error) {
+                root.presetStatus = decoded.error + ". Settings are read-only."
+                console.warn(root.presetStatus)
             }
             // drop keys that no longer exist in the schema, so an old file cannot haunt RESET
             const known = {}
             for (const item of root.schema) known[root.id(item)] = true
             const clean = {}
             for (const k in v) if (known[k]) clean[k] = v[k]
-            // Retired CDE selections fall back to the supported default family.
-            if (clean["config.iconStyle"] === "cde") clean["config.iconStyle"] = "theme"
-            if (clean["config.fastfetchProfile"] === "cde") clean["config.fastfetchProfile"] = "maximalist"
             root.values = root.withoutRetired(clean)
             root.apply()
             root.inferPreset()
@@ -1368,13 +1615,16 @@ Singleton {
     FileView {
         id: presetFile
         property bool loadedOnce: false
-        path: Quickshell.statePath("presets.json")
+        path: root.statePathOf("presets.json")
         printErrors: false
+        watchChanges: root.remote                      // the application follows the presets the shell keeps
+        onFileChanged: reload()
         onLoaded: {
             try {
                 const o = JSON.parse(presetFile.text()) || ({})
                 root.customPresets = Array.isArray(o.custom)
                     ? o.custom.filter(p => p && p.name && p.values).map(p => Object.assign({}, p, { values: root.withoutRetired(p.values) })) : []
+                root.presetMemory = o.memory && typeof o.memory === "object" && !Array.isArray(o.memory) ? o.memory : ({})
                 root.presetHistory = Array.isArray(o.history) ? o.history.slice(0, 10).map(root.withoutRetired) : []
                 if (o.pushAfterReload === true) {                 // a preset switch reloaded us: send the new look out now
                     loadedOnce = true

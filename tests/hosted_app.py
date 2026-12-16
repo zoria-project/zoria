@@ -99,7 +99,11 @@ def main():
             ipc("panel", "open", name)
             up = wait(lambda: len(apps()) == 1)
             pid = apps()[0] if apps() else 0
-            key = subprocess.run(["qs", "ipc", "--pid", str(pid), "call", "app", "key"], env=env, capture_output=True, text=True, timeout=20).stdout.strip()
+
+            def app_key():          # the process is there before its IPC is: under load that takes a moment
+                return subprocess.run(["qs", "ipc", "--pid", str(pid), "call", "app", "key"], env=env, capture_output=True, text=True, timeout=20).stdout.strip()
+            wait(lambda: app_key() == name)
+            key = app_key()
             time.sleep(3)
             subprocess.run(["grim", str(SHOTS / f"hosted-{name}.png")], env=env, check=True)
             size = pss(pid)

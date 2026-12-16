@@ -165,7 +165,7 @@ def sweep(work):
                 os.kill(int(proc.name), signal.SIGKILL)
         except OSError:
             pass
-    # and what it mounted: the shell's desktop file system (zaiacfs, FUSE) under the session's runtime folder. Its
+    # and what it mounted: the shell's desktop file system (zoriafs, FUSE) under the session's runtime folder. Its
     # process is gone by now, but the mount point stays in the kernel's table, dead, until it is taken out: fifteen of
     # them were found on 2026-12-10, one a session.
     import shutil

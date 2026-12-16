@@ -3,7 +3,7 @@
 // Laid out like KDE's and COSMIC's settings: a searchable sidebar of pages under category headings, and on each page
 // its settings in sections, each a row with what it is on the left and its control on the right. A setting that
 // differs from the applied preset is marked and can be put back one by one or a page at a time.
-// The SKY GLASS Control Panel (aero) keeps its own layout: AeroControlPanel, AeroSettingRow, aeroPages.js.
+// The CIRRUS Control Panel (aero) keeps its own layout: AeroControlPanel, AeroSettingRow, aeroPages.js.
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
@@ -503,6 +503,12 @@ FloatingPanel {
                             wrapMode: Text.Wrap
                         }
                     }
+                    // the bar, the dock and panels of your own are easier placed on the desktop itself (ROADMAP 7.1, 7.2)
+                    Btn {
+                        visible: !root.searching && ["BAR", "DOCK", "WORKSPACES", "PANELS"].indexOf(root.group) >= 0
+                        label: "Arrange on desktop"
+                        onClicked: Settings.arrangeDesktop()
+                    }
                     Btn {
                         visible: !root.searching && root.pageChanges > 0
                         label: "Reset page"
@@ -791,6 +797,12 @@ FloatingPanel {
                         + "whatever was set before. RESET ALL goes back to config/Config.qml + config/Theme.qml."
                 }
 
+                Loader {
+                    width: rows.width
+                    active: !root.searching && root.group === "LOCK"
+                    visible: active
+                    sourceComponent: Component { LoginTheme {} }
+                }
                 PresetGallery { width: rows.width; visible: !root.aero && !root.searching && root.group === "PRESETS" }
 
                 // ----------------------------------------------------------- parts and my changes
@@ -1169,15 +1181,21 @@ FloatingPanel {
                         readonly property var pickerValues: item.type === "icon" ? Settings.iconChoices : item.type === "shellicon" ? Settings.shellIconChoices : Settings.fontFamilies
 
                         width: rows.width
-                        implicitHeight: modules ? modGrid.implicitHeight + 26 : aeroEditor.implicitHeight
+                        implicitHeight: modules ? modGrid.implicitHeight + 26 : aeroMenu.active ? aeroMenu.implicitHeight : aeroEditor.implicitHeight
                         color: modules ? Theme.bgAlt : "transparent"
                         radius: 8
                         border.width: 0
 
                         Loader {
+                            id: aeroMenu
+                            width: parent.width
+                            active: row.item.key === "desktopMenuItems"
+                            sourceComponent: DesktopMenuEditor {}
+                        }
+                        Loader {
                             id: aeroEditor
                             width: parent.width
-                            active: !row.modules
+                            active: !row.modules && !aeroMenu.active
                             sourceComponent: Component {
                                 AeroSettingRow {
                                     setting: row.item
@@ -1300,10 +1318,18 @@ FloatingPanel {
                                         required property int index
                                         width: cardRows.width
                                         Rectangle { visible: index > 0; x: 14; width: parent.width - 28; height: 1; color: Theme.lineDim }
-                                        SettingRow {
+                                        Loader {
                                             width: parent.width
-                                            item: modelData
-                                            showPreset: section.modelData.extra || root.searching
+                                            property var setting: modelData
+                                            sourceComponent: setting.key === "desktopMenuItems" ? menuEditor : regularEditor
+                                            Component { id: menuEditor; DesktopMenuEditor {} }
+                                            Component {
+                                                id: regularEditor
+                                                SettingRow {
+                                                    item: parent.setting
+                                                    showPreset: section.modelData.extra || root.searching
+                                                }
+                                            }
                                         }
                                     }
                                 }

@@ -412,6 +412,115 @@ class Engine(unittest.TestCase):
         self.assertNotIn(".config", home_listing)                                   # the real home is not visible
         nox.close()
 
+    def _make_fake_zoriafs(self):
+        mnt = Path(self.tmp.name) / "zoria_mnt"
+        for sub in ("win/2", "tasks", "pins", "panels/net", "clip", "locket", "nox"):
+            (mnt / sub).mkdir(parents=True)
+        (mnt / "README").write_text("ZORIAFS\n")
+        (mnt / "workspace").write_text("2\n")
+        (mnt / "preset").write_text("STANDARD\n")
+        (mnt / "win/index").write_text("2\tweles\t2\tfocused\t123\t0.1\tWeles\n")
+        (mnt / "win/2/app").write_text("weles\n")
+        os.symlink("2", mnt / "win/current")
+        (mnt / "panels/net/ctl").write_text("")
+        (mnt / "tasks/index").write_text("buy-milk.m1\ttask\t-\t-\tBuy milk\n")
+        (mnt / "tasks/buy-milk.m1").write_text("Buy milk\n")
+        (mnt / "tasks/new").write_text("")
+        (mnt / "pins/firefox").write_text("Firefox\n")
+        (mnt / "clip/now").write_text("secret-clipboard-token\n")
+        (mnt / "locket/keys").write_text("secret-gpg-fingerprint\n")
+        (mnt / "ctl").write_text("")
+        return mnt
+
+    def test_zoriafs_safe_read_tree_and_private_exclusion(self):
+        mnt = self._make_fake_zoriafs()
+        server, nox, hello = self.start([
+            {"tool": "ls", "args": {"path": "/zoria"}},
+            {"tool": "ls", "args": {"path": "/zoria/win"}},
+            {"tool": "read", "args": {"path": "/zoria/win/current/app"}},
+            {"tool": "grep", "args": {"pattern": "secret", "path": "/zoria"}},
+            {"tool": "read", "args": {"path": "/zoria/clip/now"}},
+            {"tool": "read", "args": {"path": "/zoria/locket/keys"}},
+            {"tool": "read", "args": {"path": str(mnt / "clip/now")}},
+            {"tool": "write", "args": {"path": "/zoria/workspace", "content": "4"}},
+            {"content": "checked zoriafs"},
+        ], "--zoriafs", str(mnt), "--outside", "allow")
+        self.assertTrue(hello["zoriafs"])
+        evs = self.turn(nox, "inspect zoriafs", lambda ev: self.fail("reads and private blocks must not ask: " + str(ev)))
+        offered = {f["function"]["name"] for f in server.requests[0]["tools"]}
+        self.assertIn("zoria", offered)
+        results = [m["content"] for m in server.requests[-1]["messages"] if m["role"] == "tool"]
+        self.assertIn("README", results[0])
+        self.assertIn("win/", results[0])
+        for secret_dir in ("clip", "locket", "ctl", "nox"):
+            self.assertNotIn(secret_dir, results[0])
+        self.assertIn("current/", results[1])
+        self.assertNotIn("inaccessible", results[1])
+        self.assertIn("weles", results[2])
+        self.assertEqual(results[3], "(no matches)")
+        self.assertIn("private ZORIAFS path", results[4])
+        self.assertIn("private ZORIAFS path", results[5])
+        self.assertIn("private ZORIAFS path", results[6])
+        self.assertIn("read-only through file tools", results[7])
+        files = [e["path"] for e in evs if e["ev"] == "file"]
+        self.assertIn("/zoria", files)
+        self.assertIn("/zoria/win/2/app", files)
+        nox.close()
+
+    def test_zoria_tool_controls_require_approval_and_toggle_off(self):
+        mnt = self._make_fake_zoriafs()
+        server, nox, _ = self.start([
+            {"tool": "zoria", "args": {"path": "workspace"}},
+            {"tool": "zoria", "args": {"path": "workspace", "value": "3"}},
+            {"tool": "zoria", "args": {"path": "pins/weles", "op": "touch"}},
+            {"tool": "zoria", "args": {"path": "tasks/buy-milk.m1", "op": "rm"}},
+            {"tool": "zoria", "args": {"path": "clip/now", "value": "hack"}},
+            {"tool": "zoria", "args": {"path": "ctl", "value": "lock"}},
+            {"content": "controls tested"},
+            {"tool": "read", "args": {"path": "/zoria/workspace"}},
+            {"content": "off now"},
+        ], "--zoriafs", str(mnt))
+        approvals = []
+        self.turn(nox, "adjust desktop", lambda ev: (approvals.append((ev["name"], ev["text"])),
+                                                     nox.cmd(cmd="approve", id=ev["id"], answer="once")))
+        self.assertEqual(len(approvals), 3, approvals)
+        self.assertTrue(all(name == "zoria" for name, _ in approvals))
+        self.assertEqual((mnt / "workspace").read_text(), "3\n")
+        self.assertTrue((mnt / "pins/weles").exists())
+        self.assertFalse((mnt / "tasks/buy-milk.m1").exists())
+        self.assertEqual((mnt / "clip/now").read_text(), "secret-clipboard-token\n")
+        results = [m["content"] for m in server.requests[6]["messages"] if m["role"] == "tool"]
+        self.assertIn("not an agent-allowed ZORIAFS control", results[4])
+        self.assertIn("not an agent-allowed ZORIAFS control", results[5])
+
+        # Live disable via stdin command (as when Settings -> NOX -> noxInZoriafs is switched off)
+        nox.cmd(cmd="zoriafs", path="")
+        h2 = nox.until(lambda e: e["ev"] == "hello")[-1]
+        self.assertFalse(h2["zoriafs"])
+        self.turn(nox, "try reading after off", lambda ev: self.fail("disabled /zoria must not ask: " + str(ev)))
+        offered_after = {f["function"]["name"] for f in server.requests[-1]["tools"]}
+        self.assertNotIn("zoria", offered_after)
+        last_tool = [m["content"] for m in server.requests[-1]["messages"] if m["role"] == "tool"][-1]
+        self.assertIn("switched off", last_tool)
+        nox.close()
+
+    @unittest.skipUnless(bwrap_works(), "bwrap cannot make a sandbox here")
+    def test_bash_mounts_safe_zoriafs_readonly(self):
+        mnt = self._make_fake_zoriafs()
+        server, nox, _ = self.start([
+            {"tool": "bash", "args": {"cmd": "cat /zoria/win/2/app"}},
+            {"tool": "bash", "args": {"cmd": 'echo "$ZORIA_FS"; test ! -e /zoria/clip && test ! -e /zoria/locket && echo private-hidden; (echo 9 > /zoria/workspace) 2>/dev/null || echo ro-ok'}},
+            {"content": "done"},
+        ], "--zoriafs", str(mnt))
+        self.turn(nox, "check bash zoria", lambda ev: nox.cmd(cmd="approve", id=ev["id"], answer="once"))
+        results = [m["content"] for m in server.requests[-1]["messages"] if m["role"] == "tool"]
+        self.assertIn("weles", results[0])
+        self.assertIn("/zoria", results[1])
+        self.assertIn("private-hidden", results[1])
+        self.assertIn("ro-ok", results[1])
+        self.assertEqual((mnt / "workspace").read_text(), "2\n")
+        nox.close()
+
 
 if __name__ == "__main__":
     unittest.main()

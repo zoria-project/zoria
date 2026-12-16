@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 512 512" width="512" height="512" role="img">
+<title>Weles — Tur</title>
+<desc>Turkusowa maska z rogami w kolorze kości i złotym okiem na czole.</desc>
+<defs>
+ <linearGradient id="horn" x2="0.35" y2="1">
+  <stop stop-color="#fffcef"/><stop offset=".54" stop-color="#ffe4a3"/><stop offset="1" stop-color="#cf8240"/>
+ </linearGradient>
+ <linearGradient id="jade" x2=".2" y2="1">
+  <stop stop-color="#87ffe4"/><stop offset=".46" stop-color="#20c8b7"/><stop offset="1" stop-color="#097180"/>
+ </linearGradient>
+ <linearGradient id="gold" x2="0" y2="1"><stop stop-color="#fffabe"/><stop offset="1" stop-color="#ff932e"/></linearGradient>
+ <g id="tur-left">
+  <path fill="#091b2b" stroke="#091b2b" stroke-linejoin="round" stroke-width="14" d="M119 37Q64 143 201 137L256 117V468L217 434 193 420 166 351 123 322 130 271Q68 266 35 191L74 195Q-4 108 119 37Z"/>
+  <path fill="url(#horn)" d="M107 53C62 146 159 149 190 151L140 204C25 186 41 95 107 53Z"/>
+  <path fill="#fffae4" d="M107 53Q59 127 143 150Q85 115 107 53"/>
+  <path fill="#ab6732" d="M68 142Q86 179 158 173L140 204Q88 193 68 142"/>
+  <path fill="#093442" d="M147 148L121 191 138 197 167 151Z"/>
+  <path fill="#092131" d="M113 138L100 172 105 175 120 141Z"/>
+  <path fill="#dca760" d="M98 125L90 147 101 129Z"/>
+  <path fill="#0c5865" d="M50 206L123 221 127 258Q81 254 50 206Z"/>
+  <path fill="#67e5c4" d="M50 206L123 221 117 235Z"/>
+  <path fill="url(#jade)" d="M256 130L176 155 130 213 225 270 256 374Z"/>
+  <path fill="#0e8790" d="M256 130L213 160 231 233 256 320Z"/>
+  <path fill="#095367" d="M256 130L256 354 227 260 172 199 214 223 194 176Z"/>
+  <path fill="#92fce2" d="M256 130L176 155 130 213 188 165Z"/>
+  <path fill="#062c41" d="M140 230L214 274 239 355 179 328 146 305Z"/>
+  <path fill="#ffc34c" d="M152 249L204 279 167 274Z"/>
+  <path fill="#fff5bb" d="M159 256L193 274 169 270Z"/>
+  <path fill="#1eab9f" d="M137 264L150 307 199 318 169 289 202 298 229 349 199 370 176 339 137 314Z"/>
+  <path fill="#7cede0" d="M137 264L150 307 199 318 148 316Z"/>
+  <path fill="#0b5163" d="M179 343L206 363 207 399Z"/>
+  <path fill="#209e9b" d="M205 377L222 349 256 368 256 389 222 365Z"/>
+  <path fill="#092032" d="M256 157L223 203 256 266Z"/>
+  <path fill="url(#gold)" d="M256 177L238 205 256 244Z"/>
+  <path fill="#a5fff0" d="M228 426L256 444 256 455Z"/>
+ </g>
+</defs>
+<g id="maska">
+ <use xlink:href="#tur-left"/><use xlink:href="#tur-left" transform="translate(512 0) scale(-1 1)"/>
+ <path fill="#091b2b" d="M256 299L246 344 256 367 266 344Z"/>
+ <path fill="#0d5666" stroke="#061827" stroke-width="10" stroke-linejoin="round" d="M223 351L256 365 289 351 309 386 292 415 256 432 220 415 203 386Z"/>
+ <path fill="#188e90" d="M214 381L225 359 256 372 287 359 298 381 256 393Z"/>
+ <path fill="#051c2d" d="M219 374Q248 371 243 403Q224 397 219 374M293 374Q264 371 269 403Q288 397 293 374"/>
+ <path fill="#fff1ad" d="M256 178L261 205 256 231 251 205Z"/>
+</g>
+<g id="gwiazda" fill="url(#gold)" stroke="#091b2b" stroke-width="7" stroke-linejoin="round">
+ <path d="M256 20L270 61 310 76 270 90 256 124 242 90 202 76 242 61Z"/>
+ <path d="M175 79L185 93 175 107 165 93ZM337 79L347 93 337 107 327 93Z"/>
+</g>
+</svg>

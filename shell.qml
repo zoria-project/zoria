@@ -15,6 +15,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Wayland
 import Quickshell.Io
+import "modules/desktop/snow.js" as Snow
 import qs.config
 import qs.components
 import qs.services
@@ -32,12 +33,13 @@ import qs.modules.scan
 import qs.modules.panels
 import qs.modules.lock
 import qs.modules.quicklook
+import qs.modules.cart
 
 ShellRoot {
     id: root
     // when this generation of the shell finished building (inspect reports it: a preset switch is through when it changes)
     property real loadedAt: 0
-    Component.onCompleted: { loadedAt = Date.now(); Duties.keeper }       // Duties: awake from the start, it is what reminds
+    Component.onCompleted: { loadedAt = Date.now(); Duties.keeper; Agenda.feeds }       // Duties: awake from the start, it is what reminds
 
     // global shortcuts arrive from the KWin script kwin/revish-shortcuts
     // The migrated installation must not silently recreate removed KDE integrations.
@@ -49,7 +51,6 @@ ShellRoot {
     }
     readonly property var hotkeys: Hotkeys
     readonly property var plugins: Plugins
-    readonly property var sounds: Sounds          // from the start: it listens for panels, workspaces and warnings itself
     readonly property var appTheme: AppTheme      // the live look, written for the shell's own programs (DRAGNET, INDEX, the music player)
     // A preset switch reloads the whole shell on purpose (services/Settings.qml): Quickshell's own "Config reloaded"
     // box is a developer's notice, not for that. A reload that fails still shows its box.
@@ -61,16 +62,19 @@ ShellRoot {
     // The bar and the dock are made once the settings are in. Quickshell does not push a layer margin that changes to 0
     // to the compositor, so a bar built with the default margin (8) would keep it on every preset whose margin is 0.
     Variants {
+        id: bars
         model: !Settings.loaded || Debug.off("bar") || Config.barStyle === "deskpanel" ? [] : Quickshell.screens
         Bar {}
     }
     // HALCYON's front panel (modules/bar/DeskPanel.qml): a box of tiles in the middle of the bottom edge, in the bar's place
     Variants {
+        id: deskPanels
         model: Settings.loaded && !Debug.off("bar") && Config.barStyle === "deskpanel" ? Quickshell.screens : []
         DeskPanel {}
     }
 
     Variants {
+        id: docks
         // no dock of its own where the dock style says so: "none", and "taskstrip" (the bar's strip of tasks is the dock)
         model: !Settings.loaded || Debug.off("dock") || (Config.desktopLayout !== "panel+dock" && Config.desktopLayout !== "separate")
                || Config.dockStyle === "none" || Config.dockStyle === "taskstrip"
@@ -78,7 +82,79 @@ ShellRoot {
         Dock {}
     }
 
+    SystemClock {
+        id: season
+        enabled: Config.snowMode === "winter"
+        precision: SystemClock.Hours
+    }
+    readonly property var snowyScreens: Settings.loaded && Compositor.nativeSession && Config.snowMode !== "off"
+        && Snow.enabled(Config.snowMode, season.date.getMonth(), ShellLock.locked, SysMon.batStatus === "Discharging", Config.reducedMotion)
+        ? Snow.screens(Quickshell.screens, Windows.nativeWindows.filter(w => w.fullscreen
+            && (w.activated || (Windows.frontSource && Windows.frontSource.onFront(w))))) : []
+    Binding {
+        target: Windows.hypr
+        property: "snowWatch"
+        when: !!Windows.hypr
+        value: root.snowyScreens.length > 0
+    }
+    Variants {
+        model: root.snowyScreens
+        DesktopSnow {
+            surfaces: [...bars.instances, ...deskPanels.instances, ...docks.instances]
+        }
+    }
+    IpcHandler {
+        target: "snow"
+        function status(): string { return JSON.stringify({ mode: Config.snowMode, outputs: root.snowyScreens.map(s => s.name) }) }
+        function mode(value: string): string {
+            if (!["off", "on", "winter"].includes(value)) return "expected off, on or winter"
+            Settings.setConfig("snowMode", value)
+            return Config.snowMode
+        }
+        function toggle(): void { Settings.setConfig("snowMode", Config.snowMode === "off" ? "on" : "off") }
+    }
+
     Variants { model: Compositor.nativeSession ? Quickshell.screens : []; DesktopIcons {} }
+    // widgets on the desktop, each a window of its own, and the edit mode that arranges them (services/DeskWidgets.qml)
+    Variants { model: Settings.loaded && Compositor.nativeSession ? DeskWidgets.items.map(w => w.id) : []; DeskWidgetWindow {} }
+    Variants { model: Compositor.nativeSession && DeskWidgets.editing ? Quickshell.screens : []; DesktopEditor {} }
+    // panels of your own on any edge, on every screen (ROADMAP Open work 7.2)
+    Variants {
+        model: Settings.loaded && Compositor.nativeSession && !Debug.off("bar")
+            ? [].concat(...DeskWidgets.panels.map(p => Quickshell.screens.map(s => p.id + "@" + s.name))) : []
+        UserPanel {}
+    }
+    IpcHandler {
+        target: "desk"
+        // tests (tests/test_desk_widgets.py): the widgets, the edit mode, and what its buttons do
+        function state(): string { return JSON.stringify({ editing: DeskWidgets.editing, selected: DeskWidgets.selected, snap: DeskWidgets.snap, undo: DeskWidgets.history.length, widgets: DeskWidgets.items }) }
+        function edit(): void { DeskWidgets.enter("") }
+        function done(): void { DeskWidgets.leave() }
+        function add(kind: string, x: int, y: int): string { return DeskWidgets.add(kind, "", x, y) }
+        function move(id: string, x: int, y: int): void { DeskWidgets.commit(id, { x, y }) }
+        function resize(id: string, w: int, h: int): void { DeskWidgets.commit(id, { w: Math.max(DeskWidgets.minSize, w), h: Math.max(DeskWidgets.minSize, h) }) }
+        function remove(id: string): void { DeskWidgets.remove(id) }
+        function select(what: string): void { DeskWidgets.selected = what }
+        function set(key: string, value: string): void { let v = value; try { v = JSON.parse(value) } catch (e) {} DeskWidgets.setSetting(key, v) }
+        function undo(): bool { return DeskWidgets.undo() }
+        function panels(): string { return JSON.stringify({ panels: DeskWidgets.panels, areas: DeskWidgets.panelAreas, barOrder: Config.barOrder }) }
+        function addPanel(edge: string): string { return DeskWidgets.addPanel(edge) }
+        function setPanel(id: string, change: string): void { DeskWidgets.setPanel(id, JSON.parse(change)) }
+        function removePanel(id: string): void { DeskWidgets.removePanel(id) }
+        function moveGroup(group: string, by: int): void { DeskWidgets.moveGroup(group, by) }
+        function layout(key: string): bool { return DeskWidgets.applyLayout(key) }
+        // the bar's top-level items, left to right, by group (modules/bar/Bar.qml arrange())
+        function barGroups(): string { return JSON.stringify(bars.instances.length ? bars.instances[0].groupsShown() : []) }
+        function snap(x: int, y: int, w: int, h: int): string { return JSON.stringify(DeskWidgets.snapRect("", { x, y, w, h }, Quickshell.screens[0].name, Quickshell.screens[0].width, Quickshell.screens[0].height)) }
+    }
+    Variants {
+        model: Compositor.nativeSession ? WorkspaceTerms.workspaces : []
+        WorkspaceTerminal {}
+    }
+    LazyLoader {
+        active: Settings.loaded && Compositor.nativeSession && Config.desktopHare
+        DesktopHare {}
+    }
     Variants { model: Compositor.nativeSession && Config.desktopHints ? Quickshell.screens : []; DesktopHints {} }
     Popups {}
     // CONTROL comes in two builds; only the one the preset uses exists (the other was built for nothing)
@@ -108,6 +184,7 @@ ShellRoot {
     PanelLoader { wanted: Ui.dropConsole; sticky: true; Console {} }            // stays once built: its shell keeps running
     PanelLoader { wanted: Ui.welcome; Welcome {} }
     PanelLoader { wanted: QuickLook.shown; linger: 30000; QuickLookWindow {} }      // the quick look (ROADMAP 29)
+    PanelLoader { wanted: Cart.active; linger: 60000; CartScreen {} }          // CART, the couch screen (services/Cart.qml)
     PanelLoader { wanted: Settings.safeNotice; linger: 1000; SafeNotice {} }      // safe mode: what happened, and the way back
     PanelLoader { wanted: Ui.taskList; TaskList {} }
     PanelLoader { wanted: Ui.admin; sticky: true; AdminPanel {} }       // stays once built: its terminal may be running
@@ -116,16 +193,16 @@ ShellRoot {
     // floating panels (bar → PANELS, launcher >timer >notes >netmon >dl >sched; diagnostics live in the admin panel),
     // each built when first opened and let go two minutes after it closes (components/PanelLoader.qml)
     PanelLoader { wanted: Panels.isOpen("media") && !Panels.hosted("media"); MediaPanel {} }
-    PanelLoader { wanted: Panels.isOpen("timer"); TimerPanel {} }
+    PanelLoader { wanted: Panels.isOpen("timer") && !Panels.hosted("timer"); TimerPanel {} }
     PanelLoader { wanted: Panels.isOpen("notes") && !Panels.hosted("notes"); NotesPanel {} }      // its own process (app.qml)
-    PanelLoader { wanted: Panels.isOpen("net"); NetPanel {} }
-    PanelLoader { wanted: Panels.isOpen("dl"); DownloadsPanel {} }
+    PanelLoader { wanted: Panels.isOpen("net") && !Panels.hosted("net"); NetPanel {} }
+    PanelLoader { wanted: Panels.isOpen("dl") && !Panels.hosted("dl"); DownloadsPanel {} }
     PanelLoader { wanted: Panels.isOpen("sched") && !Panels.hosted("sched"); SchedPanel {} }
     PanelLoader { wanted: Panels.isOpen("commands"); CommandsPanel {} }
     PanelLoader { wanted: Panels.isOpen("cfg"); SettingsPanel {} }
     PanelLoader { wanted: Panels.isOpen("windows"); WindowPanel {} }
     LazyLoader { active: Avatar.cropping; AvatarCrop {} }                         // framing your picture (services/Avatar.qml)
-    PanelLoader { wanted: Panels.isOpen("raven"); RavenPanel {} }              // RAVEN, files over the network (services/Raven.qml)
+    PanelLoader { wanted: Panels.isOpen("raven") && !Panels.hosted("raven"); RavenPanel {} }              // RAVEN, files over the network (services/Raven.qml)
     PanelLoader { wanted: Panels.isOpen("nox"); NoxPanel {} }                  // NOX, the local agent (services/Nox.qml)
     PanelLoader { wanted: Panels.isOpen("strata") && !Panels.hosted("strata"); StrataPanel {} }            // STRATA, the day journal (services/Journal.qml)
     PanelLoader { wanted: Panels.isOpen("locket"); LocketPanel {} }            // LOCKET, the passwords and the keys (services/Locket.qml)
@@ -143,7 +220,7 @@ ShellRoot {
     Connections { target: Theme; function onBgChanged() { HostLook.changed() } function onFgChanged() { HostLook.changed() } function onAccentChanged() { HostLook.changed() } }
     readonly property var themes: Themes       // colour packs + pushing them out
     readonly property var wallpaper: Wallpaper
-    readonly property var zaiacFs: ZaiacFs     // Plan 9 FUSE3 desktop filesystem, Object Plumber & Namespaces
+    readonly property var zoriaFs: ZoriaFs     // FUSE3 desktop filesystem, STYX router & namespaces
 
     Variants {
         model: Compositor.nativeSession ? Quickshell.screens : []
@@ -155,13 +232,7 @@ ShellRoot {
             WlrLayershell.layer: WlrLayer.Background
             WlrLayershell.namespace: "revish-wallpaper"
             color: Theme.desktop.a === 0 ? Theme.bg : Theme.desktop
-            // Fully click-through: otherwise this surface (not "empty desktop" from
-            // labwc's point of view) swallows every pointer event, including the
-            // right-click that should reach labwc's own Root/Desktop context binding
-            // (native per-preset root menu, see tools/helper/labwc.cpp ROOT_MENUS).
-            // On Hyprland and Wayfire there is no such menu, so the shell takes the click itself (services/Menus.qml).
-            mask: Config.rootMenu === "none" ? clickThrough : null
-            Region { id: clickThrough }
+            // The wallpaper handles the same composable menu on every native backend.
             MouseArea {
                 id: desktopMouse
                 anchors.fill: parent
@@ -172,8 +243,17 @@ ShellRoot {
                 onContainsMouseChanged: Ui.middleHover(desktopMouse, containsMouse, () => Menus.desktopClick(Qt.MiddleButton, desktopMouse.mouseX, desktopMouse.mouseY, modelData))
             }
             // decoded at the screen's size, not the file's: a 6000 x 4000 photo is 96 MB in memory at full size
-            Image { anchors.fill: parent; source: Wallpaper.shown ? "file://" + Wallpaper.shown : ""; fillMode: Image.PreserveAspectCrop; asynchronous: true
+            Image { id: backdrop; anchors.fill: parent; source: Wallpaper.shown ? "file://" + Wallpaper.shown : ""; fillMode: Image.PreserveAspectCrop; asynchronous: true
                     sourceSize.width: width; sourceSize.height: height }
+            SceneDetails {
+                anchors.fill: backdrop
+                picture: Wallpaper.shown === Wallpaper.presetPicture ? Config.presetWallpaper : ""
+                animate: scene !== "" && backdrop.status === Image.Ready && Config.wallpaperDetails
+                    && !Config.reducedMotion && !ShellLock.locked && SysMon.batStatus !== "Discharging"
+                    && !Windows.nativeWindows.some(w => w.fullscreen && !w.minimized
+                        && (w.activated || (Windows.frontSource && Windows.frontSource.onFront(w)))
+                        && w.screens.indexOf(modelData) >= 0)
+            }
             AuroraLayer { anchors.fill: parent; visible: Config.auroraOn }
         }
     }
@@ -203,7 +283,7 @@ ShellRoot {
         function sonarSelect(prog: string, ip: string): void { const h = Sonar.hosts.find(x => x.prog === prog && x.ip === ip); if (h) Sonar.select(h) }
         function sonarStage(ip: string): void { const h = Sonar.hosts.find(x => x.ip === ip); Sonar.stage(ip, h ? Sonar.label(h) : ip, Sonar.isBlocked(ip)) }
         function scanMenu(id: string, x: real, y: real): void { const w = Scan.find(id); if (w) Scan.openMenu(w.id, w.output, x, y) }
-        function inspect(): string { return JSON.stringify({ backend: Compositor.backend, windows: Windows.windows.length, workspace: KWin.current, count: KWin.count, icons: Settings.iconThemes.map(i=>i.value), terminal: TerminalTheme.profile, launcherOpen: Ui.launcher, launcherPrefix: Ui.launcherPrefix, notifs: Notifs.history.length, workspaceSwitcherOpen: Ui.workspaces, workspaceSwitcherSelected: workspaceSwitcher.selected, dpr: Quickshell.screens.length ? Quickshell.screens[0].devicePixelRatio : 0, barMargin: Config.barMargin, barHeight: Config.barHeight, barStyle: Config.barStyle, loadedAt: root.loadedAt, screen: Quickshell.screens.length ? [Quickshell.screens[0].width, Quickshell.screens[0].height] : [] }) }
+        function inspect(): string { return JSON.stringify({ backend: Compositor.backend, windows: Windows.windows.length, workspace: KWin.current, count: KWin.count, icons: Settings.iconThemes.map(i=>i.value), terminal: TerminalTheme.profile, launcherOpen: Ui.launcher, launcherPrefix: Ui.launcherPrefix, notifs: Notifs.history.length, workspaceSwitcherOpen: Ui.workspaces, workspaceSwitcherSelected: workspaceSwitcher.selected, dpr: Quickshell.screens.length ? Quickshell.screens[0].devicePixelRatio : 0, barMargin: Config.barMargin, barHeight: Config.barHeight, barStyle: Config.barStyle, loadedAt: root.loadedAt, settingsReady: Settings.loaded, settingsError: Settings.settingsError, screen: Quickshell.screens.length ? [Quickshell.screens[0].width, Quickshell.screens[0].height] : [] }) }
         function run(value: string): void { Shortcuts.run(value) }
         // PARTS (PRESETS 0.15): where each slot's values come from, one slot taken from another preset, and the knobs that differ
         function parts(): string { const o = {}; for (const s of Settings.slots) o[s.id] = Settings.slotSource(s.id); return JSON.stringify(o) }
@@ -382,17 +462,16 @@ ShellRoot {
         function open(): void { Panels.setOpen("nox", true) }
     }
     IpcHandler {
-        // the interface sounds (services/Sounds.qml): whether they can play, and what played (in a test: what would have)
-        target: "sounds"
-        function list(): string { return JSON.stringify({ enabled: Config.sounds, bank: Sounds.bankState, error: Sounds.bankError, log: Sounds.log }) }
-        function play(name: string): bool { return Sounds.play(name) }
-        function clear(): void { Sounds.log = [] }
-    }
-    IpcHandler {
         target: "debug"
         function off(part: string): string { Debug.set(part, true); return Debug.list() }
         function on(part: string): string { Debug.set(part, false); return Debug.list() }
         function list(): string { return Debug.list() }
+    }
+    // what the Settings application sends: changes, and actions the shell does for it (services/Settings.qml, ROADMAP 7.3)
+    IpcHandler {
+        target: "settings"
+        function apply(changes: string): void { Settings.applyFromApp(changes) }
+        function call(name: string, args: string): bool { return Settings.callFromApp(name, args) }
     }
     IpcHandler {
         target: "panel"
@@ -400,6 +479,7 @@ ShellRoot {
         function toggle(name: string): void { Panels.toggle(name) }
         function domain(name: string): void { Settings.openDomain(name.replace(/_/g, " ")) }      // open the settings on one page: PARTS, MY CHANGES, ...
         function page(): string { return Settings.shownPage }
+        function shown(name: string): void { Settings.shownPage = name }                          // the Settings application says (app.qml)
         function open(name: string): void { Panels.setOpen(name, true) }
         function bring(name: string): void { Panels.bring(name) }                                  // what a launcher does: open, or forward
         function isOpen(name: string): bool { return Panels.isOpen(name) }
@@ -418,6 +498,11 @@ ShellRoot {
         }
     }
     IpcHandler {
+        target: "hosted"
+        // a hosted application's click on a service the shell holds: HOURGLASS, SIPHON, SONAR, RAVEN (services/HostedMirror.qml)
+        function call(key: string, fn: string, args: string): bool { return Panels.fromApp(key, fn, args) }
+    }
+    IpcHandler {
         target: "timer"
         // qs -c revish ipc call timer start 25m
         function start(duration: string): void { Timers.addText(duration, "") }
@@ -425,6 +510,13 @@ ShellRoot {
     }
     IpcHandler {
         target: "download"
+        // A handoff from INDEX fills the form without creating a queue entry.
+        function prepare(url: string): string {
+            if (url.length > 8192 || !/^https?:\/\/[^\s/?#]+(?:[/?#]\S*)?$/i.test(url)) return "invalid"
+            Downloads.pendingUrl = url
+            Panels.setOpen("dl", true)
+            return "ready"
+        }
         function add(url: string): void { Downloads.add(url, "auto") }
         // a download DRAGNET runs itself, listed in SIPHON: key "dragnet:N", pct 0..1, status running|done|failed|cancelled
         function report(key: string, title: string, url: string, pct: real, size: string, status: string, file: string): void {
@@ -445,6 +537,18 @@ ShellRoot {
         function on(): void { Game.setActive(true) }
         function off(): void { Game.setActive(false) }
         function state(): string { return Game.active ? "on" : "off" }
+    }
+    // CART, the couch screen (Open work 7.5): pivot takes a name or a number; key takes a pad word
+    // (up down left right accept back next prev x y home leave)
+    IpcHandler {
+        target: "cart"
+        function toggle(): void { Cart.toggle() }
+        function open(): void { Cart.open() }
+        function close(): void { Cart.close() }
+        function state(): string { return Cart.stateJson() }
+        function pivot(name: string): bool { return Cart.setPivot(/^[0-9]+$/.test(name) ? Number(name) : name) }
+        function key(word: string): void { Cart.send(word) }
+        function focus(key: string): void { Cart.focusKey = key }
     }
     IpcHandler {
         target: "cinema"
@@ -587,10 +691,10 @@ ShellRoot {
         function state(): string { return JSON.stringify({ players: Media.players.map(p => ({ bus: String(p.dbusName || ""), identity: String(p.identity || ""), playing: !!p.isPlaying, title: String(p.trackTitle || "") })), active: Media.active ? String(Media.active.dbusName || "") : "", playing: Media.playing, label: Media.label, art: Media.art, file: Media.localFile, visualiser: Cava.active }) }
     }
     IpcHandler {
-        // zaiacfs (services/ZaiacFs.qml): Plan 9 FUSE3 mountpoint, status and last plumbed object
-        target: "zaiacfs"
-        function state(): string { return JSON.stringify({ enabled: ZaiacFs.enabled, mounted: ZaiacFs.mounted, mount: ZaiacFs.mountDir, error: ZaiacFs.lastError, lastPlumb: ZaiacFs.lastPlumb }) }
-        function mount(): void { ZaiacFs.startDaemon() }
-        function sync(): void { ZaiacFs.pushState() }
+        // zoriafs (services/ZoriaFs.qml): FUSE3 mountpoint, status and last plumbed object
+        target: "zoriafs"
+        function state(): string { return JSON.stringify({ enabled: ZoriaFs.enabled, mounted: ZoriaFs.mounted, mount: ZoriaFs.mountDir, error: ZoriaFs.lastError, lastPlumb: ZoriaFs.lastPlumb }) }
+        function mount(): void { ZoriaFs.startDaemon() }
+        function sync(): void { ZoriaFs.pushState() }
     }
 }

@@ -1,0 +1,291 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1280" height="1280" viewBox="0 0 1280 1280">
+<title>Weles — cztery koncepcje ikony</title>
+<defs>
+<g id="art1">
+<title>Weles — Tur</title>
+<desc>Turkusowa maska z rogami w kolorze kości i złotym okiem na czole.</desc>
+<defs>
+ <linearGradient id="horn" x2="0.35" y2="1">
+  <stop stop-color="#fffcef"/><stop offset=".54" stop-color="#ffe4a3"/><stop offset="1" stop-color="#cf8240"/>
+ </linearGradient>
+ <linearGradient id="jade" x2=".2" y2="1">
+  <stop stop-color="#87ffe4"/><stop offset=".46" stop-color="#20c8b7"/><stop offset="1" stop-color="#097180"/>
+ </linearGradient>
+ <linearGradient id="gold" x2="0" y2="1"><stop stop-color="#fffabe"/><stop offset="1" stop-color="#ff932e"/></linearGradient>
+ <g id="tur-left">
+  <path fill="#091b2b" stroke="#091b2b" stroke-linejoin="round" stroke-width="14" d="M119 37Q64 143 201 137L256 117V468L217 434 193 420 166 351 123 322 130 271Q68 266 35 191L74 195Q-4 108 119 37Z"/>
+  <path fill="url(#horn)" d="M107 53C62 146 159 149 190 151L140 204C25 186 41 95 107 53Z"/>
+  <path fill="#fffae4" d="M107 53Q59 127 143 150Q85 115 107 53"/>
+  <path fill="#ab6732" d="M68 142Q86 179 158 173L140 204Q88 193 68 142"/>
+  <path fill="#093442" d="M147 148L121 191 138 197 167 151Z"/>
+  <path fill="#092131" d="M113 138L100 172 105 175 120 141Z"/>
+  <path fill="#dca760" d="M98 125L90 147 101 129Z"/>
+  <path fill="#0c5865" d="M50 206L123 221 127 258Q81 254 50 206Z"/>
+  <path fill="#67e5c4" d="M50 206L123 221 117 235Z"/>
+  <path fill="url(#jade)" d="M256 130L176 155 130 213 225 270 256 374Z"/>
+  <path fill="#0e8790" d="M256 130L213 160 231 233 256 320Z"/>
+  <path fill="#095367" d="M256 130L256 354 227 260 172 199 214 223 194 176Z"/>
+  <path fill="#92fce2" d="M256 130L176 155 130 213 188 165Z"/>
+  <path fill="#062c41" d="M140 230L214 274 239 355 179 328 146 305Z"/>
+  <path fill="#ffc34c" d="M152 249L204 279 167 274Z"/>
+  <path fill="#fff5bb" d="M159 256L193 274 169 270Z"/>
+  <path fill="#1eab9f" d="M137 264L150 307 199 318 169 289 202 298 229 349 199 370 176 339 137 314Z"/>
+  <path fill="#7cede0" d="M137 264L150 307 199 318 148 316Z"/>
+  <path fill="#0b5163" d="M179 343L206 363 207 399Z"/>
+  <path fill="#209e9b" d="M205 377L222 349 256 368 256 389 222 365Z"/>
+  <path fill="#092032" d="M256 157L223 203 256 266Z"/>
+  <path fill="url(#gold)" d="M256 177L238 205 256 244Z"/>
+  <path fill="#a5fff0" d="M228 426L256 444 256 455Z"/>
+ </g>
+</defs>
+<g id="maska">
+ <use xlink:href="#tur-left"/><use xlink:href="#tur-left" transform="translate(512 0) scale(-1 1)"/>
+ <path fill="#091b2b" d="M256 299L246 344 256 367 266 344Z"/>
+ <path fill="#0d5666" stroke="#061827" stroke-width="10" stroke-linejoin="round" d="M223 351L256 365 289 351 309 386 292 415 256 432 220 415 203 386Z"/>
+ <path fill="#188e90" d="M214 381L225 359 256 372 287 359 298 381 256 393Z"/>
+ <path fill="#051c2d" d="M219 374Q248 371 243 403Q224 397 219 374M293 374Q264 371 269 403Q288 397 293 374"/>
+ <path fill="#fff1ad" d="M256 178L261 205 256 231 251 205Z"/>
+</g>
+<g id="gwiazda" fill="url(#gold)" stroke="#091b2b" stroke-width="7" stroke-linejoin="round">
+ <path d="M256 20L270 61 310 76 270 90 256 124 242 90 202 76 242 61Z"/>
+ <path d="M175 79L185 93 175 107 165 93ZM337 79L347 93 337 107 327 93Z"/>
+</g>
+</g>
+<g id="micro1">
+<title>Weles — Tur / 16</title>
+<path fill="#091b2b" d="M3 0H4V4H6V3H10V4H12V0H13V1H14V2H15V4H16V8H14V9H13V11H11V13H10V15H9V16H7V15H6V13H5V11H3V9H2V8H0V4H1V2H2V1H3Z"/>
+<path fill="#ffda91" d="M2 2H3V4H4V6H2ZM13 2H14V6H12V4H13Z"/>
+<path fill="#28beaa" d="M4 6H5V5H7V7H9V5H11V6H12V7H10V8H9V11H7V8H6V7H4ZM6 12H10V13H6Z"/>
+<path fill="#ffbb42" d="M7 1H9V3H7ZM7 4H9V6H7ZM4 8H6V9H4ZM10 8H12V9H10Z"/>
+</g>
+<g id="art2">
+<title>Weles — Żmij</title>
+<desc>Dwubarwny drzeworyt. Żmij owija się wokół zachodzącego słońca. Jego ogon kreśli znak zachęty.</desc>
+<defs>
+ <linearGradient id="sun" x2="0" y2="1"><stop stop-color="#ffab46"/><stop offset="1" stop-color="#ef4730"/></linearGradient>
+ <clipPath id="sky"><circle cx="221" cy="254" r="141"/></clipPath>
+</defs>
+<g id="medalion">
+ <circle cx="256" cy="256" r="237" fill="#251e28"/>
+ <circle cx="256" cy="256" r="224" fill="#ffebbc"/>
+ <circle cx="256" cy="256" r="211" fill="none" stroke="#ad5836" stroke-width="2.8"/>
+ <circle cx="221" cy="254" r="141" fill="url(#sun)"/>
+ <g clip-path="url(#sky)" fill="#ffebbc">
+  <path d="M56 228L180 234 56 239ZM64 248L142 252 64 257ZM58 277L119 281 58 287ZM83 301L222 307 83 312ZM71 325L171 329 71 334ZM90 347L209 352 90 359Z"/>
+  <path d="M199 200L205 219 223 225 205 231 199 250 193 231 175 225 193 219Z"/>
+ </g>
+</g>
+<g id="zmij" fill="#251e28">
+ <path d="M117 391C221 462 361 389 359 288Q359 196 292 175L267 160 326 95C473 132 523 363 363 446Q219 509 117 391Z"/>
+ <path d="M159 414C34 354 25 216 113 128Q67 211 98 286 129 374 228 361C286 354 297 301 263 279L224 309 236 254 209 251 294 233 282 251C370 279 330 397 237 419Z"/>
+ <path d="M115 153Q113 82 222 80L177 57 296 75 366 52 345 86 417 79 370 114 358 172 281 184 245 165 186 169 143 197 119 189 127 163Z"/>
+ <path d="M126 211L210 179 250 177 267 190 206 194 147 225Z"/>
+ <path d="M149 188L161 181 156 203ZM187 165L200 162 188 187Z"/>
+ <path d="M311 193L357 203 374 243 348 221 357 256 329 233Z"/>
+ <path d="M115 321L63 274 117 355 96 352 145 401 196 413 162 364Z"/>
+</g>
+<g id="ryty" fill="#ffebbc">
+ <path d="M116 154Q143 100 207 99L247 101 224 87 301 98 330 79 314 108 376 96 322 130 330 111 282 124 302 108 250 115Q163 103 116 154Z"/>
+ <path d="M188 124L275 129 232 155 206 151 194 139 218 145 243 134Z"/>
+ <path d="M130 168Q139 148 156 154L152 161 141 160Z"/>
+ <path d="M256 155L306 136 291 153 319 149 305 163Z"/>
+ <path d="M317 175Q427 223 367 359Q446 229 349 161L362 185Z"/>
+ <path d="M353 139L395 160 400 180ZM391 188L421 198 422 215ZM412 222L441 242 437 258ZM419 265L446 288 440 302ZM417 304L437 332 428 349ZM403 349L412 377 397 392ZM380 386L377 417 358 430ZM346 417L333 442 308 451Z"/>
+ <path d="M289 268Q337 323 274 370L310 361Q248 428 145 393 257 444 316 368 350 310 289 268Z"/>
+ <path d="M70 239Q67 319 160 377 101 325 92 275L100 314Z"/>
+ <path d="M148 391Q221 449 315 406 264 465 148 391Z"/>
+ <path d="M211 402L196 382 224 399ZM247 400L232 374 261 395ZM280 384L267 362 291 376Z"/>
+</g>
+<g id="oko" fill="#ff643c">
+ <path d="M205 132L241 134 219 145Z"/>
+ <path d="M151 201Q105 213 96 188Q100 217 127 213L111 226Z"/>
+ <path d="M211 138L222 144 218 135Z" fill="#251e28"/>
+</g>
+</g>
+<g id="micro2">
+<title>Weles — Żmij / 16</title>
+<circle cx="8" cy="8" r="7.5" stroke="#241b27" fill="#ffdd96"/>
+<circle cx="7" cy="8" r="5" fill="#ff6735"/>
+<path fill="#241b27" d="M3 7L4 4 7 3 6 2 10 2.5 13 1.5 12 3 14 3Q13 4 12 4.5C19 12 7 19 2 10C6 14 12 13 12 9Q12 4 7 5L4 7ZM5 11Q10 10 7 9L6 10 6 7 10 7 9 8Q12 11 5 11"/>
+<path fill="#ffebbc" d="M5 3.8L8 3.4 6 4.6Z"/>
+</g>
+<g id="art3">
+<title>Weles — Rylec</title>
+<desc>Monogram z miedzianej taśmy. W środkowym zgięciu litery W wycięto stalówkę.</desc>
+<defs>
+ <linearGradient id="stone" x1="0" x2=".28" y2="1"><stop stop-color="#6b516b"/><stop offset=".37" stop-color="#39273e"/><stop offset="1" stop-color="#181422"/></linearGradient>
+ <radialGradient id="light" cx=".49" cy=".46" r=".61"><stop stop-color="#dd3b21" stop-opacity=".42"/><stop offset="1" stop-color="#671627" stop-opacity="0"/></radialGradient>
+ <linearGradient id="edge" x2=".3" y2="1"><stop stop-color="#d8a99d"/><stop offset=".5" stop-color="#704257"/><stop offset="1" stop-color="#291725"/></linearGradient>
+ <linearGradient id="left" x1=".2" y1="0" x2=".75" y2="1"><stop stop-color="#ffbb65"/><stop offset=".5" stop-color="#ff5937"/><stop offset="1" stop-color="#be123f"/></linearGradient>
+ <linearGradient id="right" x1=".8" y1="0" x2=".3" y2="1"><stop stop-color="#ffdf91"/><stop offset=".47" stop-color="#ff883e"/><stop offset="1" stop-color="#d3233b"/></linearGradient>
+ <linearGradient id="fold" x1=".4" y1="0" x2=".7" y2="1"><stop stop-color="#ff7040"/><stop offset=".5" stop-color="#dc2038"/><stop offset="1" stop-color="#690937"/></linearGradient>
+ <linearGradient id="nib" x1=".24" y1=".04" x2=".59" y2=".93"><stop stop-color="#fff5c3"/><stop offset=".28" stop-color="#ffce73"/><stop offset=".69" stop-color="#ff8744"/><stop offset="1" stop-color="#ef2e38"/></linearGradient>
+ <path id="tile" d="M256 21C457 21 491 55 491 256S457 491 256 491 21 457 21 256 55 21 256 21Z"/>
+</defs>
+<g id="obsydian">
+ <path fill="#130f1d" d="M256 16C462 16 496 56 496 260S462 501 256 501 16 464 16 260 50 16 256 16Z"/>
+ <path fill="url(#stone)" stroke="url(#edge)" stroke-width="4" d="M256 21C457 21 491 55 491 256S457 491 256 491 21 457 21 256 55 21 256 21Z"/>
+ <circle fill="url(#light)" cx="256" cy="256" r="229"/>
+ <path fill="#ffead5" opacity=".13" d="M58 84Q95 22 267 26Q436 26 458 97Q420 45 259 45T58 84"/>
+ <path fill="#130c20" opacity=".7" d="M75 154L171 398H220L256 310 292 398H341L437 154 346 154 308 262 282 191H230L204 262 166 154Z"/>
+</g>
+<g id="tasma">
+ <path fill="url(#fold)" d="M74 134L169 134 216 268 189 331Z"/>
+ <path fill="#881037" d="M438 134H343L294 270 320 334Z"/>
+ <path fill="url(#nib)" d="M128 297L228 164H284L384 297 337 378H298L256 279 214 378H175Z"/>
+ <path fill="#ffac46" d="M175 378L228 164 256 279 214 378Z"/>
+ <path fill="#be1431" d="M284 164L337 378 298 378 256 279Z"/>
+ <path fill="url(#left)" d="M74 134H110Q130 134 139 155L214 378H175Q158 378 150 355Z"/>
+ <path fill="url(#right)" d="M438 134H402Q382 134 373 155L298 378H337Q354 378 362 355Z"/>
+ <path fill="#ffde90" d="M74 134L150 355Q156 376 175 378Q162 374 154 353ZM438 134L362 355Q354 378 337 378Q351 372 358 352Z"/>
+ <path fill="#ffd992" d="M139 155Q130 134 110 134H169L175 151Q157 137 139 155Z"/>
+ <path fill="#ffb258" d="M373 155Q382 134 402 134H343L337 151Q355 137 373 155Z"/>
+</g>
+<g id="stalowka">
+ <path fill="url(#nib)" d="M199 229Q223 199 228 164H284Q289 199 313 229L256 296Z"/>
+ <path fill="#fff3ba" d="M228 164H284L287 177H225Z"/>
+ <path fill="#ffdf82" d="M228 164L236 177 199 229Q223 199 228 164Z"/>
+ <path fill="#ffe297" d="M284 164L276 177 313 229Q289 199 284 164Z"/>
+ <circle cx="256" cy="225" r="14" fill="#34172c"/>
+ <path d="M253 225L249 298H263L259 225Z" fill="#34172c"/>
+ <path d="M243 219A14 14 0 0 1 270 225A14 14 0 0 0 243 219Z" fill="#fff1b1"/>
+ <path fill="#f37143" d="M256 328L267 344 256 360 245 344Z"/>
+</g>
+</g>
+<g id="micro3">
+<title>Weles — Rylec / 16</title>
+<rect width="16" height="16" rx="4" fill="#2f2036"/>
+<path fill="#ff6332" d="M1 4H4L6 9 7 5H9L10 9 12 4H15L12 12H9L8 9 7 12H4Z"/>
+<path fill="#ffe392" d="M7 4H9L10 7 8 10 6 7Z"/>
+<path fill="#2f2036" d="M7 6H9V8H8.5V10H7.5V8H7Z"/>
+</g>
+<g id="art4">
+<title>Weles — Opiekun</title>
+<desc>Pikselowy duch lasu we fioletowym kapturze czyta zaklęcie zapisane w kodzie.</desc>
+<defs>
+ <g id="rog">
+  <path fill="#18152f" d="M22 18H16V15H12V12H10V9H9V3H6V10H4V7H2V14H4V17H7V19H11V22H15V25H21Z"/>
+  <path fill="#a66445" d="M20 20H15V17H11V14H8V11H7V7H8V11H10V13H13V16H17V18H20ZM7 18V16H5V13H3V10H4V12H7V14H10V17H14V19H17V22H14V20H11V18Z"/>
+  <path fill="#ffb951" d="M7 5H8V11H10V13H13V16H16V17H12V15H9V13H7ZM3 9H4V12H7V14H5V13H3ZM7 16H10V17H7ZM12 18H15V19H12Z"/>
+  <path fill="#ffe698" d="M7 5H8V9H7ZM3 9H4V12H3ZM10 13H12V14H10Z"/>
+  <path fill="#161730" d="M12 10V6H15V5H20V9H18V11H14V13H11V10Z"/>
+  <path fill="#3daa76" d="M12 11H13V7H15V6H19V8H17V10H14V11Z"/>
+  <path fill="#b2ec74" d="M13 8V7H15V6H18V7H16V8Z"/>
+ </g>
+ <g id="strona">
+  <path fill="#13152c" d="M32 43H29V42H25V41H21V40H15V42H11V48H12V53H13V58H20V59H25V60H29V62H32Z"/>
+  <path fill="#604787" d="M13 44H16V53H21V54H26V55H30V57H32V60H30V58H26V57H21V56H15V52H14V48H13Z"/>
+  <path fill="#9064c6" d="M15 54H21V55H26V56H30V57H26V56H21V55H15Z"/>
+  <path fill="#2f9686" d="M15 43H21V44H25V45H29V46H32V58H30V56H26V55H21V54H17V51H16V47H15Z"/>
+  <path fill="#81edb7" d="M16 41H21V42H25V43H29V44H32V56H30V54H26V53H21V52H18V49H17V45H16Z"/>
+  <path fill="#f3ffc6" d="M16 41H21V42H25V43H29V44H31V53H30V52H28V46H25V45H21V44H17V45H16Z"/>
+  <path fill="#41c799" d="M19 50H23V51H19ZM25 45H27V46H25Z"/>
+ </g>
+ <g id="lapka">
+  <path fill="#151530" d="M10 44H16V46H18V48H19V51H17V54H14V56H10V54H8V51H7V47H10Z"/>
+  <path fill="#7964b3" d="M11 45H15V47H17V50H15V52H13V54H10V52H9V48H11Z"/>
+  <path fill="#d2b1ed" d="M11 46H15V47H16V49H13V48H10V47H11ZM11 50H15V51H11Z"/>
+ </g>
+ <g id="iskra"><path fill="#ffce58" d="M0 -3H1V-1H3V0H1V2H0V0H-2V-1H0Z"/><path fill="#fffddd" d="M0 -1H1V0H0Z"/></g>
+</defs>
+<g id="poroże"><use xlink:href="#rog"/><use xlink:href="#rog" transform="translate(64) scale(-1 1)"/></g>
+<g id="kaptur">
+ <path fill="#12142d" d="M28 6H36V8H40V10H43V13H46V16H48V20H50V25H52V32H54V37H56V42H54V46H51V50H49V53H15V50H13V46H10V42H8V37H10V32H12V25H14V20H16V16H18V13H21V10H24V8H28Z"/>
+ <path fill="#43316e" d="M29 8H35V10H39V12H42V15H44V17H46V21H48V26H50V33H52V38H54V41H52V44H48V48H16V44H12V41H10V38H12V33H14V26H16V21H18V17H20V15H22V12H25V10H29Z"/>
+ <path fill="#7651bb" d="M29 8H35V10H39V12H42V15H44V17H46V21H48V27H46V25H43V21H40V19H36V17H30V19H25V21H22V24H19V28H16V33H14V26H16V21H18V17H20V15H22V12H25V10H29Z"/>
+ <path fill="#ac86e8" d="M29 8H35V10H30V11H26V13H23V16H21V18H19V21H18V17H20V15H22V12H25V10H29ZM17 22H19V25H17Z"/>
+ <path fill="#50438f" d="M37 11H39V13H41V16H43V18H45V21H42V19H39V17H37ZM20 21H22V18H25V17H27V15H23V17H20Z"/>
+ <path fill="#2d2456" d="M14 34H16V29H18V25H21V22H24V20H28V18H36V20H40V22H43V25H46V29H48V34H50V40H45V44H19V40H14Z"/>
+ <path fill="#f29a4e" d="M29 12H30V14H32V15H34V14H35V12H36V16H34V18H31V16H29Z"/>
+ <path fill="#fff09e" d="M31 11H34V14H31Z"/>
+ <path fill="#b988da" d="M13 35H16V38H14V40H12V37H13ZM48 35H50V38H52V40H49V38H48Z"/>
+</g>
+<g id="oczy">
+ <path fill="#11152e" d="M28 20H36V22H40V24H43V27H45V31H46V37H44V40H40V42H34V44H30V42H24V40H20V37H18V31H19V27H21V24H24V22H28Z"/>
+ <path fill="#223955" d="M20 34H23V36H27V37H37V36H41V34H44V37H42V39H39V40H35V42H29V40H25V39H22V37H20Z"/>
+ <path fill="#51e5cb" d="M23 27H27V28H28V33H27V34H23V33H22V28H23ZM37 27H41V28H42V33H41V34H37V33H36V28H37Z"/>
+ <path fill="#fffdd5" d="M23 28H26V32H23ZM37 28H40V32H37Z"/>
+ <path fill="#b17a9d" d="M20 34H23V35H20ZM41 34H44V35H41Z"/>
+ <path fill="#64c8bc" d="M28 38H30V39H28ZM34 38H36V39H34ZM31 40H33V41H31Z"/>
+</g>
+<g id="ksiega">
+ <use xlink:href="#strona"/><use xlink:href="#strona" transform="translate(64) scale(-1 1)"/>
+ <path fill="#196775" d="M24 45H26V46H24V47H22V48H24V49H26V50H24V49H22V48H20V47H22V46H24ZM38 45H40V46H42V47H44V48H42V49H40V50H38V49H40V48H42V47H40V46H38Z"/>
+ <path fill="#267f77" d="M31 45H33V57H31Z"/>
+ <path fill="#e26c50" d="M39 53H42V61H41V60H40V59H39Z"/>
+ <use xlink:href="#lapka"/><use xlink:href="#lapka" transform="translate(64) scale(-1 1)"/>
+</g>
+<g id="swietliki"><use xlink:href="#iskra" x="6" y="29"/><use xlink:href="#iskra" x="57" y="24"/><use xlink:href="#iskra" x="42" y="5"/>
+ <path fill="#8ceec6" d="M4 37H6V39H4ZM58 32H60V34H58ZM22 5H24V7H22Z"/>
+</g>
+</g>
+<g id="micro4">
+<title>Weles — Opiekun / 16</title>
+<path fill="#14132d" d="M0 1H3V3H5V2H6V1H10V2H11V3H13V1H16V5H14V6H13V8H14V11H15V14H12V15H9V16H7V15H4V14H1V11H2V8H3V6H2V5H0Z"/>
+<path fill="#ffad41" d="M1 1H2V3H4V5H2V4H1ZM14 1H15V4H14V5H12V3H14Z"/>
+<path fill="#9573db" d="M3 6H4V4H6V2H10V4H12V6H13V9H12V7H11V6H5V7H4V9H3ZM2 11H4V13H2ZM12 11H14V13H12Z"/>
+<path fill="#99ffdd" d="M5 7H7V9H5ZM9 7H11V9H9ZM4 10H7V11H9V10H12V13H9V14H7V13H4Z"/>
+<path fill="#ffdb85" d="M7 3H9V5H7Z"/>
+</g>
+</defs>
+<rect width="1280" height="1280" fill="#faf8f3"/>
+<g fill="#22212a" font-family="Inter, sans-serif">
+ <path d="M75 41L84 71 113 81 84 90 75 119 66 90 37 81 66 71Z"/>
+ <path fill="#faf8f3" d="M75 68L81 81 75 94 69 81Z"/>
+ <text x="129" y="113" font-family="Cormorant Garamond, Georgia, serif" font-weight="bold" font-size="96" letter-spacing="-4">Weles</text>
+ <text x="1236" y="73" text-anchor="end" font-weight="bold" font-size="19" letter-spacing="3">STUDIUM IKONY</text>
+ <text x="1236" y="107" text-anchor="end" fill="#595963" font-size="20">Edytor kodu   /   GUI + TUI</text>
+</g>
+<g transform="translate(44 156)" font-family="Inter, sans-serif" fill="#21222c">
+ <rect width="588" height="500" fill="#dce8e7"/>
+ <text x="28" y="43" font-size="17" font-weight="600" letter-spacing="2">01</text>
+ <path stroke="#21222c" stroke-width="1.5" d="M551 36H567M559 28V44" opacity=".58"/>
+ <use xlink:href="#art1" transform="translate(118 26) scale(.6875)"/>
+ <path d="M28 393H560" stroke="#21222c" stroke-opacity=".22"/>
+ <text x="26" y="445" font-size="47" font-family="Cormorant Garamond, Georgia, serif" font-weight="bold">Tur</text>
+ <text x="30" y="476" font-size="18" fill="#41414a">Maska i gwiazda</text>
+ <use xlink:href="#micro1" transform="translate(398 438)"/>
+ <use xlink:href="#art1" transform="translate(438 430) scale(.0625)"/>
+ <use xlink:href="#art1" transform="translate(496 414) scale(.125)"/>
+</g>
+<g transform="translate(648 156)" font-family="Inter, sans-serif" fill="#21222c">
+ <rect width="588" height="500" fill="#f3e3ca"/>
+ <text x="28" y="43" font-size="17" font-weight="600" letter-spacing="2">02</text>
+ <path stroke="#21222c" stroke-width="1.5" d="M551 36H567M559 28V44" opacity=".58"/>
+ <use xlink:href="#art2" transform="translate(118 26) scale(.6875)"/>
+ <path d="M28 393H560" stroke="#21222c" stroke-opacity=".22"/>
+ <text x="26" y="445" font-size="47" font-family="Cormorant Garamond, Georgia, serif" font-weight="bold">Żmij</text>
+ <text x="30" y="476" font-size="18" fill="#41414a">Słoneczny medalion</text>
+ <use xlink:href="#micro2" transform="translate(398 438)"/>
+ <use xlink:href="#art2" transform="translate(438 430) scale(.0625)"/>
+ <use xlink:href="#art2" transform="translate(496 414) scale(.125)"/>
+</g>
+<g transform="translate(44 672)" font-family="Inter, sans-serif" fill="#21222c">
+ <rect width="588" height="500" fill="#f1dedb"/>
+ <text x="28" y="43" font-size="17" font-weight="600" letter-spacing="2">03</text>
+ <path stroke="#21222c" stroke-width="1.5" d="M551 36H567M559 28V44" opacity=".58"/>
+ <use xlink:href="#art3" transform="translate(118 26) scale(.6875)"/>
+ <path d="M28 393H560" stroke="#21222c" stroke-opacity=".22"/>
+ <text x="26" y="445" font-size="47" font-family="Cormorant Garamond, Georgia, serif" font-weight="bold">Rylec</text>
+ <text x="30" y="476" font-size="18" fill="#41414a">Monogram ze stalówką</text>
+ <use xlink:href="#micro3" transform="translate(398 438)"/>
+ <use xlink:href="#art3" transform="translate(438 430) scale(.0625)"/>
+ <use xlink:href="#art3" transform="translate(496 414) scale(.125)"/>
+</g>
+<g transform="translate(648 672)" font-family="Inter, sans-serif" fill="#21222c">
+ <rect width="588" height="500" fill="#e5e0f3"/>
+ <text x="28" y="43" font-size="17" font-weight="600" letter-spacing="2">04</text>
+ <path stroke="#21222c" stroke-width="1.5" d="M551 36H567M559 28V44" opacity=".58"/>
+ <use xlink:href="#art4" transform="translate(118 26) scale(5.5)"/>
+ <path d="M28 393H560" stroke="#21222c" stroke-opacity=".22"/>
+ <text x="26" y="445" font-size="47" font-family="Cormorant Garamond, Georgia, serif" font-weight="bold">Opiekun</text>
+ <text x="30" y="476" font-size="18" fill="#41414a">Duch z księgą kodu</text>
+ <use xlink:href="#micro4" transform="translate(398 438)"/>
+ <use xlink:href="#art4" transform="translate(438 430) scale(.5)"/>
+ <use xlink:href="#art4" transform="translate(496 414) scale(1)"/>
+</g>
+<g font-family="Inter, sans-serif" fill="#514f58" font-size="18">
+ <text x="44" y="1236" font-weight="600" letter-spacing="2">WELES   /   01–04</text>
+ <text x="1236" y="1236" text-anchor="end">Podgląd w skali   ·   16 / 32 / 64 px</text>
+</g>
+</svg>

@@ -16,6 +16,7 @@ PanelWindow {
     required property var modelData
     screen: modelData
 
+    readonly property var snowEdge: ({ x: box.x, w: box.width, y: screen ? screen.height - Config.barInset - box.height : 0 })
     readonly property int tile: Math.max(40, Config.barHeight - 16)       // a tile's side
     readonly property int edge: Math.max(1, Config.bevelDepth)
     readonly property color face: Theme.bgRaised
@@ -91,7 +92,7 @@ PanelWindow {
             anchors.fill: parent
             hoverEnabled: true
             acceptedButtons: Qt.LeftButton | Qt.RightButton
-            onClicked: ev => { if (ev.button === Qt.RightButton) t.menu(); else { Sounds.play("click"); t.clicked() } }
+            onClicked: ev => { if (ev.button === Qt.RightButton) t.menu(); else { t.clicked() } }
         }
     }
     // the ribbed grip at either end
@@ -180,13 +181,26 @@ PanelWindow {
                         const at = appTile.mapToItem(null, 0, 0)
                         Menus.open(list, at.x, 100000, panel.screen)
                     }
-                    AppIcon {
+                    Column {
                         anchors.centerIn: parent
                         anchors.verticalCenterOffset: appTile.open > 0 ? -2 : 0
-                        width: panel.tile - 16
-                        height: width
-                        source: Icons.resolve(appTile.modelData.entry ? appTile.modelData.entry.icon : "", appTile.modelData.cls)
-                        fallbackText: appTile.modelData.name
+                        spacing: 1
+                        AppIcon {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            visible: Config.taskIcons
+                            width: Math.max(12, panel.tile - 16 - (Config.taskNames ? 13 : 0))
+                            height: width
+                            source: Config.taskIcons ? Icons.resolve(appTile.modelData.entry ? appTile.modelData.entry.icon : "", appTile.modelData.cls) : ""
+                            fallbackText: appTile.modelData.name
+                        }
+                        Txt {
+                            visible: Config.taskNames
+                            width: panel.tile - 8
+                            horizontalAlignment: Text.AlignHCenter
+                            font.pixelSize: 11
+                            elide: Text.ElideRight
+                            text: appTile.modelData.name
+                        }
                     }
                     Row {                          // one mark a window, under the picture
                         anchors.horizontalCenter: parent.horizontalCenter

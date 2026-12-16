@@ -13,6 +13,7 @@ RowLayout {
     property real to: 1
     property real stepSize: 1
     property bool decimal: false
+    property string accessibleLabel: ""
     property string unit: ""
     property bool percent: false               // a 0..1 fraction shown and typed as 0..100 %
     signal moved(real value)
@@ -36,7 +37,9 @@ RowLayout {
         implicitHeight: 24
         activeFocusOnTab: true
         Accessible.role: Accessible.Slider
-        Accessible.name: root.show(root.value) + (root.percent ? " %" : root.unit ? " " + root.unit : "")
+        Accessible.name: (root.accessibleLabel ? root.accessibleLabel + ", " : "") + root.show(root.value) + (root.percent ? " %" : root.unit ? " " + root.unit : "")
+        Accessible.onIncreaseAction: root.step(root.stepSize)
+        Accessible.onDecreaseAction: root.step(-root.stepSize)
         Keys.onPressed: ev => {
             const tenth = Math.max(root.stepSize, (root.to - root.from) / 10)
             if (ev.key === Qt.Key_Left || ev.key === Qt.Key_Down) root.step(-root.stepSize)

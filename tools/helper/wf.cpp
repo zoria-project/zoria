@@ -5,6 +5,9 @@
 #include "parts.hpp"
 
 #include <unistd.h>
+#include <csignal>
+#include <sys/socket.h>
+#include <sys/syscall.h>
 
 #include <algorithm>
 #include <cmath>
@@ -21,6 +24,34 @@ std::string socketPath() {
     std::string display = env("WAYLAND_DISPLAY");
     std::string guess = env("XDG_RUNTIME_DIR", "/run/user/" + std::to_string(getuid())) + "/wayfire-" + display + "-.socket";
     return !display.empty() && display.find('/') == std::string::npos && exists(guess) ? guess : "";
+}
+
+// SDDM's helper lives in the same logind scope. Leave it alive to reap
+// Wayfire and start the greeter. Wayfire handles SIGTERM as a normal shutdown.
+static int logout(const std::string& sid) {
+    if (env("REVISH_REAL_SESSION") != "1" || !env("REVISH_TEST").empty() ||
+        sid.empty() || !std::all_of(sid.begin(), sid.end(), [](unsigned char c) { return std::isalnum(c); }) ||
+        (!env("XDG_SESSION_ID").empty() && env("XDG_SESSION_ID") != sid)) return 1;
+
+    const int fd = connectUnix(socketPath());
+    if (fd < 0) return 1;
+    struct ucred peer{};
+    socklen_t len = sizeof(peer);
+    const bool valid = getsockopt(fd, SOL_SOCKET, SO_PEERCRED, &peer, &len) == 0 &&
+                       peer.uid == getuid() && peer.pid > 1;
+    close(fd);
+    if (!valid) return 1;
+
+    // Hold a stable reference before checking the process and its login.
+    const int pidfd = syscall(SYS_pidfd_open, peer.pid, 0);
+    if (pidfd < 0) return 1;
+    const auto proc = "/proc/" + std::to_string(peer.pid);
+    const auto scope = "/session-" + sid + ".scope/";
+    const bool own = trim(readFile(proc + "/comm")) == "wayfire" &&
+                     (trim(readFile(proc + "/cgroup")) + "/").find(scope) != std::string::npos;
+    const bool sent = own && syscall(SYS_pidfd_send_signal, pidfd, SIGTERM, nullptr, 0) == 0;
+    close(pidfd);
+    return sent ? 0 : 1;
 }
 
 static std::string frame(const std::string& body) {
@@ -100,7 +131,8 @@ std::vector<std::string> workspaces(const std::string& action, int n) {
 }
 
 // the toplevels in front of their output, plus the sticky and the minimised ones, as
-// [[app-id, title, output, x, y, width, height, minimised], ...] (where it is on its output: the dock steps aside for it)
+// [[app-id, title, output, x, y, width, height, minimised, pid], ...] (where it is on its output: the dock steps aside for
+// it; ZORIAFS shows the place and the process in win/<id>/geom and pid, -1 when Wayfire does not know it)
 std::string front() {
     js::Value outs = call("window-rules/list-outputs", {}, nullptr);
     js::Value views = call("window-rules/list-views", {}, nullptr);
@@ -120,7 +152,7 @@ std::string front() {
         js::Value row = js::Value::array();
         row.push(v["app-id"].str()).push(v["title"].str()).push(o ? (*o)["name"].str() : std::string())
             .push((long long)g["x"].num()).push((long long)g["y"].num()).push((long long)g["width"].num()).push((long long)g["height"].num())
-            .push(v["minimized"].truthy());
+            .push(v["minimized"].truthy()).push(v["pid"].integer(-1));
         out.push_back({{v["app-id"].str(), v["title"].str()}, row});
     }
     std::stable_sort(out.begin(), out.end(), [](auto& a, auto& b) { return a.first < b.first; });
@@ -233,6 +265,7 @@ int main(const std::vector<std::string>& args) {
         return 2;
     }
     const std::string& cmd = args[0];
+    if (cmd == "logout") return args.size() == 2 ? logout(args[1]) : 2;
     if (cmd == "state" || cmd == "switch") {
         int n = args.size() > 1 ? atoi(args[1].c_str()) : 1;
         std::string out = joinLines(workspaces(cmd, n));

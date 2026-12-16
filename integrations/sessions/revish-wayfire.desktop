@@ -1,6 +1,6 @@
 [Desktop Entry]
-Name=ZAIAC (Wayfire)
-Comment=ZAIAC desktop on Wayfire
+Name=ZORIA (Wayfire)
+Comment=ZORIA desktop on Wayfire
 Exec=@ROOT@/scripts/start-session.sh wayfire
 TryExec=wayfire
 Type=Application

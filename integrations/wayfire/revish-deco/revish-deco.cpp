@@ -25,6 +25,8 @@
 #include <wayfire/plugin.hpp>
 #include <wayfire/core.hpp>
 #include <wayfire/output.hpp>
+#include <wayfire/workarea.hpp>
+#include "dialog.hpp"
 #include <wayfire/view.hpp>
 #include <wayfire/toplevel.hpp>
 #include <wayfire/toplevel-view.hpp>
@@ -1120,6 +1122,21 @@ class decorator_t : public wf::custom_data_t
         update_size();
     };
 
+    dialog_opening_t dialog;
+    wf::signal::connection_t<wf::view_parent_changed_signal> on_parent = [=, this] (auto*)
+    {
+        if (view->parent && view->toplevel())
+        {
+            dialog.begin(view->toplevel()->pending());
+            apply_margins();
+        }
+    };
+    wf::signal::connection_t<wf::view_set_output_signal> on_output = [=, this] (auto*)
+    {
+        if (view->parent && view->get_output() && view->toplevel() && dialog.until > dialog_opening_t::clock::now())
+            apply_margins();
+    };
+
     decorator_t(wayfire_toplevel_view v, const look_t *l) : view(v), look(l)
     {
         node = std::make_shared<deco_node_t>(v, l);
@@ -1130,12 +1147,15 @@ class decorator_t : public wf::custom_data_t
         view->connect(&on_title);
         view->connect(&on_geometry);
         view->connect(&on_fullscreen);
+        view->connect(&on_parent);
+        view->connect(&on_output);
         auto data = std::make_unique<margins_data_t>();
         data->deco = this;
         view->toplevel()->store_data(std::move(data));
         node->set_active(view->activated);
         update_size();
         update_dim();
+        if (view->parent) dialog.begin(view->toplevel()->pending());
         apply_margins();
     }
 
@@ -1165,9 +1185,20 @@ class decorator_t : public wf::custom_data_t
         return {(double)b, (double)b, (double)b, (double)(b + look->title_height())};
     }
 
+    void configure()
+    {
+        auto top = view->toplevel();
+        auto& pending = top->pending();
+        const auto frame = margins(pending.fullscreen);
+        if (view->parent && view->get_output() && dialog.until > dialog_opening_t::clock::now())
+            dialog.fit(pending, frame, view->get_output()->workarea->get_workarea(),
+                top->get_min_size(), top->get_max_size());
+        pending.margins = frame;
+    }
+
     void apply_margins()
     {
-        view->toplevel()->pending().margins = margins(view->toplevel()->pending().fullscreen);
+        configure();
         wf::get_core().tx_manager->schedule_object(view->toplevel());
     }
 
@@ -1270,7 +1301,7 @@ class plugin_t : public wf::plugin_interface_t
 
             if (auto data = toplevel->get_data<margins_data_t>())
             {
-                toplevel->pending().margins = data->deco->margins(toplevel->pending().fullscreen);
+                data->deco->configure();
             }
         }
     };

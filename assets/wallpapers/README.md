@@ -6,7 +6,7 @@ whose pixels did not change is left alone; `--check` only compares).
 
 | File | Preset | Brief |
 |---|---|---|
-| `sky-glass.png` | SKY GLASS | Optimistic glassy daylight: saturated blue sky, soft white clouds, a warm lens-flare sun at upper right, three layers of green hills with lit crests, scattered water bubbles with a highlight and a rim. Calm, no text, nothing near the bottom 12% (the taskbar covers it). |
+| `sky-glass.png` | CIRRUS | Optimistic glassy daylight: saturated blue sky, soft white clouds, a warm lens-flare sun at upper right, three layers of green hills with lit crests, scattered water bubbles with a highlight and a rim. Calm, no text, nothing near the bottom 12% (the taskbar covers it). |
 | `porcelain-light.png` | PORCELAIN | Pale cool paper with a few large soft pastel lights (blue, pink, peach). No objects. |
 | `aurora-night.png` | AURORA GLASS | Deep indigo night, faint stars, two curtains of green and violet light. |
 | `neon-city.png` | NEON NOIR | Dark violet skyline with lit edges, a magenta and cyan horizon, a receding grid, rain. |
@@ -31,7 +31,7 @@ for the login panel. Signs are made-up strokes: no words, no one else's names or
 | `supper` | VESPER, LANTERN, ASHEN | The count at the middle of a long candlelit table with twelve guests: one holds out garlic, two doze, one counts a purse; a moon with bats in the right window. | The empty hall: the chairs, his tall one, one bat left hanging. |
 | `servers` | STANDARD, WARDEN, CARBON | A server room after hours: the cat asleep on a warm rack, a robot vacuum dragging out a cable (one server blinks red), a rubber duck on the crash cart. | The aisle humming on its own. |
 | `teahouse` | PORCELAIN, LICHEN, RAKU | A tea house of cats: the ginger one whisks, the grey one sleeps, the calico stares, the black one has just pawed the raku cup off the table. | The cup back on the table's end. |
-| `ridges` | SKY GLASS, LAGOON, STARGLASS | Ridge after ridge in the Appalachians, mist in the valleys, a fire lookout and a cabin: a bear off with a picnic basket, the cat in a balloon, a hiker with the map upside down (fireflies at night). | The ridges, the lookout, the cabin's smoke. |
+| `ridges` | CIRRUS, LAGOON, STARGLASS | Ridge after ridge in the Appalachians, mist in the valleys, a fire lookout and a cabin: a bear off with a picnic basket, the cat in a balloon, a hiker with the map upside down (fireflies at night). | The ridges, the lookout, the cabin's smoke. |
 | `neon` | GHOST, ABYSSAL, TUNGSTEN | A neon city in the rain: the cat's noodle stall, a robot slurping at the counter, someone under a lit umbrella, a drone with a take-away, a koi airship. | The stall, the signs and the rain. |
 | `workshop` | SLAB WORKSPACE, OXIDE, BRASS | The robots' coffee break: one oils another's knee, a third waits at the machine, a small one charges on the bench, the cat in a crate of spare parts. | A mug left under the spout. |
 | `office` | ATTACHE | An office after hours: the matte black laptop open under the desk lamp, red pointing stick and blue Enter key, the tabby on the folders with a paw on the keys and its chart going up, steam off the mug, paper that missed the basket; the blinds and the city at night, the clock at a minute to twelve. | The same office with the screen asleep. |
@@ -44,7 +44,7 @@ for the login panel. Signs are made-up strokes: no words, no one else's names or
 Each preset names its desktop picture (`config.presetWallpaper`, the scene's quiet one) and the desktop shows it until you
 choose your own wallpaper (Settings → Wallpaper → Desktop picture brings it back); every picture above stays there to be
 chosen by hand. The login screen shows the look's `greeter` (assets/locks.json), else its lock `background`. The lock
-screen adapter (`revish-helper's lock screen`) keeps its `background` (SKY GLASS's liquid sky, the naves, …).
+screen adapter (`revish-helper's lock screen`) keeps its `background` (CIRRUS's liquid sky, the naves, …).
 
 Briefs for artists who want to replace them: keep the colour roles of the preset palette, keep the focal point
 off the centre (the clock sits there on the lock screen), and keep a quiet band along the bottom edge.

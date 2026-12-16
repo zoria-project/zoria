@@ -4,12 +4,10 @@
 // every picture comes out pixel for pixel as the Python drew it.
 //
 //   revish-assets wallpapers [OUT_DIR] [NAME ...]    default assets/wallpapers; NAME e.g. sky-glass.png
-//   revish-assets cursor [OUT_DIR]                   SKY GLASS's cursors, default assets/cursors/revish-sky-glass
+//   revish-assets cursor [OUT_DIR]                   CIRRUS's cursors, default assets/cursors/revish-cirrus
 //   revish-assets cursor NAME [OUT_DIR]              a plain theme (porcelain, slab-workspace, ...), default assets/cursors/revish-NAME
 //   revish-assets app-icons [OUT_DIR]               NOX's pixel logo, default assets/app-icons
 //   revish-assets nox-cat [OUT_DIR]                 NOX's mascot, four 32 x 32 frames, default assets/nox
-//   revish-assets sounds [OUT_DIR]                   the interface sounds (sounds.hpp), default assets/sounds
-//   revish-assets sound-demo FILE.wav                all of them in a row, to listen to
 //   --force                                          write every file, also those whose pixels are already the same
 //   --check                                          write nothing: say which files differ from what would be drawn
 //
@@ -21,7 +19,6 @@
 #include "pil.hpp"
 #include "pyrandom.hpp"
 #include "scenes.hpp"
-#include "sounds.hpp"
 
 #include <QImage>
 
@@ -411,7 +408,7 @@ static Image ceramic() {
     return grain(img, 3);
 }
 
-// SKY GLASS, liquid sky: a deep sky, two great glass bubbles with light rims, smaller ones rising, light on the water
+// CIRRUS, liquid sky: a deep sky, two great glass bubbles with light rims, smaller ones rising, light on the water
 static Image liquidSky() {
     Image img = convert(vgradient({{0, {8, 52, 98}}, {0.55, {24, 110, 186}}, {0.82, {104, 178, 230}}, {1, {40, 120, 190}}}), RGBA);
     img = alphaComposite(img, glow(1500, 160, 420, {230, 246, 255}, 0.55));
@@ -642,7 +639,7 @@ static void finishTheme(const fs::path& out, const std::string& name, const std:
     if (!checkOnly) printf("%s\n", out.c_str());
 }
 
-// SKY GLASS: a white arrow with a blue-grey outline and a soft shadow; busy is a spinning blue ring
+// CIRRUS: a white arrow with a blue-grey outline and a soft shadow; busy is a spinning blue ring
 static void skyGlass(const fs::path& out) {
     makeDirs(out / "cursors");
     std::vector<Frame> arrows, rings;
@@ -650,7 +647,7 @@ static void skyGlass(const fs::path& out) {
     for (int s : SIZES) for (int p = 0; p < 360; p += 30) rings.push_back(ring(s, p));
     writeCursor(out / "cursors/left_ptr", arrows);
     writeCursor(out / "cursors/wait", rings);
-    finishTheme(out, "revish-sky-glass", "ReviSH SKY GLASS cursors: white arrow, blue-grey outline");
+    finishTheme(out, "revish-cirrus", "ReviSH CIRRUS cursors: white arrow, blue-grey outline");
 }
 
 // the glass, modern, retro and text-mode presets: a plain arrow and a ring in the preset's accent
@@ -953,24 +950,6 @@ static int noxCat(const fs::path& out) {
     return 0;
 }
 
-// ===================================================================================================== sounds
-static bool sameBytes(const fs::path& path, const std::string& bytes) {
-    std::ifstream in(path, std::ios::binary);
-    if (!in) return false;
-    std::string have((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-    return have == bytes;
-}
-static void writeBytes(const fs::path& path, const std::string& bytes) {
-    if (!force && sameBytes(path, bytes)) return;
-    if (checkOnly) return mismatch(path);
-    std::ofstream(path, std::ios::binary | std::ios::trunc) << bytes;
-}
-static int soundFiles(const fs::path& out) {
-    makeDirs(out);
-    for (auto& [name, buf] : sounds::all()) writeBytes(out / (name + ".wav"), sounds::wav(buf));
-    return 0;
-}
-
 // ===================================================================================================== main
 static int run(const std::string& cmd, std::vector<std::string> args, const fs::path& root);
 
@@ -983,7 +962,7 @@ int main(int argc, char** argv) {
     }
     fs::path root = fs::weakly_canonical(fs::path(argv[0])).parent_path().parent_path();   // bin/revish-assets in a checkout
     if (args.empty()) {
-        fprintf(stderr, "usage: revish-assets wallpapers [OUT_DIR] [NAME ...] | cursor [NAME] [OUT_DIR] | app-icons [OUT_DIR] | nox-cat [OUT_DIR] | sounds [OUT_DIR] | sound-demo FILE  [--force|--check]\n");
+        fprintf(stderr, "usage: revish-assets wallpapers [OUT_DIR] [NAME ...] | cursor [NAME] [OUT_DIR] | app-icons [OUT_DIR] | nox-cat [OUT_DIR]  [--force|--check]\n");
         return 2;
     }
     std::string cmd = args[0];
@@ -1004,13 +983,11 @@ static int run(const std::string& cmd, std::vector<std::string> args, const fs::
             plainTheme(args.size() > 1 ? fs::path(args[1]) : root / ("assets/cursors/revish-" + args[0]), args[0]);
             return 0;
         }
-        skyGlass(args.empty() ? root / "assets/cursors/revish-sky-glass" : fs::path(args[0]));
+        skyGlass(args.empty() ? root / "assets/cursors/revish-cirrus" : fs::path(args[0]));
         return 0;
     }
     if (cmd == "app-icons") return appIcons(args.empty() ? root / "assets/app-icons" : fs::path(args[0]));
     if (cmd == "nox-cat") return noxCat(args.empty() ? root / "assets/nox" : fs::path(args[0]));
-    if (cmd == "sounds") return soundFiles(args.empty() ? root / "assets/sounds" : fs::path(args[0]));
-    if (cmd == "sound-demo" && args.size() == 1) { std::ofstream(args[0], std::ios::binary | std::ios::trunc) << sounds::wav(sounds::demo()); return 0; }
     fprintf(stderr, "revish-assets: unknown command %s\n", cmd.c_str());
     return 2;
 }

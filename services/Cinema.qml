@@ -52,6 +52,6 @@ Singleton {
     }
 
     function notify(title, body) {
-        Quickshell.execDetached(["notify-send", "-a", "ZAIAC", "-i", "video-display", title, body])
+        Quickshell.execDetached(["notify-send", "-a", "ZORIA", "-i", "video-display", title, body])
     }
 }

@@ -1,6 +1,6 @@
 [Desktop Entry]
-Name=ZAIAC (Hyprland)
-Comment=ZAIAC desktop on Hyprland
+Name=ZORIA (Hyprland)
+Comment=ZORIA desktop on Hyprland
 Exec=@ROOT@/scripts/start-session.sh hyprland
 TryExec=Hyprland
 Type=Application

@@ -30,6 +30,36 @@ Singleton {
     function key(h) { return h.prog + "|" + h.ip }
     function label(h) { return h ? (h.host || h.ip) : "" }
     function select(h) { if (h) { selected = key(h); program = h.prog } }
+
+    // SONAR as an application (ROADMAP Open work 7.4): the readings, the notice of new hosts and the firewall's commands
+    // stay in the shell, which reads while the panel is open wherever it is; the application shows the readings
+    // (services/HostedMirror.qml) and sends what is clicked. The host it looks at goes both ways (a notice's "Show").
+    HostedMirror {
+        id: mirror
+        key: "net"
+        state: ({ hosts: root.hosts, listen: root.listen, firewall: root.firewall, quiet: root.quiet, ready: root.ready,
+                  selected: root.selected, program: root.program, staged: root.staged, applying: root.applying, applyNote: root.applyNote })
+        onReceived: s => {
+            root.hosts = s.hosts || []; root.listen = s.listen || []; if (s.firewall) root.firewall = s.firewall
+            root.quiet = s.quiet || []; root.ready = !!s.ready
+            root.staged = s.staged || []; root.applying = !!s.applying; root.applyNote = s.applyNote || ""
+            if (!mirror.quiet()) { root.selected = s.selected || ""; root.program = s.program || "" }
+        }
+    }
+    function sendView() { mirror.forward("view", [selected, program], true) }
+    onSelectedChanged: if (mirror.inApp && mirror.synced && !mirror.applying) Qt.callLater(sendView)
+    onProgramChanged: if (mirror.inApp && mirror.synced && !mirror.applying) Qt.callLater(sendView)
+    function fromApp(fn, a) {
+        switch (fn) {
+        case "view": selected = String(a[0] || ""); program = String(a[1] || ""); break
+        case "stage": stage(String(a[0]), a[1], !!a[2]); break
+        case "unstage": unstage(String(a[0])); break
+        case "revert": revert(); break
+        case "apply": apply(); break
+        default: return false
+        }
+        return true
+    }
     // the programs on the map: how many hosts, their traffic, whether one of them is new
     readonly property var programs: {
         const by = {}
@@ -48,12 +78,13 @@ Singleton {
     property var queue: []
     function isBlocked(ip) { return (firewall.blocked || []).indexOf(ip) >= 0 }
     function isStaged(ip) { return staged.some(s => s.ip === ip) }
-    function stage(ip, text, undo) { if (!isStaged(ip)) { staged = staged.concat([{ ip: ip, label: text || ip, undo: !!undo }]); applyNote = "" } }
-    function unstage(ip) { staged = staged.filter(s => s.ip !== ip) }
-    function revert() { staged = []; applyNote = "" }
+    function stage(ip, text, undo) { if (mirror.forward("stage", [ip, text || "", !!undo])) return; if (!isStaged(ip)) { staged = staged.concat([{ ip: ip, label: text || ip, undo: !!undo }]); applyNote = "" } }
+    function unstage(ip) { if (mirror.forward("unstage", [ip])) return; staged = staged.filter(s => s.ip !== ip) }
+    function revert() { if (mirror.forward("revert")) return; staged = []; applyNote = "" }
     // one rule per host and direction, each through pkexec (the system asks for the password); stops at a refusal
     readonly property int questions: staged.length * (firewall.incoming === "allow" ? 2 : 1)
     function apply() {
+        if (mirror.forward("apply")) return
         if (applying || staged.length === 0) return
         applying = true
         applyNote = ""
@@ -117,15 +148,22 @@ Singleton {
     onActiveChanged: if (!active) ready = false
     Process {
         id: watch
-        running: root.active && !Debug.off("sonar")
+        running: root.active && !mirror.inApp && !Debug.off("sonar")
         command: [root.helper, "sonar", "watch", "2"]
         stdout: SplitParser { onRead: line => root.parse(line) }
     }
     Timer {                                 // with the panel closed: only the new hosts, for the notice
         interval: 20000
         repeat: true
-        running: Config.sonarNewHosts && !root.active && !Debug.off("sonar")
+        running: Config.sonarNewHosts && !root.active && !mirror.inApp && !Debug.off("sonar")
         onTriggered: if (!check.running) check.running = true
+    }
+    // one reading while the panel is closed (ZORIAFS: sonar/ctl refresh), so that sonar/hosts and listen are not empty
+    function refresh() { if (!mirror.inApp && !root.active && !once.running) once.running = true }
+    Process {
+        id: once
+        command: [root.helper, "sonar", "once"]
+        stdout: StdioCollector { onStreamFinished: root.parse(text.trim()) }
     }
     Process {
         id: check
@@ -151,6 +189,7 @@ Singleton {
         if (news.length > 3) lines.push("and " + (news.length - 3) + " more")
         const args = ["notify-send", "-a", "SONAR", "-i", "network-wireless", "-A", "show=Show in SONAR"]
         if (progs.length === 1) args.push("-A", "quiet=Not for " + progs[0])
+        args.push("-A", "mute=Mute SONAR")
         noticeComponent.createObject(root, { command: args.concat([Theme.say("NEW HOST"), lines.join("\n")]), first: news[0], prog: progs.length === 1 ? progs[0] : "" })
     }
     Component {
@@ -164,6 +203,7 @@ Singleton {
                 onStreamFinished: {
                     const a = text.trim()
                     if (a === "show") { Panels.setOpen("net", true); root.selected = notice.first.prog + "|" + notice.first.ip; root.program = notice.first.prog }
+                    else if (a === "mute") Settings.setConfig("sonarNewHosts", false)
                     else if (a === "quiet" && notice.prog !== "") Quickshell.execDetached([root.helper, "sonar", "quiet", notice.prog])
                 }
             }

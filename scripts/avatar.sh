@@ -5,7 +5,7 @@
 #   avatar.sh pick          ask for a picture (kdialog, else zenity) and print its path; exit 1 when nothing was chosen
 #   avatar.sh keep FILE     copy FILE to $XDG_STATE_HOME/revish/avatar-<time>.<ext> (the shell's own copy: the original may
 #                           move or go) and print the copy's path; older copies are removed
-#   avatar.sh crop FILE X Y SIDE   the square at (X, Y) of FILE, as the shell's own 512 px copy (the original is never
+#   avatar.sh crop FILE X Y SIDE   the square at (X, Y) of FILE, as the shell's own 1024 px copy (the original is never
 #                           touched); prints the copy's path. avatar.sh size FILE prints its width and height.
 #
 # Nothing here writes ~/.face or the account's picture: those belong to the login screen and to other desktops.
@@ -50,7 +50,7 @@ case "${1:-}" in
         ext="$(printf '%s' "${src##*.}" | tr '[:upper:]' '[:lower:]')"
         case "$ext" in png|jpg|jpeg|webp|svg|gif|bmp) ;; *) ext=png ;; esac
         mkdir -p "$state"
-        dest="$state/avatar-$(date +%s).$ext"
+        dest="$state/avatar-$(date +%s%N).$ext"
         cp -- "$src" "$dest.part" && mv -- "$dest.part" "$dest"
         for old in "$state"/avatar-*; do [ "$old" = "$dest" ] || rm -f -- "$old"; done
         printf '%s\n' "$dest" ;;
@@ -61,8 +61,8 @@ case "${1:-}" in
         [ -x "$tool" ] || { echo "the picture tool is not built (scripts/build-imaging.sh)" >&2; exit 2; }
         if [ "$1" = size ]; then exec "$tool" size "$src"; fi
         mkdir -p "$state"
-        dest="$state/avatar-$(date +%s).png"
-        "$tool" crop "$src" "${3:-0}" "${4:-0}" "${5:-0}" "$dest.part.png" >/dev/null || { rm -f -- "$dest.part.png"; exit 1; }
+        dest="$state/avatar-$(date +%s%N).png"
+        "$tool" crop "$src" "${3:-0}" "${4:-0}" "${5:-0}" "$dest.part.png" 1024 >/dev/null || { rm -f -- "$dest.part.png"; exit 1; }
         mv -- "$dest.part.png" "$dest"
         for old in "$state"/avatar-*; do [ "$old" = "$dest" ] || rm -f -- "$old"; done
         printf '%s\n' "$dest" ;;

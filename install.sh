@@ -1,12 +1,14 @@
 #!/bin/sh
-# ZAIAC installer for Hyprland and Wayfire (labwc is offered as experimental).
+# ZORIA installer for Hyprland and Wayfire (labwc is offered as experimental).
 #
 #   ./install.sh               ask what you want, show the plan, then do it (in a terminal: full-screen pages, the keys
 #                              at the foot of each; --plain asks in plain lines instead)
 #   ./install.sh --plan        ask, show the plan, and stop there (nothing is changed)
 #   ./install.sh --yes         no questions: what is installed already, the default preset, no extras
+#   ./install.sh --sddm        include the ZORIA theme for SDDM in the full setup
+#   ./install.sh --sddm-only   apply just the login theme for the active preset (or --preset NAME)
 #   ./install.sh --check       only report what is installed and what is missing
-#   ./install.sh --uninstall   remove the ZAIAC parts again
+#   ./install.sh --uninstall   remove the ZORIA parts again
 #   ./install.sh --no-fish-profile   with any of the above that install: leave out the profile for interactive fish
 #                              (and take away one that was installed); without it the profile goes in beside your
 #                              config.fish, which is never touched: ls, ll and la through eza, and the usual shortcuts
@@ -16,7 +18,7 @@
 #   1. the compositors (at least one: Hyprland and Wayfire are supported, labwc is experimental)
 #   2. the look to start on (the preset families; every one can be changed later in Settings)
 #   3. optional software, by kind: terminals, file managers, browsers, media, virtual machines, containers, local AI
-#   4. what ZAIAC's own features use and is missing here
+#   4. what ZORIA's own features use and is missing here
 #   5. the author's other programs, as they are on GitHub today (github.com/Re-V0: asked when you get there)
 # Then it shows one plan: the packages, the downloads, the setup. Nothing is installed before you say yes to it. The
 # commands that need root are run with sudo only if you say so; otherwise they are printed for you to run. When a
@@ -25,7 +27,7 @@
 # Inside, every list (what was picked, the packages, the files) is one entry a line, never words glued together, and a
 # command is run from its separate words: a name can not run into its neighbour.
 #
-# The setup itself is part of ZAIAC's own program (tools/helper, C++): a checkout builds it first (c++ and nothing else).
+# The setup itself is part of ZORIA's own program (tools/helper, C++): a checkout builds it first (c++ and nothing else).
 set -u
 here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 helper="$here/bin/revish-helper"
@@ -34,42 +36,75 @@ nl='
 tab=$(printf '\t')
 
 # ---- how it looks
-if [ -t 1 ] && [ -z "${NO_COLOR:-}" ]; then B=$(printf '\033[1m'); D=$(printf '\033[2m'); G=$(printf '\033[32m'); Y=$(printf '\033[33m'); R=$(printf '\033[31m'); N=$(printf '\033[0m')
-else B=""; D=""; G=""; Y=""; R=""; N=""; fi
+if [ -t 1 ] && [ "${TERM:-dumb}" != dumb ] && [ -z "${NO_COLOR:-}" ]; then A=$(printf '\033[1;38;2;242;140;40m'); B=$(printf '\033[1m'); D=$(printf '\033[2m'); G=$(printf '\033[32m'); Y=$(printf '\033[33m'); R=$(printf '\033[31m'); N=$(printf '\033[0m')
+else A=""; B=""; D=""; G=""; Y=""; R=""; N=""; fi
 say() { printf '%s\n' "$*"; }
 ui=""               # set further down: the questions as full-screen pages
-title() { [ -n "$ui" ] && return 0; printf '\n%s%s%s\n' "$B" "$1" "$N"; [ -n "${2:-}" ] && printf '%s%s%s\n' "$D" "$2" "$N"; return 0; }
+title() {
+    [ -n "$ui" ] && return 0
+    printf '\n%s%s%s\n' "$A" "$1" "$N"
+    [ -z "${2:-}" ] || printf '%s%s%s\n' "$D" "$2" "$N"
+}
 
-# ---- ZAIAC's own program, built here when it is missing or older than its source; what it compiles is shown
+# ---- ZORIA's own program, built here when it is missing or older than its source; what it compiles is shown
 if [ ! -x "$helper" ] || [ -w "$here" ]; then
-    command -v c++ >/dev/null 2>&1 || [ -x "$helper" ] || { echo "a C++ compiler is required to build ZAIAC (sudo pacman -S --needed gcc)" >&2; exit 1; }
+    command -v c++ >/dev/null 2>&1 || [ -x "$helper" ] || { echo "a C++ compiler is required to build ZORIA (sudo pacman -S --needed gcc)" >&2; exit 1; }
     stale=""
     [ -x "$helper" ] || stale=1
     [ -n "$stale" ] || [ -n "$(find "$here/tools/helper" -newer "$helper" \( -name '*.cpp' -o -name '*.hpp' \) 2>/dev/null | sed -n 1p)" ] && stale=1
     if [ -n "$stale" ]; then
-        say "${B}Building ZAIAC's own program${N} ${D}(tools/helper; the first time takes about a minute)${N}" >&2
-        REVISH_BUILD_PROGRESS=1 sh "$here/scripts/build-helper.sh" --if-stale >&2 || { [ -x "$helper" ] || { say "${R}it did not build: see the compiler's words above${N}" >&2; exit 1; }; }
-        say "${G}built${N}" >&2
+        say "${B}Building ZORIA's own program${N} ${D}(tools/helper; the first time takes about a minute)${N}" >&2
+        if REVISH_BUILD_PROGRESS=1 sh "$here/scripts/build-helper.sh" --if-stale >&2; then
+            say "${G}Helper ready${N}" >&2
+        elif [ -x "$helper" ]; then
+            say "${Y}Build failed. Using the previous helper.${N}" >&2
+        else
+            say "${R}Build failed. Check the compiler output above.${N}" >&2
+            exit 1
+        fi
     fi
 fi
 
 # ---- the old one-shot forms go straight to the setup, as before
+sddm_theme=""; theme_only=""; system=""
 plan_only=""; yes=""; preset=""; pass=""; want_next=""; plain=""
 for a in "$@"; do
     if [ -n "$want_next" ]; then preset=$a; want_next=""; continue; fi
     case "$a" in
+        --sddm) sddm_theme=1 ;;
+        --sddm-only) theme_only=1 ;;
+        --system) system=1 ;;
+        -h|--help)
+            say "  --sddm-only      apply only the SDDM theme for the active preset (or --preset NAME)"
+            say "                   add --plan to preview the change without applying it"
+            exec "$helper" install --help ;;
         --plan) plan_only=1 ;;
         --plain) plain=1 ;;
         --yes|-y) yes=1 ;;
-        --check|--uninstall|--deps-json|--deps-tsv|--github-repos|--github-packages|-h|--help) exec "$helper" install "$@" ;;
+        --check|--uninstall|--deps-json|--deps-tsv|--github-repos|--github-packages) exec "$helper" install "$@" ;;
         --preset=*) preset=${a#--preset=} ;;
         --preset) want_next=1 ;;
         *) pass="$pass$a$nl" ;;                              # one option a line: passed on as they came
     esac
 done
+[ -z "$want_next" ] || { say "--preset requires a name" >&2; exit 2; }
+if [ -n "$theme_only" ]; then
+    [ -z "$pass" ] || { say "--sddm-only cannot run other setup actions" >&2; exit 2; }
+    cfg="${REVISH_BASE_CONFIG_HOME:-${XDG_CONFIG_HOME:-$HOME/.config}}"
+    [ -n "$preset" ] || preset=$(cat "$cfg/revish/preset" 2>/dev/null || echo standard)
+    "$helper" adapter sddm "$preset" >/dev/null || exit 1
+    say "${A}ZORIA  ·  SDDM${N}  $preset"
+    say "  Login theme for all users at next login. The desktop and display manager stay running."
+    if [ -n "$plan_only" ]; then say "--plan: nothing was changed."; exit 0; fi
+    if [ -n "$yes" ]; then
+        say "No sudo in --yes mode. Run --sddm-only without --yes to apply the theme."
+        exit 0
+    fi
+    exec sh "$here/scripts/install-sddm.sh" --apply "$preset"
+fi
 # run the setup with what was passed on, each option its own word:  setup [MORE...]
 setup() {
-    set -- "$@"
+    [ -z "$sddm_theme" ] || set -- "$@" --sddm
     old_ifs=$IFS; IFS=$nl
     # shellcheck disable=SC2086
     set -- "$@" $pass
@@ -78,6 +113,8 @@ setup() {
 }
 # No one to ask (a script, a pipe) and no questions wanted: the setup alone, exactly as before the questions existed
 if [ ! -t 0 ] && [ -z "$yes" ] && [ -z "$plan_only" ] && [ -z "${REVISH_INSTALL_ANSWERS:-}" ]; then
+    # Without a wizard there is no final sudo choice. Honour the explicit flag.
+    [ -z "$system" ] || pass="$pass--system$nl"
     if [ -n "$preset" ]; then setup --preset "$preset"; else setup; fi
 fi
 
@@ -95,14 +132,19 @@ have() {            # is this package on the computer
     pacman -Qq "$1" >/dev/null 2>&1
 }
 command -v pacman >/dev/null 2>&1 || [ -n "${REVISH_INSTALL_INSTALLED+x}" ] || {
-    say "${Y}This installer proposes packages by their Arch names (pacman). On another system it only sets ZAIAC up:${N}"
+    if [ -n "$plan_only" ]; then
+        say "Package planning requires pacman. --plan: nothing was changed."
+        exit 0
+    fi
+    if [ -n "$system" ] && [ -z "$yes" ]; then pass="$pass--system$nl"; fi
+    say "${Y}This installer proposes packages by their Arch names (pacman). On another system it only sets ZORIA up:${N}"
     if [ -n "$preset" ]; then setup --preset "$preset"; else setup; fi
 }
 
 # ---- the pages (tools/helper/tui.cpp): in a terminal, with someone at it, each question is one full-screen page. Asked
 # for plain lines (--plain), answered from a file, or with no terminal to draw on, the questions are plain lines as before.
 [ -t 0 ] && [ -t 1 ] && [ -z "$yes" ] && [ -z "$answers" ] && [ -z "$plain" ] && [ "${TERM:-dumb}" != dumb ] && ui=1
-steps="Compositors|Look|Software|Features|More|Plan"
+steps="Compositors|Look|Software|Features|Parts|More|Plan"
 spec=""
 [ -n "$ui" ] && { spec=$(mktemp "${TMPDIR:-/tmp}/revish-install.XXXXXX") || ui=""; }
 [ -n "$spec" ] && trap 'rm -f "$spec"' EXIT
@@ -116,17 +158,39 @@ page() {
         *) ui=""; return 1 ;;
     esac
 }
+# Both pickers display the theme as an action, never as a pacman package.
+describe_entry() {
+    label=$1
+    all=1
+    if [ "$1" = "@sddm" ]; then
+        label="ZORIA SDDM theme"
+        all=""
+    else
+        for p in $1; do have "$p" || all=""; done
+    fi
+}
 # entries ITEMS [PICKED] -> lines for "$spec" from "name<TAB>words" lines: what is here marked, what is in PICKED ticked
 entries() {
     printf '%s\n' "$1" | while IFS=$tab read -r name words; do
         [ -n "$name" ] || continue
-        flags=""; all=1
-        for p in $name; do have "$p" || all=""; done
+        flags=""
+        describe_entry "$name"
         [ -n "$all" ] && flags="installed"
         case "$name" in labwc) flags="$flags warn" ;; esac
         case "$nl${2:-}" in *"$nl$name$nl"*) flags="$flags on" ;; esac
-        printf 'I\t%s\t%s\t%s\t%s\n' "$name" "$name" "$words" "$flags"
+        printf 'I\t%s\t%s\t%s\t%s\n' "$name" "$label" "$words" "$flags"
     done
+}
+
+# Empty columns matter (e.g. a preset with no parent). IFS would merge
+# consecutive tabs. Split in the shell instead of spawning cut for each field.
+fields() {
+    rest="$1$tab$tab$tab$tab$tab"
+    f1=${rest%%"$tab"*}; rest=${rest#*"$tab"}
+    f2=${rest%%"$tab"*}; rest=${rest#*"$tab"}
+    f3=${rest%%"$tab"*}; rest=${rest#*"$tab"}
+    f4=${rest%%"$tab"*}; rest=${rest#*"$tab"}
+    f5=${rest%%"$tab"*}
 }
 
 # ---- lists: one entry a line
@@ -158,10 +222,10 @@ show() {
     printf '%s\n' "$1" | while IFS=$tab read -r name words; do
         [ -n "$name" ] || continue
         i=$((i + 1))
-        mark=""; all=1
-        for p in $name; do have "$p" || all=""; done
+        mark=""
+        describe_entry "$name"
         [ -n "$all" ] && mark="${G}installed${N}"
-        printf '  %s%2d%s  %-24s %s%s%s  %s\n' "$B" "$i" "$N" "$name" "$D" "$words" "$N" "$mark"
+        printf '  %s%2d%s  %-24s %s%s%s  %s\n' "$B" "$i" "$N" "$label" "$D" "$words" "$N" "$mark"
     done
 }
 first_column() { printf '%s\n' "$1" | cut -f1 | grep . ; }
@@ -170,18 +234,43 @@ width=$( (stty size 2>/dev/null || echo "24 100") | cut -d' ' -f2); case "$width
 [ "$width" -gt 120 ] && width=120; [ "$width" -lt 50 ] && width=50
 wrap() { printf '%s\n' "$1" | fold -s -w $((width - 9)) | sed 's/[[:space:]]*$//; s/^/        /'; }
 
-say "${B}ZAIAC${N}  a desktop shell for Hyprland and Wayfire"
+say "${A}ZORIA${N}  ${B}SETUP${N}   ·   Hyprland / Wayfire / labwc (experimental)"
 say "${D}Nothing is installed or changed until you have seen the plan and said yes.${N}"
 
+# ---------------------------------------------------------------------------------------------- welcome
+# Before the questions: what is safe to try. Every choice below can be undone, so the page invites trying things.
+welcome="Pick what looks interesting, not what looks safe: nothing here is for good.
+The look is a starting point. Settings → Presets swaps the whole desktop in one click, and you can switch back.
+Left-click the desktop to move the bar, the dock and widgets around; Ctrl+Z takes back each step.
+Your own compositor configs are backed up before ZORIA writes beside them, and your config.fish is never touched.
+Leave out any part on the Parts page, and run the installer again later to add it.
+./install.sh --uninstall takes ZORIA away again; the packages you add stay yours.
+Try the zoria command in a terminal (zoria stat, zoria ls): the desktop is a filesystem you can read and write."
+if [ -n "$ui" ]; then
+    { printf '%s\n' "$welcome" | sed 's/^/T\t/'
+      printf 'I\tgo\tStart\ton to the questions (still nothing is changed)\t\n'
+      printf 'I\tleave\tLeave\tnothing is changed\t\n'; } > "$spec"
+    if page confirm 0 "Welcome to ZORIA" "A desktop to play with. Here is why you can try anything:"; then
+        case "$picked" in leave*) say "Nothing was changed."; exit 0 ;; esac
+    fi
+fi
+if [ -z "$ui" ]; then
+    title "Welcome" "A desktop to play with. Here is why you can try anything:"
+    printf '%s\n' "$welcome" | while IFS= read -r line; do printf '%s  · %s%s\n' "$D" "$line" "$N"; done
+fi
+
 wanted=""                                   # every package asked for: one a line
-want() { for p in $1; do wanted="$wanted$p$nl"; done; }          # an entry's packages, each on its own line
+want() {
+    if [ "$1" = "@sddm" ]; then sddm_theme=1; return; fi
+    for p in $1; do wanted="$wanted$p$nl"; done
+}
 want_all() { old=$IFS; IFS=$nl; for e in $1; do IFS=$old; want "$e"; IFS=$nl; done; IFS=$old; }
 
 # ---------------------------------------------------------------------------------------------- 1. the compositors
 title "1. Compositors" "Hyprland and Wayfire are supported; labwc is experimental. At least one; you pick one at login."
 comps_all="hyprland${tab}tiling and floating, the most effects
 wayfire${tab}floating, plugins, the 3D desktop
-labwc${tab}EXPERIMENTAL: light stacking windows; parts of ZAIAC are missing there"
+labwc${tab}EXPERIMENTAL: light stacking windows; parts of ZORIA are missing there"
 there=""; for c in hyprland wayfire labwc; do have "$c" && there="$there $c"; done
 if [ -z "$ui" ]; then
     show "$comps_all"
@@ -193,15 +282,15 @@ while :; do
         entries "$comps_all" > "$spec"
         page multi 1 "Compositors" "Hyprland and Wayfire are supported; labwc is experimental. You pick one at login.$([ -n "$there" ] && printf ' Here already:%s; add more if you like.' "$there" || printf ' None is installed yet: pick at least one.')$comp_note" \
             || { show "$comps_all"; choose "$(first_column "$comps_all")"; }
-        comp_note=" ZAIAC needs one of them."
+        comp_note=" ZORIA needs one of them."
     else choose "$(first_column "$comps_all")"; fi
     compositors=$picked
     [ -n "$there$compositors" ] && break
     [ -n "$yes" ] && { compositors="wayfire$nl"; say "${D}(none here and no one to ask: wayfire)${N}"; break; }
-    say "${R}ZAIAC needs one of them.${N}"
+    say "${R}ZORIA needs one of them.${N}"
 done
 want_all "$compositors"
-# labwc (experimental since 2026-12-09) newly chosen gets ZAIAC's configuration written; one that is here already
+# labwc (experimental since 2026-12-09) newly chosen gets ZORIA's configuration written; one that is here already
 # keeps yours (--labwc asks for it)
 want_labwc=""
 case "$nl$compositors" in *"${nl}labwc$nl"*) case " $there " in *" labwc "*) ;; *) want_labwc=1 ;; esac ;; esac
@@ -217,7 +306,7 @@ preset_names=""; i=0
 old_ifs=$IFS; IFS=$nl
 for row in $presets; do
     IFS=$old_ifs
-    name=$(printf '%s' "$row" | cut -f1); family=$(printf '%s' "$row" | cut -f2); only=$(printf '%s' "$row" | cut -f4); about=$(printf '%s' "$row" | cut -f5)
+    fields "$row"; name=$f1; family=$f2; only=$f4; about=$f5
     case "$only" in dmi:*) case "$machine" in *"${only#dmi:}"*) ;; *) IFS=$nl; continue ;; esac ;; esac       # a look for one kind of machine only
     i=$((i + 1)); preset_names="$preset_names$name$nl"
     if [ -n "$ui" ]; then
@@ -261,10 +350,10 @@ group() {           # group TITLE ITEMS ("name<TAB>words" lines)
     want_all "$picked"
     for p in $(first_column "$2"); do asked="$asked$p "; done
 }
-group "Terminals" "alacritty${tab}the one ZAIAC's keys open by default
+group "Terminals" "alacritty${tab}the one ZORIA's keys open by default
 foot${tab}small and fast
 kitty${tab}tabs, images, ligatures"
-group "File managers" "nemo${tab}the one ZAIAC's right-click actions are made for
+group "File managers" "nemo${tab}the one ZORIA's right-click actions are made for
 dolphin${tab}KDE's
 thunar${tab}light
 pcmanfm-qt${tab}the lightest"
@@ -282,28 +371,32 @@ group "Containers" "podman${tab}rootless containers (COMPUTE)
 docker${tab}
 distrobox${tab}other distributions in a container"
 group "Local AI" "llama-cpp${tab}the server NOX and COMPUTE start models with"
-group "Login screen" "sddm${tab}the graphical login ZAIAC has a theme for
-greetd${tab}the small one ZAIAC's own greeter uses"
+login_options="sddm${tab}install the display manager
+greetd${tab}the display manager for ZORIA's standalone greeter"
+if [ -z "$sddm_theme" ]; then
+    login_options="$login_options${nl}@sddm${tab}use $preset at login for all users (includes SDDM, no service switch)"
+fi
+group "Login screen" "$login_options"
 if [ -n "$ui" ]; then
     page multi 3 "Optional software" "None of it is needed. Pick what you want on this desktop; what is here already is marked." && want_all "$picked"
 fi
 
-# ---------------------------------------------------------------------------------------------- 4. what ZAIAC's features use
-title "4. What ZAIAC's own features use" "Missing on this computer. Each feature works without its program, it just is not there."
+# ---------------------------------------------------------------------------------------------- 4. what ZORIA's features use
+title "4. What ZORIA's own features use" "Missing on this computer. Each feature works without its program, it just is not there."
 deps=$("$helper" install --deps-tsv 2>/dev/null)
 features=""                                    # "packages<TAB>what for" lines: an entry may be two packages, it is still one entry
 old_ifs=$IFS; IFS=$nl
 for row in $deps; do
     IFS=$old_ifs
-    grp=$(printf '%s' "$row" | cut -f1); pkg=$(printf '%s' "$row" | cut -f3); why=$(printf '%s' "$row" | cut -f4); ok=$(printf '%s' "$row" | cut -f5)
+    fields "$row"; grp=$f1; pkg=$f3; why=$f4; ok=$f5
     IFS=$nl
     [ "$grp" = recommended ] || [ "$grp" = optional ] || continue
-    case "$pkg" in "("*|"") continue ;; esac                 # built as your user by a script of ZAIAC's: not a package
+    case "$pkg" in "("*|"") continue ;; esac                 # built as your user by a script of ZORIA's: not a package
     IFS=$old_ifs
     skip=""; all=1
     for p in $pkg; do
         case "$asked" in *" $p "*) skip=1 ;; esac            # asked about above
-        have "$p" || all=""
+        [ -z "${REVISH_INSTALL_INSTALLED+x}" ] || have "$p" || all=""
     done
     if [ -n "${REVISH_INSTALL_INSTALLED+x}" ]; then [ -n "$all" ] && skip=1; else [ "$ok" = 1 ] && skip=1; fi
     case "$nl$features" in *"$nl$pkg$tab"*) skip=1 ;; esac     # listed once
@@ -313,13 +406,71 @@ done
 IFS=$old_ifs
 if [ -z "$features" ]; then say "  ${G}nothing is missing${N}"
 else
-    if [ -n "$ui" ] && entries "$features" > "$spec" && page multi 4 "What ZAIAC's own features use" "Missing on this computer. Each feature works without its program, it just is not there."; then :
+    if [ -n "$ui" ] && entries "$features" > "$spec" && page multi 4 "What ZORIA's own features use" "Missing on this computer. Each feature works without its program, it just is not there."; then :
     else show "$features"; choose "$(first_column "$features")"; fi
     want_all "$picked"
 fi
 
-# ---------------------------------------------------------------------------------------------- 5. the author's other programs
-title "5. More from the same author" "github.com/Re-V0, as it is today. Arch packages from each program's latest release."
+# ---------------------------------------------------------------------------------------------- 5. the parts of ZORIA itself
+title "5. Parts of ZORIA" "Everything is in unless you leave it out; run the installer again to add a part later."
+parts=$("$helper" install --parts 2>/dev/null)
+part_names=$(first_column "$parts")
+on_parts=$(printf '%s\n' "$parts" | awk -F'\t' '$3 == 1 { print $1 }')
+[ -z "$on_parts" ] || on_parts="$on_parts$nl"
+parts_entries() {   # parts_entries NAMES -> "name<TAB>what" lines of those parts
+    printf '%s\n' "$parts" | while IFS=$tab read -r name what dflt; do
+        case "$nl$1$nl" in *"$nl$name$nl"*) printf '%s\t%s%s\n' "$name" "$what" "$([ "$name" = rc ] && [ "$dflt" != 1 ] && printf ' (no rc here yet: 9base or plan9port)')" ;; esac
+    done
+}
+shells="fish${nl}rc"
+others=$(printf '%s\n' "$part_names" | grep -vx -e fish -e rc)
+picked_parts=$on_parts
+if [ -n "$parts" ]; then
+    if [ -n "$ui" ]; then
+        { printf 'H\tYour shell: zoria, plumb and styx in it (one or both)\n'
+          parts_entries "$shells" | while IFS=$tab read -r name what; do printf 'I\t%s\t%s\t%s\t%s\n' "$name" "$name" "$what" "$(case "$nl$on_parts$nl" in *"$nl$name$nl"*) printf on ;; esac)"; done
+          printf 'H\tThe rest of ZORIA\n'
+          parts_entries "$others" | while IFS=$tab read -r name what; do printf 'I\t%s\t%s\t%s\t%s\n' "$name" "$name" "$what" "$(case "$nl$on_parts$nl" in *"$nl$name$nl"*) printf on ;; esac)"; done
+        } > "$spec"
+        if page multi 5 "Parts of ZORIA" "Ticked parts are installed. Untick what you do not want; run the installer again any time to add it."; then picked_parts=$picked; fi
+    fi
+    if [ -z "$ui" ]; then
+        all_parts=$(parts_entries "$part_names"); total=$(count "$all_parts")
+        while :; do
+            i=0
+            printf '%s\n' "$all_parts" | while IFS=$tab read -r name what; do
+                i=$((i + 1))
+                case "$nl$picked_parts" in *"$nl$name$nl"*) mark="${G}in ${N}" ;; *) mark="${D}out${N}" ;; esac
+                printf '  %s%2d%s  %s  %-8s %s%s%s\n' "$B" "$i" "$N" "$mark" "$name" "$D" "$what" "$N"
+            done
+            ask "${D}numbers from 1 to $total to switch in or out (for example: 6), Enter = as marked:${N}"
+            [ -n "$reply" ] || break
+            bad=""
+            for n in $reply; do
+                case "$n" in *[!0-9]*) bad="$bad $n"; continue ;; esac
+                if [ "$n" -ge 1 ] && [ "$n" -le "$total" ]; then
+                    name=$(nth "$all_parts" "$n" | cut -f1)
+                    case "$nl$picked_parts" in
+                        *"$nl$name$nl"*) picked_parts=$(printf '%s' "$picked_parts" | grep -vx "$name")$nl ;;
+                        *) picked_parts="$picked_parts$name$nl" ;;
+                    esac
+                else bad="$bad $n"; fi
+            done
+            [ -z "$bad" ] || say "${R}not in the list:$bad${N} ${D}(there are $total)${N}"
+            [ -n "$yes" ] && break
+        done
+    fi
+fi
+without=""; with=""
+for p in $part_names; do
+    case "$nl$picked_parts" in
+        *"$nl$p$nl"*) case "$nl$on_parts$nl" in *"$nl$p$nl"*) ;; *) with="$with${with:+,}$p" ;; esac ;;
+        *) without="$without${without:+,}$p" ;;
+    esac
+done
+
+# ---------------------------------------------------------------------------------------------- 6. the author's other programs
+title "6. More from the same author" "github.com/Re-V0, as it is today. Arch packages from each program's latest release."
 apps=""                                        # "repo<TAB>file<TAB>url" lines, the ones picked
 github=${REVISH_INSTALL_GITHUB:-}                  # tests: a folder with repos.json and <name>.json instead of the network
 fetch() {           # fetch WHAT -> stdout (the GitHub API's answer)
@@ -331,7 +482,7 @@ fetch() {           # fetch WHAT -> stdout (the GitHub API's answer)
 }
 if [ -n "$yes" ]; then reply=n; say "${D}(no questions: GitHub is not asked)${N}"
 elif [ -n "$ui" ] && printf 'I\tlook\tLook at GitHub now\tAsk github.com/Re-V0 which programs have an Arch package in their latest release\t\nI\tskip\tSkip\tNothing is asked of the network\t\n' > "$spec" \
-        && page confirm 5 "More from the same author" "github.com/Re-V0, as it is today: the author's other programs, as Arch packages from each one's latest release."; then
+        && page confirm 6 "More from the same author" "github.com/Re-V0, as it is today: the author's other programs, as Arch packages from each one's latest release."; then
     case "$picked" in skip*) reply=n ;; *) reply=y ;; esac
 else ask "${D}look at GitHub now? [Y/n]${N}"; fi
 case "$reply" in n|N|no|No) say "${D}  skipped${N}" ;; *)
@@ -343,11 +494,11 @@ case "$reply" in n|N|no|No) say "${D}  skipped${N}" ;; *)
         old_ifs=$IFS; IFS=$nl
         for row in $repos; do
             IFS=$old_ifs
-            repo=$(printf '%s' "$row" | cut -f1); about=$(printf '%s' "$row" | cut -f2)
+            fields "$row"; repo=$f1; about=$f2
             pk=$(fetch "$repo" | "$helper" install --github-packages 2>/dev/null | sed -n 1p)
             IFS=$nl
             [ -n "$pk" ] || continue                              # no Arch package in its latest release
-            tag=$(printf '%s' "$pk" | cut -f1); file=$(printf '%s' "$pk" | cut -f2); url=$(printf '%s' "$pk" | cut -f3)
+            fields "$pk"; tag=$f1; file=$f2; url=$f3
             i=$((i + 1)); offered="$offered$repo$tab$file$tab$url$nl"
             if [ -n "$ui" ]; then printf 'I\t%s\t%s  %s\t%s\t%s\n' "$repo$tab$file$tab$url" "$repo" "$tag" "$about" "$(have "${file%%-[0-9]*}" && printf installed)" | awk -F'\t' -v OFS='\t' '{ print $1, $2 "|" $3 "|" $4, $5, $6, $7 }' >> "$spec"
             else
@@ -358,7 +509,7 @@ case "$reply" in n|N|no|No) say "${D}  skipped${N}" ;; *)
         IFS=$old_ifs
         if [ -z "$offered" ]; then say "  ${D}no packages there right now${N}"
         else
-            if [ -n "$ui" ] && page multi 5 "More from the same author" "Arch packages from each program's latest release on github.com/Re-V0. Not verified by a signature: you trust what GitHub serves over HTTPS."; then
+            if [ -n "$ui" ] && page multi 6 "More from the same author" "Arch packages from each program's latest release on github.com/Re-V0. Not verified by a signature: you trust what GitHub serves over HTTPS."; then
                 apps=$(printf '%s' "$picked" | tr '|' "$tab")        # the page's ids carry repo|file|url
             else choose "$offered"; apps=$picked; fi
         fi
@@ -366,23 +517,39 @@ case "$reply" in n|N|no|No) say "${D}  skipped${N}" ;; *)
 esac
 
 # ---------------------------------------------------------------------------------------------- the plan
+sddm_plan=""
+if [ -n "$sddm_theme" ]; then
+    "$helper" adapter sddm "$preset" >/dev/null || exit 1
+    want sddm
+    sddm_plan="ZORIA · $preset for all users at next login (sudo). No display manager switch."
+fi
 # every package asked for, once, without what is here already: one a line
 packages=$(printf '%s' "$wanted" | awk 'NF && !seen[$0]++' | while IFS= read -r p; do have "$p" || printf '%s\n' "$p"; done)
 cache="${XDG_CACHE_HOME:-$HOME/.cache}/revish/install"
 files=""                                       # where each picked program's package will be: one a line
 old_ifs=$IFS; IFS=$nl
-for line in $apps; do files="$files$cache/$(printf '%s' "$line" | cut -f2)$nl"; done
+for line in $apps; do fields "$line"; files="$files$cache/$f2$nl"; done
 IFS=$old_ifs
 oneline() { printf '%s' "$1" | tr '\n' ' ' | sed 's/ $//'; }
 # the profile for interactive fish: said in the plan where fish is (or is about to be) on this computer
 fish_plan=""
+case ",$without," in *,fish,*) ;; *)
 if command -v fish >/dev/null 2>&1 || printf '%s\n' "$packages" | grep -qx fish; then
     case "$nl$pass" in
         *"$nl--no-fish-profile$nl"*) fish_plan="left out, and taken away if it was installed (--no-fish-profile)" ;;
         *) fish_plan="a profile for interactive shells beside your config.fish, which is not touched: ls, ll and la through eza, the usual shortcuts (leave out: --no-fish-profile)" ;;
     esac
 fi
+esac
 
+parts_plan() {
+    if [ -z "$without$with" ]; then printf 'all of them: %s' "$(oneline "$on_parts" | sed 's/ /, /g')"
+    else
+        [ -z "$without" ] || printf 'left out: %s' "$(printf '%s' "$without" | sed 's/,/, /g')"
+        [ -z "$without" ] || [ -z "$with" ] || printf ' · '
+        [ -z "$with" ] || printf 'added: %s' "$(printf '%s' "$with" | sed 's/,/, /g')"
+    fi
+}
 # In pages, the plan is the last page and its buttons are the two questions below (go on? with sudo?) in one.
 plan_choice=""
 if [ -n "$ui" ] && [ -z "$plan_only" ]; then
@@ -390,20 +557,21 @@ if [ -n "$ui" ] && [ -z "$plan_only" ]; then
         if [ -n "$packages" ]; then printf 'T\tpackages      sudo pacman -S --needed %s\n' "$(oneline "$packages")"; else printf 'T\tpackages      nothing to add\n'; fi
         if [ -n "$apps" ]; then
             old_ifs=$IFS; IFS=$nl
-            for line in $apps; do printf 'T\tdownload      %s\n' "$(printf '%s' "$line" | cut -f3)"; done
+            for line in $apps; do printf 'T\tdownload      %s\n' "${line##*"$tab"}"; done
             IFS=$old_ifs
             printf 'T\tprograms      sudo pacman -U (the downloads, from %s)\n' "$cache"
             printf 'T\t              not verified by a signature: you trust what github.com/Re-V0 serves over HTTPS\n'
         fi
-        printf 'T\tZAIAC         the look: %s%s\n' "$preset" "$([ -n "$want_labwc" ] && printf ' · labwc (experimental) gets its configuration (yours is backed up first)')"
-        printf 'T\ticon themes   two icon sets into ~/.local/share/icons (upstream authors and licences kept)\n'
+        printf 'T\tZORIA         the look: %s%s\n' "$preset" "$([ -n "$want_labwc" ] && printf ' · labwc (experimental) gets its configuration (yours is backed up first)')"
+        printf 'T\tparts         %s\n' "$(parts_plan)"
         [ -n "$fish_plan" ] && printf 'T\tfish          %s\n' "$fish_plan"
-        printf 'T\tlogin screen  a ZAIAC entry for:%s (needs root: /usr/share/wayland-sessions)\n' "$sessions"
-        printf 'I\tsudo\tInstall, with sudo\tpackages and the login-screen entries are run with sudo (it asks for your password)\t\n'
+        printf 'T\tlogin screen  a ZORIA entry for:%s (needs root: /usr/share/wayland-sessions)\n' "$sessions"
+        [ -z "$sddm_plan" ] || printf 'T\tSDDM theme    %s\n' "$sddm_plan"
+        printf 'I\tsudo\tInstall, with sudo\tapply the system changes listed above (asks for your password)\t\n'
         printf 'I\tprint\tInstall, no root\twhat needs root is printed for you to run yourself\t\n'
         printf 'I\tcancel\tCancel\tnothing is changed\t\n'
     } > "$spec"
-    if page confirm 6 "The plan" "Nothing has been installed yet. This is everything that will be done:"; then
+    if page confirm 7 "The plan" "Nothing has been installed yet. This is everything that will be done:"; then
         plan_choice=$(printf '%s' "$picked" | sed -n 1p)
         [ "$plan_choice" = cancel ] && { say "Nothing was changed."; exit 0; }
     fi
@@ -413,16 +581,18 @@ title "The plan"
 if [ -n "$packages" ]; then say "  ${B}packages${N}      sudo pacman -S --needed $(oneline "$packages")"; else say "  ${B}packages${N}      ${D}nothing to add${N}"; fi
 if [ -n "$apps" ]; then
     old_ifs=$IFS; IFS=$nl
-    for line in $apps; do say "  ${B}download${N}      $(printf '%s' "$line" | cut -f3)"; done
+    for line in $apps; do say "  ${B}download${N}      ${line##*"$tab"}"; done
     IFS=$old_ifs
     say "                ${D}into $cache${N}"
     say "  ${B}programs${N}      sudo pacman -U $(oneline "$files")"
     say "                ${Y}not verified by a signature: you trust what github.com/Re-V0 serves over HTTPS${N}"
 fi
-say "  ${B}ZAIAC${N}         the look: $preset$([ -n "$want_labwc" ] && printf ' · labwc (experimental) gets its configuration (yours is backed up first)')"
-say "  ${B}icon themes${N}   Suru++ Asprómauros, Cawnonical Mono-Glyph (Black) into ~/.local/share/icons ${D}(upstream authors & licences kept)${N}"
+say "  ${B}ZORIA${N}         the look: $preset$([ -n "$want_labwc" ] && printf ' · labwc (experimental) gets its configuration (yours is backed up first)')"
+say "  ${B}parts${N}         $(parts_plan)"
+case ",$without," in *,icons,*) ;; *) say "  ${B}icon themes${N}   Suru++ Asprómauros, Cawnonical Mono-Glyph (Black) into ~/.local/share/icons ${D}(upstream authors & licences kept)${N}" ;; esac
 [ -n "$fish_plan" ] && say "  ${B}fish${N}          $fish_plan"
-say "  ${B}login screen${N}  a ZAIAC entry for:$sessions ${D}(needs root: /usr/share/wayland-sessions)${N}"
+say "  ${B}login screen${N}  a ZORIA entry for:$sessions ${D}(needs root: /usr/share/wayland-sessions)${N}"
+[ -z "$sddm_plan" ] || say "  ${B}SDDM theme${N}    $sddm_plan"
 [ -n "$plan_only" ] && { say ""; say "${D}--plan: nothing was changed.${N}"; exit 0; }
 
 if [ -z "$plan_choice" ]; then
@@ -436,7 +606,11 @@ root_ok=""
 if [ -n "$yes" ]; then say "${D}(no one to ask: nothing is run with sudo; the commands are printed)${N}"
 elif [ -n "$plan_choice" ]; then [ "$plan_choice" = sudo ] && root_ok=1
 else
-    ask "Run what needs root with sudo (packages, the login-screen entries)? [y/N]"
+    if [ -n "$sddm_plan" ]; then
+        ask "Run the system steps including the SDDM theme with sudo? [y/N]"
+    else
+        ask "Run what needs root with sudo (packages, the login-screen entries)? [y/N]"
+    fi
     case "$reply" in y|Y|yes|Yes) root_ok=1 ;; esac
 fi
 stop() { say ""; say "${R}$1${N}"; say "Nothing more was done: fix that and run the installer again (what was installed stays)."; exit 1; }
@@ -460,7 +634,7 @@ if [ -n "$apps" ]; then
     old_ifs=$IFS; IFS=$nl
     for line in $apps; do
         IFS=$old_ifs
-        file=$(printf '%s' "$line" | cut -f2); url=$(printf '%s' "$line" | cut -f3)
+        fields "$line"; file=$f2; url=$f3
         say "${D}downloading $file${N}"
         curl -fL --retry 2 -o "$cache/$file.part" "$url" && mv -f "$cache/$file.part" "$cache/$file" || { rm -f "$cache/$file.part"; stop "could not download $url"; }
         IFS=$nl
@@ -479,4 +653,6 @@ say ""
 set -- --preset "$preset" --no-packages
 [ -n "$want_labwc" ] && set -- "$@" --labwc
 [ -n "$root_ok" ] && set -- "$@" --system
+[ -n "$without" ] && set -- "$@" --without "$without"
+[ -n "$with" ] && set -- "$@" --with "$with"
 setup "$@"

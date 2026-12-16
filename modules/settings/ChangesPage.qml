@@ -87,7 +87,7 @@ Column {
     }
     Row {
         spacing: 6
-        Btn { label: "Reset all to " + (Config.presetName || "the preset"); enabled: root.list.length > 0; onClicked: Settings.resetAllOverrides() }
+        Btn { label: "Reset preset to default"; enabled: root.list.length > 0; onClicked: Settings.resetAllOverrides() }
         Btn { label: "Export"; onClicked: Settings.exportChanges() }
         Btn { label: "Import"; onClicked: Settings.importChanges() }
     }

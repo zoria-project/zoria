@@ -11,7 +11,7 @@ out="${1:-${XDG_DATA_HOME:-$HOME/.local/share}/revish/wayfire-plugins}"
 src="$root/integrations/wayfire/revish-deco/revish-deco.cpp"
 version=$(pkg-config --modversion wayfire 2>/dev/null) || { echo "wayfire's headers are not installed (sudo pacman -S --needed wayfire)" >&2; exit 1; }
 stamp="$out/revish-deco.version"
-if [ "$stale" = 1 ] && [ -f "$out/revish-deco.so" ] && [ "$(cat "$stamp" 2>/dev/null)" = "$version" ] && [ ! "$src" -nt "$out/revish-deco.so" ]; then
+if [ "$stale" = 1 ] && [ -f "$out/revish-deco.so" ] && [ "$(cat "$stamp" 2>/dev/null)" = "$version" ] && [ ! "${src%/*}/dialog.hpp" -nt "$out/revish-deco.so" ] && [ ! "$src" -nt "$out/revish-deco.so" ]; then
     exit 0
 fi
 # the package's own, built for this Wayfire, is just as good

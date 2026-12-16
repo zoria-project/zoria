@@ -37,7 +37,8 @@ class Entries(unittest.TestCase):
     def test_install_names_the_checkout_and_remove_takes_it_all(self):
         with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {"XDG_DATA_HOME": tmp}):
             made = app_entries.install(Path("/opt/somewhere/revish"))
-            self.assertEqual(len(made), 17)                               # … the file manager's icon, and LOCKET's four file actions (ROADMAP 21)
+            self.assertEqual(len(made), 20)
+            self.assertIn("revish-weles.desktop", app_entries.ENTRIES)
             action = (Path(tmp) / "nemo/actions/revish-nox.nemo_action").read_text()      # Send to NOX in Nemo (D40)
             for verb in ("lock", "unlock", "sign", "verify"):                   # LOCKET in Nemo: the script, by its full path
                 lk = (Path(tmp) / f"nemo/actions/revish-locket-{verb}.nemo_action").read_text()
@@ -51,6 +52,11 @@ class Entries(unittest.TestCase):
                 verb = (Path(tmp) / f"nemo/actions/{name}.nemo_action").read_text()
                 self.assertIn(f'Exec=sh "/opt/somewhere/revish/scripts/nox-send.sh" {flag} %F', verb)
                 self.assertIn("Selection=s", verb)
+            icons = Path(tmp) / "icons/hicolor"
+            assets = ROOT / "assets/app-icons"
+            self.assertIn("Icon=revish-weles", (Path(tmp) / "applications/revish-weles.desktop").read_text())
+            self.assertEqual((icons / "scalable/apps/revish-weles.svg").read_bytes(), (assets / "revish-weles.svg").read_bytes())
+            self.assertEqual((icons / "32x32/apps/revish-weles.png").read_bytes(), (assets / "revish-weles-32.png").read_bytes())
             for name in app_entries.ENTRIES:
                 text = (Path(tmp) / "applications" / name).read_text()
                 self.assertNotIn("@ROOT@", text)
@@ -58,19 +64,21 @@ class Entries(unittest.TestCase):
             if shutil.which("desktop-file-validate"):
                 out = subprocess.run(["desktop-file-validate", *map(str, (Path(tmp) / "applications").glob("*.desktop"))], capture_output=True, text=True)
                 self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
-            self.assertEqual(len(app_entries.remove()), 17)
+            self.assertEqual(len(app_entries.remove()), 20)
+            self.assertFalse(list(icons.rglob("revish-weles.*")))
             self.assertEqual(list((Path(tmp) / "applications").iterdir()), [])
 
     def test_the_app_ids_match_the_entries(self):
         # a window's app id names its entry: that is how the dock and the menus find the icon
-        for script, entry in (("tools/apps/dragnet.cpp", "dragnet.desktop"),):
+        for script, entry in (("tools/apps/dragnet.cpp", "dragnet.desktop"), ("tools/apps/weles.cpp", "revish-weles.desktop")):
             src = (ROOT / script).read_text()
-            self.assertTrue('setDesktopFileName("dragnet")' in src or "setDesktopFileName(APP)" in src)
+            app = entry.removesuffix(".desktop")
+            self.assertTrue(f'setDesktopFileName("{app}")' in src or "setDesktopFileName(APP)" in src)
             self.assertIn("StartupWMClass=" + entry.split(".")[0], (ROOT / "integrations/applications" / entry).read_text())
 
     def test_every_icon_is_a_cat_on_black(self):
         for name in app_entries.ICONS:
-            if name in ("revish.svg", "revish-files.svg"):      # the shell's own mark and INDEX's are the hare, not a cat
+            if name in ("revish.svg", "revish-files.svg", "revish-weles.svg"):
                 continue
             svg = (ROOT / "assets/app-icons" / name).read_text()
             self.assertIn('viewBox="0 0 128 128"', svg)

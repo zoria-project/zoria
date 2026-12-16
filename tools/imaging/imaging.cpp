@@ -9,6 +9,8 @@
 #include <QCoreApplication>
 #include <QImage>
 #include <QImageReader>
+#include <QBuffer>
+#include <QFile>
 
 #include <sys/stat.h>
 #include <unistd.h>
@@ -846,10 +848,42 @@ static std::vector<std::pair<std::string, std::string>> parseSeen(const std::str
     return out;
 }
 
+// One raster frame from the history provider. Never save clipboard previews to disk.
+static int clipThumbnail() {
+    QFile input;
+    if (!input.open(stdin, QIODevice::ReadOnly)) return 1;
+    constexpr int limit = 16 * 1024 * 1024;
+    QByteArray bytes;
+    while (bytes.size() <= limit) {
+        const auto chunk = input.read(65536);
+        if (chunk.isEmpty()) break;
+        bytes.append(chunk);
+    }
+    if (bytes.isEmpty() || bytes.size() > limit) return 1;
+    QBuffer buffer(&bytes);
+    buffer.open(QIODevice::ReadOnly);
+    QImageReader reader(&buffer);
+    const QByteArray format = reader.format().toLower();
+    if (format != "png" && format != "jpeg" && format != "gif" && format != "webp"
+        && format != "bmp" && format != "tiff" && format != "tif") return 1;
+    const QSize size = reader.size();
+    if (size.isEmpty() || qint64(size.width()) * size.height() > 16000000) return 1;
+    reader.setAutoTransform(true);
+    if (size.width() > 112 || size.height() > 112)
+        reader.setScaledSize(size.scaled(112, 112, Qt::KeepAspectRatio).expandedTo(QSize(1,1)));
+    const QImage frame = reader.read();
+    if (frame.isNull() || frame.width() > 112 || frame.height() > 112) return 1;
+    QBuffer png;
+    if (!png.open(QIODevice::WriteOnly) || !frame.save(&png, "PNG")) return 1;
+    puts(png.data().toBase64().constData());
+    return 0;
+}
+
 int main(int argc, char** argv) {
     QCoreApplication app(argc, argv);                       // image format plugins (JPEG, WebP, …) are found through it
     setlocale(LC_NUMERIC, "C");                             // Qt took the user's locale: numbers are read and written the C way
     std::string cmd = argc > 1 ? argv[1] : "";
+    if (cmd == "clip-thumbnail") return clipThumbnail();
     if (cmd == "palette" && argc > 2) return palette(argv[2], (argc > 3 && std::string(argv[3]) == "opposite") || env("REVISH_PALETTE_SIDE", "") == "opposite");   // the setting comes by the environment (through revish-helper)
     // crop FILE X Y SIDE OUT.png [SIZE]: the square at (X, Y) with that side, in the picture's own pixels (as it is shown:
     // a camera's turn is applied first), scaled to SIZE x SIZE (512) and written as a PNG; the square is kept inside

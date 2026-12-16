@@ -14,6 +14,7 @@
 //
 // Keys: Up/Down or k/j, PgUp/PgDn, Home/End, Space (multi: pick; one: choose), a (all), n (none), Enter (go on).
 #include "common.hpp"
+#include "adapters/login.hpp"
 
 #include <csignal>
 #include <cstdio>
@@ -90,7 +91,13 @@ std::vector<std::string> wrap(const std::string& text, int width) {
         std::string word = text.substr(i, j - i);
         if (!word.empty()) {
             if (!line.empty() && cells(line) + 1 + cells(word) > width) { lines.push_back(line); line.clear(); }
-            while (cells(word) > width) { lines.push_back(cut(word, width)); word = word.substr(std::min(word.size(), size_t(width - 1))); }
+            while (cells(word) > width) {
+                // Split long paths at character boundaries, never at a byte offset.
+                std::string part = cut(word, width);
+                part.resize(part.size() - std::string("…").size());
+                lines.push_back(part);
+                word.erase(0, part.size());
+            }
             line += (line.empty() ? "" : " ") + word;
         }
         i = j + 1;
@@ -113,12 +120,22 @@ const char* OFF = "\x1b[0m";
 
 std::string at(int row, int col) { return "\x1b[" + std::to_string(row) + ";" + std::to_string(col) + "H"; }
 
+// Render actual preset colours, accepting only RGB hex strings.
+std::string swatch(const std::string& hex, int width) {
+    if (hex.size() != 7 || hex[0] != '#' || hex.find_first_not_of("0123456789ABCDEFabcdef", 1) != std::string::npos) return "";
+    unsigned rgb = std::strtoul(hex.c_str() + 1, nullptr, 16);
+    return "\x1b[48;2;" + std::to_string(rgb >> 16) + ";" + std::to_string((rgb >> 8) & 255)
+        + ";" + std::to_string(rgb & 255) + "m" + std::string(width, ' ') + OFF;
+}
+
 struct Page {
     std::string mode = "multi", title, about, steps;
     int step = 0;
     std::vector<Entry> list;
     std::vector<std::string> text;
-    int cur = -1, top = 0;
+    int cur = -1, top = 0, scroll = 0, scrollMax = 0, pageSize = 1;
+    bool tooSmall = false;
+    js::Value looks;
 
     bool pickable(int i) const { return i >= 0 && i < int(list.size()) && list[i].kind == 'I'; }
     void move(int by) {
@@ -136,10 +153,11 @@ struct Page {
         ioctl(tty, TIOCGWINSZ, &ws);
         int W = ws.ws_col ? ws.ws_col : 100, H = ws.ws_row ? ws.ws_row : 30;
         std::string s = "\x1b[0m\x1b[2J";
-        if (W < 60 || H < 16) { s += at(1, 1) + std::string(INK) + "The window is too small for this page (60 x 16 at least)."; out(s); return; }
+        tooSmall = W < 60 || H < 16;
+        if (tooSmall) { s += at(1, 1) + std::string(INK) + "The window is too small for this page (60 x 16 at least)."; out(s); return; }
         const int width = std::min(W - 4, 118), left = (W - width) / 2 + 1;
         // the head: the mark, where you are among the steps
-        s += at(2, left) + std::string(BARBG) + BOLD + " ZAIAC " + OFF + std::string(DIM) + "  installer" + OFF;
+        s += at(2, left) + std::string(BARBG) + BOLD + " ZORIA " + OFF + std::string(DIM) + "  SETUP" + OFF;
         if (!steps.empty()) {
             std::vector<std::string> names = split(steps, '|');
             std::string chips;
@@ -154,19 +172,43 @@ struct Page {
             if (used <= room) s += at(2, left + width - used) + chips;
             else s += at(2, left + width - 12) + std::string(ACC) + "step " + std::to_string(step) + " of " + std::to_string(names.size()) + OFF;
         }
-        s += at(3, left) + std::string(FAINT);
-        for (int i = 0; i < width; i++) s += "─";
-        s += OFF;
+        const int stages = steps.empty() ? 1 : int(split(steps, '|').size());
+        for (int i = 0; i < stages; ++i) {
+            const int start = i * width / stages, end = (i + 1) * width / stages;
+            s += at(3, left + start) + (i + 1 < step ? GREEN : i + 1 == step ? ACC : FAINT);
+            for (int j = start; j < end - 1; ++j) s += i + 1 <= step ? "━" : "─";
+            s += OFF;
+        }
         int row = 5;
         s += at(row++, left) + std::string(INK) + BOLD + cut(title, width) + OFF;
-        for (auto& l : wrap(about, width)) s += at(row++, left) + std::string(DIM) + l + OFF;
+        for (auto& l : wrap(about, width)) {
+            if (row >= H - 8) break;
+            s += at(row++, left) + std::string(DIM) + l + OFF;
+        }
         row++;
-        for (auto& t : text) { if (row >= H - 6) break; s += at(row++, left) + std::string(INK) + cut(t, width) + OFF; }
-        if (!text.empty()) row++;
+        if (!text.empty()) {
+            std::vector<std::string> lines;
+            for (const auto& t : text) {
+                auto parts = wrap(t, width - 4);
+                lines.insert(lines.end(), parts.begin(), parts.end());
+            }
+            pageSize = std::max(1, H - row - 7);
+            scrollMax = std::max(0, int(lines.size()) - pageSize);
+            scroll = std::min(scroll, scrollMax);
+            for (int i = scroll; i < int(lines.size()) && i < scroll + pageSize; ++i)
+                s += at(row++, left) + ACC + "│  " + INK + lines[i] + OFF;
+            if (scrollMax) {
+                std::string hint = "PgUp/PgDn  " + std::to_string(scroll + 1) + "–"
+                    + std::to_string(scroll + pageSize) + " / " + std::to_string(lines.size());
+                s += at(row, left + width - cells(hint)) + AMBER + hint + OFF;
+            }
+            row++;
+        }
         // the list on the left, what the entry under the bar is on the right
         const bool side = mode != "confirm" && width >= 92;
         const int listW = side ? width * 58 / 100 : width, sideX = left + listW + 3, sideW = width - listW - 3;
         const int rows = std::max(3, H - row - 3);
+        top = std::min(top, std::max(0, int(list.size()) - rows));
         if (cur < top) top = cur;
         if (cur >= top + rows) top = cur - rows + 1;
         if (top > 0 && list[top].kind == 'I' && list[top - 1].kind == 'H' && cur < top + rows - 1) top--;       // keep its heading in sight
@@ -177,7 +219,9 @@ struct Page {
             if (e.kind == 'H') line = std::string(ACC) + BOLD + pad(e.label, listW) + OFF;
             else if (mode == "confirm") {
                 bool sel = i == cur;
-                line = std::string(sel ? BARBG : "") + (sel ? BOLD : "") + (sel ? " ▸ " : "   ") + pad(e.label, 30) + OFF + "  " + DIM + cut(e.words, listW - 36) + OFF;
+                int label = std::min(28, listW / 2);
+                line = std::string(sel ? BARBG : "") + (sel ? BOLD : "") + (sel ? " ▸ " : "   ")
+                    + pad(e.label, label) + OFF + "  " + DIM + cut(e.words, listW - label - 5) + OFF;
             } else {
                 bool sel = i == cur;
                 std::string box = mode == "one" ? (e.on ? "(●)" : "( )") : (e.on ? "[✓]" : "[ ]");
@@ -199,6 +243,18 @@ struct Page {
             int r = row;
             for (int i = row - 1; i < row + rows; i++) s += at(i, sideX - 2) + std::string(FAINT) + "│" + OFF;
             s += at(r++, sideX) + std::string(INK) + BOLD + cut(e.label, sideW) + OFF;
+            for (const auto& look : looks.a) {
+                if (look["name"].str() != e.id || rows < 7) continue;
+                const auto& v = look["values"];
+                if (*ACC) {
+                    s += at(r++, sideX);
+                    for (auto key : {"theme.bg", "theme.bgRaised", "theme.fgDim", "theme.fg", "theme.accent", "theme.critical"})
+                        s += swatch(v[key].str(), sideW / 6);
+                }
+                std::string font = v["theme.font"].str();
+                if (!font.empty()) s += at(r++, sideX) + DIM + cut(font, sideW) + OFF;
+                break;
+            }
             if (e.installed) s += at(r++, sideX) + std::string(GREEN) + "on this computer already" + OFF;
             if (e.warn) s += at(r++, sideX) + std::string(AMBER) + "experimental" + OFF;
             r++;
@@ -208,6 +264,8 @@ struct Page {
         // the foot: what the keys do, how many are picked
         std::string keys = mode == "multi" ? "↑↓ move   Space pick   a all   n none   Enter go on   q leave"
                          : mode == "one" ? "↑↓ move   Enter choose   q leave" : "↑↓ move   Enter choose   q leave";
+        if (mode == "multi" && width < cells(keys) + 14)
+            keys = "↑↓ move  Space pick  Enter next  q leave";
         s += at(H - 1, left) + std::string(FAINT);
         for (int i = 0; i < width; i++) s += "─";
         s += OFF + at(H, left) + DIM + cut(keys, width - 14) + OFF;
@@ -280,6 +338,8 @@ int main(const std::vector<std::string>& args) {
     if (p.mode == "one") for (int i = 0; i < int(p.list.size()); i++) if (p.list[i].kind == 'I' && p.list[i].on) { p.cur = i; break; }
     if (p.cur < 0) { fprintf(stderr, "revish-helper tui: nothing to choose from\n"); return 2; }
 
+    if (p.step == 2 && p.mode == "one") p.looks = presets::load();
+    if (!env("NO_COLOR").empty()) INK = DIM = FAINT = ACC = GREEN = AMBER = SELBG = BARBG = "";
     tty = open("/dev/tty", O_RDWR | O_CLOEXEC);
     if (tty < 0 || tcgetattr(tty, &saved) != 0) return 2;
     termios raw = saved;
@@ -300,6 +360,12 @@ int main(const std::vector<std::string>& args) {
         int k = readKey();
         if (stopped) { left = true; break; }
         if (resized) { resized = 0; p.draw(); if (k == 0) continue; }
+        if (p.tooSmall && k != 'q' && k != 0x1b && k != 3) continue;
+        if (p.scrollMax && (k == 1003 || k == 1004)) {
+            p.scroll = std::clamp(p.scroll + (k == 1003 ? -p.pageSize : p.pageSize), 0, p.scrollMax);
+            p.draw();
+            continue;
+        }
         switch (k) {
             case 0: continue;
             case 1001: case 'k': p.move(-1); break;

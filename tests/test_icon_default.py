@@ -69,6 +69,19 @@ class Default(unittest.TestCase):
         self.assertIn("/Child/", m["only-in-child"])
         self.assertIn("/Base/", m["only-in-base"])
 
+    def test_size_aliases_real_hidpi_and_nested_links(self):
+        self.theme("Grid", "main")
+        folder = self.base / "data/icons/Grid"
+        (folder / "apps@2x").symlink_to("apps")
+        (folder / "apps/alias.svg").symlink_to("main.svg")
+        (folder / "apps/recursive").symlink_to("..")
+        (folder / "48x48@2x").mkdir()
+        (folder / "48x48@2x/extra.svg").write_text("<svg/>")
+        icons = self.map("Grid")
+        self.assertEqual(icons["main"], str(folder / "apps/main.svg"))
+        self.assertEqual(icons["alias"], str(folder / "apps/alias.svg"))
+        self.assertEqual(icons["extra"], str(folder / "48x48@2x/extra.svg"))
+
     def test_under_a_monochrome_theme_only_its_own_icons_are_tinted(self):
         self.theme("Plain-Mono", "firefox", inherits="Colourful")
         self.theme("Colourful", "gimp")

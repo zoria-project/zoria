@@ -9,6 +9,10 @@ Item {
     property int size: 44
     property bool interactive: false
     property bool square: false            // the picture as a square (a framed portrait), not cut to a disc
+    property string source: Avatar.source
+    property real cropX: 0
+    property real cropY: 0
+    property real cropSide: 0
     signal clicked()
     implicitWidth: size
     implicitHeight: size
@@ -29,16 +33,19 @@ Item {
     }
     Canvas {
         id: face
-        // Drawn at six times its size and shown scaled down: a canvas has one pixel a unit, whatever the screen's
-        // scale, and a 512 px picture put straight into 44 of them came out coarse (the user, 2026-12-10).
-        readonly property int over: 6
-        width: root.size * over
-        height: root.size * over
-        scale: 1 / over
-        transformOrigin: Item.TopLeft
+        // Match physical pixels, including fractional output scaling.
+        readonly property int pixels: Math.max(1, Math.round(Math.min(root.width,root.height) * Screen.devicePixelRatio))
+        width: pixels
+        height: pixels
+        anchors.centerIn: parent
+        anchors.alignWhenCentered: false
+        scale: Math.min(root.width,root.height) / pixels
+        onPixelsChanged: requestPaint()
+        property string src: root.source
+        readonly property rect crop: Qt.rect(root.cropX, root.cropY, root.cropSide, root.cropSide)
+        onCropChanged: requestPaint()
         smooth: true
         antialiasing: true
-        property string src: Avatar.source
         property string loaded: ""
         property bool ready: false
         readonly property bool squared: root.square
@@ -59,13 +66,23 @@ Item {
             if (!ready) return
             ctx.save()
             if (!root.square) { ctx.beginPath(); ctx.arc(width / 2, height / 2, width / 2, 0, 2 * Math.PI); ctx.closePath(); ctx.clip() }
-            // a picture that is not square shows its middle square, never squeezed (one framed in the crop is square already)
-            const probe = ctx.createImageData(src)
-            const iw = probe ? probe.width : 0, ih = probe ? probe.height : 0
-            if (iw > 0 && ih > 0 && iw !== ih) {
-                const side = Math.min(iw, ih)
-                ctx.drawImage(src, (iw - side) / 2, (ih - side) / 2, side, side, 0, 0, width, height)
-            } else ctx.drawImage(src, 0, 0, width, height)
+            const image = crop.width > 0 ? null : ctx.createImageData(src)
+            const side = image ? Math.min(image.width, image.height) : crop.width
+            const x = image ? (image.width-side)/2 : crop.x
+            const y = image ? (image.height-side)/2 : crop.y
+            // Canvas uses a single texture sample when shrinking a large photo.
+            // Average a grid of subpixel offsets within the selected square.
+            if (side > 0) {
+                const n = Math.min(5, Math.ceil(side / width))
+                const step = side / (n*width)
+                const span = side - (n-1)*step
+                for (let j=0; j<n; ++j) {
+                    for (let i=0; i<n; ++i) {
+                        ctx.globalAlpha = 1 / (j*n + i + 1)
+                        ctx.drawImage(src, x+i*step, y+j*step, span, span, 0, 0, width, height)
+                    }
+                }
+            }
             ctx.restore()
         }
     }

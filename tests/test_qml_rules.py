@@ -54,11 +54,18 @@ class Ipc(unittest.TestCase):
 
 
 class StartsWithTheShell(unittest.TestCase):
+    def test_no_interface_sound_hooks(self):
+        for folder in ("services", "config", "modules", "components"):
+            for path in (ROOT / folder).rglob("*.qml"):
+                self.assertNotRegex(path.read_text(), r"\b(?:Sounds\.|TypingSounds\b|SoundEffect\s*\{)", str(path))
+        self.assertNotIn('target: "sounds"', (ROOT / "shell.qml").read_text())
+        self.assertTrue((ROOT / "modules/settings/SoundSettings.qml").exists())
+
     def test_services_that_keep_things_run_from_the_start(self):
         # a singleton is made on first use; these must keep things from the start, not from the first look at their panel
         # (the clipboard history missed copies, STRATA missed the day; caught by tests/locket_panel.py, 2026-12-05)
         shell = (ROOT / "shell.qml").read_text()
-        for name in ("Sounds", "NetMon", "Clipboard", "Journal"):
+        for name in ("NetMon", "Clipboard", "Journal"):
             self.assertRegex(shell, rf"readonly property var \w+: {name}\b")
 
 
@@ -78,7 +85,9 @@ class UsersListP1(unittest.TestCase):
     def test_settings_in_the_desktop_menu_is_not_the_admin_panel(self):
         m = (ROOT / "services/Menus.qml").read_text()
         self.assertNotRegex(m, r'Settings…", action: "ui:admin"')
-        self.assertEqual(m.count('{ label: "System Administration…", action: "ui:admin" }'), 2)
+        self.assertIn('{ key: "admin", label: "System Administration…" }', m)
+        self.assertIn('if (key === "admin") rows = [{ label, action: "ui:admin" }]', m)
+        self.assertIn('if (key === "settings") rows = [{ label, run: () => Settings.openDomain("PRESETS") }]', m)
 
     def test_overview_grid_and_show_desktop_have_keys(self):
         import json
@@ -314,7 +323,7 @@ class Stage4FileManagerAndIcons(unittest.TestCase):
             (cfg_dir / "preset").write_text("looking-glass\n")
             (cfg_dir / "icon-theme").write_text("Papirus-Dark\n")
             env = {**os.environ, "XDG_CONFIG_HOME": tmp, "REVISH_BASE_CONFIG_HOME": tmp, "REVISH_COMPOSITOR": "wayfire"}
-            r = subprocess.run([str(ROOT / "bin/revish-helper"), "apply", "theme", "LOOKING GLASS"], env=env, capture_output=True, text=True)
+            r = subprocess.run([str(ROOT / "bin/revish-helper"), "apply", "theme", "WONDERLAND"], env=env, capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, r.stderr)
             prof = cfg_dir / "profiles/native"
             kdeg = (prof / "kdeglobals").read_text()

@@ -6,6 +6,8 @@ root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 # like session.sh it publishes into your user's systemd and D-Bus environment: never inside a test (only a container's
 # throwaway user may run it, tests/package_container.sh)
 [ -z "${REVISH_TEST:-}" ] || { echo "labwc-session.sh: inside a test; refusing" >&2; exit 1; }
+. "$root/scripts/session-common.sh"
+revish_session_init || { echo "No display or already supervised" >&2; exit 1; }
 # Preserve stable roots before selecting the session profile (never recurse).
 export REVISH_BASE_CONFIG_HOME="${REVISH_BASE_CONFIG_HOME:-${XDG_CONFIG_HOME:-$HOME/.config}}"
 export REVISH_BASE_STATE_HOME="${REVISH_BASE_STATE_HOME:-${XDG_STATE_HOME:-$HOME/.local/state}}"
@@ -13,8 +15,8 @@ export REVISH_COMPOSITOR=labwc XDG_CURRENT_DESKTOP=labwc QT_QPA_PLATFORMTHEME="$
 # the helper (tools/helper, C++) prepares the profile below: built here when it is missing or its source is newer (only the
 # changed files compile); a packaged ReviSH ships it built
 [ -w "$root" ] && { nice -n 10 sh "$root/scripts/build-helper.sh" --if-stale >&2 || true; }
-[ -w "$root" ] && ( nice -n 19 sh "$root/scripts/build-imaging.sh" --if-stale >/dev/null 2>&1 & )   # pictures (tools/imaging, Qt): no hurry
-[ -w "$root" ] && ( nice -n 19 sh "$root/scripts/build-apps.sh" --if-stale >/dev/null 2>&1 & )      # the shell's own programs (tools/apps, Qt): no hurry either
+[ -w "$root" ] && ( nice -n 19 sh "$root/scripts/build-imaging.sh" --if-stale >/dev/null 2>&1 9>&- & )   # pictures (tools/imaging, Qt): no hurry
+[ -w "$root" ] && ( nice -n 19 sh "$root/scripts/build-apps.sh" --if-stale >/dev/null 2>&1 9>&- & )      # the shell's own programs (tools/apps, Qt): no hurry either
 XDG_CONFIG_HOME=$("$root/bin/revish-helper" profile prepare) || exit 1
 XDG_STATE_HOME=$("$root/bin/revish-helper" profile state) || exit 1
 export XDG_CONFIG_HOME XDG_STATE_HOME
@@ -24,20 +26,13 @@ export XDG_CONFIG_HOME XDG_STATE_HOME
 [ -r "$XDG_CONFIG_HOME/revish/bash-prompt.bash" ] && export PROMPT_COMMAND=". \"$XDG_CONFIG_HOME/revish/bash-prompt.bash\""
 # The keyring, the SSH agent, the portal files and the user-wide environment, as session.sh does them; published before
 # labwc-session.target starts, so what it starts sees this display
-. "$root/scripts/session-common.sh"
 qs_bin=$(revish_qs_bin)
-revish_keyring
-revish_ssh_agent
+revish_keyring 9>&-
+revish_ssh_agent 9>&-
 revish_portals labwc
 revish_publish WAYLAND_DISPLAY DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE SSH_AUTH_SOCK GNOME_KEYRING_CONTROL \
     XCURSOR_THEME XCURSOR_SIZE
 systemctl --user --no-block start labwc-session.target >/dev/null 2>&1 || true
-children=""
-start() { "$@" & children="$children $!"; }
-stop() {
-    for pid in $children ${shell_pid:-}; do kill "$pid" 2>/dev/null || true; done
-}
-trap stop EXIT INT TERM
 # built here, as you; again whenever its source is newer (a new mode, e.g. `watch` for the dock). A packaged ReviSH
 # (/usr/share/revish, read-only) ships it built.
 helper="$root/bin/revish-workspaces"
@@ -52,10 +47,13 @@ done
 # swayidle handles logind lock requests as well as inactivity.
 start "$root/bin/revish-helper" idle
 "$root/bin/revish-helper" apply firefox-remove >/dev/null 2>&1 || true     # what the former Firefox theming left (D33), once
-while kill -0 "$LABWC_PID" 2>/dev/null; do
+while revish_session_alive; do
     revish_shell_started
-    env "$REVISH_QS_ENV" "$qs_bin" -p "$root" & shell_pid=$!
-    wait "$shell_pid"
-    revish_shell_ended                 # died at once, twice: the next start is in safe mode
+    env "$REVISH_QS_ENV" "$qs_bin" -p "$root" 9>&- & shell_pid=$!
+    status=0
+    wait "$shell_pid" || status=$?
+    shell_pid=""
+    revish_session_alive || break
+    revish_shell_ended "$status"       # died at once, twice: the next start is in safe mode
     sleep 1
 done

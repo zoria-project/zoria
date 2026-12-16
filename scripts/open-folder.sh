@@ -50,7 +50,7 @@ fi
 
 fm_bin=${fm%% *}
 case "$fm_bin" in
-    revish-files|zaiac-files|files)
+    revish-files|zoria-files|files)
         if [ "$select_mode" = 1 ]; then
             exec sh "$here/app.sh" files --select "$target"
         else

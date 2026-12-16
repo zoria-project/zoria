@@ -148,6 +148,7 @@ Singleton {
     // the side switch, flipped while the colours are the wallpaper's: taken again at once
     Connections {
         target: Config
+        enabled: !Settings.remote          // the Settings application: the shell does it (services/Settings.qml)
         function onWallpaperThemeOppositeChanged() { if (root.current === "WALLPAPER" && Settings.captured && !root.waitingWallpaper) root.fromWallpaper() }
     }
     property bool wallpaperKdePending: false
@@ -191,6 +192,7 @@ Singleton {
             Config.presetName || current || Config.fastfetchProfile, JSON.stringify({bg:String(Theme.bg), fg:String(Theme.fg), accent:String(Theme.accent), fgDim:String(Theme.fgDim), line:String(Theme.line)}), palette])
         if (pushProc.running) { pushPending = true; return }
         const args = ["sh", Quickshell.shellPath("scripts/theme-apply.sh")]
+        if ((Compositor.hyprland || Compositor.wayfire) && Config.qtPreset !== "Follow desktop") args.push("--keep-qt")
         if (Config.themeToKde || wallpaperKdePending) args.push("--kde")
         wallpaperKdePending = false
         if (Config.themeToTerminal) args.push("--alacritty")

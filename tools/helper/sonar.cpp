@@ -608,6 +608,14 @@ int main(const std::vector<std::string>& args) {
         saveState(st);
         return 0;
     }
+    if (args.size() == 1 && args[0] == "once") {            // one full reading (ZORIAFS sonar/ctl refresh, panel closed)
+        Seen st = loadState();
+        Prev prev;
+        js::Value out = reading(st, prev, false, 0, localNetworks(), true);
+        saveState(st);
+        printf("%s\n", js::dump(out).c_str());
+        return 0;
+    }
     if (args.size() == 1 && args[0] == "check") {
         Seen st = loadState();
         Prev prev;

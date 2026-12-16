@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Choosing your picture goes through a crop (ROADMAP 44; the user, 2026-12-10: the crop when the picture is chosen from
 the launcher, CONTROL and Settings), in a private labwc session. A picture is offered (as the file dialog would), the
-crop opens on it, the keyboard moves and sizes it, Enter keeps the framed square as the shell's own 512 px copy, and
+crop opens on it, the keyboard moves and sizes it, Enter keeps the framed square as the shell's own 1024 px copy, and
 the original is not touched; Escape on a second offer leaves the kept picture as it was.
 
     python3 tests/avatar_crop.py
@@ -70,7 +70,7 @@ def main():
         check(not s.get("cropping") and s.get("chosen") and kept.name.startswith("avatar-") and kept.suffix == ".png", f"Enter keeps the framed square ({kept.name})")
         if kept.is_file():
             img = Image.open(kept).convert("RGB")
-            check(img.size == (512, 512), f"as a square of the shell's own ({img.size[0]} x {img.size[1]})")
+            check(img.size == (1024, 1024), f"as a square of the shell's own ({img.size[0]} x {img.size[1]})")
             r, g, b = img.getpixel((256, 256))
             check(b > 200 and r < 60 and g < 60, f"it is the part that was moved to: the picture's right end ({r}, {g}, {b})")
         check(hashlib.sha256(pic.read_bytes()).hexdigest() == before, "the original file is not changed")

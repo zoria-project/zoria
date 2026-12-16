@@ -4,6 +4,7 @@
 #
 #   clipboard.sh backend      -> cliphist | copyq | klipper | none
 #   clipboard.sh list         -> "<id><TAB><preview>" per entry, newest first
+#   clipboard.sh thumbnail <id> -> one small base64 PNG (cliphist only)
 #   clipboard.sh copy <id>    -> put entry back into the clipboard
 #   clipboard.sh delete <id>
 #   clipboard.sh clear
@@ -22,7 +23,12 @@ case "$1" in
 backend) echo "$b" ;;
 list)
     case "$b" in
-    cliphist) cliphist list | head -n 150 ;;
+    cliphist)
+        # Some cliphist versions print WebP's raw RIFF header as a text preview.
+        cliphist list | head -n 150 | LC_ALL=C awk -F '\t' '
+            /^[0-9]+\tRIFF.{4,16}WEBPVP8/ { print $1 "\t[[ binary data webp ]]"; next }
+            { print }
+        ' ;;
     copyq) copyq eval -- 'var n = Math.min(size(), 150); for (var i = 0; i < n; ++i) print(i + "\t" + str(read(i)).replace(/\s+/g, " ").substring(0, 300) + "\n")' ;;
     klipper)
         i=0
@@ -33,9 +39,25 @@ list)
             i=$((i + 1))
         done ;;
     esac ;;
+thumbnail)
+    [ "$b" = cliphist ] || exit 1
+    case "$2" in ''|*[!0-9]*) exit 2 ;; esac
+    printf '%s\t\n' "$2" | cliphist decode | "$(dirname "$0")/../bin/revish-imaging" clip-thumbnail ;;
 copy)
     case "$b" in
-    cliphist) printf '%s\t\n' "$2" | cliphist decode | wl-copy ;;
+    cliphist)
+        case "$2" in ''|*[!0-9]*) exit 2 ;; esac
+        # Decode completely before taking ownership. A stale ID must not wipe a selection.
+        tmp=$(mktemp "${XDG_RUNTIME_DIR:-/tmp}/zoria-copy.XXXXXXXX") || exit 1
+        trap 'rm -f "$tmp"' EXIT
+        printf '%s\t\n' "$2" | cliphist decode > "$tmp" || exit 1
+        [ -s "$tmp" ] || exit 1
+        mime=$(file -b --mime-type -- "$tmp" 2>/dev/null || :)
+        case "$mime" in
+            image/*) wl-copy --type "$mime" < "$tmp" ;;
+            *) wl-copy < "$tmp" ;;
+        esac ;;
+    none) echo "No clipboard history provider" >&2; exit 1 ;;
     copyq) copyq select "$2" ;;
     klipper) text=$(klip getClipboardHistoryItem int32:"$2" | sed '1s/^   //'); klip setClipboardContents "string:$text" >/dev/null ;;
     esac ;;

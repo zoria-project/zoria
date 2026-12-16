@@ -17,7 +17,6 @@ import qs.components
 
 PanelWindow {
     id: root
-    TypingSounds {}                  // the clack of typing in this window's fields (services/Sounds.qml)
     screen: Ui.targetScreen || Quickshell.screens[0]
 
     anchors { top: true; bottom: true; left: true; right: true }
@@ -85,7 +84,9 @@ PanelWindow {
     function typeFromMenu(text) { cascadeTyped = true; input.text = text; query = text; input.forceActiveFocus(); input.cursorPosition = input.text.length }
     readonly property bool ccMode: Config.launcherStyle === "deck" && !showJob
     readonly property bool richMode: lgMode || ccMode
-    readonly property bool plasmaMode: Config.launcherStyle === "menu"
+    readonly property bool attacheMenu: Config.launcherStyle === "attache"
+        || (Config.launcherStyle === "menu" && ["ATTACHE", "BENTO", "MEMO"].includes(Config.presetName))
+    readonly property bool plasmaMode: attacheMenu || Config.launcherStyle === "menu"
     readonly property bool fullscreenMode: Config.launcherStyle === "grid"
     readonly property bool cornerMode: !fullscreenMode && !richMode && (!separateDock || Config.launcherStyle !== "palette" || Config.launcherAnchored) && Config.launcherCorner !== "center"
     readonly property bool classicMode: Config.launcherStyle === "two-pane"
@@ -266,6 +267,7 @@ PanelWindow {
         { name: "commands",     desc: "COMMANDS — add, order and remove CONTROL blocks", js: () => Panels.setOpen("commands", true) },
         { name: "game",         desc: "GAME — effects off, performance profile, nothing interrupts", js: () => Game.toggle() },
         { name: "cinema",       desc: "SEANS — cinema mode: DND, no CRT, panels away, no sleep", js: () => Cinema.toggle() },
+        { name: "cart",         desc: "CART — the couch screen: games, music, video and pictures for a gamepad", js: () => { Ui.launcher = false; Cart.open() } },
         { name: "remind",       arg: "18:30 call mum / 25m stretch", desc: "reminder — notification at that time",
           js: a => Reminders.addLine(a) },
         { name: "notes",        desc: "SCRIBE — markdown scratchpad",            js: () => Panels.setOpen("notes", true) },
@@ -347,7 +349,7 @@ PanelWindow {
             if (f === "clear") return [{ kind: "clipclear", name: "CLEAR CLIPBOARD HISTORY (" + Clipboard.items.length + " entries)" }]
             return Clipboard.items
                 .filter(i => f === "" || i.text.toLowerCase().indexOf(f) >= 0)
-                .map(i => ({ kind: "clip", name: i.text, id: i.id }))
+                .map(i => ({ kind: "clip", name: i.text, id: i.id, image: !!i.image }))
         }
         if (noxMode) {
             const q = query.slice(1).trim()
@@ -394,6 +396,9 @@ PanelWindow {
                 { kind: "special", name: ":reload  — reload shell", act: "reload" }
             ]).filter(s => q === ":" || (s.find || s.name).indexOf(q) === 0 || (s.alias && s.alias.indexOf(q) === 0))
         }
+        if (/^https?:\/\/[^\s/]+(?:[/?#]\S*)?$/i.test(raw))
+            return [{ kind: "web", name: "Open in browser  ·  " + raw, q: raw },
+                    { kind: "siphon", name: "Open in SIPHON  ·  " + raw, q: raw }]
         // ---------------- one search over everything
         const hits = []
 
@@ -483,7 +488,7 @@ PanelWindow {
             // Application Dashboard starts where a fullscreen launcher is
             // expected to start: the complete application grid.  Kickoff
             // keeps its more useful compact favourites home.
-            plasmaCategory = root.fullscreenMode ? "ALL APPLICATIONS" : "FAVORITES"
+            plasmaCategory = root.fullscreenMode || (root.attacheMenu && !root.pinnedApps.length) ? "ALL APPLICATIONS" : "FAVORITES"
             plasmaCurrent = 0
             if (root.classicHome) classicSearch.forceActiveFocus()
             else input.forceActiveFocus()
@@ -558,7 +563,7 @@ PanelWindow {
         const home = Quickshell.env("HOME") || "~"
         const nox = Nox.offered("files")
         if (r.kind === "clip") {
-            if (nox) Menus.open([{ label: "Send to NOX", run: () => { Ui.launcher = false; Nox.attachText("clipboard", r.name) } }], at.x, at.y, root.screen)
+            if (nox && !r.image) Menus.open([{ label: "Send to NOX", run: () => { Ui.launcher = false; Nox.attachText("clipboard", r.name) } }], at.x, at.y, root.screen)
             return
         }
         const path = String(r.path).replace(/^~(?=\/|$)/, home)
@@ -566,7 +571,7 @@ PanelWindow {
         const items = !nox ? [] : [{ label: "Send to NOX", run: () => { Ui.launcher = false; Nox.attachPath(path, dir) } },
                                    { label: "Summarise with NOX", run: () => { Ui.launcher = false; Nox.verb("summarise", path, dir) } }]
         if (nox && !dir) items.push({ label: "Rename by content (NOX)", run: () => { Ui.launcher = false; Nox.verb("rename", path, false) } })
-        items.unshift({ label: "Quick look", run: () => QuickLook.open(path) })
+        items.unshift({ label: "Quick look", run: () => QuickLook.open(path) }, Icons.desktopPathAction(path))
         if (!dir) items.push({ label: "Send with RAVEN…", run: () => { Ui.launcher = false; Raven.offer([path]) } })      // to another computer on this network
         // LOCKET: lock, unlock, sign, check (services/Locket.qml)
         const locket = Locket.fileMenu(path, dir, () => { Ui.launcher = false })
@@ -601,6 +606,10 @@ PanelWindow {
         else if (r.kind === "window") Windows.activate(r.id)
         else if (r.kind === "calc") Quickshell.execDetached(["wl-copy", "--", r.value])
         else if (r.kind === "path") Icons.openFolder(r.path.replace(/^~/, Quickshell.env("HOME") || "~"))
+        else if (r.kind === "siphon") {
+            Downloads.pendingUrl = r.q
+            Panels.setOpen("dl", true)
+        }
         else if (r.kind === "web") Panels.run("web", ["--open", r.q])
         else if (r.kind === "clip") Clipboard.copy(r.id)
         else if (r.kind === "locket") Locket.copy(r.item)
@@ -669,10 +678,10 @@ PanelWindow {
                 : root.safeTop)
             : root.safeTop + Math.max(0, (root.safeHeight - height) / 2)
         width: root.fullscreenMode ? parent.width : root.cornerMode
-            ? Math.min(root.classicMode ? 520 : 540, parent.width - 12)
+            ? Math.min(root.attacheMenu ? 460 : root.classicMode && Config.surfaceStyle === "glass" ? 472 : root.classicMode ? 520 : 540, parent.width - 12)
             : Math.min(root.paletteMode || root.showJob ? Config.launcherWideWidth : Config.launcherWidth, parent.width - 60)
         height: root.fullscreenMode ? root.safeHeight : root.cornerMode
-            ? Math.min(root.classicMode ? 470 : Config.launcherHeight,      // the two-pane menu: no taller than its two panes need
+            ? Math.min(root.attacheMenu ? 480 : root.classicMode ? 470 : Config.launcherHeight,      // the two-pane menu: no taller than its two panes need
                 root.safeHeight)
             : Math.min(root.paletteMode || root.showJob ? Config.launcherWideHeight : Config.launcherHeight, root.safeHeight)
         brackets: !root.cornerMode && !root.fullscreenMode
@@ -699,7 +708,7 @@ PanelWindow {
 
             RowLayout {
                 Layout.fillWidth: true
-                visible: !root.classicHome && !root.lgMode       // the Looking Glass menu has no title line: the field, then the list
+                visible: !root.classicHome && !root.lgMode && !(root.attacheMenu && root.plasmaHome)       // the Wonderland menu has no title line: the field, then the list
                 TypeText {
                     id: header
                     // the name keeps its room; the line of hints beside it is what gives way (it cut the name to "RUN // 200 r…")
@@ -745,12 +754,14 @@ PanelWindow {
                     anchors.fill: parent
                     anchors.leftMargin: Theme.tonal ? 16 : 10
                     spacing: Theme.tonal ? 10 : 8
-                    Txt { text: Theme.tonal ? Theme.gSearch : ">"; font.bold: !Theme.tonal; color: Theme.tonal ? Theme.fgDim : Theme.fg
+                    Txt { id: searchPrompt; text: Theme.tonal ? Theme.gSearch : ">"; font.bold: !Theme.tonal; color: Theme.tonal ? Theme.fgDim : Theme.fg
                           font.pixelSize: Theme.tonal ? Theme.fontLarge + 2 : Theme.fontLarge; height: parent.height; verticalAlignment: Text.AlignVCenter }
                     TextInput {
                         id: input
-                        width: parent.width - 40
+                        width: Math.max(0, parent.width - searchPrompt.width - parent.spacing - 12)
                         height: parent.height
+                        clip: true
+                        autoScroll: true
                         verticalAlignment: TextInput.AlignVCenter
                         color: Theme.fg
                         selectionColor: Theme.fg
@@ -807,6 +818,13 @@ PanelWindow {
                                 else root.current = Math.max(0, root.current - 1)
                                 ev.accepted = true
                             }
+                            else if (root.attacheMenu && root.plasmaHome && (ev.key === Qt.Key_Right || ev.key === Qt.Key_Left)) {
+                                const groups = root.plasmaCategories
+                                const i = groups.findIndex(g => g.label === root.plasmaCategory)
+                                root.plasmaCategory = groups[(i + (ev.key === Qt.Key_Right ? 1 : -1) + groups.length) % groups.length].label
+                                root.plasmaCurrent = 0
+                                ev.accepted = true
+                            }
                             else if (root.plasmaHome && ev.key === Qt.Key_Right) {
                                 root.plasmaCurrent = Math.min(root.plasmaApps.length - 1, root.plasmaCurrent + 1); ev.accepted = true
                             }
@@ -819,7 +837,6 @@ PanelWindow {
                                 ev.accepted = true
                             }
                             else if (ev.key === Qt.Key_Return || ev.key === Qt.Key_Enter) {
-                                Sounds.play("enter")
                                 if (root.classicHome) root.acceptClassic(root.classicCurrent)
                                 else if (root.plasmaHome) root.acceptPlasma(root.plasmaCurrent)
                                 else root.accept(root.current)
@@ -858,10 +875,10 @@ PanelWindow {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 visible: root.plasmaHome && !root.nextMode
-                spacing: root.fullscreenMode ? 24 : Theme.gap
+                spacing: root.attacheMenu ? 3 : root.fullscreenMode ? 24 : Theme.gap
 
                 Rectangle {
-                    Layout.preferredWidth: root.fullscreenMode ? 210 : Theme.tonal ? 168 : 148
+                    Layout.preferredWidth: root.attacheMenu ? 142 : root.fullscreenMode ? 210 : Theme.tonal ? 168 : 148
                     Layout.fillHeight: true
                     color: Theme.tonal ? Theme.alpha(Theme.fg, 0.04) : Theme.bgAlt
                     radius: Theme.tonal ? 16 : root.fullscreenMode ? Theme.radius : Math.min(6, Theme.radius)      // a square look stays square
@@ -873,15 +890,15 @@ PanelWindow {
                         anchors.margins: 8
                         spacing: 3
                         RowLayout {                     // tonal: you, at the head of the menu
-                            visible: Theme.tonal && !root.fullscreenMode
+                            visible: !root.attacheMenu && Theme.tonal && !root.fullscreenMode
                             Layout.fillWidth: true
                             Layout.bottomMargin: 4
                             spacing: 8
-                            AvatarDisc { size: 28; interactive: true; onClicked: { Ui.launcher = false; Avatar.pick() } }
+                            AvatarDisc { size: 36; Layout.preferredWidth: size; Layout.preferredHeight: size; interactive: true; onClicked: { Ui.launcher = false; Avatar.pick() } }
                             Txt { Layout.fillWidth: true; text: Avatar.name; font.weight: Font.DemiBold; elide: Text.ElideRight }
                         }
                         Txt {
-                            visible: !Theme.tonal || root.fullscreenMode
+                            visible: !root.attacheMenu && (!Theme.tonal || root.fullscreenMode)
                             Layout.fillWidth: true
                             text: root.fullscreenMode ? "CATEGORIES" : (Quickshell.env("USER") || "APPLICATIONS")
                             color: Theme.fgDim
@@ -905,7 +922,7 @@ PanelWindow {
                                 height: root.fullscreenMode ? 34 : Theme.tonal ? 32 : 29
                                 radius: Theme.tonal ? height / 2 : Math.min(5, Theme.radius)
                                 readonly property bool chosen: root.plasmaCategory === modelData.label
-                                color: Theme.tonal ? (chosen ? Theme.accentSoft : plasmaCatMouse.containsMouse ? Theme.hoverLayer : "transparent")
+                                color: root.attacheMenu ? (chosen || plasmaCatMouse.containsMouse ? Theme.bgRaised : "transparent") : Theme.tonal ? (chosen ? Theme.accentSoft : plasmaCatMouse.containsMouse ? Theme.hoverLayer : "transparent")
                                     : chosen ? Theme.accent
                                     : (plasmaCatMouse.containsMouse ? Theme.bgRaised : "transparent")
                                 RowLayout {
@@ -921,7 +938,7 @@ PanelWindow {
                                     Txt {
                                         Layout.fillWidth: true
                                         text: Theme.say(plasmaCat.modelData.label)
-                                        color: Theme.tonal ? (plasmaCat.chosen ? Theme.accent : Theme.fg) : plasmaCat.chosen ? Theme.onAccent : Theme.fg
+                                        color: root.attacheMenu ? Theme.fg : Theme.tonal ? (plasmaCat.chosen ? Theme.accent : Theme.fg) : plasmaCat.chosen ? Theme.onAccent : Theme.fg
                                         font.pixelSize: Theme.fontSmall
                                         font.weight: plasmaCat.chosen ? (Theme.tonal ? Font.DemiBold : Font.Bold) : Font.Normal
                                         elide: Text.ElideRight
@@ -969,9 +986,9 @@ PanelWindow {
                     // 0 = automatic; launcherIconSize / launcherGridColumns override the preset's grid
                     readonly property int iconSize: Config.launcherIconSize > 0 ? Config.launcherIconSize : (root.fullscreenMode ? 64 : 46)
                     readonly property int tileWidth: Math.max(root.fullscreenMode ? 132 : 94, iconSize + 36)
-                    readonly property int gridColumns: Config.launcherGridColumns > 0 ? Config.launcherGridColumns : Math.max(1, Math.floor(width / tileWidth))
-                    cellWidth: Math.max(tileWidth, Math.floor(width / gridColumns))
-                    cellHeight: Math.max(root.fullscreenMode ? 126 : 94, iconSize + 62)
+                    readonly property int gridColumns: root.attacheMenu ? 1 : Config.launcherGridColumns > 0 ? Config.launcherGridColumns : Math.max(1, Math.floor(width / tileWidth))
+                    cellWidth: root.attacheMenu ? Math.max(1, width) : Math.max(tileWidth, Math.floor(width / gridColumns))
+                    cellHeight: root.attacheMenu ? Math.max(30, Theme.fontSmall + 14) : Math.max(root.fullscreenMode ? 126 : 94, iconSize + 62)
                     currentIndex: root.plasmaCurrent
                     highlightMoveDuration: Config.motionDuration
                     onCurrentIndexChanged: positionViewAtIndex(currentIndex, GridView.Contain)
@@ -980,17 +997,42 @@ PanelWindow {
                         id: plasmaTile
                         required property var modelData
                         required property int index
-                        width: plasmaGrid.cellWidth - 8
-                        height: plasmaGrid.cellHeight - 8
-                        radius: Theme.tonal ? 16 : Theme.radius
-                        color: Theme.tonal ? (index === root.plasmaCurrent ? Theme.accentSofter : plasmaTileMouse.containsMouse ? Theme.hoverLayer : "transparent")
+                        width: plasmaGrid.cellWidth - (root.attacheMenu ? 0 : 8)
+                        height: plasmaGrid.cellHeight - (root.attacheMenu ? 1 : 8)
+                        radius: root.attacheMenu ? 0 : Theme.tonal ? 16 : Theme.radius
+                        color: root.attacheMenu ? (index === root.plasmaCurrent ? Theme.accent : "transparent")
+                            : Theme.tonal ? (index === root.plasmaCurrent ? Theme.accentSofter : plasmaTileMouse.containsMouse ? Theme.hoverLayer : "transparent")
                             : index === root.plasmaCurrent ? Theme.accent
                             : (plasmaTileMouse.containsMouse ? Theme.bgRaised : "transparent")
                         border.width: Theme.tonal ? (index === root.plasmaCurrent ? 1 : 0) : plasmaTileMouse.containsMouse && index !== root.plasmaCurrent ? 1 : 0
                         Behavior on color { enabled: Theme.tonal; ColorAnimation { duration: 110 } }
                         border.color: Theme.tonal ? Theme.alpha(Theme.accent, 0.35) : Theme.lineDim
 
+                        RowLayout {
+                            visible: root.attacheMenu
+                            anchors.fill: parent
+                            anchors.leftMargin: 6
+                            anchors.rightMargin: 6
+                            spacing: 8
+                            AppIcon {
+                                Layout.preferredWidth: 18
+                                Layout.preferredHeight: 18
+                                source: root.attacheMenu ? root.iconPathFor(plasmaTile.modelData.icon) : ""
+                                fallbackText: plasmaTile.modelData.name
+                                ink: compactName.color
+                            }
+                            Txt {
+                                id: compactName
+                                Layout.fillWidth: true
+                                Layout.minimumWidth: 0
+                                text: plasmaTile.modelData.name
+                                color: plasmaTile.index === root.plasmaCurrent ? Theme.onAccent : Theme.fg
+                                font.pixelSize: Theme.fontSmall
+                                elide: Text.ElideRight
+                            }
+                        }
                         Column {
+                            visible: !root.attacheMenu
                             anchors.centerIn: parent
                             width: parent.width - 12
                             spacing: 5
@@ -998,7 +1040,7 @@ PanelWindow {
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 width: plasmaGrid.iconSize
                                 height: width
-                                source: root.iconPathFor(plasmaTile.modelData.icon)
+                                source: root.attacheMenu ? "" : root.iconPathFor(plasmaTile.modelData.icon)
                                 fallbackText: plasmaTile.modelData.name
                                 ink: plasmaTile.index === root.plasmaCurrent && !Theme.tonal ? Theme.onAccent : Theme.fg
                             }
@@ -1062,7 +1104,7 @@ PanelWindow {
                             required property int index
                             readonly property bool selected: index === root.classicCurrent
                             width: ListView.view.width
-                            height: root.allPrograms ? 31 : 42
+                            height: root.glassStart ? Math.max(root.allPrograms ? 26 : 38, Theme.fontNormal + 10) : root.allPrograms ? 31 : 42
                             color: selected ? (root.glassDark ? Qt.alpha(Config.aeroGlowTint, 0.38) : root.glassStart ? "#cde8ff" : Theme.accent) : (classicMouse.containsMouse ? (root.glassDark ? Qt.alpha("white", 0.12) : root.glassStart ? "#eaf1fa" : Theme.bgRaised) : "transparent")
                             border.width: root.glassStart && selected ? 1 : 0
                             border.color: "#7da2ce"
@@ -1096,8 +1138,8 @@ PanelWindow {
                                 }
                                 Txt {
                                     visible: classicRow.modelData.kind === "category"
-                                    text: visible ? classicRow.modelData.count : ""
-                                    color: classicRow.selected ? Theme.onAccent : Theme.fgFaint
+                                    text: visible ? (root.glassStart ? "›" : classicRow.modelData.count) : ""
+                                    color: root.glassStart ? root.paneInk : classicRow.selected ? Theme.onAccent : Theme.fgFaint
                                     font.pixelSize: Theme.fontSmall
                                 }
                             }
@@ -1137,10 +1179,10 @@ PanelWindow {
                     // directly above the taskbar rather than above the menu.
                     Rectangle {
                         Layout.fillWidth: true
-                        implicitHeight: 30
-                        color: Theme.bgAlt
+                        implicitHeight: Math.max(30, Theme.fontSmall + 12)
+                        color: root.glassStart ? (root.glassDark ? "#132131" : "#ffffff") : Theme.bgAlt
                         border.width: 1
-                        border.color: Theme.line
+                        border.color: root.glassStart ? (classicSearch.activeFocus ? "#659dc8" : "#9ba9b4") : Theme.line
 
                         Row {
                             anchors.fill: parent
@@ -1154,13 +1196,13 @@ PanelWindow {
                                     anchors.verticalCenter: parent.verticalCenter
                                     visible: !parent.text.length
                                     text: "Search programs and files"
-                                    color: Theme.fgDim
+                                    color: root.glassStart ? Qt.alpha(root.paneInk, 0.7) : Theme.fgDim
                                     font: parent.font
                                 }
                                 width: parent.width - searchGlyph.width - parent.spacing
                                 height: parent.height
                                 verticalAlignment: TextInput.AlignVCenter
-                                color: Theme.fg
+                                color: root.glassStart ? root.paneInk : Theme.fg
                                 selectionColor: Theme.fg
                                 selectedTextColor: Theme.bg
                                 font.family: Theme.font
@@ -1198,7 +1240,7 @@ PanelWindow {
                 }
 
                 Rectangle {
-                    Layout.preferredWidth: 192
+                    Layout.preferredWidth: root.glassStart ? 166 : 192
                     Layout.fillHeight: true
                     color: root.glassStart ? Qt.alpha(Qt.darker(Config.glassTint, 3.2), 0.77) : Theme.bgAlt
                     radius: root.glassStart ? 3 : 0
@@ -1215,12 +1257,12 @@ PanelWindow {
                             visible: root.glassStart
                             Layout.alignment: Qt.AlignHCenter
                             Layout.topMargin: 2
-                            implicitWidth: 62; implicitHeight: 62
+                            implicitWidth: 72; implicitHeight: 72
                             radius: 6
                             color: Qt.alpha("white", 0.22)
                             border.width: 1; border.color: Qt.alpha("white", 0.7)
                             Rectangle { anchors.fill: parent; anchors.margins: 1; radius: 5; color: "transparent"; border.width: 1; border.color: Qt.alpha("#0a2a44", 0.45) }
-                            AvatarDisc { anchors.centerIn: parent; size: 54; square: true; interactive: true; Accessible.name: "Choose your picture"; onClicked: { Ui.launcher = false; Avatar.pick() } }
+                            AvatarDisc { anchors.centerIn: parent; size: 64; square: true; interactive: true; Accessible.name: "Choose your picture"; onClicked: { Ui.launcher = false; Avatar.pick() } }
                         }
                         Txt { Layout.fillWidth: true; Layout.bottomMargin: 4; horizontalAlignment: root.glassStart ? Text.AlignHCenter : Text.AlignLeft; text: Avatar.name || Quickshell.env("USER") || "USER"; font.bold: true; elide: Text.ElideRight; color: root.glassStart ? "white" : Theme.fg }
                         Rectangle { Layout.fillWidth: true; height: 1; color: root.glassStart ? Qt.alpha("white", 0.25) : Theme.lineDim }
@@ -1388,13 +1430,19 @@ PanelWindow {
                     readonly property bool sel: index === root.current
                     readonly property string kind: modelData.kind
                     width: ListView.view.width
-                    height: kind === "clip" ? 30 : 34
+                    height: kind === "clip" ? (modelData.image ? 56 : 30) : 34
                     color: sel ? Theme.accent : (rowMouse.containsMouse ? Theme.bgRaised : "transparent")
 
                     Row {
                         anchors.fill: parent
                         anchors.leftMargin: 8
                         spacing: 10
+                        ClipThumbnail {
+                            id: preview
+                            entry: rowItem.modelData
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 56; height: 48
+                        }
                         AppIcon {
                             ink: rowItem.sel ? Theme.onAccent : Theme.fg
                             anchors.verticalCenter: parent.verticalCenter
@@ -1417,10 +1465,11 @@ PanelWindow {
                         }
                         Txt {
                             anchors.verticalCenter: parent.verticalCenter
-                            width: rowItem.kind === "clip" ? rowItem.width - 30
+                            width: rowItem.kind === "clip" ? rowItem.width - 30 - (preview.visible ? preview.width + 10 : 0)
                                  : (rowItem.kind === "palette" || rowItem.kind === "cmd") ? rowItem.width - 190
                                  : rowItem.kind === "app" ? implicitWidth : rowItem.width - 40
-                            elide: Text.ElideRight
+                            elide: rowItem.kind === "web" || rowItem.kind === "siphon" ? Text.ElideMiddle : Text.ElideRight
+                            textFormat: Text.PlainText
                             font.pixelSize: rowItem.kind === "clip" ? Theme.fontSmall : Theme.fontNormal
                             text: rowItem.kind === "palette"
                                 ? rowItem.modelData.entry.desc + (rowItem.modelData.arg ? "   →  " + rowItem.modelData.arg : "")

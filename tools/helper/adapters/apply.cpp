@@ -259,7 +259,7 @@ static void reload(const std::string& compositor) {
 static void paint(const std::string& tool, const js::Value& o, const js::Value& palette) {
     std::string look = lookHome();
     std::string appearance = o["appearance"].truthy() ? py::str(o["appearance"]) : "";
-    look::applyToolkit(tool, look, "", appearance, false, palette);
+    look::applyToolkit(tool, look, "", appearance, false, palette, o);
     look::applyLock(tool, home(), g_root, palette);
     look::applyFishPrompt(tool, look, palette);
     look::applyZsh(tool, look, palette);                      // zsh reads ZDOTDIR, which the private profile sets
@@ -323,6 +323,29 @@ int main(const std::vector<std::string>& argv) {
     try {
         size_t n = argv.size();
         std::string cmd = n ? argv[0] : "";
+        if (cmd == "app-presets" && (n == 3 || n == 4)) {
+            js::Value o = options();
+            auto select = [&](const std::string& field, const std::string& value) {
+                if (value.empty()) py::pop(o, field);
+                else o.set(field, look::resolve(value, "", {}).first);
+            };
+            select("qtPreset", argv[1]);
+            select("gtkPreset", argv[2]);
+            if (n == 4) {
+                auto fonts = js::parse(argv[3]);
+                if (!fonts.isObj()) throw std::invalid_argument("Invalid application fonts");
+                o.set("applicationFonts", fonts);
+            }
+            std::string tool = o["toolkit"].truthy() ? ostr(o, "toolkit") : trim(readFile(stateFile("preset")));
+            look::applyToolkit(tool.empty() ? "standard" : tool, lookHome(), "", ostr(o, "appearance"),
+                               false, tokens::cleanPalette(o["palette"]), o);
+            saveOptions(o);
+            if (env("REVISH_TEST").empty()) {
+                for (auto type : {"int32:0", "int32:2"}) // PaletteChanged, FontChanged
+                    run({"dbus-send", "--session", "--type=signal", "/KGlobalSettings", "org.kde.KGlobalSettings.notifyChange", type, "int32:0"}, 2000);
+            }
+            return 0;
+        }
         if (cmd == "option" && n >= 3) {
             js::Value o = options();
             o.set(argv[1], argv[2]);
@@ -382,7 +405,7 @@ int main(const std::vector<std::string>& argv) {
         Applied a = apply(pos[0], pos[1], out, dryRun, plugins, js::Value());
         if (dryRun) fputs(a.text.c_str(), stdout);
         for (auto& l : a.log) fprintf(stderr, "note: %s\n", l.c_str());
-        for (auto& s : a.conflicts) fprintf(stderr, "warning: [%s] is also defined outside the ZAIAC block; duplicates may override it\n", s.c_str());
+        for (auto& s : a.conflicts) fprintf(stderr, "warning: [%s] is also defined outside the ZORIA block; duplicates may override it\n", s.c_str());
         return 0;
     } catch (const std::exception& e) {
         fprintf(stderr, "revish-helper apply: %s\n", e.what());

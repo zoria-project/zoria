@@ -16,17 +16,17 @@ Singleton {
         // alias = the plain word that also works in the launcher and IPC
         { key: "media", glyph: 0xF075A, hint: "music and players", label: "TAPEDECK",  alias: "media",     desc: "media center: cover, seek, players, output", hosted: true },
         { key: "web", glyph: 0xF059F, hint: "web browser",   label: "DRAGNET",   alias: "browser",   desc: "light web browser (separate process)", external: true, app: "dragnet" },
-        { key: "timer", glyph: 0xF051F, hint: "timers", label: "HOURGLASS", alias: "timer",     desc: "stopwatch, countdowns, pomodoro" },
+        { key: "timer", glyph: 0xF051F, hint: "timers", label: "HOURGLASS", alias: "timer",     desc: "stopwatch, countdowns, pomodoro", hosted: true },
         { key: "notes", glyph: 0xF03EB, hint: "notes", label: "SCRIBE",    alias: "notes",     desc: "markdown scratchpad", hosted: true },
         { key: "strata", glyph: 0xF0328, hint: "day journal", label: "STRATA",   alias: "journal",   desc: "the day journal: the hours you worked, what played, your own words for the day", hosted: true },
         { key: "locket", glyph: 0xF0306, hint: "passwords and keys", label: "LOCKET",   alias: "passwords", desc: "passwords from your keyring, copied and gone again; your SSH and GPG keys" },
-        { key: "raven", glyph: 0xF15C6, hint: "send files", label: "RAVEN",     alias: "send",      desc: "files to and from your other computers on this network" },
+        { key: "raven", glyph: 0xF15C6, hint: "send files", label: "RAVEN",     alias: "send",      desc: "files to and from your other computers on this network", hosted: true },
         { key: "nox", glyph: 0xF06A9, hint: "local agent",   label: "NOX",       alias: "agent",     desc: "the local agent: its tasks, the files it touches and the flow of its work" },
-        { key: "net", glyph: 0xF0437, hint: "network",   label: "SONAR",     alias: "netmon",    desc: "who your programs talk to, what can be reached, the firewall, live traffic" },
-        { key: "dl", glyph: 0xF01DA, hint: "downloads",    label: "SIPHON",    alias: "downloads", desc: "yt-dlp / aria2 / curl queue" },
+        { key: "net", glyph: 0xF0437, hint: "network",   label: "SONAR",     alias: "netmon",    desc: "who your programs talk to, what can be reached, the firewall, live traffic", hosted: true },
+        { key: "dl", glyph: 0xF01DA, hint: "downloads",    label: "SIPHON",    alias: "downloads", desc: "yt-dlp / aria2 / curl queue", hosted: true },
         { key: "sched", glyph: 0xF00F0, hint: "schedules", label: "ALMANAC",   alias: "sched",     desc: "systemd timers and cron", hosted: true },
         { key: "commands", glyph: 0xF018D, hint: "control blocks", label: "COMMANDS", alias: "commands", desc: "create, order and remove custom CONTROL blocks" },
-        { key: "cfg", glyph: 0xF0493, hint: "settings",   label: "SETTINGS",  alias: "settings",  desc: "system settings, appearance, tuner and plugins" }
+        { key: "cfg", glyph: 0xF0493, hint: "settings",   label: "SETTINGS",  alias: "settings",  desc: "system settings, appearance, tuner and plugins", hosted: true }
     ]
     // What the menus show (bar → PANELS, the launcher's ":", the shortcut list): your order, without the ones switched off
     // (Settings → Apps → Panels; Config.panelsOrder, Config.panelsOff). SETTINGS cannot be switched off: it is the way back.
@@ -98,6 +98,21 @@ Singleton {
     property bool hostHidden: false                   // in the application: its window is put away
     readonly property bool hostTray: Quickshell.env("REVISH_APP_TRAY") === "1"
     signal hostQuit(string key)
+    // what an application starts with (Settings: the page to open on, REVISH_APP_ARG), and a call to a running one
+    property var hostArgs: ({})
+    function setHostArg(key, v) { const a = Object.assign({}, hostArgs); a[key] = String(v); hostArgs = a }
+    signal hostCall(string key, string fn, string arg)
+    // HOURGLASS, SIPHON, SONAR and RAVEN hold live work the shell does for them (the countdowns, the downloads, the
+    // readings, the engine): their applications show the shell's state and send their clicks here (IPC "hosted" in
+    // shell.qml; services/HostedMirror.qml). Each service says which of its actions it takes.
+    function fromApp(key, fn, text) {
+        if (hostKey !== "") return false
+        const svc = key === "timer" ? Timers : key === "dl" ? Downloads : key === "net" ? Sonar : key === "raven" ? Raven : null
+        if (!svc) return false
+        let args
+        try { args = JSON.parse(decodeURIComponent(text)) } catch (e) { return false }
+        return svc.fromApp(String(fn), Array.isArray(args) ? args : [])
+    }
     function setBackground(key, v) { if (!!background[key] === !!v) return; const b = Object.assign({}, background); if (v) b[key] = true; else delete b[key]; background = b }
     function isOpen(key) { key = resolve(key); return hostKey !== "" ? key === hostKey && !hostHidden : !!open[key] }
     function entry(key) { return all.find(x => x.key === key) }
@@ -163,6 +178,7 @@ Singleton {
             command: ["qs", "-p", Quickshell.shellPath("app.qml")]
             // one arena, freed pages given back at once: 300 -> 125 MB for SCRIBE (see scripts/session-common.sh)
             environment: ({ REVISH_APP: modelData, REVISH_LOOK: HostLook.path, REVISH_SHELL_PID: String(Quickshell.processId),
+                            REVISH_STATE: Quickshell.statePath("panels.json").replace(/\/panels\.json$/, ""), REVISH_APP_ARG: root.hostArgs[modelData] || "",
                             REVISH_APP_TRAY: tray ? "1" : "0", MALLOC_CONF: "narenas:1,dirty_decay_ms:0,muzzy_decay_ms:0" })
             function start() { HostLook.writeNow(); running = true }      // it starts in the shell's look (services/HostLook.qml)
             function tell(what) { if (running && processId) Quickshell.execDetached(["qs", "ipc", "--pid", String(processId), "call", "app", what]) }
@@ -181,6 +197,10 @@ Singleton {
             property Connections ask: Connections {
                 target: root
                 function onHostQuit(key) { if (key === host.modelData && host.running) host.end() }
+                function onHostCall(key, fn, arg) {
+                    if (key === host.modelData && host.running && host.processId)
+                        Quickshell.execDetached(["qs", "ipc", "--pid", String(host.processId), "call", "app", fn, arg])
+                }
             }
             property Timer stopLate: Timer { interval: 3000; onTriggered: host.running = false }      // it did not go by itself
         }

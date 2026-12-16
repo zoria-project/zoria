@@ -2,6 +2,7 @@
 // INPUT page's keyboard values. Every compositor adapter renders this table.
 #include "keys.hpp"
 
+#include <algorithm>
 #include <regex>
 
 using namespace helper;
@@ -98,10 +99,26 @@ Pointer pointer(const js::Value& user, const std::string& accel) {
     return p;
 }
 
+const std::vector<std::string>& gestureActions() {
+    static const std::vector<std::string> actions = {"off", "overview", "desktop", "grid", "launcher", "control", "tasklist", "clipboard", "media"};
+    return actions;
+}
+
 Gestures gestures(const js::Value& user) {
     Gestures g;
     g.on = user["gestures"].str() != "off";
     g.fingers = number(user["gestureFingers"], 3) >= 4 ? 4 : 3;
+    if (!g.on) return g;
+    auto bind = [&](const char* key, const char* direction, const char* wayfire, const char* fallback) {
+        const auto value = user[key].str();
+        const auto& allowed = gestureActions();
+        const std::string action = std::find(allowed.begin(), allowed.end(), value) == allowed.end() ? fallback : value;
+        if (action != "off") g.bindings.push_back({direction, wayfire, "ui:" + action});
+    };
+    bind("gestureUp", "up", "swipe up", "overview");
+    bind("gestureDown", "down", "swipe down", "desktop");
+    bind("gesturePinchIn", "pinchin", "pinch in", "grid");
+    bind("gesturePinchOut", "pinchout", "pinch out", "launcher");
     return g;
 }
 

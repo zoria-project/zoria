@@ -33,7 +33,7 @@ def wayfire():
         text = ini.read_text()
         check("vswipe" in text.split("plugins =")[-1].split("\n")[0] and "[vswipe]\nenable_horizontal = true\nenable_vertical = false\nfingers = 3" in text,
               "Wayfire: a three-finger swipe sideways moves the desktops (vswipe)")
-        check("| swipe up 3" in text and "| pinch in 3" in text and "binding_gesture_desktop = swipe down 3" in text,
+        check("| swipe up 3" in text and "| pinch in 3" in text and "binding_gesture_down = swipe down 3" in text and "binding_gesture_pinchout = pinch out 3" in text,
               "Wayfire: up is the overview, a pinch the grid, down the desktop")
         time.sleep(2)
         logs = "".join(p.read_text(errors="replace") for p in list(work.glob("wayfire*.log")) + list(work.parent.glob("wayfire*.log")))

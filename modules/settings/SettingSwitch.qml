@@ -8,7 +8,7 @@ Rectangle {
     id: root
     property bool checked: false
     signal toggled()
-    function flip() { Sounds.toggle(!checked); toggled() }      // the click of the switch (services/Sounds.qml)
+    function flip() { toggled() }
 
     implicitWidth: 38
     implicitHeight: 20
@@ -23,7 +23,7 @@ Rectangle {
     Accessible.checked: checked
     Accessible.onToggleAction: flip()
     Keys.onPressed: ev => {
-        if (ev.key === Qt.Key_Space || ev.key === Qt.Key_Return || ev.key === Qt.Key_Enter) { root.flip(); ev.accepted = true }
+        if (ev.key === Qt.Key_Space || ev.key === Qt.Key_Return || ev.key === Qt.Key_Enter) { if (!ev.isAutoRepeat) root.flip(); ev.accepted = true }
     }
     Behavior on color { ColorAnimation { duration: Theme.anim } }
 

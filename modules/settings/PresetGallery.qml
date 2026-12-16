@@ -1,4 +1,4 @@
-// PresetGallery.qml — the Presets page outside the SKY GLASS Control Panel: the families (PRESETS D26; seven since D38), each a card with a
+// PresetGallery.qml — the Presets page outside the CIRRUS Control Panel: the families (PRESETS D26; seven since D38), each a card with a
 // small picture of its desktop (its own colours, corners, bar edge and dock) and its variants as a row of choices under
 // it. A choice shows that variant in the card's picture and in the bar above; Apply (or a double click) applies it, Undo
 // goes back to what was there before. Your own presets sit below as choices of their own, with save and delete.

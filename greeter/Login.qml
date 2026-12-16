@@ -109,7 +109,7 @@ Item {
                 font.family: root.face
                 font.pixelSize: root.unit * 1.15
                 font.bold: true
-                text: root.label(g.v("title", "ZAIAC"))
+                text: root.label(g.v("title", "ZORIA"))
                 elide: Text.ElideRight
             }
             Text {

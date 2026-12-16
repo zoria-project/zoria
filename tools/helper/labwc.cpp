@@ -50,7 +50,7 @@ js::Value defaults() {
         .set("pointerAccel", false)                   // mouse acceleration is off unless asked for, as on Hyprland and Wayfire
         .set("mouseAccel", "flat").set("pointerSpeed", 0).set("scrollSpeed", 100).set("naturalScroll", "off").set("metaKey", "shell")
         .set("frameScale", 100)
-        .set("theme", "SKY GLASS").set("colors", js::Value::object()).set("shortcuts", js::Value::array());
+        .set("theme", "CIRRUS").set("colors", js::Value::object()).set("shortcuts", js::Value::array());
 }
 
 js::Value load() {
@@ -180,7 +180,7 @@ void render(const js::Value& s) {
     tree.tag = "labwc_config";
     tree.add("core").add("decoration", "server");
     xml::Node& theme = tree.add("theme");
-    std::string name = s.has("theme") ? py::str(s["theme"]) : "SKY GLASS";
+    std::string name = s.has("theme") ? py::str(s["theme"]) : "CIRRUS";
     for (auto& c : name) c = char(toupper((unsigned char)c));
     for (size_t p; (p = name.find("REVISH ")) != std::string::npos;) name.erase(p, 7);
     std::string key = presetKey(name);
@@ -279,7 +279,7 @@ void render(const js::Value& s) {
     mice.add("scrollFactor", keys::decimal(ptr.scroll));
     xml::Node& rules = tree.add("windowRules");
     xml::Node& rule = rules.add("windowRule", {{"title", "*​"}, {"serverDecoration", "no"}});
-    // SKY GLASS panels are ordinary task windows, Alt-Tab and minimizing included; other presets keep utility panels
+    // CIRRUS panels are ordinary task windows, Alt-Tab and minimizing included; other presets keep utility panels
     rule.add("skipTaskbar", key == "aero" ? "no" : "yes");
     rule.add("skipWindowSwitcher", key == "aero" ? "no" : "yes");
     rule.add("action", {{"name", "AutoPlace"}});
@@ -593,7 +593,6 @@ static int runtime(const std::string& action, const std::vector<std::string>& ar
                     "| sort -rn | awk 'NR > 120 { sub(/^[^ ]+ /, \"\"); print }' "
                     "| while IFS= read -r stale; do [ -n \"$stale\" ] && rm -f -- \"$stale\"; done").c_str());
         }
-        // as scripts/screenshot.sh says it: app "Screenshot", which is also what plays the shutter (services/Sounds.qml)
         run({"notify-send", "-a", "Screenshot", "-i", target,
              clipOnly ? "Screenshot copied" : "Screenshot saved",
              clipOnly ? (mode + " → clipboard") : target}, 5000);

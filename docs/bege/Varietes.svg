@@ -1,0 +1,114 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1024" height="1024" viewBox="0 0 160 160">
+<title>Bege • Сеанс чёрной магии</title>
+<desc>Behemot pod kurtyną Variétés. W łapie czerwoniec, na teczce numer mieszkania Wolanda. W świetle księżyca pieniądze zamieniają się w papier.</desc>
+<defs>
+<linearGradient id="moon" x2="0" y2="1"><stop stop-color="#ffebae"/><stop offset=".52" stop-color="#f6a84b"/><stop offset="1" stop-color="#ad2424"/></linearGradient>
+<linearGradient id="gold" x2=".25" y2="1"><stop stop-color="#fff5be"/><stop offset=".32" stop-color="#efb84c"/><stop offset=".7" stop-color="#ae5423"/><stop offset="1" stop-color="#ffd371"/></linearGradient>
+<linearGradient id="silk" x2="1" y2=".24"><stop stop-color="#340e1c"/><stop offset=".45" stop-color="#ca2327"/><stop offset=".72" stop-color="#6c101e"/><stop offset="1" stop-color="#260d19"/></linearGradient>
+<linearGradient id="eye" x2="0" y2="1"><stop stop-color="#e84c12"/><stop offset=".5" stop-color="#ffb10c"/><stop offset="1" stop-color="#ffef82"/></linearGradient>
+<g id="curtain">
+<path fill="#130f19" d="M1 1H70Q43 40 14 67L25 145H3Z"/>
+<path fill="url(#silk)" d="M4 3H62Q48 36 11 61L4 57Z"/>
+<path fill="#580f21" d="M5 4H21Q20 21 5 38M7 52Q34 25 33 4H54Q36 39 7 52"/>
+<path fill="#e84430" d="M8 47Q28 21 23 4H29Q27 25 8 47M10 55Q43 33 54 4H58Q43 37 10 55"/>
+<path fill="#e99a43" d="M6 57Q42 35 60 3H63Q45 37 6 59"/>
+<path fill="url(#silk)" d="M4 63L11 62L20 139L4 143Z"/>
+<path fill="#e7442d" d="M7 66L10 65L13 127Z"/>
+<path fill="url(#gold)" d="M3 56L14 60L12 65L3 62ZM10 64L14 64L17 86L12 83Z"/>
+</g>
+<g id="note">
+<path fill="#140f18" d="M-2-2H38V20H-2Z"/>
+<path fill="#dbc17a" d="M0 0H36V18H0Z"/>
+<path fill="none" stroke="#743522" stroke-width=".65" d="M1.5 1.5H34.5V16.5H1.5ZM3 3H33V15H3Z"/>
+<path fill="#90452b" d="M3 3H8L3 8ZM33 3H28L33 8ZM3 15H8L3 10ZM33 15H28L33 10Z"/>
+<ellipse cx="18" cy="9" rx="10" ry="8" fill="#943520"/>
+<path fill="#ffe59a" fill-rule="evenodd" d="M11 6L15 4H16V13H17V14H11V13H13V6ZM22 4C16 4 16 14 22 14S28 4 22 4M22 5C24 5 24 13 22 13S20 5 22 5"/>
+</g>
+<g id="link" fill="none" stroke="#e1a447" stroke-width="1"><ellipse rx="1.55" ry="2.35"/></g>
+<g id="claw"><path fill="#090912" d="M-4 0Q-3-7 3-5Q9-2 2 9Q3 3-4 0"/><path fill="#ffe5ab" d="M-1 0Q6-7 3 6Q3 2-1 0"/></g>
+</defs>
+<!-- A miniature proscenium -->
+<path fill="#100d18" d="M2 2H158V145L146 154H14L2 145Z"/>
+<circle cx="80" cy="71" r="67" fill="url(#moon)"/>
+<path fill="#b5321b" opacity=".45" d="M18 45H61L44 46H19ZM32 35H81L64 36H33ZM82 17H115L102 18H90ZM92 23H125L105 24H95ZM34 59H141V62H31Z"/>
+<use xlink:href="#curtain"/><use xlink:href="#curtain" transform="translate(160) scale(-1 1)"/>
+<path d="M3 145V3H157V145" fill="none" stroke="#d79043" stroke-width="1.2"/>
+<use xlink:href="#note" transform="translate(39 21) rotate(-27) scale(.55)"/>
+<use xlink:href="#note" transform="translate(136 42) rotate(32) scale(.48)"/>
+<path fill="#ffedb7" d="M18 72Q24 68 27 60L33 66L24 75ZM109 9L121 13L116 19L106 14L112 14ZM51 29L57 23L61 29Z"/>
+<!-- shoulders and tails of the dress coat -->
+<path fill="#0b0a12" d="M2 145Q4 105 28 99L46 90L53 72L116 73L114 89Q151 92 158 135L153 148L115 153L57 154Z"/>
+<path fill="#2b2636" d="M4 141Q12 105 35 101L28 114L44 97L56 98L35 138L30 132L10 145ZM112 94Q149 95 155 134L140 120L142 128L126 113L129 124L111 108Z"/>
+<path fill="#514454" d="M10 129Q16 110 30 106L21 115L26 113ZM117 96Q143 100 149 119L132 105L139 114Z"/>
+<path fill="#e7bc84" d="M59 96L102 94L81 143Z"/>
+<path fill="#fbe8b6" d="M67 103L82 119L97 103L81 128Z"/>
+<path fill="#1e1b29" stroke="#080810" stroke-width="2" d="M54 86L29 109L45 108L36 117L78 143ZM105 88L133 104L119 106L129 113L86 146Z"/>
+<path fill="#766076" d="M49 93L35 106L45 104L40 104ZM118 98L128 103L117 104L124 103ZM43 115L69 135L40 116ZM124 112L97 135L121 112Z"/>
+<!-- ears, broad jowls, broken tufts -->
+<g transform="rotate(-7 81 65)">
+<path fill="#0a0911" stroke="#080810" stroke-width="1.5" d="M31 58Q23 39 23 9L30 18L29 11Q46 20 57 33L72 29L67 26L81 28L88 23L87 29L101 32Q117 15 139 16L134 22L142 19L130 54L139 52L134 61L144 60L133 71L143 74L128 81L134 84L115 89L120 93L100 97L99 102L78 107L57 100L58 96L36 92L41 89L23 82L30 80L16 72L26 70L16 61L28 64L21 53Z"/>
+<path fill="#503c50" d="M27 18L38 30L34 20L54 35L47 41L36 38L38 48L31 42ZM108 35L131 21L125 29L135 24L124 49L123 40L118 44Z"/>
+<path fill="#a43b3a" d="M30 26L47 37L41 37L48 42L38 40L39 49L34 42ZM114 36L132 26L125 37L125 34L116 44L119 37Z"/>
+<path fill="#ff8a4c" d="M29 22L45 35L33 29L34 35ZM117 33L132 24L126 31L127 28Z"/>
+<path fill="#332c3d" d="M36 50L54 37L51 41L69 33L64 39L78 32L73 41L85 33L83 38L94 35L110 40L98 40L110 46L101 44L89 48L94 43L80 50L81 45L75 50L64 43L67 48L53 44L58 48L47 46Z"/>
+<path fill="#645267" d="M48 42L62 36L55 41L59 41ZM71 38L79 33L75 38ZM86 39L93 36L90 39ZM102 38L112 41L109 42Z"/>
+<path fill="#272331" d="M26 60L39 65L36 60L49 70L44 64L61 72L52 76L57 84L36 77L44 83L25 73L34 72L23 65L31 67ZM113 67L131 55L126 63L138 61L127 69L136 69L119 79L124 73L108 80ZM51 88L74 96L69 92L95 92L87 97L98 95L81 103L78 99L69 100Z"/>
+<path fill="#56485a" d="M26 66L39 70L33 71L40 75L30 71L34 70ZM35 78L48 82L43 83ZM124 66L134 62L126 68L128 68L120 73ZM69 95L78 98L74 98L81 101Z"/>
+<!-- half-closed eyes -->
+<path fill="#86351e" d="M40 48Q55 48 73 62Q52 72 40 48M86 61Q101 47 119 48Q108 72 86 61"/>
+<path fill="url(#eye)" d="M43 50Q57 54 71 62Q51 67 43 50M88 61Q101 52 116 49Q108 66 88 61"/>
+<path fill="#090811" d="M57 53L64 57L60 64ZM98 54L104 51L102 63Z"/>
+<path fill="#fff5a8" d="M51 58L57 60L56 61ZM61 58H63V60H61ZM102 55H104V57H102ZM107 58L113 53L110 57Z"/>
+<path fill="#534555" d="M38 43Q53 42 73 58L60 51L63 54L46 46L48 49ZM85 57Q98 41 120 43L110 45L113 46L96 50L99 48Z"/>
+<!-- nose and grin -->
+<path fill="#423543" d="M69 68L75 60L75 65L80 60L83 66L89 64L86 70L98 67L93 72L83 75L78 73L65 77L59 72Z"/>
+<path fill="#080810" d="M70 67Q78 64 87 67L79 75Z"/>
+<path fill="#bb6854" d="M72 67L84 67L81 70L80 68L75 69Z"/>
+<path fill="#8f2730" d="M49 73Q76 86 114 66Q85 113 49 73Z"/>
+<path fill="#080810" d="M48 72Q80 83 115 65Q86 107 48 72Z"/>
+<path fill="#f9dda0" d="M51 74Q64 78 79 76Q99 74 111 68L103 76L103 73L98 83L97 76L91 79L89 77L88 80L80 81L79 78L78 81L69 80L68 78L67 80L64 79L64 85L59 77Z"/>
+<path fill="#ffefc0" d="M60 77L63 78L64 85ZM97 75L102 73L98 83ZM70 85Q84 89 96 81L91 86L87 87L86 85L85 88L78 88Z"/>
+<path fill="#c34540" d="M76 84Q85 80 91 82L84 85Z"/>
+<path fill="#887071" d="M44 70L52 71L56 74L49 72ZM107 67L115 63L119 64L114 65Z"/>
+<path fill="none" stroke="#ecc78e" stroke-width=".72" d="M62 71Q33 59 9 61M59 73Q34 67 10 74M56 75Q37 74 17 85M96 70Q121 60 150 62M103 71Q129 66 151 76M106 74Q130 73 147 84"/>
+<path fill="#b78661" d="M61 69h2v1h-2ZM65 72h2v1h-2ZM66 68h1v1h-1ZM90 68h2v1h-2ZM94 65h1v1h-1Z"/>
+<!-- pince-nez -->
+<g fill="none" stroke="#07070e" stroke-width="3.7">
+<circle cx="56" cy="61" r="15"/><circle cx="103" cy="59" r="15"/><path d="M71 61Q79 55 88 60"/>
+</g>
+<g fill="none" stroke="url(#gold)" stroke-width="1.85">
+<circle cx="56" cy="61" r="15"/><circle cx="103" cy="59" r="15"/>
+</g>
+<path fill="none" stroke="#e5a84c" stroke-width="1.8" d="M71 61Q79 55 88 60"/>
+<path fill="none" stroke="#fff4ba" d="M42 56Q45 48 54 46M90 52Q94 45 102 44M111 72L116 67"/>
+<path fill="#fff9c8" d="M115 41L116 48L122 49L116 50L115 58L114 50L108 49L114 48Z"/>
+</g>
+<!-- chain -->
+<g transform="translate(119 58)"><use xlink:href="#link"/><use xlink:href="#link" y="4"/><use xlink:href="#link" x="1" y="8"/><use xlink:href="#link" x="2" y="12"/><use xlink:href="#link" x="3" y="16"/><use xlink:href="#link" x="3" y="20"/><use xlink:href="#link" x="3" y="24"/><use xlink:href="#link" x="2" y="28"/><use xlink:href="#link" x="1" y="32"/><use xlink:href="#link" x="-1" y="36"/><use xlink:href="#link" x="-4" y="39"/><use xlink:href="#link" x="-8" y="41"/><use xlink:href="#link" x="-12" y="42"/></g>
+<path fill="url(#silk)" stroke="#0a0911" stroke-width="2" d="M81 105Q48 90 51 106L54 120Q67 120 81 110Q111 122 108 108L106 95Q93 95 81 105"/>
+<path fill="#ed442e" d="M54 102L74 105L59 105L74 110L57 115L64 110ZM88 105L104 97L97 105L105 111L89 109L100 107Z"/>
+<path fill="#b81b28" stroke="#170e18" stroke-width="1.7" d="M74 104L85 101L89 111L79 114Z"/>
+<path fill="#ff8451" d="M76 105L84 103L78 108Z"/>
+<!-- the dossier -->
+<g transform="rotate(-5 85 137)">
+<path fill="#080810" d="M30 114H65L72 120H135V157H30Z"/>
+<path fill="#b35725" d="M33 117H64L71 123H132V153H33Z"/>
+<path fill="#fff1bc" d="M35 126L117 119L117 123L130 122V145H35Z"/>
+<path fill="#8a3c22" stroke="#190f14" stroke-width="2" d="M31 127H137L133 155H33Z"/>
+<path fill="#b4592b" d="M34 129H135L131 151H36Z"/>
+<path fill="none" stroke="#e4964d" stroke-dasharray="2 1" stroke-width=".7" d="M37 131H132L129 149H39Z"/>
+<path fill="url(#gold)" d="M34 129H43L35 138ZM132 152H123L133 143ZM61 131H100V150H61Z"/>
+<path fill="#2c171a" d="M64 133H97V148H64Z"/>
+<path fill="#ffdc89" fill-rule="evenodd" d="M71 135H79L78 137H73V139Q80 138 79 143Q78 147 70 145L71 143Q76 145 76 142Q76 140 71 141ZM86 135C80 135 80 146 86 146S92 135 86 135M86 136C89 136 89 145 86 145S83 136 86 136"/>
+<circle cx="66.5" cy="140.5" r="1" fill="#e49849"/><circle cx="94.5" cy="140.5" r="1" fill="#e49849"/>
+</g>
+<!-- one paw offers the money, the other guards the files -->
+<use xlink:href="#note" transform="translate(7 109) rotate(-23) scale(1.23)"/>
+<path fill="#0c0b14" d="M3 149Q0 126 11 124Q11 114 20 115Q25 108 31 113Q40 108 44 117L42 125Q51 114 55 124Q54 140 37 148L17 153Z"/>
+<path fill="#393143" d="M5 141Q6 126 12 127L19 138L14 124Q13 117 20 118L26 131L23 118Q25 112 31 116L34 129L34 116Q40 112 42 119L40 132L51 122Q53 130 40 139L42 135L32 144L34 140L18 147L21 143Z"/>
+<path fill="#766072" d="M6 138L9 128L13 130L10 130ZM14 121L17 118L20 119L17 120L18 125ZM24 118L27 115L31 117L27 117L27 122ZM35 117L40 115L38 117L36 122Z"/>
+<path fill="#0a0911" d="M96 123Q96 108 108 109Q114 100 124 107Q135 103 140 113Q153 114 153 126L148 139L136 141L127 137L117 139L108 135L98 136Z"/>
+<path fill="#393143" d="M99 128Q96 114 107 112L105 124L111 112Q119 104 124 111L120 124L127 111Q136 108 139 118L135 130L142 117Q151 120 149 130L145 135L141 132L129 134L127 129L117 134L112 129Z"/>
+<path fill="#786578" d="M99 122L101 115L106 114L103 116ZM111 115Q115 107 122 111L116 112L113 117ZM127 116L130 111L135 112L131 113ZM142 122L144 119L147 122L144 121Z"/>
+<use xlink:href="#claw" transform="translate(104 130) rotate(15)"/><use xlink:href="#claw" transform="translate(117 133) rotate(9)"/><use xlink:href="#claw" transform="translate(130 133) rotate(6)"/><use xlink:href="#claw" transform="translate(143 135) rotate(4)"/>
+</svg>

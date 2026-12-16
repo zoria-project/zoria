@@ -1,6 +1,8 @@
 # ReviSH roadmap
 
 > **The name.** The shell is ZAIAC since 2026-12-10 (item 75). Entries written before that say ReviSH; they are left as they were written.
+> The editor is Weles since 2026-12-13 (item 165); entries 138–164 call it MIN, as they were written.
+> The shell is ZORIA since 2026-12-16 (Open work 5). Entries written before that say ZAIAC; they are left as they were written.
 
 Written 2026-10-10, when the shell became fully usable day to day on Hyprland 0.56 and Wayfire 0.11 with no major
 inconsistencies. Nothing here has a date. The items are ordered by how soon they pay off, not by size.
@@ -209,6 +211,9 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
       test session. It is built in the background 1.2 s later, or at once when asked for sooner (a Meta press in that
       gap is not lost; `tests/start_time.py`).
     - [ ] Regression tests, and the shell surviving a part of it failing.
+      2026-12-12: the zaiacfs bridge retries failed starts with a 1–30 s backoff, reports a missing
+      executable and sends the current snapshot after recovery. Intentional stops cancel pending retries.
+      `tests/test_zaiac_bridge.py` exercises failure, recovery and stop in offscreen Quickshell.
     - [ ] Bugs found on the way, each with a test.
 23. **P1, basic ergonomics.**
     - [x] Mouse settings: sensitivity, acceleration, scrolling. Settings → Keyboard and mouse: pointer speed,
@@ -535,6 +540,15 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     its own. Off by default; on from Settings, by IPC, or by the season (December to February, if asked). Cheap: a
     capped frame rate, paused over a fullscreen window, on battery and while the screen is locked (see 36). Its name
     chosen like the others (an oblique word and a backronym, offered as choices).
+
+    Implemented 2026-12-12. TUNER → BEHAVIOUR → Desktop snow has off (default), on and winter (December through
+    February), density and an optional sled cat. IPC accepts `snow mode winter`, `snow toggle` and `snow status`.
+    The click-through layer uses at most 160 flakes per output at 20 Hz. Fullscreen pauses the affected output.
+    Lock, discharging and reduced motion suspend all outputs. The shell reports its own panel and dock edges.
+    Wayfire and Hyprland also supply window edges. On labwc only shell edges are available.
+    Tested with `tests/desktop/tst_Snow.qml` and an offscreen Quickshell. Live compositor checks remain open.
+    Name candidates are RIME (Retro Interface Meteorological Effects) and VEIL (Variable Environmental Interface Layer).
+
 38. **Improve ReviSH screenshot capture and previews.** Use the existing grim/slurp helper to capture the full
     screen or a selected region on Wayfire, Hyprland and labwc. Let the user save the capture to a file or copy it
     to the clipboard. Cancelling a selection should preserve the clipboard and leave no partial screenshot.
@@ -554,12 +568,23 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     SHOW IN FOLDER and COPY sit under it while the file is there (`modules/notifications/NotificationCard.qml`,
     `services/Notifs.qml` pictureOf / sideOf). Any notice whose icon or image is a picture's file gets the same. An
     icon name nothing has a picture for shows nothing instead of the toolkit's chequers, and the shell no longer
-    logs a failed icon for every screenshot. `tests/notification_picture.py`. Not done: EDIT (there is no
-    annotation tool in the shell to hand the picture to).
+    logs a failed icon for every screenshot. `tests/notification_picture.py`.
+
+    2026-12-12. EDIT in the popup and history opens the picture in Swappy, Satty, Krita, GIMP or Pinta, in that
+    order. The helper checks the file at click time and reports missing pictures or editors. Tested the handoff
+    with stand-ins in `tests/test_edit_picture.py` and the thumbnail offscreen. Live capture through editing
+    still needs a Wayland session.
 
 39. **Return to SDDM after Log Out.** When SDDM starts a ReviSH session, choosing Log Out should end that
     session and bring back the SDDM greeter on the same seat. Verify on Wayfire, Hyprland and labwc that the user
     can select a session and log in again.
+
+    2026-12-12. Native logout now goes through `scripts/logout.sh`. Wayfire resolves the calling login
+    through logind and checks it against XDG_SESSION_ID when present. Hyprland and labwc ask their own
+    compositor to exit. The supervisor follows the original Wayland socket and stops on termination signals.
+    A second login using the same display name can start immediately. Children no longer inherit the
+    supervisor lock. `tests/test_session_logout.py` exercises dispatch with stubs and supervisor shutdown.
+    Still open for all three backends: log out to a real SDDM greeter, select a session and log back in.
 
 40. **INDEX, the native Qt 6 file manager** (Inventory, Navigation, Deletion, EXtraction; the user's name, 2026-12-09; the
     program stays `revish-files`; its icon is a hare with a folder, the user's call). Open folders from desktop icons and launcher results in the same file manager.
@@ -644,6 +669,9 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     ~~Named namespaces (`nox`, `minimal`, `airgap`).~~ Struck by the user, 2026-12-09: not to be extended or
     tested further; the code that exists stays as it is.
     The user, 2026-12-10: zaiacfs is to be worked on further anyway.
+    2026-12-12: fish follows the installed CLI link even for a checkout outside the default locations.
+    CLI and completions honour custom mounts. Added read-only `zaiac doctor`, scoped fish sync and
+    regression tests in `tests/test_zaiac_cli.py` and `tests/test_sync_live.py`.
 
 50. **Open Trash in the file manager from the SLAB WORKSPACE dock.** The Trash button currently passes
     `trash:///` to `xdg-open`, which can launch a web browser. Open the configured file manager's Trash view
@@ -788,6 +816,8 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     shows why (`modules/help/SafeNotice.qml`): PUT THEM BACK AND TRY AGAIN, or GO ON WITH THE DEFAULTS.
     `tests/safe_mode.py`, `tests/test_helper.py`. Not covered: a shell that cannot load at all (a QML error after
     an update) has nothing to show the notice with.
+    2026-12-12. Only failed starts count toward safe mode. A clean shell restart resets the counter.
+    Each display has its own counter. Restarting for an icon theme change waits for the shell lock to clear.
 36. **Power use.** Measure what the shell itself costs a laptop's battery (idle, panels open, animations) and cut it.
 
 ## Window switching (high priority)
@@ -855,6 +885,11 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     kinds as headings of one page, the plan as the last page with its three ways on (with sudo, without root, cancel).
     `--plain`, an answers file, `--yes` or no terminal ask in plain lines as before. `tests/test_install_pages.py`
     drives it through a pseudo-terminal with `--plan`. Not tried: a real installation from the pages (sudo, pacman).
+    2026-12-12. Stage indicator, preset palette and typeface on wide screens, monochrome mode and scrollable
+    plan review. A window below 60 × 16 must be resized before confirming. The shell reads TSV fields
+    directly, preserving empty columns. The companion live sync shows a grouped preview and five stages.
+    Use `--list` to inspect the transfer without contacting Quickshell. See `tests/test_sync_live.py`.
+
 
 72. **SKY GLASS opens its folders in INDEX, if you want.** The user, 2026-12-10 (said in the INDEX session): the
     Documents, Pictures and Music entries of SKY GLASS (the launcher's right column and wherever else it links to
@@ -1061,3 +1096,892 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     the file dialog. `tests/app_actions.py` (through the IPC). Then every style's application tiles and rows got
     the same menu (the menu and grid tiles, the two-pane rows and its All Programs, the plain menu's second box);
     the menu was opened by a real right click on a tile in a private Wayfire session.
+
+## 2026-12-11
+
+91. **Fit the ATTACHE panel to the screen.** The integrated workstation panel limits the media title,
+    shares the remaining width among tasks and scales the controls when the tray leaves too little room.
+    The minimum tile size keeps icons usable. Scroll or drag the task strip if even the icons cannot fit.
+92. **Drop names when crowded.** Task labels elide first, then disappear together when each button has
+    less than an icon, padding and three small text ems. Widening the strip restores names only if enabled.
+    Qt 6 offscreen resize test in tests/task-viewport. Live interaction still needs a desktop session.
+93. **New type for ATTACHE and LOOKING GLASS.** Revised 2026-12-12. ATTACHE, BENTO and MEMO use BlexMono
+    Nerd Font, including its Mono face for the terminal. LOOKING GLASS, TEA PARTY and RED COURT use
+    Cormorant Garamond with Cormorant SC headings and window titles. The Arch packages are
+    `ttf-ibmplex-mono-nerd` and `ttf-cormorant`. Without them the shell uses a local substitute and keeps
+    the requested family in settings.json. Existing overrides stay in place unless explicitly updated.
+94. **Touchpad bindings (extends 30).** TUNER → INPUT → Touchpad maps swipe up/down and pinch in/out
+    separately on Wayfire and Hyprland. The defaults are overview, desktop, grid and launcher respectively.
+    Horizontal swipes keep native workspace switching. Three or four fingers, individual actions off or all
+    off. Tested generated Wayfire, Hyprland conf and Lua with tests/test_gestures.py. Physical gestures and
+    the live reload remain unverified. labwc retains the limitation in item 30.
+
+
+## 2026-12-12 · follow-up
+
+- **29, 32 · Desktop keyboard and quick look.** Add a file or directory from a launcher's path menu.
+  Once an icon has focus, use arrows, Home and End, Enter to open, Space to preview local paths, Menu
+  or Shift+F10 for actions and Escape to clear selection. Removing a shortcut leaves the file alone.
+  Scrolling keeps long lists accessible. Selection follows the item through volume changes.
+- **12, 32, 84 · TUNER.** The font picker shows a sample of each face in a scrolling list. Search,
+  move with arrows, Enter to apply. Refresh fonts after installing more. Switches, sliders and drop-downs
+  expose their labels and actions to accessibility tools. Full keyboard and screen reader coverage is open.
+- **34 · Versioned settings.** Existing flat settings have version zero. The first migration carries over
+  the two legacy CDE preferences. The next write stores `_version` 1. This stays outside the settings schema,
+  overrides and preset history. The shell blocks writes for invalid JSON or a newer format.
+- **36, 41 · Idle work and icon lookup.** A visible clock requests minute precision unless its format
+  shows seconds. Hidden clocks stop. Only a desktop showing volumes polls lsblk. Icon lookup skips
+  duplicate size aliases, bounds recursion and serialises unique names without repeated linear searches.
+  All 23,044 Papirus and 11,905 ExposeAir entries matched the original maps here. Battery impact unmeasured.
+- **62 · Optional desktop hare.** TUNER → Behaviour → Desktop hare, off by default. Click to hop and open the care card,
+  middle click for a carrot or right click to feed, move or hide. No focus request or notifications.
+  It keeps its corner, size and visibility across presets. No timers when disabled, no idle movement
+  with reduced motion and no clock or hunger to catch up on after time away.
+- **Checks.** Qt 6 offscreen tests in `tests/desktop` and `tests/task-viewport`, Python tests for
+  gestures, sync and icon aliases. Still to check on a running Wayland desktop are keyboard focus
+  transfer, physical gestures, the two installed Cormorant faces and live reload.
+
+## 2026-12-12 · Login and live checkout
+
+- **1, 20 · SDDM.** TUNER → Desktop → Lock screen has preview, apply and restore. The dedicated
+  installer copies the theme files before selecting it and leaves unrelated configuration intact.
+  Verified ATTACHE in the Qt 6 test greeter offscreen. Activation and rollback were tested in a
+  temporary tree with a stand-in sudo. System activation and a real login remain unverified.
+- **71 · Sync.** Without a destination, `scripts/sync-live.py` discovers the ZAIAC checkout on the
+  current Wayland display. Multiple matches require an explicit path. `--sddm` activates the login
+  theme after the reload check. Tests cover display selection, ambiguity and preview-only runs.
+- **71 · Installer.** The login screen section offers the SDDM package and ZAIAC theme separately.
+  The plan shows the preset and system scope. `install.sh --sddm-only` changes the theme for an existing
+  SDDM installation without running desktop setup. Tested through confirmation and in an isolated tree.
+
+## 2026-12-12 · Plan 9 in userspace
+
+95. **9P2000 for ZAIAC (49, 77).** First read-only implementation in `tools/fs/ninep.hpp`.
+    The client and server exchange binary requests over a socket pair locally or standard streams.
+    The desktop view selects live ZAIACFS paths. No clipboard, notes, keys or file drops in this view.
+    Follow-up: `events` exposes the last 128 observed changes. `zaiac 9p watch [TOPIC]` follows new
+    records with an optional filter. Covered by `tests/zaiac_events.cpp` and `tests/test_ninep.py`.
+    Scoped controls with write acknowledgements shipped in 128.
+    Named namespace profiles remain out of scope.
+96. **Read-only drive (27).** Separate tree under `~/Public/ZAIAC`, browsable and streamable over
+    an existing SSH connection. No listening port. The local binary and a separate wire client are
+    tested in `tests/test_ninep.py`. SSH is simulated. Two physical machines, mounting a remote tree
+    in INDEX, pairing through RAVEN and phone access remain open.
+97. **Deployment (71).** `scripts/sync-live.py --fs-only` builds the filesystem binary and updates
+    the filesystem sources, shell bridge, CLI and installed fish integration independently of the installer.
+98. **SONAR notification controls.** Use the panel switch, TUNER notifications section, notification
+    action or `zaiac sonar mute|unmute`. A separate file at `sonar/notifications` reports the setting.
+    The open panel still updates. The upload threshold stays independent. Offscreen regression test
+    in `tests/test_sonar_mute.py`. Include the UI changes with `scripts/sync-live.py --fs-only --sonar`.
+
+## 2026-12-12 · Desktop terminals and visual direction
+
+99. **Desktop terminal.** Optional layer-shell terminals per workspace, with
+    free movement, resizing, transparency, click-through and a themed `lavalamp` command. No application window or task entry.
+    Keep the PTY alive across workspace switches. Verify input and placement on each compositor.
+100. **RELAY · approved direction.** Run an application on a second machine and interact with its
+     window locally. Prototype a single application from Victus on ThinkPad. Separate execution,
+     display forwarding and the user's decision to expose clipboard or files. Reuse trusted host
+     configuration where possible. No unattended remote command execution.
+101. **CHRONICLE · approved direction.** A local workspace timeline. Start with layout metadata and
+     a preview of rectangles. Restore positions of windows that still exist, identify missing apps,
+     and let the user opt into reopening them. Never silently replay commands. Screenshots optional.
+102. **AETHER · approved direction.** Between paired devices, opt into clipboard, files and notifications
+     independently. Start with explicit send and receive, show the peer and allow revocation. Keep
+     secrets and private notifications out. Coordinate with RAVEN (27) and the drive (96).
+103. **Ideas held for later.** ORACLE (selection or screen region with context for a local model)
+     remains tentative. ACME moved to MIN in 138.
+     WIRES was reconsidered and accepted for the roadmap. See 107.
+104. **Visual direction, revised by the user.** Preview aesthetic changes in the real running desktop
+     before applying them. Use actual QML components and a reversible preview. Wait for the user's
+     choice. Generated images and static concept sheets do not count as desktop previews.
+     - ATTACHE: show retro startup concepts first, independent of any particular laptop brand.
+       Counters and drive LEDs remain undecided.
+     - LOOKING GLASS: only a moon phase beside the normal clock. Leave the launcher and ornaments
+       alone. Drop the floating cards, book transition and card fan.
+     - SKY GLASS: keep the simple Vista / Windows 7 Aero treatment. No cursor reflections or wallpaper
+       and album-art tint effects.
+     - SLAB WORKSPACE: already has raised dock tiles. Check actual minimised window behaviour before
+       proposing new work. Leave the existing dock alone for now.
+     - All looks: interactive wallpapers, weather, minimisation animations and seasonal hares are
+       welcome as optional previews. Follow reduced motion and avoid background work when disabled.
+105. **Composable desktop menu.** The TUNER desktop behaviour page has switches and ordering controls
+     for right-click entries, including individual panels. The desktop terminal replaces window pinning, including
+     on desktop icons and the hare. Old root menu settings seed the list on load. The list survives
+     preset switches. The middle-button window list is independent. Tested offscreen on both settings
+     layouts. Live pointer routing on Wayfire, Hyprland and labwc still needs verification.
+106. **Session-only preview.** Run `qs -p ./preview.qml` from the checkout on the desktop.
+     1 POST, 2 AMBER, 3 BARS, 4 MOON. Space replays, Escape closes. No theme changes on disk.
+     Boot frames are demonstrations, not diagnostics. Nothing in this preview runs during login.
+107. **WIRES · first CLI in 129.** Compose a desktop event, optional conditions and an action.
+     Start with the existing 9P topics, a preview of the matched event and a test action.
+     Leave time schedules to cron or systemd. Avoid repeated triggers from the action's own events.
+
+## 2026-12-12 · Desktop companions, terminal wallpaper and CLI
+
+108. **Hare care widget.** Give the White Rabbit round cheeks, bright eyes and a
+     compact care card with food, joy, grooming, sleep, age and bond.
+109. **ZAIAC command audit.** Exercise each CLI family, aliases, arguments and
+     errors with isolated fixtures. Verify the FUSE and Wayland paths separately.
+110. **Clipboard.** Separate live contents from history previews. Support direct
+     Wayland access without a mount, preserve line endings and image types, and
+     test empty, oversized and unavailable selections.
+111. **Dux comparison.** Compared the [Dux feature list](https://github.com/duxlabs-dev/dux-shell/blob/master/README.md#features)
+     with this checkout. Candidates for later work, in priority order:
+     - Image history previews and restoration for cliphist shipped in 123. CopyQ and Klipper still use text previews.
+     - Read-only calendar subscriptions shipped in 124. Duties stay local.
+     - Independent Qt and GTK presets shipped in 125. Keep Zed integration.
+     - Offline plugin registry with pinned package contents shipped in 126.
+     - Investigate native niri and Sway workspace adapters if demand warrants it.
+     Existing local plugin packages and calendar files remain usable offline.
+112. **Lavalamp.** Render a complete table lamp inside the terminal, with a metal
+     cap and base, glass vessel and moving wax in the current preset colours.
+113. **Terminal wallpaper.** Fill the usable desktop with independent, resizable
+     terminal panes. Split, close and reflow without restarting neighbouring PTYs.
+     Keep it opt-in per workspace and never replay shell commands on startup.
+
+## 2026-12-12 · Visual updates
+
+114. **Pixel-art lava lamp.** Added a rounded glass vessel, matte metal
+     base and two glowing wax lobes in a limited preset palette. Tested
+     terminal resizing and Ctrl+C in a PTY.
+115. **Desktop hare.** Redrew the pet in three-quarter view with long
+     asymmetric ears, whiskers and a shaded coat. Checked idle, hop, snack and nap poses offscreen.
+116. **ZAIAC default Fastfetch.** Added a standing hare and grouped system,
+     session and hardware details. Kept personal configurations first.
+     Tested 80 columns and a 48-column layout with the logo disabled.
+117. **Panel task display.** Added icons, icons with names and names alone.
+     Preserved existing boolean preferences and tested all three modes on
+     a narrow task strip offscreen.
+118. **Hare care animations (62, 108, 115).** Added nibbling, ball play,
+     brushing, idle sniffing and a reversible roll onto the side for sleep.
+     The hare breathes slowly while asleep. Hiding it stops the timers.
+     Reduced motion shows the poses without animation.
+119. **Rabbit care card.** Left and right clicks share the four live meters,
+     care buttons, move and hide controls. TUNER shows Desktop rabbit and
+     preserves existing saved preferences.
+120. **Lamp controls.** Added ten palettes alongside theme colours, five
+     motions, named and numeric sizes, speed, frame rate, colour overrides
+     and an optional outer glow. Checked all 55 palette and motion pairs.
+121. **Pixel-art session lock.** Withdrawn. Keep the original identity scan.
+122. **Ambient wallpaper details.** Animate six flames in VESPER, LANTERN and
+     ASHEN, rack lights in STANDARD, WARDEN and CARBON, and three signs in
+     GHOST, ABYSSAL and TUNGSTEN. Pause on battery, reduced motion, lock or
+     fullscreen on that display. Tested centred cropping and paused timers.
+123. **Image history (110, 111).** Added in-memory thumbnails for cliphist
+     in the standard launcher, Looking Glass and Deck. Enter restores the
+     original bytes and uses the MIME type detected from the payload. Tested
+     PNG, JPEG, WebP, GIF, BMP and TIFF in a private history database with
+     a simulated Wayland selection. Oversized files keep their labels.
+124. **Calendar subscriptions (111).** TUNER accepts HTTPS and webcal feeds
+     alongside local calendars. Refresh manually from the clock or TUNER,
+     or choose a schedule. Keep the last valid snapshot on download errors.
+     Tested subscription, offline recovery and removal with simulated feeds
+     and an offscreen Quickshell session.
+125. **Application presets (111).** Wayfire and Hyprland have separate Qt/KDE
+     and GTK 3/4 selectors in TUNER. Each can follow the desktop again.
+     Fixed choices survive desktop palette changes. Zed keeps its own switch.
+     Tested all 27 built-in presets in an isolated profile.
+126. **Portable plugins (111).** Added CLI export, verification and restore
+     with a versioned JSON lock file and SHA-256 per file. The bundle includes
+     package sources and assets for offline use. Restore skips identical
+     packages and checks for conflicts before publishing. Tested changed
+     content, symlinks, conflicts and a round trip without a FUSE mount.
+127. **Silent shell.** Removed keyboard, panel, switch, workspace, notification
+     and screenshot effects, their settings, IPC endpoint and asset generator.
+     Timers, reminders, media playback and device volume controls remain.
+
+## 2026-12-12 · ZAIACFS and WIRES first
+
+128. **ZAIACFS controls (95).** Added 9P2000 writes to workspace, panel and
+     player controls. Rwrite acknowledges delivery to the file. The shell
+     reports observed state separately. The shared drive stays read-only.
+129. **WIRES (107).** Local JSON rules, current workspace and preset filters,
+     journal preview, explicit action test and a foreground listener. Reject
+     cycles and skip old events on startup. See `examples/wires.json`.
+     Still to verify on a live mount with Wayfire.
+130. **After ZAIACFS and WIRES.** Profile idle work and event polling first.
+     Then preview a softer typeface for LOOKING GLASS, check small labels
+     and Polish text, and revisit the optional visuals in 104. Follow with
+     ACME, now in the MIN editor (138).
+131. **Wayfire dialogs.** Handle late parent and output assignment and repeat
+     size requests during opening. Aim for 560 × 220 logical pixels plus
+     the frame, respecting client limits and work area. Checked geometry
+     with Wayfire headers. A live session still needs verification.
+132. **WIRES inside ZAIACFS (129).** Start, inspect and stop session rules.
+     Match changes after the entire state update without a polling client.
+     Invalid replacements retain the prior rules. No replay or login task.
+
+133. **WIRES per-rule controls (132), 2026-12-13.** Pause and resume a single
+     rule through the CLI or `wires/ctl`. Inspect per-rule counts for sent
+     actions, cooldown skips and missing target panels in `wires/status`.
+
+134. **ZAIACFS idle work (130), 2026-12-13.** Send a full snapshot on daemon
+     startup, then only changed sections together. Skip unchanged writes and
+     build clipboard history only on clipboard updates. Foreground 9P watchers
+     still poll every 500 ms but skip parsing unchanged journals. The shell
+     retains its four-second reconciliation pass for sources without signals.
+
+135. **LOOKING GLASS type preview (104, 130).** Mode 5 of `preview.qml` adds
+     Polish type samples beside the moon clock preview. Await live comparison
+     before changing the preset, title bars or inherited application fonts.
+136. **ACME in SCRIBE and STRATA.** Withdrawn 2026-12-13. Keep mouse selection
+     and normal editing. No ACME click handler or keyboard shortcut in either panel.
+137. **Kate ACME plugin.** Withdrawn 2026-12-13. Remove the launcher and plugin
+     sources without touching saved sessions. Leave Zed unchanged.
+138. **MIN, 2026-12-13.** Native Qt editor with tabs, line numbers, UTF-8 file
+     handling, find, optional syntax highlighting, C/C++ diagnostics, basic
+     completion and definition lookup through clangd. MIN alone handles ACME
+     gestures. MIN handles URLs, local previews and clipboard actions directly.
+     Custom shell actions still use ZAIACFS. Verify end-to-end
+     routing through a mounted desktop on Wayfire.
+
+## Next up · 2026-12-13
+
+139. **INDEX startup fix, 2026-12-13.** With the KDE platform theme outside
+     Plasma the installed build timed out in an offscreen launch. INDEX now
+     uses basic Qt integration for that combination and restores the original
+     environment for child apps. Edits to MIN headers no longer rebuild INDEX.
+     `tests/test_index_startup.py` opens a folder URI, captures the window
+     and relaunches. Check launcher activation and Back on live Wayfire.
+140. **ATTACHE components on any hardware (36).** Settings → Bar → Bar style →
+     2000 bottom panel applies the layout independently of the DMI filter.
+     Keep wallpaper, colours and module choices. Red dot and LEDs can be toggled
+     separately. Choose ATTACHE compact menu under Dock and launcher.
+141. **ATTACHE panel sizing (91–92).** Hide the absent battery LED and empty
+     tray separators, fold crowded trays and adjust task icons and labels to
+     the space left by visible modules. Names-only mode scrolls. Qt viewport
+     tests cover shrink and recovery. Verify hotplug and scaling on Wayfire.
+142. **Launcher simplification (36, 74).** ATTACHE uses single-column application
+     rows and left/right category navigation. SKY GLASS has narrower panes,
+     denser program rows and a bottom search field with a focus border.
+     QML compiled. Live screenshots, keyboard and fractional scale checks remain
+     open because the private compositor could not bind its Wayland socket.
+
+## Editor and desktop backlog · 2026-12-13
+
+### MIN · proposed direction
+
+143. **MIN revisions reconciled.** Preserved both versions and brought the
+     project tree, file finder, command palette, search, replacement, Markdown
+     preview, Git marks, session restore and multi-language LSP into the project
+     checkout. Fixed the Qt font metrics call, KF6 theme check and Ctrl+W.
+     Built with and without KF6. Offscreen tests cover ACME, clangd, disk
+     updates, protection of unsaved edits and restoring saved tabs. Check the
+     installed build on Wayfire. Keep MIN until a new name is chosen and plan
+     migration of commands, desktop IDs and saved sessions.
+144. **Zed-style desktop editor and feature parity.** Aim for full parity.
+     Keep a versioned checklist with a reproducible test and status for each
+     feature. Start with compact tabs, a project sidebar, splits, quick file
+     navigation, diagnostics, search and a restrained status bar. Audit
+     multi-cursor editing, refactoring, terminal, tasks, debugging, extensions,
+     remote work, collaboration and AI against the chosen reference release.
+145. **Terminal UI and optional Vi editing (partial, see 162).** Build a LazyVim-inspired TUI
+     sharing document state, commands, search and LSP with the GUI. Write a
+     native modal engine from scratch without importing a Vi implementation.
+     Keep ordinary editing available. Test Normal, Insert and Visual modes,
+     counts, motions, operators, registers, repeat, undo and key conflicts
+     in both front ends. Preserve ACME and the desktop middle-click menu.
+146. **Git dashboard and TODO sidebar (see 167).** Ctrl+Shift+G shows
+     the latest 100 commits. Activate one to inspect a diff. Ctrl+Shift+T
+     shows TODO, FIXME and HACK markers in the current buffer, jumps to a
+     line and offers project-wide search. Tested with a temporary Git repo.
+     See 167 for working-tree status and diff navigation. See 162 for
+     GitHub/GitLab account sign-in and local sign-out.
+147. **Language assistance and JSON themes (see 168 and 169).** Verify automatic and manual
+     completion, hover, diagnostics, go-to-definition and formatting in the
+     merged editor. Add signature help, references, rename and code actions.
+     Support JSON themes for UI, syntax and diagnostics with live preview,
+     validation and a last-known-good fallback in GUI and TUI.
+148. **Local and cloud MI (partial, see 162 and 170).** Offer local model endpoints and optional cloud
+     providers for inline suggestions, chat and edits. Show which provider
+     receives which files, allow cancellation and review diffs before applying.
+     Test local-only operation without cloud requests.
+
+### Desktop · implemented and pending checks
+
+149. **A livelier rabbit.** Short walks along the bottom edge, pauses, play
+     and headbanging while MPRIS reports music. No beat detection. Hover,
+     care, hunger, low energy, sleep and reduced motion suspend roaming.
+     Tested the dance-to-sleep transition. Check screen edges on Wayfire.
+150. **SIPHON progress.** Throttle updates instead of postponing them while
+     data is arriving. Show unknown totals as moving segments and reserve
+     100% for success. Reset stale metrics on retry. Parser tests cover curl,
+     yt-dlp and aria2. Verify live transfers and narrow panels.
+151. **Launcher → SIPHON.** Pasted HTTP(S) links offer browser opening or
+     “Open in SIPHON”. The latter fills the field and waits for confirmation.
+     Check opening a new panel and reusing an existing one on Wayfire.
+152. **Per-preset memory.** Store changed keys when switching presets. The
+     active settings remain in the main settings file. “Reset preset to
+     default” clears just that preset's overrides. Tests cover switching,
+     serialization, pin exclusion and reset. Verify undo across shell reloads.
+153. **Four-letter CLI.** All 28 public commands and their action names
+     have four-letter forms. Existing names remain aliases. The dispatcher,
+     `zaiac help [COMMAND]` and fish completions share one table. Tests cover
+     aliases, argument preservation, 9P translation and clipboard pipelines.
+     Continue aligning launcher, WIRES and ZAIACFS actions.
+154. **2000 bottom panel.** New visible name, same stored style ID. Compact
+     ATTACHE launcher enlarged from 426 × 446 to 444 × 464 logical pixels.
+     Check long labels and fractional scaling on a live desktop.
+
+155. **MIN project navigation and desktop actions.** Compact project header,
+     file icons, right-hand explorer and a local symbol outline below the tabs.
+     The ZAIAC menu connects INDEX, the terminal, ACME and Today. Verify
+     terminal focus, INDEX selection and task creation in a live Wayfire session.
+
+156. **MIN tasks and terminal.** Files, project checklists and Git history share
+     one sidebar. An interactive PTY below the editor keeps running while hidden.
+     Verify Wayfire shortcuts, fish prompts and display scaling in a live session.
+
+157. **SIPHON clips.** Optional FROM and TO timestamps for video and MP3,
+     duration preview, validation and distinct filenames. Local media tested.
+     Check a live streaming source in the running shell.
+
+158. **SIPHON cancellation and launcher sizing.** Keep one queue entry per
+     process, stop the downloader and its children before retry, and ship
+     TimeField with panel updates. Clip long URL input to its field. ATTACHE
+     now uses 460 × 480 logical pixels where space permits.
+
+159. **Shell and ZAIACFS.** Compile floating panels in an isolated Quickshell
+     session. Batch signals for 150 ms from the first update, build only affected
+     sections, isolate failed builders and retain four-second reconciliation.
+     Keep the clipboard out of the cache. Verify idle CPU and live mounts on Wayfire.
+160. **WIRES and 9P.** Cache the rendered journal until the next event. Parse
+     the new tail of a rolling journal, falling back to a scan after gaps. Reuse
+     condition reads within one event in foreground WIRES. Tested journal rotation,
+     gaps, filters, preview and local session controls.
+161. **MIN audit and visuals.** Existing GUI includes a welcome screen, commit
+     calendar, native Vi editing, Ollama and Claude chat and selection edits.
+     Provider calls were not exercised. GitHub username is distinct from OAuth.
+     Added Vesper, Sky Glass, Grove, Porcelain, Attaché and Looking Glass with
+     swatches. Tested all 13 theme switches and the painted editor background.
+     For terminal UI and sign-in see 162–164. Git, LSP, JSON themes and MI
+     updates are in 167–170. Editor splits and multi-cursor editing remain.
+     LOOKING GLASS uses Noto Serif for body text and retains Cormorant SC headings.
+
+162. **MIN identity, providers and terminal.** Local welcome nickname, separate
+     from Git identity. GitHub and GitLab device login with profile access.
+     Codex CLI, OpenAI Responses, independent Gemini Free and Paid profiles.
+     Provider and OAuth tests use fixtures. Live account verification remains.
+     Single-file ncursesw UI with Vi, search, diagnostics and protected saves.
+     JSON palettes reload in both frontends. GUI supports a named syntax theme.
+     Still open: terminal splits and full command parity. See 167–170 for
+     Git staging, syntax colours and inline suggestions.
+
+163. **MIN dashboard and TUI apps.** Welcome nickname moved to Settings.
+     Renamed the assistant menu and sidebar to MI. Terminal Welcome shares
+     identity, activity grid and recent files and folders with the GUI. F1
+     returns to the dashboard. Ctrl+P filters project files. Use KF6 syntax
+     colours when available. Register MIN or other TUI programs as individual
+     Alacritty launcher entries in Settings or via `zaiac tapp`. Terminal
+     splits, concurrent buffers and full command parity remain open.
+
+164. **Standalone MIN and debugging.** Build bin/min and install the user
+     command without replacing existing entries. Support min --tui, literal
+     paths after --, headless help and GDB via F5 or --debug. Resume project
+     indexing when the user switches roots during a scan. Tested GDB symbol
+     loading, breakpoints, terminal mode and the embedded debugger alongside
+     a persistent shell. Running the target still needs a ptrace-enabled host.
+     A graphical variables view and breakpoint gutter remain open.
+165. **MIN becomes Weles, with a Preferences window.** The editor's sources,
+     program and launcher entry are Weles's now (`tools/apps/weles*.{cpp,hpp}`,
+     `bin/revish-weles`, `revish-weles.desktop`, `/usr/bin/weles`), and so is
+     everything the user reads. `min` stays a second name (`~/.local/bin/min`,
+     `zaiac min`, `zaiac edit`, `build-apps.sh --only min`). On its first start
+     Weles copies MIN's settings into `weles.conf` once (a key it already has
+     wins), moves the JSON themes folder and the assistant key, and reads
+     keyring entries saved under `revish-min`; `WELES_*` variables come first,
+     the `MIN_*` ones still work. Live update and the installer move MIN's own
+     launcher entry and `min` link over to Weles and leave edited or foreign
+     ones alone. Settings → Preferences (Ctrl+,) has five pages: Editor &
+     Formatting, Appearance & Themes, ZAIAC & Workspace (welcome name, GitHub
+     username), Assistant & Models, Accounts & TUI Apps; the Settings menu
+     keeps Theme, Syntax Theme, JSON themes and Vi Mode at hand. The
+     assistant's menu is Assistant. Tested offscreen: the editor suite with the
+     migration, Vi, the TUI, the TUI launcher, live update and the menu entries.
+166. **Weles: scriptable shortcuts, About and Welcome.** `keys.json` gives keys
+     to commands, takes them away, runs command sequences and programs (input
+     from the selection or the document, output replacing, inserting, opening
+     a tab, reporting or running commands), applied on every save; scripts are
+     in Settings → Scripts and the palette. Prompt cards size to wrapped text
+     (About was cut off) and widen for long messages. Welcome opened over a
+     file returns to it with Esc, Back, Welcome again or opening the file.
+
+167. **Weles Git sidebar and diff navigation (146).** Ctrl+Shift+G shows
+     the working tree above the latest 100 commits. Staged and unstaged
+     changes have separate diffs, even for the same path. New and conflicted
+     files open directly. Refresh with ↻ after an external Git command.
+     Enter or double-click a patch line to open its new-side line number
+     in the current file. Historical lines can drift after further edits.
+     Deleted files have no working-tree destination. The sidebar lists
+     up to 1,000 changes and includes all changes in the counts.
+
+168. **Weles language tools (147, GUI).** Shift+F12 finds references, F2
+     renames symbols, Ctrl+Shift+Space shows the active signature and Ctrl+.
+     lists text-only code actions. Validate edits across tabs before changing
+     any text, reject stale revisions, and keep edits unsaved and undoable.
+     Multi-file changes require confirmation and are limited to 50 files.
+169. **Weles JSON themes (147, GUI and TUI).** Preview the active theme
+     while typing, including syntax and per-severity diagnostic colours.
+     Show validation errors and retain the last valid preview. On restart
+     recover the active theme from its last valid saved copy if parsing fails.
+     Cover draft undo, switching themes, live reload and restart in offscreen
+     Qt and terminal tests.
+
+170. **Weles inline MI and selection review (148, GUI).** Ctrl+K then Ctrl+J
+     previews up to 2,048 UTF-16 units before an end-of-line cursor. Send
+     explicitly, accept a suffix with Tab or cancel with Esc. Ctrl+K then
+     Ctrl+I shows original and proposed text side by side before replacing.
+     Both commands use the selected provider without chat history. Test
+     request content, aborts, redirects, insertion and undo with local HTTP
+     fixtures. Live cloud checks and chat attachment review remain open.
+
+171. **INDEX and RAVEN shared drives (27, 96).** Browse a local or SSH
+     ZAIACFS drive from Network → Shared drive… (Ctrl+Shift+D) or a RAVEN
+     peer's context menu. Optional SSH aliases are keyed by paired fingerprints.
+     Save individual files without replacing existing copies, cancel transfers
+     and reveal downloaded files in INDEX. Qt tests use a real 9P server and
+     simulated SSH. Still open: physical two-machine verification, a filesystem
+     mount, automated pairing and phone access.
+
+172. **Desktop file actions and INDEX → SIPHON (21, 27, 151).** Desktop
+     file shortcuts reuse LOCKET's launcher actions and RAVEN's recipient
+     chooser. INDEX accepts HTTP(S) links from the path bar, Ctrl+Shift+V
+     or the folder menu. The download prepare IPC method fills the SIPHON
+     form and leaves submission to the user. INDEX argument tests and isolated
+     QML handler tests pass. Verify the full IPC path and GPG agent on Wayfire.
+173. **ZAIACFS audio, timers and downloads.** `audio/`, `timers/` and
+     `downloads/` sit in the mounted tree beside `win/` and `panels/`.
+     `zaiac vols` sets PipeWire volume, mute, microphone and output,
+     `zaiac time` makes, holds and drops HOURGLASS countdowns and laps,
+     and `zaiac grab` queues, cancels and retries SIPHON downloads with
+     `--audio`, `--video`, `--file` and `--clip`. WIRES accepts `audio` and
+     `timer` topics, and NOX may write the new control files. Merged
+     2026-12-16 with the Weles work done in the other checkout. Tests
+     cover the tree, the events, rule cycles and the 31 four-letter commands.
+174. **Weles: two builds, and windows as files (Open work 6.1).**
+     - **Two builds:** `build-apps.sh` builds `revish-weles`, with
+       `WELES_ZAIAC` (STYX, the ZAIAC menu and panel, and the file server),
+       and `weles-plain`, the editor alone. In the plain build, Ctrl+Enter
+       opens a file or link itself.
+     - **Windows as files:** `tools/apps/weles_fs.hpp` serves tabs as
+       acme's `/mnt/acme` does: `index`, `ctl`, `new`, `focus` and `log`,
+       and in each tab `body`, `tag`, `addr`, `data`, `xdata`, `ctl` and
+       `event`.
+     - **Waiting reads:** the FUSE loop runs on several threads, so `event`
+       and `log` reads wait for something to happen. A reader that gets a
+       signal ends within 0.2 seconds; Weles looks for its pending signals
+       in `/proc`, because libfuse 3.18's high-level API does not pass the
+       interrupt on.
+     - **Handing X over:** while a program holds `event`, STYX gives it the
+       X, and writing the line back runs the default.
+     - **Safety:** every request waits at most 2 seconds for the GUI thread.
+       `auto_unmount` covers a crash.
+     - **Tests:** `tests/test_weles_fs.py` checks the files, the addresses,
+       put and get, new and name, del and delete, events, the log, a
+       signalled reader, a killed editor and the plain build.
+       `tests/weles.cpp` checks the X handed over and written back.
+175. **Desktop edit mode and widgets (Open work 7.1).**
+     - **Opening it:** a left click on the empty desktop
+       (`config.desktopLeftClick`, `edit` or `none`) or **Edit Desktop…** in
+       the desktop menu. One overlay per screen
+       (`modules/desktop/DesktopEditor.qml`): a toolbar, a dotted grid, the
+       shelf, the inspector, and the bar and dock outlined where they are.
+     - **Widgets:** clock, system info, TAPEDECK, CPU/memory graph and note
+       (`modules/desktop/DeskWidget.qml`). Each is a bottom-layer window of
+       its own (`DeskWidgetWindow.qml`), so only widgets take input. The
+       list is `config.desktopWidgets` (`services/DeskWidgets.qml`), kept
+       out of presets. A graph or system widget makes SysMon read live.
+     - **Editing:** drag to move, any corner to resize (at least 80 px);
+       snapping to the 24 px grid and to other widgets' edges and centres,
+       with guide lines. A drag moves only the drawn box; the list is
+       written once, on release.
+     - **Inspector:** a widget (position, size, the note's text, Remove),
+       the bar (edge, islands, height, margin, construction, blocks) or the
+       dock (construction, mode, icon size). Bar blocks keep the bar's own
+       order; reordering waits for panels as data (7.2).
+     - **Undo:** every change of one edit, widgets and settings alike.
+       Esc or Done keeps; Delete removes the selected widget.
+     - **Not yet:** weather (the shell has no weather source), dragging a
+       widget from the shelf (a click puts it in a free spot), and the dock
+       outline is an estimate of the dock's size.
+     - **Tests:** `tests/test_desk_widgets.py` (left click, add, snap, move,
+       resize, the bar from the inspector, undo, Done, settings.json, no
+       warnings); `tests/clicks.py` checks the left click on RIO and that
+       `none` turns it off.
+176. **rc beside fish (the user, 2026-12-16).** `integrations/rc/zoria.rc` gives
+     rc the `zoria`, `zaiac`, `plumb` and `styx` commands and finds
+     `$ZORIA_FS` as fish does (ZAIAC_FS, /zoria, REVISH_FS_MOUNT, the
+     runtime folder). Written for every rc: no `return`, `else`, `local`
+     or `switch`. The installer copies it to `~/.config/revish/rc/` and
+     says which line to add to `~/.rcrc` or `$home/lib/profile`; uninstall
+     removes it. `tests/test_rc.py` checks the commands match fish's and
+     runs the file in rc when one is installed (9base or plan9port);
+     it passes in 9base's rc (`/opt/plan9/bin/rc`), which takes no
+     parenthesised group in a condition, so the file groups with braces.
+     `$HOME/lib/profile` of the user's reads it (written 2026-12-16).
+177. **Panels as data (Open work 7.2).**
+     - **The bar's groups:** `config.barOrder` orders launcher, workspaces,
+       media, tasks, load, transient, status and tail. Each top-level item of
+       `modules/bar/Bar.qml` names its group, and `arrange()` reparents them
+       in that order. The default order is the old bar exactly. In another
+       order the separators between groups go, as they know only their
+       default neighbours.
+     - **Panels of your own:** `config.userPanels`, each with an edge (top,
+       bottom, left, right), floating or the whole edge, alignment along the
+       edge, autohide, reserved space and blocks
+       (`modules/bar/UserPanel.qml`). Blocks: launcher, workspaces, pinned
+       apps, clock, CPU, memory, volume, network, battery, media, CONTROL,
+       session, `panel:<key>`, spacer and separator. Left and right panels
+       stand them in a column. One window per panel per screen; it always
+       keeps out of the bar's way.
+     - **Edit mode:** + Panel, one button per edge on the shelf, a panel
+       inspector (edge, float, along, autohide, reserve, blocks: move, take
+       out, add, remove the panel), the bar's group order, and LAYOUTS:
+       Islands, Taskbar, Top bar + dock, Side rail. Several settings set at
+       once are one Undo step. The shelf and the inspector scroll when they
+       are taller than the screen, and the shelf stands beside a left panel.
+     - **Still to do for 7.2:** the bar and the dock themselves are not yet
+       entries of the list: they keep their own settings, and the bar cannot
+       go to the left or right edge. Blocks inside a group (the chips of the
+       status island) keep their order. Popups (calendar, audio, network) do
+       not open from a panel of your own; its blocks act directly.
+     - **Tests:** `tests/test_desk_widgets.py` adds the bar's order, a panel
+       moved from the left to the whole top edge, the Taskbar layout and one
+       Undo for all of it.
+
+178. **Settings as an application (Open work 7.3).**
+     - **Its own process:** `cfg` is a hosted panel (`services/Panels.qml`).
+       `app.qml` builds the same `SettingsPanel` with `REVISH_APP=cfg`. The
+       page to open on travels as `REVISH_APP_ARG`, and `panel domain`
+       turns a running window to it (`app page`). The window reports the
+       page it shows (`panel shown`), so `panel page` still answers.
+     - **One writer:** in the window, `Settings.set` and `reset` show the
+       change at once and send it to the shell (`settings apply`; a burst
+       such as a slider's drag goes as one message). Actions that change
+       many settings or the presets (apply a preset, revert, a part, reset a
+       page, import, appearance) run in the shell (`settings call`). The
+       shell alone writes `settings.json` and `presets.json`, and runs the
+       helpers and the preset's reload once. JSON travels URI-encoded, as
+       `qs ipc` splits an argument at a comma.
+     - **Following the file:** both processes watch `settings.json` and take
+       only the keys that differ (`Settings.merge`). Their own recent writes
+       are not taken as changes, and the window waits while its own changes
+       are still on the way, so a drag does not jump back. A change from the
+       edit mode or by hand shows in the window, and a hand edit applies in
+       the shell.
+     - **State paths:** `Quickshell.statePath` differs between the shell and
+       `app.qml`, so the shell passes its own as `REVISH_STATE`.
+     - **Look:** the window's look comes from `look.json` once, at the
+       start; after that it follows `settings.json` itself.
+     - **The rest:** **Arrange on desktop** on the Bar, Dock, Workspaces and
+       Panels pages opens the edit mode. A **Settings** launcher entry,
+       `revish-settings.desktop`, is installed. The categories stay as they
+       were (Appearance, Desktop, Devices, System, Apps) rather than the
+       canvas's LOOK / SYSTEM / YOU.
+     - **Tests:** `tests/test_settings_app.py` (16 checks: process, pages,
+       window to shell, a burst, shell to window, close and toggle, no
+       warnings).
+179. **The installer: a welcome, and parts to pick (the user, 2026-12-16).**
+     install.sh opens on a welcome page that invites trying things and says
+     why it is safe: presets switch back, desktop edits undo, configs are
+     backed up, `--uninstall` exists, the `zoria` command is there to play
+     with. A new **Parts** page (step 5 of 7) ticks the parts of ZORIA's own
+     setup: the shell for `zoria` (fish, rc or both; rc ticked only where an
+     rc is installed), cursors, icons, the desktop filesystem, Weles, Wayfire
+     frames, the menu entries. They reach the setup as `--without` and
+     `--with` (`revish-helper install --parts` lists them; an unknown name is
+     refused). Line prompts switch parts by number. The plan names what is
+     left out and no longer promises the icon themes or the fish profile then.
+     Tests: test_install_wizard (welcome, parts in the plan, unknown part),
+     test_install_pages (both new pages), test_installer (a part left out is
+     not installed, rc asked for is).
+
+180. **CART, the couch screen (Open work 7.5).**
+     - **The screen:** `modules/cart/CartScreen.qml` is a full-screen
+       window over everything that takes the keyboard (`services/Cart.qml`).
+       Seven pivots in large thin type: home, games, music, video,
+       pictures, apps, settings. The one colour is `Theme.accent`.
+     - **Pages:**
+       - home: continue the last Steam game, tiles for the other pivots,
+         the SIPHON queue, back to the desktop, and what is playing;
+       - games: Steam Big Picture and the installed games, last played
+         first (`modules/cart/steam.py` reads Steam's own files, read only);
+       - music: cover, progress, the buttons, and up next from the player's
+         MPRIS track list;
+       - video and pictures: the newest files of those folders (with a SEANS
+         tile);
+       - apps: most used first;
+       - settings: GAME, SEANS, do not disturb, volume, the settings, leave.
+     - **Keys:** arrows move by where the tiles stand and walk off a page's
+       edge to the next pivot. Enter opens. Esc goes home, then to the
+       desktop. Q/E, Tab or Page Up/Down change the pivot, X plays or
+       pauses, F10 leaves. The hints at the bottom name the keys, or the pad's
+       buttons when one is there.
+     - **Gamepad:** `modules/cart/pad.py` uses python-evdev and runs only
+       while CART is open.
+     - **Ways in:** the launcher's `cart` (beside `game` and `cinema`), the
+       shortcut action `ui:cart`, and the IPC target `cart` (open, close,
+       toggle, state, pivot, key, focus).
+     - **Still to do:**
+       - The pad's guide button cannot open CART from the desktop. That
+         wants an opt-in setting.
+       - With Steam mapping the pad to keys as well, a press may move twice.
+       - Search (Y) only refreshes.
+       - There is no on-screen keyboard.
+       - A video has a picture only when a thumbnail exists.
+       - Inter, the thin type, is not among `install.sh`'s dependencies.
+     - **Tests:** `tests/test_cart.py` (33 checks, with a made-up Steam
+       library, folders and a player with a queue).
+
+181. **Panels that leave the shell (Open work 7.4).**
+     - **Moved:** HOURGLASS (`timer`), SIPHON (`dl`), SONAR (`net`) and
+       RAVEN are hosted apps now, like Settings, SCRIBE, TAPEDECK, STRATA
+       and ALMANAC.
+     - **The shell keeps the work:** countdowns and the alarm, the download
+       queue and its downloaders, SONAR's readings, notices and pkexec,
+       RAVEN's engine. `services/HostedMirror.qml` sits inside each of
+       these services. While its app runs, the shell writes the service's
+       state to `hosted-<key>.json` in its state folder. The app shows that
+       file and sends clicks back (`hosted call <key> <fn> <args>` →
+       `Panels.fromApp` → the service's `fromApp`, which takes only the
+       actions it lists). In an app, every side effect of these services is
+       off. An app sends nothing back until it has read the shell's state
+       once, so it cannot wipe it at start.
+     - **Settings in every app:** `Settings.remote` is true in every hosted
+       app, so a toggle in RAVEN or SONAR goes to the shell like one in
+       Settings. The shell is the one writer of `settings.json`.
+     - **Stayed in the shell, for now:**
+       - LOCKET: a password would travel as a `qs ipc` argument, readable
+         in /proc. The clipboard clear runs in the process that copied, and
+         the launcher's `*` and the file menus set LOCKET's state there.
+       - NOX: a live engine and conversation with streamed messages,
+         approvals and attachments, fed from many places in the shell.
+       - The admin panel and diagnostics: the admin panel is `Ui.admin`, not
+         a panel, and its terminal may be running something.
+     - **Known:** a hosted app takes a few seconds to show under load, also
+       when RAVEN pops up for an offer; the tray setting keeps it running.
+       Minimise does not reach hosted apps.
+     - **Tests:** `tests/hosted_apps_more.py`: each app is its own process,
+       shows the shell's state and acts on it. Nothing runs twice, and
+       countdowns go on while the app is closed. A file picked for RAVEN
+       survives the app's start, and there are no warnings.
+       `tests/hosted_app.py` now waits for an app's IPC.
+
+## Open work · 2026-12-16
+
+The user reviewed the list on 2026-12-16. Many points of the 2026-12-13
+review below are out of date. Only these remain:
+
+1. **ZAIACFS polish.** Finish and tidy the filesystem and its commands
+   (95, 128–134, 159–160, 173). Decide what each tree and control file
+   still lacks after point 4.
+2. **INDEX and RAVEN shared drives (27, 96, 171).** Waiting for a second
+   machine. Then verify browsing, streaming and SSH between two real
+   computers.
+3. **Trademarked names on the desktop.** The trademarked preset names were
+   already replaced (PRESETS D17b, removed presets). Go through the names
+   the desktop still shows and replace any that belong to someone else.
+   Check SKY GLASS (a TV brand), LOOKING GLASS and the 2000 bottom panel
+   first. The names borrowed from Plan 9 go too: ACME (selection routing in
+   Weles), the Plumber and `plumb.rules`, and "Plan 9" in descriptions. 9P
+   stays. It is the protocol's name, and ZAIAC speaks it. Keep the old
+   command names as aliases. The internal `aero*` file names stay internal.
+4. **Claude uses ZAIAC over 9P.** Claude drives the desktop through the
+   mounted tree and `zaiac 9p` as an ordinary client. It reads windows,
+   panels, tasks and media, writes controls, watches events and runs WIRES
+   rules. The point is to show what the protocol is good for and where it
+   falls short. Each shortcoming found becomes work under point 1.
+   **First run, 2026-12-16 (live Wayfire, VESPER).**
+   - **What works.** A plain `cat` reads the whole desktop with no client
+     library: `desktop.md`, `win/`, panels, pins, audio sinks, the clipboard
+     history, namespace profiles and an accurate README. A task written to
+     `tasks/new` reached the index in about 0.5 s. A countdown was made, held,
+     resumed and cancelled with `rm`. `zaiac nine tail` streamed the `timer`
+     events live. `zaiac nine send workspace 1` returned a clear JSON receipt.
+   - **Shortcomings.**
+     - **`strata/today` shows "NaNm" with array indexes.** ZaiacFs.qml
+       treats `Journal.appTotals`, an array of `{app, s}`, as a map.
+     - **Bad writes through the mount succeed silently.**
+       - `volume 300` to `audio/ctl` set the volume to 100 instead of
+         failing, because `applyVolLocked` clamps. The 9P path rejects the
+         same value.
+       - `abc` to `workspace` and `banana` to `timers/new` also return 0.
+     - **Fields left empty or zero on Wayfire.** `win/<id>/pid` is 0,
+       `geom` is empty and `cpu` is 0.0.
+     - **App ids disagree in case.** `win/index` has
+       `com.anthropic.Claude` and `Chatgpt`, while `desktop.md` has
+       `com.anthropic.claude` and `chatgpt`. `desktop.md` numbers windows
+       1–3, but their ids are 1, 4 and 5.
+     - **`events` is a snapshot, not a stream.** Read through the mount it
+       ends at once. Only `zaiac nine tail` follows it. Events carry no time.
+       Adding or ticking a task sends none. While idle, focus flipped between
+       window 1 and the minimised window 5 every few seconds.
+     - **The 9P view is narrow.** It lists 13 entries. `desktop.md`, `clip`,
+       `sonar`, `strata`, `nox`, `alerts` and `wires` are "outside desktop
+       view". Writes are limited to `workspace`, `media/ctl` and
+       `audio/ctl` (`tasks/new`: "not a desktop control").
+     - **`rm` on a task ticks it as done.** No command removes a task
+       without marking it done.
+     - **`sonar/listen` is empty** and the firewall reports
+       `incoming=unknown`.
+   **Fixed the same day.** Every shortcoming above has a fix and a test in
+   `tests/test_zaiacfs.py`.
+   - **STRATA:** `strata/today` lists apps and minutes.
+   - **Control files:** they check each write in `write(2)` and in
+     `flush`. A malformed one fails with EINVAL, applies nothing and is
+     named on the daemon's stderr. Mixed batches fail whole.
+   - **Events:** they carry `t` in ms, and a `tasks` topic counts the open
+     tasks. WIRES and `zaiac 9p watch` know the new topic. A minimised
+     window no longer takes the focus.
+   - **Windows on Wayfire:** `win/<id>/pid` and `geom` come from Wayfire's
+     IPC, through `revish-helper wf front` and its pid column.
+     `desktop.md` uses the same app ids and adds `win/<id>`.
+   - **Tasks:** `tasks/ctl` takes `done FILE` or `drop FILE`. Drop takes a
+     task off the list without ticking it.
+   - **9P:** it adds `wires/status`, and its refusal names the local mount.
+     The private trees stay off 9P because `zaiac nine host` exports to
+     other machines. Widening that remains the user's call.
+   - **SONAR:** it reads only while its panel is open, by design.
+     `sonar/firewall` now says `watching=0|1`, and `sonar/ctl refresh`
+     takes one reading (`revish-helper sonar once`).
+   - **Still open:** reading `events` through the mount gives the log and
+     ends. Only `zaiac 9p watch` follows it, because a blocking FUSE read
+     would hold up the single-threaded loop.
+   **Done 2026-12-16.**
+   - **Presets:** SKY GLASS became CIRRUS and LOOKING GLASS became WONDERLAND.
+     `formerPresetNames` carries saved settings over. In `frames.json`,
+     `cirrus` aliases `aero` and `wonderland` aliases `looking-glass`, so
+     frames, locks and login keep their art.
+   - **Cursors:** the cursor theme is now `revish-cirrus`. The old
+     `revish-sky-glass` copy in `~/.local/share/icons` is left in place for
+     sessions that still name it.
+   - **Bottom panel:** the 2000 bottom panel is now the ATTACHE bottom panel.
+   - **Plan 9 names:**
+     - The Plumber and ACME became STYX (`zaiac styx` and the fish
+       function `styx`).
+     - "Plan 9 Desktop Filesystem" became "Desktop Filesystem".
+     - 9P keeps its name everywhere, as the protocol ZAIAC speaks.
+   - **Internal names kept:** the file names `plumb`, `plumb.rules` and
+     `plumb.log`, the commands `pipe` and `plumb` as aliases, the
+     preset file names, the `looking-glass` style values and the wallpaper
+     files `sky-glass*.png` and `looking-glass-garden*.png`.
+   - **Tests:** `tests/test_presets.py` now rejects the old names in anything
+     shown.
+5. **Done 2026-12-16.** **ZAIAC becomes Zoria, last.** The user decided this on 2026-12-16. Rename
+   it once points 1–4 are done. The rename covers the command (`zaiac` →
+   `zoria`, with `zaiac` kept as an alias), ZAIACFS, the mount path
+   `/run/user/$UID/zaiac`, `REVISH_FS_*` and the fish files, the panel and
+   menu names and the README. Stored settings and user files move once, the
+   way MIN moved to Weles (165).
+   **Done 2026-12-16.**
+   - **What changed:** ZAIAC → ZORIA, Zaiac → Zoria and zaiac → zoria in
+     code, text and file names. This includes `scripts/zoria.fish`, the
+     fish `conf.d` and `completions/zoria.fish`, `tools/fs/zoriafs.cpp` and
+     `bin/zoriafs`, `services/ZoriaFs.qml`, `/zoria` inside namespaces,
+     `ZORIA_FS`, NOX's `zoria` tool, `WELES_ZORIA` and the tests.
+   - **What still works under the old name:**
+     - the `zaiac` command (a fish function, a completion, and
+       `~/.local/bin/zaiac` and `/usr/bin/zaiac` links);
+     - `ZAIAC_FS`, read wherever `ZORIA_FS` is;
+     - `$XDG_RUNTIME_DIR/zaiac`, which zoriafs makes a link to `zoria` when
+       the name is free or an empty folder;
+     - Weles's settings `ui/zaiacPanel` and `zaiac/fileServer`, read when
+       the new keys are absent;
+     - `zaiac-tui-*.desktop` entries, which Weles moves to
+       `zoria-tui-*` the first time it lists them.
+   - **Installed copies:** the installer and `sync-live.py` replace their
+     own installed `zaiac.fish` copies with `zoria.fish`.
+     `sync-live.py`'s history tables keep the old paths and look a file up
+     under both names.
+   - **Not renamed:** `REVISH_FS_*` and the ReviSH folder names. ROADMAP
+     and PRESETS keep the name each entry was written under.
+   - **Not kept:** the README's earlier expansion of ZAIAC. ZORIA's README
+     explains its own name.
+6. **What Plan 9 has and ZAIAC lacks (not yet planned), 2026-12-16.** In
+   order of use:
+   1. **Done 2026-12-16 (174).** **Weles as a file server**, like acme's `/mnt/acme/N/{body,tag,addr,
+      data,ctl,event}`. A script could read and change a buffer, move the
+      selection and hear clicks and commands. Today Weles exposes nothing
+      as files, and `keys.json` (166) is its only scripting.
+   2. **STYX ports.** Plan 9's plumber delivers to ports (`edit`, `web`,
+      `image`) that programs open and wait on. STYX only runs fixed actions.
+      Messages also lack Plan 9's `wdir`, `src`, `dst` and attributes.
+   3. **Reads that wait.** `events`, a window's own event file and STYX
+      ports should block until something happens, as `/dev/mouse` and acme's
+      `event` do. That needs a FUSE loop with more than one thread.
+   4. **Windows as files, fully.** rio gives each window `cons`, `mouse`,
+      `label`, `wctl` (move, resize, new) and its image. ZAIAC's `win/<id>`
+      reads metadata only and has a `ctl`. It lacks the screen
+      (`/dev/screen`), text and a way to start a window by writing a file.
+   5. **import and cpu.** Mount another machine's `/zaiac` under
+      `peers/<name>/`, or run a command there with this desktop's files.
+      RAVEN and `nine host` carry files but compose no namespace.
+   6. **Authentication.** factotum and p9sk1 keep secrets out of programs
+      and authenticate 9P. The network export has no protocol-level
+      authentication and relies on SSH. LOCKET could be the agent.
+   7. **Namespaces of your own.** Plan 9's `bind` and `mount` with unions
+      (`-a`, `-b`) compose per-process views. ZAIAC has five fixed profiles
+      (`ns/`) and no bind or union.
+   8. **Dump.** Like fossil and venti's `/n/dump/YYYY/MMDD`, keep
+      `desktop.md`, tasks and the journal per day as read-only folders.
+   9. **`/net` as files.** Plan 9's `clone`, `ctl` and `data`. ZAIAC's
+      `sonar/` only reads.
+7. **Free layout, native Settings and CART, 2026-12-16.** The user asked
+   for a Plasma-like desktop arranged by hand, Settings as an app of its
+   own and a console/media face inspired by Metro. Designs are on the
+   canvas https://claude.ai/artifact/2v9JZZyZSRiPv9YYa72Ynv. In order:
+   1. **Done 2026-12-16 (175).** **Desktop edit mode.** A left click on the empty desktop opens it:
+      a toolbar (+ Widget, + Panel, Snap, Undo, Done), a dotted grid, a
+      shelf of widgets and bar blocks, and an inspector for the selected
+      panel (edge, width, look, hiding, reserved space, block order).
+      Esc or Done keeps the layout; Ctrl+Z undoes. Widgets on the desktop
+      (clock, system info, TAPEDECK, CPU/memory graph, weather) move,
+      resize and snap to guides.
+   2. **Done 2026-12-16 (177), in part.** **Panels as data.** Replace the fixed `barModules` list and the
+      single bar with a list of panels. Each panel has an edge (top,
+      bottom, left, right or floating), islands, blocks, look and hiding.
+      The dock and a side rail become panels of the same kind. Presets
+      give a starting layout (Islands, Taskbar, Top bar + dock, Side
+      rail); a hand-made layout is stored like any other setting.
+   3. **Done 2026-12-16 (178).** **Settings as a native app.** `revish-settings` in a window of its
+      own, with search and the LOOK / SYSTEM / YOU sections. It writes
+      `settings.json`; the shell watches that file and applies changes
+      at once. "Arrange on desktop" opens edit mode.
+   4. **Done 2026-12-16 (181), in part.** **Panels that leave the shell.** These become apps (own process,
+      as `app.qml` does for the four hosted ones): Settings, TAPEDECK,
+      SCRIBE, STRATA, ALMANAC, SIPHON, SONAR, LOCKET, RAVEN, NOX,
+      HOURGLASS, the admin panel and diagnostics. These stay in the shell,
+      as they need a layer, a screen edge or global keys: the bar and
+      panels, dock, launcher, notifications, OSD, lock, CONTROL, session
+      screen, window switcher (TASKS), scanner, QuickLook, drop console
+      and COMMANDS. Bar chips (SIPHON, timers, media) keep talking to the
+      apps through the services.
+   5. **Done 2026-12-16 (180).** **CART.** A full-screen mode for the couch and a gamepad, next to
+      GAME and SEANS: Metro-style pivots (home, games, music, video,
+      pictures, apps, settings) in thin large type, tiles (continue the
+      last game, Steam library, SIPHON queue, back to the desktop), a
+      now-playing screen with the queue, and button hints. It uses the
+      Media and Steam services and one accent colour. No Xbox colours,
+      logo or blade layout.
+   6. **Freeze and test.** After 1–5: a feature freeze, the full test run
+      in dev and live, and fixes only.
+
+## Open work review · 2026-12-13 (superseded by the list above)
+
+The original 137 numbered entries include historical changes, reversals and
+overlapping requests. The 28 checkboxes under 22–25 cover only that section
+(26 checked, 2 ongoing). Counting related work together, this review identifies
+at least 26 outstanding areas in the original list. These are not equal in size.
+Entries 138–173 are tracked separately from this historical count.
+
+| Area | Work to finish or decide | Count |
+| --- | --- | ---: |
+| Desktop | LOCKET desktop verification (21, 172), fault isolation and regression coverage (22), accessibility (32), localisation (33), INDEX avatar picker (44), move to adjacent output (83) | 6 |
+| Applications and devices | RAVEN drive and remote INDEX integration (27, 96, 171), standalone DRAGNET polish (56, 57, 61), RELAY (100), CHRONICLE (101), AETHER (102) | 5 |
+| Design decisions | Cascading launcher preview (73), visual and type choices including LOOKING GLASS (104, 135) | 2 |
+| Hardware and session checks | Touch gestures (30, 94), battery use (36), capture through editing (38), SDDM logout/login (39), player seek and mono controls (46, 48), Wayfire frames (74), small dialogs (131) | 7 |
+| Integration checks | Catalogue installation (78), preset combinations and scaling (81), desktop terminals (99, 113), pointer routing (105), CLI and clipboard audit (109, 110), WIRES on Wayfire with real FUSE (129, 132) | 6 |
+
+Deferred ideas such as ORACLE (103) and separate projects such as GRINDER and
+GLOAM (58, 60) are outside this count.

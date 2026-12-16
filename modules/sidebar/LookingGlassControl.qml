@@ -1,7 +1,7 @@
-// LookingGlassControl.qml — dedicated Wonderland Control Salon for LOOKING GLASS, TEA PARTY and RED COURT
+// LookingGlassControl.qml — dedicated Wonderland Control Salon for WONDERLAND, TEA PARTY and RED COURT
 // (`config.controlStyle: "looking-glass"`):
 //   - Live ticking brass pocket-watch & surrealist greeting banner
-//   - Quick Wonderland variant & wallpaper switcher strip (LOOKING GLASS · TEA PARTY · RED COURT)
+//   - Quick Wonderland variant & wallpaper switcher strip (WONDERLAND · TEA PARTY · RED COURT)
 //   - Gilded double-rimmed mirror quick-toggle cards with live status subtitles
 //   - Brass & orchid pill sliders for sound and display brightness
 //   - Media card, pocket-watch circular resource dials, agenda, notification mirror list and session footer
@@ -16,7 +16,6 @@ import qs.modules.notifications
 
 PanelWindow {
     id: root
-    TypingSounds {}
     screen: Ui.targetScreen || Quickshell.screens[0]
 
     readonly property int inset: Theme.shadowBlur > 0 ? Theme.shadow : 0
@@ -117,7 +116,6 @@ PanelWindow {
         return true
     }
     function triggerQuick(key) {
-        Sounds.toggle(key === "mail" || QuickToggles.get(key) && QuickToggles.get(key).command ? true : !quickActive(key))   // the sound of what it becomes
         if (key === "wifi") Net.setWifi(!Net.wifiEnabled)
         else if (key === "bluetooth") Bt.toggle()
         else if (key === "night") Display.toggleNight()
@@ -275,7 +273,7 @@ PanelWindow {
                         spacing: 6
                         Repeater {
                             model: [
-                                { name: "LOOKING GLASS", title: "Looking Glass" },
+                                { name: "WONDERLAND", title: "Wonderland" },
                                 { name: "TEA PARTY", title: "Tea Party" },
                                 { name: "RED COURT", title: "Red Court" }
                             ]

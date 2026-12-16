@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+<title>Weles — Żmij / 16</title>
+<circle cx="8" cy="8" r="7.5" stroke="#241b27" fill="#ffdd96"/>
+<circle cx="7" cy="8" r="5" fill="#ff6735"/>
+<path fill="#241b27" d="M3 7L4 4 7 3 6 2 10 2.5 13 1.5 12 3 14 3Q13 4 12 4.5C19 12 7 19 2 10C6 14 12 13 12 9Q12 4 7 5L4 7ZM5 11Q10 10 7 9L6 10 6 7 10 7 9 8Q12 11 5 11"/>
+<path fill="#ffebbc" d="M5 3.8L8 3.4 6 4.6Z"/>
+</svg>

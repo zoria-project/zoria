@@ -41,9 +41,9 @@ FloatingPanel {
                   "By enabling external inference, you are choosing to send information from your computer to someone else's infrastructure."] },
         { title: "Your data leaves your machine.", button: "I accept that my data leaves this computer",
           lines: ["Depending on which integrations you enable, NOX may transmit files, system logs, personal journal entries, prompts and other contextual information to an external provider.",
-                  "Their privacy policies, retention rules and terms of service apply. ZAIAC cannot guarantee what happens to your data once it leaves your computer."] },
+                  "Their privacy policies, retention rules and terms of service apply. ZORIA cannot guarantee what happens to your data once it leaves your computer."] },
         { title: "Your machine. Your decision.", button: "Override NOX's privacy policy",
-          lines: ["ZAIAC believes that intelligence running on your computer should serve you, not its provider.",
+          lines: ["ZORIA believes that intelligence running on your computer should serve you, not its provider.",
                   "External inference is supported because your freedom to choose matters more than our preference for local computing.",
                   "You are deliberately overriding NOX's default privacy policy.",
                   "L opsec."] }

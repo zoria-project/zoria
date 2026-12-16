@@ -14,7 +14,6 @@ import qs.components
 
 FloatingWindow {
     id: root
-    TypingSounds {}                  // the clack of typing in this window's fields (services/Sounds.qml)
 
     required property string key
     property string panelTitle: Panels.label(key)

@@ -24,14 +24,58 @@ revish_qs_bin() {
     fi
 }
 
+# Track the socket this supervisor started on. A rapid login can reuse both
+# the display name and compositor executable before the old shell has exited.
+revish_display_id() {
+    stat -Lc '%d-%i' -- "$_rv_display" 2>/dev/null
+}
+revish_session_alive() {
+    [ "$(revish_display_id)" = "$_rv_display_id" ] || return 1
+    # A crashed compositor can leave the socket on disk. libwayland's
+    # companion lock file records the server PID when it owns the socket.
+    [ -z "$_rv_server" ] || kill -0 "$_rv_server" 2>/dev/null
+}
+revish_stop_children() {
+    trap - EXIT INT TERM HUP
+    for _rv_pid in $children ${shell_pid:-}; do kill "$_rv_pid" 2>/dev/null || :; done
+    rm -f -- "$_rv_exit_file"
+}
+revish_session_init() {
+    case "${WAYLAND_DISPLAY:-}" in
+        '') return 1 ;;
+        /*) _rv_display=$WAYLAND_DISPLAY ;;
+        *) _rv_display="${XDG_RUNTIME_DIR:?}/$WAYLAND_DISPLAY" ;;
+    esac
+    _rv_display_id=$(revish_display_id) || return 1
+    _rv_server=""
+    if [ "${REVISH_COMPOSITOR:-}" = labwc ]; then
+        _rv_server=${LABWC_PID:-}
+    elif [ -r "$_rv_display.lock" ]; then
+        read -r _rv_server < "$_rv_display.lock" || :
+    fi
+    case "$_rv_server" in ''|0|*[!0-9]*) _rv_server="" ;; esac
+    _rv_exit_file="${XDG_RUNTIME_DIR:?}/revish-quick-exits-$_rv_display_id"
+    # A supervisor owns this lock. Close fd 9 on the shell and background
+    # services so applications that outlive the session cannot retain it.
+    exec 9>"$XDG_RUNTIME_DIR/revish-session-$_rv_display_id.lock"
+    flock -n 9 || return 1
+    children=""
+    shell_pid=""
+    rm -f -- "$_rv_exit_file"
+    trap revish_stop_children EXIT
+    trap 'exit 0' INT TERM HUP
+}
+start() { "$@" 9>&- & children="$children $!"; }
+
 # Safe mode (ROADMAP 35): a shell that dies right after it starts, twice in a row, is most likely broken by its own
 # settings. The next start gets REVISH_SAFE=1: the shell then puts the settings aside, comes up on its defaults and says
 # so (services/Settings.qml, modules/help/SafeNotice.qml). A run that lasts clears the count. The supervisors call
 # revish_shell_started before each start and revish_shell_ended after each end.
 revish_shell_started() { _rv_started=$(date +%s); }
 revish_shell_ended() {
-    _rv_file="${XDG_RUNTIME_DIR:-/tmp}/revish-quick-exits"
-    if [ $(( $(date +%s) - ${_rv_started:-0} )) -lt "${REVISH_QUICK_EXIT:-12}" ]; then
+    _rv_file="${_rv_exit_file:-${XDG_RUNTIME_DIR:-/tmp}/revish-quick-exits}"
+    # Qt.quit() after a theme change is a clean restart, even twice in 12 s.
+    if [ "${1:-1}" -ne 0 ] && [ $(( $(date +%s) - ${_rv_started:-0} )) -lt "${REVISH_QUICK_EXIT:-12}" ]; then
         _rv_n=$(( $(cat "$_rv_file" 2>/dev/null || echo 0) + 1 ))
         echo "$_rv_n" > "$_rv_file"
     else

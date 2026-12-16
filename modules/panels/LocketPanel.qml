@@ -3,7 +3,6 @@
 // PASSWORDS: the entries on the left, the one chosen on the right. A password is never shown: COPY puts it on the
 // clipboard, marked sensitive (no clipboard history keeps it) and taken off again after a while; the ring counts down.
 // SHARDS: the keys of ssh-agent, ~/.ssh and gpg, each a crystal drawn from its fingerprint, with how long it is valid.
-// The password fields make no typing sound (components/TypingSounds.qml leaves password fields alone).
 import QtQuick
 import QtQuick.Layouts
 import Quickshell

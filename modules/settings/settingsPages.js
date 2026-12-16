@@ -1,12 +1,12 @@
 .pragma library
 
-// How the settings window lays out the shared schema (services/Settings.qml) outside the SKY GLASS Control Panel, which
+// How the settings window lays out the shared schema (services/Settings.qml) outside the CIRRUS Control Panel, which
 // has its own map (aeroPages.js). The page keys are the schema's groups; nothing here changes what a setting does.
 
 // The sidebar, top to bottom. The first category has no heading. Ctrl+1..6 open the first page of each category.
 var categories = [
     { title: "", groups: ["PRESETS", "PARTS", "MY CHANGES"] },
-    { title: "Appearance", groups: ["LOOK", "COLORS", "ICONS", "TYPE", "THEMES", "WALLPAPER", "AMBIENCE", "UI SOUNDS"] },
+    { title: "Appearance", groups: ["LOOK", "COLORS", "ICONS", "TYPE", "THEMES", "WALLPAPER", "AMBIENCE"] },
     { title: "Desktop", groups: ["BAR", "DOCK", "WORKSPACES", "CONTROL", "WINDOWS", "BEHAVIOUR", "LOCK"] },
     { title: "Devices", groups: ["NETWORK", "BLUETOOTH", "SOUND", "DISPLAYS", "POWER", "INPUT"] },
     { title: "System", groups: ["SHORTCUTS", "SESSION", "ALERTS", "TIME", "LANGUAGE", "ACCESSIBILITY", "DEFAULT APPS", "CAPTURE"] },
@@ -20,12 +20,6 @@ var special = ["PANELS", "PRESETS", "PARTS", "MY CHANGES", "THEMES", "WALLPAPER"
 // Material Design glyphs (Nerd Font code points).
 var pages = {
     "ALERTS": { title: "Critical warnings", icon: 0xF0026, about: "What turns the bar's warning red and pins a card until you acknowledge it" },
-    "UI SOUNDS": { title: "Interface sounds", icon: 0xF030C, about: "The terminal keyboard: a clack as you type in the shell, and the sound of what it does",
-        sections: [
-            { title: "", keys: ["sounds", "soundVolume"] },
-            { title: "Typing", keys: ["soundTyping"] },
-            { title: "What the shell does", keys: ["soundPanels", "soundToggles", "soundNotify", "soundAlerts", "soundWorkspaces", "soundShutter"] }
-        ] },
     "PRESETS": { title: "Presets", icon: 0xF08B5, about: "Whole looks: colours, shapes, bar, dock and effects in one go" },
     "PARTS": { title: "Mix and match", icon: 0xF0558, about: "Take each part of the look from a different preset" },
     "MY CHANGES": { title: "My changes", icon: 0xF02DA, about: "Everything you set that differs from the preset" },
@@ -52,6 +46,7 @@ var pages = {
         ] },
     "THEMES": { title: "Themes", icon: 0xF050E, about: "Colour packs, and which applications follow them",
         sections: [
+            { title: "Application presets", keys: ["qtPreset", "gtkPreset"] },
             { title: "Applications that follow the theme", keys: ["themeToKde", "themeToTerminal", "themeToShell", "themeToZed"] },
             { title: "Terminal", keys: ["terminalPalette"] }
         ] },
@@ -66,7 +61,7 @@ var pages = {
     "BAR": { title: "Bar", icon: 0xF06FB, about: "The panel along a screen edge: where it sits and what it holds",
         sections: [
             { title: "Layout", keys: ["desktopLayout", "barStyle", "barPosition", "barHeight", "barMargin"] },
-            { title: "Contents", keys: ["barModules", "barLabelStyle", "statusLeds"] },
+            { title: "Contents", keys: ["barModules", "barLabelStyle", "launcherDot", "statusLeds"] },
             { title: "Tasks", keys: ["panelIconSize", "panelTaskLabels"] },
             { title: "Clock", keys: ["clockFormat", "clockDateFormat"] },
             { title: "Now playing", keys: ["mediaPosition", "mediaSpectrumPosition", "mediaTitleLimit"] }
@@ -80,6 +75,7 @@ var pages = {
         ] },
     "WORKSPACES": { title: "Workspaces", icon: 0xF11D9, about: "How many there are, what they are called and how the switcher draws them",
         sections: [
+            { title: "Desktop icons", keys: ["desktopIconsOn", "desktopIconLabels", "desktopIconSize", "desktopIconSide", "desktopIconItems"] },
             { title: "Workspaces", keys: ["desktops", "workspaceNames"] },
             { title: "Groups", keys: ["workspaceGroupSize", "workspaceGroupNames", "workspaceColumns"] },
             { title: "Switcher", keys: ["workspaceCellSize", "workspaceRadius", "workspaceBorder", "workspaceGap"] }
@@ -89,15 +85,18 @@ var pages = {
     "WINDOWS": { title: "Windows", icon: 0xF05B2, about: "Focus, placement and snapping of application windows" },
     "BEHAVIOUR": { title: "Behaviour", icon: 0xF0CFD, about: "Notifications, window management, the screensaver and other habits of the shell",
         sections: [
-            { title: "Notifications", keys: ["notificationStyle", "notifTimeout", "notifMaxPopups", "notifHistoryMax", "notificationColorImages", "notificationScrollable"] },
+            { title: "Notifications", keys: ["notificationStyle", "notifTimeout", "notifMaxPopups", "notifHistoryMax", "notificationColorImages", "notificationScrollable", "sonarNewHosts", "netAlertMbps"] },
             { title: "Windows", keys: ["hyprLayout", "hyprGapsIn", "hyprGapsOut", "hyprBlur", "hyprAnimations", "hyprFollowMouse",
                 "wfTiling", "wfAnimations", "wfWobbly", "wfFollowFocus", "switcherStyle"] },
-            { title: "Desktop", keys: ["rootMenu", "desktopHints", "reducedMotion"] },
+            { title: "Desktop", keys: ["desktopMenuItems", "desktopMiddleWindows", "desktopHints", "reducedMotion", "wallpaperDetails"] },
+            { title: "Calendars", keys: ["calendarSources", "calendarSync"] },
+            { title: "Desktop snow", keys: ["snowMode", "snowDensity", "snowCat"] },
+            { title: "Desktop rabbit", keys: ["desktopHare", "hareSide", "hareSize"] },
             { title: "Media and on-screen display", keys: ["osdEnabled", "mediaColorArt", "mediaScrollText"] },
             { title: "Screensaver", keys: ["screensaverMinutes", "screensaverStyle", "screensaverText"] },
-            { title: "System", keys: ["nightTemperature", "sleepLockLid", "timerKeepAwake", "clipboardPersist", "downloadParallel", "netAlertMbps", "adminEmbeddedTerminal"] }
+            { title: "System", keys: ["nightTemperature", "sleepLockLid", "timerKeepAwake", "clipboardPersist", "downloadParallel", "adminEmbeddedTerminal"] }
         ] },
-    "LOCK": { title: "Lock screen", icon: 0xF0341, about: "When the screen locks, and what the lock screen shows",
+    "LOCK": { title: "Lock screen", icon: 0xF0341, about: "Lock timing, screen contents and the SDDM login theme",
         sections: [
             { title: "Locking", keys: ["autoLock", "lockTimeout", "lockOnResume"] },
             { title: "On the lock screen", keys: ["lockFollowTheme", "lockShowMedia", "lockShowBattery", "lockShowNotifCount", "lockShowLayout"] }
@@ -112,7 +111,7 @@ var pages = {
         sections: [
             { title: "Keyboard", keys: ["layouts", "variants", "switchKey", "repeatDelay", "repeatRate", "numlock", "metaKey"] },
             { title: "Mouse and pointer", keys: ["pointerSpeed", "mouseAccel", "scrollSpeed", "naturalScroll", "cursorTheme", "cursorSize", "doubleClick"] },
-            { title: "Touchpad", keys: ["gestures", "gestureFingers"] }
+            { title: "Touchpad", keys: ["gestures", "gestureFingers", "gestureUp", "gestureDown", "gesturePinchIn", "gesturePinchOut"] }
         ] },
     "SHORTCUTS": { title: "Shortcuts", icon: 0xF09FA, about: "Your own global key bindings" },
     "SESSION": { title: "Session", icon: 0xF0009, about: "What happens when you log in" },
@@ -151,7 +150,7 @@ function allGroups() {
 
 // Settings that came with one preset carry its name (introducedBy); a few older ones only say it in their label.
 var presetByKey = {
-    aeroGloss: "SKY GLASS", aeroGlowTint: "SKY GLASS", aeroStartOrb: "SKY GLASS"
+    aeroGloss: "CIRRUS", aeroGlowTint: "CIRRUS", aeroStartOrb: "CIRRUS"
 }
 function presetOf(item) {
     var p = item.introducedBy || presetByKey[item.key] || ""
@@ -163,7 +162,7 @@ var titles = {
     surfaceStyle: "Surface style", iconStyle: "Application icons", meterStyle: "Meters and sliders", motionStyle: "Motion style",
     scrim: "Dim behind overlays", brackets: "Corner marks", bracket: "Corner mark length", bracketThickness: "Corner mark thickness",
     anim: "Animation duration", desktopLayout: "Arrangement", barPosition: "Screen edge", barStyle: "Bar style",
-    barLabelStyle: "Status labels", panelIconSize: "Task icon size", panelTaskLabels: "Task labels", barModules: "Modules",
+    barLabelStyle: "Status labels", panelIconSize: "Task icon size", panelTaskLabels: "Task display", barModules: "Modules",
     dockVisibility: "Visibility", dockLayer: "Layer", dockStyle: "Dock style", dockPerDesktop: "Only this workspace's windows",
     dockRunning: "Show running applications", dockPins: "Pinned applications", mediaBrowsers: "Browsers as media players", dockPinsPerWorkspace: "Separate pins on each workspace", dockHideDelay: "Hide delay",
     dockIconSize: "Icon size", dockHoverScale: "Hover scale", dockBounce: "Launch bounce",
@@ -176,6 +175,7 @@ var titles = {
     bg: "Background", bgAlt: "Alternate background", bgRaised: "Raised background", fg: "Text", fgDim: "Dimmed text",
     fgFaint: "Faint text", line: "Frame", lineDim: "Separator", critical: "Critical", amber: "Warning",
     accent: "Accent", onAccent: "Text on accent", surface: "Windows and cards", desktop: "Empty desktop",
+    qtPreset: "Qt and KDE", gtkPreset: "GTK 3 and 4",
     themeToKde: "KDE applications", themeToTerminal: "Alacritty", themeToShell: "fish", themeToZed: "Zed",
     terminalPalette: "Terminal palette", wallpaperTheme: "New wallpaper, new palette", wallpaperThemeOpposite: "Contrast side",
     wallpaperDir: "Wallpaper folder", adminEmbeddedTerminal: "Built-in terminal for admin tasks"
@@ -196,15 +196,18 @@ var notes = {
     dockPinsPerWorkspace: "Pin from the dock's menu; a workspace with no pins of its own shows the shared ones",
     dockLayer: "Bottom: windows can cover it",
     launcherWideWidth: "Size of the wide palette launcher", launcherWideHeight: "Size of the wide palette launcher",
+    qtPreset: "Dolphin, Kate and other Qt apps", gtkPreset: "Nemo and other GTK apps. Reopen to refresh.",
     themeToKde: "Colour scheme of Qt and KDE applications", themeToTerminal: "Its colours follow the theme",
     themeToShell: "Prompt and syntax colours", themeToZed: "Only in this session",
     terminalPalette: "Auto: the one that comes with the preset",
+    wallpaperDetails: "Candlelight, server LEDs and neon signs. Pauses on battery, fullscreen, lock or reduced motion.",
+    snowMode: "Winter runs December through February. Pauses on battery, lock, fullscreen or reduced motion.",
+    desktopHare: "Left or right click for care, middle click to feed",
     wallpaperTheme: "Derive the colours from each new wallpaper",
     wallpaperThemeOpposite: "Colours from the wallpaper take the other side: light panels on a dark picture, dark on a light one",
     idleFadeSeconds: "0 never fades",
     scrim: "#AARRGGBB", shadowColor: "#AARRGGBB",
     workspaceNames: "Separated by commas",
-    rootMenu: "What a click on the empty desktop opens",
     reducedMotion: "Fewer and shorter animations everywhere",
     uiScale: "Scales the bar, dock, launcher, panels and text independently of screen resolution",
     frameScale: "Scales window title bars, frame buttons and borders across open windows",
@@ -224,6 +227,7 @@ var optionNames = {
     taskstrip: "Task strip", frontpanel: "Front panel",
     "auto-copy-safe": "Auto (copy, safe)", "auto-safe": "Auto (safe)", "vaapi-copy": "VA-API (copy)",
     "nvdec-copy,vaapi-copy,no": "NVDEC, then VA-API, then none", no: "None", "double-rule": "Double rule",
+    "barStyle.attache": "ATTACHE bottom panel", "launcherStyle.attache": "ATTACHE compact menu",
     "barStyle.plasma": "Floating panel", "barStyle.deskpanel": "Front panel of tiles", "barStyle.workbench": "Screen title bar",
     "dockStyle.nextstep": "Tile column",
     "fileManager.revish-files": "INDEX (the shell's own)", "fileManager.system": "The system's default",
@@ -233,7 +237,6 @@ var optionNames = {
     "launcherStyle.columns": "Column browser", "launcherStyle.cascade": "Plain cascading menu", "launcherStyle.palette": "Palette (a field and a list)", "launcherStyle.looking-glass": "One cascading column", "launcherStyle.deck": "Deck with an inspector",
     "terminalPalette.aero": "Sky glass", "terminalPalette.tahoe": "Porcelain dark", "terminalPalette.tahoe-light": "Porcelain light",
     "terminalPalette.nextstep": "Slab workspace", "terminalPalette.bsd": "Black/red",
-    "rootMenu.plan9": "Window menu (RIO)",
     "notificationStyle.motif": "Message bar",
     "metaKey.plasma": "Plasma's launcher"
 }

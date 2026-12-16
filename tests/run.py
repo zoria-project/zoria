@@ -78,7 +78,6 @@ SESSION = [
     ("app-actions", ["tests/app_actions.py"], ["labwc", "grim", "ffmpeg"], 300),
     ("apps-theme", ["tests/apps_theme.py"], ["labwc", "grim", "ffmpeg"], 400),
     ("alerts-bar", ["tests/alerts_bar.py"], ["labwc", "grim"], 300),
-    ("sounds", ["tests/sounds_session.py"], ["labwc", "wtype", "notify-send"], 300),
     ("nox-local-only", ["tests/nox_local_only.py"], ["labwc", "grim"], 300),
     ("nox-places", ["tests/nox_places.py"], ["labwc"], 300),
     ("compute-models", ["tests/compute_models.py"], ["labwc", "grim", "curl"], 300),
@@ -87,8 +86,8 @@ SESSION = [
     ("strata-panel", ["tests/strata_panel.py"], ["labwc", "grim"], 300),
     ("strata-duties", ["tests/strata_duties.py"], ["labwc", "grim"], 300),
     ("index-remind", ["tests/index_remind_session.py"], ["labwc"], 300),
-    ("zaiac-session", ["tests/zaiac_session.py", "labwc"], ["labwc"], 400),
-    ("zaiac-session-wayfire", ["tests/zaiac_session.py", "wayfire"], ["wayfire"], 400),
+    ("zoria-session", ["tests/zoria_session.py", "labwc"], ["labwc"], 400),
+    ("zoria-session-wayfire", ["tests/zoria_session.py", "wayfire"], ["wayfire"], 400),
     ("raven", ["tests/raven_session.py"], ["labwc", "grim", "openssl"], 300),
     ("quicklook", ["tests/quicklook_session.py"], ["labwc", "grim", "wtype", "pdftoppm"], 300),
     ("locket-files", ["tests/locket_files_panel.py"], ["labwc", "grim", "gpg"], 300),
@@ -116,6 +115,12 @@ def shot_presets(compositor=""):
 
 def stages(args):
     out = [("unit", [PY, "-B", "-m", "unittest", "discover", "-s", "tests", "-p", "test_*.py"], [], 600)]
+    out += [
+        ("nox-fs", ["sh", "tests/test_nox_fs.sh"], ["pkg-config"], 180),
+        ("zoria-events", ["sh", "tests/test_zoria_events.sh"], ["pkg-config"], 180),
+        ("weles-editor", ["sh", "tests/test_weles.sh"], ["clangd", "pkg-config"], 240),
+        ("weles-vi", ["sh", "tests/test_weles_vi.sh"], ["pkg-config"], 120),
+    ]
     everything = args.all or bool(args.only)        # --only searches every stage, not just the ones switched on
     if args.session or everything:
         out += [(n, [PY, *c], need, t) for n, c, need, t in SESSION]

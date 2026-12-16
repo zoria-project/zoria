@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "rules": [
+    {
+      "id": "notes-on-two",
+      "on": { "topic": "workspace", "value": "2" },
+      "action": { "path": "panels/notes/ctl", "value": "open" }
+    },
+    {
+      "id": "pause-for-journal",
+      "on": { "topic": "panel", "key": "strata", "value": "open" },
+      "when": { "workspace": "2" },
+      "action": { "path": "media/ctl", "value": "pause" }
+    }
+  ]
+}

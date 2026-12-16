@@ -62,5 +62,5 @@ settings=$(find "${XDG_STATE_HOME:-$HOME/.local/state}" "${REVISH_BASE_STATE_HOM
 
 sh "$root/scripts/selfcheck.sh" > "$dir/selfcheck.txt" 2>&1
 
-command -v notify-send >/dev/null 2>&1 && notify-send -a ZAIAC "Bug report saved" "$dir"
+command -v notify-send >/dev/null 2>&1 && notify-send -a ZORIA "Bug report saved" "$dir"
 echo "$dir"

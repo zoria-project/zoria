@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="640" height="640" viewBox="0 0 32 32" shape-rendering="crispEdges">
+<title>Weles — klamry i żmij</title>
+<desc>Dwie ukośne klamry tworzą rogi i kaptur. Po prawej czuwa żmij.</desc>
+<defs>
+ <path id="brace" d="M4 3H7V4H9V5H11V7H12V9H10V7H8V6H5V10H6V16H4V17H6V18H7V21H8V24H11V26H7V25H6V23H5V20H4V19H2V18H1V15H3V14H4V12H3V5H4Z"/>
+ <g id="mark">
+  <use xlink:href="#brace"/><use xlink:href="#brace" transform="translate(24 0) scale(-1 1)"/>
+  <path d="M7 11H10V14H7ZM14 11H17V14H14Z"/>
+  <path fill-rule="evenodd" d="M24 10H31V17H27V26H26V28H24V29H19V27H23V26H25V17H24ZM26 12V15H29V12Z"/>
+  <path d="M27 13H28V14H27Z"/>
+ </g>
+</defs>
+<use xlink:href="#mark" fill="#090a0d"/>
+</svg>

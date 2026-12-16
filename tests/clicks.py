@@ -3,7 +3,7 @@
 
     python3 tests/clicks.py
 
-RIO answers the right button with rio's menu and nothing else; BLACK/RED answers right with the desktop menu and middle
+The composed RIO menu lists windows. BLACK/RED answers right with the desktop menu and middle
 with the window list, and its panel lists open windows only (the dock holds the launchers). The Alt+Tab list is stepped
 over IPC, the way the compositor's binding does it; a synthetic keyboard does not trigger Wayfire's bindings.
 """
@@ -33,6 +33,14 @@ def windows(env, n=3):
     time.sleep(1)
 
 
+def ipc_desk(env):
+    out = subprocess.run(["qs", "-p", str(ROOT), "ipc", "call", "desk", "state"], env=env, capture_output=True, text=True).stdout
+    try:
+        return json.loads(out)
+    except ValueError:
+        return {}
+
+
 def menu(env, button):
     return json.loads(ipc(env, "menu", button, "300", "250") or "[]")
 
@@ -47,9 +55,12 @@ def main():
 
     with session("RIO", native="rio") as env:
         windows(env)
+        ipc(env, "setting", "config.desktopMenuItems", json.dumps(["terminal", "hide", "close", "pin", "separator", "windows"]))
         m = menu(env, "right")
-        check(m[:3] == ["New", "Hide", "Delete"] and m[4:] == ["w2", "w1", "w0"], f"RIO: the right button opens rio's menu {m}")
-        check(menu(env, "middle") == [] and menu(env, "left") == [], "RIO: the other buttons do nothing on the root")
+        check(m[:4] == ["New Terminal", "Hide Last Window", "Close Last Window", "Desktop Terminal…"] and m[5:] == ["w2", "w1", "w0"], f"RIO: the right button opens rio's menu {m}")
+        check(menu(env, "middle") == [], "RIO: the middle button does nothing on the root")
+        check(menu(env, "left") == [] and ipc_desk(env).get("editing"), "the left button opens the desktop's edit mode (ROADMAP Open work 7.1)")
+        subprocess.run(["qs", "-p", str(ROOT), "ipc", "call", "desk", "done"], env=env, capture_output=True)
         menu(env, "right")
         # Quickshell can raise a window only after an input event has reached one of its surfaces (a real click on the
         # menu is one). The pick below comes over IPC, so the open menu gets a key first.
@@ -59,7 +70,7 @@ def main():
         time.sleep(1.2)
         check(focused(env) == "w0", f"RIO: and comes to the front ({focused(env)})")
         menu(env, "right")
-        ipc(env, "menuPick", "Hide")
+        ipc(env, "menuPick", "Hide Last Window")
         time.sleep(1.0)
         m = menu(env, "right")
         check("[w0]" in m, f"RIO: a hidden window stays in the menu, marked {m}")
@@ -67,9 +78,11 @@ def main():
     with session("BLACK/RED", native="bsd") as env:
         windows(env)
         m = menu(env, "right")
-        check(m[0] == "Open Terminal Here" and "Applications…" in m, f"BLACK/RED: the right button opens the desktop menu {m}")
+        check("Desktop Terminal…" in m and "Applications…" in m, f"BLACK/RED: the right button opens the desktop menu {m}")
+        ipc(env, "setting", "config.desktopMiddleWindows", "true")
+        ipc(env, "setting", "config.desktopLeftClick", '"none"')
         check(menu(env, "middle") == ["w2", "w1", "w0"], "BLACK/RED: the middle button lists the windows")
-        check(menu(env, "left") == [], "BLACK/RED: the left button does nothing")
+        check(menu(env, "left") == [] and not ipc_desk(env).get("editing"), "with desktopLeftClick none the left button does nothing")
         ipc(env, "menu", "left", "0", "0")
         check(focused(env) == "w2", "the newest window has the focus")
         ipc(env, "run", "switch:next")

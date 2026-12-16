@@ -101,7 +101,10 @@ public:
     QString polWrite = "ask", polExec = "ask", polOutside = "ask";   // ask | allow | never
     static QString level(const QString& v, const QString& now) { return v == "ask" || v == "allow" || v == "never" ? v : now; }
     QString systemPrompt() const {
-        return QString(mode == "desktop" ? SYSTEM_DESKTOP : mode == "code" ? SYSTEM_CODE : SYSTEM).arg(sb.root());
+        QString s = QString(mode == "desktop" ? SYSTEM_DESKTOP : mode == "code" ? SYSTEM_CODE : SYSTEM).arg(sb.root());
+        if (sb.hasZoriafs())
+            s += "\n- Live desktop files are available read-only at /zoria (win/, panels/, pins/, tasks/, media/, alerts/, sonar/, strata/, events); inspect them with ls/read/grep or zoria, and call zoria (user-confirmed) to write safe desktop controls.";
+        return s;
     }
     // the tools it is offered: one the user's settings never allow is not even shown to the model
     QJsonArray toolSchemas() const {
@@ -110,6 +113,7 @@ public:
             const QString n = v.toObject().value("function").toObject().value("name").toString();
             if ((n == "write" || n == "edit") && polWrite == "never") continue;
             if (n == "bash" && polExec == "never") continue;
+            if (n == "zoria" && !sb.hasZoriafs()) continue;
             out.append(v);
         }
         return out;
@@ -119,6 +123,7 @@ public:
         for (const auto& x : sb.grants) g.append(QJsonObject{{"path", x.dir}, {"write", x.write}});
         return {{"model", model.isEmpty() ? si.model : model}, {"n_ctx", si.nCtx}, {"workspace", sb.root()}, {"server", llm.url}, {"ok", si.ok},
                 {"mode", mode}, {"write", polWrite}, {"exec", polExec}, {"outside", polOutside}, {"grants", g},
+                {"zoriafs", sb.hasZoriafs()},
                 {"to", away.isEmpty() ? QString("local") : away}, {"external", external}, {"blocked", blocked()}};
     }
 
@@ -192,6 +197,13 @@ public:
             const QString path = c.value("path").toString();
             if (cmd == "grant") sb.grant(path, c.value("write").toBool()); else sb.revoke(path);
             out(helloEvent(), "hello");
+        } else if (cmd == "zoriafs") {
+            ++mountGeneration;
+            allowed.removeIf([](const QString& key) { return key.startsWith("zoria:"); });
+            sb.setZoriafs(c.value("path").toString());
+            if (!messages.isEmpty()) messages[0] = QJsonObject{{"role", "system"}, {"content", systemPrompt()}};
+            systemSent = false;
+            if (!c.value("quiet").toBool()) out(helloEvent(), "hello");
         }
     }
 
@@ -202,6 +214,8 @@ private:
     bool busy = false, systemSent = false;
     QHash<QString, QJsonObject> answers;
     QEventLoop* wait = nullptr;
+    friend struct NoxFsTest;
+    quint64 mountGeneration = 0;
     int seq = 0;
     struct Task { QString title, state; QStringList deps; };
     QList<Task> tasks;
@@ -398,6 +412,14 @@ private:
             return finish({a.isEmpty() ? "user gave no answer" : "user answered: " + a});
         }
         if (name == "tasks") return finish(setTasks(args.value("items").toString()));
+        if (name == "zoria") {
+            if (!sb.hasZoriafs())
+                return finish({"error: ZORIAFS is not mounted or is switched off in NOX settings.", false}, "denied");
+            if (zoriaMutates(args)) {
+                if (const QString why = validateZoriaControl(args); !why.isEmpty())
+                    return finish({"error: " + why, false}, "denied");
+            }
+        }
         const bool writes = name == "write" || name == "edit";
         // what the user's settings never allow (the model was not offered it, but a small one may call it anyway)
         if (writes && polWrite == "never") return finish({"error: the user's settings do not let you change files. Say what you would change instead.", false}, "denied");
@@ -409,7 +431,14 @@ private:
             const QString given = args.value("path").toString(".");
             const bool globbed = given.contains('*') || given.contains('?');
             if (!globbed && !sb.reaches(given, writes)) {
+                if ((given == "/zoria" || given.startsWith("/zoria/")) && !sb.hasZoriafs())
+                    return finish({"error: /zoria is not mounted or is switched off in NOX settings.", false}, "denied");
                 const QString full = sb.resolve(given);
+                if (sb.inZoriaMount(full)) {
+                    if (writes)
+                        return finish({"error: /zoria is read-only through file tools; call zoria to ask the user for a desktop control change.", false}, "denied");
+                    return finish({"error: " + given + " is a private ZORIAFS path and is not accessible to NOX.", false}, "denied");
+                }
                 const QString dir = QFileInfo(full).isDir() ? full : QFileInfo(full).absolutePath();
                 if (polOutside == "never" || dir == "/")
                     return finish({"error: " + given + " is outside the workspace (" + sb.root() + ") and the user's settings keep you inside it.", false}, "denied");
@@ -435,11 +464,19 @@ private:
         if (writes && (polWrite == "allow" || asked)) need = false;          // one click for one call
         if (name == "bash" && polExec == "allow") need = false;              // still in the sandbox
         if (need) {
-            QString what = name == "bash" ? args.value("cmd").toString() : name == "desktop" ? args.value("action").toString()
-                                                                         : args.value("path").toString();
+            QString what = name == "bash" ? args.value("cmd").toString()
+                         : name == "desktop" ? args.value("action").toString()
+                         : name == "zoria" ? (zoriaOp(args) + " /zoria/" + cleanZoriaRel(args.value("path").toString())
+                                              + (zoriaOp(args) == "write"
+                                                  ? " ← " + (args.contains("value") ? args.value("value").toString() : args.value("content").toString()).trimmed()
+                                                  : QString()))
+                         : args.value("path").toString();
+            const auto generation = mountGeneration;
             out({{"id", id}, {"name", name}, {"args", args}, {"text", what}}, "approve");
             const QJsonObject a = waitFor(id);
             const QString answer = cancel ? "deny" : a.value("answer").toString();
+            if (name == "zoria" && generation != mountGeneration)
+                return finish({"ZORIAFS changed while awaiting approval. Request the action again.", false}, "denied");
             if (answer == "always") allowed.insert(approvalKey(name, args));
             else if (answer != "once") {
                 const QString fb = a.value("feedback").toString().trimmed();
@@ -548,6 +585,7 @@ int main(int argc, char** argv) {
     p.addOption({"write", "changing files: ask, allow or never", "LEVEL", "ask"});
     p.addOption({"exec", "running commands: ask, allow or never", "LEVEL", "ask"});
     p.addOption({"outside", "paths outside the workspace: ask, allow or never", "LEVEL", "ask"});
+    p.addOption({"zoriafs", "mounted ZORIAFS directory exposed safely at /zoria", "DIR"});
     p.addOption({"models", "list the llama-servers that answer and the GGUF files found, then exit"});
     p.addOption({"external", "the user overrode \"local models only\": a server that is not local may be used"});
     p.addOption({"where", "say whether an address is local, then exit", "URL"});
@@ -562,6 +600,7 @@ int main(int argc, char** argv) {
         return 0;
     }
     Agent agent(p.value("server"), p.value("workspace"), p.value("model"));
+    if (p.isSet("zoriafs")) agent.command({{"cmd", "zoriafs"}, {"path", p.value("zoriafs")}, {"quiet", true}});
     agent.external = p.isSet("external");
     // a test's stand-in runs on this machine: only inside a test may it be told to count as somewhere else
     if (qEnvironmentVariable("REVISH_TEST") == "1" && qEnvironmentVariableIsSet("REVISH_NOX_TEST_AWAY")) agent.testAway = qEnvironmentVariable("REVISH_NOX_TEST_AWAY");

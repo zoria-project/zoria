@@ -21,7 +21,7 @@ Item {
 
     readonly property var kinds: launcher.plasmaCategories.filter(c => c.label !== "ALL APPLICATIONS" && c.label !== "FAVORITES" && c.count > 0)
     function nice(label) { return String(label).charAt(0) + String(label).slice(1).toLowerCase() }
-    readonly property var rows: [{ label: "About ZAIAC", glyph: 0xF02FD, run: () => { Ui.launcher = false; Panels.setOpen("cfg", true) } }, null]
+    readonly property var rows: [{ label: "About ZORIA", glyph: 0xF02FD, run: () => { Ui.launcher = false; Panels.setOpen("cfg", true) } }, null]
         .concat(kinds.map(c => ({ label: nice(c.label), kind: c.label, more: true })))
         .concat([null,
             { label: "Looks", glyph: 0xF03D8, looks: true, more: true },

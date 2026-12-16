@@ -14,6 +14,7 @@ Scope {
     property var lastOnFront: new Map()
     property bool known: false      // until the first answer every window counts as present
     property var rects: []          // the same windows, not minimised: { app, output, x, y, w, h } on their output
+    property var details: ({})      // "app-id\ntitle" -> { pid, geom: "x,y WxH" } of the windows in front (ZORIAFS win/<id>)
     // does a window in front cover any of this rectangle of that output? (the dock's "dodge")
     function covers(output, x, y, w, h) {
         return rects.some(r => (r.output === "" || r.output === output) && !r.app.startsWith("revish-") && r.x < x + w && r.x + r.w > x && r.y < y + h && r.y + r.h > y)
@@ -80,6 +81,13 @@ Scope {
                     root.rects = list.filter(v => v.length >= 8 && !v[7] && !String(v[1]).endsWith("\u200b"))
                         .map(v => ({ app: String(v[0]), output: String(v[2]), x: v[3], y: v[4], w: v[5], h: v[6] }))
                     root.frontApps = apps
+                    const more = {}
+                    for (const v of list)
+                        if (v.length >= 7) more[String(v[0]) + "\n" + String(v[1])] = {
+                            pid: v.length >= 9 && v[8] > 0 ? v[8] : 0,
+                            geom: v[5] > 0 && v[6] > 0 ? v[3] + "," + v[4] + " " + v[5] + "x" + v[6] : ""
+                        }
+                    root.details = more
                     root.front = next
                     root.known = true
                 } catch (e) {}

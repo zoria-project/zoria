@@ -1,0 +1,5162 @@
+// SPDX-License-Identifier: MPL-2.0
+// Weles — ZORIA's text and code editor. A folder in the sidebar, tabs, a command palette and a file finder, find and
+// replace, search in files, language servers for diagnostics/completion/hover/definition/formatting, git marks in the
+// gutter, markdown preview, categorized settings and a remembered session — and STYX: Ctrl+click (or Ctrl+Enter) sends the selection on.
+//
+// Two builds (scripts/build-apps.sh): -DWELES_ZORIA gives revish-weles, the desktop's editor, with STYX, the ZORIA
+// menu and its windows as files (weles_fs.hpp); without it, weles-plain is the editor alone, for any desktop.
+#ifdef WELES_ZORIA
+#include "../fs/plumber.hpp"
+#include "weles_fs.hpp"
+constexpr bool welesZoria = true;
+#define WELES_FOLLOW "Follow ZORIA"
+#else
+constexpr bool welesZoria = false;
+#define WELES_FOLLOW "Follow desktop"
+#endif
+#include "apptheme.hpp"
+#include "weles_editor.hpp"
+#include "weles_lsp.hpp"
+#include "weles_palette.hpp"
+#include "weles_prompt.hpp"
+#include "weles_vi.hpp"
+#include "weles_welcome.hpp"
+#include "weles_ai.hpp"
+#include "weles_accounts.hpp"
+#include "weles_terminal.hpp"
+#include "weles_tapp.hpp"
+#include "weles_settings.hpp"
+#include "weles_keys.hpp"
+#include <QtWidgets>
+#include <atomic>
+#include <fcntl.h>
+#include <memory>
+#include <optional>
+#include <sys/stat.h>
+#include <unistd.h>
+
+namespace {
+
+// Do not source startup files or load scripts from the selected executable.
+QStringList debuggerArgs(const QStringList &target, bool tui = false) {
+    QStringList args{"-q", "-nx", "-iex", "set auto-load off", "-iex", "set debuginfod enabled off"};
+    if (tui) args << "-tui";
+    return args << "--args" << target;
+}
+
+struct ServerSpec {
+    QString key;
+    QStringList languages;
+    QList<QStringList> commands;   // the first one installed wins
+    QJsonObject options;
+};
+
+// Language servers Weles starts when a file of theirs is opened. Options keep them from running project code by
+// themselves (build scripts, proc macros, background checks): opening a file should not build the project.
+const QList<ServerSpec> &serverSpecs() {
+    static const QList<ServerSpec> specs{
+        {"clangd", {"c", "cpp"}, {{"clangd", "--background-index=false", "--enable-config=false", "--log=error"}}, {}},
+        {"python", {"python"},
+         {{"basedpyright-langserver", "--stdio"}, {"pyright-langserver", "--stdio"}, {"pylsp"}}, {}},
+        {"rust-analyzer", {"rust"}, {{"rust-analyzer"}},
+         QJsonObject{{"cargo", QJsonObject{{"buildScripts", QJsonObject{{"enable", false}}}}},
+                     {"procMacro", QJsonObject{{"enable", false}}},
+                     {"checkOnSave", false}}},
+        {"gopls", {"go"}, {{"gopls"}}, {}},
+        {"typescript", {"javascript", "javascriptreact", "typescript", "typescriptreact"},
+         {{"typescript-language-server", "--stdio"}}, {}},
+        {"bash", {"shellscript"}, {{"bash-language-server", "start"}}, {}},
+        {"lua", {"lua"}, {{"lua-language-server"}}, {}},
+        {"zls", {"zig"}, {{"zls"}}, {}},
+        {"qmlls", {"qml"}, {{"qmlls6"}, {"qmlls"}}, {}},
+    };
+    return specs;
+}
+const ServerSpec *specFor(const QString &lang) {
+    for (const auto &spec : serverSpecs())
+        if (spec.languages.contains(lang))
+            return &spec;
+    return nullptr;
+}
+
+// Every file of a folder, relative, without hidden folders and the usual build and dependency trees.
+QStringList scanFolder(const QString &root, const std::atomic_bool &stop) {
+    static const QSet<QString> skip{"node_modules", "target", "build", "dist", "out", "__pycache__",
+                                    "venv",         "_build", "zig-cache", "zig-out", "CMakeFiles"};
+    QStringList out, stack{QString()};
+    while (!stack.isEmpty() && out.size() < 60000 && !stop) {
+        const auto rel = stack.takeLast();
+        const QDir dir(rel.isEmpty() ? root : root + "/" + rel);
+        for (const auto &info : dir.entryInfoList(QDir::AllEntries | QDir::NoDotAndDotDot | QDir::Hidden, QDir::Name)) {
+            const auto name = info.fileName(), path = rel.isEmpty() ? name : rel + "/" + name;
+            if (info.isDir()) {
+                if (!info.isSymLink() && !name.startsWith('.') && !skip.contains(name))
+                    stack << path;
+            } else if (info.isFile())
+                out << path;
+        }
+    }
+    return out;
+}
+
+// An empty .git directory (e.g. a mount placeholder) is not a project.
+bool gitMarker(const QDir &dir) {
+    const auto marker = dir.filePath(".git");
+    if (QFileInfo(marker + "/HEAD").isFile()) return true;
+    QFile link(marker);
+    return QFileInfo(marker).isFile() && link.open(QIODevice::ReadOnly) && link.read(8) == "gitdir: ";
+}
+
+QString markerRoot(const QString &file) {
+    static const QStringList markers{".git", "compile_commands.json", "Cargo.toml", "go.mod", "package.json",
+                                     "pyproject.toml", ".clangd", "build.zig"};
+    for (QDir dir = QFileInfo(file).absoluteDir();; ) {
+        for (const auto &m : markers)
+            if (m == ".git" ? gitMarker(dir) : QFileInfo::exists(dir.filePath(m)))
+                return dir.absolutePath();
+        if (!dir.cdUp())
+            break;
+    }
+    return QFileInfo(file).absolutePath();
+}
+
+QString gitRoot(const QString &file) {
+    for (QDir dir = QFileInfo(file).absoluteDir();; ) {
+        if (gitMarker(dir))
+            return dir.absolutePath();
+        if (!dir.cdUp())
+            return {};
+    }
+}
+
+QString shortcutText(const QAction *a) { return a->shortcut().toString(QKeySequence::NativeText); }
+
+} // namespace
+
+// Render decorations on the GUI thread, outside QFileSystemModel's worker.
+static QIcon projectIcon(const QString &name, bool directory, QColor ink) {
+    const auto ext = QFileInfo(name).suffix().toLower();
+    static const QHash<QString, QString> labels{
+        {"cpp","C+"},{"cc","C+"},{"c","C"},{"h","H"},{"hpp","H+"},{"py","Py"},
+        {"rs","Rs"},{"js","JS"},{"ts","TS"},{"json","{}"},{"qml","Q"},{"md","M"},
+        {"sh","$"},{"fish","$"},{"html","<>"},{"css","#"},{"go","Go"}};
+    const QString label = directory ? QString() : labels.value(ext, "≡");
+    const auto key = "weles-icon/" + ink.name() + "/" + label;
+    QPixmap pix;
+    if (!QPixmapCache::find(key, &pix)) {
+        pix = QPixmap(32,32);
+        pix.setDevicePixelRatio(2);
+        pix.fill(Qt::transparent);
+        QPainter paint(&pix);
+        paint.setRenderHint(QPainter::Antialiasing);
+        if (directory) {
+            paint.setPen(QPen(ink, 1.15));
+            paint.drawPolyline(QPolygonF{{1.5,6},{1.5,3},{6,3},{8,5},{14.5,5},{14.5,13},{1.5,13},{1.5,6},{14.5,6}});
+        } else {
+            const bool dark = ink.lightness() > 128;
+            if (label.startsWith('C') || label.startsWith('H')) ink = QColor(dark ? "#75bbff" : "#1663a3");
+            else if (label == "Q" || label == "$") ink = QColor(dark ? "#7edabb" : "#17745b");
+            else if (label != "≡") ink = QColor(dark ? "#edbe77" : "#905608");
+            paint.setPen(ink);
+            QFont f("sans-serif");
+            f.setPixelSize(label.size() > 1 ? 10 : 13);
+            f.setBold(true);
+            paint.setFont(f);
+            paint.drawText(QRect(0,0,16,16), Qt::AlignCenter, label);
+        }
+        paint.end();
+        QPixmapCache::insert(key, pix);
+    }
+    return QIcon(pix);
+}
+
+class ProjectDelegate : public QStyledItemDelegate {
+public:
+    using QStyledItemDelegate::QStyledItemDelegate;
+    void initStyleOption(QStyleOptionViewItem *opt, const QModelIndex &index) const override {
+        QStyledItemDelegate::initStyleOption(opt, index);
+        auto model = static_cast<const QFileSystemModel *>(index.model());
+        opt->icon = projectIcon(opt->text, model->isDir(index), opt->palette.color(QPalette::Text));
+        opt->features |= QStyleOptionViewItem::HasDecoration;
+    }
+};
+
+class GitDiffView : public QPlainTextEdit {
+public:
+    using QPlainTextEdit::QPlainTextEdit;
+    std::function<void(QString,int)> jump;
+    void follow(QTextBlock block) {
+        static const QRegularExpression header(R"(^@@ -[0-9]+(?:,[0-9]+)? \+([0-9]+)(?:,[0-9]+)? @@)");
+        int offset = 0;
+        for (; block.isValid(); block = block.previous()) {
+            const auto text = block.text();
+            if (text.startsWith("@@ ")) {
+                const auto match = header.match(text);
+                if (!match.hasMatch()) return;
+                const int line = match.captured(1).toInt() + offset;
+                for (auto file = block.previous(); file.isValid(); file = file.previous()) {
+                    auto s = file.text();
+                    if (s.startsWith("diff --git ") || s == "+++ /dev/null") return;
+                    const auto old = file.previous().text();
+                    if (s.startsWith("+++ b/") && (old.startsWith("--- a/") || old == "--- /dev/null")) {
+                        jump(s.mid(6).section('\t',0,0), line);
+                        return;
+                    }
+                }
+                return;
+            }
+            if (text.startsWith("diff --git ") || text.startsWith("@@@")) return;
+            auto prev = block.previous().text();
+            if (prev.startsWith('+') || prev.startsWith(' ')) ++offset;
+        }
+    }
+protected:
+    void keyPressEvent(QKeyEvent *e) override {
+        if (e->key() == Qt::Key_Return || e->key() == Qt::Key_Enter) follow(textCursor().block());
+        else QPlainTextEdit::keyPressEvent(e);
+    }
+    void mouseDoubleClickEvent(QMouseEvent *e) override {
+        if (e->button() == Qt::LeftButton) follow(cursorForPosition(e->pos()).block());
+        else QPlainTextEdit::mouseDoubleClickEvent(e);
+    }
+};
+
+class Weles : public QMainWindow {
+    friend class WelesTui;
+#ifdef WELES_TEST
+    friend struct IntegrationTest;
+#endif
+    // ---- widgets ------------------------------------------------------------------------------------------------
+    QTabWidget *tabs = new QTabWidget;
+    QSplitter *outer = new QSplitter(Qt::Horizontal), *column = new QSplitter(Qt::Vertical),
+              *editorRow = new QSplitter(Qt::Horizontal);
+    QWidget *sidebar = new QWidget;
+    QLabel *sidebarTitle = new QLabel;
+    QTreeView *tree = new QTreeView;
+    QFileSystemModel *fsModel = new QFileSystemModel(this);
+    QTabWidget *panel = new QTabWidget;
+    QListWidget *problems = new QListWidget;
+    QLineEdit *searchBox = new QLineEdit, *searchGlob = new QLineEdit;
+    QToolButton *searchCase = new QToolButton, *searchRegex = new QToolButton;
+    QTreeWidget *results = new QTreeWidget;
+    QLabel *searchStatus = new QLabel;
+    QTextBrowser *preview = new QTextBrowser;
+    QWidget *findBar = new QWidget, *replaceRow = new QWidget;
+    QLineEdit *findBox = new QLineEdit, *replaceBox = new QLineEdit;
+    QToolButton *findCase = new QToolButton, *findWord = new QToolButton, *findRegexButton = new QToolButton;
+    QLabel *findCount = new QLabel;
+    Palette *palette = new Palette(this);
+    Prompt *prompt = new Prompt(this);
+    Welcome *welcome = new Welcome;
+    AiPanel *aiPanel = new AiPanel;
+    QStackedWidget *center = new QStackedWidget;   // the documents, or the welcome page while none is open
+    bool welcomeDismissed = false;
+    QAction *viAction = nullptr;
+    QLabel *viLabel = new QLabel;
+    QToolButton *diagButton = new QToolButton, *branchButton = new QToolButton, *serverButton = new QToolButton,
+                *langButton = new QToolButton, *indentButton = new QToolButton, *eolButton = new QToolButton,
+                *posButton = new QToolButton;
+
+    // ---- state --------------------------------------------------------------------------------------------------
+    QHash<QString, WelesLsp *> servers;
+    QFileSystemWatcher watcher;
+    QFileSystemWatcher keysWatcher;           // keys.json and its folder, so that a save applies at once
+    QList<QAction *> scriptActions;           // the scripts and sequences keys.json adds
+    QMenu *scriptsMenu = nullptr;
+    QSettings settings{"revish", "weles"};
+    QPointer<WelesSettingsDialog> settingsDialog;
+    QString editorFontFamily;
+    bool defaultUseTabs = false;
+    int defaultIndentWidth = 4;
+    bool autoDetectIndent = true;
+    bool formatOnSave = false;
+    bool trimOnSave = false;
+    int rulerColumn = 100;
+    bool zoriaPanelEnabled = true;
+    bool showTrailEnabled = true;
+    bool showStatusBarEnabled = true;
+    bool restoreSessionEnabled = true;
+    bool autoGitRootEnabled = true;
+    bool welcomeEnabled = true;
+    bool aiEnabled = true;
+    int aiTabIndex = -1;
+    QString root;
+    QStringList files;
+    bool indexing = false;
+    std::shared_ptr<std::atomic_bool> closing = std::make_shared<std::atomic_bool>(false);
+    std::shared_ptr<std::atomic_int> searchGeneration = std::make_shared<std::atomic_int>(0);
+    QList<QPointer<QThread>> threads;
+    QList<QAction *> commands;
+    QHash<QString, QMenu *> menus;
+    QAction *sidebarAction = nullptr, *wrapAction = nullptr, *whitespaceAction = nullptr, *guidesAction = nullptr,
+            *rulerAction = nullptr, *previewAction = nullptr, *hiddenAction = nullptr, *pairsAction = nullptr,
+            *zoriaPanelAction = nullptr;
+    int zoom = 0;
+    QString syntaxTheme;
+    struct Spot {
+        QString path;
+        int position;
+    };
+    QList<Spot> back, forward;
+    QPointer<Buffer> hoverBuffer;
+    QPoint hoverPoint;
+    QString hoverDiag;
+    QTimer previewTimer, problemsTimer;
+    QPointer<Buffer> requestedBuffer;
+    int requestedPosition = -1, requestedRevision = -1;
+    apptheme::Theme theme;
+
+    Buffer *at(int i) const { return static_cast<Buffer *>(tabs->widget(i)); }
+    Buffer *current() const { return at(tabs->currentIndex()); }
+    QList<Buffer *> buffers() const {
+        QList<Buffer *> list;
+        for (int i = 0; i < tabs->count(); ++i)
+            list << at(i);
+        return list;
+    }
+    Buffer *bufferFor(const QString &uri) const {
+        for (auto b : buffers())
+            if (!b->path.isEmpty() && b->uri() == uri)
+                return b;
+        return nullptr;
+    }
+    void message(const QString &s) { statusBar()->showMessage(s, 5000); }
+    int fontSize() const { return qBound(8, qMax(16, theme.fontNormal + 1) + zoom, 48); }
+
+    // ---- background work ----------------------------------------------------------------------------------------
+    void background(std::function<void()> work) {
+        auto thread = QThread::create(std::move(work));
+        connect(thread, &QThread::finished, thread, &QObject::deleteLater);
+        threads.removeAll(nullptr);
+        threads << thread;
+        thread->start();
+    }
+    void indexFolder() {
+        if (root.isEmpty() || indexing)
+            return;
+        indexing = true;
+        const auto folder = root;
+        auto stop = closing;
+        background([this, folder, stop] {
+            auto list = scanFolder(folder, *stop);
+            if (*stop)
+                return;
+            QMetaObject::invokeMethod(this, [this, folder, list] {
+                indexing = false;
+                if (folder != root) {
+                    // setRoot may have requested a second index while the old one was busy.
+                    indexFolder();
+                    return;
+                }
+                files = list;
+                palette->refresh();
+            }, Qt::QueuedConnection);
+        });
+    }
+
+    // ---- language servers ---------------------------------------------------------------------------------------
+    WelesLsp *lspOf(Buffer *b) const {
+        auto spec = b ? specFor(b->lang) : nullptr;
+        return spec ? servers.value(spec->key) : nullptr;
+    }
+    WelesLsp *serverFor(Buffer *b) {
+        auto spec = specFor(b->lang);
+        if (!spec || b->path.isEmpty())
+            return nullptr;
+        if (auto lsp = servers.value(spec->key))
+            return lsp;
+        QString exe;
+        QStringList args;
+        for (const auto &command : spec->commands) {
+            exe = QStandardPaths::findExecutable(command.first());
+            if (!exe.isEmpty()) {
+                args = command.mid(1);
+                break;
+            }
+        }
+        if (exe.isEmpty())
+            return nullptr;
+        auto lsp = new WelesLsp;
+        lsp->setParent(this);
+        lsp->name = QFileInfo(exe).fileName();
+        const auto key = spec->key;
+        servers.insert(key, lsp);
+        lsp->status = [this, lsp](QString s) {
+            if (lspOf(current()) == lsp)
+                serverButton->setText(s);
+            if (s.contains("unavailable") || s.contains("stopped"))
+                message(s);
+        };
+        lsp->initialized = [this, lsp] {
+            for (auto b : buffers())
+                if (lspOf(b) == lsp)
+                    sync(b);
+            refresh();
+        };
+        lsp->diagnostics = [this](QString uri, QJsonArray list) {
+            auto b = bufferFor(uri);
+            if (b && !b->debounce.isActive()) {
+                b->setErrors(list);
+                problemsTimer.start();
+            }
+        };
+        lsp->definition = [this](QString path, QJsonObject pos) {
+            if (!requestCurrent())
+                return;
+            pushSpot();
+            if (auto b = openFile(path))
+                b->go(pos);
+        };
+        lsp->complete = [this](QString, QJsonArray items) { suggest(items); };
+        lsp->hover = [this](QString uri, QString text) {
+            if (hoverBuffer && hoverBuffer->uri() == uri && (QCursor::pos() - hoverPoint).manhattanLength() < 24 &&
+                !text.isEmpty())
+                showTip(hoverDiag, text);
+        };
+        lsp->formatted = [this](QString uri, QJsonArray edits) {
+            if (auto b = bufferFor(uri)) {
+                if (b->debounce.isActive() || !validEdits(b, edits)) return message("Formatting skipped: document changed or invalid edits");
+                b->applyEdits(edits);
+                message(edits.isEmpty() ? "Already formatted" : "Formatted");
+            }
+        };
+        lsp->start(rootFor(b), exe, args, spec->options);
+        return lsp;
+    }
+    QString rootFor(Buffer *b) const {
+        if (!root.isEmpty() && b->path.startsWith(root + "/"))
+            return root;
+        return markerRoot(b->path);
+    }
+    void sync(Buffer *b) {
+        if (b->path.isEmpty() || b->lang.isEmpty())
+            return;
+        b->debounce.stop();
+        if (auto lsp = serverFor(b); lsp && lsp->running())
+            lsp->update(b->uri(), b->lang, b->toPlainText());
+    }
+    bool requestCurrent() const {
+        return requestedBuffer && current() == requestedBuffer &&
+               current()->textCursor().position() == requestedPosition &&
+               current()->document()->revision() == requestedRevision;
+    }
+    void lookup(bool completion, bool manual = true) {
+        auto b = current();
+        auto lsp = lspOf(b);
+        const bool ready = lsp && lsp->running() && lsp->has(b->uri());
+        if (completion && !ready) {
+            wordCompletion(b, manual);
+            return;
+        }
+        if (!ready) {
+            message(b->lang.isEmpty() ? "No language for this file"
+                                      : "No language server running for " + b->lang);
+            return;
+        }
+        if (b->debounce.isActive())
+            sync(b);
+        requestedBuffer = b;
+        requestedPosition = b->textCursor().position();
+        requestedRevision = b->document()->revision();
+        auto c = b->textCursor();
+        lsp->lookup(b->uri(), c.blockNumber(), c.positionInBlock(), completion);
+    }
+    void suggest(const QJsonArray &items) {
+        if (!requestCurrent() || !current()->hasFocus())
+            return;
+        auto b = current();
+        QList<QPair<QString, QJsonObject>> sorted;
+        for (auto v : items) {
+            auto o = v.toObject();
+            sorted.append({o["sortText"].toString(o["label"].toString()), o});
+        }
+        std::stable_sort(sorted.begin(), sorted.end(), [](auto &a, auto &b) { return a.first < b.first; });
+        static const QRegularExpression placeholder("\\$\\{\\d+(?::([^}]*))?\\}"), tabstop("\\$\\d+");
+        QList<weles::Completion> list;
+        for (auto &[_, o] : sorted) {
+            auto edit = o["textEdit"].toObject();
+            auto label = o["label"].toString().trimmed();
+            auto text = edit["newText"].toString(o["insertText"].toString(label));
+            if (o["insertTextFormat"].toInt() == 2)
+                text = text.replace(placeholder, "\\1").replace(tabstop, "");
+            if (text.isEmpty())
+                continue;
+            list.append({label, text, o["detail"].toString().trimmed(), o["filterText"].toString(label),
+                         o["kind"].toInt()});
+            if (list.size() >= 500)
+                break;
+        }
+        if (list.isEmpty()) {
+            wordCompletion(b, false);
+            return;
+        }
+        b->showCompletions(list, b->wordStart());
+    }
+    // without a language server: the words of the open files
+    void wordCompletion(Buffer *b, bool manual) {
+        const auto prefix = b->currentPrefix();
+        if (prefix.size() < (manual ? 1 : 3)) {
+            if (manual)
+                message("Type the start of a word first");
+            return;
+        }
+        static const QRegularExpression word("[A-Za-z_][A-Za-z0-9_]{2,}");
+        QSet<QString> seen;
+        QList<weles::Completion> list;
+        auto all = buffers();
+        all.removeAll(b);
+        all.prepend(b);
+        for (auto other : all) {
+            auto it = word.globalMatch(other->toPlainText().left(1 << 20));
+            while (it.hasNext() && list.size() < 8000) {
+                auto w = it.next().captured();
+                if (w == prefix || seen.contains(w))
+                    continue;
+                seen.insert(w);
+                list.append({w, w, {}, w, 1});
+            }
+        }
+        if (list.isEmpty()) {
+            if (manual)
+                message("No completions");
+            return;
+        }
+        b->showCompletions(list, b->wordStart());
+    }
+    void showTip(const QString &diag, const QString &markdown) {
+        if (!hoverBuffer)
+            return;
+        if (markdown.isEmpty()) {
+            QToolTip::showText(hoverPoint, diag, hoverBuffer->viewport());
+            return;
+        }
+        QTextDocument doc;
+        auto md = markdown.left(6000);
+        if (!diag.isEmpty())
+            md = "**" + QString(diag).replace("*", "\\*") + "**\n\n---\n\n" + md;
+        doc.setMarkdown(md);
+        QToolTip::showText(hoverPoint, doc.toHtml(), hoverBuffer->viewport());
+    }
+    void hoverAt(Buffer *b, QPoint global, int line, int col, QString diag) {
+        hoverBuffer = b;
+        hoverPoint = global;
+        hoverDiag = diag;
+        auto lsp = lspOf(b);
+        if (!diag.isEmpty())
+            QToolTip::showText(global, diag, b->viewport());
+        else
+            QToolTip::hideText();
+        if (lsp && lsp->running() && lsp->has(b->uri()) && lsp->can("hoverProvider")) {
+            if (b->debounce.isActive())
+                sync(b);
+            lsp->hoverAt(b->uri(), line, col);
+        }
+    }
+    // Keep a document identity as well as a revision: closing and reopening a tab can reuse a revision.
+    struct LspSnapshot {
+        QPointer<Buffer> source;
+        QHash<QString, QPair<QPointer<Buffer>, int>> tabs;
+        qint64 started;
+    };
+    void applyWorkspaceEdit(const QJsonObject &edit, const LspSnapshot &snapshot) {
+        auto source = snapshot.source;
+        if (!source || current() != source) return message("Source tab changed. Try again.");
+        QMap<QString, QJsonArray> files;
+        auto changes = edit["changes"].toObject();
+        for (auto it = changes.begin(); it != changes.end(); ++it) {
+            if (!it.value().isArray()) return message("Invalid edit list");
+            files.insert(it.key(), it.value().toArray());
+        }
+        for (auto entry : edit["documentChanges"].toArray()) {
+            auto change = entry.toObject(), doc = change["textDocument"].toObject();
+            auto uri = doc["uri"].toString();
+            if (change.contains("kind") || !change["edits"].isArray() || files.contains(uri))
+                return message("Only text changes are supported. Nothing applied.");
+            if (doc["version"].isDouble() && (!lspOf(source) || lspOf(source)->version(uri) != doc["version"].toInt()))
+                return message("Document version changed. Try again.");
+            files.insert(uri, change["edits"].toArray());
+        }
+        if (files.isEmpty()) return message("No edits returned");
+        if (files.size() > 50) return message("Edit spans more than 50 files. Nothing applied.");
+        const QDir project(rootFor(source));
+        const auto projectPath = project.canonicalPath();
+        QStringList paths;
+        for (const auto &uri : files.keys()) {
+            const QUrl url(uri);
+            const auto path = QFileInfo(url.toLocalFile()).canonicalFilePath();
+            if (!url.isLocalFile() || path.isEmpty() || !QFileInfo(path).isFile() || paths.contains(path)
+                || (uri != source->uri() && (projectPath.isEmpty() || !path.startsWith(projectPath + "/"))))
+                return message("Unsupported file or path outside project. Nothing applied.");
+            paths << path;
+        }
+        if (paths.size() > 1 || paths.first() != source->path) {
+            QStringList names;
+            for (const auto &path : paths) names << project.relativeFilePath(path);
+            if (prompt->choose("Apply changes in open tabs?", names.join('\n') + "\n\nReview before saving. Undo separately in each tab.",
+                               {"Apply", "Cancel"}) != 0) return;
+        }
+        if (!source || current() != source) return;
+        auto origin = snapshot.tabs.value(source->uri());
+        if (origin.first != source || origin.second != source->document()->revision())
+            return message("Source changed. No edits applied.");
+        QMap<Buffer *, QJsonArray> plan;
+        int i = 0, count = 0;
+        for (auto it = files.cbegin(); it != files.cend(); ++it) {
+            const auto path = paths.at(i++);
+            auto b = bufferFor(it.key());
+            if (snapshot.tabs.contains(it.key())) {
+                auto old = snapshot.tabs.value(it.key());
+                if (!b || old.first != b || b->document()->revision() != old.second)
+                    return message("File changed. No edits applied.");
+            } else {
+                if (b || QFileInfo(path).lastModified().toMSecsSinceEpoch() >= snapshot.started)
+                    return message("File changed. No edits applied.");
+                b = openFile(path);
+                tabs->setCurrentWidget(source);
+                if (!b) return;
+            }
+            if (b->isReadOnly() || !validEdits(b, it.value())) return message("Invalid or overlapping edits. Nothing applied.");
+            plan.insert(b, it.value());
+            count += it.value().size();
+        }
+        for (auto it = plan.cbegin(); it != plan.cend(); ++it) it.key()->applyEdits(it.value());
+        source->setFocus();
+        message(QString("%1 edits in %2 files · review before saving").arg(count).arg(plan.size()));
+    }
+    static bool validEdits(Buffer *b, const QJsonArray &edits) {
+        auto offset = [b](QJsonObject pos) {
+            const int line = pos["line"].toInt(-1), col = pos["character"].toInt(-1);
+            if (line < 0 || col < 0) return -1;
+            const auto block = b->document()->findBlockByNumber(line);
+            if (!block.isValid() || col >= block.length()) return -1;
+            if (col && b->document()->characterAt(block.position()+col).isLowSurrogate()) return -1;
+            return block.position() + col;
+        };
+        QList<QPair<int,int>> ranges;
+        for (auto value : edits) {
+            auto obj = value.toObject(), range = obj["range"].toObject();
+            int start = offset(range["start"].toObject()), end = offset(range["end"].toObject());
+            if (!obj["newText"].isString() || start < 0 || end < start || obj.contains("annotationId")) return false;
+            ranges.append({start,end});
+        }
+        std::sort(ranges.begin(), ranges.end());
+        for (int i = 1; i < ranges.size(); ++i)
+            if (ranges[i-1].second > ranges[i].first || ranges[i-1].first == ranges[i].first) return false;
+        return true;
+    }
+    void signatureHelp(Buffer *b, QJsonObject result) {
+        auto list = result["signatures"].toArray();
+        if (list.isEmpty()) return message("No signature at the cursor");
+        auto sig = list.at(qBound(0, result["activeSignature"].toInt(), int(list.size()-1))).toObject();
+        auto label = sig["label"].toString();
+        int active = sig["activeParameter"].toInt(result["activeParameter"].toInt());
+        const QJsonValue param = sig["parameters"].toArray().at(active).toObject().value("label");
+        int start = -1, end = -1;
+        if (param.isArray()) {
+            start = param.toArray().at(0).toInt(-1);
+            end = param.toArray().at(1).toInt(-1);
+        } else if (!param.toString().isEmpty()) {
+            start = label.indexOf(param.toString());
+            end = start + param.toString().size();
+        }
+        QString html = label.toHtmlEscaped();
+        if (start >= 0 && end > start && end <= label.size())
+            html = label.left(start).toHtmlEscaped() + "<b><u>" + label.mid(start,end-start).toHtmlEscaped()
+                   + "</u></b>" + label.mid(end).toHtmlEscaped();
+        QToolTip::showText(b->viewport()->mapToGlobal(b->cursorRect().bottomLeft()), "<pre>" + html + "</pre>", b->viewport());
+        message(label);
+    }
+    void languageAction(QString op) {
+        QPointer<Buffer> b = current();
+        auto server = lspOf(b);
+        const auto provider = (op + "Provider").toLatin1();
+        if (!b || !server || !server->running() || !server->can(provider.constData()))
+            return message("Language server unavailable or missing " + op);
+        const auto cursor = b->textCursor();
+        const int revision = b->document()->revision();
+        auto location = [](QTextCursor c) { return QJsonObject{{"line",c.blockNumber()},{"character",c.positionInBlock()}}; };
+        QJsonObject params{{"position",location(cursor)}};
+        if (op == "rename") {
+            auto word = cursor;
+            word.select(QTextCursor::WordUnderCursor);
+            auto name = prompt->text("Rename symbol", "Review the edits in your tabs before saving.",
+                                     word.selectedText(), "New name", "Rename").trimmed();
+            if (name.isEmpty() || !b || current() != b || b->document()->revision() != revision) return;
+            params["newName"] = name;
+        } else if (op == "references") {
+            params["context"] = QJsonObject{{"includeDeclaration",true}};
+        } else if (op == "codeAction") {
+            auto a = cursor, z = cursor;
+            a.setPosition(cursor.selectionStart());
+            z.setPosition(cursor.selectionEnd());
+            QJsonArray diagnostics;
+            for (auto d : b->errors) {
+                auto r = d.toObject()["range"].toObject();
+                if (r["start"].toObject()["line"].toInt() <= z.blockNumber()
+                    && r["end"].toObject()["line"].toInt() >= a.blockNumber()) diagnostics.append(d);
+            }
+            params = {{"range",QJsonObject{{"start",location(a)},{"end",location(z)}}},
+                      {"context",QJsonObject{{"diagnostics",diagnostics},{"triggerKind",1}}}};
+        }
+        LspSnapshot snapshot{b, {}, QDateTime::currentMSecsSinceEpoch()};
+        for (auto tab : buffers()) {
+            if (lspOf(tab) == server && (tab->debounce.isActive() || !server->has(tab->uri()))) sync(tab);
+            snapshot.tabs.insert(tab->uri(), {tab,tab->document()->revision()});
+        }
+        if (!server->has(b->uri())) return message("Save the file before requesting language assistance");
+        server->request(op, b->uri(), params, [this,op,snapshot,cursor,revision](QJsonValue reply, QString error) {
+            auto source = snapshot.source;
+            if (!source || current() != source || source->document()->revision() != revision || source->textCursor() != cursor) return;
+            if (!error.isEmpty()) return message(error);
+            if (op == "signatureHelp") return signatureHelp(source, reply.toObject());
+            if (op == "rename") return applyWorkspaceEdit(reply.toObject(), snapshot);
+            QList<Palette::Item> rows;
+            for (auto item : reply.toArray()) {
+                auto obj = item.toObject();
+                if (op == "references") {
+                    const auto path = QUrl(obj["uri"].toString()).toLocalFile();
+                    if (path.isEmpty()) continue;
+                    auto pos = obj["range"].toObject()["start"].toObject();
+                    auto label = QDir(rootFor(source)).relativeFilePath(path) + ":" + QString::number(pos["line"].toInt()+1)
+                                 + ":" + QString::number(pos["character"].toInt()+1);
+                    rows.append({label, {}, [this,path,pos] {
+                        pushSpot();
+                        if (auto tab = openFile(path)) tab->go(pos);
+                    }, label});
+                } else if (obj["edit"].isObject() && !obj.contains("disabled") && !obj.contains("command")) {
+                    rows.append({obj["title"].toString(), obj["kind"].toString(), [this,snapshot,obj] {
+                        applyWorkspaceEdit(obj["edit"].toObject(), snapshot);
+                    }, {}});
+                }
+            }
+            if (rows.isEmpty()) return message(op == "references" ? "No references found" : "No text-only actions available");
+            palette->open("", rows, op == "references" ? "References" : "Code actions");
+        });
+    }
+    void formatDocument() {
+        auto b = current();
+        auto lsp = lspOf(b);
+        if (!lsp || !lsp->running() || !lsp->can("documentFormattingProvider")) {
+            message("No formatter for this file (needs a language server that formats)");
+            return;
+        }
+        sync(b);
+        lsp->format(b->uri(), b->indentWidth, !b->useTabs);
+    }
+
+    // ---- theme --------------------------------------------------------------------------------------------------
+    // Weles's own looks. "Follow ZORIA" keeps the desktop's colours; every one gets the same calm, rounded shapes.
+    struct Look {
+        QString key, name;
+        bool dark;
+        QString bg, chrome, raised, fg, dim, faint, line, rule, accent, onAccent, critical, amber, syntax;
+        QJsonObject diagnostics = {};
+    };
+    static const QList<Look> &builtinLooks() {
+        static const QList<Look> list{
+            {"graphite", "Graphite", true, "#1e1e20", "#252528", "#2e2e32", "#e6e6e9", "#9b9ba1", "#5d5d63", "#4a4a50",
+             "#38383c", "#0a84ff", "#ffffff", "#ff453a", "#ffd60a", "Atom One Dark"},
+            {"paper", "Paper", false, "#ffffff", "#f5f5f7", "#ffffff", "#1d1d1f", "#6e6e73", "#aeaeb2", "#c7c7cc",
+             "#e2e2e7", "#007aff", "#ffffff", "#ff3b30", "#b25000", "GitHub Light"},
+            {"midnight", "Midnight", true, "#0f111a", "#141722", "#1c2030", "#d4d9e8", "#8089a5", "#4a5068", "#343a50",
+             "#232838", "#7aa2f7", "#0f111a", "#f7768e", "#e0af68", "Tokyo Night"},
+            {"ember", "Ember", true, "#1c1917", "#221f1c", "#2c2825", "#ece3d5", "#a69a8a", "#6a6056", "#4a433c",
+             "#35302b", "#f59e0b", "#1c1917", "#fb4934", "#fabd2f", "gruvbox Dark"},
+            {"fjord", "Fjord", true, "#2b303b", "#262b35", "#343b48", "#e5e9f0", "#a3acbd", "#616e88", "#4c566a",
+             "#3b4252", "#88c0d0", "#2b303b", "#bf616a", "#ebcb8b", "Nord"},
+            {"lilac", "Lilac", true, "#1e1e2e", "#181825", "#27273b", "#cdd6f4", "#9399b2", "#585b70", "#45475a",
+             "#2b2c3f", "#cba6f7", "#1e1e2e", "#f38ba8", "#f9e2af", "Catppuccin Mocha"},
+            {"dune", "Dune", false, "#fbf7ef", "#f3eee3", "#fffdf8", "#3b3a36", "#7d786c", "#b5ad9c", "#cfc6b2",
+             "#e6dfcf", "#c2571a", "#ffffff", "#c8341f", "#9a6700", "Solarized Light"},
+            {"vesper", "Vesper", true, "#141419", "#1c1c23", "#292831", "#efe8dc", "#b6aca1", "#928880", "#524c4a",
+             "#343138", "#ef9480", "#241613", "#ff827b", "#f0c77b", "ayu Mirage"},
+            {"glass", "Cirrus", false, "#f5faff", "#e7f2fc", "#ffffff", "#173451", "#49647d", "#617b94", "#adc9e1",
+             "#d1e3f2", "#1266ab", "#ffffff", "#b02b47", "#905000", "Tokyo Night Light"},
+            {"grove", "Grove", true, "#101c1a", "#152521", "#20352f", "#e0f0e5", "#a0bcb2", "#79998d", "#405c52",
+             "#293e37", "#8ce1b0", "#10261a", "#ff8e86", "#f4cb85", "GitHub Dark"},
+            {"porcelain", "Porcelain", false, "#fcfafb", "#f3edf1", "#ffffff", "#382f3e", "#695a70", "#836e80", "#d0bdcc",
+             "#e8dce4", "#8b3972", "#ffffff", "#b32944", "#92551a", "Catppuccin Latte"},
+            {"attache", "Attaché", true, "#141516", "#202123", "#2d3033", "#f1f1ef", "#b4b6b9", "#909396", "#51555b",
+             "#36393d", "#ff6270", "#20070c", "#ff938a", "#f7c75f", "VSCodium Dark"},
+            {"wonderland", "Wonderland", true, "#171126", "#211931", "#302445", "#f4ecd8", "#c5b7da", "#998ab4", "#584378",
+             "#392951", "#e99bfa", "#210f2a", "#ff7998", "#ebc578", "Dracula"},
+        };
+        return list;
+    }
+    QList<Look> loadedLooks = builtinLooks();
+    const QList<Look> &looks() const { return loadedLooks; }
+    QFileSystemWatcher themeFiles;
+    QTimer themeTimer;
+    const QString themeDir = QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + "/revish/weles/themes";
+    using ColorFields = QMap<QString, QString Look::*>;
+    static const ColorFields &colorFields() {
+        static const ColorFields fields{
+            {"bg",&Look::bg}, {"chrome",&Look::chrome}, {"raised",&Look::raised}, {"fg",&Look::fg},
+            {"dim",&Look::dim}, {"faint",&Look::faint}, {"line",&Look::line}, {"rule",&Look::rule},
+            {"accent",&Look::accent}, {"onAccent",&Look::onAccent}, {"critical",&Look::critical}, {"amber",&Look::amber}};
+        return fields;
+    }
+    static bool parseLook(QJsonObject obj, Look &out, QString &why) {
+        why = "unknown base theme";
+        auto parent = obj.take("extends");
+        auto key = parent.isUndefined() ? QStringLiteral("graphite") : parent.toString();
+        bool found = false;
+        for (const auto &l : builtinLooks())
+            if (l.key == key) { out = l; found = true; break; }
+        if (!found) return false;
+        why = "expected a name of 1–64 characters";
+        out.name = obj.take("name").toString().simplified();
+        if (out.name.isEmpty() || out.name.size() > 64) return false;
+        if (obj.contains("dark")) {
+            why = "dark must be boolean";
+            if (!obj.value("dark").isBool()) return false;
+            out.dark = obj.take("dark").toBool();
+        }
+        if (obj.contains("syntax")) {
+            why = "syntax must be an installed theme name";
+            if (!obj.value("syntax").isString()) return false;
+            auto syntax = obj.take("syntax").toString();
+#ifdef WELES_SYNTAX
+            if (!syntax.isEmpty() && syntax != out.syntax && !definitions().theme(syntax).isValid()) return false;
+#endif
+            out.syntax = syntax;
+        }
+        static const QRegularExpression rgb("^#[0-9a-fA-F]{6}$");
+        if (obj.contains("diagnostics")) {
+            why = "diagnostics must be an object";
+            if (!obj.value("diagnostics").isObject()) return false;
+            out.diagnostics = obj.take("diagnostics").toObject();
+            for (auto it = out.diagnostics.begin(); it != out.diagnostics.end(); ++it) {
+                why = "invalid diagnostics." + it.key() + " (expected #RRGGBB)";
+                if (!Buffer::diagnosticKeys().contains(it.key()) || !rgb.match(it.value().toString()).hasMatch()) return false;
+            }
+        }
+        for (auto it = obj.constBegin(); it != obj.constEnd(); ++it) {
+            why = "invalid field " + it.key() + " (expected #RRGGBB)";
+            auto field = colorFields().value(it.key());
+            if (!field || !rgb.match(it.value().toString()).hasMatch()) return false;
+            out.*field = it.value().toString();
+        }
+        return true;
+    }
+    // The preview is never written to settings. Only a valid file on disk may replace the recovery copy.
+    std::optional<Look> previewLook;
+    QTimer previewLookTimer;
+    quint64 themeRevision = 0;
+    QString themeWarning;
+    QHash<QString,QByteArray> validThemes;
+    const Look *selectedLook() const {
+        if (previewLook && previewLook->key == look) return &*previewLook;
+        for (const auto &l : looks()) if (l.key == look) return &l;
+        return nullptr;
+    }
+    void rememberLook() {
+        if (!validThemes.contains(look)) return;
+        const auto data = validThemes.value(look);
+        if (settings.value("themeRecovery/key").toString() == look &&
+            settings.value("themeRecovery/json").toByteArray() == data) return;
+        settings.setValue("themeRecovery/key", look);
+        settings.setValue("themeRecovery/json", data);
+    }
+    static bool readLook(const QByteArray &data, const QString &key, Look &entry, QString &why) {
+        if (data.size() > 65536) { why = "larger than 64 KiB"; return false; }
+        QJsonParseError err;
+        auto doc = QJsonDocument::fromJson(data, &err);
+        if (err.error != QJsonParseError::NoError) {
+            why = QString("line %1: %2").arg(data.left(err.offset).count('\n')+1).arg(err.errorString());
+            return false;
+        }
+        if (!parseLook(doc.object(), entry, why)) return false;
+        entry.key = key;
+        return true;
+    }
+    bool themeDocument(Buffer *b) const {
+        return b && look.startsWith("json:") && b->path == themeDir + "/" + look.mid(5);
+    }
+    void previewCurrentLook() {
+        Buffer *draft = nullptr;
+        for (auto b : buffers())
+            if (themeDocument(b) && b->document()->isModified()) draft = b;
+        if (draft) {
+            Look entry;
+            QString why;
+            if (!readLook(draft->toPlainText().toUtf8(), look, entry, why)) {
+                themeWarning = "Invalid theme preview · " + why;
+                ++themeRevision;
+                return message(themeWarning);
+            }
+            previewLook = entry;
+            themeWarning.clear();
+        } else {
+            previewLook.reset();
+            themeWarning = diskThemeWarning;
+        }
+        if (settings.value("syntaxTheme").toString().isEmpty()) syntaxTheme = lookSyntax();
+        themeChanged(desktopTheme);
+        if (!themeWarning.isEmpty()) message(themeWarning);
+        else if (draft) message("Theme preview · save to keep");
+        else if (statusBar()->currentMessage().startsWith("Invalid theme") ||
+                 statusBar()->currentMessage().startsWith("Theme preview")) statusBar()->clearMessage();
+    }
+    QString diskThemeWarning;
+    void loadLooks(bool refresh = true) {
+        QDir dir(themeDir);
+        dir.mkpath(".");
+        if (!themeFiles.directories().contains(themeDir)) themeFiles.addPath(themeDir);
+        QList<Look> list = builtinLooks();
+        QHash<QString,QByteArray> next;
+        diskThemeWarning.clear();
+        for (auto info : dir.entryInfoList({"*.json"}, QDir::Files | QDir::NoSymLinks)) {
+            QFile f(info.absoluteFilePath());
+            if (!themeFiles.files().contains(f.fileName())) themeFiles.addPath(f.fileName());
+            const auto key = "json:" + info.fileName();
+            Look entry;
+            QString why;
+            auto data = f.open(QIODevice::ReadOnly) ? f.read(65537) : QByteArray();
+            if (!readLook(data,key,entry,why)) {
+                if (look == key) diskThemeWarning = "Invalid theme " + info.fileName() + " · " + why;
+                data = validThemes.value(key);
+                if (data.isEmpty() && settings.value("themeRecovery/key").toString() == key)
+                    data = settings.value("themeRecovery/json").toByteArray();
+                if (data.isEmpty() || !readLook(data,key,entry,why)) continue;
+            }
+            next.insert(key,data);
+            list.append(entry);
+        }
+        loadedLooks = list;
+        validThemes = next;
+        rememberLook();
+        themeWarning = diskThemeWarning;
+        if (refresh && look.startsWith("json:")) previewCurrentLook();
+    }
+    void initLooks() {
+        loadLooks(false);
+        previewLookTimer.setSingleShot(true);
+        previewLookTimer.setInterval(250);
+        connect(&previewLookTimer, &QTimer::timeout, this, [this] { previewCurrentLook(); });
+        themeTimer.setSingleShot(true);
+        connect(&themeTimer, &QTimer::timeout, this, [this] { loadLooks(); });
+        auto later = [this] { themeTimer.start(180); };
+        connect(&themeFiles, &QFileSystemWatcher::fileChanged, this, later);
+        connect(&themeFiles, &QFileSystemWatcher::directoryChanged, this, later);
+    }
+    void createLook() {
+        auto name = prompt->text("New JSON theme", "Copy the current palette and edit it in Weles.", {}, "Theme name", "Create").simplified();
+        if (name.isEmpty()) return;
+        if (name.size() > 64 || name.startsWith('.') || name.contains('/')) return message("Invalid theme name");
+        QJsonObject obj{{"name",name},{"dark",theme.dark},{"syntax",syntaxTheme}};
+        if (auto l = selectedLook(); l && !l->diagnostics.isEmpty()) obj["diagnostics"] = l->diagnostics;
+        Look l{"", name, theme.dark, theme.bg, theme.bgAlt, theme.bgRaised, theme.fg, theme.fgDim,
+               theme.fgFaint, theme.line, theme.lineDim, theme.accent, theme.onAccent, theme.critical, theme.amber, syntaxTheme};
+        for (auto it = colorFields().cbegin(); it != colorFields().cend(); ++it) obj.insert(it.key(), l.*it.value());
+        QFile f(themeDir + "/" + name + ".json");
+        if (!f.open(QIODevice::WriteOnly | QIODevice::NewOnly)) return message(f.errorString());
+        auto data = QJsonDocument(obj).toJson();
+        if (f.write(data) != data.size() || !f.flush()) { f.remove(); return message("Theme write failed"); }
+        f.close();
+        loadLooks();
+        setLook("json:" + name + ".json");
+        openFile(f.fileName(), true);
+    }
+    QString look;            // a key of looks(), or empty for the desktop's colours
+    apptheme::Theme desktopTheme;
+    apptheme::Theme styled(apptheme::Theme t) const {
+        if (auto active = selectedLook()) {
+            const auto &l = *active;
+            t.dark = l.dark;
+            t.bg = t.surface = l.bg, t.bgAlt = l.chrome, t.bgRaised = l.raised;
+            t.fg = l.fg, t.fgDim = l.dim, t.fgFaint = l.faint, t.line = l.line, t.lineDim = l.rule;
+            t.accent = t.live = l.accent, t.onAccent = l.onAccent, t.critical = l.critical, t.amber = l.amber;
+        }
+        return t;
+    }
+    QString lookSyntax() const {
+        if (auto l = selectedLook()) return l->syntax;
+        return {};
+    }
+    QString lookName() const {
+        if (auto l = selectedLook()) return l->name;
+        return WELES_FOLLOW;
+    }
+    static QString uiFamily(const QString &fallback) {
+        static const QStringList wanted{"SF Pro Text", "Inter", "Inter Variable", "Geist", "IBM Plex Sans", "Cantarell", "Noto Sans"};
+        const auto families = QFontDatabase::families();
+        for (const auto &f : wanted)
+            if (families.contains(f)) return f;
+        return fallback;
+    }
+    void setLook(QString key) {
+        previewLookTimer.stop();
+        previewLook.reset();
+        themeWarning.clear();
+        diskThemeWarning.clear();
+        look = key;
+        settings.setValue("look", look);
+        if (look.startsWith("json:")) loadLooks(false);
+        syntaxTheme = lookSyntax();
+        settings.setValue("syntaxTheme", QString());   // follows the theme
+        themeChanged(desktopTheme);
+        statusBar()->clearMessage();
+        if (!themeWarning.isEmpty()) message(themeWarning);
+        for (auto b : buffers())
+            if (themeDocument(b) && b->document()->isModified()) previewLookTimer.start();
+    }
+    void pickLook() {
+        QList<Palette::Item> list;
+        // the whole window is restyled once the palette has closed, outside its key event
+        auto later = [this](const QString &key) { QTimer::singleShot(0, this, [this, key] { setLook(key); }); };
+        list.append({WELES_FOLLOW, look.isEmpty() ? "current · the desktop's colours" : "the desktop's colours",
+                     [later] { later({}); }, {}, {desktopTheme.bg, desktopTheme.fg, desktopTheme.accent}});
+        for (const auto &l : looks())
+            list.append({l.name, (l.key == look ? "current · " : QString()) + (l.dark ? "dark" : "light"),
+                         [later, key = l.key] { later(key); }, {}, {l.bg, l.fg, l.accent}});
+        palette->open("", list, "Theme");
+    }
+    void themeChanged(const apptheme::Theme &desktop) {
+        ++themeRevision;
+        desktopTheme = desktop;
+        const auto t = styled(desktop);
+        theme = t;
+        QPalette p;
+        for (auto pair : std::initializer_list<std::pair<QPalette::ColorRole, QString>>{
+                 {QPalette::Window, t.bgAlt},
+                 {QPalette::Base, t.bg},
+                 {QPalette::AlternateBase, t.bgAlt},
+                 {QPalette::Text, t.fg},
+                 {QPalette::Button, t.bgRaised},
+                 {QPalette::ButtonText, t.fg},
+                 {QPalette::WindowText, t.fg},
+                 {QPalette::Highlight, apptheme::mix(t.bg, t.accent, t.dark ? 0.38 : 0.28)},
+                 {QPalette::HighlightedText, t.fg},
+                 {QPalette::ToolTipBase, t.bgRaised},
+                 {QPalette::ToolTipText, t.fg},
+                 {QPalette::Link, t.accent},
+                 {QPalette::PlaceholderText, t.fgFaint}})
+            p.setColor(pair.first, QColor(pair.second));
+        qApp->setPalette(p);
+        QToolTip::setPalette(p);
+        // the values every rule below uses, by name
+        const QHash<QString, QString> v{
+            {"bg", t.bg}, {"chrome", t.bgAlt}, {"raised", t.bgRaised}, {"fg", t.fg}, {"dim", t.fgDim}, {"faint", t.fgFaint},
+            {"rule", t.lineDim}, {"line", t.line}, {"accent", t.accent}, {"onAccent", t.onAccent}, {"critical", t.critical},
+            {"hover", apptheme::rgba(t.fg, t.dark ? 0.07 : 0.05)}, {"press", apptheme::rgba(t.fg, t.dark ? 0.12 : 0.09)},
+            {"soft", apptheme::rgba(t.accent, t.dark ? 0.22 : 0.14)}, {"softer", apptheme::rgba(t.accent, 0.12)},
+            {"edge", apptheme::rgba(t.fg, t.dark ? 0.10 : 0.12)}, {"thumb", apptheme::rgba(t.fg, 0.16)},
+            {"thumbHot", apptheme::rgba(t.fg, 0.30)}, {"field", t.dark ? apptheme::mix(t.bg, t.fg, 0.04) : t.bg},
+            {"accentHot", apptheme::mix(t.accent, t.dark ? "#ffffff" : "#000000", 0.12)},
+        };
+        QString css = R"(
+            QMainWindow, #sidebar, #findbar, QStatusBar { background: @chrome; }
+            QWidget { selection-background-color: @soft; selection-color: @fg; }
+            QMenu { background: @raised; border: 1px solid @edge; padding: 5px; }
+            QMenu::item { padding: 6px 30px 6px 12px; border-radius: 6px; color: @fg; }
+            QMenu::item:selected { background: @accent; color: @onAccent; }
+            QMenu::item:disabled { color: @faint; }
+            QMenu::separator { height: 1px; background: @rule; margin: 5px 8px; }
+            QMenu::indicator { width: 14px; height: 14px; left: 6px; }
+
+            #workspaceBar { background: @chrome; border-bottom: 1px solid @rule; }
+            #workspaceBar QToolButton { padding: 5px 7px; border: 0; border-radius: 7px; background: transparent; color: @fg; }
+            #workspaceBar QToolButton:hover { background: @hover; }
+            #workspaceBar QToolButton:pressed { background: @press; }
+            #workspaceBar QToolButton::menu-indicator { image: none; width: 0px; }
+            #workspaceBar QToolButton#finder { padding: 5px 16px; color: @dim; background: @field; border: 1px solid @rule;
+                                               border-radius: 8px; text-align: left; }
+            #workspaceBar QToolButton#finder:hover { border-color: @line; color: @fg; }
+            #workspaceBar QToolButton#desktopActions { font-weight: 600; color: @accent; background: @softer; padding: 5px 10px; }
+            #workspaceBar QToolButton#desktopActions:hover { background: @soft; }
+
+            QTabWidget::pane { border: 0; }
+            QTabBar { background: @chrome; border: 0; }
+            #documents QTabBar { qproperty-drawBase: 0; }
+            QTabBar::tab { padding: 7px 8px 7px 12px; margin: 6px 0 0 4px; background: transparent; color: @dim; border: 0;
+                           border-top-left-radius: 8px; border-top-right-radius: 8px; min-width: 60px; }
+            QTabBar::tab:selected { background: @bg; color: @fg; }
+            QTabBar::tab:hover:!selected { background: @hover; color: @fg; }
+            #documents > QToolButton { margin: 6px 6px 0 0; padding: 3px 8px; border: 0; border-radius: 6px; color: @dim; background: transparent; }
+            #documents > QToolButton:hover { background: @hover; color: @fg; }
+            #closeDocument { border: 0; padding: 0; color: @faint; background: transparent; border-radius: 5px; }
+            #closeDocument:hover { background: @press; color: @fg; }
+
+            #trail { background: @bg; border-bottom: 1px solid @rule; }
+            #trail QToolButton { color: @dim; padding: 3px 4px; border: 0; border-radius: 5px; background: transparent; }
+            #trail QToolButton:hover { background: @hover; color: @fg; }
+            #trail QToolButton#symbol:enabled { color: @fg; }
+            #trail QLabel { color: @faint; }
+
+            QStatusBar { color: @dim; border-top: 1px solid @rule; padding: 0 4px; min-height: 26px; }
+            QStatusBar::item { border: 0; }
+            QStatusBar QLabel { color: @dim; }
+            QStatusBar QToolButton { padding: 2px 8px; border: 0; border-radius: 5px; color: @dim; background: transparent; }
+            QStatusBar QToolButton:hover { background: @hover; color: @fg; }
+
+            #sidebar { border-left: 1px solid @rule; }
+            #sidebar QTreeView, #sidebar QListWidget { background: transparent; border: 0; outline: 0; padding: 2px 6px; }
+            #sidebar QTreeView::item, #sidebar QListWidget::item { padding: 4px 4px; border-radius: 6px; color: @fg; }
+            #sidebar QTreeView::item:hover, #sidebar QListWidget::item:hover { background: @hover; }
+            #sidebar QTreeView::item:selected, #sidebar QListWidget::item:selected { background: @soft; color: @fg; }
+            #sidebar QTreeView::branch { background: transparent; }
+            #sidebarTitle { color: @dim; padding: 12px 14px 6px 14px; font-weight: 600; font-size: 11px; letter-spacing: 0.6px; }
+            #sidebar QLabel { color: @dim; font-weight: 600; }
+            #sidebar QToolButton, #sidebar QPushButton, #panel QToolButton {
+                padding: 5px 10px; border-radius: 6px; border: 0; background: @hover; color: @fg; }
+            #sidebar QToolButton:hover, #sidebar QPushButton:hover, #panel QToolButton:hover { background: @press; }
+            #panel QTabBar::tab { padding: 6px 12px; margin: 6px 0 4px 6px; border-radius: 7px; min-width: 0; }
+            #panel QTabBar::tab:selected { background: @hover; color: @fg; }
+            #projectPages > QTabBar { background: @hover; border-radius: 8px; margin: 8px 8px 4px 8px; }
+            #projectPages > QTabBar::tab { min-width: 0; padding: 4px 6px; margin: 2px; border-radius: 6px; color: @dim;
+                                           background: transparent; font-weight: 500; }
+            #projectPages > QTabBar::tab:selected { background: @raised; color: @fg; }
+            #projectPages > QTabBar::tab:hover:!selected { color: @fg; background: transparent; }
+            #sidebar QProgressBar { background: @hover; border: 0; border-radius: 2px; }
+            #sidebar QProgressBar::chunk { background: @accent; border-radius: 2px; }
+            #projectTasks::indicator { border: 1px solid @line; width: 13px; height: 13px; border-radius: 4px; background: @field; }
+            #projectTasks::indicator:checked { border: 1px solid @accent; background: @accent; }
+            QDockWidget::title { background: @chrome; padding: 7px; color: @dim; }
+
+            QSplitter::handle { background: @rule; }
+            QSplitter::handle:horizontal { width: 1px; } QSplitter::handle:vertical { height: 1px; }
+            QScrollBar:vertical { background: transparent; width: 10px; margin: 0; }
+            QScrollBar:horizontal { background: transparent; height: 10px; margin: 0; }
+            QScrollBar::handle { background: @thumb; border-radius: 3px; margin: 2px; min-height: 30px; min-width: 30px; }
+            QScrollBar::handle:hover { background: @thumbHot; }
+            QScrollBar::add-line, QScrollBar::sub-line { width: 0; height: 0; }
+            QScrollBar::add-page, QScrollBar::sub-page { background: transparent; }
+
+            QLineEdit { background: @field; border: 1px solid @rule; border-radius: 7px; padding: 5px 9px; color: @fg; }
+            QLineEdit:focus { border: 1px solid @accent; }
+
+            #palette { background: @raised; border: 1px solid @edge; border-radius: 12px; }
+            #palette QLineEdit { padding: 8px 10px; border: 0; border-bottom: 1px solid @rule; border-radius: 0;
+                                 background: transparent; font-size: 15px; }
+            #palette QListWidget { background: transparent; border: 0; outline: 0; }
+            #palette QListWidget::item { border-radius: 7px; color: @fg; }
+            #palette QListWidget::item:selected { background: @accent; color: @onAccent; }
+            QListWidget#completion { background: @raised; border: 1px solid @edge; border-radius: 9px; outline: 0; padding: 3px; }
+            QListWidget#completion::item { padding: 2px 6px; border-radius: 6px; color: @fg; }
+            QListWidget#completion::item:selected { background: @accent; color: @onAccent; }
+
+            #panel { border-top: 1px solid @rule; }
+            #panel QListWidget, #panel QTreeWidget { background: @bg; border: 0; outline: 0; }
+            #panel QListWidget::item, #panel QTreeWidget::item { padding: 3px 6px; border-radius: 5px; }
+            #panel QListWidget::item:selected, #panel QTreeWidget::item:selected { background: @soft; color: @fg; }
+            #findbar { border-top: 1px solid @rule; }
+            #findbar QToolButton, #searchpage QToolButton { border: 0; border-radius: 6px; padding: 4px 8px; color: @dim; background: transparent; }
+            #findbar QToolButton:hover, #searchpage QToolButton:hover { background: @hover; color: @fg; }
+            #findbar QToolButton:checked, #searchpage QToolButton:checked { background: @soft; color: @fg; }
+            QTextBrowser { background: @bg; border: 0; padding: 16px; }
+            QToolTip { background: @raised; color: @fg; border: 1px solid @edge; padding: 6px 8px; }
+
+            #promptScrim { background: transparent; }
+            #prompt { background: @raised; border: 1px solid @edge; border-radius: 14px; }
+            #promptTitle { color: @fg; font-size: 15px; font-weight: 600; }
+            #promptBody { color: @dim; }
+            #prompt QPushButton { padding: 6px 16px; border-radius: 7px; border: 0; font-weight: 500; min-width: 64px; }
+            #prompt QPushButton#primary { background: @accent; color: @onAccent; }
+            #prompt QPushButton#danger { background: @critical; color: #ffffff; }
+            #prompt QPushButton#secondary { background: @hover; color: @fg; }
+            #prompt QPushButton#secondary:hover { background: @press; }
+            #prompt QPushButton#primary:hover { background: @accentHot; }
+            #prompt QPushButton:focus { outline: 0; border: 1px solid @line; }
+
+            #welcome, #welcomePage, #welcomeScroll { background: @bg; }
+            #welcomeGreeting { color: @fg; font-size: 26px; font-weight: 600; }
+            #welcomeWho { color: @dim; font-size: 13px; }
+            #welcomeCard { background: @chrome; border: 1px solid @rule; border-radius: 14px; }
+            #welcomeSection { color: @fg; font-size: 13px; font-weight: 600; }
+            #welcomeDim { color: @dim; font-size: 12px; }
+
+            #aiPanel { background: @chrome; }
+            #aiPanel QToolButton { padding: 4px 8px; border-radius: 6px; color: @dim; background: transparent; }
+            #aiPanel QToolButton:hover { background: @hover; color: @fg; }
+            #aiPanel QToolButton#aiModel { color: @fg; font-weight: 500; text-align: left; }
+            QTextBrowser#aiLog { background: @chrome; padding: 2px; color: @fg; }
+            #aiInput { background: @field; border: 1px solid @rule; border-radius: 10px; padding: 6px; color: @fg; }
+            #aiInput:focus { border: 1px solid @accent; }
+            #aiPanel QPushButton { padding: 5px 16px; border-radius: 7px; border: 0; font-weight: 500; }
+            #aiPanel QPushButton#aiSend { background: @accent; color: @onAccent; }
+            #aiPanel QPushButton#aiSend:hover { background: @accentHot; }
+            #aiPanel QPushButton#aiStop { background: @hover; color: @fg; }
+            #aiPanel QCheckBox { color: @dim; }
+        )";
+        for (auto it = v.cbegin(); it != v.cend(); ++it)   // longest names first would matter only for prefixes
+            css.replace(QRegularExpression("@" + it.key() + "\\b"), it.value());
+        auto ui = QFont(uiFamily(t.font));
+        ui.setPixelSize(13);
+        setFont(ui);
+        setStyleSheet(css);
+        welcome->setFont(ui);
+        welcome->setTheme(t);
+        aiPanel->setTheme(t, zoom);
+        if (settingsDialog) settingsDialog->setTheme(t);
+        paintChrome();
+        desktopStatus();
+        updateViStatus();
+        if (trail) positionTrail();
+        for (int i = 0; i < tabs->count(); ++i)
+            tabs->setTabIcon(i, projectIcon(at(i)->path, false, QWidget::palette().color(QPalette::WindowText)));
+        for (auto b : buffers()) {
+            b->diagnosticOverrides = selectedLook() ? selectedLook()->diagnostics : QJsonObject{};
+            b->themedBase = !look.isEmpty();
+            b->applyTheme(t, fontSize(), syntaxTheme, editorFontFamily);
+        }
+        updateProblems();
+        preview->setFont(QFont(font().family(), fontSize()));
+    }
+    void applyZoom(int delta) {
+        zoom = delta == 0 ? 0 : qBound(-6, zoom + delta, 24);
+        settings.setValue("zoom", zoom);
+        for (auto b : buffers())
+            b->applyTheme(theme, fontSize(), syntaxTheme, editorFontFamily);
+        aiPanel->setReadingSize(zoom);
+        if (settingsDialog) settingsDialog->refreshValues();
+        message(QString("Font size %1px").arg(fontSize()));
+    }
+
+    // ---- window chrome ------------------------------------------------------------------------------------------
+    void title(Buffer *b) {
+        auto name = b->path.isEmpty() ? QString("Untitled") : QFileInfo(b->path).fileName();
+        auto tab = name + (b->document()->isModified() ? "  ●" : "");
+        const int i = tabs->indexOf(b);
+        if (tabs->tabToolTip(i) != b->path || tabs->tabIcon(i).isNull())
+            tabs->setTabIcon(i, projectIcon(name, false, QWidget::palette().color(QPalette::WindowText)));
+        tabs->setTabText(i, tab);
+        tabs->setTabToolTip(i, b->path);
+        if (current() == b)
+            setWindowTitle(tab + (root.isEmpty() ? "" : " — " + QFileInfo(root).fileName()) + " — Weles");
+    }
+    void refresh() {
+        auto b = current();
+        if (!b)
+            return;
+        title(b);
+        showSymbol();
+        auto c = b->textCursor();
+        auto pos = QString("Ln %1, Col %2").arg(c.blockNumber() + 1).arg(c.positionInBlock() + 1);
+        if (c.hasSelection())
+            pos += QString("  (%1 selected)").arg(c.selectionEnd() - c.selectionStart());
+        posButton->setText(pos);
+        indentButton->setText(b->useTabs ? QString("Tabs") : QString("Spaces: %1").arg(b->indentWidth));
+        eolButton->setText(QString(b->bom ? "UTF-8 BOM  " : "UTF-8  ") + (b->crlf ? "CRLF" : "LF"));
+        langButton->setText(b->syntaxLabel());
+        auto lsp = lspOf(b);
+        serverButton->setVisible(lsp);
+        if (lsp)
+            serverButton->setText(lsp->running() ? lsp->name : lsp->name + " …");
+    }
+    void updateProblems() {
+        problems->clear();
+        int errors = 0, warnings = 0;
+        for (auto b : buffers()) {
+            errors += b->errorCount(1);
+            warnings += b->errorCount(2);
+            for (auto v : b->errors) {
+                auto d = v.toObject();
+                auto pos = d["range"].toObject()["start"].toObject();
+                int severity = d["severity"].toInt(1);
+                auto row = new QListWidgetItem(QString("%1  %2:%3:%4    %5")
+                                                   .arg(severity == 1 ? "⊗" : severity == 2 ? "⚠" : "ℹ")
+                                                   .arg(QFileInfo(b->path).fileName())
+                                                   .arg(pos["line"].toInt() + 1)
+                                                   .arg(pos["character"].toInt() + 1)
+                                                   .arg(d["message"].toString().section('\n', 0, 0)),
+                                               problems);
+                row->setData(Qt::UserRole, b->path);
+                row->setData(Qt::UserRole + 1, pos);
+                row->setToolTip(d["message"].toString());
+                row->setForeground(b->diagnosticColor(severity));
+            }
+        }
+        diagButton->setText(QString("⊗ %1   ⚠ %2").arg(errors).arg(warnings));
+        panel->setTabText(0, problems->count() ? QString("Problems (%1)").arg(problems->count()) : QString("Problems"));
+    }
+    void showPanel(int page) {
+        if (panel->isVisible() && panel->currentIndex() == page && page != 1) {
+            panel->hide();
+            return;
+        }
+        panel->setCurrentIndex(page);
+        panel->show();
+        if (column->sizes().value(1) < 60)
+            column->setSizes({column->height() - 220, 220});
+    }
+
+    // ---- navigation ---------------------------------------------------------------------------------------------
+    void pushSpot() {
+        if (auto b = current(); b && !b->path.isEmpty()) {
+            back << Spot{b->path, b->textCursor().position()};
+            if (back.size() > 100)
+                back.removeFirst();
+            forward.clear();
+        }
+    }
+    void travel(QList<Spot> &from, QList<Spot> &to) {
+        while (!from.isEmpty()) {
+            auto spot = from.takeLast();
+            if (auto b = current(); b && !b->path.isEmpty())
+                to << Spot{b->path, b->textCursor().position()};
+            if (auto b = openFile(spot.path)) {
+                auto c = b->textCursor();
+                c.setPosition(qMin(spot.position, b->document()->characterCount() - 1));
+                b->setTextCursor(c);
+                b->centerCursor();
+                return;
+            }
+        }
+        message("Nowhere to go");
+    }
+    void nextProblem(int dir) {
+        auto b = current();
+        if (b->errors.isEmpty()) {
+            message("No problems in this file");
+            return;
+        }
+        QList<int> lines;
+        for (auto v : b->errors)
+            lines << b->positionOf(v.toObject()["range"].toObject()["start"].toObject());
+        std::sort(lines.begin(), lines.end());
+        const int here = b->textCursor().position();
+        int target = dir > 0 ? lines.first() : lines.last();
+        for (int i = 0; i < lines.size(); ++i) {
+            int p = dir > 0 ? lines[i] : lines[lines.size() - 1 - i];
+            if ((dir > 0 && p > here) || (dir < 0 && p < here)) {
+                target = p;
+                break;
+            }
+        }
+        auto c = b->textCursor();
+        c.setPosition(target);
+        b->setTextCursor(c);
+        b->centerCursor();
+        const auto diag = b->diagnosticAt(c.blockNumber(), c.positionInBlock());
+        if (!diag.isEmpty())
+            QToolTip::showText(b->viewport()->mapToGlobal(b->cursorRect().bottomLeft()), diag, b->viewport());
+    }
+
+    // ---- find and replace in the file ---------------------------------------------------------------------------
+    QRegularExpression findPattern() const {
+        const auto text = findBox->text();
+        if (text.isEmpty())
+            return {};
+        auto pattern = findRegexButton->isChecked() ? text : QRegularExpression::escape(text);
+        if (findWord->isChecked())
+            pattern = "\\b(?:" + pattern + ")\\b";
+        return QRegularExpression(pattern, findCase->isChecked() ? QRegularExpression::NoPatternOption
+                                                                 : QRegularExpression::CaseInsensitiveOption);
+    }
+    void updateFind() {
+        auto b = current();
+        if (!b)
+            return;
+        if (!findBar->isVisible()) {
+            b->setFind({});
+            return;
+        }
+        auto re = findPattern();
+        if (!re.isValid()) {
+            findCount->setText("invalid pattern");
+            b->setFind({});
+            return;
+        }
+        b->setFind(re);
+        if (re.pattern().isEmpty()) {
+            findCount->clear();
+            return;
+        }
+        int n = 0;
+        auto it = re.globalMatch(b->toPlainText());
+        while (it.hasNext() && n < 99999)
+            if (it.next().capturedLength() > 0)
+                ++n;
+            else
+                break;
+        findCount->setText(n ? QString("%1 match%2").arg(n).arg(n == 1 ? "" : "es") : QString("No results"));
+    }
+    bool findNext(bool backward, bool fromStart = false) {
+        auto b = current();
+        auto re = findPattern();
+        if (re.pattern().isEmpty() || !re.isValid())
+            return false;
+        auto c = b->textCursor();
+        if (fromStart)
+            c.setPosition(c.selectionStart());
+        auto flags = backward ? QTextDocument::FindBackward : QTextDocument::FindFlags();
+        auto found = b->document()->find(re, c, flags);
+        if (found.isNull()) {
+            QTextCursor wrap(b->document());
+            if (backward)
+                wrap.movePosition(QTextCursor::End);
+            found = b->document()->find(re, wrap, flags);
+            if (!found.isNull())
+                message("Search wrapped");
+        }
+        if (found.isNull())
+            return false;
+        b->setTextCursor(found);
+        b->centerCursor();
+        return true;
+    }
+    QString expand(const QRegularExpressionMatch &m) const {
+        auto replacement = replaceBox->text();
+        if (!findRegexButton->isChecked())
+            return replacement;
+        QString out;
+        for (int i = 0; i < replacement.size(); ++i) {
+            if ((replacement[i] == '$' || replacement[i] == '\\') && i + 1 < replacement.size() &&
+                replacement[i + 1].isDigit()) {
+                out += m.captured(replacement[++i].digitValue());
+            } else if (replacement[i] == '\\' && i + 1 < replacement.size() && replacement[i + 1] == 'n') {
+                out += '\n';
+                ++i;
+            } else
+                out += replacement[i];
+        }
+        return out;
+    }
+    void replaceOne() {
+        auto b = current();
+        auto re = findPattern();
+        auto c = b->textCursor();
+        if (c.hasSelection() && re.isValid()) {
+            auto anchored = QRegularExpression("\\A(?:" + re.pattern() + ")\\z", re.patternOptions());
+            auto m = anchored.match(c.selectedText());
+            if (m.hasMatch())
+                c.insertText(expand(re.match(c.selectedText())));
+        }
+        findNext(false);
+        updateFind();
+    }
+    void replaceAll() {
+        auto b = current();
+        auto re = findPattern();
+        if (re.pattern().isEmpty() || !re.isValid())
+            return;
+        QList<QRegularExpressionMatch> matches;
+        auto it = re.globalMatch(b->toPlainText());
+        while (it.hasNext()) {
+            auto m = it.next();
+            if (m.capturedLength() == 0)
+                break;
+            matches << m;
+        }
+        QTextCursor c(b->document());
+        c.beginEditBlock();
+        for (int i = int(matches.size()) - 1; i >= 0; --i) {
+            c.setPosition(int(matches[i].capturedStart()));
+            c.setPosition(int(matches[i].capturedEnd()), QTextCursor::KeepAnchor);
+            c.insertText(expand(matches[i]));
+        }
+        c.endEditBlock();
+        message(QString("Replaced %1 occurrence%2").arg(matches.size()).arg(matches.size() == 1 ? "" : "s"));
+        updateFind();
+    }
+    void openFind(bool replace) {
+        auto b = current();
+        auto c = b->textCursor();
+        if (c.hasSelection() && !c.selectedText().contains(QChar::ParagraphSeparator))
+            findBox->setText(c.selectedText());
+        findBar->show();
+        replaceRow->setVisible(replace);
+        findBox->setFocus();
+        findBox->selectAll();
+        updateFind();
+    }
+    void closeFind() {
+        findBar->hide();
+        updateFind();
+        if (current())
+            current()->setFocus();
+    }
+
+    // ---- search in the folder -----------------------------------------------------------------------------------
+    void openSearch() {
+        if (auto b = current(); b && b->textCursor().hasSelection() &&
+                                 !b->textCursor().selectedText().contains(QChar::ParagraphSeparator))
+            searchBox->setText(b->textCursor().selectedText());
+        showPanel(1);
+        searchBox->setFocus();
+        searchBox->selectAll();
+    }
+    void runSearch() {
+        const auto query = searchBox->text();
+        if (query.isEmpty())
+            return;
+        if (root.isEmpty()) {
+            searchStatus->setText("Open a folder first (File ▸ Open Folder…)");
+            return;
+        }
+        QRegularExpression re(searchRegex->isChecked() ? query : QRegularExpression::escape(query),
+                              searchCase->isChecked() ? QRegularExpression::NoPatternOption
+                                                      : QRegularExpression::CaseInsensitiveOption);
+        if (!re.isValid()) {
+            searchStatus->setText("Invalid pattern: " + re.errorString());
+            return;
+        }
+        QList<QRegularExpression> globs;
+        for (auto g : searchGlob->text().split(',', Qt::SkipEmptyParts))
+            globs << QRegularExpression(QRegularExpression::wildcardToRegularExpression(
+                g.trimmed(), QRegularExpression::UnanchoredWildcardConversion));
+        const int generation = ++*searchGeneration;
+        results->clear();
+        searchStatus->setText("Searching…");
+        const auto folder = root;
+        const auto list = files;
+        auto stop = closing;
+        auto gen = searchGeneration;
+        background([=] {
+            const auto paths = list.isEmpty() ? scanFolder(folder, *stop) : list;
+            int total = 0, inFiles = 0;
+            for (const auto &rel : paths) {
+                if (*stop || *gen != generation)
+                    return;
+                if (!globs.isEmpty() &&
+                    std::none_of(globs.begin(), globs.end(), [&](auto &g) { return g.match(rel).hasMatch(); }))
+                    continue;
+                QFile f(folder + "/" + rel);
+                if (f.size() > 4 * 1024 * 1024 || !f.open(QIODevice::ReadOnly))
+                    continue;
+                const auto bytes = f.readAll();
+                if (bytes.left(8192).contains('\0'))
+                    continue;
+                const auto lines = QString::fromUtf8(bytes).split('\n');
+                QList<std::tuple<int, int, int, QString>> hits;
+                for (int i = 0; i < lines.size() && total < 5000; ++i) {
+                    auto m = re.match(lines[i]);
+                    if (!m.hasMatch() || m.capturedLength() == 0)
+                        continue;
+                    hits.append({i, int(m.capturedStart()), int(m.capturedLength()), lines[i].trimmed().left(240)});
+                    ++total;
+                }
+                if (hits.isEmpty())
+                    continue;
+                ++inFiles;
+                QMetaObject::invokeMethod(this, [this, generation, folder, rel, hits] {
+                    if (*searchGeneration != generation)
+                        return;
+                    auto file = new QTreeWidgetItem(results, {QString("%1   (%2)").arg(rel).arg(hits.size())});
+                    file->setFirstColumnSpanned(true);
+                    for (auto &[line, col, length, text] : hits) {
+                        auto row = new QTreeWidgetItem(file, {QString("%1:  %2").arg(line + 1).arg(text)});
+                        row->setData(0, Qt::UserRole, folder + "/" + rel);
+                        row->setData(0, Qt::UserRole + 1, line);
+                        row->setData(0, Qt::UserRole + 2, col);
+                        row->setData(0, Qt::UserRole + 3, length);
+                    }
+                    file->setExpanded(true);
+                }, Qt::QueuedConnection);
+                if (total >= 5000)
+                    break;
+            }
+            QMetaObject::invokeMethod(this, [this, generation, total, inFiles] {
+                if (*searchGeneration == generation)
+                    searchStatus->setText(total ? QString("%1 result%2 in %3 file%4%5")
+                                                      .arg(total).arg(total == 1 ? "" : "s").arg(inFiles)
+                                                      .arg(inFiles == 1 ? "" : "s").arg(total >= 5000 ? " (stopped at 5000)" : "")
+                                                : QString("No results"));
+            }, Qt::QueuedConnection);
+        });
+    }
+
+    // ---- git ----------------------------------------------------------------------------------------------------
+    QWidget *filesPage = new QWidget;
+    QLineEdit *taskInput = new QLineEdit;
+    QListWidget *tasks = new QListWidget;
+    QLabel *taskStatus = new QLabel, *fileTaskStatus = new QLabel;
+    QProgressBar *taskProgress = new QProgressBar;
+    QString taskKey() const {
+        return "tasks/" + QCryptographicHash::hash(root.toUtf8(), QCryptographicHash::Sha256).toHex();
+    }
+    void saveTasks() {
+        QJsonArray rows;
+        int done = 0;
+        for (int i=0; i<tasks->count(); ++i) {
+            auto item = tasks->item(i);
+            bool checked = item->checkState() == Qt::Checked;
+            done += checked;
+            rows.append(QJsonArray{item->text(),checked});
+            QSignalBlocker block(tasks);
+            auto font = item->font();
+            font.setStrikeOut(checked);
+            item->setFont(font);
+        }
+        taskStatus->setText(QString("My tasks    %1 / %2").arg(done).arg(tasks->count()));
+        taskProgress->setRange(0,qMax(1,tasks->count()));
+        taskProgress->setValue(done);
+        taskProgress->setVisible(tasks->count()>0);
+        settings.setValue(taskKey(), QJsonDocument(rows).toJson(QJsonDocument::Compact));
+    }
+    void appendTask(const QString &text, bool checked) {
+        QSignalBlocker block(tasks);
+        auto item = new QListWidgetItem(text,tasks);
+        item->setFlags(item->flags() | Qt::ItemIsEditable | Qt::ItemIsUserCheckable);
+        item->setCheckState(checked ? Qt::Checked : Qt::Unchecked);
+    }
+    void loadTasks() {
+        tasks->clear();
+        taskInput->setText(settings.value(taskKey()+"/draft").toString());
+        auto rows = QJsonDocument::fromJson(settings.value(taskKey()).toByteArray()).array();
+        for (auto value : rows) {
+            auto row = value.toArray();
+            if (row.size()==2) appendTask(row[0].toString(),row[1].toBool());
+        }
+        saveTasks();
+    }
+    QTabWidget *projectPages = new QTabWidget;
+    QListWidget *todos = new QListWidget, *commits = new QListWidget;
+    QTimer todoTimer;
+    int historyRequest = 0;
+
+    void refreshTodos() {
+        todos->clear();
+        auto b = current();
+        if (!b || !fileTaskStatus->isVisible())
+            return;
+        static const QRegularExpression tag(R"(\b(TODO|FIXME|HACK)\b[:\s-]*(.*))");
+        for (auto block = b->document()->begin(); block.isValid(); block = block.next()) {
+            auto match = tag.match(block.text());
+            if (!match.hasMatch())
+                continue;
+            auto item = new QListWidgetItem(QString("%1   %2").arg(block.blockNumber() + 1).arg(match.captured().left(160)), todos);
+            item->setData(Qt::UserRole, block.blockNumber());
+            item->setToolTip(match.captured());
+        }
+        fileTaskStatus->setText(todos->count() ? QString("In this file    %1").arg(todos->count()) : "No TODOs in this file");
+        todos->setVisible(todos->count() > 0);
+        projectPages->setTabToolTip(1, QString("%1 annotations in this file").arg(todos->count()));
+    }
+    QListWidget *changes = new QListWidget;
+    QLabel *changeSummary = new QLabel;
+    int statusRequest = 0;
+    void refreshChanges() {
+        const int request = ++statusRequest;
+        changes->clear();
+        changes->hide();
+        changeSummary->setText("No Git project");
+        if (!commits->isVisible() || root.isEmpty()) return;
+        const auto repo = gitRoot(QDir(root).filePath(".git"));
+        if (repo.isEmpty()) return;
+        changeSummary->setText("Checking changes…");
+        auto p = new QProcess(this);
+        p->setWorkingDirectory(repo);
+        connect(p, &QProcess::errorOccurred, this, [this,p,request](QProcess::ProcessError error) {
+            if (error != QProcess::FailedToStart) return;
+            if (request == statusRequest) changeSummary->setText("Cannot start Git");
+            p->deleteLater();
+        });
+        connect(p, &QProcess::finished, this, [this,p,request,repo](int code) {
+            p->deleteLater();
+            if (request != statusRequest) return;
+            if (code) {
+                changeSummary->setText("Git status unavailable");
+                message(QString::fromUtf8(p->readAllStandardError()).trimmed().left(160));
+                return;
+            }
+            const auto records = p->readAllStandardOutput().split('\0');
+            int staged = 0, unstaged = 0, untracked = 0;
+            for (const auto &row : records) {
+                if (row.size() < 4) continue;
+                const auto path = QFile::decodeName(row.mid(3));
+                auto add = [&](QString label, QString kind) {
+                    if (changes->count() >= 1000) return;
+                    auto item = new QListWidgetItem(label + "  " + path, changes);
+                    item->setData(Qt::UserRole, path);
+                    item->setData(Qt::UserRole+1, kind);
+                    item->setData(Qt::UserRole+2, repo);
+                    item->setToolTip(label + "\n" + path);
+                };
+                if (row.startsWith("??")) {
+                    ++untracked;
+                    add("New", "open");
+                    continue;
+                }
+                if (row[0] == 'U' || row[1] == 'U' || row.startsWith("AA") || row.startsWith("DD")) {
+                    ++unstaged;
+                    add("Conflict", "open");
+                    continue;
+                }
+                if (row[0] != ' ') {
+                    ++staged;
+                    add("Staged " + QString::fromLatin1(row.left(1)), "staged");
+                }
+                if (row[1] != ' ') {
+                    ++unstaged;
+                    add(QString::fromLatin1(row.mid(1,1)), "work");
+                }
+            }
+            changeSummary->setText(changes->count() ? QString("%1 staged · %2 changed · %3 new")
+                                   .arg(staged).arg(unstaged).arg(untracked) : "Working tree clean");
+            if (staged + unstaged + untracked > 1000) changeSummary->setText(changeSummary->text() + " · first 1000 shown");
+            changes->setVisible(changes->count() > 0);
+        });
+        p->start("git", {"--no-optional-locks", "status", "--porcelain=v1", "-z", "--no-renames", "-uall"});
+    }
+    bool openGitLocation(const QString &repo, const QString &path, int line) {
+        const QFileInfo f(QDir(repo), path);
+        if (repo.isEmpty() || !f.isFile() || !f.canonicalFilePath().startsWith(QDir(repo).canonicalPath() + "/")) {
+            message("File unavailable in this working tree");
+            return false;
+        }
+        pushSpot();
+        if (auto b = openFile(f.absoluteFilePath())) {
+            b->goToLine(qBound(0, line-1, b->blockCount()-1));
+            b->setFocus();
+            return true;
+        }
+        return false;
+    }
+    void refreshHistory() {
+        refreshChanges();
+        const int request = ++historyRequest;
+        commits->clear();
+        if (!commits->isVisible())
+            return;
+        if (root.isEmpty()) {
+            message("Open a Git project to see its history");
+            return;
+        }
+        auto p = new QProcess(this);
+        p->setWorkingDirectory(root);
+        connect(p, &QProcess::errorOccurred, this, [this, p](QProcess::ProcessError e) {
+            if (e == QProcess::FailedToStart) {
+                message("Cannot start Git");
+                p->deleteLater();
+            }
+        });
+        connect(p, &QProcess::finished, this, [this, p, request](int code) {
+            p->deleteLater();
+            if (request != historyRequest)
+                return;
+            if (code) {
+                message(QString::fromUtf8(p->readAllStandardError()).trimmed().left(160));
+                return;
+            }
+            for (const auto &line : QString::fromUtf8(p->readAllStandardOutput()).split('\n', Qt::SkipEmptyParts)) {
+                const auto fields = line.split('\t');
+                if (fields.size() < 4)
+                    continue;
+                auto item = new QListWidgetItem(fields[0].left(8) + "  " + fields.mid(3).join(" "), commits);
+                item->setData(Qt::UserRole, fields[0]);
+                item->setToolTip(fields[1] + " · " + fields[2] + "\n" + fields.mid(3).join(" "));
+            }
+        });
+        p->start("git", {"--no-pager", "log", "--no-show-signature", "-100", "--format=%H%x09%as%x09%an%x09%s"});
+    }
+    void showDiff(const QString &repo, const QString &title, const QStringList &args) {
+        auto view = new QDialog(this);
+        view->setAttribute(Qt::WA_DeleteOnClose);
+        view->setWindowTitle(title);
+        view->resize(860, 560);
+        auto diff = new GitDiffView(view);
+        diff->setObjectName("gitDiff");
+        diff->jump = [this,repo,view](QString path, int line) {
+            if (openGitLocation(repo, path, line)) view->close();
+        };
+        diff->setReadOnly(true);
+        diff->setLineWrapMode(QPlainTextEdit::NoWrap);
+        diff->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
+        auto layout = new QVBoxLayout(view);
+        layout->addWidget(diff);
+        layout->addWidget(new QLabel("Enter or double-click a line to open it in the working tree", view));
+        auto p = new QProcess(this);
+        p->setWorkingDirectory(repo);
+        connect(view, &QObject::destroyed, p, &QProcess::kill);
+        connect(p, &QProcess::finished, p, &QObject::deleteLater);
+        connect(p, &QProcess::errorOccurred, p, &QObject::deleteLater);
+        connect(p, &QProcess::readyReadStandardOutput, diff, [p, diff] {
+            if (p->bytesAvailable() + diff->document()->characterCount() > 2000000) {
+                p->kill();
+                diff->appendPlainText("\n[Large diff truncated]");
+                return;
+            }
+            auto c = diff->textCursor();
+            c.movePosition(QTextCursor::End);
+            c.insertText(QString::fromUtf8(p->readAllStandardOutput()));
+        });
+        connect(p, &QProcess::finished, diff, [p, diff](int code) {
+            if (code)
+                diff->appendPlainText(QString::fromUtf8(p->readAllStandardError()).trimmed());
+            diff->moveCursor(QTextCursor::Start);
+        });
+        view->show();
+        p->start("git", QStringList{"--no-pager", "--literal-pathspecs", "-c", "core.quotePath=false"} + args);
+    }
+    // ---- assistant ----------------------------------------------------------------------------------------------
+    // the open file, or only its selection, as the question's attachment; the model sees it with its path
+    QString aiContext(bool selectionOnly = false) {
+        auto b = current();
+        if (!b || center->currentWidget() == welcome) return {};
+        const auto name = b->path.isEmpty() ? QString("untitled") : QDir(root.isEmpty() ? QDir::homePath() : root).relativeFilePath(b->path);
+        auto sel = b->textCursor().selectedText().replace(QChar::ParagraphSeparator, '\n');
+        if (!sel.isEmpty()) {
+            const int line = b->document()->findBlock(b->textCursor().selectionStart()).blockNumber() + 1;
+            return QString("<file path=\"%1\" lines=\"from %2\">\n%3\n</file>").arg(name).arg(line).arg(sel);
+        }
+        if (selectionOnly) return {};
+        auto all = b->toPlainText();
+        if (all.size() > 400000) all = all.left(400000) + "\n… (the rest of the file is left out)";
+        const int line = b->textCursor().blockNumber() + 1;
+        return QString("<file path=\"%1\" cursor-line=\"%2\">\n%3\n</file>").arg(name).arg(line).arg(all);
+    }
+    void buildAi() {
+        auto &ai = *aiPanel->ai;
+        ai.model = {settings.value("ai/provider", "anthropic").toString(), settings.value("ai/model", "claude-opus-5-5").toString()};
+        ai.ollama = settings.value("ai/ollama", "http://127.0.0.1:11434").toString();
+        ai.effort = settings.value("ai/effort", "medium").toString();
+        aiPanel->setModelLabel();
+        aiPanel->context = [this] { return aiContext(); };
+        aiPanel->pickModel = [this] { pickAiModel(); };
+        aiPanel->status = [this](const QString &s) { message(s); };
+    }
+    void showAi() {
+        projectPages->setCurrentWidget(aiPanel);
+        setSidebar(true);
+        aiPanel->focusInput();
+    }
+    void askAboutSelection() {
+        const auto sel = aiContext(true);
+        if (sel.isEmpty()) return message("Select some code first");
+        showAi();
+        aiPanel->setQuestion("Explain this code.");
+        aiPanel->submit(sel);
+    }
+    void setAiModel(const Ai::Model &m) {
+        if (aiPanel->ai->busy()) return message("Stop the current response first");
+        if (aiPanel->ai->model.provider != m.provider) aiPanel->clear();
+        stopEdit();
+        aiPanel->ai->model = m;
+        settings.setValue("ai/provider", m.provider);
+        settings.setValue("ai/model", m.name);
+        aiPanel->setModelLabel();
+        message("Assistant: " + m.label());
+    }
+    void pickAiModel() {
+        auto &ai = *aiPanel->ai;
+        auto show = [this](QStringList local, QString why) {
+            const auto now = aiPanel->ai->model;
+            QList<Palette::Item> list;
+            list.append({"Codex CLI", "codex login · read-only", [this]{ setAiModel({"codex","default"}); }, {}});
+            for (const QString &profile : {QString("openai"),QString("google-free"),QString("google-paid")}) {
+                const auto fallback = profile=="openai" ? "gpt-5.2-codex" : "gemini-3.6-flash";
+                Ai::Model m{profile,settings.value("ai/model/"+profile,fallback).toString()};
+                const auto detail = profile=="openai" ? "Responses API" : "billing follows project key";
+                list.append({m.label(), (now.provider==profile ? "current · " : QString())+detail,
+                             [this,m]{ setAiModel(m); }, {}});
+            }
+            const QStringList notes{"most capable", "fast, balanced", "fastest, cheapest"};
+            for (int i = 0; i < Ai::claudeModels().size(); ++i) {
+                const auto name = Ai::claudeModels()[i];
+                const bool cur = now.provider == "anthropic" && now.name == name;
+                list.append({"Claude · " + name, (cur ? "current · " : QString()) + notes.value(i) + " · API",
+                             [this, name] { setAiModel({"anthropic", name}); }, {}});
+            }
+            for (const auto &name : local) {
+                const bool cur = now.provider == "ollama" && now.name == name;
+                list.append({"Local · " + name, (cur ? "current · " : QString()) + "Ollama · stays on this computer",
+                             [this, name] { setAiModel({"ollama", name}); }, {}});
+            }
+            if (!why.isEmpty()) list.append({"Local models", why, [] {}, {}});
+            list.append({"Other Ollama model…", "a model name by hand", [this] {
+                QTimer::singleShot(0, this, [this] {
+                    auto name = prompt->text("Ollama model", "The name as `ollama list` shows it.", {}, "qwen2.5-coder:7b", "Use");
+                    if (!name.trimmed().isEmpty()) setAiModel({"ollama", name.trimmed()});
+                });
+            }, {}});
+            palette->open("", list, "Model");
+        };
+        message("Asking Ollama for its models…");
+        ai.localModels([show](QStringList names, QString why) { show(names, why); });
+    }
+    void pickAiEffort() {
+        QList<Palette::Item> list;
+        const QStringList levels{"low", "medium", "high", "xhigh", "max"};
+        const QStringList notes{"quick answers", "the default", "harder problems", "deep work", "no limit on thinking"};
+        for (int i = 0; i < levels.size(); ++i)
+            list.append({levels[i], (levels[i] == aiPanel->ai->effort ? "current · " : QString()) + notes[i] + " · Claude only",
+                         [this, l = levels[i]] {
+                             aiPanel->ai->effort = l;
+                             settings.setValue("ai/effort", l);
+                             message("Reasoning effort: " + l);
+                         }, {}});
+        palette->open("", list, "Reasoning effort");
+    }
+    void askOllamaAddress() {
+        auto url = prompt->text("Ollama address", "Where Ollama listens (or any server with Ollama's API).",
+                                aiPanel->ai->ollama, "http://127.0.0.1:11434", "Save");
+        if (url.isNull()) return;
+        url = url.trimmed();
+        while (url.endsWith('/')) url.chop(1);
+        if (url.isEmpty()) url = "http://127.0.0.1:11434";
+        aiPanel->ai->ollama = url;
+        settings.setValue("ai/ollama", url);
+        message("Ollama: " + url);
+    }
+    void configureProvider(const QString &profile, const QString &label) {
+        const auto fallback = profile=="openai" ? "gpt-5.2-codex" : "gemini-3.6-flash";
+        auto model = prompt->text(label+" model", "Model ID for this profile.",
+                                  settings.value("ai/model/"+profile,fallback).toString(),fallback,"Next");
+        if (model.isNull()) return;
+        model=model.trimmed();
+        if (!QRegularExpression("^[A-Za-z0-9._-]{1,120}$").match(model).hasMatch()) return message("Invalid model ID");
+        auto key = prompt->text(label+" API key",
+            (profile=="openai" ? QString("API usage is billed separately from Codex CLI. ") :
+             QString("Billing depends on the Google project. The profile label cannot limit charges. ")) +
+            "Stored in the system keyring. Leave blank to keep the current key. Environment variables take precedence.",
+            {}, "API key", "Save", true);
+        if (key.isNull()) return;
+        if (!key.trimmed().isEmpty() && !welessecrets::save(profile,key.trimmed().toUtf8()))
+            return message("Cannot save key · check secret-tool and unlock the system keyring");
+        settings.setValue("ai/model/"+profile,model);
+        if (aiPanel->ai->model.provider==profile) { aiPanel->clear(); setAiModel({profile,model}); }
+        message(label + " configured");
+    }
+    void askClaudeKey() {
+        const bool had = Ai::hasSavedKey();
+        auto key = prompt->text("Anthropic API key",
+                                QString("Saved only on this computer (%1, readable by you alone). Leave it empty to %2. "
+                                        "Without a key Weles uses $ANTHROPIC_API_KEY, or the sign-in of `ant auth login`.")
+                                    .arg(QDir::home().relativeFilePath(Ai::keyFile()).prepend("~/"), had ? "remove the saved key" : "keep none"),
+                                {}, had ? "a key is saved · type a new one to replace it" : "sk-ant-…", "Save", true);
+        if (key.isNull()) return;
+        Ai::saveKey(key);
+        message(key.trimmed().isEmpty() ? (had ? "API key removed" : "No key saved") : "API key saved");
+    }
+    // One explicit, stateless editor request. Never share attachments or history with chat.
+    QPointer<Ai> editJob;
+    QPointer<Buffer> editTarget;
+    void stopEdit() {
+        if (editTarget) {
+            editTarget->removeEventFilter(this);
+            editTarget->ghost.clear();
+            editTarget->viewport()->update();
+            editTarget = nullptr;
+        }
+        if (editJob) {
+            auto job = editJob.data();
+            editJob = nullptr;
+            job->stop();
+            job->deleteLater();
+            statusBar()->clearMessage();
+        }
+    }
+    bool reviewEdit(const QString &title, const QString &description, const QString &before,
+                    const QString &after = QString()) {
+        QDialog dialog(this);
+        dialog.setObjectName("miReview");
+        dialog.setWindowTitle(title);
+        dialog.resize(qBound(480, width()*3/4, 1050), qBound(300, height()*2/3, 720));
+        auto layout = new QVBoxLayout(&dialog);
+        auto info = new QLabel(description);
+        info->setTextFormat(Qt::PlainText);
+        info->setWordWrap(true);
+        layout->addWidget(info);
+        auto panes = new QHBoxLayout;
+        layout->addLayout(panes, 1);
+        auto pane = [&](QString label, const QString &code) {
+            auto column = new QVBoxLayout;
+            panes->addLayout(column, 1);
+            column->addWidget(new QLabel(label));
+            auto view = new QPlainTextEdit;
+            view->setReadOnly(true);
+            view->setFont(current()->font());
+            view->setPlainText(code);
+            column->addWidget(view);
+        };
+        bool sending = after.isNull();
+        pane(sending ? "Context" : "Original", before);
+        if (!sending) pane("Proposed", after);
+        auto buttons = new QDialogButtonBox(QDialogButtonBox::Cancel);
+        auto accept = buttons->addButton(sending ? "Send" : "Replace", QDialogButtonBox::AcceptRole);
+        accept->setObjectName("miAccept");
+        buttons->button(QDialogButtonBox::Cancel)->setDefault(true);
+        layout->addWidget(buttons);
+        connect(buttons,&QDialogButtonBox::accepted,&dialog,&QDialog::accept);
+        connect(buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
+        return dialog.exec() == QDialog::Accepted;
+    }
+    void requestEdit(bool suggest) {
+        QPointer<Buffer> b = current();
+        if (!aiEnabled || !b || b->isReadOnly() || center->currentWidget() == welcome) return;
+        stopEdit();
+        const auto cursor = b->textCursor();
+        if (suggest && (cursor.hasSelection() || !cursor.atBlockEnd()))
+            return message("Place the cursor at the end of a line to complete it");
+        if (!suggest && !cursor.hasSelection()) return message("Select the code to change first");
+        const int revision = b->document()->revision(), pos = cursor.position(), anchor = cursor.anchor();
+        auto unchanged = [this,b,revision,pos,anchor] {
+            return aiEnabled && b && current()==b && !b->isReadOnly() && b->document()->revision()==revision &&
+                   b->textCursor().position()==pos && b->textCursor().anchor()==anchor;
+        };
+        auto job = new Ai;
+        job->setParent(this);
+        job->model = aiPanel->ai->model;
+        job->ollama = aiPanel->ai->ollama;
+        job->effort = aiPanel->ai->effort;
+        QString provider = job->model.label();
+        if (job->model.provider == "ollama") provider = job->model.name + " · " + QUrl(job->ollama).toDisplayString(QUrl::RemoveUserInfo);
+        const auto file = b->path.isEmpty() ? QString("Untitled") : QFileInfo(b->path).fileName();
+        const auto lang = weles::languageId(b->path);
+        auto context = cursor;
+        if (suggest) context.setPosition(qMax(0,pos-2048),QTextCursor::KeepAnchor);
+        const auto original = context.selectedText().replace(QChar::ParagraphSeparator,'\n');
+        QString instruction;
+        if (suggest) {
+            if (!reviewEdit("MI · Complete line", provider + " · " + file + "\nSend this prefix and language only?", original)) {
+                job->deleteLater();
+                return;
+            }
+        } else {
+            instruction = prompt->text("MI · Rewrite selection", provider + " · " + file +
+                "\nSend the selection, language and your instructions.", {}, "e.g. add error handling", "Send");
+            if (instruction.trimmed().isEmpty()) { job->deleteLater(); return; }
+        }
+        if (!unchanged()) { job->deleteLater(); return message("Editor changed · nothing sent"); }
+        editJob = job;
+        editTarget = b;
+        b->setFocus();
+        b->autoComplete.stop();
+        b->hidePopup();
+        b->installEventFilter(this);
+        auto cancel = [this,job] { if (editJob == job) stopEdit(); };
+        connect(b,&QPlainTextEdit::cursorPositionChanged,job,cancel);
+        connect(b,&QPlainTextEdit::selectionChanged,job,cancel);
+        connect(b->document(),&QTextDocument::contentsChange,job,[cancel](int,int removed,int added) {
+            if (removed || added) cancel();
+        });
+        statusBar()->showMessage("MI · " + provider + " · Esc to cancel");
+        job->failed = [this,job](const QString &why) {
+            if (job != editJob) return;
+            stopEdit();
+            message("MI · " + why);
+        };
+        job->finished = [this,job,b,unchanged,suggest,original,provider](QString code) {
+            if (job != editJob) return;
+            if (!unchanged()) return stopEdit();
+            static const QRegularExpression fence("```[^\\n]*\\n(.*?)```", QRegularExpression::DotMatchesEverythingOption);
+            auto m = fence.match(code);
+            if (m.hasMatch()) code = m.captured(1);
+            code.replace("\r\n","\n");
+            if (code.endsWith('\n') && !original.endsWith('\n')) code.chop(1);
+            if (suggest) {
+                code = code.section('\n',0,0);
+                if (code.trimmed().isEmpty() || code.size()>512 || code.contains(QRegularExpression("[\\x00-\\x08\\x0a-\\x1f\\x7f\\x{2028}\\x{2029}]"))) {
+                    stopEdit();
+                    return message("MI · No usable single-line suggestion");
+                }
+                b->hidePopup();
+                b->ghost = code;
+                b->viewport()->update();
+                statusBar()->showMessage("MI · Tab to insert · Esc to discard");
+                return;
+            }
+            stopEdit();
+            if (code.trimmed().isEmpty() || code==original) return message("MI · No changes");
+            // The modal event loop can delete the completed job and its callback.
+            // Keep the review independent of the network object's lifetime.
+            QTimer::singleShot(0, this, [this,b,unchanged,provider,original,code] {
+                if (!unchanged()) return;
+                if (!reviewEdit("MI · Review selection",provider,original,code)) return;
+                if (!unchanged()) return message("Editor changed · nothing replaced");
+                auto c = b->textCursor();
+                c.beginEditBlock();
+                c.insertText(code);
+                c.endEditBlock();
+                b->setTextCursor(c);
+                message("Selection rewritten · Ctrl+Z undoes it");
+            });
+        };
+        if (suggest)
+            job->once(original,"Complete the current " + lang + " line. Return only the missing suffix on one line, preserving leading spaces. No prefix, explanation or Markdown.");
+        else
+            job->once("Request: " + instruction + "\n\nSelection:\n" + original,
+                      "Rewrite the supplied " + lang + " selection. Reply with only the new code in one fenced code block.");
+    }
+    void insertAiCode() {
+        auto b = current();
+        const auto blocks = aiPanel->lastCode();
+        if (!b || blocks.isEmpty()) return message("The last answer has no code block");
+        b->textCursor().insertText(blocks.first());
+        b->setFocus();
+    }
+    void showProject(int page) {
+        const bool repeat = projectPages->isVisible() && projectPages->currentIndex() == page + 1;
+        projectPages->setCurrentIndex(page + 1);
+        setSidebar(true);
+        if (page == 0) {
+            taskInput->setFocus();
+        } else if (repeat) refreshHistory();
+    }
+    void buildProjectDock() {
+        projectPages->setObjectName("projectPages");
+        projectPages->setDocumentMode(true);
+        projectPages->tabBar()->setDrawBase(false);
+        // a segmented control across the sidebar: every page visible, never scroll arrows
+        projectPages->tabBar()->setExpanding(true);
+        projectPages->tabBar()->setUsesScrollButtons(false);
+        projectPages->tabBar()->setElideMode(Qt::ElideRight);
+        projectPages->addTab(filesPage,"Files");
+        auto layout = new QVBoxLayout(sidebar);
+        layout->setContentsMargins(0,0,0,0);
+        layout->addWidget(projectPages);
+        auto page = new QWidget;
+        auto list = new QVBoxLayout(page);
+        list->setContentsMargins(10,12,10,10);
+        list->setSpacing(8);
+        auto heading = new QHBoxLayout;
+        heading->addWidget(taskStatus,1);
+        auto remove = new QToolButton;
+        remove->setText("−");
+        remove->setToolTip("Remove selected task (Delete)");
+        heading->addWidget(remove);
+        list->addLayout(heading);
+        taskProgress->setTextVisible(false);
+        taskProgress->setFixedHeight(4);
+        list->addWidget(taskProgress);
+        taskInput->setPlaceholderText("+  Add a task…");
+        taskInput->setObjectName("taskInput");
+        tasks->setObjectName("projectTasks");
+        tasks->setWordWrap(true);
+        tasks->setTextElideMode(Qt::ElideNone);
+        tasks->setToolTip("Double-click to edit · Delete to remove");
+        list->addWidget(taskInput);
+        list->addWidget(tasks,3);
+        list->addWidget(fileTaskStatus);
+        list->addWidget(todos,2);
+        auto search = new QPushButton("Find TODOs in project");
+        list->addWidget(search);
+        connect(taskInput,&QLineEdit::textEdited,this,[this](QString text){ settings.setValue(taskKey()+"/draft",text); });
+        connect(taskInput,&QLineEdit::returnPressed,this,[this]{
+            auto text = taskInput->text().trimmed();
+            if (text.isEmpty()) return;
+            appendTask(text,false);
+            tasks->scrollToBottom();
+            taskInput->clear();
+            settings.remove(taskKey()+"/draft");
+            saveTasks();
+        });
+        connect(tasks,&QListWidget::itemChanged,this,[this]{ saveTasks(); });
+        auto erase = [this]{ delete tasks->takeItem(tasks->currentRow()); saveTasks(); };
+        connect(remove,&QToolButton::clicked,this,erase);
+        new QShortcut(QKeySequence(Qt::Key_Delete),tasks,erase,Qt::WidgetShortcut);
+        loadTasks();
+        todos->setObjectName("fileTodos");
+        commits->setObjectName("commitHistory");
+        projectPages->addTab(page, "TODO");
+        auto gitPage = new QWidget;
+        auto gitLayout = new QVBoxLayout(gitPage);
+        auto gitHeader = new QHBoxLayout;
+        auto reload = new QToolButton;
+        reload->setText("↻");
+        reload->setToolTip("Refresh Git status and history");
+        connect(reload, &QToolButton::clicked, this, [this] { refreshHistory(); });
+        changeSummary->setWordWrap(true);
+        gitHeader->addWidget(changeSummary, 1);
+        gitHeader->addWidget(reload);
+        gitLayout->addLayout(gitHeader);
+        changes->setObjectName("gitChanges");
+        changes->setTextElideMode(Qt::ElideMiddle);
+        gitLayout->addWidget(changes, 1);
+        gitLayout->addWidget(new QLabel("Commits"));
+        gitLayout->addWidget(commits, 1);
+        projectPages->addTab(gitPage, "Git");
+        aiTabIndex = projectPages->addTab(aiPanel, "Assistant");
+        projectPages->setTabToolTip(aiTabIndex, "Assistant: local or remote models (Ctrl+K, Ctrl+A)");
+        projectPages->setTabVisible(aiTabIndex, aiEnabled);
+        buildAi();
+        connect(search, &QPushButton::clicked, this, [this] {
+            searchGlob->clear();
+            searchRegex->setChecked(true);
+            searchBox->setText(R"(\b(TODO|FIXME|HACK)\b)");
+            showPanel(1);
+            runSearch();
+        });
+        todoTimer.setSingleShot(true);
+        todoTimer.setInterval(250);
+        connect(&todoTimer, &QTimer::timeout, this, [this] { refreshTodos(); });
+        connect(tabs, &QTabWidget::currentChanged, this, [this] {
+            stopEdit();
+            refreshTodos();
+#ifdef WELES_ZORIA
+            if (current()) fsLog(current(), "focus");
+#endif
+        });
+        connect(projectPages, &QTabWidget::currentChanged, this, [this](int page) {
+            if (sidebar->isVisible()) {
+                if (page == 1) refreshTodos();
+                if (page == 2) refreshHistory();
+            }
+        });
+        connect(todos, &QListWidget::itemActivated, this, [this](QListWidgetItem *item) {
+            auto b = current();
+            if (!b) return;
+            auto block = b->document()->findBlockByNumber(item->data(Qt::UserRole).toInt());
+            if (!block.isValid()) return;
+            pushSpot();
+            b->setTextCursor(QTextCursor(block));
+            b->centerCursor();
+            b->setFocus();
+        });
+        connect(todos, &QListWidget::itemClicked, todos, &QListWidget::itemActivated);
+        const QStringList opts{"--no-ext-diff", "--no-textconv", "--no-color", "--src-prefix=a/", "--dst-prefix=b/"};
+        connect(changes, &QListWidget::itemActivated, this, [this,opts](QListWidgetItem *item) {
+            const auto path = item->data(Qt::UserRole).toString();
+            const auto kind = item->data(Qt::UserRole+1).toString();
+            const auto repo = item->data(Qt::UserRole+2).toString();
+            if (kind == "open") { openGitLocation(repo, path, 1); return; }
+            auto args = QStringList{"diff"} + opts;
+            if (kind == "staged") args << "--cached";
+            showDiff(repo, item->text(), args << "--" << path);
+        });
+        connect(commits, &QListWidget::itemActivated, this, [this,opts](QListWidgetItem *item) {
+            const auto hash = item->data(Qt::UserRole).toString();
+            showDiff(gitRoot(QDir(root).filePath(".git")), "Commit " + hash.left(12),
+                     QStringList{"show", "--no-show-signature", "--format=medium"} + opts + QStringList{hash, "--"});
+        });
+    }
+    void refreshGit(Buffer *b) {
+        if (b->path.isEmpty() || b->newPath)
+            return;
+        auto process = new QProcess(this);
+        QPointer<Buffer> guard(b);
+        process->setWorkingDirectory(QFileInfo(b->path).absolutePath());
+        connect(process, &QProcess::finished, this, [process, guard] {
+            process->deleteLater();
+            if (!guard)
+                return;
+            static const QRegularExpression hunk("^@@ -\\d+(?:,(\\d+))? \\+(\\d+)(?:,(\\d+))? @@");
+            QHash<int, QChar> marks;
+            for (const auto &line : QString::fromUtf8(process->readAllStandardOutput()).split('\n')) {
+                auto m = hunk.match(line);
+                if (!m.hasMatch())
+                    continue;
+                const int removed = m.captured(1).isEmpty() ? 1 : m.captured(1).toInt();
+                const int start = m.captured(2).toInt();
+                const int added = m.captured(3).isEmpty() ? 1 : m.captured(3).toInt();
+                if (added == 0)
+                    marks[start] = 'D';
+                else
+                    for (int i = 0; i < added; ++i)
+                        marks[start - 1 + i] = removed == 0 ? 'A' : 'M';
+            }
+            guard->setGit(marks);
+        });
+        connect(process, &QProcess::errorOccurred, process, &QObject::deleteLater);
+        process->start("git", {"-c", "core.fsmonitor=false", "diff", "--no-color", "--no-ext-diff", "--no-textconv",
+                               "-U0", "--", QFileInfo(b->path).fileName()});
+    }
+    void refreshBranch() {
+        branchButton->hide();
+        if (root.isEmpty())
+            return;
+        auto process = new QProcess(this);
+        process->setWorkingDirectory(root);
+        connect(process, &QProcess::finished, this, [this, process](int code) {
+            process->deleteLater();
+            auto branch = QString::fromUtf8(process->readAllStandardOutput()).trimmed();
+            if (code == 0 && !branch.isEmpty()) {
+                branchButton->setText("⎇ " + branch);
+                branchButton->show();
+            }
+        });
+        connect(process, &QProcess::errorOccurred, process, &QObject::deleteLater);
+        process->start("git", {"-c", "core.fsmonitor=false", "rev-parse", "--abbrev-ref", "HEAD"});
+    }
+
+    // ---- STYX, formerly ACME (unchanged routing) ------------------------------------------------------------------------------
+    // Resolve local paths against the document, not the shell process working directory.
+    static QString selectionTarget(QString text, const QString &path) {
+        auto s = text.trimmed();
+        if (s.contains('\n') || s.contains('\r'))
+            return text;
+        if (s.size() > 2 && s.front() == s.back() && QString("\"'`").contains(s.front()))
+            s = s.mid(1, s.size() - 2);
+        if (s.startsWith("www.", Qt::CaseInsensitive))
+            s.prepend("https://");
+        if (s.startsWith("https://", Qt::CaseInsensitive) || s.startsWith("http://", Qt::CaseInsensitive))
+            return s.left(s.indexOf(':')).toLower() + s.mid(s.indexOf(':'));
+        if (s.startsWith("file://")) {
+            QUrl url(s);
+            if (url.isLocalFile() && url.host().isEmpty())
+                return url.toLocalFile();
+        }
+        if (s.startsWith('/') || s.startsWith("~/"))
+            return s;
+        const QDir base = path.isEmpty() ? QDir::current() : QFileInfo(path).absoluteDir();
+        const auto candidate = base.absoluteFilePath(s);
+        if (!s.isEmpty() && (QFileInfo::exists(candidate) || s.startsWith("./") || s.startsWith("../")))
+            return candidate;
+        return text;
+    }
+    static QString styxTag() { return welesZoria ? "STYX · " : ""; }
+    void previewFile(const QString &path, int line = 0) {
+        const QFileInfo file(path);
+        if (!file.exists() || !file.isReadable()) {
+            message(styxTag() + "Cannot read " + path);
+            return;
+        }
+        if (file.isDir()) {
+            message(QDesktopServices::openUrl(QUrl::fromLocalFile(path)) ? styxTag() + "Sent to file manager"
+                                                                         : styxTag() + "Cannot open folder");
+            return;
+        }
+        if (!file.isFile()) {
+            message(styxTag() + "Not a regular file");
+            return;
+        }
+        QImageReader reader(path);
+        if (reader.canRead()) {
+            reader.setAutoTransform(true);
+            const auto pixels = reader.size();
+            if (pixels.width() > 1600 || pixels.height() > 1200)
+                reader.setScaledSize(pixels.scaled(1600, 1200, Qt::KeepAspectRatio));
+            const auto image = reader.read();
+            if (image.isNull()) {
+                message(styxTag() + "" + reader.errorString());
+                return;
+            }
+            auto dialog = new QDialog(this);
+            dialog->setAttribute(Qt::WA_DeleteOnClose);
+            dialog->setWindowTitle(file.fileName() + " — Weles");
+            auto layout = new QVBoxLayout(dialog);
+            auto view = new QLabel;
+            view->setPixmap(QPixmap::fromImage(image).scaled(image.size().boundedTo(size() * 0.8),
+                                                             Qt::KeepAspectRatio, Qt::SmoothTransformation));
+            layout->addWidget(view);
+            new QShortcut(QKeySequence(Qt::Key_Space), dialog, [dialog] { dialog->close(); });
+            dialog->show();
+            message(styxTag() + "Image preview");
+            return;
+        }
+        auto mime = QMimeDatabase().mimeTypeForFile(file);
+        if (mime.inherits("text/plain") || mime.name() == "application/x-empty") {
+            if (auto opened = openFile(path)) {
+                if (line > 0) opened->goToLine(line - 1);
+                message(styxTag() + "Opened " + file.fileName());
+            }
+            return;
+        }
+        // Never run an arbitrary binary just because it was highlighted.
+        if (mime.name() == "application/pdf" || mime.name().startsWith("video/") ||
+            mime.name().startsWith("audio/")) {
+            message(QDesktopServices::openUrl(QUrl::fromLocalFile(path)) ? styxTag() + "Sent to default viewer"
+                                                                         : styxTag() + "No viewer available");
+            return;
+        }
+        message(styxTag() + "No preview for " + mime.name());
+    }
+    void route(Buffer *b, bool intercept = true) {
+        auto c = b->textCursor();
+        if (!c.hasSelection() || c.selectionEnd() - c.selectionStart() > 4096) {
+            message("Select 1–4096 characters first");
+            return;
+        }
+        auto selected = c.selectedText().replace(QChar::ParagraphSeparator, '\n');
+        if (selected.trimmed().isEmpty()) {
+            message(styxTag() + "Empty selection");
+            return;
+        }
+#ifdef WELES_ZORIA
+        if (intercept && fileServer && fileServer->reading(winId(b))) {   // a program holds the window's events
+            fsEvent(b, 'M', 'X', c.selectionStart(), c.selectionEnd(), 0, selected);
+            message("STYX · Sent to the program reading window " + QString::number(winId(b)));
+            return;
+        }
+#else
+        (void)intercept;
+#endif
+        auto resolved = selectionTarget(selected, b->path);
+        int line = 0;
+        // A literal filename ending in :digits takes precedence over a source reference.
+        static const QRegularExpression sourceRef(R"(^(/.+):([1-9][0-9]{0,8})$)");
+        const auto ref = sourceRef.match(resolved);
+        if (ref.hasMatch() && !QFileInfo::exists(resolved) && QFileInfo(ref.captured(1)).isFile()) {
+            resolved = ref.captured(1);
+            line = ref.captured(2).toInt();
+        }
+#ifndef WELES_ZORIA
+        // the editor alone: a link goes to the browser, a file is opened or shown, nothing else is sent anywhere
+        if (QFileInfo::exists(resolved)) {
+            previewFile(resolved, line);
+            return;
+        }
+        const QUrl url(resolved.trimmed());
+        if ((url.scheme() == "https" || url.scheme() == "http") && !url.host().isEmpty()) {
+            message(QDesktopServices::openUrl(url) ? "Opened " + url.host() : "Browser launch failed");
+            return;
+        }
+        message("Nothing to open: select a file name or a link");
+    }
+#else
+        auto text = resolved.toUtf8();
+        const auto fsRoot = desktopRoot();
+        // Respect live user rules. Common actions have an observable result in Weles
+        // even when the shell is disconnected or the desktop mount is read-only.
+        QFile rules(fsRoot + "/plumb.rules");
+        auto bytes =
+            rules.open(QIODevice::ReadOnly) ? rules.readAll().toStdString() : zoria::defaultPlumbRulesText();
+        const auto req = zoria::literalSelection(text.toStdString());
+        if (req.target.empty()) {
+            message("STYX · Invalid selection");
+            return;
+        }
+        const auto match = zoria::matchPlumb(zoria::parsePlumbRules(bytes), req);
+        if (!match.matched) {
+            message("STYX · No matching rule");
+            return;
+        }
+        const auto target = QString::fromStdString(match.target);
+        if (match.action == "open:url" && match.kind == "url") {
+            QUrl url(target);
+            if (!url.isValid() || url.host().isEmpty() || target.contains(QRegularExpression("\\s"))) {
+                message("STYX · Invalid URL");
+                return;
+            }
+            message(QDesktopServices::openUrl(url) ? "STYX · Sent to browser: " + url.host()
+                                                   : "STYX · Browser launch failed");
+            return;
+        }
+        if (match.action == "quicklook:open" && match.kind == "file") {
+            previewFile(target, line);
+            return;
+        }
+        if (match.action == "clip:set") {
+            QApplication::clipboard()->setText(target);
+            message("STYX · Copied text to clipboard");
+            return;
+        }
+        const int fd = ::open(QFile::encodeName(fsRoot + "/selection").constData(),
+                              O_WRONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
+        if (fd < 0) {
+            message("STYX unavailable · check the ZORIAFS mount");
+            return;
+        }
+        struct stat st{};
+        const bool sent = !fstat(fd, &st) && S_ISREG(st.st_mode) && st.st_uid == geteuid() &&
+                          st.st_nlink == 1 && ::write(fd, text.constData(), text.size()) == text.size();
+        message(::close(fd) == 0 && sent ? "STYX · Sent to shell: " + QString::fromStdString(match.action)
+                                         : "STYX · Shell dispatch failed");
+    }
+#endif
+#ifdef WELES_ZORIA
+    // ---- windows as files (weles_fs.hpp, ROADMAP 174) -----------------------------------------------------------
+    std::unique_ptr<welesfs::Server> fileServer;
+    bool fsEditing = false;                   // the change came through the file server: its events say E
+    QHash<Buffer *, QPair<int, int>> fsAddr;  // each window's addr, q0 q1
+    QString fsBase;
+    int nextWinId = 0;
+    int winId(Buffer *b) const { return b ? b->property("welesId").toInt() : 0; }
+    Buffer *byId(int id) const {
+        for (auto b : buffers())
+            if (winId(b) == id) return b;
+        return nullptr;
+    }
+    QString winName(Buffer *b) const { return b->path.isEmpty() ? "Untitled-" + QString::number(winId(b)) : b->path; }
+    QString winTag(Buffer *b) const {
+        return winName(b) + " Del Snarf Undo Redo " + (b->document()->isModified() ? "Put " : "") + "| Look ";
+    }
+    QPair<int, int> fsAddrOf(Buffer *b) {
+        const int len = b->document()->characterCount() - 1;
+        auto a = fsAddr.value(b, {0, 0});
+        a.first = qBound(0, a.first, len);
+        a.second = qBound(a.first, a.second, len);
+        return a;
+    }
+    QString docText(Buffer *b, int q0, int q1) const {
+        QTextCursor c(b->document());
+        c.setPosition(q0);
+        c.setPosition(q1, QTextCursor::KeepAnchor);
+        return c.selectedText().replace(QChar::ParagraphSeparator, '\n');
+    }
+    void showBuffer(Buffer *b) {
+        if (center->currentWidget() == welcome) leaveWelcome();
+        tabs->setCurrentWidget(b);
+        b->setFocus();
+    }
+    void fsLog(Buffer *b, const char *op) {
+        if (op == QByteArrayView("focus") && b) qputenv("winid", QByteArray::number(winId(b)));   // as acme's $winid
+        if (fileServer && b)
+            fileServer->log(QString("%1 %2 %3\n").arg(winId(b)).arg(op).arg(winName(b)).toStdString());
+    }
+    void fsEvent(Buffer *b, char c1, char c2, int q0, int q1, int flag, QString text) {
+        if (!fileServer) return;
+        if (text.size() >= 256) text.clear();   // as acme: long text is left for the reader to fetch through addr/data
+        fileServer->event(winId(b), QString("%1%2%3 %4 %5 %6 %7\n").arg(QChar(c1)).arg(QChar(c2)).arg(q0).arg(q1)
+                                        .arg(flag).arg(text.size()).arg(text).toStdString());
+    }
+    void fsChanged(Buffer *b, int pos, int removed, int added) {
+        const int len = b->document()->characterCount() - 1, rev = b->document()->revision();
+        const auto lastLen = b->property("fsLen"), lastRev = b->property("fsRev");
+        b->setProperty("fsLen", len);
+        b->setProperty("fsRev", rev);
+        if (!fileServer || !(removed || added)) return;
+        if (removed == added && lastRev.isValid() && lastRev.toInt() == rev) return;   // a highlighter, not an edit
+        if (!fileServer->reading(winId(b))) return;
+        const int oldLen = lastLen.isValid() ? lastLen.toInt() : len - added + removed;
+        removed = qBound(0, removed, oldLen - pos);   // Qt counts the document's last paragraph mark too
+        added = qBound(0, added, len - pos);
+        const char c1 = fsEditing ? 'E' : 'K';
+        if (removed) fsEvent(b, c1, 'D', pos, pos + removed, 0, {});
+        if (added) fsEvent(b, c1, 'I', pos, pos + added, 0, docText(b, pos, pos + added));
+    }
+    // acme's addresses, the part scripts use: #n  n  0  $  .  /re/  ?re?  and a1,a2 (either side may be left out)
+    bool fsAddress(Buffer *b, QString s, QPair<int, int> &range, QString &why) {
+        const auto text = b->toPlainText();
+        const int len = text.size();
+        int i = 0;
+        s = s.trimmed();
+        auto simple = [&](QPair<int, int> from, QPair<int, int> &out) -> bool {
+            const QChar c = s[i];
+            if (c == '#' || c.isDigit()) {
+                const bool chars = c == '#';
+                if (chars) ++i;
+                const int st = i;
+                while (i < s.size() && s[i].isDigit()) ++i;
+                if (st == i || i - st > 9) { why = "expected a number"; return false; }
+                const int n = s.mid(st, i - st).toInt();
+                if (chars) {
+                    if (n > len) { why = QString("#%1 is past the end (%2)").arg(n).arg(len); return false; }
+                    out = {n, n};
+                } else if (n == 0) {
+                    out = {0, 0};
+                } else {
+                    const auto block = b->document()->findBlockByNumber(n - 1);
+                    if (!block.isValid()) { why = QString("no line %1").arg(n); return false; }
+                    out = {block.position(), block.next().isValid() ? block.next().position() : len};
+                }
+                return true;
+            }
+            if (c == '$') { ++i; out = {len, len}; return true; }
+            if (c == '.') {
+                ++i;
+                const auto tc = b->textCursor();
+                out = {tc.selectionStart(), tc.selectionEnd()};
+                return true;
+            }
+            if (c == '/' || c == '?') {
+                const QChar d = c;
+                QString pattern;
+                for (++i; i < s.size() && s[i] != d; ++i) {
+                    if (s[i] == '\\' && i + 1 < s.size() && s[i + 1] == d) { pattern += d; ++i; continue; }
+                    pattern += s[i];
+                }
+                if (i < s.size()) ++i;
+                const QRegularExpression rx(pattern, QRegularExpression::MultilineOption);
+                if (pattern.isEmpty() || !rx.isValid()) { why = "bad regular expression: " + pattern; return false; }
+                int q0 = -1, q1 = -1;
+                if (d == '/') {   // forward from the end of the last address, wrapping
+                    auto m = rx.match(text, from.second);
+                    if (!m.hasMatch()) m = rx.match(text);
+                    if (m.hasMatch()) { q0 = m.capturedStart(); q1 = m.capturedEnd(); }
+                } else {          // backward from its start, wrapping
+                    int lastStart = -1, lastEnd = -1;
+                    for (auto it = rx.globalMatch(text); it.hasNext();) {
+                        const auto m = it.next();
+                        if (m.capturedStart() < from.first) { q0 = m.capturedStart(); q1 = m.capturedEnd(); }
+                        lastStart = m.capturedStart();
+                        lastEnd = m.capturedEnd();
+                    }
+                    if (q0 < 0) { q0 = lastStart; q1 = lastEnd; }
+                }
+                if (q0 < 0) { why = "no match for " + pattern; return false; }
+                out = {q0, q1};
+                return true;
+            }
+            why = QString("cannot read an address at \"%1\"").arg(s.mid(i));
+            return false;
+        };
+        if (s.isEmpty()) { why = "empty address"; return false; }
+        QPair<int, int> a = fsAddrOf(b), z;
+        if (s[0] == ',') a = {0, 0};
+        else if (!simple(a, a)) return false;
+        if (i < s.size() && s[i] == ',') {
+            ++i;
+            if (i >= s.size()) z = {len, len};
+            else if (!simple(a, z)) return false;
+            if (z.second < a.first) { why = "addresses out of order"; return false; }
+            a = {a.first, z.second};
+        }
+        if (i != s.size()) { why = QString("unexpected \"%1\"").arg(s.mid(i)); return false; }
+        range = a;
+        return true;
+    }
+    QByteArray fsIndexLine(Buffer *b) {
+        const auto tag = winTag(b);
+        return QString::asprintf("%11d %11d %11d %11d %11d ", winId(b), int(tag.size()), b->document()->characterCount() - 1,
+                                 0, int(b->document()->isModified())).toUtf8() + tag.toUtf8() + "\n";
+    }
+    bool fsRead(int id, const std::string &file, QByteArray &out, int &err) {
+        if (id == 0) {
+            if (file == "index") { for (auto b : buffers()) out += fsIndexLine(b); return true; }
+            if (file == "focus") { out = QByteArray::number(winId(current())) + "\n"; return true; }
+            err = -EACCES;
+            return false;
+        }
+        auto b = byId(id);
+        if (!b) { err = -ENOENT; return false; }
+        const auto a = fsAddrOf(b);
+        if (file == "body") out = b->toPlainText().toUtf8();
+        else if (file == "tag") out = winTag(b).toUtf8();
+        else if (file == "addr") out = QString::asprintf("%11d %11d ", a.first, a.second).toUtf8();
+        else if (file == "data") out = docText(b, a.first, b->document()->characterCount() - 1).toUtf8();
+        else if (file == "xdata") out = docText(b, a.first, a.second).toUtf8();
+        else if (file == "ctl")
+            out = fsIndexLine(b).left(60) + QString::asprintf("%11d %s %11d \n", b->viewport()->width(),
+                      qPrintable(b->font().family().replace(' ', '_')), b->indentWidth).toUtf8();
+        else { err = -EINVAL; return false; }
+        return true;
+    }
+    int fsFail(int code, const QString &why) {
+        fprintf(stderr, "weles fs: %s\n", qPrintable(why));
+        message("Windows as files · " + why);
+        return code;
+    }
+    int fsWrite(int id, const std::string &file, const QByteArray &data, bool replace) {
+        if (!data.isValidUtf8()) return fsFail(-EILSEQ, "not UTF-8");
+        const QString text = QString::fromUtf8(data), line = text.trimmed();
+        if (id == 0) {
+            if (file == "focus") {
+                auto b = byId(line.toInt());
+                if (!b) return fsFail(-ENOENT, "no window " + line);
+                showBuffer(b);
+                return 0;
+            }
+            if (line.isEmpty()) return 0;
+            if (line == "new") { openFile(); return 0; }
+            if (line.startsWith("open ")) {
+                auto path = line.mid(5).trimmed();
+                int lineNo = 0;
+                static const QRegularExpression at(R"(^(.+):([1-9][0-9]{0,8})$)");
+                if (const auto m = at.match(path); m.hasMatch() && !QFileInfo::exists(path)) {
+                    path = m.captured(1);
+                    lineNo = m.captured(2).toInt();
+                }
+                if (QFileInfo(path).isRelative()) return fsFail(-EINVAL, "open needs an absolute path: " + path);
+                auto b = openFile(path, true);
+                if (!b) return fsFail(-EINVAL, "cannot open " + path);
+                if (lineNo) {
+                    const auto block = b->document()->findBlockByNumber(lineNo - 1);
+                    if (block.isValid()) {
+                        QTextCursor c(block);
+                        b->setTextCursor(c);
+                        b->centerCursor();
+                    }
+                }
+                return 0;
+            }
+            return fsFail(-EINVAL, "unknown command: " + line + " (open PATH[:LINE], new)");
+        }
+        auto b = byId(id);
+        if (!b) return -ENOENT;
+        if (file == "body" || file == "data" || file == "xdata") {
+            QTextCursor c(b->document());
+            int q0;
+            if (file == "body") {
+                if (replace) c.select(QTextCursor::Document);
+                else c.movePosition(QTextCursor::End);
+                q0 = c.selectionStart();
+            } else {
+                const auto a = fsAddrOf(b);
+                c.setPosition(a.first);
+                c.setPosition(a.second, QTextCursor::KeepAnchor);
+                q0 = a.first;
+            }
+            fsEditing = true;
+            c.beginEditBlock();
+            c.insertText(text);
+            c.endEditBlock();
+            fsEditing = false;
+            if (file != "body") fsAddr[b] = {q0 + int(text.size()), q0 + int(text.size())};
+            return 0;
+        }
+        if (file == "addr") {
+            QPair<int, int> r;
+            QString why;
+            if (!fsAddress(b, text, r, why)) return fsFail(-EINVAL, why);
+            fsAddr[b] = r;
+            return 0;
+        }
+        if (file == "event") {   // an X or L line written back: do what Weles would have done
+            static const QRegularExpression back(R"(^([EFKM])([XxLl])(\d{1,9}) (\d{1,9}))");
+            const auto m = back.match(line);
+            if (!m.hasMatch()) return fsFail(-EINVAL, "event: expected the line read, e.g. MX12 20");
+            const int len = b->document()->characterCount() - 1;
+            const int q0 = qMin(m.captured(3).toInt(), len), q1 = qBound(q0, m.captured(4).toInt(), len);
+            QTextCursor c(b->document());
+            c.setPosition(q0);
+            c.setPosition(q1, QTextCursor::KeepAnchor);
+            b->setTextCursor(c);
+            route(b, false);
+            return 0;
+        }
+        if (file != "ctl") return -EACCES;
+        if (line.isEmpty() || line == "mark" || line == "nomark" || line == "cleartag" || line == "menu" || line == "nomenu")
+            return 0;
+        if (line == "put") {
+            if (b->path.isEmpty()) return fsFail(-EINVAL, "put: the window has no name (write name PATH first)");
+            return save(b) ? 0 : fsFail(-EIO, "put: could not save " + b->path);
+        }
+        if (line == "get") {
+            if (b->path.isEmpty()) return fsFail(-EINVAL, "get: the window has no name");
+            QFile f(b->path);
+            if (!f.open(QIODevice::ReadOnly)) return fsFail(-EIO, "get: " + f.errorString());
+            const auto bytes = f.readAll();
+            if (bytes.contains('\0') || !bytes.isValidUtf8()) return fsFail(-EILSEQ, "get: not UTF-8 text");
+            fsEditing = true;
+            reload(b, bytes);
+            fsEditing = false;
+            fsLog(b, "get");
+            return 0;
+        }
+        if (line == "clean") { b->document()->setModified(false); return 0; }
+        if (line == "dirty") { b->document()->setModified(true); return 0; }
+        if (line == "show") { showBuffer(b); b->ensureCursorVisible(); return 0; }
+        if (line == "undo") { b->undo(); return 0; }
+        if (line == "redo") { b->redo(); return 0; }
+        if (line == "del" || line == "delete") {
+            if (line == "del" && b->document()->isModified())
+                return fsFail(-EBUSY, "del: unsaved changes in " + winName(b) + " (put, or delete to drop them)");
+            b->document()->setModified(false);
+            closeTab(tabs->indexOf(b));
+            return 0;
+        }
+        if (line == "dot=addr") {
+            const auto a = fsAddrOf(b);
+            QTextCursor c(b->document());
+            c.setPosition(a.first);
+            c.setPosition(a.second, QTextCursor::KeepAnchor);
+            b->setTextCursor(c);
+            return 0;
+        }
+        if (line == "addr=dot") {
+            const auto c = b->textCursor();
+            fsAddr[b] = {c.selectionStart(), c.selectionEnd()};
+            return 0;
+        }
+        if (line.startsWith("name ")) {
+            const auto path = QDir::cleanPath(line.mid(5).trimmed());
+            if (QFileInfo(path).isRelative()) return fsFail(-EINVAL, "name needs an absolute path");
+            for (auto other : buffers())
+                if (other != b && other->path == path) return fsFail(-EEXIST, "already open in window " + QString::number(winId(other)));
+            if (!b->path.isEmpty()) watcher.removePath(b->path);
+            b->path = path;
+            b->newPath = !QFileInfo::exists(path);
+            b->detectLanguage();
+            b->applyTheme(theme, fontSize(), syntaxTheme, editorFontFamily);
+            b->document()->setModified(true);
+            title(b);
+            refresh();
+            return 0;
+        }
+        return fsFail(-EINVAL, "unknown ctl command: " + line);
+    }
+    void fsMakeCurrent() {
+        if (!fileServer) return;
+        const auto link = QFile::encodeName(fsBase + "/current"), tmp = link + ".new";
+        ::unlink(tmp.constData());
+        if (::symlink(QByteArray::number(getpid()).constData(), tmp.constData()) == 0) ::rename(tmp.constData(), link.constData());
+    }
+    void startFileServer() {
+        if (fileServer || !settings.value("zoria/fileServer", settings.value("zaiac/fileServer", true)).toBool() || qEnvironmentVariableIsSet("WELES_NO_FS")) return;
+        const auto runtime = qEnvironmentVariable("XDG_RUNTIME_DIR");
+        if (runtime.isEmpty()) return;
+        fsBase = runtime + "/weles";
+        QDir().mkpath(fsBase);
+        ::chmod(QFile::encodeName(fsBase).constData(), 0700);
+        for (const auto &name : QDir(fsBase).entryList(QDir::Dirs | QDir::NoDotAndDotDot)) {   // instances that died
+            bool number = false;
+            const int pid = name.toInt(&number);
+            if (number && pid != getpid() && ::kill(pid, 0) != 0 && errno == ESRCH) {
+                const auto dir = fsBase + "/" + name;
+                if (::rmdir(QFile::encodeName(dir).constData()) != 0)
+                    QProcess::execute("fusermount3", {"-uz", dir}), ::rmdir(QFile::encodeName(dir).constData());
+            }
+        }
+        welesfs::Host host;
+        host.ids = [this] {
+            std::vector<int> ids;
+            for (auto b : buffers()) ids.push_back(winId(b));
+            return ids;
+        };
+        host.read = [this](int id, const std::string &file, QByteArray &out, int &err) { return fsRead(id, file, out, err); };
+        host.write = [this](int id, const std::string &file, const QByteArray &data, bool replace) {
+            return fsWrite(id, file, data, replace);
+        };
+        host.newWindow = [this] {
+            auto b = openFile();
+            return b ? winId(b) : -EIO;
+        };
+        fileServer = std::make_unique<welesfs::Server>(this, host);
+        const auto dir = fsBase + "/" + QString::number(getpid());
+        if (const auto why = fileServer->start(QFile::encodeName(dir).toStdString()); !why.empty()) {
+            fileServer.reset();
+            fprintf(stderr, "weles: windows as files unavailable: %s\n", why.c_str());
+            return;
+        }
+        qputenv("WELES_FS", QFile::encodeName(dir));   // programs started from here find this instance
+        if (current()) qputenv("winid", QByteArray::number(winId(current())));
+        fsMakeCurrent();
+    }
+    void stopFileServer() {
+        if (!fileServer) return;
+        fileServer.reset();
+        const auto link = QFile::encodeName(fsBase + "/current");
+        char target[32] = {};
+        if (::readlink(link.constData(), target, sizeof target - 1) > 0 && QByteArray(target) == QByteArray::number(getpid()))
+            ::unlink(link.constData());
+        qunsetenv("WELES_FS");
+    }
+    void setFileServer(bool on) {
+        settings.setValue("zoria/fileServer", on);
+        if (on) startFileServer();
+        else stopFileServer();
+        message(on ? (fileServer ? "Windows as files at " + qEnvironmentVariable("WELES_FS") : QString("Windows as files unavailable"))
+                   : QString("Windows as files off"));
+    }
+#endif
+
+    // ---- files --------------------------------------------------------------------------------------------------
+    void watch(const QString &path) {
+        if (!path.isEmpty() && QFileInfo::exists(path) && !watcher.files().contains(path))
+            watcher.addPath(path);
+    }
+    void changedOnDisk(const QString &path) {
+        for (auto b : buffers()) {
+            if (b->path != path)
+                continue;
+            QFile f(path);
+            if (!f.open(QIODevice::ReadOnly))
+                continue;   // deleted or moved: the buffer keeps its text, saving recreates the file
+            const auto bytes = f.readAll();
+            watch(path);
+            if (bytes == b->original)
+                continue;
+            if (b->document()->isModified()) {
+                message(QFileInfo(path).fileName() + " changed on disk — saving will ask before overwriting");
+                continue;
+            }
+            reload(b, bytes);
+            message("Reloaded " + QFileInfo(path).fileName() + " (changed on disk)");
+        }
+    }
+    static QString decode(const QByteArray &bytes) {
+        auto body = bytes.startsWith(QByteArray::fromHex("efbbbf")) ? bytes.mid(3) : bytes;
+        auto text = QString::fromUtf8(body);
+        text.replace("\r\n", "\n");
+        return text;
+    }
+    void reload(Buffer *b, const QByteArray &bytes) {
+        if (bytes.contains('\0') || !bytes.isValidUtf8())
+            return;
+        const int pos = b->textCursor().position(), scroll = b->verticalScrollBar()->value();
+        QTextCursor c(b->document());
+        c.beginEditBlock();
+        c.select(QTextCursor::Document);
+        c.insertText(decode(bytes));
+        c.endEditBlock();
+        b->original = bytes;
+        b->crlf = bytes.contains("\r\n");
+        b->document()->setModified(false);
+        c.setPosition(qMin(pos, b->document()->characterCount() - 1));
+        b->setTextCursor(c);
+        b->verticalScrollBar()->setValue(scroll);
+        refreshGit(b);
+        sync(b);
+    }
+    bool save(Buffer *b, bool as = false) {
+        auto path = b->path;
+        if (path.isEmpty() || as) {
+            path = QFileDialog::getSaveFileName(this, "Save as", path.isEmpty() ? root : path);
+            if (path.isEmpty())
+                return false;
+            if (QFileInfo::exists(path))
+                path = QFileInfo(path).canonicalFilePath();
+            for (auto other : buffers())
+                if (other != b && other->path == path) {
+                    message("Already open in another tab");
+                    return false;
+                }
+        }
+        if (path == b->path && (!b->newPath || QFileInfo::exists(path))) {
+            QFile old(path);
+            if (b->newPath || !old.open(QIODevice::ReadOnly) || old.size() != b->original.size() ||
+                old.readAll() != b->original) {
+                if (prompt->choose("Overwrite " + QFileInfo(path).fileName() + "?",
+                                   "The file changed or disappeared on disk since it was opened.",
+                                   {"Overwrite", "Cancel"}, true) != 0)
+                    return false;
+            }
+        }
+        if (trimOnSave)
+            b->trimTrailingWhitespace();
+        if (formatOnSave)
+            if (auto lsp = lspOf(b); lsp && lsp->running() && lsp->can("documentFormattingProvider")) {
+                sync(b);
+                lsp->format(b->uri(), b->indentWidth, !b->useTabs);
+            }
+        auto bytes = b->bytes();
+        QSaveFile out(path);
+        if (!out.open(QIODevice::WriteOnly) || out.write(bytes) != bytes.size() || !out.commit()) {
+            prompt->choose("Could not save " + QFileInfo(path).fileName(), out.errorString(), {"OK"});
+            return false;
+        }
+        if (path != b->path) {
+            if (auto lsp = lspOf(b))
+                lsp->closeFile(b->uri());
+            watcher.removePath(b->path);
+            b->path = path;
+            b->setErrors({});
+            b->detectLanguage();
+            b->applyTheme(theme, fontSize(), syntaxTheme, editorFontFamily);
+            updateProblems();
+            remember(path);
+        }
+        b->newPath = false;
+        b->original = bytes;
+        b->document()->setModified(false);
+        watch(path);
+        refresh();
+        sync(b);
+        refreshGit(b);
+        if (commits->isVisible()) refreshChanges();
+#ifdef WELES_ZORIA
+        fsLog(b, "put");
+#endif
+        message("Saved " + path);
+        return true;
+    }
+    void saveAll() {
+        int n = 0;
+        for (auto b : buffers())
+            if (b->document()->isModified() && !b->path.isEmpty())
+                n += save(b);
+        message(QString("Saved %1 file%2").arg(n).arg(n == 1 ? "" : "s"));
+    }
+    bool confirm(Buffer *b) {
+        if (!b->document()->isModified())
+            return true;
+        tabs->setCurrentWidget(b);
+        const int answer = prompt->choose(
+            "Save changes to " + QFileInfo(b->path.isEmpty() ? "Untitled" : b->path).fileName() + "?",
+            "Your changes are lost if you don't save them.", {"Save", "Don't Save", "Cancel"});
+        return answer == 1 || (answer == 0 && save(b));
+    }
+    void closeEvent(QCloseEvent *e) override {
+        for (auto b : buffers())
+            if (!confirm(b)) {
+                e->ignore();
+                return;
+            }
+        saveSession();
+        e->accept();
+    }
+    void closeTab(int i) {
+        auto b = at(i);
+        if (!b || !confirm(b))
+            return;
+        b->debounce.stop();
+        if (auto lsp = lspOf(b))
+            lsp->closeFile(b->uri());
+        if (!b->path.isEmpty()) {
+            watcher.removePath(b->path);
+            settings.setValue("cursor/" + b->path, b->textCursor().position());
+        }
+        if (themeDocument(b)) previewLookTimer.start();
+#ifdef WELES_ZORIA
+        fsLog(b, "del");
+        if (fileServer) fileServer->closed(winId(b));
+        fsAddr.remove(b);
+#endif
+        tabs->removeTab(i);
+        b->deleteLater();
+        updateProblems();
+        if (!tabs->count()) {
+            welcomeDismissed = false;
+            openFile();
+        }
+        updateWelcome();
+    }
+    void closeOthers(int keep, bool rightOnly = false) {
+        auto keepBuffer = at(keep);
+        for (int i = tabs->count() - 1; i >= 0; --i)
+            if (at(i) != keepBuffer && (!rightOnly || i > tabs->indexOf(keepBuffer)))
+                closeTab(i);
+    }
+    void remember(const QString &path) {
+        auto recent = settings.value("recentFiles").toStringList();
+        recent.removeAll(path);
+        recent.prepend(path);
+        settings.setValue("recentFiles", recent.mid(0, 30));
+    }
+    void openUrls(const QList<QUrl> &urls) {
+        for (const auto &url : urls) {
+            if (!url.isLocalFile())
+                continue;
+            const auto path = url.toLocalFile();
+            if (QFileInfo(path).isDir())
+                setRoot(path);
+            else
+                openFile(path);
+        }
+    }
+
+    // ---- sidebar ------------------------------------------------------------------------------------------------
+    QString treePath(const QModelIndex &index) const { return index.isValid() ? fsModel->filePath(index) : root; }
+    void treeMenu(const QPoint &pos) {
+        const auto index = tree->indexAt(pos);
+        const auto path = treePath(index);
+        const QFileInfo info(path);
+        const auto dir = info.isDir() ? path : info.absolutePath();
+        QMenu menu(this);
+        menu.addAction("New File…", this, [this, dir] {
+            auto name = prompt->text("New file", "In " + QDir(root).relativeFilePath(dir) + "/", {}, "name.ext  ·  folder/name.ext works too", "Create");
+            if (name.trimmed().isEmpty())
+                return;
+            const auto target = QDir(dir).absoluteFilePath(name.trimmed());
+            QDir().mkpath(QFileInfo(target).absolutePath());
+            QFile f(target);
+            if (QFileInfo::exists(target) || !f.open(QIODevice::WriteOnly | QIODevice::NewOnly)) {
+                message("Cannot create " + target);
+                return;
+            }
+            f.close();
+            openFile(target);
+        });
+        menu.addAction("New Folder…", this, [this, dir] {
+            auto name = prompt->text("New folder", "In " + QDir(root).relativeFilePath(dir) + "/", {}, "Name", "Create");
+            if (!name.trimmed().isEmpty() && !QDir(dir).mkpath(name.trimmed()))
+                message("Cannot create folder");
+        });
+        if (index.isValid()) {
+            menu.addSeparator();
+            menu.addAction("Rename…", this, [this, path] {
+                const QFileInfo info(path);
+                auto name = prompt->text("Rename", {}, info.fileName(), {}, "Rename");
+                if (name.trimmed().isEmpty() || name == info.fileName())
+                    return;
+                const auto target = info.absoluteDir().absoluteFilePath(name.trimmed());
+                if (QFileInfo::exists(target) || !QDir().rename(path, target)) {
+                    message("Cannot rename to " + name);
+                    return;
+                }
+                for (auto b : buffers())
+                    if (b->path == path || b->path.startsWith(path + "/")) {
+                        if (auto lsp = lspOf(b))
+                            lsp->closeFile(b->uri());
+                        watcher.removePath(b->path);
+                        b->path = target + b->path.mid(path.size());
+                        b->detectLanguage();
+                        b->applyTheme(theme, fontSize(), syntaxTheme, editorFontFamily);
+                        watch(b->path);
+                        title(b);
+                        sync(b);
+                    }
+                files.clear();
+                indexFolder();
+            });
+            menu.addAction("Move to Trash", this, [this, path] {
+                if (prompt->choose("Move " + QFileInfo(path).fileName() + " to the trash?",
+                                   "You can restore it from the trash.", {"Move to Trash", "Cancel"}, true) != 0)
+                    return;
+                if (!QFile::moveToTrash(path)) {
+                    message("Cannot move to trash");
+                    return;
+                }
+                for (auto b : buffers())
+                    if (b->path == path || b->path.startsWith(path + "/"))
+                        b->newPath = true;
+                files.clear();
+                indexFolder();
+            });
+            menu.addSeparator();
+            menu.addAction("Copy Path", this, [path] { QApplication::clipboard()->setText(path); });
+            menu.addAction("Copy Relative Path", this,
+                           [this, path] { QApplication::clipboard()->setText(QDir(root).relativeFilePath(path)); });
+        }
+        menu.addAction("Open in File Manager", this,
+                       [dir] { QDesktopServices::openUrl(QUrl::fromLocalFile(dir)); });
+        menu.exec(tree->viewport()->mapToGlobal(pos));
+    }
+    void setRoot(const QString &path, bool reveal = true) {
+        const QFileInfo info(path);
+        if (!info.isDir())
+            return;
+        root = info.canonicalFilePath();
+        loadTasks();
+        projectPages->setCurrentIndex(0);
+        updateTrail();
+        fsModel->setRootPath(root);
+        tree->setRootIndex(fsModel->index(root));
+        sidebarTitle->setText(QFileInfo(root).fileName().toUpper());
+        sidebarTitle->setToolTip(root);
+        if (reveal)
+            setSidebar(true);
+        files.clear();
+        indexFolder();
+        refreshBranch();
+        refreshHistory();
+        auto recent = settings.value("recentFolders").toStringList();
+        recent.removeAll(root);
+        recent.prepend(root);
+        settings.setValue("recentFolders", recent.mid(0, 15));
+        if (current())
+            title(current());
+    }
+    void setSidebar(bool on) {
+        const bool opening = on && sidebar->isHidden();
+        sidebar->setVisible(on);
+        if (opening && projectPages->currentIndex()==2) refreshHistory();
+        if (on && projectPages->currentIndex()==1) refreshTodos();
+        sidebarAction->setChecked(on);
+        if (on && outer->sizes().value(1) < 80)
+            outer->setSizes({width() - 240, 240});
+    }
+    void revealInSidebar(Buffer *b) {
+        if (b->path.isEmpty())
+            return;
+        if (root.isEmpty() || !b->path.startsWith(root + "/"))
+            setRoot(QFileInfo(b->path).absolutePath());
+        projectPages->setCurrentIndex(0);
+        setSidebar(true);
+        auto index = fsModel->index(b->path);
+        tree->scrollTo(index);
+        tree->setCurrentIndex(index);
+    }
+
+    // ---- markdown preview ---------------------------------------------------------------------------------------
+    void updatePreview() {
+        auto b = current();
+        if (!preview->isVisible() || !b)
+            return;
+        if (b->lang != "markdown") {
+            preview->setMarkdown("*Markdown preview — open a `.md` file.*");
+            return;
+        }
+        auto bar = preview->verticalScrollBar();
+        const double ratio = bar->maximum() ? double(bar->value()) / bar->maximum() : 0;
+        preview->document()->setBaseUrl(QUrl::fromLocalFile(QFileInfo(b->path).absolutePath() + "/"));
+        preview->setMarkdown(b->toPlainText());
+        bar->setValue(int(ratio * bar->maximum()));
+    }
+
+    // ---- palette lists ------------------------------------------------------------------------------------------
+    QList<Palette::Item> commandItems() {
+        QList<Palette::Item> list;
+        for (auto a : commands) {
+            if (!a->isEnabled())
+                continue;
+            auto label = a->property("menu").toString() + ": " + QString(a->text()).remove('&');
+            if (a->isCheckable())
+                label += a->isChecked() ? "  ✓" : "";
+            list.append({label, shortcutText(a), [a] { a->trigger(); }, {}});
+        }
+        return list;
+    }
+    QList<Palette::Item> fileItems() {
+        QList<Palette::Item> list;
+        QSet<QString> seen;
+        auto add = [&](const QString &abs) {
+            if (seen.contains(abs))
+                return;
+            seen.insert(abs);
+            const auto rel = !root.isEmpty() && abs.startsWith(root + "/") ? abs.mid(root.size() + 1) : abs;
+            const QFileInfo info(rel);
+            list.append({info.fileName(), info.path() == "." ? QString() : info.path(),
+                         [this, abs] {
+                             pushSpot();
+                             openFile(abs);
+                         },
+                         rel});
+        };
+        for (const auto &path : settings.value("recentFiles").toStringList())
+            if (QFileInfo::exists(path) && (root.isEmpty() || path.startsWith(root + "/")))
+                add(path);
+        if (files.isEmpty())
+            indexFolder();
+        for (const auto &rel : files)
+            add(root + "/" + rel);
+        return list;
+    }
+    void pickRecentFolder() {
+        QList<Palette::Item> list;
+        for (const auto &path : settings.value("recentFolders").toStringList())
+            if (QFileInfo(path).isDir())
+                list.append({QFileInfo(path).fileName(), path, [this, path] { setRoot(path); }, path});
+        for (const auto &path : settings.value("recentFiles").toStringList())
+            if (QFileInfo::exists(path))
+                list.append({QFileInfo(path).fileName(), path, [this, path] { openFile(path); }, path});
+        if (list.isEmpty()) {
+            message("Nothing opened yet");
+            return;
+        }
+        palette->open("", list, "Open recent folder or file");
+    }
+    void pickSyntaxTheme() {
+#ifdef WELES_SYNTAX
+        QList<Palette::Item> list;
+        list.append({"Follow the theme", settings.value("syntaxTheme").toString().isEmpty() ? "current" : "", [this] { setSyntaxTheme({}); }, {}});
+        auto themes = definitions().themes();
+        std::sort(themes.begin(), themes.end(), [](auto &a, auto &b) { return a.name() < b.name(); });
+        for (const auto &t : themes) {
+            const auto name = t.name();
+            list.append({name, name == syntaxTheme ? "current" : (qGray(t.editorColor(KSyntaxHighlighting::Theme::BackgroundColor)) < 128 ? "dark" : "light"),
+                         [this, name] { setSyntaxTheme(name); }, {}});
+        }
+        palette->open("", list, "Syntax theme");
+#else
+        message("Weles was built without KSyntaxHighlighting");
+#endif
+    }
+    void setSyntaxTheme(const QString &name) {
+        ++themeRevision;
+        syntaxTheme = name.isEmpty() ? lookSyntax() : name;
+        settings.setValue("syntaxTheme", name);
+        for (auto b : buffers())
+            b->applyTheme(theme, fontSize(), syntaxTheme, editorFontFamily);
+        if (settingsDialog) settingsDialog->refreshValues();
+    }
+    void pickLanguage() {
+#ifdef WELES_SYNTAX
+        QList<Palette::Item> list;
+        auto b = current();
+        list.append({"Auto-detect", "", [this, b] {
+                         b->syntaxName.clear();
+                         b->detectLanguage();
+                         b->rehighlightDefinition();
+                         refresh();
+                     }, {}});
+        auto defs = definitions().definitions();
+        for (const auto &d : defs) {
+            if (d.isHidden())
+                continue;
+            const auto name = d.name();
+            list.append({name, d.section(), [this, b, name] {
+                             b->syntaxName = name;
+                             if (b->lang.isEmpty() || b->lang == "plaintext")
+                                 b->lang = name.toLower().replace(' ', '-');
+                             b->rehighlightDefinition();
+                             refresh();
+                         }, {}});
+        }
+        palette->open("", list, "Language mode");
+#else
+        message("Weles was built without KSyntaxHighlighting");
+#endif
+    }
+    void pickIndent() {
+        auto b = current();
+        auto set = [this, b](bool tabs, int width) {
+            b->useTabs = tabs;
+            b->indentWidth = width;
+            b->setTabStopDistance(b->fontMetrics().horizontalAdvance(' ') * width);
+            b->refreshGutter();
+            refresh();
+        };
+        palette->open("", {{"Indent with Spaces: 2", "", [set] { set(false, 2); }, {}},
+                           {"Indent with Spaces: 4", "", [set] { set(false, 4); }, {}},
+                           {"Indent with Spaces: 8", "", [set] { set(false, 8); }, {}},
+                           {"Indent with Tabs (width 4)", "", [set] { set(true, 4); }, {}},
+                           {"Indent with Tabs (width 8)", "", [set] { set(true, 8); }, {}},
+                           {"Detect from Content", "", [this, b] {
+                                b->detectIndent();
+                                b->refreshGutter();
+                                refresh();
+                            }, {}}},
+                      "Indentation");
+    }
+
+    // ---- session ------------------------------------------------------------------------------------------------
+    void saveSession() {
+        QStringList open;
+        for (auto b : buffers())
+            if (!b->path.isEmpty() && !b->newPath) {
+                open << b->path;
+                settings.setValue("cursor/" + b->path, b->textCursor().position());
+            }
+        settings.setValue("session/files", open);
+        settings.setValue("session/current", current() ? current()->path : QString());
+        settings.setValue("session/root", root);
+        settings.setValue("geometry", saveGeometry());
+        settings.setValue("outerRight", outer->saveState());
+        settings.setValue("column", column->saveState());
+        settings.setValue("sidebar", !sidebar->isHidden());
+        settings.setValue("zoom", zoom);
+        settings.setValue("wrap", wrapAction->isChecked());
+        settings.setValue("whitespace", whitespaceAction->isChecked());
+        settings.setValue("guides", guidesAction->isChecked());
+        settings.setValue("ruler", rulerAction->isChecked());
+        settings.setValue("rulerColumn", rulerColumn);
+        settings.setValue("autoPairs", pairsAction->isChecked());
+        settings.setValue("ui/zoriaPanel", zoriaPanelEnabled);
+        settings.setValue("ui/showTrail", showTrailEnabled);
+        settings.setValue("ui/showStatusBar", showStatusBarEnabled);
+    }
+
+    void setZoriaPanel(bool on) {
+        zoriaPanelEnabled = on;
+        settings.setValue("ui/zoriaPanel", on);
+        if (zoriaPanelAction && zoriaPanelAction->isChecked() != on) {
+            QSignalBlocker block(zoriaPanelAction);
+            zoriaPanelAction->setChecked(on);
+        }
+        shellButton->setVisible(on);
+        if (menus.contains("ZORIA")) {
+            menus["ZORIA"]->menuAction()->setVisible(on);
+            for (auto a : menus["ZORIA"]->actions())
+                a->setEnabled(on);
+        }
+        if (on)
+            desktopStatus();
+        if (settingsDialog)
+            settingsDialog->refreshValues();
+    }
+
+    void setShowTrail(bool on) {
+        showTrailEnabled = on;
+        settings.setValue("ui/showTrail", on);
+        if (trail) {
+            trail->setVisible(on);
+            positionTrail();
+        }
+        if (settingsDialog)
+            settingsDialog->refreshValues();
+    }
+
+    void setShowStatusBar(bool on) {
+        showStatusBarEnabled = on;
+        settings.setValue("ui/showStatusBar", on);
+        statusBar()->setVisible(on && center->currentWidget() != welcome);
+        if (settingsDialog)
+            settingsDialog->refreshValues();
+    }
+
+    void setAiEnabled(bool on) {
+        if (!on) stopEdit();
+        aiEnabled = on;
+        settings.setValue("ai/enabled", on);
+        if (aiTabIndex >= 0) {
+            projectPages->setTabVisible(aiTabIndex, on);
+            if (!on && projectPages->currentIndex() == aiTabIndex)
+                projectPages->setCurrentIndex(0);
+        }
+        if (menus.contains("Assistant")) {
+            menus["Assistant"]->menuAction()->setVisible(on);
+            for (auto a : menus["Assistant"]->actions())
+                a->setEnabled(on);
+        }
+        if (settingsDialog)
+            settingsDialog->refreshValues();
+    }
+
+    void installWelesTui() {
+        auto error = tapp::install("Weles TUI", {QCoreApplication::applicationFilePath(), "--tui"}, "revish-weles");
+        message(error.isEmpty() ? "Weles TUI added to launcher" : error);
+    }
+
+    void addTuiAppInteractive() {
+        auto name = prompt->text("Launcher name", "Opens in its own terminal window.", {}, "Process monitor", "Next").trimmed();
+        if (name.isEmpty()) return;
+        auto cmd = prompt->text("Program and arguments", "Double-quote paths containing spaces. No shell expansion.", {}, "btop", "Next");
+        if (cmd.trimmed().isEmpty()) return;
+        auto icon = prompt->text("Icon name", "Use an icon from the system theme.", "utilities-terminal", {}, "Add");
+        if (icon.isNull()) return;
+        auto error = tapp::install(name, QProcess::splitCommand(cmd), icon.trimmed());
+        message(error.isEmpty() ? name + " added to launcher" : error);
+    }
+
+    void openForgeAccount(bool gh) {
+        WelesAccount dialog(this, gh, [this, gh](QString user) {
+            if (gh) welcome->setLogin(user);
+            if (settingsDialog) settingsDialog->refreshValues();
+            message(user.isEmpty() ? "Signed out locally" : "Verified @" + user);
+        });
+        dialog.exec();
+    }
+
+    void openSettings(int category = -1) {
+        if (!settingsDialog) {
+            WelesSettingsDialog::Hooks hooks;
+            hooks.settings = &settings;
+            hooks.fontSize = [this] { return fontSize(); };
+            hooks.look = [this] { return look; };
+            hooks.looks = [this] {
+                QList<WelesSettingsDialog::Choice> out;
+                for (const auto &l : looks())
+                    out.append({l.key, l.name});
+                return out;
+            };
+            hooks.syntaxTheme = [this] { return syntaxTheme; };
+            hooks.syntaxAvailable = [] {
+#ifdef WELES_SYNTAX
+                return true;
+#else
+                return false;
+#endif
+            };
+            hooks.syntaxThemes = [] {
+                QStringList out;
+#ifdef WELES_SYNTAX
+                auto themes = definitions().themes();
+                std::sort(themes.begin(), themes.end(), [](auto &a, auto &b) { return a.name() < b.name(); });
+                for (const auto &t : themes)
+                    out << t.name();
+#endif
+                return out;
+            };
+            hooks.aiModelLabel = [this] { return aiPanel->ai->model.label(); };
+            hooks.aiEffort = [this] { return aiPanel->ai->effort; };
+            hooks.aiOllama = [this] { return aiPanel->ai->ollama; };
+            hooks.hasPrimaryAiKey = [] { return Ai::hasSavedKey(); };
+            hooks.shortcuts = [this] {
+                QList<QPair<QString, QString>> out;
+                for (auto a : commands) {
+                    const auto sc = shortcutText(a);
+                    if (!sc.isEmpty())
+                        out.append({a->property("menu").toString() + " ▸ " + QString(a->text()).remove('&'), sc});
+                }
+                return out;
+            };
+            hooks.adjustZoom = [this](int d) { applyZoom(d); };
+            hooks.setEditorFont = [this](const QString &fam) {
+                editorFontFamily = fam;
+                settings.setValue("editor/fontFamily", fam);
+                for (auto b : buffers())
+                    b->applyTheme(theme, fontSize(), syntaxTheme, editorFontFamily);
+            };
+            hooks.setDefaultIndent = [this](bool useTabs, int width) {
+                defaultUseTabs = useTabs;
+                defaultIndentWidth = width;
+                settings.setValue("editor/useTabs", useTabs);
+                settings.setValue("editor/indentWidth", width);
+            };
+            hooks.setAutoDetectIndent = [this](bool on) {
+                autoDetectIndent = on;
+                settings.setValue("editor/autoDetectIndent", on);
+            };
+            hooks.setFormatOnSave = [this](bool on) {
+                formatOnSave = on;
+                settings.setValue("editor/formatOnSave", on);
+            };
+            hooks.setTrimOnSave = [this](bool on) {
+                trimOnSave = on;
+                settings.setValue("editor/trimOnSave", on);
+            };
+            hooks.setAutoPairs = [this](bool on) {
+                settings.setValue("autoPairs", on);
+                if (pairsAction && pairsAction->isChecked() != on)
+                    pairsAction->setChecked(on);
+            };
+            hooks.setVi = [this](bool on) {
+                if (viAction && viAction->isChecked() != on)
+                    viAction->setChecked(on);
+            };
+            hooks.setWrap = [this](bool on) {
+                settings.setValue("wrap", on);
+                if (wrapAction && wrapAction->isChecked() != on)
+                    wrapAction->setChecked(on);
+            };
+            hooks.setWhitespace = [this](bool on) {
+                settings.setValue("whitespace", on);
+                if (whitespaceAction && whitespaceAction->isChecked() != on)
+                    whitespaceAction->setChecked(on);
+            };
+            hooks.setGuides = [this](bool on) {
+                settings.setValue("guides", on);
+                if (guidesAction && guidesAction->isChecked() != on)
+                    guidesAction->setChecked(on);
+            };
+            hooks.setRuler = [this](bool on, int col) {
+                rulerColumn = qBound(40, col, 200);
+                settings.setValue("ruler", on);
+                settings.setValue("rulerColumn", rulerColumn);
+                if (rulerAction && rulerAction->isChecked() != on) {
+                    QSignalBlocker block(rulerAction);
+                    rulerAction->setChecked(on);
+                }
+                rulerAction->setText(QString("Ruler at Column %1").arg(rulerColumn));
+                for (auto b : buffers()) {
+                    b->ruler = on ? rulerColumn : 0;
+                    b->refreshGutter();
+                }
+            };
+            hooks.setLook = [this](const QString &key) { setLook(key); };
+            hooks.setSyntaxTheme = [this](const QString &name) { setSyntaxTheme(name); };
+            hooks.createJsonTheme = [this] { createLook(); };
+            hooks.openThemesFolder = [this] { QDesktopServices::openUrl(QUrl::fromLocalFile(themeDir)); };
+            hooks.setShowTrail = [this](bool on) { setShowTrail(on); };
+            hooks.setShowStatusBar = [this](bool on) { setShowStatusBar(on); };
+            hooks.setZoriaPanel = [this](bool on) { setZoriaPanel(on); };
+#ifdef WELES_ZORIA
+            hooks.setFileServer = [this](bool on) { setFileServer(on); };
+#endif
+            hooks.setRestoreSession = [this](bool on) {
+                restoreSessionEnabled = on;
+                settings.setValue("session/restore", on);
+            };
+            hooks.setAutoGitRoot = [this](bool on) {
+                autoGitRootEnabled = on;
+                settings.setValue("workspace/autoGitRoot", on);
+            };
+            hooks.setShowHidden = [this](bool on) {
+                settings.setValue("workspace/showHidden", on);
+                if (hiddenAction && hiddenAction->isChecked() != on)
+                    hiddenAction->setChecked(on);
+            };
+            hooks.setShowWelcome = [this](bool on) {
+                welcomeEnabled = on;
+                settings.setValue("welcome/enabled", on);
+                updateWelcome();
+            };
+            hooks.setNickname = [this](const QString &name) {
+                welcome->setNickname(name);
+                message("Welcome name updated");
+            };
+            hooks.setGitHubLogin = [this](const QString &login) {
+                welcome->setLogin(login);
+                message(login.isEmpty() ? "Using local Git commits on Welcome page" : "Welcome GitHub handle: @" + login);
+            };
+            hooks.setWelcomeLocalOnly = [this](bool on) {
+                settings.setValue("welcome/localOnly", on);
+                welcome->setLogin(welcome->currentLogin());
+            };
+            hooks.setAiEnabled = [this](bool on) { setAiEnabled(on); };
+            hooks.pickAiModel = [this] {
+                pickAiModel();
+                QTimer::singleShot(300, this, [this] { if (settingsDialog) settingsDialog->refreshValues(); });
+            };
+            hooks.setAiEffort = [this](const QString &lv) {
+                aiPanel->ai->effort = lv;
+                settings.setValue("ai/effort", lv);
+            };
+            hooks.setAiOllama = [this](QString url) {
+                url = url.trimmed();
+                while (url.endsWith('/')) url.chop(1);
+                if (url.isEmpty()) url = "http://127.0.0.1:11434";
+                aiPanel->ai->ollama = url;
+                settings.setValue("ai/ollama", url);
+                message("Local server: " + url);
+            };
+            hooks.editPrimaryAiKey = [this] { askClaudeKey(); };
+            hooks.configureProvider = [this](const QString &prof, const QString &lbl) { configureProvider(prof, lbl); };
+            hooks.removeProviderKey = [this](const QString &prof, const QString &lbl) {
+                if (prompt->choose("Remove saved " + lbl + " key?", "Environment variables remain unchanged.", {"Remove", "Cancel"}, true) == 0)
+                    message(welessecrets::save(prof, {}) ? "Key removed" : "No key removed · check system keyring");
+            };
+            hooks.openForgeAccount = [this](bool gh) { openForgeAccount(gh); };
+            hooks.installWelesTui = [this] { installWelesTui(); };
+            hooks.addTuiApp = [this] { addTuiAppInteractive(); };
+            hooks.editKeys = [this] { editKeys(); };
+            hooks.reloadKeys = [this] { loadKeys(true); };
+
+            settingsDialog = new WelesSettingsDialog(std::move(hooks), this);
+            settingsDialog->setAttribute(Qt::WA_DeleteOnClose);
+            settingsDialog->setTheme(theme);
+        }
+        settingsDialog->refreshValues();
+        if (category >= 0)
+            settingsDialog->selectCategory(category);
+        settingsDialog->show();
+        settingsDialog->raise();
+        settingsDialog->activateWindow();
+    }
+
+    // ---- scriptable shortcuts (weles_keys.hpp) -----------------------------------------------------------------
+    QAction *commandNamed(const QString &name) const {
+        const auto want = QString(name).remove('&').trimmed();
+        for (auto a : commands) {
+            const auto text = QString(a->text()).remove('&');
+            if (text == want || a->property("menu").toString() + ": " + text == want) return a;
+        }
+        return nullptr;
+    }
+    // keys.json again: every command back to its own keys first, then the file's bindings on top
+    void loadKeys(bool announce = false) {
+        for (auto a : scriptActions) {
+            commands.removeAll(a);
+            removeAction(a);
+            a->deleteLater();
+        }
+        scriptActions.clear();
+        if (scriptsMenu) scriptsMenu->clear();
+        for (auto a : commands) {
+            if (!a->property("defaultKeys").isValid()) a->setProperty("defaultKeys", QVariant::fromValue(a->shortcuts()));
+            a->setShortcuts(a->property("defaultKeys").value<QList<QKeySequence>>());
+        }
+        QStringList problems;
+        QList<weleskeys::Binding> bindings;
+        QFile f(weleskeys::path());
+        if (f.open(QIODevice::ReadOnly)) bindings = weleskeys::parse(f.readAll(), &problems);
+        auto take = [this](const QList<QKeySequence> &keys) {   // a key the file gives away leaves its old command
+            for (auto a : commands) {
+                auto mine = a->shortcuts();
+                for (const auto &k : keys) mine.removeAll(k);
+                if (mine.size() != a->shortcuts().size()) a->setShortcuts(mine);
+            }
+        };
+        for (const auto &b : bindings) {
+            if (!b.command.isEmpty()) {
+                auto a = commandNamed(b.command);
+                if (!a) { problems << "no command named " + b.command; continue; }
+                take(b.keys);
+                a->setShortcuts(b.keys);
+                continue;
+            }
+            if (auto same = commandNamed(b.name); same && !scriptActions.contains(same))
+                problems << b.name + " is also a command's name: in sequences it means the command (write Scripts: " + b.name + ")";
+            take(b.keys);
+            auto a = new QAction(b.name, this);
+            a->setShortcuts(b.keys);
+            a->setProperty("menu", "Scripts");
+            a->setProperty("defaultKeys", QVariant::fromValue(b.keys));
+            connect(a, &QAction::triggered, this, [this, b] { runBinding(b); });
+            addAction(a);
+            commands << a;
+            scriptActions << a;
+            if (scriptsMenu) scriptsMenu->addAction(a);
+        }
+        if (scriptsMenu) scriptsMenu->menuAction()->setVisible(!scriptActions.isEmpty());
+        if (!problems.isEmpty()) message("Shortcuts: " + problems.join(" · "));
+        else if (announce) message(QString("Shortcuts applied · %1 bindings").arg(bindings.size()));
+        if (settingsDialog) settingsDialog->refreshValues();
+        watchKeys();
+    }
+    void watchKeys() {
+        const auto file = weleskeys::path(), dir = QFileInfo(file).path();
+        if (QFileInfo::exists(dir) && !keysWatcher.directories().contains(dir)) keysWatcher.addPath(dir);
+        if (QFileInfo::exists(file) && !keysWatcher.files().contains(file)) keysWatcher.addPath(file);
+    }
+    void editKeys() {
+        const auto file = weleskeys::path();
+        if (!QFileInfo::exists(file)) {
+            QDir().mkpath(QFileInfo(file).path());
+            QSaveFile out(file);
+            if (out.open(QIODevice::WriteOnly)) {
+                out.write(weleskeys::example());
+                out.commit();
+            }
+        }
+        openFile(file);
+        watchKeys();
+        message("Save keys.json to apply · README → Weles → Scriptable shortcuts");
+    }
+    void runBinding(const weleskeys::Binding &b) {
+        if (!b.commands.isEmpty()) {
+            for (const auto &name : b.commands) {
+                auto a = commandNamed(name);
+                if (!a) return message(b.name + ": no command named " + name);
+                a->trigger();
+            }
+            return;
+        }
+        auto buf = current();
+        const bool onDocument = buf && center->currentWidget() != welcome;
+        QString selection, whole, file, line = "0", column = "0", language;
+        int start = 0, end = 0;
+        if (onDocument) {
+            auto c = buf->textCursor();
+            selection = c.selectedText().replace(QChar::ParagraphSeparator, '\n');
+            whole = buf->toPlainText();
+            file = buf->path;
+            line = QString::number(c.blockNumber() + 1);
+            column = QString::number(c.positionInBlock() + 1);
+            language = buf->lang;
+            start = c.selectionStart();
+            end = c.selectionEnd();
+        }
+        const auto dir = file.isEmpty() ? QString() : QFileInfo(file).absolutePath();
+        const QHash<QString, QString> values{{"file", file}, {"dir", dir}, {"root", root}, {"line", line},
+                                             {"column", column}, {"selection", selection}, {"language", language}};
+        const auto args = weleskeys::expand(b.run, values);
+        if (args.isEmpty() || (QStandardPaths::findExecutable(args.first()).isEmpty() && !QFileInfo(args.first()).isExecutable()))
+            return message(b.name + ": cannot run " + (args.isEmpty() ? QString() : args.first()));
+        // what goes in, and what an output of replace takes the place of
+        QString in;
+        bool all = false;
+        if (b.input == "file" || (b.input == "selection" && selection.isEmpty())) { in = whole; all = true; }
+        else if (b.input == "selection") in = selection;
+        if ((b.input != "none" || b.output == "replace" || b.output == "insert") && !onDocument)
+            return message(b.name + ": open a document first");
+        if (b.input == "none" && b.output == "replace" && selection.isEmpty()) all = false;
+        auto p = new QProcess(this);
+        auto env = QProcessEnvironment::systemEnvironment();
+        for (auto it = values.cbegin(); it != values.cend(); ++it) env.insert("WELES_" + it.key().toUpper(), it.value());
+        p->setProcessEnvironment(env);
+        auto cwd = weleskeys::expand({b.cwd}, values).first();
+        if (cwd.isEmpty()) cwd = !root.isEmpty() ? root : !dir.isEmpty() ? dir : QDir::homePath();
+        p->setWorkingDirectory(cwd);
+        const int revision = onDocument ? buf->document()->revision() : 0;
+        QPointer<Buffer> target = buf;
+        auto timer = new QTimer(p);
+        timer->setSingleShot(true);
+        connect(timer, &QTimer::timeout, p, [this, p, b] { message(b.name + ": stopped after " + QString::number(b.timeout) + " s"); p->kill(); });
+        connect(p, &QProcess::errorOccurred, this, [this, p, b](QProcess::ProcessError e) {
+            if (e == QProcess::FailedToStart) { message(b.name + ": " + p->errorString()); p->deleteLater(); }
+        });
+        connect(p, &QProcess::finished, this, [=](int code, QProcess::ExitStatus status) {
+            p->deleteLater();
+            auto out = QString::fromUtf8(p->readAllStandardOutput());
+            const auto err = QString::fromUtf8(p->readAllStandardError()).trimmed();
+            if (status != QProcess::NormalExit || code != 0)
+                return message(QString("%1 failed (%2)%3").arg(b.name).arg(code).arg(err.isEmpty() ? QString() : " · " + err.section('\n', -1)));
+            if (b.output == "message") {
+                const auto last = out.trimmed().section('\n', -1).trimmed();
+                return message(b.name + (last.isEmpty() ? QString(" done") : ": " + last));
+            }
+            if (b.output == "none") return message(b.name + " done");
+            if (b.output == "commands") {
+                for (const auto &l : out.split('\n', Qt::SkipEmptyParts)) {
+                    auto a = commandNamed(l.trimmed());
+                    if (!a) return message(b.name + ": no command named " + l.trimmed());
+                    a->trigger();
+                }
+                return;
+            }
+            if (b.output == "new") {
+                if (auto n = openFile()) { n->setPlainText(out); n->document()->setModified(true); }
+                return;
+            }
+            if (!target) return message(b.name + ": the document was closed");
+            if (target->document()->revision() != revision)
+                return message(b.name + ": the document changed while it ran · nothing replaced");
+            // a whole-line selection keeps its last newline when the program drops it
+            if (b.output == "replace" && !all && selection.endsWith('\n') && !out.endsWith('\n')) out += '\n';
+            if (b.output == "replace" && !all && !selection.endsWith('\n') && out.endsWith('\n') && !in.isEmpty()) out.chop(1);
+            QTextCursor c(target->document());
+            if (b.output == "replace") {
+                c.setPosition(all ? 0 : start);
+                c.setPosition(all ? target->document()->characterCount() - 1 : end, QTextCursor::KeepAnchor);
+            } else
+                c.setPosition(end);
+            c.beginEditBlock();
+            c.insertText(out);
+            c.endEditBlock();
+            target->setTextCursor(c);
+            message(b.name + " · Ctrl+Z undoes it");
+        });
+        p->start(args.first(), args.mid(1));
+        if (!in.isEmpty()) p->write(in.toUtf8());
+        p->closeWriteChannel();
+        timer->start(b.timeout * 1000);
+    }
+    // ---- building the window ------------------------------------------------------------------------------------
+    QAction *command(const QString &menu, const QString &name, const QList<QKeySequence> &keys,
+                     std::function<void()> fn) {
+        auto a = new QAction(name, this);
+        a->setShortcuts(keys);
+        a->setProperty("menu", menu);
+        connect(a, &QAction::triggered, this, fn);
+        addAction(a);
+        menus[menu]->addAction(a);
+        commands << a;
+        return a;
+    }
+    QAction *toggle(const QString &menu, const QString &name, const QList<QKeySequence> &keys, bool on,
+                    std::function<void(bool)> fn) {
+        auto a = command(menu, name, keys, [] {});
+        a->setCheckable(true);
+        a->setChecked(on);
+        connect(a, &QAction::toggled, this, fn);
+        return a;
+    }
+    template <class F> void onBuffer(F fn) {
+        if (auto b = current())
+            fn(b);
+    }
+    // ---- workspace chrome and desktop actions ---------------------------------------------------------------
+    QMenu *applicationMenu = new QMenu(this);
+    QToolButton *projectButton = new QToolButton, *shellButton = new QToolButton;
+    QToolButton *pathButton = new QToolButton, *symbolButton = new QToolButton;
+    QTimer symbolTimer;
+    QList<QPair<int, QString>> symbols;
+    QHash<QToolButton *, QString> glyphs;
+    QString desktopRoot() const {
+        auto path = qEnvironmentVariable("ZORIA_FS");
+        if (path.isEmpty()) path = qEnvironmentVariable("ZAIAC_FS");   // the name until 2026-12-16
+        if (path.isEmpty()) path = qEnvironmentVariable("REVISH_FS_MOUNT");
+        return path.isEmpty() ? QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation) + "/zoria" : path;
+    }
+    QString workDir() const {
+        if (!root.isEmpty()) return root;
+        if (current() && !current()->path.isEmpty()) return QFileInfo(current()->path).absolutePath();
+        return QDir::homePath();
+    }
+    QString location() const {
+        auto b = current();
+        if (!b || b->path.isEmpty()) return {};
+        return b->path + ":" + QString::number(b->textCursor().blockNumber() + 1);
+    }
+    void copyLocation() {
+        auto ref = location();
+        if (ref.isEmpty()) return message("Save the buffer before copying a location");
+        QApplication::clipboard()->setText(ref);
+        message("Copied " + ref);
+    }
+    void desktopTask() {
+        auto b = current();
+        if (!b) return;
+        auto cursor = b->textCursor();
+        QString text = (cursor.hasSelection() ? cursor.selectedText() : cursor.block().text()).simplified().left(180);
+        text.remove(QRegularExpression(R"(^[/#*\s-]*(?:TODO|FIXME|HACK)[:\s-]*)"));
+        if (!location().isEmpty()) text += "   " + location();
+        text = prompt->text("Add to today's tasks", "ZORIA · Today", text.trimmed(), {}, "Add").trimmed();
+        if (text.isEmpty()) return;
+        const auto bytes = text.toUtf8();
+        int fd = ::open(QFile::encodeName(desktopRoot() + "/tasks/new").constData(),
+                        O_WRONLY | O_NONBLOCK | O_CLOEXEC | O_NOFOLLOW);
+        if (fd < 0) return message("Tasks unavailable · check the ZORIAFS mount");
+        struct stat st{};
+        const bool sent = !fstat(fd, &st) && S_ISREG(st.st_mode) && st.st_uid == geteuid() && st.st_nlink == 1
+            && ::write(fd, bytes.constData(), bytes.size()) == bytes.size();
+        message(::close(fd) == 0 && sent ? "Sent to ZORIA · Today" : "Could not send task");
+    }
+    void revealFile() {
+        const auto index = QCoreApplication::applicationDirPath() + "/revish-files";
+        const bool file = current() && QFileInfo(current()->path).isFile();
+        auto args = file ? QStringList{"--select", current()->path} : QStringList{workDir()};
+        if (!QProcess::startDetached(index, args) &&
+            !QDesktopServices::openUrl(QUrl::fromLocalFile(file ? QFileInfo(current()->path).absolutePath() : workDir())))
+            message("No file manager available");
+    }
+#ifdef WELES_VTERM
+    QPointer<WelesTerminal> terminal, debugger;
+#endif
+    void debugProgram(QStringList target = {}) {
+#ifdef WELES_VTERM
+        if (debugger) {
+            if (!panel->isVisible() || panel->currentWidget() != debugger)
+                showPanel(panel->indexOf(debugger));
+            debugger->setFocus();
+            return;
+        }
+#endif
+        const auto gdb = QStandardPaths::findExecutable("gdb");
+        if (gdb.isEmpty()) return message("Install GDB to debug a program");
+        if (target.isEmpty()) {
+            auto path = QFileDialog::getOpenFileName(this, "Debug executable", workDir());
+            if (path.isEmpty()) return;
+            auto args = prompt->text("Program arguments", "Optional. Double-quote arguments containing spaces.",
+                                     {}, "Arguments", "Debug");
+            if (args.isNull()) return;
+            target << path << QProcess::splitCommand(args);
+        }
+        const QFileInfo program(target.first());
+        if (!program.isFile() || !program.isExecutable()) return message("Select an executable file");
+        target.first() = program.absoluteFilePath();
+        auto args = debuggerArgs(target);
+#ifdef WELES_VTERM
+        auto view = new WelesTerminal(panel);
+        debugger = view;
+        view->setObjectName("debugTerminal");
+        int page = panel->addTab(view, "Debug  ·  " + program.fileName().left(24));
+        panel->setTabToolTip(page, target.first());
+        showPanel(page);
+        view->setFocus();
+        auto finish = [this, view] {
+            if (panel->currentWidget() == view) {
+                panel->hide();
+                if (current()) current()->setFocus();
+            }
+            panel->removeTab(panel->indexOf(view));
+            debugger = nullptr;
+            view->deleteLater();
+        };
+        if (!view->start(workDir(), finish, gdb, args)) {
+            finish();
+            message("Cannot start GDB");
+        }
+#else
+        auto emulator = QStandardPaths::findExecutable("alacritty");
+        if (emulator.isEmpty() || !QProcess::startDetached(emulator, QStringList{"-e", gdb} + args, workDir()))
+            message("Debugging requires Alacritty or a build with libvterm");
+#endif
+    }
+    void openTerminal() {
+#ifdef WELES_VTERM
+        if (terminal) {
+            if (panel->isVisible() && panel->currentWidget() == terminal && terminal->hasFocus()) {
+                panel->hide();
+                if (current()) current()->setFocus();
+                return;
+            }
+            if (!panel->isVisible() || panel->currentWidget() != terminal)
+                showPanel(panel->indexOf(terminal));
+            terminal->setFocus();
+            return;
+        }
+        auto dir = workDir();
+        terminal = new WelesTerminal(panel);
+        int page = panel->addTab(terminal,"Terminal  ·  " + QFileInfo(dir).fileName().left(20));
+        panel->setTabToolTip(page,dir);
+        showPanel(page);
+        terminal->setFocus();
+        auto finish = [this] {
+            auto widget = terminal.data();
+            if (!widget) return;
+            if (panel->currentWidget()==widget) {
+                panel->hide();
+                if (current()) current()->setFocus();
+            }
+            panel->removeTab(panel->indexOf(widget));
+            terminal = nullptr;
+            widget->deleteLater();
+        };
+        if (!terminal->start(dir,finish)) {
+            finish();
+            message("Cannot start shell in " + dir);
+        }
+#else
+        externalTerminal();
+#endif
+    }
+    void externalTerminal() {
+        for (auto program : {"xdg-terminal-exec", "alacritty", "konsole", "foot", "kitty"}) {
+            auto exe = QStandardPaths::findExecutable(program);
+            if (!exe.isEmpty() && QProcess::startDetached(exe, {}, workDir())) return;
+        }
+        message("No supported terminal available");
+    }
+    void desktopStatus() {
+        if (!zoriaPanelEnabled)
+            return;
+        QFile ws(desktopRoot() + "/workspace");
+        auto number = ws.open(QIODevice::ReadOnly) ? ws.read(20).trimmed().toInt() : 0;
+        shellButton->setText(number > 0 ? QString("ZORIA  ·  %1").arg(number) : "ZORIA");
+        shellButton->setToolTip(theme.preset + (number > 0 ? QString(" · Workspace %1").arg(number) : " · Desktop actions"));
+    }
+    // A lightweight outline is also available without a language server.
+    void updateSymbols() {
+        symbols.clear();
+        auto b = current();
+        if (!b || b->document()->blockCount() > 40000) return showSymbol();
+        static const QRegularExpression def(R"(^\s*(?:(?:pub|export|async|public|private|static|abstract|inline)\s+)*(?:(?:class|struct|enum|interface|def|fn|function|func|namespace|type)\s+([\w:]+)|(?:[\w:<>*&]+\s+)+([\w:~]+)\s*\([^;]*\)\s*(?:const\s*)?(?:\{|$)|(?:typedef\s+)(struct|enum)\b|#{1,4}\s+(.+)))");
+        for (auto block = b->document()->begin(); block.isValid(); block = block.next()) {
+            auto line = block.text().left(300);
+            if (line.trimmed().startsWith("return ")) continue;
+            auto m = def.match(line);
+            if (m.hasMatch()) symbols.append({block.blockNumber(), m.captured(m.lastCapturedIndex()).trimmed()});
+        }
+        showSymbol();
+    }
+    void showSymbol() {
+        if (!current()) return;
+        int line = current()->textCursor().blockNumber();
+        auto it = std::upper_bound(symbols.cbegin(), symbols.cend(), line,
+            [](int n, const auto &s) { return n < s.first; });
+        symbolButton->setText(it == symbols.cbegin() ? "Outline" : (it - 1)->second.left(35));
+        symbolButton->setEnabled(!symbols.isEmpty());
+    }
+    void outline() {
+        updateSymbols();
+        QList<Palette::Item> rows;
+        QPointer<Buffer> b = current();
+        for (auto s : symbols)
+            rows.append({s.second, QString::number(s.first + 1), [this, b, s] {
+                if (b && b == current()) { pushSpot(); b->goToLine(s.first); b->setFocus(); }
+            }, s.second});
+        if (!rows.isEmpty()) palette->open("", rows, "Jump to symbol");
+        else message("No symbols in this file");
+    }
+    void updateTrail() {
+        auto b = current();
+        if (!b) return;
+        const auto path = b->path.isEmpty() ? QString("Untitled") : QDir(workDir()).relativeFilePath(b->path);
+        pathButton->setText(pathButton->fontMetrics().elidedText(path.split('/').join("   ›   "), Qt::ElideMiddle,
+                                                                 qMax(100, tabs->width() / 2)));
+        pathButton->setToolTip(b->path);
+        projectButton->setText(projectButton->fontMetrics().elidedText(root.isEmpty() ? "Open folder" :
+            QFileInfo(root).fileName(), Qt::ElideMiddle, 160));
+        projectButton->setToolTip(root.isEmpty() ? "Open a project folder" : root);
+        showSymbol();
+    }
+    // ---- welcome page -----------------------------------------------------------------------------------------
+    bool untouched() const {
+        auto b = current();
+        return !b || (tabs->count() == 1 && b->path.isEmpty() && !b->document()->isModified() && b->document()->isEmpty());
+    }
+    void updateWelcome() {
+        const bool show = welcomeEnabled && untouched() && !welcomeDismissed;
+        if (show == (center->currentWidget() == welcome)) return;
+        if (show) {
+            welcome->refresh();
+            center->setCurrentWidget(welcome);
+        } else {
+            center->setCurrentWidget(tabs);
+            if (current()) current()->setFocus();
+        }
+    }
+    // the status bar speaks of the document: none while the welcome page is up
+    void welcomeShown(bool on) { statusBar()->setVisible(!on && showStatusBarEnabled); }
+    void showWelcome() {
+        if (center->currentWidget() == welcome && !untouched()) return leaveWelcome();   // asked again: back to the file
+        welcomeDismissed = false;
+        if (!untouched()) {   // the page over open documents, until Esc, Back or a document is picked
+            welcome->refresh();
+            center->setCurrentWidget(welcome);
+            welcome->setFocus();   // Esc goes back from here
+            return;
+        }
+        updateWelcome();
+    }
+    void leaveWelcome() {
+        welcomeDismissed = true;
+        center->setCurrentWidget(tabs);
+        if (current()) current()->setFocus();
+    }
+    void buildWelcome() {
+        welcome->settings = &settings;
+        welcome->actions = [this] {
+            auto key = [this](const QString &name) {
+                for (auto a : commands)
+                    if (a->text() == name) return shortcutText(a);
+                return QString();
+            };
+            QList<Welcome::Action> list;
+            // over open documents the first row leads back to the one that was in front
+            if (!untouched() && current())
+                list.append({"Back to " + (current()->path.isEmpty() ? QString("untitled") : QFileInfo(current()->path).fileName()),
+                             "Esc", [this] { leaveWelcome(); }});
+            list += QList<Welcome::Action>{
+                {"New File", key("New File"), [this] { untouched() ? leaveWelcome() : (void)openFile(); }},
+                {"Open Folder…", key("Open Folder…"), [this] {
+                     auto path = QFileDialog::getExistingDirectory(this, "Open Folder", workDir());
+                     if (!path.isEmpty()) { setRoot(path); leaveWelcome(); }
+                 }},
+                {"Open File…", key("Open File…"), [this] {
+                     for (auto p : QFileDialog::getOpenFileNames(this, "Open", root)) openFile(p);
+                 }},
+                {"Go to File", "Ctrl+P", [this] { palette->open(""); }},
+                {"Theme: " + lookName(), key("Theme…"), [this] { pickLook(); }},
+                {QString("Vi Mode: ") + (viAction && viAction->isChecked() ? "On" : "Off"), {}, [this] { viAction->toggle(); }},
+                {"Preferences…", "Ctrl+,", [this] { openSettings(); }},
+            };
+            return list;
+        };
+        welcome->recent = [this] {
+            QList<Welcome::Recent> list;
+            for (const auto &path : settings.value("recentFolders").toStringList())
+                if (QFileInfo(path).isDir())
+                    list.append({QFileInfo(path).fileName(), path, true, [this, path] { setRoot(path); leaveWelcome(); }});
+            for (const auto &path : settings.value("recentFiles").toStringList())
+                if (QFileInfo(path).isFile())
+                    list.append({QFileInfo(path).fileName(), path, false, [this, path] { openFile(path); }});
+            return list;
+        };
+        welcome->editLogin = [this] { askGitHubLogin(); };
+        welcome->setFocusPolicy(Qt::StrongFocus);
+        auto back = new QShortcut(QKeySequence(Qt::Key_Escape), welcome, [this] { if (!untouched()) leaveWelcome(); });
+        back->setContext(Qt::WidgetWithChildrenShortcut);
+    }
+    void editNickname() {
+            auto name=prompt->text("Display name","Only on the Weles welcome page. Clear to use your Git or system name.",
+                                   settings.value("welcome/nickname").toString(),"Nickname","Save");
+            if (!name.isNull()) welcome->setNickname(name);
+    }
+    void askGitHubLogin() {
+        auto login = prompt->text("GitHub username", "For the picture and the contributions on the welcome page. "
+                                  "Only public data is read; leave it empty to count your local commits instead.",
+                                  welcome->currentLogin(), "username", "Save");
+        if (!login.isNull()) welcome->setLogin(login.trimmed().remove('@'));
+    }
+
+    // ---- Vi -------------------------------------------------------------------------------------------------------
+    static Vi *viOf(Buffer *b) { return b ? static_cast<Vi *>(b->property("weles-vi").value<QObject *>()) : nullptr; }
+    void updateViStatus() {
+        auto vi = viOf(current());
+        const bool on = vi && vi->enabled();
+        viLabel->setVisible(on);
+        if (!on) return;
+        const auto mode = vi->mode();
+        const QString bg = mode == Vi::Insert ? "#30a14e" : mode == Vi::Normal ? theme.accent : theme.amber;
+        const QString ink = mode == Vi::Normal ? theme.onAccent : "#ffffff";
+        viLabel->setText(vi->label() + (vi->pending().isEmpty() ? QString() : "  " + vi->pending()));
+        viLabel->setStyleSheet(QString("QLabel { background: %1; color: %2; border-radius: 5px; padding: 1px 8px; "
+                                       "font-weight: 700; font-size: 11px; letter-spacing: 0.5px; }").arg(bg, mode == Vi::Visual || mode == Vi::VisualLine ? "#1d1d1f" : ink));
+    }
+    void attachVi(Buffer *b) {
+        auto vi = new Vi(b);
+        b->setProperty("weles-vi", QVariant::fromValue<QObject *>(vi));
+        vi->setEnabled(viAction->isChecked());
+        vi->modeChanged = [this, b] { if (b == current()) updateViStatus(); };
+        vi->dismissSuggestions = [this,b] {
+            b->autoComplete.stop();
+            b->triggered = false;
+            b->hidePopup();
+            if (requestedBuffer == b) requestedBuffer = nullptr;
+            if (editTarget == b) stopEdit();
+        };
+        vi->shift = [b](bool in) { b->indentLines(in); };
+        vi->search = [this](bool) { openFind(false); };
+        vi->searchNext = [this](bool backward) {
+            if (findBox->text().isEmpty()) return message("Nothing to search for: / starts a search");
+            if (!findNext(backward)) message("No matches");
+        };
+        vi->searchWord = [this](const QString &word, bool backward) {
+            if (word.isEmpty()) return;
+            findBox->setText(word);
+            if (!findNext(backward)) message("No matches");
+        };
+        vi->ex = [this, b] { exCommand(b); };
+    }
+    void exCommand(Buffer *b) {
+        const auto line = prompt->text("Command", {}, {}, "w   q   wq   q!   wa   42   e file   %s/old/new/g", "Run").trimmed();
+        if (line.isEmpty() || !b) return;
+        auto vi = viOf(b);
+        bool number = false;
+        const int n = line.toInt(&number);
+        const auto word = line.section(' ', 0, 0), arg = line.section(' ', 1).trimmed();
+        auto close = [this, b] {
+            if (tabs->count() == 1 && b->path.isEmpty() && !b->document()->isModified()) return void(this->close());
+            closeTab(tabs->indexOf(b));
+        };
+        if (number) { pushSpot(); b->goToLine(qMax(0, n - 1)); }
+        else if (line == "$") { pushSpot(); b->goToLine(b->document()->blockCount() - 1); }
+        else if (word == "w" && arg.isEmpty()) save(b);
+        else if (word == "w") { b->path = QFileInfo(QDir(workDir()), arg).absoluteFilePath(); b->newPath = !QFileInfo::exists(b->path); save(b); }
+        else if (line == "wq" || line == "x") { if (save(b)) close(); }
+        else if (line == "q") { if (b->document()->isModified()) message("Unsaved changes: :w to save, :q! to discard"); else close(); }
+        else if (line == "q!") { b->document()->setModified(false); close(); }
+        else if (line == "wa") saveAll();
+        else if (line == "qa" || line == "qa!" || line == "wqa") { if (line == "wqa") saveAll(); this->close(); }
+        else if (word == "e" || word == "edit") { if (!arg.isEmpty()) openFile(QFileInfo(QDir(workDir()), arg).absoluteFilePath(), true); }
+        else if (line == "noh" || line == "nohlsearch") closeFind();
+        else if (line == "set wrap" || line == "set nowrap") wrapAction->setChecked(line == "set wrap");
+        else if (vi && vi->substitute(line)) message("Replaced");
+        else message("Not a command: " + line);
+    }
+
+    void paintChrome() {
+        for (auto it = glyphs.begin(); it != glyphs.end(); ++it) {
+            QByteArray svg = QString(R"(<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 24 24"><path d="%1" stroke="%2" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>)")
+                .arg(it.value(), theme.fg).toUtf8();
+            QPixmap image;
+            image.loadFromData(svg, "SVG");
+            it.key()->setIcon(QIcon(image));
+        }
+    }
+    void buildChrome() {
+        auto header = new QWidget;
+        header->setObjectName("workspaceBar");
+        auto row = new QHBoxLayout(header);
+        row->setContentsMargins(8, 4, 8, 4);
+        row->setSpacing(3);
+        auto button = [this, row](QString path, QString tip, auto fn, QToolButton *b = new QToolButton) {
+            b->setToolTip(tip);
+            b->setAccessibleName(tip);
+            b->setAutoRaise(true);
+            b->setFocusPolicy(Qt::NoFocus);
+            b->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+            b->setIconSize({17,17});
+            glyphs.insert(b, path);
+            connect(b, &QToolButton::clicked, this, fn);
+            row->addWidget(b);
+            return b;
+        };
+        auto menu = button("M4 6H20 M4 12H20 M4 18H20", "Main menu (F10)", [] {});
+        menu->setMenu(applicationMenu);
+        menu->setPopupMode(QToolButton::InstantPopup);
+        new QShortcut(QKeySequence(Qt::Key_F10), this, [menu] { menu->showMenu(); });
+        button("M2 6V19H22V7H12L10 4H2Z M2 10H22", "Project folder", [this] {
+            if (root.isEmpty()) {
+                auto path = QFileDialog::getExistingDirectory(this, "Open Folder", workDir());
+                if (!path.isEmpty()) setRoot(path);
+            } else pickRecentFolder();
+        }, projectButton);
+        row->addWidget(branchButton);
+        row->addStretch();
+        button("M20 12H4 M10 6L4 12L10 18", "Back (Alt+Left)", [this]{ travel(back,forward); });
+        button("M4 12H20 M14 6L20 12L14 18", "Forward (Alt+Right)", [this]{ travel(forward,back); });
+        auto finder = button("M17 10A7 7 0 1 1 3 10A7 7 0 1 1 17 10 M15 15L21 21", "Go to file (Ctrl+P)", [this]{ palette->open(""); });
+        finder->setText("Go to file      Ctrl P");
+        finder->setObjectName("finder");
+        finder->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+        finder->setMaximumWidth(330);
+        row->setStretchFactor(finder, 2);
+        row->addStretch();
+        button("M4 4H20V20H4Z M7 9L10 12L7 15 M12 15H16", "Terminal (Ctrl+`)", [this]{ openTerminal(); });
+        button("M4 6L6 8L10 4 M12 6H20 M4 14L6 16L10 12 M12 14H20", "TODOs (Ctrl+Shift+T)", [this]{ showProject(0); });
+        button("M3 4H21V20H3Z M15 4V20", "Toggle project (Ctrl+B)", [this]{ sidebarAction->trigger(); });
+        button("M12 8A4 4 0 1 1 11.99 8 M12 2V4 M12 20V22 M4.93 4.93L6.34 6.34 M17.66 17.66L19.07 19.07 M2 12H4 M20 12H22 M4.93 19.07L6.34 17.66 M17.66 6.34L19.07 4.93",
+               "Preferences (Ctrl+,)", [this]{ openSettings(); });
+        button("M8 12C2 4 6 0 10 9L12 12L15 5C19 -1 21 5 17 12C23 19 14 23 8 20C3 18 4 14 8 12Z M9 16H9.2 M15 16H15.2",
+               "ZORIA actions", []{}, shellButton);
+        shellButton->setObjectName("desktopActions");
+        if (welesZoria) shellButton->setMenu(menus["ZORIA"]);
+        shellButton->setPopupMode(QToolButton::InstantPopup);
+        shellButton->setVisible(zoriaPanelEnabled);
+        if (welesZoria) connect(menus["ZORIA"], &QMenu::aboutToShow, this, [this]{ desktopStatus(); });
+        setMenuWidget(header);
+        auto pages = tabs->findChild<QStackedWidget *>(Qt::FindDirectChildrenOnly);
+        trail = new QWidget(pages);
+        pages->installEventFilter(this);
+        trail->setObjectName("trail");
+        auto crumbs = new QHBoxLayout(trail);
+        crumbs->setContentsMargins(12, 1, 6, 1);
+        crumbs->setSpacing(4);
+        crumbs->addWidget(pathButton);
+        pathButton->setToolTip("Show file in project");
+        connect(pathButton, &QToolButton::clicked, this, [this]{ if (current()) revealInSidebar(current()); });
+        crumbs->addWidget(new QLabel("›"));
+        crumbs->addWidget(symbolButton);
+        symbolButton->setObjectName("symbol");
+        connect(symbolButton, &QToolButton::clicked, this, [this]{ outline(); });
+        crumbs->addStretch();
+        auto add = new QToolButton;
+        add->setText("+");
+        add->setToolTip("New tab (Ctrl+N)");
+        connect(add, &QToolButton::clicked, this, [this]{ openFile(); });
+        tabs->setCornerWidget(add);
+        symbolTimer.setSingleShot(true);
+        symbolTimer.setInterval(350);
+        connect(&symbolTimer, &QTimer::timeout, this, [this]{ updateSymbols(); });
+        connect(tabs, &QTabWidget::currentChanged, this, [this] {
+            symbols.clear();
+            updateTrail();
+            symbolTimer.start();
+        });
+        positionTrail();
+    }
+    QWidget *trail = nullptr;
+    void positionTrail() {
+        auto pages = trail->parentWidget();
+        trail->setVisible(showTrailEnabled);
+        const int h = showTrailEnabled ? trail->sizeHint().height() : 0;
+        if (pages->contentsMargins().top() != h)
+            pages->setContentsMargins(0,h,0,0);
+        if (showTrailEnabled)
+            trail->setGeometry(0,0,pages->width(),h);
+        updateTrail();
+    }
+    void buildMenus() {
+        for (auto name : {"File", "Edit", "Selection", "View", "Go", "Debug", "Assistant", "Settings", "ZORIA", "Help"})
+            if (welesZoria || QString(name) != "ZORIA") menus[name] = applicationMenu->addMenu(QString("&") + name);
+        using K = QKeySequence;
+        // File
+        command("File", "New File", {K::New}, [this] { openFile(); });
+        command("File", "Open File…", {K::Open}, [this] {
+            for (auto p : QFileDialog::getOpenFileNames(this, "Open", root))
+                openFile(p);
+        });
+        command("File", "Open Folder…", {K("Ctrl+K, Ctrl+O")}, [this] {
+            auto dir = QFileDialog::getExistingDirectory(this, "Open Folder", root.isEmpty() ? QDir::homePath() : root);
+            if (!dir.isEmpty())
+                setRoot(dir);
+        });
+        command("File", "Open Recent…", {K("Ctrl+R")}, [this] { pickRecentFolder(); });
+        menus["File"]->addSeparator();
+        command("File", "Save", {K::Save}, [this] { onBuffer([this](Buffer *b) { save(b); }); });
+        command("File", "Save As…", {K::SaveAs}, [this] { onBuffer([this](Buffer *b) { save(b, true); }); });
+        command("File", "Save All", {K("Ctrl+Alt+S")}, [this] { saveAll(); });
+        command("File", "Revert File", {}, [this] {
+            onBuffer([this](Buffer *b) {
+                QFile f(b->path);
+                if (b->path.isEmpty() || !f.open(QIODevice::ReadOnly))
+                    return message("Nothing to revert to");
+                reload(b, f.readAll());
+            });
+        });
+        menus["File"]->addSeparator();
+        command("File", "Close Tab", {K("Ctrl+W"), K("Ctrl+F4")}, [this] { closeTab(tabs->currentIndex()); });
+        command("File", "Close Other Tabs", {}, [this] { closeOthers(tabs->currentIndex()); });
+        command("File", "Close Folder", {}, [this] {
+            root.clear();
+            loadTasks();
+            tree->setRootIndex({});
+            sidebarTitle->clear();
+            files.clear();
+            setSidebar(false);
+            refreshBranch();
+            refresh();
+        });
+        menus["File"]->addSeparator();
+        command("File", "Quit", {K::Quit}, [this] { close(); });
+        // Edit
+        command("Edit", "Undo", {K::Undo}, [this] { onBuffer([](Buffer *b) { b->undo(); }); });
+        command("Edit", "Redo", {K::Redo}, [this] { onBuffer([](Buffer *b) { b->redo(); }); });
+        menus["Edit"]->addSeparator();
+        command("Edit", "Cut", {K::Cut}, [this] { onBuffer([](Buffer *b) { b->cut(); }); });
+        command("Edit", "Copy", {K::Copy}, [this] { onBuffer([](Buffer *b) { b->copy(); }); });
+        command("Edit", "Paste", {K::Paste}, [this] { onBuffer([](Buffer *b) { b->paste(); }); });
+        menus["Edit"]->addSeparator();
+        command("Edit", "Find", {K::Find}, [this] { openFind(false); });
+        command("Edit", "Replace", {K("Ctrl+H")}, [this] { openFind(true); });
+        command("Edit", "Find Next", {K::FindNext}, [this] {
+            if (!findNext(false))
+                message("No matches");
+        });
+        command("Edit", "Find Previous", {K::FindPrevious}, [this] {
+            if (!findNext(true))
+                message("No matches");
+        });
+        command("Edit", "Find in Folder", {K("Ctrl+Shift+F")}, [this] { openSearch(); });
+        menus["Edit"]->addSeparator();
+        command("Edit", "Toggle Comment", {K("Ctrl+/")}, [this] {
+            onBuffer([this](Buffer *b) {
+                if (!b->toggleComment())
+                    message("No comment syntax known for " + (b->lang.isEmpty() ? QString("plain text") : b->lang));
+            });
+        });
+        command("Edit", "Indent", {K("Ctrl+]")}, [this] { onBuffer([](Buffer *b) { b->indentLines(true); }); });
+        command("Edit", "Outdent", {K("Ctrl+[")}, [this] { onBuffer([](Buffer *b) { b->indentLines(false); }); });
+        command("Edit", "Format Document", {K("Ctrl+Shift+I"), K("Alt+Shift+F")}, [this] { formatDocument(); });
+        command("Edit", "Trim Trailing Whitespace", {}, [this] { onBuffer([](Buffer *b) { b->trimTrailingWhitespace(); }); });
+        command("Edit", "Sort Lines", {K("F9")}, [this] { onBuffer([](Buffer *b) { b->sortLines(); }); });
+        command("Edit", "Upper Case", {}, [this] { onBuffer([](Buffer *b) { b->transformCase(true); }); });
+        command("Edit", "Lower Case", {}, [this] { onBuffer([](Buffer *b) { b->transformCase(false); }); });
+        pairsAction = toggle("Edit", "Auto-close Brackets and Quotes", {}, settings.value("autoPairs", true).toBool(),
+                             [this](bool on) {
+                                 settings.setValue("autoPairs", on);
+                                 for (auto b : buffers())
+                                     b->autoClose = on;
+                                 if (settingsDialog) settingsDialog->refreshValues();
+                             });
+        // Selection
+        command("Selection", "Select All", {K::SelectAll}, [this] { onBuffer([](Buffer *b) { b->selectAll(); }); });
+        command("Selection", "Select Line", {K("Ctrl+L")}, [this] { onBuffer([](Buffer *b) { b->selectLine(); }); });
+        command("Selection", "Select Next Occurrence", {K("Ctrl+D")},
+                [this] { onBuffer([](Buffer *b) { b->selectNextOccurrence(); }); });
+        menus["Selection"]->addSeparator();
+        command("Selection", "Move Line Up", {K("Alt+Up")}, [this] { onBuffer([](Buffer *b) { b->moveLines(-1); }); });
+        command("Selection", "Move Line Down", {K("Alt+Down")}, [this] { onBuffer([](Buffer *b) { b->moveLines(1); }); });
+        command("Selection", "Duplicate Line", {K("Ctrl+Shift+D")},
+                [this] { onBuffer([](Buffer *b) { b->duplicateLines(); }); });
+        command("Selection", "Delete Line", {K("Ctrl+Shift+K")}, [this] { onBuffer([](Buffer *b) { b->deleteLines(); }); });
+        // View
+        command("View", "Command Palette…", {K("Ctrl+Shift+P"), K("F1")}, [this] { palette->open(">"); });
+        sidebarAction = toggle("View", "Sidebar", {K("Ctrl+B")}, false, [this](bool on) {
+            if (on && projectPages->currentIndex()==0 && root.isEmpty() && current() && !current()->path.isEmpty())
+                setRoot(QFileInfo(current()->path).absolutePath(), false);
+            if (!sidebar->isHidden() != on)
+                setSidebar(on);
+        });
+        command("View", "Reveal Active File in Sidebar", {K("Ctrl+Shift+E")},
+                [this] { onBuffer([this](Buffer *b) { revealInSidebar(b); }); });
+        command("View", "Panel", {K("Ctrl+J")}, [this] {
+            if (panel->isVisible()) {
+                panel->hide();
+                if (current()) current()->setFocus();
+            } else {
+                showPanel(panel->currentIndex());
+                if (panel->currentIndex()>=2) panel->currentWidget()->setFocus();
+            }
+        });
+        command("View", "Project Tasks and File TODOs", {K("Ctrl+Shift+T")}, [this] { showProject(0); });
+        command("View", "Commit History", {K("Ctrl+Shift+G")}, [this] { showProject(1); });
+        command("View", "Problems", {K("Ctrl+Shift+M")}, [this] { showPanel(0); });
+        previewAction = toggle("View", "Markdown Preview", {K("Ctrl+Shift+V")}, false, [this](bool on) {
+            preview->setVisible(on);
+            if (on && editorRow->sizes().value(1) < 80)
+                editorRow->setSizes({editorRow->width() / 2, editorRow->width() / 2});
+            updatePreview();
+        });
+        menus["View"]->addSeparator();
+        wrapAction = toggle("View", "Word Wrap", {K("Alt+Z")}, settings.value("wrap", false).toBool(), [this](bool on) {
+            settings.setValue("wrap", on);
+            for (auto b : buffers())
+                b->setWrap(on);
+            if (settingsDialog) settingsDialog->refreshValues();
+        });
+        whitespaceAction = toggle("View", "Show Whitespace", {}, settings.value("whitespace", false).toBool(),
+                                  [this](bool on) {
+                                      settings.setValue("whitespace", on);
+                                      for (auto b : buffers())
+                                          b->setWhitespace(on);
+                                      if (settingsDialog) settingsDialog->refreshValues();
+                                  });
+        guidesAction = toggle("View", "Indent Guides", {}, settings.value("guides", true).toBool(), [this](bool on) {
+            settings.setValue("guides", on);
+            for (auto b : buffers()) {
+                b->guides = on;
+                b->refreshGutter();
+            }
+            if (settingsDialog) settingsDialog->refreshValues();
+        });
+        rulerAction = toggle("View", QString("Ruler at Column %1").arg(rulerColumn), {}, settings.value("ruler", false).toBool(), [this](bool on) {
+            settings.setValue("ruler", on);
+            for (auto b : buffers()) {
+                b->ruler = on ? rulerColumn : 0;
+                b->refreshGutter();
+            }
+            if (settingsDialog) settingsDialog->refreshValues();
+        });
+        hiddenAction = toggle("View", "Show Hidden Files in Sidebar", {}, settings.value("workspace/showHidden", false).toBool(), [this](bool on) {
+            settings.setValue("workspace/showHidden", on);
+            fsModel->setFilter(QDir::AllEntries | QDir::NoDotAndDotDot | (on ? QDir::Hidden : QDir::Filters()));
+            if (settingsDialog) settingsDialog->refreshValues();
+        });
+        if (hiddenAction->isChecked())
+            fsModel->setFilter(QDir::AllEntries | QDir::NoDotAndDotDot | QDir::Hidden);
+        menus["View"]->addSeparator();
+        command("View", "Zoom In", {K::ZoomIn, K("Ctrl+=")}, [this] { applyZoom(1); });
+        command("View", "Zoom Out", {K::ZoomOut}, [this] { applyZoom(-1); });
+        command("View", "Reset Zoom", {K("Ctrl+0")}, [this] { applyZoom(0); });
+        menus["View"]->addSeparator();
+        command("View", "Language Mode…", {K("Ctrl+K, M")}, [this] { pickLanguage(); });
+        command("View", "Indentation…", {}, [this] { pickIndent(); });
+        command("View", "Toggle Line Endings (LF/CRLF)", {}, [this] {
+            onBuffer([this](Buffer *b) {
+                b->crlf = !b->crlf;
+                b->document()->setModified(true);
+                refresh();
+            });
+        });
+        // Go
+        command("Go", "Go to File…", {K("Ctrl+P")}, [this] { palette->open(""); });
+        command("Go", "Go to Line…", {K("Ctrl+G")}, [this] { palette->open(":"); });
+        command("Go", "Go to Definition", {K("F12")}, [this] { lookup(false); });
+        command("Go", "Find References", {K("Shift+F12")}, [this] { languageAction("references"); });
+        command("Go", "Rename Symbol…", {K("F2")}, [this] { languageAction("rename"); });
+        command("Go", "Signature Help", {K("Ctrl+Shift+Space")}, [this] { languageAction("signatureHelp"); });
+        command("Go", "Code Actions…", {K("Ctrl+.")}, [this] { languageAction("codeAction"); });
+        command("Go", "Trigger Completion", {K("Ctrl+Space")}, [this] { lookup(true); });
+        command("Go", "Back", {K("Alt+Left"), K("Ctrl+Alt+-")}, [this] { travel(back, forward); });
+        command("Go", "Forward", {K("Alt+Right"), K("Ctrl+Shift+-")}, [this] { travel(forward, back); });
+        menus["Go"]->addSeparator();
+        command("Go", "Next Problem", {K("F8")}, [this] { nextProblem(1); });
+        command("Go", "Previous Problem", {K("Shift+F8")}, [this] { nextProblem(-1); });
+        command("Go", "Next Tab", {K("Ctrl+Tab"), K("Ctrl+PgDown")},
+                [this] { tabs->setCurrentIndex((tabs->currentIndex() + 1) % tabs->count()); });
+        command("Go", "Previous Tab", {K("Ctrl+Shift+Tab"), K("Ctrl+PgUp")},
+                [this] { tabs->setCurrentIndex((tabs->currentIndex() + tabs->count() - 1) % tabs->count()); });
+        for (int i = 1; i <= 9; ++i) {
+            auto a = new QShortcut(QKeySequence(QString("Alt+%1").arg(i)), this);
+            connect(a, &QShortcut::activated, this, [this, i] {
+                tabs->setCurrentIndex(i == 9 ? tabs->count() - 1 : qMin(i - 1, tabs->count() - 1));
+            });
+        }
+        menus["Go"]->addSeparator();
+        command("Go", welesZoria ? "STYX: Send Selection" : "Open Selection", {K("Ctrl+Return"), K("Ctrl+Enter")},
+                [this] { onBuffer([this](Buffer *b) { route(b); }); });
+        command("Go", "File Outline", {K("Ctrl+Shift+O")}, [this] { outline(); });
+        const char *desk = welesZoria ? "ZORIA" : "Go";
+        if (welesZoria) command("ZORIA", "Reveal in INDEX", {}, [this]{ revealFile(); });
+        command("View", "Toggle Terminal", {K("Ctrl+`"), K("Ctrl+Alt+T")}, [this]{ openTerminal(); });
+        command(desk, "External Terminal in Project", {}, [this]{ externalTerminal(); });
+        command(desk, "Copy File and Line", {K("Ctrl+Alt+C")}, [this]{ copyLocation(); });
+        if (welesZoria) {
+            command("ZORIA", "Add Selection to Today…", {}, [this]{ desktopTask(); });
+            command("ZORIA", "STYX · Open Selection", {}, [this]{ if (current()) route(current()); });
+        }
+        // Debug
+        command("Debug", "Debug Executable…", {K("F5")}, [this] { debugProgram(); });
+        // Assistant
+        command("Assistant", "Open Assistant", {K("Ctrl+K, Ctrl+A")}, [this] { showAi(); });
+        command("Assistant", "Ask About Selection", {K("Ctrl+K, Ctrl+Q")}, [this] { askAboutSelection(); });
+        command("Assistant", "MI · Complete Line…", {K("Ctrl+K, Ctrl+J")}, [this] { requestEdit(true); });
+        command("Assistant", "Cancel MI Edit", {}, [this] { stopEdit(); });
+        command("Assistant", "Rewrite Selection…", {K("Ctrl+K, Ctrl+I")}, [this] { requestEdit(false); });
+        command("Assistant", "Insert Code from Last Answer", {}, [this] { insertAiCode(); });
+        menus["Assistant"]->addSeparator();
+        command("Assistant", "Choose Model…", {}, [this] { pickAiModel(); });
+        command("Assistant", "New Chat", {}, [this] { aiPanel->clear(); });
+        menus["Assistant"]->addSeparator();
+        command("Assistant", "Assistant Settings…", {}, [this] { openSettings(3); });
+        // Settings (categorized preferences dialog + essential quick switches)
+        command("Settings", "Preferences…", {K::Preferences, K("Ctrl+,")}, [this] { openSettings(); });
+        menus["Settings"]->addSeparator();
+        command("Settings", "Editor & Formatting…", {}, [this] { openSettings(0); });
+        command("Settings", "Appearance & Themes…", {}, [this] { openSettings(1); });
+        command("Settings", welesZoria ? "ZORIA & Workspace…" : "Workspace…", {}, [this] { openSettings(2); });
+        command("Settings", "Assistant & Models…", {}, [this] { openSettings(3); });
+        command("Settings", "Accounts & TUI Apps…", {}, [this] { openSettings(4); });
+        menus["Settings"]->addSeparator();
+        command("Settings", "Theme…", {K("Ctrl+K, Ctrl+T")}, [this] { pickLook(); });
+        command("Settings", "Syntax Theme…", {}, [this] { pickSyntaxTheme(); });
+        command("Settings", "Edit Shortcuts…", {}, [this] { editKeys(); });
+        command("Settings", "Reload Shortcuts", {}, [this] { loadKeys(true); });
+        scriptsMenu = menus["Settings"]->addMenu("Scripts");
+        scriptsMenu->menuAction()->setVisible(false);
+        command("Settings", "New JSON Theme…", {}, [this] { createLook(); });
+        viAction = toggle("Settings", "Vi Mode", {K("Ctrl+K, Ctrl+V")}, settings.value("vi", false).toBool(), [this](bool on) {
+            settings.setValue("vi", on);
+            for (auto b : buffers())
+                if (auto vi = viOf(b)) vi->setEnabled(on);
+            updateViStatus();
+            message(on ? "Vi mode on · i inserts, Esc returns to normal, : runs a command" : "Vi mode off");
+            if (center->currentWidget() == welcome) welcome->refresh();
+            if (settingsDialog) settingsDialog->refreshValues();
+        });
+        if (welesZoria)
+            zoriaPanelAction = toggle("Settings", "Show ZORIA Panel", {}, zoriaPanelEnabled, [this](bool on) {
+                setZoriaPanel(on);
+            });
+        // Help
+        command("Help", "Welcome", {}, [this] { showWelcome(); });
+        command("Help", "Keyboard Shortcuts", {}, [this] { openSettings(5); });
+        command("Help", "About Weles", {}, [this] {
+            prompt->choose(welesZoria ? "Weles — ZORIA's text and code editor" : "Weles — text and code editor",
+                           "Ctrl+P files · Ctrl+Shift+P commands · Ctrl+, settings · Ctrl+B sidebar · Ctrl+Shift+F search\n\n"
+                           "Language servers when installed: clangd, pyright/pylsp, rust-analyzer, gopls, "
+                           "typescript-language-server, bash-language-server, lua-language-server, zls, qmlls.\n\n"
+                           + QString(welesZoria ? "STYX: Ctrl+click or Ctrl+Enter on a selection sends it where it belongs."
+                                                : "Ctrl+click or Ctrl+Enter on a file name or a link opens it.")
+                           + " Vi mode: Settings → Vi Mode.", {"OK"});
+        });
+        setAiEnabled(aiEnabled);
+        if (welesZoria && !zoriaPanelEnabled) {
+            menus["ZORIA"]->menuAction()->setVisible(false);
+            for (auto a : menus["ZORIA"]->actions())
+                a->setEnabled(false);
+        }
+    }
+    QToolButton *toolButton(const QString &text, const QString &tip, bool checkable = false) {
+        auto b = new QToolButton;
+        b->setText(text);
+        b->setToolTip(tip);
+        b->setCheckable(checkable);
+        b->setAutoRaise(true);
+        b->setFocusPolicy(Qt::NoFocus);
+        return b;
+    }
+    void buildFindBar() {
+        findBar->setObjectName("findbar");
+        auto layout = new QVBoxLayout(findBar);
+        layout->setContentsMargins(8, 6, 8, 6);
+        layout->setSpacing(4);
+        auto findRow = new QHBoxLayout;
+        findBox->setPlaceholderText("Find");
+        findCase->setText("Aa");
+        findCase->setToolTip("Match case");
+        findWord->setText("ab");
+        findWord->setToolTip("Whole word");
+        findRegexButton->setText(".*");
+        findRegexButton->setToolTip("Regular expression");
+        for (auto b : {findCase, findWord, findRegexButton}) {
+            b->setCheckable(true);
+            b->setFocusPolicy(Qt::NoFocus);
+            connect(b, &QToolButton::toggled, this, [this] { updateFind(); });
+        }
+        auto prev = toolButton("↑", "Previous match (Shift+Enter)"), next = toolButton("↓", "Next match (Enter)"),
+             close = toolButton("✕", "Close (Esc)");
+        connect(prev, &QToolButton::clicked, this, [this] { findNext(true); });
+        connect(next, &QToolButton::clicked, this, [this] { findNext(false); });
+        connect(close, &QToolButton::clicked, this, [this] { closeFind(); });
+        findCount->setMinimumWidth(90);
+        findRow->addWidget(findBox, 1);
+        for (auto w : std::initializer_list<QWidget *>{findCase, findWord, findRegexButton, findCount, prev, next, close})
+            findRow->addWidget(w);
+        layout->addLayout(findRow);
+        auto replaceLayout = new QHBoxLayout(replaceRow);
+        replaceLayout->setContentsMargins(0, 0, 0, 0);
+        replaceBox->setPlaceholderText("Replace   ($1 or \\1 for groups with .*)");
+        auto one = toolButton("Replace", "Replace this match"), all = toolButton("All", "Replace all (Ctrl+Alt+Enter)");
+        connect(one, &QToolButton::clicked, this, [this] { replaceOne(); });
+        connect(all, &QToolButton::clicked, this, [this] { replaceAll(); });
+        replaceLayout->addWidget(replaceBox, 1);
+        replaceLayout->addWidget(one);
+        replaceLayout->addWidget(all);
+        layout->addWidget(replaceRow);
+        findBar->hide();
+        connect(findBox, &QLineEdit::textChanged, this, [this] {
+            updateFind();
+            findNext(false, true);
+        });
+        findBox->installEventFilter(this);
+        replaceBox->installEventFilter(this);
+    }
+    bool eventFilter(QObject *obj, QEvent *e) override {
+        if (obj == editTarget && e->type() == QEvent::KeyPress) {
+            auto k = static_cast<QKeyEvent *>(e);
+            if (k->key() == Qt::Key_Escape) {
+                // Vi handles both cancellation and the mode transition on this same key.
+                if (auto vi = viOf(editTarget); vi && vi->enabled()) return false;
+                stopEdit();
+                return true;
+            }
+            if (k->key() == Qt::Key_Tab && !k->modifiers() && !editTarget->ghost.isEmpty()) {
+                auto b = editTarget.data();
+                auto text = b->ghost;
+                stopEdit();
+                auto c = b->textCursor();
+                c.beginEditBlock();
+                c.insertText(text);
+                c.endEditBlock();
+                b->setTextCursor(c);
+                return true;
+            }
+        }
+        if (trail && obj == trail->parentWidget() && (e->type() == QEvent::Resize || e->type() == QEvent::Show))
+            positionTrail();
+        if ((obj == findBox || obj == replaceBox) && e->type() == QEvent::KeyPress) {
+            auto k = static_cast<QKeyEvent *>(e);
+            if (k->key() == Qt::Key_Escape) {
+                closeFind();
+                return true;
+            }
+            if (k->key() == Qt::Key_Return || k->key() == Qt::Key_Enter) {
+                if (obj == replaceBox)
+                    (k->modifiers() & Qt::ControlModifier) ? replaceAll() : replaceOne();
+                else if (!findNext(k->modifiers() & Qt::ShiftModifier))
+                    message("No matches");
+                return true;
+            }
+        }
+        if (obj == tabs->tabBar() && e->type() == QEvent::MouseButtonRelease) {
+            auto m = static_cast<QMouseEvent *>(e);
+            if (m->button() == Qt::MiddleButton) {
+                int i = tabs->tabBar()->tabAt(m->position().toPoint());
+                if (i >= 0)
+                    closeTab(i);
+                return true;
+            }
+        }
+        if (obj == tabs->tabBar() && e->type() == QEvent::MouseButtonDblClick) {
+            if (tabs->tabBar()->tabAt(static_cast<QMouseEvent *>(e)->position().toPoint()) < 0) {
+                openFile();
+                return true;
+            }
+        }
+        return QMainWindow::eventFilter(obj, e);
+    }
+    void buildPanel() {
+        panel->setObjectName("panel");
+        panel->setDocumentMode(true);
+        panel->tabBar()->setDrawBase(false);
+        auto hidePanel = new QToolButton;
+        hidePanel->setText("⌄");
+        hidePanel->setToolTip("Hide panel (Ctrl+J)");
+        connect(hidePanel,&QToolButton::clicked,this,[this]{ panel->hide(); if (current()) current()->setFocus(); });
+        panel->setCornerWidget(hidePanel);
+        connect(panel,&QTabWidget::currentChanged,this,[this](int i){ if (i>=2) panel->currentWidget()->setFocus(); });
+        problems->setObjectName("diagnostics");
+        panel->addTab(problems, "Problems");
+        auto page = new QWidget;
+        page->setObjectName("searchpage");
+        auto layout = new QVBoxLayout(page);
+        layout->setContentsMargins(8, 6, 8, 4);
+        auto row = new QHBoxLayout;
+        searchBox->setPlaceholderText("Search in folder   (Enter)");
+        searchGlob->setPlaceholderText("files to include, e.g. *.cpp, src/*");
+        searchGlob->setMaximumWidth(260);
+        searchCase->setText("Aa");
+        searchCase->setToolTip("Match case");
+        searchRegex->setText(".*");
+        searchRegex->setToolTip("Regular expression");
+        for (auto b : {searchCase, searchRegex}) {
+            b->setCheckable(true);
+            b->setFocusPolicy(Qt::NoFocus);
+        }
+        row->addWidget(searchBox, 1);
+        row->addWidget(searchCase);
+        row->addWidget(searchRegex);
+        row->addWidget(searchGlob);
+        layout->addLayout(row);
+        layout->addWidget(searchStatus);
+        results->setHeaderHidden(true);
+        results->setUniformRowHeights(true);
+        layout->addWidget(results, 1);
+        panel->addTab(page, "Search");
+        connect(searchBox, &QLineEdit::returnPressed, this, [this] { runSearch(); });
+        connect(searchGlob, &QLineEdit::returnPressed, this, [this] { runSearch(); });
+        connect(results, &QTreeWidget::itemActivated, this, [this](QTreeWidgetItem *item) {
+            const auto path = item->data(0, Qt::UserRole).toString();
+            if (path.isEmpty())
+                return;
+            pushSpot();
+            if (auto b = openFile(path)) {
+                auto block = b->document()->findBlockByNumber(item->data(0, Qt::UserRole + 1).toInt());
+                QTextCursor c(block);
+                c.setPosition(block.position() + item->data(0, Qt::UserRole + 2).toInt());
+                c.setPosition(c.position() + item->data(0, Qt::UserRole + 3).toInt(), QTextCursor::KeepAnchor);
+                b->setTextCursor(c);
+                b->centerCursor();
+                b->setFocus();
+            }
+        });
+        connect(results, &QTreeWidget::itemClicked, results, &QTreeWidget::itemActivated);
+        connect(problems, &QListWidget::itemClicked, this, [this](QListWidgetItem *item) {
+            pushSpot();
+            if (auto b = openFile(item->data(Qt::UserRole).toString()))
+                b->go(item->data(Qt::UserRole + 1).toJsonObject());
+        });
+        panel->hide();
+    }
+    void buildSidebar() {
+        sidebar->setObjectName("sidebar");
+        auto layout = new QVBoxLayout(filesPage);
+        layout->setContentsMargins(0, 0, 0, 0);
+        layout->setSpacing(0);
+        sidebarTitle->setObjectName("sidebarTitle");
+        layout->addWidget(sidebarTitle);
+        layout->addWidget(tree, 1);
+        fsModel->setFilter(QDir::AllEntries | QDir::NoDotAndDotDot);
+        fsModel->setReadOnly(true);
+        tree->setModel(fsModel);
+        tree->setItemDelegate(new ProjectDelegate(tree));
+        for (int i = 1; i < fsModel->columnCount(); ++i)
+            tree->hideColumn(i);
+        tree->setHeaderHidden(true);
+        tree->setAnimated(true);
+        tree->setIndentation(14);
+        tree->setUniformRowHeights(true);
+        tree->setSortingEnabled(true);
+        tree->sortByColumn(0, Qt::AscendingOrder);
+        tree->setContextMenuPolicy(Qt::CustomContextMenu);
+        tree->setDragDropMode(QAbstractItemView::DragOnly);
+        connect(tree, &QTreeView::customContextMenuRequested, this, [this](const QPoint &p) { treeMenu(p); });
+        connect(tree, &QTreeView::activated, this, [this](const QModelIndex &index) {
+            if (!fsModel->isDir(index)) {
+                pushSpot();
+                openFile(fsModel->filePath(index));
+            }
+        });
+        connect(tree, &QTreeView::clicked, this, [this](const QModelIndex &index) {
+            if (fsModel->isDir(index))
+                tree->setExpanded(index, !tree->isExpanded(index));
+            else {
+                pushSpot();
+                openFile(fsModel->filePath(index));
+            }
+        });
+        sidebar->hide();
+    }
+    void buildStatusBar() {
+        statusBar()->setSizeGripEnabled(false);
+        statusBar()->addWidget(diagButton);
+        for (auto b : {serverButton, posButton, indentButton, eolButton, langButton})
+            statusBar()->addPermanentWidget(b);
+        statusBar()->addPermanentWidget(viLabel);   // permanent: a passing message does not cover the mode
+        viLabel->hide();
+        for (auto b : {diagButton, branchButton, serverButton, langButton, indentButton, eolButton, posButton}) {
+            b->setAutoRaise(true);
+            b->setFocusPolicy(Qt::NoFocus);
+        }
+        diagButton->setText("⊗ 0   ⚠ 0");
+        diagButton->setToolTip("Problems (Ctrl+Shift+M)");
+        branchButton->setToolTip("Git changes and history (Ctrl+Shift+G)");
+        connect(branchButton, &QToolButton::clicked, this, [this] { showProject(1); });
+        branchButton->hide();
+        serverButton->setToolTip("Language server");
+        langButton->setToolTip("Language mode — click to change");
+        indentButton->setToolTip("Indentation — click to change");
+        eolButton->setToolTip("Line endings — click to toggle LF/CRLF");
+        posButton->setToolTip("Go to line (Ctrl+G)");
+        connect(diagButton, &QToolButton::clicked, this, [this] { showPanel(0); });
+        connect(langButton, &QToolButton::clicked, this, [this] { pickLanguage(); });
+        connect(indentButton, &QToolButton::clicked, this, [this] { pickIndent(); });
+        connect(posButton, &QToolButton::clicked, this, [this] { palette->open(":"); });
+        connect(eolButton, &QToolButton::clicked, this, [this] {
+            onBuffer([this](Buffer *b) {
+                b->crlf = !b->crlf;
+                b->document()->setModified(true);
+                refresh();
+            });
+        });
+    }
+    void dragEnterEvent(QDragEnterEvent *e) override {
+        if (e->mimeData()->hasUrls())
+            e->acceptProposedAction();
+    }
+    void dropEvent(QDropEvent *e) override { openUrls(e->mimeData()->urls()); }
+    void resizeEvent(QResizeEvent *e) override {
+        QMainWindow::resizeEvent(e);
+        if (auto finder = findChild<QToolButton *>("finder"))
+            finder->setText(width() < 780 ? "Ctrl P" : "Go to file      Ctrl P");
+        if (palette->isVisible())
+            palette->open(QString());   // re-centre; the query is short-lived anyway
+    }
+
+public:
+    Buffer *openFile(QString path = {}, bool allowNew = false) {
+        if (path.isEmpty() && center->currentWidget() == welcome && untouched() && current()) {
+            leaveWelcome();   // the empty tab behind the welcome page is the new file
+            return current();
+        }
+        QByteArray bytes;
+        bool creating = false;
+        if (!path.isEmpty()) {
+            QFileInfo info(path);
+            if (info.isDir()) {
+                setRoot(path);
+                return nullptr;
+            }
+            creating = allowNew && !info.exists() && !info.isSymLink() && info.dir().exists();
+            if (!creating && (!info.isFile() || info.size() > 16 * 1024 * 1024)) {
+                message("Expected a text file up to 16 MiB: " + path);
+                return nullptr;
+            }
+            path = creating ? info.absoluteFilePath() : info.canonicalFilePath();
+            for (auto b : buffers())
+                if (b->path == path) {
+                    if (center->currentWidget() == welcome) leaveWelcome();
+                    tabs->setCurrentWidget(b);
+                    b->setFocus();
+                    return b;
+                }
+            if (!creating) {
+                QFile f(path);
+                if (!f.open(QIODevice::ReadOnly)) {
+                    message(f.errorString());
+                    return nullptr;
+                }
+                bytes = f.readAll();
+                if (f.error() != QFile::NoError || bytes.contains('\0') || !bytes.isValidUtf8()) {
+                    message("Cannot read as UTF-8: " + path);
+                    return nullptr;
+                }
+            }
+        }
+        // an untouched Untitled tab gives way to the file that is opened
+        Buffer *spare = nullptr;
+        if (!path.isEmpty() && tabs->count() == 1 && current()->path.isEmpty() && !current()->document()->isModified() &&
+            current()->document()->isEmpty())
+            spare = current();
+        auto b = new Buffer;
+#ifdef WELES_ZORIA
+        b->setProperty("welesId", ++nextWinId);
+#endif
+        b->newPath = creating;
+        b->original = bytes;
+        b->path = path;
+        b->bom = bytes.startsWith(QByteArray::fromHex("efbbbf"));
+        b->crlf = bytes.contains("\r\n");
+        b->setPlainText(decode(bytes));
+        b->document()->setModified(false);
+        b->detectLanguage();
+        b->autoClose = pairsAction->isChecked();
+        b->guides = guidesAction->isChecked();
+        b->ruler = rulerAction->isChecked() ? rulerColumn : 0;
+        b->useTabs = defaultUseTabs;
+        b->indentWidth = defaultIndentWidth;
+        b->setWrap(wrapAction->isChecked());
+        b->setWhitespace(whitespaceAction->isChecked());
+        b->diagnosticOverrides = selectedLook() ? selectedLook()->diagnostics : QJsonObject{};
+        b->themedBase = !look.isEmpty();
+        b->applyTheme(theme, fontSize(), syntaxTheme, editorFontFamily);
+        if (autoDetectIndent)
+            b->detectIndent();
+        b->route = [this, b] { route(b); };
+        b->definition = [this] { lookup(false); };
+        b->completionRequested = [this](bool manual) { lookup(true, manual); };
+        b->hover = [this, b](QPoint global, int line, int col, QString diag) { hoverAt(b, global, line, col, diag); };
+        b->openUrls = [this](QList<QUrl> urls) { openUrls(urls); };
+        b->zoomed = [this](int d) { applyZoom(d); };
+        connect(b->document(), &QTextDocument::modificationChanged, this, [this, b] { title(b); });
+        connect(b, &Buffer::cursorPositionChanged, this, [this, b] {
+            if (b == current())
+                refresh();
+        });
+        connect(b, &Buffer::selectionChanged, this, [this, b] {
+            if (b == current())
+                refresh();
+        });
+        connect(b->document(), &QTextDocument::contentsChange, this, [this, b](int pos, int removed, int added) {
+#ifdef WELES_ZORIA
+            fsChanged(b, pos, removed, added);
+#else
+            (void)pos;
+#endif
+            if ((removed || added) && themeDocument(b)) previewLookTimer.start();
+            if ((removed || added) && !b->lang.isEmpty())
+                b->debounce.start();
+            if (b == current()) symbolTimer.start();
+            if (b == current() && fileTaskStatus->isVisible()) todoTimer.start();
+            if (b == current() && preview->isVisible())
+                previewTimer.start();
+            if (b == current() && findBar->isVisible())
+                QTimer::singleShot(0, this, [this] { updateFind(); });
+        });
+        connect(&b->debounce, &QTimer::timeout, b, [this, b] { sync(b); });
+        attachVi(b);
+#ifdef WELES_ZORIA
+        fsLog(b, "new");   // before the tab is added, which makes it the focus
+#endif
+        const int tabIndex = tabs->addTab(b, "");
+        auto close = new QToolButton;
+        close->setObjectName("closeDocument");
+        close->setText("×");
+        close->setFixedSize(18,18);
+        close->setToolTip("Close tab (Ctrl+W)");
+        close->setFocusPolicy(Qt::NoFocus);
+        connect(close, &QToolButton::clicked, b, [this,b]{ closeTab(tabs->indexOf(b)); });
+        tabs->tabBar()->setTabButton(tabIndex, QTabBar::RightSide, close);
+        tabs->setCurrentWidget(b);
+        if (spare)
+            closeTab(tabs->indexOf(spare));
+        if (!path.isEmpty()) {
+            if (auto saved = settings.value("cursor/" + path); saved.isValid()) {
+                QTextCursor c(b->document());
+                c.setPosition(qBound(0, saved.toInt(), b->document()->characterCount() - 1));
+                b->setTextCursor(c);
+                QTimer::singleShot(0, b, [b] { b->centerCursor(); });
+            }
+            if (!creating) {
+                remember(path);
+                watch(path);
+                refreshGit(b);
+            }
+            if (root.isEmpty() && autoGitRootEnabled)
+                if (auto repo = gitRoot(path); !repo.isEmpty())
+                    setRoot(repo, settings.value("sidebar", true).toBool());
+        }
+        refresh();
+        updateTrail();
+        if (!path.isEmpty() || tabs->count() > 1) center->setCurrentWidget(tabs);
+        updateWelcome();
+        updateViStatus();
+        b->setFocus();
+        sync(b);
+        return b;
+    }
+    void ensureDocument() { if (!current()) openFile(); }
+    void restoreSession() {
+        if (!restoreSessionEnabled)
+            return;
+        const auto folder = settings.value("session/root").toString();
+        if (!folder.isEmpty() && QFileInfo(folder).isDir())
+            setRoot(folder, settings.value("sidebar", true).toBool());
+        for (const auto &path : settings.value("session/files").toStringList())
+            if (QFileInfo(path).isFile())
+                openFile(path);
+        const auto active = settings.value("session/current").toString();
+        for (auto b : buffers())
+            if (b->path == active)
+                tabs->setCurrentWidget(b);
+        if (!settings.value("outerRight").isNull())
+            outer->restoreState(settings.value("outerRight").toByteArray());
+        sidebar->setVisible(!root.isEmpty() && settings.value("sidebar", true).toBool());
+        sidebarAction->setChecked(!sidebar->isHidden());
+    }
+    Weles() {
+        // once: what MIN saved (theme, session, tabs, tasks) comes along; a key Weles has already set wins
+        if (!settings.value("migratedFromMin", false).toBool()) {
+            QSettings legacy{"revish", "min"};
+            for (const auto &k : legacy.allKeys())
+                if (!settings.contains(k)) settings.setValue(k, legacy.value(k));
+            settings.setValue("migratedFromMin", true);
+        }
+        // MIN's JSON themes move to Weles's folder, once (a folder Weles already has stays as it is)
+        if (const auto oldThemes = QFileInfo(themeDir).dir().path().replace("/revish/weles", "/revish/min") + "/themes";
+            !QFileInfo::exists(themeDir) && QFileInfo(oldThemes).isDir()) {
+            QDir().mkpath(QFileInfo(themeDir).path());
+            QDir().rename(oldThemes, themeDir);
+        }
+        setObjectName("weles");
+        // An uninstalled checkout has no hicolor entry yet.
+        const auto icons = QCoreApplication::applicationDirPath() + "/../assets/app-icons/revish-weles";
+        QIcon mark;
+        if (QFileInfo::exists(icons + ".svg")) {
+            mark.addFile(icons + "-32.png", QSize(32, 32));
+            mark.addPixmap(QPixmap(icons + ".svg"));
+        }
+        setWindowIcon(QIcon::fromTheme("revish-weles", mark));
+        setAcceptDrops(true);
+        resize(1180, 780);
+        if (auto g = settings.value("geometry").toByteArray(); !g.isEmpty())
+            restoreGeometry(g);
+        zoom = settings.value("zoom", 0).toInt();
+        editorFontFamily = settings.value("editor/fontFamily").toString();
+        defaultUseTabs = settings.value("editor/useTabs", false).toBool();
+        defaultIndentWidth = settings.value("editor/indentWidth", 4).toInt();
+        autoDetectIndent = settings.value("editor/autoDetectIndent", true).toBool();
+        formatOnSave = settings.value("editor/formatOnSave", false).toBool();
+        trimOnSave = settings.value("editor/trimOnSave", false).toBool();
+        rulerColumn = qBound(40, settings.value("rulerColumn", 100).toInt(), 200);
+        zoriaPanelEnabled = welesZoria && settings.value("ui/zoriaPanel", settings.value("ui/zaiacPanel", true)).toBool();
+        showTrailEnabled = settings.value("ui/showTrail", true).toBool();
+        showStatusBarEnabled = settings.value("ui/showStatusBar", true).toBool();
+        restoreSessionEnabled = settings.value("session/restore", true).toBool();
+        autoGitRootEnabled = settings.value("workspace/autoGitRoot", true).toBool();
+        welcomeEnabled = settings.value("welcome/enabled", true).toBool();
+        aiEnabled = settings.value("ai/enabled", true).toBool();
+        syntaxTheme = settings.value("syntaxTheme").toString();
+        look = settings.value("look", "graphite").toString();
+        initLooks();
+        if (syntaxTheme.isEmpty()) syntaxTheme = lookSyntax();   // the theme's own, until one is picked
+
+        buildSidebar();
+        buildProjectDock();
+        buildPanel();
+        buildFindBar();
+        auto editorColumn = new QWidget;
+        auto editorLayout = new QVBoxLayout(editorColumn);
+        editorLayout->setContentsMargins(0, 0, 0, 0);
+        editorLayout->setSpacing(0);
+        tabs->setObjectName("documents");
+        center->addWidget(tabs);
+        center->addWidget(welcome);
+        connect(center, &QStackedWidget::currentChanged, this, [this] { welcomeShown(center->currentWidget() == welcome); });
+        editorRow->addWidget(center);
+        editorRow->addWidget(preview);
+        editorRow->setChildrenCollapsible(false);
+        preview->setOpenExternalLinks(true);
+        preview->hide();
+        editorLayout->addWidget(editorRow, 1);
+        editorLayout->addWidget(findBar);
+        column->addWidget(editorColumn);
+        column->addWidget(panel);
+        column->setStretchFactor(0, 1);
+        outer->addWidget(column);
+        outer->addWidget(sidebar);
+        outer->setStretchFactor(0, 1);
+        outer->setSizes({940, 240});
+        setCentralWidget(outer);
+        if (!settings.value("column").isNull())
+            column->restoreState(settings.value("column").toByteArray());
+        panel->hide();
+
+        tabs->setMovable(true);
+        tabs->setDocumentMode(true);
+        tabs->tabBar()->setDrawBase(false);
+        tabs->setElideMode(Qt::ElideMiddle);
+        tabs->tabBar()->setExpanding(false);
+        tabs->tabBar()->setContextMenuPolicy(Qt::CustomContextMenu);
+        tabs->tabBar()->installEventFilter(this);
+        connect(tabs, &QTabWidget::tabCloseRequested, this, &Weles::closeTab);
+        connect(tabs, &QTabWidget::currentChanged, this, [this] {
+            if (current())
+                current()->setFocus();
+            refresh();
+            updateFind();
+            updatePreview();
+            updateViStatus();
+            if (center->currentWidget() == welcome && !untouched()) center->setCurrentWidget(tabs);
+        });
+        connect(tabs->tabBar(), &QTabBar::customContextMenuRequested, this, [this](const QPoint &p) {
+            const int i = tabs->tabBar()->tabAt(p);
+            if (i < 0)
+                return;
+            auto b = at(i);
+            QMenu menu(this);
+            menu.addAction("Close", this, [this, b] { closeTab(tabs->indexOf(b)); });
+            menu.addAction("Close Others", this, [this, b] { closeOthers(tabs->indexOf(b)); });
+            menu.addAction("Close to the Right", this, [this, b] { closeOthers(tabs->indexOf(b), true); });
+            menu.addSeparator();
+            menu.addAction("Copy Path", this, [b] { QApplication::clipboard()->setText(b->path); })->setEnabled(!b->path.isEmpty());
+            menu.addAction("Reveal in Sidebar", this, [this, b] { revealInSidebar(b); })->setEnabled(!b->path.isEmpty());
+            menu.exec(tabs->tabBar()->mapToGlobal(p));
+        });
+
+        buildMenus();
+        loadKeys();
+        connect(&keysWatcher, &QFileSystemWatcher::fileChanged, this, [this] { QTimer::singleShot(150, this, [this] { loadKeys(true); }); });
+        connect(&keysWatcher, &QFileSystemWatcher::directoryChanged, this, [this] {
+            if (QFileInfo::exists(weleskeys::path()) && !keysWatcher.files().contains(weleskeys::path()))
+                QTimer::singleShot(150, this, [this] { loadKeys(true); });
+        });
+        buildStatusBar();
+        buildChrome();
+        buildWelcome();
+        palette->commands = [this] { return commandItems(); };
+        palette->files = [this] { return fileItems(); };
+        palette->gotoLine = [this](int line, int col) {
+            pushSpot();
+            onBuffer([line, col](Buffer *b) { b->goToLine(qMax(0, line - 1), qMax(0, col - 1)); });
+        };
+        previewTimer.setSingleShot(true);
+        previewTimer.setInterval(250);
+        connect(&previewTimer, &QTimer::timeout, this, [this] { updatePreview(); });
+        problemsTimer.setSingleShot(true);
+        problemsTimer.setInterval(100);
+        connect(&problemsTimer, &QTimer::timeout, this, [this] { updateProblems(); });
+        connect(&watcher, &QFileSystemWatcher::fileChanged, this, [this](const QString &path) {
+            QTimer::singleShot(120, this, [this, path] { changedOnDisk(path); });
+        });
+        themeChanged(apptheme::load());
+        if (!themeWarning.isEmpty()) message(themeWarning);
+        statusBar()->setVisible(showStatusBarEnabled && center->currentWidget() != welcome);
+        apptheme::watch(this, [this](auto t) { themeChanged(t); });
+#if defined(WELES_ZORIA) && !defined(WELES_TEST)
+        startFileServer();
+        connect(qApp, &QGuiApplication::applicationStateChanged, this, [this](Qt::ApplicationState state) {
+            if (state == Qt::ApplicationActive) fsMakeCurrent();   // weles/current: the instance used last
+        });
+#endif
+    }
+    ~Weles() override {
+#ifdef WELES_ZORIA
+        stopFileServer();
+#endif
+        *closing = true;
+        for (auto p : findChildren<QProcess *>(QString(), Qt::FindDirectChildrenOnly)) {
+            p->disconnect();
+            if (p->state() != QProcess::NotRunning) {
+                p->kill();
+                p->waitForFinished(500);
+            }
+        }
+        for (auto &t : threads)
+            if (t)
+                t->wait();
+    }
+};
+
+#ifndef WELES_TEST
+#include "weles_tui.hpp"
+int main(int argc, char **argv) {
+    if (argc > 1 && QByteArray(argv[1]) == "--tui-app") {
+        QStringList args;
+        for (int i = 2; i < argc; ++i) args << QString::fromLocal8Bit(argv[i]);
+        int count = 1;
+        QCoreApplication app(count, argv);
+        return tapp::cli(args);
+    }
+    QStringList args;
+    for (int i = 1; i < argc; ++i) args << QString::fromLocal8Bit(argv[i]);
+    bool tui = false, vi = false;
+    while (!args.isEmpty() && args.first().startsWith('-')) {
+        auto flag = args.takeFirst();
+        if (flag == "--") break;
+        if (flag == "--tui") tui = true;
+        else if (flag == "--vi") vi = true;
+        else if (flag == "--help" || flag == "-h") {
+            puts("Weles · code editor\n  weles [--] [FILE ...]\n  weles --tui [--vi] [--] [FILE | DIRECTORY]\n"
+                 "  weles [--tui] --debug PROGRAM [ARG ...]    Open GDB (run starts the program)\n"
+                 "  weles --tui-app weles | list | add NAME PROGRAM [ARG ...] | remove NAME");
+            return 0;
+        } else if (flag == "--debug") {
+            if (vi || args.isEmpty() || args.first().isEmpty()) {
+                fputs("Usage: weles [--tui] --debug PROGRAM [ARG ...]\n", stderr);
+                return 2;
+            }
+            if (tui && (!isatty(0) || !isatty(1))) {
+                fputs("GDB TUI requires a terminal\n", stderr);
+                return 2;
+            }
+            const auto gdb = QStandardPaths::findExecutable("gdb");
+            if (gdb.isEmpty()) { fputs("weles: install GDB first\n", stderr); return 127; }
+            QList<QByteArray> bytes{QFile::encodeName(gdb)};
+            for (const auto &arg : debuggerArgs(args, tui)) bytes << arg.toLocal8Bit();
+            std::vector<char *> command;
+            for (auto &item : bytes) command.push_back(item.data());
+            command.push_back(nullptr);
+            execv(command.front(), command.data());
+            perror("weles: gdb");
+            return 126;
+        } else {
+            fprintf(stderr, "weles: unknown option %s (see weles --help)\n", qPrintable(flag));
+            return 2;
+        }
+    }
+    if (vi && !tui) { fputs("Use weles --tui --vi for terminal Vi mode\n", stderr); return 2; }
+    if (tui && (!isatty(0) || !isatty(1) || args.size() > 1)) {
+        fputs("Usage in a terminal: weles --tui [--vi] [FILE | DIRECTORY]\n", stderr);
+        return 2;
+    }
+    if (tui) { qputenv("QT_QPA_PLATFORM", "offscreen"); qputenv("QT_QPA_PLATFORMTHEME", "basic"); }
+    // Paths after -- are literal, even when they happen to match a Qt platform option.
+    int qtArgc = 1;
+    QApplication app(qtArgc, argv);
+    app.setApplicationName("Weles");
+    app.setOrganizationName("revish");
+#ifdef WELES_ZORIA
+    app.setDesktopFileName("revish-weles");
+#else
+    app.setDesktopFileName("weles");   // weles-plain: no ZORIA desktop entry of its own
+#endif
+    Weles win;
+    if (tui) return WelesTui(win).run(args.value(0), vi);
+    if (args.isEmpty())
+        win.restoreSession();
+    for (const auto &path : args)
+        win.openFile(path, true);
+    win.ensureDocument();
+    win.show();
+    // WELES_SNAPSHOT=file.png: save the window as it looks after start, then quit (for checking a look without a desktop)
+    auto snapshot = qEnvironmentVariable("WELES_SNAPSHOT");
+    if (snapshot.isEmpty()) snapshot = qEnvironmentVariable("MIN_SNAPSHOT");
+    if (!snapshot.isEmpty())
+        QTimer::singleShot(qEnvironmentVariableIntValue("WELES_SNAPSHOT_DELAY") ?: 1500, &win, [&win, snapshot] {
+            win.grab().save(snapshot);
+            qApp->quit();
+        });
+    return app.exec();
+}
+#endif

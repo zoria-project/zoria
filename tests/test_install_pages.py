@@ -8,6 +8,7 @@ import pty
 import re
 import select
 import struct
+import tempfile
 import termios
 import time
 import unittest
@@ -32,15 +33,17 @@ def screen(buf, rows=36, cols=124):
 
 
 class Pages(unittest.TestCase):
-    def drive(self, script, args=("--plan",), installed="quickshell wayfire", plain=False):
+    def drive(self, script, args=("--plan",), installed="quickshell wayfire", plain=False, command=None, size=(36, 124), mono=False):
         """script: (text the page must show, the keys to press there) in order. Returns everything the terminal got."""
         env = dict(os.environ, REVISH_INSTALL_INSTALLED=installed, REVISH_INSTALL_GITHUB=str(ROOT / "tests/fixtures/github"),
                    REVISH_DMI="Some Laptop", TERM="xterm-256color", XDG_CACHE_HOME="/nonexistent/revish-test-cache")
         env.pop("REVISH_INSTALL_ANSWERS", None)
+        env["NO_COLOR"] = "1" if mono else ""
         pid, fd = pty.fork()
         if pid == 0:
-            os.execvpe("sh", ["sh", str(ROOT / "install.sh"), *args], env)
-        fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack("HHHH", 36, 124, 0, 0))
+            cmd = command or ["sh", str(ROOT / "install.sh"), *args]
+            os.execvpe(cmd[0], cmd, env)
+        fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack("HHHH", *size, 0, 0))
         buf, seen = "", []
 
         def pump(until, timeout=60):
@@ -83,27 +86,71 @@ class Pages(unittest.TestCase):
 
     def test_the_pages_lead_to_the_plan_of_what_was_picked(self):
         buf, seen = self.drive([
+            ("Welcome to ZORIA", "\r"),                     # Start
             ("1 Compositors", " \r"),                        # the bar is on hyprland: pick it
             ("The look to start on", "\r"),                  # STANDARD is ticked already
             ("Optional software", "j \r"),                   # the second terminal: foot
-            ("What ZAIAC's own features use", "\r"),        # none
+            ("What ZORIA's own features use", "\r"),        # none
+            ("Parts of ZORIA", "j \r"),                      # rc (second, under the shells) switched
             ("Look at GitHub now", "j\r"),                   # Skip
         ])
         tail = re.sub(r"\x1b\[[0-9;?]*[A-Za-z]", "", buf[buf.rfind("The plan"):])
         self.assertIn("pacman -S --needed hyprland foot", tail)
         self.assertIn("the look: STANDARD", tail)
+        self.assertIn("left out: rc", tail)
         self.assertIn("--plan: nothing was changed", tail)
-        first = seen[0]
-        self.assertIn("ZAIAC", first)
+        self.assertIn("can try anything", seen[0])
+        self.assertIn("--uninstall", seen[0])
+        self.assertIn("Your shell", seen[5])
+        self.assertIn("fish", seen[5])
+        first = seen[1]
+        self.assertIn("ZORIA", first)
         self.assertIn("installed", first)                    # wayfire is here already, and says so
         self.assertIn("experimental", first)                 # labwc
         self.assertIn("Space pick", first)
-        self.assertIn("(●) STANDARD", seen[1])               # one look, the default marked
-        self.assertIn("Terminals", seen[2])
-        self.assertIn("File managers", seen[2])              # the kinds are headings of one page
+        self.assertIn("(●) STANDARD", seen[2])               # one look, the default marked
+        self.assertIn("Inter", seen[2])
+        self.assertIn("\x1b[48;2;240;138;36m", buf)     # STANDARD accent
+        self.assertIn("Terminals", seen[3])
+        self.assertIn("File managers", seen[3])              # the kinds are headings of one page
+
+    def test_review_wraps_and_scrolls_without_changing_action(self):
+        with tempfile.TemporaryDirectory() as temp:
+            spec = Path(temp) / "plan"
+            spec.write_text("T\t" + "łąka" * 22 + "\nT\tLast package\nI\tgo\tContinue\nI\tcancel\tCancel\n")
+            cmd = [str(ROOT / "bin/revish-helper"), "tui", "--mode", "confirm",
+                   "--title", "Review", "--input", str(spec)]
+            buf, seen = self.drive([("PgUp/PgDn", ["\x1b[6~"]), ("Last package", "q")],
+                                   command=cmd, size=(16, 62), mono=True)
+            self.assertNotIn("\x1b[38;2;", buf)
+            self.assertNotIn("�", buf)
+            self.assertTrue(all("▸ Continue" in page for page in seen))
+
+    def test_tiny_window_cannot_confirm_blindly(self):
+        with tempfile.TemporaryDirectory() as temp:
+            spec = Path(temp) / "plan"
+            spec.write_text("I\tgo\tContinue\n")
+            cmd = [str(ROOT / "bin/revish-helper"), "tui", "--mode", "confirm", "--input", str(spec)]
+            buf, _ = self.drive([("too small", "\rq")], command=cmd, size=(14, 58))
+            self.assertNotIn("\x1b[?1049lgo", buf)
+
+    def test_login_theme_reaches_confirmation_without_installing(self):
+        buf, seen = self.drive([
+            ("Welcome to ZORIA", "\r"),
+            ("1 Compositors", "\r"),
+            ("The look to start on", "\r"),
+            ("Optional software", "G"),
+            ("ZORIA SDDM theme", " \r"),
+            ("What ZORIA's own features use", "\r"),
+            ("Parts of ZORIA", "\r"),
+            ("Look at GitHub now", "j\r"),
+            ("The plan", "q"),
+        ], args=(), installed="quickshell wayfire sddm")
+        self.assertIn("SDDM theme ZORIA · STANDARD", seen[-1])
+        self.assertIn("Nothing was changed.", buf)
 
     def test_leaving_a_page_changes_nothing(self):
-        buf, _ = self.drive([("1 Compositors", "q")])
+        buf, _ = self.drive([("Welcome to ZORIA", "\r"), ("1 Compositors", "q")])
         self.assertIn("Nothing was changed.", buf)
         self.assertNotIn("The plan", buf)
 

@@ -69,7 +69,7 @@ Singleton {
         if (!entry) return
         const uri = entry.uri || ""
         if (uri === "") {
-            Quickshell.execDetached(["notify-send", "-a", "ZAIAC", "SOUNDTRACK",
+            Quickshell.execDetached(["notify-send", "-a", "ZORIA", "SOUNDTRACK",
                 entry.key + " — no link saved for this one, open it in " + (entry.player || "your player")])
             return
         }

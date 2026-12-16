@@ -40,7 +40,7 @@ Singleton {
             // the inhibitor died on its own (e.g. polkit refused the lid lock)
             if (root.active) {
                 root.active = false
-                Quickshell.execDetached(["notify-send", "-a", "ZAIAC", "-i", "dialog-warning",
+                Quickshell.execDetached(["notify-send", "-a", "ZORIA", "-i", "dialog-warning",
                     "Sleep lock ended", "systemd-inhibit exited (" + code + ")"])
             }
         }

@@ -2,14 +2,17 @@
 // block, a qt6ct palette (selected in the private profile's qt6ct.conf), a KDE colour scheme (KDE only), the lock
 // screen (hyprlock.conf), and the shells' prompts (fish, zsh with its whole configuration, bash).
 #include "look.hpp"
+#include "apps.hpp"
 
 #include <sys/stat.h>
 #include <unistd.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <set>
+#include <stdexcept>
 #include "../testhooks.hpp"
 
 using namespace helper;
@@ -101,6 +104,14 @@ std::string mergeBlock(const std::string& existing, const std::string& block) {
     return existing + (!existing.empty() && existing.back() != '\n' ? "\n" : "") + block;
 }
 
+// Keep the preset hue for text when it is readable, including on mid-tone accents.
+static std::string ink(const std::string& fg, const std::string& bg) {
+    if (apps::contrast(fg, bg) >= 4.5) return fg;
+    auto adjusted = apps::readable(fg, bg);
+    if (apps::contrast(adjusted, bg) >= 4.5) return adjusted;
+    return "#000000";
+}
+
 std::string qt6ctPalette(const js::Value& sc) {
     auto c = [](const std::string& h) { return "#ff" + lower(h.substr(1)); };
     std::string t = s(sc["text"]), w = s(sc["window"]), b = s(sc["button"]), ab = s(sc["alt_base"]);
@@ -110,6 +121,8 @@ std::string qt6ctPalette(const js::Value& sc) {
     std::string bt = get(sc, "base_text", t);
     std::vector<std::string> roles = {t, b, light, mixLower(b, light, 0.5), darkc, s(sc["border"]), bt, t, t, s(sc["base"]), w, "#000000",
                                       s(sc["highlight"]), s(sc["highlight_text"]), s(sc["link"]), s(sc["link"]), ab, w, tipBg, tipFg, s(sc["dim"]), s(sc["highlight"])};
+    for (auto [foreground, background] : {std::pair{0, 10}, {6, 9}, {8, 1}, {13, 12}, {14, 9}, {15, 9}, {19, 18}, {20, 9}})
+        roles[foreground] = ink(roles[foreground], roles[background]);
     std::vector<std::string> disabled = roles;
     for (int i : {0, 6, 8, 19}) disabled[i] = s(sc["dim"]);
     auto block = [&](const std::string& name, const std::vector<std::string>& rs) {
@@ -129,15 +142,16 @@ std::string kdeScheme(const std::string& name, const js::Value& sc) {
         {"Complementary", s(sc["alt_base"]), text, s(sc["window"])}, {"Header", s(sc["window"]), text, s(sc["alt_base"])}};
     std::vector<std::string> sections;
     for (auto& [sec, bg, fg, alt] : secs)
-        sections.push_back("[Colors:" + sec + "]\nBackgroundNormal=" + rgb(bg) + "\nBackgroundAlternate=" + rgb(alt) + "\nForegroundNormal=" + rgb(fg) +
-                           "\nForegroundInactive=" + rgb(s(sc["dim"])) + "\nForegroundActive=" + rgb(s(sc["highlight"])) + "\nForegroundLink=" + rgb(s(sc["link"])) +
-                           "\nForegroundVisited=" + rgb(s(sc["link"])) + "\nDecorationFocus=" + rgb(s(sc["focus"])) + "\nDecorationHover=" + rgb(hover) + "\n");
+        sections.push_back("[Colors:" + sec + "]\nBackgroundNormal=" + rgb(bg) + "\nBackgroundAlternate=" + rgb(alt) + "\nForegroundNormal=" + rgb(ink(fg, bg)) +
+                           "\nForegroundInactive=" + rgb(ink(s(sc["dim"]), bg)) + "\nForegroundActive=" + rgb(ink(s(sc["highlight"]), bg)) + "\nForegroundLink=" + rgb(ink(s(sc["link"]), bg)) +
+                           "\nForegroundVisited=" + rgb(ink(s(sc["link"]), bg)) + "\nDecorationFocus=" + rgb(s(sc["focus"])) + "\nDecorationHover=" + rgb(hover) + "\n");
+    const auto selected = rgb(ink(s(sc["highlight_text"]), s(sc["highlight"])));
     sections.push_back("[Colors:Header][Inactive]\nBackgroundNormal=" + rgb(s(sc["window"])) + "\nBackgroundAlternate=" + rgb(s(sc["alt_base"])) +
                        "\nForegroundNormal=" + rgb(s(sc["dim"])) + "\nForegroundInactive=" + rgb(s(sc["dim"])) +
                        "\nDecorationFocus=" + rgb(s(sc["focus"])) + "\nDecorationHover=" + rgb(hover) + "\n");
     sections.push_back("[Colors:Selection]\nBackgroundNormal=" + rgb(s(sc["highlight"])) + "\nBackgroundAlternate=" + rgb(s(sc["highlight"])) +
-                       "\nForegroundNormal=" + rgb(s(sc["highlight_text"])) + "\nForegroundInactive=" + rgb(s(sc["highlight_text"])) +
-                       "\nForegroundActive=" + rgb(s(sc["highlight_text"])) + "\nForegroundLink=" + rgb(s(sc["highlight_text"])) +
+                       "\nForegroundNormal=" + selected + "\nForegroundInactive=" + selected +
+                       "\nForegroundActive=" + selected + "\nForegroundLink=" + selected +
                        "\nDecorationFocus=" + rgb(s(sc["focus"])) + "\nDecorationHover=" + rgb(hover) + "\n");
     return "[General]\nColorScheme=ReviSH " + name + "\nName=ReviSH " + name + "\n\n" + joinStr(sections, "\n");
 }
@@ -148,13 +162,99 @@ std::pair<std::string, js::Value> resolve(const std::string& preset, const std::
     return {key, sc};
 }
 
-std::vector<std::string> applyToolkit(const std::string& preset, const std::string& configHome, const std::string& dataHomeIn, const std::string& appearance, bool kde, const js::Value& palette) {
-    auto [key, sc] = resolve(preset, appearance, palette);
+struct AppFonts {
+    std::string ui, mono;
+    int normal, small;
+    std::string qt(bool fixed = false, bool tiny = false, bool bold = false) const {
+        return (fixed ? mono : ui) + "," + std::to_string(tiny ? small : normal) +
+               ",-1,5," + (bold ? "700" : "400") + ",0,0,0,0,0,0,0,0,0,0,1";
+    }
+};
+
+static AppFonts appFonts(const js::Value& sources, const std::string& field,
+                         const std::string& key, const js::Value& scheme) {
+    const auto& desktop = sources["applicationFonts"];
+    js::Value preset;
+    if (sources[field].truthy() && !g_root.empty()) {
+        auto file = g_root + "/presets/" + tokens::publicSlug(key) + ".json";
+        preset = js::parse(readFile(file))["values"];
+    }
+    auto family = [](std::string value, const std::string& fallback) {
+        value = trim(value.substr(0, value.find(',')));
+        if (value.empty() || value.find_first_of("\r\n\t\"\\") != std::string::npos ||
+            value.find('\0') != std::string::npos) return fallback;
+        return value;
+    };
+    auto face = [&](const char* name, const std::string& fallback) {
+        return family(preset[name].str(), family(desktop[name].str(), fallback));
+    };
+    // QML measures logical pixels. KDE and GTK store points at 96 logical dpi.
+    double scale = std::clamp(desktop["scale"].num(1), 0.75, 2.0);
+    auto points = [&](const char* name, int fallback) {
+        double px = preset[name].num(desktop[name].num(fallback));
+        return std::max(7, int(std::round(std::round(std::clamp(px, 8.0, 28.0) * scale) * 0.75)));
+    };
+    int size = points("theme.fontNormal", 13);
+    return {face("theme.font", family(scheme["font"].str(), "Inter")),
+            face("theme.terminalFont", "Monospace"), size, std::min(size, points("theme.fontSmall", 11))};
+}
+
+// Only touch the session copy created by profile prepare. Keep KConfig comments,
+// nested groups and unrelated user settings byte-for-byte.
+static void kateFont(const std::string& path, const std::string& font) {
+    struct stat st;
+    if (lstat(path.c_str(), &st) || !S_ISREG(st.st_mode)) return;
+    std::string text;
+    if (!readFile(path, text)) return;
+    const auto original = text;
+    bool renderer = false;
+    size_t insert = std::string::npos;
+    for (size_t pos = 0; pos < text.size();) {
+        auto end = text.find('\n', pos);
+        auto line = trim(text.substr(pos, end - pos));
+        if (startsWith(line, "[")) {
+            renderer = line == "[KTextEditor Renderer]";
+            if (renderer) insert = end == std::string::npos ? text.size() : end + 1;
+        } else if (renderer && trim(line.substr(0, line.find('='))) == "Text Font") {
+            text.replace(pos, end - pos, "Text Font=" + font);
+            insert = std::string::npos;
+            break;
+        }
+        if (end == std::string::npos) break;
+        pos = end + 1;
+    }
+    if (insert != std::string::npos) {
+        if (insert && text[insert - 1] != '\n') text.insert(insert++, "\n");
+        text.insert(insert, "Text Font=" + font + "\n");
+    }
+    if (original == text) return;
+    std::string tmp = path + ".font-XXXXXX";
+    int fd = mkstemp(tmp.data());
+    if (fd < 0) return;
+    bool ok = sendAll(fd, text);
+    if (close(fd) || !ok || rename(tmp.c_str(), path.c_str())) unlink(tmp.c_str());
+}
+
+std::vector<std::string> applyToolkit(const std::string& preset, const std::string& configHome, const std::string& dataHomeIn, const std::string& appearance, bool kde, const js::Value& palette, const js::Value& sources) {
+    // Explicit app presets keep their own colours even when the desktop has a custom palette.
+    auto schemeFor = [&](const char* field) {
+        if (sources[field].truthy()) {
+            try { return resolve(sources[field].str(), "", {}); }
+            catch (const std::out_of_range&) {} // a retired preset follows the desktop again
+        }
+        return resolve(preset, appearance, palette);
+    };
+    auto [key, sc] = schemeFor("qtPreset");
+    auto [gtkKey, gtkScheme] = schemeFor("gtkPreset");
     std::string name = tokens::publicName(key), slug = tokens::publicSlug(key);
     std::string dataHome = !dataHomeIn.empty() ? dataHomeIn : env("HOME") + "/.local/share";
     std::vector<std::string> touched;
     auto write = [&](const std::string& path, const std::string& text) { writeFileAtomic(path, text); touched.push_back(path); };
-    std::string css = gtkCss(name, sc);
+    const auto qtFonts = appFonts(sources, "qtPreset", key, sc);
+    const auto gtkFonts = appFonts(sources, "gtkPreset", gtkKey, gtkScheme);
+    if (!kde && (sources["applicationFonts"].isObj() || sources["gtkPreset"].truthy()))
+        gtkScheme.set("font", gtkFonts.ui);
+    std::string css = gtkCss(tokens::publicName(gtkKey), gtkScheme);
     for (auto gtk : {"gtk-3.0", "gtk-4.0"}) {
         std::string path = configHome + "/" + gtk + "/gtk.css";
         write(path, mergeBlock(readFile(path), css));
@@ -175,17 +275,18 @@ std::vector<std::string> applyToolkit(const std::string& preset, const std::stri
             iconTheme = trim(split(readFile(baseCfg + "/revish/icon-theme"), '\n')[0]);
         }
         if (!iconTheme.empty()) iniSet(ini, "Appearance", "icon_theme", iconTheme);
+        iniSet(ini, "Fonts", "general", "\"" + qtFonts.qt() + "\"");
+        iniSet(ini, "Fonts", "fixed", "\"" + qtFonts.qt(true) + "\"");
         write(conf, writeIni(ini));
 
         // Inside the private session profile (Hyprland, Wayfire, labwc), keep GTK settings.ini and private kdeglobals
         // synced so Nemo, Dolphin and Ark inherit dark/light preference, Polish-clean font, palette and icon theme (ROADMAP 42, 43).
-        std::string darkPref = sc["dark"].truthy() ? "1" : "0";
-        std::string primaryFont = sc["font"].truthy() ? trim(split(sc["font"].str(), ',')[0]) : "Inter";
+        std::string darkPref = gtkScheme["dark"].truthy() ? "1" : "0";
         for (auto gtk : {"gtk-3.0", "gtk-4.0"}) {
             std::string spath = configHome + "/" + gtk + "/settings.ini";
             auto gini = readIni(readFile(spath));
             iniSet(gini, "Settings", "gtk-application-prefer-dark-theme", darkPref);
-            iniSet(gini, "Settings", "gtk-font-name", primaryFont + " 10");
+            iniSet(gini, "Settings", "gtk-font-name", gtkFonts.ui + " " + std::to_string(gtkFonts.normal));
             iniSet(gini, "Settings", "gtk-xft-antialias", "1");
             iniSet(gini, "Settings", "gtk-xft-hinting", "1");
             iniSet(gini, "Settings", "gtk-xft-hintstyle", "hintslight");
@@ -201,10 +302,12 @@ std::vector<std::string> applyToolkit(const std::string& preset, const std::stri
         iniSet(kini, "KDE", "widgetStyle", "Fusion");
         if (!iconTheme.empty()) iniSet(kini, "Icons", "Theme", iconTheme);
         // the preset's font, as KDE's platform theme reads it (family, size, and Qt's font description after it)
-        std::string kfont = primaryFont + ",10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1";
-        for (auto key : {"font", "menuFont", "toolBarFont"}) iniSet(kini, "General", key, kfont);
-        iniSet(kini, "General", "smallestReadableFont", primaryFont + ",8,-1,5,400,0,0,0,0,0,0,0,0,0,0,1");
-        iniSet(kini, "WM", "activeFont", primaryFont + ",10,-1,5,700,0,0,0,0,0,0,0,0,0,0,1");
+        for (auto key : {"font", "menuFont", "toolBarFont"}) iniSet(kini, "General", key, qtFonts.qt());
+        iniSet(kini, "General", "fixed", qtFonts.qt(true));
+        iniSet(kini, "General", "smallestReadableFont", qtFonts.qt(false, true));
+        iniSet(kini, "WM", "activeFont", qtFonts.qt(false, false, true));
+        if (sources["applicationFonts"].isObj() || sources["qtPreset"].truthy())
+            kateFont(configHome + "/katerc", qtFonts.qt(true));
         // KDE's applications outside Plasma paint with a colour scheme they pick by name (UiSettings/ColorScheme, else
         // light Breeze), not with these colours: the scheme is also a file of that name, and the profile names it
         // (scripts/theme-apply.sh writes the same pair for a live palette). A test without a data folder of its own

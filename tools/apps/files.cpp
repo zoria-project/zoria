@@ -27,6 +27,7 @@
 #include "apptheme.hpp"
 #include "files_queue.hpp"
 #include "files_thumbs.hpp"
+#include "files_drive.hpp"
 
 #include <QAbstractItemView>
 #include <QAction>
@@ -448,6 +449,8 @@ public:
         if (m_search) m_search->stop = true;
         // A script still running (RAVEN being asked, LOCKET at work, a drive being mounted) must not answer a window
         // that is going: its answer would reach members that no longer exist. Cut loose, and ended.
+        for (auto dlg : findChildren<QDialog*>())
+            if (auto drive = dynamic_cast<SharedDrive*>(dlg)) drive->reject();
         const auto running = findChildren<QProcess*>();
         for (QProcess* p : running) {
             p->disconnect(this);
@@ -956,7 +959,7 @@ private:
         m_crumbs->installEventFilter(this);
         m_pathEdit = new QLineEdit(m_pathStack);
         m_pathEdit->setObjectName("fmPathEdit");
-        m_pathEdit->setPlaceholderText("Path");
+        m_pathEdit->setPlaceholderText("Path or HTTP(S) link for SIPHON");
         m_pathEdit->installEventFilter(this);
         m_pathStack->addWidget(m_crumbs);
         m_pathStack->addWidget(m_pathEdit);
@@ -1161,6 +1164,12 @@ private:
         connect(m_homeBtn, &QToolButton::clicked, this, [this] { navigateTo(QDir::homePath(), true); });
         connect(m_pathEdit, &QLineEdit::returnPressed, this, [this] {
             QString p = m_pathEdit->text().trimmed();
+            if (isDownloadLink(p)) {
+                openSiphon(p);
+                m_pathEdit->setText(m_currentPath);
+                m_pathStack->setCurrentIndex(0);
+                return;
+            }
             if (p.startsWith("~/")) p = QDir::homePath() + p.mid(1);
             if (isTrashUri(p) || isRecentUri(p) || QFileInfo(p).isDir() || (isRavenUri(p) && !ravenPeer(p).isEmpty())) navigateTo(p, true);
             m_pathStack->setCurrentIndex(0);
@@ -1211,6 +1220,7 @@ private:
         connect(m_pathEdit, &QLineEdit::textEdited, this, [this](const QString& text) { suggestFor(text); });
 
         // the sidebar's own right click: a pinned folder can be let go
+        new QShortcut(QKeySequence("Ctrl+Shift+D"), this, [this] { browseShared(); });
         m_places->setContextMenuPolicy(Qt::CustomContextMenu);
         connect(m_places, &QListWidget::customContextMenuRequested, this, [this](const QPoint& pos) {
             auto* it = m_places->itemAt(pos);
@@ -1218,6 +1228,7 @@ private:
             if (path.isEmpty()) return;
             if (path.startsWith("mount://")) { mountDrive(path.mid(8)); return; }
             if (path.startsWith("wake://")) { wakeDrive(path.mid(7), path.mid(7)); return; }
+            if (path == "shared://") { browseShared(); return; }
             if (path == "connect://") { askForServer(); return; }
             if (path.startsWith("server://")) {
                 QMenu menu(this);
@@ -1229,6 +1240,10 @@ private:
             }
             bool asleep = !fq::awake(path);
             QMenu menu(this);
+            if (isRavenUri(path)) {
+                auto peer = ravenPeer(path);
+                connect(menu.addAction("Browse shared drive…"), &QAction::triggered, this, [this, peer] { browseShared(peer); });
+            }
             connect(menu.addAction(asleep ? "Mount and Open" : "Open"), &QAction::triggered, this, [this, path] {
                 if (QString mp = fq::asleepUnder(path); !mp.isEmpty()) wakeDrive(mp, path); else navigateTo(path, true);
             });
@@ -1264,6 +1279,7 @@ private:
                 if (onNetwork(to)) disconnectServer(to); else unmountDrive(to, false);   // the mark, not the row: unmount, do not go there
                 return;
             }
+            if (to == "shared://") { browseShared(); return; }
             if (to == "connect://") { askForServer(); return; }
             if (to.startsWith("server://")) { connectServer(to.mid(9)); return; }
             if (to.startsWith("mount://")) mountDrive(to.mid(8));
@@ -1282,6 +1298,7 @@ private:
         new QShortcut(QKeySequence("Ctrl+C"), this, [this] { copySelected(false); });
         new QShortcut(QKeySequence("Ctrl+X"), this, [this] { copySelected(true); });
         new QShortcut(QKeySequence("Ctrl+V"), this, [this] { pasteClipboard(); });
+        new QShortcut(QKeySequence("Ctrl+Shift+V"), this, [this] { openSiphon(clipboardLink()); });
         new QShortcut(QKeySequence("Ctrl+R"), this, [this] { refresh(); });
         new QShortcut(QKeySequence("F5"), this, [this] { refresh(); });
     }
@@ -1391,8 +1408,12 @@ private:
 
         // Network: the servers that are connected (folders like any other once they are), the ones you connected to
         // before, and the way to a new one
+        heading("Network");
+        auto shared = new QListWidgetItem(resolveIcon("folder-remote", "disk"), "Shared drive…", m_places);
+        shared->setData(RolePath, "shared://");
+        shared->setToolTip("Browse a read-only ZORIA drive · Ctrl+Shift+D");
+        shared->setSizeHint(QSize(px(160), px(30)));
         if (networkAble()) {
-            heading("Network");
             QStringList shownUris;
             for (const Server& sv : mountedServers()) {
                 auto* it = new QListWidgetItem(resolveIcon("folder-remote", "disk"), sv.label, m_places);
@@ -1441,6 +1462,12 @@ private:
     }
 
     // ------------------------------------------------------------------------------------------ RAVEN
+    void browseShared(const QJsonObject& peer = {}) {
+        auto dialog = new SharedDrive(this, m_root + "/bin/zoriafs", peer);
+        dialog->reveal = [this](const QString& file) { navigateTo(QFileInfo(file).absolutePath(), true, file); };
+        dialog->setAttribute(Qt::WA_DeleteOnClose);
+        dialog->show();
+    }
     QJsonObject ravenPeer(const QString& uri) const {
         for (const QJsonValue& v : m_raven.value("peers").toArray())
             if ("raven://" + v.toObject().value("id").toString() == uri) return v.toObject();
@@ -1486,7 +1513,7 @@ private:
             for (const QString& f : files) if (QFileInfo(f).isDir()) placeBefore(QFileInfo(f).canonicalFilePath(), before);
             return;
         }
-        if (files.isEmpty() || isRecentUri(target)) return;
+        if (files.isEmpty() || isRecentUri(target) || target == "shared://") return;
         if (isRavenUri(target)) { ravenSend(target, files); return; }
         if (isTrashUri(target)) { enqueue(fq::Kind::Trash, files); return; }
         if (!QFileInfo(target).isDir()) return;
@@ -4359,6 +4386,46 @@ private:
         m_asking = false;
     }
 
+    static bool isDownloadLink(const QString& text) {
+        if (text.isEmpty() || text.size()>8192 || text.contains(QRegularExpression("[\\s\\x00-\\x1f\\x7f]"))) return false;
+        const QUrl url(text, QUrl::StrictMode);
+        return url.isValid() && !url.host().isEmpty() && url.userInfo().isEmpty() &&
+               (url.scheme()=="http" || url.scheme()=="https");
+    }
+    static QString clipboardLink() {
+        const auto* mime = QApplication::clipboard()->mimeData();
+        if (!mime) return {};
+        QString text;
+        if (mime->hasUrls()) {
+            const auto links = mime->urls();
+            if (links.size()!=1) return {};
+            text = links.first().toString(QUrl::FullyEncoded);
+        } else if (mime->hasText()) text = mime->text().trimmed();
+        return isDownloadLink(text) ? text : QString();
+    }
+    void openSiphon(const QString& link) {
+        if (!isDownloadLink(link)) {
+            m_statusLabel->setText("Copy one HTTP or HTTPS link for SIPHON");
+            return;
+        }
+        auto p = new QProcess(this);
+        ++m_tools;
+        connect(p,&QProcess::errorOccurred,this,[this,p](QProcess::ProcessError error) {
+            if (error!=QProcess::FailedToStart) return;
+            --m_tools;
+            m_statusLabel->setText("Cannot start Quickshell");
+            p->deleteLater();
+        });
+        connect(p,&QProcess::finished,this,[this,p](int code,QProcess::ExitStatus exit) {
+            --m_tools;
+            const bool ok = !code && exit==QProcess::NormalExit && p->readAllStandardOutput().trimmed()=="ready";
+            m_statusLabel->setText(ok ? "Link sent to SIPHON · review before downloading" :
+                                        "SIPHON unavailable · check the running shell");
+            p->deleteLater();
+        });
+        QTimer::singleShot(5000,p,[p]{ if (p->state()!=QProcess::NotRunning) p->kill(); });
+        p->start("qs",{"-p",m_root,"ipc","call","download","prepare",link});
+    }
     bool somethingCopied() const {
         if (!m_clipPaths.isEmpty()) return true;
         const QMimeData* mime = QApplication::clipboard()->mimeData();
@@ -4706,6 +4773,10 @@ private:
         }
         if (inRecent) return out;
         if (!inTrash) {
+            if (sel.isEmpty()) {
+                auto link = clipboardLink();
+                if (!link.isEmpty()) add("siphon", "Open in SIPHON…\tCtrl+Shift+V", [this,link] { openSiphon(link); });
+            }
             if (somethingCopied()) {                                 // nothing copied: nothing to paste, so it is not offered
                 add("paste", "Paste\tCtrl+V", [this] { pasteClipboard(); });
                 add("paste-link", "Paste as Links", [this] { pasteLinks(); });
@@ -4758,6 +4829,7 @@ private:
         {"locket-key", "RAVEN, LOCKET and NOX", "LOCKET: make its key", true},
         {"nox-send", "RAVEN, LOCKET and NOX", "NOX: send", true}, {"nox-summarise", "RAVEN, LOCKET and NOX", "NOX: summarise", true},
         {"nox-rename", "RAVEN, LOCKET and NOX", "NOX: rename by content", true},
+        {"siphon", "Edit", "Open in SIPHON", true},
         {"cut", "Edit", "Cut", true}, {"copy", "Edit", "Copy", true}, {"paste", "Edit", "Paste", true}, {"paste-link", "Edit", "Paste as Links", false},
         {"rename", "Edit", "Rename…", true}, {"rename-many", "Edit", "Rename several…", true}, {"duplicate", "Edit", "Duplicate", false},
         {"copy-path", "Edit", "Copy Path", false}, {"trash", "Edit", "Move to Trash", true}, {"undo", "Edit", "Undo", true},
@@ -4984,7 +5056,14 @@ int main(int argc, char** argv) {
     if (argc == 3 && QByteArray(argv[1]) == "--touch") { struct stat st; return stat((QByteArray(argv[2]) + "/.").constData(), &st) == 0 ? 0 : 1; }
     for (int i = 1; i + 1 < argc; ++i)
         if (QString::fromLocal8Bit(argv[i]) == "--run-ops") return runOps(argc, argv, QString::fromLocal8Bit(argv[i + 1]));
+    // INDEX supplies its own Fusion palette and icons. Initialising KDE's platform
+    // theme outside Plasma can hang the first window. Keep child apps on their
+    // original platform theme.
+    const auto platformTheme = qgetenv("QT_QPA_PLATFORMTHEME");
+    const bool ownTheme = platformTheme == "kde" && !qEnvironmentVariableIsSet("KDE_FULL_SESSION");
+    if (ownTheme) qputenv("QT_QPA_PLATFORMTHEME", "basic");
     QApplication app(argc, argv);
+    if (ownTheme) qputenv("QT_QPA_PLATFORMTHEME", platformTheme);
     app.setApplicationName("revish-files");
     app.setDesktopFileName("revish-files");
     app.setStyle(QStyleFactory::create("Fusion"));

@@ -2,7 +2,7 @@
 Type=Application
 Name=INDEX
 GenericName=File Manager
-Comment=Inventory, Navigation, Deletion, EXtraction. ZAIAC's file manager: follows the active preset; copying, moving and deleting go through a queue
+Comment=Inventory, Navigation, Deletion, EXtraction. ZORIA's file manager: follows the active preset; copying, moving and deleting go through a queue
 Exec=sh @ROOT@/scripts/app.sh files %u
 Icon=revish-files
 Terminal=false

@@ -6,12 +6,17 @@ import qs.config
 import qs.services
 import qs.components
 
-Item {
+TaskViewport {
     id: root
-    clip: true
     implicitHeight: Config.barHeight
     // With a separate dock the launchers live there: the strip then lists open windows only (Config.panelTaskPins off).
     property bool showPins: true
+    taskCount: keysModel.count
+    iconSize: Config.taskIcons ? Config.panelIconSize : 0
+    labelSize: Theme.fontSmall
+    wantLabels: Config.taskNames
+    keepNames: !adaptive || !Config.taskIcons
+    contentWidth: tasks.implicitWidth
 
     function matchKeys(id, entry) {
         const keys = [id.toLowerCase(), id.split(".").pop().toLowerCase()]
@@ -31,7 +36,7 @@ Item {
             map[id] = { key: id, entry: entry, pinned: true, windows: ws }
         }
         const seen = {}
-        if (Config.dockRunning || !showPins) for (const w of wins) {
+        if (root.adaptive || Config.dockRunning || !showPins) for (const w of wins) {
             if (used[w.id]) continue
             if (!Config.panelTaskGroup) {                 // one button per window, as on a classic panel: its title is the label
                 seen[w.cls] = (seen[w.cls] || 0) + 1
@@ -85,7 +90,7 @@ Item {
         anchors.left: parent.left
         anchors.verticalCenter: parent.verticalCenter
         height: parent.height
-        spacing: 3
+        spacing: root.gap
 
         Repeater {
             model: keysModel
@@ -100,9 +105,13 @@ Item {
                 readonly property string title: single && wins.length > 0 ? String(wins[0].id.title || "") : ""
                 readonly property bool running: wins.length > 0
                 readonly property bool focused: wins.some(w => w.id === Windows.activeId)
-                readonly property bool slabKeycap: Config.surfaceStyle === "slab" && Config.bevelDepth >= 2 && !Theme.tonal && !Theme.aeroBar
+                readonly property bool slabKeycap: root.adaptive && !Theme.aeroBar
                 // label.width comes from TextMetrics; the implicitWidth of an eliding Text loops back into this width
-                width: Config.panelTaskLabels ? Math.max(86, icon.width + label.width + 18) : Theme.aeroBar ? Math.round(Config.panelIconSize * 1.5) : Config.panelIconSize + (Config.barStyle === "taskbar" ? 22 : 8)
+                readonly property int normalWidth: root.labels ? Math.max(86, Math.min(root.iconSize, height - 6) + labelWidth + 18)
+                    : Theme.aeroBar ? Math.round(Config.panelIconSize * 1.5) : Config.panelIconSize + (Config.barStyle === "taskbar" ? 22 : 8)
+                readonly property int labelWidth: Math.min(single ? 170 : 110, Math.ceil(labelMetrics.advanceWidth))
+                width: root.tileWidth(normalWidth)
+                Accessible.name: label.text
                 height: Math.min(parent.height - 4, Config.panelIconSize + 8)
                 anchors.verticalCenter: parent.verticalCenter
                 radius: Theme.tonal ? 12 : Math.min(6, Theme.radius)
@@ -162,9 +171,10 @@ Item {
                     AppIcon {
                         ink: Theme.barInk
                         id: icon
-                        width: Math.min(Config.panelIconSize, task.height - 6)
+                        visible: Config.taskIcons
+                        width: !Config.taskIcons ? 0 : Math.max(1, Math.min(root.fittedIconSize, task.height - 6, task.width - 6))
                         height: width
-                        source: root.iconFor(task.entry, task.modelData.split("\u0001")[0])
+                        source: Config.taskIcons ? root.iconFor(task.entry, task.modelData.split("\u0001")[0]) : ""
                         fallbackText: task.entry ? task.entry.name : task.modelData.split("\u0001")[0]
                     }
                     TextMetrics {
@@ -174,12 +184,12 @@ Item {
                     }
                     Txt {
                         id: label
-                        visible: Config.panelTaskLabels
-                        width: visible ? Math.min(task.single ? 170 : 110, Math.ceil(labelMetrics.advanceWidth)) : 0
+                        visible: root.labels
+                        width: visible ? Math.max(0, Math.min(task.labelWidth, task.width - icon.width - 18)) : 0
                         anchors.verticalCenter: parent.verticalCenter
                         text: task.title !== "" ? task.title : task.entry ? task.entry.name : task.modelData.split("\u0001")[0]
                         color: task.focused || Theme.keyBar ? Theme.barInk : Theme.barDim
-                        font.pixelSize: Theme.keyBar ? Theme.fontSmall : 10
+                        font.pixelSize: Theme.keyBar || root.adaptive ? Theme.fontSmall : 10
                         font.bold: Theme.keyBar && task.focused
                         elide: Text.ElideRight
                     }

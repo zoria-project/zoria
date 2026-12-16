@@ -12,7 +12,7 @@ ColumnLayout {
     id: root
     spacing: 4
     property bool available: false
-    property bool salon: false                 // LOOKING GLASS's CONTROL: the same pills as its other rows, in sentence case
+    property bool salon: false                 // WONDERLAND's CONTROL: the same pills as its other rows, in sentence case
 
     // is a profiles daemon on the system bus at all?
     Process {

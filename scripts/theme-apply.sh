@@ -12,12 +12,13 @@ set -u
 
 NAME="ReviSH"
 tbg=""; tfg=""; taccent=""; tcritical=""; tamber=""
-DO_KDE=0; DO_ALA=0; DO_FISH=0
+KEEP_QT=0; DO_KDE=0; DO_ALA=0; DO_FISH=0
 bg=""; bgAlt=""; bgRaised=""; fg=""; fgDim=""; fgFaint=""
 line=""; lineDim=""; accent=""; onAccent=""; critical=""; amber=""
 
 while [ $# -gt 0 ]; do
     case "$1" in
+    --keep-qt) KEEP_QT=1 ;;  # the native adapter wrote an independent preset
     --kde) DO_KDE=1 ;;
     --alacritty) DO_ALA=1 ;;
     --fish) DO_FISH=1 ;;
@@ -186,7 +187,7 @@ EOF
     elif command -v qdbus >/dev/null 2>&1; then
         qdbus org.kde.KWin /KWin reconfigure >/dev/null 2>&1 || true
     fi
-elif [ "$CFG" != "${REVISH_BASE_CONFIG_HOME:-${XDG_CONFIG_HOME:-$HOME/.config}}" ] && [ -d "$CFG" ]; then
+elif [ "$KEEP_QT" = 0 ] && [ "$CFG" != "${REVISH_BASE_CONFIG_HOME:-${XDG_CONFIG_HOME:-$HOME/.config}}" ] && [ -d "$CFG" ]; then
     # Native isolated profile (Hyprland, Wayfire, labwc): the private profile's kdeglobals, never ~/.config/kdeglobals.
     # KDE's applications (Gwenview, Dolphin, Kate, Ark…) do not take their palette from it outside Plasma: there they
     # pick a colour scheme BY NAME (UiSettings/ColorScheme, else light Breeze) from the color-schemes folder, and paint
@@ -195,16 +196,46 @@ elif [ "$CFG" != "${REVISH_BASE_CONFIG_HOME:-${XDG_CONFIG_HOME:-$HOME/.config}}"
     pbgAlt=${bgAlt:-$bg}; pbgRaised=${bgRaised:-$pbgAlt}; pfgDim=${fgDim:-$fg}
     pline=${line:-$accent}; ponAccent=${onAccent:-$bg}
     pfile="$CFG/kdeglobals"
-    # the fonts the look adapter wrote stay (this file is written anew for the colours)
-    fonts=$(awk '/^\[General\]/{p=1;next} /^\[/{p=0} p && /^(font|menuFont|toolBarFont|smallestReadableFont)=/{print}' "$pfile" 2>/dev/null)
-    if [ -n "${FONT:-}" ]; then           # the font named now wins (family, size, then Qt's own description of a font)
+    # Keep the native adapter’s scaled typography across live palette updates.
+    fonts=$(awk '/^\[General\]/{p=1;next} /^\[/{p=0} p && /^(font|fixed|menuFont|toolBarFont|smallestReadableFont)[[:space:]]*=/{print}' "$pfile" 2>/dev/null)
+    if [ -n "${FONT:-}" ] && { [ -z "$fonts" ] || [ "$("$helper" profile backend)" = labwc ]; }; then
         f=$(printf %s "$FONT" | cut -d, -f1)
         fonts="font=$f,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
 menuFont=$f,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
 toolBarFont=$f,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
 smallestReadableFont=$f,8,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"
     fi
-    cat >"$pfile.revish.tmp" <<EOF
+    # Preserve KDE preferences once, even after earlier versions appended duplicate sections.
+    kde_extra=""
+    if [ -f "$pfile" ]; then
+        kde_extra=$(awk -F= '/^\[/{p=($0=="[KDE]");next} p && NF>1 {
+            k=$1; gsub(/[[:space:]]/,"",k); if (k!="widgetStyle") prefs[k]=$0
+        } END {for (k in prefs) print prefs[k]}' "$pfile")
+    fi
+    # Live colours can come from arbitrary wallpapers. Adjust text only, leaving
+    # the fill, focus ring and hover accent intact.
+    awk -F= '
+        function linear(v) { v/=255; return v<=0.04045 ? v/12.92 : ((v+0.055)/1.055)^2.4 }
+        function lum(rgb, ch) {
+            split(rgb,ch,",")
+            return 0.2126*linear(ch[1])+0.7152*linear(ch[2])+0.0722*linear(ch[3])
+        }
+        function readable(rgb,bg, c,target,i,j,nextRGB,l) {
+            split(rgb,c,",")
+            target = bg>0.179 ? 0 : 255
+            for (i=0; i<=10; ++i) {
+                nextRGB=""
+                for (j=1; j<=3; ++j)
+                    nextRGB=nextRGB (j>1 ? "," : "") int(c[j]+(target-c[j])*i/10+0.5)
+                l=lum(nextRGB)
+                if (l+0.05 >= 4.5*(bg+0.05) || bg+0.05 >= 4.5*(l+0.05)) return nextRGB
+            }
+            return nextRGB
+        }
+        /^BackgroundNormal=/ { bg=lum($2) }
+        /^Foreground/ { print $1 "=" readable($2,bg); next }
+        { print }
+    ' >"$pfile.revish.tmp" <<EOF
 [General]
 ColorScheme=ReviSH-Live
 Name=ReviSH-Live
@@ -212,6 +243,7 @@ $fonts
 
 [KDE]
 widgetStyle=Fusion
+$kde_extra
 
 [Colors:Window]
 BackgroundNormal=$(rgb "$bg")
@@ -283,7 +315,7 @@ EOF
     else printf '\n[UiSettings]\nColorScheme=ReviSH-Live\n\n' >>"$pfile.revish.tmp"; fi
     if [ -f "$pfile" ]; then
         # what is not colours stays: the icon theme, the widget style, the fonts (the look adapter writes them)
-        awk '/^\[(Icons|KDE|WM)\]/{p=1;print;next} /^\[/{p=0} p{print}' "$pfile" >>"$pfile.revish.tmp"
+        awk '/^\[(Icons|WM)\]/{p=1;print;next} /^\[/{p=0} p{print}' "$pfile" >>"$pfile.revish.tmp"
     fi
     mv -f "$pfile.revish.tmp" "$pfile"
     # the running KDE applications take the colours again (a test says so itself: its bus is its own)

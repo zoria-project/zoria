@@ -30,8 +30,8 @@ class Wizard(unittest.TestCase):
             return r.stdout
 
     # the answers, in order: compositors, look, terminals, file managers, browsers, media, virtual machines, containers,
-    # local AI, login screen, ReviSH's own, GitHub (y/n), which programs
-    QUIET = ["", "", "", "", "", "", "", "", "", "", "", "n"]
+    # local AI, login screen, ReviSH's own, ZORIA's parts (numbers switch them), GitHub (y/n), which programs
+    QUIET = ["", "", "", "", "", "", "", "", "", "", "", "", "n"]
 
     def plan(self, out):
         return out[out.index("The plan"):]
@@ -39,6 +39,35 @@ class Wizard(unittest.TestCase):
     def packages(self, out):
         line = next(ln for ln in self.plan(out).splitlines() if "pacman -S" in ln)
         return line.split("--needed ")[1].split()
+
+    def test_sddm_package_and_theme_are_separate(self):
+        def selection(choice):
+            return self.QUIET[:9] + [choice] + self.QUIET[10:]
+        package = self.run_(selection("1"))
+        self.assertEqual(self.packages(package), ["sddm"])
+        self.assertNotIn("SDDM theme", self.plan(package))
+        theme = self.run_(selection("3"))
+        self.assertEqual(self.packages(theme), ["sddm"])
+        self.assertIn("ZORIA · STANDARD for all users", self.plan(theme))
+        self.assertEqual(self.packages(self.run_(selection("1 3"))), ["sddm"])
+
+    def test_sddm_flag_in_plan_with_existing_manager(self):
+        out = self.run_(self.QUIET, installed="quickshell wayfire sddm",
+                        args=("--plan", "--sddm", "--preset", "WONDERLAND"))
+        self.assertIn("nothing to add", self.plan(out))
+        self.assertIn("ZORIA · WONDERLAND for all users", self.plan(out))
+
+    def test_sddm_only_plan_uses_active_preset(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = Path(tmp) / "revish"
+            cfg.mkdir()
+            (cfg / "preset").write_text("attache")
+            env = dict(os.environ, REVISH_BASE_CONFIG_HOME=tmp, REVISH_TEST="1")
+            r = subprocess.run(["sh", ROOT / "install.sh", "--sddm-only", "--plan"], env=env,
+                               text=True, capture_output=True, check=True)
+            self.assertIn("attache", r.stdout)
+            self.assertIn("--plan: nothing was changed.", r.stdout)
+            self.assertNotIn("Compositors", r.stdout)
 
     def test_nothing_chosen_is_a_plan_with_nothing_to_add(self):
         plan = self.plan(self.run_(self.QUIET))
@@ -49,19 +78,19 @@ class Wizard(unittest.TestCase):
 
     def test_at_least_one_compositor_and_labwc_is_marked_experimental(self):
         out = self.run_(["", "9", "2 3"] + self.QUIET[1:], installed="quickshell")
-        self.assertEqual(out.count("ZAIAC needs one of them."), 1)                # none picked and none here
+        self.assertEqual(out.count("ZORIA needs one of them."), 1)                # none picked and none here
         self.assertIn("not in the list: 9 (there are 3)", out)                     # a number that is no compositor: asked again
         self.assertRegex(out, r"(?m)^\s+3\s+labwc\s+EXPERIMENTAL")                  # offered, and said to be an experiment
         plan = self.plan(out)
         self.assertEqual(self.packages(out), ["wayfire", "labwc"])
         self.assertIn("labwc (experimental) gets its configuration", plan)         # newly chosen: written for it
-        self.assertIn("a ZAIAC entry for: wayfire labwc", plan)                   # the login screen gets its entries
+        self.assertIn("a ZORIA entry for: wayfire labwc", plan)                   # the login screen gets its entries
         here = self.plan(self.run_(self.QUIET, installed="quickshell hyprland labwc"))
         self.assertNotIn("gets its configuration", here)                           # one that is here already keeps its own
-        self.assertIn("a ZAIAC entry for: hyprland labwc", here)
+        self.assertIn("a ZORIA entry for: hyprland labwc", here)
 
     def test_what_is_picked_and_missing_is_in_one_command(self):
-        answers = ["2", "3", "1 2", "1", "", "1", "1 2 3", "", "1", "", "", "n"]
+        answers = ["2", "3", "1 2", "1", "", "1", "1 2 3", "", "1", "", "", "", "n"]
         out = self.run_(answers, installed="quickshell hyprland alacritty mpv")
         self.assertEqual(self.packages(out), ["wayfire", "foot", "nemo", "qemu-full", "libvirt", "virt-manager", "llama-cpp"])   # not alacritty, not mpv: here already
         self.assertIn("the look: CARBON", self.plan(out))
@@ -69,24 +98,24 @@ class Wizard(unittest.TestCase):
     # ---- the first deployment's faults
     def test_many_categories_make_one_list_of_whole_names(self):
         # "a" in one group and numbers in the next was what glued nemo+mpv and imv+podman into one word
-        answers = ["2", "", "a", "1", "", "a", "", "1", "a", "a", "", "n"]
+        answers = ["2", "", "a", "1", "", "a", "", "1", "a", "a", "", "", "n"]
         got = self.packages(self.run_(answers))
         self.assertEqual(got, ["wayfire", "alacritty", "foot", "kitty", "nemo", "mpv", "yt-dlp", "imv", "podman", "llama-cpp", "sddm", "greetd"])
-        everything = self.packages(self.run_(["a", ""] + ["a"] * 8 + ["", "n"], installed="quickshell"))
+        everything = self.packages(self.run_(["a", ""] + ["a"] * 8 + ["", "", "n"], installed="quickshell"))
         self.assertEqual(set(everything), EVERY)                                   # every name whole: none is two names run together
         self.assertEqual(len(everything), len(EVERY))                              # and each once
 
     def test_a_feature_picked_by_its_number_is_the_one_installed(self):
         # an entry of two packages (tesseract and its data) used to shift every number after it by one
         out = self.run_(self.QUIET)
-        section = out[out.index("4. What ZAIAC's own features use"):out.index("5. More from the same author")]
+        section = out[out.index("4. What ZORIA's own features use"):out.index("5. Parts of ZORIA")]
         number = {}
         for ln in section.splitlines():
             parts = ln.split()
             if len(parts) > 1 and parts[0].isdigit():
                 number[parts[1]] = parts[0]
         self.assertLess(int(number["tesseract"]), int(number["snapper"]))
-        answers = self.QUIET[:10] + [" ".join((number["power-profiles-daemon"], number["tesseract"], number["snapper"])), "n"]
+        answers = self.QUIET[:10] + [" ".join((number["power-profiles-daemon"], number["tesseract"], number["snapper"])), "", "n"]
         self.assertEqual(self.packages(self.run_(answers)), ["power-profiles-daemon", "tesseract", "tesseract-data-eng", "snapper"])
         # what a question above already covered is not asked again here
         self.assertNotRegex(section, r"(?m)^\s+\d+\s+(nemo|mpv|sddm|labwc)\s")
@@ -139,6 +168,33 @@ class Wizard(unittest.TestCase):
             quiet = subprocess.run(["sh", str(ROOT / "scripts/build-helper.sh"), str(Path(tmp) / "out2")],
                                    env={k: v for k, v in env.items() if k != "REVISH_BUILD_PROGRESS"}, capture_output=True, text=True, timeout=120)
             self.assertNotIn("  [", quiet.stderr)                                # the session start's own build stays silent
+
+    # ---- the welcome and the parts (the user, 2026-12-16: "pozwalal wybierac komponenty", a welcome that invites trying)
+    def test_the_welcome_says_what_can_be_undone(self):
+        out = self.run_(self.QUIET)
+        welcome = out[out.index("Welcome"):out.index("1. Compositors")]
+        for said in ("Settings → Presets", "Ctrl+Z", "backed up", "--uninstall", "zoria stat"):
+            self.assertIn(said, welcome)
+
+    def test_parts_are_switched_by_number_and_reach_the_setup(self):
+        parts = [ln.split("\t")[0] for ln in subprocess.run([str(ROOT / "bin/revish-helper"), "install", "--parts"], capture_output=True, text=True).stdout.splitlines()]
+        self.assertEqual(parts[:2], ["cursors", "icons"])
+        for shell in ("fish", "rc"):
+            self.assertIn(shell, parts)
+        out = self.run_(self.QUIET[:11] + [f"{parts.index('fish') + 1} 2", "", "n"])
+        plan = self.plan(out)
+        self.assertRegex(plan, r"parts\s+left out: icons, fish")
+        self.assertNotIn("icon themes", plan)                                     # left out, so not promised
+        self.assertNotIn("  fish ", plan)
+        self.assertNotIn("left out", self.plan(self.run_(self.QUIET)))            # Enter keeps every part as marked
+        text = (ROOT / "install.sh").read_text()
+        self.assertIn('[ -n "$without" ] && set -- "$@" --without "$without"', text)
+        self.assertIn('[ -n "$with" ] && set -- "$@" --with "$with"', text)
+
+    def test_the_setup_refuses_a_part_it_does_not_know(self):
+        r = subprocess.run([str(ROOT / "bin/revish-helper"), "install", "--without", "nothing-like-it"], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("--parts lists them", r.stderr)
 
     # ---- the rest
     def test_the_authors_programs_come_from_githubs_own_answer(self):

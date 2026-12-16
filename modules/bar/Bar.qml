@@ -14,6 +14,8 @@ PanelWindow {
     required property var modelData
     screen: modelData
 
+    readonly property bool workstation: integrated && (Config.barStyle === "attache" || (Config.surfaceStyle === "slab" && Config.bevelDepth >= 2))
+    readonly property int mediaTitleWidth: bar.workstation ? Math.min(300, Math.max(60, Math.floor(frame.width * 0.22) - 80)) : 300
     readonly property bool integrated: Config.desktopLayout === "panel" || Config.desktopLayout === "bottom-panel"
     readonly property bool atBottom: Config.barPosition === "bottom"
     anchors { top: !bar.atBottom; bottom: bar.atBottom; left: true; right: true }
@@ -35,6 +37,10 @@ PanelWindow {
     readonly property int halo: soft ? Theme.shadow : 0
     implicitHeight: Config.barHeight + bar.shade + orbOverhang + halo
     exclusiveZone: Config.barHeight + bar.shade + (bar.atBottom ? 0 : bar.halo)
+    // what the bar keeps for itself from its edge, for the outlines of panels of your own (modules/bar/UserPanel.qml)
+    readonly property int keeps: exclusiveZone + (atBottom ? margins.bottom : margins.top)
+    onKeepsChanged: DeskWidgets.barKeeps = keeps
+    Component.onCompleted: DeskWidgets.barKeeps = keeps
     color: "transparent"
     BackgroundEffect.blurRegion: bar.glass ? aeroGlass.blurRegion : Config.frost > 0 ? frostRegion : null
     // POLAR LIGHT: the bar is frosted (the compositor blurs what lies behind the strip)
@@ -76,6 +82,10 @@ PanelWindow {
 
     function target() { Ui.targetScreen = bar.screen }
     function pop(name) { Ui.togglePopup(name, bar.screen) }
+    readonly property var snowEdge: ({
+        x: Config.barInset + frame.x, w: frame.width,
+        y: (atBottom && screen ? screen.height - height - Config.barInset : Config.barInset) + frame.y
+    })
     readonly property Item frameItem: frame        // the bar as it is drawn (its window is larger: shadow, overhang)
     // what the calendar hangs from: the clock that is shown
     readonly property Item calendarAnchor: Config.barCenterClock ? centreClock : clock
@@ -90,6 +100,18 @@ PanelWindow {
         }
     }
     readonly property bool here: Ui.targetScreen === bar.screen
+    // the order of the groups (Config.barOrder): unknown names dropped, a group left out keeps its default place
+    readonly property var order: {
+        const want = (Array.isArray(Config.barOrder) ? Config.barOrder : []).filter((g, i, all) => Config.barGroups.indexOf(g) >= 0 && all.indexOf(g) === i)
+        const out = want.slice()
+        Config.barGroups.forEach((g, i) => { if (out.indexOf(g) < 0) out.splice(Math.min(i, out.length), 0, g) })
+        return out
+    }
+    // the separators between the groups know their neighbours only in the default order; another order goes without them
+    // the groups as the bar shows them now, for tests (shell.qml, desk barGroups)
+    function groupsShown() { return Array.from(row.children).map(c => c.grp).filter((g, i, all) => g && all[i - 1] !== g) }
+    readonly property bool defaultOrder: JSON.stringify(order) === JSON.stringify(Config.barGroups)
+    readonly property bool trayVisible: Config.barHas("tray") && tray.all.length > 0
     readonly property bool loadVisible: Config.barHas("cpu") || Config.barHas("mem")
         || (SysMon.gpu >= 0 && Config.barHas("gpu")) || (SysMon.temp > 0 && Config.barHas("temp"))
     readonly property bool transientVisible: (!!Timers.soonest && Config.barHas("timer"))
@@ -101,10 +123,10 @@ PanelWindow {
         || (SysMon.batPct >= 0 && Config.barHas("bat")) || (Kbd.current !== "" && Config.barHas("kbd"))
     readonly property bool actionsVisible: Config.barHas("clip") || Config.barHas("shot") || Config.barHas("nite")
     readonly property bool tailVisible: Config.barHas("panels") || Config.barHas("admin")
-        || Config.barHas("control") || Config.barHas("clock")
+        || Config.barHas("control") || (Config.barHas("clock") && !Config.barCenterClock) || Config.barHas("session")
     readonly property bool afterLauncherVisible: Config.barHas("workspaces") || Config.barHas("overview")
         || ticker.visible || integrated || loadVisible || transientVisible || controlsVisible
-        || actionsVisible || Config.barHas("tray") || tailVisible
+        || actionsVisible || bar.trayVisible || tailVisible
 
     Box {
         id: frame
@@ -168,7 +190,7 @@ PanelWindow {
             }
         }
 
-        // the hour centred between two sunburst fans (MIDNIGHT) or pocket-watch ornaments (LOOKING GLASS)
+        // the hour centred between two sunburst fans (MIDNIGHT) or pocket-watch ornaments (WONDERLAND)
         Row {
             visible: Config.barCenterClock && Config.barHas("clock")
             anchors.centerIn: parent
@@ -183,15 +205,33 @@ PanelWindow {
             Ornament { kind: Config.checkerTrim ? "wonderland" : "sunburst"; visible: Config.barClockOrnaments; anchors.verticalCenter: parent.verticalCenter; gold: Config.checkerTrim ? Theme.amber : Theme.line; mirror: true }
         }
         RowLayout {
+            id: row
+            // the groups in Config.barOrder (ROADMAP Open work 7.2): each child names its group (grp); arrange() puts them in order
+            property var original: []
+            function arrange() {
+                if (!original.length) original = Array.from(children)
+                for (const g of bar.order.concat(["end"]))
+                    for (const item of original) if (item.grp === g) { item.parent = null; item.parent = row }
+            }
+            Component.onCompleted: arrange()
+            Connections { target: bar; function onOrderChanged() { row.arrange() } }
             opacity: Ui.ghost ? 0 : 1
             Behavior on opacity { NumberAnimation { duration: Ui.ghost ? 1800 : 150; easing.type: Easing.InOutQuad } }
-            anchors.fill: parent
-            anchors.leftMargin: 6
-            anchors.rightMargin: 6
+            // Reserve enough room to scroll tasks even when the tray grows. The
+            // preferred width is independent of the allocated width, so resizing
+            // never feeds back into the decision to shrink the controls.
+            readonly property real available: Math.max(1, frame.width - 12)
+            x: 6
+            anchors.verticalCenter: parent.verticalCenter
+            transformOrigin: Item.Left
+            width: bar.workstation ? Math.max(available, implicitWidth) : available
+            height: parent.height
+            scale: available / width
             spacing: 2
 
             // ---------------- left
             Item {
+                property string grp: "launcher"
                 id: orbHost
                 visible: bar.hasOrb
                 Layout.preferredWidth: orb.width
@@ -203,7 +243,7 @@ PanelWindow {
                     width: height
                     hot: Ui.launcher && Ui.launcherPrefix === ""
                     onClicked: { bar.target(); Ui.toggleLauncher() }
-                    picture: Quickshell.shellPath("assets/app-icons/zaiac-glass.png")      // the glass tile with the hare (the user's)
+                    picture: Quickshell.shellPath("assets/app-icons/zoria-glass.png")      // the glass tile with the hare (the user's)
                     // the shell's own mark in the orb (the hare, white on the glass), not a grid of dots
                     emblem: Image {
                         anchors.centerIn: parent
@@ -215,6 +255,7 @@ PanelWindow {
                 }
             }
             BarButton {
+                property string grp: "launcher"
                 visible: Config.barHas("launcher") && !bar.hasOrb
                 glyph: Theme.gApps
                 dot: Config.launcherDot
@@ -226,6 +267,7 @@ PanelWindow {
             }
             // PORCELAIN menu bar: the focused app's name in semibold (PRESETS 7.8)
             Text {
+                property string grp: "launcher"
                 id: appName
                 visible: Config.barAppName && text !== ""
                 Layout.leftMargin: 6; Layout.rightMargin: 8
@@ -237,24 +279,31 @@ PanelWindow {
                 elide: Text.ElideRight
                 Layout.maximumWidth: 220
             }
-            Separator { Layout.preferredHeight: 22; visible: !Config.barIslands && Config.barHas("launcher") && bar.afterLauncherVisible && !bar.hasOrb }
+            Separator { property string grp: "launcher"; Layout.preferredHeight: 22; visible: bar.defaultOrder && (!Config.barIslands && Config.barHas("launcher") && bar.afterLauncherVisible && !bar.hasOrb) }
             Island {
+                property string grp: "workspaces"
                 shown: Config.barHas("workspaces")
                 Workspaces { Layout.fillHeight: true; Layout.leftMargin: 4; Layout.rightMargin: 4 }
             }
             BarButton {
+                property string grp: "workspaces"
                 visible: Config.barHas("overview")
                 glyph: Theme.gOverview
                 onClicked: KWin.overview()
             }
-            Separator { Layout.preferredHeight: 22; visible: ticker.visible }
+            Separator { property string grp: "media"; Layout.preferredHeight: 22; visible: bar.defaultOrder && (ticker.visible) }
             MediaTicker {
+                property string grp: "media"
                 id: ticker
+                titleLimit: bar.mediaTitleWidth
                 visible: Config.mediaPosition === "left" && Media.hasPlayer && Media.label !== "" && Config.barHas("media")
                 onClicked: { bar.target(); Ui.toggleMedia() }
             }
 
             TaskStrip {
+                property string grp: "tasks"
+                adaptive: bar.workstation
+                Layout.preferredWidth: adaptive ? Math.min(taskCount, 3) * (minimumTile + gap) : 0
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 visible: bar.integrated || Config.panelTasks
@@ -262,27 +311,32 @@ PanelWindow {
             }
 
             Item {
+                property string grp: "tasks"
                 Layout.fillWidth: !bar.integrated
                 Layout.preferredWidth: centerTicker.visible ? centerTicker.implicitWidth : 0
                 Layout.fillHeight: true
                 MediaTicker {
                     id: centerTicker
+                    titleLimit: bar.mediaTitleWidth
                     anchors.centerIn: parent
                     visible: Config.mediaPosition === "center" && Media.hasPlayer && Media.label !== "" && Config.barHas("media")
                     onClicked: { bar.target(); Ui.toggleMedia() }
                 }
             }
             MediaTicker {
+                property string grp: "tasks"
                 id: rightTicker
+                titleLimit: bar.mediaTitleWidth
                 visible: Config.mediaPosition === "right" && Media.hasPlayer && Media.label !== "" && Config.barHas("media")
                 onClicked: { bar.target(); Ui.toggleMedia() }
             }
 
             // ---------------- critical warnings (services/Alerts.qml): only while one holds
-            AlertChip {}
+            AlertChip { property string grp: "tasks" }
 
             // ---------------- retro workstation status LED bezel window (ATTACHE)
             Rectangle {
+                property string grp: "tasks"
                 id: ledBezel
                 visible: Config.statusLeds
                 Layout.preferredHeight: Math.max(Theme.px(24), Config.barHeight - 10)
@@ -299,13 +353,14 @@ PanelWindow {
                     spacing: 8
                     Repeater {
                         model: [
-                            { tag: "PWR", on: true, col: "#2ee66b" },
+                            { tag: "POWER", on: true, col: "#2ee66b" },
                             { tag: "ACT", on: SysMon.cpu > 0.08, col: SysMon.cpu > 0.8 ? "#ffb020" : "#2ee66b" },
                             { tag: "NET", on: Net.online, col: "#2ee66b" },
                             { tag: "BAT", on: SysMon.batPct >= 0, col: SysMon.batStatus === "Charging" ? "#ffb020" : SysMon.batPct >= 0 && SysMon.batPct <= 15 ? "#e0382f" : "#2ee66b" }
                         ]
                         Column {
                             required property var modelData
+                            visible: modelData.tag !== "BAT" || SysMon.batPct >= 0
                             spacing: 2
                             anchors.verticalCenter: parent.verticalCenter
                             Rectangle {
@@ -326,15 +381,11 @@ PanelWindow {
                         }
                     }
                 }
-                MouseArea {
-                    anchors.fill: parent
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: { bar.target(); Ui.toggleAdmin() }
-                }
             }
 
             // ---------------- system load
             Chip {
+                property string grp: "load"
                 visible: Config.barHas("cpu")
                 label: "CPU"
                 glyph: bar.glyphs ? Theme.gCpu : ""
@@ -344,6 +395,7 @@ PanelWindow {
                 onClicked: { bar.target(); Ui.toggleAdmin() }
             }
             Chip {
+                property string grp: "load"
                 visible: Config.barHas("mem")
                 label: "MEM"
                 glyph: bar.glyphs ? Theme.gMemory : ""
@@ -353,6 +405,7 @@ PanelWindow {
                 onClicked: { bar.target(); Ui.toggleAdmin() }
             }
             Chip {
+                property string grp: "load"
                 visible: SysMon.gpu >= 0 && Config.barHas("gpu")
                 label: "GPU"
                 glyph: bar.glyphs ? Theme.gGpu : ""
@@ -362,16 +415,18 @@ PanelWindow {
                 onClicked: { bar.target(); Ui.toggleAdmin() }
             }
             Chip {
+                property string grp: "load"
                 visible: SysMon.temp > 0 && Config.barHas("temp")
                 label: "TMP"
                 glyph: bar.glyphs ? Theme.gTemp : ""
                 value: Math.round(SysMon.temp) + "°"
                 alert: SysMon.temp > 90
             }
-            Separator { Layout.preferredHeight: 22; visible: bar.loadVisible && (bar.transientVisible || bar.controlsVisible || bar.actionsVisible || Config.barHas("tray") || bar.tailVisible) }
+            Separator { property string grp: "load"; Layout.preferredHeight: 22; visible: bar.defaultOrder && (bar.loadVisible && (bar.transientVisible || bar.controlsVisible || bar.actionsVisible || bar.trayVisible || bar.tailVisible)) }
 
             // ---------------- running countdown / downloads (click opens the panel)
             Chip {
+                property string grp: "transient"
                 visible: !!Timers.soonest && Config.barHas("timer")
                 label: "TMR"
                 glyph: bar.glyphs ? Theme.gTimer : ""
@@ -380,6 +435,7 @@ PanelWindow {
                 onClicked: { bar.target(); Panels.setOpen("timer", true) }
             }
             Chip {
+                property string grp: "transient"
                 visible: Downloads.runningCount > 0 && Config.barHas("downloads")
                 label: "DL"
                 glyph: bar.glyphs ? Theme.gDownload : ""
@@ -390,6 +446,7 @@ PanelWindow {
 
             // ---------------- game mode, only while on (click to leave)
             Chip {
+                property string grp: "transient"
                 visible: Game.active && Config.barHas("game")
                 label: "GAME"
                 glyph: bar.glyphs ? Theme.gGamepad : ""
@@ -400,6 +457,7 @@ PanelWindow {
 
             // ---------------- screen recording, only while it runs (click to stop)
             Chip {
+                property string grp: "transient"
                 visible: Rec.active && Config.barHas("rec")
                 label: "REC"
                 glyph: bar.glyphs ? Theme.gRecord : ""
@@ -411,6 +469,7 @@ PanelWindow {
 
             // ---------------- sleep lock, only while on (click to turn off)
             Chip {
+                property string grp: "transient"
                 visible: SleepLock.active && Config.barHas("awake")
                 label: "AWAKE"
                 glyph: bar.glyphs ? Theme.gAwake : ""
@@ -421,7 +480,8 @@ PanelWindow {
 
             // ---------------- the state of the machine and the tray: one island under the tonal language
             Island {
-                shown: bar.controlsVisible || bar.actionsVisible || Config.barHas("tray")
+                property string grp: "status"
+                shown: bar.controlsVisible || bar.actionsVisible || bar.trayVisible
                 // ---------------- basic controls (dropdowns)
                 Chip {
                     id: netChip
@@ -490,7 +550,7 @@ PanelWindow {
                     interactive: true
                     onClicked: Kbd.next()
                 }
-                Separator { Layout.preferredHeight: 22; visible: !Config.barIslands && bar.controlsVisible && (bar.actionsVisible || Config.barHas("tray") || bar.tailVisible) }
+                Separator { Layout.preferredHeight: 22; visible: !Config.barIslands && bar.controlsVisible && (bar.actionsVisible || bar.trayVisible || bar.tailVisible) }
                 BarButton {
                     visible: Config.barHas("clip")
                     text: "CLIP"
@@ -510,11 +570,18 @@ PanelWindow {
                     active: Display.night
                     onClicked: Display.toggleNight()
                 }
-                Separator { Layout.preferredHeight: 22; visible: !Config.barIslands && bar.actionsVisible && (Config.barHas("tray") || bar.tailVisible) }
-                Tray { barWindow: bar; visible: Config.barHas("tray") }
+                Separator { Layout.preferredHeight: 22; visible: !Config.barIslands && bar.actionsVisible && (bar.trayVisible || bar.tailVisible) }
+                Tray {
+                    id: tray
+                    barWindow: bar
+                    visible: bar.trayVisible
+                    compact: bar.workstation
+                    fold: compact ? Math.max(2, Math.min(8, Math.floor(frame.width / 240))) : 4
+                }
             }
-            Separator { Layout.preferredHeight: 22; visible: !Config.barIslands && Config.barHas("tray") && bar.tailVisible }
+            Separator { property string grp: "status"; Layout.preferredHeight: 22; visible: bar.defaultOrder && (!Config.barIslands && bar.trayVisible && bar.tailVisible) }
             BarButton {
+                property string grp: "tail"
                 id: panelsButton
                 visible: Config.barHas("panels")
                 text: "PANELS"
@@ -522,12 +589,14 @@ PanelWindow {
                 onClicked: bar.pop("panels")
             }
             BarButton {
+                property string grp: "tail"
                 visible: Config.barHas("admin")
                 glyph: Theme.gServer
                 active: Ui.admin
                 onClicked: { bar.target(); Ui.toggleAdmin() }
             }
             BarButton {
+                property string grp: "tail"
                 visible: Config.barHas("control")
                 glyph: Theme.gControl
                 active: Ui.sidebar
@@ -535,6 +604,7 @@ PanelWindow {
                 onClicked: { bar.target(); Ui.toggleSidebar() }
             }
             Clock {
+                property string grp: "tail"
                 id: clock
                 Layout.fillHeight: true
                 visible: Config.barHas("clock") && !Config.barCenterClock
@@ -543,6 +613,7 @@ PanelWindow {
             }
             // The panel's action button: your name, and behind it lock, sleep, log out, restart, shut down.
             BarButton {
+                property string grp: "tail"
                 id: sessionButton
                 visible: Config.barHas("session")
                 text: Quickshell.env("USER") || "session"
@@ -554,6 +625,7 @@ PanelWindow {
             }
             // Show-desktop sliver: a narrow glass strip at the far right.
             Rectangle {
+                property string grp: "end"
                 visible: bar.glass
                 Layout.preferredWidth: 12
                 Layout.fillHeight: true

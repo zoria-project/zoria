@@ -1,0 +1,70 @@
+# conf.d/zoria.fish — Exposes $ZORIA_FS and the `zoria` / `plumb` commands in fish sessions.
+
+# ZORIA was ZAIAC until 2026-12-16: a session that still sets ZAIAC_FS keeps its mount, and old scripts find it.
+if test -z "$ZORIA_FS"; and test -n "$ZAIAC_FS"
+    set -gx ZORIA_FS "$ZAIAC_FS"
+end
+if test -z "$ZORIA_FS"
+    if test -d /zoria -a -e /zoria/README
+        set -gx ZORIA_FS /zoria
+    else if test -n "$REVISH_FS_MOUNT"
+        set -gx ZORIA_FS "$REVISH_FS_MOUNT"
+    else if test -n "$XDG_RUNTIME_DIR"
+        set -gx ZORIA_FS "$XDG_RUNTIME_DIR/zoria"
+    else
+        set -gx ZORIA_FS "/tmp/zoria-"(id -u)
+    end
+end
+
+function zoria --description "Control the ZORIA / ReviSH desktop through zoriafs"
+    # Bypass this function and use the installer's link to the active checkout.
+    if command -q zoria
+        command zoria $argv
+        return $status
+    end
+    if test -x "$HOME/.local/bin/zoria"
+        "$HOME/.local/bin/zoria" $argv
+        return $status
+    end
+    for root in "$HOME/.config/quickshell/revish" "/usr/share/revish"
+        if test -x "$root/scripts/zoria.fish"
+            "$root/scripts/zoria.fish" $argv
+            return $status
+        end
+    end
+    echo "zoria: scripts/zoria.fish not found" >&2
+    return 1
+end
+
+set -q ZAIAC_FS; or set -gx ZAIAC_FS "$ZORIA_FS"
+
+function zaiac --description "ZORIA's command under its earlier name"
+    zoria $argv
+end
+
+function plumb --description "Send objects or piped input through STYX (also: styx)"
+    zoria plumb $argv
+end
+
+function styx --description "Send objects or piped input through STYX"
+    zoria plumb $argv
+end
+
+if not command -q lavalamp
+    function lavalamp --description "Run lavat with the active desktop colours"
+        set -l cli (command -s zoria)
+        if test -z "$cli"
+            set cli "$HOME/.local/bin/zoria"
+        end
+        set -l lamp (path dirname (path resolve "$cli"))/terminal-bin/lavalamp
+        if test -x "$lamp"
+            "$lamp" $argv
+        else
+            echo "lavalamp: cannot find the ZORIA installation" >&2
+            return 127
+        end
+    end
+end
+
+# `zaiac`, the name until 2026-12-16, completes like zoria (fish would never load completions/zoria.fish for it)
+complete -c zaiac -w zoria

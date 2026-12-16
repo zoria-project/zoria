@@ -1,4 +1,4 @@
-"""Preset families (PRESETS D26, 2026-12-03; VESPER the seventh since D38): STANDARD, PORCELAIN, SKY GLASS, MAXIMALIST and SLAB WORKSPACE
+"""Preset families (PRESETS D26, 2026-12-03; VESPER the seventh since D38): STANDARD, PORCELAIN, CIRRUS, MAXIMALIST and SLAB WORKSPACE
 (PROGMAN and its looks were taken out on 2026-12-09).
 Since D33 (2026-12-04) only the six are offered; their former sub-presets (`variantOf`) are no longer listed anywhere, but
 their values are kept, whole, in presets/variants, and a session on one keeps its settings. A switch writes the next
@@ -9,16 +9,16 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-HEADS = ["STANDARD", "VESPER", "PORCELAIN", "SKY GLASS", "HALCYON", "GHOST", "SLAB WORKSPACE", "LOOKING GLASS", "ATTACHE"]   # ATTACHE: the last, for one kind of laptop (ROADMAP 31)
-VARIANTS = {"STANDARD": ["GRAPHITE FLOW", "MIDNIGHT"], "PORCELAIN": ["POLAR LIGHT"], "SKY GLASS": ["AURORA GLASS"],
+HEADS = ["STANDARD", "VESPER", "PORCELAIN", "CIRRUS", "HALCYON", "GHOST", "SLAB WORKSPACE", "WONDERLAND", "ATTACHE"]   # ATTACHE: the last, for one kind of laptop (ROADMAP 31)
+VARIANTS = {"STANDARD": ["GRAPHITE FLOW", "MIDNIGHT"], "PORCELAIN": ["POLAR LIGHT"], "CIRRUS": ["AURORA GLASS"],
             "GHOST": ["NET DIVE", "CHROME CITY", "NEON NOIR", "BLACKOUT", "TERMINAL"],
             "SLAB WORKSPACE": ["BLACK/RED", "RIO"]}
 
 # the sub-presets offered again (PRESETS D39, the user's call: new ones, loosely after the old, two at most for each preset)
 OFFERED = {"WARDEN": "STANDARD", "CARBON": "STANDARD", "LANTERN": "VESPER", "ASHEN": "VESPER", "LICHEN": "PORCELAIN",
-           "RAKU": "PORCELAIN", "STARGLASS": "SKY GLASS", "LAGOON": "SKY GLASS",
+           "RAKU": "PORCELAIN", "STARGLASS": "CIRRUS", "LAGOON": "CIRRUS",
            "ABYSSAL": "GHOST", "TUNGSTEN": "GHOST", "OXIDE": "SLAB WORKSPACE", "BRASS": "SLAB WORKSPACE",
-           "TEA PARTY": "LOOKING GLASS", "RED COURT": "LOOKING GLASS",
+           "TEA PARTY": "WONDERLAND", "RED COURT": "WONDERLAND",
            "BENTO": "ATTACHE", "MEMO": "ATTACHE", "KILN": "HALCYON", "VERDIGRIS": "HALCYON"}
 
 
@@ -242,7 +242,7 @@ class FastSwitch(unittest.TestCase):
 class AppSchemes(unittest.TestCase):
     def test_text_can_be_read_on_every_surface(self):
         # the colours other programs get (KDE, GTK, the login screen): text on windows, views, fields and buttons. STARGLASS
-        # once kept SKY GLASS's light surfaces under its own light text (2026-12-05).
+        # once kept CIRRUS's light surfaces under its own light text (2026-12-05).
         schemes = json.loads((ROOT / "assets/frames.json").read_text())["schemes"]
         low = [f"{k}: {role} {round(contrast(s['text'], s[role]), 2)}" for k, s in schemes.items()
                for role in ("window", "base", "alt_base", "button") if role in s and contrast(s["text"], s[role]) < 4.5]
@@ -285,13 +285,13 @@ class LockLooks(unittest.TestCase):
 
 
 class WonderlandSurrealism(unittest.TestCase):
-    """LOOKING GLASS, TEA PARTY and RED COURT: Wonderland surrealism with warped chessboard trim, pocket-watch ornaments,
+    """WONDERLAND, TEA PARTY and RED COURT: Wonderland surrealism with warped chessboard trim, pocket-watch ornaments,
     dreamlike ritual motion and original pixel-art garden scenes."""
 
     def test_wonderland_family_and_surrealist_chrome(self):
         lg = json.loads((ROOT / "presets/looking-glass.json").read_text())
-        self.assertEqual((lg["name"], lg["group"], lg.get("variantOf")), ("LOOKING GLASS", "Surreal", None))
-        for slug, name in (("looking-glass", "LOOKING GLASS"), ("tea-party", "TEA PARTY"), ("red-court", "RED COURT")):
+        self.assertEqual((lg["name"], lg["group"], lg.get("variantOf")), ("WONDERLAND", "Surreal", None))
+        for slug, name in (("looking-glass", "WONDERLAND"), ("tea-party", "TEA PARTY"), ("red-court", "RED COURT")):
             p = json.loads((ROOT / f"presets/{slug}.json").read_text())
             v = p["values"]
             self.assertIs(v["config.checkerTrim"], True, name)

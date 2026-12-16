@@ -16,27 +16,70 @@ while [ $# -gt 0 ]; do
         *) break ;;
     esac
 done
+[ "$only" != min ] || only=weles      # Weles was MIN until 2026-12-13
 out="${1:-$root/bin}"
 src="$root/tools/apps"
 mkdir -p "$out"
 cxx=${CXX:-c++}
-build() {   # build NAME PKG-CONFIG-MODULES...
+build() {   # build NAME PKG-CONFIG-MODULES...   ($target, when set, names the program instead of revish-NAME)
     name=$1; shift
+    prog=${target:-revish-$name}
     [ -f "$src/$name.cpp" ] || return 0
     [ -z "$only" ] || [ "$only" = "$name" ] || return 0
-    if [ "$stale" = 1 ] && [ -x "$out/revish-$name" ]; then
-        newer=$(find "$src/$name.cpp" "$src"/*.hpp -newer "$out/revish-$name" 2>/dev/null | head -n 1)
+    if [ "$stale" = 1 ] && [ -x "$out/$prog" ]; then
+        # Editing Weles must not put an INDEX launch behind a full C++ build.
+        newer=
+        for dep in "$src/$name.cpp" "$src"/"${name}"_*.hpp "$src/apptheme.hpp"; do
+            [ "$dep" -nt "$out/$prog" ] || continue
+            if [ "$dep" = "$src/apptheme.hpp" ] && ! grep -q '"apptheme.hpp"' "$src/$name.cpp"; then continue; fi
+            newer=1
+            break
+        done
+        if [ "$name" = weles ] && [ "$root/tools/fs/plumber.hpp" -nt "$out/revish-weles" ]; then newer=1; fi
         [ -z "$newer" ] && return 0
     fi
     pkg-config --exists "$@" || { echo "build-apps.sh: $name needs $* (pkg-config)" >&2; return 1; }
     # shellcheck disable=SC2046
     "$cxx" -std=c++17 -O2 -fPIC -Wall -Wextra ${CXXFLAGS:-} $(pkg-config --cflags "$@") "$src/$name.cpp" \
-        $(pkg-config --libs "$@") ${LDFLAGS:-} -o "$out/revish-$name.$$.tmp"
-    mv -f "$out/revish-$name.$$.tmp" "$out/revish-$name"     # its own temporary name: the session start may build at the same time
+        $(pkg-config --libs "$@") ${LDFLAGS:-} -o "$out/$prog.$$.tmp"
+    mv -f "$out/$prog.$$.tmp" "$out/$prog"     # its own temporary name: the session start may build at the same time
 }
 build dragnet Qt6WebEngineWidgets Qt6Network
 build nox Qt6Core Qt6Network
 build raven Qt6Core Qt6Network                 # RAVEN, files over the network (ROADMAP 27)
+# Weles works without KDE. Use the installed syntax definitions when available.
+# Two programs from one source: revish-weles, the desktop's editor (WELES_ZORIA: STYX, the ZORIA menu, windows as files
+# over FUSE), and weles-plain, the editor alone, for any desktop. They compile side by side.
+(
+if pkg-config --atleast-version=0.3 vterm; then
+    CXXFLAGS="${CXXFLAGS:-} -DWELES_VTERM $(pkg-config --cflags vterm)"
+    LDFLAGS="${LDFLAGS:-} $(pkg-config --libs vterm) -lutil"
+fi
+if [ -f /usr/include/KF6/KSyntaxHighlighting/KSyntaxHighlighting/Repository ]; then
+    CXXFLAGS="${CXXFLAGS:-} -DWELES_SYNTAX -I/usr/include/KF6/KSyntaxHighlighting" LDFLAGS="${LDFLAGS:-} -lKF6SyntaxHighlighting"
+fi
+if pkg-config --exists fuse3; then
+    (CXXFLAGS="${CXXFLAGS:-} -DWELES_ZORIA $(pkg-config --cflags fuse3)" LDFLAGS="${LDFLAGS:-} $(pkg-config --libs fuse3) -pthread"
+     build weles Qt6Widgets Qt6Network ncursesw) &
+    zoria=$!
+else
+    echo "build-apps.sh: revish-weles needs fuse3 for its windows as files (sudo pacman -S --needed fuse3)" >&2
+    zoria=
+fi
+(target=weles-plain build weles Qt6Widgets Qt6Network ncursesw)
+plain=$?
+if [ -n "$zoria" ]; then wait "$zoria" || exit 1; fi
+[ "$plain" = 0 ] || exit 1
+if { [ -z "$only" ] || [ "$only" = weles ]; } && [ -x "$out/revish-weles" ]; then
+    # `min`, the name it had first, leads to Weles too; a min link left by an older build is moved over
+    [ "$(readlink "$out/min" 2>/dev/null)" != revish-min ] || rm -f "$out/min"
+    for alias in weles min; do
+        if [ ! -e "$out/$alias" ] && [ ! -L "$out/$alias" ]; then
+            ln -s revish-weles "$out/$alias" || [ -L "$out/$alias" ]
+        fi
+    done
+fi
+)
 build files Qt6Widgets                         # Native Qt 6 file manager (ROADMAP 40)
 
 # SHELLAC, the music player, is a project of its own (~/Projects/shellac). ReviSH ships it: built from the project when

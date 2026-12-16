@@ -112,6 +112,7 @@ PanelWindow {
                             asynchronous: true
                             cache: false
                             smooth: true
+                            mipmap: true
                         }
                         Canvas {                  // everything outside the disc dimmed, the disc's edge drawn
                             id: veil
@@ -150,31 +151,16 @@ PanelWindow {
                         Row {
                             spacing: 12
                             Repeater {
-                                model: [96, 44, 28]
-                                Canvas {               // the same framing, small and round, as the disc will show it
-                                    id: small
+                                model: [64, 56, 36]
+                                AvatarDisc {
                                     required property int modelData
-                                    width: modelData; height: modelData
+                                    size: modelData
+                                    square: size === 64
                                     anchors.verticalCenter: parent ? parent.verticalCenter : undefined
-                                    readonly property string src: picture.source
-                                    readonly property real fx: root.cropX
-                                    readonly property real fy: root.cropY
-                                    readonly property real fs: root.cropSide
-                                    onSrcChanged: { if (src !== "") loadImage(src); requestPaint() }
-                                    onFxChanged: requestPaint()
-                                    onFyChanged: requestPaint()
-                                    onFsChanged: requestPaint()
-                                    onImageLoaded: requestPaint()
-                                    Component.onCompleted: if (src !== "") loadImage(src)
-                                    onPaint: {
-                                        const ctx = getContext("2d")
-                                        ctx.clearRect(0, 0, width, height)
-                                        if (src === "" || !isImageLoaded(src) || !(fs > 0)) return
-                                        ctx.save()
-                                        ctx.beginPath(); ctx.arc(width / 2, height / 2, width / 2, 0, 2 * Math.PI); ctx.closePath(); ctx.clip()
-                                        ctx.drawImage(src, fx, fy, fs, fs, 0, 0, width, height)
-                                        ctx.restore()
-                                    }
+                                    source: picture.source
+                                    cropX: root.cropX
+                                    cropY: root.cropY
+                                    cropSide: root.cropSide
                                 }
                             }
                         }

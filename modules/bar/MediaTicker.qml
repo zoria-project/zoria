@@ -8,6 +8,7 @@ import qs.components
 Item {
     id: root
     signal clicked()
+    property int titleLimit: 300
     visible: Media.hasPlayer && Media.label !== "" && Config.barHas("media")
     implicitWidth: visible ? Math.min(420, row.implicitWidth + 14) : 0
     implicitHeight: 30
@@ -42,7 +43,7 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
         }
         Text {
-            width: Math.min(implicitWidth, 300)
+            width: Math.min(implicitWidth, root.titleLimit)
             text: Array.from(Media.label).length > Config.mediaTitleLimit ? Array.from(Media.label).slice(0, Config.mediaTitleLimit - 1).join("") + "…" : Media.label
             elide: Text.ElideRight
             color: Media.playing ? Theme.barInk : Theme.barDim

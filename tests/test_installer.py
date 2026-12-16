@@ -74,6 +74,20 @@ class Installer(unittest.TestCase):
         self.assertEqual(len(backups), 1)
         self.assertEqual((backups[0] / "wayfire.ini").read_text(), INI)
 
+    def test_a_part_left_out_is_not_installed(self):
+        r = run(self.home, "--preset", "BLACK/RED", "--without", "icons,fish,rc", env={"PATH": f"{self.home}/bin:{os.environ['PATH']}"})
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertFalse((self.home / ".local/share/icons/Suru++-Asprómauros").exists())
+        self.assertFalse((self.home / ".config/fish/conf.d/zoria.fish").exists())
+        self.assertFalse((self.home / ".config/revish/rc/zoria.rc").exists())
+        self.assertFalse((self.home / ".local/bin/zoria").exists())             # neither shell: no command for them
+        self.assertEqual(r.stdout.count("left out"), 3)
+        only_rc = run(self.home, "--preset", "BLACK/RED", "--without", "fish", "--with", "rc", env={"PATH": f"{self.home}/bin:{os.environ['PATH']}"})
+        self.assertEqual(only_rc.returncode, 0, only_rc.stdout + only_rc.stderr)
+        self.assertTrue((self.home / ".config/revish/rc/zoria.rc").is_file())  # asked for, rc or not
+        self.assertTrue((self.home / ".local/bin/zoria").is_symlink())
+        self.assertFalse((self.home / ".config/fish/conf.d/zoria.fish").exists())
+
     def test_stock_parts_are_marked_and_your_lines_stay(self):
         run(self.home)
         lua = (self.home / ".config/hypr/hyprland.lua").read_text()

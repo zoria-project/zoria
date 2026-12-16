@@ -72,7 +72,7 @@ def main():
             return t
 
         t = settled(lambda t: t.get("dark") is False)
-        check(t.get("dark") is False and t.get("bg", "#000000") > "#a0a0a0", f"the shell writes SKY GLASS's light theme ({t.get('bg')})")
+        check(t.get("dark") is False and t.get("bg", "#000000") > "#a0a0a0", f"the shell writes CIRRUS's light theme ({t.get('bg')})")
         apps = []
         for name in ("dragnet",):
             apps.append(subprocess.Popen(app(name), env=app_env,

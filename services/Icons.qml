@@ -119,6 +119,15 @@ Singleton {
         if (on) list.push(id)
         Settings.set(Settings.schema.find(i => i.key === "desktopShortcuts"), list)
     }
+    function desktopPathAction(path) {
+        const remove = Config.desktopFiles.indexOf(path) >= 0
+        return { label: remove ? "Remove Desktop Shortcut" : "Add Desktop Shortcut", run: () => {
+            if (!path.startsWith("/")) return
+            const next = Config.desktopFiles.filter(p => p !== path)
+            if (!remove) next.push(path)
+            Settings.setConfig("desktopFiles", next)
+        } }
+    }
     // what a right click on an application offers, everywhere (launchers, the desktop): the same list
     function appMenu(entry, after) {
         if (!entry) return []

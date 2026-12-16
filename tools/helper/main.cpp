@@ -25,6 +25,7 @@
 #include <cstdio>
 
 using namespace helper;
+int lavaLamp(const std::vector<std::string>& args);
 
 static std::string parentOf(const std::string& path) {
     auto p = path.rfind('/');
@@ -89,6 +90,7 @@ int main(int argc, char** argv) {
     if (part == "webapp") return webapp::main(args);
     if (part == "adapter") return adapter::main(args);
     if (part == "apply") return applier::main(args);
+    if (part == "lavalamp") return lavaLamp(args);
     if (part == "terminal") return term::main(args);
     if (part == "profile") return profile::main(args);
     if (part == "labwc") return labwc::main(args);

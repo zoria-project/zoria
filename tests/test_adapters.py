@@ -257,6 +257,37 @@ class PaletteTests(unittest.TestCase):
         os.environ.pop("REVISH_BASE_CONFIG_HOME", None)
         self.tmp.cleanup()
 
+    def test_app_presets_survive_desktop_changes_and_reset_independently(self):
+        from unittest.mock import patch
+        profile = self.home / "revish/profiles/native"
+        qt = profile / "kdeglobals"
+        gtk = profile / "gtk-4.0/gtk.css"
+        with patch.dict(os.environ, REVISH_TEST="1", XDG_DATA_HOME=str(self.home/"data"), REVISH_COMPOSITOR="wayfire"):
+            self.assertEqual(self.apply.main(["app-presets", "VESPER", "PORCELAIN"]), 0)
+            original = (qt.read_text(), gtk.read_text())
+            self.assertIn("revish-vesper.conf", (profile/"qt6ct/qt6ct.conf").read_text())
+            self.assertEqual(gtk.read_text(), (profile/"gtk-3.0/gtk.css").read_text())
+            self.assertFalse((profile/"zed").exists())
+            self.apply.live("wayfire", "theme", "standard", self.tk.clean_palette(self.PAL))
+            subprocess.run(["sh", ROOT/"scripts/theme-apply.sh", "--keep-qt", "--bg", "#101820", "--fg", "#ffffff", "--accent", "#d07040"], check=True)
+            self.assertEqual(original, (qt.read_text(), gtk.read_text()))
+            self.assertEqual(self.apply.main(["app-presets", "", "PORCELAIN"]), 0)
+            self.assertIn("208,112,64", qt.read_text())
+            self.assertEqual(original[1], gtk.read_text())
+            self.assertEqual(self.apply.main(["app-presets", "", ""]), 0)
+            self.assertIn("#d07040", gtk.read_text().lower())
+            self.assertNotIn("gtkPreset", self.apply.options())
+            self.assertNotIn("qtPreset", self.apply.options())
+
+    def test_all_builtin_app_presets(self):
+        import json
+        from unittest.mock import patch
+        with patch.dict(os.environ, REVISH_TEST="1", XDG_DATA_HOME=str(self.home/"data")):
+            for slug in json.loads((ROOT/"presets/index.json").read_text()):
+                name = json.loads((ROOT/"presets"/(slug+".json")).read_text())["name"]
+                with self.subTest(preset=name):
+                    self.assertEqual(self.apply.main(["app-presets", name, name]), 0)
+
     def test_a_palette_needs_its_three_roles_and_drops_the_alpha_qml_writes(self):
         self.assertIsNone(self.tk.clean_palette({"bg": "#000000", "fg": "#ffffff"}))
         self.assertEqual(self.tk.clean_palette(self.PAL)["bg"], "#101820")             # #AARRGGBB -> #RRGGBB
@@ -368,7 +399,8 @@ class LyLooks(unittest.TestCase):
         if Path("/etc/ly/config.ini").exists():
             out = subprocess.run(["sh", str(script), "slab-workspace"], capture_output=True, text=True, timeout=60).stdout
             self.assertIn("sudo install", out)
-            self.assertIn("revish-slab-workspace.ini", out)
+            # Ly loads the filename named by lang= in the staged config.
+            self.assertIn("/etc/ly/lang/revish-slab.ini", out)
 
 
 class BashPromptTests(unittest.TestCase):
@@ -412,10 +444,6 @@ class BashPromptTests(unittest.TestCase):
                 bash.apply("nope", tmp)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class KeysheetTests(unittest.TestCase):
     def test_sheet_matches_adapter_table(self):
         import json, os, subprocess
@@ -444,13 +472,13 @@ class AeroNativeTests(unittest.TestCase):
         h, _ = hyprland.render(tokens("aero"), [], ROOT)
         self.assertIn("bar_blur = true", h)
         self.assertIn("borders-plus-plus", h)
-        self.assertIn("hyprctl setcursor revish-sky-glass 24", h)
+        self.assertIn("hyprctl setcursor revish-cirrus 24", h)
         self.assertIn("hyprbars-button = rgba(c9473eff), 24", h)   # wide red close
 
     def test_wayfire_stock_uses_title_tint_and_cursor(self):
         w, log = wayfire.render(tokens("aero"), [], ROOT)
         self.assertIn("active_color = 0.1843 0.5608 0.8471 0.5490", w)          # the deeper liquid-sky glass (D34)
-        self.assertIn("cursor_theme = revish-sky-glass", w)
+        self.assertIn("cursor_theme = revish-cirrus", w)
         self.assertTrue(any("title bar tint" in l for l in log))
 
     def test_other_presets_have_no_cursor_or_inner_border(self):
@@ -879,3 +907,7 @@ class RetroTests(unittest.TestCase):
         for name in ("nextstep", "oxide", "brass"):
             with tempfile.TemporaryDirectory() as h, tempfile.TemporaryDirectory() as d:
                 toolkit.apply(name, h, d)
+
+
+if __name__ == "__main__":
+    unittest.main()

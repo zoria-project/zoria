@@ -1,4 +1,4 @@
-// Ornament.qml — bar clock ornaments: "sunburst" (MIDNIGHT's half fan of rays) or "wonderland" (LOOKING GLASS's
+// Ornament.qml — bar clock ornaments: "sunburst" (MIDNIGHT's half fan of rays) or "wonderland" (WONDERLAND's
 // pocket-watch medallion dial, tea-time watch hands, fob chain and card diamond filigree). Drawn from lines; nothing copied.
 import QtQuick
 import qs.config

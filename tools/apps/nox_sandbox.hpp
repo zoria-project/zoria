@@ -3,6 +3,7 @@
 // the system read-only, a private /tmp, an empty home, no network and only the workspace writable.
 // A folder outside the workspace is reached only after the user granted it (to read, or to write too): ROADMAP 25.
 #pragma once
+#include <algorithm>
 #include <QDir>
 #include <QFileInfo>
 #include <QList>
@@ -24,6 +25,27 @@ public:
     QString root() const { return root_; }
     void setRoot(const QString& dir) { root_ = QFileInfo(dir).canonicalFilePath(); if (root_.isEmpty()) root_ = QDir::cleanPath(dir); }
 
+    // Agent-safe ZORIAFS view (/zoria): exposes live read-only desktop state while hiding secrets, clipboard and raw ctl.
+    static const QStringList& zoriaSafeEntries() {
+        static const QStringList list{"README", "desktop.md", "events", "preset", "workspace",
+            "win", "panels", "pins", "tasks", "media", "audio", "timers", "downloads",
+            "alerts", "sonar", "strata", "plumb.log", "plumb.rules"};
+        return list;
+    }
+    QString zoriafs() const { return zoriafs_; }
+    bool hasZoriafs() const { return !zoriafs_.isEmpty() && QFileInfo(zoriafs_).isDir(); }
+    void setZoriafs(const QString& dir) {
+        const QString t = dir.trimmed();
+        zoriafs_ = t.isEmpty() ? QString() : canonical(t);
+    }
+    bool inZoriaMount(const QString& full) const { return !zoriafs_.isEmpty() && under(full, zoriafs_); }
+    bool zoriaAllowsRead(const QString& full) const {
+        if (!hasZoriafs() || !under(full, zoriafs_)) return false;
+        if (full == zoriafs_) return true;
+        const QString top = full.mid(zoriafs_.size() + 1).section('/', 0, 0);
+        return zoriaSafeEntries().contains(top);
+    }
+
     // folders outside the workspace the user let it into
     struct Grant { QString dir; bool write; };
     QList<Grant> grants;
@@ -31,13 +53,14 @@ public:
     bool granted(const QString& dir) const { const QString d = canonical(dir); for (const Grant& g : grants) if (g.dir == d) return true; return false; }
     void grant(const QString& dir, bool write) {
         const QString d = canonical(dir);
-        if (d.isEmpty() || d == "/") return;                 // never the whole machine
+        if (d.isEmpty() || d == "/" || inZoriaMount(d)) return;   // never the whole machine or the unfiltered ZORIAFS mount
         for (Grant& g : grants) if (g.dir == d) { g.write = g.write || write; return; }
         grants.append({d, write});
     }
     void revoke(const QString& dir) { const QString d = canonical(dir); grants.removeIf([&](const Grant& g) { return g.dir == d; }); }
     static bool under(const QString& full, const QString& dir) { return full == dir || full.startsWith(dir + "/"); }
     bool within(const QString& full, bool needWrite) const {
+        if (inZoriaMount(full)) return !needWrite && zoriaAllowsRead(full);
         if (under(full, root_)) return true;
         for (const Grant& g : grants) if (under(full, g.dir) && (g.write || !needWrite)) return true;
         return false;
@@ -50,6 +73,8 @@ public:
         QString p = given.trimmed();
         if (p.isEmpty()) p = ".";
         if (p.startsWith("~/")) p = QDir::homePath() + p.mid(1);
+        if (hasZoriafs() && (p == "/zoria" || p.startsWith("/zoria/")))
+            p = zoriafs_ + p.mid(6);
         QString full = QDir::cleanPath(QDir::isAbsolutePath(p) ? p : root_ + "/" + p);
         QFileInfo fi(full);
         if (fi.exists()) full = fi.canonicalFilePath();
@@ -78,7 +103,10 @@ public:
     }
     QString rel(const QString& full) const {
         if (full == root_) return ".";
-        return full.startsWith(root_ + "/") ? full.mid(root_.length() + 1) : full;
+        if (full.startsWith(root_ + "/")) return full.mid(root_.length() + 1);
+        if (!zoriafs_.isEmpty() && full == zoriafs_) return "/zoria";
+        if (!zoriafs_.isEmpty() && full.startsWith(zoriafs_ + "/")) return "/zoria/" + full.mid(zoriafs_.length() + 1);
+        return full;
     }
 
     static QString bwrap() { return QStandardPaths::findExecutable("bwrap"); }
@@ -104,10 +132,23 @@ public:
         if (QFileInfo(root_ + "/.git").isDir()) a << "--ro-bind" << root_ + "/.git" << root_ + "/.git";
         for (const Grant& g : grants)
             if (QFileInfo(g.dir).isDir()) a << (g.write ? "--bind" : "--ro-bind") << g.dir << g.dir;
+        if (!zoriafs_.isEmpty() && (under(zoriafs_, root_) || std::any_of(grants.begin(), grants.end(), [&](const Grant& g) { return under(zoriafs_, g.dir); })))
+            a << "--tmpfs" << zoriafs_;
+        const bool zoriaMounted = hasZoriafs() && QFileInfo::exists(zoriafs_ + "/README");
+        if (zoriaMounted) {
+            a << "--tmpfs" << "/zoria";
+            for (const QString& entry : zoriaSafeEntries()) {
+                const QString src = zoriafs_ + "/" + entry;
+                const QFileInfo fi(src);
+                if (fi.isSymLink()) a << "--symlink" << fi.symLinkTarget() << ("/zoria/" + entry);
+                else if (fi.exists()) a << "--ro-bind" << src << ("/zoria/" + entry);
+            }
+        }
         a << "--unshare-all" << "--die-with-parent" << "--new-session" << "--clearenv";
         const QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
         for (const char* k : {"PATH", "LANG", "LC_ALL", "LC_CTYPE", "USER", "LOGNAME", "TZ"})
             if (env.contains(k)) a << "--setenv" << k << env.value(k);
+        if (zoriaMounted) a << "--setenv" << "ZORIA_FS" << "/zoria";
         a << "--setenv" << "HOME" << QDir::homePath() << "--setenv" << "TERM" << "dumb" << "--setenv" << "NO_COLOR" << "1"
           << "--setenv" << "PAGER" << "cat" << "--setenv" << "GIT_PAGER" << "cat" << "--setenv" << "TMPDIR" << "/tmp"
           << "--setenv" << "PWD" << root_ << "--chdir" << root_;
@@ -117,6 +158,7 @@ public:
 
 private:
     QString root_;
+    QString zoriafs_;
 };
 
 }  // namespace nox

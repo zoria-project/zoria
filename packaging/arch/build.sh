@@ -11,7 +11,9 @@ name="revish-$ver"
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 mkdir "$stage/$name"
+# a tracked file deleted in the working tree is left out, as the next commit would leave it out
 (cd "$root" && git ls-files -z --cached --others --exclude-standard | grep -zv '^packaging/arch/' |
+    while IFS= read -r -d '' f; do if [ -e "$f" ] || [ -L "$f" ]; then printf '%s\0' "$f"; fi; done |
     xargs -0 cp -P --parents -t "$stage/$name")
 tar -C "$stage" -czf "$here/$name.tar.gz" "$name"
 cd "$here"

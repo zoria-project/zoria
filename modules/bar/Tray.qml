@@ -24,7 +24,8 @@ Grid {
     property int fold: 4
     property bool unfolded: false
     readonly property var all: SystemTray.items.values || []
-    readonly property bool folding: glass && all.length > fold
+    property bool compact: false
+    readonly property bool folding: (glass || compact) && all.length > fold
     rows: keys ? 2 : 1
     flow: Grid.TopToBottom
     spacing: keys ? 3 : 4
@@ -45,7 +46,7 @@ Grid {
         Item {
             id: trayItem
             required property var modelData
-            width: root.keys ? root.keySide : root.glass ? 24 : 26
+            width: root.keys ? root.keySide : (root.glass || root.compact) ? 24 : 26
             height: root.keys ? root.keySide : 30
             readonly property bool sunk: root.keys && trayMouse.pressed
 
@@ -73,7 +74,7 @@ Grid {
                 ink: root.keys || trayMouse.containsMouse ? Theme.fg : Theme.barInk
                 anchors.centerIn: parent
                 anchors.verticalCenterOffset: trayItem.sunk ? 1 : 0
-                width: root.keys ? Math.max(12, root.keySide - 2 * root.keyEdge - 8) : root.glass ? 16 : 18
+                width: root.keys ? Math.max(12, root.keySide - 2 * root.keyEdge - 8) : (root.glass || root.compact) ? 16 : 18
                 // a program's own tray picture is not a silhouette to be filled with one colour (it came out a white
                 // blob); only a symbolic one takes the bar's ink
                 mono: false

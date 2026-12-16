@@ -3,7 +3,7 @@
 
     python3 tests/popup_blur.py
 
-A wallpaper of thin black and white stripes shows what is blurred: under the SKY GLASS taskbar the stripes melt into one
+A wallpaper of thin black and white stripes shows what is blurred: under the CIRRUS taskbar the stripes melt into one
 grey (Wayfire's blur plugin, matched by the layer namespace). A popup of the bar is a separate xdg popup that Wayfire
 0.11 blurs under no rule, so its glass rim is drawn solid there instead (GlassFrame.opaqueRim): no stripes show
 through it either. The clock is clicked with Wayfire's stipc plugin, since a popup needs real input to take its grab.
@@ -49,7 +49,7 @@ def main():
     def qs(env, *args):
         return subprocess.run(["qs", "-p", str(ROOT), "ipc", "call", *args], env=env, capture_output=True, text=True).stdout.strip()
 
-    with session("SKY GLASS", plugins_extra=("stipc",)) as env:
+    with session("CIRRUS", plugins_extra=("stipc",)) as env:
         time.sleep(3)
         qs(env, "wall", "set", str(stripes))
         time.sleep(3)

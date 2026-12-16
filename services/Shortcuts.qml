@@ -51,6 +51,7 @@ Singleton {
             { id: "ui:night", label: "night light" },
             { id: "ui:cinema", label: "SEANS — cinema mode" },
             { id: "ui:game", label: "GAME — game mode" },
+            { id: "ui:cart", label: "CART — the couch screen" },
             { id: "ui:dnd", label: "do not disturb" },
             { id: "ui:awake", label: "no sleep" },
             { id: "ui:reload", label: "reload the shell" },
@@ -247,6 +248,7 @@ Singleton {
         case "night": Display.toggleNight(); break
         case "cinema": Cinema.toggle(); break
         case "game": Game.toggle(); break
+        case "cart": Cart.toggle(); break
         case "dnd": Notifs.dnd = !Notifs.dnd; break
         case "awake": SleepLock.toggle(); break
         case "reload": ShellLock.reload(true); break

@@ -60,6 +60,7 @@ Singleton {
         const ws = workspaceFor(attachments)
         if (ws !== "") args.push("--workspace", ws)
         if (Config.noxModel !== "") args.push("--model", Config.noxModel)
+        if (Config.noxInZoriafs && ZoriaFs.mounted) args.push("--zoriafs", ZoriaFs.mountDir)
         if (external) args.push("--external")
         args.push("--mode", Config.noxMode, "--write", Config.noxWrite, "--exec", Config.noxExec, "--outside", Config.noxOutside)
         proc.command = args
@@ -105,7 +106,7 @@ Singleton {
     // ------------------------------------------------------------------ where else it is offered (ROADMAP 25)
     // Each place has its own switch in Settings → NOX. Off, the place shows nothing of NOX and what it would have sent
     // is refused here as well (a menu entry left open, a script, a key): nothing reaches a model from there.
-    readonly property var places: ({ launcher: "noxInLauncher", files: "noxInFiles", strata: "noxInStrata", sonar: "noxInSonar", sysadmin: "noxInSysadmin" })
+    readonly property var places: ({ launcher: "noxInLauncher", files: "noxInFiles", strata: "noxInStrata", sonar: "noxInSonar", sysadmin: "noxInSysadmin", zoriafs: "noxInZoriafs" })
     function offered(place) { return engineThere && Config[places[place]] === true }
     function refused(place) {
         if (Config[places[place]] === true) return false
@@ -198,6 +199,11 @@ Singleton {
         function onNoxWriteChanged() { if (proc.running) root.command({ cmd: "policy", write: Config.noxWrite }) }
         function onNoxExecChanged() { if (proc.running) root.command({ cmd: "policy", exec: Config.noxExec }) }
         function onNoxOutsideChanged() { if (proc.running) root.command({ cmd: "policy", outside: Config.noxOutside }) }
+        function onNoxInZoriafsChanged() { if (proc.running) root.command({ cmd: "zoriafs", path: Config.noxInZoriafs && ZoriaFs.mounted ? ZoriaFs.mountDir : "" }) }
+    }
+    Connections {
+        target: ZoriaFs
+        function onMountedChanged() { if (proc.running) root.command({ cmd: "zoriafs", path: Config.noxInZoriafs && ZoriaFs.mounted ? ZoriaFs.mountDir : "" }) }
     }
 
     // ------------------------------------------------------------------ its model: what answers, what is on disk, starting one
@@ -466,6 +472,7 @@ Singleton {
         if (!a) return ""
         const args = a.args || {}
         if (a.name === "desktop") return "do on the desktop: " + DesktopMd.label(a.text || args.action || "")
+        if (a.name === "zoria") return "zoriafs: " + (a.text || ((args.op || "write") + " /zoria/" + (args.path || "")))
         if (a.name === "bash") return "run " + (args.cmd || a.text || "")
         if (a.name === "edit" || a.name === "write") return a.name + " " + (args.path || a.text || "")
         if (a.name === "outside") return (args.write ? "change " : "read ") + (args.path || "") + ", outside its folder (always: all of " + (args.folder || "") + ")"

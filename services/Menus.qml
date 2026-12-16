@@ -1,9 +1,5 @@
-// Menus.qml — the context menu (modules/desktop/ContextMenu.qml) and what a click on the empty desktop opens in it.
-// Hyprland and Wayfire have no root menu of their own, so the shell's desktop layer takes the click (labwc keeps its
-// native one). Which buttons do what follows Config.rootMenu, not the preset's name:
-//   desktop      right: terminal, applications, settings
-//   workstation  right: the desktop menu; middle: the window list (the Xfce desktop)
-//   plan9        right: New, Hide, Delete and the windows, the hidden ones among them (rio's button-3 menu)
+// Desktop actions belong to the user, independently of the current look.
+
 pragma Singleton
 import QtQuick
 import Quickshell
@@ -68,33 +64,80 @@ Singleton {
                            { label: "Shut Down", run: () => Quickshell.execDetached(["systemctl", "poweroff"]) }])
     }
 
+    readonly property var desktopChoices: [
+        { key: "terminal", label: "New Terminal" },
+        { key: "workspaceTerminal", label: "Desktop Terminal…" },
+        { key: "launcher", label: "Applications…" },
+        { key: "separator", label: "Separator" },
+        { key: "settings", label: "Settings…" },
+        { key: "admin", label: "System Administration…" },
+        { key: "reload", label: "Reload Shell" },
+        { key: "arrange", label: "Edit Desktop…" },
+        { key: "edit", label: "Edit Desktop Menu…" },
+        { key: "files", label: "Home Folder" },
+        { key: "hide", label: "Hide Last Window" },
+        { key: "close", label: "Close Last Window" },
+        { key: "windows", label: "List Open Windows" },
+        { key: "workspaces", label: "Workspaces…" },
+        { key: "lock", label: "Lock Screen" }
+    ].concat(Panels.all.filter(p => p.key !== "cfg").map(p => ({ key: "panel:" + p.key, label: p.label })))
+
+    readonly property var desktopOrder: {
+        const keys = desktopChoices.map(c => c.key)
+        const items = (Array.isArray(Config.desktopMenuItems) ? Config.desktopMenuItems : [])
+            .map(k => k === "pin" ? "workspaceTerminal" : k)
+            .filter((k, i, all) => keys.includes(k) && all.indexOf(k) === i)
+        if (WorkspaceTerms.has(KWin.current) && !items.includes("workspaceTerminal")) items.unshift("workspaceTerminal")
+        return items
+    }
     function desktop(button) {
-        const kind = Config.rootMenu
-        const right = button === Qt.RightButton, middle = button === Qt.MiddleButton
-        const term = l => Object.assign(terminal(), { label: l })
-        if (kind === "plan9") {
-            if (!right) return []
-            const w = recent()
-            const out = [term("New")]
-            if (w) out.push({ label: "Hide", run: () => Windows.minimize(w.id) }, { label: "Delete", run: () => Windows.closeWindow(w.id) })
+        if (button === Qt.MiddleButton && Config.desktopMiddleWindows) {
             const wins = windowEntries(true)
-            return wins.length ? out.concat([null], wins) : out
+            return wins.length ? wins : [{ label: "No windows", run: () => {} }]
         }
-        if (kind === "workstation") {
-            if (middle) {
-                const wins = windowEntries(true)
-                return wins.length ? wins : [{ label: "No windows", run: () => {} }]
+        if (button !== Qt.RightButton) return []
+        const out = []
+        let split = false
+        for (const key of desktopOrder) {
+            if (key === "separator") { split = out.length > 0; continue }
+            const label = desktopChoices.find(c => c.key === key).label
+            let rows = []
+            if (key === "workspaceTerminal") {
+                const workspace = KWin.current
+                if (Compositor.nativeSession) rows = [{ label, run: () => WorkspaceTerms.menu(workspace, root.x, root.y, root.screen) }]
             }
-            if (!right) return []
-            return [term("Open Terminal Here"), { label: "Applications…", action: "ui:launcher" }, null,
-                    { label: "Desktop Settings…", run: () => Settings.openDomain("PRESETS") }, { label: "System Administration…", action: "ui:admin" }, { label: "Window List", run: () => Panels.toggle("windows") }]
+            else if (key === "terminal") rows = [Object.assign(terminal(), { label })]
+            else if (key === "launcher") rows = [{ label, action: "ui:launcher" }]
+            else if (key === "admin") rows = [{ label, action: "ui:admin" }]
+            else if (key === "reload") rows = [{ label, action: "ui:reload" }]
+            else if (key === "settings") rows = [{ label, run: () => Settings.openDomain("PRESETS") }]
+            else if (key === "arrange") rows = [{ label, run: () => DeskWidgets.enter(root.screen ? root.screen.name : "") }]
+            else if (key === "edit") rows = [{ label, run: () => Settings.openDomain("BEHAVIOUR") }]
+            else if (key === "files") rows = [{ label, run: () => Icons.openFolder(Quickshell.env("HOME")) }]
+            else if (key === "windows") rows = windowEntries(true)
+            else if (key === "workspaces") rows = [{ label, action: "ui:workspaces" }]
+            else if (key === "lock") rows = [{ label, run: () => Compositor.lock() }]
+            else if (key === "hide" || key === "close") {
+                const w = recent()
+                if (w) rows = [{ label, run: () => key === "hide" ? Windows.minimize(w.id) : Windows.closeWindow(w.id) }]
+            } else if (key.startsWith("panel:")) {
+                const name = key.slice(6)
+                if (!Panels.off(name)) rows = [{ label, run: () => Panels.toggle(name) }]
+            }
+            if (!rows.length) continue
+            if (split) out.push(null)
+            split = false
+            out.push(...rows)
         }
-        if (kind === "desktop" && right)
-            return [term("New Terminal"), { label: "Applications…", action: "ui:launcher" }, null,
-                    { label: "Settings…", run: () => Settings.openDomain("PRESETS") }, { label: "System Administration…", action: "ui:admin" }, { label: "Reload Shell", action: "ui:reload" }]
-        return []
+        return out
     }
     function desktopClick(button, px, py, scr) {
+        // a left click on the empty desktop arranges it (ROADMAP Open work 7.1)
+        if (button === Qt.LeftButton && Config.desktopLeftClick === "edit" && Compositor.nativeSession) {
+            close()
+            DeskWidgets.enter(scr ? scr.name : "")
+            return
+        }
         const list = desktop(button)
         if (list.length) open(list, px, py, scr)
         else close()

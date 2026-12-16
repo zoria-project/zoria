@@ -60,8 +60,8 @@ def main():
         time.sleep(1.5)
         check(pins() == start + [A, B], f"two applications pinned, in order ({pins()})")
 
-        switch("LOOKING GLASS")
-        check(look() == "LOOKING GLASS", f"another look, another launcher ({look()})")
+        switch("WONDERLAND")
+        check(look() == "WONDERLAND", f"another look, another launcher ({look()})")
         check(pins() == start + [A, B], f"the pins came along ({pins()})")
         ipc("pin", A)                                # the IPC toggles: A is unpinned there
         time.sleep(1.5)

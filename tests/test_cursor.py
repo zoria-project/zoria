@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-THEMES = {f"revish-{n}": ROOT / f"assets/cursors/revish-{n}" for n in ("sky-glass", "porcelain", "aurora", "neon", "polar", "black-red", "slab-workspace")}
+THEMES = {f"revish-{n}": ROOT / f"assets/cursors/revish-{n}" for n in ("cirrus", "porcelain", "aurora", "neon", "polar", "black-red", "slab-workspace")}
 
 
 class XcursorImage(ctypes.Structure):
@@ -40,7 +40,7 @@ class CursorTests(unittest.TestCase):
         self.lib.XcursorLibraryLoadImages.restype = ctypes.POINTER(XcursorImages)
         self.lib.XcursorLibraryLoadImages.argtypes = [ctypes.c_char_p, ctypes.c_char_p, ctypes.c_int]
 
-    def load(self, name, size, theme="revish-sky-glass"):
+    def load(self, name, size, theme="revish-cirrus"):
         imgs = self.lib.XcursorLibraryLoadImages(name.encode(), theme.encode(), size)
         self.assertTrue(bool(imgs), f"{name} did not load")
         return imgs.contents

@@ -15,6 +15,8 @@ Singleton {
     readonly property string path: hosted ? (Quickshell.env("REVISH_LOOK") || "") : Quickshell.statePath("look.json")
     property bool applied: !hosted            // an application shows its window once it wears the shell's look
     property int writes: 0
+    // the Settings application reads settings.json itself and follows it (services/Settings.qml): the look file only starts it
+    readonly property bool selfSet: Quickshell.env("REVISH_APP") === "cfg"
 
     function plain(v) {
         const t = typeof v
@@ -59,6 +61,7 @@ Singleton {
         onFileChanged: reload()
         onLoaded: {
             if (!root.hosted) return
+            if (root.applied && root.selfSet) return
             try {
                 const o = JSON.parse(file.text())
                 root.lay(Config, o.config || {})

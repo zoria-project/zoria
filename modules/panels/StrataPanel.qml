@@ -93,11 +93,16 @@ FloatingPanel {
                 radius: Math.min(Theme.radius, 8)
                 Flickable {
                     anchors.fill: parent; anchors.margins: 8
+                    // Mouse drag belongs to TextEdit. Keep wheel and touch scrolling.
+                    Component.onCompleted: if ("acceptedButtons" in this) acceptedButtons = Qt.NoButton
                     contentHeight: entry.implicitHeight
                     clip: true
                     boundsBehavior: Flickable.StopAtBounds
                     TextEdit {
                         id: entry
+                        selectByMouse: true
+                        persistentSelection: true
+                        textFormat: TextEdit.PlainText
                         property bool filling: false
                         width: parent.width
                         wrapMode: TextEdit.Wrap

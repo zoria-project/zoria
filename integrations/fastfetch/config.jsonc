@@ -1,33 +1,36 @@
-// ReviSH's own fastfetch: the hare, white on black, no colour. Used only when you have no fastfetch
-// configuration of your own (~/.config/fastfetch): yours is linked into the session and always wins (D33).
-// The art is integrations/fastfetch/hare.txt, the hare the user drew for it (2026-12-10).
+// Bundled fallback. The profile keeps the user's own Fastfetch config first.
 {
   "$schema": "https://github.com/fastfetch-cli/fastfetch/raw/dev/doc/json_schema.json",
   "logo": {
     "type": "file",
     "source": "$XDG_CONFIG_HOME/fastfetch/hare.txt",
-    "color": { "1": "white" },
+    "color": { "1": "white", "2": "light_magenta" },
     "padding": { "right": 3 }
   },
   "display": {
+    "key": { "width": 10 },
     "separator": "  ",
-    "color": { "keys": "bright_black", "title": "white" }
+    "color": { "keys": "light_cyan", "title": "white" }
   },
   "modules": [
+    { "type": "custom", "format": "{#1;95}Z A I A C{#}   {#90}╱   DESKTOP{#}" },
     "title",
-    { "type": "custom", "format": "─────────────────────────────" },
-    { "type": "os", "key": "os" },
-    { "type": "kernel", "key": "kernel" },
-    { "type": "packages", "key": "packages" },
-    { "type": "wm", "key": "wm" },
-    { "type": "shell", "key": "shell" },
-    { "type": "terminal", "key": "terminal" },
-    { "type": "cpu", "key": "cpu" },
-    { "type": "gpu", "key": "gpu" },
-    { "type": "memory", "key": "ram" },
-    { "type": "disk", "key": "disk", "folders": "/" },
-    { "type": "uptime", "key": "uptime" },
-    { "type": "custom", "format": "─────────────────────────────" },
-    { "type": "colors", "symbol": "block" }
+    "break",
+    { "type": "custom", "format": "{#90}01  ──  SYSTEM{#}" },
+    { "type": "os", "key": "System", "format": "{name}  {arch}" },
+    { "type": "kernel", "key": "Kernel", "format": "{release}" },
+    { "type": "packages", "key": "Packages", "format": "{all}" },
+    { "type": "uptime", "key": "Uptime" },
+    "break",
+    { "type": "custom", "format": "{#90}02  ──  SESSION{#}" },
+    { "type": "wm", "key": "WM" },
+    { "type": "shell", "key": "Shell" },
+    { "type": "terminal", "key": "Term" },
+    "break",
+    { "type": "custom", "format": "{#90}03  ──  MACHINE{#}" },
+    { "type": "cpu", "key": "CPU", "format": "{name:38}" },
+    { "type": "gpu", "key": "GPU", "format": "{name:38}" },
+    { "type": "memory", "key": "RAM", "format": "{used} / {total}" },
+    { "type": "disk", "key": "Root", "format": "{size-used} / {size-total}", "folders": "/" }
   ]
 }

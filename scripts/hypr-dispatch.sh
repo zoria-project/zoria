@@ -13,4 +13,4 @@ fi
 [ $# -ge 2 ] || { echo "usage: hypr-dispatch.sh LUA_EXPRESSION CLASSIC_DISPATCHER [ARGUMENT...]" >&2; exit 2; }
 lua=$1; shift
 hyprctl dispatch "$lua" 2>/dev/null | grep -qx ok && exit 0
-hyprctl dispatch "$@" >/dev/null 2>&1
+hyprctl dispatch "$@" 2>/dev/null | grep -qx ok

@@ -138,7 +138,7 @@ Rectangle {
         radius: root.radius > 0 ? root.radius : 0
     }
 
-    // Gilded double-rim mirror frame + warped Looking-Glass chessboard ribbon + card-diamond corner pips (LOOKING GLASS family)
+    // Gilded double-rim mirror frame + warped Looking-Glass chessboard ribbon + card-diamond corner pips (WONDERLAND family)
     Rectangle {
         visible: Config.checkerTrim && !root.bare
         z: 8
@@ -196,7 +196,7 @@ Rectangle {
 
     Brackets { visible: root.brackets && Theme.brackets; z: 10 }
 
-    // A light along the top edge (SLAB WORKSPACE's machined magnesium, SKY GLASS's rim): inside the corners' curve
+    // A light along the top edge (SLAB WORKSPACE's machined magnesium, CIRRUS's rim): inside the corners' curve
     Rectangle {
         visible: Config.edgeLight.a > 0 && !root.bare
         z: 9

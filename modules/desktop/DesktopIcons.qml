@@ -19,18 +19,18 @@ PanelWindow {
     exclusionMode: ExclusionMode.Ignore
     color: "transparent"
     // the look's own icons (volumes, home, trash) when it has them on; your shortcuts always, whatever the look
-    readonly property bool own: (Config.desktopShortcuts || []).length > 0
+    readonly property bool own: (Config.desktopShortcuts || []).length > 0 || Config.desktopFiles.length > 0
     visible: Config.desktopIconsOn || own
     mask: Region { item: column }
     WlrLayershell.layer: WlrLayer.Bottom
     WlrLayershell.namespace: "revish-desktop"
 
     property var volumes: []
-    property int selected: -1
+    WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
+    readonly property bool watchVolumes: Config.desktopIconsOn && Config.desktopIconItems.indexOf("volumes") >= 0
 
     Process {
         id: lsblk
-        running: Config.desktopIconsOn && Config.desktopIconItems.indexOf("volumes") >= 0
         command: ["lsblk", "-J", "-o", "NAME,LABEL,MOUNTPOINTS,TYPE,RM"]
         stdout: StdioCollector {
             onStreamFinished: {
@@ -48,12 +48,18 @@ PanelWindow {
                         for (const c of (n.children || [])) walk(c)
                     }
                     for (const d of JSON.parse(text).blockdevices) walk(d)
-                    root.volumes = out
+                    if (JSON.stringify(root.volumes) !== JSON.stringify(out)) root.volumes = out
                 } catch (e) {}
             }
         }
     }
-    Timer { interval: 15000; running: root.visible; repeat: true; onTriggered: lsblk.running = true }
+    Timer {
+        interval: 15000
+        running: root.visible && root.watchVolumes
+        repeat: true
+        triggeredOnStart: true
+        onTriggered: if (!lsblk.running) lsblk.running = true
+    }
 
     readonly property var entries: {
         const out = []
@@ -68,77 +74,106 @@ PanelWindow {
             const e = DesktopEntries.byId(id) || DesktopEntries.byId(String(id).replace(/\.desktop$/, ""))
             if (e) out.push({ name: e.name, path: "", icon: e.icon, app: e, appId: String(id) })
         }
+        for (const path of Config.desktopFiles) {
+            if (typeof path !== "string" || !path.startsWith("/")) continue
+            const name = path.split("/").filter(Boolean).pop() || "/"
+            out.push({ name, path, shortcut: true, icon: path.endsWith("/") ? "folder"
+                : /\.(png|jpe?g|gif|webp|svg|avif)$/i.test(name) ? "image-x-generic"
+                : /\.pdf$/i.test(name) ? "application-pdf" : "text-x-generic" })
+        }
         return out
     }
 
-    Column {
+    function launch(entry) {
+        if (entry.app) entry.app.execute()
+        else if (entry.shortcut && !entry.path.endsWith("/")) Quickshell.execDetached(["xdg-open", entry.path])
+        else Icons.openFolder(entry.path)
+    }
+    function context(entry, x, y) {
+        const sx = Config.desktopIconSide === "right" ? root.screen.width - margins.right - column.width + x : margins.left + x
+        const sy = margins.top + y
+        if (entry.app) { Menus.open(Icons.appMenu(entry.app), sx, sy, root.screen); return }
+        const path = entry.path
+        const list = [{ label: "Open", run: () => root.launch(entry) }]
+        if (path.startsWith("/")) {
+            list.push({ label: "Quick look", run: () => QuickLook.open(path) })
+            if (entry.shortcut) {
+                list.push({ label: "Show in folder", run: () => Icons.openFolder(path, true) })
+                list.push(Icons.desktopPathAction(path))
+            }
+            if (entry.shortcut && !path.endsWith("/")) {
+                list.push({ label: "Send with RAVEN…", run: () => Raven.offer([path]) })
+                list.push(null, ...Locket.fileMenu(path, false, null))
+            }
+            if (Nox.offered("files")) list.push({ label: "Send to NOX", run: () => Nox.attachPath(path, true) })
+        }
+        Menus.open(list, sx, sy, root.screen)
+    }
+
+    DesktopList {
         id: column
+        width: Config.desktopIconSize + 40
+        height: Math.min(parent.height, Math.max(0, count * (Config.desktopIconSize + (Config.desktopIconLabels ? 34 : 8) + spacing) - spacing))
         spacing: 14
         anchors.top: parent.top
         anchors.right: Config.desktopIconSide === "right" ? parent.right : undefined
         anchors.left: Config.desktopIconSide === "left" ? parent.left : undefined
-        Repeater {
-            model: root.entries
-            Item {
-                id: tile
-                required property var modelData
-                required property int index
-                readonly property bool sel: root.selected === index
-                width: Config.desktopIconSize + 40; height: Config.desktopIconSize + 34
-                Rectangle {                                      // selected: the image inverts
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    width: Config.desktopIconSize + 8; height: Config.desktopIconSize + 8
-                    color: tile.sel ? Theme.accent : "transparent"
-                    border.width: tile.sel ? 1 : 0; border.color: Theme.line
+        model: root.entries
+        onOpenEntry: entry => root.launch(entry)
+        onPreviewEntry: entry => QuickLook.open(entry.path)
+        onMenuEntry: (entry, x, y) => root.context(entry, x, y)
+        delegate: Item {
+            id: tile
+            required property var modelData
+            required property int index
+            readonly property bool sel: column.selected === index
+            Accessible.role: Accessible.ListItem
+            Accessible.name: modelData.name
+            Accessible.selected: sel
+            Accessible.onPressAction: root.launch(modelData)
+            width: Config.desktopIconSize + 40; height: Config.desktopIconSize + (Config.desktopIconLabels ? 34 : 8)
+            Rectangle {                                      // selected: the image inverts
+                anchors.horizontalCenter: parent.horizontalCenter
+                width: Config.desktopIconSize + 8; height: Config.desktopIconSize + 8
+                color: tile.sel ? Theme.accent : "transparent"
+                border.width: tile.sel ? 1 : 0; border.color: Theme.line
+            }
+            AppIcon {
+                anchors.horizontalCenter: parent.horizontalCenter
+                y: 4
+                width: Config.desktopIconSize; height: width
+                source: Icons.resolve(tile.modelData.icon, tile.modelData.appId || "")
+                fallbackText: tile.modelData.name
+                ink: tile.sel ? Theme.onAccent : Theme.fg
+            }
+            Rectangle {
+                anchors.horizontalCenter: parent.horizontalCenter; anchors.bottom: parent.bottom
+                visible: Config.desktopIconLabels
+                width: cap.width + 8; height: cap.implicitHeight + 2
+                color: tile.sel ? Theme.accent : Theme.bgAlt
+                border.width: 1; border.color: Theme.lineDim
+                Text {
+                    id: cap
+                    anchors.centerIn: parent
+                    text: tile.modelData.name
+                    color: tile.sel ? Theme.onAccent : Theme.fg
+                    font.family: Theme.font; font.pixelSize: Theme.fontSmall
+                    elide: Text.ElideRight; width: Math.min(implicitWidth, tile.width - 8)
                 }
-                AppIcon {
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    y: 4
-                    width: Config.desktopIconSize; height: width
-                    source: Icons.resolve(tile.modelData.icon, tile.modelData.appId || "")
-                    fallbackText: tile.modelData.name
-                    ink: tile.sel ? Theme.onAccent : Theme.fg
-                }
-                Rectangle {
-                    anchors.horizontalCenter: parent.horizontalCenter; anchors.bottom: parent.bottom
-                    width: cap.implicitWidth + 8; height: cap.implicitHeight + 2
-                    color: tile.sel ? Theme.accent : Theme.bgAlt
-                    border.width: 1; border.color: Theme.lineDim
-                    Text {
-                        id: cap
-                        anchors.centerIn: parent
-                        text: tile.modelData.name
-                        color: tile.sel ? Theme.onAccent : Theme.fg
-                        font.family: Theme.font; font.pixelSize: Theme.fontSmall
-                        elide: Text.ElideRight; width: Math.min(implicitWidth, tile.width - 8)
+            }
+            MouseArea {
+                id: tileMouse
+                anchors.fill: parent
+                acceptedButtons: Qt.LeftButton | Qt.RightButton
+                onClicked: ev => {
+                    column.forceActiveFocus()
+                    column.select(tile.index)
+                    if (ev.button === Qt.RightButton) {
+                        const at = tileMouse.mapToItem(column, ev.x, ev.y)
+                        root.context(tile.modelData, at.x, at.y)
                     }
                 }
-                MouseArea {
-                    id: tileMouse
-                    anchors.fill: parent
-                    acceptedButtons: Qt.LeftButton | Qt.RightButton
-                    onClicked: ev => {
-                        root.selected = tile.index
-                        if (ev.button !== Qt.RightButton) return
-                        // the window hugs one side of the screen: the menu wants screen coordinates
-                        const at = tileMouse.mapToItem(null, ev.x, ev.y)
-                        const sx = Config.desktopIconSide === "right" ? at.x + root.screen.width - root.width : at.x
-                        if (tile.modelData.app) {
-                            const id = tile.modelData.appId, e = tile.modelData.app
-                            const list = [{ label: "Open", run: () => e.execute() }, { label: "Change Icon…", run: () => Icons.pickOwn(id) }]
-                            if (Icons.hasOwn(id)) list.push({ label: "Restore Default Icon", run: () => Icons.setOwn(id, "") })
-                            list.push(null)
-                            list.push({ label: "Remove Desktop Shortcut", run: () => Icons.setOnDesk(id, false) })
-                            Menus.open(list, sx, at.y, root.screen)
-                            return
-                        }
-                        const path = tile.modelData.path
-                        Menus.open([{ label: "Open", run: () => Icons.openFolder(path) }]
-                                   .concat(path.startsWith("/") && Nox.offered("files") ? [{ label: "Send to NOX", run: () => Nox.attachPath(path, true) }] : []),
-                                   sx, at.y, root.screen)
-                    }
-                    onDoubleClicked: { if (tile.modelData.app) tile.modelData.app.execute(); else Icons.openFolder(tile.modelData.path) }
-                }
+                onDoubleClicked: ev => { if (ev.button === Qt.LeftButton) root.launch(tile.modelData) }
             }
         }
     }

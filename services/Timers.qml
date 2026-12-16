@@ -18,16 +18,47 @@ Singleton {
     property var laps: []             // [{ n, total, split }]
     readonly property real swElapsed: swAccum + (swRunning ? now - swStarted : 0)
 
+    // HOURGLASS as an application (ROADMAP Open work 7.4): the countdowns run here in the shell, where the bar's chip and
+    // the alarm are; the application shows them (services/HostedMirror.qml) and sends what is clicked
+    HostedMirror {
+        id: mirror
+        key: "timer"
+        state: ({ swRunning: root.swRunning, swStarted: root.swStarted, swAccum: root.swAccum, laps: root.laps, timers: root.timers })
+        onReceived: s => {
+            root.swRunning = !!s.swRunning; root.swStarted = s.swStarted || 0; root.swAccum = s.swAccum || 0
+            root.laps = s.laps || []; root.timers = s.timers || []; root.now = Date.now()
+        }
+    }
+    function byId(id) { return timers.find(x => x.id === id) || null }
+    // what the application may ask for (Panels.fromApp): a countdown goes by its id
+    function fromApp(fn, a) {
+        switch (fn) {
+        case "swToggle": swToggle(); break
+        case "swLap": swLap(); break
+        case "swReset": swReset(); break
+        case "addText": addText(a[0], a[1]); break
+        case "pause": if (byId(a[0])) pause(byId(a[0])); break
+        case "restart": if (byId(a[0])) restart(byId(a[0])); break
+        case "plus": if (byId(a[0])) plus(byId(a[0]), Number(a[1]) || 0); break
+        case "remove": if (byId(a[0])) remove(byId(a[0])); break
+        case "clearDone": clearDone(); break
+        default: return false
+        }
+        return true
+    }
+
     function swToggle() {
+        if (mirror.forward("swToggle")) return
         if (swRunning) { swAccum += Date.now() - swStarted; swRunning = false }
         else { swStarted = Date.now(); swRunning = true }
     }
     function swLap() {
+        if (mirror.forward("swLap")) return
         if (swElapsed <= 0) return
         const prev = laps.length ? laps[0].total : 0
         laps = [{ n: laps.length + 1, total: swElapsed, split: swElapsed - prev }].concat(laps)
     }
-    function swReset() { swRunning = false; swAccum = 0; swStarted = 0; laps = [] }
+    function swReset() { if (mirror.forward("swReset")) return; swRunning = false; swAccum = 0; swStarted = 0; laps = [] }
 
     // ---------------------------------------------------------------- countdowns
     // { id, label, duration, endsAt, left, paused, done, silent, reminderId }
@@ -77,22 +108,27 @@ Singleton {
         timers = timers.concat([t])
         return t
     }
-    function addText(text, label) { return add(parseDuration(text), label) }
+    function addText(text, label) {
+        if (mirror.inApp) return parseDuration(text) > 0 && mirror.forward("addText", [String(text), label || ""]) ? ({}) : null
+        return add(parseDuration(text), label)
+    }
     function update(t) { timers = timers.map(x => x.id === t.id ? t : x) }
     function pause(t) {
+        if (mirror.forward("pause", [t.id])) return
         const c = Object.assign({}, t)
         if (c.paused) { c.endsAt = Date.now() + c.left; c.paused = false }
         else { c.left = Math.max(0, c.endsAt - Date.now()); c.paused = true }
         update(c)
     }
-    function restart(t) { const c = Object.assign({}, t); c.endsAt = Date.now() + c.duration; c.paused = false; c.done = false; update(c) }
+    function restart(t) { if (mirror.forward("restart", [t.id])) return; const c = Object.assign({}, t); c.endsAt = Date.now() + c.duration; c.paused = false; c.done = false; update(c) }
     function plus(t, ms) {
+        if (mirror.forward("plus", [t.id, ms])) return
         const c = Object.assign({}, t)
         if (c.paused) c.left += ms; else c.endsAt += ms
         c.duration += ms
         update(c)
     }
-    function remove(t) { timers = timers.filter(x => x.id !== t.id) }
+    function remove(t) { if (mirror.forward("remove", [t.id])) return; timers = timers.filter(x => x.id !== t.id) }
     function removeReminder(id) { timers = timers.filter(x => x.reminderId !== id) }
     function moveReminder(id, at) {
         timers = timers.map(x => x.reminderId === id
@@ -103,14 +139,14 @@ Singleton {
         const duration = Math.max(1, r.at - Date.now())
         add(duration, "REMIND · " + r.text, { endsAt: r.at, silent: true, reminderId: r.id })
     }
-    function clearDone() { timers = timers.filter(x => !x.done) }
+    function clearDone() { if (mirror.forward("clearDone")) return; timers = timers.filter(x => !x.done) }
 
     function finish(t) {
         const c = Object.assign({}, t)
         c.done = true
         update(c)
         if (!c.silent) {
-            Quickshell.execDetached(["notify-send", "-a", "ZAIAC", "-u", "critical", "-i", "alarm-symbolic",
+            Quickshell.execDetached(["notify-send", "-a", "ZORIA", "-u", "critical", "-i", "alarm-symbolic",
                 "TIMER // " + c.label, "finished · " + fmt(c.duration)])
             Quickshell.execDetached(["sh", "-c",
                 "f=/usr/share/sounds/freedesktop/stereo/alarm-clock-elapsed.oga; [ -f \"$f\" ] || f=/usr/share/sounds/freedesktop/stereo/complete.oga; "
@@ -124,13 +160,13 @@ Singleton {
         running: root.swRunning || root.running.length > 0
         onTriggered: {
             root.now = Date.now()
-            for (const t of root.running) if (t.endsAt <= root.now) root.finish(t)
+            if (!mirror.inApp) for (const t of root.running) if (t.endsAt <= root.now) root.finish(t)      // the shell rings
         }
     }
 
     // keep the machine awake while a countdown runs (only releases a lock it took itself)
     property bool heldSleepLock: false
-    readonly property bool wantAwake: Config.timerKeepAwake && running.length > 0
+    readonly property bool wantAwake: !mirror.inApp && Config.timerKeepAwake && running.length > 0
     onWantAwakeChanged: {
         if (wantAwake && !SleepLock.active) { SleepLock.setActive(true); heldSleepLock = true }
         else if (!wantAwake && heldSleepLock) { SleepLock.setActive(false); heldSleepLock = false }

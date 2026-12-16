@@ -24,10 +24,9 @@ if [ "$comp" = wayfire ] && command -v pkg-config >/dev/null 2>&1; then
     log="${XDG_CACHE_HOME:-$HOME/.cache}/revish"
     mkdir -p "$log" 2>/dev/null && nice -n 10 sh "$root/scripts/build-wayfire-deco.sh" --if-stale >"$log/wayfire-deco-build.log" 2>&1 || true
 fi
-# the helper (the adapters, scanner, SONAR, Wayfire's IPC, the idle supervisor: tools/helper, C++): built here when it is
-# missing or its source is newer, before it writes the compositor's configuration below (only the changed files compile);
-# a packaged ReviSH ships it built
-if [ -w "$root" ]; then
+# Never delay the first frame for a source timestamp. Install/update builds the
+# helper before login. Only a new checkout without a binary needs bootstrapping.
+if [ ! -x "$root/bin/revish-helper" ] && [ -w "$root" ]; then
     nice -n 10 sh "$root/scripts/build-helper.sh" --if-stale >&2 || true
 fi
 "$root/bin/revish-helper" apply "$comp" "$preset" >&2 || echo "revish: adapter failed; starting with the existing config" >&2

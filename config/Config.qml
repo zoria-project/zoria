@@ -23,7 +23,9 @@ Singleton {
     property string desktopLayout: "panel+dock"
     property int basePanelIconSize: 28
     readonly property int panelIconSize: Math.max(14, Math.round(basePanelIconSize * uiScaleFactor))
-    property bool panelTaskLabels: false
+    property string panelTaskLabels: "icons"
+    readonly property bool taskNames: panelTaskLabels !== "icons"
+    readonly property bool taskIcons: panelTaskLabels !== "names"
     property bool barAppName: false            // the focused app's name in semibold after the launcher button (PORCELAIN)
     property string barLabelStyle: "text"      // "text" | "nerd" | "icons" (state in the glyph; a number only where it is news)
     // The tonal language (STANDARD): a tint for hover and press instead of inverted colours, what is on in a soft accent
@@ -67,6 +69,12 @@ Singleton {
         "net", "bt", "vol", "mic", "bat", "kbd",
         "clip", "shot", "nite", "rec", "game", "tray", "panels", "admin", "control", "clock"]      // also: "session" (your name: lock, log out, shut down)
     function barHas(name) { return barModules.indexOf(name) >= 0 }
+    // the bar's groups, left to right (ROADMAP Open work 7.2; modules/bar/Bar.qml arrange()); a group left out keeps its default place
+    readonly property var barGroups: ["launcher", "workspaces", "media", "tasks", "load", "transient", "status", "tail"]
+    property var barOrder: ["launcher", "workspaces", "media", "tasks", "load", "transient", "status", "tail"]
+    // panels of your own on any edge (modules/bar/UserPanel.qml, services/DeskWidgets.qml):
+    // {id, edge: top|bottom|left|right, float, align: start|center|end, hide: never|autohide, reserve, blocks: [...]}
+    property var userPanels: []
     // Qt date/time format strings (see Qt.formatDateTime)
     property string clockFormat: "HH:mm"
     property string clockDateFormat: ""       // "ddd dd MMM" etc., empty = time only
@@ -106,6 +114,7 @@ Singleton {
     // yours, whatever the look (ROADMAP 70): applications put on the desktop as shortcuts (desktop ids, in order) and
     // the pictures you gave applications in place of their own icon (desktop id -> a picture's path)
     property var desktopShortcuts: []
+    property var desktopFiles: []
     property var iconOverrides: ({})
     property var ownPalettes: ({})            // palettes you made and named (services/Themes.qml): name -> its colours
     property var dockWorkspacePins: ({})        // workspace number -> pinned desktop ids; a missing one uses dockPins
@@ -179,6 +188,8 @@ Singleton {
     property int gifFps: 15
 
     // --- themes and wallpapers ---
+    property string qtPreset: "Follow desktop"
+    property string gtkPreset: "Follow desktop"
     property bool themeToKde: true          // write + apply a KDE colour scheme to match
     property string terminalPalette: "shell" // the console follows the desktop; a name: one of assets/terminal-palettes.json. Was: Independent console palette, selected by preset.
     property bool themeToTerminal: true     // alacritty colours
@@ -194,16 +205,6 @@ Singleton {
     property bool alertSmart: true             // a drive reports it is failing
     property bool alertOom: true               // the kernel stopped a program for lack of memory
     property bool alertUnits: true             // a service is in the failed state
-    // interface sounds (services/Sounds.qml): the terminal keyboard (PRESETS D37); typing only in the shell's own fields
-    property bool sounds: true
-    property real soundVolume: 0.5
-    property bool soundTyping: true            // keys, Space, Backspace, Enter in the shell's fields
-    property bool soundPanels: true            // a panel or popup opens or closes
-    property bool soundNotify: true            // a notification pops up
-    property bool soundAlerts: true            // a critical warning
-    property bool soundWorkspaces: true        // another workspace
-    property bool soundShutter: true           // a screenshot is taken
-    property bool soundToggles: true           // a switch or a quick toggle flips
     // NOX, the local agent (services/Nox.qml, PRESETS D40): its llama-server, the folder it works in, the model
     property string noxServer: "http://127.0.0.1:8080"
     property string noxWorkspace: ""           // "" = the folder of the first file sent along, else its own scratch folder
@@ -225,6 +226,7 @@ Singleton {
     property bool noxInStrata: true            // STRATA: a summary of the day
     property bool noxInSonar: true             // SONAR and the scanner: what a program does, and on the network
     property bool noxInSysadmin: true          // SYSADMIN: ASK NOX about what a view shows
+    property bool noxInZoriafs: true           // ZORIAFS: read the agent-safe /zoria view and ask before writing controls
     property bool noxAutoStart: false          // start that file when NOX wakes and no server answers
     // STRATA, the day journal (services/Journal.qml, PRESETS D42): what it keeps, on this computer only, and where your words go
     property bool journal: true                // keep the day at all
@@ -239,6 +241,7 @@ Singleton {
     property int locketWarnDays: 30            // SHARDS: a key this close to its end is marked
     property bool wallpaperFromPreset: true     // the desktop shows the preset's picture; choosing your own turns this off
     // where your events live: .ics files or vdir folders, comma-separated (bin/revish-helper agenda; nothing is fetched)
+    property string calendarSync: "manual"
     property string calendarSources: "~/.local/share/evolution/calendar, ~/.local/share/calendars, ~/.calendars, ~/.local/share/revish/calendar"
     property bool wallpaperTheme: false     // rebuild the palette from every new wallpaper
     property bool wallpaperThemeOpposite: false   // colours from the wallpaper take the other side: light panels on a dark picture, dark on a light one
@@ -253,6 +256,7 @@ Singleton {
     property bool ravenOn: false
     property string ravenName: ""              // what this computer is called to the others ("" = its host name)
     property string ravenDir: "~/Downloads/RAVEN"   // where what arrives is put
+    property bool wallpaperDetails: true
     property bool lockScan: false           // the shell's own lock with GHOST's identity scan instead of hyprlock (PRESETS D44)
     property bool lockFollowTheme: true     // the locker uses the colours and fonts set here
     property bool lockShowMedia: true       // what is playing (title and artist)
@@ -284,7 +288,14 @@ Singleton {
     property bool desktopIconsOn: false
     property string desktopIconSide: "right"        // left | right
     property var desktopIconItems: ["volumes", "home", "trash"]
+    property bool desktopIconLabels: true
     property int desktopIconSize: 40
+    property string snowMode: "off"
+    property int snowDensity: 48        // flakes per megapixel
+    property bool snowCat: true
+    property bool desktopHare: false
+    property string hareSide: "right"
+    property int hareSize: 3
     property bool desktopHints: false               // a faint line of keys on the empty desktop (presets whose bar says little)
     property bool barClockOrnaments: true           // the two fans beside the centred clock (MIDNIGHT); off = the clock alone
     property bool barCenterClock: false            // the hour in the middle of the bar between two sunburst fans
@@ -318,7 +329,10 @@ Singleton {
     property bool panelTaskGroup: true              // one task button per application; off = one per window, labelled with its title
     property string launcherLabel: ""               // words next to the launcher button's glyph ("Applications")
     property bool panelTaskPins: true               // the task strip also shows pinned launchers; off = open windows only (the dock holds the launchers)
-    property string rootMenu: "desktop"             // what a click on the empty desktop does: none | desktop | workstation (right: desktop menu, middle: window list) | plan9 (right: New / Hide / Delete / windows)
+    property var desktopMenuItems: ["terminal", "workspaceTerminal", "launcher", "separator", "arrange", "settings", "admin", "reload"]
+    property bool desktopMiddleWindows: false
+    property string desktopLeftClick: "edit"        // a left click on the empty desktop: "edit" (arrange widgets and panels, ROADMAP Open work 7.1) | "none"
+    property var desktopWidgets: []                 // widgets on the desktop: {id, kind, screen, x, y, w, h, text} (services/DeskWidgets.qml)
     property string switcherStyle: "list"           // Alt+Tab on Wayfire: list (a classic vertical list of windows, drawn by the shell) | native (the compositor's own switcher)
     property real frost: 0                          // 0..1: frosted bar and floating panels only (POLAR LIGHT)
     // Retrofuture motifs (PRESETS D34): a panel's two opposite corners cut off (px; square surfaces only), a light along the

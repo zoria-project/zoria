@@ -13,7 +13,8 @@ Rectangle {
     property bool compact: false           // one line: the disc beside the words (a short screen)
     signal clicked()
     implicitWidth: 130
-    implicitHeight: compact ? 52 : 72
+    implicitHeight: compact ? Math.max(52, words.implicitHeight + 16)
+                            : Math.max(72, disc.y + disc.height + 5 + words.implicitHeight + 8)
     radius: 16
     color: on ? (mouse.containsMouse ? Qt.tint(Theme.accentSoft, Theme.hoverLayer) : Theme.accentSoft)
         : mouse.pressed ? Theme.alpha(Theme.fg, 0.14) : mouse.containsMouse ? Theme.alpha(Theme.fg, 0.1) : Theme.alpha(Theme.fg, 0.055)
@@ -40,9 +41,12 @@ Rectangle {
         }
     }
     Column {
+        id: words
+        clip: true
         anchors.left: parent.left; anchors.right: parent.right
-        anchors.leftMargin: root.compact ? 44 : 12; anchors.rightMargin: 10
-        anchors.bottom: root.compact ? undefined : parent.bottom; anchors.bottomMargin: 8
+        anchors.leftMargin: root.compact ? disc.x + disc.width + 8 : 12; anchors.rightMargin: 10
+        anchors.top: root.compact ? undefined : disc.bottom
+        anchors.topMargin: 5
         anchors.verticalCenter: root.compact ? parent.verticalCenter : undefined
         spacing: 0
         Text {
@@ -52,6 +56,8 @@ Rectangle {
             font.family: Theme.font
             font.pixelSize: Theme.fontSmall
             font.weight: Font.DemiBold
+            textFormat: Text.PlainText
+            maximumLineCount: 1
             elide: Text.ElideRight
         }
         Text {
@@ -60,6 +66,8 @@ Rectangle {
             color: root.on ? Theme.accent : Theme.fgDim
             font.family: Theme.font
             font.pixelSize: Math.max(10, Theme.fontSmall - 1)
+            textFormat: Text.PlainText
+            maximumLineCount: 1
             elide: Text.ElideRight
         }
     }

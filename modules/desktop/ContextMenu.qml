@@ -20,12 +20,22 @@ PanelWindow {
 
     readonly property int rowH: Math.max(22, Theme.fontNormal + 12)
     property int current: -1
-    onVisibleChanged: if (visible) { current = -1; keys.forceActiveFocus() }
+    onVisibleChanged: if (visible) { current = -1; scroll.contentY = 0; keys.forceActiveFocus() }
     function step(d) {
         const n = Menus.items.length
         if (n === 0) return
         let i = current
-        for (let k = 0; k < n; ++k) { i = (i + d + n) % n; if (Menus.items[i]) { current = i; return } }
+        if (i < 0 && d < 0) i = 0
+        for (let k = 0; k < n; ++k) {
+            i = (i + d + n) % n
+            if (!Menus.items[i]) continue
+            current = i
+            const row = entries.itemAt(i)
+            if (row && row.y < scroll.contentY) scroll.contentY = row.y
+            else if (row && row.y + row.height > scroll.contentY + scroll.height)
+                scroll.contentY = row.y + row.height - scroll.height
+            return
+        }
     }
 
     MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; onPressed: Menus.close() }
@@ -47,47 +57,55 @@ PanelWindow {
         x: Math.max(2, Math.min(root.width - width - 2, Menus.x))
         y: Math.max(2, Math.min(root.height - height - 2, Menus.y))
         width: Math.max(140, col.implicitWidth + 2 * border.width)
-        height: col.implicitHeight + 2 * border.width
+        height: Math.min(root.height - 4, col.implicitHeight + 2 * border.width)
         color: Theme.bgRaised
         radius: Math.min(Theme.radius, 6)
         border.width: Math.max(1, Theme.border)
         border.color: Theme.line
         MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons }       // a click on the frame does not close
-        Column {
-            id: col
-            x: box.border.width; y: box.border.width
-            width: Math.max(140 - 2 * box.border.width, implicitWidth)
-            Repeater {
-                model: Menus.items
-                Item {
-                    id: row
-                    required property var modelData
-                    required property int index
-                    readonly property bool separator: modelData === null
-                    readonly property bool hot: !separator && (mouse.containsMouse || root.current === index)
-                    implicitWidth: label.implicitWidth + 28
-                    width: Math.max(implicitWidth, col.width)
-                    height: separator ? 7 : root.rowH
-                    Rectangle { visible: row.separator; anchors.verticalCenter: parent.verticalCenter; x: 4; width: parent.width - 8; height: 1; color: Theme.lineDim }
-                    Rectangle { visible: row.hot; anchors.fill: parent; color: Theme.accent }
-                    Text {
-                        id: label
-                        visible: !row.separator
-                        anchors.verticalCenter: parent.verticalCenter
-                        x: 14
-                        text: row.separator ? "" : row.modelData.label
-                        color: row.hot ? Theme.onAccent : Theme.fg
-                        font.family: Theme.font
-                        font.pixelSize: Theme.fontNormal
-                    }
-                    MouseArea {
-                        id: mouse
-                        anchors.fill: parent
-                        enabled: !row.separator
-                        hoverEnabled: true
-                        acceptedButtons: Qt.AllButtons
-                        onContainsMouseChanged: if (containsMouse) root.current = row.index
-                        onClicked: Menus.activate(row.modelData)
+        Flickable {
+            id: scroll
+            anchors.fill: parent
+            anchors.margins: box.border.width
+            contentHeight: col.implicitHeight
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+            Column {
+                id: col
+                width: Math.max(140 - 2 * box.border.width, implicitWidth)
+                Repeater {
+                    id: entries
+                    model: Menus.items
+                    Item {
+                        id: row
+                        required property var modelData
+                        required property int index
+                        readonly property bool separator: modelData === null
+                        readonly property bool hot: !separator && (mouse.containsMouse || root.current === index)
+                        implicitWidth: label.implicitWidth + 28
+                        width: Math.max(implicitWidth, col.width)
+                        height: separator ? 7 : root.rowH
+                        Rectangle { visible: row.separator; anchors.verticalCenter: parent.verticalCenter; x: 4; width: parent.width - 8; height: 1; color: Theme.lineDim }
+                        Rectangle { visible: row.hot; anchors.fill: parent; color: Theme.accent }
+                        Text {
+                            id: label
+                            visible: !row.separator
+                            anchors.verticalCenter: parent.verticalCenter
+                            x: 14
+                            text: row.separator ? "" : row.modelData.label
+                            color: row.hot ? Theme.onAccent : Theme.fg
+                            font.family: Theme.font
+                            font.pixelSize: Theme.fontNormal
+                        }
+                        MouseArea {
+                            id: mouse
+                            anchors.fill: parent
+                            enabled: !row.separator
+                            hoverEnabled: true
+                            acceptedButtons: Qt.AllButtons
+                            onContainsMouseChanged: if (containsMouse) root.current = row.index
+                            onClicked: Menus.activate(row.modelData)
+                        }
                     }
                 }
             }

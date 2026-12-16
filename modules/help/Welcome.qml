@@ -146,7 +146,7 @@ PanelWindow {
                     Layout.fillWidth: true
                     spacing: 2
                     Txt {
-                        text: "Welcome to ZAIAC"
+                        text: "Welcome to ZORIA"
                         font.family: Theme.fontDisplay
                         font.pixelSize: Theme.fontLarge + 4
                         font.bold: true
@@ -228,7 +228,7 @@ PanelWindow {
                             font.pixelSize: Theme.fontSmall
                             color: Theme.fgDim
                             text: !root.depsRead ? "Looking…"
-                                : root.missing.length === 0 ? "Everything ZAIAC relies on is installed."
+                                : root.missing.length === 0 ? "Everything ZORIA relies on is installed."
                                 : root.missing.length + (root.missing.length === 1 ? " thing is" : " things are")
                                     + " missing. Each row says what it is for and the command that installs it; the shell works "
                                     + "without them, with that part left out."

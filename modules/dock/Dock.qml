@@ -20,6 +20,10 @@ PanelWindow {
     required property var modelData
     screen: modelData
 
+    readonly property var snowEdge: !shown || !screen ? null : ({
+        x: frame.x + (vertical ? screen.width - width : 0), w: frame.width,
+        y: screen.height - height + frame.y
+    })
     readonly property int icon: Config.dockIconSize
     readonly property bool vertical: Config.dockStyle === "nextstep"
     readonly property int motionDuration: Config.motionDuration

@@ -7,7 +7,7 @@
 // The user-level part, all under your home directory: the scripts made executable, the bundled cursor themes copied to
 // ~/.local/share/icons (never over your own), the private profile of the Hyprland and Wayfire sessions prepared, the
 // shell's first settings (the chosen preset) when it has none, the preset's frame and keys rendered for each installed
-// compositor and, unless --no-stock, one marked ZAIAC part in your own compositor configuration (your files are copied to
+// compositor and, unless --no-stock, one marked ZORIA part in your own compositor configuration (your files are copied to
 // ~/.config/revish/migration-backups first). Nothing outside the marked parts is edited, no compositor is started, and
 // sudo runs only with --system.
 #include "install.hpp"
@@ -22,6 +22,8 @@
 #include <unistd.h>
 
 #include <cstdio>
+#include <set>
+#include <algorithm>
 #include <ctime>
 #include <filesystem>
 #include <stdexcept>
@@ -162,23 +164,25 @@ static const std::vector<Dep> RECOMMENDED = {
 static const std::vector<Dep> OPTIONAL = {
     {"labwc", "labwc", "a third compositor (install.sh --labwc)"},
     {"wayland-scanner", "wayland", "building labwc's workspace helper (install.sh --labwc)"},
-    {"cc", "gcc", "building ZAIAC's own programs from a checkout, labwc's workspace helper and the Hyprland title bars"},
+    {"cc", "gcc", "building ZORIA's own programs from a checkout, labwc's workspace helper and the Hyprland title bars"},
     {"gammastep", "gammastep", "night light"}, {"wf-recorder", "wf-recorder", "screen recording"},
     {"tesseract", "tesseract tesseract-data-eng", "text from a screen region (Ctrl+Meta+Print)"},
     {"snapper", "snapper", "system snapshots in the admin panel (btrfs)"},
-    {"sddm", "sddm", "the ZAIAC login screen (install.sh --sddm)"},
+    {"sddm", "sddm", "the ZORIA login screen (install.sh --sddm)"},
     {"cliphist", "cliphist", "clipboard history"}, {"fastfetch", "fastfetch", "the fetch screen"},
     {"cava", "cava", "the visualizer"}, {"bluetoothctl", "bluez-utils", "the bluetooth panel"},
-    {"fish", "fish", "the themed shell prompt and zaiac CLI"}, {"eza", "eza", "ls, ll and la in the fish profile"}, {"nemo", "nemo", "the file manager key"},
-    {"fusermount3", "fuse3", "zaiacfs Plan 9 desktop filesystem, Object Plumber and namespaces"},
-    {"bwrap", "bubblewrap", "NOX sandbox and zaiacfs Linux namespaces"},
+    {"fish", "fish", "the themed shell prompt and zoria CLI"}, {"eza", "eza", "ls, ll and la in the fish profile"}, {"nemo", "nemo", "the file manager key"},
+    {"fusermount3", "fuse3", "zoriafs desktop filesystem, STYX router and namespaces"},
+    {"bwrap", "bubblewrap", "NOX sandbox and zoriafs Linux namespaces"},
     {"rsvg-convert", "librsvg", "the mono icon style's masks for SVG icons"},
     {"/usr/lib/qt6/qml/QMLTermWidget", "qmltermwidget", "the terminal inside the admin panel"},
     {"/usr/lib/libQt6WebEngineCore.so.6", "qt6-webengine", "the DRAGNET browser"},
     {"/usr/lib/libmpv.so.2", "mpv", "the music player (it plays through libmpv)"},
     {"~/.local/share/revish/hyprland-plugins/hyprbars.so", "(sh scripts/build-hyprland-plugins.sh)", "title bars on Hyprland; built as your user, no root"},
-    {"~/.local/share/revish/wayfire-plugins/revish-deco.so", "(sh scripts/build-wayfire-deco.sh)", "ZAIAC's own window frames on Wayfire; built as your user, no root"},
+    {"~/.local/share/revish/wayfire-plugins/revish-deco.so", "(sh scripts/build-wayfire-deco.sh)", "ZORIA's own window frames on Wayfire; built as your user, no root"},
     {"font:Inter", "inter-font", "most presets"}, {"font:IBM Plex Sans", "ttf-ibm-plex", "BLACK/RED and others"},
+    {"font:BlexMono Nerd Font", "ttf-ibmplex-mono-nerd", "industrial monospace with icon glyphs"},
+    {"font:Cormorant Garamond", "ttf-cormorant", "WONDERLAND and its variants"},
     {"font:Noto Sans", "noto-fonts", "fallback text"},
     {"font:JetBrainsMono Nerd Font", "ttf-jetbrains-mono-nerd", "terminal presets"}};
 static const char* POLKIT[] = {"/usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1", "/usr/lib/polkit-kde-authentication-agent-1"};
@@ -367,12 +371,13 @@ static std::string seedSettings(const std::string& preset, bool force, const std
     std::string name = presets::publicName(preset);
     js::Value values = presets::bundle(name);
     values.set("config.presetName", name);
+    values.set("_version", 1);
     std::string text;
     if (readFile(target, text)) {
         js::Value old = js::Value::object();
         try { old = js::parse(text); } catch (const std::exception&) {}
         if (old["config.presetName"].isStr() && old["config.presetName"].s == name) return "";
-        for (auto keep : {"config.enabledPlugins", "config.shellIconTheme"}) if (old.has(keep)) values.set(keep, old[keep]);
+        for (auto keep : {"config.enabledPlugins", "config.shellIconTheme", "config.desktopFiles", "config.desktopShortcuts", "config.desktopHare", "config.hareSide", "config.hareSize"}) if (old.has(keep)) values.set(keep, old[keep]);
         copyFile2(target, state + "/settings.json.before-install-" + stamp());
     }
     makeDirs(state);
@@ -399,17 +404,17 @@ static void writeText(const std::string& path, const std::string& text) {
 }
 
 namespace appentries {
-static const char* ENTRIES[] = {"dragnet.desktop", "revish-files.desktop", "shellac.desktop"};
-static const char* ICONS[] = {"revish-dragnet.svg", "revish-files.svg", "shellac.svg", "revish.svg"};   // revish.svg: the shell's own mark (the session entries name it)
+static const char* ENTRIES[] = {"dragnet.desktop", "revish-weles.desktop", "revish-files.desktop", "shellac.desktop", "revish-settings.desktop"};
+static const char* ICONS[] = {"revish-dragnet.svg", "revish-files.svg", "revish-weles.svg", "shellac.svg", "revish.svg"};   // revish.svg: the shell's own mark (the session entries name it)
 // GLOAM and GRINDER were set aside as projects of their own (2026-12-09): the entries and icons an earlier install
 // wrote for them are taken away with the rest, so no menu entry is left pointing at a program that is gone. Only an
 // entry that names this shell's launcher is ours to take (a GLOAM installed by itself keeps its own).
-static const char* FORMER_ENTRIES[] = {"gloam.desktop", "revish-grinder.desktop", "revish-music.desktop"};      // the last: SHELLAC under its first name
+static const char* FORMER_ENTRIES[] = {"gloam.desktop", "revish-grinder.desktop", "revish-music.desktop", "revish-min.desktop"};
 static const char* FORMER_ICONS[] = {"revish-gloam.svg", "revish-grinder.svg", "revish-music.svg"};
 static bool formerOurs(const std::string& path) {
     std::string text = readFile(path);
     return text.find("/scripts/app.sh gloam") != std::string::npos || text.find("ipc call panel open beat") != std::string::npos
-        || text.find("StartupWMClass=revish-music") != std::string::npos;
+        || text.find("StartupWMClass=revish-music") != std::string::npos || text.find("/scripts/app.sh min") != std::string::npos;
 }
 static std::vector<std::string> removeFormer() {
     std::vector<std::string> gone;
@@ -464,6 +469,13 @@ std::vector<std::string> write(const std::string& root, const std::string& appsD
         chmod(path.c_str(), mode);
         done.push_back(path);
     }
+    // The small pixel-art drawing is separately hand-pixelled for 32 px.
+    const auto smallDir = fs::path(iconsDir).parent_path().parent_path() / "32x32/apps";
+    makeDirs(smallDir.string());
+    const auto small = (smallDir / "revish-weles.png").string();
+    copyFile2(g_root + "/assets/app-icons/revish-weles-32.png", small);
+    chmod(small.c_str(), mode);
+    done.push_back(small);
     for (auto name : ICONS) {
         std::string path = iconsDir + "/" + name;
         writeText(path, readFile(g_root + "/assets/app-icons/" + name));
@@ -480,6 +492,7 @@ std::vector<std::string> remove() {
     std::vector<std::string> gone;
     std::vector<std::string> paths;
     for (auto n : ENTRIES) paths.push_back(dataHome() + "/applications/" + n);
+    paths.push_back(dataHome() + "/icons/hicolor/32x32/apps/revish-weles.png");
     for (auto n : ICONS) paths.push_back(dataHome() + "/icons/hicolor/scalable/apps/" + n);
     for (auto n : NEMO_ACTIONS) paths.push_back(dataHome() + "/nemo/actions/" + n);
     paths.push_back(dataHome() + "/icons/hicolor/scalable/apps/" + NOX_ICON);
@@ -504,7 +517,24 @@ int main(const std::vector<std::string>& args) {
 // ReviSH's profile for interactive fish (integrations/fish/conf.d/revish-profile.fish): a file of its own in conf.d,
 // beside the user's config.fish, which is never touched. --no-fish-profile leaves it out and takes one away.
 static bool g_fishProfile = true;
+// The parts of ZORIA's own setup that can be left out (install.sh's "Parts" page; --without and --with). Every one is
+// in unless left out, but for rc: it comes in only where an rc is installed, or when asked for with --with rc.
+static const std::vector<std::pair<std::string, std::string>> PARTS = {
+    {"cursors", "ZORIA's cursor themes"}, {"icons", "two mono icon themes"}, {"fs", "the desktop filesystem (zoriafs, the zoria CLI's files)"},
+    {"weles", "Weles, the editor"}, {"fish", "zoria in fish: commands and completions"}, {"rc", "zoria in rc: the same commands"},
+    {"frames", "Wayfire window frames"}, {"menu", "DRAGNET, INDEX, Weles and SHELLAC in the application menu"}};
+static std::set<std::string> g_without, g_with;
+static bool rcInstalled() {
+    for (const char* p : {"/opt/plan9/bin/rc", "/usr/lib/plan9/bin/rc", "/usr/local/plan9/bin/rc"}) if (access(p, X_OK) == 0) return true;
+    return which("rc");
+}
+static bool part(const std::string& name) {
+    if (g_without.count(name)) return false;
+    if (name == "rc") return g_with.count(name) || rcInstalled();
+    return true;
+}
 static const char* FISH_PROFILE = "/fish/conf.d/revish-profile.fish";
+static const char* RC_PROFILE = "/revish/rc/zoria.rc";      // under ~/.config (integrations/rc/zoria.rc)
 static int removeFishProfile(const std::string& home) {
     int gone = 0;
     std::vector<std::string> bases = {home};
@@ -529,8 +559,10 @@ static void installUser(const std::string& preset, const std::vector<std::string
         }
     }
     say("== user-level setup");
-    row("cursor themes copied", std::to_string(copyCursors()));
-    if (exists(g_root + "/assets/icon-themes/catalog.json")) {
+    if (part("cursors")) row("cursor themes copied", std::to_string(copyCursors()));
+    else row("cursor themes", "left out");
+    if (!part("icons")) row("mono icon themes", "left out");
+    else if (exists(g_root + "/assets/icon-themes/catalog.json")) {
         int rc = kde::iconThemesMain({"--destination", dataHome() + "/icons"});
         row("mono icon themes", rc == 0 ? "installed into " + dataHome() + "/icons (upstream authors and licences preserved)" : "skipped (see above)");
     }
@@ -542,40 +574,86 @@ static void installUser(const std::string& preset, const std::vector<std::string
         st = runAll({"sh", g_root + "/scripts/build-imaging.sh", "--if-stale"}, out);
         row("picture helper", st == 0 ? "built (bin/revish-imaging)" : "not built (needs c++ and Qt 6): " + lastLine(out, "?"));
         out.clear();
-        st = runAll({"sh", g_root + "/scripts/build-fs.sh", "--if-stale"}, out);
-        row("Plan 9 desktop fs", st == 0 ? "built (bin/zaiacfs)" : "not built (needs fuse3): " + lastLine(out, "?"));
+        if (part("fs")) {
+            st = runAll({"sh", g_root + "/scripts/build-fs.sh", "--if-stale"}, out);
+            row("Desktop filesystem", st == 0 ? "built (bin/zoriafs)" : "not built (needs fuse3): " + lastLine(out, "?"));
+        } else row("Desktop filesystem", "left out");
     }
-    if (exists(g_root + "/integrations/fish/conf.d/zaiac.fish")) {
+    if (!part("weles")) row("Weles", "left out");
+    if (part("weles") && rootWritable() && exists(g_root + "/tools/apps/weles.cpp")) {
+        std::string out;
+        int st = runAll({"sh", g_root + "/scripts/build-apps.sh", "--if-stale", "--only", "weles"}, out);
+        if (st != 0) row("Weles", "build failed: " + lastLine(out, "needs Qt 6 and ncursesw"));
+    }
+    const auto editor = g_root + "/bin/revish-weles";
+    if (part("weles") && access(editor.c_str(), X_OK) == 0) {
+        const auto localBin = env("HOME") + "/.local/bin";
+        makeDirs(localBin);
+        // `min` (its first name) stays a second name: a link to the old program is moved over to Weles
+        const auto legacyLink = localBin + "/min";
+        if (fs::read_symlink(legacyLink, ec) == g_root + "/bin/revish-min") unlink(legacyLink.c_str());
+        ec.clear();
+        for (auto name : {"weles", "min"}) {
+            const auto link = localBin + "/" + name;
+            if (fs::read_symlink(link, ec) == editor || symlink(editor.c_str(), link.c_str()) == 0)
+                row("Weles", link + (std::string(name) == "weles" ? " (weles --tui)" : ""));
+            else
+                row("Weles", "keeping existing " + link);
+            ec.clear();
+        }
+    }
+    if (!part("fish")) row("fish CLI & completions", "left out");
+    if (part("fish") && exists(g_root + "/integrations/fish/conf.d/zoria.fish")) {
         auto installFishInto = [&](const std::string& base) {
             std::string fishConf = base + "/fish/conf.d", fishComp = base + "/fish/completions";
             makeDirs(fishConf);
             makeDirs(fishComp);
-            copyFile2(g_root + "/integrations/fish/conf.d/zaiac.fish", fishConf + "/zaiac.fish");
-            copyFile2(g_root + "/integrations/fish/completions/zaiac.fish", fishComp + "/zaiac.fish");
+            copyFile2(g_root + "/integrations/fish/conf.d/zoria.fish", fishConf + "/zoria.fish");
+            copyFile2(g_root + "/integrations/fish/completions/zoria.fish", fishComp + "/zoria.fish");
+            // ZORIA was ZAIAC until 2026-12-16: the copies made under that name go, if they are ours and unchanged in kind
+            for (const auto& [old, mark] : {std::pair<std::string, std::string>{fishConf + "/zaiac.fish", "# conf.d/zaiac.fish"},
+                                            {fishComp + "/zaiac.fish", "# completions/zaiac.fish"}}) {
+                std::string text;
+                if (!fs::is_symlink(old, ec) && readFile(old, text) && text.rfind(mark, 0) == 0) unlink(old.c_str());
+                ec.clear();
+            }
             if (g_fishProfile && exists(g_root + "/integrations" + FISH_PROFILE)) copyFile2(g_root + "/integrations" + FISH_PROFILE, base + FISH_PROFILE);
         };
         installFishInto(home);
         for (const char* p : {"native", "labwc"})
             if (exists(home + "/revish/profiles/" + std::string(p))) installFishInto(home + "/revish/profiles/" + std::string(p));
-        std::string localBin = env("HOME") + "/.local/bin";
-        makeDirs(localBin);
-        std::string link = localBin + "/zaiac";
-        unlink(link.c_str());
-        (void)symlink((g_root + "/scripts/zaiac.fish").c_str(), link.c_str());
-        row("fish CLI & completions", "installed (zaiac, plumb)");
+        row("fish CLI & completions", "installed (zoria, also as zaiac; plumb, styx)");
         if (!g_fishProfile) { if (removeFishProfile(home)) row("fish profile", "removed"); else row("fish profile", "left out"); }
         else row("fish profile", which("eza") ? "installed: ls, ll and la through eza in interactive shells (your config.fish is untouched)"
                                                : "installed; it does nothing until eza is there (ls, ll and la stay the system's)");
     }
-    if (std::find(comps.begin(), comps.end(), "wayfire") != comps.end() && !exists("/usr/lib/revish/revish-deco.so")) {
+    // rc (Plan 9's shell, or Byron Rakitzis's) beside fish: the same commands, in a file the user's profile reads,
+    // since rc has no folder of drop-ins and the user's own profile is never touched
+    if (part("rc") && exists(g_root + "/integrations/rc/zoria.rc")) {
+        makeDirs(home + "/revish/rc");
+        copyFile2(g_root + "/integrations/rc/zoria.rc", home + RC_PROFILE);
+        row("rc", std::string(rcInstalled() ? "" : "rc is not installed; ") + "zoria, zaiac, plumb and styx: add '. $HOME/.config" + RC_PROFILE
+            + "' to ~/.rcrc or $home/lib/profile");
+    } else row("rc", g_without.count("rc") ? "left out" : "no rc here (install 9base or plan9port, or ask for it: --with rc)");
+    // the zoria command (scripts/zoria.fish, run by fish whatever your shell) for either shell
+    if ((part("fish") || part("rc")) && exists(g_root + "/scripts/zoria.fish")) {
+        std::string localBin = env("HOME") + "/.local/bin";
+        makeDirs(localBin);
+        for (const char* name : {"zoria", "zaiac"}) {   // zaiac: the command's name until 2026-12-16
+            std::string link = localBin + "/" + name;
+            unlink(link.c_str());
+            (void)symlink((g_root + "/scripts/zoria.fish").c_str(), link.c_str());
+        }
+    }
+    if (part("frames") && std::find(comps.begin(), comps.end(), "wayfire") != comps.end() && !exists("/usr/lib/revish/revish-deco.so")) {
         std::string out;
         int st = runAll({"sh", g_root + "/scripts/build-wayfire-deco.sh", "--if-stale"}, out);
         row("Wayfire window frames", st == 0 ? "built (revish-deco)" : "not built, the stock ones are used: " + lastLine(out, "needs wayfire's headers and c++"));
     }
     row("private profile", profile::prepare("hyprland"));
-    if (rootWritable()) {                                   // a package brings these in /usr/share
+    if (rootWritable() && part("menu")) {                   // a package brings these in /usr/share
         appentries::install(g_root);
-        row("DRAGNET, INDEX, SHELLAC", "in the application menu (Settings → Default apps makes them the defaults, if you like); Send to NOX in Nemo");
+        row("DRAGNET, INDEX, Weles, SHELLAC", "in the application menu (Settings → Default apps makes them the defaults, if you like); Send to NOX in Nemo");
     }
     std::string seeded = seedSettings(preset.empty() ? "standard" : preset, chosen);
     row("shell settings", !seeded.empty() ? "started on " + presets::publicName(preset.empty() ? "standard" : preset) : "kept (already there)");
@@ -607,10 +685,10 @@ static void installUser(const std::string& preset, const std::vector<std::string
     if (stock) {
         for (auto& path : userConfigs()) {
             std::string text;
-            if (fs::is_regular_file(path, ec) && readFile(path, text) && text.find("revish") != std::string::npos) row("ZAIAC part in", path);
+            if (fs::is_regular_file(path, ec) && readFile(path, text) && text.find("revish") != std::string::npos) row("ZORIA part in", path);
         }
     } else {
-        row("your compositor configs", "not touched (--no-stock); use the ZAIAC login entries");
+        row("your compositor configs", "not touched (--no-stock); use the ZORIA login entries");
     }
 }
 
@@ -709,14 +787,9 @@ static void installLabwc(const std::string& preset, bool chosen) {   // labwc ha
 }
 
 static std::vector<Cmd> sddmCommands(const std::string& preset) {
-    if (!which("sddm")) return {};
-    std::string stage = cacheHome() + "/revish/sddm/revish";
-    makeDirs(cacheHome() + "/revish/sddm");
-    try { login::stage(preset, stage); } catch (const std::out_of_range&) { login::stage("standard", stage); }
-    std::string target = "/usr/share/sddm/themes/revish", user = !env("USER").empty() ? env("USER") : std::to_string(getuid());
-    return {{"sudo", "rm", "-rf", target}, {"sudo", "cp", "-r", stage, target},
-            {"sudo", "chown", user, target + "/theme.conf.user", target + "/background.png"},
-            {"sudo", "sh", "-c", "printf '[Theme]\\nCurrent=revish\\n' > /etc/sddm.conf.d/zz-revish.conf"}};
+    // Keep the dedicated installer and --system on the same path. It prepares
+    // the files as the user and asks sudo only for the system destinations.
+    return {{"sh", g_root + "/scripts/install-sddm.sh", "--apply", preset}};
 }
 
 // ------------------------------------------------------------------------------------------------------ uninstall
@@ -742,7 +815,7 @@ static std::string withoutParts(const std::string& text, const std::string& begi
 
 static void uninstall() {
     std::string home = config();
-    say("== removing the ZAIAC parts");
+    say("== removing the ZORIA parts");
     std::string saved = backup(userConfigs(), "uninstall");
     if (!saved.empty()) row("your configs backed up", saved);
     std::vector<std::array<std::string, 3>> blocks = {{home + "/hypr/hyprland.lua", "-- >>> revish", "-- <<< revish"},
@@ -768,7 +841,15 @@ static void uninstall() {
     if (had) row("Firefox colours", "removed (restart Firefox)");
     apps::removeGuard(home);
     if (removeFishProfile(home)) row("fish profile", "removed");
-    if (!appentries::remove().empty()) row("menu entries removed", "DRAGNET, INDEX, SHELLAC");
+    if (fs::is_regular_file(home + RC_PROFILE, ec) && unlink((home + RC_PROFILE).c_str()) == 0) row("removed", home + RC_PROFILE);
+    ec.clear();
+    for (const auto& pair : std::initializer_list<std::pair<const char*, const char*>>{{"/weles", "/bin/revish-weles"}, {"/min", "/bin/revish-min"}}) {
+        const auto editorLink = env("HOME") + "/.local/bin" + pair.first;
+        if (fs::read_symlink(editorLink, ec) == g_root + pair.second && unlink(editorLink.c_str()) == 0)
+            row("removed", editorLink);
+        ec.clear();
+    }
+    if (!appentries::remove().empty()) row("menu entries removed", "DRAGNET, INDEX, Weles, SHELLAC");
     std::vector<std::string> names = FORMER_CURSORS;
     for (auto& n : bundledCursors()) names.push_back(n);
     int gone = removeCursors(names);
@@ -782,7 +863,7 @@ static void uninstall() {
     std::vector<std::string> backups;
     for (auto& e : fs::directory_iterator(home, ec)) if (startsWith(e.path().filename().string(), "labwc.before-revish-")) backups.push_back(e.path().string());
     std::sort(backups.begin(), backups.end());
-    if (!backups.empty()) say("labwc: ~/.config/labwc is ZAIAC's; your own is in " + backups[0] + " (move it back by hand).");
+    if (!backups.empty()) say("labwc: ~/.config/labwc is ZORIA's; your own is in " + backups[0] + " (move it back by hand).");
     say("The login-screen entries need root:");
     say(std::string("  sudo rm -f /usr/share/wayland-sessions/revish-hyprland.desktop /usr/share/wayland-sessions/revish-wayfire.desktop ") + HOOK);
 }
@@ -790,18 +871,21 @@ static void uninstall() {
 // ----------------------------------------------------------------------------------------------------------- main
 static const char* HELP =
     "usage: install.sh [-h] [--check] [--preset PRESET] [--no-stock] [--labwc] [--sddm] [--greeter] [--system] [--no-fish-profile] [--uninstall] [--deps-json]\n\n"
-    "Install ZAIAC for Hyprland, Wayfire and labwc.\n\n"
+    "Install ZORIA for Hyprland, Wayfire and labwc.\n\n"
     "options:\n"
     "  --check          only report; write nothing\n"
     "  --preset PRESET  the preset to start on\n"
     "  --no-stock       leave your own compositor configuration alone\n"
     "  --labwc          also write the labwc configuration (replaces ~/.config/labwc, after a backup)\n"
-    "  --sddm           also stage the SDDM login screen and list its root commands\n"
-    "  --greeter        also stage the ZAIAC greeter for greetd and print its root commands\n"
+    "  --sddm           print the SDDM setup command (apply it with --system)\n"
+    "  --greeter        also stage the ZORIA greeter for greetd and print its root commands\n"
     "  --system         run the root commands with sudo\n"
     "  --no-packages    leave the packages alone (install.sh asked about them itself); the login entries are still set up\n"
     "  --no-fish-profile  leave out (and take away) the profile for interactive fish: ls, ll and la through eza\n"
-    "  --uninstall      remove the ZAIAC parts from your compositor configuration\n"
+    "  --without PARTS  leave these parts of ZORIA's own setup out, comma-separated (--parts lists them)\n"
+    "  --with PARTS     ask for parts that are not in by default (rc, where no rc is installed)\n"
+    "  --parts          the parts: name, what it is, 1 when in by default\n"
+    "  --uninstall      remove the ZORIA parts from your compositor configuration\n"
     "  --deps-json      print every dependency and whether it is installed, as JSON\n"
     "\nFor install.sh's own questions (it reads these; you need not):\n"
     "  --deps-tsv         the same as lines: group, program, package, what it is for, 1 when installed\n"
@@ -823,6 +907,17 @@ int main(const std::vector<std::string>& args) {
         else if (a == "--system") system = true;
         else if (a == "--no-packages") noPackages = true;
         else if (a == "--no-fish-profile") g_fishProfile = false;
+        else if ((a == "--without" || a == "--with") && i + 1 < args.size()) {
+            auto& into = a == "--without" ? g_without : g_with;
+            for (auto& name : split(args[++i], ',')) {
+                if (std::none_of(PARTS.begin(), PARTS.end(), [&](auto& p) { return p.first == name; })) { fprintf(stderr, "no part called %s (--parts lists them)\n", name.c_str()); return 2; }
+                into.insert(name);
+            }
+        }
+        else if (a == "--parts") {
+            for (auto& [name, what] : PARTS) printf("%s\t%s\t%d\n", name.c_str(), what.c_str(), name == "rc" ? (rcInstalled() ? 1 : 0) : 1);
+            return 0;
+        }
         else if (a == "--uninstall") uninst = true;
         else if (a == "--deps-json") depsJson = true;
         else if (a == "--deps-tsv") {
@@ -892,7 +987,7 @@ int main(const std::vector<std::string>& args) {
         if (sddm) for (auto& c : sddmCommands(preset)) cmds.push_back(c);
         if (greeter) {                    // the greeter's steps are printed by its own script (switching the login manager is yours)
             say();
-            say("== the ZAIAC greeter");
+            say("== the ZORIA greeter");
             std::string out;
             runAll({"sh", g_root + "/scripts/install-greeter.sh", !preset.empty() ? presets::publicName(preset) : "STANDARD"}, out);
             fputs(out.c_str(), stdout);
@@ -918,7 +1013,7 @@ int main(const std::vector<std::string>& args) {
         say();
         say("== next");
         say("  Log out and pick a session at the login screen:");
-        say("    ZAIAC (Hyprland) / ZAIAC (Wayfire)   after the login-screen entries above are installed");
+        say("    ZORIA (Hyprland) / ZORIA (Wayfire)   after the login-screen entries above are installed");
         if (!noStock) say("    or your usual Hyprland / Wayfire entry: it now starts the shell too");
         if (labwc && which("labwc")) say("    labwc: its own entry (labwc starts the shell from ~/.config/labwc/autostart)");
         else if (which("labwc")) say("    labwc is installed: ./install.sh --labwc sets it up too");

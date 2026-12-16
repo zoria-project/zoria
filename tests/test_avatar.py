@@ -1,5 +1,5 @@
 """Your picture is framed, not squeezed (ROADMAP 44): scripts/avatar.sh crop keeps the chosen square as the shell's own
-512 px copy through bin/revish-imaging, never touches the original, keeps the square inside the picture, and refuses
+1024 px copy through bin/revish-imaging, never touches the original, keeps the square inside the picture, and refuses
 what is no picture. The file dialog's own chatter is never shown as a message (the user saw a toolkit warning under
 their name in CONTROL, 2026-12-10)."""
 import hashlib
@@ -44,7 +44,7 @@ class Crop(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         kept = Path(r.stdout.strip())
         self.assertTrue(kept.name.startswith("avatar-") and kept.suffix == ".png" and str(kept).startswith(self.env["XDG_STATE_HOME"]))
-        self.assertEqual(subprocess.run([str(ROOT / "bin/revish-imaging"), "size", str(kept)], capture_output=True, text=True).stdout.split(), ["512", "512"])
+        self.assertEqual(subprocess.run([str(ROOT / "bin/revish-imaging"), "size", str(kept)], capture_output=True, text=True).stdout.split(), ["1024", "1024"])
         r_, g_, b_ = self.colour(kept, 256, 256)
         self.assertTrue(b_ > 200 and r_ < 60, (r_, g_, b_))                        # the right end, where the square was put
         self.assertEqual(hashlib.sha256(self.pic.read_bytes()).hexdigest(), before)

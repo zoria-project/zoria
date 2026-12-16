@@ -5,7 +5,7 @@
 //   VESPER     supper     the count at the middle of a long candlelit table with his twelve apostles
 //   STANDARD   servers    a server room after hours: the cat asleep on a warm rack, a robot vacuum dragging a cable
 //   PORCELAIN  teahouse   a tea house of cats; the black one has just pawed the raku cup off the table
-//   SKY GLASS  ridges     ridge after ridge in the Appalachians: a bear with a picnic basket, the cat in a balloon
+//   CIRRUS  ridges     ridge after ridge in the Appalachians: a bear with a picnic basket, the cat in a balloon
 //   GHOST      neon       a neon city in the rain: the cat's noodle stall, a slurping robot, a koi airship
 //   SLAB       workshop   the robots' coffee break: one oils another's knee, the cat in a crate of spare parts
 //   ATTACHE    office     an office after hours: the black laptop under the lamp, the tabby on the folders at its keys
@@ -332,7 +332,7 @@ inline Canvas supper(const RGB& bg, const RGB& fg, const RGB& accent, bool quiet
     return c;
 }
 
-// ================================================================================================ SKY GLASS: the ridges
+// ================================================================================================ CIRRUS: the ridges
 struct RidgePalette { RGB top, low, far, near, ink, accent, sun; bool night; };
 
 inline Canvas ridges(const RidgePalette& P, bool quiet) {
@@ -1705,7 +1705,7 @@ inline Canvas memo(bool quiet) {
     return c;
 }
 
-// ------------------------------------------------------------------- LOOKING GLASS / TEA PARTY / RED COURT: wonderland garden
+// ------------------------------------------------------------------- WONDERLAND / TEA PARTY / RED COURT: wonderland garden
 inline Canvas wonderland(const Colours& col, const RGB& brass, bool daylight, bool quiet) {
     PyRandom rnd(1865);
     RGB bg = col.bg, fg = col.fg, ac = col.ac, cr = col.cr;

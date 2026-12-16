@@ -35,13 +35,15 @@ Rectangle {
     function pickerLabel(v) { return v && typeof v === "object" ? String(v.label || v.value) : String(v) }
     function pickerValue(v) { return v && typeof v === "object" ? String(v.value) : String(v) }
     readonly property string pickerCurrentLabel: {
+        if (!searchPicker || fontPicker) return String(row.value)
         const found = pickerValues.find(v => pickerValue(v) === String(row.value))
         return found ? pickerLabel(found) : String(row.value)
     }
-    readonly property var pickerMatches: pickerValues.filter(v => {
+    readonly property bool fontPicker: item.type === "font"
+    readonly property var pickerMatches: !expanded || !searchPicker ? [] : pickerValues.filter(v => {
         const q = pickerQuery.toLowerCase()
         return q === "" || pickerLabel(v).toLowerCase().indexOf(q) >= 0 || pickerValue(v).toLowerCase().indexOf(q) >= 0
-    }).slice(0, 80)
+    }).slice(0, fontPicker ? pickerValues.length : 80)
     function optionLabel(o) { return Pages.option(o, item.key) }
     function pick(v) {
         if (item.type === "icon") Settings.chooseIcons(v)
@@ -55,7 +57,7 @@ Rectangle {
     implicitHeight: line.height + (modGrid.visible ? modGrid.implicitHeight + 12 : 0)
         + (optsFlow.visible ? optsFlow.implicitHeight + 12 : 0) + (pickerBox.visible ? pickerBox.implicitHeight + 12 : 0)
         + (swatches.visible ? swatches.implicitHeight + 12 : 0) + (choiceRow.visible ? choiceRow.implicitHeight + 12 : 0)
-        + (sourceRow.visible ? sourceRow.implicitHeight + 12 : 0)
+        + (sourceRow.visible ? sourceRow.implicitHeight + subscriptions.height + 24 : 0)
     color: "transparent"
 
     Rectangle {
@@ -71,7 +73,7 @@ Rectangle {
         hoverEnabled: row.isBool
         acceptedButtons: row.isBool ? Qt.LeftButton : Qt.NoButton
         cursorShape: row.isBool ? Qt.PointingHandCursor : Qt.ArrowCursor
-        onClicked: { Sounds.toggle(!row.value); Settings.set(row.item, !row.value) }
+        onClicked: { Settings.set(row.item, !row.value) }
     }
     Rectangle {                                    // changed: differs from the applied preset
         visible: row.dirty
@@ -142,6 +144,7 @@ Rectangle {
 
         SettingSwitch {
             visible: row.isBool
+            Accessible.name: row.d.title
             checked: !!row.value
             onToggled: Settings.set(row.item, !row.value)
         }
@@ -164,6 +167,7 @@ Rectangle {
         // long choices, fonts and icon themes: a drop-down that opens below the row
         SettingCombo {
             visible: row.bigEnum || row.searchPicker
+            Accessible.name: row.d.title + ", " + text
             Layout.preferredWidth: 220
             text: row.searchPicker ? row.pickerCurrentLabel : row.optionLabel(row.value)
             open: row.expanded
@@ -172,6 +176,7 @@ Rectangle {
 
         SettingSlider {
             visible: row.isNumber
+            accessibleLabel: row.d.title
             value: Number(row.value)
             from: row.item.min || 0
             to: row.item.max === undefined ? 1 : row.item.max
@@ -294,6 +299,14 @@ Rectangle {
         Process { id: sourcePick; stdout: StdioCollector { onStreamFinished: row.addSource(text) } }
     }
 
+    Loader {
+        id: subscriptions
+        active: !!row.item.sources
+        anchors.top: sourceRow.bottom; anchors.topMargin: 10
+        x: 14; width: parent.width - 28
+        sourceComponent: CalendarFeeds {}
+    }
+
     // the usual answers to a typed setting, one click each; a time format shows what it gives now
     Flow {
         id: choiceRow
@@ -414,10 +427,22 @@ Rectangle {
                 font.pixelSize: Theme.fontSmall
                 selectByMouse: true
                 text: row.pickerQuery
-                onTextChanged: row.pickerQuery = text
+                Accessible.name: row.fontPicker ? "Find a font" : "Find an icon theme"
+                onTextChanged: {
+                    row.pickerQuery = text
+                    if (row.fontPicker) samples.selectFirst()
+                }
                 onVisibleChanged: if (visible) forceActiveFocus()
                 Keys.onEscapePressed: row.expanded = false
-                Keys.onReturnPressed: if (row.pickerMatches.length) row.pick(row.pickerValue(row.pickerMatches[0]))
+                Keys.onPressed: ev => {
+                    if (row.fontPicker && (ev.key === Qt.Key_Up || ev.key === Qt.Key_Down))
+                        samples.step(ev.key === Qt.Key_Down ? 1 : -1)
+                    else if (ev.key === Qt.Key_Return || ev.key === Qt.Key_Enter) {
+                        if (row.fontPicker) samples.choose()
+                        else if (row.pickerMatches.length) row.pick(row.pickerValue(row.pickerMatches[0]))
+                    } else return
+                    ev.accepted = true
+                }
                 Txt {
                     visible: parent.text === ""
                     text: row.item.type === "icon" || row.item.type === "shellicon" ? "Search icon themes…" : "Search installed fonts…"
@@ -427,11 +452,36 @@ Rectangle {
                 }
             }
         }
+        RowLayout {
+            visible: row.fontPicker
+            width: parent.width
+            Txt {
+                Layout.fillWidth: true
+                text: row.pickerMatches.length ? row.pickerMatches.length + " families  ·  ↑ ↓ to browse, Enter to apply" : "No matching fonts"
+                color: Theme.fgDim
+                elide: Text.ElideRight
+            }
+            Btn { label: "Refresh fonts"; onClicked: Settings.refreshFonts() }
+        }
+        FontSamples {
+            id: samples
+            visible: row.fontPicker && count > 0
+            width: parent.width
+            model: row.fontPicker ? row.pickerMatches : []
+            currentFamily: row.fontPicker ? String(row.value) : ""
+            interfaceFamily: Theme.font
+            ink: Theme.fg
+            muted: Theme.fgDim
+            accent: Theme.accent
+            pointPixels: Math.max(16, Math.min(26, row.item.key === "fontDisplay" ? Theme.fontLarge : Theme.fontNormal))
+            sample: row.item.key === "terminalFont" ? "0O 1lI  []{}  =>  ~/src  󰆍" : "Zażółć gęślą jaźń  ·  Aa 0123"
+            onPicked: family => row.pick(family)
+        }
         Flow {
             width: parent.width
             spacing: 4
             Repeater {
-                model: row.searchPicker && row.expanded ? row.pickerMatches : []
+                model: row.fontPicker ? [] : row.pickerMatches
                 Btn {
                     required property var modelData
                     label: row.pickerLabel(modelData)
@@ -441,7 +491,7 @@ Rectangle {
             }
         }
         Txt {
-            visible: row.pickerMatches.length === 80
+            visible: !row.fontPicker && row.pickerMatches.length === 80
             text: "Showing the first 80 matches; type to narrow the list"
             color: Theme.fgFaint
             font.pixelSize: 9

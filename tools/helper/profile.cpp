@@ -13,6 +13,8 @@
 #include "adapters/look.hpp"
 
 #include <filesystem>
+#include <sstream>
+#include <unistd.h>
 #include <set>
 #include <stdexcept>
 
@@ -77,11 +79,42 @@ static std::string chosenPreset(const std::string& base) {
     return exists(p) ? trim(readFile(p)) : "standard";
 }
 
+// A shared katerc can pin a dark editor inside a light desktop (or vice versa).
+// Seed a session copy once. Preserve all unrelated keys, comments and later edits.
+static void prepareKate(const std::string& base, const std::string& prof) {
+    const std::string src = base + "/katerc", dst = prof + "/katerc";
+    if (isLink(dst)) {
+        if (fs::read_symlink(dst) != fs::path(src)) return;
+    } else if (exists(dst)) return;
+    std::string original;
+    if (exists(src) && !readFile(src, original)) return;
+    std::istringstream input(original);
+    std::string line, result;
+    bool renderer = false, found = false;
+    for (; std::getline(input, line); ) {
+        const auto key = trim(line);
+        if (startsWith(key, "[")) renderer = key == "[KTextEditor Renderer]";
+        if (renderer && trim(key.substr(0, key.find('='))) == "Auto Color Theme Selection") continue;
+        result += line + "\n";
+        if (renderer && key == "[KTextEditor Renderer]") {
+            result += "Auto Color Theme Selection=true\n";
+            found = true;
+        }
+    }
+    if (!found) result += "\n[KTextEditor Renderer]\nAuto Color Theme Selection=true\n";
+    std::string tmp = prof + "/.katerc-XXXXXX";
+    int fd = mkstemp(tmp.data());
+    if (fd < 0) return;
+    bool ok = sendAll(fd, result);
+    if (close(fd) || !ok || rename(tmp.c_str(), dst.c_str())) unlink(tmp.c_str());
+}
+
 std::string prepare(const std::string& name) {
     std::string base = configHome(), prof = sessionProfile(name);
     if (prof.empty()) prof = sessionProfile("labwc");
     std::error_code ec;
     fs::create_directories(prof, ec);
+    prepareKate(base, prof);
     for (auto& n : PRIVATE)
         if (isLink(prof + "/" + n)) throw std::invalid_argument("Private configuration must not be a symlink: " + prof + "/" + n);
     // fastfetch used to be themed into a private copy; it is the user's own again: an old generated copy is set aside

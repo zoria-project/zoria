@@ -1,11 +1,11 @@
-// plumber.hpp — Plan 9-inspired Object Plumber for zaiacfs.
+// plumber.hpp — STYX, the object router for zoriafs (the file keeps its old name).
 //
 // Every desktop object (file path, URL, window id, SONAR host, plain text, or JSON object) can be written to
-// /zaiac/plumb (or passed to `zaiac plumb`). Rules match by kind, regex, and optional verb, and emit concrete
+// /zoria/plumb (or passed to `zoria plumb`). Rules match by kind, regex, and optional verb, and emit concrete
 // desktop actions (including chained pipelines separated by `|`).
 //
 // Default rules live here; users can extend or override them in ~/.config/revish/plumbing.rules (or live by writing
-// to /zaiac/plumb.rules).
+// to /zoria/plumb.rules).
 #pragma once
 
 #include "../helper/json.hpp"
@@ -20,7 +20,7 @@
 #include <string>
 #include <vector>
 
-namespace zaiac {
+namespace zoria {
 
 struct PlumbRule {
     std::string kind;    // file | url | win | host | peer | text | any
@@ -64,10 +64,10 @@ inline std::string pLower(std::string s) {
 
 inline std::string defaultPlumbRulesText() {
     return
-        "# zaiacfs Object Plumber rules (Plan 9 spirit)\n"
+        "# zoriafs STYX routing rules\n"
         "# Format: kind=<kind> match=<regex> verb=<verb> -> <action>\n"
         "# Kinds:  file | url | win | host | peer | text | any\n"
-        "# Verbs:  default | preview | open | lock | unlock | sign | verify | nox | send | download | block | clip | any\n"
+        "# Verbs:  default | preview | open | edit | lock | unlock | sign | verify | nox | send | download | block | clip | notify | any\n"
         "\n"
         "kind=file  match=\\.(gpg|asc|pgp)$  verb=default   -> locket:unlock\n"
         "kind=file  match=\\.sig$            verb=default   -> locket:verify\n"
@@ -77,8 +77,10 @@ inline std::string defaultPlumbRulesText() {
         "kind=file  match=.*                verb=verify    -> locket:verify\n"
         "kind=file  match=.*                verb=nox       -> nox:attach\n"
         "kind=file  match=.*                verb=send      -> raven:send\n"
+        "kind=file  match=.*                verb=edit      -> weles:open\n"
         "kind=file  match=.*                verb=preview   -> quicklook:open\n"
         "kind=file  match=.*                verb=open      -> open:file\n"
+        "kind=file  match=:[0-9]+(:[0-9]+)?$  verb=default -> weles:open\n"
         "kind=file  match=\\.(pdf|png|jpe?g|webp|gif|svg|bmp|mp4|mkv|webm|mp3|flac|ogg|wav|txt|md|json|jsonc|qml|cpp|hpp|c|h|py|sh|fish|rs|go|toml|yaml|yml|ini|conf|log)$  verb=default -> quicklook:open\n"
         "kind=file  match=.*                verb=default   -> quicklook:open\n"
         "\n"
@@ -154,6 +156,31 @@ inline std::string expandTilde(const std::string& p) {
     return p;
 }
 
+inline bool splitFileLocation(const std::string& raw, std::string& pathPart, std::string& locSuffix) {
+    // Strip trailing :<line> or :<line>:<col> when <line>/<col> are positive integers.
+    auto stripNum = [](const std::string& s, size_t& colonPos) -> bool {
+        size_t c = s.rfind(':');
+        if (c == std::string::npos || c == 0 || c + 1 >= s.size() || s.size() - c > 10) return false;
+        if (s[c + 1] == '0') return false;
+        for (size_t i = c + 1; i < s.size(); i++)
+            if (!std::isdigit(static_cast<unsigned char>(s[i]))) return false;
+        colonPos = c;
+        return true;
+    };
+    size_t c1 = 0;
+    if (!stripNum(raw, c1)) return false;
+    std::string head = raw.substr(0, c1);
+    size_t c2 = 0;
+    if (stripNum(head, c2)) {
+        pathPart = head.substr(0, c2);
+        locSuffix = raw.substr(c2);
+    } else {
+        pathPart = head;
+        locSuffix = raw.substr(c1);
+    }
+    return !pathPart.empty();
+}
+
 inline std::string inferKind(const std::string& rawTarget, std::string& cleanTarget) {
     std::string t = pTrim(rawTarget);
     cleanTarget = t;
@@ -162,11 +189,24 @@ inline std::string inferKind(const std::string& rawTarget, std::string& cleanTar
     if (t.rfind("peer:", 0) == 0) { cleanTarget = t.substr(5); return "peer"; }
     if (t.rfind("file://", 0) == 0) { cleanTarget = t.substr(7); return "file"; }
     if (t.rfind("http://", 0) == 0 || t.rfind("https://", 0) == 0) return "url";
+    const std::string expanded = expandTilde(t);
+    std::error_code ec;
+    std::string basePath, locSuffix;
+    if (!expanded.empty() && !std::filesystem::exists(expanded, ec) && splitFileLocation(expanded, basePath, locSuffix)) {
+        if (std::filesystem::exists(basePath, ec) && !std::filesystem::is_directory(basePath, ec)) {
+            const std::string resolved = basePath[0] == '/' ? basePath : std::filesystem::weakly_canonical(basePath, ec).string();
+            cleanTarget = resolved + locSuffix;
+            return "file";
+        }
+        if (basePath[0] == '/') {
+            cleanTarget = basePath + locSuffix;
+            return "file";
+        }
+    }
     if (!t.empty() && (t[0] == '/' || (t.size() >= 2 && t[0] == '~' && t[1] == '/'))) {
-        cleanTarget = expandTilde(t);
+        cleanTarget = expanded;
         return "file";
     }
-    std::error_code ec;
     if (!t.empty() && std::filesystem::exists(t, ec)) {
         cleanTarget = std::filesystem::weakly_canonical(t, ec).string();
         return "file";
@@ -177,7 +217,18 @@ inline std::string inferKind(const std::string& rawTarget, std::string& cleanTar
     return "text";
 }
 
-// Parse one line written to /zaiac/plumb into one or more pipeline stages.
+// A selection is one object. End-of-line whitespace from selecting a whole
+// line is not a second object. Preserve the exact bytes for ordinary text.
+inline PlumbRequest literalSelection(const std::string& text) {
+    PlumbRequest req;
+    const auto trimmed = pTrim(text);
+    if (text.size() > 16384 || text.find('\0') != std::string::npos || trimmed.empty()) return req;
+    req.kind = trimmed.find_first_of("\r\n") == std::string::npos ? inferKind(trimmed, req.target) : "text";
+    if (req.kind == "text") req.target = text;
+    return req;
+}
+
+// Parse one line written to /zoria/plumb into one or more pipeline stages.
 // Accepted inputs:
 //   1) JSON object: {"kind":"file","verb":"lock","target":"/tmp/a.txt","extra":"..."}
 //   2) Pipeline syntax: "verb1 | verb2:arg | /path/to/file"  OR  "verb:arg /path/to/file"
@@ -296,4 +347,4 @@ inline std::string nowStamp() {
     return buf;
 }
 
-}  // namespace zaiac
+}  // namespace zoria

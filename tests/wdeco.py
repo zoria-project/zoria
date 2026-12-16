@@ -24,7 +24,7 @@ sys.path.insert(0, str(ROOT / "tests"))
 import privatewl as wl  # noqa: E402
 
 SHOTS = ROOT / ".work/shots"
-PRESETS = ["SLAB WORKSPACE", "HALCYON", "PORCELAIN", "SKY GLASS", "AURORA GLASS", "BLACKOUT", "STANDARD"]
+PRESETS = ["SLAB WORKSPACE", "HALCYON", "PORCELAIN", "CIRRUS", "AURORA GLASS", "BLACKOUT", "STANDARD"]
 BUTTONS = "STANDARD"                # the preset whose buttons are clicked: minimise, maximise and close at the right
 
 

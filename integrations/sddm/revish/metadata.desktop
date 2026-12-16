@@ -1,7 +1,7 @@
 [SddmGreeterTheme]
-Name=ZAIAC
-Description=The ZAIAC login screen: user, password, session and power on one panel, in the colours of the active preset
-Author=ZAIAC
+Name=ZORIA
+Description=The ZORIA login screen: user, password, session and power on one panel, in the colours of the active preset
+Author=ZORIA
 License=MPL-2.0
 Type=sddm-theme
 Version=1.0

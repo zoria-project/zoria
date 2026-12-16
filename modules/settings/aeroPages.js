@@ -12,13 +12,12 @@ var names = {
     ACCESSIBILITY: "Ease of Access", "DEFAULT APPS": "Default Programs", INPUT: "Keyboard and Mouse",
     BEHAVIOUR: "Desktop behavior", LOCK: "Lock screen", CAPTURE: "Screen capture",
     PATHS: "Personal folders", NOX: "Local agent", STRATA: "Day journal", LOCKET: "Passwords and keys", COMMANDS: "Commands",
-    PLUGINS: "Desktop extensions", SHORTCUTS: "Keyboard shortcuts",
-    "UI SOUNDS": "Interface sounds"
+    PLUGINS: "Desktop extensions", SHORTCUTS: "Keyboard shortcuts"
 }
 var categories = [
     ["POWER", "LOCK", "WINDOWS", "SESSION", "BEHAVIOUR"],
     ["NETWORK", "BLUETOOTH"],
-    ["DISPLAYS", "SOUND", "UI SOUNDS", "INPUT", "ACCESSIBILITY", "SHORTCUTS"],
+    ["DISPLAYS", "SOUND", "INPUT", "ACCESSIBILITY", "SHORTCUTS"],
     ["PRESETS", "WALLPAPER", "COLORS", "TYPE", "LOOK", "THEMES", "AMBIENCE", "BAR", "DOCK", "WORKSPACES"],
     ["DEFAULT APPS", "PLUGINS", "PATHS", "COMMANDS", "CAPTURE", "NOX", "STRATA", "LOCKET"],
     ["TIME", "LANGUAGE"]

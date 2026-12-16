@@ -227,6 +227,10 @@ Box {
             Btn { label: "OPEN"; flat: true; fontSize: 10; onClicked: Quickshell.execDetached(["xdg-open", root.picturePath]) }
             Btn { label: "SHOW IN FOLDER"; flat: true; fontSize: 10; onClicked: Icons.openFolder(root.picturePath, true) }
             Btn { label: "COPY"; flat: true; fontSize: 10; onClicked: Quickshell.execDetached(["sh", "-c", 'wl-copy --type "$(file -b --mime-type "$1")" < "$1"', "sh", root.picturePath]) }
+            Btn {
+                label: "EDIT"; flat: true; fontSize: 10
+                onClicked: Quickshell.execDetached(["sh", Quickshell.shellPath("scripts/edit-picture.sh"), root.picturePath])
+            }
         }
 
         Flow {

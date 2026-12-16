@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="768" height="768" viewBox="0 0 128 128">
+<title>Weles — klamry i żmij</title>
+<defs>
+ <path id="brace" d="M35 20H32Q17 20 17 35V49Q17 59 7 59V69Q17 69 17 79V93Q17 108 32 108H37V97H33Q29 97 29 92V79Q29 68 21 64Q29 60 29 49V36Q29 31 33 31H35Z"/>
+</defs>
+<rect width="128" height="128" rx="28" fill="#12151e"/>
+<g fill="#f6f2e7">
+ <use xlink:href="#brace" transform="translate(3 5) scale(.91) rotate(14 23 64)"/>
+ <use xlink:href="#brace" transform="translate(94 0) scale(-1 1) translate(3 5) scale(.91) rotate(14 23 64)"/>
+ <rect x="35" y="52" width="8" height="16" rx="4"/>
+ <rect x="51" y="52" width="8" height="16" rx="4"/>
+</g>
+<path fill="#ffbf42" d="M92 44V37C92 30 97 28 105 28S118 30 118 37V62Q118 73 107 73H105Q101 73 101 78V84Q101 94 109 94Q115 94 119 89Q118 104 105 104Q90 104 90 86V77Q90 63 103 63H104Q108 63 108 59V54H98Q92 54 92 48V47H105V44Z"/>
+<circle cx="100" cy="36" r="2.8" fill="#12151e"/>
+</svg>

@@ -1,0 +1,13 @@
+#!/bin/sh
+# Read the current palette each time, including in long-lived shells.
+set -eu
+root=$(dirname "$(dirname "$(dirname "$(readlink -f "$0")")")")
+colour() {
+    value=$(qs -p "$root" ipc call action get "theme.$1" 2>/dev/null || :)
+    hex=$(printf '%s' "$value" | sed -nE 's/^"#([[:xdigit:]]{2})?([[:xdigit:]]{6})"$/\2/p')
+    printf '%s' "${hex:-$2}"
+}
+accent=$(colour accent f08a24)
+rim=$(colour amber f0c46b)
+if [ "$accent" = "$rim" ]; then rim=$(colour fg ffffff); fi
+exec "$root/bin/revish-helper" lavalamp "$accent" "$rim" "$@"

@@ -17,7 +17,10 @@
 #include <QTimer>
 
 #include <atomic>
+#include <algorithm>
+#include <fcntl.h>
 #include <functional>
+#include <unistd.h>
 
 namespace nox {
 
@@ -69,6 +72,10 @@ inline QJsonArray schemas() {
            {{"items", S}}, {"items"}),
         fn("desktop", "Do something on the user's desktop: one of the actions listed in desktop.md (the user confirms it).",
            {{"action", S}}, {"action"}),
+        fn("zoria", "Read or control the live ZORIAFS desktop filesystem (/zoria). "
+                    "op='read'|'ls' inspects safe paths (win/index, panels/index, tasks/index, media/now, sonar/hosts, strata/today, events) without approval. "
+                    "op='write'|'touch'|'rm' acts on desktop controls (workspace, preset, media/ctl, panels/<key>/ctl, win/<id>/ctl, tasks/new, tasks/<file>, pins/<app>, strata/note, plumb) after user confirmation.",
+           {{"path", S}, {"op", S}, {"value", S}}, {"path"}),
     };
 }
 
@@ -77,7 +84,7 @@ inline QString toolAlias(const QString& n) {
     static const QHash<QString, QString> m{{"read_file", "read"}, {"cat", "read"}, {"view", "read"}, {"list", "ls"},
         {"list_dir", "ls"}, {"glob", "ls"}, {"search", "grep"}, {"write_file", "write"}, {"create", "write"},
         {"edit_file", "edit"}, {"replace", "edit"}, {"shell", "bash"}, {"run", "bash"}, {"todo", "tasks"},
-        {"plan", "tasks"}, {"question", "ask"}};
+        {"plan", "tasks"}, {"question", "ask"}, {"zoriafs", "zoria"}};
     return m.value(n, n);
 }
 inline QJsonObject normalize(const QJsonObject& in) {
@@ -157,9 +164,85 @@ inline bool safeWords(const QStringList& w) {
     if (cmd == "uniq") { int plain = 0; for (const QString& x : w.mid(1)) if (!x.startsWith("-") || x == "-") plain++; if (plain > 1) return false; }
     return true;
 }
+inline QString cleanZoriaRel(QString p) {
+    p = p.trimmed();
+    if (p == "/zoria") return QString();
+    if (p.startsWith("/zoria/")) p = p.mid(7);
+    while (p.startsWith('/')) p.remove(0, 1);
+    while (p.endsWith('/')) p.chop(1);
+    return p;
+}
+inline QString zoriaOp(const QJsonObject& args) {
+    QString op = args.value("op").toString().trimmed().toLower();
+    const bool hasVal = args.contains("value") || args.contains("content");
+    if (op.isEmpty()) op = hasVal ? "write" : "read";
+    if (op == "cat" || op == "get") op = "read";
+    else if (op == "list") op = "ls";
+    else if (op == "set") op = "write";
+    else if (op == "pin" || op == "add") op = "touch";
+    else if (op == "unpin" || op == "remove" || op == "delete" || op == "done" || op == "tick") op = "rm";
+    return op;
+}
+inline bool zoriaMutates(const QJsonObject& args) {
+    const QString op = zoriaOp(args);
+    return op != "read" && op != "ls";
+}
+inline bool validZoriaSeg(const QString& s) {
+    return !s.isEmpty() && s != "." && s != ".." && !s.contains('/') && !s.contains('\0');
+}
+// Validates safe ZORIAFS control mutations; returns an empty string when permitted or an error explaining why not.
+inline QString validateZoriaControl(const QJsonObject& args) {
+    const QString op = zoriaOp(args);
+    const QString rel = cleanZoriaRel(args.value("path").toString());
+    const QString val = (args.contains("value") ? args.value("value").toString() : args.value("content").toString()).trimmed();
+    if (rel.isEmpty() || rel.split('/').contains("..")) return "invalid ZORIAFS control path";
+    const QStringList parts = rel.split('/');
+    if (op == "touch") {
+        if (parts.size() == 2 && parts[0] == "pins" && validZoriaSeg(parts[1]) && parts[1] != "index" && parts[1] != "ctl")
+            return QString();
+        return "touch is only supported on pins/<app-id>";
+    }
+    if (op == "rm") {
+        if (parts.size() == 2 && parts[0] == "pins" && validZoriaSeg(parts[1]) && parts[1] != "index" && parts[1] != "ctl")
+            return QString();
+        if (parts.size() == 2 && parts[0] == "tasks" && validZoriaSeg(parts[1]) && parts[1] != "index" && parts[1] != "new")
+            return QString();
+        if (parts.size() == 2 && parts[0] == "timers" && validZoriaSeg(parts[1]) && parts[1] != "index" && parts[1] != "new" && parts[1] != "ctl" && parts[1] != "stopwatch")
+            return QString();
+        if (parts.size() == 2 && parts[0] == "downloads" && validZoriaSeg(parts[1]) && parts[1] != "index" && parts[1] != "new" && parts[1] != "ctl")
+            return QString();
+        return "rm is only supported on pins/<app-id>, tasks/<task-file>, timers/<id> or downloads/<id>";
+    }
+    if (op != "write") return "unknown zoria op '" + op + "' (expected read, ls, write, touch or rm)";
+    if (val.isEmpty()) return "zoria write requires a non-empty value";
+    if (rel == "workspace") {
+        bool ok = false;
+        const int n = val.toInt(&ok);
+        return (ok && n >= 1 && n <= 999) ? QString() : "workspace must be an integer 1..999";
+    }
+    if (rel == "preset" || rel == "tasks/new" || rel == "timers/new" || rel == "timers/ctl" ||
+        rel == "downloads/new" || rel == "downloads/ctl" || rel == "audio/volume" || rel == "audio/mute" || rel == "audio/ctl" ||
+        rel == "strata/note" || rel == "plumb" || rel == "alerts/ctl" || rel == "sonar/ctl" || rel == "pins/ctl")
+        return QString();
+    if (rel == "media/ctl") {
+        static const QSet<QString> verbs{"play", "pause", "toggle", "next", "prev", "previous"};
+        return verbs.contains(val.toLower()) ? QString() : "media/ctl expects play, pause, toggle, next or prev";
+    }
+    if (parts.size() == 3 && parts[0] == "panels" && validZoriaSeg(parts[1]) && parts[2] == "ctl") {
+        static const QSet<QString> verbs{"open", "close", "toggle"};
+        return verbs.contains(val.toLower()) ? QString() : "panels/<key>/ctl expects open, close or toggle";
+    }
+    if (parts.size() == 3 && parts[0] == "win" && validZoriaSeg(parts[1]) && parts[2] == "ctl") {
+        static const QSet<QString> verbs{"focus", "minimize", "maximize", "close"};
+        return verbs.contains(val.toLower()) ? QString() : "win/<id>/ctl expects focus, minimize, maximize or close";
+    }
+    return "path '/zoria/" + rel + "' is not an agent-allowed ZORIAFS control";
+}
+
 // does this call wait for the user? (Hermeticus's needs_approval with approve=ask)
 inline bool needsApproval(const QString& name, const QJsonObject& args, const QSet<QString>& allowed) {
     if (name == "read" || name == "ls" || name == "grep" || name == "ask" || name == "tasks") return false;
+    if (name == "zoria") return zoriaMutates(args) && !allowed.contains("zoria:" + zoriaOp(args) + ":" + cleanZoriaRel(args.value("path").toString()));
     if (name == "write" || name == "edit") return !allowed.contains("edit");
     if (name == "desktop") return true;                                     // every desktop action is the user's
     if (name != "bash") return true;
@@ -183,6 +266,7 @@ inline bool needsApproval(const QString& name, const QJsonObject& args, const QS
 }
 inline QString approvalKey(const QString& name, const QJsonObject& args) {
     if (name == "bash") return "bash:" + args.value("cmd").toString().trimmed().section(' ', 0, 0);
+    if (name == "zoria") return "zoria:" + zoriaOp(args) + ":" + cleanZoriaRel(args.value("path").toString());
     return name == "desktop" ? "desktop:" + args.value("action").toString() : "edit";
 }
 
@@ -202,7 +286,9 @@ public:
             if (name == "write") return write(a.value("path").toString(), a.value("content").toString(), a.value("append").toBool());
             if (name == "edit") return edit(a);
             if (name == "bash") return bash(a.value("cmd").toString(), a.value("timeout").toInt(bashTimeout));
-            return {"error: unknown tool " + name + ". Tools: read, ls, grep, edit, write, bash, ask, tasks, desktop.", false};
+            if (name == "zoria") return zoria(a);
+            return {"error: unknown tool " + name + ". Tools: read, ls, grep, edit, write, bash, ask, tasks, desktop"
+                    + (sb.hasZoriafs() ? ", zoria." : "."), false};
         } catch (const std::exception& e) {
             return {QString("error: ") + e.what(), false};
         }
@@ -254,13 +340,15 @@ public:
             return {out.isEmpty() ? "(no matches)" : out, true, ".", "ls"};
         }
         const QString p = sb.path(path);
+        const bool zoriaRoot = sb.hasZoriafs() && p == sb.zoriafs();
         QDir d(p);
         const QFileInfoList entries = d.entryInfoList(QDir::AllEntries | QDir::NoDotAndDotDot | QDir::Hidden, QDir::DirsFirst | QDir::Name);
         QStringList out;
         for (const QFileInfo& e : entries.mid(0, 200)) {
+            if (zoriaRoot && !Sandbox::zoriaSafeEntries().contains(e.fileName())) continue;
             if (e.isSymLink()) {
                 const QString t = e.canonicalFilePath();
-                if (!(t == sb.root() || t.startsWith(sb.root() + "/"))) { out << e.fileName() + " -> (outside workspace, inaccessible)"; continue; }
+                if (t.isEmpty() || !sb.within(t, false)) { out << e.fileName() + " -> (outside workspace, inaccessible)"; continue; }
             }
             out << (e.isDir() ? e.fileName() + "/" : e.fileName() + "  " + QString::number(e.size()));
         }
@@ -273,31 +361,52 @@ public:
         const QString p = sb.path(path);
         QString out;
         const QString rg = QStandardPaths::findExecutable("rg");
+        QStringList targets{p};
+        if (sb.hasZoriafs() && p == sb.zoriafs()) {
+            targets.clear();
+            for (const QString& entry : Sandbox::zoriaSafeEntries())
+                if (QFileInfo::exists(p + "/" + entry)) targets << (p + "/" + entry);
+            if (targets.isEmpty()) return {"(no matches)", true, "/zoria", "grep"};
+        }
         if (!rg.isEmpty()) {
             QStringList args{"-n", "--no-heading", "--color=never", "-M", "200", "--max-count", "30"};
             if (!glob.isEmpty()) args << "-g" << glob;
-            args << "-e" << pattern << p;
+            args << "-e" << pattern << targets;
             QProcess pr;
             pr.setWorkingDirectory(sb.root());
             pr.setProcessChannelMode(QProcess::MergedChannels);
             pr.start(rg, args);
             pr.waitForFinished(30000);
-            QStringList lines = QString::fromUtf8(pr.readAll()).replace(sb.root() + "/", "").split('\n', Qt::SkipEmptyParts);
+            QString raw = QString::fromUtf8(pr.readAll()).replace(sb.root() + "/", "");
+            if (sb.hasZoriafs()) raw.replace(sb.zoriafs() + "/", "/zoria/");
+            QStringList lines = raw.split('\n', Qt::SkipEmptyParts);
             out = lines.mid(0, 150).join('\n');
             if (lines.size() > 150) out += QString("\n[+%1 more matches; narrow the pattern or path]").arg(lines.size() - 150);
         } else {
             QRegularExpression rx(pattern);
             if (!rx.isValid()) return {"error: bad regex: " + rx.errorString(), false};
             QStringList hits;
-            QDirIterator it(p, QDir::Files, QDirIterator::Subdirectories);
-            while (it.hasNext() && hits.size() < 150) {
-                const QString f = it.next();
-                if (f.contains("/.git/")) continue;
-                QFile file(f);
-                if (!file.open(QIODevice::ReadOnly)) continue;
-                int n = 0;
-                for (const QString& l : QString::fromUtf8(file.readAll()).split('\n'))
-                    if (++n && rx.match(l).hasMatch()) hits << QString("%1:%2:%3").arg(sb.rel(f)).arg(n).arg(l.left(200));
+            for (const QString& tgt : targets) {
+                if (QFileInfo(tgt).isFile()) {
+                    QFile file(tgt);
+                    if (file.open(QIODevice::ReadOnly)) {
+                        int n = 0;
+                        for (const QString& l : QString::fromUtf8(file.readAll()).split('\n'))
+                            if (++n && rx.match(l).hasMatch() && hits.size() < 150)
+                                hits << QString("%1:%2:%3").arg(sb.rel(tgt)).arg(n).arg(l.left(200));
+                    }
+                    continue;
+                }
+                QDirIterator it(tgt, QDir::Files, QDirIterator::Subdirectories);
+                while (it.hasNext() && hits.size() < 150) {
+                    const QString f = it.next();
+                    if (f.contains("/.git/") || (sb.inZoriaMount(f) && !sb.zoriaAllowsRead(f))) continue;
+                    QFile file(f);
+                    if (!file.open(QIODevice::ReadOnly)) continue;
+                    int n = 0;
+                    for (const QString& l : QString::fromUtf8(file.readAll()).split('\n'))
+                        if (++n && rx.match(l).hasMatch()) hits << QString("%1:%2:%3").arg(sb.rel(f)).arg(n).arg(l.left(200));
+                }
             }
             out = hits.join('\n');
         }
@@ -391,6 +500,43 @@ public:
         text = clip(text, maxChars);
         return {text.isEmpty() ? QString("[exit %1, no output]").arg(pr.exitCode()) : text + QString("\n[exit %1]").arg(pr.exitCode()),
                 pr.exitCode() == 0};
+    }
+
+    ToolResult zoria(const QJsonObject& a) {
+        if (!sb.hasZoriafs()) return {"error: ZORIAFS is not mounted or is disabled", false};
+        const QString op = zoriaOp(a);
+        const QString rel = cleanZoriaRel(a.value("path").toString());
+        const QString virt = rel.isEmpty() ? QString("/zoria") : ("/zoria/" + rel);
+        if (op == "ls") return ls(virt);
+        if (op == "read") return read(virt, a.value("offset").toInt(1), a.value("limit").toInt(200));
+        if (const QString why = validateZoriaControl(a); !why.isEmpty())
+            return {"error: " + why, false};
+        const QString target = sb.zoriafs() + "/" + rel;
+        const QString canonParent = Sandbox::canonical(QFileInfo(target).absolutePath());
+        if (canonParent.isEmpty() || !sb.inZoriaMount(canonParent))
+            return {"error: target parent resolves outside ZORIAFS", false};
+        const QString fullTarget = canonParent + "/" + QFileInfo(target).fileName();
+        if (op == "touch") {
+            const int fd = ::open(fullTarget.toUtf8().constData(), O_WRONLY | O_CREAT | O_NOFOLLOW | O_CLOEXEC, 0644);
+            if (fd < 0) return {QString("error: cannot touch %1: %2").arg(virt, QString::fromLocal8Bit(strerror(errno))), false};
+            ::close(fd);
+            return {"pinned " + virt, true, virt, "write"};
+        }
+        if (op == "rm") {
+            if (QFileInfo(fullTarget).isSymLink() || ::unlink(fullTarget.toUtf8().constData()) != 0)
+                return {QString("error: cannot remove %1: %2").arg(virt, QString::fromLocal8Bit(strerror(errno))), false};
+            return {"removed " + virt, true, virt, "edit"};
+        }
+        const QString val = (a.contains("value") ? a.value("value").toString() : a.value("content").toString()).trimmed();
+        const QByteArray payload = (val + "\n").toUtf8();
+        const int fd = ::open(fullTarget.toUtf8().constData(), O_WRONLY | O_TRUNC | O_NOFOLLOW | O_CLOEXEC);
+        if (fd < 0) return {QString("error: cannot write %1: %2").arg(virt, QString::fromLocal8Bit(strerror(errno))), false};
+        const ssize_t wrote = ::write(fd, payload.constData(), size_t(payload.size()));
+        const int err = errno;
+        ::close(fd);
+        if (wrote != payload.size())
+            return {QString("error: write to %1 failed: %2").arg(virt, wrote < 0 ? QString::fromLocal8Bit(strerror(err)) : QString("short write")), false};
+        return {QString("wrote '%1' to %2").arg(val, virt), true, virt, "edit"};
     }
 };
 

@@ -1,8 +1,8 @@
 {
   "name": "LAGOON",
-  "variantOf": "SKY GLASS",
+  "variantOf": "CIRRUS",
   "group": "Glass",
-  "about": "SKY GLASS worn by the sea · pale aqua glass with a white rim · the same bubbles and taskbar",
+  "about": "CIRRUS worn by the sea · pale aqua glass with a white rim · the same bubbles and taskbar",
   "values": {
     "theme.bg": "#e7f6f1",
     "theme.bgAlt": "#ffffff",

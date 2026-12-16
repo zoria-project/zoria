@@ -138,6 +138,6 @@ Singleton {
     }
 
     function notify(title, body) {
-        Quickshell.execDetached(["notify-send", "-a", "ZAIAC", "-i", "applications-games", String(title), String(body)])
+        Quickshell.execDetached(["notify-send", "-a", "ZORIA", "-i", "applications-games", String(title), String(body)])
     }
 }

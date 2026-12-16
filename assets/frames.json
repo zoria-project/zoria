@@ -119,7 +119,7 @@
         "inactive": "#E6F4FF66"
       },
       "cursor": {
-        "theme": "revish-sky-glass",
+        "theme": "revish-cirrus",
         "size": 24
       },
       "titlebar.blur": true,
@@ -814,7 +814,7 @@
         "inactive": "#E6F4FF66"
       },
       "cursor": {
-        "theme": "revish-sky-glass",
+        "theme": "revish-cirrus",
         "size": 24
       },
       "titlebar.blur": true,
@@ -866,7 +866,7 @@
         "inactive": "#E6F4FF66"
       },
       "cursor": {
-        "theme": "revish-sky-glass",
+        "theme": "revish-cirrus",
         "size": 24
       },
       "titlebar.blur": true,
@@ -1083,8 +1083,8 @@
         "bg": "#1F1733",
         "fg": "#EFE6D2",
         "fg_active": "#F4ECD8",
-        "font": "Crimson Pro",
-        "size": 11,
+        "font": "Cormorant SC",
+        "size": 13,
         "align": "center"
       },
       "buttons.layout": "icon:minimize,maximize,close",
@@ -1119,8 +1119,8 @@
         "bg": "#162E2B",
         "fg": "#E6E1D5",
         "fg_active": "#F3EFE2",
-        "font": "Crimson Pro",
-        "size": 11,
+        "font": "Cormorant SC",
+        "size": 13,
         "align": "center"
       },
       "buttons.layout": "icon:minimize,maximize,close",
@@ -1155,8 +1155,8 @@
         "bg": "#EFE7D6",
         "fg": "#181219",
         "fg_active": "#181219",
-        "font": "Crimson Pro",
-        "size": 11,
+        "font": "Cormorant SC",
+        "size": 13,
         "align": "center"
       },
       "buttons.layout": "icon:minimize,maximize,close",
@@ -1187,7 +1187,7 @@
         "bg": "#1C1C1E",
         "fg": "#9C9C96",
         "fg_active": "#DCDCD6",
-        "font": "Inter",
+        "font": "BlexMono Nerd Font",
         "size": 10,
         "align": "left"
       },
@@ -1219,7 +1219,7 @@
         "bg": "#2C2F33",
         "fg": "#A8ACB0",
         "fg_active": "#E6E8EA",
-        "font": "Inter",
+        "font": "BlexMono Nerd Font",
         "size": 10,
         "align": "left"
       },
@@ -1251,7 +1251,7 @@
         "bg": "#E4DFD1",
         "fg": "#55544E",
         "fg_active": "#1C1C1A",
-        "font": "Inter",
+        "font": "BlexMono Nerd Font",
         "size": 10,
         "align": "left"
       },
@@ -2197,7 +2197,8 @@
     }
   },
   "publicNames": {
-    "aero": "SKY GLASS",
+    "aero": "CIRRUS",
+    "looking-glass": "WONDERLAND",
     "nextstep": "SLAB WORKSPACE",
     "bsd": "BLACK/RED",
     "maximalist": "GHOST"
@@ -2215,6 +2216,8 @@
     "frutiger": "aero",
     "glass-7": "aero",
     "sky-glass": "aero",
+    "cirrus": "aero",
+    "wonderland": "looking-glass",
     "ghost": "maximalist"
   }
 }

@@ -148,7 +148,7 @@ class Installed(unittest.TestCase):
             self.assertEqual((home / ".config/fish/config.fish").read_text(), "# mine\nset -g mine 1\n")
             r = self.run_install(home, "--preset", "STANDARD", "--no-packages", "--no-fish-profile")
             self.assertFalse(target.exists(), r.stdout[-600:])
-            self.assertTrue((home / ".config/fish/conf.d/zaiac.fish").is_file())                # the rest of the fish side stays
+            self.assertTrue((home / ".config/fish/conf.d/zoria.fish").is_file())                # the rest of the fish side stays
             self.run_install(home, "--preset", "STANDARD", "--no-packages")
             self.assertTrue(target.is_file())
             r = self.run_install(home, "--uninstall")

@@ -7,6 +7,7 @@ import Quickshell
 import qs.config
 import qs.services
 import qs.components
+import qs.modules.settings
 
 FloatingPanel {
     id: root
@@ -36,6 +37,23 @@ FloatingPanel {
             id: col
             width: parent.width
             spacing: 8
+
+            RowLayout {
+                Layout.fillWidth: true
+                Txt {
+                    id: noticesLabel
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
+                    text: "Notify me about new hosts"
+                    color: Theme.fg
+                }
+                SettingSwitch {
+                    objectName: "sonarNotices"
+                    Accessible.name: noticesLabel.text
+                    checked: Config.sonarNewHosts
+                    onToggled: Settings.setConfig("sonarNewHosts", !checked)
+                }
+            }
 
             // ------------------------------------------------ the map
             Txt { text: Theme.say("WHO YOUR PROGRAMS TALK TO"); color: Theme.fgDim; font.pixelSize: Theme.fontSmall; font.bold: true }

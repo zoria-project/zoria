@@ -1,0 +1,927 @@
+// SPDX-License-Identifier: MPL-2.0
+// Compile with Qt6Widgets Qt6Test. Run in an isolated offscreen session.
+#define WELES_TEST
+#include "../tools/apps/weles.cpp"
+#include <QTest>
+#include <QTcpServer>
+#include <QTcpSocket>
+
+static void check(bool result, const char *what) {
+    if (!result)
+        qFatal("%s", what);
+}
+static void waitFor(std::function<bool()> done, const char *what) {
+    for (int i = 0; i < 200 && !done(); ++i)
+        QTest::qWait(50);
+    check(done(), what);
+}
+struct IntegrationTest {
+    static void viEscape() {
+        Weles win;
+        win.show();
+        auto b = win.openFile();
+        win.center->setCurrentWidget(win.tabs);
+        b->setPlainText("completion\n");
+        if (!win.viAction->isChecked()) win.viAction->trigger();
+        auto vi = win.viOf(b);
+        b->moveCursor(QTextCursor::End);
+        b->setFocus();
+        QTest::qWait(50);
+        auto esc = [b] { QTest::keyClick(b,Qt::Key_Escape); };
+        QTest::keyClicks(b,"icom");
+        win.wordCompletion(b,true);
+        win.requestedBuffer = b;
+        win.requestedPosition = b->textCursor().position();
+        win.requestedRevision = b->document()->revision();
+        check(vi->mode()==Vi::Insert && b->completing(),"Vi insert with completions");
+        esc();
+        check(vi->mode()==Vi::Normal && !b->completing() && win.viLabel->text()=="NORMAL",
+              "one Esc must close completion and leave Insert");
+        check(!win.requestedBuffer,"Esc invalidates delayed completion");
+        QTest::keyClicks(b,"0vl");
+        check(vi->mode()==Vi::Visual && b->textCursor().hasSelection(),"Vi visual selection");
+        esc();
+        check(vi->mode()==Vi::Normal && !b->textCursor().hasSelection() && b->textCursor().positionInBlock()==1,
+              "Vi visual Escape keeps the active character");
+        QTest::keyClicks(b,"V");
+        check(vi->mode()==Vi::VisualLine,"Vi line selection");
+        esc();
+        check(vi->mode()==Vi::Normal && !b->textCursor().hasSelection(),"Vi line Escape");
+        QTest::keyClicks(b,"d");
+        check(!vi->pending().isEmpty(),"Vi pending operator");
+        esc();
+        check(vi->pending().isEmpty(),"Vi cancelled operator");
+        QTest::keyClicks(b,"i");
+        b->autoComplete.start();
+        QTest::keyClick(b,Qt::Key_BracketLeft,Qt::ControlModifier);
+        check(vi->mode()==Vi::Normal && !b->autoComplete.isActive(),"Ctrl+[ cancels pending autocomplete");
+        check(b->toPlainText()=="completion\ncom","no command keys inserted");
+        win.viAction->trigger();
+        b->moveCursor(QTextCursor::End);
+        win.wordCompletion(b,true);
+        esc();
+        check(!vi->enabled() && !b->completing(),"ordinary Escape without Vi");
+        b->document()->setModified(false);
+    }
+    static void inlineMi() {
+        Weles win;
+        win.show();
+        win.setAiEnabled(true);
+        auto b = win.openFile();
+        win.center->setCurrentWidget(win.tabs);
+        b->setPlainText(QString(2200,'x')+"return ");
+        b->moveCursor(QTextCursor::End);
+        auto original = b->toPlainText();
+        QTcpServer server, other;
+        check(server.listen(QHostAddress::LocalHost) && other.listen(QHostAddress::LocalHost),"local model fixtures");
+        win.aiPanel->ai->model = {"ollama","fixture"};
+        win.aiPanel->ai->ollama = "http://127.0.0.1:"+QString::number(server.serverPort());
+        auto request = [&](bool send=true) {
+            check(win.current()==b && b->textCursor().atBlockEnd() && !b->textCursor().hasSelection(),"ready for MI");
+            QTimer::singleShot(0,&win,[&,send] {
+                auto dlg = win.findChild<QDialog *>("miReview");
+                check(dlg,"MI preview opened");
+                auto text = dlg->findChild<QPlainTextEdit *>()->toPlainText();
+                check(text==original.right(2048),"MI context preview");
+                if (send) dlg->findChild<QPushButton *>("miAccept")->click();
+                else dlg->reject();
+            });
+            win.requestEdit(true);
+        };
+        request(false);
+        check(!win.editJob && !server.hasPendingConnections(),"reject before sending");
+        auto receive = [&](bool rewrite=false) {
+            waitFor([&]{return server.hasPendingConnections();},"Ollama request");
+            auto socket = server.nextPendingConnection();
+            QByteArray data;
+            waitFor([&]{data+=socket->readAll(); return data.contains("\r\n\r\n") && data.endsWith('}');},"Ollama payload");
+            check(data.startsWith("POST /api/chat ") && !data.toLower().contains("authorization:"),"no cloud token");
+            auto body = QJsonDocument::fromJson(data.mid(data.indexOf("\r\n\r\n")+4)).object();
+            auto messages = body["messages"].toArray();
+            if (rewrite) check(messages.last().toObject()["content"]=="Request: rewrite\n\nSelection:\nreturn ","selection only");
+            else check(messages.size()==2 && messages.last().toObject()["content"]==original.right(2048),"bounded prefix, no chat");
+            return socket;
+        };
+        request();
+        auto socket = receive();
+        socket->write("HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n{\"message\":{\"content\":\"42;\\nextra\"}}\n");
+        socket->disconnectFromHost();
+        waitFor([&]{return b->ghost=="42;";},"inline response");
+        check(b->toPlainText()==original,"preview only");
+        QTest::keyClick(b,Qt::Key_Tab);
+        check(b->toPlainText()==original+"42;" && b->ghost.isEmpty(),"Tab accepts suffix");
+        b->undo();
+        check(b->toPlainText()==original,"single undo");
+        win.viAction->trigger();
+        QTest::keyClicks(b,"A");
+        check(win.viOf(b)->mode()==Vi::Insert,"MI in Insert");
+        request();
+        socket = receive();
+        QTest::keyClick(b,Qt::Key_Escape);
+        waitFor([&]{return socket->state()==QAbstractSocket::UnconnectedState;},"Esc aborts request");
+        check(!win.editJob && b->toPlainText()==original,"cancel preserves code");
+        check(win.viOf(b)->mode()==Vi::Normal,"one Esc cancels MI and returns to Normal");
+        win.viAction->trigger();
+        b->moveCursor(QTextCursor::End);
+        request();
+        socket = receive();
+        b->insertPlainText("x");
+        check(!win.editJob && b->ghost.isEmpty(),"typing cancels request");
+        b->undo();
+        request();
+        socket = receive();
+        socket->write("HTTP/1.1 307 Temporary Redirect\r\nLocation: http://127.0.0.1:"+QByteArray::number(other.serverPort())+"/external\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+        socket->disconnectFromHost();
+        waitFor([&]{return !win.editJob || other.hasPendingConnections();},"redirect rejected");
+        check(!other.hasPendingConnections() && b->ghost.isEmpty(),"no redirected code");
+        b->setPlainText("prefix return ");
+        b->moveCursor(QTextCursor::End);
+        auto c = b->textCursor();
+        c.setPosition(7,QTextCursor::KeepAnchor);
+        b->setTextCursor(c);
+        QTimer::singleShot(0,&win,[&] {
+            auto line = win.prompt->findChild<QLineEdit *>();
+            line->setText("rewrite");
+            QTest::keyClick(line,Qt::Key_Return);
+        });
+        win.requestEdit(false);
+        socket = receive(true);
+        QTimer review;
+        QObject::connect(&review,&QTimer::timeout,&win,[&] {
+            auto dlg = win.findChild<QDialog *>("miReview");
+            if (!dlg) return;
+            auto panes=dlg->findChildren<QPlainTextEdit *>();
+            check(panes.size()==2 && panes[0]->toPlainText()=="return " && panes[1]->toPlainText()=="new","review before replacing");
+            dlg->findChild<QPushButton *>("miAccept")->click();
+        });
+        review.start(20);
+        socket->write("HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n{\"message\":{\"content\":\"new\"}}\n");
+        socket->disconnectFromHost();
+        waitFor([&]{return b->toPlainText()=="prefix new";},"review applies selection");
+        b->undo();
+        check(b->toPlainText()=="prefix return ","undo rewrite");
+        b->document()->setModified(false);
+    }
+    static void themes() {
+        Weles win;
+        const QString key = "json:pulse.json", path = win.themeDir+"/pulse.json";
+        Weles::Look parsed;
+        QString why;
+        for (auto bad : {R"({"name":"X","diagnostics":{"warn":"#123456"}})",
+                         R"({"name":"X","diagnostics":{"info":"red"}})",
+                         R"({"name":"X","diagnostics":[]})"})
+            check(!Weles::readLook(bad,key,parsed,why),"reject invalid diagnostics");
+#ifdef WELES_SYNTAX
+        check(!Weles::readLook(R"({"name":"X","syntax":"missing-xyz-987"})",key,parsed,why),"reject unknown syntax");
+#endif
+        auto write = [&](QByteArray data) {
+            QSaveFile f(path);
+            check(f.open(QIODevice::WriteOnly) && f.write(data)==data.size() && f.commit(),"save pulse");
+        };
+        write(R"({"name":"Pulse","bg":"#123456"})");
+        win.loadLooks();
+        win.setLook(key);
+        auto b = win.openFile(path);
+        check(b,"open theme");
+        b->selectAll();
+        b->insertPlainText(R"({"name":"Draft","bg":"#345678","diagnostics":{"error":"#aabbcc"}})");
+        waitFor([&]{return win.theme.bg=="#345678" && b->diagnosticColor(1)==QColor("#aabbcc");},"unsaved preview");
+        win.setLook("graphite");
+        check(win.theme.bg!="#345678","leave draft");
+        win.setLook(key);
+        waitFor([&]{return win.theme.bg=="#345678";},"resume draft");
+        b->insertPlainText("!");
+        waitFor([&]{return win.themeWarning.contains("line 1");},"invalid draft warning");
+        check(win.theme.bg=="#345678","hold last preview");
+        b->undo();
+        b->undo();
+        waitFor([&]{return win.theme.bg=="#123456" && win.themeWarning.isEmpty();},"undo theme");
+        write("{");
+        win.settings.sync();
+        Weles restored;
+        check(restored.theme.bg=="#123456" && restored.themeWarning.contains("pulse.json"),"recover disk palette on restart");
+        write(R"({"name":"Fixed","bg":"#654321"})");
+        waitFor([&]{return restored.theme.bg=="#654321" && restored.themeWarning.isEmpty();},"recover after repair");
+    }
+    static void workspaceEdits() {
+        QTemporaryDir tmp;
+        Weles win;
+        win.show();
+        win.setRoot(tmp.path());
+        auto file = [&](QString name) {
+            QFile f(tmp.filePath(name));
+            check(f.open(QIODevice::WriteOnly), "prepare workspace");
+            f.write("abc\n");
+            f.close();
+            return win.openFile(f.fileName());
+        };
+        auto other = file("second.txt");
+        auto b = file("first.txt");
+        auto snapshot = [&] {
+            Weles::LspSnapshot s{b,{},QDateTime::currentMSecsSinceEpoch()};
+            for (auto tab : win.buffers()) s.tabs.insert(tab->uri(), {tab,tab->document()->revision()});
+            return s;
+        };
+        const QJsonObject patch = QJsonDocument::fromJson(R"({"range":{"start":{"line":0,"character":0},"end":{"line":0,"character":2}},"newText":"xy"})").object();
+        auto edits = [&](QJsonArray second) {
+            return QJsonObject{{"changes",QJsonObject{{b->uri(),QJsonArray{patch}}, {other->uri(),second}}}};
+        };
+        auto respond = [&](Qt::Key key) {
+            QTimer::singleShot(50, &win, [&win,key] {
+                check(win.prompt->isOpen(), "multi-file confirmation");
+                QTest::keyClick(QApplication::focusWidget(), key);
+            });
+        };
+        respond(Qt::Key_Escape);
+        win.applyWorkspaceEdit(edits({patch}), snapshot());
+        check(!b->document()->isModified() && !other->document()->isModified(), "cancel multi-file edit");
+        respond(Qt::Key_Return);
+        win.applyWorkspaceEdit(edits({patch,patch}), snapshot());
+        check(!b->document()->isModified() && !other->document()->isModified(), "no partial overlapping edits");
+        auto old = snapshot();
+        other->insertPlainText("user");
+        respond(Qt::Key_Return);
+        win.applyWorkspaceEdit(edits({patch}), old);
+        check(!b->document()->isModified() && other->toPlainText()=="userabc\n", "protect newer unsaved edits");
+        other->undo();
+        respond(Qt::Key_Return);
+        win.applyWorkspaceEdit(edits({patch}), snapshot());
+        for (auto tab : {b,other}) {
+            check(tab->toPlainText()=="xyc\n" && tab->document()->isModified(), "multi-file change in memory");
+            QFile f(tab->path);
+            check(f.open(QIODevice::ReadOnly) && f.readAll()=="abc\n", "no implicit save");
+            tab->undo();
+            check(tab->toPlainText()=="abc\n", "undo per file");
+        }
+    }
+    static void language(Weles &win, Buffer *b) {
+        const auto initial = b->toPlainText();
+        win.hoverAt(b, QCursor::pos(), 0, 5, {});
+        waitFor([] { return QToolTip::text().contains("twice"); }, "clangd hover");
+        QToolTip::hideText();
+        auto input = win.palette->findChild<QLineEdit *>();
+        auto items = win.palette->findChild<QListWidget *>();
+        QTest::keyClick(b, Qt::Key_F12, Qt::ShiftModifier);
+        waitFor([&] { return win.palette->isVisible() && items->count() == 2; }, "references on unsaved code");
+        for (int i=0; i<items->count(); ++i)
+            if (items->item(i)->text().contains(":2:")) items->setCurrentRow(i);
+        QTest::keyClick(input, Qt::Key_Return);
+        check(b->textCursor().blockNumber() == 1, "reference navigation");
+        auto cursor = b->textCursor();
+        cursor.setPosition(initial.indexOf("twice(21)") + 6);
+        b->setTextCursor(cursor);
+        win.statusBar()->clearMessage();
+        QTest::keyClick(b, Qt::Key_Space, Qt::ControlModifier | Qt::ShiftModifier);
+        waitFor([&] { return win.statusBar()->currentMessage().contains("twice("); }, "signature help");
+        b->goToLine(0, 5);
+        QTimer::singleShot(40, &win, [&win] {
+            auto field = win.prompt->findChild<QLineEdit *>();
+            check(field->isVisible() && field->text()=="twice", "rename symbol prompt");
+            field->setText("doubled");
+            QTest::keyClick(field, Qt::Key_Return);
+        });
+        QTest::keyClick(b, Qt::Key_F2);
+        waitFor([&] { return b->toPlainText().count("doubled") == 2; }, "rename definition and use");
+        check(b->document()->isModified(), "rename stays unsaved");
+        b->undo();
+        check(b->toPlainText() == initial, "rename is one undo operation");
+        cursor.setPosition(initial.indexOf("twice(21);") + 9);
+        cursor.deleteChar();
+        b->setTextCursor(cursor);
+        waitFor([&] { return !b->errors.isEmpty(); }, "missing semicolon diagnostic");
+        QTest::keyClick(b, Qt::Key_Period, Qt::ControlModifier);
+        waitFor([&] { return win.palette->isVisible() && items->count(); }, "quick fix list");
+        QTest::keyClick(input, Qt::Key_Return);
+        waitFor([&] { return b->toPlainText() == initial; }, "apply clangd quick fix");
+        b->goToLine(0, 3);
+        b->insertPlainText("    ");
+        win.statusBar()->clearMessage();
+        QTest::keyClick(b, Qt::Key_I, Qt::ControlModifier | Qt::ShiftModifier);
+        waitFor([&] { return win.statusBar()->currentMessage()=="Formatted"; }, "clangd formatting");
+        check(b->toPlainText().startsWith("int twice"), "format removes extra spaces");
+        b->undo();
+        b->undo();
+        check(b->toPlainText()==initial, "undo formatting and typing");
+        b->goToLine(0, 4);
+    }
+
+#ifdef WELES_VTERM
+    static void debug(Weles &win) {
+        if (QStandardPaths::findExecutable("gdb").isEmpty()) return;
+        win.debugProgram({"/usr/bin/true", "two words"});
+        QPointer<WelesTerminal> view = win.debugger;
+        waitFor([&] { return view && view->visibleText().contains("(gdb)"); }, "debugger prompt");
+        check(view != win.terminal && win.terminal, "dedicated GDB terminal");
+        QTest::keyClicks(view, "show args");
+        QTest::keyClick(view, Qt::Key_Return);
+        waitFor([&] { return view && view->visibleText().contains("words"); }, "program arguments");
+        QTest::keyClicks(view, "quit");
+        QTest::keyClick(view, Qt::Key_Return);
+        waitFor([&] { return view.isNull(); }, "close GDB");
+        win.openTerminal();
+    }
+#endif
+    static void providers(QTemporaryDir &tmp) {
+        auto path = qgetenv("PATH");
+        for (auto cmd : {"secret-tool","codex"}) {
+            QFile f(tmp.filePath(cmd));
+            check(f.open(QIODevice::WriteOnly), "mock executable");
+            f.write("#!/bin/sh\n");
+            f.write(cmd == QString("codex") ? "grep -q min-prompt && echo mock-answer\n" :
+                    "case $1 in store) cat >$HOME/test-token;; lookup) cat $HOME/test-token;; clear) rm $HOME/test-token;; esac\n");
+            f.setPermissions(QFile::ReadOwner|QFile::ExeOwner);
+        }
+        qputenv("PATH",tmp.path().toUtf8()+":"+path);
+        Ai ai;
+        ai.model={"google-free","fixture"};
+        ai.read("data: {}\ndata: {\"candidates\":[{\"content\":{\"parts\":[{\"thought\":true,\"text\":\"skip\"},");
+        ai.read("{\"text\":\"hello\"}]}}]}\n");
+        check(ai.answer=="hello","Gemini fragmented stream");
+        ai.model={"openai","fixture"};
+        ai.read("data: {\"type\":\"response.output_text.delta\",\"delta\":\" world\"}\n");
+        check(ai.answer=="hello world","OpenAI stream");
+        ai.model={"codex","default"};
+        ai.ask("min-prompt","test");
+        waitFor([&]{return !ai.busy();},"CLI response");
+        check(ai.turns()==2 && ai.history.last().toObject()["content"]=="mock-answer","CLI input and output");
+        for (bool gh : {false,true}) {
+            QString user;
+            WelesAccount a(nullptr,gh,[&](QString who){user=who;});
+            int calls=0;
+            a.client->setText("test-client");
+            a.fixture=[&](QString url,QUrlQuery form,QByteArray token)->QJsonObject {
+                if (!token.isEmpty()) {
+                    check(token=="test-access" && url.endsWith("/user"),"verified bearer");
+                    return {{gh?"login":"username","test-user"}};
+                }
+                if (form.hasQueryItem("scope")) {
+                    check(form.queryItemValue("scope")== (gh?"read:user":"read_user"),"minimal scope");
+                    return {{"device_code","device"},{"verification_uri",a.base+"/device"},{"user_code","123456"}};
+                }
+                check(form.queryItemValue("device_code")=="device","OAuth device exchange");
+                if(++calls==1) return {{"error","authorization_pending"}};
+                if(calls==2) return {{"error","slow_down"}};
+                return {{"access_token","test-access"}};
+            };
+            a.start();
+            a.exchange();
+            a.exchange();
+            check(a.poll.isActive() && a.delay==10,"OAuth backoff");
+            a.exchange();
+            check(user=="test-user" && !a.poll.isActive(),"OAuth profile linked");
+            user.clear();
+            a.checkButton->click();
+            check(user=="test-user","OAuth stored token");
+            a.logout->click();
+            check(user.isEmpty() && welessecrets::run("lookup",a.slot).isEmpty(),"OAuth sign-out");
+        }
+        qputenv("PATH",path);
+    }
+    static void reading(Weles &win) {
+        win.showAi();
+        auto log = win.aiPanel->findChild<QTextBrowser *>("aiLog");
+        auto input = win.aiPanel->findChild<QPlainTextEdit *>("aiInput");
+        check(log && input, "assistant reading widgets");
+        win.aiPanel->ai->finished("**Zażółć gęślą jaźń** · `size_t`\n\n```cpp\nint count = 42;\n```");
+        win.aiPanel->setQuestion("Popraw czytelność kodu.");
+        const auto family = log->font().family();
+        if (QFontDatabase::families().contains("JetBrainsMono Nerd Font Mono"))
+            check(family == "JetBrainsMono Nerd Font Mono", "preferred assistant font");
+        auto verify = [&] {
+            check(input->font().family() == family && input->document()->defaultFont().family() == family, "assistant input font");
+            for (auto part : {"Zażółć", "size_t", "int count"}) {
+                auto c = log->document()->find(part);
+                check(!c.isNull() && c.charFormat().font().family() == family, "assistant markdown font");
+            }
+            check(log->document()->find("Zażółć").charFormat().fontWeight() >= QFont::Bold, "assistant emphasis");
+        };
+        verify();
+        win.applyZoom(1);
+        check(log->document()->defaultFont().pixelSize() == 16 && input->font().pixelSize() == 16, "assistant zoom");
+        win.applyZoom(0);
+        win.setLook("paper");
+        verify();
+        check(input->toPlainText() == "Popraw czytelność kodu.", "assistant draft preserved");
+        check(log->font().pixelSize() == 15 && input->font().pixelSize() == 15, "assistant zoom reset");
+        QTest::qWait(100);
+        if (auto shot = qEnvironmentVariable("WELES_TEST_ASSISTANT_SHOT"); !shot.isEmpty()) win.aiPanel->grab().save(shot);
+        win.aiPanel->clear();
+        input->clear();
+    }
+    // Help → Welcome over an open file: Esc, Back, Welcome again or opening that file return to it
+    static void welcomeOverFile(Weles &win, const QString &file) {
+        auto b = win.current();
+        auto onWelcome = [&] { return win.center->currentWidget() == win.welcome; };
+        win.showWelcome();
+        check(onWelcome(), "welcome over a file");
+        QTest::keyClick(QApplication::focusWidget() ? QApplication::focusWidget() : win.welcome, Qt::Key_Escape);
+        check(!onWelcome() && win.current() == b, "Esc returns to the file");
+        win.showWelcome();
+        auto actions = win.welcome->actions();
+        check(!actions.isEmpty() && actions.first().label.startsWith("Back to "), "Back row first");
+        actions.first().run();
+        check(!onWelcome(), "Back returns to the file");
+        win.showWelcome();
+        win.showWelcome();
+        check(!onWelcome(), "Welcome again returns to the file");
+        win.showWelcome();
+        check(win.openFile(file) == b && !onWelcome(), "opening the same file returns to it");
+    }
+    // keys.json: a key for a command, a key taken away, a sequence and programs with their outputs
+    static void scriptableKeys(Weles &win) {
+        QPointer<Buffer> before = win.current();
+        auto write = [](const QByteArray &json) {
+            QDir().mkpath(QFileInfo(weleskeys::path()).path());
+            QSaveFile f(weleskeys::path());
+            check(f.open(QIODevice::WriteOnly), "keys.json");
+            f.write(json);
+            check(f.commit(), "keys.json commit");
+        };
+        write(R"({"bindings": [
+            {"key": "Ctrl+Alt+Y", "command": "Word Wrap"},
+            {"key": "Alt+Z", "name": "Grab Alt+Z", "commands": ["Word Wrap", "Word Wrap"]},
+            {"key": "", "command": "Duplicate Line"},
+            {"key": "Ctrl+Alt+S", "name": "Unique Lines", "run": ["sort", "-u"], "input": "selection", "output": "replace"},
+            {"key": "Ctrl+Alt+I", "name": "Insert Line", "run": ["sh", "-c", "printf 'L%s' \"$WELES_LINE\""], "output": "insert"},
+            {"key": "Ctrl+Alt+C", "name": "Wrap Twice", "run": ["printf", "Word Wrap\nView: Word Wrap\n"], "output": "commands"},
+            {"key": "Ctrl+Alt+N", "name": "Arg", "run": ["printf", "%s", "{line}"], "output": "new"},
+            {"key": "Nonsense+Key", "command": "Word Wrap"},
+            {"key": "F7", "command": "No Such Command"}
+        ]})");
+        win.loadKeys(true);
+        auto wrap = win.commandNamed("Word Wrap");
+        check(wrap && wrap->shortcuts() == QList<QKeySequence>{QKeySequence("Ctrl+Alt+Y")}, "key for a command");
+        check(win.commandNamed("Duplicate Line")->shortcuts().isEmpty(), "own key taken away");
+        auto grab = win.commandNamed("Grab Alt+Z");
+        check(grab && grab->shortcuts() == QList<QKeySequence>{QKeySequence("Alt+Z")}, "sequence keeps its key");
+        check(win.statusBar()->currentMessage().contains("unknown key") &&
+              win.statusBar()->currentMessage().contains("No Such Command"), "problems reported");
+        check(win.commandItems().size() > 0, "palette");
+        bool listed = false;
+        for (const auto &item : win.commandItems()) listed |= item.label == "Scripts: Unique Lines";
+        check(listed, "scripts in the palette");
+        const bool wrapped = wrap->isChecked();
+        grab->trigger();
+        check(wrap->isChecked() == wrapped, "sequence runs both");
+        auto b = win.openFile();
+        b->setPlainText("pear\napple\nfig\napple\n");
+        QTextCursor c(b->document());
+        c.setPosition(0);
+        c.setPosition(b->document()->characterCount() - 1, QTextCursor::KeepAnchor);
+        b->setTextCursor(c);
+        win.commandNamed("Unique Lines")->trigger();
+        waitFor([&] { return b->toPlainText() == "apple\nfig\npear\n"; }, "sort -u replaces the selection");
+        b->undo();
+        check(b->toPlainText() == "pear\napple\nfig\napple\n", "one undo step");
+        c = b->textCursor();
+        c.setPosition(5);   // line 2
+        b->setTextCursor(c);
+        win.commandNamed("Insert Line")->trigger();
+        waitFor([&] { return b->toPlainText() == "pear\nL2apple\nfig\napple\n"; }, "insert at the cursor with WELES_LINE");
+        win.commandNamed("Wrap Twice")->trigger();
+        waitFor([&] { return win.statusBar()->currentMessage().isEmpty() || wrap->isChecked() == wrapped; }, "commands from a program");
+        check(wrap->isChecked() == wrapped, "two commands from a program");
+        const int tabsBefore = win.tabs->count();
+        win.commandNamed("Arg")->trigger();
+        waitFor([&] { return win.tabs->count() == tabsBefore + 1; }, "output in a new tab");
+        check(win.current()->toPlainText() == "2", "placeholder in arguments");
+        // taken away again: back to the defaults
+        write(R"({"bindings": []})");
+        win.loadKeys();
+        check(win.commandNamed("Word Wrap")->shortcuts() == QList<QKeySequence>{QKeySequence("Alt+Z")}, "default key back");
+        check(!win.commandNamed("Duplicate Line")->shortcuts().isEmpty(), "own key back");
+        check(!win.commandNamed("Unique Lines"), "scripts gone with their bindings");
+        for (auto e : win.buffers()) e->document()->setModified(false);
+        for (auto e : win.buffers())   // the untitled tabs of this test go; the file in front before it comes back
+            if (e->path.isEmpty()) win.closeTab(win.tabs->indexOf(e));
+        if (before) win.tabs->setCurrentWidget(before);
+    }
+    static void customization(Weles &win) {
+        auto old = win.settings.value("welcome/login");
+        win.showWelcome();
+        QTimer::singleShot(40, [&] {
+            auto field = qobject_cast<QLineEdit *>(QApplication::focusWidget());
+            check(field,"name prompt");
+            field->setText("  Łucja  ");
+            QTest::keyClick(field,Qt::Key_Return);
+        });
+        check(!win.findChild<QToolButton *>("editNickname"), "no inline rename");
+        check(win.menus.contains("Assistant") && !win.menus.contains("MI") && !win.menus.contains("AI"), "Assistant menu");
+        check(win.menus.contains("Settings"), "Settings menu");
+        win.editNickname();
+        check(win.findChild<QLabel *>("welcomeGreeting")->text().endsWith(", Łucja"), "immediate rename");
+        check(win.settings.value("welcome/login")==old,"independent login");
+        auto write=[&](QByteArray color){
+            QSaveFile f(win.themeDir+"/fixture.json");
+            check(f.open(QIODevice::WriteOnly),"theme file");
+            f.write("{\"name\":\"Fixture\",\"bg\":\""+color+"\"}");
+            check(f.commit(),"theme commit");
+        };
+        write("#123456");
+        waitFor([&]{ return win.looks().size()==14; },"detect new theme");
+        win.setLook("json:fixture.json");
+        check(win.theme.bg=="#123456","theme inheritance");
+        write("#abcdef");
+        waitFor([&]{return win.theme.bg=="#abcdef";},"theme reload");
+        write("bad");
+        QTest::qWait(400);
+        check(win.theme.bg=="#abcdef","retain valid palette");
+        write("#abc123");
+        waitFor([&]{return win.theme.bg=="#abc123";},"theme recovery");
+
+        // Categorized settings dialog & ZORIA panel disable option
+        win.openSettings();
+        auto dlg = win.findChild<QDialog *>("welesSettings");
+        check(dlg && dlg->isVisible(), "settings dialog opens");
+        auto nav = dlg->findChild<QListWidget *>("settingsNav");
+        check(nav && nav->count() == 6, "six categorized settings pages");
+        auto search = dlg->findChild<QLineEdit *>("settingsSearch");
+        check(search != nullptr, "settings search field");
+        search->setText("zoria panel");
+        check(nav->currentRow() == 2, "search selects ZORIA & Workspace category");
+        auto zoriaCheck = dlg->findChild<QCheckBox *>("zoriaPanelToggle");
+        check(zoriaCheck && zoriaCheck->isChecked(), "ZORIA panel enabled by default");
+        zoriaCheck->setChecked(false);
+        check(!win.findChild<QToolButton *>("desktopActions")->isVisible(), "ZORIA header button hidden when disabled");
+        check(!win.menus["ZORIA"]->menuAction()->isVisible(), "ZORIA menu hidden when disabled");
+        for (auto a : win.menus["ZORIA"]->actions())
+            check(!a->isEnabled(), "ZORIA actions disabled when panel off");
+        check(!win.settings.value("ui/zoriaPanel", true).toBool(), "ZORIA panel setting persisted");
+        {
+            Weles standalone;
+            standalone.show();
+            QTest::qWait(40);
+            check(!standalone.findChild<QToolButton *>("desktopActions")->isVisible(), "ZORIA panel stays off on new window");
+            check(!standalone.menus["ZORIA"]->menuAction()->isVisible(), "ZORIA menu stays off on new window");
+        }
+        zoriaCheck->setChecked(true);
+        check(win.findChild<QToolButton *>("desktopActions")->isVisible(), "ZORIA header button restored");
+        check(win.menus["ZORIA"]->menuAction()->isVisible(), "ZORIA menu restored");
+        search->clear();
+        dlg->close();
+    }
+#ifdef WELES_ZORIA
+    // Windows as files: a program holding a window's events gets STYX's X and hands it back (ROADMAP 174)
+    static void fileServer() {
+        Weles win;
+        win.show();
+        win.startFileServer();
+        check(win.fileServer && win.fileServer->running(), "file server mounts under XDG_RUNTIME_DIR");
+        const auto mount = qEnvironmentVariable("WELES_FS");
+        check(QFileInfo(mount).isDir() && mount.endsWith("/weles/" + QString::number(getpid())), "WELES_FS names the mount");
+        auto b = win.openFile();
+        win.center->setCurrentWidget(win.tabs);
+        b->setPlainText("hello world\n");
+        const int id = win.winId(b);
+        const std::string dir = QFile::encodeName(mount + "/" + QString::number(id)).toStdString();
+        std::atomic<bool> done{false};
+        std::string got, body;
+        std::thread program([&] {   // FUSE answers through the GUI thread, so the program runs beside it
+            int ev = ::open((dir + "/event").c_str(), O_RDWR);
+            if (ev < 0) { done = true; return; }
+            char buf[512];
+            ssize_t n = ::read(ev, buf, sizeof buf);   // waits for the X
+            if (n > 0) got.assign(buf, size_t(n));
+            const std::string back = "MX6 11\n";
+            if (::write(ev, back.data(), back.size()) != ssize_t(back.size())) got += " (write-back failed)";
+            int fd = ::open((dir + "/body").c_str(), O_RDONLY);
+            if (fd >= 0) { n = ::read(fd, buf, sizeof buf); if (n > 0) body.assign(buf, size_t(n)); ::close(fd); }
+            ::close(ev);
+            done = true;
+        });
+        waitFor([&] { return win.fileServer->reading(id) || done; }, "event file opened");
+        QTemporaryDir desk;   // STYX's own rules, not the test's custom plumb.rules
+        const auto oldDesk = qgetenv("ZORIA_FS");
+        qputenv("ZORIA_FS", desk.path().toUtf8());
+        QApplication::clipboard()->clear();
+        QTextCursor c(b->document());
+        c.setPosition(6);
+        c.setPosition(11, QTextCursor::KeepAnchor);
+        b->setTextCursor(c);
+        win.route(b);
+        waitFor([&] { return bool(done); }, "program got the X");
+        program.join();
+        check(got == "MX6 11 0 5 world\n", qPrintable("X event as acme writes it, got: " + QString::fromStdString(got)));
+        check(QApplication::clipboard()->text() == "world", "the X written back runs STYX's default");
+        check(body == "hello world\n", "body through the mount");
+        qputenv("ZORIA_FS", oldDesk);
+        win.stopFileServer();
+        check(!win.fileServer && !QFileInfo::exists(mount), "unmounts and leaves no folder");
+    }
+#endif
+};
+
+int main(int argc, char **argv) {
+    QApplication app(argc, argv);
+    QTemporaryDir tmp;
+    check(tmp.isValid(), "tmp");
+    QSettings::setPath(QSettings::NativeFormat, QSettings::UserScope, tmp.path());
+    qputenv("XDG_STATE_HOME", tmp.path().toUtf8());
+    qputenv("ZORIA_FS", tmp.path().toUtf8());
+    QFile selection(tmp.filePath("selection"));
+    check(selection.open(QIODevice::ReadWrite), "selection");
+    QFile src(tmp.filePath("próba 1.c"));
+    check(src.open(QIODevice::WriteOnly), "source");
+    src.write("\xef\xbb\xbfint twice(int x) { return x * 2; }\r\nint main(void) { return missing(21); }\r\n");
+    src.close();
+    auto git = [&](QStringList args) {
+        args.prepend(tmp.path());
+        args.prepend("-C");
+        check(QProcess::execute("git", args) == 0, "test repository");
+    };
+    check(QDir(tmp.path()).mkdir(".git"),"empty Git placeholder");
+    check(!gitMarker(QDir(tmp.path())),"ignore empty Git directory");
+    git({"init", "-q"});
+    check(gitMarker(QDir(tmp.path())),"detect real Git repository");
+    git({"add", src.fileName()});
+    git({"-c", "user.name=Weles Test", "-c", "user.email=weles@example.invalid",
+         "commit", "-qm", "Initial test"});
+    QFile workspace(tmp.filePath("workspace"));
+    check(workspace.open(QIODevice::WriteOnly), "workspace");
+    workspace.write("3\n");
+    workspace.close();
+    IntegrationTest::providers(tmp);
+    // settings saved under the old name (MIN) come along the first time Weles starts
+    QSettings("revish","min").setValue("welcome/login", "");
+    QSettings("revish","min").setValue("legacy/probe", "carried");
+    Weles win;
+    check(QSettings("revish","weles").value("legacy/probe").toString() == "carried", "settings carried over from MIN");
+    win.ensureDocument();
+    win.show();
+    QTest::qWait(100);
+    check(win.findChild<QLabel *>("welcomeGreeting")->isVisible(),"fresh launch opens welcome");
+    auto b = win.openFile(src.fileName());
+    check(b != nullptr, "open");
+    win.show();
+    QTest::qWait(120);
+    check(b == win.openFile(src.fileName()), "duplicate tab");
+    IntegrationTest::welcomeOverFile(win, src.fileName());
+    check(b->bytes() == b->original, "preserve BOM and CRLF");
+    auto list = win.findChild<QListWidget *>("diagnostics");
+    waitFor([&] { return list->count() > 0; }, "clangd reported no errors");
+    qInfo() << list->item(0)->text();
+    check(list->item(0)->text().contains("missing"), "wrong diagnostic");
+    if (argc > 1)
+        win.grab().save(argv[1]);
+    check(b->find("missing"), "find");
+    b->insertPlainText("twice");
+    waitFor([&] { return !list->count(); }, "stale diagnostics");
+    b->moveCursor(QTextCursor::Left);
+    QTest::keyClick(b, Qt::Key_F12);
+    waitFor([&] { return b->textCursor().blockNumber() == 0; }, "definition");
+    check(b->textCursor().positionInBlock() == 4, "wrong target");
+    IntegrationTest::language(win, b);
+    QTest::keyClick(b, Qt::Key_S, Qt::ControlModifier);
+    check(src.open(QIODevice::ReadOnly), "reopen");
+    auto disk = src.readAll();
+    check(!disk.contains("missing") && disk.startsWith("\xef\xbb\xbf") && disk.endsWith("\r\n"), "save");
+    auto c = b->textCursor();
+    c.select(QTextCursor::WordUnderCursor);
+    b->setTextCursor(c);
+    QTest::keyClick(b, Qt::Key_Return, Qt::ControlModifier);
+    check(QApplication::clipboard()->text() == "twice", "STYX");
+    QApplication::clipboard()->clear();
+    QTest::mouseClick(b->viewport(), Qt::LeftButton, Qt::ControlModifier,
+                      b->cursorRect(c).center() - QPoint(6, 0));
+    check(QApplication::clipboard()->text() == "twice", "STYX mouse");
+    check(b->textCursor().selectedText() == "twice", "lost selection");
+    QTest::keyClick(b, Qt::Key_N, Qt::ControlModifier);
+    auto tabs = win.findChild<QTabWidget *>("documents");
+    check(tabs->count() == 2, "new tab");
+    QTest::keyClick(tabs->currentWidget(), Qt::Key_W, Qt::ControlModifier);
+    QTest::qWait(100);
+    check(tabs->count() == 1, "close");
+    b->moveCursor(QTextCursor::End);
+    b->insertPlainText("int next(void) { return ");
+    QTest::keyClicks(b, "twi");
+    waitFor([&] { return b->completing(); }, "automatic completion");
+    QTest::keyClick(b, Qt::Key_Escape);
+    QTest::keyClick(b, Qt::Key_Space, Qt::ControlModifier);
+    waitFor([&] { return b->completing(); }, "completion popup");
+    auto popup = b->findChild<QListWidget *>("completion");
+    auto matches = popup->findItems("twice", Qt::MatchContains);
+    check(!matches.isEmpty(), "missing completion");
+    popup->setCurrentItem(matches.first());
+    QTest::keyClick(b, Qt::Key_Return);
+    check(b->toPlainText().endsWith("twice"), "completion insertion");
+    auto fresh = win.openFile(tmp.filePath("new.txt"), true);
+    check(fresh && !QFileInfo::exists(fresh->path), "new path created before save");
+    fresh->insertPlainText("a\u00a0b");
+    QTest::keyClick(fresh, Qt::Key_S, Qt::ControlModifier);
+    check(QFileInfo::exists(fresh->path) && fresh->original == QStringLiteral("a\u00a0b").toUtf8(),
+          "new file save");
+    auto route = [&](QString value) {
+        fresh->setPlainText(value);
+        fresh->selectAll();
+        QTest::keyClick(fresh, Qt::Key_Return, Qt::ControlModifier);
+    };
+    route(src.fileName() + ":2");
+    check(tabs->currentWidget() == b && b->textCursor().blockNumber() == 1, "STYX file and line");
+    tabs->setCurrentWidget(fresh);
+    fresh->setFocus();
+    struct UrlProbe : QTextBrowser {
+        QVariant loadResource(int, const QUrl &) override { return QStringLiteral("test"); }
+    } browser;
+    QUrl url("https://example.org/a?q=1&b=2");
+    QDesktopServices::setUrlHandler("https", &browser, "setSource");
+    route(url.toString() + "\n");
+    check(browser.source() == url, "wrong browser URL");
+    QDesktopServices::unsetUrlHandler("https");
+    route("./missing.txt");
+    check(win.statusBar()->currentMessage().contains("Cannot read"), "missing file feedback");
+    QImage img(16, 16, QImage::Format_RGB32);
+    img.fill(Qt::red);
+    check(img.save(tmp.filePath("red.png")), "write png");
+    route("red.png");
+    auto preview = win.findChild<QDialog *>();
+    check(preview && preview->isVisible(), "image preview");
+    preview->close();
+    QTest::qWait(100);
+    QFile note(tmp.filePath("a b.txt"));
+    check(note.open(QIODevice::WriteOnly), "create note");
+    note.write("read this");
+    note.close();
+    fresh->setPlainText("a b.txt\n");
+    fresh->selectAll();
+    QTest::mouseClick(fresh->viewport(), Qt::LeftButton, Qt::ControlModifier, QPoint(10, 10));
+    auto opened = qobject_cast<QPlainTextEdit *>(tabs->currentWidget());
+    check(opened && opened->toPlainText() == "read this", "relative path with spaces");
+    tabs->setCurrentWidget(fresh);
+    win.activateWindow();
+    fresh->setFocus();
+    waitFor([&] { return fresh->hasFocus(); }, "editor focus");
+    QFile rules(tmp.filePath("plumb.rules"));
+    check(rules.open(QIODevice::WriteOnly), "create rules");
+    rules.write("kind=url match=.* verb=default -> download:add\n");
+    rules.close();
+    route(url.toString());
+    qInfo() << win.statusBar()->currentMessage() << selection.size();
+    check(selection.readAll() == url.toEncoded(), "custom shell action");
+    check(note.open(QIODevice::WriteOnly), "external write");
+    note.write("new text");
+    note.close();
+    waitFor([&] { return opened->toPlainText() == "new text"; }, "disk change");
+    opened->insertPlainText("user edit");
+    check(note.open(QIODevice::WriteOnly), "conflicting write");
+    note.write("another change");
+    note.close();
+    QTest::qWait(250);
+    check(opened->toPlainText().contains("user edit"), "lost unsaved changes");
+    fresh->setPlainText("first\n// TODO: review selection\n// FIXME: status");
+    QTest::keyClick(fresh, Qt::Key_T, Qt::ControlModifier | Qt::ShiftModifier);
+    auto todos = win.findChild<QListWidget *>("fileTodos");
+    waitFor([&] { return todos->count() == 2; }, "TODO sidebar");
+    auto input = win.findChild<QLineEdit *>("taskInput");
+    auto tasks = win.findChild<QListWidget *>("projectTasks");
+    check(input->hasFocus(), "focus new task");
+    QTest::keyClicks(input, "test the terminal");
+    QTest::keyClick(input, Qt::Key_Return);
+    check(tasks->count()==1 && tasks->item(0)->text()=="test the terminal", "write task");
+    tasks->item(0)->setCheckState(Qt::Checked);
+    tasks->item(0)->setText("test edited");
+    todos->itemActivated(todos->item(1));
+    check(fresh->textCursor().blockNumber() == 2, "TODO jump");
+    const QString partialName = "próba staged [1].txt";
+    QFile partial(tmp.filePath(partialName));
+    check(partial.open(QIODevice::WriteOnly), "prepare staged file");
+    partial.write("first\nsecond\n");
+    partial.close();
+    git({"--literal-pathspecs", "add", "--", partialName});
+    check(partial.open(QIODevice::Append), "append unstaged line");
+    partial.write("third\n");
+    partial.close();
+    QTest::keyClick(fresh, Qt::Key_G, Qt::ControlModifier | Qt::ShiftModifier);
+    auto history = win.findChild<QListWidget *>("commitHistory");
+    waitFor([&] { return history->count() == 1; }, "Git history");
+    check(history->item(0)->text().contains("Initial test"), "commit subject");
+    history->itemActivated(history->item(0));
+    auto diff = win.findChild<QDialog *>();
+    check(diff != nullptr, "diff window");
+    waitFor([&] { return diff->findChild<QPlainTextEdit *>()->toPlainText().contains("int twice"); }, "Git diff");
+    auto commitText = diff->findChild<QPlainTextEdit *>();
+    check(commitText->find("int main"), "locate committed source line");
+    QTest::keyClick(commitText, Qt::Key_Return);
+    auto committed = qobject_cast<QPlainTextEdit *>(tabs->currentWidget());
+    check(committed && committed != fresh && committed->textCursor().blockNumber() == 1, "commit diff line number");
+    auto changes = win.findChild<QListWidget *>("gitChanges");
+    auto findChange = [&](QString kind, QString path) -> QListWidgetItem * {
+        for (int i=0; i<changes->count(); ++i) {
+            auto row = changes->item(i);
+            if (row->data(Qt::UserRole).toString()==path && row->data(Qt::UserRole+1).toString()==kind) return row;
+        }
+        return nullptr;
+    };
+    waitFor([&] { return findChange("work",partialName) && findChange("staged",partialName); }, "separate staged and unstaged changes");
+    check(findChange("open","plumb.rules"), "new file in Git sidebar");
+    auto gitPreview = [&](QString kind, QString content) {
+        changes->itemActivated(findChange(kind, partialName));
+        QPlainTextEdit *text = nullptr;
+        waitFor([&] {
+            for (auto v : win.findChildren<QPlainTextEdit *>("gitDiff"))
+                if (v->isVisible() && v->toPlainText().contains(content)) { text = v; return true; }
+            return false;
+        }, "working tree diff with a literal Unicode filename");
+        return text;
+    };
+    auto staged = gitPreview("staged","+second");
+    check(!staged->toPlainText().contains("+third"), "no unstaged lines in index preview");
+    staged->window()->close();
+    auto work = gitPreview("work","+third");
+    check(work->find("+third"), "locate changed line");
+    QTest::mouseDClick(work->viewport(), Qt::LeftButton, Qt::NoModifier, work->cursorRect().center());
+    auto dest = qobject_cast<QPlainTextEdit *>(tabs->currentWidget());
+    check(dest && dest->toPlainText().contains("third") && dest->textCursor().blockNumber()==2, "jump to worktree line");
+    tabs->setCurrentWidget(fresh);
+    check(win.findChild<QToolButton *>("desktopActions")->text().contains("3"), "workspace indicator");
+    win.activateWindow();
+    fresh->setFocus();
+    waitFor([&] { return fresh->hasFocus(); }, "refocus after diff");
+    QTest::keyClick(fresh, Qt::Key_C, Qt::ControlModifier | Qt::AltModifier);
+    check(QApplication::clipboard()->text() == fresh->path + ":3", "copy source location");
+    QDir(tmp.path()).mkdir("tasks");
+    QFile sink(tmp.filePath("tasks/new"));
+    check(sink.open(QIODevice::ReadWrite), "task sink");
+    QTimer::singleShot(40, [&win] {   // the question is a card in the window, not a dialog of its own
+        auto prompt = static_cast<Prompt *>(win.findChild<QWidget *>("promptScrim"));
+        check(prompt && prompt->isOpen(), "task confirmation");
+        QTest::keyClick(prompt->findChild<QLineEdit *>(), Qt::Key_Return);
+    });
+    for (auto action : win.actions())
+        if (action->text().startsWith("Add Selection to Today")) action->trigger();
+    check(sink.readAll() == ("status   " + fresh->path + ":3").toUtf8(), "task with location");
+#ifdef WELES_VTERM
+    win.activateWindow();
+    fresh->setFocus();
+    waitFor([&] { return fresh->hasFocus(); }, "refocus after task dialog");
+    QTest::keyClick(fresh, Qt::Key_QuoteLeft, Qt::ControlModifier);
+    QPointer<WelesTerminal> term = static_cast<WelesTerminal *>(win.findChild<QWidget *>("embeddedTerminal"));
+    check(term, "terminal widget missing");
+    waitFor([&] { return term && term->hasFocus(); }, "terminal focus");
+    auto enter = [&](QString command) {
+        QTest::keyClicks(term, command);
+        QTest::keyClick(term, Qt::Key_Return);
+    };
+    enter("pwd");
+    waitFor([&] { return term->visibleText().contains(tmp.path()); }, "terminal project cwd");
+    enter("answer=42");
+    QTest::keyClick(term, Qt::Key_J, Qt::ControlModifier);
+    check(!term->isVisible(), "hide shell");
+    QTest::keyClick(fresh, Qt::Key_QuoteLeft, Qt::ControlModifier);
+    check(term->isVisible(), "restore shell");
+    IntegrationTest::debug(win);
+    enter("echo result-$answer");
+    waitFor([&] { return term->visibleText().contains("result-42"); }, "persistent shell");
+    enter("exit");
+    waitFor([&] { return term.isNull(); }, "reap shell");
+#endif
+    // Themes are picked in the palette; the palette must leave the window's own header in place (menuBar() would not).
+    const QStringList themes{"graphite","paper","midnight","ember","fjord","lilac","dune",
+                             "vesper","glass","grove","porcelain","attache","wonderland"};
+    for (int pick = 1; pick <= themes.size(); ++pick) {
+        for (auto action : win.actions())
+            if (action->text() == "Theme…") action->trigger();
+        auto input = win.findChild<QFrame *>("palette")->findChild<QLineEdit *>();
+        for (int k = 0; k < pick; ++k)
+            QTest::keyClick(input, Qt::Key_Down);
+        QTest::keyClick(input, Qt::Key_Return);
+        QTest::qWait(100);
+        check(QSettings("revish","weles").value("look").toString() == themes.at(pick-1), "theme selection");
+        const auto paper = fresh->palette().color(QPalette::Base);
+        check(fresh->viewport()->palette().color(QPalette::Base) == paper, "stale editor background");
+        const auto pixels = fresh->viewport()->grab().toImage();
+        check(!pixels.isNull() && pixels.pixelColor(pixels.width()/2, pixels.height()-8) == paper, "painted background");
+        check(win.findChild<QToolButton *>("desktopActions") != nullptr, "header kept after a theme change");
+    }
+    IntegrationTest::reading(win);
+    IntegrationTest::customization(win);
+    IntegrationTest::scriptableKeys(win);
+    // Discard the test edits before closing the session.
+    for (auto edit : win.findChildren<QPlainTextEdit *>())
+        edit->document()->setModified(false);
+    check(win.close(), "close session");
+    Weles reopened;
+    reopened.restoreSession();
+    check(QSettings("revish","weles").value("welcome/nickname").toString()=="Łucja","stored nickname");
+    auto restored = reopened.findChild<QTabWidget *>("documents");
+    check(restored->count() == 4, "restore tabs including the file opened via Git");
+    check(restored->currentWidget() == reopened.openFile(fresh->path), "restore current file");
+    check(reopened.openFile(partial.fileName()) && restored->count()==4, "reuse restored Git tab");
+    reopened.openFile(fresh->path);
+    auto saved = reopened.findChild<QListWidget *>("projectTasks");
+    check(saved->count()==1 && saved->item(0)->checkState()==Qt::Checked && saved->item(0)->text()=="test edited", "restore tasks");
+    QTemporaryDir other;
+    reopened.openFile(other.path());
+    check(saved->count()==0, "project-specific tasks");
+    for (auto action : reopened.actions())
+        if (action->text() == "Welcome") action->trigger();
+    check(reopened.findChild<QLabel *>("welcomeGreeting")->text().endsWith(", Łucja"), "restored greeting");
+    check(win.windowTitle().contains("Weles"), "editor title");
+    IntegrationTest::workspaceEdits();
+    IntegrationTest::themes();
+    IntegrationTest::viEscape();
+    IntegrationTest::inlineMi();
+#ifdef WELES_ZORIA
+    if (QFileInfo::exists("/dev/fuse")) IntegrationTest::fileServer();
+#endif
+    qInfo() << "Weles OK";
+}

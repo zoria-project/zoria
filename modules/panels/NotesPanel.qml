@@ -163,6 +163,8 @@ FloatingPanel {
                     anchors.margins: 10
                     clip: true
                     contentWidth: width
+                    // Mouse drag belongs to TextEdit. Keep wheel and touch scrolling.
+                    Component.onCompleted: if ("acceptedButtons" in this) acceptedButtons = Qt.NoButton
                     contentHeight: editor.implicitHeight
                     boundsBehavior: Flickable.StopAtBounds
                     function ensureVisible(r) {
@@ -174,6 +176,7 @@ FloatingPanel {
                     TextEdit {
                         id: editor
                         width: flick.width
+                        height: Math.max(implicitHeight, flick.height)
                         wrapMode: TextEdit.Wrap
                         textFormat: TextEdit.PlainText
                         selectByMouse: true
@@ -200,7 +203,7 @@ FloatingPanel {
                         }
                         readOnly: Notes.current === "" || Notes.loading
                         onTextChanged: if (!syncing && !readOnly && activeFocus) Notes.edit(text)
-                        onCursorRectangleChanged: Qt.callLater(() => flick.ensureVisible(editor.cursorRectangle))
+                        onCursorRectangleChanged: flick.ensureVisible(cursorRectangle)
                         cursorDelegate: Rectangle {
                             width: 2
                             color: root.ink

@@ -92,7 +92,7 @@ def case(preset, name, settings=()):
 def main():
     SHOTS.mkdir(parents=True, exist_ok=True)
     case("STANDARD", "end")
-    case("LOOKING GLASS", "middle")
+    case("WONDERLAND", "middle")
     case("STANDARD", "top", (("config.barPosition", "top"),))
     print("calendar place: " + ("all good" if not fails else f"{len(fails)} failed"))
     return 1 if fails else 0

@@ -140,7 +140,6 @@ Item {
                 return true
             }
             if (key === Qt.Key_Return || key === Qt.Key_Enter) {
-                Sounds.play("enter")
                 launcher.accept(launcher.current)
                 return true
             }
@@ -164,7 +163,6 @@ Item {
         if (key === Qt.Key_Down) { selectedIdx = Math.min(n - 1, selectedIdx + cols); return true }
         if (key === Qt.Key_Up) { selectedIdx = Math.max(0, selectedIdx - cols); return true }
         if (key === Qt.Key_Return || key === Qt.Key_Enter) {
-            Sounds.play("enter")
             activateBrowse(selectedIdx)
             return true
         }
@@ -507,6 +505,12 @@ Item {
                             anchors.leftMargin: 10; anchors.rightMargin: 10
                             spacing: 10
 
+                            ClipThumbnail {
+                                id: clipImage
+                                entry: srRow.modelData
+                                Layout.preferredWidth: Theme.px(34)
+                                Layout.preferredHeight: Theme.px(34)
+                            }
                             AppIcon {
                                 visible: srRow.modelData.kind === "app"
                                 Layout.preferredWidth: Theme.px(26)

@@ -1,49 +1,68 @@
 #!/bin/sh
-# install-sddm.sh — the ReviSH login screen for SDDM.
-#
-#   install-sddm.sh [PRESET]     stage the theme in the colours of PRESET (default: the active one) and print the commands
-#                                that install it; they need root, so you run them
-#
-# After that one installation a preset change recolours the login screen by itself: the two files that hold the colours
-# and the picture are given to your user. The QML of the theme stays root's. It never uses sudo itself.
-set -u
+# Stage as the desktop user. Only explicit --apply and --restore invoke sudo.
+set -eu
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 cfg="${REVISH_BASE_CONFIG_HOME:-${XDG_CONFIG_HOME:-$HOME/.config}}"
-preset="${1:-$(cat "$cfg/revish/preset" 2>/dev/null || echo standard)}"
-command -v sddm >/dev/null 2>&1 || { echo "SDDM is not installed; nothing to do."; exit 1; }
-stage="${XDG_CACHE_HOME:-$HOME/.cache}/revish/sddm/revish"
-mkdir -p "$(dirname "$stage")"
-helper="$root/bin/revish-helper"
-[ -x "$helper" ] || sh "$root/scripts/build-helper.sh" >/dev/null
-"$helper" adapter sddm stage "$preset" "$stage" >/dev/null || { echo "no login look for preset '$preset'"; exit 1; }
-user=$(id -un)
 theme=/usr/share/sddm/themes/revish
-# the ReviSH package already put the theme there: only its two colour files and the choice of theme need root
-if command -v pacman >/dev/null 2>&1 && pacman -Qoq "$theme" >/dev/null 2>&1; then
-    echo "The ZAIAC package installed the login theme ($theme). Two commands need root; run them yourself:"
-    echo "  sudo chown $user $theme/theme.conf.user $theme/background.png"
-    echo "  printf '[Theme]\\nCurrent=revish\\n' | sudo tee /etc/sddm.conf.d/zz-revish.conf >/dev/null"
-    echo
-    echo "Then, as you (no root), its colours for preset '$preset' now; every later preset change does it by itself:"
-    echo "  '$helper' adapter sddm sync '$preset'"
-    echo
-    echo "Look at it without logging out:"
-    echo "  sddm-greeter-qt6 --test-mode --theme '$stage'"
-    echo
-    echo "Back to your previous login screen:"
-    echo "  sudo rm /etc/sddm.conf.d/zz-revish.conf"
+choice=/etc/sddm.conf.d/zz-revish.conf
+mode=stage
+case "${1:-}" in
+    --apply|--preview|--restore) mode=${1#--}; shift ;;
+    -h|--help) echo "Usage: install-sddm.sh [--preview|--apply|--restore] [PRESET]"; exit 0 ;;
+    -*) echo "Unknown option: $1" >&2; exit 2 ;;
+esac
+[ "$#" -le 1 ] || exit 2
+fail() { printf '%s\n' "$1" >&2; exit 1; }
+selection() { printf '[Theme]\nCurrent=revish\n'; }
+if [ "$mode" = restore ] || [ "$mode" = apply ]; then
+    [ -z "${REVISH_TEST:-}" ] || fail "No system changes during a test session."
+    if [ -e "$choice" ] || [ -L "$choice" ]; then
+        [ ! -L "$choice" ] && [ -f "$choice" ] && [ "$(cat "$choice")" = "$(selection)" ] ||
+            fail "Unrecognised SDDM settings in $choice. Left unchanged."
+    fi
+fi
+if [ "$mode" = restore ]; then
+    if [ -f "$choice" ]; then sudo rm -- "$choice"; fi
+    echo "ZORIA override removed. SDDM will use its previous settings at next login."
     exit 0
 fi
-echo "Staged the ZAIAC login screen for preset '$preset' in:"
-echo "  $stage"
-echo
-echo "Install it (these need root; run them yourself):"
-echo "  sudo rm -rf /usr/share/sddm/themes/revish && sudo cp -r '$stage' /usr/share/sddm/themes/revish"
-echo "  sudo chown $user /usr/share/sddm/themes/revish/theme.conf.user /usr/share/sddm/themes/revish/background.png"
-echo "  printf '[Theme]\\nCurrent=revish\\n' | sudo tee /etc/sddm.conf.d/zz-revish.conf >/dev/null"
-echo
-echo "Look at it without logging out:"
-echo "  sddm-greeter-qt6 --test-mode --theme '$stage'"
-echo
-echo "Back to your previous login screen:"
-echo "  sudo rm /etc/sddm.conf.d/zz-revish.conf"
+
+command -v sddm >/dev/null 2>&1 || fail "SDDM is not installed."
+preset="${1:-$(cat "$cfg/revish/preset" 2>/dev/null || echo standard)}"
+helper="$root/bin/revish-helper"
+if [ ! -x "$helper" ] || [ -w "$root/tools/helper" ]; then
+    sh "$root/scripts/build-helper.sh" --if-stale
+fi
+base="${XDG_CACHE_HOME:-$HOME/.cache}/revish/sddm"
+mkdir -p "$base"
+stage="$base/revish"
+[ ! -L "$stage" ] || fail "Refusing a linked staging directory."
+"$helper" adapter sddm stage "$preset" "$stage" >/dev/null
+printf 'ZORIA  ·  SDDM  ·  %s\n  %s\n' "$preset" "$stage"
+case "$mode" in
+    preview) exec sddm-greeter-qt6 --test-mode --theme "$stage" ;;
+    stage)
+        printf 'Preview with %s --preview\nActivate with %s --apply\n' "$0" "$0"
+        exit 0 ;;
+esac
+# A setting in the main configuration takes precedence over all drop-ins.
+if [ -f /etc/sddm.conf ] && awk '
+    /^[[:space:]]*\[/ { theme = ($0 ~ /^[[:space:]]*\[Theme\]/) }
+    theme && /^[[:space:]]*Current[[:space:]]*=/ { found=1 }
+    END { exit !found }
+' /etc/sddm.conf; then
+    fail "The Theme section in /etc/sddm.conf already sets Current. Left unchanged."
+fi
+[ ! -L "$theme" ] || fail "Refusing a linked system theme directory."
+# Package-owned QML stays under the package manager. Only data files follow the user's preset.
+if ! command -v pacman >/dev/null 2>&1 || ! pacman -Qoq "$theme/Main.qml" >/dev/null 2>&1; then
+    for name in Main.qml metadata.desktop theme.conf; do
+        sudo install -D -m 0644 "$stage/$name" "$theme/$name"
+    done
+fi
+for name in background.png theme.conf.user; do
+    sudo install -D -m 0644 -o "$(id -u)" "$stage/$name" "$theme/$name"
+done
+# Select the theme last. install -D creates the missing sddm.conf.d directory.
+selection | sudo install -D -m 0644 /dev/stdin "$choice"
+printf 'Selected ZORIA for the next login. To undo, run %s --restore\n' "$0"

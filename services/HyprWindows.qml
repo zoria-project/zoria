@@ -23,19 +23,26 @@ Scope {
     // Where the windows are, for the dock's "dodge": Hyprland tells a window's place only when asked, and a window dragged
     // by the mouse sends no event, so while a dock wants to know (`watch`) the list is asked for again a few times a second.
     property bool watch: false
+    property bool snowWatch: false
     property int asked: 0
-    Timer { interval: 600; running: root.watch; repeat: true; triggeredOnStart: true; onTriggered: { Hyprland.refreshToplevels(); root.asked++ } }
+    Timer { interval: 600; running: root.watch || root.snowWatch; repeat: true; triggeredOnStart: true; onTriggered: { Hyprland.refreshToplevels(); root.asked++ } }
+    readonly property var frontRects: {
+        if (!watch && !snowWatch) return []
+        asked
+        const rects = []
+        for (const t of Hyprland.toplevels.values) {
+            const o = t.lastIpcObject
+            if (!o || !o.at || !o.size || !t.workspace || t.workspace.name === hidden) continue
+            if (String(t.title || "").endsWith("\u200b")) continue
+            if (!t.monitor || !t.monitor.activeWorkspace || t.workspace.id !== t.monitor.activeWorkspace.id) continue
+            rects.push({ x: o.at[0], y: o.at[1], w: o.size[0], h: o.size[1] })
+        }
+        return rects
+    }
     // does a window on the workspace in front of that screen cover any of this rectangle (the screen's own coordinates)?
     function covers(sx, sy, x, y, w, h) {
-        asked                                    // read: the answer is new after every refresh
         const gx = sx + x, gy = sy + y
-        return Hyprland.toplevels.values.some(t => {
-            const o = t.lastIpcObject
-            if (!o || !o.at || !o.size || !t.workspace || t.workspace.name === hidden) return false
-            if (String(t.title || "").endsWith("\u200b")) return false                       // the shell's own panels
-            if (!t.monitor || !t.monitor.activeWorkspace || t.workspace.id !== t.monitor.activeWorkspace.id) return false
-            return o.at[0] < gx + w && o.at[0] + o.size[0] > gx && o.at[1] < gy + h && o.at[1] + o.size[1] > gy
-        })
+        return frontRects.some(r => r.x < gx + w && r.x + r.w > gx && r.y < gy + h && r.y + r.h > gy)
     }
 
     function top(w) { return w ? (Hyprland.toplevels.values.find(t => t.wayland === w) || null) : null }
@@ -69,7 +76,7 @@ Scope {
     // back to the workspace in front, focused and on top
     // Bring a window to the front, wherever it is. Hyprland does not act on the window list's own "activate" unless
     // misc:focus_on_activate is on (it is off by default), so the shell asks by the window's address: Hyprland goes
-    // to its workspace, focuses it and raises it. (Found by tests/zaiac_session.py hyprland, 2026-12-10.)
+    // to its workspace, focuses it and raises it. (Found by tests/zoria_session.py hyprland, 2026-12-10.)
     function focus(w) {
         const t = top(w)
         if (!t) return false

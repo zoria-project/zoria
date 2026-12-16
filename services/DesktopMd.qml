@@ -72,10 +72,12 @@ Singleton {
             const id = w && w.id !== undefined ? w.id : w                   // KDE: the list holds ids
             const native = id && typeof id === "object"
             const title = line(native ? id.title : (Windows.titles[id] || ""))
-            const app = line((w && w.cls) || (native ? id.appId : Windows.classes[id]) || "")
+            // the app id as ZORIAFS's win/index has it, and the window's id there
+            const app = line((native ? id.appId : "") || (w && w.cls) || Windows.classes[id] || "")
+            const fsId = ZoriaFs.winIds && ZoriaFs.winIds.has(id) ? ZoriaFs.winIds.get(id) : ""
             listed.push({ id: id, app: app, title: title })
             out.push(listed.length + ". [" + (id === Windows.activeId ? "x" : " ") + "] " + (app || "?") + (title ? " — \"" + title + "\"" : "")
-                     + (Windows.isMinimized(id) ? " (minimized)" : ""))
+                     + (Windows.isMinimized(id) ? " (minimized)" : "") + (fsId ? " · win/" + fsId : ""))
         }
         shown = listed
         out.push("")

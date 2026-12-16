@@ -12,7 +12,6 @@ import qs.components
 
 PanelWindow {
     id: root
-    TypingSounds {}                  // the clack of typing in this window's fields (services/Sounds.qml)
     screen: Ui.targetScreen || Quickshell.screens[0]
     anchors { top: true; bottom: true; left: true; right: true }
     exclusionMode: ExclusionMode.Ignore
@@ -99,7 +98,6 @@ PanelWindow {
         const n = shown[i]
         if (!n) return
         if (n.items) { path = path.concat([n.label]); filter = ""; field.text = ""; current = 0; return }
-        if (n.on !== undefined) Sounds.toggle(!n.on)               // a toggle clicks as it flips (services/Sounds.qml)
         if (n.run) n.run()
     }
     function back() {
@@ -153,6 +151,10 @@ PanelWindow {
                 }
                 TextInput {
                     id: field
+                    clip: true
+                    autoScroll: true
+                    Layout.minimumWidth: 0
+                    Layout.preferredWidth: 1
                     Layout.fillWidth: true
                     color: Theme.fg
                     font.family: Theme.font

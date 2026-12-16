@@ -94,7 +94,7 @@ def main():
             text = (ROOT / f"integrations/sessions/revish-{comp}.desktop").read_text().replace("@ROOT@", str(ROOT))
             (work / "sessions" / f"revish-{comp}.desktop").write_text(text)
         (work / "sessions/plasma.desktop").write_text("[Desktop Entry]\nName=Plasma (Wayland)\nExec=/usr/bin/startplasma-wayland\nDesktopNames=KDE\n")
-        (work / "card.conf").write_text(sddm.conf("SKY GLASS"))
+        (work / "card.conf").write_text(sddm.conf("CIRRUS"))
         (work / "console.conf").write_text(sddm.conf("TERMINAL"))
         log = work / "greetd.log"
         mock = subprocess.Popen([sys.executable, str(ROOT / "tests/mock_greetd.py"), str(work / "greetd.sock"), str(log)])

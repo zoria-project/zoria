@@ -8,6 +8,7 @@
 // Nothing in `input` reads or writes a KDE file. KConfig in `system` is a storage adapter for KDE sessions only; the time,
 // power profiles and default applications keep their own authorities (timedated, power-profiles-daemon, xdg-mime).
 #include "settings.hpp"
+#include "adapters/keys.hpp"
 #include "adapters/adapters.hpp"
 #include "labwc.hpp"
 #include "profile.hpp"
@@ -36,7 +37,11 @@ static const std::vector<Field>& fields() {
         {"scrollSpeed", 100, "int", {}, 25, 400}, {"naturalScroll", "off", "enum", {"off", "on"}, 0, 0},
         // touchpad gestures (ROADMAP 30): a swipe sideways changes desktop, up the overview, down the bare desktop, a pinch the grid
         {"workspaceWrap", "on", "enum", {"on", "off"}, 0, 0},
-        {"gestures", "on", "enum", {"on", "off"}, 0, 0}, {"gestureFingers", 3, "int", {}, 3, 4}};
+        {"gestures", "on", "enum", {"on", "off"}, 0, 0}, {"gestureFingers", 3, "int", {}, 3, 4},
+        {"gestureUp", "overview", "enum", keys::gestureActions()},
+        {"gestureDown", "desktop", "enum", keys::gestureActions()},
+        {"gesturePinchIn", "grid", "enum", keys::gestureActions()},
+        {"gesturePinchOut", "launcher", "enum", keys::gestureActions()}};
     return f;
 }
 static const Field* field(const std::string& k) { for (auto& f : fields()) if (f.key == k) return &f; return nullptr; }

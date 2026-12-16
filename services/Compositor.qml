@@ -9,12 +9,10 @@ Singleton {
     readonly property bool labwc: backend === "labwc"
     readonly property bool hyprland: backend === "hyprland"
     readonly property bool wayfire: backend === "wayfire"
-    // Every non-KWin session shares the same lock script and logind logout.
+    // The three native backends share one logout entry point.
     readonly property bool nativeSession: labwc || hyprland || wayfire
     function logout() {
-        Quickshell.execDetached(labwc ? ["labwc", "--exit"]
-            : hyprland ? ["sh", Quickshell.shellPath("scripts/hypr-dispatch.sh"), "hl.dsp.exit()", "exit"]
-            : wayfire ? ["sh", "-c", "loginctl terminate-session \"$XDG_SESSION_ID\""]
+        Quickshell.execDetached(nativeSession ? ["sh", Quickshell.shellPath("scripts/logout.sh"), backend]
             : ["dbus-send", "--session", "--type=method_call", "--dest=org.kde.Shutdown", "/Shutdown", "org.kde.Shutdown.logout"])
     }
     // Hibernate is offered only where logind says the machine can do it (it needs swap at least as large as the memory in use).

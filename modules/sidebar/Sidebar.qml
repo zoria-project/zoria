@@ -10,7 +10,6 @@ import qs.modules.notifications
 
 PanelWindow {
     id: root
-    TypingSounds {}                  // the clack of typing in this window's fields (services/Sounds.qml)
     screen: Ui.targetScreen || Quickshell.screens[0]
     readonly property string panelStyle: Config.controlStyle || "hud"
     readonly property bool compactStyle: panelStyle === "compact"
@@ -84,7 +83,6 @@ PanelWindow {
         return true
     }
     function triggerQuick(key) {
-        Sounds.toggle(key === "mail" || QuickToggles.get(key) && QuickToggles.get(key).command ? true : !quickActive(key))
         if (key === "wifi") Net.setWifi(!Net.wifiEnabled)
         else if (key === "bluetooth") Bt.toggle()
         else if (key === "night") Display.toggleNight()

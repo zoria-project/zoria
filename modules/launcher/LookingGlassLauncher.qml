@@ -1,5 +1,5 @@
 // LookingGlassLauncher.qml — keyboard-driven hierarchical command menu
-// dressed in LOOKING GLASS / TEA PARTY / RED COURT surrealist aesthetic:
+// dressed in WONDERLAND / TEA PARTY / RED COURT surrealist aesthetic:
 //   - Instant drill-down action tree: Apps, Learn, Trigger, Style, Setup, Install, System
 //   - ↑ / ↓ navigate, Enter / → drills in or runs, ← / Backspace (empty query) / Esc steps back up
 //   - Typing immediately filters both menu actions and desktop search results (apps, windows, math, commands, files)
@@ -187,18 +187,18 @@ Item {
         }
         if (node === "style") {
             return [
-                { kind: "sub", target: "style:family", glyph: "\u2666", label: "Wonderland Family", badge: "3 variants", desc: "Switch immediately between LOOKING GLASS, TEA PARTY and RED COURT." },
+                { kind: "sub", target: "style:family", glyph: "\u2666", label: "Wonderland Family", badge: "3 variants", desc: "Switch immediately between WONDERLAND, TEA PARTY and RED COURT." },
                 { kind: "sub", target: "style:presets", glyph: "󰏘", label: "All Desktop Presets", badge: Settings.presets.length + " presets", desc: "Transform the entire shell look, bar, frames and palette." },
                 { kind: "act", glyph: "󰸉", label: "Next Random Wallpaper", badge: "shuffle", desc: "Pick a random wallpaper from your wallpaper folder.", run: () => { Ui.launcher = false; Wallpaper.random() } },
                 { kind: "act", glyph: "󰔎", label: "Palette from Wallpaper", badge: "extract", desc: "Generate live shell & terminal colours from the current wallpaper.", run: () => { Ui.launcher = false; Themes.fromWallpaper() } },
                 { kind: "act", glyph: "󰓡", label: "Cycle Colour Pack", badge: Themes.current || "preset", desc: "Step to the next built-in colour pack.", keepOpen: true, run: () => Themes.next(1) },
-                { kind: "sub", target: "style:launcher", glyph: "🚀", label: "Launcher Layout", badge: Config.launcherStyle, desc: "Try Looking Glass, Command Center, Atelier, Palette or the start menu." },
+                { kind: "sub", target: "style:launcher", glyph: "🚀", label: "Launcher Layout", badge: Config.launcherStyle, desc: "Try Wonderland, Command Center, Atelier, Palette or the start menu." },
                 { kind: "sub", target: "style:icons", glyph: "󰀻", label: "Icon Rendering", badge: Config.iconStyle, desc: "Switch between Theme, Mono, Native tiles or Grayscale icons." },
                 { kind: "act", glyph: "󰒓", label: "Open Appearance Settings", badge: "LOOK", desc: "Fine-tune UI scale, frame scale, fonts, borders and motion.", run: () => { Ui.launcher = false; Settings.openDomain("LOOK"); Panels.setOpen("cfg", true) } }
             ]
         }
         if (node === "style:family") {
-            return ["LOOKING GLASS", "TEA PARTY", "RED COURT"].map(name => {
+            return ["WONDERLAND", "TEA PARTY", "RED COURT"].map(name => {
                 const p = Settings.presetByName(name)
                 return {
                     kind: "act",
@@ -363,7 +363,6 @@ Item {
                 return true
             }
             if (key === Qt.Key_Return || key === Qt.Key_Enter) {
-                Sounds.play("enter")
                 activateItem(searchIndex)
                 return true
             }
@@ -381,7 +380,6 @@ Item {
         if (key === Qt.Key_Right) {
             const cur = activeList[menuIndex]
             if (cur && cur.kind === "sub") {
-                Sounds.play("enter")
                 pushNode(cur.target)
                 return true
             }
@@ -390,7 +388,6 @@ Item {
             if (popNode()) return true
         }
         if (key === Qt.Key_Return || key === Qt.Key_Enter) {
-            Sounds.play("enter")
             activateItem(menuIndex)
             return true
         }
@@ -464,7 +461,7 @@ Item {
                 readonly property color ink: isDanger ? Theme.critical : sel ? Theme.accent : Theme.fg
 
                 width: ListView.view.width
-                height: Theme.px(34)
+                height: Math.max(Theme.px(36), Theme.fontNormal + Theme.px(16))
                 radius: Math.min(Theme.radius, Theme.px(6))
                 color: sel ? Qt.alpha(isDanger ? Theme.critical : Theme.accent, 0.14)
                      : rowMouse.containsMouse ? Qt.alpha(Theme.fg, 0.05) : "transparent"
@@ -475,6 +472,12 @@ Item {
                     anchors.rightMargin: 12
                     spacing: 12
 
+                    ClipThumbnail {
+                        id: clipImage
+                        entry: rowItem.itemObj
+                        Layout.preferredWidth: Theme.px(28)
+                        Layout.preferredHeight: Theme.px(28)
+                    }
                     AppIcon {
                         visible: rowItem.isApp
                         Layout.preferredWidth: Theme.px(20)
@@ -484,7 +487,7 @@ Item {
                         ink: Theme.fg
                     }
                     Text {
-                        visible: !rowItem.isApp
+                        visible: !rowItem.isApp && !clipImage.visible
                         Layout.preferredWidth: Theme.px(20)
                         horizontalAlignment: Text.AlignHCenter
                         text: rowItem.itemObj && rowItem.itemObj.glyph ? rowItem.itemObj.glyph
@@ -499,7 +502,9 @@ Item {
 
                     Text {
                         Layout.fillWidth: true
-                        elide: Text.ElideRight
+                        Layout.minimumWidth: 0
+                        textFormat: Text.PlainText
+                        elide: rowItem.isSearchRaw && ["web", "siphon"].includes(rowItem.itemObj.kind) ? Text.ElideMiddle : Text.ElideRight
                         text: rowItem.isSearchMenu ? rowItem.itemObj.label
                             : rowItem.isSearchRaw ? (rowItem.itemObj.kind === "palette" ? ">" + rowItem.itemObj.name : String(rowItem.itemObj.name || ""))
                             : String(rowItem.modelData.label || "")
@@ -512,6 +517,8 @@ Item {
                     // where a found menu action lives; nothing else sits on the right
                     Text {
                         visible: rowItem.isSearchMenu
+                        Layout.maximumWidth: rowItem.width * 0.32
+                        elide: Text.ElideRight
                         text: rowItem.isSearchMenu ? String(rowItem.itemObj.menuGroup || "") : ""
                         color: Theme.fgFaint
                         font.family: Theme.font

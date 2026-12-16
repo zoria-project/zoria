@@ -1,5 +1,5 @@
 // Orb.qml — the glossy start button. Round and drawn from shapes, with an emblem in it; or, given a picture, that
-// picture as the whole button (SKY GLASS: the user's glass tile with the hare, 2026-12-10). Sized from its own height.
+// picture as the whole button (CIRRUS: the user's glass tile with the hare, 2026-12-10). Sized from its own height.
 import QtQuick
 import qs.config
 

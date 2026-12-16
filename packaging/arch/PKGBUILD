@@ -6,20 +6,20 @@
 pkgname=revish
 pkgver=0.0.20261205
 pkgrel=1
-pkgdesc="ZAIAC (Zeitgeist of Artistic Interfaces and Computing): a desktop shell for Hyprland and Wayfire (labwc experimental), whole-desktop presets"
+pkgdesc="ZORIA: a desktop shell for Hyprland and Wayfire (labwc experimental), whole-desktop presets"
 arch=(x86_64)
 url="https://github.com/Re-V0/revish"
 license=(MPL-2.0)
 depends=(
-    quickshell qt6-5compat qt6-svg     # no Python: ReviSH's own programs are C++ (PRESETS D32)
+    quickshell qt6-5compat qt6-svg syntax-highlighting libvterm     # no Python: ReviSH's own programs are C++ (PRESETS D32)
     ttf-nerd-fonts-symbols            # the shell's icons are Nerd Font glyphs, whatever the preset's text font
     wayland grim slurp wl-clipboard libnotify playerctl wireplumber
     hyprlock swayidle qt6ct xdg-desktop-portal-gtk
 )
-makedepends=(gcc pkgconf fuse3 qt6-base qt6-webengine mpv ffmpeg wayland-protocols cairo pango)   # qt6-base: revish-imaging; fuse3: zaiacfs; qt6-webengine: revish-dragnet; mpv, ffmpeg: revish-music; with wayfire installed the package also carries revish-deco, built against its headers
+makedepends=(gcc pkgconf fuse3 qt6-base qt6-webengine ncurses mpv ffmpeg wayland-protocols cairo pango)   # qt6-base: revish-imaging, revish-weles; fuse3: zoriafs; qt6-webengine: revish-dragnet; mpv, ffmpeg: revish-music; with wayfire installed the package also carries revish-deco, built against its headers
 optdepends=(
-    'hyprland: compositor (the ZAIAC (Hyprland) session)'
-    'wayfire: compositor (the ZAIAC (Wayfire) session)'
+    'hyprland: compositor (the ZORIA (Hyprland) session)'
+    'wayfire: compositor (the ZORIA (Wayfire) session)'
     'labwc: compositor (revish-setup --labwc)'
     'alacritty: the terminal the keys open (another one is set in Settings)'
     'nemo: the file manager key (another one is set in Settings)'
@@ -30,6 +30,7 @@ optdepends=(
     'brightnessctl: brightness keys'
     'bluez-utils: the bluetooth panel'
     'gammastep: night light'
+    'swappy: annotate screenshots from notifications'
     'wf-recorder: screen recording'
     'tesseract-data-eng: text from a screen region'
     'cliphist: clipboard history'
@@ -37,15 +38,18 @@ optdepends=(
     'cava: the visualizer'
     'snapper: system snapshots in the admin panel (btrfs)'
     'fish: the themed shell prompt'
-    'qmltermwidget: the terminal inside the admin panel'
+    'qmltermwidget: desktop and admin terminals'
     'qt6-webengine: the DRAGNET browser'
-    'qt6-multimedia: the interface sounds (the shell is silent without it)'
+    'qt6-multimedia: video playback in Quick Look'
+    'clang: C and C++ diagnostics in Weles via clangd'
     'bubblewrap: NOX runs shell commands in a sandbox (without it, NOX has no shell)'
     'mpv: the music player (libmpv plays, libavformat reads the tags)'
     'aurorae: the ReviSH window decoration in a KDE session'
     'sddm: the ReviSH login screen (SDDM theme revish)'
     'greetd: the ReviSH greeter (it runs in labwc; revish-setup --greeter prints the steps)'
     'inter-font: most presets'
+    'ttf-ibmplex-mono-nerd: ATTACHE and its variants'
+    'ttf-cormorant: LOOKING GLASS and its variants'
     'ttf-ibm-plex: BLACK/RED and others'
     'ttf-crimson-pro: VESPER (the headings)'
     'noto-fonts: fallback text'
@@ -55,7 +59,7 @@ optdepends=(
     'ttf-iosevka-nerd: GHOST and its variants'
     'papirus-icon-theme: full colour icon theme for applications and settings'
     'wlr-randr: screen resolution and scale on Wayfire and labwc'
-    'fuse3: zaiacfs Plan 9 desktop filesystem, Object Plumber and Linux namespaces'
+    'fuse3: zoriafs, the desktop filesystem, STYX and Linux namespaces'
 )
 backup=(usr/share/sddm/themes/revish/theme.conf.user)
 source=("$pkgname-$pkgver.tar.gz")
@@ -76,8 +80,9 @@ check() {
     [ -x bin/revish-workspaces ]
     [ -x bin/revish-helper ]
     [ -x bin/revish-imaging ]
-    [ -x bin/zaiacfs ]
+    [ -x bin/zoriafs ]
     [ -x bin/revish-dragnet ]
+    [ -x bin/revish-weles ] && [ -x bin/weles-plain ]
     [ -x bin/revish-files ]
     [ -x bin/revish-music ]
     # it runs, and it is SHELLAC: asked in folders of the build's own, never the builder's (it would move its old files)
@@ -103,19 +108,26 @@ package() {
     find "$share" -type d -exec chmod 755 {} +
     find "$share" -type f -exec chmod 644 {} +
     find "$share/scripts" "$share/greeter" \( -name '*.sh' -o -name '*.fish' \) -exec chmod 755 {} +
-    chmod 755 "$share/install.sh"
+    chmod 755 "$share/install.sh" "$share/scripts/terminal-bin/lavalamp"
+    install -d "$pkgdir/usr/bin"
+    ln -s /usr/share/revish/scripts/terminal-bin/lavalamp "$pkgdir/usr/bin/lavalamp"
     # labwc's workspace helper is a program: /usr/lib/revish, where the shell finds it as bin/ (a link)
     install -Dm755 bin/revish-workspaces "$pkgdir/usr/lib/revish/revish-workspaces"
     install -Dm755 bin/revish-helper "$pkgdir/usr/lib/revish/revish-helper"     # scanner, SONAR, Wayfire's IPC, idle
     install -Dm755 bin/revish-imaging "$pkgdir/usr/lib/revish/revish-imaging"   # the wallpaper's colours, the mono icon masks (Qt)
     install -Dm755 bin/revish-dragnet "$pkgdir/usr/lib/revish/revish-dragnet"   # the browser (Qt WebEngine)
+    install -Dm755 bin/revish-weles "$pkgdir/usr/lib/revish/revish-weles"       # Weles, the code editor (MIN until 2026-12-13)
+    install -Dm755 bin/weles-plain "$pkgdir/usr/lib/revish/weles-plain"         # the same editor without ZORIA: no STYX, no windows as files
     install -Dm755 bin/revish-files "$pkgdir/usr/lib/revish/revish-files"       # INDEX, the file manager (its menu entry is staged below)
     install -Dm755 bin/revish-music "$pkgdir/usr/lib/revish/revish-music"       # SHELLAC, the music player (a project of its own, shipped here: vendor/shellac)
     install -d "$pkgdir/usr/bin"
+    ln -s /usr/lib/revish/revish-weles "$pkgdir/usr/bin/weles"
+    ln -s /usr/lib/revish/revish-weles "$pkgdir/usr/bin/min"                    # its first name
+    ln -s /usr/lib/revish/weles-plain "$pkgdir/usr/bin/weles-plain"
     ln -s /usr/lib/revish/revish-music "$pkgdir/usr/bin/shellac"                # also by its own name, on any desktop
     install -Dm755 bin/revish-nox "$pkgdir/usr/lib/revish/revish-nox"           # the local agent (Qt Core and Network)
     install -Dm755 bin/revish-raven "$pkgdir/usr/lib/revish/revish-raven"       # files over the network (Qt Core and Network; openssl makes its certificate)
-    install -Dm755 bin/zaiacfs "$pkgdir/usr/lib/revish/zaiacfs"                 # Plan 9 FUSE3 desktop filesystem, Object Plumber & namespaces
+    install -Dm755 bin/zoriafs "$pkgdir/usr/lib/revish/zoriafs"                 # the desktop filesystem over FUSE3, STYX and namespaces
     ln -s /usr/lib/revish "$share/bin"
     # ReviSH's Wayfire frames, built against this Wayfire (a newer Wayfire falls back to the stock frames until a rebuild:
     # the session start builds one as the user, scripts/build-wayfire-deco.sh --if-stale)
@@ -124,7 +136,7 @@ package() {
         install -Dm644 wayfire-plugins/revish-deco.version "$pkgdir/usr/lib/revish/revish-deco.version"
     fi
 
-    # DRAGNET, INDEX and SHELLAC in the application menu, with their icons
+    # DRAGNET, INDEX, Weles and SHELLAC in the application menu, with their icons
     bin/revish-helper app-entries stage /usr/share/revish "$pkgdir" >/dev/null
 
     # the login-screen entries
@@ -160,12 +172,13 @@ SH
 # revish ipc call ...   revish log   (Quickshell's own commands, aimed at the packaged shell)
 exec qs -p /usr/share/revish "$@"
 SH
-    install -Dm755 /dev/stdin "$pkgdir/usr/bin/zaiac" <<'SH'
+    install -Dm755 /dev/stdin "$pkgdir/usr/bin/zoria" <<'SH'
 #!/bin/sh
-exec /usr/share/revish/scripts/zaiac.fish "$@"
+exec /usr/share/revish/scripts/zoria.fish "$@"
 SH
-    install -Dm644 integrations/fish/conf.d/zaiac.fish "$pkgdir/usr/share/fish/vendor_conf.d/zaiac.fish"
-    install -Dm644 integrations/fish/completions/zaiac.fish "$pkgdir/usr/share/fish/vendor_completions.d/zaiac.fish"
+    ln -s zoria "$pkgdir/usr/bin/zaiac"                                         # the command's name until 2026-12-16
+    install -Dm644 integrations/fish/conf.d/zoria.fish "$pkgdir/usr/share/fish/vendor_conf.d/zoria.fish"
+    install -Dm644 integrations/fish/completions/zoria.fish "$pkgdir/usr/share/fish/vendor_completions.d/zoria.fish"
 
     install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
     install -Dm644 assets/icon-themes/README.md "$pkgdir/usr/share/licenses/$pkgname/icon-themes.md"

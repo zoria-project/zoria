@@ -39,7 +39,7 @@ if "--inside" in sys.argv:
             else: raise RuntimeError((work/"shell.log").read_text())
             state=json.loads(r.stdout); assert state["backend"]=="labwc",state
             print("STATE",r.stdout,flush=True)
-            for preset, expected in (("SKY GLASS","aero-orb"),("SLAB WORKSPACE","nextstep")):
+            for preset, expected in (("CIRRUS","aero-orb"),("SLAB WORKSPACE","nextstep")):
                 r=ipc("action","preset",preset); assert r.returncode==0 and r.stdout.strip()=="true",(r.stdout,r.stderr)
                 time.sleep(1.6)
                 for attempt in range(100):
@@ -50,7 +50,7 @@ if "--inside" in sys.argv:
                     time.sleep(.25)
                 else: raise RuntimeError("Preset failed: " + preset + " " + r.stdout + "\n" + (work/"shell.log").read_text())
                 print("RELOAD",preset,state["terminal"],flush=True)
-                if preset == "SKY GLASS":
+                if preset == "CIRRUS":
                     assert ipc("panel", "open", "cfg").returncode == 0
                     time.sleep(.8)
                     assert json.loads(ipc("panel", "state", "cfg").stdout)["open"]
@@ -79,7 +79,7 @@ if "--inside" in sys.argv:
                     assert not json.loads(ipc("panel", "state", "cfg").stdout)["minimized"]
                     assert json.loads(ipc("panel", "state", "cfg").stdout)["nativeMinimized"] in (False, None)
                     ipc("panel", "close", "cfg")
-                    print("SKY GLASS panel open/minimize/restore/close passed", flush=True)
+                    print("CIRRUS panel open/minimize/restore/close passed", flush=True)
                 if preset == "SLAB WORKSPACE":
                     client=subprocess.Popen([sys.executable,"-c", "from PySide6.QtWidgets import QApplication,QWidget; app=QApplication([]); app.setDesktopFileName('revish-probe'); w=QWidget(); w.setWindowTitle('ReviSH probe'); w.setStyleSheet('background:#cc2222'); w.resize(700,500); w.show(); app.exec()"], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                     try:
@@ -269,7 +269,7 @@ with tempfile.TemporaryDirectory(prefix="revish-labwc-test-") as tmp:
     result=type("R",(),{"stdout":(work/"stdout.txt").read_text(errors="replace"),"stderr":(work/"stderr.txt").read_text(errors="replace")})
     if (work/"failed").exists(): result.stderr=(work/"failed").read_text()+"\n"+result.stderr
     if timed_out: print("TIMED OUT after 240s with no verdict")
-    print("\n".join(l for l in result.stdout.splitlines() if l.startswith(("SKY GLASS", "CUR", "COUNT", "STATE", "RELOAD", "DISPLAYS", "NATIVE", "OUTPUT", "CLIPBOARD", "NOTIFICATION", "SHORTCUT", "WORKSPACE-HUNT", "WARN"))))
+    print("\n".join(l for l in result.stdout.splitlines() if l.startswith(("CIRRUS", "CUR", "COUNT", "STATE", "RELOAD", "DISPLAYS", "NATIVE", "OUTPUT", "CLIPBOARD", "NOTIFICATION", "SHORTCUT", "WORKSPACE-HUNT", "WARN"))))
     if not (work/"passed").exists():
         lines=result.stderr.splitlines()
         start=next((i for i,l in enumerate(lines) if "Traceback" in l),max(0,len(lines)-30))

@@ -27,9 +27,39 @@ Singleton {
     property var pending: []           // files chosen with "Send with RAVEN…", waiting for a device to be picked
     property string lastError: ""
 
+    // RAVEN as an application (ROADMAP Open work 7.4): the engine is the shell's, listening whether or not the panel is
+    // open (an offer opens it); the application shows what the engine said (services/HostedMirror.qml) and sends the
+    // clicks back. No second engine, no second port.
+    HostedMirror {
+        id: mirror
+        key: "raven"
+        state: ({ running: root.running, me: root.me, peers: root.peers, offers: root.offers, confirms: root.confirms,
+                  transfers: root.transfers, pending: root.pending, lastError: root.lastError })
+        onReceived: s => {
+            root.running = !!s.running; root.me = s.me || null; root.peers = s.peers || []; root.offers = s.offers || []
+            root.confirms = s.confirms || []; root.transfers = s.transfers || []; root.lastError = s.lastError || ""
+            if (!mirror.quiet()) root.pending = s.pending || []
+        }
+    }
+    onPendingChanged: if (mirror.inApp && mirror.synced && !mirror.applying) mirror.forward("setPending", [pending], true)      // the panel's CANCEL
+    function fromApp(fn, a) {
+        switch (fn) {
+        case "setPending": pending = (a[0] || []).map(String); break
+        case "add": add(a[0]); break
+        case "sendTo": sendTo(a[0]); break
+        case "accept": accept(a[0]); break
+        case "refuse": refuse(a[0]); break
+        case "proceed": proceed(a[0]); break
+        case "cancel": cancel(a[0]); break
+        case "forget": forget(a[0]); break
+        default: return false
+        }
+        return true
+    }
+
     function command(o) { if (proc.running) proc.write(JSON.stringify(o) + "\n") }
     function start() {
-        if (proc.running) return
+        if (mirror.inApp || proc.running) return
         const args = [program, "serve", "--dir", dir]
         if (Config.ravenName !== "") args.push("--name", Config.ravenName)
         // a test session speaks only to this machine, on a port of its own
@@ -39,7 +69,7 @@ Singleton {
         proc.running = true
     }
     function stop() { if (proc.running) command({ cmd: "quit" }) }
-    readonly property bool wanted: Config.ravenOn
+    readonly property bool wanted: Config.ravenOn && !mirror.inApp
     onWantedChanged: if (wanted) start(); else stop()
     Component.onCompleted: if (wanted) start()
 
@@ -53,15 +83,16 @@ Singleton {
     // one call a file, since qs ipc splits an argument at commas)
     function add(path) { const p = String(path || ""); if (p !== "" && pending.indexOf(p) < 0) pending = pending.concat([p]) }
     function sendTo(peerId) {
+        if (mirror.inApp) { if (pending.length) { mirror.forward("sendTo", [peerId], true); mirror.applying = true; pending = []; mirror.applying = false } return }
         if (pending.length === 0) return
         command({ cmd: "send", to: peerId, paths: pending })
         pending = []
     }
-    function accept(id) { command({ cmd: "accept", id: id }); offers = offers.filter(o => o.id !== id) }
-    function refuse(id) { command({ cmd: "refuse", id: id }); offers = offers.filter(o => o.id !== id) }
-    function proceed(id) { command({ cmd: "proceed", id: id }); confirms = confirms.filter(c => c.id !== id) }
-    function cancel(id) { command({ cmd: "cancel", id: id }); confirms = confirms.filter(c => c.id !== id); note(id, { state: "failed", text: "not sent" }) }
-    function forget(fp) { command({ cmd: "forget", fp: fp }); peers = peers.map(p => p.fp === fp ? Object.assign({}, p, { known: false }) : p) }
+    function accept(id) { if (mirror.forward("accept", [id])) return; command({ cmd: "accept", id: id }); offers = offers.filter(o => o.id !== id) }
+    function refuse(id) { if (mirror.forward("refuse", [id])) return; command({ cmd: "refuse", id: id }); offers = offers.filter(o => o.id !== id) }
+    function proceed(id) { if (mirror.forward("proceed", [id])) return; command({ cmd: "proceed", id: id }); confirms = confirms.filter(c => c.id !== id) }
+    function cancel(id) { if (mirror.forward("cancel", [id])) return; command({ cmd: "cancel", id: id }); confirms = confirms.filter(c => c.id !== id); note(id, { state: "failed", text: "not sent" }) }
+    function forget(fp) { if (mirror.forward("forget", [fp])) return; command({ cmd: "forget", fp: fp }); peers = peers.map(p => p.fp === fp ? Object.assign({}, p, { known: false }) : p) }
     function openInbox() { Quickshell.execDetached(["sh", "-c", 'mkdir -p "$1" && exec sh "$2" --fm "$3" "$1"', "sh", dir, Quickshell.shellPath("scripts/open-folder.sh"), Config.fileManager]) }
     function sizeText(n) { return n >= 1073741824 ? (n / 1073741824).toFixed(1) + " GB" : n >= 1048576 ? (n / 1048576).toFixed(1) + " MB" : n >= 1024 ? Math.round(n / 1024) + " kB" : n + " B" }
 

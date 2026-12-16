@@ -33,7 +33,7 @@ PanelWindow {
         keyFor(["control"], "Meta+C") + "  control",
         keyFor(["switch windows (next)", "window list: next"], "Alt+Tab") + "  windows",
         keyFor(["key sheet"], "Meta+/") + "  all keys",
-        Config.rootMenu !== "none" ? "right click  desktop menu" : ""
+        "right click  desktop menu"
     ].filter(s => s !== "").join("     ·     ")
 
     Text {

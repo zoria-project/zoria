@@ -342,12 +342,17 @@ Result render(const js::Value& t, const js::Value& shortcuts, const std::string&
     for (auto& [id, plugin] : OWN) {
         std::vector<std::string> acts;
         for (auto& [k, act] : table) if (act[0].str() == "qs" && act[1].str() == id) acts.push_back(activator(k));
-        if (gest.on) acts.push_back(plugin == "scale" ? "swipe up " + gf : "pinch in " + gf);
+        for (const auto& b : gest.bindings)
+            if (b.action == id) acts.push_back(b.wayfire + " " + gf);
         if (!acts.empty()) L.insert(L.end(), {"[" + plugin + "]", "toggle = " + joinStr(acts, " | ")});
     }
     if (gest.on) L.insert(L.end(), {"[vswipe]", "enable_horizontal = true", "enable_vertical = false", "fingers = " + gf});
     L.push_back("[command]");
-    if (gest.on) L.insert(L.end(), {"binding_gesture_desktop = swipe down " + gf, "command_gesture_desktop = " + keys::qsCommand("ui:desktop", root)});
+    for (const auto& b : gest.bindings) {
+        if (OWN.count(b.action)) continue;
+        L.insert(L.end(), {"binding_gesture_" + b.direction + " = " + b.wayfire + " " + gf,
+                           "command_gesture_" + b.direction + " = " + keys::qsCommand(b.action, root)});
+    }
     if (keys::metaOpensLauncher(orObj(t["input.user"]))) L.insert(L.end(), {"binding_meta = <super>", "command_meta = " + keys::qsCommand("ui:launcher", root)});
     if (!cycle.empty() && row)
         for (auto& [d, act] : cycle) L.insert(L.end(), {"binding_switch_" + d + " = " + act, "command_switch_" + d + " = " + keys::qsCommand("switch:" + d, root)});

@@ -22,6 +22,7 @@ Rectangle {
     activeFocusOnTab: visible
     Accessible.role: Accessible.ComboBox
     Accessible.name: text
+    Accessible.onPressAction: toggled()
     Keys.onPressed: ev => {
         if (ev.key === Qt.Key_Space || ev.key === Qt.Key_Return || ev.key === Qt.Key_Enter) { root.toggled(); ev.accepted = true }
         else if (ev.key === Qt.Key_Escape && root.open) { root.toggled(); ev.accepted = true }

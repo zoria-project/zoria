@@ -1,8 +1,8 @@
 {
   "name": "STARGLASS",
-  "variantOf": "SKY GLASS",
+  "variantOf": "CIRRUS",
   "group": "Glass",
-  "about": "SKY GLASS after dark (after the old AURORA GLASS) · deep indigo glass with a cool rim · ribbons of light behind it",
+  "about": "CIRRUS after dark (after the old AURORA GLASS) · deep indigo glass with a cool rim · ribbons of light behind it",
   "values": {
     "theme.bg": "#0f1830",
     "theme.bgAlt": "#18233f",
