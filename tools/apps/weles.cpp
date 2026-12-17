@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // Weles — ZORIA's text and code editor. A folder in the sidebar, tabs, a command palette and a file finder, find and
 // replace, search in files, language servers for diagnostics/completion/hover/definition/formatting, git marks in the
-// gutter, markdown preview, categorized settings and a remembered session — and STYX: Ctrl+click (or Ctrl+Enter) sends the selection on.
+// gutter, markdown preview, categorized settings and a remembered session — and STYX: a right click on a selection (or the word or path under the pointer) shows what it can do, Ctrl+Enter does the first.
 //
 // Two builds (scripts/build-apps.sh): -DWELES_ZORIA gives revish-weles, the desktop's editor, with STYX, the ZORIA
 // menu and its windows as files (weles_fs.hpp); without it, weles-plain is the editor alone, for any desktop.
@@ -2287,6 +2287,19 @@ class Weles : public QMainWindow {
         return text;
     }
     static QString styxTag() { return welesZoria ? "STYX · " : ""; }
+    // The selection as STYX sees it: a path resolved against the document, and "file:12" split into file and line.
+    // A literal filename ending in :digits takes precedence over a source reference.
+    static QString styxResolve(const QString &selected, const QString &docPath, int &line) {
+        auto resolved = selectionTarget(selected, docPath);
+        line = 0;
+        static const QRegularExpression sourceRef(R"(^(/.+):([1-9][0-9]{0,8})$)");
+        const auto ref = sourceRef.match(resolved);
+        if (ref.hasMatch() && !QFileInfo::exists(resolved) && QFileInfo(ref.captured(1)).isFile()) {
+            resolved = ref.captured(1);
+            line = ref.captured(2).toInt();
+        }
+        return resolved;
+    }
     void previewFile(const QString &path, int line = 0) {
         const QFileInfo file(path);
         if (!file.exists() || !file.isReadable()) {
@@ -2363,15 +2376,8 @@ class Weles : public QMainWindow {
 #else
         (void)intercept;
 #endif
-        auto resolved = selectionTarget(selected, b->path);
         int line = 0;
-        // A literal filename ending in :digits takes precedence over a source reference.
-        static const QRegularExpression sourceRef(R"(^(/.+):([1-9][0-9]{0,8})$)");
-        const auto ref = sourceRef.match(resolved);
-        if (ref.hasMatch() && !QFileInfo::exists(resolved) && QFileInfo(ref.captured(1)).isFile()) {
-            resolved = ref.captured(1);
-            line = ref.captured(2).toInt();
-        }
+        auto resolved = styxResolve(selected, b->path, line);
 #ifndef WELES_ZORIA
         // the editor alone: a link goes to the browser, a file is opened or shown, nothing else is sent anywhere
         if (QFileInfo::exists(resolved)) {
@@ -2386,54 +2392,171 @@ class Weles : public QMainWindow {
         message("Nothing to open: select a file name or a link");
     }
 #else
-        auto text = resolved.toUtf8();
-        const auto fsRoot = desktopRoot();
-        // Respect live user rules. Common actions have an observable result in Weles
-        // even when the shell is disconnected or the desktop mount is read-only.
-        QFile rules(fsRoot + "/plumb.rules");
-        auto bytes =
-            rules.open(QIODevice::ReadOnly) ? rules.readAll().toStdString() : zoria::defaultPlumbRulesText();
-        const auto req = zoria::literalSelection(text.toStdString());
-        if (req.target.empty()) {
-            message("STYX · Invalid selection");
-            return;
+        styxDo(b, resolved, line, "default");
+    }
+    // ---- the STYX menu: the right click on a selection, or on the word or path under the pointer -----------------
+    // Every entry is a rule of plumb.rules: the default action first, then the verbs that do something else.
+    std::vector<zoria::PlumbRule> styxRules() const {
+        QFile rules(desktopRoot() + "/plumb.rules");
+        auto bytes = rules.open(QIODevice::ReadOnly) ? rules.readAll().toStdString() : zoria::defaultPlumbRulesText();
+        return zoria::parsePlumbRules(bytes);
+    }
+    zoria::PlumbMatch styxMatch(const std::vector<zoria::PlumbRule> &rules, const QString &resolved, const QString &verb) const {
+        auto req = zoria::literalSelection(resolved.toStdString());
+        if (req.target.empty()) return {};
+        req.verb = verb.toStdString();
+        return zoria::matchPlumb(rules, req);
+    }
+    // a program reads this port (zoria styx, styx/index: "name<TAB>readers<TAB>delivered")
+    bool styxPortRead(const std::string &port) const {
+        if (port.empty()) return false;
+        QFile index(desktopRoot() + "/styx/index");
+        if (!index.open(QIODevice::ReadOnly)) return false;
+        for (const auto &row : QString::fromUtf8(index.readAll()).split('\n')) {
+            const auto f = row.split('\t');
+            if (f.size() >= 2 && f[0] == QString::fromStdString(port) && f[1].toInt() > 0) return true;
         }
-        const auto match = zoria::matchPlumb(zoria::parsePlumbRules(bytes), req);
-        if (!match.matched) {
-            message("STYX · No matching rule");
-            return;
-        }
+        return false;
+    }
+    // one message to $ZORIA_FS/plumb, as JSON: the object, the verb, who sent it and from which folder
+    bool styxSend(const QString &target, const QString &verb, const QString &docPath) {
+        QJsonObject o{{"target", target}, {"verb", verb}, {"src", "weles"}};
+        if (!docPath.isEmpty()) o["wdir"] = QFileInfo(docPath).absolutePath();
+        const auto bytes = QJsonDocument(o).toJson(QJsonDocument::Compact) + "\n";
+        const int fd = ::open(QFile::encodeName(desktopRoot() + "/plumb").constData(), O_WRONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
+        if (fd < 0) return false;
+        struct stat st{};
+        const bool sent = !fstat(fd, &st) && S_ISREG(st.st_mode) && st.st_uid == geteuid() && st.st_nlink == 1 &&
+                          ::write(fd, bytes.constData(), bytes.size()) == bytes.size();
+        return ::close(fd) == 0 && sent;
+    }
+    static QString styxShort(const QString &target, int line) {
+        const QFileInfo f(target);
+        auto name = f.isAbsolute() && f.exists() ? f.fileName() : target.simplified();
+        if (name.size() > 40) name = name.left(39) + "…";
+        return line > 0 ? name + ":" + QString::number(line) : name;
+    }
+    // the menu's words for what a rule does
+    static QString styxLabel(const zoria::PlumbMatch &m, const QString &target, int line) {
+        const auto a = QString::fromStdString(m.action), what = styxShort(target, line);
+        if (a == "weles:open") return "Open in Weles: " + what;
+        if (a == "quicklook:open") return "Preview: " + what;
+        if (a == "open:url") return "Open Link: " + QUrl(target).host();
+        if (a == "open:file") return "Open with Default App: " + what;
+        if (a == "locket:lock") return "Lock with LOCKET: " + what;
+        if (a == "locket:unlock") return "Unlock with LOCKET: " + what;
+        if (a == "locket:sign") return "Sign with LOCKET: " + what;
+        if (a == "locket:verify") return "Verify Signature: " + what;
+        if (a == "nox:attach" || a == "nox:ask" || a == "nox:window") return "Ask NOX About " + what;
+        if (a == "raven:send") return "Send with RAVEN: " + what;
+        if (a == "download:add") return "Download with SIPHON: " + what;
+        if (a == "clip:set") return "Copy to Clipboard";
+        if (a.startsWith("port:")) return "Send to " + a.mid(5) + ": " + what;
+        return "STYX · " + a + ": " + what;
+    }
+    // what a verb does to the selection: a program reading the rule's port gets it; else what Weles can do itself it does
+    // (open here, preview, a link, the clipboard), and the rest goes to the shell through $ZORIA_FS
+    void styxDo(Buffer *b, const QString &resolved, int line, const QString &verb) {
+        const auto match = styxMatch(styxRules(), resolved, verb);
+        if (zoria::literalSelection(resolved.toStdString()).target.empty()) return message("STYX · Invalid selection");
+        if (!match.matched) return message("STYX · No matching rule");
         const auto target = QString::fromStdString(match.target);
-        if (match.action == "open:url" && match.kind == "url") {
+        const auto action = QString::fromStdString(match.action);
+        if (styxPortRead(match.port)) {          // a program has asked for these (zoria styx PORT): it decides
+            message(styxSend(resolved, verb, b->path) ? "STYX · Sent to the " + QString::fromStdString(match.port) + " port's reader"
+                                                      : "STYX unavailable · check the ZORIAFS mount");
+            return;
+        }
+        if (action == "open:url" && match.kind == "url") {
             QUrl url(target);
-            if (!url.isValid() || url.host().isEmpty() || target.contains(QRegularExpression("\\s"))) {
-                message("STYX · Invalid URL");
-                return;
+            if (!url.isValid() || url.host().isEmpty() || target.contains(QRegularExpression("\\s")))
+                return message("STYX · Invalid URL");
+            message(QDesktopServices::openUrl(url) ? "STYX · Sent to browser: " + url.host() : "STYX · Browser launch failed");
+            return;
+        }
+        if (action == "quicklook:open" && match.kind == "file") return previewFile(target, line);
+        if (action == "weles:open" && match.kind == "file" && verb != "default") {    // asked here: opened here
+            if (auto opened = openFile(target)) {
+                if (line > 0) opened->goToLine(line - 1);
+                message("STYX · Opened " + QFileInfo(target).fileName());
             }
-            message(QDesktopServices::openUrl(url) ? "STYX · Sent to browser: " + url.host()
-                                                   : "STYX · Browser launch failed");
             return;
         }
-        if (match.action == "quicklook:open" && match.kind == "file") {
-            previewFile(target, line);
-            return;
-        }
-        if (match.action == "clip:set") {
+        if (action == "clip:set") {
             QApplication::clipboard()->setText(target);
-            message("STYX · Copied text to clipboard");
+            return message("STYX · Copied text to clipboard");
+        }
+        if (verb != "default") {
+            message(styxSend(resolved, verb, b->path) ? "STYX · Sent to shell: " + action : "STYX unavailable · check the ZORIAFS mount");
             return;
         }
-        const int fd = ::open(QFile::encodeName(fsRoot + "/selection").constData(),
-                              O_WRONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
-        if (fd < 0) {
-            message("STYX unavailable · check the ZORIAFS mount");
-            return;
-        }
+        // the default action goes as a literal selection, as it always did
+        const auto text = resolved.toUtf8();
+        const int fd = ::open(QFile::encodeName(desktopRoot() + "/selection").constData(), O_WRONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
+        if (fd < 0) return message("STYX unavailable · check the ZORIAFS mount");
         struct stat st{};
         const bool sent = !fstat(fd, &st) && S_ISREG(st.st_mode) && st.st_uid == geteuid() &&
                           st.st_nlink == 1 && ::write(fd, text.constData(), text.size()) == text.size();
-        message(::close(fd) == 0 && sent ? "STYX · Sent to shell: " + QString::fromStdString(match.action)
-                                         : "STYX · Shell dispatch failed");
+        message(::close(fd) == 0 && sent ? "STYX · Sent to shell: " + action : "STYX · Shell dispatch failed");
+    }
+    // with nothing selected under the pointer: the word, path or link there (a source reference keeps its :line)
+    static bool selectTokenAt(Buffer *b, int at) {
+        const auto block = b->document()->findBlock(at);
+        const auto text = block.text();
+        int i = at - block.position(), from = i, to = i;
+        auto part = [](QChar ch) { return !ch.isSpace() && !QString("\"'`()[]{}<>,;|").contains(ch); };
+        while (from > 0 && part(text[from - 1])) --from;
+        while (to < text.size() && part(text[to])) ++to;
+        while (to > from && QString(".:!?").contains(text[to - 1])) --to;    // the end of a sentence, not of the name
+        if (to <= from) return false;
+        QTextCursor c(b->document());
+        c.setPosition(block.position() + from);
+        c.setPosition(block.position() + to, QTextCursor::KeepAnchor);
+        b->setTextCursor(c);
+        return true;
+    }
+    void styxMenu(Buffer *b, const QPoint &pos) {
+        std::unique_ptr<QMenu> menu(styxMenuFor(b, pos));
+        menu->exec(b->mapToGlobal(pos));
+    }
+    // the menu itself, not yet shown (tests/weles.cpp reads it)
+    QMenu *styxMenuFor(Buffer *b, const QPoint &pos) {
+        const int at = b->cursorForPosition(pos).position();
+        auto c = b->textCursor();
+        if (!c.hasSelection() || at < c.selectionStart() || at >= c.selectionEnd()) selectTokenAt(b, at);
+        std::unique_ptr<QMenu> menu(b->createStandardContextMenu(pos));
+        menu->setObjectName("styx");
+        QAction *standard = menu->actions().isEmpty() ? nullptr : menu->actions().first();
+        QList<QAction *> styx;
+        c = b->textCursor();
+        const auto selected = c.selectedText().replace(QChar::ParagraphSeparator, '\n');
+        if (c.hasSelection() && selected.size() <= 4096 && !selected.trimmed().isEmpty()) {
+            int line = 0;
+            const auto resolved = styxResolve(selected, b->path, line);
+            const auto rules = styxRules();
+            QSet<QString> shown{"clip:set"};          // Copy is the standard menu's
+            auto add = [&](const QString &verb, bool first) {
+                const auto m = styxMatch(rules, resolved, verb);
+                const auto action = QString::fromStdString(m.action);
+                if (!m.matched || shown.contains(action)) return;
+                shown.insert(action);
+                auto act = new QAction(styxLabel(m, QString::fromStdString(m.target), line), menu.get());
+                if (first) { auto f = act->font(); f.setBold(true); act->setFont(f); act->setShortcut(QKeySequence("Ctrl+Return")); }
+                // the default goes through route(), as Ctrl+Enter: a program reading this window's events gets the X
+                connect(act, &QAction::triggered, this, [this, b, resolved, line, verb] {
+                    if (QString(verb) == "default") route(b); else styxDo(b, resolved, line, verb);
+                });
+                styx << act;
+            };
+            add("default", true);
+            for (auto verb : {"edit", "preview", "open", "unlock", "lock", "sign", "verify", "nox", "send", "download"}) add(verb, false);
+        }
+        if (!styx.isEmpty()) {
+            menu->insertSection(standard, "STYX");
+            menu->insertActions(standard, styx);
+            menu->insertSeparator(standard);
+        }
+        return menu.release();
     }
 #endif
 #ifdef WELES_ZORIA
@@ -4432,7 +4555,6 @@ class Weles : public QMainWindow {
         command(desk, "Copy File and Line", {K("Ctrl+Alt+C")}, [this]{ copyLocation(); });
         if (welesZoria) {
             command("ZORIA", "Add Selection to Today…", {}, [this]{ desktopTask(); });
-            command("ZORIA", "STYX · Open Selection", {}, [this]{ if (current()) route(current()); });
         }
         // Debug
         command("Debug", "Debug Executable…", {K("F5")}, [this] { debugProgram(); });
@@ -4485,8 +4607,8 @@ class Weles : public QMainWindow {
                            "Ctrl+P files · Ctrl+Shift+P commands · Ctrl+, settings · Ctrl+B sidebar · Ctrl+Shift+F search\n\n"
                            "Language servers when installed: clangd, pyright/pylsp, rust-analyzer, gopls, "
                            "typescript-language-server, bash-language-server, lua-language-server, zls, qmlls.\n\n"
-                           + QString(welesZoria ? "STYX: Ctrl+click or Ctrl+Enter on a selection sends it where it belongs."
-                                                : "Ctrl+click or Ctrl+Enter on a file name or a link opens it.")
+                           + QString(welesZoria ? "STYX: a right click on a selection shows where it can go; Ctrl+Enter sends it to the first."
+                                                : "Ctrl+Enter on a file name or a link opens it.")
                            + " Vi mode: Settings → Vi Mode.", {"OK"});
         });
         setAiEnabled(aiEnabled);
@@ -4823,6 +4945,10 @@ public:
         if (autoDetectIndent)
             b->detectIndent();
         b->route = [this, b] { route(b); };
+#ifdef WELES_ZORIA
+        b->setContextMenuPolicy(Qt::CustomContextMenu);
+        connect(b, &QWidget::customContextMenuRequested, this, [this, b](const QPoint &p) { styxMenu(b, p); });
+#endif
         b->definition = [this] { lookup(false); };
         b->completionRequested = [this](bool manual) { lookup(true, manual); };
         b->hover = [this, b](QPoint global, int line, int col, QString diag) { hoverAt(b, global, line, col, diag); };

@@ -1863,6 +1863,17 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
        - **TAPEDECK's cover** (`media-cover`) was a crash of Quickshell
          itself: CachyOS's 0.3.2-1.1 was built against Qt 6.12.0 and the
          system has 6.12.1. It is rebuilt locally as 0.3.2-2.
+
+185. **Weles: the STYX menu on the right click** (2026-12-17) — done. The
+     right click on a selection, or on the word or path under the pointer,
+     shows STYX's default action in bold (Ctrl+Enter), then each verb of
+     `plumb.rules` that does something different for it, each action once.
+     A verb whose port a program reads goes to that program (`styx/index`);
+     the rest go to `$ZORIA_FS/plumb` as JSON with `src=weles` and `wdir`.
+     Copy stays in Qt's own menu. Nothing doubles the old ZAIAC/ZORIA menu:
+     its "STYX · Open Selection" is gone (it was Go → STYX: Send Selection a
+     second time), and Ctrl+click on a selection no longer sends it — Ctrl+click
+     is the definition, as everywhere else.
      - **Tests that had fallen behind:** the adaptive task strip, ALERTS
        in an island, the Settings entry, SIPHON in the file menu, the
        look count with REDLINE, KDE's platform theme, the preset memory,

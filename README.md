@@ -716,7 +716,8 @@ The external option is also available in the ZORIA menu.
 | F2 | Rename a symbol and review changes in the affected tabs |
 | Ctrl+Shift+Space | Show the call signature and underline the active parameter |
 | Ctrl+. | Choose a text-only code action for the cursor or selection |
-| Ctrl+Enter or Ctrl+left-click the selection | Route one object through STYX |
+| Ctrl+Enter on the selection | Route one object through STYX (its default action) |
+| Right-click a selection, word or path | The STYX menu: what the rules can do with it |
 
 The graphical editor lists these language commands under Go. Availability
 depends on the language server. For edits across files Weles asks first,
@@ -731,6 +732,17 @@ a preview (Space closes it), and folders open in the file manager. Relative
 paths resolve from the current file's directory. Plain text goes to the
 clipboard. These actions work without ZORIAFS. Other actions use the mounted
 `selection` file. No pipeline parsing. Clipboard history still applies.
+
+A right click shows the STYX menu above the usual Cut, Copy and Paste. With
+nothing selected under the pointer it takes the word, path or link there. The
+first entry, in bold, is what Ctrl+Enter does. Below it are only the verbs
+whose rule in `plumb.rules` does something else: for a file, open it in
+Weles, preview it, open it with the default app, lock, unlock, sign or verify
+it with LOCKET, ask NOX, send it with RAVEN; for a link, download it with
+SIPHON or ask NOX. A verb whose rule names a port that a program reads goes
+to that program. Each action appears once. Copying stays in the usual menu,
+and Ctrl+click goes to the definition. The ZORIA menu keeps only what is not
+STYX: Reveal in INDEX, Add Selection to Today and the terminal.
 
 #### Two builds
 
@@ -768,7 +780,7 @@ cat $W/1/event                     # acme events "c1c2q0 q1 flag n text", waits 
 ```
 
 `event` takes one reader at a time, as in acme. While it is open, Ctrl+Enter
-and Ctrl+click on that tab go to the reader as an `X` event instead of STYX.
+and the STYX menu's first entry on that tab go to the reader as an `X` event instead of STYX.
 Writing the line back, for example `MX6 11`, does what Weles would have done.
 Edits arrive as `I` and `D` events: `K` marks the keyboard and `E` marks
 writes through the files. A bad address or command fails the write with

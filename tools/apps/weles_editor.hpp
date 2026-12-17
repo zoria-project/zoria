@@ -501,16 +501,11 @@ class Buffer : public QPlainTextEdit {
     }
     void mousePressEvent(QMouseEvent *e) override {
         hidePopup();
-        auto c = textCursor();
-        int at = cursorForPosition(e->pos()).position();
         if (e->button() == Qt::LeftButton && e->modifiers() == Qt::ControlModifier) {
-            if (c.hasSelection() && at >= c.selectionStart() && at < c.selectionEnd()) {
-                route();   // STYX: Ctrl+click on the selection sends it on
-            } else {
-                setTextCursor(cursorForPosition(e->pos()));
-                if (definition)
-                    definition();
-            }
+            // Ctrl+click goes to the definition; STYX is the right click's menu and Ctrl+Enter (2026-12-17)
+            setTextCursor(cursorForPosition(e->pos()));
+            if (definition)
+                definition();
             e->accept();
             return;
         }

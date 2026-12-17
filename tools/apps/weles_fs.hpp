@@ -14,7 +14,7 @@
 //     <id>/ctl                     read the status line; write put get clean dirty show del delete undo redo
 //                                  dot=addr addr=dot name PATH
 //     <id>/event                   acme's events, "c1c2q0 q1 flag n text"; reads wait; while it is open, STYX hands
-//                                  X (Ctrl+Enter, Ctrl+click) to the reader, who writes the line back for the default
+//                                  X (Ctrl+Enter, the STYX menu's first entry) to the reader, who writes the line back for the default
 //
 // Positions count Qt characters (UTF-16 units): the same as runes unless the text has characters outside the BMP.
 //

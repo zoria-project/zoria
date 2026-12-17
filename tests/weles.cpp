@@ -16,6 +16,9 @@ static void waitFor(std::function<bool()> done, const char *what) {
     check(done(), what);
 }
 struct IntegrationTest {
+#ifdef WELES_ZORIA
+    static QMenu *styxMenu(Weles &win, Buffer *b, QPoint at) { return win.styxMenuFor(b, at); }
+#endif
     static void viEscape() {
         Weles win;
         win.show();
@@ -680,11 +683,15 @@ int main(int argc, char **argv) {
     b->setTextCursor(c);
     QTest::keyClick(b, Qt::Key_Return, Qt::ControlModifier);
     check(QApplication::clipboard()->text() == "twice", "STYX");
-    QApplication::clipboard()->clear();
-    QTest::mouseClick(b->viewport(), Qt::LeftButton, Qt::ControlModifier,
-                      b->cursorRect(c).center() - QPoint(6, 0));
-    check(QApplication::clipboard()->text() == "twice", "STYX mouse");
-    check(b->textCursor().selectedText() == "twice", "lost selection");
+#ifdef WELES_ZORIA
+    {   // the right click on a plain word: its default is a copy, and Copy is the standard menu's: no second one
+        std::unique_ptr<QMenu> menu(IntegrationTest::styxMenu(win, b, b->cursorRect(c).center() - QPoint(6, 0)));
+        int copies = 0;
+        for (auto a : menu->actions()) copies += a->text().remove('&').startsWith("Copy");
+        check(copies == 1, "one Copy in the right click's menu");
+        check(b->textCursor().selectedText() == "twice", "lost selection");
+    }
+#endif
     QTest::keyClick(b, Qt::Key_N, Qt::ControlModifier);
     auto tabs = win.findChild<QTabWidget *>("documents");
     check(tabs->count() == 2, "new tab");
@@ -743,9 +750,46 @@ int main(int argc, char **argv) {
     note.close();
     fresh->setPlainText("a b.txt\n");
     fresh->selectAll();
-    QTest::mouseClick(fresh->viewport(), Qt::LeftButton, Qt::ControlModifier, QPoint(10, 10));
+#ifdef WELES_ZORIA
+    {   // the right click inside a selection keeps it: STYX's first entry is its default, then the verbs, no Copy of its own
+        std::unique_ptr<QMenu> menu(IntegrationTest::styxMenu(win, fresh, QPoint(10, 10)));
+        QAction *first = nullptr;
+        QStringList texts;
+        for (auto a : menu->actions()) {
+            texts << a->text();
+            if (!first && !a->isSeparator() && a->font().bold()) first = a;
+        }
+        check(first && first->text().startsWith("Preview: a b.txt"), qPrintable("STYX's default first, got: " + texts.join(" | ")));
+        check(texts.filter("Lock with LOCKET").size() == 1 && texts.filter("Sign with LOCKET").size() == 1, "the verbs for a file");
+        check(texts.filter("Copy to Clipboard").isEmpty() && texts.filter("Download").isEmpty(), "no verb that does not fit, no second Copy");
+        first->trigger();
+    }
+#else
+    QTest::keyClick(fresh, Qt::Key_Return, Qt::ControlModifier);
+#endif
     auto opened = qobject_cast<QPlainTextEdit *>(tabs->currentWidget());
     check(opened && opened->toPlainText() == "read this", "relative path with spaces");
+#ifdef WELES_ZORIA
+    tabs->setCurrentWidget(fresh);
+    {   // nothing selected: the right click takes the path under the pointer
+        fresh->setPlainText("see red.png now\n");
+        QTextCursor at(fresh->document());
+        at.setPosition(6);
+        fresh->setTextCursor(at);
+        std::unique_ptr<QMenu> menu(IntegrationTest::styxMenu(win, fresh, fresh->cursorRect(at).center()));
+        check(fresh->textCursor().selectedText() == "red.png", qPrintable("the path under the pointer, got: " + fresh->textCursor().selectedText()));
+        bool preview = false;
+        for (auto a : menu->actions()) preview = preview || (a->font().bold() && a->text().startsWith("Preview: red.png"));
+        check(preview, "and STYX's default for it");
+    }
+    {   // Ctrl+click is the definition again, never STYX
+        fresh->setPlainText("https://example.org/x\n");
+        fresh->selectAll();
+        QApplication::clipboard()->clear();
+        QTest::mouseClick(fresh->viewport(), Qt::LeftButton, Qt::ControlModifier, QPoint(10, 10));
+        check(!fresh->textCursor().hasSelection() || fresh->textCursor().selectedText() != "https://example.org/x", "Ctrl+click no longer sends the selection");
+    }
+#endif
     tabs->setCurrentWidget(fresh);
     win.activateWindow();
     fresh->setFocus();
