@@ -46,6 +46,28 @@ class Files(unittest.TestCase):
         self.assertIn("$XDG_CONFIG_HOME/fastfetch/hare.txt", conf)
         self.assertNotIn("Z A I A C", conf)
 
+    def test_a_test_session_leaves_the_real_logo_alone(self):
+        qml = (ROOT / "services/FetchLogo.qml").read_text()
+        self.assertIn('Quickshell.env("REVISH_TEST") === "1" ? ""', qml)
+        self.assertIn('if (target === "") return', qml)
+
+    def test_fish_runs_the_preset_fetch_while_it_is_on_and_yours_otherwise(self):
+        import os
+        home = Path(tempfile.mkdtemp(prefix="revish-fetchfish-"))
+        stub = home / "bin"
+        stub.mkdir()
+        (stub / "fastfetch").write_text("#!/bin/sh\necho \"$@\"\n")
+        (stub / "fastfetch").chmod(0o755)
+        env = {**os.environ, "HOME": str(home), "PATH": f"{stub}:{os.environ['PATH']}"}
+        conf = ROOT / "integrations/fish/conf.d/zoria.fish"
+        run = lambda *a: subprocess.run(["fish", "--no-config", "-c", f"source {conf}; fastfetch " + " ".join(a)],
+                                        env=env, capture_output=True, text=True).stdout.strip()
+        self.assertEqual(run(), "")                                       # off: yours, untouched
+        (home / ".cache/revish").mkdir(parents=True)
+        (home / ".cache/revish/fetch.jsonc").write_text("{}")
+        self.assertEqual(run(), f"--config {home}/.cache/revish/fetch.jsonc")
+        self.assertEqual(run("-c", "mine.jsonc"), "-c mine.jsonc")       # a config of yours named wins
+
 
 def live():
     sys.path.insert(0, str(ROOT / "tests"))
@@ -67,6 +89,13 @@ def live():
                 bad.append(f"{preset}: not {file}")
             if "\x1b[38;2;" not in got:
                 bad.append(f"{preset}: no colours")
+            conf = out.with_name("fetch.jsonc")
+            for _ in range(10):
+                if conf.exists():
+                    break
+                time.sleep(0.5)
+            if not conf.exists() or '"command-raw"' not in conf.read_text():
+                bad.append(f"{preset}: no fetch.jsonc beside the logo (fish's fastfetch would not show the preset)")
             subprocess.run(["qs", "-p", str(ROOT), "ipc", "call", "desk", "set", "presetFetch", "false"], env=env, capture_output=True)
             for _ in range(20):
                 if not out.exists():
@@ -74,6 +103,15 @@ def live():
                 time.sleep(0.5)
             if out.exists():
                 bad.append(f"{preset}: presetFetch off left the logo")
+            if out.with_name("fetch.jsonc").exists():
+                bad.append(f"{preset}: presetFetch off left fetch.jsonc (your own fastfetch config would not come back)")
+            subprocess.run(["qs", "-p", str(ROOT), "ipc", "call", "desk", "set", "presetFetch", "true"], env=env, capture_output=True)
+            for _ in range(20):
+                if out.exists() and out.with_name("fetch.jsonc").exists():
+                    break
+                time.sleep(0.5)
+            if not (out.exists() and out.with_name("fetch.jsonc").exists()):
+                bad.append(f"{preset}: presetFetch on again wrote nothing")
             out.unlink(missing_ok=True)
         print(("ok   " if not [b for b in bad if b.startswith(preset)] else "FAIL ") + preset)
     print("fetch logos: all good" if not bad else "\n".join(bad))

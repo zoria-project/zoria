@@ -68,3 +68,18 @@ end
 
 # `zaiac`, the name until 2026-12-16, completes like zoria (fish would never load completions/zoria.fish for it)
 complete -c zaiac -w zoria
+
+# The fetch shows the preset (TUNER → THEMES, "the preset's fetch"): while the shell keeps its config in the cache, a
+# plain `fastfetch` runs with it, also when you have a config of your own. Off, the file goes and your own config is
+# used as it is. A --config / -c of yours always wins, and so does a fastfetch function of your own (config.fish
+# comes after conf.d).
+if command -q fastfetch
+    function fastfetch --wraps fastfetch --description "fastfetch; the preset's fetch while it is on (ReviSH)"
+        set -l preset "$HOME/.cache/revish/fetch.jsonc"
+        if test -r "$preset"; and not contains -- -c $argv; and not contains -- --config $argv; and not string match -q -- '--config=*' $argv
+            command fastfetch --config "$preset" $argv
+        else
+            command fastfetch $argv
+        end
+    end
+end

@@ -196,7 +196,7 @@ Singleton {
     property bool themeToTerminal: true     // alacritty colours
     property bool themeToShell: true        // fish colours
     property string fastfetchProfile: "maximalist"
-    property bool presetFetch: true         // the fetch shows the preset's logo in its colours (services/FetchLogo.qml); off: the hare. Your own ~/.config/fastfetch always wins
+    property bool presetFetch: true         // fish's fastfetch shows the preset's fetch (services/FetchLogo.qml); off: your own ~/.config/fastfetch, or the hare
     property string wallpaperDir: "Pictures/Wallpapers"   // relative to $HOME, or absolute
     property string presetWallpaper: ""         // the preset's own desktop picture (assets/wallpapers/<file>); "" = none
     // critical warnings (services/Alerts.qml): the bar's module turns red and a card stays pinned until acknowledged

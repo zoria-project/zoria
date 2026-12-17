@@ -352,7 +352,7 @@ Singleton {
         // The id a preset gives its console palette when "Terminal palette" is auto. (It used to pick a fastfetch layout
         // too; fastfetch is no longer themed: your own fastfetch config is yours.)
         { group: "THEMES", target: "config", key: "fastfetchProfile", type: "string", label: "console palette of the preset", editorOnly: true },
-        { group: "THEMES", target: "config", key: "presetFetch", type: "bool", label: "the fetch shows the preset's logo (off: the hare; your own fastfetch config always wins)", noPreset: true },
+        { group: "THEMES", target: "config", key: "presetFetch", type: "bool", label: "the preset's fetch in fish (off: your own fastfetch config, or the hare)", noPreset: true },
 
         // ------------------------------------------------------------------ workspaces
         { group: "WORKSPACES", target: "kde", key: "desktops", type: "int", min: 1, max: 12, label: "virtual desktops" },

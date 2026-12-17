@@ -64,6 +64,8 @@ class WayfireTests(unittest.TestCase):
         self.assertIn("simple-tile", text.split("plugins =")[1].split("\n")[0])
         text, _ = wayfire.render(tokens("graphite-flow"), [], ROOT)
         self.assertNotIn("simple-tile", text)
+        text, _ = wayfire.render(tokens("redline"), [], ROOT)          # REDLINE tiles by default (the user, 2026-12-17)
+        self.assertIn("simple-tile", text.split("plugins =")[1].split("\n")[0])
 
     def test_abi_fragile_plugins_are_opt_in(self):
         text, log = wayfire.render(tokens("graphite-flow"), [], ROOT)
