@@ -5,7 +5,7 @@
 
 1. "CRT scanlines + grain" off: no panel draws the effect (the settings and admin panels used to, whatever the switch said).
 2. Colours taken from the wallpaper reach the terminal: alacritty's palette follows the shell's colours instead of keeping
-   the palette the preset named, and applying a preset brings the preset's palette back.
+   the palette the preset named, and "Reset preset to default" brings the preset's own colours back (applying it again keeps your changes).
 """
 import json
 import subprocess
@@ -72,7 +72,9 @@ def main():
     work = Path(tempfile.mkdtemp(prefix="revish-wt-"))
     # MAXIMALIST has the effect on; the same panel is looked at with the switch on and off.
     with session("MAXIMALIST", {"config.presetName": "MAXIMALIST", "config.visualizer": False}) as env:
-        for panel, action in (("settings", "panel:cfg"), ("admin", "ui:admin")):
+        # Settings is an application of its own since ROADMAP 7.3 (a window outside the shell): the grain is the
+        # shell's, so ADMIN, still a panel of the shell, is the one looked at
+        for panel, action in (("admin", "ui:admin"),):
             call(env, "setting", "config.crtEffects", "true")
             call(env, "run", action)
             time.sleep(2.5)
@@ -86,7 +88,7 @@ def main():
             time.sleep(1.0)
 
     with session("STANDARD", {"config.presetName": "STANDARD"}) as env:
-        named = json.loads((ROOT / "assets/terminal-palettes.json").read_text())["standard"]
+        own = json.loads((ROOT / "presets/standard.json").read_text())["values"]["theme.bg"].lower()
         picture = work / "wall.png"
         img = Image.new("RGB", (640, 360), "#3b1d5e")
         ImageDraw.Draw(img).rectangle((0, 200, 640, 360), fill="#e0732a")
@@ -98,12 +100,14 @@ def main():
         ok = wait(lambda: terminal(env).get("background", "").lower() == bg)
         check(ok, f"the terminal's background is the shell's ({terminal(env).get('background')} / {bg})")
         check(terminal(env).get("foreground", "").lower() == fg, f"and its text colour too ({terminal(env).get('foreground')} / {fg})")
-        check(bg != named[0].lower(), "which is not the palette the preset named")
-        call(env, "preset", "STANDARD")
+        check(bg != own, "which is not the preset's own ground")
+        # applying STANDARD again would keep the wallpaper's colours: a preset remembers your changes to it (services/
+        # PresetMemory.js). "Reset preset to default" (Settings → Changes) is what brings the preset's own back.
+        subprocess.run(["qs", "-p", str(ROOT), "ipc", "call", "settings", "invoke", "resetAllOverrides", "%5B%5D"], env=env, capture_output=True, text=True)
         # STANDARD's terminal follows the desktop ("config.terminalPalette": "shell"): its ground is the preset's own
         own = json.loads((ROOT / "presets/standard.json").read_text())["values"]["theme.bg"].lower()
         ok = wait(lambda: terminal(env).get("background", "").lower() == own)
-        check(ok, f"applying the preset brings the preset's own colours back to the terminal ({terminal(env).get('background')} / {own})")
+        check(ok, f"resetting the preset brings the preset's own colours back to the terminal ({terminal(env).get('background')} / {own})")
 
     print("FAILED: " + "; ".join(fails) if fails else "grain switch and wallpaper colours: all checks passed")
     return 1 if fails else 0

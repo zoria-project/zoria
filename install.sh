@@ -1,5 +1,5 @@
 #!/bin/sh
-# ZORIA installer for Hyprland and Wayfire (labwc is offered as experimental).
+# ZORIA installer for Hyprland and Wayfire (labwc was dropped on 2026-12-16; ROADMAP 184).
 #
 #   ./install.sh               ask what you want, show the plan, then do it (in a terminal: full-screen pages, the keys
 #                              at the foot of each; --plain asks in plain lines instead)
@@ -12,10 +12,10 @@
 #   ./install.sh --no-fish-profile   with any of the above that install: leave out the profile for interactive fish
 #                              (and take away one that was installed); without it the profile goes in beside your
 #                              config.fish, which is never touched: ls, ll and la through eza, and the usual shortcuts
-#   ./install.sh --help        every option of the setup itself (--preset, --labwc, --sddm, --greeter, --system ...)
+#   ./install.sh --help        every option of the setup itself (--preset, --sddm, --greeter, --system ...)
 #
 # It asks five things, each with what is on this computer already marked:
-#   1. the compositors (at least one: Hyprland and Wayfire are supported, labwc is experimental)
+#   1. the compositors (at least one: Hyprland or Wayfire)
 #   2. the look to start on (the preset families; every one can be changed later in Settings)
 #   3. optional software, by kind: terminals, file managers, browsers, media, virtual machines, containers, local AI
 #   4. what ZORIA's own features use and is missing here
@@ -176,7 +176,6 @@ entries() {
         flags=""
         describe_entry "$name"
         [ -n "$all" ] && flags="installed"
-        case "$name" in labwc) flags="$flags warn" ;; esac
         case "$nl${2:-}" in *"$nl$name$nl"*) flags="$flags on" ;; esac
         printf 'I\t%s\t%s\t%s\t%s\n' "$name" "$label" "$words" "$flags"
     done
@@ -234,7 +233,7 @@ width=$( (stty size 2>/dev/null || echo "24 100") | cut -d' ' -f2); case "$width
 [ "$width" -gt 120 ] && width=120; [ "$width" -lt 50 ] && width=50
 wrap() { printf '%s\n' "$1" | fold -s -w $((width - 9)) | sed 's/[[:space:]]*$//; s/^/        /'; }
 
-say "${A}ZORIA${N}  ${B}SETUP${N}   ·   Hyprland / Wayfire / labwc (experimental)"
+say "${A}ZORIA${N}  ${B}SETUP${N}   ·   Hyprland / Wayfire"
 say "${D}Nothing is installed or changed until you have seen the plan and said yes.${N}"
 
 # ---------------------------------------------------------------------------------------------- welcome
@@ -267,11 +266,10 @@ want() {
 want_all() { old=$IFS; IFS=$nl; for e in $1; do IFS=$old; want "$e"; IFS=$nl; done; IFS=$old; }
 
 # ---------------------------------------------------------------------------------------------- 1. the compositors
-title "1. Compositors" "Hyprland and Wayfire are supported; labwc is experimental. At least one; you pick one at login."
+title "1. Compositors" "Hyprland and Wayfire. At least one; you pick one at login."
 comps_all="hyprland${tab}tiling and floating, the most effects
-wayfire${tab}floating, plugins, the 3D desktop
-labwc${tab}EXPERIMENTAL: light stacking windows; parts of ZORIA are missing there"
-there=""; for c in hyprland wayfire labwc; do have "$c" && there="$there $c"; done
+wayfire${tab}floating, plugins, the 3D desktop"
+there=""; for c in hyprland wayfire; do have "$c" && there="$there $c"; done
 if [ -z "$ui" ]; then
     show "$comps_all"
     if [ -n "$there" ]; then say "${D}Here already:$there. Add more?${N}"; else say "${Y}None is installed yet: pick at least one.${N}"; fi
@@ -280,7 +278,7 @@ compositors=""; comp_note=""
 while :; do
     if [ -n "$ui" ]; then
         entries "$comps_all" > "$spec"
-        page multi 1 "Compositors" "Hyprland and Wayfire are supported; labwc is experimental. You pick one at login.$([ -n "$there" ] && printf ' Here already:%s; add more if you like.' "$there" || printf ' None is installed yet: pick at least one.')$comp_note" \
+        page multi 1 "Compositors" "Hyprland and Wayfire. You pick one at login.$([ -n "$there" ] && printf ' Here already:%s; add more if you like.' "$there" || printf ' None is installed yet: pick at least one.')$comp_note" \
             || { show "$comps_all"; choose "$(first_column "$comps_all")"; }
         comp_note=" ZORIA needs one of them."
     else choose "$(first_column "$comps_all")"; fi
@@ -290,11 +288,7 @@ while :; do
     say "${R}ZORIA needs one of them.${N}"
 done
 want_all "$compositors"
-# labwc (experimental since 2026-12-09) newly chosen gets ZORIA's configuration written; one that is here already
-# keeps yours (--labwc asks for it)
-want_labwc=""
-case "$nl$compositors" in *"${nl}labwc$nl"*) case " $there " in *" labwc "*) ;; *) want_labwc=1 ;; esac ;; esac
-sessions=""; for c in hyprland wayfire labwc; do case "$nl$compositors $there " in *"$nl$c$nl"*|*" $c "*) sessions="$sessions $c" ;; esac; done
+sessions=""; for c in hyprland wayfire; do case "$nl$compositors $there " in *"$nl$c$nl"*|*" $c "*) sessions="$sessions $c" ;; esac; done
 
 # ---------------------------------------------------------------------------------------------- 2. the look
 title "2. The look to start on" "A preset is a whole desktop: colours, shapes, the bar, the launcher. Settings → Presets changes it any time."
@@ -335,7 +329,7 @@ else say "${D}given on the command line: $preset${N}"; fi
 
 # ---------------------------------------------------------------------------------------------- 3. optional software
 title "3. Optional software" "None of it is needed. Pick what you want on this desktop; what is here already is marked."
-asked=" hyprland wayfire labwc "               # packages a question above already covered: not asked twice below
+asked=" hyprland wayfire "               # packages a question above already covered: not asked twice below
 [ -n "$ui" ] && : > "$spec"
 software=""         # every entry offered on the page, to tick the right ones off afterwards
 group() {           # group TITLE ITEMS ("name<TAB>words" lines)
@@ -562,7 +556,7 @@ if [ -n "$ui" ] && [ -z "$plan_only" ]; then
             printf 'T\tprograms      sudo pacman -U (the downloads, from %s)\n' "$cache"
             printf 'T\t              not verified by a signature: you trust what github.com/Re-V0 serves over HTTPS\n'
         fi
-        printf 'T\tZORIA         the look: %s%s\n' "$preset" "$([ -n "$want_labwc" ] && printf ' · labwc (experimental) gets its configuration (yours is backed up first)')"
+        printf 'T\tZORIA         the look: %s\n' "$preset"
         printf 'T\tparts         %s\n' "$(parts_plan)"
         [ -n "$fish_plan" ] && printf 'T\tfish          %s\n' "$fish_plan"
         printf 'T\tlogin screen  a ZORIA entry for:%s (needs root: /usr/share/wayland-sessions)\n' "$sessions"
@@ -587,7 +581,7 @@ if [ -n "$apps" ]; then
     say "  ${B}programs${N}      sudo pacman -U $(oneline "$files")"
     say "                ${Y}not verified by a signature: you trust what github.com/Re-V0 serves over HTTPS${N}"
 fi
-say "  ${B}ZORIA${N}         the look: $preset$([ -n "$want_labwc" ] && printf ' · labwc (experimental) gets its configuration (yours is backed up first)')"
+say "  ${B}ZORIA${N}         the look: $preset"
 say "  ${B}parts${N}         $(parts_plan)"
 case ",$without," in *,icons,*) ;; *) say "  ${B}icon themes${N}   Suru++ Asprómauros, Cawnonical Mono-Glyph (Black) into ~/.local/share/icons ${D}(upstream authors & licences kept)${N}" ;; esac
 [ -n "$fish_plan" ] && say "  ${B}fish${N}          $fish_plan"
@@ -626,7 +620,7 @@ if [ -n "$packages" ]; then
     else
         say ""; say "${B}Run this, then the installer again:${N}"; say "  sudo pacman -S --needed $(oneline "$packages")"
         # a compositor that was only just chosen is not here yet: the setup would have nothing to set up
-        case "$nl$packages$nl" in *"${nl}hyprland$nl"*|*"${nl}wayfire$nl"*|*"${nl}labwc$nl"*) [ -n "$there" ] || { say "${D}No compositor is installed yet, so the setup waits for that.${N}"; exit 0; } ;; esac
+        case "$nl$packages$nl" in *"${nl}hyprland$nl"*|*"${nl}wayfire$nl"*) [ -n "$there" ] || { say "${D}No compositor is installed yet, so the setup waits for that.${N}"; exit 0; } ;; esac
     fi
 fi
 if [ -n "$apps" ]; then
@@ -651,7 +645,6 @@ fi
 # ---- the setup itself: the packages are this script's business, the login-screen entries the setup's (with root if allowed)
 say ""
 set -- --preset "$preset" --no-packages
-[ -n "$want_labwc" ] && set -- "$@" --labwc
 [ -n "$root_ok" ] && set -- "$@" --system
 [ -n "$without" ] && set -- "$@" --without "$without"
 [ -n "$with" ] && set -- "$@" --with "$with"

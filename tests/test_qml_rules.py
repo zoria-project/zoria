@@ -430,6 +430,22 @@ class Imports(unittest.TestCase):
                 missing.append(str(p.relative_to(ROOT)))
         self.assertEqual(missing, [])
 
+    def test_a_file_that_uses_a_service_imports_them(self):
+        # The same for the singletons of qs.services: a bar chip called Ui without the import and threw on every hover
+        # (modules/bar/Chip.qml, 2026-12-16), which no test that only opens things over IPC reaches.
+        import re
+        names = [p.stem for p in (ROOT / "services").glob("*.qml") if "pragma Singleton" in p.read_text()]
+        pattern = re.compile(r"(?<![\w.])(" + "|".join(names) + r")\.[a-z]")
+        missing = []
+        for p in list((ROOT / "modules").rglob("*.qml")) + list((ROOT / "components").glob("*.qml")):
+            text = p.read_text()
+            code = re.sub(r"//[^\n]*", "", text)
+            code = re.sub(r'"(?:[^"\\\n]|\\.)*"', '""', code)
+            if pattern.search(code) and "import qs.services" not in text:
+                missing.append(f"{p.relative_to(ROOT)}: {pattern.search(code).group(0)}")
+        self.assertEqual(missing, [])
+
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -74,7 +74,7 @@ class Probe(unittest.TestCase):
 class Wiring(unittest.TestCase):
     def test_the_bar_the_cards_and_the_settings_know_the_warnings(self):
         read = lambda p: (ROOT / p).read_text()
-        self.assertIn("AlertChip {}", read("modules/bar/Bar.qml"))
+        self.assertRegex(read("modules/bar/Bar.qml"), r"AlertChip \{[^}]*\}")      # with its island group since the islands (7.x)
         self.assertIn("model: Alerts.shown", read("modules/notifications/Popups.qml"))
         self.assertIn('[Quickshell.shellPath("bin/revish-helper"), "alerts"]', read("services/Alerts.qml"))
         settings = read("services/Settings.qml")

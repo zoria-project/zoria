@@ -701,6 +701,7 @@ PanelWindow {
         }
 
         ColumnLayout {
+            id: cardColumn
             anchors.fill: parent
             anchors.margins: root.glassStart ? 7 : Theme.pad + 4
             anchors.topMargin: root.glassStart ? 7 : Theme.pad + 4
@@ -712,7 +713,7 @@ PanelWindow {
                 TypeText {
                     id: header
                     // the name keeps its room; the line of hints beside it is what gives way (it cut the name to "RUN // 200 r…")
-                    Layout.maximumWidth: parent.width * 0.7
+                    Layout.maximumWidth: cardColumn.width * 0.7     // the column's width, set from outside: the row's own, read in its own pass, made it rearrange again
                     elide: Text.ElideRight
                     content: root.clipMode
                         ? "CLIPBOARD // " + (Clipboard.backend === "none" ? "no backend (install cliphist or run copyq)" : Clipboard.backend + " · " + root.results.length)

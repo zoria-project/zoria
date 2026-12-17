@@ -15,8 +15,12 @@ Rectangle {
     property bool bare: false      // a GlassSurface underneath supplies tint, gloss and borders
     color: Theme.bg
     radius: Config.surfaceStyle === "bevel" || Config.surfaceStyle === "slab" || Config.surfaceStyle === "hud" ? 0 : Config.surfaceStyle === "glass" ? (Theme.aeroBar ? Theme.radius : Math.max(10, Theme.radius)) : Theme.radius
-    border.width: Config.surfaceStyle === "flat" ? (Config.flatBorders ? Theme.border : 0) : Config.surfaceStyle === "bevel" ? Math.max(2, Theme.border) : Theme.border
+    readonly property int edgeWidth: Config.surfaceStyle === "flat" ? (Config.flatBorders ? Theme.border : 0) : Config.surfaceStyle === "bevel" ? Math.max(2, Theme.border) : Theme.border
+    border.width: dashed ? 0 : edgeWidth
     readonly property bool gradientEdge: Config.borderGradient.length >= 2 && (Config.surfaceStyle === "glass" || Config.checkerTrim) && !root.plain
+    // Dashed pixel frames (Config.borderDash, REDLINE): the frame drawn as dashes in the border's colour instead of a line;
+    // the bar and its islands (glassChrome) keep a solid edge
+    readonly property bool dashed: Config.borderDash > 0 && edgeWidth > 0 && !root.bare && !root.glassChrome && !gradientEdge && Config.surfaceStyle !== "bevel"
     border.color: gradientEdge ? "transparent" : Config.surfaceStyle === "glass" ? Qt.alpha(Theme.fg, 0.25) : Theme.line
 
     Rectangle {
@@ -192,6 +196,26 @@ Rectangle {
         Component.onCompleted: requestPaint()
         Connections { target: Config; function onCheckerTrimChanged() { checkerCanvas.requestPaint() } }
         Connections { target: Theme; function onAccentChanged() { checkerCanvas.requestPaint() } }
+    }
+
+    Shape {
+        visible: root.dashed
+        z: 9
+        anchors.fill: parent
+        ShapePath {
+            strokeColor: root.border.color
+            strokeWidth: root.edgeWidth
+            fillColor: "transparent"
+            strokeStyle: ShapePath.DashLine
+            dashPattern: [Config.borderDash / Math.max(1, root.edgeWidth), Config.borderDash / Math.max(1, root.edgeWidth)]
+            capStyle: ShapePath.FlatCap
+            joinStyle: ShapePath.MiterJoin
+            PathRectangle {
+                x: root.edgeWidth / 2; y: root.edgeWidth / 2
+                width: Math.max(0, root.width - root.edgeWidth); height: Math.max(0, root.height - root.edgeWidth)
+                radius: Math.max(0, root.radius - root.edgeWidth / 2)
+            }
+        }
     }
 
     Brackets { visible: root.brackets && Theme.brackets; z: 10 }

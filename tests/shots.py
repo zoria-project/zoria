@@ -54,7 +54,9 @@ def fixed_apps(work):
             target = share / entry.name
             if entry.name != "applications" and not (target.exists() or target.is_symlink()):
                 target.symlink_to(entry)
-    return {"XDG_DATA_DIRS": f"{FIXTURES}:{share}", "XDG_DATA_HOME": str(Path(work) / "data")}
+    # and one name on every machine: no account is called re-v, so the greeting and the launcher say "Re-v" and never
+    # the real name of whoever makes the references (services/Avatar.qml reads it from getent passwd "$USER")
+    return {"XDG_DATA_DIRS": f"{FIXTURES}:{share}", "XDG_DATA_HOME": str(Path(work) / "data"), "USER": "re-v", "LOGNAME": "re-v"}
 
 
 def diff(a, b):

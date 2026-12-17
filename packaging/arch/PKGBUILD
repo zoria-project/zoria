@@ -57,6 +57,7 @@ optdepends=(
     'ttf-fira-sans: GHOST headings and clock'
     'wlopm: turning the screens off after inactivity on Wayfire and labwc'
     'ttf-iosevka-nerd: GHOST and its variants'
+    'terminus-font: REDLINE (its pixel monospace)'
     'papirus-icon-theme: full colour icon theme for applications and settings'
     'wlr-randr: screen resolution and scale on Wayfire and labwc'
     'fuse3: zoriafs, the desktop filesystem, STYX and Linux namespaces'

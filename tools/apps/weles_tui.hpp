@@ -249,7 +249,14 @@ class WelesTui {
         int selected = 0;
         if (project && win.root.isEmpty())
             win.setRoot(path, false);
-        bool waiting = project && win.indexing;
+        // The window's index runs on a thread and hands its list back through the event queue, which the terminal's
+        // loop did not always deliver: the palette then said "Indexing…" for good (tests/test_weles_tui.py, 2026-12-16).
+        // Here the list is made at once when it is not there yet; scanFolder stops at 60000 files.
+        if (project && win.files.isEmpty() && !win.root.isEmpty()) {
+            static const std::atomic_bool never{false};
+            win.files = scanFolder(win.root, never);
+        }
+        bool waiting = project && win.files.isEmpty() && win.indexing;
         for (;;) {
             QStringList entries;
             if (project) {

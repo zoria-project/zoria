@@ -68,8 +68,18 @@ def main():
         check(wait(lambda: app("shown") == "BAR"), f"on the page asked for ({app('shown')!r})")
         check(wait(lambda: call("panel", "page") == "BAR"), "and the shell knows which page it shows")
         time.sleep(2)
+        # one window, not two: the shell once also opened its own Settings panel beside the application (the user, 2026-12-16)
+        from privatewl import wayfire_call
+        def windows():
+            return [v for v in wayfire_call(env, "window-rules/list-views") or [] if v.get("type") == "toplevel"]
+        wins = windows()
+        check(len(wins) == 1, f"one window for the settings ({len(wins)}: {[w.get('title') for w in wins]})")
         subprocess.run(["grim", str(SHOTS / "settings-app.png")], env=env)
 
+        call("panel", "bring", "cfg")                   # what the menu entry runs (revish-settings.desktop)
+        time.sleep(1.5)
+        wins = windows()
+        check(len(wins) == 1 and len(apps()) == 1, f"the menu entry brings the same window ({len(wins)} windows)")
         call("panel", "domain", "DOCK")
         check(wait(lambda: app("shown") == "DOCK") and len(apps()) == 1, "turning to another page reaches the same window")
 

@@ -114,11 +114,12 @@ PanelWindow {
     function doAction(k) {
         k = String(k || "")
         if (k.indexOf("q:") === 0) { Cart.goTo(k.slice(2)); return }
+        if (k.indexOf("m:") === 0) { Cart.playLocal(parseInt(k.slice(2))); return }
         if (k.indexOf("p:") === 0) { const p = Media.players.find(x => x.dbusName === k.slice(2)); if (p) Media.pin(p); return }
         switch (k) {
-        case "music:prev": Media.previous(); break
-        case "music:play": Media.toggle(); break
-        case "music:next": Media.next(); break
+        case "music:prev": if (Cart.localMode) Cart.localStep(-1); else Media.previous(); break
+        case "music:play": if (Cart.localMode) Cart.localToggle(); else Media.toggle(); break
+        case "music:next": if (Cart.localMode) Cart.localStep(1); else Media.next(); break
         case "music:player": Quickshell.execDetached(["sh", Quickshell.shellPath("scripts/app.sh"), "music"]); break
         case "set:game": Game.toggle(); break
         case "set:seans": Cinema.toggle(); break
@@ -139,13 +140,14 @@ PanelWindow {
         else Cart.close()
     }
     function act(word) {
+        if (Cart.viewing) { viewer.act(word); return }          // a video or a picture in front takes every word
         switch (word) {
         case "up": case "down": case "left": case "right": move(word); break
         case "accept": accept(); break
         case "back": back(); break
         case "next": Cart.step(1); break
         case "prev": Cart.step(-1); break
-        case "x": Media.toggle(); break
+        case "x": if (Cart.localMode) Cart.localToggle(); else Media.toggle(); break
         case "y": Cart.refresh(); break
         case "home": Cart.setPivot(0); break
         case "menu": case "leave": Cart.close(); break
@@ -178,6 +180,7 @@ PanelWindow {
             else if (k === Qt.Key_Backtab || (k === Qt.Key_Tab && shift) || k === Qt.Key_PageUp || k === Qt.Key_Q) win.act("prev")
             else if (k === Qt.Key_Tab || k === Qt.Key_PageDown || k === Qt.Key_E) win.act("next")
             else if (k === Qt.Key_X || k === Qt.Key_P || k === Qt.Key_MediaTogglePlayPause) win.act("x")
+            else if (k === Qt.Key_Y) win.act("y")
             else if (k === Qt.Key_Home) win.act("home")
             else if (k === Qt.Key_F10 || k === Qt.Key_Menu) win.act("leave")
             else if (k === Qt.Key_MediaNext) Media.next()
@@ -186,7 +189,7 @@ PanelWindow {
             ev.accepted = true
         }
     }
-    MouseArea { anchors.fill: parent; acceptedButtons: Qt.RightButton; onClicked: win.back() }
+    MouseArea { anchors.fill: parent; acceptedButtons: Qt.RightButton; onClicked: win.act("back") }
 
     // ---------------------------------------------------------------- the ground: the pivot's name, huge and faint
     Text {
@@ -480,13 +483,15 @@ PanelWindow {
                             width: 330 * win.u
                             Text {
                                 width: parent.width
-                                text: Media.hasTrack ? (Media.title || "untitled") : "nothing is playing"
+                                text: Cart.localTrack ? Cart.localTrack.name : Media.hasTrack ? (Media.title || "untitled") : Cart.music.length ? "your music" : "nothing is playing"
                                 color: Theme.fg; elide: Text.ElideRight
                                 font.family: CartStyle.face; font.pixelSize: Math.round(19 * win.u); font.weight: Font.Light
                             }
                             Text {
                                 width: parent.width
-                                text: Media.hasTrack ? [Media.artist, Media.active.identity].filter(s => !!s).join(" · ") : "music, a film, anything with a player"
+                                text: Cart.localTrack ? [Cart.localTrack.album, "CART"].filter(s => !!s).join(" · ")
+                                    : Media.hasTrack ? [Media.artist, Media.active.identity].filter(s => !!s).join(" · ")
+                                    : Cart.music.length ? Cart.music.length + " tracks, played here" : "music, a film, anything with a player"
                                 color: win.dim; elide: Text.ElideRight
                                 font.family: CartStyle.face; font.pixelSize: Math.round(14 * win.u)
                             }
@@ -570,7 +575,12 @@ PanelWindow {
             interactive: false
             contentWidth: width
             readonly property var others: Media.players.filter(p => !Media.active || p.dbusName !== Media.active.dbusName)
-            readonly property var rows: Cart.queue.has && Cart.queue.tracks.length
+            // CART's own player: the Music folder, seven rows around the focused one
+            readonly property int libFocus: Cart.focusKey.indexOf("m:") === 0 ? parseInt(Cart.focusKey.slice(2)) : Math.max(0, Cart.localIndex)
+            readonly property int libFrom: Math.max(0, Math.min(libFocus - 3, Cart.music.length - 7))
+            readonly property var rows: Cart.localMode
+                ? Cart.music.slice(libFrom, libFrom + 7).map((t, i) => ({ key: "m:" + (libFrom + i), n: libFrom + i + 1, title: t.name, sub: t.album, now: libFrom + i === Cart.localIndex }))
+                : Cart.queue.has && Cart.queue.tracks.length
                 ? Cart.queue.tracks.map(t => ({ key: "q:" + t.id, title: t.title || "untitled", sub: t.artist, now: t.id === Cart.queue.current }))
                 : others.map(p => ({ key: "p:" + p.dbusName, title: p.trackTitle || p.identity || "a player", sub: (p.trackArtist ? p.trackArtist + " · " : "") + (p.identity || ""),
                                      now: false }))
@@ -585,7 +595,7 @@ PanelWindow {
                     Image {
                         id: coverPic
                         anchors.fill: parent
-                        source: Media.hasPlayer ? Media.art : ""
+                        source: !Cart.localMode && Media.hasPlayer ? Media.art : ""
                         visible: status === Image.Ready
                         fillMode: Image.PreserveAspectCrop
                         sourceSize.width: 800
@@ -605,14 +615,16 @@ PanelWindow {
                     width: Math.min(600 * win.u, parent.width - x - 440 * win.u)
                     spacing: 10 * win.u
                     Text {
-                        text: Media.hasTrack ? (Media.playing ? "NOW PLAYING" : "PAUSED") : "NOTHING IS PLAYING"
+                        text: Cart.localMode ? (Cart.localTrack ? (Cart.localPlaying ? "NOW PLAYING" : "PAUSED") : "YOUR MUSIC")
+                            : Media.hasTrack ? (Media.playing ? "NOW PLAYING" : "PAUSED") : "NOTHING IS PLAYING"
                         color: Theme.accent
                         font.family: CartStyle.face; font.pixelSize: Math.round(15 * win.u); font.weight: Font.DemiBold
                         font.letterSpacing: 2.4 * win.u
                     }
                     Text {
                         width: parent.width
-                        text: Media.hasTrack ? (Media.title || "untitled") : "start a player"
+                        text: Cart.localMode ? (Cart.localTrack ? Cart.localTrack.name : (Cart.music.length ? Cart.music.length + " tracks" : "no music found"))
+                            : Media.hasTrack ? (Media.title || "untitled") : "start a player"
                         color: Theme.fg
                         wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight
                         font.family: CartStyle.face; font.pixelSize: Math.round(54 * win.u); font.weight: Font.Light
@@ -620,29 +632,34 @@ PanelWindow {
                     }
                     Text {
                         width: parent.width
-                        text: Media.hasTrack ? [Media.artist, String(Media.active.trackAlbum || "")].filter(s => !!s).join(" — ")
+                        text: Cart.localMode ? (Cart.localTrack ? Cart.localTrack.album : (Cart.music.length ? "from your Music folder, played here" : "put music in your Music folder"))
+                            : Media.hasTrack ? [Media.artist, String(Media.active.trackAlbum || "")].filter(s => !!s).join(" — ")
                                              : "music, a film or a video in the browser all show here"
                         color: win.dim; elide: Text.ElideRight
                         font.family: CartStyle.face; font.pixelSize: Math.round(24 * win.u); font.weight: Font.Light
                     }
                     Item { width: 1; height: 26 * win.u }
                     Rectangle {
-                        visible: Media.hasTrack && Media.len > 0
+                        visible: Cart.localMode ? Cart.localLen > 0 : Media.hasTrack && Media.len > 0
                         width: parent.width; height: Math.max(2, 4 * win.u)
                         color: Qt.tint(Theme.bg, Qt.rgba(1, 1, 1, 0.14))
-                        Rectangle { width: parent.width * Media.frac; height: parent.height; color: Theme.accent }
+                        Rectangle { width: parent.width * (Cart.localMode ? (Cart.localLen > 0 ? Cart.localPos / Cart.localLen : 0) : Media.frac); height: parent.height; color: Theme.accent }
                     }
                     Item {
-                        visible: Media.hasTrack && Media.len > 0
+                        visible: Cart.localMode ? Cart.localLen > 0 : Media.hasTrack && Media.len > 0
                         width: parent.width; height: 22 * win.u
-                        Text { text: Media.fmtTime(Media.pos); color: win.dim; font.family: CartStyle.face; font.pixelSize: Math.round(15 * win.u) }
-                        Text { anchors.right: parent.right; text: Media.fmtTime(Media.len); color: win.dim; font.family: CartStyle.face; font.pixelSize: Math.round(15 * win.u) }
+                        Text { text: Cart.localMode ? Media.fmtTime(Cart.localPos / 1000) : Media.fmtTime(Media.pos); color: win.dim; font.family: CartStyle.face; font.pixelSize: Math.round(15 * win.u) }
+                        Text { anchors.right: parent.right; text: Cart.localMode ? Media.fmtTime(Cart.localLen / 1000) : Media.fmtTime(Media.len); color: win.dim; font.family: CartStyle.face; font.pixelSize: Math.round(15 * win.u) }
                     }
                     Item { width: 1; height: 14 * win.u }
                     Row {
                         spacing: 18 * win.u
                         Repeater {
-                            model: Media.hasPlayer ? [
+                            model: Cart.localMode ? [
+                                { k: "music:prev", g: CartStyle.gPrev, lit: false, on: Cart.music.length > 0 },
+                                { k: "music:play", g: Cart.localPlaying ? CartStyle.gPause : CartStyle.gPlay, lit: true, on: Cart.music.length > 0 },
+                                { k: "music:next", g: CartStyle.gNext, lit: false, on: Cart.music.length > 0 }
+                            ] : Media.hasPlayer ? [
                                 { k: "music:prev", g: CartStyle.gPrev, lit: false, on: Media.canPrevious() },
                                 { k: "music:play", g: Media.playing ? CartStyle.gPause : CartStyle.gPlay, lit: true, on: true },
                                 { k: "music:next", g: CartStyle.gNext, lit: false, on: Media.canNext() }
@@ -670,7 +687,7 @@ PanelWindow {
                         }
                     }
                     Text {
-                        visible: !Media.hasPlayer
+                        visible: false
                         text: "Enter opens the music player"
                         color: win.dim
                         font.family: CartStyle.face; font.pixelSize: Math.round(16 * win.u)
@@ -683,7 +700,7 @@ PanelWindow {
                     width: 400 * win.u
                     spacing: 4 * win.u
                     Text {
-                        text: Cart.queue.has ? "UP NEXT" : mp.others.length ? "ALSO PLAYING" : "UP NEXT"
+                        text: Cart.localMode ? "YOUR MUSIC" : Cart.queue.has ? "UP NEXT" : mp.others.length ? "ALSO PLAYING" : "UP NEXT"
                         color: win.dim
                         font.family: CartStyle.face; font.pixelSize: Math.round(15 * win.u); font.weight: Font.DemiBold
                         font.letterSpacing: 2.4 * win.u
@@ -706,7 +723,7 @@ PanelWindow {
                                 Text {
                                     anchors.verticalCenter: parent.verticalCenter
                                     width: 22 * win.u
-                                    text: modelData.now ? CartStyle.gPlay : String(index + 1)
+                                    text: modelData.now ? CartStyle.gPlay : String(modelData.n || index + 1)
                                     color: modelData.now ? Theme.accent : win.faint
                                     font.family: modelData.now ? CartStyle.glyphs : CartStyle.face
                                     font.pixelSize: Math.round(15 * win.u)
@@ -733,7 +750,7 @@ PanelWindow {
                         visible: mp.rows.length === 0
                         width: parent.width
                         wrapMode: Text.Wrap
-                        text: Media.hasPlayer ? "This player keeps no queue to show." : "Nothing waits to be played."
+                        text: Cart.localMode ? "No music in your Music folder." : Media.hasPlayer ? "This player keeps no queue to show." : "Nothing waits to be played."
                         color: win.faint
                         font.family: CartStyle.face; font.pixelSize: Math.round(19 * win.u); font.weight: Font.Light
                     }
@@ -782,7 +799,7 @@ PanelWindow {
                         label: modelData.name
                         labelSize: 22 * win.u
                         sub: Qt.formatDate(new Date(modelData.when * 1000), "d MMM yyyy")
-                        run: () => Cart.openFile(modelData.path)
+                        run: () => Cart.view("video", index)
                     }
                 }
                 Text {
@@ -823,7 +840,7 @@ PanelWindow {
                         glyph: CartStyle.gPicture
                         label: modelData.name
                         sub: Qt.formatDate(new Date(modelData.when * 1000), "d MMMM yyyy")
-                        run: () => Cart.openFile(modelData.path)
+                        run: () => Cart.view("picture", index)
                     }
                 }
                 Text {
@@ -935,4 +952,7 @@ PanelWindow {
             }
         }
     }
+
+    // a video or a picture, full screen inside CART (Cart.view)
+    CartViewer { id: viewer; anchors.fill: parent; u: win.u; z: 100 }
 }

@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-HEADS = ["STANDARD", "VESPER", "PORCELAIN", "CIRRUS", "HALCYON", "GHOST", "SLAB WORKSPACE", "WONDERLAND", "ATTACHE"]   # ATTACHE: the last, for one kind of laptop (ROADMAP 31)
+HEADS = ["STANDARD", "VESPER", "PORCELAIN", "CIRRUS", "HALCYON", "GHOST", "REDLINE", "SLAB WORKSPACE", "WONDERLAND", "ATTACHE"]   # ATTACHE: the last, for one kind of laptop (ROADMAP 31)
 VARIANTS = {"STANDARD": ["GRAPHITE FLOW", "MIDNIGHT"], "PORCELAIN": ["POLAR LIGHT"], "CIRRUS": ["AURORA GLASS"],
             "GHOST": ["NET DIVE", "CHROME CITY", "NEON NOIR", "BLACKOUT", "TERMINAL"],
             "SLAB WORKSPACE": ["BLACK/RED", "RIO"]}
@@ -307,6 +307,55 @@ class WonderlandSurrealism(unittest.TestCase):
         self.assertIn("id: checkerCanvas", (ROOT / "components/Box.qml").read_text())
         self.assertTrue((ROOT / "modules/launcher/LookingGlassLauncher.qml").is_file())
         self.assertTrue((ROOT / "modules/launcher/CommandCenter.qml").is_file())
+
+
+class Redline(unittest.TestCase):
+    """REDLINE (group Neon): a rainy rooftop under red signs. A slim top bar of small rounded chips, each group's island in
+    a colour of its own (config.barIslandTints), a pixel monospace that keeps the Nerd glyphs (Terminus, with the
+    packaged Symbols Nerd Font behind it), dashed pixel frames (config.borderDash), light scanlines and a floating dock."""
+    def test_neon_chips_on_a_violet_night(self):
+        p = json.loads((ROOT / "presets/redline.json").read_text())
+        v = p["values"]
+        self.assertEqual((p["name"], p["group"], p.get("variantOf")), ("REDLINE", "Neon", None))
+        self.assertEqual((v["config.barIslands"], v["config.barPosition"], v["config.desktopLayout"], v["config.dockStyle"]),
+                         (True, "top", "panel+dock", "floating"))
+        self.assertTrue(32 <= v["config.barHeight"] <= 36)
+        self.assertEqual((v["theme.accent"], v["theme.onAccent"], v["theme.liveColor"], v["theme.amber"]), ("#ff2a55", "#0c0a10", "#19b39b", "#f2d43a"))
+        tints = v["config.barIslandTints"]
+        self.assertEqual(set(tints.values()), {"#ff2a55", "#19b39b", "#f2d43a", "#46b8ff", v["theme.fg"]})
+        self.assertLessEqual(set(tints), set(re.search(r"barGroups: \[([^\]]*)\]", (ROOT / "config/Config.qml").read_text()).group(1)
+                                                  .replace('"', "").replace(" ", "").split(",")))
+        for tint in tints.values():                                          # the text on each island's wash of its colour
+            mixed = "#" + "".join(f"{round(a + (b - a) * 0.2):02x}" for a, b in
+                                  zip(*(([int(h[i:i + 2], 16) for i in (1, 3, 5)]) for h in (v["theme.bg"], tint))))
+            self.assertGreaterEqual(contrast(v["theme.fg"], mixed), 7, tint)
+        self.assertGreaterEqual(contrast(v["theme.fg"], v["theme.bg"]), 7)
+        self.assertGreaterEqual(contrast(v["theme.fgDim"], v["theme.bgRaised"]), 4.5)
+        self.assertGreaterEqual(contrast(v["theme.accent"], v["theme.onAccent"]), 4.5)
+        self.assertGreaterEqual(contrast(v["theme.accent"], v["theme.bg"]), 4.5)
+        self.assertNotEqual(v["theme.accent"], v["theme.critical"])
+        self.assertEqual((v["theme.font"], v["theme.terminalFont"]), ("Terminus", "Terminus"))
+        self.assertIn("terminus-font", (ROOT / "packaging/arch/PKGBUILD").read_text())
+        self.assertGreater(v["config.borderDash"], 0)
+        self.assertIs(v["config.crtEffects"], True)
+        self.assertLessEqual(v["config.scanlineOpacity"], 0.1)              # a light CRT mood
+        self.assertEqual(v["config.presetWallpaper"], "redline-rooftop-quiet.png")
+
+    def test_the_new_knobs_are_wired(self):
+        box = (ROOT / "components/Box.qml").read_text()
+        self.assertIn("Config.borderDash > 0", box)
+        self.assertIn("strokeStyle: ShapePath.DashLine", box)
+        self.assertIn("Config.barIslandTints", (ROOT / "modules/bar/Bar.qml").read_text())
+        s = (ROOT / "services/Settings.qml").read_text()
+        self.assertIn('key: "barIslandTints", type: "map"', s)
+        self.assertIn('key: "borderDash", type: "int"', s)
+
+    def test_frame_scheme_and_login(self):
+        frames = json.loads((ROOT / "assets/frames.json").read_text())
+        self.assertEqual(frames["presets"]["redline"]["border.active"].lower(), "#ff2a55")
+        self.assertEqual(frames["schemes"]["redline"]["highlight"].lower(), "#ff2a55")
+        locks = json.loads((ROOT / "assets/locks.json").read_text())["locks"]
+        self.assertEqual(locks["redline"]["greeter"], "redline-rooftop.png")
 
 
 if __name__ == "__main__":

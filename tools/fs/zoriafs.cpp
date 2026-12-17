@@ -29,8 +29,10 @@
 //   {"ev":"task", "cmd":"done", "id":"..."}   {"ev":"task", "cmd":"add", "text":"buy milk 14:30"}
 //   {"ev":"raven_send", "peer":"thinkpad", "name":"file.pdf", "path":"/run/.../file.pdf"}
 //   {"ev":"plumb", "kind":"file", "verb":"lock", "target":"/tmp/a", "extra":"", "action":"locket:lock"}
+//     (taken by a program reading a STYX port: "action":"port:edit", "port":"edit", "delivered":N, "fallback":"weles:open";
+//      the shell runs nothing for it)
 
-#define FUSE_USE_VERSION 31
+#define FUSE_USE_VERSION 312
 #include <fuse3/fuse.h>
 
 #include "../helper/json.hpp"
@@ -47,6 +49,8 @@
 
 #include <atomic>
 #include <cerrno>
+#include <chrono>
+#include <condition_variable>
 #include <csignal>
 #include <cstdio>
 #include <cstdlib>
@@ -58,7 +62,9 @@
 #include <regex>
 #include <iostream>
 #include <map>
+#include <memory>
 #include <mutex>
+#include <set>
 #include <sstream>
 #include <string>
 #include <thread>
@@ -173,7 +179,80 @@ struct DesktopState {
     std::deque<std::string> plumbLog;
 };
 
+// Files whose reads wait for something to happen: `events`, win/<id>/event and styx/port/<name>.
+enum class Stream { None, Events, Win, Port };
+
+// One open file that waits, with a queue, a lock and a condition of its own. Whoever has news takes the lock of the
+// state it changed (today the one g_d.mu; later the lock of that part: windows, events, styx) only to find the
+// readers and post to them; a reader waits on its own lock, never the state's, so a waiting read holds nothing
+// anybody else needs. Lock order: state (g_d.mu) -> the table of readers (Readers::mu) -> one Reader::mu.
+struct Reader {
+    Stream kind = Stream::None;
+    std::string key;                    // the window's id, or the port's name
+    size_t cap = 4096;                  // a reader that stopped reading loses the oldest first
+    std::mutex mu;
+    std::condition_variable cv;
+    std::deque<std::string> queue;      // lines (events, a window's event), or whole messages (a port)
+    bool gone = false;                  // its window closed: what is queued, then EOF
+    bool stop = false;                  // the daemon ends: EOF at once
+
+    void post(std::string item) {
+        {
+            std::lock_guard<std::mutex> lk(mu);
+            if (gone || stop) return;
+            if (queue.size() >= cap) queue.pop_front();
+            queue.push_back(std::move(item));
+        }
+        cv.notify_all();
+    }
+    void end(bool stopping) {
+        {
+            std::lock_guard<std::mutex> lk(mu);
+            (stopping ? stop : gone) = true;
+        }
+        cv.notify_all();
+    }
+    bool ended() {
+        std::lock_guard<std::mutex> lk(mu);
+        return gone || stop;
+    }
+};
+
+// The table of waiting readers: a part of the state with its own lock already.
+struct Readers {
+    static constexpr size_t kMax = 96;  // leaves most of the loop's threads free for everybody else
+    std::mutex mu;
+    std::vector<std::shared_ptr<Reader>> all;
+
+    bool add(const std::shared_ptr<Reader>& r) {
+        std::lock_guard<std::mutex> lk(mu);
+        if (all.size() >= kMax) return false;
+        all.push_back(r);
+        return true;
+    }
+    void remove(const Reader* r) {
+        std::lock_guard<std::mutex> lk(mu);
+        all.erase(std::remove_if(all.begin(), all.end(), [&](const auto& x) { return x.get() == r; }), all.end());
+    }
+    // The readers of KIND (and KEY, when given), copied out so posting holds only each reader's own lock.
+    std::vector<std::shared_ptr<Reader>> of(Stream kind, const std::string& key = "") {
+        std::lock_guard<std::mutex> lk(mu);
+        std::vector<std::shared_ptr<Reader>> out;
+        for (const auto& r : all)
+            if (r->kind == kind && (key.empty() || r->key == key)) out.push_back(r);
+        return out;
+    }
+    void stopAll() {
+        for (const auto& r : of(Stream::Events)) r->end(true);
+        for (const auto& r : of(Stream::Win)) r->end(true);
+        for (const auto& r : of(Stream::Port)) r->end(true);
+    }
+};
+
 struct OpenHandle {
+    std::shared_ptr<Reader> reader;     // set for a file whose reads wait
+    bool nonblock = false;              // opened O_NONBLOCK: EAGAIN instead of waiting
+    std::string src, wdir;              // who opened plumb or selection to write, and in which folder
     bool isDrop = false;
     bool isWrite = false;
     bool clearClip = false;
@@ -204,6 +283,9 @@ struct Daemon {
     std::string mountDir;
     std::string dropDir;
     std::atomic<bool> stopping{false};
+    Readers readers;                          // open files whose reads wait (their own lock)
+    std::map<std::string, long long> portDelivered;   // messages each port's readers were given, under mu (styx part)
+    bool inFuse = false;                      // serving: fuse_get_context means something
     struct fuse* fuseHandle = nullptr;
     uid_t uid = 0;
     gid_t gid = 0;
@@ -385,7 +467,8 @@ std::string readmeTextLocked() {
        << "Windows:    " << g_d.st.windows.size() << "  |  RAVEN peers: " << g_d.st.peers.size() << "\n\n"
        << "Paths:\n"
        << "  wires/                   session rules (status, ctl: rules JSON, pause ID, resume ID or stop)\n"
-       << "  events                   recent desktop changes as JSON lines (zoria 9p watch)\n"
+       << "  events                   desktop changes as JSON lines: the recent ones, then waits for more (Ctrl+C ends)\n"
+       << "  events.log               the recent ones only, and ends (zoria 9p watch reads this)\n"
        << "  desktop.md               live desktop state as Markdown (Desktop-as-Text)\n"
        << "  preset                   read/write active preset name\n"
        << "  workspace                read/write active workspace number\n"
@@ -393,8 +476,9 @@ std::string readmeTextLocked() {
        << "  selection                write one literal selection for the default STYX action\n"
        << "  plumb                    write any object/pipeline to route via STYX\n"
        << "  plumb.log                recent plumbed objects and matched rules\n"
-       << "  plumb.rules              read/write live STYX rules\n"
-       << "  win/                     live windows (index, current -> <id>, <id>/{app,title,pid,ws,geom,cpu,state,ctl})\n"
+       << "  plumb.rules              read/write live STYX rules (port=NAME, -> port:NAME)\n"
+       << "  styx/                    STYX ports: index (port, readers, delivered), port/<name> (read: waits for messages)\n"
+       << "  win/                     live windows (index, current -> <id>, <id>/{app,title,pid,ws,geom,cpu,state,ctl,event})\n"
        << "  clip/                    clipboard (now [rw], history [ro])\n"
        << "  media/                   MPRIS player (now [ro], ctl [wo]: play|pause|toggle|next|prev)\n"
        << "  audio/                   PipeWire audio (volume [rw], mute [rw], mic [rw], sinks [ro], streams [ro], ctl [wo])\n"
@@ -425,6 +509,7 @@ void observeLocked(const std::string& topic, const std::string& value, const std
     if (!key.empty()) event.set("key", key);
     g_d.eventLog.clear();
     g_d.events.push_back(js::dump(event) + "\n");
+    for (const auto& r : g_d.readers.of(Stream::Events)) r->post(g_d.events.back());   // seam: the events part
     if (!g_d.sessionRules.empty()) g_d.pendingEvents.push_back(std::move(event));
     if (g_d.events.size() > 128) g_d.events.pop_front();
 }
@@ -470,19 +555,116 @@ void dispatchRulesLocked() {
     g_d.pendingEvents.clear();
 }
 
-void emitPlumb(const PlumbMatch& m) {
-    g_d.emit(js::Value::object().set("ev", "plumb").set("matched", m.matched)
-             .set("kind", m.kind).set("verb", m.verb).set("target", m.target)
-             .set("extra", m.extra).set("action", m.action));
+// Hand a message to every reader of its port. Returns how many there were.
+int deliverLocked(const PlumbMatch& m) {
+    if (m.port.empty()) return 0;
+    // seam: the styx part (rules, ports, plumb.log) can take its own lock here instead of the state's
+    const auto readers = g_d.readers.of(Stream::Port, m.port);
+    if (readers.empty()) return 0;
+    const std::string msg = packMessage(m, m.port);
+    for (const auto& r : readers) r->post(msg);
+    g_d.portDelivered[m.port] += 1;
+    return static_cast<int>(readers.size());
+}
+
+// A relative file name means the sender's folder, as plumb does with wdir.
+void resolveInWdir(PlumbRequest& req) {
+    if (req.kind != "text" || req.wdir.empty() || req.wdir[0] != '/' || req.target.empty() || req.target[0] == '/' ||
+        req.target.find_first_of("\r\n") != std::string::npos || req.target.size() > 4096)
+        return;
+    std::string clean, path, loc;
+    const std::string full = req.wdir + "/" + req.target;
+    std::error_code ec;
+    if (!fs::exists(full, ec) && !(splitFileLocation(full, path, loc) && fs::is_regular_file(path, ec))) return;
+    if (inferKind(full, clean) == "file") {
+        req.kind = "file";
+        req.target = clean;
+    }
+}
+
+// STYX's one road: to the readers of the message's port when it has any, else the rule's action (the shell runs
+// it on the "plumb" event). Returns false when a rule sends to a port only (-> port:NAME) and nobody reads it.
+bool routePlumb(PlumbMatch m, bool logIt) {
+    int delivered = 0;
+    {
+        std::lock_guard<std::mutex> lk(g_d.mu);
+        delivered = deliverLocked(m);
+        if (logIt) {
+            std::string what = delivered ? "port:" + m.port : m.matched ? m.action : "unmatched";
+            if (!delivered && m.action.rfind("port:", 0) == 0) what += " (no reader)";
+            std::string entry = nowStamp() + "\t" + m.kind + "\t" + m.verb + "\t" + what + "\t" + m.target;
+            if (!m.extra.empty()) entry += " (" + m.extra + ")";
+            g_d.st.plumbLog.push_back(entry);
+            while (g_d.st.plumbLog.size() > 64) g_d.st.plumbLog.pop_front();
+        }
+    }
+    auto ev = js::Value::object();
+    ev.set("ev", "plumb").set("matched", m.matched || delivered > 0).set("kind", m.kind).set("verb", m.verb)
+      .set("target", m.target).set("extra", m.extra);
+    if (delivered) {
+        // a program took it: the shell has nothing to run ("port:..." is no action of its own)
+        ev.set("action", "port:" + m.port).set("port", m.port).set("delivered", (long long)delivered)
+          .set("fallback", m.action);
+    } else {
+        ev.set("action", m.action);
+        if (!m.port.empty()) ev.set("port", m.port).set("delivered", 0LL);
+    }
+    g_d.emit(ev);
+    return delivered > 0 || m.action.rfind("port:", 0) != 0;
 }
 
 // A selection is one literal object, never a pipeline or a JSON command.
 // Keep private note fragments out of the public plumbing log.
-PlumbMatch matchSelection(const std::string& text) {
-    const auto req = literalSelection(text);
+PlumbMatch matchSelection(const std::string& text, const std::string& src = "", const std::string& wdir = "") {
+    auto req = literalSelection(text);
     if (req.target.empty()) return {};
+    req.src = src;
+    req.wdir = wdir;
+    resolveInWdir(req);
     std::lock_guard<std::mutex> lk(g_d.mu);
     return matchPlumb(g_d.st.rules, req);
+}
+
+std::string winStateWords(const WindowInfo& w) {
+    std::string st;
+    if (w.minimized) st += "minimized ";
+    if (w.floating) st += "floating ";
+    if (w.pinned) st += "pinned ";
+    if (st.empty()) return "normal";
+    st.pop_back();
+    return st;
+}
+
+std::string oneLine(std::string s) {
+    for (char& c : s) if (c == '\n' || c == '\r') c = ' ';
+    return s;
+}
+
+// What changed for each window a reader of win/<id>/event waits on, one line a change:
+//   focus | blur | title TEXT | app NAME | ws N | geom X Y W H | state WORDS | gone
+// After gone the reader gets EOF.
+// seam: the windows part; it needs the windows before and after, and the table of readers.
+void windowEventsLocked(const std::vector<WindowInfo>& before) {
+    for (const auto& r : g_d.readers.of(Stream::Win)) {
+        if (r->ended()) continue;
+        const WindowInfo* now = findWinLocked(r->key);
+        const WindowInfo* was = nullptr;
+        for (const auto& w : before)
+            if (w.id == r->key) was = &w;
+        std::vector<std::string> lines;
+        if (!now) {
+            lines.push_back("gone");
+        } else if (was) {
+            if (now->focused != was->focused) lines.push_back(now->focused ? "focus" : "blur");
+            if (now->title != was->title) lines.push_back("title " + oneLine(now->title));
+            if (now->app != was->app) lines.push_back("app " + oneLine(now->app));
+            if (now->ws != was->ws) lines.push_back("ws " + std::to_string(now->ws));
+            if (now->geom != was->geom) lines.push_back("geom " + oneLine(now->geom));
+            if (winStateWords(*now) != winStateWords(*was)) lines.push_back("state " + winStateWords(*now));
+        }
+        for (auto& l : lines) r->post(l + "\n");
+        if (!now) r->end(false);
+    }
 }
 
 void applyStateJsonLocked(const js::Value& v) {
@@ -493,6 +675,7 @@ void applyStateJsonLocked(const js::Value& v) {
     if (v["workspace"].isNum()) observeLocked("workspace", std::to_string(g_d.st.workspace));
     if (v.has("desktopMd") && v["desktopMd"].isStr()) g_d.st.desktopMd = ensureNl(v["desktopMd"].str());
     if (v.has("windows") && v["windows"].isArr()) {
+        const auto before = std::move(g_d.st.windows);
         g_d.st.windows.clear();
         g_d.st.focusedWinId.clear();
         int idx = 1;
@@ -519,6 +702,7 @@ void applyStateJsonLocked(const js::Value& v) {
             idx++;
         }
         observeLocked("focus", g_d.st.focusedWinId);
+        windowEventsLocked(before);
     }
     if (v.has("clip") && v["clip"].isObj()) {
         g_d.st.clipNow = v["clip"]["now"].str();
@@ -694,6 +878,7 @@ struct NodeInfo {
     NodeKind kind = NodeKind::None;
     mode_t mode = 0;
     bool writable = false;
+    bool stream = false;      // reads wait (events, win/<id>/event, styx/port/<name>): size 0
     std::string content;      // for virtual files
     std::string linkTarget;   // for symlinks
     std::string peerSlug;     // for /peers/<slug>/drop/<name>
@@ -719,11 +904,14 @@ NodeInfo resolveNodeLocked(const std::vector<std::string>& p) {
         const auto& a = p[0];
         if (a == "README") return mkFile(readmeTextLocked(), false);
         if (a == "wires") return mkDir();
-        if (a == "events") {
+        if (a == "events" || a == "events.log") {   // the same journal; `events` then waits for more
             if (g_d.eventLog.empty())
                 for (const auto& event : g_d.events) g_d.eventLog += event;
-            return mkFile(g_d.eventLog);
+            mkFile(g_d.eventLog);
+            n.stream = a == "events";
+            return n;
         }
+        if (a == "styx") return mkDir();
         if (a == "ctl") return mkFile("", true);
         if (a == "desktop.md") return mkFile(g_d.st.desktopMd, false);
         if (a == "preset") return mkFile(ensureNl(g_d.st.preset), true);
@@ -743,6 +931,30 @@ NodeInfo resolveNodeLocked(const std::vector<std::string>& p) {
     }
 
     const auto& top = p[0];
+    if (top == "styx") {
+        const auto ports = knownPorts(g_d.st.rules);
+        if (p.size() == 2 && p[1] == "index") {
+            std::ostringstream ss;
+            std::vector<std::string> names = ports;
+            const auto open = g_d.readers.of(Stream::Port);
+            for (const auto& r : open)
+                if (std::find(names.begin(), names.end(), r->key) == names.end()) names.push_back(r->key);
+            for (const auto& name : names) {
+                int readers = 0;
+                for (const auto& r : open) readers += r->key == name;
+                auto it = g_d.portDelivered.find(name);
+                ss << name << "\t" << readers << "\t" << (it == g_d.portDelivered.end() ? 0 : it->second) << "\n";
+            }
+            return mkFile(ss.str());
+        }
+        if (p.size() == 2 && p[1] == "port") return mkDir();
+        if (p.size() == 3 && p[1] == "port" && std::find(ports.begin(), ports.end(), p[2]) != ports.end()) {
+            mkFile("");
+            n.stream = true;
+            return n;
+        }
+        return n;
+    }
     if (top == "wires" && p.size() == 2) {
         if (p[1] == "ctl") return mkFile("", true);
         if (p[1] == "status") {
@@ -807,6 +1019,11 @@ NodeInfo resolveNodeLocked(const std::vector<std::string>& p) {
                 return mkFile(st, false);
             }
             if (f == "ctl") return mkFile("", true);
+            if (f == "event") {
+                mkFile("");
+                n.stream = true;
+                return n;
+            }
         }
         return n;
     }
@@ -1167,7 +1384,7 @@ std::string writeProblem(const std::string& path, const std::string& data) {
     return "";
 }
 
-void handleVirtualWrite(const std::string& path, const std::string& data) {
+void handleVirtualWrite(const std::string& path, const std::string& data, const OpenHandle* from = nullptr) {
     auto p = splitPath(path.c_str());
     if (p.empty()) return;
 
@@ -1212,7 +1429,12 @@ void handleVirtualWrite(const std::string& path, const std::string& data) {
                 rpath = g_d.st.rulesPath;
             }
             if (!rpath.empty()) writeTextFile(rpath, data);
-            g_d.emit(js::Value::object().set("ev", "plumb_rules_reloaded").set("count", (long long)g_d.st.rules.size()));
+            long long count = 0;
+            {
+                std::lock_guard<std::mutex> lk(g_d.mu);
+                count = (long long)g_d.st.rules.size();
+            }
+            g_d.emit(js::Value::object().set("ev", "plumb_rules_reloaded").set("count", count));
             return;
         }
         if (p[0] == "plumb" && !trimmed.empty()) {
@@ -1222,18 +1444,16 @@ void handleVirtualWrite(const std::string& path, const std::string& data) {
                 line = pTrim(line);
                 if (line.empty()) continue;
                 auto reqs = parsePlumbInput(line);
-                for (const auto& req : reqs) {
+                for (auto& req : reqs) {
+                    if (from && req.src.empty()) req.src = from->src;
+                    if (from && req.wdir.empty()) req.wdir = from->wdir;
+                    resolveInWdir(req);
                     PlumbMatch m;
                     {
                         std::lock_guard<std::mutex> lk(g_d.mu);
                         m = matchPlumb(g_d.st.rules, req);
-                        std::string entry = nowStamp() + "\t" + m.kind + "\t" + m.verb + "\t" +
-                                            (m.matched ? m.action : "unmatched") + "\t" + m.target;
-                        if (!m.extra.empty()) entry += " (" + m.extra + ")";
-                        g_d.st.plumbLog.push_back(entry);
-                        while (g_d.st.plumbLog.size() > 64) g_d.st.plumbLog.pop_front();
                     }
-                    emitPlumb(m);
+                    routePlumb(m, true);
                 }
             }
             return;
@@ -1553,7 +1773,7 @@ int z_getattr(const char* path, struct stat* st, struct fuse_file_info*) {
         st->st_size = n.dropSize;
     } else {
         st->st_nlink = 1;
-        st->st_size = static_cast<off_t>(n.content.size());
+        st->st_size = n.stream ? 0 : static_cast<off_t>(n.content.size());
     }
     return 0;
 }
@@ -1582,8 +1802,8 @@ int z_readdir(const char* path, void* buf, fuse_fill_dir_t filler, off_t, struct
     add("..");
 
     if (parts.empty()) {
-        for (const char* name : {"README", "ctl", "events", "wires", "desktop.md", "preset", "workspace",
-                                 "plumb", "plumb.log", "plumb.rules", "selection",
+        for (const char* name : {"README", "ctl", "events", "events.log", "wires", "desktop.md", "preset", "workspace",
+                                 "plumb", "plumb.log", "plumb.rules", "selection", "styx",
                                  "win", "clip", "media", "audio", "timers", "downloads",
                                  "alerts", "sonar", "peers", "nox", "locket", "strata",
                                  "panels", "pins", "tasks", "ns"})
@@ -1599,6 +1819,8 @@ int z_readdir(const char* path, void* buf, fuse_fill_dir_t filler, off_t, struct
             for (const auto& w : g_d.st.windows) add(w.id);
         } else if (top == "wires") {
             add("status"); add("ctl");
+        } else if (top == "styx") {
+            add("index"); add("port");
         } else if (top == "clip") {
             add("now"); add("history");
         } else if (top == "media") {
@@ -1641,7 +1863,11 @@ int z_readdir(const char* path, void* buf, fuse_fill_dir_t filler, off_t, struct
     }
 
     if (parts.size() == 2 && top == "win") {
-        for (const char* f : {"app", "title", "pid", "ws", "geom", "cpu", "state", "ctl"}) add(f);
+        for (const char* f : {"app", "title", "pid", "ws", "geom", "cpu", "state", "ctl", "event"}) add(f);
+        return 0;
+    }
+    if (parts.size() == 2 && top == "styx" && parts[1] == "port") {
+        for (const auto& port : knownPorts(g_d.st.rules)) add(port);
         return 0;
     }
     if (parts.size() == 2 && top == "panels") {
@@ -1667,6 +1893,20 @@ int z_readdir(const char* path, void* buf, fuse_fill_dir_t filler, off_t, struct
     return 0;
 }
 
+// Who writes to plumb or selection, for a message's src and wdir: the program's name and its folder.
+void noteWriter(OpenHandle* h) {
+    if (!g_d.inFuse || (h->path != "/plumb" && h->path != "/selection")) return;
+    const pid_t pid = fuse_get_context()->pid;
+    if (pid <= 0) return;
+    h->src = pTrim(readTextFile("/proc/" + std::to_string(pid) + "/comm"));
+    char buf[4096];
+    ssize_t len = readlink(("/proc/" + std::to_string(pid) + "/cwd").c_str(), buf, sizeof buf - 1);
+    if (len > 0) h->wdir.assign(buf, static_cast<size_t>(len));
+}
+
+// The loop's threads at most: Readers::kMax may wait at once and the rest serve everybody else.
+constexpr int kLoopThreads = 128;
+
 int z_open(const char* path, struct fuse_file_info* fi) {
     auto parts = splitPath(path);
     std::lock_guard<std::mutex> lk(g_d.mu);
@@ -1678,9 +1918,35 @@ int z_open(const char* path, struct fuse_file_info* fi) {
     bool wantsWrite = (acc == O_WRONLY || acc == O_RDWR);
     if (wantsWrite && !n.writable) return -EACCES;
 
+    if (n.stream) {
+        auto r = std::make_shared<Reader>();
+        if (parts[0] == "events") {
+            r->kind = Stream::Events;
+            // what the journal holds, then what comes: taken with the state's lock held, so nothing falls between
+            r->queue.assign(g_d.events.begin(), g_d.events.end());
+        } else if (parts[0] == "win") {
+            r->kind = Stream::Win;
+            r->key = parts[1];
+        } else {
+            r->kind = Stream::Port;
+            r->key = parts[2];
+            r->cap = 256;
+        }
+        if (g_d.stopping || !g_d.readers.add(r)) return -EMFILE;
+        auto* h = new OpenHandle();
+        h->path = path;
+        h->nonblock = fi->flags & O_NONBLOCK;
+        h->reader = std::move(r);
+        fi->direct_io = 1;
+        fi->nonseekable = 1;
+        fi->fh = reinterpret_cast<uint64_t>(h);
+        return 0;
+    }
+
     auto* h = new OpenHandle();
     h->path = path;
     h->isWrite = wantsWrite;
+    if (wantsWrite) noteWriter(h);
     h->clearClip = wantsWrite && (fi->flags & O_TRUNC) && h->path == "/clip/now";
     if (n.kind == NodeKind::DropFile) {
         h->isDrop = true;
@@ -1745,6 +2011,7 @@ int z_create(const char* path, mode_t, struct fuse_file_info* fi) {
         auto* h = new OpenHandle();
         h->path = path;
         h->isWrite = true;
+        noteWriter(h);
         fi->direct_io = 1;
         fi->fh = reinterpret_cast<uint64_t>(h);
         return 0;
@@ -1773,9 +2040,60 @@ int z_truncate(const char* path, off_t size, struct fuse_file_info* fi) {
     return 0;
 }
 
+// A reader that got a signal (Ctrl+C, kill) while it waits. libfuse marks the request interrupted when the kernel
+// says so; the reader's pending signals are looked at too, as that word can come late.
+bool readerSignalled(pid_t tid) {
+    if (tid <= 0) return false;
+    FILE* f = std::fopen(("/proc/" + std::to_string(tid) + "/status").c_str(), "r");
+    if (!f) return true;   // gone
+    char line[256];
+    bool pending = false;
+    while (std::fgets(line, sizeof line, f))
+        if (!std::strncmp(line, "SigPnd:", 7) || !std::strncmp(line, "ShdPnd:", 7))
+            pending |= std::strtoull(line + 7, nullptr, 16) != 0;
+    std::fclose(f);
+    return pending;
+}
+
+// A read of a file that waits: what is there, else wait until something comes, the window goes, the daemon ends
+// (EOF) or the reader is interrupted (EINTR). Lines come whole when they fit; a port gives one message a read.
+int streamRead(OpenHandle* h, char* buf, size_t size) {
+    const pid_t pid = g_d.inFuse ? fuse_get_context()->pid : 0;
+    Reader& r = *h->reader;
+    std::unique_lock<std::mutex> lk(r.mu);     // the reader's own lock: the state's is never held while it waits
+    for (;;) {
+        if (!r.queue.empty()) {
+            std::string out;
+            if (r.kind == Stream::Port) {
+                auto& msg = r.queue.front();
+                out = msg.substr(0, size);
+                if (out.size() == msg.size()) r.queue.pop_front();
+                else msg.erase(0, out.size());
+            } else {
+                while (!r.queue.empty() && out.size() + r.queue.front().size() <= size) {
+                    out += r.queue.front();
+                    r.queue.pop_front();
+                }
+                if (out.empty()) {
+                    out = r.queue.front().substr(0, size);
+                    r.queue.front().erase(0, size);
+                }
+            }
+            std::memcpy(buf, out.data(), out.size());
+            return static_cast<int>(out.size());
+        }
+        if (r.gone || r.stop || g_d.stopping) return 0;
+        if (h->nonblock) return -EAGAIN;
+        r.cv.wait_for(lk, std::chrono::milliseconds(200));
+        if (!r.queue.empty()) continue;
+        if (g_d.inFuse && (fuse_interrupted() || readerSignalled(pid))) return -EINTR;
+    }
+}
+
 int z_read(const char*, char* buf, size_t size, off_t offset, struct fuse_file_info* fi) {
     if (!fi || !fi->fh) return -EBADF;
     auto* h = reinterpret_cast<OpenHandle*>(fi->fh);
+    if (h->reader) return streamRead(h, buf, size);
     if (h->isDrop) {
         ssize_t n = pread(h->fd, buf, size, offset);
         return n < 0 ? -errno : static_cast<int>(n);
@@ -1820,10 +2138,9 @@ int z_flush(const char*, struct fuse_file_info* fi) {
     if (!h->isWrite || h->controlFlushed || h->writeBuf.empty()) return 0;
     if (h->path == "/selection") {
         h->controlFlushed = true;
-        const auto match = matchSelection(h->writeBuf);
+        const auto match = matchSelection(h->writeBuf, h->src, h->wdir);
         if (!match.matched) return -EINVAL;
-        emitPlumb(match);
-        return 0;
+        return routePlumb(match, false) ? 0 : -EPIPE;   // EPIPE: the rule sends to a port nobody reads
     }
     if (h->path != "/wires/ctl") {
         if (h->isDrop || h->rejected) return h->rejected ? -EINVAL : 0;   // write() already said why
@@ -1880,8 +2197,9 @@ int z_release(const char*, struct fuse_file_info* fi) {
         }
     } else if (h->isWrite && !h->rejected && h->path != "/wires/ctl" && h->path != "/selection" &&
                (h->clearClip || !h->writeBuf.empty()) && writeProblem(h->path, h->writeBuf).empty()) {
-        handleVirtualWrite(h->path, h->writeBuf);
+        handleVirtualWrite(h->path, h->writeBuf, h);
     }
+    if (h->reader) g_d.readers.remove(h->reader.get());
     delete h;
     return 0;
 }
@@ -1945,24 +2263,27 @@ void* z_init(struct fuse_conn_info*, struct fuse_config* cfg) {
     cfg->entry_timeout = 0;
     cfg->attr_timeout = 0;
     cfg->negative_timeout = 0;
+    g_d.inFuse = true;
     g_d.emit(js::Value::object().set("ev", "ready").set("mount", g_d.mountDir));
     return nullptr;
 }
 
-void onSignal(int) {
-    g_d.stopping = true;
-    if (g_d.fuseHandle) fuse_exit(g_d.fuseHandle);
-}
-
-// The loop that serves the mount waits in a read for the next request, and fuse_exit only leaves it a note: asked to
-// end from the reader's thread (quit, or the shell's end of input), it would stay until somebody next looked at a
-// file. A signal with nothing to do breaks the read, and the loop sees the note.
+// The loop's threads wait in reads of /dev/fuse, and its first thread on a semaphore; fuse_exit only leaves a note.
+// Asked to end (quit, the shell's end of input, SIGINT or SIGTERM), wake the waiting reads (EOF), leave the note, and
+// knock on the first thread with a signal that does nothing until it has seen the note: it then cancels the idle
+// threads and joins the busy ones, which a woken read no longer keeps.
 pthread_t g_loopThread;
+std::atomic<bool> g_loopDone{false};
+std::atomic<bool> g_readerDone{false};
 void onWake(int) {}
 void endLoop() {
     g_d.stopping = true;
+    g_d.readers.stopAll();
     if (g_d.fuseHandle) fuse_exit(g_d.fuseHandle);
-    pthread_kill(g_loopThread, SIGUSR1);
+    for (int i = 0; i < 250 && !g_loopDone; i++) {
+        pthread_kill(g_loopThread, SIGUSR1);
+        std::this_thread::sleep_for(std::chrono::milliseconds(20));
+    }
 }
 
 int cmdServe(const std::vector<std::string>& args) {
@@ -2064,11 +2385,20 @@ int cmdServe(const std::vector<std::string>& args) {
     g_d.fuseHandle = f;
     g_loopThread = pthread_self();
     struct sigaction wake {};
-    wake.sa_handler = onWake;                                        // no SA_RESTART: the read is to come back
+    wake.sa_handler = onWake;                                        // no SA_RESTART: the wait is to come back
     sigemptyset(&wake.sa_mask);
     sigaction(SIGUSR1, &wake, nullptr);
-    std::signal(SIGINT, onSignal);
-    std::signal(SIGTERM, onSignal);
+    // SIGINT and SIGTERM go to one thread of their own (every thread made from here on inherits the mask), which
+    // ends the loop as quit does: a signal handler may not wake readers or unmount.
+    sigset_t ends;
+    sigemptyset(&ends);
+    sigaddset(&ends, SIGINT);
+    sigaddset(&ends, SIGTERM);
+    pthread_sigmask(SIG_BLOCK, &ends, nullptr);
+    std::thread([ends]() {
+        int sig = 0;
+        if (sigwait(&ends, &sig) == 0 && !g_d.stopping) endLoop();
+    }).detach();
 
     // Stdin reader thread: receives live JSON-line snapshots from ZoriaFs.qml or tests.
     std::thread reader([exitOnEof]() {
@@ -2089,14 +2419,29 @@ int cmdServe(const std::vector<std::string>& args) {
             }
         }
         if (exitOnEof && !g_d.stopping) endLoop();
+        g_readerDone = true;
     });
 
-    int rc = fuse_loop(f);
+    // More than one thread: a read that waits holds its thread, not the mount. Each request runs on one of them, so
+    // whatever a callback touches is under a lock (the state's, a handle's own, or a reader's).
+    struct fuse_loop_config* loop = fuse_loop_cfg_create();
+    fuse_loop_cfg_set_clone_fd(loop, 0);
+    fuse_loop_cfg_set_max_threads(loop, kLoopThreads);
+    int rc = fuse_loop_mt(f, loop);
+    fuse_loop_cfg_destroy(loop);
+    g_loopDone = true;
     g_d.stopping = true;
+    g_d.readers.stopAll();
     fuse_unmount(f);
     fuse_destroy(f);
     g_d.fuseHandle = nullptr;
     if (reader.joinable()) reader.detach();
+    // Ended by a signal, the reader still waits in a read of stdin and holds its lock, which exit() would wait for.
+    if (!g_readerDone) {
+        std::fflush(stdout);
+        std::fflush(stderr);
+        _exit(rc == 0 ? 0 : 1);
+    }
     return rc == 0 ? 0 : 1;
 }
 
@@ -2157,7 +2502,8 @@ int cmdPlumb(const std::vector<std::string>& args) {
                                         .set("verb", m.verb)
                                         .set("target", m.target)
                                         .set("extra", m.extra)
-                                        .set("action", m.action)).c_str());
+                                        .set("action", m.action)
+                                        .set("port", m.port)).c_str());
         }
         if (mounted) {
             std::ofstream out(plumbFile, std::ios::binary | std::ios::trunc);

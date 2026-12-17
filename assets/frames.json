@@ -930,6 +930,37 @@
       "win.default": "floating",
       "win.placement": "center"
     },
+    "redline": {
+      "border.width": 2,
+      "border.active": "#FF2A55",
+      "border.inactive": "#2E1E33",
+      "border.style": "single",
+      "radius": 6,
+      "gap.in": 6,
+      "gap.out": 10,
+      "shadow": {
+        "size": 14,
+        "dx": 0,
+        "dy": 0,
+        "color": "#FF2A5544"
+      },
+      "titlebar": {
+        "height": 26,
+        "bg": "#0C0A10",
+        "fg": "#A89CB4",
+        "fg_active": "#F2EEF6",
+        "font": "Terminus",
+        "size": 10,
+        "align": "left"
+      },
+      "buttons.layout": "icon:minimize,maximize,close",
+      "anim": {
+        "style": "fade",
+        "ms": 120
+      },
+      "win.default": "tiled",
+      "win.placement": "smart"
+    },
     "oxide": {
       "border.width": 2,
       "border.active": "#E5483F",
@@ -1978,6 +2009,21 @@
       "border": "#5a4630",
       "radius": 0,
       "focus": "#FFB000",
+      "dark": true
+    },
+    "redline": {
+      "window": "#141019",
+      "base": "#0C0A10",
+      "alt_base": "#1C1622",
+      "text": "#F2EEF6",
+      "dim": "#A89CB4",
+      "highlight": "#FF2A55",
+      "highlight_text": "#0C0A10",
+      "link": "#46B8FF",
+      "button": "#1C1622",
+      "border": "#4A2A3E",
+      "radius": 6,
+      "focus": "#FF2A55",
       "dark": true
     },
     "oxide": {

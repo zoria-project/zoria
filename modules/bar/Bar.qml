@@ -19,11 +19,13 @@ PanelWindow {
     readonly property bool integrated: Config.desktopLayout === "panel" || Config.desktopLayout === "bottom-panel"
     readonly property bool atBottom: Config.barPosition === "bottom"
     anchors { top: !bar.atBottom; bottom: bar.atBottom; left: true; right: true }
+    // as pieces the bar floats off every edge of the screen, however close the preset holds its bar
+    readonly property int inset: bar.pieces ? Math.max(Config.barInset, 8) : Config.barInset
     margins {
-        top: Config.barInset
-        bottom: Config.barInset
-        left: Config.barInset
-        right: Config.barInset
+        top: bar.inset
+        bottom: bar.inset
+        left: bar.inset
+        right: bar.inset
     }
     // AERO taskbar: real glass (compositor blur behind a tinted GlassSurface) and a start orb that
     // rises above the bar's top edge. Axes decide this, not the preset name.
@@ -42,10 +44,23 @@ PanelWindow {
     onKeepsChanged: DeskWidgets.barKeeps = keeps
     Component.onCompleted: DeskWidgets.barKeeps = keeps
     color: "transparent"
-    BackgroundEffect.blurRegion: bar.glass ? aeroGlass.blurRegion : Config.frost > 0 ? frostRegion : null
+    BackgroundEffect.blurRegion: bar.glass ? aeroGlass.blurRegion : Config.frost > 0 && !bar.pieces ? frostRegion : null
     // POLAR LIGHT: the bar is frosted (the compositor blurs what lies behind the strip)
     Region { id: frostRegion; item: frame; radius: frame.radius }
-    mask: bar.orbOverhang > 0 ? aeroMask : bar.soft ? softMask : null
+    mask: bar.pieces ? piecesMask : bar.orbOverhang > 0 ? aeroMask : bar.soft ? softMask : null
+    // as pieces only the pieces take the pointer: a click between two of them is a click on the desktop
+    Variants {
+        id: pieceRegions
+        model: bar.pieceRects
+        Region {
+            required property var modelData
+            x: frame.x + Math.round(modelData.x0) - 6
+            y: frame.y
+            width: Math.round(modelData.x1 - modelData.x0) + 12
+            height: frame.height
+        }
+    }
+    Region { id: piecesMask; regions: pieceRegions.instances }
     Region { id: softMask; item: frame }
     Region {
         id: aeroMask
@@ -109,7 +124,27 @@ PanelWindow {
     }
     // the separators between the groups know their neighbours only in the default order; another order goes without them
     // the groups as the bar shows them now, for tests (shell.qml, desk barGroups)
-    function groupsShown() { return Array.from(row.children).map(c => c.grp).filter((g, i, all) => g && all[i - 1] !== g) }
+    function groupsShown() { return Array.from(row.children).filter(c => !c.gapItem).map(c => c.grp).filter((g, i, all) => g && all[i - 1] !== g) }
+    // Islands (Config.barIslands): the bar is no strip at all but floating pieces, one per group, each a panel of its own
+    // with gaps between, as Plasma's floating panels. The glass bar (CIRRUS) keeps its tinted islands on the one pane.
+    readonly property bool pieces: Config.barIslands && !bar.glass
+    // where each piece stands in the frame: the visible items of one group, side by side (row arrange() keeps them so).
+    // An item that fills the room it is given (the task strip, the centre's spacer) counts only as wide as what it holds.
+    readonly property var pieceRects: {
+        if (!pieces) return []
+        const out = []
+        let cur = null
+        for (const c of row.children) {
+            if (!c.grp || c.grp === "end" || c.gapItem || !c.visible || c.width <= 0) continue
+            const held = c.contentWidth !== undefined ? c.contentWidth : c.implicitWidth       // the task strip says what it holds
+            if (held <= 0) continue
+            const w = c.width > held + 40 ? held : c.width
+            const x0 = row.x + c.x * row.scale, x1 = row.x + (c.x + w) * row.scale
+            if (cur && cur.g === c.grp) cur.x1 = x1
+            else { cur = { g: c.grp, x0: x0, x1: x1 }; out.push(cur) }
+        }
+        return out
+    }
     readonly property bool defaultOrder: JSON.stringify(order) === JSON.stringify(Config.barGroups)
     readonly property bool trayVisible: Config.barHas("tray") && tray.all.length > 0
     readonly property bool loadVisible: Config.barHas("cpu") || Config.barHas("mem")
@@ -137,11 +172,12 @@ PanelWindow {
         anchors.topMargin: bar.orbOverhang + bar.halo
         glassChrome: true
         ceremonial: Config.checkerTrim
-        shadowEnabled: !bar.glass     // glass casts no hard offset block
-        bare: bar.glass
-        color: bar.glass || Ui.ghost ? "transparent" : Theme.aeroBar ? Qt.alpha("#263e55", Config.aeroGloss * 0.2 + 0.8) : Theme.glassBar
+        shadowEnabled: !bar.glass && !bar.pieces     // glass casts no hard offset block
+        bare: bar.glass || bar.pieces
+        border.width: bar.pieces ? 0 : Config.surfaceStyle === "flat" ? (Config.flatBorders ? Theme.border : 0) : Config.surfaceStyle === "bevel" ? Math.max(2, Theme.border) : Theme.border
+        color: bar.glass || Ui.ghost || bar.pieces ? "transparent" : Theme.aeroBar ? Qt.alpha("#263e55", Config.aeroGloss * 0.2 + 0.8) : Theme.glassBar
         border.color: Ui.ghost ? Theme.lineDim : Theme.line
-        brackets: !bar.integrated && Config.barStyle === "hud"
+        brackets: !bar.integrated && Config.barStyle === "hud" && !bar.pieces
         radius: Theme.tonal && Config.barInset > 0 ? Theme.radius + 4
             : bar.integrated || Config.barStyle === "taskbar" || Config.barStyle === "frontpanel" || Config.barStyle === "workbench"
             ? 0 : Theme.radius
@@ -171,7 +207,7 @@ PanelWindow {
 
         // a status line in the accent colour on the edge that faces the desktop (STANDARD's mission console)
         Rectangle {
-            visible: Config.barRule && !Ui.ghost
+            visible: Config.barRule && !Ui.ghost && !bar.pieces      // across the gaps between pieces it would float on nothing
             z: 11
             anchors.left: parent.left; anchors.right: parent.right
             anchors.leftMargin: frame.radius; anchors.rightMargin: frame.radius
@@ -204,14 +240,45 @@ PanelWindow {
             }
             Ornament { kind: Config.checkerTrim ? "wonderland" : "sunburst"; visible: Config.barClockOrnaments; anchors.verticalCenter: parent.verticalCenter; gold: Config.checkerTrim ? Theme.amber : Theme.line; mirror: true }
         }
+        // the floating pieces, under the row they hold
+        Repeater {
+            model: bar.pieceRects
+            Box {
+                required property var modelData
+                // a colour of its own for this group's island (Config.barIslandTints, REDLINE): its edge, and a faint wash of it
+                readonly property string tint: (Config.barIslandTints || {})[modelData.g] || ""
+                x: Math.round(modelData.x0) - 6
+                width: Math.round(modelData.x1 - modelData.x0) + 12
+                y: 0
+                height: frame.height
+                color: Ui.ghost ? "transparent" : tint !== "" ? Qt.tint(Theme.glassBar, Qt.alpha(tint, 0.2)) : Theme.glassBar
+                border.color: Ui.ghost ? Theme.lineDim : tint !== "" ? tint : Theme.line
+                radius: Theme.tonal ? Theme.radius + 4 : Theme.radius
+                brackets: Config.barStyle === "hud" && !Theme.tonal
+                glassChrome: true
+            }
+        }
         RowLayout {
             id: row
             // the groups in Config.barOrder (ROADMAP Open work 7.2): each child names its group (grp); arrange() puts them in order
             property var original: []
+            // with islands as pieces, a gap stands between two groups (made once, kept for each place between groups)
+            property var gaps: []
+            function gap(i) {
+                while (gaps.length <= i) {
+                    const o = Qt.createQmlObject('import QtQuick; import QtQuick.Layouts; Item { property bool gapItem: true; property bool on: false; visible: on; implicitWidth: 0; Layout.preferredWidth: 14; Layout.fillHeight: true }', row)
+                    o.on = Qt.binding(() => bar.pieces)
+                    gaps = gaps.concat([o])
+                }
+                return gaps[i]
+            }
             function arrange() {
-                if (!original.length) original = Array.from(children)
-                for (const g of bar.order.concat(["end"]))
+                if (!original.length) original = Array.from(children).filter(c => !c.gapItem)
+                const groups = bar.order.concat(["end"])
+                groups.forEach((g, i) => {
+                    if (i > 0) { const s = gap(i - 1); s.parent = null; s.parent = row }
                     for (const item of original) if (item.grp === g) { item.parent = null; item.parent = row }
+                })
             }
             Component.onCompleted: arrange()
             Connections { target: bar; function onOrderChanged() { row.arrange() } }
@@ -282,6 +349,7 @@ PanelWindow {
             Separator { property string grp: "launcher"; Layout.preferredHeight: 22; visible: bar.defaultOrder && (!Config.barIslands && Config.barHas("launcher") && bar.afterLauncherVisible && !bar.hasOrb) }
             Island {
                 property string grp: "workspaces"
+                tinted: !bar.pieces
                 shown: Config.barHas("workspaces")
                 Workspaces { Layout.fillHeight: true; Layout.leftMargin: 4; Layout.rightMargin: 4 }
             }
@@ -481,6 +549,7 @@ PanelWindow {
             // ---------------- the state of the machine and the tray: one island under the tonal language
             Island {
                 property string grp: "status"
+                tinted: !bar.pieces
                 shown: bar.controlsVisible || bar.actionsVisible || bar.trayVisible
                 // ---------------- basic controls (dropdowns)
                 Chip {

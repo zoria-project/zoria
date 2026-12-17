@@ -1,4 +1,4 @@
-// install.cpp — revish-helper install …: the ReviSH installer for Hyprland, Wayfire and labwc (./install.sh runs it), and
+// install.cpp — revish-helper install …: the ReviSH installer for Hyprland and Wayfire (./install.sh runs it; labwc was dropped 2026-12-16, --labwc is kept unlisted for a later small version), and
 // the menu entries of ReviSH's own apps (scripts/installer.py, app_entries.py).
 //
 //   install [--check] [--preset NAME] [--no-stock] [--labwc] [--sddm] [--greeter] [--system] [--uninstall] [--deps-json]
@@ -159,12 +159,10 @@ static const std::vector<Dep> RECOMMENDED = {
     {"qt6ct", "qt6ct", "Qt applications follow the preset"},
     {"font:Symbols Nerd Font", "ttf-nerd-fonts-symbols", "the shell's icons (Nerd Font glyphs)"},
     {"icons:color", "papirus-icon-theme", "application and settings icons (colour icon theme)"},
-    {"wlr-randr", "wlr-randr", "screen resolution and scale (Displays page on Wayfire and labwc)"},
+    {"wlr-randr", "wlr-randr", "screen resolution and scale (Displays page on Wayfire)"},
     {"nmcli", "networkmanager", "the network panel"}, {"powerprofilesctl", "power-profiles-daemon", "power profiles"}};
 static const std::vector<Dep> OPTIONAL = {
-    {"labwc", "labwc", "a third compositor (install.sh --labwc)"},
-    {"wayland-scanner", "wayland", "building labwc's workspace helper (install.sh --labwc)"},
-    {"cc", "gcc", "building ZORIA's own programs from a checkout, labwc's workspace helper and the Hyprland title bars"},
+    {"cc", "gcc", "building ZORIA's own programs from a checkout and the Hyprland title bars"},
     {"gammastep", "gammastep", "night light"}, {"wf-recorder", "wf-recorder", "screen recording"},
     {"tesseract", "tesseract tesseract-data-eng", "text from a screen region (Ctrl+Meta+Print)"},
     {"snapper", "snapper", "system snapshots in the admin panel (btrfs)"},
@@ -184,7 +182,8 @@ static const std::vector<Dep> OPTIONAL = {
     {"font:BlexMono Nerd Font", "ttf-ibmplex-mono-nerd", "industrial monospace with icon glyphs"},
     {"font:Cormorant Garamond", "ttf-cormorant", "WONDERLAND and its variants"},
     {"font:Noto Sans", "noto-fonts", "fallback text"},
-    {"font:JetBrainsMono Nerd Font", "ttf-jetbrains-mono-nerd", "terminal presets"}};
+    {"font:JetBrainsMono Nerd Font", "ttf-jetbrains-mono-nerd", "terminal presets"},
+    {"font:Terminus", "terminus-font", "REDLINE"}};
 static const char* POLKIT[] = {"/usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1", "/usr/lib/polkit-kde-authentication-agent-1"};
 
 static const std::string& fonts() {
@@ -870,13 +869,12 @@ static void uninstall() {
 
 // ----------------------------------------------------------------------------------------------------------- main
 static const char* HELP =
-    "usage: install.sh [-h] [--check] [--preset PRESET] [--no-stock] [--labwc] [--sddm] [--greeter] [--system] [--no-fish-profile] [--uninstall] [--deps-json]\n\n"
-    "Install ZORIA for Hyprland, Wayfire and labwc.\n\n"
+    "usage: install.sh [-h] [--check] [--preset PRESET] [--no-stock] [--sddm] [--greeter] [--system] [--no-fish-profile] [--uninstall] [--deps-json]\n\n"
+    "Install ZORIA for Hyprland and Wayfire.\n\n"
     "options:\n"
     "  --check          only report; write nothing\n"
     "  --preset PRESET  the preset to start on\n"
     "  --no-stock       leave your own compositor configuration alone\n"
-    "  --labwc          also write the labwc configuration (replaces ~/.config/labwc, after a backup)\n"
     "  --sddm           print the SDDM setup command (apply it with --system)\n"
     "  --greeter        also stage the ZORIA greeter for greetd and print its root commands\n"
     "  --system         run the root commands with sudo\n"
@@ -972,7 +970,7 @@ int main(const std::vector<std::string>& args) {
         }
         if (r.comps.empty() && !(labwc && which("labwc"))) {
             say();
-            say("No compositor found. Install Hyprland, Wayfire or labwc first:  sudo pacman -S --needed hyprland   (or wayfire, labwc)");
+            say("No compositor found. Install Hyprland or Wayfire first:  sudo pacman -S --needed hyprland   (or wayfire)");
             return 1;
         }
         std::string chosen = preset;
@@ -1016,7 +1014,6 @@ int main(const std::vector<std::string>& args) {
         say("    ZORIA (Hyprland) / ZORIA (Wayfire)   after the login-screen entries above are installed");
         if (!noStock) say("    or your usual Hyprland / Wayfire entry: it now starts the shell too");
         if (labwc && which("labwc")) say("    labwc: its own entry (labwc starts the shell from ~/.config/labwc/autostart)");
-        else if (which("labwc")) say("    labwc is installed: ./install.sh --labwc sets it up too");
         say("  After logging in, a report of what runs and what is missing:  sh " + g_root + "/scripts/selfcheck.sh");
         say("  Window title bars on Hyprland (optional):  sh " + g_root + "/scripts/build-hyprland-plugins.sh");
         say("  Take it out again:  ./install.sh --uninstall");

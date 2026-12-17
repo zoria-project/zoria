@@ -31,7 +31,7 @@ Scope {
     function forward(fn, args, hold) {
         if (!inApp) return false
         if (hold) quietUntil = Date.now() + 1200
-        Quickshell.execDetached(["qs", "-p", Quickshell.shellDir, "ipc", "call", "hosted", "call", key, fn,
+        Quickshell.execDetached(["qs", "-p", Quickshell.shellDir, "ipc", "call", "hosted", "invoke", key, fn,
                                  encodeURIComponent(JSON.stringify(args || []))])
         return true
     }

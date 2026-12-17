@@ -211,11 +211,19 @@ struct Server {
                 throw Error("outside desktop view (local mount only): " + top);
             if (top == "wires" && path != "wires" && path != "wires/status") throw Error("wires: only status is shared");
             if (top == "peers" && path != "peers" && path != "peers/index") throw Error("private peer");
+            // This server answers one request at a time, and Tflush does not end a read in progress: a read that
+            // waits would hold the whole session. Files that wait are not served; `events` is served as its
+            // journal, events.log, which ends.
+            if (top == "win" && path.size() > 6 && path.compare(path.size() - 6, 6, "/event") == 0)
+                throw Error("waits: local mount only");
         }
         struct open_how how{};
         how.flags = O_PATH | O_CLOEXEC;
         how.resolve = RESOLVE_BENEATH | RESOLVE_NO_SYMLINKS | RESOLVE_NO_XDEV;
-        Fd f(syscall(SYS_openat2, root.fd, path.empty() ? "." : path.c_str(), &how, sizeof how));
+        Fd f(-1);
+        if (desktop && path == "events")   // a tree from before events.log has only events, which then ends too
+            f.fd = syscall(SYS_openat2, root.fd, "events.log", &how, sizeof how);
+        if (f.fd < 0) f.fd = syscall(SYS_openat2, root.fd, path.empty() ? "." : path.c_str(), &how, sizeof how);
         if (f.fd < 0 || fstat(f.fd, &st) || !(S_ISDIR(st.st_mode) || S_ISREG(st.st_mode)))
             throw Error("file unavailable");
         return f;
@@ -502,8 +510,8 @@ struct Client {
         }
         call(Clunk, Bytes{}.put(1, 4));
     }
-    // A FUSE open is an immutable snapshot. Reopen on one persistent 9P connection,
-    // keeping the single-threaded FUSE loop free for other readers and writers.
+    // Polls the journal over one persistent 9P connection: the 9P server is sequential and serves `events` as
+    // events.log, which ends. On the local mount, `cat events` itself waits.
     void watch(const string& topic, const std::function<void(const js::Value&)>& match = {}, bool preview = false) {
         if (!topic.empty() && topic != "preset" && topic != "workspace" && topic != "focus" &&
             topic != "panel" && topic != "sonar" && topic != "audio" && topic != "timer" && topic != "tasks")

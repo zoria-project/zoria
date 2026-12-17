@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The settings window with the keyboard alone (ROADMAP 12), in a private headless labwc with real key injection (wtype).
+"""The settings window with the keyboard alone (ROADMAP 12), in a private headless Wayfire with real key injection (wtype).
 
     python3 tests/keyboard_settings.py
 
@@ -42,7 +42,12 @@ def main():
         time.sleep(3)
         subprocess.run(["wtype", "-k", "End"], env=env)          # a new virtual keyboard's first key can be lost
         call(env, "panel", "open", "cfg")
-        time.sleep(2.5)
+        # Settings is an application of its own (ROADMAP 7.3): wait for its window, a second shell starting
+        from privatewl import wayfire_call
+        t0 = time.time()
+        while time.time() - t0 < 30 and not [v for v in wayfire_call(env, "window-rules/list-views") or [] if v.get("type") == "toplevel"]:
+            time.sleep(0.5)
+        time.sleep(2.0)
         check(call(env, "panel", "page") == "PRESETS", "the settings open on the presets")
         keys(env, "Tab")                                          # from the search to the first page in the sidebar
         keys(env, "Down", "Down", "Down")                         # PARTS, MY CHANGES, LOOK

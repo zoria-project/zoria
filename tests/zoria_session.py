@@ -29,7 +29,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-KIND = (sys.argv[1] if len(sys.argv) > 1 else "labwc").lower()
+KIND = (sys.argv[1] if len(sys.argv) > 1 else "wayfire").lower()
 if KIND == "wayfire":
     from wsession import ROOT, session  # noqa: E402
 elif KIND == "hyprland":

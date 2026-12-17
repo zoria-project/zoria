@@ -122,7 +122,7 @@ def fixtures(base):
     (steam / "steamapps").mkdir(parents=True)
     (steam / "steamapps/libraryfolders.vdf").write_text('"libraryfolders"\n{\n\t"0"\n\t{\n\t\t"path"\t\t"%s"\n\t}\n}\n' % steam)
     now = int(time.time())
-    games = [("401", "Lantern Keeper", now - 86400 - 600), ("402", "Orchard Rally", now - 9 * 86400), ("403", "Quiet Harbour", 0)]
+    games = [("401", "Lantern Keeper of the Long Night", now - 86400 - 600), ("402", "Orchard Rally", now - 9 * 86400), ("403", "Quiet Harbour", 0)]
     colours = [((40, 70, 110), (200, 140, 60)), ((30, 90, 60), (220, 210, 120)), ((90, 40, 80), (40, 40, 60))]
     for (appid, name, last), (a, b) in zip(games, colours):
         (steam / f"steamapps/appmanifest_{appid}.acf").write_text(
@@ -141,8 +141,18 @@ def fixtures(base):
     vids = base / "Videos"
     vids.mkdir()
     for i, n in enumerate(["Sea trip", "Birthday", "Garden timelapse"]):
-        (vids / f"{n}.mkv").write_bytes(b"")
+        if i == 0:                                         # one real video, for CART's own player (3 s, a test card and a tone)
+            subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "testsrc=size=320x180:rate=25:duration=3",
+                            "-f", "lavfi", "-i", "sine=frequency=440:duration=3", "-shortest", "-c:v", "libx264", "-pix_fmt", "yuv420p",
+                            "-c:a", "aac", str(vids / f"{n}.mkv")], check=True)
+        else:
+            (vids / f"{n}.mkv").write_bytes(b"")
         os.utime(vids / f"{n}.mkv", (time.time() - i * 7200, time.time() - i * 7200))
+    music = base / "Music" / "Harbour Album"
+    music.mkdir(parents=True)
+    for i, n in enumerate(["01 Morning", "02 Noon", "03 Evening"]):           # three short tones, for CART's own player
+        subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", f"sine=frequency={330 + 110 * i}:duration=4",
+                        "-c:a", "libvorbis", str(music / f"{n}.ogg")], check=True)
     return steam, pics, vids
 
 
@@ -160,10 +170,10 @@ def main():
     steam, pics, vids = fixtures(base)
     out = subprocess.run([sys.executable, str(ROOT / "modules/cart/steam.py"), str(steam)], capture_output=True, text=True).stdout
     lib = json.loads(out or "[]")
-    check([g["name"] for g in lib] == ["Lantern Keeper", "Orchard Rally", "Quiet Harbour"] and lib[0]["tall"].endswith("library_600x900.jpg"),
+    check([g["name"] for g in lib] == ["Lantern Keeper of the Long Night", "Orchard Rally", "Quiet Harbour"] and lib[0]["tall"].endswith("library_600x900.jpg"),
           f"steam.py reads the library, most recently played first, without the redistributables {[g['name'] for g in lib]}")
 
-    extra = {"REVISH_CART_STEAM": str(steam), "REVISH_CART_PICTURES": str(pics), "REVISH_CART_VIDEOS": str(vids)}
+    extra = {"REVISH_CART_STEAM": str(steam), "REVISH_CART_PICTURES": str(pics), "REVISH_CART_VIDEOS": str(vids), "REVISH_CART_MUSIC": str(base / "Music")}
     log_copy = SHOTS / "cart-session.log"
     with session("STANDARD", plugins_extra=("stipc",), env_extra=extra) as env:
         player = subprocess.Popen([sys.executable, __file__, "--stub"], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -203,7 +213,7 @@ def main():
             cart("open")
             s = wait(lambda s: s.get("games") == 3 and s.get("pictures") == 5 and s.get("videos") == 3 and s.get("focus"))
             check(s.get("active") and s["pivot"] == "home", f"open: CART is up on the home pivot {s.get('pivot')}")
-            check(s["games"] == 3 and s["lastGame"] == "Lantern Keeper", f"the library is read, the last game is offered ({s.get('lastGame')!r})")
+            check(s["games"] == 3 and s["lastGame"] == "Lantern Keeper of the Long Night", f"the library is read, the last game is offered ({s.get('lastGame')!r})")
             check(s["pictures"] == 5 and s["videos"] == 3, f"the newest pictures and videos ({s['pictures']}, {s['videos']})")
             check(s["focus"] == "home:continue", f"the focus starts on CONTINUE ({s['focus']})")
             time.sleep(1.0)
@@ -246,12 +256,59 @@ def main():
             key("KEY_ENTER")
             s = wait(lambda s: s["title"] == "Night Ferry", 5)
             check(s["title"] == "Night Ferry", f"Enter on a queued track plays it ({s['title']!r})")
+            # no other player: CART plays your Music folder itself (the user, 2026-12-16)
+            player.terminate()
+            player.wait(5)
+            s = wait(lambda s: s["localMode"] and s["music"] == 3, 10)
+            check(s["localMode"] and s["music"] == 3, f"with no player the music pivot offers your music ({s['music']} tracks)")
+            cart("pivot", "music")
+            time.sleep(0.8)
+            cart("focus", "m:1")
+            key("KEY_ENTER")
+            s = wait(lambda s: s["localPlaying"], 6)
+            check(s["localPlaying"] and s["localTrack"] == "02 Noon", f"Enter on a track plays it inside CART ({s['localTrack']!r})")
+            time.sleep(1.0)
+            shot("music-local")
+            key("KEY_X")
+            s = wait(lambda s: not s["localPlaying"], 4)
+            check(not s["localPlaying"], "X pauses it")
             for name in ("video", "pictures", "apps", "settings"):
                 check(cart("pivot", name) == "true", f"pivot {name}")
                 time.sleep(1.0)
                 st = state()
                 check(st["focus"] != "", f"{name}: a tile has the focus ({st['focus']})")
                 shot(name)
+            # a video and a picture play inside CART, not in another application (the user, 2026-12-16)
+            cart("pivot", "video")
+            time.sleep(0.8)
+            cart("focus", "video:" + str(vids / "Sea trip.mkv"))
+            key("KEY_ENTER")
+            s = wait(lambda s: s["viewing"].startswith("video:") and s["viewState"] == "playing", 8)
+            check(s["viewing"] == "video:" + str(vids / "Sea trip.mkv") and s["viewState"] == "playing",
+                  f"Enter on a video plays it inside CART ({s['viewing']!r}, {s['viewState']!r})")
+            check(s["active"], "and CART stays open")
+            time.sleep(1.0)
+            shot("viewer-video")
+            key("KEY_ENTER")
+            s = wait(lambda s: s["viewState"] == "paused", 4)
+            check(s["viewState"] == "paused", f"Enter pauses it ({s['viewState']!r})")
+            key("KEY_ESC")
+            s = wait(lambda s: s["viewing"] == "", 3)
+            check(s["viewing"] == "" and s["active"] and s["pivot"] == "video", "Esc goes back to the videos")
+            cart("pivot", "pictures")
+            time.sleep(0.8)
+            cart("focus", "picture:" + str(pics / "holiday-1.png"))
+            key("KEY_ENTER")
+            s = wait(lambda s: s["viewState"] == "shown", 5)
+            check(s["viewing"] == "picture:" + str(pics / "holiday-1.png") and s["viewState"] == "shown",
+                  f"Enter on a picture shows it inside CART ({s['viewing']!r})")
+            key("KEY_RIGHT")
+            s = wait(lambda s: s["viewing"].endswith("holiday-2.png"), 3)
+            check(s["viewing"].endswith("holiday-2.png"), f"Right: the next picture ({s['viewing']!r})")
+            shot("viewer-picture")
+            key("KEY_ESC")
+            s = wait(lambda s: s["viewing"] == "", 3)
+            check(s["viewing"] == "" and s["pivot"] == "pictures", "Esc goes back to the pictures")
             key("KEY_ESC")
             check(state()["pivot"] == "home" and state()["active"], "Esc on a pivot goes home")
             key("KEY_ESC")

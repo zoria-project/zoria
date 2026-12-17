@@ -1,0 +1,99 @@
+{
+  "about": "The fetch's logo for each preset (services/FetchLogo.qml writes it, in the preset's colours, to ~/.cache/revish/fetch-logo.txt). $1..$4 in a logo are its colours: a theme colour (accent, fg, fgDim, amber, critical, line) or #rrggbb. A preset not named here takes its head's logo.",
+  "logos": {
+    "STANDARD": {
+      "file": "standard.txt",
+      "colors": {
+        "1": "fg"
+      }
+    },
+    "VESPER": {
+      "file": "vesper.txt",
+      "colors": {
+        "1": "accent"
+      }
+    },
+    "LANTERN": {
+      "file": "rune.txt",
+      "colors": {
+        "1": "accent"
+      }
+    },
+    "ASHEN": {
+      "file": "rune.txt",
+      "colors": {
+        "1": "accent"
+      }
+    },
+    "PORCELAIN": {
+      "file": "porcelain.txt",
+      "colors": {
+        "1": "fg",
+        "2": "accent",
+        "3": "fgDim",
+        "4": "amber"
+      }
+    },
+    "CIRRUS": {
+      "file": "cirrus.txt",
+      "colors": {
+        "1": "fgDim"
+      }
+    },
+    "HALCYON": {
+      "file": "halcyon.txt",
+      "colors": {
+        "1": "fg",
+        "2": "fgDim",
+        "3": "#f2a0b4",
+        "4": "amber"
+      }
+    },
+    "GHOST": {
+      "file": "ghost.txt",
+      "colors": {
+        "1": "fg"
+      }
+    },
+    "REDLINE": {
+      "file": "redline.txt",
+      "colors": {
+        "1": "#5c4870",
+        "2": "accent",
+        "3": "#19b39b",
+        "4": "fg",
+        "5": "#8a5a3c",
+        "6": "#3e2c46",
+        "7": "#962030",
+        "8": "#b08050",
+        "9": "#78243c"
+      }
+    },
+    "SLAB WORKSPACE": {
+      "file": "slab.txt",
+      "colors": {
+        "1": "fg",
+        "2": "accent",
+        "3": "#5a3822",
+        "4": "fgDim",
+        "5": "#463f6e",
+        "6": "#c8a06e",
+        "7": "fgDim"
+      }
+    },
+    "WONDERLAND": {
+      "file": "wonderland.txt",
+      "colors": {
+        "1": "accent"
+      }
+    },
+    "ATTACHE": {
+      "file": "attache.txt",
+      "colors": {
+        "1": "fg",
+        "2": "#e0221c",
+        "3": "#3d6fd8"
+      }
+    }
+  }
+}

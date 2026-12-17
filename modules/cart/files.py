@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""CART's pictures and videos: the newest files in your Pictures or Videos folder (three levels down, hidden ones left
+"""CART's pictures, videos and music: the newest files in your Pictures or Videos folder (three levels down, hidden ones left
 out), with the thumbnail a file manager already made of each, when there is one (freedesktop thumbnail cache).
 
     files.py pictures|videos      prints one JSON list: [{ path, name, when, thumb }]   (newest first, 48 at most)
+    files.py music                [{ path, name, album, when, thumb }]   (in folder order, an album's tracks together; 500 at most)
 
-The folder is $REVISH_CART_PICTURES / $REVISH_CART_VIDEOS, else xdg-user-dir's, else ~/Pictures / ~/Videos. Read only.
+The folder is $REVISH_CART_PICTURES / $REVISH_CART_VIDEOS / $REVISH_CART_MUSIC, else xdg-user-dir's, else ~/Pictures / ~/Videos. Read only.
 """
 import hashlib
 import json
@@ -17,6 +18,7 @@ from urllib.parse import quote
 KINDS = {
     "pictures": ("REVISH_CART_PICTURES", "PICTURES", "Pictures", {".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp"}),
     "videos": ("REVISH_CART_VIDEOS", "VIDEOS", "Videos", {".mkv", ".mp4", ".webm", ".avi", ".mov", ".m4v"}),
+    "music": ("REVISH_CART_MUSIC", "MUSIC", "Music", {".mp3", ".flac", ".ogg", ".opus", ".m4a", ".wav", ".aac"}),
 }
 
 
@@ -63,8 +65,13 @@ def main():
                     found.append((p.stat().st_mtime, p))
                 except OSError:
                     pass
-    found.sort(key=lambda x: -x[0])
-    out = [{"path": str(p), "name": p.stem, "when": int(t), "thumb": thumb(p, cache) if kind == "videos" else ""} for t, p in found[:48]]
+    if kind == "music":
+        found.sort(key=lambda x: str(x[1]).lower())
+        out = [{"path": str(p), "name": p.stem, "album": p.parent.name if p.parent != base else "", "when": int(t), "thumb": ""}
+               for t, p in found[:500]]
+    else:
+        found.sort(key=lambda x: -x[0])
+        out = [{"path": str(p), "name": p.stem, "when": int(t), "thumb": thumb(p, cache) if kind == "videos" else ""} for t, p in found[:48]]
     print(json.dumps(out))
 
 

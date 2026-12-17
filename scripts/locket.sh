@@ -55,6 +55,13 @@ hold() {
     c=$!
     pw=""
     echo "$c" >"$pidf"
+    # "copied" only once wl-copy holds the selection (its offer carries the password manager's hint): said before,
+    # a paste right away still gave the last copy (tests/locket_panel.py). The types are listed, the secret not read.
+    i=0
+    while [ -z "${REVISH_LOCKET_CLIP:-}" ] && [ "$i" -lt 30 ] && kill -0 "$c" 2>/dev/null && ! wl-paste --list-types 2>/dev/null | grep -qx 'x-kde-passwordManagerHint'; do
+        sleep 0.1
+        i=$((i + 1))
+    done
     say "copied $secs"
     i=0
     while [ "$i" -lt "$secs" ] && kill -0 "$c" 2>/dev/null; do

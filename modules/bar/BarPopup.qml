@@ -32,6 +32,23 @@ PopupWindow {
     anchor.margins.bottom: placement.upwards ? 0 : -placement.anchorMargin
     implicitWidth: placement.width
     implicitHeight: placement.height
+    // A popup that changes size while it is open (Bluetooth or Wi-Fi switched on or off, a list that grows) is shown
+    // again at its new size: Wayfire keeps an open xdg_popup at the size it was first given and squeezes the new
+    // picture into it. Closed and opened at once, between two frames, with the pointer grab taken again.
+    property bool reopening: false
+    onImplicitHeightChanged: if (visible && !reopening) reopen.restart()
+    onImplicitWidthChanged: if (visible && !reopening) reopen.restart()
+    Timer {
+        id: reopen
+        interval: 60                           // a list that fills in a few steps is shown once, at its last size
+        onTriggered: {
+            if (!root.visible) return
+            root.reopening = true
+            root.visible = false
+            root.visible = true
+            root.reopening = false
+        }
+    }
     color: "transparent"
     BackgroundEffect.blurRegion: Theme.aeroBar ? popGlass.blurRegion : null
     grabFocus: true
@@ -47,7 +64,7 @@ PopupWindow {
         function onPopupChanged() { root.sync() }
         function onTargetScreenChanged() { root.sync() }
     }
-    onVisibleChanged: if (!visible) Ui.popupClosed(name); else enter.restart()
+    onVisibleChanged: if (reopening) return; else if (!visible) Ui.popupClosed(name); else enter.restart()
     // it slides out of the bar and fades up when it opens (the compositor closes it at once, so only the way in moves)
     property real enterProgress: 1
     readonly property bool still: Config.motionStyle === "none" || Config.motionDuration <= 0

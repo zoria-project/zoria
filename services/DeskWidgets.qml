@@ -90,11 +90,13 @@ Singleton {
         left: ["launcher", "apps", "separator", "panel:notes", "panel:media", "panel:dl", "separator", "clock"],
         right: ["clock", "separator", "cpu", "mem", "vol", "net", "bat", "separator", "session"]
     })
-    function addPanel(edge) {
+    // what the edit mode's Add Panel offers (as Plasma's): its default blocks for the edge, nothing, or a side rail
+    function addPanel(edge, kind) {
         if (["top", "bottom", "left", "right"].indexOf(edge) < 0) edge = "left"
         let n = 1
         while (panels.some(p => p.id === "p" + n)) n++
-        const p = { id: "p" + n, edge, float: true, align: "center", hide: "never", reserve: false, blocks: panelDefaults[edge].slice() }
+        const p = { id: "p" + n, edge, float: kind !== "default", align: "center", hide: "never", reserve: kind === "default",
+                    blocks: kind === "empty" ? [] : panelDefaults[edge].slice() }
         setSetting("userPanels", panels.concat([p]))
         selected = "panel:" + p.id
         return p.id

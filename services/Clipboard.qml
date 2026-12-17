@@ -100,9 +100,13 @@ Singleton {
 
     // A snapshot is one bounded hex line, never a partial history preview.
     readonly property bool watchLive: backend !== "" && !!Quickshell.env("WAYLAND_DISPLAY")
+    // Started only once the backend is known, and its command set from it: bound as `running: watchLive`, the
+    // process could start before its command saw the new backend and run the keeper in "live" mode, so cliphist
+    // never stored a copy (found by tests/locket_panel.py, 2026-12-16).
+    onBackendChanged: Qt.callLater(() => { if (root.watchLive && !watcher.running) watcher.running = true })
     Process {
         id: watcher
-        running: root.watchLive
+        running: false
         command: ["wl-paste", "--no-newline", "--watch", "sh", Quickshell.shellPath("scripts/clip-keeper.sh"), root.backend === "cliphist" ? "snapshot" : "live"]
         stdout: SplitParser {
             onRead: data => {

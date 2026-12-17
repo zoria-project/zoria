@@ -103,7 +103,7 @@ public:
     QString systemPrompt() const {
         QString s = QString(mode == "desktop" ? SYSTEM_DESKTOP : mode == "code" ? SYSTEM_CODE : SYSTEM).arg(sb.root());
         if (sb.hasZoriafs())
-            s += "\n- Live desktop files are available read-only at /zoria (win/, panels/, pins/, tasks/, media/, alerts/, sonar/, strata/, events); inspect them with ls/read/grep or zoria, and call zoria (user-confirmed) to write safe desktop controls.";
+            s += "\n- Live desktop files are available read-only at /zoria (win/, panels/, pins/, tasks/, media/, alerts/, sonar/, strata/, events.log); inspect them with ls/read/grep or zoria, and call zoria (user-confirmed) to write safe desktop controls.";
         return s;
     }
     // the tools it is offered: one the user's settings never allow is not even shown to the model

@@ -1,4 +1,4 @@
-"""The shell's start in a private labwc session (ROADMAP 22): the bar is up before the launcher is built, and a request
+"""The shell's start in a private Wayfire session (ROADMAP 22; labwc until 2026-12-16): the bar is up before the launcher is built, and a request
 for the launcher that comes in that gap (Meta right after login) is not lost: it is built at once and opens.
 
     python3 tests/start_time.py
@@ -50,7 +50,9 @@ def main():
 
         took = restart(1)
         s = state()
-        check(took < 3.0, f"the shell answers {took:.2f} s after it starts (it was 5.3 s with the launcher built first)")
+        # 3 s was measured under labwc with its software renderer; the session is Wayfire since labwc went (ROADMAP 184),
+        # where the shell answered in 4.3-4.7 s both at adda412 and after it, on a quiet machine: 5 s (the user, 2026-12-17)
+        check(took < 5.0, f"the shell answers {took:.2f} s after it starts, under 5 s on Wayfire (it was 5.3 s under labwc with the launcher built first)")
         check(s.get("built") is False, "and the launcher is not built yet")
         ipc("action", "run", "ui:launcher")                      # Meta, at once
         t0 = time.time()

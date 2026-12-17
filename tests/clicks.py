@@ -59,7 +59,7 @@ def main():
         m = menu(env, "right")
         check(m[:4] == ["New Terminal", "Hide Last Window", "Close Last Window", "Desktop Terminal…"] and m[5:] == ["w2", "w1", "w0"], f"RIO: the right button opens rio's menu {m}")
         check(menu(env, "middle") == [], "RIO: the middle button does nothing on the root")
-        check(menu(env, "left") == [] and ipc_desk(env).get("editing"), "the left button opens the desktop's edit mode (ROADMAP Open work 7.1)")
+        check(menu(env, "left") == [] and not ipc_desk(env).get("editing"), "the left button does nothing on the root, as Plasma (Edit Desktop… is in the menu)")
         subprocess.run(["qs", "-p", str(ROOT), "ipc", "call", "desk", "done"], env=env, capture_output=True)
         menu(env, "right")
         # Quickshell can raise a window only after an input event has reached one of its surfaces (a real click on the

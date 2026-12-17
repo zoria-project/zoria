@@ -106,7 +106,7 @@ class Pages(unittest.TestCase):
         first = seen[1]
         self.assertIn("ZORIA", first)
         self.assertIn("installed", first)                    # wayfire is here already, and says so
-        self.assertIn("experimental", first)                 # labwc
+        self.assertNotIn("labwc", first)                    # dropped on 2026-12-16
         self.assertIn("Space pick", first)
         self.assertIn("(●) STANDARD", seen[2])               # one look, the default marked
         self.assertIn("Inter", seen[2])
@@ -155,7 +155,7 @@ class Pages(unittest.TestCase):
         self.assertNotIn("The plan", buf)
 
     def test_plain_lines_when_asked(self):
-        buf, _ = self.drive([("numbers from 1 to 3", "\x03")], args=("--plan", "--plain"), plain=True)
+        buf, _ = self.drive([("numbers from 1 to 2", "\x03")], args=("--plan", "--plain"), plain=True)
         self.assertNotIn("\x1b[?1049h", buf)                 # the other screen was never entered
         self.assertIn("1. Compositors", buf)
 

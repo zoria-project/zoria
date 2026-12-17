@@ -501,7 +501,7 @@ class MenuChoice(RavenPlaces):
         self.assertEqual(on, sorted(["open", "open-tab", "quick-look", "open-with", "show-in-folder", "wallpaper", "archive-open", "extract", "compress", "raven-send",
                                      "raven-to", "locket-lock", "locket-lock-for", "locket-lock-password", "locket-unlock", "locket-sign", "locket-verify",
                                      "locket-key", "nox-send", "nox-summarise", "nox-rename", "cut", "copy", "paste", "rename", "rename-many", "trash", "undo",
-                                     "properties", "new-folder", "terminal", "copy-to-other", "move-to-other", "restore", "delete", "empty-trash", "forget",
+                                     "properties", "new-folder", "terminal", "siphon", "copy-to-other", "move-to-other", "restore", "delete", "empty-trash", "forget",
                                      "raven-paste", "queue-run", "queue-drop"]))
         # every key the action table can produce, over the situations there are, is in the catalogue, and the other way round
         seen = set()
@@ -536,6 +536,7 @@ class MenuChoice(RavenPlaces):
         take(self.run_files(self.here, "--drop-on", "", other / "x.txt", "--list-actions"))                  # something to undo
         take(self.run_files(self.here, "--action", "new-tab", "--then", "select-all")["state"] and self.menu())
         take(self.run_files(self.here, "--action", "pin-here") and self.menu("folder"))
-        missing = set(keys) - seen - {"archive-open", "compress-program", "close-tab", "open-with", "always-with", "template"}
+        # siphon: only with a link on the clipboard, and this process has no clipboard of its own to put one on
+        missing = set(keys) - seen - {"archive-open", "compress-program", "close-tab", "open-with", "always-with", "template", "siphon"}
         self.assertEqual(missing, set(), "in the settings, but no situation here builds it")
         self.assertEqual(seen - set(keys), set(), "the menu can build it, but the settings do not list it")

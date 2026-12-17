@@ -100,7 +100,7 @@ Singleton {
     function forward(name, args) {
         if (!remote) return false
         flush()
-        tellShell(["settings", "call", name, encodeArg(Array.from(args))])
+        tellShell(["settings", "invoke", name, encodeArg(Array.from(args))])
         return true
     }
     // in the shell: what the application sends (shell.qml, IPC "settings")
@@ -299,6 +299,7 @@ Singleton {
         { group: "BAR", target: "config", key: "barLabelStyle", type: "enum", label: "system module labels",
           options: ["text", "nerd", "icons"] },
         { group: "BAR", target: "config", key: "barIslands", type: "bool", label: "bar groups on rounded islands", introducedBy: "STANDARD" },
+        { group: "BAR", target: "config", key: "barIslandTints", type: "map", label: "a colour for each island (group name: colour)", editorOnly: true, introducedBy: "REDLINE" },
         { group: "BAR", target: "config", key: "barStyle", type: "enum", label: "bar construction",
           options: ["hud", "taskbar", "plasma", "frontpanel", "deskpanel", "workbench", "attache"] },
         { group: "BAR", target: "config", key: "barAppName", type: "bool", label: "focused app name in the bar", introducedBy: "PORCELAIN" },
@@ -351,6 +352,7 @@ Singleton {
         // The id a preset gives its console palette when "Terminal palette" is auto. (It used to pick a fastfetch layout
         // too; fastfetch is no longer themed: your own fastfetch config is yours.)
         { group: "THEMES", target: "config", key: "fastfetchProfile", type: "string", label: "console palette of the preset", editorOnly: true },
+        { group: "THEMES", target: "config", key: "presetFetch", type: "bool", label: "the fetch shows the preset's logo (off: the hare; your own fastfetch config always wins)", noPreset: true },
 
         // ------------------------------------------------------------------ workspaces
         { group: "WORKSPACES", target: "kde", key: "desktops", type: "int", min: 1, max: 12, label: "virtual desktops" },
@@ -474,6 +476,7 @@ Singleton {
         { group: "LOOK", target: "config", key: "liveGreen", type: "bool", label: "live state in green", introducedBy: "AURORA GLASS" },
         { group: "BAR", target: "config", key: "barCenterClock", type: "bool", label: "hour centred between two sunburst fans", introducedBy: "MIDNIGHT" },
         { group: "LOOK", target: "config", key: "borderGradient", type: "list", label: "edge gradient (two colours)", introducedBy: "AURORA GLASS" },
+        { group: "LOOK", target: "config", key: "borderDash", type: "int", min: 0, max: 12, label: "dashed panel frames: dash length in px (0 = solid)", introducedBy: "REDLINE" },
         { group: "LOOK", target: "config", key: "appearance", type: "enum", label: "appearance (PORCELAIN colours)", introducedBy: "PORCELAIN", options: ["light", "dark", "auto"] },
         { group: "AMBIENCE", target: "config", key: "glow", type: "real", min: 0, max: 1, step: 0.05, label: "neon glow", introducedBy: "NEON NOIR" },
         { group: "COLORS", target: "config", key: "glowColor", type: "color", label: "glow colour", introducedBy: "NEON NOIR" },
@@ -1010,7 +1013,7 @@ Singleton {
                    "config.frost"],
         frame: ["theme.radius", "theme.shadow", "theme.shadowColor", "theme.shadowBlur", "theme.shadowDy", "theme.border", "theme.gap", "theme.pad",
                 "theme.brackets", "theme.bracket", "theme.bracketThickness", "config.borderGradient",
-                "config.flatBorders", "config.tonal", "config.bevelDepth", "config.frameFrom"],
+                "config.flatBorders", "config.tonal", "config.bevelDepth", "config.borderDash", "config.frameFrom"],
         toolkit: ["config.iconStyle", "config.terminalPalette", "config.fastfetchProfile", "config.toolkitFrom"],
         language: ["config.workspaceNames"]
     })

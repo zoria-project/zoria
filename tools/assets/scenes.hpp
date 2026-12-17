@@ -12,6 +12,7 @@
 //   BENTO      train      a train's table at dusk: the grey laptop charging, the tabby watching a bird keep pace
 //   MEMO       cubicle    a cubicle by day: the laptop docked by a beige monitor, the tabby asleep on top of it
 //   HALCYON    lab        a workstation room by day: a deep monitor on a beige desk, tapes and a printer, the cat on the monitor
+//   REDLINE    rooftop    a rooftop in the rain under a big red sign: a robot holds its umbrella over the cat, not itself
 //
 // Everything is original; signs are made-up strokes, no words, no one else's names or characters. The centre stays free
 // for the login panel (Main.qml: 440 px wide, centred). Python's random numbers (pyrandom.hpp), rounding (half to even)
@@ -26,6 +27,7 @@
 #include <functional>
 #include <map>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -2085,6 +2087,212 @@ inline Canvas halcyon(bool quiet) {
     return c;
 }
 
+// ================================================================================================ REDLINE: the rooftop
+// A rooftop at night in the rain, the city below it: a big sign on a lattice of girders, its tubes in crimson strokes
+// (made up, no words), a stairwell hut with a warm door and a yellow lamp, a water tank on stilts, an antenna with its red
+// light, a line of washing, an air conditioner breathing; puddles on the tar that mirror the sign. The playful one: a
+// robot on the parapet holds its umbrella over the cat beside it and gets rained on itself, a kitten looks out of a box
+// by the warm vent, a pigeon sits on the sign. The quiet one: the roof alone, the umbrella left leaning on the parapet.
+inline Canvas redline(bool quiet) {
+    const RGB bg = hx("#0c0a10"), fg = hx("#f2eef6"), red = hx("#ff2a55"), teal = hx("#19b39b"), yellow = hx("#f2d43a"), cyan = hx("#46b8ff");
+    const int WALL = 108, FLOOR = 124;
+    PyRandom rnd(52);
+    Canvas c(bg);
+    auto hline = [&](int x0, int x1, int y, const RGB& col) { c.rect(x0, y, x1, y, col); };
+    auto vline = [&](int x, int y0, int y1, const RGB& col) { c.rect(x, y0, x, y1, col); };
+    // the sky: violet-black above, the city's crimson haze low down
+    c.sky(mix(bg, hx("#1a0f24"), 0.6), mix(bg, red, 0.2), 112, 7);
+    // the far city: towers across the whole width, low behind the middle, their windows in the four colours
+    RGB far = mix(bg, hx("#2a1d38"), 0.55), farLit = mix(far, fg, 0.35);
+    const std::vector<RGB> windows = {farLit, mix(far, cyan, 0.5), mix(far, teal, 0.5), mix(far, yellow, 0.45), mix(far, red, 0.5)};
+    for (int x = -4; x < SW;) {
+        int w = int(rnd.randrange(9, 20));
+        bool mid = std::abs((x + w / 2.0) - 160) < 56;
+        int top = mid ? int(rnd.randrange(72, 92)) : int(rnd.randrange(46, 80));
+        c.rect(x, top, x + w, WALL, far);
+        c.rect(x, top, x + w, top, mix(far, red, 0.25));
+        for (int wy = top + 3; wy < WALL - 2; wy += 3)
+            for (int wx = x + 2; wx < x + w - 1; wx += 2)
+                if (rnd.random() < 0.16) c.p(wx, wy, rnd.choice(windows));
+        x += w + int(rnd.randrange(0, 3));
+    }
+    // small far signs: vertical strips in teal, cyan and yellow
+    for (auto [sx, sy, h, col] : std::vector<std::tuple<int, int, int, RGB>>{{132, 80, 14, teal}, {176, 84, 10, cyan}, {196, 70, 18, yellow}, {112, 76, 12, red}}) {
+        c.glow(sx, sy, sx + 2, sy + h, col, 2, 0.2);
+        c.rect(sx, sy, sx + 2, sy + h, mix(bg, col, 0.25));
+        for (int y = sy + 1; y < sy + h; y += 2) c.p(sx + 1, y, col);
+    }
+    // the parapet: a low wall with a coping, wet on top
+    c.rect(0, WALL, SW - 1, FLOOR - 1, mix(bg, fg, 0.09));
+    hline(0, SW - 1, WALL, mix(bg, fg, 0.22));
+    hline(0, SW - 1, WALL + 1, mix(bg, fg, 0.14));
+    for (int x = 0; x < SW; x += 16) vline(x, WALL + 2, FLOOR - 1, mix(bg, fg, 0.06));
+    // the roof: tar in big squares, a sheen of water
+    RGB tar = mix(bg, fg, 0.045), seam = mix(bg, fg, 0.075);
+    c.rect(0, FLOOR, SW - 1, SH - 1, tar);
+    for (int y = FLOOR; y < SH; y++) {
+        int row = (y - FLOOR) / 14;
+        if ((y - FLOOR) % 14 == 0) hline(0, SW - 1, y, seam);
+        for (int x = (row % 2) * 18; x < SW; x += 36) c.p(x, y, seam);
+    }
+    hline(0, SW - 1, FLOOR, mix(bg, fg, 0.03));
+    // ---------------------------------------------------------------- left: the big sign on its lattice
+    int bx0 = 16, bx1 = 96, by0 = 18, by1 = 74;
+    RGB steel = mix(bg, fg, 0.2), steelDk = mix(bg, fg, 0.12);
+    for (int lx : {bx0 + 6, bx1 - 6}) {                                           // two legs down to the roof, braced
+        c.rect(lx - 1, by1, lx + 1, FLOOR + 10, steelDk);
+        vline(lx - 1, by1, FLOOR + 10, steel);
+    }
+    for (int y = by1 + 2; y < FLOOR + 4; y += 12) {
+        steps({{bx0 + 7, y}, {bx1 - 7, y + 10}}, [&](int x, int yy) { c.p(x, yy, steelDk); });
+        steps({{bx1 - 7, y}, {bx0 + 7, y + 10}}, [&](int x, int yy) { c.p(x, yy, steelDk); });
+    }
+    hline(bx0 + 4, bx1 - 4, by1 + 1, steel);
+    c.rect(bx0, by0, bx1, by1, mix(bg, red, 0.06));                               // the board, dark, the tubes on it
+    c.glow(bx0, by0, bx1, by1, red, 5, 0.16);
+    c.frame(bx0, by0, bx1, by1, red);
+    c.frame(bx0 + 2, by0 + 2, bx1 - 2, by1 - 2, mix(red, bg, 0.45));
+    static const std::vector<Rows> TUBES = {                                       // made-up strokes, no letters: a bolt, a heart, a moon
+        {"...##", "..##.", ".##..", "#####", "..##.", ".##..", "##..."},
+        {".#.#.", "#####", "#####", ".###.", "..#..", ".....", "#####"},
+        {"..###", ".##..", "##...", "##..#", "##...", ".##..", "..###"}};
+    // a neon tube: each mark of the strokes k x k with a soft halo round it and a hot core
+    auto tube = [&](int x0, int y0, const Rows& rows, const RGB& col, int k) {
+        auto on = [&](int i, int j) { return j >= 0 && j < int(rows.size()) && i >= 0 && i < int(rows[j].size()) && rows[j][i] == '#'; };
+        for (int j = 0; j < int(rows.size()); j++)
+            for (int i = 0; i < int(rows[j].size()); i++)
+                if (on(i, j)) c.glow(x0 + i * k, y0 + j * k, x0 + i * k + k - 1, y0 + j * k + k - 1, col, 2, 0.12);
+        for (int j = 0; j < int(rows.size()); j++)
+            for (int i = 0; i < int(rows[j].size()); i++)
+                if (on(i, j)) {
+                    c.rect(x0 + i * k, y0 + j * k, x0 + i * k + k - 1, y0 + j * k + k - 1, col);
+                    c.p(x0 + i * k + k / 2, y0 + j * k + k / 2, mix(col, fg, 0.45));
+                }
+    };
+    for (int n = 0; n < 3; n++) {
+        int gx = bx0 + 12 + n * 22, gy = by0 + 9;
+        tube(gx, gy, TUBES[n], n == 1 && !quiet ? mix(red, bg, 0.4) : red, 3);     // one tube flickers in the playful one
+    }
+    for (int x = bx0 + 10; x < bx1 - 10; x += 5) c.rect(x, by1 - 9, x + 2, by1 - 8, mix(red, bg, 0.2));   // a line of small strokes below
+    // ---------------------------------------------------------------- right: the stairwell hut, the tank, the antenna
+    int hx0 = 250, hx1 = 302, hy0 = 82;
+    RGB hut = mix(bg, fg, 0.13), hutDk = mix(bg, fg, 0.08);
+    c.rect(hx0, hy0, hx1, FLOOR + 6, hut);
+    c.rect(hx0 - 2, hy0 - 2, hx1 + 2, hy0, mix(bg, fg, 0.2));
+    for (int y = hy0 + 4; y < FLOOR + 6; y += 5) hline(hx0 + 1, hx1 - 1, y, hutDk);
+    int dx0 = 262, dx1 = 276;                                                     // the door, ajar, warm light spilling out
+    c.rect(dx0, hy0 + 14, dx1, FLOOR + 6, hutDk);
+    c.rect(dx0 + 2, hy0 + 16, dx1, FLOOR + 6, mix(yellow, bg, 0.35));
+    c.rect(dx0 + 2, hy0 + 16, dx0 + 4, FLOOR + 6, mix(yellow, fg, 0.3));
+    for (int y = FLOOR + 7; y < SH; y++) {
+        int n = y - FLOOR - 7;
+        for (int x = dx0 + 2 - n / 3; x <= dx1 + n / 2; x++) c.blend(x, y, yellow, 0.11 * (1 - double(n) / (SH - FLOOR - 7)));
+    }
+    c.rect(dx0 + 4, hy0 + 8, dx0 + 10, hy0 + 10, mix(bg, fg, 0.3));               // the lamp over the door
+    c.rect(dx0 + 6, hy0 + 11, dx0 + 8, hy0 + 11, yellow);
+    c.glow(dx0 + 6, hy0 + 11, dx0 + 8, hy0 + 11, yellow, 4, 0.22);
+    int sx0 = 284, sx1 = 298;                                                     // a small cyan sign by the door: an arrow and a cup
+    c.glow(sx0, hy0 + 14, sx1, hy0 + 24, cyan, 3, 0.2);
+    c.frame(sx0, hy0 + 14, sx1, hy0 + 24, cyan);
+    c.sprite(sx0 + 3, hy0 + 17, {"..#....", "####.##", "..#..#."}, {{'#', cyan}});
+    // the water tank on its stilts, on the hut's roof
+    int tx0 = 268, tx1 = 300, ty0 = 34, ty1 = 64;
+    for (int lx : {tx0 + 3, tx1 - 3}) c.rect(lx, ty1, lx + 1, hy0 - 2, steelDk);
+    steps({{tx0 + 4, ty1 + 2}, {tx1 - 3, hy0 - 3}}, [&](int x, int y) { c.p(x, y, steelDk); });
+    c.rect(tx0, ty0, tx1, ty1, mix(bg, hx("#5a3a2a"), 0.6));
+    for (int x = tx0 + 3; x < tx1; x += 4) vline(x, ty0 + 2, ty1, mix(bg, hx("#5a3a2a"), 0.4));
+    for (int y : {ty0 + 6, ty1 - 6}) hline(tx0 - 1, tx1 + 1, y, steel);
+    for (int k = 0; k <= 6; k++) hline(tx0 + 6 - k + 6, tx1 - 12 + k, ty0 - 6 + k, mix(bg, hx("#5a3a2a"), 0.5));   // its cone of a roof
+    // the antenna, its light, and a line of washing from it to the tank
+    int ax = 232;
+    vline(ax, 18, WALL, steel);
+    for (int y = 30; y < WALL; y += 14) hline(ax - 3, ax + 3, y, steelDk);
+    c.rect(ax - 1, 15, ax + 1, 17, red);
+    c.glow(ax - 1, 15, ax + 1, 17, red, 4, 0.3);
+    std::vector<std::pair<int, int>> line;
+    for (int x = ax + 1; x <= tx0 + 3; x++) line.push_back({x, 52 + int(4 * std::sin(double(x - ax) / (tx0 + 3 - ax) * PI))});
+    for (auto [x, y] : line) c.p(x, y, mix(bg, fg, 0.3));
+    const std::vector<RGB> cloths = {mix(teal, bg, 0.2), mix(yellow, bg, 0.25), mix(cyan, bg, 0.2), mix(fg, bg, 0.25)};
+    for (size_t k = 4; k + 4 < line.size(); k += 8) {
+        auto [x, y] = line[k];
+        RGB col = cloths[(k / 8) % cloths.size()];
+        c.rect(x, y + 1, x + 3, y + 5 + int(k / 8) % 2 * 2, col);
+    }
+    // the air conditioner on the roof, breathing
+    int ux0 = 200, ux1 = 222, uy0 = 128, uy1 = 142;
+    c.rect(ux0, uy0, ux1, uy1, mix(bg, fg, 0.2));
+    c.frame(ux0, uy0, ux1, uy1, mix(bg, fg, 0.3));
+    c.disc(ux0 + 8, uy0 + 7, 5, mix(bg, fg, 0.08));
+    steps({{ux0 + 4, uy0 + 4}, {ux0 + 12, uy0 + 10}}, [&](int x, int y) { c.p(x, y, mix(bg, fg, 0.3)); });
+    steps({{ux0 + 12, uy0 + 4}, {ux0 + 4, uy0 + 10}}, [&](int x, int y) { c.p(x, y, mix(bg, fg, 0.3)); });
+    for (int y = uy0 + 3; y < uy1 - 1; y += 2) hline(ux0 + 15, ux1 - 2, y, mix(bg, fg, 0.12));
+    for (int n = 0; n < 7; n++) c.blend(ux0 + 18 + pyround(1.5 * std::sin(n * 0.9)), uy0 - 2 - n * 2, fg, 0.18);   // steam off it
+    // puddles that mirror the sign and the lamp, broken by the rain
+    auto puddle = [&](int x0, int x1, int y0, int y1, const RGB& col, double t) {
+        int cx = (x0 + x1) / 2, rx = (x1 - x0) / 2, cy = (y0 + y1) / 2, ry = std::max(1, (y1 - y0) / 2);
+        for (int y = y0; y <= y1; y++)
+            for (int x = x0; x <= x1; x++) {
+                double d = double((x - cx) * (x - cx)) / (rx * rx) + double((y - cy) * (y - cy)) / (ry * ry);
+                if (d > 1) continue;
+                c.blend(x, y, bg, 0.5);
+                if (y % 3 != 1) c.blend(x + int(1.2 * std::sin(y * 1.7)), y, col, t);
+            }
+    };
+    puddle(18, 100, 136, 152, red, 0.34);
+    puddle(118, 170, 158, 168, red, 0.14);
+    puddle(240, 296, 150, 160, yellow, 0.2);
+    // the umbrella: open over the cat in the playful one, closed against the parapet in the quiet one
+    RGB canopy = mix(red, bg, 0.1), canopyDk = mix(red, bg, 0.45);
+    if (quiet) {
+        steps({{186, FLOOR + 2}, {190, WALL + 2}}, [&](int x, int y) { c.p(x, y, canopyDk); c.p(x + 1, y, canopy); });
+        c.p(190, WALL + 1, steel); c.p(185, FLOOR + 3, steel); c.p(184, FLOOR + 2, steel);
+    }
+    // the rain over everything: short slanted streaks, splashes on the roof
+    RGB drop = mix(bg, hx("#c8b8e8"), 0.38);
+    for (int n = 0; n < 260; n++) {
+        int x = int(rnd.randrange(0, SW + 20)), y = int(rnd.randrange(0, SH));
+        for (int k = 0; k < 4; k++) c.blend(x - k / 2, y + k, drop, 0.55);
+    }
+    for (int n = 0; n < 40; n++) {
+        int x = int(rnd.randrange(4, SW - 4)), y = int(rnd.randrange(FLOOR + 4, SH - 2));
+        c.p(x - 1, y, drop); c.p(x + 1, y, drop); c.p(x, y - 1, mix(drop, fg, 0.3));
+    }
+    if (quiet) return c;
+    // ---------------------------------------------------------------- the playful one
+    RGB metal = hx("#8c94a8"), metalDk = hx("#565c6e");
+    // the robot on the parapet, seen from behind, a drip on its head; its umbrella held out over the cat
+    int rx = 198, ry = WALL - 16;
+    c.sprite(rx, ry, {"....a....", "...aaa...", ".MMMMMMM.", ".MmmmmmM.", ".MMMMMMM.", "..MMMMM..", "MMMMMMMMM", "MMmmmmmMM", "MMMMMMMMM", "M.MMMMM.M", "M.MMMMM.M", "..MM.MM..",
+                      "..MM.MM.."},
+             {{'M', metal}, {'m', metalDk}, {'a', cyan}});
+    c.glow(rx + 3, ry, rx + 5, ry + 1, cyan, 2, 0.3);
+    c.p(rx + 2, ry + 1, drop); c.p(rx + 2, ry + 3, mix(drop, fg, 0.5));                // rain running off it
+    steps({{rx + 9, ry + 7}, {rx + 14, ry + 2}, {rx + 20, ry - 6}}, [&](int x, int y) { c.p(x, y, metal); });   // its arm, out to the side
+    int ux = rx + 26, uy = ry - 14;                                                // the canopy, a dome over the cat
+    for (int k = 0; k <= 12; k++) {
+        int hw = int(std::sqrt(double(144 - (12 - k) * (12 - k))) * 1.3);
+        hline(ux - hw, ux + hw, uy + k / 2, k % 4 == 3 ? canopyDk : canopy);
+    }
+    for (int x = ux - 15; x <= ux + 15; x += 5) c.p(x, uy + 7, canopyDk);
+    vline(ux, uy - 2, uy + 14, steel);
+    steps({{rx + 20, ry - 6}, {ux, uy + 14}}, [&](int x, int y) { c.p(x, y, steel); });
+    // the cat beside it, dry, from behind: ears, its back, the tail curled on the coping
+    RGB ginger = hx("#d8893a"), gingerDk = hx("#9a5524");
+    c.sprite(ux - 5, WALL - 13, {"B...B.", "BB.BB.", "BBBBB.", "BdBdB.", ".BBB..", "BBBBB.", "BdddBB", "BBBBBB", "BdddBB", "BBBBBB", ".BdddB", "BBBBBB", "BBBBBB"},
+             {{'B', ginger}, {'d', gingerDk}});
+    steps({{ux + 1, WALL - 1}, {ux + 5, WALL - 1}, {ux + 7, WALL - 3}, {ux + 6, WALL - 5}}, [&](int x, int y) { c.p(x, y, ginger); });
+    c.p(ux - 4, WALL - 12, mix(red, ginger, 0.5)); c.p(ux, WALL - 12, mix(red, ginger, 0.5));   // the sign's light on its ears
+    // a kitten in a box by the warm vent, its eyes catching the lamp
+    int kx = 180, ky = 134;
+    c.rect(kx, ky, kx + 14, ky + 10, hx("#7a5a3a")); c.frame(kx, ky, kx + 14, ky + 10, hx("#5a4028"));
+    c.rect(kx - 2, ky - 2, kx + 2, ky - 1, hx("#8a6a48")); c.rect(kx + 12, ky - 2, kx + 16, ky - 1, hx("#8a6a48"));   // its flaps
+    c.sprite(kx + 4, ky - 5, {"G...G", "GGGGG", "GyGyG", "GGGGG"}, {{'G', hx("#8a8a92")}, {'y', yellow}});
+    // a pigeon on the sign's top edge
+    c.sprite(70, by0 - 5, {".gg..", "gggg.", ".gggg", "..g.g"}, {{'g', hx("#9aa0ac")}});
+    c.p(70, by0 - 4, hx("#d08a3a"));
+    return c;
+}
+
 inline Colours colours(const std::string& bg, const std::string& fg, const std::string& ac, const std::string& cr) { return {hx(bg), hx(fg), hx(ac), hx(cr)}; }
 inline RidgePalette ridgePalette(const std::string& top, const std::string& low, const std::string& far, const std::string& near,
                                  const std::string& ink, const std::string& accent, const std::string& sun, bool night) {
@@ -2131,6 +2339,7 @@ inline std::vector<std::pair<std::string, std::function<pil::Image()>>> all() {
     add("bento-train", [](bool q) { return bento(q); });
     add("memo-cubicle", [](bool q) { return memo(q); });
     add("halcyon-lab", [](bool q) { return halcyon(q); });
+    add("redline-rooftop", [](bool q) { return redline(q); });
     return out;
 }
 

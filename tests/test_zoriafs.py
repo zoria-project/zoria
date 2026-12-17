@@ -249,7 +249,7 @@ class LiveFuseAndNamespacesTests(unittest.TestCase):
             (self.mnt / "locket/entries").write_text("tamper")
 
     def test_sonar_events_follow_shell_confirmation(self):
-        journal = self.mnt / "events"
+        journal = self.mnt / "events.log"                                                # `events` itself waits for more
         setting = self.mnt / "sonar/notifications"
         self.assertEqual(setting.read_text(), "on\n")
         (self.mnt / "sonar/ctl").write_text("mute\n")
@@ -427,7 +427,7 @@ class LiveFuseAndNamespacesTests(unittest.TestCase):
         self.assertEqual(read_event(self.proc), {"ev": "task", "cmd": "done", "id": "h1"})
         self.state(tasks=[{"id": "h1", "text": "Water the plants", "day": "", "at": "", "habit": True}])
         self.state(tasks=[])
-        events = [json.loads(l) for l in (self.mnt / "events").read_text().splitlines()]
+        events = [json.loads(l) for l in (self.mnt / "events.log").read_text().splitlines()]
         counts = [e["value"] for e in events if e["topic"] == "tasks"]
         self.assertEqual(counts[-1], "0")
         self.assertTrue(all(isinstance(e.get("t"), int) and e["t"] > 1.7e12 for e in events), events)
@@ -438,7 +438,7 @@ class LiveFuseAndNamespacesTests(unittest.TestCase):
         self.state(windows=[win("1", True), win("5", True, True)])
         self.state(windows=[win("1", False), win("5", True, True)])
         self.state(windows=[win("1", True), win("5", True, True)])
-        focus = [json.loads(l)["value"] for l in (self.mnt / "events").read_text().splitlines() if '"focus"' in l]
+        focus = [json.loads(l)["value"] for l in (self.mnt / "events.log").read_text().splitlines() if '"focus"' in l]
         self.assertNotIn("5", focus)
         self.assertEqual(os.readlink(self.mnt / "win/current"), "1")
 

@@ -19,7 +19,7 @@ class Visuals(unittest.TestCase):
             if width < 72:
                 command += ["--logo", "none"]
             out = subprocess.check_output(command, env=env, text=True, timeout=8)
-            self.assertIn("Z A I A C", out)
+            self.assertIn("Z O R I A", out)
             self.assertIn("MACHINE", out)
             self.assertNotIn("Unknown", out)
             for line in out.splitlines():
@@ -53,7 +53,7 @@ import qs.config
 ShellRoot {
     FloatingWindow {
         visible: true; implicitWidth: 400; implicitHeight: 50
-        TaskStrip { id: strip; width: 140; height: 40; adaptive: true; showPins: false }
+        TaskStrip { id: strip; width: 380; height: 40; adaptive: true; showPins: false }   // room for two names: narrower, adaptive drops them (TaskViewport)
     }
     function count(item, type) {
         if (!item.visible) return 0

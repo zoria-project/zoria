@@ -39,7 +39,7 @@ ShellRoot {
     id: root
     // when this generation of the shell finished building (inspect reports it: a preset switch is through when it changes)
     property real loadedAt: 0
-    Component.onCompleted: { loadedAt = Date.now(); Duties.keeper; Agenda.feeds }       // Duties: awake from the start, it is what reminds
+    Component.onCompleted: { loadedAt = Date.now(); Duties.keeper; Agenda.feeds; FetchLogo.target; Sonar.active }       // Duties: awake from the start, it is what reminds; FetchLogo: the fetch shows the preset; Sonar: SONAR is an application of its own, and only the shell reads (without zoriafs nothing else woke it)
 
     // global shortcuts arrive from the KWin script kwin/revish-shortcuts
     // The migrated installation must not silently recreate removed KDE integrations.
@@ -199,7 +199,7 @@ ShellRoot {
     PanelLoader { wanted: Panels.isOpen("dl") && !Panels.hosted("dl"); DownloadsPanel {} }
     PanelLoader { wanted: Panels.isOpen("sched") && !Panels.hosted("sched"); SchedPanel {} }
     PanelLoader { wanted: Panels.isOpen("commands"); CommandsPanel {} }
-    PanelLoader { wanted: Panels.isOpen("cfg"); SettingsPanel {} }
+    PanelLoader { wanted: Panels.isOpen("cfg") && !Panels.hosted("cfg"); SettingsPanel {} }       // hosted: the Settings application is the one window
     PanelLoader { wanted: Panels.isOpen("windows"); WindowPanel {} }
     LazyLoader { active: Avatar.cropping; AvatarCrop {} }                         // framing your picture (services/Avatar.qml)
     PanelLoader { wanted: Panels.isOpen("raven") && !Panels.hosted("raven"); RavenPanel {} }              // RAVEN, files over the network (services/Raven.qml)
@@ -471,7 +471,7 @@ ShellRoot {
     IpcHandler {
         target: "settings"
         function apply(changes: string): void { Settings.applyFromApp(changes) }
-        function call(name: string, args: string): bool { return Settings.callFromApp(name, args) }
+        function invoke(name: string, args: string): bool { return Settings.callFromApp(name, args) }
     }
     IpcHandler {
         target: "panel"
@@ -500,7 +500,7 @@ ShellRoot {
     IpcHandler {
         target: "hosted"
         // a hosted application's click on a service the shell holds: HOURGLASS, SIPHON, SONAR, RAVEN (services/HostedMirror.qml)
-        function call(key: string, fn: string, args: string): bool { return Panels.fromApp(key, fn, args) }
+        function invoke(key: string, fn: string, args: string): bool { return Panels.fromApp(key, fn, args) }
     }
     IpcHandler {
         target: "timer"

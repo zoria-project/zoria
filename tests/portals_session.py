@@ -136,7 +136,7 @@ def png_size(path):
     return (int.from_bytes(head[16:20], "big"), int.from_bytes(head[20:24], "big")) if head[:8] == b"\x89PNG\r\n\x1a\n" else None
 
 
-def main(desktop="labwc"):
+def main(desktop="wayfire"):
     SHOTS.mkdir(parents=True, exist_ok=True)
     tag = "" if desktop == "labwc" else desktop + "-"
     with (lsession if desktop == "labwc" else wsession).session("STANDARD") as env:

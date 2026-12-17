@@ -9,6 +9,7 @@
 // Leaving CART changes nothing it did not change: it only ever turns GAME or SEANS on when you pick their tiles.
 pragma Singleton
 import QtQuick
+import QtMultimedia
 import Quickshell
 import Quickshell.Io
 import qs.config
@@ -27,7 +28,7 @@ Singleton {
     // a word from the keys or the pad, for the window to act on (it knows what is focused)
     signal command(string word)
 
-    function open() { if (!active) { pivot = 0; focusKey = ""; remembered = ({}); active = true; refresh() } }
+    function open() { if (!active) { viewing = null; pivot = 0; focusKey = ""; remembered = ({}); active = true; refresh() } }
     function close() { active = false }
     function toggle() { if (active) close(); else open() }
     function setPivot(p) {
@@ -80,7 +81,53 @@ Singleton {
         command: ["python3", Quickshell.shellPath("modules/cart/files.py"), "videos"]
         stdout: StdioCollector { onStreamFinished: root.videos = root.parseList(text) }
     }
-    function openFile(path) { Quickshell.execDetached(["xdg-open", String(path)]); close() }
+    // ---- your music, played by CART itself when no other player is there (the music pivot): the Music folder in
+    // folder order, an album's tracks together; one track after another. It stops when CART is left.
+    property var music: []
+    Process {
+        id: musicScan
+        command: ["python3", Quickshell.shellPath("modules/cart/files.py"), "music"]
+        stdout: StdioCollector { onStreamFinished: root.music = root.parseList(text) }
+    }
+    property int localIndex: -1
+    readonly property var localTrack: localIndex >= 0 && localIndex < music.length ? music[localIndex] : null
+    readonly property bool localPlaying: localPlayer.playbackState === MediaPlayer.PlayingState
+    readonly property bool localMode: localTrack !== null || !Media.hasPlayer        // the music pivot shows CART's own player
+    readonly property real localPos: localPlayer.position
+    readonly property real localLen: localPlayer.duration
+    function playLocal(i) {
+        if (music.length === 0) return
+        localIndex = (i + music.length) % music.length
+        localPlayer.source = "file://" + music[localIndex].path
+        if (Media.playing) Media.toggle()
+        localPlayer.play()
+    }
+    function localToggle() {
+        if (localIndex < 0) { playLocal(0); return }
+        if (localPlaying) localPlayer.pause(); else localPlayer.play()
+    }
+    function localStep(d) { if (localIndex < 0) playLocal(0); else playLocal(localIndex + d) }
+    function localPause() { if (localPlaying) localPlayer.pause() }
+    function localStop() { localPlayer.stop(); localPlayer.source = ""; localIndex = -1 }
+    MediaPlayer {
+        id: localPlayer
+        audioOutput: AudioOutput { volume: 0.8 }
+        onMediaStatusChanged: if (mediaStatus === MediaPlayer.EndOfMedia && root.localIndex < root.music.length - 1) root.playLocal(root.localIndex + 1)
+    }
+    onActiveChanged: if (!active) localStop()
+
+    function openFile(path) { Quickshell.execDetached(["xdg-open", String(path)]); close() }      // Y in the viewer: in your own application
+    // ---- the viewer: a video or a picture shown inside CART (modules/cart/CartViewer.qml), not in another application
+    property var viewing: null                 // { kind: "video" | "picture", index }
+    readonly property var viewList: viewing ? (viewing.kind === "video" ? videos : pictures) : []
+    readonly property var viewItem: viewing && viewing.index >= 0 && viewing.index < viewList.length ? viewList[viewing.index] : null
+    property string viewState: ""              // the viewer says: playing, paused, ended, error
+    function view(kind, index) { viewState = ""; viewing = ({ kind: kind, index: index }) }
+    function viewStep(d) {
+        if (!viewing || viewList.length === 0) return
+        viewing = ({ kind: viewing.kind, index: (viewing.index + d + viewList.length) % viewList.length })
+    }
+    function endView() { viewing = null; viewState = "" }
 
     // ---- the player's queue (MPRIS TrackList): { has, current, tracks: [{ id, title, artist, length }] }
     property var queue: ({ has: false, current: "", tracks: [] })
@@ -121,6 +168,7 @@ Singleton {
         if (!steamScan.running) steamScan.running = true
         if (!picScan.running) picScan.running = true
         if (!vidScan.running) vidScan.running = true
+        if (!musicScan.running) musicScan.running = true
         readQueue()
     }
 
@@ -145,6 +193,8 @@ Singleton {
         return JSON.stringify({ active, pivot: pivotName, pivots, focus: focusKey, games: games.length,
                                 lastGame: lastGame ? lastGame.name : "", pictures: pictures.length, videos: videos.length,
                                 queue: queue.tracks.length, queueHas: !!queue.has, playing: Media.playing,
-                                title: Media.title, pad, padMissing })
+                                title: Media.title, pad, padMissing,
+                                viewing: viewItem ? viewing.kind + ":" + viewItem.path : "", viewState,
+                                music: music.length, localTrack: localTrack ? localTrack.name : "", localPlaying, localMode })
     }
 }

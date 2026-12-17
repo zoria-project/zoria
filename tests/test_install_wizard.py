@@ -13,7 +13,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-EVERY = {"hyprland", "wayfire", "labwc", "alacritty", "foot", "kitty", "nemo", "dolphin", "thunar", "pcmanfm-qt", "firefox", "chromium", "mpv", "yt-dlp",
+EVERY = {"hyprland", "wayfire", "alacritty", "foot", "kitty", "nemo", "dolphin", "thunar", "pcmanfm-qt", "firefox", "chromium", "mpv", "yt-dlp",
          "imv", "qemu-full", "libvirt", "virt-manager", "dnsmasq", "edk2-ovmf", "podman", "docker", "distrobox", "llama-cpp", "sddm", "greetd"}
 
 
@@ -76,18 +76,17 @@ class Wizard(unittest.TestCase):
         self.assertNotIn("pacman -U", plan)
         self.assertIn("--plan: nothing was changed.", plan)
 
-    def test_at_least_one_compositor_and_labwc_is_marked_experimental(self):
-        out = self.run_(["", "9", "2 3"] + self.QUIET[1:], installed="quickshell")
+    def test_at_least_one_compositor_and_labwc_is_not_offered(self):
+        out = self.run_(["", "9", "1 2"] + self.QUIET[1:], installed="quickshell")
         self.assertEqual(out.count("ZORIA needs one of them."), 1)                # none picked and none here
-        self.assertIn("not in the list: 9 (there are 3)", out)                     # a number that is no compositor: asked again
-        self.assertRegex(out, r"(?m)^\s+3\s+labwc\s+EXPERIMENTAL")                  # offered, and said to be an experiment
+        self.assertIn("not in the list: 9 (there are 2)", out)                     # a number that is no compositor: asked again
+        self.assertNotIn("labwc", out)                                             # dropped on 2026-12-16 (ROADMAP 184)
         plan = self.plan(out)
-        self.assertEqual(self.packages(out), ["wayfire", "labwc"])
-        self.assertIn("labwc (experimental) gets its configuration", plan)         # newly chosen: written for it
-        self.assertIn("a ZORIA entry for: wayfire labwc", plan)                   # the login screen gets its entries
+        self.assertEqual(self.packages(out), ["hyprland", "wayfire"])
+        self.assertIn("a ZORIA entry for: hyprland wayfire", plan)                # the login screen gets its entries
         here = self.plan(self.run_(self.QUIET, installed="quickshell hyprland labwc"))
-        self.assertNotIn("gets its configuration", here)                           # one that is here already keeps its own
-        self.assertIn("a ZORIA entry for: hyprland labwc", here)
+        self.assertIn("a ZORIA entry for: hyprland", here)                        # a labwc that is here gets no entry
+        self.assertNotIn("labwc", here)
 
     def test_what_is_picked_and_missing_is_in_one_command(self):
         answers = ["2", "3", "1 2", "1", "", "1", "1 2 3", "", "1", "", "", "", "n"]
@@ -124,12 +123,13 @@ class Wizard(unittest.TestCase):
     def test_the_hint_names_the_real_range_and_a_wrong_number_asks_again(self):
         out = self.run_(["", "", "5", "2"] + self.QUIET[3:])
         for hint in ("numbers from 1 to 3 (for example: 1 3)", "numbers from 1 to 4 (for example: 1 4)", "numbers from 1 to 5 (for example: 1 5)",
-                     "numbers from 1 to 2 (for example: 1 2)", "1 to take it, Enter = no:", "a number from 1 to 24, Enter = STANDARD:"):
+                     "numbers from 1 to 2 (for example: 1 2)", "1 to take it, Enter = no:"):
             self.assertIn(hint, out)
+        self.assertRegex(out, r"a number from 1 to \d+, Enter = STANDARD:")         # as many as there are looks (REDLINE made 25)
         self.assertNotIn("numbers (1 3)", out)
         self.assertIn("not in the list: 5 (there are 3)", out)                     # terminals: there are three
         self.assertEqual(self.packages(out), ["foot"])
-        self.assertIn("a number from 1 to 27, Enter = STANDARD:", self.run_(self.QUIET, dmi="ThinkPad T42"))     # with the three for that laptop
+        self.assertIn("a number from 1 to 28, Enter = STANDARD:", self.run_(self.QUIET, dmi="ThinkPad T42"))     # with the three for that laptop (25 looks since REDLINE)
 
     def test_a_looks_description_is_wrapped_not_cut(self):
         about = json.loads((ROOT / "presets/standard.json").read_text())["about"]

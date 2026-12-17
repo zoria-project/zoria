@@ -119,14 +119,15 @@ def main():
             check(call("copy", "mail / personal") == "true", "COPY")
             s = wait(lambda s: s.get("holding"), 15)
             check(s.get("holding") and s.get("held") == "mail / personal", "the password is held on the clipboard")
-            check(paste() == SECRETS["mail / personal"], "and it is what a paste gives")
+            got = paste()
+            check(got == SECRETS["mail / personal"], f"and it is what a paste gives ({len(got)} characters{', the ordinary copy' if got == 'something ordinary' else ''})")
             time.sleep(0.6)
             states = rec.read_text().split() if rec.exists() else []
             check(states[-1:] == ["sensitive"], f"marked sensitive, so no clipboard history keeps it ({states})")
             if shutil.which("cliphist"):                       # the shell's own keeper (scripts/clip-keeper.sh), its history the session's
                 kept = subprocess.run(["cliphist", "list"], env=env, capture_output=True, text=True, timeout=10).stdout
                 check("something ordinary" in kept and SECRETS["mail / personal"] not in kept,
-                      "the shell's clipboard history kept the ordinary copy and not the password")
+                      f"the shell's clipboard history kept the ordinary copy and not the password ({len(kept.splitlines())} entries)")
             subprocess.run(["grim", str(SHOTS / "locket-copied.png")], env=env)
             s = wait(lambda s: not s.get("holding"), 10)
             check(not s.get("holding") and paste() != SECRETS["mail / personal"], "after config.locketClearSecs it is gone")

@@ -1660,7 +1660,7 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
        change at once and send it to the shell (`settings apply`; a burst
        such as a slider's drag goes as one message). Actions that change
        many settings or the presets (apply a preset, revert, a part, reset a
-       page, import, appearance) run in the shell (`settings call`). The
+       page, import, appearance) run in the shell (`settings invoke`). The
        shell alone writes `settings.json` and `presets.json`, and runs the
        helpers and the preset's reload once. JSON travels URI-encoded, as
        `qs ipc` splits an argument at a comma.
@@ -1682,6 +1682,12 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
      - **Tests:** `tests/test_settings_app.py` (16 checks: process, pages,
        window to shell, a burst, shell to window, close and toggle, no
        warnings).
+     - **Freeze fix (the user, 2026-12-16):** two Settings windows opened at
+       once. The shell still loaded its own Settings panel beside the
+       application, because its loader in `shell.qml` lacked
+       `!Panels.hosted("cfg")`. `tests/test_settings_app.py` now counts the
+       windows after one open and after the menu entry's `panel bring cfg`.
+
 179. **The installer: a welcome, and parts to pick (the user, 2026-12-16).**
      install.sh opens on a welcome page that invites trying things and says
      why it is safe: presets switch back, desktop edits undo, configs are
@@ -1730,6 +1736,18 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
        - Search (Y) only refreshes.
        - There is no on-screen keyboard.
        - A video has a picture only when a thumbnail exists.
+     - **Fixed 2026-12-16 (the user: CART opened another player):** videos
+       and pictures play inside CART (`modules/cart/CartViewer.qml`,
+       QtMultimedia): play, pause, seek 10 s, volume, previous and next,
+       B back to the tiles, Y in your own application. A video pauses the
+       music. `tests/test_cart.py` plays a real 3 s video and walks the
+       pictures.
+     - **Music in CART too (the user, 2026-12-16):** with no other player,
+       the music pivot plays your Music folder itself (`files.py music`,
+       `REVISH_CART_MUSIC`): an album's tracks in order, one after another,
+       with controls, progress and the library at the right. It stops when
+       CART is left (it has no MPRIS face yet, so nothing outside could
+       control it). The test plays three short tracks.
        - Inter, the thin type, is not among `install.sh`'s dependencies.
      - **Tests:** `tests/test_cart.py` (33 checks, with a made-up Steam
        library, folders and a player with a queue).
@@ -1743,7 +1761,7 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
        RAVEN's engine. `services/HostedMirror.qml` sits inside each of
        these services. While its app runs, the shell writes the service's
        state to `hosted-<key>.json` in its state folder. The app shows that
-       file and sends clicks back (`hosted call <key> <fn> <args>` →
+       file and sends clicks back (`hosted invoke <key> <fn> <args>` →
        `Panels.fromApp` → the service's `fromApp`, which takes only the
        actions it lists). In an app, every side effect of these services is
        off. An app sends nothing back until it has read the shell's state
@@ -1767,6 +1785,94 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
        countdowns go on while the app is closed. A file picked for RAVEN
        survives the app's start, and there are no warnings.
        `tests/hosted_app.py` now waits for an app's IPC.
+
+182. **The edit mode as Plasma's, the bar in floating pieces (the user, 2026-12-16).**
+     - **The way in:** a left click on the empty desktop does nothing
+       (`config.desktopLeftClick` is `none` by default). The edit mode opens
+       from the desktop menu's **Edit Desktop…**.
+     - **Laid out as Plasma 6's:**
+       - a toolbar with Add Widgets…, Add Panel ▾, Configure Desktop and
+         Wallpaper…, Undo and Exit Edit Mode;
+       - a Widgets sidebar with search and tiles;
+       - Add Panel offers Default, Empty and Side Panel, and the layouts;
+       - a handle beside a selected widget (a note's text, remove);
+       - Panel Settings beside the clicked bar, dock or panel: Position,
+         Width, Alignment, Visibility, Style, Floating and Height, the
+         widgets in a panel, Add Widgets…, Add Spacer, Delete Panel and
+         More Options….
+       `DeskWidgets.addPanel(edge, kind)` takes default, empty or side.
+     - **Islands as separate pieces:** with `config.barIslands` the bar draws
+       no strip. Each group is a floating panel of its own (`Bar.qml`
+       `pieceRects`), with gaps made between groups in `arrange()`, as
+       Plasma's floating panels. The rule line goes, and so does the frost
+       over the gaps. The glass bar (CIRRUS) keeps its tinted islands on one
+       pane. On hard-edged looks (GHOST) the islands, once invisible (a 5.5 %
+       tint on a near-black bar), take the preset's line colour and corners.
+     - **Tests:** `tests/test_desk_widgets.py` (a left click does nothing;
+       Edit Desktop… opens it) and `tests/clicks.py`.
+
+183. **REDLINE, a family of its own (group Neon; PRESETS D52), 2026-12-16.**
+     After the feel and palette of the user's own desktop, and nothing else
+     from it.
+     - **Colours:** a near-black violet night, hot neon crimson with dark
+       text on it, teal for what is live, signal yellow, ice cyan, and one
+       lit white.
+     - **The bar:** a slim 34 px top bar of separate rounded chips, each
+       group's island in its own colour (new `config.barIslandTints`).
+     - **Type:** Terminus throughout, with the Nerd glyphs from Symbols Nerd
+       Font.
+     - **Frames:** dashed pixel frames on panels (new `config.borderDash`);
+       the bar keeps solid edges.
+     - **The rest:** light scanlines, a floating dock, the grid launcher,
+       the dashboard CONTROL, and a crimson 2 px window frame with a glow.
+     - **Its own login and lock look**, with a new scene, `rooftop`: a robot
+       on the parapet holds its umbrella over the cat, not itself.
+     - **Open:**
+       - the Wayfire and labwc references (the Hyprland references are
+         made);
+       - `terminus-font` in the installer's font list (`install.cpp`);
+       - the fetch's striped separators wait for point 9 of the open work.
+
+184. **labwc dropped; the test run in order before the release (the user, 2026-12-16).**
+     "labwc w ogóle wywalmy … można zrobić wersję mini dla labwc, ale focus
+     to Wayfire i Hyprland."
+     - **labwc:** the installer no longer offers it (the compositor page,
+       the plan, the setup's help, the dependency list), and the README
+       says Hyprland and Wayfire. The adapter code stays
+       (`tools/helper/labwc.cpp`, `scripts/build-labwc-tools.sh`,
+       `--labwc` unlisted) for a later small version. The greeter still
+       runs in a labwc of its own: that is its cage, not a desktop.
+     - **Tests:** `tests/lsession.py` is a Wayfire session now, so the
+       forty behaviour tests written against it run unchanged; the labwc
+       stages (smoke, multi-monitor, dock per workspace, scanner, portals,
+       the screenshot references) are out of `tests/run.py`.
+     - **Bugs the run found:**
+       - **The clipboard history stored nothing:** the cliphist watcher
+         could start before the backend was known, and ran the keeper in
+         "live" mode (`services/Clipboard.qml`).
+       - **LOCKET** said "copied" before `wl-copy` held the selection, so a
+         paste right away gave the last copy (`scripts/locket.sh` waits
+         for the password manager's hint).
+       - **Weles in a terminal:** Ctrl+P with a file open stayed on
+         "Indexing…" for good, as the index thread's result was not always
+         delivered there; the palette now makes the list itself.
+       - **SONAR as an application showed nothing** when zoriafs was not
+         running. The shell's `Sonar` singleton was never created, as no
+         panel of the shell named it any more, so nothing ran `sonar watch`.
+         `shell.qml` now wakes it at start.
+       - **TAPEDECK's cover** (`media-cover`) was a crash of Quickshell
+         itself: CachyOS's 0.3.2-1.1 was built against Qt 6.12.0 and the
+         system has 6.12.1. It is rebuilt locally as 0.3.2-2.
+     - **Tests that had fallen behind:** the adaptive task strip, ALERTS
+       in an island, the Settings entry, SIPHON in the file menu, the
+       look count with REDLINE, KDE's platform theme, the preset memory,
+       the fetch title, and Settings as an application. The unit stage's
+       limit is now 25 minutes.
+     - **The start-time limit is 5 s under Wayfire** (the user,
+       2026-12-17). The 3 s limit was measured under labwc's software
+       renderer. On a quiet machine the shell answered in 4.3–4.7 s under
+       Wayfire, both at adda412 and after the day's changes, so the changes
+       did not slow it down.
 
 ## Open work · 2026-12-16
 
@@ -1966,6 +2072,188 @@ review below are out of date. Only these remain:
       logo or blade layout.
    6. **Freeze and test.** After 1–5: a feature freeze, the full test run
       in dev and live, and fixes only.
+   7. **CART as the default interface, 2026-12-16.** The user: "daj w
+      instalacji CART jako defaultowy interfejs", for people coming from a
+      Steam Deck or a Steam Machine. In the swarm after the sync:
+      - **The installer asks** (`install.sh` / `tools/helper/install.cpp`,
+        a page of its own): desktop, or CART first. CART first sets
+        `config.cartAtStart`. The session then opens in CART, and leaving
+        it reaches the ordinary desktop. Settings → SYSTEM can change it
+        later.
+      - **The guide button opens CART** from the desktop, behind an opt-in
+        setting (`config.cartPadGuide`; on when CART is the default).
+      - **No double moves:** when Steam also maps the pad to keys, CART
+        takes one source and ignores the other.
+      - **Search** under Y: a real search across games, apps and files.
+      - **An on-screen keyboard** for the search and text fields, worked
+        with the pad.
+      - **Video thumbnails** made when none exist (ffmpegthumbnailer or
+        ffmpeg, into the freedesktop cache).
+      - **Inter** among the installer's dependencies.
+      - **Closer to a handheld's game mode** (the user: not for the Steam
+        Deck itself, but its experience on a PC):
+        - games started from CART can run in gamescope (an option per game
+          and a default): full screen, scaling and an FPS limit;
+        - a quick menu at the side under a pad button: volume,
+          brightness, performance profile, leave;
+        - in a session that starts in CART, sleep and wake from the pad.
+      - Tests: `tests/test_cart.py` grows a check for each; one for a
+        session that starts in CART.
+8. **ZORIA's architecture, put in order before the release, 2026-12-16.**
+   The user decided this after a review of the design on 2026-12-16. The
+   design holds: the shell is the one source of truth, and `zoriafs` only
+   shows its state as files and hands writes back. The work below is what
+   that review found. Every new file in the tree costs more each time, and
+   the copies already disagree. This point comes before the release, and the
+   freeze in 7.6 lets it in. In order:
+   1. **One table of nodes.** Today the tree is described five times: the C++
+      structs and `resolveNodeLocked` in `tools/fs/zoriafs.cpp`, the
+      snapshots `services/ZoriaFs.qml` builds, the 9P view's own list, the
+      fish CLI and its completions, and the README. App ids in two cases
+      and two numberings of windows came from that. Describe each node once:
+      path, kind, who reads it, the check on a write, and its event topic.
+      FUSE, 9P, the namespace profiles, the completions and the README's
+      table are built from that one table.
+   2. **Writes that answer.** `zoriafs` checks only a write's form. Whether
+      the shell did it shows in a later snapshot, so `echo focus > win/7/ctl`
+      returns 0 for a window that has just closed. A write waits for the
+      shell's answer, at most 2 s, as Weles's file server waits for its GUI
+      thread. A refusal is EINVAL with the reason on stderr, and silence is
+      EIO.
+   3. **More than one thread, and reads that wait.** One `fuse_loop` and
+      one global mutex: a slow read holds the whole mount, and `events` can
+      not follow. Move to the multithreaded loop with a lock per part of the
+      state and queues of waiting readers (Weles's `weles_fs.hpp` does this
+      already). `cat events` then follows like `zoria 9p watch`. This is 6.3.
+      The STYX ports work, 6.2 and 6.3, started 2026-12-16 in `tools/fs/`,
+      goes on this ground.
+   4. **Changes, not snapshots.** The shell sends the whole state every 4 s
+      and the changed sections after 150 ms. Send only what changed, each
+      change counted, and a whole snapshot at the start or when a count is
+      missed. Serialising in QML then no longer grows with the windows, the
+      tasks and the clipboard.
+   5. **The CLI in the program.** `zoria` is 924 lines of fish, so rc needs
+      fish too (176). Its work moves into `zoriafs` subcommands, as
+      `zoriafs plumb` already is. `scripts/zoria.fish` and
+      `integrations/rc/zoria.rc` become thin wrappers with completions.
+   6. **One policy for what a program may see.** The 9P view and the
+      namespace profiles (`ns/`) decide separately what is shown. Both read
+      the table from step 1 and a profile's list of subtrees. This prepares
+      `bind` and unions (6.7) and the Weles tree under one namespace.
+   7. **Stable window numbers.** After a reload of the shell a window gets
+      its number back by its application and title. Two terminals with the
+      same title can swap numbers. Use the compositor's own ids
+      (Hyprland's address, Wayfire's view id, the foreign-toplevel handle),
+      and fall back to application and title only without them.
+   Each step keeps every path and command that works today and gets its
+   tests in `tests/test_zoriafs.py`, `test_ninep.py` and `test_zoria_cli.py`.
+   The full test run (7.6) is repeated after step 7.
+
+9. **A fancier fastfetch, 2026-12-16.** The user asked for a fetch with
+   more flourish ("bardziej bajerancki"). Today it is one bundled config
+   (`integrations/fastfetch/config.jsonc`: the hare logo, keys in one
+   colour, a title line). The rest is the preset's console palette
+   (`config.fastfetchProfile`, `services/TerminalTheme.qml`). The new
+   fetch:
+   - **A box per preset.** It is drawn in the preset's own construction:
+     the HUD's cut corners for GHOST, dotted pixel frames for REDLINE, a
+     bevel for SLAB, hairlines for VESPER.
+   - **Sections.** It is split into system, desktop and hardware, with
+     striped separators in the preset's colours.
+   - **Glyphs.** Every key has a Nerd glyph.
+   - **The rest:** bars for memory, swap and disk; a row of colour
+     swatches; and the logo in the preset's colours, an original mark per
+     family (no vendor's or distribution's logo).
+   - **Its own facts:** the desktop's own, read from Zoria. These are the
+     preset, the compositor, the windows open, the workspace and the
+     uptime of the shell.
+   - **Fit:** it must fit an 80-column terminal, and fall back to plain
+     text where the terminal has no colours.
+   - **Tests:** a test renders it for every head and checks the width and
+     that no line wraps.
+   - **Your own fetch.** The preset's fetch can be turned off
+     (`config.presetFetch`, under TUNER → THEMES). With it off, your own
+     `~/.config/fastfetch/config.jsonc` is used as it is, and nothing
+     writes over it.
+   - **Order:** first a proposal for every preset, shown to the user, then
+     the work (the user, 2026-12-16).
+   - **Done (2026-12-16): a logo for each preset.** The user chose them:
+     their own braille art for STANDARD, GHOST, CIRRUS, SLAB WORKSPACE and
+     WONDERLAND. Drawn here:
+     - a pentagram for VESPER, and the death rune for LANTERN and ASHEN;
+     - a tea bowl for PORCELAIN (in place of a fruit with a vendor's
+       likeness);
+     - a cow for HALCYON;
+     - a horned, winged demon in a corset for REDLINE (the user's
+       direction, not a copy);
+     - an attaché case for ATTACHE (no maker's mark).
+     - a coffee mug for SLAB WORKSPACE (in place of a swirl too close to a
+       distribution's mark; the counterpart of PORCELAIN's tea bowl);
+     `services/FetchLogo.qml` writes the logo in the preset's colours to
+     `~/.cache/revish/fetch-logo.txt`. `config.jsonc` prints it with
+     `command-raw` and falls back to the hare. `config.presetFetch` turns it
+     off. Test: `tests/test_fetch_logo.py` (stage `fetch-logo`). Still open
+     from this point: the frame, the sections, the bars and Zoria's facts.
+
+10. **Split what can stand apart from the shell, before the release,
+    2026-12-16.** The user: "przed release jeszcze trzeba by porozdzielac
+    komponenty jakie da sie oddzielic od samego shella". First an
+    inventory, shown to the user, then the work. Candidates:
+    - the programs in `bin/` that run without the shell: Weles and MIN,
+      the file manager (`revish-files`), music, imaging, RAVEN, NOX,
+      DRAGNET and GLOAM;
+    - `zoriafs` with its CLI and rc wrappers, which also works over 9P;
+    - the fastfetch theme, the terminal palettes and the GTK, Qt and KDE
+      themes made from presets;
+    - the login (Ly) and lock looks.
+    
+    For each: whether it runs and is useful without the shell, what it
+    takes from it (Theme, the helper, IPC), and a seam in its place (a
+    theme file it reads, a documented IPC or 9P path).
+
+    **Installing, the user's shape (2026-12-16).** The AUR is blocked for
+    now, so everything comes from GitHub: the installer pulls the parts
+    it needs (the release's archives or a pinned commit) and builds them
+    locally. One choice at install time:
+    - **ZORIA minimal:** the shell, the helper, the presets and the themes
+      made from them, and nothing that runs as an application of its own.
+    - **Pick and choose:** minimal plus the applications ticked one by one
+      (Weles, MIN, files, music, imaging, RAVEN, NOX, DRAGNET, GLOAM,
+      zoriafs and its CLI, CART). Each lists what it adds to the
+      dependencies. This grows from the installer's Parts page.
+    - **ZORIA full:** everything.
+
+    **Quickshell pinned (the user, 2026-12-16):** the installer builds
+    Quickshell from a pinned commit on GitHub (against the system's Qt),
+    so a system update no longer swaps the framework underneath. The pin
+    moves on purpose, after the full test run. Today's warning ("built
+    against Qt 6.12.0 but the system has 6.12.1") goes with it: a Qt
+    update triggers a rebuild.
+
+    `--yes` takes full, as today. Adding or removing a part later goes
+    through the same installer (`install.sh --parts`). The repository
+    stays one; each part builds and tests on its own. `packaging/arch`
+    follows the same split once the AUR is open again. Not before the
+    freeze of 7.6. Point 8 (ZORIA) goes first for `zoriafs`.
+
+11. **Showcase GIFs before the release, 2026-12-16.** The user: "nagraj
+    kilka wow gifow przed releasem". Short loops (5–10 s, at most ~5 MB)
+    for the README and the release page, recorded in private sessions at
+    1280×720 with `wf-recorder` and turned into GIFs with ffmpeg
+    (palettegen and paletteuse). The scripts stay in the repo
+    (`tests/showcase.py`), so they can be recorded again after any change.
+    The scenes:
+    - a preset switch across the families (~0.4 s each);
+    - the desktop edit mode: a widget and a panel moved, Done;
+    - the launcher and CONTROL in two or three presets;
+    - CART: the pivots, a game tile, the music queue;
+    - ZORIA in a terminal: `cat events` following while windows open,
+      `ls` of the tree;
+    - the window scanner (Super+I) and the wheel menu;
+    - fastfetch with the preset's logo, the preset switched beside it.
+    
+    After the freeze and the full test run (7.6), on the release build,
+    shown to the user before they go in.
 
 ## Open work review · 2026-12-13 (superseded by the list above)
 

@@ -37,12 +37,19 @@ def main():
         check(call(env, "action", "get", "kde.repeatRate") == '"25"', "the INPUT page reads the session's own values")
         check(call(env, "action", "setting", "kde.repeatRate", "44") == "true", "a value is set from the settings")
         check(call(env, "action", "setting", "kde.layouts", "pl,us") == "true", "and a keyboard layout")
+        # the shell runs the two settings one after the other, each re-rendering: wait for both, not just the first.
+        # hypr/revish.conf is hyprlang (0.56 and older), hypr/revish-session.lua what a 0.57 session reads.
+        conf, lua = cfg / "hypr/revish.conf", cfg / "hypr/revish-session.lua"
+
+        def landed():
+            text = conf.read_text() if conf.exists() else ""
+            code = lua.read_text() if lua.exists() else ""
+            return ("repeat_rate = 44" in text and "kb_layout = pl,us" in text
+                    and "repeat_rate = 44" in code and 'kb_layout = "pl,us"' in code)
         t0 = time.time()
-        conf = cfg / "hypr/revish.conf"
-        while time.time() - t0 < 15 and not (conf.exists() and "repeat_rate = 44" in conf.read_text()):
+        while time.time() - t0 < 15 and not landed():
             time.sleep(0.5)
-        text = conf.read_text() if conf.exists() else ""
-        check("repeat_rate = 44" in text and "kb_layout = pl,us" in text, "both reach the generated Hyprland file")
+        check(landed(), "both reach the generated Hyprland files (hyprlang and Lua)")
         state = json.loads((cfg / "revish/input.json").read_text()) if (cfg / "revish/input.json").exists() else {}
         check(state == {"repeatRate": 44, "layouts": "pl,us"}, f"only what was set is remembered {state}")
         check(not any((cfg / n).exists() for n in ("kcminputrc", "kxkbrc", "kdeglobals", "kwinrc")), "no KDE file is written")

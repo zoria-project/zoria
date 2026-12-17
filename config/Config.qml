@@ -32,6 +32,7 @@ Singleton {
     // container, pills instead of outlines, icons before words, sentence case instead of SHOUTED LABELS and [ brackets ].
     property bool tonal: false
     property bool barIslands: false             // the bar's groups sit on soft rounded islands of their own
+    property var barIslandTints: ({})           // group name -> colour: that island's edge and a faint wash of it (REDLINE); none = the bar's own
     property bool workspacePills: false         // workspaces as round marks; the current one a wide pill
     // The window scanner and the window menu (modules/scan): "hud" = corner marks and tags on the windows and a wheel
     // of actions under the pointer (MAXIMALIST); "inspector" = dashed outlines, an Inspector panel and a column menu
@@ -195,6 +196,7 @@ Singleton {
     property bool themeToTerminal: true     // alacritty colours
     property bool themeToShell: true        // fish colours
     property string fastfetchProfile: "maximalist"
+    property bool presetFetch: true         // the fetch shows the preset's logo in its colours (services/FetchLogo.qml); off: the hare. Your own ~/.config/fastfetch always wins
     property string wallpaperDir: "Pictures/Wallpapers"   // relative to $HOME, or absolute
     property string presetWallpaper: ""         // the preset's own desktop picture (assets/wallpapers/<file>); "" = none
     // critical warnings (services/Alerts.qml): the bar's module turns red and a card stays pinned until acknowledged
@@ -301,6 +303,7 @@ Singleton {
     property bool barCenterClock: false            // the hour in the middle of the bar between two sunburst fans
     // Glass and modern presets (PRESETS 7-11, 16): a two-stop gradient edge, neon glow, aurora ribbons, hairlines, frost
     property var borderGradient: []                 // [from, to]: the edge of glass surfaces (empty = the single border colour)
+    property int borderDash: 0                      // > 0: panel frames drawn as dashes of this many px (REDLINE's pixel frames); 0 = solid
     property real glow: 0                           // 0..1: a coloured glow on principal surfaces and active text (neon.glow)
     property color glowColor: "#FF2BD6"
     property string appearance: "light"             // light | dark | auto (follows the platform colour scheme); PORCELAIN
@@ -331,7 +334,7 @@ Singleton {
     property bool panelTaskPins: true               // the task strip also shows pinned launchers; off = open windows only (the dock holds the launchers)
     property var desktopMenuItems: ["terminal", "workspaceTerminal", "launcher", "separator", "arrange", "settings", "admin", "reload"]
     property bool desktopMiddleWindows: false
-    property string desktopLeftClick: "edit"        // a left click on the empty desktop: "edit" (arrange widgets and panels, ROADMAP Open work 7.1) | "none"
+    property string desktopLeftClick: "none"        // a left click on the empty desktop: "none" (as Plasma; the desktop menu has Edit Desktop…) | "edit" (straight into the edit mode, ROADMAP Open work 7.1)
     property var desktopWidgets: []                 // widgets on the desktop: {id, kind, screen, x, y, w, h, text} (services/DeskWidgets.qml)
     property string switcherStyle: "list"           // Alt+Tab on Wayfire: list (a classic vertical list of windows, drawn by the shell) | native (the compositor's own switcher)
     property real frost: 0                          // 0..1: frosted bar and floating panels only (POLAR LIGHT)

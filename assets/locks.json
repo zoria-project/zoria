@@ -293,6 +293,17 @@
       ],
       "frame": null
     },
+    "redline": {
+      "background": "redline-rooftop-quiet.png",
+      "greeter": "redline-rooftop.png",
+      "blur": 0,
+      "brightness": 0.9,
+      "clock_font": [
+        "Terminus",
+        "DejaVu Sans Mono"
+      ],
+      "frame": null
+    },
     "oxide": {
       "background": null,
       "greeter": "oxide-workshop.png",

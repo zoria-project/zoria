@@ -27,6 +27,8 @@ struct PlumbRule {
     std::string pattern; // ECMAScript regex
     std::string verb;    // default | preview | lock | unlock | sign | verify | nox | send | download | block | clip | any
     std::string action;  // e.g. quicklook:open, locket:lock, nox:attach, raven:offer, win:focus, sonar:stage, open:url
+                         // or port:NAME: only to the readers of styx/port/NAME
+    std::string port;    // port=NAME: to the readers of styx/port/NAME when there are any, else the action
     std::string raw;
     std::regex compiled;
     bool valid = false;
@@ -37,6 +39,12 @@ struct PlumbRequest {
     std::string verb = "default";
     std::string target;
     std::string extra; // optional argument (e.g. peer name for send:thinkpad)
+    // A message's other fields, as STYX ports deliver them (all optional): who sent it, the port asked for, the
+    // sender's working folder, and attributes as name=value words.
+    std::string src;
+    std::string dst;
+    std::string wdir;
+    std::string attrs;
 };
 
 struct PlumbMatch {
@@ -47,6 +55,8 @@ struct PlumbMatch {
     std::string extra;
     std::string action;
     std::string ruleRaw;
+    std::string port;   // the port a reader of which takes the message instead of the action ("" for none)
+    std::string src, dst, wdir, attrs;
 };
 
 inline std::string pTrim(std::string s) {
@@ -65,7 +75,9 @@ inline std::string pLower(std::string s) {
 inline std::string defaultPlumbRulesText() {
     return
         "# zoriafs STYX routing rules\n"
-        "# Format: kind=<kind> match=<regex> verb=<verb> -> <action>\n"
+        "# Format: kind=<kind> match=<regex> verb=<verb> [port=<port>] -> <action>\n"
+        "# port=<port>: while a program reads styx/port/<port>, the message goes there instead of the action.\n"
+        "# -> port:<port> sends to that port only. Ports: edit, web, image, and any a rule names.\n"
         "# Kinds:  file | url | win | host | peer | text | any\n"
         "# Verbs:  default | preview | open | edit | lock | unlock | sign | verify | nox | send | download | block | clip | notify | any\n"
         "\n"
@@ -77,17 +89,18 @@ inline std::string defaultPlumbRulesText() {
         "kind=file  match=.*                verb=verify    -> locket:verify\n"
         "kind=file  match=.*                verb=nox       -> nox:attach\n"
         "kind=file  match=.*                verb=send      -> raven:send\n"
-        "kind=file  match=.*                verb=edit      -> weles:open\n"
+        "kind=file  match=.*                verb=edit      port=edit  -> weles:open\n"
         "kind=file  match=.*                verb=preview   -> quicklook:open\n"
         "kind=file  match=.*                verb=open      -> open:file\n"
-        "kind=file  match=:[0-9]+(:[0-9]+)?$  verb=default -> weles:open\n"
+        "kind=file  match=:[0-9]+(:[0-9]+)?$  verb=default port=edit -> weles:open\n"
+        "kind=file  match=\\.(png|jpe?g|gif|webp|bmp|svg)$  verb=default port=image -> quicklook:open\n"
         "kind=file  match=\\.(pdf|png|jpe?g|webp|gif|svg|bmp|mp4|mkv|webm|mp3|flac|ogg|wav|txt|md|json|jsonc|qml|cpp|hpp|c|h|py|sh|fish|rs|go|toml|yaml|yml|ini|conf|log)$  verb=default -> quicklook:open\n"
         "kind=file  match=.*                verb=default   -> quicklook:open\n"
         "\n"
         "kind=url   match=^https?://        verb=download  -> download:add\n"
         "kind=url   match=^https?://        verb=nox       -> nox:ask\n"
         "kind=url   match=^https?://        verb=clip      -> clip:set\n"
-        "kind=url   match=^https?://        verb=default   -> open:url\n"
+        "kind=url   match=^https?://        verb=default   port=web   -> open:url\n"
         "\n"
         "kind=win   match=.*                verb=nox       -> nox:window\n"
         "kind=win   match=.*                verb=close     -> win:close\n"
@@ -104,6 +117,14 @@ inline std::string defaultPlumbRulesText() {
         "kind=text  match=.*                verb=notify    -> alerts:notify\n"
         "kind=text  match=.*                verb=clip      -> clip:set\n"
         "kind=text  match=.*                verb=default   -> clip:set\n";
+}
+
+// A port's name: a file name of letters, digits, '-', '_' and '.', not starting with a dot.
+inline bool portName(const std::string& name) {
+    if (name.empty() || name.size() > 64 || name[0] == '.') return false;
+    for (unsigned char c : name)
+        if (!std::isalnum(c) && c != '-' && c != '_' && c != '.') return false;
+    return true;
 }
 
 inline std::vector<PlumbRule> parsePlumbRules(const std::string& text) {
@@ -136,7 +157,10 @@ inline std::vector<PlumbRule> parsePlumbRules(const std::string& text) {
             if (k == "kind") r.kind = pLower(v);
             else if (k == "match") r.pattern = v;
             else if (k == "verb") r.verb = pLower(v);
+            else if (k == "port") r.port = pLower(v);
         }
+        if (!r.port.empty() && !portName(r.port)) continue;
+        if (r.action.rfind("port:", 0) == 0 && !portName(r.action.substr(5))) continue;
         try {
             r.compiled = std::regex(r.pattern, std::regex::ECMAScript | std::regex::icase);
             r.valid = true;
@@ -228,6 +252,18 @@ inline PlumbRequest literalSelection(const std::string& text) {
     return req;
 }
 
+// An attribute value as a word: quoted with ' (a ' inside doubled) when it has a space, a quote or '='.
+inline std::string attrWord(const std::string& v) {
+    if (!v.empty() && v.find_first_of(" \t'=\n") == std::string::npos) return v;
+    std::string q = "'";
+    for (char c : v) {
+        if (c == '\n') { q += ' '; continue; }
+        q += c;
+        if (c == '\'') q += '\'';
+    }
+    return q + "'";
+}
+
 // Parse one line written to /zoria/plumb into one or more pipeline stages.
 // Accepted inputs:
 //   1) JSON object: {"kind":"file","verb":"lock","target":"/tmp/a.txt","extra":"..."}
@@ -251,6 +287,13 @@ inline std::vector<PlumbRequest> parsePlumbInput(const std::string& input) {
             req.verb = v["verb"].str().empty() ? "default" : pLower(v["verb"].str());
             req.target = clean;
             req.extra = v["extra"].str();
+            req.src = v["src"].str();
+            req.dst = portName(pLower(v["dst"].str())) ? pLower(v["dst"].str()) : "";
+            req.wdir = v["wdir"].str();
+            if (v["attr"].isStr()) req.attrs = v["attr"].str();
+            else if (v["attr"].isObj())
+                for (const auto& [k, val] : v["attr"].o)
+                    if (portName(k)) req.attrs += (req.attrs.empty() ? "" : " ") + k + "=" + attrWord(val.str());
             if (req.target.empty()) return {};
             return {req};
         }
@@ -319,12 +362,29 @@ inline std::vector<PlumbRequest> parsePlumbInput(const std::string& input) {
     return {req};
 }
 
+// The port a rule without port= still offers, from its action: so a rules file written before ports had them
+// delivers to edit, web and image all the same.
+inline std::string inferPort(const std::string& action, const std::string& kind, const std::string& target) {
+    if (action.rfind("port:", 0) == 0) return action.substr(5);
+    if (action == "weles:open") return "edit";
+    if (action == "open:url") return "web";
+    if (kind == "file" && (action == "quicklook:open" || action == "open:file")) {
+        static const std::regex image("\\.(png|jpe?g|gif|webp|bmp|svg|tiff?|avif|heic|ico|xpm)$", std::regex::icase);
+        if (std::regex_search(target, image)) return "image";
+    }
+    return "";
+}
+
 inline PlumbMatch matchPlumb(const std::vector<PlumbRule>& rules, const PlumbRequest& req) {
     PlumbMatch out;
     out.kind = req.kind;
     out.verb = req.verb;
     out.target = req.target;
     out.extra = req.extra;
+    out.src = req.src;
+    out.dst = req.dst;
+    out.wdir = req.wdir;
+    out.attrs = req.attrs;
     for (const auto& r : rules) {
         if (!r.valid) continue;
         if (r.kind != "any" && r.kind != req.kind) continue;
@@ -333,9 +393,49 @@ inline PlumbMatch matchPlumb(const std::vector<PlumbRule>& rules, const PlumbReq
         out.matched = true;
         out.action = r.action;
         out.ruleRaw = r.raw;
-        return out;
+        out.port = r.action.rfind("port:", 0) == 0 ? r.action.substr(5)
+                   : !r.port.empty()               ? r.port
+                                                   : inferPort(r.action, req.kind, req.target);
+        break;
+    }
+    if (!req.dst.empty()) out.port = req.dst;   // the sender named the port
+    return out;
+}
+
+// The ports STYX always has, whether or not a rule names them.
+inline std::vector<std::string> builtinPorts() { return {"edit", "web", "image"}; }
+
+// Every port: the built-in ones, then those the rules name, each once.
+inline std::vector<std::string> knownPorts(const std::vector<PlumbRule>& rules) {
+    auto out = builtinPorts();
+    for (const auto& r : rules) {
+        std::string p = r.action.rfind("port:", 0) == 0 ? r.action.substr(5) : r.port;
+        if (!p.empty() && std::find(out.begin(), out.end(), p) == out.end()) out.push_back(p);
     }
     return out;
+}
+
+// One message as a port's reader gets it, in the order of the fields of a 9P plumb message:
+//   src \n dst \n wdir \n type \n attributes \n ndata \n data
+// Attributes are name=value words: kind, verb, action (what would have run), extra, addr (a file's :LINE[:COL],
+// taken off the data), then those the sender gave. ndata counts the bytes of data; nothing follows it.
+inline std::string packMessage(const PlumbMatch& m, const std::string& port) {
+    auto line = [](std::string v) {
+        for (char& c : v) if (c == '\n' || c == '\r') c = ' ';
+        return v;
+    };
+    std::string data = m.target, addr;
+    if (m.kind == "file") {
+        std::string path, loc;
+        if (splitFileLocation(data, path, loc)) { data = path; addr = loc.substr(1); }
+    }
+    std::string attrs = "kind=" + attrWord(m.kind) + " verb=" + attrWord(m.verb);
+    if (!m.action.empty() && m.action.rfind("port:", 0) != 0) attrs += " action=" + attrWord(m.action);
+    if (!m.extra.empty()) attrs += " extra=" + attrWord(m.extra);
+    if (!addr.empty()) attrs += " addr=" + attrWord(addr);
+    if (!m.attrs.empty()) attrs += " " + line(m.attrs);
+    return line(m.src.empty() ? "zoria" : m.src) + "\n" + line(port) + "\n" + line(m.wdir) + "\ntext\n" + attrs + "\n" +
+           std::to_string(data.size()) + "\n" + data;
 }
 
 inline std::string nowStamp() {

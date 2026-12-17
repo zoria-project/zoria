@@ -27,7 +27,7 @@ public:
 
     // Agent-safe ZORIAFS view (/zoria): exposes live read-only desktop state while hiding secrets, clipboard and raw ctl.
     static const QStringList& zoriaSafeEntries() {
-        static const QStringList list{"README", "desktop.md", "events", "preset", "workspace",
+        static const QStringList list{"README", "desktop.md", "events.log", "preset", "workspace",
             "win", "panels", "pins", "tasks", "media", "audio", "timers", "downloads",
             "alerts", "sonar", "strata", "plumb.log", "plumb.rules"};
         return list;

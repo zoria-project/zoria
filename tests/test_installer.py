@@ -220,7 +220,7 @@ class AppThemes(unittest.TestCase):
         self.assertIn("if (systemWide(installed) || !writable(target)) return \"\";", src)
         self.assertIn("if (systemWide(target) || !writable(target)) return \"\";", src)
         self.assertIn('base["REVISH_TEST"] = "1"', (ROOT / "tests/privatewl.py").read_text())
-        self.assertIn('REVISH_TEST="1"', (ROOT / "tests/lsession.py").read_text())
+        self.assertIn('REVISH_TEST="1"', (ROOT / "tests/wsession.py").read_text())      # lsession.py is a Wayfire session since labwc went
 
 
     def test_every_login_field_can_be_read(self):

@@ -3,7 +3,7 @@
 
     python3 tests/test_desk_widgets.py
 
-A left click on the empty desktop opens the edit mode; widgets are put on the desktop, moved, resized and removed;
+Edit Desktop… in the desktop menu opens the edit mode (a left click does nothing, as Plasma); widgets are put on the desktop, moved, resized and removed;
 they snap to the grid and to each other; the bar is set from the inspector; Undo walks it all back; the layout is kept
 in settings.json; and the shell logs no warning from any of it.
 """
@@ -37,8 +37,13 @@ def main():
 
     with session("STANDARD") as env:
         check(not state(env)["editing"] and state(env)["widgets"] == [], "a new desktop has no widgets and is not being edited")
-        check(json.loads(ipc(env, "menu", "left", "300", "400") or "[]") == [] and state(env)["editing"],
-              "a left click on the empty desktop opens the edit mode")
+        check(json.loads(ipc(env, "menu", "left", "300", "400") or "[]") == [] and not state(env)["editing"],
+              "a left click on the empty desktop does nothing (as Plasma)")
+        right = json.loads(ipc(env, "menu", "right", "300", "400") or "[]")
+        check("Edit Desktop…" in right, f"the desktop menu has Edit Desktop… {right}")
+        ipc(env, "menuPick", "Edit Desktop…")
+        time.sleep(0.5)
+        check(state(env)["editing"], "and it opens the edit mode")
         time.sleep(1.0)
         clock = desk(env, "add", "clock", "100", "200")
         note = desk(env, "add", "note", "500", "200")

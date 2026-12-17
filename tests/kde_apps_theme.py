@@ -67,8 +67,12 @@ def main():
         bg = json.loads(ipc("action", "get", "theme.bg"))
         check(settled(rgb(bg)), f"the preset's colours are a scheme file KDE's applications can pick ({scheme.name}, window {rgb(bg)})")
         k = (prof / "kdeglobals").read_text()
-        check(section(k, "UiSettings").get("ColorScheme") == "ReviSH-Live" and section(k, "General").get("ColorScheme") == "ReviSH-Live",
-              "the session's profile names that scheme (UiSettings and General)")
+        # under KDE's own platform theme the name stays out of UiSettings: there it would count as the application's own
+        # choice and freeze its colours (tools/helper/adapters/look.cpp); the colours are read from General instead
+        kde_theme = env.get("QT_QPA_PLATFORMTHEME") == "kde"
+        ui_ok = ("ColorScheme" not in section(k, "UiSettings")) if kde_theme else section(k, "UiSettings").get("ColorScheme") == "ReviSH-Live"
+        check(ui_ok and section(k, "General").get("ColorScheme") == "ReviSH-Live",
+              f"the session's profile names that scheme ({'General only, under KDE platform theme' if kde_theme else 'UiSettings and General'})")
         check(section(scheme.read_text(), "General").get("Name") == "ReviSH-Live", "the file is called what the profile asks for")
         check(section(k, "Colors:Window").get("BackgroundNormal") == rgb(bg), "and the profile's own colours say the same")
 
@@ -100,7 +104,9 @@ def main():
         time.sleep(4)
         light_bg = json.loads(ipc("action", "get", "theme.bg"))
         check(light_bg != bg and settled(rgb(light_bg)), f"a preset switch rewrites the scheme (window {rgb(light_bg)})")
-        check(section((prof / "kdeglobals").read_text(), "UiSettings").get("ColorScheme") == "ReviSH-Live", "and the profile still names it")
+        later = (prof / "kdeglobals").read_text()
+        check(section(later, "General").get("ColorScheme") == "ReviSH-Live"
+              and (kde_theme or section(later, "UiSettings").get("ColorScheme") == "ReviSH-Live"), "and the profile still names it")
     print("kde apps: " + ("all good" if not fails else f"{len(fails)} failed"))
     return 1 if fails else 0
 

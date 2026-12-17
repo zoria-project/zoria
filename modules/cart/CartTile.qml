@@ -42,7 +42,7 @@ Item {
         Image {
             id: pic
             anchors { left: parent.left; right: parent.right; top: parent.top }
-            height: root.artBand ? parent.height - 132 * root.u : parent.height
+            height: root.artBand ? Math.max(parent.height * 0.4, parent.height - words.implicitHeight - 40 * root.u) : parent.height      // a two-line title takes from the picture
             visible: root.art !== "" && status === Image.Ready
             source: root.art === "" ? "" : (root.art.indexOf("/") === 0 ? "file://" + root.art : root.art)
             fillMode: Image.PreserveAspectCrop
@@ -62,8 +62,8 @@ Item {
         }
 
         Text {
-            visible: root.kicker !== ""
-            x: 22 * root.u; y: root.artBand && pic.visible ? pic.height + 18 * root.u : 20 * root.u
+            visible: root.kicker !== "" && !(root.artBand && pic.visible)      // on a band it heads the words below
+            x: 22 * root.u; y: 20 * root.u
             width: parent.width - 44 * root.u
             text: root.kicker
             color: pic.visible && !root.artBand ? "white" : root.ink
@@ -83,9 +83,23 @@ Item {
             font.pixelSize: Math.round(46 * root.u)
         }
         Column {
+            id: words
             visible: !root.artOnly || !pic.visible
             anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 22 * root.u; bottomMargin: 18 * root.u }
             spacing: 4 * root.u
+            Text {
+                width: parent.width
+                visible: root.kicker !== "" && root.artBand && pic.visible
+                bottomPadding: 6 * root.u
+                text: root.kicker
+                color: root.ink
+                opacity: 0.85
+                font.family: CartStyle.face
+                font.pixelSize: Math.round(14 * root.u)
+                font.weight: Font.DemiBold
+                font.letterSpacing: 2.4 * root.u
+                elide: Text.ElideRight
+            }
             Text {
                 width: parent.width
                 text: root.label

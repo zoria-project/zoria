@@ -29,7 +29,10 @@ def bar_inset(preset="STANDARD"):
     """Both sides' gap round the bar: a tonal panel floats barMargin from the edges (Config.barInset), else none."""
     from shots import bundle
     v = bundle(preset)
-    return 2 * int(v.get("config.barMargin", 0)) if v.get("config.tonal") or v.get("config.desktopLayout") not in ("panel", "bottom-panel") else 0
+    inset = int(v.get("config.barMargin", 0)) if v.get("config.tonal") or v.get("config.desktopLayout") not in ("panel", "bottom-panel") else 0
+    if v.get("config.barIslands"):                     # as pieces the bar floats at least 8 px off every edge (Bar.qml)
+        inset = max(inset, 8)
+    return 2 * inset
 
 
 def main():

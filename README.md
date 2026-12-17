@@ -6,8 +6,8 @@
 programs and settings still carry the ReviSH name in places. Earlier ZAIAC names still work: the `zaiac` command,
 `$XDG_RUNTIME_DIR/zaiac` (a link to the mount), `ZAIAC_FS`, and the TUI entries and settings saved under it.*
 
-A desktop shell for Hyprland and Wayfire (labwc: experimental), built on Quickshell. Eight families of presets (modern, gothic,
-light, glass, cyberpunk, workstation, surreal, and one for a kind of laptop; twenty-four looks with their variants), each a whole desktop: bar, dock, launcher, window
+A desktop shell for Hyprland and Wayfire, built on Quickshell. Ten families of presets (modern, gothic,
+light, glass, retro, cyberpunk, neon, workstation, surreal, and one for a kind of laptop; twenty-eight looks with their variants), each a whole desktop: bar, dock, launcher, window
 frames, colours, cursor, lock screen and login screen. Switch the whole look, or mix parts of several.
 
 Not released yet.
@@ -43,7 +43,7 @@ lives in, fish, rc or both. rc is ticked where one is installed (9base or plan9p
 ./install.sh --without icons,fish --with rc    # names from: bin/revish-helper install --parts
 ```
 
-Then log out and pick **ZORIA (Hyprland)** or **ZORIA (Wayfire)**. labwc is experimental: the installer offers it marked so (`install.sh --labwc`).
+Then log out and pick **ZORIA (Hyprland)** or **ZORIA (Wayfire)**.
 The first start opens a short welcome: a look, what is missing, default apps, the keys. `Meta+/` shows every key.
 
 ## SDDM login theme
@@ -93,26 +93,34 @@ survive preset changes. Use `./scripts/sync-live.py --desktop-menu` for this upd
 
 ## Arranging the desktop
 
-Left-click the empty desktop, or choose **Edit Desktop…** in its menu, to arrange it:
+Right-click the empty desktop and choose **Edit Desktop…**. The edit mode is laid out as Plasma 6's:
 
-- **Widgets:** the shelf on the left puts a clock, system info, TAPEDECK, a CPU/memory
-  graph or a note on the screen. Drag a widget to move it, drag a corner to resize it.
-  They snap to a 24 px grid and to each other's edges and centres; **Snap** turns that off.
-- **Bar and dock:** click their outline to set them in the inspector: the bar's edge,
-  islands, height, margin, construction and blocks; the dock's construction, mode and icons.
-- **Bar groups:** the inspector's **Groups, left to right** moves the bar's groups (launcher,
-  workspaces, media, tasks, load, transient, status, tail) with ‹ and ›.
-- **Panels of your own:** **+ Panel**, or an edge under PANELS on the shelf, puts one on any edge,
-  standing in a column on the left and right. Its inspector sets the edge, floating or the whole
-  edge, where it sits along the edge, autohide, reserving space, and its blocks (launcher,
-  workspaces, pinned apps, clock, CPU, memory, volume, network, battery, media, CONTROL, session,
-  a button for SCRIBE, TAPEDECK, SIPHON and the other panels, spacer, separator).
-- **Layouts:** LAYOUTS on the shelf starts from Islands, Taskbar, Top bar + dock or Side rail.
-- **Keys:** Esc or **Done** keeps the layout, Ctrl+Z undoes, Delete removes the selected widget.
+- **Toolbar:** **Add Widgets…**, **Add Panel ▾**, **Configure Desktop and Wallpaper…**, Undo
+  and **Exit Edit Mode**.
+- **Add Widgets…:** opens the Widgets sidebar, with a search box and a tile per widget (clock,
+  system info, TAPEDECK, CPU/memory graph, note). A click puts one on the screen. Drag a
+  widget to move it, drag a corner to resize it. Widgets snap to a 24 px grid and to each
+  other; **Snap to grid** turns that off. A selected widget has a handle beside it: a
+  note's text, and remove.
+- **Add Panel ▾:** Default Panel, Empty Panel, Side Panel, or a whole layout to start from
+  (Islands, Taskbar, Top bar + dock, Side rail).
+- **Panel Settings:** click the bar, the dock or one of your panels. The settings open
+  beside it:
+  - **Position**, **Width** (Fit Content or Fill Width) and **Alignment**;
+  - **Visibility** (Always Visible, Auto Hide, Dodge Windows, Windows Go Below);
+  - the bar's **Style** (One Panel, or Separate Pieces floating apart), **Floating** and
+    **Height**, and the dock's icon size;
+  - the widgets in a panel, to move or take out;
+  - **Add Widgets…**, **Add Spacer** and **Delete Panel**;
+  - **More Options…** for the bar's and dock's look, everything the bar shows, and the
+    order of its groups.
+- **Keys:** Esc keeps the layout, Ctrl+Z undoes, Delete removes the selected widget.
 
-Each widget is a window of its own on the desktop layer, so the rest of the desktop still
-takes your clicks. The layout is settings (`config.desktopWidgets`, `config.userPanels`,
-`config.barOrder`) and survives preset changes. TUNER → Behaviour → **Left-click the desktop** set to `none` turns the click off.
+A left click on the empty desktop does nothing, as in Plasma. TUNER → Behaviour →
+**Left-click the desktop** set to `edit` opens the edit mode with it. Each widget is a
+window of its own on the desktop layer, so the rest of the desktop still takes your
+clicks. The layout is settings (`config.desktopWidgets`, `config.userPanels`,
+`config.barOrder`) and survives preset changes.
 
 ## Settings
 
@@ -182,10 +190,32 @@ with reduced motion or behind a fullscreen window on that display.
 
 ## Fastfetch
 
-The bundled Fastfetch theme pairs the hare with system, session and hardware
-details. Your personal configuration takes priority. Preview the bundled theme
-from the repository root with `env XDG_CONFIG_HOME="$PWD/integrations" fastfetch`.
-Append `--logo none` for narrow terminal panes.
+The bundled Fastfetch theme shows system, session and hardware details beside
+the preset's own logo, drawn in braille in the preset's colours:
+
+| Logo | Preset |
+|---|---|
+| Penguin | STANDARD and its variants |
+| Pentagram | VESPER |
+| Death rune | LANTERN and ASHEN |
+| Tea bowl | PORCELAIN |
+| Mountains in a ring | CIRRUS |
+| Cow | HALCYON |
+| Lop-eared ghost | GHOST |
+| Horned demon with wings | REDLINE |
+| Coffee mug | SLAB WORKSPACE |
+| Grinning cat | WONDERLAND |
+| Attaché case | ATTACHE |
+
+The logos and their colours are in `integrations/fastfetch/logos` (`logos.json`).
+The shell writes the current preset's logo to `~/.cache/revish/fetch-logo.txt`
+(`services/FetchLogo.qml`). TUNER → THEMES → **the fetch shows the preset's
+logo** turned off brings back the hare. Your own `~/.config/fastfetch` always
+takes priority and is never written to.
+
+Preview the bundled theme from the repository root with
+`env XDG_CONFIG_HOME="$PWD/integrations" fastfetch`. Append `--logo none` for
+narrow terminal panes.
 
 ## Application presets
 
@@ -291,6 +321,61 @@ Use `zoria status` in fish to read the desktop overview. The usual mount is
 location, or `ZORIA_FS` to point the CLI at a specific mount. `zoria doctor` checks the
 checkout, daemon and readable mount without starting or stopping anything.
 
+### STYX ports
+
+STYX routes what is written to `plumb` or `selection` by the rules in `plumb.rules`. A program
+can take a kind of message for itself: it opens `styx/port/NAME` and reads. Each read gives
+one message. While nobody reads the port, the rule's own action runs as before.
+
+```sh
+ls $ZORIA_FS/styx/port            # edit  image  web, and any port a rule names
+cat $ZORIA_FS/styx/index          # port, readers now, messages delivered
+cat $ZORIA_FS/styx/port/edit      # waits; then: zoria pipe src/main.cpp:42
+```
+
+A message has seven parts, one per line, in the order 9P plumbing uses:
+
+```
+src     the sender's program name (or "src" in a JSON write)
+dst     the port
+wdir    the sender's working folder; a relative file name is looked up there
+type    text
+attrs   name=value words: kind, verb, action (what would have run), extra,
+        addr (a file's LINE[:COL], taken off the name), then the sender's own
+ndata   the number of bytes of data
+data    the object itself, with no newline after it
+```
+
+A rule offers a port with `port=NAME`, or sends to a port only with `-> port:NAME`:
+
+```
+kind=file  match=\.pdf$   verb=default  port=docs  -> quicklook:open
+kind=text  match=^mail:   verb=default             -> port:mail
+```
+
+A `port:` rule has nothing to fall back on. Its message is logged as `(no reader)`, and a
+write to `selection` fails with "Broken pipe". Rules files without `port=` still offer
+`edit` (for `weles:open`), `web` (`open:url`) and `image` (images opened with
+`quicklook:open` or `open:file`). A JSON write may give `src`, `dst` (a port to try first),
+`wdir` and `attr` (an object or `name=value` words). Every reader of a port gets its own copy.
+A reader that does not read loses the oldest of 256 messages first.
+
+### Reads that wait
+
+`events`, `win/<id>/event` and `styx/port/NAME` wait for something to happen, as a terminal does.
+`cat $ZORIA_FS/events` prints the recent changes and then each new one as it comes. Ctrl+C
+ends it. `events.log` holds the same recent changes and ends, for scripts that want a snapshot.
+A window's `event` gives one line per change: `focus`, `blur`, `title TEXT`, `app NAME`,
+`ws N`, `geom X Y W H`, `state WORDS`. It gives `gone` when the window closes, then ends.
+
+```sh
+while read -r what rest; do echo "$what"; done < $ZORIA_FS/win/3/event
+```
+
+A read opened with `O_NONBLOCK` returns "Resource temporarily unavailable" instead of
+waiting. Waiting readers end when the daemon stops, so a session's end does not hang on
+them. Up to 96 can wait at once. Other files answer meanwhile.
+
 ### Audio, timers and downloads
 
 PipeWire audio (`audio/`), HOURGLASS countdowns (`timers/`) and SIPHON downloads (`downloads/`)
@@ -372,7 +457,7 @@ They use Linux openat2 and /proc. The fish command uses the same binary.
 ```sh
 zoria 9p ls
 zoria 9p cat preset
-zoria 9p cat events          # up to 128 recent changes
+zoria 9p cat events          # up to 128 recent changes (served from events.log)
 zoria 9p watch panel         # only new panel changes, one JSON object per line
 zoria 9p cat panels/index | cut -f1
 zoria 9p write workspace 2
@@ -385,8 +470,9 @@ zoria drive --host user@laptop cat "Music/track.flac" | mpv -
 
 The `events` file records changes between shell snapshots, including focus IDs, audio mute changes,
 timer completions, the number of open tasks and SONAR's notification setting. Each event carries
-`t`, its Unix time in milliseconds. A minimised window never counts as focused. Reading `events`
-through the mount gives the recent log and ends. `zoria 9p watch` keeps following all topics or one of
+`t`, its Unix time in milliseconds. A minimised window never counts as focused. On the mount,
+`events` gives the recent log and then waits for more, and `events.log` gives it and ends.
+Over 9P, `events` is served from `events.log`. `zoria 9p watch` keeps following all topics or one of
 `preset`, `workspace`, `focus`, `panel`, `sonar`, `audio`, `timer`, `tasks`.
 It reopens the log twice per second on one 9P connection and reports missed sequence numbers on stderr.
 The first snapshot is a baseline. Rapid changes between snapshots may coalesce. Restart the watcher
@@ -437,7 +523,9 @@ cannot round-trip through the text listing, including names with `?`.
 For other clients, `zoria 9p serve` and `zoria drive serve` speak binary 9P2000 on stdin/stdout.
 One connection per process, no listener and no protocol-level authentication. Only use trusted
 transports. Supports version, attach, walk, stat, open for reading, read, flush and clunk.
-Requests run sequentially. Limits per connection are 64 KiB messages, 128 fids and 8 MiB
+Requests run sequentially, so a read that waits would hold the connection. `win/<id>/event`
+is therefore refused, `events` reads as `events.log`, and STYX ports stay on the local mount.
+Limits per connection are 64 KiB messages, 128 fids and 8 MiB
 of directory snapshots. Both servers default to read-only. Only `9p serve --controls`
 opts a trusted client into the same writes as the local `9p write` command.
 Use Topen mode 1 and one Twrite at offset zero (up to 64 bytes, optional final

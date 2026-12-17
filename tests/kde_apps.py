@@ -7,6 +7,7 @@ colours without a restart. Its data folder is the test's own, so nothing of the 
     python3 tests/kde_apps.py
 """
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -71,7 +72,9 @@ def main():
         check(lum(first) > 180, f"started under PORCELAIN, Gwenview is light ({first}; the desktop's background is {desktop('theme.bg')})")
         kg = (Path(prof) / "kdeglobals").read_text()
         check("[UiSettings]" not in kg and "[Colors:View]" in kg, "the profile's kdeglobals holds the colours and names no scheme of an application's own")
-        check("font=" in kg and "widgetStyle=Fusion" in kg, "and the preset's font and a plain widget style")
+        # KDE reads "key = value" as well as "key=value"; the helper's writer puts spaces round "=" (common.cpp writeIni)
+        style_ok = re.search(r"(?m)^font\s*=", kg) and re.search(r"(?m)^widgetStyle\s*=\s*Fusion", kg)
+        check(bool(style_ok), "and the preset's font and a plain widget style")
 
         ipc("action", "preset", "GHOST")
         second = settled("ghost", True)

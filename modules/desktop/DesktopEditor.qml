@@ -1,17 +1,16 @@
-// DesktopEditor.qml — the desktop's edit mode (ROADMAP Open work 7.1), one overlay per screen while
-// DeskWidgets.editing. A left click on the empty desktop opens it (Config.desktopLeftClick), and so does the desktop
-// menu's "Edit Desktop…".
+// DesktopEditor.qml — the desktop's edit mode (ROADMAP Open work 7.1, 7.2), one overlay per screen while
+// DeskWidgets.editing, laid out as Plasma 6's: the desktop menu's "Edit Desktop…" opens it.
 //
-//   toolbar    EDIT DESKTOP · + Widget (the shelf) · Snap · Undo · Done
-//   shelf      the widgets that can be put on the desktop; a click puts one in a free spot of this screen
-//   widgets    drag to move, drag a corner to resize; they snap to a 24 px grid and to each other's edges and centres
-//   bar, dock  outlined where they are; a click selects them for the inspector, and so do your own panels
-//   + Panel    a panel of your own on a free edge (the shelf has one button per edge, and LAYOUTS to start from)
-//   inspector  the selected widget (its text, Remove), the bar (edge, islands, height, margin, construction, blocks)
-//              or the dock (construction, mode, icon size)
+//   toolbar        Add Widgets… · Add Panel ▾ · Configure Desktop and Wallpaper… · Undo · Exit Edit Mode
+//   Widgets        the sidebar Add Widgets… opens: search, and a tile per widget; a click puts one on this screen
+//   Add Panel      Default Panel, Empty Panel, Side Panel, and whole layouts to start from
+//   widgets        drag to move, drag a corner to resize (they snap to a 24 px grid and to each other); a selected one
+//                  has a handle beside it: Configure… (a note's text) and Remove
+//   panels         the bar, the dock and your own panels are outlined; a click opens the panel's settings beside it:
+//                  Position, Alignment, Width, Visibility, Height, the widgets in it, Add Widgets…, Add Spacer, Delete
 //
-// Esc or Done keeps what you made, Ctrl+Z undoes the last change, Delete removes the selected widget. Every change is
-// a setting like any other (services/DeskWidgets.qml).
+// Esc or Exit Edit Mode keeps what you made, Ctrl+Z undoes the last change, Delete removes the selected widget. Every
+// change is a setting like any other (services/DeskWidgets.qml).
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
@@ -37,7 +36,20 @@ PanelWindow {
     readonly property bool hasBar: Config.barStyle !== "deskpanel" && !Debug.off("bar")
     readonly property bool hasDock: !Debug.off("dock") && (Config.desktopLayout === "panel+dock" || Config.desktopLayout === "separate")
         && Config.dockStyle !== "none" && Config.dockStyle !== "taskstrip" && Config.barStyle !== "deskpanel"
-    property bool shelfOpen: true
+    property bool shelfOpen: false           // the Widgets sidebar (Add Widgets…)
+    property bool panelMenu: false           // the Add Panel menu
+    property bool sheetMore: false           // the panel settings' rarer part (style, everything the bar shows, order)
+    property bool sheetAdding: false         // a panel's list of widgets to add
+    property string search: ""
+    readonly property var nice: ({ top: "Top", bottom: "Bottom", left: "Left", right: "Right", start: "Left", center: "Center", end: "Right",
+        always: "Always Visible", autohide: "Auto Hide", dodge: "Dodge Windows", cover: "Windows Go Below",
+        floating: "Floating", shelf: "Shelf", nextstep: "Tiles", taskstrip: "Task strip", none: "No dock",
+        hud: "Console", taskbar: "Taskbar", plasma: "Floating panel", frontpanel: "Front panel", workbench: "Title strip", attache: "Attaché",
+        launcher: "Application Launcher", workspaces: "Pager", apps: "Pinned Applications", clock: "Digital Clock", cpu: "CPU Load",
+        mem: "Memory", vol: "Volume", net: "Network", bat: "Battery", media: "Media Player", control: "Quick Settings",
+        session: "Leave", spacer: "Spacer", separator: "Separator",
+        transient: "Notices", status: "System Tray", tail: "Clock", load: "System Load", tasks: "Task Manager" })
+    function niceName(k) { k = String(k); return k.startsWith("panel:") ? (Panels.entry(k.slice(6)) || { label: k.slice(6) }).label : (nice[k] || k) }
     // the room a column of the editor has down to the bar (or the screen's edge)
     function roomBelow(top) { return height - top - 16 - (Config.barPosition === "bottom" && hasBar ? bandH + 34 : 34) }
     // the width the panels of your own take on the left edge of this screen, so the shelf stands beside them
@@ -49,6 +61,7 @@ PanelWindow {
         }
         return w
     }
+    readonly property var dockRect: hasDock ? { x: dockOutline.x, y: dockOutline.y, w: dockOutline.width, h: dockOutline.height } : null
     property var guideX: []
     property var guideY: []
 
@@ -115,11 +128,12 @@ PanelWindow {
             x: 12; y: Config.barPosition === "bottom" ? -height : parent.height
             width: barTag.implicitWidth + 16; height: barTag.implicitHeight + 6
             color: root.ink
-            Txt { id: barTag; anchors.centerIn: parent; text: "BAR · click to set"; color: Theme.onAccent; font.bold: true; font.pixelSize: Theme.fontSmall }
+            Txt { id: barTag; anchors.centerIn: parent; text: "Bar"; color: Theme.onAccent; font.bold: true; font.pixelSize: Theme.fontSmall }
         }
         MouseArea { anchors.fill: parent; onPressed: DeskWidgets.selected = "bar" }
     }
     Rectangle {
+        id: dockOutline
         visible: root.hasDock
         readonly property int count: Math.max(3, (Config.dockPins || []).length + 2)
         width: Math.min(parent.width * 0.6, count * (Config.dockIconSize + 14) + 24)
@@ -134,7 +148,7 @@ PanelWindow {
             anchors.horizontalCenter: parent.horizontalCenter; y: -height
             width: dockTag.implicitWidth + 16; height: dockTag.implicitHeight + 6
             color: root.ink
-            Txt { id: dockTag; anchors.centerIn: parent; text: "DOCK · click to set"; color: Theme.onAccent; font.bold: true; font.pixelSize: Theme.fontSmall }
+            Txt { id: dockTag; anchors.centerIn: parent; text: "Dock"; color: Theme.onAccent; font.bold: true; font.pixelSize: Theme.fontSmall }
         }
         MouseArea { anchors.fill: parent; onPressed: DeskWidgets.selected = "dock" }
     }
@@ -243,272 +257,367 @@ PanelWindow {
     Repeater { model: root.guideX; Rectangle { required property real modelData; x: modelData; y: 0; width: 1; height: root.height; color: Theme.live } }
     Repeater { model: root.guideY; Rectangle { required property real modelData; y: modelData; x: 0; height: 1; width: root.width; color: Theme.live } }
 
-    // ---------------------------------------------------------------- toolbar
-    Rectangle {
-        id: toolbar
-        anchors.horizontalCenter: parent.horizontalCenter
-        y: (Config.barPosition === "top" && root.hasBar ? root.bandH : 0) + 14
-        width: bar.implicitWidth + 28; height: bar.implicitHeight + 14
-        radius: height / 2
-        color: Theme.surface
-        border.width: 2; border.color: root.ink
+
+    // ---------------------------------------------------------------- the parts of Plasma's edit mode
+    // a button of the toolbar and the sheets: an icon and words, lit when it is the one in use
+    component Tool: Rectangle {
+        id: tool
+        property string glyph: ""
+        property string text: ""
+        property bool on: false
+        property bool danger: false
+        property bool leftAligned: false             // a row of a menu: its words from the left
+        signal clicked()
+        implicitWidth: toolRow.implicitWidth + 20
+        implicitHeight: 32
+        radius: Math.max(Theme.radius - 2, 5)
+        color: on ? Qt.rgba(root.ink.r, root.ink.g, root.ink.b, 0.25) : toolTap.containsMouse ? Theme.bgRaised : "transparent"
+        border.width: on ? 1 : 0; border.color: root.ink
         Row {
-            id: bar
+            id: toolRow
+            anchors.verticalCenter: parent.verticalCenter
+            x: tool.leftAligned ? 10 : (parent.width - width) / 2
+            spacing: 7
+            Txt { visible: tool.glyph !== ""; text: tool.glyph; font.pixelSize: Theme.fontNormal + 3; color: tool.danger ? Theme.critical : Theme.fg; anchors.verticalCenter: parent.verticalCenter }
+            Txt { visible: tool.text !== ""; text: tool.text; color: tool.danger ? Theme.critical : Theme.fg; anchors.verticalCenter: parent.verticalCenter }
+        }
+        MouseArea { id: toolTap; anchors.fill: parent; hoverEnabled: true; onClicked: tool.clicked() }
+    }
+    // a row of the panel settings: its name on the left, its choices on the right
+    component Option: Row {
+        property string name: ""
+        default property alias choices: optChoices.data
+        spacing: 10
+        Txt { width: 92; text: parent.name; color: Theme.fgDim; horizontalAlignment: Text.AlignRight; anchors.verticalCenter: parent.verticalCenter }
+        Flow { id: optChoices; width: 440; spacing: 4 }
+    }
+    component Card: Rectangle {
+        radius: Math.max(Theme.radius, 8)
+        color: Theme.surface
+        border.width: 1; border.color: Theme.line
+        MouseArea { anchors.fill: parent }        // a click in it is not a click on the desktop
+    }
+
+    // ---------------------------------------------------------------- the toolbar (Plasma's, at the top of the screen)
+    Card {
+        id: toolbar
+        visible: root.home
+        // centred on what the Widgets sidebar leaves free, as Plasma moves the desktop aside for it
+        readonly property real free: shelf.visible ? shelf.x + shelf.width : 0
+        x: free + (root.width - free - width) / 2
+        y: (Config.barPosition === "top" && root.hasBar ? root.bandH : 0) + 12
+        width: tools.implicitWidth + 16; height: tools.implicitHeight + 12
+        Row {
+            id: tools
             anchors.centerIn: parent
-            spacing: 8
-            Txt { text: "EDIT DESKTOP"; color: root.ink; font.bold: true; anchors.verticalCenter: parent.verticalCenter; rightPadding: 8 }
-            Btn { label: "+ Widget"; active: root.shelfOpen; onClicked: root.shelfOpen = !root.shelfOpen }
-            Btn { label: "+ Panel"; onClicked: DeskWidgets.addPanel(["left", "right", "top", "bottom"].find(e => !DeskWidgets.panels.some(p => p.edge === e)) || "left") }
-            Btn { label: DeskWidgets.snap ? "Snap: on" : "Snap: off"; onClicked: DeskWidgets.snap = !DeskWidgets.snap }
-            Btn { label: "Undo"; opacity: DeskWidgets.history.length ? 1 : 0.5; onClicked: DeskWidgets.undo() }
-            Btn { label: "Done"; active: true; onClicked: DeskWidgets.leave() }
+            spacing: 4
+            Tool { id: addWidgets; glyph: Theme.g(0xF0415); text: "Add Widgets…"; on: root.shelfOpen; onClicked: { root.shelfOpen = !root.shelfOpen; root.panelMenu = false } }
+            Tool { id: addPanel; glyph: Theme.g(0xF06FC); text: "Add Panel ▾"; on: root.panelMenu; onClicked: root.panelMenu = !root.panelMenu }
+            Tool { glyph: Theme.g(0xF02E9); text: "Configure Desktop and Wallpaper…"; onClicked: { DeskWidgets.leave(); Settings.openDomain("WALLPAPER") } }
+            Rectangle { width: 1; height: 22; color: Theme.lineDim; anchors.verticalCenter: parent.verticalCenter }
+            Tool { glyph: Theme.g(0xF054C); opacity: DeskWidgets.history.length ? 1 : 0.4; onClicked: DeskWidgets.undo() }
+            Tool { glyph: Theme.g(0xF012C); text: "Exit Edit Mode"; on: true; onClicked: DeskWidgets.leave() }
         }
     }
 
-    // ---------------------------------------------------------------- shelf
-    Rectangle {
-        id: shelf
-        visible: root.shelfOpen
-        x: root.leftClear + 16; y: toolbar.y + toolbar.height + 16
-        width: 280; height: Math.min(shelfCol.implicitHeight + 28, root.roomBelow(y))
-        radius: Math.max(Theme.radius, 8)
-        color: Theme.surface; border.width: 1; border.color: Theme.lineDim
-        MouseArea { anchors.fill: parent }       // a click between the rows is not a click on the desktop
-        Flickable {
-            anchors.fill: parent; anchors.margins: 14
-            contentHeight: shelfCol.implicitHeight; clip: true
-            boundsBehavior: Flickable.StopAtBounds
+    // ---------------------------------------------------------------- Add Panel ▾
+    Card {
+        id: panelMenuCard
+        visible: root.panelMenu && root.home
+        x: toolbar.x + addPanel.x + 8
+        y: toolbar.y + toolbar.height + 6
+        width: 280; height: pmCol.implicitHeight + 16
         Column {
-            id: shelfCol
-            width: parent.width
-            spacing: 8
-            Txt { text: "WIDGETS"; font.bold: true; color: root.ink }
-            Txt { width: parent.width; text: "Click one to put it on this screen."; color: Theme.fgDim; font.pixelSize: Theme.fontSmall; wrapMode: Text.Wrap }
+            id: pmCol
+            x: 8; y: 8; width: parent.width - 16
+            spacing: 2
             Repeater {
-                model: DeskWidgets.kinds
-                Rectangle {
-                    required property var modelData
-                    width: shelfCol.width; height: kindCol.implicitHeight + 14
-                    radius: Math.max(Theme.radius - 2, 4)
-                    color: kindTap.containsMouse ? Theme.bgRaised : Theme.bgAlt
-                    Column {
-                        id: kindCol
-                        x: 10; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 20
-                        Txt { text: modelData.label }
-                        Txt { width: parent.width; text: modelData.desc; color: Theme.fgDim; font.pixelSize: Theme.fontSmall; elide: Text.ElideRight }
-                    }
-                    MouseArea {
-                        id: kindTap
-                        anchors.fill: parent; hoverEnabled: true
-                        onClicked: { const p = root.freeSpot(modelData.kind); DeskWidgets.add(modelData.kind, root.screenName, p.x, p.y) }
-                    }
-                }
+                model: [
+                    { text: "Default Panel", glyph: 0xF06FC, run: () => DeskWidgets.addPanel(DeskWidgets.panels.some(p => p.edge === "bottom") ? "top" : "bottom", "default") },
+                    { text: "Empty Panel", glyph: 0xF06FC, run: () => DeskWidgets.addPanel(DeskWidgets.panels.some(p => p.edge === "top") ? "bottom" : "top", "empty") },
+                    { text: "Side Panel", glyph: 0xF06FC, run: () => DeskWidgets.addPanel(DeskWidgets.panels.some(p => p.edge === "left") ? "right" : "left", "side") }
+                ]
+                Tool { required property var modelData; width: pmCol.width; leftAligned: true; glyph: Theme.g(modelData.glyph); text: modelData.text; onClicked: { modelData.run(); root.panelMenu = false } }
             }
-            Txt { text: "PANELS"; font.bold: true; color: root.ink; topPadding: 6 }
-            Txt { width: parent.width; text: "A new panel of your own on the edge you click."; color: Theme.fgDim; font.pixelSize: Theme.fontSmall; wrapMode: Text.Wrap }
-            Flow {
-                width: parent.width; spacing: 6
-                Repeater { model: ["top", "bottom", "left", "right"]; Btn { required property string modelData; label: modelData; onClicked: DeskWidgets.addPanel(modelData) } }
-            }
-            Txt { text: "LAYOUTS"; font.bold: true; color: root.ink; topPadding: 6 }
+            Rectangle { width: pmCol.width; height: 1; color: Theme.lineDim }
+            Txt { text: "Start from a layout"; color: Theme.fgDim; font.pixelSize: Theme.fontSmall; leftPadding: 10; topPadding: 4; bottomPadding: 2 }
             Repeater {
                 model: DeskWidgets.layouts
-                Rectangle {
-                    required property var modelData
-                    width: shelfCol.width; height: layoutTxt.implicitHeight + 12
-                    radius: Math.max(Theme.radius - 2, 4)
-                    color: layoutTap.containsMouse ? Theme.bgRaised : Theme.bgAlt
-                    Txt { id: layoutTxt; x: 10; width: parent.width - 20; anchors.verticalCenter: parent.verticalCenter; text: modelData.label + "  ·  " + modelData.desc; elide: Text.ElideRight; font.pixelSize: Theme.fontSmall }
-                    MouseArea { id: layoutTap; anchors.fill: parent; hoverEnabled: true; onClicked: DeskWidgets.applyLayout(modelData.key) }
-                }
+                Tool { required property var modelData; width: pmCol.width; leftAligned: true; text: modelData.label; onClicked: { DeskWidgets.applyLayout(modelData.key); root.panelMenu = false } }
             }
-        }
         }
     }
 
-    // ---------------------------------------------------------------- inspector
-    Rectangle {
-        id: inspector
+    // ---------------------------------------------------------------- the Widgets sidebar (Add Widgets…)
+    Card {
+        id: shelf
+        visible: root.shelfOpen && root.home
+        x: root.leftClear + 8
+        y: (Config.barPosition === "top" && root.hasBar ? root.bandH : 0) + 8
+        width: 330
+        height: root.height - y - 8 - (Config.barPosition === "bottom" && root.hasBar ? root.bandH : 0)
+        Column {
+            id: shelfCol
+            x: 14; y: 14; width: parent.width - 28
+            spacing: 10
+            Row {
+                width: parent.width
+                Txt { text: "Widgets"; font.pixelSize: Theme.fontLarge + 2; font.bold: true; width: parent.width - 32 }
+                Tool { glyph: Theme.gClose; onClicked: root.shelfOpen = false }
+            }
+            Rectangle {
+                width: parent.width; height: 32
+                radius: Math.max(Theme.radius - 2, 5)
+                color: Theme.bgAlt; border.width: 1; border.color: searchBox.activeFocus ? root.ink : Theme.lineDim
+                Txt { x: 10; anchors.verticalCenter: parent.verticalCenter; text: Theme.g(0xF0349); color: Theme.fgDim }
+                TextInput {
+                    id: searchBox
+                    x: 32; width: parent.width - 42; anchors.verticalCenter: parent.verticalCenter
+                    color: Theme.fg; font.family: Theme.font; font.pixelSize: Theme.fontNormal
+                    onTextChanged: root.search = text.toLowerCase()
+                    Keys.onEscapePressed: { text = ""; keys.forceActiveFocus() }
+                }
+                Txt { x: 32; anchors.verticalCenter: parent.verticalCenter; visible: searchBox.text === ""; text: "Search…"; color: Theme.fgFaint }
+            }
+            Grid {
+                columns: 2; spacing: 8
+                Repeater {
+                    model: DeskWidgets.kinds.filter(k => root.search === "" || (k.label + " " + k.desc).toLowerCase().indexOf(root.search) >= 0)
+                    Rectangle {
+                        required property var modelData
+                        width: (shelfCol.width - 8) / 2; height: 118
+                        radius: Math.max(Theme.radius - 2, 6)
+                        color: tileTap.containsMouse ? Theme.bgRaised : Theme.bgAlt
+                        border.width: tileTap.containsMouse ? 1 : 0; border.color: root.ink
+                        Column {
+                            anchors.centerIn: parent; width: parent.width - 16; spacing: 4
+                            Txt { anchors.horizontalCenter: parent.horizontalCenter; text: Theme.g(({ clock: 0xF0954, system: 0xF0322, media: 0xF075A, graph: 0xF0128, note: 0xF039B })[modelData.kind] || 0xF0415); font.pixelSize: 34; color: root.ink }
+                            Txt { width: parent.width; horizontalAlignment: Text.AlignHCenter; text: modelData.label; font.bold: true; elide: Text.ElideRight }
+                            Txt { width: parent.width; horizontalAlignment: Text.AlignHCenter; text: modelData.desc; color: Theme.fgDim; font.pixelSize: Theme.fontSmall; wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight }
+                        }
+                        MouseArea {
+                            id: tileTap
+                            anchors.fill: parent; hoverEnabled: true
+                            onClicked: { const p = root.freeSpot(modelData.kind); DeskWidgets.add(modelData.kind, root.screenName, p.x, p.y) }
+                        }
+                    }
+                }
+            }
+            Tool { text: DeskWidgets.snap ? "Snap to grid: on" : "Snap to grid: off"; on: DeskWidgets.snap; onClicked: DeskWidgets.snap = !DeskWidgets.snap }
+        }
+    }
+
+    // ---------------------------------------------------------------- the handle beside a selected widget
+    Card {
+        id: handle
         readonly property var widget: DeskWidgets.item(DeskWidgets.selected)
-        readonly property string panelId: DeskWidgets.selected.startsWith("panel:") ? DeskWidgets.selected.slice(6) : ""
+        readonly property bool shown: !!widget && DeskWidgets.shownOn(root.screenName, widget)
+        property bool editing: false
+        visible: shown
+        onWidgetChanged: editing = false
+        readonly property bool toLeft: !!widget && widget.x + widget.w + 60 > root.width
+        x: !widget ? 0 : toLeft ? widget.x - width - 10 : widget.x + widget.w + 10
+        y: !widget ? 0 : widget.y
+        width: hCol.implicitWidth + 12; height: hCol.implicitHeight + 12
+        Column {
+            id: hCol
+            x: 6; y: 6; spacing: 2
+            Tool { visible: !!handle.widget && handle.widget.kind === "note"; glyph: Theme.g(0xF0493); on: handle.editing; onClicked: handle.editing = !handle.editing }
+            Tool { glyph: Theme.g(0xF01B4); danger: true; onClicked: DeskWidgets.remove(DeskWidgets.selected) }
+        }
+    }
+    // Configure… of a note: its text
+    Card {
+        visible: handle.shown && handle.editing
+        x: handle.toLeft ? handle.x - width - 8 : handle.x + handle.width + 8
+        y: handle.y
+        width: 300; height: 150
+        TextEdit {
+            id: noteText
+            anchors.fill: parent; anchors.margins: 12
+            color: Theme.fg; font.family: Theme.font; font.pixelSize: Theme.fontNormal
+            wrapMode: TextEdit.Wrap; selectByMouse: true
+            readonly property string stored: handle.widget && handle.widget.kind === "note" ? (handle.widget.text || "") : ""
+            onStoredChanged: if (!activeFocus) text = stored
+            onActiveFocusChanged: if (!activeFocus && handle.widget && text !== stored) DeskWidgets.commit(handle.widget.id, { text: text })
+            Keys.onEscapePressed: keys.forceActiveFocus()
+        }
+    }
+
+    // ---------------------------------------------------------------- the panel settings (the bar, the dock, a panel of yours)
+    Card {
+        id: sheet
+        readonly property string sel: DeskWidgets.selected
+        readonly property string panelId: sel.startsWith("panel:") ? sel.slice(6) : ""
         readonly property var panel: panelId !== "" ? DeskWidgets.panel(panelId) : null
-        visible: DeskWidgets.selected !== "" && (DeskWidgets.selected === "bar" || DeskWidgets.selected === "dock" || !!panel || (!!widget && DeskWidgets.shownOn(root.screenName, widget)))
-        // on the side away from the widget it sets, so it never covers it
-        readonly property bool onLeft: (!!widget && widget.x + widget.w / 2 > root.width / 2) || (!!panel && panel.edge === "right")
-        x: onLeft ? (shelf.visible ? shelf.x + shelf.width + 16 : 16) : root.width - width - 16
-        y: toolbar.y + toolbar.height + 16
-        width: 320; height: Math.min(insCol.implicitHeight + 28, root.roomBelow(y))
-        radius: Math.max(Theme.radius, 8)
-        color: Theme.surface; border.width: 1; border.color: root.ink
-        MouseArea { anchors.fill: parent }
+        readonly property bool isBar: sel === "bar"
+        readonly property bool isDock: sel === "dock"
+        // the panel's place on this screen, and the edge it stands on
+        readonly property var target: isBar ? { x: 0, y: Config.barPosition === "bottom" ? root.height - root.bandH : 0, w: root.width, h: root.bandH }
+            : isDock ? root.dockRect
+            : panel ? (DeskWidgets.panelAreas[panelId + "@" + root.screenName] || null) : null
+        readonly property string edge: isBar ? Config.barPosition : isDock ? "bottom" : panel ? panel.edge : "bottom"
+        onSelChanged: { root.sheetMore = false; root.sheetAdding = false }
+        visible: !!target && root.home
+        width: sheetCol.implicitWidth + 32
+        height: Math.min(sheetCol.implicitHeight + 28, root.height - 40)
+        x: !target ? 0 : edge === "left" ? target.x + target.w + 10 : edge === "right" ? target.x - width - 10
+            : Math.max(10, Math.min(root.width - width - 10, target.x + target.w / 2 - width / 2))
+        y: !target ? 0 : edge === "top" ? target.y + target.h + 10 : edge === "bottom" ? target.y - height - 10
+            : Math.max(10, Math.min(root.height - height - 10, target.y + target.h / 2 - height / 2))
         Flickable {
             anchors.fill: parent; anchors.margins: 14
-            contentHeight: insCol.implicitHeight; clip: true
+            contentHeight: sheetCol.implicitHeight; clip: true
             boundsBehavior: Flickable.StopAtBounds
-        Column {
-            id: insCol
-            width: parent.width
-            spacing: 10
-
-            Txt {
-                font.bold: true; color: root.ink
-                text: DeskWidgets.selected === "bar" ? "BAR" : DeskWidgets.selected === "dock" ? "DOCK"
-                    : inspector.panel ? "PANEL · " + inspector.panel.edge.toUpperCase()
-                    : inspector.widget ? (DeskWidgets.kindOf(inspector.widget.kind).label.toUpperCase()) : ""
-            }
-
-            // a widget
             Column {
-                visible: !!inspector.widget
-                width: parent.width; spacing: 10
-                Txt { text: inspector.widget ? inspector.widget.x + ", " + inspector.widget.y + " · " + inspector.widget.w + " × " + inspector.widget.h : ""; color: Theme.fgDim; font.pixelSize: Theme.fontSmall }
-                Rectangle {
-                    visible: !!inspector.widget && inspector.widget.kind === "note"
-                    width: parent.width; height: 110
-                    color: Theme.bgAlt; border.width: 1; border.color: noteText.activeFocus ? root.ink : Theme.lineDim
-                    radius: Math.max(Theme.radius - 2, 4)
-                    TextEdit {
-                        id: noteText
-                        anchors.fill: parent; anchors.margins: 8
-                        color: Theme.fg; font.family: Theme.font; font.pixelSize: Theme.fontNormal
-                        wrapMode: TextEdit.Wrap; selectByMouse: true
-                        readonly property string stored: inspector.widget && inspector.widget.kind === "note" ? (inspector.widget.text || "") : ""
-                        onStoredChanged: if (!activeFocus) text = stored
-                        Component.onCompleted: text = stored
-                        onActiveFocusChanged: if (!activeFocus && inspector.widget && text !== stored) DeskWidgets.commit(inspector.widget.id, { text })
-                        Keys.onEscapePressed: keys.forceActiveFocus()
-                    }
+                id: sheetCol
+                spacing: 9
+                Txt {
+                    text: sheet.isBar ? "Panel Settings · the bar" : sheet.isDock ? "Panel Settings · the dock" : "Panel Settings"
+                    font.bold: true; font.pixelSize: Theme.fontNormal + 1
                 }
-                Btn { label: "Remove"; danger: true; onClicked: DeskWidgets.remove(DeskWidgets.selected) }
-            }
-
-            // the bar
-            Column {
-                visible: DeskWidgets.selected === "bar"
-                width: parent.width; spacing: 8
-                Txt { text: "Edge"; color: Theme.fgDim; font.pixelSize: Theme.fontSmall }
-                Row {
-                    spacing: 6
-                    Repeater { model: ["top", "bottom"]; Btn { required property string modelData; label: modelData; active: Config.barPosition === modelData; onClicked: DeskWidgets.setSetting("barPosition", modelData) } }
-                    Btn { label: "islands"; active: Config.barIslands; onClicked: DeskWidgets.setSetting("barIslands", !Config.barIslands) }
-                }
-                Row {
-                    spacing: 6
-                    Txt { width: 70; text: "Height"; color: Theme.fgDim; anchors.verticalCenter: parent.verticalCenter }
-                    Btn { label: "−"; onClicked: DeskWidgets.setSetting("barHeight", Math.max(24, Config.baseBarHeight - 2)) }
-                    Txt { width: 34; horizontalAlignment: Text.AlignHCenter; text: Config.baseBarHeight; anchors.verticalCenter: parent.verticalCenter }
-                    Btn { label: "+"; onClicked: DeskWidgets.setSetting("barHeight", Math.min(80, Config.baseBarHeight + 2)) }
-                }
-                Row {
-                    spacing: 6
-                    Txt { width: 70; text: "Margin"; color: Theme.fgDim; anchors.verticalCenter: parent.verticalCenter }
-                    Btn { label: "−"; onClicked: DeskWidgets.setSetting("barMargin", Math.max(0, Config.barMargin - 2)) }
-                    Txt { width: 34; horizontalAlignment: Text.AlignHCenter; text: Config.barMargin; anchors.verticalCenter: parent.verticalCenter }
-                    Btn { label: "+"; onClicked: DeskWidgets.setSetting("barMargin", Math.min(32, Config.barMargin + 2)) }
-                }
-                Txt { text: "Construction"; color: Theme.fgDim; font.pixelSize: Theme.fontSmall }
-                Flow {
-                    width: parent.width; spacing: 6
-                    Repeater { model: ["hud", "taskbar", "plasma", "frontpanel", "workbench", "attache"]; Btn { required property string modelData; label: modelData; active: Config.barStyle === modelData; onClicked: DeskWidgets.setSetting("barStyle", modelData) } }
-                }
-                Txt { text: "Blocks"; color: Theme.fgDim; font.pixelSize: Theme.fontSmall }
-                Flow {
-                    width: parent.width; spacing: 5
-                    Repeater { model: root.barBlocks; Btn { required property string modelData; label: modelData; active: Config.barModules.indexOf(modelData) >= 0; onClicked: root.toggleBlock(modelData) } }
-                }
-                Txt { text: "Groups, left to right"; color: Theme.fgDim; font.pixelSize: Theme.fontSmall }
-                Flow {
-                    width: parent.width; spacing: 4
+                // ---- Position
+                Option {
+                    visible: !sheet.isDock
+                    name: "Position"
                     Repeater {
-                        model: Config.barGroups.slice().sort((a, b) => DeskWidgets.orderIndex(a) - DeskWidgets.orderIndex(b))
-                        Row {
+                        model: sheet.isBar ? ["top", "bottom"] : ["top", "bottom", "left", "right"]
+                        Tool {
                             required property string modelData
-                            required property int index
-                            spacing: 1
-                            Btn { label: "‹"; visible: index > 0; onClicked: DeskWidgets.moveGroup(modelData, -1) }
-                            Btn { label: modelData; quiet: true }
-                            Btn { label: "›"; visible: index < Config.barGroups.length - 1; onClicked: DeskWidgets.moveGroup(modelData, 1) }
+                            text: root.niceName(modelData); on: sheet.edge === modelData
+                            onClicked: sheet.isBar ? DeskWidgets.setSetting("barPosition", modelData) : DeskWidgets.setPanel(sheet.panelId, { edge: modelData })
                         }
                     }
                 }
-            }
-
-            // one of your panels
-            Column {
-                visible: !!inspector.panel
-                width: parent.width; spacing: 8
-                Txt { text: "Edge"; color: Theme.fgDim; font.pixelSize: Theme.fontSmall }
-                Flow {
-                    width: parent.width; spacing: 6
-                    Repeater { model: ["top", "bottom", "left", "right"]; Btn { required property string modelData; label: modelData; active: (inspector.panel || {}).edge === modelData; onClicked: DeskWidgets.setPanel(inspector.panelId, { edge: modelData }) } }
+                // ---- Width (and where a panel that fits its content sits)
+                Option {
+                    visible: !!sheet.panel
+                    name: "Width"
+                    Tool { text: "Fit Content"; on: !!(sheet.panel || {}).float; onClicked: DeskWidgets.setPanel(sheet.panelId, { float: true }) }
+                    Tool { text: "Fill Width"; on: !(sheet.panel || {}).float; onClicked: DeskWidgets.setPanel(sheet.panelId, { float: false }) }
                 }
-                Flow {
-                    width: parent.width; spacing: 6
-                    Btn { label: "floating"; active: !!(inspector.panel || {}).float; onClicked: DeskWidgets.setPanel(inspector.panelId, { float: !(inspector.panel || {}).float }) }
-                    Btn { label: "autohide"; active: (inspector.panel || {}).hide === "autohide"; onClicked: DeskWidgets.setPanel(inspector.panelId, { hide: (inspector.panel || {}).hide === "autohide" ? "never" : "autohide" }) }
-                    Btn { label: "reserve space"; active: !!(inspector.panel || {}).reserve; onClicked: DeskWidgets.setPanel(inspector.panelId, { reserve: !(inspector.panel || {}).reserve }) }
-                }
-                Row {
-                    visible: !!(inspector.panel || {}).float
-                    spacing: 6
-                    Txt { text: "Along"; color: Theme.fgDim; anchors.verticalCenter: parent.verticalCenter; width: 50 }
-                    Repeater { model: ["start", "center", "end"]; Btn { required property string modelData; label: modelData; active: (inspector.panel || {}).align === modelData; onClicked: DeskWidgets.setPanel(inspector.panelId, { align: modelData }) } }
-                }
-                Txt { text: "Blocks: ‹ › move, × takes out"; color: Theme.fgDim; font.pixelSize: Theme.fontSmall }
-                Flow {
-                    width: parent.width; spacing: 4
+                Option {
+                    visible: !!sheet.panel && !!sheet.panel.float
+                    name: "Alignment"
                     Repeater {
-                        model: inspector.panel ? inspector.panel.blocks : []
-                        Row {
+                        model: ["start", "center", "end"]
+                        Tool { required property string modelData; text: (sheet.panel && (sheet.panel.edge === "left" || sheet.panel.edge === "right")) ? ({ start: "Top", center: "Center", end: "Bottom" })[modelData] : root.niceName(modelData)
+                               on: (sheet.panel || {}).align === modelData; onClicked: DeskWidgets.setPanel(sheet.panelId, { align: modelData }) }
+                    }
+                }
+                // ---- the bar: one panel or floating pieces, and floating off the edge
+                Option {
+                    visible: sheet.isBar
+                    name: "Style"
+                    Tool { text: "One Panel"; on: !Config.barIslands; onClicked: DeskWidgets.setSetting("barIslands", false) }
+                    Tool { text: "Separate Pieces"; on: Config.barIslands; onClicked: DeskWidgets.setSetting("barIslands", true) }
+                }
+                Option {
+                    visible: sheet.isBar
+                    name: "Floating"
+                    Tool { text: "Floating"; on: Config.barMargin > 0; onClicked: DeskWidgets.setSetting("barMargin", 8) }
+                    Tool { text: "Attached"; on: Config.barMargin === 0; onClicked: DeskWidgets.setSetting("barMargin", 0) }
+                }
+                // ---- Visibility
+                Option {
+                    visible: !sheet.isBar
+                    name: "Visibility"
+                    Repeater {
+                        model: sheet.isDock ? ["always", "autohide", "dodge", "cover"] : ["always", "autohide", "cover"]
+                        Tool {
+                            required property string modelData
+                            text: root.niceName(modelData)
+                            readonly property string now: sheet.isDock ? Config.dockVisibility
+                                : !sheet.panel ? "" : sheet.panel.hide === "autohide" ? "autohide" : sheet.panel.reserve ? "always" : "cover"
+                            on: now === modelData
+                            onClicked: sheet.isDock ? DeskWidgets.setSetting("dockVisibility", modelData)
+                                : DeskWidgets.setPanel(sheet.panelId, { hide: modelData === "autohide" ? "autohide" : "never", reserve: modelData === "always" })
+                        }
+                    }
+                }
+                // ---- Height (the bar) or icon size (the dock)
+                Option {
+                    visible: sheet.isBar || sheet.isDock
+                    name: sheet.isDock ? "Icon size" : "Height"
+                    Tool { text: "−"; onClicked: sheet.isDock ? DeskWidgets.setSetting("dockIconSize", Math.max(20, Config.baseDockIconSize - 4)) : DeskWidgets.setSetting("barHeight", Math.max(24, Config.baseBarHeight - 2)) }
+                    Txt { width: 40; height: 32; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter; text: sheet.isDock ? Config.baseDockIconSize : Config.baseBarHeight }
+                    Tool { text: "+"; onClicked: sheet.isDock ? DeskWidgets.setSetting("dockIconSize", Math.min(72, Config.baseDockIconSize + 4)) : DeskWidgets.setSetting("barHeight", Math.min(80, Config.baseBarHeight + 2)) }
+                }
+                // ---- the widgets in one of your panels: move, take out, add
+                Option {
+                    visible: !!sheet.panel
+                    name: "Widgets"
+                    Repeater {
+                        model: sheet.panel ? sheet.panel.blocks : []
+                        Rectangle {
                             required property var modelData
                             required property int index
-                            spacing: 1
-                            Btn { label: "‹"; visible: index > 0; onClicked: DeskWidgets.moveBlock(inspector.panelId, index, -1) }
-                            Btn { label: String(modelData); quiet: true }
-                            Btn { label: "›"; visible: inspector.panel && index < inspector.panel.blocks.length - 1; onClicked: DeskWidgets.moveBlock(inspector.panelId, index, 1) }
-                            Btn { label: "×"; onClicked: DeskWidgets.removeBlock(inspector.panelId, index) }
+                            width: chip.implicitWidth + 8; height: 32
+                            radius: Math.max(Theme.radius - 2, 5)
+                            color: Theme.bgAlt
+                            Row {
+                                id: chip
+                                anchors.centerIn: parent; spacing: 0
+                                Tool { implicitWidth: 22; text: "‹"; visible: index > 0; onClicked: DeskWidgets.moveBlock(sheet.panelId, index, -1) }
+                                Txt { text: root.niceName(modelData); anchors.verticalCenter: parent.verticalCenter; leftPadding: 4; rightPadding: 4 }
+                                Tool { implicitWidth: 22; text: "›"; visible: sheet.panel && index < sheet.panel.blocks.length - 1; onClicked: DeskWidgets.moveBlock(sheet.panelId, index, 1) }
+                                Tool { implicitWidth: 22; glyph: Theme.gClose; onClicked: DeskWidgets.removeBlock(sheet.panelId, index) }
+                            }
+                        }
+                    }
+                    Txt { visible: !!sheet.panel && sheet.panel.blocks.length === 0; text: "empty: add widgets to it"; color: Theme.fgFaint; height: 32; verticalAlignment: Text.AlignVCenter }
+                }
+                Option {
+                    visible: !!sheet.panel && root.sheetAdding
+                    name: ""
+                    Repeater { model: DeskWidgets.blockKinds.filter(k => k !== "spacer"); Tool { required property string modelData; text: "+ " + root.niceName(modelData); onClicked: DeskWidgets.addBlock(sheet.panelId, modelData) } }
+                }
+                // ---- the bar's and the dock's rarer settings
+                Option {
+                    visible: (sheet.isBar || sheet.isDock) && root.sheetMore
+                    name: "Look"
+                    Repeater {
+                        model: sheet.isDock ? ["floating", "shelf", "nextstep", "taskstrip", "none"] : ["hud", "taskbar", "plasma", "frontpanel", "workbench", "attache"]
+                        Tool { required property string modelData; text: root.niceName(modelData); on: (sheet.isDock ? Config.dockStyle : Config.barStyle) === modelData
+                               onClicked: DeskWidgets.setSetting(sheet.isDock ? "dockStyle" : "barStyle", modelData) }
+                    }
+                }
+                Option {
+                    visible: sheet.isBar && root.sheetMore
+                    name: "Shows"
+                    Repeater { model: root.barBlocks; Tool { required property string modelData; text: modelData; on: Config.barModules.indexOf(modelData) >= 0; onClicked: root.toggleBlock(modelData) } }
+                }
+                Option {
+                    visible: sheet.isBar && root.sheetMore
+                    name: "Order"
+                    Repeater {
+                        model: Config.barGroups.slice().sort((a, b) => DeskWidgets.orderIndex(a) - DeskWidgets.orderIndex(b))
+                        Rectangle {
+                            required property string modelData
+                            required property int index
+                            width: orderRow.implicitWidth + 8; height: 32
+                            radius: Math.max(Theme.radius - 2, 5)
+                            color: Theme.bgAlt
+                            Row {
+                                id: orderRow
+                                anchors.centerIn: parent
+                                Tool { implicitWidth: 22; text: "‹"; visible: index > 0; onClicked: DeskWidgets.moveGroup(modelData, -1) }
+                                Txt { text: root.niceName(modelData); anchors.verticalCenter: parent.verticalCenter; leftPadding: 4; rightPadding: 4 }
+                                Tool { implicitWidth: 22; text: "›"; visible: index < Config.barGroups.length - 1; onClicked: DeskWidgets.moveGroup(modelData, 1) }
+                            }
                         }
                     }
                 }
-                Txt { text: "Add"; color: Theme.fgDim; font.pixelSize: Theme.fontSmall }
-                Flow {
-                    width: parent.width; spacing: 4
-                    Repeater { model: DeskWidgets.blockKinds; Btn { required property string modelData; label: "+ " + modelData; onClicked: DeskWidgets.addBlock(inspector.panelId, modelData) } }
-                }
-                Btn { label: "Remove panel"; danger: true; onClicked: DeskWidgets.removePanel(inspector.panelId) }
-            }
-
-            // the dock
-            Column {
-                visible: DeskWidgets.selected === "dock"
-                width: parent.width; spacing: 8
-                Txt { text: "Construction"; color: Theme.fgDim; font.pixelSize: Theme.fontSmall }
-                Flow {
-                    width: parent.width; spacing: 6
-                    Repeater { model: ["floating", "shelf", "nextstep", "taskstrip", "none"]; Btn { required property string modelData; label: modelData; active: Config.dockStyle === modelData; onClicked: DeskWidgets.setSetting("dockStyle", modelData) } }
-                }
-                Txt { text: "Shows"; color: Theme.fgDim; font.pixelSize: Theme.fontSmall }
-                Flow {
-                    width: parent.width; spacing: 6
-                    Repeater { model: ["always", "autohide", "dodge", "cover"]; Btn { required property string modelData; label: modelData; active: Config.dockVisibility === modelData; onClicked: DeskWidgets.setSetting("dockVisibility", modelData) } }
-                }
+                // ---- the buttons along the bottom, as Plasma's
+                Rectangle { width: sheetCol.width; height: 1; color: Theme.lineDim }
                 Row {
                     spacing: 6
-                    Txt { width: 70; text: "Icons"; color: Theme.fgDim; anchors.verticalCenter: parent.verticalCenter }
-                    Btn { label: "−"; onClicked: DeskWidgets.setSetting("dockIconSize", Math.max(20, Config.baseDockIconSize - 4)) }
-                    Txt { width: 34; horizontalAlignment: Text.AlignHCenter; text: Config.baseDockIconSize; anchors.verticalCenter: parent.verticalCenter }
-                    Btn { label: "+"; onClicked: DeskWidgets.setSetting("dockIconSize", Math.min(72, Config.baseDockIconSize + 4)) }
+                    Tool { visible: !!sheet.panel; glyph: Theme.g(0xF0415); text: "Add Widgets…"; on: root.sheetAdding; onClicked: root.sheetAdding = !root.sheetAdding }
+                    Tool { visible: !!sheet.panel; text: "Add Spacer"; onClicked: DeskWidgets.addBlock(sheet.panelId, "spacer") }
+                    Tool { visible: sheet.isBar || sheet.isDock; glyph: Theme.g(0xF0493); text: root.sheetMore ? "Fewer Options" : "More Options…"; on: root.sheetMore; onClicked: root.sheetMore = !root.sheetMore }
+                    Tool { visible: !!sheet.panel; glyph: Theme.g(0xF01B4); text: "Delete Panel"; danger: true; onClicked: DeskWidgets.removePanel(sheet.panelId) }
                 }
             }
         }
-        }
-    }
-
-    Txt {
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.bottom: parent.bottom; anchors.bottomMargin: (Config.barPosition === "bottom" && root.hasBar ? root.bandH + 26 : 0) + 14
-        visible: root.home
-        text: "Esc or Done: keep · Ctrl+Z: undo · Delete: remove the selected widget"
-        color: Theme.fg; font.pixelSize: Theme.fontSmall
     }
 }

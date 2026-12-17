@@ -3,6 +3,7 @@
 // and the glyph carries the state (barLabelStyle "icons"): the value is shown only where it is news.
 import QtQuick
 import qs.config
+import qs.services
 
 Item {
     id: root
