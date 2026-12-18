@@ -4,6 +4,10 @@ set -eu
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 comp=${1:-}
 cfg="${XDG_CONFIG_HOME:-$HOME/.config}"
+# what the shell left under its earlier names (revish, zaiac) takes the name ZORIA before anything here reads or writes
+# a zoria folder: the preset chosen under ZAIAC is read from where it now is, and no new zoria folder grows beside the
+# old one (session.sh runs it too; the second time it finds nothing to do). Never in a test.
+[ -n "${ZORIA_TEST:-}" ] || sh "$root/scripts/rename-to-zoria.sh" >&2 || true
 preset=$(cat "$cfg/zoria/preset" 2>/dev/null || echo standard)
 export ZORIA_REAL_SESSION=1
 export XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=$comp XDG_SESSION_DESKTOP=$comp ZORIA_COMPOSITOR=$comp

@@ -65,7 +65,7 @@ def main():
         time.sleep(1)
     log = re.sub(r"\x1b\[[0-9;]*m", "", (ROOT / ".work/shots/session.log").read_text(errors="replace"))
     bad = [l for l in log.splitlines() if re.search(r"\b(WARN|ERROR)\b", l)
-           and not re.search(r"Could not load icon|variable-width|qt\.qpa\.services|host portal|background effect|qt\.svg\.draw|grabbing popup|attach popup|textinput.*Trying to disable|Quickshell was built against Qt", l)]
+           and not re.search(r"Could not load icon|variable-width|qt\.qpa\.services|host portal|background effect|qt\.svg\.draw|grabbing popup|attach popup|textinput.*Trying to disable|Quickshell was built against Qt|pipewire|PulseAudio", l)]   # no sound server in a test session
     check(not bad, "the changed pages load without a warning" + ("".join("\n       " + l[:200] for l in bad[:6])))
     src = (ROOT / "services/admin/CatPower.qml").read_text() + (ROOT / "modules/launcher/Launcher.qml").read_text()
     check("org.kde.Shutdown" not in src, "no action in the admin panel or the launcher calls KDE's logout")

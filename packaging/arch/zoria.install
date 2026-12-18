@@ -1,14 +1,25 @@
-# ZORIA: printed after an install or an upgrade; it changes nothing itself.
+# ZORIA: printed after an install or an upgrade; it changes nothing itself. What an earlier name (revish, zaiac) left
+# under /etc is root's: each line says what to run. ZORIA_INSTALL_ROOT is the tests' pretend root (tests/test_package_notes.py).
 _zoria_notes() {
-    if grep -Eqs '^Current=(revish|zaiac)$' /etc/sddm.conf /etc/sddm.conf.d/*.conf && ! grep -qs '^Current=zoria' /etc/sddm.conf /etc/sddm.conf.d/*.conf; then
-        echo ">> ZORIA: the login screen still names its theme by an earlier name (revish or zaiac), which this package replaced."
-        echo "   Point it at the new one (or run zoria-setup --sddm):"
-        echo "     sudo sh -c \"printf '[Theme]\\\\nCurrent=zoria\\\\n' > /etc/sddm.conf.d/zz-zoria.conf\""
-        echo "     sudo mv /etc/sddm.conf.d/zz-revish.conf /etc/sddm.conf.d/zz-revish.conf.old   # if it is there"
-        echo "     sudo mv /etc/sddm.conf.d/zz-zaiac.conf /etc/sddm.conf.d/zz-zaiac.conf.old     # if it is there"
+    r=${ZORIA_INSTALL_ROOT:-}
+    said=""
+    _say() { [ -n "$said" ] || echo ">> ZORIA: an earlier name (revish or zaiac) is still named under /etc; as root:"; said=1; echo "     $*"; }
+    if grep -Eqs '^Current=(revish|zaiac)$' "$r"/etc/sddm.conf "$r"/etc/sddm.conf.d/*.conf && ! grep -qs '^Current=zoria' "$r"/etc/sddm.conf "$r"/etc/sddm.conf.d/*.conf; then
+        _say "sudo sh -c \"printf '[Theme]\\\\nCurrent=zoria\\\\n' > /etc/sddm.conf.d/zz-zoria.conf\"   # the login screen's theme (or zoria-setup --sddm)"
     fi
-    for hook in revish-hyprland-plugins zaiac-hyprland-plugins; do
-        [ -f "/etc/pacman.d/hooks/$hook.hook" ] && echo "   sudo mv /etc/pacman.d/hooks/$hook.hook /etc/pacman.d/hooks/$hook.hook.old   # zoria-hyprland-plugins.hook replaces it"
+    for o in revish zaiac; do
+        [ -f "$r/etc/sddm.conf.d/zz-$o.conf" ] && _say "sudo mv /etc/sddm.conf.d/zz-$o.conf /etc/sddm.conf.d/zz-$o.conf.old"
+        [ -f "$r/etc/pacman.d/hooks/$o-hyprland-plugins.hook" ] && _say "sudo mv /etc/pacman.d/hooks/$o-hyprland-plugins.hook /etc/pacman.d/hooks/$o-hyprland-plugins.hook.old   # zoria-hyprland-plugins.hook replaces it"
+        [ -f "$r/etc/udev/rules.d/70-$o-pad-wake.rules" ] && _say "sudo mv /etc/udev/rules.d/70-$o-pad-wake.rules /etc/udev/rules.d/70-$o-pad-wake.rules.old   # zoria-setup --pad-wake writes 70-zoria-pad-wake.rules"
+        # the greeter's look: /etc/zoria now (the greeter reads no other)
+        if [ -d "$r/etc/$o" ] && [ ! -e "$r/etc/zoria" ]; then _say "sudo mv /etc/$o /etc/zoria   # the greeter's look file"
+        elif [ -d "$r/etc/$o" ]; then _say "sudo mv /etc/$o /etc/$o.old   # /etc/zoria is there already"
+        fi
+        # greetd started the greeter by its earlier name: zaiac-greeter still works (a link), a path into /usr/share/zaiac
+        # (gone with the old package) or a copy in /usr/local/share does not
+        if grep -Eqs "^[^#]*(/usr/share/$o/|/usr/local/share/$o-greeter/)" "$r/etc/greetd/config.toml"; then
+            _say "sudo sed -i 's|\"[^\"]*$o[^\"]*start.sh|\"zoria-greeter|' /etc/greetd/config.toml   # greetd starts the greeter from a path that is gone"
+        fi
     done
     echo ">> ZORIA: each user runs zoria-setup once (as themselves): the folders under earlier names (revish, zaiac) move to zoria, links stay."
 }

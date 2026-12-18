@@ -6,7 +6,7 @@ Install with `./install.sh --labwc` (it builds the workspace helper and runs `bi
 
 ## Integration
 
-- Native labwc server decorations: Aero split gradients, NEXTSTEP square frames, Porcelain left-side close button, theme colours and rounded/shadowed modern frames.
+- Native labwc server decorations: CIRRUS's split glass gradients, NEXTSTEP square frames, Porcelain left-side close button, theme colours and rounded/shadowed modern frames.
 - Foreign toplevel protocol for live application lists, activation, minimizing, maximizing and closing. Native ZORIA window overview.
 - `ext-workspace-v1` for reading and selecting workspaces. The small client (`bin/zoria-workspaces`) is built from the system protocol XML, rather than simulating keystrokes; `watch` keeps it connected and reports every change at once. The session rebuilds it whenever its source is newer.
 - The dock's "only this workspace's windows": labwc tells no client which workspace a window is on, but it only ever activates a window on the workspace in front, so the shell learns each window's workspace from that (`services/LabwcWindows.qml`): a new window, a window being activated, and the active window when the workspace changes under it (Send to desktop follows the window). A window not seen active since the shell started is listed everywhere.
