@@ -69,6 +69,10 @@ class ClipImages(unittest.TestCase):
         for name in ("presets","assets","scripts"):
             (self.root / name).symlink_to(ROOT / name)
         # Replace just the layer-shell surface for the offscreen Qt renderer.
+        under = self.root / "components/GlassUnder.qml"            # the launcher's glass on Wayfire: a layer surface too
+        lines = under.read_text().replace("PanelWindow {", "FloatingWindow {").splitlines()
+        under.write_text("\n".join(line for line in lines if not line.startswith(
+            ("    anchors {", "    margins {", "    exclusionMode:", "    WlrLayershell.", "    mask:"))))
         launcher = self.root / "modules/launcher/Launcher.qml"
         lines = launcher.read_text().replace("PanelWindow {", "FloatingWindow { implicitWidth: 1280; implicitHeight: 720").splitlines()
         launcher.write_text("\n".join(line for line in lines if not line.startswith(
