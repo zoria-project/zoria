@@ -24,7 +24,7 @@
 #   4. optional software, by kind: terminals, file managers, browsers, media, virtual machines, containers, local AI
 #   5. what ZORIA's own features use and is missing here
 #   6. the parts of ZORIA itself
-#   7. the author's other programs, as they are on GitHub today (github.com/Re-V0: asked when you get there)
+#   7. the author's other programs, as they are on GitHub today (github.com/Voyd0Molnar: asked when you get there)
 # Then it shows one plan: the packages, the downloads, the setup. Nothing is installed before you say yes to it. The
 # commands that need root are run with sudo only if you say so; otherwise they are printed for you to run. When a
 # package transaction fails the installer stops there: the setup is not run on half an installation.
@@ -592,19 +592,19 @@ ${B}Go on?${N} [y/N]"
 fi
 
 # ---------------------------------------------------------------------------------------------- 7. the author's other programs
-title "7. More from the same author" "github.com/Re-V0, as it is today. Arch packages from each program's latest release."
+title "7. More from the same author" "github.com/Voyd0Molnar, as it is today. Arch packages from each program's latest release."
 apps=""                                        # "repo<TAB>file<TAB>url" lines, the ones picked
 github=${ZORIA_INSTALL_GITHUB:-}                  # tests: a folder with repos.json and <name>.json instead of the network
 fetch() {           # fetch WHAT -> stdout (the GitHub API's answer)
     if [ -n "$github" ]; then cat "$github/$1.json" 2>/dev/null; return; fi
     case "$1" in
-        repos) curl -fsSL --max-time 20 "https://api.github.com/users/Re-V0/repos?per_page=100" 2>/dev/null ;;
-        *) curl -fsSL --max-time 20 "https://api.github.com/repos/Re-V0/$1/releases/latest" 2>/dev/null ;;
+        repos) curl -fsSL --max-time 20 "https://api.github.com/users/Voyd0Molnar/repos?per_page=100" 2>/dev/null ;;
+        *) curl -fsSL --max-time 20 "https://api.github.com/repos/Voyd0Molnar/$1/releases/latest" 2>/dev/null ;;
     esac
 }
 if [ -n "$yes" ]; then reply=n; say "${D}(no questions: GitHub is not asked)${N}"
-elif [ -n "$ui" ] && printf 'I\tlook\tLook at GitHub now\tAsk github.com/Re-V0 which programs have an Arch package in their latest release\t\nI\tskip\tSkip\tNothing is asked of the network\t\n' > "$spec" \
-        && page confirm 7 "More from the same author" "github.com/Re-V0, as it is today: the author's other programs, as Arch packages from each one's latest release."; then
+elif [ -n "$ui" ] && printf 'I\tlook\tLook at GitHub now\tAsk github.com/Voyd0Molnar which programs have an Arch package in their latest release\t\nI\tskip\tSkip\tNothing is asked of the network\t\n' > "$spec" \
+        && page confirm 7 "More from the same author" "github.com/Voyd0Molnar, as it is today: the author's other programs, as Arch packages from each one's latest release."; then
     case "$picked" in skip*) reply=n ;; *) reply=y ;; esac
 else ask "${D}look at GitHub now? [Y/n]${N}"; fi
 case "$reply" in n|N|no|No) say "${D}  skipped${N}" ;; *)
@@ -631,7 +631,7 @@ case "$reply" in n|N|no|No) say "${D}  skipped${N}" ;; *)
         IFS=$old_ifs
         if [ -z "$offered" ]; then say "  ${D}no packages there right now${N}"
         else
-            if [ -n "$ui" ] && page multi 7 "More from the same author" "Arch packages from each program's latest release on github.com/Re-V0. Not verified by a signature: you trust what GitHub serves over HTTPS."; then
+            if [ -n "$ui" ] && page multi 7 "More from the same author" "Arch packages from each program's latest release on github.com/Voyd0Molnar. Not verified by a signature: you trust what GitHub serves over HTTPS."; then
                 apps=$(printf '%s' "$picked" | tr '|' "$tab")        # the page's ids carry repo|file|url
             else choose "$offered"; apps=$picked; fi
         fi
@@ -682,7 +682,7 @@ if [ -n "$ui" ] && [ -z "$plan_only" ]; then
             for line in $apps; do printf 'T\tdownload      %s\n' "${line##*"$tab"}"; done
             IFS=$old_ifs
             printf 'T\tprograms      sudo pacman -U (the downloads, from %s)\n' "$cache"
-            printf 'T\t              not verified by a signature: you trust what github.com/Re-V0 serves over HTTPS\n'
+            printf 'T\t              not verified by a signature: you trust what github.com/Voyd0Molnar serves over HTTPS\n'
         fi
         printf 'T\tZORIA         the look: %s\n' "$preset"
         printf 'T\tinterface     %s\n' "$iface_plan"
@@ -709,7 +709,7 @@ if [ -n "$apps" ]; then
     IFS=$old_ifs
     say "                ${D}into $cache${N}"
     say "  ${B}programs${N}      sudo pacman -U $(oneline "$files")"
-    say "                ${Y}not verified by a signature: you trust what github.com/Re-V0 serves over HTTPS${N}"
+    say "                ${Y}not verified by a signature: you trust what github.com/Voyd0Molnar serves over HTTPS${N}"
 fi
 say "  ${B}ZORIA${N}         the look: $preset"
 say "  ${B}interface${N}     $iface_plan"
