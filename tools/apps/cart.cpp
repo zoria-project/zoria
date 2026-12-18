@@ -861,7 +861,7 @@ static int padStub(const QString& path) {
 // zoria-cart pad-test: Pad and Words driven from stdin, on a clock of its own (the tests' stand-in for a device):
 //   pad named|place   a new pad;   key CODE VALUE / abs CODE VALUE   an event (codes as numbers);   time SECONDS   the clock
 //   repeat            Pad.repeat;  busy   prints busy 1|0;   map CODE   the word for a button;   word W SOURCE / hold 1|0   Words
-//   virtual PATH NAME   prints virtual 1|0
+//   virtual PATH NAME   prints virtual 1|0;   wake PATH SYSFS   prints wake STATE for a made-up /sys (tests/test_pad_wake.py)
 static int padTest() {
     double now = 100.0;
     auto clock = [&] { return now; };
@@ -884,6 +884,7 @@ static int padTest() {
         else if (f[0] == "word") w.word(f.value(1), f.value(2));
         else if (f[0] == "hold") w.hold(f.value(1) == "1");
         else if (f[0] == "virtual") out(isVirtual(f.value(1), f.mid(2).join(' ')) ? "virtual 1" : "virtual 0");
+        else if (f[0] == "wake") out(("wake " + wakeState(f.value(1), f.mid(2).join(' '))).toUtf8());
     }
     return 0;
 }

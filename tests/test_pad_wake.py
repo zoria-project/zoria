@@ -1,12 +1,12 @@
 """Waking the computer from a gamepad (ROADMAP 187): the udev rule install.sh installs for CART first
-(integrations/udev/70-zoria-pad-wake.rules) and pad.py's report of the pad's port (wake enabled|disabled|blocked|unknown).
+(integrations/udev/70-zoria-pad-wake.rules) and zoria-cart pad's report of the pad's port (wake enabled|disabled|blocked|unknown).
 
 Nothing here touches the real /sys or /etc: the rule's RUN is run against a made-up sysfs tree (its /sys replaced by
-a folder of this test's), and pad.py reads the same kind of tree through its sysfs argument.
+a folder of this test's), and zoria-cart pad reads the same kind of tree through its sysfs argument.
 
     python3 tests/test_pad_wake.py --session    (tests/run.py stage "pad-wake")
 
-The session part: a private Wayfire session (tests/wsession.py) with pad.py's pretend pad, without the rule. While
+The session part: a private Wayfire session (tests/wsession.py) with zoria-cart pad's pretend pad, without the rule. While
 the pad's port says nothing ("wake unknown", as the pretend pad starts) there is no WAKE tile on CART's settings; once
 it says "wake disabled" the tile is there and A on it says the installer's option and the exact commands."""
 import os
@@ -20,8 +20,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 RULES = ROOT / "integrations/udev/70-zoria-pad-wake.rules"
-sys.path.insert(0, str(ROOT / "modules/cart"))
-import pad  # noqa: E402
+CART = ROOT / "bin/zoria-cart"
 
 
 def rule_lines():
@@ -146,7 +145,8 @@ class PadWake(unittest.TestCase):
         self.tmp.cleanup()
 
     def state(self, path):
-        return pad.wake_state(path, sysfs=str(self.t.root))
+        out = subprocess.run([str(CART), "pad-test"], input=f"wake {path} {self.t.root}\n", capture_output=True, text=True).stdout.strip()
+        return out.removeprefix("wake ")
 
     def test_enabled_disabled_blocked(self):
         ctl = self.t.controller("pci0000:00/0000:00:14.0", "enabled")
