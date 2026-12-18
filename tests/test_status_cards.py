@@ -32,6 +32,10 @@ class Cards(unittest.TestCase):
             surface.write_text("\n".join(line for line in lines if not line.startswith(
                 ("    anchors {", "    exclusionMode:", "    WlrLayershell.", "    mask:"))).replace(
                 "    margins {", "    property QtObject margins: QtObject { property int left; property int right; property int bottom;"))
+            under = root / "components/GlassUnder.qml"            # the launcher's glass on Wayfire: a layer surface too
+            lines = under.read_text().replace("PanelWindow {", "FloatingWindow {").splitlines()
+            under.write_text("\n".join(line for line in lines if not line.startswith(
+                ("    anchors {", "    margins {", "    exclusionMode:", "    WlrLayershell.", "    mask:"))))
             launcher = root / "modules/launcher/Launcher.qml"
             lines = launcher.read_text().replace("PanelWindow {", "FloatingWindow { implicitWidth: 1280; implicitHeight: 720").splitlines()
             launcher.write_text("\n".join(line for line in lines if not line.startswith(
@@ -106,7 +110,7 @@ ShellRoot {
                        PICTURE=str(next((ROOT / "assets").rglob("*.png"))),
                        QT_QPA_PLATFORM="offscreen", QT_QUICK_BACKEND="software",
                        QT_FORCE_STDERR_LOGGING="1", DBUS_SESSION_BUS_ADDRESS="disabled:",
-                       REVISH_TEST="1", REVISH_NO_FS="1")
+                       ZORIA_TEST="1", ZORIA_NO_FS="1")
             result = subprocess.run(["qs", "--no-color", "-p", tmp], env=env, cwd=tmp,
                                     stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=30)
             log = result.stdout
