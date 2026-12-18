@@ -101,7 +101,7 @@ class Cli(unittest.TestCase):
                               ("ns show dev", "ns/dev"), ("drive list", "drive\nls"),
                               ("wires check demo.json", "wires\ncheck\ndemo.json"),
                               ("9p write workspace 2", "9p\nwrite\nworkspace\n2"),
-                              ("9p list", "9p\nls"), ("plumb abc", "plumb\nabc")]:
+                              ("9p list", "9p\nls"), ("plumb abc", "styx\nabc"), ("styx abc", "styx\nabc")]:
             with self.subTest(cmd=cmd):
                 self.assertEqual(self.fish("zoria " + cmd), expected)
         self.assertIn("README", self.fish("zoria ls"))

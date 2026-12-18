@@ -76,11 +76,11 @@ Wayland display using `qs list --all`. To select a checkout explicitly, append i
 Both checkouts must have the same base commit. Conflicting edits stop the transfer before copying.
 
 ```sh
-./scripts/sync-live.py --list      # preview the files
-./scripts/sync-live.py --repair-qml ~/Documents/zoria  # restore silent types without IPC
-./scripts/sync-live.py --fs-only   # build and copy zoriafs, the QML bridge and fish integration
-./scripts/sync-live.py             # copy, apply and verify a Wayfire or Hyprland session
-./scripts/sync-live.py --sddm      # also activate the login theme after a verified reload
+sh scripts/sync-live.sh --list      # preview the files
+sh scripts/sync-live.sh --repair-qml ~/Documents/zoria  # restore silent types without IPC
+sh scripts/sync-live.sh --fs-only   # build and copy zoriafs, the QML bridge and fish integration
+sh scripts/sync-live.sh             # copy, apply and verify a Wayfire or Hyprland session
+sh scripts/sync-live.sh --sddm      # also activate the login theme after a verified reload
 ```
 
 Use `--check` for a summary or `--plain` for logs. Add `--preset-fonts` to replace custom font
@@ -92,7 +92,7 @@ session supervisor take effect at the next login.
 In TUNER → Desktop → Behaviour, edit **Desktop right-click menu**. Turn actions and panels
 on or off, then move them with the arrows. The desktop terminal stays accessible while it is running.
 **Reset** restores this list. The middle-click window list has its own switch. Menu choices
-survive preset changes. Use `./scripts/sync-live.py --desktop-menu` for this update alone.
+survive preset changes. Use `sh scripts/sync-live.sh --desktop-menu` for this update alone.
 
 ## Arranging the desktop
 
@@ -158,8 +158,8 @@ and settings, in large type with the preset's accent colour. Open it from the la
 - **X:** plays or pauses.
 - **Esc:** goes home, then back to the desktop.
 
-A gamepad works while CART is open (python-evdev). CART's own music is an
-MPRIS player too (python-gobject), so the bar, the media keys and `playerctl`
+A gamepad works while CART is open (read from /dev/input: your account needs the
+`input` group). CART's own music is an MPRIS player too, so the bar, the media keys and `playerctl`
 control it, and it keeps playing after you leave CART (Settings → System →
 Session).
 
@@ -335,7 +335,7 @@ The tree, made from its one description (`tools/fs/nodes.hpp`, printed by `bin/z
 "Over 9P" what `zoria 9p` exports (writes only with `9p serve --controls`). A `*` is a name the
 desktop gives: a window's number, a panel's key, a task's file.
 
-<!-- zoria-nodes: made by scripts/zoria-nodes-readme.py from `bin/zoriafs nodes --markdown`; tests/test_zoriafs.py checks it -->
+<!-- zoria-nodes: made by scripts/zoria-nodes-readme.sh from `bin/zoriafs nodes --markdown`; tests/test_zoriafs.py checks it -->
 | Path | Kind | Write | Seen from | Over 9P | What it is |
 |---|---|---|---|---|---|
 | `README` | file |  | minimal | read | this tree, with the mount's path, the preset and the counts |
@@ -347,10 +347,10 @@ desktop gives: a window's number, a panel's key, a task's file.
 | `preset` | file | yes | minimal | read | the preset's name; a write switches |
 | `workspace` | file | yes | minimal | read, write | the workspace's number; a write goes there |
 | `selection` | file | yes | work |  | one literal object for STYX's default action |
-| `plumb` | file | yes | nox |  | objects or pipelines for STYX to route |
-| `plumb.log` | file |  | nox |  | what STYX routed lately, and by which rule |
-| `plumb.rules` | file | yes | work |  | STYX's live rules (port=NAME, -> port:NAME) |
-| `styx/` | dir |  | nox |  | STYX's ports |
+| `styx.log` | file |  | nox |  | what STYX routed lately, and by which rule |
+| `styx.rules` | file | yes | work |  | STYX's live rules (port=NAME, -> port:NAME) |
+| `styx/` | dir |  | nox |  | STYX: what to route, and its ports |
+| `styx/send` | file | yes | nox |  | objects or pipelines for STYX to route |
 | `styx/index` | file |  | nox |  | port, readers now, messages delivered |
 | `styx/port/` | dir |  | nox |  | one file a port |
 | `styx/port/*` | stream |  | nox |  | a read waits for the port's next message |
@@ -446,9 +446,11 @@ desktop gives: a window's number, a panel's key, a task's file.
 
 ### STYX ports
 
-STYX routes what is written to `plumb` or `selection` by the rules in `plumb.rules`. A program
+STYX routes what is written to `styx/send` or `selection` by the rules in `styx.rules`. A program
 can take a kind of message for itself: it opens `styx/port/NAME` and reads. Each read gives
 one message. While nobody reads the port, the rule's own action runs as before.
+The files' first names (`plumb`, `plumb.rules`, `plumb.log`, the `zoria plumb` command and
+`~/.config/zoria/plumbing.rules`) still work.
 
 ```sh
 ls $ZORIA_FS/styx/port            # edit  image  web, and any port a rule names
@@ -563,11 +565,11 @@ and `integrations/rc/zoria.rc` only find it and hand it their arguments, so a re
 `sh scripts/build-fs.sh` updates the command for every shell.
 
 If an older fish function hides the installed command, try `command zoria status`.
-From the development checkout, preview the repair with `./scripts/sync-live.py --fish-only --list`.
-Run `./scripts/sync-live.py --fish-only` and open a fresh fish shell. This updates the running
+From the development checkout, preview the repair with `sh scripts/sync-live.sh --fish-only --list`.
+Run `sh scripts/sync-live.sh --fish-only` and open a fresh fish shell. This updates the running
 checkout and existing stock fish integrations without rebuilding or reloading Quickshell.
 
-To update both the filesystem and FATHOM, run `./scripts/sync-live.py --fs-only --sonar`.
+To update both the filesystem and FATHOM, run `sh scripts/sync-live.sh --fs-only --sonar`.
 Use **Reload Shell** if Quickshell does not pick up the new bridge automatically.
 
 ```sh
@@ -859,7 +861,7 @@ opens the affected project files in tabs and leaves them unsaved. Review
 and save or undo in each tab. Actions that run commands, create, delete or
 move files, or need a separate resolve request are unsupported.
 
-Weles reads STYX's live rules (`plumb.rules`) when available and uses the built-in rules
+Weles reads STYX's live rules (`styx.rules`) when available and uses the built-in rules
 otherwise. Select up to 4096 UTF-16 code units. A trailing newline is fine.
 HTTP(S) links go to the browser, text files open in a tab, images open in
 a preview (Space closes it), and folders open in the file manager. Relative
@@ -870,7 +872,7 @@ clipboard. These actions work without ZORIAFS. Other actions use the mounted
 A right click shows the STYX menu above the usual Cut, Copy and Paste. With
 nothing selected under the pointer it takes the word, path or link there. The
 first entry, in bold, is what Ctrl+Enter does. Below it are only the verbs
-whose rule in `plumb.rules` does something else: for a file, open it in
+whose rule in `styx.rules` does something else: for a file, open it in
 Weles, preview it, open it with the default app, lock, unlock, sign or verify
 it with LOCKET, ask NOX, send it with RAVEN; for a link, download it with
 SIPHON or ask NOX. A verb whose rule names a port that a program reads goes

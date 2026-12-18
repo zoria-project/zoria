@@ -1,4 +1,4 @@
-# conf.d/zoria.fish — Exposes $ZORIA_FS and the `zoria` / `plumb` commands in fish sessions.
+# conf.d/zoria.fish — Exposes $ZORIA_FS and the `zoria` / `styx` commands in fish sessions.
 
 # ZORIA was ZAIAC until 2026-12-16: a session that still sets ZAIAC_FS keeps its mount, and old scripts find it.
 if test -z "$ZORIA_FS"; and test -n "$ZAIAC_FS"
@@ -42,12 +42,12 @@ function zaiac --description "ZORIA's command under its earlier name"
     zoria $argv
 end
 
-function plumb --description "Send objects or piped input through STYX (also: styx)"
-    zoria plumb $argv
+function styx --description "Send objects or piped input through STYX"
+    zoria styx $argv
 end
 
-function styx --description "Send objects or piped input through STYX"
-    zoria plumb $argv
+function plumb --description "Send objects or piped input through STYX (its name until 2026-12-18: styx)"
+    zoria styx $argv
 end
 
 if not command -q lavalamp

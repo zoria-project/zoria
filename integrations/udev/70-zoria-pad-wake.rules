@@ -23,6 +23,6 @@
 #
 # Bluetooth pads rarely wake a PC (the adapter would have to stay powered and the firmware allow it): not handled here.
 # The firmware may need "USB wake" or "Wake on USB" switched on as well. CART's settings show the state the pad's
-# port is in (modules/cart/pad.py says "wake enabled|disabled|blocked|unknown").
+# port is in (zoria-cart pad says "wake enabled|disabled|blocked|unknown").
 
 ACTION=="add|change", SUBSYSTEM=="input", KERNEL=="input[0-9]*", SUBSYSTEMS=="usb", ENV{ID_BUS}=="usb", ENV{ID_INPUT_JOYSTICK}=="1", ENV{ID_INPUT_KEYBOARD}!="1", ENV{ID_INPUT_MOUSE}!="1", RUN+="/bin/sh -c 'case $$DEVPATH in */bluetooth/*) exit 0 ;; esac; d=/sys$$DEVPATH; while [ $$d != /sys ]; do if [ -f $$d/idVendor ]; then echo enabled > $$d/power/wakeup; break; fi; d=$${d%%/*}; done; while [ $$d != /sys ]; do case x$$(cat $$d/class 2>/dev/null) in x0x0c03*) [ x$$(cat $$d/power/wakeup 2>/dev/null) = xdisabled ] && echo enabled > $$d/power/wakeup; break ;; esac; d=$${d%%/*}; done; exit 0'"

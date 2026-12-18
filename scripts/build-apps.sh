@@ -47,6 +47,7 @@ build() {   # build NAME PKG-CONFIG-MODULES...   ($target, when set, names the p
 build dragnet Qt6WebEngineWidgets Qt6Network
 build nox Qt6Core Qt6Network
 build raven Qt6Core Qt6Network                 # RAVEN, files over the network (ROADMAP 27)
+build cart Qt6Core Qt6DBus                     # CART's helpers: the Steam library, files, thumbnails, the pad, MPRIS (ROADMAP 199)
 # Weles works without KDE. Use the installed syntax definitions when available.
 # Two programs from one source: zoria-weles, the desktop's editor (WELES_ZORIA: STYX, the ZORIA menu, windows as files
 # over FUSE), and weles-plain, the editor alone, for any desktop. They compile side by side.

@@ -1,4 +1,4 @@
-# rc/zoria.rc — $ZORIA_FS and the zoria, zaiac, plumb and styx commands in rc, beside fish (integrations/fish).
+# rc/zoria.rc — $ZORIA_FS and the zoria, zaiac, styx and plumb commands in rc, beside fish (integrations/fish).
 # Written for every rc: the 9base or plan9port build and Byron Rakitzis's; no `return`, `else` or `local`.
 # rc reads no folder of drop-ins, so read this from your own profile (the installer copies it here):
 #   . $HOME/.config/zoria/rc/zoria.rc        in ~/.rcrc (Byron's rc) or $home/lib/profile (9base, plan9port)
@@ -35,5 +35,5 @@ fn zoria {
 # ZORIA's command under its earlier name
 fn zaiac { zoria $* }
 # objects or piped input through STYX
-fn plumb { zoria plumb $* }
-fn styx { zoria plumb $* }
+fn styx { zoria styx $* }
+fn plumb { zoria styx $* }

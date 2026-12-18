@@ -3,14 +3,14 @@
 // Next to GAME (frames) and SEANS (watching), CART is about where you sit: one full-screen surface in large thin type,
 // read from across the room and walked with a D-pad. Pivots run along the top (home, games, music, video, pictures,
 // apps, settings); each holds tiles. This service keeps the state the window draws (modules/cart/Cart.qml) and the
-// lists it shows: the Steam library (modules/cart/steam.py), the newest pictures and videos, the player's queue
-// (modules/cart/queue.py). A controller is read while CART is open (modules/cart/pad.py, python-evdev).
+// lists it shows: the Steam library (zoria-cart steam), the newest pictures and videos, the player's queue
+// (zoria-cart queue). A controller is read while CART is open (zoria-cart pad, /dev/input).
 //
 // Leaving CART changes nothing it did not change: it only ever turns GAME or SEANS on when you pick their tiles.
 //
 // Open work 7.7 (CART as the default interface): one source of moves when Steam also turns the pad into keys (key()),
 // a search under Y across games, apps and files with a keyboard on screen (modules/cart/CartKeyboard.qml), video
-// thumbnails made in the background (modules/cart/thumbs.py), games in gamescope (steam.py command, the "7.7 cart"
+// thumbnails made in the background (zoria-cart thumbs), games in gamescope (zoria-cart steam command, the "7.7 cart"
 // block of config/Config.qml), a quick menu at the side (volume, brightness, performance profile, sleep, leave) and
 // sleep from the guide button in a session that starts in CART.
 pragma Singleton
@@ -22,13 +22,14 @@ import qs.config
 
 Singleton {
     id: root
+    readonly property string program: Quickshell.shellPath("bin/zoria-cart")   // CART's helpers (tools/apps/cart.cpp)
 
     property bool active: false
     readonly property var pivots: ["home", "games", "music", "video", "pictures", "apps", "settings"]
     property int pivot: 0
     readonly property string pivotName: pivots[pivot]
     property string pad: ""              // the controller's name, while one is plugged in
-    property bool padMissing: false      // python-evdev is not there: the keys only
+    property bool padMissing: false      // no controller can be read: the keys only
     property string focusKey: ""         // the focused tile (the window keeps it here, for the IPC and the tests)
     property var remembered: ({})        // pivot -> the tile last focused there
     // a word from the keys or the pad, for the window to act on (it knows what is focused)
@@ -58,7 +59,7 @@ Singleton {
     property var games: []
     property bool gamesLoaded: false
     readonly property var lastGame: games.length && games[0].last > 0 ? games[0] : null
-    // A game starts through `steam.py command`, which builds the command line: gamescope round Steam when the game (or
+    // A game starts through `zoria-cart steam command`, which builds the command line: gamescope round Steam when the game (or
     // the default) asks for it and gamescope is there, else plain Steam, with a hint saying why (the line at the bottom).
     // ZORIA_CART_DRYRUN=1 (the tests): the command is only remembered (lastLaunch), nothing starts.
     readonly property bool dryRun: Quickshell.env("ZORIA_CART_DRYRUN") === "1"
@@ -93,7 +94,7 @@ Singleton {
         const o = gameOpts(g.appid)
         const scr = Ui.targetScreen || Quickshell.screens[0]
         const dpr = scr && scr.devicePixelRatio ? scr.devicePixelRatio : 1
-        launchProc.command = ["python3", Quickshell.shellPath("modules/cart/steam.py"), "command", String(g.appid),
+        launchProc.command = [root.program, "steam", "command", String(g.appid),
             JSON.stringify({ gamescope: o.on, full: o.full, scale: o.scale, fps: o.fps,
                              width: scr ? Math.round(scr.width * dpr) : 0, height: scr ? Math.round(scr.height * dpr) : 0 })]
         launchProc.running = true
@@ -116,7 +117,7 @@ Singleton {
     function bigPicture() { Quickshell.execDetached(["steam", "steam://open/bigpicture"]); close() }
     Process {
         id: steamScan
-        command: ["python3", Quickshell.shellPath("modules/cart/steam.py")]
+        command: [root.program, "steam"]
         stdout: StdioCollector {
             onStreamFinished: {
                 let list = []
@@ -127,28 +128,28 @@ Singleton {
         }
     }
 
-    // ---- the newest pictures and videos in your folders: [{ path, name, when, thumb }] (modules/cart/files.py)
+    // ---- the newest pictures and videos in your folders: [{ path, name, when, thumb }] (zoria-cart files)
     property var pictures: []
     property var videos: []
     function parseList(text) { try { return JSON.parse(text) || [] } catch (e) { return [] } }
     Process {
         id: picScan
-        command: ["python3", Quickshell.shellPath("modules/cart/files.py"), "pictures"]
+        command: [root.program, "files", "pictures"]
         stdout: StdioCollector { onStreamFinished: root.pictures = root.parseList(text) }
     }
     Process {
         id: vidScan
-        command: ["python3", Quickshell.shellPath("modules/cart/files.py"), "videos"]
+        command: [root.program, "files", "videos"]
         stdout: StdioCollector { onStreamFinished: { root.videos = root.parseList(text); root.makeThumbs() } }
     }
-    // ---- video thumbnails, made when none exist (thumbs.py: ffmpegthumbnailer or ffmpeg, into the freedesktop cache),
+    // ---- video thumbnails, made when none exist (zoria-cart thumbs: ffmpegthumbnailer or ffmpeg, into the freedesktop cache),
     // in the background; each one lands on its tile as it is done
     property int thumbsMade: 0
     function makeThumbs() {
         if (thumbProc.running) return
         const missing = videos.filter(v => !v.thumb).map(v => v.path)
         if (!missing.length) return
-        thumbProc.command = ["python3", Quickshell.shellPath("modules/cart/thumbs.py")].concat(missing)
+        thumbProc.command = [root.program, "thumbs"].concat(missing)
         thumbProc.running = true
     }
     function gotThumb(line) {
@@ -166,13 +167,13 @@ Singleton {
     }
     // ---- your music, played by CART itself when no other player is there (the music pivot): the Music folder in
     // folder order, an album's tracks together; one track after another. While it has a track it is an MPRIS player
-    // too (modules/cart/mpris.py), so the bar, the media popup, the media keys and playerctl see and steer it, and
+    // too (zoria-cart mpris), so the bar, the media popup, the media keys and playerctl see and steer it, and
     // leaving CART keeps it playing (config.cartMusicKeeps; off, or without PyGObject, it stops when CART is left).
     // "Another player" below is always Media.other, which leaves CART's own face out: CART must not pause itself.
     property var music: []
     Process {
         id: musicScan
-        command: ["python3", Quickshell.shellPath("modules/cart/files.py"), "music"]
+        command: [root.program, "files", "music"]
         stdout: StdioCollector { onStreamFinished: root.music = root.parseList(text) }
     }
     property int localIndex: -1
@@ -223,7 +224,7 @@ Singleton {
     readonly property bool keepsMusic: Config.cartMusicKeeps && !mprisMissing
     onActiveChanged: if (!active && !keepsMusic) localStop()
 
-    // ---- CART's player as an MPRIS player (modules/cart/mpris.py): up while it has a track, gone after stop
+    // ---- CART's player as an MPRIS player (zoria-cart mpris): up while it has a track, gone after stop
     property string mprisName: ""        // its bus name, once it is up
     property bool mprisMissing: false    // PyGObject or the session bus is not there: no face, the music stops on leaving
     property bool mprisSeeked: false
@@ -271,7 +272,7 @@ Singleton {
         id: mprisProc
         running: root.localTrack !== null && !root.mprisMissing
         stdinEnabled: true
-        command: ["python3", Quickshell.shellPath("modules/cart/mpris.py")]
+        command: [root.program, "mpris"]
         stdout: SplitParser { onRead: line => root.mprisLine(String(line).trim()) }
         onStarted: root.mprisSend()
         onRunningChanged: if (!running) root.mprisName = ""
@@ -296,7 +297,7 @@ Singleton {
         const bus = Media.other ? String(Media.other.dbusName || "") : ""
         if (bus === "") { queue = ({ has: false, current: "", tracks: [] }); return }
         if (queueProc.running) { queueAgain.bus = bus; return }
-        queueProc.command = ["python3", Quickshell.shellPath("modules/cart/queue.py"), bus]
+        queueProc.command = [root.program, "queue", bus]
         queueProc.running = true
     }
     function goTo(trackId) {
@@ -337,13 +338,13 @@ Singleton {
     Process {
         id: padProc
         running: root.active
-        command: ["python3", Quickshell.shellPath("modules/cart/pad.py")]
+        command: [root.program, "pad"]
         stdout: SplitParser { onRead: line => root.padLine(String(line).trim()) }
         onRunningChanged: if (!running) { root.pad = ""; root.padHeld = false }
     }
-    property bool padHeld: false         // something on the pad is held down (pad.py: hold 1 / hold 0)
+    property bool padHeld: false         // something on the pad is held down (zoria-cart pad: hold 1 / hold 0)
     property string padWake: ""          // may the pad's port wake the machine: enabled, disabled, unknown
-    property int resumes: 0              // pad.py saw the machine wake and opened the pads again
+    property int resumes: 0              // zoria-cart pad saw the machine wake and opened the pads again
     function padLine(w) {
         if (w === "nopad") padMissing = true
         else if (w === "unpad") { pad = ""; padHeld = false }
@@ -374,8 +375,8 @@ Singleton {
     }
     Timer { id: keyWait; property string word: ""; interval: 70; onTriggered: { const w = word; word = ""; if (w !== "") root.send(w) } }
 
-    // ---- the search under Y (Open work 7.7): games (the Steam library steam.py read), applications (their desktop
-    // entries, as the apps pivot lists them) and files (files.py search). The window shows the hits as tiles and the
+    // ---- the search under Y (Open work 7.7): games (the Steam library zoria-cart steam read), applications (their desktop
+    // entries, as the apps pivot lists them) and files (zoria-cart files search). The window shows the hits as tiles and the
     // keyboard on screen; `typing` says which of the two has the focus.
     property bool searching: false
     property bool typing: false
@@ -428,7 +429,7 @@ Singleton {
     function findFiles() {
         if (fileProc.running) { fileAgain.restart(); return }
         fileProc.asked = query
-        fileProc.command = ["python3", Quickshell.shellPath("modules/cart/files.py"), "search"].concat(words(query))
+        fileProc.command = [root.program, "files", "search"].concat(words(query))
         fileProc.running = true
     }
     Timer { id: fileAgain; interval: 120; onTriggered: root.findFiles() }
@@ -441,7 +442,7 @@ Singleton {
                 root.fileHits = root.parseList(text)
                 const missing = root.fileHits.filter(f => f.kind === "video" && !f.thumb).map(f => f.path)
                 if (missing.length && !thumbProc.running) {
-                    thumbProc.command = ["python3", Quickshell.shellPath("modules/cart/thumbs.py")].concat(missing)
+                    thumbProc.command = [root.program, "thumbs"].concat(missing)
                     thumbProc.running = true
                 }
             }
@@ -502,7 +503,7 @@ Singleton {
     // ---- 7.7: CART as the default interface. config.cartAtStart opens it once when the session starts (leaving it
     // reaches the desktop). A reload of the shell, soft or hard (a preset applied), does not open it again: the mark in
     // $XDG_RUNTIME_DIR names this shell process (made only where CART starts, or is switched on during the session).
-    // config.cartPadGuide: while CART is closed, the pad's guide button opens it (modules/cart/pad.py --guide).
+    // config.cartPadGuide: while CART is closed, the pad's guide button opens it (zoria-cart pad --guide).
     property bool startChecked: false
     FileView {
         id: startMark
@@ -526,14 +527,14 @@ Singleton {
     Process {
         id: guideProc
         running: !root.active && Settings.loaded && Config.cartPadGuide
-        command: ["python3", Quickshell.shellPath("modules/cart/pad.py"), "--guide"]
+        command: [root.program, "pad", "--guide"]
         stdout: SplitParser { onRead: line => { if (String(line).trim() === "guide") root.open() } }
     }
 
     // ---- a reload of the shell keeps CART as it was (Quickshell reloads the whole config when a file of it changes,
     // and on ShellLock.reload(false)): the state below is copied into a PersistentProperties on every change and
     // given back after a soft reload, so CART stays open on the same pivot, tile, search, keyboard key and side menu,
-    // and the pad is read again (pad.py starts anew with `active`). A hard reload (a preset applied) starts clean.
+    // and the pad is read again (zoria-cart pad starts anew with `active`). A hard reload (a preset applied) starts clean.
     // `active` comes last: the window is made once the lists it shows are back.
     readonly property var keptNames: ["pivot", "focusKey", "remembered", "games", "gamesLoaded", "pictures", "videos", "music",
         "searching", "typing", "query", "searchFrom", "fileHits", "oskRow", "oskCol", "oskShift", "side", "sideGame", "sideRow",

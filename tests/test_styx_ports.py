@@ -83,7 +83,7 @@ class StyxPortsTests(unittest.TestCase):
         self.td = tempfile.TemporaryDirectory()
         self.base = Path(self.td.name)
         self.mnt = self.base / "mnt"
-        self.rules = self.base / "plumbing.rules"
+        self.rules = self.base / "styx.rules"
         self.waiters = []
         self.proc = subprocess.Popen(
             [str(BIN), "serve", "--mount", str(self.mnt), "--drop-dir", str(self.base / "drop"),
@@ -130,7 +130,7 @@ class StyxPortsTests(unittest.TestCase):
         return w
 
     def plumb(self, line, cwd=None):
-        subprocess.run(["sh", "-c", 'printf "%s\\n" "$1" > "$2"', "sh", line, str(self.mnt / "plumb")],
+        subprocess.run(["sh", "-c", 'printf "%s\\n" "$1" > "$2"', "sh", line, str(self.mnt / "styx/send")],
                        check=True, cwd=cwd)
 
     def plumb_event(self):
@@ -142,9 +142,9 @@ class StyxPortsTests(unittest.TestCase):
 
     # ---------------------------------------------------------------- 6.2 ports
     def test_the_tree_has_ports_edit_web_image_and_those_rules_name(self):
-        self.assertEqual(sorted(os.listdir(self.mnt / "styx")), ["index", "port"])
+        self.assertEqual(sorted(os.listdir(self.mnt / "styx")), ["index", "port", "send"])
         self.assertEqual(sorted(os.listdir(self.mnt / "styx/port")), ["edit", "image", "web"])
-        (self.mnt / "plumb.rules").write_text(
+        (self.mnt / "styx.rules").write_text(
             "kind=text match=^mail: verb=default -> port:mail\n"
             "kind=file match=\\.pdf$ verb=default port=docs -> quicklook:open\n")
         self.assertEqual(sorted(os.listdir(self.mnt / "styx/port")), ["docs", "edit", "image", "mail", "web"])
@@ -165,7 +165,7 @@ class StyxPortsTests(unittest.TestCase):
         self.assertEqual(m["attr"], {"kind": "file", "verb": "default", "action": "weles:open", "addr": "3"})
         ev = self.plumb_event()
         self.assertEqual((ev["action"], ev["port"], ev["delivered"], ev["fallback"]), ("port:edit", "edit", 1, "weles:open"))
-        self.assertIn("\tport:edit\t/etc/hosts:3", (self.mnt / "plumb.log").read_text())
+        self.assertIn("\tport:edit\t/etc/hosts:3", (self.mnt / "styx.log").read_text())
         self.assertIn("edit\t1\t1\n", (self.mnt / "styx/index").read_text())
 
     def test_without_a_reader_the_fixed_action_runs(self):
@@ -202,13 +202,13 @@ class StyxPortsTests(unittest.TestCase):
         self.assertEqual(got, [f"https://example.org/{n}" for n in range(3)])
 
     def test_a_rule_names_a_port_and_a_port_only_rule_has_no_fallback(self):
-        (self.mnt / "plumb.rules").write_text(
+        (self.mnt / "styx.rules").write_text(
             "kind=text match=^mail: verb=default -> port:mail\n"
             "kind=file match=\\.pdf$ verb=default port=docs -> quicklook:open\n")
         self.plumb("mail:hello there")
         ev = self.plumb_event()
         self.assertEqual((ev["action"], ev["delivered"]), ("port:mail", 0))
-        self.assertIn("port:mail (no reader)", (self.mnt / "plumb.log").read_text())
+        self.assertIn("port:mail (no reader)", (self.mnt / "styx.log").read_text())
         mail = self.waiter("styx/port/mail").read()
         self.plumb("mail:hello again")
         self.assertTrue(mail.wait())
@@ -223,7 +223,7 @@ class StyxPortsTests(unittest.TestCase):
         w = self.waiter("styx/port/edit").read()
         msg = {"target": "https://example.org", "src": "mytool", "dst": "edit", "wdir": "/srv",
                "attr": {"note": "two words", "n": "1"}}
-        (self.mnt / "plumb").write_text(json.dumps(msg) + "\n")
+        (self.mnt / "styx/send").write_text(json.dumps(msg) + "\n")
         self.assertTrue(w.wait())
         m = parse_message(w.result)
         self.assertEqual((m["src"], m["dst"], m["wdir"], m["data"]), ("mytool", "edit", "/srv", "https://example.org"))
@@ -245,8 +245,8 @@ class StyxPortsTests(unittest.TestCase):
         (self.mnt / "selection").write_text("https://example.org/sel")
         self.assertTrue(w.wait())
         self.assertEqual(parse_message(w.result)["data"], "https://example.org/sel")
-        self.assertNotIn("sel", (self.mnt / "plumb.log").read_text())
-        (self.mnt / "plumb.rules").write_text("kind=text match=^mail: verb=default -> port:mail\n")
+        self.assertNotIn("sel", (self.mnt / "styx.log").read_text())
+        (self.mnt / "styx.rules").write_text("kind=text match=^mail: verb=default -> port:mail\n")
         with self.assertRaises(OSError) as e:
             (self.mnt / "selection").write_text("mail:x")
         self.assertEqual(e.exception.errno, errno.EPIPE)

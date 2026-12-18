@@ -70,7 +70,7 @@ class Rc(unittest.TestCase):
             self.assertEqual(run("echo $ZORIA_FS", ZORIA_FS_MOUNT="/m")[0], "/m")
             self.assertEqual(run("zoria ls win")[0], "cli ls win")
             self.assertEqual(run("zaiac stat")[0], "cli stat")
-            self.assertEqual(run("plumb a b; styx c")[0], "cli plumb a b\ncli plumb c")
+            self.assertEqual(run("plumb a b; styx c")[0], "cli styx a b\ncli styx c")
             cli.unlink()
             out, err = run("zoria stat")
             self.assertEqual(out, "")

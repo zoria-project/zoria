@@ -54,10 +54,10 @@ inline const std::vector<Node>& table() {
         {"preset", K::File, true, "preset", "preset", Minimal, Full, true, false, "the preset's name; a write switches"},
         {"workspace", K::File, true, "workspace", "workspace", Minimal, Full, true, true, "the workspace's number; a write goes there"},
         {"selection", K::File, true, "", "", Work, Work, false, false, "one literal object for STYX's default action"},
-        {"plumb", K::File, true, "", "", Agent, Agent, false, false, "objects or pipelines for STYX to route"},
-        {"plumb.log", K::File, false, "", "", Agent, Never, false, false, "what STYX routed lately, and by which rule"},
-        {"plumb.rules", K::File, true, "", "", Work, Full, false, false, "STYX's live rules (port=NAME, -> port:NAME)"},
-        {"styx", K::Dir, false, "", "", Agent, Never, false, false, "STYX's ports"},
+        {"styx.log", K::File, false, "", "", Agent, Never, false, false, "what STYX routed lately, and by which rule"},
+        {"styx.rules", K::File, true, "", "", Work, Full, false, false, "STYX's live rules (port=NAME, -> port:NAME)"},
+        {"styx", K::Dir, false, "", "", Agent, Agent, false, false, "STYX: what to route, and its ports"},
+        {"styx/send", K::File, true, "", "", Never, Never, false, false, "objects or pipelines for STYX to route"},
         {"styx/index", K::File, false, "", "", Never, Never, false, false, "port, readers now, messages delivered"},
         {"styx/port", K::Dir, false, "", "", Never, Never, false, false, "one file a port"},
         {"styx/port/*", K::Stream, false, "", "", Never, Never, false, false, "a read waits for the port's next message"},
@@ -153,6 +153,15 @@ inline const std::vector<Node>& table() {
     return rows;
 }
 
+// STYX's files under their first names, Plan 9's plumber's (until 2026-12-18): plumb is styx/send, plumb.rules is
+// styx.rules, plumb.log is styx.log. Every path the tree is asked for goes through here, so the old names still work.
+inline void canonical(std::vector<std::string>& parts) {
+    if (parts.empty()) return;
+    if (parts[0] == "plumb" && parts.size() == 1) parts = {"styx", "send"};
+    else if (parts[0] == "plumb.rules") parts[0] = "styx.rules";
+    else if (parts[0] == "plumb.log") parts[0] = "styx.log";
+}
+
 inline std::vector<std::string> split(const std::string& path) {
     std::vector<std::string> out;
     size_t i = 0;
@@ -162,6 +171,7 @@ inline std::vector<std::string> split(const std::string& path) {
         if (j > i) out.push_back(path.substr(i, j - i));
         i = j + 1;
     }
+    canonical(out);
     return out;
 }
 

@@ -1,6 +1,6 @@
 // ZoriaFs.qml — shell bridge for bin/zoriafs (FUSE3 Desktop Filesystem, STYX router and Namespaces).
 // Keeps the live in-memory tree of /run/user/$UID/zoria (or ZORIA_FS_MOUNT) updated from shell singletons and
-// dispatches writes to control files, /plumb and /peers/<peer>/drop/ back into shell services.
+// dispatches writes to control files, /styx/send and /peers/<peer>/drop/ back into shell services.
 pragma Singleton
 import QtQuick
 import Quickshell

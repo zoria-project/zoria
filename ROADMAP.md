@@ -2200,6 +2200,10 @@ review below are out of date. Only these remain:
    Weles), the Plumber and `plumb.rules`, and "Plan 9" in descriptions. 9P
    stays. It is the protocol's name, and ZAIAC speaks it. Keep the old
    command names as aliases. The internal `aero*` file names stay internal.
+   **STYX's files renamed 2026-12-18 (the user's pick):** `plumb` is `styx/send`, `plumb.rules` is
+   `styx.rules`, `plumb.log` is `styx.log`, `zoria styx` is the command and `~/.config/zoria/styx.rules` the rules
+   file. The first names still work (one mapping, nodes::canonical; `plumbing.rules` is read while it is alone);
+   the tree lists only the new ones. Event names (`plumb`, `plumb_rules_reloaded`) and plumber.hpp stay internal.
 4. **Claude uses ZAIAC over 9P.** Claude drives the desktop through the
    mounted tree and `zaiac 9p` as an ordinary client. It reads windows,
    panels, tasks and media, writes controls, watches events and runs WIRES
@@ -2613,6 +2617,21 @@ GLOAM (58, 60) are outside this count.
     drive them (test_sync_live, the CART ones) then call the new tool; parity first, as with the earlier ports.
     Found in the freeze's test run (2026-12-18): CART has four more, `modules/cart/files.py`, `pad.py` (the pad's
     words through python-evdev), `queue.py` and `steam.py`; they go the same way, eight files in all.
+    **Done 2026-12-18 for seven of the eight.** CART's six are `bin/zoria-cart` (tools/apps/cart.cpp, Qt Core and
+    D-Bus, no window): `steam`, `files`, `thumbs`, `queue`, `pad` (read straight from /dev/input through
+    linux/input.h, no python-evdev) and `mpris` (a QtDBus object like SHELLAC's, no python-gobject), each printing
+    what its script printed: compared against the Python on test_cart.py's fixtures and a richer Steam folder (a
+    second library, localconfig, the flat cache), on a private session bus for the queue and MPRIS (properties,
+    methods, introspection, the name going with stdin) and, for the pad, through `zoria-cart pad-test` (Pad and Words
+    on a clock of their own, as the tests drove pad.py). Found on the way: the package deletes every .py from
+    /usr/share/zoria, so an installed CART had no Steam library, files, thumbnails, pad or MPRIS at all.
+    `scripts/zoria-nodes-readme.sh` replaces the .py (awk, the same result on a stale table). The scripts went to
+    .work/removed-python/. `scripts/sync-live.py` (the user's call: rewrite) is `zoria-helper sync-live`
+    (tools/helper/synclive.cpp) run by scripts/sync-live.sh, with the same options. Its files are no longer
+    hand-kept lists but each scope's folders and files that differ (bin/, .work/ and tests/ never), in an order
+    Quickshell can load; the old release digests went (the ThinkPad installs afresh): what it may overwrite in the
+    destination is what it put there itself (.git/zoria-synced). tests/test_sync_live.py drives it between two
+    made-up checkouts. **No Python is left outside tests/ (and vendor/shellac's own test).**
 
 200. **Ctrl+C, Ctrl+V of text from a browser sometimes goes wrong** (the user, 2026-12-18, during the freeze: a
     fix, so it goes in). What comes out is not what was copied, now and then. Suspects: the clipboard keeper

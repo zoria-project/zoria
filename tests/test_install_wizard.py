@@ -250,7 +250,7 @@ class Wizard(unittest.TestCase):
         self.assertIn('values.set("config.cartAtStart", cart);', cpp)
         deps = subprocess.run([str(ROOT / "bin/zoria-helper"), "install", "--deps-tsv"], capture_output=True, text=True).stdout
         self.assertRegex(deps, r"(?m)^recommended\tInter\tinter-font\t")                  # CART's type is among the dependencies
-        self.assertRegex(deps, r"(?m)^recommended\tgi\tpython-gobject\tCART's music as an MPRIS player")   # modules/cart/mpris.py (Gio)
+        self.assertNotIn("python", deps)                    # CART's helpers are zoria-cart (C++, ROADMAP 199): no Python module asked for
 
     # ---- waking from the pad (ROADMAP 187): a root udev rule, for CART first or when asked for with --pad-wake
     def pad_wake(self, out):

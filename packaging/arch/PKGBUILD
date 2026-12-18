@@ -53,7 +53,6 @@ optdepends=(
     'sddm: the ZORIA login screen (SDDM theme zoria)'
     'greetd: the ZORIA greeter (it runs in labwc; zoria-setup --greeter prints the steps)'
     'inter-font: most presets'
-    'python-gobject: the music of CART as an MPRIS player, so the bar and media keys control it and it keeps playing after CART'
     'ttf-ibmplex-mono-nerd: ATTACHE and its variants'
     'ttf-cormorant: LOOKING GLASS and its variants'
     'ttf-ibm-plex: BLACK/RED and others'
@@ -99,6 +98,7 @@ check() {
     rm -rf "$probe"
     [ -x bin/zoria-nox ]
     [ -x bin/zoria-raven ]
+    [ -x bin/zoria-cart ]
     bin/zoria-helper sonar zone 192.168.1.4 192.168.1.0/24 | grep -qx lan
 }
 
@@ -107,7 +107,7 @@ package() {
     local share="$pkgdir/usr/share/zoria"
     install -d "$share"
     cp -a shell.qml app.qml install.sh assets components config greeter integrations kwin modules presets scripts services "$share/"
-    # the Python left in a checkout is the reference the C++ was compared with (tests/adapter_parity.py), never run
+    # no Python is run outside the tests; a checkout's own (tests/, .work/) is not shipped
     find "$share" -name __pycache__ -prune -exec rm -rf {} +
     find "$share" -name '*.py' -exec rm -f {} +
     find "$share" -depth -type d -empty -delete
@@ -134,6 +134,7 @@ package() {
     ln -s /usr/lib/zoria/zoria-music "$pkgdir/usr/bin/shellac"                # also by its own name, on any desktop
     install -Dm755 bin/zoria-nox "$pkgdir/usr/lib/zoria/zoria-nox"           # the local agent (Qt Core and Network)
     install -Dm755 bin/zoria-raven "$pkgdir/usr/lib/zoria/zoria-raven"       # files over the network (Qt Core and Network; openssl makes its certificate)
+    install -Dm755 bin/zoria-cart "$pkgdir/usr/lib/zoria/zoria-cart"         # CART's helpers: Steam, files, thumbnails, the pad, MPRIS (Qt Core and D-Bus)
     install -Dm755 bin/zoriafs "$pkgdir/usr/lib/zoria/zoriafs"                 # the desktop filesystem over FUSE3, STYX and namespaces
     ln -s /usr/lib/zoria "$share/bin"
     # ZORIA's Wayfire frames, built against this Wayfire (a newer Wayfire falls back to the stock frames until a rebuild:

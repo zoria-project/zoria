@@ -1,7 +1,7 @@
 // zoriafs.cpp — FUSE3 Desktop Filesystem + STYX router + Linux Namespaces for ZORIA / ZORIA.
 //
 //   bin/zoriafs serve [--mount DIR] [--drop-dir DIR] [--rules FILE] [--state FILE] [--exit-on-eof]
-//   bin/zoriafs plumb [--rules FILE] [--verb VERB] [--extra ARG] TARGET...
+//   bin/zoriafs styx [--rules FILE] [--verb VERB] [--extra ARG] TARGET...
 //   bin/zoriafs ns list | run [NS_OPTIONS...] [-- CMD...]
 //   bin/zoriafs unmount [DIR]
 //
@@ -351,7 +351,7 @@ struct PartLock {
         const std::string top = parts.empty() ? "" : parts[0];
         const bool all = parts.empty();
         const bool isJournal = top == "events" || top == "events.log";
-        const bool isStyx = top == "plumb" || top == "plumb.log" || top == "plumb.rules" || top == "selection" || top == "styx";
+        const bool isStyx = top == "styx" || top == "styx.log" || top == "styx.rules" || top == "selection";
         if (all || (!isJournal && !isStyx)) state = std::unique_lock<std::mutex>(g_d.mu);
         if (all || isStyx) styx = std::unique_lock<std::mutex>(g_d.styxMu);
         if (all || isJournal) journal = std::unique_lock<std::mutex>(g_d.journalMu);
@@ -375,11 +375,14 @@ std::string defaultDropDir() {
     return "/tmp/zoria-drop-" + std::to_string(getuid());
 }
 
+// your STYX rules: ~/.config/zoria/styx.rules; plumbing.rules (its name until 2026-12-18) while only that one is there
 std::string defaultRulesPath() {
-    std::string ov = envStr("ZORIA_PLUMB_RULES");
+    std::string ov = envStr("ZORIA_STYX_RULES", envStr("ZORIA_PLUMB_RULES"));
     if (!ov.empty()) return ov;
     std::string cfg = envStr("XDG_CONFIG_HOME", envStr("HOME") + "/.config");
-    return cfg + "/zoria/plumbing.rules";
+    const std::string now = cfg + "/zoria/styx.rules", before = cfg + "/zoria/plumbing.rules";
+    struct stat st{};
+    return stat(now.c_str(), &st) != 0 && stat(before.c_str(), &st) == 0 ? before : now;
 }
 
 std::string slugify(const std::string& s) {
@@ -426,6 +429,7 @@ std::vector<std::string> splitPath(const char* path) {
         parts.push_back(s.substr(i, j - i));
         i = j;
     }
+    nodes::canonical(parts);    // STYX's files under their first names (plumb, plumb.rules, plumb.log)
     return parts;
 }
 
@@ -941,13 +945,13 @@ NodeInfo contentNodeLocked(const std::vector<std::string>& p) {
         if (a == "desktop.md") return mkFile(g_d.st.desktopMd, false);
         if (a == "preset") return mkFile(ensureNl(g_d.st.preset), true);
         if (a == "workspace") return mkFile(std::to_string(g_d.st.workspace) + "\n", true);
-        if (a == "plumb" || a == "selection") return mkFile("", true);
-        if (a == "plumb.log") {
+        if (a == "selection") return mkFile("", true);
+        if (a == "styx.log") {
             std::string log;
             for (const auto& l : g_d.st.plumbLog) log += l + "\n";
             return mkFile(log, false);
         }
-        if (a == "plumb.rules") return mkFile(g_d.st.rulesText, true);
+        if (a == "styx.rules") return mkFile(g_d.st.rulesText, true);
         if (a == "win" || a == "clip" || a == "media" || a == "audio" || a == "alerts" || a == "sonar" ||
             a == "peers" || a == "nox" || a == "locket" || a == "strata" || a == "ns" || a == "panels")
             return mkDir();
@@ -973,6 +977,7 @@ NodeInfo contentNodeLocked(const std::vector<std::string>& p) {
             return mkFile(ss.str());
         }
         if (p.size() == 2 && p[1] == "port") return mkDir();
+        if (p.size() == 2 && p[1] == "send") return mkFile("", true);
         if (p.size() == 3 && p[1] == "port" && std::find(ports.begin(), ports.end(), p[2]) != ports.end()) {
             mkFile("");
             n.stream = true;
@@ -1367,6 +1372,28 @@ void handleVirtualWrite(const std::string& path, const std::string& data, const 
 
     std::string trimmed = pTrim(data);
 
+    if (p.size() == 2 && p[0] == "styx" && p[1] == "send" && !trimmed.empty()) {
+        std::istringstream in(trimmed);
+        std::string line;
+        while (std::getline(in, line)) {
+            line = pTrim(line);
+            if (line.empty()) continue;
+            auto reqs = parsePlumbInput(line);
+            for (auto& req : reqs) {
+                if (from && req.src.empty()) req.src = from->src;
+                if (from && req.wdir.empty()) req.wdir = from->wdir;
+                resolveInWdir(req);
+                PlumbMatch m;
+                {
+                    std::lock_guard<std::mutex> lk(g_d.styxMu);
+                    m = matchPlumb(g_d.st.rules, req);
+                }
+                routePlumb(m, true);
+            }
+        }
+        return;
+    }
+
     if (p.size() == 1) {
         if (p[0] == "preset" && !trimmed.empty()) {
             {
@@ -1396,7 +1423,7 @@ void handleVirtualWrite(const std::string& path, const std::string& data, const 
             }
             return;
         }
-        if (p[0] == "plumb.rules") {
+        if (p[0] == "styx.rules") {
             auto parsed = parsePlumbRules(data);
             std::string rpath;
             {
@@ -1412,27 +1439,6 @@ void handleVirtualWrite(const std::string& path, const std::string& data, const 
                 count = (long long)g_d.st.rules.size();
             }
             g_d.emit(js::Value::object().set("ev", "plumb_rules_reloaded").set("count", count));
-            return;
-        }
-        if (p[0] == "plumb" && !trimmed.empty()) {
-            std::istringstream in(trimmed);
-            std::string line;
-            while (std::getline(in, line)) {
-                line = pTrim(line);
-                if (line.empty()) continue;
-                auto reqs = parsePlumbInput(line);
-                for (auto& req : reqs) {
-                    if (from && req.src.empty()) req.src = from->src;
-                    if (from && req.wdir.empty()) req.wdir = from->wdir;
-                    resolveInWdir(req);
-                    PlumbMatch m;
-                    {
-                        std::lock_guard<std::mutex> lk(g_d.styxMu);
-                        m = matchPlumb(g_d.st.rules, req);
-                    }
-                    routePlumb(m, true);
-                }
-            }
             return;
         }
     }
@@ -1830,9 +1836,10 @@ int z_readdir(const char* path, void* buf, fuse_fill_dir_t filler, off_t, struct
     return 0;
 }
 
-// Who writes to plumb or selection, for a message's src and wdir: the program's name and its folder.
+// Who writes to styx/send or selection, for a message's src and wdir: the program's name and its folder.
 void noteWriter(OpenHandle* h) {
-    if (!g_d.inFuse || (h->path != "/plumb" && h->path != "/selection")) return;
+    const auto parts = splitPath(h->path.c_str());
+    if (!g_d.inFuse || (parts != std::vector<std::string>{"styx", "send"} && parts != std::vector<std::string>{"selection"})) return;
     const pid_t pid = fuse_get_context()->pid;
     if (pid <= 0) return;
     h->src = pTrim(readTextFile("/proc/" + std::to_string(pid) + "/comm"));
@@ -2281,8 +2288,6 @@ int cmdServe(const std::vector<std::string>& args) {
 
     std::error_code ec;
     fs::create_directories(g_d.mountDir, ec);
-    fs::create_directories(g_d.dropDir, ec);
-    chmod(g_d.dropDir.c_str(), 0700);
 
     static struct fuse_operations ops {};
     ops.init = z_init;
@@ -2315,6 +2320,8 @@ int cmdServe(const std::vector<std::string>& args) {
         fuse_destroy(f);
         return 1;
     }
+    fs::create_directories(g_d.dropDir, ec);     // only once mounted: a mount that fails leaves nothing behind
+    chmod(g_d.dropDir.c_str(), 0700);
     // ZORIA was ZAIAC until 2026-12-16: $XDG_RUNTIME_DIR/zaiac leads here for scripts that still name it. Only an
     // absent name or an empty, unmounted folder (left by an older session) becomes the link.
     if (g_d.mountDir == defaultMountDir()) {
@@ -2436,7 +2443,7 @@ int cmdPlumb(const std::vector<std::string>& args) {
         if (!s.empty()) targets.push_back(s);
     }
     if (targets.empty()) {
-        fprintf(stderr, "usage: zoriafs plumb [--verb VERB] [--extra ARG] [--dry-run] TARGET...\n");
+        fprintf(stderr, "usage: zoriafs styx [--verb VERB] [--extra ARG] [--dry-run] TARGET...\n");
         return 2;
     }
 
@@ -2444,7 +2451,7 @@ int cmdPlumb(const std::vector<std::string>& args) {
     if (rulesText.empty()) rulesText = defaultPlumbRulesText();
     auto rules = parsePlumbRules(rulesText);
 
-    std::string plumbFile = mountDir + "/plumb";
+    std::string plumbFile = mountDir + "/styx/send";
     std::error_code ec;
     bool mounted = !dryRun && fs::exists(plumbFile, ec);
 
@@ -2539,7 +2546,7 @@ int main(int argc, char** argv) {
                 "  zoriafs wires check|preview|run|start FILE | test FILE ID | pause|resume ID | status | stop\n"
                 "  zoriafs drive serve | [--host HOST] ls [PATH] | [--host HOST] cat PATH\n"
                 "  zoriafs serve [--mount DIR] [--drop-dir DIR] [--rules FILE] [--state FILE] [--exit-on-eof]\n"
-                "  zoriafs plumb [--verb VERB] [--extra ARG] [--dry-run] TARGET...\n"
+                "  zoriafs styx [--verb VERB] [--extra ARG] [--dry-run] TARGET...\n"
                 "  zoriafs ns list | run [--profile NAME] [--allow LIST] [--work DIR] [--airgap] [--ephemeral DIR] -- CMD...\n"
                 "  zoriafs cli COMMAND [ARGS]       the zoria command (zoriafs cli help)\n"
                 "  zoriafs nodes [--markdown|--summary|--check]\n"
@@ -2559,7 +2566,7 @@ int main(int argc, char** argv) {
         return ninep::command(path, false, rest);
     }
     if (cmd == "serve") return cmdServe(rest);
-    if (cmd == "plumb") return cmdPlumb(rest);
+    if (cmd == "styx" || cmd == "plumb") return cmdPlumb(rest);    // plumb: its name until 2026-12-18
     if (cmd == "nodes") return cmdNodes(rest);
     if (cmd == "cli") return cli::main(rest);
     if (cmd == "unmount") return cmdUnmount(rest);

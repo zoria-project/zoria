@@ -29,7 +29,7 @@ public:
     static const QStringList& zoriaSafeEntries() {
         static const QStringList list{"README", "desktop.md", "events.log", "preset", "workspace",
             "win", "panels", "pins", "tasks", "media", "audio", "timers", "downloads",
-            "alerts", "sonar", "strata", "plumb.log", "plumb.rules"};
+            "alerts", "sonar", "strata", "styx.log", "styx.rules", "plumb.log", "plumb.rules"};   // plumb.*: their names until 2026-12-18
         return list;
     }
     QString zoriafs() const { return zoriafs_; }

@@ -222,7 +222,7 @@ inline QString validateZoriaControl(const QJsonObject& args) {
     }
     if (rel == "preset" || rel == "tasks/new" || rel == "timers/new" || rel == "timers/ctl" ||
         rel == "downloads/new" || rel == "downloads/ctl" || rel == "audio/volume" || rel == "audio/mute" || rel == "audio/ctl" ||
-        rel == "strata/note" || rel == "plumb" || rel == "alerts/ctl" || rel == "sonar/ctl" || rel == "pins/ctl")
+        rel == "strata/note" || rel == "styx/send" || rel == "plumb" || rel == "alerts/ctl" || rel == "sonar/ctl" || rel == "pins/ctl")
         return QString();
     if (rel == "media/ctl") {
         static const QSet<QString> verbs{"play", "pause", "toggle", "next", "prev", "previous"};
