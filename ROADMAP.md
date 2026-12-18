@@ -2610,3 +2610,13 @@ GLOAM (58, 60) are outside this count.
     drive them (test_sync_live, the CART ones) then call the new tool; parity first, as with the earlier ports.
     Found in the freeze's test run (2026-12-18): CART has four more, `modules/cart/files.py`, `pad.py` (the pad's
     words through python-evdev), `queue.py` and `steam.py`; they go the same way, eight files in all.
+
+200. **Ctrl+C, Ctrl+V of text from a browser sometimes goes wrong** (the user, 2026-12-18, during the freeze: a
+    fix, so it goes in). What comes out is not what was copied, now and then. Suspects: the clipboard keeper
+    (`scripts/clip-keeper.sh`, cliphist) taking the selection over and offering it back with fewer types than the
+    browser did (text/html and text/plain, sometimes an image), or with the wrong one first; a race between the
+    browser's own offer and the keeper's; text with a trailing newline or rich text. Find the case, then a test that
+    copies rich text from a stand-in offer and pastes it back.
+201. **REDLINE has no sub-presets** (the user, 2026-12-18). Every other family has up to two (PRESETS D39: new ones
+    in the spirit of D34, loosely after the family, never the folded old variants). New, so after the freeze: two
+    concepts shown first, names offered as choices.
