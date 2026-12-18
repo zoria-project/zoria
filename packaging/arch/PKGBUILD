@@ -164,6 +164,8 @@ package() {
 #!/bin/sh
 exec /usr/share/zoria/greeter/start.sh "$@"
 SH
+    ln -s zoria-greeter "$pkgdir/usr/bin/zaiac-greeter"                          # greetd's command under the earlier names:
+    ln -s zoria-greeter "$pkgdir/usr/bin/revish-greeter"                         # an upgraded machine keeps its login screen
     install -Dm644 /dev/stdin "$pkgdir/usr/lib/tmpfiles.d/zoria-greeter.conf" <<'CONF'
 # what the ZORIA greeter remembers (the last user and session); greetd's greeter user owns it
 d /var/lib/zoria-greeter 0755 greeter greeter -
@@ -183,6 +185,8 @@ exec /usr/share/zoria/scripts/zoria.fish "$@"
 SH
     ln -s zoria "$pkgdir/usr/bin/zaiac"                                         # the command's name until 2026-12-16
     ln -s zoria "$pkgdir/usr/bin/revish"                                        # and before that (its ipc and log)
+    ln -s zoria-setup "$pkgdir/usr/bin/zaiac-setup"
+    ln -s zoria-setup "$pkgdir/usr/bin/revish-setup"
     install -Dm644 integrations/fish/conf.d/zoria.fish "$pkgdir/usr/share/fish/vendor_conf.d/zoria.fish"
     install -Dm644 integrations/fish/completions/zoria.fish "$pkgdir/usr/share/fish/vendor_completions.d/zoria.fish"
 
