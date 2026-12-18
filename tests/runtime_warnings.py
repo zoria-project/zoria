@@ -23,6 +23,8 @@ TOGGLES = ["ui:launcher", "ui:control", "ui:admin", "ui:help", "ui:session", "ui
 PANELS = ["windows", "media", "timer", "notes", "net", "dl", "sched", "commands", "cfg"]
 KNOWN = re.compile(r"Could not load icon|variable-width|qt\.qpa\.services|Failed to register with host portal|background effect"
                    r"|qt\.svg\.draw: The requested buffer size is too big"
+                   # a test session has no sound server of its own (its private runtime directory: tests/privatewl.py), so no PipeWire or PulseAudio
+                   r"|pipewire|PulseAudio"
                    # bar popups opened over IPC: the bar never received an input event to hang a grabbing popup on
                    r"|Failed to create grabbing popup|Cannot attach popup"
                    # Qt 6.12: a text field going away in a headless session where no surface holds keyboard focus

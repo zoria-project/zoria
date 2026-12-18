@@ -19,7 +19,7 @@ from lsession import ROOT, session  # noqa: E402
 
 SHOTS = ROOT / ".work/shots"
 failures = []
-KNOWN = re.compile(r"Could not load icon|variable-width|qt\.qpa\.services|Failed to register with host portal|background effect|Quickshell was built against Qt"
+KNOWN = re.compile(r"Could not load icon|variable-width|qt\.qpa\.services|Failed to register with host portal|background effect|Quickshell was built against Qt|pipewire|PulseAudio"
                    r"|bin/zoria-workspaces")      # every application and the shell: not built in this checkout
 
 
