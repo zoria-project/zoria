@@ -30,6 +30,7 @@
 #include <QMainWindow>
 #include <QMouseEvent>
 #include <QProcess>
+#include <QSet>
 #include <QProgressBar>
 #include <QScreen>
 #include <QShortcut>
@@ -675,13 +676,30 @@ int main(int argc, char** argv) {
     QString shell = QFileInfo(QCoreApplication::applicationDirPath()).path();     // bin/zoria-dragnet in a checkout
     if (!QFileInfo::exists(shell + "/shell.qml")) shell = "/usr/share/zoria";      // /usr/lib/zoria, installed
     int counter = 0;
-    auto tellSiphon = [shell](const QString& key, QWebEngineDownloadRequest* req, const QString& state) {
+    // Without a shell (TRAWL started on its own) nothing answers: the first report that fails stops the rest for that
+    // download, and the status line says where it went instead. A download started later asks again.
+    auto unheard = std::make_shared<QSet<QString>>();
+    auto tellSiphon = [shell, unheard, &win](const QString& key, QWebEngineDownloadRequest* req, const QString& state) {
+        if (unheard->contains(key)) return;
         qint64 size = req->totalBytes();
         double pct = size > 0 ? double(req->receivedBytes()) / double(size) : 0.0;
         QString text = size > 0 ? QString::number(double(size) / 1048576.0, 'f', 1) + " MiB" : "";
         QString path = state == "done" ? req->downloadDirectory() + "/" + req->downloadFileName() : "";
-        QProcess::startDetached("qs", {"-p", shell, "ipc", "call", "download", "report", key, req->downloadFileName(), req->url().toString(),
-                                       QString::number(pct, 'f', 3), text, state, path});
+        auto p = new QProcess(&win);
+        p->setStandardOutputFile(QProcess::nullDevice());
+        p->setStandardErrorFile(QProcess::nullDevice());
+        QObject::connect(p, &QProcess::finished, &win, [p, key, unheard, &win](int code, QProcess::ExitStatus exit) {
+            if ((code || exit != QProcess::NormalExit) && !unheard->contains(key)) {
+                unheard->insert(key);
+                win.status->setText(win.status->text() + "  (no shell: not in SIPHON)");
+            }
+            p->deleteLater();
+        });
+        QObject::connect(p, &QProcess::errorOccurred, &win, [p, key, unheard](QProcess::ProcessError e) {
+            if (e == QProcess::FailedToStart) { unheard->insert(key); p->deleteLater(); }
+        });
+        p->start("qs", {"-p", shell, "ipc", "call", "download", "report", key, req->downloadFileName(), req->url().toString(),
+                        QString::number(pct, 'f', 3), text, state, path});
     };
     QObject::connect(profile, &QWebEngineProfile::downloadRequested, &win, [&](QWebEngineDownloadRequest* req) {
         req->setDownloadDirectory(downloads);
