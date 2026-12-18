@@ -105,7 +105,12 @@ class Installer(unittest.TestCase):
         out = parts("m")
         self.assertIn("left out: fs, fish", out)
         kept = (self.home / ".config/zoria/parts-out").read_text().split()
-        self.assertEqual(sorted(kept), sorted(["fs", "fish", "menu", "weles", "index", "lacquer", "trawl", "nox", "raven", "cart"]))   # rc: none here, out by itself
+        # rc counts only where an rc is installed (else it is out by itself), as the helper sees this computer
+        listed = subprocess.run([str(ROOT / "bin/zoria-helper"), "install", "--parts"], capture_output=True, text=True,
+                                env={**os.environ, "HOME": str(self.home)}).stdout.splitlines()
+        rc_here = any(ln.split("\t")[0] == "rc" and ln.split("\t")[4] == "1" for ln in listed)
+        want = ["fs", "fish", "menu", "weles", "index", "lacquer", "trawl", "nox", "raven", "cart"] + (["rc"] if rc_here else [])
+        self.assertEqual(sorted(kept), sorted(want))
         self.assertFalse((self.home / ".config/fish/conf.d/zoria.fish").exists())
         self.assertFalse((self.home / ".local/share/applications/dragnet.desktop").exists())
         self.assertFalse((self.home / ".local/bin/weles").is_symlink())
