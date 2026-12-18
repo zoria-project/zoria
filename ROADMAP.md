@@ -2510,7 +2510,9 @@ review below are out of date. Only these remain:
 10. **Split what can stand apart from the shell, before the release,
     2026-12-16.** The user: "przed release jeszcze trzeba by porozdzielac
     komponenty jakie da sie oddzielic od samego shella". First an
-    inventory, shown to the user, then the work. Candidates:
+    inventory, shown to the user, then the work. Where they go (the user, 2026-12-18): every part stays ZORIA's,
+    in a GitHub organisation of the project (the user creates it; the name to check first), each part that stands
+    apart a repository of its own there; the user's other applications stay on their own account. Candidates:
     - the programs in `bin/` that run without the shell: Weles and MIN,
       the file manager (`revish-files`), music, imaging, RAVEN, NOX,
       DRAGNET and GLOAM;
