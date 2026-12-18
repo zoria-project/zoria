@@ -86,7 +86,7 @@ class SessionProfileTests(unittest.TestCase):
     def test_labwc_palette_never_changes_global_files(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            env = dict(os.environ, XDG_CONFIG_HOME=tmp, ZORIA_BASE_CONFIG_HOME=tmp,
+            env = dict(os.environ, XDG_CONFIG_HOME=tmp, ZORIA_BASE_CONFIG_HOME=tmp, XDG_DATA_HOME=tmp + "/data",
                        ZORIA_COMPOSITOR="labwc", LABWC_PID="")
             originals = {
                 "fish/conf.d/zoria-colors.fish": "# global fish palette\n",

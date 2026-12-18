@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 # ZORIA_BASE_CONFIG_HOME is the user's ~/.config. Nothing here may fall back to either: both point at a scratch directory.
 _SCRATCH = tempfile.mkdtemp(prefix="zoria-tests-")
 os.environ["XDG_CONFIG_HOME"] = _SCRATCH
+os.environ["XDG_DATA_HOME"] = _SCRATCH + "/data"            # theme-apply.sh keeps KDE's scheme there: never in ~/.local/share
 os.environ.pop("ZORIA_BASE_CONFIG_HOME", None)
 os.environ.pop("ZORIA_COMPOSITOR", None)
 os.environ["ZORIA_HYPR_PLUGINS"] = _SCRATCH + "/no-plugins"       # plugins built on this machine do not change what the tests render
