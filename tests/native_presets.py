@@ -18,7 +18,7 @@ from apply import apply  # noqa: E402
 from tokens import PRESETS  # noqa: E402
 import privatewl as wl  # noqa: E402
 
-RUN = Path(f"/run/user/{os.getuid()}")
+RUN = Path(tempfile.mkdtemp(prefix="zoria-run-"))           # a runtime folder of its own (0700), never the real /run/user
 
 
 def clean_env():

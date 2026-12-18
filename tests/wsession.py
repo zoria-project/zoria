@@ -34,7 +34,7 @@ def session(preset, extra=None, native=None, outputs=1, ini_extra="", env_extra=
     outputs Wayfire starts with (it cannot add one later); `ini_extra`: appended to the generated wayfire.ini, e.g. a scale.
     `env_extra`: more environment for the shell, e.g. the fixed applications of the screenshot tests (shots.fixed_apps)."""
     work = Path(tempfile.mkdtemp(prefix="zoria-wsess-"))
-    run = Path(f"/run/user/{os.getuid()}")
+    run = wl.private_runtime()                           # the session's own runtime folder (see privatewl.private_runtime)
     procs = []
     try:
         base = {k: v for k, v in os.environ.items() if not k.startswith(("REVISH_", "ZAIAC_")) and k not in ("WAYLAND_DISPLAY", "DISPLAY", "HYPRLAND_INSTANCE_SIGNATURE", "WAYFIRE_SOCKET", "DBUS_SESSION_BUS_ADDRESS",
@@ -71,7 +71,7 @@ def session(preset, extra=None, native=None, outputs=1, ini_extra="", env_extra=
             m = re.search(r"Using socket name (\S+)", log.read_text(errors="replace"))
             name = m.group(1) if m else ""
             time.sleep(0.3)
-        if not name or name == os.environ.get("WAYLAND_DISPLAY"):
+        if not name or wl.real_display(run, name) or not (run / name).exists():
             raise RuntimeError(f"the private Wayfire gave no display of its own ({name!r}); refusing")
         time.sleep(1.5)
         env = {**base, "WAYLAND_DISPLAY": name, "WAYFIRE_SOCKET": str(run / f"wayfire-{name}-.socket")}
@@ -112,3 +112,4 @@ def session(preset, extra=None, native=None, outputs=1, ini_extra="", env_extra=
                 p.kill()
         wl.sweep(work)
         shutil.rmtree(work, ignore_errors=True)
+        shutil.rmtree(run, ignore_errors=True)

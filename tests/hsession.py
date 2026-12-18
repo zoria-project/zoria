@@ -47,7 +47,6 @@ def session(preset, extra=None, env_extra=None, lua=False):
     """Yields env for subprocesses (qs ipc, grim, notify-send). `extra` overrides preset values.
     lua=True starts the private Hyprland from a hyprland.lua, where dispatchers are Lua expressions (the stock session)."""
     work = Path(tempfile.mkdtemp(prefix="zoria-sess-"))
-    run = Path(f"/run/user/{os.getuid()}")
     procs = []
     es = contextlib.ExitStack()
     try:

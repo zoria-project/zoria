@@ -7,6 +7,7 @@ without one.
 """
 import os
 import subprocess
+import tempfile
 import time
 from pathlib import Path
 
@@ -37,13 +38,27 @@ def sockets(run):
     return {p.name for p in Path(run).glob("wayland-*") if not p.name.endswith(".lock")}
 
 
+def private_runtime():
+    """A runtime folder of the session's own (0700): what the shell and its tests leave there (safe mode's marker, the
+    lock's, zoriafs, the windows' numbers) never reaches the real /run/user, nor a sound the real card. Short, under
+    /tmp: a Unix socket's path has room for 108 bytes, and Hyprland's lies under hypr/<a 60-character signature>/."""
+    return Path(tempfile.mkdtemp(prefix="zr", dir="/tmp"))
+
+
+def real_display(run, name):
+    """Whether `name` in the runtime folder `run` is the real session's display: only when both are the real ones (each
+    private session has a runtime folder of its own, where wayland-1 is just its own first socket)."""
+    real = os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
+    return Path(run).resolve() == Path(real).resolve() and name == os.environ.get("WAYLAND_DISPLAY")
+
+
 def wait_new_socket(run, before, started, timeout=40):
     """The socket created after `started` (time.time() taken before the compositor was launched) that was not in `before`."""
     t0 = time.time()
     while time.time() - t0 < timeout:
         fresh = [n for n in sockets(run) - set(before) if (Path(run) / n).stat().st_mtime >= started - 1]
         if len(fresh) == 1:
-            if fresh[0] == os.environ.get("WAYLAND_DISPLAY"):
+            if real_display(run, fresh[0]):
                 raise RuntimeError(f"{fresh[0]} is the real session's display; refusing")
             return fresh[0]
         time.sleep(0.5)
@@ -208,7 +223,7 @@ def stack(work, conf, size="1280x720"):
     `conf` is the Hyprland config the caller wrote; the stack only adds the virtual output.
     """
     work = Path(work)
-    run = Path(f"/run/user/{os.getuid()}")
+    run = private_runtime()                           # the session's own runtime folder (see privatewl.private_runtime)
     base = {k: v for k, v in os.environ.items() if not k.startswith(("REVISH_", "ZAIAC_")) and k not in INHERITED and k not in ("WAYLAND_DISPLAY", "DISPLAY", "HYPRLAND_INSTANCE_SIGNATURE", "WAYFIRE_SOCKET", "XDG_SESSION_ID")}
     base["XDG_RUNTIME_DIR"] = str(run)
     base["ZORIA_TEST"] = "1"                 # scripts/session.sh refuses to run under this
@@ -238,7 +253,7 @@ def stack(work, conf, size="1280x720"):
         if not sig:
             raise RuntimeError("the private Hyprland left no instance directory")
         env = {**base, "HYPRLAND_INSTANCE_SIGNATURE": sig, "WAYLAND_DISPLAY": display}
-        if display in (host_display, os.environ.get("WAYLAND_DISPLAY")):
+        if display == host_display or real_display(run, display):
             raise RuntimeError("the private stack resolved to a display that is not its own; refusing")
         _hyprctl(env, "output", "create", "headless")
         t0, ready = time.time(), False
@@ -266,8 +281,7 @@ def stack(work, conf, size="1280x720"):
                 p.wait(8)
             except subprocess.TimeoutExpired:
                 p.kill()
-        if locals().get("sig"):                    # a terminated Hyprland leaves its instance directory behind
-            __import__("shutil").rmtree(run / "hypr" / sig, ignore_errors=True)
+        __import__("shutil").rmtree(run, ignore_errors=True)       # the session's own runtime folder, Hyprland's instance in it
 
 
 # What a test session must never inherit from the session the tests are started in: the real keyring's control socket
