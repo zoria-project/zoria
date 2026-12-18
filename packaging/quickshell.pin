@@ -1,0 +1,9 @@
+# Quickshell, pinned (ROADMAP 10): the commit ZORIA's full test run last passed on. scripts/build-quickshell.sh builds
+# it against the system's Qt into ~/.local/share/zoria/quickshell; a Qt update rebuilds it. The pin moves on purpose,
+# after a green full run, never by itself. The source is fetched only when you say so (install.sh asks; or
+# scripts/build-quickshell.sh --fetch).
+repo=https://github.com/quickshell-mirror/quickshell
+commit=341378af3c7a59abd642842b61a2831f89220ae9
+version=0.3.2
+# what building it needs (Arch names), beyond what running it needs
+makedepends=cmake ninja gcc pkgconf qt6-shadertools spirv-tools wayland-protocols cli11 git

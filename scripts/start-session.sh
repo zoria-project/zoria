@@ -34,6 +34,17 @@ if [ ! -x "$root/bin/zoria-helper" ] && [ -w "$root" ]; then
     nice -n 10 sh "$root/scripts/build-helper.sh" --if-stale >&2 || true
 fi
 "$root/bin/zoria-helper" apply "$comp" "$preset" >&2 || echo "zoria: adapter failed; starting with the existing config" >&2
+# Quickshell at ZORIA's pin (scripts/build-quickshell.sh, ROADMAP 10), when it is built for this system's Qt: first on
+# PATH for everything the session starts, so the shell and every `qs ipc` run the same build. After a Qt update it is
+# stale: the system's quickshell this time (if there is one), and a rebuild in the background for the next login.
+pinned="${XDG_DATA_HOME:-$HOME/.local/share}/zoria/quickshell/bin"
+if [ -z "${ZORIA_TEST:-}" ] && [ -x "$pinned/qs" ]; then
+    if sh "$root/scripts/build-quickshell.sh" --check >/dev/null 2>&1 || ! command -v qs >/dev/null 2>&1; then
+        PATH="$pinned:$PATH"; export PATH
+    fi
+    sh "$root/scripts/build-quickshell.sh" --check >/dev/null 2>&1 || { mkdir -p "${XDG_CACHE_HOME:-$HOME/.cache}/zoria" 2>/dev/null
+        ( nice -n 19 sh "$root/scripts/build-quickshell.sh" --if-stale >"${XDG_CACHE_HOME:-$HOME/.cache}/zoria/quickshell-rebuild.log" 2>&1 & ); } || true
+fi
 case "$comp" in
     # Each compositor starts from ZORIA's own generated file: your own hyprland.lua / wayfire.ini are neither read nor changed.
     hyprland)

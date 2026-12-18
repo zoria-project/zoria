@@ -2574,6 +2574,16 @@ review below are out of date. Only these remain:
     only the parts (`zoria-helper install --parts-only`). Tests: test_install_wizard, test_install_pages,
     test_installer (the parts alone, taken away and back), test_parts_chosen.
 
+    **Done (2026-12-19), the third step, Quickshell pinned:** packaging/quickshell.pin (the GitHub mirror,
+    341378af3c7a = 0.3.2, the build every run so far passed on; what building needs). scripts/build-quickshell.sh
+    builds it against the system's Qt into ~/.local/share/zoria/quickshell (as you; a new build replaces the old one
+    whole), `--check` says pinned/built/which Qt, `--fetch` is the only way it downloads, `--if-stale` rebuilds after a
+    Qt update from the source kept in ~/.cache/zoria/quickshell-src. start-session.sh puts a fresh build first on PATH
+    (the shell and every `qs ipc` the same build); stale, the system's quickshell this time and a rebuild in the
+    background. The installer builds it only with `--quickshell-pin` (the plan lists the download and the makedepends);
+    otherwise the plan says how. tests/test_quickshell_pin.py (a made-up upstream, no network). **Open:** the real
+    build in a container (downloads: the user's yes first); whether the pinned build becomes the installer's default.
+
 11. **Showcase GIFs before the release, 2026-12-16.** The user: "nagraj
     kilka wow gifow przed releasem". Short loops (5–10 s, at most ~5 MB)
     for the README and the release page, recorded in private sessions at

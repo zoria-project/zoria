@@ -229,6 +229,18 @@ class Wizard(unittest.TestCase):
             self.assertRegex(self.plan(out), r"parts\s+left out: nox · added: trawl")
             self.assertNotIn("left out", self.plan(self.run_([], args=("--plan", "--yes"), config=tmp)))  # --yes: full
 
+    # ---- Quickshell pinned (ROADMAP 10): only on request, since it downloads
+    def test_the_pinned_quickshell_is_asked_for_by_name(self):
+        plan = self.plan(self.run_(self.QUIET))
+        self.assertRegex(plan, r"quickshell\s+the system's package \(./install.sh --quickshell-pin")
+        out = self.run_(self.QUIET, args=("--plan", "--quickshell-pin"), installed="quickshell hyprland")
+        plan = self.plan(out)
+        self.assertRegex(plan, r"quickshell\s+ZORIA's pinned build: download Quickshell 0\.3\.2 \(341378af3c7a\) from https://github.com/quickshell-mirror/quickshell")
+        for p in ("cmake", "ninja", "qt6-shadertools", "spirv-tools", "wayland-protocols", "cli11"):
+            self.assertIn(p, self.packages(out))
+        text = (ROOT / "install.sh").read_text()
+        self.assertLess(text.index('sh "$here/scripts/build-quickshell.sh" --fetch'), text.index('setup "$@"'))   # before the setup takes over
+
     def test_the_setup_refuses_a_part_it_does_not_know(self):
         r = subprocess.run([str(ROOT / "bin/zoria-helper"), "install", "--without", "nothing-like-it"], capture_output=True, text=True)
         self.assertEqual(r.returncode, 2)

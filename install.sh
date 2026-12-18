@@ -8,6 +8,8 @@
 #   ./install.sh --sddm        include the ZORIA theme for SDDM in the full setup
 #   ./install.sh --sddm-only   apply just the login theme for the active preset (or --preset NAME)
 #   ./install.sh --parts       only the parts of ZORIA: full, minimal or part by part, added or taken away later
+#   ./install.sh --quickshell-pin   with the setup: build Quickshell at ZORIA's pin (packaging/quickshell.pin) for this
+#                              system's Qt, as you, into ~/.local/share/zoria/quickshell (downloads its source)
 #   ./install.sh --check       only report what is installed and what is missing
 #   ./install.sh --uninstall   remove the ZORIA parts again
 #   ./install.sh --no-fish-profile   with any of the above that install: leave out the profile for interactive fish
@@ -75,7 +77,7 @@ fi
 
 # ---- the old one-shot forms go straight to the setup, as before
 sddm_theme=""; theme_only=""; system=""
-plan_only=""; yes=""; preset=""; pass=""; want_next=""; plain=""; interface=""; pad_wake=""; parts_mode=""
+plan_only=""; yes=""; preset=""; pass=""; want_next=""; plain=""; interface=""; pad_wake=""; parts_mode=""; qs_pin=""
 for a in "$@"; do
     if [ "$want_next" = interface ]; then interface=$a; want_next=""; continue; fi
     if [ -n "$want_next" ]; then preset=$a; want_next=""; continue; fi
@@ -90,6 +92,7 @@ for a in "$@"; do
             exec "$helper" install --help ;;
         --plan) plan_only=1 ;;
         --parts) parts_mode=1 ;;
+        --quickshell-pin) qs_pin=1 ;;
         --plain) plain=1 ;;
         --yes|-y) yes=1 ;;
         --check|--uninstall|--deps-json|--deps-tsv|--github-repos|--github-packages) exec "$helper" install "$@" ;;
@@ -645,6 +648,13 @@ if [ -n "$sddm_theme" ]; then
     want sddm
     sddm_plan="ZORIA · $preset for all users at next login (sudo). No display manager switch."
 fi
+# Quickshell at ZORIA's pin (ROADMAP 10): only when asked, since it downloads; what building it needs comes with it
+pin_value() { sed -n "s/^$1=//p" "$here/packaging/quickshell.pin" 2>/dev/null | head -n 1; }
+if [ -n "$qs_pin" ]; then
+    want "$(pin_value makedepends)"
+    _c=$(pin_value commit)
+    qs_plan="ZORIA's pinned build: download Quickshell $(pin_value version) (${_c%"${_c#????????????}"}) from $(pin_value repo), built as you into ~/.local/share/zoria/quickshell"
+else qs_plan="the system's package (./install.sh --quickshell-pin builds ZORIA's pinned one for this Qt)"; fi
 # every package asked for, once, without what is here already: one a line
 packages=$(printf '%s' "$wanted" | awk 'NF && !seen[$0]++' | while IFS= read -r p; do have "$p" || printf '%s\n' "$p"; done)
 cache="${XDG_CACHE_HOME:-$HOME/.cache}/zoria/install"
@@ -687,6 +697,7 @@ if [ -n "$ui" ] && [ -z "$plan_only" ]; then
         printf 'T\tZORIA         the look: %s\n' "$preset"
         printf 'T\tinterface     %s\n' "$iface_plan"
         printf 'T\tparts         %s\n' "$(parts_plan)"
+        printf 'T\tquickshell    %s\n' "$qs_plan"
         [ -n "$fish_plan" ] && printf 'T\tfish          %s\n' "$fish_plan"
         printf 'T\tlogin screen  a ZORIA entry for:%s (needs root: /usr/share/wayland-sessions)\n' "$sessions"
         [ -z "$sddm_plan" ] || printf 'T\tSDDM theme    %s\n' "$sddm_plan"
@@ -714,6 +725,7 @@ fi
 say "  ${B}ZORIA${N}         the look: $preset"
 say "  ${B}interface${N}     $iface_plan"
 say "  ${B}parts${N}         $(parts_plan)"
+say "  ${B}quickshell${N}    $qs_plan"
 case ",$without," in *,icons,*) ;; *) say "  ${B}icon themes${N}   Suru++ Asprómauros, Cawnonical Mono-Glyph (Black) into ~/.local/share/icons ${D}(upstream authors & licences kept)${N}" ;; esac
 [ -n "$fish_plan" ] && say "  ${B}fish${N}          $fish_plan"
 say "  ${B}login screen${N}  a ZORIA entry for:$sessions ${D}(needs root: /usr/share/wayland-sessions)${N}"
@@ -775,6 +787,11 @@ if [ -n "$apps" ]; then
     else say ""; say "${B}Run this when you like:${N}"; say "  sudo pacman -U $(oneline "$files")"; fi
 fi
 
+# Quickshell at the pin, before the setup (which this script hands over to): a failed build leaves the system's in use
+if [ -n "$qs_pin" ]; then
+    say ""; say "${D}building Quickshell at ZORIA's pin (a few minutes)${N}"
+    sh "$here/scripts/build-quickshell.sh" --fetch || say "${Y}Quickshell was not built at the pin; the system's quickshell stays in use (scripts/build-quickshell.sh --check says why).${N}"
+fi
 # ---- the setup itself: the packages are this script's business, the login-screen entries the setup's (with root if allowed)
 say ""
 set -- --preset "$preset" --no-packages --interface "$interface"

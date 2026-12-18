@@ -56,6 +56,16 @@ in, and a program left out says so when started. To change it later, only the pa
 ./install.sh --without icons,fish --with rc    # in the full setup; names from: bin/zoria-helper install --parts
 ```
 
+Quickshell comes from your system's package unless you ask for ZORIA's pinned one: the commit the full test run
+last passed on (`packaging/quickshell.pin`), built against your Qt, as you, into `~/.local/share/zoria/quickshell`.
+The session then uses that build; after a Qt update it rebuilds it in the background from the source it keeps, and
+uses the system's quickshell meanwhile. Its source is downloaded only when you ask:
+
+```sh
+./install.sh --quickshell-pin                  # with the setup (the plan lists the download and what building needs)
+sh scripts/build-quickshell.sh --check         # what is pinned, built, and against which Qt
+```
+
 Then log out and pick **ZORIA (Hyprland)** or **ZORIA (Wayfire)**.
 The first start opens a short welcome: a look, what is missing, default apps, the keys. `Meta+/` shows every key.
 
