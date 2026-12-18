@@ -2617,6 +2617,11 @@ GLOAM (58, 60) are outside this count.
     browser did (text/html and text/plain, sometimes an image), or with the wrong one first; a race between the
     browser's own offer and the keeper's; text with a trailing newline or rich text. Find the case, then a test that
     copies rich text from a stand-in offer and pastes it back.
+    **The likely cause, fixed 2026-12-18:** with cliphist the keeper gives the last copy back whenever the clipboard
+    turns empty (its owner closed). A browser clears the selection and then offers the new copy, and the keeper's
+    `wl-copy` of the last one could land after it: Ctrl+V then pasted the copy before. The keeper now waits a moment
+    and gives it back only when the clipboard is still empty (`scripts/clip-keeper.sh`, `tests/test_clip_keeper.py`).
+    To confirm on the desktop: if it happens again, note what was pasted (the copy before, nothing, plain text).
 201. **REDLINE has no sub-presets** (the user, 2026-12-18). Every other family has up to two (PRESETS D39: new ones
     in the spirit of D34, loosely after the family, never the folded old variants). New, so after the freeze: two
     concepts shown first, names offered as choices.

@@ -22,6 +22,11 @@ nil)
     cat >/dev/null
     echo
     [ "$1" != live ] || exit 0
+    # A browser (GTK's Firefox among them) clears the selection and then offers the new one: given back at once, the
+    # last copy could land after the new offer and be what Ctrl+V pastes (ROADMAP 200). Only a clipboard still empty
+    # a moment later lost its owner.
+    sleep "${CLIP_KEEPER_SETTLE:-0.4}"
+    ! wl-paste --list-types >/dev/null 2>&1 || exit 0
     last=$(cliphist list | head -n 1)
     [ -n "$last" ] || exit 0
     # wl-copy sniffs the decoded payload, including JPEG, PNG and text.
