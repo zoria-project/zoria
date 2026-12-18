@@ -409,7 +409,7 @@ Singleton {
 
     // 7.7 default: CART as the default interface (install.sh's "Interface" page, Settings → Session). cartAtStart opens
     // CART when the session starts (leaving it reaches the desktop); cartPadGuide lets the pad's guide button open CART
-    // from the desktop (modules/cart/pad.py --guide; on when CART is the default interface).
+    // from the desktop (zoria-cart pad --guide; on when CART is the default interface).
     property bool cartAtStart: false
     property bool cartPadGuide: false
     // CART's own music player (services/Cart.qml) is an MPRIS player while it has a track: leaving CART keeps the music

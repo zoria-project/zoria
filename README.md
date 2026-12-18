@@ -158,8 +158,8 @@ and settings, in large type with the preset's accent colour. Open it from the la
 - **X:** plays or pauses.
 - **Esc:** goes home, then back to the desktop.
 
-A gamepad works while CART is open (python-evdev). CART's own music is an
-MPRIS player too (python-gobject), so the bar, the media keys and `playerctl`
+A gamepad works while CART is open (read from /dev/input: your account needs the
+`input` group). CART's own music is an MPRIS player too, so the bar, the media keys and `playerctl`
 control it, and it keeps playing after you leave CART (Settings → System →
 Session).
 
@@ -335,7 +335,7 @@ The tree, made from its one description (`tools/fs/nodes.hpp`, printed by `bin/z
 "Over 9P" what `zoria 9p` exports (writes only with `9p serve --controls`). A `*` is a name the
 desktop gives: a window's number, a panel's key, a task's file.
 
-<!-- zoria-nodes: made by scripts/zoria-nodes-readme.py from `bin/zoriafs nodes --markdown`; tests/test_zoriafs.py checks it -->
+<!-- zoria-nodes: made by scripts/zoria-nodes-readme.sh from `bin/zoriafs nodes --markdown`; tests/test_zoriafs.py checks it -->
 | Path | Kind | Write | Seen from | Over 9P | What it is |
 |---|---|---|---|---|---|
 | `README` | file |  | minimal | read | this tree, with the mount's path, the preset and the counts |

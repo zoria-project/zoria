@@ -11,7 +11,7 @@ Screenshots: .work/shots/cart-*.png
 
     python3 tests/test_cart.py --stub     (internal: the MPRIS player with a TrackList)
 
-Open work 7.7 (CART as the default interface) adds: pad.py's words, held state, guide long press and one source of
+Open work 7.7 (CART as the default interface) adds: the pad's words (zoria-cart pad), held state, guide long press and one source of
 moves (a pretend pad, ZORIA_CART_PAD_STUB, against keys fed for real); the search under Y across games, applications
 (a desktop entry of the test's own) and files, typed with the pad on the keyboard on screen, with the real keys and
 with a click; video thumbnails made into the freedesktop cache (ffmpegthumbnailer, and ffmpeg alone); gamescope's
@@ -176,55 +176,56 @@ def fixtures(base):
     return steam, pics, vids
 
 
+CART = ROOT / "bin/zoria-cart"
+
+
+def file_uri(path):
+    """The freedesktop thumbnail cache's URI of a file (the MD5 of it names the thumbnail)."""
+    from urllib.parse import quote
+    return "file://" + quote(os.path.abspath(str(path)))
+
+
+def text_keys(data):
+    """{key: value} of a PNG's tEXt chunks."""
+    keys, i = {}, 8
+    while i + 8 <= len(data):
+        n, kind = struct.unpack(">I", data[i:i + 4])[0], data[i + 4:i + 8]
+        if kind == b"tEXt":
+            k, _, v = data[i + 8:i + 8 + n].partition(b"\0")
+            keys[k.decode("latin-1")] = v.decode("latin-1")
+        i += 12 + n
+    return keys
+
+
 def unit_checks(check, base, vids):
-    """Open work 7.7, the parts that need no session: pad.py, steam.py command, thumbs.py, files.py search."""
-    sys.path.insert(0, str(ROOT / "modules/cart"))
-    import pad as padmod
-    import thumbs as thumbmod
-    if padmod.evdev is not None:
-        e = padmod.e
-        t = [100.0]
-        said = []
+    """Open work 7.7, the parts that need no session: the pad's words, steam command, thumbs, files search (zoria-cart)."""
+    # the pad's logic on a clock of its own (zoria-cart pad-test; codes from linux/input-event-codes.h)
+    BTN_SOUTH, BTN_EAST, BTN_NORTH, BTN_WEST, BTN_START, BTN_SELECT, BTN_MODE = 0x130, 0x131, 0x133, 0x134, 0x13b, 0x13a, 0x13c
 
-        class Dev:
-            def capabilities(self, absinfo=False):
-                return {e.EV_KEY: [e.BTN_SOUTH, e.BTN_EAST, e.BTN_MODE, e.BTN_START, e.BTN_SELECT], e.EV_ABS: []}
-        p = padmod.Pad(Dev(), out=said.append, clock=lambda: t[0])
+    def pad(*lines):
+        return subprocess.run([str(CART), "pad-test"], input="\n".join(lines) + "\n", capture_output=True, text=True).stdout.split()
 
-        def ev(code, value, kind=e.EV_KEY):
-            p.event(types.SimpleNamespace(type=kind, code=code, value=value))
-        ev(e.BTN_START, 1); ev(e.BTN_START, 0); ev(e.BTN_SELECT, 1); ev(e.BTN_SELECT, 0)
-        check(said == ["menu", "select"], f"pad.py: Start says menu, Select says select {said}")
-        said.clear()
-        # the face buttons by place: an Xbox or Steam pad reports its X as BTN_X (= BTN_NORTH), a PlayStation pad by place
-        xbox = types.SimpleNamespace(info=types.SimpleNamespace(vendor=0x045E), capabilities=Dev().capabilities)
-        ps = types.SimpleNamespace(info=types.SimpleNamespace(vendor=0x054C), capabilities=Dev().capabilities)
-        mx, mp = padmod.Pad(xbox, out=said.append).map, padmod.Pad(ps, out=said.append).map
-        check((mx[e.BTN_NORTH], mx[e.BTN_WEST], mp[e.BTN_WEST], mp[e.BTN_NORTH]) == ("x", "y", "x", "y"),
-              f"pad.py: X is the left face button, on an Xbox pad and a PlayStation pad ({mx[e.BTN_NORTH]}, {mp[e.BTN_WEST]})")
-        ev(e.BTN_SOUTH, 1)
-        busy = p.busy()
-        ev(e.BTN_SOUTH, 0)
-        check(said == ["accept"] and busy and not p.busy(), f"pad.py: a held button makes the pad busy (hold 1), released it is not {said}")
-        said.clear()
-        ev(e.BTN_MODE, 1); t[0] += 0.3; p.repeat(t[0]); ev(e.BTN_MODE, 0)
-        check(said == ["leave"], f"pad.py: a short press on the guide button leaves {said}")
-        said.clear()
-        ev(e.BTN_MODE, 1); t[0] += 0.5; p.repeat(t[0]); t[0] += 0.4; p.repeat(t[0]); t[0] += 0.5; p.repeat(t[0]); ev(e.BTN_MODE, 0)
-        check(said == ["guidelong"], f"pad.py: a long press says guidelong once, at 0.8 s, and nothing on release {said}")
-        said.clear()
-        w = padmod.Words(out=said.append, clock=lambda: t[0])
-        w.word("right", "real"); t[0] += 0.02; w.word("right", "steam-virtual"); t[0] += 0.2; w.word("right", "steam-virtual")
-        w.hold(True); w.hold(True); w.hold(False)
-        check(said == ["right", "right", "hold 1", "hold 0"], f"pad.py: one word from two pads within 60 ms counts once; hold is said on change {said}")
-        check(padmod.is_virtual("/dev/input/nonexistent", "Steam Virtual Gamepad"), "pad.py: Steam's virtual pad is known as virtual")
-    else:
-        check(False, "python-evdev is missing: pad.py's words were not checked")
+    def words(*lines):
+        return subprocess.run([str(CART), "pad-test"], input="\n".join(lines) + "\n", capture_output=True, text=True).stdout.splitlines()
+    said = pad("pad place", f"key {BTN_START} 1", f"key {BTN_START} 0", f"key {BTN_SELECT} 1", f"key {BTN_SELECT} 0")
+    check(said == ["menu", "select"], f"the pad: Start says menu, Select says select {said}")
+    # the face buttons by place: an Xbox or Steam pad reports its X as BTN_X (= BTN_NORTH), a PlayStation pad by place
+    said = words("pad named", f"map {BTN_NORTH}", f"map {BTN_WEST}", "pad place", f"map {BTN_WEST}", f"map {BTN_NORTH}")
+    check(said == ["map x", "map y", "map x", "map y"], f"the pad: X is the left face button, on an Xbox pad and a PlayStation pad {said}")
+    said = words("pad place", f"key {BTN_SOUTH} 1", "busy", f"key {BTN_SOUTH} 0", "busy")
+    check(said == ["accept", "busy 1", "busy 0"], f"the pad: a held button makes the pad busy (hold 1), released it is not {said}")
+    said = pad("pad place", f"key {BTN_MODE} 1", "time 100.3", "repeat", f"key {BTN_MODE} 0")
+    check(said == ["leave"], f"the pad: a short press on the guide button leaves {said}")
+    said = pad("pad place", f"key {BTN_MODE} 1", "time 100.5", "repeat", "time 100.9", "repeat", "time 101.4", "repeat", f"key {BTN_MODE} 0")
+    check(said == ["guidelong"], f"the pad: a long press says guidelong once, at 0.8 s, and nothing on release {said}")
+    said = words("word right real", "time 100.02", "word right steam-virtual", "time 100.22", "word right steam-virtual", "hold 1", "hold 1", "hold 0")
+    check(said == ["right", "right", "hold 1", "hold 0"], f"the pad: one word from two pads within 60 ms counts once; hold is said on change {said}")
+    said = words("virtual /dev/input/nonexistent Steam Virtual Gamepad")
+    check(said == ["virtual 1"], "the pad: Steam's virtual pad is known as virtual")
 
     def command(opts, **envs):
         env = {**os.environ, "ZORIA_CART_GAMESCOPE": str(base / "bin/gamescope"), "ZORIA_CART_STEAM_RUNNING": "0", **envs}
-        out = subprocess.run([sys.executable, str(ROOT / "modules/cart/steam.py"), "command", "401", json.dumps(opts)],
-                             capture_output=True, text=True, env=env).stdout
+        out = subprocess.run([str(CART), "steam", "command", "401", json.dumps(opts)], capture_output=True, text=True, env=env).stdout
         return json.loads(out or "{}")
     gs = str(base / "bin/gamescope")
     r = command({"gamescope": False})
@@ -246,22 +247,22 @@ def unit_checks(check, base, vids):
         cache = base / f"cache-{tool or 'default'}"
         env = {**os.environ, "XDG_CACHE_HOME": str(cache), "ZORIA_CART_THUMBNAILER": tool}
         video, empty = vids / "Sea trip.mkv", vids / "Birthday.mkv"
-        out = subprocess.run([sys.executable, str(ROOT / "modules/cart/thumbs.py"), str(video), str(empty)], capture_output=True, text=True, env=env).stdout
+        out = subprocess.run([str(CART), "thumbs", str(video), str(empty)], capture_output=True, text=True, env=env).stdout
         lines = [json.loads(x) for x in out.splitlines() if x.strip()]
-        uri = thumbmod.uri(video)
+        uri = file_uri(video)
         want = cache / "thumbnails/large" / (__import__("hashlib").md5(uri.encode()).hexdigest() + ".png")
-        keys = thumbmod.text_keys(want.read_bytes()) if want.is_file() else {}
+        keys = text_keys(want.read_bytes()) if want.is_file() else {}
         check(len(lines) == 2 and lines[0].get("thumb") == str(want) and keys.get("Thumb::URI") == uri
               and keys.get("Thumb::MTime") == str(int(video.stat().st_mtime)) and want.read_bytes()[:4] == b"\x89PNG",
-              f"thumbs.py ({tool or 'ffmpegthumbnailer when present'}): large/MD5(URI).png with Thumb::URI and Thumb::MTime {lines[:1]} {keys}")
+              f"thumbs ({tool or 'ffmpegthumbnailer when present'}): large/MD5(URI).png with Thumb::URI and Thumb::MTime {lines[:1]} {keys}")
         check(lines[1:] == [{"path": str(empty), "fail": True}] and any((cache / "thumbnails/fail/zoria-cart").glob("*.png")),
-              f"thumbs.py: an unreadable video is recorded under fail/ and not tried again {lines[1:]}")
-    # files.py search
+              f"thumbs: an unreadable video is recorded under fail/ and not tried again {lines[1:]}")
+    # files search
     env = {**os.environ, "ZORIA_CART_SEARCH_DIRS": ":".join(str(base / d) for d in ("Pictures", "Videos", "Music", "Documents"))}
-    found = json.loads(subprocess.run([sys.executable, str(ROOT / "modules/cart/files.py"), "search", "HOLIDAY"], capture_output=True, text=True, env=env).stdout)
-    check(len(found) == 5 and all(f["kind"] == "picture" for f in found), f"files.py search: five pictures for 'HOLIDAY' {[f['name'] for f in found]}")
-    found = json.loads(subprocess.run([sys.executable, str(ROOT / "modules/cart/files.py"), "search", "orch", "notes"], capture_output=True, text=True, env=env).stdout)
-    check([f["name"] for f in found] == ["orchard-notes.txt"] and found[0]["kind"] == "file", f"files.py search: every word must be in the name {found}")
+    found = json.loads(subprocess.run([str(CART), "files", "search", "HOLIDAY"], capture_output=True, text=True, env=env).stdout)
+    check(len(found) == 5 and all(f["kind"] == "picture" for f in found), f"files search: five pictures for 'HOLIDAY' {[f['name'] for f in found]}")
+    found = json.loads(subprocess.run([str(CART), "files", "search", "orch", "notes"], capture_output=True, text=True, env=env).stdout)
+    check([f["name"] for f in found] == ["orchard-notes.txt"] and found[0]["kind"] == "file", f"files search: every word must be in the name {found}")
 
 
 def mpris_face(cart, state, wait, key, env, check):
@@ -370,7 +371,7 @@ def seventy_seven(cart, state, wait, key, shot, wf, pad_file, base, env, check):
             f.write("".join(w + "\n" for w in words))
         time.sleep(0.3)
 
-    def reopen():                                          # pad.py starts again with CART: wait for it before it is spoken to
+    def reopen():                                          # zoria-cart pad starts again with CART: wait for it before it is spoken to
         cart("open")
         return wait(lambda s: s["active"] and s["focus"] != "" and s["pad"] == "Stub Pad", 6)
 
@@ -537,10 +538,10 @@ def main():
     base = Path(tempfile.mkdtemp(prefix="zoria-cart-"))
     steam, pics, vids = fixtures(base)
     unit_checks(check, base, vids)
-    out = subprocess.run([sys.executable, str(ROOT / "modules/cart/steam.py"), str(steam)], capture_output=True, text=True).stdout
+    out = subprocess.run([str(CART), "steam", str(steam)], capture_output=True, text=True).stdout
     lib = json.loads(out or "[]")
     check([g["name"] for g in lib] == ["Lantern Keeper of the Long Night", "Orchard Rally", "Quiet Harbour"] and lib[0]["tall"].endswith("library_600x900.jpg"),
-          f"steam.py reads the library, most recently played first, without the redistributables {[g['name'] for g in lib]}")
+          f"zoria-cart steam reads the library, most recently played first, without the redistributables {[g['name'] for g in lib]}")
 
     pad_file = base / "pad"
     extra = {"ZORIA_CART_STEAM": str(steam), "ZORIA_CART_PICTURES": str(pics), "ZORIA_CART_VIDEOS": str(vids), "ZORIA_CART_MUSIC": str(base / "Music"),

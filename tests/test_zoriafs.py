@@ -152,7 +152,7 @@ class TableOfNodesTests(unittest.TestCase):
         start = readme.index("\n", start) + 1
         end = readme.index("<!-- /zoria-nodes -->")
         self.assertEqual(readme[start:end], self.nodes("--markdown"),
-                         "README.md's table of the tree is out of date: run scripts/zoria-nodes-readme.py")
+                         "README.md's table of the tree is out of date: run scripts/zoria-nodes-readme.sh")
 
     def test_the_shell_sends_every_state_section_the_table_names(self):
         rows = [line.split("\t") for line in self.nodes().splitlines()]

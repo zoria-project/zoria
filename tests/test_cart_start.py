@@ -4,13 +4,13 @@
     python3 tests/test_cart_start.py
 
 A private Wayfire session (tests/wsession.py) whose settings say config.cartAtStart and config.cartPadGuide, as the
-installer's "CART first" writes them. The controller is pad.py's pretend pad ($ZORIA_CART_PAD_STUB: the lines added to a
+installer's "CART first" writes them. The controller is zoria-cart pad's pretend pad ($ZORIA_CART_PAD_STUB: the lines added to a
 file are its presses), so no device is made and nothing of yours is read. Checked: CART is up when the session
 starts; the guide button leaves it for the desktop; on the desktop the guide button (and only it) opens CART again; a
 reload of the shell does not open it a second time; with the setting off the guide button does nothing.
 Screenshots: .work/shots/cart-start-*.png
 
-The unit part (tests/run.py's "unit" stage finds it): pad.py's pretend pad in both modes, without a session.
+The unit part (tests/run.py's "unit" stage finds it): zoria-cart pad's pretend pad in both modes, without a session.
 """
 import json
 import os
@@ -27,14 +27,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from shots import ROOT  # noqa: E402
 
 SHOTS = ROOT / ".work/shots"
-PAD = ROOT / "modules/cart/pad.py"
+CART = ROOT / "bin/zoria-cart"
 
 
 def press(path, *words):
-    """The pretend pad (pad.py, ZORIA_CART_PAD_STUB): the lines added to its file are presses."""
+    """The pretend pad (zoria-cart pad, ZORIA_CART_PAD_STUB): the lines added to its file are presses."""
     with open(path, "a") as f:
         f.write("\n".join(words) + "\n")
-    time.sleep(0.4)                                         # pad.py looks every 50 ms
+    time.sleep(0.4)                                         # the pad looks every 50 ms
 
 
 class PadStandIn(unittest.TestCase):
@@ -42,8 +42,8 @@ class PadStandIn(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             f = Path(tmp) / "pad-words"
             f.write_text("leave\n")                         # from an earlier run: not a press
-            os.utime(f, (time.time() - 60, time.time() - 60))   # pad.py reads lines of the last 5 s as presses not yet heard
-            p = subprocess.Popen([sys.executable, str(PAD), *mode], env=dict(os.environ, ZORIA_CART_PAD_STUB=str(f)),
+            os.utime(f, (time.time() - 60, time.time() - 60))   # the pad reads lines of the last 5 s as presses not yet heard
+            p = subprocess.Popen([str(CART), "pad", *mode], env=dict(os.environ, ZORIA_CART_PAD_STUB=str(f)),
                                  stdout=subprocess.PIPE, text=True)
             try:
                 time.sleep(0.6)

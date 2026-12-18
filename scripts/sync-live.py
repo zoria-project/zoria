@@ -365,10 +365,10 @@ scripts/hypr-dispatch.sh scripts/logout.sh services/Compositor.qml scripts/sessi
 # CART's viewer and music, the fetch logos, the bar islands and the preset REDLINE: dependencies before their users.
 LATE_FILES = """services/FetchLogo.qml components/Box.qml components/PopupPlacement.qml services/Ui.qml modules/bar/Chip.qml modules/bar/Island.qml
 modules/bar/Workspaces.qml modules/bar/BarPopup.qml modules/bar/MediaPopup.qml modules/bar/UserPanel.qml modules/notifications/Popups.qml
-modules/cart/CartHint.qml modules/cart/CartKeyboard.qml modules/cart/CartSide.qml modules/cart/thumbs.py modules/cart/mpris.py modules/cart/pad.py modules/cart/steam.py services/Media.qml integrations/udev/70-zoria-pad-wake.rules
+modules/cart/CartHint.qml modules/cart/CartKeyboard.qml modules/cart/CartSide.qml    tools/apps/cart.cpp services/Media.qml integrations/udev/70-zoria-pad-wake.rules
 services/Admin.qml services/admin/CatOverview.qml modules/settings/AeroControlPanel.qml services/Panels.qml modules/panels/SonarGuard.qml
 integrations/applications/dragnet.desktop integrations/applications/shellac.desktop presets/brass.json presets/halcyon.json tools/apps/dragnet.cpp
-modules/cart/files.py modules/cart/CartViewer.qml modules/cart/CartTile.qml services/Cart.qml modules/cart/CartScreen.qml
+ modules/cart/CartViewer.qml modules/cart/CartTile.qml services/Cart.qml modules/cart/CartScreen.qml
 services/DeskWidgets.qml services/HostedMirror.qml modules/desktop/DesktopEditor.qml scripts/locket.sh assets/locks.json
 assets/wallpapers/redline-rooftop.png assets/wallpapers/redline-rooftop-quiet.png presets/redline.json presets/index.json
 README.md ROADMAP.md PRESETS.md assets/wallpapers/README.md""".split() + sorted(

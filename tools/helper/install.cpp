@@ -116,8 +116,7 @@ static const std::vector<Dep> RECOMMENDED = {
     {"icons:color", "papirus-icon-theme", "application and settings icons (colour icon theme)"},
     {"wlr-randr", "wlr-randr", "screen resolution and scale (Displays page on Wayfire)"},
     {"nmcli", "networkmanager", "the network panel"}, {"powerprofilesctl", "power-profiles-daemon", "power profiles"},
-    {"font:Inter", "inter-font", "CART's large thin type, and most presets"},
-    {"py:gi", "python-gobject", "CART's music as an MPRIS player, so the bar and media keys control it and it keeps playing after CART"}};
+    {"font:Inter", "inter-font", "CART's large thin type, and most presets"}};
 static const std::vector<Dep> OPTIONAL = {
     {"cc", "gcc", "building ZORIA's own programs from a checkout and the Hyprland title bars"},
     {"gammastep", "gammastep", "night light"}, {"wf-recorder", "wf-recorder", "screen recording"},
@@ -161,12 +160,6 @@ static bool present(const std::string& what) {
         for (auto name : {"Papirus", "Papirus-Dark", "breeze", "breeze-dark", "Tela", "Qogir", "Colloid"})
             if (exists("/usr/share/icons/" + std::string(name) + "/index.theme") || exists(dataHome() + "/icons/" + std::string(name) + "/index.theme")) return true;
         return false;
-    }
-    if (startsWith(what, "py:")) {                          // a Python module, for the apps still written in Python
-        if (!which("python3")) return false;
-        int status = 1;
-        run({"python3", "-c", "import importlib.util, sys; sys.exit(importlib.util.find_spec(sys.argv[1]) is None)", what.substr(3)}, 10000, &status);
-        return status == 0;
     }
     return which(what);
 }
