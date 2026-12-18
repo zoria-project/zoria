@@ -2555,6 +2555,16 @@ review below are out of date. Only these remain:
     follows the same split once the AUR is open again. Not before the
     freeze of 7.6. Point 8 (ZORIA) goes first for `zoriafs`.
 
+    **Done (2026-12-19), the inventory's first step, the seams** (.work/split-inventory.md; order approved by the
+    user: seams, then minimal/pick/full, then the pinned Quickshell, then packaging/arch):
+    - `zoria grab` / `zoria dl` without a shell says "no shell" in words, and for a link how to fetch it anyway
+      (`curl -LO`), not Quickshell's "No running instances" (tests/test_zoria_cli.py);
+    - TRAWL asks SIPHON once a download: when no shell answers, the rest of that download's reports are not sent and
+      its status line says so; the file still lands in the download folder (tests/test_trawl_alone.py, offscreen);
+    - INDEX: a link SIPHON cannot take (no shell, or no Quickshell at all) is offered for download here; yes, and it
+      comes down in INDEX's own queue (`download`, curl into a hidden folder, moved in under a free name, never over a
+      file; tests/test_files_queue.py).
+
 11. **Showcase GIFs before the release, 2026-12-16.** The user: "nagraj
     kilka wow gifow przed releasem". Short loops (5–10 s, at most ~5 MB)
     for the README and the release page, recorded in private sessions at

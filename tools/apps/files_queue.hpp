@@ -196,7 +196,7 @@ inline bool removeTree(const QString& path) {
     return fi.isDir() && !fi.isSymLink() ? QDir(path).removeRecursively() : QFile::remove(path);
 }
 
-enum class Kind { Copy, Move, Trash, Delete, Restore, Extract, Compress };
+enum class Kind { Copy, Move, Trash, Delete, Restore, Extract, Compress, Download };   // Download: a link, when no shell takes it
 enum class State { Held, Pending, Running, Conflict, Done, Failed, Cancelled };   // Held: waiting to be looked at and let go
 enum class Policy { Ask, Skip, KeepBoth, Replace };
 
@@ -204,7 +204,7 @@ inline const char* name(Kind k) {
     switch (k) {
         case Kind::Copy: return "copy"; case Kind::Move: return "move"; case Kind::Trash: return "trash";
         case Kind::Delete: return "delete"; case Kind::Restore: return "restore"; case Kind::Extract: return "extract";
-        case Kind::Compress: return "compress";
+        case Kind::Compress: return "compress"; case Kind::Download: return "download";
     }
     return "";
 }
@@ -216,12 +216,19 @@ inline const char* name(State s) {
     return "";
 }
 inline bool kindOf(const QString& s, Kind* out) {
-    for (Kind k : {Kind::Copy, Kind::Move, Kind::Trash, Kind::Delete, Kind::Restore, Kind::Extract, Kind::Compress})
+    for (Kind k : {Kind::Copy, Kind::Move, Kind::Trash, Kind::Delete, Kind::Restore, Kind::Extract, Kind::Compress, Kind::Download})
         if (s == name(k)) { *out = k; return true; }
     return false;
 }
 inline Policy policyOf(const QString& s) {
     return s == "skip" ? Policy::Skip : s == "keep-both" ? Policy::KeepBoth : s == "replace" ? Policy::Replace : Policy::Ask;
+}
+
+// the name a link's file would have: the last part of its path, or the host when the path has none
+inline QString linkName(const QString& link) {
+    const QUrl u(link);
+    const QString n = u.fileName(QUrl::FullyDecoded);
+    return n.isEmpty() ? u.host() : n;
 }
 
 struct Job {
@@ -254,6 +261,7 @@ struct Job {
             case Kind::Restore: return "Restore " + what;
             case Kind::Extract: return "Extract " + what;
             case Kind::Compress: return "Compress " + what + " to " + QFileInfo(dest).fileName();
+            case Kind::Download: return "Download " + linkName(sources.value(0)) + " to " + QFileInfo(dest).fileName();
         }
         return what;
     }
@@ -690,6 +698,53 @@ private:
         with(s, [&](Job& j) { j.results.append(target); });
     }
 
+    // a link fetched by curl into a hidden folder of its own (curl names the file, after the server's word if it gives
+    // one), then moved beside the rest under a name nothing has: never over a file, never half a file in view
+    void download(Slot& s) {
+        const QString link = s.job.sources.value(0), destDir = s.job.dest;
+        const QUrl url(link);
+        if (!url.isValid() || (url.scheme() != "http" && url.scheme() != "https")) { error(s, "Not an HTTP or HTTPS link: " + link); return; }
+        if (!have("curl")) { error(s, "Downloading needs curl"); return; }
+        if (!QFileInfo(destDir).isDir() && !QDir().mkpath(destDir)) { error(s, "Cannot write in " + destDir); return; }
+        const QString work = QDir(destDir).filePath(".zoria-download-" + QString::number(s.job.id));
+        removeTree(work);
+        if (!QDir().mkdir(work)) { error(s, "Cannot write in " + destDir); return; }
+        const QString named = linkName(link);
+        with(s, [&](Job& j) { j.current = named; j.items = 1; });
+        QStringList args{"-fsSL", "--proto", "=http,https", "--proto-redir", "=http,https", "--max-redirs", "10"};
+        if (url.fileName().isEmpty()) args << "-o" << (named.isEmpty() ? QString("download") : named);
+        else args << "-O" << "-J";
+        args << "--" << link;
+        QProcess p;
+        p.setWorkingDirectory(work);
+        p.setProcessChannelMode(QProcess::MergedChannels);
+        p.start("curl", args);
+        if (!p.waitForStarted(5000)) { error(s, "Cannot start curl"); removeTree(work); return; }
+        auto got = [&] {
+            qint64 n = 0;
+            for (const QFileInfo& f : QDir(work).entryInfoList(QDir::Files | QDir::Hidden)) n += f.size();
+            return n;
+        };
+        while (!p.waitForFinished(200)) {
+            if (s.cancel) { p.kill(); p.waitForFinished(3000); removeTree(work); return; }
+            if (p.state() == QProcess::NotRunning) break;
+            const qint64 n = got();
+            with(s, [&](Job& j) { j.done = n; });
+        }
+        if (p.exitStatus() != QProcess::NormalExit || p.exitCode() != 0) {
+            QString tail = QString::fromUtf8(p.readAll()).trimmed().right(240);
+            error(s, "The download failed" + (tail.isEmpty() ? QString() : ": " + tail));
+            removeTree(work);
+            return;
+        }
+        const auto files = QDir(work).entryInfoList(QDir::Files | QDir::Hidden);
+        if (files.size() != 1) { error(s, "The download left nothing to keep"); removeTree(work); return; }
+        const QString target = uniqueSibling(destDir, files.first().fileName());
+        if (!QFile::rename(files.first().absoluteFilePath(), target)) { error(s, "Cannot finish " + target); removeTree(work); return; }
+        removeTree(work);
+        with(s, [&](Job& j) { j.done = j.total = QFileInfo(target).size(); j.itemsDone = 1; j.results.append(target); });
+    }
+
     void execute(Slot& s) {
         const Job job = s.job;        // what was asked; the slot's copy takes the reports
         switch (job.kind) {
@@ -768,6 +823,7 @@ private:
                 return;
             case Kind::Extract: extract(s); return;
             case Kind::Compress: compress(s); return;
+            case Kind::Download: download(s); return;
         }
     }
 };

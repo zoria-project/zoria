@@ -215,6 +215,31 @@ class Queue(unittest.TestCase):
             self.assertIn("d/y.txt", z.namelist())
         self.assertEqual(b.leftovers(), [])
 
+    def test_a_link_comes_down_beside_the_rest_never_over_a_file(self):
+        """The queue's download (no shell for SIPHON, ROADMAP 10): curl into a hidden folder, then moved in under a free name."""
+        import http.server
+        import threading
+        b = self.box
+        served = b.tmp / "served"
+        served.mkdir()
+        (served / "pack.bin").write_bytes(b"z" * 300_000)
+        quiet = type("Quiet", (http.server.SimpleHTTPRequestHandler,), {"log_message": lambda *a: None})
+        httpd = http.server.ThreadingHTTPServer(("127.0.0.1", 0), lambda *a, **k: quiet(*a, directory=str(served), **k))
+        threading.Thread(target=httpd.serve_forever, daemon=True).start()
+        self.addCleanup(httpd.shutdown)
+        base = f"http://127.0.0.1:{httpd.server_address[1]}"
+        (b.b / "pack.bin").write_text("mine")
+        (job,) = b.run({"kind": "download", "sources": [base + "/pack.bin"], "dest": str(b.b)})
+        self.assertEqual(job["state"], "done", job)
+        self.assertEqual(job["results"], [str(b.b / "pack (2).bin")])
+        self.assertEqual((b.b / "pack (2).bin").read_bytes(), b"z" * 300_000)
+        self.assertEqual((b.b / "pack.bin").read_text(), "mine")
+        (job,) = b.run({"kind": "download", "sources": [base + "/missing.bin"], "dest": str(b.b)})
+        self.assertEqual(job["state"], "failed", job)
+        (job,) = b.run({"kind": "download", "sources": ["file:///etc/passwd"], "dest": str(b.b)})
+        self.assertEqual(job["state"], "failed", job)
+        self.assertEqual(sorted(p.name for p in b.b.iterdir()), ["pack (2).bin", "pack.bin"])     # no .zoria-download-* left
+
 
 class Window(unittest.TestCase):
     def test_the_window_lists_a_folder_and_shows_its_queue(self):

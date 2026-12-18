@@ -4560,7 +4560,7 @@ private:
             };
         };
         switch (j.kind) {
-            case fq::Kind::Copy: case fq::Kind::Extract: case fq::Kind::Compress: case fq::Kind::Restore:
+            case fq::Kind::Copy: case fq::Kind::Extract: case fq::Kind::Compress: case fq::Kind::Restore: case fq::Kind::Download:
                 // what a copy made on a server is taken back by deleting it there: the Trash would mean fetching it first
                 if (!j.results.isEmpty())
                     m_undo.append({j.title(), job(std::any_of(j.results.begin(), j.results.end(), [this](const QString& r) { return onNetwork(r); }) ? fq::Kind::Delete : fq::Kind::Trash, j.results, {}), j.id});
@@ -4908,21 +4908,34 @@ private:
         }
         auto p = new QProcess(this);
         ++m_tools;
-        connect(p,&QProcess::errorOccurred,this,[this,p](QProcess::ProcessError error) {
+        connect(p,&QProcess::errorOccurred,this,[this,p,link](QProcess::ProcessError error) {
             if (error!=QProcess::FailedToStart) return;
             --m_tools;
-            m_statusLabel->setText("Cannot start Quickshell");
             p->deleteLater();
+            downloadHere(link);                 // no Quickshell at all: no shell either
         });
-        connect(p,&QProcess::finished,this,[this,p](int code,QProcess::ExitStatus exit) {
+        connect(p,&QProcess::finished,this,[this,p,link](int code,QProcess::ExitStatus exit) {
             --m_tools;
             const bool ok = !code && exit==QProcess::NormalExit && p->readAllStandardOutput().trimmed()=="ready";
-            m_statusLabel->setText(ok ? "Link sent to SIPHON · review before downloading" :
-                                        "SIPHON unavailable · check the running shell");
             p->deleteLater();
+            if (ok) { m_statusLabel->setText("Link sent to SIPHON · review before downloading"); return; }
+            downloadHere(link);
         });
         QTimer::singleShot(5000,p,[p]{ if (p->state()!=QProcess::NotRunning) p->kill(); });
         p->start("qs",{"-p",m_root,"ipc","call","download","prepare",link});
+    }
+    // No shell took the link (ZORIA is not running, or INDEX runs on its own): asked, it comes down in INDEX's own queue
+    void downloadHere(const QString& link) {
+        QString folder = QStandardPaths::writableLocation(QStandardPaths::DownloadLocation);
+        if (folder.isEmpty()) folder = QDir::homePath() + "/Downloads";
+        if (choose("confirm", "Download", "No shell is answering, so SIPHON cannot take this link.",
+                   QString("Download “%1” here, into %2?").arg(fq::linkName(link), QFileInfo(folder).fileName()),
+                   {"Cancel", "Download Here"}, 0) != 1) {
+            m_statusLabel->setText("SIPHON unavailable · nothing downloaded");
+            return;
+        }
+        enqueue(fq::Kind::Download, {link}, folder);
+        m_statusLabel->setText("Downloading in INDEX's queue · no shell for SIPHON");
     }
     bool somethingCopied() const {
         if (!m_clipPaths.isEmpty()) return true;
