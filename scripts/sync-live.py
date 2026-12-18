@@ -39,7 +39,7 @@ PREVIOUS_MIN = {
     "scripts/build-apps.sh": "7347aa3cfd4eb3b2cec698146f105b83714aa6e34319db459f06501a8d3f482b",
 }
 # Weles, the code editor (MIN until 2026-12-13; the min_* entries in the tables below are its earlier sources)
-EDITOR_SOURCES = ["assets/app-icons/revish-weles.svg", "assets/app-icons/revish-weles-32.png",
+EDITOR_SOURCES = ["assets/app-icons/zoria-weles.svg", "assets/app-icons/zoria-weles-32.png",
                   "tools/apps/weles_tapp.hpp", "tools/apps/weles_secrets.hpp", "tools/apps/weles_accounts.hpp", "tools/apps/weles_tui.hpp",
                   "tools/apps/weles_vi.hpp", "tools/apps/weles_prompt.hpp", "tools/apps/weles_ai.hpp", "tools/apps/weles_settings.hpp", "tools/apps/weles_keys.hpp",
                   "tools/apps/weles_welcome.hpp", "tools/apps/weles_terminal.hpp", "tools/apps/weles_editor.hpp", "tools/apps/weles_lsp.hpp", "tools/apps/weles_palette.hpp", "tools/apps/weles_fs.hpp", "tools/apps/weles.cpp"]
@@ -47,7 +47,7 @@ PRESET_MEMORY = ["services/PresetMemory.js", "services/Settings.qml", "modules/s
 RABBIT_FILES = ["modules/desktop/HareSprite.qml", "modules/desktop/DesktopHare.qml"]
 SIPHON_FILES = ["modules/panels/TimeField.qml", "modules/launcher/EverythingMenu.qml", "services/DownloadRange.js", "services/DownloadProgress.js", "services/Downloads.qml", "modules/panels/DownloadsPanel.qml",
                 "modules/launcher/Launcher.qml", "modules/settings/settingsPages.js"]
-MIN_FILES = EDITOR_SOURCES + ["tools/fs/plumber.hpp", "scripts/build-apps.sh", "integrations/applications/revish-weles.desktop", "tools/helper/install.cpp"]
+MIN_FILES = EDITOR_SOURCES + ["tools/fs/plumber.hpp", "scripts/build-apps.sh", "integrations/applications/zoria-weles.desktop", "tools/helper/install.cpp"]
 FISH = ["scripts/zoria.fish", "integrations/fish/conf.d/zoria.fish", "integrations/fish/completions/zoria.fish"]
 CLIP_FILES = ["scripts/clip-keeper.sh", "scripts/clipboard.sh", "services/Clipboard.qml"]
 NOX_FILES = ["config/Config.qml", "services/Nox.qml", "services/Settings.qml", "tools/apps/nox.cpp",
@@ -60,7 +60,7 @@ DESKTOP_MENU = ["services/WorkspaceTerms.qml", "modules/desktop/hare.js", "modul
     "modules/desktop/DesktopHare.qml", "modules/desktop/ContextMenu.qml", "shell.qml"]
 SONAR = ["services/Sonar.qml", "modules/settings/settingsPages.js", "modules/panels/NetPanel.qml"]
 # The earlier scoped releases predate source commits. Accept only the exact shipped bytes.
-DESKTOP_TERMINAL = """modules/bar/TaskViewport.qml modules/bar/DeskPanel.qml tools/helper/lamp.cpp tools/helper/main.cpp modules/desktop/HareCare.qml modules/desktop/terminal-alpha.frag modules/desktop/terminal-alpha.frag.qsb scripts/terminal-bin/lavalamp integrations/fish/conf.d/zoria.fish scripts/start-session.sh scripts/build-wayfire-deco.sh integrations/wayfire/revish-deco/dialog.hpp integrations/wayfire/revish-deco/revish-deco.cpp modules/desktop/WorkspacePty.qml
+DESKTOP_TERMINAL = """modules/bar/TaskViewport.qml modules/bar/DeskPanel.qml tools/helper/lamp.cpp tools/helper/main.cpp modules/desktop/HareCare.qml modules/desktop/terminal-alpha.frag modules/desktop/terminal-alpha.frag.qsb scripts/terminal-bin/lavalamp integrations/fish/conf.d/zoria.fish scripts/start-session.sh scripts/build-wayfire-deco.sh integrations/wayfire/zoria-deco/dialog.hpp integrations/wayfire/zoria-deco/zoria-deco.cpp modules/desktop/WorkspacePty.qml
 modules/desktop/WorkspaceTerminal.qml services/WorkspaceTerms.qml modules/settings/DesktopMenuEditor.qml modules/desktop/DesktopHare.qml
 modules/desktop/DesktopIcons.qml services/Menus.qml modules/bar/TaskStrip.qml modules/dock/Dock.qml""".split()
 LOGIN_FILES = ["scripts/start-session.sh", "scripts/session.sh"]
@@ -104,7 +104,7 @@ PREVIOUS_SESSION_RULES = {
     "tools/fs/zaiacfs.cpp": "34b906e9124e466d9a2f1e676ac533d756b349a6ed543420c24ab7310ab0b2fa",
     "scripts/zaiac.fish": "6771f92ea30e404722b7555c0f5c32e0ea735f3663a9ff322882f7d940c69ed4",
     "integrations/fish/completions/zaiac.fish": "04aa5b402e2e8cd00ef2d71316c257793bb87aba89d1c4e4c566b99715db68cf",
-    "integrations/wayfire/revish-deco/revish-deco.cpp": "21a783a97992d7d8449f64aacbd72ffc0aa6f521a592a424e95c505b106da4c3",
+    "integrations/wayfire/zoria-deco/zoria-deco.cpp": "21a783a97992d7d8449f64aacbd72ffc0aa6f521a592a424e95c505b106da4c3",
     "scripts/build-wayfire-deco.sh": "71f26077ff6508d285ad1772970525228bb3ea3918e9931bf2c58919226aaf1d",
 }
 PREVIOUS_WIRES = {
@@ -166,7 +166,7 @@ PREVIOUS_FONTS = {
     "scripts/theme-apply.sh": "c3d2c882abf8cfdb72772066c57d5030ac94e3f24e42a6a23073650f8ef5394e",
 }
 PREVIOUS_DIALOGS = {
-    "integrations/wayfire/revish-deco/revish-deco.cpp": "2885a6d012e45c8afca7e516c214b386e862fb9371d0554832cec07f4a7432ad",
+    "integrations/wayfire/zoria-deco/zoria-deco.cpp": "2885a6d012e45c8afca7e516c214b386e862fb9371d0554832cec07f4a7432ad",
     "tools/helper/profile.cpp": "b99e48ad69e997ea548b9078a5c2b50689a9e49ad25bd81b7df2e3a585d06ce4",
     "tools/helper/adapters/look.cpp": "664f0e60a06e9b0fcdb34a8cffbcd7b64989fa4c5586c04ae008e2e8b17a4410",
     "scripts/theme-apply.sh": "e546562663555ded769db8f51235dfc802d5c7f77877a943b3ed834330fe7e29",
@@ -266,7 +266,7 @@ PREVIOUS_WINDOW_PIN = {
     "services/Settings.qml": "52cccf1cb9f26eaf38950a5f1e4f4e07f29aac68d0743fbdc5ee2928899793ec",
     "config/Config.qml": "8cd2cc600dbf05b62d950da38e47d1168fd3421bd51dc3a81b820fede21f927b",
     "scripts/start-session.sh": "911fa21a8108af3ca1e9a8730a43964344ab828dda477b2e68639758d736e841",
-    "integrations/wayfire/revish-deco/revish-deco.cpp": "edf2644ee09fa930e526132f3514a4b6ae29a9fa9b4d55a19b08144f579c0b51",
+    "integrations/wayfire/zoria-deco/zoria-deco.cpp": "edf2644ee09fa930e526132f3514a4b6ae29a9fa9b4d55a19b08144f579c0b51",
     "modules/desktop/WorkspacePty.qml": "610ed4a0fdfc73229ec88fd8c122d06087cd3759ad9904ef3f191a8ec0819963",
     "modules/desktop/WorkspaceTerminal.qml": "7930e54a44a9fe51ae1ce22ad074f4f0f65c8299965f3b8ed26b63a2148d66b3",
     "services/WorkspaceTerms.qml": "7794c78b3256c9d6ad55cf660d039bd812543117601fced79e8b798473569464",
@@ -297,7 +297,7 @@ PREVIOUS_EXTERNAL_TERM = {
     "services/SysMon.qml": "b8cd03f28fb394877228199ee259deab56719c8e00bc3e4713175cb32312dc2a",
     "modules/bar/Bar.qml": "c71f62cbcf6223130d4ffc5277721dfd204b80c008a7764be3b652db1e2909b5",
     "scripts/start-session.sh": "146ba6aa0bd8fe8092f5e1e66f8dc36f148c3e22b0a53c2af80e7949fb3e46be",
-    "integrations/wayfire/revish-deco/revish-deco.cpp": "2885a6d012e45c8afca7e516c214b386e862fb9371d0554832cec07f4a7432ad",
+    "integrations/wayfire/zoria-deco/zoria-deco.cpp": "2885a6d012e45c8afca7e516c214b386e862fb9371d0554832cec07f4a7432ad",
     "services/WorkspaceTerms.qml": "59813a0dd9ae7db2355acb0f08eaaf297346e0b0846f7c124df72ad6f06887b7",
     "services/Menus.qml": "d9029c298a83f39df2d10acca7d0e285d7c73a29fc1665259a8d9ad8897d3168",
     "modules/bar/TaskStrip.qml": "6e754fd9b9fccc2b3ea5eca91fa9c50380eb3db4fee4e5b475ea8c2f245ee0f8",
@@ -425,14 +425,14 @@ PREVIOUS_EDITOR = {
     "tools/apps/weles_tui.hpp": ["b12f8268df11bb14fd7e57896110aafcf388a702a21858f21eaad5cd00bc28f2"],
     "tools/apps/weles_lsp.hpp": ["3a823049220381321fb857fd71cb2dcfebdd1de003fa6e9674ace28c5ce7c30b", ],
     "integrations/fish/conf.d/zaiac.fish": ["1e63a37d19d29605e0992d6a0f78aad7d54ace7db8b2ead84348b826ff7e5937", "2dc089ca2808c4d0c8bfe018e2c4527919180e8ffb323d1d35308aa6404e1576"],
-    "assets/app-icons/revish-weles-32.png": ["88b8bd7ae75875cc18650cbaef54ae718a02a97b86b98f1404a743dab1cb2c87", "225b721ea5635387f7f53646d4dfa179b8aceb30afbfb16689b09c0cd04da563", "35803457ea5cf8697b3085ee48c113939d8ccb588af544d3a6b5a3ae10a019c9", "4121882acbc8558011fb55955b7519cf7e57a91f10de0f2401842f87fd2a3868", ],
-    "assets/app-icons/revish-weles.svg": ["6f19ea7467d891a23ff8735faea6cff35a67f2f00c84e5a4acca94562245f56c", "ecbe36121191f65d4060ddbbb16f9d4ece156d507ff3f763537bf5d109110ff3", "a5a4a05f72238cb5d9f51ad74978af89c044cc53629fb0b77053d9ede80f8960", "89e651f623d85ae2053cadde59c17abeced6112a5c7bf5a49886d727dabc0f17", ],
+    "assets/app-icons/zoria-weles-32.png": ["88b8bd7ae75875cc18650cbaef54ae718a02a97b86b98f1404a743dab1cb2c87", "225b721ea5635387f7f53646d4dfa179b8aceb30afbfb16689b09c0cd04da563", "35803457ea5cf8697b3085ee48c113939d8ccb588af544d3a6b5a3ae10a019c9", "4121882acbc8558011fb55955b7519cf7e57a91f10de0f2401842f87fd2a3868", ],
+    "assets/app-icons/zoria-weles.svg": ["6f19ea7467d891a23ff8735faea6cff35a67f2f00c84e5a4acca94562245f56c", "ecbe36121191f65d4060ddbbb16f9d4ece156d507ff3f763537bf5d109110ff3", "a5a4a05f72238cb5d9f51ad74978af89c044cc53629fb0b77053d9ede80f8960", "89e651f623d85ae2053cadde59c17abeced6112a5c7bf5a49886d727dabc0f17", ],
     "tools/apps/nox_sandbox.hpp": ["9263e16e24eca84f3bd5d60eef886be2a3b629df9d3f9366736844de5f96483b", ],
     "tools/apps/nox_tools.hpp": ["dfd1336b4dbd0871dbe1206235ba666245cb2d42c4041c1fdb5d6f3b6bbce431", ],
     "tools/apps/nox.cpp": ["75917aa477cb7a561f3e66c253a91163ca70ef5026ed8baec165544e131d743c", ],
     "tools/apps/weles_settings.hpp": ["93896ed61860091e21822db57a4ed9717aa74507c797cda8d9224657cb9f051a", ],
     "tools/apps/weles.cpp": ["17b27d0248c3cafa49ca2ba06b656e640e89ab23b9dc3de2b65118e73ff32455", "b6f231dc995b38932cda4a298d377bd8ad7cc9722cb44401c02118b1e90a43fe", "2528db9f93882690657fd6af294c80077e205e80e4850b3c91774ec4da3b7916", "339ea4c762580a8eb547f2c9c1eea9a84f1f3086ad948b731a4319472e54dc2a", "a72ccbfbc574a5e7d72c97f63714417f20518f4e64cea5ef403aaed68abfd7f6", "a3a777b4e94b09ef7d3be1919fe3ae95f382189d0911db0d4c2a54aabf47b199", ],
-    "integrations/applications/revish-weles.desktop": ["5df8e34b2cac8534a722a98b199f0cbad3c6090da792b6eb93ee238ac6253b13", ],
+    "integrations/applications/zoria-weles.desktop": ["5df8e34b2cac8534a722a98b199f0cbad3c6090da792b6eb93ee238ac6253b13", ],
     "tools/apps/weles_tapp.hpp": ["49ed2168d67850f76d8e55deed7bc3bc73aef31a2319c6995426ac4ee95c193d", ],
     "tools/helper/install.cpp": ["df0dff09b872a1cdf26381b6612877f010b888601c16a6dc14958dd8966b7f2e", "3af8e59cf34d1233eef8a33a0d9bb58bd0c1b78ec414e1db446239d771e0b7b6", ],
     "tools/apps/min_terminal.hpp": ["e3dc6a51a1fdae10deaaeaeaf203f613107419670585d2f3263593529c0a23ef", ],
@@ -527,7 +527,7 @@ def plan(dest, files=FILES):
 def fish_copies(config):
     """Refresh only existing, unmodified installer copies, never user links."""
     result = {}
-    profiles = config / "revish/profiles"
+    profiles = config / "zoria/profiles"
     for name in FISH[1:]:
         source = ROOT / name
         for base in (config, profiles / "native", profiles / "labwc"):
@@ -551,7 +551,7 @@ def sync_zoria_rename(dest, config):
     """ZAIAC became ZORIA (2026-12-16). Installed fish copies of ours move to their new names, the CLI links lead to
     scripts/zoria.fish (zaiac stays as a second name), and the live checkout's old sources go once the new are there."""
     marks = {"conf.d": b"# conf.d/zaiac.fish", "completions": b"# completions/zaiac.fish"}
-    profiles = config / "revish/profiles"
+    profiles = config / "zoria/profiles"
     for base in (config, profiles / "native", profiles / "labwc"):
         for kind, mark in marks.items():
             old, new = base / "fish" / kind / "zaiac.fish", base / "fish" / kind / "zoria.fish"
@@ -630,26 +630,26 @@ def copy(source, target):
 def sync_helper(dest, files, changes):
     if not any(name.startswith("tools/helper/") for name in changes):
         return
-    target = dest / "bin/revish-helper"
+    target = dest / "bin/zoria-helper"
     if target.is_symlink() or not target.resolve().is_relative_to(dest):
         raise SystemExit(f"Unexpected link at {target}")
     subprocess.run(["sh", ROOT / "scripts/build-helper.sh", "--if-stale"], check=True)
     if changes != plan(dest, files):
         raise SystemExit("Destination changed during the build")
     target.parent.mkdir(exist_ok=True)
-    copy(ROOT / "bin/revish-helper", target)
+    copy(ROOT / "bin/zoria-helper", target)
 
 
 def sync_min_command(dest):
     # Weles: `weles` is its name, `min` the name it had first; both lead to the same program.
-    # A min link to the old program (bin/revish-min) is moved over to Weles; any other entry is left alone.
-    editor = dest / "bin/revish-weles"
+    # A min link to the old program (bin/zoria-min) is moved over to Weles; any other entry is left alone.
+    editor = dest / "bin/zoria-weles"
     if not editor.is_file() or not os.access(editor, os.X_OK):
         raise SystemExit(f"Weles is not executable: {editor}")
     for name in ("weles", "min"):
         link = Path.home() / ".local/bin" / name
         link.parent.mkdir(parents=True, exist_ok=True)
-        if name == "min" and link.is_symlink() and link.readlink() == dest / "bin/revish-min":
+        if name == "min" and link.is_symlink() and link.readlink() == dest / "bin/zoria-min":
             link.unlink()
         try:
             link.symlink_to(editor)
@@ -662,7 +662,7 @@ def sync_weles_icons(dest):
     data = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share")
     apps = data / "applications"
     theme = data / "icons/hicolor"
-    gui = apps / "revish-weles.desktop"
+    gui = apps / "zoria-weles.desktop"
     for entry in [gui, *apps.glob("zoria-tui-*.desktop"), *apps.glob("zaiac-tui-*.desktop")]:
         if entry.is_symlink() or not entry.is_file():
             continue
@@ -672,14 +672,14 @@ def sync_weles_icons(dest):
             if f"Exec=sh {dest}/scripts/app.sh weles %F" not in lines:
                 continue
         elif (not {"X-Zoria-TUI=true", "X-Zaiac-TUI=true"} & set(lines) or "Name=Weles TUI" not in lines or
-              not any(line.startswith("Exec=") and line.endswith(f' "-e" "{dest}/bin/revish-weles" "--tui"')
+              not any(line.startswith("Exec=") and line.endswith(f' "-e" "{dest}/bin/zoria-weles" "--tui"')
                       for line in lines)):
             continue
-        if not {"Icon=accessories-text-editor", "Icon=revish-weles"}.intersection(lines):
+        if not {"Icon=accessories-text-editor", "Icon=zoria-weles"}.intersection(lines):
             continue
-        for size, name in (("scalable", "revish-weles.svg"), ("32x32", "revish-weles-32.png")):
+        for size, name in (("scalable", "zoria-weles.svg"), ("32x32", "zoria-weles-32.png")):
             source = dest / "assets/app-icons" / name
-            target = theme / size / "apps" / ("revish-weles" + source.suffix)
+            target = theme / size / "apps" / ("zoria-weles" + source.suffix)
             if target.is_symlink():
                 continue
             if not target.exists() or (target.is_file() and previous_release("assets/app-icons/" + name, target.read_bytes())):
@@ -687,17 +687,17 @@ def sync_weles_icons(dest):
                 copy(source, target)
                 os.utime(theme, None)
         if "Icon=accessories-text-editor" in lines:
-            entry.write_text(text.replace("\nIcon=accessories-text-editor", "\nIcon=revish-weles", 1))
+            entry.write_text(text.replace("\nIcon=accessories-text-editor", "\nIcon=zoria-weles", 1))
 
 
 def sync_min_entry(dest):
     # Only add a launcher beside an existing INDEX entry for this exact checkout. MIN's own entry for this
     # checkout makes way for Weles's; an entry the user edited or one for another checkout stays.
     apps = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "applications"
-    index = apps / "revish-files.desktop"
-    entry = apps / "revish-weles.desktop"
-    old = apps / "revish-min.desktop"
-    template = (dest / "integrations/applications/revish-weles.desktop").read_text()
+    index = apps / "zoria-files.desktop"
+    entry = apps / "zoria-weles.desktop"
+    old = apps / "zoria-min.desktop"
+    template = (dest / "integrations/applications/zoria-weles.desktop").read_text()
     if old.is_file() and not old.is_symlink() and f"Exec=sh {dest}/scripts/app.sh min %F" in old.read_text().splitlines():
         old.unlink()
         if not entry.exists() and not entry.is_symlink():
@@ -714,25 +714,25 @@ def sync_min_entry(dest):
 
 def sync_files(dest, files, changes, config, installed, build_fs):
     if "tools/apps/weles.cpp" in files:
-        editor = dest / "bin/revish-weles"
+        editor = dest / "bin/zoria-weles"
         if editor.is_symlink() or not editor.resolve().is_relative_to(dest):
             raise SystemExit(f"Unexpected link at {editor}")
         subprocess.run(["sh", ROOT / "scripts/build-apps.sh", "--if-stale", "--only", "weles"], check=True)
         if changes != plan(dest, files):
             raise SystemExit("Destination changed during the build")
         editor.parent.mkdir(exist_ok=True)
-        if not editor.exists() or editor.read_bytes() != (ROOT / "bin/revish-weles").read_bytes():
-            copy(ROOT / "bin/revish-weles", editor)
+        if not editor.exists() or editor.read_bytes() != (ROOT / "bin/zoria-weles").read_bytes():
+            copy(ROOT / "bin/zoria-weles", editor)
     if "tools/apps/nox.cpp" in files:
-        nox = dest / "bin/revish-nox"
+        nox = dest / "bin/zoria-nox"
         if nox.is_symlink() or not nox.resolve().is_relative_to(dest):
             raise SystemExit(f"Unexpected link at {nox}")
         subprocess.run(["sh", ROOT / "scripts/build-apps.sh", "--if-stale", "--only", "nox"], check=True)
         if changes != plan(dest, files):
             raise SystemExit("Destination changed during the build")
         nox.parent.mkdir(exist_ok=True)
-        if not nox.exists() or nox.read_bytes() != (ROOT / "bin/revish-nox").read_bytes():
-            copy(ROOT / "bin/revish-nox", nox)
+        if not nox.exists() or nox.read_bytes() != (ROOT / "bin/zoria-nox").read_bytes():
+            copy(ROOT / "bin/zoria-nox", nox)
     binary = dest / "bin/zoriafs"
     if build_fs:
         if binary.is_symlink() or not binary.resolve().is_relative_to(dest):
@@ -857,7 +857,7 @@ def main():
     ui = Display(args.plain)
     preview = args.check or args.list
     ui.header(dest, preview)
-    config = Path(os.environ.get("REVISH_BASE_CONFIG_HOME") or os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
+    config = Path(os.environ.get("ZORIA_BASE_CONFIG_HOME") or os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
     files = FISH if args.fish_only else FS_FILES if args.fs_only else FILES
     if args.sonar:
         files = files + SONAR
@@ -875,18 +875,18 @@ def main():
     if args.roadmap_update:
         files = EDITOR_SOURCES + SIPHON_FILES + PRESET_MEMORY + RABBIT_FILES + FS_FILES + [
             "modules/launcher/LookingGlassLauncher.qml", "presets/looking-glass.json",
-            "scripts/build-apps.sh", "tools/helper/install.cpp", "integrations/applications/revish-weles.desktop"]
+            "scripts/build-apps.sh", "tools/helper/install.cpp", "integrations/applications/zoria-weles.desktop"]
         files = list(dict.fromkeys(files + NOX_FILES))
     if args.weles_only:
-        files = EDITOR_SOURCES + ["scripts/build-apps.sh", "tools/helper/install.cpp", "integrations/applications/revish-weles.desktop"]
+        files = EDITOR_SOURCES + ["scripts/build-apps.sh", "tools/helper/install.cpp", "integrations/applications/zoria-weles.desktop"]
     changes = plan(dest, files)
     installed = {} if args.weles_only or args.panel_update or args.repair_qml or args.desktop_menu or args.repair_login else fish_copies(config)
     build_fs = args.fs_only or args.desktop_update or args.roadmap_update or (files is FILES and (dest / "bin/zoriafs").exists())
     ui.summary(changes, dest)
     if "tools/apps/nox.cpp" in files:
-        print("  Build and compare bin/revish-nox before copying")
+        print("  Build and compare bin/zoria-nox before copying")
     if args.panel_update:
-        print("  Build and compare bin/revish-files (INDEX)")
+        print("  Build and compare bin/zoria-files (INDEX)")
     if "tools/apps/weles.cpp" in files:
         print("  Build Weles, add its launcher and link ~/.local/bin/weles and ~/.local/bin/min if available")
     if build_fs:
@@ -915,8 +915,8 @@ def main():
         ui.done("Silent QML types verified. Reload requested through the shell file watcher.")
         return
     if args.repair_login:
-        if not os.access(dest / "bin/revish-helper", os.X_OK):
-            raise SystemExit("Missing revish-helper. Build it in the installed checkout first.")
+        if not os.access(dest / "bin/zoria-helper", os.X_OK):
+            raise SystemExit("Missing zoria-helper. Build it in the installed checkout first.")
         if not os.access(dest / "scripts", os.W_OK):
             raise SystemExit(f"Cannot write {dest / 'scripts'}. No files copied.")
         for name in changes:
@@ -930,7 +930,7 @@ def main():
         ui.done("Update synced. Reopen Weles after saving any edits.")
         return
     if args.panel_update:
-        index_bin = dest / "bin/revish-files"
+        index_bin = dest / "bin/zoria-files"
         if index_bin.is_symlink() or not index_bin.resolve().is_relative_to(dest):
             raise SystemExit(f"Unexpected link at {index_bin}")
         subprocess.run(["sh", ROOT / "scripts/build-apps.sh", "--if-stale", "--only", "files"], check=True)
@@ -940,8 +940,8 @@ def main():
         for name in changes:
             (dest / name).parent.mkdir(parents=True, exist_ok=True)
             copy(ROOT / name, dest / name)
-        if not index_bin.exists() or index_bin.read_bytes() != (ROOT / "bin/revish-files").read_bytes():
-            copy(ROOT / "bin/revish-files", index_bin)
+        if not index_bin.exists() or index_bin.read_bytes() != (ROOT / "bin/zoria-files").read_bytes():
+            copy(ROOT / "bin/zoria-files", index_bin)
         ui.done("INDEX, panel and launchers synced. Use Reload Shell if file watching is disabled.")
         return
     if args.desktop_menu:
@@ -962,15 +962,15 @@ def main():
     except subprocess.CalledProcessError as e:
         raise SystemExit(f"Cannot reach Quickshell. No files copied. {e.output.strip()}") from None
     if "tools/imaging/imaging.cpp" in changes:
-        target = dest / "bin/revish-imaging"
+        target = dest / "bin/zoria-imaging"
         if target.is_symlink() or not target.resolve().is_relative_to(dest):
             raise SystemExit(f"Unexpected link at {target}")
         subprocess.run(["sh", ROOT / "scripts/build-imaging.sh", "--if-stale"], check=True)
         if changes != plan(dest, files):
             raise SystemExit("Destination changed during the build")
-        copy(ROOT / "bin/revish-imaging", target)
+        copy(ROOT / "bin/zoria-imaging", target)
     backend = before["backend"]
-    if backend == "wayfire" and any(name.startswith("integrations/wayfire/revish-deco/") for name in changes):
+    if backend == "wayfire" and any(name.startswith("integrations/wayfire/zoria-deco/") for name in changes):
         subprocess.run(["sh", ROOT / "scripts/build-wayfire-deco.sh"], check=True)
         print("Log back into Wayfire to load the updated window controls.")
     if args.desktop_update:
@@ -980,15 +980,15 @@ def main():
     else:
         if backend not in ("wayfire", "hyprland"):
             raise SystemExit(f"Unsupported session: {backend}")
-        preset = (config / "revish/preset").read_text().strip()
+        preset = (config / "zoria/preset").read_text().strip()
         ui.stage(2, f"Build helper   ·   {backend} / {preset}")
         subprocess.run(["sh", ROOT / "scripts/build-helper.sh", "--if-stale"], check=True)
         if changes != plan(dest) or installed != fish_copies(config):
             raise SystemExit("Destination changed during the build")
         ui.stage(3, f"Copy {len(changes)} files and helper")
         sync_files(dest, files, changes, config, installed, build_fs)
-        helper = dest / "bin/revish-helper"
-        copy(ROOT / "bin/revish-helper", helper)
+        helper = dest / "bin/zoria-helper"
+        copy(ROOT / "bin/zoria-helper", helper)
         ui.stage(4, "Apply configuration and reload")
         subprocess.run([helper, "apply", backend, preset], check=True)
         if backend == "hyprland":

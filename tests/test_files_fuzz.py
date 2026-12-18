@@ -4,8 +4,8 @@ content: none of the actions tried here deletes for good, so everything that was
 the temporary home (the Trash counts). Offscreen, in a temporary home; nothing of yours is touched.
 
 A few seeds by default, so it runs with the other tests. More, or others:
-    REVISH_FILES_FUZZ=300 REVISH_FILES_FUZZ_SEED=7000 python3 -m unittest tests/test_files_fuzz.py
-and REVISH_FILES_BIN names another build to run (one with sanitizers)."""
+    ZORIA_FILES_FUZZ=300 ZORIA_FILES_FUZZ_SEED=7000 python3 -m unittest tests/test_files_fuzz.py
+and ZORIA_FILES_BIN names another build to run (one with sanitizers)."""
 import hashlib
 import json
 import os
@@ -17,9 +17,9 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-FILES = Path(os.environ.get("REVISH_FILES_BIN") or ROOT / "bin/revish-files")
-MANY = int(os.environ.get("REVISH_FILES_FUZZ") or 12)
-FIRST = int(os.environ.get("REVISH_FILES_FUZZ_SEED") or 1)
+FILES = Path(os.environ.get("ZORIA_FILES_BIN") or ROOT / "bin/zoria-files")
+MANY = int(os.environ.get("ZORIA_FILES_FUZZ") or 12)
+FIRST = int(os.environ.get("ZORIA_FILES_FUZZ_SEED") or 1)
 
 # Only what stays inside the temporary home: nothing that opens a program, a terminal or another window, and nothing
 # that deletes for good.
@@ -45,13 +45,13 @@ def contents(root):
 
 
 def half_made(root):
-    return [str(p) for p in root.rglob("*") if ".revish-part-" in p.name or ".revish-rename" in p.name or ".revish-extract" in p.name]
+    return [str(p) for p in root.rglob("*") if ".zoria-part-" in p.name or ".zoria-rename" in p.name or ".zoria-extract" in p.name]
 
 
 def environment(tmp, **more):
     return dict(os.environ, QT_QPA_PLATFORM="offscreen", HOME=str(tmp), XDG_DATA_HOME=str(tmp / "data"), XDG_CONFIG_HOME=str(tmp / "config"),
-                XDG_STATE_HOME=str(tmp / "state"), XDG_CACHE_HOME=str(tmp / "cache"), REVISH_FILES_ROOT=str(tmp / "no-root"), REVISH_FILES_DRIVES="",
-                REVISH_FILES_GVFS=str(tmp / "no-servers"), ASAN_OPTIONS="detect_leaks=0:halt_on_error=1", UBSAN_OPTIONS="halt_on_error=1:print_stacktrace=1",
+                XDG_STATE_HOME=str(tmp / "state"), XDG_CACHE_HOME=str(tmp / "cache"), ZORIA_FILES_ROOT=str(tmp / "no-root"), ZORIA_FILES_DRIVES="",
+                ZORIA_FILES_GVFS=str(tmp / "no-servers"), ASAN_OPTIONS="detect_leaks=0:halt_on_error=1", UBSAN_OPTIONS="halt_on_error=1:print_stacktrace=1",
                 **more)
 
 
@@ -90,7 +90,7 @@ class Fuzz(unittest.TestCase):
             problems = judge(run, tmp, before)
             if problems:
                 said = " ".join(a.replace(str(tmp), "T") for a in args)[:700]
-                return f"seed {seed}: {problems} :: {said} :: answer {env.get('REVISH_FILES_ANSWER')!r}"
+                return f"seed {seed}: {problems} :: {said} :: answer {env.get('ZORIA_FILES_ANSWER')!r}"
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
         return None
@@ -131,9 +131,9 @@ class Fuzz(unittest.TestCase):
             args += ["--action", acts[0]] + [str(p) for p in rnd.sample(pool, rnd.randint(0, min(3, len(pool))))]
             for a in acts[1:]:
                 args += ["--then", a]
-            more = {"REVISH_FILES_ANSWER": rnd.choice(ANSWERS)}
+            more = {"ZORIA_FILES_ANSWER": rnd.choice(ANSWERS)}
             if rnd.random() < 0.25:                                 # as on a server: the folder read beside the window
-                more.update(REVISH_FILES_SLOW=str(here), REVISH_FILES_SLOW_MS=str(rnd.choice([0, 5, 40])))
+                more.update(ZORIA_FILES_SLOW=str(here), ZORIA_FILES_SLOW_MS=str(rnd.choice([0, 5, 40])))
             return args, environment(tmp, **more)
 
         self.many(build)
@@ -164,9 +164,9 @@ class Fuzz(unittest.TestCase):
                 ops.append(op)
             spec = tmp / "ops.json"
             spec.write_text(json.dumps({"ops": ops}))
-            more = {"REVISH_FILES_CHUNK": str(rnd.choice([1, 512, 4096, 65536]))}
+            more = {"ZORIA_FILES_CHUNK": str(rnd.choice([1, 512, 4096, 65536]))}
             if rnd.random() < 0.2:
-                more["REVISH_FILES_FREE"] = str(rnd.choice([0, 1000, 10**12]))
+                more["ZORIA_FILES_FREE"] = str(rnd.choice([0, 1000, 10**12]))
             return ["--run-ops", str(spec)], environment(tmp, **more)
 
         self.many(build)

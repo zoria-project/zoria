@@ -1,8 +1,8 @@
-// imaging.cpp — revish-imaging: the picture work the shell needs, in C++ with QtGui's image readers (Qt is already
-// ReviSH's own toolkit; no window, no QGuiApplication). The successor of scripts/palette.py --wallpaper and mono-icons.py.
+// imaging.cpp — zoria-imaging: the picture work the shell needs, in C++ with QtGui's image readers (Qt is already
+// ZORIA's own toolkit; no window, no QGuiApplication). The successor of scripts/palette.py --wallpaper and mono-icons.py.
 //
-//   revish-imaging palette FILE        colours pulled out of a picture: one JSON object of Theme keys plus "_source"
-//   revish-imaging mono-icons [THEME]  masks for the applications' plate icons (the mono icon style); prints the index file
+//   zoria-imaging palette FILE        colours pulled out of a picture: one JSON object of Theme keys plus "_source"
+//   zoria-imaging mono-icons [THEME]  masks for the applications' plate icons (the mono icon style); prints the index file
 //
 // Resampling follows Pillow's filters (the same kernels, the same fixed point, premultiplied alpha), so the masks and the
 // thumbnails come out as the Python forerunner made them; the median cut is the same idea as Pillow's, not its code.
@@ -759,7 +759,7 @@ static int monoIcons(std::string theme) {
     if (theme.empty()) theme = currentTheme();
     std::string safe = theme;
     std::replace(safe.begin(), safe.end(), '/', '_');
-    std::string cache = env("XDG_CACHE_HOME", home() + "/.cache") + "/revish/mono-icons/" + safe;
+    std::string cache = env("XDG_CACHE_HOME", home() + "/.cache") + "/zoria/mono-icons/" + safe;
     std::error_code ec;
     fs::create_directories(cache, ec);
     std::string indexFile = cache + "/index.json", old;
@@ -884,7 +884,7 @@ int main(int argc, char** argv) {
     setlocale(LC_NUMERIC, "C");                             // Qt took the user's locale: numbers are read and written the C way
     std::string cmd = argc > 1 ? argv[1] : "";
     if (cmd == "clip-thumbnail") return clipThumbnail();
-    if (cmd == "palette" && argc > 2) return palette(argv[2], (argc > 3 && std::string(argv[3]) == "opposite") || env("REVISH_PALETTE_SIDE", "") == "opposite");   // the setting comes by the environment (through revish-helper)
+    if (cmd == "palette" && argc > 2) return palette(argv[2], (argc > 3 && std::string(argv[3]) == "opposite") || env("ZORIA_PALETTE_SIDE", "") == "opposite");   // the setting comes by the environment (through zoria-helper)
     // crop FILE X Y SIDE OUT.png [SIZE]: the square at (X, Y) with that side, in the picture's own pixels (as it is shown:
     // a camera's turn is applied first), scaled to SIZE x SIZE (512) and written as a PNG; the square is kept inside
     // the picture. `size FILE` prints "WIDTH HEIGHT" as shown. Your account picture, chosen and cropped (ROADMAP 44).
@@ -892,13 +892,13 @@ int main(int argc, char** argv) {
         QImageReader reader(QString::fromLocal8Bit(argv[2]));
         reader.setAutoTransform(true);
         QImage img = reader.read();
-        if (img.isNull()) { fprintf(stderr, "revish-imaging: %s is no picture this can read\n", argv[2]); return 1; }
+        if (img.isNull()) { fprintf(stderr, "zoria-imaging: %s is no picture this can read\n", argv[2]); return 1; }
         if (cmd == "size") { printf("%d %d\n", img.width(), img.height()); return 0; }
         int side = std::max(1, std::min({atoi(argv[5]), img.width(), img.height()}));
         int x = std::max(0, std::min(atoi(argv[3]), img.width() - side)), y = std::max(0, std::min(atoi(argv[4]), img.height() - side));
         int out = argc > 7 ? std::max(16, std::min(2048, atoi(argv[7]))) : 512;
         QImage cut = img.copy(x, y, side, side).scaled(out, out, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
-        if (!cut.save(QString::fromLocal8Bit(argv[6]), "PNG")) { fprintf(stderr, "revish-imaging: cannot write %s\n", argv[6]); return 1; }
+        if (!cut.save(QString::fromLocal8Bit(argv[6]), "PNG")) { fprintf(stderr, "zoria-imaging: cannot write %s\n", argv[6]); return 1; }
         printf("%d %d %d\n", x, y, side);
         return 0;
     }
@@ -921,6 +921,6 @@ int main(int argc, char** argv) {
         return 0;
     }
     if (cmd == "mono-icons") return monoIcons(argc > 2 ? argv[2] : "");
-    fprintf(stderr, "usage: revish-imaging palette FILE | mono-icons [THEME]\n");
+    fprintf(stderr, "usage: zoria-imaging palette FILE | mono-icons [THEME]\n");
     return 2;
 }

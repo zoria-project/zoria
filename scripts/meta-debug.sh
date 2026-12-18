@@ -1,10 +1,10 @@
 #!/bin/sh
-# Diagnose and repair the ReviSH bare-Meta shortcut on Plasma 6.1+.
+# Diagnose and repair the ZORIA bare-Meta shortcut on Plasma 6.1+.
 set -u
 
-action="['kwin', 'revish-launcher', 'KWin', 'ReviSH: Launcher']"
+action="['kwin', 'zoria-launcher', 'KWin', 'ZORIA: Launcher']"
 meta=16777250
-state="${XDG_STATE_HOME:-$HOME/.local/state}/revish"
+state="${XDG_STATE_HOME:-$HOME/.local/state}/zoria"
 mkdir -p "$state"
 
 have() { command -v "$1" >/dev/null 2>&1; }
@@ -25,8 +25,8 @@ status() {
     echo "== FILE CONFIG =="
     printf 'kwinrc Meta: '
     kreadconfig6 --file kwinrc --group ModifierOnlyShortcuts --key Meta 2>/dev/null || true
-    printf 'revish-launcher: '
-    kreadconfig6 --file kglobalshortcutsrc --group kwin --key revish-launcher 2>/dev/null || true
+    printf 'zoria-launcher: '
+    kreadconfig6 --file kglobalshortcutsrc --group kwin --key zoria-launcher 2>/dev/null || true
     printf 'Plasma launcher: '
     kreadconfig6 --file kglobalshortcutsrc --group plasmashell --key 'activate application launcher' 2>/dev/null || true
     runtime
@@ -57,7 +57,7 @@ capture() {
     wait "$monitor_pid" 2>/dev/null || true
     echo "== RECENT KWIN/KGLOBALACCEL LOG ==" >>"$log"
     journalctl --user -b --since "-${seconds} seconds" --no-pager 2>/dev/null \
-        | grep -Ei 'kwin|kglobalaccel|revish-launcher' >>"$log" || true
+        | grep -Ei 'kwin|kglobalaccel|zoria-launcher' >>"$log" || true
     echo "Log: $log"
 }
 

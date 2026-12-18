@@ -4,10 +4,10 @@
 // Runs as its own process, so a crashing web page can never take the shell down. One instance: later calls talk to it
 // over a local socket.
 //
-//   revish-dragnet                  start (or show) the browser
-//   revish-dragnet --toggle         show / hide            (bar → PANELS → DRAGNET)
-//   revish-dragnet --show | --hide
-//   revish-dragnet --open URL|TEXT  open a page or a search in a new tab
+//   zoria-dragnet                  start (or show) the browser
+//   zoria-dragnet --toggle         show / hide            (bar → PANELS → DRAGNET)
+//   zoria-dragnet --show | --hide
+//   zoria-dragnet --open URL|TEXT  open a page or a search in a new tab
 //
 // Keys: Ctrl+L address   Ctrl+T new tab   Ctrl+W close tab   Ctrl+Tab next tab
 //       Ctrl+R/F5 reload  Alt+←/→ back/forward   Ctrl+F find   Ctrl+D bookmark
@@ -672,8 +672,8 @@ int main(int argc, char** argv) {
     apptheme::watch(&win, [&win, dialogSizer](const apptheme::Theme& t) { win.restyle(t); dialogSizer->setScale(t.uiScale); });
 
     // downloads: QtWebEngine fetches them (with this profile's cookies); SIPHON, the shell's download list, shows them
-    QString shell = QFileInfo(QCoreApplication::applicationDirPath()).path();     // bin/revish-dragnet in a checkout
-    if (!QFileInfo::exists(shell + "/shell.qml")) shell = "/usr/share/revish";      // /usr/lib/revish, installed
+    QString shell = QFileInfo(QCoreApplication::applicationDirPath()).path();     // bin/zoria-dragnet in a checkout
+    if (!QFileInfo::exists(shell + "/shell.qml")) shell = "/usr/share/zoria";      // /usr/lib/zoria, installed
     int counter = 0;
     auto tellSiphon = [shell](const QString& key, QWebEngineDownloadRequest* req, const QString& state) {
         qint64 size = req->totalBytes();

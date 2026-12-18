@@ -9,9 +9,12 @@
 # Brightness backends: brightnessctl (uses logind, no root) -> KDE ScreenBrightness
 # (Plasma 6.2+) -> legacy PowerDevil BrightnessControl.
 # Night light outside KWin is gammastep on wlr-gamma-control (labwc, Hyprland and Wayfire all have it).
-case "${REVISH_COMPOSITOR:-}" in labwc|hyprland|wayfire)
+# a session started under the shell's earlier names carries REVISH_* or ZAIAC_* (ROADMAP 75); never read in a test,
+# and a folder only inside $HOME
+[ -n "${ZORIA_COMPOSITOR:-}${ZORIA_TEST:-}" ] || { ZORIA_COMPOSITOR=${REVISH_COMPOSITOR:-${ZAIAC_COMPOSITOR:-}}; [ -n "$ZORIA_COMPOSITOR" ] || unset ZORIA_COMPOSITOR; }
+case "${ZORIA_COMPOSITOR:-}" in labwc|hyprland|wayfire)
     case "$1" in
-        night|night-on|night-off) exec "$(dirname "$0")/../bin/revish-helper" labwc night "$@" ;;
+        night|night-on|night-off) exec "$(dirname "$0")/../bin/zoria-helper" labwc night "$@" ;;
     esac ;;
 esac
 SB_DEST=org.kde.ScreenBrightness

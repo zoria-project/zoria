@@ -1,5 +1,5 @@
 // Welcome.qml — the first-run welcome (PRESETS C8): pick a look, see what is missing and the one command that
-// installs it, pick the default apps, learn the few keys that matter. Shown once, at the first start of a ReviSH session
+// installs it, pick the default apps, learn the few keys that matter. Shown once, at the first start of a ZORIA session
 // (Config.welcomeDone); >welcome in the launcher, or `ipc call welcome open`, opens it again.
 import QtQuick
 import QtQuick.Layouts
@@ -20,7 +20,7 @@ PanelWindow {
     color: "transparent"
     visible: Ui.welcome && !Ui.authPending
 
-    WlrLayershell.namespace: "revish-welcome"
+    WlrLayershell.namespace: "zoria-welcome"
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: visible ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
@@ -40,7 +40,7 @@ PanelWindow {
     onVisibleChanged: if (visible) opened()
     Component.onCompleted: if (visible) opened()                                     // built already open (shell.qml)
 
-    // ---- what is installed: revish-helper install --deps-json (tools/helper/install.cpp)
+    // ---- what is installed: zoria-helper install --deps-json (tools/helper/install.cpp)
     property var deps: []
     property bool depsRead: false
     readonly property var missing: deps.filter(d => !d.ok && (d.group === "required" || d.group === "recommended"))
@@ -49,7 +49,7 @@ PanelWindow {
     readonly property var packages: missing.filter(d => d.fix.indexOf("sudo pacman") === 0).map(d => d.package)
     Process {
         id: depsProc
-        command: [Quickshell.shellPath("bin/revish-helper"), "install", "--deps-json"]
+        command: [Quickshell.shellPath("bin/zoria-helper"), "install", "--deps-json"]
         stdout: StdioCollector {
             onStreamFinished: {
                 try { root.deps = JSON.parse(text) } catch (e) { root.deps = [] }
@@ -68,14 +68,14 @@ PanelWindow {
     property var browsers: []
     property string browser: ""
     readonly property var terminalNames: ["alacritty", "foot", "kitty", "wezterm", "konsole", "gnome-terminal", "xfce4-terminal", "ghostty"]
-    readonly property var fileManagerNames: ["revish-files", "nemo", "nautilus", "dolphin", "thunar", "pcmanfm-qt", "pcmanfm", "caja"]
+    readonly property var fileManagerNames: ["zoria-files", "nemo", "nautilus", "dolphin", "thunar", "pcmanfm-qt", "pcmanfm", "caja"]
     readonly property var browserFiles: ["firefox", "librewolf", "zen", "chromium", "google-chrome", "brave-browser", "vivaldi-stable", "org.qutebrowser.qutebrowser", "epiphany"]
     Process {
         id: appsProc
         command: ["sh", "-c",
             "for c in " + root.terminalNames.join(" ") + "; do command -v $c >/dev/null 2>&1 && echo t:$c; done; "
-            + "[ -x '" + Quickshell.shellPath("bin/revish-files") + "' -o -f '" + Quickshell.shellPath("tools/apps/files.cpp") + "' ] && echo f:revish-files; "
-            + "for c in " + root.fileManagerNames.join(" ") + "; do [ \"$c\" != revish-files ] && command -v $c >/dev/null 2>&1 && echo f:$c; done; "
+            + "[ -x '" + Quickshell.shellPath("bin/zoria-files") + "' -o -f '" + Quickshell.shellPath("tools/apps/files.cpp") + "' ] && echo f:zoria-files; "
+            + "for c in " + root.fileManagerNames.join(" ") + "; do [ \"$c\" != zoria-files ] && command -v $c >/dev/null 2>&1 && echo f:$c; done; "
             + "for d in " + root.browserFiles.join(" ") + "; do for dir in ${XDG_DATA_HOME:-$HOME/.local/share} /usr/share /usr/local/share; do "
             + "[ -f \"$dir/applications/$d.desktop\" ] && { echo b:$d.desktop; break; }; done; done; "
             + "echo cur:$(xdg-settings get default-web-browser 2>/dev/null)"]
@@ -96,7 +96,7 @@ PanelWindow {
     }
     function appName(desktop) { return desktop.replace(/\.desktop$/, "").replace(/^org\.qutebrowser\./, "").replace(/-stable$/, "") }
 
-    // ---- the keys worth knowing on day one, as they are bound now (revish-helper adapter keysheet), else the defaults
+    // ---- the keys worth knowing on day one, as they are bound now (zoria-helper adapter keysheet), else the defaults
     function keyFor(label, fallback) {
         const hit = Hotkeys.fixed.find(b => String(b.label).toLowerCase().indexOf(label) === 0)
         return hit ? hit.key : fallback
@@ -111,7 +111,7 @@ PanelWindow {
         [keyFor("lock the screen", "Meta+L"), "lock the screen"],
         [keyFor("settings", "Meta+,"), "settings: every option, and the presets again"],
         [keyFor("this key sheet", "Meta+/"), "every key, as bound now"],
-        [keyFor("bug report", "Meta+Shift+B"), "a bug report into ~/revish-bugs (nothing is sent)"]
+        [keyFor("bug report", "Meta+Shift+B"), "a bug report into ~/zoria-bugs (nothing is sent)"]
     ]
 
     Rectangle {

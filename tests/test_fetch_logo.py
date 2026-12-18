@@ -42,18 +42,18 @@ class Files(unittest.TestCase):
     def test_the_fetch_prints_it_and_falls_back_to_the_hare(self):
         conf = (ROOT / "integrations/fastfetch/config.jsonc").read_text()
         self.assertIn('"type": "command-raw"', conf)
-        self.assertIn("$HOME/.cache/revish/fetch-logo.txt", conf)
+        self.assertIn("$HOME/.cache/zoria/fetch-logo.txt", conf)
         self.assertIn("$XDG_CONFIG_HOME/fastfetch/hare.txt", conf)
         self.assertNotIn("Z A I A C", conf)
 
     def test_a_test_session_leaves_the_real_logo_alone(self):
         qml = (ROOT / "services/FetchLogo.qml").read_text()
-        self.assertIn('Quickshell.env("REVISH_TEST") === "1" ? ""', qml)
+        self.assertIn('Quickshell.env("ZORIA_TEST") === "1" ? ""', qml)
         self.assertIn('if (target === "") return', qml)
 
     def test_fish_runs_the_preset_fetch_while_it_is_on_and_yours_otherwise(self):
         import os
-        home = Path(tempfile.mkdtemp(prefix="revish-fetchfish-"))
+        home = Path(tempfile.mkdtemp(prefix="zoria-fetchfish-"))
         stub = home / "bin"
         stub.mkdir()
         (stub / "fastfetch").write_text("#!/bin/sh\necho \"$@\"\n")
@@ -63,9 +63,9 @@ class Files(unittest.TestCase):
         run = lambda *a: subprocess.run(["fish", "--no-config", "-c", f"source {conf}; fastfetch " + " ".join(a)],
                                         env=env, capture_output=True, text=True).stdout.strip()
         self.assertEqual(run(), "")                                       # off: yours, untouched
-        (home / ".cache/revish").mkdir(parents=True)
-        (home / ".cache/revish/fetch.jsonc").write_text("{}")
-        self.assertEqual(run(), f"--config {home}/.cache/revish/fetch.jsonc")
+        (home / ".cache/zoria").mkdir(parents=True)
+        (home / ".cache/zoria/fetch.jsonc").write_text("{}")
+        self.assertEqual(run(), f"--config {home}/.cache/zoria/fetch.jsonc")
         self.assertEqual(run("-c", "mine.jsonc"), "-c mine.jsonc")       # a config of yours named wins
 
 
@@ -73,10 +73,10 @@ def live():
     sys.path.insert(0, str(ROOT / "tests"))
     from hsession import session
     bad = []
-    out = Path(tempfile.mkdtemp(prefix="revish-fetchlogo-")) / "logo.txt"
+    out = Path(tempfile.mkdtemp(prefix="zoria-fetchlogo-")) / "logo.txt"
     for preset, file, ink in (("VESPER", "vesper.txt", "accent"), ("LANTERN", "rune.txt", "accent"), ("WARDEN", "standard.txt", "fg"),
                               ("REDLINE", "redline.txt", None)):
-        with session(preset, extra={"config.presetName": preset}, env_extra={"REVISH_FETCH_LOGO": str(out)}) as env:
+        with session(preset, extra={"config.presetName": preset}, env_extra={"ZORIA_FETCH_LOGO": str(out)}) as env:
             for _ in range(40):
                 if out.exists():
                     break

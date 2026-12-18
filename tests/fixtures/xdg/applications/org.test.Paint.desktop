@@ -3,5 +3,5 @@ Type=Application
 Name=Paint
 Comment=Test application for the screenshot references
 Exec=true
-Icon=revish-test-paint
+Icon=zoria-test-paint
 Categories=Graphics;RasterGraphics;

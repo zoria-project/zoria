@@ -1,4 +1,4 @@
-// Lock.qml — what the ReviSH lock screen is allowed to show.
+// Lock.qml — what the ZORIA lock screen is allowed to show.
 //
 // kscreenlocker runs in its own process and can reach nothing of this shell, so the shell
 // leaves a small file next to the lock screen QML (extras/lockscreen/lock.json, reached
@@ -19,12 +19,12 @@ Singleton {
     // shell package. Never write through that symlink: FileView creates missing parents,
     // and a half-made ~/.local/share/plasma/shells/org.kde.plasma.desktop shadows the
     // system package and leaves the desktop with no wallpaper and no mouse at all.
-    // revish-extras since the rename; a lock screen installed before it lives on in gits-unix-extras
+    // zoria-extras since the rename; a lock screen installed before it lives on in gits-unix-extras
     readonly property string config: Quickshell.env("XDG_CONFIG_HOME") || (home + "/.config")
-    property string dir: config + "/revish-extras/lockscreen"
+    property string dir: config + "/zoria-extras/lockscreen"
     Process {
         running: true
-        command: ["sh", "-c", "[ -d \"$1/revish-extras/lockscreen\" ] || [ ! -d \"$1/gits-unix-extras/lockscreen\" ] || echo old", "sh", root.config]
+        command: ["sh", "-c", "[ -d \"$1/zoria-extras/lockscreen\" ] || [ ! -d \"$1/gits-unix-extras/lockscreen\" ] || echo old", "sh", root.config]
         stdout: StdioCollector { onStreamFinished: if (text.trim() === "old") root.dir = root.config + "/gits-unix-extras/lockscreen" }
     }
     property bool installed: false

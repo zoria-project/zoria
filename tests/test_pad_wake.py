@@ -191,13 +191,13 @@ def session_main():
 
     shots = ROOT / ".work/shots"
     shots.mkdir(parents=True, exist_ok=True)
-    base = Path(tempfile.mkdtemp(prefix="revish-pad-wake-"))
+    base = Path(tempfile.mkdtemp(prefix="zoria-pad-wake-"))
     for d in ("Steam", "Pictures", "Videos", "Music"):
         (base / d).mkdir()
     words = base / "pad-words"
     words.write_text("")
-    extra = {"REVISH_CART_STEAM": str(base / "Steam"), "REVISH_CART_PICTURES": str(base / "Pictures"), "REVISH_CART_VIDEOS": str(base / "Videos"),
-             "REVISH_CART_MUSIC": str(base / "Music"), "REVISH_CART_PAD_STUB": str(words), "REVISH_CART_DRYRUN": "1"}
+    extra = {"ZORIA_CART_STEAM": str(base / "Steam"), "ZORIA_CART_PICTURES": str(base / "Pictures"), "ZORIA_CART_VIDEOS": str(base / "Videos"),
+             "ZORIA_CART_MUSIC": str(base / "Music"), "ZORIA_CART_PAD_STUB": str(words), "ZORIA_CART_DRYRUN": "1"}
     with session("STANDARD", env_extra=extra) as env:
         def qs(*args):
             return subprocess.run(["qs", "-p", str(ROOT), "ipc", "call", *args], env=env, capture_output=True, text=True).stdout.strip()
@@ -257,7 +257,7 @@ def session_main():
         wait(lambda st: st.get("padWake") == "enabled", 6)
         qs("cart", "close")
         try:
-            log = (Path(env["REVISH_WORK"]) / "qs2.log").read_text(errors="replace")
+            log = (Path(env["ZORIA_WORK"]) / "qs2.log").read_text(errors="replace")
         except (OSError, KeyError):
             log = ""
         import re

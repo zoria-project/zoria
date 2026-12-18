@@ -1,6 +1,6 @@
 """Which icon theme the shell uses when none is chosen (ROADMAP 41; the user, 2026-12-09: the icon set is installed and
 icons have fallbacks). A theme that is named but not on the computer is passed over; with no full colour set, the sets
-ReviSH's installer brings are used (and known to be monochrome, so they are drawn in the surface's ink); a plate icon
+ZORIA's installer brings are used (and known to be monochrome, so they are drawn in the surface's ink); a plate icon
 named by a whole path gets its mask too."""
 import json
 import os
@@ -10,7 +10,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-HELPER = ROOT / "bin/revish-helper"
+HELPER = ROOT / "bin/zoria-helper"
 
 
 def helper(env, *args):
@@ -22,10 +22,10 @@ class Default(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         base = Path(self.tmp.name)
         (base / "data/icons").mkdir(parents=True)
-        (base / "config/revish").mkdir(parents=True)
+        (base / "config/zoria").mkdir(parents=True)
         self.base = base
         self.env = {"HOME": str(base / "home"), "XDG_DATA_HOME": str(base / "data"), "XDG_DATA_DIRS": str(base / "none"),
-                    "XDG_CONFIG_HOME": str(base / "config"), "REVISH_BASE_CONFIG_HOME": str(base / "config"), "PATH": os.environ["PATH"]}
+                    "XDG_CONFIG_HOME": str(base / "config"), "ZORIA_BASE_CONFIG_HOME": str(base / "config"), "PATH": os.environ["PATH"]}
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -56,10 +56,10 @@ class Default(unittest.TestCase):
 
     def test_a_theme_that_is_named_but_not_here_is_passed_over(self):
         self.theme("Papirus", "firefox")
-        (self.base / "config/revish/icon-theme").write_text("Gone-From-This-Computer\n")
+        (self.base / "config/zoria/icon-theme").write_text("Gone-From-This-Computer\n")
         self.assertIn("/Papirus/", self.map()["firefox"])
-        (self.base / "config/revish/input.json").write_text(json.dumps({"iconTheme": "Also-Gone"}))
-        (self.base / "config/revish/icon-theme").unlink()
+        (self.base / "config/zoria/input.json").write_text(json.dumps({"iconTheme": "Also-Gone"}))
+        (self.base / "config/zoria/icon-theme").unlink()
         self.assertIn("/Papirus/", self.map()["firefox"])
 
     def test_a_missing_icon_comes_from_an_inherited_theme(self):

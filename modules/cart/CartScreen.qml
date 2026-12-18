@@ -29,7 +29,7 @@ PanelWindow {
     exclusionMode: ExclusionMode.Ignore
     visible: Cart.active
     color: ground
-    WlrLayershell.namespace: "revish-cart"
+    WlrLayershell.namespace: "zoria-cart"
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: visible ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 

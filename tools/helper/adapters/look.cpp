@@ -35,8 +35,8 @@ std::string mixLower(const std::string& a, const std::string& b, double t) {
 }
 
 // ------------------------------------------------------------------------------------------------ toolkit
-static const char* GTK_BEGIN = "/* >>> revish */";
-static const char* GTK_END = "/* <<< revish */";
+static const char* GTK_BEGIN = "/* >>> zoria */";
+static const char* GTK_END = "/* <<< zoria */";
 
 std::string gtkCss(const std::string& name, const js::Value& sc) {
     std::string r = s(sc["radius"]), text = s(sc["text"]), baseText = get(sc, "base_text", text);
@@ -48,7 +48,7 @@ std::string gtkCss(const std::string& name, const js::Value& sc) {
         {"dialog_bg_color", s(sc["window"])}, {"dialog_fg_color", text}, {"sidebar_bg_color", s(sc["alt_base"])}, {"sidebar_fg_color", text},
         {"borders", s(sc["border"])}, {"theme_bg_color", s(sc["window"])}, {"theme_fg_color", text}, {"theme_base_color", s(sc["base"])},
         {"theme_text_color", baseText}, {"theme_selected_bg_color", s(sc["highlight"])}, {"theme_selected_fg_color", s(sc["highlight_text"])}};
-    std::vector<std::string> lines = {"/* ReviSH " + name + " */"};
+    std::vector<std::string> lines = {"/* ZORIA " + name + " */"};
     for (auto& [k, v] : named) lines.push_back("@define-color " + k + " " + v + ";");
     lines.push_back("window, .background { border-radius: 0; }");
     lines.push_back("button, entry, .card, popover > contents, menu, .menu { border-radius: " + r + "px; border: 1px solid " + s(sc["border"]) + "; box-shadow: none; }");
@@ -153,7 +153,7 @@ std::string kdeScheme(const std::string& name, const js::Value& sc) {
                        "\nForegroundNormal=" + selected + "\nForegroundInactive=" + selected +
                        "\nForegroundActive=" + selected + "\nForegroundLink=" + selected +
                        "\nDecorationFocus=" + rgb(s(sc["focus"])) + "\nDecorationHover=" + rgb(hover) + "\n");
-    return "[General]\nColorScheme=ReviSH " + name + "\nName=ReviSH " + name + "\n\n" + joinStr(sections, "\n");
+    return "[General]\nColorScheme=ZORIA " + name + "\nName=ZORIA " + name + "\n\n" + joinStr(sections, "\n");
 }
 
 std::pair<std::string, js::Value> resolve(const std::string& preset, const std::string& appearance, const js::Value& palette) {
@@ -259,9 +259,9 @@ std::vector<std::string> applyToolkit(const std::string& preset, const std::stri
         std::string path = configHome + "/" + gtk + "/gtk.css";
         write(path, mergeBlock(readFile(path), css));
     }
-    std::string palettePath = configHome + "/qt6ct/colors/revish-" + slug + ".conf";
+    std::string palettePath = configHome + "/qt6ct/colors/zoria-" + slug + ".conf";
     write(palettePath, qt6ctPalette(sc));
-    if (slug != key) unlink((configHome + "/qt6ct/colors/revish-" + key + ".conf").c_str());
+    if (slug != key) unlink((configHome + "/qt6ct/colors/zoria-" + key + ".conf").c_str());
     if (!kde) {
         std::string conf = configHome + "/qt6ct/qt6ct.conf";
         auto ini = readIni(readFile(conf));
@@ -270,9 +270,9 @@ std::vector<std::string> applyToolkit(const std::string& preset, const std::stri
         if (iniGet(ini, "Appearance", "style").empty()) iniSet(ini, "Appearance", "style", "Fusion");
         std::string iconTheme = iniGet(ini, "Appearance", "icon_theme");
         if (iconTheme.empty()) {
-            std::string baseCfg = env("REVISH_BASE_CONFIG_HOME");
+            std::string baseCfg = env("ZORIA_BASE_CONFIG_HOME");
             if (baseCfg.empty()) baseCfg = configHome;
-            iconTheme = trim(split(readFile(baseCfg + "/revish/icon-theme"), '\n')[0]);
+            iconTheme = trim(split(readFile(baseCfg + "/zoria/icon-theme"), '\n')[0]);
         }
         if (!iconTheme.empty()) iniSet(ini, "Appearance", "icon_theme", iconTheme);
         iniSet(ini, "Fonts", "general", "\"" + qtFonts.qt() + "\"");
@@ -312,8 +312,8 @@ std::vector<std::string> applyToolkit(const std::string& preset, const std::stri
         // light Breeze), not with these colours: the scheme is also a file of that name, and the profile names it
         // (scripts/theme-apply.sh writes the same pair for a live palette). A test without a data folder of its own
         // never writes into the user's.
-        iniSet(kini, "General", "ColorScheme", "ReviSH-Live");
-        iniSet(kini, "General", "Name", "ReviSH-Live");
+        iniSet(kini, "General", "ColorScheme", "ZORIA-Live");
+        iniSet(kini, "General", "Name", "ZORIA-Live");
         // Under KDE's own platform theme (scripts/qt-theme.sh) a scheme named here would count as the application's own
         // choice, and the application would then ignore every later change of colours: there the colours above are
         // read straight from this file, and read again when the shell signals a change. Under qt6ct the name is what
@@ -321,24 +321,24 @@ std::vector<std::string> applyToolkit(const std::string& preset, const std::stri
         if (env("QT_QPA_PLATFORMTHEME") == "kde")
             kini.erase(std::remove_if(kini.begin(), kini.end(), [](auto& sec) { return sec.first == "UiSettings"; }), kini.end());
         else
-            iniSet(kini, "UiSettings", "ColorScheme", "ReviSH-Live");
+            iniSet(kini, "UiSettings", "ColorScheme", "ZORIA-Live");
         write(kpath, writeIni(kini));
-        if (env("REVISH_TEST").empty() || !dataHomeIn.empty() || !env("XDG_DATA_HOME").empty()) {
+        if (env("ZORIA_TEST").empty() || !dataHomeIn.empty() || !env("XDG_DATA_HOME").empty()) {
             auto fileIni = schemeIni;
-            iniSet(fileIni, "General", "ColorScheme", "ReviSH-Live");
-            iniSet(fileIni, "General", "Name", "ReviSH-Live");
+            iniSet(fileIni, "General", "ColorScheme", "ZORIA-Live");
+            iniSet(fileIni, "General", "Name", "ZORIA-Live");
             std::string where = (!dataHomeIn.empty() ? dataHomeIn : env("XDG_DATA_HOME", env("HOME") + "/.local/share")) + "/color-schemes";
             makeDirs(where);
-            write(where + "/ReviSH-Live.colors", writeIni(fileIni));
+            write(where + "/ZORIA-Live.colors", writeIni(fileIni));
         }
     }
     if (kde) {
         std::string clean = name;
         std::replace(clean.begin(), clean.end(), '/', '-');
-        write(dataHome + "/color-schemes/ReviSH " + clean + ".colors", kdeScheme(name, sc));
+        write(dataHome + "/color-schemes/ZORIA " + clean + ".colors", kdeScheme(name, sc));
         std::string former = key;
         for (auto& ch : former) ch = ch == '-' ? ' ' : char(toupper((unsigned char)ch));
-        if (former != name) unlink((dataHome + "/color-schemes/ReviSH " + former + ".colors").c_str());
+        if (former != name) unlink((dataHome + "/color-schemes/ZORIA " + former + ".colors").c_str());
     }
     return touched;
 }
@@ -376,7 +376,7 @@ std::string lockConf(const std::string& preset, const std::string& root, const j
     std::string font = lk["clock_font"].isArr() ? pickFont(lk["clock_font"]) : lk["clock_font"].str();
     std::string bg = lk["background"].isStr() ? lk["background"].s : "";
     std::string path = bg == "screenshot" ? "screenshot" : !bg.empty() ? root + "/assets/wallpapers/" + bg : "";
-    const char* head = "# Generated by ReviSH. Edit through ReviSH settings; changes here are overwritten.";
+    const char* head = "# Generated by ZORIA. Edit through ZORIA settings; changes here are overwritten.";
     const char* general = "general {\n    hide_cursor = true\n    ignore_empty_input = true\n}";
     if (lk["requester"].truthy()) {
         const js::Value& r = lk["requester"];
@@ -408,7 +408,7 @@ std::string lockConf(const std::string& preset, const std::string& root, const j
     out.push_back("label {\n    monitor =\n    text = cmd[update:60000] date +\"%A, %d %B\"\n    color = " + lrgba(!aero ? s(sc["dim"]) : "#EAF4FF") +
                   "\n    font_size = 18\n    font_family = " + font + "\n    position = 0, 100\n    halign = center\n    valign = center\n}");
     // STRATA's open tasks and habits of today ("3 things today"), from the file the shell keeps (services/Duties.qml)
-    out.push_back("label {\n    monitor =\n    text = cmd[update:60000] cat \"${XDG_STATE_HOME:-$HOME/.local/state}/revish/strata/today\" 2>/dev/null\n    color = " +
+    out.push_back("label {\n    monitor =\n    text = cmd[update:60000] cat \"${XDG_STATE_HOME:-$HOME/.local/state}/zoria/strata/today\" 2>/dev/null\n    color = " +
                   lrgba(!aero ? s(sc["text"]) : "#FFFFFF") + "\n    font_size = 14\n    font_family = " + font + "\n    position = 0, 70\n    halign = center\n    valign = center\n}");
     if (!frame.empty())
         out.push_back("label {\n    monitor =\n    text = $USER\n    color = " + lrgba(aero ? "#FFFFFF" : s(sc["text"])) + "\n    font_size = 20\n    font_family = " + font +
@@ -422,7 +422,7 @@ std::string lockConf(const std::string& preset, const std::string& root, const j
 }
 
 std::string applyLock(const std::string& preset, const std::string& configHome, const std::string& root, const js::Value& palette) {
-    std::string path = configHome + "/revish/hyprlock.conf";
+    std::string path = configHome + "/zoria/hyprlock.conf";
     writeFileAtomic(path, lockConf(preset, root, palette));
     return path;
 }
@@ -439,7 +439,7 @@ static void writeIfChanged(const std::string& path, const std::string& text) { s
 
 std::string applyFishPrompt(const std::string& preset, const std::string& configHome, const js::Value& palette) {
     std::string key = tokens::scheme(preset, palette).first;
-    std::string path = configHome + "/fish/conf.d/revish-prompt.fish";
+    std::string path = configHome + "/fish/conf.d/zoria-prompt.fish";
     if (special(key)) { writeFileAtomic(path, templateFile("fish-prompt-" + key + ".fish", key)); return path; }
     unlink(path.c_str());
     return "";
@@ -455,7 +455,7 @@ std::string applyZsh(const std::string& preset, const std::string& configHome, c
     makeDirs(home);
     static const char* files[][2] = {{".zshenv", "zshenv"}, {".zprofile", "zprofile"}, {".zshrc", "zshrc"}};
     for (auto& f : files) writeIfChanged(home + "/" + f[0], readFile(g_root + "/assets/shell/" + f[1]));
-    writeIfChanged(home + "/revish-prompt.zsh", zshPrompt(preset, palette));
+    writeIfChanged(home + "/zoria-prompt.zsh", zshPrompt(preset, palette));
     return home;
 }
 
@@ -465,7 +465,7 @@ std::string bashPrompt(const std::string& preset, const js::Value& palette) {
 }
 
 std::string applyBash(const std::string& preset, const std::string& configHome, const js::Value& palette) {
-    std::string path = configHome + "/revish/bash-prompt.bash";
+    std::string path = configHome + "/zoria/bash-prompt.bash";
     writeIfChanged(path, bashPrompt(preset, palette));
     return path;
 }

@@ -10,4 +10,4 @@ colour() {
 accent=$(colour accent f08a24)
 rim=$(colour amber f0c46b)
 if [ "$accent" = "$rim" ]; then rim=$(colour fg ffffff); fi
-exec "$root/bin/revish-helper" lavalamp "$accent" "$rim" "$@"
+exec "$root/bin/zoria-helper" lavalamp "$accent" "$rim" "$@"

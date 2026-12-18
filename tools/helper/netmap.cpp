@@ -1,8 +1,8 @@
 // netmap.cpp — ASCII network views for the admin panel.
-//   revish-helper netmap map           who talks to whom: each process and its remote endpoints, as a tree
-//   revish-helper netmap trace HOST    the way to a host (traceroute or tracepath), drawn as a path
+//   zoria-helper netmap map           who talks to whom: each process and its remote endpoints, as a tree
+//   zoria-helper netmap trace HOST    the way to a host (traceroute or tracepath), drawn as a path
 // No root: only your own sockets name their process (the rest is "[system]"). Reverse names and what was seen when
-// stay in $XDG_RUNTIME_DIR/revish-netmap.json.
+// stay in $XDG_RUNTIME_DIR/zoria-netmap.json.
 #include "common.hpp"
 #include "parts.hpp"
 
@@ -25,7 +25,7 @@ namespace netmap {
 
 static const int W = 96;
 
-static std::string statePath() { return env("XDG_RUNTIME_DIR", "/tmp") + "/revish-netmap.json"; }
+static std::string statePath() { return env("XDG_RUNTIME_DIR", "/tmp") + "/zoria-netmap.json"; }
 
 static std::pair<std::string, std::string> splitHostPort(const std::string& s) {
     static const std::regex br("^\\[(.*)\\]:(\\S+)$");

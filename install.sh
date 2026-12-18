@@ -33,8 +33,11 @@
 #
 # The setup itself is part of ZORIA's own program (tools/helper, C++): a checkout builds it first (c++ and nothing else).
 set -u
+# a session started under the shell's earlier names carries REVISH_* or ZAIAC_* (ROADMAP 75); never read in a test,
+# and a folder only inside $HOME
+[ -n "${ZORIA_BASE_CONFIG_HOME:-}${ZORIA_TEST:-}" ] || for _w in "${REVISH_BASE_CONFIG_HOME:-}" "${ZAIAC_BASE_CONFIG_HOME:-}"; do case "$_w" in "${HOME:-/-}"|"${HOME:-/-}"/*) ZORIA_BASE_CONFIG_HOME=$_w; break ;; esac; done
 here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
-helper="$here/bin/revish-helper"
+helper="$here/bin/zoria-helper"
 nl='
 '
 tab=$(printf '\t')
@@ -58,7 +61,7 @@ if [ ! -x "$helper" ] || [ -w "$here" ]; then
     [ -n "$stale" ] || [ -n "$(find "$here/tools/helper" -newer "$helper" \( -name '*.cpp' -o -name '*.hpp' \) 2>/dev/null | sed -n 1p)" ] && stale=1
     if [ -n "$stale" ]; then
         say "${B}Building ZORIA's own program${N} ${D}(tools/helper; the first time takes about a minute)${N}" >&2
-        if REVISH_BUILD_PROGRESS=1 sh "$here/scripts/build-helper.sh" --if-stale >&2; then
+        if ZORIA_BUILD_PROGRESS=1 sh "$here/scripts/build-helper.sh" --if-stale >&2; then
             say "${G}Helper ready${N}" >&2
         elif [ -x "$helper" ]; then
             say "${Y}Build failed. Using the previous helper.${N}" >&2
@@ -99,8 +102,8 @@ done
 case "$interface" in ""|desktop|cart) ;; *) say "--interface is desktop or cart, not $interface" >&2; exit 2 ;; esac
 if [ -n "$theme_only" ]; then
     [ -z "$pass" ] || { say "--sddm-only cannot run other setup actions" >&2; exit 2; }
-    cfg="${REVISH_BASE_CONFIG_HOME:-${XDG_CONFIG_HOME:-$HOME/.config}}"
-    [ -n "$preset" ] || preset=$(cat "$cfg/revish/preset" 2>/dev/null || echo standard)
+    cfg="${ZORIA_BASE_CONFIG_HOME:-${XDG_CONFIG_HOME:-$HOME/.config}}"
+    [ -n "$preset" ] || preset=$(cat "$cfg/zoria/preset" 2>/dev/null || echo standard)
     "$helper" adapter sddm "$preset" >/dev/null || exit 1
     say "${A}ZORIA  ·  SDDM${N}  $preset"
     say "  Login theme for all users at next login. The desktop and display manager stay running."
@@ -121,15 +124,15 @@ setup() {
     exec "$helper" install "$@"
 }
 # No one to ask (a script, a pipe) and no questions wanted: the setup alone, exactly as before the questions existed
-if [ ! -t 0 ] && [ -z "$yes" ] && [ -z "$plan_only" ] && [ -z "${REVISH_INSTALL_ANSWERS:-}" ]; then
+if [ ! -t 0 ] && [ -z "$yes" ] && [ -z "$plan_only" ] && [ -z "${ZORIA_INSTALL_ANSWERS:-}" ]; then
     # Without a wizard there is no final sudo choice. Honour the explicit flag.
     [ -z "$system" ] || pass="$pass--system$nl"
     [ -z "$interface" ] || pass="$pass--interface$nl$interface$nl"
     if [ -n "$preset" ]; then setup --preset "$preset"; else setup; fi
 fi
 
-# an answer: from the keyboard, or the next line of REVISH_INSTALL_ANSWERS (a file: tests, unattended installs)
-answers=${REVISH_INSTALL_ANSWERS:-}
+# an answer: from the keyboard, or the next line of ZORIA_INSTALL_ANSWERS (a file: tests, unattended installs)
+answers=${ZORIA_INSTALL_ANSWERS:-}
 [ -n "$answers" ] && exec 3<"$answers"
 ask() {             # ask PROMPT -> $reply
     printf '%s ' "$1"
@@ -138,10 +141,10 @@ ask() {             # ask PROMPT -> $reply
     else IFS= read -r reply || reply=""; fi
 }
 have() {            # is this package on the computer
-    if [ -n "${REVISH_INSTALL_INSTALLED+x}" ]; then case " $REVISH_INSTALL_INSTALLED " in *" $1 "*) return 0 ;; *) return 1 ;; esac; fi
+    if [ -n "${ZORIA_INSTALL_INSTALLED+x}" ]; then case " $ZORIA_INSTALL_INSTALLED " in *" $1 "*) return 0 ;; *) return 1 ;; esac; fi
     pacman -Qq "$1" >/dev/null 2>&1
 }
-command -v pacman >/dev/null 2>&1 || [ -n "${REVISH_INSTALL_INSTALLED+x}" ] || {
+command -v pacman >/dev/null 2>&1 || [ -n "${ZORIA_INSTALL_INSTALLED+x}" ] || {
     if [ -n "$plan_only" ]; then
         say "Package planning requires pacman. --plan: nothing was changed."
         exit 0
@@ -157,7 +160,7 @@ command -v pacman >/dev/null 2>&1 || [ -n "${REVISH_INSTALL_INSTALLED+x}" ] || {
 [ -t 0 ] && [ -t 1 ] && [ -z "$yes" ] && [ -z "$answers" ] && [ -z "$plain" ] && [ "${TERM:-dumb}" != dumb ] && ui=1
 steps="Compositors|Look|Interface|Software|Features|Parts|More|Plan"
 spec=""
-[ -n "$ui" ] && { spec=$(mktemp "${TMPDIR:-/tmp}/revish-install.XXXXXX") || ui=""; }
+[ -n "$ui" ] && { spec=$(mktemp "${TMPDIR:-/tmp}/zoria-install.XXXXXX") || ui=""; }
 [ -n "$spec" ] && trap 'rm -f "$spec"' EXIT
 # page MODE STEP TITLE ABOUT -> $picked (what is in "$spec" is asked). Leaving the page (q) leaves the installer with
 # nothing changed; a terminal that can not show it turns the pages off (the caller then asks in lines).
@@ -304,7 +307,7 @@ sessions=""; for c in hyprland wayfire; do case "$nl$compositors $there " in *"$
 # ---------------------------------------------------------------------------------------------- 2. the look
 title "2. The look to start on" "A preset is a whole desktop: colours, shapes, the bar, the launcher. Settings → Presets changes it any time."
 machine=$(cat /sys/class/dmi/id/product_family /sys/class/dmi/id/product_version 2>/dev/null | tr 'A-Z\n' 'a-z ')
-[ -n "${REVISH_DMI:-}" ] && machine=$(printf '%s' "$REVISH_DMI" | tr 'A-Z' 'a-z')
+[ -n "${ZORIA_DMI:-}" ] && machine=$(printf '%s' "$ZORIA_DMI" | tr 'A-Z' 'a-z')
 presets=$("$helper" adapter presets table 2>/dev/null)
 [ -n "$ui" ] && : > "$spec"
 preset_names=""; i=0
@@ -345,7 +348,7 @@ else say "${D}given on the command line: $preset${N}"; fi
 iface_about="The desktop, or CART first: the couch screen for a gamepad and a television, as on a Steam Deck. Leaving CART reaches the desktop. Settings → Session changes it any time."
 title "3. How the session starts" "$iface_about"
 device=$(cat /sys/class/dmi/id/sys_vendor /sys/class/dmi/id/product_name /sys/class/dmi/id/product_family 2>/dev/null | tr 'A-Z\n' 'a-z ')
-[ -n "${REVISH_DMI:-}" ] && device=$(printf '%s' "$REVISH_DMI" | tr 'A-Z' 'a-z')
+[ -n "${ZORIA_DMI:-}" ] && device=$(printf '%s' "$ZORIA_DMI" | tr 'A-Z' 'a-z')
 suggest=desktop; suggest_note=""
 case "$device" in *valve*|*jupiter*|*galileo*|*"steam deck"*|*"steam machine"*) suggest=cart; suggest_note=" This looks like a Steam Deck or a Steam Machine: CART is suggested." ;; esac
 iface_desktop="the bar, the dock and your windows, as the look draws them"
@@ -446,9 +449,9 @@ for row in $deps; do
     skip=""; all=1
     for p in $pkg; do
         case "$asked" in *" $p "*) skip=1 ;; esac            # asked about above
-        [ -z "${REVISH_INSTALL_INSTALLED+x}" ] || have "$p" || all=""
+        [ -z "${ZORIA_INSTALL_INSTALLED+x}" ] || have "$p" || all=""
     done
-    if [ -n "${REVISH_INSTALL_INSTALLED+x}" ]; then [ -n "$all" ] && skip=1; else [ "$ok" = 1 ] && skip=1; fi
+    if [ -n "${ZORIA_INSTALL_INSTALLED+x}" ]; then [ -n "$all" ] && skip=1; else [ "$ok" = 1 ] && skip=1; fi
     case "$nl$features" in *"$nl$pkg$tab"*) skip=1 ;; esac     # listed once
     [ -n "$skip" ] || features="$features$pkg$tab$why$([ "$grp" = recommended ] && printf '  (recommended)')$nl"
     IFS=$nl
@@ -522,7 +525,7 @@ done
 # ---------------------------------------------------------------------------------------------- 7. the author's other programs
 title "7. More from the same author" "github.com/Re-V0, as it is today. Arch packages from each program's latest release."
 apps=""                                        # "repo<TAB>file<TAB>url" lines, the ones picked
-github=${REVISH_INSTALL_GITHUB:-}                  # tests: a folder with repos.json and <name>.json instead of the network
+github=${ZORIA_INSTALL_GITHUB:-}                  # tests: a folder with repos.json and <name>.json instead of the network
 fetch() {           # fetch WHAT -> stdout (the GitHub API's answer)
     if [ -n "$github" ]; then cat "$github/$1.json" 2>/dev/null; return; fi
     case "$1" in
@@ -575,7 +578,7 @@ if [ -n "$sddm_theme" ]; then
 fi
 # every package asked for, once, without what is here already: one a line
 packages=$(printf '%s' "$wanted" | awk 'NF && !seen[$0]++' | while IFS= read -r p; do have "$p" || printf '%s\n' "$p"; done)
-cache="${XDG_CACHE_HOME:-$HOME/.cache}/revish/install"
+cache="${XDG_CACHE_HOME:-$HOME/.cache}/zoria/install"
 files=""                                       # where each picked program's package will be: one a line
 old_ifs=$IFS; IFS=$nl
 for line in $apps; do fields "$line"; files="$files$cache/$f2$nl"; done

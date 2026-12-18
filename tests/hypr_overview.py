@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The overview keys on Hyprland (ROADMAP 64), in a private nested Hyprland with the bindings ReviSH writes.
+"""The overview keys on Hyprland (ROADMAP 64), in a private nested Hyprland with the bindings ZORIA writes.
 Hyprland 0.57 has no overview of its own and the plugin set pinned for it carries none either, so the shell's own
 views stand in: Super+W is the window list (TASKS), Super+G the grid of workspaces, Super+D the bare desktop. Each
 binding is found in Hyprland by its key and run by Hyprland; each view opens and the same binding closes it again.
@@ -62,14 +62,14 @@ def main():
         def tasks_open():
             return ipc("panel", "state", "windows") in ("true", "open", "1") or '"open":true' in ipc("panel", "state", "windows").replace(" ", "")
 
-        # The nested Hyprland starts from a bare file: the bindings ReviSH wrote are loaded into it here. Each one would
+        # The nested Hyprland starts from a bare file: the bindings ZORIA wrote are loaded into it here. Each one would
         # run `qs -p <shell> ipc …`, which finds the newest shell of this configuration; so that a key pressed here can
         # never reach the user's own desktop, the copy loaded names this test's shell by its process.
-        pid = env["REVISH_TEST_QS_PID"]
+        pid = env["ZORIA_TEST_QS_PID"]
         loaded = 0
         loaded_text = ""
         state = {"text": ""}
-        for f in sorted(Path(env["XDG_CONFIG_HOME"]).rglob("revish*.lua")):
+        for f in sorted(Path(env["XDG_CONFIG_HOME"]).rglob("zoria*.lua")):
             text = f.read_text().replace(f"qs -p {ROOT} ipc call", f"qs ipc --pid {pid} call")
             if "hl.bind(" not in text:
                 continue
@@ -86,8 +86,8 @@ def main():
         plugins = hypr("plugin", "list")
         print("note  " + version[:90])
         print("note  plugins loaded: " + (", ".join(l.split()[1] for l in plugins.splitlines() if l.startswith("Plugin ")) or "none"))
-        check(hypr("configerrors") == "", "Hyprland takes ReviSH's configuration without a complaint")
-        conf = "".join(p.read_text() for p in Path(env["XDG_CONFIG_HOME"]).rglob("revish*") if p.suffix == ".lua")
+        check(hypr("configerrors") == "", "Hyprland takes ZORIA's configuration without a complaint")
+        conf = "".join(p.read_text() for p in Path(env["XDG_CONFIG_HOME"]).rglob("zoria*") if p.suffix == ".lua")
         check("ui:overview" in conf and "ui:grid" in conf and "ui:desktop" in conf, "Super+W, Super+G and Super+D are bound to the shell's views")
 
         for title in ("one", "two"):

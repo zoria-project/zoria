@@ -88,19 +88,19 @@ Singleton {
     property bool loaded: false
 
     // Hosted panels (ROADMAP 22): an application of its own process, the same QML run by a second Quickshell from app.qml
-    // with REVISH_APP=<key>. A crash there leaves the shell alone, and closing it gives all of its memory back. In that
+    // with ZORIA_APP=<key>. A crash there leaves the shell alone, and closing it gives all of its memory back. In that
     // process `hostKey` is its one panel: open from the start, and closing it ends the process; any other panel it asks
     // for is the shell's to open.
-    readonly property string hostKey: Quickshell.env("REVISH_APP") || ""
+    readonly property string hostKey: Quickshell.env("ZORIA_APP") || ""
     readonly property var hostedKeys: hostKey !== "" ? [] : all.filter(p => p.hosted && !Debug.off("hosted")).map(p => p.key)
     function hosted(key) { return hostedKeys.indexOf(key) >= 0 }
     // A hosted panel in the "tray" (Config.panelsTray) is hidden when closed, not ended: it opens again at once, and
     // goes on holding its memory. `background` says which are running unseen; hostQuit ends one for good.
     property var background: ({})
     property bool hostHidden: false                   // in the application: its window is put away
-    readonly property bool hostTray: Quickshell.env("REVISH_APP_TRAY") === "1"
+    readonly property bool hostTray: Quickshell.env("ZORIA_APP_TRAY") === "1"
     signal hostQuit(string key)
-    // what an application starts with (Settings: the page to open on, REVISH_APP_ARG), and a call to a running one
+    // what an application starts with (Settings: the page to open on, ZORIA_APP_ARG), and a call to a running one
     property var hostArgs: ({})
     function setHostArg(key, v) { const a = Object.assign({}, hostArgs); a[key] = String(v); hostArgs = a }
     signal hostCall(string key, string fn, string arg)
@@ -125,7 +125,7 @@ Singleton {
         run(key, flag)
         return true
     }
-    // an app's command line: ReviSH's own programs, bin/revish-NAME, through scripts/app.sh (which builds one whose source
+    // an app's command line: ZORIA's own programs, bin/zoria-NAME, through scripts/app.sh (which builds one whose source
     // is newer in a checkout)
     function command(key, args) {
         return ["sh", Quickshell.shellPath("scripts/app.sh"), entry(resolve(key)).app].concat(args || [])
@@ -153,7 +153,7 @@ Singleton {
     // What every launcher does with a panel you pick (ROADMAP 67): open it, or bring it forward when it is open already
     // (also back from minimised). Never closes: picking a thing by name is asking for it.
     function bring(key) { setOpen(key, true) }
-    // the browser (DRAGNET, bin/revish-dragnet) is a process of its own: toggled
+    // the browser (DRAGNET, bin/zoria-dragnet) is a process of its own: toggled
     // over their sockets
     function toggle(key) {
         key = resolve(key)
@@ -179,9 +179,9 @@ Singleton {
             readonly property bool tray: root.tray(modelData)
             command: ["qs", "-p", Quickshell.shellPath("app.qml")]
             // one arena, freed pages given back at once: 300 -> 125 MB for SCRIBE (see scripts/session-common.sh)
-            environment: ({ REVISH_APP: modelData, REVISH_LOOK: HostLook.path, REVISH_SHELL_PID: String(Quickshell.processId),
-                            REVISH_STATE: Quickshell.statePath("panels.json").replace(/\/panels\.json$/, ""), REVISH_APP_ARG: root.hostArgs[modelData] || "",
-                            REVISH_APP_TRAY: tray ? "1" : "0", MALLOC_CONF: "narenas:1,dirty_decay_ms:0,muzzy_decay_ms:0" })
+            environment: ({ ZORIA_APP: modelData, ZORIA_LOOK: HostLook.path, ZORIA_SHELL_PID: String(Quickshell.processId),
+                            ZORIA_STATE: Quickshell.statePath("panels.json").replace(/\/panels\.json$/, ""), ZORIA_APP_ARG: root.hostArgs[modelData] || "",
+                            ZORIA_APP_TRAY: tray ? "1" : "0", MALLOC_CONF: "narenas:1,dirty_decay_ms:0,muzzy_decay_ms:0" })
             function start() { HostLook.writeNow(); running = true }      // it starts in the shell's look (services/HostLook.qml)
             function tell(what) { if (running && processId) Quickshell.execDetached(["qs", "ipc", "--pid", String(processId), "call", "app", what]) }
             function end() { tell("close"); stopLate.restart() }           // asked to finish first: it saves what it holds

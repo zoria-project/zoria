@@ -11,10 +11,10 @@ import time
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-HELPER = ROOT / "bin/revish-helper"
+HELPER = ROOT / "bin/zoria-helper"
 
 
-@unittest.skipUnless(HELPER.is_file(), "build revish-helper first")
+@unittest.skipUnless(HELPER.is_file(), "build zoria-helper first")
 class Lamp(unittest.TestCase):
     def test_colours(self):
         def frame(colour):

@@ -20,13 +20,13 @@
 #   ... --notify                              also say the outcome in a desktop notification (the file manager's action)
 #
 # Every action prints one line a file: "ok <what> <result path>" or "error <what>: <why>". Exit 0 when all went well.
-# Inside a test (REVISH_TEST=1) it refuses to run without a GNUPGHOME of the test's own, and makes its key without a
+# Inside a test (ZORIA_TEST=1) it refuses to run without a GNUPGHOME of the test's own, and makes its key without a
 # passphrase; it never touches ~/.gnupg there.
 set -u
 LC_ALL=C; export LC_ALL
-UID_NAME="ReviSH LOCKET"
+UID_NAME="ZORIA LOCKET"
 
-if [ "${REVISH_TEST:-}" = 1 ]; then
+if [ "${ZORIA_TEST:-}" = 1 ]; then
     case "${GNUPGHOME:-}" in
         ""|"$HOME/.gnupg"|"$HOME/.gnupg/") echo "locket-files.sh: inside a test without a GNUPGHOME of its own; refusing" >&2; exit 1 ;;
     esac
@@ -36,7 +36,7 @@ command -v gpg >/dev/null 2>&1 || { echo "error: gpg is not installed"; exit 1; 
 notify=""
 json() { printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g' | tr -d '\n\r'; }
 tell() {            # tell SUMMARY BODY
-    [ -n "$notify" ] && command -v notify-send >/dev/null 2>&1 && notify-send -a LOCKET -i revish-locket "$1" "${2:-}" 2>/dev/null
+    [ -n "$notify" ] && command -v notify-send >/dev/null 2>&1 && notify-send -a LOCKET -i zoria-locket "$1" "${2:-}" 2>/dev/null
     return 0
 }
 # a name beside the original that is not taken yet
@@ -75,7 +75,7 @@ case "$cmd" in
 key)
     fp=$(own_fp)
     if [ -z "$fp" ] && [ -n "$make" ]; then
-        if [ "${REVISH_TEST:-}" = 1 ]; then gpg --batch --quiet --pinentry-mode loopback --passphrase '' --quick-generate-key "$UID_NAME" default default never 2>/dev/null
+        if [ "${ZORIA_TEST:-}" = 1 ]; then gpg --batch --quiet --pinentry-mode loopback --passphrase '' --quick-generate-key "$UID_NAME" default default never 2>/dev/null
         else gpg --quiet --quick-generate-key "$UID_NAME" default default never; fi
         fp=$(own_fp)
         [ -n "$fp" ] && tell "LOCKET has its key" "Files can be locked and signed now." || { echo "error key: gpg made no key"; tell "LOCKET's key was not made" ""; exit 1; }
@@ -114,8 +114,8 @@ lock)
         [ -f "$f" ] || { echo "error lock: $f is not a file"; failed=1; continue; }
         out=$(free "$f.gpg")
         if [ -n "$password" ]; then
-            if [ "${REVISH_TEST:-}" = 1 ] && [ -n "${REVISH_LOCKET_TEST_PASSWORD:-}" ]; then
-                gpg --batch --yes --quiet --pinentry-mode loopback --passphrase "$REVISH_LOCKET_TEST_PASSWORD" --symmetric --cipher-algo AES256 -o "$out" -- "$f" 2>/dev/null
+            if [ "${ZORIA_TEST:-}" = 1 ] && [ -n "${ZORIA_LOCKET_TEST_PASSWORD:-}" ]; then
+                gpg --batch --yes --quiet --pinentry-mode loopback --passphrase "$ZORIA_LOCKET_TEST_PASSWORD" --symmetric --cipher-algo AES256 -o "$out" -- "$f" 2>/dev/null
             else gpg --quiet --symmetric --cipher-algo AES256 -o "$out" -- "$f"; fi
         else
             # shellcheck disable=SC2086
@@ -132,8 +132,8 @@ unlock)
         [ -f "$f" ] || { echo "error unlock: $f is not a file"; failed=1; continue; }
         case "$f" in *.gpg|*.pgp|*.asc) plain=${f%.*} ;; *) plain="$f.unlocked" ;; esac
         out=$(free "$plain")
-        if [ "${REVISH_TEST:-}" = 1 ] && [ -n "${REVISH_LOCKET_TEST_PASSWORD:-}" ]; then
-            gpg --batch --quiet --pinentry-mode loopback --passphrase "$REVISH_LOCKET_TEST_PASSWORD" --decrypt -o "$out" -- "$f" 2>/dev/null
+        if [ "${ZORIA_TEST:-}" = 1 ] && [ -n "${ZORIA_LOCKET_TEST_PASSWORD:-}" ]; then
+            gpg --batch --quiet --pinentry-mode loopback --passphrase "$ZORIA_LOCKET_TEST_PASSWORD" --decrypt -o "$out" -- "$f" 2>/dev/null
         else gpg --quiet --decrypt -o "$out" -- "$f" 2>/dev/null; fi
         if [ $? -eq 0 ] && [ -e "$out" ]; then files=$((files + 1)); echo "ok unlock $out"
         else rm -f -- "$out"; echo "error unlock: $f could not be opened (not locked for a key here, or the wrong password)"; failed=1; fi
@@ -147,7 +147,7 @@ sign)
     for f in "$@"; do
         [ -f "$f" ] || { echo "error sign: $f is not a file"; failed=1; continue; }
         out=$(free "$f.sig")
-        if [ "${REVISH_TEST:-}" = 1 ]; then gpg --batch --quiet --pinentry-mode loopback --passphrase '' -u "$fp" --detach-sign -o "$out" -- "$f" 2>/dev/null
+        if [ "${ZORIA_TEST:-}" = 1 ]; then gpg --batch --quiet --pinentry-mode loopback --passphrase '' -u "$fp" --detach-sign -o "$out" -- "$f" 2>/dev/null
         else gpg --quiet -u "$fp" --detach-sign -o "$out" -- "$f"; fi
         if [ -s "$out" ]; then files=$((files + 1)); echo "ok sign $out"
         else rm -f -- "$out"; echo "error sign: gpg did not sign $f"; failed=1; fi

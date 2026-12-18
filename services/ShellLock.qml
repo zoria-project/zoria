@@ -9,8 +9,8 @@ pragma Singleton
 //
 // The lock survives the shell: a reload keeps it (PersistentProperties), a crash leaves the compositor locked and a mark
 // in the runtime directory, and the next shell locks again from it before anything else.
-// Tests (REVISH_TEST and REVISH_TEST_LOCK_PASSWORD, both set only by tests/lock_session.py; the session scripts refuse
-// to run with REVISH_TEST) check against that test password instead of PAM, so a test never talks to PAM.
+// Tests (ZORIA_TEST and ZORIA_TEST_LOCK_PASSWORD, both set only by tests/lock_session.py; the session scripts refuse
+// to run with ZORIA_TEST) check against that test password instead of PAM, so a test never talks to PAM.
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -30,12 +30,12 @@ Singleton {
     property real lockedAt: 0
     property string entry: ""
     property string pending: ""                   // the password between Enter and PAM's question
-    readonly property bool testAuth: Quickshell.env("REVISH_TEST") === "1" && (Quickshell.env("REVISH_TEST_LOCK_PASSWORD") || "") !== ""
-    readonly property string markPath: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/revish-locked"
+    readonly property bool testAuth: Quickshell.env("ZORIA_TEST") === "1" && (Quickshell.env("ZORIA_TEST_LOCK_PASSWORD") || "") !== ""
+    readonly property string markPath: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/zoria-locked"
 
     PersistentProperties {                        // a reload of the shell keeps the lock (and when it began)
         id: kept
-        reloadableId: "revishLock"
+        reloadableId: "zoriaLock"
         property bool locked: false
         property real since: 0
     }
@@ -94,7 +94,7 @@ Singleton {
         message = ""
         phase = "check"
         if (testAuth) {
-            testCheck.ok = typed === Quickshell.env("REVISH_TEST_LOCK_PASSWORD")
+            testCheck.ok = typed === Quickshell.env("ZORIA_TEST_LOCK_PASSWORD")
             testCheck.restart()
             return
         }

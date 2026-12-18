@@ -1,6 +1,6 @@
 // wf.cpp — Wayfire IPC (JSON over WAYFIRE_SOCKET, a 4-byte little-endian length before each message). The same
 // commands as scripts/wayfire-ipc.py, which the Python tools keep; the shell's resident watchers use this.
-//   revish-helper wf METHOD [JSON] | watch EVENT... | state | state-watch | switch N | front | front-watch
+//   zoria-helper wf METHOD [JSON] | watch EVENT... | state | state-watch | switch N | front | front-watch
 #include "common.hpp"
 #include "parts.hpp"
 
@@ -29,7 +29,7 @@ std::string socketPath() {
 // SDDM's helper lives in the same logind scope. Leave it alive to reap
 // Wayfire and start the greeter. Wayfire handles SIGTERM as a normal shutdown.
 static int logout(const std::string& sid) {
-    if (env("REVISH_REAL_SESSION") != "1" || !env("REVISH_TEST").empty() ||
+    if (env("ZORIA_REAL_SESSION") != "1" || !env("ZORIA_TEST").empty() ||
         sid.empty() || !std::all_of(sid.begin(), sid.end(), [](unsigned char c) { return std::isalnum(c); }) ||
         (!env("XDG_SESSION_ID").empty() && env("XDG_SESSION_ID") != sid)) return 1;
 
@@ -105,8 +105,8 @@ static void watchEvents(const std::vector<std::string>& events, const std::funct
 }
 
 static int places() {
-    std::string n = env("REVISH_WORKSPACES");
-    if (n.empty()) n = trim(readFile(configHome() + "/revish/places"));
+    std::string n = env("ZORIA_WORKSPACES");
+    if (n.empty()) n = trim(readFile(configHome() + "/zoria/places"));
     try { return n.empty() ? 4 : std::stoi(n); } catch (...) { return 4; }
 }
 
@@ -261,7 +261,7 @@ static int focusView(const std::string& appId, const std::string& title) {
 
 int main(const std::vector<std::string>& args) {
     if (args.empty()) {
-        fprintf(stderr, "usage: revish-helper wf METHOD [JSON] | watch EVENT... | state | state-watch | switch N | front | front-watch | where | where-watch | focus APP [TITLE]\n");
+        fprintf(stderr, "usage: zoria-helper wf METHOD [JSON] | watch EVENT... | state | state-watch | switch N | front | front-watch | where | where-watch | focus APP [TITLE]\n");
         return 2;
     }
     const std::string& cmd = args[0];
@@ -278,7 +278,7 @@ int main(const std::vector<std::string>& args) {
     if (cmd == "where-watch") { watchChanges(everywhere); return 0; }
     if (cmd == "state-watch") { watchChanges([] { return joinLines(workspaces("state", 0)); }); return 0; }
     if (cmd == "focus") {
-        if (args.size() < 2) { fprintf(stderr, "usage: revish-helper wf focus APP [TITLE]\n"); return 2; }
+        if (args.size() < 2) { fprintf(stderr, "usage: zoria-helper wf focus APP [TITLE]\n"); return 2; }
         return focusView(args[1], args.size() > 2 ? args[2] : "");
     }
     if (cmd == "watch") {
@@ -292,7 +292,7 @@ int main(const std::vector<std::string>& args) {
     bool ok = false;
     js::Value data = args.size() > 1 ? js::parse(args[1]) : js::Value();
     js::Value v = call(cmd, data, &ok);
-    if (!ok) { fprintf(stderr, "revish-helper wf: no answer from Wayfire\n"); return 1; }
+    if (!ok) { fprintf(stderr, "zoria-helper wf: no answer from Wayfire\n"); return 1; }
     printf("%s\n", js::dump(v).c_str());
     return 0;
 }

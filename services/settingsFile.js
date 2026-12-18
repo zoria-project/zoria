@@ -1,7 +1,20 @@
 // The disk format stays flat. Metadata is never a setting, a preset override or a dirty row.
 .pragma library
 
-var version = 1
+var version = 2
+
+// 2 (2026-12-18): the shell's own programs under its earlier names (revish-files, zaiac-files …) are zoria-*; SHELLAC
+// was revish-music. Pins, the file manager and any list or map of them, at any depth (ROADMAP 189: INDEX's pin).
+var EARLIER_APP = /^(revish|zaiac)-(files|weles|settings|dragnet|nox|raven|setup)(\.desktop)?$/
+function earlierApps(v) {
+    if (typeof v === "string") {
+        if (v === "revish-music" || v === "revish-music.desktop") return v.replace("revish-music", "shellac")
+        return EARLIER_APP.test(v) ? v.replace(/^(revish|zaiac)-/, "zoria-") : v
+    }
+    if (Array.isArray(v)) return v.map(earlierApps)
+    if (v && typeof v === "object") { var o = {}; for (var k in v) o[k] = earlierApps(v[k]); return o }
+    return v
+}
 
 function decode(text) {
     var data
@@ -16,6 +29,8 @@ function decode(text) {
         if (data["config.iconStyle"] === "cde") data["config.iconStyle"] = "theme"
         if (data["config.fastfetchProfile"] === "cde") data["config.fastfetchProfile"] = "maximalist"
     }
+    if (from < 2)
+        for (var k in data) data[k] = earlierApps(data[k])
     return { error: "", values: data }
 }
 

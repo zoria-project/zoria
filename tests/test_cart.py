@@ -12,10 +12,10 @@ Screenshots: .work/shots/cart-*.png
     python3 tests/test_cart.py --stub     (internal: the MPRIS player with a TrackList)
 
 Open work 7.7 (CART as the default interface) adds: pad.py's words, held state, guide long press and one source of
-moves (a pretend pad, REVISH_CART_PAD_STUB, against keys fed for real); the search under Y across games, applications
+moves (a pretend pad, ZORIA_CART_PAD_STUB, against keys fed for real); the search under Y across games, applications
 (a desktop entry of the test's own) and files, typed with the pad on the keyboard on screen, with the real keys and
 with a click; video thumbnails made into the freedesktop cache (ffmpegthumbnailer, and ffmpeg alone); gamescope's
-command line (built, never started: REVISH_CART_DRYRUN=1 and a stub gamescope); the quick menu at the side; and the
+command line (built, never started: ZORIA_CART_DRYRUN=1 and a stub gamescope); the quick menu at the side; and the
 question before sleep from the guide button's long press in a session that starts in CART (nothing sleeps: dry run).
 Screenshots: .work/shots/cart-search*.png, cart-keyboard.png, cart-quick-menu.png, cart-gamescope.png, cart-sleep.png
 """
@@ -222,7 +222,7 @@ def unit_checks(check, base, vids):
         check(False, "python-evdev is missing: pad.py's words were not checked")
 
     def command(opts, **envs):
-        env = {**os.environ, "REVISH_CART_GAMESCOPE": str(base / "bin/gamescope"), "REVISH_CART_STEAM_RUNNING": "0", **envs}
+        env = {**os.environ, "ZORIA_CART_GAMESCOPE": str(base / "bin/gamescope"), "ZORIA_CART_STEAM_RUNNING": "0", **envs}
         out = subprocess.run([sys.executable, str(ROOT / "modules/cart/steam.py"), "command", "401", json.dumps(opts)],
                              capture_output=True, text=True, env=env).stdout
         return json.loads(out or "{}")
@@ -236,15 +236,15 @@ def unit_checks(check, base, vids):
     r = command({"gamescope": True, "full": False, "scale": "stretch", "fps": 0, "width": 1280, "height": 720})
     check("-f" not in r["argv"] and r["argv"][r["argv"].index("-S") + 1] == "stretch" and "-r" not in r["argv"],
           f"gamescope windowed, stretched, no frame limit {r.get('argv')}")
-    r = command({"gamescope": True}, REVISH_CART_GAMESCOPE="none")
+    r = command({"gamescope": True}, ZORIA_CART_GAMESCOPE="none")
     check(r.get("argv") == ["steam", "steam://rungameid/401"] and "not installed" in r["hint"], f"no gamescope: plain Steam and a hint {r}")
-    r = command({"gamescope": True}, REVISH_CART_STEAM_RUNNING="1")
+    r = command({"gamescope": True}, ZORIA_CART_STEAM_RUNNING="1")
     check(r.get("argv") == ["steam", "steam://rungameid/401"] and "already running" in r["hint"], f"Steam already up: plain Steam and a hint {r}")
 
     # thumbnails: the freedesktop cache, MD5 of the URI, PNG with Thumb::URI and Thumb::MTime
     for tool in ("", "ffmpeg"):
         cache = base / f"cache-{tool or 'default'}"
-        env = {**os.environ, "XDG_CACHE_HOME": str(cache), "REVISH_CART_THUMBNAILER": tool}
+        env = {**os.environ, "XDG_CACHE_HOME": str(cache), "ZORIA_CART_THUMBNAILER": tool}
         video, empty = vids / "Sea trip.mkv", vids / "Birthday.mkv"
         out = subprocess.run([sys.executable, str(ROOT / "modules/cart/thumbs.py"), str(video), str(empty)], capture_output=True, text=True, env=env).stdout
         lines = [json.loads(x) for x in out.splitlines() if x.strip()]
@@ -254,10 +254,10 @@ def unit_checks(check, base, vids):
         check(len(lines) == 2 and lines[0].get("thumb") == str(want) and keys.get("Thumb::URI") == uri
               and keys.get("Thumb::MTime") == str(int(video.stat().st_mtime)) and want.read_bytes()[:4] == b"\x89PNG",
               f"thumbs.py ({tool or 'ffmpegthumbnailer when present'}): large/MD5(URI).png with Thumb::URI and Thumb::MTime {lines[:1]} {keys}")
-        check(lines[1:] == [{"path": str(empty), "fail": True}] and any((cache / "thumbnails/fail/revish-cart").glob("*.png")),
+        check(lines[1:] == [{"path": str(empty), "fail": True}] and any((cache / "thumbnails/fail/zoria-cart").glob("*.png")),
               f"thumbs.py: an unreadable video is recorded under fail/ and not tried again {lines[1:]}")
     # files.py search
-    env = {**os.environ, "REVISH_CART_SEARCH_DIRS": ":".join(str(base / d) for d in ("Pictures", "Videos", "Music", "Documents"))}
+    env = {**os.environ, "ZORIA_CART_SEARCH_DIRS": ":".join(str(base / d) for d in ("Pictures", "Videos", "Music", "Documents"))}
     found = json.loads(subprocess.run([sys.executable, str(ROOT / "modules/cart/files.py"), "search", "HOLIDAY"], capture_output=True, text=True, env=env).stdout)
     check(len(found) == 5 and all(f["kind"] == "picture" for f in found), f"files.py search: five pictures for 'HOLIDAY' {[f['name'] for f in found]}")
     found = json.loads(subprocess.run([sys.executable, str(ROOT / "modules/cart/files.py"), "search", "orch", "notes"], capture_output=True, text=True, env=env).stdout)
@@ -376,7 +376,7 @@ def seventy_seven(cart, state, wait, key, shot, wf, pad_file, base, env, check):
 
     cart("open")
     s = wait(lambda s: s.get("active") and s.get("focus") == "home:continue" and s.get("videoThumbs") == 1, 20)
-    thumbs = list((Path(env["REVISH_WORK"]) / "cache/thumbnails/large").glob("*.png"))
+    thumbs = list((Path(env["ZORIA_WORK"]) / "cache/thumbnails/large").glob("*.png"))
     check(s.get("videoThumbs") == 1 and s.get("thumbsMade", 0) >= 1 and len(thumbs) == 1,
           f"a video with no thumbnail gets one, made in the background into the cache ({s.get('videoThumbs')}, {[t.name for t in thumbs]})")
 
@@ -534,7 +534,7 @@ def main():
             fails.append(what)
 
     SHOTS.mkdir(parents=True, exist_ok=True)
-    base = Path(tempfile.mkdtemp(prefix="revish-cart-"))
+    base = Path(tempfile.mkdtemp(prefix="zoria-cart-"))
     steam, pics, vids = fixtures(base)
     unit_checks(check, base, vids)
     out = subprocess.run([sys.executable, str(ROOT / "modules/cart/steam.py"), str(steam)], capture_output=True, text=True).stdout
@@ -543,12 +543,12 @@ def main():
           f"steam.py reads the library, most recently played first, without the redistributables {[g['name'] for g in lib]}")
 
     pad_file = base / "pad"
-    extra = {"REVISH_CART_STEAM": str(steam), "REVISH_CART_PICTURES": str(pics), "REVISH_CART_VIDEOS": str(vids), "REVISH_CART_MUSIC": str(base / "Music"),
+    extra = {"ZORIA_CART_STEAM": str(steam), "ZORIA_CART_PICTURES": str(pics), "ZORIA_CART_VIDEOS": str(vids), "ZORIA_CART_MUSIC": str(base / "Music"),
              # Open work 7.7: a pretend pad, our own search folders and application, a stub gamescope that is never started
              # (dry run: nothing is launched and nothing sleeps), Steam counted as not running, a session that starts in CART
-             "REVISH_CART_PAD_STUB": str(pad_file), "REVISH_CART_DRYRUN": "1", "REVISH_CART_GAMESCOPE": str(base / "bin/gamescope"),
-             "REVISH_CART_STEAM_RUNNING": "0", "REVISH_CART_AT_START": "1", "XDG_DATA_HOME": str(base / "data"),
-             "REVISH_CART_SEARCH_DIRS": ":".join(str(base / d) for d in ("Pictures", "Videos", "Music", "Documents"))}
+             "ZORIA_CART_PAD_STUB": str(pad_file), "ZORIA_CART_DRYRUN": "1", "ZORIA_CART_GAMESCOPE": str(base / "bin/gamescope"),
+             "ZORIA_CART_STEAM_RUNNING": "0", "ZORIA_CART_AT_START": "1", "XDG_DATA_HOME": str(base / "data"),
+             "ZORIA_CART_SEARCH_DIRS": ":".join(str(base / d) for d in ("Pictures", "Videos", "Music", "Documents"))}
     log_copy = SHOTS / "cart-session.log"
     with session("STANDARD", plugins_extra=("stipc",), env_extra=extra) as env:
         player = subprocess.Popen([sys.executable, __file__, "--stub"], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -566,7 +566,7 @@ def main():
                 return {}
 
             def wf(method, data=None):
-                r = subprocess.run([str(ROOT / "bin/revish-helper"), "wf", method] + ([json.dumps(data)] if data is not None else []),
+                r = subprocess.run([str(ROOT / "bin/zoria-helper"), "wf", method] + ([json.dumps(data)] if data is not None else []),
                                    env=env, capture_output=True, text=True)
                 return r.stdout
 
@@ -713,7 +713,7 @@ def main():
         finally:
             player.terminate()
             try:
-                log_copy.write_text((Path(env["REVISH_WORK"]) / "qs2.log").read_text(errors="replace"))
+                log_copy.write_text((Path(env["ZORIA_WORK"]) / "qs2.log").read_text(errors="replace"))
             except OSError:
                 pass
 

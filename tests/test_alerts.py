@@ -1,6 +1,6 @@
-"""The critical warnings' probe, `revish-helper alerts` (tools/helper/alerts.cpp): disks, failing drives (UDisks2's
+"""The critical warnings' probe, `zoria-helper alerts` (tools/helper/alerts.cpp): disks, failing drives (UDisks2's
 answer, as busctl gives it), out-of-memory kills and failed services. busctl, systemctl and journalctl are stand-ins on
-the test's own PATH; the disks and /proc/vmstat are the test's (REVISH_ALERTS_MOUNTS, REVISH_ALERTS_VMSTAT)."""
+the test's own PATH; the disks and /proc/vmstat are the test's (ZORIA_ALERTS_MOUNTS, ZORIA_ALERTS_VMSTAT)."""
 import json
 import os
 import subprocess
@@ -10,7 +10,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-HELPER = ROOT / "bin/revish-helper"
+HELPER = ROOT / "bin/zoria-helper"
 sys.path.insert(0, str(ROOT / "tests/shim"))
 from _helper import build, call  # noqa: E402
 
@@ -40,7 +40,7 @@ class Probe(unittest.TestCase):
             (bin_dir / name).write_text("#!/bin/sh\n" + body + "\n")
             (bin_dir / name).chmod(0o755)
         (Path(tmp) / "vmstat").write_text(vmstat)
-        env = {"PATH": f"{bin_dir}:/usr/bin:/bin", "HOME": tmp, "REVISH_ALERTS_MOUNTS": tmp, "REVISH_ALERTS_VMSTAT": str(Path(tmp) / "vmstat")}
+        env = {"PATH": f"{bin_dir}:/usr/bin:/bin", "HOME": tmp, "ZORIA_ALERTS_MOUNTS": tmp, "ZORIA_ALERTS_VMSTAT": str(Path(tmp) / "vmstat")}
         r = subprocess.run([str(HELPER), "alerts"], env=env, capture_output=True, text=True, timeout=30)
         self.assertEqual(r.returncode, 0, r.stderr)
         return json.loads(r.stdout)
@@ -76,7 +76,7 @@ class Wiring(unittest.TestCase):
         read = lambda p: (ROOT / p).read_text()
         self.assertRegex(read("modules/bar/Bar.qml"), r"AlertChip \{[^}]*\}")      # with its island group since the islands (7.x)
         self.assertIn("model: Alerts.shown", read("modules/notifications/Popups.qml"))
-        self.assertIn('[Quickshell.shellPath("bin/revish-helper"), "alerts"]', read("services/Alerts.qml"))
+        self.assertIn('[Quickshell.shellPath("bin/zoria-helper"), "alerts"]', read("services/Alerts.qml"))
         settings = read("services/Settings.qml")
         for key in ("alertsEnabled", "alertBattery", "alertDisk", "alertTemp", "alertSmart", "alertOom", "alertUnits"):
             self.assertRegex(settings, rf'group: "ALERTS", target: "config", key: "{key}".*noPreset: true')

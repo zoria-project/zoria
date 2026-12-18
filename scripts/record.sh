@@ -12,8 +12,11 @@
 # Spectacle's own recorder as a fallback — that one you stop from its notification/tray.
 set -u
 
+# a session started under the shell's earlier names carries REVISH_* or ZAIAC_* (ROADMAP 75); never read in a test,
+# and a folder only inside $HOME
+[ -n "${ZORIA_COMPOSITOR:-}${ZORIA_TEST:-}" ] || { ZORIA_COMPOSITOR=${REVISH_COMPOSITOR:-${ZAIAC_COMPOSITOR:-}}; [ -n "$ZORIA_COMPOSITOR" ] || unset ZORIA_COMPOSITOR; }
 backend() {
-    if case "${REVISH_COMPOSITOR:-}" in labwc|hyprland|wayfire) true ;; *) false ;; esac && command -v wf-recorder >/dev/null 2>&1; then echo wlroots
+    if case "${ZORIA_COMPOSITOR:-}" in labwc|hyprland|wayfire) true ;; *) false ;; esac && command -v wf-recorder >/dev/null 2>&1; then echo wlroots
     elif command -v gpu-screen-recorder >/dev/null 2>&1; then echo gsr
     elif command -v spectacle >/dev/null 2>&1 && spectacle --help 2>&1 | grep -q -- "--record"; then echo spectacle
     else echo none
@@ -26,7 +29,7 @@ backend)
     ;;
 run)
     mode=${2:-region}
-    file=${3:-$HOME/Videos/revish.mp4}
+    file=${3:-$HOME/Videos/zoria.mp4}
     fps=${4:-60}
     audio=${5:-0}
     mkdir -p "$(dirname "$file")"

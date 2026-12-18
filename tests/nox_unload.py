@@ -1,5 +1,5 @@
 """NOX lets its models go when it is done (ROADMAP 198), in a private labwc session with the idle time in seconds
-(REVISH_NOX_IDLE_MS): a model NOX started (tests/bin/llama-server, a stand-in) is stopped after the last answer and
+(ZORIA_NOX_IDLE_MS): a model NOX started (tests/bin/llama-server, a stand-in) is stopped after the last answer and
 started again by the next request, which waits for it and keeps the conversation; with the setting at 0 it stays; a
 server NOX did not start (a router-mode stand-in in this process) is asked to unload instead. Ollama (tests/bin/ollama,
 at a free port through OLLAMA_HOST): one that already runs is only asked to unload, one NOX started is stopped when done
@@ -37,9 +37,9 @@ def free_port():
 
 
 def main():
-    if not (ROOT / "bin/revish-nox").exists():
+    if not (ROOT / "bin/zoria-nox").exists():
         subprocess.run(["sh", str(ROOT / "scripts/build-apps.sh"), "--only", "nox"], check=True)
-    tmp = Path(tempfile.mkdtemp(prefix="revish-nox-unload-"))
+    tmp = Path(tempfile.mkdtemp(prefix="zoria-nox-unload-"))
     models = tmp / "models"
     models.mkdir()
     (models / "tiny.gguf").write_text("x")
@@ -48,7 +48,7 @@ def main():
     extra = {"config.noxServer": url, "config.noxWorkspace": str(tmp), "config.noxUnloadAfter": 1}
     oport = free_port()
     ourl = f"http://127.0.0.1:{oport}"
-    env_extra = {"REVISH_NOX_ONLY_SERVER": "1", "REVISH_NOX_MODEL_DIRS": str(models), "REVISH_NOX_IDLE_MS": "3000", "OLLAMA_HOST": f"127.0.0.1:{oport}"}
+    env_extra = {"ZORIA_NOX_ONLY_SERVER": "1", "ZORIA_NOX_MODEL_DIRS": str(models), "ZORIA_NOX_IDLE_MS": "3000", "OLLAMA_HOST": f"127.0.0.1:{oport}"}
     try:
         with session("STANDARD", extra=extra, env_extra=env_extra) as env:
             def call(*a):

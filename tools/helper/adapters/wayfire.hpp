@@ -10,7 +10,7 @@ struct TitleColours { std::string active, inactive, text; };
 
 std::string color(const std::string& c);                    // "r g b a" in 0..1 with four places
 TitleColours titleColours(const js::Value& t);
-std::string decoConf(const js::Value& t);                   // revish-deco's look file
+std::string decoConf(const js::Value& t);                   // zoria-deco's look file
 std::string decoPlugin(const std::string& home = "");        // "" when none is built for this Wayfire
 std::string activator(const std::string& key);
 std::pair<long long, long long> workspaceGrid(long long n);

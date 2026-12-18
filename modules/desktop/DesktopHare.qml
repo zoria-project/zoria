@@ -108,7 +108,7 @@ PanelWindow {
     color: "transparent"
     mask: Region { item: window.expanded ? window.contentItem : hit }
     WlrLayershell.layer: WlrLayer.Bottom
-    WlrLayershell.namespace: "revish-desktop"
+    WlrLayershell.namespace: "zoria-desktop"
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
 
     HareCare {

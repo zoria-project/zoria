@@ -18,7 +18,7 @@ PanelWindow {
     color: "transparent"
     visible: Ui.help && !Ui.authPending
 
-    WlrLayershell.namespace: "revish-help"
+    WlrLayershell.namespace: "zoria-help"
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: visible ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 

@@ -1,4 +1,4 @@
-"""zsh: the zsh directory of a profile and the prompt (revish-helper)."""
+"""zsh: the zsh directory of a profile and the prompt (zoria-helper)."""
 from pathlib import Path
 
 import tokens as _tokens

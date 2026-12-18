@@ -1,6 +1,6 @@
 // KdeSchemeGallery.qml — every KDE colour scheme installed (the user's and the system's), each as a small window drawn in
 // its own colours: the title bar, a sidebar, a list with a selected row, a button with the focus ring. A click lays the
-// scheme over the shell as its palette (Themes.fromKdeScheme; revish-helper palette --scheme maps the roles), and the push
+// scheme over the shell as its palette (Themes.fromKdeScheme; zoria-helper palette --scheme maps the roles), and the push
 // that follows takes it to GTK, Qt, the frames and the terminal like any colour pack. KDE's own choice is marked.
 import QtQuick
 import QtQuick.Layouts
@@ -30,7 +30,7 @@ ColumnLayout {
 
     Process {
         id: lister
-        command: [Quickshell.shellPath("bin/revish-helper"), "palette", "--schemes"]
+        command: [Quickshell.shellPath("bin/zoria-helper"), "palette", "--schemes"]
         stdout: StdioCollector {
             onStreamFinished: {
                 try { root.schemes = JSON.parse(text) } catch (e) { root.schemes = [] }

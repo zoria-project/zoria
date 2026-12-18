@@ -1,4 +1,4 @@
-"""toolkit: GTK, Qt and KDE colours (revish-helper)."""
+"""toolkit: GTK, Qt and KDE colours (zoria-helper)."""
 from pathlib import Path
 
 import tokens as _tokens

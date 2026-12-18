@@ -1,5 +1,5 @@
-// plugins.cpp — ReviSH's local plugin packages (services/Plugins.qml). Installing never runs a plugin's code.
-//   revish-helper plugins [--root DIR] list | export DIR | verify DIR | restore DIR | install FOLDER | remove ID | check FOLDER
+// plugins.cpp — ZORIA's local plugin packages (services/Plugins.qml). Installing never runs a plugin's code.
+//   zoria-helper plugins [--root DIR] list | export DIR | verify DIR | restore DIR | install FOLDER | remove ID | check FOLDER
 // A package is a folder with plugin.json (id, name, version, author, license, description, entry, apiVersion 1) and
 // its QML; the entry must be a .qml file inside the folder; no links and no special files are taken. It is copied
 // into a staging folder next to the others, checked again there, then moved into place.
@@ -243,7 +243,7 @@ static void registry(const std::string& action, const std::string& root, const s
 
 int main(const std::vector<std::string>& argsIn) {
     std::vector<std::string> args = argsIn;
-    std::string root = env("XDG_DATA_HOME", env("HOME") + "/.local/share") + "/revish/plugins";
+    std::string root = env("XDG_DATA_HOME", env("HOME") + "/.local/share") + "/zoria/plugins";
     if (args.size() >= 2 && args[0] == "--root") { root = args[1]; args.erase(args.begin(), args.begin() + 2); }
     try {
         if (args.size() == 2 && (args[0] == "export" || args[0] == "verify" || args[0] == "restore")) {
@@ -267,7 +267,7 @@ int main(const std::vector<std::string>& argsIn) {
         fprintf(stderr, "%s\n", e.what());
         return 1;
     }
-    fprintf(stderr, "usage: revish-helper plugins [--root DIR] list | export DIR | verify DIR | restore DIR | install FOLDER | remove ID\n");
+    fprintf(stderr, "usage: zoria-helper plugins [--root DIR] list | export DIR | verify DIR | restore DIR | install FOLDER | remove ID\n");
     return 2;
 }
 

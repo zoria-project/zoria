@@ -75,7 +75,7 @@ ShellRoot {
 }
 """)
             env = dict(HOME=tmp, XDG_RUNTIME_DIR=tmp, PATH=os.environ["PATH"], LANG="C.UTF-8",
-                       QT_QPA_PLATFORM="offscreen", QT_QUICK_BACKEND="software", REVISH_TEST="1",
+                       QT_QPA_PLATFORM="offscreen", QT_QUICK_BACKEND="software", ZORIA_TEST="1",
                        DBUS_SESSION_BUS_ADDRESS="disabled:", QT_FORCE_STDERR_LOGGING="1")
             result = subprocess.run(["qs", "--no-color", "-p", tmp], env=env, cwd=tmp,
                                     stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=15)

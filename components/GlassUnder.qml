@@ -1,7 +1,7 @@
 // GlassUnder.qml — on Wayfire, a bare surface exactly under one glass shape of a larger window.
 // Wayfire 0.11 blurs a whole surface, picked by its namespace (no blur protocol), so a full-screen window
 // such as the launcher cannot be blurred where its glass is and nowhere else. This surface sits on the
-// layer below at the glass's place; Wayfire blurs what lies behind it ("revish-glass" is in the rule,
+// layer below at the glass's place; Wayfire blurs what lies behind it ("zoria-glass" is in the rule,
 // tools/helper/adapters/wayfire.cpp) and the window above shows that through its translucent glass.
 // Wayfire shows the blur in proportion to the surface's own alpha (none at 0, whole from about half), so
 // this surface carries the glass's tint at that strength and the glass above leaves its own tint out
@@ -34,6 +34,6 @@ PanelWindow {
     }
     mask: Region {}
     WlrLayershell.layer: WlrLayer.Top
-    WlrLayershell.namespace: "revish-glass"
+    WlrLayershell.namespace: "zoria-glass"
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
 }

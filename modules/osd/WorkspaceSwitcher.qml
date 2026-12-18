@@ -18,7 +18,7 @@ PanelWindow {
     color: "transparent"
     visible: Ui.workspaces
 
-    WlrLayershell.namespace: "revish-workspace-switcher"
+    WlrLayershell.namespace: "zoria-workspace-switcher"
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: visible ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 

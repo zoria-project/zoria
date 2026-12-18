@@ -10,7 +10,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-IMAGING = ROOT / "bin/revish-imaging"
+IMAGING = ROOT / "bin/zoria-imaging"
 
 
 def rgb(h):
@@ -40,7 +40,7 @@ class Palette(unittest.TestCase):
     def setUpClass(cls):
         built = subprocess.run(["sh", str(ROOT / "scripts/build-imaging.sh"), "--if-stale"], capture_output=True, text=True)
         if built.returncode != 0 or not IMAGING.exists():
-            raise unittest.SkipTest("revish-imaging cannot be built here: " + built.stderr[-200:])
+            raise unittest.SkipTest("zoria-imaging cannot be built here: " + built.stderr[-200:])
         try:
             from PIL import Image, ImageDraw
         except ImportError:

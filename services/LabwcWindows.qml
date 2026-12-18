@@ -5,7 +5,7 @@
 // workspace as it goes: a new window opens on the workspace in front, and a window that is activated, or stays active
 // while the workspace changes under it (Send to desktop follows the window), is on the one in front. Nothing is
 // switched to find out. A window not seen active since the shell started counts as present everywhere.
-// Loaded only in a labwc session (services/Windows.qml); KWin.current comes from bin/revish-workspaces watch.
+// Loaded only in a labwc session (services/Windows.qml); KWin.current comes from bin/zoria-workspaces watch.
 import QtQuick
 import Quickshell
 import Quickshell.Wayland

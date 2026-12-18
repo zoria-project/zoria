@@ -136,7 +136,7 @@ Singleton {
         // then to asking Plasma (whose config file lags behind by a while)
         Settings.importPalette("wallpaper", path || Wallpaper.current)
     }
-    // one of KDE's colour schemes (revish-helper palette --schemes lists them; TUNER → COLORS shows them all)
+    // one of KDE's colour schemes (zoria-helper palette --schemes lists them; TUNER → COLORS shows them all)
     property bool waitingScheme: false
     function fromKdeScheme(file, name) {
         waitingScheme = true
@@ -186,9 +186,9 @@ Singleton {
         accent: String(Theme.accent), onAccent: String(Theme.onAccent), critical: String(Theme.critical), amber: String(Theme.amber)
     })
     function push() {
-        if (Compositor.hyprland || Compositor.wayfire) Quickshell.execDetached([Quickshell.shellPath("bin/revish-helper"), "apply", "theme", Config.presetName || current || Config.fastfetchProfile]   // the applied preset names the frame; a colour pack or fetch profile only when there is none
+        if (Compositor.hyprland || Compositor.wayfire) Quickshell.execDetached([Quickshell.shellPath("bin/zoria-helper"), "apply", "theme", Config.presetName || current || Config.fastfetchProfile]   // the applied preset names the frame; a colour pack or fetch profile only when there is none
             .concat(palette !== "" ? ["--palette", palette] : []))
-        else if (Compositor.nativeSession) Quickshell.execDetached([Quickshell.shellPath("bin/revish-helper"), "labwc", "theme",
+        else if (Compositor.nativeSession) Quickshell.execDetached([Quickshell.shellPath("bin/zoria-helper"), "labwc", "theme",
             Config.presetName || current || Config.fastfetchProfile, JSON.stringify({bg:String(Theme.bg), fg:String(Theme.fg), accent:String(Theme.accent), fgDim:String(Theme.fgDim), line:String(Theme.line)}), palette])
         if (pushProc.running) { pushPending = true; return }
         const args = ["sh", Quickshell.shellPath("scripts/theme-apply.sh")]
@@ -198,7 +198,7 @@ Singleton {
         if (Config.themeToTerminal) args.push("--alacritty")
         if (Config.themeToShell) args.push("--fish")
         if (args.length === 2) return
-        args.push("--name", current === "" ? "ReviSH" : "ReviSH " + current)
+        args.push("--name", current === "" ? "ZORIA" : "ZORIA " + current)
         args.push("--font", String(Theme.font))
         const c = {
             bg: String(Theme.bg), bgAlt: String(Theme.bgAlt), bgRaised: String(Theme.bgRaised),

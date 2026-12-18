@@ -30,7 +30,7 @@ PanelWindow {
     exclusionMode: ExclusionMode.Ignore
     color: "transparent"
     WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.namespace: "revish-desktop-edit"
+    WlrLayershell.namespace: "zoria-desktop-edit"
     WlrLayershell.keyboardFocus: home ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand
 
     readonly property color ink: Theme.accent

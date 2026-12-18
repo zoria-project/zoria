@@ -14,7 +14,7 @@ __pycache__/
 # work files: drafts, archives, scratch screenshots, private notes (never published)
 .work/
 
-# ReviSH's own programs, built here (scripts/build-*.sh)
+# ZORIA's own programs, built here (scripts/build-*.sh)
 /bin/
 packaging/arch/*.tar.gz
 packaging/arch/*.pkg.tar.zst

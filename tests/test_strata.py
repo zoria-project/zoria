@@ -57,8 +57,8 @@ class Keeping(unittest.TestCase):
 
     def test_where_it_is_kept(self):
         j = read("services/Journal.qml")
-        self.assertIn('"/revish/strata"', j)                                        # the record: the state folder
-        self.assertIn('Quickshell.env("REVISH_JOURNAL_DIR") || (home + "/" + Config.journalDir)', j)
+        self.assertIn('"/zoria/strata"', j)                                        # the record: the state folder
+        self.assertIn('Quickshell.env("ZORIA_JOURNAL_DIR") || (home + "/" + Config.journalDir)', j)
         self.assertIn('root.entryDir + "/" + day + ".md"', j)                     # your words: one markdown file a day
         self.assertIn("if (pendingDate !== \"\" && pendingDate !== viewDate) flushEntry()", j)   # never into another day
 

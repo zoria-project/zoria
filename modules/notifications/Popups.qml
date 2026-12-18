@@ -27,7 +27,7 @@ PanelWindow {
     // a critical warning's card stays pinned on top (services/Alerts.qml), the sidebar open or not
     visible: (Alerts.shown.length > 0 || Notifs.visiblePopups.length > 0 && !Ui.sidebar) && !Debug.off("popups")
 
-    WlrLayershell.namespace: "revish-notifications"
+    WlrLayershell.namespace: "zoria-notifications"
     WlrLayershell.layer: WlrLayer.Overlay
 
     ColumnLayout {

@@ -43,11 +43,14 @@ inline QString envDir(const char* var, const QString& fallback) { QString v = qE
 inline QString cacheDir() { return envDir("XDG_CACHE_HOME", QDir::homePath() + "/.cache") + "/shellac"; }
 inline QString stateDir() { return envDir("XDG_STATE_HOME", QDir::homePath() + "/.local/state") + "/shellac"; }
 inline QString dataDir() { return envDir("XDG_DATA_HOME", QDir::homePath() + "/.local/share") + "/shellac"; }
-// Settings are the user's, not a look's. A ReviSH session points XDG_CONFIG_HOME at a private folder it keeps the look's
-// files in and names the real one in REVISH_BASE_CONFIG_HOME: that one is SHELLAC's, so its stations, podcasts and
-// equaliser are the same under every look and outside the shell.
+// Settings are the user's, not a look's. A ZORIA session points XDG_CONFIG_HOME at a private folder it keeps the look's
+// files in and names the real one in ZORIA_BASE_CONFIG_HOME (REVISH_ or ZAIAC_BASE_CONFIG_HOME under the shell's
+// earlier names): that one is SHELLAC's, so its stations, podcasts and equaliser are the same under every look and
+// outside the shell.
 inline QString configHome() {
-    QString base = qEnvironmentVariable("REVISH_BASE_CONFIG_HOME");
+    QString base = qEnvironmentVariable("ZORIA_BASE_CONFIG_HOME");
+    if (base.isEmpty()) base = qEnvironmentVariable("REVISH_BASE_CONFIG_HOME");
+    if (base.isEmpty()) base = qEnvironmentVariable("ZAIAC_BASE_CONFIG_HOME");
     return base.isEmpty() ? envDir("XDG_CONFIG_HOME", QDir::homePath() + "/.config") : base;
 }
 inline QString configDir() { return configHome() + "/shellac"; }
@@ -163,6 +166,17 @@ inline bool trackLess(const Track& a, const Track& b) {       // artist, album (
     return a.title.localeAwareCompare(b.title) < 0;
 }
 
+// Whether a folder is already read as part of the library: the same folder (links resolved) or one inside a folder of it.
+inline bool coveredBy(const QString& folder, const QStringList& roots) {
+    const QString f = QFileInfo(folder).canonicalFilePath();
+    if (f.isEmpty()) return false;
+    for (const QString& r : roots) {
+        const QString c = QFileInfo(r).canonicalFilePath();
+        if (!c.isEmpty() && (f == c || f.startsWith(c.endsWith('/') ? c : c + '/'))) return true;
+    }
+    return false;
+}
+
 // every audio file under the roots; tags come from the cache while the file has not changed. `progress` is told now and then.
 template <class Progress>
 inline std::vector<Track> scan(const QStringList& roots, Progress progress) {
@@ -171,6 +185,8 @@ inline std::vector<Track> scan(const QStringList& roots, Progress progress) {
     if (db.value("_v").toInt() != 1) db = {};
     QJsonObject fresh{{"_v", 1}};
     std::vector<Track> out;
+    // a file is known by where it really is (links resolved): the same folder reached twice, through a link to it or as
+    // a folder inside another one already read, adds nothing a second time
     QSet<QString> seen;
     for (const QString& root : roots) {
         QDirIterator it(root, QDir::Files | QDir::Readable, QDirIterator::Subdirectories | QDirIterator::FollowSymlinks);
@@ -179,8 +195,9 @@ inline std::vector<Track> scan(const QStringList& roots, Progress progress) {
             QFileInfo fi(p);
             if (!AUDIO_EXT.contains(fi.suffix().toLower()) || fi.fileName().startsWith('.')) continue;
             p = fi.absoluteFilePath();
-            if (seen.contains(p)) continue;
-            seen.insert(p);
+            const QString real = fi.canonicalFilePath();
+            if (seen.contains(real.isEmpty() ? p : real)) continue;
+            seen.insert(real.isEmpty() ? p : real);
             qint64 mt = fi.lastModified().toMSecsSinceEpoch();
             QJsonObject old = db.value(p).toObject();
             Track t;

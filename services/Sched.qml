@@ -1,4 +1,4 @@
-// Sched.qml — systemd timers + crontab (bin/revish-helper sched), actions and a user-timer wizard.
+// Sched.qml — systemd timers + crontab (bin/zoria-helper sched), actions and a user-timer wizard.
 // System units need root: those actions go through pkexec (the panel steps aside for the dialog).
 pragma Singleton
 import QtQuick
@@ -89,7 +89,7 @@ Singleton {
 
     Process {
         id: listProc
-        command: [Quickshell.shellPath("bin/revish-helper"), "sched"]
+        command: [Quickshell.shellPath("bin/zoria-helper"), "sched"]
         stdout: StdioCollector {
             onStreamFinished: {
                 root.loading = false

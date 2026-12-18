@@ -12,7 +12,7 @@ NOW, OLD = "a" * 40, "b" * 40
 
 class PluginCheckTests(unittest.TestCase):
     def setUp(self):
-        self.tmp = Path(tempfile.mkdtemp(prefix="revish-hyprplugins-"))
+        self.tmp = Path(tempfile.mkdtemp(prefix="zoria-hyprplugins-"))
         self.addCleanup(lambda: __import__("shutil").rmtree(self.tmp, ignore_errors=True))
         bin_dir = self.tmp / "bin"
         bin_dir.mkdir()
@@ -24,7 +24,7 @@ class PluginCheckTests(unittest.TestCase):
             f.write_text("#!/bin/sh\n" + body + "\n")
             f.chmod(f.stat().st_mode | stat.S_IXUSR)
         self.dest = self.tmp / "plugins"
-        self.env = dict(os.environ, PATH=f"{bin_dir}:{os.environ['PATH']}", REVISH_HYPR_PLUGINS=str(self.dest),
+        self.env = dict(os.environ, PATH=f"{bin_dir}:{os.environ['PATH']}", ZORIA_HYPR_PLUGINS=str(self.dest),
                         XDG_CACHE_HOME=str(self.tmp / "cache"))
 
     def run_script(self, flag):

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MPL-2.0
-"""Weles's windows as files (ROADMAP 174): bin/revish-weles serves them like acme; bin/weles-plain serves nothing."""
+"""Weles's windows as files (ROADMAP 174): bin/zoria-weles serves them like acme; bin/weles-plain serves nothing."""
 import errno
 import os
 import signal
@@ -12,7 +12,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-ZORIA, PLAIN = ROOT / "bin/revish-weles", ROOT / "bin/weles-plain"
+ZORIA, PLAIN = ROOT / "bin/zoria-weles", ROOT / "bin/weles-plain"
 
 
 def session(home):
@@ -34,7 +34,7 @@ def wait(cond, what, timeout=10):
     raise AssertionError(what)
 
 
-@unittest.skipUnless(ZORIA.exists() and os.path.exists("/dev/fuse"), "needs bin/revish-weles and /dev/fuse")
+@unittest.skipUnless(ZORIA.exists() and os.path.exists("/dev/fuse"), "needs bin/zoria-weles and /dev/fuse")
 class WindowsAsFiles(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()

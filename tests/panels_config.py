@@ -26,7 +26,7 @@ def check(ok, what):
 def main():
     SHOTS.mkdir(parents=True, exist_ok=True)
     with session("standard") as env:
-        work = Path(env["REVISH_WORK"])
+        work = Path(env["ZORIA_WORK"])
         shell = int((work / "qs.pid").read_text())
 
         def ipc(*a):

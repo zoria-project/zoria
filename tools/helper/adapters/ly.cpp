@@ -120,7 +120,7 @@ std::string full(const std::string& preset, const std::string& current) {
         }
     for (auto& [k, v] : data()["simple"].o) values[k] = v.str();
     for (auto& [k, v] : look) values[k] = v;
-    std::vector<std::string> out = {"# ReviSH login: " + preset + ". Written from scratch by revish-helper (adapter ly); it replaces the whole file.",
+    std::vector<std::string> out = {"# ZORIA login: " + preset + ". Written from scratch by zoria-helper (adapter ly); it replaces the whole file.",
                                     "# Colours are 0xSSRRGGBB (style byte, red, green, blue). Everything outside \"Look\" and \"Animation\" is yours,",
                                     "# carried over from the config that was installed when this was made."};
     for (auto& g : data()["groups"].a) {

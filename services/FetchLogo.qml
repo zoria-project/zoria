@@ -1,7 +1,7 @@
 pragma Singleton
 // FetchLogo.qml: the fetch's logo follows the preset. integrations/fastfetch/logos/logos.json names a logo and its
 // colours for each preset (a sub-preset not named there takes its head's). The logo is written, in the preset's own
-// colours, to ~/.cache/revish/fetch-logo.txt, which integrations/fastfetch/config.jsonc prints (falling back to the
+// colours, to ~/.cache/zoria/fetch-logo.txt, which integrations/fastfetch/config.jsonc prints (falling back to the
 // hare without it). On, a copy of that config goes beside it (fetch.jsonc), and fish's fastfetch (conf.d/zoria.fish)
 // runs with it, even when you have a fastfetch config of your own. Off (config.presetFetch), both files go: your own
 // ~/.config/fastfetch is used as it is (or the hare without one). Your own config is never touched either way.
@@ -12,10 +12,10 @@ import qs.config
 
 Singleton {
     id: root
-    // A test session (REVISH_TEST) writes only where its test points it: else every private shell of a test run would
+    // A test session (ZORIA_TEST) writes only where its test points it: else every private shell of a test run would
     // put its own preset's logo over the real one in your home.
-    readonly property string target: Quickshell.env("REVISH_FETCH_LOGO")
-        || (Quickshell.env("REVISH_TEST") === "1" ? "" : Quickshell.env("HOME") + "/.cache/revish/fetch-logo.txt")
+    readonly property string target: Quickshell.env("ZORIA_FETCH_LOGO")
+        || (Quickshell.env("ZORIA_TEST") === "1" ? "" : Quickshell.env("HOME") + "/.cache/zoria/fetch-logo.txt")
     property var table: ({})
     // the preset whose logo is shown: the one named in the table, else its head's
     readonly property string preset: Config.presetName

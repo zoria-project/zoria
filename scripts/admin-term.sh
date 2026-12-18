@@ -4,7 +4,7 @@
 #   log   the panel runs every GUI action here, visibly (sudo prompts, pacman, journalctl -f …)
 #   user  your own shell for anything the GUI does not cover
 #
-# Both are tmux sessions on a private tmux server (socket "revish-admin", your own tmux and
+# Both are tmux sessions on a private tmux server (socket "zoria-admin", your own tmux and
 # its config are never touched) running your login shell ($SHELL, e.g. fish). One alacritty
 # window ("tty") shows the session picked by the LOG / SHELL tabs; switching tabs just
 # switches its tmux client. Wayland cannot embed another app's window into a layer-shell
@@ -24,14 +24,14 @@
 #   admin-term.sh wait  NAME                 block until NAME is back at its shell prompt
 #   admin-term.sh idle-exit                  "exit" every session sitting at a prompt
 #   admin-term.sh escape NAME                Esc pressed inside a shell (tmux key binding)
-SOCK=revish-admin
+SOCK=zoria-admin
 VERSION=v4
 SELF=$(readlink -f "$0" 2>/dev/null || echo "$0")
 USER_SHELL=${SHELL:-/bin/sh}
 SHELLS_RE='^(fish|bash|zsh|sh|dash|ksh|mksh|nu|elvish|xonsh)$'
 
 t() { tmux -L "$SOCK" "$@"; }
-cls() { echo "revish-admin-$1"; }
+cls() { echo "zoria-admin-$1"; }
 find_win() { kdotool search --class "^$(cls "$1")\$" 2>/dev/null | head -n 1; }
 
 at_prompt() {
@@ -68,11 +68,11 @@ ensure_session() {
 }
 
 cleanup_legacy() {
-    # v1/v2: window "revish-admin-term" + a session on the default tmux server; v3: one window per shell
-    for old in $(kdotool search --class '^revish-admin-(term|log|user)$' 2>/dev/null); do
+    # v1/v2: window "zoria-admin-term" + a session on the default tmux server; v3: one window per shell
+    for old in $(kdotool search --class '^zoria-admin-(term|log|user)$' 2>/dev/null); do
         kdotool windowclose "$old" >/dev/null 2>&1
     done
-    tmux has-session -t revish-admin 2>/dev/null && tmux kill-session -t revish-admin 2>/dev/null
+    tmux has-session -t zoria-admin 2>/dev/null && tmux kill-session -t zoria-admin 2>/dev/null
     return 0
 }
 
@@ -100,11 +100,11 @@ place)
     ensure_session "$session" || { echo "NOSESSION"; exit 1; }
     id=$(find_win "$name")
     # windows from an older version of this script: replace
-    if [ -n "$id" ] && [ "$(kdotool getwindowname "$id" 2>/dev/null)" != "revish-admin $name $VERSION" ]; then
+    if [ -n "$id" ] && [ "$(kdotool getwindowname "$id" 2>/dev/null)" != "zoria-admin $name $VERSION" ]; then
         close_win "$name"; id=""
     fi
     if [ -z "$id" ]; then
-        setsid -f alacritty --class "$(cls "$name"),$(cls "$name")" --title "revish-admin $name $VERSION" \
+        setsid -f alacritty --class "$(cls "$name"),$(cls "$name")" --title "zoria-admin $name $VERSION" \
             -o 'window.decorations="None"' -o 'window.dynamic_title=false' \
             -o 'window.startup_mode="Windowed"' -o 'window.padding={x=6,y=4}' \
             -e tmux -L "$SOCK" attach-session -t "$session" >/dev/null 2>&1
@@ -174,7 +174,7 @@ idle-exit)
     ;;
 escape)
     # close the panel first (it closes the windows), then leave the idle shells
-    qs -c revish ipc call admin shellEscape >/dev/null 2>&1 || {
+    qs -c zoria ipc call admin shellEscape >/dev/null 2>&1 || {
         for s in log user; do close_win "$s"; done
         sh "$SELF" idle-exit
     }

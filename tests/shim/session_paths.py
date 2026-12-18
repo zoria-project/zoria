@@ -1,4 +1,4 @@
-"""session_paths: where a session keeps its configuration (revish-helper profile)."""
+"""session_paths: where a session keeps its configuration (zoria-helper profile)."""
 from pathlib import Path
 
 from _helper import call, path

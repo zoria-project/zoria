@@ -1,4 +1,4 @@
-// alerts.cpp — `revish-helper alerts`: what the critical warnings watch (services/Alerts.qml) and SysMon does not already
+// alerts.cpp — `zoria-helper alerts`: what the critical warnings watch (services/Alerts.qml) and SysMon does not already
 // know, read once a minute. One JSON object:
 //
 //   {"disks": [{"path", "used", "total"}],                  the root and /home (when it is a file system of its own)
@@ -8,7 +8,7 @@
 //    "failed": {"system": [unit…], "user": [unit…]}}        services in the failed state
 //
 // Nothing here needs root, writes anything or waits long: each probe gives up after a few seconds and says nothing then.
-// For the tests: REVISH_ALERTS_MOUNTS (comma-separated paths) and REVISH_ALERTS_VMSTAT (a file) stand in for the machine's;
+// For the tests: ZORIA_ALERTS_MOUNTS (comma-separated paths) and ZORIA_ALERTS_VMSTAT (a file) stand in for the machine's;
 // busctl, systemctl and journalctl are whatever PATH finds.
 #include "common.hpp"
 #include "json.hpp"
@@ -36,7 +36,7 @@ static js::Value disk(const std::string& path) {
 
 static js::Value disks() {
     js::Value out = js::Value::array();
-    std::string mounts = env("REVISH_ALERTS_MOUNTS");
+    std::string mounts = env("ZORIA_ALERTS_MOUNTS");
     if (!mounts.empty()) {
         for (auto& p : split(mounts, ',')) if (!p.empty()) { js::Value d = disk(p); if (!d.isNull()) out.push(d); }
         return out;
@@ -94,7 +94,7 @@ static js::Value smart(bool& available) {
 
 static long long oomKills() {
     std::string text;
-    if (!readFile(env("REVISH_ALERTS_VMSTAT", "/proc/vmstat"), text)) return -1;
+    if (!readFile(env("ZORIA_ALERTS_VMSTAT", "/proc/vmstat"), text)) return -1;
     for (auto& line : split(text, '\n')) {
         auto w = splitWs(line);
         if (w.size() == 2 && w[0] == "oom_kill") return atoll(w[1].c_str());

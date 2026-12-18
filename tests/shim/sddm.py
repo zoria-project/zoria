@@ -1,10 +1,10 @@
-"""sddm: the SDDM login screen (revish-helper)."""
+"""sddm: the SDDM login screen (zoria-helper)."""
 from pathlib import Path
 
 import tokens as _tokens
 from _helper import call, path
 
-INSTALLED = Path("/usr/share/sddm/themes/revish")
+INSTALLED = Path("/usr/share/sddm/themes/zoria")
 
 
 def conf(preset, appearance=None, background=None):

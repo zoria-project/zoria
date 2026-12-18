@@ -1,4 +1,4 @@
-"""terminal_include: foot's and kitty's include line (revish-helper terminal include)."""
+"""terminal_include: foot's and kitty's include line (zoria-helper terminal include)."""
 from _helper import call
 
 

@@ -33,7 +33,7 @@ def main():
     SHOTS.mkdir(parents=True, exist_ok=True)
     with session("standard", plugins_extra=("stipc",)) as env:
         def wf(method, data=None):
-            r = subprocess.run([str(ROOT / "bin/revish-helper"), "wf", method] + ([json.dumps(data)] if data is not None else []),
+            r = subprocess.run([str(ROOT / "bin/zoria-helper"), "wf", method] + ([json.dumps(data)] if data is not None else []),
                                env=env, capture_output=True, text=True)
             return json.loads(r.stdout or "null")
 
@@ -92,12 +92,12 @@ def main():
         wf("stipc/feed_key", {"key": "KEY_ESC", "state": False})
 
         # the mouse: what the INPUT page sets reaches Wayfire's own file
-        helper = [str(ROOT / "bin/revish-helper"), "input", "set"]
+        helper = [str(ROOT / "bin/zoria-helper"), "input", "set"]
         for k, v in (("pointerSpeed", "-20"), ("scrollSpeed", "150"), ("naturalScroll", "on"), ("mouseAccel", "adaptive")):
             subprocess.run(helper + [k, v], env=env, capture_output=True, text=True, timeout=30)
-        ini = "".join(p.read_text() for p in Path(env["XDG_CONFIG_HOME"]).glob("revish/wayfire.ini")) + \
-            "".join(p.read_text() for p in Path(env["REVISH_WORK"]).parent.glob("wayfire.ini")) + \
-            "".join(p.read_text() for p in Path(env["REVISH_WORK"]).glob("wayfire.ini"))
+        ini = "".join(p.read_text() for p in Path(env["XDG_CONFIG_HOME"]).glob("zoria/wayfire.ini")) + \
+            "".join(p.read_text() for p in Path(env["ZORIA_WORK"]).parent.glob("wayfire.ini")) + \
+            "".join(p.read_text() for p in Path(env["ZORIA_WORK"]).glob("wayfire.ini"))
         for line in ("mouse_cursor_speed = -0.2", "mouse_scroll_speed = 1.5", "mouse_natural_scroll = true", "mouse_accel_profile = adaptive"):
             check(line in ini, "INPUT → Wayfire: " + line)
     print("desk keys: all good" if not FAIL else f"desk keys: {len(FAIL)} failed")

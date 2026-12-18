@@ -25,10 +25,10 @@ def main():
 
     built = subprocess.run(["sh", str(ROOT / "scripts/build-apps.sh"), "--if-stale", "--only", "music"], capture_output=True, text=True)
     if built.returncode != 0:
-        print("SKIP  revish-music cannot be built here")
+        print("SKIP  zoria-music cannot be built here")
         return 0
     with session("STANDARD") as env:
-        work = Path(env["REVISH_WORK"])
+        work = Path(env["ZORIA_WORK"])
         song = work / "song.flac"
         subprocess.run(["ffmpeg", "-v", "quiet", "-f", "lavfi", "-i", "sine=frequency=330:duration=40", "-metadata", "title=Test song", "-metadata", "artist=Tester", "-y", str(song)], check=True)
         subprocess.run(["ffmpeg", "-v", "quiet", "-f", "lavfi", "-i", "color=c=0x7755cc:s=300x300", "-frames:v", "1", "-y", str(work / "cover.png")], check=True)
@@ -56,7 +56,7 @@ def main():
         check(state().get("players") == [], "no player yet")
         menv = {**env, "SHELLAC_AO": "null", "XDG_CONFIG_HOME": str(work / "mcfg"), "XDG_STATE_HOME": str(work / "mstate"),
                 "XDG_CACHE_HOME": str(work / "mcache"), "XDG_DATA_HOME": str(work / "mdata")}
-        app = subprocess.Popen([str(ROOT / "bin/revish-music"), str(song)], env=menv, stdout=open(work / "music.log", "w"), stderr=subprocess.STDOUT)
+        app = subprocess.Popen([str(ROOT / "bin/zoria-music"), str(song)], env=menv, stdout=open(work / "music.log", "w"), stderr=subprocess.STDOUT)
         s = until(lambda s: s.get("playing"))
         check(any(p["identity"] == "SHELLAC" and p["playing"] for p in s.get("players", [])), f"the shell lists SHELLAC, playing ({s.get('players')})")
         check(s.get("label") == "Tester — Test song", f"with what it plays ({s.get('label')!r})")

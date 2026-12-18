@@ -39,7 +39,7 @@ ColumnLayout {
 
     Process {
         id: lister
-        command: ["nice", "-n", "10", Quickshell.shellPath("bin/revish-helper"), "icons", "samples"].concat(root.names)
+        command: ["nice", "-n", "10", Quickshell.shellPath("bin/zoria-helper"), "icons", "samples"].concat(root.names)
         stdout: StdioCollector {
             onStreamFinished: {
                 try { root.themes = JSON.parse(text) } catch (e) { root.themes = [] }
@@ -87,7 +87,7 @@ ColumnLayout {
     }
 
     // the catalogue, looked through and installed from here (opened by "Find more…")
-    property bool browsing: Quickshell.env("REVISH_CATALOGUE_OPEN") === "1"      // (the tests open it without a click)
+    property bool browsing: Quickshell.env("ZORIA_CATALOGUE_OPEN") === "1"      // (the tests open it without a click)
     Loader {
         Layout.fillWidth: true
         active: root.browsing

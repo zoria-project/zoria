@@ -1,4 +1,4 @@
-// nox.cpp — NOX, ReviSH's local agent (PRESETS D40, ROADMAP 19; Native Orchestrator of eXecution): Hermeticus's loop,
+// nox.cpp — NOX, ZORIA's local agent (PRESETS D40, ROADMAP 19; Native Orchestrator of eXecution): Hermeticus's loop,
 // carried over to C++ and changed only here. It talks to a local llama-server and to the shell's NOX panel, one JSON
 // object a line: commands on stdin, events on stdout (the protocol below). The panel draws the work three ways from the
 // events: a network of tasks (`task`, `tool`), a tree of files (`file`) and a flow of tokens and work (`context`,
@@ -12,14 +12,14 @@
 //
 // It runs on local models only (PRESETS D45): a server that is not on this machine or the user's own network is refused,
 // nothing is sent to it, until the user overrode that on purpose in the panel (--external). Then every request says
-// where it goes (`request.to`), and the provider's key comes from the Secret Service (secret-tool: service revish-nox,
+// where it goes (`request.to`), and the provider's key comes from the Secret Service (secret-tool: service zoria-nox,
 // host <its host>), never from a file or the command line.
 //
-//   revish-nox --where URL                 "local", or the host a request to that address would leave for
-//   revish-nox --models [--server URL]     which llama-servers answer on this machine and which GGUF files it has, as JSON
-//   revish-nox --unload [--server URL]     ask that server to let its models go (router-mode llama-server, Ollama), as JSON
+//   zoria-nox --where URL                 "local", or the host a request to that address would leave for
+//   zoria-nox --models [--server URL]     which llama-servers answer on this machine and which GGUF files it has, as JSON
+//   zoria-nox --unload [--server URL]     ask that server to let its models go (router-mode llama-server, Ollama), as JSON
 //
-//   revish-nox --server URL [--workspace DIR] [--model NAME] [--max-tokens N] [--max-steps N]
+//   zoria-nox --server URL [--workspace DIR] [--model NAME] [--max-tokens N] [--max-steps N]
 //              [--mode general|desktop|code] [--write ask|allow|never] [--exec ask|allow|never] [--outside ask|allow|never]
 //
 // Events (stdout, "ev"): hello {model, n_ctx, workspace, server, ok, mode, write, exec, outside, grants} · state {busy} · text {kind, delta} ·
@@ -53,7 +53,7 @@ static void out(QJsonObject o, const char* ev) {
 }
 static int estimate(const QString& s) { return int(s.size() / 3.6 + 0.5); }     // ~3.6 characters a token
 
-static const char* SYSTEM = R"(You are NOX, a local agent on the user's desktop (ReviSH, Linux). Workspace: %1.
+static const char* SYSTEM = R"(You are NOX, a local agent on the user's desktop (ZORIA, Linux). Workspace: %1.
 Use tools to act; do not guess file contents.
 - Explore with ls/grep/read (no approval needed), not bash. Read only the lines you need.
 - Change files with edit (copy old text exactly). Use write only for new files; long ones in parts (append=true).
@@ -63,7 +63,7 @@ Use tools to act; do not guess file contents.
 - The desktop's state comes as desktop.md. To act on the desktop, call desktop with one of the actions it lists.
 - If unsure what the user wants, call ask.
 - When done, reply with a short summary. Be brief. No filler.)";
-static const char* SYSTEM_DESKTOP = R"(You are NOX, the agent of the user's desktop (ReviSH, Linux). You see the desktop as desktop.md, which comes
+static const char* SYSTEM_DESKTOP = R"(You are NOX, the agent of the user's desktop (ZORIA, Linux). You see the desktop as desktop.md, which comes
 fresh with every message and again after every action: the windows, the workspaces, the warnings, the notifications,
 what is playing, and the list of actions you may ask for.
 - To do something on the desktop, call desktop with exactly one action id from that list. One action a call; the user
@@ -73,7 +73,7 @@ what is playing, and the list of actions you may ask for.
 - Files are in %1: use ls/grep/read only when the request is about files.
 - If unsure what the user wants, call ask.
 - When done, say in one sentence what you did. No filler.)";
-static const char* SYSTEM_CODE = R"(You are NOX, a coding agent working in the project at %1 (ReviSH, Linux).
+static const char* SYSTEM_CODE = R"(You are NOX, a coding agent working in the project at %1 (ZORIA, Linux).
 - First find your way: ls, grep, read the files that matter (only the lines you need). Do not guess what code says.
 - Make the smallest change that does the job, in the style of the code around it. Change files with edit (copy the old
   text exactly); write is for new files, long ones in parts (append=true). Never write files through bash.
@@ -147,7 +147,7 @@ public:
         if (!away.isEmpty()) {
             llm.hosted = true;
             QProcess st;                                        // the key: from the Secret Service only
-            st.start("secret-tool", {"lookup", "service", "revish-nox", "host", away});
+            st.start("secret-tool", {"lookup", "service", "zoria-nox", "host", away});
             if (st.waitForFinished(8000) && st.exitCode() == 0) llm.key = st.readAllStandardOutput().trimmed();
             if (llm.key.isEmpty()) out({{"text", "no key for " + away + " in the keyring (PROVIDER KEY in the panel)"}}, "info");
         }
@@ -531,13 +531,13 @@ private:
 
 // ---------------------------------------------------------------------------------------------- what models there are
 // The llama-servers that answer on this machine (the one in the settings first, then the usual ports of llama.cpp, LM
-// Studio and Ollama's OpenAI side) and the GGUF files in the folders people keep them in (REVISH_NOX_MODEL_DIRS, a
-// colon-separated list, replaces those: tests; REVISH_NOX_MORE_DIRS adds to them: the settings). The shell shows this and starts llama-server for a file you pick.
+// Studio and Ollama's OpenAI side) and the GGUF files in the folders people keep them in (ZORIA_NOX_MODEL_DIRS, a
+// colon-separated list, replaces those: tests; ZORIA_NOX_MORE_DIRS adds to them: the settings). The shell shows this and starts llama-server for a file you pick.
 static QJsonObject findModels(const QString& configured) {
     QStringList urls{configured.endsWith('/') ? configured.chopped(1) : configured};
     for (const char* u : {"http://127.0.0.1:8080", "http://127.0.0.1:8081", "http://127.0.0.1:8082", "http://127.0.0.1:1234", "http://127.0.0.1:11434"})
         if (!urls.contains(u)) urls << u;
-    if (qEnvironmentVariableIsSet("REVISH_NOX_ONLY_SERVER")) urls = urls.mid(0, 1);       // tests: never knock on the user's own
+    if (qEnvironmentVariableIsSet("ZORIA_NOX_ONLY_SERVER")) urls = urls.mid(0, 1);       // tests: never knock on the user's own
     QJsonArray servers;
     for (const QString& u : urls) {
         Llm llm(u);
@@ -545,12 +545,12 @@ static QJsonObject findModels(const QString& configured) {
         if (si.ok) servers.append(QJsonObject{{"url", u}, {"model", si.model}, {"n_ctx", si.nCtx}});
     }
     const QString home = QDir::homePath();
-    QStringList dirs = qEnvironmentVariableIsSet("REVISH_NOX_MODEL_DIRS")
-        ? qEnvironmentVariable("REVISH_NOX_MODEL_DIRS").split(':', Qt::SkipEmptyParts)
+    QStringList dirs = qEnvironmentVariableIsSet("ZORIA_NOX_MODEL_DIRS")
+        ? qEnvironmentVariable("ZORIA_NOX_MODEL_DIRS").split(':', Qt::SkipEmptyParts)
         : QStringList{home + "/models", home + "/Models", home + "/llama/models", home + "/.cache/llama.cpp", home + "/.local/share/models",
                       home + "/.cache/huggingface/hub", home + "/.lmstudio/models", home + "/.cache/lm-studio/models", "/usr/share/models"};
-    if (!qEnvironmentVariableIsSet("REVISH_NOX_MODEL_DIRS"))            // the user's own folders, on top of the usual ones
-        for (const QString& d : qEnvironmentVariable("REVISH_NOX_MORE_DIRS").split(':', Qt::SkipEmptyParts))
+    if (!qEnvironmentVariableIsSet("ZORIA_NOX_MODEL_DIRS"))            // the user's own folders, on top of the usual ones
+        for (const QString& d : qEnvironmentVariable("ZORIA_NOX_MORE_DIRS").split(':', Qt::SkipEmptyParts))
             dirs << (d.startsWith("~/") ? home + d.mid(1) : d);
     QJsonArray files;
     QSet<QString> seen;
@@ -575,10 +575,10 @@ static QJsonObject findModels(const QString& configured) {
 
 int main(int argc, char** argv) {
     QCoreApplication app(argc, argv);
-    QCoreApplication::setApplicationName("revish-nox");
+    QCoreApplication::setApplicationName("zoria-nox");
     QCommandLineParser p;
     p.addHelpOption();
-    p.addOption({"server", "the llama-server", "URL", qEnvironmentVariable("REVISH_NOX_SERVER", "http://127.0.0.1:8080")});
+    p.addOption({"server", "the llama-server", "URL", qEnvironmentVariable("ZORIA_NOX_SERVER", "http://127.0.0.1:8080")});
     p.addOption({"workspace", "where its files are", "DIR", QDir::currentPath()});
     p.addOption({"model", "the model's name for requests", "NAME"});
     p.addOption({"max-tokens", "the longest answer", "N", "4096"});
@@ -614,7 +614,7 @@ int main(int argc, char** argv) {
     if (p.isSet("zoriafs")) agent.command({{"cmd", "zoriafs"}, {"path", p.value("zoriafs")}, {"quiet", true}});
     agent.external = p.isSet("external");
     // a test's stand-in runs on this machine: only inside a test may it be told to count as somewhere else
-    if (qEnvironmentVariable("REVISH_TEST") == "1" && qEnvironmentVariableIsSet("REVISH_NOX_TEST_AWAY")) agent.testAway = qEnvironmentVariable("REVISH_NOX_TEST_AWAY");
+    if (qEnvironmentVariable("ZORIA_TEST") == "1" && qEnvironmentVariableIsSet("ZORIA_NOX_TEST_AWAY")) agent.testAway = qEnvironmentVariable("ZORIA_NOX_TEST_AWAY");
     agent.command({{"cmd", "policy"}, {"write", p.value("write")}, {"exec", p.value("exec")}, {"outside", p.value("outside")}, {"quiet", true}});
     if (p.value("mode") != "general") agent.command({{"cmd", "mode"}, {"name", p.value("mode")}, {"quiet", true}});
     agent.maxTokens = p.value("max-tokens").toInt();

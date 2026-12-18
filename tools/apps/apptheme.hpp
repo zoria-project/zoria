@@ -1,6 +1,6 @@
-// apptheme.hpp — the desktop's live look for ReviSH's own apps (DRAGNET, INDEX, the music player): the successor of scripts/apptheme.py.
+// apptheme.hpp — the desktop's live look for ZORIA's own apps (DRAGNET, INDEX, the music player): the successor of scripts/apptheme.py.
 //
-// The shell writes every colour and font of its theme to $XDG_STATE_HOME/revish/app-theme.json whenever a preset, a
+// The shell writes every colour and font of its theme to $XDG_STATE_HOME/zoria/app-theme.json whenever a preset, a
 // colour pack or the wallpaper's palette changes it (services/AppTheme.qml). load() reads it over the classic dark look;
 // a value of the wrong kind keeps the default. watch() calls back with the new theme when the file changes, so an open
 // app restyles with the desktop.
@@ -38,7 +38,12 @@ struct Theme {
 inline QString path() {
     QString state = qEnvironmentVariable("XDG_STATE_HOME");
     if (state.isEmpty()) state = QDir::homePath() + "/.local/state";
-    return state + "/revish/app-theme.json";
+    // the shell is ZORIA; under its earlier names it wrote the same file under revish or zaiac
+    const QString now = state + "/zoria/app-theme.json";
+    if (QFile::exists(now)) return now;
+    for (const char* was : {"/revish/app-theme.json", "/zaiac/app-theme.json"})
+        if (QFile::exists(state + was)) return state + was;
+    return now;
 }
 
 inline Theme load() {

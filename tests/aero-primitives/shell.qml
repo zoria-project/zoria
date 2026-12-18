@@ -5,14 +5,14 @@ import qs.components
 import qs.config
 
 // One test page for the AERO primitives (PRESETS 6.15 phase 1). Run: qs -p tests/aero-primitives
-// Set REVISH_BLUR_PROBE_PATTERN=1 for a striped background layer so the blur is visible.
+// Set ZORIA_BLUR_PROBE_PATTERN=1 for a striped background layer so the blur is visible.
 ShellRoot {
     PanelWindow {
-        visible: Quickshell.env("REVISH_BLUR_PROBE_PATTERN") === "1"
+        visible: Quickshell.env("ZORIA_BLUR_PROBE_PATTERN") === "1"
         anchors { top: true; bottom: true; left: true; right: true }
         exclusionMode: ExclusionMode.Ignore
         WlrLayershell.layer: WlrLayer.Background
-        WlrLayershell.namespace: "revish-aero-pattern"
+        WlrLayershell.namespace: "zoria-aero-pattern"
         color: "#eeeeee"
         mask: Region {}
         Repeater {
@@ -27,7 +27,7 @@ ShellRoot {
         anchors.bottom: true
         margins.bottom: 40
         exclusionMode: ExclusionMode.Ignore
-        WlrLayershell.namespace: "revish-aero-primitives"
+        WlrLayershell.namespace: "zoria-aero-primitives"
         color: "transparent"
         BackgroundEffect.blurRegion: bar.blurRegion
 

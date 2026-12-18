@@ -20,7 +20,7 @@ class CalendarSync(unittest.TestCase):
         self.feeds = home / "feeds"
         self.env = dict(PATH=str(home)+":"+os.environ["PATH"], HOME=str(home), XDG_RUNTIME_DIR=str(home),
                         LANG="C.UTF-8", QT_QPA_PLATFORM="offscreen", QT_QUICK_BACKEND="software",
-                        REVISH_TEST="1", DBUS_SESSION_BUS_ADDRESS="disabled:", TZ="Europe/Warsaw")
+                        ZORIA_TEST="1", DBUS_SESSION_BUS_ADDRESS="disabled:", TZ="Europe/Warsaw")
         self.response = home / "fixture"
         today = datetime.date.today()
         self.data = ("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nX-WR-CALNAME:Work\r\nBEGIN:VEVENT\r\nUID:1\r\n"
@@ -82,7 +82,7 @@ printf 200
             self.call("add", url=addr, code=2)
         self.assertFalse((self.home/"request").exists())
 
-    @unittest.skipUnless(shutil.which("qs") and (ROOT/"bin/revish-helper").is_file(), "needs built shell")
+    @unittest.skipUnless(shutil.which("qs") and (ROOT/"bin/zoria-helper").is_file(), "needs built shell")
     def test_ui(self):
         for name in ("config","components","modules","services"):
             shutil.copytree(ROOT/name, self.home/name)

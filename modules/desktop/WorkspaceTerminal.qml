@@ -18,7 +18,7 @@ PanelWindow {
     color: "transparent"
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.layer: WlrLayer.Bottom
-    WlrLayershell.namespace: "revish-desktop-terminal"
+    WlrLayershell.namespace: "zoria-desktop-terminal"
     WlrLayershell.keyboardFocus: passive ? WlrKeyboardFocus.None : WlrKeyboardFocus.OnDemand
     Region { id: emptyInput }
     mask: passive ? emptyInput : null

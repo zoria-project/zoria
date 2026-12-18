@@ -1,4 +1,4 @@
-// Agenda.qml — your events, from the calendars your calendar app keeps on this machine (bin/revish-helper agenda reads .ics files
+// Agenda.qml — your events, from the calendars your calendar app keeps on this machine (bin/zoria-helper agenda reads .ics files
 // and vdir folders; optional subscriptions use local snapshots). Read when the shell starts, when the calendar or CONTROL opens
 // and every quarter of an hour; the calendar popup marks the days that have something and lists the chosen day, CONTROL
 // shows what is next. Sources: Config.calendarSources (comma-separated files or folders; ~ allowed).
@@ -80,7 +80,7 @@ Singleton {
     property bool again: false                    // asked while a read was running: read once more when it ends
     function refresh() {
         if (reader.running) { again = true; return }
-        reader.command = [Quickshell.shellPath("bin/revish-helper"), "agenda"].concat(paths)
+        reader.command = [Quickshell.shellPath("bin/zoria-helper"), "agenda"].concat(paths)
         reader.running = true
     }
     function refreshSoon() { if (Date.now() - readAt > 60000) refresh() }       // opening the calendar twice reads once

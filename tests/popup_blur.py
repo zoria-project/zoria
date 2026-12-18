@@ -57,7 +57,7 @@ def main():
         privatewl.wayfire_call(env, "stipc/feed_button", {"combo": "BTN_LEFT", "mode": "full"})
         time.sleep(2)
         check(qs(env, "bar", "current") == "calendar", "a click on the clock opens the calendar popup")
-        views = json.loads(subprocess.run([str(ROOT / "bin/revish-helper"), "wf", "window-rules/list-views"], env=env,
+        views = json.loads(subprocess.run([str(ROOT / "bin/zoria-helper"), "wf", "window-rules/list-views"], env=env,
                                           capture_output=True, text=True).stdout or "[]")
         popup = next((v for v in views if v["type"] == "unmanaged" and v["geometry"]["width"] > 50), None)
         check(popup is not None and popup["app-id"] == "", "the popup is an unmanaged view without an app id (no blur rule can name it)")

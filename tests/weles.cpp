@@ -645,10 +645,10 @@ int main(int argc, char **argv) {
     workspace.close();
     IntegrationTest::providers(tmp);
     // settings saved under the old name (MIN) come along the first time Weles starts
-    QSettings("revish","min").setValue("welcome/login", "");
-    QSettings("revish","min").setValue("legacy/probe", "carried");
+    QSettings("zoria","min").setValue("welcome/login", "");
+    QSettings("zoria","min").setValue("legacy/probe", "carried");
     Weles win;
-    check(QSettings("revish","weles").value("legacy/probe").toString() == "carried", "settings carried over from MIN");
+    check(QSettings("zoria","weles").value("legacy/probe").toString() == "carried", "settings carried over from MIN");
     win.ensureDocument();
     win.show();
     QTest::qWait(100);
@@ -929,7 +929,7 @@ int main(int argc, char **argv) {
             QTest::keyClick(input, Qt::Key_Down);
         QTest::keyClick(input, Qt::Key_Return);
         QTest::qWait(100);
-        check(QSettings("revish","weles").value("look").toString() == themes.at(pick-1), "theme selection");
+        check(QSettings("zoria","weles").value("look").toString() == themes.at(pick-1), "theme selection");
         const auto paper = fresh->palette().color(QPalette::Base);
         check(fresh->viewport()->palette().color(QPalette::Base) == paper, "stale editor background");
         const auto pixels = fresh->viewport()->grab().toImage();
@@ -945,7 +945,7 @@ int main(int argc, char **argv) {
     check(win.close(), "close session");
     Weles reopened;
     reopened.restoreSession();
-    check(QSettings("revish","weles").value("welcome/nickname").toString()=="Łucja","stored nickname");
+    check(QSettings("zoria","weles").value("welcome/nickname").toString()=="Łucja","stored nickname");
     auto restored = reopened.findChild<QTabWidget *>("documents");
     check(restored->count() == 4, "restore tabs including the file opened via Git");
     check(restored->currentWidget() == reopened.openFile(fresh->path), "restore current file");

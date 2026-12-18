@@ -21,10 +21,10 @@ class Logout(unittest.TestCase):
         (self.root / "bin").mkdir()
         for name in ("logout.sh", "hypr-dispatch.sh"):
             shutil.copy(SCRIPTS / name, self.scripts)
-        helper = self.root / "bin/revish-helper"
+        helper = self.root / "bin/zoria-helper"
         helper.write_text('#!/bin/sh\necho "helper $*" >> "$CALLS"\nexit "${HELPER_RESULT:-0}"\n')
         helper.chmod(0o755)
-        self.env = dict(PATH=tmp.name, CALLS=str(self.log), REVISH_REAL_SESSION="1")
+        self.env = dict(PATH=tmp.name, CALLS=str(self.log), ZORIA_REAL_SESSION="1")
         for cmd in ("dirname", "grep", "sh"):
             (self.root / cmd).symlink_to("/usr/bin/" + cmd)
         for cmd in ("loginctl", "hyprctl", "labwc", "notify-send"):
@@ -69,11 +69,11 @@ esac
         self.assertFalse(any("terminate-session" in line for line in calls))
 
     def test_refuse_mismatched_unknown_and_nested_sessions(self):
-        for env in (dict(REVISH_TEST="1"), dict(REVISH_REAL_SESSION=""),
+        for env in (dict(ZORIA_TEST="1"), dict(ZORIA_REAL_SESSION=""),
                     dict(XDG_SESSION_ID="9"), dict(SID=""), dict(SID="--all"), dict(SID="4 5")):
             calls = self.invoke("wayfire", 1, **env)
             self.assertFalse(any("terminate-session" in line or line.startswith("helper ") for line in calls))
-            if "REVISH_TEST" in env:
+            if "ZORIA_TEST" in env:
                 self.assertEqual(calls, [])
 
 
@@ -96,30 +96,30 @@ class Supervisor(unittest.TestCase):
         self.display = self.root / "wayland-0"
         self.display.touch()  # a stand-in with a real device and inode
         self.env = dict(PATH="/usr/bin", XDG_RUNTIME_DIR=tmp.name, WAYLAND_DISPLAY=self.display.name)
-        self.init = 'set -u; . "$1"; revish_session_init || exit 7; '
+        self.init = 'set -u; . "$1"; zoria_session_init || exit 7; '
 
     def cmd(self, body):
         return ["/bin/sh", "-c", self.init + body, "test", SCRIPTS / "session-common.sh"]
 
     def test_same_display_name_different_session(self):
         result = subprocess.run(self.cmd('''
-            revish_session_alive || exit 1
-            revish_shell_started
-            revish_shell_ended
+            zoria_session_alive || exit 1
+            zoria_shell_started
+            zoria_shell_ended
             mv wayland-0 old
             touch wayland-0
-            if revish_session_alive; then exit 2; fi
-            sh -c '. "$1"; revish_session_init && revish_session_alive' sh "$1"
+            if zoria_session_alive; then exit 2; fi
+            sh -c '. "$1"; zoria_session_init && zoria_session_alive' sh "$1"
         '''), cwd=self.root, env=self.env, timeout=4)
         self.assertEqual(result.returncode, 0)
-        self.assertFalse(list(self.root.glob("revish-quick-exits*")))
+        self.assertFalse(list(self.root.glob("zoria-quick-exits*")))
 
     def test_clean_restart_breaks_crash_streak(self):
         result = subprocess.run(self.cmd('''
             for code in 139 0 0 1 1 0; do
-                revish_shell_started
-                revish_shell_ended "$code"
-                echo "$REVISH_SAFE"
+                zoria_shell_started
+                zoria_shell_ended "$code"
+                echo "$ZORIA_SAFE"
             done
         '''), env=self.env, capture_output=True, text=True, timeout=4)
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -127,7 +127,7 @@ class Supervisor(unittest.TestCase):
 
     def test_stale_socket_after_server_crash(self):
         self.display.with_suffix(".lock").write_text("   2147483647\n")
-        result = subprocess.run(self.cmd("revish_session_alive"), env=self.env, timeout=4)
+        result = subprocess.run(self.cmd("zoria_session_alive"), env=self.env, timeout=4)
         self.assertEqual(result.returncode, 1)
 
     def test_shutdown_and_lock_release(self):

@@ -47,6 +47,6 @@ Path(os.environ['HOME'], 'argv').write_text(json.dumps(sys.argv[1:]))
     cli("weles")
     assert cli("list") == "Weles TUI"
     entry = next((base/"applications").glob("*.desktop")).read_text()
-    assert "--tui" in entry and "Icon=revish-weles" in entry.splitlines()
+    assert "--tui" in entry and "Icon=zoria-weles" in entry.splitlines()
     cli("remove","Weles TUI")
     print("TUI launcher passed")

@@ -1,4 +1,4 @@
-// testhooks.cpp — `revish-helper testcall NAME`: one of the helper's functions, called the way the test suite called the
+// testhooks.cpp — `zoria-helper testcall NAME`: one of the helper's functions, called the way the test suite called the
 // Python it replaced. The arguments come as a JSON array on stdin, the answer goes out as {"ok": value}; an exception
 // as {"error": the Python exception it stands for, "message": …} and exit status 1. Hooks for functions that are
 // private to a part sit at the end of that part's file.
@@ -35,9 +35,9 @@ std::map<std::string, Fn>& registry() {
 }
 
 int main(const std::vector<std::string>& args) {
-    if (args.size() != 1) { fprintf(stderr, "usage: revish-helper testcall NAME < ARGS.json\n"); return 2; }
+    if (args.size() != 1) { fprintf(stderr, "usage: zoria-helper testcall NAME < ARGS.json\n"); return 2; }
     auto it = registry().find(args[0]);
-    if (it == registry().end()) { fprintf(stderr, "revish-helper testcall: no hook %s\n", args[0].c_str()); return 2; }
+    if (it == registry().end()) { fprintf(stderr, "zoria-helper testcall: no hook %s\n", args[0].c_str()); return 2; }
     std::string input((std::istreambuf_iterator<char>(std::cin)), std::istreambuf_iterator<char>());
     auto fail = [](const char* kind, const char* what) {
         printf("%s\n", js::dump(js::Value::object().set("error", kind).set("message", what)).c_str());

@@ -35,7 +35,7 @@ FloatingPanel {
     onVisibleChanged: if (visible) { Locket.refresh(); if (tab === 1) Locket.refreshShards() }
 
     function when(ms) { return ms > 0 ? Qt.formatDate(new Date(ms), "d MMM yyyy") : "" }
-    function sectionOf(i) { return i.group === "revish-locket" ? "LOCKET" : i.group || Locket.collectionLabel(i.collection) || "keyring" }
+    function sectionOf(i) { return i.group === "zoria-locket" ? "LOCKET" : i.group || Locket.collectionLabel(i.collection) || "keyring" }
     // the list: a heading for each group, then its entries
     readonly property var rows: {
         const found = Locket.find(search.text).slice().sort((a, b) => sectionOf(a).localeCompare(sectionOf(b)) || a.label.localeCompare(b.label))

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""revish-deco, ReviSH's Wayfire window frames (integrations/wayfire/revish-deco), in a private headless Wayfire.
+"""zoria-deco, ZORIA's Wayfire window frames (integrations/wayfire/zoria-deco), in a private headless Wayfire.
 
     python3 tests/wdeco.py [PRESET ...]
 
@@ -29,7 +29,7 @@ BUTTONS = "STANDARD"                # the preset whose buttons are clicked: mini
 
 
 def button_centres(conf, width, border):
-    """Where each button's middle is, from the frame's left edge: the plugin's own layout (revish-deco.cpp, layout())."""
+    """Where each button's middle is, from the frame's left edge: the plugin's own layout (zoria-deco.cpp, layout())."""
     th = int(conf["title_height"])
     size = min(max(int(conf.get("button_size", max(18, th - 4))), 12), max(12, th - 2))
     wide = int(size * 1.25 + 0.5) if conf.get("button_style", "flat") == "flat" else size
@@ -58,19 +58,19 @@ class Session:
         run = work / "run"
         run.mkdir(mode=0o700, parents=True, exist_ok=True)
         cfg = work / "config"
-        os.environ.update(REVISH_BASE_CONFIG_HOME=str(cfg), REVISH_DECO_SO=str(plugin))
+        os.environ.update(ZORIA_BASE_CONFIG_HOME=str(cfg), ZORIA_DECO_SO=str(plugin))
         try:
             apply.apply("wayfire", preset, out=str(work / "wayfire.ini"))
         finally:
-            os.environ.pop("REVISH_BASE_CONFIG_HOME", None)
-            os.environ.pop("REVISH_DECO_SO", None)
+            os.environ.pop("ZORIA_BASE_CONFIG_HOME", None)
+            os.environ.pop("ZORIA_DECO_SO", None)
         ini = (work / "wayfire.ini").read_text()
         ini = re.sub(r"^(plugins = .*)$", r"\1 stipc", ini, count=1, flags=re.M)
         (work / "wayfire.ini").write_text(ini + "\n[place]\nmode = center\n")
         self.loaded = str(plugin) in ini
-        self.env = {k: v for k, v in os.environ.items() if k not in ("WAYLAND_DISPLAY", "DISPLAY", "WAYFIRE_SOCKET",
+        self.env = {k: v for k, v in os.environ.items() if not k.startswith(("REVISH_", "ZAIAC_")) and k not in ("WAYLAND_DISPLAY", "DISPLAY", "WAYFIRE_SOCKET",
                                                                        "HYPRLAND_INSTANCE_SIGNATURE", "XDG_SESSION_ID")}
-        self.env.update(XDG_RUNTIME_DIR=str(run), REVISH_TEST="1", REVISH_BASE_CONFIG_HOME=str(cfg), XDG_CONFIG_HOME=str(cfg),
+        self.env.update(XDG_RUNTIME_DIR=str(run), ZORIA_TEST="1", ZORIA_BASE_CONFIG_HOME=str(cfg), XDG_CONFIG_HOME=str(cfg),
                         QT_QPA_PLATFORM="wayland", QT_WAYLAND_DECORATION="", TZ="UTC")
         log = work / "wayfire.log"
         self.procs.append(subprocess.Popen(["wayfire", "-c", str(work / "wayfire.ini")],
@@ -145,19 +145,19 @@ def main():
     import wayfire as W
     import tokens as T
     SHOTS.mkdir(parents=True, exist_ok=True)
-    work = Path(tempfile.mkdtemp(prefix="revish-wdeco-"))
+    work = Path(tempfile.mkdtemp(prefix="zoria-wdeco-"))
     try:
         b = subprocess.run(["sh", str(ROOT / "scripts/build-wayfire-deco.sh"), str(work / "plugin")], capture_output=True, text=True)
-        plugin = work / "plugin/revish-deco.so"
+        plugin = work / "plugin/zoria-deco.so"
         check(b.returncode == 0 and plugin.is_file(), "the plugin builds for the installed Wayfire" + ("" if b.returncode == 0 else "\n" + b.stderr[-1500:]))
         if not plugin.is_file():
             raise SystemExit(1)
         for preset in sys.argv[1:] or PRESETS:
             s = Session(work / preset.replace(" ", "-").replace("/", "-"), preset, plugin)
             try:
-                check(s.loaded, f"{preset}: wayfire.ini loads revish-deco instead of decoration")
+                check(s.loaded, f"{preset}: wayfire.ini loads zoria-deco instead of decoration")
                 log = (s.work / "wayfire.log").read_text(errors="replace")
-                check("revish-deco: frames from" in log, f"{preset}: the plugin is loaded and reads its look")
+                check("zoria-deco: frames from" in log, f"{preset}: the plugin is loaded and reads its look")
                 one = s.open("one", columns=70, lines=18)
                 two = s.open("two", columns=50, lines=10)
                 t = T.tokens(preset)

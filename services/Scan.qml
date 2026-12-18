@@ -1,4 +1,4 @@
-// Scan.qml — what the window scanner sees and what the window menu does (modules/scan, bin/revish-helper scan).
+// Scan.qml — what the window scanner sees and what the window menu does (modules/scan, bin/zoria-helper scan).
 // Nothing runs until the scanner (Super+I) or a window menu (Super+Alt+I, or a right click in the scanner) is open:
 // then the helper (tools/helper/scan.cpp) reads once a second where each window is and what its program costs (processor, private
 // memory, connections, time running; its whole process tree), and stops the moment both are closed.
@@ -127,7 +127,7 @@ Singleton {
 
     function run(key, w, arg) {
         if (!w) return
-        const helper = Quickshell.shellPath("bin/revish-helper")
+        const helper = Quickshell.shellPath("bin/zoria-helper")
         if (key === "kill") {
             if (w.pid > 0 && !w.guessed && can.kill) Quickshell.execDetached([helper, "scan", "kill", String(w.pid)])
         } else if (key === "maximize") {
@@ -144,7 +144,7 @@ Singleton {
     }
     function focus(w) {
         if (!w) return
-        if (placed) Quickshell.execDetached([Quickshell.shellPath("bin/revish-helper"), "scan", "act", backend, "focus", String(w.id)])
+        if (placed) Quickshell.execDetached([Quickshell.shellPath("bin/zoria-helper"), "scan", "act", backend, "focus", String(w.id)])
         else Windows.activate(w.ref)
     }
     function toplevelOf(w) {
@@ -205,7 +205,7 @@ Singleton {
         id: watch
         running: root.wanted && !Debug.off("scan")
         stdinEnabled: true                  // "now": a reading at once (the pointer's place for the middle button)
-        command: [Quickshell.shellPath("bin/revish-helper"), "scan", "watch", root.backend].concat(root.appIds)
+        command: [Quickshell.shellPath("bin/zoria-helper"), "scan", "watch", root.backend].concat(root.appIds)
         stdout: SplitParser { onRead: line => root.parse(line) }
     }
     // the window list changed under a running names-mode reading: start it again with the new ids

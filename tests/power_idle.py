@@ -41,7 +41,7 @@ def measure(spec, settle=30, span=30):
         k, v = kv.split("=", 1)
         extra["config." + k] = json.loads(v) if v in ("true", "false") or v.lstrip("-").isdigit() else v
     with session(preset, extra=extra or None) as env:
-        pid = int(Path(env["REVISH_TEST_QS_PIDFILE"]).read_text().strip())
+        pid = int(Path(env["ZORIA_TEST_QS_PIDFILE"]).read_text().strip())
         time.sleep(settle)
         c0, s0 = sample(pid)
         time.sleep(span)
@@ -52,7 +52,7 @@ def measure(spec, settle=30, span=30):
 def parts(preset, span=15):
     names = ["bar", "dock", "windows", "crt", "panels", "popups", "cava", "dbus", "sysmon"]
     with session(preset) as env:
-        pid = int(Path(env["REVISH_TEST_QS_PIDFILE"]).read_text().strip())
+        pid = int(Path(env["ZORIA_TEST_QS_PIDFILE"]).read_text().strip())
         ipc = lambda *a: subprocess.run(["qs", "-p", str(Path(__file__).resolve().parents[1]), "ipc", "call", *a], env=env, capture_output=True, timeout=20)
         time.sleep(12)
         print(f"{'switched off':40} {'cpu %':>7} {'wake-ups/s':>11}", flush=True)

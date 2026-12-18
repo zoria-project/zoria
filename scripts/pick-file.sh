@@ -7,8 +7,8 @@ case "$start" in "~"/*) start="$HOME/${start#\~/}" ;; "~"|"") start=$HOME ;; /*)
 title=${2:-Choose a file}
 # INDEX, the shell's own file manager, chooses when it is built (its --choose mode: the path on stdout, exit 1 on Cancel);
 # the desktop's dialogs only without it
-index="$(dirname "$0")/../bin/revish-files"
-if [ -x "$index" ] && [ -z "${REVISH_NO_INDEX_PICKER:-}" ]; then
+index="$(dirname "$0")/../bin/zoria-files"
+if [ -x "$index" ] && [ -z "${ZORIA_NO_INDEX_PICKER:-}" ]; then
     "$index" "$start" --choose file --title "$title" 2>/dev/null
     exit $?
 fi

@@ -123,7 +123,7 @@ Singleton {
     // the first start opens the welcome once the settings are read, in a session of its own (never inside a test unless
     // it asks); kept here so the welcome window itself is built only when it opens (shell.qml)
     readonly property bool firstStart: Settings.loaded && !Config.welcomeDone && Compositor.nativeSession
-        && (Quickshell.env("REVISH_TEST") === null || Quickshell.env("REVISH_TEST") === "" || Quickshell.env("REVISH_WELCOME") === "1")
+        && (Quickshell.env("ZORIA_TEST") === null || Quickshell.env("ZORIA_TEST") === "" || Quickshell.env("ZORIA_WELCOME") === "1")
     onFirstStartChanged: if (firstStart) welcomeOpener.start()
     property Timer welcomeOpener: Timer { interval: 1500; onTriggered: if (root.firstStart && !root.welcome) root.openWelcome() }
     function finishWelcome() { welcome = false; if (!Config.welcomeDone) Settings.setConfig("welcomeDone", true) }

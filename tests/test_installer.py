@@ -16,7 +16,7 @@ INI = "[core]\nplugins = cube expo\n[command]\nbinding_terminal = <ctrl> <alt> K
 
 def run(home, *args, env=None):
     """install.sh with a home of its own: nothing of the real user is read or written."""
-    e = {k: v for k, v in os.environ.items() if not k.startswith(("XDG_", "REVISH_"))}
+    e = {k: v for k, v in os.environ.items() if not k.startswith(("XDG_", "ZORIA_", "REVISH_", "ZAIAC_"))}
     e.update(HOME=str(home), **(env or {}))
     return subprocess.run(["sh", str(ROOT / "install.sh"), *args], env=e, stdin=subprocess.DEVNULL, capture_output=True, text=True)
 
@@ -49,28 +49,28 @@ class Installer(unittest.TestCase):
         self.tmp.cleanup()
 
     def settings(self):
-        files = list((self.home / ".local/state/revish/native/quickshell/by-shell").glob("*/settings.json"))
+        files = list((self.home / ".local/state/zoria/native/quickshell/by-shell").glob("*/settings.json"))
         return json.loads(files[0].read_text()) if files else None
 
     def test_check_writes_nothing(self):
         r = run(self.home, "--check")
         self.assertIn("== required", r.stdout)
-        self.assertFalse((self.home / ".config/revish").exists())
+        self.assertFalse((self.home / ".config/zoria").exists())
         self.assertEqual((self.home / ".config/hypr/hyprland.lua").read_text(), LUA)
 
     def test_install_sets_up_the_user_and_never_calls_sudo(self):
         r = run(self.home, "--preset", "BLACK/RED", env={"PATH": f"{self.home}/bin:{os.environ['PATH']}"})
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertEqual((self.home / ".config/revish/preset").read_text().strip(), "bsd")
+        self.assertEqual((self.home / ".config/zoria/preset").read_text().strip(), "bsd")
         self.assertEqual(self.settings()["config.presetName"], "BLACK/RED")
-        self.assertTrue((self.home / ".config/revish/profiles/native").is_dir())
+        self.assertTrue((self.home / ".config/zoria/profiles/native").is_dir())
         self.assertTrue(any((self.home / ".local/share/icons").iterdir()))
         # Bundled mono icon themes install automatically with upstream authors/licences preserved
-        self.assertTrue((self.home / ".local/share/icons/Suru++-Asprómauros/ReviSH-PROVENANCE.json").is_file())
-        self.assertTrue((self.home / ".local/share/icons/Cawnonical Mono-Glyph Icon Suite (Black)/ReviSH-PROVENANCE.json").is_file())
+        self.assertTrue((self.home / ".local/share/icons/Suru++-Asprómauros/ZORIA-PROVENANCE.json").is_file())
+        self.assertTrue((self.home / ".local/share/icons/Cawnonical Mono-Glyph Icon Suite (Black)/ZORIA-PROVENANCE.json").is_file())
         self.assertIn("sudo install -Dm644", r.stdout)                       # printed, not run
         self.assertIn("(run these yourself", r.stdout)
-        backups = list((self.home / ".config/revish/migration-backups").glob("install-*"))
+        backups = list((self.home / ".config/zoria/migration-backups").glob("install-*"))
         self.assertEqual(len(backups), 1)
         self.assertEqual((backups[0] / "wayfire.ini").read_text(), INI)
 
@@ -79,12 +79,12 @@ class Installer(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertFalse((self.home / ".local/share/icons/Suru++-Asprómauros").exists())
         self.assertFalse((self.home / ".config/fish/conf.d/zoria.fish").exists())
-        self.assertFalse((self.home / ".config/revish/rc/zoria.rc").exists())
+        self.assertFalse((self.home / ".config/zoria/rc/zoria.rc").exists())
         self.assertFalse((self.home / ".local/bin/zoria").exists())             # neither shell: no command for them
         self.assertEqual(r.stdout.count("left out"), 3)
         only_rc = run(self.home, "--preset", "BLACK/RED", "--without", "fish", "--with", "rc", env={"PATH": f"{self.home}/bin:{os.environ['PATH']}"})
         self.assertEqual(only_rc.returncode, 0, only_rc.stdout + only_rc.stderr)
-        self.assertTrue((self.home / ".config/revish/rc/zoria.rc").is_file())  # asked for, rc or not
+        self.assertTrue((self.home / ".config/zoria/rc/zoria.rc").is_file())  # asked for, rc or not
         self.assertTrue((self.home / ".local/bin/zoria").is_symlink())
         self.assertFalse((self.home / ".config/fish/conf.d/zoria.fish").exists())
 
@@ -92,14 +92,14 @@ class Installer(unittest.TestCase):
         run(self.home)
         lua = (self.home / ".config/hypr/hyprland.lua").read_text()
         ini = (self.home / ".config/wayfire.ini").read_text()
-        if (self.home / ".config/hypr/revish.lua").exists():
+        if (self.home / ".config/hypr/zoria.lua").exists():
             self.assertTrue(lua.startswith(LUA))
-            self.assertEqual(lua.count("-- >>> revish"), 1)
-            self.assertNotIn('"SUPER + q"', (self.home / ".config/hypr/revish.lua").read_text())     # your Super+Q stays yours
-        if "# >>> revish" in ini:
+            self.assertEqual(lua.count("-- >>> zoria"), 1)
+            self.assertNotIn('"SUPER + q"', (self.home / ".config/hypr/zoria.lua").read_text())     # your Super+Q stays yours
+        if "# >>> zoria" in ini:
             self.assertTrue(ini.startswith(INI))
-            self.assertIn("binding_terminal = none", ini)                       # ReviSH binds Ctrl+Alt+T itself
-            self.assertIn("REVISH_REAL_SESSION=1 sh", ini)
+            self.assertIn("binding_terminal = none", ini)                       # ZORIA binds Ctrl+Alt+T itself
+            self.assertIn("ZORIA_REAL_SESSION=1 sh", ini)
 
     def test_a_second_run_keeps_your_settings_unless_a_preset_is_named(self):
         run(self.home, "--preset", "MIDNIGHT")
@@ -107,7 +107,7 @@ class Installer(unittest.TestCase):
         self.assertEqual(self.settings()["config.presetName"], "MIDNIGHT")
         run(self.home, "--preset", "rio")
         self.assertEqual(self.settings()["config.presetName"], "RIO")
-        state = next((self.home / ".local/state/revish/native/quickshell/by-shell").glob("*"))
+        state = next((self.home / ".local/state/zoria/native/quickshell/by-shell").glob("*"))
         self.assertTrue(list(state.glob("settings.json.before-install-*")))
 
     def test_the_interface_is_written_and_kept(self):
@@ -163,7 +163,7 @@ class Installer(unittest.TestCase):
         run(self.home, "--no-stock")
         self.assertEqual((self.home / ".config/hypr/hyprland.lua").read_text(), LUA)
         self.assertEqual((self.home / ".config/wayfire.ini").read_text(), INI)
-        self.assertTrue((self.home / ".config/revish/stock-off").exists())
+        self.assertTrue((self.home / ".config/zoria/stock-off").exists())
 
     def test_uninstall_gives_your_files_back(self):
         run(self.home)
@@ -171,52 +171,52 @@ class Installer(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual((self.home / ".config/hypr/hyprland.lua").read_text().strip(), LUA.strip())
         self.assertEqual((self.home / ".config/wayfire.ini").read_text().strip(), INI.strip())
-        self.assertFalse((self.home / ".config/hypr/revish.lua").exists())
-        self.assertFalse((self.home / ".config/revish/wayfire.ini").exists())
+        self.assertFalse((self.home / ".config/hypr/zoria.lua").exists())
+        self.assertFalse((self.home / ".config/zoria/wayfire.ini").exists())
 
     def test_an_unknown_preset_is_refused_before_anything_is_written(self):
         r = run(self.home, "--preset", "nope")
         self.assertNotEqual(r.returncode, 0)
-        self.assertFalse((self.home / ".config/revish").exists())
+        self.assertFalse((self.home / ".config/zoria").exists())
 
 
 class NativeInput(unittest.TestCase):
     def call(self, home, *args, comp="wayfire"):
-        e = {k: v for k, v in os.environ.items() if not k.startswith(("XDG_", "REVISH_"))}
-        e.update(HOME=str(home), XDG_CONFIG_HOME=str(home / ".config"), REVISH_BASE_CONFIG_HOME=str(home / ".config"), REVISH_COMPOSITOR=comp,
+        e = {k: v for k, v in os.environ.items() if not k.startswith(("XDG_", "ZORIA_", "REVISH_", "ZAIAC_"))}
+        e.update(HOME=str(home), XDG_CONFIG_HOME=str(home / ".config"), ZORIA_BASE_CONFIG_HOME=str(home / ".config"), ZORIA_COMPOSITOR=comp,
                  XDG_DATA_HOME=str(home / "data"))
         return subprocess.run(["sh", str(ROOT / "scripts/kde-input.sh"), *args], env=e, capture_output=True, text=True)
 
     def test_input_settings_are_the_sessions_own_outside_kde(self):
         with tempfile.TemporaryDirectory() as tmp:
             home = Path(tmp)
-            (home / ".config/revish").mkdir(parents=True)
-            (home / ".config/revish/preset").write_text("graphite-flow\n")
+            (home / ".config/zoria").mkdir(parents=True)
+            (home / ".config/zoria/preset").write_text("graphite-flow\n")
             before = json.loads(self.call(home, "get").stdout)
             self.assertEqual(before["repeatRate"], "25")
             for key, value in (("layouts", "pl,us"), ("repeatRate", "40"), ("numlock", "on"), ("metaKey", "shell"), ("desktops", "6")):
                 self.assertEqual(self.call(home, "set", key, value).returncode, 0, key)
             after = json.loads(self.call(home, "get").stdout)
             self.assertEqual((after["layouts"], after["repeatRate"], after["numlock"], after["desktops"]), ("pl,us", "40", "on", "6"))
-            ini = (home / ".config/revish/wayfire.ini").read_text()
+            ini = (home / ".config/zoria/wayfire.ini").read_text()
             for line in ("xkb_layout = pl,us", "kb_repeat_rate = 40", "kb_numlock_default_state = true", "binding_meta = <super>"):
                 self.assertIn(line, ini)
             self.assertNotIn("kb_repeat_delay", ini)                               # never set: left to your own configuration
             self.assertFalse((home / ".config/kcminputrc").exists())               # nothing of KDE's is written
             self.assertFalse((home / ".config/kxkbrc").exists())
             self.call(home, "set", "repeatRate", "33", comp="hyprland")
-            self.assertIn("repeat_rate = 33", (home / ".config/hypr/revish.conf").read_text())
+            self.assertIn("repeat_rate = 33", (home / ".config/hypr/zoria.conf").read_text())
 
     def test_a_value_that_is_not_plain_is_refused(self):
         with tempfile.TemporaryDirectory() as tmp:
             home = Path(tmp)
             r = self.call(home, "set", "layouts", "us\nexec = rm")
             self.assertNotEqual(r.returncode, 0)
-            self.assertFalse((home / ".config/revish/input.json").exists())
+            self.assertFalse((home / ".config/zoria/input.json").exists())
 
 
 class AppThemes(unittest.TestCase):
-    """Zed and the SDDM login screen follow the preset (revish-helper's apps and login parts)."""
+    """Zed and the SDDM login screen follow the preset (zoria-helper's apps and login parts)."""
     def setUp(self):
         sys.path.insert(0, str(ROOT / "tests/shim"))
         import apps, sddm, toolkit
@@ -224,7 +224,7 @@ class AppThemes(unittest.TestCase):
 
     def test_zed_theme_is_private_and_your_settings_stay(self):
         with tempfile.TemporaryDirectory() as tmp:
-            real, look = Path(tmp) / "cfg", Path(tmp) / "cfg/revish/profiles/native"
+            real, look = Path(tmp) / "cfg", Path(tmp) / "cfg/zoria/profiles/native"
             (real / "zed/themes").mkdir(parents=True)
             original = '// mine\n{\n  "vim_mode": true,\n  "theme": {\n    "mode": "system",\n    "light": "One Light",\n    "dark": "Mine",\n  },\n}\n'
             (real / "zed/settings.json").write_text(original)
@@ -233,10 +233,10 @@ class AppThemes(unittest.TestCase):
             _, sc = self.toolkit.resolve("midnight")
             theme = self.apps.zed_apply(sc, look, real)
             data = json.loads(theme.read_text())
-            self.assertEqual((data["themes"][0]["name"], data["themes"][0]["appearance"]), ("ReviSH", "dark"))
+            self.assertEqual((data["themes"][0]["name"], data["themes"][0]["appearance"]), ("ZORIA", "dark"))
             self.assertEqual((real / "zed/settings.json").read_text(), original)
             private = (look / "zed/settings.json").read_text()
-            self.assertIn('"theme": "ReviSH"', private)
+            self.assertIn('"theme": "ZORIA"', private)
             self.assertIn('"vim_mode": true', private)
             self.assertIn("// mine", private)
             self.assertTrue((look / "zed/keymap.json").is_symlink())
@@ -244,14 +244,14 @@ class AppThemes(unittest.TestCase):
             self.assertIsNone(self.apps.zed_apply(sc, real, real))                 # no private profile (KDE): nothing is touched
 
     def test_zed_theme_key_is_added_when_missing(self):
-        self.assertIn('"theme": "ReviSH"', self.apps.set_zed_theme('{\n  "vim_mode": true\n}\n'))
-        self.assertEqual(self.apps.set_zed_theme('{"theme": "Old", "a": 1}'), '{"theme": "ReviSH", "a": 1}')
+        self.assertIn('"theme": "ZORIA"', self.apps.set_zed_theme('{\n  "vim_mode": true\n}\n'))
+        self.assertEqual(self.apps.set_zed_theme('{"theme": "Old", "a": 1}'), '{"theme": "ZORIA", "a": 1}')
         nested = '{"languages": {"theme": "x"}, "b": 2}'                          # a nested key of that name is not the theme
         self.assertIn('"languages": {"theme": "x"}', self.apps.set_zed_theme(nested))
 
     def test_sddm_theme_is_staged_and_synced_only_when_yours(self):
         with tempfile.TemporaryDirectory() as tmp:
-            stage = self.sddm.stage("aero", Path(tmp) / "revish")
+            stage = self.sddm.stage("aero", Path(tmp) / "zoria")
             conf = (stage / "theme.conf.user").read_text()
             self.assertIn("layout=card", conf)
             self.assertIn("background=background.png", conf)
@@ -262,14 +262,14 @@ class AppThemes(unittest.TestCase):
             self.assertIn("layout=console", (stage / "theme.conf.user").read_text())
 
     def test_a_test_session_never_repaints_the_real_login_screens(self):
-        # every preset a test session applied used to land on /usr/share/sddm/themes/revish once its files were the
+        # every preset a test session applied used to land on /usr/share/sddm/themes/zoria once its files were the
         # user's (2026-12-05); read, not run: a run that failed would repaint the real login screen
         src = (ROOT / "tools/helper/adapters/login.cpp").read_text()
-        self.assertIn('getenv("REVISH_TEST")', src)
+        self.assertIn('getenv("ZORIA_TEST")', src)
         self.assertIn("if (systemWide(installed) || !writable(target)) return \"\";", src)
         self.assertIn("if (systemWide(target) || !writable(target)) return \"\";", src)
-        self.assertIn('base["REVISH_TEST"] = "1"', (ROOT / "tests/privatewl.py").read_text())
-        self.assertIn('REVISH_TEST="1"', (ROOT / "tests/wsession.py").read_text())      # lsession.py is a Wayfire session since labwc went
+        self.assertIn('base["ZORIA_TEST"] = "1"', (ROOT / "tests/privatewl.py").read_text())
+        self.assertIn('ZORIA_TEST="1"', (ROOT / "tests/wsession.py").read_text())      # lsession.py is a Wayfire session since labwc went
 
 
     def test_every_login_field_can_be_read(self):
@@ -278,7 +278,7 @@ class AppThemes(unittest.TestCase):
             c = [int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)]
             c = [x / 12.92 if x <= 0.03928 else ((x + 0.055) / 1.055) ** 2.4 for x in c]
             return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
-        names = subprocess.run([str(ROOT / "bin/revish-helper"), "adapter", "presets"], capture_output=True, text=True, check=True).stdout.split("\n")
+        names = subprocess.run([str(ROOT / "bin/zoria-helper"), "adapter", "presets"], capture_output=True, text=True, check=True).stdout.split("\n")
         low = []
         for name in filter(None, names):
             conf = dict(l.split("=", 1) for l in self.sddm.conf(name).splitlines() if "=" in l and not l.startswith("#"))
@@ -331,22 +331,22 @@ class WebApps(unittest.TestCase):
             self.skipTest("needs firefox")
         subprocess.run(["sh", str(ROOT / "scripts/build-helper.sh"), "--if-stale"], check=True)
         with tempfile.TemporaryDirectory() as tmp:
-            env = {**os.environ, "XDG_DATA_HOME": tmp, "REVISH_WEBAPP_BROWSER": "firefox", "REVISH_WEBAPP_ICON": "0"}   # no network in a test
+            env = {**os.environ, "XDG_DATA_HOME": tmp, "ZORIA_WEBAPP_BROWSER": "firefox", "ZORIA_WEBAPP_ICON": "0"}   # no network in a test
 
             def webapp(*args):
-                return subprocess.run([str(ROOT / "bin/revish-helper"), "webapp", *args], env=env, capture_output=True, text=True)
+                return subprocess.run([str(ROOT / "bin/zoria-helper"), "webapp", *args], env=env, capture_output=True, text=True)
             added = webapp("add", "My", "Notes", "example.org/notes")
             self.assertEqual(added.returncode, 0, added.stderr)
             text = Path(added.stdout.strip()).read_text()
             self.assertIn("Name=My Notes", text)
             self.assertIn("https://example.org/notes", text)
             self.assertIn("--profile", text)                                       # Firefox: a browser profile of its own
-            self.assertTrue((Path(tmp) / "revish/webapps/my-notes/chrome/userChrome.css").exists())
+            self.assertTrue((Path(tmp) / "zoria/webapps/my-notes/chrome/userChrome.css").exists())
             self.assertEqual(webapp("list").stdout, "My Notes\thttps://example.org/notes\n")
             self.assertNotEqual(webapp("add", "x", "http://a.b/$(rm -rf)").returncode, 0)
             self.assertEqual(webapp("rm", "My Notes").returncode, 0)
             self.assertEqual(webapp("list").stdout, "")
-            self.assertFalse((Path(tmp) / "revish/webapps/my-notes").exists())
+            self.assertFalse((Path(tmp) / "zoria/webapps/my-notes").exists())
 
 
 class DefaultPreset(unittest.TestCase):
@@ -386,8 +386,8 @@ class DefaultPreset(unittest.TestCase):
             home = Path(tmp)
             r = run(home)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-            self.assertEqual((home / ".config/revish/preset").read_text().strip(), "standard")
-            state = next((home / ".local/state/revish/native/quickshell/by-shell").glob("*/settings.json"))
+            self.assertEqual((home / ".config/zoria/preset").read_text().strip(), "standard")
+            state = next((home / ".local/state/zoria/native/quickshell/by-shell").glob("*/settings.json"))
             self.assertEqual(json.loads(state.read_text())["config.presetName"], "STANDARD")
 
 
@@ -399,14 +399,14 @@ class HyprlandPlugins(unittest.TestCase):
         from tokens import tokens
         self.hyprland, self.tokens = hyprland, tokens
         self.tmp = tempfile.TemporaryDirectory()
-        self.old = os.environ.get("REVISH_HYPR_PLUGINS")
-        os.environ["REVISH_HYPR_PLUGINS"] = self.tmp.name
+        self.old = os.environ.get("ZORIA_HYPR_PLUGINS")
+        os.environ["ZORIA_HYPR_PLUGINS"] = self.tmp.name
 
     def tearDown(self):
         if self.old is None:
-            os.environ.pop("REVISH_HYPR_PLUGINS", None)
+            os.environ.pop("ZORIA_HYPR_PLUGINS", None)
         else:
-            os.environ["REVISH_HYPR_PLUGINS"] = self.old
+            os.environ["ZORIA_HYPR_PLUGINS"] = self.old
         self.tmp.cleanup()
 
     def test_nothing_is_loaded_until_a_plugin_is_built(self):
@@ -424,11 +424,11 @@ class HyprlandPlugins(unittest.TestCase):
         self.assertIn(f"plugin = {so}", conf)
         self.assertRegex(conf, r"hyprbars-button = rgba\(1b1e24ff\), \d+, \u2715, hyprctl dispatch killactive, rgba\(a9a597ff\)")
         lua, _ = self.hyprland.render_lua(self.tokens("standard"), [], ROOT)
-        self.assertIn(f'revish_plugin("{so}", "hyprbars") and hl.plugin.hyprbars then', lua)   # configured only once it loaded
+        self.assertIn(f'zoria_plugin("{so}", "hyprbars") and hl.plugin.hyprbars then', lua)   # configured only once it loaded
         self.assertIn("pcall(hl.plugin.load, path)", lua)                              # 0.57: one built for another build is refused
         self.assertEqual(lua.count("hl.plugin.hyprbars.add_button("), 3)
         self.assertIn("hl.dsp.window.close()", lua)
-        self.assertLess(lua.index(f'revish_plugin("{so}"'), lua.index("hyprbars = {"))    # loaded before it is configured
+        self.assertLess(lua.index(f'zoria_plugin("{so}"'), lua.index("hyprbars = {"))    # loaded before it is configured
         for bare in ("midnight", "rio"):                                               # no title bar: no plugin
             self.assertNotIn("plugin = ", self.hyprland.render(self.tokens(bare), [], ROOT)[0])
             self.assertNotIn("hl.plugin.load", self.hyprland.render_lua(self.tokens(bare), [], ROOT)[0])
@@ -462,10 +462,10 @@ class WayfireDesktops(unittest.TestCase):
 
     def test_the_count_set_in_settings_decides(self):
         with tempfile.TemporaryDirectory() as tmp:
-            os.environ["REVISH_BASE_CONFIG_HOME"] = tmp
+            os.environ["ZORIA_BASE_CONFIG_HOME"] = tmp
             try:
-                (Path(tmp) / "revish").mkdir()
-                (Path(tmp) / "revish/input.json").write_text(json.dumps({"desktops": 6}))
+                (Path(tmp) / "zoria").mkdir()
+                (Path(tmp) / "zoria/input.json").write_text(json.dumps({"desktops": 6}))
                 column = dict(self.tokens("nextstep"), grid=[1, 4])              # a grid of the look's own gives way too
                 for preset, t in (("standard", self.tokens("standard")), ("a column", column), ("midnight", self.tokens("midnight"))):
                     text = self.wayfire.render(self.apply.with_options(t, "wayfire"), [], ROOT)[0]
@@ -473,11 +473,11 @@ class WayfireDesktops(unittest.TestCase):
                     self.assertIn("binding_6 = <super> KEY_6", text)
                     self.assertNotIn("binding_7 = <super> KEY_7", text)
             finally:
-                os.environ.pop("REVISH_BASE_CONFIG_HOME", None)
+                os.environ.pop("ZORIA_BASE_CONFIG_HOME", None)
 
 
 class PacmanHookTests(unittest.TestCase):
-    """integrations/pacman/revish-hyprland-plugins.hook: staged by the installer, printed as a root command, never run here."""
+    """integrations/pacman/zoria-hyprland-plugins.hook: staged by the installer, printed as a root command, never run here."""
 
     def staged(self, home):
         import installer
@@ -517,7 +517,7 @@ class PacmanHookTests(unittest.TestCase):
             env = {"HOME": str(home), "PATH": f"{fake}:{os.environ['PATH']}", "XDG_DATA_HOME": str(home / "data")}
             r = subprocess.run(["sh", "-c", words[6]], env=env, capture_output=True, text=True, timeout=20)
             self.assertEqual(r.returncode, 0, r.stderr)
-            log = home / ".cache/revish/hyprland-plugins-rebuild.log"
+            log = home / ".cache/zoria/hyprland-plugins-rebuild.log"
             for _ in range(50):
                 if log.exists() and log.read_text():
                     break

@@ -2,7 +2,7 @@
 """STRATA, the day journal (PRESETS D42; services/Journal.qml, modules/panels/StrataPanel.qml), in a private labwc session
 (tests/lsession.py). A day kept earlier shows as the logbook: its applications in time, the totals, the music; the month
 marks it; your words for it go into that day's markdown file and come back when the day is shown again. The entries
-folder is the test's own (REVISH_JOURNAL_DIR), never ~/Documents/Journal. A shot goes to .work/shots.
+folder is the test's own (ZORIA_JOURNAL_DIR), never ~/Documents/Journal. A shot goes to .work/shots.
 
     python3 tests/strata_panel.py
 """
@@ -30,9 +30,9 @@ def main():
             fails.append(what)
 
     SHOTS.mkdir(parents=True, exist_ok=True)
-    entries = Path(tempfile.mkdtemp(prefix="revish-journal-"))
-    data = Path(tempfile.mkdtemp(prefix="revish-journal-data-"))             # the Trash a forgotten day goes to: the test's own
-    with session("VESPER", env_extra={"REVISH_JOURNAL_DIR": str(entries), "XDG_DATA_HOME": str(data)}) as env:
+    entries = Path(tempfile.mkdtemp(prefix="zoria-journal-"))
+    data = Path(tempfile.mkdtemp(prefix="zoria-journal-data-"))             # the Trash a forgotten day goes to: the test's own
+    with session("VESPER", env_extra={"ZORIA_JOURNAL_DIR": str(entries), "XDG_DATA_HOME": str(data)}) as env:
         def call(*a):
             return subprocess.run(["qs", "-p", str(ROOT), "ipc", "call", "strata", *a], env=env, capture_output=True, text=True, timeout=30).stdout.strip()
 
@@ -47,7 +47,7 @@ def main():
         today = s.get("today", "")
         check(today == datetime.date.today().isoformat(), f"it knows today ({today})")
         yesterday = (datetime.date.fromisoformat(today) - datetime.timedelta(days=1)).isoformat()
-        kept = Path(env["XDG_STATE_HOME"]) / "revish/strata"
+        kept = Path(env["XDG_STATE_HOME"]) / "zoria/strata"
         kept.mkdir(parents=True, exist_ok=True)
         (kept / f"{yesterday}.json").write_text(json.dumps({"date": yesterday,
             "apps": [{"a": "alacritty", "s": 9 * 3600, "e": 11 * 3600 + 1800}, {"a": "firefox", "s": 11 * 3600 + 2400, "e": 12 * 3600 + 1800},

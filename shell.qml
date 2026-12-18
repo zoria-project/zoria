@@ -1,16 +1,17 @@
 //@ pragma UseQApplication
+//@ pragma ShellId zoria
 //@ pragma NativeTextRendering
-// shell.qml — ReviSH desktop on labwc; the KWin backend is retained for migration rollback.
+// shell.qml — ZORIA desktop on labwc; the KWin backend is retained for migration rollback.
 // The pragma above is required for tray menus (platform menus need QApplication).
 //
-// Run:      qs -c revish
-// Control:  qs -c revish ipc call launcher toggle
-//           qs -c revish ipc call admin toggle
-//           qs -c revish ipc call control toggle
-//           qs -c revish ipc call media toggle
-//           qs -c revish ipc call clipboard toggle
-//           qs -c revish ipc call screenshot region | regionClip | full
-//           qs -c revish ipc call night toggle
+// Run:      qs -c zoria
+// Control:  qs -c zoria ipc call launcher toggle
+//           qs -c zoria ipc call admin toggle
+//           qs -c zoria ipc call control toggle
+//           qs -c zoria ipc call media toggle
+//           qs -c zoria ipc call clipboard toggle
+//           qs -c zoria ipc call screenshot region | regionClip | full
+//           qs -c zoria ipc call night toggle
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
@@ -41,13 +42,13 @@ ShellRoot {
     property real loadedAt: 0
     Component.onCompleted: { loadedAt = Date.now(); Duties.keeper; Agenda.feeds; FetchLogo.target; Sonar.active; RavenDrive.keeper }       // Duties: awake from the start, it is what reminds; RavenDrive starts the drive; FetchLogo: the fetch shows the preset; Sonar: SONAR is an application of its own, and only the shell reads (without zoriafs nothing else woke it)
 
-    // global shortcuts arrive from the KWin script kwin/revish-shortcuts
+    // global shortcuts arrive from the KWin script kwin/zoria-shortcuts
     // The migrated installation must not silently recreate removed KDE integrations.
     FileView {
-        path: (Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config") + "/revish/labwc-migrated"
+        path: (Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config") + "/zoria/labwc-migrated"
         printErrors: false
         watchChanges: true
-        onLoaded: if (!Compositor.nativeSession && Quickshell.env("REVISH_ALLOW_KWIN") !== "1") Qt.quit()
+        onLoaded: if (!Compositor.nativeSession && Quickshell.env("ZORIA_ALLOW_KWIN") !== "1") Qt.quit()
     }
     readonly property var hotkeys: Hotkeys
     readonly property var plugins: Plugins
@@ -219,7 +220,7 @@ ShellRoot {
     readonly property var journal: Journal       // from the start: STRATA keeps the day whether or not its panel was opened
     readonly property var shortcuts: Shortcuts // user key bindings (TUNER → SHORTCUTS)
     readonly property var recorder: Rec        // screen recording lives as long as the shell
-    readonly property var lockInfo: Lock       // feeds the ReviSH lock screen
+    readonly property var lockInfo: Lock       // feeds the ZORIA lock screen
     LockScreen {}                              // the shell's own session lock (GHOST's identity scan, services/ShellLock.qml)
     // hosted applications (app.qml) wear what the shell wears: tell them when it changes (services/HostLook.qml)
     Connections { target: Settings; function onValuesChanged() { HostLook.changed() } }
@@ -238,7 +239,7 @@ ShellRoot {
             anchors { top: true; bottom: true; left: true; right: true }
             exclusionMode: ExclusionMode.Ignore
             WlrLayershell.layer: WlrLayer.Background
-            WlrLayershell.namespace: "revish-wallpaper"
+            WlrLayershell.namespace: "zoria-wallpaper"
             color: Theme.desktop.a === 0 ? Theme.bg : Theme.desktop
             // The wallpaper handles the same composable menu on every native backend.
             MouseArea {
@@ -489,7 +490,7 @@ ShellRoot {
     }
     IpcHandler {
         target: "panel"
-        // qs -c revish ipc call panel toggle timer|notes|net|dl|sched
+        // qs -c zoria ipc call panel toggle timer|notes|net|dl|sched
         function toggle(name: string): void { Panels.toggle(name) }
         function domain(name: string): void { Settings.openDomain(name.replace(/_/g, " ")) }      // open the settings on one page: PARTS, MY CHANGES, ...
         function page(): string { return Settings.shownPage }
@@ -518,7 +519,7 @@ ShellRoot {
     }
     IpcHandler {
         target: "timer"
-        // qs -c revish ipc call timer start 25m
+        // qs -c zoria ipc call timer start 25m
         function start(duration: string): void { Timers.addText(duration, "") }
         function stopwatch(): void { Timers.swToggle() }
         function list(): string { return JSON.stringify(Timers.timers.map(t => ({ label: t.label, duration: t.duration, done: t.done }))) }
@@ -540,7 +541,7 @@ ShellRoot {
         function list(): string { return JSON.stringify(Downloads.jobs.map(j => ({ title: j.title, url: j.url, status: j.status, pct: j.pct, tool: j.tool, file: j.file }))) }
     }
 
-    // lock screen support (no-op unless ~/.config/revish-extras/install-lockscreen.sh ran)
+    // lock screen support (no-op unless ~/.config/zoria-extras/install-lockscreen.sh ran)
     Process {
         running: true
         command: Compositor.nativeSession ? ["true"] : ["sh", Quickshell.shellPath("scripts/lockinfo.sh")]
@@ -630,7 +631,7 @@ ShellRoot {
     }
     IpcHandler {
         target: "theme"
-        // qs -c revish ipc call theme set nord | next | wallpaper
+        // qs -c zoria ipc call theme set nord | next | wallpaper
         function set(name: string): void { Themes.apply(name) }
         function next(): void { Themes.next(1) }
         function wallpaper(): void { Themes.fromWallpaper() }
@@ -673,7 +674,7 @@ ShellRoot {
     }
     IpcHandler {
         target: "record"
-        // qs -c revish ipc call record start region|screen|window
+        // qs -c zoria ipc call record start region|screen|window
         function start(mode: string): void { Rec.start(mode) }
         function stop(): void { Rec.stop() }
         function toggle(mode: string): void { Rec.toggle(mode) }
@@ -686,7 +687,7 @@ ShellRoot {
     }
     IpcHandler {
         target: "bar"
-        // qs -p <ReviSH> ipc call bar popup calendar|net|bt|audio|battery|shot|panels (tests: a popup without a click)
+        // qs -p <ZORIA> ipc call bar popup calendar|net|bt|audio|battery|shot|panels (tests: a popup without a click)
         function popup(name: string): void { Ui.togglePopup(name, Quickshell.screens[0]) }
         function current(): string { return Ui.popup }
         // where the open popup's anchor is inside its bar (the tests: is the calendar under the clock?)

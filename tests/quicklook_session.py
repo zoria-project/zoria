@@ -27,7 +27,7 @@ def check(ok, what):
 def main():
     from PIL import Image, ImageDraw
     SHOTS.mkdir(parents=True, exist_ok=True)
-    tmp = Path(tempfile.mkdtemp(prefix="revish-ql-"))
+    tmp = Path(tempfile.mkdtemp(prefix="zoria-ql-"))
     (tmp / "notes.md").write_text("# The plan\n\n- first\n- second\n\nNothing here is opened in an application.\n")
     im = Image.new("RGB", (640, 400), "#203040")
     ImageDraw.Draw(im).ellipse((220, 100, 420, 300), fill="#f0a030")

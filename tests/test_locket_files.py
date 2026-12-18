@@ -19,7 +19,7 @@ class Files(unittest.TestCase):
         self.dir = Path(self.tmp.name)
         self.home = self.dir / "gpg"
         self.home.mkdir(mode=0o700)
-        self.env = dict(os.environ, REVISH_TEST="1", GNUPGHOME=str(self.home))
+        self.env = dict(os.environ, ZORIA_TEST="1", GNUPGHOME=str(self.home))
         self.homes = [self.home]
         self.file = self.dir / "paper.txt"
         self.file.write_text("the original\n")
@@ -52,7 +52,7 @@ class Files(unittest.TestCase):
         self.assertIn("no key yet", r.stdout)
         self.assertFalse(Path(str(self.file) + ".gpg").exists())
         first = self.key()
-        self.assertEqual((len(first["fp"]), first["uid"]), (40, "ReviSH LOCKET"))
+        self.assertEqual((len(first["fp"]), first["uid"]), (40, "ZORIA LOCKET"))
         self.assertEqual(self.key()["fp"], first["fp"])         # asked again: the same key
 
     def test_lock_and_unlock_leave_the_original_and_never_overwrite(self):
@@ -69,11 +69,11 @@ class Files(unittest.TestCase):
         self.assertEqual((back.read_text(), self.file.read_text()), ("the original\n", "the original\n"))
 
     def test_a_password_alone_locks_too(self):
-        env = dict(self.env, REVISH_LOCKET_TEST_PASSWORD="correct horse")
+        env = dict(self.env, ZORIA_LOCKET_TEST_PASSWORD="correct horse")
         self.assertEqual(self.run_("lock", "--password", str(self.file), env=env).returncode, 0)       # no key needed
         locked = Path(str(self.file) + ".gpg")
         self.file.unlink()
-        self.assertEqual(self.run_("unlock", str(locked), env=dict(env, REVISH_LOCKET_TEST_PASSWORD="wrong")).returncode, 1)
+        self.assertEqual(self.run_("unlock", str(locked), env=dict(env, ZORIA_LOCKET_TEST_PASSWORD="wrong")).returncode, 1)
         self.assertFalse(self.file.exists())                    # a failed unlock leaves no half file
         self.assertEqual(self.run_("unlock", str(locked), env=env).returncode, 0)
         self.assertEqual(self.file.read_text(), "the original\n")
@@ -87,7 +87,7 @@ class Files(unittest.TestCase):
             r = self.run_("verify", str(target))
             v = json.loads(r.stdout)
             self.assertEqual((r.returncode, v["state"], v["fp"], v["trust"]), (0, "good", fp, "ultimate"), target)
-            self.assertIn("ReviSH LOCKET", v["signer"])
+            self.assertIn("ZORIA LOCKET", v["signer"])
         self.file.write_text("changed afterwards\n")
         r = self.run_("verify", str(self.file))
         self.assertEqual((r.returncode, json.loads(r.stdout)["state"]), (1, "bad"))
@@ -109,7 +109,7 @@ class Files(unittest.TestCase):
         r = self.run_("import", "-", stdin=pub)
         self.assertEqual((r.returncode, r.stdout.strip()), (0, "ok import Someone Else <else@example.org>"))
         keys = [json.loads(line) for line in self.run_("recipients").stdout.splitlines()]
-        self.assertEqual(sorted(k["uid"] for k in keys), ["ReviSH LOCKET", "Someone Else <else@example.org>"])
+        self.assertEqual(sorted(k["uid"] for k in keys), ["Someone Else <else@example.org>", "ZORIA LOCKET"])
         theirs = next(k["fp"] for k in keys if k["uid"].startswith("Someone"))
         self.assertEqual(self.run_("lock", "--for", "0000000000000000000000000000000000000000", str(self.file)).returncode, 1)     # a key gpg does not have
         self.assertEqual(self.run_("lock", "--for", theirs, str(self.file)).returncode, 0)

@@ -21,7 +21,7 @@ int main(int argc,char **argv) {
         QFile f(QDir::homePath()+"/sent");
         require(f.open(QIODevice::ReadOnly),"IPC recorded");
         auto data=f.readAll();
-        require(data=="-p\n"+qgetenv("REVISH_FILES_ROOT")+"\nipc\ncall\ndownload\nprepare\n"+link.toUtf8()+"\n","exact link in one argument");
+        require(data=="-p\n"+qgetenv("ZORIA_FILES_ROOT")+"\nipc\ncall\ndownload\nprepare\n"+link.toUtf8()+"\n","exact link in one argument");
         f.remove();
     };
     clip->setText(link);

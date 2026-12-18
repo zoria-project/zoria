@@ -1,4 +1,4 @@
-"""wayfire: the Wayfire adapter (revish-helper)."""
+"""wayfire: the Wayfire adapter (zoria-helper)."""
 from _helper import ROOT, call
 
 BEGIN = call("wayfire.BEGIN")

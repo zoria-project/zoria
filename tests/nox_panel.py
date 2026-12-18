@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """NOX's panel (PRESETS D40; services/Nox.qml, modules/panels/NoxPanel.qml) in a private labwc session (tests/lsession.py),
-with the real engine (bin/revish-nox) and a stand-in for llama-server (tests/nox_mock_server.py) — never the user's model.
+with the real engine (bin/zoria-nox) and a stand-in for llama-server (tests/nox_mock_server.py) — never the user's model.
 The selection goes along as a chip; a turn draws the tasks as a network (one waits for two others), the files as a tree
 (notes.txt read, then changed) and the flow of tokens; the edit waits in the bar until it is allowed; a desktop action
 runs only after its click and only from desktop.md's list, a shell command never. Shots go to .work/shots.
@@ -30,10 +30,10 @@ def main():
         if not ok:
             fails.append(what)
 
-    if not (ROOT / "bin/revish-nox").exists():
+    if not (ROOT / "bin/zoria-nox").exists():
         subprocess.run(["sh", str(ROOT / "scripts/build-apps.sh"), "--only", "nox"], check=True)
     SHOTS.mkdir(parents=True, exist_ok=True)
-    ws = Path(tempfile.mkdtemp(prefix="revish-nox-ws-"))
+    ws = Path(tempfile.mkdtemp(prefix="zoria-nox-ws-"))
     (ws / "notes.txt").write_text("alpha\nbeta\ngamma\n")
     server = MockLlama([
         {"reasoning": "first a plan", "tool": "tasks", "args": {"items": "[>] read the notes\n[ ] change beta\n[ ] check it <- 1, 2"}},
@@ -69,7 +69,7 @@ def main():
 
             time.sleep(4)
             # Nox is a singleton made on first use (this call), and it looks for the engine in the background
-            check(wait(lambda s: s.get("engine") is True, 10).get("engine") is True, "the engine is there (bin/revish-nox)")
+            check(wait(lambda s: s.get("engine") is True, 10).get("engine") is True, "the engine is there (bin/zoria-nox)")
             call("nox", "attachText", "selection", "beta")
             s = wait(lambda s: s.get("open"), 10)
             check(s.get("open") and s.get("attachments") == ["selection"], f"the selection waits as a chip, the panel opens ({s.get('attachments')})")
@@ -123,7 +123,7 @@ def main():
                       for m in s.get("messages", [])), "a quick verb from a right click asks at once, with the file")
             wait(lambda s: not s.get("busy"), 20)
             md = call("nox", "desktop")
-            check("```revish" in md and "workspace:2" in md and "cmd:" not in md and "ui:session" not in md, "desktop.md lists actions, never a command or the session")
+            check("```zoria" in md and "workspace:2" in md and "cmd:" not in md and "ui:session" not in md, "desktop.md lists actions, never a command or the session")
     finally:
         server.stop()
     print("nox panel: " + ("all good" if not fails else f"{len(fails)} failed"))

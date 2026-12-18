@@ -1,4 +1,4 @@
-"""revish-imaging mono-icons: in the mono icon styles a plate icon is drawn as its picture, not as a block of ink."""
+"""zoria-imaging mono-icons: in the mono icon styles a plate icon is drawn as its picture, not as a block of ink."""
 import importlib.util
 import json
 import os
@@ -34,7 +34,7 @@ class MonoIcons(unittest.TestCase):
                 (apps / f"{name}.desktop").write_text(f"[Desktop Entry]\nType=Application\nName={name}\nExec=true\nIcon={name}\n")
             env = dict(os.environ, XDG_DATA_HOME=str(tmp / "data"), XDG_DATA_DIRS=str(tmp / "none"), XDG_CACHE_HOME=str(tmp / "cache"),
                        XDG_CONFIG_HOME=str(tmp / "config"), QS_ICON_THEME="hicolor")
-            out = subprocess.run([str(ROOT / "bin/revish-imaging"), "mono-icons"], env=env, capture_output=True, text=True, timeout=60)
+            out = subprocess.run([str(ROOT / "bin/zoria-imaging"), "mono-icons"], env=env, capture_output=True, text=True, timeout=60)
             self.assertEqual(out.returncode, 0, out.stderr)
             index = json.loads(Path(out.stdout.strip()).read_text())
             self.assertIn("plate", index)
@@ -47,7 +47,7 @@ class MonoIcons(unittest.TestCase):
             flat = Image.open(index["flat"][len("file://"):]).getchannel("A")
             self.assertGreater(flat.getpixel((0, h // 2)), 200)                       # its edge
             self.assertLess(flat.getpixel((w // 2, h // 2)), 80)                      # its middle
-            again = subprocess.run([str(ROOT / "bin/revish-imaging"), "mono-icons"], env=env, capture_output=True, text=True, timeout=60)
+            again = subprocess.run([str(ROOT / "bin/zoria-imaging"), "mono-icons"], env=env, capture_output=True, text=True, timeout=60)
             self.assertEqual(json.loads(Path(again.stdout.strip()).read_text())["plate"], index["plate"])   # cached, same answer
 
 

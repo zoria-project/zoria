@@ -12,7 +12,7 @@ fi
 [ -n "$langs" ] || { note "tesseract has no language data" "sudo pacman -S --needed tesseract-data-eng"; exit 1; }
 shot=$(mktemp --suffix=.png) || exit 1
 trap 'rm -f "$shot"' EXIT
-case "$("$(dirname "$0")/../bin/revish-helper" profile backend 2>/dev/null)" in
+case "$("$(dirname "$0")/../bin/zoria-helper" profile backend 2>/dev/null)" in
     labwc|hyprland|wayfire)
         area=$(slurp 2>/dev/null) || exit 0                 # Esc: nothing selected, nothing to do
         grim -g "$area" "$shot" || { note "could not capture the region"; exit 1; } ;;

@@ -230,7 +230,7 @@ int main(int argc, char** argv) {
     for (int i = 1; i < argc; i++) first << QString::fromLocal8Bit(argv[i]);
     av_log_set_level(AV_LOG_QUIET);
     static const QStringList terminal = {"--scan", "--tracks", "--eq", "--rate", "--played", "--stats", "--playlist", "--auto", "--debug-theme", "--debug-tags", "--help",
-                                         "--station", "--feed-parse", "--retag", "--icon"};
+                                         "--station", "--feed-parse", "--retag", "--icon", "--covered"};
     if (first.isEmpty() || !terminal.contains(first[0])) return gui(argc, argv, first);
     QCoreApplication app(argc, argv);
     QStringList args = app.arguments().mid(1);
@@ -250,6 +250,12 @@ int main(int argc, char** argv) {
         QJsonArray out;
         for (auto& t : ts) out.append(shown(t));
         put(out);
+        return 0;
+    }
+    if (cmd == "--covered") {                                       // is FOLDER already read with ROOTS? (adding a folder again)
+        if (args.size() < 2) return usage();
+        const QString folder = args.takeFirst();
+        printf("%s\n", music::coveredBy(folder, args) ? "true" : "false");
         return 0;
     }
     if (cmd == "--scan" || cmd == "--tracks") {

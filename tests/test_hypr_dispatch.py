@@ -59,9 +59,9 @@ class HyprDispatchTests(unittest.TestCase):
         self.assertEqual(self.run_helper(True, "only-one")[0].returncode, 2)
 
     def test_the_pager_switch_goes_through_the_helper(self):
-        _, calls = self.run_helper(False, "switch", "3", script=KWIN, env_extra={"REVISH_COMPOSITOR": "hyprland"})
+        _, calls = self.run_helper(False, "switch", "3", script=KWIN, env_extra={"ZORIA_COMPOSITOR": "hyprland"})
         self.assertEqual(calls, ["hl.dsp.focus({ workspace = 3 })", "workspace 3"])
-        _, calls = self.run_helper(True, "switch", "2", script=KWIN, env_extra={"REVISH_COMPOSITOR": "hyprland"})
+        _, calls = self.run_helper(True, "switch", "2", script=KWIN, env_extra={"ZORIA_COMPOSITOR": "hyprland"})
         self.assertEqual(calls, ["hl.dsp.focus({ workspace = 2 })"])
 
 

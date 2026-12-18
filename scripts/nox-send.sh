@@ -1,6 +1,6 @@
 #!/bin/sh
 # nox-send.sh — send files or folders to NOX, the local agent (services/Nox.qml), from outside the shell: the file
-# manager's actions (integrations/nemo/revish-nox*.nemo_action). They wait in the NOX panel, which opens, until your next
+# manager's actions (integrations/nemo/zoria-nox*.nemo_action). They wait in the NOX panel, which opens, until your next
 # message there carries them; --summarise and --rename ask at once (a rename is only suggested, and the file is renamed by
 # a command that waits for your click). Nothing is sent anywhere else.
 #

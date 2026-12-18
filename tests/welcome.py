@@ -49,11 +49,11 @@ def main():
     SHOTS.mkdir(parents=True, exist_ok=True)
     with session("STANDARD", {"config.presetName": "STANDARD"}) as env:
         time.sleep(3)
-        check("revish-welcome" not in layers(env), "a test session that does not ask for it never sees it")
+        check("zoria-welcome" not in layers(env), "a test session that does not ask for it never sees it")
         check(call(env, "welcome", "done") == "false", "and it is still to be shown")
 
-    with session("STANDARD", {"config.presetName": "STANDARD"}, env_extra={"REVISH_WELCOME": "1"}) as env:
-        check(wait(lambda: "revish-welcome" in layers(env)), "the first start opens it by itself")
+    with session("STANDARD", {"config.presetName": "STANDARD"}, env_extra={"ZORIA_WELCOME": "1"}) as env:
+        check(wait(lambda: "zoria-welcome" in layers(env)), "the first start opens it by itself")
         time.sleep(1.5)
         for step in range(4):
             call(env, "welcome", "step", str(step))
@@ -62,15 +62,15 @@ def main():
             subprocess.run(["grim", str(out)], env=env)
             check(out.exists() and out.stat().st_size > 20000, f"step {step + 1} renders ({out.name})")
         call(env, "welcome", "finish")
-        check(wait(lambda: "revish-welcome" not in layers(env), 5), "finishing closes it")
+        check(wait(lambda: "zoria-welcome" not in layers(env), 5), "finishing closes it")
         check(call(env, "welcome", "done") == "true", "and remembers that it was shown")
         state = list(Path(env["XDG_STATE_HOME"]).glob("quickshell/by-shell/*/settings.json"))
         saved = json.loads(state[0].read_text()) if state else {}
         check(saved.get("config.welcomeDone") is True, "in the settings file")
         call(env, "welcome", "open")
-        check(wait(lambda: "revish-welcome" in layers(env), 5), ">welcome opens it again")
+        check(wait(lambda: "zoria-welcome" in layers(env), 5), ">welcome opens it again")
         call(env, "welcome", "close")
-        check(wait(lambda: "revish-welcome" not in layers(env), 5), "and it closes")
+        check(wait(lambda: "zoria-welcome" not in layers(env), 5), "and it closes")
     log = re.sub(r"\x1b\[[0-9;]*m", "", (ROOT / ".work/shots/session.log").read_text(errors="replace"))
     bad = [line for line in log.splitlines() if "Welcome.qml" in line or "PresetGallery.qml" in line]
     check(not bad, "no warning from the welcome" + "".join("\n       " + line[:200] for line in bad[:6]))

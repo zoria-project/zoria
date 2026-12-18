@@ -1,9 +1,9 @@
 // idle.cpp — keeps swayidle running with the desktop's idle policy (what scripts/labwc-idle.py did, without a Python
-// process sitting in every session). Every two seconds it reads the INPUT/POWER settings (~/.config/revish/labwc.json,
+// process sitting in every session). Every two seconds it reads the INPUT/POWER settings (~/.config/zoria/labwc.json,
 // the same values and limits as scripts/desktop_settings.py) and whether the machine runs on battery, and starts
 // swayidle again when the command it should run changed. A settings file it cannot read keeps the running policy.
-//   revish-helper idle                       supervise (stops swayidle when it is stopped)
-//   revish-helper idle --print [POWER-DIR]   the swayidle command, as JSON, once (tests/test_helper.py)
+//   zoria-helper idle                       supervise (stops swayidle when it is stopped)
+//   zoria-helper idle --print [POWER-DIR]   the swayidle command, as JSON, once (tests/test_helper.py)
 #include "common.hpp"
 #include "parts.hpp"
 
@@ -74,7 +74,7 @@ static std::vector<std::string> commandFor(std::map<std::string, double>& v, boo
 }
 
 static bool readSettings(js::Value& out, std::string& why) {
-    std::string path = configHome() + "/revish/labwc.json", text;
+    std::string path = configHome() + "/zoria/labwc.json", text;
     if (!readFile(path, text)) { out = js::Value::object(); return true; }
     bool ok = false;
     out = js::parse(text, &ok);

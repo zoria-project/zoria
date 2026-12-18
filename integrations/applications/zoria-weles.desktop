@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Weles
+GenericName=Code Editor
+Comment=ZORIA's text and code editor with live language-server diagnostics, Vi mode, assistant and STYX routing
+Exec=sh @ROOT@/scripts/app.sh weles %F
+Icon=zoria-weles
+Terminal=false
+Categories=Development;TextEditor;
+MimeType=text/plain;text/markdown;text/x-csrc;text/x-c++src;text/x-chdr;text/x-c++hdr;text/x-python;text/x-rust;text/x-go;text/x-shellscript;text/x-lua;text/x-qml;application/json;application/toml;application/x-yaml;application/javascript;text/typescript;
+Keywords=weles;code;editor;clangd;lsp;vi;
+StartupWMClass=zoria-weles

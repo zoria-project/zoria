@@ -1,5 +1,5 @@
 // Duties.qml — STRATA's tasks and habits, with reminders (ROADMAP 59, the user's cut of it, 2026-12-10: "just tasks and
-// habits with reminders"). One file, on this computer only: $XDG_STATE_HOME/revish/strata/duties.json,
+// habits with reminders"). One file, on this computer only: $XDG_STATE_HOME/zoria/strata/duties.json,
 //   tasks:  (id, text, day: "YYYY-MM-DD" or "" for no day, at: "HH:MM" or "", done: the day it was done or "")
 //   habits: (id, text, at: "HH:MM" or "", since: the day it began, checks: the days it was done, as keys)
 //   reminded: what was already announced today ("id@day"), so that one thing is said once
@@ -38,7 +38,7 @@ Singleton {
         file.setText(JSON.stringify({ tasks: tasks, habits: habits, reminded: reminded }, null, 1) + "\n")
         if (keeper) icsFile.setText(ics())
     }
-    // The list as a calendar of the shell's own ($XDG_STATE_HOME/revish/strata/tasks.ics), for a phone or another
+    // The list as a calendar of the shell's own ($XDG_STATE_HOME/zoria/strata/tasks.ics), for a phone or another
     // calendar to read (synced by whatever syncs files): a task with a day is an event on it, at its time for 15 minutes
     // with an alarm, else all day; a habit with a time repeats daily from its first day. Done tasks are left out.
     function ics() {

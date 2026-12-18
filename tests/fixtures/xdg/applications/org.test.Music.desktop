@@ -3,5 +3,5 @@ Type=Application
 Name=Music
 Comment=Test application for the screenshot references
 Exec=true
-Icon=revish-test-music
+Icon=zoria-test-music
 Categories=AudioVideo;Audio;

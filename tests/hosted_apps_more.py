@@ -20,7 +20,7 @@ from lsession import ROOT, session  # noqa: E402
 SHOTS = ROOT / ".work/shots"
 failures = []
 KNOWN = re.compile(r"Could not load icon|variable-width|qt\.qpa\.services|Failed to register with host portal|background effect|Quickshell was built against Qt"
-                   r"|bin/revish-workspaces")      # every application and the shell: not built in this checkout
+                   r"|bin/zoria-workspaces")      # every application and the shell: not built in this checkout
 
 
 def check(ok, what):
@@ -39,8 +39,8 @@ def main():
     subprocess.run(["sh", str(ROOT / "scripts/build-apps.sh"), "--if-stale", "--only", "raven"], check=True)
     SHOTS.mkdir(parents=True, exist_ok=True)
     port, discover = free_port(), free_port(socket.SOCK_DGRAM)
-    with session("standard", env_extra={"REVISH_RAVEN_PORT": str(port), "REVISH_RAVEN_DISCOVER": f"127.255.255.255:{discover}"}) as env:
-        work = Path(env["REVISH_WORK"])
+    with session("standard", env_extra={"ZORIA_RAVEN_PORT": str(port), "ZORIA_RAVEN_DISCOVER": f"127.255.255.255:{discover}"}) as env:
+        work = Path(env["ZORIA_WORK"])
         shell = int((work / "qs.pid").read_text())
 
         def ipc(*a):
@@ -147,8 +147,8 @@ def main():
         check(wait(lambda: json.loads(ipc("raven", "state") or "{}").get("pending") == ["/etc/hostname"]), "a file picked in the application waits in the shell")
         act(pid, "clearPending")
         check(wait(lambda: json.loads(ipc("raven", "state") or "{}").get("pending") == []), "CANCEL clears it there")
-        engines = subprocess.run(["pgrep", "-f", f"revish-raven serve.*--port {port}"], capture_output=True, text=True).stdout.split()
-        check(len(engines) == 1 and not children(pid, "revish-raven"), f"one engine, the shell's ({len(engines)})")
+        engines = subprocess.run(["pgrep", "-f", f"zoria-raven serve.*--port {port}"], capture_output=True, text=True).stdout.split()
+        check(len(engines) == 1 and not children(pid, "zoria-raven"), f"one engine, the shell's ({len(engines)})")
         close_app("raven", pid)
         check(json.loads(ipc("raven", "state") or "{}").get("running") is True, "closing RAVEN leaves the engine listening")
         ipc("action", "setting", "config.ravenOn", "false")

@@ -11,7 +11,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-HELPER = ROOT / "bin/revish-helper"
+HELPER = ROOT / "bin/zoria-helper"
 
 
 @unittest.skipUnless(shutil.which("xdg-mime"), "xdg-mime is not installed")

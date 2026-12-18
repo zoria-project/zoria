@@ -1,4 +1,4 @@
-// MonoIcons.qml — for the mono icon style: the masks revish-imaging mono-icons makes (tools/imaging) for icons that are a full
+// MonoIcons.qml — for the mono icon style: the masks zoria-imaging mono-icons makes (tools/imaging) for icons that are a full
 // plate, so they come out as their picture and not as a block of ink (components/AppIcon.qml uses them).
 pragma Singleton
 import QtQuick
@@ -38,7 +38,7 @@ Singleton {
 
     Process {
         id: build
-        command: ["nice", "-n", "10", Quickshell.shellPath("bin/revish-imaging"), "mono-icons", Config.shellIconTheme]
+        command: ["nice", "-n", "10", Quickshell.shellPath("bin/zoria-imaging"), "mono-icons", Config.shellIconTheme]
         stdout: StdioCollector { onStreamFinished: { const f = text.trim(); if (f !== "") { root.index = ""; root.index = f } } }
     }
     FileView {

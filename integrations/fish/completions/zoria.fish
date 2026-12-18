@@ -7,8 +7,8 @@ function __zoria_mnt
         echo "$ZAIAC_FS"
     else if test -d /zoria -a -e /zoria/README
         echo /zoria
-    else if test -n "$REVISH_FS_MOUNT"
-        echo "$REVISH_FS_MOUNT"
+    else if test -n "$ZORIA_FS_MOUNT"
+        echo "$ZORIA_FS_MOUNT"
     else if test -n "$XDG_RUNTIME_DIR"
         echo "$XDG_RUNTIME_DIR/zoria"
     else
@@ -84,7 +84,7 @@ end
 # The tree's paths come from the table of nodes (`zoriafs nodes`, tools/fs/nodes.hpp); a '*' is filled from the mount.
 function __zoria_nodes
     set -l cli (command -s zoria)
-    for candidate in (command -s zoriafs) (path resolve "$cli" 2>/dev/null | path dirname)/../bin/zoriafs "$HOME/.config/quickshell/revish/bin/zoriafs" /usr/share/revish/bin/zoriafs
+    for candidate in (command -s zoriafs) (path resolve "$cli" 2>/dev/null | path dirname)/../bin/zoriafs "$HOME/.config/quickshell/zoria/bin/zoriafs" /usr/share/zoria/bin/zoriafs
         if test -x "$candidate"
             "$candidate" nodes 2>/dev/null
             return
@@ -118,7 +118,7 @@ end
 # Load metadata once per shell, without touching the mount or running a handler.
 set -l cli (command -s zoria)
 if not set -q cli[1]; or not test -x "$cli"
-    for candidate in "$HOME/.local/bin/zoria" "$HOME/.config/quickshell/revish/scripts/zoria.fish" "/usr/share/revish/scripts/zoria.fish"
+    for candidate in "$HOME/.local/bin/zoria" "$HOME/.config/quickshell/zoria/scripts/zoria.fish" "/usr/share/zoria/scripts/zoria.fish"
         if test -x "$candidate"
             set cli "$candidate"
             break

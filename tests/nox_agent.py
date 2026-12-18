@@ -33,17 +33,17 @@ def free_port():
 
 
 def main():
-    if not (ROOT / "bin/revish-nox").exists():
+    if not (ROOT / "bin/zoria-nox").exists():
         subprocess.run(["sh", str(ROOT / "scripts/build-apps.sh"), "--only", "nox"], check=True)
     SHOTS.mkdir(parents=True, exist_ok=True)
-    tmp = Path(tempfile.mkdtemp(prefix="revish-nox-agent-"))
+    tmp = Path(tempfile.mkdtemp(prefix="zoria-nox-agent-"))
     (tmp / "models").mkdir()
     (tmp / "models/tiny-q4.gguf").write_text("not a model")
     (tmp / "models/mmproj-tiny.gguf").write_text("a projector")
     (tmp / "project").mkdir()
     url = f"http://127.0.0.1:{free_port()}"
     extra = {"config.noxServer": url, "config.noxModelDirs": str(tmp / "models"), "config.noxServerArgs": "--jinja"}
-    with session("GHOST", extra=extra, env_extra={"REVISH_NOX_ONLY_SERVER": "1", "REVISH_NOX_MODEL_DIRS": str(tmp / "models")}) as env:
+    with session("GHOST", extra=extra, env_extra={"ZORIA_NOX_ONLY_SERVER": "1", "ZORIA_NOX_MODEL_DIRS": str(tmp / "models")}) as env:
         def call(*a):
             return subprocess.run(["qs", "-p", str(ROOT), "ipc", "call", *a], env=env, capture_output=True, text=True, timeout=30).stdout.strip()
 
@@ -114,7 +114,7 @@ def main():
         # desktop mode: an approved action answers with the desktop as it is afterwards
         call("nox", "inject", json.dumps({"ev": "action", "id": "c9", "action": "workspace:2"}))
         time.sleep(1.5)
-        journal = Path(env["XDG_STATE_HOME"]) / "revish/nox/journal.md"
+        journal = Path(env["XDG_STATE_HOME"]) / "zoria/nox/journal.md"
         check(journal.exists() and "workspace 2" in journal.read_text() and "started the model tiny-q4" in journal.read_text(), "what it did and the model it started are in the journal")
 
         call("nox", "stopModel")

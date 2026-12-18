@@ -1,5 +1,5 @@
 // ZoriaFs.qml — shell bridge for bin/zoriafs (FUSE3 Desktop Filesystem, STYX router and Namespaces).
-// Keeps the live in-memory tree of /run/user/$UID/zoria (or REVISH_FS_MOUNT) updated from shell singletons and
+// Keeps the live in-memory tree of /run/user/$UID/zoria (or ZORIA_FS_MOUNT) updated from shell singletons and
 // dispatches writes to control files, /plumb and /peers/<peer>/drop/ back into shell services.
 pragma Singleton
 import QtQuick
@@ -12,9 +12,9 @@ Singleton {
 
     readonly property string program: Quickshell.shellPath("bin/zoriafs")
     readonly property string runtimeDir: Quickshell.env("XDG_RUNTIME_DIR") || ("/tmp")
-    readonly property string mountDir: Quickshell.env("REVISH_FS_MOUNT") || (runtimeDir + "/zoria")
-    readonly property bool enabled: Quickshell.env("REVISH_NO_FS") !== "1"
-        && (Quickshell.env("REVISH_TEST") !== "1" || Quickshell.env("REVISH_FS_MOUNT") !== "")
+    readonly property string mountDir: (Quickshell.env("ZORIA_FS_MOUNT") || (Quickshell.env("ZORIA_TEST") ? "" : Quickshell.env("REVISH_FS_MOUNT") || Quickshell.env("ZAIAC_FS_MOUNT"))) || (runtimeDir + "/zoria")
+    readonly property bool enabled: Quickshell.env("ZORIA_NO_FS") !== "1"
+        && (Quickshell.env("ZORIA_TEST") !== "1" || Quickshell.env("ZORIA_FS_MOUNT") !== "")
 
     property bool mounted: false
     property string lastError: ""

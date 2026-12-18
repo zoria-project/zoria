@@ -1,4 +1,4 @@
-// Login.qml — one screen of the ReviSH greeter: the time, and on the first screen the panel (who, password, which
+// Login.qml — one screen of the ZORIA greeter: the time, and on the first screen the panel (who, password, which
 // session, power). Everything it shows and does goes through `g`, the greeter (shell.qml).
 import QtQuick
 import Quickshell

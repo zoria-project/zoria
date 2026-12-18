@@ -1,6 +1,6 @@
 // HyprWindows.qml — minimise and restore on Hyprland, which has no such state of its own.
 // A minimised window lives on the hidden special workspace "special:minimized" (where the title bar's minimise button
-// sends it, revish-helper's Hyprland adapter). The foreign-toplevel protocol knows nothing of that: asking it to activate such
+// sends it, zoria-helper's Hyprland adapter). The foreign-toplevel protocol knows nothing of that: asking it to activate such
 // a window only opens the special workspace over the desktop. So services/Windows.qml asks here first: is this window
 // minimised, put it away, bring it back to the workspace in front.
 // Loaded only in a Hyprland session (it talks to Hyprland's IPC). Hyprland takes dispatchers as Lua expressions when its

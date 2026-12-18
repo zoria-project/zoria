@@ -36,16 +36,16 @@ def main():
 
     runtime = Path(os.environ["XDG_RUNTIME_DIR"])
     before = set(runtime.glob("wayland-*"))
-    with tempfile.TemporaryDirectory(prefix="revish-blur-probe-") as tmp:
-        if os.environ.get("REVISH_ALLOW_NESTED") != "1":
+    with tempfile.TemporaryDirectory(prefix="zoria-blur-probe-") as tmp:
+        if os.environ.get("ZORIA_ALLOW_NESTED") != "1":
             raise SystemExit("run_nested.py opens a compositor as a window inside the CURRENT desktop session (it inherits "
-                             "WAYLAND_DISPLAY). Set REVISH_ALLOW_NESTED=1 only when you want that; the tests in tests/ use "
+                             "WAYLAND_DISPLAY). Set ZORIA_ALLOW_NESTED=1 only when you want that; the tests in tests/ use "
                              "tests/privatewl.py instead.")
         work = Path(tmp)
         env = dict(os.environ)
         env.update(XDG_CONFIG_HOME=str(work / "config"), XDG_STATE_HOME=str(work / "state"),
                    XDG_CACHE_HOME=str(work / "cache"), LIBGL_ALWAYS_SOFTWARE="1",
-                   REVISH_BLUR_PROBE_PATTERN="1", QT_QPA_PLATFORM="wayland")
+                   ZORIA_BLUR_PROBE_PATTERN="1", QT_QPA_PLATFORM="wayland")
         if args.compositor == "hyprland":
             config = work / "hyprland.conf"
             config.write_text("monitor = ,preferred,auto,1\ndecoration {\n blur {\n"

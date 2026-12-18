@@ -17,7 +17,7 @@ PanelWindow {
     exclusionMode: ExclusionMode.Ignore
     color: "transparent"
     visible: rev.shown
-    WlrLayershell.namespace: "revish-menu"
+    WlrLayershell.namespace: "zoria-menu"
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: Ui.menu ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     Reveal { id: rev; open: Ui.menu; edge: "center" }

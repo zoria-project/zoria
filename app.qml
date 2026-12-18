@@ -1,6 +1,6 @@
 //@ pragma NativeTextRendering
 // app.qml — one of the shell's applications in a process of its own (services/Panels.qml, "hosted"; ROADMAP 22):
-//   REVISH_APP=notes qs -p app.qml
+//   ZORIA_APP=notes qs -p app.qml
 // The same panel the shell used to build inside itself, with only the services it touches. The shell starts it, asks it to
 // close over IPC (so it saves first) and learns from its exit that it is gone; a crash here takes nothing else down.
 import QtQuick
@@ -60,8 +60,8 @@ ShellRoot {
     Component.onCompleted: if (Panels.hostKey === "") Qt.quit()
     // It belongs to one shell: when that shell is gone (a crash, a logout) so is this, or the next shell would start a second.
     Process {
-        running: (Quickshell.env("REVISH_SHELL_PID") || "") !== ""
-        command: ["tail", "--pid=" + Quickshell.env("REVISH_SHELL_PID"), "-f", "/dev/null"]
+        running: (Quickshell.env("ZORIA_SHELL_PID") || "") !== ""
+        command: ["tail", "--pid=" + Quickshell.env("ZORIA_SHELL_PID"), "-f", "/dev/null"]
         onExited: Qt.quit()
     }
 }

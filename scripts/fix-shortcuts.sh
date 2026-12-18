@@ -2,7 +2,7 @@
 # fix-shortcuts.sh — one desktop, one shortcut system.
 #
 # This setup ended up with two of them fighting over the same keys:
-#   * the KWin script (kwin/revish-shortcuts) — the current mechanism
+#   * the KWin script (kwin/zoria-shortcuts) — the current mechanism
 #   * older command-shortcuts: ~/.local/share/applications/net.local.gits-*.desktop,
 #     each registering the SAME key through kglobalaccel's "services" component
 # kglobalaccel gives a key to one component only, so Print (and Meta, Meta+Esc, …)

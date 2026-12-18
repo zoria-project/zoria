@@ -1,10 +1,10 @@
-// revish-helper — ReviSH's small resident helper, in C++ (no runtime of its own to load): the window scanner, SONAR,
-// Wayfire's IPC and the idle supervisor. Built by scripts/build-helper.sh into bin/ (the package: /usr/lib/revish).
-//   revish-helper scan …   window places and loads, window actions          (tools/helper/scan.cpp)
-//   revish-helper sonar …  connections, listeners, firewall, new hosts      (sonar.cpp)
-//   revish-helper wf …     Wayfire IPC: calls, events, workspaces, front     (wf.cpp)
-//   revish-helper idle     swayidle with the desktop's idle policy           (idle.cpp)
-//   revish-helper agenda   your events from local calendars                  (agenda.cpp)
+// zoria-helper — ZORIA's small resident helper, in C++ (no runtime of its own to load): the window scanner, SONAR,
+// Wayfire's IPC and the idle supervisor. Built by scripts/build-helper.sh into bin/ (the package: /usr/lib/zoria).
+//   zoria-helper scan …   window places and loads, window actions          (tools/helper/scan.cpp)
+//   zoria-helper sonar …  connections, listeners, firewall, new hosts      (sonar.cpp)
+//   zoria-helper wf …     Wayfire IPC: calls, events, workspaces, front     (wf.cpp)
+//   zoria-helper idle     swayidle with the desktop's idle policy           (idle.cpp)
+//   zoria-helper agenda   your events from local calendars                  (agenda.cpp)
 #include "apps.hpp"
 #include "common.hpp"
 #include "parts.hpp"
@@ -47,27 +47,27 @@ static std::string normal(const std::string& path) {
 
 int main(int argc, char** argv) {
     signal(SIGPIPE, SIG_IGN);
-    // the checkout (or /usr/share/revish): the parent of the bin/ this was started from, as it was named (the package
-    // links /usr/share/revish/bin to /usr/lib/revish, so the link is not followed)
-    g_root = env("REVISH_ROOT");
+    // the checkout (or /usr/share/zoria): the parent of the bin/ this was started from, as it was named (the package
+    // links /usr/share/zoria/bin to /usr/lib/zoria, so the link is not followed)
+    g_root = env("ZORIA_ROOT");
     if (g_root.empty()) {
         std::string self = argv[0];
         if (self.find('/') == std::string::npos) {
             char buf[PATH_MAX];
             ssize_t n = readlink("/proc/self/exe", buf, sizeof buf - 1);
-            self = n > 0 ? std::string(buf, size_t(n)) : "./bin/revish-helper";
+            self = n > 0 ? std::string(buf, size_t(n)) : "./bin/zoria-helper";
         }
         if (self[0] != '/') {
             char cwd[PATH_MAX];
             if (getcwd(cwd, sizeof cwd)) self = std::string(cwd) + "/" + self;
         }
         g_root = parentOf(parentOf(normal(self)));
-        // started as /usr/lib/revish/revish-helper itself (not through the bin/ link): the package's shell lives elsewhere
-        if (!exists(g_root + "/shell.qml") && exists("/usr/share/revish/shell.qml")) g_root = "/usr/share/revish";
+        // started as /usr/lib/zoria/zoria-helper itself (not through the bin/ link): the package's shell lives elsewhere
+        if (!exists(g_root + "/shell.qml") && exists("/usr/share/zoria/shell.qml")) g_root = "/usr/share/zoria";
     }
     std::vector<std::string> args(argv + 1, argv + argc);
     if (args.empty()) {
-        fprintf(stderr, "usage: revish-helper scan|sonar|wf|idle …\n");
+        fprintf(stderr, "usage: zoria-helper scan|sonar|wf|idle …\n");
         return 2;
     }
     std::string part = args[0];
@@ -105,6 +105,6 @@ int main(int argc, char** argv) {
     if (part == "apps") return defaultapps::main(args);
     if (part == "mono-theme") return icons::main(args);
     if (part == "icons") return icons::resolveMain(args);
-    fprintf(stderr, "revish-helper: no part called %s\n", part.c_str());
+    fprintf(stderr, "zoria-helper: no part called %s\n", part.c_str());
     return 2;
 }

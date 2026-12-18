@@ -5,8 +5,8 @@ d=$(mktemp -d)
 trap 'rm -rf "$d"' EXIT
 export HOME="$d" XDG_RUNTIME_DIR="$d" XDG_CONFIG_HOME="$d/config" XDG_CACHE_HOME="$d/cache" XDG_DATA_HOME="$d/data"
 export QT_QPA_PLATFORM=offscreen QT_QPA_PLATFORMTHEME=basic QT_FORCE_STDERR_LOGGING=1
-export REVISH_FILES_ROOT="$d/test shell" PATH="$d:$PATH" DBUS_SESSION_BUS_ADDRESS="unix:path=$d/bus"
-mkdir "$REVISH_FILES_ROOT"
+export ZORIA_FILES_ROOT="$d/test shell" PATH="$d:$PATH" DBUS_SESSION_BUS_ADDRESS="unix:path=$d/bus"
+mkdir "$ZORIA_FILES_ROOT"
 cat >"$d/qs" <<'SH'
 #!/bin/sh
 printf '%s\n' "$@" >> "$HOME/sent"

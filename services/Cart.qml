@@ -60,11 +60,11 @@ Singleton {
     readonly property var lastGame: games.length && games[0].last > 0 ? games[0] : null
     // A game starts through `steam.py command`, which builds the command line: gamescope round Steam when the game (or
     // the default) asks for it and gamescope is there, else plain Steam, with a hint saying why (the line at the bottom).
-    // REVISH_CART_DRYRUN=1 (the tests): the command is only remembered (lastLaunch), nothing starts.
-    readonly property bool dryRun: Quickshell.env("REVISH_CART_DRYRUN") === "1"
-    // a test session (REVISH_TEST=1, as tests/wsession.py sets it) never makes a sound: CART's own player and
+    // ZORIA_CART_DRYRUN=1 (the tests): the command is only remembered (lastLaunch), nothing starts.
+    readonly property bool dryRun: Quickshell.env("ZORIA_CART_DRYRUN") === "1"
+    // a test session (ZORIA_TEST=1, as tests/wsession.py sets it) never makes a sound: CART's own player and
     // the viewer play muted, whatever the files hold (they would reach the real speakers through the user's PipeWire)
-    readonly property bool silent: Quickshell.env("REVISH_TEST") === "1"
+    readonly property bool silent: Quickshell.env("ZORIA_TEST") === "1"
     property var lastLaunch: []
     property string lastAction: ""
     property string hint: ""
@@ -478,7 +478,7 @@ Singleton {
     }
     function closeSide() { side = "" }
     // a session that starts in CART (config.cartAtStart, another part of 7.7; read with care: absent means no)
-    readonly property bool sessionCart: Config["cartAtStart"] === true || Quickshell.env("REVISH_CART_AT_START") === "1"
+    readonly property bool sessionCart: Config["cartAtStart"] === true || Quickshell.env("ZORIA_CART_AT_START") === "1"
     function suspend() {
         side = ""
         lastAction = "suspend"
@@ -506,7 +506,7 @@ Singleton {
     property bool startChecked: false
     FileView {
         id: startMark
-        path: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/revish-cart-started-" + Quickshell.processId
+        path: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/zoria-cart-started-" + Quickshell.processId
         blockLoading: true
         printErrors: false
     }
@@ -540,7 +540,7 @@ Singleton {
         "viewing", "lastLaunch", "lastAction", "echoes", "active"]
     PersistentProperties {
         id: kept
-        reloadableId: "revishCart"
+        reloadableId: "zoriaCart"
         property string state: ""          // JSON: a JS value cannot cross into the reloaded engine
         onReloaded: root.restoreKept()
     }

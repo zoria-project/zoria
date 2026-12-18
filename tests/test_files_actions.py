@@ -10,7 +10,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-FILES = Path(os.environ.get("REVISH_FILES_BIN") or ROOT / "bin/revish-files")      # another build of it (one with sanitizers), when asked
+FILES = Path(os.environ.get("ZORIA_FILES_BIN") or ROOT / "bin/zoria-files")      # another build of it (one with sanitizers), when asked
 
 STUB = """#!/bin/sh
 # a stand-in: one line a call, each argument in brackets
@@ -49,9 +49,9 @@ class Base(unittest.TestCase):
                 t.add(self.here / "a.txt", f"inside{n}.txt")
 
     def run_files(self, *args, root=None, **extra):
-        env = dict(os.environ, QT_QPA_PLATFORM="offscreen", REVISH_FILES_DRIVES="", HOME=str(self.tmp), XDG_DATA_HOME=str(self.tmp / "data"),
+        env = dict(os.environ, QT_QPA_PLATFORM="offscreen", ZORIA_FILES_DRIVES="", HOME=str(self.tmp), XDG_DATA_HOME=str(self.tmp / "data"),
                    XDG_CONFIG_HOME=str(self.tmp / "config"), XDG_STATE_HOME=str(self.tmp / "state"), XDG_CACHE_HOME=str(self.tmp / "cache"),
-                   REVISH_FILES_ROOT=str(root or self.fake), CALLS=str(self.calls), **extra)
+                   ZORIA_FILES_ROOT=str(root or self.fake), CALLS=str(self.calls), **extra)
         r = subprocess.run([str(FILES), *map(str, args)], env=env, capture_output=True, text=True, timeout=40)
         self.assertEqual(r.returncode, 0, r.stderr)
         return json.loads(r.stdout)
@@ -393,10 +393,10 @@ class MenuChoice(RavenPlaces):
         m = self.menu("a.txt")
         self.assertIn("remind", self.ids(m["more"]))                # there, but not in the short menu
         self.assertNotIn("remind", self.ids(m["actions"]))
-        out = self.run_files(self.here, "--action", "remind", self.here / "a.txt", REVISH_FILES_ANSWER="tomorrow 9:00")
+        out = self.run_files(self.here, "--action", "remind", self.here / "a.txt", ZORIA_FILES_ANSWER="tomorrow 9:00")
         self.assertTrue(out["ran"])
         self.assertEqual(out["state"]["status"], "On the checklist")
-        out = self.run_files(self.here, "--action", "remind", self.here / "folder", REVISH_FILES_ANSWER="")
+        out = self.run_files(self.here, "--action", "remind", self.here / "folder", ZORIA_FILES_ANSWER="")
         self.assertEqual(log.read_text().splitlines(), [f"[{self.here}/a.txt][tomorrow 9:00]", f"[{self.here}/folder]"])   # nothing typed: no time handed on
         log.unlink()
         self.run_files(self.here, "--action", "remind", self.here / "a.txt")           # the question was closed: nothing is asked of the shell
@@ -461,7 +461,7 @@ class MenuChoice(RavenPlaces):
         self.assertNotIn("quick-look", self.ids(m["actions"]))
         self.assertIn("quick-look", self.ids(m["more"]))
         self.assertIn("duplicate", self.ids(m["actions"]))
-        kept = json.loads((self.tmp / "config/revish/index.json").read_text())["menu"]
+        kept = json.loads((self.tmp / "config/zoria/index.json").read_text())["menu"]
         self.assertEqual(kept, {"quick-look": False, "duplicate": True})         # only what differs from the default
         m = self.menu("folder")                                                 # the next window: the same menu
         self.assertNotIn("quick-look", self.ids(m["actions"]))
@@ -470,10 +470,10 @@ class MenuChoice(RavenPlaces):
         self.assertEqual(calls[-1], f"quicklook [{self.here}/a.txt]")
         m = self.menu("folder", flags=("--menu-on", "quick-look"))              # ticked again: back to the default, nothing kept for it
         self.assertIn("quick-look", self.ids(m["actions"]))
-        self.assertEqual(json.loads((self.tmp / "config/revish/index.json").read_text())["menu"], {"duplicate": True})
+        self.assertEqual(json.loads((self.tmp / "config/zoria/index.json").read_text())["menu"], {"duplicate": True})
         m = self.menu("folder", flags=("--menu-default",))
         self.assertNotIn("duplicate", self.ids(m["actions"]))
-        self.assertNotIn("menu", json.loads((self.tmp / "config/revish/index.json").read_text()))
+        self.assertNotIn("menu", json.loads((self.tmp / "config/zoria/index.json").read_text()))
 
     def test_the_window_can_go_while_a_script_is_still_answering(self):
         # RAVEN is asked when the window comes up; a run that ends at once closes the window under that answer

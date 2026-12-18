@@ -104,7 +104,7 @@ inline int cli(QStringList args) {
     auto op = args.takeFirst();
     QString error;
     if ((op == "weles" || op == "min") && args.isEmpty())
-        error = install("Weles TUI", {QCoreApplication::applicationFilePath(), "--tui"}, "revish-weles");
+        error = install("Weles TUI", {QCoreApplication::applicationFilePath(), "--tui"}, "zoria-weles");
     else if (op == "remove" && args.size() == 1)
         error = remove(args.first());
     else if (op == "add" && args.size() >= 2) {

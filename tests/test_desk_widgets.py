@@ -43,7 +43,7 @@ def main():
 
     with session("STANDARD", plugins_extra=("stipc",)) as env:
         def wf(method, data):
-            subprocess.run([str(ROOT / "bin/revish-helper"), "wf", method, json.dumps(data)], env=env, capture_output=True, text=True)
+            subprocess.run([str(ROOT / "bin/zoria-helper"), "wf", method, json.dumps(data)], env=env, capture_output=True, text=True)
 
         def click(r):
             wf("stipc/move_cursor", {"x": r["x"] + r["w"] / 2, "y": r["y"] + r["h"] / 2})
@@ -158,7 +158,7 @@ def main():
         time.sleep(2.0)
         s = state(env)
         check(not s["editing"] and len(s["widgets"]) == 2, "Done leaves the edit mode and keeps the widgets")
-        saved = json.loads(next(Path(env["REVISH_WORK"]).rglob("settings.json")).read_text())
+        saved = json.loads(next(Path(env["ZORIA_WORK"]).rglob("settings.json")).read_text())
         check([w["kind"] for w in saved.get("config.desktopWidgets", [])] == ["clock", "graph"], "the layout is kept in settings.json")
         # ---- out of the edit mode: the calendar from the clock of a panel of your own, hung from that panel (ROADMAP 7.2)
         pid = desk(env, "addPanel", "top")

@@ -487,7 +487,7 @@ class PartsPages(unittest.TestCase):
         text = (ROOT / "modules/settings/ChangesPage.qml").read_text()
         for label in ("Reset preset to default", "Export", "Import", "Save as my preset", "Reset"):
             self.assertIn(label, text)
-        self.assertIn("revish-changes", SRC)
+        self.assertIn("zoria-changes", SRC)
 
     def test_the_installer_reports_and_never_uses_sudo(self):
         import subprocess

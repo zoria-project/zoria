@@ -1,7 +1,7 @@
 #!/bin/sh
 # build-hyprland-plugins.sh — title bars (hyprbars) and double borders (borders-plus-plus) for Hyprland, without hyprpm.
 #
-#   build-hyprland-plugins.sh            build both for the installed Hyprland and put them where ReviSH loads them from
+#   build-hyprland-plugins.sh            build both for the installed Hyprland and put them where ZORIA loads them from
 #   build-hyprland-plugins.sh --remove   delete the built plugins (the generated config then stops loading them)
 #   build-hyprland-plugins.sh --check    exit 1 when they were built for another Hyprland than the installed one
 #   build-hyprland-plugins.sh --if-stale rebuild only in that case (the session start runs this in the background)
@@ -10,11 +10,11 @@
 # hyprpm is a separate package that needs root to install. This does what hyprpm would do, as your user: it clones
 # https://github.com/hyprwm/hyprland-plugins, checks out the commit that repository pins for your exact Hyprland build
 # (hyprpm.toml), compiles against the headers the hyprland package ships, and copies the two .so files to
-# ~/.local/share/revish/hyprland-plugins. The generated Hyprland part loads them from there on the next start.
+# ~/.local/share/zoria/hyprland-plugins. The generated Hyprland part loads them from there on the next start.
 # A plugin is built for one Hyprland build: run this again after Hyprland is updated (an old plugin is refused, not loaded).
 set -u
-dest="${REVISH_HYPR_PLUGINS:-${XDG_DATA_HOME:-$HOME/.local/share}/revish/hyprland-plugins}"
-work="${XDG_CACHE_HOME:-$HOME/.cache}/revish/hyprland-plugins"
+dest="${ZORIA_HYPR_PLUGINS:-${XDG_DATA_HOME:-$HOME/.local/share}/zoria/hyprland-plugins}"
+work="${XDG_CACHE_HOME:-$HOME/.cache}/zoria/hyprland-plugins"
 if [ "${1:-}" = "--remove" ]; then
     rm -f "$dest/hyprbars.so" "$dest/borders-plus-plus.so" "$dest/built-for"
     echo "removed; re-apply a preset (or log in again) and Hyprland starts without them"

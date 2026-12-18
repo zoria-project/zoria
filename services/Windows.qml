@@ -25,7 +25,7 @@ Singleton {
         "kwin", "kwin_wayland", "krunner", "org.kde.krunner",
         "xwaylandvideobridge", "org.kde.xwaylandvideobridge",
         "polkit-kde-authentication-agent-1", "org.kde.polkit-kde-authentication-agent-1",
-        "org.kde.kded6", "revish-admin-term", "ksmserver-logout-greeter", "org.kde.ksmserver-logout-greeter"
+        "org.kde.kded6", "zoria-admin-term", "ksmserver-logout-greeter", "org.kde.ksmserver-logout-greeter"
     ]
 
     readonly property var nativeWindows: ToplevelManager.toplevels.values
@@ -34,7 +34,7 @@ Singleton {
     // set/order of tracked windows or their classes changes, so the dock and task strip never flicker.
     readonly property var rawWindows: Compositor.nativeSession ? nativeWindows.filter(w => root.ignored.indexOf(w.appId.toLowerCase()) < 0 && !w.title.endsWith("\u200b")).map(w => ({ id: w, cls: w.appId.toLowerCase() })) : ids
         .map(id => ({ id: id, cls: String(classes[id] || "").toLowerCase() }))
-        .filter(w => w.cls !== "" && ignored.indexOf(w.cls) < 0 && !w.cls.startsWith("revish-admin-") && w.cls !== "dragnet")
+        .filter(w => w.cls !== "" && ignored.indexOf(w.cls) < 0 && !w.cls.startsWith("zoria-admin-") && w.cls !== "dragnet")
     property var windows: []
     function syncWindows() {
         const next = rawWindows
@@ -300,7 +300,7 @@ Singleton {
         target: KWin
         function onCurrentChanged() { soon.restart() }
     }
-    // KWin (kwin/revish-shortcuts) reports window changes as "windows" events; once they arrive
+    // KWin (kwin/zoria-shortcuts) reports window changes as "windows" events; once they arrive
     // the 2 s kdotool poll (every call injects a script into KWin) drops to a slow safety net
     property bool eventDriven: false
     function kwinEvent() { eventDriven = true; soon.restart() }

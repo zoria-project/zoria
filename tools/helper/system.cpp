@@ -1,6 +1,6 @@
 // system.cpp — small readers the shell asks now and then.
-//   revish-helper sched            systemd timers (system and user) and your crontab, for the SCHEDULED panel
-//   revish-helper mono-theme NAME  whether an icon theme is drawn in one colour ("true" / "false")
+//   zoria-helper sched            systemd timers (system and user) and your crontab, for the SCHEDULED panel
+//   zoria-helper mono-theme NAME  whether an icon theme is drawn in one colour ("true" / "false")
 #include "common.hpp"
 #include "parts.hpp"
 
@@ -138,7 +138,7 @@ bool monochrome(const std::string& theme) {
         std::string text;
         if (!readFile(root + "/" + theme + "/index.theme", text)) continue;
         auto ini = readIni(text);
-        std::string explicitly = lower(iniGet(ini, "Icon Theme", "X-ReviSH-Monochrome"));
+        std::string explicitly = lower(iniGet(ini, "Icon Theme", "X-ZORIA-Monochrome"));
         if (explicitly == "true" || explicitly == "false") return explicitly == "true";
         std::string identity = theme + " " + iniGet(ini, "Icon Theme", "Name") + " " + iniGet(ini, "Icon Theme", "Comment");
         static const std::regex re("monochrom|(?:^|[- _])mono(?:[- _]|$)|\\byamis\\b|aspr(?:o|ó)mauros", std::regex::icase);
@@ -159,7 +159,7 @@ int main(const std::vector<std::string>& args) {
 
 static std::vector<std::string> allIconRoots() {
     std::vector<std::string> out;
-    std::string extra = env("REVISH_ICON_DIRS");
+    std::string extra = env("ZORIA_ICON_DIRS");
     if (!extra.empty()) {
         for (auto& p : split(extra, ':'))
             if (!trim(p).empty()) out.push_back(trim(p));
@@ -169,19 +169,19 @@ static std::vector<std::string> allIconRoots() {
 }
 
 static std::string detectActiveTheme() {
-    std::string base = env("REVISH_BASE_CONFIG_HOME");
+    std::string base = env("ZORIA_BASE_CONFIG_HOME");
     if (base.empty()) base = configHome();
     // a theme that is named but not on this computer (a setting copied from another one, a package removed) is no
-    // theme: the next source is asked, down to what ReviSH installs itself
+    // theme: the next source is asked, down to what ZORIA installs itself
     auto here = [](const std::string& t) {
         if (t.empty() || t.find('/') != std::string::npos) return false;
         for (auto& r : allIconRoots()) if (exists(r + "/" + t + "/index.theme")) return true;
         return false;
     };
-    std::string st = trim(split(readFile(base + "/revish/icon-theme"), '\n')[0]);
+    std::string st = trim(split(readFile(base + "/zoria/icon-theme"), '\n')[0]);
     if (here(st)) return st;
     std::string inText;
-    if (readFile(base + "/revish/input.json", inText)) {
+    if (readFile(base + "/zoria/input.json", inText)) {
         try {
             js::Value d = js::parse(inText);
             if (d["iconTheme"].isStr() && here(trim(d["iconTheme"].s))) return trim(d["iconTheme"].s);
@@ -190,7 +190,7 @@ static std::string detectActiveTheme() {
     auto qini = readIni(readFile(configHome() + "/qt6ct/qt6ct.conf"));
     std::string qt = trim(iniGet(qini, "Appearance", "icon_theme"));
     if (here(qt)) return qt;
-    // a full colour set if there is one; else the sets ReviSH's installer brings (assets/icon-themes), which cover far
+    // a full colour set if there is one; else the sets ZORIA's installer brings (assets/icon-themes), which cover far
     // more applications than Adwaita does; hicolor alone has almost nothing
     for (auto cand : {"Papirus-Dark", "Papirus", "breeze-dark", "breeze", "Suru++-Asprómauros", "Cawnonical Mono-Glyph Icon Suite (Black)", "Adwaita", "hicolor"})
         for (auto& r : allIconRoots())
@@ -303,7 +303,7 @@ static std::unordered_map<std::string, std::string> buildThemeMap(const std::str
 
     // Pixmaps fallback (/usr/share/pixmaps or custom root/../pixmaps)
     std::vector<std::string> pixDirs;
-    if (env("REVISH_ICON_DIRS").empty()) pixDirs.push_back("/usr/share/pixmaps");
+    if (env("ZORIA_ICON_DIRS").empty()) pixDirs.push_back("/usr/share/pixmaps");
     for (auto& r : roots) {
         fs::path sib = fs::path(r).parent_path() / "pixmaps";
         if (fs::is_directory(sib, ec)) pixDirs.push_back(sib.string());
@@ -437,7 +437,7 @@ int resolveMain(const std::vector<std::string>& args) {
         printf("%s\n", js::dump(out).c_str());
         return 0;
     }
-    fprintf(stderr, "usage: revish-helper icons map [THEME] | lookup THEME NAME... | samples NAME...\n");
+    fprintf(stderr, "usage: zoria-helper icons map [THEME] | lookup THEME NAME... | samples NAME...\n");
     return 2;
 }
 

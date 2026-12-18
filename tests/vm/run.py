@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""The ReviSH greeter under real greetd and PAM, in a throwaway VM: boot, the greeter on screen, a wrong password, the right
-one, and the session it starts (labwc with the ReviSH shell). Headless QEMU/KVM, driven and photographed over QMP.
+"""The ZORIA greeter under real greetd and PAM, in a throwaway VM: boot, the greeter on screen, a wrong password, the right
+one, and the session it starts (labwc with the ZORIA shell). Headless QEMU/KVM, driven and photographed over QMP.
 
     sh tests/vm/make.sh          # once: the package, then the VM's disk in .work/vm (tests/vm/build-image.sh)
     python3 tests/vm/run.py
@@ -100,7 +100,7 @@ def main():
         while not qmp_path.exists() and time.time() - t0 < 20:
             time.sleep(0.2)
         q = Qmp(qmp_path)
-        # the greeter: greetd starts labwc with the ReviSH greeter on the first VT
+        # the greeter: greetd starts labwc with the ZORIA greeter on the first VT
         shot = SHOTS / "vm-1.png"
         t0, up = time.time(), False
         while time.time() - t0 < 150 and not up:
@@ -109,7 +109,7 @@ def main():
             up = shot.exists() and busy(shot) > 8
         time.sleep(6)
         q.shot(shot)
-        check(up, f"the VM boots into the ReviSH greeter ({round(time.time() - t0)} s) — {shot.name}")
+        check(up, f"the VM boots into the ZORIA greeter ({round(time.time() - t0)} s) — {shot.name}")
         log = serial.read_text(errors="replace")
         check(" login:" in log, "the serial console is up as well (systemd booted)")
         # a wrong password: greetd says no through PAM, the greeter stays
@@ -119,7 +119,7 @@ def main():
         time.sleep(4)
         q.shot(SHOTS / "vm-2.png")
         check(busy(SHOTS / "vm-2.png") > 8, "a wrong password leaves the greeter up, with its message — vm-2.png")
-        # the right one: the session the greeter has first (labwc; the ReviSH Hyprland / Wayfire entries are left out
+        # the right one: the session the greeter has first (labwc; the ZORIA Hyprland / Wayfire entries are left out
         # because those compositors are not installed in the VM, TryExec)
         q.type("test-pass")
         q.key("ret")
@@ -148,12 +148,12 @@ def main():
                 qemu.kill()
     after = VM / "after.img"
     subprocess.run(["qemu-img", "convert", "-O", "raw", str(overlay), str(after)], check=True)
-    for path in ("/home/tester/.local/state/revish/session.log",):
+    for path in ("/home/tester/.local/state/zoria/session.log",):
         out = subprocess.run(["debugfs", "-R", f"cat {path}", str(after)], capture_output=True, text=True, errors="replace")
         if out.stdout.strip():
             (SHOTS / ("vm-" + Path(path).name)).write_text(out.stdout)
         started = "starting labwc" in out.stdout and "Configuration Loaded" in out.stdout
-        check(started, "the session the greeter started is labwc with the ReviSH shell (its session.log: .work/shots/vm-session.log)")
+        check(started, "the session the greeter started is labwc with the ZORIA shell (its session.log: .work/shots/vm-session.log)")
     journal = serial.read_text(errors="replace")
     check("pam_authenticate: AUTH_ERR" in journal and "session opened for user tester" in journal,
           "greetd asked PAM: the wrong password was refused, the right one opened a session")

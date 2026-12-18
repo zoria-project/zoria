@@ -1,5 +1,5 @@
 // testhooks.hpp — the helper's functions under the names of their Python forerunners, for the test suite
-// (tests/shim/ calls them through `revish-helper testcall NAME`, the arguments as a JSON array on stdin). Each part adds
+// (tests/shim/ calls them through `zoria-helper testcall NAME`, the arguments as a JSON array on stdin). Each part adds
 // its own hooks next to the code they reach, so nothing is made public for the tests' sake.
 #pragma once
 #include "json.hpp"

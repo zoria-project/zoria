@@ -39,7 +39,7 @@ class Cli(unittest.TestCase):
         (self.mount / "README").write_text("test filesystem")
         (self.mount / "preset").write_text("ATTACHE")
         self.env = dict(HOME=str(home), PATH=f"{link.parent}:/usr/bin:/bin",
-                        REVISH_FS_MOUNT=str(self.mount), XDG_RUNTIME_DIR=str(home), ZORIA_DAEMON=str(daemon))
+                        ZORIA_FS_MOUNT=str(self.mount), XDG_RUNTIME_DIR=str(home), ZORIA_DAEMON=str(daemon))
 
     def fish(self, cmd, code=0):
         result = subprocess.run(["fish", "-c", cmd], env=self.env, capture_output=True, text=True, timeout=5)
@@ -115,7 +115,7 @@ class Cli(unittest.TestCase):
             self.assertEqual((self.mount / path).read_text().strip(), value)
         drop = self.mount / "peers/mock/drop"
         drop.mkdir(parents=True)
-        self.fish('zoria send mock "$REVISH_FS_MOUNT/README"')
+        self.fish('zoria send mock "$ZORIA_FS_MOUNT/README"')
         self.assertEqual((drop / "README").read_text(), "test filesystem")
         self.fish("zoria pins add testapp")
         self.assertTrue((self.mount / "pins/testapp").exists())
@@ -173,7 +173,7 @@ class Cli(unittest.TestCase):
             self.assertEqual((self.mount / "pins/ctl").read_text().strip(), f"move app {delta}")
         self.fish("zoria tasks done ab")
         self.assertFalse((self.mount / "tasks/abc").exists())
-        self.fish('zoria nox attach "$REVISH_FS_MOUNT/README"')
+        self.fish('zoria nox attach "$ZORIA_FS_MOUNT/README"')
         self.assertEqual((self.mount / "nox/attach").read_text().strip(), str(self.mount / "README"))
         self.assertEqual(self.fish("zoria ns list"), "ns\nlist")
         self.assertEqual(self.fish("zoria ns run dev -- true").splitlines(), ["ns","run","--mount",str(self.mount),"dev","--","true"])

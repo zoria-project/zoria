@@ -1,4 +1,4 @@
-"""terminal_palette: the terminal colours (revish-helper terminal)."""
+"""terminal_palette: the terminal colours (zoria-helper terminal)."""
 from _helper import call
 
 

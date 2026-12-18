@@ -19,7 +19,7 @@ from shots import ROOT  # noqa: E402
 
 
 def focused(env):
-    out = subprocess.run([str(ROOT / "bin/revish-helper"), "wf", "window-rules/get-focused-view"], env=env, capture_output=True, text=True).stdout
+    out = subprocess.run([str(ROOT / "bin/zoria-helper"), "wf", "window-rules/get-focused-view"], env=env, capture_output=True, text=True).stdout
     try:
         return json.loads(out)["info"]["title"]
     except (ValueError, KeyError, TypeError):

@@ -42,7 +42,7 @@ tcp LISTEN 0 128 *:1716 *:* users:(("kdeconnectd",pid=950,fd=2))
 """
 RULES = ("### tuple ### allow tcp 22 0.0.0.0/0 any 0.0.0.0/0 in\n"
          "### tuple ### allow any 22000 0.0.0.0/0 any 192.168.0.0/24 in\n"
-         "### tuple ### deny any any 203.0.113.66 any 0.0.0.0/0 out comment=" + "revish-sonar".encode().hex() + "\n")
+         "### tuple ### deny any any 203.0.113.66 any 0.0.0.0/0 out comment=" + "zoria-sonar".encode().hex() + "\n")
 NAMES = {"140.82.112.3": "github.com", "142.250.1.1": "fonts.example", "155.133.230.69": "cdn.example",
          "192.168.0.20": "nas.lan", "185.12.4.9": "", "10.8.0.1": "", "192.168.0.1": "router.lan"}
 
@@ -54,7 +54,7 @@ def check(ok, what):
 
 
 def fixtures():
-    d = Path(tempfile.mkdtemp(prefix="revish-sonar-"))
+    d = Path(tempfile.mkdtemp(prefix="zoria-sonar-"))
     (d / "established.txt").write_text(ESTABLISHED)
     (d / "listening.txt").write_text(LISTENING)
     for sub in ("etc/ufw", "etc/default"):
@@ -69,16 +69,16 @@ def fixtures():
                      ("syncthing", "192.168.0.20"), ("vesktop", "10.8.0.1"), ("system", "192.168.0.1")):
         lines.append(f"seen\t{prog}\t{ip}\t{int(time.time()) - 86400}")
     lines += [f"dns\t{ip}\t{name}" for ip, name in NAMES.items()]
-    (d / "state/revish").mkdir(parents=True)
-    (d / "state/revish/sonar.tsv").write_text("\n".join(lines) + "\n")
+    (d / "state/zoria").mkdir(parents=True)
+    (d / "state/zoria/sonar.tsv").write_text("\n".join(lines) + "\n")
     return d
 
 
 def run(preset, shots):
     from hsession import session
     d = fixtures()
-    env_extra = {"REVISH_SONAR_SS": str(d / "established.txt"), "REVISH_SONAR_LISTEN": str(d / "listening.txt"),
-                 "REVISH_SONAR_ROOT": str(d / "root"), "REVISH_SONAR_STATE": str(d / "state/revish/sonar.tsv")}
+    env_extra = {"ZORIA_SONAR_SS": str(d / "established.txt"), "ZORIA_SONAR_LISTEN": str(d / "listening.txt"),
+                 "ZORIA_SONAR_ROOT": str(d / "root"), "ZORIA_SONAR_STATE": str(d / "state/zoria/sonar.tsv")}
     with session(preset, lua=True, env_extra=env_extra) as env:
         def ipc(*a):
             return subprocess.run(["qs", "-p", str(ROOT), "ipc", "call", *a], env=env, capture_output=True, text=True).stdout.strip()

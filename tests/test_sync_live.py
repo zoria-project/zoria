@@ -21,36 +21,36 @@ class Sync(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {"XDG_DATA_HOME": tmp}):
             apps = Path(tmp) / "applications"
             apps.mkdir()
-            gui = apps / "revish-weles.desktop"
+            gui = apps / "zoria-weles.desktop"
             tui = apps / "zaiac-tui-123.desktop"
             other = apps / "zaiac-tui-other.desktop"
             old = "[Desktop Entry]\nIcon=accessories-text-editor\n"
             gui.write_text(old + f"Exec=sh {ROOT}/scripts/app.sh weles %F\nComment=local\n")
             tui.write_text(old + 'X-Zaiac-TUI=true\nName=Weles TUI\n'
-                           f'Exec="alacritty" "-e" "{ROOT}/bin/revish-weles" "--tui"\n')
+                           f'Exec="alacritty" "-e" "{ROOT}/bin/zoria-weles" "--tui"\n')
             other.write_text(tui.read_text().replace(str(ROOT), "/elsewhere"))
             sync.sync_weles_icons(ROOT)
-            self.assertIn("Icon=revish-weles", gui.read_text())
+            self.assertIn("Icon=zoria-weles", gui.read_text())
             self.assertIn("Comment=local", gui.read_text())
-            self.assertIn("Icon=revish-weles", tui.read_text())
+            self.assertIn("Icon=zoria-weles", tui.read_text())
             self.assertIn(old, other.read_text())
             icons = Path(tmp) / "icons/hicolor"
-            self.assertTrue((icons / "scalable/apps/revish-weles.svg").is_file())
-            self.assertTrue((icons / "32x32/apps/revish-weles.png").is_file())
-            svg = icons / "scalable/apps/revish-weles.svg"
-            png = icons / "32x32/apps/revish-weles.png"
+            self.assertTrue((icons / "scalable/apps/zoria-weles.svg").is_file())
+            self.assertTrue((icons / "32x32/apps/zoria-weles.png").is_file())
+            svg = icons / "scalable/apps/zoria-weles.svg"
+            png = icons / "32x32/apps/zoria-weles.png"
             svg.write_bytes((ROOT / "docs/weles/07-weles.svg").read_bytes())
             png.write_bytes((ROOT / "docs/weles/mini/07-weles.png").read_bytes())
             sync.sync_weles_icons(ROOT)
-            self.assertEqual(svg.read_bytes(), (ROOT / "assets/app-icons/revish-weles.svg").read_bytes())
-            self.assertEqual(png.read_bytes(), (ROOT / "assets/app-icons/revish-weles-32.png").read_bytes())
+            self.assertEqual(svg.read_bytes(), (ROOT / "assets/app-icons/zoria-weles.svg").read_bytes())
+            self.assertEqual(png.read_bytes(), (ROOT / "assets/app-icons/zoria-weles-32.png").read_bytes())
             svg.write_text("custom artwork")
             sync.sync_weles_icons(ROOT)
             self.assertEqual(svg.read_text(), "custom artwork")
-            gui.write_text(gui.read_text().replace("Icon=revish-weles", "Icon=custom"))
+            gui.write_text(gui.read_text().replace("Icon=zoria-weles", "Icon=custom"))
             tui.rename(apps / "linked")
             tui.symlink_to(apps / "linked")
-            tui.write_text(tui.read_text().replace("Icon=revish-weles", "Icon=accessories-text-editor"))
+            tui.write_text(tui.read_text().replace("Icon=zoria-weles", "Icon=accessories-text-editor"))
             sync.sync_weles_icons(ROOT)
             self.assertIn("Icon=custom", gui.read_text())
             self.assertIn(old, tui.read_text())
@@ -58,13 +58,13 @@ class Sync(unittest.TestCase):
     def test_min_command_preserves_existing_entries(self):
         with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {"HOME": tmp}):
             dest = Path(tmp) / "my checkout"
-            editor = dest / "bin/revish-weles"
+            editor = dest / "bin/zoria-weles"
             editor.parent.mkdir(parents=True)
             editor.write_text("#!/bin/sh\necho ok")
             editor.chmod(0o755)
             link = Path(tmp) / ".local/bin/min"
             link.parent.mkdir(parents=True)
-            link.symlink_to(dest / "bin/revish-min")           # MIN's own link moves over to Weles
+            link.symlink_to(dest / "bin/zoria-min")           # MIN's own link moves over to Weles
             sync.sync_min_command(dest)
             sync.sync_min_command(dest)
             self.assertEqual(link.resolve(), editor)
@@ -84,9 +84,9 @@ class Sync(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {"XDG_DATA_HOME": tmp}):
             apps = Path(tmp) / "applications"
             apps.mkdir()
-            index = apps / "revish-files.desktop"
-            entry = apps / "revish-weles.desktop"
-            old = apps / "revish-min.desktop"
+            index = apps / "zoria-files.desktop"
+            entry = apps / "zoria-weles.desktop"
+            old = apps / "zoria-min.desktop"
             index.write_text("Exec=sh /elsewhere/scripts/app.sh files %u")
             sync.sync_min_entry(ROOT)
             self.assertFalse(entry.exists())
@@ -161,7 +161,7 @@ class Sync(unittest.TestCase):
             target = config / "fish/conf.d/zoria.fish"
             target.parent.mkdir(parents=True)
             target.write_bytes(b"custom fish")
-            with patch.dict(sync.os.environ, REVISH_BASE_CONFIG_HOME=str(config)), \
+            with patch.dict(sync.os.environ, ZORIA_BASE_CONFIG_HOME=str(config)), \
                     patch.object(sync.sys, "argv", ["sync-live.py", "--fish-only", tmp]), \
                     patch.object(sync, "read", return_value=""), \
                     patch.object(sync.subprocess, "check_output", return_value=old), \
@@ -188,7 +188,7 @@ class Sync(unittest.TestCase):
             (dest / "install.sh").write_bytes(b"user")
             with patch.object(sync, "ROOT", source), patch.object(sync, "read", return_value=""), \
                     patch.object(sync.sys, "argv", ["sync-live.py", "--fs-only", "--sonar", tmp]), \
-                    patch.dict(sync.os.environ, REVISH_BASE_CONFIG_HOME=tmp), \
+                    patch.dict(sync.os.environ, ZORIA_BASE_CONFIG_HOME=tmp), \
                     patch.object(sync.subprocess, "run") as run, redirect_stdout(StringIO()):
                 run.side_effect = OSError("failed build")
                 with self.assertRaisesRegex(OSError, "failed build"):
@@ -242,7 +242,7 @@ ShellRoot {
                     self.assertEqual((dest / name).read_bytes(), (ROOT / name).read_bytes())
                 if shutil.which("qs"):
                     result = subprocess.run(["qs", "--no-color", "-p", tmp], timeout=12,
-                        env=dict(HOME=tmp, PATH="/usr/bin:/bin", XDG_RUNTIME_DIR=tmp, REVISH_TEST="1",
+                        env=dict(HOME=tmp, PATH="/usr/bin:/bin", XDG_RUNTIME_DIR=tmp, ZORIA_TEST="1",
                                  QT_QPA_PLATFORM="offscreen", QT_QUICK_BACKEND="software"),
                         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
                     self.assertIn("silent-repair none false", result.stdout, result.stdout[-1500:])
@@ -256,7 +256,7 @@ ShellRoot {
             (dest / "shell.qml").touch()
             (dest / "scripts").mkdir()
             (dest / "bin").mkdir()
-            helper = dest / "bin/revish-helper"
+            helper = dest / "bin/zoria-helper"
             helper.write_text('#!/bin/sh\necho "$@" > "$HOME/adapter"\n')
             helper.chmod(0o755)
             for name in sync.LOGIN_FILES:
@@ -278,7 +278,7 @@ ShellRoot {
                            env=dict(HOME=tmp, PATH=f"{dest}/bin:/usr/bin:/bin"))
             self.assertFalse((dest / "unwanted-build").exists())
             self.assertEqual((dest / "adapter").read_text().strip(), "apply wayfire standard")
-            self.assertEqual((dest / "compositor").read_text().strip(), f"-c {dest}/.config/revish/wayfire.ini")
+            self.assertEqual((dest / "compositor").read_text().strip(), f"-c {dest}/.config/zoria/wayfire.ini")
 
     def test_synced_cpp_does_not_trigger_rebuild(self):
         with tempfile.TemporaryDirectory() as tmp:

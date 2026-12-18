@@ -3,6 +3,13 @@
 > **The name.** The shell is ZAIAC since 2026-12-10 (item 75). Entries written before that say ReviSH; they are left as they were written.
 > The editor is Weles since 2026-12-13 (item 165); entries 138–164 call it MIN, as they were written.
 > The shell is ZORIA since 2026-12-16 (Open work 5). Entries written before that say ZAIAC; they are left as they were written.
+> Since 2026-12-18 the programs, variables and folders are zoria-* too (item 75, stage 3); entries before that name them
+> revish-* or zaiac-*, as they were then.
+> The other computer's line and this one's were joined on 2026-12-18 (the other's state as the base). Its entries
+> 91-98 kept their numbers; this one's night list of 2026-12-10 is 191-198. Four of this line's commits were left out
+> as the other line had done them its own way or dropped what they touched: Log Out on Wayfire (`scripts/logout.sh`
+> there), the settings' version (`services/settingsFile.js` there), the labwc smoke test (labwc dropped), and the
+> ZAIAC stage 3 (done again as ZORIA, item 75).
 
 Written 2026-10-10, when the shell became fully usable day to day on Hyprland 0.56 and Wayfire 0.11 with no major
 inconsistencies. Nothing here has a date. The items are ordered by how soon they pay off, not by size.
@@ -975,6 +982,21 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     scripts' and the bug report's), the documents (PRESETS, this file), the process name.
     Stage 3: the names of things: the package, `revish-*` programs, `REVISH_*` variables, the configuration and
     state folders, with a migration of what is already on a computer. Each stage on its own, tested, never mixed.
+    Stage 3 done 2026-12-18, under the name ZORIA (the other computer's line had renamed the shell ZORIA on
+    2026-12-16 while this one did stage 3 as ZAIAC on 2026-12-10; the user chose the other computer's state as the
+    base and the ZAIAC stage 3 was done again for zoria): `zoria-*` programs, `ZORIA_*` variables, `~/.config/zoria`,
+    `~/.local/state/zoria`, `~/.local/share/zoria`, `~/.cache/zoria`, the package zoria (it replaces revish and zaiac),
+    the cursors, entries, icons, Nemo actions, fish profile, SDDM theme and Wayfire frames under the new name.
+    What a computer already has: `scripts/rename-to-zoria.sh` (the session start and zoria-setup run it) moves the
+    folders of either earlier name and leaves links, points a revish link that led to zaiac at zoria, re-marks the
+    marked parts, puts the old entries, icons, actions, fish files and colour schemes aside, and moves the shell's
+    saved state to its new id (below, 189). A session started before reads `REVISH_*` and `ZAIAC_*` (the helper, the
+    scripts, the shell, the Wayfire frames, SHELLAC 05600ed); never in a test (`ZORIA_TEST`), and a folder only
+    inside `$HOME`, so a test that copies the real session's variables cannot reach the real configuration. Settings
+    version 2 turns the old program names in pins and lists into zoria-* (`services/settingsFile.js`). `zoria` is one
+    command (zoriafs's, and `zoria ipc|log|kill|list` for Quickshell's); `zaiac` and `revish` are links to it. The
+    shell's runtime folder is `$XDG_RUNTIME_DIR/zoria-shell` (`…/zoria` is the desktop's mount). Tests:
+    `tests/test_rename_zoria.py`, the settings step in `tests/desktop/tst_Desktop.qml`.
 
 76. **STRATA in the rest of the desktop.** The user, 2026-12-10. Done the same day: the bar's calendar shows the
     chosen day's checklist (a click ticks a task), a ring under every day with a task still open, and OPEN IN
@@ -2560,7 +2582,15 @@ Entries 138–173 are tracked separately from this historical count.
 Deferred ideas such as ORACLE (103) and separate projects such as GRINDER and
 GLOAM (58, 60) are outside this count.
 
-189. **INDEX's icon is gone after the rename to ZAIAC (to check).** The user, 2026-12-10, after the rename went live:
+189. **INDEX's icon is gone after the rename to ZAIAC.** Found and fixed 2026-12-18; the note as written follows.
+    Two causes. The dock's pin said `revish-files`, an entry the rename had put aside, so the pin had nothing to show.
+    And Quickshell keeps the shell's settings under an id that was the md5 of the path to shell.qml: when the shell
+    started from another path after the rename it came up with a fresh settings.json (78 keys instead of 106, no
+    pins). Now shell.qml names its id (`//@ pragma ShellId zoria`, so a moved or renamed checkout keeps its
+    settings), `scripts/rename-to-zoria.sh` moves the newest state of a path the shell ran from to that id (a zoria
+    folder the shell made first goes aside, once), and settings version 2 turns `revish-files`, `zaiac-files` and the
+    rest into `zoria-*`. The earlier note:
+    **INDEX's icon is gone after the rename to ZAIAC (to check).** The user, 2026-12-10, after the rename went live:
     INDEX's icon fell out. Suspects: its icon is zaiac-files now and the old revish-files.svg went into the backup
     (scripts/rename-to-zaiac.sh); something may still ask for the old name (a pinned app or the dock keyed by
     revish-files, an INDEX still running under the old app id, the one-colour icon cache in ~/.cache/zaiac/mono-icons

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-// weles_keys.hpp — Weles's scriptable shortcuts: $XDG_CONFIG_HOME/revish/weles/keys.json, read again on every save.
+// weles_keys.hpp — Weles's scriptable shortcuts: $XDG_CONFIG_HOME/zoria/weles/keys.json, read again on every save.
 //
 // { "bindings": [
 //     { "key": "Ctrl+Alt+T", "command": "Toggle Terminal" },              a key for any command, by its palette name
@@ -33,7 +33,7 @@ struct Binding {
 };
 
 inline QString path() {
-    return QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + "/revish/weles/keys.json";
+    return QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + "/zoria/weles/keys.json";
 }
 
 inline QByteArray example() {

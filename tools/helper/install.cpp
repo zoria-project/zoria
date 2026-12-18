@@ -1,5 +1,5 @@
-// install.cpp — revish-helper install …: the ReviSH installer for Hyprland and Wayfire (./install.sh runs it; labwc was dropped 2026-12-16, --labwc is kept unlisted for a later small version), and
-// the menu entries of ReviSH's own apps (scripts/installer.py, app_entries.py).
+// install.cpp — zoria-helper install …: the ZORIA installer for Hyprland and Wayfire (./install.sh runs it; labwc was dropped 2026-12-16, --labwc is kept unlisted for a later small version), and
+// the menu entries of ZORIA's own apps (scripts/installer.py, app_entries.py).
 //
 //   install [--check] [--preset NAME] [--interface desktop|cart] [--pad-wake] [--no-stock] [--labwc] [--sddm] [--greeter] [--system] [--uninstall] [--deps-json]
 //   app-entries install [ROOT] | remove | stage ROOT DESTDIR
@@ -8,7 +8,7 @@
 // ~/.local/share/icons (never over your own), the private profile of the Hyprland and Wayfire sessions prepared, the
 // shell's first settings (the chosen preset) when it has none, the preset's frame and keys rendered for each installed
 // compositor and, unless --no-stock, one marked ZORIA part in your own compositor configuration (your files are copied to
-// ~/.config/revish/migration-backups first). Nothing outside the marked parts is edited, no compositor is started, and
+// ~/.config/zoria/migration-backups first). Nothing outside the marked parts is edited, no compositor is started, and
 // sudo runs only with --system.
 #include "install.hpp"
 #include "adapters/adapters.hpp"
@@ -32,55 +32,10 @@
 using namespace helper;
 namespace fs = std::filesystem;
 
-// ------------------------------------------------------------------------------------------------------- MD5
-// Quickshell names a config's state directory after the MD5 of its shell.qml's path
-static std::string md5(const std::string& msg) {
-    static const uint32_t K[64] = {
-        0xd76aa478, 0xe8c7b756, 0x242070db, 0xc1bdceee, 0xf57c0faf, 0x4787c62a, 0xa8304613, 0xfd469501, 0x698098d8, 0x8b44f7af, 0xffff5bb1,
-        0x895cd7be, 0x6b901122, 0xfd987193, 0xa679438e, 0x49b40821, 0xf61e2562, 0xc040b340, 0x265e5a51, 0xe9b6c7aa, 0xd62f105d, 0x02441453,
-        0xd8a1e681, 0xe7d3fbc8, 0x21e1cde6, 0xc33707d6, 0xf4d50d87, 0x455a14ed, 0xa9e3e905, 0xfcefa3f8, 0x676f02d9, 0x8d2a4c8a, 0xfffa3942,
-        0x8771f681, 0x6d9d6122, 0xfde5380c, 0xa4beea44, 0x4bdecfa9, 0xf6bb4b60, 0xbebfbc70, 0x289b7ec6, 0xeaa127fa, 0xd4ef3085, 0x04881d05,
-        0xd9d4d039, 0xe6db99e5, 0x1fa27cf8, 0xc4ac5665, 0xf4292244, 0x432aff97, 0xab9423a7, 0xfc93a039, 0x655b59c3, 0x8f0ccc92, 0xffeff47d,
-        0x85845dd1, 0x6fa87e4f, 0xfe2ce6e0, 0xa3014314, 0x4e0811a1, 0xf7537e82, 0xbd3af235, 0x2ad7d2bb, 0xeb86d391};
-    static const int R[64] = {7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22, 5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20,
-                              4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23, 6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21};
-    uint32_t h[4] = {0x67452301, 0xefcdab89, 0x98badcfe, 0x10325476};
-    std::string m = msg;
-    uint64_t bits = uint64_t(msg.size()) * 8;
-    m += char(0x80);
-    while (m.size() % 64 != 56) m += char(0);
-    for (int i = 0; i < 8; i++) m += char((bits >> (8 * i)) & 0xff);
-    for (size_t off = 0; off < m.size(); off += 64) {
-        uint32_t w[16];
-        for (int i = 0; i < 16; i++)
-            w[i] = uint32_t((unsigned char)m[off + i * 4]) | uint32_t((unsigned char)m[off + i * 4 + 1]) << 8 |
-                   uint32_t((unsigned char)m[off + i * 4 + 2]) << 16 | uint32_t((unsigned char)m[off + i * 4 + 3]) << 24;
-        uint32_t a = h[0], b = h[1], c = h[2], d = h[3];
-        for (int i = 0; i < 64; i++) {
-            uint32_t f;
-            int g;
-            if (i < 16) f = (b & c) | (~b & d), g = i;
-            else if (i < 32) f = (d & b) | (~d & c), g = (5 * i + 1) % 16;
-            else if (i < 48) f = b ^ c ^ d, g = (3 * i + 5) % 16;
-            else f = c ^ (b | ~d), g = (7 * i) % 16;
-            uint32_t t = d;
-            d = c;
-            c = b;
-            uint32_t x = a + f + K[i] + w[g];
-            b = b + ((x << R[i]) | (x >> (32 - R[i])));
-            a = t;
-        }
-        h[0] += a, h[1] += b, h[2] += c, h[3] += d;
-    }
-    char out[33];
-    for (int i = 0; i < 16; i++) snprintf(out + i * 2, 3, "%02x", (h[i / 4] >> (8 * (i % 4))) & 0xff);
-    return out;
-}
-
 // ------------------------------------------------------------------------------------------------- small helpers
 static std::string config() { return configHome(); }
 static std::string stateBase() {
-    std::string s = env("REVISH_BASE_STATE_HOME");
+    std::string s = env("ZORIA_BASE_STATE_HOME");
     if (s.empty()) s = env("XDG_STATE_HOME");
     return s.empty() ? env("HOME") + "/.local/state" : s;
 }
@@ -178,8 +133,8 @@ static const std::vector<Dep> OPTIONAL = {
     {"/usr/lib/qt6/qml/QMLTermWidget", "qmltermwidget", "the terminal inside the admin panel"},
     {"/usr/lib/libQt6WebEngineCore.so.6", "qt6-webengine", "the TRAWL browser"},
     {"/usr/lib/libmpv.so.2", "mpv", "the music player (it plays through libmpv)"},
-    {"~/.local/share/revish/hyprland-plugins/hyprbars.so", "(sh scripts/build-hyprland-plugins.sh)", "title bars on Hyprland; built as your user, no root"},
-    {"~/.local/share/revish/wayfire-plugins/revish-deco.so", "(sh scripts/build-wayfire-deco.sh)", "ZORIA's own window frames on Wayfire; built as your user, no root"},
+    {"~/.local/share/zoria/hyprland-plugins/hyprbars.so", "(sh scripts/build-hyprland-plugins.sh)", "title bars on Hyprland; built as your user, no root"},
+    {"~/.local/share/zoria/wayfire-plugins/zoria-deco.so", "(sh scripts/build-wayfire-deco.sh)", "ZORIA's own window frames on Wayfire; built as your user, no root"},
     {"font:IBM Plex Sans", "ttf-ibm-plex", "BLACK/RED and others"},
     {"font:BlexMono Nerd Font", "ttf-ibmplex-mono-nerd", "industrial monospace with icon glyphs"},
     {"font:Cormorant Garamond", "ttf-cormorant", "WONDERLAND and its variants"},
@@ -284,7 +239,7 @@ static std::string backup(const std::vector<std::string>& paths, const std::stri
     std::error_code ec;
     for (auto& p : paths) if (fs::is_regular_file(p, ec)) files.push_back(p);
     if (files.empty()) return "";
-    std::string dest = config() + "/revish/migration-backups/" + label + "-" + stamp();
+    std::string dest = config() + "/zoria/migration-backups/" + label + "-" + stamp();
     for (auto& p : files) {
         fs::path target = fs::path(dest) / fs::path(p).lexically_relative(config());
         fs::create_directories(target.parent_path(), ec);
@@ -299,10 +254,13 @@ static std::vector<std::string> userConfigs() { return {config() + "/hypr/hyprla
 static const std::vector<std::string> FORMER_CURSORS = {"revish-aero", "revish-win31", "revish-amiga", "revish-ibm-3270", "revish-ms-dos", "revish-nextstep", "revish-bsd",
                                                         // the PROGMAN family, taken out 2026-12-09
                                                         "revish-progman", "revish-drawers", "revish-mainframe-green", "revish-vga-blue"};
+// the bundled ones as they were named under the shell's earlier names (ROADMAP 75): zoria-aurora was revish-aurora, zaiac-aurora
+static std::vector<std::string> formerCursors();
 
-static bool ours(const std::string& theme) {                // a folder ReviSH put there, not one of yours with the same name
+static bool ours(const std::string& theme) {                // a folder ZORIA put there, not one of yours with the same name
     std::string text;
-    return readFile(theme + "/index.theme", text) && text.find("ReviSH") != std::string::npos;
+    return readFile(theme + "/index.theme", text)
+        && (text.find("ZORIA") != std::string::npos || text.find("ZAIAC") != std::string::npos || text.find("ReviSH") != std::string::npos);
 }
 
 static int removeCursors(const std::vector<std::string>& names) {
@@ -325,6 +283,12 @@ static std::vector<std::string> bundledCursors() {
     std::sort(out.begin(), out.end());
     return out;
 }
+static std::vector<std::string> formerCursors() {
+    std::vector<std::string> out = FORMER_CURSORS;
+    for (auto& n : bundledCursors())
+        if (startsWith(n, "zoria-")) for (const char* was : {"revish-", "zaiac-"}) out.push_back(was + n.substr(6));
+    return out;
+}
 
 static int removeBundledIconThemes() {
     int gone = 0;
@@ -337,7 +301,8 @@ static int removeBundledIconThemes() {
             std::string id = theme["id"].str();
             if (id.empty()) continue;
             std::string target = dataHome() + "/icons/" + id;
-            if (fs::is_directory(target, ec) && !fs::is_symlink(fs::symlink_status(target, ec)) && exists(target + "/ReviSH-PROVENANCE.json")) {
+            if (fs::is_directory(target, ec) && !fs::is_symlink(fs::symlink_status(target, ec)) 
+                && (exists(target + "/ZORIA-PROVENANCE.json") || exists(target + "/ZAIAC-PROVENANCE.json") || exists(target + "/REVISH-PROVENANCE.json"))) {
                 fs::remove_all(target, ec);
                 gone++;
             }
@@ -347,7 +312,7 @@ static int removeBundledIconThemes() {
 }
 
 static int copyCursors() {
-    removeCursors(FORMER_CURSORS);
+    removeCursors(formerCursors());
     int copied = 0;
     std::error_code ec;
     for (auto& name : bundledCursors()) {
@@ -360,12 +325,14 @@ static int copyCursors() {
     return copied;
 }
 
-static std::string shellId() { return md5(g_root + "/shell.qml"); }
+// shell.qml names its id (`//@ pragma ShellId zoria`): the settings stay where they are wherever the shell is (before
+// 2026-12-18 the id was the md5 of the path, and a checkout moved or renamed started with no settings: ROADMAP 189)
+static std::string shellId() { return "zoria"; }
 
 // The shell's first settings: the chosen preset. An existing settings.json is the user's and is left alone, unless a preset
 // was asked for by name (`force`): then the old file is kept next to it and the preset is written.
 static std::string shellState(const std::string& profileName) {     // where the shell keeps settings.json
-    if (env("REVISH_BASE_STATE_HOME").empty()) setenv("REVISH_BASE_STATE_HOME", stateBase().c_str(), 1);
+    if (env("ZORIA_BASE_STATE_HOME").empty()) setenv("ZORIA_BASE_STATE_HOME", stateBase().c_str(), 1);
     return profile::prepareState(profileName) + "/quickshell/by-shell/" + shellId();
 }
 
@@ -433,13 +400,27 @@ static void writeText(const std::string& path, const std::string& text) {
 }
 
 namespace appentries {
-static const char* ENTRIES[] = {"dragnet.desktop", "revish-weles.desktop", "revish-files.desktop", "shellac.desktop", "revish-settings.desktop"};
-static const char* ICONS[] = {"revish-dragnet.svg", "revish-files.svg", "revish-weles.svg", "shellac.svg", "revish.svg"};   // revish.svg: the shell's own mark (the session entries name it)
+static const char* ENTRIES[] = {"dragnet.desktop", "zoria-weles.desktop", "zoria-files.desktop", "shellac.desktop", "zoria-settings.desktop"};
+static const char* ICONS[] = {"zoria-dragnet.svg", "zoria-files.svg", "zoria-weles.svg", "shellac.svg", "zoria.svg"};   // zoria.svg: the shell's own mark (the session entries name it)
 // GLOAM and GRINDER were set aside as projects of their own (2026-12-09): the entries and icons an earlier install
 // wrote for them are taken away with the rest, so no menu entry is left pointing at a program that is gone. Only an
 // entry that names this shell's launcher is ours to take (a GLOAM installed by itself keeps its own).
 static const char* FORMER_ENTRIES[] = {"gloam.desktop", "revish-grinder.desktop", "revish-music.desktop", "revish-min.desktop"};
 static const char* FORMER_ICONS[] = {"revish-gloam.svg", "revish-grinder.svg", "revish-music.svg"};
+// The entries, icons and Nemo actions of today under the shell's earlier names (ROADMAP 75: revish-files.desktop,
+// zaiac-files.svg …) go too: an entry or action only when it runs one of the shell's scripts or programs.
+static const char* EARLIER[] = {"revish", "zaiac"};
+static bool runsOurs(const std::string& path) {
+    std::string text = readFile(path);
+    return text.find("/scripts/") != std::string::npos || text.find("-helper") != std::string::npos || text.find("/bin/revish-") != std::string::npos
+        || text.find("/bin/zaiac-") != std::string::npos || text.find("/lib/revish/") != std::string::npos || text.find("/lib/zaiac/") != std::string::npos;
+}
+static std::vector<std::string> earlierNames(const char* name) {        // zoria-files.desktop -> revish-files.desktop, zaiac-files.desktop
+    std::vector<std::string> out;
+    std::string n = name;
+    if (startsWith(n, "zoria")) for (auto was : EARLIER) out.push_back(was + n.substr(5));
+    return out;
+}
 static bool formerOurs(const std::string& path) {
     std::string text = readFile(path);
     return text.find("/scripts/app.sh gloam") != std::string::npos || text.find("ipc call panel open beat") != std::string::npos
@@ -460,15 +441,31 @@ static std::vector<std::string> removeFormer() {
     return gone;
 }
 
+
 // NOX in Nemo's right-click menu (PRESETS D40): send to it, summarise with it, rename by content; and NOX's icon, which
 // those show; the icon is the user's own drawing (pixel art), not one of the cats on black above
-static const char* NEMO_ACTIONS[] = {"revish-nox.nemo_action", "revish-nox-summary.nemo_action", "revish-nox-rename.nemo_action",
+static const char* NEMO_ACTIONS[] = {"zoria-nox.nemo_action", "zoria-nox-summary.nemo_action", "zoria-nox-rename.nemo_action",
                                      // LOCKET's files (ROADMAP 21): lock, unlock, sign, check a signature
-                                     "revish-locket-lock.nemo_action", "revish-locket-unlock.nemo_action", "revish-locket-sign.nemo_action",
-                                     "revish-locket-verify.nemo_action",
-                                     "revish-quicklook.nemo_action",
-                                     "revish-raven.nemo_action"};                       // Send with RAVEN… (ROADMAP 27)                   // the quick look (ROADMAP 29)
-static const char* NOX_ICON = "revish-nox.svg";
+                                     "zoria-locket-lock.nemo_action", "zoria-locket-unlock.nemo_action", "zoria-locket-sign.nemo_action",
+                                     "zoria-locket-verify.nemo_action",
+                                     "zoria-quicklook.nemo_action",
+                                     "zoria-raven.nemo_action"};                       // Send with RAVEN… (ROADMAP 27)                   // the quick look (ROADMAP 29)
+static const char* NOX_ICON = "zoria-nox.svg";
+static std::vector<std::string> removeEarlier() {
+    std::vector<std::string> gone;
+    auto drop = [&](const std::string& p, bool check) {
+        if (exists(p) && !fs::is_symlink(p) && (!check || runsOurs(p))) { unlink(p.c_str()); gone.push_back(p); }
+    };
+    for (auto n : ENTRIES) for (auto& was : earlierNames(n)) drop(dataHome() + "/applications/" + was, true);
+    for (auto n : NEMO_ACTIONS) for (auto& was : earlierNames(n)) drop(dataHome() + "/nemo/actions/" + was, true);
+    if (!gone.empty()) {                                   // an icon has nothing in it to say whose it is: only beside an entry of ours
+        for (auto n : ICONS) for (auto& was : earlierNames(n)) drop(dataHome() + "/icons/hicolor/scalable/apps/" + was, false);
+        for (auto& was : earlierNames(NOX_ICON)) drop(dataHome() + "/icons/hicolor/scalable/apps/" + was, false);
+        for (auto& was : earlierNames("zoria-raven.svg")) drop(dataHome() + "/icons/hicolor/scalable/apps/" + was, false);
+        for (auto& was : earlierNames("zoria-weles.png")) drop(dataHome() + "/icons/hicolor/32x32/apps/" + was, false);
+    }
+    return gone;
+}
 
 std::vector<std::string> write(const std::string& root, const std::string& appsDir, const std::string& iconsDir, mode_t mode = 0644,
                                const std::string& nemoDir = "") {
@@ -501,8 +498,8 @@ std::vector<std::string> write(const std::string& root, const std::string& appsD
     // The small pixel-art drawing is separately hand-pixelled for 32 px.
     const auto smallDir = fs::path(iconsDir).parent_path().parent_path() / "32x32/apps";
     makeDirs(smallDir.string());
-    const auto small = (smallDir / "revish-weles.png").string();
-    copyFile2(g_root + "/assets/app-icons/revish-weles-32.png", small);
+    const auto small = (smallDir / "zoria-weles.png").string();
+    copyFile2(g_root + "/assets/app-icons/zoria-weles-32.png", small);
     chmod(small.c_str(), mode);
     done.push_back(small);
     for (auto name : ICONS) {
@@ -515,18 +512,20 @@ std::vector<std::string> write(const std::string& root, const std::string& appsD
 }
 std::vector<std::string> install(const std::string& root) {
     removeFormer();
+    removeEarlier();
     return write(root, dataHome() + "/applications", dataHome() + "/icons/hicolor/scalable/apps", 0644, dataHome() + "/nemo/actions");
 }
 std::vector<std::string> remove() {
     std::vector<std::string> gone;
     std::vector<std::string> paths;
     for (auto n : ENTRIES) paths.push_back(dataHome() + "/applications/" + n);
-    paths.push_back(dataHome() + "/icons/hicolor/32x32/apps/revish-weles.png");
+    paths.push_back(dataHome() + "/icons/hicolor/32x32/apps/zoria-weles.png");
     for (auto n : ICONS) paths.push_back(dataHome() + "/icons/hicolor/scalable/apps/" + n);
     for (auto n : NEMO_ACTIONS) paths.push_back(dataHome() + "/nemo/actions/" + n);
     paths.push_back(dataHome() + "/icons/hicolor/scalable/apps/" + NOX_ICON);
     for (auto& p : paths) if (exists(p)) { unlink(p.c_str()); gone.push_back(p); }
     for (auto& p : removeFormer()) gone.push_back(p);
+    for (auto& p : removeEarlier()) gone.push_back(p);
     return gone;
 }
 std::vector<std::string> stage(const std::string& root, const std::string& dest) {
@@ -537,13 +536,13 @@ int main(const std::vector<std::string>& args) {
     if (!args.empty() && args[0] == "install") done = install(args.size() > 1 ? args[1] : g_root);
     else if (!args.empty() && args[0] == "remove") done = remove();
     else if (args.size() == 3 && args[0] == "stage") done = stage(args[1], args[2]);
-    else { fprintf(stderr, "usage: revish-helper app-entries install [ROOT] | remove | stage ROOT DESTDIR\n"); return 2; }
+    else { fprintf(stderr, "usage: zoria-helper app-entries install [ROOT] | remove | stage ROOT DESTDIR\n"); return 2; }
     for (auto& p : done) printf("%s\n", p.c_str());
     return 0;
 }
 }  // namespace appentries
 
-// ReviSH's profile for interactive fish (integrations/fish/conf.d/revish-profile.fish): a file of its own in conf.d,
+// ZORIA's profile for interactive fish (integrations/fish/conf.d/zoria-profile.fish): a file of its own in conf.d,
 // beside the user's config.fish, which is never touched. --no-fish-profile leaves it out and takes one away.
 static bool g_fishProfile = true;
 // The parts of ZORIA's own setup that can be left out (install.sh's "Parts" page; --without and --with). Every one is
@@ -562,23 +561,31 @@ static bool part(const std::string& name) {
     if (name == "rc") return g_with.count(name) || rcInstalled();
     return true;
 }
-static const char* FISH_PROFILE = "/fish/conf.d/revish-profile.fish";
-static const char* RC_PROFILE = "/revish/rc/zoria.rc";      // under ~/.config (integrations/rc/zoria.rc)
+static const char* FISH_PROFILE = "/fish/conf.d/zoria-profile.fish";
+static const char* EARLIER_FISH_PROFILES[] = {"/fish/conf.d/revish-profile.fish", "/fish/conf.d/zaiac-profile.fish"};   // never two
+static const char* RC_PROFILE = "/zoria/rc/zoria.rc";      // under ~/.config (integrations/rc/zoria.rc)
 static int removeFishProfile(const std::string& home) {
     int gone = 0;
     std::vector<std::string> bases = {home};
-    for (const char* p : {"native", "labwc"}) bases.push_back(home + "/revish/profiles/" + std::string(p));
-    for (auto& b : bases) if (exists(b + FISH_PROFILE) && unlink((b + FISH_PROFILE).c_str()) == 0) gone++;
+    for (const char* p : {"native", "labwc"}) bases.push_back(home + "/zoria/profiles/" + std::string(p));
+    for (auto& b : bases) {
+        if (exists(b + FISH_PROFILE) && unlink((b + FISH_PROFILE).c_str()) == 0) gone++;
+        for (auto was : EARLIER_FISH_PROFILES) if (exists(b + was) && unlink((b + was).c_str()) == 0) gone++;
+    }
     return gone;
 }
 
 static void installUser(const std::string& preset, const std::vector<std::string>& comps, bool stock, bool chosen) {
     std::string key = !preset.empty() ? tokensKey(presets::publicName(preset)) : "";
     std::string home = config();
-    setenv("REVISH_BASE_CONFIG_HOME", home.c_str(), 1);    // the adapters write the real configuration, never a profile
-    makeDirs(home + "/revish");
+    setenv("ZORIA_BASE_CONFIG_HOME", home.c_str(), 1);    // the adapters write the real configuration, never a profile
+    {                                                       // what the shell left under its earlier names takes the name ZORIA first (ROADMAP 75)
+        std::string out;
+        if (runAll({"sh", g_root + "/scripts/rename-to-zoria.sh"}, out) == 0 && !trim(out).empty()) say(trim(out));
+    }
+    makeDirs(home + "/zoria");
     std::error_code ec;
-    if (rootWritable()) {                                   // a packaged ReviSH (/usr/share/revish) is root's and ready
+    if (rootWritable()) {                                   // a packaged ZORIA (/usr/share/zoria) is root's and ready
         std::vector<std::string> scripts = {g_root + "/install.sh"};
         for (auto& e : fs::directory_iterator(g_root + "/scripts", ec))
             if (e.path().extension() == ".sh" || e.path().extension() == ".fish") scripts.push_back(e.path().string());
@@ -595,13 +602,13 @@ static void installUser(const std::string& preset, const std::vector<std::string
         int rc = kde::iconThemesMain({"--destination", dataHome() + "/icons"});
         row("mono icon themes", rc == 0 ? "installed into " + dataHome() + "/icons (upstream authors and licences preserved)" : "skipped (see above)");
     }
-    if (rootWritable()) {                                   // ReviSH's own programs, built as you (a package ships them)
+    if (rootWritable()) {                                   // ZORIA's own programs, built as you (a package ships them)
         std::string out;
         int st = runAll({"sh", g_root + "/scripts/build-helper.sh", "--if-stale"}, out);
-        row("resident helper", st == 0 ? "built (bin/revish-helper)" : "not built (needs c++): " + lastLine(out, "?"));
+        row("resident helper", st == 0 ? "built (bin/zoria-helper)" : "not built (needs c++): " + lastLine(out, "?"));
         out.clear();
         st = runAll({"sh", g_root + "/scripts/build-imaging.sh", "--if-stale"}, out);
-        row("picture helper", st == 0 ? "built (bin/revish-imaging)" : "not built (needs c++ and Qt 6): " + lastLine(out, "?"));
+        row("picture helper", st == 0 ? "built (bin/zoria-imaging)" : "not built (needs c++ and Qt 6): " + lastLine(out, "?"));
         out.clear();
         if (part("fs")) {
             st = runAll({"sh", g_root + "/scripts/build-fs.sh", "--if-stale"}, out);
@@ -614,13 +621,13 @@ static void installUser(const std::string& preset, const std::vector<std::string
         int st = runAll({"sh", g_root + "/scripts/build-apps.sh", "--if-stale", "--only", "weles"}, out);
         if (st != 0) row("Weles", "build failed: " + lastLine(out, "needs Qt 6 and ncursesw"));
     }
-    const auto editor = g_root + "/bin/revish-weles";
+    const auto editor = g_root + "/bin/zoria-weles";
     if (part("weles") && access(editor.c_str(), X_OK) == 0) {
         const auto localBin = env("HOME") + "/.local/bin";
         makeDirs(localBin);
         // `min` (its first name) stays a second name: a link to the old program is moved over to Weles
         const auto legacyLink = localBin + "/min";
-        if (fs::read_symlink(legacyLink, ec) == g_root + "/bin/revish-min") unlink(legacyLink.c_str());
+        if (fs::read_symlink(legacyLink, ec).filename() == "revish-min") unlink(legacyLink.c_str());     // the shell's program under its earlier name
         ec.clear();
         for (auto name : {"weles", "min"}) {
             const auto link = localBin + "/" + name;
@@ -647,10 +654,11 @@ static void installUser(const std::string& preset, const std::vector<std::string
                 ec.clear();
             }
             if (g_fishProfile && exists(g_root + "/integrations" + FISH_PROFILE)) copyFile2(g_root + "/integrations" + FISH_PROFILE, base + FISH_PROFILE);
+            for (auto was : EARLIER_FISH_PROFILES) if (exists(base + was)) unlink((base + was).c_str());
         };
         installFishInto(home);
         for (const char* p : {"native", "labwc"})
-            if (exists(home + "/revish/profiles/" + std::string(p))) installFishInto(home + "/revish/profiles/" + std::string(p));
+            if (exists(home + "/zoria/profiles/" + std::string(p))) installFishInto(home + "/zoria/profiles/" + std::string(p));
         row("fish CLI & completions", "installed (zoria, also as zaiac; styx)");
         if (!g_fishProfile) { if (removeFishProfile(home)) row("fish profile", "removed"); else row("fish profile", "left out"); }
         else row("fish profile", which("eza") ? "installed: ls, ll and la through eza in interactive shells (your config.fish is untouched)"
@@ -659,7 +667,7 @@ static void installUser(const std::string& preset, const std::vector<std::string
     // rc (Plan 9's shell, or Byron Rakitzis's) beside fish: the same commands, in a file the user's profile reads,
     // since rc has no folder of drop-ins and the user's own profile is never touched
     if (part("rc") && exists(g_root + "/integrations/rc/zoria.rc")) {
-        makeDirs(home + "/revish/rc");
+        makeDirs(home + "/zoria/rc");
         copyFile2(g_root + "/integrations/rc/zoria.rc", home + RC_PROFILE);
         row("rc", std::string(rcInstalled() ? "" : "rc is not installed; ") + "zoria, zaiac and styx: add '. $HOME/.config" + RC_PROFILE
             + "' to ~/.rcrc or $home/lib/profile");
@@ -674,10 +682,10 @@ static void installUser(const std::string& preset, const std::vector<std::string
             (void)symlink((g_root + "/scripts/zoria.fish").c_str(), link.c_str());
         }
     }
-    if (part("frames") && std::find(comps.begin(), comps.end(), "wayfire") != comps.end() && !exists("/usr/lib/revish/revish-deco.so")) {
+    if (part("frames") && std::find(comps.begin(), comps.end(), "wayfire") != comps.end() && !exists("/usr/lib/zoria/zoria-deco.so")) {
         std::string out;
         int st = runAll({"sh", g_root + "/scripts/build-wayfire-deco.sh", "--if-stale"}, out);
-        row("Wayfire window frames", st == 0 ? "built (revish-deco)" : "not built, the stock ones are used: " + lastLine(out, "needs wayfire's headers and c++"));
+        row("Wayfire window frames", st == 0 ? "built (zoria-deco)" : "not built, the stock ones are used: " + lastLine(out, "needs wayfire's headers and c++"));
     }
     row("private profile", profile::prepare("hyprland"));
     if (rootWritable() && part("menu")) {                   // a package brings these in /usr/share
@@ -688,12 +696,12 @@ static void installUser(const std::string& preset, const std::vector<std::string
     row("shell settings", !seeded.empty() ? "started on " + presets::publicName(preset.empty() ? "standard" : preset) : "kept (already there)");
     try {
         tokens::tokens(key);
-        writeText(home + "/revish/preset", key + "\n");
+        writeText(home + "/zoria/preset", key + "\n");
     } catch (const std::out_of_range&) {
         key = "standard";                                   // a preset without a native frame keeps the plain one
-        if (!exists(home + "/revish/preset")) writeText(home + "/revish/preset", key + "\n");
+        if (!exists(home + "/zoria/preset")) writeText(home + "/zoria/preset", key + "\n");
     }
-    std::string stockOff = home + "/revish/stock-off";
+    std::string stockOff = home + "/zoria/stock-off";
     if (stock) {
         unlink(stockOff.c_str());
         std::string saved = backup(userConfigs(), "install");
@@ -714,7 +722,7 @@ static void installUser(const std::string& preset, const std::vector<std::string
     if (stock) {
         for (auto& path : userConfigs()) {
             std::string text;
-            if (fs::is_regular_file(path, ec) && readFile(path, text) && text.find("revish") != std::string::npos) row("ZORIA part in", path);
+            if (fs::is_regular_file(path, ec) && readFile(path, text) && text.find("zoria") != std::string::npos) row("ZORIA part in", path);
         }
     } else {
         row("your compositor configs", "not touched (--no-stock); use the ZORIA login entries");
@@ -723,11 +731,11 @@ static void installUser(const std::string& preset, const std::vector<std::string
 
 // ------------------------------------------------------------------------------------------------- root commands
 static std::vector<std::string> stageSessions(const std::vector<std::string>& comps) {
-    std::string tmp = cacheHome() + "/revish/sessions";
+    std::string tmp = cacheHome() + "/zoria/sessions";
     makeDirs(tmp);
     std::vector<std::string> files;
     for (auto& comp : comps) {
-        std::string src = g_root + "/integrations/sessions/revish-" + comp + ".desktop", out;
+        std::string src = g_root + "/integrations/sessions/zoria-" + comp + ".desktop", out;
         for (auto& line : split(readFile(src), '\n'))
             out += (startsWith(line, "Exec=") ? "Exec=" + g_root + "/scripts/start-session.sh " + comp : line) + "\n";
         out.pop_back();
@@ -738,7 +746,7 @@ static std::vector<std::string> stageSessions(const std::vector<std::string>& co
     return files;
 }
 
-static const char* HOOK = "/etc/pacman.d/hooks/revish-hyprland-plugins.hook";
+static const char* HOOK = "/etc/pacman.d/hooks/zoria-hyprland-plugins.hook";
 
 static std::string userName() {                             // getpass.getuser()
     for (auto v : {"LOGNAME", "USER", "LNAME", "USERNAME"}) if (!env(v).empty()) return env(v);
@@ -747,12 +755,12 @@ static std::string userName() {                             // getpass.getuser()
 }
 
 static std::string stageHook() {
-    std::string tmp = cacheHome() + "/revish";
+    std::string tmp = cacheHome() + "/zoria";
     makeDirs(tmp);
-    std::string text = readFile(g_root + "/integrations/pacman/revish-hyprland-plugins.hook"), user = userName();
+    std::string text = readFile(g_root + "/integrations/pacman/zoria-hyprland-plugins.hook"), user = userName();
     for (size_t p = 0; (p = text.find("@USER@", p)) != std::string::npos; p += user.size()) text.replace(p, 6, user);
     for (size_t p = 0; (p = text.find("@ROOT@", p)) != std::string::npos; p += g_root.size()) text.replace(p, 6, g_root);
-    std::string out = tmp + "/revish-hyprland-plugins.hook";
+    std::string out = tmp + "/zoria-hyprland-plugins.hook";
     writeText(out, text);
     return out;
 }
@@ -795,14 +803,14 @@ static std::pair<std::vector<Cmd>, std::vector<std::string>> rootCommands(const 
     return {cmds, pacman ? std::vector<std::string>{} : pkgs};
 }
 
-// run this program again with a changed environment (labwc's own writer reads REVISH_BASE_CONFIG_HOME and friends)
+// run this program again with a changed environment (labwc's own writer reads ZORIA_BASE_CONFIG_HOME and friends)
 static int runSelf(const std::vector<std::string>& args, std::string& out, const std::vector<std::pair<std::string, std::string>>& setEnv,
                    const std::vector<std::string>& unsetEnv) {
     std::vector<std::pair<std::string, std::string>> saved;
     std::vector<std::string> wasUnset;
     for (auto& [k, v] : setEnv) { if (getenv(k.c_str())) saved.push_back({k, getenv(k.c_str())}); else wasUnset.push_back(k); setenv(k.c_str(), v.c_str(), 1); }
     for (auto& k : unsetEnv) { if (getenv(k.c_str())) saved.push_back({k, getenv(k.c_str())}); unsetenv(k.c_str()); }
-    std::vector<std::string> argv = {g_root + "/bin/revish-helper"};
+    std::vector<std::string> argv = {g_root + "/bin/zoria-helper"};
     argv.insert(argv.end(), args.begin(), args.end());
     int st = runAll(argv, out);
     for (auto& k : wasUnset) unsetenv(k.c_str());
@@ -810,21 +818,21 @@ static int runSelf(const std::vector<std::string>& args, std::string& out, const
     return st;
 }
 
-static void installLabwc(const std::string& preset, bool chosen) {   // labwc has no include: its folder is ReviSH's
+static void installLabwc(const std::string& preset, bool chosen) {   // labwc has no include: its folder is ZORIA's
     if (!which("labwc")) { row("labwc", "not installed; skipped"); return; }
     if (!seedSettings(preset.empty() ? "standard" : preset, chosen, "labwc").empty())
         row("labwc shell settings", "started on " + presets::publicName(preset.empty() ? "standard" : preset));
     if (!rootWritable()) {
-        row("labwc workspace helper", exists(g_root + "/bin/revish-workspaces") ? "packaged" : "MISSING from the package");
+        row("labwc workspace helper", exists(g_root + "/bin/zoria-workspaces") ? "packaged" : "MISSING from the package");
     } else {
         std::string out;
         int st = runAll({"sh", g_root + "/scripts/build-labwc-tools.sh"}, out);
-        row("labwc workspace helper", st == 0 ? "built (bin/revish-workspaces)" : "NOT BUILT: " + lastLine(out, "needs wayland-scanner and cc"));
+        row("labwc workspace helper", st == 0 ? "built (bin/zoria-workspaces)" : "NOT BUILT: " + lastLine(out, "needs wayland-scanner and cc"));
     }
     std::string out, ignored;
-    std::vector<std::pair<std::string, std::string>> e = {{"REVISH_BASE_CONFIG_HOME", config()}, {"XDG_CONFIG_HOME", config()}};
-    int st = runSelf({"labwc", "install"}, out, e, {"REVISH_COMPOSITOR"});
-    if (st == 0) runSelf({"labwc", "theme", presets::publicName(preset), "{}"}, ignored, e, {"REVISH_COMPOSITOR"});
+    std::vector<std::pair<std::string, std::string>> e = {{"ZORIA_BASE_CONFIG_HOME", config()}, {"XDG_CONFIG_HOME", config()}};
+    int st = runSelf({"labwc", "install"}, out, e, {"ZORIA_COMPOSITOR"});
+    if (st == 0) runSelf({"labwc", "theme", presets::publicName(preset), "{}"}, ignored, e, {"ZORIA_COMPOSITOR"});
     row("labwc configuration", st == 0 ? "written (pick labwc at the login screen)" : "FAILED: " + lastLine(out, "?"));
     for (auto& line : split(out, '\n'))
         if (startsWith(line, "Backup:")) row("your labwc config", trim(line.substr(line.find(':') + 1)));
@@ -862,9 +870,9 @@ static void uninstall() {
     say("== removing the ZORIA parts");
     std::string saved = backup(userConfigs(), "uninstall");
     if (!saved.empty()) row("your configs backed up", saved);
-    std::vector<std::array<std::string, 3>> blocks = {{home + "/hypr/hyprland.lua", "-- >>> revish", "-- <<< revish"},
-                                                      {home + "/hypr/hyprland.conf", "# >>> revish", "# <<< revish"},
-                                                      {home + "/wayfire.ini", "# >>> revish", "# <<< revish"}};
+    std::vector<std::array<std::string, 3>> blocks = {{home + "/hypr/hyprland.lua", "-- >>> zoria", "-- <<< zoria"},
+                                                      {home + "/hypr/hyprland.conf", "# >>> zoria", "# <<< zoria"},
+                                                      {home + "/wayfire.ini", "# >>> zoria", "# <<< zoria"}};
     std::error_code ec;
     for (auto& [path, begin, end] : blocks) {
         std::string text;
@@ -875,41 +883,44 @@ static void uninstall() {
             row("part removed from", path);
         }
     }
-    for (auto p : {"/hypr/revish.lua", "/hypr/revish.conf", "/hypr/revish-session.conf", "/revish/wayfire.ini"}) {
+    for (auto p : {"/hypr/zoria.lua", "/hypr/zoria.conf", "/hypr/zoria-session.conf", "/zoria/wayfire.ini"}) {
         std::string path = home + p;
         if (fs::is_regular_file(path, ec)) { unlink(path.c_str()); row("removed", path); }
     }
     bool had = false;
-    for (auto& prof : apps::firefoxProfiles()) if (exists(prof + "/chrome/revish-colors.css")) had = true;
+    for (auto& prof : apps::firefoxProfiles()) if (exists(prof + "/chrome/zoria-colors.css")) had = true;
     apps::firefoxRemove();                                  // what the former Firefox theming left, and its Plasma start guard
     if (had) row("Firefox colours", "removed (restart Firefox)");
     apps::removeGuard(home);
     if (removeFishProfile(home)) row("fish profile", "removed");
     if (fs::is_regular_file(home + RC_PROFILE, ec) && unlink((home + RC_PROFILE).c_str()) == 0) row("removed", home + RC_PROFILE);
     ec.clear();
-    for (const auto& pair : std::initializer_list<std::pair<const char*, const char*>>{{"/weles", "/bin/revish-weles"}, {"/min", "/bin/revish-min"}}) {
+    for (const auto& pair : std::initializer_list<std::pair<const char*, const char*>>{{"/weles", "/bin/zoria-weles"}, {"/min", "/bin/zoria-min"}}) {
         const auto editorLink = env("HOME") + "/.local/bin" + pair.first;
-        if (fs::read_symlink(editorLink, ec) == g_root + pair.second && unlink(editorLink.c_str()) == 0)
+        const auto to = fs::read_symlink(editorLink, ec);
+        const auto prog = to.filename().string();            // also a link made under the shell's earlier names
+        if ((to == g_root + pair.second || prog == "revish-weles" || prog == "revish-min" || prog == "zaiac-weles")
+            && unlink(editorLink.c_str()) == 0)
             row("removed", editorLink);
         ec.clear();
     }
     if (!appentries::remove().empty()) row("menu entries removed", "TRAWL, INDEX, Weles, LACQUER");
-    std::vector<std::string> names = FORMER_CURSORS;
+    std::vector<std::string> names = formerCursors();
     for (auto& n : bundledCursors()) names.push_back(n);
     int gone = removeCursors(names);
     if (gone) row("cursor themes removed", std::to_string(gone));
     int iconsGone = removeBundledIconThemes();
     if (iconsGone) row("mono icon themes removed", std::to_string(iconsGone));
-    makeDirs(home + "/revish");
-    writeText(home + "/revish/stock-off", "");
+    makeDirs(home + "/zoria");
+    writeText(home + "/zoria/stock-off", "");
     say();
-    say("Kept: your settings and the private profile (~/.config/revish, ~/.local/state/revish). Delete them by hand if you want.");
+    say("Kept: your settings and the private profile (~/.config/zoria, ~/.local/state/zoria). Delete them by hand if you want.");
     std::vector<std::string> backups;
-    for (auto& e : fs::directory_iterator(home, ec)) if (startsWith(e.path().filename().string(), "labwc.before-revish-")) backups.push_back(e.path().string());
+    for (auto& e : fs::directory_iterator(home, ec)) if (startsWith(e.path().filename().string(), "labwc.before-zoria-")) backups.push_back(e.path().string());
     std::sort(backups.begin(), backups.end());
     if (!backups.empty()) say("labwc: ~/.config/labwc is ZORIA's; your own is in " + backups[0] + " (move it back by hand).");
     say("The login-screen entries need root:");
-    say(std::string("  sudo rm -f /usr/share/wayland-sessions/revish-hyprland.desktop /usr/share/wayland-sessions/revish-wayfire.desktop ") + HOOK);
+    say(std::string("  sudo rm -f /usr/share/wayland-sessions/zoria-hyprland.desktop /usr/share/wayland-sessions/zoria-wayfire.desktop ") + HOOK);
     if (exists(PAD_WAKE_RULE)) {                            // CART's gamepad wake rule (ROADMAP 187), when it was installed
         say("The gamepad wake rule needs root too (a pad's port it switched on stays so until it is plugged in again):");
         say(std::string("  sudo rm -f ") + PAD_WAKE_RULE + " && sudo udevadm control --reload");
@@ -1032,7 +1043,7 @@ int main(const std::vector<std::string>& args) {
         }
         std::string chosen = preset;
         if (preset.empty()) {
-            std::string saved = config() + "/revish/preset";
+            std::string saved = config() + "/zoria/preset";
             preset = exists(saved) ? trim(readFile(saved)) : "standard";
         }
         say();

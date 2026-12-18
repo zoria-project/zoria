@@ -6,7 +6,7 @@ static int signals = 0;
 static std::string name = "wayfire", group = "0::/user.slice/user-1000.slice/session-42.scope\n";
 namespace helper {
 std::string env(const char* key,const std::string& def) {
-    if (std::string(key) == "REVISH_REAL_SESSION") return "1";
+    if (std::string(key) == "ZORIA_REAL_SESSION") return "1";
     if (std::string(key) == "WAYFIRE_SOCKET") return "mock";
     return def;
 }

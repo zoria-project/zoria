@@ -1,11 +1,11 @@
 // apps.cpp — application themes that follow the preset's toolkit scheme: the Zed editor and Firefox.
 //
-// Zed: a theme file "ReviSH" and its selection, both inside the session's private profile. The profile's zed directory is
+// Zed: a theme file "ZORIA" and its selection, both inside the session's private profile. The profile's zed directory is
 // a farm of links to your real ~/.config/zed, except settings.json (a copy that selects the theme) and themes/ (your themes
-// plus revish.json). Zed started from the session shows the preset; your real settings.json is never edited.
+// plus zoria.json). Zed started from the session shows the preset; your real settings.json is never edited.
 //
 // Firefox is no longer themed (PRESETS D33, the user's call). What the former option left in the default profiles — the
-// marked import block in userChrome.css / userContent.css, ReviSH's own stylesheets, the user.js line, the Plasma-start
+// marked import block in userChrome.css / userContent.css, ZORIA's own stylesheets, the user.js line, the Plasma-start
 // guard — is taken out again by firefoxRemove() and removeGuard(); your own stylesheet stays.
 #include "apps.hpp"
 #include "look.hpp"
@@ -21,8 +21,8 @@ namespace fs = std::filesystem;
 
 namespace apps {
 
-static const char* ZED_NAME = "ReviSH";
-static const std::string FF_BEGIN = "/* >>> revish */", FF_END = "/* <<< revish */";
+static const char* ZED_NAME = "ZORIA";
+static const std::string FF_BEGIN = "/* >>> zoria */", FF_END = "/* <<< zoria */";
 
 static double lum(const std::string& c) {
     auto f = [](double v) { return v <= 0.04045 ? v / 12.92 : std::pow((v + 0.055) / 1.055, 2.4); };
@@ -112,7 +112,7 @@ js::Value zedTheme(const js::Value& sc) {
     for (auto& [k, v] : syntax) syn.set(k, v);
     style.set("syntax", syn);
     return Value::object()
-        .set("$schema", "https://zed.dev/schema/themes/v0.2.0.json").set("name", ZED_NAME).set("author", "ReviSH (generated from the preset)")
+        .set("$schema", "https://zed.dev/schema/themes/v0.2.0.json").set("name", ZED_NAME).set("author", "ZORIA (generated from the preset)")
         .set("themes", Value::array().push(Value::object().set("name", ZED_NAME).set("appearance", dark ? "dark" : "light").set("style", style)));
 }
 
@@ -187,7 +187,7 @@ void zedFarm(const std::string& profileZed, const std::string& realZed) {
         if (name == "themes") {
             for (auto& theme : fs::directory_iterator(child, ec)) {
                 fs::path link = profile / "themes" / theme.path().filename();
-                if (!existsF(link) && !isLink(link) && theme.path().filename() != "revish.json") fs::create_symlink(theme.path(), link, ec);
+                if (!existsF(link) && !isLink(link) && theme.path().filename() != "zoria.json") fs::create_symlink(theme.path(), link, ec);
             }
         } else if (name == "settings.json") {
             if (!existsF(target)) fs::copy_file(child, target, ec);
@@ -203,7 +203,7 @@ std::string zedApply(const js::Value& sc, const std::string& lookHome, const std
     if (fs::path(lookHome).lexically_normal() == fs::path(realHome).lexically_normal() || !fs::is_directory(realHome + "/zed", ec)) return "";
     std::string zed = lookHome + "/zed";
     zedFarm(zed, realHome + "/zed");
-    std::string theme = zed + "/themes/revish.json";
+    std::string theme = zed + "/themes/zoria.json";
     writeFileAtomic(theme, py::dumpsIndent(zedTheme(sc), 2) + "\n");
     std::string settings = zed + "/settings.json", text;
     if (!readFile(settings, text)) text = "{\n}\n";
@@ -220,7 +220,7 @@ static std::string iniValue(const std::vector<std::pair<std::string, std::string
 
 std::vector<std::string> firefoxProfiles(const std::string& homeIn) {
     std::string home = !homeIn.empty() ? homeIn : env("HOME");
-    std::string base = env("REVISH_BASE_CONFIG_HOME");
+    std::string base = env("ZORIA_BASE_CONFIG_HOME");
     std::vector<std::string> roots = {home + "/.mozilla/firefox", (base.empty() ? home + "/.config" : base) + "/mozilla/firefox"};
     std::vector<std::string> found;
     std::error_code ec;
@@ -242,9 +242,9 @@ std::vector<std::string> firefoxProfiles(const std::string& homeIn) {
     return found;
 }
 
-static const std::vector<std::pair<std::string, std::string>> FF_SHEETS = {{"userChrome.css", "revish-chrome.css"}, {"userContent.css", "revish-content.css"}};
-static const char* FF_OWN[] = {"revish-colors.css", "revish-chrome.css", "revish-content.css"};
-static const std::string USER_JS_LINE = "user_pref(\"toolkit.legacyUserProfileCustomizations.stylesheets\", true); // revish: lets userChrome.css load\n";
+static const std::vector<std::pair<std::string, std::string>> FF_SHEETS = {{"userChrome.css", "zoria-chrome.css"}, {"userContent.css", "zoria-content.css"}};
+static const char* FF_OWN[] = {"zoria-colors.css", "zoria-chrome.css", "zoria-content.css"};
+static const std::string USER_JS_LINE = "user_pref(\"toolkit.legacyUserProfileCustomizations.stylesheets\", true); // zoria: lets userChrome.css load\n";
 
 static std::string withoutImport(const std::string& text) {
     std::string out;
@@ -300,6 +300,6 @@ std::vector<std::string> firefoxRemove(const std::string& home) {
 }
 
 // the Plasma-start guard that emptied the colours: no colours, no guard
-void removeGuard(const std::string& configHome) { unlink((configHome + "/plasma-workspace/env/revish-firefox.sh").c_str()); }
+void removeGuard(const std::string& configHome) { unlink((configHome + "/plasma-workspace/env/zoria-firefox.sh").c_str()); }
 
 }  // namespace apps

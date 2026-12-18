@@ -1,0 +1,16 @@
+# ZORIA: printed after an install or an upgrade; it changes nothing itself.
+_zoria_notes() {
+    if grep -Eqs '^Current=(revish|zaiac)$' /etc/sddm.conf /etc/sddm.conf.d/*.conf && ! grep -qs '^Current=zoria' /etc/sddm.conf /etc/sddm.conf.d/*.conf; then
+        echo ">> ZORIA: the login screen still names its theme by an earlier name (revish or zaiac), which this package replaced."
+        echo "   Point it at the new one (or run zoria-setup --sddm):"
+        echo "     sudo sh -c \"printf '[Theme]\\\\nCurrent=zoria\\\\n' > /etc/sddm.conf.d/zz-zoria.conf\""
+        echo "     sudo mv /etc/sddm.conf.d/zz-revish.conf /etc/sddm.conf.d/zz-revish.conf.old   # if it is there"
+        echo "     sudo mv /etc/sddm.conf.d/zz-zaiac.conf /etc/sddm.conf.d/zz-zaiac.conf.old     # if it is there"
+    fi
+    for hook in revish-hyprland-plugins zaiac-hyprland-plugins; do
+        [ -f "/etc/pacman.d/hooks/$hook.hook" ] && echo "   sudo mv /etc/pacman.d/hooks/$hook.hook /etc/pacman.d/hooks/$hook.hook.old   # zoria-hyprland-plugins.hook replaces it"
+    done
+    echo ">> ZORIA: each user runs zoria-setup once (as themselves): the folders under earlier names (revish, zaiac) move to zoria, links stay."
+}
+post_install() { _zoria_notes; }
+post_upgrade() { _zoria_notes; }

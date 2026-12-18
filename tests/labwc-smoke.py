@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""Start a real isolated headless labwc and ReviSH, exercise protocols and reloads."""
+"""Start a real isolated headless labwc and ZORIA, exercise protocols and reloads."""
 from pathlib import Path
 import contextlib, json, os, subprocess, tempfile, time, sys, shutil
 ROOT=Path(__file__).resolve().parents[1]
 if "--inside" in sys.argv:
-    work=Path(os.environ["REVISH_TEST_DIR"])
+    work=Path(os.environ["ZORIA_TEST_DIR"])
     env=dict(os.environ,QT_QPA_PLATFORM="wayland",QT_QUICK_BACKEND="software")
-    result=subprocess.run([str(ROOT/"bin/revish-workspaces"),"state"],capture_output=True,text=True,check=True)
+    result=subprocess.run([str(ROOT/"bin/zoria-workspaces"),"state"],capture_output=True,text=True,check=True)
     assert "COUNT 4" in result.stdout,result.stdout
-    subprocess.run([str(ROOT/"bin/revish-workspaces"),"switch","2"],check=True)
-    result=subprocess.run([str(ROOT/"bin/revish-workspaces"),"state"],capture_output=True,text=True,check=True)
+    subprocess.run([str(ROOT/"bin/zoria-workspaces"),"switch","2"],check=True)
+    result=subprocess.run([str(ROOT/"bin/zoria-workspaces"),"state"],capture_output=True,text=True,check=True)
     assert "CUR 2" in result.stdout,result.stdout
     with (work/"shell.log").open("w") as log:
         shell=subprocess.Popen(["qs","-p",str(ROOT)],env=env,stdout=log,stderr=subprocess.STDOUT)
@@ -71,7 +71,7 @@ if "--inside" in sys.argv:
                     time.sleep(.4)
                     assert json.loads(ipc("panel", "state", "cfg").stdout)["minimized"]
                     minimized_state = json.loads(ipc("panel", "state", "cfg").stdout)
-                    # labwc hides the panels from the foreign-toplevel list on purpose (skipTaskbar in revish-helper labwc), so the shell
+                    # labwc hides the panels from the foreign-toplevel list on purpose (skipTaskbar in zoria-helper labwc), so the shell
                     # cannot read the native state there (None); where it can be read it must agree.
                     assert minimized_state["nativeMinimized"] in (True, None), minimized_state
                     assert ipc("panel", "open", "cfg").returncode == 0
@@ -81,11 +81,11 @@ if "--inside" in sys.argv:
                     ipc("panel", "close", "cfg")
                     print("CIRRUS panel open/minimize/restore/close passed", flush=True)
                 if preset == "SLAB WORKSPACE":
-                    client=subprocess.Popen([sys.executable,"-c", "from PySide6.QtWidgets import QApplication,QWidget; app=QApplication([]); app.setDesktopFileName('revish-probe'); w=QWidget(); w.setWindowTitle('ReviSH probe'); w.setStyleSheet('background:#cc2222'); w.resize(700,500); w.show(); app.exec()"], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                    client=subprocess.Popen([sys.executable,"-c", "from PySide6.QtWidgets import QApplication,QWidget; app=QApplication([]); app.setDesktopFileName('zoria-probe'); w=QWidget(); w.setWindowTitle('ZORIA probe'); w.setStyleSheet('background:#cc2222'); w.resize(700,500); w.show(); app.exec()"], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                     try:
                         for _ in range(60):
                             time.sleep(.2)
-                            r=ipc("action","window","maximize","revish-probe")
+                            r=ipc("action","window","maximize","zoria-probe")
                             if r.stdout.strip()=="true": break
                         else: raise RuntimeError("Native toplevel missing")
                         time.sleep(.6)
@@ -97,56 +97,56 @@ if "--inside" in sys.argv:
                             assert im.pixelColor(im.width()-35,y).name()=="#cc2222", ("Dock covers app",y,im.pixelColor(im.width()-35,y).name())
                         proof=ROOT/".work/labwc-verification"; proof.mkdir(parents=True,exist_ok=True)
                         shutil.copy2(screenshot,proof/screenshot.name)
-                        assert ipc("action","window","minimize","revish-probe").stdout.strip()=="true"
+                        assert ipc("action","window","minimize","zoria-probe").stdout.strip()=="true"
                         time.sleep(.4)
                         desktop=work/"nextstep-desktop.png"
                         subprocess.run(["grim",str(desktop)],env=env,check=True)
                         shutil.copy2(desktop,proof/desktop.name)
-                        assert ipc("action","window","activate","revish-probe").stdout.strip()=="true"
-                        assert ipc("action","window","close","revish-probe").stdout.strip()=="true"
+                        assert ipc("action","window","activate","zoria-probe").stdout.strip()=="true"
+                        assert ipc("action","window","close","zoria-probe").stdout.strip()=="true"
                         client.wait(timeout=5)
                         print("NATIVE window activate/minimize/maximize/close and NEXTSTEP below applications",flush=True)
                     finally:
                         if client.poll() is None: client.terminate();client.wait(timeout=5)
 
-            result=subprocess.run([str(ROOT/"bin/revish-helper"),"displays","read"],env=env,capture_output=True,text=True)
+            result=subprocess.run([str(ROOT/"bin/zoria-helper"),"displays","read"],env=env,capture_output=True,text=True)
             assert result.returncode==0,result.stderr
             print("DISPLAYS",result.stdout,flush=True)
             outputs=json.loads(result.stdout)["outputs"]
             draft=[dict(name=o["name"],enabled=o["enabled"],mode=o["currentModeId"],scale=o["scale"],x=o["pos"]["x"],y=o["pos"]["y"],rotation="none") for o in outputs]
-            applied=subprocess.run([str(ROOT/"bin/revish-helper"),"displays","apply",json.dumps(draft)],env=env,capture_output=True,text=True)
+            applied=subprocess.run([str(ROOT/"bin/zoria-helper"),"displays","apply",json.dumps(draft)],env=env,capture_output=True,text=True)
             assert applied.returncode==0,applied.stderr
             token=json.loads(applied.stdout)["pending"]["token"]
-            confirmed=subprocess.run([str(ROOT/"bin/revish-helper"),"displays","confirm",token],env=env,capture_output=True,text=True)
+            confirmed=subprocess.run([str(ROOT/"bin/zoria-helper"),"displays","confirm",token],env=env,capture_output=True,text=True)
             assert confirmed.returncode==0,confirmed.stderr
             print("OUTPUT transaction apply/confirm passed",flush=True)
 
             # output auto-rollback watchdog: apply without confirming, then wait for the
-            # detached 20s "watch" subprocess (revish-helper displays) to revert on
+            # detached 20s "watch" subprocess (zoria-helper displays) to revert on
             # its own. Previously only the confirm path was exercised.
-            pending_path=Path(os.environ["XDG_STATE_HOME"])/"revish"/"display-pending.json"
+            pending_path=Path(os.environ["XDG_STATE_HOME"])/"zoria"/"display-pending.json"
             draft2=[dict(d,scale=2.0) for d in draft]
-            applied2=subprocess.run([str(ROOT/"bin/revish-helper"),"displays","apply",json.dumps(draft2)],env=env,capture_output=True,text=True)
+            applied2=subprocess.run([str(ROOT/"bin/zoria-helper"),"displays","apply",json.dumps(draft2)],env=env,capture_output=True,text=True)
             assert applied2.returncode==0,applied2.stderr
             for _ in range(30):
                 time.sleep(1)
                 if not pending_path.exists(): break
             else: raise RuntimeError("Auto-rollback watchdog did not fire within 30s")
-            reverted=json.loads(subprocess.run([str(ROOT/"bin/revish-helper"),"displays","read"],env=env,capture_output=True,text=True,check=True).stdout)["outputs"]
+            reverted=json.loads(subprocess.run([str(ROOT/"bin/zoria-helper"),"displays","read"],env=env,capture_output=True,text=True,check=True).stdout)["outputs"]
             assert reverted[0]["scale"]==outputs[0]["scale"],reverted
             print("OUTPUT auto-rollback watchdog reverted an unconfirmed change after ~20s",flush=True)
 
             # clipboard round-trip (wl-copy/wl-paste), no hardware involved. wl-copy forks
             # and returns before its background copy of itself is ready to serve the
             # selection, so give it a moment before pasting.
-            run0("wl-copy","revish-smoke-clip",stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+            run0("wl-copy","zoria-smoke-clip",stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
             time.sleep(.5)
             pasted=run0("wl-paste","-n",capture_output=True,text=True).stdout
-            assert pasted=="revish-smoke-clip",pasted
+            assert pasted=="zoria-smoke-clip",pasted
             print("CLIPBOARD roundtrip ok",flush=True)
 
             # notification server: a real D-Bus notification, tracked in history.
-            run0("notify-send","ReviSH smoke","hello",stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+            run0("notify-send","ZORIA smoke","hello",stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
             for _ in range(40):
                 time.sleep(.25)
                 r=ipc("action","inspect")
@@ -158,7 +158,7 @@ if "--inside" in sys.argv:
 
             # Real shortcuts: inject actual key events (virtual-keyboard protocol) instead
             # of calling the IPC action directly, so this exercises the labwc-generated
-            # keybind (revish-helper labwc) the same way a physical keypress would.
+            # keybind (zoria-helper labwc) the same way a physical keypress would.
             run0("wtype","-M","logo","-k","space","-m","logo")
             for _ in range(40):
                 time.sleep(.25)
@@ -196,16 +196,16 @@ if "--inside" in sys.argv:
             # which workspace a toplevel is on (integrations/labwc/README.md), so a window
             # opened on workspace 1, activated while parked on workspace 3, must make the
             # shell itself step through workspaces until it lands back on 1.
-            subprocess.run([str(ROOT/"bin/revish-workspaces"),"switch","1"],env=env,check=True)
+            subprocess.run([str(ROOT/"bin/zoria-workspaces"),"switch","1"],env=env,check=True)
             time.sleep(.3)
-            wsclient=subprocess.Popen([sys.executable,"-c", "from PySide6.QtWidgets import QApplication,QWidget; app=QApplication([]); app.setDesktopFileName('revish-ws-probe'); w=QWidget(); w.resize(300,200); w.show(); app.exec()"], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            wsclient=subprocess.Popen([sys.executable,"-c", "from PySide6.QtWidgets import QApplication,QWidget; app=QApplication([]); app.setDesktopFileName('zoria-ws-probe'); w=QWidget(); w.resize(300,200); w.show(); app.exec()"], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             try:
                 for _ in range(60):
                     time.sleep(.2)
-                    if ipc("action","window","maximize","revish-ws-probe").stdout.strip()=="true": break
+                    if ipc("action","window","maximize","zoria-ws-probe").stdout.strip()=="true": break
                 else: raise RuntimeError("Workspace-hunt probe window never mapped")
-                assert ipc("action","window","minimize","revish-ws-probe").stdout.strip()=="true"
-                subprocess.run([str(ROOT/"bin/revish-workspaces"),"switch","3"],env=env,check=True)
+                assert ipc("action","window","minimize","zoria-ws-probe").stdout.strip()=="true"
+                subprocess.run([str(ROOT/"bin/zoria-workspaces"),"switch","3"],env=env,check=True)
                 for _ in range(20):
                     time.sleep(.25)
                     r=ipc("action","inspect")
@@ -213,7 +213,7 @@ if "--inside" in sys.argv:
                     except json.JSONDecodeError: state={}
                     if state.get("workspace")==3: break
                 else: raise RuntimeError("Never actually landed on workspace 3: "+r.stdout)
-                assert ipc("action","window","activate","revish-ws-probe").stdout.strip()=="true"
+                assert ipc("action","window","activate","zoria-ws-probe").stdout.strip()=="true"
                 for _ in range(40):
                     time.sleep(.25)
                     r=ipc("action","inspect")
@@ -222,7 +222,7 @@ if "--inside" in sys.argv:
                     if state.get("workspace")==1: break
                 else: raise RuntimeError("activate() on a window parked on workspace 1 never brought workspace 1 into view (still on "+str(state.get('workspace'))+"): "+r.stdout)
                 print("WORKSPACE-HUNT activate() on another workspace switched back to it",flush=True)
-                assert ipc("action","window","close","revish-ws-probe").stdout.strip()=="true"
+                assert ipc("action","window","close","zoria-ws-probe").stdout.strip()=="true"
                 wsclient.wait(timeout=5)
             finally:
                 if wsclient.poll() is None: wsclient.terminate();wsclient.wait(timeout=5)
@@ -242,13 +242,13 @@ if "--inside" in sys.argv:
             # A failed assertion must not leave labwc running: the outer command would wait out its whole timeout.
             subprocess.run(["labwc","--exit"],env=env,capture_output=True)
     sys.exit(0)
-with tempfile.TemporaryDirectory(prefix="revish-labwc-test-") as tmp:
+with tempfile.TemporaryDirectory(prefix="zoria-labwc-test-") as tmp:
     work=Path(tmp); (work/"runtime").mkdir(mode=0o700)
-    env=dict(os.environ, REVISH_BASE_CONFIG_HOME=str(work/"config"), REVISH_BASE_STATE_HOME=str(work/"state"), LABWC_PID="", XDG_CONFIG_HOME=str(work/"config"),XDG_STATE_HOME=str(work/"state"),XDG_DATA_HOME=str(work/"data"),XDG_CACHE_HOME=str(work/"cache"),XDG_RUNTIME_DIR=str(work/"runtime"),REVISH_TEST_DIR=tmp,REVISH_TEST="1",REVISH_NOTES_DIR=str(work/"notes"),REVISH_GRINDER_DIR=str(work/"grinder"),
-             REVISH_COMPOSITOR="labwc",REVISH_LABWC_CONFIG=str(work/"config/labwc"),XDG_CURRENT_DESKTOP="labwc",QT_QPA_PLATFORMTHEME="qt6ct",WLR_BACKENDS="headless",WLR_HEADLESS_OUTPUTS="1",WLR_RENDERER="pixman",LIBGL_ALWAYS_SOFTWARE="1")
+    env=dict(os.environ, ZORIA_BASE_CONFIG_HOME=str(work/"config"), ZORIA_BASE_STATE_HOME=str(work/"state"), LABWC_PID="", XDG_CONFIG_HOME=str(work/"config"),XDG_STATE_HOME=str(work/"state"),XDG_DATA_HOME=str(work/"data"),XDG_CACHE_HOME=str(work/"cache"),XDG_RUNTIME_DIR=str(work/"runtime"),ZORIA_TEST_DIR=tmp,ZORIA_TEST="1",ZORIA_NOTES_DIR=str(work/"notes"),ZORIA_GRINDER_DIR=str(work/"grinder"),
+             ZORIA_COMPOSITOR="labwc",ZORIA_LABWC_CONFIG=str(work/"config/labwc"),XDG_CURRENT_DESKTOP="labwc",QT_QPA_PLATFORMTHEME="qt6ct",WLR_BACKENDS="headless",WLR_HEADLESS_OUTPUTS="1",WLR_RENDERER="pixman",LIBGL_ALWAYS_SOFTWARE="1")
     # Use a system-installed theme: private XDG_DATA_HOME intentionally excludes
     # the user's locally installed YAMIS theme.
-    subprocess.run([str(ROOT/"bin/revish-helper"),"labwc","set","iconTheme","breeze"],env=env,check=True)
+    subprocess.run([str(ROOT/"bin/zoria-helper"),"labwc","set","iconTheme","breeze"],env=env,check=True)
     (work/"config/xdg-desktop-portal").mkdir(parents=True)
     (work/"config/xdg-desktop-portal/labwc-portals.conf").write_text("[preferred]\ndefault=gtk\n")
     (work/"config/labwc/autostart").write_text("#!/bin/sh\n")

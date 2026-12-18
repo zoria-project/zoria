@@ -1,5 +1,5 @@
 // resample.hpp — Pillow's resampling (Resample.c: its kernels, fixed point and pass order) and its resize of an RGBA
-// image (premultiplied while filtered), on plain byte buffers. Shared by revish-imaging and revish-assets.
+// image (premultiplied while filtered), on plain byte buffers. Shared by zoria-imaging and zoria-assets.
 #pragma once
 #include <algorithm>
 #include <cmath>

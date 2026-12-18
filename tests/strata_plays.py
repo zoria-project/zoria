@@ -39,7 +39,7 @@ def main():
 
         def restart():
             subprocess.run(["gdbus", "call", "--session", "--dest", "org.mpris.MediaPlayer2.clockstub", "--object-path", "/org/mpris/MediaPlayer2",
-                            "--method", "org.revish.Test.Jump", "0.0", "false"], env=env, capture_output=True, text=True)
+                            "--method", "org.zoria.Test.Jump", "0.0", "false"], env=env, capture_output=True, text=True)
 
         def until(n, seconds=14):
             end = time.time() + seconds
@@ -73,7 +73,7 @@ def main():
         time.sleep(8)
         m2, s = plays()
         check(len(m2) == len(m), f"music logging off: the next play is not written ({len(m)} -> {len(m2)})")
-        day = Path(env["XDG_STATE_HOME"]) / "revish/strata" / f"{s.get('today')}.json"
+        day = Path(env["XDG_STATE_HOME"]) / "zoria/strata" / f"{s.get('today')}.json"
         kept = json.loads(day.read_text()).get("music", []) if day.exists() else None
         check(kept is not None and [p["t"] for p in kept] == [p["t"] for p in m2], f"the day's file holds the same list ({None if kept is None else len(kept)} plays in {day.name})")
         ipc("strata", "showDay", "2001-01-01")

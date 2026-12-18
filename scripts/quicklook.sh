@@ -7,7 +7,7 @@
 #
 # kind: image (shown as it is) · text (its first 200 kB) · pdf (page PAGE rendered by pdftoppm into the cache) ·
 # video (a frame by ffmpegthumbnailer or ffmpeg, its length by ffprobe) · audio (its length) · folder (what is in it) ·
-# other (its type and size). Previews go to $XDG_CACHE_HOME/revish/quicklook, named after the file's path, size and time,
+# other (its type and size). Previews go to $XDG_CACHE_HOME/zoria/quicklook, named after the file's path, size and time,
 # so a changed file is rendered again and nothing is written beside the file itself.
 set -u
 LC_ALL=C; export LC_ALL
@@ -24,7 +24,7 @@ f=${2:-}; page=${3:-1}
 [ -e "$f" ] || { printf '{"kind":"missing","name":"%s"}\n' "$(json "$(basename -- "$f")")"; exit 1; }
 name=$(basename -- "$f")
 case "$page" in ''|*[!0-9]*) page=1 ;; esac
-cache="${XDG_CACHE_HOME:-$HOME/.cache}/revish/quicklook"
+cache="${XDG_CACHE_HOME:-$HOME/.cache}/zoria/quicklook"
 if [ -d "$f" ]; then
     n=$(find "$f" -mindepth 1 -maxdepth 1 2>/dev/null | wc -l)
     list=$(cd -- "$f" && ls -1Ap --group-directories-first 2>/dev/null | head -n 200)

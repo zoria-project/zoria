@@ -1,4 +1,4 @@
-"""hyprland: the Hyprland adapter (revish-helper)."""
+"""hyprland: the Hyprland adapter (zoria-helper)."""
 from pathlib import Path
 
 from _helper import ROOT, call

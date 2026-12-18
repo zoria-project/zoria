@@ -8,16 +8,19 @@
 #   wallpaper.sh random <dir>       -> pick one that is not the current one, and set it
 set -u
 
+# a session started under the shell's earlier names carries REVISH_* or ZAIAC_* (ROADMAP 75); never read in a test,
+# and a folder only inside $HOME
+[ -n "${ZORIA_COMPOSITOR:-}${ZORIA_TEST:-}" ] || { ZORIA_COMPOSITOR=${REVISH_COMPOSITOR:-${ZAIAC_COMPOSITOR:-}}; [ -n "$ZORIA_COMPOSITOR" ] || unset ZORIA_COMPOSITOR; }
 CFG="${XDG_CONFIG_HOME:-$HOME/.config}"
 SRC="$CFG/plasma-org.kde.plasma.desktop-appletsrc"
 
 # A containment carries settings for every wallpaper plugin it has ever used, so the file
 # holds several Image= keys and only the one under `wallpaperplugin` is on screen.
-# revish-helper palette knows how to pick the right one — do not grep this file by hand.
+# zoria-helper palette knows how to pick the right one — do not grep this file by hand.
 HERE=$(cd "$(dirname "$0")" && pwd)
-native() { case "${REVISH_COMPOSITOR:-}" in labwc|hyprland|wayfire) return 0 ;; esac; return 1; }   # the shell draws the wallpaper itself
-current() { if native; then "$HERE/../bin/revish-helper" labwc wallpaper current; return; fi; "$HERE/../bin/revish-helper" palette --current 2>/dev/null; }
-plugin() { "$HERE/../bin/revish-helper" palette --plugin 2>/dev/null; }
+native() { case "${ZORIA_COMPOSITOR:-}" in labwc|hyprland|wayfire) return 0 ;; esac; return 1; }   # the shell draws the wallpaper itself
+current() { if native; then "$HERE/../bin/zoria-helper" labwc wallpaper current; return; fi; "$HERE/../bin/zoria-helper" palette --current 2>/dev/null; }
+plugin() { "$HERE/../bin/zoria-helper" palette --plugin 2>/dev/null; }
 
 list() {
     d=${1:-$HOME/Pictures/Wallpapers}
@@ -32,7 +35,7 @@ setit() {
     f=$1
     case "$f" in "~"*) f="$HOME${f#\~}" ;; esac
     [ -f "$f" ] || { echo "no such image: $f" >&2; exit 1; }
-    if native; then "$HERE/../bin/revish-helper" labwc wallpaper set "$f"; return; fi
+    if native; then "$HERE/../bin/zoria-helper" labwc wallpaper set "$f"; return; fi
     # Setting a single picture switches the containment to org.kde.image. If the desktop
     # runs something else — a slideshow, potd, an animated plugin — that would quietly
     # throw away its configuration, so say so instead and let the user decide.

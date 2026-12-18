@@ -4,8 +4,8 @@
 
 namespace welessecrets {
 // Use Secret Service via libsecret. Never put a credential in argv or settings.
-// Entries saved before the rename (as MIN) carry application=revish-min: a lookup falls back to them and copies
-// the one it finds under Weles, and clearing a key clears both.
+// Entries saved under earlier names carry application=revish-weles (the shell's name before ZORIA) or revish-min (Weles
+// as MIN): a lookup falls back to them and copies the one it finds under the current name, and clearing a key clears all.
 inline QByteArray run1(const QString &op, const QString &account, const QByteArray &input, const QString &application) {
     auto helper = QStandardPaths::findExecutable("secret-tool");
     if (helper.isEmpty())
@@ -31,12 +31,14 @@ inline QByteArray run1(const QString &op, const QString &account, const QByteArr
     return op == "lookup" ? p.readAllStandardOutput().trimmed() : QByteArray("ok");
 }
 inline QByteArray run(QString op, QString account, QByteArray input = {}) {
-    auto out = run1(op, account, input, "revish-weles");
-    if (op == "lookup" && out.isEmpty()) {
-        out = run1(op, account, input, "revish-min");
-        if (!out.isEmpty()) run1("store", account, out, "revish-weles");
+    auto out = run1(op, account, input, "zoria-weles");
+    for (const char *was : {"revish-weles", "revish-min"}) {
+        if (op == "lookup" && out.isEmpty()) {
+            out = run1(op, account, input, was);
+            if (!out.isEmpty()) run1("store", account, out, "zoria-weles");
+        }
+        if (op == "clear") run1(op, account, input, was);
     }
-    if (op == "clear") run1(op, account, input, "revish-min");
     return out;
 }
 inline bool save(const QString &account, const QByteArray &key) {

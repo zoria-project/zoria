@@ -16,7 +16,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from lsession import ROOT, session  # noqa: E402
 
-A, B = "revish-test-alpha", "revish-test-beta"
+A, B = "zoria-test-alpha", "zoria-test-beta"
 
 
 def main():
@@ -72,12 +72,12 @@ def main():
         check(pins() == start + [B], f"the one left is still pinned, in its place ({pins()})")
 
         # the test's own shell ends (by its pid, never by the configuration's name: that is the user's shell too) and
-        # another starts in its place; the IPC follows it (tests/bin/qs reads REVISH_TEST_QS_PID)
-        os.kill(int(env["REVISH_TEST_QS_PID"]), signal.SIGTERM)
+        # another starts in its place; the IPC follows it (tests/bin/qs reads ZORIA_TEST_QS_PID)
+        os.kill(int(env["ZORIA_TEST_QS_PID"]), signal.SIGTERM)
         time.sleep(2)
-        log = open(Path(env["REVISH_WORK"]) / "shell-again.log", "w")
+        log = open(Path(env["ZORIA_WORK"]) / "shell-again.log", "w")
         again = subprocess.Popen(["qs", "-p", str(ROOT)], env=env, stdout=log, stderr=subprocess.STDOUT)
-        env["REVISH_TEST_QS_PID"] = str(again.pid)
+        env["ZORIA_TEST_QS_PID"] = str(again.pid)
         try:
             time.sleep(8)
             check(pins() == start + [B], f"and after the shell starts again ({pins()})")

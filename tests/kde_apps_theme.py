@@ -31,9 +31,9 @@ def main():
             fails.append(what)
 
     SHOTS.mkdir(parents=True, exist_ok=True)
-    data = Path(tempfile.mkdtemp(prefix="revish-kde-data-"))
+    data = Path(tempfile.mkdtemp(prefix="zoria-kde-data-"))
     with session("STANDARD", env_extra={"XDG_DATA_HOME": str(data)}) as env:
-        work = Path(env["REVISH_WORK"])
+        work = Path(env["ZORIA_WORK"])
 
         def ipc(*a):
             return subprocess.run(["qs", "-p", str(ROOT), "ipc", "call", *a], env=env, capture_output=True, text=True, timeout=30).stdout.strip()
@@ -53,8 +53,8 @@ def main():
             return out
 
         time.sleep(5)
-        prof = Path(subprocess.run([str(ROOT / "bin/revish-helper"), "profile", "path"], env=env, capture_output=True, text=True).stdout.strip())
-        scheme = data / "color-schemes/ReviSH-Live.colors"
+        prof = Path(subprocess.run([str(ROOT / "bin/zoria-helper"), "profile", "path"], env=env, capture_output=True, text=True).stdout.strip())
+        scheme = data / "color-schemes/ZORIA-Live.colors"
 
         def settled(want):
             end = time.time() + 20
@@ -70,10 +70,10 @@ def main():
         # under KDE's own platform theme the name stays out of UiSettings: there it would count as the application's own
         # choice and freeze its colours (tools/helper/adapters/look.cpp); the colours are read from General instead
         kde_theme = env.get("QT_QPA_PLATFORMTHEME") == "kde"
-        ui_ok = ("ColorScheme" not in section(k, "UiSettings")) if kde_theme else section(k, "UiSettings").get("ColorScheme") == "ReviSH-Live"
-        check(ui_ok and section(k, "General").get("ColorScheme") == "ReviSH-Live",
+        ui_ok = ("ColorScheme" not in section(k, "UiSettings")) if kde_theme else section(k, "UiSettings").get("ColorScheme") == "ZORIA-Live"
+        check(ui_ok and section(k, "General").get("ColorScheme") == "ZORIA-Live",
               f"the session's profile names that scheme ({'General only, under KDE platform theme' if kde_theme else 'UiSettings and General'})")
-        check(section(scheme.read_text(), "General").get("Name") == "ReviSH-Live", "the file is called what the profile asks for")
+        check(section(scheme.read_text(), "General").get("Name") == "ZORIA-Live", "the file is called what the profile asks for")
         check(section(k, "Colors:Window").get("BackgroundNormal") == rgb(bg), "and the profile's own colours say the same")
 
         if shutil.which("gwenview"):
@@ -105,8 +105,8 @@ def main():
         light_bg = json.loads(ipc("action", "get", "theme.bg"))
         check(light_bg != bg and settled(rgb(light_bg)), f"a preset switch rewrites the scheme (window {rgb(light_bg)})")
         later = (prof / "kdeglobals").read_text()
-        check(section(later, "General").get("ColorScheme") == "ReviSH-Live"
-              and (kde_theme or section(later, "UiSettings").get("ColorScheme") == "ReviSH-Live"), "and the profile still names it")
+        check(section(later, "General").get("ColorScheme") == "ZORIA-Live"
+              and (kde_theme or section(later, "UiSettings").get("ColorScheme") == "ZORIA-Live"), "and the profile still names it")
     print("kde apps: " + ("all good" if not fails else f"{len(fails)} failed"))
     return 1 if fails else 0
 

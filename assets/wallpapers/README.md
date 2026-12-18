@@ -1,7 +1,7 @@
-# ReviSH wallpapers
+# ZORIA wallpapers
 
-Original artwork, drawn procedurally by `bin/revish-assets wallpapers` (tools/assets, 1920×1080). Nothing is copied from
-any game, vendor or stock library. Rebuild with `sh scripts/build-assets.sh && bin/revish-assets wallpapers` (a picture
+Original artwork, drawn procedurally by `bin/zoria-assets wallpapers` (tools/assets, 1920×1080). Nothing is copied from
+any game, vendor or stock library. Rebuild with `sh scripts/build-assets.sh && bin/zoria-assets wallpapers` (a picture
 whose pixels did not change is left alone; `--check` only compares).
 
 | File | Preset | Brief |
@@ -45,7 +45,7 @@ for the login panel. Signs are made-up strokes: no words, no one else's names or
 Each preset names its desktop picture (`config.presetWallpaper`, the scene's quiet one) and the desktop shows it until you
 choose your own wallpaper (Settings → Wallpaper → Desktop picture brings it back); every picture above stays there to be
 chosen by hand. The login screen shows the look's `greeter` (assets/locks.json), else its lock `background`. The lock
-screen adapter (`revish-helper's lock screen`) keeps its `background` (CIRRUS's liquid sky, the naves, …).
+screen adapter (`zoria-helper's lock screen`) keeps its `background` (CIRRUS's liquid sky, the naves, …).
 
 Briefs for artists who want to replace them: keep the colour roles of the preset palette, keep the focal point
 off the centre (the clock sits there on the lock screen), and keep a quiet band along the bottom edge.

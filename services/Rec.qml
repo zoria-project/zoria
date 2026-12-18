@@ -42,7 +42,7 @@ Singleton {
         if (active || verify.running || pendingFile !== "") return
         if (!available) { notify("no recorder", Compositor.nativeSession ? "install wf-recorder (or gpu-screen-recorder)" : "install gpu-screen-recorder (it goes through the desktop portal, which is what KWin speaks)"); return }
         const m = ["region", "screen", "window"].indexOf(String(mode)) >= 0 ? String(mode) : "region"
-        file = home + "/" + Config.recordDir + "/revish-" + stamp() + ".mp4"
+        file = home + "/" + Config.recordDir + "/zoria-" + stamp() + ".mp4"
         proc.command = ["sh", tool, "run", m, file, String(Config.recordFps), Config.recordAudio ? "1" : "0"]
         proc.running = true
         active = true

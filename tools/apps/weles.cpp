@@ -3,7 +3,7 @@
 // replace, search in files, language servers for diagnostics/completion/hover/definition/formatting, git marks in the
 // gutter, markdown preview, categorized settings and a remembered session — and STYX: a right click on a selection (or the word or path under the pointer) shows what it can do, Ctrl+Enter does the first.
 //
-// Two builds (scripts/build-apps.sh): -DWELES_ZORIA gives revish-weles, the desktop's editor, with STYX, the ZORIA
+// Two builds (scripts/build-apps.sh): -DWELES_ZORIA gives zoria-weles, the desktop's editor, with STYX, the ZORIA
 // menu and its windows as files (weles_fs.hpp); without it, weles-plain is the editor alone, for any desktop.
 #ifdef WELES_ZORIA
 #include "../fs/plumber.hpp"
@@ -263,7 +263,7 @@ class Weles : public QMainWindow {
     QFileSystemWatcher keysWatcher;           // keys.json and its folder, so that a save applies at once
     QList<QAction *> scriptActions;           // the scripts and sequences keys.json adds
     QMenu *scriptsMenu = nullptr;
-    QSettings settings{"revish", "weles"};
+    QSettings settings{"zoria", "weles"};
     QPointer<WelesSettingsDialog> settingsDialog;
     QString editorFontFamily;
     bool defaultUseTabs = false;
@@ -787,7 +787,7 @@ class Weles : public QMainWindow {
     const QList<Look> &looks() const { return loadedLooks; }
     QFileSystemWatcher themeFiles;
     QTimer themeTimer;
-    const QString themeDir = QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + "/revish/weles/themes";
+    const QString themeDir = QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + "/zoria/weles/themes";
     using ColorFields = QMap<QString, QString Look::*>;
     static const ColorFields &colorFields() {
         static const ColorFields fields{
@@ -3470,7 +3470,7 @@ class Weles : public QMainWindow {
     }
 
     void installWelesTui() {
-        auto error = tapp::install("Weles TUI", {QCoreApplication::applicationFilePath(), "--tui"}, "revish-weles");
+        auto error = tapp::install("Weles TUI", {QCoreApplication::applicationFilePath(), "--tui"}, "zoria-weles");
         message(error.isEmpty() ? "Weles TUI added to launcher" : error);
     }
 
@@ -3893,7 +3893,8 @@ class Weles : public QMainWindow {
     QString desktopRoot() const {
         auto path = qEnvironmentVariable("ZORIA_FS");
         if (path.isEmpty()) path = qEnvironmentVariable("ZAIAC_FS");   // the name until 2026-12-16
-        if (path.isEmpty()) path = qEnvironmentVariable("REVISH_FS_MOUNT");
+        if (path.isEmpty()) path = qEnvironmentVariable("ZORIA_FS_MOUNT");
+        if (path.isEmpty()) path = qEnvironmentVariable("REVISH_FS_MOUNT");   // its name before ZORIA
         return path.isEmpty() ? QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation) + "/zoria" : path;
     }
     QString workDir() const {
@@ -3931,7 +3932,7 @@ class Weles : public QMainWindow {
         message(::close(fd) == 0 && sent ? "Sent to ZORIA · Today" : "Could not send task");
     }
     void revealFile() {
-        const auto index = QCoreApplication::applicationDirPath() + "/revish-files";
+        const auto index = QCoreApplication::applicationDirPath() + "/zoria-files";
         const bool file = current() && QFileInfo(current()->path).isFile();
         auto args = file ? QStringList{"--select", current()->path} : QStringList{workDir()};
         if (!QProcess::startDetached(index, args) &&
@@ -5043,26 +5044,26 @@ public:
     Weles() {
         // once: what MIN saved (theme, session, tabs, tasks) comes along; a key Weles has already set wins
         if (!settings.value("migratedFromMin", false).toBool()) {
-            QSettings legacy{"revish", "min"};
+            QSettings legacy{"zoria", "min"};
             for (const auto &k : legacy.allKeys())
                 if (!settings.contains(k)) settings.setValue(k, legacy.value(k));
             settings.setValue("migratedFromMin", true);
         }
         // MIN's JSON themes move to Weles's folder, once (a folder Weles already has stays as it is)
-        if (const auto oldThemes = QFileInfo(themeDir).dir().path().replace("/revish/weles", "/revish/min") + "/themes";
+        if (const auto oldThemes = QFileInfo(themeDir).dir().path().replace("/zoria/weles", "/zoria/min") + "/themes";
             !QFileInfo::exists(themeDir) && QFileInfo(oldThemes).isDir()) {
             QDir().mkpath(QFileInfo(themeDir).path());
             QDir().rename(oldThemes, themeDir);
         }
         setObjectName("weles");
         // An uninstalled checkout has no hicolor entry yet.
-        const auto icons = QCoreApplication::applicationDirPath() + "/../assets/app-icons/revish-weles";
+        const auto icons = QCoreApplication::applicationDirPath() + "/../assets/app-icons/zoria-weles";
         QIcon mark;
         if (QFileInfo::exists(icons + ".svg")) {
             mark.addFile(icons + "-32.png", QSize(32, 32));
             mark.addPixmap(QPixmap(icons + ".svg"));
         }
-        setWindowIcon(QIcon::fromTheme("revish-weles", mark));
+        setWindowIcon(QIcon::fromTheme("zoria-weles", mark));
         setAcceptDrops(true);
         resize(1180, 780);
         if (auto g = settings.value("geometry").toByteArray(); !g.isEmpty())
@@ -5261,9 +5262,9 @@ int main(int argc, char **argv) {
     int qtArgc = 1;
     QApplication app(qtArgc, argv);
     app.setApplicationName("Weles");
-    app.setOrganizationName("revish");
+    app.setOrganizationName("zoria");
 #ifdef WELES_ZORIA
-    app.setDesktopFileName("revish-weles");
+    app.setDesktopFileName("zoria-weles");
 #else
     app.setDesktopFileName("weles");   // weles-plain: no ZORIA desktop entry of its own
 #endif

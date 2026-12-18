@@ -17,15 +17,15 @@ class SddmSetup(unittest.TestCase):
         (home / "bin").mkdir()
         for name in ("assets", "presets", "integrations"):
             (home / name).symlink_to(ROOT / name)
-        (home / "bin/revish-helper").symlink_to(ROOT / "bin/revish-helper")
+        (home / "bin/zoria-helper").symlink_to(ROOT / "bin/zoria-helper")
         self.script = home / "scripts/install-sddm.sh"
         source = (ROOT / "scripts/install-sddm.sh").read_text()
         self.script.write_text(source.replace("/usr/share/sddm", str(home / "share")).replace("/etc/sddm", str(home / "etc/sddm")))
-        self.theme = home / "share/themes/revish"
-        self.override = home / "etc/sddm.conf.d/zz-revish.conf"
-        self.env = dict(PATH=f"{home}/bin:/usr/bin", HOME=str(home), REVISH_BASE_CONFIG_HOME=str(home))
-        (home / "revish").mkdir()
-        (home / "revish/preset").write_text("attache")
+        self.theme = home / "share/themes/zoria"
+        self.override = home / "etc/sddm.conf.d/zz-zoria.conf"
+        self.env = dict(PATH=f"{home}/bin:/usr/bin", HOME=str(home), ZORIA_BASE_CONFIG_HOME=str(home))
+        (home / "zoria").mkdir()
+        (home / "zoria/preset").write_text("attache")
         for cmd, code in {"sddm": "exit 0", "pacman": "exit 1",
                           "sudo": 'case "$*" in *"$HOME/"*) ;; *) exit 99;; esac\nexec "$@"'}.items():
             f = home / "bin" / cmd
@@ -49,7 +49,7 @@ class SddmSetup(unittest.TestCase):
 
     def test_apply_and_restore(self):
         self.invoke("--apply")
-        self.assertEqual(self.override.read_text(), "[Theme]\nCurrent=revish\n")
+        self.assertEqual(self.override.read_text(), "[Theme]\nCurrent=zoria\n")
         conf = (self.theme / "theme.conf.user").read_text()
         self.assertIn("title=ZORIA", conf)
         self.assertIn("font=BlexMono Nerd Font", conf)

@@ -2,7 +2,7 @@
 """A player with a running clock, for the song-clock tests: MPRIS on the session bus as org.mpris.MediaPlayer2.clockstub.
 One 60-second track that never changes its title or id. It answers Position from its own clock, takes SetPosition and
 Seek (and says Seeked, as the standard asks), and at the end starts over by itself without a word (repeat one).
-For the test only, on org.revish.Test: Jump(seconds, announce) moves the clock, silently when announce is false: the
+For the test only, on org.zoria.Test: Jump(seconds, announce) moves the clock, silently when announce is false: the
 way a player restarts or rewinds a song without telling anyone."""
 import time
 
@@ -11,7 +11,7 @@ import dbus.mainloop.glib
 import dbus.service
 from gi.repository import GLib
 
-ROOT_IF, PLAYER_IF, TEST_IF = "org.mpris.MediaPlayer2", "org.mpris.MediaPlayer2.Player", "org.revish.Test"
+ROOT_IF, PLAYER_IF, TEST_IF = "org.mpris.MediaPlayer2", "org.mpris.MediaPlayer2.Player", "org.zoria.Test"
 LENGTH = 60.0
 TRACK = dbus.ObjectPath("/org/stub/track/1")
 

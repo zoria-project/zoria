@@ -15,19 +15,19 @@
 #   locket.sh lock COLLECTION ...         lock collections (unlocking is the keyring's own prompt, at the first copy)
 #   locket.sh shards                      the keys: ssh-agent's, ~/.ssh/*.pub, gpg's (public data only)
 #
-# Test hooks, honoured only with REVISH_TEST=1: REVISH_LOCKET_CLIP names a stand-in for wl-copy; REVISH_SSH_DIR
+# Test hooks, honoured only with ZORIA_TEST=1: ZORIA_LOCKET_CLIP names a stand-in for wl-copy; ZORIA_SSH_DIR
 # replaces ~/.ssh. A test session's GNUPGHOME, SSH_AUTH_SOCK and D-Bus are its own already.
 set -u
 
 SVC=org.freedesktop.secrets
 OBJ=/org/freedesktop/secrets
-pidf="${XDG_RUNTIME_DIR:-/tmp}/revish-locket-clip.pid"
+pidf="${XDG_RUNTIME_DIR:-/tmp}/zoria-locket-clip.pid"
 
 say() { printf '%s\n' "$1"; }
 
 clip_cmd() {
-    if [ "${REVISH_TEST:-}" = 1 ] && [ -n "${REVISH_LOCKET_CLIP:-}" ]; then
-        printf '%s' "$REVISH_LOCKET_CLIP"
+    if [ "${ZORIA_TEST:-}" = 1 ] && [ -n "${ZORIA_LOCKET_CLIP:-}" ]; then
+        printf '%s' "$ZORIA_LOCKET_CLIP"
         return 0
     fi
     command -v wl-copy >/dev/null 2>&1 || return 1
@@ -58,7 +58,7 @@ hold() {
     # "copied" only once wl-copy holds the selection (its offer carries the password manager's hint): said before,
     # a paste right away still gave the last copy (tests/locket_panel.py). The types are listed, the secret not read.
     i=0
-    while [ -z "${REVISH_LOCKET_CLIP:-}" ] && [ "$i" -lt 30 ] && kill -0 "$c" 2>/dev/null && ! wl-paste --list-types 2>/dev/null | grep -qx 'x-kde-passwordManagerHint'; do
+    while [ -z "${ZORIA_LOCKET_CLIP:-}" ] && [ "$i" -lt 30 ] && kill -0 "$c" 2>/dev/null && ! wl-paste --list-types 2>/dev/null | grep -qx 'x-kde-passwordManagerHint'; do
         sleep 0.1
         i=$((i + 1))
     done
@@ -139,7 +139,7 @@ lock)
     ;;
 shards)
     dir="$HOME/.ssh"
-    [ "${REVISH_TEST:-}" = 1 ] && [ -n "${REVISH_SSH_DIR:-}" ] && dir=$REVISH_SSH_DIR
+    [ "${ZORIA_TEST:-}" = 1 ] && [ -n "${ZORIA_SSH_DIR:-}" ] && dir=$ZORIA_SSH_DIR
     say "#agent"
     if command -v ssh-add >/dev/null 2>&1; then
         ssh-add -l -E sha256 2>/dev/null

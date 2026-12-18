@@ -33,7 +33,7 @@ def main():
     from wsession import session
     with session("maximalist", plugins_extra=("stipc",)) as env:
         def wf(method, data=None):
-            r = subprocess.run([str(ROOT / "bin/revish-helper"), "wf", method] + ([json.dumps(data)] if data is not None else []),
+            r = subprocess.run([str(ROOT / "bin/zoria-helper"), "wf", method] + ([json.dumps(data)] if data is not None else []),
                                env=env, capture_output=True, text=True)
             return json.loads(r.stdout or "null")
 

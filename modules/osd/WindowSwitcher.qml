@@ -23,7 +23,7 @@ PanelWindow {
     anchors { top: true; bottom: true; left: true; right: true }
     exclusionMode: ExclusionMode.Ignore
     color: "transparent"
-    WlrLayershell.namespace: "revish-switcher"
+    WlrLayershell.namespace: "zoria-switcher"
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
@@ -67,7 +67,7 @@ PanelWindow {
     Process {
         id: watcher
         running: Compositor.wayfire
-        command: [Quickshell.shellPath("bin/revish-helper"), "wf", "watch", "keyboard-modifier-state-changed"]
+        command: [Quickshell.shellPath("bin/zoria-helper"), "wf", "watch", "keyboard-modifier-state-changed"]
         stdout: SplitParser {
             onRead: data => {
                 if (data.indexOf("keyboard-modifier-state-changed") < 0) return

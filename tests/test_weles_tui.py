@@ -66,7 +66,7 @@ def edit(root, args, actions, ready=b"WELES"):
 with tempfile.TemporaryDirectory() as d:
     root = Path(d)
     subprocess.run(["git","init","-q",root], check=True)
-    config = root/".config/revish"
+    config = root/".config/zoria"
     config.mkdir(parents=True)
     (config/"weles.conf").write_text("[welcome]\nlogin=\nnickname=Leon\n")
     screen = edit(root, [], ["q"])
@@ -112,9 +112,9 @@ with tempfile.TemporaryDirectory() as d:
         edit(root, ["--debug", str(program)], ["quit\r"], ready=b"(gdb)")
     themed = root/"themed"
     themed.mkdir(mode=0o700)
-    themes = themed/".config/revish/weles/themes"
+    themes = themed/".config/zoria/weles/themes"
     themes.mkdir(parents=True)
-    (themed/".config/revish/weles.conf").write_text("[General]\nlook=json:pulse.json\n")
+    (themed/".config/zoria/weles.conf").write_text("[General]\nlook=json:pulse.json\n")
     (themed/"test.txt").write_text("theme")
     theme = themes/"pulse.json"
     theme.write_text('{"name":"Pulse"}')

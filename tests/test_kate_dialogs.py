@@ -8,7 +8,7 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-HELPER = ROOT / "bin/revish-helper"
+HELPER = ROOT / "bin/zoria-helper"
 
 
 def luminance(value):
@@ -22,10 +22,10 @@ class KateDialogs(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.base = Path(tmp.name)
-        self.profile = self.base / "revish/profiles/native"
+        self.profile = self.base / "zoria/profiles/native"
         self.profile.mkdir(parents=True)
         self.env = dict(PATH=os.environ["PATH"], HOME=tmp.name, XDG_CONFIG_HOME=tmp.name, XDG_DATA_HOME=tmp.name+"/data",
-                        REVISH_COMPOSITOR="wayfire", REVISH_TEST="1", QT_QPA_PLATFORMTHEME="kde")
+                        ZORIA_COMPOSITOR="wayfire", ZORIA_TEST="1", QT_QPA_PLATFORMTHEME="kde")
 
     def test_seed_once_without_changing_plasma(self):
         original = self.base / "katerc"

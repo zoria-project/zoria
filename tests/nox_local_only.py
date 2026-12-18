@@ -25,10 +25,10 @@ def check(ok, what):
 
 
 def main():
-    if not (ROOT / "bin/revish-nox").exists():
+    if not (ROOT / "bin/zoria-nox").exists():
         subprocess.run(["sh", str(ROOT / "scripts/build-apps.sh"), "--only", "nox"], check=True)
     SHOTS.mkdir(parents=True, exist_ok=True)
-    with session("STANDARD", extra={"config.noxServer": "http://provider.example:9"}, env_extra={"REVISH_NOX_ONLY_SERVER": "1"}) as env:
+    with session("STANDARD", extra={"config.noxServer": "http://provider.example:9"}, env_extra={"ZORIA_NOX_ONLY_SERVER": "1"}) as env:
         def call(*a):
             return subprocess.run(["qs", "-p", str(ROOT), "ipc", "call", *a], env=env, capture_output=True, text=True, timeout=30).stdout.strip()
 
@@ -90,7 +90,7 @@ def main():
         call("nox", "send", "hello")
         s = wait(lambda s: s.get("blocked"))
         check(s.get("blocked") is True, "and nothing is sent again")
-        journal = (Path(env["XDG_STATE_HOME"]) / "revish/nox/journal.md").read_text()
+        journal = (Path(env["XDG_STATE_HOME"]) / "zoria/nox/journal.md").read_text()
         check("external inference allowed (the three confirmations)" in journal and "back to local models only" in journal, "both are in the journal")
     print("nox local only: all good" if not fails else f"nox local only: {len(fails)} failed")
     return 1 if fails else 0

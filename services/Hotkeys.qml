@@ -1,4 +1,4 @@
-// Hotkeys.qml — receives global shortcuts from the KWin script (kwin/revish-shortcuts).
+// Hotkeys.qml — receives global shortcuts from the KWin script (kwin/zoria-shortcuts).
 // The script fires NameHasOwner("re.v1.<action>") at the bus driver; dbus-monitor sees it.
 // The old "gits.unix.<action>" prefix is still accepted, so a half-migrated system works.
 pragma Singleton
@@ -25,7 +25,7 @@ Singleton {
         }
     }
 
-    // the fixed bindings the KWin script registers (kwin/revish-shortcuts/contents/code/main.js).
+    // the fixed bindings the KWin script registers (kwin/zoria-shortcuts/contents/code/main.js).
     // Kept here as well so the shortcut sheet can show them; rebinding happens in
     // System Settings → Shortcuts → KWin, and your own ones live in TUNER → SHORTCUTS.
     // Hyprland and Wayfire: the sheet is generated from the same table the adapters render (C6).
@@ -33,7 +33,7 @@ Singleton {
     readonly property var fixed: generated.length > 0 ? generated : legacyFixed
     Process {
         running: Compositor.hyprland || Compositor.wayfire
-        command: [Quickshell.shellPath("bin/revish-helper"), "adapter", "keysheet"]
+        command: [Quickshell.shellPath("bin/zoria-helper"), "adapter", "keysheet"]
         stdout: StdioCollector { onStreamFinished: { try { root.generated = JSON.parse(text) } catch (e) {} } }
     }
     readonly property var legacyFixed: [

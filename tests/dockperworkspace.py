@@ -67,7 +67,7 @@ class Wayfire:
 
     @staticmethod
     def wf(env, *args):
-        return subprocess.run([str(ROOT / "bin/revish-helper"), "wf", *args], env=env, capture_output=True, text=True).stdout.strip()
+        return subprocess.run([str(ROOT / "bin/zoria-helper"), "wf", *args], env=env, capture_output=True, text=True).stdout.strip()
 
     @classmethod
     def workspace(cls, env, n):
@@ -87,7 +87,7 @@ class Labwc:
 
     @staticmethod
     def workspace(env, n):
-        subprocess.run([str(ROOT / "bin/revish-workspaces"), "switch", str(n)], env=env, capture_output=True)
+        subprocess.run([str(ROOT / "bin/zoria-workspaces"), "switch", str(n)], env=env, capture_output=True)
         time.sleep(1.0)
 
     @staticmethod

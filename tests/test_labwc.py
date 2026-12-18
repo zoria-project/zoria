@@ -11,7 +11,7 @@ import xml.etree.ElementTree as ET
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/"tests/shim"))
-def module(name):                 # the stand-ins in tests/shim, which call bin/revish-helper
+def module(name):                 # the stand-ins in tests/shim, which call bin/zoria-helper
     return importlib.import_module(name.replace("-","_"))
 
 class MigrationTests(unittest.TestCase):
@@ -27,28 +27,28 @@ class MigrationTests(unittest.TestCase):
 
     def test_every_prompt_follows_the_preset_in_the_labwc_profile(self):
         # fish, zsh and bash: labwc's session reads its profile as XDG_CONFIG_HOME / ZDOTDIR / PROMPT_COMMAND.
-        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ,{"XDG_CONFIG_HOME":tmp,"REVISH_BASE_CONFIG_HOME":tmp,"REVISH_LABWC_CONFIG":tmp+"/labwc","REVISH_COMPOSITOR":"labwc"}):
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ,{"XDG_CONFIG_HOME":tmp,"ZORIA_BASE_CONFIG_HOME":tmp,"ZORIA_LABWC_CONFIG":tmp+"/labwc","ZORIA_COMPOSITOR":"labwc"}):
             m=module("labwc-config")
-            profile=Path(tmp)/"revish/profiles/labwc"
+            profile=Path(tmp)/"zoria/profiles/labwc"
             m.follow_theme("SLAB WORKSPACE")
-            self.assertIn("printf '%s:%s> ' (prompt_hostname) (prompt_pwd)",(profile/"fish/conf.d/revish-prompt.fish").read_text())
-            self.assertIn("PS1='\\h:\\w> '",(profile/"revish/bash-prompt.bash").read_text())
-            self.assertIn("PROMPT='%m:%~> '",(profile/"zsh/revish-prompt.zsh").read_text())
+            self.assertIn("printf '%s:%s> ' (prompt_hostname) (prompt_pwd)",(profile/"fish/conf.d/zoria-prompt.fish").read_text())
+            self.assertIn("PS1='\\h:\\w> '",(profile/"zoria/bash-prompt.bash").read_text())
+            self.assertIn("PROMPT='%m:%~> '",(profile/"zsh/zoria-prompt.zsh").read_text())
             m.follow_theme("GRAPHITE FLOW")                    # a preset without a prompt of its own: no stale fish prompt left behind
-            self.assertFalse((profile/"fish/conf.d/revish-prompt.fish").exists())
-            self.assertNotIn("\\h:\\w> ",(profile/"revish/bash-prompt.bash").read_text())
-            self.assertIn("vcs_info",(profile/"zsh/revish-prompt.zsh").read_text())
-            self.assertIn("revish",(profile/"gtk-3.0/gtk.css").read_text())        # GTK reads the profile: it follows too
+            self.assertFalse((profile/"fish/conf.d/zoria-prompt.fish").exists())
+            self.assertNotIn("\\h:\\w> ",(profile/"zoria/bash-prompt.bash").read_text())
+            self.assertIn("vcs_info",(profile/"zsh/zoria-prompt.zsh").read_text())
+            self.assertIn("zoria",(profile/"gtk-3.0/gtk.css").read_text())        # GTK reads the profile: it follows too
             m.follow_theme("GRAPHITE FLOW",{"bg":"#101820","fg":"#E8E0D0","accent":"#D07040"})   # a colour pack / the wallpaper
             self.assertIn("#d07040",(profile/"gtk-4.0/gtk.css").read_text().lower())
-            self.assertIn("d07040",(Path(tmp)/"revish/hyprlock.conf").read_text().lower())
+            self.assertIn("d07040",(Path(tmp)/"zoria/hyprlock.conf").read_text().lower())
             m.follow_theme("GRAPHITE FLOW")                    # the preset again: its own colours
             self.assertNotIn("#d07040",(profile/"gtk-4.0/gtk.css").read_text().lower())
 
     def test_a_real_login_finds_the_configuration_through_the_profile(self):
         # labwc reads `environment` (which points XDG_CONFIG_HOME at the session profile) before rc.xml and autostart:
         # those must be found there too, or a login with no -C starts a bare labwc without the shell.
-        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ,{"XDG_CONFIG_HOME":tmp,"REVISH_BASE_CONFIG_HOME":tmp,"REVISH_LABWC_CONFIG":tmp+"/labwc","REVISH_COMPOSITOR":"test"}):
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ,{"XDG_CONFIG_HOME":tmp,"ZORIA_BASE_CONFIG_HOME":tmp,"ZORIA_LABWC_CONFIG":tmp+"/labwc","ZORIA_COMPOSITOR":"test"}):
             m=module("labwc-config")
             m.update({"theme":"SLAB WORKSPACE","layouts":""})
             env=dict(line.split("=",1) for line in (Path(tmp)/"labwc/environment").read_text().splitlines())
@@ -60,7 +60,7 @@ class MigrationTests(unittest.TestCase):
             self.assertIn("Workspace Manager",menu)                                     # the preset's own desktop menu, found by its key
 
     def test_config_shortcuts_escape_and_decorations(self):
-        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ,{"XDG_CONFIG_HOME":tmp,"REVISH_BASE_CONFIG_HOME":tmp,"REVISH_LABWC_CONFIG":tmp+"/labwc","REVISH_COMPOSITOR":"test"}):
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ,{"XDG_CONFIG_HOME":tmp,"ZORIA_BASE_CONFIG_HOME":tmp,"ZORIA_LABWC_CONFIG":tmp+"/labwc","ZORIA_COMPOSITOR":"test"}):
             m=module("labwc-config")
             state=m.update({"theme":"AERO","shortcuts":[{"key":"Meta+Shift+X","action":"cmd:printf '<test>'"}]})
             tree=ET.parse(Path(tmp)/"labwc/rc.xml")
@@ -76,7 +76,7 @@ class MigrationTests(unittest.TestCase):
             m.update({"theme":"NEXTSTEP"})
             self.assertEqual(ET.parse(Path(tmp)/"labwc/rc.xml").findtext("./theme/cornerRadius"),"0")
             self.assertEqual(ET.parse(Path(tmp)/"labwc/rc.xml").findtext("./windowRules/windowRule/skipTaskbar"), "yes")
-            self.assertTrue((Path(tmp)/"revish/profiles/labwc/qt6ct/colors/revish.conf").exists())
+            self.assertTrue((Path(tmp)/"zoria/profiles/labwc/qt6ct/colors/zoria.conf").exists())
             m.update({"theme":"AERO","frameScale":150})
             self.assertEqual(ET.parse(Path(tmp)/"labwc/rc.xml").findtext("./theme/cornerRadius"),"12")
             override=(Path(tmp)/"labwc/themerc-override").read_text()

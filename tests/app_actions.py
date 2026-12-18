@@ -16,7 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from lsession import ROOT, session  # noqa: E402
 
 SHOTS = ROOT / ".work/shots"
-APP = "revish-test-app"
+APP = "zoria-test-app"
 
 
 def main():
@@ -28,7 +28,7 @@ def main():
             fails.append(what)
 
     SHOTS.mkdir(parents=True, exist_ok=True)
-    data = Path(tempfile.mkdtemp(prefix="revish-apps-"))
+    data = Path(tempfile.mkdtemp(prefix="zoria-apps-"))
     (data / "applications").mkdir()
     (data / "applications" / f"{APP}.desktop").write_text("[Desktop Entry]\nType=Application\nName=Test Application\nExec=true\nIcon=utilities-terminal\n")
     picture = data / "mine.png"

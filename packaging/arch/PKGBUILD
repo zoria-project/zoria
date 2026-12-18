@@ -1,26 +1,31 @@
 # Maintainer: Re-V0
-# ReviSH as one install: the shell in /usr/share/revish, its login-screen entries, the SDDM theme, and the packages it
+# ZORIA as one install: the shell in /usr/share/zoria, its login-screen entries, the SDDM theme, and the packages it
 # runs on (packaging/arch/build.sh builds it from the working tree). What each user still runs once, as themselves:
-#   revish-setup            the marked part in your own Hyprland / Wayfire configuration, cursors, the first preset
-#   revish-setup --labwc    the same for labwc (its configuration folder becomes ReviSH's, after a backup)
-pkgname=revish
-pkgver=0.0.20261205
+#   zoria-setup            the marked part in your own Hyprland / Wayfire configuration, cursors, the first preset
+#   zoria-setup --labwc    the same for labwc (its configuration folder becomes ZORIA's, after a backup)
+pkgname=zoria
+pkgver=0.0.20261218
 pkgrel=1
 pkgdesc="ZORIA: a desktop shell for Hyprland and Wayfire (labwc experimental), whole-desktop presets"
 arch=(x86_64)
 url="https://github.com/Re-V0/revish"
 license=(MPL-2.0)
+# the same shell under its earlier names: this one takes their place (pacman -U swaps them)
+provides=(revish zaiac)
+conflicts=(revish zaiac)
+replaces=(revish zaiac)
+install=zoria.install       # after the swap: what is left to do, printed (the login screen's theme name)
 depends=(
-    quickshell qt6-5compat qt6-svg syntax-highlighting libvterm     # no Python: ReviSH's own programs are C++ (PRESETS D32)
+    quickshell qt6-5compat qt6-svg syntax-highlighting libvterm     # no Python: ZORIA's own programs are C++ (PRESETS D32)
     ttf-nerd-fonts-symbols            # the shell's icons are Nerd Font glyphs, whatever the preset's text font
     wayland grim slurp wl-clipboard libnotify playerctl wireplumber
     hyprlock swayidle qt6ct xdg-desktop-portal-gtk
 )
-makedepends=(gcc pkgconf fuse3 qt6-base qt6-webengine ncurses mpv ffmpeg wayland-protocols cairo pango)   # qt6-base: revish-imaging, revish-weles; fuse3: zoriafs; qt6-webengine: revish-dragnet; mpv, ffmpeg: revish-music; with wayfire installed the package also carries revish-deco, built against its headers
+makedepends=(gcc pkgconf fuse3 qt6-base qt6-webengine ncurses mpv ffmpeg wayland-protocols cairo pango)   # qt6-base: zoria-imaging, zoria-weles; fuse3: zoriafs; qt6-webengine: zoria-dragnet; mpv, ffmpeg: zoria-music; with wayfire installed the package also carries zoria-deco, built against its headers
 optdepends=(
     'hyprland: compositor (the ZORIA (Hyprland) session)'
     'wayfire: compositor (the ZORIA (Wayfire) session)'
-    'labwc: compositor (revish-setup --labwc)'
+    'labwc: compositor (zoria-setup --labwc)'
     'alacritty: the terminal the keys open (another one is set in Settings)'
     'nemo: the file manager key (another one is set in Settings)'
     'xdg-desktop-portal-wlr: screen sharing'
@@ -44,9 +49,9 @@ optdepends=(
     'clang: C and C++ diagnostics in Weles via clangd'
     'bubblewrap: NOX runs shell commands in a sandbox (without it, NOX has no shell)'
     'mpv: the music player (libmpv plays, libavformat reads the tags)'
-    'aurorae: the ReviSH window decoration in a KDE session'
-    'sddm: the ReviSH login screen (SDDM theme revish)'
-    'greetd: the ReviSH greeter (it runs in labwc; revish-setup --greeter prints the steps)'
+    'aurorae: the ZORIA window decoration in a KDE session'
+    'sddm: the ZORIA login screen (SDDM theme zoria)'
+    'greetd: the ZORIA greeter (it runs in labwc; zoria-setup --greeter prints the steps)'
     'inter-font: most presets'
     'python-gobject: the music of CART as an MPRIS player, so the bar and media keys control it and it keeps playing after CART'
     'ttf-ibmplex-mono-nerd: ATTACHE and its variants'
@@ -63,7 +68,7 @@ optdepends=(
     'wlr-randr: screen resolution and scale on Wayfire and labwc'
     'fuse3: zoriafs, the desktop filesystem, STYX and Linux namespaces'
 )
-backup=(usr/share/sddm/themes/revish/theme.conf.user)
+backup=(usr/share/sddm/themes/zoria/theme.conf.user)
 source=("$pkgname-$pkgver.tar.gz")
 sha256sums=('SKIP')
 
@@ -73,33 +78,33 @@ build() {
     sh scripts/build-helper.sh "$PWD/bin"
     sh scripts/build-imaging.sh "$PWD/bin"
     sh scripts/build-fs.sh "$PWD/bin"
-    REVISH_PACKAGING=1 sh scripts/build-apps.sh "$PWD/bin"      # SHELLAC from the copy carried here (vendor/shellac), never from a folder beside the build
+    ZORIA_PACKAGING=1 sh scripts/build-apps.sh "$PWD/bin"      # SHELLAC from the copy carried here (vendor/shellac), never from a folder beside the build
     if pkg-config --exists wayfire; then sh scripts/build-wayfire-deco.sh "$PWD/wayfire-plugins"; fi   # no Wayfire here: no frames to build
 }
 
 check() {
     cd "$pkgname-$pkgver"
-    [ -x bin/revish-workspaces ]
-    [ -x bin/revish-helper ]
-    [ -x bin/revish-imaging ]
+    [ -x bin/zoria-workspaces ]
+    [ -x bin/zoria-helper ]
+    [ -x bin/zoria-imaging ]
     [ -x bin/zoriafs ]
-    [ -x bin/revish-dragnet ]
-    [ -x bin/revish-weles ] && [ -x bin/weles-plain ]
-    [ -x bin/revish-files ]
-    [ -x bin/revish-music ]
+    [ -x bin/zoria-dragnet ]
+    [ -x bin/zoria-weles ] && [ -x bin/weles-plain ]
+    [ -x bin/zoria-files ]
+    [ -x bin/zoria-music ]
     # it runs, and it is SHELLAC: asked in folders of the build's own, never the builder's (it would move its old files)
     local probe; probe=$(mktemp -d)
     env -i PATH="$PATH" HOME="$probe" XDG_CONFIG_HOME="$probe/c" XDG_STATE_HOME="$probe/s" XDG_DATA_HOME="$probe/d" XDG_CACHE_HOME="$probe/k" \
-        bin/revish-music --eq list | grep -q '"Headphones"'
+        bin/zoria-music --eq list | grep -q '"Headphones"'
     rm -rf "$probe"
-    [ -x bin/revish-nox ]
-    [ -x bin/revish-raven ]
-    bin/revish-helper sonar zone 192.168.1.4 192.168.1.0/24 | grep -qx lan
+    [ -x bin/zoria-nox ]
+    [ -x bin/zoria-raven ]
+    bin/zoria-helper sonar zone 192.168.1.4 192.168.1.0/24 | grep -qx lan
 }
 
 package() {
     cd "$pkgname-$pkgver"
-    local share="$pkgdir/usr/share/revish"
+    local share="$pkgdir/usr/share/zoria"
     install -d "$share"
     cp -a shell.qml app.qml install.sh assets components config greeter integrations kwin modules presets scripts services "$share/"
     # the Python left in a checkout is the reference the C++ was compared with (tests/adapter_parity.py), never run
@@ -112,73 +117,72 @@ package() {
     find "$share/scripts" "$share/greeter" \( -name '*.sh' -o -name '*.fish' \) -exec chmod 755 {} +
     chmod 755 "$share/install.sh" "$share/scripts/terminal-bin/lavalamp"
     install -d "$pkgdir/usr/bin"
-    ln -s /usr/share/revish/scripts/terminal-bin/lavalamp "$pkgdir/usr/bin/lavalamp"
-    # labwc's workspace helper is a program: /usr/lib/revish, where the shell finds it as bin/ (a link)
-    install -Dm755 bin/revish-workspaces "$pkgdir/usr/lib/revish/revish-workspaces"
-    install -Dm755 bin/revish-helper "$pkgdir/usr/lib/revish/revish-helper"     # scanner, SONAR, Wayfire's IPC, idle
-    install -Dm755 bin/revish-imaging "$pkgdir/usr/lib/revish/revish-imaging"   # the wallpaper's colours, the mono icon masks (Qt)
-    install -Dm755 bin/revish-dragnet "$pkgdir/usr/lib/revish/revish-dragnet"   # the browser (Qt WebEngine)
-    install -Dm755 bin/revish-weles "$pkgdir/usr/lib/revish/revish-weles"       # Weles, the code editor (MIN until 2026-12-13)
-    install -Dm755 bin/weles-plain "$pkgdir/usr/lib/revish/weles-plain"         # the same editor without ZORIA: no STYX, no windows as files
-    install -Dm755 bin/revish-files "$pkgdir/usr/lib/revish/revish-files"       # INDEX, the file manager (its menu entry is staged below)
-    install -Dm755 bin/revish-music "$pkgdir/usr/lib/revish/revish-music"       # SHELLAC, the music player (a project of its own, shipped here: vendor/shellac)
+    ln -s /usr/share/zoria/scripts/terminal-bin/lavalamp "$pkgdir/usr/bin/lavalamp"
+    # labwc's workspace helper is a program: /usr/lib/zoria, where the shell finds it as bin/ (a link)
+    install -Dm755 bin/zoria-workspaces "$pkgdir/usr/lib/zoria/zoria-workspaces"
+    install -Dm755 bin/zoria-helper "$pkgdir/usr/lib/zoria/zoria-helper"     # scanner, SONAR, Wayfire's IPC, idle
+    install -Dm755 bin/zoria-imaging "$pkgdir/usr/lib/zoria/zoria-imaging"   # the wallpaper's colours, the mono icon masks (Qt)
+    install -Dm755 bin/zoria-dragnet "$pkgdir/usr/lib/zoria/zoria-dragnet"   # the browser (Qt WebEngine)
+    install -Dm755 bin/zoria-weles "$pkgdir/usr/lib/zoria/zoria-weles"       # Weles, the code editor (MIN until 2026-12-13)
+    install -Dm755 bin/weles-plain "$pkgdir/usr/lib/zoria/weles-plain"         # the same editor without ZORIA: no STYX, no windows as files
+    install -Dm755 bin/zoria-files "$pkgdir/usr/lib/zoria/zoria-files"       # INDEX, the file manager (its menu entry is staged below)
+    install -Dm755 bin/zoria-music "$pkgdir/usr/lib/zoria/zoria-music"       # SHELLAC, the music player (a project of its own, shipped here: vendor/shellac)
     install -d "$pkgdir/usr/bin"
-    ln -s /usr/lib/revish/revish-weles "$pkgdir/usr/bin/weles"
-    ln -s /usr/lib/revish/revish-weles "$pkgdir/usr/bin/min"                    # its first name
-    ln -s /usr/lib/revish/weles-plain "$pkgdir/usr/bin/weles-plain"
-    ln -s /usr/lib/revish/revish-music "$pkgdir/usr/bin/shellac"                # also by its own name, on any desktop
-    install -Dm755 bin/revish-nox "$pkgdir/usr/lib/revish/revish-nox"           # the local agent (Qt Core and Network)
-    install -Dm755 bin/revish-raven "$pkgdir/usr/lib/revish/revish-raven"       # files over the network (Qt Core and Network; openssl makes its certificate)
-    install -Dm755 bin/zoriafs "$pkgdir/usr/lib/revish/zoriafs"                 # the desktop filesystem over FUSE3, STYX and namespaces
-    ln -s /usr/lib/revish "$share/bin"
-    # ReviSH's Wayfire frames, built against this Wayfire (a newer Wayfire falls back to the stock frames until a rebuild:
+    ln -s /usr/lib/zoria/zoria-weles "$pkgdir/usr/bin/weles"
+    ln -s /usr/lib/zoria/zoria-weles "$pkgdir/usr/bin/min"                    # its first name
+    ln -s /usr/lib/zoria/weles-plain "$pkgdir/usr/bin/weles-plain"
+    ln -s /usr/lib/zoria/zoria-music "$pkgdir/usr/bin/shellac"                # also by its own name, on any desktop
+    install -Dm755 bin/zoria-nox "$pkgdir/usr/lib/zoria/zoria-nox"           # the local agent (Qt Core and Network)
+    install -Dm755 bin/zoria-raven "$pkgdir/usr/lib/zoria/zoria-raven"       # files over the network (Qt Core and Network; openssl makes its certificate)
+    install -Dm755 bin/zoriafs "$pkgdir/usr/lib/zoria/zoriafs"                 # the desktop filesystem over FUSE3, STYX and namespaces
+    ln -s /usr/lib/zoria "$share/bin"
+    # ZORIA's Wayfire frames, built against this Wayfire (a newer Wayfire falls back to the stock frames until a rebuild:
     # the session start builds one as the user, scripts/build-wayfire-deco.sh --if-stale)
-    if [ -f wayfire-plugins/revish-deco.so ]; then
-        install -Dm755 wayfire-plugins/revish-deco.so "$pkgdir/usr/lib/revish/revish-deco.so"
-        install -Dm644 wayfire-plugins/revish-deco.version "$pkgdir/usr/lib/revish/revish-deco.version"
+    if [ -f wayfire-plugins/zoria-deco.so ]; then
+        install -Dm755 wayfire-plugins/zoria-deco.so "$pkgdir/usr/lib/zoria/zoria-deco.so"
+        install -Dm644 wayfire-plugins/zoria-deco.version "$pkgdir/usr/lib/zoria/zoria-deco.version"
     fi
 
     # DRAGNET, INDEX, Weles and SHELLAC in the application menu, with their icons
-    bin/revish-helper app-entries stage /usr/share/revish "$pkgdir" >/dev/null
+    bin/zoria-helper app-entries stage /usr/share/zoria "$pkgdir" >/dev/null
 
     # the login-screen entries
     for comp in hyprland wayfire; do
-        sed "s|^Exec=.*|Exec=/usr/share/revish/scripts/start-session.sh $comp|" "integrations/sessions/revish-$comp.desktop" |
-            install -Dm644 /dev/stdin "$pkgdir/usr/share/wayland-sessions/revish-$comp.desktop"
+        sed "s|^Exec=.*|Exec=/usr/share/zoria/scripts/start-session.sh $comp|" "integrations/sessions/zoria-$comp.desktop" |
+            install -Dm644 /dev/stdin "$pkgdir/usr/share/wayland-sessions/zoria-$comp.desktop"
     done
 
     # the SDDM theme in STANDARD's colours (Settings recolours it only where your user owns theme.conf.user)
     install -d "$pkgdir/usr/share/sddm/themes"
-    bin/revish-helper adapter sddm stage standard "$pkgdir/usr/share/sddm/themes/revish" >/dev/null
-    find "$pkgdir/usr/share/sddm/themes/revish" -type d -exec chmod 755 {} +
-    find "$pkgdir/usr/share/sddm/themes/revish" -type f -exec chmod 644 {} +
+    bin/zoria-helper adapter sddm stage standard "$pkgdir/usr/share/sddm/themes/zoria" >/dev/null
+    find "$pkgdir/usr/share/sddm/themes/zoria" -type d -exec chmod 755 {} +
+    find "$pkgdir/usr/share/sddm/themes/zoria" -type f -exec chmod 644 {} +
 
-    # the greeter (greetd): /usr/share/revish/greeter; greetd's command is revish-greeter (revish-setup --greeter prints the
+    # the greeter (greetd): /usr/share/zoria/greeter; greetd's command is zoria-greeter (zoria-setup --greeter prints the
     # rest: its look file for your user, and switching the login manager, which stays yours to do)
-    install -Dm755 /dev/stdin "$pkgdir/usr/bin/revish-greeter" <<'SH'
+    install -Dm755 /dev/stdin "$pkgdir/usr/bin/zoria-greeter" <<'SH'
 #!/bin/sh
-exec /usr/share/revish/greeter/start.sh "$@"
+exec /usr/share/zoria/greeter/start.sh "$@"
 SH
-    install -Dm644 /dev/stdin "$pkgdir/usr/lib/tmpfiles.d/revish-greeter.conf" <<'CONF'
-# what the ReviSH greeter remembers (the last user and session); greetd's greeter user owns it
-d /var/lib/revish-greeter 0755 greeter greeter -
+    install -Dm644 /dev/stdin "$pkgdir/usr/lib/tmpfiles.d/zoria-greeter.conf" <<'CONF'
+# what the ZORIA greeter remembers (the last user and session); greetd's greeter user owns it
+d /var/lib/zoria-greeter 0755 greeter greeter -
 CONF
 
     # commands for your user
-    install -Dm755 /dev/stdin "$pkgdir/usr/bin/revish-setup" <<'SH'
+    install -Dm755 /dev/stdin "$pkgdir/usr/bin/zoria-setup" <<'SH'
 #!/bin/sh
-exec /usr/share/revish/bin/revish-helper install "$@"   # through bin/: the helper finds /usr/share/revish from its path
+exec /usr/share/zoria/bin/zoria-helper install "$@"   # through bin/: the helper finds /usr/share/zoria from its path
 SH
-    install -Dm755 /dev/stdin "$pkgdir/usr/bin/revish" <<'SH'
-#!/bin/sh
-# revish ipc call ...   revish log   (Quickshell's own commands, aimed at the packaged shell)
-exec qs -p /usr/share/revish "$@"
-SH
+    # one command: zoriafs's (zoria ls, zoria preset …) and Quickshell's aimed at the packaged shell (zoria ipc call …,
+    # zoria log); under the earlier names these were two, revish and zaiac
     install -Dm755 /dev/stdin "$pkgdir/usr/bin/zoria" <<'SH'
 #!/bin/sh
-exec /usr/share/revish/scripts/zoria.fish "$@"
+case "${1:-}" in ipc|log|kill|list) exec qs -p /usr/share/zoria "$@" ;; esac
+exec /usr/share/zoria/scripts/zoria.fish "$@"
 SH
     ln -s zoria "$pkgdir/usr/bin/zaiac"                                         # the command's name until 2026-12-16
+    ln -s zoria "$pkgdir/usr/bin/revish"                                        # and before that (its ipc and log)
     install -Dm644 integrations/fish/conf.d/zoria.fish "$pkgdir/usr/share/fish/vendor_conf.d/zoria.fish"
     install -Dm644 integrations/fish/completions/zoria.fish "$pkgdir/usr/share/fish/vendor_completions.d/zoria.fish"
 

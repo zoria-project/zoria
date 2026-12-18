@@ -4,7 +4,7 @@ import Quickshell
 import Quickshell.Io
 Singleton {
     readonly property string desktop: String(Quickshell.env("XDG_CURRENT_DESKTOP")).toLowerCase()
-    readonly property string backend: String(Quickshell.env("REVISH_COMPOSITOR") || "").trim().toLowerCase()
+    readonly property string backend: String((Quickshell.env("ZORIA_COMPOSITOR") || (Quickshell.env("ZORIA_TEST") ? "" : Quickshell.env("REVISH_COMPOSITOR") || Quickshell.env("ZAIAC_COMPOSITOR"))) || "").trim().toLowerCase()
         || (desktop.indexOf("labwc") >= 0 ? "labwc" : desktop.indexOf("hyprland") >= 0 ? "hyprland" : desktop.indexOf("wayfire") >= 0 ? "wayfire" : "kwin")
     readonly property bool labwc: backend === "labwc"
     readonly property bool hyprland: backend === "hyprland"

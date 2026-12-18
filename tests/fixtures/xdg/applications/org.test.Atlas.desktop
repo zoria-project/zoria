@@ -3,5 +3,5 @@ Type=Application
 Name=Atlas
 Comment=Test application for the screenshot references
 Exec=true
-Icon=revish-test-atlas
+Icon=zoria-test-atlas
 Categories=Education;Geography;

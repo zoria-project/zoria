@@ -1,4 +1,4 @@
-"""ReviSH's profile for interactive fish (ROADMAP 53): integrations/fish/conf.d/revish-profile.fish.
+"""ZORIA's profile for interactive fish (ROADMAP 53): integrations/fish/conf.d/zoria-profile.fish.
 
 Every fish here has a home and a configuration of its own, and an `eza` that only says what it was asked: nothing of
 the real user's fish is read or written."""
@@ -10,7 +10,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-PROFILE = ROOT / "integrations/fish/conf.d/revish-profile.fish"
+PROFILE = ROOT / "integrations/fish/conf.d/zoria-profile.fish"
 
 
 @unittest.skipUnless(shutil.which("fish"), "needs fish")
@@ -20,7 +20,7 @@ class FishProfile(unittest.TestCase):
         self.home = Path(self.tmp.name)
         self.conf = self.home / ".config/fish"
         (self.conf / "conf.d").mkdir(parents=True)
-        shutil.copy(PROFILE, self.conf / "conf.d/revish-profile.fish")
+        shutil.copy(PROFILE, self.conf / "conf.d/zoria-profile.fish")
         self.bin = self.home / "bin"
         self.bin.mkdir()
         (self.bin / "eza").write_text('#!/bin/sh\necho "EZA $*"\n')
@@ -53,14 +53,14 @@ class FishProfile(unittest.TestCase):
         out = self.fish("ls " + str(self.bin) + "; functions --details ls", eza=False)
         self.assertIn("eza", out.splitlines()[0])                       # the real ls listed the directory (the stub's name)
         self.assertNotIn("EZA", out)
-        self.assertNotIn("revish-profile", out)
+        self.assertNotIn("zoria-profile", out)
 
     def test_scripts_get_nothing(self):
         out = self.fish("functions --details ls; functions --details ll", interactive=False)
-        self.assertNotIn("revish-profile", out)
+        self.assertNotIn("zoria-profile", out)
 
     def test_switched_off_by_a_variable(self):
-        self.assertNotIn("revish-profile", self.fish("functions --details ls", env={"revish_fish_profile": "off"}))
+        self.assertNotIn("zoria-profile", self.fish("functions --details ls", env={"zoria_fish_profile": "off"}))
 
     def test_what_the_user_already_has_is_left_alone(self):
         (self.conf / "config.fish").write_text("alias ll 'echo mine-ll'\n")                    # read after conf.d: theirs wins
@@ -73,12 +73,12 @@ class FishProfile(unittest.TestCase):
 
     def test_an_abbreviation_of_that_name_is_left_alone(self):
         (self.conf / "conf.d/00-mine.fish").write_text("abbr --add ll 'echo abbr'\n")
-        self.assertNotIn("revish-profile", self.fish("functions --details ll"))
-        self.assertIn("revish-profile", self.fish("functions --details ls"))
+        self.assertNotIn("zoria-profile", self.fish("functions --details ll"))
+        self.assertIn("zoria-profile", self.fish("functions --details ls"))
 
     def test_the_helper_leaves_no_function_behind(self):
-        self.assertEqual(self.fish("functions -q __revish_taken; echo $status"), "1")
-        self.assertEqual(self.fish("functions -q __revish_free; echo $status"), "1")
+        self.assertEqual(self.fish("functions -q __zoria_taken; echo $status"), "1")
+        self.assertEqual(self.fish("functions -q __zoria_free; echo $status"), "1")
 
     def stand_in(self, name):
         (self.bin / name).write_text(f'#!/bin/sh\necho "{name.upper()} $*"\n')
@@ -114,24 +114,24 @@ class FishProfile(unittest.TestCase):
 
     def test_the_shortcuts_alone_can_be_switched_off(self):
         self.stand_in("git")
-        out = self.fish("functions -q lt; echo $status; functions -q g; echo $status; ls", env={"revish_fish_extras": "off"})
+        out = self.fish("functions -q lt; echo $status; functions -q g; echo $status; ls", env={"zoria_fish_extras": "off"})
         self.assertEqual(out.splitlines(), ["1", "1", "EZA --group-directories-first --icons=auto"])
-        self.assertEqual(self.fish("functions -q lt; echo $status", env={"revish_fish_profile": "off"}), "1")
+        self.assertEqual(self.fish("functions -q lt; echo $status", env={"zoria_fish_profile": "off"}), "1")
 
     def test_without_eza_the_other_shortcuts_still_come(self):
         self.assertEqual(self.fish("cd /usr/share/fish; ...; pwd; functions -q lt; echo $status", eza=False).splitlines(), ["/usr", "1"])
 
     def test_bang_bang_is_bound_unless_the_key_is_taken(self):
-        self.assertIn("__revish_bang", self.fish("bind !"))
+        self.assertIn("__zoria_bang", self.fish("bind !"))
         (self.conf / "conf.d/00-mine.fish").write_text("bind ! 'commandline -i X'\n")
-        self.assertNotIn("__revish_bang", self.fish("bind !"))
+        self.assertNotIn("__zoria_bang", self.fish("bind !"))
 
 
 @unittest.skipUnless(any((Path(d) / n).exists() for d in os.environ.get("PATH", "").split(":") for n in ("Hyprland", "wayfire")) and shutil.which("qs"),
                      "needs qs and a compositor")
 class Installed(unittest.TestCase):
     def run_install(self, home, *args):
-        e = {k: v for k, v in os.environ.items() if not k.startswith(("XDG_", "REVISH_"))}
+        e = {k: v for k, v in os.environ.items() if not k.startswith(("XDG_", "ZORIA_", "REVISH_", "ZAIAC_"))}
         e.update(HOME=str(home))
         return subprocess.run(["sh", str(ROOT / "install.sh"), *args], env=e, stdin=subprocess.DEVNULL, capture_output=True, text=True)
 
@@ -141,7 +141,7 @@ class Installed(unittest.TestCase):
             (home / ".config/fish").mkdir(parents=True)
             (home / ".config/fish/config.fish").write_text("# mine\nset -g mine 1\n")
             r = self.run_install(home, "--preset", "STANDARD", "--no-packages")
-            target = home / ".config/fish/conf.d/revish-profile.fish"
+            target = home / ".config/fish/conf.d/zoria-profile.fish"
             self.assertTrue(target.is_file(), r.stdout[-800:] + r.stderr[-400:])
             self.assertEqual(target.read_text(), PROFILE.read_text())
             self.assertIn("fish profile", r.stdout)

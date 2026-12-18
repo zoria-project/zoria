@@ -17,7 +17,7 @@ PanelWindow {
     exclusionMode: ExclusionMode.Ignore
     color: "transparent"
     visible: Avatar.cropping
-    WlrLayershell.namespace: "revish-avatar"
+    WlrLayershell.namespace: "zoria-avatar"
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: Avatar.cropping ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 

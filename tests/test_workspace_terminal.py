@@ -37,7 +37,7 @@ class DesktopTerminal(unittest.TestCase):
                 "    Loader {", "    readonly property var terminal: loader.item\n    Loader {"))
             shutil.copytree(ROOT / "scripts/terminal-bin", root / "scripts/terminal-bin")
             (root / "bin").mkdir()
-            lava = root / "bin/revish-helper"
+            lava = root / "bin/zoria-helper"
             lava.write_text('#!/bin/sh\ntest "$1" = lavalamp || exit 1\necho "$$ $*" > "$HOME/lava"\nexec /bin/cat\n')
             lava.chmod(0o755)
             ipc = root / "qs"
@@ -146,7 +146,7 @@ ShellRoot {
 }
 """)
             env = dict(PATH=tmp + ":" + os.environ["PATH"], HOME=tmp, SHELL="/bin/sh", XDG_RUNTIME_DIR=tmp,
-                       QT_QPA_PLATFORM="offscreen", QT_QUICK_BACKEND="software", REVISH_TEST="1",
+                       QT_QPA_PLATFORM="offscreen", QT_QUICK_BACKEND="software", ZORIA_TEST="1",
                        QT_FORCE_STDERR_LOGGING="1", DBUS_SESSION_BUS_ADDRESS="disabled:")
             result = subprocess.run([shutil.which("qs"), "--no-color", "-p", tmp], env=env, cwd=tmp,
                                     stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=20)

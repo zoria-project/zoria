@@ -119,7 +119,7 @@ PanelWindow {
     }
 
     BackgroundEffect.blurRegion: Theme.aeroBar ? controlGlass.blurRegion : null
-    WlrLayershell.namespace: "revish-sidebar"
+    WlrLayershell.namespace: "zoria-sidebar"
     WlrLayershell.layer: WlrLayer.Top
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
 

@@ -1,4 +1,4 @@
-"""presets: the built-in presets as data (presets/*.json, through revish-helper)."""
+"""presets: the built-in presets as data (presets/*.json, through zoria-helper)."""
 from _helper import call
 
 

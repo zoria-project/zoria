@@ -1,5 +1,5 @@
 // agenda.cpp — your events from local calendars, for the shell's calendar and CONTROL (services/Agenda.qml).
-//   revish-helper agenda [--from YYYY-MM-DD] [--days N] SOURCE...
+//   zoria-helper agenda [--from YYYY-MM-DD] [--days N] SOURCE...
 // A SOURCE is an .ics file or a folder that holds them (a vdir, as vdirsyncer and khal keep them: one event per file,
 // any depth). Nothing is fetched and nothing is written. Prints one JSON object:
 //   {"events": [{"title", "start", "end", "allDay", "location", "calendar"}], "sources": N, "error": ""}

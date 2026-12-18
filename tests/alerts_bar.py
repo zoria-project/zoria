@@ -85,7 +85,7 @@ def main():
         check(state["active"] == [], "when the cause is gone the warning is gone")
         check(reds(shot("cleared"), bar) <= quiet_bar + 20, "and so is the module")
 
-        probe = subprocess.run([str(ROOT / "bin/revish-helper"), "alerts"], env=env, capture_output=True, text=True, timeout=30)
+        probe = subprocess.run([str(ROOT / "bin/zoria-helper"), "alerts"], env=env, capture_output=True, text=True, timeout=30)
         check(probe.returncode == 0 and "disks" in json.loads(probe.stdout), "the probe answers in the session")
     print("alerts: " + ("all good" if not fails else f"{len(fails)} failed"))
     return 1 if fails else 0

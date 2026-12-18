@@ -1,4 +1,4 @@
-// zoriafs.cpp — FUSE3 Desktop Filesystem + STYX router + Linux Namespaces for ReviSH / ZORIA.
+// zoriafs.cpp — FUSE3 Desktop Filesystem + STYX router + Linux Namespaces for ZORIA / ZORIA.
 //
 //   bin/zoriafs serve [--mount DIR] [--drop-dir DIR] [--rules FILE] [--state FILE] [--exit-on-eof]
 //   bin/zoriafs plumb [--rules FILE] [--verb VERB] [--extra ARG] TARGET...
@@ -379,7 +379,7 @@ std::string defaultRulesPath() {
     std::string ov = envStr("ZORIA_PLUMB_RULES");
     if (!ov.empty()) return ov;
     std::string cfg = envStr("XDG_CONFIG_HOME", envStr("HOME") + "/.config");
-    return cfg + "/revish/plumbing.rules";
+    return cfg + "/zoria/plumbing.rules";
 }
 
 std::string slugify(const std::string& s) {
@@ -2550,7 +2550,7 @@ int main(int argc, char** argv) {
     std::vector<std::string> rest(argv + 2, argv + argc);
 
     if (cmd == "9p" || cmd == "wires") {
-        auto root = envStr("ZORIA_FS", envStr("REVISH_FS_MOUNT", defaultMountDir()));
+        auto root = envStr("ZORIA_FS", envStr("ZORIA_FS_MOUNT", defaultMountDir()));
         return cmd == "wires" ? wires::command(root, rest) : ninep::command(root, true, rest);
     }
     if (cmd == "drive") {

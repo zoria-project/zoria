@@ -1,6 +1,6 @@
 #!/bin/sh
 # screen-power.sh off|on — turn every screen off (dark, still configured) or on again: swayidle calls it after the
-# inactivity the settings give (Settings → Power, revish-helper idle) and again at the first key or mouse move.
+# inactivity the settings give (Settings → Power, zoria-helper idle) and again at the first key or mouse move.
 # wlopm drives the output power protocol that Hyprland, Wayfire and labwc all speak (optional package); without it
 # Hyprland's own dpms dispatcher is asked, in whichever form this Hyprland takes (scripts/hypr-dispatch.sh).
 case "${1:-}" in off|on) ;; *) echo "usage: screen-power.sh off|on" >&2; exit 2 ;; esac

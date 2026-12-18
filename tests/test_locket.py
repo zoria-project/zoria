@@ -38,7 +38,7 @@ class FakeKeyring:
     """A private session bus and gnome-keyring in a temporary folder, unlocked with a test password."""
 
     def __enter__(self):
-        self.dir = Path(tempfile.mkdtemp(prefix="revish-locket-"))
+        self.dir = Path(tempfile.mkdtemp(prefix="zoria-locket-"))
         run = self.dir / "run"
         for d in ("home", "run", "gpg", "ssh", "clip"):
             (self.dir / d).mkdir(mode=0o700)
@@ -48,8 +48,8 @@ class FakeKeyring:
                     "XDG_DATA_HOME": str(self.dir / "home/.local/share"), "XDG_CONFIG_HOME": str(self.dir / "home/.config"),
                     "XDG_CACHE_HOME": str(self.dir / "home/.cache"), "XDG_RUNTIME_DIR": str(run),
                     "DBUS_SESSION_BUS_ADDRESS": f"unix:path={bus}", "GNUPGHOME": str(self.dir / "gpg"),
-                    "SSH_AUTH_SOCK": str(run / "agent.sock"), "REVISH_TEST": "1", "REVISH_SSH_DIR": str(self.dir / "ssh"),
-                    "REVISH_LOCKET_CLIP": str(self.dir / "clip/locket-clip.sh")}
+                    "SSH_AUTH_SOCK": str(run / "agent.sock"), "ZORIA_TEST": "1", "ZORIA_SSH_DIR": str(self.dir / "ssh"),
+                    "ZORIA_LOCKET_CLIP": str(self.dir / "clip/locket-clip.sh")}
         standin = self.dir / "clip/locket-clip.sh"
         standin.write_text(STANDIN)
         standin.chmod(0o700)
@@ -98,7 +98,7 @@ class FakeKeyring:
         if self.agent:
             os.kill(self.agent, signal.SIGTERM)
         subprocess.run(["gpgconf", "--kill", "all"], env=self.env, capture_output=True)
-        subprocess.run(["sh", "-c", 'p=$(cat "$XDG_RUNTIME_DIR/revish-locket-clip.pid" 2>/dev/null) && kill "$p"'], env=self.env, capture_output=True)
+        subprocess.run(["sh", "-c", 'p=$(cat "$XDG_RUNTIME_DIR/zoria-locket-clip.pid" 2>/dev/null) && kill "$p"'], env=self.env, capture_output=True)
         for p in (self.keyring, self.bus):
             p.terminate()
             try:
@@ -173,7 +173,7 @@ class WithAKeyringOfItsOwn(unittest.TestCase):
 
     def test_store_from_stdin_and_change_in_place(self):
         with FakeKeyring() as k:
-            attrs = ("application", "revish-locket", "title", "forge", "username", "dev")
+            attrs = ("application", "zoria-locket", "title", "forge", "username", "dev")
             self.assertEqual(k.locket("store", "forge", "", *attrs, stdin="first-pass-4").stdout.strip(), "stored")
             self.assertEqual(k.lookup(*attrs), "first-pass-4")
             _, found = items(k.locket("items").stdout)
@@ -186,7 +186,7 @@ class WithAKeyringOfItsOwn(unittest.TestCase):
 
     def test_generate(self):
         with FakeKeyring() as k:
-            attrs = ("application", "revish-locket", "title", "shop", "username", "me")
+            attrs = ("application", "zoria-locket", "title", "shop", "username", "me")
             r = k.locket("generate", "32", "symbols", "1", "shop", "", *attrs)
             self.assertEqual(r.stdout.split(), ["stored", "copied", "1", "cleared"])
             pw = k.lookup(*attrs)
@@ -253,7 +253,7 @@ class TheScript(unittest.TestCase):
             if "$pw" in line and not line.lstrip().startswith("#"):
                 self.assertRegex(line, r"printf '%s' \"\$pw\" \||\[ \"\$\{#pw\}\"|pw=\"\"|\[ -n \"\$pw\" \]", line)
         self.assertIn("/dev/urandom", s)
-        self.assertIn('[ "${REVISH_TEST:-}" = 1 ] && [ -n "${REVISH_LOCKET_CLIP:-}" ]', s)   # the stand-in only in tests
+        self.assertIn('[ "${ZORIA_TEST:-}" = 1 ] && [ -n "${ZORIA_LOCKET_CLIP:-}" ]', s)   # the stand-in only in tests
 
 
 class TheShell(unittest.TestCase):

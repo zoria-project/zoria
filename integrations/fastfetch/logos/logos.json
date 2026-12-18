@@ -1,5 +1,5 @@
 {
-  "about": "The fetch's logo for each preset (services/FetchLogo.qml writes it, in the preset's colours, to ~/.cache/revish/fetch-logo.txt). $1..$4 in a logo are its colours: a theme colour (accent, fg, fgDim, amber, critical, line) or #rrggbb. A preset not named here takes its head's logo.",
+  "about": "The fetch's logo for each preset (services/FetchLogo.qml writes it, in the preset's colours, to ~/.cache/zoria/fetch-logo.txt). $1..$4 in a logo are its colours: a theme colour (accent, fg, fgDim, amber, critical, line) or #rrggbb. A preset not named here takes its head's logo.",
   "logos": {
     "STANDARD": {
       "file": "standard.txt",

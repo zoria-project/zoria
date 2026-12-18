@@ -32,14 +32,14 @@ def main():
             fails.append(what)
 
     with session("BLACK/RED", {"config.presetName": "BLACK/RED"}) as env:
-        cfg = Path(env["REVISH_BASE_CONFIG_HOME"])
+        cfg = Path(env["ZORIA_BASE_CONFIG_HOME"])
         time.sleep(2)
         check(call(env, "action", "get", "kde.repeatRate") == '"25"', "the INPUT page reads the session's own values")
         check(call(env, "action", "setting", "kde.repeatRate", "44") == "true", "a value is set from the settings")
         check(call(env, "action", "setting", "kde.layouts", "pl,us") == "true", "and a keyboard layout")
         # the shell runs the two settings one after the other, each re-rendering: wait for both, not just the first.
-        # hypr/revish.conf is hyprlang (0.56 and older), hypr/revish-session.lua what a 0.57 session reads.
-        conf, lua = cfg / "hypr/revish.conf", cfg / "hypr/revish-session.lua"
+        # hypr/zoria.conf is hyprlang (0.56 and older), hypr/zoria-session.lua what a 0.57 session reads.
+        conf, lua = cfg / "hypr/zoria.conf", cfg / "hypr/zoria-session.lua"
 
         def landed():
             text = conf.read_text() if conf.exists() else ""
@@ -50,7 +50,7 @@ def main():
         while time.time() - t0 < 15 and not landed():
             time.sleep(0.5)
         check(landed(), "both reach the generated Hyprland files (hyprlang and Lua)")
-        state = json.loads((cfg / "revish/input.json").read_text()) if (cfg / "revish/input.json").exists() else {}
+        state = json.loads((cfg / "zoria/input.json").read_text()) if (cfg / "zoria/input.json").exists() else {}
         check(state == {"repeatRate": 44, "layouts": "pl,us"}, f"only what was set is remembered {state}")
         check(not any((cfg / n).exists() for n in ("kcminputrc", "kxkbrc", "kdeglobals", "kwinrc")), "no KDE file is written")
         for action in ("ui:admin", "ui:launcher", "ui:help"):

@@ -48,7 +48,7 @@ Rectangle {
     function shellArgs(name) {
         if (AdminTerm.userShellName !== "fish") return []
         const file = AdminTerm.q(jobPath(name))
-        const hook = "function __revish_job_done --on-event fish_postexec; set -l f " + file
+        const hook = "function __zoria_job_done --on-event fish_postexec; set -l f " + file
             + "; if test -s $f; set -l n (string trim < $f); command rm -f $f; printf '\\nJOB #%s done\\n' $n; end; end"
         return ["--init-command", hook]
     }

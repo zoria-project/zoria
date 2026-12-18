@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """DRAGNET follows the desktop's look, in a private labwc session (tests/lsession.py): the shell writes the
-theme to $XDG_STATE_HOME/revish/app-theme.json (services/AppTheme.qml), it starts in it, and when the preset
+theme to $XDG_STATE_HOME/zoria/app-theme.json (services/AppTheme.qml), it starts in it, and when the preset
 changes under it, it restyles without a restart (GLOAM was tested here too until it became a project of its own,
 2026-12-09). Its socket, profile and cache are the session's own (TMPDIR,
 XDG_DATA_HOME), so nothing of yours is read or touched; screenshots go to .work/shots/apps-*.png for a look.
@@ -22,8 +22,8 @@ SHOTS = ROOT / ".work/shots"
 
 
 def app(name, *args):
-    """An app's command line (bin/revish-NAME)."""
-    return [str(ROOT / f"bin/revish-{name}"), *args]
+    """An app's command line (bin/zoria-NAME)."""
+    return [str(ROOT / f"bin/zoria-{name}"), *args]
 
 
 def main():
@@ -38,8 +38,8 @@ def main():
     built = subprocess.run(["sh", str(ROOT / "scripts/build-apps.sh"), "--if-stale"], capture_output=True, text=True)
     check(built.returncode == 0, "the apps build (scripts/build-apps.sh)" + (": " + built.stderr[-400:] if built.returncode else ""))
     with session("sky-glass") as env:
-        work = Path(env["REVISH_WORK"])
-        theme_file = work / "state/revish/app-theme.json"
+        work = Path(env["ZORIA_WORK"])
+        theme_file = work / "state/zoria/app-theme.json"
         media = work / "media"
         for d in ("Videos", "Music", "Pictures"):
             (media / d).mkdir(parents=True, exist_ok=True)

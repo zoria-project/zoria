@@ -32,7 +32,7 @@ PanelWindow {
         distance: 22
     }
 
-    WlrLayershell.namespace: "revish-launcher"
+    WlrLayershell.namespace: "zoria-launcher"
     BackgroundEffect.blurRegion: root.glassStart ? startGlass.blurRegion : null
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: opened ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
@@ -216,7 +216,7 @@ PanelWindow {
         { name: "admin",        desc: "open the sysadmin panel",                 js: () => Ui.toggleAdmin() },
         { name: "tty",          arg: "command", desc: "run in your SHELL pane of the admin panel", tty: true, cmd: a => a },
         { name: "lock",         desc: "lock the screen",                         js: () => Compositor.lock() },
-        { name: "bug",          arg: "what happened", optional: true, desc: "save a bug report: screen, logs, versions → ~/revish-bugs",
+        { name: "bug",          arg: "what happened", optional: true, desc: "save a bug report: screen, logs, versions → ~/zoria-bugs",
           js: a => Quickshell.execDetached(["sh", Quickshell.shellPath("scripts/bug-report.sh"), "--after", "0.8"].concat(a ? [a] : [])) },
         { name: "suspend",      exact: true, desc: "suspend to RAM",                          cmd: () => "systemctl suspend" },
         { name: "hibernate",    exact: true, hibernate: true, desc: "suspend to disk",        js: () => Compositor.hibernate() },
@@ -232,8 +232,8 @@ PanelWindow {
         { name: "ip",           desc: "addresses and default route",             cmd: () => "ip -brief addr; echo; ip route show default" },
         { name: "pubip",        desc: "public IP address",                       cmd: () => "curl -fsS --max-time 5 https://ifconfig.me; echo" },
         { name: "ping",         arg: "host", optional: true, desc: "ping a host 4 times",        cmd: a => "ping -c 4 -W 2 -- " + sq(a || "1.1.1.1") },
-        { name: "trace",        arg: "host", optional: true, desc: "traceroute (ASCII path)",    cmd: a => sq(Quickshell.shellPath("bin/revish-helper")) + " netmap trace " + sq(a || "1.1.1.1") },
-        { name: "netmap",       desc: "who talks to whom right now",             cmd: () => sq(Quickshell.shellPath("bin/revish-helper")) + " netmap map" },
+        { name: "trace",        arg: "host", optional: true, desc: "traceroute (ASCII path)",    cmd: a => sq(Quickshell.shellPath("bin/zoria-helper")) + " netmap trace " + sq(a || "1.1.1.1") },
+        { name: "netmap",       desc: "who talks to whom right now",             cmd: () => sq(Quickshell.shellPath("bin/zoria-helper")) + " netmap map" },
         { name: "dns",          arg: "name", optional: true, desc: "resolve a name",             cmd: a => "resolvectl query -- " + sq(a || "archlinux.org") + " 2>&1 || getent ahosts " + sq(a) },
         { name: "flushdns",     desc: "flush systemd-resolved caches",           cmd: () => "resolvectl flush-caches && echo flushed" },
         { name: "pipewire",     desc: "restart pipewire + wireplumber",          cmd: () => "systemctl --user restart pipewire pipewire-pulse wireplumber && echo restarted" },
@@ -253,7 +253,7 @@ PanelWindow {
           js: () => { const i = Admin.categoryIndexFor("snapshots"); if (i >= 0) { Admin.selectCategory(i); const v = Admin.views.findIndex(x => x.key === "snapshots"); if (v >= 0) Admin.selectView(v) } Ui.launcher = false; if (!Ui.admin) Ui.toggleAdmin() } },
         { name: "webapp",       arg: "NAME URL · rm NAME · (nothing: list)", optional: true,
           desc: "a web site as its own application: launcher entry, window without browser bars",
-          cmd: a => { const w = sq(Quickshell.shellPath("bin/revish-helper")) + " webapp"; const t = String(a || "").trim()
+          cmd: a => { const w = sq(Quickshell.shellPath("bin/zoria-helper")) + " webapp"; const t = String(a || "").trim()
                       if (t === "") return w + " list"
                       const parts = t.split(/\s+/)
                       if (parts[0] === "rm" || parts[0] === "remove") return w + " rm " + sq(parts.slice(1).join(" "))

@@ -1,0 +1,11 @@
+[Nemo Action]
+# Check signature (LOCKET) — LOCKET (ROADMAP 21, scripts/locket-files.sh): gpg does the work and the outcome comes as a notification.
+# Installed by `zoria-helper app-entries` like NOX's actions, with @SHELL@ replaced by the shell's folder.
+Active=true
+Name=Check signature (LOCKET)
+Comment=Who signed it, and whether the signature matches
+Exec=sh "@SHELL@/scripts/locket-files.sh" verify --notify -- %F
+Icon-Name=zoria-locket
+Selection=notnone
+Extensions=nodirs;
+Quote=double

@@ -37,10 +37,10 @@ def main():
             fails.append(what)
 
     SHOTS.mkdir(parents=True, exist_ok=True)
-    tmp = Path(tempfile.mkdtemp(prefix="revish-locket-sess-"))
+    tmp = Path(tempfile.mkdtemp(prefix="zoria-locket-sess-"))
     for d in ("data", "gpg", "ssh", "agent"):
         (tmp / d).mkdir(mode=0o700)
-    own = {"GNUPGHOME": str(tmp / "gpg"), "SSH_AUTH_SOCK": str(tmp / "agent/agent.sock"), "REVISH_SSH_DIR": str(tmp / "ssh")}
+    own = {"GNUPGHOME": str(tmp / "gpg"), "SSH_AUTH_SOCK": str(tmp / "agent/agent.sock"), "ZORIA_SSH_DIR": str(tmp / "ssh")}
     keyring = agent = watch = None
     seen = []                                       # every state the IPC gave: no secret may be in any of them
     try:
@@ -80,7 +80,7 @@ def main():
                 time.sleep(0.2)
             for label, attrs in (("mail / personal", ["service", "mail", "username", "re.v", "url", "https://mail.example.org"]),
                                  ("router-admin", ["service", "router", "user", "admin"]),
-                                 ("forge", ["application", "revish-locket", "title", "forge", "username", "dev"])):
+                                 ("forge", ["application", "zoria-locket", "title", "forge", "username", "dev"])):
                 subprocess.run(["secret-tool", "store", f"--label={label}", *attrs], env=kenv, input=SECRETS[label], text=True, check=True)
 
             # the keys: two SSH keys (one in the agent), one GPG key whose encryption subkey ends in ten days
@@ -134,7 +134,7 @@ def main():
 
             call("generateFor", "shop", "me", "https://shop.example")
             s = wait(lambda s: any(e["label"] == "shop" for e in s.get("entries", [])) and s.get("holding"), 20)
-            made = subprocess.run(["secret-tool", "lookup", "application", "revish-locket", "title", "shop"], env=kenv, capture_output=True, text=True).stdout
+            made = subprocess.run(["secret-tool", "lookup", "application", "zoria-locket", "title", "shop"], env=kenv, capture_output=True, text=True).stdout
             check(len(made) == 24 and paste() == made, f"GENERATE: 24 characters saved, and on the clipboard ({len(made)})")
             SECRETS["shop"] = made
             call("clear")
@@ -154,7 +154,7 @@ def main():
 
             leaked = [name for name, v in SECRETS.items() if any(v in x for x in seen)]
             check(not leaked, f"no secret in any IPC state ({len(seen)} read; leaked: {leaked})")
-            log = Path(env["REVISH_WORK"]) / "qs2.log"
+            log = Path(env["ZORIA_WORK"]) / "qs2.log"
             text = log.read_text(errors="replace") if log.exists() else ""
             check(not any(v in text for v in SECRETS.values()), "nor in the shell's log")
     finally:

@@ -26,7 +26,7 @@ def check(ok, what):
 
 def main():
     with session("standard") as env:
-        work = Path(env["REVISH_WORK"])
+        work = Path(env["ZORIA_WORK"])
 
         def ipc(*a):
             return subprocess.run(["qs", "-p", str(ROOT), "ipc", "call", *a], env=env, capture_output=True, text=True, timeout=20).stdout.strip()
@@ -43,7 +43,7 @@ def main():
             t0 = time.time()
             shell = wl.own_shell(env, subprocess.Popen(["qs", "-p", str(ROOT)], env=env, stdout=open(work / f"qs-start{n}.log", "w"), stderr=subprocess.STDOUT))
             (work / "qs.pid").write_text(str(shell.pid))
-            env["REVISH_TEST_QS_PID"] = str(shell.pid)
+            env["ZORIA_TEST_QS_PID"] = str(shell.pid)
             while time.time() - t0 < 30 and "built" not in state():
                 time.sleep(0.03)
             return time.time() - t0

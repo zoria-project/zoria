@@ -1,4 +1,4 @@
-// Shared placement policy for popups attached to the ReviSH bar.
+// Shared placement policy for popups attached to the ZORIA bar.
 // It accounts for the opposite-edge dock and for a dock stacked above a bottom bar;
 // PopupAdjustment handles the final screen-edge flip/slide/resize in the compositor.
 import QtQuick

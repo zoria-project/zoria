@@ -1,6 +1,6 @@
 # ReviSH — Preset Guidelines
 
-> **The name.** The shell is ZORIA since 2026-12-16, and was ZAIAC from 2026-12-10 (ROADMAP 75). This document keeps the name ReviSH where it was written under it: it is a record, and the folders, programs and settings still carry that name until the rename's last stage.
+> **The name.** The shell is ZORIA since 2026-12-16, and was ZAIAC from 2026-12-10 (ROADMAP 75); since 2026-12-18 the programs, variables and folders are zoria-* too. This document keeps the name ReviSH where it was written under it: it is a record: a name such as `revish-helper` or `REVISH_COMPOSITOR` here is `zoria-helper`, `ZORIA_COMPOSITOR` now.
 
 *Companion to `ReviSH SPEC.md` · written 2026-10-01 · status: working draft (rev 2: Wayfire + Hyprland, one desktop environment, all options in Settings)*
 

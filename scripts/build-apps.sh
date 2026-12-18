@@ -1,6 +1,6 @@
 #!/bin/sh
-# build-apps.sh — build ReviSH's own apps (tools/apps, C++ with Qt 6): bin/revish-dragnet (Qt WebEngine), 
-# bin/revish-nox (the local agent) and bin/revish-raven (files over the network; both Qt Core and Network), each when its source is there. Qt 6 is ReviSH's toolkit already.
+# build-apps.sh — build ZORIA's own apps (tools/apps, C++ with Qt 6): bin/zoria-dragnet (Qt WebEngine), 
+# bin/zoria-nox (the local agent) and bin/zoria-raven (files over the network; both Qt Core and Network), each when its source is there. Qt 6 is ZORIA's toolkit already.
 #
 #   build-apps.sh [--if-stale] [--only NAME] [OUT_DIR]
 #       --if-stale   only an app whose source is newer than its program
@@ -21,9 +21,9 @@ out="${1:-$root/bin}"
 src="$root/tools/apps"
 mkdir -p "$out"
 cxx=${CXX:-c++}
-build() {   # build NAME PKG-CONFIG-MODULES...   ($target, when set, names the program instead of revish-NAME)
+build() {   # build NAME PKG-CONFIG-MODULES...   ($target, when set, names the program instead of zoria-NAME)
     name=$1; shift
-    prog=${target:-revish-$name}
+    prog=${target:-zoria-$name}
     [ -f "$src/$name.cpp" ] || return 0
     [ -z "$only" ] || [ "$only" = "$name" ] || return 0
     if [ "$stale" = 1 ] && [ -x "$out/$prog" ]; then
@@ -35,7 +35,7 @@ build() {   # build NAME PKG-CONFIG-MODULES...   ($target, when set, names the p
             newer=1
             break
         done
-        if [ "$name" = weles ] && [ "$root/tools/fs/plumber.hpp" -nt "$out/revish-weles" ]; then newer=1; fi
+        if [ "$name" = weles ] && [ "$root/tools/fs/plumber.hpp" -nt "$out/zoria-weles" ]; then newer=1; fi
         [ -z "$newer" ] && return 0
     fi
     pkg-config --exists "$@" || { echo "build-apps.sh: $name needs $* (pkg-config)" >&2; return 1; }
@@ -48,7 +48,7 @@ build dragnet Qt6WebEngineWidgets Qt6Network
 build nox Qt6Core Qt6Network
 build raven Qt6Core Qt6Network                 # RAVEN, files over the network (ROADMAP 27)
 # Weles works without KDE. Use the installed syntax definitions when available.
-# Two programs from one source: revish-weles, the desktop's editor (WELES_ZORIA: STYX, the ZORIA menu, windows as files
+# Two programs from one source: zoria-weles, the desktop's editor (WELES_ZORIA: STYX, the ZORIA menu, windows as files
 # over FUSE), and weles-plain, the editor alone, for any desktop. They compile side by side.
 (
 if pkg-config --atleast-version=0.3 vterm; then
@@ -63,42 +63,42 @@ if pkg-config --exists fuse3; then
      build weles Qt6Widgets Qt6Network ncursesw) &
     zoria=$!
 else
-    echo "build-apps.sh: revish-weles needs fuse3 for its windows as files (sudo pacman -S --needed fuse3)" >&2
+    echo "build-apps.sh: zoria-weles needs fuse3 for its windows as files (sudo pacman -S --needed fuse3)" >&2
     zoria=
 fi
 (target=weles-plain build weles Qt6Widgets Qt6Network ncursesw)
 plain=$?
 if [ -n "$zoria" ]; then wait "$zoria" || exit 1; fi
 [ "$plain" = 0 ] || exit 1
-if { [ -z "$only" ] || [ "$only" = weles ]; } && [ -x "$out/revish-weles" ]; then
+if { [ -z "$only" ] || [ "$only" = weles ]; } && [ -x "$out/zoria-weles" ]; then
     # `min`, the name it had first, leads to Weles too; a min link left by an older build is moved over
-    [ "$(readlink "$out/min" 2>/dev/null)" != revish-min ] || rm -f "$out/min"
+    [ "$(readlink "$out/min" 2>/dev/null)" != zoria-min ] || rm -f "$out/min"
     for alias in weles min; do
         if [ ! -e "$out/$alias" ] && [ ! -L "$out/$alias" ]; then
-            ln -s revish-weles "$out/$alias" || [ -L "$out/$alias" ]
+            ln -s zoria-weles "$out/$alias" || [ -L "$out/$alias" ]
         fi
     done
 fi
 )
 build files Qt6Widgets                         # Native Qt 6 file manager (ROADMAP 40)
 
-# SHELLAC, the music player, is a project of its own (~/Projects/shellac). ReviSH ships it: built from the project when
+# SHELLAC, the music player, is a project of its own (~/Projects/shellac). ZORIA ships it: built from the project when
 # it is beside this checkout (or where SHELLAC_SRC says), else from the copy this repository carries (vendor/shellac,
-# kept equal to the project's last commit by scripts/vendor-shellac.sh). Here its program is bin/revish-music, so that
+# kept equal to the project's last commit by scripts/vendor-shellac.sh). Here its program is bin/zoria-music, so that
 # scripts/app.sh music starts it like the others.
 build_shellac() {
     [ -z "$only" ] || [ "$only" = music ] || return 0
     s=${SHELLAC_SRC:-}
     if [ -z "$s" ]; then
-        if [ -z "${REVISH_PACKAGING:-}" ] && [ -f "$HOME/Projects/shellac/build.sh" ]; then s="$HOME/Projects/shellac"; else s="$root/vendor/shellac"; fi
+        if [ -z "${ZORIA_PACKAGING:-}" ] && [ -f "$HOME/Projects/shellac/build.sh" ]; then s="$HOME/Projects/shellac"; else s="$root/vendor/shellac"; fi
     fi
     [ -f "$s/build.sh" ] || return 0
-    if [ "$stale" = 1 ] && [ -x "$out/revish-music" ]; then
-        newer=$(find "$s/src" "$s/build.sh" -newer "$out/revish-music" 2>/dev/null | head -n 1)
+    if [ "$stale" = 1 ] && [ -x "$out/zoria-music" ]; then
+        newer=$(find "$s/src" "$s/build.sh" -newer "$out/zoria-music" 2>/dev/null | head -n 1)
         [ -z "$newer" ] && return 0
     fi
     tmp=$(mktemp -d)
-    if sh "$s/build.sh" "$tmp"; then mv -f "$tmp/shellac" "$out/revish-music"; rc=0; else rc=1; fi
+    if sh "$s/build.sh" "$tmp"; then mv -f "$tmp/shellac" "$out/zoria-music"; rc=0; else rc=1; fi
     rmdir "$tmp" 2>/dev/null || true
     return $rc
 }

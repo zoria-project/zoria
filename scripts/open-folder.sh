@@ -1,10 +1,13 @@
 #!/bin/sh
 # open-folder.sh — open a directory, trash:/// or reveal a file (--select) in the configured file manager
-# inside the session's private profile (XDG_CONFIG_HOME), so Dolphin, Nemo and revish-files always follow the active
-# ReviSH preset and trash:/// never falls through to a web browser (ROADMAP 40, 42, 43, 50).
+# inside the session's private profile (XDG_CONFIG_HOME), so Dolphin, Nemo and zoria-files always follow the active
+# ZORIA preset and trash:/// never falls through to a web browser (ROADMAP 40, 42, 43, 50).
 #
 #   open-folder.sh [--fm COMMAND] [--select] PATH_OR_TRASH
 set -u
+# a session started under the shell's earlier names carries REVISH_* or ZAIAC_* (ROADMAP 75); never read in a test,
+# and a folder only inside $HOME
+[ -n "${ZORIA_BASE_CONFIG_HOME:-}${ZORIA_TEST:-}" ] || for _w in "${REVISH_BASE_CONFIG_HOME:-}" "${ZAIAC_BASE_CONFIG_HOME:-}"; do case "$_w" in "${HOME:-/-}"|"${HOME:-/-}"/*) ZORIA_BASE_CONFIG_HOME=$_w; break ;; esac; done
 here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 root=$(CDPATH= cd -- "$here/.." && pwd)
 fm=""
@@ -26,17 +29,17 @@ case "$target" in
 esac
 
 if [ -z "$fm" ]; then
-    cfg="${REVISH_BASE_CONFIG_HOME:-${XDG_CONFIG_HOME:-$HOME/.config}}/revish/settings.json"
+    cfg="${ZORIA_BASE_CONFIG_HOME:-${XDG_CONFIG_HOME:-$HOME/.config}}/zoria/settings.json"
     if [ -r "$cfg" ]; then
         fm=$(sed -n 's/.*"config\.fileManager"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$cfg" | head -n 1)
     fi
 fi
-[ -n "$fm" ] || fm=revish-files            # INDEX, the shell's own
+[ -n "$fm" ] || fm=zoria-files            # INDEX, the shell's own
 
 # Apply session private profile environment so Qt/KDE (Dolphin, Ark) and GTK (Nemo) use the preset's look
-profile=$("$root/bin/revish-helper" profile path 2>/dev/null || true)
+profile=$("$root/bin/zoria-helper" profile path 2>/dev/null || true)
 if [ -n "$profile" ] && [ -d "$profile" ]; then
-    export REVISH_BASE_CONFIG_HOME="${REVISH_BASE_CONFIG_HOME:-${XDG_CONFIG_HOME:-$HOME/.config}}"
+    export ZORIA_BASE_CONFIG_HOME="${ZORIA_BASE_CONFIG_HOME:-${XDG_CONFIG_HOME:-$HOME/.config}}"
     export XDG_CONFIG_HOME="$profile"
     export QT_QPA_PLATFORMTHEME="${QT_QPA_PLATFORMTHEME:-$(sh "$(dirname "$0")/qt-theme.sh")}"
 fi
@@ -50,7 +53,7 @@ fi
 
 fm_bin=${fm%% *}
 case "$fm_bin" in
-    revish-files|zoria-files|files)
+    zoria-files|zoria-files|files)
         if [ "$select_mode" = 1 ]; then
             exec sh "$here/app.sh" files --select "$target"
         else
@@ -63,7 +66,7 @@ if ! command -v "$fm_bin" >/dev/null 2>&1; then
     for cand in nemo dolphin thunar pcmanfm-qt pcmanfm nautilus caja; do
         if command -v "$cand" >/dev/null 2>&1; then fm_bin=$cand; break; fi
     done
-    if ! command -v "$fm_bin" >/dev/null 2>&1 && [ -x "$root/bin/revish-files" -o -f "$root/tools/apps/files.cpp" ]; then
+    if ! command -v "$fm_bin" >/dev/null 2>&1 && [ -x "$root/bin/zoria-files" -o -f "$root/tools/apps/files.cpp" ]; then
         if [ "$select_mode" = 1 ]; then exec sh "$here/app.sh" files --select "$target"; else exec sh "$here/app.sh" files "$target"; fi
     fi
 fi

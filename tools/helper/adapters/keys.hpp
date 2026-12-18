@@ -11,6 +11,7 @@ struct Button { std::string button; Action press, release; };
 std::vector<std::pair<std::string, Action>> merged(const js::Value& user);    // the defaults, the user's keys over them
 std::vector<Button> buttons();
 std::string qsCommand(const std::string& action, const std::string& root);
+std::string withRoot(const std::string& cmd, const std::string& root);
 std::string execCommand(const std::string& cmd, const std::string& root);
 js::Value systemKeyboard(const std::string& path = "/etc/X11/xorg.conf.d/00-keyboard.conf");
 js::Value sessionInput(const js::Value& user, const js::Value* system = nullptr);

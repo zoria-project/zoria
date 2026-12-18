@@ -1,6 +1,6 @@
-"""SHELLAC, the music player, is a project of its own that ReviSH ships (scripts/build-apps.sh builds it from the project
+"""SHELLAC, the music player, is a project of its own that ZORIA ships (scripts/build-apps.sh builds it from the project
 beside this checkout, else from vendor/shellac). The copy carried here is the project's last commit and nothing else;
-its look is read by the same code as the other programs'; ReviSH's build of it passes the project's own tests."""
+its look is read by the same code as the other programs'; ZORIA's build of it passes the project's own tests."""
 import os
 import subprocess
 import sys
@@ -32,14 +32,14 @@ class Vendor(unittest.TestCase):
         self.assertEqual((VENDOR / "src/theme.hpp").read_text(), (ROOT / "tools/apps/apptheme.hpp").read_text())
         self.assertEqual((VENDOR / "packaging/shellac.svg").read_bytes(), (ROOT / "assets/app-icons/shellac.svg").read_bytes())
         entry = (ROOT / "integrations/applications/shellac.desktop").read_text()
-        self.assertIn("Exec=sh @ROOT@/scripts/app.sh music %F", entry)             # ReviSH starts its own build of it
+        self.assertIn("Exec=sh @ROOT@/scripts/app.sh music %F", entry)             # ZORIA starts its own build of it
         self.assertIn("StartupWMClass=shellac", entry)
 
-    def test_what_revish_builds_passes_the_projects_own_tests(self):
+    def test_what_zoria_builds_passes_the_projects_own_tests(self):
         built = subprocess.run(["sh", str(ROOT / "scripts/build-apps.sh"), "--if-stale", "--only", "music"], capture_output=True, text=True)
-        if built.returncode != 0 or not (ROOT / "bin/revish-music").exists():
+        if built.returncode != 0 or not (ROOT / "bin/zoria-music").exists():
             self.skipTest("SHELLAC cannot be built here: " + built.stderr[-200:])
-        env = {**os.environ, "SHELLAC_BIN": str(ROOT / "bin/revish-music")}
+        env = {**os.environ, "SHELLAC_BIN": str(ROOT / "bin/zoria-music")}
         r = subprocess.run([sys.executable, "-m", "unittest", "discover", "-s", str(VENDOR / "tests")], env=env, capture_output=True, text=True, timeout=900)
         self.assertEqual(r.returncode, 0, r.stderr[-1500:])
 

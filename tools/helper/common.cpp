@@ -27,7 +27,23 @@ double now() {
 
 std::string env(const char* name, const std::string& def) {
     const char* v = getenv(name);
-    return v && *v ? std::string(v) : def;
+    if (v && *v) return std::string(v);
+    // A session started under the shell's earlier names (ROADMAP 75) carries REVISH_* or ZAIAC_* still. Never in a test
+    // (ZORIA_TEST), and a folder only when it is inside $HOME: a test that copies the real session's environment and
+    // gives itself another home must not reach the real configuration through the old name.
+    const char* test = getenv("ZORIA_TEST");
+    if (strncmp(name, "ZORIA_", 6) == 0 && !(test && *test)) {
+        const std::string n = name + 6;
+        const bool folder = n.size() > 5 && n.compare(n.size() - 5, 5, "_HOME") == 0;
+        const char* home = getenv("HOME");
+        for (const char* was : {"REVISH_", "ZAIAC_"}) {
+            v = getenv((was + n).c_str());
+            if (!v || !*v) continue;
+            if (folder && !(home && *home && strncmp(v, home, strlen(home)) == 0 && (v[strlen(home)] == '/' || v[strlen(home)] == 0))) continue;
+            return std::string(v);
+        }
+    }
+    return def;
 }
 
 bool readFile(const std::string& path, std::string& out) {
@@ -316,6 +332,6 @@ std::vector<std::string> iconRoots() {
 }
 
 std::string stateHome() { return env("XDG_STATE_HOME", env("HOME") + "/.local/state"); }
-std::string configHome() { return env("REVISH_BASE_CONFIG_HOME", env("XDG_CONFIG_HOME", env("HOME") + "/.config")); }
+std::string configHome() { return env("ZORIA_BASE_CONFIG_HOME", env("XDG_CONFIG_HOME", env("HOME") + "/.config")); }
 
 }  // namespace helper

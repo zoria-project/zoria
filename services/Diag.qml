@@ -1,4 +1,4 @@
-// Diag.qml — health snapshot (revish-helper diag) every 2 s while admin → DIAGNOSTICS is shown.
+// Diag.qml — health snapshot (zoria-helper diag) every 2 s while admin → DIAGNOSTICS is shown.
 pragma Singleton
 import QtQuick
 import Quickshell
@@ -18,7 +18,7 @@ Singleton {
 
     Process {
         id: proc
-        command: [Quickshell.shellPath("bin/revish-helper"), "diag"]
+        command: [Quickshell.shellPath("bin/zoria-helper"), "diag"]
         stdout: StdioCollector {
             onStreamFinished: {
                 let d = null

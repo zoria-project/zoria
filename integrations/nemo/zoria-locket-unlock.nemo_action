@@ -1,0 +1,11 @@
+[Nemo Action]
+# Unlock (LOCKET) — LOCKET (ROADMAP 21, scripts/locket-files.sh): gpg does the work and the outcome comes as a notification.
+# Installed by `zoria-helper app-entries` like NOX's actions, with @SHELL@ replaced by the shell's folder.
+Active=true
+Name=Unlock (LOCKET)
+Comment=Write the plain file back beside the locked one
+Exec=sh "@SHELL@/scripts/locket-files.sh" unlock --notify -- %F
+Icon-Name=zoria-locket
+Selection=notnone
+Extensions=gpg;pgp;
+Quote=double

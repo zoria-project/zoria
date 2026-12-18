@@ -31,7 +31,7 @@ namespace adapter {
 int main(const std::vector<std::string>& args);
 }
 namespace applier {
-int main(const std::vector<std::string>& args);       // revish-helper apply … (apply.cpp)
+int main(const std::vector<std::string>& args);       // zoria-helper apply … (apply.cpp)
 struct Applied { std::string text; std::vector<std::string> log, conflicts; };
 // a preset's frame tokens rendered for one compositor and installed (out "" = its own file and the stock part too)
 Applied apply(const std::string& compositor, const std::string& preset, const std::string& out, bool dryRun,

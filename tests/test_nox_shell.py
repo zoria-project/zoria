@@ -36,7 +36,7 @@ class Protocol(unittest.TestCase):
         for r in ("cmd:", "rec:", "nox:", "ui:session", "ui:reload", "bug:report"):
             self.assertIn(f'"{r}"', refused)
         self.assertIn("if (!allows(id)) return false", md)
-        self.assertIn('"```revish"', md)
+        self.assertIn('"```zoria"', md)
 
 
 class LocalOnly(unittest.TestCase):
@@ -98,7 +98,7 @@ class Wiring(unittest.TestCase):
         shortcuts = read("services/Shortcuts.qml")
         for a in ("nox:selection", "nox:clipboard"):
             self.assertIn(f'id: "{a}"', shortcuts)
-        action = read("integrations/nemo/revish-nox.nemo_action")
+        action = read("integrations/nemo/zoria-nox.nemo_action")
         self.assertIn('Exec=sh "@SHELL@/scripts/nox-send.sh" %F', action)
         script = read("scripts/nox-send.sh")
         self.assertIn("call=attachDir", script)
@@ -106,12 +106,12 @@ class Wiring(unittest.TestCase):
         self.assertEqual(subprocess.run(["sh", "-n", str(ROOT / "scripts/nox-send.sh")]).returncode, 0)
 
     def test_the_icon(self):
-        self.assertTrue((ROOT / "assets/app-icons/revish-nox.svg").exists())
+        self.assertTrue((ROOT / "assets/app-icons/zoria-nox.svg").exists())
 
 
 class Mascot(unittest.TestCase):
     def test_the_cat_is_drawn_and_in_the_panel(self):
-        # a black cat with a white belly (PRESETS D40), four frames from revish-assets nox-cat, crisp at whole multiples
+        # a black cat with a white belly (PRESETS D40), four frames from zoria-assets nox-cat, crisp at whole multiples
         from PIL import Image
         for frame in ("idle", "blink", "work", "glance"):
             im = Image.open(ROOT / f"assets/nox/cat-{frame}.png").convert("RGBA")
@@ -150,7 +150,7 @@ class JournalAndVerbs(unittest.TestCase):
         self.assertIn('note((answer === "deny" ? "refused"', approve)               # every answer to an approval
         run = nox.split("function runAction(id, action) {")[1].split("\n    }")[0]
         self.assertLess(run.index("DesktopMd.allows(action)"), run.index("note("))   # and each desktop action it did
-        self.assertIn('"/revish/nox/journal.md"', nox)                              # on this computer, as markdown
+        self.assertIn('"/zoria/nox/journal.md"', nox)                              # on this computer, as markdown
         self.assertIn('label: "JOURNAL"', read("modules/panels/NoxPanel.qml"))
 
     def test_quick_verbs(self):

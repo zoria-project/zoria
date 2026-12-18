@@ -30,7 +30,7 @@ def main():
 
     SHOTS.mkdir(parents=True, exist_ok=True)
     with session("VESPER") as env:
-        work = Path(env["REVISH_WORK"])
+        work = Path(env["ZORIA_WORK"])
 
         def ipc(*a):
             return subprocess.run(["qs", "-p", str(ROOT), "ipc", "call", "action", *a], env=env, capture_output=True, text=True, timeout=30).stdout.strip()

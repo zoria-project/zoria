@@ -15,14 +15,14 @@ class BugReport(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             env = {k: v for k, v in os.environ.items()
                    if k not in ("WAYLAND_DISPLAY", "DISPLAY", "DBUS_SESSION_BUS_ADDRESS", "HYPRLAND_INSTANCE_SIGNATURE",
-                                "WAYFIRE_SOCKET", "REVISH_COMPOSITOR", "REVISH_TEST_QS_PID", "REVISH_TEST_QS_PIDFILE")}
-            env.update(HOME=tmp, XDG_CONFIG_HOME=f"{tmp}/config", XDG_STATE_HOME=f"{tmp}/state", REVISH_TEST="1",
+                                "WAYFIRE_SOCKET", "ZORIA_COMPOSITOR", "ZORIA_TEST_QS_PID", "ZORIA_TEST_QS_PIDFILE")}
+            env.update(HOME=tmp, XDG_CONFIG_HOME=f"{tmp}/config", XDG_STATE_HOME=f"{tmp}/state", ZORIA_TEST="1",
                        PATH=f"{ROOT / 'tests/bin'}:{os.environ['PATH']}")
             r = subprocess.run(["sh", str(ROOT / "scripts/bug-report.sh"), "the dock", "does not hide"], env=env,
                                capture_output=True, text=True, timeout=180)
             self.assertEqual(r.returncode, 0, r.stderr)
             folder = Path(r.stdout.strip().splitlines()[-1])
-            self.assertEqual(folder.parent, Path(tmp) / "revish-bugs")
+            self.assertEqual(folder.parent, Path(tmp) / "zoria-bugs")
             self.assertEqual((folder / "what-happened.txt").read_text(), "the dock does not hide\n")
             self.assertIn("kernel:", (folder / "versions.txt").read_text())
             self.assertIn("END", (folder / "selfcheck.txt").read_text())

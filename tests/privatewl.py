@@ -12,7 +12,7 @@ from pathlib import Path
 
 
 def build_helper():
-    """The shell's resident helper (bin/revish-helper, tools/helper) as the session start builds it: a test session must
+    """The shell's resident helper (bin/zoria-helper, tools/helper) as the session start builds it: a test session must
     not run an older one than its sources."""
     root = Path(__file__).resolve().parents[1]
     subprocess.run(["sh", str(root / "scripts/build-helper.sh"), "--if-stale"], check=True)
@@ -22,10 +22,10 @@ build_helper()
 
 
 def wayfire_call(env, method, data=None):
-    """One Wayfire IPC call through the shell's helper (bin/revish-helper wf), as the session sees it."""
+    """One Wayfire IPC call through the shell's helper (bin/zoria-helper wf), as the session sees it."""
     import json
     root = Path(__file__).resolve().parents[1]
-    r = subprocess.run([str(root / "bin/revish-helper"), "wf", method] + ([json.dumps(data)] if data is not None else []),
+    r = subprocess.run([str(root / "bin/zoria-helper"), "wf", method] + ([json.dumps(data)] if data is not None else []),
                        env=env, capture_output=True, text=True)
     try:
         return json.loads(r.stdout)
@@ -65,7 +65,7 @@ HOST_INI = '[core]\nplugins = place window-rules\nvwidth = 1\nvheight = 1\n\n[wi
 
 def render_node():
     """A render node that is not NVIDIA's: the host's dmabuf device must be one that Hyprland's allocator can use."""
-    override = os.environ.get("REVISH_TEST_RENDER_NODE")
+    override = os.environ.get("ZORIA_TEST_RENDER_NODE")
     if override:
         return override
     nodes = sorted(Path("/dev/dri").glob("renderD*"))
@@ -77,7 +77,7 @@ def render_node():
 
 
 TEST_BIN = Path(__file__).resolve().parent / "bin"
-sys_path_adapters = str(Path(__file__).resolve().parents[1] / "tests/shim")      # the adapters, through bin/revish-helper
+sys_path_adapters = str(Path(__file__).resolve().parents[1] / "tests/shim")      # the adapters, through bin/zoria-helper
 
 
 def lua_only():
@@ -186,7 +186,7 @@ def sweep(work):
 def own_shell(env, proc):
     """Pins every later `qs ... ipc` made with `env` to the test's shell `proc` (tests/bin/qs adds --pid). Quickshell's
     IPC otherwise picks the newest instance of this config, which is the user's own shell whenever the test's is down."""
-    env["REVISH_TEST_QS_PID"] = str(proc.pid)
+    env["ZORIA_TEST_QS_PID"] = str(proc.pid)
     if not env.get("PATH", "").startswith(str(TEST_BIN) + ":"):
         env["PATH"] = f"{TEST_BIN}:{env.get('PATH', os.defpath)}"
     return proc
@@ -209,9 +209,9 @@ def stack(work, conf, size="1280x720"):
     """
     work = Path(work)
     run = Path(f"/run/user/{os.getuid()}")
-    base = {k: v for k, v in os.environ.items() if k not in INHERITED and k not in ("WAYLAND_DISPLAY", "DISPLAY", "HYPRLAND_INSTANCE_SIGNATURE", "WAYFIRE_SOCKET", "XDG_SESSION_ID")}
+    base = {k: v for k, v in os.environ.items() if not k.startswith(("REVISH_", "ZAIAC_")) and k not in INHERITED and k not in ("WAYLAND_DISPLAY", "DISPLAY", "HYPRLAND_INSTANCE_SIGNATURE", "WAYFIRE_SOCKET", "XDG_SESSION_ID")}
     base["XDG_RUNTIME_DIR"] = str(run)
-    base["REVISH_TEST"] = "1"                 # scripts/session.sh refuses to run under this
+    base["ZORIA_TEST"] = "1"                 # scripts/session.sh refuses to run under this
     base["PATH"] = f"{TEST_BIN}:{base.get('PATH', os.defpath)}"   # tests/bin/qs: ipc refused until own_shell() names the pid
     (work / "host.ini").write_text(HOST_INI)
     procs = []
@@ -272,7 +272,7 @@ def stack(work, conf, size="1280x720"):
 
 # What a test session must never inherit from the session the tests are started in: the real keyring's control socket
 # (gnome-keyring-daemon --start would talk to the user's own daemon through it), the real agents and the real desktop's
-# name. Found 2026-12-05: after a login to a ReviSH session, GNOME_KEYRING_CONTROL was in the environment and
+# name. Found 2026-12-05: after a login to a ZORIA session, GNOME_KEYRING_CONTROL was in the environment and
 # tests/portals_session.py reached the real daemon.
 INHERITED = ("GNOME_KEYRING_CONTROL", "GNOME_KEYRING_PID", "GPG_AGENT_INFO", "SSH_AGENT_PID", "KDE_FULL_SESSION", "KDE_SESSION_VERSION", "DESKTOP_SESSION")
 

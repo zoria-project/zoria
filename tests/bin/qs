@@ -2,7 +2,7 @@
 # Test-only `qs` (put first on PATH by tests/privatewl.py own_shell): every `qs ... ipc ...` call is pinned to the test's own
 # shell with --pid. Without it, quickshell picks the newest instance of this config, and when the test shell is not up (or
 # has crashed) that is the user's real shell: an `action preset` or `action setting` from a test then changed the
-# desktop the user was working on. A call without REVISH_TEST_QS_PID is refused.
+# desktop the user was working on. A call without ZORIA_TEST_QS_PID is refused.
 here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 real=""
 old_ifs=$IFS; IFS=:
@@ -16,13 +16,13 @@ case " $* " in
     *" --pid "*) ;;                     # the caller named its instance itself (a hosted application, services/Panels.qml)
     *" ipc "*)
         # a compositor started before the test shell (tests/wsession.py) learns the pid from a file
-        [ -z "${REVISH_TEST_QS_PID:-}" ] && [ -r "${REVISH_TEST_QS_PIDFILE:-}" ] && REVISH_TEST_QS_PID=$(cat "$REVISH_TEST_QS_PIDFILE")
-        [ -n "${REVISH_TEST_QS_PID:-}" ] || { echo "tests/bin/qs: no REVISH_TEST_QS_PID; refusing an ipc call that could reach the real shell" >&2; exit 1; }
+        [ -z "${ZORIA_TEST_QS_PID:-}" ] && [ -r "${ZORIA_TEST_QS_PIDFILE:-}" ] && ZORIA_TEST_QS_PID=$(cat "$ZORIA_TEST_QS_PIDFILE")
+        [ -n "${ZORIA_TEST_QS_PID:-}" ] || { echo "tests/bin/qs: no ZORIA_TEST_QS_PID; refusing an ipc call that could reach the real shell" >&2; exit 1; }
         first=1
         for a in "$@"; do
             [ "$first" = 1 ] && { set --; first=0; }
             set -- "$@" "$a"
-            [ "$a" = ipc ] && set -- "$@" --pid "$REVISH_TEST_QS_PID"
+            [ "$a" = ipc ] && set -- "$@" --pid "$ZORIA_TEST_QS_PID"
         done ;;
 esac
 exec "$real" "$@"

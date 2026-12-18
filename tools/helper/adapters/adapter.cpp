@@ -1,15 +1,15 @@
-// adapter.cpp — revish-helper adapter …: the adapters' commands (scripts/adapters/apply.py's successor).
-//   revish-helper adapter tokens PRESET            the preset's frame tokens as JSON
-//   revish-helper adapter scheme PRESET [PALETTE]  its toolkit colour roles (with the shell's palette, a JSON object)
-//   revish-helper adapter sddm PRESET              the login theme's theme.conf.user (SDDM and the ReviSH greeter)
-//   revish-helper adapter sddm stage PRESET DIR    the whole SDDM theme into DIR (scripts/install-sddm.sh)
-//   revish-helper adapter sddm wallpaper PRESET    the picture its login look uses, "" for none
-//   revish-helper adapter sddm sync PRESET         recolour the installed SDDM theme now (once its two files are yours)
-//   revish-helper adapter presets                  the built-in presets' public names, one per line
-//   revish-helper adapter presets bundle NAME      the values of one as JSON (what settings.json holds after applying it)
-//   revish-helper adapter ly PRESET [--lang] [--current FILE] [--base FILE]   Ly's whole config.ini (or the language file)
-//   revish-helper adapter ly stage PRESET DIR      both into DIR, printing the language's name (scripts/install-ly.sh)
-//   revish-helper adapter keysheet                 the live keys as JSON [{key, label}] (the key sheet, Meta+/)
+// adapter.cpp — zoria-helper adapter …: the adapters' commands (scripts/adapters/apply.py's successor).
+//   zoria-helper adapter tokens PRESET            the preset's frame tokens as JSON
+//   zoria-helper adapter scheme PRESET [PALETTE]  its toolkit colour roles (with the shell's palette, a JSON object)
+//   zoria-helper adapter sddm PRESET              the login theme's theme.conf.user (SDDM and the ZORIA greeter)
+//   zoria-helper adapter sddm stage PRESET DIR    the whole SDDM theme into DIR (scripts/install-sddm.sh)
+//   zoria-helper adapter sddm wallpaper PRESET    the picture its login look uses, "" for none
+//   zoria-helper adapter sddm sync PRESET         recolour the installed SDDM theme now (once its two files are yours)
+//   zoria-helper adapter presets                  the built-in presets' public names, one per line
+//   zoria-helper adapter presets bundle NAME      the values of one as JSON (what settings.json holds after applying it)
+//   zoria-helper adapter ly PRESET [--lang] [--current FILE] [--base FILE]   Ly's whole config.ini (or the language file)
+//   zoria-helper adapter ly stage PRESET DIR      both into DIR, printing the language's name (scripts/install-ly.sh)
+//   zoria-helper adapter keysheet                 the live keys as JSON [{key, label}] (the key sheet, Meta+/)
 #include "adapters.hpp"
 #include "apps.hpp"
 #include "hyprland.hpp"
@@ -95,7 +95,7 @@ int main(const std::vector<std::string>& args) {
         }
         //   sddm sync PRESET: recolour the installed theme now (only once its two files are yours: install-sddm.sh)
         if (args.size() >= 3 && args[0] == "sddm" && args[1] == "sync") {
-            std::string done = login::sync(rest(2), "", js::Value(), "/usr/share/sddm/themes/revish");
+            std::string done = login::sync(rest(2), "", js::Value(), "/usr/share/sddm/themes/zoria");
             if (done.empty()) { fprintf(stderr, "the login theme's colours are not yours to write (install-sddm.sh prints the two commands)\n"); return 1; }
             printf("%s\n", done.c_str());
             return 0;
@@ -153,7 +153,7 @@ int main(const std::vector<std::string>& args) {
         fprintf(stderr, "%s\n", e.what());
         return 1;
     }
-    fprintf(stderr, "usage: revish-helper adapter tokens PRESET | scheme PRESET [PALETTE] | sddm [stage] PRESET [DIR] | presets [bundle NAME] | keysheet\n");
+    fprintf(stderr, "usage: zoria-helper adapter tokens PRESET | scheme PRESET [PALETTE] | sddm [stage] PRESET [DIR] | presets [bundle NAME] | keysheet\n");
     return 2;
 }
 

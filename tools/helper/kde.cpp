@@ -1,12 +1,12 @@
-// kde.cpp — two tools for the machine around ReviSH (PRESETS D35; scripts/remove-kde-integration.py and
+// kde.cpp — two tools for the machine around ZORIA (PRESETS D35; scripts/remove-kde-integration.py and
 // install-icon-themes.py before them):
 //
-//   revish-helper kde-cleanup [--apply]          what ReviSH (and, under its earlier names, RE-V1 and GITS) left in KDE:
+//   zoria-helper kde-cleanup [--apply]          what ZORIA (and, under its earlier names, RE-V1 and GITS) left in KDE:
 //                                                without --apply the plan, as JSON; with it, everything identifiable is
 //                                                moved into a backup with a manifest, the project's keys taken out of
 //                                                kwinrc and kglobalshortcutsrc, Plasma's own launcher key and a panel
 //                                                brought back. Whole KConfig files are never replaced; other themes stay.
-//   revish-helper icon-themes [--destination DIR]   the bundled upstream icon themes (assets/icon-themes) into
+//   zoria-helper icon-themes [--destination DIR]   the bundled upstream icon themes (assets/icon-themes) into
 //                                                ~/.local/share/icons, each with its provenance; a theme already there
 //                                                is kept
 #include "kde.hpp"
@@ -107,11 +107,11 @@ static bool pathLess(const std::string& a, const std::string& b) {
 
 static std::vector<std::string> ownedPaths() {
     std::vector<std::pair<std::string, std::vector<std::string>>> where = {
-        {config() + "/autostart", {"gits-unix-quickshell.desktop", "re-v1-quickshell.desktop", "revish-quickshell.desktop"}},
-        {data() + "/kwin/scripts", {"gits-shortcuts", "gits-user", "re-v1-shortcuts", "re-v1-user", "revish-shortcuts", "revish-user"}},
-        {data() + "/kwin/decorations", {"re-v1-aero", "re-v1-cde", "revish-aero", "revish-cde"}},
-        {data() + "/color-schemes", {"ReviSH*.colors", "RE-V1*.colors", "GITS*.colors"}},
-        {data() + "/applications", {"net.local.gits-*.desktop", "net.local.re-v1-*.desktop", "net.local.revish-*.desktop"}}};
+        {config() + "/autostart", {"gits-unix-quickshell.desktop", "re-v1-quickshell.desktop", "revish-quickshell.desktop", "zaiac-quickshell.desktop", "zoria-quickshell.desktop"}},
+        {data() + "/kwin/scripts", {"gits-shortcuts", "gits-user", "re-v1-shortcuts", "re-v1-user", "revish-shortcuts", "revish-user", "zaiac-shortcuts", "zaiac-user", "zoria-shortcuts", "zoria-user"}},
+        {data() + "/kwin/decorations", {"re-v1-aero", "re-v1-cde", "revish-aero", "revish-cde", "zaiac-aero", "zaiac-cde", "zoria-aero", "zoria-cde"}},
+        {data() + "/color-schemes", {"ZORIA*.colors", "ZAIAC*.colors", "ReviSH*.colors", "RE-V1*.colors", "GITS*.colors"}},
+        {data() + "/applications", {"net.local.gits-*.desktop", "net.local.re-v1-*.desktop", "net.local.revish-*.desktop", "net.local.zaiac-*.desktop", "net.local.zoria-*.desktop"}}};
     std::vector<std::string> out;
     std::error_code ec;
     for (auto& [folder, patterns] : where) {
@@ -123,7 +123,7 @@ static std::vector<std::string> ownedPaths() {
                 if (fnmatch(pat.c_str(), n.c_str(), 0) == 0) out.push_back(folder + "/" + n);
     }
     std::string shadow = data() + "/plasma/shells/org.kde.plasma.desktop";
-    for (auto marker : {"/.revish", "/.re-v1", "/.gits-unix"})
+    for (auto marker : {"/.zoria", "/.zaiac", "/.revish", "/.re-v1", "/.gits-unix"})
         if (fs::exists(shadow + marker, ec)) { out.push_back(shadow); break; }
     std::sort(out.begin(), out.end(), pathLess);
     out.erase(std::unique(out.begin(), out.end()), out.end());
@@ -142,10 +142,10 @@ static std::vector<std::string> pyLines(const std::string& text) {      // str.s
     return out;
 }
 
-static const std::regex OWN_KEY(R"(^(?:revish|gits)[-A-Za-z0-9]*=)");
+static const std::regex OWN_KEY(R"(^(?:zoria|zaiac|revish|gits)[-A-Za-z0-9]*=)");
 
 std::string clean(const std::string& text, const std::string& kind) {
-    static const std::regex OWN_GROUP(R"(net[._]local[._](gits|revish))");
+    static const std::regex OWN_GROUP(R"(net[._]local[._](gits|zoria|zaiac|revish))");
     std::string out, group;
     bool skip = false, first = true;
     for (auto& line : pyLines(text)) {
@@ -200,12 +200,12 @@ static int cleanup(bool apply) {
     for (auto& f : files) if (fs::exists(f, ec)) edit.push(f);
     js::Value plan = js::Value::object()
         .set("remove", remove).set("edit", edit)
-        .set("fallbacks", js::Value::array().push("Generated ReviSH colour scheme -> BreezeDark (original palette backup unavailable)")
+        .set("fallbacks", js::Value::array().push("Generated ZORIA colour scheme -> BreezeDark (original palette backup unavailable)")
                                .push("Missing Plasma panel -> standard Plasma panel (original panel backup unavailable)"))
         .set("preserved", "Other user themes, wallpaper, cursor/input choices and unrelated KConfig keys are not attributable to this project without a baseline.");
     if (!apply) { printf("%s\n", py::dumpsIndent(plan, 2).c_str()); return 0; }
 
-    std::string backup = config() + "/revish/migration-backups/" + stamp();
+    std::string backup = config() + "/zoria/migration-backups/" + stamp();
     fs::create_directories(fs::path(backup).parent_path(), ec);
     if (!fs::create_directory(backup, ec) || ec) throw Failed("[Errno 17] File exists: '" + backup + "'");
     auto destination = [&](const std::string& p) {
@@ -227,13 +227,13 @@ static int cleanup(bool apply) {
     plan.set("panelRestore", rc == 0 ? pyStrip(out) : "Will need standard panel restoration in a Plasma session: " + pyStrip(err));
     std::string kdeglobals;
     readFile(config() + "/kdeglobals", kdeglobals);
-    static const std::regex OUR_SCHEME(R"((^|\n)ColorScheme=(?:ReviSH|RE-V1|GITS))");
+    static const std::regex OUR_SCHEME(R"((^|\n)ColorScheme=(?:ZORIA|ZAIAC|ReviSH|RE-V1|GITS))");
     if (std::regex_search(kdeglobals, OUR_SCHEME)) {
         std::string e;
         must({"plasma-apply-colorscheme", "BreezeDark"}, false, &rc, &e);
         if (rc) throw Failed("Could not restore standard KDE colours; backup: " + backup + " " + e);
     }
-    for (auto script : {"gits-shortcuts", "gits-user", "revish-shortcuts", "revish-user"})
+    for (auto script : {"gits-shortcuts", "gits-user", "revish-shortcuts", "revish-user", "zaiac-shortcuts", "zaiac-user", "zoria-shortcuts", "zoria-user"})
         must({"qdbus6", "org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting.unloadScript", script}, false);
     // KGlobalAccel keeps the shortcuts in memory and would write them back
     std::string shortcuts, group;
@@ -262,7 +262,7 @@ static int cleanup(bool apply) {
     must({"qdbus6", "org.kde.KWin", "/KWin", "reconfigure"}, false);
     plan.set("backup", backup);
     writeText(backup + "/manifest.json", py::dumpsIndent(plan, 2) + "\n");
-    writeText(config() + "/revish/labwc-migrated", backup + "\n");
+    writeText(config() + "/zoria/labwc-migrated", backup + "\n");
     printf("%s\n", py::dumpsIndent(js::Value::object().set("backup", backup).set("removed", (long long)paths.size())
                                        .set("panelRestore", plan["panelRestore"]), 2).c_str());
     return 0;
@@ -329,7 +329,7 @@ static int iconThemes(std::string dest) {
         std::string id = theme["id"].str(), name = theme["name"].str();
         fs::path target = fs::path(dest) / id;
         if (fs::exists(target, ec) || fs::is_symlink(fs::symlink_status(target, ec))) { printf("Already present (kept): %s\n", name.c_str()); continue; }
-        std::string pattern = dest + "/.revish-icons-XXXXXX";
+        std::string pattern = dest + "/.zoria-icons-XXXXXX";
         std::vector<char> tmpl(pattern.begin(), pattern.end());
         tmpl.push_back(0);
         if (!mkdtemp(tmpl.data())) throw Failed("cannot make a folder in " + dest);
@@ -360,7 +360,7 @@ static int iconThemes(std::string dest) {
             }
             std::string prov;
             unicodeDump(theme, 0, prov);
-            writeText((source / "ReviSH-PROVENANCE.json").string(), prov + "\n");
+            writeText((source / "ZORIA-PROVENANCE.json").string(), prov + "\n");
             fs::rename(source, target, ec);
             if (ec) throw Failed("cannot move the theme into place: " + ec.message());
         } catch (...) {
@@ -378,11 +378,11 @@ int cleanupMain(const std::vector<std::string>& args) {
         bool apply = false;
         for (auto& a : args) {
             if (a == "--apply") apply = true;
-            else { fprintf(stderr, "usage: revish-helper kde-cleanup [--apply]\n"); return 2; }
+            else { fprintf(stderr, "usage: zoria-helper kde-cleanup [--apply]\n"); return 2; }
         }
         return cleanup(apply);
     } catch (const std::exception& e) {
-        fprintf(stderr, "revish-helper kde-cleanup: %s\n", e.what());
+        fprintf(stderr, "zoria-helper kde-cleanup: %s\n", e.what());
         return 1;
     }
 }
@@ -393,11 +393,11 @@ int iconThemesMain(const std::vector<std::string>& args) {
         for (size_t i = 0; i < args.size(); i++) {
             if (args[i] == "--destination" && i + 1 < args.size()) dest = args[++i];
             else if (startsWith(args[i], "--destination=")) dest = args[i].substr(14);
-            else { fprintf(stderr, "usage: revish-helper icon-themes [--destination DIR]\n"); return 2; }
+            else { fprintf(stderr, "usage: zoria-helper icon-themes [--destination DIR]\n"); return 2; }
         }
         return iconThemes(dest);
     } catch (const std::exception& e) {
-        fprintf(stderr, "revish-helper icon-themes: %s\n", e.what());
+        fprintf(stderr, "zoria-helper icon-themes: %s\n", e.what());
         return 1;
     }
 }

@@ -1,0 +1,12 @@
+[Nemo Action]
+# Send to NOX — ZORIA's local agent (PRESETS D40, services/Nox.qml). Installed by `zoria-helper app-entries` into
+# ~/.local/share/nemo/actions/ (a package: /usr/share/nemo/actions/) with @SHELL@ replaced by the shell's folder
+# (/usr/share/zoria, or a checkout); the files wait as chips in the NOX panel.
+Active=true
+Name=Send to NOX
+Comment=Send this to NOX, the local agent of the ZORIA desktop
+Exec=sh "@SHELL@/scripts/nox-send.sh" %F
+Icon-Name=zoria-nox
+Selection=notnone
+Extensions=any;
+Quote=double

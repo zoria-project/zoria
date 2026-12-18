@@ -1,4 +1,4 @@
-"""NOX, the local agent's engine (bin/revish-nox, tools/apps/nox*.{cpp,hpp}; PRESETS D40): Hermeticus's loop in C++,
+"""NOX, the local agent's engine (bin/zoria-nox, tools/apps/nox*.{cpp,hpp}; PRESETS D40): Hermeticus's loop in C++,
 driven here as the shell's panel drives it (one JSON object a line) against a stand-in llama-server
 (tests/nox_mock_server.py). What it must keep from Hermeticus: files only inside the workspace, nothing that changes
 something without the user's yes, a broken tool call never run; what it adds: the events the panel draws (a network of
@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tests"))
 from nox_mock_server import MockLlama  # noqa: E402
 
-NOX = ROOT / "bin/revish-nox"
+NOX = ROOT / "bin/zoria-nox"
 
 
 def bwrap_works():
@@ -28,7 +28,7 @@ def bwrap_works():
 
 
 class Nox:
-    """bin/revish-nox with a pipe on each side, as services/Nox.qml runs it."""
+    """bin/zoria-nox with a pipe on each side, as services/Nox.qml runs it."""
 
     def __init__(self, url, workspace, *extra, env=None):
         self.p = subprocess.Popen([str(NOX), "--server", url, "--workspace", str(workspace), *extra], stdin=subprocess.PIPE,
@@ -72,7 +72,7 @@ class Engine(unittest.TestCase):
     def setUpClass(cls):
         r = subprocess.run(["sh", str(ROOT / "scripts/build-apps.sh"), "--if-stale", "--only", "nox"], capture_output=True, text=True)
         if r.returncode != 0 or not NOX.exists():
-            raise unittest.SkipTest("bin/revish-nox does not build here: " + r.stderr[-300:])
+            raise unittest.SkipTest("bin/zoria-nox does not build here: " + r.stderr[-300:])
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -261,7 +261,7 @@ class Engine(unittest.TestCase):
         (models / "deep").mkdir(parents=True)
         for name in ("small-q4.gguf", "deep/big-00001-of-00002.gguf", "deep/big-00002-of-00002.gguf", "mmproj-small.gguf", "notes.txt"):
             (models / name).write_text("x")
-        env = dict(os.environ, REVISH_NOX_MODEL_DIRS=str(models), REVISH_NOX_ONLY_SERVER="1")       # never the user's own ports
+        env = dict(os.environ, ZORIA_NOX_MODEL_DIRS=str(models), ZORIA_NOX_ONLY_SERVER="1")       # never the user's own ports
         r = subprocess.run([str(NOX), "--models", "--server", server.url], capture_output=True, text=True, env=env, timeout=30)
         found = json.loads(r.stdout)
         self.assertEqual(found["servers"], [{"url": server.url, "model": "mock-model", "n_ctx": 8192}])
@@ -307,7 +307,7 @@ class Engine(unittest.TestCase):
             self.assertEqual(where(url), host, url)
 
     def test_a_server_that_is_not_local_gets_nothing(self):
-        env = dict(os.environ, REVISH_TEST="1", REVISH_NOX_TEST_AWAY="provider.example")      # the stand-in counts as elsewhere
+        env = dict(os.environ, ZORIA_TEST="1", ZORIA_NOX_TEST_AWAY="provider.example")      # the stand-in counts as elsewhere
         server, nox, hello = self.start([{"content": "should never be said"}], env=env)
         self.assertEqual((hello["ok"], hello["blocked"], hello["external"], hello["to"]), (False, True, False, "provider.example"))
         evs = self.turn(nox, "hello")
@@ -318,9 +318,9 @@ class Engine(unittest.TestCase):
     def test_after_the_override_every_request_says_where_it_goes_and_the_key_is_the_keyrings(self):
         fake = Path(self.tmp.name) / "bin"
         fake.mkdir()
-        (fake / "secret-tool").write_text('#!/bin/sh\n[ "$*" = "lookup service revish-nox host provider.example" ] && printf "test-key-123\\n"\n')
+        (fake / "secret-tool").write_text('#!/bin/sh\n[ "$*" = "lookup service zoria-nox host provider.example" ] && printf "test-key-123\\n"\n')
         (fake / "secret-tool").chmod(0o755)
-        env = dict(os.environ, REVISH_TEST="1", REVISH_NOX_TEST_AWAY="provider.example", PATH=str(fake) + ":" + os.environ["PATH"])
+        env = dict(os.environ, ZORIA_TEST="1", ZORIA_NOX_TEST_AWAY="provider.example", PATH=str(fake) + ":" + os.environ["PATH"])
         server, nox, hello = self.start([{"content": "from afar"}], "--external", env=env)
         self.assertEqual((hello["ok"], hello["blocked"], hello["external"], hello["to"]), (True, False, True, "provider.example"))
         evs = self.turn(nox, "hello")

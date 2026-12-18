@@ -11,9 +11,9 @@ set -u
 
 # Outside KDE these settings belong to the session itself: labwc's own file, or the generated Hyprland / Wayfire part.
 # `themes` and `icons` below only list what is installed and are the same everywhere.
-case "$("$(dirname "$0")/../bin/revish-helper" profile backend 2>/dev/null)" in
-    labwc) case "${1:-get}" in get|set) exec "$(dirname "$0")/../bin/revish-helper" labwc "$@" ;; esac ;;
-    hyprland|wayfire) case "${1:-get}" in get|set) exec "$(dirname "$0")/../bin/revish-helper" input "$@" ;; esac ;;
+case "$("$(dirname "$0")/../bin/zoria-helper" profile backend 2>/dev/null)" in
+    labwc) case "${1:-get}" in get|set) exec "$(dirname "$0")/../bin/zoria-helper" labwc "$@" ;; esac ;;
+    hyprland|wayfire) case "${1:-get}" in get|set) exec "$(dirname "$0")/../bin/zoria-helper" input "$@" ;; esac ;;
 esac
 READ=""
 WRITE=""
@@ -53,7 +53,7 @@ get)
     field cursorTheme "$(r kcminputrc Mouse cursorTheme breeze_cursors)"; printf ', '
     icon_theme=$(r kdeglobals Icons Theme breeze)
     field iconTheme "$icon_theme"; printf ', '
-    field iconMonochrome "$("$(dirname "$0")/../bin/revish-helper" mono-theme "$icon_theme")"; printf ', '
+    field iconMonochrome "$("$(dirname "$0")/../bin/zoria-helper" mono-theme "$icon_theme")"; printf ', '
     field desktops "$(r kwinrc Desktops Number 1)"; printf ', '
     field cursorSize "$(r kcminputrc Mouse cursorSize 24)"; printf ', '
     field repeatDelay "$(r kcminputrc Keyboard RepeatDelay 600)"; printf ', '
@@ -65,7 +65,7 @@ get)
     field switchKey "$(r kxkbrc Layout Options "")"; printf ', '
     meta=$(r kwinrc ModifierOnlyShortcuts Meta "")
     case "$meta" in
-        *revish-launcher*|*gits-launcher*|*.launcher*) meta=shell ;;
+        *zoria-launcher*|*gits-launcher*|*.launcher*) meta=shell ;;
         *.nothing*) meta=none ;;
         *) meta=plasma ;;
     esac
@@ -132,7 +132,7 @@ set)
         case "$val" in *[!0-9]*|'') exit 1 ;; esac
         [ "$val" -lt 1 ] && val=1
         [ "$val" -gt 12 ] && val=12
-        "$(dirname "$0")/../bin/revish-helper" kwin-desktops "$val" || exit 1
+        "$(dirname "$0")/../bin/zoria-helper" kwin-desktops "$val" || exit 1
         ;;
     repeatDelay) w kcminputrc Keyboard RepeatDelay "$val"; reconfigure ;;
     repeatRate)  w kcminputrc Keyboard RepeatRate "$val"; reconfigure ;;
@@ -154,16 +154,16 @@ set)
             # Bind it directly and disable the legacy modifier-only D-Bus handler.
             shell|gits)
                 m=""
-                w kglobalshortcutsrc kwin revish-launcher "Meta,Meta,ReviSH: Launcher"
+                w kglobalshortcutsrc kwin zoria-launcher "Meta,Meta,ZORIA: Launcher"
                 w kglobalshortcutsrc plasmashell "activate application launcher" "Alt+F1,Alt+F1,Activate Application Launcher"
                 ;;
             none)
                 m=""
-                w kglobalshortcutsrc kwin revish-launcher "Meta+Space,Meta+Space,ReviSH: Launcher"
+                w kglobalshortcutsrc kwin zoria-launcher "Meta+Space,Meta+Space,ZORIA: Launcher"
                 ;;
             *)
                 m="org.kde.plasmashell,/PlasmaShell,org.kde.PlasmaShell,activateLauncherMenu"
-                w kglobalshortcutsrc kwin revish-launcher "Meta+Space,Meta+Space,ReviSH: Launcher"
+                w kglobalshortcutsrc kwin zoria-launcher "Meta+Space,Meta+Space,ZORIA: Launcher"
                 w kglobalshortcutsrc plasmashell "activate application launcher" "Alt+F1,Meta\\tAlt+F1,Activate Application Launcher"
                 ;;
         esac

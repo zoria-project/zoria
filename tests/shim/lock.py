@@ -1,4 +1,4 @@
-"""lock: the lock screen (revish-helper)."""
+"""lock: the lock screen (zoria-helper)."""
 from pathlib import Path
 
 import tokens as _tokens

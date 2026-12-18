@@ -25,7 +25,7 @@ PanelWindow {
     color: "transparent"
     visible: Ui.admin && !Ui.authPending   // steps aside while a password dialog is open
 
-    WlrLayershell.namespace: "revish-admin"
+    WlrLayershell.namespace: "zoria-admin"
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: visible ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
@@ -111,7 +111,7 @@ PanelWindow {
         if (!visible) return
         if (!started) {
             started = true
-            Admin.write("info", "# revish sysadmin — every command shows up here")
+            Admin.write("info", "# zoria sysadmin — every command shows up here")
             Admin.selectCategory(0)
         } else if (!Admin.pane.rootQuery && Admin.paneAvailable) {
             Admin.reload(true)

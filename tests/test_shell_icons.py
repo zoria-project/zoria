@@ -1,4 +1,4 @@
-"""The shell's own icon theme (revish-helper shell-icons, tools/helper/native.cpp): isolated from KDE, validated, and wired into the supervisor."""
+"""The shell's own icon theme (zoria-helper shell-icons, tools/helper/native.cpp): isolated from KDE, validated, and wired into the supervisor."""
 import os
 import subprocess
 import sys
@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-HELPER = ROOT / "bin/revish-helper"
+HELPER = ROOT / "bin/zoria-helper"
 SOURCE = ROOT / "tools/helper/native.cpp"
 
 
@@ -26,7 +26,7 @@ class ShellIcons(unittest.TestCase):
         mono = base / "data/icons/Plain-Mono"
         mono.mkdir()
         (mono / "index.theme").write_text("[Icon Theme]\nName=Plain Mono\nComment=a monochrome set\n")
-        self.env = {"REVISH_BASE_CONFIG_HOME": str(base / "config"), "XDG_DATA_HOME": str(base / "data"), "XDG_DATA_DIRS": str(base / "none"),
+        self.env = {"ZORIA_BASE_CONFIG_HOME": str(base / "config"), "XDG_DATA_HOME": str(base / "data"), "XDG_DATA_DIRS": str(base / "none"),
                     "HOME": str(base / "home")}
         self.base = base
 
@@ -49,12 +49,12 @@ class ShellIcons(unittest.TestCase):
         for bad in ("Missing", "../Colourful", "/etc", "a/b", "", "x;rm -rf"):
             r = run(self.env, "set", bad)
             self.assertNotEqual(r.returncode, 0, bad)
-        self.assertFalse((self.base / "config/revish/icon-theme").exists())
+        self.assertFalse((self.base / "config/zoria/icon-theme").exists())
 
     def test_nothing_of_the_desktop_is_written(self):
         run(self.env, "set", "Colourful")
         written = sorted(str(p.relative_to(self.base)) for p in self.base.rglob("*") if p.is_file() and "data/icons" not in str(p))
-        self.assertEqual(written, ["config/revish/icon-theme"])
+        self.assertEqual(written, ["config/zoria/icon-theme"])
 
     def test_a_vanished_theme_falls_back_to_the_desktop(self):
         run(self.env, "set", "Colourful")
@@ -66,7 +66,7 @@ class Wiring(unittest.TestCase):
     def test_supervisor_passes_the_theme_and_never_touches_kde(self):
         text = (ROOT / "scripts/session.sh").read_text()
         self.assertIn("QS_ICON_THEME", text)
-        self.assertIn("revish-helper\" shell-icons get", text)
+        self.assertIn("zoria-helper\" shell-icons get", text)
         self.assertNotIn("kdeglobals", text)
         self.assertEqual(subprocess.run(["sh", "-n", str(ROOT / "scripts/session.sh")]).returncode, 0)
 

@@ -27,7 +27,7 @@ Controllers plugged in later are picked up within two seconds. Without python-ev
     pad.py --guide              while CART is closed (config.cartPadGuide, Open work 7.7): only a short press of the guide
                                 button, printed as "guide", which opens CART from the desktop; nothing else is printed
 
-    REVISH_CART_PAD_STUB=FILE   a pretend pad for the tests: while FILE exists it is a pad named "Stub Pad", and every
+    ZORIA_CART_PAD_STUB=FILE   a pretend pad for the tests: while FILE exists it is a pad named "Stub Pad", and every
                                 line appended to it is printed once, as is (a word, or "hold 1" / "hold 0")
 """
 import os
@@ -239,7 +239,7 @@ def boot_offset():
 
 
 def stub(path):
-    """The tests' pretend pad (REVISH_CART_PAD_STUB). How far it has read is kept in FILE.read, so a pad.py that starts
+    """The tests' pretend pad (ZORIA_CART_PAD_STUB). How far it has read is kept in FILE.read, so a pad.py that starts
     again (CART opened again, or the shell reloaded) goes on where the last one stopped: nothing is said twice and
     nothing written in the last seconds is lost; older lines are skipped. A file that appears anew is read from its start."""
     mark = path + ".read"
@@ -280,8 +280,8 @@ def stub(path):
 
 
 def main():
-    if os.environ.get("REVISH_CART_PAD_STUB"):
-        stub(os.environ["REVISH_CART_PAD_STUB"])
+    if os.environ.get("ZORIA_CART_PAD_STUB"):
+        stub(os.environ["ZORIA_CART_PAD_STUB"])
         return
     if evdev is None:
         say("nopad")

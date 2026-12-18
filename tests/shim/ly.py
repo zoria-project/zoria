@@ -1,4 +1,4 @@
-"""ly: the Ly login looks (assets/ly.json, through revish-helper)."""
+"""ly: the Ly login looks (assets/ly.json, through zoria-helper)."""
 import json as _json
 
 from _helper import ROOT, call

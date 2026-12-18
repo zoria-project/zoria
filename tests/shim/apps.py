@@ -1,4 +1,4 @@
-"""apps: Zed (revish-helper)."""
+"""apps: Zed (zoria-helper)."""
 from _helper import call, path
 
 

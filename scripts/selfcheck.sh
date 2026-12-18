@@ -1,13 +1,17 @@
 #!/bin/sh
 # selfcheck.sh — one command that collects everything needed to debug this shell.
-# Writes a plain-text report to ~/.local/state/revish/diag.txt and prints where it landed.
+# Writes a plain-text report to ~/.local/state/zoria/diag.txt and prints where it landed.
 # Reads only; changes nothing.
 # Detects the active backend (labwc or KWin/Plasma) and only runs the checks
 # that apply to it, so the report never reports irrelevant tools as missing.
 set -u
 
+# a session started under the shell's earlier names carries REVISH_* or ZAIAC_* (ROADMAP 75); never read in a test,
+# and a folder only inside $HOME
+[ -n "${ZORIA_BASE_CONFIG_HOME:-}${ZORIA_TEST:-}" ] || for _w in "${REVISH_BASE_CONFIG_HOME:-}" "${ZAIAC_BASE_CONFIG_HOME:-}"; do case "$_w" in "${HOME:-/-}"|"${HOME:-/-}"/*) ZORIA_BASE_CONFIG_HOME=$_w; break ;; esac; done
+[ -n "${ZORIA_COMPOSITOR:-}${ZORIA_TEST:-}" ] || { ZORIA_COMPOSITOR=${REVISH_COMPOSITOR:-${ZAIAC_COMPOSITOR:-}}; [ -n "$ZORIA_COMPOSITOR" ] || unset ZORIA_COMPOSITOR; }
 HERE=$(cd "$(dirname "$0")/.." && pwd)
-STATE="${XDG_STATE_HOME:-$HOME/.local/state}/revish"            # outside the checkout, which may be read-only (/usr/share/revish)
+STATE="${XDG_STATE_HOME:-$HOME/.local/state}/zoria"            # outside the checkout, which may be read-only (/usr/share/zoria)
 mkdir -p "$STATE"
 OUT="$STATE/diag.txt"
 exec 3>&1                     # the terminal (or whoever called): the report is shown there too when it is done
@@ -23,17 +27,17 @@ report_tool() {
 # Same test as services/Compositor.qml: explicit env var wins, then
 # XDG_CURRENT_DESKTOP. Falls back to "kwin" so an unset/odd session still
 # gets a full report instead of an empty one.
-BACKEND=$("$HERE/bin/revish-helper" profile backend) || exit 1
+BACKEND=$("$HERE/bin/zoria-helper" profile backend) || exit 1
 
 line "when"
 date
 echo "config dir: $HERE"
-echo "backend: $BACKEND (REVISH_COMPOSITOR=${REVISH_COMPOSITOR:-unset}, XDG_CURRENT_DESKTOP=${XDG_CURRENT_DESKTOP:-unset})"
+echo "backend: $BACKEND (ZORIA_COMPOSITOR=${ZORIA_COMPOSITOR:-unset}, XDG_CURRENT_DESKTOP=${XDG_CURRENT_DESKTOP:-unset})"
 echo "session: ${XDG_SESSION_TYPE:-?} / WAYLAND_DISPLAY=${WAYLAND_DISPLAY:-?}"
 echo "config profile: ${XDG_CONFIG_HOME:-$HOME/.config}"
-echo "base config: ${REVISH_BASE_CONFIG_HOME:-${XDG_CONFIG_HOME:-$HOME/.config}}"
+echo "base config: ${ZORIA_BASE_CONFIG_HOME:-${XDG_CONFIG_HOME:-$HOME/.config}}"
 echo "state profile: ${XDG_STATE_HOME:-$HOME/.local/state}"
-[ -e "$HOME/.config/revish/labwc-migrated" ] && echo "labwc-migrated marker: present ($HOME/.config/revish/labwc-migrated)"
+[ -e "$HOME/.config/zoria/labwc-migrated" ] && echo "labwc-migrated marker: present ($HOME/.config/zoria/labwc-migrated)"
 
 line "versions"
 qs --version 2>/dev/null || echo "qs: NOT FOUND"
@@ -75,10 +79,10 @@ if [ "$BACKEND" = "hyprland" ] || [ "$BACKEND" = "wayfire" ]; then
         [ -n "${WAYFIRE_SOCKET:-}" ] && echo "WAYFIRE_SOCKET: $WAYFIRE_SOCKET" || echo "WAYFIRE_SOCKET: unset (workspaces need it)"
     fi
     echo "generated config:"
-    ls -l "${REVISH_BASE_CONFIG_HOME:-$HOME/.config}/hypr/revish.conf" 2>/dev/null || true
-    grep -c '>>> revish' "${REVISH_BASE_CONFIG_HOME:-$HOME/.config}/wayfire.ini" 2>/dev/null | sed 's/^/wayfire.ini ReviSH blocks: /' || true
+    ls -l "${ZORIA_BASE_CONFIG_HOME:-$HOME/.config}/hypr/zoria.conf" 2>/dev/null || true
+    grep -c '>>> zoria' "${ZORIA_BASE_CONFIG_HOME:-$HOME/.config}/wayfire.ini" 2>/dev/null | sed 's/^/wayfire.ini ZORIA blocks: /' || true
     line "one of each (C1)"
-    for p in "Qs (ReviSH)" qs swayidle hypridle hyprlock; do printf '%-12s %s\n' "$p" "$(pgrep -cx "$p" 2>/dev/null || echo 0)"; done
+    for p in "Qs (ZORIA)" qs swayidle hypridle hyprlock; do printf '%-12s %s\n' "$p" "$(pgrep -cx "$p" 2>/dev/null || echo 0)"; done
 fi
 if [ "$BACKEND" = "labwc" ]; then
     line "tools the shell calls (labwc)"
@@ -91,21 +95,21 @@ if [ "$BACKEND" = "labwc" ]; then
                  /usr/lib/polkit-kde-authentication-agent-1; do
         if [ -x "$agent" ]; then echo "polkit agent found: $agent"; fi
     done
-    if [ ! -x "$HERE/bin/revish-workspaces" ]; then
-        echo "bin/revish-workspaces: NOT BUILT (run scripts/build-labwc-tools.sh)"
-    elif [ "$HERE/integrations/labwc/workspaces.c" -nt "$HERE/bin/revish-workspaces" ]; then
-        echo "bin/revish-workspaces: OLDER THAN ITS SOURCE (the next labwc session rebuilds it; or run scripts/build-labwc-tools.sh)"
+    if [ ! -x "$HERE/bin/zoria-workspaces" ]; then
+        echo "bin/zoria-workspaces: NOT BUILT (run scripts/build-labwc-tools.sh)"
+    elif [ "$HERE/integrations/labwc/workspaces.c" -nt "$HERE/bin/zoria-workspaces" ]; then
+        echo "bin/zoria-workspaces: OLDER THAN ITS SOURCE (the next labwc session rebuilds it; or run scripts/build-labwc-tools.sh)"
     else
-        echo "bin/revish-workspaces: built"
-        pgrep -af "revish-workspaces watch" >/dev/null && echo "  watching the workspaces for the shell" \
+        echo "bin/zoria-workspaces: built"
+        pgrep -af "zoria-workspaces watch" >/dev/null && echo "  watching the workspaces for the shell" \
             || echo "  not watching (outside labwc, or the shell is not running)"
     fi
-    if [ ! -x "$HERE/bin/revish-helper" ]; then
-        echo "bin/revish-helper: NOT BUILT (run scripts/build-helper.sh; the next session start builds it)"
-    elif [ -n "$(find "$HERE/tools/helper" -newer "$HERE/bin/revish-helper" -name '*.?pp' | head -n 1)" ]; then
-        echo "bin/revish-helper: OLDER THAN ITS SOURCE (the next session start rebuilds it; or run scripts/build-helper.sh)"
+    if [ ! -x "$HERE/bin/zoria-helper" ]; then
+        echo "bin/zoria-helper: NOT BUILT (run scripts/build-helper.sh; the next session start builds it)"
+    elif [ -n "$(find "$HERE/tools/helper" -newer "$HERE/bin/zoria-helper" -name '*.?pp' | head -n 1)" ]; then
+        echo "bin/zoria-helper: OLDER THAN ITS SOURCE (the next session start rebuilds it; or run scripts/build-helper.sh)"
     else
-        echo "bin/revish-helper: built"
+        echo "bin/zoria-helper: built"
     fi
     line "ssh agent (gcr-ssh-agent; gnome-keyring 50+ has no ssh component)"
     if systemctl --user is-active gcr-ssh-agent.socket >/dev/null 2>&1; then
@@ -122,12 +126,12 @@ elif [ "$BACKEND" != "hyprland" ] && [ "$BACKEND" != "wayfire" ]; then
         report_tool "$t"
     done
 fi
-for app in helper imaging dragnet music; do                  # ReviSH's own programs (scripts/build-*.sh)
-    if [ -x "$HERE/bin/revish-$app" ]; then printf '%-28s yes\n' "revish-$app"; else printf '%-28s NOT BUILT\n' "revish-$app"; fi
+for app in helper imaging dragnet music; do                  # ZORIA's own programs (scripts/build-*.sh)
+    if [ -x "$HERE/bin/zoria-$app" ]; then printf '%-28s yes\n' "zoria-$app"; else printf '%-28s NOT BUILT\n' "zoria-$app"; fi
 done
 
 line "is the shell running"
-pgrep -af "Qs \(ReviSH\)" || pgrep -af "qs .*revish" || pgrep -af "qs -p" || pgrep -af quickshell || echo "not running?"
+pgrep -af "Qs \(ZORIA\)" || pgrep -af "qs .*zoria" || pgrep -af "qs -p" || pgrep -af quickshell || echo "not running?"
 
 if [ "$BACKEND" = "labwc" ]; then
     line "is labwc running"
@@ -169,18 +173,18 @@ done
 
 if [ "$BACKEND" = "labwc" ]; then
     line "labwc native settings"
-    F="$HOME/.config/revish/labwc.json"
+    F="$HOME/.config/zoria/labwc.json"
     if [ -f "$F" ]; then echo "--- $F"; head -c 4000 "$F"; echo; else echo "not present: $F"; fi
     line "generated labwc config"
     if [ -d "$HOME/.config/labwc" ]; then
         ls -la "$HOME/.config/labwc"
     else
-        echo "no ~/.config/labwc — install with bin/revish-helper labwc install"
+        echo "no ~/.config/labwc — install with bin/zoria-helper labwc install"
     fi
     line "outputs (wlr-randr)"
     wlr-randr 2>&1 || echo "wlr-randr not available"
     line "night light (gammastep)"
-    P="${XDG_STATE_HOME:-$HOME/.local/state}/revish/gammastep.pid"
+    P="${XDG_STATE_HOME:-$HOME/.local/state}/zoria/gammastep.pid"
     if [ -f "$P" ]; then
         pid=$(cat "$P")
         if [ -e "/proc/$pid/comm" ]; then echo "gammastep running, pid $pid"; else echo "stale pid file: $P"; fi
@@ -189,14 +193,14 @@ if [ "$BACKEND" = "labwc" ]; then
     fi
 else
     line "generated KWin user shortcuts"
-    P="$HOME/.local/share/kwin/scripts/revish-user"
+    P="$HOME/.local/share/kwin/scripts/zoria-user"
     if [ -d "$P" ]; then
         find "$P" -type f -exec echo "--- {}" \; -exec cat {} \;
     else
         echo "not generated (no shortcut of your own yet?)"
     fi
-    kreadconfig6 --file kwinrc --group Plugins --key revish-userEnabled 2>/dev/null |
-        sed 's/^/kwinrc Plugins revish-userEnabled = /'
+    kreadconfig6 --file kwinrc --group Plugins --key zoria-userEnabled 2>/dev/null |
+        sed 's/^/kwinrc Plugins zoria-userEnabled = /'
 
     line "kwinrc keys this shell touches"
     for k in "Plugins blurEnabled" "Plugins contrastEnabled" "KDE AnimationDurationFactor" \
@@ -212,9 +216,9 @@ sh "$HERE/scripts/wallpaper.sh" current 2>&1 | sed 's/^/current image: /'
 if [ "$BACKEND" = "labwc" ]; then
     # No KDE colour scheme to read on labwc; --kde would silently read stale
     # kdeglobals left over from the old session, so use --wallpaper instead.
-    "$HERE/bin/revish-helper" palette --wallpaper >/dev/null 2>&1 && echo "palette --wallpaper: ok" || echo "palette --wallpaper: FAILED"
+    "$HERE/bin/zoria-helper" palette --wallpaper >/dev/null 2>&1 && echo "palette --wallpaper: ok" || echo "palette --wallpaper: FAILED"
 else
-    "$HERE/bin/revish-helper" palette --kde >/dev/null 2>&1 && echo "palette --kde: ok" || echo "palette --kde: FAILED"
+    "$HERE/bin/zoria-helper" palette --kde >/dev/null 2>&1 && echo "palette --kde: ok" || echo "palette --kde: FAILED"
 fi
 
 line "lock screen"
@@ -231,14 +235,14 @@ else
     else
         echo "no shadow package (stock Breeze lock screen) — install-lockscreen.sh not run since the cleanup"
     fi
-    ls -la "$HOME/.config/revish-extras/lockscreen" "$HOME/.config/gits-unix-extras/lockscreen" 2>/dev/null    # the second: installed before the rename
+    ls -la "$HOME/.config/zoria-extras/lockscreen" "$HOME/.config/gits-unix-extras/lockscreen" 2>/dev/null    # the second: installed before the rename
 fi
 
 line "screenshot log (last 30)"
 tail -n 30 "$STATE/screenshot.log" 2>/dev/null || echo "none"
 
 line "recorder"
-REVISH_COMPOSITOR="$BACKEND" sh "$HERE/scripts/record.sh" backend 2>&1 | sed 's/^/backend: /'
+ZORIA_COMPOSITOR="$BACKEND" sh "$HERE/scripts/record.sh" backend 2>&1 | sed 's/^/backend: /'
 
 echo
 echo "END"

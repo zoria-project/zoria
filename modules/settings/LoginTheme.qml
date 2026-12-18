@@ -8,12 +8,12 @@ import qs.components
 SettingCard {
     id: card
     readonly property string script: Quickshell.shellPath("scripts/install-sddm.sh")
-    readonly property bool selected: overrideFile.text().trim() === "[Theme]\nCurrent=revish"
+    readonly property bool selected: overrideFile.text().trim() === "[Theme]\nCurrent=zoria"
     property string problem: ""
 
     FileView {
         id: overrideFile
-        path: "/etc/sddm.conf.d/zz-revish.conf"
+        path: "/etc/sddm.conf.d/zz-zoria.conf"
         watchChanges: true
         printErrors: false
         onFileChanged: reload()

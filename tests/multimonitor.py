@@ -37,7 +37,7 @@ def layers(env):
     out = {}
     for name, body in json.loads(hypr(env, "layers", "-j")).items():
         out[name] = {layer["namespace"]: layer for level in body.get("levels", {}).values() for layer in level
-                     if layer["namespace"] in ("dock", "revish-wallpaper")}
+                     if layer["namespace"] in ("dock", "zoria-wallpaper")}
     return out
 
 

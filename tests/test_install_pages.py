@@ -4,6 +4,7 @@ page, and the plan printed at the end holds exactly what was picked. Leaving a p
 for plain lines (--plain) there are no pages."""
 import fcntl
 import os
+import shutil
 import pty
 import re
 import select
@@ -35,9 +36,13 @@ def screen(buf, rows=36, cols=124):
 class Pages(unittest.TestCase):
     def drive(self, script, args=("--plan",), installed="quickshell wayfire", plain=False, command=None, size=(36, 124), mono=False, dmi="Some Laptop"):
         """script: (text the page must show, the keys to press there) in order. Returns everything the terminal got."""
-        env = dict(os.environ, REVISH_INSTALL_INSTALLED=installed, REVISH_INSTALL_GITHUB=str(ROOT / "tests/fixtures/github"),
-                   REVISH_DMI=dmi, TERM="xterm-256color", XDG_CACHE_HOME="/nonexistent/revish-test-cache")
-        env.pop("REVISH_INSTALL_ANSWERS", None)
+        rcdir = tempfile.mkdtemp(prefix="zoria-rc-")                     # rc as if installed, whatever this computer has
+        self.addCleanup(shutil.rmtree, rcdir, True)
+        Path(rcdir, "rc").write_text("#!/bin/sh\n")
+        Path(rcdir, "rc").chmod(0o755)
+        env = dict(os.environ, ZORIA_INSTALL_INSTALLED=installed, ZORIA_INSTALL_GITHUB=str(ROOT / "tests/fixtures/github"),
+                   ZORIA_DMI=dmi, TERM="xterm-256color", XDG_CACHE_HOME="/nonexistent/zoria-test-cache", PATH=f"{rcdir}:{os.environ['PATH']}")
+        env.pop("ZORIA_INSTALL_ANSWERS", None)
         env["NO_COLOR"] = "1" if mono else ""
         pid, fd = pty.fork()
         if pid == 0:
@@ -139,7 +144,7 @@ class Pages(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             spec = Path(temp) / "plan"
             spec.write_text("T\t" + "łąka" * 22 + "\nT\tLast package\nI\tgo\tContinue\nI\tcancel\tCancel\n")
-            cmd = [str(ROOT / "bin/revish-helper"), "tui", "--mode", "confirm",
+            cmd = [str(ROOT / "bin/zoria-helper"), "tui", "--mode", "confirm",
                    "--title", "Review", "--input", str(spec)]
             buf, seen = self.drive([("PgUp/PgDn", ["\x1b[6~"]), ("Last package", "q")],
                                    command=cmd, size=(16, 62), mono=True)
@@ -151,7 +156,7 @@ class Pages(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             spec = Path(temp) / "plan"
             spec.write_text("I\tgo\tContinue\n")
-            cmd = [str(ROOT / "bin/revish-helper"), "tui", "--mode", "confirm", "--input", str(spec)]
+            cmd = [str(ROOT / "bin/zoria-helper"), "tui", "--mode", "confirm", "--input", str(spec)]
             buf, _ = self.drive([("too small", "\rq")], command=cmd, size=(14, 58))
             self.assertNotIn("\x1b[?1049lgo", buf)
 

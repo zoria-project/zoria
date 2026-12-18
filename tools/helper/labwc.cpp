@@ -1,13 +1,13 @@
-// labwc.cpp — revish-helper labwc …: the labwc session's own configuration, written by one locked writer (settings, the
+// labwc.cpp — zoria-helper labwc …: the labwc session's own configuration, written by one locked writer (settings, the
 // preset's frame and the keys), and its small runtime operations (scripts/labwc-config.py, labwc-runtime.py).
 //
-//   revish-helper labwc generate                  render rc.xml, menu.xml, themerc-override, environment from the settings
-//   revish-helper labwc get                       the settings as one JSON object of strings
-//   revish-helper labwc set KEY VALUE             one setting, then a re-render (and labwc --reconfigure in the session)
-//   revish-helper labwc theme NAME COLORS [PALETTE]   a preset: its frame here, its colours everywhere else it paints
-//   revish-helper labwc shortcuts JSON            the user's own keys
-//   revish-helper labwc install                   labwc's folder taken over (the old one kept), autostart and portals written
-//   revish-helper labwc wallpaper current|set FILE · keyboard next|current · night|night-on [K]|night-off · screenshot MODE [DIR]
+//   zoria-helper labwc generate                  render rc.xml, menu.xml, themerc-override, environment from the settings
+//   zoria-helper labwc get                       the settings as one JSON object of strings
+//   zoria-helper labwc set KEY VALUE             one setting, then a re-render (and labwc --reconfigure in the session)
+//   zoria-helper labwc theme NAME COLORS [PALETTE]   a preset: its frame here, its colours everywhere else it paints
+//   zoria-helper labwc shortcuts JSON            the user's own keys
+//   zoria-helper labwc install                   labwc's folder taken over (the old one kept), autostart and portals written
+//   zoria-helper labwc wallpaper current|set FILE · keyboard next|current · night|night-on [K]|night-off · screenshot MODE [DIR]
 #include "labwc.hpp"
 #include "adapters/apps.hpp"
 #include "adapters/keys.hpp"
@@ -34,8 +34,8 @@ namespace fs = std::filesystem;
 namespace labwc {
 
 static std::string config() { return configHome(); }
-static std::string dir() { std::string d = env("REVISH_LABWC_CONFIG"); return d.empty() ? config() + "/labwc" : d; }
-static std::string stateFile() { return config() + "/revish/labwc.json"; }
+static std::string dir() { std::string d = env("ZORIA_LABWC_CONFIG"); return d.empty() ? config() + "/labwc" : d; }
+static std::string stateFile() { return config() + "/zoria/labwc.json"; }
 static std::string labwcProfile() { return profile::sessionProfile("labwc"); }
 
 static const char* IDLE[] = {"autoLock", "lockTimeout", "lockOnResume", "screenOff", "acSuspend", "batterySuspend", "lowBatterySuspend"};
@@ -140,7 +140,7 @@ static void bindShared(xml::Node& keyboard, const js::Value& s) {
             bind().add("action", {{"name", "Execute"}, {"command", command(what + "-on")}});
             bind({{"onRelease", "yes"}}).add("action", {{"name", "Execute"}, {"command", command(what + "-off")}});
         } else if (kind == "qs") bind().add("action", {{"name", "Execute"}, {"command", command(what)}});
-        else if (kind == "exec" || kind == "media") bind().add("action", {{"name", "Execute"}, {"command", what}});
+        else if (kind == "exec" || kind == "media") bind().add("action", {{"name", "Execute"}, {"command", keys::withRoot(what, g_root)}});
         else if (what == "close") bind().add("action", {{"name", "Close"}});
         else if (what == "fullscreen") bind().add("action", {{"name", "ToggleFullscreen"}});
         else if (what == "float") bind().add("action", {{"name", "ToggleMaximize"}});
@@ -182,7 +182,7 @@ void render(const js::Value& s) {
     xml::Node& theme = tree.add("theme");
     std::string name = s.has("theme") ? py::str(s["theme"]) : "CIRRUS";
     for (auto& c : name) c = char(toupper((unsigned char)c));
-    for (size_t p; (p = name.find("REVISH ")) != std::string::npos;) name.erase(p, 7);
+    for (size_t p; (p = name.find("ZORIA ")) != std::string::npos;) name.erase(p, 7);
     std::string key = presetKey(name);
     js::Value ft;
     bool haveFt = frameTokens(name, ft);                       // the same frame tokens Hyprland and Wayfire are rendered from
@@ -239,11 +239,11 @@ void render(const js::Value& s) {
     std::string qtTheme = trim(run({"sh", g_root + "/scripts/qt-theme.sh"}));
     if (qtTheme.empty()) qtTheme = "qt6ct";
     std::vector<std::pair<std::string, std::string>> envs = {
-        {"REVISH_COMPOSITOR", "labwc"}, {"XDG_CURRENT_DESKTOP", "labwc"}, {"XDG_SESSION_DESKTOP", "labwc"}, {"XDG_SESSION_TYPE", "wayland"},
+        {"ZORIA_COMPOSITOR", "labwc"}, {"XDG_CURRENT_DESKTOP", "labwc"}, {"XDG_SESSION_DESKTOP", "labwc"}, {"XDG_SESSION_TYPE", "wayland"},
         {"QT_QPA_PLATFORMTHEME", qtTheme}, {"QT_QPA_PLATFORM", "wayland"}, {"MOZ_ENABLE_WAYLAND", "1"}, {"XKB_DEFAULT_LAYOUT", xkbLayout},
         {"XKB_DEFAULT_VARIANT", py::str(s["variants"])}, {"XKB_DEFAULT_OPTIONS", py::str(s["switchKey"])},
         {"XCURSOR_THEME", py::str(s["cursorTheme"])}, {"XCURSOR_SIZE", py::str(s["cursorSize"])},
-        {"REVISH_BASE_CONFIG_HOME", config()}, {"XDG_CONFIG_HOME", labwcProfile()}};
+        {"ZORIA_BASE_CONFIG_HOME", config()}, {"XDG_CONFIG_HOME", labwcProfile()}};
     if (s["locale"].truthy()) envs.push_back({"LANG", py::str(s["locale"])});
     std::string envText;
     for (auto& [k, v] : envs) {
@@ -287,11 +287,11 @@ void render(const js::Value& s) {
     if (haveFt && !ft["titlebar"]["height"].truthy())            // a preset without title bars (RIO, MIDNIGHT): the border only
         rules.add("windowRule", {{"identifier", "*"}}).add("action", {{"name", "SetDecorations"}, {"decorations", "border"}});
     xml::indent(tree);
-    write(dir() + "/rc.xml", "<!-- Generated by ReviSH. Edit through ReviSH settings. -->\n" + xml::toString(tree) + "\n");
+    write(dir() + "/rc.xml", "<!-- Generated by ZORIA. Edit through ZORIA settings. -->\n" + xml::toString(tree) + "\n");
 
     xml::Node menuRoot;
     menuRoot.tag = "openbox_menu";
-    xml::Node& rootMenu = menuRoot.add("menu", {{"id", "root-menu"}, {"label", "ReviSH"}});
+    xml::Node& rootMenu = menuRoot.add("menu", {{"id", "root-menu"}, {"label", "ZORIA"}});
     const Menu* menu = &DEFAULT_ROOT_MENU;
     for (auto& [k, m] : ROOT_MENUS) if (k == key) menu = &m;
     for (auto& [label, target] : *menu) {
@@ -328,7 +328,7 @@ void render(const js::Value& s) {
     if (key == "aero")
         props.insert(props.end(), {{"window.active.title.bg", "SplitVertical"}, {"window.active.title.bg.colorTo", "#537fa6"},
                                    {"window.active.title.bg.color.splitTo", "#dcecf7"}, {"window.active.title.bg.colorTo.splitTo", "#9dbfd8"}});
-    std::string themerc = "# ReviSH native labwc decoration\n";
+    std::string themerc = "# ZORIA native labwc decoration\n";
     for (size_t i = 0; i < props.size(); i++) themerc += (i ? "\n" : "") + props[i].first + ": " + props[i].second;
     write(dir() + "/themerc-override", themerc + "\n");
 
@@ -346,7 +346,7 @@ void render(const js::Value& s) {
         for (size_t i = 0; i < values.size(); i++) out += (i ? ", " : "") + ("#ff" + values[i].substr(values[i].size() >= 6 ? values[i].size() - 6 : 0));
         return out;
     };
-    std::string palettePath = labwcProfile() + "/qt6ct/colors/revish.conf";
+    std::string palettePath = labwcProfile() + "/qt6ct/colors/zoria.conf";
     write(palettePath, "[ColorScheme]\n" + line("active_colors", roles) + "\n" + line("inactive_colors", roles) + "\n" + line("disabled_colors", disabled) + "\n");
     iniSet(ini, "Appearance", "color_scheme_path", palettePath);
     iniSet(ini, "Appearance", "custom_palette", "true");
@@ -354,8 +354,8 @@ void render(const js::Value& s) {
 }
 
 js::Value update(const js::Value& changes) {
-    makeDirs(config() + "/revish");
-    int lock = open((config() + "/revish/labwc.lock").c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
+    makeDirs(config() + "/zoria");
+    int lock = open((config() + "/zoria/labwc.lock").c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
     if (lock >= 0) flock(lock, LOCK_EX);
     js::Value s = load();
     for (auto& [k, v] : changes.o) s.set(k, v);
@@ -369,7 +369,7 @@ js::Value update(const js::Value& changes) {
         throw;
     }
     if (lock >= 0) close(lock);
-    if (!idleOnly && env("REVISH_COMPOSITOR") == "labwc" && !env("LABWC_PID").empty()) {
+    if (!idleOnly && env("ZORIA_COMPOSITOR") == "labwc" && !env("LABWC_PID").empty()) {
         int status = 0;
         run({"labwc", "--reconfigure"}, 15000, &status);
         if (status != 0) throw std::runtime_error("labwc --reconfigure failed");
@@ -419,21 +419,21 @@ static void copyTree(const fs::path& from, const fs::path& to) {
 static void install() {
     std::error_code ec;
     if (fs::exists(dir(), ec)) {
-        std::string backup = fs::path(dir()).parent_path().string() + "/labwc.before-revish-" + stamp();
+        std::string backup = fs::path(dir()).parent_path().string() + "/labwc.before-zoria-" + stamp();
         copyTree(dir(), backup);
         printf("Backup: %s\n", backup.c_str());
     }
     std::string qt = config() + "/qt6ct/qt6ct.conf";
-    if (exists(qt)) fs::copy_file(qt, config() + "/qt6ct/qt6ct.conf.before-revish-" + stamp(), ec);
+    if (exists(qt)) fs::copy_file(qt, config() + "/qt6ct/qt6ct.conf.before-zoria-" + stamp(), ec);
     js::Value initial = js::Value::object();
     if (!exists(stateFile())) {                               // the settings KDE has now, as the starting point
         int status = 0;
         std::string out;
         {
-            std::string old = env("REVISH_COMPOSITOR");
-            setenv("REVISH_COMPOSITOR", "", 1);
+            std::string old = env("ZORIA_COMPOSITOR");
+            setenv("ZORIA_COMPOSITOR", "", 1);
             out = run({"sh", g_root + "/scripts/kde-input.sh", "get"}, 30000, &status);
-            if (old.empty()) unsetenv("REVISH_COMPOSITOR"); else setenv("REVISH_COMPOSITOR", old.c_str(), 1);
+            if (old.empty()) unsetenv("ZORIA_COMPOSITOR"); else setenv("ZORIA_COMPOSITOR", old.c_str(), 1);
         }
         if (status == 0) {
             js::Value d = defaults(), got;
@@ -459,8 +459,8 @@ static void install() {
 static std::string runtimeState() {
     std::string base = env("XDG_STATE_HOME");
     if (base.empty()) base = env("HOME") + "/.local/state";
-    makeDirs(base + "/revish");
-    return base + "/revish";
+    makeDirs(base + "/zoria");
+    return base + "/zoria";
 }
 
 static int runtime(const std::string& action, const std::vector<std::string>& args) {
@@ -524,7 +524,7 @@ static int runtime(const std::string& action, const std::vector<std::string>& ar
         if (delayMs > 0 && delayMs <= 60000) usleep((useconds_t)(delayMs * 1000));
 
         bool clipOnly = endsWith(mode, "clip");
-        std::string cacheDir = env("XDG_CACHE_HOME", env("HOME") + "/.cache") + "/revish";
+        std::string cacheDir = env("XDG_CACHE_HOME", env("HOME") + "/.cache") + "/zoria";
         makeDirs(cacheDir);
         if (!clipOnly && !makeDirs(folder)) {
             run({"notify-send", "-a", "Screenshot", "Screenshot failed", "Cannot create folder: " + folder}, 5000);
@@ -640,10 +640,10 @@ int main(const std::vector<std::string>& args) {
         if (action == "install") { install(); return 0; }
         if (action == "generate") { update(js::Value::object()); return 0; }
     } catch (const std::exception& e) {
-        fprintf(stderr, "revish-helper labwc: %s\n", e.what());
+        fprintf(stderr, "zoria-helper labwc: %s\n", e.what());
         return 1;
     }
-    fprintf(stderr, "usage: revish-helper labwc generate|get|set KEY VALUE|theme NAME COLORS [PALETTE]|shortcuts JSON|install"
+    fprintf(stderr, "usage: zoria-helper labwc generate|get|set KEY VALUE|theme NAME COLORS [PALETTE]|shortcuts JSON|install"
                     "|wallpaper|keyboard|night|screenshot …\n");
     return 2;
 }

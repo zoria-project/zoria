@@ -39,7 +39,7 @@ def main():
                 try:
                     if d.name.isdigit():
                         e = (d / "environ").read_bytes().split(b"\0")
-                        if b"REVISH_APP=strata" in e and mine in e:
+                        if b"ZORIA_APP=strata" in e and mine in e:
                             return subprocess.run(["qs", "ipc", "--pid", d.name, "call", *a], env=env, capture_output=True, text=True, timeout=30).stdout.strip()
                 except OSError:
                     pass
@@ -48,7 +48,7 @@ def main():
         time.sleep(4)
         ipc("action", "setting", "config.journalMusic", "true")
         today = datetime.date.today().isoformat()
-        kept = Path(env["XDG_STATE_HOME"]) / "revish/strata"
+        kept = Path(env["XDG_STATE_HOME"]) / "zoria/strata"
         kept.mkdir(parents=True, exist_ok=True)
         H = 3600
         plays = [("Night Owls — Blue Hour", 9 * H + 120, 9 * H + 420), ("Night Owls — Blue Hour", 9 * H + 420, 9 * H + 460), ("Night Owls — Slow Train", 9 * H + 500, 9 * H + 800),
@@ -84,7 +84,7 @@ def main():
         panel("app", "plays", "song", "")
         time.sleep(1.5)
         subprocess.run(["grim", str(SHOTS / "strata-look-song.png")], env=env, check=True)
-        log = "".join(p.read_text(errors="replace") for p in Path(env["REVISH_WORK"]).glob("*.log"))
+        log = "".join(p.read_text(errors="replace") for p in Path(env["ZORIA_WORK"]).glob("*.log"))
         check("StrataPlays.qml" not in log, "no script error from the list")
     print("strata look: " + ("all good" if not fails else f"{len(fails)} failed"))
     return 1 if fails else 0

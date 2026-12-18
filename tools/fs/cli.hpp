@@ -3,7 +3,7 @@
 // only find this program and hand it their arguments. Every command, alias, translated action and message is as it
 // was in fish.
 //
-// The checkout is the folder above this program's (bin/..): scripts/app.sh, scripts/clipboard.sh, bin/revish-helper
+// The checkout is the folder above this program's (bin/..): scripts/app.sh, scripts/clipboard.sh, bin/zoria-helper
 // and `qs -p ROOT` come from there. The program run for the daemon's own commands (serve, 9p, drive, wires, plumb, ns,
 // unmount) is this one; ZORIA_DAEMON names another (the tests' stand-in).
 #pragma once
@@ -126,7 +126,7 @@ inline std::string mountPath() {
     if (m.empty()) m = env("ZAIAC_FS");   // the name until 2026-12-16
     if (!m.empty()) return m;
     if (isDir("/zoria") && exists("/zoria/README")) return "/zoria";
-    if (!env("REVISH_FS_MOUNT").empty()) return env("REVISH_FS_MOUNT");
+    if (!env("ZORIA_FS_MOUNT").empty()) return env("ZORIA_FS_MOUNT");
     if (!env("XDG_RUNTIME_DIR").empty()) return env("XDG_RUNTIME_DIR") + "/zoria";
     return "/tmp/zoria-" + std::to_string(getuid());
 }
@@ -202,7 +202,7 @@ inline bool automount(const Ctx& c, const std::string& mnt) {
     // 1. Prefer mounting through the running Quickshell so /zoria gets live desktop state
     if (!which("qs").empty()) {
         if (run({"qs", "-p", c.root, "ipc", "call", "zoriafs", "mount"}, nullptr, nullptr, true) != 0)
-            run({"qs", "-c", "revish", "ipc", "call", "zoriafs", "mount"}, nullptr, nullptr, true);
+            run({"qs", "-c", "zoria", "ipc", "call", "zoriafs", "mount"}, nullptr, nullptr, true);
         if (waitMount(mnt)) return true;
     }
     // 2. Standalone fallback (TTY / SSH / shell not running): start the daemon in the background
@@ -669,7 +669,7 @@ inline int dispatch(Ctx& c, const std::string& cmd, Args rest) {
     if (cmd == "weles") execArgs([&] { Args a{"sh", c.root + "/scripts/app.sh", "weles"}; a.insert(a.end(), rest.begin(), rest.end()); return a; }(), {fsEnv});
     if (cmd == "plugins") {
         if ((rest.size() == 1 && rest[0] == "list") || (rest.size() == 2 && has({"export", "verify", "restore"}, rest[0]))) {
-            Args a{c.root + "/bin/revish-helper", "plugins"};
+            Args a{c.root + "/bin/zoria-helper", "plugins"};
             a.insert(a.end(), rest.begin(), rest.end());
             execArgs(a);
         }

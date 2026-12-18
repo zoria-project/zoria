@@ -1,0 +1,14 @@
+{
+    "KPlugin": {
+        "Id": "zoria-shortcuts",
+        "Name": "ZORIA shortcuts",
+        "Description": "Global shortcuts for the ZORIA desktop environment",
+        "Authors": [{ "Name": "ZORIA" }],
+        "Version": "1.9",
+        "License": "MPL-2.0",
+        "EnabledByDefault": true
+    },
+    "X-Plasma-API": "javascript",
+    "X-Plasma-MainScript": "code/main.js",
+    "KPackageStructure": "KWin/Script"
+}

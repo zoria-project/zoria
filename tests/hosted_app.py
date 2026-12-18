@@ -28,7 +28,7 @@ def check(ok, what):
 def main():
     SHOTS.mkdir(parents=True, exist_ok=True)
     with session("standard") as env:
-        work = Path(env["REVISH_WORK"])
+        work = Path(env["ZORIA_WORK"])
         shell = int((work / "qs.pid").read_text())
 
         def ipc(*a):
@@ -109,7 +109,7 @@ def main():
             size = pss(pid)
             ipc("panel", "close", name)
             check(up and key == name and wait(lambda: not apps(), 4), f"{name}: a process of its own ({size} MB here), gone when closed")
-        strata = list((Path(env["XDG_STATE_HOME"]) / "revish/strata").glob("*.json"))
+        strata = list((Path(env["XDG_STATE_HOME"]) / "zoria/strata").glob("*.json"))
         check(len(strata) <= 1, f"and only the shell wrote the day's record ({len(strata)} file)")
 
         # the shell itself dies with an application open: the application goes too (the next shell starts its own)

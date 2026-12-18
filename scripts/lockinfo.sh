@@ -1,11 +1,11 @@
 #!/bin/sh
-# lockinfo.sh — run by the shell at startup, only does something when the ReviSH
+# lockinfo.sh — run by the shell at startup, only does something when the ZORIA
 # lock screen is installed (extras/install-lockscreen.sh):
 #   1. writes BootTime.qml (boot time, hostname, login) that the lock screen reads for its uptime
 #   2. re-links the shadow shell package, so Plasma updates that add files keep working
 SYS=/usr/share/plasma/shells/org.kde.plasma.desktop
 DST="${XDG_DATA_HOME:-$HOME/.local/share}/plasma/shells/org.kde.plasma.desktop"
-[ -f "$DST/.revish" ] || [ -f "$DST/.gits-unix" ] || exit 0
+[ -f "$DST/.zoria" ] || [ -f "$DST/.zaiac" ] || [ -f "$DST/.revish" ] || [ -f "$DST/.gits-unix" ] || exit 0
 
 # 2. keep every entry of the system package linked (except our lockscreen)
 if [ -d "$SYS" ]; then

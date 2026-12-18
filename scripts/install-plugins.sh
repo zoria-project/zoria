@@ -1,5 +1,5 @@
 #!/bin/sh
-# install-plugins.sh — the optional compositor plugins of ReviSH (PRESETS A.5, Appendix B #5): title bars and double borders on
+# install-plugins.sh — the optional compositor plugins of ZORIA (PRESETS A.5, Appendix B #5): title bars and double borders on
 # Hyprland, and the stock Wayfire plugins the presets use. Without them every preset still works with a plain frame.
 #
 #   install-plugins.sh            report what is installed and what would be done (changes nothing)
@@ -28,7 +28,7 @@ if have hyprpm; then
     fi
 else
     row "hyprpm" "not installed"
-    built="${REVISH_HYPR_PLUGINS:-${XDG_DATA_HOME:-$HOME/.local/share}/revish/hyprland-plugins}"
+    built="${ZORIA_HYPR_PLUGINS:-${XDG_DATA_HOME:-$HOME/.local/share}/zoria/hyprland-plugins}"
     if [ -f "$built/hyprbars.so" ]; then
         row "built without hyprpm" "$built ($(ls "$built" | grep -c '\.so$') plugins)"
     elif [ "$yes" = 1 ]; then
@@ -43,7 +43,7 @@ else
 fi
 
 echo
-echo "== Wayfire (stock plugins; the frame is one colour without the optional revish-deco plugin)"
+echo "== Wayfire (stock plugins; the frame is one colour without the optional zoria-deco plugin)"
 dir=""; for d in /usr/lib64/wayfire /usr/lib/wayfire; do [ -d "$d" ] && dir="$d"; done
 if [ -n "$dir" ]; then
     for p in decoration blur animate vswitch window-rules winshadows simple-tile ipc ipc-rules wsets; do

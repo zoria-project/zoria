@@ -35,7 +35,7 @@ def main():
     SHOTS.mkdir(parents=True, exist_ok=True)
     with session("porcelain", extra={"config.dockVisibility": "dodge"}) as env:
         def wf(method, data=None):
-            r = subprocess.run([str(ROOT / "bin/revish-helper"), "wf", method] + ([json.dumps(data)] if data is not None else []),
+            r = subprocess.run([str(ROOT / "bin/zoria-helper"), "wf", method] + ([json.dumps(data)] if data is not None else []),
                                env=env, capture_output=True, text=True)
             return json.loads(r.stdout or "null")
 

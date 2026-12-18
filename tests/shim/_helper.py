@@ -1,11 +1,11 @@
-"""The way into bin/revish-helper for the stand-in modules: build it when its source is newer, call a hook, map errors."""
+"""The way into bin/zoria-helper for the stand-in modules: build it when its source is newer, call a hook, map errors."""
 import json
 import os
 import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-HELPER = ROOT / "bin/revish-helper"
+HELPER = ROOT / "bin/zoria-helper"
 _built = False
 ERRORS = {"KeyError": KeyError, "ValueError": ValueError, "RuntimeError": RuntimeError}
 
@@ -35,7 +35,7 @@ def call(name, *args, env=None):
     try:
         out = json.loads(r.stdout)
     except ValueError:
-        raise RuntimeError(f"revish-helper testcall {name}: {r.stdout[-300:]}{r.stderr[-300:]}") from None
+        raise RuntimeError(f"zoria-helper testcall {name}: {r.stdout[-300:]}{r.stderr[-300:]}") from None
     if "error" in out:
         raise ERRORS.get(out["error"], RuntimeError)(out["message"])
     return out["ok"]

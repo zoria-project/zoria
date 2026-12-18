@@ -4,7 +4,7 @@
     python3 tests/raven_drive.py
 
 Settings → RAVEN "the drive" on: the shell starts RAVEN's own Syncthing (scripts/raven-sync.sh) in the session's own
-state folder, on the loopback only and not announced (REVISH_SYNC_LISTEN, REVISH_SYNC_ANNOUNCE: nothing reaches the
+state folder, on the loopback only and not announced (ZORIA_SYNC_LISTEN, ZORIA_SYNC_ANNOUNCE: nothing reaches the
 network); the panel's line says it runs; ADD A PHONE makes the QR code of this computer's id (an SVG). Then pairing
 through RAVEN: a second RAVEN ("birch", the engine alone, a made-up drive id) offers to share the drive, the offer is
 accepted, birch hears this computer's drive id and this computer's drive knows birch's. Off stops it.
@@ -49,9 +49,9 @@ def main():
     SHOTS.mkdir(parents=True, exist_ok=True)
     subprocess.run(["sh", str(ROOT / "scripts/build-apps.sh"), "--if-stale", "--only", "raven"], check=True)
     port, discover = free_port(), free_port(socket.SOCK_DGRAM)
-    extra = {"REVISH_SYNC_LISTEN": f"tcp://127.0.0.1:{free_port()}", "REVISH_SYNC_ANNOUNCE": "false",
-             "REVISH_RAVEN_PORT": str(port), "REVISH_RAVEN_DISCOVER": f"127.255.255.255:{discover}"}
-    tmp = Path(tempfile.mkdtemp(prefix="revish-ravendrive-"))
+    extra = {"ZORIA_SYNC_LISTEN": f"tcp://127.0.0.1:{free_port()}", "ZORIA_SYNC_ANNOUNCE": "false",
+             "ZORIA_RAVEN_PORT": str(port), "ZORIA_RAVEN_DISCOVER": f"127.255.255.255:{discover}"}
+    tmp = Path(tempfile.mkdtemp(prefix="zoria-ravendrive-"))
     birch = None
     with session("STANDARD", {"config.ravenName": "alder", "config.ravenDir": str(tmp / "inbox")}, env_extra=extra) as env:
         def ipc(*a):
@@ -76,7 +76,7 @@ def main():
                 break
         check(s.get("running") is True, f"switched on, RAVEN's Syncthing runs ({s})")
         check("folder" in s.get("summary", ""), f"the panel's line says what it holds ({s.get('summary')})")
-        home = Path(env["XDG_STATE_HOME"]) / "revish/raven-sync"
+        home = Path(env["XDG_STATE_HOME"]) / "zoria/raven-sync"
         check(home.is_dir() and not (Path.home() / ".config/syncthing/raven").exists(), "in the session's own state folder")
         ipc("raven", "drivePhone")
         time.sleep(3)

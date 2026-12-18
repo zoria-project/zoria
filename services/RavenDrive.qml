@@ -12,7 +12,7 @@ Singleton {
     id: root
     readonly property bool keeper: Panels.hostKey === ""
     readonly property string script: Quickshell.shellPath("scripts/raven-sync.sh")
-    readonly property string qrPath: (Quickshell.env("XDG_STATE_HOME") || (Quickshell.env("HOME") || "") + "/.local/state") + "/revish/raven-sync-id.svg"
+    readonly property string qrPath: (Quickshell.env("XDG_STATE_HOME") || (Quickshell.env("HOME") || "") + "/.local/state") + "/zoria/raven-sync-id.svg"
     property var state: ({})              // raven-sync.sh state: { running, id, devices, folders, offers, asking }
     property string error: ""
     property bool qrReady: false

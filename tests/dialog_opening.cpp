@@ -1,8 +1,8 @@
-#include "../integrations/wayfire/revish-deco/dialog.hpp"
+#include "../integrations/wayfire/zoria-deco/dialog.hpp"
 #include <cassert>
 
 int main() {
-    revish::dialog_opening_t d;
+    zoria::dialog_opening_t d;
     wf::toplevel_state_t s;
     wf::decoration_margins_t frame{1,1,1,38};
     wf::geometry_t area{0,30,1920,1050};

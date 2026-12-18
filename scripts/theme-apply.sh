@@ -2,15 +2,18 @@
 # theme-apply.sh — push the shell's palette out to the rest of the desktop.
 # Everything written here is user-level, in ~/.config and ~/.local/share. No root, ever.
 #
-#   theme-apply.sh --kde --alacritty --fish --name "ReviSH NORD" \
+#   theme-apply.sh --kde --alacritty --fish --name "ZORIA NORD" \
 #                  --bg '#1a1b26' --fg '#c0caf5' ... (every Theme key)
 #
 #   --kde        a KDE colour scheme (Plasma apps follow immediately)
-#   --alacritty  ~/.config/alacritty/revish.toml + one import line in alacritty.toml
-#   --fish       ~/.config/fish/conf.d/revish-colors.fish (new shells pick it up)
+#   --alacritty  ~/.config/alacritty/zoria.toml + one import line in alacritty.toml
+#   --fish       ~/.config/fish/conf.d/zoria-colors.fish (new shells pick it up)
 set -u
 
-NAME="ReviSH"
+# a session started under the shell's earlier names carries REVISH_* or ZAIAC_* (ROADMAP 75); never read in a test,
+# and a folder only inside $HOME
+[ -n "${ZORIA_BASE_CONFIG_HOME:-}${ZORIA_TEST:-}" ] || for _w in "${REVISH_BASE_CONFIG_HOME:-}" "${ZAIAC_BASE_CONFIG_HOME:-}"; do case "$_w" in "${HOME:-/-}"|"${HOME:-/-}"/*) ZORIA_BASE_CONFIG_HOME=$_w; break ;; esac; done
+NAME="ZORIA"
 tbg=""; tfg=""; taccent=""; tcritical=""; tamber=""
 KEEP_QT=0; DO_KDE=0; DO_ALA=0; DO_FISH=0
 bg=""; bgAlt=""; bgRaised=""; fg=""; fgDim=""; fgFaint=""
@@ -62,7 +65,7 @@ rgb() {                                                # "#rrggbb" -> "r,g,b"
 }
 hash6() { printf '#%s' "$(six "$1")"; }
 
-helper="$(dirname "$0")/../bin/revish-helper"
+helper="$(dirname "$0")/../bin/zoria-helper"
 CFG=$("$helper" profile path) || exit 1
 # Only a KDE session gets a Plasma colour scheme: labwc, Hyprland and Wayfire write into their private profile and never
 # call plasma-apply-colorscheme (that would repaint KDE from another desktop).
@@ -77,12 +80,12 @@ if [ "$DO_KDE" = 1 ]; then
     dir="$DATA/color-schemes"
     mkdir -p "$dir"
     # Re-applying a rewritten file under the same id is a no-op in Plasma: it sees that
-    # ReviSH is already active and does not notify running applications. Give every distinct
+    # ZORIA is already active and does not notify running applications. Give every distinct
     # palette a stable id so a real colour change always changes General/ColorScheme too.
     slug=$(printf '%s' "$NAME" | tr '[:lower:]' '[:upper:]' | tr -cs 'A-Z0-9' '-' | sed 's/^-//;s/-$//' | cut -c1-32)
     [ -n "$slug" ] || slug=PALETTE
     sum=$(printf '%s' "$bg|$bgAlt|$bgRaised|$fg|$fgDim|$fgFaint|$line|$lineDim|$accent|$onAccent|$critical|$amber" | cksum | awk '{print $1}')
-    SCHEME_ID="ReviSH-$slug-$sum"
+    SCHEME_ID="ZORIA-$slug-$sum"
     f="$dir/$SCHEME_ID.colors"
     cat >"$f" <<EOF
 [General]
@@ -187,11 +190,11 @@ EOF
     elif command -v qdbus >/dev/null 2>&1; then
         qdbus org.kde.KWin /KWin reconfigure >/dev/null 2>&1 || true
     fi
-elif [ "$KEEP_QT" = 0 ] && [ "$CFG" != "${REVISH_BASE_CONFIG_HOME:-${XDG_CONFIG_HOME:-$HOME/.config}}" ] && [ -d "$CFG" ]; then
+elif [ "$KEEP_QT" = 0 ] && [ "$CFG" != "${ZORIA_BASE_CONFIG_HOME:-${XDG_CONFIG_HOME:-$HOME/.config}}" ] && [ -d "$CFG" ]; then
     # Native isolated profile (Hyprland, Wayfire, labwc): the private profile's kdeglobals, never ~/.config/kdeglobals.
     # KDE's applications (Gwenview, Dolphin, Kate, Ark…) do not take their palette from it outside Plasma: there they
     # pick a colour scheme BY NAME (UiSettings/ColorScheme, else light Breeze) from the color-schemes folder, and paint
-    # every toolbar and status bar with it. So the same colours are also one scheme file, ReviSH-Live.colors, and the
+    # every toolbar and status bar with it. So the same colours are also one scheme file, ZORIA-Live.colors, and the
     # profile names it; that file is the only thing written outside the profile (KDE merely lists one more scheme).
     pbgAlt=${bgAlt:-$bg}; pbgRaised=${bgRaised:-$pbgAlt}; pfgDim=${fgDim:-$fg}
     pline=${line:-$accent}; ponAccent=${onAccent:-$bg}
@@ -235,10 +238,10 @@ smallestReadableFont=$f,8,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"
         /^BackgroundNormal=/ { bg=lum($2) }
         /^Foreground/ { print $1 "=" readable($2,bg); next }
         { print }
-    ' >"$pfile.revish.tmp" <<EOF
+    ' >"$pfile.zoria.tmp" <<EOF
 [General]
-ColorScheme=ReviSH-Live
-Name=ReviSH-Live
+ColorScheme=ZORIA-Live
+Name=ZORIA-Live
 $fonts
 
 [KDE]
@@ -305,21 +308,21 @@ ForegroundNormal=$(rgb "$fg")
 ForegroundInactive=$(rgb "$pfgDim")
 EOF
     # a test session without a data folder of its own never writes into yours
-    if [ -z "${REVISH_TEST:-}" ] || [ -n "${XDG_DATA_HOME:-}" ]; then
-        mkdir -p "$DATA/color-schemes" && cp "$pfile.revish.tmp" "$DATA/color-schemes/.ReviSH-Live.colors.tmp" &&
-            mv -f "$DATA/color-schemes/.ReviSH-Live.colors.tmp" "$DATA/color-schemes/ReviSH-Live.colors"
+    if [ -z "${ZORIA_TEST:-}" ] || [ -n "${XDG_DATA_HOME:-}" ]; then
+        mkdir -p "$DATA/color-schemes" && cp "$pfile.zoria.tmp" "$DATA/color-schemes/.ZORIA-Live.colors.tmp" &&
+            mv -f "$DATA/color-schemes/.ZORIA-Live.colors.tmp" "$DATA/color-schemes/ZORIA-Live.colors"
     fi
     # under KDE's own platform theme (scripts/qt-theme.sh) no scheme is named: a named one is "the application's own
     # choice", and an application with a choice of its own ignores every later change
-    if [ "${QT_QPA_PLATFORMTHEME:-}" = kde ]; then printf '\n' >>"$pfile.revish.tmp"
-    else printf '\n[UiSettings]\nColorScheme=ReviSH-Live\n\n' >>"$pfile.revish.tmp"; fi
+    if [ "${QT_QPA_PLATFORMTHEME:-}" = kde ]; then printf '\n' >>"$pfile.zoria.tmp"
+    else printf '\n[UiSettings]\nColorScheme=ZORIA-Live\n\n' >>"$pfile.zoria.tmp"; fi
     if [ -f "$pfile" ]; then
         # what is not colours stays: the icon theme, the widget style, the fonts (the look adapter writes them)
-        awk '/^\[(Icons|WM)\]/{p=1;print;next} /^\[/{p=0} p{print}' "$pfile" >>"$pfile.revish.tmp"
+        awk '/^\[(Icons|WM)\]/{p=1;print;next} /^\[/{p=0} p{print}' "$pfile" >>"$pfile.zoria.tmp"
     fi
-    mv -f "$pfile.revish.tmp" "$pfile"
+    mv -f "$pfile.zoria.tmp" "$pfile"
     # the running KDE applications take the colours again (a test says so itself: its bus is its own)
-    if { [ -z "${REVISH_TEST:-}" ] || [ -n "${REVISH_KDE_SIGNAL:-}" ]; } && command -v dbus-send >/dev/null 2>&1; then
+    if { [ -z "${ZORIA_TEST:-}" ] || [ -n "${ZORIA_KDE_SIGNAL:-}" ]; } && command -v dbus-send >/dev/null 2>&1; then
         dbus-send --session --type=signal /KGlobalSettings org.kde.KGlobalSettings.notifyChange int32:0 int32:0 >/dev/null 2>&1 || true
     fi
 fi
@@ -331,7 +334,7 @@ if [ -n "$tbg" ]; then lineDim=$fg; fgDim=$fg; fi
 
 # ------------------------------------------------------------------ alacritty
 if [ "$DO_ALA" = 1 ] && [ -d "$CFG/alacritty" ]; then
-    f="$CFG/alacritty/revish.toml"
+    f="$CFG/alacritty/zoria.toml"
     "$helper" terminal palette toml "$bg" "$fg" "$accent" "$critical" "$amber" >"$f.tmp" || exit 1
     mv "$f.tmp" "$f"
     main="$CFG/alacritty/alacritty.toml"
@@ -343,7 +346,7 @@ fi
 for term in foot:ini:foot.ini kitty:conf:kitty.conf; do
     name=${term%%:*}; rest=${term#*:}; ext=${rest%%:*}; main=${rest#*:}
     if [ "$DO_ALA" = 1 ] && [ -d "$CFG/$name" ]; then
-        f="$CFG/$name/revish.$ext"
+        f="$CFG/$name/zoria.$ext"
         "$helper" terminal palette "$name" "$bg" "$fg" "$accent" "$critical" "$amber" >"$f.tmp" || exit 1
         mv "$f.tmp" "$f"
         "$helper" terminal include "$name" "$CFG/$name/$main" "$f" || exit 1
@@ -354,14 +357,14 @@ done
 # ------------------------------------------------------------------ fish
 if [ "$DO_FISH" = 1 ] && [ -d "$CFG/fish" ]; then
     mkdir -p "$CFG/fish/conf.d"
-    f="$CFG/fish/conf.d/revish-colors.fish"
+    f="$CFG/fish/conf.d/zoria-colors.fish"
     "$helper" terminal palette fish "$bg" "$fg" "$accent" "$critical" "$amber" >"$f.tmp" || exit 1
     mv "$f.tmp" "$f"
-    cat >"$CFG/fish/conf.d/revish-refresh.fish" <<'EOF'
+    cat >"$CFG/fish/conf.d/zoria-refresh.fish" <<'EOF'
 # Reload generated colours at each prompt after a theme switch.
-set -g __revish_colors_path (path dirname (status filename))/revish-colors.fish
-function __revish_refresh_colors --on-event fish_prompt
-    test -f "$__revish_colors_path"; and source "$__revish_colors_path"
+set -g __zoria_colors_path (path dirname (status filename))/zoria-colors.fish
+function __zoria_refresh_colors --on-event fish_prompt
+    test -f "$__zoria_colors_path"; and source "$__zoria_colors_path"
 end
 EOF
     echo "fish: colours written"

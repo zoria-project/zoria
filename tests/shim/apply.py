@@ -1,4 +1,4 @@
-"""apply: applying a preset (revish-helper apply, and its functions through testcall)."""
+"""apply: applying a preset (zoria-helper apply, and its functions through testcall)."""
 import json
 import os
 from pathlib import Path

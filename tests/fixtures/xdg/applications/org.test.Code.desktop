@@ -3,5 +3,5 @@ Type=Application
 Name=Code
 Comment=Test application for the screenshot references
 Exec=true
-Icon=revish-test-code
+Icon=zoria-test-code
 Categories=Development;IDE;

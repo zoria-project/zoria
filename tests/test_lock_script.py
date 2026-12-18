@@ -14,13 +14,13 @@ SCRIPT = ROOT / "scripts/labwc-lock.sh"
 
 class LockOnce(unittest.TestCase):
     def setUp(self):
-        self.tmp = Path(tempfile.mkdtemp(prefix="revish-lock-"))
+        self.tmp = Path(tempfile.mkdtemp(prefix="zoria-lock-"))
         fake = self.tmp / "fake"
         fake.mkdir()
         self.marker = self.tmp / "started"
         (fake / "hyprlock").write_text(f'#!/bin/sh\necho "$@" > "{self.marker}"\n')      # records that it was started
         (fake / "hyprlock").chmod(0o755)
-        self.env = {**os.environ, "PATH": f"{fake}:{os.environ['PATH']}", "XDG_CONFIG_HOME": str(self.tmp), "REVISH_BASE_CONFIG_HOME": str(self.tmp)}
+        self.env = {**os.environ, "PATH": f"{fake}:{os.environ['PATH']}", "XDG_CONFIG_HOME": str(self.tmp), "ZORIA_BASE_CONFIG_HOME": str(self.tmp)}
 
     def tearDown(self):
         shutil.rmtree(self.tmp, ignore_errors=True)

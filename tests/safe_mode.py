@@ -1,4 +1,4 @@
-"""Safe mode (ROADMAP 35) in a private labwc session: started with REVISH_SAFE=1 (as the session's supervisor does after
+"""Safe mode (ROADMAP 35) in a private labwc session: started with ZORIA_SAFE=1 (as the session's supervisor does after
 the shell died right after starting twice) the shell puts the settings aside, comes up on its defaults and says so;
 PUT THEM BACK restores them and reloads; nothing is deleted on the way.
 
@@ -29,7 +29,7 @@ def check(ok, what):
 def main():
     SHOTS.mkdir(parents=True, exist_ok=True)
     with session("GHOST") as env:
-        work = Path(env["REVISH_WORK"])
+        work = Path(env["ZORIA_WORK"])
 
         def ipc(*a):
             return subprocess.run(["qs", "-p", str(ROOT), "ipc", "call", *a], env=env, capture_output=True, text=True, timeout=20).stdout.strip()
@@ -57,10 +57,10 @@ def main():
 
         os.kill(int((work / "qs.pid").read_text()), signal.SIGKILL)
         time.sleep(1.5)
-        env2 = dict(env, REVISH_SAFE="1")
+        env2 = dict(env, ZORIA_SAFE="1")
         shell = wl.own_shell(env2, subprocess.Popen(["qs", "-p", str(ROOT)], env=env2, stdout=open(work / "qs-safe.log", "w"), stderr=subprocess.STDOUT))
         (work / "qs.pid").write_text(str(shell.pid))
-        env["REVISH_TEST_QS_PID"] = str(shell.pid)
+        env["ZORIA_TEST_QS_PID"] = str(shell.pid)
         s = wait(lambda s: s.get("notice"))
         aside = Path(s.get("aside") or "/nonexistent")
         check(s.get("safe") and s.get("notice") and s.get("preset") == "", f"started in safe mode: the defaults, and it says so ({s.get('preset')!r})")

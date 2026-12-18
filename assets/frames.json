@@ -119,7 +119,7 @@
         "inactive": "#E6F4FF66"
       },
       "cursor": {
-        "theme": "revish-cirrus",
+        "theme": "zoria-cirrus",
         "size": 24
       },
       "titlebar.blur": true,
@@ -159,7 +159,7 @@
       "win.placement": "cascade",
       "wayfire.frame": "title",
       "cursor": {
-        "theme": "revish-slab-workspace",
+        "theme": "zoria-slab-workspace",
         "size": 24
       },
       "places": 4
@@ -208,7 +208,7 @@
       "win.placement": "center",
       "titlebar.blur": true,
       "cursor": {
-        "theme": "revish-porcelain",
+        "theme": "zoria-porcelain",
         "size": 24
       }
     },
@@ -255,7 +255,7 @@
       "focus.dim": 0.05,
       "titlebar.blur": true,
       "cursor": {
-        "theme": "revish-aurora",
+        "theme": "zoria-aurora",
         "size": 24
       }
     },
@@ -301,7 +301,7 @@
       "win.placement": "smart",
       "focus.dim": 0.1,
       "cursor": {
-        "theme": "revish-neon",
+        "theme": "zoria-neon",
         "size": 24
       }
     },
@@ -341,7 +341,7 @@
       "win.placement": "center",
       "wayfire.frame": "title",
       "cursor": {
-        "theme": "revish-polar",
+        "theme": "zoria-polar",
         "size": 24
       }
     },
@@ -377,7 +377,7 @@
       "win.placement": "smart",
       "wayfire.frame": "title",
       "cursor": {
-        "theme": "revish-black-red",
+        "theme": "zoria-black-red",
         "size": 24
       }
     },
@@ -722,7 +722,7 @@
       "win.placement": "center",
       "titlebar.blur": true,
       "cursor": {
-        "theme": "revish-porcelain",
+        "theme": "zoria-porcelain",
         "size": 24
       }
     },
@@ -770,7 +770,7 @@
       "win.placement": "center",
       "titlebar.blur": true,
       "cursor": {
-        "theme": "revish-porcelain",
+        "theme": "zoria-porcelain",
         "size": 24
       }
     },
@@ -814,7 +814,7 @@
         "inactive": "#E6F4FF66"
       },
       "cursor": {
-        "theme": "revish-cirrus",
+        "theme": "zoria-cirrus",
         "size": 24
       },
       "titlebar.blur": true,
@@ -866,7 +866,7 @@
         "inactive": "#E6F4FF66"
       },
       "cursor": {
-        "theme": "revish-cirrus",
+        "theme": "zoria-cirrus",
         "size": 24
       },
       "titlebar.blur": true,
@@ -989,7 +989,7 @@
       "win.placement": "cascade",
       "wayfire.frame": "title",
       "cursor": {
-        "theme": "revish-slab-workspace",
+        "theme": "zoria-slab-workspace",
         "size": 24
       },
       "places": 4
@@ -1022,7 +1022,7 @@
       "win.placement": "cascade",
       "wayfire.frame": "title",
       "cursor": {
-        "theme": "revish-slab-workspace",
+        "theme": "zoria-slab-workspace",
         "size": 24
       },
       "places": 4

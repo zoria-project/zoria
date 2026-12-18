@@ -1,9 +1,9 @@
 // settings.cpp — two settings backends (scripts/native_input.py, system_settings.py, desktop_settings.py's contract):
 //
-//   revish-helper input get                  the INPUT, cursor, icon and workspace settings of Hyprland and Wayfire, as strings
-//   revish-helper input set KEY VALUE        remember one (~/.config/revish/input.json) and re-render the compositor's files
-//   revish-helper system read                the system settings the TUNER shows, with what can be set where
-//   revish-helper system set KEY JSON        one of them, validated, through the service that owns it; then a read
+//   zoria-helper input get                  the INPUT, cursor, icon and workspace settings of Hyprland and Wayfire, as strings
+//   zoria-helper input set KEY VALUE        remember one (~/.config/zoria/input.json) and re-render the compositor's files
+//   zoria-helper system read                the system settings the TUNER shows, with what can be set where
+//   zoria-helper system set KEY JSON        one of them, validated, through the service that owns it; then a read
 //
 // Nothing in `input` reads or writes a KDE file. KConfig in `system` is a storage adapter for KDE sessions only; the time,
 // power profiles and default applications keep their own authorities (timedated, power-profiles-daemon, xdg-mime).
@@ -45,7 +45,7 @@ static const std::vector<Field>& fields() {
     return f;
 }
 static const Field* field(const std::string& k) { for (auto& f : fields()) if (f.key == k) return &f; return nullptr; }
-static std::string stateFile() { return configHome() + "/revish/input.json"; }
+static std::string stateFile() { return configHome() + "/zoria/input.json"; }
 
 static js::Value load() {
     std::string text;
@@ -94,7 +94,7 @@ js::Value get() {
         if (f.key == "iconTheme" && !value.truthy()) value = defaultIconTheme();
         if (f.key == "cursorTheme" && !value.truthy()) value = env("XCURSOR_THEME", "default");
         if (f.key == "desktops" && !value.truthy()) {
-            std::string t = trim(readFile(configHome() + "/revish/places"));
+            std::string t = trim(readFile(configHome() + "/zoria/places"));
             bool digits = !t.empty() && t.find_first_not_of("0123456789") == std::string::npos;
             value = digits ? js::Value(strtoll(t.c_str(), nullptr, 10)) : js::Value(4);
         }
@@ -174,7 +174,7 @@ int main(const std::vector<std::string>& args) {
         try { set(args[1], args[2]); } catch (const std::exception& e) { fprintf(stderr, "%s\n", e.what()); return 1; }
         return 0;
     }
-    fprintf(stderr, "usage: revish-helper input get | set KEY VALUE\n");
+    fprintf(stderr, "usage: zoria-helper input get | set KEY VALUE\n");
     return 1;
 }
 
@@ -428,7 +428,7 @@ int main(const std::vector<std::string>& args) {
             if (args.size() < 3) throw std::invalid_argument("the JSON object must be str, bytes or bytearray, not NoneType");
             set(args[1], js::parse(args[2]));
         } else if (args.empty() || args[0] != "read") {
-            fprintf(stderr, "usage: revish-helper system read | set KEY JSON\n");
+            fprintf(stderr, "usage: zoria-helper system read | set KEY JSON\n");
             return 2;
         }
         printf("%s\n", py::dumps(read()).c_str());

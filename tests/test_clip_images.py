@@ -10,10 +10,10 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts/clipboard.sh"
-TOOL = ROOT / "bin/revish-imaging"
+TOOL = ROOT / "bin/zoria-imaging"
 
 
-@unittest.skipUnless(shutil.which("cliphist") and TOOL.exists(), "needs cliphist and revish-imaging")
+@unittest.skipUnless(shutil.which("cliphist") and TOOL.exists(), "needs cliphist and zoria-imaging")
 class ClipImages(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -23,7 +23,7 @@ class ClipImages(unittest.TestCase):
         self.env = dict(PATH=tmp+":"+os.environ["PATH"], HOME=tmp, XDG_CACHE_HOME=tmp,
                         XDG_CONFIG_HOME=tmp, XDG_RUNTIME_DIR=tmp, LANG="C.UTF-8",
                         QT_QPA_PLATFORM="offscreen", QT_QUICK_BACKEND="software",
-                        DBUS_SESSION_BUS_ADDRESS="disabled:", REVISH_TEST="1", REVISH_NO_FS="1")
+                        DBUS_SESSION_BUS_ADDRESS="disabled:", ZORIA_TEST="1", ZORIA_NO_FS="1")
         copy = self.root / "wl-copy"
         copy.write_text('#!/bin/sh\necho "$*" > "$HOME/type"\ncat > "$HOME/selection"\n')
         copy.chmod(0o755)

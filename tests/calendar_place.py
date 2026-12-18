@@ -33,7 +33,7 @@ def case(preset, name, settings=()):
             return subprocess.run(["qs", "-p", str(ROOT), "ipc", "call", *a], env=env, capture_output=True, text=True, timeout=30).stdout.strip()
 
         def wf(method, data):
-            subprocess.run([str(ROOT / "bin/revish-helper"), "wf", method, json.dumps(data)], env=env, capture_output=True, text=True)
+            subprocess.run([str(ROOT / "bin/zoria-helper"), "wf", method, json.dumps(data)], env=env, capture_output=True, text=True)
 
         def shot(tag):
             p = SHOTS / f"calendar-{name}-{tag}.png"

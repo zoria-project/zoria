@@ -1,0 +1,14 @@
+# ZORIA: after Hyprland is installed or updated, rebuild the title-bar plugins (hyprbars, borders-plus-plus) for the new
+# build, as the user who built them, in the background so pacman is not held up. Does nothing when they were never built
+# (scripts/build-hyprland-plugins.sh --if-stale). Staged by install.sh with this checkout's path and your user name.
+# -s /bin/sh: the command is sh, whatever the user's login shell (fish, nushell) makes of it.
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Package
+Target = hyprland
+
+[Action]
+Description = ZORIA: rebuilding the Hyprland title-bar plugins in the background (log: ~/.cache/zoria/hyprland-plugins-rebuild.log)
+When = PostTransaction
+Exec = /usr/bin/runuser -l @USER@ -s /bin/sh -c "mkdir -p ~/.cache/zoria && setsid nice -n 10 sh '@ROOT@/scripts/build-hyprland-plugins.sh' --if-stale >~/.cache/zoria/hyprland-plugins-rebuild.log 2>&1 </dev/null &"

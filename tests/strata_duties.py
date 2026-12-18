@@ -32,8 +32,8 @@ def main():
             fails.append(what)
 
     SHOTS.mkdir(parents=True, exist_ok=True)
-    entries = Path(tempfile.mkdtemp(prefix="revish-journal-"))
-    with session("VESPER", env_extra={"REVISH_JOURNAL_DIR": str(entries)}) as env:
+    entries = Path(tempfile.mkdtemp(prefix="zoria-journal-"))
+    with session("VESPER", env_extra={"ZORIA_JOURNAL_DIR": str(entries)}) as env:
         def call(*a):
             return subprocess.run(["qs", "-p", str(ROOT), "ipc", "call", "strata", *a], env=env, capture_output=True, text=True, timeout=30).stdout.strip()
 
@@ -75,7 +75,7 @@ def main():
         call("remind")
         time.sleep(1.5)
         check(duties()["lastReminder"] in ("TASK call the bank",), f"the task whose time has come is announced ({duties()['lastReminder']})")
-        kept = Path(env["XDG_STATE_HOME"]) / "revish/strata/duties.json"
+        kept = Path(env["XDG_STATE_HOME"]) / "zoria/strata/duties.json"
         said = json.loads(kept.read_text()).get("reminded", {})
         check(list(said) == [f"{timed}@{today.isoformat()}"], f"once, and not the habit whose time has not come ({list(said)})")
 
@@ -132,7 +132,7 @@ def main():
         check(row.get("spent") == 1, f"a countdown run out notes its minutes on the task ({row}, {timers})")
 
         # the list as a calendar of the shell's own, for a phone: timed tasks with an alarm, the daily habit repeating
-        cal = (Path(env["XDG_STATE_HOME"]) / "revish/strata/tasks.ics").read_bytes().decode() if (Path(env["XDG_STATE_HOME"]) / "revish/strata/tasks.ics").exists() else ""
+        cal = (Path(env["XDG_STATE_HOME"]) / "zoria/strata/tasks.ics").read_bytes().decode() if (Path(env["XDG_STATE_HOME"]) / "zoria/strata/tasks.ics").exists() else ""
         check(cal.startswith("BEGIN:VCALENDAR\r\n") and cal.rstrip().endswith("END:VCALENDAR"), f"STRATA keeps its list as a calendar file ({cal[:40]!r} … {cal[-20:]!r})")
         check("SUMMARY:call the bank" in cal and "BEGIN:VALARM" in cal, "a task with a time is an event with an alarm")
         check("RRULE:FREQ=DAILY" in cal and "SUMMARY:water the plants" in cal, "a habit with a time repeats every day")
@@ -149,12 +149,12 @@ def main():
         subprocess.run(["grim", str(SHOTS / "strata-duties.png")], env=env)
 
         # the test's own shell ends (by its pid, never by the configuration's name: that is the user's shell too) and
-        # another starts in its place; the IPC follows it (tests/bin/qs reads REVISH_TEST_QS_PID)
-        os.kill(int(env["REVISH_TEST_QS_PID"]), signal.SIGTERM)
+        # another starts in its place; the IPC follows it (tests/bin/qs reads ZORIA_TEST_QS_PID)
+        os.kill(int(env["ZORIA_TEST_QS_PID"]), signal.SIGTERM)
         time.sleep(2)
-        log = open(Path(env["REVISH_WORK"]) / "shell-again.log", "w")
+        log = open(Path(env["ZORIA_WORK"]) / "shell-again.log", "w")
         again = subprocess.Popen(["qs", "-p", str(ROOT)], env=env, stdout=log, stderr=subprocess.STDOUT)
-        env["REVISH_TEST_QS_PID"] = str(again.pid)
+        env["ZORIA_TEST_QS_PID"] = str(again.pid)
         try:
             time.sleep(8)
             d = duties()

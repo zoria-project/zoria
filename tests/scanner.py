@@ -100,7 +100,7 @@ def run(comp, shots=None):
             check(target not in clients(), "kill")
         elif comp == "wayfire":
             def views():
-                r = subprocess.run([str(ROOT / "bin/revish-helper"), "wf", "window-rules/list-views"], env=env, capture_output=True, text=True)
+                r = subprocess.run([str(ROOT / "bin/zoria-helper"), "wf", "window-rules/list-views"], env=env, capture_output=True, text=True)
                 return {str(v["id"]): v for v in json.loads(r.stdout) if v.get("role") == "toplevel"}
             vid = calm["id"]
             ipc("action", "scanMenu", vid, str(calm["x"] + 200), str(calm["y"] + 200))

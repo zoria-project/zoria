@@ -60,11 +60,11 @@ def main():
         return 0
     subprocess.run(["sh", str(ROOT / "scripts/build-fs.sh"), "--if-stale"], check=True)
 
-    hold = Path(tempfile.mkdtemp(prefix="revish-zoria-"))
+    hold = Path(tempfile.mkdtemp(prefix="zoria-zoria-"))
     mnt = hold / "my mount"                                     # a path of our own, with a space in it
     opened = []
     try:
-        with session("STANDARD", env_extra={"REVISH_FS_MOUNT": str(mnt)}) as env:
+        with session("STANDARD", env_extra={"ZORIA_FS_MOUNT": str(mnt)}) as env:
             def ipc(target, *a):
                 return subprocess.run(["qs", "-p", str(ROOT), "ipc", "call", target, *a], env=env, capture_output=True, text=True, timeout=30).stdout.strip()
 
@@ -195,7 +195,7 @@ def main():
             check(bool(unpinned), f"rm pins/ID: the pins are what they were ({shell_pins()} / {start})")
 
             # ---------------------------------------------------------------- tasks
-            duties = Path(env["XDG_STATE_HOME"]) / "revish/strata/duties.json"
+            duties = Path(env["XDG_STATE_HOME"]) / "zoria/strata/duties.json"
 
             def tasks():
                 try:

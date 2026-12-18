@@ -1,10 +1,10 @@
-"""install.sh's questions (the compositors, the look, optional software, what ReviSH's features use, the author's other
+"""install.sh's questions (the compositors, the look, optional software, what ZORIA's features use, the author's other
 programs from GitHub) and the plan it shows. Run with --plan: nothing is installed, downloaded or changed; the packages
-"on this computer" and GitHub's answers are stand-ins (REVISH_INSTALL_INSTALLED, tests/fixtures/github).
+"on this computer" and GitHub's answers are stand-ins (ZORIA_INSTALL_INSTALLED, tests/fixtures/github).
 
 The second half keeps the first deployment's faults fixed (2026-12-05): names glued across categories, a feature picked
 by its number that was another one, hints that named a range that was not there, descriptions cut off, a setup that
-went on after pacman had failed, a login screen without ReviSH's entries, a silent build."""
+went on after pacman had failed, a login screen without ZORIA's entries, a silent build."""
 import json
 import os
 import subprocess
@@ -22,15 +22,19 @@ class Wizard(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             a = Path(tmp) / "answers"
             a.write_text("\n".join(answers) + "\n")
-            env = dict(os.environ, REVISH_INSTALL_ANSWERS=str(a), REVISH_INSTALL_INSTALLED=installed, REVISH_INSTALL_GITHUB=str(ROOT / "tests/fixtures/github"),
-                       REVISH_DMI=dmi, NO_COLOR="1", XDG_CACHE_HOME=str(Path(tmp) / "cache"))
+            rc = Path(tmp) / "bin/rc"                                  # rc as if installed, whatever this computer has
+            rc.parent.mkdir()
+            rc.write_text("#!/bin/sh\n")
+            rc.chmod(0o755)
+            env = dict(os.environ, ZORIA_INSTALL_ANSWERS=str(a), ZORIA_INSTALL_INSTALLED=installed, ZORIA_INSTALL_GITHUB=str(ROOT / "tests/fixtures/github"),
+                       ZORIA_DMI=dmi, NO_COLOR="1", XDG_CACHE_HOME=str(Path(tmp) / "cache"), PATH=f"{rc.parent}:{os.environ['PATH']}")
             r = subprocess.run(["sh", str(ROOT / "install.sh"), *args], env=env, capture_output=True, text=True, timeout=120, stdin=subprocess.DEVNULL)
-            self.assertFalse((Path(tmp) / "cache/revish/install").exists(), "--plan downloads nothing")
+            self.assertFalse((Path(tmp) / "cache/zoria/install").exists(), "--plan downloads nothing")
             self.assertEqual(r.returncode, 0, r.stderr[-400:])
             return r.stdout
 
     # the answers, in order: compositors, look, interface (desktop or CART first), terminals, file managers, browsers,
-    # media, virtual machines, containers, local AI, login screen, ReviSH's own, ZORIA's parts (numbers switch them),
+    # media, virtual machines, containers, local AI, login screen, ZORIA's own, ZORIA's parts (numbers switch them),
     # GitHub (y/n), which programs
     QUIET = ["", "", "", "", "", "", "", "", "", "", "", "", "", "n"]
 
@@ -60,10 +64,10 @@ class Wizard(unittest.TestCase):
 
     def test_sddm_only_plan_uses_active_preset(self):
         with tempfile.TemporaryDirectory() as tmp:
-            cfg = Path(tmp) / "revish"
+            cfg = Path(tmp) / "zoria"
             cfg.mkdir()
             (cfg / "preset").write_text("attache")
-            env = dict(os.environ, REVISH_BASE_CONFIG_HOME=tmp, REVISH_TEST="1")
+            env = dict(os.environ, ZORIA_BASE_CONFIG_HOME=tmp, ZORIA_TEST="1")
             r = subprocess.run(["sh", ROOT / "install.sh", "--sddm-only", "--plan"], env=env,
                                text=True, capture_output=True, check=True)
             self.assertIn("attache", r.stdout)
@@ -158,16 +162,16 @@ class Wizard(unittest.TestCase):
         self.assertIn("/usr/share/wayland-sessions/", cpp)
 
     def test_building_the_helper_shows_its_progress(self):
-        self.assertIn('REVISH_BUILD_PROGRESS=1 sh "$here/scripts/build-helper.sh" --if-stale', (ROOT / "install.sh").read_text())
+        self.assertIn('ZORIA_BUILD_PROGRESS=1 sh "$here/scripts/build-helper.sh" --if-stale', (ROOT / "install.sh").read_text())
         with tempfile.TemporaryDirectory() as tmp:
-            env = dict(os.environ, REVISH_BUILD_PROGRESS="1", REVISH_HELPER_OBJ=str(Path(tmp) / "obj"), CXX="true")     # "true" compiles nothing, at once
+            env = dict(os.environ, ZORIA_BUILD_PROGRESS="1", ZORIA_HELPER_OBJ=str(Path(tmp) / "obj"), CXX="true")     # "true" compiles nothing, at once
             r = subprocess.run(["sh", str(ROOT / "scripts/build-helper.sh"), str(Path(tmp) / "out")], env=env, capture_output=True, text=True, timeout=120)
             lines = [ln for ln in r.stderr.splitlines() if ln.startswith("  [")]
             self.assertGreater(len(lines), 10)
             self.assertRegex(lines[0], r"^  \[ 1/\d+\] ")
-            self.assertEqual(lines[-1], "  [link ] revish-helper")
+            self.assertEqual(lines[-1], "  [link ] zoria-helper")
             quiet = subprocess.run(["sh", str(ROOT / "scripts/build-helper.sh"), str(Path(tmp) / "out2")],
-                                   env={k: v for k, v in env.items() if k != "REVISH_BUILD_PROGRESS"}, capture_output=True, text=True, timeout=120)
+                                   env={k: v for k, v in env.items() if k != "ZORIA_BUILD_PROGRESS"}, capture_output=True, text=True, timeout=120)
             self.assertNotIn("  [", quiet.stderr)                                # the session start's own build stays silent
 
     # ---- the welcome and the parts (the user, 2026-12-16: "pozwalal wybierac komponenty", a welcome that invites trying)
@@ -178,7 +182,7 @@ class Wizard(unittest.TestCase):
             self.assertIn(said, welcome)
 
     def test_parts_are_switched_by_number_and_reach_the_setup(self):
-        parts = [ln.split("\t")[0] for ln in subprocess.run([str(ROOT / "bin/revish-helper"), "install", "--parts"], capture_output=True, text=True).stdout.splitlines()]
+        parts = [ln.split("\t")[0] for ln in subprocess.run([str(ROOT / "bin/zoria-helper"), "install", "--parts"], capture_output=True, text=True).stdout.splitlines()]
         self.assertEqual(parts[:2], ["cursors", "icons"])
         for shell in ("fish", "rc"):
             self.assertIn(shell, parts)
@@ -193,7 +197,7 @@ class Wizard(unittest.TestCase):
         self.assertIn('[ -n "$with" ] && set -- "$@" --with "$with"', text)
 
     def test_the_setup_refuses_a_part_it_does_not_know(self):
-        r = subprocess.run([str(ROOT / "bin/revish-helper"), "install", "--without", "nothing-like-it"], capture_output=True, text=True)
+        r = subprocess.run([str(ROOT / "bin/zoria-helper"), "install", "--without", "nothing-like-it"], capture_output=True, text=True)
         self.assertEqual(r.returncode, 2)
         self.assertIn("--parts lists them", r.stderr)
 
@@ -233,7 +237,7 @@ class Wizard(unittest.TestCase):
         self.assertTrue(self.interface(out).startswith("CART first"))
         with tempfile.TemporaryDirectory() as tmp:
             r = subprocess.run(["sh", str(ROOT / "install.sh"), "--plan", "--interface", "tv"], capture_output=True, text=True, timeout=60,
-                               stdin=subprocess.DEVNULL, env=dict(os.environ, REVISH_INSTALL_ANSWERS=os.devnull, XDG_CACHE_HOME=tmp))
+                               stdin=subprocess.DEVNULL, env=dict(os.environ, ZORIA_INSTALL_ANSWERS=os.devnull, XDG_CACHE_HOME=tmp))
             self.assertEqual(r.returncode, 2)
             self.assertIn("--interface is desktop or cart", r.stderr)
 
@@ -244,7 +248,7 @@ class Wizard(unittest.TestCase):
         self.assertIn('steps="Compositors|Look|Interface|Software|Features|Parts|More|Plan"', text)
         cpp = (ROOT / "tools/helper/install.cpp").read_text()
         self.assertIn('values.set("config.cartAtStart", cart);', cpp)
-        deps = subprocess.run([str(ROOT / "bin/revish-helper"), "install", "--deps-tsv"], capture_output=True, text=True).stdout
+        deps = subprocess.run([str(ROOT / "bin/zoria-helper"), "install", "--deps-tsv"], capture_output=True, text=True).stdout
         self.assertRegex(deps, r"(?m)^recommended\tInter\tinter-font\t")                  # CART's type is among the dependencies
         self.assertRegex(deps, r"(?m)^recommended\tgi\tpython-gobject\tCART's music as an MPRIS player")   # modules/cart/mpris.py (Gio)
 
@@ -284,7 +288,7 @@ class Wizard(unittest.TestCase):
         plan = self.plan(out)
         self.assertNotIn("tally", plan)
         self.assertIn("https://github.com/Re-V0/hoard/releases/download/v9.9.9/hoard-9.9.9-1-x86_64.pkg.tar.zst", plan)
-        self.assertRegex(plan, r"sudo pacman -U \S+/revish/install/hoard-9\.9\.9-1-x86_64\.pkg\.tar\.zst")
+        self.assertRegex(plan, r"sudo pacman -U \S+/zoria/install/hoard-9\.9\.9-1-x86_64\.pkg\.tar\.zst")
         self.assertNotIn(".sig", plan)
         self.assertIn("not verified by a signature", plan)                         # said, not hidden
 
@@ -296,7 +300,7 @@ class Wizard(unittest.TestCase):
 
     def test_no_one_to_ask_is_the_setup_alone_as_before(self):
         text = (ROOT / "install.sh").read_text()
-        self.assertIn('if [ ! -t 0 ] && [ -z "$yes" ] && [ -z "$plan_only" ] && [ -z "${REVISH_INSTALL_ANSWERS:-}" ]; then', text)
+        self.assertIn('if [ ! -t 0 ] && [ -z "$yes" ] && [ -z "$plan_only" ] && [ -z "${ZORIA_INSTALL_ANSWERS:-}" ]; then', text)
         r = subprocess.run(["sh", str(ROOT / "install.sh"), "--check"], capture_output=True, text=True, timeout=120, stdin=subprocess.DEVNULL)
         self.assertNotIn("1. Compositors", r.stdout)
 

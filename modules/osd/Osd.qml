@@ -22,7 +22,7 @@ PanelWindow {
     Reveal { id: rev; open: root.shown; edge: "bottom"; distance: 14 }
 
     BackgroundEffect.blurRegion: Theme.aeroBar ? osdGlass.blurRegion : null
-    WlrLayershell.namespace: "revish-osd"
+    WlrLayershell.namespace: "zoria-osd"
     WlrLayershell.layer: WlrLayer.Overlay
 
     property string kind: "volume"   // volume | brightness

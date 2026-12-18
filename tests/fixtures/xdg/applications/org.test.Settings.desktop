@@ -3,5 +3,5 @@ Type=Application
 Name=System Settings
 Comment=Test application for the screenshot references
 Exec=true
-Icon=revish-test-settings
+Icon=zoria-test-settings
 Categories=Settings;

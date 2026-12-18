@@ -1,6 +1,6 @@
 // FloatingPanel.qml — base of the standalone panels. A real (xdg) window: KWin moves and
 // resizes it exactly like any other window, so it gets native snapping, effects and
-// Alt+drag. The KWin script (kwin/revish-shortcuts) removes the title bar.
+// Alt+drag. The KWin script (kwin/zoria-shortcuts) removes the title bar.
 // Drag the header to move (double-click: maximize), drag edges/corners to resize.
 // Esc or Alt+F4 closes. Size and open state are remembered (services/Panels.qml).
 import QtQuick

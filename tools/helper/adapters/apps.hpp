@@ -8,7 +8,7 @@ namespace apps {
 double contrast(const std::string& a, const std::string& b);
 std::string readable(const std::string& colour, const std::string& background, double want = 4.5);
 js::Value zedTheme(const js::Value& sc);
-std::string setZedTheme(const std::string& text, const std::string& name = "ReviSH");
+std::string setZedTheme(const std::string& text, const std::string& name = "ZORIA");
 void zedFarm(const std::string& profileZed, const std::string& realZed);
 std::string zedApply(const js::Value& sc, const std::string& lookHome, const std::string& realHome);   // "" when nothing was done
 std::vector<std::string> firefoxProfiles(const std::string& home = "");

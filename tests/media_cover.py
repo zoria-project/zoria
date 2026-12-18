@@ -28,7 +28,7 @@ def main():
 
     SHOTS.mkdir(parents=True, exist_ok=True)
     with session("STANDARD") as env:
-        work = Path(env["REVISH_WORK"])
+        work = Path(env["ZORIA_WORK"])
 
         def ipc(*a):
             return subprocess.run(["qs", "-p", str(ROOT), "ipc", "call", *a], env=env, capture_output=True, text=True, timeout=30).stdout.strip()
@@ -37,7 +37,7 @@ def main():
             """TAPEDECK runs as a process of its own (a hosted panel): the call goes to that one"""
             for d in Path("/proc").iterdir():
                 try:
-                    if d.name.isdigit() and b"REVISH_APP=media" in (d / "environ").read_bytes().split(b"\0") \
+                    if d.name.isdigit() and b"ZORIA_APP=media" in (d / "environ").read_bytes().split(b"\0") \
                             and ("XDG_RUNTIME_DIR=" + env["XDG_RUNTIME_DIR"]).encode() in (d / "environ").read_bytes().split(b"\0"):
                         r = subprocess.run(["qs", "ipc", "--pid", d.name, "call", *a], env=env, capture_output=True, text=True, timeout=30)
                         return (r.stdout + r.stderr).strip()

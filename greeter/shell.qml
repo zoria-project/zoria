@@ -1,12 +1,12 @@
-// ReviSH greeter: a login screen for greetd, drawn by Quickshell (ROADMAP 16, PRESETS Q7). It looks like the ReviSH
-// SDDM theme (the same keys: colours, font, corners, card or console layout), read from /etc/revish/greeter.conf over the
+// ZORIA greeter: a login screen for greetd, drawn by Quickshell (ROADMAP 16, PRESETS Q7). It looks like the ZORIA
+// SDDM theme (the same keys: colours, font, corners, card or console layout), read from /etc/zoria/greeter.conf over the
 // defaults in look.conf. greetd starts it through greeter/start.sh inside a labwc of its own; it asks greetd to start the
 // chosen session and quits, and labwc goes with it.
 // Keys: Tab moves, Enter logs in, F1 next session, F2 next user, F10 suspend, F11 restart, F12 shut down.
 //
-// Test hooks (environment): REVISH_GREETER_LOOK a look file instead of /etc/revish/greeter.conf, REVISH_GREETER_SESSIONS
-// a folder of session entries instead of /usr/share/wayland-sessions, REVISH_GREETER_PASSWD a passwd file,
-// REVISH_GREETER_DRY=1 power buttons only say what they would do.
+// Test hooks (environment): ZORIA_GREETER_LOOK a look file instead of /etc/zoria/greeter.conf, ZORIA_GREETER_SESSIONS
+// a folder of session entries instead of /usr/share/wayland-sessions, ZORIA_GREETER_PASSWD a passwd file,
+// ZORIA_GREETER_DRY=1 power buttons only say what they would do.
 //@ pragma UseQApplication
 import QtQuick
 import Quickshell
@@ -37,7 +37,7 @@ ShellRoot {
     }
     FileView {
         id: preset
-        path: Quickshell.env("REVISH_GREETER_LOOK") || "/etc/revish/greeter.conf"
+        path: Quickshell.env("ZORIA_GREETER_LOOK") || "/etc/zoria/greeter.conf"
         blockLoading: true
         printErrors: false
     }
@@ -52,7 +52,7 @@ ShellRoot {
     property var users: []
     FileView {
         id: passwd
-        path: Quickshell.env("REVISH_GREETER_PASSWD") || "/etc/passwd"
+        path: Quickshell.env("ZORIA_GREETER_PASSWD") || "/etc/passwd"
         blockLoading: true
         onLoaded: {
             const out = []
@@ -66,7 +66,7 @@ ShellRoot {
         }
     }
     property var sessions: []                      // [{ name, exec, desktop }]
-    readonly property string sessionDir: Quickshell.env("REVISH_GREETER_SESSIONS") || "/usr/share/wayland-sessions"
+    readonly property string sessionDir: Quickshell.env("ZORIA_GREETER_SESSIONS") || "/usr/share/wayland-sessions"
     Process {
         running: true
         // entries whose TryExec program is not installed are left out, as the desktop-entry spec and SDDM do
@@ -82,8 +82,8 @@ ShellRoot {
                     if (f.length < 3 || f[2] === "") continue
                     out.push({ id: f[0], name: f[1] || f[0], exec: f[2].replace(/ ?%[a-zA-Z]/g, ""), desktop: (f[3] || f[0]).replace(/;$/, "") })
                 }
-                // ReviSH's own entries first
-                out.sort((a, b) => (b.id.indexOf("revish") === 0) - (a.id.indexOf("revish") === 0) || a.name.localeCompare(b.name))
+                // ZORIA's own entries first
+                out.sort((a, b) => (b.id.indexOf("zoria") === 0) - (a.id.indexOf("zoria") === 0) || a.name.localeCompare(b.name))
                 shell.sessions = out
             }
         }
@@ -167,7 +167,7 @@ ShellRoot {
     }
 
     function power(what) {
-        if (Quickshell.env("REVISH_GREETER_DRY") === "1") { message = "would run: systemctl " + what; return }
+        if (Quickshell.env("ZORIA_GREETER_DRY") === "1") { message = "would run: systemctl " + what; return }
         Quickshell.execDetached(["systemctl", what])
     }
 
@@ -180,7 +180,7 @@ ShellRoot {
             screen: modelData
             anchors { top: true; bottom: true; left: true; right: true }
             exclusionMode: ExclusionMode.Ignore
-            WlrLayershell.namespace: "revish-greeter"
+            WlrLayershell.namespace: "zoria-greeter"
             WlrLayershell.layer: WlrLayer.Overlay
             readonly property bool primary: modelData === Quickshell.screens[0]
             WlrLayershell.keyboardFocus: primary ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None

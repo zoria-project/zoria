@@ -33,27 +33,27 @@ def session(preset, extra=None, native=None, outputs=1, ini_extra="", env_extra=
     """`native`: the tokens name for the compositor file (default: the preset's own name). `outputs`: how many headless
     outputs Wayfire starts with (it cannot add one later); `ini_extra`: appended to the generated wayfire.ini, e.g. a scale.
     `env_extra`: more environment for the shell, e.g. the fixed applications of the screenshot tests (shots.fixed_apps)."""
-    work = Path(tempfile.mkdtemp(prefix="revish-wsess-"))
+    work = Path(tempfile.mkdtemp(prefix="zoria-wsess-"))
     run = Path(f"/run/user/{os.getuid()}")
     procs = []
     try:
-        base = {k: v for k, v in os.environ.items() if k not in ("WAYLAND_DISPLAY", "DISPLAY", "HYPRLAND_INSTANCE_SIGNATURE", "WAYFIRE_SOCKET", "DBUS_SESSION_BUS_ADDRESS",
+        base = {k: v for k, v in os.environ.items() if not k.startswith(("REVISH_", "ZAIAC_")) and k not in ("WAYLAND_DISPLAY", "DISPLAY", "HYPRLAND_INSTANCE_SIGNATURE", "WAYFIRE_SOCKET", "DBUS_SESSION_BUS_ADDRESS",
                                                                    "XDG_SESSION_ID")}      # Log Out on Wayfire ends $XDG_SESSION_ID: never the real one
-        base.update(XDG_RUNTIME_DIR=str(run), REVISH_TEST="1", REVISH_TEST_QS_PIDFILE=str(work / "qs.pid"),
+        base.update(XDG_RUNTIME_DIR=str(run), ZORIA_TEST="1", ZORIA_TEST_QS_PIDFILE=str(work / "qs.pid"),
                     PATH=f"{wl.TEST_BIN}:{os.environ.get('PATH', os.defpath)}",
-                    XDG_STATE_HOME=str(work / "state"), XDG_CACHE_HOME=str(work / "cache"), XDG_CONFIG_HOME=str(work / "config"), REVISH_BASE_CONFIG_HOME=str(work / "config"), REVISH_GRINDER_DIR=str(work / "grinder"), REVISH_NOTES_DIR=str(work / "notes"), REVISH_JOURNAL_DIR=str(work / "journal"), REVISH_SSH_DIR=str(work / "ssh"), SSH_AUTH_SOCK=str(work / "no-agent.sock"), GNUPGHOME=str(work / "gnupg"),
-                    REVISH_COMPOSITOR="wayfire", XDG_CURRENT_DESKTOP="Wayfire:wlroots", QT_QPA_PLATFORM="wayland")
+                    XDG_STATE_HOME=str(work / "state"), XDG_CACHE_HOME=str(work / "cache"), XDG_CONFIG_HOME=str(work / "config"), ZORIA_BASE_CONFIG_HOME=str(work / "config"), ZORIA_GRINDER_DIR=str(work / "grinder"), ZORIA_NOTES_DIR=str(work / "notes"), ZORIA_JOURNAL_DIR=str(work / "journal"), ZORIA_SSH_DIR=str(work / "ssh"), SSH_AUTH_SOCK=str(work / "no-agent.sock"), GNUPGHOME=str(work / "gnupg"),
+                    ZORIA_COMPOSITOR="wayfire", XDG_CURRENT_DESKTOP="Wayfire:wlroots", QT_QPA_PLATFORM="wayland")
         wl.scrub(base)
         base.update(env_extra or {})
         bus = subprocess.Popen(["dbus-daemon", "--config-file", str(ROOT / "tests/dbus-quiet.conf"), "--nofork", "--print-address"], stdout=subprocess.PIPE, text=True)
         procs.append(bus)
         base["DBUS_SESSION_BUS_ADDRESS"] = bus.stdout.readline().strip()
-        os.environ["REVISH_BASE_CONFIG_HOME"] = str(work / "config")
+        os.environ["ZORIA_BASE_CONFIG_HOME"] = str(work / "config")
         try:
             import apply
             apply.apply("wayfire", native or preset, out=str(work / "wayfire.ini"))
         finally:
-            os.environ.pop("REVISH_BASE_CONFIG_HOME", None)
+            os.environ.pop("ZORIA_BASE_CONFIG_HOME", None)
         if plugins_extra:                        # e.g. stipc, Wayfire's own test plugin that moves and clicks the pointer
             ini = (work / "wayfire.ini").read_text()
             (work / "wayfire.ini").write_text(re.sub(r"^(plugins = .*)$", lambda m: m.group(1) + " " + " ".join(plugins_extra), ini, count=1, flags=re.M))
@@ -79,7 +79,7 @@ def session(preset, extra=None, native=None, outputs=1, ini_extra="", env_extra=
         time.sleep(4)
         first.send_signal(signal.SIGTERM)
         first.wait(10)
-        sid = re.search(r'Shell ID: "([0-9a-f]+)"', re.sub(r"\x1b\[[0-9;]*m", "", (work / "qs.log").read_text())).group(1)
+        sid = re.search(r'Shell ID: "([^"]+)"', re.sub(r"\x1b\[[0-9;]*m", "", (work / "qs.log").read_text())).group(1)
         state = work / "state/quickshell/by-shell" / sid
         state.mkdir(parents=True, exist_ok=True)
         values = bundle(preset)
@@ -93,7 +93,7 @@ def session(preset, extra=None, native=None, outputs=1, ini_extra="", env_extra=
         t0 = time.time()
         while time.time() - t0 < 60 and not ipc(env, "inspect").startswith("{"):
             time.sleep(1)
-        env["REVISH_WORK"] = str(work)
+        env["ZORIA_WORK"] = str(work)
         yield env
     finally:
         try:

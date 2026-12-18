@@ -15,7 +15,7 @@ PanelWindow {
     exclusionMode: ExclusionMode.Ignore
     color: "transparent"
     visible: Ui.sidebar && Config.prefsPanes
-    WlrLayershell.namespace: "revish-prefs"         // full screen: not blurred whole on Wayfire
+    WlrLayershell.namespace: "zoria-prefs"         // full screen: not blurred whole on Wayfire
     WlrLayershell.layer: WlrLayer.Top
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
     mask: Region { item: win }

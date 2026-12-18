@@ -3,7 +3,7 @@
 #
 #   avatar.sh find [PATH]   print the first readable picture of: PATH, ~/.face, ~/.face.icon, the account's (AccountsService)
 #   avatar.sh pick          ask for a picture (INDEX's chooser, else kdialog, else zenity) and print its path; exit 1 when nothing was chosen
-#   avatar.sh keep FILE     copy FILE to $XDG_STATE_HOME/revish/avatar-<time>.<ext> (the shell's own copy: the original may
+#   avatar.sh keep FILE     copy FILE to $XDG_STATE_HOME/zoria/avatar-<time>.<ext> (the shell's own copy: the original may
 #                           move or go) and print the copy's path; older copies are removed
 #   avatar.sh crop FILE X Y SIDE   the square at (X, Y) of FILE, as the shell's own 1024 px copy (the original is never
 #                           touched); prints the copy's path. avatar.sh size FILE prints its width and height.
@@ -11,7 +11,7 @@
 # Nothing here writes ~/.face or the account's picture: those belong to the login screen and to other desktops.
 set -eu
 
-state="${XDG_STATE_HOME:-$HOME/.local/state}/revish"
+state="${XDG_STATE_HOME:-$HOME/.local/state}/zoria"
 
 picture() {   # a file we are willing to show: readable, a picture by its name, not huge
     [ -r "$1" ] && [ -f "$1" ] || return 1
@@ -24,17 +24,17 @@ picture() {   # a file we are willing to show: readable, a picture by its name, 
 
 case "${1:-}" in
     find)
-        # a test session (REVISH_TEST) looks only at what it was given: the machine's own pictures would make its
+        # a test session (ZORIA_TEST) looks only at what it was given: the machine's own pictures would make its
         # screenshots depend on the machine
-        if [ -n "${REVISH_TEST:-}" ]; then set -- find "${2:-}"; else set -- find "${2:-}" "$HOME/.face" "$HOME/.face.icon" "/var/lib/AccountsService/icons/${USER:-}"; fi
+        if [ -n "${ZORIA_TEST:-}" ]; then set -- find "${2:-}"; else set -- find "${2:-}" "$HOME/.face" "$HOME/.face.icon" "/var/lib/AccountsService/icons/${USER:-}"; fi
         shift
         for f in "$@"; do
             [ -n "$f" ] && picture "$f" && { printf '%s\n' "$f"; exit 0; }
         done
         exit 0 ;;
     pick)
-        index="$(dirname "$0")/../bin/revish-files"            # INDEX chooses when it is built: pictures with thumbnails
-        if [ -x "$index" ] && [ -z "${REVISH_NO_INDEX_PICKER:-}" ]; then
+        index="$(dirname "$0")/../bin/zoria-files"            # INDEX chooses when it is built: pictures with thumbnails
+        if [ -x "$index" ] && [ -z "${ZORIA_NO_INDEX_PICKER:-}" ]; then
             from="$HOME"; [ -d "$HOME/Pictures" ] && from="$HOME/Pictures"
             "$index" "$from" --choose picture --title "${2:-Your picture}" 2>/dev/null
             exit $?
@@ -63,7 +63,7 @@ case "${1:-}" in
     crop|size)
         src="${2:-}"
         picture "$src" || { echo "not a picture this shell will show: $src" >&2; exit 1; }
-        tool="$(dirname "$0")/../bin/revish-imaging"
+        tool="$(dirname "$0")/../bin/zoria-imaging"
         [ -x "$tool" ] || { echo "the picture tool is not built (scripts/build-imaging.sh)" >&2; exit 2; }
         if [ "$1" = size ]; then exec "$tool" size "$src"; fi
         mkdir -p "$state"

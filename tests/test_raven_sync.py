@@ -42,7 +42,7 @@ class TwoComputers(unittest.TestCase):
     def tearDownClass(cls):
         for who in cls.ports:
             cls.sync(who, "stop")
-            pid = cls.tmp / who / "state/revish/raven-sync/pid"
+            pid = cls.tmp / who / "state/zoria/raven-sync/pid"
             if pid.exists():                                        # never left running
                 try:
                     os.kill(int(pid.read_text()), 9)
@@ -53,9 +53,9 @@ class TwoComputers(unittest.TestCase):
     @classmethod
     def sync(cls, who, *args, check=True):
         env = dict(os.environ, HOME=str(cls.tmp / who / "home"), XDG_STATE_HOME=str(cls.tmp / who / "state"),
-                   XDG_CONFIG_HOME=str(cls.tmp / who / "config"), REVISH_SYNC_LISTEN=f"tcp://127.0.0.1:{cls.ports[who]}",
-                   REVISH_SYNC_ANNOUNCE="false", REVISH_SYNC_WATCH_DELAY="1")
-        env.pop("REVISH_SYNC_HOME", None)
+                   XDG_CONFIG_HOME=str(cls.tmp / who / "config"), ZORIA_SYNC_LISTEN=f"tcp://127.0.0.1:{cls.ports[who]}",
+                   ZORIA_SYNC_ANNOUNCE="false", ZORIA_SYNC_WATCH_DELAY="1")
+        env.pop("ZORIA_SYNC_HOME", None)
         r = subprocess.run(["sh", str(SCRIPT), *map(str, args)], env=env, capture_output=True, text=True, timeout=60)
         return r.stdout.strip()
 
@@ -78,7 +78,7 @@ class TwoComputers(unittest.TestCase):
         a = self.until(lambda: (s := self.state("a"))["devices"] and s["devices"][0]["connected"] and s)
         self.assertEqual(a["devices"][0]["name"], "bee")
         self.assertTrue(a["devices"][0]["address"].startswith("127.0.0.1:"))
-        config = (self.tmp / "a/state/revish/raven-sync/config.xml").read_text()
+        config = (self.tmp / "a/state/zoria/raven-sync/config.xml").read_text()
         for off in ("<globalAnnounceEnabled>false", "<relaysEnabled>false", "<natEnabled>false", "<urAccepted>-1"):
             self.assertIn(off, config)
         self.assertFalse((self.home("a") / ".config/syncthing").exists())     # a Syncthing of your own is not touched
@@ -145,7 +145,7 @@ class Off(unittest.TestCase):
                 self.assertEqual(run("state"), '{"running":false}')
                 self.assertEqual(run("share", t), "error: RAVEN's drive is off")
                 self.assertEqual(run("id"), "error: RAVEN's drive has never been on")
-            self.assertFalse(Path(t, "state/revish/raven-sync/pid").exists())
+            self.assertFalse(Path(t, "state/zoria/raven-sync/pid").exists())
 
 
 if __name__ == "__main__":

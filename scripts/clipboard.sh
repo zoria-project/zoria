@@ -42,7 +42,7 @@ list)
 thumbnail)
     [ "$b" = cliphist ] || exit 1
     case "$2" in ''|*[!0-9]*) exit 2 ;; esac
-    printf '%s\t\n' "$2" | cliphist decode | "$(dirname "$0")/../bin/revish-imaging" clip-thumbnail ;;
+    printf '%s\t\n' "$2" | cliphist decode | "$(dirname "$0")/../bin/zoria-imaging" clip-thumbnail ;;
 copy)
     case "$b" in
     cliphist)

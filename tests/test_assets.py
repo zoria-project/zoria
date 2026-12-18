@@ -1,4 +1,4 @@
-"""ReviSH's own pictures (assets/): bin/revish-assets (tools/assets, scripts/build-assets.sh) draws every wallpaper,
+"""ZORIA's own pictures (assets/): bin/zoria-assets (tools/assets, scripts/build-assets.sh) draws every wallpaper,
 cursor theme and the NOX cat exactly as they are in the tree. `--check` draws in memory and compares, writing nothing."""
 import shutil
 import subprocess
@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-TOOL = ROOT / "bin/revish-assets"
+TOOL = ROOT / "bin/zoria-assets"
 PLAIN = ["porcelain", "aurora", "neon", "polar", "black-red", "slab-workspace"]
 
 
@@ -16,7 +16,7 @@ class Assets(unittest.TestCase):
     def setUpClass(cls):
         built = subprocess.run(["sh", str(ROOT / "scripts/build-assets.sh"), "--if-stale"], capture_output=True, text=True)
         if built.returncode != 0 or not TOOL.exists():
-            raise unittest.SkipTest("revish-assets cannot be built here: " + built.stderr[-200:])
+            raise unittest.SkipTest("zoria-assets cannot be built here: " + built.stderr[-200:])
 
     def check(self, *args):
         r = subprocess.run([str(TOOL), "--check", *args], capture_output=True, text=True)

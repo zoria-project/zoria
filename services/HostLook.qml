@@ -11,12 +11,12 @@ import qs.config
 
 Singleton {
     id: root
-    readonly property bool hosted: (Quickshell.env("REVISH_APP") || "") !== ""
-    readonly property string path: hosted ? (Quickshell.env("REVISH_LOOK") || "") : Quickshell.statePath("look.json")
+    readonly property bool hosted: (Quickshell.env("ZORIA_APP") || "") !== ""
+    readonly property string path: hosted ? (Quickshell.env("ZORIA_LOOK") || "") : Quickshell.statePath("look.json")
     property bool applied: !hosted            // an application shows its window once it wears the shell's look
     property int writes: 0
     // the Settings application reads settings.json itself and follows it (services/Settings.qml): the look file only starts it
-    readonly property bool selfSet: Quickshell.env("REVISH_APP") === "cfg"
+    readonly property bool selfSet: Quickshell.env("ZORIA_APP") === "cfg"
 
     function plain(v) {
         const t = typeof v

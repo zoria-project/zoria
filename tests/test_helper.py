@@ -1,4 +1,4 @@
-"""The resident helper (tools/helper, bin/revish-helper): the window scanner, SONAR, Wayfire's IPC and the idle
+"""The resident helper (tools/helper, bin/zoria-helper): the window scanner, SONAR, Wayfire's IPC and the idle
 supervisor, in C++ so that no Python process sits in a session. What it reads, what it sends to each compositor, what it
 refuses, how it is wired. The live paths run in private sessions (tests/scanner.py, tests/sonar_panel.py)."""
 import json
@@ -11,7 +11,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-HELPER = ROOT / "bin/revish-helper"
+HELPER = ROOT / "bin/zoria-helper"
 CLK = os.sysconf("SC_CLK_TCK")
 PAGE = os.sysconf("SC_PAGE_SIZE")
 
@@ -133,7 +133,7 @@ class Scanner(unittest.TestCase):
 
     def test_kill_refuses_what_is_not_yours_to_end(self):
         d = fake_proc({1: ("systemd", 0, 0, 0, 1, 0), 50: ("Hyprland", 1, 0, 0, 1, 0), 60: ("quickshell", 1, 0, 0, 1, 0),
-                       65: ("Qs (ReviSH)", 1, 0, 0, 1, 0), 70: ("foot", 1, 0, 0, 1, 0), 80: ("foot", 1, 0, 0, 1, 0)})
+                       65: ("Qs (ZORIA)", 1, 0, 0, 1, 0), 70: ("foot", 1, 0, 0, 1, 0), 80: ("foot", 1, 0, 0, 1, 0)})
         uid = os.getuid()
         for pid, me, want in ((1, 2, "no"), (50, 2, "no"), (60, 2, "no"), (65, 2, "no"), (70, 70, "no"), (99, 2, "no"), (80, 2, "yes")):
             self.assertEqual(helper("scan", "may-kill", d, pid, uid, me).stdout.strip(), want, pid)
@@ -192,7 +192,7 @@ class Sonar(unittest.TestCase):
 
     RULES = ("### tuple ### allow tcp 22 0.0.0.0/0 any 0.0.0.0/0 in\n-A ufw-user-input -p tcp --dport 22 -j ACCEPT\n"
              "### tuple ### allow any 22000 0.0.0.0/0 any 192.168.0.0/24 in\n"
-             "### tuple ### deny any any 185.12.4.9 any 0.0.0.0/0 out comment=" + "revish-sonar".encode().hex() + "\n"
+             "### tuple ### deny any any 185.12.4.9 any 0.0.0.0/0 out comment=" + "zoria-sonar".encode().hex() + "\n"
              "### tuple ### allow tcp 80,443 0.0.0.0/0 any 0.0.0.0/0 in_eth0\n")
 
     def test_the_firewall_as_its_files_say(self):
@@ -216,12 +216,12 @@ class Sonar(unittest.TestCase):
         self.assertEqual(got[("tcp", 1716)], "unguarded")
 
     def test_blocking_is_printed_never_run(self):
-        cmds = jhelper("sonar", "block", "185.12.4.9", "2A00:0::1", env={"REVISH_SONAR_ROOT": self.ufw()})
-        self.assertEqual([c[1:] for c in cmds], [["prepend", "deny", "out", "to", "185.12.4.9", "comment", "revish-sonar"],
-                                                 ["prepend", "deny", "out", "to", "2a00::1", "comment", "revish-sonar"]])
-        both = jhelper("sonar", "block", "185.12.4.9", env={"REVISH_SONAR_ROOT": self.ufw(incoming="ACCEPT")})
+        cmds = jhelper("sonar", "block", "185.12.4.9", "2A00:0::1", env={"ZORIA_SONAR_ROOT": self.ufw()})
+        self.assertEqual([c[1:] for c in cmds], [["prepend", "deny", "out", "to", "185.12.4.9", "comment", "zoria-sonar"],
+                                                 ["prepend", "deny", "out", "to", "2a00::1", "comment", "zoria-sonar"]])
+        both = jhelper("sonar", "block", "185.12.4.9", env={"ZORIA_SONAR_ROOT": self.ufw(incoming="ACCEPT")})
         self.assertEqual([c[3:5] for c in both], [["out", "to"], ["in", "from"]])     # a firewall that lets everything in
-        self.assertEqual(jhelper("sonar", "unblock", "185.12.4.9", env={"REVISH_SONAR_ROOT": self.ufw()})[0][1:],
+        self.assertEqual(jhelper("sonar", "unblock", "185.12.4.9", env={"ZORIA_SONAR_ROOT": self.ufw()})[0][1:],
                          ["delete", "deny", "out", "to", "185.12.4.9"])
         for bad in ("1.2.3.4; rm -rf /", "10.0.0.0/8", "any", "-h"):
             self.assertNotEqual(helper("sonar", "block", bad, ok=False).returncode, 0, bad)
@@ -229,7 +229,7 @@ class Sonar(unittest.TestCase):
     def test_new_hosts_are_told_once_and_not_on_the_first_look(self):
         state = tempfile.mkdtemp()
         ss = Path(state) / "ss.txt"
-        env = {"XDG_STATE_HOME": state, "REVISH_SONAR_SS": str(ss)}
+        env = {"XDG_STATE_HOME": state, "ZORIA_SONAR_SS": str(ss)}
         ss.write_text('tcp 0 0 10.0.0.2:1 93.184.216.34:443 users:(("curl",pid=11,fd=3))\n')
         self.assertEqual(jhelper("sonar", "check", env=env)["fresh"], [])          # the first look only learns
         ss.write_text('tcp 0 0 10.0.0.2:1 93.184.216.34:443 users:(("curl",pid=11,fd=3))\n'
@@ -245,15 +245,15 @@ class Sonar(unittest.TestCase):
         helper("sonar", "loud", "firefox", env=env)
         ss.write_text('tcp 0 0 10.0.0.2:3 198.51.100.8:443 users:(("firefox",pid=12,fd=4))\n')
         self.assertEqual(len(jhelper("sonar", "check", env=env)["fresh"]), 1)      # asked for
-        self.assertTrue(read_state := (Path(state) / "revish/sonar.tsv").read_text())
+        self.assertTrue(read_state := (Path(state) / "zoria/sonar.tsv").read_text())
         self.assertIn("quiet\tcurl", read_state)
 
 
 class Idle(unittest.TestCase):
     def command(self, settings, battery=None):
         home = tempfile.mkdtemp()
-        os.makedirs(f"{home}/revish")
-        Path(f"{home}/revish/labwc.json").write_text(json.dumps(settings))
+        os.makedirs(f"{home}/zoria")
+        Path(f"{home}/zoria/labwc.json").write_text(json.dumps(settings))
         power = tempfile.mkdtemp()
         if battery:
             os.makedirs(f"{power}/BAT0")
@@ -261,7 +261,7 @@ class Idle(unittest.TestCase):
             Path(f"{power}/BAT0/status").write_text(status + "\n")
             if cap:
                 Path(f"{power}/BAT0/capacity").write_text(cap[0] + "\n")
-        return jhelper("idle", "--print", power, env={"REVISH_BASE_CONFIG_HOME": home})
+        return jhelper("idle", "--print", power, env={"ZORIA_BASE_CONFIG_HOME": home})
 
     def test_the_policy_as_swayidle_takes_it(self):
         lock = "sh " + str(ROOT / "scripts/labwc-lock.sh")
@@ -277,12 +277,12 @@ class Idle(unittest.TestCase):
 
     def test_bad_settings_keep_the_running_policy(self):
         home = tempfile.mkdtemp()
-        os.makedirs(f"{home}/revish")
+        os.makedirs(f"{home}/zoria")
         for bad in ('{"lockTimeout": 0}', '{"autoLock": "yes"}', '{"screenOff": 1.5}', "{not json"):
-            Path(f"{home}/revish/labwc.json").write_text(bad)
-            self.assertNotEqual(helper("idle", "--print", env={"REVISH_BASE_CONFIG_HOME": home}, ok=False).returncode, 0, bad)
+            Path(f"{home}/zoria/labwc.json").write_text(bad)
+            self.assertNotEqual(helper("idle", "--print", env={"ZORIA_BASE_CONFIG_HOME": home}, ok=False).returncode, 0, bad)
         for script in ("scripts/session.sh", "scripts/labwc-session.sh"):
-            self.assertIn('start "$root/bin/revish-helper" idle', read(script))
+            self.assertIn('start "$root/bin/zoria-helper" idle', read(script))
             self.assertNotIn("labwc-idle.py", read(script))
 
 
@@ -299,32 +299,32 @@ class SessionCommon(unittest.TestCase):
 
     def test_two_quick_deaths_ask_for_safe_mode_and_a_long_run_forgets_them(self):
         with tempfile.TemporaryDirectory() as tmp:
-            env = dict(os.environ, XDG_RUNTIME_DIR=tmp, REVISH_QUICK_EXIT="12")
-            quick = "revish_shell_started; revish_shell_ended; echo $REVISH_SAFE"
-            long = "revish_shell_started; _rv_started=$((_rv_started - 60)); revish_shell_ended; echo $REVISH_SAFE"
+            env = dict(os.environ, XDG_RUNTIME_DIR=tmp, ZORIA_QUICK_EXIT="12")
+            quick = "zoria_shell_started; zoria_shell_ended; echo $ZORIA_SAFE"
+            long = "zoria_shell_started; _rv_started=$((_rv_started - 60)); zoria_shell_ended; echo $ZORIA_SAFE"
             self.assertEqual([self.sh(s, env).stdout.strip() for s in (quick, quick, quick, long, quick)], ["0", "1", "1", "0", "0"])
-            self.assertEqual(Path(tmp, "revish-quick-exits").read_text().strip(), "1")
+            self.assertEqual(Path(tmp, "zoria-quick-exits").read_text().strip(), "1")
         for name in ("scripts/session.sh", "scripts/labwc-session.sh"):
             text = read(name)
-            self.assertLess(text.index("revish_shell_started"), text.index("revish_shell_ended"), name)
+            self.assertLess(text.index("zoria_shell_started"), text.index("zoria_shell_ended"), name)
 
-    def test_the_shell_runs_as_qs_revish(self):
-        """In process lists and in fastfetch the shell is "Qs (ReviSH)": it starts from a link of that name to qs. A stub
+    def test_the_shell_runs_as_qs_zoria(self):
+        """In process lists and in fastfetch the shell is "Qs (ZORIA)": it starts from a link of that name to qs. A stub
         qs (sleep) here, never the real shell."""
         with tempfile.TemporaryDirectory() as d:
             stubs = Path(d, "bin")
             stubs.mkdir()
             (stubs / "qs").symlink_to(shutil.which("sleep"))
             env = dict(os.environ, PATH=f"{stubs}:{os.environ['PATH']}", XDG_RUNTIME_DIR=d)
-            r = self.sh('b=$(revish_qs_bin); "$b" 5 & p=$!; sleep 0.3; cat /proc/$p/comm; kill $p; echo "$b"', env)
+            r = self.sh('b=$(zoria_qs_bin); "$b" 5 & p=$!; sleep 0.3; cat /proc/$p/comm; kill $p; echo "$b"', env)
             comm, path = r.stdout.splitlines()
-            self.assertEqual(comm, "Qs (ReviSH)")
-            self.assertEqual(Path(path), Path(d, "revish", "Qs (ReviSH)"))
+            self.assertEqual(comm, "Qs (ZORIA)")
+            self.assertEqual(Path(path), Path(d, "zoria-shell", "Qs (ZORIA)"))
             self.assertEqual(os.readlink(path), str(stubs / "qs"))
-            self.assertEqual(self.sh("revish_qs_bin", dict(env, XDG_RUNTIME_DIR="")).stdout.strip(), "qs")   # no link: plain qs
+            self.assertEqual(self.sh("zoria_qs_bin", dict(env, XDG_RUNTIME_DIR="")).stdout.strip(), "qs")   # no link: plain qs
         for name in ("scripts/session.sh", "scripts/labwc-session.sh"):
             text = read(name)
-            self.assertIn("qs_bin=$(revish_qs_bin)", text, name)
+            self.assertIn("qs_bin=$(zoria_qs_bin)", text, name)
             self.assertNotRegex(text, r"\bqs -p ", name)
             self.assertIn('"$qs_bin" -p "$root"', text, name)
 
@@ -332,17 +332,17 @@ class SessionCommon(unittest.TestCase):
         for name in ("scripts/session.sh", "scripts/labwc-session.sh"):
             text = read(name)
             self.assertIn('. "$root/scripts/session-common.sh"', text, name)
-            for call in ("revish_keyring", "revish_ssh_agent", "revish_portals", "revish_publish"):
+            for call in ("zoria_keyring", "zoria_ssh_agent", "zoria_portals", "zoria_publish"):
                 self.assertIn(call, text, name)
-            self.assertNotIn("dbus-update-activation-environment", text, name)      # only through revish_publish
+            self.assertNotIn("dbus-update-activation-environment", text, name)      # only through zoria_publish
             self.assertNotIn("gnome-keyring-daemon", text, name)
-            published = text[text.index("revish_publish "):].split("\n\n")[0]
+            published = text[text.index("zoria_publish "):].split("\n\n")[0]
             published = published[:published.index("\n", published.index("\\\n") + 2)]
             for v in self.CORE:
                 self.assertIn(v, published.split(), name)
             for v in ("XDG_CONFIG_HOME", "QT_QPA_PLATFORMTHEME", "XDG_STATE_HOME"):   # appearance stays session-local
                 self.assertNotIn(v, published, name)
-            self.assertLess(text.index("revish_publish "), text.index("--no-block start"), f"{name}: published before its target starts")
+            self.assertLess(text.index("zoria_publish "), text.index("--no-block start"), f"{name}: published before its target starts")
         for name in ("scripts/session.sh", "scripts/labwc-session.sh", "scripts/session-common.sh"):
             self.assertEqual(subprocess.run(["sh", "-n", str(ROOT / name)]).returncode, 0, name)
 
@@ -353,14 +353,14 @@ class SessionCommon(unittest.TestCase):
             for tool in ("systemctl", "dbus-update-activation-environment"):
                 (stubs / tool).write_text(f'#!/bin/sh\necho {tool} "$@" >> "{d}/touched"\n')
                 (stubs / tool).chmod(0o755)
-            env = {"PATH": f"{stubs}:{os.environ['PATH']}", "REVISH_TEST": "1", "REVISH_BASE_CONFIG_HOME": d, "XDG_RUNTIME_DIR": d,
+            env = {"PATH": f"{stubs}:{os.environ['PATH']}", "ZORIA_TEST": "1", "ZORIA_BASE_CONFIG_HOME": d, "XDG_RUNTIME_DIR": d,
                    "WAYLAND_DISPLAY": "wayland-9"}
-            r = self.sh("revish_ssh_agent; revish_publish WAYLAND_DISPLAY; echo $?", env)
+            r = self.sh("zoria_ssh_agent; zoria_publish WAYLAND_DISPLAY; echo $?", env)
             self.assertEqual(r.stdout.strip(), "1")
             self.assertIn("refusing", r.stderr)
             self.assertFalse(Path(d, "touched").exists())
-            env.pop("REVISH_TEST")                     # outside a test (only stubs here): the names set, then the restarts
-            self.sh("revish_publish WAYLAND_DISPLAY NOT_SET_ANYWHERE", env)
+            env.pop("ZORIA_TEST")                     # outside a test (only stubs here): the names set, then the restarts
+            self.sh("zoria_publish WAYLAND_DISPLAY NOT_SET_ANYWHERE", env)
             lines = Path(d, "touched").read_text().splitlines()
             self.assertEqual(lines[0], "dbus-update-activation-environment --systemd WAYLAND_DISPLAY")
             self.assertIn("try-restart xdg-desktop-portal-gtk.service xdg-desktop-portal-wlr.service", lines[1])
@@ -374,14 +374,14 @@ class SessionCommon(unittest.TestCase):
             with tempfile.TemporaryDirectory() as d:
                 Path(d, "xdg-desktop-portal").mkdir()
                 Path(d, "xdg-desktop-portal/portals.conf").write_text("[preferred]\ndefault=kde\n")
-                self.sh(f"revish_portals {desktop}", {"PATH": os.environ["PATH"], "REVISH_BASE_CONFIG_HOME": d})
+                self.sh(f"zoria_portals {desktop}", {"PATH": os.environ["PATH"], "ZORIA_BASE_CONFIG_HOME": d})
                 got = sorted(f.name for f in Path(d, "xdg-desktop-portal").iterdir())
                 self.assertEqual(got, sorted([f"{n}-portals.conf" for n in files] + ["portals.conf"]), desktop)
                 for n in files:
                     self.assertEqual(Path(d, f"xdg-desktop-portal/{n}-portals.conf").read_text(), want.format(cast), desktop)
                 self.assertEqual(Path(d, "xdg-desktop-portal/portals.conf").read_text(), "[preferred]\ndefault=kde\n")
                 Path(d, f"xdg-desktop-portal/{files[0]}-portals.conf").write_text("mine\n")
-                self.sh(f"revish_portals {desktop}", {"PATH": os.environ["PATH"], "REVISH_BASE_CONFIG_HOME": d})
+                self.sh(f"zoria_portals {desktop}", {"PATH": os.environ["PATH"], "ZORIA_BASE_CONFIG_HOME": d})
                 self.assertEqual(Path(d, f"xdg-desktop-portal/{files[0]}-portals.conf").read_text(), "mine\n")
         self.assertIn(want.format("wlr").replace("\n", "\\n"), read("tools/helper/labwc.cpp"))   # the labwc install writes the same
 
@@ -434,12 +434,12 @@ class Wiring(unittest.TestCase):
             text = read(qml)
             self.assertNotIn("wayfire-ipc.py", text, qml)
             self.assertNotIn('"python3"', text, qml)
-        self.assertIn('[Quickshell.shellPath("bin/revish-helper"), "wf", "state-watch"]', read("services/KWin.qml"))
+        self.assertIn('[Quickshell.shellPath("bin/zoria-helper"), "wf", "state-watch"]', read("services/KWin.qml"))
         self.assertIn("build-helper.sh", read("scripts/start-session.sh"))
         self.assertIn("build-helper.sh", read("scripts/labwc-session.sh"))
         pkg = read("packaging/arch/PKGBUILD")
         self.assertIn('sh scripts/build-helper.sh "$PWD/bin"', pkg)
-        self.assertIn('install -Dm755 bin/revish-helper "$pkgdir/usr/lib/revish/revish-helper"', pkg)
+        self.assertIn('install -Dm755 bin/zoria-helper "$pkgdir/usr/lib/zoria/zoria-helper"', pkg)
 
     def test_the_scanner_keys_and_loader(self):
         table = json.loads(read("assets/keys.json"))
@@ -487,11 +487,11 @@ class DisplaysNative(unittest.TestCase):
             fake = bin_dir / "wlr-randr"
             fake.write_text(f"#!/bin/sh\nif [ \"$1\" = \"--json\" ]; then cat '{state_json}'; exit 0; fi\necho \"$*\" >> '{log}'\n")
             fake.chmod(0o755)
-            env = {"REVISH_COMPOSITOR": "wayfire", "XDG_STATE_HOME": str(t / "state"), "PATH": f"{bin_dir}:{os.environ['PATH']}"}
+            env = {"ZORIA_COMPOSITOR": "wayfire", "XDG_STATE_HOME": str(t / "state"), "PATH": f"{bin_dir}:{os.environ['PATH']}"}
             read_out = jhelper("displays", "read", env=env)
             self.assertEqual([o["name"] for o in read_out["outputs"]], ["eDP-1", "HDMI-A-1"])
             # Save layout directly and simulate booting with HDMI-A-1 unplugged
-            saved = t / "state/revish/display-layout.json"
+            saved = t / "state/zoria/display-layout.json"
             saved.parent.mkdir(parents=True, exist_ok=True)
             saved.write_text(json.dumps([
                 {"name": "eDP-1", "enabled": True, "mode": "1920x1200@60Hz", "scale": 1.5, "x": 0, "y": 0, "rotation": "none"},
@@ -517,7 +517,7 @@ class DisplaysNative(unittest.TestCase):
             fake = bin_dir / "hyprctl"
             fake.write_text(f"#!/bin/sh\nif [ \"$1\" = \"monitors\" ]; then printf '%s\\n' '{mons}'; exit 0; fi\nexit 0\n")
             fake.chmod(0o755)
-            env = {"REVISH_COMPOSITOR": "hyprland", "XDG_STATE_HOME": str(t / "state"), "PATH": f"{bin_dir}:{os.environ['PATH']}"}
+            env = {"ZORIA_COMPOSITOR": "hyprland", "XDG_STATE_HOME": str(t / "state"), "PATH": f"{bin_dir}:{os.environ['PATH']}"}
             read_out = jhelper("displays", "read", env=env)
             self.assertEqual(len(read_out["outputs"]), 1)
             o = read_out["outputs"][0]

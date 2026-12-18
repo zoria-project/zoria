@@ -61,7 +61,7 @@ class OnlyOnItsMachine(unittest.TestCase):
         self.assertIn("if (root.offeredHere(p)) out.push(p)", s)
         self.assertIn('return !only.startsWith("dmi:") || machine.indexOf(only.slice(4).toLowerCase()) >= 0', s)
         self.assertIn("/sys/class/dmi/id/product_family", s)
-        self.assertIn('Quickshell.env("REVISH_DMI")', s)
+        self.assertIn('Quickshell.env("ZORIA_DMI")', s)
 
 
 class Families(unittest.TestCase):
@@ -258,7 +258,7 @@ class LockLooks(unittest.TestCase):
         missing = []
         for slug in json.loads((ROOT / "presets/index.json").read_text()):
             name = json.loads((ROOT / f"presets/{slug}.json").read_text())["name"]
-            key = json.loads(subprocess.run([str(ROOT / "bin/revish-helper"), "adapter", "scheme", name], capture_output=True, text=True,
+            key = json.loads(subprocess.run([str(ROOT / "bin/zoria-helper"), "adapter", "scheme", name], capture_output=True, text=True,
                                             check=True).stdout)["key"]
             look = locks.get(key)
             if look is None:
@@ -274,12 +274,12 @@ class LockLooks(unittest.TestCase):
         locks = json.loads((ROOT / "assets/locks.json").read_text())["locks"]
         for slug in json.loads((ROOT / "presets/index.json").read_text()):
             p = json.loads((ROOT / f"presets/{slug}.json").read_text())
-            key = json.loads(subprocess.run([str(ROOT / "bin/revish-helper"), "adapter", "scheme", p["name"]], capture_output=True, text=True,
+            key = json.loads(subprocess.run([str(ROOT / "bin/zoria-helper"), "adapter", "scheme", p["name"]], capture_output=True, text=True,
                                             check=True).stdout)["key"]
             greeter = locks[key]["greeter"]
             self.assertTrue((ROOT / "assets/wallpapers" / greeter).is_file(), greeter)
             self.assertEqual(p["values"]["config.presetWallpaper"], greeter.replace(".png", "-quiet.png"), slug)
-            shown = subprocess.run([str(ROOT / "bin/revish-helper"), "adapter", "sddm", "wallpaper", p["name"]], capture_output=True,
+            shown = subprocess.run([str(ROOT / "bin/zoria-helper"), "adapter", "sddm", "wallpaper", p["name"]], capture_output=True,
                                    text=True, check=True).stdout.strip()
             self.assertEqual(shown, str(ROOT / "assets/wallpapers" / greeter), slug)
 

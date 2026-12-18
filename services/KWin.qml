@@ -16,7 +16,7 @@ Singleton {
     function shortcut(name) { Quickshell.execDetached(["sh", Quickshell.shellPath("scripts/kwin.sh"), "shortcut", name]) }
     // Super+W, the windows side by side; Super+G, the desktops as a grid; Super+D, the bare desktop and back.
     // Wayfire has all of it built in (scale, expo); labwc and Hyprland get the shell's own panels.
-    function wf(method) { Quickshell.execDetached([Quickshell.shellPath("bin/revish-helper"), "wf", method]) }
+    function wf(method) { Quickshell.execDetached([Quickshell.shellPath("bin/zoria-helper"), "wf", method]) }
     function overview() { if (Compositor.wayfire) wf("scale/toggle"); else if (Compositor.nativeSession) Panels.toggle("windows"); else shortcut("Overview") }
     function grid() { if (Compositor.wayfire) wf("expo/toggle"); else if (Compositor.nativeSession) Ui.toggleWorkspaces(); else shortcut("Grid View") }
     property var hiddenForDesktop: []      // the windows the last "show desktop" put away, to bring back on the next
@@ -63,7 +63,7 @@ Singleton {
     Process {
         id: labwcWatch
         running: Compositor.labwc && !Debug.off("workspaces")
-        command: [Quickshell.shellPath("bin/revish-workspaces"), "watch"]
+        command: [Quickshell.shellPath("bin/zoria-workspaces"), "watch"]
         stdout: SplitParser {
             onRead: line => {
                 const p = line.trim().split(" ")
@@ -75,11 +75,11 @@ Singleton {
     }
     Timer { id: restartWatch; interval: 3000; onTriggered: labwcWatch.running = true }
 
-    // Wayfire: the same, one listening process (bin/revish-helper wf state-watch) instead of a new process every second
+    // Wayfire: the same, one listening process (bin/zoria-helper wf state-watch) instead of a new process every second
     Process {
         id: wayfireWatch
         running: Compositor.wayfire && !Debug.off("workspaces")
-        command: [Quickshell.shellPath("bin/revish-helper"), "wf", "state-watch"]
+        command: [Quickshell.shellPath("bin/zoria-helper"), "wf", "state-watch"]
         stdout: SplitParser {
             onRead: line => {
                 const p = line.trim().split(" ")

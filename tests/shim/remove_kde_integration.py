@@ -1,4 +1,4 @@
-"""remove-kde-integration: the KDE cleanup (revish-helper kde-cleanup)."""
+"""remove-kde-integration: the KDE cleanup (zoria-helper kde-cleanup)."""
 from _helper import call
 
 

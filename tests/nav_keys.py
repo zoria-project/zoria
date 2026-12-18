@@ -31,7 +31,7 @@ def wayfire():
     from wsession import session
     with session("standard", plugins_extra=("stipc",)) as env:
         def wf(method, data=None):
-            r = subprocess.run([str(ROOT / "bin/revish-helper"), "wf", method] + ([json.dumps(data)] if data is not None else []), env=env, capture_output=True, text=True)
+            r = subprocess.run([str(ROOT / "bin/zoria-helper"), "wf", method] + ([json.dumps(data)] if data is not None else []), env=env, capture_output=True, text=True)
             try:
                 return json.loads(r.stdout or "null")
             except ValueError:
@@ -45,17 +45,17 @@ def wayfire():
             time.sleep(1.4)
 
         def current():
-            out = subprocess.run([str(ROOT / "bin/revish-helper"), "wf", "state"], env=env, capture_output=True, text=True).stdout
+            out = subprocess.run([str(ROOT / "bin/zoria-helper"), "wf", "state"], env=env, capture_output=True, text=True).stdout
             return next((int(l.split()[1]) for l in out.splitlines() if l.startswith("CUR")), 0)
 
         def win():
             return next((v for v in wf("window-rules/list-views") or [] if v.get("type") == "toplevel" and v.get("app-id") == "foot"), None)
 
         def where():
-            out = json.loads(subprocess.run([str(ROOT / "bin/revish-helper"), "wf", "where"], env=env, capture_output=True, text=True).stdout or "[]")
+            out = json.loads(subprocess.run([str(ROOT / "bin/zoria-helper"), "wf", "where"], env=env, capture_output=True, text=True).stdout or "[]")
             return next((v[2] for v in out if v[0] == "foot"), 0)
 
-        ini = "".join(p.read_text() for p in list(Path(env["XDG_CONFIG_HOME"]).rglob("wayfire.ini")) + list(Path(env["REVISH_WORK"]).parent.glob("wayfire.ini")) + list(Path(env["REVISH_WORK"]).glob("wayfire.ini")))
+        ini = "".join(p.read_text() for p in list(Path(env["XDG_CONFIG_HOME"]).rglob("wayfire.ini")) + list(Path(env["ZORIA_WORK"]).parent.glob("wayfire.ini")) + list(Path(env["ZORIA_WORK"]).glob("wayfire.ini")))
         check("binding_left = <super> <ctrl> KEY_LEFT" in ini and "with_win_right = <super> <ctrl> <shift> KEY_RIGHT" in ini
               and "binding_down = <super> <ctrl> KEY_DOWN" in ini, "Wayfire's file has the neighbouring-workspace keys, four ways")
         check("wraparound = true" in ini, "and wraps around at the edge of the grid")
@@ -83,12 +83,12 @@ def wayfire():
 
         # the grid here is two by two: 1 2 / 3 4
         def wrap(to):
-            subprocess.run([str(ROOT / "bin/revish-helper"), "input", "set", "workspaceWrap", to], env=env, capture_output=True, text=True, timeout=30)
+            subprocess.run([str(ROOT / "bin/zoria-helper"), "input", "set", "workspaceWrap", to], env=env, capture_output=True, text=True, timeout=30)
             written = "".join(p.read_text() for p in Path(env["XDG_CONFIG_HOME"]).rglob("wayfire.ini"))
             line = "wraparound = " + ("true" if to == "on" else "false")
             check(line in written, f"the setting reaches Wayfire's file ({line})")
             # (this session's Wayfire reads its own copy of the file: hand it the same line)
-            for own in list(Path(env["REVISH_WORK"]).parent.glob("wayfire.ini")) + list(Path(env["REVISH_WORK"]).glob("wayfire.ini")):
+            for own in list(Path(env["ZORIA_WORK"]).parent.glob("wayfire.ini")) + list(Path(env["ZORIA_WORK"]).glob("wayfire.ini")):
                 own.write_text(own.read_text().replace("wraparound = true", line).replace("wraparound = false", line))
             time.sleep(2.5)
 
@@ -154,7 +154,7 @@ def hyprland():
         def client(title):
             return next((c for c in json.loads(hypr("clients", "-j") or "[]") if c["title"] == title), None)
 
-        conf = "".join(p.read_text() for p in Path(env["XDG_CONFIG_HOME"]).rglob("revish*.lua"))
+        conf = "".join(p.read_text() for p in Path(env["XDG_CONFIG_HOME"]).rglob("zoria*.lua"))
         lines = {k: next((l for l in conf.splitlines() if l.startswith(f'hl.bind("{k}"')), "") for k in
                  ("SUPER + CTRL + left", "SUPER + CTRL + right", "SUPER + CTRL + SHIFT + left", "SUPER + CTRL + SHIFT + right", "SUPER + left", "SUPER + SHIFT + right", "SUPER + CTRL + down", "SUPER + ALT + left")}
         check(all(lines.values()), f"Hyprland's file binds them all ({[k for k, v in lines.items() if not v]} missing)")
@@ -165,7 +165,7 @@ def hyprland():
             return line[line.index(", ") + 2:-1] if line else "nil"
 
         # the nested Hyprland runs a bare file: give it the function the bindings call
-        block = conf[conf.index("function revish_place("):]
+        block = conf[conf.index("function zoria_place("):]
         block = block[:block.index("\nend\n") + 5]
         check("local cols, rows, wrap = 2, 2, true" in block, "the grid is two by two and wraps around")
         part = Path(env["XDG_STATE_HOME"]) / "place.lua"

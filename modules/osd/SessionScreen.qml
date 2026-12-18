@@ -18,7 +18,7 @@ PanelWindow {
     exclusionMode: ExclusionMode.Ignore
     color: "transparent"
     visible: rev.shown
-    WlrLayershell.namespace: "revish-session"
+    WlrLayershell.namespace: "zoria-session"
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: Ui.session ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     Reveal { id: rev; open: Ui.session; edge: "center" }            // the driver: the room dims, the choices grow in

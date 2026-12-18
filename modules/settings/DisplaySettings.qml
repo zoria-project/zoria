@@ -1,5 +1,5 @@
 // DisplaySettings.qml — the Displays page: every output with its mode, scale, rotation and position, then brightness and
-// night light. Output changes are drafted and applied together (revish-helper displays); after Apply the previous
+// night light. Output changes are drafted and applied together (zoria-helper displays); after Apply the previous
 // setup comes back by itself unless it is kept within 20 seconds.
 import QtQuick
 import QtQuick.Layouts
@@ -21,7 +21,7 @@ Column {
     readonly property var rotations: ["none", "left", "right", "inverted"]
     function request(action, value) {
         if (process.running) return
-        process.command = [Quickshell.shellPath("bin/revish-helper"), "displays", action]
+        process.command = [Quickshell.shellPath("bin/zoria-helper"), "displays", action]
             .concat(value === undefined ? [] : [typeof value === "string" ? value : JSON.stringify(value)])
         process.running = true
     }

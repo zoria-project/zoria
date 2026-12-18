@@ -13,7 +13,7 @@ Singleton {
     readonly property bool busy: process.running
     function refresh() {
         if (process.running) return
-        process.command = [Quickshell.shellPath("bin/revish-helper"), "system", "read"]
+        process.command = [Quickshell.shellPath("bin/zoria-helper"), "system", "read"]
         process.running = true
     }
     function set(key, value) {
@@ -25,7 +25,7 @@ Singleton {
         if (process.running || !pending.length) return
         const job = pending[0]
         pending = pending.slice(1)
-        process.command = [Quickshell.shellPath("bin/revish-helper"), "system", "set", job.key, JSON.stringify(job.value)]
+        process.command = [Quickshell.shellPath("bin/zoria-helper"), "system", "set", job.key, JSON.stringify(job.value)]
         process.running = true
     }
     Timer { id: debounce; interval: 200; onTriggered: root.next() }

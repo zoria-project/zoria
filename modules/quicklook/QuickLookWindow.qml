@@ -16,7 +16,7 @@ PanelWindow {
     exclusionMode: ExclusionMode.Ignore
     color: Qt.alpha("black", 0.55)
     visible: QuickLook.shown
-    WlrLayershell.namespace: "revish-quicklook"
+    WlrLayershell.namespace: "zoria-quicklook"
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: visible ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 

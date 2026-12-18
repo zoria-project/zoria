@@ -10,7 +10,7 @@ Singleton {
     property var instances: ({})
     property var errors: ({})
     property string status: ""
-    readonly property string helper: Quickshell.shellPath("bin/revish-helper")
+    readonly property string helper: Quickshell.shellPath("bin/zoria-helper")
 
     function refresh() { if (!scan.running) scan.running = true }
     function setError(id, message) {

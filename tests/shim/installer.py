@@ -1,4 +1,4 @@
-"""installer: the pieces of revish-helper install the tests look at."""
+"""installer: the pieces of zoria-helper install the tests look at."""
 from pathlib import Path
 
 from _helper import call

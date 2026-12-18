@@ -33,8 +33,8 @@ Singleton {
             "w=\"while kill -0 $$ 2>/dev/null; do sleep 2; done\"; a=''; b=''; "
             + "stop() { for p in $a $b; do pkill -P \"$p\" 2>/dev/null; kill \"$p\" 2>/dev/null; done; exit 0; }; "
             + "trap stop TERM INT HUP; "
-            + "systemd-inhibit --who=revish --why='sleep lock (revish)' --what=" + root.what + " --mode=block sh -c \"$w\" & a=$!; "
-            + "if [ ${REVISH_COMPOSITOR:-kwin} = kwin ] && command -v kde-inhibit >/dev/null 2>&1; then kde-inhibit --power --screenSaver sh -c \"$w\" & b=$!; fi; "
+            + "systemd-inhibit --who=zoria --why='sleep lock (zoria)' --what=" + root.what + " --mode=block sh -c \"$w\" & a=$!; "
+            + "if [ ${ZORIA_COMPOSITOR:-kwin} = kwin ] && command -v kde-inhibit >/dev/null 2>&1; then kde-inhibit --power --screenSaver sh -c \"$w\" & b=$!; fi; "
             + "wait $a"]
         onExited: (code, status) => {
             // the inhibitor died on its own (e.g. polkit refused the lid lock)

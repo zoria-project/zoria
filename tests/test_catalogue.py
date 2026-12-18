@@ -1,5 +1,5 @@
 """scripts/catalogue.sh installs what Settings → Icons and → Colours offer from the community catalogue (ROADMAP 78). The
-network is not touched here: the download is a file the test made (REVISH_CATALOGUE_FILE), the data folder a temporary
+network is not touched here: the download is a file the test made (ZORIA_CATALOGUE_FILE), the data folder a temporary
 one. A good archive lands where themes live; an archive that tries to leave its folder is refused and nothing is
 written; a scheme is kept whether it comes as the file or packed; a theme of the same name is replaced whole."""
 import io
@@ -26,7 +26,7 @@ class Catalogue(unittest.TestCase):
         self.tmp.cleanup()
 
     def install(self, kind, file, name=None):
-        env = dict(os.environ, XDG_DATA_HOME=str(self.data), REVISH_CATALOGUE_FILE=str(file), TMPDIR=str(self.dir))
+        env = dict(os.environ, XDG_DATA_HOME=str(self.data), ZORIA_CATALOGUE_FILE=str(file), TMPDIR=str(self.dir))
         return subprocess.run(["sh", str(SCRIPT), "install", kind, "https://example.invalid/x", name or file.name],
                               env=env, capture_output=True, text=True, timeout=60)
 
@@ -105,7 +105,7 @@ class Catalogue(unittest.TestCase):
 
     def test_a_download_address_must_be_https(self):
         env = dict(os.environ, XDG_DATA_HOME=str(self.data), TMPDIR=str(self.dir))
-        env.pop("REVISH_CATALOGUE_FILE", None)
+        env.pop("ZORIA_CATALOGUE_FILE", None)
         for url in ("http://example.invalid/x.tar", "file:///etc/passwd", "; rm -rf x"):
             r = subprocess.run(["sh", str(SCRIPT), "install", "icons", url, "x.tar"], env=env, capture_output=True, text=True, timeout=30)
             self.assertEqual(r.returncode, 1, url)

@@ -23,7 +23,7 @@ PanelWindow {
     visible: Config.desktopIconsOn || own
     mask: Region { item: column }
     WlrLayershell.layer: WlrLayer.Bottom
-    WlrLayershell.namespace: "revish-desktop"
+    WlrLayershell.namespace: "zoria-desktop"
 
     property var volumes: []
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand

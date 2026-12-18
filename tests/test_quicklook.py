@@ -53,7 +53,7 @@ class Probe(unittest.TestCase):
         d = self.probe(f)
         self.assertEqual((d["kind"], d["pages"], d["page"]), ("pdf", 2, 1))
         first = Path(d["preview"])
-        self.assertTrue(first.is_file() and first.parent == self.cache / "revish/quicklook")
+        self.assertTrue(first.is_file() and first.parent == self.cache / "zoria/quicklook")
         stamp = first.stat().st_mtime_ns
         self.assertEqual(self.probe(f)["preview"], str(first))
         self.assertEqual(first.stat().st_mtime_ns, stamp)                           # the same page: not rendered again

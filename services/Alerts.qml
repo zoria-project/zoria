@@ -4,7 +4,7 @@
 // it comes back it alerts again.
 //
 // Battery and temperature come from SysMon; disks, failing drives (SMART, through UDisks2), out-of-memory kills and
-// failed services from `revish-helper alerts`, once a minute. The thresholds are the ALERTS page's (Config.alert*),
+// failed services from `zoria-helper alerts`, once a minute. The thresholds are the ALERTS page's (Config.alert*),
 // outside the presets.
 pragma Singleton
 import QtQuick
@@ -15,14 +15,14 @@ import qs.config
 Singleton {
     id: root
 
-    property var probe: ({})          // the last answer of revish-helper alerts
+    property var probe: ({})          // the last answer of zoria-helper alerts
     property int oomBase: -1          // the kernel's kill count when the shell started: only new kills alert
     property var acknowledged: ({})   // key -> true
     property var injected: []         // warnings added over IPC (the tests, and a script that wants one)
     property bool panelOpen: false    // the cards of every warning, acknowledged ones too (a click on the module)
-    // A test session (REVISH_TEST) leaves the machine's own state out: its disks, drives, kills and services are the host's,
+    // A test session (ZORIA_TEST) leaves the machine's own state out: its disks, drives, kills and services are the host's,
     // and would put a red module on every reference shot. Its warnings come over IPC instead.
-    readonly property bool hostState: Quickshell.env("REVISH_TEST") !== "1"
+    readonly property bool hostState: Quickshell.env("ZORIA_TEST") !== "1"
 
     function human(bytes) {
         const units = ["B", "KB", "MB", "GB", "TB"]
@@ -95,7 +95,7 @@ Singleton {
 
     Process {
         id: proc
-        command: [Quickshell.shellPath("bin/revish-helper"), "alerts"]
+        command: [Quickshell.shellPath("bin/zoria-helper"), "alerts"]
         stdout: StdioCollector {
             onStreamFinished: {
                 try {

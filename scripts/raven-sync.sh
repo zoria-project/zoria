@@ -3,7 +3,7 @@
 # own network. The syncing is Syncthing's (no file transfer or cryptography of ours); this script runs a copy of it
 # that is RAVEN's alone and asks it through its REST interface on 127.0.0.1.
 #
-#   Its own copy   its keys, config and database live in $XDG_STATE_HOME/revish/raven-sync (REVISH_SYNC_HOME): a
+#   Its own copy   its keys, config and database live in $XDG_STATE_HOME/zoria/raven-sync (ZORIA_SYNC_HOME): a
 #                  Syncthing you run yourself (~/.config/syncthing, ~/.local/state/syncthing) is never read or changed.
 #   Your network   global discovery, relays and NAT traversal are off: computers are found on the local network only,
 #                  and nothing goes through anyone else's server. Usage reports and crash reports are off.
@@ -27,10 +27,10 @@
 # Every answer is one line: JSON for state, "ok …" or "error: …" for the rest; exit 1 on an error.
 set -u
 
-home=${REVISH_SYNC_HOME:-${XDG_STATE_HOME:-$HOME/.local/state}/revish/raven-sync}
-listen=${REVISH_SYNC_LISTEN:-default}                 # tests: tcp://127.0.0.1:PORT
-announce=${REVISH_SYNC_ANNOUNCE:-true}                # tests: false (two copies on the loopback know each other's address)
-watch=${REVISH_SYNC_WATCH_DELAY:-10}                  # seconds a change is gathered before it is sent (tests: 1)
+home=${ZORIA_SYNC_HOME:-${XDG_STATE_HOME:-$HOME/.local/state}/zoria/raven-sync}
+listen=${ZORIA_SYNC_LISTEN:-default}                 # tests: tcp://127.0.0.1:PORT
+announce=${ZORIA_SYNC_ANNOUNCE:-true}                # tests: false (two copies on the loopback know each other's address)
+watch=${ZORIA_SYNC_WATCH_DELAY:-10}                  # seconds a change is gathered before it is sent (tests: 1)
 pidfile=$home/pid
 
 die() { echo "error: $*"; exit 1; }

@@ -24,7 +24,7 @@ Singleton {
     property var defaults: ({})        // captured before anything is applied
     property bool loaded: false
     property bool captured: false
-    property string requestedDomain: Panels.hostKey === "cfg" && (Quickshell.env("REVISH_APP_ARG") || "") !== "" ? Quickshell.env("REVISH_APP_ARG") : "PRESETS"
+    property string requestedDomain: Panels.hostKey === "cfg" && (Quickshell.env("ZORIA_APP_ARG") || "") !== "" ? Quickshell.env("ZORIA_APP_ARG") : "PRESETS"
     property string shownPage: ""          // the page the settings window shows (IPC: panel page; tests)
     signal domainRequested(string domain)
     function openDomain(domain) {
@@ -49,13 +49,13 @@ Singleton {
     onShownPageChanged: if (Panels.hostKey === "cfg") tellShell(["panel", "shown", shownPage])
 
     // ================================================================ Settings as an application (ROADMAP Open work 7.3)
-    // The settings window runs as a process of its own (app.qml, REVISH_APP=cfg). It holds the same Settings, but writes
+    // The settings window runs as a process of its own (app.qml, ZORIA_APP=cfg). It holds the same Settings, but writes
     // nothing: every change goes to the shell, which sets it, writes settings.json and does what a setting does beyond
     // itself (helpers, a preset's reload) once. The window shows a change at once and follows settings.json, which both
     // processes watch, so a change made anywhere else (the desktop's edit mode, the file by hand) shows in the other.
     // every application of its own process (SCRIBE, RAVEN, SONAR, ...) sends its changes the same way: the shell is the one writer
     readonly property bool remote: Panels.hostKey !== ""
-    readonly property string stateDir: Quickshell.env("REVISH_STATE") || ""
+    readonly property string stateDir: Quickshell.env("ZORIA_STATE") || ""
     function statePathOf(name) { return stateDir !== "" ? stateDir + "/" + name : Quickshell.statePath(name) }
     function tellShell(args) { Quickshell.execDetached(["qs", "-p", Quickshell.shellDir, "ipc", "call"].concat(args)) }
     // a schema item travels as its id; `qs ipc` splits an argument at a comma, so the JSON goes URI-encoded
@@ -638,14 +638,14 @@ Singleton {
         // ------------------------------------------------------------------ paths & apps
         { group: "PATHS", target: "config", key: "terminal", type: "string", label: "terminal", choices: ["alacritty", "foot", "kitty", "konsole"] },
         { group: "PATHS", target: "config", key: "fileManager", type: "enum", label: "file manager (what Documents, Pictures, FOLDER and the like open in)",
-          options: ["revish-files", "system", "nemo", "dolphin", "thunar", "pcmanfm-qt", "nautilus"], noPreset: true },      // picked, not typed (ROADMAP 72, 84)
+          options: ["zoria-files", "system", "nemo", "dolphin", "thunar", "pcmanfm-qt", "nautilus"], noPreset: true },      // picked, not typed (ROADMAP 72, 84)
         { group: "PATHS", target: "config", key: "notesDir", type: "string", folder: true, label: "notes (~/…)" },
         { group: "PATHS", target: "config", key: "downloadDir", type: "string", folder: true, label: "downloads (~/…)" },
 
     ]
 
     // Whole looks, each written out in full in presets/<name>.json (presets/index.json gives their order), so applying one
-    // always lands on exactly the same desktop no matter what was set before. revish-helper adapter presets reads the same files.
+    // always lands on exactly the same desktop no matter what was set before. zoria-helper adapter presets reads the same files.
     FileView { id: presetIndex; path: Quickshell.shellPath("presets/index.json"); blockLoading: true }
     Instantiator {
         id: presetFiles
@@ -663,10 +663,10 @@ Singleton {
     }
     // A preset may be for one kind of machine only (ATTACHE, ROADMAP 31: `"onlyOn": "dmi:<word>"`): it exists only where the
     // machine says it is one, in what the firmware calls its family or version (read without root); elsewhere it is not in
-    // the gallery, the welcome or TUNER at all. REVISH_DMI stands in for the firmware (tests, and a look at it elsewhere).
+    // the gallery, the welcome or TUNER at all. ZORIA_DMI stands in for the firmware (tests, and a look at it elsewhere).
     FileView { id: dmiFamily; path: "/sys/class/dmi/id/product_family"; blockLoading: true; printErrors: false }
     FileView { id: dmiVersion; path: "/sys/class/dmi/id/product_version"; blockLoading: true; printErrors: false }
-    readonly property string machine: (Quickshell.env("REVISH_DMI") || (dmiFamily.text() + " " + dmiVersion.text())).toLowerCase()
+    readonly property string machine: (Quickshell.env("ZORIA_DMI") || (dmiFamily.text() + " " + dmiVersion.text())).toLowerCase()
     function offeredHere(p) {
         const only = String((p && p.onlyOn) || "")
         return !only.startsWith("dmi:") || machine.indexOf(only.slice(4).toLowerCase()) >= 0
@@ -867,7 +867,7 @@ Singleton {
             if (code !== 0) { root.iconStatus = "that icon theme is not installed"; return }
             Config.iconRevision++
             root.refreshMonochrome()
-            if (Quickshell.env("REVISH_SUPERVISED") === "1") { root.iconStatus = "restarting the shell"; shellRestart.pending = true }
+            if ((Quickshell.env("ZORIA_SUPERVISED") || (Quickshell.env("ZORIA_TEST") ? "" : Quickshell.env("REVISH_SUPERVISED") || Quickshell.env("ZAIAC_SUPERVISED"))) === "1") { root.iconStatus = "restarting the shell"; shellRestart.pending = true }
             else root.iconStatus = "restart the shell to apply " + (wanted === "" ? "the desktop theme" : wanted)
         }
     }
@@ -890,13 +890,13 @@ Singleton {
     // Which recolouring applies follows the theme the shell really uses: its own when one is chosen, else the desktop's.
     function refreshMonochrome() {
         if (Config.shellIconTheme !== "") {
-            shellMono.command = [Quickshell.shellPath("bin/revish-helper"), "mono-theme", Config.shellIconTheme]
+            shellMono.command = [Quickshell.shellPath("bin/zoria-helper"), "mono-theme", Config.shellIconTheme]
             shellMono.running = true
         } else if (kde.iconMonochrome === "true") Config.iconThemeMonochrome = true
         else {
             // none chosen here or in the session: the helper says what the theme it falls back on is (it may be one
-            // of the monochrome sets ReviSH installs, which must be drawn in the surface's ink)
-            shellMono.command = [Quickshell.shellPath("bin/revish-helper"), "mono-theme", ""]
+            // of the monochrome sets ZORIA installs, which must be drawn in the surface's ink)
+            shellMono.command = [Quickshell.shellPath("bin/zoria-helper"), "mono-theme", ""]
             shellMono.running = true
         }
     }
@@ -956,7 +956,7 @@ Singleton {
     Timer {
         id: appPresetTimer
         interval: 100
-        onTriggered: Quickshell.execDetached([Quickshell.shellPath("bin/revish-helper"), "apply", "app-presets",
+        onTriggered: Quickshell.execDetached([Quickshell.shellPath("bin/zoria-helper"), "apply", "app-presets",
             Config.qtPreset === "Follow desktop" ? "" : Config.qtPreset,
             Config.gtkPreset === "Follow desktop" ? "" : Config.gtkPreset, root.applicationFonts])
     }
@@ -1001,21 +1001,21 @@ Singleton {
         if (item.target === "config" && item.key === "frameVariant" && !bulk) applyFrameVariant(v)
         if (item.target === "config" && item.key === "shellIconTheme" && loaded) {
             shellIconSet.wanted = v
-            shellIconSet.command = [Quickshell.shellPath("bin/revish-helper"), "shell-icons"].concat(v === "" ? ["clear"] : ["set", v])
+            shellIconSet.command = [Quickshell.shellPath("bin/zoria-helper"), "shell-icons"].concat(v === "" ? ["clear"] : ["set", v])
             shellIconSet.running = true
         }
         if (item.target === "config" && (item.key === "frameFrom" || item.key === "toolkitFrom") && loaded)
-            Quickshell.execDetached([Quickshell.shellPath("bin/revish-helper"), "apply", "source", item.key === "frameFrom" ? "frame" : "toolkit", String(v)])
+            Quickshell.execDetached([Quickshell.shellPath("bin/zoria-helper"), "apply", "source", item.key === "frameFrom" ? "frame" : "toolkit", String(v)])
         if (item.target === "config" && item.key === "appearance" && loaded && !bulk) applyAppearance(v)
         if (item.target === "config" && item.key === "presetIcons" && loaded && !bulk) applyPresetIcons(v)
         if (item.target === "config" && (["switcherStyle", "frameScale"].indexOf(item.key) >= 0 || item.only) && loaded) {
             if (item.key === "frameScale" && Compositor.labwc)
-                Quickshell.execDetached([Quickshell.shellPath("bin/revish-helper"), "labwc", "set", "frameScale", String(v)])
+                Quickshell.execDetached([Quickshell.shellPath("bin/zoria-helper"), "labwc", "set", "frameScale", String(v)])
             else
-                Quickshell.execDetached([Quickshell.shellPath("bin/revish-helper"), "apply", "option", item.key, String(v)])
+                Quickshell.execDetached([Quickshell.shellPath("bin/zoria-helper"), "apply", "option", item.key, String(v)])
         }
         if (item.target === "config" && item.key === "themeToZed" && loaded)
-            Quickshell.execDetached([Quickshell.shellPath("bin/revish-helper"), "apply", "option", "themeZed", String(v)])
+            Quickshell.execDetached([Quickshell.shellPath("bin/zoria-helper"), "apply", "option", "themeZed", String(v)])
     }
     // ================================================================ parts (PRESETS 0.15)
     // A preset is eight slots. Choosing a preset sets all of them; choosing a source for one slot changes only that slot.
@@ -1231,12 +1231,12 @@ Singleton {
         savePresetData()
     }
     // export and import of the overrides as one JSON file in the home folder (the same file is the share format)
-    readonly property string exportPath: (Quickshell.env("HOME") || "") + "/revish-my-changes.json"
+    readonly property string exportPath: (Quickshell.env("HOME") || "") + "/zoria-my-changes.json"
     property string changesStatus: ""
     function exportChanges() {
         const o = {}
         for (const e of overrides()) o[e.id] = e.now
-        const doc = JSON.stringify({ format: "revish-changes", base: Config.presetName, changes: o }, null, 2) + "\n"
+        const doc = JSON.stringify({ format: "zoria-changes", base: Config.presetName, changes: o }, null, 2) + "\n"
         exportFile.setText(doc)
         changesStatus = "wrote " + Object.keys(o).length + " changes to " + exportPath
     }
@@ -1244,7 +1244,7 @@ Singleton {
         if (forward("importChanges", arguments)) return true
         let doc = null
         try { doc = JSON.parse(exportFile.text()) } catch (e) {}
-        if (!doc || doc.format !== "revish-changes" || !doc.changes) { changesStatus = "no valid file at " + exportPath; return }
+        if (!doc || doc.format !== "zoria-changes" || !doc.changes) { changesStatus = "no valid file at " + exportPath; return }
         presetHistory = [fullState()].concat(presetHistory).slice(0, 10)
         let n = 0
         const byId = {}
@@ -1274,7 +1274,7 @@ Singleton {
         for (const k of ["bg", "panel", "surface", "bgAlt", "bgRaised", "fg", "fgDim", "fgFaint", "line", "lineDim", "accent", "onAccent", "critical", "amber", "shadowColor", "scrim"])
             set(schema.find(i => i.target === "theme" && i.key === k), p[k])
         set(schema.find(i => i.target === "config" && i.key === "terminalPalette"), p.terminal)
-        Quickshell.execDetached([Quickshell.shellPath("bin/revish-helper"), "apply", "appearance", resolved])
+        Quickshell.execDetached([Quickshell.shellPath("bin/zoria-helper"), "apply", "appearance", resolved])
         Themes.pushSoon()
     }
     Connections { target: Qt.styleHints; function onColorSchemeChanged() { if (Config.appearance === "auto" && root.loaded) root.applyAppearance("auto") } }
@@ -1285,7 +1285,7 @@ Singleton {
         if (!v) return
         set(schema.find(i => i.target === "config" && i.key === "glassTint"), v.tint)
         set(schema.find(i => i.target === "config" && i.key === "aeroGlowTint"), v.glow)
-        Quickshell.execDetached([Quickshell.shellPath("bin/revish-helper"), "apply", "variant", name])
+        Quickshell.execDetached([Quickshell.shellPath("bin/zoria-helper"), "apply", "variant", name])
     }
     FileView {
         path: Quickshell.shellPath("assets/frame-variants.json")
@@ -1435,7 +1435,7 @@ Singleton {
     function importPalette(kind, path) {
         if (forward("importPalette", arguments)) return true
         paletteStatus = "reading…"
-        const cmd = (kind === "wallpaper" && Config.wallpaperThemeOpposite ? ["env", "REVISH_PALETTE_SIDE=opposite"] : []).concat([Quickshell.shellPath("bin/revish-helper"), "palette",
+        const cmd = (kind === "wallpaper" && Config.wallpaperThemeOpposite ? ["env", "ZORIA_PALETTE_SIDE=opposite"] : []).concat([Quickshell.shellPath("bin/zoria-helper"), "palette",
                      kind === "wallpaper" ? "--wallpaper" : kind === "scheme" ? "--scheme" : "--kde"])
         if ((kind === "wallpaper" || kind === "scheme") && path) cmd.push(String(path))
         paletteProc.running = false
@@ -1559,16 +1559,16 @@ Singleton {
 
 
     // ------------------------------------------------------------------ safe mode (ROADMAP 35)
-    // The session's supervisor starts the shell with REVISH_SAFE=1 after it died right after starting twice in a row
+    // The session's supervisor starts the shell with ZORIA_SAFE=1 after it died right after starting twice in a row
     // (scripts/session-common.sh). The settings and the colour pack are then put aside, not read: the shell comes up on
     // its built-in defaults and says so (modules/help/SafeNotice.qml). Nothing is deleted: RESTORE puts them back and
     // reloads, and the files stay beside the settings as *.broken-<time>.json either way.
     readonly property string runtimeDir: Quickshell.env("XDG_RUNTIME_DIR") || "/tmp"
-    readonly property bool safe: Quickshell.env("REVISH_SAFE") === "1" && safeOff.text().trim() !== "off"
+    readonly property bool safe: (Quickshell.env("ZORIA_SAFE") || (Quickshell.env("ZORIA_TEST") ? "" : Quickshell.env("REVISH_SAFE") || Quickshell.env("ZAIAC_SAFE"))) === "1" && safeOff.text().trim() !== "off"
     property bool safeHandled: false
     property string safeAside: ""              // where the settings were put, "" when there were none
     property bool safeNotice: false            // the notice is showing
-    FileView { id: safeOff; path: root.runtimeDir + "/revish-safe-off"; blockLoading: true; printErrors: false }
+    FileView { id: safeOff; path: root.runtimeDir + "/zoria-safe-off"; blockLoading: true; printErrors: false }
     Process {
         id: setAside
         property string stamp: ""
@@ -1596,7 +1596,7 @@ Singleton {
     Process {
         id: restore
         command: ["sh", "-c", 'a=$1; d=$(dirname "$a"); s=${a##*.broken-}; s=${s%.json}; echo off > "$2"; mv -f "$a" "$d/settings.json"; [ -f "$d/theme.broken-$s.json" ] && mv -f "$d/theme.broken-$s.json" "$d/theme.json"; true',
-                  "sh", root.safeAside, root.runtimeDir + "/revish-safe-off"]
+                  "sh", root.safeAside, root.runtimeDir + "/zoria-safe-off"]
         onExited: ShellLock.reload(true)
     }
 

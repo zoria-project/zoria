@@ -6,7 +6,7 @@ written where every file manager looks for it, the freedesktop thumbnail cache.
 
     ~/.cache/thumbnails/large/MD5.png            256 px at most; MD5 of the file's URI (file:///home/…, quoted);
                                                  PNG with the tEXt keys Thumb::URI and Thumb::MTime (the spec's own)
-    ~/.cache/thumbnails/fail/revish-cart/MD5.png a video that could not be read (an empty file): not tried again
+    ~/.cache/thumbnails/fail/zoria-cart/MD5.png a video that could not be read (an empty file): not tried again
                                                  until it changes
 
 Made with ffmpegthumbnailer when it is installed, else with ffmpeg (a frame a tenth of the way in). Runs at a low
@@ -96,7 +96,7 @@ def duration(path):
 
 def grab(path, out):
     """One frame of the video as a PNG of at most SIZE px into `out`; True when it worked."""
-    tool = os.environ.get("REVISH_CART_THUMBNAILER", "")             # tests: "ffmpeg" to try the fallback
+    tool = os.environ.get("ZORIA_CART_THUMBNAILER", "")             # tests: "ffmpeg" to try the fallback
     if tool != "ffmpeg" and shutil.which("ffmpegthumbnailer"):
         try:
             r = subprocess.run(["ffmpegthumbnailer", "-i", str(path), "-o", str(out), "-s", str(SIZE), "-c", "png", "-t", "10%"],
@@ -139,15 +139,15 @@ def make(path, cache):
     have = existing(p, cache)
     if have:
         return have, False
-    fail = cache / "fail/revish-cart" / name(p)
+    fail = cache / "fail/zoria-cart" / name(p)
     if fail.is_file():
         try:
             if text_keys(fail.read_bytes()).get("Thumb::MTime") == mtime:
                 return "", True
         except OSError:
             pass
-    keys = [("Thumb::URI", uri(p)), ("Thumb::MTime", mtime), ("Software", "revish CART")]
-    with tempfile.TemporaryDirectory(prefix="revish-thumb-") as tmp:
+    keys = [("Thumb::URI", uri(p)), ("Thumb::MTime", mtime), ("Software", "zoria CART")]
+    with tempfile.TemporaryDirectory(prefix="zoria-thumb-") as tmp:
         out = Path(tmp) / "t.png"
         if grab(p, out):
             try:

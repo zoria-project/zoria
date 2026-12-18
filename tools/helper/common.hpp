@@ -9,7 +9,7 @@
 
 namespace helper {
 
-// where the checkout (or /usr/share/revish) is: the parent of the bin/ the helper was started from
+// where the checkout (or /usr/share/zoria) is: the parent of the bin/ the helper was started from
 extern std::string g_root;
 
 double now();
@@ -54,6 +54,6 @@ std::string writeIni(const Ini& ini, bool spaced = true);
 // the places icon themes live in, in the order they are searched
 std::vector<std::string> iconRoots();
 std::string stateHome();     // $XDG_STATE_HOME or ~/.local/state
-std::string configHome();    // $REVISH_BASE_CONFIG_HOME, $XDG_CONFIG_HOME or ~/.config
+std::string configHome();    // $ZORIA_BASE_CONFIG_HOME, $XDG_CONFIG_HOME or ~/.config
 
 }  // namespace helper

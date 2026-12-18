@@ -1,5 +1,5 @@
-// AppTheme.qml — the live look, for ReviSH's own apps (DRAGNET, INDEX, the music player): every colour and font of the theme as JSON in
-// $XDG_STATE_HOME/revish/app-theme.json, written again whenever a preset, a colour pack or the wallpaper's palette
+// AppTheme.qml — the live look, for ZORIA's own apps (DRAGNET, INDEX, the music player): every colour and font of the theme as JSON in
+// $XDG_STATE_HOME/zoria/app-theme.json, written again whenever a preset, a colour pack or the wallpaper's palette
 // changes it. The apps read it when they start and watch it, so they change with the desktop (tools/apps/apptheme.hpp).
 pragma Singleton
 import QtQuick
@@ -10,7 +10,7 @@ import qs.config
 Singleton {
     id: root
 
-    readonly property string dir: (Quickshell.env("XDG_STATE_HOME") || (Quickshell.env("HOME") + "/.local/state")) + "/revish"
+    readonly property string dir: (Quickshell.env("XDG_STATE_HOME") || (Quickshell.env("HOME") + "/.local/state")) + "/zoria"
     readonly property string path: dir + "/app-theme.json"
 
     function hex(c) {

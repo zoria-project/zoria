@@ -134,11 +134,11 @@ FloatingPanel {
     }
     // what a page needs said before its settings
     readonly property string pageNote: group === "LOCK" ? (Compositor.nativeSession ? "Session locking uses hyprlock. Inactivity and locking before sleep are managed by the desktop idle service."
-            : "the ReviSH lock screen is Plasma's own locker (real PAM) with our screen on top — "
-            + "install it once with  sh ~/.config/revish-extras/install-lockscreen.sh  ·  "
+            : "the ZORIA lock screen is Plasma's own locker (real PAM) with our screen on top — "
+            + "install it once with  sh ~/.config/zoria-extras/install-lockscreen.sh  ·  "
             + "notification text never leaves the shell, only the count does")
         : group === "INPUT" ? (Compositor.labwc ? "Input settings are saved in your desktop configuration and applied through labwc."
-            : Compositor.nativeSession ? "these are this session's own settings (~/.config/revish/input.json). What you set here is written "
+            : Compositor.nativeSession ? "these are this session's own settings (~/.config/zoria/input.json). What you set here is written "
             + "into the generated Hyprland / Wayfire part and applied straight away; what you leave alone stays as your compositor has it."
             : "these are KDE's own settings (kcminputrc, kxkbrc) written as your user and applied straight away — "
             + "nothing here needs a password, and nothing system-wide is touched. That is the admin panel's job.")

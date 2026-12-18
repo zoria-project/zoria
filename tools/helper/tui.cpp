@@ -1,7 +1,7 @@
 // tui.cpp — one full-screen page of choices in the terminal, for the installer (install.sh). The installer asks its
 // questions one page at a time; each page is this program run once:
 //
-//   revish-helper tui --mode multi|one|confirm --title T [--about S] [--step N] [--steps "A|B|C"] [--input FILE]
+//   zoria-helper tui --mode multi|one|confirm --title T [--about S] [--step N] [--steps "A|B|C"] [--input FILE]
 //
 // The page is drawn on /dev/tty (so the caller can take the answer from stdout) on the terminal's other screen, and
 // the terminal is put back whatever way the page ends. The input is one entry a line, tab-separated:
@@ -311,7 +311,7 @@ int main(const std::vector<std::string>& args) {
         else if (args[i] == "--input") input = next();
     }
     std::string data;
-    if (input.empty() || !readFile(input, data)) { fprintf(stderr, "revish-helper tui: --input FILE is needed\n"); return 2; }
+    if (input.empty() || !readFile(input, data)) { fprintf(stderr, "zoria-helper tui: --input FILE is needed\n"); return 2; }
     for (auto& line : split(data, '\n')) {
         if (line.empty()) continue;
         std::vector<std::string> f = split(line, '\t');
@@ -336,7 +336,7 @@ int main(const std::vector<std::string>& args) {
     }
     p.edge(true);
     if (p.mode == "one") for (int i = 0; i < int(p.list.size()); i++) if (p.list[i].kind == 'I' && p.list[i].on) { p.cur = i; break; }
-    if (p.cur < 0) { fprintf(stderr, "revish-helper tui: nothing to choose from\n"); return 2; }
+    if (p.cur < 0) { fprintf(stderr, "zoria-helper tui: nothing to choose from\n"); return 2; }
 
     if (p.step == 2 && p.mode == "one") p.looks = presets::load();
     if (!env("NO_COLOR").empty()) INK = DIM = FAINT = ACC = GREEN = AMBER = SELBG = BARBG = "";

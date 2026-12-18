@@ -240,7 +240,7 @@ var optionNames = {
     "barStyle.attache": "ATTACHE bottom panel", "launcherStyle.attache": "ATTACHE compact menu",
     "barStyle.plasma": "Floating panel", "barStyle.deskpanel": "Front panel of tiles", "barStyle.workbench": "Screen title bar",
     "dockStyle.nextstep": "Tile column",
-    "fileManager.revish-files": "INDEX (the shell's own)", "fileManager.system": "The system's default",
+    "fileManager.zoria-files": "INDEX (the shell's own)", "fileManager.system": "The system's default",
     "switchKey.none": "No key", "switchKey.grp:alt_shift_toggle": "Alt + Shift", "switchKey.grp:ctrl_shift_toggle": "Ctrl + Shift",
     "switchKey.grp:win_space_toggle": "Super + Space", "switchKey.grp:caps_toggle": "Caps Lock", "switchKey.grp:alt_caps_toggle": "Alt + Caps Lock",
     "launcherStyle.menu": "Menu with categories", "launcherStyle.grid": "Full-screen grid", "launcherStyle.two-pane": "Glass two-pane menu",

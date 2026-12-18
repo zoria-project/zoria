@@ -1,4 +1,4 @@
-"""prompt: the fish prompt of the presets that have one (revish-helper)."""
+"""prompt: the fish prompt of the presets that have one (zoria-helper)."""
 import tokens as _tokens
 from _helper import call, path
 

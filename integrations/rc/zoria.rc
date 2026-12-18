@@ -1,13 +1,13 @@
 # rc/zoria.rc — $ZORIA_FS and the zoria, zaiac, plumb and styx commands in rc, beside fish (integrations/fish).
 # Written for every rc: the 9base or plan9port build and Byron Rakitzis's; no `return`, `else` or `local`.
 # rc reads no folder of drop-ins, so read this from your own profile (the installer copies it here):
-#   . $HOME/.config/revish/rc/zoria.rc        in ~/.rcrc (Byron's rc) or $home/lib/profile (9base, plan9port)
+#   . $HOME/.config/zoria/rc/zoria.rc        in ~/.rcrc (Byron's rc) or $home/lib/profile (9base, plan9port)
 
 # The desktop's files: a session that still sets ZAIAC_FS (the name until 2026-12-16) keeps its mount.
 if ({~ $#ZORIA_FS 0 || ~ $ZORIA_FS ''} && ! ~ $#ZAIAC_FS 0 && ! ~ $ZAIAC_FS '') ZORIA_FS=$ZAIAC_FS
 if (~ $#ZORIA_FS 0 || ~ $ZORIA_FS '') {
 	if (test -d /zoria && test -e /zoria/README) ZORIA_FS=/zoria
-	if not if (! ~ $#REVISH_FS_MOUNT 0 && ! ~ $REVISH_FS_MOUNT '') ZORIA_FS=$REVISH_FS_MOUNT
+	if not if (! ~ $#ZORIA_FS_MOUNT 0 && ! ~ $ZORIA_FS_MOUNT '') ZORIA_FS=$ZORIA_FS_MOUNT
 	if not if (! ~ $#XDG_RUNTIME_DIR 0 && ! ~ $XDG_RUNTIME_DIR '') ZORIA_FS=$XDG_RUNTIME_DIR/zoria
 	if not ZORIA_FS=/tmp/zoria-^`{id -u}
 }
@@ -24,7 +24,7 @@ fn zoria {
 			if (test -x $zoria_d/../bin/zoriafs) zoria_bin=$zoria_d/../bin/zoriafs
 		}
 	}
-	for (c in `{which zoriafs >[2]/dev/null} $HOME/.config/quickshell/revish/bin/zoriafs /usr/share/revish/bin/zoriafs)
+	for (c in `{which zoriafs >[2]/dev/null} $HOME/.config/quickshell/zoria/bin/zoriafs /usr/share/zoria/bin/zoriafs)
 		if (~ $#zoria_bin 0 && test -x $c) zoria_bin=$c
 	if (~ $#zoria_bin 0) {
 		echo 'zoria: bin/zoriafs not found' >[1=2]

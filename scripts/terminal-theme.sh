@@ -16,4 +16,4 @@ case "$pid" in *[!0-9]*|'') exit 0 ;; esac
 [ -w "/proc/$pid/fd/1" ] || exit 0
 exec 3>"/proc/$pid/fd/1" || exit 0
 
-"$(dirname "$0")/../bin/revish-helper" terminal palette osc "$bg" "$fg" "$accent" "$critical" "$amber" >&3
+"$(dirname "$0")/../bin/zoria-helper" terminal palette osc "$bg" "$fg" "$accent" "$critical" "$amber" >&3

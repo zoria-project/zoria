@@ -1,5 +1,5 @@
 """The file manager where mistakes cost the most (ROADMAP 40): losing, overwriting or half-writing someone's files.
-Every test runs the real queue (revish-files --run-ops) or the real window offscreen, in temporary directories with a
+Every test runs the real queue (zoria-files --run-ops) or the real window offscreen, in temporary directories with a
 home and a Trash of their own. What is checked each time is what is on the disk afterwards, not only what the job says."""
 import hashlib
 import io
@@ -110,7 +110,7 @@ class WholeTrees(Base):
         self.assertEqual(job["state"], "done", job)
         self.assertFalse(src.exists())
         self.assertEqual(picture(far / "tree"), before)
-        self.assertEqual([p for p in far.iterdir() if ".revish-part-" in p.name], [])
+        self.assertEqual([p for p in far.iterdir() if ".zoria-part-" in p.name], [])
 
     def test_a_move_across_filesystems_cancelled_halfway_loses_nothing(self):
         b = self.box
@@ -232,7 +232,7 @@ class NeverOverwrite(Base):
     def test_an_earlier_half_made_file_of_someone_else_is_not_removed(self):
         b = self.box
         (b.a / "f.txt").write_text("new")
-        mine = b.b / ".f.txt.revish-part-1"                        # the very name the first job would use
+        mine = b.b / ".f.txt.zoria-part-1"                        # the very name the first job would use
         mine.write_text("someone's own file")
         (job,) = b.run({"kind": "copy", "sources": [str(b.a / "f.txt")], "dest": str(b.b)})
         self.assertEqual(job["state"], "done", job)
@@ -406,7 +406,7 @@ class Trouble(Base):
         b = self.box
         (b.a / "f.txt").write_text("f")
         spec = b.tmp / "bad.json"
-        env = dict(os.environ, HOME=str(b.tmp), XDG_DATA_HOME=str(b.data), REVISH_FILES_DRIVES="")
+        env = dict(os.environ, HOME=str(b.tmp), XDG_DATA_HOME=str(b.data), ZORIA_FILES_DRIVES="")
         for text in ("not json", json.dumps({"ops": [{"kind": "shred", "sources": [str(b.a / "f.txt")]}]})):
             spec.write_text(text)
             r = subprocess.run([str(FILES), "--run-ops", str(spec)], env=env, capture_output=True, text=True, timeout=30)
@@ -578,7 +578,7 @@ class Archives(Base):
 
 class WindowChecks(unittest.TestCase):
     def dump(self, tmp, *args):
-        env = dict(os.environ, QT_QPA_PLATFORM="offscreen", REVISH_FILES_DRIVES="", HOME=tmp, XDG_DATA_HOME=tmp + "/data", XDG_CONFIG_HOME=tmp + "/config",
+        env = dict(os.environ, QT_QPA_PLATFORM="offscreen", ZORIA_FILES_DRIVES="", HOME=tmp, XDG_DATA_HOME=tmp + "/data", XDG_CONFIG_HOME=tmp + "/config",
                    XDG_STATE_HOME=tmp + "/state", XDG_CACHE_HOME=tmp + "/cache")
         r = subprocess.run([str(FILES), *args, "--dump-json"], env=env, capture_output=True, text=True, timeout=30)
         self.assertEqual(r.returncode, 0, r.stderr)
@@ -601,7 +601,7 @@ class WindowChecks(unittest.TestCase):
             (here / "gone.txt").write_text("g")
             spec = Path(tmp, "ops.json")
             spec.write_text(json.dumps({"ops": [{"kind": "trash", "sources": [str(here / "gone.txt")]}]}))
-            env = dict(os.environ, HOME=tmp, XDG_DATA_HOME=tmp + "/data", REVISH_FILES_DRIVES="")
+            env = dict(os.environ, HOME=tmp, XDG_DATA_HOME=tmp + "/data", ZORIA_FILES_DRIVES="")
             subprocess.run([str(FILES), "--run-ops", str(spec)], env=env, check=True, capture_output=True, timeout=30)
             state = self.dump(tmp, "trash:///")
             self.assertEqual(state["path"], "trash:///")
@@ -696,7 +696,7 @@ class DriveTrash(Base):
         (self.drive / "from drive.txt").write_text("d")
         b.run({"kind": "trash", "sources": [str(b.a / "from home.txt"), str(self.drive / "from drive.txt")]})
         env = dict(os.environ, QT_QPA_PLATFORM="offscreen", HOME=str(b.tmp), XDG_DATA_HOME=str(b.data), XDG_CONFIG_HOME=str(b.tmp / "config"),
-                   XDG_STATE_HOME=str(b.tmp / "state"), XDG_CACHE_HOME=str(b.tmp / "cache"), REVISH_FILES_DRIVES=str(self.drive), REVISH_FILES_ROOT=str(b.tmp))
+                   XDG_STATE_HOME=str(b.tmp / "state"), XDG_CACHE_HOME=str(b.tmp / "cache"), ZORIA_FILES_DRIVES=str(self.drive), ZORIA_FILES_ROOT=str(b.tmp))
         r = subprocess.run([str(FILES), "trash:///", "--dump-json"], env=env, capture_output=True, text=True, timeout=30)
         state = json.loads(r.stdout)
         self.assertEqual(sorted(e["name"] for e in state["entries"]), ["from drive.txt", "from home.txt"])
@@ -711,11 +711,11 @@ class RoomAndPause(Base):
         b = self.box
         spec = b.tmp / "ops.json"
         spec.write_text(json.dumps({"ops": list(ops)}))
-        env = dict(os.environ, XDG_DATA_HOME=str(b.data), HOME=str(b.tmp), QT_QPA_PLATFORM="offscreen", REVISH_FILES_DRIVES="")
+        env = dict(os.environ, XDG_DATA_HOME=str(b.data), HOME=str(b.tmp), QT_QPA_PLATFORM="offscreen", ZORIA_FILES_DRIVES="")
         if free is not None:
-            env["REVISH_FILES_FREE"] = str(free)
+            env["ZORIA_FILES_FREE"] = str(free)
         if chunk:
-            env["REVISH_FILES_CHUNK"] = str(chunk)
+            env["ZORIA_FILES_CHUNK"] = str(chunk)
         r = subprocess.run([str(FILES), "--run-ops", str(spec)], env=env, capture_output=True, text=True, timeout=60)
         self.assertEqual(r.returncode, 0, r.stderr)
         return json.loads(r.stdout)

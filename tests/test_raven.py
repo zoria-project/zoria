@@ -1,4 +1,4 @@
-"""RAVEN (ROADMAP 27; tools/apps/raven.cpp, bin/revish-raven): two of them on this machine's loopback, each with a state
+"""RAVEN (ROADMAP 27; tools/apps/raven.cpp, bin/zoria-raven): two of them on this machine's loopback, each with a state
 folder and an inbox of its own. They find each other, compare the same six digits the first time, send only what was
 accepted, keep only what arrived whole, and never write outside the inbox or over a file. Nothing touches the network."""
 import hashlib
@@ -16,7 +16,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-RAVEN = Path(os.environ.get("REVISH_RAVEN_BIN") or ROOT / "bin/revish-raven")      # another build of it (one with sanitizers), when asked
+RAVEN = Path(os.environ.get("ZORIA_RAVEN_BIN") or ROOT / "bin/zoria-raven")      # another build of it (one with sanitizers), when asked
 
 
 def free_port(kind=socket.SOCK_STREAM):
@@ -79,7 +79,7 @@ class Raven(unittest.TestCase):
     def setUpClass(cls):
         r = subprocess.run(["sh", str(ROOT / "scripts/build-apps.sh"), "--if-stale", "--only", "raven"], capture_output=True, text=True)
         if r.returncode != 0 or not RAVEN.exists():
-            raise unittest.SkipTest("bin/revish-raven does not build here: " + r.stderr[-300:])
+            raise unittest.SkipTest("bin/zoria-raven does not build here: " + r.stderr[-300:])
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()

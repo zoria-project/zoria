@@ -2,7 +2,7 @@
 from pathlib import Path
 import tempfile, shutil, subprocess, os
 repo = Path(__file__).resolve().parents[1]
-with tempfile.TemporaryDirectory(prefix="revish-qml-check-") as tmp:
+with tempfile.TemporaryDirectory(prefix="zoria-qml-check-") as tmp:
     root = Path(tmp)
     for folder in ("config", "components"):
         shutil.copytree(repo / folder, root / folder)

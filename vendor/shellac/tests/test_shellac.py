@@ -79,6 +79,27 @@ class Core(unittest.TestCase):
         order = [t["title"] for t in self.out("--tracks", str(self.lib)) if t["artist"] == "Mist"]
         self.assertEqual(order, ["First frost", "Glass on puddles"])                              # an album in its own order
 
+    def test_the_same_folder_twice_shows_its_albums_once(self):
+        # the user's library had ~/Music and the same folder through a link to home: every album twice
+        link = Path(self.home.name) / "elsewhere"
+        link.symlink_to(self.lib)
+        whole = {"tracks": 6, "artists": 4, "albums": 4, "genres": 3, "seconds": 12}
+        self.assertEqual(self.out("--scan", str(self.lib), str(link)), whole)
+        self.assertEqual(self.out("--scan", str(self.lib), str(self.lib / "Mist"), str(self.lib) + "/"), whole)
+        self.assertEqual(self.out("--scan", str(link), str(self.lib)), whole)
+
+    def test_a_folder_already_read_is_not_added_again(self):
+        link = Path(self.home.name) / "via-link"
+        link.symlink_to(self.lib)
+        other = Path(self.home.name) / "other"
+        other.mkdir()
+        covered = lambda folder, *roots: self.run_("--covered", str(folder), *map(str, roots)).stdout.strip()
+        self.assertEqual(covered(link, self.lib), "true")                      # the same folder through a link
+        self.assertEqual(covered(self.lib / "Mist/Frost", self.lib), "true")   # a folder inside it
+        self.assertEqual(covered(self.lib, link), "true")
+        self.assertEqual(covered(other, self.lib), "false")
+        self.assertEqual(covered(self.lib, self.lib / "Mist"), "false")        # a larger one is new (it takes the smaller's place)
+
     def test_the_cache_is_used_until_a_file_changes(self):
         self.out("--scan", str(self.lib))
         cache = Path(self.home.name) / "cache/shellac/library.json"

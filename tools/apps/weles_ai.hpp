@@ -40,7 +40,7 @@ public:
 
     static QStringList claudeModels() { return {"claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"}; }
     static QString keyFile() {
-        const auto dir = QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + "/revish/";
+        const auto dir = QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + "/zoria/";
         // a key saved before the rename (as MIN) moves to its new name once, keeping its 0600 mode
         if (!QFile::exists(dir + "weles-ai-key") && QFile::exists(dir + "min-ai-key"))
             QFile::rename(dir + "min-ai-key", dir + "weles-ai-key");

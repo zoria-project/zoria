@@ -353,7 +353,7 @@ PanelWindow {
                     emblem: Image {
                         anchors.centerIn: parent
                         width: Math.round(orb.height * 0.62); height: width
-                        source: Quickshell.shellPath("assets/app-icons/revish-mark.svg")
+                        source: Quickshell.shellPath("assets/app-icons/zoria-mark.svg")
                         sourceSize.width: width * 2; sourceSize.height: height * 2
                         smooth: true
                     }

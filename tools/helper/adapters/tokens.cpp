@@ -17,7 +17,7 @@ const js::Value& data() {
 static std::string normal(const std::string& preset) {
     std::string k = lower(trim(preset));
     for (auto& c : k) if (c == ' ') c = '-';
-    for (size_t p; (p = k.find("revish-")) != std::string::npos;) k.erase(p, 7);
+    for (size_t p; (p = k.find("zoria-")) != std::string::npos;) k.erase(p, 7);
     return k;
 }
 
@@ -26,7 +26,7 @@ std::string key(const std::string& preset) {
     const js::Value& a = data()["aliases"];
     if (a.has(k)) return a[k].s;
     // the PROGMAN family and the old looks kept as its variants were taken out (2026-12-09): a computer that still has one
-    // of them saved (~/.config/revish/preset, an install command) gets STANDARD instead of an error
+    // of them saved (~/.config/zoria/preset, an install command) gets STANDARD instead of an error
     static const char* GONE[] = {"win31", "progman", "windows-3.1", "windows31", "archive", "drafting", "amiga", "drawers", "amiga-workbench",
                                  "ibm-3270", "ibm", "ibm3270", "3270", "mainframe-green", "ms-dos", "msdos", "dos", "vga-blue", "cobalt-bench"};
     for (auto g : GONE) if (k == g) return "standard";

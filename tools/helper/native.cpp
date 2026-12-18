@@ -1,12 +1,12 @@
 // native.cpp — settings of the session itself, outside the compositor adapters.
-//   revish-helper shell-icons get | set NAME | clear | mono [NAME]
+//   zoria-helper shell-icons get | set NAME | clear | mono [NAME]
 //       the shell's own icon theme, kept apart from KDE: a one-line state file that scripts/session.sh turns into
 //       QS_ICON_THEME before every start of the shell (Qt reads the theme once). Nothing of KDE's is read or written.
-//   revish-helper keyboard hyprland|wayfire state|next
+//   zoria-helper keyboard hyprland|wayfire state|next
 //       keyboard layouts in scripts/kbd.sh's format ("IDX <n>", "LAYOUTS us pl ..."), from the compositor's own config
-//   revish-helper kwin-desktops N
+//   zoria-helper kwin-desktops N
 //       KWin's live desktop count (not only kwinrc), through its D-Bus interface
-//   revish-helper displays read | apply JSON | confirm TOKEN | revert TOKEN | watch TOKEN | restore-session
+//   zoria-helper displays read | apply JSON | confirm TOKEN | revert TOKEN | watch TOKEN | restore-session
 //       the displays (hyprctl on Hyprland, wlr-randr on Wayfire and labwc, kscreen-doctor under KDE) with a timed way
 //       back: a change is undone after 20 s unless kept; kept layouts are restored at the next session start
 #include "adapters/hyprland.hpp"
@@ -30,7 +30,7 @@ using namespace helper;
 
 namespace shellicons {
 
-static std::string stateFile() { return configHome() + "/revish/icon-theme"; }
+static std::string stateFile() { return configHome() + "/zoria/icon-theme"; }
 
 static bool installed(const std::string& name) {
     static const std::regex ok("^[A-Za-z0-9][A-Za-z0-9 ._()+\\-]{0,80}$");
@@ -59,7 +59,7 @@ int main(const std::vector<std::string>& args) {
         printf("%s\n", !name.empty() && icons::monochrome(name) ? "true" : "false");
         return 0;
     }
-    fprintf(stderr, "usage: revish-helper shell-icons get | set NAME | clear | mono [NAME]\n");
+    fprintf(stderr, "usage: zoria-helper shell-icons get | set NAME | clear | mono [NAME]\n");
     return 2;
 }
 
@@ -110,7 +110,7 @@ static std::vector<std::string> wayfire(const std::string& action) {
 
 int main(const std::vector<std::string>& args) {
     if (args.size() < 2 || (args[0] != "hyprland" && args[0] != "wayfire") || (args[1] != "state" && args[1] != "next")) {
-        fprintf(stderr, "usage: revish-helper keyboard hyprland|wayfire state|next\n");
+        fprintf(stderr, "usage: zoria-helper keyboard hyprland|wayfire state|next\n");
         return 2;
     }
     auto lines = args[0] == "hyprland" ? hyprland(args[1]) : wayfire(args[1]);
@@ -162,15 +162,15 @@ namespace displays {
 static const std::map<long long, std::string> ROTATIONS = {{1, "none"}, {2, "left"}, {4, "inverted"}, {8, "right"}, {16, "flipped"},
                                                            {32, "flipped90"}, {64, "flipped180"}, {128, "flipped270"}};
 static bool hyprlandMode() {
-    std::string c = env("REVISH_COMPOSITOR");
+    std::string c = env("ZORIA_COMPOSITOR");
     return c == "hyprland" || (c.empty() && !env("HYPRLAND_INSTANCE_SIGNATURE").empty());
 }
 static bool wlrMode() {
-    std::string c = env("REVISH_COMPOSITOR");
+    std::string c = env("ZORIA_COMPOSITOR");
     return c == "labwc" || c == "wayfire" || (c.empty() && !env("WAYFIRE_SOCKET").empty());
 }
 static bool nativeSession() { return hyprlandMode() || wlrMode(); }
-static std::string stateDir() { return stateHome() + "/revish"; }
+static std::string stateDir() { return stateHome() + "/zoria"; }
 
 static std::string execute(const std::vector<std::string>& cmd) {
     int st = 0;
@@ -440,7 +440,7 @@ static js::Value transaction(const std::string& action, const js::Value& value) 
         js::Value rest = js::Value::array();
         for (auto& a : restore) rest.push(a);
         writeFileAtomic(pending, js::dump(js::Value::object().set("token", token).set("restore", rest).set("deadline", now() + 20)));
-        spawn({g_root + "/bin/revish-helper", "displays", "watch", token}, true);       // undoes it in 20 s unless kept
+        spawn({g_root + "/bin/zoria-helper", "displays", "watch", token}, true);       // undoes it in 20 s unless kept
         try { apply(args); }
         catch (...) { apply(restore); unlink(pending.c_str()); throw; }
     }
@@ -449,7 +449,7 @@ static js::Value transaction(const std::string& action, const js::Value& value) 
 }
 
 int main(const std::vector<std::string>& args) {
-    if (args.empty()) { fprintf(stderr, "usage: revish-helper displays read | apply JSON | confirm TOKEN | revert TOKEN | watch TOKEN | restore-session\n"); return 2; }
+    if (args.empty()) { fprintf(stderr, "usage: zoria-helper displays read | apply JSON | confirm TOKEN | revert TOKEN | watch TOKEN | restore-session\n"); return 2; }
     try {
         const std::string& action = args[0];
         if (action == "restore-session") {

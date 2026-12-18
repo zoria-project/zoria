@@ -4,11 +4,11 @@
 // the day is shown. Your own words for a day are a plain markdown file, ~/Documents/Journal/YYYY-MM-DD.md, editable with
 // anything. Nothing leaves the machine.
 //
-// The record of a day: $XDG_STATE_HOME/revish/strata/YYYY-MM-DD.json,
+// The record of a day: $XDG_STATE_HOME/zoria/strata/YYYY-MM-DD.json,
 //   date; apps: a list of (a: the application, s: from, e: to); music: (t: "artist — title", s, e);
 //   notes: (n: the name, s: saved). Times in seconds since that day's midnight. (No curly brace above the pragma:
 //   Quickshell stops looking for it at the first one, and the file would not be a singleton.)
-// Idle time (five minutes without input, a playing video excepted) is not counted. REVISH_JOURNAL_DIR moves the entries
+// Idle time (five minutes without input, a playing video excepted) is not counted. ZORIA_JOURNAL_DIR moves the entries
 // (the tests' private folder); a test session's state folder is its own already.
 pragma Singleton
 import QtQuick
@@ -21,8 +21,8 @@ Singleton {
     id: root
 
     readonly property string home: Quickshell.env("HOME") || ""
-    readonly property string stateDir: (Quickshell.env("XDG_STATE_HOME") || home + "/.local/state") + "/revish/strata"
-    readonly property string entryDir: Quickshell.env("REVISH_JOURNAL_DIR") || (home + "/" + Config.journalDir)
+    readonly property string stateDir: (Quickshell.env("XDG_STATE_HOME") || home + "/.local/state") + "/zoria/strata"
+    readonly property string entryDir: Quickshell.env("ZORIA_JOURNAL_DIR") || (home + "/" + Config.journalDir)
     function dateKey(d) { return Qt.formatDate(d, "yyyy-MM-dd") }
     function dateOf(key) { const p = String(key).split("-").map(Number); return new Date(p[0], p[1] - 1, p[2]) }
     function secs(d) { return d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds() }
@@ -183,7 +183,7 @@ Singleton {
 
     // Only the shell keeps the record. STRATA's window is a process of its own (services/Panels.qml, hosted): there this
     // service reads the day the shell writes, follows the file, and never samples or saves.
-    readonly property bool recorder: (Quickshell.env("REVISH_APP") || "") === ""
+    readonly property bool recorder: (Quickshell.env("ZORIA_APP") || "") === ""
     Timer { interval: root.sampleMs; running: Config.journal && root.recorder; repeat: true; triggeredOnStart: true; onTriggered: root.sample() }
     Timer { interval: 60000; running: Config.journal && root.recorder; repeat: true; onTriggered: root.save() }
     Connections { target: Windows; function onActiveIdChanged() { root.sample() } }

@@ -1,0 +1,12 @@
+[Nemo Action]
+# Rename by content (NOX) — ZORIA's local agent (PRESETS D40, services/Nox.qml) reads the file and suggests a clearer name;
+# it renames it only after you agree, by a command that waits for your click. Installed with zoria-nox.nemo_action by
+# `zoria-helper app-entries`.
+Active=true
+Name=Rename by content (NOX)
+Comment=Let NOX, the local agent of the ZORIA desktop, suggest a name from what is in this file
+Exec=sh "@SHELL@/scripts/nox-send.sh" --rename %F
+Icon-Name=zoria-nox
+Selection=s
+Extensions=nodirs;
+Quote=double

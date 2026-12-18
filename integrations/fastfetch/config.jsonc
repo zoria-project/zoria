@@ -4,7 +4,7 @@
   // the preset's logo in its colours (services/FetchLogo.qml writes it); without one, the hare
   "logo": {
     "type": "command-raw",
-    "source": "cat \"$HOME/.cache/revish/fetch-logo.txt\" 2>/dev/null || sed 's/\\$1/\\x1b[97m/g; s/\\$2/\\x1b[95m/g; s/$/\\x1b[0m/' \"$XDG_CONFIG_HOME/fastfetch/hare.txt\"",
+    "source": "cat \"$HOME/.cache/zoria/fetch-logo.txt\" 2>/dev/null || sed 's/\\$1/\\x1b[97m/g; s/\\$2/\\x1b[95m/g; s/$/\\x1b[0m/' \"$XDG_CONFIG_HOME/fastfetch/hare.txt\"",
     "padding": { "right": 3 }
   },
   "display": {

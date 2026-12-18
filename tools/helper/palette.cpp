@@ -1,14 +1,14 @@
-// palette.cpp — revish-helper palette …: a colour set for the shell built from what the desktop already has, never invented
+// palette.cpp — zoria-helper palette …: a colour set for the shell built from what the desktop already has, never invented
 // (scripts/palette.py). Prints one JSON object of Theme keys ("theme.bg": "#rrggbb", …) plus "_source"; on failure
 // {"error": "..."} and exit status 1.
 //
-//   revish-helper palette --kde          the active KDE colour scheme (kdeglobals)
-//   revish-helper palette --scheme FILE  one KDE colour scheme file (*.colors)
-//   revish-helper palette --schemes      every installed KDE colour scheme with what a preview needs (a JSON list)
-//   revish-helper palette --current      the picture Plasma's desktop is really showing (its plugin on stderr)
-//   revish-helper palette --plugin       which wallpaper plugin the desktop runs
-//   revish-helper palette --wallpaper [FILE]   colours pulled out of a picture: the file given, else Plasma's current one
-//                                              (the picture is read by revish-imaging, next to this program)
+//   zoria-helper palette --kde          the active KDE colour scheme (kdeglobals)
+//   zoria-helper palette --scheme FILE  one KDE colour scheme file (*.colors)
+//   zoria-helper palette --schemes      every installed KDE colour scheme with what a preview needs (a JSON list)
+//   zoria-helper palette --current      the picture Plasma's desktop is really showing (its plugin on stderr)
+//   zoria-helper palette --plugin       which wallpaper plugin the desktop runs
+//   zoria-helper palette --wallpaper [FILE]   colours pulled out of a picture: the file given, else Plasma's current one
+//                                              (the picture is read by zoria-imaging, next to this program)
 #include "palette.hpp"
 
 #include <unistd.h>
@@ -276,9 +276,9 @@ static int fromWallpaper(const std::string& given) {
         printf("%s\n", py::dumpsIndent(js::Value::object().set("error", "could not tell which wallpaper Plasma is showing"), 2).c_str());
         return 1;
     }
-    std::string imaging = g_root + "/bin/revish-imaging";
+    std::string imaging = g_root + "/bin/zoria-imaging";
     if (access(imaging.c_str(), X_OK) != 0) {
-        printf("%s\n", py::dumpsIndent(js::Value::object().set("error", "revish-imaging is not built (scripts/build-imaging.sh)"), 2).c_str());
+        printf("%s\n", py::dumpsIndent(js::Value::object().set("error", "zoria-imaging is not built (scripts/build-imaging.sh)"), 2).c_str());
         return 1;
     }
     fflush(stdout);

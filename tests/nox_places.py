@@ -26,13 +26,13 @@ def check(ok, what):
 
 
 def main():
-    if not (ROOT / "bin/revish-nox").exists():
+    if not (ROOT / "bin/zoria-nox").exists():
         subprocess.run(["sh", str(ROOT / "scripts/build-apps.sh"), "--only", "nox"], check=True)
-    tmp = Path(tempfile.mkdtemp(prefix="revish-nox-places-"))
+    tmp = Path(tempfile.mkdtemp(prefix="zoria-nox-places-"))
     (tmp / "paper.txt").write_text("a paper")
     server = MockLlama([{"content": f"answer {n}"} for n in range(1, 30)]).start()
     try:
-        with session("STANDARD", extra={"config.noxServer": server.url, "config.noxWorkspace": str(tmp)}, env_extra={"REVISH_NOX_ONLY_SERVER": "1"}) as env:
+        with session("STANDARD", extra={"config.noxServer": server.url, "config.noxWorkspace": str(tmp)}, env_extra={"ZORIA_NOX_ONLY_SERVER": "1"}) as env:
             def call(*a):
                 return subprocess.run(["qs", "-p", str(ROOT), "ipc", "call", *a], env=env, capture_output=True, text=True, timeout=30).stdout.strip()
 
@@ -64,7 +64,7 @@ def main():
                 call("action", "setting", "config." + key, "false")
                 time.sleep(0.4)
 
-            journal = Path(env["REVISH_JOURNAL_DIR"])
+            journal = Path(env["ZORIA_JOURNAL_DIR"])
             day = time.strftime("%Y-%m-%d")
             journal.mkdir(parents=True, exist_ok=True)
             (journal / f"{day}.md").write_text("wrote the tests")

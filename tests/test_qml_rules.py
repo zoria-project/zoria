@@ -123,11 +123,11 @@ class ShellLockRules(unittest.TestCase):
 
     def test_tests_never_reach_pam_and_real_sessions_never_take_the_test_password(self):
         lock = (ROOT / "services/ShellLock.qml").read_text()
-        self.assertIn('Quickshell.env("REVISH_TEST") === "1" && (Quickshell.env("REVISH_TEST_LOCK_PASSWORD")', lock)
+        self.assertIn('Quickshell.env("ZORIA_TEST") === "1" && (Quickshell.env("ZORIA_TEST_LOCK_PASSWORD")', lock)
         submit = lock[lock.index("function submit()"):lock.index("function succeeded()")]
         self.assertLess(submit.index("if (testAuth)"), submit.index("pam.start()"))
-        for script in ("scripts/session.sh", "scripts/labwc-session.sh"):      # a real session never runs with REVISH_TEST
-            self.assertIn('[ -z "${REVISH_TEST:-}" ] ||', (ROOT / script).read_text())
+        for script in ("scripts/session.sh", "scripts/labwc-session.sh"):      # a real session never runs with ZORIA_TEST
+            self.assertIn('[ -z "${ZORIA_TEST:-}" ] ||', (ROOT / script).read_text())
         stub = (ROOT / "tests/bin/hyprlock").read_text()
         self.assertNotIn("exec", stub)
         self.assertIn("exit 1", stub)
@@ -249,11 +249,11 @@ class Stage2ScalingAndFrames(unittest.TestCase):
         self.assertIn("Config.frameScaleFactor", floating)
         self.assertIn("Config.frameScaleFactor", aero_tb)
         with tempfile.TemporaryDirectory() as tmp:
-            cfg_dir = Path(tmp) / "revish"
+            cfg_dir = Path(tmp) / "zoria"
             cfg_dir.mkdir(parents=True)
             (cfg_dir / "preset").write_text("porcelain\n")
-            env = {**os.environ, "XDG_CONFIG_HOME": tmp, "REVISH_BASE_CONFIG_HOME": tmp, "REVISH_COMPOSITOR": "wayfire"}
-            r = subprocess.run([str(ROOT / "bin/revish-helper"), "apply", "option", "frameScale", "150"], env=env, capture_output=True, text=True)
+            env = {**os.environ, "XDG_CONFIG_HOME": tmp, "ZORIA_BASE_CONFIG_HOME": tmp, "ZORIA_COMPOSITOR": "wayfire"}
+            r = subprocess.run([str(ROOT / "bin/zoria-helper"), "apply", "option", "frameScale", "150"], env=env, capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, r.stderr)
             wf = (cfg_dir / "wayfire.ini").read_text()
             deco = (cfg_dir / "deco.conf").read_text()
@@ -311,19 +311,19 @@ class Stage3Attache(unittest.TestCase):
 
 
 class Stage4FileManagerAndIcons(unittest.TestCase):
-    """Native Qt 6 file manager (revish-files; its name is still to be chosen), Dolphin & Nemo theming, Trash opening, and icon inheritance/fallbacks."""
+    """Native Qt 6 file manager (zoria-files; its name is still to be chosen), Dolphin & Nemo theming, Trash opening, and icon inheritance/fallbacks."""
 
     def test_dolphin_and_nemo_session_profile_theming(self):
         import os
         import subprocess
         import tempfile
         with tempfile.TemporaryDirectory() as tmp:
-            cfg_dir = Path(tmp) / "revish"
+            cfg_dir = Path(tmp) / "zoria"
             cfg_dir.mkdir(parents=True)
             (cfg_dir / "preset").write_text("looking-glass\n")
             (cfg_dir / "icon-theme").write_text("Papirus-Dark\n")
-            env = {**os.environ, "XDG_CONFIG_HOME": tmp, "REVISH_BASE_CONFIG_HOME": tmp, "REVISH_COMPOSITOR": "wayfire"}
-            r = subprocess.run([str(ROOT / "bin/revish-helper"), "apply", "theme", "WONDERLAND"], env=env, capture_output=True, text=True)
+            env = {**os.environ, "XDG_CONFIG_HOME": tmp, "ZORIA_BASE_CONFIG_HOME": tmp, "ZORIA_COMPOSITOR": "wayfire"}
+            r = subprocess.run([str(ROOT / "bin/zoria-helper"), "apply", "theme", "WONDERLAND"], env=env, capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, r.stderr)
             prof = cfg_dir / "profiles/native"
             kdeg = (prof / "kdeglobals").read_text()
@@ -357,9 +357,9 @@ class Stage4FileManagerAndIcons(unittest.TestCase):
             parent_svg.write_text(svg_body)
             abs_svg.write_text(svg_body)
             bad_file.write_text("not an image")
-            env = {**os.environ, "REVISH_ICON_DIRS": str(icons_root)}
+            env = {**os.environ, "ZORIA_ICON_DIRS": str(icons_root)}
             r = subprocess.run(
-                [str(ROOT / "bin/revish-helper"), "icons", "lookup", "ChildTheme",
+                [str(ROOT / "bin/zoria-helper"), "icons", "lookup", "ChildTheme",
                  "child-app", "inherited-app", str(abs_svg), str(bad_file), "totally-nonexistent-icon-xyz"],
                 env=env, capture_output=True, text=True, check=True)
             got = json.loads(r.stdout)
@@ -374,16 +374,16 @@ class Stage4FileManagerAndIcons(unittest.TestCase):
         import os
         import subprocess
         import tempfile
-        self.assertTrue((ROOT / "bin/revish-files").is_file())
+        self.assertTrue((ROOT / "bin/zoria-files").is_file())
         with tempfile.TemporaryDirectory() as tmp:
             state = Path(tmp) / "state"
-            (state / "revish").mkdir(parents=True)
-            (state / "revish/app-theme.json").write_text(json.dumps({"preset": "TEA PARTY", "uiScale": 135, "dark": True}))
+            (state / "zoria").mkdir(parents=True)
+            (state / "zoria/app-theme.json").write_text(json.dumps({"preset": "TEA PARTY", "uiScale": 135, "dark": True}))
             sample = Path(tmp) / "folder"
             sample.mkdir()
             (sample / "hello.txt").write_text("hi")
             env = {**os.environ, "QT_QPA_PLATFORM": "offscreen", "XDG_STATE_HOME": str(state), "XDG_DATA_HOME": str(Path(tmp) / "data")}
-            r = subprocess.run([str(ROOT / "bin/revish-files"), "--dump-json", str(sample)], env=env, capture_output=True, text=True, check=True)
+            r = subprocess.run([str(ROOT / "bin/zoria-files"), "--dump-json", str(sample)], env=env, capture_output=True, text=True, check=True)
             line = [ln for ln in r.stdout.splitlines() if ln.startswith("{")][-1]
             info = json.loads(line)
             self.assertEqual(info["preset"], "TEA PARTY")

@@ -9,8 +9,8 @@
 //   Nothing arrives unasked: an offer waits for `accept`; what is accepted goes into one folder, under a name that is
 //   only a name (no path), and never over a file that is there (" (2)").
 //
-//   revish-raven serve [--name NAME] [--dir DIR] [--state DIR] [--port N] [--bind ADDR] [--discover ADDR:PORT]
-//   revish-raven identity [--state DIR]        this computer's id and fingerprint, as JSON (made on first use)
+//   zoria-raven serve [--name NAME] [--dir DIR] [--state DIR] [--port N] [--bind ADDR] [--discover ADDR:PORT]
+//   zoria-raven identity [--state DIR]        this computer's id and fingerprint, as JSON (made on first use)
 //
 // One JSON object a line with the shell (services/Raven.qml): events on stdout, commands on stdin.
 // Events ("ev"): hello {id, name, fp, port, dir} · peer {id, name, addr, port, fp, known} · gone {id} ·
@@ -553,12 +553,12 @@ private:
 
 int main(int argc, char** argv) {
     QCoreApplication app(argc, argv);
-    QCoreApplication::setApplicationName("revish-raven");
+    QCoreApplication::setApplicationName("zoria-raven");
     QCommandLineParser p;
     p.addHelpOption();
     p.addPositionalArgument("command", "serve | identity");
     const QString home = QDir::homePath();
-    const QString state = qEnvironmentVariable("XDG_STATE_HOME", home + "/.local/state") + "/revish/raven";
+    const QString state = qEnvironmentVariable("XDG_STATE_HOME", home + "/.local/state") + "/zoria/raven";
     p.addOption({"name", "what this computer is called to the others", "NAME", QHostInfo::localHostName()});
     p.addOption({"dir", "where what arrives is put", "DIR", QStandardPaths::writableLocation(QStandardPaths::DownloadLocation) + "/RAVEN"});
     p.addOption({"state", "where its certificate and the devices it knows are kept", "DIR", state});
@@ -567,14 +567,14 @@ int main(int argc, char** argv) {
     p.addOption({"discover", "say \"I am here\" to this address only (tests)", "ADDR:PORT"});
     p.process(app);
     const QString what = p.positionalArguments().value(0);
-    if (!QSslSocket::supportsSsl()) { fprintf(stderr, "revish-raven: this Qt has no TLS\n"); return 1; }
+    if (!QSslSocket::supportsSsl()) { fprintf(stderr, "zoria-raven: this Qt has no TLS\n"); return 1; }
     const Identity me(p.value("state"));
-    if (!me.problem.isEmpty()) { fprintf(stderr, "revish-raven: %s\n", qPrintable(me.problem)); return 1; }
+    if (!me.problem.isEmpty()) { fprintf(stderr, "zoria-raven: %s\n", qPrintable(me.problem)); return 1; }
     if (what == "identity") {
         printf("%s\n", QJsonDocument(QJsonObject{{"id", me.id}, {"fp", me.fp}}).toJson(QJsonDocument::Compact).constData());
         return 0;
     }
-    if (what != "serve") { fprintf(stderr, "usage: revish-raven serve | identity  (--help)\n"); return 2; }
+    if (what != "serve") { fprintf(stderr, "usage: zoria-raven serve | identity  (--help)\n"); return 2; }
     QHostAddress discoverTo;
     quint16 discoverPort = PORT;
     if (p.isSet("discover")) {

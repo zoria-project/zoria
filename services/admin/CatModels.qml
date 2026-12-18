@@ -1,5 +1,5 @@
 // CatModels.qml — COMPUTE's third part (ROADMAP 28): the local AI models and the servers that run them. What is on disk
-// and what answers comes from bin/revish-nox --models, starting and stopping is services/Nox.qml (one implementation,
+// and what answers comes from bin/zoria-nox --models, starting and stopping is services/Nox.qml (one implementation,
 // NOX's panel uses the same), downloading and setting up is services/Models.qml. GET MODELS asks huggingface.co, and
 // only when SEARCH… is used: nothing is sent there by opening the view.
 import QtQuick
@@ -12,11 +12,11 @@ QtObject {
     required property var admin
 
     function q(s) { return admin.q(s) }
-    readonly property string nox: q(Quickshell.shellPath("bin/revish-nox"))
+    readonly property string nox: q(Quickshell.shellPath("bin/zoria-nox"))
     function gb(n) { return n >= 1073741824 ? (n / 1073741824).toFixed(1) + " GB" : Math.max(1, Math.round(n / 1048576)) + " MB" }
     // the listing every view starts from, then the processes and what each holds on the graphics card
     function listing() {
-        return "REVISH_NOX_MORE_DIRS=" + q(Models.folders) + " " + nox + " --models --server " + q(Config.noxServer)
+        return "ZORIA_NOX_MORE_DIRS=" + q(Models.folders) + " " + nox + " --models --server " + q(Config.noxServer)
             + "; echo '#PS'; ps -eo pid=,rss=,args= | grep -E '[l]lama-server|[o]llama serve|nox_mock_server'"
             + "; echo '#GPU'; nvidia-smi --query-compute-apps=pid,used_memory --format=csv,noheader,nounits 2>/dev/null"
             + "; echo '#PART'; for f in " + q(Models.dir) + "/*.part; do [ -f \"$f\" ] && echo \"$(stat -c %s \"$f\") $f\"; done; true"

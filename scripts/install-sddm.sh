@@ -1,10 +1,13 @@
 #!/bin/sh
 # Stage as the desktop user. Only explicit --apply and --restore invoke sudo.
 set -eu
+# a session started under the shell's earlier names carries REVISH_* or ZAIAC_* (ROADMAP 75); never read in a test,
+# and a folder only inside $HOME
+[ -n "${ZORIA_BASE_CONFIG_HOME:-}${ZORIA_TEST:-}" ] || for _w in "${REVISH_BASE_CONFIG_HOME:-}" "${ZAIAC_BASE_CONFIG_HOME:-}"; do case "$_w" in "${HOME:-/-}"|"${HOME:-/-}"/*) ZORIA_BASE_CONFIG_HOME=$_w; break ;; esac; done
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
-cfg="${REVISH_BASE_CONFIG_HOME:-${XDG_CONFIG_HOME:-$HOME/.config}}"
-theme=/usr/share/sddm/themes/revish
-choice=/etc/sddm.conf.d/zz-revish.conf
+cfg="${ZORIA_BASE_CONFIG_HOME:-${XDG_CONFIG_HOME:-$HOME/.config}}"
+theme=/usr/share/sddm/themes/zoria
+choice=/etc/sddm.conf.d/zz-zoria.conf
 mode=stage
 case "${1:-}" in
     --apply|--preview|--restore) mode=${1#--}; shift ;;
@@ -13,9 +16,9 @@ case "${1:-}" in
 esac
 [ "$#" -le 1 ] || exit 2
 fail() { printf '%s\n' "$1" >&2; exit 1; }
-selection() { printf '[Theme]\nCurrent=revish\n'; }
+selection() { printf '[Theme]\nCurrent=zoria\n'; }
 if [ "$mode" = restore ] || [ "$mode" = apply ]; then
-    [ -z "${REVISH_TEST:-}" ] || fail "No system changes during a test session."
+    [ -z "${ZORIA_TEST:-}" ] || fail "No system changes during a test session."
     if [ -e "$choice" ] || [ -L "$choice" ]; then
         [ ! -L "$choice" ] && [ -f "$choice" ] && [ "$(cat "$choice")" = "$(selection)" ] ||
             fail "Unrecognised SDDM settings in $choice. Left unchanged."
@@ -28,14 +31,14 @@ if [ "$mode" = restore ]; then
 fi
 
 command -v sddm >/dev/null 2>&1 || fail "SDDM is not installed."
-preset="${1:-$(cat "$cfg/revish/preset" 2>/dev/null || echo standard)}"
-helper="$root/bin/revish-helper"
+preset="${1:-$(cat "$cfg/zoria/preset" 2>/dev/null || echo standard)}"
+helper="$root/bin/zoria-helper"
 if [ ! -x "$helper" ] || [ -w "$root/tools/helper" ]; then
     sh "$root/scripts/build-helper.sh" --if-stale
 fi
-base="${XDG_CACHE_HOME:-$HOME/.cache}/revish/sddm"
+base="${XDG_CACHE_HOME:-$HOME/.cache}/zoria/sddm"
 mkdir -p "$base"
-stage="$base/revish"
+stage="$base/zoria"
 [ ! -L "$stage" ] || fail "Refusing a linked staging directory."
 "$helper" adapter sddm stage "$preset" "$stage" >/dev/null
 printf 'ZORIA  ·  SDDM  ·  %s\n  %s\n' "$preset" "$stage"

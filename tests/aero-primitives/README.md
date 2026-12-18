@@ -2,7 +2,7 @@
 
 `GlassSurface`, `GlossButton`, `Orb`, `GlowIcon`, `Balloon` in `components/`. This page shows them together.
 
-    REVISH_BLUR_PROBE_PATTERN=1 qs -p tests/aero-primitives     # striped background so the blur is visible
+    ZORIA_BLUR_PROBE_PATTERN=1 qs -p tests/aero-primitives     # striped background so the blur is visible
 
 `reference.png` is the headless Hyprland 0.56.2 render (scale 2): the glass bar blurs the stripes behind it,
 with tint, gradient, diagonal band and light/dark borders; the orb overlaps the bar's top edge by 7 px.

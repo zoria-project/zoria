@@ -178,7 +178,7 @@ Singleton {
     }
     // a new entry: its attributes, the way LOCKET's own entries are found again
     function entryAttrs(label, user, site) {
-        const a = { application: "revish-locket", title: label }
+        const a = { application: "zoria-locket", title: label }
         if (user !== "") a.username = user
         if (site !== "") a.url = site
         return a

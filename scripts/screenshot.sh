@@ -1,6 +1,9 @@
 #!/bin/sh
 # Every wlroots-style session (labwc, Hyprland, Wayfire) takes grim + slurp; only KWin needs Spectacle.
-case "${REVISH_COMPOSITOR:-}" in labwc|hyprland|wayfire) exec "$(dirname "$0")/../bin/revish-helper" labwc screenshot "$@" ;; esac
+# a session started under the shell's earlier names carries REVISH_* or ZAIAC_* (ROADMAP 75); never read in a test,
+# and a folder only inside $HOME
+[ -n "${ZORIA_COMPOSITOR:-}${ZORIA_TEST:-}" ] || { ZORIA_COMPOSITOR=${REVISH_COMPOSITOR:-${ZAIAC_COMPOSITOR:-}}; [ -n "$ZORIA_COMPOSITOR" ] || unset ZORIA_COMPOSITOR; }
+case "${ZORIA_COMPOSITOR:-}" in labwc|hyprland|wayfire) exec "$(dirname "$0")/../bin/zoria-helper" labwc screenshot "$@" ;; esac
 # Reliable Spectacle capture for Plasma/Wayland.
 # Uses a unique output file and validates it before saving/copying.
 set -u
@@ -19,8 +22,8 @@ case "$requested_dir" in
     *) dir=$HOME/$requested_dir ;;
 esac
 
-state="${XDG_STATE_HOME:-$HOME/.local/state}/revish"
-cache="${XDG_CACHE_HOME:-$HOME/.cache}/revish"
+state="${XDG_STATE_HOME:-$HOME/.local/state}/zoria"
+cache="${XDG_CACHE_HOME:-$HOME/.cache}/zoria"
 mkdir -p "$dir" "$state" "$cache"
 # Notification history keeps these paths for its thumbnails. Keep a bounded
 # cache instead of deleting the image while its notification is still alive.
@@ -122,7 +125,7 @@ if [ "$mode" = "region" ] || [ "$mode" = "region-clip" ]; then
         notify-send -a Screenshot -i "$file" "Screenshot copied" "region → clipboard" 2>/dev/null || true
         : # keep the cached PNG while notification history references it
     else
-        out="$dir/revish-$(date +%Y%m%d-%H%M%S)-$$.png"
+        out="$dir/zoria-$(date +%Y%m%d-%H%M%S)-$$.png"
         mv "$file" "$out"
         echo "saved $out" >>"$log"
         notify-send -a Screenshot -i "$out" "Screenshot saved" "$out" 2>/dev/null || true
@@ -194,7 +197,7 @@ case "$mode" in
         : # keep the cached PNG while notification history references it
         ;;
     *)
-        out="$dir/revish-$(date +%Y%m%d-%H%M%S)-$$.png"
+        out="$dir/zoria-$(date +%Y%m%d-%H%M%S)-$$.png"
         if ! mv "$file" "$out"; then
             cp "$file" "$out" && rm -f "$file"
         fi

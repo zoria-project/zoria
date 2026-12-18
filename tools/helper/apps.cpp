@@ -4,8 +4,8 @@
 // looks it up too. The terminal has no MIME type: the choices are the entries in the TerminalEmulator category and the
 // choice goes first in xdg-terminals.list (the xdg-terminal-exec proposal); the shell keeps its command as well.
 //
-//   revish-helper apps choices          {"browser": {"label", "current", "choices": [{"id", "name", "icon", "exec"}]}, …}
-//   revish-helper apps set KEY ID       makes ID.desktop the default for KEY; prints {"key", "id", "exec"}
+//   zoria-helper apps choices          {"browser": {"label", "current", "choices": [{"id", "name", "icon", "exec"}]}, …}
+//   zoria-helper apps set KEY ID       makes ID.desktop the default for KEY; prints {"key", "id", "exec"}
 #include "apps.hpp"
 #include "common.hpp"
 #include "json.hpp"
@@ -112,16 +112,16 @@ static int choices() {
 static int set(const std::string& key, const std::string& id) {
     const Kind* k = nullptr;
     for (auto& x : KINDS) if (x.key == key) k = &x;
-    if (!k) { fprintf(stderr, "revish-helper apps: no kind called %s\n", key.c_str()); return 2; }
+    if (!k) { fprintf(stderr, "zoria-helper apps: no kind called %s\n", key.c_str()); return 2; }
     const Entry* e = nullptr;
     auto all = entries();
     for (auto& x : all) if (x.id == id) e = &x;
-    if (!e || id.find('/') != std::string::npos) { fprintf(stderr, "revish-helper apps: %s is not an installed application\n", id.c_str()); return 1; }
-    if (!offers(*e, *k)) { fprintf(stderr, "revish-helper apps: %s does not offer itself as a %s\n", id.c_str(), lower(k->label).c_str()); return 1; }
+    if (!e || id.find('/') != std::string::npos) { fprintf(stderr, "zoria-helper apps: %s is not an installed application\n", id.c_str()); return 1; }
+    if (!offers(*e, *k)) { fprintf(stderr, "zoria-helper apps: %s does not offer itself as a %s\n", id.c_str(), lower(k->label).c_str()); return 1; }
     if (k->mimes.empty()) {
         std::string text = id + "\n";
         for (auto& l : split(readFile(terminalsList()), '\n')) if (!trim(l).empty() && trim(l) != id) text += trim(l) + "\n";
-        if (!writeFileAtomic(terminalsList(), text)) { fprintf(stderr, "revish-helper apps: cannot write %s\n", terminalsList().c_str()); return 1; }
+        if (!writeFileAtomic(terminalsList(), text)) { fprintf(stderr, "zoria-helper apps: cannot write %s\n", terminalsList().c_str()); return 1; }
     } else {
         // every type of the kind that the application says it opens: the named ones, and the whole family (every
         // picture, every sound, every film); never one it did not offer itself for. text/html stays the browser's.
@@ -134,7 +134,7 @@ static int set(const std::string& key, const std::string& id) {
         std::vector<std::string> argv = {"xdg-mime", "default", id};
         argv.insert(argv.end(), types.begin(), types.end());
         run(argv, 15000, &status);
-        if (status != 0) { fprintf(stderr, "revish-helper apps: xdg-mime refused %s\n", id.c_str()); return 1; }
+        if (status != 0) { fprintf(stderr, "zoria-helper apps: xdg-mime refused %s\n", id.c_str()); return 1; }
     }
     printf("%s\n", js::dump(js::Value::object().set("key", key).set("id", id).set("exec", e->exec)).c_str());
     return 0;
@@ -143,7 +143,7 @@ static int set(const std::string& key, const std::string& id) {
 int main(const std::vector<std::string>& args) {
     if (args.size() == 1 && args[0] == "choices") return choices();
     if (args.size() == 3 && args[0] == "set") return set(args[1], args[2]);
-    fprintf(stderr, "usage: revish-helper apps choices | set KEY ID.desktop\n");
+    fprintf(stderr, "usage: zoria-helper apps choices | set KEY ID.desktop\n");
     return 2;
 }
 

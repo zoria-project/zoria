@@ -33,7 +33,7 @@ def main():
     OUT.mkdir(parents=True, exist_ok=True)
     errors = json.loads((OUT / "errors.json").read_text()) if (OUT / "errors.json").exists() else {}
     with session("STANDARD") as env:
-        log = Path(env["REVISH_WORK"]) / "qs2.log"
+        log = Path(env["ZORIA_WORK"]) / "qs2.log"
 
         def ipc(*a):
             return subprocess.run(["qs", "-p", str(ROOT), "ipc", "call", *a], env=env, capture_output=True, text=True, timeout=30).stdout.strip()

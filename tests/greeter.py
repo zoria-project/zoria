@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""The ReviSH greeter (greeter/), started the way greetd starts it (greeter/start.sh: a labwc of its own, the greeter in
+"""The ZORIA greeter (greeter/), started the way greetd starts it (greeter/start.sh: a labwc of its own, the greeter in
 it), in a private headless labwc, talking to tests/mock_greetd.py instead of greetd. No PAM, no real account.
 
     python3 tests/greeter.py
 
-A wrong password is refused and said so; the right one asks greetd to start the first session (ReviSH's own come first)
+A wrong password is refused and said so; the right one asks greetd to start the first session (ZORIA's own come first)
 with the session's environment, the greeter quits and its labwc goes with it; the next start remembers the user and the
 session. Pictures: .work/shots/greeter-<n>.png.
 """
@@ -18,7 +18,7 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "tests/shim"))                 # sddm, through bin/revish-helper
+sys.path.insert(0, str(ROOT / "tests/shim"))                 # sddm, through bin/zoria-helper
 SHOTS = ROOT / ".work/shots"
 
 
@@ -39,12 +39,12 @@ def start(work, look, env_extra=None):
     """greeter/start.sh in a private runtime dir; returns (process, env with WAYLAND_DISPLAY)."""
     run = work / "run"
     run.mkdir(mode=0o700, exist_ok=True)
-    env = {k: v for k, v in os.environ.items() if k not in ("WAYLAND_DISPLAY", "DISPLAY", "HYPRLAND_INSTANCE_SIGNATURE", "WAYFIRE_SOCKET",
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("REVISH_", "ZAIAC_")) and k not in ("WAYLAND_DISPLAY", "DISPLAY", "HYPRLAND_INSTANCE_SIGNATURE", "WAYFIRE_SOCKET",
                                                              "DBUS_SESSION_BUS_ADDRESS", "LABWC_PID", "XDG_SESSION_ID")}
     env.update(XDG_RUNTIME_DIR=str(run), XDG_STATE_HOME=str(work / "state"), XDG_CONFIG_HOME=str(work / "config"),
                WLR_BACKENDS="headless", WLR_RENDERER="pixman", WLR_HEADLESS_OUTPUTS="1", WLR_LIBINPUT_NO_DEVICES="1",
-               XKB_DEFAULT_LAYOUT="us", GREETD_SOCK=str(work / "greetd.sock"), REVISH_GREETER_LOOK=str(look),
-               REVISH_GREETER_SESSIONS=str(work / "sessions"), REVISH_GREETER_PASSWD=str(work / "passwd"), REVISH_GREETER_DRY="1", TZ="UTC")
+               XKB_DEFAULT_LAYOUT="us", GREETD_SOCK=str(work / "greetd.sock"), ZORIA_GREETER_LOOK=str(look),
+               ZORIA_GREETER_SESSIONS=str(work / "sessions"), ZORIA_GREETER_PASSWD=str(work / "passwd"), ZORIA_GREETER_DRY="1", TZ="UTC")
     env.update(env_extra or {})
     for old in run.glob("wayland-*"):
         old.unlink()
@@ -84,15 +84,15 @@ def main():
 
     import sddm
     SHOTS.mkdir(parents=True, exist_ok=True)
-    work = Path(tempfile.mkdtemp(prefix="revish-greeter-"))
+    work = Path(tempfile.mkdtemp(prefix="zoria-greeter-"))
     mock = None
     try:
         (work / "passwd").write_text("root:x:0:0::/root:/bin/bash\ntester:x:1000:1000:Tester:/home/tester:/bin/bash\n"
                                      "nobody:x:65534:65534::/:/usr/bin/nologin\nsvc:x:1001:1001::/:/usr/bin/nologin\n")
         (work / "sessions").mkdir()
         for comp in ("hyprland", "wayfire"):
-            text = (ROOT / f"integrations/sessions/revish-{comp}.desktop").read_text().replace("@ROOT@", str(ROOT))
-            (work / "sessions" / f"revish-{comp}.desktop").write_text(text)
+            text = (ROOT / f"integrations/sessions/zoria-{comp}.desktop").read_text().replace("@ROOT@", str(ROOT))
+            (work / "sessions" / f"zoria-{comp}.desktop").write_text(text)
         (work / "sessions/plasma.desktop").write_text("[Desktop Entry]\nName=Plasma (Wayland)\nExec=/usr/bin/startplasma-wayland\nDesktopNames=KDE\n")
         (work / "card.conf").write_text(sddm.conf("CIRRUS"))
         (work / "console.conf").write_text(sddm.conf("TERMINAL"))
@@ -116,13 +116,13 @@ def main():
         check(len(starts) == 1, "the right password starts a session")
         if starts:
             cmd, envs = starts[0].get("cmd", []), starts[0].get("env", [])
-            check(cmd == [f"{ROOT}/greeter/session.sh", "revish-hyprland"], f"ReviSH's own session comes first: {cmd}")
+            check(cmd == [f"{ROOT}/greeter/session.sh", "zoria-hyprland"], f"ZORIA's own session comes first: {cmd}")
             check(not any(" " in w or "'" in w or '"' in w for w in cmd), "in words greetd's sh can take as they are")
             check("XDG_CURRENT_DESKTOP=hyprland" in envs and "XDG_SESSION_TYPE=wayland" in envs, f"with its desktop names {envs}")
         check(wait(lambda: proc.poll() is not None, 10), "the greeter quits and its labwc goes with it")
         remembered = list((work / "state").rglob("last.json"))
         saved = json.loads(remembered[0].read_text()) if remembered else {}
-        check(saved == {"user": "tester", "session": "revish-hyprland"}, f"it remembers who and what {saved}")
+        check(saved == {"user": "tester", "session": "zoria-hyprland"}, f"it remembers who and what {saved}")
 
         proc, env = start(work, work / "console.conf")
         shot(env, 3)
@@ -130,7 +130,7 @@ def main():
         time.sleep(0.8)
         typed(env, "test-pass")
         starts = [r for r in requests(log) if r["type"] == "start_session"]
-        check(len(starts) == 2 and starts[-1]["cmd"][-1] == "revish-wayfire",
+        check(len(starts) == 2 and starts[-1]["cmd"][-1] == "zoria-wayfire",
               "the next start has the user filled in, and F1 picks the next session")
         check(wait(lambda: proc.poll() is not None, 10), "and logs in")
         text = (work / "greeter.log").read_text(errors="replace")

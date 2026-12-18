@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=ZORIA (Wayfire)
+Comment=ZORIA desktop on Wayfire
+Exec=@ROOT@/scripts/start-session.sh wayfire
+TryExec=wayfire
+Type=Application
+Icon=zoria
+DesktopNames=wayfire

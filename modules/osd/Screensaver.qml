@@ -17,7 +17,7 @@ Variants {
         anchors { top: true; bottom: true; left: true; right: true }
         exclusionMode: ExclusionMode.Ignore
         color: "#000000"
-        WlrLayershell.namespace: "revish-screensaver"
+        WlrLayershell.namespace: "zoria-screensaver"
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
 

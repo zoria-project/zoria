@@ -1,16 +1,16 @@
-// apply.cpp — revish-helper apply: a preset's frame tokens to a compositor, and the shell's live entry that re-renders
+// apply.cpp — zoria-helper apply: a preset's frame tokens to a compositor, and the shell's live entry that re-renders
 // everything a preset paints (scripts/adapters/apply.py's successor).
 //
-//   revish-helper apply hyprland|wayfire PRESET [--dry-run] [--out PATH] [--plugin NAME]...
-//   revish-helper apply theme PRESET [--palette JSON]     the shell applied a preset (or a colour pack: its palette)
-//   revish-helper apply shortcuts JSON                    the user's own keys changed
-//   revish-helper apply option KEY VALUE                  one TUNER option (options.json), then a refresh
-//   revish-helper apply source frame|toolkit [PRESET]     a slot taken from another preset ("" follows the preset)
-//   revish-helper apply appearance NAME                   the toolkit scheme in another appearance
-//   revish-helper apply variant [NAME]                    the glass presets' frame variant
-//   revish-helper apply firefox-remove                     what the former Firefox theming left behind, taken out (once)
+//   zoria-helper apply hyprland|wayfire PRESET [--dry-run] [--out PATH] [--plugin NAME]...
+//   zoria-helper apply theme PRESET [--palette JSON]     the shell applied a preset (or a colour pack: its palette)
+//   zoria-helper apply shortcuts JSON                    the user's own keys changed
+//   zoria-helper apply option KEY VALUE                  one TUNER option (options.json), then a refresh
+//   zoria-helper apply source frame|toolkit [PRESET]     a slot taken from another preset ("" follows the preset)
+//   zoria-helper apply appearance NAME                   the toolkit scheme in another appearance
+//   zoria-helper apply variant [NAME]                    the glass presets' frame variant
+//   zoria-helper apply firefox-remove                     what the former Firefox theming left behind, taken out (once)
 //
-// The live commands act on the compositor in REVISH_COMPOSITOR (hyprland or wayfire); nothing happens elsewhere.
+// The live commands act on the compositor in ZORIA_COMPOSITOR (hyprland or wayfire); nothing happens elsewhere.
 #include "adapters.hpp"
 #include "apps.hpp"
 #include "hyprland.hpp"
@@ -33,7 +33,7 @@ static std::string tokensKey(const std::string& name) {
 }
 
 static std::string home() { return configHome(); }
-static std::string stateFile(const std::string& name) { return home() + "/revish/" + name; }
+static std::string stateFile(const std::string& name) { return home() + "/zoria/" + name; }
 
 static js::Value readJson(const std::string& path, js::Value def) {
     std::string text;
@@ -46,7 +46,7 @@ static js::Value userInput() { js::Value v = readJson(stateFile("input.json"), j
 static js::Value options() { js::Value v = readJson(stateFile("options.json"), js::Value::object()); return v.isObj() ? v : js::Value::object(); }
 static void saveOptions(const js::Value& o) { writeFileAtomic(stateFile("options.json"), py::dumps(o)); }
 static std::string target(const std::string& compositor) {
-    return compositor == "hyprland" ? home() + "/hypr/revish.conf" : home() + "/revish/wayfire.ini";
+    return compositor == "hyprland" ? home() + "/hypr/zoria.conf" : home() + "/zoria/wayfire.ini";
 }
 
 // o.get(k) == "…": only a string can be equal to one
@@ -150,11 +150,11 @@ static js::Value withOptions(const js::Value& tok, const std::string& compositor
 
 static std::string currentVariant() { return trim(readFile(stateFile("variant"))); }
 
-// ReviSH's Wayfire frames: their look file, written before wayfire.ini so the reload that follows reads both; the
+// ZORIA's Wayfire frames: their look file, written before wayfire.ini so the reload that follows reads both; the
 // plugin's path when it is built for this Wayfire, else "" and the stock frames
 static std::string decoInstall(const js::Value& t) {
     std::string so = wayfire::decoPlugin();
-    writeFileAtomic(home() + "/revish/deco.conf", wayfire::decoConf(t));
+    writeFileAtomic(home() + "/zoria/deco.conf", wayfire::decoConf(t));
     return so;
 }
 
@@ -185,8 +185,8 @@ static std::string withoutBlocks(const std::string& text, const std::string& beg
     return out + text.substr(at);
 }
 
-// The stock Hyprland and Wayfire sessions read the user's own configuration: a marked ReviSH part keeps the shell and its
-// keys there; every line outside it stays the user's. Opt out with an empty file revish/stock-off.
+// The stock Hyprland and Wayfire sessions read the user's own configuration: a marked ZORIA part keeps the shell and its
+// keys there; every line outside it stays the user's. Opt out with an empty file zoria/stock-off.
 static std::vector<std::string> stock(const std::string& compositor, const js::Value& t, const std::vector<std::string>& plugins) {
     if (exists(stateFile("stock-off"))) return {};
     if (compositor == "wayfire") {
@@ -200,7 +200,7 @@ static std::vector<std::string> stock(const std::string& compositor, const js::V
     }
     std::string lua = home() + "/hypr/hyprland.lua", conf = home() + "/hypr/hyprland.conf";
     if (exists(lua)) {                    // 0.56 reads hyprland.lua first; Lua cannot source a hyprlang file
-        std::string own = withoutBlocks(readFile(lua), "-- >>> revish", "-- <<< revish");
+        std::string own = withoutBlocks(readFile(lua), "-- >>> zoria", "-- <<< zoria");
         auto r = hyprland::renderLua(t, shortcuts(), g_root, true, hyprland::userBound(own));
         hyprland::installLua(r.text, lua);
         return r.log;
@@ -215,7 +215,7 @@ Applied apply(const std::string& compositor, const std::string& preset, const st
     std::string variant = currentVariant();
     if (t["titlebar.blur"].truthy() && !variant.empty()) t = tokens::withVariant(t, variant);    // glass presets only
     if (palette.isObj()) t = tokens::framePalette(t, palette);  // a colour pack or the wallpaper's colours: the frame too
-    // The ReviSH sessions read none of the user's files: their keyboard is the INPUT page's, else the machine's layout.
+    // The ZORIA sessions read none of the user's files: their keyboard is the INPUT page's, else the machine's layout.
     js::Value session = t;
     if (out.empty()) session.set("input.user", keys::sessionInput(t["input.user"].isObj() ? t["input.user"] : js::Value::object()));
     // A file written elsewhere (--out) or printed (--dry-run) is a test or a preview: it must not start a session.
@@ -225,7 +225,7 @@ Applied apply(const std::string& compositor, const std::string& preset, const st
         wayfire::Options wo;
         wo.extraPlugins = plugins;
         wo.autostart = autostart;
-        if (!dryRun && (out.empty() || !env("REVISH_DECO_SO").empty())) wo.deco = decoInstall(t);
+        if (!dryRun && (out.empty() || !env("ZORIA_DECO_SO").empty())) wo.deco = decoInstall(t);
         auto r = wayfire::render(session, shortcuts(), g_root, wo);
         a.text = r.text, a.log = r.log;
     } else {
@@ -237,7 +237,7 @@ Applied apply(const std::string& compositor, const std::string& preset, const st
     if (out.empty()) writeFileAtomic(stateFile("places"), (t.has("places") ? py::str(t["places"]) : "4") + "\n");   // for the shell
     if (compositor == "wayfire") a.conflicts = wayfire::install(a.text, path);
     else hyprland::install(a.text, path);
-    if (compositor == "hyprland" && out.empty()) {            // the ReviSH session's Lua file: all a Hyprland 0.57 reads
+    if (compositor == "hyprland" && out.empty()) {            // the ZORIA session's Lua file: all a Hyprland 0.57 reads
         auto lua = hyprland::renderLua(session, shortcuts(), g_root, true);
         hyprland::installSessionLua(lua.text, path.substr(0, path.rfind('/')));
     }
@@ -247,7 +247,7 @@ Applied apply(const std::string& compositor, const std::string& preset, const st
 }
 
 // the private configuration root of the Hyprland and Wayfire sessions (scripts/session_paths.py)
-static std::string lookHome() { return home() + "/revish/profiles/native"; }
+static std::string lookHome() { return home() + "/zoria/profiles/native"; }
 
 static void note(const std::string& what) { fprintf(stderr, "note: %s\n", what.c_str()); }
 
@@ -302,11 +302,11 @@ void live(const std::string& compositor, const std::string& action, const std::s
     reload(compositor);
 }
 
-// Firefox is no longer themed (PRESETS D33): its leftovers go, once — the profile's ReviSH stylesheets and import block,
+// Firefox is no longer themed (PRESETS D33): its leftovers go, once — the profile's ZORIA stylesheets and import block,
 // the Plasma-start guard and the option. Nothing happens when there is nothing left.
 static void firefoxCleanup() {
-    bool any = exists(home() + "/plasma-workspace/env/revish-firefox.sh");
-    for (auto& prof : apps::firefoxProfiles()) if (exists(prof + "/chrome/revish-colors.css")) any = true;
+    bool any = exists(home() + "/plasma-workspace/env/zoria-firefox.sh");
+    for (auto& prof : apps::firefoxProfiles()) if (exists(prof + "/chrome/zoria-colors.css")) any = true;
     js::Value o = options();
     if (o.has("themeFirefox")) { py::pop(o, "themeFirefox"); saveOptions(o); }
     if (!any) return;
@@ -315,7 +315,7 @@ static void firefoxCleanup() {
 }
 
 static void refresh() {
-    std::string comp = env("REVISH_COMPOSITOR");
+    std::string comp = env("ZORIA_COMPOSITOR");
     if (comp == "hyprland" || comp == "wayfire") live(comp, "refresh", "", js::Value());
 }
 
@@ -340,7 +340,7 @@ int main(const std::vector<std::string>& argv) {
             look::applyToolkit(tool.empty() ? "standard" : tool, lookHome(), "", ostr(o, "appearance"),
                                false, tokens::cleanPalette(o["palette"]), o);
             saveOptions(o);
-            if (env("REVISH_TEST").empty()) {
+            if (env("ZORIA_TEST").empty()) {
                 for (auto type : {"int32:0", "int32:2"}) // PaletteChanged, FontChanged
                     run({"dbus-send", "--session", "--type=signal", "/KGlobalSettings", "org.kde.KGlobalSettings.notifyChange", type, "int32:0"}, 2000);
             }
@@ -375,7 +375,7 @@ int main(const std::vector<std::string>& argv) {
             return 0;
         }
         if (cmd == "theme" || cmd == "shortcuts") {
-            std::string comp = env("REVISH_COMPOSITOR");
+            std::string comp = env("ZORIA_COMPOSITOR");
             js::Value palette;
             for (size_t i = 2; i + 1 < n; i++)
                 if (argv[i] == "--palette") {
@@ -398,8 +398,8 @@ int main(const std::vector<std::string>& argv) {
             else pos.push_back(argv[i]);
         }
         if (pos.size() != 2 || (pos[0] != "hyprland" && pos[0] != "wayfire")) {
-            fprintf(stderr, "usage: revish-helper apply hyprland|wayfire PRESET [--dry-run] [--out PATH] [--plugin NAME]\n"
-                            "       revish-helper apply theme|shortcuts|option|source|appearance|variant|firefox-remove ...\n");
+            fprintf(stderr, "usage: zoria-helper apply hyprland|wayfire PRESET [--dry-run] [--out PATH] [--plugin NAME]\n"
+                            "       zoria-helper apply theme|shortcuts|option|source|appearance|variant|firefox-remove ...\n");
             return 2;
         }
         Applied a = apply(pos[0], pos[1], out, dryRun, plugins, js::Value());
@@ -408,7 +408,7 @@ int main(const std::vector<std::string>& argv) {
         for (auto& s : a.conflicts) fprintf(stderr, "warning: [%s] is also defined outside the ZORIA block; duplicates may override it\n", s.c_str());
         return 0;
     } catch (const std::exception& e) {
-        fprintf(stderr, "revish-helper apply: %s\n", e.what());
+        fprintf(stderr, "zoria-helper apply: %s\n", e.what());
         return 1;
     }
 }

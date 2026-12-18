@@ -81,7 +81,7 @@ def main():
             call("locket", "file", "verify", str(paper))
             check(wait(lambda: len(fs().get("checked", [])) == 1), "Check signature: the answer has its own section in SHARDS")
             c = (fs().get("checked") or [{}])[0]
-            check(c.get("state") == "good" and c.get("fp") == fs().get("key") and "ReviSH LOCKET" in c.get("signer", "") and fs().get("page") == "shards",
+            check(c.get("state") == "good" and c.get("fp") == fs().get("key") and "ZORIA LOCKET" in c.get("signer", "") and fs().get("page") == "shards",
                   f"it matches, and names the signer by the fingerprint its shard is drawn from ({c.get('state')}, {c.get('fp', '')[:8]}…)")
             time.sleep(1.2)
             subprocess.run(["grim", str(SHOTS / "locket-files-checked.png")], env=env, check=True)

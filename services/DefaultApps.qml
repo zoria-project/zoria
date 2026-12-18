@@ -1,5 +1,5 @@
 // DefaultApps.qml — the default applications, picked from what is installed (Settings → Default apps). The choices and
-// the choosing are bin/revish-helper apps (tools/helper/apps.cpp): the applications that offer themselves for a kind of
+// the choosing are bin/zoria-helper apps (tools/helper/apps.cpp): the applications that offer themselves for a kind of
 // file in their desktop entry, the choice kept in mimeapps.list by xdg-mime, where every program looks. The shell's own
 // keys start a terminal and a file manager by command, so those two choices are written to its settings as well.
 pragma Singleton
@@ -29,18 +29,18 @@ Singleton {
     function choose(key, id) {
         if (setter.running) return
         status = ""
-        setter.command = [Quickshell.shellPath("bin/revish-helper"), "apps", "set", key, id]
+        setter.command = [Quickshell.shellPath("bin/zoria-helper"), "apps", "set", key, id]
         setter.running = true
     }
     // the command the shell's own keys run: the entry's, without the launcher script for the shell's own programs
     function commandOf(key, id, exec) {
-        if (id === "revish-files.desktop") return "revish-files"
+        if (id === "zoria-files.desktop") return "zoria-files"
         return key === "fileManager" ? String(exec).split(/\s+/)[0].split("/").pop() : String(exec)
     }
 
     Process {
         id: lister
-        command: [Quickshell.shellPath("bin/revish-helper"), "apps", "choices"]
+        command: [Quickshell.shellPath("bin/zoria-helper"), "apps", "choices"]
         stdout: StdioCollector {
             onStreamFinished: { try { root.kinds = JSON.parse(text); root.loaded = true } catch (e) { root.status = "the applications could not be listed" } }
         }
@@ -59,6 +59,6 @@ Singleton {
                 root.refresh()
             }
         }
-        stderr: StdioCollector { onStreamFinished: if (text.trim() !== "") root.status = text.trim().replace(/^revish-helper apps: /, "") }
+        stderr: StdioCollector { onStreamFinished: if (text.trim() !== "") root.status = text.trim().replace(/^zoria-helper apps: /, "") }
     }
 }

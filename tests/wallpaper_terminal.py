@@ -45,7 +45,7 @@ def flicker(env, work, name):
 
 def terminal(env):
     """alacritty's generated palette in the session's profile, or {} while it is not written."""
-    path = Path(env["XDG_CONFIG_HOME"]) / "revish/profiles/native/alacritty/revish.toml"
+    path = Path(env["XDG_CONFIG_HOME"]) / "zoria/profiles/native/alacritty/zoria.toml"
     try:
         return tomllib.loads(path.read_text())["colors"]["primary"]
     except (OSError, KeyError, tomllib.TOMLDecodeError):
@@ -69,7 +69,7 @@ def main():
         if not ok:
             fails.append(what)
 
-    work = Path(tempfile.mkdtemp(prefix="revish-wt-"))
+    work = Path(tempfile.mkdtemp(prefix="zoria-wt-"))
     # MAXIMALIST has the effect on; the same panel is looked at with the switch on and off.
     with session("MAXIMALIST", {"config.presetName": "MAXIMALIST", "config.visualizer": False}) as env:
         # Settings is an application of its own since ROADMAP 7.3 (a window outside the shell): the grain is the

@@ -28,14 +28,14 @@ def main():
     from PIL import Image
     SHOTS.mkdir(parents=True, exist_ok=True)
     with session("STANDARD") as env:
-        work = Path(env["REVISH_WORK"])
-        prof = Path(subprocess.run([str(ROOT / "bin/revish-helper"), "profile", "path"], env=env, capture_output=True, text=True).stdout.strip())
+        work = Path(env["ZORIA_WORK"])
+        prof = Path(subprocess.run([str(ROOT / "bin/zoria-helper"), "profile", "path"], env=env, capture_output=True, text=True).stdout.strip())
 
         def ipc(*a):
             return subprocess.run(["qs", "-p", str(ROOT), "ipc", "call", *a], env=env, capture_output=True, text=True, timeout=30).stdout.strip()
 
         def written():
-            f = prof / "alacritty/revish.toml"
+            f = prof / "alacritty/zoria.toml"
             return next((ln.split('"')[1] for ln in f.read_text().splitlines() if ln.startswith("background")), "") if f.exists() else ""
 
         def on_screen(name):

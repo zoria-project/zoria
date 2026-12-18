@@ -9,7 +9,7 @@
 // Keep 9P paths out of the local file manager's writable operations.
 class SharedDrive final : public QDialog {
     QString binary, binding, folder, source;
-    QSettings settings{"revish", "index-drives"};
+    QSettings settings{"zoria", "index-drives"};
     QLineEdit *host = new QLineEdit;
     QLabel *location = new QLabel, *status = new QLabel;
     QListWidget *items = new QListWidget;

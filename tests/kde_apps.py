@@ -34,9 +34,9 @@ def main():
         print("SKIP  KDE's platform theme is not installed: its applications are right when they start, not while they run")
         return 0
     SHOTS.mkdir(parents=True, exist_ok=True)
-    data = tempfile.mkdtemp(prefix="revish-kde-data-")
-    with session("PORCELAIN", env_extra={"XDG_DATA_HOME": data, "QT_QPA_PLATFORMTHEME": "kde", "REVISH_KDE_SIGNAL": "1"}) as env:
-        work = Path(env["REVISH_WORK"])
+    data = tempfile.mkdtemp(prefix="zoria-kde-data-")
+    with session("PORCELAIN", env_extra={"XDG_DATA_HOME": data, "QT_QPA_PLATFORMTHEME": "kde", "ZORIA_KDE_SIGNAL": "1"}) as env:
+        work = Path(env["ZORIA_WORK"])
         pics = work / "pics"
         pics.mkdir()
         subprocess.run(["ffmpeg", "-v", "quiet", "-f", "lavfi", "-i", "color=c=gray:s=64x64", "-frames:v", "1", "-y", str(pics / "card.png")])
@@ -64,7 +64,7 @@ def main():
             return c
 
         time.sleep(4)
-        prof = subprocess.run([str(ROOT / "bin/revish-helper"), "profile", "path"], env=env, capture_output=True, text=True).stdout.strip()
+        prof = subprocess.run([str(ROOT / "bin/zoria-helper"), "profile", "path"], env=env, capture_output=True, text=True).stdout.strip()
         app = subprocess.Popen(["sh", str(ROOT / "scripts/with-profile.sh"), "gwenview", str(pics)], env=env,
                                stdout=open(work / "gwenview.log", "w"), stderr=subprocess.STDOUT)
         time.sleep(8)

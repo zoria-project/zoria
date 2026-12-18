@@ -180,7 +180,7 @@ private:
                 if (!img.isNull()) {                                 // kept the standard's way: its URI and time inside, then renamed into place
                     img.setText("Thumb::URI", uriOf(path));
                     img.setText("Thumb::MTime", QString::number(fi.lastModified().toSecsSinceEpoch()));
-                    img.setText("Software", "ReviSH INDEX");
+                    img.setText("Software", "ZORIA INDEX");
                     QString tmp = fileFor(path) + ".part";
                     if (img.save(tmp, "png")) {
                         QFile::setPermissions(tmp, QFile::ReadOwner | QFile::WriteOwner);

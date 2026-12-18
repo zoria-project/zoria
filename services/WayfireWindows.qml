@@ -1,6 +1,6 @@
 // WayfireWindows.qml — which windows are on the workspace in front, on Wayfire (for the dock's "this desktop only").
 // The standard window-list protocol does not say; Wayfire's own IPC does, through the viewport-relative geometry of each
-// view. bin/revish-helper wf front-watch prints the list again after every Wayfire event that changes it.
+// view. bin/zoria-helper wf front-watch prints the list again after every Wayfire event that changes it.
 // Loaded only in a Wayfire session (services/Windows.qml).
 import QtQuick
 import Quickshell
@@ -17,7 +17,7 @@ Scope {
     property var details: ({})      // "app-id\ntitle" -> { pid, geom: "x,y WxH", view } of the windows in front (ZORIAFS win/<id>)
     // does a window in front cover any of this rectangle of that output? (the dock's "dodge")
     function covers(output, x, y, w, h) {
-        return rects.some(r => (r.output === "" || r.output === output) && !r.app.startsWith("revish-") && r.x < x + w && r.x + r.w > x && r.y < y + h && r.y + r.h > y)
+        return rects.some(r => (r.output === "" || r.output === output) && !r.app.startsWith("zoria-") && r.x < x + w && r.x + r.w > x && r.y < y + h && r.y + r.h > y)
     }
 
     function onFront(w) {
@@ -48,7 +48,7 @@ Scope {
     }
     Process {
         running: root.wantPlaces
-        command: [Quickshell.shellPath("bin/revish-helper"), "wf", "where-watch"]
+        command: [Quickshell.shellPath("bin/zoria-helper"), "wf", "where-watch"]
         stdout: SplitParser {
             onRead: line => {
                 try {
@@ -61,12 +61,12 @@ Scope {
     }
     function focus(w) {
         if (!w) return
-        Quickshell.execDetached([Quickshell.shellPath("bin/revish-helper"), "wf", "focus", String(w.appId || ""), String(w.title || "")])
+        Quickshell.execDetached([Quickshell.shellPath("bin/zoria-helper"), "wf", "focus", String(w.appId || ""), String(w.title || "")])
     }
     Process {
         id: watch
         running: true
-        command: [Quickshell.shellPath("bin/revish-helper"), "wf", "front-watch"]
+        command: [Quickshell.shellPath("bin/zoria-helper"), "wf", "front-watch"]
         stdout: SplitParser {
             onRead: line => {
                 try {

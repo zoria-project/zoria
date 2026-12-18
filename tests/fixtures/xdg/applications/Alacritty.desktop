@@ -3,5 +3,5 @@ Type=Application
 Name=Alacritty
 Comment=Test application for the screenshot references
 Exec=true
-Icon=revish-test-alacritty
+Icon=zoria-test-alacritty
 Categories=System;TerminalEmulator;

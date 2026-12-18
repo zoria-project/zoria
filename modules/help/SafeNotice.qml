@@ -19,7 +19,7 @@ PanelWindow {
     visible: Settings.safeNotice
     implicitWidth: 620
     implicitHeight: box.implicitHeight + 2
-    WlrLayershell.namespace: "revish-safe"
+    WlrLayershell.namespace: "zoria-safe"
     WlrLayershell.layer: WlrLayer.Overlay
 
     Rectangle {

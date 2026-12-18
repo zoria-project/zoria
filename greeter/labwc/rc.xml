@@ -1,5 +1,5 @@
 <?xml version="1.0"?>
-<!-- labwc for the ReviSH greeter (greeter/start.sh): nothing but the login screen. -->
+<!-- labwc for the ZORIA greeter (greeter/start.sh): nothing but the login screen. -->
 <labwc_config>
   <core><decoration>server</decoration></core>
   <keyboard>

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=ZORIA (Hyprland)
+Comment=ZORIA desktop on Hyprland
+Exec=@ROOT@/scripts/start-session.sh hyprland
+TryExec=Hyprland
+Type=Application
+Icon=zoria
+DesktopNames=hyprland

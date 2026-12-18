@@ -15,7 +15,7 @@ from PySide6.QtGui import QImage
 
 def main():
     repo = Path(__file__).resolve().parents[1]
-    with tempfile.TemporaryDirectory(prefix="revish-icons-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="zoria-icons-") as tmp:
         base = Path(tmp)
         (base / "config").mkdir()
         (base / "components").mkdir()

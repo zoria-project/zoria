@@ -13,7 +13,7 @@ class WelesAccount final : public QDialog {
     const bool github;
     const QString service, base, slot;
     QNetworkAccessManager net;
-    QSettings prefs{"revish", "weles"};
+    QSettings prefs{"zoria", "weles"};
     QLineEdit *client = new QLineEdit;
     QLabel *status = new QLabel;
     QPushButton *connectButton = new QPushButton("Sign in");

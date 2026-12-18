@@ -1,5 +1,5 @@
 // CatDiag.qml — "cyberbrain diagnostics": cpu cores, thermals, fans, gpu, power cell, memory,
-// drawn by modules/admin/DiagView.qml from services/Diag.qml (revish-helper diag, every 2 s).
+// drawn by modules/admin/DiagView.qml from services/Diag.qml (zoria-helper diag, every 2 s).
 import QtQuick
 
 QtObject {

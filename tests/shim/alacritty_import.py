@@ -1,4 +1,4 @@
-"""alacritty_import: Alacritty's import list (revish-helper terminal alacritty-import)."""
+"""alacritty_import: Alacritty's import list (zoria-helper terminal alacritty-import)."""
 from _helper import call
 
 

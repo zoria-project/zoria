@@ -35,14 +35,14 @@ def main():
             return subprocess.run(["qs", "-p", str(ROOT), "ipc", "call", *a], env=env, capture_output=True, text=True, timeout=20).stdout.strip()
 
         def apps():
-            """this session's Settings application: an app.qml process with REVISH_APP=cfg on this session's display"""
+            """this session's Settings application: an app.qml process with ZORIA_APP=cfg on this session's display"""
             out = []
             for pid in subprocess.run(["pgrep", "-f", "app.qml"], capture_output=True, text=True).stdout.split():
                 try:
                     e = Path(f"/proc/{pid}/environ").read_bytes().split(b"\0")
                 except OSError:
                     continue
-                if b"REVISH_APP=cfg" in e and ("WAYLAND_DISPLAY=" + env.get("WAYLAND_DISPLAY", "")).encode() in e:
+                if b"ZORIA_APP=cfg" in e and ("WAYLAND_DISPLAY=" + env.get("WAYLAND_DISPLAY", "")).encode() in e:
                     out.append(int(pid))
             return out
 
@@ -76,7 +76,7 @@ def main():
         check(len(wins) == 1, f"one window for the settings ({len(wins)}: {[w.get('title') for w in wins]})")
         subprocess.run(["grim", str(SHOTS / "settings-app.png")], env=env)
 
-        call("panel", "bring", "cfg")                   # what the menu entry runs (revish-settings.desktop)
+        call("panel", "bring", "cfg")                   # what the menu entry runs (zoria-settings.desktop)
         time.sleep(1.5)
         wins = windows()
         check(len(wins) == 1 and len(apps()) == 1, f"the menu entry brings the same window ({len(wins)} windows)")

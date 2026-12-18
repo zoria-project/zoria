@@ -62,7 +62,7 @@ PanelWindow {
     visible: !!p && !!targetScreen
     color: "transparent"
     WlrLayershell.layer: WlrLayer.Top
-    WlrLayershell.namespace: "revish-userpanel"
+    WlrLayershell.namespace: "zoria-userpanel"
     // it keeps out of the bar's way always, and keeps windows out of its own only when asked to
     exclusionMode: ExclusionMode.Normal
     exclusiveZone: p && p.reserve && !autohide ? thick + gap : 0

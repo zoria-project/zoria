@@ -1,4 +1,4 @@
-"""revish-helper palette and KDE's colour schemes: every installed scheme is listed with the colours a preview needs (the
+"""zoria-helper palette and KDE's colour schemes: every installed scheme is listed with the colours a preview needs (the
 user's own file wins over the system's of the same name, KDE's active one is marked, an ini line without a value does not
 break the reading), and one scheme file becomes the shell's palette roles."""
 import json
@@ -10,7 +10,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-TOOL = ROOT / "bin/revish-helper"
+TOOL = ROOT / "bin/zoria-helper"
 
 DARK = """[ColorEffects:Disabled]
 Animated[$d]

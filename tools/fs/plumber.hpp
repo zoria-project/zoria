@@ -4,7 +4,7 @@
 // /zoria/plumb (or passed to `zoria plumb`). Rules match by kind, regex, and optional verb, and emit concrete
 // desktop actions (including chained pipelines separated by `|`).
 //
-// Default rules live here; users can extend or override them in ~/.config/revish/plumbing.rules (or live by writing
+// Default rules live here; users can extend or override them in ~/.config/zoria/plumbing.rules (or live by writing
 // to /zoria/plumb.rules).
 #pragma once
 

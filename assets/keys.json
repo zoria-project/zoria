@@ -242,7 +242,7 @@
    "Meta+L",
    [
     "exec",
-    "sh /home/re-v/.config/quickshell/revish/scripts/labwc-lock.sh"
+    "sh @ROOT@/scripts/labwc-lock.sh"
    ]
   ],
   [

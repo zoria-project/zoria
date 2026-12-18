@@ -7,8 +7,8 @@ end
 if test -z "$ZORIA_FS"
     if test -d /zoria -a -e /zoria/README
         set -gx ZORIA_FS /zoria
-    else if test -n "$REVISH_FS_MOUNT"
-        set -gx ZORIA_FS "$REVISH_FS_MOUNT"
+    else if test -n "$ZORIA_FS_MOUNT"
+        set -gx ZORIA_FS "$ZORIA_FS_MOUNT"
     else if test -n "$XDG_RUNTIME_DIR"
         set -gx ZORIA_FS "$XDG_RUNTIME_DIR/zoria"
     else
@@ -16,7 +16,7 @@ if test -z "$ZORIA_FS"
     end
 end
 
-function zoria --description "Control the ZORIA / ReviSH desktop through zoriafs"
+function zoria --description "Control the ZORIA desktop through zoriafs"
     # Bypass this function and use the installer's link to the active checkout.
     if command -q zoria
         command zoria $argv
@@ -26,7 +26,7 @@ function zoria --description "Control the ZORIA / ReviSH desktop through zoriafs
         "$HOME/.local/bin/zoria" $argv
         return $status
     end
-    for root in "$HOME/.config/quickshell/revish" "/usr/share/revish"
+    for root in "$HOME/.config/quickshell/zoria" "/usr/share/zoria"
         if test -x "$root/scripts/zoria.fish"
             "$root/scripts/zoria.fish" $argv
             return $status
@@ -74,8 +74,8 @@ complete -c zaiac -w zoria
 # used as it is. A --config / -c of yours always wins, and so does a fastfetch function of your own (config.fish
 # comes after conf.d).
 if command -q fastfetch
-    function fastfetch --wraps fastfetch --description "fastfetch; the preset's fetch while it is on (ReviSH)"
-        set -l preset "$HOME/.cache/revish/fetch.jsonc"
+    function fastfetch --wraps fastfetch --description "fastfetch; the preset's fetch while it is on (ZORIA)"
+        set -l preset "$HOME/.cache/zoria/fetch.jsonc"
         if test -r "$preset"; and not contains -- -c $argv; and not contains -- --config $argv; and not string match -q -- '--config=*' $argv
             command fastfetch --config "$preset" $argv
         else

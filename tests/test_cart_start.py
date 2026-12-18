@@ -4,7 +4,7 @@
     python3 tests/test_cart_start.py
 
 A private Wayfire session (tests/wsession.py) whose settings say config.cartAtStart and config.cartPadGuide, as the
-installer's "CART first" writes them. The controller is pad.py's pretend pad ($REVISH_CART_PAD_STUB: the lines added to a
+installer's "CART first" writes them. The controller is pad.py's pretend pad ($ZORIA_CART_PAD_STUB: the lines added to a
 file are its presses), so no device is made and nothing of yours is read. Checked: CART is up when the session
 starts; the guide button leaves it for the desktop; on the desktop the guide button (and only it) opens CART again; a
 reload of the shell does not open it a second time; with the setting off the guide button does nothing.
@@ -31,7 +31,7 @@ PAD = ROOT / "modules/cart/pad.py"
 
 
 def press(path, *words):
-    """The pretend pad (pad.py, REVISH_CART_PAD_STUB): the lines added to its file are presses."""
+    """The pretend pad (pad.py, ZORIA_CART_PAD_STUB): the lines added to its file are presses."""
     with open(path, "a") as f:
         f.write("\n".join(words) + "\n")
     time.sleep(0.4)                                         # pad.py looks every 50 ms
@@ -42,7 +42,7 @@ class PadStandIn(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             f = Path(tmp) / "pad-words"
             f.write_text("leave\n")                         # from an earlier run: not a press
-            p = subprocess.Popen([sys.executable, str(PAD), *mode], env=dict(os.environ, REVISH_CART_PAD_STUB=str(f)),
+            p = subprocess.Popen([sys.executable, str(PAD), *mode], env=dict(os.environ, ZORIA_CART_PAD_STUB=str(f)),
                                  stdout=subprocess.PIPE, text=True)
             try:
                 time.sleep(0.6)
@@ -72,13 +72,13 @@ def main():
             fails.append(what)
 
     SHOTS.mkdir(parents=True, exist_ok=True)
-    base = Path(tempfile.mkdtemp(prefix="revish-cart-start-"))
+    base = Path(tempfile.mkdtemp(prefix="zoria-cart-start-"))
     for d in ("Steam", "Pictures", "Videos", "Music"):
         (base / d).mkdir()
     words = base / "pad-words"
     words.write_text("")                                    # the pretend pad is plugged in
-    extra = {"REVISH_CART_STEAM": str(base / "Steam"), "REVISH_CART_PICTURES": str(base / "Pictures"), "REVISH_CART_VIDEOS": str(base / "Videos"),
-             "REVISH_CART_MUSIC": str(base / "Music"), "REVISH_CART_PAD_STUB": str(words)}
+    extra = {"ZORIA_CART_STEAM": str(base / "Steam"), "ZORIA_CART_PICTURES": str(base / "Pictures"), "ZORIA_CART_VIDEOS": str(base / "Videos"),
+             "ZORIA_CART_MUSIC": str(base / "Music"), "ZORIA_CART_PAD_STUB": str(words)}
     log_copy = SHOTS / "cart-start-session.log"
     with session("STANDARD", extra={"config.cartAtStart": True, "config.cartPadGuide": True}, env_extra=extra) as env:
         try:
@@ -101,13 +101,13 @@ def main():
                 return state()
 
             def settings_app(*a):
-                """this session's Settings application (app.qml, REVISH_APP=cfg), as tests/test_settings_app.py finds it"""
+                """this session's Settings application (app.qml, ZORIA_APP=cfg), as tests/test_settings_app.py finds it"""
                 for pid in subprocess.run(["pgrep", "-f", "app.qml"], capture_output=True, text=True).stdout.split():
                     try:
                         e = Path(f"/proc/{pid}/environ").read_bytes().split(b"\0")
                     except OSError:
                         continue
-                    if b"REVISH_APP=cfg" in e and ("WAYLAND_DISPLAY=" + env.get("WAYLAND_DISPLAY", "")).encode() in e:
+                    if b"ZORIA_APP=cfg" in e and ("WAYLAND_DISPLAY=" + env.get("WAYLAND_DISPLAY", "")).encode() in e:
                         return subprocess.run(["qs", "ipc", "--pid", pid, "call", "app", *a], env=env, capture_output=True, text=True, timeout=20).stdout.strip()
                 return ""
 
@@ -181,12 +181,12 @@ def main():
                   f"both are saved in the settings file ({saved.get('config.cartAtStart')}, {saved.get('config.cartPadGuide')})")
         finally:
             try:                                           # the mark of this shell process (services/Cart.qml), not left behind
-                pid = Path(env["REVISH_TEST_QS_PIDFILE"]).read_text().strip()
-                (Path(env["XDG_RUNTIME_DIR"]) / f"revish-cart-started-{pid}").unlink(missing_ok=True)
+                pid = Path(env["ZORIA_TEST_QS_PIDFILE"]).read_text().strip()
+                (Path(env["XDG_RUNTIME_DIR"]) / f"zoria-cart-started-{pid}").unlink(missing_ok=True)
             except OSError:
                 pass
             try:
-                log_copy.write_text((Path(env["REVISH_WORK"]) / "qs2.log").read_text(errors="replace"))
+                log_copy.write_text((Path(env["ZORIA_WORK"]) / "qs2.log").read_text(errors="replace"))
             except OSError:
                 pass
 

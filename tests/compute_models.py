@@ -1,6 +1,6 @@
 """SYSADMIN → COMPUTE → AI (ROADMAP 28) in a private labwc session: the models on disk and the servers that answer;
 GET MODELS finds a repository, lists its GGUF files and downloads one into the models folder; SET UP AND START picks
-llama-server's options and starts it. Hugging Face is a stand-in on this machine (REVISH_HF_BASE) and llama-server is
+llama-server's options and starts it. Hugging Face is a stand-in on this machine (ZORIA_HF_BASE) and llama-server is
 tests/bin/llama-server: nothing leaves the computer and no real model is touched.
 
     python3 tests/compute_models.py
@@ -66,16 +66,16 @@ def free_port():
 
 
 def main():
-    if not (ROOT / "bin/revish-nox").exists():
+    if not (ROOT / "bin/zoria-nox").exists():
         subprocess.run(["sh", str(ROOT / "scripts/build-apps.sh"), "--only", "nox"], check=True)
     SHOTS.mkdir(parents=True, exist_ok=True)
-    tmp = Path(tempfile.mkdtemp(prefix="revish-compute-"))
+    tmp = Path(tempfile.mkdtemp(prefix="zoria-compute-"))
     models = tmp / "models"
     hub = ThreadingHTTPServer(("127.0.0.1", 0), Hub)
     threading.Thread(target=hub.serve_forever, daemon=True).start()
     url = f"http://127.0.0.1:{free_port()}"
     extra = {"config.noxServer": url, "config.noxDownloadDir": str(models)}
-    env_extra = {"REVISH_NOX_ONLY_SERVER": "1", "REVISH_NOX_MODEL_DIRS": str(models), "REVISH_HF_BASE": f"http://127.0.0.1:{hub.server_address[1]}"}
+    env_extra = {"ZORIA_NOX_ONLY_SERVER": "1", "ZORIA_NOX_MODEL_DIRS": str(models), "ZORIA_HF_BASE": f"http://127.0.0.1:{hub.server_address[1]}"}
     try:
         with session("STANDARD", extra=extra, env_extra=env_extra) as env:
             def call(*a):

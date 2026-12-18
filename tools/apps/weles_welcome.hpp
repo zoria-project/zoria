@@ -4,7 +4,7 @@
 //
 // The grid comes from the public contributions calendar of the GitHub account (github.com/users/<login>/contributions,
 // no token needed); without a network, or without an account, it counts your own commits in the recent folders
-// instead. Both are fetched with curl and git in the background and cached under ~/.cache/revish/Weles.
+// instead. Both are fetched with curl and git in the background and cached under ~/.cache/zoria/Weles.
 #pragma once
 #include "apptheme.hpp"
 #include <QtWidgets>
@@ -207,7 +207,7 @@ private:
     int generation = 0, localGeneration = 0, total = -1;
 
     static QString cacheDir() {
-        auto dir = QStandardPaths::writableLocation(QStandardPaths::GenericCacheLocation) + "/revish/Weles";
+        auto dir = QStandardPaths::writableLocation(QStandardPaths::GenericCacheLocation) + "/zoria/Weles";
         QDir().mkpath(dir);
         return dir;
     }

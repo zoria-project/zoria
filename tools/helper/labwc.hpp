@@ -5,7 +5,7 @@
 
 namespace labwc {
 js::Value defaults();                       // every setting with its default, in the order labwc.json keeps them
-js::Value load();                           // the defaults with ~/.config/revish/labwc.json over them
+js::Value load();                           // the defaults with ~/.config/zoria/labwc.json over them
 void render(const js::Value& s);            // rc.xml, menu.xml, themerc-override, environment and the qt6ct palette
 js::Value update(const js::Value& changes); // locked: merge, render (unless only idle values changed), save, reconfigure
 int main(const std::vector<std::string>& args);

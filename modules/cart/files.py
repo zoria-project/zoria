@@ -7,12 +7,12 @@ out), with the thumbnail a file manager already made of each, when there is one 
     files.py search WORDS         [{ path, name, kind, when, thumb }]   (CART's search, Open work 7.7: every file whose
                                   name holds all the words, in Pictures, Videos, Music, Documents, Downloads and Desktop,
                                   four levels down; names that start with the first word first, then the newest; 30 at most.
-                                  $REVISH_CART_SEARCH_DIRS, folders split by ":", replaces the list. kind: picture, video,
+                                  $ZORIA_CART_SEARCH_DIRS, folders split by ":", replaces the list. kind: picture, video,
                                   music or file)
 
 A video without a thumbnail gets one later from thumbs.py, which CART starts in the background.
 
-The folder is $REVISH_CART_PICTURES / $REVISH_CART_VIDEOS / $REVISH_CART_MUSIC, else xdg-user-dir's, else ~/Pictures / ~/Videos. Read only.
+The folder is $ZORIA_CART_PICTURES / $ZORIA_CART_VIDEOS / $ZORIA_CART_MUSIC, else xdg-user-dir's, else ~/Pictures / ~/Videos. Read only.
 """
 import hashlib
 import json
@@ -23,9 +23,9 @@ from pathlib import Path
 from urllib.parse import quote
 
 KINDS = {
-    "pictures": ("REVISH_CART_PICTURES", "PICTURES", "Pictures", {".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp"}),
-    "videos": ("REVISH_CART_VIDEOS", "VIDEOS", "Videos", {".mkv", ".mp4", ".webm", ".avi", ".mov", ".m4v"}),
-    "music": ("REVISH_CART_MUSIC", "MUSIC", "Music", {".mp3", ".flac", ".ogg", ".opus", ".m4a", ".wav", ".aac"}),
+    "pictures": ("ZORIA_CART_PICTURES", "PICTURES", "Pictures", {".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp"}),
+    "videos": ("ZORIA_CART_VIDEOS", "VIDEOS", "Videos", {".mkv", ".mp4", ".webm", ".avi", ".mov", ".m4v"}),
+    "music": ("ZORIA_CART_MUSIC", "MUSIC", "Music", {".mp3", ".flac", ".ogg", ".opus", ".m4a", ".wav", ".aac"}),
 }
 
 
@@ -61,7 +61,7 @@ def kind_of(p):
 
 
 def search_dirs():
-    env = os.environ.get("REVISH_CART_SEARCH_DIRS", "")
+    env = os.environ.get("ZORIA_CART_SEARCH_DIRS", "")
     if env:
         return [Path(d).expanduser() for d in env.split(":") if d]
     home = Path.home()

@@ -1,13 +1,13 @@
-// assets.cpp — revish-assets: ReviSH's own pictures, drawn procedurally (nothing copied from any game, vendor or stock
+// assets.cpp — zoria-assets: ZORIA's own pictures, drawn procedurally (nothing copied from any game, vendor or stock
 // library). The successor of scripts/build-wallpapers.py, build-cursor.py and build-pixel-icons.py (PRESETS D32, phase
 // three): the same drawing, through Pillow's own algorithms (pil.hpp) and Python's random numbers (pyrandom.hpp), so
 // every picture comes out pixel for pixel as the Python drew it.
 //
-//   revish-assets wallpapers [OUT_DIR] [NAME ...]    default assets/wallpapers; NAME e.g. sky-glass.png
-//   revish-assets cursor [OUT_DIR]                   CIRRUS's cursors, default assets/cursors/revish-cirrus
-//   revish-assets cursor NAME [OUT_DIR]              a plain theme (porcelain, slab-workspace, ...), default assets/cursors/revish-NAME
-//   revish-assets app-icons [OUT_DIR]               NOX's pixel logo, default assets/app-icons
-//   revish-assets nox-cat [OUT_DIR]                 NOX's mascot, four 32 x 32 frames, default assets/nox
+//   zoria-assets wallpapers [OUT_DIR] [NAME ...]    default assets/wallpapers; NAME e.g. sky-glass.png
+//   zoria-assets cursor [OUT_DIR]                   CIRRUS's cursors, default assets/cursors/zoria-cirrus
+//   zoria-assets cursor NAME [OUT_DIR]              a plain theme (porcelain, slab-workspace, ...), default assets/cursors/zoria-NAME
+//   zoria-assets app-icons [OUT_DIR]               NOX's pixel logo, default assets/app-icons
+//   zoria-assets nox-cat [OUT_DIR]                 NOX's mascot, four 32 x 32 frames, default assets/nox
 //   --force                                          write every file, also those whose pixels are already the same
 //   --check                                          write nothing: say which files differ from what would be drawn
 //
@@ -72,7 +72,7 @@ static void save(const Image& im, const fs::path& path) {
         QImage old(QString::fromStdString(path.string()));
         if (!old.isNull() && old.convertToFormat(q.format()) == q) { printf("%s  (unchanged)\n", path.c_str()); return; }
     }
-    if (!q.save(QString::fromStdString(path.string()), "PNG")) { fprintf(stderr, "revish-assets: cannot write %s\n", path.c_str()); exit(1); }
+    if (!q.save(QString::fromStdString(path.string()), "PNG")) { fprintf(stderr, "zoria-assets: cannot write %s\n", path.c_str()); exit(1); }
     printf("%s\n", path.c_str());
 }
 static void saveBytes(const std::string& data, const fs::path& path) {
@@ -545,7 +545,7 @@ static int wallpapers(const fs::path& out, const std::vector<std::string>& names
     for (auto& scene : scenes::all()) all.push_back(scene);
     for (const std::string& n : names)
         if (std::none_of(all.begin(), all.end(), [&](auto& w) { return w.first == n; })) {
-            fprintf(stderr, "revish-assets: no wallpaper called %s\n", n.c_str());
+            fprintf(stderr, "zoria-assets: no wallpaper called %s\n", n.c_str());
             return 2;
         }
     makeDirs(out);
@@ -647,7 +647,7 @@ static void skyGlass(const fs::path& out) {
     for (int s : SIZES) for (int p = 0; p < 360; p += 30) rings.push_back(ring(s, p));
     writeCursor(out / "cursors/left_ptr", arrows);
     writeCursor(out / "cursors/wait", rings);
-    finishTheme(out, "revish-cirrus", "ReviSH CIRRUS cursors: white arrow, blue-grey outline");
+    finishTheme(out, "zoria-cirrus", "ZORIA CIRRUS cursors: white arrow, blue-grey outline");
 }
 
 // the glass, modern, retro and text-mode presets: a plain arrow and a ring in the preset's accent
@@ -702,7 +702,7 @@ static void plainTheme(const fs::path& out, const std::string& name) {
     for (int s : SIZES) for (int p = 0; p < 360; p += 30) rings.push_back(plainRing(s, p, look));
     writeCursor(out / "cursors/left_ptr", arrows);
     writeCursor(out / "cursors/wait", rings);
-    finishTheme(out, "revish-" + name, "ReviSH " + name + " cursors: a plain arrow");
+    finishTheme(out, "zoria-" + name, "ZORIA " + name + " cursors: a plain arrow");
 }
 
 // ===================================================================================================== app icons
@@ -772,7 +772,7 @@ static int appIcons(const fs::path& out) {
     const int n = int(NOX_LOGO.size());
     std::string svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"" + std::to_string(n) + "\" height=\"" + std::to_string(n) +
         "\" viewBox=\"0 0 " + std::to_string(n) + " " + std::to_string(n) + "\" shape-rendering=\"crispEdges\">\n"
-        "  <!-- NOX: the user's drawing as pixel art (revish-assets app-icons; tools/assets/assets.cpp). -->\n";
+        "  <!-- NOX: the user's drawing as pixel art (zoria-assets app-icons; tools/assets/assets.cpp). -->\n";
     for (int y = 0; y < n; y++)
         for (int x = 0; x < n;) {
             const char c = NOX_LOGO[y][x];
@@ -784,7 +784,7 @@ static int appIcons(const fs::path& out) {
             x += run;
         }
     svg += "</svg>\n";
-    saveBytes(svg, out / "revish-nox.svg");
+    saveBytes(svg, out / "zoria-nox.svg");
     for (int scale : {1, 4}) {
         Image img = make(RGBA, n * scale, n * scale);
         for (int y = 0; y < n; y++)
@@ -792,7 +792,7 @@ static int appIcons(const fs::path& out) {
                 if (auto col = NOX_PAL.at(NOX_LOGO[y][x]))
                     for (int dy = 0; dy < scale; dy++)
                         for (int dx = 0; dx < scale; dx++) point(img, x * scale + dx, y * scale + dy, rgba(*col));
-        save(img, out / ("revish-nox-" + std::to_string(n * scale) + ".png"));
+        save(img, out / ("zoria-nox-" + std::to_string(n * scale) + ".png"));
     }
     return 0;
 }
@@ -960,9 +960,9 @@ int main(int argc, char** argv) {
         else if (std::string(argv[i]) == "--check") checkOnly = true;
         else args.push_back(argv[i]);
     }
-    fs::path root = fs::weakly_canonical(fs::path(argv[0])).parent_path().parent_path();   // bin/revish-assets in a checkout
+    fs::path root = fs::weakly_canonical(fs::path(argv[0])).parent_path().parent_path();   // bin/zoria-assets in a checkout
     if (args.empty()) {
-        fprintf(stderr, "usage: revish-assets wallpapers [OUT_DIR] [NAME ...] | cursor [NAME] [OUT_DIR] | app-icons [OUT_DIR] | nox-cat [OUT_DIR]  [--force|--check]\n");
+        fprintf(stderr, "usage: zoria-assets wallpapers [OUT_DIR] [NAME ...] | cursor [NAME] [OUT_DIR] | app-icons [OUT_DIR] | nox-cat [OUT_DIR]  [--force|--check]\n");
         return 2;
     }
     std::string cmd = args[0];
@@ -980,14 +980,14 @@ static int run(const std::string& cmd, std::vector<std::string> args, const fs::
     }
     if (cmd == "cursor") {
         if (!args.empty() && PLAIN.count(args[0])) {
-            plainTheme(args.size() > 1 ? fs::path(args[1]) : root / ("assets/cursors/revish-" + args[0]), args[0]);
+            plainTheme(args.size() > 1 ? fs::path(args[1]) : root / ("assets/cursors/zoria-" + args[0]), args[0]);
             return 0;
         }
-        skyGlass(args.empty() ? root / "assets/cursors/revish-cirrus" : fs::path(args[0]));
+        skyGlass(args.empty() ? root / "assets/cursors/zoria-cirrus" : fs::path(args[0]));
         return 0;
     }
     if (cmd == "app-icons") return appIcons(args.empty() ? root / "assets/app-icons" : fs::path(args[0]));
     if (cmd == "nox-cat") return noxCat(args.empty() ? root / "assets/nox" : fs::path(args[0]));
-    fprintf(stderr, "revish-assets: unknown command %s\n", cmd.c_str());
+    fprintf(stderr, "zoria-assets: unknown command %s\n", cmd.c_str());
     return 2;
 }

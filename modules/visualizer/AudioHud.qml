@@ -19,7 +19,7 @@ PanelWindow {
     mask: Region {}
     visible: Config.visualizerDesktop && Cava.active && fade.opacity > 0.01
 
-    WlrLayershell.namespace: "revish-visualizer"
+    WlrLayershell.namespace: "zoria-visualizer"
     WlrLayershell.layer: WlrLayer.Bottom
 
     Item {

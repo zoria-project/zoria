@@ -51,7 +51,7 @@ PanelWindow {
     color: "transparent"
     visible: rev.shown && Config.controlStyle === "looking-glass" && !Config.prefsPanes
 
-    WlrLayershell.namespace: "revish-sidebar"
+    WlrLayershell.namespace: "zoria-sidebar"
     WlrLayershell.layer: WlrLayer.Top
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
 

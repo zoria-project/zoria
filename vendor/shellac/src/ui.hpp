@@ -1127,7 +1127,13 @@ QStatusBar { background: %3; color: %4; }
         QString d = chooseFile(this, "Add a folder to the library", folders().value(0), QString(), true);
         if (d.isEmpty()) return;
         QStringList fs = folders();
-        if (!fs.contains(d)) fs << d;
+        if (coveredBy(d, fs)) {                     // already read: adding it again would only show its albums twice
+            statusBar()->showMessage(d + " is already in the library", 6000);
+            return;
+        }
+        // a folder that holds ones already in the list takes their place
+        fs.erase(std::remove_if(fs.begin(), fs.end(), [&](const QString& f) { return coveredBy(f, {d}); }), fs.end());
+        fs << d;
         cfg["folders"] = QJsonArray::fromStringList(fs);
         saveCfg();
         rescan();

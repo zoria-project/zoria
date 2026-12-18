@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""A stand-in for greetd's IPC socket, for testing the ReviSH greeter without greetd, PAM or any real account.
+"""A stand-in for greetd's IPC socket, for testing the ZORIA greeter without greetd, PAM or any real account.
 
     mock_greetd.py SOCKET LOG
 

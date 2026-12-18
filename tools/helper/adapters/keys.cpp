@@ -44,7 +44,13 @@ std::string qsCommand(const std::string& a, const std::string& root) {
     return shellJoin({"qs", "-p", root, "ipc", "call", "action", "run", a});
 }
 
-std::string execCommand(const std::string& cmd, const std::string& root) { return "sh " + root + "/scripts/with-profile.sh " + cmd; }
+// @ROOT@ in a command is where the shell is (assets/keys.json: its own scripts, wherever it is installed)
+std::string withRoot(const std::string& cmd, const std::string& root) {
+    std::string c = cmd;
+    for (size_t p = 0; (p = c.find("@ROOT@", p)) != std::string::npos; p += root.size()) c.replace(p, 6, root);
+    return c;
+}
+std::string execCommand(const std::string& cmd, const std::string& root) { return "sh " + root + "/scripts/with-profile.sh " + withRoot(cmd, root); }
 
 js::Value systemKeyboard(const std::string& path) {
     std::string text;

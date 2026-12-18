@@ -35,9 +35,9 @@ class OpenTrash(unittest.TestCase):
 
     def run_open(self, *args, settings=None):
         cfg = self.home / ".config"
-        (cfg / "revish").mkdir(parents=True, exist_ok=True)
+        (cfg / "zoria").mkdir(parents=True, exist_ok=True)
         if settings is not None:
-            (cfg / "revish/settings.json").write_text(settings)
+            (cfg / "zoria/settings.json").write_text(settings)
         env = {"PATH": str(self.bin), "HOME": str(self.home), "XDG_CONFIG_HOME": str(cfg),
                "XDG_DATA_HOME": str(self.home / ".local/share"), "XDG_RUNTIME_DIR": str(self.home)}
         r = subprocess.run(["sh", str(SCRIPT), *args], env=env, capture_output=True, text=True, timeout=20)

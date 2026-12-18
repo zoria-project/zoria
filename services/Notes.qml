@@ -9,8 +9,8 @@ import qs.config
 Singleton {
     id: root
 
-    // REVISH_NOTES_DIR: the tests' private folder, so a test session never reads or writes your notes
-    readonly property string dir: Quickshell.env("REVISH_NOTES_DIR") || (Quickshell.env("HOME") + "/" + Config.notesDir)
+    // ZORIA_NOTES_DIR: the tests' private folder, so a test session never reads or writes your notes
+    readonly property string dir: Quickshell.env("ZORIA_NOTES_DIR") || (Quickshell.env("HOME") + "/" + Config.notesDir)
     property var files: []            // [{ name, mtime, size }], newest first
     property string current: ""
     property string text: ""          // editor contents of the current note

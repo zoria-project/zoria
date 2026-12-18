@@ -96,7 +96,7 @@ Singleton {
     function stripAnsi(s) { return s.replace(/\x1b\[[0-9;?]*[A-Za-z]/g, "") }
     function has(tool) { return tools.indexOf(tool) >= 0 }
     function script(name) { return q(Quickshell.shellPath("scripts/" + name)) }
-    function helper(part) { return q(Quickshell.shellPath("bin/revish-helper")) + " " + part }      // tools/helper
+    function helper(part) { return q(Quickshell.shellPath("bin/zoria-helper")) + " " + part }      // tools/helper
     function launch(cmd) { return "setsid -f " + cmd + " >/dev/null 2>&1; echo started: " + q(cmd) }
 
     // container engine: explicit choice, otherwise podman, otherwise docker

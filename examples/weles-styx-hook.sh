@@ -9,7 +9,7 @@
 #   sh examples/weles-styx-hook.sh [ID]      ID: the tab (default: the one in front); Ctrl+C gives STYX back
 set -u
 W=${WELES_FS:-${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/weles/current}
-[ -d "$W" ] || { echo "no Weles file server at $W (is revish-weles running?)" >&2; exit 1; }
+[ -d "$W" ] || { echo "no Weles file server at $W (is zoria-weles running?)" >&2; exit 1; }
 id=${1:-$(cat "$W/focus")}
 [ -e "$W/$id/event" ] || { echo "no tab $id in $W/index" >&2; exit 1; }
 dir=$(dirname "$(cut -d' ' -f1 "$W/$id/tag")")

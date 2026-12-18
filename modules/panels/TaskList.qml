@@ -14,7 +14,7 @@ PanelWindow {
     exclusionMode: ExclusionMode.Ignore
     color: "transparent"
     visible: Ui.taskList
-    WlrLayershell.namespace: "revish-tasklist"
+    WlrLayershell.namespace: "zoria-tasklist"
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
     mask: Region { item: dialog }

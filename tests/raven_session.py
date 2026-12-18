@@ -36,7 +36,7 @@ def listening(port):
 def main():
     subprocess.run(["sh", str(ROOT / "scripts/build-apps.sh"), "--if-stale", "--only", "raven"], check=True)
     SHOTS.mkdir(parents=True, exist_ok=True)
-    tmp = Path(tempfile.mkdtemp(prefix="revish-raven-"))
+    tmp = Path(tempfile.mkdtemp(prefix="zoria-raven-"))
     port, discover = free_port(), free_port(socket.SOCK_DGRAM)
     inbox = tmp / "inbox"
     gift = tmp / "gift.txt"
@@ -46,7 +46,7 @@ def main():
     birch = None
     try:
         with session("STANDARD", extra={"config.ravenDir": str(inbox), "config.ravenName": "alder"},
-                     env_extra={"REVISH_RAVEN_PORT": str(port), "REVISH_RAVEN_DISCOVER": f"127.255.255.255:{discover}"}) as env:
+                     env_extra={"ZORIA_RAVEN_PORT": str(port), "ZORIA_RAVEN_DISCOVER": f"127.255.255.255:{discover}"}) as env:
             def call(*a):
                 return subprocess.run(["qs", "-p", str(ROOT), "ipc", "call", *a], env=env, capture_output=True, text=True, timeout=30).stdout.strip()
 

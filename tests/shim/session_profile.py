@@ -1,4 +1,4 @@
-"""session_profile: the sessions' private profiles (revish-helper profile)."""
+"""session_profile: the sessions' private profiles (zoria-helper profile)."""
 from pathlib import Path
 
 from _helper import call

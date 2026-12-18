@@ -37,7 +37,7 @@ CLOSE = {"ui:launcher": "ui:launcher", "ui:control": "ui:control"}
 
 
 def bundle(name):
-    """The values of one built-in preset (presets/<name>.json, through revish-helper)."""
+    """The values of one built-in preset (presets/<name>.json, through zoria-helper)."""
     sys.path.insert(0, str(ROOT / "tests/shim"))
     import presets
     return presets.bundle(name)
@@ -81,11 +81,11 @@ def overrides(pairs):
 
 
 def masks_ready(env, values, timeout=120):
-    """The mono icon style draws plate icons through masks revish-imaging mono-icons builds in the background: wait for them
+    """The mono icon style draws plate icons through masks zoria-imaging mono-icons builds in the background: wait for them
     (in the session's own cache), so a shot does not depend on how far that build got, nor on the user's ~/.cache."""
     if values.get("config.iconStyle") != "mono":
         return
-    cache = Path(env.get("XDG_CACHE_HOME", "/nonexistent")) / "revish/mono-icons"
+    cache = Path(env.get("XDG_CACHE_HOME", "/nonexistent")) / "zoria/mono-icons"
     t0 = time.time()
     while time.time() - t0 < timeout:
         if list(cache.glob("*/index.json")):
@@ -98,7 +98,7 @@ def shoot(env, a, refs, values=None):
     """Every view of the preset: open it, grab the screen, compare with (or, --update, write) the reference in `refs`."""
     masks_ready(env, values or {})
     code = 0
-    out = Path(tempfile.mkdtemp(prefix="revish-shot-"))
+    out = Path(tempfile.mkdtemp(prefix="zoria-shot-"))
     for view, action, close, *typed in [(v, act, CLOSE.get(act)) for v, act in VIEWS] + EXTRA.get(a.preset.lower(), []):
         if action:
             subprocess.run(["qs", "-p", str(ROOT), "ipc", "call", "action", "run", action], env=env, capture_output=True)
@@ -142,7 +142,7 @@ def shoot(env, a, refs, values=None):
 
 def other_compositor(a, name, values):
     """Wayfire and labwc: their private sessions (tests/wsession.py, tests/lsession.py) with the fixed applications."""
-    work = Path(tempfile.mkdtemp(prefix="revish-shots-"))
+    work = Path(tempfile.mkdtemp(prefix="zoria-shots-"))
     try:
         if a.compositor == "wayfire":
             from wsession import session
@@ -172,15 +172,15 @@ def main():
     values.update(overrides(a.set))
     if a.compositor != "hyprland":
         return other_compositor(a, name, values)
-    work = Path(tempfile.mkdtemp(prefix="revish-shots-"))
+    work = Path(tempfile.mkdtemp(prefix="zoria-shots-"))
     procs = []
     code = 0
     es = contextlib.ExitStack()
     try:
         st = es.enter_context(wl.stack(work, wl.base_config(work)))    # a private host, Hyprland nested in it, a virtual output
         base = {k: v for k, v in st["env"].items() if k != "DBUS_SESSION_BUS_ADDRESS"}
-        env = {**base, "XDG_STATE_HOME": str(work / "state"), "XDG_CACHE_HOME": str(work / "cache"), "REVISH_NOTES_DIR": str(work / "notes"), "REVISH_JOURNAL_DIR": str(work / "journal"), "REVISH_SSH_DIR": str(work / "ssh"), "SSH_AUTH_SOCK": str(work / "no-agent.sock"), "GNUPGHOME": str(work / "gnupg"), "REVISH_GRINDER_DIR": str(work / "grinder"),
-               "XDG_CONFIG_HOME": str(work / "config"), "REVISH_BASE_CONFIG_HOME": str(work / "config"), "REVISH_COMPOSITOR": "hyprland",
+        env = {**base, "XDG_STATE_HOME": str(work / "state"), "XDG_CACHE_HOME": str(work / "cache"), "ZORIA_NOTES_DIR": str(work / "notes"), "ZORIA_JOURNAL_DIR": str(work / "journal"), "ZORIA_SSH_DIR": str(work / "ssh"), "SSH_AUTH_SOCK": str(work / "no-agent.sock"), "GNUPGHOME": str(work / "gnupg"), "ZORIA_GRINDER_DIR": str(work / "grinder"),
+               "XDG_CONFIG_HOME": str(work / "config"), "ZORIA_BASE_CONFIG_HOME": str(work / "config"), "ZORIA_COMPOSITOR": "hyprland",
                "XDG_CURRENT_DESKTOP": "Hyprland", "QT_QPA_PLATFORM": "wayland", "TZ": "UTC", **fixed_apps(work)}
         # A private session bus: the shell registers as the notification server there, and nothing of yours is touched.
         bus = subprocess.Popen(["dbus-daemon", "--config-file", str(ROOT / "tests/dbus-quiet.conf"), "--nofork", "--print-address"], stdout=subprocess.PIPE, text=True)
@@ -192,7 +192,7 @@ def main():
         time.sleep(4)
         first.send_signal(signal.SIGTERM)
         first.wait(10)
-        shell_id = re.search(r'Shell ID: "([0-9a-f]+)"', re.sub(r"\x1b\[[0-9;]*m", "", log.read_text())).group(1)
+        shell_id = re.search(r'Shell ID: "([^"]+)"', re.sub(r"\x1b\[[0-9;]*m", "", log.read_text())).group(1)
         state = work / "state/quickshell/by-shell" / shell_id
         state.mkdir(parents=True, exist_ok=True)
         (state / "settings.json").write_text(json.dumps(values))

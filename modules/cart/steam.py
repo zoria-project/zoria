@@ -8,7 +8,7 @@ the pictures Steam keeps in its own cache. Read only; nothing is started or chan
                                { gamescope: bool, full: bool, scale: "fit"|"stretch"|"integer", fps: int (0 = no limit),
                                  width, height } (the screen's size). Nothing is started here.
 
-STEAM_ROOT defaults to $REVISH_CART_STEAM, then ~/.local/share/Steam, ~/.steam/steam and the Flatpak's folder.
+STEAM_ROOT defaults to $ZORIA_CART_STEAM, then ~/.local/share/Steam, ~/.steam/steam and the Flatpak's folder.
 """
 import json
 import os
@@ -50,7 +50,7 @@ def read(p):
 
 
 def steam_root(arg):
-    for c in [arg, os.environ.get("REVISH_CART_STEAM"), "~/.local/share/Steam", "~/.steam/steam",
+    for c in [arg, os.environ.get("ZORIA_CART_STEAM"), "~/.local/share/Steam", "~/.steam/steam",
               "~/.var/app/com.valvesoftware.Steam/.local/share/Steam"]:
         if c and (Path(c).expanduser() / "steamapps").is_dir():
             return Path(c).expanduser()
@@ -93,8 +93,8 @@ SCALES = {"fit": "fit", "stretch": "stretch", "integer": "integer"}
 
 
 def steam_running():
-    """Is a Steam client up already? ($REVISH_CART_STEAM_RUNNING 0 / 1 decides for the tests.)"""
-    force = os.environ.get("REVISH_CART_STEAM_RUNNING", "")
+    """Is a Steam client up already? ($ZORIA_CART_STEAM_RUNNING 0 / 1 decides for the tests.)"""
+    force = os.environ.get("ZORIA_CART_STEAM_RUNNING", "")
     if force in ("0", "1"):
         return force == "1"
     for d in Path("/proc").iterdir():
@@ -108,8 +108,8 @@ def steam_running():
 
 
 def gamescope_path():
-    """$REVISH_CART_GAMESCOPE (a path; "none", or a path that is not there, acts as if it were missing), else gamescope on $PATH."""
-    force = os.environ.get("REVISH_CART_GAMESCOPE", "")
+    """$ZORIA_CART_GAMESCOPE (a path; "none", or a path that is not there, acts as if it were missing), else gamescope on $PATH."""
+    force = os.environ.get("ZORIA_CART_GAMESCOPE", "")
     if force:
         return force if force != "none" and os.access(force, os.X_OK) else ""
     return shutil.which("gamescope") or ""

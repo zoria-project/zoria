@@ -5,7 +5,7 @@ right password are typed into the lock surface with wtype; the lock holds throug
 waits for the unlock, and a crash of the shell leaves the compositor locked until the next shell locks again. A preset
 without the scan falls back to hyprlock: tests/bin/hyprlock, a stub that only notes the call. Never the real hyprlock.
 
-No PAM: the session runs with REVISH_TEST_LOCK_PASSWORD, which ShellLock checks instead (only under REVISH_TEST, which the
+No PAM: the session runs with ZORIA_TEST_LOCK_PASSWORD, which ShellLock checks instead (only under ZORIA_TEST, which the
 session scripts refuse). What was typed never shows in the IPC state or the shell's log.
 
     python3 tests/lock_session.py          # shots in .work/shots/lock-*.png
@@ -36,8 +36,8 @@ def check(ok, what):
 
 def main():
     SHOTS.mkdir(parents=True, exist_ok=True)
-    with session("GHOST", extra={"config.lockScan": True}, env_extra={"REVISH_TEST_LOCK_PASSWORD": PASSWORD}) as env:
-        work = Path(env["REVISH_WORK"])
+    with session("GHOST", extra={"config.lockScan": True}, env_extra={"ZORIA_TEST_LOCK_PASSWORD": PASSWORD}) as env:
+        work = Path(env["ZORIA_WORK"])
         seen = []
 
         def call(target, *a):
@@ -123,12 +123,12 @@ def main():
         pid = int((work / "qs.pid").read_text())
         os.kill(pid, signal.SIGKILL)
         time.sleep(1.5)
-        mark = Path(env["XDG_RUNTIME_DIR"], "revish-locked")
+        mark = Path(env["XDG_RUNTIME_DIR"], "zoria-locked")
         check(mark.exists() and mark.read_text().strip() == "locked", "the dead shell left its mark")
         shot("crashed")
         shell = wl.own_shell(env, subprocess.Popen(["qs", "-p", str(ROOT)], env=env, stdout=open(work / "qs3.log", "w"), stderr=subprocess.STDOUT))
         (work / "qs.pid").write_text(str(shell.pid))
-        env["REVISH_TEST_QS_PID"] = str(shell.pid)
+        env["ZORIA_TEST_QS_PID"] = str(shell.pid)
         s = wait(lambda s: s.get("secure"), 40)
         check(s.get("locked") and s.get("secure"), f"the next shell locked again by itself and labwc gave it the lock ({s})")
         time.sleep(1.0)

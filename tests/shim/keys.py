@@ -1,4 +1,4 @@
-"""keys: the default key table (assets/keys.json) and the keyboard the sessions use (revish-helper)."""
+"""keys: the default key table (assets/keys.json) and the keyboard the sessions use (zoria-helper)."""
 import json as _json
 
 from _helper import ROOT, call

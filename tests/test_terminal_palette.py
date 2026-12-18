@@ -25,7 +25,7 @@ class PaletteTests(unittest.TestCase):
                 for color in p["normal"] + p["bright"] + p["dimColors"]:
                     self.assertGreaterEqual(contrast(color, p["background"]), 4.5)
         with tempfile.TemporaryDirectory() as tmp:
-            env = dict(os.environ, XDG_CONFIG_HOME=tmp, REVISH_BASE_CONFIG_HOME=tmp, REVISH_COMPOSITOR="kwin")
+            env = dict(os.environ, XDG_CONFIG_HOME=tmp, ZORIA_BASE_CONFIG_HOME=tmp, ZORIA_COMPOSITOR="kwin")
             (Path(tmp) / "fish").mkdir()
             (Path(tmp) / "alacritty").mkdir()
             args = ["sh", str(root / "scripts/theme-apply.sh"), "--alacritty", "--fish",
@@ -33,10 +33,10 @@ class PaletteTests(unittest.TestCase):
             for key, value in zip(("bg", "fg", "accent", "critical", "amber"), ["#0c0c0c", "#cccccc", "#61a8f2", "#e76b70", "#e5c35c"]):      # any five colours: the console's own, apart from the desktop's
                 args.extend(["--terminal-" + key, value])
             subprocess.run(args, env=env, capture_output=True, check=True)
-            actual = tomllib.loads((Path(tmp) / "alacritty/revish.toml").read_text())
+            actual = tomllib.loads((Path(tmp) / "alacritty/zoria.toml").read_text())
             self.assertEqual(actual["colors"]["primary"]["background"], "#0c0c0c")
             self.assertEqual(actual["colors"]["primary"]["foreground"], "#cccccc")
-            self.assertIn("cccccc", (Path(tmp) / "fish/conf.d/revish-colors.fish").read_text())
+            self.assertIn("cccccc", (Path(tmp) / "fish/conf.d/zoria-colors.fish").read_text())
 
     def test_all_preset_palettes(self):
         root = Path(__file__).resolve().parents[1] / "presets"
@@ -93,22 +93,22 @@ background = "#000000"
 [window]
 opacity = 0.9
 '''
-        result = update(original, "/tmp/custom-config/alacritty/revish.toml")
+        result = update(original, "/tmp/custom-config/alacritty/zoria.toml")
         config = tomllib.loads(result)
-        self.assertEqual(config["general"]["import"], ["one.toml", "two.toml", "/tmp/custom-config/alacritty/revish.toml"])
+        self.assertEqual(config["general"]["import"], ["one.toml", "two.toml", "/tmp/custom-config/alacritty/zoria.toml"])
         self.assertEqual(config["font"]["size"], 12.5)
         self.assertEqual(config["window"]["opacity"], .9)
         self.assertNotIn("colors", config)
-        self.assertEqual(update(result, "/tmp/custom-config/alacritty/revish.toml"), result)
+        self.assertEqual(update(result, "/tmp/custom-config/alacritty/zoria.toml"), result)
 
     def test_missing_general_and_legacy_root_import(self):
-        result = tomllib.loads(update('import = ["base.toml"]\n[font]\nsize = 14\n', "/tmp/revish.toml"))
+        result = tomllib.loads(update('import = ["base.toml"]\n[font]\nsize = 14\n', "/tmp/zoria.toml"))
         self.assertNotIn("import", result)
-        self.assertEqual(result["general"]["import"], ["base.toml", "/tmp/revish.toml"])
+        self.assertEqual(result["general"]["import"], ["base.toml", "/tmp/zoria.toml"])
 
     def test_invalid_config_is_rejected(self):
         with self.assertRaises(ValueError):                 # (tomllib's TOMLDecodeError was one)
-            update('import = ["oops"', "/tmp/revish.toml")
+            update('import = ["oops"', "/tmp/zoria.toml")
 
 
 class FootKittyTests(unittest.TestCase):
@@ -133,19 +133,19 @@ class FootKittyTests(unittest.TestCase):
 
     def test_include_goes_last_and_never_stacks(self):
         original = "[main]\nfont=mono\n[colors-dark]\nbackground=ffffff\n"
-        once = terminal_include.update("foot", original, "/x/revish.ini")
-        twice = terminal_include.update("foot", once, "/x/revish.ini")
+        once = terminal_include.update("foot", original, "/x/zoria.ini")
+        twice = terminal_include.update("foot", once, "/x/zoria.ini")
         self.assertEqual(once, twice)
-        self.assertEqual(once.splitlines()[-2:], ["[main]", "include=/x/revish.ini"])
+        self.assertEqual(once.splitlines()[-2:], ["[main]", "include=/x/zoria.ini"])
         self.assertIn("background=ffffff", once)
-        kit = terminal_include.update("kitty", "font_size 12\ninclude colors.conf\n", "/x/revish.conf")
-        self.assertEqual(kit, terminal_include.update("kitty", kit, "/x/revish.conf"))
-        self.assertEqual(kit.splitlines(), ["font_size 12", "include colors.conf", "", "include /x/revish.conf"])
+        kit = terminal_include.update("kitty", "font_size 12\ninclude colors.conf\n", "/x/zoria.conf")
+        self.assertEqual(kit, terminal_include.update("kitty", kit, "/x/zoria.conf"))
+        self.assertEqual(kit.splitlines(), ["font_size 12", "include colors.conf", "", "include /x/zoria.conf"])
 
     @unittest.skipUnless(shutil.which("foot"), "foot is not installed")
     def test_foot_accepts_the_generated_config(self):
         with tempfile.TemporaryDirectory() as tmp:
-            palette_file = Path(tmp) / "revish.ini"
+            palette_file = Path(tmp) / "zoria.ini"
             palette_file.write_text(foot(palette(*self.SEEDS)))
             main = Path(tmp) / "foot.ini"
             main.write_text("[colors-dark]\nbackground=ffffff\n")

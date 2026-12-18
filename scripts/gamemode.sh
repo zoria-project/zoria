@@ -4,12 +4,15 @@
 # and the previous values are kept in a small state file so "off" restores exactly them.
 #   gamemode.sh on | off | status
 set -u
-case "${REVISH_COMPOSITOR:-}" in labwc|hyprland|wayfire)
-    echo "${REVISH_COMPOSITOR}: direct scan-out is handled by the compositor; shell overlays follow Game mode"
+# a session started under the shell's earlier names carries REVISH_* or ZAIAC_* (ROADMAP 75); never read in a test,
+# and a folder only inside $HOME
+[ -n "${ZORIA_COMPOSITOR:-}${ZORIA_TEST:-}" ] || { ZORIA_COMPOSITOR=${REVISH_COMPOSITOR:-${ZAIAC_COMPOSITOR:-}}; [ -n "$ZORIA_COMPOSITOR" ] || unset ZORIA_COMPOSITOR; }
+case "${ZORIA_COMPOSITOR:-}" in labwc|hyprland|wayfire)
+    echo "${ZORIA_COMPOSITOR}: direct scan-out is handled by the compositor; shell overlays follow Game mode"
     exit 0 ;;
 esac
 
-STATE="${XDG_STATE_HOME:-$HOME/.local/state}/revish"
+STATE="${XDG_STATE_HOME:-$HOME/.local/state}/zoria"
 mkdir -p "$STATE"
 F="$STATE/gamemode.env"
 

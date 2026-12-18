@@ -1,9 +1,9 @@
 // webapp.cpp — a web site as an application of its own: a launcher entry and a window without browser chrome.
-//   revish-helper webapp add NAME... URL    create (or replace) the app; prints the .desktop file
-//   revish-helper webapp rm NAME...         remove it (and, for Firefox, its private browser profile)
-//   revish-helper webapp list               NAME<TAB>URL per line
+//   zoria-helper webapp add NAME... URL    create (or replace) the app; prints the .desktop file
+//   zoria-helper webapp rm NAME...         remove it (and, for Firefox, its private browser profile)
+//   zoria-helper webapp list               NAME<TAB>URL per line
 // A Chromium-family browser runs the site with --app. Firefox has no such mode, so each app gets a profile of its own
-// (~/.local/share/revish/webapps/<name>) whose userChrome.css hides the tab and address bars; its logins are separate
+// (~/.local/share/zoria/webapps/<name>) whose userChrome.css hides the tab and address bars; its logins are separate
 // from your main Firefox. The site's favicon is fetched with curl when it comes within a few seconds (Qt and GTK both
 // read .ico); else the theme's web icon. Everything stays under your home directory.
 #include "common.hpp"
@@ -24,13 +24,13 @@ namespace webapp {
 static const char* CHROMIUM[] = {"chromium", "brave", "brave-browser", "google-chrome-stable", "google-chrome", "vivaldi-stable", "vivaldi",
                                  "microsoft-edge-stable", "thorium-browser", "ungoogled-chromium"};
 static const char* FIREFOX[] = {"firefox", "librewolf", "firefox-developer-edition", "zen-browser"};
-static const std::string PREFIX = "revish-webapp-";
+static const std::string PREFIX = "zoria-webapp-";
 static const std::string USER_JS =
     "user_pref(\"toolkit.legacyUserProfileCustomizations.stylesheets\", true);\nuser_pref(\"browser.tabs.inTitlebar\", 0);\n"
     "user_pref(\"browser.shell.checkDefaultBrowser\", false);\nuser_pref(\"browser.aboutwelcome.enabled\", false);\n"
     "user_pref(\"datareporting.policy.dataSubmissionEnabled\", false);\n";
 static const std::string USER_CHROME =
-    "/* ReviSH web app: the page and nothing else */\n#TabsToolbar, #nav-bar, #PersonalToolbar, #sidebar-main, #sidebar-box { visibility: collapse !important; }\n";
+    "/* ZORIA web app: the page and nothing else */\n#TabsToolbar, #nav-bar, #PersonalToolbar, #sidebar-main, #sidebar-box { visibility: collapse !important; }\n";
 
 static std::string dataHome() { return env("XDG_DATA_HOME", env("HOME") + "/.local/share"); }
 
@@ -52,7 +52,7 @@ static std::string slug(const std::string& name) {
 
 static std::pair<std::string, std::string> browser() {
     std::vector<std::string> names;
-    std::string wanted = env("REVISH_WEBAPP_BROWSER");
+    std::string wanted = env("ZORIA_WEBAPP_BROWSER");
     if (!wanted.empty()) names.push_back(wanted);
     for (auto n : CHROMIUM) names.push_back(n);
     for (auto n : FIREFOX) names.push_back(n);
@@ -79,8 +79,8 @@ static std::string normalise(std::string url) {
 static std::string fetchIcon(const std::string& url, const std::string& key) {
     static const std::regex origin("^(https?://[^/?#]+)", std::regex::icase);
     std::smatch m;
-    if (env("REVISH_WEBAPP_ICON") == "0" || which("curl").empty() || !std::regex_search(url, m, origin)) return "applications-internet";   // 0: tests, no network
-    std::string target = dataHome() + "/icons/revish-webapps/" + key + ".ico";
+    if (env("ZORIA_WEBAPP_ICON") == "0" || which("curl").empty() || !std::regex_search(url, m, origin)) return "applications-internet";   // 0: tests, no network
+    std::string target = dataHome() + "/icons/zoria-webapps/" + key + ".ico";
     makeDirs(target.substr(0, target.rfind('/')));
     int st = 0;
     run({"curl", "-fsSL", "--max-time", "4", "--max-filesize", "400000", "-A", "Mozilla/5.0", "-o", target, m[1].str() + "/favicon.ico"}, 6000, &st);
@@ -96,10 +96,10 @@ static void updateDatabase(const std::string& dir) { if (!which("update-desktop-
 static std::string add(const std::string& name, const std::string& rawUrl) {
     std::string key = slug(name), url = normalise(rawUrl);
     auto [kind, exe] = browser();
-    std::string wmClass = "revish-webapp-" + key, command;
+    std::string wmClass = "zoria-webapp-" + key, command;
     if (kind == "chromium") command = "\"" + exe + "\" --app=\"" + url + "\" --class=" + wmClass + " --name=" + wmClass;
     else {
-        std::string profile = dataHome() + "/revish/webapps/" + key;
+        std::string profile = dataHome() + "/zoria/webapps/" + key;
         makeDirs(profile + "/chrome");
         writeFileAtomic(profile + "/user.js", USER_JS);
         writeFileAtomic(profile + "/chrome/userChrome.css", USER_CHROME);
@@ -109,7 +109,7 @@ static std::string add(const std::string& name, const std::string& rawUrl) {
     std::replace(clean.begin(), clean.end(), '\n', ' ');
     makeDirs(entry.substr(0, entry.rfind('/')));
     writeFileAtomic(entry, "[Desktop Entry]\nType=Application\nName=" + clean + "\nComment=Web app: " + url + "\nExec=" + command + "\nIcon=" + fetchIcon(url, key) +
-                               "\nStartupWMClass=" + wmClass + "\nCategories=Network;WebApp;\nX-ReviSH-WebApp=" + url + "\n");
+                               "\nStartupWMClass=" + wmClass + "\nCategories=Network;WebApp;\nX-ZORIA-WebApp=" + url + "\n");
     updateDatabase(entry.substr(0, entry.rfind('/')));
     return entry;
 }
@@ -125,8 +125,8 @@ static bool remove(const std::string& name) {
     std::string key = slug(name), entry = desktopFile(key);
     bool found = exists(entry);
     unlink(entry.c_str());
-    removeTree(dataHome() + "/revish/webapps/" + key);
-    for (auto ext : {".ico", ".png"}) unlink((dataHome() + "/icons/revish-webapps/" + key + ext).c_str());
+    removeTree(dataHome() + "/zoria/webapps/" + key);
+    for (auto ext : {".ico", ".png"}) unlink((dataHome() + "/icons/zoria-webapps/" + key + ext).c_str());
     updateDatabase(entry.substr(0, entry.rfind('/')));
     return found;
 }
@@ -144,7 +144,7 @@ int main(const std::vector<std::string>& args) {
             std::string dir = dataHome() + "/applications";
             auto names = listDir(dir);
             std::sort(names.begin(), names.end());
-            static const std::regex nameRe("^Name=(.*)$", std::regex::multiline), urlRe("^X-ReviSH-WebApp=(.*)$", std::regex::multiline);
+            static const std::regex nameRe("^Name=(.*)$", std::regex::multiline), urlRe("^X-ZORIA-WebApp=(.*)$", std::regex::multiline);
             for (auto& n : names) {
                 if (!startsWith(n, PREFIX) || !endsWith(n, ".desktop")) continue;
                 std::string text = readFile(dir + "/" + n);
@@ -159,7 +159,7 @@ int main(const std::vector<std::string>& args) {
         fprintf(stderr, "%s\n", e.what());
         return 1;
     }
-    fprintf(stderr, "usage: revish-helper webapp add NAME URL | rm NAME | list\n");
+    fprintf(stderr, "usage: zoria-helper webapp add NAME URL | rm NAME | list\n");
     return 1;
 }
 

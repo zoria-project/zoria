@@ -1,10 +1,10 @@
-// profile.cpp — revish-helper profile …: which desktop runs, and the private configuration a non-KDE session gets
+// profile.cpp — zoria-helper profile …: which desktop runs, and the private configuration a non-KDE session gets
 // (scripts/desktop_settings.py backend, session_paths.py, session_profile.py).
 //
-//   revish-helper profile backend               labwc, hyprland, wayfire or kwin
-//   revish-helper profile path                  where the running session's appearance lives (its profile, or ~/.config)
-//   revish-helper profile prepare [SESSION]     the session's private profile, made ready; prints its path
-//   revish-helper profile state [SESSION]       the session's private state directory, made ready; prints its path
+//   zoria-helper profile backend               labwc, hyprland, wayfire or kwin
+//   zoria-helper profile path                  where the running session's appearance lives (its profile, or ~/.config)
+//   zoria-helper profile prepare [SESSION]     the session's private profile, made ready; prints its path
+//   zoria-helper profile state [SESSION]       the session's private state directory, made ready; prints its path
 //
 // Every session that is not KDE gets a private profile: labwc its own, Hyprland and Wayfire one shared "native" profile,
 // so a preset chosen in either is the same and nothing they write reaches KDE's files. Unrelated applications' entries
@@ -24,7 +24,7 @@ namespace fs = std::filesystem;
 namespace profile {
 
 std::string backend() {
-    std::string explicitName = lower(trim(env("REVISH_COMPOSITOR")));
+    std::string explicitName = lower(trim(env("ZORIA_COMPOSITOR")));
     if (!explicitName.empty()) return explicitName;
     std::string desktop = lower(env("XDG_CURRENT_DESKTOP"));
     for (auto name : {"labwc", "hyprland", "wayfire"})          // the same order as services/Compositor.qml
@@ -39,7 +39,7 @@ std::string profileName(const std::string& nameIn) {
 
 std::string sessionProfile(const std::string& name) {
     std::string p = profileName(name);
-    return p.empty() ? "" : configHome() + "/revish/profiles/" + p;
+    return p.empty() ? "" : configHome() + "/zoria/profiles/" + p;
 }
 
 std::string appearanceConfig() {
@@ -51,7 +51,7 @@ std::string appearanceConfig() {
 static const std::set<std::string> PRIVATE = {"fish", "alacritty", "qt6ct", "qt5ct", "gtk-3.0", "gtk-4.0", "kdeglobals", "kwinrc", "kcminputrc",
                                               "kxkbrc", "kscreenlockerrc", "powerdevilrc", "ksmserverrc", "kaccessrc", "plasma-localerc",
                                               "mimeapps.list", "Trolltech.conf", "Kvantum", "fontconfig"};
-static const std::set<std::string> SKIP = {"revish", "labwc", "zsh"};   // zsh: generated below, never your own ~/.config/zsh
+static const std::set<std::string> SKIP = {"zoria", "labwc", "zsh"};   // zsh: generated below, never your own ~/.config/zsh
 
 static bool isLink(const fs::path& p) { std::error_code ec; return fs::is_symlink(fs::symlink_status(p, ec)); }
 
@@ -75,7 +75,7 @@ static void copyTree(const fs::path& from, const fs::path& to) {
 }
 
 static std::string chosenPreset(const std::string& base) {
-    std::string p = base + "/revish/preset";
+    std::string p = base + "/zoria/preset";
     return exists(p) ? trim(readFile(p)) : "standard";
 }
 
@@ -120,7 +120,7 @@ std::string prepare(const std::string& name) {
     // fastfetch used to be themed into a private copy; it is the user's own again: an old generated copy is set aside
     fs::path old = prof + "/fastfetch";
     if (fs::is_directory(old, ec) && !isLink(old)) {
-        fs::path aside = base + "/revish/migration-backups/fastfetch-profile-" + fs::path(prof).filename().string();
+        fs::path aside = base + "/zoria/migration-backups/fastfetch-profile-" + fs::path(prof).filename().string();
         if (!fs::exists(aside, ec)) {
             fs::create_directories(aside.parent_path(), ec);
             fs::rename(old, aside, ec);
@@ -128,7 +128,7 @@ std::string prepare(const std::string& name) {
             fs::remove_all(old, ec);
         }
     }
-    // fastfetch: yours when you have one; otherwise ReviSH's own (the hare, integrations/fastfetch). A link to ours made
+    // fastfetch: yours when you have one; otherwise ZORIA's own (the hare, integrations/fastfetch). A link to ours made
     // before you had one gives way to yours.
     fs::path fetch = fs::path(prof) / "fastfetch", ours = fs::path(g_root) / "integrations/fastfetch";
     if (isLink(fetch) && fs::read_symlink(fetch, ec) == ours && fs::exists(base + "/fastfetch", ec)) fs::remove(fetch, ec);
@@ -162,11 +162,11 @@ std::string prepare(const std::string& name) {
     if (!exists(prof + "/zsh/.zshrc")) {                          // a profile from before zsh was themed: the current preset's
         try { look::applyZsh(chosenPreset(base), prof, none); } catch (const std::exception&) { look::applyZsh("standard", prof, none); }
     }
-    if (!exists(prof + "/revish/bash-prompt.bash")) {
+    if (!exists(prof + "/zoria/bash-prompt.bash")) {
         try { look::applyBash(chosenPreset(base), prof, none); } catch (const std::exception&) { look::applyBash("standard", prof, none); }
     }
-    // never carry a global ReviSH palette import into the session copy
-    std::string alacritty = prof + "/alacritty/alacritty.toml", palette = prof + "/alacritty/revish.toml";
+    // never carry a global ZORIA palette import into the session copy
+    std::string alacritty = prof + "/alacritty/alacritty.toml", palette = prof + "/alacritty/zoria.toml";
     if (exists(alacritty) && exists(palette)) {
         std::string updated = term::alacrittyUpdate(readFile(alacritty), palette);
         FILE* f = fopen(alacritty.c_str(), "w");
@@ -178,10 +178,10 @@ std::string prepare(const std::string& name) {
 std::string prepareState(const std::string& name) {
     std::string p = profileName(name);
     if (p.empty()) p = "labwc";
-    std::string base = env("REVISH_BASE_STATE_HOME");
+    std::string base = env("ZORIA_BASE_STATE_HOME");
     if (base.empty()) base = env("XDG_STATE_HOME");
     if (base.empty()) base = env("HOME") + "/.local/state";
-    std::string target = base + "/revish/" + p;
+    std::string target = base + "/zoria/" + p;
     makeDirs(target);
     std::error_code ec;
     if (fs::exists(base + "/quickshell", ec) && !fs::exists(target + "/quickshell", ec)) copyTree(base + "/quickshell", target + "/quickshell");
@@ -196,10 +196,10 @@ int main(const std::vector<std::string>& args) {
         if (cmd == "prepare") { printf("%s\n", prepare(session).c_str()); return 0; }
         if (cmd == "state") { printf("%s\n", prepareState(session).c_str()); return 0; }
     } catch (const std::exception& e) {
-        fprintf(stderr, "revish-helper profile: %s\n", e.what());
+        fprintf(stderr, "zoria-helper profile: %s\n", e.what());
         return 1;
     }
-    fprintf(stderr, "usage: revish-helper profile backend | path | prepare [SESSION] | state [SESSION]\n");
+    fprintf(stderr, "usage: zoria-helper profile backend | path | prepare [SESSION] | state [SESSION]\n");
     return 2;
 }
 

@@ -24,8 +24,8 @@ def main():
             fails.append(what)
 
     with session("STANDARD") as env:
-        work = Path(env["REVISH_WORK"])
-        duties = Path(env["XDG_STATE_HOME"]) / "revish/strata/duties.json"
+        work = Path(env["ZORIA_WORK"])
+        duties = Path(env["XDG_STATE_HOME"]) / "zoria/strata/duties.json"
         about = work / "quarterly report.txt"
         about.write_text("x")
 

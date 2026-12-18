@@ -100,7 +100,7 @@ Item {
     }
     Text {
         x: 40 * root.k; y: 24 * root.k
-        text: "REVISH // SESSION LOCKED"
+        text: "ZORIA // SESSION LOCKED"
         color: root.dim; font.family: Theme.font; font.pixelSize: 7.5 * root.k; font.letterSpacing: 1
     }
     Column {

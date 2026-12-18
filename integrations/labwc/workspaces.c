@@ -1,6 +1,6 @@
-// ReviSH ext-workspace-v1 client. Build against the system Wayland protocol XML.
-//   revish-workspaces state | switch N   -> "CUR n" and "COUNT n", then exit
-//   revish-workspaces watch              -> the same two lines now and after every change, until labwc goes away
+// ZORIA ext-workspace-v1 client. Build against the system Wayland protocol XML.
+//   zoria-workspaces state | switch N   -> "CUR n" and "COUNT n", then exit
+//   zoria-workspaces watch              -> the same two lines now and after every change, until labwc goes away
 #include <wayland-client.h>
 #include <stdio.h>
 #include <stdlib.h>

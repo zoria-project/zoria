@@ -70,7 +70,7 @@ ShellRoot {
             env = dict(PATH=tmp+":"+os.environ["PATH"], HOME=tmp, XDG_RUNTIME_DIR=tmp,
                        QT_QPA_PLATFORM="offscreen", QT_QUICK_BACKEND="software",
                        QT_FORCE_STDERR_LOGGING="1", DBUS_SESSION_BUS_ADDRESS="disabled:",
-                       REVISH_TEST="1", REVISH_NO_FS="1")
+                       ZORIA_TEST="1", ZORIA_NO_FS="1")
             result = subprocess.run(["qs", "--no-color", "-p", tmp], env=env, cwd=tmp,
                                     stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=12)
             self.assertIn("switch and cli ok", result.stdout, result.stdout[-1600:])

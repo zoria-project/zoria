@@ -1,16 +1,16 @@
 // sonar.cpp — SONAR's eyes: who your programs talk to, what listens, what the firewall says (services/Sonar.qml).
-//   revish-helper sonar watch [SECONDS]    one JSON line every SECONDS (2) while the panel is open: hosts, listeners,
+//   zoria-helper sonar watch [SECONDS]    one JSON line every SECONDS (2) while the panel is open: hosts, listeners,
 //                                          firewall, and the hosts a program reached for the first time ("fresh")
-//   revish-helper sonar check              the background look (every 20 s): the fresh hosts since the last look
-//   revish-helper sonar quiet|loud PROGRAM no more notices about PROGRAM / take that back
-//   revish-helper sonar block|unblock IP…  the root commands that would block (unblock) these hosts, as JSON
+//   zoria-helper sonar check              the background look (every 20 s): the fresh hosts since the last look
+//   zoria-helper sonar quiet|loud PROGRAM no more notices about PROGRAM / take that back
+//   zoria-helper sonar block|unblock IP…  the root commands that would block (unblock) these hosts, as JSON
 // It only reads: ss (only your own sockets name their program and carry round-trip times and byte counts), /proc,
-// the interfaces, and ufw's files in /etc (world-readable). What it has seen stays in $XDG_STATE_HOME/revish/sonar.tsv:
+// the interfaces, and ufw's files in /etc (world-readable). What it has seen stays in $XDG_STATE_HOME/zoria/sonar.tsv:
 // which program reached which address, reverse names, the programs you silenced. Blocking is ufw's, as root: the shell
 // runs the commands `block` prints through pkexec when you press Apply, one password question per rule. Nothing here
 // runs as root.
 // Test hooks (tests/test_helper.py): parse < ss, map NET... < ss, listening ROOT < ss, firewall ROOT, zone IP NET...;
-// REVISH_SONAR_SS / REVISH_SONAR_LISTEN (files read instead of running ss) and REVISH_SONAR_ROOT (where etc/ufw is).
+// ZORIA_SONAR_SS / ZORIA_SONAR_LISTEN (files read instead of running ss) and ZORIA_SONAR_ROOT (where etc/ufw is).
 #include "common.hpp"
 #include "parts.hpp"
 
@@ -36,7 +36,7 @@ using namespace helper;
 namespace sonar {
 
 static const double FRESH_FOR = 600;           // a host counts as new on the map for ten minutes after the first contact
-static const char* COMMENT = "revish-sonar";   // the comment on SONAR's own firewall rules
+static const char* COMMENT = "zoria-sonar";   // the comment on SONAR's own firewall rules
 // Programs whose job is to reach new hosts all day: no notices about them unless you ask (loud).
 static const std::set<std::string> WANDERERS = {
     "firefox", "firefox-bin", "librewolf", "chromium", "chrome", "brave", "vivaldi-bin", "opera", "epiphany", "qutebrowser", "falkon",
@@ -204,7 +204,7 @@ struct Seen {
     std::set<std::string> quiet, loud;
 };
 
-static std::string statePath() { return env("REVISH_SONAR_STATE", stateHome() + "/revish/sonar.tsv"); }   // tests give their own
+static std::string statePath() { return env("ZORIA_SONAR_STATE", stateHome() + "/zoria/sonar.tsv"); }   // tests give their own
 
 static Seen loadState() {
     Seen st;
@@ -527,7 +527,7 @@ static std::vector<const Group*> remember(const std::vector<Group>& groups, Seen
 }
 
 static std::string established() {
-    std::string file = env("REVISH_SONAR_SS");
+    std::string file = env("ZORIA_SONAR_SS");
     return file.empty() ? run({"ss", "-tuinpH", "state", "established"}, 4000) : readFile(file);
 }
 
@@ -577,8 +577,8 @@ static js::Value reading(Seen& st, Prev& prev, bool havePrev, double dt, const s
     js::Value out = js::Value::object();
     out.set("hosts", hosts).set("fresh", freshOut).set("time", when);
     if (full) {
-        Firewall fw = firewall(env("REVISH_SONAR_ROOT"));                 // tests give a firewall of their own
-        std::string listenFile = env("REVISH_SONAR_LISTEN");
+        Firewall fw = firewall(env("ZORIA_SONAR_ROOT"));                 // tests give a firewall of their own
+        std::string listenFile = env("ZORIA_SONAR_LISTEN");
         std::string listening = listenFile.empty() ? run({"ss", "-tulnpH"}, 4000) : readFile(listenFile);
         out.set("listen", listenJson(parseListening(listening, ephemeralLow()), fw)).set("firewall", firewallJson(fw));
         js::Value quiet = js::Value::array();
@@ -634,8 +634,8 @@ int main(const std::vector<std::string>& args) {
     if (args.size() >= 2 && (args[0] == "block" || args[0] == "unblock")) {
         js::Value out;
         std::string bad;
-        if (!blockCommands(std::vector<std::string>(args.begin() + 1, args.end()), firewall(env("REVISH_SONAR_ROOT")), args[0] == "unblock", out, bad)) {
-            fprintf(stderr, "revish-helper sonar: not an address: %s\n", bad.c_str());
+        if (!blockCommands(std::vector<std::string>(args.begin() + 1, args.end()), firewall(env("ZORIA_SONAR_ROOT")), args[0] == "unblock", out, bad)) {
+            fprintf(stderr, "zoria-helper sonar: not an address: %s\n", bad.c_str());
             return 1;
         }
         printf("%s\n", js::dump(out).c_str());
@@ -678,7 +678,7 @@ int main(const std::vector<std::string>& args) {
         printf("%s\n", zone(args[1], nets).c_str());
         return 0;
     }
-    fprintf(stderr, "usage: revish-helper sonar watch [SECONDS] | check | quiet PROGRAM | loud PROGRAM | block IP... | unblock IP...\n");
+    fprintf(stderr, "usage: zoria-helper sonar watch [SECONDS] | check | quiet PROGRAM | loud PROGRAM | block IP... | unblock IP...\n");
     return 2;
 }
 

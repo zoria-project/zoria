@@ -21,9 +21,9 @@ std::string conf(const std::string& preset, const std::string& appearance, const
 std::string wallpaper(const std::string& preset);         // "" when the preset's lock has no picture of its own
 std::string stage(const std::string& preset, const std::string& dest);
 std::string sync(const std::string& preset, const std::string& appearance, const js::Value& palette,
-                 const std::string& installed = "/usr/share/sddm/themes/revish");
+                 const std::string& installed = "/usr/share/sddm/themes/zoria");
 std::string greeterSync(const std::string& preset, const std::string& appearance, const js::Value& palette,
-                        const std::string& target = "/etc/revish/greeter.conf");
+                        const std::string& target = "/etc/zoria/greeter.conf");
 }  // namespace login
 
 namespace keysheet {

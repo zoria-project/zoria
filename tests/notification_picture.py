@@ -27,7 +27,7 @@ def main():
 
     SHOTS.mkdir(parents=True, exist_ok=True)
     with session("STANDARD") as env:
-        work = Path(env["REVISH_WORK"])
+        work = Path(env["ZORIA_WORK"])
         time.sleep(5)
         before = SHOTS / "notification-before.png"
         subprocess.run(["grim", str(before)], env=env, check=True)

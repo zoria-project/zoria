@@ -1,6 +1,6 @@
 // DesktopMd.qml — the desktop as NOX reads it (PRESETS D40): a short markdown page made fresh for each request (Nox.send):
 // the time, the workspaces, the windows, the critical warnings, the last notifications and what is playing, then the
-// actions the agent may ask for, as a ```revish``` block of ids. An action runs only after the user's click in the panel
+// actions the agent may ask for, as a ```zoria``` block of ids. An action runs only after the user's click in the panel
 // (the engine asks), and only from this list: never a shell command (`cmd:`), the session (lock, log out), a reload, a
 // recording, or the shell's internal gestures. Nothing here is sent anywhere but to the local engine.
 pragma Singleton
@@ -127,7 +127,7 @@ Singleton {
         }
         out.push("")
         out.push("## actions you may ask for (the user approves each)")
-        out.push("```revish")
+        out.push("```zoria")
         for (const a of actions) out.push(a.id + "  # " + a.label)
         out.push("window:focus:N  # bring window N of the list above to the front (also window:minimize:N, window:close:N)")
         out.push("launch:ID  # start an installed application by its id, for example launch:firefox")

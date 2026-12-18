@@ -1,4 +1,4 @@
-"""bash: the bash prompt (revish-helper)."""
+"""bash: the bash prompt (zoria-helper)."""
 from pathlib import Path
 
 import tokens as _tokens

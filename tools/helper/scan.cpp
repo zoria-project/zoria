@@ -1,9 +1,9 @@
 // scan.cpp — the window scanner's eyes and hands (services/Scan.qml, modules/scan; PRESETS D30).
-//   revish-helper scan watch hyprland|wayfire     one JSON line a second: the windows in front, with place and load
-//   revish-helper scan watch names APP-ID...      labwc, KDE: no places, only the load of the programs these ids name
-//   revish-helper scan once BACKEND [APP-ID...]   the same, once (two readings a short moment apart)
-//   revish-helper scan act hyprland|wayfire ACTION ID [ARG]   close | float | pin | top on|off | move N | focus
-//   revish-helper scan kill PID                   ask the program to end; after two seconds end it
+//   zoria-helper scan watch hyprland|wayfire     one JSON line a second: the windows in front, with place and load
+//   zoria-helper scan watch names APP-ID...      labwc, KDE: no places, only the load of the programs these ids name
+//   zoria-helper scan once BACKEND [APP-ID...]   the same, once (two readings a short moment apart)
+//   zoria-helper scan act hyprland|wayfire ACTION ID [ARG]   close | float | pin | top on|off | move N | focus
+//   zoria-helper scan kill PID                   ask the program to end; after two seconds end it
 // It only reads, except for act and kill, which do the one thing asked. The load of a window is that of its process
 // and all it started: processor time since the last reading (100 = one core, as top counts), private memory
 // (anonymous pages, which do not double-count across a tree as resident size does), open connections, time running.
@@ -26,7 +26,7 @@ using procs::Table;
 namespace scan {
 
 // what kill never touches, whatever it is asked: the compositors and the shell itself
-static const std::set<std::string> PROTECTED = {"hyprland", "wayfire", "labwc", "kwin_wayland", "kwin_x11", "quickshell", "qs", "qs (revish)",
+static const std::set<std::string> PROTECTED = {"hyprland", "wayfire", "labwc", "kwin_wayland", "kwin_x11", "quickshell", "qs", "qs (zoria)",
                                                 "plasmashell", "systemd", "xwayland", "sddm", "greetd", "ly"};
 
 struct State {
@@ -262,7 +262,7 @@ static int act(const std::string& backend, const std::string& action, const std:
         if (action == "pin")
             for (auto& c : hypr::json("clients").a) if (c["address"].str() == id) floating = c["floating"].truthy();
         auto cmds = hyprCommands(action, id, arg, floating);
-        if (cmds.empty()) { fprintf(stderr, "revish-helper scan: Hyprland cannot %s a window\n", action.c_str()); return 2; }
+        if (cmds.empty()) { fprintf(stderr, "zoria-helper scan: Hyprland cannot %s a window\n", action.c_str()); return 2; }
         for (auto& c : cmds) hypr::dispatch(c.lua, c.classic, c.arg);
         return 0;
     }
@@ -274,11 +274,11 @@ static int act(const std::string& backend, const std::string& action, const std:
                 if (o["id"].integer(-2) == info["output-id"].integer(-1)) grid = o["workspace"]["grid_width"].integer(1);
         }
         auto calls = wayfireCalls(action, vid, arg, grid);
-        if (calls.empty()) { fprintf(stderr, "revish-helper scan: Wayfire cannot %s a window\n", action.c_str()); return 2; }
+        if (calls.empty()) { fprintf(stderr, "zoria-helper scan: Wayfire cannot %s a window\n", action.c_str()); return 2; }
         for (auto& [m, d] : calls) wf::call(m, d, nullptr);
         return 0;
     }
-    fprintf(stderr, "revish-helper scan: %s has no window actions\n", backend.c_str());
+    fprintf(stderr, "zoria-helper scan: %s has no window actions\n", backend.c_str());
     return 2;
 }
 
@@ -292,7 +292,7 @@ bool mayKill(int pid, const Table& t, int uid, int me, const std::string& root) 
 
 static int killPid(int pid) {
     if (!mayKill(pid, procs::read(), int(getuid()), int(getpid()), "/proc")) {
-        fprintf(stderr, "revish-helper scan: will not kill %d\n", pid);
+        fprintf(stderr, "zoria-helper scan: will not kill %d\n", pid);
         return 1;
     }
     kill(pid, SIGTERM);
@@ -388,7 +388,7 @@ int main(const std::vector<std::string>& args) {
         printf("%s\n", mayKill(atoi(args[2].c_str()), t, atoi(args[3].c_str()), atoi(args[4].c_str()), args[1]) ? "yes" : "no");
         return 0;
     }
-    fprintf(stderr, "usage: revish-helper scan watch|once BACKEND [APP-ID...] | act BACKEND ACTION ID [ARG] | kill PID\n");
+    fprintf(stderr, "usage: zoria-helper scan watch|once BACKEND [APP-ID...] | act BACKEND ACTION ID [ARG] | kill PID\n");
     return 2;
 }
 

@@ -39,7 +39,7 @@ Scope {
             exclusionMode: ExclusionMode.Ignore
             color: "transparent"
             visible: rev.shown
-            WlrLayershell.namespace: "revish-scan"
+            WlrLayershell.namespace: "zoria-scan"
             WlrLayershell.layer: WlrLayer.Overlay
             WlrLayershell.keyboardFocus: Scan.wanted && keyed ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 

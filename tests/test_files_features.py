@@ -12,7 +12,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-FILES = Path(os.environ.get("REVISH_FILES_BIN") or ROOT / "bin/revish-files")      # another build of it (one with sanitizers), when asked
+FILES = Path(os.environ.get("ZORIA_FILES_BIN") or ROOT / "bin/zoria-files")      # another build of it (one with sanitizers), when asked
 
 
 def setUpModule():
@@ -28,12 +28,12 @@ class Base(unittest.TestCase):
         self.here.mkdir()
         self.bare = self.tmp / "root"                              # a root with no scripts: none of the ecosystem's actions
         self.bare.mkdir()
-        self.prefs = self.tmp / "config/revish/index.json"
+        self.prefs = self.tmp / "config/zoria/index.json"
 
     def run_files(self, *args, **extra):
-        env = dict(os.environ, QT_QPA_PLATFORM="offscreen", REVISH_FILES_DRIVES="", HOME=str(self.tmp), XDG_DATA_HOME=str(self.tmp / "data"),
+        env = dict(os.environ, QT_QPA_PLATFORM="offscreen", ZORIA_FILES_DRIVES="", HOME=str(self.tmp), XDG_DATA_HOME=str(self.tmp / "data"),
                    XDG_CONFIG_HOME=str(self.tmp / "config"), XDG_STATE_HOME=str(self.tmp / "state"), XDG_CACHE_HOME=str(self.tmp / "cache"),
-                   REVISH_FILES_ROOT=str(self.bare), REVISH_FILES_GVFS=str(self.tmp / "no-servers"))
+                   ZORIA_FILES_ROOT=str(self.bare), ZORIA_FILES_GVFS=str(self.tmp / "no-servers"))
         env.update(extra)
         r = subprocess.run([str(FILES), *map(str, args)], env=env, capture_output=True, text=True, timeout=60)
         self.assertEqual(r.returncode, 0, r.stderr)
@@ -236,9 +236,9 @@ class Views(Base):
         (self.here / "folder").mkdir()
         for view in ("list", "icons", "compact"):
             shot = self.tmp / f"{view}.png"
-            env = dict(os.environ, QT_QPA_PLATFORM="offscreen", REVISH_FILES_DRIVES="", HOME=str(self.tmp), XDG_DATA_HOME=str(self.tmp / "data"),
+            env = dict(os.environ, QT_QPA_PLATFORM="offscreen", ZORIA_FILES_DRIVES="", HOME=str(self.tmp), XDG_DATA_HOME=str(self.tmp / "data"),
                        XDG_CONFIG_HOME=str(self.tmp / "config"), XDG_STATE_HOME=str(self.tmp / "state"), XDG_CACHE_HOME=str(self.tmp / "cache"),
-                       REVISH_FILES_ROOT=str(self.bare))
+                       ZORIA_FILES_ROOT=str(self.bare))
             r = subprocess.run([str(FILES), str(self.here), "--view", view, "--shot", str(shot)], env=env, capture_output=True, text=True, timeout=60)
             self.assertEqual(r.returncode, 0, r.stderr)
             self.assertGreater(shot.stat().st_size, 2000, view)
@@ -358,25 +358,25 @@ class Things(Base):
 
     def test_new_file_new_folder_and_rename_never_take_a_taken_name(self):
         (self.here / "notes.txt").write_text("mine")
-        state = self.do("new-file", REVISH_FILES_ANSWER="notes.txt")
+        state = self.do("new-file", ZORIA_FILES_ANSWER="notes.txt")
         self.assertEqual(((self.here / "notes.txt").read_text(), (self.here / "notes (2).txt").read_text()), ("mine", ""))
-        self.do("new-folder", REVISH_FILES_ANSWER="notes.txt")
+        self.do("new-folder", ZORIA_FILES_ANSWER="notes.txt")
         self.assertTrue((self.here / "notes (3).txt").is_dir())
         self.assertEqual((self.here / "notes.txt").read_text(), "mine")
-        state = self.do("rename", self.here / "notes (2).txt", REVISH_FILES_ANSWER="notes.txt")
+        state = self.do("rename", self.here / "notes (2).txt", ZORIA_FILES_ANSWER="notes.txt")
         self.assertIn("taken", state["status"])
         self.assertEqual(((self.here / "notes.txt").read_text(), (self.here / "notes (2).txt").read_text()), ("mine", ""))
-        self.do("rename", self.here / "notes (2).txt", REVISH_FILES_ANSWER="fresh.txt")
+        self.do("rename", self.here / "notes (2).txt", ZORIA_FILES_ANSWER="fresh.txt")
         self.assertTrue((self.here / "fresh.txt").exists() and not (self.here / "notes (2).txt").exists())
         for bad in ("a/b", "", "   "):                             # a name is only a name
             before = sorted(p.name for p in self.here.iterdir())
-            self.do("new-file", REVISH_FILES_ANSWER=bad)
-            self.do("rename", self.here / "fresh.txt", REVISH_FILES_ANSWER=bad)
+            self.do("new-file", ZORIA_FILES_ANSWER=bad)
+            self.do("rename", self.here / "fresh.txt", ZORIA_FILES_ANSWER=bad)
             self.assertEqual(sorted(p.name for p in self.here.iterdir()), before, bad)
 
     def test_compress_through_its_question(self):
         (self.here / "a.txt").write_text("a")
-        state = self.do("compress", self.here / "a.txt", REVISH_FILES_ANSWER="packed.tar.gz")
+        state = self.do("compress", self.here / "a.txt", ZORIA_FILES_ANSWER="packed.tar.gz")
         self.assertEqual((state["queue"][0]["kind"], state["queue"][0]["state"]), ("compress", "done"))
         self.assertTrue((self.here / "packed.tar.gz").exists())
 
@@ -463,9 +463,9 @@ class Undo(Base):
 
     def test_new_folder_rename_and_links_can_be_undone(self):
         (self.here / "a.txt").write_text("a")
-        out = self.run_files(self.here, "--action", "new-folder", "--then", "undo", REVISH_FILES_ANSWER="made")
+        out = self.run_files(self.here, "--action", "new-folder", "--then", "undo", ZORIA_FILES_ANSWER="made")
         self.assertFalse((self.here / "made").exists())
-        out = self.run_files(self.here, "--action", "rename", self.here / "a.txt", "--then", "undo", REVISH_FILES_ANSWER="b.txt")
+        out = self.run_files(self.here, "--action", "rename", self.here / "a.txt", "--then", "undo", ZORIA_FILES_ANSWER="b.txt")
         self.assertEqual(sorted(p.name for p in self.here.iterdir()), ["a.txt"])
         out = self.run_files(self.here, "--copied", self.here / "a.txt", "--action", "paste-link")
         link = self.here / "a (2).txt"
@@ -544,7 +544,7 @@ class RenameMany(Base):
         paths = [self.here / n for n in ("IMG_1.jpg", "IMG_2.jpg", "notes.txt")]
         self.assertIn("rename-many", self.offered(*paths))
         self.assertNotIn("rename", self.offered(*paths))
-        self.do("rename-many", *paths, REVISH_FILES_ANSWER="trip ##")
+        self.do("rename-many", *paths, ZORIA_FILES_ANSWER="trip ##")
         self.assertEqual(sorted(p.name for p in self.here.iterdir()), ["trip 01.jpg", "trip 02.jpg", "trip 03.txt"])   # endings kept
         self.assertEqual((self.here / "trip 03.txt").read_text(), "notes.txt")
 
@@ -552,21 +552,21 @@ class RenameMany(Base):
         for name in ("a.txt", "b.txt", "taken 1.txt"):
             (self.here / name).write_text(name)
         before = {p.name: p.read_text() for p in self.here.iterdir()}
-        state = self.do("rename-many", self.here / "a.txt", self.here / "b.txt", REVISH_FILES_ANSWER="taken #")
+        state = self.do("rename-many", self.here / "a.txt", self.here / "b.txt", ZORIA_FILES_ANSWER="taken #")
         self.assertIn("taken", state["status"])
         self.assertEqual({p.name: p.read_text() for p in self.here.iterdir()}, before)
         for bad in ("x/y #", "   "):
-            self.do("rename-many", self.here / "a.txt", self.here / "b.txt", REVISH_FILES_ANSWER=bad)
+            self.do("rename-many", self.here / "a.txt", self.here / "b.txt", ZORIA_FILES_ANSWER=bad)
             self.assertEqual({p.name: p.read_text() for p in self.here.iterdir()}, before, bad)
 
     def test_names_can_be_swapped_and_the_rename_undone(self):
         (self.here / "x 1.txt").write_text("was x1")
         (self.here / "x 2.txt").write_text("was x2")
         # {name} keeps each old name: a prefix for all
-        self.do("rename-many", self.here / "x 1.txt", self.here / "x 2.txt", REVISH_FILES_ANSWER="old {name}")
+        self.do("rename-many", self.here / "x 1.txt", self.here / "x 2.txt", ZORIA_FILES_ANSWER="old {name}")
         self.assertEqual(sorted(p.name for p in self.here.iterdir()), ["old x 1.txt", "old x 2.txt"])
         out = self.run_files(self.here, "--action", "rename-many", self.here / "old x 1.txt", self.here / "old x 2.txt", "--then", "undo",
-                             REVISH_FILES_ANSWER="y #")
+                             ZORIA_FILES_ANSWER="y #")
         self.assertEqual({p.name: p.read_text() for p in self.here.iterdir()}, {"old x 1.txt": "was x1", "old x 2.txt": "was x2"})
 
 
@@ -685,8 +685,8 @@ class Permissions(Base):
         f = self.here / "script.sh"
         f.write_text("#!/bin/sh\n")
         f.chmod(0o644)
-        env = dict(os.environ, QT_QPA_PLATFORM="offscreen", REVISH_FILES_DRIVES="", HOME=str(self.tmp), XDG_CONFIG_HOME=str(self.tmp / "config"), XDG_CACHE_HOME=str(self.tmp / "cache"),
-                   XDG_DATA_HOME=str(self.tmp / "data"), XDG_STATE_HOME=str(self.tmp / "state"), REVISH_FILES_ROOT=str(self.bare))
+        env = dict(os.environ, QT_QPA_PLATFORM="offscreen", ZORIA_FILES_DRIVES="", HOME=str(self.tmp), XDG_CONFIG_HOME=str(self.tmp / "config"), XDG_CACHE_HOME=str(self.tmp / "cache"),
+                   XDG_DATA_HOME=str(self.tmp / "data"), XDG_STATE_HOME=str(self.tmp / "state"), ZORIA_FILES_ROOT=str(self.bare))
 
         def chmod(letters, path=f):
             return subprocess.run([str(FILES), "--chmod", letters, str(path)], env=env, capture_output=True, timeout=30).returncode
@@ -795,8 +795,8 @@ class DrivesTheSystemMounts(Base):
         self.dev.mkdir()
         (self.dev / "AAAA-1").symlink_to("/dev/fake1p1")
         (self.dev / "CCCC-3").symlink_to("/dev/fake3p1")
-        self.extra = {"PATH": f"{self.bin}:{os.environ['PATH']}", "REVISH_FILES_MOUNTINFO": str(self.table), "REVISH_FILES_FSTAB": str(self.fstab),
-                      "REVISH_FILES_WAKE": str(self.bin / "wake"), "REVISH_FILES_DEVDIR": str(self.dev)}
+        self.extra = {"PATH": f"{self.bin}:{os.environ['PATH']}", "ZORIA_FILES_MOUNTINFO": str(self.table), "ZORIA_FILES_FSTAB": str(self.fstab),
+                      "ZORIA_FILES_WAKE": str(self.bin / "wake"), "ZORIA_FILES_DEVDIR": str(self.dev)}
 
     def places(self, state):
         return [(p["label"], p["path"]) for p in state["places"]]
@@ -878,8 +878,8 @@ class Wallpaper(Base):
         (self.bare / "scripts").mkdir()
         self.log = self.tmp / "wall.log"
         (self.bare / "scripts/index-wallpaper.sh").write_text(f'#!/bin/sh\necho "$1" >> "{self.log}"\necho "Wallpaper set: $(basename -- "$1")"\n')
-        self.screen = {"REVISH_FILES_SCREEN": "1920x1080"}
-        self.copies = self.tmp / "data/revish/wallpapers"
+        self.screen = {"ZORIA_FILES_SCREEN": "1920x1080"}
+        self.copies = self.tmp / "data/zoria/wallpapers"
 
     def picture(self, name, size):
         from PIL import Image
@@ -952,7 +952,7 @@ class Dragging(Base):
             self.assertTrue(out["started"], view)
             self.assertEqual(out["urls"], [(self.here / "a.txt").as_uri()])
             self.assertIn("text/uri-list", out["formats"])
-            self.assertIn("application/x-revish-index-files", out["formats"])
+            self.assertIn("application/x-zoria-index-files", out["formats"])
             self.assertEqual(out["picture"], 64)
         out = self.run_files(self.here, "--drag-for-test", "a.txt", "b.txt")
         self.assertEqual(sorted(out["urls"]), sorted((self.here / n).as_uri() for n in ("a.txt", "b.txt")))
@@ -1063,7 +1063,7 @@ class RavensDrive(Base):
         offered = self.offered(self.here / "Music")
         self.assertIn("drive-share", offered)
         self.assertNotIn("drive-stop", offered)
-        self.do("drive-share", self.here / "Music", REVISH_FILES_DRIVE_WITH="phone")
+        self.do("drive-share", self.here / "Music", ZORIA_FILES_DRIVE_WITH="phone")
         self.assertEqual(self.asked(), [f"share {self.here / 'Music'} {self.phone}"])
 
     def test_a_folder_on_the_drive_gains_computers_or_leaves_it(self):
@@ -1071,11 +1071,11 @@ class RavensDrive(Base):
                                  "error": "", "conflicts": 0, "devices": [self.laptop]}])
         acts = {a["id"]: a["label"] for a in self.run_files(self.here, "--list-actions", self.docs)["all"]}
         self.assertEqual(acts["drive-share"], "Share with More Computers…")
-        self.do("drive-share", self.docs, REVISH_FILES_DRIVE_WITH="phone,laptop")      # the laptop has it already: only the phone
+        self.do("drive-share", self.docs, ZORIA_FILES_DRIVE_WITH="phone,laptop")      # the laptop has it already: only the phone
         self.assertEqual(self.asked(), [f"with abcde-12345 {self.phone}"])
         self.do("drive-stop", self.docs)                            # asked first: not without a yes
         self.assertEqual(len(self.asked()), 1)
-        self.do("drive-stop", self.docs, REVISH_FILES_ANSWER="Stop")
+        self.do("drive-stop", self.docs, ZORIA_FILES_ANSWER="Stop")
         self.assertEqual(self.asked()[-1], "unshare abcde-12345")
 
     def test_files_and_places_that_are_not_folders_get_nothing_of_it(self):
@@ -1100,9 +1100,9 @@ class Chooser(Base):
         (self.here / "fake.png").mkdir()                            # a folder with a picture's name is still a folder
 
     def choose(self, *args, **extra):
-        env = dict(os.environ, QT_QPA_PLATFORM="offscreen", REVISH_FILES_DRIVES="", HOME=str(self.tmp), XDG_DATA_HOME=str(self.tmp / "data"),
+        env = dict(os.environ, QT_QPA_PLATFORM="offscreen", ZORIA_FILES_DRIVES="", HOME=str(self.tmp), XDG_DATA_HOME=str(self.tmp / "data"),
                    XDG_CONFIG_HOME=str(self.tmp / "config"), XDG_STATE_HOME=str(self.tmp / "state"), XDG_CACHE_HOME=str(self.tmp / "cache"),
-                   REVISH_FILES_ROOT=str(self.bare), REVISH_FILES_GVFS=str(self.tmp / "no-servers"), **extra)
+                   ZORIA_FILES_ROOT=str(self.bare), ZORIA_FILES_GVFS=str(self.tmp / "no-servers"), **extra)
         r = subprocess.run([str(FILES), *map(str, args)], env=env, capture_output=True, text=True, timeout=60)
         return r.returncode, r.stdout
 
@@ -1222,14 +1222,14 @@ class QueuePanel(Base):
             log.unlink(missing_ok=True)
             return lines
 
-        self.dump(self.here, "--drop-on", "", src / "a.txt", REVISH_FILES_NOTIFY_AFTER="0", **path)
-        self.assertEqual(said(), ["[-a][INDEX][-i][revish-files][-u][low][--][Copy a.txt to here][Done]"])
-        self.dump(self.here, "--drop-on", "", src / "missing.txt", REVISH_FILES_NOTIFY_AFTER="600000", **path)
+        self.dump(self.here, "--drop-on", "", src / "a.txt", ZORIA_FILES_NOTIFY_AFTER="0", **path)
+        self.assertEqual(said(), ["[-a][INDEX][-i][zoria-files][-u][low][--][Copy a.txt to here][Done]"])
+        self.dump(self.here, "--drop-on", "", src / "missing.txt", ZORIA_FILES_NOTIFY_AFTER="600000", **path)
         lines = said()
         self.assertEqual(len(lines), 1)                             # it failed: said however short it was
         self.assertIn("[-u][normal][--][Copy missing.txt to here]", lines[0])
         (src / "b.txt").write_text("b")
-        self.dump(self.here, "--drop-on", "", src / "b.txt", REVISH_FILES_NOTIFY_AFTER="600000", **path)
+        self.dump(self.here, "--drop-on", "", src / "b.txt", ZORIA_FILES_NOTIFY_AFTER="600000", **path)
         self.dump(self.here, "--drop-on", "", src / "b.txt", **path)
         time.sleep(0.3)
         self.assertFalse(log.exists())                              # quick and well: nothing; and nothing ever from a window with no one at it
@@ -1324,7 +1324,7 @@ esac
 mkdir -p "{self.gvfs}/$name/docs"
 """)
         (self.bin / "gio").chmod(0o755)
-        self.extra = {"PATH": f"{self.bin}:{os.environ['PATH']}", "REVISH_FILES_GVFS": str(self.gvfs), "USER": "you"}
+        self.extra = {"PATH": f"{self.bin}:{os.environ['PATH']}", "ZORIA_FILES_GVFS": str(self.gvfs), "USER": "you"}
 
     def places(self, state):
         return [(p["label"], p["path"]) for p in state["places"]]
@@ -1350,7 +1350,7 @@ mkdir -p "{self.gvfs}/$name/docs"
         self.assertFalse(top.exists())
 
     def test_what_is_typed_is_understood_or_refused_without_trying(self):
-        state = self.dump(self.here, "--connect", "ask", REVISH_FILES_ANSWER="ada@box", **self.extra)    # no kind typed: the usual one
+        state = self.dump(self.here, "--connect", "ask", ZORIA_FILES_ANSWER="ada@box", **self.extra)    # no kind typed: the usual one
         self.assertEqual(self.calls(), ["mount sftp://ada@box"])
         self.assertEqual(state["path"], str(self.gvfs / "sftp:host=box,user=ada"))
         for bad in ("file:///etc", "sftp://", "http://example.org", "not an address"):
@@ -1366,9 +1366,9 @@ mkdir -p "{self.gvfs}/$name/docs"
         self.assertIn("asks for a password", state["status"])
         self.assertEqual(self.calls(), ["mount sftp://ada@vault/"])
         r = subprocess.run([str(FILES), str(self.here), "--connect", "sftp://vault/", "--dump-json"], capture_output=True, text=True, timeout=60,
-                           env=dict(os.environ, QT_QPA_PLATFORM="offscreen", REVISH_FILES_DRIVES="", HOME=str(self.tmp), XDG_DATA_HOME=str(self.tmp / "data"),
+                           env=dict(os.environ, QT_QPA_PLATFORM="offscreen", ZORIA_FILES_DRIVES="", HOME=str(self.tmp), XDG_DATA_HOME=str(self.tmp / "data"),
                                     XDG_CONFIG_HOME=str(self.tmp / "config"), XDG_STATE_HOME=str(self.tmp / "state"), XDG_CACHE_HOME=str(self.tmp / "cache"),
-                                    REVISH_FILES_ROOT=str(self.bare), REVISH_FILES_PASSWORD=self.SECRET, **self.extra))
+                                    ZORIA_FILES_ROOT=str(self.bare), ZORIA_FILES_PASSWORD=self.SECRET, **self.extra))
         self.assertEqual(r.returncode, 0, r.stderr)
         state = json.loads(r.stdout)
         self.assertEqual(state["path"], str(self.gvfs / "sftp:host=vault,user=you"))            # asked once, then in; your own name when none was typed
@@ -1380,7 +1380,7 @@ mkdir -p "{self.gvfs}/$name/docs"
         self.assertEqual(state["path"], str(self.gvfs / "sftp:host=vault,user=ada"))
         self.assertEqual(self.calls(), ["mount sftp://ada@vault/", "password given: yes"])
         self.assertNotIn(self.SECRET, self.prefs.read_text())
-        state = self.dump(self.here, "--connect", "sftp://bob@vault/", REVISH_FILES_PASSWORD="wrong", **self.extra)
+        state = self.dump(self.here, "--connect", "sftp://bob@vault/", ZORIA_FILES_PASSWORD="wrong", **self.extra)
         self.assertIn("the password was not taken", state["status"])
         self.assertNotIn("wrong", json.dumps(state))
 
@@ -1402,7 +1402,7 @@ mkdir -p "{self.gvfs}/$name/docs"
         self.do("trash", top / "docs/a.txt", where=top / "docs", **self.extra)                  # no answer: nothing happens
         self.assertTrue((top / "docs/a.txt").exists())
         self.assertFalse((self.tmp / "data/Trash/files/a.txt").exists())                        # never fetched into your Trash
-        self.do("trash", top / "docs/a.txt", where=top / "docs", REVISH_FILES_ANSWER="Delete", **self.extra)
+        self.do("trash", top / "docs/a.txt", where=top / "docs", ZORIA_FILES_ANSWER="Delete", **self.extra)
         self.assertFalse((top / "docs/a.txt").exists())
         self.assertFalse((self.tmp / "data/Trash/files/a.txt").exists())
 
@@ -1419,7 +1419,7 @@ class SlowPlaces(Base):
         (self.far / "notes.txt").write_text("words")
         (self.far / "looks-like.png").write_text("#!/bin/sh\n")      # a script by its content, a picture by its name
         (self.far / "bare").write_text("#!/bin/sh\n")
-        self.extra = {"REVISH_FILES_SLOW": str(self.far), "REVISH_FILES_SLOW_MS": "250"}
+        self.extra = {"ZORIA_FILES_SLOW": str(self.far), "ZORIA_FILES_SLOW_MS": "250"}
 
     def test_it_is_listed_once_read_and_by_names_alone(self):
         state = self.dump(self.far, **self.extra)
@@ -1430,18 +1430,18 @@ class SlowPlaces(Base):
         self.assertEqual(sorted(near), sorted(rows))                # the same folder read the usual way holds the same
 
     def test_a_window_closed_before_the_folder_has_answered_ends_cleanly(self):
-        env = dict(os.environ, QT_QPA_PLATFORM="offscreen", REVISH_FILES_DRIVES="", HOME=str(self.tmp), XDG_DATA_HOME=str(self.tmp / "data"),
-                   XDG_CONFIG_HOME=str(self.tmp / "config"), XDG_CACHE_HOME=str(self.tmp / "cache"), REVISH_FILES_ROOT=str(self.bare),
-                   REVISH_FILES_GVFS=str(self.tmp / "none"), REVISH_FILES_SLOW=str(self.far))
+        env = dict(os.environ, QT_QPA_PLATFORM="offscreen", ZORIA_FILES_DRIVES="", HOME=str(self.tmp), XDG_DATA_HOME=str(self.tmp / "data"),
+                   XDG_CONFIG_HOME=str(self.tmp / "config"), XDG_CACHE_HOME=str(self.tmp / "cache"), ZORIA_FILES_ROOT=str(self.bare),
+                   ZORIA_FILES_GVFS=str(self.tmp / "none"), ZORIA_FILES_SLOW=str(self.far))
         for wait, quit_at in ((600, 50), (120, 100), (100, 100), (80, 100), (60, 100), (0, 30)):       # closed before, around and after the answer
             started = time.monotonic()
-            r = subprocess.run([str(FILES), str(self.far), "--quit-after", str(quit_at)], env=dict(env, REVISH_FILES_SLOW_MS=str(wait)),
+            r = subprocess.run([str(FILES), str(self.far), "--quit-after", str(quit_at)], env=dict(env, ZORIA_FILES_SLOW_MS=str(wait)),
                                capture_output=True, text=True, timeout=30)
             self.assertEqual((r.returncode, r.stderr), (0, ""), (wait, quit_at))
             self.assertLess(time.monotonic() - started, 5)          # the window does not stay for the folder
 
     def test_what_is_done_there_shows_when_it_is_done(self):
-        state = self.do("new-folder", where=self.far, REVISH_FILES_ANSWER="made here", **self.extra)
+        state = self.do("new-folder", where=self.far, ZORIA_FILES_ANSWER="made here", **self.extra)
         self.assertTrue((self.far / "made here").is_dir())
         self.assertIn("made here", [e["name"] for e in state["entries"]])            # read again, and shown
         src = self.tmp / "src.txt"
@@ -1499,7 +1499,7 @@ class TwoPanes(Base):
         self.assertEqual((out["state"]["active"], out["state"]["otherEntries"]), (1, ["a.txt", "b.txt", "r.txt"]))
 
     def test_what_is_done_in_a_pane_happens_in_its_folder(self):
-        out = self.run_files(self.left, "--split", self.right, "--right", "--action", "new-folder", REVISH_FILES_ANSWER="made here")
+        out = self.run_files(self.left, "--split", self.right, "--right", "--action", "new-folder", ZORIA_FILES_ANSWER="made here")
         self.assertTrue((self.right / "made here").is_dir() and not (self.left / "made here").exists())
         state = self.dump(self.left, "--split", self.right, "--drop-on", "", self.left / "a.txt")      # dropped on the active (left) view: already there
         self.assertEqual((state["queue"], state["otherEntries"]), ([], ["made here", "r.txt"]))
@@ -1531,9 +1531,9 @@ class TwoPanes(Base):
 
     def test_a_picture_of_two_panes_can_be_made(self):
         shot = self.tmp / "split.png"
-        env = dict(os.environ, QT_QPA_PLATFORM="offscreen", REVISH_FILES_DRIVES="", HOME=str(self.tmp), XDG_DATA_HOME=str(self.tmp / "data"),
+        env = dict(os.environ, QT_QPA_PLATFORM="offscreen", ZORIA_FILES_DRIVES="", HOME=str(self.tmp), XDG_DATA_HOME=str(self.tmp / "data"),
                    XDG_CONFIG_HOME=str(self.tmp / "config"), XDG_STATE_HOME=str(self.tmp / "state"), XDG_CACHE_HOME=str(self.tmp / "cache"),
-                   REVISH_FILES_ROOT=str(self.bare))
+                   ZORIA_FILES_ROOT=str(self.bare))
         r = subprocess.run([str(FILES), str(self.left), "--split", str(self.right), "--shot", str(shot)], env=env, capture_output=True, text=True, timeout=60)
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertGreater(shot.stat().st_size, 2000)
@@ -1585,13 +1585,13 @@ class Niceties(Base):
     def test_select_by_name_invert_and_all(self):
         for name in ("a.jpg", "b.JPG", "c.txt", "d.md"):
             (self.here / name).write_text(name)
-        state = self.do("select-pattern", REVISH_FILES_ANSWER="*.jpg")
+        state = self.do("select-pattern", ZORIA_FILES_ANSWER="*.jpg")
         self.assertEqual(sorted(Path(p).name for p in state["selected"]), ["a.jpg", "b.JPG"])        # any case
-        out = self.run_files(self.here, "--action", "select-pattern", "--then", "invert-selection", REVISH_FILES_ANSWER="?.txt")
+        out = self.run_files(self.here, "--action", "select-pattern", "--then", "invert-selection", ZORIA_FILES_ANSWER="?.txt")
         self.assertEqual(sorted(Path(p).name for p in out["state"]["selected"]), ["a.jpg", "b.JPG", "d.md"])
         state = self.do("select-all")
         self.assertEqual(len(state["selected"]), 4)
-        state = self.do("select-pattern", REVISH_FILES_ANSWER="nothing*")
+        state = self.do("select-pattern", ZORIA_FILES_ANSWER="nothing*")
         self.assertEqual(state["selected"], [])
 
     def test_duplicate_makes_a_numbered_copy_beside_and_undo_takes_it_back(self):
@@ -1736,11 +1736,11 @@ class LiveFolders(Base):
         for name in ("a.txt", "b.txt", "c.txt", "d.txt"):
             (self.here / name).write_text(name)
         out = self.run_files(self.here, "--action", "select-pattern", "--then-outside", f"+{self.here}/a2.txt", f"-{self.here}/c.txt",
-                             REVISH_FILES_ANSWER="[bd].txt")
+                             ZORIA_FILES_ANSWER="[bd].txt")
         state = out["state"]
         self.assertEqual([e["name"] for e in state["entries"]], ["a.txt", "a2.txt", "b.txt", "d.txt"])
         self.assertEqual(sorted(Path(p).name for p in state["selected"]), ["b.txt", "d.txt"])          # still the two that were chosen
-        out = self.run_files(self.here, "--action", "select-pattern", "--then-outside", f"-{self.here}/b.txt", REVISH_FILES_ANSWER="[bd].txt")
+        out = self.run_files(self.here, "--action", "select-pattern", "--then-outside", f"-{self.here}/b.txt", ZORIA_FILES_ANSWER="[bd].txt")
         self.assertEqual([Path(p).name for p in out["state"]["selected"]], ["d.txt"])               # one of them gone: the other stays chosen
 
 
@@ -1777,7 +1777,7 @@ class Dialogs(Base):
         return f"offscreen:configfile={config}"
 
     def test_a_dialog_grows_with_the_interface_and_never_past_the_screen(self):
-        state = self.tmp / "state/revish"
+        state = self.tmp / "state/zoria"
         state.mkdir(parents=True)
         (state / "app-theme.json").write_text(json.dumps({"uiScale": 125}))
         big = {d["dialog"]: d for d in self.run_files(self.here, "--dialogs", QT_QPA_PLATFORM=self.screen(2560, 1440))}
@@ -1812,24 +1812,24 @@ class Dialogs(Base):
         self.do("trash", self.here / "doomed.txt")
         trashed = self.tmp / "data/Trash/files/doomed.txt"
         for answer in (None, "Cancel", "nonsense"):                 # no answer, the safe one, something else: nothing goes
-            extra = {} if answer is None else {"REVISH_FILES_ANSWER": answer}
+            extra = {} if answer is None else {"ZORIA_FILES_ANSWER": answer}
             self.run_files("trash:///", "--action", "empty-trash", **extra)
             self.run_files("trash:///", "--action", "delete", trashed, **extra)
             self.assertTrue(trashed.exists(), answer)
-        out = self.run_files("trash:///", "--action", "delete", trashed, REVISH_FILES_ANSWER="Delete")
+        out = self.run_files("trash:///", "--action", "delete", trashed, ZORIA_FILES_ANSWER="Delete")
         self.assertFalse(trashed.exists())
         self.assertEqual(list((self.tmp / "data/Trash/info").iterdir()), [])
         (self.here / "a.txt").write_text("a")
         (self.here / "b.txt").write_text("b")
         self.do("trash", self.here / "a.txt", self.here / "b.txt")
-        self.run_files("trash:///", "--action", "empty-trash", REVISH_FILES_ANSWER="empty the trash")
+        self.run_files("trash:///", "--action", "empty-trash", ZORIA_FILES_ANSWER="empty the trash")
         self.assertEqual(list((self.tmp / "data/Trash/files").iterdir()), [])
 
 
 class QueueComforts(Base):
     def test_speed_and_time_left_read_like_words(self):
-        env = dict(os.environ, QT_QPA_PLATFORM="offscreen", REVISH_FILES_DRIVES="", HOME=str(self.tmp), XDG_CONFIG_HOME=str(self.tmp / "config"),
-                   XDG_CACHE_HOME=str(self.tmp / "cache"), XDG_DATA_HOME=str(self.tmp / "data"), XDG_STATE_HOME=str(self.tmp / "state"), REVISH_FILES_ROOT=str(self.bare))
+        env = dict(os.environ, QT_QPA_PLATFORM="offscreen", ZORIA_FILES_DRIVES="", HOME=str(self.tmp), XDG_CONFIG_HOME=str(self.tmp / "config"),
+                   XDG_CACHE_HOME=str(self.tmp / "cache"), XDG_DATA_HOME=str(self.tmp / "data"), XDG_STATE_HOME=str(self.tmp / "state"), ZORIA_FILES_ROOT=str(self.bare))
 
         def pace(rate, left):
             return subprocess.run([str(FILES), "--pace", str(rate), str(left)], env=env, capture_output=True, text=True, timeout=30).stdout.strip()

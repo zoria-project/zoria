@@ -1,4 +1,4 @@
-// Nox.qml — NOX, the local agent (PRESETS D40): the shell's side of bin/revish-nox. The engine is C++ (tools/apps/nox.cpp);
+// Nox.qml — NOX, the local agent (PRESETS D40): the shell's side of bin/zoria-nox. The engine is C++ (tools/apps/nox.cpp);
 // it talks to the local llama-server and works in its sandbox, and tells the shell what it does, one JSON line an event.
 // Here those events become what the panel (modules/panels/NoxPanel.qml) draws: the conversation, a network of the tasks,
 // a tree of the files and the flow of tokens; approvals and questions wait here for a click. Desktop actions the engine
@@ -17,7 +17,7 @@ Singleton {
     id: root
 
     // ------------------------------------------------------------------ the engine
-    readonly property string program: Quickshell.shellPath("bin/revish-nox")
+    readonly property string program: Quickshell.shellPath("bin/zoria-nox")
     property bool engineThere: false
     property string model: ""
     property int nCtx: 0
@@ -278,7 +278,7 @@ Singleton {
     Process {
         id: finder
         command: [root.program, "--models", "--server", Config.noxServer]
-        environment: ({ REVISH_NOX_MORE_DIRS: Models.folders })
+        environment: ({ ZORIA_NOX_MORE_DIRS: Models.folders })
         stdout: StdioCollector {
             onStreamFinished: {
                 try {
@@ -398,7 +398,7 @@ Singleton {
     // ------------------------------------------------------------------ done with, the models leave memory (ROADMAP 198)
     // After the last answer and Config.noxUnloadAfter idle minutes: a llama-server NOX started is stopped (only that frees
     // a plain server's memory) and starts again with the next request, which waits for it; a server NOX did not start is
-    // asked to let its models go where it can (router-mode llama-server, Ollama: `revish-nox --unload`), and loads them
+    // asked to let its models go where it can (router-mode llama-server, Ollama: `zoria-nox --unload`), and loads them
     // again by itself when asked. A server elsewhere is never touched.
     property bool used: false                  // a request went to a model since it was last let go
     property string idleStopped: ""            // the file stopped for idling: the next request starts it again
@@ -431,8 +431,8 @@ Singleton {
     }
     Timer {
         id: idle
-        // a test may count in seconds (REVISH_TEST and REVISH_NOX_IDLE_MS); otherwise minutes
-        interval: Quickshell.env("REVISH_TEST") === "1" && Quickshell.env("REVISH_NOX_IDLE_MS") ? Number(Quickshell.env("REVISH_NOX_IDLE_MS"))
+        // a test may count in seconds (ZORIA_TEST and ZORIA_NOX_IDLE_MS); otherwise minutes
+        interval: Quickshell.env("ZORIA_TEST") === "1" && Quickshell.env("ZORIA_NOX_IDLE_MS") ? Number(Quickshell.env("ZORIA_NOX_IDLE_MS"))
                   : Math.max(1, Config.noxUnloadAfter) * 60000
         onTriggered: root.letGo()
     }
@@ -487,7 +487,7 @@ Singleton {
     // ------------------------------------------------------------------ the journal: what you let it do, and what it did
     // A markdown file on this computer, one line each (PRESETS D40: every action waits for a click and goes into a journal).
     readonly property string journalPath: (Quickshell.env("XDG_STATE_HOME") || ((Quickshell.env("HOME") || "") + "/.local/state"))
-                                          + "/revish/nox/journal.md"
+                                          + "/zoria/nox/journal.md"
     function note(text) {
         const line = "- " + Qt.formatDateTime(new Date(), "yyyy-MM-dd HH:mm:ss") + " · " + String(text).replace(/\s*\n\s*/g, " ")
                      + (workspace !== "" ? " · in " + workspace.replace(Quickshell.env("HOME") || "\u0000", "~") : "")

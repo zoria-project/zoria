@@ -1,6 +1,6 @@
 #!/bin/sh
 # Test-only hyprlock (tests/bin is first on PATH in every private session, tests/privatewl.py): a test must never run the
 # real one, which starts PAM for the user's account. This one only notes that it was asked, and fails.
-[ -n "${REVISH_WORK:-}" ] && echo "hyprlock $*" >> "$REVISH_WORK/hyprlock.calls"
+[ -n "${ZORIA_WORK:-}" ] && echo "hyprlock $*" >> "$ZORIA_WORK/hyprlock.calls"
 echo "tests/bin/hyprlock: the real hyprlock never runs in a test" >&2
 exit 1

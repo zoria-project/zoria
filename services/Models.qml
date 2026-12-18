@@ -1,5 +1,5 @@
 // Models.qml — the local AI models' downloads and setup (ROADMAP 28; SYSADMIN → COMPUTE, services/admin/CatModels.qml).
-// What is on disk and what answers is NOX's to find (bin/revish-nox --models, services/Nox.qml), and starting one is
+// What is on disk and what answers is NOX's to find (bin/zoria-nox --models, services/Nox.qml), and starting one is
 // Nox.startModel: built once, used by both. Here: getting a GGUF file from Hugging Face into the models folder (curl,
 // resumable, a .part file until it is whole), and "set up": choosing llama-server's options for this machine from what
 // the graphics card has free, then starting it. Nothing is asked of the network until SEARCH or DOWNLOAD is clicked.
@@ -17,7 +17,7 @@ Singleton {
     readonly property string dir: expand(Config.noxDownloadDir || "~/models")
     // the folders models are looked for in besides the usual ones: the download folder, then the settings' own
     readonly property string folders: [dir].concat(String(Config.noxModelDirs).split(":").filter(s => s !== "").map(expand)).join(":")
-    readonly property string base: (Quickshell.env("REVISH_HF_BASE") || "https://huggingface.co").replace(/\/$/, "")
+    readonly property string base: (Quickshell.env("ZORIA_HF_BASE") || "https://huggingface.co").replace(/\/$/, "")
 
     // ------------------------------------------------------------------ downloads
     property var jobs: []          // {id, repo, file, dest, total, state: downloading | done | failed | cancelled}

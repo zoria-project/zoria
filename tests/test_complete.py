@@ -31,7 +31,7 @@ class PresetPictures(unittest.TestCase):
         self.assertEqual(len(seen), len(HEADS))                            # a picture of its own for each
 
     def test_the_generator_draws_every_picture_a_preset_names(self):
-        # tools/assets/assets.cpp's WALLPAPERS list (revish-assets wallpapers); tests/test_assets.py checks the drawing
+        # tools/assets/assets.cpp's WALLPAPERS list (zoria-assets wallpapers); tests/test_assets.py checks the drawing
         src = read("tools/assets/assets.cpp")
         table = src[src.index("WALLPAPERS = {"):src.index("};", src.index("WALLPAPERS = {"))]
         drawn = set(re.findall(r'\{"([a-z0-9-]+\.png)", \w+\}', table))
@@ -131,17 +131,17 @@ class WayfireEffects(unittest.TestCase):
         conf = self.W.deco_conf(self.T.tokens("STANDARD"))
         self.assertIn("shadow_blur = 22", conf)
         self.assertNotIn("shadow_blur", self.W.deco_conf(self.T.tokens("MAXIMALIST")))   # a crisp HUD has none
-        self.assertIn('look.num("shadow_blur", 0)', read("integrations/wayfire/revish-deco/revish-deco.cpp"))
+        self.assertIn('look.num("shadow_blur", 0)', read("integrations/wayfire/zoria-deco/zoria-deco.cpp"))
 
     def test_the_users_old_wobbly_and_stock_frames_are_left_out(self):
-        text, _ = self.W.render(self.T.tokens("STANDARD"), deco="/x/revish-deco.so")
+        text, _ = self.W.render(self.T.tokens("STANDARD"), deco="/x/zoria-deco.so")
         with tempfile.TemporaryDirectory() as tmp:
             ini = Path(tmp) / "wayfire.ini"
             ini.write_text("[core]\nplugins = autostart decoration wobbly cube expo\n\n[wobbly]\nfriction = 3.0\n")
             self.W.install(text, ini, keep_user_plugins=True)
             line = [l for l in ini.read_text().split(self.W.BEGIN)[1].splitlines() if l.startswith("plugins = ")][0].split()
             self.assertNotIn("wobbly", line)
-            self.assertNotIn("decoration", line)                            # revish-deco draws the frames
+            self.assertNotIn("decoration", line)                            # zoria-deco draws the frames
             self.assertIn("cube", line)                                    # the rest of theirs stays
             self.assertIn("[wobbly]", ini.read_text())                     # their own lines are never edited
 
@@ -168,7 +168,7 @@ class ConsoleAndIdle(unittest.TestCase):
 
 class Agenda(unittest.TestCase):
     def run_tool(self, *args):
-        out = subprocess.run([str(ROOT / "bin/revish-helper"), "agenda", *args], capture_output=True, text=True, timeout=60)
+        out = subprocess.run([str(ROOT / "bin/zoria-helper"), "agenda", *args], capture_output=True, text=True, timeout=60)
         self.assertEqual(out.returncode, 0, out.stderr)
         return json.loads(out.stdout)
 

@@ -7,11 +7,11 @@ import Quickshell.Wayland
 ShellRoot {
     PanelWindow {
         id: pattern
-        visible: Quickshell.env("REVISH_BLUR_PROBE_PATTERN") === "1"
+        visible: Quickshell.env("ZORIA_BLUR_PROBE_PATTERN") === "1"
         anchors { top: true; bottom: true; left: true; right: true }
         exclusionMode: ExclusionMode.Ignore
         WlrLayershell.layer: WlrLayer.Background
-        WlrLayershell.namespace: "revish-blur-pattern"
+        WlrLayershell.namespace: "zoria-blur-pattern"
         color: "#eeeeee"
         mask: Region {}
         Repeater {
@@ -34,7 +34,7 @@ ShellRoot {
         margins.bottom: 48
         exclusionMode: ExclusionMode.Ignore
         WlrLayershell.layer: WlrLayer.Top
-        WlrLayershell.namespace: "revish-blur-probe"
+        WlrLayershell.namespace: "zoria-blur-probe"
         color: "transparent"
 
         BackgroundEffect.blurRegion: Region {

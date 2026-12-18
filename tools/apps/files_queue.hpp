@@ -4,7 +4,7 @@
 //
 //   - Nothing is overwritten silently. When the place is taken the job stops and asks (Policy::Ask), or does what it was
 //     told: skip, keep both (a numbered name), or replace, and replace moves the old one to the Trash first.
-//   - A copy appears under its real name only when it is whole: it is written beside it as .NAME.revish-part-N and
+//   - A copy appears under its real name only when it is whole: it is written beside it as .NAME.zoria-part-N and
 //     renamed at the end, so a cancelled or failed copy leaves nothing half-made.
 //   - A move across filesystems removes the original only after the copy is whole.
 //   - An archive is unpacked into a folder of its own beside it and moved into place afterwards, so it cannot write over
@@ -52,7 +52,7 @@ inline QString trashInfoDir() { return dataHome() + "/Trash/info"; }
 // mounts by itself on first use (an fstab line with x-systemd.automount) leaves a mount point of type autofs behind
 // when it is unmounted: looking at anything under it, even asking whether it exists, makes the system mount the drive
 // again, which must not happen to a drive that was just unmounted or is being powered off. So such a place is
-// "asleep", and a path under it is never looked at. REVISH_FILES_MOUNTINFO and REVISH_FILES_FSTAB (tests) name files
+// "asleep", and a path under it is never looked at. ZORIA_FILES_MOUNTINFO and ZORIA_FILES_FSTAB (tests) name files
 // to read instead of the real ones.
 struct Mount { QString point, type, source; };
 inline QString mountText(const QString& escaped) {                  // "\040" is a space, the table's way
@@ -75,7 +75,7 @@ inline QList<Mount> mountTable() {
     if (age.isValid() && age.elapsed() < 250 && !mountsChanged().exchange(false)) return kept;
     age.start();
     kept.clear();
-    QString from = qEnvironmentVariable("REVISH_FILES_MOUNTINFO");
+    QString from = qEnvironmentVariable("ZORIA_FILES_MOUNTINFO");
     QFile f(from.isEmpty() ? QString("/proc/self/mountinfo") : from);
     if (!f.open(QIODevice::ReadOnly)) return kept;
     const QStringList lines = QString::fromUtf8(f.readAll()).split('\n', Qt::SkipEmptyParts);
@@ -106,7 +106,7 @@ inline QString asleepUnder(const QString& path) {
 inline bool awake(const QString& path) { return asleepUnder(path).isEmpty(); }
 // what the system's own list of drives says is to be mounted there: "UUID=…", "LABEL=…", "PARTUUID=…", "/dev/…" or ""
 inline QString fstabSpec(const QString& point) {
-    QString from = qEnvironmentVariable("REVISH_FILES_FSTAB");
+    QString from = qEnvironmentVariable("ZORIA_FILES_FSTAB");
     QFile f(from.isEmpty() ? QString("/etc/fstab") : from);
     if (!f.open(QIODevice::ReadOnly)) return QString();
     const QStringList lines = QString::fromUtf8(f.readAll()).split('\n', Qt::SkipEmptyParts);
@@ -122,16 +122,16 @@ inline QString fstabSpec(const QString& point) {
 // to the top of the drive. The home Trash is $XDG_DATA_HOME/Trash.
 struct TrashPlace { QString files, info, top; };                   // top: the drive's top folder; empty for the home Trash
 inline QString uidText() { return QString::number(getuid()); }
-// the top folder of the drive a path is on ("" when that is the home Trash's drive). When REVISH_FILES_DRIVES is set
+// the top folder of the drive a path is on ("" when that is the home Trash's drive). When ZORIA_FILES_DRIVES is set
 // (tests), only the folders it names count as drives' tops and the real drives are left alone; set but empty: none.
 inline QString driveTopOf(const QString& path) {
     if (!awake(path)) return QString();
     QString real = QFileInfo(path).isSymLink() ? QFileInfo(path).absolutePath() : QFileInfo(path).canonicalFilePath();
     if (real.isEmpty()) real = QFileInfo(path).absoluteFilePath();
     QString best;
-    for (const QString& top : qEnvironmentVariable("REVISH_FILES_DRIVES").split(':', Qt::SkipEmptyParts))
+    for (const QString& top : qEnvironmentVariable("ZORIA_FILES_DRIVES").split(':', Qt::SkipEmptyParts))
         if ((real == top || real.startsWith(top + "/")) && top.size() > best.size()) best = top;
-    if (!best.isEmpty() || qEnvironmentVariableIsSet("REVISH_FILES_DRIVES")) return best;
+    if (!best.isEmpty() || qEnvironmentVariableIsSet("ZORIA_FILES_DRIVES")) return best;
     QDir().mkpath(dataHome());
     QString mine = QStorageInfo(dataHome()).rootPath(), its = QStorageInfo(QFileInfo(real).absolutePath()).rootPath();
     return its.isEmpty() || its == mine ? QString() : its;
@@ -149,11 +149,11 @@ inline TrashPlace trashFor(const QString& path) {
     }
     return homeTrash();
 }
-// every Trash there is to look into: the home one, and each mounted drive's (and each of REVISH_FILES_DRIVES) that exists
+// every Trash there is to look into: the home one, and each mounted drive's (and each of ZORIA_FILES_DRIVES) that exists
 inline QList<TrashPlace> allTrashes() {
     QList<TrashPlace> out{homeTrash()};
-    QStringList tops = qEnvironmentVariable("REVISH_FILES_DRIVES").split(':', Qt::SkipEmptyParts);
-    if (!qEnvironmentVariableIsSet("REVISH_FILES_DRIVES"))
+    QStringList tops = qEnvironmentVariable("ZORIA_FILES_DRIVES").split(':', Qt::SkipEmptyParts);
+    if (!qEnvironmentVariableIsSet("ZORIA_FILES_DRIVES"))
         for (const Mount& m : mountTable())                           // from the table: an unmounted drive's place is not asked
             if (m.type != "autofs" && (m.source.startsWith("/dev/") || m.type.startsWith("fuse") || m.type == "nfs" || m.type == "nfs4" || m.type == "cifs")
                 && !tops.contains(m.point)) tops.append(m.point);
@@ -269,7 +269,7 @@ class Queue {
 public:
     Queue() {
         bool ok = false;
-        int chunk = qEnvironmentVariableIntValue("REVISH_FILES_CHUNK", &ok);
+        int chunk = qEnvironmentVariableIntValue("ZORIA_FILES_CHUNK", &ok);
         if (ok && chunk > 0) m_chunk = chunk;
         m_thread.reset(QThread::create([this] { run(); }));
         m_thread->start();
@@ -441,10 +441,10 @@ private:
 
     // a paused job waits here, between two pieces of work, until it is let go on or cancelled
     static void rest(Slot& s) { while (s.paused && !s.cancel) QThread::msleep(30); }
-    // how much room a folder's drive has left; REVISH_FILES_FREE (tests) says it instead
+    // how much room a folder's drive has left; ZORIA_FILES_FREE (tests) says it instead
     static qint64 roomIn(const QString& dir) {
         bool told = false;
-        qint64 pretend = qEnvironmentVariable("REVISH_FILES_FREE").toLongLong(&told);
+        qint64 pretend = qEnvironmentVariable("ZORIA_FILES_FREE").toLongLong(&told);
         if (told) return pretend;
         QStorageInfo vol(dir);
         return vol.isValid() && vol.bytesTotal() > 0 ? vol.bytesAvailable() : -1;      // -1: not known, so not judged
@@ -571,8 +571,8 @@ private:
         }
         // The new one is made whole beside its place first (a rename when it is a move within one filesystem, a copy
         // otherwise). Only then does a replaced one go to the Trash, so a copy that fails or is cancelled has cost nothing.
-        QString part = QDir(destDir).filePath("." + fileName + ".revish-part-" + QString::number(s.job.id));
-        if (there(part)) part = uniqueSibling(destDir, "." + fileName + ".revish-part-" + QString::number(s.job.id));   // never ours to remove
+        QString part = QDir(destDir).filePath("." + fileName + ".zoria-part-" + QString::number(s.job.id));
+        if (there(part)) part = uniqueSibling(destDir, "." + fileName + ".zoria-part-" + QString::number(s.job.id));   // never ours to remove
         const bool renamed = move && QFile::rename(src, part);
         if (renamed) with(s, [&](Job& j) { j.done += size; });
         else if (!copyTree(s, src, part)) { removeTree(part); return; }
@@ -635,7 +635,7 @@ private:
         for (const char* ext : {".tar.gz", ".tar.xz", ".tar.bz2", ".tar.zst", ".tgz", ".txz", ".tbz2", ".tzst", ".zip", ".tar", ".7z", ".rar", ".iso"})
             if (stem.endsWith(ext, Qt::CaseInsensitive)) { stem.chop(int(qstrlen(ext))); break; }
         if (stem.isEmpty()) stem = "archive";
-        QString work = QDir(destDir).filePath("." + stem + ".revish-extract-" + QString::number(s.job.id));
+        QString work = QDir(destDir).filePath("." + stem + ".zoria-extract-" + QString::number(s.job.id));
         removeTree(work);
         if (!QDir().mkdir(work)) { error(s, "Cannot write in " + destDir); return; }
         with(s, [&](Job& j) { j.current = archive; });
@@ -669,7 +669,7 @@ private:
         const QString base = QFileInfo(s.job.sources.first()).absolutePath();
         QStringList rels;
         for (const QString& p : s.job.sources) rels.append(QDir(base).relativeFilePath(p));
-        QString part = QDir(destDir).filePath("." + out.fileName() + ".revish-part-" + QString::number(s.job.id));
+        QString part = QDir(destDir).filePath("." + out.fileName() + ".zoria-part-" + QString::number(s.job.id));
         removeTree(part);
         with(s, [&](Job& j) { j.current = out.fileName(); });
         bool ok = false;
@@ -754,7 +754,7 @@ private:
                     QString infoBefore = trashInfoOf(job.sources[i]);                          // looked up before it moves away
                     bool ok = QFile::rename(job.sources[i], target);
                     if (!ok) {
-                        QString part = QDir(home.absolutePath()).filePath("." + home.fileName() + ".revish-part-" + QString::number(job.id));
+                        QString part = QDir(home.absolutePath()).filePath("." + home.fileName() + ".zoria-part-" + QString::number(job.id));
                         ok = copyTree(s, job.sources[i], part) && QFile::rename(part, target) && removeTree(job.sources[i]);
                         if (!ok) { removeTree(part); if (!s.cancel) error(s, "Cannot restore " + home.fileName()); }
                     }

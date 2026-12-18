@@ -46,7 +46,7 @@ def fix_monitor(env, size="1280x720", tries=30):
 def session(preset, extra=None, env_extra=None, lua=False):
     """Yields env for subprocesses (qs ipc, grim, notify-send). `extra` overrides preset values.
     lua=True starts the private Hyprland from a hyprland.lua, where dispatchers are Lua expressions (the stock session)."""
-    work = Path(tempfile.mkdtemp(prefix="revish-sess-"))
+    work = Path(tempfile.mkdtemp(prefix="zoria-sess-"))
     run = Path(f"/run/user/{os.getuid()}")
     procs = []
     es = contextlib.ExitStack()
@@ -59,8 +59,8 @@ def session(preset, extra=None, env_extra=None, lua=False):
         base = {k: v for k, v in st["env"].items() if k != "DBUS_SESSION_BUS_ADDRESS"}
         bus = subprocess.Popen(["dbus-daemon", "--config-file", str(ROOT / "tests/dbus-quiet.conf"), "--nofork", "--print-address"], stdout=subprocess.PIPE, text=True)
         procs.append(bus)
-        env = {**base, "XDG_STATE_HOME": str(work / "state"), "XDG_CACHE_HOME": str(work / "cache"), "REVISH_GRINDER_DIR": str(work / "grinder"), "REVISH_NOTES_DIR": str(work / "notes"), "REVISH_JOURNAL_DIR": str(work / "journal"), "REVISH_SSH_DIR": str(work / "ssh"), "SSH_AUTH_SOCK": str(work / "no-agent.sock"), "GNUPGHOME": str(work / "gnupg"),
-               "XDG_CONFIG_HOME": str(work / "config"), "REVISH_BASE_CONFIG_HOME": str(work / "config"), "REVISH_COMPOSITOR": "hyprland",
+        env = {**base, "XDG_STATE_HOME": str(work / "state"), "XDG_CACHE_HOME": str(work / "cache"), "ZORIA_GRINDER_DIR": str(work / "grinder"), "ZORIA_NOTES_DIR": str(work / "notes"), "ZORIA_JOURNAL_DIR": str(work / "journal"), "ZORIA_SSH_DIR": str(work / "ssh"), "SSH_AUTH_SOCK": str(work / "no-agent.sock"), "GNUPGHOME": str(work / "gnupg"),
+               "XDG_CONFIG_HOME": str(work / "config"), "ZORIA_BASE_CONFIG_HOME": str(work / "config"), "ZORIA_COMPOSITOR": "hyprland",
                "XDG_CURRENT_DESKTOP": "Hyprland", "QT_QPA_PLATFORM": "wayland", "DBUS_SESSION_BUS_ADDRESS": bus.stdout.readline().strip()}
         wl.scrub(env)
         env.update(env_extra or {})
@@ -69,7 +69,7 @@ def session(preset, extra=None, env_extra=None, lua=False):
         time.sleep(4)
         first.send_signal(signal.SIGTERM)
         first.wait(10)
-        sid = re.search(r'Shell ID: "([0-9a-f]+)"', re.sub(r"\x1b\[[0-9;]*m", "", log.read_text())).group(1)
+        sid = re.search(r'Shell ID: "([^"]+)"', re.sub(r"\x1b\[[0-9;]*m", "", log.read_text())).group(1)
         state = work / "state/quickshell/by-shell" / sid
         state.mkdir(parents=True, exist_ok=True)
         values = bundle(preset)

@@ -18,7 +18,7 @@ PanelWindow {
     exclusionMode: ExclusionMode.Ignore
     color: "transparent"
     visible: rev.shown
-    WlrLayershell.namespace: "revish-tasks"
+    WlrLayershell.namespace: "zoria-tasks"
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     Reveal { id: rev; open: root.open; edge: "center" }

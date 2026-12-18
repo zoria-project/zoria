@@ -1,28 +1,28 @@
-// files.cpp — bin/revish-files (ROADMAP 40): INDEX (Inventory, Navigation, Deletion, EXtraction; the user's name),
-// ReviSH's own file manager, in Qt 6. It follows the active preset, icon
+// files.cpp — bin/zoria-files (ROADMAP 40): INDEX (Inventory, Navigation, Deletion, EXtraction; the user's name),
+// ZORIA's own file manager, in Qt 6. It follows the active preset, icon
 // theme and UI scale; keyboard navigation, rename, the Trash; Space is Quick look; the right click sends files to
 // RAVEN, LOCKET and NOX and works with archives. Everything that copies, moves, deletes, restores, unpacks or packs
 // goes through the action queue (files_queue.hpp): shown with its progress at the bottom of the window, cancellable,
 // and never writing over anything without being told.
 //
-//   revish-files [FOLDER | trash:///] [--select FILE] [--copy-here FILE... | --move-here FILE...] [--dump-json]
-//   revish-files [FOLDER] --list-actions [FILE...]     what the right click shows for these files ("actions"), what waits
+//   zoria-files [FOLDER | trash:///] [--select FILE] [--copy-here FILE... | --move-here FILE...] [--dump-json]
+//   zoria-files [FOLDER] --list-actions [FILE...]     what the right click shows for these files ("actions"), what waits
 //                                                      under More ("more") and everything that applies ("all"), as JSON
-//   revish-files --menu-entries                        every entry the menu can hold, with its group and whether it shows
-//   revish-files --menu-on KEY | --menu-off KEY | --menu-default     as ticking it in "What This Menu Shows…"
-//   revish-files [FOLDER] --action ID [FILE...]        do one of them, wait for it, print what became of it
-//   revish-files [FOLDER] --shot PICTURE.png           a picture of the window (offscreen)
-//   revish-files [FOLDER] --view list|icons|compact    in that view, this once
-//   revish-files FOLDER --split [OTHER] [--right]      two panes, the second on OTHER; --right makes it the active one
-//   revish-files FOLDER --search TEXT                  names with the text, in the folder and below it
-//   revish-files [FOLDER] --dialogs [PICTURES-DIR]     every dialog there is, shown offscreen and measured, as JSON
-//   revish-files --complete TEXT                       what the path field would offer for this text, as JSON
-//   revish-files --properties PATH                     what Properties says about it, as JSON
-//   revish-files --set-icon ICON FOLDER                give the folder an icon of its own ("" for the usual one)
-// What is remembered ($XDG_CONFIG_HOME/revish/index.json): pinned folders, the view, hidden files, what was opened here.
-//   revish-files [FOLDER] --drop-on TARGET FILE... [--move]   as if the files were dropped on a folder, a place or
+//   zoria-files --menu-entries                        every entry the menu can hold, with its group and whether it shows
+//   zoria-files --menu-on KEY | --menu-off KEY | --menu-default     as ticking it in "What This Menu Shows…"
+//   zoria-files [FOLDER] --action ID [FILE...]        do one of them, wait for it, print what became of it
+//   zoria-files [FOLDER] --shot PICTURE.png           a picture of the window (offscreen)
+//   zoria-files [FOLDER] --view list|icons|compact    in that view, this once
+//   zoria-files FOLDER --split [OTHER] [--right]      two panes, the second on OTHER; --right makes it the active one
+//   zoria-files FOLDER --search TEXT                  names with the text, in the folder and below it
+//   zoria-files [FOLDER] --dialogs [PICTURES-DIR]     every dialog there is, shown offscreen and measured, as JSON
+//   zoria-files --complete TEXT                       what the path field would offer for this text, as JSON
+//   zoria-files --properties PATH                     what Properties says about it, as JSON
+//   zoria-files --set-icon ICON FOLDER                give the folder an icon of its own ("" for the usual one)
+// What is remembered ($XDG_CONFIG_HOME/zoria/index.json): pinned folders, the view, hidden files, what was opened here.
+//   zoria-files [FOLDER] --drop-on TARGET FILE... [--move]   as if the files were dropped on a folder, a place or
 //                                                      one of RAVEN's computers (raven://ID)
-//   revish-files --run-ops FILE.json      the queue without a window: {"ops": [{"kind": "copy", "sources": [...],
+//   zoria-files --run-ops FILE.json      the queue without a window: {"ops": [{"kind": "copy", "sources": [...],
 //                                         "dest": "...", "policy": "skip|keep-both|replace", ...}]}; prints the jobs
 #include "apptheme.hpp"
 #include "appdialogs.hpp"
@@ -107,12 +107,12 @@ constexpr int RoleTrashOrig = Qt::UserRole + 3;
 constexpr int RoleTrashInfo = Qt::UserRole + 4;
 
 QString shellRoot() {
-    QString told = qEnvironmentVariable("REVISH_FILES_ROOT");      // tests: a root of stand-in scripts
+    QString told = qEnvironmentVariable("ZORIA_FILES_ROOT");      // tests: a root of stand-in scripts
     if (!told.isEmpty()) return told;
     QDir d(QCoreApplication::applicationDirPath());
     d.cdUp();
     if (QFileInfo::exists(d.filePath("shell.qml"))) return d.absolutePath();
-    if (QFileInfo::exists("/usr/share/revish/shell.qml")) return "/usr/share/revish";
+    if (QFileInfo::exists("/usr/share/zoria/shell.qml")) return "/usr/share/zoria";
     return d.absolutePath();
 }
 
@@ -193,7 +193,7 @@ QString formatSize(qint64 n) {
 
 QString detectSystemIconTheme(const QString& root, const apptheme::Theme& t) {
     if (!t.iconTheme.trimmed().isEmpty()) return t.iconTheme.trimmed();
-    QString helper = root + "/bin/revish-helper";
+    QString helper = root + "/bin/zoria-helper";
     if (QFileInfo(helper).isExecutable()) {
         QProcess p;
         p.start(helper, {"shell-icons", "get"});
@@ -364,7 +364,7 @@ static QMimeData* indexDragMime(const QStringList& paths) {
     if (urls.isEmpty()) return nullptr;
     auto* mime = new QMimeData();
     mime->setUrls(urls);
-    mime->setData("application/x-revish-index-files", QByteArray("1"));
+    mime->setData("application/x-zoria-index-files", QByteArray("1"));
     return mime;
 }
 // tests: a drag that would start is handed here instead of to the system (offscreen there is no one to drop it on)
@@ -407,8 +407,8 @@ protected:
         pressedOnItem = false;
         Base::mouseReleaseEvent(e);
     }
-    static bool takes(const QMimeData* m) { return m->hasUrls() || m->hasFormat("application/x-revish-place"); }
-    static bool internalFileDrag(const QMimeData* mime) { return mime->hasFormat("application/x-revish-index-files"); }
+    static bool takes(const QMimeData* m) { return m->hasUrls() || m->hasFormat("application/x-zoria-place"); }
+    static bool internalFileDrag(const QMimeData* mime) { return mime->hasFormat("application/x-zoria-index-files"); }
     static QStringList localFiles(const QMimeData* mime) {
         QStringList files;
         for (const QUrl& u : mime->urls()) if (u.isLocalFile()) files.append(u.toLocalFile());
@@ -488,7 +488,7 @@ class FileManagerWindow : public QMainWindow {
 public:
     explicit FileManagerWindow(const QString& initialTarget, const QString& selectPath)
         : m_root(shellRoot()), m_theme(apptheme::load()) {
-        setObjectName("revish-files");
+        setObjectName("zoria-files");
         setWindowTitle("INDEX");
 
         QStringList searchPaths = QIcon::themeSearchPaths();
@@ -1035,7 +1035,7 @@ private:
     enum View { ListView, IconsView, CompactView };
     View m_view = ListView;
     int m_zoom = 0;                     // steps bigger or smaller than the theme's icon sizes
-    QJsonObject m_prefs;                // $XDG_CONFIG_HOME/revish/index.json: pins, the view, hidden files, what was opened here
+    QJsonObject m_prefs;                // $XDG_CONFIG_HOME/zoria/index.json: pins, the view, hidden files, what was opened here
     thumbs::Maker m_thumbs;
     // Two panes at most. The window works on one of them, the active one: m_tree, m_grid, m_stack, m_currentPath and
     // the history are that pane's, swapped in when a pane becomes active (swapTo); the other keeps showing what it had.
@@ -1253,12 +1253,12 @@ private:
             auto* it = m_places->currentItem();
             if (!it || !isPlace(it->data(RolePath).toString())) return nullptr;
             auto* mime = new QMimeData();
-            mime->setData("application/x-revish-place", it->data(RolePath).toString().toUtf8());
+            mime->setData("application/x-zoria-place", it->data(RolePath).toString().toUtf8());
             return mime;
         };
         m_places->ownDrop = [this](const QMimeData* mime, const QPoint& pos) {
-            if (!mime->hasFormat("application/x-revish-place")) return false;
-            QString moved = QString::fromUtf8(mime->data("application/x-revish-place")), at = placeAt(pos);
+            if (!mime->hasFormat("application/x-zoria-place")) return false;
+            QString moved = QString::fromUtf8(mime->data("application/x-zoria-place")), at = placeAt(pos);
             if (at.startsWith("pin-before:")) placeBefore(moved, at.mid(11));
             else if (at == "-") placeBefore(moved, QString());
             else if (isPlace(at)) placeBefore(moved, at);            // let go on a row: before that row
@@ -1360,7 +1360,7 @@ private:
         connect(m_queueTimer, &QTimer::timeout, this, [this] { pollQueue(); });
         m_queueTimer->start();
         // A drive plugged in, taken out, mounted or unmounted by anyone shows among the Devices within a second: twice a
-        // second the kernel's mount table and the list of the drives it knows (/dev/disk/by-uuid; REVISH_FILES_DEVDIR
+        // second the kernel's mount table and the list of the drives it knows (/dev/disk/by-uuid; ZORIA_FILES_DEVDIR
         // in tests) are compared with what they were. Reading both touches no drive.
         auto* drivesTimer = new QTimer(this);
         drivesTimer->setInterval(500);
@@ -1618,7 +1618,7 @@ private:
             QString spec = fq::fstabSpec(m.point), device;
             bool here = true;
             if (!spec.isEmpty()) {
-                QString told = qEnvironmentVariable("REVISH_FILES_DEVDIR"), kind = spec.section('=', 0, 0), name = spec.section('=', 1);
+                QString told = qEnvironmentVariable("ZORIA_FILES_DEVDIR"), kind = spec.section('=', 0, 0), name = spec.section('=', 1);
                 QString link = !spec.contains('=') ? spec
                              : (!told.isEmpty() ? told : QString("/dev/disk/by-") + (kind == "UUID" ? "uuid" : kind == "LABEL" ? "label" : kind == "PARTUUID" ? "partuuid" : "partlabel")) + "/" + name;
                 QFileInfo fi(link);
@@ -1812,7 +1812,7 @@ private:
         if (answer == 1) driveRun({"refuse", folder, device});
         else if (answer == 3) driveRun({"accept", folder, device});
         else if (answer == 2) {
-            QString where = m_unattended ? qEnvironmentVariable("REVISH_FILES_DRIVE_INTO")
+            QString where = m_unattended ? qEnvironmentVariable("ZORIA_FILES_DRIVE_INTO")
                                          : QFileDialog::getExistingDirectory(this, "Where “" + label + "” goes (an empty folder)", QDir::homePath());
             if (!where.isEmpty()) driveRun({"accept", folder, device, where});
         }
@@ -1839,7 +1839,7 @@ private:
         }
         QStringList picked;
         if (m_unattended) {
-            const QStringList want = qEnvironmentVariable("REVISH_FILES_DRIVE_WITH").split(',', Qt::SkipEmptyParts);
+            const QStringList want = qEnvironmentVariable("ZORIA_FILES_DRIVE_WITH").split(',', Qt::SkipEmptyParts);
             for (const auto& d : devices) if (want.contains(d.second)) picked.append(d.first);
         } else {
             QDialog dlg(this);
@@ -2384,7 +2384,7 @@ private:
     // ------------------------------------------------------------------------------------------ what is remembered
     static QString prefsPath() {
         QString c = qEnvironmentVariable("XDG_CONFIG_HOME");
-        return (c.isEmpty() ? QDir::homePath() + "/.config" : c) + "/revish/index.json";
+        return (c.isEmpty() ? QDir::homePath() + "/.config" : c) + "/zoria/index.json";
     }
     void loadPrefs() {
         QFile f(prefsPath());
@@ -2553,12 +2553,12 @@ private:
         if (pos.y() > r.bottom() - r.height() / 4) return "pin-before:" + list.value(list.indexOf(path) + 1);
         return path;
     }
-    // a question with a text answer; with no one at the window (tests) the answer comes from REVISH_FILES_ANSWER
+    // a question with a text answer; with no one at the window (tests) the answer comes from ZORIA_FILES_ANSWER
     // The window it asks in is wide enough for a long name from the start (the stock one opened too small and had to
     // be pulled wider). nameOnly: the suggestion is a file's name, so only the part before its ending is selected, and
     // typing replaces the name while the ending stays.
     QString askText(const QString& title, const QString& label, const QString& suggestion, bool* ok, bool nameOnly = false, const char* kind = "question") {
-        if (m_unattended) { *ok = qEnvironmentVariableIsSet("REVISH_FILES_ANSWER"); return qEnvironmentVariable("REVISH_FILES_ANSWER"); }
+        if (m_unattended) { *ok = qEnvironmentVariableIsSet("ZORIA_FILES_ANSWER"); return qEnvironmentVariable("ZORIA_FILES_ANSWER"); }
         QDialog dlg(this);
         QLineEdit* edit = buildAsk(dlg, title, label, suggestion, nameOnly, kind);
         *ok = dlg.exec() == QDialog::Accepted;
@@ -2661,11 +2661,11 @@ private:
         return buttons;
     }
     // ask with buttons; the index of the one chosen. Closing the dialog or Escape is the safe one. With no one at the
-    // window (tests) the answer is the button REVISH_FILES_ANSWER names, else the safe one.
+    // window (tests) the answer is the button ZORIA_FILES_ANSWER names, else the safe one.
     int choose(const char* kind, const QString& title, const QString& text, const QString& detail, const QStringList& labels, int safe,
                const QString& tick = QString(), bool* ticked = nullptr) {
         if (m_unattended) {
-            QString said = qEnvironmentVariable("REVISH_FILES_ANSWER");
+            QString said = qEnvironmentVariable("ZORIA_FILES_ANSWER");
             for (int i = 0; i < labels.size(); ++i) if (!said.isEmpty() && labels[i].compare(said, Qt::CaseInsensitive) == 0) return i;
             return safe;
         }
@@ -3392,10 +3392,10 @@ private:
     // folders under $XDG_RUNTIME_DIR/gvfs: everything INDEX does with a folder it does there. INDEX speaks no protocol
     // itself. A password, when one is needed, is asked for in a field that does not show it, handed to gio on its
     // input, and kept nowhere: not in the preferences, not in the status line, not in any log; an address is
-    // remembered without one. REVISH_FILES_GVFS (tests) names the folder the connected servers lie in.
+    // remembered without one. ZORIA_FILES_GVFS (tests) names the folder the connected servers lie in.
     struct Server { QString dir, uri, label; };
     QString gvfsRoot() const {
-        QString told = qEnvironmentVariable("REVISH_FILES_GVFS");
+        QString told = qEnvironmentVariable("ZORIA_FILES_GVFS");
         if (!told.isEmpty()) return told;
         QString run = qEnvironmentVariable("XDG_RUNTIME_DIR");
         return run.isEmpty() ? QString() : run + "/gvfs";
@@ -3471,7 +3471,7 @@ private:
         p->closeWriteChannel();                                     // nothing more will be typed: a question it still has ends it instead of hanging
     }
     QString askPassword(const QString& forWhat, bool* ok) {
-        if (m_unattended) { *ok = qEnvironmentVariableIsSet("REVISH_FILES_PASSWORD"); return qEnvironmentVariable("REVISH_FILES_PASSWORD"); }
+        if (m_unattended) { *ok = qEnvironmentVariableIsSet("ZORIA_FILES_PASSWORD"); return qEnvironmentVariable("ZORIA_FILES_PASSWORD"); }
         QDialog dlg(this);
         QLineEdit* edit = buildAsk(dlg, "Password", "Password for " + forWhat + " (it is used once and kept nowhere):", QString(), false);
         edit->setEchoMode(QLineEdit::Password);
@@ -3541,7 +3541,7 @@ private:
     QElapsedTimer m_unmountedAge;
     QString m_drivesWere;
     QString drivesNow() const {
-        QString dev = qEnvironmentVariable("REVISH_FILES_DEVDIR"), table = qEnvironmentVariable("REVISH_FILES_MOUNTINFO");
+        QString dev = qEnvironmentVariable("ZORIA_FILES_DEVDIR"), table = qEnvironmentVariable("ZORIA_FILES_MOUNTINFO");
         QFile f(table.isEmpty() ? QString("/proc/self/mountinfo") : table);
         QString mounts;
         if (f.open(QIODevice::ReadOnly)) {                          // only what is mounted where, not the numbers that change by themselves
@@ -3641,7 +3641,7 @@ private:
             populatePlaces();
         });
         QTimer::singleShot(15000, p, [p] { if (p->state() != QProcess::NotRunning) p->kill(); });
-        QString stand = qEnvironmentVariable("REVISH_FILES_WAKE");  // tests: a stand-in is told instead
+        QString stand = qEnvironmentVariable("ZORIA_FILES_WAKE");  // tests: a stand-in is told instead
         if (!stand.isEmpty()) p->start(stand, {mountPoint});
         else p->start(QCoreApplication::applicationFilePath(), {"--touch", mountPoint});
     }
@@ -3845,7 +3845,7 @@ private:
     // "Reading…" and stays yours meanwhile, and a server that does not answer freezes nothing. A folder seen before
     // shows what it held at once and is corrected when the new reading differs. There, nothing looks into a file to
     // tell its kind (the name says it), folders are not counted, and a folder's own icon is not looked for.
-    // REVISH_FILES_SLOW (tests) names folders to treat so, and REVISH_FILES_SLOW_MS how long a reading takes.
+    // ZORIA_FILES_SLOW (tests) names folders to treat so, and ZORIA_FILES_SLOW_MS how long a reading takes.
     static inline std::mutex s_gate;
     static inline bool s_open = true;
     bool m_slowHere = false, m_delivering = false;
@@ -3855,7 +3855,7 @@ private:
     QHash<QString, QString> m_listSelect;
     bool slowPlace(const QString& path) const {
         if (onNetwork(path)) return true;
-        for (const QString& told : qEnvironmentVariable("REVISH_FILES_SLOW").split(':', Qt::SkipEmptyParts))
+        for (const QString& told : qEnvironmentVariable("ZORIA_FILES_SLOW").split(':', Qt::SkipEmptyParts))
             if (path == told || path.startsWith(told + "/")) return true;
         static const QStringList kinds = {"nfs", "nfs4", "cifs", "smb3", "davfs", "fuse.sshfs", "fuse.rclone", "fuse.gvfsd-fuse", "fuse.kio-fuse", "9p"};
         return kinds.contains(fq::mountOf(path).type);
@@ -3867,7 +3867,7 @@ private:
         if (m_listing.contains(key)) return;
         m_listing.insert(key);
         QPointer<FileManagerWindow> window(this);
-        int wait = qEnvironmentVariable("REVISH_FILES_SLOW_MS").toInt();
+        int wait = qEnvironmentVariable("ZORIA_FILES_SLOW_MS").toInt();
         std::thread([window, path, flags, key, wait] {
             if (wait > 0) QThread::msleep(wait);
             QFileInfoList list = QDir(path).entryInfoList(flags, QDir::NoSort);
@@ -4393,7 +4393,7 @@ private:
         QList<QPair<QString, QString>> parked;
         for (int i = 0; i < plan.size(); ++i) {
             if (plan[i].first == plan[i].second) continue;
-            QString park = uniqueSibling(QFileInfo(plan[i].first).absolutePath(), QString(".revish-rename-%1-%2").arg(i).arg(QFileInfo(plan[i].first).fileName()));
+            QString park = uniqueSibling(QFileInfo(plan[i].first).absolutePath(), QString(".zoria-rename-%1-%2").arg(i).arg(QFileInfo(plan[i].first).fileName()));
             if (!QFile::rename(plan[i].first, park)) { for (const auto& p : parked) QFile::rename(p.first, p.second); return false; }
             parked.append({park, plan[i].first});
         }
@@ -4626,11 +4626,11 @@ private:
 
     // A job that took a while, or one that did not go well, is said by the desktop's own notification when it ends
     // while you are in another window: a long copy need not be watched. Nothing is said for what you saw end, nor for
-    // a cancel (you did that). REVISH_FILES_NOTIFY_AFTER=MS (tests) sets how long "a while" is; with no one at the
+    // a cancel (you did that). ZORIA_FILES_NOTIFY_AFTER=MS (tests) sets how long "a while" is; with no one at the
     // window nothing is said unless it is set.
     void tellWhenAway(const fq::Job& j) {
         bool told = false;
-        int after = qEnvironmentVariable("REVISH_FILES_NOTIFY_AFTER").toInt(&told);
+        int after = qEnvironmentVariable("ZORIA_FILES_NOTIFY_AFTER").toInt(&told);
         if (!told) { if (m_unattended) return; after = 8000; }
         if (isActiveWindow() || j.state == fq::State::Cancelled || m_undoJobs.contains(j.id) || !m_demoJobs.isEmpty()) return;
         bool trouble = j.state == fq::State::Failed || !j.errors.isEmpty() || !j.skipped.isEmpty();
@@ -4640,7 +4640,7 @@ private:
         if (QStandardPaths::findExecutable("notify-send").isEmpty()) return;
         QString body = j.message.section('\n', 0, 0);
         if (body.isEmpty()) body = trouble ? "It did not go through" : "Done";
-        QProcess::startDetached("notify-send", {"-a", "INDEX", "-i", "revish-files", "-u", trouble ? "normal" : "low", "--", j.title(), body});
+        QProcess::startDetached("notify-send", {"-a", "INDEX", "-i", "zoria-files", "-u", trouble ? "normal" : "low", "--", j.title(), body});
     }
     QList<fq::Job> queueShown() const { return m_demoJobs.isEmpty() ? m_queue.snapshot() : m_demoJobs; }
     // rows of every kind a job can be in, with long names: for pictures of the panel and for testing how it holds them
@@ -5037,10 +5037,10 @@ private:
     // A picture as the wallpaper, made to fit the screen by cutting, never by stretching or by bars: when its proportions
     // are not the screen's (by more than 2 %), a copy is cut to them (from the middle; a tall picture on a wide screen
     // from its upper part, where faces and horizons are) and made no larger than the screen; never larger than the
-    // picture is. The copy lies in $XDG_DATA_HOME/revish/wallpapers under the picture's name; the original is not
-    // changed. REVISH_FILES_SCREEN=WxH (tests) says the screen's size.
+    // picture is. The copy lies in $XDG_DATA_HOME/zoria/wallpapers under the picture's name; the original is not
+    // changed. ZORIA_FILES_SCREEN=WxH (tests) says the screen's size.
     QSize screenPixels() const {
-        QStringList told = qEnvironmentVariable("REVISH_FILES_SCREEN").split('x');
+        QStringList told = qEnvironmentVariable("ZORIA_FILES_SCREEN").split('x');
         if (told.size() == 2 && told[0].toInt() > 0 && told[1].toInt() > 0) return {told[0].toInt(), told[1].toInt()};
         QScreen* s = screen() ? screen() : QGuiApplication::primaryScreen();
         return s ? s->size() * s->devicePixelRatio() : QSize(1920, 1080);
@@ -5072,7 +5072,7 @@ private:
             img = img.copy(cut);
             if (img.width() > want.width()) img = img.scaled(want, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
         }
-        QString dir = fq::dataHome() + "/revish/wallpapers";
+        QString dir = fq::dataHome() + "/zoria/wallpapers";
         QDir().mkpath(dir);
         QFileInfo fi(path);
         bool jpeg = fi.suffix().toLower() == "jpg" || fi.suffix().toLower() == "jpeg";
@@ -5104,7 +5104,7 @@ private:
 
     bool hasScript(const char* name) const { return QFileInfo::exists(m_root + "/scripts/" + name); }
 
-    // one of ReviSH's own scripts, not waited for in the window's thread; the folder is read again when it ends, since
+    // one of ZORIA's own scripts, not waited for in the window's thread; the folder is read again when it ends, since
     // LOCKET writes its files beside the ones it was given
     void runTool(const char* script, const QStringList& args, bool refreshAfter = false, std::function<void()> then = nullptr) {
         auto* p = new QProcess(this);
@@ -5202,7 +5202,7 @@ private:
             add("compress", "Compress…", [this, paths] { compressSelection(paths); });
             if (archiveProgram) add("compress-program", "Compress with Ark…", [this, paths] { compressInArchiveProgram(paths); });
 
-            // ReviSH's own: RAVEN sends, LOCKET locks and signs, NOX reads
+            // ZORIA's own: RAVEN sends, LOCKET locks and signs, NOX reads
             sep = true;
             const QJsonArray peers = m_raven.value("on").toBool() ? m_raven.value("peers").toArray() : QJsonArray();
             const bool sendable = !sel.isEmpty() && !inTrash && !inRecent;     // RAVEN sends folders too, whole
@@ -5513,7 +5513,7 @@ private:
 static int runOps(int argc, char** argv, const QString& file) {
     QCoreApplication app(argc, argv);
     QFile f(file);
-    if (!f.open(QIODevice::ReadOnly)) { fprintf(stderr, "revish-files: cannot read %s\n", qPrintable(file)); return 2; }
+    if (!f.open(QIODevice::ReadOnly)) { fprintf(stderr, "zoria-files: cannot read %s\n", qPrintable(file)); return 2; }
     const QJsonArray ops = QJsonDocument::fromJson(f.readAll()).object().value("ops").toArray();
     QJsonArray out;
     {
@@ -5522,7 +5522,7 @@ static int runOps(int argc, char** argv, const QString& file) {
         for (const QJsonValue& v : ops) {
             QJsonObject o = v.toObject();
             fq::Job job;
-            if (!fq::kindOf(o.value("kind").toString(), &job.kind)) { fprintf(stderr, "revish-files: unknown kind\n"); return 2; }
+            if (!fq::kindOf(o.value("kind").toString(), &job.kind)) { fprintf(stderr, "zoria-files: unknown kind\n"); return 2; }
             for (const QJsonValue& p : o.value("sources").toArray()) job.sources.append(p.toString());
             for (const QJsonValue& p : o.value("extra").toArray()) job.extra.append(p.toString());
             job.dest = o.value("dest").toString();
@@ -5571,8 +5571,8 @@ int main(int argc, char** argv) {
     if (ownTheme) qputenv("QT_QPA_PLATFORMTHEME", "basic");
     QApplication app(argc, argv);
     if (ownTheme) qputenv("QT_QPA_PLATFORMTHEME", platformTheme);
-    app.setApplicationName("revish-files");
-    app.setDesktopFileName("revish-files");
+    app.setApplicationName("zoria-files");
+    app.setDesktopFileName("zoria-files");
     app.setStyle(QStyleFactory::create("Fusion"));
     appdialogs::install(&app, apptheme::load().uiScale);         // any dialog without a kind of its own: the common least
 

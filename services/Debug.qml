@@ -1,7 +1,7 @@
 // Debug.qml — switch parts of the shell off at runtime to find what misbehaves:
-//   qs -c revish ipc call debug off dock      (bar dock windows crt panels popups cava dbus sysmon)
-//   qs -c revish ipc call debug on dock
-//   qs -c revish ipc call debug list
+//   qs -c zoria ipc call debug off dock      (bar dock windows crt panels popups cava dbus sysmon)
+//   qs -c zoria ipc call debug on dock
+//   qs -c zoria ipc call debug list
 // Not persistent: a reload turns everything back on.
 pragma Singleton
 import QtQuick

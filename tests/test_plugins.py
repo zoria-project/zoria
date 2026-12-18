@@ -1,4 +1,4 @@
-"""The plugin packages (bin/revish-helper plugins, tools/helper/plugins.cpp): installing never runs a plugin's code."""
+"""The plugin packages (bin/zoria-helper plugins, tools/helper/plugins.cpp): installing never runs a plugin's code."""
 import json
 import subprocess
 import tempfile
@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def helper(*args):
-    return subprocess.run([str(ROOT / "bin/revish-helper"), "plugins", *map(str, args)], capture_output=True, text=True)
+    return subprocess.run([str(ROOT / "bin/zoria-helper"), "plugins", *map(str, args)], capture_output=True, text=True)
 
 
 class PluginTests(unittest.TestCase):
@@ -142,7 +142,7 @@ class PluginTests(unittest.TestCase):
         if not shutil.which("fish"):
             self.skipTest("needs fish")
         env = dict(os.environ, HOME=str(self.base), XDG_DATA_HOME=str(self.base), ZORIA_FS=str(self.base/"absent"))
-        self.root = self.base / "revish/plugins"
+        self.root = self.base / "zoria/plugins"
         self.install()
         for args in [["list"], ["export", "portable backup"], ["verify", "portable backup"], ["restore", "portable backup"]]:
             r = subprocess.run(["fish", ROOT/"scripts/zoria.fish", "plugins", *args], env=env, cwd=self.base,

@@ -147,7 +147,7 @@ Singleton {
     property string iconStyle: "theme"
     property string presetIcons: "preset"       // "icons" / "system": a preset's one-colour icons left out (Settings.presetIconStyle)
     // Runtime cache buster. Settings increments it after KDE finishes changing icon theme.
-    // The shell's own icon theme (empty = follow the desktop). It never writes KDE: see revish-helper shell-icons.
+    // The shell's own icon theme (empty = follow the desktop). It never writes KDE: see zoria-helper shell-icons.
     property string shellIconTheme: ""
     property bool iconThemeMonochrome: false // Runtime metadata; independent of desktop presets.
     property int iconRevision: 0
@@ -249,9 +249,9 @@ Singleton {
     property bool locketSymbols: true          // GENERATE: symbols as well as letters and digits
     property int locketWarnDays: 30            // SHARDS: a key this close to its end is marked
     property bool wallpaperFromPreset: true     // the desktop shows the preset's picture; choosing your own turns this off
-    // where your events live: .ics files or vdir folders, comma-separated (bin/revish-helper agenda; nothing is fetched)
+    // where your events live: .ics files or vdir folders, comma-separated (bin/zoria-helper agenda; nothing is fetched)
     property string calendarSync: "manual"
-    property string calendarSources: "~/.local/share/evolution/calendar, ~/.local/share/calendars, ~/.calendars, ~/.local/share/revish/calendar"
+    property string calendarSources: "~/.local/share/evolution/calendar, ~/.local/share/calendars, ~/.calendars, ~/.local/share/zoria/calendar"
     property bool wallpaperTheme: false     // rebuild the palette from every new wallpaper
     property bool wallpaperThemeOpposite: false   // colours from the wallpaper take the other side: light panels on a dark picture, dark on a light one
 
@@ -334,7 +334,7 @@ Singleton {
     property bool themeToZed: true                  // the Zed editor started from this session wears the preset (private profile)
     property int screensaverMinutes: 5              // 0 = never; the screens go dark and something small moves (modules/osd/Screensaver.qml)
     property string screensaverStyle: "clock"       // clock | starfield | bounce | blank
-    property string screensaverText: ""             // the bouncing word ("" = ReviSH)
+    property string screensaverText: ""             // the bouncing word ("" = ZORIA)
     property bool flatBorders: false                // flat surfaces keep a hairline border (POLAR LIGHT, BLACK/RED)
     property bool panelTasks: false                 // labelled task buttons in the top panel while a separate dock exists
     property bool panelTaskGroup: true              // one task button per application; off = one per window, labelled with its title
@@ -392,7 +392,7 @@ Singleton {
     // --- apps ---
     property bool mediaBrowsers: false          // a browser tab that plays counts as a media player (off: only real players)
     property string terminal: "alacritty"
-    property string fileManager: "revish-files"   // INDEX, the shell's own (the user, 2026-12-10: the panels still opened another one)
+    property string fileManager: "zoria-files"   // INDEX, the shell's own (the user, 2026-12-10: the panels still opened another one)
 
     // 7.7 cart
     // CART (services/Cart.qml) starts a Steam game inside gamescope when asked: the default here, and a game's own choice

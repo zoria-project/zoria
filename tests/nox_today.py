@@ -26,7 +26,7 @@ def check(ok, what):
 
 
 def main():
-    tmp = Path(tempfile.mkdtemp(prefix="revish-nox-today-"))
+    tmp = Path(tempfile.mkdtemp(prefix="zoria-nox-today-"))
     today = datetime.date.today()
     ics = tmp / "dentist.ics"
     ics.write_text("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:t1@test\r\nSUMMARY:Dentist\r\nLOCATION:Main street 4\r\n"

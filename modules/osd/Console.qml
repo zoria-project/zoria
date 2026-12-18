@@ -24,7 +24,7 @@ PanelWindow {
     implicitHeight: Math.round((screen ? screen.height : 1080) * 0.42)
     color: "transparent"
     visible: rev.shown
-    WlrLayershell.namespace: "revish-console"
+    WlrLayershell.namespace: "zoria-console"
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: Ui.dropConsole ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 

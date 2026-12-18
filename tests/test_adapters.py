@@ -8,13 +8,13 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-# The suite may run inside a real ReviSH session, whose XDG_CONFIG_HOME is the private profile and whose
-# REVISH_BASE_CONFIG_HOME is the user's ~/.config. Nothing here may fall back to either: both point at a scratch directory.
-_SCRATCH = tempfile.mkdtemp(prefix="revish-tests-")
+# The suite may run inside a real ZORIA session, whose XDG_CONFIG_HOME is the private profile and whose
+# ZORIA_BASE_CONFIG_HOME is the user's ~/.config. Nothing here may fall back to either: both point at a scratch directory.
+_SCRATCH = tempfile.mkdtemp(prefix="zoria-tests-")
 os.environ["XDG_CONFIG_HOME"] = _SCRATCH
-os.environ.pop("REVISH_BASE_CONFIG_HOME", None)
-os.environ.pop("REVISH_COMPOSITOR", None)
-os.environ["REVISH_HYPR_PLUGINS"] = _SCRATCH + "/no-plugins"       # plugins built on this machine do not change what the tests render
+os.environ.pop("ZORIA_BASE_CONFIG_HOME", None)
+os.environ.pop("ZORIA_COMPOSITOR", None)
+os.environ["ZORIA_HYPR_PLUGINS"] = _SCRATCH + "/no-plugins"       # plugins built on this machine do not change what the tests render
 sys.path.insert(0, str(ROOT / "tests/shim"))
 import hyprland, wayfire, keys  # noqa: E402
 from tokens import tokens, PRESETS  # noqa: E402
@@ -124,39 +124,39 @@ class PartsSources(unittest.TestCase):
         import tempfile
         self.tmp = tempfile.TemporaryDirectory()
         self.home = Path(self.tmp.name)
-        os.environ["REVISH_BASE_CONFIG_HOME"] = str(self.home)
+        os.environ["ZORIA_BASE_CONFIG_HOME"] = str(self.home)
         os.environ.pop("HYPRLAND_INSTANCE_SIGNATURE", None)          # never reload a real compositor
         import apply
         self.apply = apply
-        (self.home / "revish").mkdir()
-        (self.home / "revish/preset").write_text("porcelain\n")
+        (self.home / "zoria").mkdir()
+        (self.home / "zoria/preset").write_text("porcelain\n")
 
     def tearDown(self):
-        os.environ.pop("REVISH_BASE_CONFIG_HOME", None)
+        os.environ.pop("ZORIA_BASE_CONFIG_HOME", None)
         self.tmp.cleanup()
 
     def frame_text(self):
-        return (self.home / "hypr/revish.conf").read_text()
+        return (self.home / "hypr/zoria.conf").read_text()
 
     def test_frame_follows_the_preset_until_a_source_is_chosen(self):
         self.apply.live("hyprland", "refresh", "")
         self.assertIn("rounding = 22", self.frame_text())                 # PORCELAIN's own frame
         self.apply.main(["source", "frame", "SLAB WORKSPACE"])
-        os.environ["REVISH_COMPOSITOR"] = "hyprland"
+        os.environ["ZORIA_COMPOSITOR"] = "hyprland"
         self.apply.live("hyprland", "refresh", "")
         self.assertIn("rounding = 0", self.frame_text())                  # the frame of the other preset
         self.assertIn("border_size = 2", self.frame_text())
-        look = self.home / "revish/profiles/native"                       # Hyprland's toolkit files live in the private profile
+        look = self.home / "zoria/profiles/native"                       # Hyprland's toolkit files live in the private profile
         self.assertTrue((look / "gtk-3.0/gtk.css").exists())              # the toolkit still follows the applied preset
         self.assertFalse((self.home / "gtk-3.0/gtk.css").exists())        # and never in the global files KDE reads
-        self.assertIn("REVISH PORCELAIN", " ".join(p.name for p in (look / "qt6ct/colors").iterdir()).upper().replace("REVISH-PORCELAIN", "REVISH PORCELAIN"))
-        os.environ.pop("REVISH_COMPOSITOR", None)
+        self.assertIn("ZORIA PORCELAIN", " ".join(p.name for p in (look / "qt6ct/colors").iterdir()).upper().replace("ZORIA-PORCELAIN", "ZORIA PORCELAIN"))
+        os.environ.pop("ZORIA_COMPOSITOR", None)
 
     def test_the_toolkit_source_is_independent_of_the_frame(self):
         self.apply.main(["source", "toolkit", "SLAB WORKSPACE"])
         self.apply.live("hyprland", "refresh", "")
         self.assertIn("rounding = 22", self.frame_text())                 # the frame is still PORCELAIN's
-        self.assertTrue((self.home / "revish/profiles/native/qt6ct/colors/revish-slab-workspace.conf").exists())
+        self.assertTrue((self.home / "zoria/profiles/native/qt6ct/colors/zoria-slab-workspace.conf").exists())
 
     def test_choosing_a_whole_preset_puts_the_slots_back(self):
         self.apply.main(["source", "frame", "SLAB WORKSPACE"])
@@ -181,7 +181,7 @@ class PartsSources(unittest.TestCase):
 
 
 class HyprlandLuaSession(unittest.TestCase):
-    """Hyprland 0.57 reads only Lua: the ReviSH session gets hypr/revish-session.lua (render_lua), and every preset's file must
+    """Hyprland 0.57 reads only Lua: the ZORIA session gets hypr/zoria-session.lua (render_lua), and every preset's file must
     load. A plugin built for another Hyprland is refused at load; nothing after it may depend on it having loaded."""
 
     def test_the_lua_file_says_what_the_hyprlang_one_says(self):
@@ -202,13 +202,13 @@ class HyprlandLuaSession(unittest.TestCase):
             plugins.mkdir()
             for name in ("hyprbars.so", "borders-plus-plus.so"):                # not loadable, like one for another build
                 (plugins / name).write_bytes(b"")
-            old = os.environ.get("REVISH_HYPR_PLUGINS")
-            os.environ["REVISH_HYPR_PLUGINS"] = str(plugins)
+            old = os.environ.get("ZORIA_HYPR_PLUGINS")
+            os.environ["ZORIA_HYPR_PLUGINS"] = str(plugins)
             try:
                 path = hyprland.install_session_lua(hyprland.render_lua(tokens("standard"), None, ROOT)[0], Path(tmp) / "hypr")
                 text = path.read_text()
                 self.assertIn('hl.monitor({ output = "", mode = "preferred"', text)
-                self.assertIn(str(Path(tmp) / "revish/hypr-extra.lua"), text)
+                self.assertIn(str(Path(tmp) / "zoria/hypr-extra.lua"), text)
                 if not shutil.which("Hyprland") or not hyprland.lua_only():
                     self.skipTest("needs Hyprland 0.57 or newer")
                 for preset in sorted(PRESETS):
@@ -217,13 +217,13 @@ class HyprlandLuaSession(unittest.TestCase):
                     self.assertTrue((r.stdout + r.stderr).rstrip().endswith("config ok"), preset + ": " + (r.stdout + r.stderr)[-300:])
             finally:
                 if old is None:
-                    os.environ.pop("REVISH_HYPR_PLUGINS", None)
+                    os.environ.pop("ZORIA_HYPR_PLUGINS", None)
                 else:
-                    os.environ["REVISH_HYPR_PLUGINS"] = old
+                    os.environ["ZORIA_HYPR_PLUGINS"] = old
 
 
 class SessionKeyboard(unittest.TestCase):
-    """The ReviSH sessions read none of the user's files: with nothing set on the INPUT page their keyboard is the
+    """The ZORIA sessions read none of the user's files: with nothing set on the INPUT page their keyboard is the
     machine's (localectl), not Hyprland's or Wayfire's built-in US. The part added to the user's own files sets none."""
 
     def test_the_machines_layout_is_read_and_the_input_page_wins(self):
@@ -249,25 +249,25 @@ class PaletteTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.home = Path(self.tmp.name)
-        os.environ["REVISH_BASE_CONFIG_HOME"] = str(self.home)
+        os.environ["ZORIA_BASE_CONFIG_HOME"] = str(self.home)
         os.environ.pop("HYPRLAND_INSTANCE_SIGNATURE", None)
         import apply, tokens as tk
         self.apply, self.tk = apply, tk
 
     def tearDown(self):
         self.tk.use_palette(None)
-        os.environ.pop("REVISH_BASE_CONFIG_HOME", None)
+        os.environ.pop("ZORIA_BASE_CONFIG_HOME", None)
         self.tmp.cleanup()
 
     def test_app_presets_survive_desktop_changes_and_reset_independently(self):
         from unittest.mock import patch
-        profile = self.home / "revish/profiles/native"
+        profile = self.home / "zoria/profiles/native"
         qt = profile / "kdeglobals"
         gtk = profile / "gtk-4.0/gtk.css"
-        with patch.dict(os.environ, REVISH_TEST="1", XDG_DATA_HOME=str(self.home/"data"), REVISH_COMPOSITOR="wayfire"):
+        with patch.dict(os.environ, ZORIA_TEST="1", XDG_DATA_HOME=str(self.home/"data"), ZORIA_COMPOSITOR="wayfire"):
             self.assertEqual(self.apply.main(["app-presets", "VESPER", "PORCELAIN"]), 0)
             original = (qt.read_text(), gtk.read_text())
-            self.assertIn("revish-vesper.conf", (profile/"qt6ct/qt6ct.conf").read_text())
+            self.assertIn("zoria-vesper.conf", (profile/"qt6ct/qt6ct.conf").read_text())
             self.assertEqual(gtk.read_text(), (profile/"gtk-3.0/gtk.css").read_text())
             self.assertFalse((profile/"zed").exists())
             self.apply.live("wayfire", "theme", "standard", self.tk.clean_palette(self.PAL))
@@ -284,7 +284,7 @@ class PaletteTests(unittest.TestCase):
     def test_all_builtin_app_presets(self):
         import json
         from unittest.mock import patch
-        with patch.dict(os.environ, REVISH_TEST="1", XDG_DATA_HOME=str(self.home/"data")):
+        with patch.dict(os.environ, ZORIA_TEST="1", XDG_DATA_HOME=str(self.home/"data")):
             for slug in json.loads((ROOT/"presets/index.json").read_text()):
                 name = json.loads((ROOT/"presets"/(slug+".json")).read_text())["name"]
                 with self.subTest(preset=name):
@@ -308,14 +308,14 @@ class PaletteTests(unittest.TestCase):
 
     def test_a_theme_with_a_palette_reaches_gtk_qt_the_frame_lock_and_prompts(self):
         import json
-        self.apply.main(["theme", "standard", "--palette", json.dumps(self.PAL)])        # without REVISH_COMPOSITOR: nothing
+        self.apply.main(["theme", "standard", "--palette", json.dumps(self.PAL)])        # without ZORIA_COMPOSITOR: nothing
         self.assertNotIn("palette", self.apply.options())
         self.apply.live("hyprland", "theme", "standard", self.tk.clean_palette(self.PAL))
-        look = self.home / "revish/profiles/native"
+        look = self.home / "zoria/profiles/native"
         self.assertIn("#d07040", (look / "gtk-3.0/gtk.css").read_text().lower())
         self.assertIn("ffd07040", next((look / "qt6ct/colors").iterdir()).read_text().lower())
-        self.assertIn("d07040", (self.home / "hypr/revish.conf").read_text().lower())       # the focused window's border
-        self.assertIn("d07040", (self.home / "revish/hyprlock.conf").read_text().lower())
+        self.assertIn("d07040", (self.home / "hypr/zoria.conf").read_text().lower())       # the focused window's border
+        self.assertIn("d07040", (self.home / "zoria/hyprlock.conf").read_text().lower())
         self.assertEqual(self.apply.options()["palette"]["accent"], "#D07040")
         self.apply.live("hyprland", "theme", "standard")                                 # a whole preset again
         self.assertNotIn("palette", self.apply.options())
@@ -367,7 +367,7 @@ class LyLooks(unittest.TestCase):
     def test_the_screen_is_simple_with_a_big_clock(self):
         cfg = self.ly.parse(self.ly.full("slab-workspace"))
         self.assertEqual((cfg["animation"], cfg["bigclock"], cfg["blank_box"]), ("none", "en", "true"))
-        self.assertEqual((cfg["bg"], cfg["box_title"], cfg["lang"]), ("0x001B1B1E", "Login", "revish-slab"))
+        self.assertEqual((cfg["bg"], cfg["box_title"], cfg["lang"]), ("0x001B1B1E", "Login", "zoria-slab"))
 
     def test_your_settings_are_carried_and_the_old_look_is_not(self):
         current = ("battery_id = BAT7\nshutdown_cmd = /sbin/halt\nanimation = colormix\nbg = 0x00123456\nbox_title = OLD\nnumlock = true\n"
@@ -402,7 +402,7 @@ class LyLooks(unittest.TestCase):
             out = subprocess.run(["sh", str(script), "slab-workspace"], capture_output=True, text=True, timeout=60).stdout
             self.assertIn("sudo install", out)
             # Ly loads the filename named by lang= in the staged config.
-            self.assertIn("/etc/ly/lang/revish-slab.ini", out)
+            self.assertIn("/etc/ly/lang/zoria-slab.ini", out)
 
 
 class BashPromptTests(unittest.TestCase):
@@ -417,7 +417,7 @@ class BashPromptTests(unittest.TestCase):
             file = bash.apply(preset, tmp)
             env = {"PATH": os.environ["PATH"], "HOME": tmp, "PROMPT_COMMAND": f'. "{file}"', "TERM": "xterm"}
             if keep:
-                env["REVISH_KEEP_PROMPT"] = "1"
+                env["ZORIA_KEEP_PROMPT"] = "1"
             result = subprocess.run(["bash", "--norc", "--noprofile", "-i"], input=script, env=env, capture_output=True, text=True, cwd=tmp)
             return re.findall(r"<<(.*?)>>", result.stdout, re.S), tmp
 
@@ -438,7 +438,7 @@ class BashPromptTests(unittest.TestCase):
         import bash
         with tempfile.TemporaryDirectory() as tmp:
             path = bash.apply("nextstep", tmp)
-            self.assertEqual(path, Path(tmp) / "revish/bash-prompt.bash")
+            self.assertEqual(path, Path(tmp) / "zoria/bash-prompt.bash")
             stamp = path.stat().st_mtime_ns
             bash.apply("nextstep", tmp)
             self.assertEqual(path.stat().st_mtime_ns, stamp)
@@ -450,8 +450,8 @@ class KeysheetTests(unittest.TestCase):
     def test_sheet_matches_adapter_table(self):
         import json, os, subprocess
         with tempfile.TemporaryDirectory() as home:   # never read the real user's bindings
-            env = {**os.environ, "REVISH_BASE_CONFIG_HOME": home}
-            out = json.loads(subprocess.run([str(ROOT / "bin/revish-helper"), "adapter", "keysheet"], capture_output=True, text=True, check=True, env=env).stdout)
+            env = {**os.environ, "ZORIA_BASE_CONFIG_HOME": home}
+            out = json.loads(subprocess.run([str(ROOT / "bin/zoria-helper"), "adapter", "keysheet"], capture_output=True, text=True, check=True, env=env).stdout)
         self.assertEqual(len(out), len(keys.merged([])))
         self.assertIn({"key": "Meta+/", "label": "this key sheet"}, out)
 
@@ -461,7 +461,7 @@ class AeroTests(unittest.TestCase):
         h, _ = hyprland.render(tokens("aero"), [], ROOT)
         self.assertRegex(h, r"blur \{\s+enabled = true\s+size = 12\s+passes = 4")
         w, log = wayfire.render(tokens("aero"), [], ROOT)
-        self.assertIn('blur_by_default = app_id is "dock" | app_id is "revish-glass" | ', w)
+        self.assertIn('blur_by_default = app_id is "dock" | app_id is "zoria-glass" | ', w)
         self.assertTrue(any("namespace rule" in l for l in log))
 
     def test_non_glass_presets_do_not_blur(self):
@@ -474,13 +474,13 @@ class AeroNativeTests(unittest.TestCase):
         h, _ = hyprland.render(tokens("aero"), [], ROOT)
         self.assertIn("bar_blur = true", h)
         self.assertIn("borders-plus-plus", h)
-        self.assertIn("hyprctl setcursor revish-cirrus 24", h)
+        self.assertIn("hyprctl setcursor zoria-cirrus 24", h)
         self.assertIn("hyprbars-button = rgba(c9473eff), 24", h)   # wide red close
 
     def test_wayfire_stock_uses_title_tint_and_cursor(self):
         w, log = wayfire.render(tokens("aero"), [], ROOT)
         self.assertIn("active_color = 0.1843 0.5608 0.8471 0.5490", w)          # the deeper liquid-sky glass (D34)
-        self.assertIn("cursor_theme = revish-cirrus", w)
+        self.assertIn("cursor_theme = zoria-cirrus", w)
         self.assertTrue(any("title bar tint" in l for l in log))
 
     def test_other_presets_have_no_cursor_or_inner_border(self):
@@ -524,7 +524,7 @@ class ToolkitTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as home, tempfile.TemporaryDirectory() as data:
             files = self.toolkit.apply("terminal", home, data)
             self.assertFalse(any(f.name == "kdeglobals" for f in files))
-            self.assertTrue((Path(data) / "color-schemes/ReviSH TERMINAL.colors").exists())
+            self.assertTrue((Path(data) / "color-schemes/ZORIA TERMINAL.colors").exists())
 
 
 class LockTests(unittest.TestCase):
@@ -547,7 +547,7 @@ class LockTests(unittest.TestCase):
     def test_apply_writes_the_generated_file(self):
         with tempfile.TemporaryDirectory() as home:
             path = self.lock.apply("terminal", home, ROOT)
-            self.assertTrue(path.read_text().startswith("# Generated by ReviSH"))
+            self.assertTrue(path.read_text().startswith("# Generated by ZORIA"))
 
     def test_wallpapers_exist_with_the_right_size(self):
         from PIL import Image
@@ -581,13 +581,13 @@ class VariantTests(unittest.TestCase):
     def test_apply_uses_the_saved_variant_for_glass_presets_only(self):
         import apply as ap
         with tempfile.TemporaryDirectory() as home:
-            os_env = {"REVISH_BASE_CONFIG_HOME": home}
+            os_env = {"ZORIA_BASE_CONFIG_HOME": home}
             import os
             old = {k: os.environ.get(k) for k in os_env}
             os.environ.update(os_env)
             try:
-                (Path(home) / "revish").mkdir()
-                (Path(home) / "revish/variant").write_text("Violet\n")
+                (Path(home) / "zoria").mkdir()
+                (Path(home) / "zoria/variant").write_text("Violet\n")
                 text, _, _ = ap.apply("wayfire", "aero", dry_run=True)
                 self.assertIn("0.5412 0.3608 0.7882 0.5490", text)      # #8A5CC9 at 0x8C alpha
                 text, _, _ = ap.apply("wayfire", "midnight", dry_run=True)
@@ -648,7 +648,7 @@ class SessionSafetyTests(unittest.TestCase):
 
 
 class StockSessionTests(unittest.TestCase):
-    """The stock Hyprland / Wayfire sessions: the user's own config gets one marked ReviSH part, never more."""
+    """The stock Hyprland / Wayfire sessions: the user's own config gets one marked ZORIA part, never more."""
     LUA = 'local mainMod = "SUPER"\nhl.bind(mainMod .. " + Q", hl.dsp.exec_cmd("alacritty"))\n' \
           'hl.bind("XF86AudioMute", hl.dsp.exec_cmd("x"))\nfor i = 1, 10 do\n    local key = i % 10\n' \
           '    hl.bind(mainMod .. " + " .. key, hl.dsp.focus({ workspace = i }))\nend\n'
@@ -681,7 +681,7 @@ class StockSessionTests(unittest.TestCase):
         w, _ = wayfire.render(tokens("graphite-flow"), [], ROOT)
         lua, _ = hyprland.render_lua(tokens("graphite-flow"), [], ROOT)
         for text in (h, w, lua):
-            self.assertIn("REVISH_REAL_SESSION=1 sh", text)
+            self.assertIn("ZORIA_REAL_SESSION=1 sh", text)
         lua, _ = hyprland.render_lua(tokens("graphite-flow"), [], ROOT, autostart=False)
         self.assertNotIn("session.sh", lua)
 
@@ -706,7 +706,7 @@ class StockSessionTests(unittest.TestCase):
             text = user.read_text()
             self.assertEqual(text.count(hyprland.LUA_BEGIN), 1)
             self.assertTrue(text.startswith(self.LUA))
-            self.assertEqual((Path(tmp) / "revish.lua").read_text(), "-- generated\n")
+            self.assertEqual((Path(tmp) / "zoria.lua").read_text(), "-- generated\n")
 
     def test_wayfire_keeps_the_users_plugins(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -723,7 +723,7 @@ class StockSessionTests(unittest.TestCase):
             self.assertIn("switcher", plugins)
             self.assertIn("activate = <ctrl> BTN_LEFT", out)
 
-    def test_a_users_binding_on_an_revish_key_is_switched_off_not_edited(self):
+    def test_a_users_binding_on_an_zoria_key_is_switched_off_not_edited(self):
         with tempfile.TemporaryDirectory() as tmp:
             user = Path(tmp) / "wayfire.ini"
             own = "[command]\nbinding_terminal = <super> KEY_ENTER\ncommand_terminal = konsole\nbinding_mine = <super> KEY_Z\ncommand_mine = foo\n"
@@ -740,27 +740,27 @@ class StockSessionTests(unittest.TestCase):
     def test_stock_part_follows_the_opt_out_and_never_a_test_file(self):
         import apply as ap
         with tempfile.TemporaryDirectory() as tmp:
-            os.environ["REVISH_BASE_CONFIG_HOME"] = tmp
+            os.environ["ZORIA_BASE_CONFIG_HOME"] = tmp
             try:
                 (Path(tmp) / "hypr").mkdir()
                 lua = Path(tmp) / "hypr/hyprland.lua"
                 lua.write_text(self.LUA)
                 ap.apply("hyprland", "graphite-flow", out=str(Path(tmp) / "elsewhere.conf"))
                 self.assertEqual(lua.read_text(), self.LUA)
-                (Path(tmp) / "revish").mkdir()
-                (Path(tmp) / "revish/stock-off").write_text("")
+                (Path(tmp) / "zoria").mkdir()
+                (Path(tmp) / "zoria/stock-off").write_text("")
                 ap.apply("hyprland", "graphite-flow")
                 self.assertEqual(lua.read_text(), self.LUA)
-                (Path(tmp) / "revish/stock-off").unlink()
+                (Path(tmp) / "zoria/stock-off").unlink()
                 ap.apply("hyprland", "graphite-flow")
                 self.assertIn(hyprland.LUA_BEGIN, lua.read_text())
             finally:
-                os.environ.pop("REVISH_BASE_CONFIG_HOME", None)
+                os.environ.pop("ZORIA_BASE_CONFIG_HOME", None)
 
     def test_session_script_refuses_inside_a_test(self):
         import subprocess
         r = subprocess.run(["sh", str(ROOT / "scripts/session.sh"), "wayfire"], capture_output=True, text=True,
-                           env={"PATH": os.environ["PATH"], "REVISH_REAL_SESSION": "1", "REVISH_TEST": "1"})
+                           env={"PATH": os.environ["PATH"], "ZORIA_REAL_SESSION": "1", "ZORIA_TEST": "1"})
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("inside a test", r.stderr)
 
@@ -769,32 +769,32 @@ class StockSessionTests(unittest.TestCase):
         sys.path.insert(0, str(ROOT / "tests/shim"))
         sp = importlib.import_module("session_paths")
         with tempfile.TemporaryDirectory() as tmp:
-            os.environ["REVISH_BASE_CONFIG_HOME"] = tmp
+            os.environ["ZORIA_BASE_CONFIG_HOME"] = tmp
             try:
                 self.assertEqual(sp.session_profile("hyprland"), sp.session_profile("wayfire"))
-                self.assertEqual(sp.session_profile("hyprland"), Path(tmp) / "revish/profiles/native")
+                self.assertEqual(sp.session_profile("hyprland"), Path(tmp) / "zoria/profiles/native")
                 self.assertIsNone(sp.session_profile("kwin"))
-                self.assertEqual(sp.labwc_profile(), Path(tmp) / "revish/profiles/labwc")
+                self.assertEqual(sp.labwc_profile(), Path(tmp) / "zoria/profiles/labwc")
             finally:
-                os.environ.pop("REVISH_BASE_CONFIG_HOME", None)
+                os.environ.pop("ZORIA_BASE_CONFIG_HOME", None)
 
     def test_no_plasma_colour_scheme_outside_kde(self):
         import subprocess
         with tempfile.TemporaryDirectory() as tmp:
-            env = {"PATH": os.environ["PATH"], "HOME": tmp, "XDG_CONFIG_HOME": tmp + "/cfg", "REVISH_BASE_CONFIG_HOME": tmp + "/cfg",
-                   "XDG_DATA_HOME": tmp + "/data", "REVISH_COMPOSITOR": "wayfire"}
+            env = {"PATH": os.environ["PATH"], "HOME": tmp, "XDG_CONFIG_HOME": tmp + "/cfg", "ZORIA_BASE_CONFIG_HOME": tmp + "/cfg",
+                   "XDG_DATA_HOME": tmp + "/data", "ZORIA_COMPOSITOR": "wayfire"}
             subprocess.run(["sh", str(ROOT / "scripts/theme-apply.sh"), "--bg", "#000000", "--fg", "#ffffff", "--accent", "#ff0000"],
                            capture_output=True, text=True, env=env)
             # Plasma is never repainted from another desktop: no per-palette scheme, nothing in the global kdeglobals. The
             # one file outside the profile is the scheme KDE's applications pick by name (2026-12-09: Gwenview kept light
             # toolbars under a dark preset without it; tests/kde_apps_theme.py).
             schemes = sorted(p.name for p in (Path(tmp) / "data/color-schemes").iterdir())
-            self.assertEqual(schemes, ["ReviSH-Live.colors"])
-            self.assertIn("BackgroundNormal=0,0,0", (Path(tmp) / "data/color-schemes/ReviSH-Live.colors").read_text())
+            self.assertEqual(schemes, ["ZORIA-Live.colors"])
+            self.assertIn("BackgroundNormal=0,0,0", (Path(tmp) / "data/color-schemes/ZORIA-Live.colors").read_text())
             self.assertFalse((Path(tmp) / "cfg/kdeglobals").exists())
-            profile = Path(tmp) / "cfg/revish/profiles/native/kdeglobals"
+            profile = Path(tmp) / "cfg/zoria/profiles/native/kdeglobals"
             if profile.exists():
-                self.assertIn("[UiSettings]\nColorScheme=ReviSH-Live", profile.read_text())
+                self.assertIn("[UiSettings]\nColorScheme=ZORIA-Live", profile.read_text())
 
 
 class SystemLookTests(unittest.TestCase):
@@ -831,15 +831,15 @@ class SystemLookTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as home:
             d = zsh.apply("nextstep", home)
             self.assertEqual(d, Path(home) / "zsh")
-            self.assertIn("PROMPT='%m:%~> '", (d / "revish-prompt.zsh").read_text())
+            self.assertIn("PROMPT='%m:%~> '", (d / "zoria-prompt.zsh").read_text())
             rc = (d / ".zshrc").read_text()
             self.assertIn('HISTFILE="$HOME/.zsh_history"', rc)          # history stays where zsh keeps it on every desktop
-            self.assertIn("revish/zshrc", rc)                             # your own additions
+            self.assertIn("zoria/zshrc", rc)                             # your own additions
             self.assertNotIn('source "$HOME/.zshrc"', rc)                # ~/.zshrc belongs to the other desktops
             self.assertIn('source "$HOME/.zshenv"', (d / ".zshenv").read_text())
             self.assertIn('source "$HOME/.zprofile"', (d / ".zprofile").read_text())
             zsh.apply("standard", home)                                  # another preset replaces the prompt
-            self.assertIn("vcs_info", (d / "revish-prompt.zsh").read_text())
+            self.assertIn("vcs_info", (d / "zoria-prompt.zsh").read_text())
         self.assertIn("PROMPT='%m:%~> '", zsh.prompt("nextstep"))
         self.assertIn("vcs_info", zsh.prompt("terminal"))                # every other preset has the default prompt
 
@@ -855,16 +855,16 @@ class SystemLookTests(unittest.TestCase):
             with tempfile.TemporaryDirectory() as tmp:
                 home = Path(tmp) / "home"
                 (home / "Work/a").mkdir(parents=True)
-                (home / ".config/revish").mkdir(parents=True)
-                (home / ".config/revish/zshrc").write_text("alias mine='echo yours'\n")
+                (home / ".config/zoria").mkdir(parents=True)
+                (home / ".config/zoria/zshrc").write_text("alias mine='echo yours'\n")
                 d = zsh.apply(preset, Path(tmp) / "profile")
                 env = {"HOME": str(home), "PATH": os.environ["PATH"], "TERM": "dumb", "ZDOTDIR": str(d), "XDG_CACHE_HOME": tmp + "/cache"}
                 r = subprocess.run(["zsh", "-i", "-c", show], cwd=home / "Work/a", env=env, capture_output=True, text=True)
                 self.assertEqual(r.returncode, 0, preset)
                 self.assertEqual(r.stderr, "", preset)
                 self.assertIn(shown, r.stdout, preset)
-                self.assertIn("mine='echo yours'", r.stdout, preset)        # ~/.config/revish/zshrc is read
-                (home / ".config/revish/zshrc").write_text("PROMPT='own> '\nREVISH_KEEP_PROMPT=1\n")
+                self.assertIn("mine='echo yours'", r.stdout, preset)        # ~/.config/zoria/zshrc is read
+                (home / ".config/zoria/zshrc").write_text("PROMPT='own> '\nZORIA_KEEP_PROMPT=1\n")
                 r = subprocess.run(["zsh", "-i", "-c", show], cwd=home, env=env, capture_output=True, text=True)
                 self.assertIn("own> ", r.stdout, preset)                    # and may keep its own prompt
 

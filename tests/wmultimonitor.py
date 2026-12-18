@@ -22,7 +22,7 @@ SECOND = "[output:HEADLESS-2]\nmode = 1280x720@60000\nposition = 1280,0\nscale =
 
 
 def wf(env, *args):
-    return subprocess.run([str(ROOT / "bin/revish-helper"), "wf", *args], env=env, capture_output=True, text=True).stdout.strip()
+    return subprocess.run([str(ROOT / "bin/zoria-helper"), "wf", *args], env=env, capture_output=True, text=True).stdout.strip()
 
 
 def bar_inset(preset="STANDARD"):
@@ -50,11 +50,11 @@ def main():
         check(widths == [853, 1280], f"one at scale 1 and one at 1.5 (logical widths {widths})")
         surfaces = {}
         for v in json.loads(wf(env, "window-rules/list-views")):
-            if v.get("role") == "desktop-environment" and v.get("app-id") in ("revish-wallpaper", "dock"):
+            if v.get("role") == "desktop-environment" and v.get("app-id") in ("zoria-wallpaper", "dock"):
                 surfaces.setdefault(v["output-id"], {})[v["app-id"]] = v
         for oid, o in outputs.items():
             here = surfaces.get(oid, {})
-            check(set(here) == {"revish-wallpaper", "dock"}, f"{o['name']}: the wallpaper and the dock are there ({sorted(here)})")
+            check(set(here) == {"zoria-wallpaper", "dock"}, f"{o['name']}: the wallpaper and the dock are there ({sorted(here)})")
             dock = here.get("dock")
             want = round(o["geometry"]["width"]) - bar_inset()
             check(bool(dock) and abs(round(dock["geometry"]["width"]) - want) <= 1,

@@ -13,7 +13,7 @@
 # into place. Nothing in an archive is ever run. An installed theme of the same name is replaced (the old one is put
 # back if the new one can not be moved in).
 # Prints, on success: "installed<TAB>NAME" a line. On failure: one line on stderr, exit 1.
-# REVISH_CATALOGUE_FILE (the tests): a file on this computer taken in place of the download.
+# ZORIA_CATALOGUE_FILE (the tests): a file on this computer taken in place of the download.
 set -u
 api="https://api.kde-look.org/ocs/v1/content/data"
 data="${XDG_DATA_HOME:-$HOME/.local/share}"
@@ -42,12 +42,12 @@ install)
     category "$kind" >/dev/null || fail "install icons or colours"
     name=$(basename -- "$name" | tr -c 'A-Za-z0-9._+\n-' '_')
     [ -n "$name" ] || name=download
-    work=$(mktemp -d "${TMPDIR:-/tmp}/revish-catalogue.XXXXXX") || fail "no room for a download"
+    work=$(mktemp -d "${TMPDIR:-/tmp}/zoria-catalogue.XXXXXX") || fail "no room for a download"
     [ -n "$work" ] && [ -d "$work" ] || fail "no room for a download"
     trap 'rm -rf -- "$work"' EXIT
     file="$work/$name"
-    if [ -n "${REVISH_CATALOGUE_FILE:-}" ]; then
-        cp -- "$REVISH_CATALOGUE_FILE" "$file" || fail "the test's file could not be read"
+    if [ -n "${ZORIA_CATALOGUE_FILE:-}" ]; then
+        cp -- "$ZORIA_CATALOGUE_FILE" "$file" || fail "the test's file could not be read"
     else
         case "$url" in https://*) ;; *) fail "not a download address" ;; esac
         command -v curl >/dev/null 2>&1 || fail "curl is needed to download"

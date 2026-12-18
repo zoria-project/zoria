@@ -10,7 +10,7 @@ the same colour and opacity. The left half requests blur through
 version, its blur settings, a screenshot, and whether the left half visibly
 blurs the moving window more than the right half.
 
-For an isolated compositor test, set `REVISH_BLUR_PROBE_PATTERN=1` before
+For an isolated compositor test, set `ZORIA_BLUR_PROBE_PATTERN=1` before
 starting the probe. It draws alternating dark and light stripes on its own
 background layer, so the two halves can be compared without another app.
 

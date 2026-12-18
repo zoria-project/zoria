@@ -1,4 +1,4 @@
-"""desktop_settings: which desktop this is and the idle policy (revish-helper)."""
+"""desktop_settings: which desktop this is and the idle policy (zoria-helper)."""
 from _helper import call
 
 

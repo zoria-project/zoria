@@ -1,13 +1,13 @@
-"""The keyring and the portals the way a ReviSH session sets them up (scripts/session-common.sh), in a private labwc
+"""The keyring and the portals the way a ZORIA session sets them up (scripts/session-common.sh), in a private labwc
 session (tests/lsession.py): its own D-Bus (no activation: every daemon here is started by the test), runtime directory,
-home, PipeWire and keyring. Never the user's keyring, portals, PipeWire or systemd; revish_publish and the SSH agent part
+home, PipeWire and keyring. Never the user's keyring, portals, PipeWire or systemd; zoria_publish and the SSH agent part
 refuse inside a test, and that is checked too.
 
 The keyring: started as SDDM's PAM does (`gnome-keyring-daemon --login`, the password on stdin), then the session's own
 lines; the session must reuse that daemon, not start a second, and find the login keyring open.
 The portals: the real xdg-desktop-portal with its gtk and wlr backends. First with only KDE's user-wide portals.conf
 (default=kde) as it is on this machine: no screen sharing. Then with the file the session writes, after a restart (what
-revish_publish does): file dialogs from gtk, screenshots and screen sharing from wlr, secrets from gnome-keyring. A
+zoria_publish does): file dialogs from gtk, screenshots and screen sharing from wlr, secrets from gnome-keyring. A
 screenshot through the portal, one frame of a screen cast through PipeWire, and a file dialog on the screen.
 
     python3 tests/portals_session.py [labwc|wayfire]     # shots in .work/shots/portals-*.png (portals-wayfire-*.png)
@@ -107,7 +107,7 @@ class Bus:
     def request(self, iface, method, make_args, secs=30):
         """A portal call that answers through a Request object's Response signal: (code, results), or None."""
         self.n += 1
-        token = f"revish{self.n}"
+        token = f"zoria{self.n}"
         path = f"/org/freedesktop/portal/desktop/request/{self.sender}/{token}"
         got = {}
         sid = self.c.signal_subscribe(None, "org.freedesktop.portal.Request", "Response", path, None, Gio.DBusSignalFlags.NONE,
@@ -140,7 +140,7 @@ def main(desktop="wayfire"):
     SHOTS.mkdir(parents=True, exist_ok=True)
     tag = "" if desktop == "labwc" else desktop + "-"
     with (lsession if desktop == "labwc" else wsession).session("STANDARD") as env:
-        work = Path(env["REVISH_WORK"]) / "portals"
+        work = Path(env["ZORIA_WORK"]) / "portals"
         home, conf, data, run = work / "home", work / "config", work / "data", work / "runtime"
         for d in (home, conf / "xdg-desktop-portal", data):
             d.mkdir(parents=True)
@@ -149,7 +149,7 @@ def main(desktop="wayfire"):
         if run.startswith(f"/run/user/{os.getuid()}") or not run.startswith(tempfile.gettempdir()):
             raise SystemExit("portals_session: the runtime directory is not the test's own; refusing")
         (conf / "xdg-desktop-portal/portals.conf").write_text(KDE_FILE)        # as the user's KDE left it
-        penv = {**env, "HOME": str(home), "XDG_CONFIG_HOME": str(conf), "XDG_DATA_HOME": str(data), "REVISH_BASE_CONFIG_HOME": str(conf),
+        penv = {**env, "HOME": str(home), "XDG_CONFIG_HOME": str(conf), "XDG_DATA_HOME": str(data), "ZORIA_BASE_CONFIG_HOME": str(conf),
                 "XDG_RUNTIME_DIR": run, "WAYLAND_DISPLAY": str(Path(env["XDG_RUNTIME_DIR"], env["WAYLAND_DISPLAY"])),
                 "GSETTINGS_BACKEND": "memory", "GDK_BACKEND": "wayland", "NO_AT_BRIDGE": "1"}
         penv.pop("SSH_AUTH_SOCK", None)
@@ -186,9 +186,9 @@ def main(desktop="wayfire"):
             t0 = time.time()
             while time.time() - t0 < 10 and not Path(run, "keyring/control").exists():
                 time.sleep(0.2)
-            r = subprocess.run(["sh", "-c", '. "$1/scripts/session-common.sh"; revish_keyring; revish_ssh_agent; revish_portals "$2"; '
+            r = subprocess.run(["sh", "-c", '. "$1/scripts/session-common.sh"; zoria_keyring; zoria_ssh_agent; zoria_portals "$2"; '
                                 'echo "control=${GNOME_KEYRING_CONTROL:-}"; echo "ssh=${SSH_AUTH_SOCK:-}"; '
-                                'revish_publish WAYLAND_DISPLAY; echo "publish=$?"', "sh", str(ROOT), desktop],
+                                'zoria_publish WAYLAND_DISPLAY; echo "publish=$?"', "sh", str(ROOT), desktop],
                                env=penv, capture_output=True, text=True, timeout=30)
             out = dict(line.split("=", 1) for line in r.stdout.splitlines() if "=" in line)
             check(r.returncode == 0 and out.get("control") in ("", f"{run}/keyring"),
@@ -201,18 +201,18 @@ def main(desktop="wayfire"):
             except GLib.Error as e:
                 locked = str(e)
             check(locked is False, f"the login keyring is open, as after SDDM's login ({locked})")
-            subprocess.run(["secret-tool", "store", "--label=revish portal test", "revish-test", "portals"], input="s3cret-for-the-test",
+            subprocess.run(["secret-tool", "store", "--label=zoria portal test", "zoria-test", "portals"], input="s3cret-for-the-test",
                            env=penv, text=True, capture_output=True, timeout=15)
-            back = subprocess.run(["secret-tool", "lookup", "revish-test", "portals"], env=penv, text=True, capture_output=True, timeout=15).stdout
+            back = subprocess.run(["secret-tool", "lookup", "zoria-test", "portals"], env=penv, text=True, capture_output=True, timeout=15).stdout
             check(back == "s3cret-for-the-test", "a secret stored and read back through the Secret Service (secret-tool)")
-            check(out.get("publish") == "1" and "refusing" in r.stderr, "revish_publish refuses inside a test (the user-wide systemd stays untouched)")
+            check(out.get("publish") == "1" and "refusing" in r.stderr, "zoria_publish refuses inside a test (the user-wide systemd stays untouched)")
             check(out.get("ssh") == "", "the SSH agent part does nothing inside a test")
 
             # ------------------------------------------------------------------------------------ the portal files
             written = conf / f"xdg-desktop-portal/{desktop}-portals.conf"
             want = ("[preferred]\ndefault=gtk\norg.freedesktop.impl.portal.ScreenCast=wlr\norg.freedesktop.impl.portal.Screenshot=wlr\n"
                     "org.freedesktop.impl.portal.Secret=gnome-keyring\n")
-            check(written.exists() and written.read_text() == want, f"revish_portals wrote {written.name}: gtk, wlr for the screen, gnome-keyring")
+            check(written.exists() and written.read_text() == want, f"zoria_portals wrote {written.name}: gtk, wlr for the screen, gnome-keyring")
             if desktop == "wayfire":
                 also = conf / "xdg-desktop-portal/wlroots-portals.conf"
                 check(also.exists() and also.read_text() == want, "and wlroots-portals.conf (Wayfire's own XDG_CURRENT_DESKTOP ends in wlroots)")
@@ -222,7 +222,7 @@ def main(desktop="wayfire"):
                 check(want.replace("\n", "\\n") in helper, "the helper's labwc install writes the same file (tools/helper/labwc.cpp)")
             mine = "[preferred]\ndefault=gtk\n# mine\n"
             written.write_text(mine)
-            subprocess.run(["sh", "-c", '. "$1/scripts/session-common.sh"; revish_portals "$2"', "sh", str(ROOT), desktop], env=penv, check=True)
+            subprocess.run(["sh", "-c", '. "$1/scripts/session-common.sh"; zoria_portals "$2"', "sh", str(ROOT), desktop], env=penv, check=True)
             check(written.read_text() == mine, "a desktop file the user changed is never replaced")
             for f in (conf / "xdg-desktop-portal").glob("*-portals.conf"):
                 f.unlink()                               # the test's own files: the portal first runs with KDE's alone
@@ -262,8 +262,8 @@ def main(desktop="wayfire"):
                   f"with KDE's portals.conf alone, KDE's backends answer here too: no screen sharing on {desktop} "
                   f"(ScreenCast {chosen.get('ScreenCast')}, FileChooser {chosen.get('FileChooser')})")
             stop(portal)
-            # the session's file, and the portal restarted (revish_publish's try-restart)
-            subprocess.run(["sh", "-c", '. "$1/scripts/session-common.sh"; revish_portals "$2"', "sh", str(ROOT), desktop], env=penv, check=True)
+            # the session's file, and the portal restarted (zoria_publish's try-restart)
+            subprocess.run(["sh", "-c", '. "$1/scripts/session-common.sh"; zoria_portals "$2"', "sh", str(ROOT), desktop], env=penv, check=True)
             portal, ifaces, log = portal_up(desktop)
             for i in ("FileChooser", "Screenshot", "ScreenCast", "Secret"):
                 check(f"org.freedesktop.portal.{i}" in ifaces, f"with the session's file: org.freedesktop.portal.{i}")
@@ -282,7 +282,7 @@ def main(desktop="wayfire"):
             check(r is not None and r[0] == 0 and size == screen, f"a screenshot through the portal, the whole output ({r and r[0]}, {size})")
 
             r = bus.request("org.freedesktop.portal.ScreenCast", "CreateSession",
-                            lambda t: GLib.Variant("(a{sv})", (opts(t, session_handle_token=GLib.Variant("s", "revishcast")),)))
+                            lambda t: GLib.Variant("(a{sv})", (opts(t, session_handle_token=GLib.Variant("s", "zoriacast")),)))
             sess = str((r or (None, {}))[1].get("session_handle", ""))
             check(r is not None and r[0] == 0 and sess != "", f"a screen cast session ({sess})")
             node = None
@@ -327,7 +327,7 @@ def main(desktop="wayfire"):
                     return -1
             before = windows()
             handle = bus.call("org.freedesktop.portal.Desktop", "/org/freedesktop/portal/desktop", "org.freedesktop.portal.FileChooser", "OpenFile",
-                              GLib.Variant("(ssa{sv})", ("", "Open a file for the test", opts("revishopen"))), "(o)")[0]
+                              GLib.Variant("(ssa{sv})", ("", "Open a file for the test", opts("zoriaopen"))), "(o)")[0]
             t0 = time.time()
             while time.time() - t0 < 15 and windows() <= before:
                 time.sleep(0.5)

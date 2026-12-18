@@ -21,7 +21,7 @@ PanelWindow {
     color: "transparent"
     mask: Region {}
     WlrLayershell.layer: WlrLayer.Bottom
-    WlrLayershell.namespace: "revish-desktop"
+    WlrLayershell.namespace: "zoria-desktop"
 
     // the key bound to an action, from the same table the compositor's bindings are rendered from
     function keyFor(words, fallback) {

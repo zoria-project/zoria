@@ -133,8 +133,8 @@ class AvatarScript(unittest.TestCase):
             tmp = Path(tmp)
             home, state = tmp / "home", tmp / "state"
             home.mkdir()
-            env = dict(os.environ, HOME=str(home), XDG_STATE_HOME=str(state), USER="nobody-revish-test")
-            env.pop("REVISH_TEST", None)
+            env = dict(os.environ, HOME=str(home), XDG_STATE_HOME=str(state), USER="nobody-zoria-test")
+            env.pop("ZORIA_TEST", None)
             self.assertEqual(self.run_tool("find", "", env=env).stdout.strip(), "")          # nothing: the initial stands in
             (home / ".face").write_bytes(b"\x89PNG\r\n\x1a\n")
             self.assertEqual(self.run_tool("find", "", env=env).stdout.strip(), str(home / ".face"))
@@ -142,14 +142,14 @@ class AvatarScript(unittest.TestCase):
             pic.write_bytes(b"\xff\xd8\xff")
             self.assertEqual(self.run_tool("find", str(pic), env=env).stdout.strip(), str(pic))   # your choice first
             first = self.run_tool("keep", str(pic), env=env).stdout.strip()
-            self.assertTrue(first.startswith(str(state / "revish" / "avatar-")) and first.endswith(".jpg"), first)
+            self.assertTrue(first.startswith(str(state / "zoria" / "avatar-")) and first.endswith(".jpg"), first)
             self.assertTrue(Path(first).is_file())
             bad = self.run_tool("keep", str(tmp / "notes.txt"), env=env)
             self.assertNotEqual(bad.returncode, 0)
-            self.assertEqual(sorted(p.name for p in (state / "revish").iterdir()), [Path(first).name])
+            self.assertEqual(sorted(p.name for p in (state / "zoria").iterdir()), [Path(first).name])
             self.assertFalse((home / ".face").read_bytes() != b"\x89PNG\r\n\x1a\n")                # ~/.face is never written
             # a test session looks only at what it was given: the machine's pictures would make its screenshots differ
-            self.assertEqual(self.run_tool("find", "", env=dict(env, REVISH_TEST="1")).stdout.strip(), "")
+            self.assertEqual(self.run_tool("find", "", env=dict(env, ZORIA_TEST="1")).stdout.strip(), "")
 
 
 if __name__ == "__main__":

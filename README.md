@@ -1,10 +1,13 @@
 # ZORIA
 
-<img src="assets/app-icons/revish.svg" width="96" alt="ZORIA: a hare leaning on a pocket watch">
+<img src="assets/app-icons/zoria.svg" width="96" alt="ZORIA: a hare leaning on a pocket watch">
 
-*Zorya: the dawn, in Slavic myth. Called ZAIAC (zając, the hare) until 2026-12-16 and ReviSH before that. The folders,
-programs and settings still carry the ReviSH name in places. Earlier ZAIAC names still work: the `zaiac` command,
-`$XDG_RUNTIME_DIR/zaiac` (a link to the mount), `ZAIAC_FS`, and the TUI entries and settings saved under it.*
+*Zorya: the dawn, in Slavic myth. Called ZAIAC (zając, the hare) until 2026-12-16 and ReviSH before that. Since
+2026-12-18 the programs, folders, variables and the package carry the name too (`zoria-*`, `ZORIA_*`, `~/.config/zoria`).
+The earlier names still work: `scripts/rename-to-zoria.sh` (run by the session start and by `zoria-setup`) moves the
+folders and leaves links with the old names, a session started before reads `REVISH_*` and `ZAIAC_*`, and the `zaiac`
+command, `$XDG_RUNTIME_DIR/zaiac` (a link to the mount), `ZAIAC_FS` and the TUI entries and settings saved under it
+are still understood.*
 
 A desktop shell for Hyprland and Wayfire, built on Quickshell. Ten families of presets (modern, gothic,
 light, glass, retro, retrofuture, neon, workstation, surreal, and one for a kind of laptop; twenty-eight looks with their variants), each a whole desktop: bar, dock, launcher, window
@@ -18,16 +21,16 @@ As a package:
 
 ```sh
 packaging/arch/build.sh
-sudo pacman -U packaging/arch/revish-*.pkg.tar.zst
-revish-setup              # as your user: cursors, your first preset, the ZORIA part of your own compositor config
+sudo pacman -U packaging/arch/zoria-*.pkg.tar.zst
+zoria-setup              # as your user: cursors, your first preset, the ZORIA part of your own compositor config
 ```
 
 From a checkout:
 
 ```sh
-git clone <this repository> ~/.config/quickshell/revish
-~/.config/quickshell/revish/install.sh     # asks what you want, shows the plan, then sets up your user
-~/.config/quickshell/revish/install.sh --plan   # the same questions and the plan, nothing changed
+git clone <this repository> ~/.config/quickshell/zoria
+~/.config/quickshell/zoria/install.sh     # asks what you want, shows the plan, then sets up your user
+~/.config/quickshell/zoria/install.sh --plan   # the same questions and the plan, nothing changed
 ```
 
 In the installer, use the arrows to browse, Space to select and Enter to continue. Wide terminals show
@@ -40,7 +43,7 @@ themes, the desktop filesystem, Weles, the window frames, the menu entries, and 
 lives in, fish, rc or both. rc is ticked where one is installed (9base or plan9port). Without the pages:
 
 ```sh
-./install.sh --without icons,fish --with rc    # names from: bin/revish-helper install --parts
+./install.sh --without icons,fish --with rc    # names from: bin/zoria-helper install --parts
 ```
 
 Then log out and pick **ZORIA (Hyprland)** or **ZORIA (Wayfire)**.
@@ -74,7 +77,7 @@ Both checkouts must have the same base commit. Conflicting edits stop the transf
 
 ```sh
 ./scripts/sync-live.py --list      # preview the files
-./scripts/sync-live.py --repair-qml ~/Documents/revish  # restore silent types without IPC
+./scripts/sync-live.py --repair-qml ~/Documents/zoria  # restore silent types without IPC
 ./scripts/sync-live.py --fs-only   # build and copy zoriafs, the QML bridge and fish integration
 ./scripts/sync-live.py             # copy, apply and verify a Wayfire or Hyprland session
 ./scripts/sync-live.py --sddm      # also activate the login theme after a verified reload
@@ -130,7 +133,7 @@ the launcher (**Settings**), the bar, or a terminal, with the path of the checko
 session runs from:
 
 ```sh
-qs -p /path/to/revish ipc call panel bring cfg
+qs -p /path/to/zoria ipc call panel bring cfg
 ```
 
 HOURGLASS, SIPHON, FATHOM and RAVEN, like SCRIBE, TAPEDECK, STRATA and ALMANAC, are
@@ -211,7 +214,7 @@ the preset's own logo, drawn in braille in the preset's colours:
 | Attaché case | ATTACHE |
 
 The logos and their colours are in `integrations/fastfetch/logos` (`logos.json`).
-The shell writes the current preset's logo to `~/.cache/revish/fetch-logo.txt`
+The shell writes the current preset's logo to `~/.cache/zoria/fetch-logo.txt`
 (`services/FetchLogo.qml`), with a copy of the config beside it
 (`fetch.jsonc`). While TUNER → THEMES → **the preset's fetch** is on, `fastfetch`
 in fish and the admin panel's OVERVIEW run with that config, even when you have
@@ -271,7 +274,7 @@ the background. Ctrl+Shift+C and Ctrl+Shift+V copy and paste.
 
 Switching workspaces keeps the process alive. Exiting the shell, reloading
 Quickshell or logging out ends the session. Requires Qt 6 QMLTermWidget.
-The lamp is part of `revish-helper` and needs a truecolour terminal.
+The lamp is part of `zoria-helper` and needs a truecolour terminal.
 
 ## FATHOM notifications
 
@@ -323,7 +326,7 @@ can load when refreshed. Enable new plugins there after reviewing them.
 ## Desktop filesystem
 
 Use `zoria status` in fish to read the desktop overview. The usual mount is
-`$XDG_RUNTIME_DIR/zoria`. Set `REVISH_FS_MOUNT` before starting the session for a custom
+`$XDG_RUNTIME_DIR/zoria`. Set `ZORIA_FS_MOUNT` before starting the session for a custom
 location, or `ZORIA_FS` to point the CLI at a specific mount. `zoria doctor` checks the
 checkout, daemon and readable mount without starting or stopping anything.
 
@@ -542,11 +545,11 @@ marked sensitive are omitted. Use the live CLI for larger transfers.
 
 rc (the 9base or plan9port build, or Byron Rakitzis's) gets the same
 `zoria`, `zaiac` and `styx` commands and `$ZORIA_FS`. The installer copies
-`integrations/rc/zoria.rc` to `~/.config/revish/rc/zoria.rc`. rc has no folder of drop-ins,
+`integrations/rc/zoria.rc` to `~/.config/zoria/rc/zoria.rc`. rc has no folder of drop-ins,
 so read it from your own profile, which the installer never touches:
 
 ```rc
-. $HOME/.config/revish/rc/zoria.rc
+. $HOME/.config/zoria/rc/zoria.rc
 ```
 
 Put that line in `~/.rcrc` (Byron's rc) or `$home/lib/profile` (the 9base or plan9port rc). The commands
@@ -678,7 +681,7 @@ The installer and live update link `~/.local/bin/weles` and `~/.local/bin/min`
 to the editor without overwriting existing commands there. Keep that directory in
 PATH. From a checkout, run `sh scripts/build-apps.sh --only weles`, then
 `bin/weles --help`. `zoria weles`, `zoria edit` and `zoria min` all open it.
-Settings live in `~/.config/revish/weles.conf`. On its first start Weles copies
+Settings live in `~/.config/zoria/weles.conf`. On its first start Weles copies
 what MIN saved (theme, session, tasks), the assistant key and keyring entries. Use `--` before
 a filename starting with a dash.
 A new path becomes a file only on save. Weles accepts local UTF-8 files up to
@@ -782,8 +785,8 @@ Arguments go directly to the program. There is no shell expansion. Removing
 an entry leaves the program installed. Register Weles TUI from the checkout
 you intend to keep, as the launcher stores its absolute path.
 
-**JSON themes** live in `$XDG_CONFIG_HOME/revish/weles/themes` (normally
-`~/.config/revish/weles/themes`). Settings → New JSON Theme copies your palette and
+**JSON themes** live in `$XDG_CONFIG_HOME/zoria/weles/themes` (normally
+`~/.config/zoria/weles/themes`). Settings → New JSON Theme copies your palette and
 opens it for editing. In Weles or `weles --tui`, pause typing for 250 ms to
 preview the active JSON file. Save to keep the changes. For example, try
 
@@ -879,7 +882,7 @@ STYX: Reveal in INDEX, Add Selection to Today and the terminal.
 
 `scripts/build-apps.sh --only weles` builds two programs from the same source:
 
-- `bin/revish-weles` (`weles`) is the desktop's editor, built with
+- `bin/zoria-weles` (`weles`) is the desktop's editor, built with
   `WELES_ZORIA`. It has STYX, the ZORIA menu and panel, and windows as files.
   It needs `fuse3`.
 - `bin/weles-plain` is the editor alone, for any desktop. It has no STYX, no
@@ -889,7 +892,7 @@ STYX: Reveal in INDEX, Add Selection to Today and the terminal.
 
 #### Windows as files
 
-Weles has a file-based interface: `revish-weles` serves its tabs as files under
+Weles has a file-based interface: `zoria-weles` serves its tabs as files under
 `$XDG_RUNTIME_DIR/weles/<pid>`. `weles/current` points to the instance used
 last. Programs started from Weles find their own instance in `$WELES_FS`, and
 `$winid` names the current tab. Turn it off in Settings → ZORIA & Workspace,
@@ -931,7 +934,7 @@ SCRIBE and STRATA use normal text selection.
 The Kate launcher and plugin have been retired. Existing Kate sessions and
 their documents are left intact. No default editor or file association changes.
 
-**Scriptable shortcuts** live in `~/.config/revish/weles/keys.json`.
+**Scriptable shortcuts** live in `~/.config/zoria/weles/keys.json`.
 Settings → Edit Shortcuts creates the file with examples and opens it. Each
 save applies at once, and the status bar names any entry it cannot use.
 
@@ -1048,11 +1051,11 @@ one action every two seconds to damp indirect focus events.
 ## Bugs
 
 `Meta+Shift+B` (or `bug what happened` in the launcher) saves the screen, the logs, the versions and the settings to
-`~/revish-bugs/<date-time>/`. Nothing is sent anywhere.
+`~/zoria-bugs/<date-time>/`. Nothing is sent anywhere.
 
 ## Remove
 
-`revish-setup --uninstall` or `install.sh --uninstall`.
+`zoria-setup --uninstall` or `install.sh --uninstall`.
 
 ## Licence
 

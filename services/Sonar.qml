@@ -1,6 +1,6 @@
 // Sonar.qml — who your programs talk to, what listens, what the firewall says (the SONAR panel, PRESETS D31), and the
 // notice when a program reaches a host it never reached before.
-// While the panel is open the helper (bin/revish-helper sonar watch, tools/helper/sonar.cpp) reads every two seconds:
+// While the panel is open the helper (bin/zoria-helper sonar watch, tools/helper/sonar.cpp) reads every two seconds:
 // each program's hosts with the round trip, the traffic and how long it has known them; the sockets that wait for
 // others to connect and whether the firewall lets anyone in; ufw's state and rules (its files are readable by anyone).
 // With the panel closed a quick look every 20 s (sonar check) only finds new program → host pairs, for the notice
@@ -16,7 +16,7 @@ import qs.config
 Singleton {
     id: root
 
-    readonly property string helper: Quickshell.shellPath("bin/revish-helper")
+    readonly property string helper: Quickshell.shellPath("bin/zoria-helper")
     readonly property bool active: Panels.isOpen("net")
     property var hosts: []
     property var listen: []

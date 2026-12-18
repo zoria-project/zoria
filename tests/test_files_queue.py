@@ -1,5 +1,5 @@
 """The file manager's action queue (tools/apps/files_queue.hpp, ROADMAP 40): copy, move, trash, delete, restore, extract
-and compress as queued jobs that never write over anything unasked. Driven without a window (revish-files --run-ops),
+and compress as queued jobs that never write over anything unasked. Driven without a window (zoria-files --run-ops),
 in a temporary directory with a Trash of its own; nothing of yours is touched."""
 import json
 import os
@@ -11,7 +11,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-FILES = Path(os.environ.get("REVISH_FILES_BIN") or ROOT / "bin/revish-files")      # another build of it (one with sanitizers), when asked
+FILES = Path(os.environ.get("ZORIA_FILES_BIN") or ROOT / "bin/zoria-files")      # another build of it (one with sanitizers), when asked
 
 
 def setUpModule():
@@ -33,15 +33,15 @@ class Box:
         spec = self.tmp / "ops.json"
         spec.write_text(json.dumps({"ops": list(ops)}))
         # no real drive's Trash is ever used: only the folders a test names in self.drives count as drives
-        env = dict(os.environ, XDG_DATA_HOME=str(self.data), HOME=str(self.tmp), QT_QPA_PLATFORM="offscreen", REVISH_FILES_DRIVES=self.drives)
+        env = dict(os.environ, XDG_DATA_HOME=str(self.data), HOME=str(self.tmp), QT_QPA_PLATFORM="offscreen", ZORIA_FILES_DRIVES=self.drives)
         if chunk:
-            env["REVISH_FILES_CHUNK"] = str(chunk)
+            env["ZORIA_FILES_CHUNK"] = str(chunk)
         r = subprocess.run([str(FILES), "--run-ops", str(spec)], env=env, capture_output=True, text=True, timeout=60)
         assert r.returncode == 0, r.stderr
         return json.loads(r.stdout)
 
     def leftovers(self):
-        return [p for p in self.tmp.rglob("*") if ".revish-part-" in p.name or ".revish-extract-" in p.name]
+        return [p for p in self.tmp.rglob("*") if ".zoria-part-" in p.name or ".zoria-extract-" in p.name]
 
 
 class Queue(unittest.TestCase):
@@ -224,7 +224,7 @@ class Window(unittest.TestCase):
             (here / "Zebra").mkdir()
             (here / "file.txt").write_text("f")
             (here / "apple.txt").write_text("a")
-            env = dict(os.environ, QT_QPA_PLATFORM="offscreen", REVISH_FILES_DRIVES="", HOME=tmp, XDG_DATA_HOME=tmp + "/data", XDG_CONFIG_HOME=tmp + "/config",
+            env = dict(os.environ, QT_QPA_PLATFORM="offscreen", ZORIA_FILES_DRIVES="", HOME=tmp, XDG_DATA_HOME=tmp + "/data", XDG_CONFIG_HOME=tmp + "/config",
                        XDG_STATE_HOME=tmp + "/state", XDG_CACHE_HOME=tmp + "/cache")
             r = subprocess.run([str(FILES), str(here), "--dump-json"], env=env, capture_output=True, text=True, timeout=30)
             self.assertEqual(r.returncode, 0, r.stderr)
@@ -251,7 +251,7 @@ class Window(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             deep = Path(tmp, "Projects/shell/tools/apps/deep/deeper")
             deep.mkdir(parents=True)
-            env = dict(os.environ, QT_QPA_PLATFORM="offscreen", REVISH_FILES_DRIVES="", HOME=tmp, XDG_DATA_HOME=tmp + "/data", XDG_CONFIG_HOME=tmp + "/config",
+            env = dict(os.environ, QT_QPA_PLATFORM="offscreen", ZORIA_FILES_DRIVES="", HOME=tmp, XDG_DATA_HOME=tmp + "/data", XDG_CONFIG_HOME=tmp + "/config",
                        XDG_STATE_HOME=tmp + "/state", XDG_CACHE_HOME=tmp + "/cache")
 
             def crumbs(target):
@@ -270,14 +270,14 @@ class Window(unittest.TestCase):
 
     def test_it_is_called_index_and_every_operation_is_queued(self):
         source = (ROOT / "tools/apps/files.cpp").read_text()
-        entry = (ROOT / "integrations/applications/revish-files.desktop").read_text()
+        entry = (ROOT / "integrations/applications/zoria-files.desktop").read_text()
         for text in (source, entry, (ROOT / "tools/apps/files_queue.hpp").read_text()):
             self.assertNotIn("FOLIO", text)
-        self.assertIn("StartupWMClass=revish-files", entry)
-        self.assertIn("Name=INDEX\n", entry)                    # the user's name; the program stays revish-files
+        self.assertIn("StartupWMClass=zoria-files", entry)
+        self.assertIn("Name=INDEX\n", entry)                    # the user's name; the program stays zoria-files
         self.assertIn("Inventory, Navigation, Deletion, EXtraction", entry)
         self.assertIn('setWindowTitle("INDEX")', source)
-        self.assertIn('setApplicationName("revish-files")', source)
+        self.assertIn('setApplicationName("zoria-files")', source)
         body = source[source.index("class FileManagerWindow"):source.index("} // namespace")]   # the window itself, not main()'s test switches
         for direct in ("QFile::copy(", "removeRecursively(", "QFile::remove(", "QFile::rename(e.path"):
             self.assertNotIn(direct, body, direct)               # the window itself copies and deletes nothing

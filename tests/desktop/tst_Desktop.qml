@@ -89,12 +89,22 @@ TestCase {
         compare(decoded.values["theme.font"], "My Font")
         compare(decoded.values["config.dockPins"], ["a", "b"])
         const saved = SettingsFile.encode(decoded.values)
-        compare(JSON.parse(saved)._version, 1)
+        compare(JSON.parse(saved)._version, 2)
         compare(SettingsFile.decode(saved), decoded)
         verify(SettingsFile.decode('{"_version":999}').error.length > 0)
         verify(SettingsFile.decode('[').error.length > 0)
         verify(SettingsFile.decode('null').error.length > 0)
         compare(SettingsFile.decode(saved).values["config.desktopHare"], true)
+        // 2: the shell's programs under its earlier names are zoria-* (ROADMAP 189: INDEX's pin), SHELLAC was revish-music;
+        // a name that only looks like one stays, and a file already at 2 is not touched
+        const pins = SettingsFile.decode(JSON.stringify({ _version: 1, "config.dockPins": ["Alacritty", "revish-files", "zaiac-weles.desktop", "revish-music"],
+                                                          "config.fileManager": "revish-files", "config.dockPinsPerWorkspace": { "1": ["zaiac-files"] },
+                                                          "config.note": "revish-filesystem" })).values
+        compare(pins["config.dockPins"], ["Alacritty", "zoria-files", "zoria-weles.desktop", "shellac"])
+        compare(pins["config.fileManager"], "zoria-files")
+        compare(pins["config.dockPinsPerWorkspace"]["1"], ["zoria-files"])
+        compare(pins["config.note"], "revish-filesystem")
+        compare(SettingsFile.decode(JSON.stringify({ _version: 2, "config.fileManager": "revish-files" })).values["config.fileManager"], "revish-files")
     }
     function test_fonts() {
         compare(SettingsFile.face("Cormorant SC", ["Noto Serif Display"]), "Noto Serif Display")

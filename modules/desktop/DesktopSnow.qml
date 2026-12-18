@@ -16,7 +16,7 @@ PanelWindow {
     mask: Region {}
     WlrLayershell.layer: WlrLayer.Bottom
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
-    WlrLayershell.namespace: "revish-snow"
+    WlrLayershell.namespace: "zoria-snow"
 
     SnowField {
         anchors.fill: parent

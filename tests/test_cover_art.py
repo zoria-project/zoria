@@ -37,7 +37,7 @@ class CoverArt(unittest.TestCase):
         from PIL import Image
         f = self.sound("a/inside.mp3", cover="red")
         got = self.art(f)
-        self.assertTrue(got.startswith(str(self.d / "cache/revish/covers/")) and got.endswith(".jpg"), got)
+        self.assertTrue(got.startswith(str(self.d / "cache/zoria/covers/")) and got.endswith(".jpg"), got)
         r, g, b = Image.open(got).convert("RGB").getpixel((50, 50))
         self.assertTrue(r > 200 and g < 60 and b < 60, (r, g, b))
         self.assertEqual(self.art(f), got)                                        # made once, found again

@@ -1,4 +1,4 @@
-"""labwc-config: labwc's configuration (revish-helper labwc)."""
+"""labwc-config: labwc's configuration (zoria-helper labwc)."""
 from _helper import call
 
 

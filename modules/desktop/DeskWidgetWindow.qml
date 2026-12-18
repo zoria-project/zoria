@@ -23,7 +23,7 @@ PanelWindow {
     exclusionMode: ExclusionMode.Ignore
     color: "transparent"
     WlrLayershell.layer: WlrLayer.Bottom
-    WlrLayershell.namespace: "revish-widget"
+    WlrLayershell.namespace: "zoria-widget"
 
     DeskWidget {
         anchors.fill: parent

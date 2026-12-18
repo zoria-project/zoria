@@ -1,5 +1,5 @@
 // diag.cpp — one snapshot of the machine's health, for the admin panel's DIAGNOSTICS (services/Diag.qml, CatDiag.qml).
-//   revish-helper diag [--text]     JSON, or the ASCII page (with a minute of history kept in $XDG_RUNTIME_DIR)
+//   zoria-helper diag [--text]     JSON, or the ASCII page (with a minute of history kept in $XDG_RUNTIME_DIR)
 // No root: /proc, /sys (hwmon, cpufreq, power_supply, drm) and nvidia-smi when there is one.
 #include "common.hpp"
 #include "parts.hpp"
@@ -201,7 +201,7 @@ static std::string spark(const std::vector<double>& vals, double hi = 0) {
 static std::string gb(double b) { return b ? fmt("%.1fG", b / 1073741824) : "—"; }
 
 static std::string text(const js::Value& d) {
-    std::string state = env("XDG_RUNTIME_DIR", "/tmp") + "/revish-diag.json";
+    std::string state = env("XDG_RUNTIME_DIR", "/tmp") + "/zoria-diag.json";
     js::Value hist = js::parse(readFile(state));
     std::vector<double> hcpu, htemp;
     for (auto& v : hist["cpu"].a) hcpu.push_back(v.num());
