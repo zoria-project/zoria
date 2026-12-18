@@ -40,8 +40,9 @@ class Pages(unittest.TestCase):
         self.addCleanup(shutil.rmtree, rcdir, True)
         Path(rcdir, "rc").write_text("#!/bin/sh\n")
         Path(rcdir, "rc").chmod(0o755)
-        env = dict(os.environ, ZORIA_INSTALL_INSTALLED=installed, ZORIA_INSTALL_GITHUB=str(ROOT / "tests/fixtures/github"),
-                   ZORIA_DMI=dmi, TERM="xterm-256color", XDG_CACHE_HOME="/nonexistent/zoria-test-cache", PATH=f"{rcdir}:{os.environ['PATH']}")
+        env = dict(os.environ, ZORIA_INSTALL_INSTALLED=installed + " fuse3 fish mpv qt6-webengine bubblewrap", ZORIA_INSTALL_GITHUB=str(ROOT / "tests/fixtures/github"),
+                   ZORIA_DMI=dmi, TERM="xterm-256color", XDG_CACHE_HOME="/nonexistent/zoria-test-cache", PATH=f"{rcdir}:{os.environ['PATH']}",
+                   ZORIA_BASE_CONFIG_HOME="/nonexistent/zoria-test-config")     # what this computer kept of the parts plays no part
         env.pop("ZORIA_INSTALL_ANSWERS", None)
         env["NO_COLOR"] = "1" if mono else ""
         pid, fd = pty.fork()
@@ -97,6 +98,7 @@ class Pages(unittest.TestCase):
             ("How the session starts", "\r"),               # the desktop is chosen already
             ("Optional software", "j \r"),                   # the second terminal: foot
             ("What ZORIA's own features use", "\r"),        # none
+            ("How much of ZORIA", "j\r"),                   # part by part
             ("Parts of ZORIA", "j \r"),                      # rc (second, under the shells) switched
             ("Look at GitHub now", "j\r"),                   # Skip
         ])
@@ -108,8 +110,10 @@ class Pages(unittest.TestCase):
         self.assertIn("--plan: nothing was changed", tail)
         self.assertIn("can try anything", seen[0])
         self.assertIn("--uninstall", seen[0])
-        self.assertIn("Your shell", seen[6])
-        self.assertIn("fish", seen[6])
+        self.assertIn("(●) ZORIA full", seen[6])          # full unless something was left out before
+        self.assertIn("ZORIA minimal", seen[6])
+        self.assertIn("Your shell", seen[7])
+        self.assertIn("fish", seen[7])
         first = seen[1]
         self.assertIn("ZORIA", first)
         self.assertIn("installed", first)                    # wayfire is here already, and says so
@@ -127,7 +131,7 @@ class Pages(unittest.TestCase):
     def test_a_steam_deck_starts_on_cart_unless_told_otherwise(self):
         script = [("Welcome to ZORIA", "\r"), ("1 Compositors", "\r"), ("The look to start on", "\r"),
                   ("How the session starts", "\r"), ("Optional software", "\r"), ("What ZORIA's own features use", "\r"),
-                  ("Parts of ZORIA", "\r"), ("Look at GitHub now", "j\r")]
+                  ("How much of ZORIA", "\r"), ("Look at GitHub now", "j\r")]
         buf, seen = self.drive(script, dmi="Valve Jupiter 1")
         self.assertIn("(●) CART first", seen[3])            # suggested on a Steam Deck
         self.assertIn("Steam Deck or a Steam Machine", seen[3])
@@ -169,7 +173,7 @@ class Pages(unittest.TestCase):
             ("Optional software", "G"),
             ("ZORIA SDDM theme", " \r"),
             ("What ZORIA's own features use", "\r"),
-            ("Parts of ZORIA", "\r"),
+            ("How much of ZORIA", "\r"),
             ("Look at GitHub now", "j\r"),
             ("The plan", "q"),
         ], args=(), installed="quickshell wayfire sddm")

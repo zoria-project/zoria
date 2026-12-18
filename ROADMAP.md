@@ -2565,6 +2565,15 @@ review below are out of date. Only these remain:
       comes down in INDEX's own queue (`download`, curl into a hidden folder, moved in under a free name, never over a
       file; tests/test_files_queue.py).
 
+    **Done (2026-12-19), the second step, how much of ZORIA:** full, minimal or pick and choose (install.sh page 6, a
+    choice before the Parts page; `--yes` takes full). The programs are parts now (weles, index, lacquer, trawl, nox,
+    raven, cart beside fs, fish, rc, menu, cursors, icons, frames); each names the packages it needs and the plan asks
+    for those not installed. What was left out is kept in ~/.config/zoria/parts-out: the next run starts from it,
+    `scripts/build-apps.sh --chosen` (the session's build) skips it, `scripts/app.sh` says "left out: ./install.sh
+    --parts adds it", and its menu entries, links and fish files go. `./install.sh --parts` asks only that and sets up
+    only the parts (`zoria-helper install --parts-only`). Tests: test_install_wizard, test_install_pages,
+    test_installer (the parts alone, taken away and back), test_parts_chosen.
+
 11. **Showcase GIFs before the release, 2026-12-16.** The user: "nagraj
     kilka wow gifow przed releasem". Short loops (5–10 s, at most ~5 MB)
     for the README and the release page, recorded in private sessions at

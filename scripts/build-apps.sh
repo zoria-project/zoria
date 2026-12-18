@@ -5,14 +5,17 @@
 #   build-apps.sh [--if-stale] [--only NAME] [OUT_DIR]
 #       --if-stale   only an app whose source is newer than its program
 #       --only NAME  only that app (scripts/app.sh, before it starts one)
+#       --chosen     not the apps the installer left out (~/.config/zoria/parts-out; the session's build)
 set -eu
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 stale=0
 only=
+chosen=
 while [ $# -gt 0 ]; do
     case $1 in
         --if-stale) stale=1; shift ;;
         --only) only=$2; shift 2 ;;
+        --chosen) chosen=1; shift ;;
         *) break ;;
     esac
 done
@@ -21,11 +24,15 @@ out="${1:-$root/bin}"
 src="$root/tools/apps"
 mkdir -p "$out"
 cxx=${CXX:-c++}
+# the part an app belongs to (install.sh's Parts page): left out, --chosen does not build it
+part_of() { case $1 in dragnet) echo trawl ;; files) echo index ;; music) echo lacquer ;; *) echo "$1" ;; esac; }
+left_out() { grep -qx "$(part_of "$1")" "${ZORIA_BASE_CONFIG_HOME:-${XDG_CONFIG_HOME:-$HOME/.config}}/zoria/parts-out" 2>/dev/null; }
 build() {   # build NAME PKG-CONFIG-MODULES...   ($target, when set, names the program instead of zoria-NAME)
     name=$1; shift
     prog=${target:-zoria-$name}
     [ -f "$src/$name.cpp" ] || return 0
     [ -z "$only" ] || [ "$only" = "$name" ] || return 0
+    [ -z "$chosen" ] || ! left_out "$name" || return 0
     if [ "$stale" = 1 ] && [ -x "$out/$prog" ]; then
         # Editing Weles must not put an INDEX launch behind a full C++ build.
         newer=
@@ -89,6 +96,7 @@ build files Qt6Widgets                         # Native Qt 6 file manager (ROADM
 # scripts/app.sh music starts it like the others.
 build_shellac() {
     [ -z "$only" ] || [ "$only" = music ] || return 0
+    [ -z "$chosen" ] || ! left_out music || return 0
     s=${SHELLAC_SRC:-}
     if [ -z "$s" ]; then
         if [ -z "${ZORIA_PACKAGING:-}" ] && [ -f "$HOME/Projects/shellac/build.sh" ]; then s="$HOME/Projects/shellac"; else s="$root/vendor/shellac"; fi

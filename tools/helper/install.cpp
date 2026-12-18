@@ -23,6 +23,7 @@
 
 #include <cstdio>
 #include <set>
+#include <functional>
 #include <algorithm>
 #include <ctime>
 #include <filesystem>
@@ -393,6 +394,17 @@ static void writeText(const std::string& path, const std::string& text) {
 }
 
 namespace appentries {
+// whose an entry or a Nemo action is: left out, it is not written, and one written before is taken away
+static std::string partOf(const std::string& file) {
+    if (file == "dragnet.desktop") return "trawl";
+    if (file == "zoria-weles.desktop") return "weles";
+    if (file == "zoria-files.desktop") return "index";
+    if (file == "shellac.desktop") return "lacquer";
+    if (startsWith(file, "zoria-nox")) return "nox";
+    if (file == "zoria-raven.nemo_action") return "raven";
+    return "";
+}
+static std::function<bool(const std::string&)> g_keep = [](const std::string&) { return true; };
 static const char* ENTRIES[] = {"dragnet.desktop", "zoria-weles.desktop", "zoria-files.desktop", "shellac.desktop", "zoria-settings.desktop"};
 static const char* ICONS[] = {"zoria-dragnet.svg", "zoria-files.svg", "zoria-weles.svg", "shellac.svg", "zoria.svg"};   // zoria.svg: the shell's own mark (the session entries name it)
 // GLOAM and GRINDER were set aside as projects of their own (2026-12-09): the entries and icons an earlier install
@@ -468,6 +480,8 @@ std::vector<std::string> write(const std::string& root, const std::string& appsD
     if (!nemoDir.empty()) {
         makeDirs(nemoDir);
         for (auto name : NEMO_ACTIONS) {
+            std::string path0 = nemoDir + "/" + name;
+            if (!g_keep(partOf(name))) { if (exists(path0) && runsOurs(path0)) unlink(path0.c_str()); continue; }
             std::string text = readFile(g_root + "/integrations/nemo/" + name);
             for (size_t p = 0; (p = text.find("@SHELL@", p)) != std::string::npos; p += root.size()) text.replace(p, 7, root);
             std::string path = nemoDir + "/" + name;
@@ -481,6 +495,8 @@ std::vector<std::string> write(const std::string& root, const std::string& appsD
         done.push_back(icon);
     }
     for (auto name : ENTRIES) {
+        std::string path0 = appsDir + "/" + name;
+        if (!g_keep(partOf(name))) { if (exists(path0) && runsOurs(path0)) unlink(path0.c_str()); continue; }
         std::string text = readFile(g_root + "/integrations/applications/" + name);
         for (size_t p = 0; (p = text.find("@ROOT@", p)) != std::string::npos; p += root.size()) text.replace(p, 6, root);
         std::string path = appsDir + "/" + name;
@@ -540,11 +556,30 @@ int main(const std::vector<std::string>& args) {
 static bool g_fishProfile = true;
 // The parts of ZORIA's own setup that can be left out (install.sh's "Parts" page; --without and --with). Every one is
 // in unless left out, but for rc: it comes in only where an rc is installed, or when asked for with --with rc.
-static const std::vector<std::pair<std::string, std::string>> PARTS = {
-    {"cursors", "ZORIA's cursor themes"}, {"icons", "two mono icon themes"}, {"fs", "the desktop filesystem (zoriafs, the zoria CLI's files)"},
-    {"weles", "Weles, the editor"}, {"fish", "zoria in fish: commands and completions"}, {"rc", "zoria in rc: the same commands"},
-    {"frames", "Wayfire window frames"}, {"menu", "TRAWL, INDEX, Weles and LACQUER in the application menu"}};
+// ROADMAP 10: the programs that run as applications of their own are parts too. Minimal is the shell, the helper, the
+// presets and their themes, the cursors, icons and frames: none of the parts in APP_PARTS. Full is all of them. What
+// was left out is kept (~/.config/zoria/parts-out): the next run of the installer starts from it, the session builds
+// only what is in (scripts/build-apps.sh --chosen), and a program left out says so when started (scripts/app.sh).
+struct PartInfo { std::string name, what; std::vector<Dep> needs; };
+static const std::vector<PartInfo> PARTS = {
+    {"cursors", "ZORIA's cursor themes", {}}, {"icons", "two mono icon themes", {}},
+    {"fs", "the desktop filesystem (zoriafs) and the zoria command's files", {{"fusermount3", "fuse3", ""}}},
+    {"fish", "zoria in fish: commands and completions", {{"fish", "fish", ""}}}, {"rc", "zoria in rc: the same commands", {}},
+    {"frames", "Wayfire window frames", {}}, {"menu", "ZORIA's programs in the application menu", {}},
+    {"weles", "Weles (and MIN), the editor", {}}, {"index", "INDEX, the file manager", {}},
+    {"lacquer", "LACQUER, the music player", {{"/usr/lib/libmpv.so.2", "mpv", ""}}},
+    {"trawl", "TRAWL, the browser (Qt WebEngine, the heaviest)", {{"/usr/lib/libQt6WebEngineCore.so.6", "qt6-webengine", ""}}},
+    {"nox", "NOX, the agent", {{"bwrap", "bubblewrap", ""}}}, {"raven", "RAVEN, files between computers", {}},
+    {"cart", "CART's helper: Steam, files and the gamepad on the couch screen", {}}};
+static const std::set<std::string> APP_PARTS = {"fs", "fish", "rc", "menu", "weles", "index", "lacquer", "trawl", "nox", "raven", "cart"};
 static std::set<std::string> g_without, g_with;
+static std::string partsOutFile() { return config() + "/zoria/parts-out"; }
+static std::set<std::string> savedOut() {
+    std::set<std::string> out;
+    for (auto& l : split(readFile(partsOutFile()), '\n'))
+        if (!trim(l).empty()) out.insert(trim(l));
+    return out;
+}
 static bool rcInstalled() {
     for (const char* p : {"/opt/plan9/bin/rc", "/usr/lib/plan9/bin/rc", "/usr/local/plan9/bin/rc"}) if (access(p, X_OK) == 0) return true;
     return which("rc");
@@ -553,6 +588,13 @@ static bool part(const std::string& name) {
     if (g_without.count(name)) return false;
     if (name == "rc") return g_with.count(name) || rcInstalled();
     return true;
+}
+static void saveParts() {
+    if (g_without.empty()) { unlink(partsOutFile().c_str()); return; }
+    std::string text;
+    for (auto& n : g_without) text += n + "\n";
+    makeDirs(config() + "/zoria");
+    writeText(partsOutFile(), text);
 }
 static const char* FISH_PROFILE = "/fish/conf.d/zoria-profile.fish";
 static const char* EARLIER_FISH_PROFILES[] = {"/fish/conf.d/revish-profile.fish", "/fish/conf.d/zaiac-profile.fish"};   // never two
@@ -568,26 +610,34 @@ static int removeFishProfile(const std::string& home) {
     return gone;
 }
 
-static void installUser(const std::string& preset, const std::vector<std::string>& comps, bool stock, bool chosen) {
-    std::string key = !preset.empty() ? tokensKey(presets::publicName(preset)) : "";
-    std::string home = config();
-    setenv("ZORIA_BASE_CONFIG_HOME", home.c_str(), 1);    // the adapters write the real configuration, never a profile
-    {                                                       // what the shell left under its earlier names takes the name ZORIA first (ROADMAP 75)
-        std::string out;
-        if (runAll({"sh", g_root + "/scripts/rename-to-zoria.sh"}, out) == 0 && !trim(out).empty()) say(trim(out));
-    }
-    makeDirs(home + "/zoria");
+// The parts the user picked (install.sh's Parts page, or --parts-only on its own): each one in is set up, each one
+// left out is not, and what an earlier run set up for it goes (links and entries of ours only). The choice is kept.
+static bool removeWelesLinks() {
+    bool any = false;
     std::error_code ec;
-    if (rootWritable()) {                                   // a packaged ZORIA (/usr/share/zoria) is root's and ready
-        std::vector<std::string> scripts = {g_root + "/install.sh"};
-        for (auto& e : fs::directory_iterator(g_root + "/scripts", ec))
-            if (e.path().extension() == ".sh" || e.path().extension() == ".fish") scripts.push_back(e.path().string());
-        for (auto& s : scripts) {
-            struct stat st;
-            if (stat(s.c_str(), &st) == 0) chmod(s.c_str(), st.st_mode | 0111);
-        }
+    for (const auto& pair : std::initializer_list<std::pair<const char*, const char*>>{{"/weles", "/bin/zoria-weles"}, {"/min", "/bin/zoria-min"}}) {
+        const auto editorLink = env("HOME") + "/.local/bin" + pair.first;
+        const auto to = fs::read_symlink(editorLink, ec);
+        const auto prog = to.filename().string();            // also a link made under the shell's earlier names
+        if ((to == g_root + pair.second || to == g_root + "/bin/zoria-weles" || prog == "revish-weles" || prog == "revish-min" || prog == "zaiac-weles")
+            && unlink(editorLink.c_str()) == 0) { row("removed", editorLink); any = true; }
+        ec.clear();
     }
-    say("== user-level setup");
+    return any;
+}
+static bool removeFishFiles(const std::string& home) {
+    bool any = false;
+    std::error_code ec;
+    for (const auto& [path, mark] : {std::pair<std::string, std::string>{home + "/fish/conf.d/zoria.fish", "# conf.d/zoria.fish"},
+                                    {home + "/fish/completions/zoria.fish", "# completions/zoria.fish"}}) {
+        std::string text;
+        if (!fs::is_symlink(path, ec) && readFile(path, text) && text.rfind(mark, 0) == 0 && unlink(path.c_str()) == 0) any = true;
+        ec.clear();
+    }
+    return any;
+}
+static void installParts(const std::string& home, const std::vector<std::string>& comps) {
+    std::error_code ec;
     if (part("cursors")) row("cursor themes copied", std::to_string(copyCursors()));
     else row("cursor themes", "left out");
     if (!part("icons")) row("mono icon themes", "left out");
@@ -680,11 +730,52 @@ static void installUser(const std::string& preset, const std::vector<std::string
         int st = runAll({"sh", g_root + "/scripts/build-wayfire-deco.sh", "--if-stale"}, out);
         row("Wayfire window frames", st == 0 ? "built (zoria-deco)" : "not built, the stock ones are used: " + lastLine(out, "needs wayfire's headers and c++"));
     }
-    row("private profile", profile::prepare("hyprland"));
     if (rootWritable() && part("menu")) {                   // a package brings these in /usr/share
+        appentries::g_keep = [](const std::string& p) { return p.empty() || part(p); };
         appentries::install(g_root);
-        row("TRAWL, INDEX, Weles, LACQUER", "in the application menu (Settings → Default apps makes them the defaults, if you like); Send to NOX in Nemo");
+        std::string in;
+        for (auto [p, name] : {std::pair{"trawl", "TRAWL"}, {"index", "INDEX"}, {"weles", "Weles"}, {"lacquer", "LACQUER"}})
+            if (part(p)) in += (in.empty() ? "" : ", ") + std::string(name);
+        row(in.empty() ? "application menu" : in, in.empty() ? "ZORIA's settings only (its programs are left out)"
+                                                : "in the application menu (Settings → Default apps makes them the defaults, if you like)"
+                                                  + std::string(part("nox") ? "; Send to NOX in Nemo" : ""));
+    } else if (rootWritable() && !appentries::remove().empty()) row("application menu", "ZORIA's entries taken away (left out)");
+    if (!part("weles") && removeWelesLinks()) row("Weles", "its links in ~/.local/bin taken away");
+    if (!part("fish") && removeFishFiles(home)) row("fish CLI & completions", "taken away (left out)");
+    if (!part("rc") && g_without.count("rc") && fs::is_regular_file(home + RC_PROFILE, ec) && unlink((home + RC_PROFILE).c_str()) == 0)
+        row("rc", "taken away (left out)");
+    if (!part("fish") && !part("rc")) for (const char* name : {"zoria", "zaiac"}) {
+        const std::string link = env("HOME") + "/.local/bin/" + name;
+        if (fs::read_symlink(link, ec) == fs::path(g_root + "/scripts/zoria.fish") && unlink(link.c_str()) == 0) row("zoria command", link + " taken away");
+        ec.clear();
     }
+    for (auto [p, name] : {std::pair{"index", "INDEX"}, {"lacquer", "LACQUER"}, {"trawl", "TRAWL"}, {"nox", "NOX"}, {"raven", "RAVEN"}, {"cart", "CART's helper"}})
+        if (!part(p)) row(name, "left out (./install.sh --parts adds it)");
+    saveParts();
+}
+
+static void installUser(const std::string& preset, const std::vector<std::string>& comps, bool stock, bool chosen) {
+    std::string key = !preset.empty() ? tokensKey(presets::publicName(preset)) : "";
+    std::string home = config();
+    setenv("ZORIA_BASE_CONFIG_HOME", home.c_str(), 1);    // the adapters write the real configuration, never a profile
+    {                                                       // what the shell left under its earlier names takes the name ZORIA first (ROADMAP 75)
+        std::string out;
+        if (runAll({"sh", g_root + "/scripts/rename-to-zoria.sh"}, out) == 0 && !trim(out).empty()) say(trim(out));
+    }
+    makeDirs(home + "/zoria");
+    std::error_code ec;
+    if (rootWritable()) {                                   // a packaged ZORIA (/usr/share/zoria) is root's and ready
+        std::vector<std::string> scripts = {g_root + "/install.sh"};
+        for (auto& e : fs::directory_iterator(g_root + "/scripts", ec))
+            if (e.path().extension() == ".sh" || e.path().extension() == ".fish") scripts.push_back(e.path().string());
+        for (auto& s : scripts) {
+            struct stat st;
+            if (stat(s.c_str(), &st) == 0) chmod(s.c_str(), st.st_mode | 0111);
+        }
+    }
+    say("== user-level setup");
+    installParts(home, comps);
+    row("private profile", profile::prepare("hyprland"));
     std::string seeded = seedSettings(preset.empty() ? "standard" : preset, chosen);
     row("shell settings", !seeded.empty() ? "started on " + presets::publicName(preset.empty() ? "standard" : preset) : "kept (already there)");
     try {
@@ -937,7 +1028,8 @@ static const char* HELP =
     "  --no-fish-profile  leave out (and take away) the profile for interactive fish: ls, ll and la through eza\n"
     "  --without PARTS  leave these parts of ZORIA's own setup out, comma-separated (--parts lists them)\n"
     "  --with PARTS     ask for parts that are not in by default (rc, where no rc is installed)\n"
-    "  --parts          the parts: name, what it is, 1 when in by default\n"
+    "  --parts          the parts: name, what, in now, packages it needs, in full, in minimal (tab-separated)\n"
+    "  --parts-only     set up only the parts (with --without and --with): install.sh --parts\n"
     "  --uninstall      remove the ZORIA parts from your compositor configuration\n"
     "  --deps-json      print every dependency and whether it is installed, as JSON\n"
     "\nFor install.sh's own questions (it reads these; you need not):\n"
@@ -947,7 +1039,7 @@ static const char* HELP =
 
 namespace installer {
 int main(const std::vector<std::string>& args) {
-    bool check = false, noStock = false, labwc = false, sddm = false, greeter = false, system = false, uninst = false, depsJson = false, noPackages = false;
+    bool check = false, noStock = false, labwc = false, sddm = false, greeter = false, system = false, uninst = false, depsJson = false, noPackages = false, partsOnly = false;
     bool padWake = false;
     std::string preset, iface;
     for (size_t i = 0; i < args.size(); i++) {
@@ -965,15 +1057,25 @@ int main(const std::vector<std::string>& args) {
         else if ((a == "--without" || a == "--with") && i + 1 < args.size()) {
             auto& into = a == "--without" ? g_without : g_with;
             for (auto& name : split(args[++i], ',')) {
-                if (std::none_of(PARTS.begin(), PARTS.end(), [&](auto& p) { return p.first == name; })) { fprintf(stderr, "no part called %s (--parts lists them)\n", name.c_str()); return 2; }
+                if (std::none_of(PARTS.begin(), PARTS.end(), [&](auto& p) { return p.name == name; })) { fprintf(stderr, "no part called %s (--parts lists them)\n", name.c_str()); return 2; }
                 into.insert(name);
             }
         }
         else if (a == "--parts") {
-            for (auto& [name, what] : PARTS) printf("%s\t%s\t%d\n", name.c_str(), what.c_str(), name == "rc" ? (rcInstalled() ? 1 : 0) : 1);
+            // name, what it is, 1 when it is in now (as last picked; at first: as full), the packages it needs (install.sh
+            // asks for those not installed), 1 when full takes it, 1 when minimal takes it
+            const auto out = savedOut();
+            for (auto& p : PARTS) {
+                std::string missing;
+                for (auto& d : p.needs) missing += (missing.empty() ? "" : " ") + d.package;
+                const bool full = p.name == "rc" ? rcInstalled() : true;
+                printf("%s\t%s\t%d\t%s\t%d\t%d\n", p.name.c_str(), p.what.c_str(), out.count(p.name) ? 0 : full ? 1 : 0, missing.c_str(), full ? 1 : 0,
+                       APP_PARTS.count(p.name) ? 0 : 1);
+            }
             return 0;
         }
         else if (a == "--uninstall") uninst = true;
+        else if (a == "--parts-only") partsOnly = true;
         else if (a == "--deps-json") depsJson = true;
         else if (a == "--deps-tsv") {
             auto cell = [](std::string s) { for (auto& c : s) if (c == '\t' || c == '\n') c = ' '; return s; };
@@ -1017,6 +1119,13 @@ int main(const std::vector<std::string>& args) {
         if (depsJson) { printf("%s\n", py::dumps(deps()).c_str()); return 0; }
         if (geteuid() == 0) { fprintf(stderr, "Run this as your own user, not as root: it sets up your home directory.\n"); return 1; }
         if (uninst) { uninstall(); return 0; }
+        if (partsOnly) {                                   // install.sh --parts: the parts alone, nothing else of the setup
+            say("== the parts of ZORIA");
+            std::vector<std::string> comps;                 // as report() finds them, without its table
+            for (auto& d : COMPOSITORS) if (present(d.what)) comps.push_back(lower(d.what));
+            installParts(config(), comps);
+            return 0;
+        }
         if (!preset.empty()) {
             try { presets::publicName(preset); } catch (const std::out_of_range& e) { fprintf(stderr, "%s\n", e.what()); return 1; }
         }

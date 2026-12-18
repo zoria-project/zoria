@@ -18,7 +18,10 @@ EVERY = {"hyprland", "wayfire", "alacritty", "foot", "kitty", "nemo", "dolphin",
 
 
 class Wizard(unittest.TestCase):
-    def run_(self, answers, installed="quickshell hyprland", args=("--plan",), dmi="Some Laptop"):
+    PART_PACKAGES = " fuse3 fish mpv qt6-webengine bubblewrap"              # what ZORIA's parts need (install --parts), here unless a test says
+
+    def run_(self, answers, installed="quickshell hyprland", args=("--plan",), dmi="Some Laptop", parts_need=True, config=None):
+        installed += self.PART_PACKAGES if parts_need else ""
         with tempfile.TemporaryDirectory() as tmp:
             a = Path(tmp) / "answers"
             a.write_text("\n".join(answers) + "\n")
@@ -27,7 +30,8 @@ class Wizard(unittest.TestCase):
             rc.write_text("#!/bin/sh\n")
             rc.chmod(0o755)
             env = dict(os.environ, ZORIA_INSTALL_ANSWERS=str(a), ZORIA_INSTALL_INSTALLED=installed, ZORIA_INSTALL_GITHUB=str(ROOT / "tests/fixtures/github"),
-                       ZORIA_DMI=dmi, NO_COLOR="1", XDG_CACHE_HOME=str(Path(tmp) / "cache"), PATH=f"{rc.parent}:{os.environ['PATH']}")
+                       ZORIA_DMI=dmi, NO_COLOR="1", XDG_CACHE_HOME=str(Path(tmp) / "cache"), PATH=f"{rc.parent}:{os.environ['PATH']}",
+                       ZORIA_BASE_CONFIG_HOME=str(config or Path(tmp) / "config"))
             r = subprocess.run(["sh", str(ROOT / "install.sh"), *args], env=env, capture_output=True, text=True, timeout=120, stdin=subprocess.DEVNULL)
             self.assertFalse((Path(tmp) / "cache/zoria/install").exists(), "--plan downloads nothing")
             self.assertEqual(r.returncode, 0, r.stderr[-400:])
@@ -103,11 +107,12 @@ class Wizard(unittest.TestCase):
     def test_many_categories_make_one_list_of_whole_names(self):
         # "a" in one group and numbers in the next was what glued nemo+mpv and imv+podman into one word
         answers = ["2", "", "", "a", "1", "", "a", "", "1", "a", "a", "", "", "n"]
-        got = self.packages(self.run_(answers))
+        got = self.packages(self.run_(answers, installed="quickshell hyprland fuse3 fish qt6-webengine bubblewrap", parts_need=False))
         self.assertEqual(got, ["wayfire", "alacritty", "foot", "kitty", "nemo", "mpv", "yt-dlp", "imv", "podman", "llama-cpp", "sddm", "greetd"])
-        everything = self.packages(self.run_(["a", "", ""] + ["a"] * 8 + ["", "", "n"], installed="quickshell"))
-        self.assertEqual(set(everything), EVERY)                                   # every name whole: none is two names run together
-        self.assertEqual(len(everything), len(EVERY))                              # and each once
+        everything = self.packages(self.run_(["a", "", ""] + ["a"] * 8 + ["", "", "n"], installed="quickshell", parts_need=False))
+        want = EVERY | set(self.PART_PACKAGES.split())                             # the parts' own (full) with them, mpv once
+        self.assertEqual(set(everything), want)                                    # every name whole: none is two names run together
+        self.assertEqual(len(everything), len(want))                               # and each once
 
     def test_a_feature_picked_by_its_number_is_the_one_installed(self):
         # an entry of two packages (tesseract and its data) used to shift every number after it by one
@@ -186,7 +191,7 @@ class Wizard(unittest.TestCase):
         self.assertEqual(parts[:2], ["cursors", "icons"])
         for shell in ("fish", "rc"):
             self.assertIn(shell, parts)
-        out = self.run_(self.QUIET[:12] + [f"{parts.index('fish') + 1} 2", "", "n"])
+        out = self.run_(self.QUIET[:12] + ["p", f"{parts.index('fish') + 1} 2", "", "n"])
         plan = self.plan(out)
         self.assertRegex(plan, r"parts\s+left out: icons, fish")
         self.assertNotIn("icon themes", plan)                                     # left out, so not promised
@@ -195,6 +200,34 @@ class Wizard(unittest.TestCase):
         text = (ROOT / "install.sh").read_text()
         self.assertIn('[ -n "$without" ] && set -- "$@" --without "$without"', text)
         self.assertIn('[ -n "$with" ] && set -- "$@" --with "$with"', text)
+
+    # ---- full, minimal or part by part (ROADMAP 10)
+    APPS = ["fs", "fish", "rc", "menu", "weles", "index", "lacquer", "trawl", "nox", "raven", "cart"]
+
+    def test_minimal_leaves_every_program_out_and_asks_for_none_of_their_packages(self):
+        plan = self.plan(self.run_(self.QUIET[:12] + ["m", "n"], parts_need=False))
+        self.assertRegex(plan, r"parts\s+left out: " + ", ".join(self.APPS) + "\n")
+        self.assertIn("nothing to add", plan)
+        self.assertIn("icon themes", plan)                                       # the themes stay: they are the shell's
+
+    def test_full_asks_for_what_its_programs_need(self):
+        for answers in (self.QUIET, self.QUIET[:12] + ["f", "n"]):
+            plan = self.plan(self.run_(answers, parts_need=False))
+            self.assertNotIn("left out", plan)
+            self.assertEqual(self.packages(self.run_(answers, parts_need=False)), ["fuse3", "fish", "mpv", "qt6-webengine", "bubblewrap"])
+
+    def test_the_last_choice_is_where_the_next_run_starts(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "zoria").mkdir()
+            (Path(tmp) / "zoria/parts-out").write_text("trawl\nnox\n")
+            out = self.run_(self.QUIET, config=tmp)                                # Enter: as kept, part by part
+            self.assertIn("Enter = p", out)
+            self.assertRegex(self.plan(out), r"parts\s+left out: trawl, nox\n")
+            names = [ln.split("\t")[0] for ln in subprocess.run([str(ROOT / "bin/zoria-helper"), "install", "--parts"], capture_output=True, text=True,
+                                                                env=dict(os.environ, ZORIA_BASE_CONFIG_HOME=tmp)).stdout.splitlines()]
+            out = self.run_(self.QUIET[:12] + ["p", f"{names.index('trawl') + 1}", "", "n"], config=tmp)   # TRAWL ticked again
+            self.assertRegex(self.plan(out), r"parts\s+left out: nox · added: trawl")
+            self.assertNotIn("left out", self.plan(self.run_([], args=("--plan", "--yes"), config=tmp)))  # --yes: full
 
     def test_the_setup_refuses_a_part_it_does_not_know(self):
         r = subprocess.run([str(ROOT / "bin/zoria-helper"), "install", "--without", "nothing-like-it"], capture_output=True, text=True)
@@ -300,16 +333,17 @@ class Wizard(unittest.TestCase):
 
     def test_no_one_to_ask_is_the_setup_alone_as_before(self):
         text = (ROOT / "install.sh").read_text()
-        self.assertIn('if [ ! -t 0 ] && [ -z "$yes" ] && [ -z "$plan_only" ] && [ -z "${ZORIA_INSTALL_ANSWERS:-}" ]; then', text)
+        self.assertIn('if [ ! -t 0 ] && [ -z "$yes" ] && [ -z "$plan_only" ] && [ -z "$parts_mode" ] && [ -z "${ZORIA_INSTALL_ANSWERS:-}" ]; then', text)
         r = subprocess.run(["sh", str(ROOT / "install.sh"), "--check"], capture_output=True, text=True, timeout=120, stdin=subprocess.DEVNULL)
         self.assertNotIn("1. Compositors", r.stdout)
 
     def test_root_commands_wait_for_a_yes(self):
         text = (ROOT / "install.sh").read_text()
-        self.assertLess(text.index('ask "Run what needs root with sudo (packages, the login-screen entries)? [y/N]"'), text.index('sudo pacman -S --needed "$@" </dev/tty'))
+        self.assertLess(text.index('ask "Run what needs root with sudo (packages, the login-screen entries)? [y/N]"'), text.rindex('sudo pacman -S --needed "$@" </dev/tty'))
+        self.assertLess(text.index('ask "Install the packages with sudo? [y/N]"'), text.index('sudo pacman -S --needed "$@" </dev/tty'))   # --parts: its own
         self.assertIn("(no one to ask: nothing is run with sudo; the commands are printed)", text)
         runs = [ln for ln in text.splitlines() if ln.lstrip().startswith("sudo ")]
-        self.assertEqual(len(runs), 2)                                             # the two transactions, each behind that question
+        self.assertEqual(len(runs), 3)                                             # the two transactions, each behind that question; --parts' own
         self.assertTrue(all("|| stop " in ln for ln in runs))
 
 

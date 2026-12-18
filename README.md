@@ -38,12 +38,22 @@ the preset palette and font. Use PgUp and PgDn to read a long plan before confir
 Use `NO_COLOR=1` for monochrome pages or `--plain` for line prompts.
 
 The first page is a welcome: it lists what can be undone (presets, desktop edits, backups, `--uninstall`), so
-try what looks interesting. The **Parts** page lets you leave out pieces of ZORIA itself: the cursor and icon
-themes, the desktop filesystem, Weles, the window frames, the menu entries, and the shell the `zoria` command
-lives in, fish, rc or both. rc is ticked where one is installed (9base or plan9port). Without the pages:
+try what looks interesting. Then **how much of ZORIA**:
+
+- **full:** everything (what `--yes` takes);
+- **minimal:** the shell, its presets and the themes made from them (terminals, GTK, Qt, KDE, the login look), the
+  cursors, icons and frames, and no program that runs as an application of its own;
+- **pick and choose:** the **Parts** page, one part at a time: the cursor and icon themes, the desktop filesystem
+  and the `zoria` command, the shell it lives in (fish, rc or both; rc is ticked where one is installed), the
+  window frames, the menu entries, and each program (Weles, INDEX, LACQUER, TRAWL, NOX, RAVEN, CART's helper).
+  A part says which packages it would add.
+
+What you picked is kept (`~/.config/zoria/parts-out`): the next run starts from it, the session builds only what is
+in, and a program left out says so when started. To change it later, only the parts:
 
 ```sh
-./install.sh --without icons,fish --with rc    # names from: bin/zoria-helper install --parts
+./install.sh --parts                           # full, minimal or part by part, and the packages they need
+./install.sh --without icons,fish --with rc    # in the full setup; names from: bin/zoria-helper install --parts
 ```
 
 Then log out and pick **ZORIA (Hyprland)** or **ZORIA (Wayfire)**.

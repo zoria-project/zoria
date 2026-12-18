@@ -33,7 +33,7 @@ if [ ! -x "$root/bin/zoria-helper" ] && [ -w "$root" ]; then
     nice -n 10 sh "$root/scripts/build-helper.sh" --if-stale >&2 || true
 fi
 [ -w "$root" ] && ( nice -n 19 sh "$root/scripts/build-imaging.sh" --if-stale >/dev/null 2>&1 9>&- & )   # pictures (tools/imaging, Qt): no hurry
-[ -w "$root" ] && ( nice -n 19 sh "$root/scripts/build-apps.sh" --if-stale >/dev/null 2>&1 9>&- & )      # the shell's own programs (tools/apps, Qt): no hurry either
+[ -w "$root" ] && ( nice -n 19 sh "$root/scripts/build-apps.sh" --if-stale --chosen >/dev/null 2>&1 9>&- & )      # the shell's own programs (tools/apps, Qt): no hurry either
 XDG_CONFIG_HOME=$("$root/bin/zoria-helper" profile prepare "$comp") || exit 1
 XDG_STATE_HOME=$("$root/bin/zoria-helper" profile state "$comp") || exit 1
 export XDG_CONFIG_HOME XDG_STATE_HOME

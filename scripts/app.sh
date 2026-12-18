@@ -10,6 +10,13 @@ if [ -w "$root" ] && [ -f "$root/tools/apps/$name.cpp" ]; then
 fi
 if [ ! -x "$root/bin/zoria-$name" ]; then
     up=$(printf %s "$name" | tr a-z A-Z)
+    case $name in dragnet) part=trawl ;; files) part=index ;; music) part=lacquer ;; *) part=$name ;; esac
+    if grep -qx "$part" "${ZORIA_BASE_CONFIG_HOME:-${XDG_CONFIG_HOME:-$HOME/.config}}/zoria/parts-out" 2>/dev/null; then
+        msg="$(printf %s "$part" | tr a-z A-Z) was left out of this installation: ./install.sh --parts adds it"
+        echo "app.sh: $msg" >&2
+        notify-send -a "$name" "$(printf %s "$part" | tr a-z A-Z) LEFT OUT" "$msg" 2>/dev/null
+        exit 1
+    fi
     case $name in
         dragnet) needs="Qt 6 WebEngine: sudo pacman -S --needed qt6-webengine" ;;
         music) needs="ffmpeg (and mpv to play): sudo pacman -S --needed mpv ffmpeg" ;;

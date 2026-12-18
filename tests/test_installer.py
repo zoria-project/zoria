@@ -88,6 +88,35 @@ class Installer(unittest.TestCase):
         self.assertTrue((self.home / ".local/bin/zoria").is_symlink())
         self.assertFalse((self.home / ".config/fish/conf.d/zoria.fish").exists())
 
+    def test_the_parts_alone_later_take_away_and_bring_back(self):
+        """./install.sh --parts (ROADMAP 10): only the parts change; minimal takes ZORIA's programs away, full brings them back."""
+        def parts(answer):
+            a = self.home / "answers"
+            a.write_text(answer + "\ny\n")
+            r = run(self.home, "--parts", env={"ZORIA_INSTALL_ANSWERS": str(a), "ZORIA_INSTALL_INSTALLED": "fuse3 fish mpv qt6-webengine bubblewrap", "NO_COLOR": "1"})
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertNotIn("1. Compositors", r.stdout)
+            return r.stdout
+        out = parts("f")
+        self.assertIn("as they are", out)
+        self.assertTrue((self.home / ".config/fish/conf.d/zoria.fish").is_file())
+        self.assertTrue((self.home / ".local/share/applications/dragnet.desktop").is_file())
+        self.assertFalse((self.home / ".config/zoria/parts-out").exists())     # full keeps nothing to remember
+        out = parts("m")
+        self.assertIn("left out: fs, fish", out)
+        kept = (self.home / ".config/zoria/parts-out").read_text().split()
+        self.assertEqual(sorted(kept), sorted(["fs", "fish", "menu", "weles", "index", "lacquer", "trawl", "nox", "raven", "cart"]))   # rc: none here, out by itself
+        self.assertFalse((self.home / ".config/fish/conf.d/zoria.fish").exists())
+        self.assertFalse((self.home / ".local/share/applications/dragnet.desktop").exists())
+        self.assertFalse((self.home / ".local/bin/weles").is_symlink())
+        self.assertFalse((self.home / ".local/bin/zoria").is_symlink())
+        self.assertEqual((self.home / ".config/hypr/hyprland.lua").read_text(), LUA)   # nothing else of the setup is touched
+        self.assertFalse((self.home / ".config/zoria/preset").exists())
+        out = parts("f")
+        self.assertIn("added: fs, fish", out)
+        self.assertTrue((self.home / ".config/fish/conf.d/zoria.fish").is_file())
+        self.assertFalse((self.home / ".config/zoria/parts-out").exists())
+
     def test_stock_parts_are_marked_and_your_lines_stay(self):
         run(self.home)
         lua = (self.home / ".config/hypr/hyprland.lua").read_text()

@@ -7,6 +7,7 @@
 #   ./install.sh --yes         no questions: what is installed already, the default preset, no extras
 #   ./install.sh --sddm        include the ZORIA theme for SDDM in the full setup
 #   ./install.sh --sddm-only   apply just the login theme for the active preset (or --preset NAME)
+#   ./install.sh --parts       only the parts of ZORIA: full, minimal or part by part, added or taken away later
 #   ./install.sh --check       only report what is installed and what is missing
 #   ./install.sh --uninstall   remove the ZORIA parts again
 #   ./install.sh --no-fish-profile   with any of the above that install: leave out the profile for interactive fish
@@ -74,7 +75,7 @@ fi
 
 # ---- the old one-shot forms go straight to the setup, as before
 sddm_theme=""; theme_only=""; system=""
-plan_only=""; yes=""; preset=""; pass=""; want_next=""; plain=""; interface=""; pad_wake=""
+plan_only=""; yes=""; preset=""; pass=""; want_next=""; plain=""; interface=""; pad_wake=""; parts_mode=""
 for a in "$@"; do
     if [ "$want_next" = interface ]; then interface=$a; want_next=""; continue; fi
     if [ -n "$want_next" ]; then preset=$a; want_next=""; continue; fi
@@ -88,6 +89,7 @@ for a in "$@"; do
             say "                   add --plan to preview the change without applying it"
             exec "$helper" install --help ;;
         --plan) plan_only=1 ;;
+        --parts) parts_mode=1 ;;
         --plain) plain=1 ;;
         --yes|-y) yes=1 ;;
         --check|--uninstall|--deps-json|--deps-tsv|--github-repos|--github-packages) exec "$helper" install "$@" ;;
@@ -124,7 +126,7 @@ setup() {
     exec "$helper" install "$@"
 }
 # No one to ask (a script, a pipe) and no questions wanted: the setup alone, exactly as before the questions existed
-if [ ! -t 0 ] && [ -z "$yes" ] && [ -z "$plan_only" ] && [ -z "${ZORIA_INSTALL_ANSWERS:-}" ]; then
+if [ ! -t 0 ] && [ -z "$yes" ] && [ -z "$plan_only" ] && [ -z "$parts_mode" ] && [ -z "${ZORIA_INSTALL_ANSWERS:-}" ]; then
     # Without a wizard there is no final sudo choice. Honour the explicit flag.
     [ -z "$system" ] || pass="$pass--system$nl"
     [ -z "$interface" ] || pass="$pass--interface$nl$interface$nl"
@@ -144,7 +146,7 @@ have() {            # is this package on the computer
     if [ -n "${ZORIA_INSTALL_INSTALLED+x}" ]; then case " $ZORIA_INSTALL_INSTALLED " in *" $1 "*) return 0 ;; *) return 1 ;; esac; fi
     pacman -Qq "$1" >/dev/null 2>&1
 }
-command -v pacman >/dev/null 2>&1 || [ -n "${ZORIA_INSTALL_INSTALLED+x}" ] || {
+command -v pacman >/dev/null 2>&1 || [ -n "${ZORIA_INSTALL_INSTALLED+x}" ] || [ -n "$parts_mode" ] || {
     if [ -n "$plan_only" ]; then
         say "Package planning requires pacman. --plan: nothing was changed."
         exit 0
@@ -250,6 +252,16 @@ wrap() { printf '%s\n' "$1" | fold -s -w $((width - 9)) | sed 's/[[:space:]]*$//
 say "${A}ZORIA${N}  ${B}SETUP${N}   ·   Hyprland / Wayfire"
 say "${D}Nothing is installed or changed until you have seen the plan and said yes.${N}"
 
+wanted=""                                   # every package asked for: one a line
+want() {
+    if [ "$1" = "@sddm" ]; then sddm_theme=1; return; fi
+    for p in $1; do wanted="$wanted$p$nl"; done
+}
+want_all() { old=$IFS; IFS=$nl; for e in $1; do IFS=$old; want "$e"; IFS=$nl; done; IFS=$old; }
+stop() { say ""; say "${R}$1${N}"; say "Nothing more was done: fix that and run the installer again (what was installed stays)."; exit 1; }
+
+# ./install.sh --parts: only the Parts page, the packages its parts need, and the parts set up; nothing else is asked
+if [ -z "$parts_mode" ]; then
 # ---------------------------------------------------------------------------------------------- welcome
 # Before the questions: what is safe to try. Every choice below can be undone, so the page invites trying things.
 welcome="Pick what looks interesting, not what looks safe: nothing here is for good.
@@ -272,12 +284,6 @@ if [ -z "$ui" ]; then
     printf '%s\n' "$welcome" | while IFS= read -r line; do printf '%s  · %s%s\n' "$D" "$line" "$N"; done
 fi
 
-wanted=""                                   # every package asked for: one a line
-want() {
-    if [ "$1" = "@sddm" ]; then sddm_theme=1; return; fi
-    for p in $1; do wanted="$wanted$p$nl"; done
-}
-want_all() { old=$IFS; IFS=$nl; for e in $1; do IFS=$old; want "$e"; IFS=$nl; done; IFS=$old; }
 
 # ---------------------------------------------------------------------------------------------- 1. the compositors
 title "1. Compositors" "Hyprland and Wayfire. At least one; you pick one at login."
@@ -464,26 +470,56 @@ else
     want_all "$picked"
 fi
 
+fi      # not --parts
 # ---------------------------------------------------------------------------------------------- 6. the parts of ZORIA itself
-title "6. Parts of ZORIA" "Everything is in unless you leave it out; run the installer again to add a part later."
-parts=$("$helper" install --parts 2>/dev/null)
+# Three ways (ROADMAP 10): full, everything; minimal, the shell with its presets and themes and no program that runs as
+# an application of its own; pick and choose, part by part. --yes takes full. What was picked last time is kept
+# (~/.config/zoria/parts-out), so a later run, or ./install.sh --parts on its own, starts from it.
+title "6. Parts of ZORIA" "Full, minimal, or part by part; run the installer again (or ./install.sh --parts) to change it later."
+parts=$("$helper" install --parts 2>/dev/null)          # name, what, in now, missing packages, in full, in minimal
 part_names=$(first_column "$parts")
-on_parts=$(printf '%s\n' "$parts" | awk -F'\t' '$3 == 1 { print $1 }')
-[ -z "$on_parts" ] || on_parts="$on_parts$nl"
-parts_entries() {   # parts_entries NAMES -> "name<TAB>what" lines of those parts
-    printf '%s\n' "$parts" | while IFS=$tab read -r name what dflt; do
-        case "$nl$1$nl" in *"$nl$name$nl"*) printf '%s\t%s%s\n' "$name" "$what" "$([ "$name" = rc ] && [ "$dflt" != 1 ] && printf ' (no rc here yet: 9base or plan9port)')" ;; esac
+column_names() { printf '%s\n' "$parts" | awk -F'\t' -v c="$1" '$c == 1 { print $1 }'; }
+on_parts=$(column_names 3); [ -z "$on_parts" ] || on_parts="$on_parts$nl"
+full_parts=$(column_names 5); [ -z "$full_parts" ] || full_parts="$full_parts$nl"
+minimal_parts=$(column_names 6); [ -z "$minimal_parts" ] || minimal_parts="$minimal_parts$nl"
+parts_entries() {   # parts_entries NAMES -> "name<TAB>what" lines of those parts, with the packages each would add
+    printf '%s\n' "$parts" | while IFS=$tab read -r name what now needs full minimal; do
+        case "$nl$1$nl" in *"$nl$name$nl"*)
+            adds=""; for p in $needs; do have "$p" || adds="$adds${adds:+ }$p"; done
+            printf '%s\t%s%s%s\n' "$name" "$what" "$([ "$name" = rc ] && [ "$full" != 1 ] && printf ' (no rc here yet: 9base or plan9port)')" \
+                "$([ -n "$adds" ] && printf ' · adds %s' "$adds")" ;; esac
     done
 }
+part_missing() { printf '%s\n' "$parts" | awk -F'\t' -v n="$1" '$1 == n { print $4 }'; }
 shells="fish${nl}rc"
 others=$(printf '%s\n' "$part_names" | grep -vx -e fish -e rc)
+same_set() { [ "$(printf '%s' "$1" | sort)" = "$(printf '%s' "$2" | sort)" ]; }
+if same_set "$on_parts" "$full_parts"; then how=full; elif same_set "$on_parts" "$minimal_parts"; then how=minimal; else how=pick; fi
+[ -z "$yes" ] || how=full
 picked_parts=$on_parts
-if [ -n "$parts" ]; then
+if [ -n "$parts" ] && [ -z "$yes" ]; then
+    if [ -n "$ui" ]; then
+        { printf 'I\tfull\tZORIA full\tevery part: the shell and all its programs\t%s\n' "$([ "$how" = full ] && printf on)"
+          printf 'I\tpick\tPick and choose\tpart by part, on the next page; each says what it adds\t%s\n' "$([ "$how" = pick ] && printf on)"
+          printf 'I\tminimal\tZORIA minimal\tthe shell, its presets and their themes; no program of its own\t%s\n' "$([ "$how" = minimal ] && printf on)"
+        } > "$spec"
+        if page one 6 "How much of ZORIA" "All of it, the shell alone, or part by part. Run the installer again (or ./install.sh --parts) to change it."; then
+            how=$(printf '%s' "$picked" | sed -n 1p)
+        fi
+    fi
+    if [ -z "$ui" ]; then
+        case "$how" in full) d=f ;; minimal) d=m ;; *) d=p ;; esac
+        ask "${D}f = full (every part), m = minimal (the shell alone), p = pick part by part; Enter = $d:${N}"
+        case "$reply" in f|F) how=full ;; m|M) how=minimal ;; p|P) how=pick ;; esac
+    fi
+fi
+case "$how" in full) picked_parts=$full_parts ;; minimal) picked_parts=$minimal_parts ;; esac
+if [ -n "$parts" ] && [ "$how" = pick ] && [ -z "$yes" ]; then
     if [ -n "$ui" ]; then
         { printf 'H\tYour shell: zoria and styx in it (one or both)\n'
-          parts_entries "$shells" | while IFS=$tab read -r name what; do printf 'I\t%s\t%s\t%s\t%s\n' "$name" "$name" "$what" "$(case "$nl$on_parts$nl" in *"$nl$name$nl"*) printf on ;; esac)"; done
+          parts_entries "$shells" | while IFS=$tab read -r name what; do printf 'I\t%s\t%s\t%s\t%s\n' "$name" "$name" "$what" "$(case "$nl$picked_parts$nl" in *"$nl$name$nl"*) printf on ;; esac)"; done
           printf 'H\tThe rest of ZORIA\n'
-          parts_entries "$others" | while IFS=$tab read -r name what; do printf 'I\t%s\t%s\t%s\t%s\n' "$name" "$name" "$what" "$(case "$nl$on_parts$nl" in *"$nl$name$nl"*) printf on ;; esac)"; done
+          parts_entries "$others" | while IFS=$tab read -r name what; do printf 'I\t%s\t%s\t%s\t%s\n' "$name" "$name" "$what" "$(case "$nl$picked_parts$nl" in *"$nl$name$nl"*) printf on ;; esac)"; done
         } > "$spec"
         if page multi 6 "Parts of ZORIA" "Ticked parts are installed. Untick what you do not want; run the installer again any time to add it."; then picked_parts=$picked; fi
     fi
@@ -518,9 +554,42 @@ without=""; with=""
 for p in $part_names; do
     case "$nl$picked_parts" in
         *"$nl$p$nl"*) case "$nl$on_parts$nl" in *"$nl$p$nl"*) ;; *) with="$with${with:+,}$p" ;; esac ;;
-        *) without="$without${without:+,}$p" ;;
+        *) case "$nl$full_parts$on_parts" in *"$nl$p$nl"*) without="$without${without:+,}$p" ;; esac ;;   # rc with no rc here: out by itself
     esac
 done
+for p in $picked_parts; do m=$(part_missing "$p"); [ -z "$m" ] || want "$m"; done     # what a part needs comes with it
+
+# ---------------------------------------------------------------------------------------------- --parts: its own short plan
+if [ -n "$parts_mode" ]; then
+    packages=$(printf '%s' "$wanted" | awk 'NF && !seen[$0]++' | while IFS= read -r p; do have "$p" || printf '%s\n' "$p"; done)
+    title "The plan"
+    if [ -n "$packages" ]; then say "  ${B}packages${N}      sudo pacman -S --needed $(oneline "$packages")"; else say "  ${B}packages${N}      ${D}nothing to add${N}"; fi
+    if [ -z "$without$with" ]; then say "  ${B}parts${N}         as they are: $(oneline "$picked_parts" | sed 's/ /, /g')"
+    else
+        [ -z "$without" ] || say "  ${B}parts${N}         left out: $(printf '%s' "$without" | sed 's/,/, /g')"
+        [ -z "$with" ] || say "  ${B}parts${N}         added: $(printf '%s' "$with" | sed 's/,/, /g')"
+    fi
+    [ -n "$plan_only" ] && { say ""; say "${D}--plan: nothing was changed.${N}"; exit 0; }
+    ask "
+${B}Go on?${N} [y/N]"
+    case "$reply" in y|Y|yes|Yes) ;; *) [ -n "$yes" ] || { say "Nothing was changed."; exit 0; } ;; esac
+    if [ -n "$packages" ]; then
+        root_ok=""
+        if [ -z "$yes" ]; then ask "Install the packages with sudo? [y/N]"; case "$reply" in y|Y|yes|Yes) root_ok=1 ;; esac; fi
+        if [ -n "$root_ok" ]; then
+            old_ifs=$IFS; IFS=$nl
+            # shellcheck disable=SC2086
+            set -- $packages
+            IFS=$old_ifs
+            sudo pacman -S --needed "$@" </dev/tty || stop "pacman did not install the packages."
+        else say ""; say "${B}Run this as well:${N}"; say "  sudo pacman -S --needed $(oneline "$packages")"; fi
+    fi
+    say ""
+    set -- --parts-only
+    [ -n "$without" ] && set -- "$@" --without "$without"
+    [ -n "$with" ] && set -- "$@" --with "$with"
+    exec "$helper" install "$@"
+fi
 
 # ---------------------------------------------------------------------------------------------- 7. the author's other programs
 title "7. More from the same author" "github.com/Re-V0, as it is today. Arch packages from each program's latest release."
@@ -672,7 +741,6 @@ else
     fi
     case "$reply" in y|Y|yes|Yes) root_ok=1 ;; esac
 fi
-stop() { say ""; say "${R}$1${N}"; say "Nothing more was done: fix that and run the installer again (what was installed stays)."; exit 1; }
 
 if [ -n "$packages" ]; then
     if [ -n "$root_ok" ]; then
