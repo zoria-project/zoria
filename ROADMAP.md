@@ -2621,7 +2621,8 @@ GLOAM (58, 60) are outside this count.
     turns empty (its owner closed). A browser clears the selection and then offers the new copy, and the keeper's
     `wl-copy` of the last one could land after it: Ctrl+V then pasted the copy before. The keeper now waits a moment
     and gives it back only when the clipboard is still empty (`scripts/clip-keeper.sh`, `tests/test_clip_keeper.py`).
-    To confirm on the desktop: if it happens again, note what was pasted (the copy before, nothing, plain text).
+    The user confirmed the symptom the same day: what was pasted was the copy before, as plain text only, which is
+    exactly the keeper's `wl-copy` of cliphist's last entry (cliphist keeps the text, not the browser's rich types).
 201. **REDLINE has no sub-presets** (the user, 2026-12-18). Every other family has up to two (PRESETS D39: new ones
     in the spirit of D34, loosely after the family, never the folded old variants). New, so after the freeze: two
     concepts shown first, names offered as choices.
