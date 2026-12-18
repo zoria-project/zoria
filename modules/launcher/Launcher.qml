@@ -96,7 +96,10 @@ PanelWindow {
     readonly property int panelRoom: (Config.barHeight
         + 2 * Config.barInset
         + Theme.shadow) + 8
-    readonly property real safeTop: cornerAtBottom ? 6 : panelRoom
+    readonly property real safeTop: Config.barPosition === "top" ? panelRoom : 6
+    // a bar on the left or right edge (ROADMAP 7.2): the corner menu stands beside it
+    readonly property int leftRoom: Config.barPosition === "left" ? DeskWidgets.barKeeps : 0
+    readonly property int rightRoom: Config.barPosition === "right" ? DeskWidgets.barKeeps : 0
     readonly property real dockRoom: separateDock && Config.dockStyle !== "none" && Config.dockStyle !== "nextstep"
         ? Config.dockIconSize * Math.max(1, Config.dockHoverScale) + 30
           + (Config.dockLabels ? Theme.fontSmall + 4 : 0) + Config.barMargin : 0
@@ -272,9 +275,9 @@ PanelWindow {
           js: a => Reminders.addLine(a) },
         { name: "notes",        desc: "SCRIBE — markdown scratchpad",            js: () => Panels.setOpen("notes", true) },
         { name: "media",        desc: "TAPEDECK — media center",                  js: () => Panels.setOpen("media", true) },
-        { name: "web",          arg: "url or search", optional: true, desc: "DRAGNET — browser; opens the page or a search", js: a => Panels.run("web", a ? ["--open", a] : ["--show"]) },
-        { name: "music",        arg: "file", optional: true, desc: "SHELLAC — the music player: your library, playlists and equaliser; plays the argument", js: a => Quickshell.execDetached(["sh", Quickshell.shellPath("scripts/app.sh"), "music"].concat(a ? [a] : [])) },
-        { name: "netmon",       desc: "SONAR — live network monitor",             js: () => Panels.setOpen("net", true) },
+        { name: "web",          arg: "url or search", optional: true, desc: "TRAWL — browser; opens the page or a search", js: a => Panels.run("web", a ? ["--open", a] : ["--show"]) },
+        { name: "music",        arg: "file", optional: true, desc: "LACQUER — the music player: your library, playlists and equaliser; plays the argument", js: a => Quickshell.execDetached(["sh", Quickshell.shellPath("scripts/app.sh"), "music"].concat(a ? [a] : [])) },
+        { name: "netmon",       desc: "FATHOM — live network monitor",             js: () => Panels.setOpen("net", true) },
         { name: "dl",           arg: "url", optional: true, desc: "SIPHON — downloads; a link adds it to the queue", js: a => { if (a) Downloads.add(a, "auto"); Panels.setOpen("dl", true) } },
         { name: "sched",        desc: "ALMANAC — systemd timers and cron",        js: () => Panels.setOpen("sched", true) },
         { name: "jobs",         desc: "show background jobs",                    jobs: true },
@@ -657,7 +660,7 @@ PanelWindow {
         active: Config.launcherStyle === "cascade"
         visible: root.cascadeMode
         opacity: rev.progress
-        x: Config.launcherCorner === "right" ? parent.width - width - root.cornerInset : root.cornerInset
+        x: Config.launcherCorner === "right" ? parent.width - width - root.cornerInset - root.rightRoom : root.cornerInset + root.leftRoom
         y: root.cornerAtBottom ? parent.height - root.safeBottom - height : root.safeTop
         sourceComponent: CascadeMenu { launcher: root }
     }
@@ -670,7 +673,7 @@ PanelWindow {
         transform: Translate { x: rev.dx; y: rev.dy }
         ceremonial: true
         x: root.fullscreenMode ? 0 : root.cornerMode
-            ? (Config.launcherCorner === "right" ? parent.width - width - root.cornerInset : root.cornerInset)
+            ? (Config.launcherCorner === "right" ? parent.width - width - root.cornerInset - root.rightRoom : root.cornerInset + root.leftRoom)
             : Math.round((parent.width - width) / 2)
         y: root.fullscreenMode ? root.safeTop : root.cornerMode
             ? (root.cornerAtBottom
@@ -1272,7 +1275,7 @@ PanelWindow {
                         StartLink { Layout.fillWidth: true; ink: root.glassStart ? "white" : Theme.fg; label: "Music"; onClicked: { Ui.launcher = false; Icons.openFolder((Quickshell.env("HOME") || "/") + "/Music") } }
                         Rectangle { Layout.fillWidth: true; height: 1; color: root.glassStart ? Qt.alpha("white", 0.25) : Theme.lineDim }
                         StartLink { Layout.fillWidth: true; ink: root.glassStart ? "white" : Theme.fg; label: "Administrative Tools"; onClicked: { Ui.launcher = false; if (!Ui.admin) Ui.toggleAdmin() } }
-                        StartLink { Layout.fillWidth: true; ink: root.glassStart ? "white" : Theme.fg; label: "Control Panel"; onClicked: { Ui.launcher = false; Panels.setOpen("cfg", true) } }
+                        StartLink { Layout.fillWidth: true; ink: root.glassStart ? "white" : Theme.fg; label: "Settings"; onClicked: { Ui.launcher = false; Panels.setOpen("cfg", true) } }
                         StartLink { Layout.fillWidth: true; ink: root.glassStart ? "white" : Theme.fg; label: "Quick Settings"; onClicked: { Ui.launcher = false; Ui.sidebar = true } }
                         Item { Layout.fillHeight: true }
                         ShutdownButton {

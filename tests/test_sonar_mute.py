@@ -75,7 +75,7 @@ ShellRoot {
                                     stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=12)
             self.assertIn("switch and cli ok", result.stdout, result.stdout[-1600:])
             self.assertIn("action ok", result.stdout, result.stdout[-1600:])
-            self.assertEqual((root / "notices").read_text().count("mute=Mute SONAR"),1)
+            self.assertEqual((root / "notices").read_text().count("mute=Mute FATHOM"),1)
             saved = next(root.rglob("settings.json"))
             self.assertIs(json.loads(saved.read_text())["config.sonarNewHosts"], False)
 

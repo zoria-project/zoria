@@ -81,12 +81,37 @@ function __zoria_namespaces
     end
 end
 
+# The tree's paths come from the table of nodes (`zoriafs nodes`, tools/fs/nodes.hpp); a '*' is filled from the mount.
+function __zoria_nodes
+    set -l cli (command -s zoria)
+    for candidate in (command -s zoriafs) (path resolve "$cli" 2>/dev/null | path dirname)/../bin/zoriafs "$HOME/.config/quickshell/revish/bin/zoriafs" /usr/share/revish/bin/zoriafs
+        if test -x "$candidate"
+            "$candidate" nodes 2>/dev/null
+            return
+        end
+    end
+end
 function __zoria_fs_paths
     set -l m (__zoria_mnt)
-    if test -d "$m"
-        for p in (command find "$m" -maxdepth 2 -mindepth 1 2>/dev/null)
-            string replace -- "$m/" "" "$p"
+    for row in (__zoria_nodes)
+        set -l f (string split \t -- "$row")
+        test "$f[1]" = /; and continue
+        if string match -q -- '*\**' "$f[1]"
+            set -l parent (string replace -r '/\*$' '' -- "$f[1]")
+            if not string match -q -- '*\**' "$parent"; and test -d "$m/$parent"
+                for name in (command ls -1 "$m/$parent" 2>/dev/null)
+                    printf '%s/%s\t%s\n' "$parent" "$name" "$f[9]"
+                end
+            end
+        else
+            printf '%s\t%s\n' "$f[1]" "$f[9]"
         end
+    end | sort -u
+end
+function __zoria_remote_controls
+    for row in (__zoria_nodes)
+        set -l f (string split \t -- "$row")
+        test "$f[8]" = 9p-rw; and string replace -- '*' KEY "$f[1]"
     end
 end
 
@@ -121,7 +146,7 @@ end
 complete -c zoria -n "__fish_seen_subcommand_from edit weles min send pipe plumb styx" -F
 complete -c zoria -n "__fish_seen_subcommand_from file index" -a "(__fish_complete_directories)"
 complete -c zoria -n "__fish_seen_subcommand_from wire wires; and __fish_seen_subcommand_from lint view loop live check preview run test start" -F
-complete -c zoria -n "__fish_seen_subcommand_from nine 9p; and __fish_seen_subcommand_from send write" -a "workspace media/ctl audio/ctl"
+complete -c zoria -n "__fish_seen_subcommand_from nine 9p; and __fish_seen_subcommand_from send write" -a "(__zoria_remote_controls)"
 complete -c zoria -n "__fish_seen_subcommand_from nine 9p; and __fish_seen_subcommand_from host serve" -l controls -d "Allow scoped desktop writes"
 complete -c zoria -n "__fish_seen_subcommand_from nine 9p; and __fish_seen_subcommand_from tail watch" -a "preset workspace focus panel sonar audio timer tasks"
 complete -c zoria -n "__fish_seen_subcommand_from disk drive" -l host -r -d "SSH host"

@@ -242,6 +242,7 @@ Singleton {
 
     property var rows: []
     property string text: ""        // text-view output
+    property string textAnsi: ""    // the same with its colours (the text view paints them)
     property string info: ""        // short status in the header (e.g. "ufw active")
     property string hint: ""
     property string filter: ""
@@ -258,6 +259,7 @@ Singleton {
     function resetPane() {
         rows = []
         text = ""
+        textAnsi = ""
         info = ""
         filter = ""
         rowIndex = 0
@@ -307,7 +309,7 @@ Singleton {
             done: (out, code) => {
                 if (pane !== c) return
                 loading = false
-                if (c.view === "text") { text = stripAnsi(out); return }
+                if (c.view === "text") { text = stripAnsi(out); textAnsi = out; return }
                 if (c.info) info = c.info(out)
                 rows = c.parse(out)
                 if (rows.length === 0) hint = code !== 0 ? "query failed (exit " + code + ") — see terminal" : (c.empty || "")

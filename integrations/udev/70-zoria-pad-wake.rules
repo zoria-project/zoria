@@ -1,0 +1,28 @@
+# 70-zoria-pad-wake.rules — a USB gamepad may wake the computer from sleep (ZORIA, CART; ROADMAP 187).
+#
+# Installed by install.sh when the session starts in CART (--interface cart), or with --pad-wake:
+#   sudo install -Dm644 integrations/udev/70-zoria-pad-wake.rules /etc/udev/rules.d/70-zoria-pad-wake.rules
+#   sudo udevadm control --reload
+#   sudo udevadm trigger --action=change --subsystem-match=input --property-match=ID_INPUT_JOYSTICK=1
+# Taken out with:  sudo rm -f /etc/udev/rules.d/70-zoria-pad-wake.rules   (what it switched on stays until the pad is
+# plugged in again or the computer restarts)
+#
+# Only gamepads, never every USB device: the rule matches an input device that systemd's input_id (60-input-id.rules)
+# calls a joystick, on the USB bus (ID_BUS, 60-persistent-input.rules; a Bluetooth pad behind a USB adapter is not:
+# that would let the adapter, and with it every Bluetooth mouse, wake the machine), that is neither a keyboard nor a
+# mouse. A mouse or a keyboard is not touched.
+# udev sets attributes only on the device of the event, so the USB device above the pad (the first folder up the tree
+# with an idVendor) gets power/wakeup=enabled from RUN.
+#
+# The host controller: a USB device can wake the machine only if its xHCI controller (the PCI device of class 0x0c03xx
+# above it) may wake it too. On most computers it already may (/proc/acpi/wakeup lists it as XHC* *enabled). Only
+# where it says "disabled" does the same RUN switch it on: the second loop below, and only while a gamepad is there.
+# The hubs on the way are left alone; the kernel lets hubs wake by default. Note that with the controller allowed, a
+# hub may also wake the machine when something is plugged in or out; devices whose own power/wakeup is disabled (your
+# mouse and keyboard, unless you switched them on) still cannot.
+#
+# Bluetooth pads rarely wake a PC (the adapter would have to stay powered and the firmware allow it): not handled here.
+# The firmware may need "USB wake" or "Wake on USB" switched on as well. CART's settings show the state the pad's
+# port is in (modules/cart/pad.py says "wake enabled|disabled|blocked|unknown").
+
+ACTION=="add|change", SUBSYSTEM=="input", KERNEL=="input[0-9]*", SUBSYSTEMS=="usb", ENV{ID_BUS}=="usb", ENV{ID_INPUT_JOYSTICK}=="1", ENV{ID_INPUT_KEYBOARD}!="1", ENV{ID_INPUT_MOUSE}!="1", RUN+="/bin/sh -c 'case $$DEVPATH in */bluetooth/*) exit 0 ;; esac; d=/sys$$DEVPATH; while [ $$d != /sys ]; do if [ -f $$d/idVendor ]; then echo enabled > $$d/power/wakeup; break; fi; d=$${d%%/*}; done; while [ $$d != /sys ]; do case x$$(cat $$d/class 2>/dev/null) in x0x0c03*) [ x$$(cat $$d/power/wakeup 2>/dev/null) = xdisabled ] && echo enabled > $$d/power/wakeup; break ;; esac; d=$${d%%/*}; done; exit 0'"

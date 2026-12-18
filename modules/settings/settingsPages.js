@@ -114,7 +114,10 @@ var pages = {
             { title: "Touchpad", keys: ["gestures", "gestureFingers", "gestureUp", "gestureDown", "gesturePinchIn", "gesturePinchOut"] }
         ] },
     "SHORTCUTS": { title: "Shortcuts", icon: 0xF09FA, about: "Your own global key bindings" },
-    "SESSION": { title: "Session", icon: 0xF0009, about: "What happens when you log in" },
+    "SESSION": { title: "Session", icon: 0xF0009, about: "What happens when you log in",
+        sections: [
+            { title: "CART, the couch screen", keys: ["cartAtStart", "cartPadGuide", "cartMusicKeeps"] }
+        ] },
     "TIME": { title: "Date and time", icon: 0xF0150, about: "Time zone and clock synchronisation" },
     "LANGUAGE": { title: "Language", icon: 0xF05CA, about: "Regional formats and locale" },
     "ACCESSIBILITY": { title: "Accessibility", icon: 0xF02E6, about: "Keyboard aids and visual cues" },
@@ -178,7 +181,9 @@ var titles = {
     qtPreset: "Qt and KDE", gtkPreset: "GTK 3 and 4",
     themeToKde: "KDE applications", themeToTerminal: "Alacritty", themeToShell: "fish", themeToZed: "Zed",
     terminalPalette: "Terminal palette", wallpaperTheme: "New wallpaper, new palette", wallpaperThemeOpposite: "Contrast side",
-    wallpaperDir: "Wallpaper folder", adminEmbeddedTerminal: "Built-in terminal for admin tasks"
+    wallpaperDir: "Wallpaper folder", adminEmbeddedTerminal: "Built-in terminal for admin tasks",
+    cartAtStart: "Start in CART", cartPadGuide: "Guide button opens CART",
+    cartMusicKeeps: "Music keeps playing after CART"
 }
 
 // One line under the title where the label alone does not say enough.
@@ -192,7 +197,7 @@ var notes = {
     dockPerDesktop: "A minimised window is always listed. On labwc the shell learns each window's workspace as you use it",
     dockRunning: "Besides the pinned ones",
     dockPins: "Desktop file names, separated by commas",
-    mediaBrowsers: "Off: only real players (Spotify, SHELLAC and the like) show in the bar, here and under the media keys. On: a tab that plays counts too",
+    mediaBrowsers: "Off: only real players (LACQUER, mpv and the like) show in the bar, here and under the media keys. On: a tab that plays counts too",
     dockPinsPerWorkspace: "Pin from the dock's menu; a workspace with no pins of its own shows the shared ones",
     dockLayer: "Bottom: windows can cover it",
     launcherWideWidth: "Size of the wide palette launcher", launcherWideHeight: "Size of the wide palette launcher",
@@ -209,6 +214,9 @@ var notes = {
     scrim: "#AARRGGBB", shadowColor: "#AARRGGBB",
     workspaceNames: "Separated by commas",
     reducedMotion: "Fewer and shorter animations everywhere",
+    cartAtStart: "The session opens on the couch screen, for a gamepad and a television; leaving it reaches the desktop",
+    cartPadGuide: "From the desktop, the guide button (the logo in the middle of the pad) opens CART",
+    cartMusicKeeps: "The music CART plays goes on when you leave it; the bar, the media keys and playerctl steer it",
     uiScale: "Scales the bar, dock, launcher, panels and text independently of screen resolution",
     frameScale: "Scales window title bars, frame buttons and borders across open windows",
     adminEmbeddedTerminal: "Run admin commands in the shell instead of an external terminal",
@@ -235,8 +243,11 @@ var optionNames = {
     "switchKey.grp:win_space_toggle": "Super + Space", "switchKey.grp:caps_toggle": "Caps Lock", "switchKey.grp:alt_caps_toggle": "Alt + Caps Lock",
     "launcherStyle.menu": "Menu with categories", "launcherStyle.grid": "Full-screen grid", "launcherStyle.two-pane": "Glass two-pane menu",
     "launcherStyle.columns": "Column browser", "launcherStyle.cascade": "Plain cascading menu", "launcherStyle.palette": "Palette (a field and a list)", "launcherStyle.looking-glass": "One cascading column", "launcherStyle.deck": "Deck with an inspector",
-    "terminalPalette.aero": "Sky glass", "terminalPalette.tahoe": "Porcelain dark", "terminalPalette.tahoe-light": "Porcelain light",
+    "terminalPalette.rio": "Brass", "terminalPalette.tahoe": "Porcelain dark", "terminalPalette.tahoe-light": "Porcelain light",
     "terminalPalette.nextstep": "Slab workspace", "terminalPalette.bsd": "Black/red",
+    "frameVariant.Sky": "Dawn", "frameVariant.Twilight": "Dusk", "frameVariant.Sea": "Tide", "frameVariant.Leaf": "Moss",
+    "frameVariant.Lime": "Citrus", "frameVariant.Pumpkin": "Ember", "frameVariant.Blush": "Rose", "frameVariant.Violet": "Iris",
+    "frameVariant.Slate": "Flint", "frameVariant.Frost": "Rime",
     "notificationStyle.motif": "Message bar",
     "metaKey.plasma": "Plasma's launcher"
 }

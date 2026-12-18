@@ -101,8 +101,8 @@ PanelWindow {
     anchors { top: true; right: true; bottom: true }
     readonly property int barRoom: Config.barHeight + 2 * Config.barMargin
     margins {
-        top: Config.barPosition === "bottom" ? Math.max(6, Config.barMargin) : barRoom + Theme.shadow + 6
-        right: Config.barMargin
+        top: Config.barPosition !== "top" ? Math.max(6, Config.barMargin) : barRoom + Theme.shadow + 6
+        right: Config.barMargin + (Config.barPosition === "right" ? DeskWidgets.barKeeps : 0)      // beside a bar on the right edge (ROADMAP 7.2)
         // Reserve the space in the layer-surface itself. A visual margin on
         // the Box still left an invisible input window over the bottom bar.
         bottom: Config.barMargin + root.bottomSurfaceRoom
@@ -178,7 +178,7 @@ PanelWindow {
                 visible: !root.cardsStyle
                 TypeText {
                     Layout.fillWidth: true
-                    content: root.classicStyle ? "CONTROL PANEL"
+                    content: root.classicStyle ? "CONTROL"
                         : root.dashboardStyle ? "// SYSTEM DASHBOARD"
                         : root.compactStyle ? "// QUICK CONTROL"
                         : "// CONTROL"

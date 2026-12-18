@@ -106,7 +106,9 @@ class NineP(unittest.TestCase):
                     p.terminate()
 
     def test_scoped_controls(self):
-        for path, value in [("workspace","3"), ("panels/notes/ctl","open"), ("media/ctl","pause")]:
+        # the same values as a write on the mount (nodes.hpp's formProblem): toggle and +N too
+        for path, value in [("workspace","3"), ("panels/notes/ctl","open"), ("panels/notes/ctl","toggle"), ("media/ctl","pause"),
+                            ("audio/ctl","volume +5")]:
             target = self.root/path
             target.parent.mkdir(parents=True,exist_ok=True)
             target.write_bytes(b"untouched")
@@ -117,7 +119,7 @@ class NineP(unittest.TestCase):
             self.assertEqual(ack,dict(path=path,value=value,accepted=True))
             self.assertEqual(target.read_text(),value)
         for path,value in [("workspace","0"),("workspace","-1"),("workspace","2x"),("workspace","1000"),
-                           ("preset","VESPER"),("panels/notes/ctl","toggle"),("panels/../ctl","open"),
+                           ("preset","VESPER"),("panels/notes/ctl","shut"),("panels/../ctl","open"),
                            ("media/ctl","other"),("ctl","open"),("clip/now","edit"),("events","fake")]:
             self.cli("9p","write",path,value,ok=False)
         target = self.root/"workspace"

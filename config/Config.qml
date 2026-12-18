@@ -17,7 +17,7 @@ Singleton {
     property int baseBarHeight: 44
     readonly property int barHeight: Math.max(20, Math.round(baseBarHeight * uiScaleFactor))
     property int barMargin: 6
-    property string barPosition: "top"        // "top" | "bottom" (dropdowns follow)
+    property string barPosition: "top"        // "top" | "bottom" | "left" | "right" (dropdowns follow; 7.2: a side bar stands its groups in a column)
     // panel+dock = panel plus a separate dock; panel = one integrated task panel;
     // bar = panel without the application strip. Position is a separate setting.
     property string desktopLayout: "panel+dock"
@@ -76,6 +76,11 @@ Singleton {
     // panels of your own on any edge (modules/bar/UserPanel.qml, services/DeskWidgets.qml):
     // {id, edge: top|bottom|left|right, float, align: start|center|end, hide: never|autohide, reserve, blocks: [...]}
     property var userPanels: []
+    // 7.2: the chips of the bar's status island, in the order they stand (modules/bar/Island.qml arrange()); a chip left
+    // out keeps its default place. The bar and the dock are entries of the panel list (services/DeskWidgets.qml panels)
+    // whose fields are the settings they always had (barPosition, barIslands, barMargin, dockStyle, dockVisibility…).
+    readonly property var barStatusChips: ["net", "bt", "vol", "mic", "bat", "kbd", "clip", "shot", "nite", "tray"]
+    property var barStatusOrder: ["net", "bt", "vol", "mic", "bat", "kbd", "clip", "shot", "nite", "tray"]
     // Qt date/time format strings (see Qt.formatDateTime)
     property string clockFormat: "HH:mm"
     property string clockDateFormat: ""       // "ddd dd MMM" etc., empty = time only
@@ -386,6 +391,25 @@ Singleton {
     property string terminal: "alacritty"
     property string fileManager: "revish-files"   // INDEX, the shell's own (the user, 2026-12-10: the panels still opened another one)
 
+    // 7.7 cart
+    // CART (services/Cart.qml) starts a Steam game inside gamescope when asked: the default here, and a game's own choice
+    // in cartGamescopeGames (appid -> { on, full, scale, fps }; a key left out takes the default). Without gamescope
+    // installed the game starts as usual and CART says why.
+    property bool cartGamescope: false            // games from CART run in gamescope
+    property bool cartGamescopeFull: true         // full screen (-f)
+    property string cartGamescopeScale: "fit"     // fit | stretch | integer (-S)
+    property int cartGamescopeFps: 0              // frame limit (-r); 0 = none
+    property var cartGamescopeGames: ({})
+
     // --- first run (modules/help/Welcome.qml): shown once, at the first start of a session; >welcome opens it again ---
     property bool welcomeDone: false
+
+    // 7.7 default: CART as the default interface (install.sh's "Interface" page, Settings → Session). cartAtStart opens
+    // CART when the session starts (leaving it reaches the desktop); cartPadGuide lets the pad's guide button open CART
+    // from the desktop (modules/cart/pad.py --guide; on when CART is the default interface).
+    property bool cartAtStart: false
+    property bool cartPadGuide: false
+    // CART's own music player (services/Cart.qml) is an MPRIS player while it has a track: leaving CART keeps the music
+    // playing, steered from the bar, the media keys or playerctl. Off: the music stops when CART is left.
+    property bool cartMusicKeeps: true
 }

@@ -110,6 +110,55 @@ class Installer(unittest.TestCase):
         state = next((self.home / ".local/state/revish/native/quickshell/by-shell").glob("*"))
         self.assertTrue(list(state.glob("settings.json.before-install-*")))
 
+    def test_the_interface_is_written_and_kept(self):
+        # ROADMAP Open work 7.7: CART first opens CART at the start and lets the guide button open it from the desktop
+        path = {"PATH": f"{self.home}/bin:{os.environ['PATH']}"}
+        run(self.home, env=path)
+        self.assertNotIn("config.cartAtStart", self.settings())                  # not asked: the desktop, nothing written
+        r = run(self.home, "--interface", "cart", env=path)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("CART first", r.stdout)
+        self.assertIs(self.settings()["config.cartAtStart"], True)
+        self.assertIs(self.settings()["config.cartPadGuide"], True)
+        run(self.home, "--preset", "rio", env=path)                                 # a new look keeps how the session starts
+        self.assertEqual(self.settings()["config.presetName"], "RIO")
+        self.assertIs(self.settings()["config.cartAtStart"], True)
+        run(self.home, "--interface", "desktop", env=path)
+        self.assertIs(self.settings()["config.cartAtStart"], False)
+        self.assertIs(self.settings()["config.cartPadGuide"], True)               # the guide button stays as it was
+        self.assertEqual(self.settings()["config.presetName"], "RIO")              # and nothing else changed
+        self.assertEqual(run(self.home, "--interface", "tv").returncode, 2)
+
+    def fake_sudo(self):
+        """A sudo of this test's in ~/bin: it writes down what it was asked to run and runs nothing (no real /etc)."""
+        (self.home / "bin").mkdir(exist_ok=True)
+        log = self.home / "sudo.log"
+        (self.home / "bin/sudo").write_text(f'#!/bin/sh\nprintf "%s\\n" "$*" >> "{log}"\n')
+        (self.home / "bin/sudo").chmod(0o755)
+        return log
+
+    def test_cart_first_installs_the_pad_wake_rule_through_sudo(self):
+        # ROADMAP 187: the rule is one of the setup's root steps, run with sudo only with --system (install.sh's yes)
+        log = self.fake_sudo()
+        path = {"PATH": f"{self.home}/bin:{os.environ['PATH']}"}
+        rule = f"{ROOT}/integrations/udev/70-zoria-pad-wake.rules"
+        r = run(self.home, "--interface", "desktop", env=path)
+        self.assertNotIn("70-zoria-pad-wake.rules", r.stdout)                     # the desktop: not asked for
+        r = run(self.home, "--interface", "cart", env=path)                         # no --system: printed, not run
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn(f"sudo install -Dm644 {rule} /etc/udev/rules.d/70-zoria-pad-wake.rules", r.stdout)
+        self.assertIn("pad wake", r.stdout)
+        self.assertFalse(log.exists())
+        r = run(self.home, "--interface", "cart", "--system", env=path)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        ran = log.read_text().splitlines()
+        self.assertIn(f"install -Dm644 {rule} /etc/udev/rules.d/70-zoria-pad-wake.rules", ran)
+        self.assertIn("udevadm control --reload", ran)
+        self.assertIn("udevadm trigger --action=change --subsystem-match=input --property-match=ID_INPUT_JOYSTICK=1", ran)
+        log.unlink()
+        r = run(self.home, "--pad-wake", "--system", env=path)                     # on the desktop, asked for
+        self.assertIn(f"install -Dm644 {rule} /etc/udev/rules.d/70-zoria-pad-wake.rules", log.read_text().splitlines())
+
     def test_no_stock_leaves_your_files_alone(self):
         run(self.home, "--no-stock")
         self.assertEqual((self.home / ".config/hypr/hyprland.lua").read_text(), LUA)
@@ -489,6 +538,24 @@ class PacmanHookTests(unittest.TestCase):
             self.assertEqual(len(hook), 1)
             self.assertEqual(hook[0][:3], ["sudo", "install", "-Dm644"])
         self.assertFalse([c for c in wayfire if installer.HOOK in c])
+
+    def test_the_pad_wake_rule_is_a_root_command_only_when_asked(self):
+        import installer
+        with tempfile.TemporaryDirectory() as tmp:
+            os.environ["XDG_CACHE_HOME"] = tmp
+            try:
+                plain, _ = installer.root_commands([], [], ["wayfire"])
+                wake, _ = installer.root_commands([], [], ["wayfire"], pad_wake=True)
+            finally:
+                os.environ.pop("XDG_CACHE_HOME", None)
+        self.assertEqual(installer.PAD_WAKE_RULE, "/etc/udev/rules.d/70-zoria-pad-wake.rules")
+        self.assertFalse([c for c in plain if installer.PAD_WAKE_RULE in c or "udevadm" in c])
+        if Path("/usr/lib/udev/rules.d/70-zoria-pad-wake.rules").exists():
+            self.skipTest("a package brought the rule")
+        rule = [c for c in wake if installer.PAD_WAKE_RULE in c]
+        self.assertEqual(rule, [["sudo", "install", "-Dm644", str(ROOT / "integrations/udev/70-zoria-pad-wake.rules"), installer.PAD_WAKE_RULE]])
+        self.assertIn(["sudo", "udevadm", "control", "--reload"], wake)
+        self.assertLess(wake.index(rule[0]), wake.index(["sudo", "udevadm", "control", "--reload"]))
 
 
 if __name__ == "__main__":

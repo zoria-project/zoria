@@ -282,13 +282,13 @@ Singleton {
           options: ["hud", "glass", "flat", "bevel", "slab"] },
         { group: "LOOK", target: "config", key: "motionStyle", type: "enum", label: "motion family",
           options: ["none", "snappy", "fluid", "mechanical", "ritual"] },
-        { group: "LOOK", target: "config", key: "scannerStyle", type: "enum", label: "window scanner, window menu and SONAR's map",
+        { group: "LOOK", target: "config", key: "scannerStyle", type: "enum", label: "window scanner, window menu and FATHOM's map",
           options: ["hud", "inspector"], introducedBy: "SLAB WORKSPACE" },
 
         // ------------------------------------------------------------------ bar
         { group: "BAR", target: "config", key: "desktopLayout", type: "enum", label: "surface type",
           options: ["panel+dock", "panel", "bar"], requires: ["unless:barStyle=deskpanel"] },      // the desk panel is the whole arrangement
-        { group: "BAR", target: "config", key: "barPosition", type: "enum", label: "panel edge", options: ["top", "bottom"],
+        { group: "BAR", target: "config", key: "barPosition", type: "enum", label: "panel edge", options: ["top", "bottom", "left", "right"],
           requires: ["unless:barStyle=deskpanel"] },          // the desk panel is always at the bottom (ROADMAP 81)
         { group: "BAR", target: "config", key: "barHeight", type: "int", min: 24, max: 80, label: "bar height" },
         { group: "BAR", target: "config", key: "barMargin", type: "int", min: 0, max: 32, label: "bar margin" },
@@ -306,6 +306,7 @@ Singleton {
         { group: "BAR", target: "config", key: "barModules", type: "modules", label: "modules on the bar" },
         { group: "BAR", target: "config", key: "barOrder", type: "list", label: "order of the bar's groups", editorOnly: true, noPreset: true },
         { group: "BAR", target: "config", key: "userPanels", type: "list", label: "panels of your own", editorOnly: true, noPreset: true },
+        { group: "BAR", target: "config", key: "barStatusOrder", type: "list", label: "order of the status island's chips", editorOnly: true, noPreset: true },      // 7.2
 
         // ------------------------------------------------------------------ dock & launcher
         { group: "DOCK", target: "config", key: "dockVisibility", type: "enum", label: "dock mode",
@@ -400,7 +401,7 @@ Singleton {
         { group: "NOX", target: "config", key: "noxInLauncher", type: "bool", label: "in the launcher: ? asks NOX", noPreset: true },
         { group: "NOX", target: "config", key: "noxInFiles", type: "bool", label: "on a right click: Send to NOX (desktop, launcher, file manager)", noPreset: true },
         { group: "NOX", target: "config", key: "noxInStrata", type: "bool", label: "in STRATA: a summary of the day", noPreset: true },
-        { group: "NOX", target: "config", key: "noxInSonar", type: "bool", label: "in SONAR and the scanner: what a program is doing", noPreset: true },
+        { group: "NOX", target: "config", key: "noxInSonar", type: "bool", label: "in FATHOM and the scanner: what a program is doing", noPreset: true },
         { group: "NOX", target: "config", key: "noxInSysadmin", type: "bool", label: "in SYSADMIN: ASK NOX about a view", noPreset: true },
         { group: "NOX", target: "config", key: "noxInZoriafs", type: "bool", label: "in ZORIAFS: expose safe /zoria view and confirm controls", noPreset: true },
         { group: "NOX", target: "config", key: "noxModelFile", type: "string", label: "the model last started here", noPreset: true, editorOnly: true },
@@ -429,7 +430,7 @@ Singleton {
         { group: "COLORS", target: "theme", key: "critical", type: "color", label: "critical" },
         { group: "COLORS", target: "theme", key: "amber", type: "color", label: "amber accent" },
         { group: "COLORS", target: "theme", key: "surface", type: "color", label: "window / card / overlay body", introducedBy: "PORCELAIN" },
-        { group: "COLORS", target: "theme", key: "desktop", type: "color", label: "empty desktop (transparent: same as the background)", introducedBy: "RIO" },
+        { group: "COLORS", target: "theme", key: "desktop", type: "color", label: "empty desktop (transparent: same as the background)", introducedBy: "SLAB WORKSPACE" },
         { group: "LOOK", target: "theme", key: "shadowBlur", type: "int", min: 0, max: 60, label: "soft shadow blur (px, 0 = hard offset)", introducedBy: "PORCELAIN" },
         { group: "LOOK", target: "theme", key: "shadowDy", type: "int", min: 0, max: 30, label: "soft shadow offset (px)", introducedBy: "PORCELAIN" },
         { group: "COLORS", target: "theme", key: "bevelLight", type: "color", label: "bevel light edge (empty = derived)", introducedBy: "SLAB WORKSPACE" },
@@ -532,6 +533,15 @@ Singleton {
         { group: "PARTS", target: "config", key: "frameFrom", type: "string", label: "native frame comes from preset", editorOnly: true, introducedBy: "PARTS" },
         { group: "PARTS", target: "config", key: "toolkitFrom", type: "string", label: "toolkit and icons come from preset", editorOnly: true, introducedBy: "PARTS" },
         { group: "PARTS", target: "config", key: "presetName", type: "string", label: "the preset last applied", editorOnly: true, noPreset: true, introducedBy: "PARTS" },
+        // 7.7 cart: games started from CART in gamescope (services/Cart.qml)
+        { group: "BEHAVIOUR", target: "config", key: "cartGamescope", type: "bool", label: "CART: games run in gamescope", noPreset: true },
+        { group: "BEHAVIOUR", target: "config", key: "cartGamescopeFull", type: "bool", label: "CART: gamescope full screen", noPreset: true },
+        { group: "BEHAVIOUR", target: "config", key: "cartGamescopeScale", type: "enum", options: ["fit", "stretch", "integer"], label: "CART: gamescope scaling", noPreset: true },
+        { group: "BEHAVIOUR", target: "config", key: "cartGamescopeFps", type: "int", min: 0, max: 360, label: "CART: gamescope frame limit (0: none)", noPreset: true },
+        { group: "BEHAVIOUR", target: "config", key: "cartGamescopeGames", type: "map", label: "CART: each game's own gamescope choice", editorOnly: true, noPreset: true },
+        { group: "SESSION", target: "config", key: "cartAtStart", type: "bool", label: "start in CART, the couch screen (leaving it reaches the desktop)", noPreset: true },
+        { group: "SESSION", target: "config", key: "cartPadGuide", type: "bool", label: "the gamepad's guide button opens CART from the desktop", noPreset: true },
+        { group: "SESSION", target: "config", key: "cartMusicKeeps", type: "bool", label: "CART's music keeps playing when CART is left", noPreset: true },
         { group: "PARTS", target: "config", key: "welcomeDone", type: "bool", label: "the first-run welcome was closed", editorOnly: true, noPreset: true, introducedBy: "PARTS" },
         { group: "CONTROL", target: "config", key: "prefsPanes", type: "bool", label: "settings window: an icon row chooses the pane", introducedBy: "SLAB WORKSPACE" },
         { group: "BEHAVIOUR", target: "config", key: "reducedMotion", type: "bool", label: "reduced motion" },
@@ -542,11 +552,11 @@ Singleton {
         { group: "AMBIENCE", target: "config", key: "frameVariant", type: "enum", label: "glass frame colour", introducedBy: "CIRRUS",
           options: ["Sky", "Twilight", "Sea", "Leaf", "Lime", "Pumpkin", "Blush", "Violet", "Slate", "Frost"] },
         { group: "AMBIENCE", target: "config", key: "glowFromIcon", type: "bool", label: "taskbar glow follows the icon's colour", introducedBy: "CIRRUS" },
-        { group: "AMBIENCE", target: "config", key: "jumpLists", type: "bool", label: "taskbar jump lists (right-click)", introducedBy: "CIRRUS" },
+        { group: "AMBIENCE", target: "config", key: "jumpLists", type: "bool", label: "right-click task menus", introducedBy: "CIRRUS" },
         { group: "AMBIENCE", target: "config", key: "blurFallback", type: "enum", label: "glass blur request", introducedBy: "CIRRUS",
           options: ["protocol", "none"] },
         { group: "AMBIENCE", target: "config", key: "aeroGlowTint", type: "color", label: "glow tint (#RRGGBB)" },
-        { group: "AMBIENCE", target: "config", key: "aeroStartOrb", type: "bool", label: "start orb" },
+        { group: "AMBIENCE", target: "config", key: "aeroStartOrb", type: "bool", label: "glass start button" },
 
         // ------------------------------------------------------------------ behaviour
         { group: "BEHAVIOUR", target: "config", key: "notifTimeout", type: "int", min: 1000, max: 30000, step: 500, label: "notification time (ms)" },
@@ -569,7 +579,7 @@ Singleton {
         { group: "BEHAVIOUR", target: "config", key: "adminEmbeddedTerminal", type: "bool", label: "native admin PTYs" },
         { group: "BEHAVIOUR", target: "config", key: "timerKeepAwake", type: "bool", label: "countdown keeps the machine awake" },
         { group: "BEHAVIOUR", target: "config", key: "downloadParallel", type: "int", min: 1, max: 8, label: "parallel downloads" },
-        { group: "BEHAVIOUR", target: "config", key: "sonarNewHosts", type: "bool", label: "SONAR: tell me when a program reaches a host for the first time", noPreset: true },
+        { group: "BEHAVIOUR", target: "config", key: "sonarNewHosts", type: "bool", label: "FATHOM: tell me when a program reaches a host for the first time", noPreset: true },
         { group: "BEHAVIOUR", target: "config", key: "netAlertMbps", type: "real", min: 0, max: 200, step: 1, label: "upload alert (Mb/s, 0 = off)" },
 
         // ------------------------------------------------------------------ lock screen

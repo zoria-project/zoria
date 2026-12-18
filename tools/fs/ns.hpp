@@ -7,6 +7,7 @@
 #pragma once
 
 #include "../helper/json.hpp"
+#include "nodes.hpp"
 
 #include <sys/wait.h>
 #include <unistd.h>
@@ -28,45 +29,16 @@ struct NsProfile {
     bool airgap = false;          // Linux --unshare-net
 };
 
+// The profiles are the views of the table of nodes (nodes.hpp, ROADMAP 8.6), the same policy 9P's desktop view
+// follows: each binds what its view shows, read-write where the view writes it.
 inline std::vector<NsProfile> builtinNamespaces() {
-    return {
-        {
-            "full",
-            "Complete /zoria desktop filesystem (read-write, all subsystems)",
-            {"README", "ctl", "desktop.md", "preset", "workspace", "plumb", "plumb.log", "plumb.rules",
-             "win", "clip", "media", "alerts", "sonar", "peers", "nox", "locket", "strata", "ns"},
-            {},
-            false,
-        },
-        {
-            "work",
-            "Project workspace namespace: full /zoria except locket and raw ctl",
-            {"plumb", "win", "clip", "media", "alerts", "sonar", "peers", "nox", "strata"},
-            {"README", "desktop.md", "preset", "workspace", "plumb.log", "plumb.rules", "ns"},
-            false,
-        },
-        {
-            "nox",
-            "Agent-safe namespace: desktop state, windows, SONAR, STRATA and STYX (no locket, no clip, no peers, no ctl)",
-            {"plumb"},
-            {"README", "desktop.md", "preset", "workspace", "win", "sonar", "strata", "plumb.log", "ns"},
-            false,
-        },
-        {
-            "minimal",
-            "Read-only minimal view: README, desktop.md, preset and workspace only",
-            {},
-            {"README", "desktop.md", "preset", "workspace", "ns"},
-            false,
-        },
-        {
-            "airgap",
-            "Network-isolated Linux netns (--unshare-net) with read-only minimal /zoria view",
-            {},
-            {"README", "desktop.md", "preset", "workspace", "ns"},
-            true,
-        },
-    };
+    std::vector<NsProfile> out;
+    for (const auto& v : nodes::views()) {
+        NsProfile p{v.name, v.about, {}, {}, v.airgap};
+        for (const auto& b : nodes::binds(v)) (b.rw ? p.rw : p.ro).push_back(b.path);
+        out.push_back(p);
+    }
+    return out;
 }
 
 inline const NsProfile* findNamespace(const std::vector<NsProfile>& list, const std::string& name) {
@@ -156,7 +128,7 @@ inline int runInNamespace(const std::string& mountDir, const std::vector<std::st
 
     const NsProfile* prof = findNamespace(profiles, profileName);
     if (!prof) {
-        fprintf(stderr, "zoriafs ns: unknown profile '%s' (available: full, work, nox, minimal, airgap)\n", profileName.c_str());
+        fprintf(stderr, "zoriafs ns: unknown profile '%s' (available: full, work, nox, minimal, airgap, remote)\n", profileName.c_str());
         return 2;
     }
 
@@ -221,18 +193,17 @@ inline int runInNamespace(const std::string& mountDir, const std::vector<std::st
     argv.push_back("--tmpfs");
     argv.push_back("/zoria");
 
-    for (const auto& entry : rw) {
+    // a folder before what is bound inside it (a view may bind an entry read-only and its controls read-write)
+    std::vector<std::pair<std::string, bool>> entries;
+    for (const auto& entry : rw) entries.push_back({entry, true});
+    for (const auto& entry : ro) entries.push_back({entry, false});
+    std::stable_sort(entries.begin(), entries.end(), [](const auto& a, const auto& b) {
+        return std::count(a.first.begin(), a.first.end(), '/') < std::count(b.first.begin(), b.first.end(), '/');
+    });
+    for (const auto& [entry, writable] : entries) {
         std::string src = mountDir + "/" + entry;
         if (dryRun || std::filesystem::exists(src, ec)) {
-            argv.push_back("--bind");
-            argv.push_back(src);
-            argv.push_back("/zoria/" + entry);
-        }
-    }
-    for (const auto& entry : ro) {
-        std::string src = mountDir + "/" + entry;
-        if (dryRun || std::filesystem::exists(src, ec)) {
-            argv.push_back("--ro-bind");
+            argv.push_back(writable ? "--bind" : "--ro-bind");
             argv.push_back(src);
             argv.push_back("/zoria/" + entry);
         }

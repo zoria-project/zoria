@@ -25,7 +25,10 @@ Singleton {
 
     // bar popups: "net", "bt", "audio", "shot", "calendar" — one at a time
     property string popup: ""
+    // what opened it: "" the bar (or the dock, a shortcut), a panel's id for a panel of your own (ROADMAP 7.2)
+    property string popupFrom: ""
     property string _lastClosed: ""
+    property string _lastClosedFrom: ""
     property real _lastClosedAt: 0
     property real _sidebarClosedAt: 0
 
@@ -153,16 +156,20 @@ Singleton {
     property var popupAnchor: ({})
     signal anchorAsked(string name)
     function anchorOf(name) { popupAnchor = ({}); anchorAsked(name); return popupAnchor }
-    function togglePopup(name, screen) {
+    function togglePopup(name, screen, from) {
+        from = from || ""
         // a popup that was just dismissed by clicking its own button must not reopen
-        if (popup === "" && _lastClosed === name && Date.now() - _lastClosedAt < 250) return
+        if (popup === "" && _lastClosed === name && _lastClosedFrom === from && Date.now() - _lastClosedAt < 250) return
+        const same = popup === name && popupFrom === from
         targetScreen = screen
         media = false
-        popup = popup === name ? "" : name
+        popupFrom = from
+        popup = same ? "" : name
     }
     function popupClosed(name) {
         if (popup !== name) return
         _lastClosed = name
+        _lastClosedFrom = popupFrom
         _lastClosedAt = Date.now()
         popup = ""
     }

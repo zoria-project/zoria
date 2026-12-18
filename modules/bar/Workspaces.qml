@@ -6,7 +6,8 @@ import qs.components
 Item {
     id: root
     readonly property int groupSize: Config.workspaceGroupSize || KWin.count
-    readonly property real availableHeight: Math.max(12, parent ? parent.height - 4 : Config.barHeight - 4)
+    property bool vertical: false               // on a side bar (ROADMAP 7.2) the workspaces stand in a column
+    readonly property real availableHeight: Math.max(12, vertical ? Config.barHeight - 4 : parent ? parent.height - 4 : Config.barHeight - 4)
     readonly property int columns: Config.workspaceColumns || (groupSize === 4 ? 2 : groupSize)
     readonly property int rows: Math.ceil(Math.min(groupSize, KWin.count) / columns)
     readonly property int cell: Math.max(8, Math.floor(Math.min(Config.workspaceCellSize || 1000,
@@ -19,10 +20,12 @@ Item {
 
     // Pills (STANDARD): every workspace a small round mark with its number, the current one a wide pill in the accent.
     // The number stays: it is the key that takes you there (Super+number).
-    Row {
+    Grid {
         id: pills
         visible: Config.workspacePills
         anchors.centerIn: parent
+        columns: root.vertical ? 1 : Math.max(1, KWin.count)
+        horizontalItemAlignment: Grid.AlignHCenter
         spacing: 4
         Repeater {
             model: Config.workspacePills ? KWin.count : 0
@@ -57,10 +60,12 @@ Item {
             }
         }
     }
-    Row {
+    Grid {
         id: groups
         visible: !Config.workspacePills
         anchors.centerIn: parent
+        columns: root.vertical ? 1 : Math.max(1, Math.ceil(KWin.count / root.groupSize))
+        horizontalItemAlignment: Grid.AlignHCenter
         spacing: Config.workspaceGap + (Config.workspaceGroupSize > 0 ? 6 : 0)
         Repeater {
             model: Math.ceil(KWin.count / root.groupSize)

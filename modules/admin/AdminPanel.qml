@@ -548,6 +548,40 @@ PanelWindow {
                             border.width: 0
 
                             readonly property string content: Admin.loading && Admin.text === "" ? "loading…" : Admin.text
+                            // the colours of the output (a preset's fetch logo, fastfetch's keys): SGR only, the rest goes
+                            readonly property string coloured: Admin.loading && Admin.text === "" ? "loading…" : (Admin.textAnsi || Admin.text)
+                            readonly property var basic: [Theme.fgDim, Theme.critical, "#6dbb7a", Theme.amber, "#6c9bd2", "#b07cc6", "#5ab8b8", Theme.fg]
+                            function sgr(params, cur) {
+                                const p = params === "" ? [0] : params.split(";").map(Number)
+                                for (let i = 0; i < p.length; i++) {
+                                    const v = p[i]
+                                    if (v === 0 || v === 39 || isNaN(v)) cur = ""
+                                    else if (v === 38 && p[i + 1] === 2) { cur = Qt.rgba((p[i + 2] || 0) / 255, (p[i + 3] || 0) / 255, (p[i + 4] || 0) / 255, 1).toString(); i += 4 }
+                                    else if (v === 38 && p[i + 1] === 5) { const n = p[i + 2] || 0; cur = n < 16 ? String(basic[n % 8]) : ""; i += 2 }
+                                    else if (v >= 30 && v <= 37) cur = String(basic[v - 30])
+                                    else if (v >= 90 && v <= 97) cur = String(basic[v - 90])
+                                }
+                                return cur
+                            }
+                            // each line as its letters with their colour ("" is the panel's own)
+                            readonly property var inked: {
+                                const out = []
+                                let cur = ""
+                                for (const line of coloured.split("\n")) {
+                                    const row = []
+                                    const re = /\x1b\[([0-9;?]*)([A-Za-z])/g
+                                    let last = 0, m
+                                    const put = t => { for (const ch of t) row.push({ ch: ch, ink: cur }) }
+                                    while ((m = re.exec(line)) !== null) {
+                                        put(line.slice(last, m.index))
+                                        if (m[2] === "m") cur = sgr(m[1], cur)
+                                        last = re.lastIndex
+                                    }
+                                    put(line.slice(last))
+                                    out.push(row)
+                                }
+                                return out
+                            }
 
                             // A terminal's grid, not flowing text (the user, 2026-12-10: fastfetch came apart): an icon or
                             // a CJK letter comes from another font with another width, and every column after it slid.
@@ -560,56 +594,84 @@ PanelWindow {
                             function cellsOf(line) { let n = 0; for (const ch of line) n += wide(ch.codePointAt(0)) ? 2 : 1; return n }
                             readonly property int cols: lines.reduce((n, l) => Math.max(n, cellsOf(l)), 1)
                             // one cell, measured on real text (ten letters, for the fraction): at the base size and as shown
-                            Text { id: base; visible: false; text: "MMMMMMMMMM"; font.family: Theme.terminalFont; font.pixelSize: 12; textFormat: Text.PlainText }
-                            Text { id: cell; visible: false; text: "MMMMMMMMMM"; font.family: Theme.terminalFont; font.pixelSize: textPane.fittedSize; textFormat: Text.PlainText }
+                            Text { id: cell; visible: false; text: "MMMMMMMMMM"; font.family: textPane.face; font.pixelSize: textPane.fittedSize; textFormat: Text.PlainText }
                             readonly property real cw: cell.implicitWidth / 10
                             readonly property real lh: Math.ceil(cell.implicitHeight)
-                            // measured at the base size; the visible text picks the largest size that fits
-                            readonly property real fit: Math.min((width - 48) / Math.max(1, cols * base.implicitWidth / 10), (height - 48) / Math.max(1, lines.length * base.implicitHeight))
-                            readonly property int fittedSize: Admin.pane.align === "left"
-                                ? Math.max(10, Math.min(15, Math.floor(12 * fit)))
-                                : Math.max(10, Math.min(26, Math.floor(12 * fit)))
+                            // the largest size whose cells fit, tried size by size: a terminal font need not grow evenly
+                            // (a pixel font jumps from 6 px a letter at 12 to 8 at 13), so one measured size cannot stand for all
+                            Repeater {
+                                id: sizes
+                                model: 21
+                                Text { required property int index; visible: false; text: "MMMMMMMMMM"; font.family: Theme.terminalFont; font.pixelSize: 6 + index; textFormat: Text.PlainText }
+                            }
+                            // when even the smallest size of the terminal font is too wide (a pixel font has a floor), a
+                            // plain monospace face takes over, which does get smaller
+                            Repeater {
+                                id: monoSizes
+                                model: 21
+                                Text { required property int index; visible: false; text: "MMMMMMMMMM"; font.family: "monospace"; font.pixelSize: 6 + index; textFormat: Text.PlainText }
+                            }
+                            function largest(rep) {
+                                let best = 0
+                                for (let i = 0; i < rep.count; i++) {
+                                    const t = rep.itemAt(i)
+                                    if (t && cols * t.implicitWidth / 10 <= width - 36 && lines.length * Math.ceil(t.implicitHeight) <= height - 36) best = 6 + i
+                                }
+                                return best
+                            }
+                            readonly property int termFit: largest(sizes)
+                            readonly property bool plainFace: Admin.pane.align !== "left" && termFit === 0
+                            readonly property string face: plainFace ? "monospace" : Theme.terminalFont
+                            readonly property int fittedSize: Admin.pane.align === "left" ? Math.max(10, Math.min(15, termFit || 10))
+                                : plainFace ? Math.max(6, largest(monoSizes)) : termFit
                             // the text as pieces with a place on the grid: a run of plain letters is one piece (the terminal
                             // font keeps its own columns), anything else (an icon, a braille dot of the picture, a CJK letter)
                             // is a piece of its own, centred in its cell or its two
                             readonly property var pieces: {
                                 const out = []
-                                for (let r = 0; r < lines.length; r++) {
-                                    let col = 0, run = "", at = 0
-                                    for (const ch of lines[r]) {
+                                for (let r = 0; r < inked.length; r++) {
+                                    let col = 0, run = "", at = 0, runInk = ""
+                                    const flush = () => { if (run.trim() !== "") out.push({ r: r, c: at, t: run, w: 0, ink: runInk }); run = "" }
+                                    for (const cellOf of inked[r]) {
+                                        const ch = cellOf.ch
                                         const c = ch.codePointAt(0)
                                         if (c < 0x250 || (c >= 0x2500 && c <= 0x259F)) {       // letters, and box drawing (the font's own)
-                                            if (c >= 0x2500) { if (run.trim() !== "") out.push({ r: r, c: at, t: run, w: 0 }); run = ""; out.push({ r: r, c: col, t: ch, w: 1 }); col += 1; at = col; continue }
-                                            if (run === "") at = col
+                                            if (c >= 0x2500) { flush(); out.push({ r: r, c: col, t: ch, w: 1, ink: cellOf.ink }); col += 1; at = col; continue }
+                                            if (run !== "" && cellOf.ink !== runInk) flush()
+                                            if (run === "") { at = col; runInk = cellOf.ink }
                                             run += ch
                                             col += 1
                                             continue
                                         }
-                                        if (run.trim() !== "") out.push({ r: r, c: at, t: run, w: 0 })
-                                        run = ""
+                                        flush()
                                         const w = wide(c) ? 2 : 1
-                                        out.push({ r: r, c: col, t: ch, w: w })
+                                        out.push({ r: r, c: col, t: ch, w: w, ink: cellOf.ink })
                                         col += w
                                         at = col
                                     }
-                                    if (run.trim() !== "") out.push({ r: r, c: at, t: run, w: 0 })
+                                    flush()
                                 }
                                 return out
                             }
 
                             Flickable {
+                                id: textFlick
                                 anchors.fill: parent
                                 anchors.margins: 14
                                 clip: true
-                                contentWidth: Math.max(width, rawText.width)
-                                contentHeight: Math.max(height, rawText.height)
+                                contentWidth: Math.max(width, rawText.width * rawText.scale)
+                                contentHeight: Math.max(height, rawText.height * rawText.scale)
                                 boundsBehavior: Flickable.StopAtBounds
 
                                 Item {
                                     id: rawText
                                     readonly property bool leftAligned: Admin.pane.align === "left"
-                                    x: leftAligned ? 6 : Math.max(0, (parent.width - width) / 2)
-                                    y: leftAligned ? 4 : Math.max(0, (parent.height - height) / 2)
+                                    // a centred text (the fetch) is made smaller rather than cut at the pane's edge; a
+                                    // left-aligned one (a long listing) keeps its size and scrolls
+                                    transformOrigin: Item.TopLeft
+                                    scale: leftAligned ? 1 : Math.min(1, (textFlick.width - 4) / Math.max(1, width), (textFlick.height - 4) / Math.max(1, height))
+                                    x: leftAligned ? 6 : Math.max(0, (textFlick.width - width * scale) / 2)
+                                    y: leftAligned ? 4 : Math.max(0, (textFlick.height - height * scale) / 2)
                                     width: Math.ceil(textPane.cols * textPane.cw) + 2
                                     height: textPane.lines.length * textPane.lh + 2
                                     Accessible.role: Accessible.StaticText
@@ -625,10 +687,11 @@ PanelWindow {
                                             horizontalAlignment: modelData.w > 0 ? Text.AlignHCenter : Text.AlignLeft
                                             verticalAlignment: Text.AlignVCenter
                                             text: modelData.t
-                                            color: Theme.fg
-                                            font.family: Theme.terminalFont
+                                            color: modelData.ink !== "" ? modelData.ink : Theme.fg
+                                            font.family: textPane.face
                                             font.pixelSize: textPane.fittedSize
                                             textFormat: Text.PlainText
+                                            renderType: rawText.scale < 1 ? Text.QtRendering : Text.NativeRendering      // made smaller: letters stay whole
                                         }
                                     }
                                 }

@@ -2,14 +2,14 @@
 
 // Navigation belongs to this desktop, not to the shared settings schema.
 var names = {
-    "AERO HOME": "Control Panel Home", PRESETS: "Personalization",
+    "AERO HOME": "Settings Home", PRESETS: "Looks",
     LOOK: "Window appearance", COLORS: "Window color", TYPE: "Fonts",
     THEMES: "Application themes", AMBIENCE: "Desktop effects", BAR: "Taskbar",
     DOCK: "Dock", WORKSPACES: "Workspaces", WALLPAPER: "Desktop background",
-    NETWORK: "Network and Internet", SOUND: "Sound", BLUETOOTH: "Bluetooth devices",
-    DISPLAYS: "Display", POWER: "Power Options", WINDOWS: "Window behavior",
+    NETWORK: "Network", SOUND: "Sound", BLUETOOTH: "Bluetooth devices",
+    DISPLAYS: "Display", POWER: "Power", WINDOWS: "Window behavior",
     SESSION: "Startup and session", TIME: "Date and Time", LANGUAGE: "Region and Language",
-    ACCESSIBILITY: "Ease of Access", "DEFAULT APPS": "Default Programs", INPUT: "Keyboard and Mouse",
+    ACCESSIBILITY: "Accessibility", "DEFAULT APPS": "Default Apps", INPUT: "Keyboard and Mouse",
     BEHAVIOUR: "Desktop behavior", LOCK: "Lock screen", CAPTURE: "Screen capture",
     PATHS: "Personal folders", NOX: "Local agent", STRATA: "Day journal", LOCKET: "Passwords and keys", COMMANDS: "Commands",
     PLUGINS: "Desktop extensions", SHORTCUTS: "Keyboard shortcuts"

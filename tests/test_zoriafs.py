@@ -133,6 +133,89 @@ class PlumberUnitTests(unittest.TestCase):
         )
 
 
+class TableOfNodesTests(unittest.TestCase):
+    """ROADMAP 8.1: the tree is described once, in tools/fs/nodes.hpp; what else lists it is made from it or checked."""
+
+    @classmethod
+    def setUpClass(cls):
+        ensure_built()
+
+    def nodes(self, *args):
+        return subprocess.run([str(BIN), "nodes", *args], capture_output=True, text=True, check=True).stdout
+
+    def test_the_daemon_serves_every_row_as_its_kind(self):
+        self.assertEqual(self.nodes("--check").strip(), "ok")
+
+    def test_the_readme_table_is_made_from_the_table(self):
+        readme = (ROOT / "README.md").read_text()
+        start = readme.index("<!-- zoria-nodes:")
+        start = readme.index("\n", start) + 1
+        end = readme.index("<!-- /zoria-nodes -->")
+        self.assertEqual(readme[start:end], self.nodes("--markdown"),
+                         "README.md's table of the tree is out of date: run scripts/zoria-nodes-readme.py")
+
+    def test_the_shell_sends_every_state_section_the_table_names(self):
+        rows = [line.split("\t") for line in self.nodes().splitlines()]
+        named = {r[3] for r in rows if r[3] != "-"} - {"clip"}   # clip is sent apart (its own size and secrecy)
+        import re
+        qml = (ROOT / "services/ZoriaFs.qml").read_text()
+        sent = set(re.findall(r'"(\w+)"', re.search(r"allSections:\s*\[([^\]]*)\]", qml).group(1)))
+        self.assertEqual(named, sent, "ZoriaFs.qml's allSections and the table's state sections differ")
+
+    def test_namespace_profiles_and_9p_follow_the_levels(self):
+        rows = {r.split("\t")[0]: r.split("\t") for r in self.nodes().splitlines()}
+        dry = lambda name: subprocess.run([str(BIN), "ns", "run", "--profile", name, "--dry-run", "--", "true"],
+                                          capture_output=True, text=True, env={**os.environ, "ZORIA_FS": "/z"}).stdout
+        nox, work, minimal = dry("nox"), dry("work"), dry("minimal")
+        self.assertIn("--bind /z/plumb /zoria/plumb", nox)
+        self.assertIn("--ro-bind /z/events /zoria/events", nox)
+        self.assertNotIn("/z/clip", nox)
+        self.assertNotIn("/z/locket", work)
+        for entry in ["audio", "timers", "downloads", "panels", "pins", "tasks", "styx", "selection"]:
+            self.assertIn("/z/" + entry + " /zoria/" + entry, work, entry + " is in the work profile")
+        self.assertNotIn("/z/win", minimal)
+        self.assertEqual(rows["win/*/event"][7], "-", "a file that waits is never served over 9P")
+        self.assertEqual(rows["panels/*/ctl"][7], "9p-rw")
+
+
+class OneViewPolicyTests(unittest.TestCase):
+    """ROADMAP 8.6: the namespace profiles and 9P's desktop view are views of the one table."""
+
+    @classmethod
+    def setUpClass(cls):
+        ensure_built()
+
+    def binds(self, profile):
+        out = subprocess.run([str(BIN), "ns", "run", "--profile", profile, "--dry-run", "--", "true"],
+                             capture_output=True, text=True, env={**os.environ, "ZORIA_FS": "/z"}, check=True).stdout.split()
+        return [(out[i] == "--bind", out[i + 1][3:]) for i in range(len(out) - 2)
+                if out[i] in ("--bind", "--ro-bind") and out[i + 1].startswith("/z/")]
+
+    def test_the_remote_profile_is_what_9p_exports(self):
+        binds = dict((path, rw) for rw, path in self.binds("remote"))
+        rows = {r.split("\t")[0]: r.split("\t") for r in subprocess.run([str(BIN), "nodes"], capture_output=True, text=True).stdout.splitlines()}
+        for path, rw in binds.items():
+            self.assertNotEqual(rows[path][7] if path in rows else "9p", "-", path + " is bound but 9P does not export it")
+        self.assertEqual(binds.get("wires/status"), False)
+        self.assertNotIn("wires", binds)
+        self.assertEqual(binds.get("peers/index"), False)
+        self.assertNotIn("peers", binds)
+        self.assertEqual(binds.get("media/ctl"), True)
+        self.assertEqual(binds.get("workspace"), True)
+        self.assertEqual(binds.get("win"), False)
+        for private in ("desktop.md", "clip", "alerts", "sonar", "strata", "nox", "locket", "ctl"):
+            self.assertNotIn(private, binds)
+        order = [path for _, path in self.binds("remote")]
+        self.assertLess(order.index("media"), order.index("media/ctl"), "a folder is bound before its controls")
+
+    def test_profiles_are_levels(self):
+        seen = {name: {path for _, path in self.binds(name)} for name in ("minimal", "nox", "work", "full")}
+        self.assertLess(seen["minimal"], seen["nox"])
+        self.assertLess(seen["nox"], seen["work"])
+        self.assertLess(seen["work"], seen["full"])
+        self.assertEqual({p for rw, p in self.binds("nox") if rw}, {"plumb"})
+
+
 @unittest.skipUnless(can_mount_fuse(), "needs /dev/fuse and fusermount3")
 class LiveFuseAndNamespacesTests(unittest.TestCase):
     @classmethod
@@ -227,6 +310,81 @@ class LiveFuseAndNamespacesTests(unittest.TestCase):
                     pass
             subprocess.run(["fusermount3", "-uz", str(mount)], stderr=subprocess.DEVNULL)
         self.td.cleanup()
+
+    def send(self, obj):
+        self.proc.stdin.write(json.dumps(obj) + "\n")
+        self.proc.stdin.flush()
+
+    def write_in_thread(self, rel, text):
+        """A write that waits for the shell's answer: run it aside, so the test can answer."""
+        import threading
+        out = {}
+        def go():
+            try:
+                with open(self.mnt / rel, "w") as f:
+                    f.write(text)
+                out["ok"] = True
+            except OSError as e:
+                out["errno"] = e.errno
+        t = threading.Thread(target=go)
+        t.start()
+        return t, out
+
+    def test_writes_wait_for_the_shells_answer(self):
+        """ROADMAP 8.2: with a shell that answers, a write says what came of it: 0, EINVAL with the reason in `why`,
+        or EIO when the shell stays silent for 2 s. Without the hello, nothing waits (an older shell)."""
+        self.send({"cmd": "hello", "answers": True})
+        time.sleep(0.05)
+        t, out = self.write_in_thread("win/1/ctl", "focus\n")
+        ev = read_event(self.proc)
+        self.assertEqual((ev["ev"], ev["id"], ev["cmd"]), ("win", "1", "focus"))
+        self.assertIn("ask", ev)
+        self.assertTrue(t.is_alive(), "the write waits for the answer")
+        self.send({"cmd": "answer", "ask": ev["ask"], "ok": True})
+        t.join(3)
+        self.assertEqual(out, {"ok": True})
+
+        t, out = self.write_in_thread("win/2/ctl", "focus\n")
+        ev = read_event(self.proc)
+        self.send({"cmd": "answer", "ask": ev["ask"], "ok": False, "why": "window 2 has closed"})
+        t.join(3)
+        self.assertEqual(out, {"errno": errno.EINVAL})
+        self.assertEqual((self.mnt / "why").read_text(), "win/2/ctl: window 2 has closed\n")
+
+        start = time.monotonic()
+        t, out = self.write_in_thread("media/ctl", "pause\n")
+        self.assertEqual(read_event(self.proc)["ev"], "media")
+        t.join(4)
+        self.assertEqual(out, {"errno": errno.EIO})
+        self.assertGreater(time.monotonic() - start, 1.8)
+        self.assertIn("did not answer", (self.mnt / "why").read_text())
+
+        # rm is a write too: unpinning waits for the shell
+        t, out = self.write_in_thread("pins/ctl", "remove firefox\n")
+        ev = read_event(self.proc)
+        self.send({"cmd": "answer", "ask": ev["ask"], "ok": True})
+        t.join(3)
+        self.assertEqual(out, {"ok": True})
+
+    def test_changes_are_counted_and_a_missed_one_asks_for_a_whole_snapshot(self):
+        """ROADMAP 8.4: the shell sends only what changed, each message counted; a gap asks for a whole snapshot."""
+        self.send({"cmd": "state", "seq": 1, "full": True, "preset": "VESPER"})
+        self.send({"cmd": "state", "seq": 2, "workspace": 3})
+        time.sleep(0.1)
+        self.assertEqual((self.mnt / "preset").read_text(), "VESPER\n")
+        self.assertEqual((self.mnt / "workspace").read_text(), "3\n")
+        self.assertEqual((self.mnt / "win/index").read_text().count("\n"), 2, "a section not sent stays as it was")
+        self.send({"cmd": "state", "seq": 5, "workspace": 4})
+        self.assertEqual(read_event(self.proc), {"ev": "resync", "had": 2, "got": 5})
+        self.send({"cmd": "state", "seq": 6, "full": True, "preset": "SLAB"})
+        self.send({"cmd": "state", "seq": 7, "workspace": 1})
+        self.assertIsNone(read_event(self.proc, timeout=0.3), "no resync after a whole snapshot")
+
+    def test_a_shell_that_does_not_answer_is_not_waited_for(self):
+        start = time.monotonic()
+        (self.mnt / "win/1/ctl").write_text("focus\n")
+        self.assertLess(time.monotonic() - start, 1.0)
+        self.assertNotIn("ask", read_event(self.proc))
 
     def test_reads_symlinks_and_readonly_guards(self):
         self.assertIn("ATTACHE", (self.mnt / "README").read_text())

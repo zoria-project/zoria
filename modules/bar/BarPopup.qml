@@ -24,12 +24,19 @@ PopupWindow {
         gap: placement.breath + root.barClearance
     }
     property int barClearance: 0
+    // who opens it (Ui.popupFrom): "" the bar, a panel's id for one of your own panels (ROADMAP 7.2)
+    property string from: ""
+    // it opens away from the edge its window stands on: down from a top bar, up from a bottom one, sideways from a side one
+    readonly property string edge: placement.edge
+    readonly property int away: edge === "bottom" ? Edges.Top : edge === "left" ? Edges.Right : edge === "right" ? Edges.Left : Edges.Bottom
     anchor.item: anchorItem
-    anchor.edges: placement.upwards ? Edges.Top : Edges.Bottom
-    anchor.gravity: placement.upwards ? Edges.Top : Edges.Bottom
+    anchor.edges: away
+    anchor.gravity: away
     anchor.adjustment: PopupAdjustment.All
     anchor.margins.top: placement.upwards ? -placement.anchorMargin : 0
     anchor.margins.bottom: placement.upwards ? 0 : -placement.anchorMargin
+    anchor.margins.left: edge === "right" ? -placement.sideMargin : 0
+    anchor.margins.right: edge === "left" ? -placement.sideMargin : 0
     implicitWidth: placement.width
     implicitHeight: placement.height
     // A popup that changes size while it is open (Bluetooth or Wi-Fi switched on or off, a list that grows) is shown
@@ -55,7 +62,7 @@ PopupWindow {
     visible: false
 
     function sync() {
-        const want = Ui.popup === name && Ui.targetScreen === barWindow.screen
+        const want = Ui.popup === name && Ui.targetScreen === barWindow.screen && Ui.popupFrom === from
         if (want && !visible) barClearance = placement.clearanceOf(anchorItem)
         visible = want
     }
@@ -63,6 +70,7 @@ PopupWindow {
         target: Ui
         function onPopupChanged() { root.sync() }
         function onTargetScreenChanged() { root.sync() }
+        function onPopupFromChanged() { root.sync() }
     }
     onVisibleChanged: if (reopening) return; else if (!visible) Ui.popupClosed(name); else enter.restart()
     // it slides out of the bar and fades up when it opens (the compositor closes it at once, so only the way in moves)
@@ -78,7 +86,10 @@ PopupWindow {
     Box {
         anchors.fill: parent
         opacity: root.enterProgress
-        transform: Translate { y: Config.reducedMotion ? 0 : (1 - root.enterProgress) * (placement.upwards ? 10 : -10) }
+        transform: Translate {
+            x: Config.reducedMotion || !placement.sideways ? 0 : (1 - root.enterProgress) * (root.edge === "right" ? 10 : -10)
+            y: Config.reducedMotion || placement.sideways ? 0 : (1 - root.enterProgress) * (placement.upwards ? 10 : -10)
+        }
         brackets: true
         bare: Theme.aeroBar
         color: Theme.aeroBar ? "transparent" : Theme.bg

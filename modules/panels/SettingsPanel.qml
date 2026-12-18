@@ -93,7 +93,7 @@ FloatingPanel {
         if (i < 0) i = 0
         group = leafGroups[(i + delta + leafGroups.length) % leafGroups.length]
     }
-    panelTitle: aero ? "Control Panel" : "Settings"
+    panelTitle: "Settings"
     subtitle: aero ? "" : Config.presetName !== "" ? Config.presetName + (changedTotal > 0 ? "  ·  " + changedTotal + " changed" : "")
         : "Make this desktop yours"
 
@@ -431,7 +431,7 @@ FloatingPanel {
                     width: rows.width
                     Btn { label: "←"; enabled: root.backPages.length > 0; onClicked: root.travel(true) }
                     Btn { label: "→"; enabled: root.forwardPages.length > 0; onClicked: root.travel(false) }
-                    AeroLink { text: "Control Panel"; onClicked: root.group = "AERO HOME" }
+                    AeroLink { text: "Settings"; onClicked: root.group = "AERO HOME" }
                     Text { visible: !root.aeroHome; text: "›  " + AeroPages.title(root.group); color: "#333333"; elide: Text.ElideRight; Layout.fillWidth: true }
                 }
 

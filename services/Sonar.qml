@@ -187,9 +187,9 @@ Singleton {
         lastNotice = t
         const lines = news.slice(0, 3).map(f => f.prog + " → " + (f.host ? f.host + " (" + f.ip + ")" : f.ip) + " :" + f.ports[0] + (f.service ? " " + f.service : ""))
         if (news.length > 3) lines.push("and " + (news.length - 3) + " more")
-        const args = ["notify-send", "-a", "SONAR", "-i", "network-wireless", "-A", "show=Show in SONAR"]
+        const args = ["notify-send", "-a", "FATHOM", "-i", "network-wireless", "-A", "show=Show in FATHOM"]
         if (progs.length === 1) args.push("-A", "quiet=Not for " + progs[0])
-        args.push("-A", "mute=Mute SONAR")
+        args.push("-A", "mute=Mute FATHOM")
         noticeComponent.createObject(root, { command: args.concat([Theme.say("NEW HOST"), lines.join("\n")]), first: news[0], prog: progs.length === 1 ? progs[0] : "" })
     }
     Component {
@@ -214,7 +214,7 @@ Singleton {
     // ------------------------------------------------------------------------------------------------ figures
     function rate(b) { return NetMon.rate(b || 0) }
     function ago(epoch) {
-        if (!epoch) return "before SONAR"
+        if (!epoch) return "before FATHOM"
         const s = Math.max(0, Date.now() / 1000 - epoch)
         return s < 60 ? "just now" : s < 3600 ? Math.round(s / 60) + " min ago" : s < 86400 ? Math.round(s / 3600) + " h ago" : Math.round(s / 86400) + " d ago"
     }

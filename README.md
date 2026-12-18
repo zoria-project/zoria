@@ -7,7 +7,7 @@ programs and settings still carry the ReviSH name in places. Earlier ZAIAC names
 `$XDG_RUNTIME_DIR/zaiac` (a link to the mount), `ZAIAC_FS`, and the TUI entries and settings saved under it.*
 
 A desktop shell for Hyprland and Wayfire, built on Quickshell. Ten families of presets (modern, gothic,
-light, glass, retro, cyberpunk, neon, workstation, surreal, and one for a kind of laptop; twenty-eight looks with their variants), each a whole desktop: bar, dock, launcher, window
+light, glass, retro, retrofuture, neon, workstation, surreal, and one for a kind of laptop; twenty-eight looks with their variants), each a whole desktop: bar, dock, launcher, window
 frames, colours, cursor, lock screen and login screen. Switch the whole look, or mix parts of several.
 
 Not released yet.
@@ -133,7 +133,7 @@ session runs from:
 qs -p /path/to/revish ipc call panel bring cfg
 ```
 
-HOURGLASS, SIPHON, SONAR and RAVEN, like SCRIBE, TAPEDECK, STRATA and ALMANAC, are
+HOURGLASS, SIPHON, FATHOM and RAVEN, like SCRIBE, TAPEDECK, STRATA and ALMANAC, are
 applications of their own too. The shell keeps their work (countdowns, downloads,
 readings, RAVEN's engine) and the window shows it, so closing one stops nothing.
 
@@ -155,7 +155,10 @@ and settings, in large type with the preset's accent colour. Open it from the la
 - **X:** plays or pauses.
 - **Esc:** goes home, then back to the desktop.
 
-A gamepad works while CART is open (python-evdev).
+A gamepad works while CART is open (python-evdev). CART's own music is an
+MPRIS player too (python-gobject), so the bar, the media keys and `playerctl`
+control it, and it keeps playing after you leave CART (Settings → System →
+Session).
 
 ## Temporary visual preview
 
@@ -209,9 +212,12 @@ the preset's own logo, drawn in braille in the preset's colours:
 
 The logos and their colours are in `integrations/fastfetch/logos` (`logos.json`).
 The shell writes the current preset's logo to `~/.cache/revish/fetch-logo.txt`
-(`services/FetchLogo.qml`). TUNER → THEMES → **the fetch shows the preset's
-logo** turned off brings back the hare. Your own `~/.config/fastfetch` always
-takes priority and is never written to.
+(`services/FetchLogo.qml`), with a copy of the config beside it
+(`fetch.jsonc`). While TUNER → THEMES → **the preset's fetch** is on, `fastfetch`
+in fish and the admin panel's OVERVIEW run with that config, even when you have
+one of your own. Turned off, both files go and your own `~/.config/fastfetch` is
+used as it is (or the hare, without one). Your own config is never written to,
+and a `--config` of yours always wins.
 
 Preview the bundled theme from the repository root with
 `env XDG_CONFIG_HOME="$PWD/integrations" fastfetch`. Append `--logo none` for
@@ -267,9 +273,9 @@ Switching workspaces keeps the process alive. Exiting the shell, reloading
 Quickshell or logging out ends the session. Requires Qt 6 QMLTermWidget.
 The lamp is part of `revish-helper` and needs a truecolour terminal.
 
-## SONAR notifications
+## FATHOM notifications
 
-Switch **Notify me about new hosts** off in SONAR or use **Mute SONAR** on a new-host notification.
+Switch **Notify me about new hosts** off in FATHOM or use **Mute FATHOM** on a new-host notification.
 TUNER → Desktop → Behaviour → Notifications has the same setting. It survives preset changes.
 The open panel still refreshes. The background check for new hosts stops while muted.
 The separate upload alert has its own threshold in Notifications. Set it to zero to disable it.
@@ -320,6 +326,120 @@ Use `zoria status` in fish to read the desktop overview. The usual mount is
 `$XDG_RUNTIME_DIR/zoria`. Set `REVISH_FS_MOUNT` before starting the session for a custom
 location, or `ZORIA_FS` to point the CLI at a specific mount. `zoria doctor` checks the
 checkout, daemon and readable mount without starting or stopping anything.
+
+The tree, made from its one description (`tools/fs/nodes.hpp`, printed by `bin/zoriafs nodes`).
+"Seen from" is the least namespace profile that shows a top-level entry (`zoria ns`), and
+"Over 9P" what `zoria 9p` exports (writes only with `9p serve --controls`). A `*` is a name the
+desktop gives: a window's number, a panel's key, a task's file.
+
+<!-- zoria-nodes: made by scripts/zoria-nodes-readme.py from `bin/zoriafs nodes --markdown`; tests/test_zoriafs.py checks it -->
+| Path | Kind | Write | Seen from | Over 9P | What it is |
+|---|---|---|---|---|---|
+| `README` | file |  | minimal | read | this tree, with the mount's path, the preset and the counts |
+| `ctl` | file | yes | full |  | shell commands: preset NAME, workspace N, notify TEXT, lock, reload |
+| `why` | file |  | nox |  | why the last refused write was refused |
+| `events` | stream |  | nox |  | changes as JSON lines: the recent ones, then waits for more |
+| `events.log` | file |  | nox | read | the recent changes only, and ends |
+| `desktop.md` | file |  | minimal |  | the desktop as Markdown |
+| `preset` | file | yes | minimal | read | the preset's name; a write switches |
+| `workspace` | file | yes | minimal | read, write | the workspace's number; a write goes there |
+| `selection` | file | yes | work |  | one literal object for STYX's default action |
+| `plumb` | file | yes | nox |  | objects or pipelines for STYX to route |
+| `plumb.log` | file |  | nox |  | what STYX routed lately, and by which rule |
+| `plumb.rules` | file | yes | work |  | STYX's live rules (port=NAME, -> port:NAME) |
+| `styx/` | dir |  | nox |  | STYX's ports |
+| `styx/index` | file |  | nox |  | port, readers now, messages delivered |
+| `styx/port/` | dir |  | nox |  | one file a port |
+| `styx/port/*` | stream |  | nox |  | a read waits for the port's next message |
+| `wires/` | dir |  | full | read | session rules |
+| `wires/status` | file |  | full | read | the rules, as JSON |
+| `wires/ctl` | file | yes | full |  | rules JSON, pause ID, resume ID or stop |
+| `win/` | dir |  | nox | read | the open windows |
+| `win/index` | file |  | nox | read | id, app, workspace, state, pid, cpu, title |
+| `win/current` | link |  | nox | read | the focused window |
+| `win/*/` | dir |  | nox | read | one window; its number stays while it lives |
+| `win/*/app` | file |  | nox | read | the application's id |
+| `win/*/title` | file |  | nox | read | the title |
+| `win/*/pid` | file |  | nox | read | the process (Wayfire; 0 elsewhere) |
+| `win/*/ws` | file |  | nox | read | the workspace |
+| `win/*/geom` | file |  | nox | read | X Y W H (Wayfire; empty elsewhere) |
+| `win/*/cpu` | file |  | nox | read | the process's CPU, in percent |
+| `win/*/state` | file |  | nox | read | focused, minimized, floating, pinned or normal |
+| `win/*/ctl` | file | yes | nox | read | focus, close, minimize, ws N ... |
+| `win/*/event` | stream |  | nox |  | a line a change; gone when it closes |
+| `clip/` | dir |  | work |  | the clipboard |
+| `clip/now` | file | yes | work |  | the selection now (text, at most 1 MiB); a write sets it |
+| `clip/history` | file |  | work |  | the history |
+| `media/` | dir |  | work | read | the MPRIS player |
+| `media/now` | file |  | work | read | what plays |
+| `media/ctl` | file | yes | work | read, write | play, pause, toggle, next, prev |
+| `audio/` | dir |  | work | read | PipeWire's audio |
+| `audio/volume` | file | yes | work | read | 0..100; +N and -N step |
+| `audio/mute` | file | yes | work | read | on or off; mute, unmute, toggle |
+| `audio/mic` | file | yes | work | read | the microphone: volume and muted or live |
+| `audio/sinks` | file |  | work | read | the outputs |
+| `audio/streams` | file |  | work | read | what plays through them |
+| `audio/ctl` | file | yes | work | read, write | mute, unmute, toggle, volume N, mic, sink, stream |
+| `timers/` | dir | yes | work | read | HOURGLASS's countdowns and the stopwatch |
+| `timers/index` | file |  | work | read | id, state, left, length, label |
+| `timers/stopwatch` | file |  | work | read | running or stopped, the time, the laps |
+| `timers/new` | file | yes | work | read | DURATION [LABEL] starts one |
+| `timers/ctl` | file | yes | work | read | add, pause, resume, toggle, restart, rm, plus, clear, sw |
+| `timers/*` | file | yes | work | read | one countdown; rm cancels it |
+| `downloads/` | dir | yes | work | read | SIPHON's queue |
+| `downloads/index` | file |  | work | read | id, status, percent, speed, eta, tool, title, file |
+| `downloads/new` | file | yes | work | read | [MODE] [FROM-TO] URL adds one |
+| `downloads/ctl` | file | yes | work | read | add, cancel, retry, rm, clear |
+| `downloads/*` | file | yes | work | read | one download; rm cancels or forgets it |
+| `alerts/` | dir |  | work |  | critical alerts and notifications |
+| `alerts/active` | file |  | work |  | the alerts now |
+| `alerts/history` | file |  | work |  | the notifications |
+| `alerts/ctl` | file | yes | work |  | notify TEXT, dismiss ... |
+| `sonar/` | dir |  | nox |  | network connections and the firewall |
+| `sonar/hosts` | file |  | nox |  | the hosts programs talk to |
+| `sonar/listen` | file |  | nox |  | the ports that listen |
+| `sonar/firewall` | file |  | nox |  | the firewall; watching=0 while SONAR is closed |
+| `sonar/notifications` | file |  | nox |  | on or off |
+| `sonar/ctl` | file | yes | nox |  | refresh, mute, unmute, block HOST ... |
+| `peers/` | dir |  | work | read | RAVEN's peers on the LAN |
+| `peers/index` | file |  | work | read | slug, name, address, known or new |
+| `peers/*/` | dir |  | work |  | one peer |
+| `peers/*/info` | file |  | work |  | the peer, as JSON |
+| `peers/*/drop/` | dir | yes | work |  | a file put here is sent to the peer |
+| `peers/*/drop/*` | file | yes | work |  | a file on its way |
+| `nox/` | dir |  | work |  | the local AI agent |
+| `nox/state` | file |  | work |  | offline, ready or busy, and the mode |
+| `nox/ask` | file | yes | work |  | a question |
+| `nox/attach` | file | yes | work |  | a file or text to talk about |
+| `nox/ctl` | file | yes | work |  | NOX's commands |
+| `locket/` | dir |  | full |  | secrets' names and file crypto, never the secrets |
+| `locket/entries` | file |  | full |  | the entries' names |
+| `locket/keys` | file |  | full |  | the keys |
+| `locket/ctl` | file | yes | full |  | lock, unlock, sign, verify FILE |
+| `strata/` | dir |  | nox |  | the day's journal |
+| `strata/today` | file |  | nox |  | today's entries |
+| `strata/note` | file | yes | nox |  | today's note; a write replaces it |
+| `panels/` | dir |  | nox | read | the shell's panels |
+| `panels/index` | file |  | nox | read | key, open or closed, label, hint |
+| `panels/*/` | dir |  | nox | read | one panel |
+| `panels/*/label` | file |  | nox | read | its name |
+| `panels/*/glyph` | file |  | nox | read | its glyph |
+| `panels/*/hint` | file |  | nox | read | what it is for |
+| `panels/*/state` | file |  | nox | read | open or closed |
+| `panels/*/ctl` | file | yes | nox | read, write | open, close, toggle |
+| `pins/` | dir | yes | work | read | the pinned applications |
+| `pins/index` | file |  | work | read | place, id, name |
+| `pins/ctl` | file | yes | work | read | add ID, remove ID, move ID -1|1 |
+| `pins/*` | file | yes | work | read | one pin; rm unpins, touch pins |
+| `tasks/` | dir | yes | work | read | today's open tasks |
+| `tasks/index` | file |  | work | read | file, task or habit, day, time, text |
+| `tasks/new` | file | yes | work | read | a line adds a task |
+| `tasks/ctl` | file | yes | work | read | done FILE ticks, drop FILE takes it off |
+| `tasks/*` | file | yes | work | read | one task; rm ticks it |
+| `ns/` | dir |  | minimal |  | the namespace profiles |
+| `ns/index` | file |  | minimal |  | name, network, what it shows |
+| `ns/*` | file |  | minimal |  | one profile, as JSON |
+<!-- /zoria-nodes -->
 
 ### STYX ports
 
@@ -420,8 +540,8 @@ marked sensitive are omitted. Use the live CLI for larger transfers.
 
 ### In rc
 
-rc, Plan 9's shell (package `9base` or `plan9port`) or Byron Rakitzis's, gets the same
-`zoria`, `zaiac`, `plumb` and `styx` commands and `$ZORIA_FS`. The installer copies
+rc (the 9base or plan9port build, or Byron Rakitzis's) gets the same
+`zoria`, `zaiac` and `styx` commands and `$ZORIA_FS`. The installer copies
 `integrations/rc/zoria.rc` to `~/.config/revish/rc/zoria.rc`. rc has no folder of drop-ins,
 so read it from your own profile, which the installer never touches:
 
@@ -429,18 +549,22 @@ so read it from your own profile, which the installer never touches:
 . $HOME/.config/revish/rc/zoria.rc
 ```
 
-Put that line in `~/.rcrc` (Byron's rc) or `$home/lib/profile` (Plan 9's). The commands
-run `scripts/zoria.fish`, so fish must be installed even if rc is your shell. Arch's `9base`
+Put that line in `~/.rcrc` (Byron's rc) or `$home/lib/profile` (the 9base or plan9port rc). The commands
+run the checkout's `bin/zoriafs cli`, so fish is not needed. Arch's `9base`
 puts rc in `/opt/plan9/bin`, outside `$PATH`: run it as `/opt/plan9/bin/rc`.
 
 ### Updating the CLI
+
+The `zoria` command is in the program: `bin/zoriafs cli` (`tools/fs/cli.hpp`). `scripts/zoria.fish`
+and `integrations/rc/zoria.rc` only find it and hand it their arguments, so a rebuild with
+`sh scripts/build-fs.sh` updates the command for every shell.
 
 If an older fish function hides the installed command, try `command zoria status`.
 From the development checkout, preview the repair with `./scripts/sync-live.py --fish-only --list`.
 Run `./scripts/sync-live.py --fish-only` and open a fresh fish shell. This updates the running
 checkout and existing stock fish integrations without rebuilding or reloading Quickshell.
 
-To update both the filesystem and SONAR, run `./scripts/sync-live.py --fs-only --sonar`.
+To update both the filesystem and FATHOM, run `./scripts/sync-live.py --fs-only --sonar`.
 Use **Reload Shell** if Quickshell does not pick up the new bridge automatically.
 
 ```sh
@@ -469,7 +593,7 @@ zoria drive --host user@laptop cat "Music/track.flac" | mpv -
 ```
 
 The `events` file records changes between shell snapshots, including focus IDs, audio mute changes,
-timer completions, the number of open tasks and SONAR's notification setting. Each event carries
+timer completions, the number of open tasks and FATHOM's notification setting. Each event carries
 `t`, its Unix time in milliseconds. A minimised window never counts as focused. On the mount,
 `events` gives the recent log and then waits for more, and `events.log` gives it and ends.
 Over 9P, `events` is served from `events.log`. `zoria 9p watch` keeps following all topics or one of
@@ -486,11 +610,16 @@ after remounting. The log lives only in daemon memory.
   changes nothing, including the rest of a multi-line write. Examples are a workspace that is
   not a number, a volume over 100, a timer without a duration and a download without a URL.
   `echo` in a shell reports it too.
+- A write waits for the desktop's answer, at most 2 s. When the shell cannot do it (a window
+  that has just closed, a preset it does not have, `media/ctl` with no player) the write fails
+  with "Invalid argument", and `why` says why: `echo focus > win/7/ctl || cat $ZORIA_FS/why`.
+  A shell that does not answer in time gives "Input/output error". `rm` of a pin, a task, a
+  timer or a download waits the same way.
 - `tasks/ctl` takes `done FILE` (the same as `rm`) or `drop FILE`, which takes a task off the
   list without ticking it. Habits are not dropped this way.
 - On Wayfire `win/<id>/pid` and `geom` come from Wayfire's IPC for the windows in front.
   Elsewhere they stay 0 and empty.
-- SONAR reads connections only while its panel is open. `sonar/firewall` says `watching=0`
+- FATHOM reads connections only while its panel is open. `sonar/firewall` says `watching=0`
   otherwise, and writing `refresh` to `sonar/ctl` takes a single reading.
 - `drive` serves an independent directory, even without a running desktop or FUSE mount.
   Create `~/Public/ZORIA` on the serving machine and place only files you want to share there.
@@ -529,15 +658,17 @@ Limits per connection are 64 KiB messages, 128 fids and 8 MiB
 of directory snapshots. Both servers default to read-only. Only `9p serve --controls`
 opts a trusted client into the same writes as the local `9p write` command.
 Use Topen mode 1 and one Twrite at offset zero (up to 64 bytes, optional final
-newline) per fid. Rwrite and CLI `accepted` confirm that the control accepted
-the bytes. Check state or watch events to confirm the desktop actually changed.
+newline) per fid. Rwrite and CLI `accepted` confirm that the desktop did it: the write
+waits for the shell's answer, as on the mount.
 
 | Desktop file | Allowed values |
 |---|---|
 | `workspace` | 1–999, subject to compositor availability |
-| `panels/KEY/ctl` | `open`, `close` |
+| `panels/KEY/ctl` | `open`, `close`, `toggle` |
 | `media/ctl` | `play`, `pause`, `toggle`, `next`, `prev` |
-| `audio/ctl` | `mute`, `unmute`, `toggle`, `volume 0..100` |
+| `audio/ctl` | `mute`, `unmute`, `toggle`, `volume 0..100`, `volume +N` or `-N`, `mic`, `sink`, `stream` |
+
+9P checks a write as the mount does: the same values are accepted and refused.
 
 ### Weles · native code editor
 
@@ -758,7 +889,7 @@ STYX: Reveal in INDEX, Add Selection to Today and the terminal.
 
 #### Windows as files
 
-Like acme's `/mnt/acme`, `revish-weles` serves its tabs as files under
+Weles has a file-based interface: `revish-weles` serves its tabs as files under
 `$XDG_RUNTIME_DIR/weles/<pid>`. `weles/current` points to the instance used
 last. Programs started from Weles find their own instance in `$WELES_FS`, and
 `$winid` names the current tab. Turn it off in Settings → ZORIA & Workspace,
@@ -776,15 +907,15 @@ echo put > $W/1/ctl                # save; also get clean dirty show del delete 
 n=$(cat $W/new); echo hi > $W/$n/body; echo "name /tmp/hi.txt" > $W/$n/ctl
 echo "open $PWD/main.c:12" > $W/ctl
 cat $W/log                         # "ID new|del|focus|put|get NAME", waits for more
-cat $W/1/event                     # acme events "c1c2q0 q1 flag n text", waits for more
+cat $W/1/event                     # Weles's events "c1c2q0 q1 flag n text", waits for more
 ```
 
-`event` takes one reader at a time, as in acme. While it is open, Ctrl+Enter
+`event` takes one reader at a time. While it is open, Ctrl+Enter
 and the STYX menu's first entry on that tab go to the reader as an `X` event instead of STYX.
 Writing the line back, for example `MX6 11`, does what Weles would have done.
 Edits arrive as `I` and `D` events: `K` marks the keyboard and `E` marks
 writes through the files. A bad address or command fails the write with
-EINVAL and gives the reason on stderr. The main differences from acme:
+EINVAL and gives the reason on stderr. Some details of Weles's files:
 
 - Positions count Qt characters, which are UTF-16 units. They match runes
   except for characters outside the BMP.
@@ -909,7 +1040,7 @@ zoria wires stop
 
 Use any watch topic in `on.topic`. Omit `on.value` for any change or use an
 exact string (including workspace numbers and focus IDs). Panel triggers need
-`on.key` and use `open` or `closed`. SONAR emits `on` or `off`, audio emits
+`on.key` and use `open` or `closed`. FATHOM emits `on` or `off`, audio emits
 `muted` or `unmuted`, and timer emits `active`, `done` or `idle`. Actions use the
 table above. WIRES rejects cycles between controls and limits each rule to
 one action every two seconds to damp indirect focus events.

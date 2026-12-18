@@ -12,14 +12,18 @@
 #   ./install.sh --no-fish-profile   with any of the above that install: leave out the profile for interactive fish
 #                              (and take away one that was installed); without it the profile goes in beside your
 #                              config.fish, which is never touched: ls, ll and la through eza, and the usual shortcuts
+#   ./install.sh --pad-wake    with the setup: let a USB gamepad wake the computer (a udev rule in /etc/udev/rules.d,
+#                              integrations/udev/70-zoria-pad-wake.rules; root). CART first (--interface cart) adds it
 #   ./install.sh --help        every option of the setup itself (--preset, --sddm, --greeter, --system ...)
 #
-# It asks five things, each with what is on this computer already marked:
+# It asks these things, each with what is on this computer already marked:
 #   1. the compositors (at least one: Hyprland or Wayfire)
 #   2. the look to start on (the preset families; every one can be changed later in Settings)
-#   3. optional software, by kind: terminals, file managers, browsers, media, virtual machines, containers, local AI
-#   4. what ZORIA's own features use and is missing here
-#   5. the author's other programs, as they are on GitHub today (github.com/Re-V0: asked when you get there)
+#   3. how the session starts: the desktop, or CART first (the couch screen, for a gamepad; --interface desktop|cart)
+#   4. optional software, by kind: terminals, file managers, browsers, media, virtual machines, containers, local AI
+#   5. what ZORIA's own features use and is missing here
+#   6. the parts of ZORIA itself
+#   7. the author's other programs, as they are on GitHub today (github.com/Re-V0: asked when you get there)
 # Then it shows one plan: the packages, the downloads, the setup. Nothing is installed before you say yes to it. The
 # commands that need root are run with sudo only if you say so; otherwise they are printed for you to run. When a
 # package transaction fails the installer stops there: the setup is not run on half an installation.
@@ -67,13 +71,15 @@ fi
 
 # ---- the old one-shot forms go straight to the setup, as before
 sddm_theme=""; theme_only=""; system=""
-plan_only=""; yes=""; preset=""; pass=""; want_next=""; plain=""
+plan_only=""; yes=""; preset=""; pass=""; want_next=""; plain=""; interface=""; pad_wake=""
 for a in "$@"; do
+    if [ "$want_next" = interface ]; then interface=$a; want_next=""; continue; fi
     if [ -n "$want_next" ]; then preset=$a; want_next=""; continue; fi
     case "$a" in
         --sddm) sddm_theme=1 ;;
         --sddm-only) theme_only=1 ;;
         --system) system=1 ;;
+        --pad-wake) pad_wake=1; pass="$pass$a$nl" ;;              # the setup installs the rule (with root if allowed)
         -h|--help)
             say "  --sddm-only      apply only the SDDM theme for the active preset (or --preset NAME)"
             say "                   add --plan to preview the change without applying it"
@@ -84,10 +90,13 @@ for a in "$@"; do
         --check|--uninstall|--deps-json|--deps-tsv|--github-repos|--github-packages) exec "$helper" install "$@" ;;
         --preset=*) preset=${a#--preset=} ;;
         --preset) want_next=1 ;;
+        --interface=*) interface=${a#--interface=} ;;
+        --interface) want_next=interface ;;
         *) pass="$pass$a$nl" ;;                              # one option a line: passed on as they came
     esac
 done
-[ -z "$want_next" ] || { say "--preset requires a name" >&2; exit 2; }
+[ -z "$want_next" ] || { say "--$([ "$want_next" = interface ] && printf 'interface requires desktop or cart' || printf 'preset requires a name')" >&2; exit 2; }
+case "$interface" in ""|desktop|cart) ;; *) say "--interface is desktop or cart, not $interface" >&2; exit 2 ;; esac
 if [ -n "$theme_only" ]; then
     [ -z "$pass" ] || { say "--sddm-only cannot run other setup actions" >&2; exit 2; }
     cfg="${REVISH_BASE_CONFIG_HOME:-${XDG_CONFIG_HOME:-$HOME/.config}}"
@@ -115,6 +124,7 @@ setup() {
 if [ ! -t 0 ] && [ -z "$yes" ] && [ -z "$plan_only" ] && [ -z "${REVISH_INSTALL_ANSWERS:-}" ]; then
     # Without a wizard there is no final sudo choice. Honour the explicit flag.
     [ -z "$system" ] || pass="$pass--system$nl"
+    [ -z "$interface" ] || pass="$pass--interface$nl$interface$nl"
     if [ -n "$preset" ]; then setup --preset "$preset"; else setup; fi
 fi
 
@@ -137,6 +147,7 @@ command -v pacman >/dev/null 2>&1 || [ -n "${REVISH_INSTALL_INSTALLED+x}" ] || {
         exit 0
     fi
     if [ -n "$system" ] && [ -z "$yes" ]; then pass="$pass--system$nl"; fi
+    [ -z "$interface" ] || pass="$pass--interface$nl$interface$nl"
     say "${Y}This installer proposes packages by their Arch names (pacman). On another system it only sets ZORIA up:${N}"
     if [ -n "$preset" ]; then setup --preset "$preset"; else setup; fi
 }
@@ -144,7 +155,7 @@ command -v pacman >/dev/null 2>&1 || [ -n "${REVISH_INSTALL_INSTALLED+x}" ] || {
 # ---- the pages (tools/helper/tui.cpp): in a terminal, with someone at it, each question is one full-screen page. Asked
 # for plain lines (--plain), answered from a file, or with no terminal to draw on, the questions are plain lines as before.
 [ -t 0 ] && [ -t 1 ] && [ -z "$yes" ] && [ -z "$answers" ] && [ -z "$plain" ] && [ "${TERM:-dumb}" != dumb ] && ui=1
-steps="Compositors|Look|Software|Features|Parts|More|Plan"
+steps="Compositors|Look|Interface|Software|Features|Parts|More|Plan"
 spec=""
 [ -n "$ui" ] && { spec=$(mktemp "${TMPDIR:-/tmp}/revish-install.XXXXXX") || ui=""; }
 [ -n "$spec" ] && trap 'rm -f "$spec"' EXIT
@@ -327,8 +338,53 @@ elif [ -z "$preset" ]; then
     done
 else say "${D}given on the command line: $preset${N}"; fi
 
-# ---------------------------------------------------------------------------------------------- 3. optional software
-title "3. Optional software" "None of it is needed. Pick what you want on this desktop; what is here already is marked."
+# ---------------------------------------------------------------------------------------------- 3. the interface
+# The desktop, or CART first (services/Cart.qml): the couch screen for a gamepad and a television, for people coming from
+# a Steam Deck or a Steam Machine (ROADMAP Open work 7.7). On a Valve machine CART is the suggestion; with no one to ask
+# (--yes) it is the desktop. CART first sets config.cartAtStart and config.cartPadGuide; Settings → Session changes both.
+iface_about="The desktop, or CART first: the couch screen for a gamepad and a television, as on a Steam Deck. Leaving CART reaches the desktop. Settings → Session changes it any time."
+title "3. How the session starts" "$iface_about"
+device=$(cat /sys/class/dmi/id/sys_vendor /sys/class/dmi/id/product_name /sys/class/dmi/id/product_family 2>/dev/null | tr 'A-Z\n' 'a-z ')
+[ -n "${REVISH_DMI:-}" ] && device=$(printf '%s' "$REVISH_DMI" | tr 'A-Z' 'a-z')
+suggest=desktop; suggest_note=""
+case "$device" in *valve*|*jupiter*|*galileo*|*"steam deck"*|*"steam machine"*) suggest=cart; suggest_note=" This looks like a Steam Deck or a Steam Machine: CART is suggested." ;; esac
+iface_desktop="the bar, the dock and your windows, as the look draws them"
+iface_cart="the session opens on the couch screen: games, music, video and pictures, walked with a gamepad; leaving it reaches the desktop, and the pad's guide button opens it again"
+if [ -n "$interface" ]; then say "${D}given on the command line: $interface${N}"
+elif [ -n "$yes" ]; then interface=desktop; say "${D}(no questions: the desktop)${N}"
+else
+    if [ -n "$ui" ]; then
+        { printf 'I\tdesktop\tThe desktop\t%s\t%s\n' "$iface_desktop" "$([ "$suggest" = desktop ] && printf on)"
+          printf 'I\tcart\tCART first\t%s\t%s\n' "$iface_cart" "$([ "$suggest" = cart ] && printf on)"; } > "$spec"
+        if page one 3 "How the session starts" "$iface_about$suggest_note"; then
+            interface=$(printf '%s' "$picked" | sed -n 1p); [ -n "$interface" ] || interface=$suggest
+        fi
+    fi
+    if [ -z "$interface" ]; then
+        printf '  %s%2d  the desktop%s\n' "$B" 1 "$N"; printf '%s' "$D"; wrap "$iface_desktop"; printf '%s' "$N"
+        printf '  %s%2d  CART first%s\n' "$B" 2 "$N"; printf '%s' "$D"; wrap "$iface_cart"; printf '%s' "$N"
+        [ -z "$suggest_note" ] || say "${D}${suggest_note# }${N}"
+        while :; do
+            ask "${D}1 or 2, Enter = $([ "$suggest" = cart ] && printf 'CART first' || printf 'the desktop'):${N}"
+            case "$reply" in
+                '') interface=$suggest; break ;;
+                1) interface=desktop; break ;;
+                2) interface=cart; break ;;
+                *) say "${R}not in the list: $reply${N} ${D}(there are 2)${N}" ;;
+            esac
+        done
+    fi
+fi
+if [ "$interface" = cart ]; then iface_plan="CART first: the session opens on the couch screen, leaving it reaches the desktop; the pad's guide button opens it again"
+else iface_plan="the desktop (Settings → Session can start in CART instead)"; fi
+# Waking from the pad (ROADMAP 187): a root udev rule lets a USB gamepad's port wake the computer, never a mouse or a
+# keyboard. CART first brings it; on the desktop only --pad-wake does. The setup installs it with the other root steps.
+[ "$interface" = cart ] && pad_wake=1
+wake_plan=""
+[ -z "$pad_wake" ] || wake_plan="a USB gamepad may wake the computer: /etc/udev/rules.d/70-zoria-pad-wake.rules (needs root; gamepads only)"
+
+# ---------------------------------------------------------------------------------------------- 4. optional software
+title "4. Optional software" "None of it is needed. Pick what you want on this desktop; what is here already is marked."
 asked=" hyprland wayfire "               # packages a question above already covered: not asked twice below
 [ -n "$ui" ] && : > "$spec"
 software=""         # every entry offered on the page, to tick the right ones off afterwards
@@ -372,11 +428,11 @@ if [ -z "$sddm_theme" ]; then
 fi
 group "Login screen" "$login_options"
 if [ -n "$ui" ]; then
-    page multi 3 "Optional software" "None of it is needed. Pick what you want on this desktop; what is here already is marked." && want_all "$picked"
+    page multi 4 "Optional software" "None of it is needed. Pick what you want on this desktop; what is here already is marked." && want_all "$picked"
 fi
 
-# ---------------------------------------------------------------------------------------------- 4. what ZORIA's features use
-title "4. What ZORIA's own features use" "Missing on this computer. Each feature works without its program, it just is not there."
+# ---------------------------------------------------------------------------------------------- 5. what ZORIA's features use
+title "5. What ZORIA's own features use" "Missing on this computer. Each feature works without its program, it just is not there."
 deps=$("$helper" install --deps-tsv 2>/dev/null)
 features=""                                    # "packages<TAB>what for" lines: an entry may be two packages, it is still one entry
 old_ifs=$IFS; IFS=$nl
@@ -400,13 +456,13 @@ done
 IFS=$old_ifs
 if [ -z "$features" ]; then say "  ${G}nothing is missing${N}"
 else
-    if [ -n "$ui" ] && entries "$features" > "$spec" && page multi 4 "What ZORIA's own features use" "Missing on this computer. Each feature works without its program, it just is not there."; then :
+    if [ -n "$ui" ] && entries "$features" > "$spec" && page multi 5 "What ZORIA's own features use" "Missing on this computer. Each feature works without its program, it just is not there."; then :
     else show "$features"; choose "$(first_column "$features")"; fi
     want_all "$picked"
 fi
 
-# ---------------------------------------------------------------------------------------------- 5. the parts of ZORIA itself
-title "5. Parts of ZORIA" "Everything is in unless you leave it out; run the installer again to add a part later."
+# ---------------------------------------------------------------------------------------------- 6. the parts of ZORIA itself
+title "6. Parts of ZORIA" "Everything is in unless you leave it out; run the installer again to add a part later."
 parts=$("$helper" install --parts 2>/dev/null)
 part_names=$(first_column "$parts")
 on_parts=$(printf '%s\n' "$parts" | awk -F'\t' '$3 == 1 { print $1 }')
@@ -421,12 +477,12 @@ others=$(printf '%s\n' "$part_names" | grep -vx -e fish -e rc)
 picked_parts=$on_parts
 if [ -n "$parts" ]; then
     if [ -n "$ui" ]; then
-        { printf 'H\tYour shell: zoria, plumb and styx in it (one or both)\n'
+        { printf 'H\tYour shell: zoria and styx in it (one or both)\n'
           parts_entries "$shells" | while IFS=$tab read -r name what; do printf 'I\t%s\t%s\t%s\t%s\n' "$name" "$name" "$what" "$(case "$nl$on_parts$nl" in *"$nl$name$nl"*) printf on ;; esac)"; done
           printf 'H\tThe rest of ZORIA\n'
           parts_entries "$others" | while IFS=$tab read -r name what; do printf 'I\t%s\t%s\t%s\t%s\n' "$name" "$name" "$what" "$(case "$nl$on_parts$nl" in *"$nl$name$nl"*) printf on ;; esac)"; done
         } > "$spec"
-        if page multi 5 "Parts of ZORIA" "Ticked parts are installed. Untick what you do not want; run the installer again any time to add it."; then picked_parts=$picked; fi
+        if page multi 6 "Parts of ZORIA" "Ticked parts are installed. Untick what you do not want; run the installer again any time to add it."; then picked_parts=$picked; fi
     fi
     if [ -z "$ui" ]; then
         all_parts=$(parts_entries "$part_names"); total=$(count "$all_parts")
@@ -463,8 +519,8 @@ for p in $part_names; do
     esac
 done
 
-# ---------------------------------------------------------------------------------------------- 6. the author's other programs
-title "6. More from the same author" "github.com/Re-V0, as it is today. Arch packages from each program's latest release."
+# ---------------------------------------------------------------------------------------------- 7. the author's other programs
+title "7. More from the same author" "github.com/Re-V0, as it is today. Arch packages from each program's latest release."
 apps=""                                        # "repo<TAB>file<TAB>url" lines, the ones picked
 github=${REVISH_INSTALL_GITHUB:-}                  # tests: a folder with repos.json and <name>.json instead of the network
 fetch() {           # fetch WHAT -> stdout (the GitHub API's answer)
@@ -476,7 +532,7 @@ fetch() {           # fetch WHAT -> stdout (the GitHub API's answer)
 }
 if [ -n "$yes" ]; then reply=n; say "${D}(no questions: GitHub is not asked)${N}"
 elif [ -n "$ui" ] && printf 'I\tlook\tLook at GitHub now\tAsk github.com/Re-V0 which programs have an Arch package in their latest release\t\nI\tskip\tSkip\tNothing is asked of the network\t\n' > "$spec" \
-        && page confirm 6 "More from the same author" "github.com/Re-V0, as it is today: the author's other programs, as Arch packages from each one's latest release."; then
+        && page confirm 7 "More from the same author" "github.com/Re-V0, as it is today: the author's other programs, as Arch packages from each one's latest release."; then
     case "$picked" in skip*) reply=n ;; *) reply=y ;; esac
 else ask "${D}look at GitHub now? [Y/n]${N}"; fi
 case "$reply" in n|N|no|No) say "${D}  skipped${N}" ;; *)
@@ -503,7 +559,7 @@ case "$reply" in n|N|no|No) say "${D}  skipped${N}" ;; *)
         IFS=$old_ifs
         if [ -z "$offered" ]; then say "  ${D}no packages there right now${N}"
         else
-            if [ -n "$ui" ] && page multi 6 "More from the same author" "Arch packages from each program's latest release on github.com/Re-V0. Not verified by a signature: you trust what GitHub serves over HTTPS."; then
+            if [ -n "$ui" ] && page multi 7 "More from the same author" "Arch packages from each program's latest release on github.com/Re-V0. Not verified by a signature: you trust what GitHub serves over HTTPS."; then
                 apps=$(printf '%s' "$picked" | tr '|' "$tab")        # the page's ids carry repo|file|url
             else choose "$offered"; apps=$picked; fi
         fi
@@ -557,15 +613,17 @@ if [ -n "$ui" ] && [ -z "$plan_only" ]; then
             printf 'T\t              not verified by a signature: you trust what github.com/Re-V0 serves over HTTPS\n'
         fi
         printf 'T\tZORIA         the look: %s\n' "$preset"
+        printf 'T\tinterface     %s\n' "$iface_plan"
         printf 'T\tparts         %s\n' "$(parts_plan)"
         [ -n "$fish_plan" ] && printf 'T\tfish          %s\n' "$fish_plan"
         printf 'T\tlogin screen  a ZORIA entry for:%s (needs root: /usr/share/wayland-sessions)\n' "$sessions"
         [ -z "$sddm_plan" ] || printf 'T\tSDDM theme    %s\n' "$sddm_plan"
+        [ -z "$wake_plan" ] || printf 'T\tpad wake      %s\n' "$wake_plan"
         printf 'I\tsudo\tInstall, with sudo\tapply the system changes listed above (asks for your password)\t\n'
         printf 'I\tprint\tInstall, no root\twhat needs root is printed for you to run yourself\t\n'
         printf 'I\tcancel\tCancel\tnothing is changed\t\n'
     } > "$spec"
-    if page confirm 7 "The plan" "Nothing has been installed yet. This is everything that will be done:"; then
+    if page confirm 8 "The plan" "Nothing has been installed yet. This is everything that will be done:"; then
         plan_choice=$(printf '%s' "$picked" | sed -n 1p)
         [ "$plan_choice" = cancel ] && { say "Nothing was changed."; exit 0; }
     fi
@@ -582,11 +640,13 @@ if [ -n "$apps" ]; then
     say "                ${Y}not verified by a signature: you trust what github.com/Re-V0 serves over HTTPS${N}"
 fi
 say "  ${B}ZORIA${N}         the look: $preset"
+say "  ${B}interface${N}     $iface_plan"
 say "  ${B}parts${N}         $(parts_plan)"
 case ",$without," in *,icons,*) ;; *) say "  ${B}icon themes${N}   Suru++ Asprómauros, Cawnonical Mono-Glyph (Black) into ~/.local/share/icons ${D}(upstream authors & licences kept)${N}" ;; esac
 [ -n "$fish_plan" ] && say "  ${B}fish${N}          $fish_plan"
 say "  ${B}login screen${N}  a ZORIA entry for:$sessions ${D}(needs root: /usr/share/wayland-sessions)${N}"
 [ -z "$sddm_plan" ] || say "  ${B}SDDM theme${N}    $sddm_plan"
+[ -z "$wake_plan" ] || say "  ${B}pad wake${N}      $wake_plan"
 [ -n "$plan_only" ] && { say ""; say "${D}--plan: nothing was changed.${N}"; exit 0; }
 
 if [ -z "$plan_choice" ]; then
@@ -602,6 +662,8 @@ elif [ -n "$plan_choice" ]; then [ "$plan_choice" = sudo ] && root_ok=1
 else
     if [ -n "$sddm_plan" ]; then
         ask "Run the system steps including the SDDM theme with sudo? [y/N]"
+    elif [ -n "$wake_plan" ]; then
+        ask "Run what needs root with sudo (packages, the login-screen entries, the gamepad wake rule)? [y/N]"
     else
         ask "Run what needs root with sudo (packages, the login-screen entries)? [y/N]"
     fi
@@ -644,7 +706,7 @@ fi
 
 # ---- the setup itself: the packages are this script's business, the login-screen entries the setup's (with root if allowed)
 say ""
-set -- --preset "$preset" --no-packages
+set -- --preset "$preset" --no-packages --interface "$interface"
 [ -n "$root_ok" ] && set -- "$@" --system
 [ -n "$without" ] && set -- "$@" --without "$without"
 [ -n "$with" ] && set -- "$@" --with "$with"

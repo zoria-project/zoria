@@ -19,31 +19,31 @@ Column {
         return ""
     }
     readonly property var categories: [
-        { title: "System and Security", icons: ["preferences-system", "system-run", "configure", "preferences-other", "preferences-system-symbolic"], links: [
-            { title: "Change power and sleep settings", key: "POWER" },
-            { title: "Configure the lock screen", key: "LOCK" },
-            { title: "Change window behaviour", key: "WINDOWS" }] },
-        { title: "Network and Internet", icons: ["network-workgroup", "preferences-system-network", "network-wired", "network-wireless", "network-wired-symbolic"], links: [
-            { title: "View network connections", key: "NETWORK" },
-            { title: "Connect a Bluetooth device", key: "BLUETOOTH" }] },
-        { title: "Hardware and Sound", icons: ["audio-card", "preferences-desktop-sound", "audio-volume-high", "multimedia-volume-control", "audio-card-symbolic"], links: [
-            { title: "Adjust screen resolution", key: "DISPLAYS" },
-            { title: "Manage audio devices", key: "SOUND" },
-            { title: "Change keyboard and pointer settings", key: "INPUT" }] },
-        { title: "Appearance and Personalization", icons: ["preferences-desktop-color", "preferences-desktop-theme", "preferences-desktop-wallpaper", "applications-graphics", "preferences-desktop-appearance-symbolic"], links: [
-            { title: "Change the desktop theme", key: "PRESETS" },
-            { title: "Change the desktop background", key: "WALLPAPER" },
-            { title: "Adjust text and fonts", key: "TYPE" }] },
-        { title: "Programs", icons: ["applications-system", "system-software-install", "applications-other", "package-x-generic", "applications-system-symbolic"], links: [
-            { title: "Set your default programs", key: "DEFAULT APPS" },
-            { title: "Manage desktop extensions", key: "PLUGINS" }] },
-        { title: "Clock and Region", icons: ["preferences-system-time", "clock", "appointment-new", "preferences-desktop-locale", "preferences-system-time-symbolic"], links: [
-            { title: "Set the date and time", key: "TIME" },
-            { title: "Change regional formats", key: "LANGUAGE" }] }
+        { title: "System", icons: ["preferences-system", "system-run", "configure", "preferences-other", "preferences-system-symbolic"], links: [
+            { title: "Power and sleep", key: "POWER" },
+            { title: "Lock screen", key: "LOCK" },
+            { title: "Window behaviour", key: "WINDOWS" }] },
+        { title: "Network", icons: ["network-workgroup", "preferences-system-network", "network-wired", "network-wireless", "network-wired-symbolic"], links: [
+            { title: "Network connections", key: "NETWORK" },
+            { title: "Bluetooth devices", key: "BLUETOOTH" }] },
+        { title: "Devices and Sound", icons: ["audio-card", "preferences-desktop-sound", "audio-volume-high", "multimedia-volume-control", "audio-card-symbolic"], links: [
+            { title: "Screens", key: "DISPLAYS" },
+            { title: "Audio devices", key: "SOUND" },
+            { title: "Keyboard and pointer", key: "INPUT" }] },
+        { title: "Looks", icons: ["preferences-desktop-color", "preferences-desktop-theme", "preferences-desktop-wallpaper", "applications-graphics", "preferences-desktop-appearance-symbolic"], links: [
+            { title: "Desktop theme", key: "PRESETS" },
+            { title: "Wallpaper", key: "WALLPAPER" },
+            { title: "Text and fonts", key: "TYPE" }] },
+        { title: "Apps", icons: ["applications-system", "system-software-install", "applications-other", "package-x-generic", "applications-system-symbolic"], links: [
+            { title: "Default apps", key: "DEFAULT APPS" },
+            { title: "Desktop extensions", key: "PLUGINS" }] },
+        { title: "Time and Language", icons: ["preferences-system-time", "clock", "appointment-new", "preferences-desktop-locale", "preferences-system-time-symbolic"], links: [
+            { title: "Date and time", key: "TIME" },
+            { title: "Regional formats", key: "LANGUAGE" }] }
     ]
     Text {
         width: parent.width
-        text: "Adjust your computer's settings"
+        text: "Change how this computer works"
         font.family: "Noto Sans"; font.pixelSize: 20
         color: "#003399"
         wrapMode: Text.WordWrap

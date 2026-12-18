@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
-Name=SHELLAC
+Name=LACQUER
 GenericName=Music Player
-Comment=Songs, History, Equaliser, Library, Lists, Albums, Cues. A music player: your library by genre, artist and album, playlists, a queue, radio, podcasts, and an equaliser with profiles
+Comment=A music player: your library by genre, artist and album, playlists, a queue, radio, podcasts, and an equaliser with profiles
 Exec=sh @ROOT@/scripts/app.sh music %F
 Icon=shellac
 Terminal=false

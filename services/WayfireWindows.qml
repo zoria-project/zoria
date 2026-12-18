@@ -14,7 +14,7 @@ Scope {
     property var lastOnFront: new Map()
     property bool known: false      // until the first answer every window counts as present
     property var rects: []          // the same windows, not minimised: { app, output, x, y, w, h } on their output
-    property var details: ({})      // "app-id\ntitle" -> { pid, geom: "x,y WxH" } of the windows in front (ZORIAFS win/<id>)
+    property var details: ({})      // "app-id\ntitle" -> { pid, geom: "x,y WxH", view } of the windows in front (ZORIAFS win/<id>)
     // does a window in front cover any of this rectangle of that output? (the dock's "dodge")
     function covers(output, x, y, w, h) {
         return rects.some(r => (r.output === "" || r.output === output) && !r.app.startsWith("revish-") && r.x < x + w && r.x + r.w > x && r.y < y + h && r.y + r.h > y)
@@ -85,8 +85,13 @@ Scope {
                     for (const v of list)
                         if (v.length >= 7) more[String(v[0]) + "\n" + String(v[1])] = {
                             pid: v.length >= 9 && v[8] > 0 ? v[8] : 0,
-                            geom: v[5] > 0 && v[6] > 0 ? v[3] + "," + v[4] + " " + v[5] + "x" + v[6] : ""
+                            geom: v[5] > 0 && v[6] > 0 ? v[3] + "," + v[4] + " " + v[5] + "x" + v[6] : "",
+                            view: v.length >= 10 && v[9] > 0 ? v[9] : 0     // Wayfire's id: ZORIAFS keeps a window's number by it
                         }
+                    // two views that look the same are not told apart by their look: neither is named by its id
+                    const twice = {}
+                    for (const v of list) { const k = String(v[0]) + "\n" + String(v[1]); twice[k] = (twice[k] || 0) + 1 }
+                    for (const k in twice) if (twice[k] > 1 && more[k]) more[k].view = 0
                     root.details = more
                     root.front = next
                     root.known = true

@@ -2,6 +2,7 @@
 // A desktop view and a separate, explicitly published directory never share a connection.
 #pragma once
 #include "../helper/json.hpp"
+#include "nodes.hpp"
 #include <algorithm>
 #include <poll.h>
 #include <cerrno>
@@ -144,32 +145,12 @@ inline string child(const string& parent, const string& name) {
 inline void qid(Bytes& b, const struct stat& st) {
     b.put(S_ISDIR(st.st_mode) ? 128 : 0, 1).put(0, 4).put(st.st_ino, 8);
 }
-inline bool identifier(const string& key) {
-    return !key.empty() && key.size() <= 64 &&
-           key.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-") == string::npos;
-}
-inline bool controlPath(const string& path) {
-    if (path == "workspace" || path == "media/ctl" || path == "audio/ctl") return true;
-    return path.size() > 11 && path.compare(0, 7, "panels/") == 0 &&
-           path.compare(path.size() - 4, 4, "/ctl") == 0 && identifier(path.substr(7, path.size() - 11));
-}
+inline bool identifier(const string& key) { return zoria::nodes::identifier(key); }
+inline bool controlPath(const string& path) { return zoria::nodes::writes(*zoria::nodes::view("remote"), path); }
+// The same check as a write on the mount (nodes.hpp's formProblem), so 9P and the mount accept the same values.
 inline void validateAction(const string& path, const string& value) {
     if (!controlPath(path)) throw Error("not a desktop control: " + path);
-    if (path == "workspace") {
-        if (value.empty() || value.size() > 3 || value[0] == '0' ||
-            value.find_first_not_of("0123456789") != string::npos) throw Error("expected workspace 1..999");
-    } else if (path == "media/ctl") {
-        if (value != "play" && value != "pause" && value != "next" && value != "prev" && value != "toggle")
-            throw Error("unknown media command");
-    } else if (path == "audio/ctl") {
-        if (value == "mute" || value == "unmute" || value == "toggle") return;
-        if (value.size() > 7 && value.compare(0, 7, "volume ") == 0) {
-            const string num = value.substr(7);
-            if (!num.empty() && num.size() <= 3 && num.find_first_not_of("0123456789") == string::npos && std::stoi(num) <= 100)
-                return;
-        }
-        throw Error("expected mute, unmute, toggle or volume 0..100");
-    } else if (value != "open" && value != "close") throw Error("expected open or close");
+    if (auto problem = zoria::nodes::formProblem(path, value); !problem.empty()) throw Error(problem);
 }
 
 inline string record(const string& path, const struct stat& st, bool controls) {
@@ -201,21 +182,20 @@ struct Server {
     // Resolve from the pinned root for each walk and open, including after a rename.
     Fd lookup(const string& path, struct stat& st) const {
         if (desktop) {
-            static const std::vector<string> visible = {"README", "events", "preset", "workspace", "win",    "panels",
-                                                        "pins",   "tasks",  "media",  "audio",     "timers", "downloads",
-                                                        "peers",  "wires"};
-            auto top = path.substr(0, path.find('/'));
-            // what 9P can export to another machine; desktop.md, clip, alerts, sonar, strata, nox and locket carry
-            // notification text, the clipboard or the network and are read through the local mount only
-            if (!path.empty() && std::find(visible.begin(), visible.end(), top) == visible.end())
-                throw Error("outside desktop view (local mount only): " + top);
-            if (top == "wires" && path != "wires" && path != "wires/status") throw Error("wires: only status is shared");
-            if (top == "peers" && path != "peers" && path != "peers/index") throw Error("private peer");
-            // This server answers one request at a time, and Tflush does not end a read in progress: a read that
-            // waits would hold the whole session. Files that wait are not served; `events` is served as its
-            // journal, events.log, which ends.
-            if (top == "win" && path.size() > 6 && path.compare(path.size() - 6, 6, "/event") == 0)
-                throw Error("waits: local mount only");
+            // What 9P can export to another machine comes from the table of nodes (nodes.hpp): desktop.md, clip,
+            // alerts, sonar, strata, nox and locket carry notification text, the clipboard or the network and are
+            // read through the local mount only. This server answers one request at a time, and Tflush does not end
+            // a read in progress: a file that waits would hold the whole session, so none is served; `events` is
+            // served as its journal, events.log, which ends.
+            const string shown = path == "events" ? "events.log" : path;
+            static const auto* view = zoria::nodes::view("remote");   // one policy with the namespaces (ROADMAP 8.6)
+            if (!path.empty() && !zoria::nodes::sees(*view, shown)) {
+                const auto* row = zoria::nodes::find(shown);
+                const auto top = path.substr(0, path.find('/'));
+                throw Error(row && row->kind == zoria::nodes::Kind::Stream ? "waits: local mount only"
+                            : zoria::nodes::remote(top) ? "local mount only: " + path
+                                                        : "outside desktop view (local mount only): " + top);
+            }
         }
         struct open_how how{};
         how.flags = O_PATH | O_CLOEXEC;
@@ -401,7 +381,17 @@ struct Server {
             if (n != ssize_t(value.size())) throw Error("control write failed");
             int fd = target.fd;
             target.fd = -1;
-            if (close(fd)) throw Error("control close failed");
+            if (close(fd)) {
+                // the desktop refused it (EINVAL) or did not answer (EIO): the mount's `why` says which
+                const int err = errno;
+                string why;
+                Fd file(openat(root.fd, "why", O_RDONLY | O_CLOEXEC | O_NOFOLLOW));
+                char buf[512];
+                ssize_t got = file.fd >= 0 ? read(file.fd, buf, sizeof buf) : -1;
+                if (got > 0) why.assign(buf, size_t(got));
+                while (!why.empty() && why.back() == '\n') why.pop_back();
+                throw Error(why.empty() ? string("control close failed: ") + strerror(err) : why);
+            }
             out.put(count, 4);
         } else if (type == Read) {
             auto offset = in.get(8);

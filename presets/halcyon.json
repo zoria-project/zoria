@@ -1,7 +1,7 @@
 {
   "name": "HALCYON",
   "group": "Retro",
-  "about": "an old Unix workstation · warm grey chrome with two-pixel bevels · a front panel of raised tiles in the middle of the bottom edge, the four workspaces as named keys · teal title bars · everything square, nothing glows",
+  "about": "an old engineering workstation · warm grey chrome with two-pixel bevels · a front panel of raised tiles in the middle of the bottom edge, the four workspaces as named keys · teal title bars · everything square, nothing glows",
   "values": {
     "theme.bg": "#c9c5bb",
     "theme.bgAlt": "#bcb8ad",

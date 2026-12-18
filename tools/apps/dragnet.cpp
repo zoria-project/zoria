@@ -187,7 +187,7 @@ static QString homeHtml() {
     if (marks.isEmpty()) marks = "<p class=\"dim\">no bookmarks yet — Ctrl+D on any page</p>";
     QString lines = T.surfaceStyle == "hud" ? "background-image:repeating-linear-gradient(0deg,rgba(0,0,0,.28) 0 1px,transparent 1px 3px)" : "";
     QString r = QString::number(std::min(8, T.radius));
-    return QString(R"(<!doctype html><html><head><meta charset="utf-8"><title>DRAGNET</title>
+    return QString(R"(<!doctype html><html><head><meta charset="utf-8"><title>TRAWL</title>
 <style>
  html,body{margin:0;height:100%;background:@BG;color:@FG;font-family:'@MONO',monospace}
  body{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;
@@ -203,7 +203,7 @@ static QString homeHtml() {
  .mark:hover small{color:@ONACCENT} .dim{color:@FGFAINT;grid-column:1/-1;text-align:center}
  .hint{color:@FGFAINT;font-size:12px}
 </style></head><body>
-<h1>DRAGNET</h1><div class="sub">Detached Reader And Gateway for the NET</div>
+<h1>TRAWL</h1><div class="sub">a light web browser</div>
 <form onsubmit="location.href='@SEARCH'+encodeURIComponent(q.value);return false">
  <input id="q" autofocus placeholder="search or type an address"><button>CAST</button></form>
 <div class="marks">@MARKS</div>
@@ -245,7 +245,7 @@ public:
     QMap<QString, double> zooms;
 
     explicit Window(QWebEngineProfile* p) : profile(p), dark(T.dark) {
-        setWindowTitle("DRAGNET");
+        setWindowTitle("TRAWL");
         setWindowFlag(Qt::FramelessWindowHint, true);
         setMinimumSize(520, 360);
         auto* frame = new QWidget;
@@ -262,7 +262,7 @@ public:
         auto* hl = new QHBoxLayout(head);
         hl->setContentsMargins(6, 4, 6, 0);
         hl->setSpacing(4);
-        auto* title = new QLabel("// DRAGNET");
+        auto* title = new QLabel("// TRAWL");
         title->setObjectName("title");
         title->installEventFilter(this);
         tabs = new QTabBar;
@@ -496,7 +496,7 @@ public:
     void onTitle(QWebEngineView* v, const QString& title) {
         int i = tabIndex(v);
         if (i >= 0) { tabs->setTabText(i, title.isEmpty() ? "untitled" : title); tabs->setTabToolTip(i, title); }
-        if (v == view()) setWindowTitle(title.isEmpty() ? "DRAGNET" : title + " — DRAGNET");
+        if (v == view()) setWindowTitle(title.isEmpty() ? "TRAWL" : title + " — TRAWL");
     }
     void onUrl(QWebEngineView* v, const QUrl& url) {
         if (v != view()) return;

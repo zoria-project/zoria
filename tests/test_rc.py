@@ -44,10 +44,20 @@ class Rc(unittest.TestCase):
         rc = find_rc()
         with tempfile.TemporaryDirectory() as tmp:
             home = Path(tmp)
+            # the installer's link names the checkout; the command is its bin/zoriafs (`zoriafs cli`, ROADMAP 8.5),
+            # so no fish is needed: here a stand-in that says what it was given
+            checkout = home / "checkout"
+            (checkout / "scripts").mkdir(parents=True)
+            (checkout / "bin").mkdir()
+            script = checkout / "scripts/zoria.fish"
+            script.write_text("#!/usr/bin/env fish\n")
+            script.chmod(0o755)
+            daemon = checkout / "bin/zoriafs"
+            daemon.write_text("#!/bin/sh\necho \"$*\"\n")
+            daemon.chmod(0o755)
             cli = home / ".local/bin/zoria"
             cli.parent.mkdir(parents=True)
-            cli.write_text("#!/bin/sh\necho \"cli $*\"\n")
-            cli.chmod(0o755)
+            cli.symlink_to(script)
             base = {"HOME": str(home), "PATH": "/usr/bin:/bin", "XDG_RUNTIME_DIR": str(home / "run")}
 
             def run(script, **env):

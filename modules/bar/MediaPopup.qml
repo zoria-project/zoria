@@ -28,11 +28,15 @@ PopupWindow {
         gap: placement.breath + root.barClearance
     }
     anchor.item: anchorItem
-    anchor.edges: placement.upwards ? Edges.Top : Edges.Bottom
-    anchor.gravity: placement.upwards ? Edges.Top : Edges.Bottom
+    // away from the bar's edge: down, up, or beside a side bar (ROADMAP 7.2)
+    readonly property int away: placement.edge === "bottom" ? Edges.Top : placement.edge === "left" ? Edges.Right : placement.edge === "right" ? Edges.Left : Edges.Bottom
+    anchor.edges: away
+    anchor.gravity: away
     anchor.adjustment: PopupAdjustment.All
     anchor.margins.top: placement.upwards ? -placement.anchorMargin : 0
     anchor.margins.bottom: placement.upwards ? 0 : -placement.anchorMargin
+    anchor.margins.left: placement.edge === "right" ? -placement.sideMargin : 0
+    anchor.margins.right: placement.edge === "left" ? -placement.sideMargin : 0
     implicitWidth: placement.width
     implicitHeight: placement.height
     color: "transparent"

@@ -2,7 +2,7 @@
   "name": "BRASS",
   "variantOf": "SLAB WORKSPACE",
   "group": "Workstation",
-  "about": "SLAB WORKSPACE in warm metal (after the old RIO) · olive-grey slabs with brass top edges · pale yellow type · teal status lights",
+  "about": "SLAB WORKSPACE in warm metal · olive-grey slabs with brass top edges · pale yellow type · teal status lights",
   "values": {
     "theme.panel": "#3a372e",
     "theme.surface": "#322f28",

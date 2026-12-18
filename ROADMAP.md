@@ -1641,14 +1641,40 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
        Islands, Taskbar, Top bar + dock, Side rail. Several settings set at
        once are one Undo step. The shelf and the inspector scroll when they
        are taller than the screen, and the shelf stands beside a left panel.
-     - **Still to do for 7.2:** the bar and the dock themselves are not yet
-       entries of the list: they keep their own settings, and the bar cannot
-       go to the left or right edge. Blocks inside a group (the chips of the
-       status island) keep their order. Popups (calendar, audio, network) do
-       not open from a panel of your own; its blocks act directly.
+     - **The bar and the dock in the list:** `DeskWidgets.panels` is one list:
+       the bar, the dock, then `config.userPanels`. Each entry has an id, a
+       kind (bar, dock, panel) and an edge. The bar's and the dock's fields are
+       the settings they always had (`barPosition`, `barMargin`, `barIslands`,
+       `barHeight`, `barStyle`, `barOrder`, `barStatusOrder`; `dockStyle`,
+       `dockVisibility`, `dockIconSize`), read and written through
+       `DeskWidgets.setPanel`. A preset sets those keys, so every preset and an
+       older `settings.json` look as they did: nothing is rewritten. The bar's
+       pixels in the default layout are unchanged (Hyprland and Wayfire shots
+       compared pixel by pixel; only the clock and live values differ).
+     - **The bar on a side:** `barPosition` takes left and right. The groups
+       stand in a column, each block in the middle, the islands as pieces
+       down the edge, and windows keep out of its band. It is as wide as its
+       widest block (at most 168 px; past that the column is scaled). The task
+       strip and the centred clock stay off a side bar; the dock shows the
+       windows. Panel Settings → Position moves it to any edge, and a new
+       layout, Side bar, puts it on the left. The launcher's corner menu,
+       CONTROL and notifications stand beside a side bar.
+     - **The status island's chips:** `barStatusOrder` orders net, bt, vol,
+       mic, bat, kbd, clip, shot, nite and tray (`Island.qml` arrange()). A
+       chip left out keeps its place; the separators go in another order.
+       More Options… → Status moves them.
+     - **Popups from your panels:** the clock, volume, network and battery
+       blocks open the bar's calendar, audio, network and battery popups, hung
+       from that panel and opening away from its edge (sideways from a left
+       or right one). `Ui.popupFrom` says who opened a popup: "" for the bar,
+       or the panel's id.
      - **Tests:** `tests/test_desk_widgets.py` adds the bar's order, a panel
        moved from the left to the whole top edge, the Taskbar layout and one
-       Undo for all of it.
+       Undo for all of it. Since 2026-12-17 also the bar and the dock as
+       entries, the bar moved to the left edge (a column, room kept, a panel
+       beside it, its calendar beside the clock), a status chip moved, Undo of
+       all of it, and the calendar opened by a real click on a panel's clock.
+     - **Open:** the task strip has no column form for a side bar.
 
 178. **Settings as an application (Open work 7.3).**
      - **Its own process:** `cfg` is a hosted panel (`services/Panels.qml`).
@@ -1729,13 +1755,9 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
      - **Ways in:** the launcher's `cart` (beside `game` and `cinema`), the
        shortcut action `ui:cart`, and the IPC target `cart` (open, close,
        toggle, state, pivot, key, focus).
-     - **Still to do:**
-       - The pad's guide button cannot open CART from the desktop. That
-         wants an opt-in setting.
-       - With Steam mapping the pad to keys as well, a press may move twice.
-       - Search (Y) only refreshes.
-       - There is no on-screen keyboard.
-       - A video has a picture only when a thumbnail exists.
+     - **Done 2026-12-17 (187):** the guide button from the desktop (opt-in),
+       one source of moves with Steam's keys, a real search under Y, the
+       keyboard on screen and video thumbnails.
      - **Fixed 2026-12-16 (the user: CART opened another player):** videos
        and pictures play inside CART (`modules/cart/CartViewer.qml`,
        QtMultimedia): play, pause, seek 10 s, volume, previous and next,
@@ -1745,9 +1767,18 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
      - **Music in CART too (the user, 2026-12-16):** with no other player,
        the music pivot plays your Music folder itself (`files.py music`,
        `REVISH_CART_MUSIC`): an album's tracks in order, one after another,
-       with controls, progress and the library at the right. It stops when
-       CART is left (it has no MPRIS face yet, so nothing outside could
-       control it). The test plays three short tracks.
+       with controls, progress and the library at the right. The test plays
+       three short tracks.
+     - **An MPRIS face (2026-12-17):** while CART's own player has a track it
+       is an MPRIS player on the session bus (`modules/cart/mpris.py`,
+       PyGObject's Gio): the bar's chip, the media popup, the media keys and
+       `playerctl` see its title, album, length and position, and play,
+       pause, next, previous, stop and seek it; Raise opens CART. It goes
+       away after stop. Leaving CART keeps the music playing
+       (`config.cartMusicKeeps`, on; Settings → System → Session); off, or
+       without PyGObject, it stops when CART is left. CART never takes its
+       own face for another player (`Media.other`, `Media.otherPlaying`).
+       A reload of the shell still stops the music.
        - Inter, the thin type, is not among `install.sh`'s dependencies.
      - **Tests:** `tests/test_cart.py` (33 checks, with a made-up Steam
        library, folders and a player with a queue).
@@ -1885,6 +1916,118 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
        Wayfire, both at adda412 and after the day's changes, so the changes
        did not slow it down.
 
+186. **ZORIA's architecture in order (Open work 8), 2026-12-17** — done.
+     The seven steps, in order, and every path and command that worked
+     before still works.
+     1. **One table of nodes** (`tools/fs/nodes.hpp`). It has about 110 rows:
+        path, kind, write, state section, event topic, the level that sees it
+        and the level that writes it, and whether 9P exports it. The FUSE
+        resolver and listings, 9P's view and checks, the namespace profiles,
+        the completions (`zoriafs nodes`) and the README's table
+        (`scripts/zoria-nodes-readme.py`) are all built from it. `zoriafs
+        nodes --check` checks the table against the mount. 9P now checks a
+        write the way the mount does: `panels/*/ctl toggle` and `audio/ctl
+        volume +5` pass there too.
+     2. **Writes that answer.** The shell says `hello` with `answers`. A
+        write then waits up to 2 s for its `answer`. A refusal gives EINVAL
+        and the reason in the new root file `why` ("no preset X", "window 7
+        is gone", "no player"). Silence gives EIO. `rm` waits as well. Over
+        9P, `Rwrite` carries the same reason. A shell without answers is not
+        waited for.
+     3. **A lock per part of the state.** There are three locks: desktop,
+        STYX and the event journal, always taken in that order. TSan shows
+        no races under concurrent states, listings, plumbing and followers.
+     4. **Changes, not snapshots.** Each message from the shell is counted
+        (`seq`) and the first is whole (`full`). On a gap the daemon asks
+        for a whole one again (`resync`). The 4 s poll now covers only what
+        has no signal: desktop.md, windows, SONAR, NOX, LOCKET and STRATA.
+     5. **The CLI in the program** (`tools/fs/cli.hpp`, `zoriafs cli`). Every
+        command, alias, translated action, message and exit code is as it
+        was in fish. `scripts/zoria.fish` is now a 14-line wrapper.
+        `integrations/rc/zoria.rc` calls the checkout's `bin/zoriafs cli`
+        directly, so rc no longer needs fish. A write the desktop refuses
+        prints the reason from `why`.
+     6. **One policy for what a program may see.** The namespace profiles
+        and 9P's desktop view are the views of the table (`nodes::views`).
+        A new `remote` profile is what 9P exports: entries read-only, their
+        controls read-write, bound folder first.
+     7. **Stable window numbers.** After a reload of the shell, a window gets
+        its number back by Hyprland's address or by Wayfire's view id
+        (`revish-helper wf front` now gives the id as its 10th field). Two
+        windows that look the same no longer swap numbers, and a new window
+        that looks like a closed one does not take its number. Application
+        and title are used only for a window the compositor does not name.
+     - **Tests:** `TableOfNodesTests`, `OneViewPolicyTests`, writes that
+       answer, counted changes (`test_zoriafs.py`); `test_ninep.py`;
+       `test_zoria_cli.py` and `test_rc.py` against the program; window
+       numbers over a reload (`test_zoria_bridge.py`). `zoria_session.py`
+       passes on Wayfire and Hyprland.
+
+187. **CART as the default interface (Open work 7.7), 2026-12-17** — done.
+     - **The installer asks:** `install.sh` step 3 "Interface" (later pages
+       renumbered: Software 4 … Plan 8): the desktop, or CART first. A Steam
+       Deck or Steam Machine (Valve, Jupiter, Galileo in the DMI; `REVISH_DMI`
+       stands in) gets CART as the suggestion; `--yes` stays the desktop;
+       `--interface desktop|cart` answers it on the command line. The plan
+       names the interface. `revish-helper install --interface` writes
+       `config.cartAtStart` and, for CART, `config.cartPadGuide`; a re-run with
+       `--preset` keeps both. Inter (`inter-font`) is a recommended dependency.
+     - **The session opens in CART** once Settings are loaded; a reload does
+       not open it again (a mark in `$XDG_RUNTIME_DIR` named by the shell's
+       process id). Leaving CART reaches the desktop. Settings → System →
+       Session: "Start in CART" and "Guide button opens CART" (a preset keeps
+       them). From the desktop, `pad.py --guide` runs while CART is closed and
+       opens it on the guide button.
+     - **One source of moves:** a key that comes while the pad is held, or
+       within 150 ms of its word, is Steam Input's echo and is dropped; any
+       other key waits 70 ms, then counts. With no pad every key counts.
+       Steam's virtual pad is read only when no real pad is there.
+     - **Search** under Y or `/`: games, applications and files, as tiles.
+       **A keyboard on screen** (`CartKeyboard.qml`): the D-pad moves, A types,
+       B rubs out, X is a space, LB is shift, Start is done; a click types.
+     - **Video thumbnails** (`thumbs.py`): ffmpegthumbnailer, else ffmpeg, in
+       the background, into the freedesktop cache.
+     - **Gamescope:** a default and a choice per game (Start on a cover): full
+       screen, fit/stretch/integer, an FPS limit (`cartGamescope*`). With no
+       gamescope, or with Steam already running, the game starts as usual and
+       a hint says why.
+     - **Quick menu at the side** (`CartSide.qml`, Select or M): volume,
+       brightness, performance profile, gamescope, sleep, leave. Its button
+       hints are drawn like the bottom bar's (`CartHint.qml`).
+     - **Sleep:** in a session that starts in CART a long guide press (0.8 s)
+       asks, then suspends. `pad.py` notices a resume and opens the pads
+       again.
+     - **Waking from the pad:** `integrations/udev/70-zoria-pad-wake.rules`
+       gives `power/wakeup=enabled` to the USB device above a joystick on the
+       USB bus (not a Bluetooth pad behind an adapter, never a mouse or a
+       keyboard), and to its xHCI controller only where that says disabled.
+       The installer puts it in with CART first, or with `--pad-wake`, among
+       its root steps (after its one sudo question; else it prints them);
+       `--uninstall` prints its removal. `pad.py` says `wake
+       enabled|disabled|blocked|unknown`; CART's settings show a WAKE tile
+       with the way to switch it on when it is off. python-gobject is a
+       recommended dependency (CART's music as an MPRIS player).
+     - **Tests:** `tests/test_cart.py` (a pretend pad, a dry run, a stub
+       gamescope; its media are silent) and `tests/test_cart_start.py` (stage
+       `cart-start`), with the installer's tests.
+
+188. **Names that belong to someone else (Open work 3), 2026-12-17** — the clear
+     ones done. Only shown text changed: stored values, keys and commands stay.
+     - The applications: SHELLAC is LACQUER, DRAGNET is TRAWL, SONAR is FATHOM
+       (`zoria panel sonar` still works). STYX stays (the user's choice).
+     - CIRRUS no longer copies the Windows 7 Control Panel: Settings Home,
+       Looks, Network, Power, Accessibility, Default Apps; the categories
+       System, Devices and Sound, Apps, Time and Language with plain links;
+       "Change how this computer works"; the side panel is CONTROL. "start
+       orb" and "jump lists" are gone; the glass colours are Dawn, Dusk, Tide,
+       Moss, Citrus, Ember, Rose, Iris, Flint and Rime.
+     - "Plan 9", acme, Spotify, Unix, cyberpunk and RIO are gone from the
+       shown text and the README; `plumb` is no longer advertised.
+     - **Open:** the player itself (`vendor/shellac`) still names itself
+       SHELLAC; zoriafs's `fuse.plan9` subtype and the CLI aliases (`fathom`,
+       `trawl`, `lacquer`) belong to the zoriafs work; `aero-launcher`
+       references need refreshing.
+
 ## Open work · 2026-12-16
 
 The user reviewed the list on 2026-12-16. Many points of the 2026-12-13
@@ -1896,7 +2039,7 @@ review below are out of date. Only these remain:
 2. **INDEX and RAVEN shared drives (27, 96, 171).** Waiting for a second
    machine. Then verify browsing, streaming and SSH between two real
    computers.
-3. **Trademarked names on the desktop.** The trademarked preset names were
+3. **Trademarked names on the desktop.** The clear ones done 2026-12-17 (188). The trademarked preset names were
    already replaced (PRESETS D17b, removed presets). Go through the names
    the desktop still shows and replace any that belong to someone else.
    Check SKY GLASS (a TV brand), LOOKING GLASS and the 2000 bottom panel
@@ -2055,7 +2198,7 @@ review below are out of date. Only these remain:
       Esc or Done keeps the layout; Ctrl+Z undoes. Widgets on the desktop
       (clock, system info, TAPEDECK, CPU/memory graph, weather) move,
       resize and snap to guides.
-   2. **Done 2026-12-16 (177), in part.** **Panels as data.** Replace the fixed `barModules` list and the
+   2. **Done 2026-12-16 and 2026-12-17 (177).** **Panels as data.** Replace the fixed `barModules` list and the
       single bar with a list of panels. Each panel has an edge (top,
       bottom, left, right or floating), islands, blocks, look and hiding.
       The dock and a side rail become panels of the same kind. Presets
@@ -2083,7 +2226,7 @@ review below are out of date. Only these remain:
       logo or blade layout.
    6. **Freeze and test.** After 1–5: a feature freeze, the full test run
       in dev and live, and fixes only.
-   7. **CART as the default interface, 2026-12-16.** The user: "daj w
+   7. **Done 2026-12-17 (187).** **CART as the default interface, 2026-12-16.** The user: "daj w
       instalacji CART jako defaultowy interfejs", for people coming from a
       Steam Deck or a Steam Machine. In the swarm after the sync:
       - **The installer asks** (`install.sh` / `tools/helper/install.cpp`,
@@ -2111,6 +2254,7 @@ review below are out of date. Only these remain:
       - Tests: `tests/test_cart.py` grows a check for each; one for a
         session that starts in CART.
 8. **ZORIA's architecture, put in order before the release, 2026-12-16.**
+   Done 2026-12-17: see 186.
    The user decided this after a review of the design on 2026-12-16. The
    design holds: the shell is the one source of truth, and `zoriafs` only
    shows its state as files and hands writes back. The work below is what

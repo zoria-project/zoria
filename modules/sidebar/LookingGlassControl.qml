@@ -42,8 +42,8 @@ PanelWindow {
 
     anchors { top: true; right: true; bottom: true }
     margins {
-        top: Config.barPosition === "bottom" ? Math.max(6, Config.barMargin) : barRoom + Theme.shadow + 6
-        right: Config.barMargin
+        top: Config.barPosition !== "top" ? Math.max(6, Config.barMargin) : barRoom + Theme.shadow + 6
+        right: Config.barMargin + (Config.barPosition === "right" ? DeskWidgets.barKeeps : 0)      // beside a bar on the right edge (ROADMAP 7.2)
         bottom: Config.barMargin + bottomPanelRoom
     }
     exclusionMode: ExclusionMode.Ignore

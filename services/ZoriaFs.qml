@@ -26,8 +26,10 @@ Singleton {
     property bool sawWindows: false
     // A reload of the shell (a preset switch does a hard one) makes every window a new object, and nothing in the
     // shell's memory outlives it. What was known of each window is kept in a file beside the mount (in the session's
-    // runtime directory: gone at logout, as the windows are), and a window that looks the same (application and title) gets the number
-    // it had; the count goes on.
+    // runtime directory: gone at logout, as the windows are), and a window gets the number it had by the compositor's
+    // own name for it, which outlives the shell (ROADMAP 8.7): Hyprland's address, Wayfire's view id. Only a window the
+    // compositor does not name (another compositor, or a Wayfire window off the workspace in front) is known again by
+    // looking the same (application and title). The count goes on.
     FileView {
         id: keptFile
         path: root.mountDir + ".windows.json"      // beside the mount, so a mount of one's own has numbers of its own
@@ -35,7 +37,7 @@ Singleton {
         printErrors: false
     }
     property int winNext: 1
-    property var winKnown: []             // [{ id, app, title }] as of the last look
+    property var winKnown: []             // [{ id, app, title, key }] as of the last look
     property string winKept: ""
     Component.onCompleted: {
         startDaemon()
@@ -116,9 +118,33 @@ Singleton {
         for (const key of keys.split(" ")) dirtySections[key] = true
         if (!syncDebounce.running) syncDebounce.start()
     }
-    Timer { id: syncDebounce; interval: 150; onTriggered: root.pushState(root.dirtySections) }
-    Timer { interval: 4000; running: root.mounted; repeat: true; onTriggered: root.pushState() }
+    Timer { id: syncDebounce; interval: 150; onTriggered: root.pushState(Object.assign({}, root.dirtySections)) }
+    Timer {
+        interval: 4000; running: root.mounted; repeat: true
+        onTriggered: { const want = {}; for (const key of root.polledSections) want[key] = true; root.pushState(want) }
+    }
 
+    // The compositor's name for a window, which a reload of the shell does not change: "hypr:ADDRESS" or "wf:VIEW", or
+    // "" when it gives none (the foreign-toplevel handle is the shell's own and lives only as long as it does).
+    function windowKey(obj, app, title) {
+        if (!obj || typeof obj !== "object") return ""
+        const t = Windows.hypr && Windows.hypr.top ? Windows.hypr.top(obj) : null
+        if (t && t.address !== undefined && String(t.address) !== "") return "hypr:" + Windows.hypr.address(t)
+        const more = Windows.wayfire && Windows.wayfire.details ? Windows.wayfire.details[app + "\n" + title] : null
+        if (more && more.view > 0) return "wf:" + more.view
+        return ""
+    }
+    // the number a window had before the shell's reload, if it is one of those: by its key when the compositor names
+    // it, and then never the number of a window it named otherwise (that one looked the same, but was another); a window
+    // it does not name, by its look
+    function windowWas(before, taken, key, app, title) {
+        if (key !== "") {
+            const same = before.find(k => !taken.has(k.id) && k.key === key)
+            if (same) return same.id
+        }
+        const like = before.find(k => !taken.has(k.id) && (key === "" || !k.key) && k.app === app && k.title === title)
+        return like ? like.id : ""
+    }
     function buildWindows() {
         const out = []
         const map = {}
@@ -130,25 +156,24 @@ Singleton {
         for (let i = 0; i < list.length; i++) {
             const w = list[i]
             const obj = w.id
+            const isObj = obj && typeof obj === "object"
+            const title = isObj ? String(obj.title || "") : String(Windows.titles[obj] || "")
+            const app = isObj ? String(obj.appId || w.cls || "") : String(w.cls || "")
+            const key = windowKey(obj, app, title)
             if (!winIds.has(obj)) {
-                const isO = obj && typeof obj === "object"
-                const t = isO ? String(obj.title || "") : String(Windows.titles[obj] || "")
-                const a = isO ? String(obj.appId || w.cls || "") : String(w.cls || "")
-                const was = before.find(k => !taken.has(k.id) && k.app === a && k.title === t)
-                const given = was ? was.id : String(winNext++)
+                const given = windowWas(before, taken, key, app, title) || String(winNext++)
                 taken.add(given)
                 winIds.set(obj, given)
             }
             const idStr = winIds.get(obj)
             seen.add(obj)
-            const isObj = obj && typeof obj === "object"
-            const title = isObj ? String(obj.title || "") : String(Windows.titles[obj] || "")
-            const app = isObj ? String(obj.appId || w.cls || "") : String(w.cls || "")
             const focused = isObj && obj.activated !== undefined ? !!obj.activated : obj === Windows.activeId
             const minimized = Windows.isMinimized(obj)
             const ws = (Windows.workspaceOf && isObj && Windows.workspaceOf.get) ? (Windows.workspaceOf.get(obj) || KWin.current) : KWin.current
             map[idStr] = obj
-            now.push({ id: idStr, app: app, title: title })
+            // a key learned later (Hyprland lists a new window a moment after the window list does) is kept from then
+            const had = before.find(k => k.id === idStr)
+            now.push({ id: idStr, app: app, title: title, key: key || (had && had.key) || "" })
             // Wayfire's IPC knows the process and the place of the windows in front; the window-list protocol does not
             const more = (Windows.wayfire && Windows.wayfire.details && Windows.wayfire.details[app + "\n" + title]) || null
             out.push({ id: idStr, app: app, title: title, pid: more ? more.pid : 0, ws: ws, geom: more ? more.geom : "", cpu: 0,
@@ -183,13 +208,17 @@ Singleton {
     // The daemon merges sections before dispatching WIRES. Keep changes from one
     // snapshot together and never retain clipboard contents in the delta cache.
     property var sentSections: ({})
-    function sendChanges(payload) {
+    // Changes, not snapshots (ROADMAP 8.4): each message is counted ("seq"). The first after the daemon is ready is
+    // whole ("full"); after that only what changed goes, and the daemon asks for a whole one again ("resync") when a
+    // count is missing.
+    property int stateSeq: 0
+    function sendChanges(payload, full) {
         const next = Object.assign({}, sentSections)
         const changed = {}
         for (const key of Object.keys(payload)) {
             const encoded = JSON.stringify(payload[key])
             next[key] = encoded
-            if (sentSections[key] !== encoded) changed[key] = payload[key]
+            if (full || sentSections[key] !== encoded) changed[key] = payload[key]
         }
         if (clipboardDirty) {
             const clipItems = (Clipboard.items || []).slice(0, 25)
@@ -199,6 +228,8 @@ Singleton {
         }
         if (!Object.keys(changed).length) return
         changed.cmd = "state"
+        changed.seq = ++stateSeq
+        if (full) changed.full = true
         proc.write(JSON.stringify(changed) + "\n")
         sentSections = next
         clipboardDirty = false
@@ -313,19 +344,25 @@ Singleton {
     }
     readonly property var allSections: ["preset", "workspace", "desktopMd", "windows", "media", "audio", "timers", "downloads",
                                         "alerts", "sonar", "peers", "nox", "locket", "strata", "panels", "pins", "tasks"]
+    // The sections no signal tells of (a window's CPU, SONAR's readings, the day's totals, NOX's model, LOCKET's
+    // list, desktop.md that is made of everything): looked at every 4 s. The rest go only when their service says so.
+    readonly property var polledSections: ["desktopMd", "windows", "sonar", "nox", "locket", "strata"]
     property string syncError: ""
-    function pushState(requested) {
+    function pushState(requested, full) {
         if (!proc.running || !mounted) return
         syncDebounce.stop()
-        dirtySections = {}
+        // nothing named (`zoriafs sync` over IPC) is every section, sent as changes; `full` sends them whole
+        const every = full || !requested
+        if (every) dirtySections = {}
+        else for (const key of Object.keys(requested)) delete dirtySections[key]
         const payload = {}
         const failed = []
-        for (const key of requested ? Object.keys(requested) : allSections) {
+        for (const key of every ? allSections : Object.keys(requested)) {
             if (key === "clip") continue
             try { payload[key] = section(key) }
             catch (e) { failed.push(key) }
         }
-        try { sendChanges(payload) }
+        try { sendChanges(payload, !!full) }
         catch (e) { failed.push("write") }
         const error = failed.join(", ")
         if (error && syncError !== error) console.warn("ZORIAFS will retry sections:", error)
@@ -376,35 +413,50 @@ Singleton {
             delete sentSections[ev.ev === "strata_note" ? "strata" : ev.ev]
             scheduleSync(ev.ev === "strata_note" ? "strata" : ev.ev === "workspace" ? "workspace windows desktopMd" : "preset")
         }
+        // Writes that answer (ROADMAP 8.2): an event a write sent carries "ask"; the write waits (at most 2 s) for
+        // what came of it. "" is done; anything else is the reason, which the write gets as EINVAL and `why`.
+        let why = ""
+        try { why = dispatch(ev) || "" } catch (e) { why = String(e) }
+        if (ev.ask !== undefined) {
+            try { proc.write(JSON.stringify(why === "" ? { cmd: "answer", ask: ev.ask, ok: true }
+                                                       : { cmd: "answer", ask: ev.ask, ok: false, why: why }) + "\n") } catch (e) {}
+        }
+    }
+
+    function dispatch(ev) {
         switch (ev.ev) {
         case "ready":
+            try { proc.write('{"cmd":"hello","answers":true}\n') } catch (e) {}
             sentSections = {}
             clipboardDirty = true
             stable.restart()
             mounted = true
             lastError = ""
-            pushState()
+            pushState(null, true)
+            break
+        case "resync":                      // the daemon missed a count: a whole snapshot again
+            sentSections = {}
+            clipboardDirty = true
+            pushState(null, true)
             break
         case "preset": {
             const p = Settings.presetByName(String(ev.name || ""))
-            if (p) Settings.applyPreset(p)
+            if (!p) return "no preset " + String(ev.name || "")
+            Settings.applyPreset(p)
             break
         }
         case "workspace":
             if (ev.num >= 1) KWin.switchTo(Number(ev.num))
             break
         case "ctl":
-            runCtl(String(ev.line || ""))
-            break
+            return runCtl(String(ev.line || ""))
         case "win":
-            runWinCmd(String(ev.id || ""), String(ev.cmd || ""))
-            break
+            return runWinCmd(String(ev.id || ""), String(ev.cmd || ""))
         case "clip_set":
             Clipboard.setText(String(ev.text || ""))
             break
         case "media":
-            runMediaCmd(String(ev.cmd || ""))
-            break
+            return runMediaCmd(String(ev.cmd || ""))
         case "audio":
             delete sentSections["audio"]
             runAudioCmd(ev)
@@ -438,17 +490,18 @@ Singleton {
         case "panel": {
             delete sentSections["panels"]
             const key = String(ev.key || ""), op = String(ev.cmd || "")
-            if ((Panels.list || []).some(p => p.key === key)) {
-                if (op === "open") Panels.setOpen(key, true)
-                else if (op === "close") Panels.setOpen(key, false)
-                else if (op === "toggle") Panels.toggle(key)
-            }
             scheduleSync("panels")
+            if (!(Panels.list || []).some(p => p.key === key)) return "no panel " + key
+            if (Panels.off(key) && op !== "close") return "panel " + key + " is turned off"
+            if (op === "open") Panels.setOpen(key, true)
+            else if (op === "close") Panels.setOpen(key, false)
+            else if (op === "toggle") Panels.toggle(key)
             break
         }
         case "pin": {
             delete sentSections["pins"]
             const id = String(ev.id || ""), op = String(ev.cmd || "")
+            if (op === "remove" && !Pins.has(id)) { scheduleSync("pins"); return id + " is not pinned" }
             if (id !== "") {
                 if (op === "add") Pins.set(id, true)
                 else if (op === "remove") Pins.set(id, false)
@@ -465,7 +518,8 @@ Singleton {
                 // only what is still open is ticked: removing a file twice does not untick it
                 const id = String(ev.id || "")
                 const open = Duties.tasks.some(t => t.id === id && !t.done) || Duties.habits.some(h => h.id === id && !h.checks[day])
-                if (open) Duties.toggle(id, day)
+                if (!open) { scheduleSync("tasks"); return "no open task " + id }
+                Duties.toggle(id, day)
             } else if (ev.cmd === "drop") {
                 // off the list without a tick (tasks/ctl drop FILE); habits are refused before they get here
                 const id = String(ev.id || "")
@@ -495,14 +549,16 @@ Singleton {
         }
     }
 
+    // "" when done, else why not (the write gets EINVAL)
     function runCtl(line) {
         const parts = line.trim().split(/\s+/)
-        if (parts.length === 0) return
+        if (parts.length === 0 || parts[0] === "") return ""
         const cmd = parts[0].toLowerCase()
         const rest = line.trim().slice(parts[0].length).trim()
         if (cmd === "preset" && rest !== "") {
             const p = Settings.presetByName(rest)
-            if (p) Settings.applyPreset(p)
+            if (!p) return "no preset " + rest
+            Settings.applyPreset(p)
         } else if (cmd === "workspace" && rest !== "") {
             const n = parseInt(rest, 10)
             if (n >= 1) KWin.switchTo(n)
@@ -520,29 +576,36 @@ Singleton {
             if (op === "open") Panels.setOpen(name, true)
             else if (op === "close") Panels.setOpen(name, false)
             else if (op === "toggle") Panels.toggle(name)
-        }
+        } else return "unknown command: " + cmd
+        return ""
     }
 
+    // "" when done, else why not (the write gets EINVAL)
     function runWinCmd(id, cmd) {
         const w = winMap[id]
         const verb = cmd.trim().split(/\s+/)[0].toLowerCase()
-        if (!w) return
+        if (!w) return "window " + id + " is gone"
         if (verb === "nox") {
-            if (!Nox.refused("zoriafs")) Nox.aboutProgramOf(w)
+            if (Nox.refused("zoriafs")) return "NOX does not take requests from ZORIA"
+            Nox.aboutProgramOf(w)
         }
         else if (verb === "focus") Windows.activate(w)
         else if (verb === "minimize") Windows.minimize(w)
         else if (verb === "maximize" && typeof w === "object") w.maximized = true
         else if (verb === "close") Windows.closeWindow(w)
+        else return "unknown window command: " + verb
+        return ""
     }
 
     function runMediaCmd(cmd) {
         const c = cmd.trim().toLowerCase()
+        if (!Media.active) return "no player"
         if (c === "toggle") Media.toggle()
         else if (c === "play") { if (Media.active && !Media.playing) Media.toggle() }
         else if (c === "pause") { if (Media.active && Media.playing) Media.toggle() }
         else if (c === "next") Media.next()
         else if (c === "prev" || c === "previous") Media.previous()
+        return ""
     }
 
     function runAudioCmd(ev) {

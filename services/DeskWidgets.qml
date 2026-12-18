@@ -55,11 +55,11 @@ Singleton {
     // settings changed from the inspector (the bar, the dock, your panels, a layout) go into the same history, as one
     // step {settings: {key: value before}} however many keys it sets
     // (the bar's height and the dock's icons are kept unscaled: Config.baseBarHeight, Config.baseDockIconSize)
-    readonly property var stored: ({ barHeight: "baseBarHeight", dockIconSize: "baseDockIconSize" })
+    readonly property var unscaled: ({ barHeight: "baseBarHeight", dockIconSize: "baseDockIconSize" })
     function setSettings(values) {
         const before = {}
         for (const key in values) {
-            const was = Config[stored[key] || key]
+            const was = Config[unscaled[key] || key]
             if (JSON.stringify(was) !== JSON.stringify(values[key])) before[key] = was === undefined ? null : JSON.parse(JSON.stringify(was))
         }
         if (!Object.keys(before).length) return
@@ -78,9 +78,54 @@ Singleton {
         return true
     }
 
-    // ---------------------------------------------------------------- panels of your own (Config.userPanels, ROADMAP 7.2)
-    readonly property var panels: Array.isArray(Config.userPanels) ? Config.userPanels.filter(p => p && p.id) : []
-    function panel(id) { return panels.find(p => p.id === id) || null }
+    // ---------------------------------------------------------------- the panels (ROADMAP 7.2)
+    // One list: the bar, the dock and your own panels (Config.userPanels), each an entry with an id, a kind (bar, dock,
+    // panel) and an edge. The bar's and the dock's fields are the settings they always had (barPosition, barMargin,
+    // barIslands, barHeight, barStyle, barOrder, barStatusOrder; dockStyle, dockVisibility, dockIconSize), read and
+    // written here: a preset sets those, so every preset and an older settings.json look as they did, with nothing
+    // rewritten. An entry stored by hand under the id "bar" or "dock" in userPanels is not a panel of its own.
+    readonly property bool barShown: Config.barStyle !== "deskpanel" && !Debug.off("bar")
+    readonly property bool dockShown: !Debug.off("dock") && (Config.desktopLayout === "panel+dock" || Config.desktopLayout === "separate")
+        && Config.dockStyle !== "none" && Config.dockStyle !== "taskstrip" && Config.barStyle !== "deskpanel"
+    readonly property var barEntry: ({
+        id: "bar", kind: "bar",
+        edge: ["top", "bottom", "left", "right"].indexOf(Config.barPosition) >= 0 ? Config.barPosition : "top",
+        float: Config.barMargin > 0, pieces: !!Config.barIslands, height: Config.baseBarHeight, style: Config.barStyle,
+        hide: "never", reserve: true, order: Config.barOrder, chips: Config.barStatusOrder, blocks: Config.barModules
+    })
+    readonly property var dockEntry: ({
+        id: "dock", kind: "dock", edge: Config.dockStyle === "nextstep" ? "right" : "bottom",
+        float: Config.dockStyle === "floating", style: Config.dockStyle, hide: Config.dockVisibility,
+        reserve: Config.dockVisibility === "always", iconSize: Config.baseDockIconSize, blocks: ["apps"]
+    })
+    // your own, as stored (what is written back), and as entries of the list
+    readonly property var stored: Array.isArray(Config.userPanels) ? Config.userPanels.filter(p => p && p.id && p.id !== "bar" && p.id !== "dock") : []
+    readonly property var userPanels: stored.map(p => Object.assign({ kind: "panel" }, p))
+    readonly property var panels: (barShown ? [barEntry] : []).concat(dockShown ? [dockEntry] : []).concat(userPanels)
+    function panel(id) { return id === "bar" ? barEntry : id === "dock" ? dockEntry : userPanels.find(p => p.id === id) || null }
+    // a change to the bar or the dock, as the settings it is
+    function barSettings(change) {
+        const v = {}
+        if (change.edge !== undefined) v.barPosition = change.edge
+        if (change.float !== undefined) v.barMargin = change.float ? (Config.barMargin > 0 ? Config.barMargin : 8) : 0
+        if (change.pieces !== undefined) v.barIslands = !!change.pieces
+        if (change.height !== undefined) v.barHeight = change.height
+        if (change.style !== undefined) v.barStyle = change.style
+        if (change.order !== undefined) v.barOrder = change.order
+        if (change.chips !== undefined) v.barStatusOrder = change.chips
+        if (change.blocks !== undefined) v.barModules = change.blocks
+        return v
+    }
+    function dockSettings(change) {
+        const v = {}
+        if (change.style !== undefined) v.dockStyle = change.style
+        else if (change.edge === "right") v.dockStyle = "nextstep"
+        else if (change.edge === "bottom" && Config.dockStyle === "nextstep") v.dockStyle = change.float === false ? "shelf" : "floating"
+        else if (change.float !== undefined && Config.dockStyle !== "nextstep") v.dockStyle = change.float ? "floating" : "shelf"
+        if (change.hide !== undefined) v.dockVisibility = change.hide
+        if (change.iconSize !== undefined) v.dockIconSize = change.iconSize
+        return v
+    }
     // what each panel can hold, in the order the inspector offers them
     readonly property var blockKinds: ["launcher", "workspaces", "apps", "clock", "cpu", "mem", "vol", "net", "bat", "media", "control", "session",
         "panel:notes", "panel:media", "panel:dl", "panel:timer", "panel:net", "panel:nox", "panel:cfg", "spacer", "separator"]
@@ -97,22 +142,31 @@ Singleton {
         while (panels.some(p => p.id === "p" + n)) n++
         const p = { id: "p" + n, edge, float: kind !== "default", align: "center", hide: "never", reserve: kind === "default",
                     blocks: kind === "empty" ? [] : panelDefaults[edge].slice() }
-        setSetting("userPanels", panels.concat([p]))
+        setSetting("userPanels", stored.concat([p]))
         selected = "panel:" + p.id
         return p.id
     }
-    function setPanel(id, change) { setSetting("userPanels", panels.map(p => p.id === id ? Object.assign({}, p, change) : p)) }
-    function removePanel(id) { setSetting("userPanels", panels.filter(p => p.id !== id)); if (selected === "panel:" + id) selected = "" }
+    function setPanel(id, change) {
+        if (id === "bar") setSettings(barSettings(change))
+        else if (id === "dock") setSettings(dockSettings(change))
+        else setSetting("userPanels", stored.map(p => p.id === id ? Object.assign({}, p, change) : p))
+    }
+    // the bar and the dock are not taken away from here (their style says whether they are there: barStyle, dockStyle)
+    function removePanel(id) {
+        if (id === "bar" || id === "dock") return
+        setSetting("userPanels", stored.filter(p => p.id !== id))
+        if (selected === "panel:" + id) selected = ""
+    }
     function moveBlock(id, i, by) {
         const p = panel(id)
-        if (!p) return
+        if (!p || p.kind !== "panel") return
         const b = p.blocks.slice(), j = i + by
         if (i < 0 || i >= b.length || j < 0 || j >= b.length) return
         const t = b[i]; b[i] = b[j]; b[j] = t
         setPanel(id, { blocks: b })
     }
-    function addBlock(id, kind) { const p = panel(id); if (p) setPanel(id, { blocks: p.blocks.concat([kind]) }) }
-    function removeBlock(id, i) { const p = panel(id); if (p) setPanel(id, { blocks: p.blocks.filter((b, k) => k !== i) }) }
+    function addBlock(id, kind) { const p = panel(id); if (p && p.kind === "panel") setPanel(id, { blocks: p.blocks.concat([kind]) }) }
+    function removeBlock(id, i) { const p = panel(id); if (p && p.kind === "panel") setPanel(id, { blocks: p.blocks.filter((b, k) => k !== i) }) }
     // where each panel is drawn, per screen, as the panels report it (modules/bar/UserPanel.qml): "id@screen" -> rect
     property var panelAreas: ({})
     property int barKeeps: 0            // set by the bar (modules/bar/Bar.qml)
@@ -136,6 +190,20 @@ Singleton {
         const i = o.indexOf(g)
         return i >= 0 ? i : Config.barGroups.indexOf(g) + 0.5
     }
+    // ---------------------------------------------------------------- the chips of the bar's status island (ROADMAP 7.2)
+    function moveChip(chip, by) {
+        const order = Config.barStatusChips.slice().sort((a, b) => chipIndex(a) - chipIndex(b))
+        const i = order.indexOf(chip), j = Math.max(0, Math.min(order.length - 1, i + by))
+        if (i < 0 || j === i) return
+        order.splice(i, 1)
+        order.splice(j, 0, chip)
+        setSetting("barStatusOrder", order)
+    }
+    function chipIndex(c) {
+        const o = Array.isArray(Config.barStatusOrder) ? Config.barStatusOrder : []
+        const i = o.indexOf(c)
+        return i >= 0 ? i : Config.barStatusChips.indexOf(c) + 0.5
+    }
 
     // ---------------------------------------------------------------- layouts to start from
     readonly property var layouts: [
@@ -145,6 +213,8 @@ Singleton {
           set: { barPosition: "bottom", barIslands: false, barStyle: "taskbar", desktopLayout: "panel" } },
         { key: "topdock", label: "Top bar + dock", desc: "the classic two",
           set: { barPosition: "top", barIslands: false, desktopLayout: "panel+dock", dockStyle: "floating" } },
+        { key: "sidebar", label: "Side bar", desc: "the bar down the left edge, a floating dock",
+          set: { barPosition: "left", barIslands: false, desktopLayout: "panel+dock", dockStyle: "floating" } },
         { key: "rail", label: "Side rail", desc: "a floating column on the left, the bar stays",
           rail: true, set: {} }
     ]
@@ -152,10 +222,10 @@ Singleton {
         const l = layouts.find(x => x.key === key)
         if (!l) return false
         const values = Object.assign({}, l.set)
-        if (l.rail && !panels.some(p => p.edge === "left")) {
+        if (l.rail && !userPanels.some(p => p.edge === "left")) {
             let n = 1
-            while (panels.some(p => p.id === "p" + n)) n++
-            values.userPanels = panels.concat([{ id: "p" + n, edge: "left", float: true, align: "center", hide: "never", reserve: false, blocks: panelDefaults.left.slice() }])
+            while (stored.some(p => p.id === "p" + n)) n++
+            values.userPanels = stored.concat([{ id: "p" + n, edge: "left", float: true, align: "center", hide: "never", reserve: false, blocks: panelDefaults.left.slice() }])
         }
         setSettings(values)
         return true

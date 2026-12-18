@@ -1,7 +1,7 @@
 // install.cpp — revish-helper install …: the ReviSH installer for Hyprland and Wayfire (./install.sh runs it; labwc was dropped 2026-12-16, --labwc is kept unlisted for a later small version), and
 // the menu entries of ReviSH's own apps (scripts/installer.py, app_entries.py).
 //
-//   install [--check] [--preset NAME] [--no-stock] [--labwc] [--sddm] [--greeter] [--system] [--uninstall] [--deps-json]
+//   install [--check] [--preset NAME] [--interface desktop|cart] [--pad-wake] [--no-stock] [--labwc] [--sddm] [--greeter] [--system] [--uninstall] [--deps-json]
 //   app-entries install [ROOT] | remove | stage ROOT DESTDIR
 //
 // The user-level part, all under your home directory: the scripts made executable, the bundled cursor themes copied to
@@ -160,7 +160,9 @@ static const std::vector<Dep> RECOMMENDED = {
     {"font:Symbols Nerd Font", "ttf-nerd-fonts-symbols", "the shell's icons (Nerd Font glyphs)"},
     {"icons:color", "papirus-icon-theme", "application and settings icons (colour icon theme)"},
     {"wlr-randr", "wlr-randr", "screen resolution and scale (Displays page on Wayfire)"},
-    {"nmcli", "networkmanager", "the network panel"}, {"powerprofilesctl", "power-profiles-daemon", "power profiles"}};
+    {"nmcli", "networkmanager", "the network panel"}, {"powerprofilesctl", "power-profiles-daemon", "power profiles"},
+    {"font:Inter", "inter-font", "CART's large thin type, and most presets"},
+    {"py:gi", "python-gobject", "CART's music as an MPRIS player, so the bar and media keys control it and it keeps playing after CART"}};
 static const std::vector<Dep> OPTIONAL = {
     {"cc", "gcc", "building ZORIA's own programs from a checkout and the Hyprland title bars"},
     {"gammastep", "gammastep", "night light"}, {"wf-recorder", "wf-recorder", "screen recording"},
@@ -174,11 +176,11 @@ static const std::vector<Dep> OPTIONAL = {
     {"bwrap", "bubblewrap", "NOX sandbox and zoriafs Linux namespaces"},
     {"rsvg-convert", "librsvg", "the mono icon style's masks for SVG icons"},
     {"/usr/lib/qt6/qml/QMLTermWidget", "qmltermwidget", "the terminal inside the admin panel"},
-    {"/usr/lib/libQt6WebEngineCore.so.6", "qt6-webengine", "the DRAGNET browser"},
+    {"/usr/lib/libQt6WebEngineCore.so.6", "qt6-webengine", "the TRAWL browser"},
     {"/usr/lib/libmpv.so.2", "mpv", "the music player (it plays through libmpv)"},
     {"~/.local/share/revish/hyprland-plugins/hyprbars.so", "(sh scripts/build-hyprland-plugins.sh)", "title bars on Hyprland; built as your user, no root"},
     {"~/.local/share/revish/wayfire-plugins/revish-deco.so", "(sh scripts/build-wayfire-deco.sh)", "ZORIA's own window frames on Wayfire; built as your user, no root"},
-    {"font:Inter", "inter-font", "most presets"}, {"font:IBM Plex Sans", "ttf-ibm-plex", "BLACK/RED and others"},
+    {"font:IBM Plex Sans", "ttf-ibm-plex", "BLACK/RED and others"},
     {"font:BlexMono Nerd Font", "ttf-ibmplex-mono-nerd", "industrial monospace with icon glyphs"},
     {"font:Cormorant Garamond", "ttf-cormorant", "WONDERLAND and its variants"},
     {"font:Noto Sans", "noto-fonts", "fallback text"},
@@ -362,9 +364,13 @@ static std::string shellId() { return md5(g_root + "/shell.qml"); }
 
 // The shell's first settings: the chosen preset. An existing settings.json is the user's and is left alone, unless a preset
 // was asked for by name (`force`): then the old file is kept next to it and the preset is written.
-static std::string seedSettings(const std::string& preset, bool force, const std::string& profileName = "hyprland") {
+static std::string shellState(const std::string& profileName) {     // where the shell keeps settings.json
     if (env("REVISH_BASE_STATE_HOME").empty()) setenv("REVISH_BASE_STATE_HOME", stateBase().c_str(), 1);
-    std::string state = profile::prepareState(profileName) + "/quickshell/by-shell/" + shellId();
+    return profile::prepareState(profileName) + "/quickshell/by-shell/" + shellId();
+}
+
+static std::string seedSettings(const std::string& preset, bool force, const std::string& profileName = "hyprland") {
+    std::string state = shellState(profileName);
     std::string target = state + "/settings.json";
     if (exists(target) && !force) return "";
     std::string name = presets::publicName(preset);
@@ -376,7 +382,8 @@ static std::string seedSettings(const std::string& preset, bool force, const std
         js::Value old = js::Value::object();
         try { old = js::parse(text); } catch (const std::exception&) {}
         if (old["config.presetName"].isStr() && old["config.presetName"].s == name) return "";
-        for (auto keep : {"config.enabledPlugins", "config.shellIconTheme", "config.desktopFiles", "config.desktopShortcuts", "config.desktopHare", "config.hareSide", "config.hareSize"}) if (old.has(keep)) values.set(keep, old[keep]);
+        for (auto keep : {"config.enabledPlugins", "config.shellIconTheme", "config.desktopFiles", "config.desktopShortcuts", "config.desktopHare", "config.hareSide", "config.hareSize",
+                          "config.cartAtStart", "config.cartPadGuide"}) if (old.has(keep)) values.set(keep, old[keep]);
         copyFile2(target, state + "/settings.json.before-install-" + stamp());
     }
     makeDirs(state);
@@ -386,6 +393,29 @@ static std::string seedSettings(const std::string& preset, bool force, const std
     fwrite(out.data(), 1, out.size(), f);
     fclose(f);
     return target;
+}
+
+// How the session starts (install.sh's "Interface" page, ROADMAP Open work 7.7): "cart" opens CART, the couch screen, at
+// the start (config.cartAtStart) and lets the pad's guide button open it from the desktop (config.cartPadGuide); "desktop"
+// starts on the desktop. Only these two keys of settings.json change; Settings → Session changes them later.
+static std::string setInterface(const std::string& iface, const std::string& profileName = "hyprland") {
+    std::string state = shellState(profileName), target = state + "/settings.json", text;
+    js::Value values = js::Value::object();
+    if (readFile(target, text)) {
+        try { values = js::parse(text); } catch (const std::exception&) { return "kept: " + target + " could not be read"; }
+        if (!values.isObj()) return "kept: " + target + " could not be read";
+    }
+    bool cart = iface == "cart";
+    values.set("config.cartAtStart", cart);
+    if (cart) values.set("config.cartPadGuide", true);
+    else if (!values.has("config.cartPadGuide")) values.set("config.cartPadGuide", false);
+    makeDirs(state);
+    FILE* f = fopen(target.c_str(), "w");
+    if (!f) throw std::runtime_error("cannot write " + target);
+    std::string out = py::dumpsIndent(values, 2) + "\n";
+    fwrite(out.data(), 1, out.size(), f);
+    fclose(f);
+    return cart ? "CART first (the pad's guide button opens it from the desktop; Settings → Session changes it)" : "the desktop";
 }
 
 static std::string tokensKey(const std::string& name) {
@@ -521,7 +551,7 @@ static bool g_fishProfile = true;
 static const std::vector<std::pair<std::string, std::string>> PARTS = {
     {"cursors", "ZORIA's cursor themes"}, {"icons", "two mono icon themes"}, {"fs", "the desktop filesystem (zoriafs, the zoria CLI's files)"},
     {"weles", "Weles, the editor"}, {"fish", "zoria in fish: commands and completions"}, {"rc", "zoria in rc: the same commands"},
-    {"frames", "Wayfire window frames"}, {"menu", "DRAGNET, INDEX, Weles and SHELLAC in the application menu"}};
+    {"frames", "Wayfire window frames"}, {"menu", "TRAWL, INDEX, Weles and LACQUER in the application menu"}};
 static std::set<std::string> g_without, g_with;
 static bool rcInstalled() {
     for (const char* p : {"/opt/plan9/bin/rc", "/usr/lib/plan9/bin/rc", "/usr/local/plan9/bin/rc"}) if (access(p, X_OK) == 0) return true;
@@ -621,7 +651,7 @@ static void installUser(const std::string& preset, const std::vector<std::string
         installFishInto(home);
         for (const char* p : {"native", "labwc"})
             if (exists(home + "/revish/profiles/" + std::string(p))) installFishInto(home + "/revish/profiles/" + std::string(p));
-        row("fish CLI & completions", "installed (zoria, also as zaiac; plumb, styx)");
+        row("fish CLI & completions", "installed (zoria, also as zaiac; styx)");
         if (!g_fishProfile) { if (removeFishProfile(home)) row("fish profile", "removed"); else row("fish profile", "left out"); }
         else row("fish profile", which("eza") ? "installed: ls, ll and la through eza in interactive shells (your config.fish is untouched)"
                                                : "installed; it does nothing until eza is there (ls, ll and la stay the system's)");
@@ -631,7 +661,7 @@ static void installUser(const std::string& preset, const std::vector<std::string
     if (part("rc") && exists(g_root + "/integrations/rc/zoria.rc")) {
         makeDirs(home + "/revish/rc");
         copyFile2(g_root + "/integrations/rc/zoria.rc", home + RC_PROFILE);
-        row("rc", std::string(rcInstalled() ? "" : "rc is not installed; ") + "zoria, zaiac, plumb and styx: add '. $HOME/.config" + RC_PROFILE
+        row("rc", std::string(rcInstalled() ? "" : "rc is not installed; ") + "zoria, zaiac and styx: add '. $HOME/.config" + RC_PROFILE
             + "' to ~/.rcrc or $home/lib/profile");
     } else row("rc", g_without.count("rc") ? "left out" : "no rc here (install 9base or plan9port, or ask for it: --with rc)");
     // the zoria command (scripts/zoria.fish, run by fish whatever your shell) for either shell
@@ -652,7 +682,7 @@ static void installUser(const std::string& preset, const std::vector<std::string
     row("private profile", profile::prepare("hyprland"));
     if (rootWritable() && part("menu")) {                   // a package brings these in /usr/share
         appentries::install(g_root);
-        row("DRAGNET, INDEX, Weles, SHELLAC", "in the application menu (Settings → Default apps makes them the defaults, if you like); Send to NOX in Nemo");
+        row("TRAWL, INDEX, Weles, LACQUER", "in the application menu (Settings → Default apps makes them the defaults, if you like); Send to NOX in Nemo");
     }
     std::string seeded = seedSettings(preset.empty() ? "standard" : preset, chosen);
     row("shell settings", !seeded.empty() ? "started on " + presets::publicName(preset.empty() ? "standard" : preset) : "kept (already there)");
@@ -727,9 +757,23 @@ static std::string stageHook() {
     return out;
 }
 
+// Waking from a gamepad (ROADMAP 187): a udev rule that lets a USB gamepad's port wake the computer (power/wakeup of
+// the USB device above a joystick input device; never a mouse or a keyboard). CART first brings it, --pad-wake asks
+// for it on the desktop. Installed into /etc like the hook above; a package may ship it in /usr/lib/udev/rules.d.
+static const char* PAD_WAKE_RULE = "/etc/udev/rules.d/70-zoria-pad-wake.rules";
+static const char* PAD_WAKE_PACKAGED = "/usr/lib/udev/rules.d/70-zoria-pad-wake.rules";
+static std::string padWakeSource() { return g_root + "/integrations/udev/70-zoria-pad-wake.rules"; }
+
 using Cmd = std::vector<std::string>;
+static std::vector<Cmd> padWakeCommands() {
+    if (exists(PAD_WAKE_PACKAGED)) return {};
+    return {{"sudo", "install", "-Dm644", padWakeSource(), PAD_WAKE_RULE},
+            {"sudo", "udevadm", "control", "--reload"},
+            {"sudo", "udevadm", "trigger", "--action=change", "--subsystem-match=input", "--property-match=ID_INPUT_JOYSTICK=1"}};
+}
+
 static std::pair<std::vector<Cmd>, std::vector<std::string>> rootCommands(const std::vector<std::string>& missingRequired, const std::vector<std::string>& missing,
-                                                                         const std::vector<std::string>& comps) {
+                                                                         const std::vector<std::string>& comps, bool padWake = false) {
     std::vector<Cmd> cmds;
     std::vector<std::string> pkgs;
     for (auto& v : {missingRequired, missing}) for (auto& p : v) if (p.find(' ') == std::string::npos) pkgs.push_back(p);
@@ -747,6 +791,7 @@ static std::pair<std::vector<Cmd>, std::vector<std::string>> rootCommands(const 
         cmds.push_back(c);
     }
     if (std::find(comps.begin(), comps.end(), "hyprland") != comps.end() && pacman && !packaged) cmds.push_back({"sudo", "install", "-Dm644", stageHook(), HOOK});
+    if (padWake) for (auto& c : padWakeCommands()) cmds.push_back(c);
     return {cmds, pacman ? std::vector<std::string>{} : pkgs};
 }
 
@@ -848,7 +893,7 @@ static void uninstall() {
             row("removed", editorLink);
         ec.clear();
     }
-    if (!appentries::remove().empty()) row("menu entries removed", "DRAGNET, INDEX, Weles, SHELLAC");
+    if (!appentries::remove().empty()) row("menu entries removed", "TRAWL, INDEX, Weles, LACQUER");
     std::vector<std::string> names = FORMER_CURSORS;
     for (auto& n : bundledCursors()) names.push_back(n);
     int gone = removeCursors(names);
@@ -865,15 +910,21 @@ static void uninstall() {
     if (!backups.empty()) say("labwc: ~/.config/labwc is ZORIA's; your own is in " + backups[0] + " (move it back by hand).");
     say("The login-screen entries need root:");
     say(std::string("  sudo rm -f /usr/share/wayland-sessions/revish-hyprland.desktop /usr/share/wayland-sessions/revish-wayfire.desktop ") + HOOK);
+    if (exists(PAD_WAKE_RULE)) {                            // CART's gamepad wake rule (ROADMAP 187), when it was installed
+        say("The gamepad wake rule needs root too (a pad's port it switched on stays so until it is plugged in again):");
+        say(std::string("  sudo rm -f ") + PAD_WAKE_RULE + " && sudo udevadm control --reload");
+    }
 }
 
 // ----------------------------------------------------------------------------------------------------------- main
 static const char* HELP =
-    "usage: install.sh [-h] [--check] [--preset PRESET] [--no-stock] [--sddm] [--greeter] [--system] [--no-fish-profile] [--uninstall] [--deps-json]\n\n"
+    "usage: install.sh [-h] [--check] [--preset PRESET] [--interface desktop|cart] [--pad-wake] [--no-stock] [--sddm] [--greeter] [--system] [--no-fish-profile] [--uninstall] [--deps-json]\n\n"
     "Install ZORIA for Hyprland and Wayfire.\n\n"
     "options:\n"
     "  --check          only report; write nothing\n"
     "  --preset PRESET  the preset to start on\n"
+    "  --interface desktop|cart  how the session starts: the desktop, or CART first (the couch screen, for a gamepad)\n"
+    "  --pad-wake       let a USB gamepad wake the computer: a udev rule in /etc/udev/rules.d (root; --interface cart adds it)\n"
     "  --no-stock       leave your own compositor configuration alone\n"
     "  --sddm           print the SDDM setup command (apply it with --system)\n"
     "  --greeter        also stage the ZORIA greeter for greetd and print its root commands\n"
@@ -893,7 +944,8 @@ static const char* HELP =
 namespace installer {
 int main(const std::vector<std::string>& args) {
     bool check = false, noStock = false, labwc = false, sddm = false, greeter = false, system = false, uninst = false, depsJson = false, noPackages = false;
-    std::string preset;
+    bool padWake = false;
+    std::string preset, iface;
     for (size_t i = 0; i < args.size(); i++) {
         const std::string& a = args[i];
         if (a == "-h" || a == "--help") { fputs(HELP, stdout); return 0; }
@@ -903,6 +955,7 @@ int main(const std::vector<std::string>& args) {
         else if (a == "--sddm") sddm = true;
         else if (a == "--greeter") greeter = true;
         else if (a == "--system") system = true;
+        else if (a == "--pad-wake") padWake = true;
         else if (a == "--no-packages") noPackages = true;
         else if (a == "--no-fish-profile") g_fishProfile = false;
         else if ((a == "--without" || a == "--with") && i + 1 < args.size()) {
@@ -948,6 +1001,10 @@ int main(const std::vector<std::string>& args) {
             } catch (const std::exception&) { return 1; }
             return 0;
         }
+        else if ((a == "--interface" && i + 1 < args.size()) || startsWith(a, "--interface=")) {
+            iface = a == "--interface" ? args[++i] : a.substr(12);
+            if (iface != "desktop" && iface != "cart") { fprintf(stderr, "--interface is desktop or cart, not %s\n", iface.c_str()); return 2; }
+        }
         else if (a == "--preset" && i + 1 < args.size()) preset = args[++i];
         else if (startsWith(a, "--preset=")) preset = a.substr(9);
         else { fprintf(stderr, "install.sh: unrecognized argument %s\n%s", a.c_str(), HELP); return 2; }
@@ -980,8 +1037,13 @@ int main(const std::vector<std::string>& args) {
         }
         say();
         installUser(preset, r.comps, !noStock, !chosen.empty());
+        if (!iface.empty()) row("interface", setInterface(iface));
         if (labwc) installLabwc(preset, !chosen.empty());
-        auto [cmds, unknown] = rootCommands({}, noPackages ? std::vector<std::string>{} : r.missing, r.comps);
+        if (iface == "cart") padWake = true;              // CART first: the pad may wake the computer it starts on
+        if (padWake) row("pad wake", exists(PAD_WAKE_PACKAGED) ? std::string("the package's rule is in place (") + PAD_WAKE_PACKAGED + ")"
+                                     : exists(PAD_WAKE_RULE) ? std::string("the rule is in place, installed again from here (") + PAD_WAKE_RULE + ")"
+                                     : std::string("a USB gamepad may wake the computer once the rule is installed (needs root, below)"));
+        auto [cmds, unknown] = rootCommands({}, noPackages ? std::vector<std::string>{} : r.missing, r.comps, padWake);
         if (sddm) for (auto& c : sddmCommands(preset)) cmds.push_back(c);
         if (greeter) {                    // the greeter's steps are printed by its own script (switching the login manager is yours)
             say();
@@ -1031,8 +1093,9 @@ namespace {
 using testhooks::Add;
 Add ih1("installer.stage_hook", [](const js::Value&) { return js::Value(stageHook()); });
 Add ih2("installer.HOOK", [](const js::Value&) { return js::Value(std::string(HOOK)); });
+Add ih6("installer.PAD_WAKE_RULE", [](const js::Value&) { return js::Value(std::string(PAD_WAKE_RULE)); });
 Add ih3("installer.root_commands", [](const js::Value& a) {
-    auto [cmds, left] = rootCommands(testhooks::strv(a[0]), testhooks::strv(a[1]), testhooks::strv(a[2]));
+    auto [cmds, left] = rootCommands(testhooks::strv(a[0]), testhooks::strv(a[1]), testhooks::strv(a[2]), a[3].truthy());
     js::Value c = js::Value::array();
     for (auto& cmd : cmds) c.push(testhooks::strs(cmd));
     return js::Value::array().push(c).push(testhooks::strs(left));

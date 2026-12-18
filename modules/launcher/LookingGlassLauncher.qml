@@ -244,7 +244,7 @@ Item {
         }
         if (node === "setup") {
             return [
-                { kind: "sub", target: "panels", glyph: "󰕮", label: "Desktop Panels", badge: (Panels.list || []).length + " panels", desc: "Open TAPEDECK, SCRIBE, HOURGLASS, NOX, LOCKET, RAVEN, SONAR and more." },
+                { kind: "sub", target: "panels", glyph: "󰕮", label: "Desktop Panels", badge: (Panels.list || []).length + " panels", desc: "Open TAPEDECK, SCRIBE, HOURGLASS, NOX, LOCKET, RAVEN, FATHOM and more." },
                 { kind: "act", glyph: "󰕾", label: "Audio & Mixer", badge: Math.round(Audio.volume * 100) + "%", desc: "Configure output speakers, input microphones and per-app streams.", run: () => { Ui.launcher = false; Settings.openDomain("SOUND"); Panels.setOpen("cfg", true) } },
                 { kind: "act", glyph: "󰤨", label: "Network & Wi-Fi", badge: Net.online ? "online" : "offline", desc: "Connect to Wi-Fi networks, VPNs and inspect interfaces.", run: () => { Ui.launcher = false; Settings.openDomain("NETWORK"); Panels.setOpen("cfg", true) } },
                 { kind: "act", glyph: "󰂯", label: "Bluetooth Devices", badge: Bt.enabled ? "on" : "off", desc: "Pair and connect wireless headphones, keyboards and controllers.", run: () => { Ui.launcher = false; Settings.openDomain("BLUETOOTH"); Panels.setOpen("cfg", true) } },
@@ -273,7 +273,7 @@ Item {
         }
         if (node === "system") {
             return [
-                { kind: "act", glyph: "󰕮", label: "Open Control Salon", badge: "sidebar", desc: "Open the Looking-Glass Control Panel.", run: () => { Ui.launcher = false; Ui.sidebar = true } },
+                { kind: "act", glyph: "󰕮", label: "Open Control Salon", badge: "sidebar", desc: "Open the Control Salon at the side.", run: () => { Ui.launcher = false; Ui.sidebar = true } },
                 { kind: "act", glyph: Theme.gLock, label: "Lock Screen", badge: "hyprlock", desc: "Lock the current desktop session immediately.", run: () => { Ui.launcher = false; Compositor.lock() } },
                 { kind: "act", glyph: "󰑓", label: "Reload Desktop Shell", badge: "quickshell", desc: "Hot-reload the shell configuration without closing apps.", run: () => { Ui.launcher = false; ShellLock.reload(true) } },
                 { kind: "act", glyph: Theme.gSleep, label: "Suspend", badge: "sleep", desc: "Put the computer to sleep.", run: () => { Ui.launcher = false; Quickshell.execDetached(["systemctl", "suspend"]) } },

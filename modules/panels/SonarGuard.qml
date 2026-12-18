@@ -49,7 +49,7 @@ GridLayout {
             wrapMode: Text.Wrap
             font.pixelSize: Theme.fontSmall
             color: Sonar.firewall.present && !Sonar.firewall.active ? guard.warn : Theme.fg
-            text: !Sonar.ready ? "…" : !Sonar.firewall.present ? "No firewall SONAR can read (ufw is not installed)."
+            text: !Sonar.ready ? "…" : !Sonar.firewall.present ? "No firewall FATHOM can read (ufw is not installed)."
                 : !Sonar.firewall.active ? "ufw is off: everything that listens can be reached."
                 : "On.  Incoming: " + Sonar.firewall.incoming + "   ·   Outgoing: " + Sonar.firewall.outgoing
         }
@@ -61,7 +61,7 @@ GridLayout {
                 spacing: 6
                 Txt { Layout.fillWidth: true; text: modelData.text; elide: Text.ElideRight; font.family: Theme.terminalFont; font.pixelSize: Theme.fontSmall
                       color: modelData.action === "deny" || modelData.action === "reject" ? Theme.fg : Theme.fgDim }
-                Txt { visible: modelData.ours; text: "SONAR"; color: Theme.fgFaint; font.pixelSize: 9 }
+                Txt { visible: modelData.ours; text: "FATHOM"; color: Theme.fgFaint; font.pixelSize: 9 }
             }
         }
         Txt { visible: Sonar.firewall.present && (Sonar.firewall.rules || []).length === 0 && Sonar.ready; text: "no rules of your own"; color: Theme.fgFaint; font.pixelSize: Theme.fontSmall }

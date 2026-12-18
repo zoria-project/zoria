@@ -10,9 +10,14 @@
 //   {"cmd":"state", "preset":"...", "workspace":1, "desktopMd":"...", "windows":[...], "clip":{...},
 //    "media":{...}, "alerts":{...}, "sonar":{...}, "peers":[...], "nox":{...}, "locket":{...}, "strata":{...},
 //    "panels":[{"key","label","glyph","hint","open"}], "pins":[{"id","name"}], "tasks":[{"id","text","day","at","habit"}]}
+//   A snapshot may carry "seq" (counted changes, ROADMAP 8.4) and "full"; only the sections that changed are sent.
+//   {"cmd":"hello", "answers":true}     the shell answers writes (ROADMAP 8.2)
+//   {"cmd":"answer", "ask":N, "ok":true|false, "why":"..."}
 //   {"cmd":"quit"}
 // And emits JSON-line events on stdout whenever any control file, STYX sink, or RAVEN dropbox is written:
 //   {"ev":"ready", "mount":"..."}
+//   {"ev":"resync", "had":N, "got":M}     a counted change went missing: send a whole snapshot
+//   (an event a write sent carries "ask":N when the shell answers writes)
 //   {"ev":"ctl", "line":"..."}
 //   {"ev":"preset", "name":"..."}
 //   {"ev":"workspace", "num":2}
@@ -36,10 +41,12 @@
 #include <fuse3/fuse.h>
 
 #include "../helper/json.hpp"
+#include "nodes.hpp"
 #include "ns.hpp"
 #include "ninep.hpp"
 #include "wires.hpp"
 #include "plumber.hpp"
+#include "cli.hpp"
 
 #include <fcntl.h>
 #include <pthread.h>
@@ -64,6 +71,7 @@
 #include <map>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <set>
 #include <sstream>
 #include <string>
@@ -257,6 +265,7 @@ struct OpenHandle {
     bool isWrite = false;
     bool clearClip = false;
     bool controlFlushed = false;
+    bool applied = false;       // flush applied it already (the shell answers writes): release does not again
     bool rejected = false;      // flush found the write malformed: close() reported EINVAL and release applies nothing
     int fd = -1;
     std::string path;        // FUSE virtual path
@@ -284,22 +293,70 @@ struct Daemon {
     std::string dropDir;
     std::atomic<bool> stopping{false};
     Readers readers;                          // open files whose reads wait (their own lock)
-    std::map<std::string, long long> portDelivered;   // messages each port's readers were given, under mu (styx part)
+    std::map<std::string, long long> portDelivered;   // messages each port's readers were given (styx part)
+    // A lock per part of the state (ROADMAP 8.3). `mu` is the desktop's state the shell sends (windows, panels, tasks
+    // ...) and the session rules; `styxMu` is STYX's (rules, plumb.log, the ports' counts), so routing a message never
+    // waits for a snapshot; `journalMu` is the events journal (events, events.log), so a reader that follows it does
+    // not either. Order: mu -> styxMu -> journalMu -> Readers::mu -> one Reader::mu.
+    std::mutex styxMu;
+    std::mutex journalMu;
     bool inFuse = false;                      // serving: fuse_get_context means something
     struct fuse* fuseHandle = nullptr;
     uid_t uid = 0;
     gid_t gid = 0;
     time_t startedAt = 0;
 
-    void emit(const js::Value& ev) {
+    // Writes that answer (ROADMAP 8.2): once the shell has said it answers ({"cmd":"hello","answers":true}), a write
+    // that sends it something waits, at most 2 s, for {"cmd":"answer","ask":N,"ok":...,"why":"..."}.
+    std::atomic<bool> answering{false};
+    std::mutex askMu;
+    std::condition_variable askCv;
+    long long nextAsk = 0;
+    std::map<long long, std::pair<bool, std::string>> answers;
+    std::string lastWhy;                       // under mu: the file `why`
+    long long stateSeq = 0, stateMissed = 0;   // under mu: the shell's last counted change, and the counts missed
+
+    void emit(const js::Value& given);
+};
+
+// The asks of the write this thread applies (applyAndAsk), so every event it sends carries one.
+thread_local std::vector<long long>* tlAsks = nullptr;
+
+void Daemon::emit(const js::Value& given) {
+    js::Value ev = given;
+    if (tlAsks && answering) {
+        long long id;
+        {
+            std::lock_guard<std::mutex> lk(askMu);
+            id = ++nextAsk;
+        }
+        ev.set("ask", id);
+        tlAsks->push_back(id);
+    }
+    {
         std::lock_guard<std::mutex> lk(outMu);
         std::string line = js::dump(ev) + "\n";
         fwrite(line.data(), 1, line.size(), stdout);
         fflush(stdout);
     }
-};
+}
 
 Daemon g_d;
+
+// The lock of the part of the state a path shows: STYX's files, the journal's, or the desktop's; all three for the
+// root, whose listing reads every part.
+struct PartLock {
+    std::unique_lock<std::mutex> state, styx, journal;
+    explicit PartLock(const std::vector<std::string>& parts) {
+        const std::string top = parts.empty() ? "" : parts[0];
+        const bool all = parts.empty();
+        const bool isJournal = top == "events" || top == "events.log";
+        const bool isStyx = top == "plumb" || top == "plumb.log" || top == "plumb.rules" || top == "selection" || top == "styx";
+        if (all || (!isJournal && !isStyx)) state = std::unique_lock<std::mutex>(g_d.mu);
+        if (all || isStyx) styx = std::unique_lock<std::mutex>(g_d.styxMu);
+        if (all || isJournal) journal = std::unique_lock<std::mutex>(g_d.journalMu);
+    }
+};
 
 std::string envStr(const char* name, const std::string& def = "") {
     const char* v = std::getenv(name);
@@ -379,12 +436,7 @@ const WindowInfo* findWinLocked(const std::string& id) {
 }
 
 // A name that can be a file's: no slash, no leading dot, nothing a shell would trip over.
-bool safeName(const std::string& name) {
-    if (name.empty() || name == "." || name == ".." || name.size() > 200) return false;
-    for (unsigned char c : name)
-        if (c == '/' || c < 0x20 || c == 0x7f) return false;
-    return true;
-}
+bool safeName(const std::string& name) { return nodes::safeName(name); }
 
 const PanelInfo* findPanelLocked(const std::string& key) {
     for (const auto& p : g_d.st.panels)
@@ -465,35 +517,7 @@ std::string readmeTextLocked() {
        << "Mountpoint: " << g_d.mountDir << "  (inside namespaces: /zoria)\n"
        << "Preset:     " << g_d.st.preset << "  |  Workspace: " << g_d.st.workspace << "\n"
        << "Windows:    " << g_d.st.windows.size() << "  |  RAVEN peers: " << g_d.st.peers.size() << "\n\n"
-       << "Paths:\n"
-       << "  wires/                   session rules (status, ctl: rules JSON, pause ID, resume ID or stop)\n"
-       << "  events                   desktop changes as JSON lines: the recent ones, then waits for more (Ctrl+C ends)\n"
-       << "  events.log               the recent ones only, and ends (zoria 9p watch reads this)\n"
-       << "  desktop.md               live desktop state as Markdown (Desktop-as-Text)\n"
-       << "  preset                   read/write active preset name\n"
-       << "  workspace                read/write active workspace number\n"
-       << "  ctl                      write shell commands (preset, workspace, notify, lock, reload)\n"
-       << "  selection                write one literal selection for the default STYX action\n"
-       << "  plumb                    write any object/pipeline to route via STYX\n"
-       << "  plumb.log                recent plumbed objects and matched rules\n"
-       << "  plumb.rules              read/write live STYX rules (port=NAME, -> port:NAME)\n"
-       << "  styx/                    STYX ports: index (port, readers, delivered), port/<name> (read: waits for messages)\n"
-       << "  win/                     live windows (index, current -> <id>, <id>/{app,title,pid,ws,geom,cpu,state,ctl,event})\n"
-       << "  clip/                    clipboard (now [rw], history [ro])\n"
-       << "  media/                   MPRIS player (now [ro], ctl [wo]: play|pause|toggle|next|prev)\n"
-       << "  audio/                   PipeWire audio (volume [rw], mute [rw], mic [rw], sinks [ro], streams [ro], ctl [wo])\n"
-       << "  timers/                  HOURGLASS countdowns & stopwatch (index, stopwatch, new [wo], <id> [rm cancels], ctl [wo])\n"
-       << "  downloads/               SIPHON download queue (index, new [wo], <id> [rm cancels/forgets], ctl [wo])\n"
-       << "  alerts/                  critical alerts & notifications (active, history, ctl)\n"
-       << "  sonar/                   network connections & firewall (hosts, listen, firewall: watching=0 while the panel is closed, notifications, ctl: refresh reads once)\n"
-       << "  peers/                   RAVEN LAN peers (index, <peer>/{info, drop/<file>})\n"
-       << "  nox/                     local AI agent (state, ask, attach, ctl)\n"
-       << "  locket/                  secrets metadata & file crypto (entries, keys, ctl — never raw secrets)\n"
-       << "  strata/                  day journal (today, note [rw])\n"
-       << "  panels/                  the shell's panels (index, <key>/{label,glyph,hint,state,ctl: open|close|toggle})\n"
-       << "  pins/                    pinned applications (index, <id>: rm unpins, touch pins; ctl: add|remove|move ID [-1|1])\n"
-       << "  tasks/                   today's open tasks (index, one file a task: rm ticks it; new: a line adds one; ctl: done|drop FILE)\n"
-       << "  ns/                      Linux namespace profiles (index, full|work|nox|minimal|airgap)\n";
+       << "Paths:\n" << nodes::summary("  ");
     return ss.str();
 }
 
@@ -505,11 +529,12 @@ void observeLocked(const std::string& topic, const std::string& value, const std
     auto event = js::Value::object();
     const long long t = std::chrono::duration_cast<std::chrono::milliseconds>(
                             std::chrono::system_clock::now().time_since_epoch()).count();
-    event.set("seq", ++g_d.sequence).set("t", t).set("topic", topic).set("value", value);   // t: Unix time in ms
     if (!key.empty()) event.set("key", key);
+    std::lock_guard<std::mutex> journal(g_d.journalMu);
+    event.set("seq", ++g_d.sequence).set("t", t).set("topic", topic).set("value", value);   // t: Unix time in ms
     g_d.eventLog.clear();
     g_d.events.push_back(js::dump(event) + "\n");
-    for (const auto& r : g_d.readers.of(Stream::Events)) r->post(g_d.events.back());   // seam: the events part
+    for (const auto& r : g_d.readers.of(Stream::Events)) r->post(g_d.events.back());
     if (!g_d.sessionRules.empty()) g_d.pendingEvents.push_back(std::move(event));
     if (g_d.events.size() > 128) g_d.events.pop_front();
 }
@@ -558,7 +583,6 @@ void dispatchRulesLocked() {
 // Hand a message to every reader of its port. Returns how many there were.
 int deliverLocked(const PlumbMatch& m) {
     if (m.port.empty()) return 0;
-    // seam: the styx part (rules, ports, plumb.log) can take its own lock here instead of the state's
     const auto readers = g_d.readers.of(Stream::Port, m.port);
     if (readers.empty()) return 0;
     const std::string msg = packMessage(m, m.port);
@@ -587,7 +611,7 @@ void resolveInWdir(PlumbRequest& req) {
 bool routePlumb(PlumbMatch m, bool logIt) {
     int delivered = 0;
     {
-        std::lock_guard<std::mutex> lk(g_d.mu);
+        std::lock_guard<std::mutex> lk(g_d.styxMu);
         delivered = deliverLocked(m);
         if (logIt) {
             std::string what = delivered ? "port:" + m.port : m.matched ? m.action : "unmatched";
@@ -621,7 +645,7 @@ PlumbMatch matchSelection(const std::string& text, const std::string& src = "", 
     req.src = src;
     req.wdir = wdir;
     resolveInWdir(req);
-    std::lock_guard<std::mutex> lk(g_d.mu);
+    std::lock_guard<std::mutex> lk(g_d.styxMu);
     return matchPlumb(g_d.st.rules, req);
 }
 
@@ -887,7 +911,7 @@ struct NodeInfo {
     off_t dropSize = 0;
 };
 
-NodeInfo resolveNodeLocked(const std::vector<std::string>& p) {
+NodeInfo contentNodeLocked(const std::vector<std::string>& p) {
     NodeInfo n;
     auto mkDir = [&](bool w = false) { n.kind = NodeKind::Dir; n.mode = S_IFDIR | (w ? 0755 : 0555); n.writable = w; return n; };
     auto mkFile = [&](std::string content, bool w = false) {
@@ -903,6 +927,7 @@ NodeInfo resolveNodeLocked(const std::vector<std::string>& p) {
     if (p.size() == 1) {
         const auto& a = p[0];
         if (a == "README") return mkFile(readmeTextLocked(), false);
+        if (a == "why") return mkFile(g_d.lastWhy, false);
         if (a == "wires") return mkDir();
         if (a == "events" || a == "events.log") {   // the same journal; `events` then waits for more
             if (g_d.eventLog.empty())
@@ -1250,9 +1275,63 @@ NodeInfo resolveNodeLocked(const std::vector<std::string>& p) {
     return n;
 }
 
-// What a control file accepts, checked in flush so that close(2) can say EINVAL. Empty: the write is fine.
-// handleVirtualWrite applies it afterwards, in release. Files not named here keep their own leniency.
+// A path's node: its row in the table of nodes (nodes.hpp) says whether it exists, its kind and whether it takes a
+// write; contentNodeLocked says whether the state has it now (a window, a task) and what it holds.
+NodeInfo resolveNodeLocked(const std::vector<std::string>& p) {
+    const nodes::Node* row = nodes::find(p);
+    if (!row) return {};
+    NodeInfo n = contentNodeLocked(p);
+    if (n.kind == NodeKind::None || n.kind == NodeKind::DropFile) return n;
+    switch (row->kind) {
+    case nodes::Kind::Dir: n.kind = NodeKind::Dir; n.mode = S_IFDIR | (row->write ? 0755 : 0555); break;
+    case nodes::Kind::Link: n.kind = NodeKind::Symlink; n.mode = S_IFLNK | 0777; break;
+    case nodes::Kind::File:
+    case nodes::Kind::Stream:
+        n.kind = NodeKind::File;
+        n.mode = S_IFREG | (row->write ? 0644 : 0444);
+        n.stream = row->kind == nodes::Kind::Stream;
+        break;
+    }
+    // a '*' file in a folder that takes files (a timer, a download, a pin, a task) is removed or made, never written
+    const std::string path = row->path;
+    n.writable = row->write && !(row->kind == nodes::Kind::File && path.size() > 2 && path.compare(path.size() - 2, 2, "/*") == 0);
+    return n;
+}
+
+// The names a folder's '*' stands for, from the state (nullopt: the folder has no such source).
+std::optional<std::vector<std::string>> starNamesLocked(const std::vector<std::string>& dir) {
+    std::vector<std::string> out;
+    const std::string where = dir.empty() ? "" : dir[0];
+    if (dir.size() == 1) {
+        if (where == "win") for (const auto& w : g_d.st.windows) out.push_back(w.id);
+        else if (where == "timers") for (const auto& t : g_d.st.timers) out.push_back(t.id);
+        else if (where == "downloads") for (const auto& d : g_d.st.downloads) out.push_back(d.id);
+        else if (where == "peers") for (const auto& peer : g_d.st.peers) out.push_back(peer.slug);
+        else if (where == "panels") for (const auto& panel : g_d.st.panels) out.push_back(panel.key);
+        else if (where == "pins") for (const auto& pin : g_d.st.pins) out.push_back(pin.id);
+        else if (where == "tasks") for (const auto& t : g_d.st.tasks) out.push_back(t.file);
+        else if (where == "ns") for (const auto& prof : builtinNamespaces()) out.push_back(prof.name);
+        else return std::nullopt;
+        return out;
+    }
+    if (dir.size() == 2 && where == "styx" && dir[1] == "port") return knownPorts(g_d.st.rules);
+    if (dir.size() == 3 && where == "peers" && dir[2] == "drop") {
+        const PeerInfo* peer = findPeerLocked(dir[1]);
+        if (!peer) return out;
+        std::error_code ec;
+        const std::string path = g_d.dropDir + "/" + peer->slug;
+        if (fs::is_directory(path, ec))
+            for (const auto& e : fs::directory_iterator(path, ec))
+                if (e.is_regular_file(ec)) out.push_back(e.path().filename().string());
+        return out;
+    }
+    return std::nullopt;
+}
+
+// What a control file accepts: its form (nodes.hpp's formProblem, which 9P asks too) and, for tasks/ctl, whether the
+// task is open. Checked in flush so that close(2) can say EINVAL; handleVirtualWrite applies it afterwards, in release.
 std::string writeProblem(const std::string& path, const std::string& data) {
+    if (auto form = nodes::formProblem(path, data); !form.empty()) return form;
     const auto p = splitPath(path.c_str());
     const std::string t = pTrim(data);
     auto lines = [&](const std::function<std::string(const std::string&)>& one) -> std::string {
@@ -1268,108 +1347,6 @@ std::string writeProblem(const std::string& path, const std::string& data) {
         verb = pLower(sp == std::string::npos ? line : line.substr(0, sp));
         rest = sp == std::string::npos ? "" : pTrim(line.substr(sp + 1));
     };
-    auto percent = [](std::string v, bool relative) {
-        if (!v.empty() && v.back() == '%') v.pop_back();
-        if (relative && !v.empty() && (v[0] == '+' || v[0] == '-')) v = v.substr(1);
-        return !v.empty() && v.size() <= 3 && v.find_first_not_of("0123456789") == std::string::npos && std::stoi(v) <= 100;
-    };
-    // as HOURGLASS reads it: minutes, M:SS or H:MM:SS, or 1h30m / 90s / 1h30
-    auto duration = [](const std::string& d) {
-        static const std::regex re(R"(^(\d+(\.\d+)?|\d+(:\d{1,2}){1,2}|((\d+(\.\d+)?)\s*[hms]\s*)+(\d+)?)$)", std::regex::icase);
-        return std::regex_match(d, re) && d.find_first_not_of("0:.") != std::string::npos;
-    };
-    auto id = [](const std::string& v) { return ninep::identifier(v); };
-    if (p.size() == 1 && p[0] == "workspace")
-        return t.empty() || t.size() > 3 || t[0] == '0' || t.find_first_not_of("0123456789") != std::string::npos
-                   ? "expected workspace 1..999" : "";
-    if (p.size() == 2 && p[0] == "media" && p[1] == "ctl")
-        return lines([](const std::string& l) {
-            const auto v = pLower(l);
-            return v == "play" || v == "pause" || v == "toggle" || v == "next" || v == "prev" ? "" : "unknown media command";
-        });
-    if (p.size() == 2 && p[0] == "audio") {
-        const auto lw = pLower(t);
-        if (p[1] == "volume") return percent(t, true) ? "" : "expected 0..100, +N or -N";
-        if (p[1] == "mute")
-            return lw == "on" || lw == "1" || lw == "true" || lw == "mute" || lw == "off" || lw == "0" || lw == "false" ||
-                           lw == "unmute" || lw == "toggle" ? "" : "expected mute, unmute or toggle";
-        if (p[1] == "mic")
-            return lw == "mute" || lw == "on" || lw == "unmute" || lw == "off" || lw == "live" || lw == "toggle" || percent(t, false)
-                       ? "" : "expected mute, unmute, toggle or 0..100";
-        if (p[1] == "ctl")
-            return lines([&](const std::string& l) -> std::string {
-                std::string verb, rest;
-                split1(l, verb, rest);
-                if (verb == "mute" || verb == "unmute" || verb == "toggle") return rest.empty() ? "" : "no argument after " + verb;
-                if (verb == "volume" || verb == "vol") return percent(rest, true) ? "" : "expected volume 0..100, +N or -N";
-                if (verb == "mic" || verb == "sink" || verb == "stream") return rest.empty() ? verb + " needs an argument" : "";
-                return "unknown audio command: " + verb;
-            });
-        return "";
-    }
-    if (p.size() == 2 && p[0] == "timers") {
-        auto timerLine = [&](const std::string& l) -> std::string {
-            std::string dur, label;
-            split1(l, dur, label);
-            return duration(dur) ? "" : "expected a duration such as 25m, 1h30m, 90s or 5:00";
-        };
-        if (p[1] == "new") return t.empty() ? "expected a duration" : lines(timerLine);
-        if (p[1] == "ctl")
-            return lines([&](const std::string& l) -> std::string {
-                std::string verb, rest;
-                split1(l, verb, rest);
-                if (verb == "add") return timerLine(rest);
-                if (verb == "pause" || verb == "resume" || verb == "toggle" || verb == "restart" || verb == "rm")
-                    return id(rest) ? "" : verb + " needs a timer id";
-                if (verb == "plus") {
-                    std::string tid, dur;
-                    split1(rest, tid, dur);
-                    return id(tid) && duration(dur) ? "" : "expected plus ID DURATION";
-                }
-                if (verb == "clear") return rest.empty() ? "" : "no argument after clear";
-                if (verb == "sw") {
-                    const auto op = pLower(rest);
-                    return op == "toggle" || op == "lap" || op == "reset" ? "" : "expected sw toggle, lap or reset";
-                }
-                return "unknown timer command: " + verb;
-            });
-        return "";
-    }
-    if (p.size() == 2 && p[0] == "downloads") {
-        auto url = [](const std::string& spec) {
-            std::istringstream words(spec);
-            std::string w, last;
-            while (words >> w) last = w;
-            return last.find("://") != std::string::npos || last.rfind("magnet:", 0) == 0 ? "" : "expected a URL or magnet link";
-        };
-        if (p[1] == "new") return t.empty() ? "expected a URL" : lines(url);
-        if (p[1] == "ctl")
-            return lines([&](const std::string& l) -> std::string {
-                std::string verb, rest;
-                split1(l, verb, rest);
-                if (verb == "add") return url(rest);
-                if (verb == "cancel" || verb == "retry" || verb == "rm") return id(rest) ? "" : verb + " needs a download id";
-                if (verb == "clear") return rest.empty() ? "" : "no argument after clear";
-                return "unknown download command: " + verb;
-            });
-        return "";
-    }
-    if (p.size() == 3 && p[0] == "panels" && p[2] == "ctl") {
-        const auto v = pLower(t);
-        return v == "open" || v == "close" || v == "toggle" ? "" : "expected open, close or toggle";
-    }
-    if (p.size() == 2 && p[0] == "pins" && p[1] == "ctl")
-        return lines([](const std::string& l) -> std::string {
-            std::istringstream words(l);
-            std::string verb, pid, extra;
-            long long by = 0;
-            words >> verb >> pid;
-            verb = pLower(verb);
-            if (!safeName(pid)) return "expected add|remove|move APP-ID";
-            if (verb == "move") return (words >> by) && (by == -1 || by == 1) && !(words >> extra) ? "" : "expected move APP-ID -1|1";
-            return (verb == "add" || verb == "remove") && !(words >> extra) ? "" : "expected add|remove|move APP-ID";
-        });
-    if (p.size() == 2 && p[0] == "tasks" && p[1] == "new") return t.empty() ? "expected a line of text" : "";
     if (p.size() == 2 && p[0] == "tasks" && p[1] == "ctl")
         return lines([&](const std::string& l) -> std::string {
             std::string verb, file;
@@ -1423,7 +1400,7 @@ void handleVirtualWrite(const std::string& path, const std::string& data, const 
             auto parsed = parsePlumbRules(data);
             std::string rpath;
             {
-                std::lock_guard<std::mutex> lk(g_d.mu);
+                std::lock_guard<std::mutex> lk(g_d.styxMu);
                 g_d.st.rulesText = data;
                 g_d.st.rules = std::move(parsed);
                 rpath = g_d.st.rulesPath;
@@ -1431,7 +1408,7 @@ void handleVirtualWrite(const std::string& path, const std::string& data, const 
             if (!rpath.empty()) writeTextFile(rpath, data);
             long long count = 0;
             {
-                std::lock_guard<std::mutex> lk(g_d.mu);
+                std::lock_guard<std::mutex> lk(g_d.styxMu);
                 count = (long long)g_d.st.rules.size();
             }
             g_d.emit(js::Value::object().set("ev", "plumb_rules_reloaded").set("count", count));
@@ -1450,7 +1427,7 @@ void handleVirtualWrite(const std::string& path, const std::string& data, const 
                     resolveInWdir(req);
                     PlumbMatch m;
                     {
-                        std::lock_guard<std::mutex> lk(g_d.mu);
+                        std::lock_guard<std::mutex> lk(g_d.styxMu);
                         m = matchPlumb(g_d.st.rules, req);
                     }
                     routePlumb(m, true);
@@ -1751,12 +1728,51 @@ void handleVirtualWrite(const std::string& path, const std::string& data, const 
     }
 }
 
+// Writes that answer (ROADMAP 8.2). APPLY runs with the events it sends marked as asks; then the shell's answers are
+// waited for, at most 2 s in all: a refusal is EINVAL (its reason in `why` and on the daemon's stderr), silence EIO.
+// A shell that never said it answers (an older one, or a test) is not waited for.
+void refuse(const std::string& path, const std::string& why) {
+    {
+        std::lock_guard<std::mutex> lk(g_d.mu);
+        g_d.lastWhy = (path.empty() ? "" : path + ": ") + why + "\n";
+    }
+    std::fprintf(stderr, "zoriafs: %s%s\n", path.empty() ? "" : (path + ": ").c_str(), why.c_str());
+}
+
+int applyAndAsk(const std::function<int()>& apply, const std::string& path = "") {
+    std::vector<long long> asks;
+    tlAsks = &asks;
+    const int local = apply();
+    tlAsks = nullptr;
+    if (local != 0 || asks.empty()) return local;
+    std::unique_lock<std::mutex> lk(g_d.askMu);
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(2);
+    auto all = [&] {
+        if (g_d.stopping) return true;
+        for (auto id : asks) if (!g_d.answers.count(id)) return false;
+        return true;
+    };
+    const bool heard = g_d.askCv.wait_until(lk, deadline, all) && !g_d.stopping;
+    std::string why;
+    bool refused = false;
+    for (auto id : asks) {
+        auto it = g_d.answers.find(id);
+        if (it == g_d.answers.end()) continue;
+        if (!it->second.first) { refused = true; if (why.empty()) why = it->second.second; }
+        g_d.answers.erase(it);
+    }
+    lk.unlock();
+    if (refused) { refuse(path, why.empty() ? "refused by the shell" : why); return -EINVAL; }
+    if (!heard) { refuse(path, "the shell did not answer in 2 s"); return -EIO; }
+    return 0;
+}
+
 // ------------------------------------------------------------------ FUSE3 callbacks
 
 int z_getattr(const char* path, struct stat* st, struct fuse_file_info*) {
     std::memset(st, 0, sizeof(*st));
     auto parts = splitPath(path);
-    std::lock_guard<std::mutex> lk(g_d.mu);
+    PartLock lk(parts);
     NodeInfo n = resolveNodeLocked(parts);
     if (n.kind == NodeKind::None) return -ENOENT;
     st->st_uid = g_d.uid;
@@ -1780,7 +1796,7 @@ int z_getattr(const char* path, struct stat* st, struct fuse_file_info*) {
 
 int z_readlink(const char* path, char* buf, size_t size) {
     auto parts = splitPath(path);
-    std::lock_guard<std::mutex> lk(g_d.mu);
+    PartLock lk(parts);
     NodeInfo n = resolveNodeLocked(parts);
     if (n.kind != NodeKind::Symlink) return -EINVAL;
     size_t len = std::min(size - 1, n.linkTarget.size());
@@ -1791,104 +1807,25 @@ int z_readlink(const char* path, char* buf, size_t size) {
 
 int z_readdir(const char* path, void* buf, fuse_fill_dir_t filler, off_t, struct fuse_file_info*, enum fuse_readdir_flags) {
     auto parts = splitPath(path);
-    std::lock_guard<std::mutex> lk(g_d.mu);
+    PartLock lk(parts);
     NodeInfo n = resolveNodeLocked(parts);
     if (n.kind != NodeKind::Dir) return -ENOTDIR;
-
     auto add = [&](const std::string& name) {
         filler(buf, name.c_str(), nullptr, 0, static_cast<enum fuse_fill_dir_flags>(0));
     };
     add(".");
     add("..");
-
-    if (parts.empty()) {
-        for (const char* name : {"README", "ctl", "events", "events.log", "wires", "desktop.md", "preset", "workspace",
-                                 "plumb", "plumb.log", "plumb.rules", "selection", "styx",
-                                 "win", "clip", "media", "audio", "timers", "downloads",
-                                 "alerts", "sonar", "peers", "nox", "locket", "strata",
-                                 "panels", "pins", "tasks", "ns"})
-            add(name);
-        return 0;
-    }
-
-    const auto& top = parts[0];
-    if (parts.size() == 1) {
-        if (top == "win") {
-            add("index");
-            if (!g_d.st.focusedWinId.empty()) add("current");
-            for (const auto& w : g_d.st.windows) add(w.id);
-        } else if (top == "wires") {
-            add("status"); add("ctl");
-        } else if (top == "styx") {
-            add("index"); add("port");
-        } else if (top == "clip") {
-            add("now"); add("history");
-        } else if (top == "media") {
-            add("now"); add("ctl");
-        } else if (top == "audio") {
-            add("volume"); add("mute"); add("mic"); add("sinks"); add("streams"); add("ctl");
-        } else if (top == "timers") {
-            add("index"); add("stopwatch"); add("new"); add("ctl");
-            for (const auto& t : g_d.st.timers) add(t.id);
-        } else if (top == "downloads") {
-            add("index"); add("new"); add("ctl");
-            for (const auto& d : g_d.st.downloads) add(d.id);
-        } else if (top == "alerts") {
-            add("active"); add("history"); add("ctl");
-        } else if (top == "sonar") {
-            add("hosts"); add("listen"); add("firewall"); add("notifications"); add("ctl");
-        } else if (top == "peers") {
-            add("index");
-            for (const auto& peer : g_d.st.peers) add(peer.slug);
-        } else if (top == "nox") {
-            add("state"); add("ask"); add("attach"); add("ctl");
-        } else if (top == "locket") {
-            add("entries"); add("keys"); add("ctl");
-        } else if (top == "strata") {
-            add("today"); add("note");
-        } else if (top == "panels") {
-            add("index");
-            for (const auto& panel : g_d.st.panels) add(panel.key);
-        } else if (top == "pins") {
-            add("index"); add("ctl");
-            for (const auto& pin : g_d.st.pins) add(pin.id);
-        } else if (top == "tasks") {
-            add("index"); add("new"); add("ctl");
-            for (const auto& t : g_d.st.tasks) add(t.file);
-        } else if (top == "ns") {
-            add("index");
-            for (const auto& prof : builtinNamespaces()) add(prof.name);
+    // the folder's children in the table: a fixed name when the state has it now (win/current only with a focused
+    // window), '*' as the names the state gives
+    for (const auto& name : nodes::children(*nodes::find(parts))) {
+        if (name == "*") {
+            if (auto names = starNamesLocked(parts))
+                for (const auto& each : *names) add(each);
+            continue;
         }
-        return 0;
-    }
-
-    if (parts.size() == 2 && top == "win") {
-        for (const char* f : {"app", "title", "pid", "ws", "geom", "cpu", "state", "ctl", "event"}) add(f);
-        return 0;
-    }
-    if (parts.size() == 2 && top == "styx" && parts[1] == "port") {
-        for (const auto& port : knownPorts(g_d.st.rules)) add(port);
-        return 0;
-    }
-    if (parts.size() == 2 && top == "panels") {
-        for (const char* f : {"label", "glyph", "hint", "state", "ctl"}) add(f);
-        return 0;
-    }
-    if (parts.size() == 2 && top == "peers") {
-        add("info");
-        add("drop");
-        return 0;
-    }
-    if (parts.size() == 3 && top == "peers" && parts[2] == "drop") {
-        const PeerInfo* peer = findPeerLocked(parts[1]);
-        if (!peer) return -ENOENT;
-        std::error_code ec;
-        std::string dir = g_d.dropDir + "/" + peer->slug;
-        if (fs::is_directory(dir, ec)) {
-            for (const auto& e : fs::directory_iterator(dir, ec))
-                if (e.is_regular_file(ec)) add(e.path().filename().string());
-        }
-        return 0;
+        auto child = parts;
+        child.push_back(name);
+        if (resolveNodeLocked(child).kind != NodeKind::None) add(name);
     }
     return 0;
 }
@@ -1909,7 +1846,7 @@ constexpr int kLoopThreads = 128;
 
 int z_open(const char* path, struct fuse_file_info* fi) {
     auto parts = splitPath(path);
-    std::lock_guard<std::mutex> lk(g_d.mu);
+    PartLock lk(parts);
     NodeInfo n = resolveNodeLocked(parts);
     if (n.kind == NodeKind::None) return -ENOENT;
     if (n.kind == NodeKind::Dir) return -EISDIR;
@@ -1922,7 +1859,7 @@ int z_open(const char* path, struct fuse_file_info* fi) {
         auto r = std::make_shared<Reader>();
         if (parts[0] == "events") {
             r->kind = Stream::Events;
-            // what the journal holds, then what comes: taken with the state's lock held, so nothing falls between
+            // what the journal holds, then what comes: taken with the journal's lock held, so nothing falls between
             r->queue.assign(g_d.events.begin(), g_d.events.end());
         } else if (parts[0] == "win") {
             r->kind = Stream::Win;
@@ -1970,7 +1907,7 @@ int z_open(const char* path, struct fuse_file_info* fi) {
 
 int z_create(const char* path, mode_t, struct fuse_file_info* fi) {
     auto parts = splitPath(path);
-    std::lock_guard<std::mutex> lk(g_d.mu);
+    PartLock lk(parts);
     // Allow creating files inside /peers/<peer>/drop/<name>
     if (parts.size() == 4 && parts[0] == "peers" && parts[2] == "drop") {
         const PeerInfo* peer = findPeerLocked(parts[1]);
@@ -2032,7 +1969,7 @@ int z_truncate(const char* path, off_t size, struct fuse_file_info* fi) {
         }
     }
     auto parts = splitPath(path);
-    std::lock_guard<std::mutex> lk(g_d.mu);
+    PartLock lk(parts);
     NodeInfo n = resolveNodeLocked(parts);
     if (n.kind == NodeKind::None) return -ENOENT;
     if (!n.writable) return -EACCES;
@@ -2124,7 +2061,7 @@ int z_write(const char*, const char* buf, size_t size, off_t offset, struct fuse
     if (offset == 0 && size > 0 && buf[size - 1] == '\n' && h->path != "/selection" && h->path != "/wires/ctl")
         if (const auto problem = writeProblem(h->path, h->writeBuf); !problem.empty()) {
             h->rejected = true;
-            std::fprintf(stderr, "zoriafs: %s: %s\n", h->path.c_str() + 1, problem.c_str());
+            refuse(h->path.substr(1), problem);
             return -EINVAL;
         }
     return static_cast<int>(size);
@@ -2146,10 +2083,12 @@ int z_flush(const char*, struct fuse_file_info* fi) {
         if (h->isDrop || h->rejected) return h->rejected ? -EINVAL : 0;   // write() already said why
         if (const auto problem = writeProblem(h->path, h->writeBuf); !problem.empty()) {
             h->rejected = true;
-            std::fprintf(stderr, "zoriafs: %s: %s\n", h->path.c_str() + 1, problem.c_str());
+            refuse(h->path.substr(1), problem);
             return -EINVAL;
         }
-        return 0;
+        if (!g_d.answering) return 0;           // release applies it, as before
+        h->applied = true;
+        return applyAndAsk([h] { handleVirtualWrite(h->path, h->writeBuf, h); return 0; }, h->path.substr(1));
     }
     h->controlFlushed = true;
     const auto command = pTrim(h->writeBuf);
@@ -2195,7 +2134,7 @@ int z_release(const char*, struct fuse_file_info* fi) {
                          .set("name", h->dropName)
                          .set("path", h->stagedPath));
         }
-    } else if (h->isWrite && !h->rejected && h->path != "/wires/ctl" && h->path != "/selection" &&
+    } else if (h->isWrite && !h->rejected && !h->applied && h->path != "/wires/ctl" && h->path != "/selection" &&
                (h->clearClip || !h->writeBuf.empty()) && writeProblem(h->path, h->writeBuf).empty()) {
         handleVirtualWrite(h->path, h->writeBuf, h);
     }
@@ -2204,9 +2143,9 @@ int z_release(const char*, struct fuse_file_info* fi) {
     return 0;
 }
 
-int z_unlink(const char* path) {
+int unlinkNow(const char* path) {
     auto parts = splitPath(path);
-    std::lock_guard<std::mutex> lk(g_d.mu);
+    PartLock lk(parts);
     NodeInfo n = resolveNodeLocked(parts);
     if (n.kind == NodeKind::DropFile) {
         return ::unlink(n.stagedPath.c_str()) == 0 ? 0 : -errno;
@@ -2254,6 +2193,8 @@ int z_unlink(const char* path) {
     return n.kind == NodeKind::None ? -ENOENT : -EACCES;
 }
 
+int z_unlink(const char* path) { return applyAndAsk([path] { return unlinkNow(path); }); }
+
 int z_utimens(const char*, const struct timespec[2], struct fuse_file_info*) {
     return 0;
 }
@@ -2279,6 +2220,7 @@ void onWake(int) {}
 void endLoop() {
     g_d.stopping = true;
     g_d.readers.stopAll();
+    g_d.askCv.notify_all();                    // a write waiting for the shell's answer ends too
     if (g_d.fuseHandle) fuse_exit(g_d.fuseHandle);
     for (int i = 0; i < 250 && !g_loopDone; i++) {
         pthread_kill(g_loopThread, SIGUSR1);
@@ -2411,8 +2353,32 @@ int cmdServe(const std::vector<std::string>& args) {
             if (!ok || !v.isObj()) continue;
             std::string cmd = v["cmd"].str();
             if (cmd == "state") {
-                std::lock_guard<std::mutex> lk(g_d.mu);
-                applyStateJsonLocked(v);
+                // Changes, not snapshots (ROADMAP 8.4): a counted message that skips a count means one was lost,
+                // so the shell is asked for a whole one ("resync"). A whole one ("full") starts the count again.
+                bool missed = false;
+                long long had = 0, seq = 0;
+                {
+                    std::lock_guard<std::mutex> lk(g_d.mu);
+                    if (v["seq"].isNum()) {
+                        seq = (long long)v["seq"].n;
+                        had = g_d.stateSeq;
+                        const bool full = v["full"].isBool() && v["full"].b;
+                        missed = !full && had != 0 && seq != had + 1;
+                        if (missed) g_d.stateMissed++;
+                        g_d.stateSeq = seq;
+                    }
+                    applyStateJsonLocked(v);
+                }
+                if (missed) g_d.emit(js::Value::object().set("ev", "resync").set("had", had).set("got", seq));
+            } else if (cmd == "hello") {
+                g_d.answering = v["answers"].isBool() && v["answers"].b;
+            } else if (cmd == "answer" && v["ask"].isNum()) {
+                {
+                    std::lock_guard<std::mutex> lk(g_d.askMu);
+                    if ((long long)v["ask"].n <= g_d.nextAsk)
+                        g_d.answers[(long long)v["ask"].n] = {!(v["ok"].isBool() && !v["ok"].b), v["why"].str()};
+                }
+                g_d.askCv.notify_all();
             } else if (cmd == "quit") {
                 endLoop();
                 break;
@@ -2523,6 +2489,47 @@ int cmdUnmount(const std::vector<std::string>& args) {
 
 }  // namespace
 
+// `zoriafs nodes`: the table of nodes (nodes.hpp) as TSV, as README.md's Markdown table, or checked against what the
+// daemon serves: every row's folder is a row, every '*' has names from the state, every fixed row resolves as its kind.
+int cmdNodes(const std::vector<std::string>& args) {
+    const std::string mode = args.empty() ? "" : args[0];
+    if (mode == "--markdown") { fputs(nodes::markdown().c_str(), stdout); return 0; }
+    if (mode == "--summary") { fputs(nodes::summary("").c_str(), stdout); return 0; }
+    if (mode == "--check") {
+        int bad = 0;
+        auto fail = [&](const std::string& path, const std::string& why) { fprintf(stderr, "%s: %s\n", path.c_str(), why.c_str()); bad++; };
+        PartLock lk({});
+        for (const auto& row : nodes::table()) {
+            const auto words = nodes::split(row.path);
+            if (!words.empty()) {
+                const auto* parent = nodes::find(std::vector<std::string>(words.begin(), words.end() - 1));
+                if (!parent || parent->kind != nodes::Kind::Dir) fail(row.path, "its folder is not a row");
+            }
+            if (words.size() == 1 && row.see == nodes::Never) fail(row.path, "a top-level row needs a level");
+            if (!words.empty() && words.back() == "*") {
+                auto dir = std::vector<std::string>(words.begin(), words.end() - 1);
+                for (auto& w : dir) if (w == "*") w = "x";
+                if (!starNamesLocked(dir)) fail(row.path, "no names from the state");
+                continue;
+            }
+            if (std::find(words.begin(), words.end(), "*") != words.end() || std::string(row.path) == "win/current") continue;
+            const NodeInfo n = resolveNodeLocked(words);
+            const bool ok = row.kind == nodes::Kind::Dir ? n.kind == NodeKind::Dir
+                            : row.kind == nodes::Kind::Link ? n.kind == NodeKind::Symlink
+                            : n.kind == NodeKind::File && n.stream == (row.kind == nodes::Kind::Stream);
+            if (!ok) fail(row.path, std::string("the daemon does not serve it as a ") + nodes::kindName(row.kind));
+        }
+        if (bad == 0) puts("ok");
+        return bad ? 1 : 0;
+    }
+    if (!mode.empty()) { fprintf(stderr, "usage: zoriafs nodes [--markdown|--summary|--check]\n"); return 2; }
+    for (const auto& r : nodes::table())
+        printf("%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", r.path[0] ? r.path : "/", nodes::kindName(r.kind), r.write ? "rw" : "ro",
+               r.state[0] ? r.state : "-", r.topic[0] ? r.topic : "-", nodes::levelName(r.see), nodes::levelName(r.writeFrom),
+               r.remoteWrite ? "9p-rw" : r.remote ? "9p" : "-", r.about);
+    return 0;
+}
+
 int main(int argc, char** argv) {
     if (argc < 2) {
         fprintf(stderr,
@@ -2534,6 +2541,8 @@ int main(int argc, char** argv) {
                 "  zoriafs serve [--mount DIR] [--drop-dir DIR] [--rules FILE] [--state FILE] [--exit-on-eof]\n"
                 "  zoriafs plumb [--verb VERB] [--extra ARG] [--dry-run] TARGET...\n"
                 "  zoriafs ns list | run [--profile NAME] [--allow LIST] [--work DIR] [--airgap] [--ephemeral DIR] -- CMD...\n"
+                "  zoriafs cli COMMAND [ARGS]       the zoria command (zoriafs cli help)\n"
+                "  zoriafs nodes [--markdown|--summary|--check]\n"
                 "  zoriafs unmount [DIR]\n");
         return 2;
     }
@@ -2551,6 +2560,8 @@ int main(int argc, char** argv) {
     }
     if (cmd == "serve") return cmdServe(rest);
     if (cmd == "plumb") return cmdPlumb(rest);
+    if (cmd == "nodes") return cmdNodes(rest);
+    if (cmd == "cli") return cli::main(rest);
     if (cmd == "unmount") return cmdUnmount(rest);
     if (cmd == "ns") {
         if (rest.empty() || rest[0] == "list") {

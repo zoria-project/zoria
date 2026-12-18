@@ -14,9 +14,9 @@ PanelWindow {
     // Balloons rise from the tray: bottom right, above the bar, with room for the tail.
     anchors { top: !atBottom; bottom: atBottom; right: true }
     margins {
-        top: Config.barHeight + 2 * Config.barMargin
+        top: Config.barPosition === "top" ? Config.barHeight + 2 * Config.barMargin : 2 * Config.barMargin
         bottom: Config.barHeight + Theme.shadow + Config.barMargin + (Config.notificationStyle === "balloon" ? 10 : 6)
-        right: Config.barMargin
+        right: Config.barMargin + (Config.barPosition === "right" ? DeskWidgets.barKeeps : 0)      // beside a bar on the right edge (ROADMAP 7.2)
     }
     exclusionMode: ExclusionMode.Ignore
     // tonal: the cards keep their soft shadow (room for it inside the window) and line up with the floating panel's edge

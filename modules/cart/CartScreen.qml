@@ -6,6 +6,13 @@
 //   tiles    flat blocks under the pivots, walked by where they stand (arrows or the D-pad), opened with Enter / A.
 //   back     Esc, Backspace or B: to home, and from home back to the desktop. F10, Menu or the guide button leave at once.
 //   X        play / pause wherever you are; the music pivot is the now-playing screen with the queue beside it.
+//   Y        the search (Open work 7.7): games, applications and files, typed on the keyboard on screen (CartKeyboard)
+//            or the real one; Start on the keyboard is done, and the hits are tiles like the rest.
+//   menu     Select, Start, the Menu key or M: the quick menu at the side (CartSide: volume, brightness, performance,
+//            sleep, leave); Start on a game's cover: that game's gamescope choice. A long press on the guide button
+//            asks to sleep in a session that starts in CART, else it opens the quick menu.
+//
+// Keys go through Cart.key(), which drops Steam's echo of the pad (Steam Input's desktop layout) while a pad is there.
 //
 // One colour: the theme's accent. The rest is the theme's ink on a darkened ground, so CART follows the preset.
 import QtQuick
@@ -72,7 +79,7 @@ PanelWindow {
     function move(dir) {
         const all = tiles()
         const cur = tileByKey(Cart.focusKey)
-        if (!cur) { ensureFocus(); return }
+        if (!cur) { ensureFocus(); return false }
         const a = rectOf(cur), eps = 2
         let best = null, bestScore = 1e12
         for (const t of all) {
@@ -94,9 +101,11 @@ PanelWindow {
             const score = Math.max(0, along) + side * 2 + off * 0.1
             if (score < bestScore) { bestScore = score; best = t }
         }
-        if (best) { Cart.focusKey = best.tileKey; reveal(); return }
+        if (best) { Cart.focusKey = best.tileKey; reveal(); return true }
+        if (Cart.searching) return false
         if (dir === "right") Cart.step(1)
         else if (dir === "left") Cart.step(-1)
+        return false
     }
     // keep the focused tile on screen: the page slides sideways under it
     function reveal() {
@@ -109,6 +118,14 @@ PanelWindow {
         if (r.x + r.w + margin > x + room) x = r.x + r.w + margin - room
         if (r.x - margin < x) x = r.x - margin
         page.contentX = Math.max(0, Math.min(x, Math.max(0, page.contentWidth - room)))
+    }
+    // the WAKE tile (ROADMAP 187): how a USB pad gets leave to wake the machine, the same root step install.sh takes
+    function padWakeHow() {
+        const rule = Quickshell.shellPath("integrations/udev/70-zoria-pad-wake.rules")
+        return "Run ./install.sh --pad-wake (it asks before sudo), or: sudo install -Dm644 " + rule
+            + " /etc/udev/rules.d/70-zoria-pad-wake.rules && sudo udevadm control --reload && "
+            + "sudo udevadm trigger --action=change --subsystem-match=input --property-match=ID_INPUT_JOYSTICK=1"
+            + (Cart.padWake === "blocked" ? ". The firmware may need Wake on USB switched on too." : "")
     }
     // what A / Enter does on a tile whose page is drawn from a list (a function in a list model does not survive it)
     function doAction(k) {
@@ -129,6 +146,9 @@ PanelWindow {
         case "set:mute": Audio.toggleMute(); break
         case "set:tuner": Cart.close(); Panels.setOpen("cfg", true); break
         case "set:leave": Cart.close(); break
+        case "set:gamescope": Settings.setConfig("cartGamescope", !Config.cartGamescope); break
+        case "set:menu": Cart.openSide("quick"); break
+        case "set:wake": Cart.say(win.padWakeHow()); break
         }
     }
     function accept() {
@@ -140,17 +160,132 @@ PanelWindow {
         else Cart.close()
     }
     function act(word) {
-        if (Cart.viewing) { viewer.act(word); return }          // a video or a picture in front takes every word
+        if (Cart.side !== "") { sideAct(word); return }           // the menu at the side takes every word
+        if (word === "guidelong") { Cart.openSide(Cart.sessionCart ? "sleep" : "quick"); return }
+        if (word === "select") { Cart.openSide("quick"); return }
+        if (Cart.viewing) {                                     // a video or a picture in front takes the rest
+            if (word === "menu") Cart.openSide("quick"); else viewer.act(word)
+            return
+        }
+        if (Cart.searching) { searchAct(word); return }
         switch (word) {
         case "up": case "down": case "left": case "right": move(word); break
         case "accept": accept(); break
         case "back": back(); break
         case "next": Cart.step(1); break
         case "prev": Cart.step(-1); break
-        case "x": if (Cart.localMode) Cart.localToggle(); else Media.toggle(); break
-        case "y": Cart.refresh(); break
+        case "x": Cart.playToggle(); break
+        case "y": Cart.startSearch(); break
         case "home": Cart.setPivot(0); break
-        case "menu": case "leave": Cart.close(); break
+        case "menu": menu(); break
+        case "leave": Cart.close(); break
+        }
+    }
+    // Start: a game's own gamescope choice on a cover, else the quick menu
+    function menu() {
+        const k = Cart.focusKey
+        const id = k.indexOf("game:") === 0 ? k.slice(5) : k.indexOf("s:game:") === 0 ? k.slice(7) : ""
+        Cart.openSide(id !== "" ? "game" : "quick", id)
+    }
+
+    // ---------------------------------------------------------------- the search (Open work 7.7)
+    function searchAct(word) {
+        if (word === "y") { Cart.endSearch(); return }
+        if (Cart.typing) {
+            if (!osk.act(word) && word === "leave") Cart.close()
+            return
+        }
+        switch (word) {
+        case "up": if (!move("up")) Cart.typing = true; break
+        case "down": if (!move("down")) Cart.typing = true; break
+        case "left": case "right": move(word); break
+        case "accept": accept(); break
+        case "back": Cart.typing = true; break
+        case "menu": if (Cart.focusKey.indexOf("s:game:") === 0) menu(); else Cart.typing = true; break
+        case "x": Cart.playToggle(); break
+        case "home": Cart.endSearch(); Cart.setPivot(0); break
+        case "leave": Cart.close(); break
+        }
+    }
+    function typeText(t) { Cart.setQuery(Cart.query + t) }
+    function eraseText() { if (Cart.query === "") Cart.endSearch(); else Cart.setQuery(Cart.query.slice(0, -1)) }
+    function searchDone() {
+        if (!Cart.results.length) return
+        Cart.typing = false
+        Cart.focusKey = Cart.results[0].key
+        Qt.callLater(win.ensureFocus)
+    }
+
+    // ---------------------------------------------------------------- the menu at the side (Open work 7.7)
+    readonly property var fpsSteps: [0, 30, 40, 45, 60, 72, 90, 120, 144]
+    readonly property var scales: ["fit", "stretch", "integer"]
+    readonly property var sideGameItem: Cart.side === "game" ? (Cart.games.find(g => g.appid === Cart.sideGame) || null) : null
+    readonly property var sideRows: {
+        if (Cart.side === "quick") {
+            return [
+                { k: "vol", label: "volume", value: Audio.ready ? Math.round(Audio.volume * 100) + "%" : "no output", adjust: Audio.ready, off: !Audio.ready },
+                { k: "bright", label: "brightness", value: Display.brightnessAvailable ? Math.round(Display.brightness * 100) + "%" : "not here",
+                  adjust: Display.brightnessAvailable, off: !Display.brightnessAvailable },
+                { k: "profile", label: "performance", value: Cart.profile !== "" ? Cart.profile : "no profiles", adjust: Cart.profile !== "", off: Cart.profile === "" },
+                { k: "gamescope", label: "gamescope", value: Config.cartGamescope ? "on" : "off", adjust: true },
+                { k: "sleep", label: "sleep" },
+                { k: "leave", label: Cart.sessionCart ? "to the desktop" : "leave CART" }
+            ]
+        }
+        if (Cart.side === "game") {
+            const o = Cart.gameOpts(Cart.sideGame)
+            return [
+                { k: "gs", label: "gamescope", value: (o.on ? "on" : "off") + (o.own ? "" : "  (default)"), adjust: true },
+                { k: "full", label: "full screen", value: o.full ? "yes" : "no", adjust: true, off: !o.on },
+                { k: "scale", label: "scaling", value: o.scale, adjust: true, off: !o.on },
+                { k: "fps", label: "frame limit", value: o.fps > 0 ? o.fps + " fps" : "none", adjust: true, off: !o.on },
+                { k: "reset", label: "use the defaults", off: !o.own },
+                { k: "play", label: "play" }
+            ]
+        }
+        if (Cart.side === "sleep") return [{ k: "sleep", label: "sleep now" }, { k: "cancel", label: "stay awake" }]
+        return []
+    }
+    function step(list, v, by) { const i = list.indexOf(v); return list[((i < 0 ? 0 : i) + by + list.length) % list.length] }
+    function sideChange(i, by) {
+        const r = sideRows[i]
+        if (!r) return
+        const id = Cart.sideGame, o = Cart.gameOpts(id)
+        switch (r.k) {
+        case "vol": Audio.step(0.05 * by); break
+        case "bright": if (Display.brightnessAvailable) Display.setBrightness(Display.brightness + 0.05 * by); break
+        case "profile": Cart.setProfile(step(Cart.profiles, Cart.profile, by)); break
+        case "gamescope": Settings.setConfig("cartGamescope", !Config.cartGamescope); break
+        case "gs": Cart.setGameOpt(id, "on", !o.on); break
+        case "full": Cart.setGameOpt(id, "full", !o.full); break
+        case "scale": Cart.setGameOpt(id, "scale", step(scales, o.scale, by)); break
+        case "fps": Cart.setGameOpt(id, "fps", step(fpsSteps, o.fps, by)); break
+        }
+    }
+    function sidePick(i) {
+        Cart.sideRow = i
+        const r = sideRows[i]
+        if (!r) return
+        switch (r.k) {
+        case "sleep": if (Cart.side === "sleep") Cart.suspend(); else Cart.openSide("sleep"); break
+        case "cancel": Cart.closeSide(); break
+        case "leave": Cart.close(); break
+        case "reset": Cart.resetGameOpts(Cart.sideGame); break
+        case "play": { const g = win.sideGameItem; Cart.closeSide(); if (g) Cart.play(g); break }
+        default: if (r.adjust) sideChange(i, 1)
+        }
+    }
+    function sideAct(word) {
+        const n = sideRows.length
+        switch (word) {
+        case "up": Cart.sideRow = (Cart.sideRow - 1 + n) % n; break
+        case "down": Cart.sideRow = (Cart.sideRow + 1) % n; break
+        case "left": sideChange(Cart.sideRow, -1); break
+        case "right": sideChange(Cart.sideRow, 1); break
+        case "accept": sidePick(Cart.sideRow); break
+        case "back": case "select": case "menu": case "y": Cart.closeSide(); break
+        case "leave": Cart.close(); break
+        case "x": Cart.playToggle(); break
         }
     }
     Connections { target: Cart; function onCommand(word) { win.act(word) } }
@@ -161,6 +296,7 @@ PanelWindow {
         function onPicturesChanged() { Qt.callLater(win.ensureFocus) }
         function onVideosChanged() { Qt.callLater(win.ensureFocus) }
         function onQueueChanged() { Qt.callLater(win.ensureFocus) }
+        function onResultsChanged() { Qt.callLater(win.ensureFocus) }
     }
     Connections { target: Media; function onHasPlayerChanged() { Qt.callLater(win.ensureFocus) } }
 
@@ -171,20 +307,35 @@ PanelWindow {
         Keys.onPressed: ev => {
             const k = ev.key
             const shift = ev.modifiers & Qt.ShiftModifier
-            if (k === Qt.Key_Left) win.act("left")
-            else if (k === Qt.Key_Right) win.act("right")
-            else if (k === Qt.Key_Up) win.act("up")
-            else if (k === Qt.Key_Down) win.act("down")
-            else if (k === Qt.Key_Return || k === Qt.Key_Enter || k === Qt.Key_Space) win.act("accept")
-            else if (k === Qt.Key_Escape || k === Qt.Key_Backspace) win.act("back")
-            else if (k === Qt.Key_Backtab || (k === Qt.Key_Tab && shift) || k === Qt.Key_PageUp || k === Qt.Key_Q) win.act("prev")
-            else if (k === Qt.Key_Tab || k === Qt.Key_PageDown || k === Qt.Key_E) win.act("next")
-            else if (k === Qt.Key_X || k === Qt.Key_P || k === Qt.Key_MediaTogglePlayPause) win.act("x")
-            else if (k === Qt.Key_Y) win.act("y")
-            else if (k === Qt.Key_Home) win.act("home")
-            else if (k === Qt.Key_F10 || k === Qt.Key_Menu) win.act("leave")
-            else if (k === Qt.Key_MediaNext) Media.next()
-            else if (k === Qt.Key_MediaPrevious) Media.previous()
+            const ctrl = ev.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)
+            // typing into the search: letters are text there (the real keyboard beside the one on screen)
+            if (Cart.searching && Cart.side === "" && !Cart.viewing && !ctrl) {
+                if (k === Qt.Key_Backspace) { win.eraseText(); ev.accepted = true; return }
+                if (k === Qt.Key_Escape) { Cart.endSearch(); ev.accepted = true; return }
+                if ((k === Qt.Key_Return || k === Qt.Key_Enter) && Cart.typing) { win.searchDone(); ev.accepted = true; return }
+                if (ev.text !== "" && ev.text.charCodeAt(0) >= 32 && k !== Qt.Key_Tab) {
+                    Cart.typing = true
+                    win.typeText(ev.text)
+                    ev.accepted = true
+                    return
+                }
+            }
+            if (k === Qt.Key_Left) Cart.key("left")
+            else if (k === Qt.Key_Right) Cart.key("right")
+            else if (k === Qt.Key_Up) Cart.key("up")
+            else if (k === Qt.Key_Down) Cart.key("down")
+            else if (k === Qt.Key_Return || k === Qt.Key_Enter || k === Qt.Key_Space) Cart.key("accept")
+            else if (k === Qt.Key_Escape || k === Qt.Key_Backspace) Cart.key("back")
+            else if (k === Qt.Key_Backtab || (k === Qt.Key_Tab && shift) || k === Qt.Key_PageUp || k === Qt.Key_Q) Cart.key("prev")
+            else if (k === Qt.Key_Tab || k === Qt.Key_PageDown || k === Qt.Key_E) Cart.key("next")
+            else if (k === Qt.Key_X || k === Qt.Key_P || k === Qt.Key_MediaTogglePlayPause) Cart.key("x")
+            else if (k === Qt.Key_Y || k === Qt.Key_Slash) Cart.key("y")
+            else if (k === Qt.Key_Home) Cart.key("home")
+            else if (k === Qt.Key_Menu) Cart.key("menu")
+            else if (k === Qt.Key_M) Cart.key("select")
+            else if (k === Qt.Key_F10) Cart.key("leave")
+            else if (k === Qt.Key_MediaNext) { if (Cart.localTrack) Cart.localStep(1); else Media.next() }
+            else if (k === Qt.Key_MediaPrevious) { if (Cart.localTrack) Cart.localStep(-1); else Media.previous() }
             else return
             ev.accepted = true
         }
@@ -195,7 +346,7 @@ PanelWindow {
     Text {
         x: win.width - width + 30 * win.u
         y: win.height - height * 0.86
-        text: Cart.pivotName
+        text: Cart.searching ? "search" : Cart.pivotName
         color: Qt.tint(win.ground, Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.03))
         font.family: CartStyle.face
         font.pixelSize: Math.round(330 * win.u)
@@ -241,7 +392,17 @@ PanelWindow {
         x: 0; y: 72 * win.u
         width: win.width; height: 100 * win.u
         clip: true
+        Text {
+            visible: Cart.searching
+            x: win.margin - 8 * win.u
+            text: "search"
+            color: Theme.fg
+            font.family: CartStyle.face
+            font.pixelSize: Math.round(84 * win.u)
+            font.weight: Font.ExtraLight
+        }
         Row {
+            visible: !Cart.searching
             id: pivotRow
             spacing: 44 * win.u
             x: win.margin - 8 * win.u - (pivotRep.itemAt(Cart.pivot) ? pivotRep.itemAt(Cart.pivot).x : 0)
@@ -270,7 +431,7 @@ PanelWindow {
         x: 0; y: 214 * win.u
         width: win.width
         height: 520 * win.u
-        sourceComponent: [homePage, gamesPage, musicPage, videoPage, picturesPage, appsPage, settingsPage][Cart.pivot]
+        sourceComponent: Cart.searching ? searchPage : [homePage, gamesPage, musicPage, videoPage, picturesPage, appsPage, settingsPage][Cart.pivot]
         onLoaded: {
             slide.restart()
             Qt.callLater(win.ensureFocus)
@@ -289,7 +450,7 @@ PanelWindow {
         width: win.width - 2 * win.margin
         spacing: 2 * win.u
         readonly property var tile: { Cart.focusKey; Cart.pivot; return win.tileByKey(Cart.focusKey) }
-        visible: !!tile && tile.artOnly
+        visible: !!tile && tile.artOnly && !Cart.searching
         Text {
             width: parent.width
             text: parent.tile ? parent.tile.label : ""
@@ -317,43 +478,26 @@ PanelWindow {
         Repeater {
             model: {
                 const pad = Cart.pad !== ""
+                if (Cart.searching && Cart.typing)
+                    return pad ? [{ k: "A", t: "type" }, { k: "B", t: "rub out" }, { k: "X", t: "space" }, { k: "LB", t: "shift" },
+                                  { k: "\u2261", t: "done" }, { k: "Y", t: "close" }]
+                               : [{ k: "type", t: "the words" }, { k: "\u232b", t: "rub out" }, { k: "Enter", t: "done" }, { k: "Esc", t: "close" }]
+                if (Cart.searching)
+                    return [{ k: pad ? "A" : "Enter", t: "open" }, { k: pad ? "B" : "\u2191", t: "the keyboard" }, { k: pad ? "Y" : "Esc", t: "close" }]
                 return [
                     { k: pad ? "A" : "Enter", t: "open" },
                     { k: pad ? "B" : "Esc", t: Cart.pivot === 0 ? "desktop" : "home" },
                     { k: pad ? "LB  RB" : "Q  E", t: "pivots" },
-                    { k: "X", t: Media.playing ? "pause" : "play" },
-                    { k: "Y", t: "refresh" }
-                ].concat([{ k: pad ? "\u2261" : "F10", t: "leave" }])
+                    { k: "X", t: Cart.anyPlaying ? "pause" : "play" },
+                    { k: "Y", t: "search" },
+                    { k: pad ? "\u2261" : "M", t: "menu" }
+                ].concat([{ k: pad ? "\u25c9" : "F10", t: "leave" }])
             }
-            Row {
+            CartHint {
                 required property var modelData
-                spacing: 10 * win.u
-                Rectangle {
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: Math.max(height, keyText.implicitWidth + 16 * win.u)
-                    height: 30 * win.u
-                    radius: Cart.pad !== "" ? height / 2 : 4 * win.u
-                    color: "transparent"
-                    border.width: Math.max(1, 1.5 * win.u)
-                    border.color: win.dim
-                    Text {
-                        id: keyText
-                        anchors.centerIn: parent
-                        text: modelData.k
-                        color: Theme.fg
-                        font.family: CartStyle.face
-                        font.pixelSize: Math.round(13 * win.u)
-                        font.weight: Font.DemiBold
-                    }
-                }
-                Text {
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: modelData.t
-                    color: win.dim
-                    font.family: CartStyle.face
-                    font.pixelSize: Math.round(17 * win.u)
-                    font.weight: Font.Light
-                }
+                u: win.u
+                key: modelData.k
+                label: modelData.t
             }
         }
     }
@@ -549,7 +693,7 @@ PanelWindow {
                         artOnly: art !== ""
                         label: modelData.name
                         labelSize: 22 * win.u
-                        sub: win.ago(modelData.last)
+                        sub: win.ago(modelData.last) + (Cart.gameOpts(modelData.appid).on ? " \u00b7 in gamescope" : "") + (Cart.pad !== "" ? "    \u2261 options" : "    Menu key: options")
                         glyph: art === "" ? CartStyle.gGamepad : ""
                         run: () => Cart.play(modelData)
                     }
@@ -921,10 +1065,18 @@ PanelWindow {
                   sub: Audio.ready ? "the default output" : "no output" },
                 { k: "set:volup", kicker: "VOLUME", g: CartStyle.gVolUp, lit: false, label: "louder", sub: Math.round(Audio.volume * 100) + "%" },
                 { k: "set:voldown", kicker: "VOLUME", g: CartStyle.gVolDown, lit: false, label: "quieter", sub: Math.round(Audio.volume * 100) + "%" },
+                { k: "set:gamescope", kicker: "GAMESCOPE", g: CartStyle.gGamepad, lit: Config.cartGamescope,
+                  label: Config.cartGamescope ? "games in gamescope" : "games as they are", sub: "full screen, scaling, a frame limit" },
+                { k: "set:menu", kicker: "QUICK MENU", g: CartStyle.gTune, lit: false, label: "volume, sleep",
+                  sub: Cart.padWake === "enabled" ? "the pad may wake the machine" : Cart.padWake === "disabled" ? "the pad cannot wake the machine" : "Select on the pad, or M" },
                 { k: "set:tuner", kicker: "TUNER", g: CartStyle.gTune, lit: false, label: "all the settings", sub: "on the desktop" },
                 { k: "set:leave", kicker: "DESKTOP", g: CartStyle.gDesktop, lit: false, label: "leave CART", sub: Cart.pad !== "" ? "controller: " + Cart.pad : Cart.padMissing ? "keys only: python-evdev is missing" : "no controller plugged in" }
 
-            ]
+            ].concat(Cart.padWake === "disabled" || Cart.padWake === "blocked" ? [
+                // ROADMAP 187: the pad's port may not wake the machine; A says how (a root udev rule, the installer's)
+                { k: "set:wake", kicker: "WAKE", g: CartStyle.gGamepad, lit: false,
+                  label: Cart.padWake === "blocked" ? "the USB controller may not wake" : "the pad cannot wake the machine",
+                  sub: "A: how to allow it (install.sh --pad-wake)" }] : [])
             contentWidth: win.margin * 2 + Math.ceil(items.length / 2) * (cw + gap)
             Behavior on contentX { NumberAnimation { duration: win.anim; easing.type: Easing.OutCubic } }
             Item {
@@ -953,6 +1105,139 @@ PanelWindow {
         }
     }
 
+    // ---- the search's hits (Open work 7.7): what you typed on top, the hits as tiles under it, games, then
+    // applications, then files; one row while the keyboard is up, two when it is not
+    Component {
+        id: searchPage
+        Flickable {
+            id: sr
+            interactive: false
+            readonly property int lines: Cart.typing ? 1 : 2
+            readonly property real cw: 236 * win.u
+            readonly property real ch: Cart.typing ? 110 * win.u : 186 * win.u
+            readonly property real gap: 12 * win.u
+            contentWidth: win.margin * 2 + Math.ceil(Cart.results.length / lines) * (cw + gap)
+            Behavior on contentX { NumberAnimation { duration: win.anim; easing.type: Easing.OutCubic } }
+            Item {
+                width: sr.contentWidth; height: sr.height
+                // the words, with a caret while the keyboard has the focus
+                Item {
+                    x: win.margin + sr.contentX
+                    width: win.width - 2 * win.margin; height: 84 * win.u
+                    Rectangle {
+                        anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+                        height: Math.max(2, 3 * win.u)
+                        color: Cart.typing ? Theme.accent : win.faint
+                    }
+                    Text {
+                        id: words
+                        anchors { left: parent.left; bottom: parent.bottom; bottomMargin: 12 * win.u }
+                        text: Cart.query !== "" ? Cart.query : "games, applications, files"
+                        color: Cart.query !== "" ? Theme.fg : win.faint
+                        font.family: CartStyle.face; font.pixelSize: Math.round(48 * win.u); font.weight: Font.Light
+                    }
+                    Rectangle {
+                        visible: Cart.typing && Cart.query !== ""
+                        x: words.x + words.width + 4 * win.u
+                        anchors.bottom: words.bottom
+                        width: Math.max(2, 3 * win.u); height: 46 * win.u
+                        color: Theme.fg
+                        SequentialAnimation on opacity { loops: Animation.Infinite; running: Cart.typing; NumberAnimation { to: 0; duration: 500 } NumberAnimation { to: 1; duration: 500 } }
+                    }
+                    Text {
+                        anchors { right: parent.right; bottom: parent.bottom; bottomMargin: 16 * win.u }
+                        text: Cart.query.trim() === "" ? "" : Cart.results.length === 0 ? "nothing found"
+                            : [[Cart.gameHits.length, "game"], [Cart.appHits.length, "application"], [Cart.fileHits.length, "file"]]
+                                .map(c => c[0] + " " + c[1] + (c[0] === 1 ? "" : "s")).join(" \u00b7 ")
+                        color: win.dim
+                        font.family: CartStyle.face; font.pixelSize: Math.round(17 * win.u)
+                    }
+                }
+                Repeater {
+                    model: Cart.results
+                    CartTile {
+                        required property var modelData
+                        required property int index
+                        tileKey: modelData.key
+                        u: win.u; focused: !Cart.typing && Cart.focusKey === tileKey
+                        x: win.margin + Math.floor(index / sr.lines) * (sr.cw + sr.gap)
+                        y: 112 * win.u + (index % sr.lines) * (sr.ch + sr.gap)
+                        width: sr.cw; height: sr.ch
+                        kicker: ({ game: "GAME", app: "APPLICATION", picture: "PICTURE", video: "VIDEO", music: "MUSIC", file: "FILE" })[modelData.kind] || ""
+                        art: modelData.kind === "app" ? "" : (modelData.art || "")
+                        label: modelData.name
+                        labelSize: 20 * win.u
+                        sub: modelData.sub || ""
+                        glyph: Cart.typing ? "" : modelData.kind === "game" ? CartStyle.gGamepad : modelData.kind === "picture" ? CartStyle.gPicture
+                             : modelData.kind === "video" ? CartStyle.gVideo : modelData.kind === "music" ? CartStyle.gMusic
+                             : modelData.kind === "app" ? "" : CartStyle.gDownload
+                        lit: modelData.kind === "game" && index === 0
+                        run: () => Cart.openHit(modelData)
+                        AppIcon {
+                            visible: modelData.kind === "app"
+                            anchors { right: parent.right; top: parent.top; margins: (Cart.typing ? 10 : 16) * win.u }
+                            width: (Cart.typing ? 30 : 52) * win.u; height: width
+                            source: visible ? Icons.resolve(modelData.icon, modelData.id) : ""
+                            fallbackText: modelData.name
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // the keyboard on screen, under the hits while the search has it
+    CartKeyboard {
+        id: osk
+        visible: Cart.searching && Cart.typing && !Cart.viewing
+        active: visible && Cart.side === ""
+        u: win.u
+        x: win.margin
+        width: Math.min(1100 * win.u, win.width - 2 * win.margin)
+        height: implicitHeight
+        y: win.height - 96 * win.u - height
+        z: 50
+        onTyped: t => win.typeText(t)
+        onErase: win.eraseText()
+        onDone: win.searchDone()
+        onLeaveUp: if (Cart.results.length) win.searchDone()
+    }
+
+    // a line that says why something happened (gamescope missing, the game started without it)
+    Text {
+        x: win.margin
+        anchors { bottom: parent.bottom; bottomMargin: 86 * win.u }
+        width: win.width - 2 * win.margin
+        visible: Cart.hint !== ""
+        text: Cart.hint
+        wrapMode: Text.Wrap
+        color: Theme.accent
+        z: 60
+        font.family: CartStyle.face; font.pixelSize: Math.round(19 * win.u)
+    }
+
     // a video or a picture, full screen inside CART (Cart.view)
     CartViewer { id: viewer; anchors.fill: parent; u: win.u; z: 100 }
+
+    // the menu at the side, over everything (also over a video)
+    Rectangle {
+        anchors.fill: parent
+        z: 190
+        visible: Cart.side !== ""
+        color: Qt.rgba(0, 0, 0, 0.45)
+        MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; onClicked: Cart.closeSide() }
+    }
+    CartSide {
+        z: 200
+        visible: Cart.side !== ""
+        u: win.u
+        anchors { top: parent.top; bottom: parent.bottom; right: parent.right }
+        kicker: Cart.side === "quick" ? "QUICK MENU" : Cart.side === "game" ? "GAMESCOPE" : Cart.side === "sleep" ? "SLEEP" : ""
+        title: Cart.side === "quick" ? "CART" : Cart.side === "game" ? (win.sideGameItem ? win.sideGameItem.name : "this game")
+             : Cart.side === "sleep" ? "go to sleep?" : ""
+        rows: win.sideRows
+        current: Cart.sideRow
+        onPick: i => win.sidePick(i)
+        onChange: (i, by) => { Cart.sideRow = i; win.sideChange(i, by) }
+    }
 }

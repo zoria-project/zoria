@@ -11,7 +11,10 @@ QtObject {
     property int gap: 10
 
     readonly property var screen: anchorWindow ? anchorWindow.screen : null
-    readonly property bool upwards: Config.barPosition === "bottom"
+    // the edge the window it hangs from stands on: the bar's, or a panel of your own's (popupEdge; ROADMAP 7.2)
+    readonly property string edge: anchorWindow && anchorWindow.popupEdge ? anchorWindow.popupEdge : Config.barPosition
+    readonly property bool upwards: edge === "bottom"
+    readonly property bool sideways: edge === "left" || edge === "right"
     readonly property bool hasDock: Config.desktopLayout === "panel+dock" && Config.dockStyle !== "none" && Config.dockStyle !== "taskstrip" && Config.barStyle !== "deskpanel"
     readonly property int dockExtent: hasDock
         ? Config.dockIconSize + 22 + (Config.dockLabels ? Math.max(16, Theme.fontSmall + 4) : 0) + Config.barMargin
@@ -27,7 +30,9 @@ QtObject {
         (screen ? screen.height : 720) - Config.barHeight - Config.barMargin
         - nearReserved - farReserved - gap * 2)
     readonly property int height: Math.max(1, Math.min(Math.ceil(requestedHeight), availableHeight))
-    readonly property int anchorMargin: gap + nearReserved
+    readonly property int anchorMargin: sideways ? 0 : gap + nearReserved
+    // from a side bar or panel the gap is to the side (a popup there opens beside it)
+    readonly property int sideMargin: sideways ? gap : 0
     // The gap every bar popup keeps to the bar, and how far an item's edge is from the edge of the bar as it is drawn
     // (measured: the bar's height, frame and shadow differ by preset). A popup's gap is breath + that distance, and its
     // margin goes, negative, on the side it opens from: that is the edge the margin moves.
@@ -36,6 +41,7 @@ QtObject {
         const f = anchorWindow && anchorWindow.frameItem ? anchorWindow.frameItem : null
         if (!f || !item) return 0
         const at = item.mapToItem(f, 0, 0)
-        return Math.max(0, Math.ceil(upwards ? at.y : f.height - at.y - item.height))
+        return Math.max(0, Math.ceil(edge === "left" ? f.width - at.x - item.width : edge === "right" ? at.x
+            : upwards ? at.y : f.height - at.y - item.height))
     }
 }

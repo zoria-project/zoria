@@ -1,4 +1,4 @@
-"""Exercise the installed fish command without mounting anything."""
+"""Exercise the installed fish command (a wrapper of `zoriafs cli`) without mounting anything."""
 import os
 from pathlib import Path
 import shutil
@@ -23,8 +23,11 @@ class Cli(unittest.TestCase):
         shutil.copy(ROOT / "scripts/zoria.fish", script)
         shutil.copy(ROOT / "scripts/clipboard.sh", script.parent)
         link.symlink_to(script)
-        daemon = repo / "bin/zoriafs"
-        daemon.parent.mkdir()
+        # the command is the program (zoriafs cli, ROADMAP 8.5); its daemon's own commands go to a stand-in that
+        # prints what it was given
+        (repo / "bin").mkdir()
+        shutil.copy(ROOT / "bin/zoriafs", repo / "bin/zoriafs")
+        daemon = repo / "bin/daemon-stand-in"
         daemon.write_text('#!/bin/sh\nprintf "%s\\n" "$@"\n')
         daemon.chmod(0o755)
         for folder in ("conf.d", "completions"):
@@ -36,7 +39,7 @@ class Cli(unittest.TestCase):
         (self.mount / "README").write_text("test filesystem")
         (self.mount / "preset").write_text("ATTACHE")
         self.env = dict(HOME=str(home), PATH=f"{link.parent}:/usr/bin:/bin",
-                        REVISH_FS_MOUNT=str(self.mount), XDG_RUNTIME_DIR=str(home))
+                        REVISH_FS_MOUNT=str(self.mount), XDG_RUNTIME_DIR=str(home), ZORIA_DAEMON=str(daemon))
 
     def fish(self, cmd, code=0):
         result = subprocess.run(["fish", "-c", cmd], env=self.env, capture_output=True, text=True, timeout=5)

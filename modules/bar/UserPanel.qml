@@ -7,6 +7,8 @@
 //   blocks   launcher, workspaces, clock, cpu, mem, vol, net, bat, media, apps (the pinned applications),
 //            panel:<key> (a button for one of the shell's panels), control, session, spacer, separator
 // Made, moved and filled in the desktop's edit mode (modules/desktop/DesktopEditor.qml).
+// The clock, volume, network and battery blocks open the bar's own popups (calendar, audio, network, battery), hung from
+// this panel and opening away from its edge (Ui.togglePopup with the panel's id as `from`).
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
@@ -30,6 +32,31 @@ PanelWindow {
     readonly property int gap: floating ? 8 : 0
     readonly property bool open: !autohide || hover.hovered || DeskWidgets.editing
     readonly property int cell: thick - 8
+    readonly property string popupEdge: edge             // its popups open away from its edge (components/PopupPlacement.qml)
+    // the blocks the popups hang from (the last of each kind, set by the block itself)
+    property Item clockCell: null
+    property Item volCell: null
+    property Item netCell: null
+    property Item batCell: null
+    function pop(name) { Ui.togglePopup(name, root.targetScreen, root.panelId) }
+    function opened(name) { return Ui.popup === name && Ui.popupFrom === root.panelId && Ui.targetScreen === root.targetScreen }
+    function has(kind) { return root.blocks.indexOf(kind) >= 0 }
+    // for tests (shell.qml desk panelBlock): where the first block of a kind is on the screen
+    function blockRect(kind) {
+        for (let i = 0; i < blockRepeater.count; i++) {
+            const l = blockRepeater.itemAt(i)
+            if (l && l.kind === kind && l.item) { const at = l.item.mapToItem(null, 0, 0); return { x: root.area.x + at.x, y: root.area.y + at.y, w: l.item.width, h: l.item.height } }
+        }
+        return null
+    }
+    // for tests (shell.qml desk panelClick): a click on the first block of a kind
+    function clickBlock(kind) {
+        for (let i = 0; i < blockRepeater.count; i++) {
+            const l = blockRepeater.itemAt(i)
+            if (l && l.kind === kind && l.item && l.item.clicked) { l.item.clicked(); return true }
+        }
+        return false
+    }
 
     screen: targetScreen
     visible: !!p && !!targetScreen
@@ -54,12 +81,13 @@ PanelWindow {
     readonly property int barBand: Config.barStyle !== "deskpanel" && !Debug.off("bar") ? DeskWidgets.barKeeps : 0
     readonly property rect area: {
         const top = Config.barPosition === "top" ? barBand : 0, bottom = Config.barPosition === "bottom" ? barBand : 0
-        const sw = targetScreen ? targetScreen.width : 0, sh = (targetScreen ? targetScreen.height : 0) - top - bottom
+        const left = Config.barPosition === "left" ? barBand : 0, right = Config.barPosition === "right" ? barBand : 0
+        const sw = (targetScreen ? targetScreen.width : 0) - left - right, sh = (targetScreen ? targetScreen.height : 0) - top - bottom
         const w = vertical ? thick : (anchors.left && anchors.right ? sw - 2 * gap : implicitWidth)
         const h = vertical ? (anchors.top && anchors.bottom ? sh - 2 * gap : implicitHeight) : thick
         const x = edge === "right" ? sw - gap - w : edge === "left" ? gap : align === "start" || !floating ? gap : align === "end" ? sw - gap - w : (sw - w) / 2
         const y = edge === "bottom" ? sh - gap - h : edge === "top" ? gap : align === "start" || !floating ? gap : align === "end" ? sh - gap - h : (sh - h) / 2
-        return Qt.rect(x, y + top, w, h)
+        return Qt.rect(x + left, y + top, w, h)
     }
     onAreaChanged: if (targetScreen) DeskWidgets.panelArea(panelId, targetScreen.name, area)
     Component.onCompleted: if (targetScreen) DeskWidgets.panelArea(panelId, targetScreen.name, area)
@@ -92,6 +120,7 @@ PanelWindow {
         horizontalItemAlignment: Grid.AlignHCenter
         verticalItemAlignment: Grid.AlignVCenter
         Repeater {
+            id: blockRepeater
             model: root.blocks
             Loader {
                 required property var modelData
@@ -152,9 +181,13 @@ PanelWindow {
     Component {
         id: clock
         Cell {
+            id: clockBlock
             SystemClock { id: now; precision: SystemClock.Minutes }
             text: root.vertical ? Qt.formatTime(now.date, "HH\nmm") : Qt.formatTime(now.date, Config.clockFormat || "HH:mm")
-            onClicked: Ui.toggleSidebar()
+            active: root.opened("calendar")
+            onClicked: root.pop("calendar")
+            Component.onCompleted: root.clockCell = clockBlock
+            Component.onDestruction: if (root.clockCell === clockBlock) root.clockCell = null
         }
     }
     Component {
@@ -169,14 +202,60 @@ PanelWindow {
     Component {
         id: vol
         Cell {
+            id: volBlock
             glyph: Theme.gVolume
             text: Audio.muted ? "mute" : Math.round(Audio.volume * 100) + "%"
-            onClicked: Audio.toggleMute()
+            active: root.opened("audio")
+            onClicked: root.pop("audio")
             onWheel: d => Audio.step(d > 0 ? 0.05 : -0.05)
+            Component.onCompleted: root.volCell = volBlock
+            Component.onDestruction: if (root.volCell === volBlock) root.volCell = null
         }
     }
-    Component { id: net; Cell { glyph: Theme.gNetwork; text: root.vertical ? "" : (Net.online ? (Net.type === "ethernet" ? "Eth" : "Wi-Fi") : "off"); onClicked: Ui.toggleSidebar() } }
-    Component { id: bat; Cell { visible: SysMon.batPct >= 0; glyph: Theme.gBattery; text: SysMon.batPct + "%"; onClicked: Ui.toggleSidebar() } }
+    Component {
+        id: net
+        Cell {
+            id: netBlock
+            glyph: Theme.gNetwork; text: root.vertical ? "" : (Net.online ? (Net.type === "ethernet" ? "Eth" : "Wi-Fi") : "off")
+            active: root.opened("net")
+            onClicked: root.pop("net")
+            Component.onCompleted: root.netCell = netBlock
+            Component.onDestruction: if (root.netCell === netBlock) root.netCell = null
+        }
+    }
+    Component {
+        id: bat
+        Cell {
+            id: batBlock
+            visible: SysMon.batPct >= 0; glyph: Theme.gBattery; text: SysMon.batPct + "%"
+            active: root.opened("battery")
+            onClicked: root.pop("battery")
+            Component.onCompleted: root.batCell = batBlock
+            Component.onDestruction: if (root.batCell === batBlock) root.batCell = null
+        }
+    }
+
+    // ---------------------------------------------------------------- the bar's popups, from this panel
+    // made only while the panel holds the block they hang from
+    LazyLoader { id: calendarPop; active: root.has("clock"); CalendarPopup { barWindow: root; from: root.panelId; anchorItem: root.clockCell } }
+    LazyLoader { id: audioPop; active: root.has("vol"); AudioPopup { barWindow: root; from: root.panelId; anchorItem: root.volCell } }
+    LazyLoader { id: netPop; active: root.has("net"); NetPopup { barWindow: root; from: root.panelId; anchorItem: root.netCell } }
+    LazyLoader { id: batteryPop; active: root.has("bat"); BatteryPopup { barWindow: root; from: root.panelId; anchorItem: root.batCell } }
+    // the popup of this panel's that is open, for tests (shell.qml desk panelPopup)
+    function shownPopup() {
+        for (const l of [calendarPop, audioPop, netPop, batteryPop]) if (l.item && l.item.visible) return l.item.name
+        return ""
+    }
+    Connections {
+        target: Ui
+        // where the calendar hangs from, for tests (Ui.anchorOf), when this panel opened it
+        function onAnchorAsked(name) {
+            if (name !== "calendar" || Ui.popupFrom !== root.panelId || Ui.targetScreen !== root.targetScreen || !root.clockCell) return
+            const at = root.clockCell.mapToItem(null, 0, 0)
+            Ui.popupAnchor = { name: name, x: root.area.x + at.x, y: root.area.y + at.y, w: root.clockCell.width, h: root.clockCell.height,
+                               screen: root.targetScreen ? root.targetScreen.name : "", position: root.edge, from: root.panelId }
+        }
+    }
     Component {
         id: media
         Cell {

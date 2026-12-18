@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
-Name=DRAGNET
+Name=TRAWL
 GenericName=Web Browser
-Comment=Detached Reader And Gateway for the NET: ZORIA's light web browser
+Comment=ZORIA's light web browser
 Exec=sh @ROOT@/scripts/app.sh dragnet --open %u
 Icon=revish-dragnet
 Terminal=false

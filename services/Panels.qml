@@ -15,14 +15,14 @@ Singleton {
         // glyph = its picture in every list of panels (a codepoint of the symbols font); hint = what it is, in two words
         // alias = the plain word that also works in the launcher and IPC
         { key: "media", glyph: 0xF075A, hint: "music and players", label: "TAPEDECK",  alias: "media",     desc: "media center: cover, seek, players, output", hosted: true },
-        { key: "web", glyph: 0xF059F, hint: "web browser",   label: "DRAGNET",   alias: "browser",   desc: "light web browser (separate process)", external: true, app: "dragnet" },
+        { key: "web", glyph: 0xF059F, hint: "web browser",   label: "TRAWL",     alias: "browser",   desc: "light web browser (separate process)", external: true, app: "dragnet" },
         { key: "timer", glyph: 0xF051F, hint: "timers", label: "HOURGLASS", alias: "timer",     desc: "stopwatch, countdowns, pomodoro", hosted: true },
         { key: "notes", glyph: 0xF03EB, hint: "notes", label: "SCRIBE",    alias: "notes",     desc: "markdown scratchpad", hosted: true },
         { key: "strata", glyph: 0xF0328, hint: "day journal", label: "STRATA",   alias: "journal",   desc: "the day journal: the hours you worked, what played, your own words for the day", hosted: true },
         { key: "locket", glyph: 0xF0306, hint: "passwords and keys", label: "LOCKET",   alias: "passwords", desc: "passwords from your keyring, copied and gone again; your SSH and GPG keys" },
         { key: "raven", glyph: 0xF15C6, hint: "send files", label: "RAVEN",     alias: "send",      desc: "files to and from your other computers on this network", hosted: true },
         { key: "nox", glyph: 0xF06A9, hint: "local agent",   label: "NOX",       alias: "agent",     desc: "the local agent: its tasks, the files it touches and the flow of its work" },
-        { key: "net", glyph: 0xF0437, hint: "network",   label: "SONAR",     alias: "netmon",    desc: "who your programs talk to, what can be reached, the firewall, live traffic", hosted: true },
+        { key: "net", glyph: 0xF0437, hint: "network",   label: "FATHOM",    alias: "netmon",    desc: "who your programs talk to, what can be reached, the firewall, live traffic", hosted: true },
         { key: "dl", glyph: 0xF01DA, hint: "downloads",    label: "SIPHON",    alias: "downloads", desc: "yt-dlp / aria2 / curl queue", hosted: true },
         { key: "sched", glyph: 0xF00F0, hint: "schedules", label: "ALMANAC",   alias: "sched",     desc: "systemd timers and cron", hosted: true },
         { key: "commands", glyph: 0xF018D, hint: "control blocks", label: "COMMANDS", alias: "commands", desc: "create, order and remove custom CONTROL blocks" },
@@ -61,12 +61,14 @@ Singleton {
     function resolve(name) {
         const n = String(name).toLowerCase()
         if (n === "tuner") return "cfg"
+        if (n === "sonar") return "net"           // the names until 2026-12-17, still understood
+        if (n === "dragnet") return "web"
         const p = all.find(x => x.key === n || x.alias === n || x.label.toLowerCase() === n)
         return p ? p.key : n
     }
     function label(key) {
         if (Theme.aeroBar) {
-            const labels = { cfg: "Control Panel", windows: "Tasks", media: "Media Player", notes: "Notes", timer: "Timer", net: "Network Monitor", dl: "Downloads", sched: "Task Scheduler", commands: "Custom Actions" }
+            const labels = { cfg: "Settings", windows: "Tasks", media: "Media Player", notes: "Notes", timer: "Timer", net: "Network Monitor", dl: "Downloads", sched: "Task Scheduler", commands: "Custom Actions" }
             if (labels[key]) return labels[key]
         }
         const p = all.find(x => x.key === key); return p ? p.label : key

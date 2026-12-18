@@ -24,6 +24,19 @@ Singleton {
         return ps.length > 0 ? ps[0] : null
     }
     function pin(p) { pinned = p ? p.dbusName : "" }
+    // CART's own music player shows itself as an MPRIS player too (modules/cart/mpris.py), so the bar, the popup and the
+    // media keys reach it like any other. CART itself must not take that face for "another player": it would pause its
+    // own music when it starts it. `other` is the active player leaving CART's face out, for CART's use.
+    readonly property string cartBus: "org.mpris.MediaPlayer2.zoria_cart"
+    function isCart(p) { return !!p && String(p.dbusName || "").indexOf(cartBus) === 0 }
+    readonly property var others: players.filter(p => !isCart(p))
+    readonly property var other: {
+        const ps = others
+        if (pinned !== "") for (let i = 0; i < ps.length; i++) if (ps[i].dbusName === pinned) return ps[i]
+        for (let i = 0; i < ps.length; i++) if (ps[i].isPlaying) return ps[i]
+        return ps.length > 0 ? ps[0] : null
+    }
+    readonly property bool otherPlaying: other !== null && other.isPlaying
     readonly property bool hasPlayer: active !== null
     // something to show: a player with a track, or one that plays (a player sitting idle is not worth a card)
     readonly property bool hasTrack: hasPlayer && (String(active.trackTitle || "") !== "" || active.isPlaying)

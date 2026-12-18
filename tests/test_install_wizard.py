@@ -29,9 +29,10 @@ class Wizard(unittest.TestCase):
             self.assertEqual(r.returncode, 0, r.stderr[-400:])
             return r.stdout
 
-    # the answers, in order: compositors, look, terminals, file managers, browsers, media, virtual machines, containers,
-    # local AI, login screen, ReviSH's own, ZORIA's parts (numbers switch them), GitHub (y/n), which programs
-    QUIET = ["", "", "", "", "", "", "", "", "", "", "", "", "n"]
+    # the answers, in order: compositors, look, interface (desktop or CART first), terminals, file managers, browsers,
+    # media, virtual machines, containers, local AI, login screen, ReviSH's own, ZORIA's parts (numbers switch them),
+    # GitHub (y/n), which programs
+    QUIET = ["", "", "", "", "", "", "", "", "", "", "", "", "", "n"]
 
     def plan(self, out):
         return out[out.index("The plan"):]
@@ -42,7 +43,7 @@ class Wizard(unittest.TestCase):
 
     def test_sddm_package_and_theme_are_separate(self):
         def selection(choice):
-            return self.QUIET[:9] + [choice] + self.QUIET[10:]
+            return self.QUIET[:10] + [choice] + self.QUIET[11:]
         package = self.run_(selection("1"))
         self.assertEqual(self.packages(package), ["sddm"])
         self.assertNotIn("SDDM theme", self.plan(package))
@@ -89,7 +90,7 @@ class Wizard(unittest.TestCase):
         self.assertNotIn("labwc", here)
 
     def test_what_is_picked_and_missing_is_in_one_command(self):
-        answers = ["2", "3", "1 2", "1", "", "1", "1 2 3", "", "1", "", "", "", "n"]
+        answers = ["2", "3", "", "1 2", "1", "", "1", "1 2 3", "", "1", "", "", "", "n"]
         out = self.run_(answers, installed="quickshell hyprland alacritty mpv")
         self.assertEqual(self.packages(out), ["wayfire", "foot", "nemo", "qemu-full", "libvirt", "virt-manager", "llama-cpp"])   # not alacritty, not mpv: here already
         self.assertIn("the look: CARBON", self.plan(out))
@@ -97,31 +98,31 @@ class Wizard(unittest.TestCase):
     # ---- the first deployment's faults
     def test_many_categories_make_one_list_of_whole_names(self):
         # "a" in one group and numbers in the next was what glued nemo+mpv and imv+podman into one word
-        answers = ["2", "", "a", "1", "", "a", "", "1", "a", "a", "", "", "n"]
+        answers = ["2", "", "", "a", "1", "", "a", "", "1", "a", "a", "", "", "n"]
         got = self.packages(self.run_(answers))
         self.assertEqual(got, ["wayfire", "alacritty", "foot", "kitty", "nemo", "mpv", "yt-dlp", "imv", "podman", "llama-cpp", "sddm", "greetd"])
-        everything = self.packages(self.run_(["a", ""] + ["a"] * 8 + ["", "", "n"], installed="quickshell"))
+        everything = self.packages(self.run_(["a", "", ""] + ["a"] * 8 + ["", "", "n"], installed="quickshell"))
         self.assertEqual(set(everything), EVERY)                                   # every name whole: none is two names run together
         self.assertEqual(len(everything), len(EVERY))                              # and each once
 
     def test_a_feature_picked_by_its_number_is_the_one_installed(self):
         # an entry of two packages (tesseract and its data) used to shift every number after it by one
         out = self.run_(self.QUIET)
-        section = out[out.index("4. What ZORIA's own features use"):out.index("5. Parts of ZORIA")]
+        section = out[out.index("5. What ZORIA's own features use"):out.index("6. Parts of ZORIA")]
         number = {}
         for ln in section.splitlines():
             parts = ln.split()
             if len(parts) > 1 and parts[0].isdigit():
                 number[parts[1]] = parts[0]
         self.assertLess(int(number["tesseract"]), int(number["snapper"]))
-        answers = self.QUIET[:10] + [" ".join((number["power-profiles-daemon"], number["tesseract"], number["snapper"])), "", "n"]
+        answers = self.QUIET[:11] + [" ".join((number["power-profiles-daemon"], number["tesseract"], number["snapper"])), "", "n"]
         self.assertEqual(self.packages(self.run_(answers)), ["power-profiles-daemon", "tesseract", "tesseract-data-eng", "snapper"])
         # what a question above already covered is not asked again here
         self.assertNotRegex(section, r"(?m)^\s+\d+\s+(nemo|mpv|sddm|labwc)\s")
         self.assertIn(f"numbers from 1 to {len(number)} ", section)
 
     def test_the_hint_names_the_real_range_and_a_wrong_number_asks_again(self):
-        out = self.run_(["", "", "5", "2"] + self.QUIET[3:])
+        out = self.run_(["", "", "", "5", "2"] + self.QUIET[4:])
         for hint in ("numbers from 1 to 3 (for example: 1 3)", "numbers from 1 to 4 (for example: 1 4)", "numbers from 1 to 5 (for example: 1 5)",
                      "numbers from 1 to 2 (for example: 1 2)", "1 to take it, Enter = no:"):
             self.assertIn(hint, out)
@@ -153,7 +154,7 @@ class Wizard(unittest.TestCase):
         self.assertIn('set -- --preset "$preset" --no-packages', text)            # the packages are the script's, the entries the setup's
         self.assertIn('[ -n "$root_ok" ] && set -- "$@" --system', text)
         cpp = (ROOT / "tools/helper/install.cpp").read_text()
-        self.assertIn("rootCommands({}, noPackages ? std::vector<std::string>{} : r.missing, r.comps)", cpp)
+        self.assertIn("rootCommands({}, noPackages ? std::vector<std::string>{} : r.missing, r.comps, padWake)", cpp)
         self.assertIn("/usr/share/wayland-sessions/", cpp)
 
     def test_building_the_helper_shows_its_progress(self):
@@ -181,7 +182,7 @@ class Wizard(unittest.TestCase):
         self.assertEqual(parts[:2], ["cursors", "icons"])
         for shell in ("fish", "rc"):
             self.assertIn(shell, parts)
-        out = self.run_(self.QUIET[:11] + [f"{parts.index('fish') + 1} 2", "", "n"])
+        out = self.run_(self.QUIET[:12] + [f"{parts.index('fish') + 1} 2", "", "n"])
         plan = self.plan(out)
         self.assertRegex(plan, r"parts\s+left out: icons, fish")
         self.assertNotIn("icon themes", plan)                                     # left out, so not promised
@@ -195,6 +196,83 @@ class Wizard(unittest.TestCase):
         r = subprocess.run([str(ROOT / "bin/revish-helper"), "install", "--without", "nothing-like-it"], capture_output=True, text=True)
         self.assertEqual(r.returncode, 2)
         self.assertIn("--parts lists them", r.stderr)
+
+    # ---- how the session starts (ROADMAP Open work 7.7: CART as the default interface, for a Steam Deck or a Steam Machine)
+    def interface(self, out):
+        return next(ln for ln in self.plan(out).splitlines() if ln.lstrip().startswith("interface")).split(None, 1)[1]
+
+    def test_the_interface_is_asked_and_the_plan_names_it(self):
+        out = self.run_(self.QUIET)
+        page = out[out.index("3. How the session starts"):out.index("4. Optional software")]
+        self.assertIn("the desktop", page)
+        self.assertIn("CART first", page)
+        self.assertIn("1 or 2, Enter = the desktop:", page)
+        self.assertNotIn("Steam Deck or a Steam Machine: CART is suggested", page)
+        self.assertTrue(self.interface(out).startswith("the desktop"))               # Enter: the desktop
+        cart = self.run_(self.QUIET[:2] + ["7", "2"] + self.QUIET[3:])
+        self.assertIn("not in the list: 7 (there are 2)", cart)                     # asked again
+        self.assertTrue(self.interface(cart).startswith("CART first"))
+        self.assertIn("leaving it reaches the desktop", self.interface(cart))
+        self.assertTrue(self.interface(self.run_(self.QUIET[:2] + ["1"] + self.QUIET[3:])).startswith("the desktop"))
+
+    def test_a_steam_deck_is_offered_cart_but_no_one_to_ask_is_the_desktop(self):
+        for dmi in ("Valve Jupiter 1", "Valve Galileo 1"):                            # a Steam Deck (LCD, OLED)
+            out = self.run_(self.QUIET, dmi=dmi)
+            self.assertIn("1 or 2, Enter = CART first:", out)
+            self.assertIn("This looks like a Steam Deck or a Steam Machine: CART is suggested.", out)
+            self.assertTrue(self.interface(out).startswith("CART first"))
+            self.assertTrue(self.interface(self.run_(self.QUIET[:2] + ["1"] + self.QUIET[3:], dmi=dmi)).startswith("the desktop"))
+        yes = self.run_([], dmi="Valve Jupiter 1", args=("--plan", "--yes"))
+        self.assertIn("(no questions: the desktop)", yes)
+        self.assertTrue(self.interface(yes).startswith("the desktop"))               # --yes stays the desktop, even here
+
+    def test_the_interface_given_on_the_command_line_is_not_asked(self):
+        out = self.run_(self.QUIET[:2] + self.QUIET[3:], args=("--plan", "--interface", "cart"))
+        self.assertIn("given on the command line: cart", out)
+        self.assertNotIn("1 or 2, Enter", out)
+        self.assertTrue(self.interface(out).startswith("CART first"))
+        with tempfile.TemporaryDirectory() as tmp:
+            r = subprocess.run(["sh", str(ROOT / "install.sh"), "--plan", "--interface", "tv"], capture_output=True, text=True, timeout=60,
+                               stdin=subprocess.DEVNULL, env=dict(os.environ, REVISH_INSTALL_ANSWERS=os.devnull, XDG_CACHE_HOME=tmp))
+            self.assertEqual(r.returncode, 2)
+            self.assertIn("--interface is desktop or cart", r.stderr)
+
+    def test_the_interface_reaches_the_setup(self):
+        text = (ROOT / "install.sh").read_text()
+        self.assertIn('set -- --preset "$preset" --no-packages --interface "$interface"', text)
+        self.assertIn('[ -z "$interface" ] || pass="$pass--interface$nl$interface$nl"', text)        # the setup alone, with no one to ask
+        self.assertIn('steps="Compositors|Look|Interface|Software|Features|Parts|More|Plan"', text)
+        cpp = (ROOT / "tools/helper/install.cpp").read_text()
+        self.assertIn('values.set("config.cartAtStart", cart);', cpp)
+        deps = subprocess.run([str(ROOT / "bin/revish-helper"), "install", "--deps-tsv"], capture_output=True, text=True).stdout
+        self.assertRegex(deps, r"(?m)^recommended\tInter\tinter-font\t")                  # CART's type is among the dependencies
+        self.assertRegex(deps, r"(?m)^recommended\tgi\tpython-gobject\tCART's music as an MPRIS player")   # modules/cart/mpris.py (Gio)
+
+    # ---- waking from the pad (ROADMAP 187): a root udev rule, for CART first or when asked for with --pad-wake
+    def pad_wake(self, out):
+        return next((ln.split(None, 2)[2] for ln in self.plan(out).splitlines() if ln.lstrip().startswith("pad wake")), None)
+
+    def test_cart_first_brings_the_pad_wake_rule_and_the_plan_names_it(self):
+        self.assertIsNone(self.pad_wake(self.run_(self.QUIET)))                                 # the desktop: no rule
+        cart = self.pad_wake(self.run_(self.QUIET[:2] + ["2"] + self.QUIET[3:]))
+        self.assertIn("/etc/udev/rules.d/70-zoria-pad-wake.rules", cart)
+        self.assertIn("gamepads only", cart)
+        self.assertIn("needs root", cart)
+        self.assertIsNotNone(self.pad_wake(self.run_(self.QUIET, args=("--plan", "--pad-wake"))))     # asked for on the desktop
+        yes = self.run_([], dmi="Valve Jupiter 1", args=("--plan", "--yes"))
+        self.assertIsNone(self.pad_wake(yes))                                                     # --yes: the desktop, no rule
+        self.assertIsNotNone(self.pad_wake(self.run_([], args=("--plan", "--yes", "--interface", "cart"))))
+
+    def test_the_rule_is_one_of_the_setups_root_steps(self):
+        text = (ROOT / "install.sh").read_text()
+        self.assertIn('--pad-wake) pad_wake=1; pass="$pass$a$nl" ;;', text)                # reaches the setup with the rest
+        self.assertIn('[ "$interface" = cart ] && pad_wake=1', text)
+        self.assertIn("the gamepad wake rule)? [y/N]", text)                                    # behind the one sudo question
+        self.assertFalse([ln for ln in text.splitlines() if "udev" in ln and ln.lstrip().startswith("sudo ")])   # the setup runs it
+        cpp = (ROOT / "tools/helper/install.cpp").read_text()
+        self.assertIn('if (iface == "cart") padWake = true;', cpp)
+        self.assertIn('{"sudo", "install", "-Dm644", padWakeSource(), PAD_WAKE_RULE}', cpp)
+        self.assertTrue((ROOT / "integrations/udev/70-zoria-pad-wake.rules").is_file())
 
     # ---- the rest
     def test_the_authors_programs_come_from_githubs_own_answer(self):

@@ -33,10 +33,10 @@ def screen(buf, rows=36, cols=124):
 
 
 class Pages(unittest.TestCase):
-    def drive(self, script, args=("--plan",), installed="quickshell wayfire", plain=False, command=None, size=(36, 124), mono=False):
+    def drive(self, script, args=("--plan",), installed="quickshell wayfire", plain=False, command=None, size=(36, 124), mono=False, dmi="Some Laptop"):
         """script: (text the page must show, the keys to press there) in order. Returns everything the terminal got."""
         env = dict(os.environ, REVISH_INSTALL_INSTALLED=installed, REVISH_INSTALL_GITHUB=str(ROOT / "tests/fixtures/github"),
-                   REVISH_DMI="Some Laptop", TERM="xterm-256color", XDG_CACHE_HOME="/nonexistent/revish-test-cache")
+                   REVISH_DMI=dmi, TERM="xterm-256color", XDG_CACHE_HOME="/nonexistent/revish-test-cache")
         env.pop("REVISH_INSTALL_ANSWERS", None)
         env["NO_COLOR"] = "1" if mono else ""
         pid, fd = pty.fork()
@@ -89,6 +89,7 @@ class Pages(unittest.TestCase):
             ("Welcome to ZORIA", "\r"),                     # Start
             ("1 Compositors", " \r"),                        # the bar is on hyprland: pick it
             ("The look to start on", "\r"),                  # STANDARD is ticked already
+            ("How the session starts", "\r"),               # the desktop is chosen already
             ("Optional software", "j \r"),                   # the second terminal: foot
             ("What ZORIA's own features use", "\r"),        # none
             ("Parts of ZORIA", "j \r"),                      # rc (second, under the shells) switched
@@ -98,11 +99,12 @@ class Pages(unittest.TestCase):
         self.assertIn("pacman -S --needed hyprland foot", tail)
         self.assertIn("the look: STANDARD", tail)
         self.assertIn("left out: rc", tail)
+        self.assertRegex(tail, r"interface\s+the desktop")
         self.assertIn("--plan: nothing was changed", tail)
         self.assertIn("can try anything", seen[0])
         self.assertIn("--uninstall", seen[0])
-        self.assertIn("Your shell", seen[5])
-        self.assertIn("fish", seen[5])
+        self.assertIn("Your shell", seen[6])
+        self.assertIn("fish", seen[6])
         first = seen[1]
         self.assertIn("ZORIA", first)
         self.assertIn("installed", first)                    # wayfire is here already, and says so
@@ -111,8 +113,27 @@ class Pages(unittest.TestCase):
         self.assertIn("(●) STANDARD", seen[2])               # one look, the default marked
         self.assertIn("Inter", seen[2])
         self.assertIn("\x1b[48;2;240;138;36m", buf)     # STANDARD accent
-        self.assertIn("Terminals", seen[3])
-        self.assertIn("File managers", seen[3])              # the kinds are headings of one page
+        self.assertIn("(●) The desktop", seen[3])            # the interface: the desktop unless this is a Steam Deck
+        self.assertIn("( ) CART first", seen[3])
+        self.assertIn("Interface", seen[3])                  # the step has its chip
+        self.assertIn("Terminals", seen[4])
+        self.assertIn("File managers", seen[4])              # the kinds are headings of one page
+
+    def test_a_steam_deck_starts_on_cart_unless_told_otherwise(self):
+        script = [("Welcome to ZORIA", "\r"), ("1 Compositors", "\r"), ("The look to start on", "\r"),
+                  ("How the session starts", "\r"), ("Optional software", "\r"), ("What ZORIA's own features use", "\r"),
+                  ("Parts of ZORIA", "\r"), ("Look at GitHub now", "j\r")]
+        buf, seen = self.drive(script, dmi="Valve Jupiter 1")
+        self.assertIn("(●) CART first", seen[3])            # suggested on a Steam Deck
+        self.assertIn("Steam Deck or a Steam Machine", seen[3])
+        tail = re.sub(r"\x1b\[[0-9;?]*[A-Za-z]", "", buf[buf.rfind("The plan"):])
+        self.assertRegex(tail, r"interface\s+CART first")
+        self.assertRegex(tail, r"pad wake\s+a USB gamepad may wake the computer: /etc/udev/rules.d/70-zoria-pad-wake.rules")   # ROADMAP 187
+        script[3] = ("How the session starts", "k\r")        # the desktop picked instead
+        buf, _ = self.drive(script, dmi="Valve Jupiter 1")
+        tail = re.sub(r"\x1b\[[0-9;?]*[A-Za-z]", "", buf[buf.rfind("The plan"):])
+        self.assertRegex(tail, r"interface\s+the desktop")
+        self.assertNotIn("pad wake", tail)
 
     def test_review_wraps_and_scrolls_without_changing_action(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -139,6 +160,7 @@ class Pages(unittest.TestCase):
             ("Welcome to ZORIA", "\r"),
             ("1 Compositors", "\r"),
             ("The look to start on", "\r"),
+            ("How the session starts", "\r"),
             ("Optional software", "G"),
             ("ZORIA SDDM theme", " \r"),
             ("What ZORIA's own features use", "\r"),

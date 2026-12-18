@@ -53,7 +53,7 @@ ShellRoot {
                 e.move("workspaceTerminal", -1)
                 e.toggle("panel:net")
                 e.move("panel:net",-1)
-                if (labels() !== "Desktop Terminal…|SONAR|Applications…") return
+                if (labels() !== "Desktop Terminal…|FATHOM|Applications…") return
                 e.commit([])
                 if (labels() !== "") return
                 e.toggle("workspaceTerminal")

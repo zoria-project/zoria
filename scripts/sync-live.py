@@ -326,6 +326,7 @@ PREVIOUS_RIO = {
 }
 PREVIOUS_FISH = {
     "scripts/zaiac.fish": "94087624b83327ae68842f48044295ae96be72cb5e1835799845b72fd8b90252",
+    "integrations/fish/conf.d/zoria.fish": "68a884f4934cf9d2295784e0b1717194cf9d2058a17acea70c5bdedec8974794",          # 2f4b5ab, before the fetch works with a config of your own
     "integrations/fish/completions/zaiac.fish": "fee38bb3119650328b4cf13b312b925281075942c85b767f7badfb35358c5aa6",
 }
 PREVIOUS_9P = {
@@ -361,7 +362,18 @@ modules/bar/DeskPanel.qml modules/dock/Dock.qml modules/desktop/snow.js
 modules/desktop/SnowField.qml modules/desktop/DesktopSnow.qml
 scripts/edit-picture.sh modules/notifications/NotificationCard.qml
 scripts/hypr-dispatch.sh scripts/logout.sh services/Compositor.qml scripts/session-common.sh scripts/session.sh scripts/labwc-session.sh""".split() + DESKTOP_MENU
-FILES = list(dict.fromkeys(list(COMPAT_QML) + PRESET_MEMORY + RABBIT_FILES + SIPHON_FILES + MIN_FILES + EDITOR_PANELS + list(PREVIOUS_SFX) + list(PREVIOUS_DIALOGS) + list(PREVIOUS_PLUGINS) + TOOLKITS + CALENDAR + FILES + ["tools/imaging/imaging.cpp", "components/SceneDetails.qml", "components/GhostScan.qml", "integrations/fastfetch/hare.txt", "integrations/fastfetch/config.jsonc"]))
+# CART's viewer and music, the fetch logos, the bar islands and the preset REDLINE: dependencies before their users.
+LATE_FILES = """services/FetchLogo.qml components/Box.qml components/PopupPlacement.qml services/Ui.qml modules/bar/Chip.qml modules/bar/Island.qml
+modules/bar/Workspaces.qml modules/bar/BarPopup.qml modules/bar/MediaPopup.qml modules/bar/UserPanel.qml modules/notifications/Popups.qml
+modules/cart/CartHint.qml modules/cart/CartKeyboard.qml modules/cart/CartSide.qml modules/cart/thumbs.py modules/cart/mpris.py modules/cart/pad.py modules/cart/steam.py services/Media.qml integrations/udev/70-zoria-pad-wake.rules
+services/Admin.qml services/admin/CatOverview.qml modules/settings/AeroControlPanel.qml services/Panels.qml modules/panels/SonarGuard.qml
+integrations/applications/dragnet.desktop integrations/applications/shellac.desktop presets/brass.json presets/halcyon.json tools/apps/dragnet.cpp
+modules/cart/files.py modules/cart/CartViewer.qml modules/cart/CartTile.qml services/Cart.qml modules/cart/CartScreen.qml
+services/DeskWidgets.qml services/HostedMirror.qml modules/desktop/DesktopEditor.qml scripts/locket.sh assets/locks.json
+assets/wallpapers/redline-rooftop.png assets/wallpapers/redline-rooftop-quiet.png presets/redline.json presets/index.json
+README.md ROADMAP.md PRESETS.md assets/wallpapers/README.md""".split() + sorted(
+    str(p.relative_to(ROOT)) for p in (ROOT / "integrations/fastfetch/logos").glob("*") if p.is_file())
+FILES = list(dict.fromkeys(LATE_FILES + list(COMPAT_QML) + PRESET_MEMORY + RABBIT_FILES + SIPHON_FILES + MIN_FILES + EDITOR_PANELS + list(PREVIOUS_SFX) + list(PREVIOUS_DIALOGS) + list(PREVIOUS_PLUGINS) + TOOLKITS + CALENDAR + FILES + ["tools/imaging/imaging.cpp", "components/SceneDetails.qml", "components/GhostScan.qml", "integrations/fastfetch/hare.txt", "integrations/fastfetch/config.jsonc"]))
 
 
 def read(*args):
@@ -506,7 +518,7 @@ def plan(dest, files=FILES):
         data = target.read_bytes() if target.exists() else b""
         if target.exists() and data == (ROOT / name).read_bytes():
             continue
-        if name in dirty and not previous_release(name, data):
+        if name in dirty and not previous_release(name, data) and not was_synced(dest, name, data):
             raise SystemExit(f"Local changes at {target}, stopping before copying")
         changes.append(name)
     return changes
@@ -568,6 +580,38 @@ def sync_zoria_rename(dest, config):
                 target.unlink()
 
 
+# What this script wrote into the running checkout, by path and content (in its .git, so never committed): a file it
+# put there, changed later in this checkout before a commit, is its own copy, not your edit, and may be replaced.
+def synced_record(dest):
+    return Path(dest) / ".git" / "zoria-synced.json"
+
+
+def load_synced(dest):
+    try:
+        return json.loads(synced_record(dest).read_text())
+    except (OSError, ValueError):
+        return {}
+
+
+def was_synced(dest, name, data):
+    return hashlib.sha256(data).hexdigest() in load_synced(dest).get(name, [])
+
+
+def note_synced(target):
+    target = Path(target)
+    dest = next((d for d in target.parents if (d / ".git").is_dir()), None)
+    if dest is None:
+        return
+    record = load_synced(dest)
+    name = str(target.relative_to(dest))
+    digest = hashlib.sha256(target.read_bytes()).hexdigest()
+    record[name] = ([h for h in record.get(name, []) if h != digest] + [digest])[-8:]
+    try:
+        synced_record(dest).write_text(json.dumps(record, indent=0, sort_keys=True))
+    except OSError:
+        pass
+
+
 def copy(source, target):
     with tempfile.NamedTemporaryFile(dir=target.parent, delete=False, suffix=".tmp") as f:
         tmp = Path(f.name)
@@ -580,6 +624,7 @@ def copy(source, target):
         os.replace(tmp, target)
     finally:
         tmp.unlink(missing_ok=True)
+    note_synced(target)
 
 
 def sync_helper(dest, files, changes):
@@ -732,7 +777,7 @@ def preset_fonts(ipc):
         if not source.startswith("presets/"):
             continue
         preset = json.loads((ROOT / source).read_text())
-        if preset["name"] != name:
+        if not isinstance(preset, dict) or preset.get("name") != name:      # presets/index.json is the list
             continue
         for key, value in preset["values"].items():
             if not (key.startswith("theme.font") or key == "theme.terminalFont"):
@@ -800,7 +845,7 @@ def main():
     scope.add_argument("--desktop-menu", "--terminals-only", dest="desktop_menu", action="store_true", help="sync the desktop menu, editor and workspace terminals")
     scope.add_argument("--fs-only", action="store_true", help="build and sync only zoriafs, the shell bridge and fish")
     scope.add_argument("--fish-only", action="store_true", help="repair the zoria CLI and installed fish integration without reloading the shell")
-    parser.add_argument("--sonar", action="store_true", help="include the SONAR panel and notifications in --fs-only")
+    parser.add_argument("--sonar", action="store_true", help="include the FATHOM panel and notifications in --fs-only")
     args = parser.parse_args()
     if args.sonar and not args.fs_only:
         parser.error("--sonar requires --fs-only")

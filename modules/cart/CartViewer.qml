@@ -19,7 +19,7 @@ Rectangle {
     color: "black"
 
     // the music stops while a video plays (it does not start again by itself)
-    onIsVideoChanged: if (isVideo) { if (Media.playing) Media.toggle(); Cart.localPause() }
+    onIsVideoChanged: if (isVideo) { if (Media.otherPlaying) Media.toggle(Media.other); Cart.localPause() }
 
     function act(word) {
         poke()
@@ -53,7 +53,7 @@ Rectangle {
         id: player
         source: root.visible && root.isVideo && root.item ? "file://" + root.item.path : ""
         videoOutput: out
-        audioOutput: AudioOutput { id: audio; volume: 0.8 }
+        audioOutput: AudioOutput { id: audio; volume: 0.8; muted: Cart.silent }
         onSourceChanged: if (source != "") { play(); root.poke() }
         onPlaybackStateChanged: {
             Cart.viewState = playbackState === MediaPlayer.PlayingState ? "playing"

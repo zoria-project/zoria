@@ -120,8 +120,9 @@ ShellRoot {
     Variants { model: Compositor.nativeSession && DeskWidgets.editing ? Quickshell.screens : []; DesktopEditor {} }
     // panels of your own on any edge, on every screen (ROADMAP Open work 7.2)
     Variants {
+        id: userPanels
         model: Settings.loaded && Compositor.nativeSession && !Debug.off("bar")
-            ? [].concat(...DeskWidgets.panels.map(p => Quickshell.screens.map(s => p.id + "@" + s.name))) : []
+            ? [].concat(...DeskWidgets.userPanels.map(p => Quickshell.screens.map(s => p.id + "@" + s.name))) : []
         UserPanel {}
     }
     IpcHandler {
@@ -145,6 +146,13 @@ ShellRoot {
         function layout(key: string): bool { return DeskWidgets.applyLayout(key) }
         // the bar's top-level items, left to right, by group (modules/bar/Bar.qml arrange())
         function barGroups(): string { return JSON.stringify(bars.instances.length ? bars.instances[0].groupsShown() : []) }
+        // 7.2: the status island's chips as the bar shows them, moving one, and a click on a block of a panel of yours
+        function statusChips(): string { return JSON.stringify(bars.instances.length ? bars.instances[0].chipsShown() : []) }
+        function moveChip(chip: string, by: int): void { DeskWidgets.moveChip(chip, by) }
+        function barFrame(): string { const b = bars.instances[0]; return b ? JSON.stringify({ edge: b.edge, w: b.width, h: b.height, keeps: b.keeps, thick: b.thick }) : "{}" }
+        function panelBlock(id: string, kind: string): string { const p = userPanels.instances.find(x => x.panelId === id); return JSON.stringify(p ? p.blockRect(kind) : null) }
+        function panelClick(id: string, kind: string): bool { const p = userPanels.instances.find(x => x.panelId === id); return !!p && p.clickBlock(kind) }
+        function panelPopup(id: string): string { const p = userPanels.instances.find(x => x.panelId === id); return JSON.stringify({ popup: Ui.popup, from: Ui.popupFrom, shown: p ? p.shownPopup() : "", anchor: Ui.anchorOf("calendar"), area: p ? DeskWidgets.panelAreas[p.modelData] || null : null }) }
         function snap(x: int, y: int, w: int, h: int): string { return JSON.stringify(DeskWidgets.snapRect("", { x, y, w, h }, Quickshell.screens[0].name, Quickshell.screens[0].width, Quickshell.screens[0].height)) }
     }
     Variants {

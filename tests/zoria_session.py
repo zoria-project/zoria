@@ -165,6 +165,19 @@ def main():
             is_closed = until(lambda: (sync(), read("panels/timer/state").strip() == "closed")[1])
             check(bool(is_closed), "and closed again")
 
+            # ---------------------------------------------------------------- writes that answer (ROADMAP 8.2)
+            try:
+                (mnt / "preset").write_text("NO-SUCH-PRESET\n")
+                check(False, "a preset the shell does not have is refused (EINVAL)")
+            except OSError as e:
+                check(e.errno == 22, f"a preset the shell does not have is refused (EINVAL, got {e.errno})")
+            check("no preset NO-SUCH-PRESET" in read("why"), f"and `why` says why ({read('why').strip()!r})")
+            try:
+                (mnt / "media/ctl").write_text("pause\n")
+                check(False, "media/ctl with no player is refused")
+            except OSError as e:
+                check(e.errno == 22 and "no player" in read("why"), f"media/ctl with no player is refused ({e.errno}, {read('why').strip()!r})")
+
             # ---------------------------------------------------------------- pins
             def shell_pins():
                 try:

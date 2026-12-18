@@ -131,7 +131,7 @@ std::vector<std::string> workspaces(const std::string& action, int n) {
 }
 
 // the toplevels in front of their output, plus the sticky and the minimised ones, as
-// [[app-id, title, output, x, y, width, height, minimised, pid], ...] (where it is on its output: the dock steps aside for
+// [[app-id, title, output, x, y, width, height, minimised, pid, view id], ...] (where it is on its output: the dock steps aside for
 // it; ZORIAFS shows the place and the process in win/<id>/geom and pid, -1 when Wayfire does not know it)
 std::string front() {
     js::Value outs = call("window-rules/list-outputs", {}, nullptr);
@@ -152,7 +152,7 @@ std::string front() {
         js::Value row = js::Value::array();
         row.push(v["app-id"].str()).push(v["title"].str()).push(o ? (*o)["name"].str() : std::string())
             .push((long long)g["x"].num()).push((long long)g["y"].num()).push((long long)g["width"].num()).push((long long)g["height"].num())
-            .push(v["minimized"].truthy()).push(v["pid"].integer(-1));
+            .push(v["minimized"].truthy()).push(v["pid"].integer(-1)).push(v["id"].integer(-1));
         out.push_back({{v["app-id"].str(), v["title"].str()}, row});
     }
     std::stable_sort(out.begin(), out.end(), [](auto& a, auto& b) { return a.first < b.first; });
