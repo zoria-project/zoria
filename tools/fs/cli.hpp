@@ -52,7 +52,7 @@ inline const std::vector<std::string>& commands() {
         "edit:weles min:Open Weles:[FILE ...] ; --tui [--vi] [FILE]:",
         "tapp:tui:Manage terminal apps:weles ; list ; add NAME [--icon ICON] PROGRAM [ARG ...] ; remove NAME:",
         "grab:dl download:Manage SIPHON download queue:[list] ; [save] [--audio|--video|--file] [--clip FROM-TO] URL ; drop|redo ID ; wipe:list save=add drop=cancel redo=retry wipe=clear",
-        "pipe:plumb styx:Route an object or pipeline through STYX:[--verb V] [--extra ARG] [--dry-run] [OBJECT]:",
+        "pipe:styx plumb:Route an object or pipeline through STYX:[--verb V] [--extra ARG] [--dry-run] [OBJECT]:",
         "send:send:Send files to a RAVEN peer:PEER FILE ...:",
         "chat:nox:Control NOX:[info] ; tell TEXT ; link FILE ... ; mode VALUE ; desk NAME ; open|stop|wipe:info=state tell=ask link=attach mode desk=workspace open stop wipe=reset",
         "safe:locket:Manage LOCKET keys and files:[list] ; keys|seal ; lock|open|sign|test|copy FILE ...:list=entries keys seal=lock-all lock open=unlock sign test=verify copy",
@@ -727,13 +727,13 @@ inline int dispatch(Ctx& c, const std::string& cmd, Args rest) {
     if (cmd == "panel") return cmdPanel(c, rest);
     if (cmd == "pins") return cmdPins(c, rest);
     if (cmd == "task") return cmdTask(c, rest);
-    if (cmd == "plumb") {
+    if (cmd == "styx") {
         if (!executable(c.daemon)) {
             fputs("zoria: zoriafs binary not built yet (run: sh scripts/build-fs.sh)\n", stderr);
             return 1;
         }
         automount(c, c.mnt);
-        Args a{c.daemon, "plumb"};
+        Args a{c.daemon, "styx"};
         a.insert(a.end(), rest.begin(), rest.end());
         execArgs(a, {fsEnv});
     }

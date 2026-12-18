@@ -207,7 +207,7 @@ class PlainEditor(unittest.TestCase):
                 proc.kill()
                 proc.wait()
         data = PLAIN.read_bytes()
-        for word in (b"STYX", b"plumb.rules", b"Reveal in INDEX", b"Show ZORIA Panel", b"fuse_mount"):
+        for word in (b"STYX", b"styx.rules", b"Reveal in INDEX", b"Show ZORIA Panel", b"fuse_mount"):
             self.assertNotIn(word, data, word)
         self.assertIn(b"Open Selection", data)
 

@@ -2200,6 +2200,10 @@ review below are out of date. Only these remain:
    Weles), the Plumber and `plumb.rules`, and "Plan 9" in descriptions. 9P
    stays. It is the protocol's name, and ZAIAC speaks it. Keep the old
    command names as aliases. The internal `aero*` file names stay internal.
+   **STYX's files renamed 2026-12-18 (the user's pick):** `plumb` is `styx/send`, `plumb.rules` is
+   `styx.rules`, `plumb.log` is `styx.log`, `zoria styx` is the command and `~/.config/zoria/styx.rules` the rules
+   file. The first names still work (one mapping, nodes::canonical; `plumbing.rules` is read while it is alone);
+   the tree lists only the new ones. Event names (`plumb`, `plumb_rules_reloaded`) and plumber.hpp stay internal.
 4. **Claude uses ZAIAC over 9P.** Claude drives the desktop through the
    mounted tree and `zaiac 9p` as an ordinary client. It reads windows,
    panels, tasks and media, writes controls, watches events and runs WIRES

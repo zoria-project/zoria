@@ -593,7 +593,7 @@ struct IntegrationTest {
             done = true;
         });
         waitFor([&] { return win.fileServer->reading(id) || done; }, "event file opened");
-        QTemporaryDir desk;   // STYX's own rules, not the test's custom plumb.rules
+        QTemporaryDir desk;   // STYX's own rules, not the test's custom styx.rules
         const auto oldDesk = qgetenv("ZORIA_FS");
         qputenv("ZORIA_FS", desk.path().toUtf8());
         QApplication::clipboard()->clear();
@@ -794,7 +794,7 @@ int main(int argc, char **argv) {
     win.activateWindow();
     fresh->setFocus();
     waitFor([&] { return fresh->hasFocus(); }, "editor focus");
-    QFile rules(tmp.filePath("plumb.rules"));
+    QFile rules(tmp.filePath("styx.rules"));
     check(rules.open(QIODevice::WriteOnly), "create rules");
     rules.write("kind=url match=.* verb=default -> download:add\n");
     rules.close();
@@ -856,7 +856,7 @@ int main(int argc, char **argv) {
         return nullptr;
     };
     waitFor([&] { return findChange("work",partialName) && findChange("staged",partialName); }, "separate staged and unstaged changes");
-    check(findChange("open","plumb.rules"), "new file in Git sidebar");
+    check(findChange("open","styx.rules"), "new file in Git sidebar");
     auto gitPreview = [&](QString kind, QString content) {
         changes->itemActivated(findChange(kind, partialName));
         QPlainTextEdit *text = nullptr;

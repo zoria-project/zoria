@@ -2395,9 +2395,9 @@ class Weles : public QMainWindow {
         styxDo(b, resolved, line, "default");
     }
     // ---- the STYX menu: the right click on a selection, or on the word or path under the pointer -----------------
-    // Every entry is a rule of plumb.rules: the default action first, then the verbs that do something else.
+    // Every entry is a rule of styx.rules: the default action first, then the verbs that do something else.
     std::vector<zoria::PlumbRule> styxRules() const {
-        QFile rules(desktopRoot() + "/plumb.rules");
+        QFile rules(desktopRoot() + "/styx.rules");
         auto bytes = rules.open(QIODevice::ReadOnly) ? rules.readAll().toStdString() : zoria::defaultPlumbRulesText();
         return zoria::parsePlumbRules(bytes);
     }
@@ -2418,12 +2418,12 @@ class Weles : public QMainWindow {
         }
         return false;
     }
-    // one message to $ZORIA_FS/plumb, as JSON: the object, the verb, who sent it and from which folder
+    // one message to $ZORIA_FS/styx/send, as JSON: the object, the verb, who sent it and from which folder
     bool styxSend(const QString &target, const QString &verb, const QString &docPath) {
         QJsonObject o{{"target", target}, {"verb", verb}, {"src", "weles"}};
         if (!docPath.isEmpty()) o["wdir"] = QFileInfo(docPath).absolutePath();
         const auto bytes = QJsonDocument(o).toJson(QJsonDocument::Compact) + "\n";
-        const int fd = ::open(QFile::encodeName(desktopRoot() + "/plumb").constData(), O_WRONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
+        const int fd = ::open(QFile::encodeName(desktopRoot() + "/styx/send").constData(), O_WRONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
         if (fd < 0) return false;
         struct stat st{};
         const bool sent = !fstat(fd, &st) && S_ISREG(st.st_mode) && st.st_uid == geteuid() && st.st_nlink == 1 &&

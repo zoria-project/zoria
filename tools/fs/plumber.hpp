@@ -1,11 +1,11 @@
 // plumber.hpp — STYX, the object router for zoriafs (the file keeps its old name).
 //
 // Every desktop object (file path, URL, window id, SONAR host, plain text, or JSON object) can be written to
-// /zoria/plumb (or passed to `zoria plumb`). Rules match by kind, regex, and optional verb, and emit concrete
+// /zoria/styx/send (or passed to `zoria styx`; plumb, its name until 2026-12-18, still works). Rules match by kind, regex, and optional verb, and emit concrete
 // desktop actions (including chained pipelines separated by `|`).
 //
-// Default rules live here; users can extend or override them in ~/.config/zoria/plumbing.rules (or live by writing
-// to /zoria/plumb.rules).
+// Default rules live here; users can extend or override them in ~/.config/zoria/styx.rules (or live by writing
+// to /zoria/styx.rules).
 #pragma once
 
 #include "../helper/json.hpp"
@@ -264,7 +264,7 @@ inline std::string attrWord(const std::string& v) {
     return q + "'";
 }
 
-// Parse one line written to /zoria/plumb into one or more pipeline stages.
+// Parse one line written to /zoria/styx/send into one or more pipeline stages.
 // Accepted inputs:
 //   1) JSON object: {"kind":"file","verb":"lock","target":"/tmp/a.txt","extra":"..."}
 //   2) Pipeline syntax: "verb1 | verb2:arg | /path/to/file"  OR  "verb:arg /path/to/file"

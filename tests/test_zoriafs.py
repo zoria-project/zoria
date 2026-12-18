@@ -104,6 +104,19 @@ class PlumberUnitTests(unittest.TestCase):
             self.assertTrue(res["matched"])
             self.assertEqual(res["action"], "nox:attach")
 
+    def test_the_rules_file_under_its_first_name_is_read_while_alone(self):
+        with tempfile.TemporaryDirectory() as td:
+            (Path(td) / "zoria").mkdir()
+            old = Path(td) / "zoria/plumbing.rules"
+            old.write_text("kind=file match=\\.older$ verb=default -> nox:attach\n")
+            env = {k: v for k, v in os.environ.items() if not k.startswith(("ZORIA_", "REVISH_", "ZAIAC_"))}
+            env["XDG_CONFIG_HOME"] = td
+            run = lambda: json.loads(subprocess.run([str(BIN), "styx", "--dry-run", "/tmp/a.older"], capture_output=True, text=True,
+                                                    env=env, check=True).stdout.splitlines()[0])
+            self.assertEqual(run()["action"], "nox:attach")
+            (Path(td) / "zoria/styx.rules").write_text("kind=file match=\\.older$ verb=default -> clip:set\n")
+            self.assertEqual(run()["action"], "clip:set")       # styx.rules once it is there
+
     def test_namespace_list_and_dry_run(self):
         r = subprocess.run([str(BIN), "ns", "list"], capture_output=True, text=True, check=True)
         for name in ("full", "work", "nox", "minimal", "airgap"):
@@ -167,7 +180,7 @@ class TableOfNodesTests(unittest.TestCase):
         dry = lambda name: subprocess.run([str(BIN), "ns", "run", "--profile", name, "--dry-run", "--", "true"],
                                           capture_output=True, text=True, env={**os.environ, "ZORIA_FS": "/z"}).stdout
         nox, work, minimal = dry("nox"), dry("work"), dry("minimal")
-        self.assertIn("--bind /z/plumb /zoria/plumb", nox)
+        self.assertIn("--bind /z/styx /zoria/styx", nox)
         self.assertIn("--ro-bind /z/events /zoria/events", nox)
         self.assertNotIn("/z/clip", nox)
         self.assertNotIn("/z/locket", work)
@@ -213,7 +226,7 @@ class OneViewPolicyTests(unittest.TestCase):
         self.assertLess(seen["minimal"], seen["nox"])
         self.assertLess(seen["nox"], seen["work"])
         self.assertLess(seen["work"], seen["full"])
-        self.assertEqual({p for rw, p in self.binds("nox") if rw}, {"plumb"})
+        self.assertEqual({p for rw, p in self.binds("nox") if rw}, {"styx"})
 
 
 @unittest.skipUnless(can_mount_fuse(), "needs /dev/fuse and fusermount3")
@@ -434,13 +447,13 @@ class LiveFuseAndNamespacesTests(unittest.TestCase):
         ev = read_event(self.proc)
         self.assertEqual(ev, {"ev": "win", "id": "1", "cmd": "focus"})
 
-        (self.mnt / "plumb").write_text("lock | send:thinkpad | /tmp/report.pdf\n")
+        (self.mnt / "styx/send").write_text("lock | send:thinkpad | /tmp/report.pdf\n")
         ev1 = read_event(self.proc)
         ev2 = read_event(self.proc)
         self.assertEqual(ev1["action"], "locket:lock")
         self.assertEqual(ev2["action"], "raven:send")
         self.assertEqual(ev2["extra"], "thinkpad")
-        log = (self.mnt / "plumb.log").read_text()
+        log = (self.mnt / "styx.log").read_text()
         self.assertIn("locket:lock", log)
         self.assertIn("raven:send", log)
 
@@ -453,8 +466,16 @@ class LiveFuseAndNamespacesTests(unittest.TestCase):
         self.assertEqual(ev["name"], "hello.txt")
         self.assertEqual(Path(ev["path"]).read_bytes(), b"plan9-over-lan")
 
-        # Live plumb.rules hot reload
-        (self.mnt / "plumb.rules").write_text("kind=text match=^magic: verb=default -> alerts:notify\n")
+        # the first names (Plan 9's plumber's, until 2026-12-18) still work, but the tree lists the new ones
+        top = {p.name for p in self.mnt.iterdir()}
+        self.assertTrue({"styx.rules", "styx.log", "styx"} <= top and not top & {"plumb", "plumb.rules", "plumb.log"}, top)
+        self.assertIn("send", {p.name for p in (self.mnt / "styx").iterdir()})
+        self.assertEqual((self.mnt / "plumb.rules").read_text(), (self.mnt / "styx.rules").read_text())
+        self.assertEqual((self.mnt / "plumb.log").read_text(), (self.mnt / "styx.log").read_text())
+        (self.mnt / "plumb").write_text("lock | /tmp/old-name.pdf\n")
+        self.assertEqual(read_event(self.proc)["ev"], "plumb")
+        # Live styx.rules hot reload
+        (self.mnt / "styx.rules").write_text("kind=text match=^magic: verb=default -> alerts:notify\n")
         ev = read_event(self.proc)
         self.assertEqual(ev["ev"], "plumb_rules_reloaded")
         (self.mnt / "plumb").write_text("magic:hello\n")
@@ -469,14 +490,14 @@ class LiveFuseAndNamespacesTests(unittest.TestCase):
     def test_selection_is_one_literal_object_and_not_logged(self):
         target = self.mnt / "selection"
         self.assertIn(target, self.mnt.iterdir())
-        before = (self.mnt / "plumb.log").read_bytes()
+        before = (self.mnt / "styx.log").read_bytes()
         for text, action in [("https://example.org/", "open:url"),
                              ("close | win:42\nżółć", "clip:set")]:
             with target.open("r+b") as output:
                 output.write(text.encode())
             event = read_event(self.proc)
             self.assertEqual((event["target"], event["action"]), (text, action))
-        self.assertEqual(before, (self.mnt / "plumb.log").read_bytes())
+        self.assertEqual(before, (self.mnt / "styx.log").read_bytes())
         self.assertEqual(target.read_bytes(), b"")
 
     def test_panels_are_files_and_a_write_opens_one(self):

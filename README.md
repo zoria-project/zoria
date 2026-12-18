@@ -347,10 +347,10 @@ desktop gives: a window's number, a panel's key, a task's file.
 | `preset` | file | yes | minimal | read | the preset's name; a write switches |
 | `workspace` | file | yes | minimal | read, write | the workspace's number; a write goes there |
 | `selection` | file | yes | work |  | one literal object for STYX's default action |
-| `plumb` | file | yes | nox |  | objects or pipelines for STYX to route |
-| `plumb.log` | file |  | nox |  | what STYX routed lately, and by which rule |
-| `plumb.rules` | file | yes | work |  | STYX's live rules (port=NAME, -> port:NAME) |
-| `styx/` | dir |  | nox |  | STYX's ports |
+| `styx.log` | file |  | nox |  | what STYX routed lately, and by which rule |
+| `styx.rules` | file | yes | work |  | STYX's live rules (port=NAME, -> port:NAME) |
+| `styx/` | dir |  | nox |  | STYX: what to route, and its ports |
+| `styx/send` | file | yes | nox |  | objects or pipelines for STYX to route |
 | `styx/index` | file |  | nox |  | port, readers now, messages delivered |
 | `styx/port/` | dir |  | nox |  | one file a port |
 | `styx/port/*` | stream |  | nox |  | a read waits for the port's next message |
@@ -446,9 +446,11 @@ desktop gives: a window's number, a panel's key, a task's file.
 
 ### STYX ports
 
-STYX routes what is written to `plumb` or `selection` by the rules in `plumb.rules`. A program
+STYX routes what is written to `styx/send` or `selection` by the rules in `styx.rules`. A program
 can take a kind of message for itself: it opens `styx/port/NAME` and reads. Each read gives
 one message. While nobody reads the port, the rule's own action runs as before.
+The files' first names (`plumb`, `plumb.rules`, `plumb.log`, the `zoria plumb` command and
+`~/.config/zoria/plumbing.rules`) still work.
 
 ```sh
 ls $ZORIA_FS/styx/port            # edit  image  web, and any port a rule names
@@ -859,7 +861,7 @@ opens the affected project files in tabs and leaves them unsaved. Review
 and save or undo in each tab. Actions that run commands, create, delete or
 move files, or need a separate resolve request are unsupported.
 
-Weles reads STYX's live rules (`plumb.rules`) when available and uses the built-in rules
+Weles reads STYX's live rules (`styx.rules`) when available and uses the built-in rules
 otherwise. Select up to 4096 UTF-16 code units. A trailing newline is fine.
 HTTP(S) links go to the browser, text files open in a tab, images open in
 a preview (Space closes it), and folders open in the file manager. Relative
@@ -870,7 +872,7 @@ clipboard. These actions work without ZORIAFS. Other actions use the mounted
 A right click shows the STYX menu above the usual Cut, Copy and Paste. With
 nothing selected under the pointer it takes the word, path or link there. The
 first entry, in bold, is what Ctrl+Enter does. Below it are only the verbs
-whose rule in `plumb.rules` does something else: for a file, open it in
+whose rule in `styx.rules` does something else: for a file, open it in
 Weles, preview it, open it with the default app, lock, unlock, sign or verify
 it with LOCKET, ask NOX, send it with RAVEN; for a link, download it with
 SIPHON or ask NOX. A verb whose rule names a port that a program reads goes
