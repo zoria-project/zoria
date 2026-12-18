@@ -2379,6 +2379,10 @@ review below are out of date. Only these remain:
       logo or blade layout.
    6. **Freeze and test.** After 1–5: a feature freeze, the full test run
       in dev and live, and fixes only.
+      **Frozen since 2026-12-18** (the user: "rób freeze i pełny przebieg testów"): from here only fixes go in,
+      nothing new, until the run is green. The run: `tests/run.py --all` in the checkout (private sessions), RAVEN's
+      stages last, with the ThinkPad on for the two-computer drive (27, 96, 171); the live half is the installed
+      package, when the user logs in.
    7. **Done 2026-12-17 (187).** **CART as the default interface, 2026-12-16.** The user: "daj w
       instalacji CART jako defaultowy interfejs", for people coming from a
       Steam Deck or a Steam Machine. In the swarm after the sync:
