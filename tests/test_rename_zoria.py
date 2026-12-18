@@ -171,6 +171,17 @@ class RenameToZoria(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(os.readlink(co), "zoria")
 
+    def test_the_login_entry_renames_before_it_reads_the_preset(self):
+        # a machine that had ZAIAC logs in to ZORIA first: the preset chosen there is read from where it moved, and no
+        # zoria folder is made beside the zaiac one before the move (scripts/start-session.sh)
+        text = (ROOT / "scripts/start-session.sh").read_text()
+        rename = text.index('scripts/rename-to-zoria.sh"')
+        self.assertLess(rename, text.index('preset=$(cat "$cfg/zoria/preset"'))
+        self.assertLess(rename, text.index('mkdir'))
+        self.assertIn('[ -n "${ZORIA_TEST:-}" ] || sh "$root/scripts/rename-to-zoria.sh"', text)
+        labwc = (ROOT / "scripts/labwc-session.sh").read_text()
+        self.assertLess(labwc.index('scripts/rename-to-zoria.sh"'), labwc.index("profile prepare") if "profile prepare" in labwc else len(labwc))
+
 
 if __name__ == "__main__":
     unittest.main()
