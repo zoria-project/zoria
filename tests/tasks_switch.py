@@ -54,8 +54,12 @@ def main():
             time.sleep(2.5)
         comp.workspace(env, 2)                                   # an empty workspace: nothing is active here
         panel("open")
-        rows = tasks()
-        where = {r["title"]: r["place"] for r in rows}
+        for _ in range(30):                                      # a terminal can take longer to map on a busy machine
+            rows = tasks()
+            where = {r["title"]: r["place"] for r in rows}
+            if len(where) >= 3:
+                break
+            time.sleep(0.5)
         check(sorted(where) == ["far away", "first note", "second note"], f"every window of every workspace is listed ({sorted(where)})")
         check(where.get("first note") == "1" and where.get("second note") == "1" and where.get("far away") == "3", f"each with the workspace it is on ({where})")
         check(len({r["app"] for r in rows if r["title"].endswith("note")}) == 1, "two of them are one application, told apart by their titles")
