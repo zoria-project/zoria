@@ -42,6 +42,7 @@ class PadStandIn(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             f = Path(tmp) / "pad-words"
             f.write_text("leave\n")                         # from an earlier run: not a press
+            os.utime(f, (time.time() - 60, time.time() - 60))   # pad.py reads lines of the last 5 s as presses not yet heard
             p = subprocess.Popen([sys.executable, str(PAD), *mode], env=dict(os.environ, ZORIA_CART_PAD_STUB=str(f)),
                                  stdout=subprocess.PIPE, text=True)
             try:
