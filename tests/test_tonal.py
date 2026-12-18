@@ -82,7 +82,8 @@ class Gated(unittest.TestCase):
         self.assertIn("Island {", bar)
         island = qml("modules/bar/Island.qml")
         self.assertIn("readonly property int pad: on ? 5 : 0", island)                # no islands: the same row as before
-        self.assertIn("spacing: 2", island)
+        self.assertIn("columnSpacing: 2", island)                                   # a grid since the side bar (ROADMAP 7.2)
+        self.assertIn("rowSpacing: 2", island)
         self.assertIn("readonly property int barInset: barIntegrated && !tonal ? 0 : barMargin", qml("config/Config.qml"))
         side = qml("modules/sidebar/Sidebar.qml")
         self.assertIn('readonly property bool cardsStyle: panelStyle === "cards"', side)
