@@ -143,7 +143,7 @@ inline std::string mountPath() {
 }
 // Run and wait; stdin from INPUT when given (else /dev/null when quiet), output captured into OUT when given.
 inline int run(const Args& argv, const std::string* input = nullptr, std::string* out = nullptr, bool quiet = false,
-               bool detach = false) {
+               bool detach = false, bool hush = false) {
     int in[2] = {-1, -1}, op[2] = {-1, -1};
     if (input && pipe(in)) return -1;
     if (out && pipe(op)) return -1;
@@ -155,7 +155,7 @@ inline int run(const Args& argv, const std::string* input = nullptr, std::string
         else if (quiet || detach) { int n = open("/dev/null", O_RDONLY); dup2(n, 0); close(n); }
         if (out) { dup2(op[1], 1); close(op[0]); close(op[1]); }
         else if (quiet || detach) { int n = open("/dev/null", O_WRONLY); dup2(n, 1); close(n); }
-        if (quiet || detach) { int n = open("/dev/null", O_WRONLY); dup2(n, 2); close(n); }
+        if (quiet || detach || hush) { int n = open("/dev/null", O_WRONLY); dup2(n, 2); close(n); }
         if (detach && fork() != 0) _exit(0);
         std::vector<char*> v;
         for (const auto& a : argv) v.push_back(const_cast<char*>(a.c_str()));
@@ -337,11 +337,28 @@ inline void detail(const std::vector<std::string>& f) {
     else if (p == "look") puts("Example: zoria look \"CIRRUS\"");
 }
 
+// The download list lives in the running shell (SIPHON). Without one, say so in words and how to fetch it anyway,
+// not Quickshell's "No running instances for …".
+inline int askShellDownloads(const Ctx& c, const Args& call, const std::string& url = {}) {
+    std::string out;
+    Args argv = {"qs", "-p", c.root, "ipc", "call", "download"};
+    argv.insert(argv.end(), call.begin(), call.end());
+    int code = which("qs").empty() ? 127 : run(argv, nullptr, &out, false, false, true);
+    if (code == 0) {
+        fwrite(out.data(), 1, out.size(), stdout);
+        return 0;
+    }
+    fprintf(stderr, "zoria grab: no shell: ZORIA is not running here, and the download list is the shell's (SIPHON).\n");
+    if (!url.empty()) fprintf(stderr, "Start a ZORIA session, or fetch it now:  curl -LO '%s'\n", url.c_str());
+    else fprintf(stderr, "Start a ZORIA session to see it.\n");
+    return 1;
+}
+
 // ---- the commands --------------------------------------------------------------------------------------------------
 inline int cmdDownloads(Ctx& c, Args rest) {
     if (rest.empty() || (rest.size() == 1 && rest[0] == "list")) {
         if (automount(c, c.mnt) && access((c.mnt + "/downloads/index").c_str(), R_OK) == 0) return cat(c.mnt + "/downloads/index");
-        execArgs({"qs", "-p", c.root, "ipc", "call", "download", "list"});
+        return askShellDownloads(c, {"list"});
     }
     if (rest[0] == "clear") {
         if (rest.size() != 1) return usage(c);
@@ -379,7 +396,7 @@ inline int cmdDownloads(Ctx& c, Args rest) {
         return put(c, c.mnt + "/downloads/new", a[0] + "\n");
     }
     if ((mode != "auto" || !clip.empty()) && !needMount(c)) return 1;
-    execArgs({"qs", "-p", c.root, "ipc", "call", "download", "add", a[0]});
+    return askShellDownloads(c, {"add", a[0]}, a[0]);
 }
 
 inline int cmdAudio(Ctx& c, const Args& rest) {

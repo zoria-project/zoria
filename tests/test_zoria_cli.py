@@ -64,6 +64,14 @@ class Cli(unittest.TestCase):
         for cmd in ("dl", "download add"):
             self.assertEqual(self.fish(f"zoria {cmd} '{url}'"), "ipc\ncall\ndownload\nadd\n" + url)
         self.fish("zoria dl add bad", 2)
+        # no shell: Quickshell says "No running instances"; zoria says what that means
+        stub.write_text('#!/bin/sh\necho "No running instances for x" >&2\nexit 255\n')
+        for cmd, more in (("zoria dl", "Start a ZORIA session"), (f"zoria dl '{url}'", f"curl -LO '{url}'")):
+            r = subprocess.run(["fish", "-c", cmd], env=self.env, capture_output=True, text=True, timeout=5)
+            self.assertEqual(r.returncode, 1)
+            self.assertIn("zoria grab: no shell", r.stderr)
+            self.assertIn(more, r.stderr)
+            self.assertNotIn("No running instances", r.stderr)
 
     def test_clipboard(self):
         clip = self.mount / "clip"
