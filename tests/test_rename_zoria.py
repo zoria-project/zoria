@@ -33,6 +33,9 @@ class RenameToZoria(unittest.TestCase):
         (h / ".local/share/icons/hicolor/scalable/apps/revish-files.svg").write_text("<svg/>")
         (h / ".local/share/nemo/actions/revish-raven.nemo_action").write_text("Exec=sh /x/scripts/raven-send.sh %F\n")
         (h / ".config/revish/profiles/native/fish/conf.d/revish-colors.fish").write_text("set -g x 1\n")
+        (h / ".local/share/color-schemes").mkdir(parents=True, exist_ok=True)
+        for scheme in ("ReviSH-Live", "ZAIAC-Live", "ZORIA-Live", "MyOwn"):
+            (h / f".local/share/color-schemes/{scheme}.colors").write_text("[General]\n")
         self.env = {"HOME": str(h), "PATH": os.environ["PATH"]}
 
     def tearDown(self):
@@ -72,6 +75,8 @@ class RenameToZoria(unittest.TestCase):
         self.assertFalse((h / ".local/share/icons/hicolor/scalable/apps/revish-files.svg").exists())
         self.assertFalse((h / ".local/share/nemo/actions/revish-raven.nemo_action").exists())
         self.assertFalse((h / ".config/zoria/profiles/native/fish/conf.d/revish-colors.fish").exists())
+        schemes = sorted(p.name for p in (h / ".local/share/color-schemes").iterdir())
+        self.assertEqual(schemes, ["MyOwn.colors", "ZORIA-Live.colors"], "the earlier live schemes go aside, the rest stay")
         # again: nothing to do, nothing said
         again = self.run_it()
         self.assertEqual(again.returncode, 0)

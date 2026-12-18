@@ -155,7 +155,8 @@ for o in $OLD; do
         done
     done
 done
-for f in "$DATA"/color-schemes/ReviSH\ *.colors "$DATA"/color-schemes/ZAIAC\ *.colors; do
+for f in "$DATA"/color-schemes/ReviSH\ *.colors "$DATA"/color-schemes/ZAIAC\ *.colors "$DATA"/color-schemes/ReviSH-Live.colors \
+         "$DATA"/color-schemes/ZAIAC-Live.colors; do     # the live scheme KDE's applications follow is ZORIA-Live now
     [ -f "$f" ] && aside "$f"
 done
 if [ -n "$said" ] && [ -d "$backup" ]; then say "backup: $backup"; fi
