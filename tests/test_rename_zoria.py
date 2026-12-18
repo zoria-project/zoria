@@ -171,6 +171,31 @@ class RenameToZoria(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(os.readlink(co), "zoria")
 
+    def test_web_apps_made_under_zaiac_take_the_zoria_name(self):
+        h = self.home
+        (h / ".local/share/zaiac/webapps/mail/chrome").mkdir(parents=True)
+        (h / ".local/share/icons/zaiac-webapps").mkdir(parents=True)
+        (h / ".local/share/icons/zaiac-webapps/mail.ico").write_bytes(b"ico")
+        apps = h / ".local/share/applications"
+        (apps / "zaiac-webapp-mail.desktop").write_text(
+            "[Desktop Entry]\nType=Application\nName=Mail\nExec=\"/usr/bin/firefox\" --no-remote --profile \"%s/.local/share/zaiac/webapps/mail\" "
+            "--name zaiac-webapp-mail --class zaiac-webapp-mail \"https://mail.example\"\nIcon=%s/.local/share/icons/zaiac-webapps/mail.ico\n"
+            "StartupWMClass=zaiac-webapp-mail\nX-ZAIAC-WebApp=https://mail.example\n" % (h, h))
+        (apps / "zaiac-webapp-other.desktop").write_text("[Desktop Entry]\nExec=other\n")        # not one of ours: left
+        r = self.run_it()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        new = (apps / "zoria-webapp-mail.desktop").read_text()
+        self.assertFalse((apps / "zaiac-webapp-mail.desktop").exists())
+        self.assertIn('--profile "%s/.local/share/zoria/webapps/mail"' % h, new)
+        self.assertIn("Icon=%s/.local/share/icons/zoria-webapps/mail.ico" % h, new)
+        self.assertIn("X-ZORIA-WebApp=https://mail.example", new)
+        self.assertTrue((h / ".local/share/zoria/webapps/mail/chrome").is_dir())
+        self.assertEqual((h / ".local/share/icons/zoria-webapps/mail.ico").read_bytes(), b"ico")
+        self.assertEqual(os.readlink(h / ".local/share/icons/zaiac-webapps"), "zoria-webapps")
+        self.assertTrue((apps / "zaiac-webapp-other.desktop").exists())
+        self.assertTrue(list(h.glob(".config/zoria/migration-backups/*/aside/.local/share/applications/zaiac-webapp-mail.desktop")))
+        self.assertEqual(self.run_it().stdout, "")                                              # once
+
     def test_the_login_entry_renames_before_it_reads_the_preset(self):
         # a machine that had ZAIAC logs in to ZORIA first: the preset chosen there is read from where it moved, and no
         # zoria folder is made beside the zaiac one before the move (scripts/start-session.sh)

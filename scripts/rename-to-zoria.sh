@@ -155,6 +155,20 @@ for o in $OLD; do
         done
     done
 done
+# 3b. web apps made under an earlier name (zoria-helper webapp): the entry takes the zoria name, so the shell lists and
+# removes it again; its icons move (a link stays); the browser profile moved with the data folder in 1
+for o in $OLD; do
+    move "$DATA/icons/$o-webapps" "$DATA/icons/zoria-webapps"
+    for f in "$DATA"/applications/"$o"-webapp-*.desktop; do
+        [ -f "$f" ] && grep -q '^X-[A-Za-z]*-WebApp=' "$f" || continue
+        n="$DATA/applications/zoria-webapp-${f##*/"$o"-webapp-}"
+        if [ -e "$n" ]; then aside "$f"; continue; fi
+        b=$(keep)/aside${f#"$HOME"}
+        mkdir -p "${b%/*}" && mv "$f" "$b" || continue
+        sed -e "s|/$o/webapps/|/zoria/webapps/|g" -e "s|/icons/$o-webapps/|/icons/zoria-webapps/|g" \
+            -e 's|^X-[A-Za-z]*-WebApp=|X-ZORIA-WebApp=|' "$b" > "$n" && say "web app: ${f##*/} -> ${n##*/}"
+    done
+done
 for f in "$DATA"/color-schemes/ReviSH\ *.colors "$DATA"/color-schemes/ZAIAC\ *.colors "$DATA"/color-schemes/ReviSH-Live.colors \
          "$DATA"/color-schemes/ZAIAC-Live.colors; do     # the live scheme KDE's applications follow is ZORIA-Live now
     [ -f "$f" ] && aside "$f"
