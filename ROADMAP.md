@@ -2626,7 +2626,12 @@ GLOAM (58, 60) are outside this count.
     on a clock of their own, as the tests drove pad.py). Found on the way: the package deletes every .py from
     /usr/share/zoria, so an installed CART had no Steam library, files, thumbnails, pad or MPRIS at all.
     `scripts/zoria-nodes-readme.sh` replaces the .py (awk, the same result on a stale table). The scripts went to
-    .work/removed-python/. Left: `scripts/sync-live.py`, the other computer's dev-to-live tool (the user's call).
+    .work/removed-python/. `scripts/sync-live.py` (the user's call: rewrite) is `zoria-helper sync-live`
+    (tools/helper/synclive.cpp) run by scripts/sync-live.sh, with the same options. Its files are no longer
+    hand-kept lists but each scope's folders and files that differ (bin/, .work/ and tests/ never), in an order
+    Quickshell can load; the old release digests went (the ThinkPad installs afresh): what it may overwrite in the
+    destination is what it put there itself (.git/zoria-synced). tests/test_sync_live.py drives it between two
+    made-up checkouts. **No Python is left outside tests/ (and vendor/shellac's own test).**
 
 200. **Ctrl+C, Ctrl+V of text from a browser sometimes goes wrong** (the user, 2026-12-18, during the freeze: a
     fix, so it goes in). What comes out is not what was copied, now and then. Suspects: the clipboard keeper

@@ -88,6 +88,7 @@ int main(int argc, char** argv) {
     if (part == "diag") return diag::main(args);
     if (part == "netmap") return netmap::main(args);
     if (part == "webapp") return webapp::main(args);
+    if (part == "sync-live") return synclive::main(args);     // a running checkout brought up to this one (scripts/sync-live.sh)
     if (part == "adapter") return adapter::main(args);
     if (part == "apply") return applier::main(args);
     if (part == "lavalamp") return lavaLamp(args);

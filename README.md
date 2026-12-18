@@ -76,11 +76,11 @@ Wayland display using `qs list --all`. To select a checkout explicitly, append i
 Both checkouts must have the same base commit. Conflicting edits stop the transfer before copying.
 
 ```sh
-./scripts/sync-live.py --list      # preview the files
-./scripts/sync-live.py --repair-qml ~/Documents/zoria  # restore silent types without IPC
-./scripts/sync-live.py --fs-only   # build and copy zoriafs, the QML bridge and fish integration
-./scripts/sync-live.py             # copy, apply and verify a Wayfire or Hyprland session
-./scripts/sync-live.py --sddm      # also activate the login theme after a verified reload
+sh scripts/sync-live.sh --list      # preview the files
+sh scripts/sync-live.sh --repair-qml ~/Documents/zoria  # restore silent types without IPC
+sh scripts/sync-live.sh --fs-only   # build and copy zoriafs, the QML bridge and fish integration
+sh scripts/sync-live.sh             # copy, apply and verify a Wayfire or Hyprland session
+sh scripts/sync-live.sh --sddm      # also activate the login theme after a verified reload
 ```
 
 Use `--check` for a summary or `--plain` for logs. Add `--preset-fonts` to replace custom font
@@ -92,7 +92,7 @@ session supervisor take effect at the next login.
 In TUNER → Desktop → Behaviour, edit **Desktop right-click menu**. Turn actions and panels
 on or off, then move them with the arrows. The desktop terminal stays accessible while it is running.
 **Reset** restores this list. The middle-click window list has its own switch. Menu choices
-survive preset changes. Use `./scripts/sync-live.py --desktop-menu` for this update alone.
+survive preset changes. Use `sh scripts/sync-live.sh --desktop-menu` for this update alone.
 
 ## Arranging the desktop
 
@@ -565,11 +565,11 @@ and `integrations/rc/zoria.rc` only find it and hand it their arguments, so a re
 `sh scripts/build-fs.sh` updates the command for every shell.
 
 If an older fish function hides the installed command, try `command zoria status`.
-From the development checkout, preview the repair with `./scripts/sync-live.py --fish-only --list`.
-Run `./scripts/sync-live.py --fish-only` and open a fresh fish shell. This updates the running
+From the development checkout, preview the repair with `sh scripts/sync-live.sh --fish-only --list`.
+Run `sh scripts/sync-live.sh --fish-only` and open a fresh fish shell. This updates the running
 checkout and existing stock fish integrations without rebuilding or reloading Quickshell.
 
-To update both the filesystem and FATHOM, run `./scripts/sync-live.py --fs-only --sonar`.
+To update both the filesystem and FATHOM, run `sh scripts/sync-live.sh --fs-only --sonar`.
 Use **Reload Shell** if Quickshell does not pick up the new bridge automatically.
 
 ```sh
