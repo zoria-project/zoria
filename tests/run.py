@@ -13,8 +13,10 @@ A stage needs its compositor installed (and for some a render node); without it 
 summary says why. Exit status is 1 if any stage failed. Nothing here touches your running session.
 """
 import argparse
+import os
 import shutil
 import subprocess
+import tempfile
 import sys
 import time
 from pathlib import Path
@@ -140,14 +142,21 @@ def missing(need):
 
 def run_stage(name, command, timeout):
     started = time.time()
+    env = None
+    if name == "unit":   # a runtime directory of its own: no unit test leaves anything in yours (the sessions make theirs)
+        runtime = tempfile.mkdtemp(prefix="zu", dir="/tmp")
+        env = {**os.environ, "XDG_RUNTIME_DIR": runtime}
     try:
-        result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, timeout=timeout)
+        result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, timeout=timeout, env=env)
         ok, output = result.returncode == 0, result.stdout + result.stderr
     except subprocess.TimeoutExpired as error:
         tail = error.stdout or ""
         if isinstance(tail, bytes):
             tail = tail.decode(errors="replace")
         ok, output = False, f"timed out after {timeout}s\n{tail[-2000:]}"
+    finally:
+        if env:
+            shutil.rmtree(env["XDG_RUNTIME_DIR"], ignore_errors=True)
     return ok, output, time.time() - started
 
 

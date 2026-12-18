@@ -692,9 +692,13 @@ class LiveFuseAndNamespacesTests(unittest.TestCase):
         r = subprocess.run([str(BIN), "frobnicate"], capture_output=True, text=True, timeout=10)
         self.assertEqual(r.returncode, 2)
         self.assertIn("unknown command", r.stderr)
-        r = subprocess.run([str(BIN), "serve", "--mount", "/proc/nowhere/zoria"], capture_output=True, text=True, timeout=10, stdin=subprocess.DEVNULL)
+        run = self.base / "run"
+        run.mkdir()
+        r = subprocess.run([str(BIN), "serve", "--mount", "/proc/nowhere/zoria"], capture_output=True, text=True, timeout=10, stdin=subprocess.DEVNULL,
+                           env={**os.environ, "XDG_RUNTIME_DIR": str(run)})
         self.assertNotEqual(r.returncode, 0)                        # a place that cannot be mounted on: said, and ended
         self.assertIn("zoriafs:", r.stderr)
+        self.assertEqual(list(run.iterdir()), [], "a mount that failed left its drop folder behind")
 
     def cli(self, *args, mount=None):
         env = dict(os.environ, ZORIA_FS=str(mount or self.mnt))

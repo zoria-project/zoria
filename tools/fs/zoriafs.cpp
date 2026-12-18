@@ -2288,8 +2288,6 @@ int cmdServe(const std::vector<std::string>& args) {
 
     std::error_code ec;
     fs::create_directories(g_d.mountDir, ec);
-    fs::create_directories(g_d.dropDir, ec);
-    chmod(g_d.dropDir.c_str(), 0700);
 
     static struct fuse_operations ops {};
     ops.init = z_init;
@@ -2322,6 +2320,8 @@ int cmdServe(const std::vector<std::string>& args) {
         fuse_destroy(f);
         return 1;
     }
+    fs::create_directories(g_d.dropDir, ec);     // only once mounted: a mount that fails leaves nothing behind
+    chmod(g_d.dropDir.c_str(), 0700);
     // ZORIA was ZAIAC until 2026-12-16: $XDG_RUNTIME_DIR/zaiac leads here for scripts that still name it. Only an
     // absent name or an empty, unmounted folder (left by an older session) becomes the link.
     if (g_d.mountDir == defaultMountDir()) {
