@@ -236,7 +236,7 @@ Singleton {
     property bool noxInSysadmin: true          // SYSADMIN: ASK NOX about what a view shows
     property bool noxInZoriafs: true           // ZORIAFS: read the agent-safe /zoria view and ask before writing controls
     property bool noxAutoStart: false          // start that file when NOX wakes and no server answers
-    property int noxUnloadAfter: 5             // idle minutes before NOX lets its models go (ROADMAP 98); 0 keeps them
+    property int noxUnloadAfter: 5             // idle minutes before NOX lets its models go (ROADMAP 198); 0 keeps them
     // STRATA, the day journal (services/Journal.qml, PRESETS D42): what it keeps, on this computer only, and where your words go
     property bool journal: true                // keep the day at all
     property bool journalApps: true            // which application was in front, and how long (its name only)

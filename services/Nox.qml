@@ -217,7 +217,7 @@ Singleton {
     property string llamaServer: ""            // the llama-server program, "" when it is not installed
     property string ollamaProgram: ""          // the ollama program, "" when it is not installed
     // Ollama's own address (OLLAMA_HOST, else its default); when NOX is set to it and nothing answers, NOX may start
-    // `ollama serve` itself, and then stops it again when done (ROADMAP 98). Ollama run as a service is never stopped.
+    // `ollama serve` itself, and then stops it again when done (ROADMAP 198). Ollama run as a service is never stopped.
     readonly property string ollamaUrl: {
         let h = String(Quickshell.env("OLLAMA_HOST") || "127.0.0.1:11434").replace(/^https?:\/\//, "").replace(/\/$/, "")
         if (h.startsWith(":")) h = "127.0.0.1" + h
@@ -395,7 +395,7 @@ Singleton {
                  desktop: DesktopMd.text() }
     }
 
-    // ------------------------------------------------------------------ done with, the models leave memory (ROADMAP 98)
+    // ------------------------------------------------------------------ done with, the models leave memory (ROADMAP 198)
     // After the last answer and Config.noxUnloadAfter idle minutes: a llama-server NOX started is stopped (only that frees
     // a plain server's memory) and starts again with the next request, which waits for it; a server NOX did not start is
     // asked to let its models go where it can (router-mode llama-server, Ollama: `revish-nox --unload`), and loads them

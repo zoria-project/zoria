@@ -2594,7 +2594,7 @@ private:
     // program) and never past nine tenths of the screen. A window manager may hand a new window less room than it
     // asks for, and a dialog squeezed under its content is unusable: a field a few pixels high, buttons cut off. So
     // each dialog settles its size before it shows and gives it to the window manager as its least; its text wraps
-    // inside it. The user, 2026-12-10: they were too small, in every program (ROADMAP 96): all of them grew.
+    // inside it. The user, 2026-12-10: they were too small, in every program (ROADMAP 196): all of them grew.
     struct DialogKind { const char* name; int width, height; };
     static constexpr DialogKind Dialogs[] = {
         {"question", 580, 190},      // a text answer: rename, new folder, new file, select by name

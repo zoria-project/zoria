@@ -1130,25 +1130,28 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
 
 ### The user's list, 2026-12-10 (night)
 
-91. **Window buttons with depth.** Minimise, maximise and close are too flat next to the rest of the interface, in
+Numbered 91-98 when written; the other computer's line had taken those numbers, so they are 191-198 here
+(code and commits from 2026-12-10 that say ROADMAP 91-98 mean these).
+
+191. **Window buttons with depth.** Minimise, maximise and close are too flat next to the rest of the interface, in
     every look, not only SKY GLASS (74's `gloss` style is the first step; the frames' other button styles and
     Hyprland's title buttons follow).
     Done 2026-12-10 for the glass looks, where the line came from (SKY GLASS, STARGLASS, LAGOON): the `gloss` buttons,
     seen in a private Wayfire session. The other looks keep their own buttons (bevelled boxes, circles), drawn to
     match their surfaces; Hyprland's title buttons are still flat.
-92. **A gentle blur under the start menu** where the look has glass, so its text reads over a busy wallpaper.
+192. **A gentle blur under the start menu** where the look has glass, so its text reads over a busy wallpaper.
     Done 2026-12-10 on Wayfire. Its blur rule joined the names with "or", which Wayfire reads as the first name
     only: nothing but the taskbar was ever blurred. Now "|", and the full-screen windows (the launcher, the admin
     panel, CONTROL's preferences, now "revish-prefs") are out of the rule, since Wayfire blurs a whole surface; the
     glass start menu puts `components/GlassUnder.qml` under itself instead, a surface of its shape carrying the
     glass's tint (Wayfire shows the blur in proportion to the surface's alpha). Seen over a striped wallpaper.
-93. **An empty start menu stays small.** With only three pins it takes far more room than it needs: the pinned
+193. **An empty start menu stays small.** With only three pins it takes far more room than it needs: the pinned
     part grows with the pins, the menu with it.
     Done 2026-12-10: the two-pane menu is as tall as its places pane or its pins need (five rows at least, 470 at
     most): 332 with three pins (`Launcher.classicNeed`).
-94. **LOOKING GLASS improved** (the launcher; what exactly to be shown as a concept first).
+194. **LOOKING GLASS improved** (the launcher; what exactly to be shown as a concept first).
     Dropped 2026-12-10: the user, asked what to improve, found nothing; a line left over from earlier.
-95. **Dragging files out of INDEX and the other utilities** (into other programs, onto the desktop, into
+195. **Dragging files out of INDEX and the other utilities** (into other programs, onto the desktop, into
     STRATA's attachments), and a sweep for any utility where it was forgotten.
     Done 2026-12-10 for INDEX by the INDEX session (e0b54bd): files drag out of every view (the icon view too, which
     never started a drag; Search and Recent; not the Trash) as file URLs, which browsers, editors, chats and other
@@ -1160,7 +1163,7 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     no file lists to drag from; the shell's QML had no drag or drop anywhere. Then STRATA's checklist takes files:
     one dropped on a task becomes what the task is about, one dropped on the rest of the list a new task "Look at
     NAME" on that day (`Duties.droppedPath`, `addFileTask`). Not tried with a real drag yet.
-96. **Dialogs in the shell's programs are too small, in every one.** A common minimum size, and each dialog
+196. **Dialogs in the shell's programs are too small, in every one.** A common minimum size, and each dialog
     sized to what it holds.
     Done 2026-12-10 by the INDEX session (b41e324): one size rule for the dialogs of the shell's own programs,
     `tools/apps/appdialogs.hpp`: a common least size (520x190 at the usual scale), never below what the dialog holds,
@@ -1170,7 +1173,7 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     field or above Close, not between the lines. DRAGNET holds the dialogs Qt makes for a web page (alert, confirm,
     prompt, file chooser) to the same size. NOX and RAVEN have no dialogs. `test_files_features.Dialogs` (125 % on
     2560x1440, and 1024x600), `tests/test_appdialogs.py`. Not seen on the live desktop.
-97. **Avatars at a much higher resolution** wherever they are drawn (launchers, lock screen, greeter, CONTROL).
+197. **Avatars at a much higher resolution** wherever they are drawn (launchers, lock screen, greeter, CONTROL).
     Done 2026-12-10: the disc is still drawn six times too big, but now shrunk through a mipmapped layer
     (`components/AvatarDisc.qml`); scaled straight down, the scene took one pixel in six and the picture looked
     grainy. Seen in SKY GLASS's start menu (a private session, a detailed test picture). An Image handed to the
@@ -1182,7 +1185,7 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     Style) and in the preset gallery under a preset that draws its icons in one colour. A switch to GHOST or a
     variant honours it; changing it applies at once. `tests/preset_icons.py` (a private session; the dock pictured
     both ways).
-98. **NOX unloads the models when it is done.** The user's words: "nox po końcu użycia wywala modele+widzenie modela
+198. **NOX unloads the models when it is done.** The user's words: "nox po końcu użycia wywala modele+widzenie modela
     inkling czyli ollama + ollama server". After use the models leave memory, those served through Ollama included,
     and a model server NOX started is stopped. ("inkling" is not a name known in the code; read here as Ollama.)
     Done 2026-12-10 by the SHELLAC session (1f30a43). A setting under NOX, "free the model's memory after this many

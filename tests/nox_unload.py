@@ -1,4 +1,4 @@
-"""NOX lets its models go when it is done (ROADMAP 98), in a private labwc session with the idle time in seconds
+"""NOX lets its models go when it is done (ROADMAP 198), in a private labwc session with the idle time in seconds
 (REVISH_NOX_IDLE_MS): a model NOX started (tests/bin/llama-server, a stand-in) is stopped after the last answer and
 started again by the next request, which waits for it and keeps the conversation; with the setting at 0 it stays; a
 server NOX did not start (a router-mode stand-in in this process) is asked to unload instead. Ollama (tests/bin/ollama,

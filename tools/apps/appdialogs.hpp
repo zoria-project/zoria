@@ -1,4 +1,4 @@
-// appdialogs.hpp — one size rule for every dialog of the shell's own programs (INDEX, DRAGNET; ROADMAP 96).
+// appdialogs.hpp — one size rule for every dialog of the shell's own programs (INDEX, DRAGNET; ROADMAP 196).
 //
 // A dialog never opens below a least size, the same in every program (Least, at the usual interface scale; a bigger
 // scale makes it bigger), and never smaller than what it holds; a program may ask more for a kind of its own. It

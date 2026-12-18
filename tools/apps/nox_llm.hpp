@@ -70,7 +70,7 @@ public:
         return si;
     }
 
-    // Asks the server to let its models go (ROADMAP 98), for the servers that can do it without stopping: llama-server
+    // Asks the server to let its models go (ROADMAP 198), for the servers that can do it without stopping: llama-server
     // in router mode (GET /models, POST /models/unload) and Ollama (GET /api/ps, then each with keep_alive 0). A plain
     // llama-server holds its one model for as long as it runs: only stopping it frees the memory (the shell does that
     // when it started it). Returns the names that were let go.
