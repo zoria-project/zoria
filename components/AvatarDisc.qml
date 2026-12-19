@@ -50,14 +50,20 @@ Item {
         property bool ready: false
         readonly property bool squared: root.square
         onSquaredChanged: requestPaint()
+        // a picture another disc has already loaded sends no imageLoaded here (the session screen and the glass start
+        // menu kept showing the initial while CONTROL showed the picture, 2026-12-19), so ask at once as well
+        function take() {
+            loadImage(src)
+            if (isImageLoaded(src)) { ready = !isImageError(src); requestPaint() }
+        }
         onSrcChanged: {
             ready = false
             if (loaded !== "") unloadImage(loaded)
             loaded = src
-            if (src !== "") loadImage(src)
+            if (src !== "") take()
             requestPaint()
         }
-        Component.onCompleted: if (src !== "") { loaded = src; loadImage(src) }
+        Component.onCompleted: if (src !== "") { loaded = src; take() }
         onImageLoaded: { ready = src !== "" && isImageLoaded(src) && !isImageError(src); requestPaint() }
         onPaint: {
             const ctx = getContext("2d")

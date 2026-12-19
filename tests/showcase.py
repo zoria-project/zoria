@@ -26,8 +26,11 @@ from hsession import session, wait_for_shell  # noqa: E402
 from shots import fixed_apps  # noqa: E402
 
 OUT = ROOT / ".work/showcase"
-WIDTH = 960                       # the GIF's width: 1280 frames scaled down keep a loop of 5-10 s under ~5 MB
-QUIET = {"config.screensaverMinutes": 0}
+WIDTH = 800                       # the GIF's width: 1280 frames scaled down
+FPS = 25                          # GIF delays are in hundredths of a second: 25 is exact (4/100), and smooth
+# the person in the pictures: the ZORIA hare as the picture, "Bunny" as the name (the user, 2026-12-19); never the
+# account that records them
+QUIET = {"config.screensaverMinutes": 0, "config.avatar": str(ROOT / "assets/brand/zoria-project-512.png")}
 
 
 def ipc(env, *args):
@@ -58,7 +61,7 @@ class Clip:
         self.env, self.path = env, path
 
     def __enter__(self):
-        self.p = subprocess.Popen(["wf-recorder", "-y", "-f", str(self.path), "-r", "20", "-c", "libx264", "-p", "crf=16", "-p", "preset=veryfast"],
+        self.p = subprocess.Popen(["wf-recorder", "-y", "-f", str(self.path), "-r", "30", "-c", "libx264", "-p", "crf=14", "-p", "preset=veryfast"],
                                   env=self.env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         time.sleep(0.8)                                 # it starts writing a moment after it is started
         return self
@@ -71,25 +74,34 @@ class Clip:
             self.p.kill()
 
 
-def gif_from_video(video, gif, fps=12, width=WIDTH):
+def gif_from_video(video, gif, fps=FPS, width=WIDTH):
     """The clip through palettegen and paletteuse; the clip is kept beside the GIF (<scene>.mp4) to make it again."""
     if Path(video) != gif.with_suffix(".mp4"):
         shutil.copy(video, gif.with_suffix(".mp4"))
-    palette = f"fps={fps},scale={width}:-1:flags=lanczos,split[a][b];[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4"
+    palette = f"fps={fps},scale={width}:-1:flags=lanczos,split[a][b];[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle"
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(video), "-vf", palette, "-loop", "0", str(gif)], check=True)
 
 
-def gif_from_stills(frames, hold, gif):
-    """Stills held `hold` seconds each, straight into the palette filter (the frames are kept beside the GIF, so it can
-    be made again without recording)."""
+def gif_from_stills(frames, hold, gif, fade=0.4):
+    """Stills held `hold` seconds each, one dissolving into the next over `fade` seconds and the last back into the
+    first, so the loop has no seam (the frames are kept beside the GIF, so it can be made again without recording)."""
     keep = gif.with_suffix("")
     keep.mkdir(parents=True, exist_ok=True)
     frames = [Path(shutil.copy(f, keep / f.name)) for f in frames]
-    listing = keep / "list.txt"
-    listing.write_text("".join(f"file '{f}'\nduration {hold}\n" for f in frames) + f"file '{frames[-1]}'\n")
-    palette = f"fps=12,scale={WIDTH}:-1:flags=lanczos,split[a][b];[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4"
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", str(listing), "-vf", palette, "-loop", "0", str(gif)],
-                   check=True)
+    frames = frames + frames[:1]
+    seg = hold + fade
+    args = []
+    for f in frames:
+        args += ["-loop", "1", "-t", f"{seg + fade:.2f}", "-framerate", str(FPS), "-i", str(f)]
+    chain, last = [], "[0:v]"
+    for n in range(1, len(frames)):
+        out = f"[x{n}]"
+        chain.append(f"{last}[{n}:v]xfade=transition=fade:duration={fade}:offset={n * seg:.2f}{out}")
+        last = out
+    end = (len(frames) - 1) * seg
+    chain.append(f"{last}trim=duration={end:.2f},fps={FPS},scale={WIDTH}:-1:flags=lanczos,split[a][b];[a]palettegen=stats_mode=diff[p];"
+                 f"[b][p]paletteuse=dither=bayer:bayer_scale=4")
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", *args, "-filter_complex", ";".join(chain), "-loop", "0", str(gif)], check=True)
 
 
 def joined(videos, out):
@@ -100,7 +112,17 @@ def joined(videos, out):
 
 
 def private(preset, work):
-    return session(preset, extra=QUIET, env_extra=fixed_apps(work))
+    return session(preset, extra=QUIET, env_extra={**fixed_apps(work), "USER": "bunny", "LOGNAME": "bunny"})
+
+
+def dispatch(env, lua, *classic):
+    subprocess.run(["sh", str(ROOT / "scripts/hypr-dispatch.sh"), lua, *classic], env=env, capture_output=True)
+
+
+def term(env, text):
+    """A terminal with something made up in it: never top, ps or fastfetch, which would show the machine itself."""
+    return subprocess.Popen(["foot", "-e", "sh", "-c", f"printf '{text}'; exec sleep 600"], env=env, stdout=subprocess.DEVNULL,
+                            stderr=subprocess.DEVNULL)
 
 
 # ---------------------------------------------------------------------------------------------------------- the scenes
@@ -122,7 +144,7 @@ def presets(work):
             frame = work / f"preset-{n:02d}.png"
             grab(env, frame)
             frames.append(frame)
-    gif_from_stills(frames, 0.6, OUT / "presets.gif")
+    gif_from_stills(frames, 0.9, OUT / "presets.gif")
 
 
 def launcher(work):
@@ -144,7 +166,7 @@ def launcher(work):
                 action(env, "ui:control")
                 time.sleep(0.4)
             clips.append(clip)
-    gif_from_video(joined(clips, work / "launcher.mp4"), OUT / "launcher.gif", fps=10, width=800)      # 15 s: smaller, to stay near 5 MB
+    gif_from_video(joined(clips, work / "launcher.mp4"), OUT / "launcher.gif")
 
 
 def scanner(work):
@@ -170,7 +192,61 @@ def scanner(work):
     gif_from_video(clip, OUT / "scanner.gif")
 
 
-SCENES = {"presets": presets, "launcher": launcher, "scanner": scanner}
+def tour(work):
+    """What the desktop does, in one loop, with nothing of the machine's own in it: the launcher, the desktops as a grid,
+    a notification, a timer in HOURGLASS, the menu for everything, CONTROL, the shortcut sheet, the session screen; it
+    ends where it began. Never CART or SONAR here: in a test session they read this machine's games, music and
+    connections (2026-12-19)."""
+    def press(*names):
+        for n in names:
+            subprocess.run(["wtype", "-k", n], env=env, capture_output=True)
+            time.sleep(0.35)
+
+    with private("CIRRUS", work) as env:              # a still desktop picture: STANDARD's blinking racks made 16 MB
+        time.sleep(3)
+        clip = work / "tour.mp4"
+        with Clip(env, clip):
+            time.sleep(0.8)
+            action(env, "ui:launcher")
+            time.sleep(0.7)
+            keys(env, "fi")
+            time.sleep(1.1)
+            action(env, "ui:launcher")
+            time.sleep(0.4)
+            action(env, "ui:grid")
+            time.sleep(1.4)
+            action(env, "ui:grid")
+            time.sleep(0.4)
+            subprocess.run(["notify-send", "-a", "HOURGLASS", "Tea is ready", "The four minutes are up"], env=env, capture_output=True)
+            time.sleep(1.4)
+            ipc(env, "timer", "start", "25m")
+            ipc(env, "panel", "open", "timer")
+            time.sleep(2.4)                             # HOURGLASS is a window of its own: it takes a moment
+            ipc(env, "panel", "close", "timer")
+            time.sleep(0.4)
+            action(env, "ui:menu")
+            time.sleep(1.4)
+            action(env, "ui:menu")
+            press("Escape")
+            time.sleep(0.3)
+            action(env, "ui:control")
+            time.sleep(1.6)
+            action(env, "ui:control")
+            time.sleep(0.4)
+            action(env, "ui:help")
+            time.sleep(1.3)
+            action(env, "ui:help")
+            press("Escape")
+            time.sleep(0.3)
+            action(env, "ui:session")
+            time.sleep(1.4)
+            action(env, "ui:session")
+            press("Escape")
+            time.sleep(1.0)
+    gif_from_video(clip, OUT / "tour.gif")
+
+
+SCENES = {"tour": tour, "presets": presets, "launcher": launcher, "scanner": scanner}
 
 
 def main():
