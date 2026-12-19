@@ -19,7 +19,8 @@ OFFERED = {"WARDEN": "STANDARD", "CARBON": "STANDARD", "LANTERN": "VESPER", "ASH
            "RAKU": "PORCELAIN", "STARGLASS": "CIRRUS", "LAGOON": "CIRRUS",
            "ABYSSAL": "GHOST", "TUNGSTEN": "GHOST", "OXIDE": "SLAB WORKSPACE", "BRASS": "SLAB WORKSPACE",
            "TEA PARTY": "WONDERLAND", "RED COURT": "WONDERLAND",
-           "BENTO": "ATTACHE", "MEMO": "ATTACHE", "KILN": "HALCYON", "VERDIGRIS": "HALCYON"}
+           "BENTO": "ATTACHE", "MEMO": "ATTACHE", "KILN": "HALCYON", "VERDIGRIS": "HALCYON",
+           "DAWNWATCH": "REDLINE", "MIASMA": "REDLINE"}
 
 
 def contrast(a, b):
@@ -356,6 +357,32 @@ class Redline(unittest.TestCase):
         self.assertEqual(frames["schemes"]["redline"]["highlight"].lower(), "#ff2a55")
         locks = json.loads((ROOT / "assets/locks.json").read_text())["locks"]
         self.assertEqual(locks["redline"]["greeter"], "redline-rooftop.png")
+
+    def test_its_two_keep_the_chips_in_their_own_light(self):
+        # PRESETS D53 (2026-12-19): DAWNWATCH, the night over (a light look); MIASMA, the roof in a fog. REDLINE's chips,
+        # each island a colour of its own that the text still reads on, the dashed frames, the rooftop at their hour
+        head = json.loads((ROOT / "presets/redline.json").read_text())["values"]
+        locks = json.loads((ROOT / "assets/locks.json").read_text())["locks"]
+        for slug, light in (("dawnwatch", True), ("miasma", False)):
+            p = json.loads((ROOT / f"presets/{slug}.json").read_text())
+            v = p["values"]
+            self.assertEqual((p["variantOf"], p["group"]), ("REDLINE", "Neon"), slug)
+            for key in ("config.barIslands", "config.barHeight", "config.borderDash", "config.dockStyle", "theme.terminalFont"):
+                self.assertEqual(v[key], head[key], slug + " " + key)
+            self.assertEqual(contrast(v["theme.bg"], "#000000") > contrast(v["theme.bg"], "#ffffff"), light, slug)
+            tints = v["config.barIslandTints"]
+            self.assertEqual(set(tints), set(head["config.barIslandTints"]), slug)
+            self.assertNotEqual(set(tints.values()), set(head["config.barIslandTints"].values()), slug)
+            for tint in tints.values():
+                mixed = "#" + "".join(f"{round(a + (b - a) * 0.2):02x}" for a, b in
+                                      zip(*(([int(h[i:i + 2], 16) for i in (1, 3, 5)]) for h in (v["theme.bg"], tint))))
+                self.assertGreaterEqual(contrast(v["theme.fg"], mixed), 7, f"{slug} {tint}")
+            self.assertGreaterEqual(contrast(v["theme.accent"], v["theme.bg"]), 4.5, slug)
+            self.assertGreaterEqual(contrast(v["theme.fgDim"], v["theme.bgRaised"]), 4.5, slug)
+            self.assertLessEqual(v["config.scanlineOpacity"], 0.1, slug)
+            self.assertEqual(v["config.presetWallpaper"], f"{slug}-rooftop-quiet.png")
+            self.assertEqual(locks[slug]["greeter"], f"{slug}-rooftop.png")
+        self.assertIn('add("dawnwatch-rooftop"', (ROOT / "tools/assets/scenes.hpp").read_text())
 
 
 if __name__ == "__main__":

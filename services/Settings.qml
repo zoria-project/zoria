@@ -434,6 +434,7 @@ Singleton {
         { group: "COLORS", target: "theme", key: "lineDim", type: "color", label: "separator" },
         { group: "COLORS", target: "theme", key: "critical", type: "color", label: "critical" },
         { group: "COLORS", target: "theme", key: "amber", type: "color", label: "amber accent" },
+        { group: "COLORS", target: "theme", key: "liveColor", type: "color", label: "live state colour (with live state in green)", introducedBy: "REDLINE" },
         { group: "COLORS", target: "theme", key: "surface", type: "color", label: "window / card / overlay body", introducedBy: "PORCELAIN" },
         { group: "COLORS", target: "theme", key: "desktop", type: "color", label: "empty desktop (transparent: same as the background)", introducedBy: "SLAB WORKSPACE" },
         { group: "LOOK", target: "theme", key: "shadowBlur", type: "int", min: 0, max: 60, label: "soft shadow blur (px, 0 = hard offset)", introducedBy: "PORCELAIN" },

@@ -140,7 +140,7 @@ static const std::vector<Dep> OPTIONAL = {
     {"font:Cormorant Garamond", "ttf-cormorant", "WONDERLAND and its variants"},
     {"font:Noto Sans", "noto-fonts", "fallback text"},
     {"font:JetBrainsMono Nerd Font", "ttf-jetbrains-mono-nerd", "terminal presets"},
-    {"font:Terminus", "terminus-font", "REDLINE"}};
+    {"font:Terminus", "terminus-font", "REDLINE, DAWNWATCH and MIASMA"}};
 static const char* POLKIT[] = {"/usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1", "/usr/lib/polkit-kde-authentication-agent-1"};
 
 static const std::string& fonts() {

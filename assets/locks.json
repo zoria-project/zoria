@@ -304,6 +304,28 @@
       ],
       "frame": null
     },
+    "dawnwatch": {
+      "background": "dawnwatch-rooftop-quiet.png",
+      "greeter": "dawnwatch-rooftop.png",
+      "blur": 0,
+      "brightness": 1.0,
+      "clock_font": [
+        "Terminus",
+        "DejaVu Sans Mono"
+      ],
+      "frame": null
+    },
+    "miasma": {
+      "background": "miasma-rooftop-quiet.png",
+      "greeter": "miasma-rooftop.png",
+      "blur": 0,
+      "brightness": 0.9,
+      "clock_font": [
+        "Terminus",
+        "DejaVu Sans Mono"
+      ],
+      "frame": null
+    },
     "oxide": {
       "background": null,
       "greeter": "oxide-workshop.png",

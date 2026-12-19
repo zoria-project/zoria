@@ -2683,3 +2683,8 @@ GLOAM (58, 60) are outside this count.
 201. **REDLINE has no sub-presets** (the user, 2026-12-18). Every other family has up to two (PRESETS D39: new ones
     in the spirit of D34, loosely after the family, never the folded old variants). New, so after the freeze: two
     concepts shown first, names offered as choices.
+    **Done, 2026-12-19 (PRESETS D53):** DAWNWATCH (the night over, a light look, the signs off at sunrise) and MIASMA
+    (the roof in a fog, magenta neon). Screenshot references for them wait for the user's look. Found on the way:
+    `theme.liveColor` had no knob, so a preset's live colour never reached the shell and REDLINE's live state showed
+    the default gaslamp green, not its teal; now a COLORS knob. REDLINE's control reference (tests/reference/
+    redline-control.png) still has the green: a new one waits for the user's look.

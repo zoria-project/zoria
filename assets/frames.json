@@ -961,6 +961,68 @@
       "win.default": "tiled",
       "win.placement": "smart"
     },
+    "dawnwatch": {
+      "border.width": 2,
+      "border.active": "#C4123F",
+      "border.inactive": "#CDC2D2",
+      "border.style": "single",
+      "radius": 6,
+      "gap.in": 6,
+      "gap.out": 10,
+      "shadow": {
+        "size": 14,
+        "dx": 0,
+        "dy": 0,
+        "color": "#1A142033"
+      },
+      "titlebar": {
+        "height": 26,
+        "bg": "#EBE5EE",
+        "fg": "#564A5F",
+        "fg_active": "#1A1420",
+        "font": "Terminus",
+        "size": 10,
+        "align": "left"
+      },
+      "buttons.layout": "icon:minimize,maximize,close",
+      "anim": {
+        "style": "fade",
+        "ms": 120
+      },
+      "win.default": "tiled",
+      "win.placement": "smart"
+    },
+    "miasma": {
+      "border.width": 2,
+      "border.active": "#E040FB",
+      "border.inactive": "#3A2F45",
+      "border.style": "single",
+      "radius": 6,
+      "gap.in": 6,
+      "gap.out": 10,
+      "shadow": {
+        "size": 14,
+        "dx": 0,
+        "dy": 0,
+        "color": "#E040FB55"
+      },
+      "titlebar": {
+        "height": 26,
+        "bg": "#17131C",
+        "fg": "#A397AE",
+        "fg_active": "#DDD3E6",
+        "font": "Terminus",
+        "size": 10,
+        "align": "left"
+      },
+      "buttons.layout": "icon:minimize,maximize,close",
+      "anim": {
+        "style": "fade",
+        "ms": 120
+      },
+      "win.default": "tiled",
+      "win.placement": "smart"
+    },
     "oxide": {
       "border.width": 2,
       "border.active": "#E5483F",
@@ -2024,6 +2086,36 @@
       "border": "#4A2A3E",
       "radius": 6,
       "focus": "#FF2A55",
+      "dark": true
+    },
+    "dawnwatch": {
+      "window": "#DFD7E3",
+      "base": "#EBE5EE",
+      "alt_base": "#F6F2F7",
+      "text": "#1A1420",
+      "dim": "#564A5F",
+      "highlight": "#C4123F",
+      "highlight_text": "#FFFFFF",
+      "link": "#2F5FA8",
+      "button": "#DFD7E3",
+      "border": "#B8AABF",
+      "radius": 6,
+      "focus": "#C4123F",
+      "dark": false
+    },
+    "miasma": {
+      "window": "#1E1925",
+      "base": "#17131C",
+      "alt_base": "#261F2E",
+      "text": "#DDD3E6",
+      "dim": "#A397AE",
+      "highlight": "#E040FB",
+      "highlight_text": "#17131C",
+      "link": "#8FA8FF",
+      "button": "#261F2E",
+      "border": "#4A3A58",
+      "radius": 6,
+      "focus": "#E040FB",
       "dark": true
     },
     "oxide": {
