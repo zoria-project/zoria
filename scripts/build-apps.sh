@@ -70,7 +70,7 @@ build cart Qt6Core Qt6DBus                     # CART's helpers: the Steam libra
 # Weles works without KDE. Use the installed syntax definitions when available.
 # Two programs from one source: zoria-weles, the desktop's editor (WELES_ZORIA: STYX, the ZORIA menu, windows as files
 # over FUSE), and weles-plain, the editor alone, for any desktop. They compile side by side.
-# Weles is a project of its own since 2026-12-19 (github.com/zoria-project/weles), like SHELLAC: built from the
+# Weles is a project of its own since 2026-12-19 (github.com/zoria-project/weles), like LACQUER: built from the
 # project when it is beside this checkout (or where WELES_SRC says), else from the copy kept here (vendor/weles,
 # scripts/vendor-weles.sh). STYX's rules come from tools/fs (plumber.hpp, on the include path); both programs keep
 # their things where they always had them in ZORIA, ~/.config/zoria (WELES_HOME_ZORIA for weles-plain).
@@ -124,16 +124,17 @@ part_of() { case $1 in index) echo index ;; *) echo "$1" ;; esac; }
 CXXFLAGS="${CXXFLAGS:-} -DINDEX_ZORIA" target=zoria-files build index Qt6Widgets
 )
 
-# SHELLAC, the music player, is a project of its own (~/Projects/shellac). ZORIA ships it: built from the project when
-# it is beside this checkout (or where SHELLAC_SRC says), else from the copy this repository carries (vendor/shellac,
-# kept equal to the project's last commit by scripts/vendor-shellac.sh). Here its program is bin/zoria-music, so that
+# LACQUER, the music player (SHELLAC until 2026-12-19), is a project of its own (~/Projects/lacquer,
+# github.com/zoria-project/lacquer). ZORIA ships it: built from the project when
+# it is beside this checkout (or where LACQUER_SRC says), else from the copy this repository carries (vendor/lacquer,
+# kept equal to the project's last commit by scripts/vendor-lacquer.sh). Here its program is bin/zoria-music, so that
 # scripts/app.sh music starts it like the others.
-build_shellac() {
+build_lacquer() {
     [ -z "$only" ] || [ "$only" = music ] || return 0
     [ -z "$chosen" ] || ! left_out music || return 0
-    s=${SHELLAC_SRC:-}
+    s=${LACQUER_SRC:-}
     if [ -z "$s" ]; then
-        if [ -z "${ZORIA_PACKAGING:-}" ] && [ -f "$HOME/Projects/shellac/build.sh" ]; then s="$HOME/Projects/shellac"; else s="$root/vendor/shellac"; fi
+        if [ -z "${ZORIA_PACKAGING:-}" ] && [ -f "$HOME/Projects/lacquer/build.sh" ]; then s="$HOME/Projects/lacquer"; else s="$root/vendor/lacquer"; fi
     fi
     [ -f "$s/build.sh" ] || return 0
     if [ "$stale" = 1 ] && [ -x "$out/zoria-music" ]; then
@@ -141,8 +142,8 @@ build_shellac() {
         [ -z "$newer" ] && return 0
     fi
     tmp=$(mktemp -d)
-    if sh "$s/build.sh" "$tmp"; then mv -f "$tmp/shellac" "$out/zoria-music"; rc=0; else rc=1; fi
+    if sh "$s/build.sh" "$tmp"; then mv -f "$tmp/lacquer" "$out/zoria-music"; rc=0; else rc=1; fi
     rmdir "$tmp" 2>/dev/null || true
     return $rc
 }
-build_shellac
+build_lacquer

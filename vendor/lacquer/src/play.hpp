@@ -1,6 +1,6 @@
-// play.hpp — SHELLAC's sound: libmpv plays (sound only, no window of its own), the equaliser is mpv's
+// play.hpp — LACQUER's sound: libmpv plays (sound only, no window of its own), the equaliser is mpv's
 // filter chain set while it plays, the levels shown are the real ones (ffmpeg's astats, read back from mpv), and the
-// desktop's media keys and panels reach it over MPRIS (org.mpris.MediaPlayer2.shellac) like any other player.
+// desktop's media keys and panels reach it over MPRIS (org.mpris.MediaPlayer2.lacquer) like any other player.
 #pragma once
 
 #include "core.hpp"
@@ -100,9 +100,10 @@ public:
         auto opt = [this](const char* k, const QByteArray& v) { mpv_set_option_string(mpv, k, v.constData()); };
         opt("config", "no"), opt("load-scripts", "no"), opt("vo", "null"), opt("vid", "no"), opt("audio-display", "no");
         opt("idle", "yes"), opt("keep-open", "no"), opt("terminal", "no"), opt("input-default-bindings", "no"), opt("ytdl", "no");
-        opt("audio-client-name", "SHELLAC");
+        opt("audio-client-name", "LACQUER");
         opt("gapless-audio", "yes"), opt("prefetch-playlist", "yes");          // the next song is opened before this one ends
-        QByteArray ao = qgetenv("SHELLAC_AO");               // the tests play into nothing
+        QByteArray ao = qgetenv("LACQUER_AO");               // the tests play into nothing
+        if (ao.isEmpty()) ao = qgetenv("SHELLAC_AO");        // its name until 2026-12-19
         if (ao.isEmpty()) ao = qgetenv("ZORIA_MUSIC_AO");
         if (ao.isEmpty()) ao = qgetenv("ZAIAC_MUSIC_AO");
         if (ao.isEmpty()) ao = qgetenv("REVISH_MUSIC_AO");
@@ -334,7 +335,7 @@ public:
 
     bool start() {
         QDBusConnection bus = QDBusConnection::sessionBus();
-        if (!bus.isConnected() || !bus.registerService("org.mpris.MediaPlayer2.shellac")) return false;
+        if (!bus.isConnected() || !bus.registerService("org.mpris.MediaPlayer2.lacquer")) return false;
         bus.registerVirtualObject("/org/mpris/MediaPlayer2", this);
         e->changed.push_back([this] { announce(); });
         return true;
@@ -343,7 +344,7 @@ public:
     QVariantMap metadata() const {
         QVariantMap m;
         const Track* t = e->current();
-        m["mpris:trackid"] = QVariant::fromValue(QDBusObjectPath(t ? QString("/org/shellac/track/%1").arg(e->at) : "/org/mpris/MediaPlayer2/TrackList/NoTrack"));
+        m["mpris:trackid"] = QVariant::fromValue(QDBusObjectPath(t ? QString("/org/lacquer/track/%1").arg(e->at) : "/org/mpris/MediaPlayer2/TrackList/NoTrack"));
         if (!t && e->at >= 0 && e->at < e->queue.size()) {           // a stream: what it says is on
             m["xesam:title"] = e->streamTitle.isEmpty() ? e->queue[e->at] : e->streamTitle;
             m["xesam:url"] = e->queue[e->at];
@@ -359,7 +360,7 @@ public:
         return m;
     }
     QVariantMap root() const {
-        return {{"CanQuit", true}, {"CanRaise", true}, {"HasTrackList", false}, {"Identity", "SHELLAC"}, {"DesktopEntry", "shellac"},
+        return {{"CanQuit", true}, {"CanRaise", true}, {"HasTrackList", false}, {"Identity", "LACQUER"}, {"DesktopEntry", "lacquer"},
                 {"SupportedUriSchemes", QStringList{"file"}}, {"SupportedMimeTypes", QStringList{"audio/mpeg", "audio/flac", "audio/ogg"}}};
     }
     QVariantMap player() const {

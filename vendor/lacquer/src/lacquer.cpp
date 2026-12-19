@@ -1,32 +1,32 @@
-// shellac.cpp — SHELLAC: Songs, History, Equaliser, Library, Lists, Albums, Cues. A music player. The
+// lacquer.cpp — LACQUER, a music player (SHELLAC until 2026-12-19). The
 // A program of its own (it began inside the ReviSH desktop shell and still wears that shell's look when it runs in
 // one): a library by genre, artist and album read from the tags,
 // playlists and automatic playlists, ratings and play counts, a queue, and a ten-band equaliser with profiles
 // (core.hpp), played by libmpv and reachable from the desktop's media keys (play.hpp), in a window with a
 // normal application menu and the shell's look (ui.hpp).
 //
-//   shellac [FILE...]                        the window; files given are played
-//   shellac --shot FILE.png [DIR...]         the window drawn into a picture (for a look, and the tests), then gone
-//   shellac --shot-now FILE.png [DIR...]     the same, with "now playing" over the whole window
-//   shellac --play-check FILE [PROFILE]      plays a moment and says what happened, as JSON (for the tests)
-//   shellac --stream-check URL               plays a station until sound comes (20 s at most): playing, codec, level
-//   shellac --gapless-check FILE FILE        plays the first to its end and says how the second began
-//   shellac --seek-check FILE                skips and clicks through a song and says where it was each time
-//   shellac --station list | add NAME URL | remove URL
-//   shellac --feed-parse FILE.xml URL        what a podcast feed holds (no network: the file is read)
-//   shellac --retag FILE KEY=VALUE...        writes tags (title, artist, album_artist, album, genre, track, disc, date)
+//   lacquer [FILE...]                        the window; files given are played
+//   lacquer --shot FILE.png [DIR...]         the window drawn into a picture (for a look, and the tests), then gone
+//   lacquer --shot-now FILE.png [DIR...]     the same, with "now playing" over the whole window
+//   lacquer --play-check FILE [PROFILE]      plays a moment and says what happened, as JSON (for the tests)
+//   lacquer --stream-check URL               plays a station until sound comes (20 s at most): playing, codec, level
+//   lacquer --gapless-check FILE FILE        plays the first to its end and says how the second began
+//   lacquer --seek-check FILE                skips and clicks through a song and says where it was each time
+//   lacquer --station list | add NAME URL | remove URL
+//   lacquer --feed-parse FILE.xml URL        what a podcast feed holds (no network: the file is read)
+//   lacquer --retag FILE KEY=VALUE...        writes tags (title, artist, album_artist, album, genre, track, disc, date)
 // A second start hands its files to the one that runs (over MPRIS) and ends.
 //
-//   shellac --scan DIR...                    read the library; prints how much there is
-//   shellac --tracks DIR...                  every track as JSON
-//   shellac --eq list | af NAME | use NAME | save NAME G31 G62 G125 G250 G500 G1k G2k G4k G8k G16k | forget NAME
-//   shellac --rate FILE 0..5 | --played FILE | --stats FILE
-//   shellac --playlist list | show NAME | add NAME FILE... | remove NAME
-//   shellac --auto list | show NAME DIR...
-//   shellac --debug-theme [mix A B,T | rgba C ALPHA] | --debug-tags FILE...      (for the tests)
+//   lacquer --scan DIR...                    read the library; prints how much there is
+//   lacquer --tracks DIR...                  every track as JSON
+//   lacquer --eq list | af NAME | use NAME | save NAME G31 G62 G125 G250 G500 G1k G2k G4k G8k G16k | forget NAME
+//   lacquer --rate FILE 0..5 | --played FILE | --stats FILE
+//   lacquer --playlist list | show NAME | add NAME FILE... | remove NAME
+//   lacquer --auto list | show NAME DIR...
+//   lacquer --debug-theme [mix A B,T | rgba C ALPHA] | --debug-tags FILE...      (for the tests)
 #include "theme.hpp"
 #include "ui.hpp"
-#include "icon.gen.hpp"       // made by build.sh from packaging/shellac.svg
+#include "icon.gen.hpp"       // made by build.sh from packaging/lacquer.svg
 
 #include <QDBusConnectionInterface>
 
@@ -39,11 +39,11 @@ extern "C" {
 static void put(const QJsonDocument& d) { printf("%s\n", d.toJson(QJsonDocument::Indented).constData()); }
 static void put(const QJsonObject& o) { put(QJsonDocument(o)); }
 static void put(const QJsonArray& a) { put(QJsonDocument(a)); }
-static int fail(const QString& why) { fprintf(stderr, "shellac: %s\n", qPrintable(why)); return 1; }
+static int fail(const QString& why) { fprintf(stderr, "lacquer: %s\n", qPrintable(why)); return 1; }
 static QJsonObject shown(const music::Track& t) { QJsonObject o = t.json(); o.remove("m"); return o; }
 
 static int usage() {
-    fprintf(stderr, "usage: shellac --scan DIR... | --tracks DIR... | --eq list|af NAME|use NAME|save NAME G×10|forget NAME\n"
+    fprintf(stderr, "usage: lacquer --scan DIR... | --tracks DIR... | --eq list|af NAME|use NAME|save NAME G×10|forget NAME\n"
                     "       | --rate FILE N | --played FILE | --stats FILE | --playlist list|show NAME|add NAME FILE...|remove NAME\n"
                     "       | --auto list|show NAME DIR...\n");
     return 2;
@@ -52,26 +52,26 @@ static int usage() {
 // the window (or its picture, or a moment of playing): everything that needs the toolkit
 static int gui(int argc, char** argv, QStringList args) {
     QApplication app(argc, argv);
-    app.setApplicationName("shellac");
+    app.setApplicationName("lacquer");
     // its icon: the installed one (the desktop's icon theme may restyle it), else the one built into the program
-    QIcon icon = QIcon::fromTheme("shellac");
-    if (icon.isNull()) { QPixmap pm; if (pm.loadFromData(QByteArray(SHELLAC_ICON_SVG), "SVG")) icon = QIcon(pm); }
+    QIcon icon = QIcon::fromTheme("lacquer");
+    if (icon.isNull()) { QPixmap pm; if (pm.loadFromData(QByteArray(LACQUER_ICON_SVG), "SVG")) icon = QIcon(pm); }
     app.setWindowIcon(icon);
-    app.setDesktopFileName("shellac");
+    app.setDesktopFileName("lacquer");
     const QString mode = !args.isEmpty() && args[0].startsWith("--") ? args.takeFirst() : QString();
-    if (mode.isEmpty()) {                                           // one SHELLAC: a second start hands over its files and ends
+    if (mode.isEmpty()) {                                           // one LACQUER: a second start hands over its files and ends
         QDBusConnection bus = QDBusConnection::sessionBus();
-        if (bus.isConnected() && bus.interface() && bus.interface()->isServiceRegistered("org.mpris.MediaPlayer2.shellac")) {
+        if (bus.isConnected() && bus.interface() && bus.interface()->isServiceRegistered("org.mpris.MediaPlayer2.lacquer")) {
             for (const QString& a : args)
-                bus.call(QDBusMessage::createMethodCall("org.mpris.MediaPlayer2.shellac", "/org/mpris/MediaPlayer2", "org.mpris.MediaPlayer2.Player", "OpenUri")
+                bus.call(QDBusMessage::createMethodCall("org.mpris.MediaPlayer2.lacquer", "/org/mpris/MediaPlayer2", "org.mpris.MediaPlayer2.Player", "OpenUri")
                          << QUrl::fromLocalFile(QFileInfo(a).absoluteFilePath()).toString());
-            bus.call(QDBusMessage::createMethodCall("org.mpris.MediaPlayer2.shellac", "/org/mpris/MediaPlayer2", "org.mpris.MediaPlayer2", "Raise"));
+            bus.call(QDBusMessage::createMethodCall("org.mpris.MediaPlayer2.lacquer", "/org/mpris/MediaPlayer2", "org.mpris.MediaPlayer2", "Raise"));
             return 0;
         }
     }
     music::Engine engine;
     if (!engine.start()) return fail(engine.error);
-    if (mode == "--play-check") {                                   // a moment of real playing, into whatever SHELLAC_AO says
+    if (mode == "--play-check") {                                   // a moment of real playing, into whatever LACQUER_AO says
         if (args.isEmpty()) return usage();
         const QString file = QFileInfo(args[0]).absoluteFilePath();
         if (args.size() > 1) engine.useProfile(args[1]);
@@ -198,8 +198,8 @@ static int gui(int argc, char** argv, QStringList args) {
     return app.exec();
 }
 
-// SHELLAC kept its files under "revish-music" while it lived inside ReviSH: they move over once, whole, and only when
-// nothing is under the new name yet (nothing is ever merged or overwritten).
+// LACQUER was SHELLAC until 2026-12-19 (its files under "shellac"), and "revish-music" while it lived inside ReviSH:
+// they move over once, whole, and only when nothing is under the new name yet (nothing is ever merged or overwritten).
 static void migrate() {
     using namespace music;
     const std::pair<QString, QString> homes[] = {
@@ -207,14 +207,15 @@ static void migrate() {
         {envDir("XDG_DATA_HOME", QDir::homePath() + "/.local/share"), "data"}, {configHome(), "config"}};
     for (auto& [base, kind] : homes) {
         Q_UNUSED(kind);
-        QString was = base + "/revish-music", now = base + "/shellac";
-        if (QFileInfo(was).isDir() && !QFileInfo::exists(now)) QDir().rename(was, now);
+        const QString now = base + "/lacquer";
+        for (const char* old : {"/shellac", "/revish-music"})
+            if (QFileInfo(base + old).isDir() && !QFileInfo::exists(now)) QDir().rename(base + old, now);
     }
     // its settings also sat inside a ReviSH session's private folder (under either name): they come out to the user's own
     QString session = envDir("XDG_CONFIG_HOME", QDir::homePath() + "/.config");
     if (session != configHome() && !QFileInfo::exists(configDir())) {
         QDir().mkpath(configHome());
-        for (const char* name : {"/shellac", "/revish-music"})
+        for (const char* name : {"/lacquer", "/shellac", "/revish-music"})
             if (QFileInfo(session + name).isDir() && !QFileInfo::exists(configDir())) {
                 if (!QDir().rename(session + name, configDir())) {            // another file system: copied, the old one left where it is
                     QDir().mkpath(configDir());
@@ -242,7 +243,7 @@ int main(int argc, char** argv) {
         else printf("%s\n", QJsonDocument(apptheme::json(apptheme::load())).toJson(QJsonDocument::Compact).constData());
         return 0;
     }
-    if (cmd == "--icon") { fputs(SHELLAC_ICON_SVG, stdout); return 0; }     // the icon it carries, as SVG
+    if (cmd == "--icon") { fputs(LACQUER_ICON_SVG, stdout); return 0; }     // the icon it carries, as SVG
     if (cmd == "--debug-tags") {
         std::vector<music::Track> ts;
         for (const QString& f : args) ts.push_back(music::readTags(f));

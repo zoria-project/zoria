@@ -1,6 +1,6 @@
-// ui.hpp — SHELLAC's window: a normal application menu, the library as genre / artist / album panes over
+// ui.hpp — LACQUER's window: a normal application menu, the library as genre / artist / album panes over
 // the track list, the sources at the side (the library, the queue, the automatic playlists, your playlists), the
-// equaliser with its profiles, and the playing bar with the album's picture and the real levels. Inside a ReviSH session it wears the
+// equaliser with its profiles, and the playing bar with the album's picture and the real levels. Inside a ZORIA session it wears the
 // shell's look (theme.hpp reads the file the shell writes) and changes with it while it runs; anywhere else it has a
 // look of its own.
 #pragma once
@@ -256,11 +256,11 @@ inline QString chooseFile(QWidget* parent, const QString& title, const QString& 
     return d.exec() == QDialog::Accepted && !d.selectedFiles().isEmpty() ? d.selectedFiles().first() : QString();
 }
 
-// Outside a ReviSH session there is no look to follow (the shell has written none): SHELLAC then wears its own, a dark
+// Outside a ZORIA session there is no look to follow (the shell has written none): LACQUER then wears its own, a dark
 // slate with the amber of a valve's glow and the system's font. Inside one, the shell's look is taken as it is.
 inline apptheme::Theme ownLook(apptheme::Theme t) {
     if (QFile::exists(apptheme::path())) return t;
-    t.preset = "SHELLAC", t.dark = true;
+    t.preset = "LACQUER", t.dark = true;
     t.bg = "#14161a", t.bgAlt = "#1b1e24", t.bgRaised = "#252932", t.surface = "#1b1e24";
     t.fg = "#eceef2", t.fgDim = "#9aa0ab", t.fgFaint = "#5d636e", t.line = "#c9a45a", t.lineDim = "#2f343d";
     t.accent = "#f0a53a", t.onAccent = "#17120a", t.critical = "#ff5f56", t.amber = "#f0c24a", t.live = "#f0a53a";
@@ -314,7 +314,7 @@ public:
 
     explicit Window(Engine* engine) : e(engine), levels(new Levels(engine)), bigLevels(new Levels(engine)) {
         cfg = readObject(cfgFile);
-        setWindowTitle("SHELLAC");
+        setWindowTitle("LACQUER");
         resize(1040, 680);
         build();
         menus();
@@ -643,7 +643,7 @@ public:
                                                     "Ctrl+Right / Ctrl+Left  five seconds on / back (with Shift: thirty)\nCtrl+K  go to a time\nCtrl+F  find\nCtrl+B  the panes\nCtrl+G  the equaliser\nCtrl+L  now playing\nCtrl+J  go to the playing song\nCtrl+T  edit tags\n"
                                                     "Delete  out of the queue\nF5  read the library again");
         });
-        add(m, "About", {}, [this] { tellUser(this, "SHELLAC", "SHELLAC: Songs, History, Equaliser, Library, Lists, Albums, Cues.\nReviSH's music player.\nYour library, your playlists and your equaliser are files of your own; nothing is sent anywhere."); });
+        add(m, "About", {}, [this] { tellUser(this, "LACQUER", "LACQUER, a music player.\nYour library, your playlists and your equaliser are files of your own; nothing is sent anywhere."); });
     }
 
     // ---------------------------------------------------------------- the look
@@ -1060,7 +1060,7 @@ QStatusBar { background: %3; color: %4; }
         statusBar()->showMessage("asking " + QUrl(url).host() + "…");
         QNetworkRequest req{QUrl(url)};
         req.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
-        req.setHeader(QNetworkRequest::UserAgentHeader, "shellac");
+        req.setHeader(QNetworkRequest::UserAgentHeader, "lacquer");
         QNetworkReply* reply = net.get(req);
         QObject::connect(reply, &QNetworkReply::finished, this, [this, reply, url, go] {
             reply->deleteLater();
@@ -1246,7 +1246,7 @@ QStatusBar { background: %3; color: %4; }
         QString state = QString("%1/%2/%3").arg(e->playing()).arg(e->shuffle).arg(e->repeat);
         if (state != signsFor) { signsFor = state; paintSigns(); }
         if (vol->value() != int(e->volume)) { vol->blockSignals(true); vol->setValue(int(std::min(100.0, e->volume))); vol->blockSignals(false); }
-        setWindowTitle(t ? what + " — " + t->trackartist : "SHELLAC");
+        setWindowTitle(t ? what + " — " + t->trackartist : "LACQUER");
         QString path = e->currentPath();
         if (path != coverFor) {
             coverFor = path;

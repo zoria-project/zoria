@@ -1,7 +1,7 @@
 // The disk format stays flat. Metadata is never a setting, a preset override or a dirty row.
 .pragma library
 
-var version = 2
+var version = 3
 
 // 2 (2026-12-18): the shell's own programs under its earlier names (revish-files, zaiac-files …) are zoria-*; SHELLAC
 // was revish-music. Pins, the file manager and any list or map of them, at any depth (ROADMAP 189: INDEX's pin).
@@ -13,6 +13,14 @@ function earlierApps(v) {
     }
     if (Array.isArray(v)) return v.map(earlierApps)
     if (v && typeof v === "object") { var o = {}; for (var k in v) o[k] = earlierApps(v[k]); return o }
+    return v
+}
+
+// 3 (2026-12-19): SHELLAC is LACQUER, its menu entry lacquer.desktop and its window lacquer.
+function lacquer(v) {
+    if (v === "shellac" || v === "shellac.desktop") return v.replace("shellac", "lacquer")
+    if (Array.isArray(v)) return v.map(lacquer)
+    if (v && typeof v === "object") { var o = {}; for (var k in v) o[k] = lacquer(v[k]); return o }
     return v
 }
 
@@ -31,6 +39,8 @@ function decode(text) {
     }
     if (from < 2)
         for (var k in data) data[k] = earlierApps(data[k])
+    if (from < 3)
+        for (var k3 in data) data[k3] = lacquer(data[k3])
     return { error: "", values: data }
 }
 

@@ -34,7 +34,7 @@ class Keeping(unittest.TestCase):
         import re
         m = read("services/Media.qml")
         pattern = re.compile(m.split("readonly property var notMusic: /")[1].split("/\n")[0])
-        for music in ("spotify Spotify org.mpris.MediaPlayer2.spotify", "shellac SHELLAC org.mpris.MediaPlayer2.shellac",
+        for music in ("spotify Spotify org.mpris.MediaPlayer2.spotify", "lacquer LACQUER org.mpris.MediaPlayer2.lacquer",
                       "org.gnome.Rhythmbox3 Rhythmbox org.mpris.MediaPlayer2.rhythmbox", "audacious", "strawberry", "elisa", "mpd"):
             self.assertIsNone(pattern.search(music.lower()), music)
         for other in ("firefox Firefox org.mpris.MediaPlayer2.firefox.instance_1_124", "chromium", "google-chrome", "brave-browser",
@@ -49,7 +49,7 @@ class Keeping(unittest.TestCase):
         pattern = re.compile(m.split("readonly property var browsers: /")[1].split("/\n")[0])
         for b in ("firefox Firefox org.mpris.MediaPlayer2.firefox.instance_1_124", "chromium", "google-chrome", "brave-browser", "plasma-browser-integration", "dragnet"):
             self.assertIsNotNone(pattern.search(b.lower()), b)
-        for player in ("spotify Spotify org.mpris.MediaPlayer2.spotify", "shellac SHELLAC org.mpris.MediaPlayer2.shellac", "mpv mpv org.mpris.MediaPlayer2.mpv",
+        for player in ("spotify Spotify org.mpris.MediaPlayer2.spotify", "lacquer LACQUER org.mpris.MediaPlayer2.lacquer", "mpv mpv org.mpris.MediaPlayer2.mpv",
                        "vlc VLC media player", "org.gnome.Rhythmbox3 Rhythmbox", "elisa", "haruna"):
             self.assertIsNone(pattern.search(player.lower()), player)              # video players stay: they are players
         self.assertIn("(Mpris.players.values || []).filter(p => Config.mediaBrowsers || !isBrowser(p))", m)

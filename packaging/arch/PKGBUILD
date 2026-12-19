@@ -13,7 +13,7 @@ url="https://github.com/zoria-project/zoria"
 license=(MPL-2.0)
 # the same shell under its earlier names: this one takes their place (pacman -U swaps them)
 provides=(revish zaiac)
-conflicts=(revish zaiac weles shellac)   # weles, shellac: ZORIA carries both as /usr/bin/weles and /usr/bin/shellac
+conflicts=(revish zaiac weles shellac lacquer)   # weles, lacquer: ZORIA carries both as /usr/bin/weles and /usr/bin/lacquer (shellac: its name until 2026-12-19)
 replaces=(revish zaiac)
 install=zoria.install       # after the swap: what is left to do, printed (the login screen's theme name)
 depends=(
@@ -78,7 +78,7 @@ build() {
     sh scripts/build-helper.sh "$PWD/bin"
     sh scripts/build-imaging.sh "$PWD/bin"
     sh scripts/build-fs.sh "$PWD/bin"
-    ZORIA_PACKAGING=1 sh scripts/build-apps.sh "$PWD/bin"      # SHELLAC from the copy carried here (vendor/shellac), never from a folder beside the build
+    ZORIA_PACKAGING=1 sh scripts/build-apps.sh "$PWD/bin"      # LACQUER from the copy carried here (vendor/lacquer), never from a folder beside the build
     if pkg-config --exists wayfire; then sh scripts/build-wayfire-deco.sh "$PWD/wayfire-plugins"; fi   # no Wayfire here: no frames to build
 }
 
@@ -92,7 +92,7 @@ check() {
     [ -x bin/zoria-weles ] && [ -x bin/weles-plain ]
     [ -x bin/zoria-files ]
     [ -x bin/zoria-music ]
-    # it runs, and it is SHELLAC: asked in folders of the build's own, never the builder's (it would move its old files)
+    # it runs, and it is LACQUER: asked in folders of the build's own, never the builder's (it would move its old files)
     local probe; probe=$(mktemp -d)
     env -i PATH="$PATH" HOME="$probe" XDG_CONFIG_HOME="$probe/c" XDG_STATE_HOME="$probe/s" XDG_DATA_HOME="$probe/d" XDG_CACHE_HOME="$probe/k" \
         bin/zoria-music --eq list | grep -q '"Headphones"'
@@ -127,12 +127,12 @@ package() {
     install -Dm755 bin/zoria-weles "$pkgdir/usr/lib/zoria/zoria-weles"       # Weles, the code editor (MIN until 2026-12-13)
     install -Dm755 bin/weles-plain "$pkgdir/usr/lib/zoria/weles-plain"         # the same editor without ZORIA: no STYX, no windows as files
     install -Dm755 bin/zoria-files "$pkgdir/usr/lib/zoria/zoria-files"       # INDEX, the file manager (its menu entry is staged below)
-    install -Dm755 bin/zoria-music "$pkgdir/usr/lib/zoria/zoria-music"       # SHELLAC, the music player (a project of its own, shipped here: vendor/shellac)
+    install -Dm755 bin/zoria-music "$pkgdir/usr/lib/zoria/zoria-music"       # LACQUER, the music player (a project of its own, shipped here: vendor/lacquer)
     install -d "$pkgdir/usr/bin"
     ln -s /usr/lib/zoria/zoria-weles "$pkgdir/usr/bin/weles"
     ln -s /usr/lib/zoria/zoria-weles "$pkgdir/usr/bin/min"                    # its first name
     ln -s /usr/lib/zoria/weles-plain "$pkgdir/usr/bin/weles-plain"
-    ln -s /usr/lib/zoria/zoria-music "$pkgdir/usr/bin/shellac"                # also by its own name, on any desktop
+    ln -s /usr/lib/zoria/zoria-music "$pkgdir/usr/bin/lacquer"                # also by its own name, on any desktop
     install -Dm755 bin/zoria-nox "$pkgdir/usr/lib/zoria/zoria-nox"           # the local agent (Qt Core and Network)
     install -Dm755 bin/zoria-raven "$pkgdir/usr/lib/zoria/zoria-raven"       # files over the network (Qt Core and Network; openssl makes its certificate)
     install -Dm755 bin/zoria-cart "$pkgdir/usr/lib/zoria/zoria-cart"         # CART's helpers: Steam, files, thumbnails, the pad, MPRIS (Qt Core and D-Bus)
@@ -145,7 +145,7 @@ package() {
         install -Dm644 wayfire-plugins/zoria-deco.version "$pkgdir/usr/lib/zoria/zoria-deco.version"
     fi
 
-    # DRAGNET, INDEX, Weles and SHELLAC in the application menu, with their icons
+    # TRAWL, INDEX, Weles and LACQUER in the application menu, with their icons
     bin/zoria-helper app-entries stage /usr/share/zoria "$pkgdir" >/dev/null
 
     # the login-screen entries

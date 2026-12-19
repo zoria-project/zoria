@@ -399,19 +399,19 @@ static std::string partOf(const std::string& file) {
     if (file == "dragnet.desktop") return "trawl";
     if (file == "zoria-weles.desktop") return "weles";
     if (file == "zoria-files.desktop") return "index";
-    if (file == "shellac.desktop") return "lacquer";
+    if (file == "lacquer.desktop") return "lacquer";
     if (startsWith(file, "zoria-nox")) return "nox";
     if (file == "zoria-raven.nemo_action") return "raven";
     return "";
 }
 static std::function<bool(const std::string&)> g_keep = [](const std::string&) { return true; };
-static const char* ENTRIES[] = {"dragnet.desktop", "zoria-weles.desktop", "zoria-files.desktop", "shellac.desktop", "zoria-settings.desktop"};
-static const char* ICONS[] = {"zoria-dragnet.svg", "zoria-files.svg", "zoria-weles.svg", "shellac.svg", "zoria.svg"};   // zoria.svg: the shell's own mark (the session entries name it)
+static const char* ENTRIES[] = {"dragnet.desktop", "zoria-weles.desktop", "zoria-files.desktop", "lacquer.desktop", "zoria-settings.desktop"};
+static const char* ICONS[] = {"zoria-dragnet.svg", "zoria-files.svg", "zoria-weles.svg", "lacquer.svg", "zoria.svg"};   // zoria.svg: the shell's own mark (the session entries name it)
 // GLOAM and GRINDER were set aside as projects of their own (2026-12-09): the entries and icons an earlier install
 // wrote for them are taken away with the rest, so no menu entry is left pointing at a program that is gone. Only an
 // entry that names this shell's launcher is ours to take (a GLOAM installed by itself keeps its own).
-static const char* FORMER_ENTRIES[] = {"gloam.desktop", "revish-grinder.desktop", "revish-music.desktop", "revish-min.desktop"};
-static const char* FORMER_ICONS[] = {"revish-gloam.svg", "revish-grinder.svg", "revish-music.svg"};
+static const char* FORMER_ENTRIES[] = {"gloam.desktop", "revish-grinder.desktop", "revish-music.desktop", "revish-min.desktop", "shellac.desktop"};
+static const char* FORMER_ICONS[] = {"revish-gloam.svg", "revish-grinder.svg", "revish-music.svg", "shellac.svg"};   // shellac: LACQUER's name until 2026-12-19
 // The entries, icons and Nemo actions of today under the shell's earlier names (ROADMAP 75: revish-files.desktop,
 // zaiac-files.svg …) go too: an entry or action only when it runs one of the shell's scripts or programs.
 static const char* EARLIER[] = {"revish", "zaiac"};
@@ -429,7 +429,8 @@ static std::vector<std::string> earlierNames(const char* name) {        // zoria
 static bool formerOurs(const std::string& path) {
     std::string text = readFile(path);
     return text.find("/scripts/app.sh gloam") != std::string::npos || text.find("ipc call panel open beat") != std::string::npos
-        || text.find("StartupWMClass=revish-music") != std::string::npos || text.find("/scripts/app.sh min") != std::string::npos;
+        || text.find("StartupWMClass=revish-music") != std::string::npos || text.find("/scripts/app.sh min") != std::string::npos
+        || (text.find("StartupWMClass=shellac") != std::string::npos && text.find("/scripts/app.sh music") != std::string::npos);
 }
 static std::vector<std::string> removeFormer() {
     std::vector<std::string> gone;

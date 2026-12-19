@@ -1,4 +1,4 @@
-"""SHELLAC's core (src/core.hpp, through the program): the library read from tags, ratings and
+"""LACQUER's core (src/core.hpp, through the program): the library read from tags, ratings and
 plays, playlists, automatic playlists and the equaliser's profiles. Sound files are made here with ffmpeg; every
 folder is temporary, nothing of the user's music or settings is read or written."""
 import json
@@ -12,11 +12,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 # the program under test: this project's own build, or the one a caller names (ReviSH tests the copy it ships)
-MUSIC = Path(os.environ.get("SHELLAC_BIN") or ROOT / "bin/shellac")
+MUSIC = Path(os.environ.get("LACQUER_BIN") or ROOT / "bin/lacquer")
 
 
 def build():
-    if os.environ.get("SHELLAC_BIN"):
+    if os.environ.get("LACQUER_BIN"):
         return subprocess.CompletedProcess([], 0, "", "")
     return subprocess.run(["sh", str(ROOT / "build.sh")], capture_output=True, text=True)
 
@@ -27,7 +27,7 @@ class Core(unittest.TestCase):
     def setUpClass(cls):
         built = build()
         if built.returncode != 0 or not MUSIC.exists():
-            raise unittest.SkipTest("shellac cannot be built here: " + built.stderr[-200:])
+            raise unittest.SkipTest("lacquer cannot be built here: " + built.stderr[-200:])
         cls.tmp = tempfile.TemporaryDirectory()
         cls.lib = Path(cls.tmp.name) / "library"
 
@@ -102,7 +102,7 @@ class Core(unittest.TestCase):
 
     def test_the_cache_is_used_until_a_file_changes(self):
         self.out("--scan", str(self.lib))
-        cache = Path(self.home.name) / "cache/shellac/library.json"
+        cache = Path(self.home.name) / "cache/lacquer/library.json"
         db = json.loads(cache.read_text())
         db[self.tram]["title"] = "from the cache"
         cache.write_text(json.dumps(db))
@@ -123,7 +123,7 @@ class Core(unittest.TestCase):
         self.out("--playlist", "add", "Night drive", self.glass, self.tram)
         self.out("--playlist", "add", "Night drive", self.frost)
         self.assertEqual(self.out("--playlist", "show", "Night drive"), [self.glass, self.tram, self.frost])
-        f = Path(self.home.name) / "data/shellac/playlists/Night drive.m3u8"
+        f = Path(self.home.name) / "data/lacquer/playlists/Night drive.m3u8"
         self.assertEqual(f.read_text(), "#EXTM3U\n" + "\n".join([self.glass, self.tram, self.frost]) + "\n")
         self.assertEqual(self.out("--playlist", "list"), ["Night drive"])
         self.out("--playlist", "add", "../../escape", self.glass)                 # a name is a name, never a path
@@ -185,7 +185,7 @@ class Sources(unittest.TestCase):
     def setUpClass(cls):
         built = build()
         if built.returncode != 0 or not MUSIC.exists():
-            raise unittest.SkipTest("shellac cannot be built here: " + built.stderr[-200:])
+            raise unittest.SkipTest("lacquer cannot be built here: " + built.stderr[-200:])
 
     def setUp(self):
         self.home = tempfile.TemporaryDirectory()
@@ -211,10 +211,10 @@ class Sources(unittest.TestCase):
         got = json.loads(self.run_("--station", "list").stdout)                                   # removed stays removed; theirs is kept
         self.assertEqual([s["url"] for s in got], [s["url"] for s in shipped[1:]] + ["https://radio.example/mine"])
 
-    @unittest.skipUnless(os.environ.get("SHELLAC_NET") == "1", "plays real stations from the network: SHELLAC_NET=1")
+    @unittest.skipUnless(os.environ.get("LACQUER_NET") == "1", "plays real stations from the network: LACQUER_NET=1")
     def test_every_station_that_comes_along_plays_and_sends_flac(self):
         for st in json.loads(self.run_("--station", "shipped").stdout):
-            heard = json.loads(subprocess.run([str(MUSIC), "--stream-check", st["url"]], env={**self.env, "SHELLAC_AO": "null", "QT_QPA_PLATFORM": "offscreen"},
+            heard = json.loads(subprocess.run([str(MUSIC), "--stream-check", st["url"]], env={**self.env, "LACQUER_AO": "null", "QT_QPA_PLATFORM": "offscreen"},
                                               capture_output=True, text=True, timeout=60).stdout)
             self.assertTrue(heard["playing"] and heard["level"] > 0 and heard["codec"] == "flac", (st, heard))
 
@@ -270,7 +270,7 @@ class Sources(unittest.TestCase):
         old = [p for p in kept if p != song]
         self.assertEqual(len(old), 1, [str(p) for p in kept])                                    # in the Trash (the test's own) or beside it
         self.assertEqual(old[0].read_bytes(), before)
-        self.assertEqual(list(song.parent.glob(".*shellac-tags*")), [])                            # nothing half written is left
+        self.assertEqual(list(song.parent.glob(".*lacquer-tags*")), [])                            # nothing half written is left
         self.assertNotEqual(self.run_("--retag", str(song), "comment=nope").returncode, 0)          # only the tags it knows
         self.assertNotEqual(self.run_("--retag", str(Path(self.home.name) / "missing.flac"), "title=x").returncode, 0)
         text = Path(self.home.name) / "music/notes.txt"
@@ -281,13 +281,13 @@ class Sources(unittest.TestCase):
 
 @unittest.skipUnless(shutil.which("ffmpeg"), "ffmpeg is not installed")
 class Playing(unittest.TestCase):
-    """The player itself: a moment of real playing (into no sound card: SHELLAC_AO=null), the window drawn offscreen,
+    """The player itself: a moment of real playing (into no sound card: LACQUER_AO=null), the window drawn offscreen,
     and the desktop's way in (MPRIS) on a session bus of the test's own."""
     @classmethod
     def setUpClass(cls):
         built = build()
         if built.returncode != 0 or not MUSIC.exists():
-            raise unittest.SkipTest("shellac cannot be built here: " + built.stderr[-200:])
+            raise unittest.SkipTest("lacquer cannot be built here: " + built.stderr[-200:])
         cls.tmp = tempfile.TemporaryDirectory()
         cls.lib = Path(cls.tmp.name) / "library"
         cls.songs = []
@@ -308,7 +308,7 @@ class Playing(unittest.TestCase):
         self.home = tempfile.TemporaryDirectory()
         h = self.home.name
         self.env = {"HOME": h, "XDG_CACHE_HOME": h + "/cache", "XDG_STATE_HOME": h + "/state", "XDG_DATA_HOME": h + "/data", "XDG_CONFIG_HOME": h + "/config",
-                    "XDG_RUNTIME_DIR": h, "PATH": os.environ["PATH"], "QT_QPA_PLATFORM": "offscreen", "SHELLAC_AO": "null"}
+                    "XDG_RUNTIME_DIR": h, "PATH": os.environ["PATH"], "QT_QPA_PLATFORM": "offscreen", "LACQUER_AO": "null"}
 
     def tearDown(self):
         self.home.cleanup()
@@ -386,7 +386,7 @@ class Playing(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which("dbus-run-session") and shutil.which("gdbus"), "no private session bus to be had")
     def test_the_desktop_reaches_it(self):
-        dest, obj = "org.mpris.MediaPlayer2.shellac", "/org/mpris/MediaPlayer2"
+        dest, obj = "org.mpris.MediaPlayer2.lacquer", "/org/mpris/MediaPlayer2"
         script = f'''
 "{MUSIC}" "{self.songs[0]}" "{self.songs[1]}" >/dev/null 2>&1 &
 pid=$!
@@ -415,32 +415,32 @@ exit 0
         self.assertIn("'xesam:title': <'One'>", out.get("meta1", ""))
         self.assertIn("'mpris:artUrl': <'file://", out.get("meta1", ""))            # the album's picture, as a file a panel can show
         art = out["meta1"].split("'mpris:artUrl': <'file://")[1].split("'")[0]
-        self.assertTrue(art.startswith(self.home.name + "/cache/shellac/covers/") and art.endswith(".jpg"), art)
+        self.assertTrue(art.startswith(self.home.name + "/cache/lacquer/covers/") and art.endswith(".jpg"), art)
         self.assertNotIn("mpris:artUrl", out.get("meta3", ""))                      # a song with no picture names none
         self.assertIn("Band", out.get("meta1", ""))
         self.assertIn("Paused", out.get("status2", ""))
         self.assertIn("'xesam:title': <'Two'>", out.get("meta2", ""))                # Next went to the second song
         self.assertIn("Playing", out.get("status3", ""))
-        self.assertIn("SHELLAC", out.get("identity", ""))
+        self.assertIn("LACQUER", out.get("identity", ""))
         self.assertEqual(out.get("second-start"), "0")                             # a second start ends at once…
         self.assertIn("'xesam:title': <'Three'>", out.get("meta3", ""))              # …and its file plays in the one that runs
         self.assertNotIn("still running", r.stdout)                                # Quit ends it
 
 
 class OnItsOwn(unittest.TestCase):
-    """SHELLAC outside ReviSH: a look of its own when no shell has written one, the files it kept under its old name
+    """LACQUER outside ReviSH: a look of its own when no shell has written one, the files it kept under its old name
     moved over once, and an install for one user that needs no root. Everything in temporary folders."""
     @classmethod
     def setUpClass(cls):
         built = build()
         if built.returncode != 0 or not MUSIC.exists():
-            raise unittest.SkipTest("shellac cannot be built here: " + built.stderr[-200:])
+            raise unittest.SkipTest("lacquer cannot be built here: " + built.stderr[-200:])
 
     def setUp(self):
         self.home = tempfile.TemporaryDirectory()
         h = self.home.name
         self.env = {"HOME": h, "XDG_CACHE_HOME": h + "/cache", "XDG_STATE_HOME": h + "/state", "XDG_DATA_HOME": h + "/data", "XDG_CONFIG_HOME": h + "/config",
-                    "XDG_RUNTIME_DIR": h, "PATH": os.environ["PATH"], "QT_QPA_PLATFORM": "offscreen", "SHELLAC_AO": "null"}
+                    "XDG_RUNTIME_DIR": h, "PATH": os.environ["PATH"], "QT_QPA_PLATFORM": "offscreen", "LACQUER_AO": "null"}
 
     def tearDown(self):
         self.home.cleanup()
@@ -473,11 +473,11 @@ class OnItsOwn(unittest.TestCase):
         got = json.loads(subprocess.run([str(MUSIC), "--station", "list"], env=env, capture_output=True, text=True, timeout=60).stdout)
         self.assertEqual(got[0], {"name": "Kept", "url": "https://radio.example/kept"})      # what was in the look's folder came out
         shipped = len(got) - 1                                                               # with the stations that come along after it
-        self.assertTrue((real / "shellac/stations.json").exists())
+        self.assertTrue((real / "lacquer/stations.json").exists())
         self.assertFalse((profile / "revish-music").exists())
         subprocess.run([str(MUSIC), "--station", "add", "New", "https://radio.example/new"], env=env, capture_output=True, timeout=60)
-        self.assertEqual(len(json.loads((real / "shellac/stations.json").read_text())), 2 + shipped)
-        self.assertFalse((profile / "shellac").exists())                             # nothing is written into the look's folder again
+        self.assertEqual(len(json.loads((real / "lacquer/stations.json").read_text())), 2 + shipped)
+        self.assertFalse((profile / "lacquer").exists())                             # nothing is written into the look's folder again
 
     def test_it_has_a_look_of_its_own_and_takes_a_shells_when_there_is_one(self):
         from PIL import Image
@@ -497,28 +497,28 @@ class OnItsOwn(unittest.TestCase):
 
     def test_it_carries_its_own_icon(self):
         got = subprocess.run([str(MUSIC), "--icon"], env=self.env, capture_output=True, text=True, timeout=60).stdout
-        self.assertEqual(got, (ROOT / "packaging/shellac.svg").read_text())          # the same picture the menu entry names
+        self.assertEqual(got, (ROOT / "packaging/lacquer.svg").read_text())          # the same picture the menu entry names
 
     def test_the_install_is_one_users_and_comes_away_again(self):
-        if os.environ.get("SHELLAC_BIN"):
+        if os.environ.get("LACQUER_BIN"):
             self.skipTest("the caller ships its own copy: this project's install is not its way in")
         r = subprocess.run(["sh", str(ROOT / "install.sh")], env=self.env, capture_output=True, text=True, timeout=600)
         self.assertEqual(r.returncode, 0, r.stderr)
         h = Path(self.home.name)
-        program, entry, icon = h / ".local/bin/shellac", h / "data/applications/shellac.desktop", h / "data/icons/hicolor/scalable/apps/shellac.svg"
+        program, entry, icon = h / ".local/bin/lacquer", h / "data/applications/lacquer.desktop", h / "data/icons/hicolor/scalable/apps/lacquer.svg"
         self.assertTrue(os.access(program, os.X_OK))
         self.assertIn(f"Exec={program} %F", entry.read_text())
-        self.assertIn("Name=SHELLAC", entry.read_text())
+        self.assertIn("Name=LACQUER", entry.read_text())
         self.assertTrue(icon.exists())
         if shutil.which("desktop-file-validate"):
             self.assertEqual(subprocess.run(["desktop-file-validate", str(entry)], capture_output=True).returncode, 0)
         written = sorted(str(p.relative_to(h)) for p in h.rglob("*") if p.is_file())
-        self.assertEqual([w for w in written if not w.endswith(".cache")], [".local/bin/shellac", "data/applications/shellac.desktop", "data/icons/hicolor/scalable/apps/shellac.svg"])
-        (h / "config/shellac").mkdir(parents=True)
-        (h / "config/shellac/eq.json").write_text("{}")
+        self.assertEqual([w for w in written if not w.endswith(".cache")], [".local/bin/lacquer", "data/applications/lacquer.desktop", "data/icons/hicolor/scalable/apps/lacquer.svg"])
+        (h / "config/lacquer").mkdir(parents=True)
+        (h / "config/lacquer/eq.json").write_text("{}")
         self.assertEqual(subprocess.run(["sh", str(ROOT / "install.sh"), "--uninstall"], env=self.env, capture_output=True).returncode, 0)
         self.assertFalse(program.exists() or entry.exists() or icon.exists())
-        self.assertTrue((h / "config/shellac/eq.json").exists())                   # what is yours stays
+        self.assertTrue((h / "config/lacquer/eq.json").exists())                   # what is yours stays
 
 
 if __name__ == "__main__":

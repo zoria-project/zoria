@@ -1,5 +1,5 @@
 """DRAGNET and INDEX: their menu entries and icons (zoria-helper app-entries), and the theme file the shell writes for
-its own programs (tools/apps/apptheme.hpp, read here through SHELLAC's copy of it: bin/zoria-music --debug-theme). GLOAM and GRINDER were set
+its own programs (tools/apps/apptheme.hpp, read here through LACQUER's copy of it: bin/zoria-music --debug-theme). GLOAM and GRINDER were set
 aside as projects of their own (2026-12-09): the entries an earlier install wrote for them are taken away."""
 import importlib.util
 import json

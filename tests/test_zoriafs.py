@@ -806,7 +806,7 @@ class LiveFuseAndNamespacesTests(unittest.TestCase):
         now_ms = int(time.time() * 1000)
         self.state(
             audio={"volume": 70, "muted": False, "micVolume": 85, "micMuted": True,
-                   "sinks": "42\t*\t70\tlive\tSpeakers\n", "streams": "91\t100\tlive\tSHELLAC\n"},
+                   "sinks": "42\t*\t70\tlive\tSpeakers\n", "streams": "91\t100\tlive\tLACQUER\n"},
             timers={
                 "items": [
                     {"id": "1", "label": "Green tea", "durationMs": 120000, "endsAtMs": now_ms + 95000, "leftMs": 0, "paused": False, "done": False},
@@ -824,7 +824,7 @@ class LiveFuseAndNamespacesTests(unittest.TestCase):
         self.assertEqual((self.mnt / "audio/mute").read_text(), "off\n")
         self.assertEqual((self.mnt / "audio/mic").read_text(), "85\tmuted\n")
         self.assertIn("Speakers", (self.mnt / "audio/sinks").read_text())
-        self.assertIn("SHELLAC", (self.mnt / "audio/streams").read_text())
+        self.assertIn("LACQUER", (self.mnt / "audio/streams").read_text())
         (self.mnt / "audio/volume").write_text("+15\n")
         self.assertEqual((self.mnt / "audio/volume").read_text(), "85\n")
         self.assertEqual(read_event(self.proc), {"ev": "audio", "cmd": "volume", "arg": "+15"})

@@ -89,7 +89,7 @@ TestCase {
         compare(decoded.values["theme.font"], "My Font")
         compare(decoded.values["config.dockPins"], ["a", "b"])
         const saved = SettingsFile.encode(decoded.values)
-        compare(JSON.parse(saved)._version, 2)
+        compare(JSON.parse(saved)._version, 3)
         compare(SettingsFile.decode(saved), decoded)
         verify(SettingsFile.decode('{"_version":999}').error.length > 0)
         verify(SettingsFile.decode('[').error.length > 0)
@@ -100,11 +100,17 @@ TestCase {
         const pins = SettingsFile.decode(JSON.stringify({ _version: 1, "config.dockPins": ["Alacritty", "revish-files", "zaiac-weles.desktop", "revish-music"],
                                                           "config.fileManager": "revish-files", "config.dockPinsPerWorkspace": { "1": ["zaiac-files"] },
                                                           "config.note": "revish-filesystem" })).values
-        compare(pins["config.dockPins"], ["Alacritty", "zoria-files", "zoria-weles.desktop", "shellac"])
+        compare(pins["config.dockPins"], ["Alacritty", "zoria-files", "zoria-weles.desktop", "lacquer"])
         compare(pins["config.fileManager"], "zoria-files")
         compare(pins["config.dockPinsPerWorkspace"]["1"], ["zoria-files"])
         compare(pins["config.note"], "revish-filesystem")
         compare(SettingsFile.decode(JSON.stringify({ _version: 2, "config.fileManager": "revish-files" })).values["config.fileManager"], "revish-files")
+        // 3: SHELLAC is LACQUER; a file already at 3 is not touched
+        const music = SettingsFile.decode(JSON.stringify({ _version: 2, "config.dockPins": ["shellac.desktop", "shellacking"],
+                                                           "config.dockPinsPerWorkspace": { "2": ["shellac"] } })).values
+        compare(music["config.dockPins"], ["lacquer.desktop", "shellacking"])
+        compare(music["config.dockPinsPerWorkspace"]["2"], ["lacquer"])
+        compare(SettingsFile.decode(JSON.stringify({ _version: 3, "config.dockPins": ["shellac"] })).values["config.dockPins"], ["shellac"])
     }
     function test_fonts() {
         compare(SettingsFile.face("Cormorant SC", ["Noto Serif Display"]), "Noto Serif Display")

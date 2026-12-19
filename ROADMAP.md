@@ -2176,8 +2176,8 @@ Numbered 91-98 when written; the other computer's line had taken those numbers, 
        Moss, Citrus, Ember, Rose, Iris, Flint and Rime.
      - "Plan 9", acme, Spotify, Unix, cyberpunk and RIO are gone from the
        shown text and the README; `plumb` is no longer advertised.
-     - **Open:** the player itself (`vendor/shellac`) still names itself
-       SHELLAC; zoriafs's `fuse.plan9` subtype and the CLI aliases (`fathom`,
+     - **Open:** the player itself named itself SHELLAC until 2026-12-19 (now
+       LACQUER through and through, 203); zoriafs's `fuse.plan9` subtype and the CLI aliases (`fathom`,
        `trawl`, `lacquer`) belong to the zoriafs work; `aero-launcher`
        references need refreshing.
 
@@ -2715,5 +2715,9 @@ GLOAM (58, 60) are outside this count.
     **INDEX done, 2026-12-19:** `~/Projects/index` (`src/index.cpp`, program `index`, package `index-fm`, keeps
     `~/.config/index`; the queue, safety and fuzz tests go with it); `vendor/index` (`scripts/vendor-index.sh`); here
     still `bin/zoria-files` with `INDEX_ZORIA`. ZORIA's actions (RAVEN, LOCKET, NOX, Quick look, the wallpaper) show
-    wherever its scripts are, the shared drive wherever `bin/zoriafs` is; ZORIA keeps every `test_files_*`. Next: SHELLAC to GitHub (its shown name is LACQUER since 188: the user decides the
-    repository's name); NOX and RAVEN are engines whose window is the shell's, so on their own they would need one.
+    wherever its scripts are, the shared drive wherever `bin/zoriafs` is; ZORIA keeps every `test_files_*`. Next: **LACQUER done, 2026-12-19** (the user: the
+    repository is lacquer): SHELLAC renamed whole in `~/Projects/lacquer` (history kept; program, folders, MPRIS and
+    window all lacquer, the old folders move over once); `vendor/lacquer`, `lacquer.desktop`, dock pins moved by
+    settings version 3, the installer takes the old `shellac.desktop` away; still `bin/zoria-music` here. NOX, RAVEN
+    and CART's helper stay in ZORIA (the user, 2026-12-19): engines whose window is the shell's. Next: the four
+    repositories on GitHub (zoria-project/weles, trawl, index, lacquer), with the user's go.

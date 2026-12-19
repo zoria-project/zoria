@@ -1,0 +1,25 @@
+# Maintainer: re-v0
+pkgname=lacquer
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="LACQUER: a music player in Qt 6 with a gapless queue, playlists, radio, podcasts and a ten-band equaliser"
+arch=(x86_64)
+url="https://github.com/zoria-project/lacquer"
+license=(MPL-2.0)
+depends=(qt6-base mpv ffmpeg)
+makedepends=(git gcc pkgconf)
+source=("lacquer::git+$url.git#tag=v$pkgver")
+sha256sums=(SKIP)
+
+build() {
+    cd lacquer
+    sh build.sh "$srcdir/out"
+}
+
+package() {
+    cd lacquer
+    install -Dm755 "$srcdir/out/lacquer" "$pkgdir/usr/bin/lacquer"
+    install -Dm644 packaging/lacquer.desktop "$pkgdir/usr/share/applications/lacquer.desktop"
+    install -Dm644 packaging/lacquer.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/lacquer.svg"
+    install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}
