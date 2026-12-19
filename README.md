@@ -384,15 +384,6 @@ year" turns it off too.
 
 `zoria-setup --uninstall` or `install.sh --uninstall`.
 
-## Upgrading from ZAIAC or ReviSH
-
-Called ZAIAC (zając, the hare) until 2026-12-16 and ReviSH before that. Since
-2026-12-18 the programs, folders, variables and the package carry the name too (`zoria-*`, `ZORIA_*`, `~/.config/zoria`).
-The earlier names still work: `scripts/rename-to-zoria.sh` (run by the session start and by `zoria-setup`) moves the
-folders and leaves links with the old names, a session started before reads `REVISH_*` and `ZAIAC_*`, and the `zaiac`
-command, `$XDG_RUNTIME_DIR/zaiac` (a link to the mount), `ZAIAC_FS` and the TUI entries and settings saved under it
-are still understood.
-
 ## Licence
 
 MPL-2.0 (`LICENSE`). The icon themes in `assets/icon-themes` keep their own licences (`assets/icon-themes/README.md`).
