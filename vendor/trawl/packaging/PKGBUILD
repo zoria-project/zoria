@@ -1,0 +1,25 @@
+# Maintainer: re-v0
+pkgname=trawl
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="TRAWL: a light web browser in Qt WebEngine: tabs, bookmarks, history, a dark mode for any page"
+arch=(x86_64)
+url="https://github.com/zoria-project/trawl"
+license=(MPL-2.0)
+depends=(qt6-webengine)
+makedepends=(git gcc pkgconf)
+source=("git+$url.git#tag=v$pkgver")
+sha256sums=(SKIP)
+
+build() {
+    cd trawl
+    sh build.sh "$srcdir/out"
+}
+
+package() {
+    cd trawl
+    install -Dm755 "$srcdir/out/trawl" "$pkgdir/usr/bin/trawl"
+    install -Dm644 packaging/trawl.desktop "$pkgdir/usr/share/applications/trawl.desktop"
+    install -Dm644 packaging/trawl.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/trawl.svg"
+    install -Dm644 LICENSE "$pkgdir/usr/share/licenses/trawl/LICENSE"
+}

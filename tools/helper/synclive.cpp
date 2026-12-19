@@ -215,6 +215,9 @@ std::vector<Build> buildsFor(const std::vector<std::string>& changes, const std:
         if (startsWith(n, "tools/helper/")) add({"build-helper.sh", "", "zoria-helper"});
         if (startsWith(n, "tools/fs/")) add({"build-fs.sh", "", "zoriafs"});
         if (startsWith(n, "tools/imaging/")) add({"build-imaging.sh", "", "zoria-imaging"});
+        // the apps that are projects of their own, kept in vendor/ (scripts/vendor-*.sh): their program keeps its name here
+        if (startsWith(n, "vendor/weles/")) add({"build-apps.sh", "weles", "zoria-weles"});
+        if (startsWith(n, "vendor/trawl/")) add({"build-apps.sh", "dragnet", "zoria-dragnet"});
         if (startsWith(n, "tools/apps/")) {
             std::string app = baseName(n);
             app = app.substr(0, app.find_first_of("_."));

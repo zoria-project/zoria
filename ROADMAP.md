@@ -2708,5 +2708,9 @@ GLOAM (58, 60) are outside this count.
     ZORIA keeps `vendor/weles` (`scripts/vendor-weles.sh`, as SHELLAC) and builds from the project when it is beside
     the checkout. On its own Weles keeps `~/.config/weles` and "weles"; ZORIA's two builds keep `~/.config/zoria`
     (`WELES_ZORIA`, `WELES_HOME_ZORIA`, `src/weles_home.hpp`). The project's tests cover both builds; ZORIA's
-    `tests/test_weles.sh` and `test_weles_vi.sh` compile the project's. Next: INDEX, TRAWL, SHELLAC to GitHub; NOX and
-    RAVEN are engines whose window is the shell's, so on their own they would need one.
+    `tests/test_weles.sh` and `test_weles_vi.sh` compile the project's.
+    **TRAWL done, 2026-12-19:** `~/Projects/trawl` (`src/trawl.cpp`, keeps `~/.config/trawl`, app id trawl);
+    `vendor/trawl` (`scripts/vendor-trawl.sh`); ZORIA still builds it as `bin/zoria-dragnet` with `TRAWL_ZORIA` (the
+    dragnet folders, app id and SIPHON reports). Next: INDEX (deep in ZORIA: zoria-helper, zoriafs, RAVEN, LOCKET,
+    NOX, its tests in ZORIA's suite), SHELLAC to GitHub (its shown name is LACQUER since 188: the user decides the
+    repository's name); NOX and RAVEN are engines whose window is the shell's, so on their own they would need one.

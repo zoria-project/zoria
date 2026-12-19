@@ -1,19 +1,26 @@
-// dragnet.cpp — DRAGNET, Detached Reader And Gateway for the NET: a small web browser in the shell's look (Qt WebEngine).
-// The successor of scripts/dragnet.py (kept in .work/removed-python; PRESETS D32, phase two).
+// SPDX-License-Identifier: MPL-2.0
+// trawl.cpp — TRAWL, a light web browser in Qt WebEngine (DRAGNET until 2026-12-17). On its own it keeps its things in
+// ~/.config/trawl and ~/.local/share/trawl; inside ZORIA (TRAWL_ZORIA, the program zoria-dragnet) in the dragnet
+// folders it always had there, and it tells ZORIA's download list (SIPHON) about its downloads.
 //
 // Runs as its own process, so a crashing web page can never take the shell down. One instance: later calls talk to it
 // over a local socket.
 //
-//   zoria-dragnet                  start (or show) the browser
-//   zoria-dragnet --toggle         show / hide            (bar → PANELS → DRAGNET)
-//   zoria-dragnet --show | --hide
-//   zoria-dragnet --open URL|TEXT  open a page or a search in a new tab
+//   trawl                  start (or show) the browser          (zoria-dragnet inside ZORIA)
+//   trawl --toggle         show / hide                          (ZORIA: bar → PANELS → TRAWL)
+//   trawl --show | --hide
+//   trawl --open URL|TEXT  open a page or a search in a new tab
 //
 // Keys: Ctrl+L address   Ctrl+T new tab   Ctrl+W close tab   Ctrl+Tab next tab
 //       Ctrl+R/F5 reload  Alt+←/→ back/forward   Ctrl+F find   Ctrl+D bookmark
 //       Ctrl+ +/-/0 zoom  F11 fullscreen   Esc stop / close find / hide
 //
-// Data: ~/.local/share/dragnet (cookies, cache, history)   ~/.config/dragnet/bookmarks.txt, state.json
+// Data: ~/.local/share/trawl (cookies, cache, history)   ~/.config/trawl/bookmarks.txt, state.json
+#ifdef TRAWL_ZORIA
+#define APP "dragnet"                // ZORIA's: its socket, folders, app id and web profile keep the earlier name
+#else
+#define APP "trawl"
+#endif
 #include "apptheme.hpp"
 #include "appdialogs.hpp"
 
@@ -54,13 +61,13 @@
 #include <algorithm>
 #include <memory>
 
-static const char* SOCKET = "dragnet";
-static const QString HOME_URL = "dragnet:home";
+static const char* SOCKET = APP;
+static const QString HOME_URL = APP ":home";
 static const QStringList OLD_HOME_URLS = {"gits:home", "sextant:home"};
 static const QString SEARCH = "https://duckduckgo.com/?q=";
 
-static QString configDir() { QString c = qEnvironmentVariable("XDG_CONFIG_HOME"); return (c.isEmpty() ? QDir::homePath() + "/.config" : c) + "/dragnet"; }
-static QString dataDir() { QString d = qEnvironmentVariable("XDG_DATA_HOME"); return (d.isEmpty() ? QDir::homePath() + "/.local/share" : d) + "/dragnet"; }
+static QString configDir() { QString c = qEnvironmentVariable("XDG_CONFIG_HOME"); return (c.isEmpty() ? QDir::homePath() + "/.config" : c) + "/" APP; }
+static QString dataDir() { QString d = qEnvironmentVariable("XDG_DATA_HOME"); return (d.isEmpty() ? QDir::homePath() + "/.local/share" : d) + "/" APP; }
 static QString bookmarksFile() { return configDir() + "/bookmarks.txt"; }
 static QString stateFile() { return configDir() + "/state.json"; }
 static QString historyFile() { return dataDir() + "/history.json"; }    // {url: [title, visits, last visit]}
@@ -126,6 +133,9 @@ static QString sheet() {
 
 // Earlier versions were called SEXTANT, and before that gits-browser: their bookmarks, cookies and tabs come along
 static void migrateOldDirs() {
+#ifndef TRAWL_ZORIA
+    return;                                                  // those lived inside ZORIA only
+#endif
     for (const QString& now : {configDir(), dataDir()}) {
         QDir parent = QFileInfo(now).dir();
         for (const char* name : {"sextant", "gits-browser"}) {
@@ -646,8 +656,8 @@ int main(int argc, char** argv) {
     QCoreApplication::setAttribute(Qt::AA_ShareOpenGLContexts);
     int one = 1;
     QApplication app(one, argv);
-    app.setApplicationName("dragnet");
-    app.setDesktopFileName("dragnet");                       // the Wayland app id: compositor rules, the dock's filter
+    app.setApplicationName(APP);
+    app.setDesktopFileName(APP);                       // the Wayland app id: compositor rules, the dock's filter
     if (sendToRunning(args.isEmpty() ? QStringList{"--show"} : args)) return 0;    // another instance is running
     if (args.contains("--hide")) return 0;
 
@@ -660,7 +670,7 @@ int main(int argc, char** argv) {
     // a page's alert, confirm and prompt, its file chooser: dialogs Qt makes by itself, held to the shell's least size
     auto* dialogSizer = appdialogs::install(&app, T.uiScale);
 
-    auto* profile = new QWebEngineProfile("dragnet", &app);
+    auto* profile = new QWebEngineProfile(APP, &app);
     profile->setPersistentStoragePath(dataDir() + "/storage");
     profile->setCachePath(dataDir() + "/cache");
     profile->setDownloadPath(downloads);
@@ -680,6 +690,9 @@ int main(int argc, char** argv) {
     // download, and the status line says where it went instead. A download started later asks again.
     auto unheard = std::make_shared<QSet<QString>>();
     auto tellSiphon = [shell, unheard, &win](const QString& key, QWebEngineDownloadRequest* req, const QString& state) {
+#ifndef TRAWL_ZORIA
+        return;                                              // on its own there is no download list to tell
+#endif
         if (unheard->contains(key)) return;
         qint64 size = req->totalBytes();
         double pct = size > 0 ? double(req->receivedBytes()) / double(size) : 0.0;
@@ -704,7 +717,7 @@ int main(int argc, char** argv) {
     QObject::connect(profile, &QWebEngineProfile::downloadRequested, &win, [&](QWebEngineDownloadRequest* req) {
         req->setDownloadDirectory(downloads);
         req->accept();
-        QString key = QString("dragnet:%1-%2").arg(getpid()).arg(++counter);
+        QString key = QString(APP ":%1-%2").arg(getpid()).arg(++counter);
         win.status->setText("downloading " + req->downloadFileName() + " …");
         auto last = std::make_shared<qint64>(0);
         tellSiphon(key, req, "running");
@@ -718,7 +731,7 @@ int main(int argc, char** argv) {
                 QString name = req->downloadFileName(), where = downloads;
                 where.replace(QDir::homePath(), "~");
                 win.status->setText("saved " + where + "/" + name);
-                QProcess::startDetached("notify-send", {"-a", "dragnet", "-i", "folder-download", "DOWNLOADED", name});
+                QProcess::startDetached("notify-send", {"-a", "TRAWL", "-i", "folder-download", "DOWNLOADED", name});
                 tellSiphon(key, req, "done");
             } else {
                 tellSiphon(key, req, state == QWebEngineDownloadRequest::DownloadCancelled ? "cancelled" : "failed");
@@ -751,6 +764,7 @@ int main(int argc, char** argv) {
     });
     handle(args.isEmpty() ? QStringList{"--show"} : args);
     if (!qEnvironmentVariableIsEmpty("DRAGNET_SELFTEST")) QTimer::singleShot(qEnvironmentVariableIntValue("DRAGNET_SELFTEST"), &app, &QApplication::quit);
+    if (!qEnvironmentVariableIsEmpty("TRAWL_SELFTEST")) QTimer::singleShot(qEnvironmentVariableIntValue("TRAWL_SELFTEST"), &app, &QApplication::quit);
     int code = app.exec();
     server.close();
     return code;

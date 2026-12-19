@@ -51,7 +51,19 @@ build() {   # build NAME PKG-CONFIG-MODULES...   ($target, when set, names the p
         $(pkg-config --libs "$@") ${LDFLAGS:-} -o "$out/$prog.$$.tmp"
     mv -f "$out/$prog.$$.tmp" "$out/$prog"     # its own temporary name: the session start may build at the same time
 }
-build dragnet Qt6WebEngineWidgets Qt6Network
+# TRAWL, the web browser, is a project of its own since 2026-12-19 (github.com/zoria-project/trawl), like Weles: from
+# the project beside this checkout (or TRAWL_SRC), else from vendor/trawl (scripts/vendor-trawl.sh). Here it is still
+# bin/zoria-dragnet, `app.sh dragnet`, with the dragnet folders and app id (TRAWL_ZORIA).
+(
+tsrc=${TRAWL_SRC:-}
+if [ -z "$tsrc" ]; then
+    if [ -z "${ZORIA_PACKAGING:-}" ] && [ -f "$HOME/Projects/trawl/src/trawl.cpp" ]; then tsrc="$HOME/Projects/trawl"; else tsrc="$root/vendor/trawl"; fi
+fi
+src="$tsrc/src"
+[ "$only" != dragnet ] || only=trawl
+part_of() { case $1 in trawl) echo trawl ;; *) echo "$1" ;; esac; }
+CXXFLAGS="${CXXFLAGS:-} -DTRAWL_ZORIA" target=zoria-dragnet build trawl Qt6WebEngineWidgets Qt6Network
+)
 build nox Qt6Core Qt6Network
 build raven Qt6Core Qt6Network                 # RAVEN, files over the network (ROADMAP 27)
 build cart Qt6Core Qt6DBus                     # CART's helpers: the Steam library, files, thumbnails, the pad, MPRIS (ROADMAP 199)
