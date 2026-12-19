@@ -191,12 +191,13 @@ PanelWindow {
         return categoryGroups.map(g => ({ kind: "category", name: g.label, count: g.count }))
     }
     // the two-pane menu's height: what the places pane and the pins need (room for five rows at least, for the
-    // categories of All Programs), never more than 470; a few pins no longer leave an empty white well
+    // categories of All Programs), never more than 470; a few pins no longer leave an empty white well. The glass one
+    // keeps 400 at least (the user, 2026-12-19: "a bit taller, between the new and the old"), so it still reads as a menu
     readonly property real classicNeed: {
         const frame = glassStart ? 14 : 2 * (Theme.pad + 4)
         const left = Math.max(5, pinnedApps.length) * 42 + 4 + 2 + 30 + 2 + 34
         const right = (classicPlaces ? classicPlaces.implicitHeight : 0) + 24
-        return Math.min(470, Math.max(left, right) + frame)
+        return Math.min(470, Math.max(Math.max(left, right) + frame, glassStart ? 400 : 0))
     }
     readonly property var classicCategoryApps: apps.filter(e => categoryFor(e) === selectedCategory)
 
