@@ -246,7 +246,39 @@ def tour(work):
     gif_from_video(clip, OUT / "tour.gif")
 
 
-SCENES = {"tour": tour, "presets": presets, "launcher": launcher, "scanner": scanner}
+def weles(work):
+    """Code in WELES for fun (the user, 2026-12-19): P = NP, proved; then the wheel menu on its window (the scanner's
+    "hud" window menu). WELES gets a home of its own in the scratch folder: none of the machine's settings or recent
+    files."""
+    proj, home = work / "proof", work / "home"
+    proj.mkdir(parents=True)
+    home.mkdir()
+    (proj / "proof.c").write_text("")
+    code = ("#include <stdbool.h>\n\n// P = NP, finally\nbool p_equals_np(void)\n{\n"
+            "return true; // panic sell everything its over")             # WELES closes the brace itself
+    with private("GHOST", work) as env:
+        time.sleep(3)
+        wenv = {**env, "HOME": str(home), "XDG_CONFIG_HOME": str(home / ".config"), "XDG_DATA_HOME": str(home / ".local/share")}
+        editor = subprocess.Popen([str(ROOT / "bin/weles"), str(proj / "proof.c")], cwd=proj, env=wenv,
+                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        time.sleep(6)
+        clip = work / "weles.mp4"
+        try:
+            with Clip(env, clip):
+                time.sleep(0.6)
+                subprocess.run(["wtype", "-k", "Shift_L", "-d", "45", code], env=env, capture_output=True)    # WELES indents
+                time.sleep(1.0)
+                time.sleep(1.2)                         # a beat to read it (Ctrl+S through wtype did not save)
+                action(env, "ui:winmenu")
+                time.sleep(2.0)
+                subprocess.run(["wtype", "-k", "Escape"], env=env, capture_output=True)
+                time.sleep(1.0)
+        finally:
+            editor.terminate()
+    gif_from_video(clip, OUT / "weles.gif")
+
+
+SCENES = {"tour": tour, "presets": presets, "launcher": launcher, "scanner": scanner, "weles": weles}
 
 
 def main():
