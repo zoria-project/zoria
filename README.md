@@ -1,6 +1,6 @@
 # ZORIA
 
-<img src="assets/app-icons/zoria.svg" width="96" alt="ZORIA: a hare leaning on a pocket watch">
+<img src="assets/brand/zoria-project.svg" width="96" alt="ZORIA: a white hare on black">
 
 *Zorya: the dawn, in Slavic myth. Called ZAIAC (zając, the hare) until 2026-12-16 and ReviSH before that. Since
 2026-12-18 the programs, folders, variables and the package carry the name too (`zoria-*`, `ZORIA_*`, `~/.config/zoria`).
@@ -37,8 +37,6 @@ Weles, the code editor, and the wheel menu on its window:
 </details>
 
 The recordings are made by `tests/showcase.py` in a private session, with a made-up user.
-
-Not released yet.
 
 ## Install (Arch Linux)
 
