@@ -4,7 +4,8 @@
 #   zoria-setup            the marked part in your own Hyprland / Wayfire configuration, cursors, the first preset
 #   zoria-setup --labwc    the same for labwc (its configuration folder becomes ZORIA's, after a backup)
 pkgname=zoria
-pkgver=0.1.0beta0                # the release v0.1.0-beta.0+kaleidoscope.hare (pacman has no hyphen)
+# the release v0.1.0-beta.0+kaleidoscope.hare (pacman takes no hyphen in a version)
+pkgver=0.1.0beta0
 pkgrel=1
 pkgdesc="ZORIA: a desktop shell for Hyprland and Wayfire (labwc experimental), whole-desktop presets"
 arch=(x86_64)
