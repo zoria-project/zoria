@@ -8,8 +8,9 @@
 #   ./install.sh --sddm        include the ZORIA theme for SDDM in the full setup
 #   ./install.sh --sddm-only   apply just the login theme for the active preset (or --preset NAME)
 #   ./install.sh --parts       only the parts of ZORIA: full, minimal or part by part, added or taken away later
-#   ./install.sh --quickshell-pin   with the setup: build Quickshell at ZORIA's pin (packaging/quickshell.pin) for this
-#                              system's Qt, as you, into ~/.local/share/zoria/quickshell (downloads its source)
+#   ./install.sh --system-quickshell   leave Quickshell to the system's package. By default the setup builds it at
+#                              ZORIA's pin (packaging/quickshell.pin) for this system's Qt, as you, into
+#                              ~/.local/share/zoria/quickshell; the plan lists that download before anything happens
 #   ./install.sh --check       only report what is installed and what is missing
 #   ./install.sh --uninstall   remove the ZORIA parts again
 #   ./install.sh --no-fish-profile   with any of the above that install: leave out the profile for interactive fish
@@ -77,7 +78,7 @@ fi
 
 # ---- the old one-shot forms go straight to the setup, as before
 sddm_theme=""; theme_only=""; system=""
-plan_only=""; yes=""; preset=""; pass=""; want_next=""; plain=""; interface=""; pad_wake=""; parts_mode=""; qs_pin=""
+plan_only=""; yes=""; preset=""; pass=""; want_next=""; plain=""; interface=""; pad_wake=""; parts_mode=""; qs_pin=1
 for a in "$@"; do
     if [ "$want_next" = interface ]; then interface=$a; want_next=""; continue; fi
     if [ -n "$want_next" ]; then preset=$a; want_next=""; continue; fi
@@ -92,7 +93,8 @@ for a in "$@"; do
             exec "$helper" install --help ;;
         --plan) plan_only=1 ;;
         --parts) parts_mode=1 ;;
-        --quickshell-pin) qs_pin=1 ;;
+        --quickshell-pin) qs_pin=1 ;;                     # the default since 2026-12-19; kept so the old word still works
+        --system-quickshell) qs_pin="" ;;
         --plain) plain=1 ;;
         --yes|-y) yes=1 ;;
         --check|--uninstall|--deps-json|--deps-tsv|--github-repos|--github-packages) exec "$helper" install "$@" ;;
@@ -648,13 +650,16 @@ if [ -n "$sddm_theme" ]; then
     want sddm
     sddm_plan="ZORIA · $preset for all users at next login (sudo). No display manager switch."
 fi
-# Quickshell at ZORIA's pin (ROADMAP 10): only when asked, since it downloads; what building it needs comes with it
+# Quickshell at ZORIA's pin (ROADMAP 10; the default, the user 2026-12-19): the plan names the download, and the yes to
+# the plan is the yes to it; already built at the pin for this Qt, nothing is downloaded. What building needs comes too.
 pin_value() { sed -n "s/^$1=//p" "$here/packaging/quickshell.pin" 2>/dev/null | head -n 1; }
-if [ -n "$qs_pin" ]; then
+if [ -n "$qs_pin" ] && sh "$here/scripts/build-quickshell.sh" --check >/dev/null 2>&1; then
+    qs_pin=""; qs_plan="ZORIA's pinned build, already built for this Qt (~/.local/share/zoria/quickshell)"
+elif [ -n "$qs_pin" ]; then
     want "$(pin_value makedepends)"
     _c=$(pin_value commit)
-    qs_plan="ZORIA's pinned build: download Quickshell $(pin_value version) (${_c%"${_c#????????????}"}) from $(pin_value repo), built as you into ~/.local/share/zoria/quickshell"
-else qs_plan="the system's package (./install.sh --quickshell-pin builds ZORIA's pinned one for this Qt)"; fi
+    qs_plan="ZORIA's pinned build: download Quickshell $(pin_value version) (${_c%"${_c#????????????}"}) from $(pin_value repo), built as you into ~/.local/share/zoria/quickshell (--system-quickshell: the system's package instead)"
+else qs_plan="the system's package (--system-quickshell)"; fi
 # every package asked for, once, without what is here already: one a line
 packages=$(printf '%s' "$wanted" | awk 'NF && !seen[$0]++' | while IFS= read -r p; do have "$p" || printf '%s\n' "$p"; done)
 cache="${XDG_CACHE_HOME:-$HOME/.cache}/zoria/install"

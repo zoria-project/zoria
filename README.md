@@ -56,13 +56,13 @@ in, and a program left out says so when started. To change it later, only the pa
 ./install.sh --without icons,fish --with rc    # in the full setup; names from: bin/zoria-helper install --parts
 ```
 
-Quickshell comes from your system's package unless you ask for ZORIA's pinned one: the commit the full test run
-last passed on (`packaging/quickshell.pin`), built against your Qt, as you, into `~/.local/share/zoria/quickshell`.
-The session then uses that build; after a Qt update it rebuilds it in the background from the source it keeps, and
-uses the system's quickshell meanwhile. Its source is downloaded only when you ask:
+Quickshell is ZORIA's pinned one: the commit the full test run last passed on (`packaging/quickshell.pin`), built
+against your Qt, as you, into `~/.local/share/zoria/quickshell`, so a system update does not swap the framework under
+the shell. The plan lists its download before anything happens. The session uses that build; after a Qt update it
+rebuilds it in the background from the source it keeps, and uses the system's quickshell meanwhile.
 
 ```sh
-./install.sh --quickshell-pin                  # with the setup (the plan lists the download and what building needs)
+./install.sh --system-quickshell               # leave Quickshell to the system's package instead
 sh scripts/build-quickshell.sh --check         # what is pinned, built, and against which Qt
 ```
 

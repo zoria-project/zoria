@@ -2581,8 +2581,10 @@ review below are out of date. Only these remain:
     Qt update from the source kept in ~/.cache/zoria/quickshell-src. start-session.sh puts a fresh build first on PATH
     (the shell and every `qs ipc` the same build); stale, the system's quickshell this time and a rebuild in the
     background. The installer builds it only with `--quickshell-pin` (the plan lists the download and the makedepends);
-    otherwise the plan says how. tests/test_quickshell_pin.py (a made-up upstream, no network). **Open:** the real
-    build in a container (downloads: the user's yes first); whether the pinned build becomes the installer's default.
+    otherwise the plan says how. tests/test_quickshell_pin.py (a made-up upstream, no network).
+    **The default since 2026-12-19 (the user: "domyślny"):** the setup builds the pin unless `--system-quickshell`;
+    the plan names the download, and one already built for this Qt is not fetched again. The user also allowed the
+    real build in a container (podman, the Arch image already here).
 
 11. **Showcase GIFs before the release, 2026-12-16.** The user: "nagraj
     kilka wow gifow przed releasem". Short loops (5–10 s, at most ~5 MB)

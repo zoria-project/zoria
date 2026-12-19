@@ -19,9 +19,10 @@ EVERY = {"hyprland", "wayfire", "alacritty", "foot", "kitty", "nemo", "dolphin",
 
 class Wizard(unittest.TestCase):
     PART_PACKAGES = " fuse3 fish mpv qt6-webengine bubblewrap"              # what ZORIA's parts need (install --parts), here unless a test says
+    PIN_PACKAGES = " cmake ninja gcc pkgconf qt6-shadertools spirv-tools wayland-protocols cli11 git"   # building the pinned Quickshell
 
     def run_(self, answers, installed="quickshell hyprland", args=("--plan",), dmi="Some Laptop", parts_need=True, config=None):
-        installed += self.PART_PACKAGES if parts_need else ""
+        installed += (self.PART_PACKAGES if parts_need else "") + self.PIN_PACKAGES
         with tempfile.TemporaryDirectory() as tmp:
             a = Path(tmp) / "answers"
             a.write_text("\n".join(answers) + "\n")
@@ -31,7 +32,7 @@ class Wizard(unittest.TestCase):
             rc.chmod(0o755)
             env = dict(os.environ, ZORIA_INSTALL_ANSWERS=str(a), ZORIA_INSTALL_INSTALLED=installed, ZORIA_INSTALL_GITHUB=str(ROOT / "tests/fixtures/github"),
                        ZORIA_DMI=dmi, NO_COLOR="1", XDG_CACHE_HOME=str(Path(tmp) / "cache"), PATH=f"{rc.parent}:{os.environ['PATH']}",
-                       ZORIA_BASE_CONFIG_HOME=str(config or Path(tmp) / "config"))
+                       ZORIA_BASE_CONFIG_HOME=str(config or Path(tmp) / "config"), ZORIA_QS_PREFIX=str(Path(tmp) / "no-pinned-build"))
             r = subprocess.run(["sh", str(ROOT / "install.sh"), *args], env=env, capture_output=True, text=True, timeout=120, stdin=subprocess.DEVNULL)
             self.assertFalse((Path(tmp) / "cache/zoria/install").exists(), "--plan downloads nothing")
             self.assertEqual(r.returncode, 0, r.stderr[-400:])
@@ -229,11 +230,15 @@ class Wizard(unittest.TestCase):
             self.assertRegex(self.plan(out), r"parts\s+left out: nox · added: trawl")
             self.assertNotIn("left out", self.plan(self.run_([], args=("--plan", "--yes"), config=tmp)))  # --yes: full
 
-    # ---- Quickshell pinned (ROADMAP 10): only on request, since it downloads
-    def test_the_pinned_quickshell_is_asked_for_by_name(self):
-        plan = self.plan(self.run_(self.QUIET))
-        self.assertRegex(plan, r"quickshell\s+the system's package \(./install.sh --quickshell-pin")
-        out = self.run_(self.QUIET, args=("--plan", "--quickshell-pin"), installed="quickshell hyprland")
+    # ---- Quickshell pinned (ROADMAP 10): the default since 2026-12-19, the download named in the plan
+    def test_the_pinned_quickshell_is_the_default_and_named_in_the_plan(self):
+        plan = self.plan(self.run_(self.QUIET, args=("--plan", "--system-quickshell")))
+        self.assertRegex(plan, r"quickshell\s+the system's package \(--system-quickshell\)")
+        self.PIN_PACKAGES, saved = "", self.PIN_PACKAGES                    # what building needs, missing here
+        try:
+            out = self.run_(self.QUIET, installed="quickshell hyprland")
+        finally:
+            self.PIN_PACKAGES = saved
         plan = self.plan(out)
         self.assertRegex(plan, r"quickshell\s+ZORIA's pinned build: download Quickshell 0\.3\.2 \(341378af3c7a\) from https://github.com/quickshell-mirror/quickshell")
         for p in ("cmake", "ninja", "qt6-shadertools", "spirv-tools", "wayland-protocols", "cli11"):

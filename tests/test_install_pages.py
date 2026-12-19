@@ -40,9 +40,9 @@ class Pages(unittest.TestCase):
         self.addCleanup(shutil.rmtree, rcdir, True)
         Path(rcdir, "rc").write_text("#!/bin/sh\n")
         Path(rcdir, "rc").chmod(0o755)
-        env = dict(os.environ, ZORIA_INSTALL_INSTALLED=installed + " fuse3 fish mpv qt6-webengine bubblewrap", ZORIA_INSTALL_GITHUB=str(ROOT / "tests/fixtures/github"),
+        env = dict(os.environ, ZORIA_INSTALL_INSTALLED=installed + " fuse3 fish mpv qt6-webengine bubblewrap cmake ninja gcc pkgconf qt6-shadertools spirv-tools wayland-protocols cli11 git", ZORIA_INSTALL_GITHUB=str(ROOT / "tests/fixtures/github"),
                    ZORIA_DMI=dmi, TERM="xterm-256color", XDG_CACHE_HOME="/nonexistent/zoria-test-cache", PATH=f"{rcdir}:{os.environ['PATH']}",
-                   ZORIA_BASE_CONFIG_HOME="/nonexistent/zoria-test-config")     # what this computer kept of the parts plays no part
+                   ZORIA_BASE_CONFIG_HOME="/nonexistent/zoria-test-config", ZORIA_QS_PREFIX="/nonexistent/zoria-test-qs")     # what this computer kept of the parts plays no part
         env.pop("ZORIA_INSTALL_ANSWERS", None)
         env["NO_COLOR"] = "1" if mono else ""
         pid, fd = pty.fork()
