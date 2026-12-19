@@ -13,6 +13,31 @@ A desktop shell for Hyprland and Wayfire, built on Quickshell. Ten families of p
 light, glass, retro, retrofuture, neon, workstation, surreal, and one for a kind of laptop; twenty-eight looks with their variants), each a whole desktop: bar, dock, launcher, window
 frames, colours, cursor, lock screen and login screen. Switch the whole look, or mix parts of several.
 
+![A tour of the desktop: the start menu, the desktops as a grid, a notification, a countdown, the menu for everything, CONTROL, the shortcut sheet and the session screen](docs/showcase/tour.gif)
+
+<details>
+<summary>More: the presets, the launcher, the window scanner, Weles</summary>
+
+Twelve of the presets, one after another:
+
+![Twelve presets dissolving into one another](docs/showcase/presets.gif)
+
+The launcher and CONTROL in STANDARD, PORCELAIN and DAWNWATCH:
+
+![The launcher and CONTROL in three presets](docs/showcase/launcher.gif)
+
+The window scanner in GHOST:
+
+![The window scanner marking the open windows](docs/showcase/scanner.gif)
+
+Weles, the code editor, and the wheel menu on its window:
+
+![Weles: a short C file typed out, then the wheel menu of window actions](docs/showcase/weles.gif)
+
+</details>
+
+The recordings are made by `tests/showcase.py` in a private session, with a made-up user.
+
 Not released yet.
 
 ## Install (Arch Linux)
