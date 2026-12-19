@@ -19,7 +19,7 @@ EVERY = {"hyprland", "wayfire", "alacritty", "foot", "kitty", "nemo", "dolphin",
 
 class Wizard(unittest.TestCase):
     PART_PACKAGES = " fuse3 fish mpv qt6-webengine bubblewrap"              # what ZORIA's parts need (install --parts), here unless a test says
-    PIN_PACKAGES = " cmake ninja gcc pkgconf qt6-shadertools spirv-tools wayland-protocols cli11 git"   # building the pinned Quickshell
+    PIN_PACKAGES = " cmake ninja gcc pkgconf qt6-shadertools spirv-tools wayland-protocols cli11 vulkan-headers git"   # building the pinned Quickshell
 
     def run_(self, answers, installed="quickshell hyprland", args=("--plan",), dmi="Some Laptop", parts_need=True, config=None):
         installed += (self.PART_PACKAGES if parts_need else "") + self.PIN_PACKAGES
