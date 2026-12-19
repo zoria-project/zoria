@@ -39,7 +39,9 @@ def flicker(env, work, name):
     a = grab(env, work / f"{name}-a.png")
     time.sleep(0.5)
     b = grab(env, work / f"{name}-b.png")
-    box = (340, 120, 940, 600)                       # inside the panel, away from the clock and the meters of the bar
+    # inside the panel, away from the clock and the meters of the bar, and left of ADMIN's SHELL: its blinking cursor
+    # (x 856) made one run in three see a "moving" panel with the grain off (2026-12-19)
+    box = (340, 120, 820, 600)
     return ImageStat.Stat(ImageChops.difference(a.crop(box), b.crop(box))).mean[0]
 
 
