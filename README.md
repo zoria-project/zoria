@@ -377,7 +377,8 @@ moving to repositories of their own.
 
 ZORIA is free and stays free. If it has earned a place on your desktop,
 [buy me a coffee](https://buymeacoffee.com/voyd0molnar). The desktop says the same once every six months, in one
-notification; Settings → General → "A word about support" turns it off.
+notification with the link and "Not again"; Settings → Desktop → Behaviour → "a word about support, twice a
+year" turns it off too.
 
 ## Remove
 

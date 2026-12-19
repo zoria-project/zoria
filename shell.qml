@@ -40,7 +40,7 @@ ShellRoot {
     id: root
     // when this generation of the shell finished building (inspect reports it: a preset switch is through when it changes)
     property real loadedAt: 0
-    Component.onCompleted: { loadedAt = Date.now(); Duties.keeper; Agenda.feeds; FetchLogo.target; Sonar.active; RavenDrive.keeper }       // Duties: awake from the start, it is what reminds; RavenDrive starts the drive; FetchLogo: the fetch shows the preset; Sonar: SONAR is an application of its own, and only the shell reads (without zoriafs nothing else woke it)
+    Component.onCompleted: { loadedAt = Date.now(); Duties.keeper; Agenda.feeds; FetchLogo.target; Sonar.active; RavenDrive.keeper; Support.due }       // Duties: awake from the start, it is what reminds; RavenDrive starts the drive; FetchLogo: the fetch shows the preset; Sonar: SONAR is an application of its own, and only the shell reads (without zoriafs nothing else woke it)
 
     // global shortcuts arrive from the KWin script kwin/zoria-shortcuts
     // The migrated installation must not silently recreate removed KDE integrations.
@@ -103,6 +103,12 @@ ShellRoot {
         DesktopSnow {
             surfaces: [...bars.instances, ...deskPanels.instances, ...docks.instances]
         }
+    }
+    IpcHandler {
+        // a word about support (services/Support.qml): what it knows, and an account made older for a test
+        target: "support"
+        function supportState(): string { return Support.report() }
+        function supportAge(days: int): string { Support.first = Date.now() - days * Support.day; Support.check(); return Support.report() }
     }
     IpcHandler {
         target: "snow"

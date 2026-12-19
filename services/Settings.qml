@@ -585,6 +585,7 @@ Singleton {
         { group: "BEHAVIOUR", target: "config", key: "adminEmbeddedTerminal", type: "bool", label: "native admin PTYs" },
         { group: "BEHAVIOUR", target: "config", key: "timerKeepAwake", type: "bool", label: "countdown keeps the machine awake" },
         { group: "BEHAVIOUR", target: "config", key: "downloadParallel", type: "int", min: 1, max: 8, label: "parallel downloads" },
+        { group: "BEHAVIOUR", target: "config", key: "supportNote", type: "bool", label: "a word about support, twice a year", noPreset: true },
         { group: "BEHAVIOUR", target: "config", key: "sonarNewHosts", type: "bool", label: "FATHOM: tell me when a program reaches a host for the first time", noPreset: true },
         { group: "BEHAVIOUR", target: "config", key: "netAlertMbps", type: "real", min: 0, max: 200, step: 1, label: "upload alert (Mb/s, 0 = off)" },
 

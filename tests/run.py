@@ -50,6 +50,7 @@ SESSION = [
     ("nav-keys-hyprland", ["tests/nav_keys.py", "hyprland"], ["Hyprland", "alacritty"], 300),
     ("safe-apply", ["tests/safeapply.py"], ["Hyprland"], 300),
     ("wallpaper-terminal", ["tests/wallpaper_terminal.py"], ["Hyprland"], 300),
+    ("support-note", ["tests/support_note.py"], ["Hyprland", "notify-send"], 240),
     ("parts", ["tests/parts.py"], ["Hyprland"], 300),
     ("retro", ["tests/retro.py"], ["Hyprland"], 600),
     ("wayfire-clicks", ["tests/clicks.py"], ["wayfire"], 300),

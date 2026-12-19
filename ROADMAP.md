@@ -2697,6 +2697,9 @@ GLOAM (58, 60) are outside this count.
 202. **A word about support, twice a year** (the user, 2026-12-19, for the release: "dać do kodu raz na pół roku").
     One notification every six months with the buymeacoffee link (the README's Support section says so too); never
     in the first weeks, once per half year at most, one switch in Settings to turn it off.
+    **Done, 2026-12-19:** `services/Support.qml`: the first start written down (`support.json` in the shell's state),
+    nothing in the first 30 days, then one FATHOM notification at most every 182 days (OPEN THE PAGE, NOT AGAIN), off
+    with `config.supportNote` (Settings → Desktop → Behaviour → Notifications). `tests/support_note.py`.
 203. **Weles and the other programs in repositories of their own** (the user, 2026-12-19: "sam weles i reszta mają
     dostać oddzielne repo"). The README already points to `docs/weles.md` and `docs/zoriafs.md`; next the code: what
     each program shares with the shell (the presets' colours, the hosted-app mirror, `tools/helper`) decides where

@@ -406,6 +406,8 @@ Singleton {
 
     // --- first run (modules/help/Welcome.qml): shown once, at the first start of a session; >welcome opens it again ---
     property bool welcomeDone: false
+    // a word about support (services/Support.qml, ROADMAP 202): one notification every six months, never in the first month
+    property bool supportNote: true
 
     // 7.7 default: CART as the default interface (install.sh's "Interface" page, Settings → Session). cartAtStart opens
     // CART when the session starts (leaving it reaches the desktop); cartPadGuide lets the pad's guide button open CART
