@@ -4,9 +4,9 @@
 
 **The dawn of retromodern computing.**
 
-*Zorya opens the gate. ZORIA is not a theme — it is a time-leak. A retromodern visual computing paradigm stitching
-many into one, served over Wayfire and Hyprland. It is not the past returning, but the future attacking and seeping
-through reality. Yesterday’s vision of tomorrow becomes our present.*
+*Zorya opens the gate. ZORIA is not a theme — it is a time-leak. An anachronic visual computing telos stitching
+many paradigms into one. It is not the past returning, but the future attacking and seeping into the present.
+Yesterday’s vision of tomorrow becomes our present.*
 
 A desktop shell for Hyprland and Wayfire, built on Quickshell. Ten families of presets (modern, gothic,
 light, glass, retro, retrofuture, neon, workstation, surreal, and one for a kind of laptop; thirty looks with their variants), each a whole desktop: bar, dock, launcher, window
