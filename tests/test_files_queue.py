@@ -1,4 +1,4 @@
-"""The file manager's action queue (tools/apps/files_queue.hpp, ROADMAP 40): copy, move, trash, delete, restore, extract
+"""The file manager's action queue (INDEX's src/files_queue.hpp, vendor/index; ROADMAP 40): copy, move, trash, delete, restore, extract
 and compress as queued jobs that never write over anything unasked. Driven without a window (zoria-files --run-ops),
 in a temporary directory with a Trash of its own; nothing of yours is touched."""
 import json
@@ -294,15 +294,16 @@ class Window(unittest.TestCase):
             self.assertEqual(crumbs("trash:///"), [("Trash", "trash:///")])
 
     def test_it_is_called_index_and_every_operation_is_queued(self):
-        source = (ROOT / "tools/apps/files.cpp").read_text()
+        source = (ROOT / "vendor/index/src/index.cpp").read_text()
         entry = (ROOT / "integrations/applications/zoria-files.desktop").read_text()
-        for text in (source, entry, (ROOT / "tools/apps/files_queue.hpp").read_text()):
+        for text in (source, entry, (ROOT / "vendor/index/src/files_queue.hpp").read_text()):
             self.assertNotIn("FOLIO", text)
         self.assertIn("StartupWMClass=zoria-files", entry)
         self.assertIn("Name=INDEX\n", entry)                    # the user's name; the program stays zoria-files
         self.assertIn("Inventory, Navigation, Deletion, EXtraction", entry)
         self.assertIn('setWindowTitle("INDEX")', source)
-        self.assertIn('setApplicationName("zoria-files")', source)
+        self.assertIn('setApplicationName(INDEX_APP)', source)
+        self.assertIn('#define INDEX_APP "zoria-files"', source)  # ZORIA's build (INDEX_ZORIA); on its own it is index
         body = source[source.index("class FileManagerWindow"):source.index("} // namespace")]   # the window itself, not main()'s test switches
         for direct in ("QFile::copy(", "removeRecursively(", "QFile::remove(", "QFile::rename(e.path"):
             self.assertNotIn(direct, body, direct)               # the window itself copies and deletes nothing

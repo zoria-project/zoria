@@ -54,7 +54,7 @@ const std::vector<std::string> SONAR = {"services/Sonar.qml", "modules/settings/
 const std::vector<std::string> WELES = {"vendor/weles/", "tools/apps/apptheme.hpp", "tools/apps/appdialogs.hpp", "assets/app-icons/zoria-weles",
                                         "scripts/build-apps.sh", "tools/helper/install.cpp", "integrations/applications/zoria-weles.desktop"};
 const std::vector<std::string> NOX = {"tools/apps/nox", "services/Nox.qml", "config/Config.qml", "services/Settings.qml"};
-const std::vector<std::string> PANEL = {"tools/apps/files", "tools/apps/apptheme.hpp", "tools/apps/appdialogs.hpp", "modules/panels/", "modules/bar/",
+const std::vector<std::string> PANEL = {"vendor/index/", "tools/apps/apptheme.hpp", "tools/apps/appdialogs.hpp", "modules/panels/", "modules/bar/",
                                         "modules/launcher/", "modules/settings/", "services/Downloads.qml", "services/Download", "services/Settings.qml",
                                         "services/PresetMemory.js", "modules/desktop/DesktopIcons.qml", "scripts/build-apps.sh", "shell.qml"};
 const std::vector<std::string> ROADMAP = {"presets/", "modules/desktop/Hare", "modules/launcher/", "services/Download", "modules/panels/DownloadsPanel.qml",
@@ -218,6 +218,7 @@ std::vector<Build> buildsFor(const std::vector<std::string>& changes, const std:
         // the apps that are projects of their own, kept in vendor/ (scripts/vendor-*.sh): their program keeps its name here
         if (startsWith(n, "vendor/weles/")) add({"build-apps.sh", "weles", "zoria-weles"});
         if (startsWith(n, "vendor/trawl/")) add({"build-apps.sh", "dragnet", "zoria-dragnet"});
+        if (startsWith(n, "vendor/index/")) add({"build-apps.sh", "files", "zoria-files"});
         if (startsWith(n, "tools/apps/")) {
             std::string app = baseName(n);
             app = app.substr(0, app.find_first_of("_."));

@@ -74,7 +74,7 @@ PanelWindow {
         id: appsProc
         command: ["sh", "-c",
             "for c in " + root.terminalNames.join(" ") + "; do command -v $c >/dev/null 2>&1 && echo t:$c; done; "
-            + "[ -x '" + Quickshell.shellPath("bin/zoria-files") + "' -o -f '" + Quickshell.shellPath("tools/apps/files.cpp") + "' ] && echo f:zoria-files; "
+            + "[ -x '" + Quickshell.shellPath("bin/zoria-files") + "' -o -f '" + Quickshell.shellPath("vendor/index/src/index.cpp") + "' ] && echo f:zoria-files; "
             + "for c in " + root.fileManagerNames.join(" ") + "; do [ \"$c\" != zoria-files ] && command -v $c >/dev/null 2>&1 && echo f:$c; done; "
             + "for d in " + root.browserFiles.join(" ") + "; do for dir in ${XDG_DATA_HOME:-$HOME/.local/share} /usr/share /usr/local/share; do "
             + "[ -f \"$dir/applications/$d.desktop\" ] && { echo b:$d.desktop; break; }; done; done; "

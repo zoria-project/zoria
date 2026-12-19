@@ -1,0 +1,27 @@
+# Maintainer: re-v0
+pkgname=index-fm
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="INDEX: a file manager in Qt 6 whose copies, moves and deletions go through a queue that never writes over anything unasked"
+arch=(x86_64)
+url="https://github.com/zoria-project/index"
+license=(MPL-2.0)
+depends=(qt6-base)
+makedepends=(git gcc pkgconf)
+optdepends=('libarchive: tar and zip archives (bsdtar)' '7zip: 7z and rar archives' 'unzip: zip archives' 'gvfs: network servers (Add a Server…)'
+            'udisks2: mounting drives' 'ffmpegthumbnailer: video thumbnails')
+source=("index::git+$url.git#tag=v$pkgver")
+sha256sums=(SKIP)
+
+build() {
+    cd index
+    sh build.sh "$srcdir/out"
+}
+
+package() {
+    cd index
+    install -Dm755 "$srcdir/out/index" "$pkgdir/usr/bin/index"
+    install -Dm644 packaging/index.desktop "$pkgdir/usr/share/applications/index.desktop"
+    install -Dm644 packaging/index.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/index.svg"
+    install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

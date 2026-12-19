@@ -110,7 +110,19 @@ if { [ -z "$only" ] || [ "$only" = weles ]; } && [ -x "$out/zoria-weles" ]; then
     done
 fi
 )
-build files Qt6Widgets                         # Native Qt 6 file manager (ROADMAP 40)
+# INDEX, the file manager (ROADMAP 40), is a project of its own since 2026-12-19 (github.com/zoria-project/index):
+# from the project beside this checkout (or INDEX_SRC), else from vendor/index (scripts/vendor-index.sh). Here it is
+# still bin/zoria-files, `app.sh files`, keeping ~/.config/zoria/index.json (INDEX_ZORIA).
+(
+isrc=${INDEX_SRC:-}
+if [ -z "$isrc" ]; then
+    if [ -z "${ZORIA_PACKAGING:-}" ] && [ -f "$HOME/Projects/index/src/index.cpp" ]; then isrc="$HOME/Projects/index"; else isrc="$root/vendor/index"; fi
+fi
+src="$isrc/src"
+[ "$only" != files ] || only=index
+part_of() { case $1 in index) echo index ;; *) echo "$1" ;; esac; }
+CXXFLAGS="${CXXFLAGS:-} -DINDEX_ZORIA" target=zoria-files build index Qt6Widgets
+)
 
 # SHELLAC, the music player, is a project of its own (~/Projects/shellac). ZORIA ships it: built from the project when
 # it is beside this checkout (or where SHELLAC_SRC says), else from the copy this repository carries (vendor/shellac,

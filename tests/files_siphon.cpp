@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 #define main indexApplication
-#include "../tools/apps/files.cpp"
+#include "index.cpp"          // INDEX's source (the project, or vendor/index), on the include path
 #undef main
 #include <QTest>
 

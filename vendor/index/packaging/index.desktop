@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=INDEX
+GenericName=File Manager
+Comment=Inventory, Navigation, Deletion, EXtraction. A file manager: copying, moving and deleting go through a queue that never writes over anything unasked
+Exec=index %U
+Icon=index
+Terminal=false
+Categories=System;FileTools;FileManager;
+MimeType=inode/directory;
+Keywords=files;folders;manager;trash;archive;queue;copy;move;
+StartupWMClass=index

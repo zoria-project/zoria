@@ -1,6 +1,13 @@
 // SPDX-License-Identifier: MPL-2.0
 #pragma once
 #include <QtWidgets>
+#ifndef INDEX_ORG
+#ifdef INDEX_ZORIA
+#define INDEX_ORG "zoria"
+#else
+#define INDEX_ORG "index"
+#endif
+#endif
 #include <csignal>
 #include <functional>
 #include <memory>
@@ -9,7 +16,7 @@
 // Keep 9P paths out of the local file manager's writable operations.
 class SharedDrive final : public QDialog {
     QString binary, binding, folder, source;
-    QSettings settings{"zoria", "index-drives"};
+    QSettings settings{INDEX_ORG, "index-drives"};
     QLineEdit *host = new QLineEdit;
     QLabel *location = new QLabel, *status = new QLabel;
     QListWidget *items = new QListWidget;

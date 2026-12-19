@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-#include "../tools/apps/files_drive.hpp"
+#include "files_drive.hpp"    // INDEX's source (the project, or vendor/index), on the include path
 #include <QTest>
 
 static void check(bool result, const char *why) { if (!result) qFatal("%s",why); }

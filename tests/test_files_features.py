@@ -1712,7 +1712,7 @@ class Questions(Base):
         wide = shape(long_name)["width"]
         self.assertGreater(wide, shape("a.txt")["width"])          # wider for a longer name …
         self.assertLessEqual(wide, 900)                            # … up to a limit
-        source = (ROOT / "tools/apps/files.cpp").read_text()
+        source = (ROOT / "vendor/index/src/index.cpp").read_text()
         self.assertNotIn("QInputDialog::getText", source)          # every question goes through the wide one
 
 
@@ -1790,7 +1790,7 @@ class Dialogs(Base):
                 self.assertLessEqual(d["height"], 540)
 
     def test_no_stock_message_or_input_box_is_left_and_every_dialog_passes_through_the_one_helper(self):
-        source = (ROOT / "tools/apps/files.cpp").read_text()
+        source = (ROOT / "vendor/index/src/index.cpp").read_text()
         window = source[source.index("class FileManagerWindow"):source.index("} // namespace")]
         for stock in ("QMessageBox", "QInputDialog", "QFileDialog::getOpenFileName", "QColorDialog", "QFontDialog", "QErrorMessage"):
             self.assertNotIn(stock, source, stock)

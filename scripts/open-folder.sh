@@ -66,7 +66,7 @@ if ! command -v "$fm_bin" >/dev/null 2>&1; then
     for cand in nemo dolphin thunar pcmanfm-qt pcmanfm nautilus caja; do
         if command -v "$cand" >/dev/null 2>&1; then fm_bin=$cand; break; fi
     done
-    if ! command -v "$fm_bin" >/dev/null 2>&1 && [ -x "$root/bin/zoria-files" -o -f "$root/tools/apps/files.cpp" ]; then
+    if ! command -v "$fm_bin" >/dev/null 2>&1 && [ -x "$root/bin/zoria-files" -o -f "$root/vendor/index/src/index.cpp" ]; then
         if [ "$select_mode" = 1 ]; then exec sh "$here/app.sh" files --select "$target"; else exec sh "$here/app.sh" files "$target"; fi
     fi
 fi

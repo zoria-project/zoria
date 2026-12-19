@@ -1,29 +1,41 @@
-// files.cpp — bin/zoria-files (ROADMAP 40): INDEX (Inventory, Navigation, Deletion, EXtraction; the user's name),
-// ZORIA's own file manager, in Qt 6. It follows the active preset, icon
+// SPDX-License-Identifier: MPL-2.0
+// index.cpp — INDEX (Inventory, Navigation, Deletion, EXtraction), a file manager in Qt 6. On its own it is `index`
+// and keeps its things in ~/.config/index; inside ZORIA (INDEX_ZORIA) it is bin/zoria-files, keeps
+// ~/.config/zoria/index.json and gains ZORIA's actions (RAVEN, LOCKET, NOX, Quick look, the wallpaper) wherever it
+// finds ZORIA's scripts. It follows the active preset, icon
 // theme and UI scale; keyboard navigation, rename, the Trash; Space is Quick look; the right click sends files to
 // RAVEN, LOCKET and NOX and works with archives. Everything that copies, moves, deletes, restores, unpacks or packs
 // goes through the action queue (files_queue.hpp): shown with its progress at the bottom of the window, cancellable,
 // and never writing over anything without being told.
 //
-//   zoria-files [FOLDER | trash:///] [--select FILE] [--copy-here FILE... | --move-here FILE...] [--dump-json]
-//   zoria-files [FOLDER] --list-actions [FILE...]     what the right click shows for these files ("actions"), what waits
+//   index       [FOLDER | trash:///] [--select FILE] [--copy-here FILE... | --move-here FILE...] [--dump-json]
+//   index       [FOLDER] --list-actions [FILE...]     what the right click shows for these files ("actions"), what waits
 //                                                      under More ("more") and everything that applies ("all"), as JSON
-//   zoria-files --menu-entries                        every entry the menu can hold, with its group and whether it shows
-//   zoria-files --menu-on KEY | --menu-off KEY | --menu-default     as ticking it in "What This Menu Shows…"
-//   zoria-files [FOLDER] --action ID [FILE...]        do one of them, wait for it, print what became of it
-//   zoria-files [FOLDER] --shot PICTURE.png           a picture of the window (offscreen)
-//   zoria-files [FOLDER] --view list|icons|compact    in that view, this once
-//   zoria-files FOLDER --split [OTHER] [--right]      two panes, the second on OTHER; --right makes it the active one
-//   zoria-files FOLDER --search TEXT                  names with the text, in the folder and below it
-//   zoria-files [FOLDER] --dialogs [PICTURES-DIR]     every dialog there is, shown offscreen and measured, as JSON
-//   zoria-files --complete TEXT                       what the path field would offer for this text, as JSON
-//   zoria-files --properties PATH                     what Properties says about it, as JSON
-//   zoria-files --set-icon ICON FOLDER                give the folder an icon of its own ("" for the usual one)
-// What is remembered ($XDG_CONFIG_HOME/zoria/index.json): pinned folders, the view, hidden files, what was opened here.
-//   zoria-files [FOLDER] --drop-on TARGET FILE... [--move]   as if the files were dropped on a folder, a place or
+//   index       --menu-entries                        every entry the menu can hold, with its group and whether it shows
+//   index       --menu-on KEY | --menu-off KEY | --menu-default     as ticking it in "What This Menu Shows…"
+//   index       [FOLDER] --action ID [FILE...]        do one of them, wait for it, print what became of it
+//   index       [FOLDER] --shot PICTURE.png           a picture of the window (offscreen)
+//   index       [FOLDER] --view list|icons|compact    in that view, this once
+//   index       FOLDER --split [OTHER] [--right]      two panes, the second on OTHER; --right makes it the active one
+//   index       FOLDER --search TEXT                  names with the text, in the folder and below it
+//   index       [FOLDER] --dialogs [PICTURES-DIR]     every dialog there is, shown offscreen and measured, as JSON
+//   index       --complete TEXT                       what the path field would offer for this text, as JSON
+//   index       --properties PATH                     what Properties says about it, as JSON
+//   index       --set-icon ICON FOLDER                give the folder an icon of its own ("" for the usual one)
+// What is remembered ($XDG_CONFIG_HOME/index/index.json; zoria/index.json in ZORIA): pinned folders, the view, hidden files, what was opened here.
+//   index       [FOLDER] --drop-on TARGET FILE... [--move]   as if the files were dropped on a folder, a place or
 //                                                      one of RAVEN's computers (raven://ID)
-//   zoria-files --run-ops FILE.json      the queue without a window: {"ops": [{"kind": "copy", "sources": [...],
+//   index       --run-ops FILE.json      the queue without a window: {"ops": [{"kind": "copy", "sources": [...],
 //                                         "dest": "...", "policy": "skip|keep-both|replace", ...}]}; prints the jobs
+#ifdef INDEX_ZORIA
+#define INDEX_APP "zoria-files"          // ZORIA's: app id, icon, desktop entry
+#define INDEX_CONFIG "zoria/index.json"
+#define INDEX_ORG "zoria"
+#else
+#define INDEX_APP "index"
+#define INDEX_CONFIG "index/index.json"
+#define INDEX_ORG "index"
+#endif
 #include "apptheme.hpp"
 #include "appdialogs.hpp"
 #include "files_queue.hpp"
@@ -1454,7 +1466,7 @@ private:
         connect(m_pathEdit, &QLineEdit::textEdited, this, [this](const QString& text) { suggestFor(text); });
 
         // the sidebar's own right click: a pinned folder can be let go
-        new QShortcut(QKeySequence("Ctrl+Shift+D"), this, [this] { browseShared(); });
+        new QShortcut(QKeySequence("Ctrl+Shift+D"), this, [this] { if (hasDrive()) browseShared(); });
         m_places->setContextMenuPolicy(Qt::CustomContextMenu);
         connect(m_places, &QListWidget::customContextMenuRequested, this, [this](const QPoint& pos) {
             auto* it = m_places->itemAt(pos);
@@ -1645,10 +1657,12 @@ private:
         // Network: the servers that are connected (folders like any other once they are), the ones you connected to
         // before, and the way to a new one
         heading("Network");
-        auto shared = new QListWidgetItem(resolveIcon("folder-remote", "disk"), "Shared drive…", m_places);
-        shared->setData(RolePath, "shared://");
-        shared->setToolTip("Browse a read-only ZORIA drive · Ctrl+Shift+D");
-        shared->setSizeHint(QSize(px(160), px(30)));
+        if (hasDrive()) {                    // ZORIA's shared drive: there only where ZORIA's zoriafs is
+            auto shared = new QListWidgetItem(resolveIcon("folder-remote", "disk"), "Shared drive…", m_places);
+            shared->setData(RolePath, "shared://");
+            shared->setToolTip("Browse a read-only ZORIA drive · Ctrl+Shift+D");
+            shared->setSizeHint(QSize(px(160), px(30)));
+        }
         if (networkAble()) {
             QStringList shownUris;
             for (const Server& sv : mountedServers()) {
@@ -2384,7 +2398,7 @@ private:
     // ------------------------------------------------------------------------------------------ what is remembered
     static QString prefsPath() {
         QString c = qEnvironmentVariable("XDG_CONFIG_HOME");
-        return (c.isEmpty() ? QDir::homePath() + "/.config" : c) + "/zoria/index.json";
+        return (c.isEmpty() ? QDir::homePath() + "/.config" : c) + "/" INDEX_CONFIG;
     }
     void loadPrefs() {
         QFile f(prefsPath());
@@ -4640,7 +4654,7 @@ private:
         if (QStandardPaths::findExecutable("notify-send").isEmpty()) return;
         QString body = j.message.section('\n', 0, 0);
         if (body.isEmpty()) body = trouble ? "It did not go through" : "Done";
-        QProcess::startDetached("notify-send", {"-a", "INDEX", "-i", "zoria-files", "-u", trouble ? "normal" : "low", "--", j.title(), body});
+        QProcess::startDetached("notify-send", {"-a", "INDEX", "-i", INDEX_APP, "-u", trouble ? "normal" : "low", "--", j.title(), body});
     }
     QList<fq::Job> queueShown() const { return m_demoJobs.isEmpty() ? m_queue.snapshot() : m_demoJobs; }
     // rows of every kind a job can be in, with long names: for pictures of the panel and for testing how it holds them
@@ -5116,6 +5130,13 @@ private:
     }
 
     bool hasScript(const char* name) const { return QFileInfo::exists(m_root + "/scripts/" + name); }
+    bool hasDrive() const {                  // inside ZORIA always (it says what is missing); on its own where zoriafs is
+#ifdef INDEX_ZORIA
+        return true;
+#else
+        return QFileInfo::exists(m_root + "/bin/zoriafs");
+#endif
+    }
 
     // one of ZORIA's own scripts, not waited for in the window's thread; the folder is read again when it ends, since
     // LOCKET writes its files beside the ones it was given
@@ -5584,8 +5605,8 @@ int main(int argc, char** argv) {
     if (ownTheme) qputenv("QT_QPA_PLATFORMTHEME", "basic");
     QApplication app(argc, argv);
     if (ownTheme) qputenv("QT_QPA_PLATFORMTHEME", platformTheme);
-    app.setApplicationName("zoria-files");
-    app.setDesktopFileName("zoria-files");
+    app.setApplicationName(INDEX_APP);
+    app.setDesktopFileName(INDEX_APP);
     app.setStyle(QStyleFactory::create("Fusion"));
     appdialogs::install(&app, apptheme::load().uiScale);         // any dialog without a kind of its own: the common least
 
