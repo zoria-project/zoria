@@ -54,9 +54,15 @@ def fixed_apps(work):
             target = share / entry.name
             if entry.name != "applications" and not (target.exists() or target.is_symlink()):
                 target.symlink_to(entry)
-    # and one name on every machine: no account is called re-v, so the greeting and the launcher say "Re-v" and never
-    # the real name of whoever makes the references (services/Avatar.qml reads it from getent passwd "$USER")
-    return {"XDG_DATA_DIRS": f"{FIXTURES}:{share}", "XDG_DATA_HOME": str(Path(work) / "data"), "USER": "re-v", "LOGNAME": "re-v"}
+    # and one name on every machine: the greeting and the launcher say "Re-v" and never the real name of whoever makes
+    # the references (services/Avatar.qml reads it from getent passwd "$USER"). An account called re-v does exist on
+    # some machines (the Victus, 2026-12-19: the glass start menu said its full name), so getent answers nothing here
+    stub = Path(work) / "stub-bin"
+    stub.mkdir(parents=True, exist_ok=True)
+    (stub / "getent").write_text("#!/bin/sh\nexit 2\n")
+    (stub / "getent").chmod(0o755)
+    return {"XDG_DATA_DIRS": f"{FIXTURES}:{share}", "XDG_DATA_HOME": str(Path(work) / "data"), "USER": "re-v", "LOGNAME": "re-v",
+            "PATH": f"{stub}:{os.environ.get('PATH', '/usr/bin')}"}
 
 
 def diff(a, b):
