@@ -160,12 +160,12 @@ class TableOfNodesTests(unittest.TestCase):
         self.assertEqual(self.nodes("--check").strip(), "ok")
 
     def test_the_readme_table_is_made_from_the_table(self):
-        readme = (ROOT / "README.md").read_text()
+        readme = (ROOT / "docs/zoriafs.md").read_text()      # out of README.md since 2026-12-19
         start = readme.index("<!-- zoria-nodes:")
         start = readme.index("\n", start) + 1
         end = readme.index("<!-- /zoria-nodes -->")
         self.assertEqual(readme[start:end], self.nodes("--markdown"),
-                         "README.md's table of the tree is out of date: run scripts/zoria-nodes-readme.sh")
+                         "docs/zoriafs.md's table of the tree is out of date: run scripts/zoria-nodes-readme.sh")
 
     def test_the_shell_sends_every_state_section_the_table_names(self):
         rows = [line.split("\t") for line in self.nodes().splitlines()]
