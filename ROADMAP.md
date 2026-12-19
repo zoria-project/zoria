@@ -2608,6 +2608,11 @@ review below are out of date. Only these remain:
     
     After the freeze and the full test run (7.6), on the release build,
     shown to the user before they go in.
+    **Started 2026-12-19** (after a full run: 143 of 144 stages, the one failure test_rc's, fixed):
+    `tests/showcase.py` records three of the scenes into .work/showcase (presets 0.7 MB, launcher and CONTROL in
+    STANDARD, PORCELAIN and DAWNWATCH 5.4 MB, the scanner 0.5 MB); the clips and stills are kept beside each GIF. The
+    scanner's terminals run made-up work, never top or ps (the first take showed the machine's own processes). Left:
+    the desktop edit mode, CART, ZORIA in a terminal, fastfetch; then the user's look.
 
 ## Open work review · 2026-12-13 (superseded by the list above)
 

@@ -1,0 +1,196 @@
+#!/usr/bin/env python3
+"""The showcase GIFs (ROADMAP 11 of the release list): short loops for the README and the release page, recorded in
+private headless sessions at 1280x720, so they can be made again after any change. Not part of the test run.
+
+    python3 tests/showcase.py                 every scene
+    python3 tests/showcase.py presets launcher one or more scenes: presets, launcher, scanner
+
+The GIFs land in .work/showcase/<scene>.gif (never committed from there: they go in front of the user first). A scene
+is either stills (grim, one per state, each held a while) or a clip (wf-recorder) turned into a GIF with ffmpeg's
+palettegen and paletteuse. Each session is a private nested Hyprland (tests/hsession.py), one at a time, with the fixed
+applications of the screenshot tests and the preset's own desktop picture.
+"""
+import argparse
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent
+sys.path.insert(0, str(HERE))
+from hsession import session, wait_for_shell  # noqa: E402
+from shots import fixed_apps  # noqa: E402
+
+OUT = ROOT / ".work/showcase"
+WIDTH = 960                       # the GIF's width: 1280 frames scaled down keep a loop of 5-10 s under ~5 MB
+QUIET = {"config.screensaverMinutes": 0}
+
+
+def ipc(env, *args):
+    return subprocess.run(["qs", "-p", str(ROOT), "ipc", "call", *args], env=env, capture_output=True, text=True)
+
+
+def action(env, name):
+    ipc(env, "action", "run", name)
+
+
+def keys(env, text):
+    # the first key of a wtype call is lost, so a harmless Shift goes first (as in tests/shots.py)
+    subprocess.run(["wtype", "-k", "Shift_L", "-s", "120", text], env=env, capture_output=True)
+
+
+def grab(env, path):
+    for _ in range(6):                                  # a frame grabbed before the first paint is all black
+        subprocess.run(["grim", str(path)], env=env, check=True)
+        if path.stat().st_size > 20000:
+            return
+        time.sleep(1)
+
+
+class Clip:
+    """wf-recorder on the session's output, from start until the block ends."""
+
+    def __init__(self, env, path):
+        self.env, self.path = env, path
+
+    def __enter__(self):
+        self.p = subprocess.Popen(["wf-recorder", "-y", "-f", str(self.path), "-r", "20", "-c", "libx264", "-p", "crf=16", "-p", "preset=veryfast"],
+                                  env=self.env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        time.sleep(0.8)                                 # it starts writing a moment after it is started
+        return self
+
+    def __exit__(self, *exc):
+        self.p.send_signal(signal.SIGINT)
+        try:
+            self.p.wait(15)
+        except subprocess.TimeoutExpired:
+            self.p.kill()
+
+
+def gif_from_video(video, gif, fps=12, width=WIDTH):
+    """The clip through palettegen and paletteuse; the clip is kept beside the GIF (<scene>.mp4) to make it again."""
+    if Path(video) != gif.with_suffix(".mp4"):
+        shutil.copy(video, gif.with_suffix(".mp4"))
+    palette = f"fps={fps},scale={width}:-1:flags=lanczos,split[a][b];[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4"
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(video), "-vf", palette, "-loop", "0", str(gif)], check=True)
+
+
+def gif_from_stills(frames, hold, gif):
+    """Stills held `hold` seconds each, straight into the palette filter (the frames are kept beside the GIF, so it can
+    be made again without recording)."""
+    keep = gif.with_suffix("")
+    keep.mkdir(parents=True, exist_ok=True)
+    frames = [Path(shutil.copy(f, keep / f.name)) for f in frames]
+    listing = keep / "list.txt"
+    listing.write_text("".join(f"file '{f}'\nduration {hold}\n" for f in frames) + f"file '{frames[-1]}'\n")
+    palette = f"fps=12,scale={WIDTH}:-1:flags=lanczos,split[a][b];[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4"
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", str(listing), "-vf", palette, "-loop", "0", str(gif)],
+                   check=True)
+
+
+def joined(videos, out):
+    listing = out.with_suffix(".txt")
+    listing.write_text("".join(f"file '{v}'\n" for v in videos))
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", str(listing), "-c", "copy", str(out)], check=True)
+    return out
+
+
+def private(preset, work):
+    return session(preset, extra=QUIET, env_extra=fixed_apps(work))
+
+
+# ---------------------------------------------------------------------------------------------------------- the scenes
+FAMILIES = ["STANDARD", "VESPER", "PORCELAIN", "CIRRUS", "HALCYON", "GHOST", "REDLINE", "SLAB WORKSPACE", "WONDERLAND",
+            "STARGLASS", "MIASMA", "DAWNWATCH"]
+
+
+def presets(work):
+    """A preset switch across the families: one session, each preset applied in turn, its desktop held 0.6 s."""
+    frames = []
+    with private("STANDARD", work) as env:
+        time.sleep(3)
+        for n, name in enumerate(FAMILIES):
+            if n:
+                ipc(env, "action", "preset", name)
+                time.sleep(2)
+                wait_for_shell(env)
+                time.sleep(2.5)                         # the desktop picture and the bar settle
+            frame = work / f"preset-{n:02d}.png"
+            grab(env, frame)
+            frames.append(frame)
+    gif_from_stills(frames, 0.6, OUT / "presets.gif")
+
+
+def launcher(work):
+    """The launcher and CONTROL in three presets: open, type, close; CONTROL open and closed."""
+    clips = []
+    for n, name in enumerate(["STANDARD", "PORCELAIN", "DAWNWATCH"]):       # no rain: a GIF of rain is mostly noise
+        with private(name, work / f"l{n}") as env:
+            time.sleep(3)
+            clip = work / f"launcher-{n}.mp4"
+            with Clip(env, clip):
+                action(env, "ui:launcher")
+                time.sleep(0.8)
+                keys(env, "fi")
+                time.sleep(1.1)
+                action(env, "ui:launcher")
+                time.sleep(0.3)
+                action(env, "ui:control")
+                time.sleep(1.5)
+                action(env, "ui:control")
+                time.sleep(0.4)
+            clips.append(clip)
+    gif_from_video(joined(clips, work / "launcher.mp4"), OUT / "launcher.gif", fps=10, width=800)      # 15 s: smaller, to stay near 5 MB
+
+
+def scanner(work):
+    """The window scanner (Super+I) over two terminals, in GHOST. What runs in them is made up for the picture: never
+    top or ps, which would show the machine's own processes (2026-12-19: the first take did)."""
+    with private("GHOST", work) as env:
+        time.sleep(3)
+        terms = [subprocess.Popen(["foot", "-e", "sh", "-c", cmd], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                 for cmd in ("printf 'building zoria...\\n'; while :; do :; done",
+                             "printf 'notes.txt\\n'; exec sleep 600")]
+        time.sleep(4)
+        clip = work / "scanner.mp4"
+        try:
+            with Clip(env, clip):
+                time.sleep(0.8)
+                action(env, "ui:scanner")
+                time.sleep(3.5)
+                action(env, "ui:scanner")
+                time.sleep(0.8)
+        finally:
+            for t in terms:
+                t.terminate()
+    gif_from_video(clip, OUT / "scanner.gif")
+
+
+SCENES = {"presets": presets, "launcher": launcher, "scanner": scanner}
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("scenes", nargs="*", help=", ".join(SCENES))
+    a = ap.parse_args()
+    wanted = a.scenes or list(SCENES)
+    unknown = [s for s in wanted if s not in SCENES]
+    if unknown:
+        sys.exit(f"no such scene: {', '.join(unknown)} (there are: {', '.join(SCENES)})")
+    OUT.mkdir(parents=True, exist_ok=True)
+    for scene in wanted:
+        work = Path(tempfile.mkdtemp(prefix=f"zoria-show-{scene}-"))
+        try:
+            SCENES[scene](work)
+            gif = OUT / f"{scene}.gif"
+            print(f"{scene}: {gif.relative_to(ROOT)} ({gif.stat().st_size / 1e6:.1f} MB)")
+        finally:
+            shutil.rmtree(work, ignore_errors=True)
+
+
+if __name__ == "__main__":
+    main()
