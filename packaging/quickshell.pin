@@ -3,7 +3,9 @@
 # after a green full run, never by itself. The source is fetched only when you say so (install.sh asks; or
 # scripts/build-quickshell.sh --fetch).
 repo=https://github.com/quickshell-mirror/quickshell
-commit=341378af3c7a59abd642842b61a2831f89220ae9
+# the v0.3.2 tag. The Quickshell every run so far passed on reports revision 341378af (CachyOS's 0.3.2-1.9), a
+# commit upstream does not have; the tag is upstream's 0.3.2.
+commit=4f508be500dea6e5732cc3d50382a0048b17e7b1
 version=0.3.2
 # what building it needs (Arch names), beyond what running it needs
-makedepends=cmake ninja gcc pkgconf qt6-shadertools spirv-tools wayland-protocols cli11 git
+makedepends=cmake ninja gcc pkgconf qt6-shadertools spirv-tools wayland-protocols cli11 vulkan-headers git

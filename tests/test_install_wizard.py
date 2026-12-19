@@ -240,7 +240,7 @@ class Wizard(unittest.TestCase):
         finally:
             self.PIN_PACKAGES = saved
         plan = self.plan(out)
-        self.assertRegex(plan, r"quickshell\s+ZORIA's pinned build: download Quickshell 0\.3\.2 \(341378af3c7a\) from https://github.com/quickshell-mirror/quickshell")
+        self.assertRegex(plan, r"quickshell\s+ZORIA's pinned build: download Quickshell 0\.3\.2 \(4f508be500de\) from https://github.com/quickshell-mirror/quickshell")
         for p in ("cmake", "ninja", "qt6-shadertools", "spirv-tools", "wayland-protocols", "cli11"):
             self.assertIn(p, self.packages(out))
         text = (ROOT / "install.sh").read_text()

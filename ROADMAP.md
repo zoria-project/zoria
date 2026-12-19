@@ -2583,8 +2583,12 @@ review below are out of date. Only these remain:
     background. The installer builds it only with `--quickshell-pin` (the plan lists the download and the makedepends);
     otherwise the plan says how. tests/test_quickshell_pin.py (a made-up upstream, no network).
     **The default since 2026-12-19 (the user: "domyślny"):** the setup builds the pin unless `--system-quickshell`;
-    the plan names the download, and one already built for this Qt is not fetched again. The user also allowed the
-    real build in a container (podman, the Arch image already here).
+    the plan names the download, and one already built for this Qt is not fetched again.
+    **Built for real, 2026-12-19** (the user allowed it; tests/quickshell_pin_container.sh, podman, the Arch image
+    already here): fetched from the GitHub mirror and built against Qt 6.12.1, `qs --version` says "distributed by
+    ZORIA (pinned, 0.3.2)". Two findings: the revision every run so far passed on (341378af, CachyOS's 0.3.2-1.9) is
+    not upstream's, so the pin is the v0.3.2 tag (4f508be5); and building needs vulkan-headers too. **Open:** a full
+    run on the pinned build itself (the sessions on upstream 0.3.2, not CachyOS's).
 
 11. **Showcase GIFs before the release, 2026-12-16.** The user: "nagraj
     kilka wow gifow przed releasem". Short loops (5–10 s, at most ~5 MB)
