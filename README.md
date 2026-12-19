@@ -4,9 +4,10 @@
 
 **The dawn of retromodern computing.**
 
-*In Slavic myth Zorya keeps the gates of morning. ZORIA keeps them on your desktop: phosphor glow and pixel-art rain,
-glass and paper, rooftops at night; a desktop you can read and write as files; old machines' manners on today's
-Wayland. A hare waits at the gate.*
+*Zorya opens the gate. ZORIA is not a theme: it is a time-leak. Phosphor seeps back up the cable from the
+eighties and meets the glass of now halfway; the desktop goes porous, windows, clocks and notifications decomposed into
+files any process can read, write, rewire. Retro is not nostalgia. It is the future arriving from behind, in pixel
+rain. Dawn is a process, not an event. The hare already knows the way out.*
 
 A desktop shell for Hyprland and Wayfire, built on Quickshell. Ten families of presets (modern, gothic,
 light, glass, retro, retrofuture, neon, workstation, surreal, and one for a kind of laptop; thirty looks with their variants), each a whole desktop: bar, dock, launcher, window
