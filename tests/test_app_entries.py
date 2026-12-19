@@ -70,7 +70,7 @@ class Entries(unittest.TestCase):
 
     def test_the_app_ids_match_the_entries(self):
         # a window's app id names its entry: that is how the dock and the menus find the icon
-        for script, entry in (("tools/apps/dragnet.cpp", "dragnet.desktop"), ("tools/apps/weles.cpp", "zoria-weles.desktop")):
+        for script, entry in (("tools/apps/dragnet.cpp", "dragnet.desktop"), ("vendor/weles/src/weles.cpp", "zoria-weles.desktop")):
             src = (ROOT / script).read_text()
             app = entry.removesuffix(".desktop")
             self.assertTrue(f'setDesktopFileName("{app}")' in src or "setDesktopFileName(APP)" in src)

@@ -1,13 +1,16 @@
 # Weles · native code editor
 
-*Moved out of the README. Back to [the README](../README.md).*
+*Weles inside ZORIA. Weles is a project of its own since 2026-12-19,
+[zoria-project/weles](https://github.com/zoria-project/weles), kept in `vendor/weles` (`scripts/vendor-weles.sh`);
+its own README describes the editor on any desktop. Back to [the README](../README.md).*
 
 
 Weles was called MIN until December 2026. Run `weles [FILE ...]` for the GUI or
 `weles --tui` for the terminal dashboard; `min` still starts the same program.
 The installer and live update link `~/.local/bin/weles` and `~/.local/bin/min`
 to the editor without overwriting existing commands there. Keep that directory in
-PATH. From a checkout, run `sh scripts/build-apps.sh --only weles`, then
+PATH. From a checkout, run `sh scripts/build-apps.sh --only weles` (it builds from `~/Projects/weles` when that is
+there, else from `vendor/weles`), then
 `bin/weles --help`. `zoria weles`, `zoria edit` and `zoria min` all open it.
 Settings live in `~/.config/zoria/weles.conf`. On its first start Weles copies
 what MIN saved (theme, session, tasks), the assistant key and keyring entries. Use `--` before

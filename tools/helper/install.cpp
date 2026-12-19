@@ -659,7 +659,7 @@ static void installParts(const std::string& home, const std::vector<std::string>
         } else row("Desktop filesystem", "left out");
     }
     if (!part("weles")) row("Weles", "left out");
-    if (part("weles") && rootWritable() && exists(g_root + "/tools/apps/weles.cpp")) {
+    if (part("weles") && rootWritable() && (exists(g_root + "/vendor/weles/src/weles.cpp") || exists(env("HOME") + "/Projects/weles/src/weles.cpp"))) {
         std::string out;
         int st = runAll({"sh", g_root + "/scripts/build-apps.sh", "--if-stale", "--only", "weles"}, out);
         if (st != 0) row("Weles", "build failed: " + lastLine(out, "needs Qt 6 and ncursesw"));

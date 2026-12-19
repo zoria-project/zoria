@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 #pragma once
+#include "weles_home.hpp"
 #include <QtCore>
 
 // One user-owned desktop entry per application. No shell is involved in launching it.
@@ -116,7 +117,7 @@ inline int cli(QStringList args) {
         }
         error = install(name, args, icon);
     } else {
-        err << "Usage: zoria tapp weles | list | add NAME [--icon ICON] PROGRAM [ARG ...] | remove NAME\n";
+        err << "Usage: " << (welesZoriaHome ? "zoria tapp" : "weles --tui-app") << " weles | list | add NAME [--icon ICON] PROGRAM [ARG ...] | remove NAME\n";
         return 2;
     }
     if (!error.isEmpty())

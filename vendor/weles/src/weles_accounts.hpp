@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 #pragma once
+#include "weles_home.hpp"
 #include "weles_secrets.hpp"
 #include <QtNetwork>
 #include <QtWidgets>
@@ -13,7 +14,7 @@ class WelesAccount final : public QDialog {
     const bool github;
     const QString service, base, slot;
     QNetworkAccessManager net;
-    QSettings prefs{"zoria", "weles"};
+    QSettings prefs{WELES_HOME, "weles"};
     QLineEdit *client = new QLineEdit;
     QLabel *status = new QLabel;
     QPushButton *connectButton = new QPushButton("Sign in");

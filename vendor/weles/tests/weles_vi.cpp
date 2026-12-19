@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 // Weles's Vi mode: key sequences sent to a plain editor, and the text (and cursor) they leave. Compile with Qt6Widgets.
-#include "../tools/apps/weles_vi.hpp"
+#include "../src/weles_vi.hpp"
 #include <cstdio>
 static int fails = 0;
 static void keys(QPlainTextEdit &e, const QString &seq) {

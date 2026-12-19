@@ -1,0 +1,32 @@
+# Maintainer: re-v0
+pkgname=weles
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="Weles: a native text and code editor (Qt 6) with language servers, git, GDB, Vi mode, a terminal and a TUI"
+arch=(x86_64)
+url="https://github.com/zoria-project/weles"
+license=(MPL-2.0)
+depends=(qt6-base ncurses libvterm syntax-highlighting)
+makedepends=(git gcc pkgconf)
+optdepends=('clangd: C/C++ diagnostics, definitions and completion (or any language server)'
+            'gdb: debugging'
+            'git: the git sidebar and the commit calendar'
+            'libsecret: saved keys and sign-ins (secret-tool)'
+            'alacritty: TUI apps and the external terminal')
+conflicts=(zoria)        # ZORIA carries its own Weles as /usr/bin/weles
+source=("git+$url.git#tag=v$pkgver")
+sha256sums=(SKIP)
+
+build() {
+    cd weles
+    sh build.sh "$srcdir/out"
+}
+
+package() {
+    cd weles
+    install -Dm755 "$srcdir/out/weles" "$pkgdir/usr/bin/weles"
+    install -Dm644 packaging/weles.desktop "$pkgdir/usr/share/applications/weles.desktop"
+    install -Dm644 packaging/weles.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/weles.svg"
+    install -Dm644 packaging/weles-32.png "$pkgdir/usr/share/icons/hicolor/32x32/apps/weles.png"
+    install -Dm644 LICENSE "$pkgdir/usr/share/licenses/weles/LICENSE"
+}

@@ -2,6 +2,10 @@
 # Exercise the editor against a real clangd and a private selection sink.
 set -eu
 cd "$(dirname "$0")/.."
+# Weles is a project of its own (scripts/vendor-weles.sh): the source the build takes, the project beside the checkout
+# or the copy in vendor/weles
+w=${WELES_SRC:-}
+[ -n "$w" ] || { if [ -f "$HOME/Projects/weles/src/weles.cpp" ]; then w="$HOME/Projects/weles"; else w=vendor/weles; fi; }
 command -v clangd >/dev/null || { echo "test_weles requires clangd" >&2; exit 77; }
 d=$(mktemp -d)
 trap 'rm -rf "$d"' EXIT
@@ -17,9 +21,9 @@ if [ -f /usr/include/KF6/KSyntaxHighlighting/KSyntaxHighlighting/Repository ]; t
 fi
 # the desktop's build: STYX, the ZORIA menu and windows as files (weles-plain leaves them out)
 if pkg-config --exists fuse3; then
-    term="$term -DWELES_ZORIA $(pkg-config --cflags --libs fuse3) -pthread"
+    term="$term -DWELES_ZORIA -Itools/fs $(pkg-config --cflags --libs fuse3) -pthread"
 fi
 export SHELL=/bin/sh
 # shellcheck disable=SC2046,SC2086
-"${CXX:-c++}" -std=c++17 -fPIC tests/weles.cpp -o "$d/test-weles" $(pkg-config --cflags --libs Qt6Widgets Qt6Network Qt6Test) $term
+"${CXX:-c++}" -std=c++17 -fPIC "$w/tests/weles.cpp" -o "$d/test-weles" $(pkg-config --cflags --libs Qt6Widgets Qt6Network Qt6Test) $term
 timeout 45s "$d/test-weles"

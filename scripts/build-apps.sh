@@ -58,7 +58,17 @@ build cart Qt6Core Qt6DBus                     # CART's helpers: the Steam libra
 # Weles works without KDE. Use the installed syntax definitions when available.
 # Two programs from one source: zoria-weles, the desktop's editor (WELES_ZORIA: STYX, the ZORIA menu, windows as files
 # over FUSE), and weles-plain, the editor alone, for any desktop. They compile side by side.
+# Weles is a project of its own since 2026-12-19 (github.com/zoria-project/weles), like SHELLAC: built from the
+# project when it is beside this checkout (or where WELES_SRC says), else from the copy kept here (vendor/weles,
+# scripts/vendor-weles.sh). STYX's rules come from tools/fs (plumber.hpp, on the include path); both programs keep
+# their things where they always had them in ZORIA, ~/.config/zoria (WELES_HOME_ZORIA for weles-plain).
 (
+wsrc=${WELES_SRC:-}
+if [ -z "$wsrc" ]; then
+    if [ -z "${ZORIA_PACKAGING:-}" ] && [ -f "$HOME/Projects/weles/src/weles.cpp" ]; then wsrc="$HOME/Projects/weles"; else wsrc="$root/vendor/weles"; fi
+fi
+src="$wsrc/src"
+CXXFLAGS="${CXXFLAGS:-} -I$root/tools/fs"
 if pkg-config --atleast-version=0.3 vterm; then
     CXXFLAGS="${CXXFLAGS:-} -DWELES_VTERM $(pkg-config --cflags vterm)"
     LDFLAGS="${LDFLAGS:-} $(pkg-config --libs vterm) -lutil"
@@ -74,7 +84,7 @@ else
     echo "build-apps.sh: zoria-weles needs fuse3 for its windows as files (sudo pacman -S --needed fuse3)" >&2
     zoria=
 fi
-(target=weles-plain build weles Qt6Widgets Qt6Network ncursesw)
+(CXXFLAGS="${CXXFLAGS:-} -DWELES_HOME_ZORIA" target=weles-plain build weles Qt6Widgets Qt6Network ncursesw)
 plain=$?
 if [ -n "$zoria" ]; then wait "$zoria" || exit 1; fi
 [ "$plain" = 0 ] || exit 1

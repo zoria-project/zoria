@@ -6,6 +6,7 @@
 // no token needed); without a network, or without an account, it counts your own commits in the recent folders
 // instead. Both are fetched with curl and git in the background and cached under ~/.cache/zoria/Weles.
 #pragma once
+#include "weles_home.hpp"
 #include "apptheme.hpp"
 #include <QtWidgets>
 #include <functional>
@@ -207,7 +208,7 @@ private:
     int generation = 0, localGeneration = 0, total = -1;
 
     static QString cacheDir() {
-        auto dir = QStandardPaths::writableLocation(QStandardPaths::GenericCacheLocation) + "/zoria/Weles";
+        auto dir = QStandardPaths::writableLocation(QStandardPaths::GenericCacheLocation) + "/" WELES_HOME "/Weles";
         QDir().mkpath(dir);
         return dir;
     }

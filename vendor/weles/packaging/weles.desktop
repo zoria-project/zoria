@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Weles
+GenericName=Code Editor
+Comment=Text and code editor with language servers, git, a debugger, Vi mode, a terminal and a terminal dashboard
+Exec=weles %F
+Icon=weles
+Terminal=false
+Categories=Development;TextEditor;
+MimeType=text/plain;text/markdown;text/x-csrc;text/x-c++src;text/x-chdr;text/x-c++hdr;text/x-python;text/x-rust;text/x-go;text/x-shellscript;text/x-lua;text/x-qml;application/json;application/toml;application/x-yaml;application/javascript;text/typescript;
+Keywords=weles;code;editor;clangd;lsp;vi;
+StartupWMClass=weles

@@ -9,6 +9,7 @@
 // computer until a question is sent; the open file or the selection goes along only when "Include file" is on.
 // AiPanel is the page in the sidebar: the conversation, the question box and the provider button.
 #pragma once
+#include "weles_home.hpp"
 #include "apptheme.hpp"
 #include "weles_secrets.hpp"
 #include <QtNetwork>
@@ -40,7 +41,7 @@ public:
 
     static QStringList claudeModels() { return {"claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"}; }
     static QString keyFile() {
-        const auto dir = QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + "/zoria/";
+        const auto dir = QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + "/" WELES_HOME "/";
         // a key saved before the rename (as MIN) moves to its new name once, keeping its 0600 mode
         if (!QFile::exists(dir + "weles-ai-key") && QFile::exists(dir + "min-ai-key"))
             QFile::rename(dir + "min-ai-key", dir + "weles-ai-key");

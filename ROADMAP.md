@@ -2704,3 +2704,9 @@ GLOAM (58, 60) are outside this count.
     dostać oddzielne repo"). The README already points to `docs/weles.md` and `docs/zoriafs.md`; next the code: what
     each program shares with the shell (the presets' colours, the hosted-app mirror, `tools/helper`) decides where
     the cut goes.
+    **Weles done, 2026-12-19:** `~/Projects/weles` (github.com/zoria-project/weles once pushed), the source of truth;
+    ZORIA keeps `vendor/weles` (`scripts/vendor-weles.sh`, as SHELLAC) and builds from the project when it is beside
+    the checkout. On its own Weles keeps `~/.config/weles` and "weles"; ZORIA's two builds keep `~/.config/zoria`
+    (`WELES_ZORIA`, `WELES_HOME_ZORIA`, `src/weles_home.hpp`). The project's tests cover both builds; ZORIA's
+    `tests/test_weles.sh` and `test_weles_vi.sh` compile the project's. Next: INDEX, TRAWL, SHELLAC to GitHub; NOX and
+    RAVEN are engines whose window is the shell's, so on their own they would need one.

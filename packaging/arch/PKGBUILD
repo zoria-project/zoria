@@ -13,7 +13,7 @@ url="https://github.com/zoria-project/zoria"
 license=(MPL-2.0)
 # the same shell under its earlier names: this one takes their place (pacman -U swaps them)
 provides=(revish zaiac)
-conflicts=(revish zaiac)
+conflicts=(revish zaiac weles shellac)   # weles, shellac: ZORIA carries both as /usr/bin/weles and /usr/bin/shellac
 replaces=(revish zaiac)
 install=zoria.install       # after the swap: what is left to do, printed (the login screen's theme name)
 depends=(

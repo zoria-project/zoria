@@ -2,6 +2,7 @@
 // weles_settings.hpp — Weles's categorized settings dialog: separates code & formatting options from appearance,
 // ZORIA desktop panel integration, workspace/welcome preferences, assistant providers, forge accounts and TUI apps.
 #pragma once
+#include "weles_home.hpp"
 #include "apptheme.hpp"
 #include "weles_tapp.hpp"
 #include <QtWidgets>
@@ -395,7 +396,7 @@ private:
         });
         cl->addWidget(makeThemeBtn);
         cl->addWidget(openDirBtn);
-        addRow(1, themes, "Custom JSON themes", "Create or edit custom theme files in ~/.config/zoria/weles/themes.", customBox);
+        addRow(1, themes, "Custom JSON themes", "Create or edit custom theme files in ~/.config/" WELES_DIR "/themes.", customBox);
 
         makeCard(page, "Window Chrome", chrome);
         trailCheck = new QCheckBox;
@@ -693,7 +694,7 @@ private:
         kl->addWidget(editKeysBtn);
         kl->addWidget(reloadKeysBtn);
         addRow(5, scriptsCard, "Scriptable bindings & text filters",
-               "Rebind commands, chain command sequences or bind external shell filters in ~/.config/zoria/weles/keys.json.",
+               "Rebind commands, chain command sequences or bind external shell filters in ~/.config/" WELES_DIR "/keys.json.",
                keysBox);
 
         makeCard(page, "Command Reference", card);

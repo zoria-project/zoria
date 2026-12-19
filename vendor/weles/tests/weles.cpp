@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // Compile with Qt6Widgets Qt6Test. Run in an isolated offscreen session.
 #define WELES_TEST
-#include "../tools/apps/weles.cpp"
+#include "../src/weles.cpp"
 #include <QTest>
 #include <QTcpServer>
 #include <QTcpSocket>
@@ -540,6 +540,7 @@ struct IntegrationTest {
         check(nav && nav->count() == 6, "six categorized settings pages");
         auto search = dlg->findChild<QLineEdit *>("settingsSearch");
         check(search != nullptr, "settings search field");
+#ifdef WELES_ZORIA
         search->setText("zoria panel");
         check(nav->currentRow() == 2, "search selects ZORIA & Workspace category");
         auto zoriaCheck = dlg->findChild<QCheckBox *>("zoriaPanelToggle");
@@ -560,6 +561,9 @@ struct IntegrationTest {
         zoriaCheck->setChecked(true);
         check(win.findChild<QToolButton *>("desktopActions")->isVisible(), "ZORIA header button restored");
         check(win.menus["ZORIA"]->menuAction()->isVisible(), "ZORIA menu restored");
+#else
+        check(!dlg->findChild<QCheckBox *>("zoriaPanelToggle"), "on its own: no ZORIA switch in the settings");
+#endif
         search->clear();
         dlg->close();
     }
@@ -646,9 +650,13 @@ int main(int argc, char **argv) {
     IntegrationTest::providers(tmp);
     // settings saved under the old name (MIN) come along the first time Weles starts
     QSettings("zoria","min").setValue("welcome/login", "");
+    QSettings(WELES_HOME,"weles").setValue("welcome/login", "");
     QSettings("zoria","min").setValue("legacy/probe", "carried");
     Weles win;
-    check(QSettings("zoria","weles").value("legacy/probe").toString() == "carried", "settings carried over from MIN");
+    if (welesZoriaHome)
+        check(QSettings("zoria","weles").value("legacy/probe").toString() == "carried", "settings carried over from MIN");
+    else
+        check(!QSettings(WELES_HOME,"weles").contains("legacy/probe"), "on its own: nothing of ZORIA's MIN comes along");
     win.ensureDocument();
     win.show();
     QTest::qWait(100);
@@ -682,8 +690,8 @@ int main(int argc, char **argv) {
     c.select(QTextCursor::WordUnderCursor);
     b->setTextCursor(c);
     QTest::keyClick(b, Qt::Key_Return, Qt::ControlModifier);
-    check(QApplication::clipboard()->text() == "twice", "STYX");
 #ifdef WELES_ZORIA
+    check(QApplication::clipboard()->text() == "twice", "STYX");   // on its own a plain word opens nothing
     {   // the right click on a plain word: its default is a copy, and Copy is the standard menu's: no second one
         std::unique_ptr<QMenu> menu(IntegrationTest::styxMenu(win, b, b->cursorRect(c).center() - QPoint(6, 0)));
         int copies = 0;
@@ -735,7 +743,7 @@ int main(int argc, char **argv) {
     check(browser.source() == url, "wrong browser URL");
     QDesktopServices::unsetUrlHandler("https");
     route("./missing.txt");
-    check(win.statusBar()->currentMessage().contains("Cannot read"), "missing file feedback");
+    check(win.statusBar()->currentMessage().contains(welesZoria ? "Cannot read" : "Nothing to open"), "missing file feedback");
     QImage img(16, 16, QImage::Format_RGB32);
     img.fill(Qt::red);
     check(img.save(tmp.filePath("red.png")), "write png");
@@ -765,6 +773,9 @@ int main(int argc, char **argv) {
         first->trigger();
     }
 #else
+    win.activateWindow();                    // the image preview had the focus: the window's shortcut needs it back
+    fresh->setFocus();
+    QTest::qWait(50);
     QTest::keyClick(fresh, Qt::Key_Return, Qt::ControlModifier);
 #endif
     auto opened = qobject_cast<QPlainTextEdit *>(tabs->currentWidget());
@@ -794,6 +805,7 @@ int main(int argc, char **argv) {
     win.activateWindow();
     fresh->setFocus();
     waitFor([&] { return fresh->hasFocus(); }, "editor focus");
+#ifdef WELES_ZORIA                           // STYX's rules send to the desktop: ZORIA's build only
     QFile rules(tmp.filePath("styx.rules"));
     check(rules.open(QIODevice::WriteOnly), "create rules");
     rules.write("kind=url match=.* verb=default -> download:add\n");
@@ -801,6 +813,7 @@ int main(int argc, char **argv) {
     route(url.toString());
     qInfo() << win.statusBar()->currentMessage() << selection.size();
     check(selection.readAll() == url.toEncoded(), "custom shell action");
+#endif
     check(note.open(QIODevice::WriteOnly), "external write");
     note.write("new text");
     note.close();
@@ -856,7 +869,7 @@ int main(int argc, char **argv) {
         return nullptr;
     };
     waitFor([&] { return findChange("work",partialName) && findChange("staged",partialName); }, "separate staged and unstaged changes");
-    check(findChange("open","styx.rules"), "new file in Git sidebar");
+    check(findChange("open", welesZoria ? "styx.rules" : "red.png"), "new file in Git sidebar");
     auto gitPreview = [&](QString kind, QString content) {
         changes->itemActivated(findChange(kind, partialName));
         QPlainTextEdit *text = nullptr;
@@ -876,12 +889,13 @@ int main(int argc, char **argv) {
     auto dest = qobject_cast<QPlainTextEdit *>(tabs->currentWidget());
     check(dest && dest->toPlainText().contains("third") && dest->textCursor().blockNumber()==2, "jump to worktree line");
     tabs->setCurrentWidget(fresh);
-    check(win.findChild<QToolButton *>("desktopActions")->text().contains("3"), "workspace indicator");
+    if (welesZoria) check(win.findChild<QToolButton *>("desktopActions")->text().contains("3"), "workspace indicator");
     win.activateWindow();
     fresh->setFocus();
     waitFor([&] { return fresh->hasFocus(); }, "refocus after diff");
     QTest::keyClick(fresh, Qt::Key_C, Qt::ControlModifier | Qt::AltModifier);
     check(QApplication::clipboard()->text() == fresh->path + ":3", "copy source location");
+#ifdef WELES_ZORIA                           // "Add Selection to Today" writes to ZORIA's tasks
     QDir(tmp.path()).mkdir("tasks");
     QFile sink(tmp.filePath("tasks/new"));
     check(sink.open(QIODevice::ReadWrite), "task sink");
@@ -893,6 +907,7 @@ int main(int argc, char **argv) {
     for (auto action : win.actions())
         if (action->text().startsWith("Add Selection to Today")) action->trigger();
     check(sink.readAll() == ("status   " + fresh->path + ":3").toUtf8(), "task with location");
+#endif
 #ifdef WELES_VTERM
     win.activateWindow();
     fresh->setFocus();
@@ -929,7 +944,7 @@ int main(int argc, char **argv) {
             QTest::keyClick(input, Qt::Key_Down);
         QTest::keyClick(input, Qt::Key_Return);
         QTest::qWait(100);
-        check(QSettings("zoria","weles").value("look").toString() == themes.at(pick-1), "theme selection");
+        check(QSettings(WELES_HOME,"weles").value("look").toString() == themes.at(pick-1), "theme selection");
         const auto paper = fresh->palette().color(QPalette::Base);
         check(fresh->viewport()->palette().color(QPalette::Base) == paper, "stale editor background");
         const auto pixels = fresh->viewport()->grab().toImage();
@@ -945,7 +960,7 @@ int main(int argc, char **argv) {
     check(win.close(), "close session");
     Weles reopened;
     reopened.restoreSession();
-    check(QSettings("zoria","weles").value("welcome/nickname").toString()=="Łucja","stored nickname");
+    check(QSettings(WELES_HOME,"weles").value("welcome/nickname").toString()=="Łucja","stored nickname");
     auto restored = reopened.findChild<QTabWidget *>("documents");
     check(restored->count() == 4, "restore tabs including the file opened via Git");
     check(restored->currentWidget() == reopened.openFile(fresh->path), "restore current file");

@@ -51,7 +51,7 @@ const std::vector<std::string> FISH = {"scripts/zoria.fish", "integrations/fish/
 const std::vector<std::string> FS = {"scripts/zoria.fish", "integrations/fish/", "scripts/clip-keeper.sh", "scripts/clipboard.sh",
                                      "services/Clipboard.qml", "tools/fs/", "services/ZoriaFs.qml"};
 const std::vector<std::string> SONAR = {"services/Sonar.qml", "modules/settings/settingsPages.js", "modules/panels/NetPanel.qml"};
-const std::vector<std::string> WELES = {"tools/apps/weles", "tools/apps/apptheme.hpp", "tools/apps/appdialogs.hpp", "assets/app-icons/zoria-weles",
+const std::vector<std::string> WELES = {"vendor/weles/", "tools/apps/apptheme.hpp", "tools/apps/appdialogs.hpp", "assets/app-icons/zoria-weles",
                                         "scripts/build-apps.sh", "tools/helper/install.cpp", "integrations/applications/zoria-weles.desktop"};
 const std::vector<std::string> NOX = {"tools/apps/nox", "services/Nox.qml", "config/Config.qml", "services/Settings.qml"};
 const std::vector<std::string> PANEL = {"tools/apps/files", "tools/apps/apptheme.hpp", "tools/apps/appdialogs.hpp", "modules/panels/", "modules/bar/",
@@ -472,7 +472,7 @@ int sync(const std::vector<std::string>& args) {
         scope == "--panel-update" || scope == "--desktop-menu") {
         buildAndCopy(root, dest, builds, recheck);
         copyAll();
-        if (std::any_of(changes.begin(), changes.end(), [](const std::string& n) { return startsWith(n, "tools/apps/weles"); }) || scope == "--weles-only")
+        if (std::any_of(changes.begin(), changes.end(), [](const std::string& n) { return startsWith(n, "vendor/weles/"); }) || scope == "--weles-only")
             welesLinks(dest);
         if (scope == "--fish-only" || scope == "--fs-only") ui.done("Sync complete. Open a new fish shell to refresh loaded functions and completions.");
         else if (scope == "--weles-only" || scope == "--roadmap-update") ui.done("Update synced. Reopen Weles after saving any edits.");

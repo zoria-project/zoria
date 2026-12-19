@@ -6,7 +6,7 @@
 // Two builds (scripts/build-apps.sh): -DWELES_ZORIA gives zoria-weles, the desktop's editor, with STYX, the ZORIA
 // menu and its windows as files (weles_fs.hpp); without it, weles-plain is the editor alone, for any desktop.
 #ifdef WELES_ZORIA
-#include "../fs/plumber.hpp"
+#include "plumber.hpp"          // ZORIA's (tools/fs), on the include path of its build
 #include "weles_fs.hpp"
 constexpr bool welesZoria = true;
 #define WELES_FOLLOW "Follow ZORIA"
@@ -14,6 +14,7 @@ constexpr bool welesZoria = true;
 constexpr bool welesZoria = false;
 #define WELES_FOLLOW "Follow desktop"
 #endif
+#include "weles_home.hpp"
 #include "apptheme.hpp"
 #include "weles_editor.hpp"
 #include "weles_lsp.hpp"
@@ -263,7 +264,7 @@ class Weles : public QMainWindow {
     QFileSystemWatcher keysWatcher;           // keys.json and its folder, so that a save applies at once
     QList<QAction *> scriptActions;           // the scripts and sequences keys.json adds
     QMenu *scriptsMenu = nullptr;
-    QSettings settings{"zoria", "weles"};
+    QSettings settings{WELES_HOME, "weles"};
     QPointer<WelesSettingsDialog> settingsDialog;
     QString editorFontFamily;
     bool defaultUseTabs = false;
@@ -787,7 +788,7 @@ class Weles : public QMainWindow {
     const QList<Look> &looks() const { return loadedLooks; }
     QFileSystemWatcher themeFiles;
     QTimer themeTimer;
-    const QString themeDir = QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + "/zoria/weles/themes";
+    const QString themeDir = QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + "/" WELES_DIR "/themes";
     using ColorFields = QMap<QString, QString Look::*>;
     static const ColorFields &colorFields() {
         static const ColorFields fields{
@@ -5043,7 +5044,7 @@ public:
     }
     Weles() {
         // once: what MIN saved (theme, session, tabs, tasks) comes along; a key Weles has already set wins
-        if (!settings.value("migratedFromMin", false).toBool()) {
+        if (welesZoriaHome && !settings.value("migratedFromMin", false).toBool()) {   // MIN lived in ZORIA only
             QSettings legacy{"zoria", "min"};
             for (const auto &k : legacy.allKeys())
                 if (!settings.contains(k)) settings.setValue(k, legacy.value(k));
@@ -5051,19 +5052,20 @@ public:
         }
         // MIN's JSON themes move to Weles's folder, once (a folder Weles already has stays as it is)
         if (const auto oldThemes = QFileInfo(themeDir).dir().path().replace("/zoria/weles", "/zoria/min") + "/themes";
-            !QFileInfo::exists(themeDir) && QFileInfo(oldThemes).isDir()) {
+            welesZoriaHome && !QFileInfo::exists(themeDir) && QFileInfo(oldThemes).isDir()) {
             QDir().mkpath(QFileInfo(themeDir).path());
             QDir().rename(oldThemes, themeDir);
         }
         setObjectName("weles");
         // An uninstalled checkout has no hicolor entry yet.
-        const auto icons = QCoreApplication::applicationDirPath() + "/../assets/app-icons/zoria-weles";
+        const auto icons = QCoreApplication::applicationDirPath() + (welesZoriaHome ? "/../assets/app-icons/zoria-weles"
+                                                                                   : "/../packaging/weles");
         QIcon mark;
         if (QFileInfo::exists(icons + ".svg")) {
             mark.addFile(icons + "-32.png", QSize(32, 32));
             mark.addPixmap(QPixmap(icons + ".svg"));
         }
-        setWindowIcon(QIcon::fromTheme("zoria-weles", mark));
+        setWindowIcon(QIcon::fromTheme(WELES_ID, mark));
         setAcceptDrops(true);
         resize(1180, 780);
         if (auto g = settings.value("geometry").toByteArray(); !g.isEmpty())
@@ -5262,11 +5264,11 @@ int main(int argc, char **argv) {
     int qtArgc = 1;
     QApplication app(qtArgc, argv);
     app.setApplicationName("Weles");
-    app.setOrganizationName("zoria");
+    app.setOrganizationName(WELES_HOME);
 #ifdef WELES_ZORIA
     app.setDesktopFileName("zoria-weles");
 #else
-    app.setDesktopFileName("weles");   // weles-plain: no ZORIA desktop entry of its own
+    app.setDesktopFileName("weles");   // on its own, and ZORIA's weles-plain: the entry named weles
 #endif
     Weles win;
     if (tui) return WelesTui(win).run(args.value(0), vi);

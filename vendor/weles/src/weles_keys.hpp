@@ -17,6 +17,7 @@
 // (at the cursor) · new (a new tab) · commands (each line a Weles command, as in the palette) · none
 // "cwd": the folder it runs in ({root} by default, else the file's folder). "timeout": seconds, 60 by default.
 #pragma once
+#include "weles_home.hpp"
 #include <QtCore>
 #include <QKeySequence>
 
@@ -33,7 +34,7 @@ struct Binding {
 };
 
 inline QString path() {
-    return QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + "/zoria/weles/keys.json";
+    return QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + "/" WELES_DIR "/keys.json";
 }
 
 inline QByteArray example() {

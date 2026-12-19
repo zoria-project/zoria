@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="768" height="768" viewBox="0 0 128 128">
+<title>Weles — kaptur i żmij</title>
+<defs>
+ <path id="brace" d="M48 18C39 13 32 19 27 28L22 37Q18 44 11 40L6 50Q15 55 11 63L8 69Q5 75 6 81L18 77Q18 74 22 67Q27 58 22 50Q31 50 36 39L40 32Q42 29 43 30Z"/>
+</defs>
+<rect width="128" height="128" rx="28" fill="#12151e"/>
+<g fill="#f6f2e7">
+ <use xlink:href="#brace"/>
+ <use xlink:href="#brace" transform="translate(98 0) scale(-1 1)"/>
+ <rect x="36" y="49" width="9" height="17" rx="4.5"/>
+ <rect x="53" y="49" width="9" height="17" rx="4.5"/>
+</g>
+<path fill="#ffbf42" d="M97 58C102 48 109 45 116 51C122 56 120 68 120 76C120 96 107 109 89 109C72 109 65 93 51 93C38 93 32 113 12 99C29 104 33 82 51 82C69 82 76 98 90 98C102 98 109 89 109 76Q109 68 106 68C100 68 92 66 97 58Z"/>
+<path fill="#ffbf42" d="M99 59L93 59L88 56L90 60.5L89 65L93 62L99 62Z"/>
+<circle cx="105" cy="57" r="3" fill="#12151e"/>
+</svg>

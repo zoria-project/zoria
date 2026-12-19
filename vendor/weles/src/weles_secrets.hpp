@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 #pragma once
+#include "weles_home.hpp"
 #include <QtCore>
 
 namespace welessecrets {
@@ -31,11 +32,11 @@ inline QByteArray run1(const QString &op, const QString &account, const QByteArr
     return op == "lookup" ? p.readAllStandardOutput().trimmed() : QByteArray("ok");
 }
 inline QByteArray run(QString op, QString account, QByteArray input = {}) {
-    auto out = run1(op, account, input, "zoria-weles");
+    auto out = run1(op, account, input, WELES_ID);
     for (const char *was : {"revish-weles", "revish-min"}) {
         if (op == "lookup" && out.isEmpty()) {
             out = run1(op, account, input, was);
-            if (!out.isEmpty()) run1("store", account, out, "zoria-weles");
+            if (!out.isEmpty()) run1("store", account, out, WELES_ID);
         }
         if (op == "clear") run1(op, account, input, was);
     }

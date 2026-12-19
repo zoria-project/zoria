@@ -363,9 +363,10 @@ off. The whole of it: [docs/zoriafs.md](docs/zoriafs.md).
 
 ## Weles
 
-A native code editor with a terminal dashboard (`weles`, `weles --tui`): language servers, git, a debugger, thirteen themes or
-the preset's own colours. The whole of it: [docs/weles.md](docs/weles.md). Weles and the other programs ZORIA carries are
-moving to repositories of their own.
+A native code editor with a terminal dashboard (`weles`, `weles --tui`): language servers, git, a debugger, thirteen
+themes or the preset's own colours. A project of its own, [zoria-project/weles](https://github.com/zoria-project/weles),
+that works on any desktop; ZORIA ships it with STYX and its windows as files. What it does inside ZORIA:
+[docs/weles.md](docs/weles.md). The other programs ZORIA carries are moving to repositories of their own too.
 
 ## Bugs
 
