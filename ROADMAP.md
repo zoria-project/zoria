@@ -2694,3 +2694,10 @@ GLOAM (58, 60) are outside this count.
     References (the user's yes, 2026-12-19): the two new ones' bar, launcher and control, and REDLINE's control in its
     teal. The same day the glass start menu's six launcher references were renewed (shorter with few pins, Settings
     for Control Panel) after the user asked for it a bit taller, between the old 470 and the new: 400 at least.
+202. **A word about support, twice a year** (the user, 2026-12-19, for the release: "dać do kodu raz na pół roku").
+    One notification every six months with the buymeacoffee link (the README's Support section says so too); never
+    in the first weeks, once per half year at most, one switch in Settings to turn it off.
+203. **Weles and the other programs in repositories of their own** (the user, 2026-12-19: "sam weles i reszta mają
+    dostać oddzielne repo"). The README already points to `docs/weles.md` and `docs/zoriafs.md`; next the code: what
+    each program shares with the shell (the presets' colours, the hosted-app mirror, `tools/helper`) decides where
+    the cut goes.
