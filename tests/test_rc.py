@@ -59,6 +59,9 @@ class Rc(unittest.TestCase):
             cli.parent.mkdir(parents=True)
             cli.symlink_to(script)
             base = {"HOME": str(home), "PATH": "/usr/bin:/bin", "XDG_RUNTIME_DIR": str(home / "run")}
+            tree = Path(rc).resolve().parent.parent              # plan9port's rc reads $PLAN9/rcmain first, and stops without it
+            if (tree / "rcmain").is_file():
+                base["PLAN9"] = str(tree)
 
             def run(script, **env):
                 out = subprocess.run([rc, "-c", f". {RC}; {script}"], env={**base, **env}, capture_output=True, text=True, timeout=20)
@@ -71,6 +74,11 @@ class Rc(unittest.TestCase):
             self.assertEqual(run("zoria ls win")[0], "cli ls win")
             self.assertEqual(run("zaiac stat")[0], "cli stat")
             self.assertEqual(run("plumb a b; styx c")[0], "cli styx a b\ncli styx c")
+            # with no link, the package's zoriafs is next: where ZORIA is installed that is the real program, which
+            # would start its server and mount it under the test's runtime folder (2026-12-19, the Victus), so the
+            # "not found" end is checked only where no package is
+            if any(Path(p).exists() for p in ("/usr/bin/zoria", "/usr/share/zoria/bin/zoriafs")):
+                return
             cli.unlink()
             out, err = run("zoria stat")
             self.assertEqual(out, "")
