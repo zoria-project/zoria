@@ -67,6 +67,7 @@ CXXFLAGS="${CXXFLAGS:-} -DTRAWL_ZORIA" target=zoria-dragnet build trawl Qt6WebEn
 build nox Qt6Core Qt6Network
 build raven Qt6Core Qt6Network                 # RAVEN, files over the network (ROADMAP 27)
 build cart Qt6Core Qt6DBus                     # CART's helpers: the Steam library, files, thumbnails, the pad, MPRIS (ROADMAP 199)
+build portal Qt6Core Qt6DBus                   # xdg-desktop-portal-zoria: the preset's colours for every app, INDEX as the file chooser (ROADMAP 204)
 # Weles works without KDE. Use the installed syntax definitions when available.
 # Two programs from one source: zoria-weles, the desktop's editor (WELES_ZORIA: STYX, the ZORIA menu, windows as files
 # over FUSE), and weles-plain, the editor alone, for any desktop. They compile side by side.

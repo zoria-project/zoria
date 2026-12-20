@@ -114,18 +114,30 @@ zoria_ssh_agent() {
 
 # Portals: a user-wide portals.conf (KDE's "default=kde") would otherwise answer here too, with no screen sharing. A
 # desktop-named file wins over it and is read by this desktop only: GTK's dialogs, wlr (or Hyprland's own, when it is
-# installed) for screen sharing and screenshots, gnome-keyring for secrets. Written once; yours is never replaced.
-# Usage: zoria_portals hyprland|wayfire|labwc
+# installed) for screen sharing and screenshots, gnome-keyring for secrets, and ZORIA's own portal when it is installed
+# (ROADMAP 204: the preset's dark or light and accent for every app, INDEX as the file chooser; GTK's behind it).
+# Written when missing, and rewritten while it is still ZORIA's: its first line, or what earlier ZORIAs wrote (with
+# the stopgap "FileChooser=index" line or without). One of your own, or one whose first line you took out, is never
+# replaced. Usage: zoria_portals hyprland|wayfire|labwc
 zoria_portals() {
     _rv_cast=wlr
     _rv_names=$1
     [ "$1" = hyprland ] && [ -e /usr/share/xdg-desktop-portal/portals/hyprland.portal ] && _rv_cast=hyprland
     [ "$1" = wayfire ] && _rv_names="wayfire wlroots"
     _rv_dir="$ZORIA_BASE_CONFIG_HOME/xdg-desktop-portal"
+    _rv_old=$(printf '[preferred]\ndefault=gtk\norg.freedesktop.impl.portal.ScreenCast=%s\norg.freedesktop.impl.portal.Screenshot=%s\norg.freedesktop.impl.portal.Secret=gnome-keyring' "$_rv_cast" "$_rv_cast")
+    _rv_own=""
+    [ -e "${ZORIA_PORTAL_FILE:-/usr/share/xdg-desktop-portal/portals/zoria.portal}" ] &&
+        _rv_own='org.freedesktop.impl.portal.Settings=zoria;gtk\norg.freedesktop.impl.portal.FileChooser=zoria;gtk\n'
     for _rv_name in $_rv_names; do
-        [ -e "$_rv_dir/$_rv_name-portals.conf" ] && continue
-        mkdir -p "$_rv_dir" && printf '[preferred]\ndefault=gtk\norg.freedesktop.impl.portal.ScreenCast=%s\norg.freedesktop.impl.portal.Screenshot=%s\norg.freedesktop.impl.portal.Secret=gnome-keyring\n' \
-            "$_rv_cast" "$_rv_cast" > "$_rv_dir/$_rv_name-portals.conf"
+        _rv_f="$_rv_dir/$_rv_name-portals.conf"
+        if [ -e "$_rv_f" ]; then
+            if head -n 1 "$_rv_f" | grep -q "^# ZORIA's portals"; then :
+            elif [ "$(grep -vx 'org.freedesktop.impl.portal.FileChooser=index' "$_rv_f")" = "$_rv_old" ]; then :
+            else continue; fi
+        fi
+        mkdir -p "$_rv_dir" && printf "# ZORIA's portals: rewritten at each login while this line is here (take it out to keep your own)\n[preferred]\ndefault=gtk\n${_rv_own}org.freedesktop.impl.portal.ScreenCast=%s\norg.freedesktop.impl.portal.Screenshot=%s\norg.freedesktop.impl.portal.Secret=gnome-keyring\n" \
+            "$_rv_cast" "$_rv_cast" > "$_rv_f.tmp" && mv -f "$_rv_f.tmp" "$_rv_f"
     done
     return 0
 }
@@ -143,7 +155,7 @@ zoria_publish() {
     done
     # shellcheck disable=SC2086
     dbus-update-activation-environment --systemd $_rv_vars >/dev/null 2>&1 || true
-    systemctl --user try-restart xdg-desktop-portal-gtk.service xdg-desktop-portal-wlr.service >/dev/null 2>&1 || true
+    systemctl --user try-restart xdg-desktop-portal-gtk.service xdg-desktop-portal-wlr.service xdg-desktop-portal-zoria.service >/dev/null 2>&1 || true
     systemctl --user try-restart xdg-desktop-portal.service >/dev/null 2>&1 || true
     return 0
 }

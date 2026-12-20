@@ -1,0 +1,10 @@
+[Unit]
+Description=ZORIA's portal: the preset's colours for every app, INDEX as the file chooser
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+Type=dbus
+BusName=org.freedesktop.impl.portal.desktop.zoria
+ExecStart=/usr/lib/zoria/zoria-portal
+Slice=session.slice

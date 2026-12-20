@@ -1,0 +1,4 @@
+[D-BUS Service]
+Name=org.freedesktop.impl.portal.desktop.zoria
+Exec=/usr/lib/zoria/zoria-portal
+SystemdService=xdg-desktop-portal-zoria.service

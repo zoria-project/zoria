@@ -1,0 +1,139 @@
+"""xdg-desktop-portal-zoria (tools/apps/portal.cpp, ROADMAP 204) on a private session bus of its own: the real
+xdg-desktop-portal in front of it, told by a portals.conf of the test's to ask ZORIA; never your portals.
+
+Settings: the preset dark or light and its accent read through the portal, and a new look told to the apps at once.
+FileChooser: INDEX (offscreen, choosing by itself) answering a file, a folder, a picture and a cancel."""
+import os
+import shutil
+import subprocess
+import tempfile
+import textwrap
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+PORTAL = ROOT / "bin/zoria-portal"
+FILES = ROOT / "bin/zoria-files"
+FRONT = Path("/usr/lib/xdg-desktop-portal")
+
+
+def ay(path):
+    """a path as gdbus's text for "ay": its own b'…' inside a variant goes out wrong (gdbus 2.86)"""
+    return "@ay [" + ", ".join(str(b) for b in os.fsencode(path) + b"\0") + "]"
+
+
+@unittest.skipUnless(PORTAL.exists() and shutil.which("dbus-run-session") and shutil.which("gdbus") and FRONT.exists(),
+                     "needs bin/zoria-portal (scripts/build-apps.sh), dbus-run-session, gdbus and xdg-desktop-portal")
+class Portal(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="zoria-portal-"))
+        for d in ("state/zoria", "portals", "run", "home/pick/sub"):
+            (self.tmp / d).mkdir(parents=True)
+        (self.tmp / "run").chmod(0o700)
+        (self.tmp / "portals/zoria.portal").write_text((ROOT / "integrations/portal/zoria.portal").read_text())
+        # with XDG_DESKTOP_PORTAL_DIR set, xdg-desktop-portal reads its portals.conf from there too
+        (self.tmp / "portals/zoriatest-portals.conf").write_text(
+            "[preferred]\ndefault=zoria\norg.freedesktop.impl.portal.Lockdown=none\norg.freedesktop.impl.portal.Access=none\n")
+        self.look(dark=True, accent="#ff8000")
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def look(self, dark, accent):
+        f = self.tmp / "state/zoria/app-theme.json"
+        f.with_suffix(".tmp").write_text('{"preset": "TEST", "dark": %s, "accent": "%s"}' % ("true" if dark else "false", accent))
+        f.with_suffix(".tmp").replace(f)
+
+    def session(self, body, front=True, timeout=120):
+        """BODY (sh) on a private bus with the portal (and the frontend) running; its output"""
+        t = self.tmp
+        script = t / "session.sh"
+        script.write_text(textwrap.dedent(f"""\
+            #!/bin/sh
+            cd {t}
+            ZORIA_PROFILE_STATE={t}/state ZORIA_PORTAL_CHOOSER={t}/choose.sh {PORTAL} 2>portal.err &
+            for i in 1 2 3 4 5 6 7 8 9 10; do gdbus introspect --session --dest org.freedesktop.impl.portal.desktop.zoria --object-path /org/freedesktop/portal/desktop >/dev/null 2>&1 && break; sleep 0.3; done
+            """) + (f"XDG_DESKTOP_PORTAL_DIR={t}/portals XDG_CURRENT_DESKTOP=zoriatest {FRONT} -r 2>front.err &\n"
+                    "for i in 1 2 3 4 5 6 7 8 9 10; do gdbus introspect --session --dest org.freedesktop.portal.Desktop --object-path /org/freedesktop/portal/desktop 2>/dev/null | grep -q portal.Settings && break; sleep 0.3; done\n"
+                    if front else "") + textwrap.dedent(body) + "\nkill $(jobs -p) 2>/dev/null\n")
+        script.chmod(0o755)
+        env = {"HOME": str(t / "home"), "PATH": os.environ["PATH"], "XDG_RUNTIME_DIR": str(t / "run"), "XDG_DATA_DIRS": "/usr/share"}
+        r = subprocess.run(["dbus-run-session", "--", str(script)], env=env, capture_output=True, text=True, timeout=timeout)
+        return r.stdout
+
+    def read(self, key):
+        return (f"gdbus call --session --dest org.freedesktop.portal.Desktop --object-path /org/freedesktop/portal/desktop "
+                f"--method org.freedesktop.portal.Settings.ReadOne org.freedesktop.appearance {key}\n")
+
+    def test_settings_the_preset_dark_or_light_and_its_accent(self):
+        out = self.session(self.read("color-scheme") + self.read("accent-color") + self.read("contrast") +
+                           "gdbus call --session --dest org.freedesktop.portal.Desktop --object-path /org/freedesktop/portal/desktop "
+                           "--method org.freedesktop.portal.Settings.ReadAll \"['org.freedesktop.appearance']\"\n")
+        lines = out.splitlines()
+        self.assertEqual(lines[0], "(<uint32 1>,)", out)                         # dark
+        self.assertEqual(lines[1], "(<(1.0, 0.50196078431372548, 0.0)>,)")      # #ff8000
+        self.assertEqual(lines[2], "(<uint32 0>,)")
+        self.assertIn("'color-scheme': <uint32 1>", lines[3])
+        self.assertIn("'accent-color': <(1.0, 0.50196078431372548, 0.0)>", lines[3])
+
+    def test_a_new_look_reaches_the_apps_at_once(self):
+        t = self.tmp
+        out = self.session(f"""\
+            timeout 4 gdbus monitor --session --dest org.freedesktop.portal.Desktop > monitor.txt &
+            sleep 0.7
+            printf '{{"preset": "PAPER", "dark": false, "accent": "#0050ff"}}' > {t}/state/zoria/app-theme.json.tmp
+            mv {t}/state/zoria/app-theme.json.tmp {t}/state/zoria/app-theme.json
+            sleep 1.5
+            """ + self.read("color-scheme") + "sleep 2; grep SettingChanged monitor.txt\n")
+        self.assertIn("(<uint32 2>,)", out)                                     # light now
+        self.assertIn("SettingChanged ('org.freedesktop.appearance', 'color-scheme', <uint32 2>)", out)
+        self.assertIn("SettingChanged ('org.freedesktop.appearance', 'accent-color', <(0.0, 0.31372549019607843, 1.0)>)", out)
+        self.assertNotIn("'contrast'", out)                                     # only what changed
+
+    @unittest.skipUnless(FILES.exists(), "needs bin/zoria-files (scripts/build-apps.sh)")
+    def test_opening_is_answered_by_index(self):
+        t = self.tmp
+        pick = t / "home/pick"
+        (pick / "notes.txt").write_text("x\n")
+        shutil.copy(ROOT / "assets/app-icons/lacquer.svg", pick / "cover.svg")
+        # INDEX, offscreen, choosing the name in PICK; its shared drive and the installed zoriafs never started
+        (t / "choose.sh").write_text(textwrap.dedent(f"""\
+            #!/bin/sh
+            echo "$@" >> {t}/args.log
+            exec env HOME={t}/home XDG_CACHE_HOME={t}/home/.cache XDG_DATA_HOME={t}/home/.local/share XDG_CONFIG_HOME={t}/home/.config \\
+                ZORIA_FILES_ROOT={t}/none ZORIA_FILES_DRIVES= QT_QPA_PLATFORM=offscreen {FILES} "$@" --choose-for-test "$(cat {t}/pick.txt)"
+            """))
+        (t / "choose.sh").chmod(0o755)
+        call = ("gdbus call --session --timeout 90 --dest org.freedesktop.impl.portal.desktop.zoria --object-path /org/freedesktop/portal/desktop "
+                "--method org.freedesktop.impl.portal.FileChooser.OpenFile /org/freedesktop/portal/desktop/request/1_1/t{0} app '' {1} \"{2}\"\n")
+        folder = f"'current_folder': <{ay(pick)}>"
+        out = self.session(
+            f"echo notes.txt > pick.txt\n" + call.format(1, "'Open a note'", "{" + folder + "}") +
+            f"echo sub > pick.txt\n" + call.format(2, "''", "{" + folder + ", 'directory': <true>}") +
+            f"echo cover.svg > pick.txt\n" + call.format(3, "''", "{" + folder + ", 'filters': <[('Pictures', [(uint32 1, 'image/png'), (uint32 0, '*.svg')])]>}") +
+            f"echo - > pick.txt\n" + call.format(4, "''", "{" + folder + "}"), front=False)
+        lines = out.splitlines()
+        self.assertEqual(lines[0], f"(uint32 0, {{'uris': <['file://{pick}/notes.txt']>}})", out)
+        self.assertEqual(lines[1], f"(uint32 0, {{'uris': <['file://{pick}/sub']>}})")
+        self.assertEqual(lines[2], f"(uint32 0, {{'uris': <['file://{pick}/cover.svg']>}})")
+        self.assertEqual(lines[3], "(uint32 1, @a{sv} {})")                     # cancelled
+        args = (t / "args.log").read_text().splitlines()
+        self.assertEqual(args, [f"{pick} --choose file --title Open a note", f"{pick} --choose folder",
+                                f"{pick} --choose picture", f"{pick} --choose file"])
+
+    def test_the_portal_files_name_the_backend(self):
+        portal = (ROOT / "integrations/portal/zoria.portal").read_text()
+        self.assertIn("DBusName=org.freedesktop.impl.portal.desktop.zoria", portal)
+        self.assertIn("org.freedesktop.impl.portal.Settings;org.freedesktop.impl.portal.FileChooser;", portal)
+        service = (ROOT / "integrations/portal/org.freedesktop.impl.portal.desktop.zoria.service").read_text()
+        self.assertIn("Exec=/usr/lib/zoria/zoria-portal", service)
+        self.assertIn("SystemdService=xdg-desktop-portal-zoria.service", service)
+        pkg = (ROOT / "packaging/arch/PKGBUILD").read_text()
+        for f in ("usr/lib/zoria/zoria-portal", "usr/share/xdg-desktop-portal/portals/zoria.portal",
+                  "usr/share/dbus-1/services/org.freedesktop.impl.portal.desktop.zoria.service",
+                  "usr/lib/systemd/user/xdg-desktop-portal-zoria.service"):
+            self.assertIn(f, pkg)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -46,8 +46,10 @@ qs_bin=$(zoria_qs_bin)
 zoria_keyring 9>&-
 zoria_ssh_agent 9>&-
 zoria_portals "$comp"
+# ZORIA's portal reads the profile's look and opens INDEX with its settings (names of its own: the profile stays session-local)
+export ZORIA_PROFILE_STATE="$XDG_STATE_HOME" ZORIA_PROFILE_CONFIG="$XDG_CONFIG_HOME"
 zoria_publish WAYLAND_DISPLAY DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE SSH_AUTH_SOCK GNOME_KEYRING_CONTROL \
-    HYPRLAND_INSTANCE_SIGNATURE WAYFIRE_SOCKET XCURSOR_THEME XCURSOR_SIZE
+    HYPRLAND_INSTANCE_SIGNATURE WAYFIRE_SOCKET XCURSOR_THEME XCURSOR_SIZE ZORIA_PROFILE_STATE ZORIA_PROFILE_CONFIG
 systemctl --user --no-block start "$comp-session.target" >/dev/null 2>&1 || true
 for agent in /usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1 /usr/lib/polkit-kde-authentication-agent-1; do
     if [ -x "$agent" ]; then start "$agent"; break; fi

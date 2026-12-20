@@ -38,8 +38,10 @@ qs_bin=$(zoria_qs_bin)
 zoria_keyring 9>&-
 zoria_ssh_agent 9>&-
 zoria_portals labwc
+# ZORIA's portal reads the profile's look and opens INDEX with its settings (names of its own: the profile stays session-local)
+export ZORIA_PROFILE_STATE="$XDG_STATE_HOME" ZORIA_PROFILE_CONFIG="$XDG_CONFIG_HOME"
 zoria_publish WAYLAND_DISPLAY DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE SSH_AUTH_SOCK GNOME_KEYRING_CONTROL \
-    XCURSOR_THEME XCURSOR_SIZE
+    XCURSOR_THEME XCURSOR_SIZE ZORIA_PROFILE_STATE ZORIA_PROFILE_CONFIG
 systemctl --user --no-block start labwc-session.target >/dev/null 2>&1 || true
 # built here, as you; again whenever its source is newer (a new mode, e.g. `watch` for the dock). A packaged ZORIA
 # (/usr/share/zoria, read-only) ships it built.

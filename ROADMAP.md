@@ -2751,6 +2751,19 @@ GLOAM (58, 60) are outside this count.
     grows a ZORIA-backend pass in a private session (its own D-Bus, the real xdg-desktop-portal): a GTK and a Qt app
     asking for a file get INDEX's chooser, a preset change reaches SettingChanged, gtk still answers what ZORIA does
     not; never the user's own portals.
+    **Done 2026-12-20, first part** ("albo w sumie zrób teraz portale"): `bin/zoria-portal` (`tools/apps/portal.cpp`,
+    Qt Core and D-Bus, built by `scripts/build-apps.sh`) answers **Settings** (color-scheme, accent-color, contrast
+    from the profile's `app-theme.json`, SettingChanged on each new look) and **FileChooser OpenFile** through INDEX's
+    existing chooser (`--choose file|picture|folder`: a picture filter opens the picture chooser, `directory` the
+    folder one). SaveFile and SaveFiles are handed on whole to GTK's portal for now. Packaged as
+    `/usr/lib/zoria/zoria-portal` with `zoria.portal`, a D-Bus service and `xdg-desktop-portal-zoria.service`;
+    `zoria_portals` names it (`Settings=zoria;gtk`, `FileChooser=zoria;gtk`) in the desktop's portals file at each
+    login while that file is still ZORIA's (a first-line mark; earlier ZORIAs' files, with the stopgap
+    `FileChooser=index` line or without, are taken over), and the session publishes `ZORIA_PROFILE_STATE` /
+    `ZORIA_PROFILE_CONFIG` so the portal reads the profile's look. It replaces a stopgap from the same night (a Python
+    script in `~/.local/bin` behind an `index.portal`), which was never in the repo. Checked by `tests/test_portal.py`
+    on a private bus with the real xdg-desktop-portal. **Still open:** INDEX's save, multiple and filter modes (needs a
+    look first), AppChooser/OpenURI, the screenshot picker, and the rest of the list above.
 
 205. **INDEX: bigger on Ctrl++, and a key name that says what it is** (the user, 2026-12-20: "trzeba dodać jeszcze
     większe skalowanie na +", after asking what Ctrl++ means). Both in `~/Projects/index`, then `vendor-index.sh`.

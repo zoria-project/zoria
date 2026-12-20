@@ -363,27 +363,44 @@ class SessionCommon(unittest.TestCase):
             self.sh("zoria_publish WAYLAND_DISPLAY NOT_SET_ANYWHERE", env)
             lines = Path(d, "touched").read_text().splitlines()
             self.assertEqual(lines[0], "dbus-update-activation-environment --systemd WAYLAND_DISPLAY")
-            self.assertIn("try-restart xdg-desktop-portal-gtk.service xdg-desktop-portal-wlr.service", lines[1])
+            self.assertIn("try-restart xdg-desktop-portal-gtk.service xdg-desktop-portal-wlr.service xdg-desktop-portal-zoria.service", lines[1])
             self.assertIn("try-restart xdg-desktop-portal.service", lines[2])
 
     def test_portal_files_per_desktop(self):
-        want = ("[preferred]\ndefault=gtk\norg.freedesktop.impl.portal.ScreenCast={0}\norg.freedesktop.impl.portal.Screenshot={0}\n"
-                "org.freedesktop.impl.portal.Secret=gnome-keyring\n")
+        old = ("[preferred]\ndefault=gtk\norg.freedesktop.impl.portal.ScreenCast={0}\norg.freedesktop.impl.portal.Screenshot={0}\n"
+               "org.freedesktop.impl.portal.Secret=gnome-keyring\n")
+        mark = "# ZORIA's portals: rewritten at each login while this line is here (take it out to keep your own)\n"
+        want = mark + old
+        none = {"ZORIA_PORTAL_FILE": "/nonexistent/zoria.portal"}
         hyprland = "hyprland" if Path("/usr/share/xdg-desktop-portal/portals/hyprland.portal").exists() else "wlr"
         for desktop, files, cast in (("labwc", ["labwc"], "wlr"), ("wayfire", ["wayfire", "wlroots"], "wlr"), ("hyprland", ["hyprland"], hyprland)):
             with tempfile.TemporaryDirectory() as d:
                 Path(d, "xdg-desktop-portal").mkdir()
                 Path(d, "xdg-desktop-portal/portals.conf").write_text("[preferred]\ndefault=kde\n")
-                self.sh(f"zoria_portals {desktop}", {"PATH": os.environ["PATH"], "ZORIA_BASE_CONFIG_HOME": d})
+                self.sh(f"zoria_portals {desktop}", {"PATH": os.environ["PATH"], "ZORIA_BASE_CONFIG_HOME": d, **none})
                 got = sorted(f.name for f in Path(d, "xdg-desktop-portal").iterdir())
                 self.assertEqual(got, sorted([f"{n}-portals.conf" for n in files] + ["portals.conf"]), desktop)
                 for n in files:
                     self.assertEqual(Path(d, f"xdg-desktop-portal/{n}-portals.conf").read_text(), want.format(cast), desktop)
                 self.assertEqual(Path(d, "xdg-desktop-portal/portals.conf").read_text(), "[preferred]\ndefault=kde\n")
                 Path(d, f"xdg-desktop-portal/{files[0]}-portals.conf").write_text("mine\n")
-                self.sh(f"zoria_portals {desktop}", {"PATH": os.environ["PATH"], "ZORIA_BASE_CONFIG_HOME": d})
+                self.sh(f"zoria_portals {desktop}", {"PATH": os.environ["PATH"], "ZORIA_BASE_CONFIG_HOME": d, **none})
                 self.assertEqual(Path(d, f"xdg-desktop-portal/{files[0]}-portals.conf").read_text(), "mine\n")
-        self.assertIn(want.format("wlr").replace("\n", "\\n"), read("tools/helper/labwc.cpp"))   # the labwc install writes the same
+                # ZORIA's portal installed: its own files gain it, as do the earlier ZORIAs' (the stopgap line or not); yours stay
+                Path(d, "zoria.portal").touch()
+                if len(files) > 1:
+                    Path(d, f"xdg-desktop-portal/{files[1]}-portals.conf").write_text(
+                        old.format(cast).replace("default=gtk\n", "default=gtk\norg.freedesktop.impl.portal.FileChooser=index\n"))
+                self.sh(f"zoria_portals {desktop}", {"PATH": os.environ["PATH"], "ZORIA_BASE_CONFIG_HOME": d, "ZORIA_PORTAL_FILE": f"{d}/zoria.portal"})
+                self.assertEqual(Path(d, f"xdg-desktop-portal/{files[0]}-portals.conf").read_text(), "mine\n")
+                Path(d, f"xdg-desktop-portal/{files[0]}-portals.conf").write_text(old.format(cast))
+                self.sh(f"zoria_portals {desktop}", {"PATH": os.environ["PATH"], "ZORIA_BASE_CONFIG_HOME": d, "ZORIA_PORTAL_FILE": f"{d}/zoria.portal"})
+                for n in files:
+                    got = Path(d, f"xdg-desktop-portal/{n}-portals.conf").read_text()
+                    self.assertTrue(got.startswith(mark), (desktop, n))
+                    self.assertIn("org.freedesktop.impl.portal.Settings=zoria;gtk\norg.freedesktop.impl.portal.FileChooser=zoria;gtk\n", got)
+                    self.assertNotIn("=index", got)
+        self.assertIn(old.format("wlr").replace("\n", "\\n"), read("tools/helper/labwc.cpp"))   # the labwc install writes what a login updates
 
 class Agenda(unittest.TestCase):
     """The calendar reader (tools/helper/agenda.cpp) on a calendar written for today: zones, repeats, exceptions."""

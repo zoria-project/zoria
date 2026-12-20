@@ -100,6 +100,7 @@ check() {
     [ -x bin/zoria-nox ]
     [ -x bin/zoria-raven ]
     [ -x bin/zoria-cart ]
+    [ -x bin/zoria-portal ]
     bin/zoria-helper sonar zone 192.168.1.4 192.168.1.0/24 | grep -qx lan
 }
 
@@ -136,6 +137,10 @@ package() {
     install -Dm755 bin/zoria-nox "$pkgdir/usr/lib/zoria/zoria-nox"           # the local agent (Qt Core and Network)
     install -Dm755 bin/zoria-raven "$pkgdir/usr/lib/zoria/zoria-raven"       # files over the network (Qt Core and Network; openssl makes its certificate)
     install -Dm755 bin/zoria-cart "$pkgdir/usr/lib/zoria/zoria-cart"         # CART's helpers: Steam, files, thumbnails, the pad, MPRIS (Qt Core and D-Bus)
+    install -Dm755 bin/zoria-portal "$pkgdir/usr/lib/zoria/zoria-portal"     # xdg-desktop-portal-zoria (ROADMAP 204): the preset's colours, INDEX as the file chooser
+    install -Dm644 integrations/portal/zoria.portal "$pkgdir/usr/share/xdg-desktop-portal/portals/zoria.portal"
+    install -Dm644 integrations/portal/org.freedesktop.impl.portal.desktop.zoria.service "$pkgdir/usr/share/dbus-1/services/org.freedesktop.impl.portal.desktop.zoria.service"
+    install -Dm644 integrations/portal/xdg-desktop-portal-zoria.service "$pkgdir/usr/lib/systemd/user/xdg-desktop-portal-zoria.service"
     install -Dm755 bin/zoriafs "$pkgdir/usr/lib/zoria/zoriafs"                 # the desktop filesystem over FUSE3, STYX and namespaces
     ln -s /usr/lib/zoria "$share/bin"
     # ZORIA's Wayfire frames, built against this Wayfire (a newer Wayfire falls back to the stock frames until a rebuild:

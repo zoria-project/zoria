@@ -28,7 +28,7 @@ class Chosen(unittest.TestCase):
         out = self.tmp / "bin"
         r = subprocess.run(["sh", str(ROOT / "scripts/build-apps.sh"), "--chosen", str(out)], env=self.env, capture_output=True, text=True, timeout=900)
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertEqual(sorted(p.name for p in out.iterdir()), ["zoria-cart"])      # only the part still in
+        self.assertEqual(sorted(p.name for p in out.iterdir()), ["zoria-cart", "zoria-portal"])   # only the part still in, and the portal (no part: every desktop asks it)
 
     def test_a_program_left_out_says_how_to_add_it(self):
         root = self.tmp / "root"
