@@ -51,13 +51,26 @@ class Zoom(unittest.TestCase):
         self.assertEqual(top["zoom"]["step"], 10)
         self.assertGreater(top["zoom"]["grid"], 320)
         self.assertGreaterEqual(top["zoom"]["cell"], top["zoom"]["grid"])
-        self.assertEqual(top["zoom"]["list"], 64)                  # the list stops at rows of 64
+        self.assertGreater(top["zoom"]["list"], 100)               # the list zooms too, its icons …
         self.assertEqual(top["status"], "Icons 537 %, the biggest")
         self.assertEqual(json.loads((self.tmp / "config/index/index.json").read_text())["zoom"], 10)
+        self.assertGreater(top["zoom"]["text"], self.state("--zoom-by", "0")["zoom"]["text"])   # … and its text
         low = self.state("--zoom-by", "-30")
         self.assertEqual((low["zoom"]["step"], low["status"]), (-2, "Icons 60 %, the smallest"))
         back = self.state("--zoom-by", "0")
         self.assertEqual((back["zoom"]["step"], back["status"]), (0, "Usual size"))
+
+    def test_every_view_zooms_its_icons_and_its_text(self):
+        for view in ("list", "compact", "icons"):
+            r = subprocess.run([str(FILES), str(self.here), "--view", view, "--zoom-by", "0", "--dump-json"], env=self.env, capture_output=True, text=True, timeout=90)
+            usual = json.loads(r.stdout)["zoom"]
+            r = subprocess.run([str(FILES), str(self.here), "--view", view, "--zoom-by", "6", "--dump-json"], env=self.env, capture_output=True, text=True, timeout=90)
+            big = json.loads(r.stdout)["zoom"]
+            key = "list" if view == "list" else "grid"
+            self.assertGreater(big[key], usual[key] * 2, view)       # the icons more than double at 2.2×
+            text = "names" if view != "list" else "text"
+            self.assertGreater(big[text], usual[text], view)          # the text grows as well …
+            self.assertLess(big[text], usual[text] * 2.2, view)       # … more gently than the icons
 
     def test_ctrl_wheel_steps_a_notch_at_a_time(self):
         self.assertEqual(self.state("--wheel-for-test", "240")["zoom"]["step"], 2)

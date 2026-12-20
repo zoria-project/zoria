@@ -589,7 +589,8 @@ public:
             {"view", m_view == IconsView ? "icons" : m_view == CompactView ? "compact" : "list"},
             {"hidden", m_showHidden},
             {"zoom", QJsonObject{{"step", m_zoom}, {"factor", zoomed()}, {"grid", m_grid->iconSize().width()}, {"list", m_tree->iconSize().width()},
-                                 {"cell", m_grid->gridSize().width()}, {"thumb", thumbEdge()}, {"shown", shownThumbEdge()}}},
+                                 {"cell", m_grid->gridSize().width()}, {"thumb", thumbEdge()}, {"shown", shownThumbEdge()},
+                                 {"text", QFontInfo(m_tree->font()).pixelSize()}, {"names", QFontInfo(m_grid->font()).pixelSize()}}},
             {"status", m_statusLabel->text()},
             {"title", windowTitle()},
             {"split", m_split},
@@ -1075,6 +1076,7 @@ private:
     enum View { ListView, IconsView, CompactView };
     View m_view = ListView;
     int m_zoom = 0;                     // steps bigger or smaller than the theme's icon sizes (ZoomMin … ZoomMax)
+    int m_fontNormal = 13;              // the theme's text size, in px (chrome())
     int m_wheelZoom = 0;                // Ctrl+wheel turned so far, short of a step
     QJsonObject m_prefs;                // $XDG_CONFIG_HOME/zoria/index.json: pins, the view, hidden files, what was opened here
     thumbs::Maker m_thumbs;
@@ -2025,6 +2027,7 @@ private:
         QString field = apptheme::mix(shellTone, t.fg, 0.06), hair = apptheme::mix(card, t.fg, 0.09);
         QString fontFam = t.font.isEmpty() ? QString("Inter") : t.font.split(',').first().trimmed();
         int fn = std::max(10, t.fontNormal);
+        m_fontNormal = fn;
         int fs = std::max(9, t.fontSmall);
         paintGlyphs();
         rebuildCrumbs();
@@ -2130,6 +2133,7 @@ private:
            .arg(card).arg(rad).arg(rowHover, rowSel, hair).arg(fs).arg(px(10)).arg(px(3)).arg(px(6));
         setStyleSheet(qss);
         populatePlaces();
+        forEachPane([this] { sizeViews(); });                       // the views' own text size rides on the new one
     }
 
     void navigateTo(const QString& target, bool recordHistory, const QString& selectItem = QString()) {
@@ -2811,21 +2815,29 @@ private:
     void sizeViews() {
         m_thumbs.setEdge(thumbEdge());
         double z = zoomed();
-        int list = std::min(int(px(22) * z), px(64)), icons = int(px(64) * z), compact = std::min(int(px(20) * z), px(48));
+        int list = int(px(22) * z), icons = int(px(64) * z), compact = int(px(20) * z);
+        const double rows = std::clamp(1.0 + (z - 1.0) * 0.45, 0.85, 2.0), names = std::clamp(std::sqrt(z), 0.85, 1.6);
+        const int textPx = qRound(m_fontNormal * (m_view == IconsView ? names : rows));
+        if (m_tree->property("textPx").toInt() != textPx) {         // a style of their own only when the size changes (a re-polish)
+            m_tree->setProperty("textPx", textPx);
+            m_tree->setStyleSheet(QString("#fmTree { font-size: %1px; }").arg(qRound(m_fontNormal * rows)));
+            m_grid->setStyleSheet(QString("#fmGrid { font-size: %1px; }").arg(textPx));
+        }
         m_tree->setIconSize(QSize(list, list));
         if (m_view == CompactView) {
             m_grid->setIconSize(QSize(compact, compact));
-            m_grid->setGridSize(QSize(px(230), compact + px(10)));
+            m_grid->setGridSize(QSize(int(px(230) * rows), std::max(compact, textPx * 3 / 2) + px(10)));
             m_grid->setSpacing(0);
         } else {
             m_grid->setIconSize(QSize(icons, icons));
-            m_grid->setGridSize(QSize(icons + px(64), icons + px(52)));
+            m_grid->setGridSize(QSize(icons + px(64), icons + px(30) + textPx * 3));   // two lines of the name under it
             m_grid->setSpacing(px(4));
         }
     }
     // Zoom: steps of 20 % from 0.6× to 2.2× (−2 … +6, what the saved "zoom" always meant), then of 25 % each up to
-    // about 5.4× (+10): icons of some 340 px, the folder as a contact sheet. The list and compact views stop growing
-    // at rows of about 64 and 48 px; only the icons go on.
+    // about 5.4× (+10): icons of some 340 px, the folder as a contact sheet. Every view zooms: in the list and compact
+    // views the icons and the rows grow, the text at half their pace (up to 2×); in the icon view the names grow more
+    // gently still (up to 1.6×) so the pictures keep the room.
     static constexpr int ZoomMin = -2, ZoomMax = 10;
     static double zoomFactor(int step) { return step <= 6 ? 1.0 + step * 0.2 : 2.2 * std::pow(1.25, step - 6); }
     double zoomed() const { return zoomFactor(m_zoom); }
