@@ -2751,3 +2751,19 @@ GLOAM (58, 60) are outside this count.
     grows a ZORIA-backend pass in a private session (its own D-Bus, the real xdg-desktop-portal): a GTK and a Qt app
     asking for a file get INDEX's chooser, a preset change reaches SettingChanged, gtk still answers what ZORIA does
     not; never the user's own portals.
+
+205. **INDEX: bigger on Ctrl++, and a key name that says what it is** (the user, 2026-12-20: "trzeba dodać jeszcze
+    większe skalowanie na +", after asking what Ctrl++ means). Both in `~/Projects/index`, then `vendor-index.sh`.
+    - **Bigger.** Today the zoom runs from −2 to +6 steps of 20 % (`m_zoom`, `sizeViews`, `thumbEdge`): at most 2.2×,
+      icons of about 140 px, thumbnails capped at 256 px (the freedesktop "large" size). Steps above +6 become
+      multiplicative (×1.25 each) up to about 5×: icons of 320 px and more, enough to look through photos as a contact
+      sheet. Thumbnails then come from the standard's x-large (512 px) and xx-large (1024 px) caches
+      (`thumbnails/x-large`, `xx-large`), made at that size only when shown that big. The grid's cell grows with the
+      icon and the name wraps under it in two lines at most; the list and compact views stop at a sensible size
+      (rows of about 64 px) instead of following the icons. Ctrl+wheel steps the same way; the saved `zoom` value
+      of today keeps meaning what it meant.
+    - **The name of the key.** "Ctrl++" in the View menu reads as a typo. The menu says "Bigger  Ctrl+Plus" and
+      "Smaller  Ctrl+Minus" (Ctrl+= and the keypad's + keep working), and the status line shows the size for a
+      moment after each step ("Icons 180 %", "Usual size" after Ctrl+0).
+    Checks: the zoom tests (`test_files_features.py`) grow the new top steps: the grid's cell and the thumbnail edge
+    at each, x-large asked only past 256 px, nothing beyond the screen's own pixels.
