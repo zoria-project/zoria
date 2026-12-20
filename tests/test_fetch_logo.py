@@ -46,6 +46,12 @@ class Files(unittest.TestCase):
         self.assertIn("$XDG_CONFIG_HOME/fastfetch/hare.txt", conf)
         self.assertNotIn("Z A I A C", conf)
 
+    def test_without_a_preset_it_is_the_hare_and_never_your_own_fetch(self):
+        qml = (ROOT / "services/FetchLogo.qml").read_text()
+        self.assertIn('Quickshell.shellPath("integrations/fastfetch/hare.txt"), colors: { "1": "fg", "2": "accent" }', qml)
+        self.assertIn("logos[p.variantOf] : hare", qml)
+        self.assertIn("split('$XDG_CONFIG_HOME/fastfetch/hare.txt').join(Quickshell.shellPath(", qml)   # the copy's fallback is the shell's hare
+
     def test_a_test_session_leaves_the_real_logo_alone(self):
         qml = (ROOT / "services/FetchLogo.qml").read_text()
         self.assertIn('Quickshell.env("ZORIA_TEST") === "1" ? ""', qml)
@@ -75,8 +81,10 @@ def live():
     bad = []
     out = Path(tempfile.mkdtemp(prefix="zoria-fetchlogo-")) / "logo.txt"
     for preset, file, ink in (("VESPER", "vesper.txt", "accent"), ("LANTERN", "rune.txt", "accent"), ("WARDEN", "standard.txt", "fg"),
-                              ("REDLINE", "redline.txt", None)):
-        with session(preset, extra={"config.presetName": preset}, env_extra={"ZORIA_FETCH_LOGO": str(out)}) as env:
+                              ("REDLINE", "redline.txt", None), ("MY OWN LOOK", "../hare.txt", "fg")):
+        # a preset of your own (or none the shell can name): the hare, still the shell's fetch, never your personal one
+        base = preset if preset != "MY OWN LOOK" else "STANDARD"
+        with session(base, extra={"config.presetName": preset}, env_extra={"ZORIA_FETCH_LOGO": str(out)}) as env:
             for _ in range(40):
                 if out.exists():
                     break
@@ -96,6 +104,8 @@ def live():
                 time.sleep(0.5)
             if not conf.exists() or '"command-raw"' not in conf.read_text():
                 bad.append(f"{preset}: no fetch.jsonc beside the logo (fish's fastfetch would not show the preset)")
+            elif "$XDG_CONFIG_HOME/fastfetch/hare.txt" in conf.read_text() or str(ROOT / "integrations/fastfetch/hare.txt") not in conf.read_text():
+                bad.append(f"{preset}: fetch.jsonc falls back to a hare in your own fastfetch folder")
             subprocess.run(["qs", "-p", str(ROOT), "ipc", "call", "desk", "set", "presetFetch", "false"], env=env, capture_output=True)
             for _ in range(20):
                 if not out.exists():

@@ -1,6 +1,7 @@
 pragma Singleton
 // FetchLogo.qml: the fetch's logo follows the preset. integrations/fastfetch/logos/logos.json names a logo and its
-// colours for each preset (a sub-preset not named there takes its head's). The logo is written, in the preset's own
+// colours for each preset (a sub-preset not named there takes its head's; no preset applied, or a look of your own:
+// the hare in the look's colours, so the fetch is the shell's all the same). The logo is written, in the preset's own
 // colours, to ~/.cache/zoria/fetch-logo.txt, which integrations/fastfetch/config.jsonc prints (falling back to the
 // hare without it). On, a copy of that config goes beside it (fetch.jsonc), and fish's fastfetch (conf.d/zoria.fish)
 // runs with it, even when you have a fastfetch config of your own. Off (config.presetFetch), both files go: your own
@@ -19,11 +20,15 @@ Singleton {
     property var table: ({})
     // the preset whose logo is shown: the one named in the table, else its head's
     readonly property string preset: Config.presetName
+    // No preset applied yet, or one of your own: the hare, in the colours of the look you have (the fetch is still the
+    // shell's, never your personal one, while presetFetch is on).
+    readonly property var hare: ({ path: Quickshell.shellPath("integrations/fastfetch/hare.txt"), colors: { "1": "fg", "2": "accent" } })
     readonly property var entry: {
         const logos = table.logos || {}
+        if (table.logos === undefined) return null          // the table is not read yet
         if (logos[preset]) return logos[preset]
         const p = (Settings.builtinPresets || []).find(x => x.name === preset)
-        return p && p.variantOf && logos[p.variantOf] ? logos[p.variantOf] : null
+        return p && p.variantOf && logos[p.variantOf] ? logos[p.variantOf] : hare
     }
     property string written: ""
     property bool cleared: false
@@ -45,7 +50,9 @@ Singleton {
             if (written !== "" || !cleared) { Quickshell.execDetached(["rm", "-f", target, configTarget]); written = ""; cleared = true }
             return
         }
-        if (configSource.loaded && written === "") put(configTarget, configSource.text())
+        // the copy's fallback hare is the shell's own, not one in your ~/.config/fastfetch
+        if (configSource.loaded && written === "")
+            put(configTarget, configSource.text().split('$XDG_CONFIG_HOME/fastfetch/hare.txt').join(Quickshell.shellPath("integrations/fastfetch/hare.txt")))
         const text = render(logoFile.text(), entry.colors)
         if (text === written) return
         put(target, text)
@@ -67,7 +74,7 @@ Singleton {
     FileView {
         id: logoFile
         property bool loaded: false
-        path: root.entry ? Quickshell.shellPath("integrations/fastfetch/logos/" + root.entry.file) : ""
+        path: root.entry ? (root.entry.path || Quickshell.shellPath("integrations/fastfetch/logos/" + root.entry.file)) : ""
         onPathChanged: loaded = false
         onLoaded: { loaded = true; root.writeSoon() }
     }
