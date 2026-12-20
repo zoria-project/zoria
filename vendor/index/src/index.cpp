@@ -16,6 +16,7 @@
 //   index       [FOLDER] --action ID [FILE...]        do one of them, wait for it, print what became of it
 //   index       [FOLDER] --shot PICTURE.png           a picture of the window (offscreen)
 //   index       [FOLDER] --view list|icons|compact    in that view, this once
+//   index       [FOLDER] --zoom-by N | --wheel-for-test DELTA      zoom N steps as Ctrl+Plus/Minus would (0: Ctrl+0), or by Ctrl+wheel (tests)
 //   index       FOLDER --split [OTHER] [--right]      two panes, the second on OTHER; --right makes it the active one
 //   index       FOLDER --search TEXT                  names with the text, in the folder and below it
 //   index       [FOLDER] --dialogs [PICTURES-DIR]     every dialog there is, shown offscreen and measured, as JSON
@@ -587,6 +588,8 @@ public:
             {"selected", QJsonArray::fromStringList(selectedPaths())},
             {"view", m_view == IconsView ? "icons" : m_view == CompactView ? "compact" : "list"},
             {"hidden", m_showHidden},
+            {"zoom", QJsonObject{{"step", m_zoom}, {"factor", zoomed()}, {"grid", m_grid->iconSize().width()}, {"list", m_tree->iconSize().width()},
+                                 {"cell", m_grid->gridSize().width()}, {"thumb", thumbEdge()}, {"shown", shownThumbEdge()}}},
             {"status", m_statusLabel->text()},
             {"title", windowTitle()},
             {"split", m_split},
@@ -782,6 +785,23 @@ public:
         return QJsonObject{{"offered", offered}, {"did", did == Qt::MoveAction ? "move" : did == Qt::CopyAction ? "copy" : "none"},
                            {"told", drop.dropAction() == Qt::MoveAction ? "move" : "copy"}, {"state", dumpState()}};
     }
+    // tests: the biggest thumbnail the view holds now, in pixels (0: none)
+    int shownThumbEdge() const {
+        int most = 0;
+        for (const Pane& pane : m_panes)
+            for (auto it = pane.thumbRows.begin(); it != pane.thumbRows.end(); ++it)
+                if (it.value().second) for (const QSize& z : it.value().second->icon().availableSizes()) most = std::max(most, z.width());
+        return most;
+    }
+    // tests: zoom BY steps as the keys would (0: Ctrl+0), or turn the wheel by DELTA over the view with Ctrl held
+    void zoomForTest(int by) { if (by == 0) zoom(0); else for (int i = 0; i < std::abs(by); ++i) zoom(by > 0 ? 1 : -1); }
+    void wheelForTest(int delta) {
+        settle();
+        QWidget* port = m_gridMode ? m_grid->viewport() : m_tree->viewport();
+        QPointF at(port->width() / 2.0, port->height() / 2.0);
+        QWheelEvent e(at, port->mapToGlobal(at), QPoint(), QPoint(0, delta), Qt::NoButton, Qt::ControlModifier, Qt::NoScrollPhase, false);
+        QCoreApplication::sendEvent(port, &e);
+    }
     QString chosen() const { return m_chosen; }
     bool chooser() const { return !m_chooseKind.isEmpty(); }
     // tests: NAME selected in the folder shown and CHOOSE pressed ("" presses it with nothing selected; "-" cancels)
@@ -935,8 +955,11 @@ public:
         m_unattended = true;
         QCoreApplication::processEvents();
         if (m_thumbAsk && m_thumbAsk->isActive()) askShownThumbs();
-        while (!m_queue.idle() || m_tools > 0 || !m_thumbs.idle() || searching() || !m_listing.isEmpty()) { QThread::msleep(10); pollQueue(); QCoreApplication::processEvents(); }
-        pollQueue();
+        for (;;) {
+            while (!m_queue.idle() || m_tools > 0 || !m_thumbs.idle() || searching() || !m_listing.isEmpty()) { QThread::msleep(10); pollQueue(); QCoreApplication::processEvents(); }
+            pollQueue();                                            // what it collected may ask for more (a thumbnail made too small)
+            if (m_thumbs.idle() && m_queue.idle()) break;
+        }
     }
 
 protected:
@@ -959,6 +982,11 @@ protected:
     }
 
     bool eventFilter(QObject* watched, QEvent* event) override {
+        if (event->type() == QEvent::Wheel && (static_cast<QWheelEvent*>(event)->modifiers() & Qt::ControlModifier) && isPaneViewport(watched)) {
+            m_wheelZoom += static_cast<QWheelEvent*>(event)->angleDelta().y();   // Ctrl+wheel: a step per notch, a touchpad adds up to one
+            while (std::abs(m_wheelZoom) >= 120) { zoom(m_wheelZoom > 0 ? 1 : -1); m_wheelZoom -= m_wheelZoom > 0 ? 120 : -120; }
+            return true;
+        }
         if (m_places && watched == m_places->viewport() && (event->type() == QEvent::MouseMove || event->type() == QEvent::Leave)) {
             m_placeDelegate->over = event->type() == QEvent::Leave ? QPoint(-1, -1) : static_cast<QMouseEvent*>(event)->pos();
             m_places->viewport()->update();                         // the unmount mark lights up under the pointer
@@ -1046,7 +1074,8 @@ private:
     bool m_gridMode = false;
     enum View { ListView, IconsView, CompactView };
     View m_view = ListView;
-    int m_zoom = 0;                     // steps bigger or smaller than the theme's icon sizes
+    int m_zoom = 0;                     // steps bigger or smaller than the theme's icon sizes (ZoomMin … ZoomMax)
+    int m_wheelZoom = 0;                // Ctrl+wheel turned so far, short of a step
     QJsonObject m_prefs;                // $XDG_CONFIG_HOME/zoria/index.json: pins, the view, hidden files, what was opened here
     thumbs::Maker m_thumbs;
     // Two panes at most. The window works on one of them, the active one: m_tree, m_grid, m_stack, m_currentPath and
@@ -1438,8 +1467,8 @@ private:
         const QPair<QString, QString> hows[] = {{"Nothing", "none"}, {"Kind", "type"}, {"Date", "date"}, {"First Letter", "letter"}};
         for (const auto& h : hows) connect(groupsMenu->addAction(h.first), &QAction::triggered, this, [this, how = h.second] { groupBy(how); });
         views->addSeparator();
-        connect(views->addAction("Bigger\tCtrl++"), &QAction::triggered, this, [this] { zoom(1); });
-        connect(views->addAction("Smaller\tCtrl+-"), &QAction::triggered, this, [this] { zoom(-1); });
+        connect(views->addAction("Bigger\tCtrl+Plus"), &QAction::triggered, this, [this] { zoom(1); });
+        connect(views->addAction("Smaller\tCtrl+Minus"), &QAction::triggered, this, [this] { zoom(-1); });
         m_viewBtn->setMenu(views);
         m_viewBtn->setPopupMode(QToolButton::InstantPopup);
         m_viewBtn->setStyleSheet("QToolButton::menu-indicator { image: none; }");
@@ -1451,6 +1480,9 @@ private:
         new QShortcut(QKeySequence("Ctrl++"), this, [this] { zoom(1); });
         new QShortcut(QKeySequence("Ctrl+-"), this, [this] { zoom(-1); });
         new QShortcut(QKeySequence("Ctrl+0"), this, [this] { zoom(0); });
+        new QShortcut(QKeySequence(QKeyCombination(Qt::ControlModifier | Qt::KeypadModifier, Qt::Key_Plus)), this, [this] { zoom(1); });    // the keypad's own
+        new QShortcut(QKeySequence(QKeyCombination(Qt::ControlModifier | Qt::KeypadModifier, Qt::Key_Minus)), this, [this] { zoom(-1); });
+        new QShortcut(QKeySequence(QKeyCombination(Qt::ControlModifier | Qt::KeypadModifier, Qt::Key_0)), this, [this] { zoom(0); });
         new QShortcut(QKeySequence("Ctrl+A"), this, [this] { selectWhere([](const QString&, bool) { return true; }); });
         new QShortcut(QKeySequence("Ctrl+Shift+A"), this, [this] { selectWhere([](const QString&, bool on) { return !on; }); });
         new QShortcut(QKeySequence("Ctrl+S"), this, [this] { selectByPattern(); });
@@ -2406,7 +2438,7 @@ private:
         QString v = m_prefs.value("view").toString();
         m_view = m_usualView = viewNamed(v);
         m_showHidden = m_prefs.value("hidden").toBool();
-        m_zoom = std::clamp(m_prefs.value("zoom").toInt(), -2, 6);
+        m_zoom = std::clamp(m_prefs.value("zoom").toInt(), ZoomMin, ZoomMax);
         m_hold = m_prefs.value("hold").toBool();
         QString grouping = m_prefs.value("group").toString();
         m_group = QStringList{"type", "date", "letter"}.contains(grouping) ? grouping : QString("none");
@@ -2778,8 +2810,8 @@ private:
     }
     void sizeViews() {
         m_thumbs.setEdge(thumbEdge());
-        double z = 1.0 + m_zoom * 0.2;
-        int list = int(px(22) * z), icons = int(px(64) * z), compact = int(px(20) * z);
+        double z = zoomed();
+        int list = std::min(int(px(22) * z), px(64)), icons = int(px(64) * z), compact = std::min(int(px(20) * z), px(48));
         m_tree->setIconSize(QSize(list, list));
         if (m_view == CompactView) {
             m_grid->setIconSize(QSize(compact, compact));
@@ -2791,11 +2823,28 @@ private:
             m_grid->setSpacing(px(4));
         }
     }
+    // Zoom: steps of 20 % from 0.6× to 2.2× (−2 … +6, what the saved "zoom" always meant), then of 25 % each up to
+    // about 5.4× (+10): icons of some 340 px, the folder as a contact sheet. The list and compact views stop growing
+    // at rows of about 64 and 48 px; only the icons go on.
+    static constexpr int ZoomMin = -2, ZoomMax = 10;
+    static double zoomFactor(int step) { return step <= 6 ? 1.0 + step * 0.2 : 2.2 * std::pow(1.25, step - 6); }
+    double zoomed() const { return zoomFactor(m_zoom); }
+    bool isPaneViewport(QObject* o) const {
+        for (const Pane& pane : m_panes) if ((pane.tree && o == pane.tree->viewport()) || (pane.grid && o == pane.grid->viewport())) return true;
+        return false;
+    }
     void zoom(int by) {
-        m_zoom = by == 0 ? 0 : std::clamp(m_zoom + by, -2, 6);
-        forEachPane([this] { sizeViews(); });
-        refreshAll();                                               // thumbnails again, at the size they are shown at now
-        savePrefs();
+        int was = m_zoom;
+        m_zoom = by == 0 ? 0 : std::clamp(m_zoom + by, ZoomMin, ZoomMax);
+        if (m_zoom != was) {
+            forEachPane([this] { sizeViews(); });
+            refreshAll();                                           // thumbnails again, at the size they are shown at now
+            askShownThumbs();                                       // the ones already shown too: they were made smaller
+            savePrefs();
+        }
+        if (m_statusLabel)                                          // how big it is now, until the next thing to say
+            m_statusLabel->setText(m_zoom == 0 ? QString("Usual size")
+                                   : QString("Icons %1 %%2").arg(qRound(zoomed() * 100)).arg(m_zoom == ZoomMax ? ", the biggest" : m_zoom == ZoomMin ? ", the smallest" : ""));
     }
 
     // ------------------------------------------------------------------------------------------ the path, typed
@@ -3178,8 +3227,7 @@ private:
     }
     // the biggest a thumbnail is drawn in any view at the present zoom, in the screen's own pixels
     int thumbEdge() const {
-        double z = 1.0 + m_zoom * 0.2;
-        return std::clamp(int(px(64) * z * devicePixelRatioF()), 32, thumbs::Edge);
+        return std::clamp(int(px(64) * zoomed() * devicePixelRatioF()), 32, thumbs::MaxEdge);
     }
     // the thumbnails still asked for are those of the folders on screen; a folder left behind is not worked through
     void wantOnlyShown() { askShownThumbs(); }
@@ -3188,6 +3236,9 @@ private:
             // Held at the size it is shown at, not at the cache's 256: a folder of thousands of pictures would otherwise
             // take a quarter of a megabyte each. On a square of its own, so every cell lines up.
             int edge = thumbEdge();
+            // made for a smaller zoom than now (asked before Ctrl+Plus): shown for the moment, and asked again at this size
+            const bool small = r.edge < edge && std::max(r.image.width(), r.image.height()) >= r.edge - 1;
+            if (small) m_thumbs.want(r.path);
             QImage shown = r.image.width() > edge || r.image.height() > edge ? r.image.scaled(edge, edge, Qt::KeepAspectRatio, Qt::SmoothTransformation) : r.image;
             QPixmap square(edge, edge);
             square.fill(Qt::transparent);
@@ -3199,7 +3250,7 @@ private:
                 it.value().first->setIcon(0, icon);
                 it.value().second->setIcon(icon);
                 it.value().first->setData(0, RoleThumb, true);
-                pane.thumbRows.erase(it);
+                if (!small) pane.thumbRows.erase(it);               // a small one: the row waits for the one at its size
             }
             auto sel = selectedEntries();
             if (sel.size() == 1 && sel.first().path == r.path) updateInfo();   // the picture of what the panel shows has come
@@ -5631,6 +5682,7 @@ int main(int argc, char** argv) {
     bool lazyThumbs = false;
     int quitAfter = -1;                                             // tests: the window as you would have it, closed by itself after this long
     QStringList chosenViews;
+    QList<int> zoomSteps, wheels;                                  // --zoom-by, --wheel-for-test (tests)
     QString connectTo, disconnectFrom;
     QString chooseKind, chooseTitle, chooseTest;
     QStringList dragNames, dropFiles;
@@ -5702,6 +5754,8 @@ int main(int argc, char** argv) {
         else if (args[i] == "--copied" && i + 1 < args.size()) { while (i + 1 < args.size() && !args[i + 1].startsWith("--")) copied.append(args[++i]); }
         else if (args[i] == "--then" && i + 1 < args.size()) thenActions.append(args[++i]);
         else if (args[i] == "--view" && i + 1 < args.size()) view = args[++i];
+        else if (args[i] == "--zoom-by" && i + 1 < args.size()) zoomSteps.append(args[++i].toInt());
+        else if (args[i] == "--wheel-for-test" && i + 1 < args.size()) wheels.append(args[++i].toInt());
         else if (args[i] == "--complete" && i + 1 < args.size()) { complete = args[++i]; completing = true; }
         else if (args[i] == "--properties" && i + 1 < args.size()) properties = args[++i];
         else if (args[i] == "--set-icon" && i + 2 < args.size()) { iconName = args[++i]; iconDir = args[++i]; }
@@ -5792,6 +5846,8 @@ int main(int argc, char** argv) {
     if (!copied.isEmpty()) win.setCopied(copied);
     if (!view.isEmpty()) win.showView(view);
     for (const QString& v : chosenViews) win.chooseViewForTest(v);
+    for (int by : zoomSteps) win.zoomForTest(by);
+    for (int d : wheels) win.wheelForTest(d);
     if (completing || !properties.isEmpty()) {                    // what the path field would offer; what Properties would say
         QJsonDocument doc = completing ? QJsonDocument(win.completionsJson(complete)) : QJsonDocument(win.propertiesJson(properties));
         QByteArray text = doc.toJson(QJsonDocument::Compact);

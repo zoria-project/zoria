@@ -1,7 +1,8 @@
 // files_thumbs.hpp — thumbnails for INDEX, the file manager (ROADMAP 40): pictures and films show themselves instead of
 // their type's icon. They are kept where the desktop's thumbnail standard says ($XDG_CACHE_HOME/thumbnails/large, a PNG
 // named after the MD5 of the file's URI, carrying Thumb::URI and Thumb::MTime), so the ones other programs made are
-// used and the ones made here serve them too. Nothing is written beside the file itself.
+// used and the ones made here serve them too. Nothing is written beside the file itself. Zoomed far in, the standard's
+// bigger sizes are used: x-large (512) and xx-large (1024), made only when a thumbnail is shown that big.
 //
 // Pictures are read by Qt's own image readers, scaled while reading. A film's frame comes from ffmpegthumbnailer, or
 // ffmpeg when that is not there; without either, films keep their icon. The work is done by one thread, newest request
@@ -28,16 +29,20 @@
 
 namespace thumbs {
 
-constexpr int Edge = 256;       // the standard's "large"
+constexpr int Edge = 256;       // the standard's "large": what is made unless a bigger one is shown
+constexpr int MaxEdge = 1024;   // its "xx-large"
 
-inline QString cacheDir() {
+// the standard's size a thumbnail shown EDGE pixels big comes from: 256, 512 or 1024
+inline int tierFor(int edge) { return edge <= 256 ? 256 : edge <= 512 ? 512 : 1024; }
+inline QString thumbnailsDir() {
     QString cache = qEnvironmentVariable("XDG_CACHE_HOME");
     if (cache.isEmpty()) cache = QDir::homePath() + "/.cache";
-    return cache + "/thumbnails/large";
+    return cache + "/thumbnails";
 }
+inline QString cacheDir(int tier = Edge) { return thumbnailsDir() + (tier <= 256 ? "/large" : tier <= 512 ? "/x-large" : "/xx-large"); }
 inline QString uriOf(const QString& path) { return QUrl::fromLocalFile(QFileInfo(path).absoluteFilePath()).toString(QUrl::FullyEncoded); }
-inline QString fileFor(const QString& path) {
-    return cacheDir() + "/" + QString::fromLatin1(QCryptographicHash::hash(uriOf(path).toUtf8(), QCryptographicHash::Md5).toHex()) + ".png";
+inline QString fileFor(const QString& path, int tier = Edge) {
+    return cacheDir(tier) + "/" + QString::fromLatin1(QCryptographicHash::hash(uriOf(path).toUtf8(), QCryptographicHash::Md5).toHex()) + ".png";
 }
 
 enum class Kind { None, Picture, Film };
@@ -59,7 +64,7 @@ inline Kind kindOf(const QFileInfo& fi) {
         return s;
     }();
     if (!fi.isFile() || fi.size() == 0) return Kind::None;
-    if (fi.absoluteFilePath().startsWith(QFileInfo(cacheDir()).absolutePath() + "/")) return Kind::None;   // never a thumbnail of a thumbnail
+    if (fi.absoluteFilePath().startsWith(thumbnailsDir() + "/")) return Kind::None;   // never a thumbnail of a thumbnail
     QByteArray suffix = fi.suffix().toLower().toLatin1();
     if (readable.contains(suffix)) return Kind::Picture;
     static const QSet<QByteArray> films = {"mp4", "mkv", "webm", "avi", "mov", "m4v", "mpg", "mpeg", "wmv", "flv", "ogv", "ts", "m2ts", "3gp"};
@@ -72,7 +77,7 @@ inline Kind kindOf(const QFileInfo& fi) {
     return Kind::None;
 }
 
-struct Ready { QString path; QImage image; };
+struct Ready { QString path; QImage image; int edge = 0; };      // edge: how big it was asked for
 
 class Maker {
 public:
@@ -104,16 +109,16 @@ public:
         m_wanted = still;
     }
     // how big the window shows a thumbnail: what is handed over is made that size here, in the worker, so the full-size
-    // ones never pile up on their way to the window (the cache keeps its 256 all the same)
-    void setEdge(int edge) { m_edge = std::clamp(edge, 16, Edge); }
+    // ones never pile up on their way to the window (the cache keeps the standard's size all the same)
+    void setEdge(int edge) { m_edge = std::clamp(edge, 16, MaxEdge); }
     int waiting() { QMutexLocker lock(&m_mutex); return int(m_wanted.size()); }
     QList<Ready> collect() { QMutexLocker lock(&m_mutex); QList<Ready> out; out.swap(m_ready); return out; }
     bool idle() { QMutexLocker lock(&m_mutex); return m_wanted.isEmpty() && !m_busy; }
 
     // the thumbnail the cache holds for a file as it is now, or nothing
-    static QImage cached(const QString& path) {
+    static QImage cached(const QString& path, int tier = Edge) {
         QFileInfo fi(path);
-        QImageReader reader(fileFor(path), "png");
+        QImageReader reader(fileFor(path, tier), "png");
         if (!reader.canRead()) return QImage();
         QImage img = reader.read();
         if (img.isNull() || img.text("Thumb::MTime") != QString::number(fi.lastModified().toSecsSinceEpoch())) return QImage();
@@ -130,17 +135,18 @@ private:
     bool m_quit = false, m_busy = false;
     std::atomic<int> m_edge{Edge};
 
-    static QImage picture(const QString& path) {
+    static QImage picture(const QString& path, int tier) {
         QImageReader reader(path);
         reader.setAutoTransform(true);
         QSize size = reader.size();
-        if (size.isValid() && (size.width() > Edge || size.height() > Edge)) reader.setScaledSize(size.scaled(Edge, Edge, Qt::KeepAspectRatio));
+        if (size.isValid() && (size.width() > tier || size.height() > tier)) reader.setScaledSize(size.scaled(tier, tier, Qt::KeepAspectRatio));
         QImage img = reader.read();
-        if (!img.isNull() && (img.width() > Edge || img.height() > Edge)) img = img.scaled(Edge, Edge, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+        if (!img.isNull() && (img.width() > tier || img.height() > tier)) img = img.scaled(tier, tier, Qt::KeepAspectRatio, Qt::SmoothTransformation);
         return img;
     }
-    static QImage film(const QString& path) {
-        QString out = cacheDir() + "/.making-" + QString::number(quintptr(QThread::currentThreadId())) + ".png";
+    static QImage film(const QString& path, int tier) {
+        const int Edge = tier;
+        QString out = cacheDir(tier) + "/.making-" + QString::number(quintptr(QThread::currentThreadId())) + ".png";
         QFile::remove(out);
         auto ran = [&](const QString& program, const QStringList& args) {
             if (QStandardPaths::findExecutable(program).isEmpty()) return false;
@@ -172,28 +178,29 @@ private:
                 m_busy = true;
             }
             QFileInfo fi(path);
-            QImage img = cached(path);
+            const int edge = m_edge;                                 // read once: the zoom may change while this one is made
+            const int tier = tierFor(edge);
+            QImage img = cached(path, tier);
             if (img.isNull()) {
-                QDir().mkpath(cacheDir());
-                QFile::setPermissions(QFileInfo(cacheDir()).absolutePath(), QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
-                img = kindOf(fi) == Kind::Film ? film(path) : picture(path);
+                QDir().mkpath(cacheDir(tier));
+                QFile::setPermissions(thumbnailsDir(), QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+                img = kindOf(fi) == Kind::Film ? film(path, tier) : picture(path, tier);
                 if (!img.isNull()) {                                 // kept the standard's way: its URI and time inside, then renamed into place
                     img.setText("Thumb::URI", uriOf(path));
                     img.setText("Thumb::MTime", QString::number(fi.lastModified().toSecsSinceEpoch()));
                     img.setText("Software", "ZORIA INDEX");
-                    QString tmp = fileFor(path) + ".part";
+                    QString tmp = fileFor(path, tier) + ".part";
                     if (img.save(tmp, "png")) {
                         QFile::setPermissions(tmp, QFile::ReadOwner | QFile::WriteOwner);
-                        QFile::remove(fileFor(path));
-                        if (!QFile::rename(tmp, fileFor(path))) QFile::remove(tmp);
+                        QFile::remove(fileFor(path, tier));
+                        if (!QFile::rename(tmp, fileFor(path, tier))) QFile::remove(tmp);
                     }
                 }
             }
-            int edge = m_edge;
             if (!img.isNull() && (img.width() > edge || img.height() > edge)) img = img.scaled(edge, edge, Qt::KeepAspectRatio, Qt::SmoothTransformation);
             QMutexLocker lock(&m_mutex);
             if (img.isNull()) m_failed.insert(path);
-            else m_ready.append({path, img});
+            else m_ready.append({path, img, edge});
         }
     }
 };
