@@ -2715,9 +2715,39 @@ GLOAM (58, 60) are outside this count.
     **INDEX done, 2026-12-19:** `~/Projects/index` (`src/index.cpp`, program `index`, package `index-fm`, keeps
     `~/.config/index`; the queue, safety and fuzz tests go with it); `vendor/index` (`scripts/vendor-index.sh`); here
     still `bin/zoria-files` with `INDEX_ZORIA`. ZORIA's actions (RAVEN, LOCKET, NOX, Quick look, the wallpaper) show
-    wherever its scripts are, the shared drive wherever `bin/zoriafs` is; ZORIA keeps every `test_files_*`. Next: **LACQUER done, 2026-12-19** (the user: the
-    repository is lacquer): SHELLAC renamed whole in `~/Projects/lacquer` (history kept; program, folders, MPRIS and
+    wherever its scripts are, the shared drive wherever `bin/zoriafs` is; ZORIA keeps every `test_files_*`.
+    **LACQUER done, 2026-12-19** (the user: the repository is lacquer): SHELLAC renamed whole in `~/Projects/lacquer` (history kept; program, folders, MPRIS and
     window all lacquer, the old folders move over once); `vendor/lacquer`, `lacquer.desktop`, dock pins moved by
     settings version 3, the installer takes the old `shellac.desktop` away; still `bin/zoria-music` here. NOX, RAVEN
-    and CART's helper stay in ZORIA (the user, 2026-12-19): engines whose window is the shell's. Next: the four
-    repositories on GitHub (zoria-project/weles, trawl, index, lacquer), with the user's go.
+    and CART's helper stay in ZORIA (the user, 2026-12-19): engines whose window is the shell's. **Public
+    2026-12-19:** github.com/zoria-project/weles, trawl, index and lacquer, each at a signed v0.1.0, READMEs of a few
+    lines ("… for project ZORIA", the user's wish).
+
+204. **Portals: INDEX and the others answer the system's dialogs** (the user, 2026-12-20: "dodanie portali dla indexa
+    itd"). Today a session's `portals.conf` (`scripts/session-common.sh`) hands everything to gtk, screenshots and
+    screen sharing to wlr, secrets to gnome-keyring, so every "Open file…" in Firefox, Chromium, Flatpaks or GTK apps
+    is GTK's dialog, in KDE's or GTK's own look, not the preset's (item 2 above). The plan: a backend of ZORIA's own,
+    `xdg-desktop-portal-zoria` (`org.freedesktop.impl.portal.desktop.zoria`, a `zoria.portal` file and
+    `zoria-portals.conf` naming it first, gtk and wlr kept as the fallback for anything it does not implement):
+    - **FileChooser → INDEX.** OpenFile, SaveFile, SaveFiles answered by INDEX in a chooser mode (`--choose open|save
+      [--multiple] [--directory] [--filter …] [--name …] [--folder …]`): its places, devices, search and thumbnails,
+      in the preset's look, its pins shared with the file manager; it prints the chosen URIs and ends, Esc cancels.
+      Nothing is written by the chooser itself (the app saves); "replace?" is asked as INDEX asks it. The standalone
+      `index` project gets the same mode, usable by any desktop's portal backend that calls a program.
+    - **Settings → the preset.** `org.freedesktop.appearance` color-scheme (dark or light from the preset),
+      accent-color (the preset's accent) and contrast, with SettingChanged on every preset change, so GTK 4,
+      libadwaita, Qt 6.5+, Firefox and Chromium follow the preset without a theme of theirs being rewritten.
+    - **AppChooser and OpenURI → the shell's own chooser** ("Open With", the same list as INDEX's, remembered per
+      type through `xdg-mime`); a link goes to the default browser (TRAWL when chosen).
+    - **Screenshot and ScreenCast:** the shell's own picker (which screen, which window, an area) in front of wlr's
+      capture, instead of slurp's bare crosshair; the shot itself still comes from wlr / grim.
+    - **Notification, Inhibit, Account, Access:** notifications into the shell's own list, inhibit into the idle
+      service (a film keeps the screen on), Account from the shell's name and avatar, Access as the shell's own
+      question dialog.
+    - **Elsewhere:** Weles's and LACQUER's open/save dialogs go through the portal (Qt's `xdgdesktopportal`
+      platform theme) so they get INDEX as well.
+    Order: Settings first (small, everything benefits), then FileChooser with INDEX, then AppChooser/OpenURI, then the
+    rest. The program is C++ next to `tools/helper` (D-Bus with Qt), no Python. Checks: `tests/portals_session.py`
+    grows a ZORIA-backend pass in a private session (its own D-Bus, the real xdg-desktop-portal): a GTK and a Qt app
+    asking for a file get INDEX's chooser, a preset change reaches SettingChanged, gtk still answers what ZORIA does
+    not; never the user's own portals.
