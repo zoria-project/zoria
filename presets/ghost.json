@@ -49,6 +49,7 @@
     "config.fastfetchProfile": "maximalist",
     "config.controlStyle": "hud",
     "config.launcherStyle": "palette",
+    "config.launcherScan": true,
     "config.launcherCorner": "left",
     "config.barPosition": "top",
     "config.barHeight": 44,

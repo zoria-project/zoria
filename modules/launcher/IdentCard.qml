@@ -1,0 +1,203 @@
+// IdentCard.qml — GHOST's launcher says who the selected result is (Config.launcherScan, PRESETS D54), in the lock screen's
+// own words: the sign as sparse points between corner marks, one pass of the beam when the selection moves, then label and
+// value. Everything on it is known, nothing is made up: Usage.qml counts the runs, Windows.qml the open windows. With
+// reduced motion there is no beam.
+import QtQuick
+import QtQuick.Layouts
+import Quickshell
+import qs.config
+import qs.services
+import qs.components
+
+Box {
+    id: root
+    required property var launcher
+    readonly property var result: launcher.results[launcher.current] || null
+    readonly property var app: result && result.kind === "app" ? result.entry : null
+    readonly property var openWindows: app ? launcher.appWindows(app) : []
+    readonly property var used: result && result.uid ? Usage.hits[result.uid] || null : null
+    readonly property var panel: result && result.act === "panel" ? Panels.list.find(p => p.key === result.panel) || null : null
+    // the busiest thing there is fills the meter
+    readonly property real mostUsed: {
+        let most = 0
+        for (const k in Usage.hits) most = Math.max(most, Usage.score(k))
+        return most
+    }
+    readonly property string subject: !result ? "" : panel ? panel.label : result.kind === "web" || result.kind === "siphon" ? result.q
+        : result.kind === "calc" ? result.value : result.kind === "window" ? (Windows.titles[result.id] || openClass(result.id)) : result.name
+    readonly property string tag: !result ? "NO MATCH" : panel ? "PANEL"
+        : app ? launcher.categoryFor(app)
+        : ({ window: "WINDOW", palette: "COMMAND", calc: "RESULT", web: "WEB", siphon: "SIPHON", path: "PATH", special: "STRATA" })[result.kind] || result.kind
+    readonly property string glyph: panel ? Theme.g(panel.glyph)
+        : Theme.g(!result ? 0xF0A39 : ({ window: 0xF05AF, palette: 0xF018D, calc: 0xF00EC, web: 0xF059F, siphon: 0xF01DA, path: 0xF024B, special: 0xF0328 })[result.kind] || 0xF0614)
+    readonly property var facts: {
+        const r = result, out = []
+        if (!r) return out
+        if (app) out.push(["CLASS", app.genericName || app.comment || app.id])
+        else if (panel) out.push(["CLASS", panel.hint], ["OPEN", Panels.isOpen(panel.key) ? "yes" : "no"])
+        else if (r.kind === "palette") out.push(["CLASS", r.entry.desc])
+        else if (r.kind === "window") out.push(["CLASS", openClass(r.id)], ["STATE", Windows.isMinimized(r.id) ? "minimised" : "open"])
+        else if (r.kind === "calc") out.push(["ENTER", "copies it"])
+        else if (r.kind === "web" && !/^https?:/i.test(r.q)) out.push(["ENTER", "searches for it"])
+        else if (r.kind === "web" || r.kind === "siphon" || r.kind === "path") out.push(["ENTER", "opens it"])
+        if (r.uid) out.push(["LAST RUN", used ? ago(used.last) : "never"])
+        if (app) out.push(["OPEN", openWindows.length === 0 ? "no" : openWindows.length + (openWindows.length === 1 ? " window" : " windows")])
+        return out
+    }
+
+    function openClass(id) { const w = Windows.windows.find(x => x.id === id); return w ? w.cls : "" }
+    function ago(ms) {
+        const min = Math.floor((Date.now() - ms) / 60000)
+        if (min < 1) return "just now"
+        if (min < 60) return min + " min ago"
+        const then = new Date(ms), midnight = new Date()
+        midnight.setHours(0, 0, 0, 0)
+        if (then >= midnight) return Math.floor(min / 60) + " h ago"
+        const days = Math.ceil((midnight - then) / 86400000)
+        return days === 1 ? "yesterday" : days < 7 ? days + " days ago" : Qt.formatDate(then, "d MMM yyyy")
+    }
+
+    color: Theme.bgAlt
+    border.color: Theme.lineDim
+
+    // one pass of the beam for each new subject, and when the launcher opens
+    readonly property string who: result ? result.kind + ":" + String(result.id || result.name) : ""
+    property real beam: -1
+    onWhoChanged: scan()
+    onVisibleChanged: if (visible) scan()
+    function scan() {
+        pass.stop()
+        beam = -1
+        if (visible && result && !Config.reducedMotion) pass.start()
+    }
+    SequentialAnimation {
+        id: pass
+        NumberAnimation { target: root; property: "beam"; from: 0; to: 24; duration: 260 }
+        ScriptAction { script: root.beam = -1 }
+    }
+
+    ColumnLayout {
+        anchors.fill: parent
+        anchors.margins: Theme.pad + 2
+        spacing: 7
+
+        RowLayout {
+            Layout.fillWidth: true
+            Txt {
+                Layout.fillWidth: true
+                text: Theme.tag(root.tag)
+                color: Theme.fgDim
+                font.pixelSize: Theme.fontSmall
+                font.bold: true
+                elide: Text.ElideRight
+            }
+            Rectangle {
+                visible: root.openWindows.length > 0
+                implicitWidth: openCount.implicitWidth + 10
+                implicitHeight: openCount.implicitHeight + 4
+                color: Theme.bgRaised
+                border.width: 1
+                border.color: Theme.lineDim
+                Txt { id: openCount; anchors.centerIn: parent; text: root.openWindows.length; font.pixelSize: 10; font.bold: true }
+            }
+        }
+
+        Item {                                          // the sign, between its corner marks
+            Layout.fillWidth: true
+            Layout.preferredHeight: Math.max(60, Math.min(196, root.height - 196))     // the same whatever is said below: it never jumps
+            Item {
+                id: frame
+                anchors.centerIn: parent
+                readonly property int side: Math.min(parent.height - 8, parent.width - 40)
+                width: side + 24; height: side
+                Brackets { arm: 12; inset: 0 }
+                Item {                                  // drawn off the screen: only its points are shown
+                    id: sign
+                    width: 96; height: 96
+                    AppIcon {
+                        anchors.fill: parent
+                        visible: !!root.app
+                        mono: true
+                        ink: "white"
+                        source: root.app ? root.launcher.iconPathFor(root.app.icon) : ""
+                        fallbackText: root.app ? root.result.name : ""
+                    }
+                    Text {
+                        anchors.centerIn: parent
+                        visible: !root.app
+                        text: root.glyph
+                        color: "white"
+                        font.family: Theme.font
+                        font.pixelSize: 88
+                    }
+                }
+                ShaderEffectSource { id: signTexture; sourceItem: sign; hideSource: true; visible: false }
+                ShaderEffect {
+                    id: points
+                    anchors.centerIn: parent
+                    // an odd number of pixels to a cell and to a point, so every point is as big as the next
+                    readonly property int cell: { const c = Math.max(3, Math.floor(frame.side / 24)); return c % 2 ? c : c - 1 }
+                    width: cell * 24; height: width
+                    property var source: signTexture
+                    property color ink: root.result ? Theme.fg : Theme.fgFaint
+                    property color faint: Theme.fgFaint
+                    property real cells: 24
+                    property real beam: root.beam
+                    property real dotSize: (Math.floor(cell * 0.45) | 1) / cell
+                    fragmentShader: "ident-points.frag.qsb"
+                }
+                Item {                                  // the beam and its trace
+                    visible: root.beam >= 0
+                    x: 4; width: parent.width - 8
+                    y: points.y + root.beam / 24 * points.height
+                    Rectangle { width: parent.width; height: 2; color: Theme.fg }
+                    Rectangle { y: -5; width: parent.width; height: 1; color: Theme.fgFaint }
+                }
+            }
+        }
+
+        Txt {
+            Layout.fillWidth: true
+            Layout.topMargin: 2
+            text: root.result ? root.subject : "Nothing by that name"
+            textFormat: Text.PlainText
+            font.pixelSize: Theme.fontLarge
+            font.bold: true
+            elide: Text.ElideRight
+        }
+        GridLayout {
+            Layout.fillWidth: true
+            columns: 2
+            columnSpacing: 10
+            rowSpacing: 5
+            Repeater {
+                model: root.facts.length * 2
+                Txt {
+                    required property int index
+                    readonly property var fact: root.facts[Math.floor(index / 2)] || ["", ""]
+                    Layout.fillWidth: index % 2 === 1
+                    Layout.minimumWidth: index % 2 ? 0 : 66
+                    text: fact[index % 2]
+                    textFormat: Text.PlainText
+                    color: index % 2 ? Theme.fg : Theme.fgDim
+                    font.pixelSize: Theme.fontSmall
+                    elide: Text.ElideRight
+                }
+            }
+        }
+        RowLayout {                                     // how much it is used, against what is used most
+            Layout.fillWidth: true
+            visible: !!(root.result && root.result.uid)
+            spacing: 10
+            Txt { text: "USE"; color: Theme.fgDim; font.pixelSize: Theme.fontSmall; Layout.minimumWidth: 66 }
+            AsciiBar {
+                value: root.used && root.mostUsed > 0 ? Usage.score(root.result.uid) / root.mostUsed : 0
+                cells: 12
+                nerdIcon: Theme.g(0xF04C5)
+                color: Theme.fg                         // a full meter is no alarm here
+            }
+            Txt { Layout.fillWidth: true; horizontalAlignment: Text.AlignRight; text: (root.used ? root.used.n : 0) + "×"; font.pixelSize: Theme.fontSmall }
+        }
+        Item { Layout.fillHeight: true }
+    }
+}

@@ -84,6 +84,10 @@ PanelWindow {
     function typeFromMenu(text) { cascadeTyped = true; input.text = text; query = text; input.forceActiveFocus(); input.cursorPosition = input.text.length }
     readonly property bool ccMode: Config.launcherStyle === "deck" && !showJob
     readonly property bool richMode: lgMode || ccMode
+    // GHOST: a card beside the list says who the selected result is (IdentCard.qml). Not for the lists that need the whole
+    // width (commands, the clipboard, passwords, panels), nor in a window too narrow for both.
+    readonly property bool scanMode: Config.launcherScan && Config.launcherStyle === "palette" && !cornerMode && !showJob
+        && !/^[>:;*?]/.test(query.trim()) && !(appsTabOn && appsView) && Config.launcherWidth >= 600
     readonly property bool attacheMenu: Config.launcherStyle === "attache"
         || (Config.launcherStyle === "menu" && ["ATTACHE", "BENTO", "MEMO"].includes(Config.presetName))
     readonly property bool plasmaMode: attacheMenu || Config.launcherStyle === "menu"
@@ -644,6 +648,17 @@ PanelWindow {
         if (id !== "") Quickshell.execDetached(["notify-send", "-a", "STRATA", "-i", "appointment-new", "TASK // " + Duties.parse(text).text, (m ? "tomorrow" : "today") + (Duties.parse(text).at ? " · " + Duties.parse(text).at : "")])
     }
 
+    // the open windows of an application
+    function appWindows(entry) {
+        if (!entry || !entry.id) return []
+        const bare = String(entry.id).replace(/\.desktop$/, "").toLowerCase()
+        const tail = bare.split(".").pop()
+        return (Windows.windows || []).filter(w => {
+            const c = String(w.cls || "").toLowerCase()
+            return c === bare || c === tail || c.split(".").pop() === tail
+        })
+    }
+
     // a right click on an application, in every style: pin, desktop shortcut, its icon (Icons.appMenu, ROADMAP 70)
     function appMenuAt(entry, area, ev) {
         const e = entry && entry.id ? (DesktopEntries.byId(entry.id) || entry) : entry
@@ -718,6 +733,17 @@ PanelWindow {
             visible: root.glassStart
             radius: 8
             tintAlpha: startUnder.active ? 0 : Config.glassTintAlpha
+        }
+
+        Loader {                                       // GHOST's identification card, beside the list
+            id: identSlot
+            active: Config.launcherScan && Config.launcherStyle === "palette"
+            visible: root.scanMode
+            width: Math.round(262 * Config.uiScaleFactor)
+            x: cardColumn.x + cardColumn.width - width
+            y: cardColumn.y + list.y
+            height: list.height
+            sourceComponent: IdentCard { launcher: root }
         }
 
         ColumnLayout {
@@ -1437,6 +1463,7 @@ PanelWindow {
             ListView {
                 id: list
                 Layout.fillWidth: true
+                Layout.rightMargin: root.scanMode ? identSlot.width + Theme.gap : 0
                 Layout.fillHeight: true
                 visible: !root.showJob && !root.richMode && !root.classicHome && !root.plasmaHome && !(root.appsTabOn && root.appsView)
                 clip: true
@@ -1481,6 +1508,7 @@ PanelWindow {
                             width: 56; height: 48
                         }
                         AppIcon {
+                            letters: root.scanMode
                             ink: rowItem.sel ? Theme.onAccent : Theme.fg
                             anchors.verticalCenter: parent.verticalCenter
                             width: 22
@@ -1504,7 +1532,7 @@ PanelWindow {
                             anchors.verticalCenter: parent.verticalCenter
                             width: rowItem.kind === "clip" ? rowItem.width - 30 - (preview.visible ? preview.width + 10 : 0)
                                  : (rowItem.kind === "palette" || rowItem.kind === "cmd") ? rowItem.width - 190
-                                 : rowItem.kind === "app" ? implicitWidth : rowItem.width - 40
+                                 : rowItem.kind === "app" ? (root.scanMode ? Math.min(implicitWidth, rowItem.width - 58 - what.width) : implicitWidth) : rowItem.width - 40
                             elide: rowItem.kind === "web" || rowItem.kind === "siphon" ? Text.ElideMiddle : Text.ElideRight
                             textFormat: Text.PlainText
                             font.pixelSize: rowItem.kind === "clip" ? Theme.fontSmall : Theme.fontNormal
@@ -1519,11 +1547,23 @@ PanelWindow {
                         }
                         Txt {
                             anchors.verticalCenter: parent.verticalCenter
-                            visible: rowItem.kind === "app"
+                            visible: rowItem.kind === "app" && !root.scanMode
                             text: rowItem.kind === "app" ? (rowItem.modelData.entry.genericName || "") : ""
                             color: rowItem.sel ? Theme.onAccent : Theme.fgDim
                             font.pixelSize: Theme.fontSmall
                         }
+                    }
+
+                    Txt {                                   // beside the card: what it is, at the row's far edge
+                        id: what
+                        anchors.right: parent.right; anchors.rightMargin: 10
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: root.scanMode && rowItem.kind === "app"
+                        width: visible ? Math.min(implicitWidth, rowItem.width * 0.45) : 0
+                        text: rowItem.kind === "app" ? (rowItem.modelData.entry.genericName || "") : ""
+                        color: rowItem.sel ? Theme.onAccent : Theme.fgDim
+                        font.pixelSize: Theme.fontSmall
+                        elide: Text.ElideRight
                     }
 
                     MouseArea {
@@ -1537,6 +1577,13 @@ PanelWindow {
                         }
                     }
                 }
+            }
+
+            RowLayout {
+                visible: root.scanMode
+                Layout.fillWidth: true
+                Txt { Layout.fillWidth: true; text: "↑↓ select   ⏎ run   right click: more   esc close"; color: Theme.fgFaint; font.pixelSize: Theme.fontSmall; elide: Text.ElideRight }
+                Txt { text: root.results.length === 0 ? "no match" : (root.current + 1) + " / " + root.results.length; color: Theme.fgDim; font.pixelSize: Theme.fontSmall }
             }
 
             // ---------------------------------------------------- job output

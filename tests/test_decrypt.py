@@ -46,5 +46,24 @@ class Decrypt(unittest.TestCase):
                 self.assertLessEqual(30 * speed + 180, 900, p["name"])          # a header is clear in under a second
 
 
+
+class LauncherCard(unittest.TestCase):
+    """GHOST's launcher names what is selected (PRESETS D54): in GHOST alone, and off by default."""
+
+    def test_in_ghost_alone(self):
+        self.assertEqual({p["name"] for p in presets() if p["values"].get("config.launcherScan") is True}, {"GHOST"})
+        self.assertRegex(read("config/Config.qml"), r"property bool launcherScan: false")
+
+    def test_a_desktop_already_in_ghost_gets_it_unless_it_said_no(self):
+        self.assertIn('if (v["config.presetName"] === "GHOST" && v["config.launcherScan"] === undefined) v["config.launcherScan"] = true',
+                      read("services/Settings.qml"))
+
+    def test_the_beam_stands_still_with_reduced_motion(self):
+        self.assertIn("if (visible && result && !Config.reducedMotion) pass.start()", read("modules/launcher/IdentCard.qml"))
+
+    def test_the_shader_is_built(self):
+        self.assertTrue((ROOT / "modules/launcher/ident-points.frag.qsb").exists())
+
+
 if __name__ == "__main__":
     unittest.main()

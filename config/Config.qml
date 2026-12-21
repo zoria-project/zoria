@@ -109,6 +109,7 @@ Singleton {
     property bool launcherAnchored: false     // the palette at the panel's corner even when the dock is separate (the old "compact")
     property bool launcherDeckTiles: false    // the deck's results as tiles (the old "atelier")
     property bool launcherAppsTab: false      // Search / Apps tabs in the palette launcher: an Apps view with a grid of every application
+    property bool launcherScan: false         // the palette names what is selected on a card beside the list (GHOST, IdentCard.qml)
     property int launcherGridColumns: 0       // app grid columns, 0 = fit to width
     property int launcherIconSize: 0          // app grid icon px, 0 = by launcher style
 

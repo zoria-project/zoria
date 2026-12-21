@@ -33,7 +33,8 @@ Item {
     readonly property int iconRevision: Config.iconRevision + Icons.generation
     property bool refreshHidden: false
     readonly property string effectiveSource: forceTile || refreshHidden ? "" : (monoMask || source)
-    readonly property bool forceTile: Config.iconStyle === "native" && fallbackText !== ""
+    property bool letters: false                // initials in a box whatever the icon style says (GHOST's launcher list)
+    readonly property bool forceTile: (letters || Config.iconStyle === "native") && fallbackText !== ""
     readonly property bool tile: fallbackText !== "" && (forceTile || effectiveSource === "" || img.status !== Image.Ready)
 
     function computeInitials(raw) {

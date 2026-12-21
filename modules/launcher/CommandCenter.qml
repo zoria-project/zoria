@@ -72,15 +72,7 @@ Item {
         const raw = String(entry.id), bare = raw.replace(/\.desktop$/, "")
         return Pins.has(raw) || Pins.has(bare)
     }
-    function appWindows(entry) {
-        if (!entry || !entry.id) return []
-        const bare = String(entry.id).replace(/\.desktop$/, "").toLowerCase()
-        const tail = bare.split(".").pop()
-        return (Windows.windows || []).filter(w => {
-            const c = String(w.cls || "").toLowerCase()
-            return c === bare || c === tail || c.split(".").pop() === tail
-        })
-    }
+    function appWindows(entry) { return launcher.appWindows(entry) }
 
     readonly property var currentInspector: {
         if (searching) {

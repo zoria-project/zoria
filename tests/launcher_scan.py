@@ -1,0 +1,114 @@
+#!/usr/bin/env python3
+"""GHOST's launcher names what is selected (IdentCard.qml, PRESETS D54), in private Wayfire sessions with the fixed
+applications of the screenshot tests: the card follows the arrow keys, the beam passes once and stops, the lists that need
+the whole width have no card, and switching it off gives the plain list back. The pictures: tests/out/launcher-scan-*.png.
+
+    python3 tests/launcher_scan.py
+"""
+import glob
+import json
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+from PIL import Image, ImageChops, ImageStat
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from shots import ROOT, fixed_apps  # noqa: E402
+from wsession import session  # noqa: E402
+
+SHOTS = ROOT / "tests/out"
+fails = []
+
+
+def check(ok, what):
+    print(("ok    " if ok else "FAIL  ") + what, flush=True)
+    if not ok:
+        fails.append(what)
+
+
+def ident(im):
+    """the card's part of the window: the right 262 px of a 680 px palette in the middle, without the prompt or the footer"""
+    x = (im.width + 680) // 2 - 14
+    return im.crop((x - 262, im.height // 2 - 130, x, im.height // 2 + 190))
+
+
+def apart(a, b):
+    return sum(ImageStat.Stat(ImageChops.difference(a, b)).mean) / 3
+
+
+def case(extra, body):
+    with tempfile.TemporaryDirectory(prefix="zoria-scan-") as work, \
+            session("GHOST", extra={"config.crtEffects": False, **extra}, env_extra=fixed_apps(work)) as env:
+        def ipc(*a):
+            return subprocess.run(["qs", "-p", str(ROOT), "ipc", "call", *a], env=env, capture_output=True, text=True, timeout=30).stdout.strip()
+
+        def key(*names):                                # a new keyboard loses its first key: a Shift goes first
+            subprocess.run(["wtype", "-k", "Shift_L", "-s", "300", *[x for n in names for x in ("-k", n, "-s", "60")]], env=env, check=True)
+
+        def shot(tag, wait=1.0):
+            time.sleep(wait)
+            p = SHOTS / f"launcher-scan-{tag}.png"
+            subprocess.run(["grim", str(p)], env=env, check=True)
+            return Image.open(p).convert("RGB")
+
+        def typed(text):
+            subprocess.run(["wtype", "-k", "Shift_L", "-s", "300", "-d", "40", text], env=env, check=True)
+
+        time.sleep(4)
+        body(env, ipc, key, shot, typed)
+        log = (Path(env["ZORIA_WORK"]) / "qs2.log").read_text(errors="replace")
+        bad = [x for x in log.splitlines() if ("IdentCard" in x or "Launcher.qml" in x or "ident-points" in x) and ("WARN" in x or "ERROR" in x)]
+        check(not bad, "nothing in the log about the card" + ("" if not bad else ": " + bad[0]))
+
+
+def on(env, ipc, key, shot, typed):
+    (state,) = glob.glob(env["ZORIA_WORK"] + "/state/quickshell/by-shell/*/settings.json")
+    now = time.time() * 1000
+    Path(state).with_name("usage.json").write_text(json.dumps({
+        "app:Files": {"n": 41, "last": now - 720000}, "app:Firefox": {"n": 30, "last": now - 90000000}, "app:Music": {"n": 9, "last": now - 3 * 86400000}}))
+    ipc("action", "run", "ui:launcher")
+    time.sleep(1.5)
+    typed(">reload")
+    time.sleep(0.5)
+    key("Return")
+    time.sleep(7)
+    ipc("action", "run", "ui:launcher")
+    first = shot("open", 2)
+    still = shot("still", 0.6)
+    check(apart(ident(first), ident(still)) < 0.05, "the beam has passed and nothing on the card moves")
+    key("Down")
+    second = shot("down")
+    check(apart(ident(first), ident(second)) > 0.5, "the next row: the card says something else")
+    key("Down", "Down", "Down")
+    shot("down4")
+    typed("fi")
+    shot("fi")
+    typed("zzq")
+    shot("web")
+    key(*["BackSpace"] * 5)
+    typed("2+2")
+    shot("calc")
+    key(*["BackSpace"] * 3)
+    typed(">")
+    shot("commands")
+    key("BackSpace")
+    typed("hourgl")
+    shot("panel")
+
+
+def off(env, ipc, key, shot, typed):
+    ipc("action", "run", "ui:launcher")
+    a = shot("off", 2)
+    key("Down")
+    b = shot("off-down")
+    check(apart(ident(a).crop((60, 100, 262, 320)), ident(b).crop((60, 100, 262, 320))) < 0.05, "switched off: no card beside the list")
+
+
+SHOTS.mkdir(parents=True, exist_ok=True)
+case({}, on)
+case({"config.launcherScan": False}, off)
+print("launcher scan: all good" if not fails else f"launcher scan: {len(fails)} failed")
+sys.exit(1 if fails else 0)

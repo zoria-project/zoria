@@ -341,6 +341,7 @@ Singleton {
         { group: "DOCK", target: "config", key: "launcherAnchored", type: "bool", label: "the palette at the panel's corner" },
         { group: "DOCK", target: "config", key: "launcherDeckTiles", type: "bool", label: "the deck's results as tiles" },
         { group: "DOCK", target: "config", key: "launcherAppsTab", type: "bool", label: "Apps tab in the palette launcher", introducedBy: "PORCELAIN" },
+        { group: "DOCK", target: "config", key: "launcherScan", type: "bool", label: "identification card in the palette launcher", introducedBy: "GHOST" },
         { group: "DOCK", target: "config", key: "launcherGridColumns", type: "int", min: 0, max: 16, label: "app grid columns (0 = fit)", introducedBy: "BLACKOUT" },
         { group: "DOCK", target: "config", key: "launcherIconSize", type: "int", min: 0, max: 128, step: 4, label: "app grid icon size (0 = auto)", introducedBy: "BLACKOUT" },
         { group: "DOCK", target: "config", key: "launcherCorner", type: "enum", label: "launcher corner (center: the middle of the screen)",
@@ -1624,6 +1625,8 @@ Singleton {
                     if (v["config.desktopMiddleWindows"] === undefined) v["config.desktopMiddleWindows"] = true
                 }
             }
+            // GHOST got its launcher card on 2026-12-21: a desktop already in GHOST gets it too, unless it said no
+            if (v["config.presetName"] === "GHOST" && v["config.launcherScan"] === undefined) v["config.launcherScan"] = true
             root.settingsError = decoded.error
             if (decoded.error) {
                 root.presetStatus = decoded.error + ". Settings are read-only."
