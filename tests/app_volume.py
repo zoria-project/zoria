@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """The volume of an application that is not playing (services/Audio.qml, the Sound page and the bar's AUDIO popup), in
-a private session: the applications WirePlumber has seen play are offered with the volume it kept; a volume set for one
-of them is kept in the setting audioAppVolumes; when that application starts to play, its sound gets that volume.
+a private session: only applications running now are offered (a process of a name WirePlumber has seen play, or a client
+connected to the sound server), one row for all the names of one application; a volume set for one of them is kept in
+the setting audioAppVolumes; when that application starts to play, its sound gets that volume.
 The sound server is the test's own PipeWire and WirePlumber, with every device monitor off (no sound card is ever
 opened) and a null sink as the only output; the sound is silence.
 
@@ -10,6 +11,7 @@ opened) and a null sink as the only output; the sound is silence.
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -19,11 +21,16 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from lsession import ROOT, session  # noqa: E402
 
-WP = r'''Output/Audio:application.name:Firefox={"volume":0.125000, "channelMap":["FL", "FR"], "channelVolumes":[0.125000, 0.125000], "mute":false}
-Output/Audio:application.name:PipeWire\sALSA\s\ospectacle\c={"volume":1.000000, "mute":false}
-Output/Audio:media.role:Music={"volume":1.000000, "mute":false}
-Input/Audio:application.name:Recorder={"volume":1.000000, "mute":false}
+WP = r'''Output/Audio:application.name:Zoplayer={"volume":0.125000, "channelMap":["FL", "FR"], "channelVolumes":[0.125000, 0.125000], "mute":false}
+Output/Audio:application.name:Zoplayer.exe={"volume":1.000000, "mute":false}
+Output/Audio:application.name:PipeWire\sALSA\s\ozoalsa\c={"volume":1.000000, "mute":false}
+Output/Audio:application.name:Zolongname-Win64-Shipping.exe={"volume":1.000000, "mute":false}
+Output/Audio:application.name:Zogone={"volume":1.000000, "mute":false}
+Output/Audio:application.name:cpal-pulseaudio-101219={"volume":1.000000, "mute":false}
+Output/Audio:media.role:Zorole={"volume":1.000000, "mute":false}
+Input/Audio:application.name:Zoinput={"volume":1.000000, "mute":false}
 '''
+RUNNING = ("zoplayer", "zoalsa", "Zolongname-Win64-Shipping.exe", "zorole", "zoinput")     # processes of these names (sleep, copied)
 
 
 def main():
@@ -46,6 +53,7 @@ def main():
     pwenv.update(XDG_CONFIG_HOME=str(pwrun / "config"), XDG_STATE_HOME=str(pwrun / "state"))
     pw = subprocess.Popen(["pipewire"], env=pwenv, stdout=subprocess.DEVNULL, stderr=open(pwrun / "pipewire.log", "w"))
     wp = play = None
+    others = []
     try:
         t0 = time.time()
         while time.time() - t0 < 10 and not (pwrun / "pipewire-0").exists():
@@ -69,46 +77,64 @@ def main():
             def ipc(*a):
                 return subprocess.run(["qs", "-p", str(ROOT), "ipc", "call", "appvolume", *a], env=env, capture_output=True, text=True, timeout=30).stdout.strip()
 
-            ipc("refresh")          # what showing the Sound page does
+            for name in RUNNING:
+                shutil.copy(shutil.which("sleep"), pwrun / name)
+                others.append(subprocess.Popen([str(pwrun / name), "300"], env=pwenv))
+            others.append(subprocess.Popen(["pipewire-pulse"], env=pwenv, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
+            t0 = time.time()
+            while time.time() - t0 < 10 and not (pwrun / "pulse/native").exists():
+                time.sleep(0.2)
+            others.append(subprocess.Popen(["pactl", "subscribe"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                           env={**pwenv, "PULSE_SERVER": f"unix:{pwrun}/pulse/native", "PULSE_PROP": "application.name=Zoclient"}))
             time.sleep(1)
+            ipc("refresh")          # what showing the Sound page does
+            time.sleep(2)
 
             idle = dict(json.loads(ipc("idle") or "[]"))
-            check(idle.get("Firefox") == 0.5, "WirePlumber's applications are offered with the volume it kept (as shown): " + str(idle))
-            check("PipeWire ALSA [spectacle]" in idle, "its escaped names are read back")
-            check("Music" not in idle and "Recorder" not in idle, "roles and inputs are not applications to turn down")
-            ipc("set", "Firefox", "30")
+            check(idle.get("Zoplayer") == 0.5, "a running application is offered with the volume WirePlumber kept (as shown): " + str(idle))
+            check("Zoplayer.exe" not in idle, "its other name makes no second row")
+            check("PipeWire ALSA [zoalsa]" in idle, "an escaped name is read back and matched")
+            check("Zolongname-Win64-Shipping.exe" in idle, "a name longer than the kernel keeps is matched")
+            check("Zoclient" in idle, "an application connected to the sound server is offered, though it never played")
+            check("Zogone" not in idle and not any(k.startswith("cpal-") for k in idle), "what is not running is not offered")
+            check("Zorole" not in idle and "Zoinput" not in idle, "roles and inputs are not applications to turn down")
+            check(not {k.lower() for k in idle} & {"quickshell", "wireplumber", "pipewire", "kded6"}, "the desktop's own programs are not offered")
+            ipc("set", "Zoplayer", "30")
             time.sleep(1)
-            check(json.loads(ipc("saved")).get("Firefox") == 0.3, "a volume set while it is not playing is kept: " + ipc("saved"))
-            check(dict(json.loads(ipc("idle"))).get("Firefox") == 0.3, "and shown")
-            ipc("set", "Newcomer", "70")
-            time.sleep(1)
-            check(dict(json.loads(ipc("idle"))).get("Newcomer") == 0.7, "an application given a volume here stays offered")
+            check(json.loads(ipc("saved")).get("zoplayer") == 0.3, "a volume set while it is not playing is kept: " + ipc("saved"))
+            check(dict(json.loads(ipc("idle"))).get("Zoplayer") == 0.3, "and shown")
+            others[0].terminate()
+            others[0].wait(5)
+            ipc("refresh")
+            time.sleep(2)
+            check("Zoplayer" not in dict(json.loads(ipc("idle"))), "once it is closed its row goes")
+            check(json.loads(ipc("saved")).get("zoplayer") == 0.3, "and its volume stays kept")
 
             silent = pwrun / "silence.wav"
             subprocess.run(["ffmpeg", "-v", "quiet", "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo", "-t", "120", "-y", str(silent)], check=True)
             penv = {**pwenv}
-            play = subprocess.Popen(["pw-cat", "--playback", "-P", '{ application.name = "Firefox" }', str(silent)], env=penv,
+            play = subprocess.Popen(["pw-cat", "--playback", "-P", '{ application.name = "Zoplayer" }', str(silent)], env=penv,
                                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             got = []
             t0 = time.time()
             while time.time() - t0 < 10:
                 got = json.loads(ipc("playing") or "[]")
-                if any(k == "Firefox" and abs(v - 0.3) < 0.02 for k, v in got):
+                if any(k == "Zoplayer" and abs(v - 0.3) < 0.02 for k, v in got):
                     break
                 time.sleep(0.5)
-            check(any(k == "Firefox" for k, v in got), "the shell sees Firefox play: " + str(got))
-            check(any(k == "Firefox" and abs(v - 0.3) < 0.02 for k, v in got), "its sound got the volume set while it was not playing")
-            check("Firefox" not in dict(json.loads(ipc("idle"))), "while it plays it is no longer under Not playing")
-            ipc("set", "Firefox", "55")
+            check(any(k == "Zoplayer" for k, v in got), "the shell sees Zoplayer play: " + str(got))
+            check(any(k == "Zoplayer" and abs(v - 0.3) < 0.02 for k, v in got), "its sound got the volume set while it was not playing")
+            check("Zoplayer" not in dict(json.loads(ipc("idle"))), "while it plays it is no longer among the ones not playing")
+            ipc("set", "Zoplayer", "55")
             time.sleep(1)
             got = json.loads(ipc("playing"))
-            check(any(k == "Firefox" and abs(v - 0.55) < 0.02 for k, v in got), "turning a playing one changes its sound: " + str(got))
-            check(json.loads(ipc("saved")).get("Firefox") == 0.55, "and is kept for the next time")
+            check(any(k == "Zoplayer" and abs(v - 0.55) < 0.02 for k, v in got), "turning a playing one changes its sound: " + str(got))
+            check(json.loads(ipc("saved")).get("zoplayer") == 0.55, "and is kept for the next time")
             log = (Path(env["ZORIA_WORK"]) / "qs2.log").read_text(errors="replace")
             bad = [ln for ln in log.splitlines() if "Audio.qml" in ln or "SoundSettings.qml" in ln]
             check(not bad, "no QML error from Audio or the Sound page" + "".join("\n      " + ln for ln in bad[:4]))
     finally:
-        for p in (play, wp, pw):
+        for p in (play, *others, wp, pw):
             if p and p.poll() is None:
                 p.terminate()
                 try:

@@ -361,7 +361,7 @@ ShellRoot {
     IpcHandler {
         // the volume of each application, playing or not (services/Audio.qml); app = its PipeWire application.name
         target: "appvolume"
-        function refresh(): void { Audio.refreshWp() }
+        function refresh(): void { Audio.refreshApps() }
         function idle(): string { return JSON.stringify(Audio.knownApps.map(k => [k, Audio.appVolume(k)])) }
         function playing(): string { return JSON.stringify(Audio.streams.map(n => [Audio.appKey(n), n.audio ? Math.round(n.audio.volume * 100) / 100 : -1])) }
         function set(app: string, percent: int): void { Audio.setAppVolume(app, percent / 100) }

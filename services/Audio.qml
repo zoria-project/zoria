@@ -54,8 +54,9 @@ Singleton {
 
     // ---- the volume of an application that is not playing. PipeWire has no sound of it to turn down, so the shell keeps
     // the volume (Config.audioAppVolumes, by application.name or .id) and puts it on the application's sound the moment it
-    // plays. The applications offered are the ones WirePlumber has seen play (its stream-properties, read only: it writes
-    // that file itself) and the ones given a volume here.
+    // plays. Only applications running now are offered: the ones connected to the sound server, and the ones WirePlumber has
+    // seen play (its stream-properties, read only: it writes that file itself) that have a process. One application may
+    // have several names there ("VRising", "VRising.exe"): they are one row and one volume, by appId().
     function appKey(n) {
         const p = (n && n.properties) || {}
         return String(p["application.name"] || p["application.id"] || "")
@@ -64,12 +65,26 @@ Singleton {
         const m = /^PipeWire ALSA \[(.+)\]$/.exec(key)
         return m ? m[1] : key
     }
-    readonly property var playingKeys: streams.map(n => appKey(n)).filter(k => k !== "")
+    function appId(key) { return appLabel(String(key || "")).toLowerCase().replace(/\.exe$/, "") }
+    // the desktop's own voices: always there, and nothing anyone turns down as an application
+    readonly property var notApps: ["", "kded6", "libcanberra", "org.freedesktop.libcanberra", "quickshell", "plasmashell", "pipewire", "wireplumber"]
+    readonly property var playingIds: streams.map(n => appId(appKey(n))).filter(k => k !== "")
+    property var processes: []                   // the names of your processes, lower case
+    property var clients: []                     // application.name of what is connected to the sound server
+    function runs(key) {
+        for (const id of [appId(key), appLabel(key).toLowerCase()])
+            if (processes.indexOf(id) >= 0 || (id.length > 15 && processes.indexOf(id.slice(0, 15)) >= 0)) return true
+        return processes.indexOf(appId(key) + ".exe") >= 0
+    }
     property var wpVolumes: ({})                 // WirePlumber's remembered volume of each application (0..1, as shown)
     readonly property var knownApps: {
-        const all = Object.assign({}, wpVolumes, Config.audioAppVolumes || {})
-        return Object.keys(all).filter(k => playingKeys.indexOf(k) < 0)
-            .sort((a, b) => appLabel(a).toLowerCase().localeCompare(appLabel(b).toLowerCase()))
+        const out = [], ids = playingIds.concat(notApps)
+        for (const k of clients.concat(Object.keys(wpVolumes).filter(k => runs(k)))) {
+            if (ids.indexOf(appId(k)) >= 0) continue
+            ids.push(appId(k))
+            out.push(k)
+        }
+        return out.sort((a, b) => appLabel(a).toLowerCase().localeCompare(appLabel(b).toLowerCase()))
     }
     function appVolume(key) {
         const own = appliedVolume(key)
@@ -79,14 +94,14 @@ Singleton {
     }
     function setAppVolume(key, v) {
         v = Math.max(0, Math.min(1.0, v))
-        for (const n of streams) if (appKey(n) === key && n.audio) { n.audio.muted = false; n.audio.volume = v }
+        for (const n of streams) if (appId(appKey(n)) === appId(key) && n.audio) { n.audio.muted = false; n.audio.volume = v }
         remember(key, v)
     }
     // the slider moves many times a second: the setting is written once it rests
     property var pendingVolumes: ({})
     function remember(key, v) {
         const p = Object.assign({}, pendingVolumes)
-        p[key] = Math.round(Math.max(0, Math.min(1.0, v)) * 100) / 100
+        p[appId(key)] = Math.round(Math.max(0, Math.min(1.0, v)) * 100) / 100
         pendingVolumes = p
         saveTimer.restart()
     }
@@ -100,8 +115,8 @@ Singleton {
         }
     }
     function appliedVolume(key) {
-        const p = pendingVolumes[key]
-        return typeof p === "number" ? p : (Config.audioAppVolumes || {})[key]
+        const p = pendingVolumes[appId(key)]
+        return typeof p === "number" ? p : (Config.audioAppVolumes || {})[appId(key)]
     }
     // a sound that starts playing gets its application's volume, once (after WirePlumber put back its own)
     property var seenStreams: ({})
@@ -131,8 +146,29 @@ Singleton {
         onLoaded: root.readWp(text())
         onLoadFailed: root.wpVolumes = ({})
     }
-    // read again when the Sound page or the AUDIO popup shows: the file may have come or changed since
-    function refreshWp() { wpState.reload() }
+    // read again when the Sound page or the AUDIO popup shows, and every few seconds while it does
+    function refreshApps() {
+        wpState.reload()
+        if (!appsProc.running) appsProc.running = true
+    }
+    Process {
+        id: appsProc
+        command: ["sh", Quickshell.shellPath("scripts/audio-apps.sh")]
+        stdout: StdioCollector { onStreamFinished: root.readApps(text) }
+    }
+    function readApps(t) {
+        const cut = t.indexOf("\nC\n")
+        const procs = t.slice(0, Math.max(0, cut)).split("\n").filter(l => l.indexOf("P ") === 0).map(l => l.slice(2).trim().toLowerCase())
+        let list = []
+        // only what comes through the PulseAudio side is an application; the native clients are PipeWire's own and portals
+        try {
+            list = JSON.parse(t.slice(cut + 3)).map(o => (o.info && o.info.props) || {}).filter(p => p["client.api"] === "pipewire-pulse")
+                .map(p => String(p["application.name"] || "")).filter(n => n !== "")
+        } catch (e) {}
+        // the same as before: leave the rows alone, a slider may be under the pointer
+        if (JSON.stringify(procs) !== JSON.stringify(processes)) processes = procs
+        if (JSON.stringify(list) !== JSON.stringify(clients)) clients = list
+    }
     function readWp(t) {
         const out = ({})
         for (const line of String(t || "").split("\n")) {
@@ -143,7 +179,7 @@ Singleton {
             try { const j = JSON.parse(m[2]); if (typeof j.volume === "number") v = Math.cbrt(j.volume) } catch (e) {}
             out[key] = Math.round(v * 100) / 100
         }
-        wpVolumes = out
+        if (JSON.stringify(out) !== JSON.stringify(wpVolumes)) wpVolumes = out
     }
     function setDefaultSink(n) { Pipewire.preferredDefaultAudioSink = n }
     function setDefaultSource(n) { Pipewire.preferredDefaultAudioSource = n }

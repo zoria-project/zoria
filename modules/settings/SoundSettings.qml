@@ -10,8 +10,7 @@ import qs.components
 Column {
     id: root
     spacing: 6
-    Component.onCompleted: Audio.refreshWp()
-    onVisibleChanged: if (visible) Audio.refreshWp()
+    Timer { interval: 3000; repeat: true; triggeredOnStart: true; running: root.visible; onTriggered: Audio.refreshApps() }
 
     Txt { leftPadding: 2; text: "Volume"; color: Theme.fgDim; font.pixelSize: Theme.fontSmall; font.bold: true }
     SettingCard {
@@ -97,8 +96,8 @@ Column {
         }
     }
 
-    // applications that are not playing now: their volume is kept and put on their sound when they play
-    Txt { visible: Audio.knownApps.length > 0; leftPadding: 2; topPadding: 6; text: "Not playing"; color: Theme.fgDim; font.pixelSize: Theme.fontSmall; font.bold: true }
+    // running applications that are not playing now: their volume is kept and put on their sound when they play
+    Txt { visible: Audio.knownApps.length > 0; leftPadding: 2; topPadding: 6; text: "Running, not playing"; color: Theme.fgDim; font.pixelSize: Theme.fontSmall; font.bold: true }
     SettingCard {
         visible: Audio.knownApps.length > 0
         width: parent.width
