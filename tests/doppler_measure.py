@@ -4,6 +4,8 @@ speaker plays a quiet tone too high for most grown-ups to hear (about 19 kHz), i
 shifts the echo by a few dozen Hz. Three takes of 8 s: sit still, wave a hand, walk behind the chair.
 
     python3 tests/doppler_measure.py             plays the tone through the laptop's speaker and records its microphone
+    python3 tests/doppler_measure.py --empty     false alarms: 20 s to leave the room, then it listens until you come back
+                                                 and press Enter (9 minutes at the most, before the screen locks)
     python3 tests/doppler_measure.py --made-up   the arithmetic on made-up sound: nothing is played, nothing recorded
 
 Children, dogs and cats can hear this tone. Nothing else is played, your default output stays as it is, and the
@@ -118,6 +120,47 @@ def made_up():
     return 0 if ok else 1
 
 
+def alarms(m, limit, hold=5):
+    """Where the motion stays over the limit for half a second: the starts, in tenths of a second."""
+    over, out, run = m > limit, [], 0
+    for i, o in enumerate(over):
+        run = run + 1 if o else 0
+        if run == hold:
+            out.append(i - hold + 1)
+    return out
+
+
+def empty(speaker, mic, hz, leave=20, longest=540, chunk=10):
+    """An empty room: how often would it wake the screen for nobody, and does it hear you come back?"""
+    back = []
+    threading.Thread(target=lambda: (sys.stdin.readline(), back.append(time.time())), daemon=True).start()
+    print(f"\nleave the room now, for about 7 minutes; you have {leave} s. When you are back, press Enter.", flush=True)
+    time.sleep(leave)
+    began, takes, lost = time.time(), [], 0
+    while not back and time.time() - began < longest:
+        at = time.time()
+        x = play_and_record(tone(hz, chunk), speaker, mic, hz)
+        if x is None or carrier(x, hz) < 20:
+            lost += 1
+        else:
+            takes.append((at, motion(x, hz)))
+    here = back[0] - 20 if back else float("inf")                  # the last 20 s before Enter are you, coming in
+    away = [(at, m) for at, m in takes if at + chunk < here]
+    mine = [m for at, m in takes if at + chunk >= here]
+    if len(away) < 6:
+        print("too short: under a minute of an empty room", file=sys.stderr)
+        return 2
+    quiet = np.concatenate([m for _, m in away])
+    base = float(np.median(quiet))
+    print(f"\n{len(quiet) / 600:.1f} minutes of an empty room heard" + (f", {lost} pieces lost" if lost else "") + f"; median {base:.0f} dB, loudest {quiet.max():.0f} dB")
+    for over in (6, 10, 14, 18):
+        hits = [at + i / 10 for at, m in away for i in alarms(m, base + over)]
+        times = ", ".join(time.strftime("%H:%M:%S", time.localtime(t)) for t in hits[:6])
+        woke = ("you: " + ("heard" if any(alarms(m, base + over) for m in mine) else "NOT heard")) if mine else "you: no Enter, not measured"
+        print(f"  limit {base + over:4.0f} dB: {len(hits):2d} false alarms   {woke}" + (f"   ({times}{', …' if len(hits) > 6 else ''})" if hits else ""))
+    return 0
+
+
 def main():
     if "--made-up" in sys.argv:
         return made_up()
@@ -133,6 +176,8 @@ def main():
         return 2
     print("  " + "   ".join(f"{hz / 1000:g} kHz {v:.0f} dB" for hz, v in levels.items()))
     hz = max(levels, key=levels.get)
+    if "--empty" in sys.argv:
+        return empty(speaker, mic, hz, *(int(a) for a in sys.argv[sys.argv.index("--empty") + 1:]))
     takes = {}
     for name, what in TAKES:
         print(f"\n{name}: {what}", end="", flush=True)
