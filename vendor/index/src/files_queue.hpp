@@ -4,7 +4,7 @@
 //
 //   - Nothing is overwritten silently. When the place is taken the job stops and asks (Policy::Ask), or does what it was
 //     told: skip, keep both (a numbered name), or replace, and replace moves the old one to the Trash first.
-//   - A copy appears under its real name only when it is whole: it is written beside it as .NAME.zoria-part-N and
+//   - A copy appears under its real name only when it is whole: it is written beside it as .NAME.zoria-part-PID-N and
 //     renamed at the end, so a cancelled or failed copy leaves nothing half-made.
 //   - A move across filesystems removes the original only after the copy is whole.
 //   - An archive is unpacked into a folder of its own beside it and moved into place afterwards, so it cannot write over
@@ -36,7 +36,12 @@
 #include <memory>
 #include <vector>
 
+#include <cerrno>
+#include <cstring>
+#include <dirent.h>
+#include <fcntl.h>
 #include <sys/stat.h>
+#include <sys/syscall.h>
 #include <unistd.h>
 
 namespace fq {
@@ -174,6 +179,25 @@ inline QString trashInfoOf(const QString& trashed) {
 
 inline bool there(const QString& path) { QFileInfo fi(path); return fi.exists() || fi.isSymLink(); }
 
+// a name cut to so many bytes, whole letters only: a file system takes 255 for one name
+inline QString cutTo(QString name, int bytes) {
+    while (!name.isEmpty() && QFile::encodeName(name).size() > bytes) {
+        name.chop(1);
+        if (!name.isEmpty() && name.back().isHighSurrogate()) name.chop(1);
+    }
+    return name;
+}
+constexpr int NameMax = 255;
+// STEM + TAIL as one name that fits: the stem gives way, the tail (a number, an ending) stays
+inline QString fitted(const QString& stem, const QString& tail, int room = NameMax) {
+    return cutTo(stem, std::max(1, room - int(QFile::encodeName(tail).size()))) + tail;
+}
+// the name a thing has while it is being made: hidden, short enough whatever the real name, and of this program and job
+// alone, so two windows (two programs) at work in one folder never take each other's
+inline QString madeAs(const QString& fileName, const char* what, int job) {
+    return fitted("." + fileName, QString(".zoria-%1-%2-%3").arg(what).arg(getpid()).arg(job));
+}
+
 // NAME, then "NAME (2).ext", "NAME (3).ext" …: the first one that is free
 inline QString uniqueSibling(const QString& dir, const QString& baseName) {
     QDir d(dir);
@@ -184,16 +208,72 @@ inline QString uniqueSibling(const QString& dir, const QString& baseName) {
     QString stem = dot > 0 ? baseName.left(dot) : baseName;
     QString ext = dot > 0 ? baseName.mid(dot) : QString();
     for (int i = 2; i < 100000; ++i) {
-        QString cand = d.filePath(QString("%1 (%2)%3").arg(stem).arg(i).arg(ext));
+        QString cand = d.filePath(fitted(stem, QString(" (%1)").arg(i) + ext));
         if (!there(cand)) return cand;
     }
     return d.filePath(baseName + "." + QString::number(QDateTime::currentMSecsSinceEpoch()));
 }
 
+// a folder of yours that is read-only lets nothing in it be removed, nor itself be moved to another folder
+inline bool makeWritable(const QString& dir) {
+    struct stat st;
+    const QByteArray raw = QFile::encodeName(dir);
+    if (lstat(raw.constData(), &st) != 0 || !S_ISDIR(st.st_mode) || st.st_uid != geteuid()) return false;
+    return (st.st_mode & S_IRWXU) == S_IRWXU || chmod(raw.constData(), (st.st_mode & 07777) | S_IRWXU) == 0;
+}
+// Only for what is ours to clear away: something half made, or an original whose copy is whole. Read-only folders in it
+// are no hindrance.
 inline bool removeTree(const QString& path) {
     QFileInfo fi(path);
     if (!fi.exists() && !fi.isSymLink()) return true;
-    return fi.isDir() && !fi.isSymLink() ? QDir(path).removeRecursively() : QFile::remove(path);
+    if (!fi.isDir() || fi.isSymLink()) return QFile::remove(path);
+    makeWritable(path);
+    const auto entries = QDir(path).entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot | QDir::Hidden | QDir::System | QDir::NoSymLinks);
+    for (const QFileInfo& child : entries) removeTree(child.absoluteFilePath());
+    return QDir(path).removeRecursively();
+}
+
+// A rename and nothing else. QFile::rename would, across two drives, copy a single file by itself: with no progress and
+// no way to cancel, a link turned into what it points at, and the file's time lost. Never over anything that is there.
+inline bool moveTo(const QString& from, const QString& to) {
+    const QByteArray a = QFile::encodeName(from), b = QFile::encodeName(to);
+    auto once = [&] {
+        if (syscall(SYS_renameat2, AT_FDCWD, a.constData(), AT_FDCWD, b.constData(), 1u /* RENAME_NOREPLACE */) == 0) return true;
+        if (errno != EINVAL && errno != ENOSYS && errno != EOPNOTSUPP) return false;   // a file system that does not know the flag:
+        if (there(to)) { errno = EEXIST; return false; }
+        return ::rename(a.constData(), b.constData()) == 0;
+    };
+    if (once()) return true;
+    if (errno != EACCES) return false;
+    // a read-only folder of yours: moving it to another folder needs a write in it (its ".."), so it is let for the moment
+    struct stat st;
+    if (lstat(a.constData(), &st) != 0 || !S_ISDIR(st.st_mode) || (st.st_mode & S_IWUSR) || !makeWritable(from)) return false;
+    const bool ok = once();
+    const int why = errno;
+    chmod(ok ? b.constData() : a.constData(), st.st_mode & 07777);
+    errno = why;
+    return ok;
+}
+
+// After a rename that did not go: whether a copy and a removal can do it instead (another drive, a server that renames
+// no folders), or they would only fail later and leave two of it.
+inline bool copyInstead(int why) {
+    for (int no : {EACCES, EPERM, EROFS, ENOENT, EEXIST, EBUSY, ENAMETOOLONG}) if (why == no) return false;
+    return true;
+}
+
+// Why a folder cannot be copied whole ("" when it can): it does not open, or a name in it is not in UTF-8, which the
+// lists here pass over in silence. Said rather than leaving it out without a word.
+inline QString notWhole(const QString& dir) {
+    DIR* d = opendir(QFile::encodeName(dir).constData());
+    if (!d) return "Cannot read the folder " + dir;
+    int strange = 0;
+    while (dirent* e = readdir(d)) {
+        const QByteArray raw(e->d_name);
+        if (QString::fromUtf8(raw).toUtf8() != raw) strange++;
+    }
+    closedir(d);
+    return strange ? QString("%1 in %2 cannot be copied: a name that is not in UTF-8").arg(strange == 1 ? QString("A file") : QString("%1 files").arg(strange), dir) : QString();
 }
 
 enum class Kind { Copy, Move, Trash, Delete, Restore, Extract, Compress, Download };   // Download: a link, when no shell takes it
@@ -294,6 +374,9 @@ public:
 
     // held: the job waits, untouched, until release() lets it go (the window's review mode)
     int add(Job job, bool held = false) {
+        // "/a/folder/", as links to folders are often written, is the folder: with the slash left on, its name reads as
+        // empty, and the place it would take is then the whole folder it goes to
+        for (QString& p : job.sources) while (p.size() > 1 && p.endsWith('/')) p.chop(1);
         QMutexLocker lock(&m_mutex);
         job.id = m_nextId++;
         job.state = held ? State::Held : State::Pending;
@@ -487,10 +570,20 @@ private:
             }
             advance(s, n);
         }
-        out.flush();
+        // small files are only written here: a drive that filled up says so now, and not above
+        if (!out.flush()) {
+            error(s, "Writing " + dst + " failed: " + out.errorString());
+            out.close(); QFile::remove(dst);
+            return false;
+        }
         out.setPermissions(in.permissions());
         out.setFileTime(QFileInfo(src).lastModified(), QFileDevice::FileModificationTime);
         out.close();
+        if (out.error() != QFileDevice::NoError) {                  // a server may only say it at the end
+            error(s, "Writing " + dst + " failed: " + out.errorString());
+            QFile::remove(dst);
+            return false;
+        }
         return true;
     }
 
@@ -507,15 +600,24 @@ private:
             return true;
         }
         if (fi.isDir()) {
+            const QString why = notWhole(src);
+            if (!why.isEmpty()) { error(s, why); return false; }
             if (!QDir().mkdir(dst)) { error(s, "Cannot make the folder " + dst); return false; }
             const auto entries = QDir(src).entryInfoList(QDir::AllEntries | QDir::NoDotAndDotDot | QDir::Hidden | QDir::System);
             for (const QFileInfo& child : entries)
                 if (!copyTree(s, child.absoluteFilePath(), QDir(dst).filePath(child.fileName()))) return false;
+            struct stat st;
+            if (stat(QFile::encodeName(src).constData(), &st) == 0) {   // its time too: writing into it has changed that
+                const timespec times[2] = {st.st_atim, st.st_mtim};
+                utimensat(AT_FDCWD, QFile::encodeName(dst).constData(), times, 0);
+            }
             QFile::setPermissions(dst, fi.permissions());
             with(s, [](Job& j) { j.itemsDone++; });
             return true;
         }
         if (!fi.isFile()) {
+            // a copy may leave it out; anything else removes the original afterwards, and it would be gone
+            if (s.job.kind != Kind::Copy) { error(s, src + " is not a file and cannot go to another drive"); return false; }
             with(s, [&](Job& j) { j.skipped.append(src + " (not a file)"); j.itemsDone++; });
             return true;
         }
@@ -531,6 +633,11 @@ private:
         QString filesDir = place.files, infoDir = place.info;
         QDir().mkpath(filesDir);
         QDir().mkpath(infoDir);
+        // the Trash cannot go into itself, nor anything it lies in
+        if (fi.isDir() && !fi.isSymLink() && (QFileInfo(filesDir).canonicalFilePath() + "/").startsWith(fi.canonicalFilePath() + "/")) {
+            error(s, srcPath + " holds the Trash itself");
+            return false;
+        }
         // on a drive's Trash the place is written from the top of the drive, so it still holds when the drive is
         // mounted somewhere else
         QString was = fi.isSymLink() ? fi.absoluteFilePath() : QFileInfo(fi.absolutePath()).canonicalFilePath() + "/" + fi.fileName();
@@ -538,8 +645,11 @@ private:
         QString base = fi.fileName(), chosen = base;
         int dot = base.lastIndexOf('.');
         QString stem = dot > 0 ? base.left(dot) : base, ext = dot > 0 ? base.mid(dot) : QString();
+        const int room = NameMax - int(qstrlen(".trashinfo"));      // the record's name is this one and its ending
+        if (QFile::encodeName(ext).size() > 40) stem = base, ext.clear();
+        chosen = fitted(stem, ext, room);
         for (int i = 2; there(filesDir + "/" + chosen) || there(infoDir + "/" + chosen + ".trashinfo"); ++i)
-            chosen = QString("%1.%2%3").arg(stem).arg(i).arg(ext);
+            chosen = fitted(stem, "." + QString::number(i) + ext, room);
         QString infoPath = infoDir + "/" + chosen + ".trashinfo";
         QFile info(infoPath);
         if (!info.open(QIODevice::WriteOnly | QIODevice::NewOnly)) { error(s, "Cannot write the Trash's record for " + base); return false; }
@@ -548,8 +658,13 @@ private:
         info.close();
         QString dstPath = filesDir + "/" + chosen;
         if (where) *where = dstPath;
-        if (QFile::rename(srcPath, dstPath)) return true;
-        if (copyTree(s, srcPath, dstPath) && removeTree(srcPath)) return true;      // another filesystem
+        if (moveTo(srcPath, dstPath)) return true;
+        if (copyInstead(errno) && copyTree(s, srcPath, dstPath)) {      // another filesystem
+            if (removeTree(srcPath)) return true;
+            // part of it may be gone already: what the Trash has is whole, and stays
+            error(s, base + " is in the Trash, but the original could not be removed");
+            return false;
+        }
         removeTree(dstPath);
         QFile::remove(infoPath);
         if (!s.cancel) error(s, "Cannot move " + base + " to the Trash");
@@ -562,6 +677,7 @@ private:
         QFileInfo sfi(src);
         if (!sfi.exists() && !sfi.isSymLink()) { error(s, src + " is not there any more"); return; }
         const QString fileName = sfi.fileName();
+        if (fileName.isEmpty() || fileName == "." || fileName == "..") { error(s, "\"" + src + "\" is not a file or a folder by name"); return; }
         QString target = QDir(destDir).filePath(fileName);
         const bool sameFolder = QFileInfo(sfi.absolutePath()).canonicalFilePath() == QFileInfo(destDir).canonicalFilePath();
         if (move && sameFolder) { with(s, [&](Job& j) { j.skipped.append(fileName + " (already here)"); j.done += size; }); return; }
@@ -579,16 +695,16 @@ private:
         }
         // The new one is made whole beside its place first (a rename when it is a move within one filesystem, a copy
         // otherwise). Only then does a replaced one go to the Trash, so a copy that fails or is cancelled has cost nothing.
-        QString part = QDir(destDir).filePath("." + fileName + ".zoria-part-" + QString::number(s.job.id));
-        if (there(part)) part = uniqueSibling(destDir, "." + fileName + ".zoria-part-" + QString::number(s.job.id));   // never ours to remove
-        const bool renamed = move && QFile::rename(src, part);
+        const QString part = uniqueSibling(destDir, madeAs(fileName, "part", s.job.id));   // what is there already is never ours to remove
+        const bool renamed = move && moveTo(src, part);
         if (renamed) with(s, [&](Job& j) { j.done += size; });
+        else if (move && !copyInstead(errno)) { error(s, "Cannot move " + fileName + ": " + QString::fromLocal8Bit(strerror(errno))); return; }
         else if (!copyTree(s, src, part)) { removeTree(part); return; }
-        auto undo = [&] { if (renamed) QFile::rename(part, src); else removeTree(part); };
+        auto undo = [&] { if (renamed) moveTo(part, src); else removeTree(part); };
         if (s.cancel) { undo(); return; }
         if (replace && there(target) && !toTrash(s, target)) { undo(); return; }
         if (there(target)) target = uniqueSibling(destDir, fileName);                   // taken in the meantime: both stay
-        if (!QFile::rename(part, target)) { undo(); error(s, "Cannot finish " + target); return; }
+        if (!moveTo(part, target)) { undo(); error(s, "Cannot finish " + target); return; }
         if (move && !renamed && !removeTree(src)) error(s, fileName + " was copied, but the original could not be removed");
         with(s, [&](Job& j) { j.results.append(target); j.moves.append(src); j.moves.append(target); });
     }
@@ -602,14 +718,15 @@ private:
         return real == "/" || real == home || home.startsWith(real + "/");
     }
 
-    bool erase(Slot& s, const QString& path) {
+    bool erase(Slot& s, const QString& path, bool fromTrash = false) {
         rest(s);
         if (s.cancel) return false;
         QFileInfo fi(path);
         if (fi.isDir() && !fi.isSymLink()) {
+            if (fromTrash) makeWritable(path);                      // thrown away already: a read-only folder does not keep the Trash full
             const auto entries = QDir(path).entryInfoList(QDir::AllEntries | QDir::NoDotAndDotDot | QDir::Hidden | QDir::System);
             for (const QFileInfo& child : entries)
-                if (!erase(s, child.absoluteFilePath())) return false;
+                if (!erase(s, child.absoluteFilePath(), fromTrash)) return false;
             if (!QDir().rmdir(path)) { error(s, "Cannot remove the folder " + path); return false; }
         } else if ((fi.exists() || fi.isSymLink()) && !QFile::remove(path)) {
             error(s, "Cannot remove " + path);
@@ -624,6 +741,10 @@ private:
         QProcess p;
         p.setWorkingDirectory(cwd);
         p.setProcessChannelMode(QProcess::MergedChannels);
+        // no one is there to answer: a locked archive's question must fail, not wait for ever (in a session of its own
+        // the program finds no terminal to ask at either)
+        p.setStandardInputFile(QProcess::nullDevice());
+        p.setUnixProcessParameters(QProcess::UnixProcessFlag::CreateNewSession);
         p.start(program, args);
         if (!p.waitForStarted(5000)) { error(s, "Cannot start " + program); return false; }
         while (!p.waitForFinished(100)) {
@@ -631,7 +752,12 @@ private:
             if (p.state() == QProcess::NotRunning) break;
         }
         if (p.exitStatus() == QProcess::NormalExit && p.exitCode() == 0) return true;
-        QString tail = QString::fromUtf8(p.readAll()).trimmed().right(240);
+        const QString said = QString::fromUtf8(p.readAll()).trimmed();
+        if (said.contains("passphrase", Qt::CaseInsensitive) || said.contains("password", Qt::CaseInsensitive)) {
+            error(s, "The archive is locked with a password: open it in an archive program");
+            return false;
+        }
+        QString tail = said.right(240);
         error(s, program + " failed" + (tail.isEmpty() ? QString() : ": " + tail));
         return false;
     }
@@ -643,8 +769,7 @@ private:
         for (const char* ext : {".tar.gz", ".tar.xz", ".tar.bz2", ".tar.zst", ".tgz", ".txz", ".tbz2", ".tzst", ".zip", ".tar", ".7z", ".rar", ".iso"})
             if (stem.endsWith(ext, Qt::CaseInsensitive)) { stem.chop(int(qstrlen(ext))); break; }
         if (stem.isEmpty()) stem = "archive";
-        QString work = QDir(destDir).filePath("." + stem + ".zoria-extract-" + QString::number(s.job.id));
-        removeTree(work);
+        const QString work = uniqueSibling(destDir, madeAs(stem, "extract", s.job.id));
         if (!QDir().mkdir(work)) { error(s, "Cannot write in " + destDir); return; }
         with(s, [&](Job& j) { j.current = archive; });
         bool zip = archive.endsWith(".zip", Qt::CaseInsensitive), ok = false;
@@ -661,11 +786,11 @@ private:
         QString target;
         if (entries.size() == 1) {
             target = uniqueSibling(destDir, entries.first().fileName());
-            if (!QFile::rename(entries.first().absoluteFilePath(), target)) { error(s, "Cannot finish " + target); removeTree(work); return; }
+            if (!moveTo(entries.first().absoluteFilePath(), target)) { error(s, "Cannot finish " + target); removeTree(work); return; }
             removeTree(work);
         } else {
             target = uniqueSibling(destDir, stem);
-            if (!QFile::rename(work, target)) { error(s, "Cannot finish " + target); removeTree(work); return; }
+            if (!moveTo(work, target)) { error(s, "Cannot finish " + target); removeTree(work); return; }
         }
         with(s, [&](Job& j) { j.results.append(target); });
     }
@@ -677,24 +802,28 @@ private:
         const QString base = QFileInfo(s.job.sources.first()).absolutePath();
         QStringList rels;
         for (const QString& p : s.job.sources) rels.append(QDir(base).relativeFilePath(p));
-        QString part = QDir(destDir).filePath("." + out.fileName() + ".zoria-part-" + QString::number(s.job.id));
-        removeTree(part);
+        // in a hidden folder of its own: zip keeps a file of its own beside the archive while it works, and one that is
+        // stopped leaves it there
+        const QString work = uniqueSibling(destDir, madeAs(out.fileName(), "part", s.job.id));
+        if (!QDir().mkdir(work)) { error(s, "Cannot write in " + destDir); return; }
+        const QString part = QDir(work).filePath(out.fileName());
         with(s, [&](Job& j) { j.current = out.fileName(); });
         bool ok = false;
         if (out.fileName().endsWith(".zip", Qt::CaseInsensitive)) {
             if (have("zip")) ok = runProgram(s, "zip", QStringList{"-q", "-r", "-y", part, "--"} + rels, base);
             else if (have("bsdtar")) ok = runProgram(s, "bsdtar", QStringList{"-a", "-cf", part, "--format", "zip", "--"} + rels, base);
             else error(s, "No program here can make a zip archive");
-            if (ok && !there(part) && there(part + ".zip")) QFile::rename(part + ".zip", part);   // zip adds its suffix
         } else {
             QString how = out.fileName().endsWith(".tar", Qt::CaseInsensitive) ? "-cf" :
                           out.fileName().endsWith("xz", Qt::CaseInsensitive) ? "-cJf" :
                           out.fileName().endsWith("zst", Qt::CaseInsensitive) ? "--zstd -cf" : "-czf";
             ok = runProgram(s, "tar", how.split(' ') + QStringList{part, "--"} + rels, base);
         }
-        if (!ok || !there(part)) { removeTree(part); removeTree(part + ".zip"); return; }
+        if (!ok || !there(part)) { removeTree(work); return; }
         QString target = uniqueSibling(destDir, out.fileName());
-        if (!QFile::rename(part, target)) { removeTree(part); error(s, "Cannot finish " + target); return; }
+        const bool placed = moveTo(part, target);
+        removeTree(work);
+        if (!placed) { error(s, "Cannot finish " + target); return; }
         with(s, [&](Job& j) { j.results.append(target); });
     }
 
@@ -706,8 +835,7 @@ private:
         if (!url.isValid() || (url.scheme() != "http" && url.scheme() != "https")) { error(s, "Not an HTTP or HTTPS link: " + link); return; }
         if (!have("curl")) { error(s, "Downloading needs curl"); return; }
         if (!QFileInfo(destDir).isDir() && !QDir().mkpath(destDir)) { error(s, "Cannot write in " + destDir); return; }
-        const QString work = QDir(destDir).filePath(".zoria-download-" + QString::number(s.job.id));
-        removeTree(work);
+        const QString work = uniqueSibling(destDir, madeAs(QString(), "download", s.job.id));
         if (!QDir().mkdir(work)) { error(s, "Cannot write in " + destDir); return; }
         const QString named = linkName(link);
         with(s, [&](Job& j) { j.current = named; j.items = 1; });
@@ -740,7 +868,7 @@ private:
         const auto files = QDir(work).entryInfoList(QDir::Files | QDir::Hidden);
         if (files.size() != 1) { error(s, "The download left nothing to keep"); removeTree(work); return; }
         const QString target = uniqueSibling(destDir, files.first().fileName());
-        if (!QFile::rename(files.first().absoluteFilePath(), target)) { error(s, "Cannot finish " + target); removeTree(work); return; }
+        if (!moveTo(files.first().absoluteFilePath(), target)) { error(s, "Cannot finish " + target); removeTree(work); return; }
         removeTree(work);
         with(s, [&](Job& j) { j.done = j.total = QFileInfo(target).size(); j.itemsDone = 1; j.results.append(target); });
     }
@@ -793,7 +921,7 @@ private:
                 with(s, [&](Job& j) { j.items = items; });
                 for (int i = 0; i < job.sources.size() && !s.cancel; ++i)
                     if (guarded(job.sources[i]) || job.sources[i].trimmed().isEmpty()) error(s, "\"" + job.sources[i] + "\" is not to be deleted");
-                    else if (erase(s, job.sources[i])) {
+                    else if (erase(s, job.sources[i], !job.extra.value(i).isEmpty())) {
                         if (!job.extra.value(i).isEmpty()) QFile::remove(job.extra[i]);
                         with(s, [&](Job& j) { j.results.append(job.sources[i]); });
                     }
@@ -807,11 +935,13 @@ private:
                     QDir().mkpath(home.absolutePath());
                     QString target = uniqueSibling(home.absolutePath(), home.fileName());      // its place taken since: both stay
                     QString infoBefore = trashInfoOf(job.sources[i]);                          // looked up before it moves away
-                    bool ok = QFile::rename(job.sources[i], target);
+                    bool ok = moveTo(job.sources[i], target);
                     if (!ok) {
-                        QString part = QDir(home.absolutePath()).filePath("." + home.fileName() + ".zoria-part-" + QString::number(job.id));
-                        ok = copyTree(s, job.sources[i], part) && QFile::rename(part, target) && removeTree(job.sources[i]);
+                        const bool across = copyInstead(errno);
+                        const QString part = uniqueSibling(home.absolutePath(), madeAs(home.fileName(), "part", job.id));
+                        ok = across && copyTree(s, job.sources[i], part) && moveTo(part, target);
                         if (!ok) { removeTree(part); if (!s.cancel) error(s, "Cannot restore " + home.fileName()); }
+                        else if (!removeTree(job.sources[i])) { error(s, home.fileName() + " is back, but the one it was copied from could not be removed"); infoBefore.clear(); }
                     }
                     if (ok) {
                         // the Trash's record goes with what came out of the Trash, and only then: a restore is also how

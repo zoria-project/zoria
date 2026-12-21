@@ -41,6 +41,7 @@
 #include "appdialogs.hpp"
 #include "files_queue.hpp"
 #include "files_thumbs.hpp"
+#include "spacetree.hpp"
 #include "files_drive.hpp"
 
 #include <QAbstractItemView>
@@ -272,6 +273,9 @@ QIcon glyph(const QString& name, const QColor& ink, int size) {
     }
     else if (name == "grid") { for (qreal x : {3.0, 9.0}) for (qreal y : {3.0, 9.0}) p.addRoundedRect(QRectF(x, y, 4, 4), 1, 1); }
     else if (name == "list") { for (qreal y : {4.0, 8.0, 12.0}) { p.moveTo(2.5, y); p.lineTo(3, y); p.moveTo(6, y); p.lineTo(13.5, y); } }
+    else if (name == "branches") {
+        p.moveTo(2.5, 8); p.lineTo(13.5, 8); p.moveTo(13.5, 3.5); p.lineTo(7, 3.5); p.lineTo(7, 12.5); p.lineTo(13.5, 12.5);
+    }
     else if (name == "info") { p.addEllipse(QPointF(8, 8), 5.8, 5.8); p.moveTo(8, 7.4); p.lineTo(8, 11); p.moveTo(8, 5); p.lineTo(8, 5.2); }
     else if (name == "split") { p.addRoundedRect(QRectF(2, 3, 5.2, 10), 1.2, 1.2); p.addRoundedRect(QRectF(8.8, 3, 5.2, 10), 1.2, 1.2); }
     else if (name == "hold") { p.addRoundedRect(QRectF(2.5, 3, 11, 3), 1, 1); p.addRoundedRect(QRectF(2.5, 8, 11, 3), 1, 1); p.moveTo(4, 13.2); p.lineTo(12, 13.2); }
@@ -498,6 +502,17 @@ protected:
     }
 };
 
+// The Tree view with the other views' dragging and dropping; it also shows which folder a drag is over, opens a closed one
+// that is held over for a moment, and scrolls when the drag comes to an edge.
+class SpaceView : public DropView<spacetree::SpaceTree> {
+public:
+    using DropView<spacetree::SpaceTree>::DropView;
+protected:
+    void dragMoveEvent(QDragMoveEvent* e) override { DropView::dragMoveEvent(e); setDropAt(e->position().toPoint(), e->isAccepted()); }
+    void dragLeaveEvent(QDragLeaveEvent* e) override { setDropAt(QPoint(), false); e->accept(); }
+    void dropEvent(QDropEvent* e) override { setDropAt(QPoint(), false); DropView::dropEvent(e); }
+};
+
 class FileManagerWindow : public QMainWindow {
 public:
     explicit FileManagerWindow(const QString& initialTarget, const QString& selectPath)
@@ -587,7 +602,8 @@ public:
             {"info", QJsonObject{{"shown", !m_info->isHidden()}, {"name", m_infoName->text()}, {"text", m_infoText->text()}, {"picture", !m_infoPic->pixmap().isNull()}}},
             {"empty", m_panes[m_active].empty->isHidden() ? QString() : m_panes[m_active].empty->text()},
             {"selected", QJsonArray::fromStringList(selectedPaths())},
-            {"view", m_view == IconsView ? "icons" : m_view == CompactView ? "compact" : "list"},
+            {"view", viewName(m_view)},
+            {"tree", inSpace() ? m_panes[m_active].space->json() : QJsonObject()},
             {"hidden", m_showHidden},
             {"zoom", QJsonObject{{"step", m_zoom}, {"factor", zoomed()}, {"grid", m_grid->iconSize().width()}, {"list", m_tree->iconSize().width()},
                                  {"cell", m_grid->gridSize().width()}, {"thumb", thumbEdge()}, {"shown", shownThumbEdge()},
@@ -894,11 +910,13 @@ public:
         QCoreApplication::processEvents();
         QMimeData* mime = external ? new QMimeData() : indexDragMime(files);
         if (external) { QList<QUrl> urls; for (const QString& f : files) urls.append(QUrl::fromLocalFile(f)); mime->setUrls(urls); }
-        QAbstractItemView* view = m_gridMode ? static_cast<QAbstractItemView*>(m_grid) : static_cast<QAbstractItemView*>(m_tree);
+        QAbstractScrollArea* view = inSpace() ? static_cast<QAbstractScrollArea*>(m_panes[m_active].space)
+                                  : m_gridMode ? static_cast<QAbstractScrollArea*>(m_grid) : static_cast<QAbstractScrollArea*>(m_tree);
         QPoint at(view->viewport()->width() - 4, view->viewport()->height() - 4);
         if (!onto.isEmpty()) {
             QString want = QDir(m_currentPath).filePath(onto);
-            if (m_gridMode) { for (int i = 0; i < m_grid->count(); ++i) if (m_grid->item(i)->data(RolePath).toString() == want) at = m_grid->visualItemRect(m_grid->item(i)).center(); }
+            if (inSpace()) at = m_panes[m_active].space->placeOf(want).center();
+            else if (m_gridMode) { for (int i = 0; i < m_grid->count(); ++i) if (m_grid->item(i)->data(RolePath).toString() == want) at = m_grid->visualItemRect(m_grid->item(i)).center(); }
             else for (int i = 0; i < m_tree->topLevelItemCount(); ++i) if (m_tree->topLevelItem(i)->data(0, RolePath).toString() == want) at = m_tree->visualItemRect(m_tree->topLevelItem(i)).center();
         }
         Qt::KeyboardModifiers km = mods == "shift" ? Qt::ShiftModifier : mods == "ctrl" ? Qt::ControlModifier : Qt::NoModifier;
@@ -909,12 +927,19 @@ public:
         QString offered = move.dropAction() == Qt::MoveAction ? "move" : "copy";
         QDropEvent drop(QPointF(at), Qt::CopyAction | Qt::MoveAction, mime, Qt::NoButton, km);
         QCoreApplication::sendEvent(view->viewport(), &drop);
-        Qt::DropAction did = m_gridMode ? m_grid->lastDrop : m_tree->lastDrop;
+        Qt::DropAction did = inSpace() ? m_panes[m_active].space->lastDrop : m_gridMode ? m_grid->lastDrop : m_tree->lastDrop;
         m_tree->lastDrop = m_grid->lastDrop = Qt::IgnoreAction;
         settle();
         delete mime;
         return QJsonObject{{"offered", offered}, {"did", did == Qt::MoveAction ? "move" : did == Qt::CopyAction ? "copy" : "none"},
                            {"told", drop.dropAction() == Qt::MoveAction ? "move" : "copy"}, {"state", dumpState()}};
+    }
+    // tests: these folders (paths under the one shown) opened in the Tree view, one after another, and every size read
+    void openInSpaceForTest(const QStringList& folders) {
+        auto* space = m_panes[m_active].space;
+        settle();
+        for (const QString& f : folders) space->openForTest(QDir(m_currentPath).filePath(f));
+        for (int i = 0; i < 400 && !(space->sized() && i > 20); ++i) waitForTest(10);
     }
     // tests: the biggest thumbnail the view holds now, in pixels (0: none)
     int shownThumbEdge() const {
@@ -1095,6 +1120,12 @@ public:
     void setHold(bool on) { m_hold = on; m_holdBtn->blockSignals(true); m_holdBtn->setChecked(on); m_holdBtn->blockSignals(false); }
     void placeBeforeForTest(const QString& path, const QString& before) { placeBefore(path, before); }
     void setCopied(const QStringList& paths) { m_clipPaths = paths; m_clipCut = false; }
+    void filterForTest(const QString& text) { m_filterEdit->setText(text); applyFilter(); }
+    void copiedElsewhereForTest(const QString& path) {
+        auto* mime = new QMimeData();
+        mime->setUrls({QUrl::fromLocalFile(path)});
+        QApplication::clipboard()->setMimeData(mime);
+    }
     void showView(const QString& v) { m_viewForced = true; forEachPane([this, v] { setView(viewNamed(v)); }); }
     QJsonArray completionsJson(const QString& text) const { return QJsonArray::fromStringList(pathCompletions(text)); }
     QJsonObject propertiesJson(const QString& path) const { return propertiesOf(path, true); }
@@ -1174,10 +1205,10 @@ protected:
         for (Pane& p : m_panes) {
             if (!p.tree) continue;
             if (watched == p.stack && event->type() == QEvent::Resize) p.empty->setGeometry(p.stack->rect());
-            bool port = watched == p.tree->viewport() || watched == p.grid->viewport();
+            bool port = watched == p.tree->viewport() || watched == p.grid->viewport() || watched == p.space->viewport();
             if (port && event->type() == QEvent::Enter && isActiveWindow() && !qobject_cast<QLineEdit*>(QApplication::focusWidget())) {
                 activate(int(&p - m_panes));                        // Space then looks at what the pointer is on
-                if (m_gridMode) m_grid->setFocus(Qt::OtherFocusReason); else m_tree->setFocus(Qt::OtherFocusReason);
+                focusView();
             }
             if (port && event->type() == QEvent::MouseButtonPress) {
                 auto* me = static_cast<QMouseEvent*>(event);
@@ -1185,20 +1216,20 @@ protected:
                 if (me->button() == Qt::BackButton) { activate(which); m_backBtn->click(); return true; }       // the mouse's own back and forward
                 if (me->button() == Qt::ForwardButton) { activate(which); m_fwdBtn->click(); return true; }
                 if (me->button() == Qt::MiddleButton) {                 // a folder, middle click: in a tab of its own
-                    QString dir = watched == p.tree->viewport() ? p.tree->pathAt(me->pos()) : p.grid->pathAt(me->pos());
+                    QString dir = watched == p.space->viewport() ? p.space->pathAt(me->pos()) : watched == p.tree->viewport() ? p.tree->pathAt(me->pos()) : p.grid->pathAt(me->pos());
                     if (!dir.isEmpty()) { openTab(dir); return true; }
                 }
             }
         }
         int pane = -1;
-        for (int i = 0; i < 2; ++i) if (m_panes[i].tree && (watched == m_panes[i].tree || watched == m_panes[i].grid)) pane = i;
+        for (int i = 0; i < 2; ++i) if (m_panes[i].tree && (watched == m_panes[i].tree || watched == m_panes[i].grid || watched == m_panes[i].space)) pane = i;
         if (pane >= 0 && (event->type() == QEvent::FocusIn || event->type() == QEvent::KeyPress)) activate(pane);
         if (pane >= 0 && event->type() == QEvent::KeyPress && static_cast<QKeyEvent*>(event)->key() == Qt::Key_F6 && m_split) {
             activate(1 - pane);                                     // F6: the other pane
-            if (m_gridMode) m_grid->setFocus(); else m_tree->setFocus();
+            focusView();
             return true;
         }
-        if ((watched == m_tree || watched == m_grid) && event->type() == QEvent::KeyPress) {
+        if ((watched == m_tree || watched == m_grid || watched == m_panes[m_active].space) && event->type() == QEvent::KeyPress) {
             auto* ke = static_cast<QKeyEvent*>(event);
             if (ke->key() == Qt::Key_Space && ke->modifiers() == Qt::NoModifier) {
                 triggerQuickLook(hoveredPath());                    // what the pointer is on, selected or not; Space never selects
@@ -1233,7 +1264,7 @@ private:
     int m_historyIndex = -1;
     bool m_showHidden = false;
     bool m_gridMode = false;
-    enum View { ListView, IconsView, CompactView };
+    enum View { ListView, IconsView, CompactView, TreeView };
     View m_view = ListView;
     int m_zoom = 0;                     // steps bigger or smaller than the theme's icon sizes (ZoomMin … ZoomMax)
     int m_fontNormal = 13;              // the theme's text size, in px (chrome())
@@ -1250,6 +1281,7 @@ private:
         int tab = 0;
         DropView<QTreeWidget>* tree = nullptr;
         DropView<QListWidget>* grid = nullptr;
+        SpaceView* space = nullptr;
         QStackedWidget* stack = nullptr;
         QWidget* card = nullptr;
         QLabel* where = nullptr;                                    // the pane's own path, shown when there are two
@@ -1285,8 +1317,8 @@ private:
     QSet<int> m_recorded, m_undoJobs;   // jobs already looked at for an undo; jobs that are undos themselves
     QString m_sortKey = "name";
     bool m_sortDown = false, m_foldersFirst = true;
-    QStringList m_clipPaths;
-    bool m_clipCut = false;
+    mutable QStringList m_clipPaths;
+    mutable bool m_clipCut = false;
     QMimeDatabase m_mimes;
     QFileIconProvider m_iconProvider;
 
@@ -1616,7 +1648,7 @@ private:
         m_filterEdit->setToolTip("Show only names with this in them; Enter looks in the folders below too (Ctrl+F)");
         connect(m_newDirBtn, &QToolButton::clicked, this, &FileManagerWindow::createFolder);
         auto* views = new QMenu(m_viewBtn);
-        const QPair<QString, View> kinds[] = {{"List\tCtrl+1", ListView}, {"Icons\tCtrl+2", IconsView}, {"Compact\tCtrl+3", CompactView}};
+        const QPair<QString, View> kinds[] = {{"List\tCtrl+1", ListView}, {"Icons\tCtrl+2", IconsView}, {"Compact\tCtrl+3", CompactView}, {"Tree\tCtrl+4", TreeView}};
         for (const auto& k : kinds) connect(views->addAction(k.first), &QAction::triggered, this, [this, v = k.second] { chooseView(v); });
         connect(views->addAction("Use This View Everywhere"), &QAction::triggered, this, [this] { useViewEverywhere(); });
         views->addSeparator();
@@ -1638,6 +1670,7 @@ private:
         new QShortcut(QKeySequence("Ctrl+1"), this, [this] { chooseView(ListView); });
         new QShortcut(QKeySequence("Ctrl+2"), this, [this] { chooseView(IconsView); });
         new QShortcut(QKeySequence("Ctrl+3"), this, [this] { chooseView(CompactView); });
+        new QShortcut(QKeySequence("Ctrl+4"), this, [this] { chooseView(TreeView); });
         new QShortcut(QKeySequence("Ctrl+="), this, [this] { zoom(1); });
         new QShortcut(QKeySequence("Ctrl++"), this, [this] { zoom(1); });
         new QShortcut(QKeySequence("Ctrl+-"), this, [this] { zoom(-1); });
@@ -2397,8 +2430,24 @@ private:
         grid->setContextMenuPolicy(Qt::CustomContextMenu);
         grid->setTextElideMode(Qt::ElideMiddle);
         grid->installEventFilter(this);
+        auto* space = pane.space = new SpaceView(pane.stack);       // the Tree view; made before the first page shows: the filter knows all three
         pane.stack->addWidget(tree);
         pane.stack->addWidget(grid);
+        space->setObjectName("fmSpace");
+        space->setContextMenuPolicy(Qt::CustomContextMenu);
+        space->sizeWords = [](qint64 n) { return formatSize(n); };
+        space->asleep = [](const QString& p) { return !fq::awake(p); };
+        space->selectionChanged = [this, which] { if (which == m_active) updateStatus(); };
+        space->activated = [this, which](const QString&) { activate(which); activateSelected(); };
+        space->installEventFilter(this);
+        space->viewport()->installEventFilter(this);
+        connect(space, &QWidget::customContextMenuRequested, this, [this, which, space](const QPoint& pos) {
+            activate(which);
+            const QString on = space->entryAt(pos);
+            if (on.isEmpty()) space->select({}); else if (!space->selected().contains(on)) space->select({on});
+            openContextMenu(space->viewport()->mapToGlobal(pos));
+        });
+        pane.stack->addWidget(space);
         pane.empty = new QLabel(pane.stack);                        // over the views, letting clicks and drops through
         pane.empty->setObjectName("fmEmpty");
         pane.empty->setAlignment(Qt::AlignCenter);
@@ -2418,6 +2467,12 @@ private:
         auto own = [this, which] { activate(which); return isTrashUri(m_currentPath) || isRavenUri(m_currentPath) ? QStringList() : selectedPaths(); };
         tree->dropped = take; grid->dropped = take;
         tree->dragging = own; grid->dragging = own;
+        // in the tree a drop beside every folder is a slip of the hand, not a move to the folder it grows from
+        space->dropped = [this, take](const QStringList& files, const QString& on, bool move) {
+            if (on.isEmpty()) m_statusLabel->setText("Let go on a folder to put it there"); else take(files, on, move);
+        };
+        space->dragging = own;
+        space->pathAt = [space](const QPoint& pos) { return space->folderAt(pos); };
         tree->pathAt = [tree](const QPoint& pos) { auto* it = tree->itemAt(pos); return it && it->data(0, RoleIsDir).toBool() ? it->data(0, RolePath).toString() : QString(); };
         grid->pathAt = [grid](const QPoint& pos) { auto* it = grid->itemAt(pos); return it && it->data(RoleIsDir).toBool() ? it->data(RolePath).toString() : QString(); };
         auto oneDrive = [this, which](const QStringList& files, const QString& on) {
@@ -2430,7 +2485,7 @@ private:
             }
             return !files.isEmpty();
         };
-        tree->sameDrive = oneDrive; grid->sameDrive = oneDrive;
+        tree->sameDrive = oneDrive; grid->sameDrive = oneDrive; space->sameDrive = oneDrive;
         for (QAbstractItemView* v : {static_cast<QAbstractItemView*>(tree), static_cast<QAbstractItemView*>(grid)}) {
             v->setDragEnabled(true);
             v->setAcceptDrops(true);
@@ -2467,7 +2522,7 @@ private:
         m_tree = now.tree; m_grid = now.grid; m_stack = now.stack;
         m_currentPath = now.path; m_history = now.history; m_historyIndex = now.index;
         m_tabs = now.tabs; m_tab = now.tab; m_tabBar = now.tabBar;
-        m_view = View(now.view); m_gridMode = m_view != ListView;
+        m_view = View(now.view); m_gridMode = m_view == IconsView || m_view == CompactView;
     }
     // the same, and the toolbar, the crumbs, the title and the sidebar follow
     void activate(int which) {
@@ -2497,6 +2552,7 @@ private:
         QString current = currentItemPath();
         int listAt = m_tree->verticalScrollBar()->value(), gridAt = m_grid->verticalScrollBar()->value(), gridAcross = m_grid->horizontalScrollBar()->value();
         refresh(current);
+        if (inSpace()) m_panes[m_active].space->select(selected);
         if (selected.size() > 1 || (selected.size() == 1 && selected.first() != current)) {
             QSet<QString> want(selected.begin(), selected.end());
             for (int i = 0; i < m_tree->topLevelItemCount(); ++i) m_tree->topLevelItem(i)->setSelected(want.contains(m_tree->topLevelItem(i)->data(0, RolePath).toString()));
@@ -2909,8 +2965,8 @@ private:
     // Pictures in icons, Documents as a list. Folders nobody chose for show the usual view (prefs "view"), which
     // "Use This View Everywhere" sets, forgetting the folders' own. Kept in index.json under "views".
     View m_usualView = ListView;
-    static QString viewName(View v) { return v == IconsView ? "icons" : v == CompactView ? "compact" : "list"; }
-    static View viewNamed(const QString& n) { return n == "icons" ? IconsView : n == "compact" ? CompactView : ListView; }
+    static QString viewName(View v) { return v == IconsView ? "icons" : v == CompactView ? "compact" : v == TreeView ? "tree" : "list"; }
+    static View viewNamed(const QString& n) { return n == "icons" ? IconsView : n == "compact" ? CompactView : n == "tree" ? TreeView : ListView; }
     // the view a folder shows by what is remembered, leaving out its own entry when asked (what it would inherit)
     View viewFor(const QString& path, bool own = true) const {
         const QJsonObject views = m_prefs.value("views").toObject();
@@ -2945,17 +3001,59 @@ private:
         View want = viewFor(m_currentPath);
         if (want == m_view || m_viewForced) return;
         m_view = want;
-        m_gridMode = want != ListView;
+        m_gridMode = want == IconsView || want == CompactView;
         applyView();
         paintGlyphs();
     }
     bool m_viewForced = false;                                      // --view (tests, pictures): this view whatever the folders say
     void setView(View v) {
         m_view = v;
-        m_gridMode = v != ListView;
+        m_gridMode = v == IconsView || v == CompactView;
         applyView();
         paintGlyphs();
-        if (m_gridMode) m_grid->setFocus(); else m_tree->setFocus();
+        focusView();
+    }
+    // The Tree view (src/spacetree.hpp) is for real folders on drives that answer at once; the Trash, Recent, a search,
+    // RAVEN and slow places show as the list, which is filled in every view.
+    bool inSpace() const {
+        if (m_view != TreeView || !m_panes[m_active].space || !isPlainFolder(m_currentPath)) return false;
+        if (m_slowAsked.first != m_currentPath) m_slowAsked = {m_currentPath, slowPlace(m_currentPath)};
+        return !m_slowAsked.second;
+    }
+    mutable QPair<QString, bool> m_slowAsked;
+    void focusView(Qt::FocusReason why = Qt::OtherFocusReason) {
+        if (inSpace()) m_panes[m_active].space->setFocus(why);
+        else if (m_gridMode) m_grid->setFocus(why);
+        else m_tree->setFocus(why);
+    }
+    void showSpace() {                                              // the page of the stack, and the tree on it as the folder is now
+        auto* space = m_panes[m_active].space;
+        if (!space) return;
+        if (!inSpace()) { if (m_stack->currentIndex() == 2) m_stack->setCurrentIndex(0); space->clear(); return; }
+        m_stack->setCurrentIndex(2);
+        space->setFilter(m_filterEdit->text().trimmed());
+        space->setRoot(m_currentPath, m_showHidden);
+    }
+    void lookSpace() {
+        auto* space = m_panes[m_active].space;
+        if (!space) return;
+        const apptheme::Theme& t = m_theme;
+        spacetree::Look k;
+        k.ground = QColor(t.bg);
+        k.folder = QColor(apptheme::mix(t.bg, t.fg, 0.12));
+        k.file = QColor(apptheme::mix(t.bg, t.fg, 0.03));
+        k.line = QColor(apptheme::mix(t.bg, t.fg, 0.30));
+        k.ink = QColor(t.fg);
+        k.dim = QColor(apptheme::mix(t.bg, t.fg, 0.62));
+        k.accent = QColor(t.accent);
+        k.onAccent = QColor(t.onAccent);
+        k.chosen = QColor(apptheme::mix(t.bg, t.accent, 0.30));
+        k.radius = std::min(t.radius, px(8));
+        k.font = m_fontNormal;
+        k.small = std::max(9, t.fontSmall);
+        k.zoom = zoomed();
+        k.unit = px(100) / 100.0;
+        space->setLook(k);
     }
     void applyView() {
         View v = m_view;
@@ -2969,10 +3067,12 @@ private:
         m_grid->setVerticalScrollBarPolicy(v == CompactView ? Qt::ScrollBarAlwaysOff : Qt::ScrollBarAsNeeded);
         sizeViews();
         m_stack->setCurrentIndex(m_gridMode ? 1 : 0);
+        showSpace();
         if (thumbsByNeed()) askThumbsSoon();
         m_tree->setColumnHidden(3, m_split);                        // two panes: the names need the room the kind took
     }
     void sizeViews() {
+        lookSpace();
         m_thumbs.setEdge(thumbEdge());
         double z = zoomed();
         int list = int(px(22) * z), icons = int(px(64) * z), compact = int(px(20) * z);
@@ -3010,7 +3110,7 @@ private:
     static double zoomFactor(int step) { return step <= 6 ? 1.0 + step * 0.2 : 2.2 * std::pow(1.25, step - 6); }
     double zoomed() const { return zoomFactor(m_zoom); }
     bool isPaneViewport(QObject* o) const {
-        for (const Pane& pane : m_panes) if ((pane.tree && o == pane.tree->viewport()) || (pane.grid && o == pane.grid->viewport())) return true;
+        for (const Pane& pane : m_panes) if ((pane.tree && o == pane.tree->viewport()) || (pane.grid && o == pane.grid->viewport()) || (pane.space && o == pane.space->viewport())) return true;
         return false;
     }
     void zoom(int by) {
@@ -3217,9 +3317,9 @@ private:
         QStringList words = QProcess::splitCommand(app.exec), args;
         bool placed = false;
         for (const QString& w : words) {
-            if (w == "%f" || w == "%u") { if (!paths.isEmpty()) args.append(w == "%u" ? QUrl::fromLocalFile(paths.first()).toString() : paths.first()); placed = true; }
+            if (w == "%f" || w == "%u") { if (!paths.isEmpty()) args.append(w == "%u" ? QUrl::fromLocalFile(paths.first()).toString(QUrl::FullyEncoded) : paths.first()); placed = true; }
             else if (w == "%F") { args += paths; placed = true; }
-            else if (w == "%U") { for (const QString& p : paths) args.append(QUrl::fromLocalFile(p).toString()); placed = true; }
+            else if (w == "%U") { for (const QString& p : paths) args.append(QUrl::fromLocalFile(p).toString(QUrl::FullyEncoded)); placed = true; }
             else if (w == "%i" || w == "%c" || w == "%k") continue;
             else args.append(QString(w).replace("%%", "%"));
         }
@@ -4069,7 +4169,7 @@ private:
         m_upBtn->setIcon(glyph("up", ink, size));
         m_filterBtn->setIcon(glyph("search", ink, size));
         m_newDirBtn->setIcon(glyph("new-folder", ink, size));
-        m_viewBtn->setIcon(glyph(m_view == IconsView ? "grid" : m_view == CompactView ? "compact" : "list", ink, size));
+        m_viewBtn->setIcon(glyph(m_view == IconsView ? "grid" : m_view == CompactView ? "compact" : m_view == TreeView ? "branches" : "list", ink, size));
         m_viewBtn->setToolTip("List, icons or compact (Ctrl+1, 2, 3)");
         m_hiddenBtn->setIcon(glyph(m_showHidden ? "eye" : "eye-off", ink, size));
         m_undoBtn->setIcon(glyph("undo", ink, size));
@@ -4150,6 +4250,10 @@ private:
     }
 
     void refresh(const QString& selectPath = QString()) {
+        fillViews(selectPath);
+        if (!selectPath.isEmpty() && inSpace()) m_panes[m_active].space->select({selectPath});
+    }
+    void fillViews(const QString& selectPath) {
         m_tree->header()->setSectionsClickable(true);
         m_tree->clear();
         m_grid->clear();
@@ -4340,6 +4444,7 @@ private:
     // nothing to list: say what kind of nothing
     void noteEmpty() {
         Pane& pane = m_panes[m_active];
+        showSpace();
         if (m_view == CompactView) sizeViews();                     // the columns fit this folder's names
         bool none = m_tree->topLevelItemCount() == 0;
         QString text;
@@ -4435,6 +4540,7 @@ private:
 
     void applyFilter() {
         QString q = m_filterEdit->text().trimmed().toLower();
+        if (m_panes[m_active].space) m_panes[m_active].space->setFilter(q);
         for (int i = 0; i < m_tree->topLevelItemCount(); ++i) {
             auto* it = m_tree->topLevelItem(i);
             it->setHidden(!q.isEmpty() && (it->data(0, RoleGroup).toBool() || !it->text(0).toLower().contains(q)));
@@ -4454,7 +4560,10 @@ private:
 
     QList<SelectedEntry> selectedEntries() const {
         QList<SelectedEntry> out;
-        if (m_gridMode) {
+        if (inSpace()) {
+            const auto* space = m_panes[m_active].space;
+            for (const QString& p : space->chosen()) out.append({p, space->isDir(p), QString(), QString()});
+        } else if (m_gridMode) {
             for (auto* it : m_grid->selectedItems())
                 out.append({it->data(RolePath).toString(), it->data(RoleIsDir).toBool(),
                             it->data(RoleTrashOrig).toString(), it->data(RoleTrashInfo).toString()});
@@ -4468,15 +4577,29 @@ private:
 
     // every row, none, the other ones, or the ones whose names fit a pattern (*.jpg, report*)
     void selectWhere(const std::function<bool(const QString& name, bool selected)>& want) {
-        for (int i = 0; i < m_tree->topLevelItemCount(); ++i) {
-            auto* it = m_tree->topLevelItem(i);
-            if (it->data(0, RoleGroup).toBool() || it->isHidden()) continue;
-            it->setSelected(want(it->text(0), it->isSelected()));
-        }
-        for (int i = 0; i < m_grid->count(); ++i) {
-            auto* it = m_grid->item(i);
-            if (!it->isHidden()) it->setSelected(want(it->text(), it->isSelected()));
-        }
+        if (inSpace()) { m_panes[m_active].space->selectWhere(want); updateStatus(); return; }
+        selectRows([&](QTreeWidgetItem* it) { return !it->isHidden() && want(it->text(0), it->isSelected()); },
+                   [&](QListWidgetItem* it) { return !it->isHidden() && want(it->text(), it->isSelected()); });
+    }
+    // the selection of both views, made in one go: row by row the window would count all of it anew at each one, and a
+    // folder of a few thousand files stood still for half a minute
+    void selectRows(const std::function<bool(QTreeWidgetItem*)>& inTree, const std::function<bool(QListWidgetItem*)>& inGrid) {
+        auto apply = [](QAbstractItemView* view, int rows, const std::function<bool(int)>& wanted) {
+            const QAbstractItemModel* model = view->model();
+            const int lastColumn = std::max(0, model->columnCount() - 1);
+            QItemSelection all;
+            for (int i = 0; i < rows; ++i) {
+                if (!wanted(i)) continue;
+                int from = i;
+                while (i + 1 < rows && wanted(i + 1)) ++i;
+                all.append(QItemSelectionRange(model->index(from, 0), model->index(i, lastColumn)));
+            }
+            const QSignalBlocker quiet(view);
+            view->selectionModel()->select(all, QItemSelectionModel::ClearAndSelect);
+            view->viewport()->update();
+        };
+        apply(m_tree, m_tree->topLevelItemCount(), [&](int i) { auto* it = m_tree->topLevelItem(i); return !it->data(0, RoleGroup).toBool() && inTree(it); });
+        apply(m_grid, m_grid->count(), [&](int i) { return inGrid(m_grid->item(i)); });
         updateStatus();
     }
     void selectByPattern() {
@@ -4522,6 +4645,7 @@ private:
 
     // the row the pointer is on in the active pane's view, or nothing
     QString hoveredPath() const {
+        if (inSpace()) return m_panes[m_active].space->entryAt(m_panes[m_active].space->viewport()->mapFromGlobal(QCursor::pos()));
         if (m_gridMode) {
             QPoint at = m_grid->viewport()->mapFromGlobal(QCursor::pos());
             auto* it = m_grid->viewport()->rect().contains(at) ? m_grid->itemAt(at) : nullptr;
@@ -4545,7 +4669,9 @@ private:
         QString name = askText("New Folder", "Folder name:", "New Folder", &ok).trimmed();
         if (!ok || name.isEmpty() || name.contains('/')) return;
         QString dst = uniqueSibling(m_currentPath, name);
-        if (QDir().mkpath(dst)) { refresh(dst); canUndo("New folder " + QFileInfo(dst).fileName(), [this, dst] { trashForUndo({dst}); }); }
+        if (name == "." || name == ".." || !QDir().mkdir(dst)) { tell("New Folder", "The folder could not be made here."); return; }
+        refresh(dst);
+        canUndo("New folder " + QFileInfo(dst).fileName(), [this, dst] { trashForUndo({dst}); });
     }
 
     static QString templatesDir() {
@@ -4575,6 +4701,7 @@ private:
         bool ok = false;
         QString name = askText("New File", "File name:", "New File.txt", &ok, true).trimmed();
         if (!ok || name.isEmpty() || name.contains('/')) return;
+        if (name == "." || name == "..") { tell("New File", "The file could not be made here."); return; }
         QString dst = uniqueSibling(m_currentPath, name);
         QFile f(dst);
         if (f.open(QIODevice::WriteOnly | QIODevice::NewOnly)) {
@@ -4599,13 +4726,12 @@ private:
             return;
         }
         QString was = fi.absoluteFilePath();
-        if (QFile::rename(was, dst)) {
-            refresh(dst);
-            canUndo("Rename " + fi.fileName(), [this, was, dst] {
-                if (fq::there(was)) { tell("Undo", "The old name is taken again."); return; }
-                if (QFile::rename(dst, was)) refresh(was);
-            });
-        }
+        if (!fq::moveTo(was, dst)) { tell("Rename", "It could not be renamed: " + QString::fromLocal8Bit(strerror(errno)) + "."); return; }
+        refresh(dst);
+        canUndo("Rename " + fi.fileName(), [this, was, dst] {
+            if (fq::there(was)) { tell("Undo", "The old name is taken again."); return; }
+            if (fq::moveTo(dst, was)) refresh(was);
+        });
     }
 
     // Several at once: one pattern for all. "#" becomes the number (as many digits as there are #), "{name}" the old
@@ -4627,6 +4753,8 @@ private:
             if (digits) name = name.left(hash) + QString::number(i + 1).rightJustified(digits, '0') + QString(name.mid(hash)).remove('#');
             name.replace("{name}", stem);
             QString to = fi.dir().filePath(name + ext);
+            if (QFile::encodeName(name + ext).size() > fq::NameMax) { *why = "The name would be too long."; return {}; }
+            if (name + ext == "." || name + ext == "..") { *why = "That is not a name a file can have."; return {}; }
             if (targets.contains(to)) { *why = "Two of them would get the name " + name + ext + "."; return {}; }
             if (fq::there(to) && !moving.contains(to)) { *why = name + ext + " is taken here."; return {}; }
             targets.insert(to);
@@ -4635,18 +4763,24 @@ private:
         return plan;
     }
     bool applyRenames(const QList<QPair<QString, QString>>& plan) {
-        // by way of names no one has, so two files can swap names
+        // By way of names no one has, so two files can swap names. When one of them will not go, all go back: none may
+        // be left under the hidden name in between.
         QList<QPair<QString, QString>> parked;
         for (int i = 0; i < plan.size(); ++i) {
             if (plan[i].first == plan[i].second) continue;
-            QString park = uniqueSibling(QFileInfo(plan[i].first).absolutePath(), QString(".zoria-rename-%1-%2").arg(i).arg(QFileInfo(plan[i].first).fileName()));
-            if (!QFile::rename(plan[i].first, park)) { for (const auto& p : parked) QFile::rename(p.first, p.second); return false; }
+            QString park = uniqueSibling(QFileInfo(plan[i].first).absolutePath(), QString(".zoria-rename-%1-%2").arg(getpid()).arg(i));
+            if (!fq::moveTo(plan[i].first, park)) { for (const auto& p : parked) fq::moveTo(p.first, p.second); return false; }
             parked.append({park, plan[i].first});
         }
         int n = 0;
         for (int i = 0; i < plan.size(); ++i) {
             if (plan[i].first == plan[i].second) continue;
-            QFile::rename(parked[n++].first, plan[i].second);
+            if (!fq::moveTo(parked[n].first, plan[i].second)) {
+                for (int k = 0, m = 0; k < i; ++k) if (plan[k].first != plan[k].second) fq::moveTo(plan[k].second, parked[m++].first);
+                for (const auto& p : parked) fq::moveTo(p.first, p.second);
+                return false;
+            }
+            n++;
         }
         return true;
     }
@@ -4675,6 +4809,7 @@ private:
     // what was copied, as links here: each a link to the original, under a name that is free
     void pasteLinks() {
         if (!isPlainFolder(m_currentPath)) return;
+        dropStaleCopy();
         QStringList sources = m_clipPaths, made;
         if (sources.isEmpty() && QApplication::clipboard()->mimeData() && QApplication::clipboard()->mimeData()->hasUrls())
             for (const QUrl& u : QApplication::clipboard()->mimeData()->urls()) if (u.isLocalFile()) sources.append(u.toLocalFile());
@@ -4700,12 +4835,14 @@ private:
         for (const QString& p : paths) urls.append(QUrl::fromLocalFile(p));
         mime->setUrls(urls);
         mime->setText(paths.join('\n'));
+        if (cut) mime->setData("application/x-kde-cutselection", "1");      // so another window, or program, moves it too
         QApplication::clipboard()->setMimeData(mime);
         m_statusLabel->setText(QString("%1 %2 to paste").arg(paths.size()).arg(cut ? "cut" : "copied"));
     }
 
     // ------------------------------------------------------------------------------------------ the action queue
     QString currentItemPath() const {
+        if (inSpace()) return m_panes[m_active].space->selected().value(0);
         if (m_gridMode) return m_grid->currentItem() ? m_grid->currentItem()->data(RolePath).toString() : QString();
         return m_tree->currentItem() ? m_tree->currentItem()->data(0, RolePath).toString() : QString();
     }
@@ -5183,7 +5320,18 @@ private:
         enqueue(fq::Kind::Download, {link}, folder);
         m_statusLabel->setText("Downloading in INDEX's queue · no shell for SIPHON");
     }
+    // What was copied here holds only while the clipboard still says so: once another window or program has copied
+    // something, that is what a paste means. An empty clipboard says nothing against it.
+    void dropStaleCopy() const {
+        if (m_clipPaths.isEmpty()) return;
+        const QMimeData* mime = QApplication::clipboard()->mimeData();
+        if (!mime || mime->formats().isEmpty()) return;
+        QStringList there;
+        for (const QUrl& u : mime->urls()) if (u.isLocalFile()) there.append(u.toLocalFile());
+        if (there != m_clipPaths) { m_clipPaths.clear(); m_clipCut = false; }
+    }
     bool somethingCopied() const {
+        dropStaleCopy();
         if (!m_clipPaths.isEmpty()) return true;
         const QMimeData* mime = QApplication::clipboard()->mimeData();
         if (!mime || !mime->hasUrls()) return false;
@@ -5192,18 +5340,19 @@ private:
     }
     void pasteClipboard() {
         if (isTrashUri(m_currentPath)) return;
+        dropStaleCopy();
         QStringList sources = m_clipPaths;
         bool cut = m_clipCut;
         if (sources.isEmpty() && QApplication::clipboard()->mimeData() && QApplication::clipboard()->mimeData()->hasUrls()) {
             for (const QUrl& u : QApplication::clipboard()->mimeData()->urls())
                 if (u.isLocalFile()) sources.append(u.toLocalFile());
-            cut = false;
+            cut = QApplication::clipboard()->mimeData()->data("application/x-kde-cutselection").startsWith('1');
         }
         if (sources.isEmpty()) return;
         if (isVirtualList(m_currentPath)) return;
         if (isRavenUri(m_currentPath)) { ravenSend(m_currentPath, sources); return; }      // pasted on a computer: sent to it
         enqueue(cut ? fq::Kind::Move : fq::Kind::Copy, sources, m_currentPath);
-        if (cut) { m_clipPaths.clear(); m_clipCut = false; }
+        if (cut) { m_clipPaths.clear(); m_clipCut = false; QApplication::clipboard()->clear(); }      // moved: there is nothing left to paste
     }
 
     // a copy beside the original, under a numbered name
@@ -5730,16 +5879,14 @@ private:
 public:
     // --list-actions and --action: the files named become the selection, then the same table answers
     void selectPaths(const QStringList& paths) {
+        if (inSpace()) { m_panes[m_active].space->select(paths); return; }      // where they are: it need not be the folder the tree grows from
         if (paths.isEmpty()) { m_tree->clearSelection(); m_grid->clearSelection(); return; }
         QFileInfo first(paths.first());
         if (isPlainFolder(m_currentPath)) navigateTo(first.absolutePath(), true);   // in the Trash or in Recent: the rows of that view
         QSet<QString> want;
         for (const QString& p : paths) want.insert(QFileInfo(p).absoluteFilePath());
-        m_tree->clearSelection();
-        for (int i = 0; i < m_tree->topLevelItemCount(); ++i) {
-            auto* it = m_tree->topLevelItem(i);
-            it->setSelected(want.contains(it->data(0, RolePath).toString()));
-        }
+        selectRows([&](QTreeWidgetItem* it) { return want.contains(it->data(0, RolePath).toString()); },
+                   [&](QListWidgetItem* it) { return want.contains(it->data(RolePath).toString()); });
     }
     // what the right click shows for the selection: the menu as it is ("actions"), what waits under More ("more"),
     // and with everything the table could offer whether shown or not ("all")
@@ -5773,6 +5920,17 @@ private:
 };
 
 } // namespace
+
+// A label shows what it is given, letter for letter: a file named "<b>x" is that, and not an x in bold.
+class PlainLabels : public QObject {
+public:
+    using QObject::QObject;
+    bool eventFilter(QObject* o, QEvent* e) override {
+        if (e->type() == QEvent::Polish)
+            if (auto* label = qobject_cast<QLabel*>(o); label && label->textFormat() == Qt::AutoText) label->setTextFormat(Qt::PlainText);
+        return QObject::eventFilter(o, e);
+    }
+};
 
 // the queue without a window (tests, scripts): the jobs of a JSON file, one after another, then what became of them.
 // A job that would have to ask skips instead: there is no one to ask.
@@ -5837,6 +5995,7 @@ int main(int argc, char** argv) {
     if (ownTheme) qputenv("QT_QPA_PLATFORMTHEME", "basic");
     QApplication app(argc, argv);
     if (ownTheme) qputenv("QT_QPA_PLATFORMTHEME", platformTheme);
+    app.installEventFilter(new PlainLabels(&app));
     app.setApplicationName(INDEX_APP);
     app.setDesktopFileName(INDEX_APP);
     app.setStyle(QStyleFactory::create("Fusion"));
@@ -5869,7 +6028,7 @@ int main(int argc, char** argv) {
     QStringList chooseFilters;
     int chooseFilterAt = 0;
     bool chooseMultiple = false, chooseBarTest = false;
-    QStringList dragNames, dropFiles;
+    QStringList openInTree, dragNames, dropFiles;
     QString dropOnto, dropMods;
     bool dragTest = false, dropTest = false, dropExternal = false;
     bool chooseTesting = false;
@@ -5919,6 +6078,7 @@ int main(int argc, char** argv) {
         else if (args[i] == "--filter-current" && i + 1 < args.size()) chooseFilterAt = args[++i].toInt();
         else if (args[i] == "--name" && i + 1 < args.size()) chooseName = args[++i];
         else if (args[i] == "--choose-bar-for-test") chooseBarTest = true;
+        else if (args[i] == "--open-in-tree") { while (i + 1 < args.size() && !args[i + 1].startsWith("--")) openInTree.append(args[++i]); }
         else if (args[i] == "--drag-for-test") { dragTest = true; while (i + 1 < args.size() && !args[i + 1].startsWith("--")) dragNames.append(args[++i]); }
         else if (args[i] == "--drop-for-test" && i + 2 < args.size()) {   // --drop-for-test ONTO none|shift|ctrl|external FILES...
             dropTest = true; dropOnto = args[++i]; dropMods = args[++i];
@@ -5977,6 +6137,7 @@ int main(int argc, char** argv) {
     }
     if (dragTest || dropTest) {
         if (!view.isEmpty()) win.showView(view);
+        if (!openInTree.isEmpty()) win.openInSpaceForTest(openInTree);
         QJsonObject o = dragTest ? win.dragForTest(dragNames) : win.dropForTest(dropFiles, dropOnto, dropMods, dropExternal);
         QByteArray text = QJsonDocument(o).toJson(QJsonDocument::Compact);
         fwrite(text.constData(), 1, size_t(text.size()), stdout);
@@ -6041,6 +6202,7 @@ int main(int argc, char** argv) {
     if (!copied.isEmpty()) win.setCopied(copied);
     if (!view.isEmpty()) win.showView(view);
     for (const QString& v : chosenViews) win.chooseViewForTest(v);
+    if (!openInTree.isEmpty()) win.openInSpaceForTest(openInTree);
     for (int by : zoomSteps) win.zoomForTest(by);
     for (int d : wheels) win.wheelForTest(d);
     if (completing || !properties.isEmpty()) {                    // what the path field would offer; what Properties would say
@@ -6064,6 +6226,8 @@ int main(int argc, char** argv) {
             if (!outsideAfter.isEmpty()) { changeOutside(outsideAfter); win.waitForTest(900); }
             if (closing) win.closeForTest();                      // as when the window is closed: what it remembers is written
             for (const QString& next : thenActions) {              // --then ID: more of them, one after another, in the same window
+                if (next.startsWith("filter:=")) { win.filterForTest(next.mid(8)); continue; }                 // as typed in the filter
+                if (next.startsWith("elsewhere:=")) { win.copiedElsewhereForTest(next.mid(11)); continue; }    // as copied in another program
                 out.insert("ran:" + next, win.runAction(next));
                 win.settle();
             }
