@@ -59,8 +59,10 @@ def main():
         status = subprocess.run(["wpctl", "status"], env=pwenv, capture_output=True, text=True, timeout=10).stdout
         devices = status.split("Devices:")[1].split("Sinks:")[0] if "Devices:" in status else "?"
         check(wp.poll() is None and not re.search(r"\d+\. ", devices), "its WirePlumber opened no device (no sound card)" + ("" if not re.search(r"\d+\. ", devices) else ": " + devices))
-        with session("STANDARD", env_extra={"PIPEWIRE_RUNTIME_DIR": str(pwrun)}) as env:
-            state = Path(env["XDG_STATE_HOME"]) / "wireplumber"
+        # the shell's own state folder may be a ZORIA profile's: WirePlumber's file is read from the session's base one
+        base = pwrun / "base-state"
+        with session("STANDARD", env_extra={"PIPEWIRE_RUNTIME_DIR": str(pwrun), "ZORIA_BASE_STATE_HOME": str(base)}) as env:
+            state = base / "wireplumber"
             state.mkdir(parents=True, exist_ok=True)
             (state / "stream-properties").write_text(WP)
 

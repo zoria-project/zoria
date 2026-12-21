@@ -123,7 +123,8 @@ Singleton {
     }
     FileView {
         id: wpState
-        path: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/wireplumber/stream-properties"
+        // WirePlumber's own state folder: the session's base one (the shell's XDG_STATE_HOME may be a ZORIA profile's)
+        path: (Quickshell.env("ZORIA_BASE_STATE_HOME") || Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/wireplumber/stream-properties"
         watchChanges: true
         printErrors: false
         onFileChanged: reload()
