@@ -486,14 +486,14 @@ class OnItsOwn(unittest.TestCase):
         subprocess.run(["ffmpeg", "-v", "quiet", "-f", "lavfi", "-i", "sine=frequency=300:duration=3", "-metadata", "title=One", "-y", str(lib / "one.flac")], check=True)
         alone = Path(self.home.name) / "alone.png"
         subprocess.run([str(MUSIC), "--shot", str(alone), str(lib)], env=self.env, capture_output=True, text=True, timeout=60)
-        self.assertEqual(Image.open(alone).convert("RGB").getpixel((600, 300)), (0x1b, 0x1e, 0x24))     # its own slate (the track list's ground)
+        self.assertEqual(Image.open(alone).convert("RGB").getpixel((600, 420)), (0x1b, 0x1e, 0x24))     # its own slate (the track list's ground, below the one song: its row holds the random name of the folder)
         state = Path(self.home.name) / "state/revish"
         state.mkdir(parents=True, exist_ok=True)
         (state / "app-theme.json").write_text(json.dumps({"dark": False, "bg": "#f4f1ea", "bgAlt": "#fbf9f5", "fg": "#2b2924", "accent": "#c4420a", "lineDim": "#d6cfc1",
                                                            "fgDim": "#6f6a60", "font": "sans-serif", "radius": 6}))
         inside = Path(self.home.name) / "inside.png"
         subprocess.run([str(MUSIC), "--shot", str(inside), str(lib)], env=self.env, capture_output=True, text=True, timeout=60)
-        self.assertEqual(Image.open(inside).convert("RGB").getpixel((600, 300)), (0xfb, 0xf9, 0xf5))    # the shell's look, as written
+        self.assertEqual(Image.open(inside).convert("RGB").getpixel((600, 420)), (0xfb, 0xf9, 0xf5))    # the shell's look, as written
 
     def test_it_carries_its_own_icon(self):
         got = subprocess.run([str(MUSIC), "--icon"], env=self.env, capture_output=True, text=True, timeout=60).stdout
