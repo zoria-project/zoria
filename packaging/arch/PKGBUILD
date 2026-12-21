@@ -6,7 +6,7 @@
 pkgname=zoria
 # the release v0.1.0-beta.0+kaleidoscope.hare (pacman takes no hyphen in a version)
 pkgver=0.1.0beta0
-pkgrel=7
+pkgrel=8
 pkgdesc="ZORIA: a desktop shell for Hyprland and Wayfire (labwc experimental), whole-desktop presets"
 arch=(x86_64)
 url="https://github.com/zoria-project/zoria"
