@@ -100,6 +100,7 @@ class Portal(unittest.TestCase):
         (t / "choose.sh").write_text(textwrap.dedent(f"""\
             #!/bin/sh
             printf '%s\\n' "$*" >> {t}/args.log
+            printf '%s %s\\n' "$ZORIA_BASE_CONFIG_HOME" "$XDG_CONFIG_HOME" > {t}/env.log
             exec env HOME={t}/home XDG_CACHE_HOME={t}/home/.cache XDG_DATA_HOME={t}/home/.local/share XDG_CONFIG_HOME={t}/home/.config \\
                 ZORIA_FILES_ROOT={t}/none ZORIA_FILES_DRIVES= QT_QPA_PLATFORM=offscreen {FILES} "$@" --choose-for-test "$(cat {t}/pick.txt)"
             """))
@@ -155,6 +156,8 @@ class Portal(unittest.TestCase):
         self.assertEqual(lines[2], f"(uint32 0, {{'uris': <['file://{pick}/cover.svg']>}})")
         self.assertEqual(lines[3], "(uint32 1, @a{sv} {})")                     # cancelled
         args = (t / "args.log").read_text().splitlines()
+        # the folders under the profiles go along: INDEX reads its icon theme there, as when it is opened from the dock
+        self.assertEqual((t / "env.log").read_text().split(), [str(t / "home/.config")])
         self.assertEqual(args, [f"{pick} --choose file --title Open a note", f"{pick} --choose folder",
                                 f"{pick} --choose picture --filter Pictures|image/png;*.svg", f"{pick} --choose file"])
 

@@ -246,6 +246,10 @@ public:
         QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
         if (!state.isEmpty()) env.insert("XDG_STATE_HOME", state);
         if (!config.isEmpty()) env.insert("XDG_CONFIG_HOME", config);
+        // the folders under the profiles, as the shell's own apps have them: INDEX's icon theme is read from there
+        // (without them it took the profile's kdeglobals, a different set of icons than INDEX opened from the dock)
+        if (!env.contains("ZORIA_BASE_CONFIG_HOME")) env.insert("ZORIA_BASE_CONFIG_HOME", QDir::homePath() + "/.config");
+        if (!env.contains("ZORIA_BASE_STATE_HOME")) env.insert("ZORIA_BASE_STATE_HOME", QDir::homePath() + "/.local/state");
         if (!env.contains("QT_QPA_PLATFORMTHEME") && QFile::exists(root + "/scripts/qt-theme.sh")) {
             QProcess q;
             q.start("sh", {root + "/scripts/qt-theme.sh"});
