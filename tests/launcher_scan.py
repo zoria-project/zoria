@@ -87,7 +87,7 @@ def on(env, ipc, key, shot, typed):
     typed("fi")
     shot("fi")
     typed("zzq")
-    shot("web")
+    shot("notyet")
     key(*["BackSpace"] * 5)
     typed("2+2")
     shot("calc")
@@ -95,8 +95,8 @@ def on(env, ipc, key, shot, typed):
     typed(">")
     shot("commands")
     key("BackSpace")
-    typed("hourgl")
-    shot("panel")
+    typed("scribe")
+    shot("panel")                                       # 110 = MIASMA
 
 
 def off(env, ipc, key, shot, typed):

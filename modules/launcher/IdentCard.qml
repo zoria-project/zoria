@@ -8,6 +8,7 @@ import Quickshell
 import qs.config
 import qs.services
 import qs.components
+import "aq.js" as Aq
 
 Box {
     id: root
@@ -23,9 +24,15 @@ Box {
         for (const k in Usage.hits) most = Math.max(most, Usage.score(k))
         return most
     }
-    readonly property string subject: !result ? "" : panel ? panel.label : result.kind === "web" || result.kind === "siphon" ? result.q
+    // only the offer to search the web is left: what was typed is not here, or not yet
+    readonly property bool notYet: !!result && launcher.results.length === 1 && result.kind === "web" && !/^https?:/i.test(result.q)
+    // the names that can share a number: the shell's own first, then the applications
+    readonly property var numbers: Aq.index(["ZORIA", "GHOST", "LEMUR", "FUTURE", "MELTDOWN", "NUMOGRAM", "HYPERSTITION", "OUTSIDE", "TELOS", "CIPHER"]
+        .concat(Panels.list.map(p => p.label), Settings.builtinPresets.map(p => p.name), launcher.apps.map(a => a.name).filter(n => n.length <= 16)))
+    readonly property string aq: notYet ? Aq.line(result.q, numbers) : app || panel || (result && result.kind === "palette") ? Aq.line(subject, numbers) : ""
+    readonly property string subject: !result ? "" : notYet ? "Not yet" : panel ? panel.label : result.kind === "web" || result.kind === "siphon" ? result.q
         : result.kind === "calc" ? result.value : result.kind === "window" ? (Windows.titles[result.id] || openClass(result.id)) : result.name
-    readonly property string tag: !result ? "NO MATCH" : panel ? "PANEL"
+    readonly property string tag: !result || notYet ? "NO MATCH" : panel ? "PANEL"
         : app ? launcher.categoryFor(app)
         : ({ window: "WINDOW", palette: "COMMAND", calc: "RESULT", web: "WEB", siphon: "SIPHON", path: "PATH", special: "STRATA" })[result.kind] || result.kind
     readonly property string glyph: panel ? Theme.g(panel.glyph)
@@ -104,11 +111,11 @@ Box {
 
         Item {                                          // the sign, between its corner marks
             Layout.fillWidth: true
-            Layout.preferredHeight: Math.max(60, Math.min(196, root.height - 196))     // the same whatever is said below: it never jumps
+            Layout.preferredHeight: Math.max(60, Math.min(196, root.height - 222))     // the same whatever is said below: it never jumps
             Item {
                 id: frame
                 anchors.centerIn: parent
-                readonly property int side: Math.min(parent.height - 8, parent.width - 40)
+                readonly property int side: Math.min(parent.height, parent.width - 40)
                 width: side + 24; height: side
                 Brackets { arm: 12; inset: 0 }
                 Item {                                  // drawn off the screen: only its points are shown
@@ -159,7 +166,7 @@ Box {
         Txt {
             Layout.fillWidth: true
             Layout.topMargin: 2
-            text: root.result ? root.subject : "Nothing by that name"
+            text: root.result ? root.subject : "Not yet"
             textFormat: Text.PlainText
             font.pixelSize: Theme.fontLarge
             font.bold: true
@@ -197,6 +204,14 @@ Box {
                 color: Theme.fg                         // a full meter is no alarm here
             }
             Txt { Layout.fillWidth: true; horizontalAlignment: Text.AlignRight; text: (root.used ? root.used.n : 0) + "×"; font.pixelSize: Theme.fontSmall }
+        }
+        Rectangle { visible: root.aq !== ""; Layout.fillWidth: true; implicitHeight: 1; color: Theme.lineDim }
+        RowLayout {                                     // the name's number, and what else has it (aq.js)
+            Layout.fillWidth: true
+            visible: root.aq !== ""
+            spacing: 10
+            Txt { text: "AQ"; color: Theme.fgDim; font.pixelSize: Theme.fontSmall; Layout.minimumWidth: 66 }
+            Txt { Layout.fillWidth: true; text: root.aq; textFormat: Text.PlainText; font.pixelSize: Theme.fontSmall; elide: Text.ElideRight }
         }
         Item { Layout.fillHeight: true }
     }
