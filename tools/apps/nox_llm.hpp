@@ -2,6 +2,7 @@
 // Hermeticus's llm.py: one slot, the prompt cache kept, the reply streamed (reasoning, text and tool calls as they come),
 // llama.cpp's timings at the end (prompt read and tokens written, apart: the panel's flow shows both).
 #pragma once
+#include <QElapsedTimer>
 #include <QEventLoop>
 #include <QHostAddress>
 #include <QJsonArray>
@@ -29,6 +30,7 @@ struct Completion {
     Timings t;
     QString error;          // non-empty when the request failed
     bool cancelled = false;
+    bool cut = false;       // the answer began and never came to its end: the connection closed, or the server went silent
 };
 
 // Where a server is (PRESETS D45): "" when it runs on this machine or on the user's own network (loopback, the private
@@ -51,7 +53,13 @@ public:
     QString url;
     QByteArray key;          // a hosted provider's key (from the Secret Service, never a file); empty for a local server
     bool hosted = false;     // not llama.cpp on this machine: its own extensions are left out of the request
-    explicit Llm(const QString& u) : url(u.endsWith('/') ? u.chopped(1) : u) {}
+    // How long a server may say nothing. Before the first word it may be loading the model or reading a long prompt;
+    // once it writes, the next word is seconds away. (The tests shorten both: ZORIA_NOX_SILENT_MS="first,next".)
+    qint64 firstMs = 15 * 60 * 1000, nextMs = 3 * 60 * 1000;
+    explicit Llm(const QString& u) : url(u.endsWith('/') ? u.chopped(1) : u) {
+        const QList<QByteArray> ms = qgetenv("ZORIA_NOX_SILENT_MS").split(',');
+        if (ms.size() == 2 && ms[0].toLongLong() > 0 && ms[1].toLongLong() > 0) firstMs = ms[0].toLongLong(), nextMs = ms[1].toLongLong();
+    }
 
     ServerInfo info() {
         ServerInfo si;
@@ -131,6 +139,7 @@ public:
                 if (!ch.value("finish_reason").toString().isEmpty()) c.finish = ch.value("finish_reason").toString();
                 if (const QString s = d.value("reasoning_content").toString(); !s.isEmpty()) { reasoning += s; onDelta("reasoning", s); }
                 if (const QString s = d.value("content").toString(); !s.isEmpty()) { content += s; onDelta("content", s); }
+                if (const QString s = d.value("refusal").toString(); !s.isEmpty()) { content += s; onDelta("content", s); }     // "I can't help with that", sent apart from the text
                 for (const auto& tcv : d.value("tool_calls").toArray()) {
                     const QJsonObject tc = tcv.toObject();
                     QJsonObject& slot = calls[tc.value("index").toInt()];
@@ -146,27 +155,46 @@ public:
         };
         QEventLoop loop;
         QTimer tick;
+        QElapsedTimer quiet;                         // since the last byte
+        quiet.start();
+        bool began = false, silent = false;
         QObject::connect(r, &QNetworkReply::readyRead, [&] {
             const QByteArray d = r->readAll();
+            quiet.restart();
+            if (!d.isEmpty()) began = true;
             if (raw.size() < 65536) raw += d;
             buf += d;
             int nl;
             while ((nl = buf.indexOf('\n')) >= 0) { line(buf.left(nl).trimmed()); buf.remove(0, nl + 1); }
         });
         QObject::connect(r, &QNetworkReply::finished, &loop, &QEventLoop::quit);
-        QObject::connect(&tick, &QTimer::timeout, [&] { if (cancel && *cancel) { c.cancelled = true; r->abort(); } });
+        QObject::connect(&tick, &QTimer::timeout, [&] {
+            if (r->isFinished()) return;
+            if (cancel && *cancel) { c.cancelled = true; r->abort(); }
+            else if (quiet.elapsed() > (began ? nextMs : firstMs)) { silent = true; r->abort(); }
+        });
         tick.start(80);
         if (!r->isFinished()) loop.exec();
-        const QByteArray rest = r->readAll();
+        tick.stop();
+        const QByteArray rest = r->isOpen() ? r->readAll() : QByteArray();       // an aborted reply is closed: nothing left in it
         raw += rest, buf += rest;
         for (const QByteArray& l : buf.split('\n')) line(l.trimmed());
         const int status = r->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        const bool said = !content.isEmpty() || !reasoning.isEmpty() || !calls.empty();
+        if (silent) {
+            const qint64 s = (began ? nextMs : firstMs) / 1000;
+            c.cut = said;
+            c.error = QString(began ? "the server went silent in the middle of its answer (nothing for %1)" : "the server gave no sign of an answer for %1")
+                          .arg(s >= 120 ? QString("%1 minutes").arg(s / 60) : QString("%1 s").arg(s));
+        } else if (!c.cancelled && c.error.isEmpty() && status == 200 && !done && c.finish.isEmpty()) {
+            c.cut = said;                            // closed with neither a reason nor [DONE]: what came is a part
+            c.error = said ? "the server broke off in the middle of its answer" : "the server closed the connection without an answer";
+        }
         if (!c.cancelled && c.error.isEmpty() && (r->error() != QNetworkReply::NoError || status != 200)) {
             const QJsonObject e = QJsonDocument::fromJson(raw).object();
             c.error = QString("HTTP %1: %2").arg(status).arg(e.isEmpty() ? r->errorString() : e.value("error").toObject().value("message").toString());
         }
         r->deleteLater();
-        (void)done;
         QJsonObject msg{{"role", "assistant"}, {"content", content}};
         if (!reasoning.isEmpty()) msg["reasoning_content"] = reasoning;
         if (!calls.empty()) {

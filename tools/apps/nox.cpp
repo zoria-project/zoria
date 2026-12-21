@@ -328,11 +328,38 @@ private:
                     step--;
                     continue;
                 }
-                out({{"text", c.error}}, "error");
+                // what did come stays in the conversation, marked, so "go on" has something to go on from; a tool call in a
+                // broken-off answer is never run
+                const QString said = c.message.value("content").toString();
+                if (!said.trimmed().isEmpty()) messages.append(QJsonObject{{"role", "assistant"}, {"content", said + " [cut off]"}});
+                out({{"text", c.cut ? c.error + "; say 'continue' to go on, or ask again" : c.error}}, "error");
                 return;
             }
+            const bool thought = !c.message.value("reasoning_content").toString().trimmed().isEmpty();
             QJsonObject msg = c.message;
             msg.remove("reasoning_content");                    // the history keeps answers, not the thinking
+            if (msg.value("tool_calls").toArray().isEmpty() && msg.value("content").toString().trimmed().isEmpty()) {
+                // no answer: asked for once more, then said out loud. The empty message is not kept (some servers refuse a
+                // conversation that holds one), and neither is the nudge
+                if (nudged) messages.removeLast();
+                if (c.finish == "length") {
+                    out({{"text", thought ? "the model used up its output limit on thinking and gave no answer; raise the limit or ask for something smaller"
+                                          : "the output limit was reached before the answer began"}}, "error");
+                    return;
+                }
+                if (nudged) {
+                    out({{"text", thought ? "the model thought about it twice and gave no answer; ask again in other words, or try another model"
+                                          : "the model gave no answer, twice; ask again in other words, or try another model"}}, "error");
+                    return;
+                }
+                nudged = true;
+                messages.append(QJsonObject{{"role", "user"}, {"content", NUDGE}});
+                continue;
+            }
+            if (nudged) {                                      // it answered after the nudge: the nudge has done its work
+                nudged = false;
+                if (messages.last().toObject().value("content").toString() == NUDGE) messages.removeLast();
+            }
             messages.append(msg);
             context("assistant", msg.value("content").toString() + QJsonDocument(msg.value("tool_calls").toArray()).toJson());
             const QJsonArray calls = msg.value("tool_calls").toArray();
@@ -360,11 +387,6 @@ private:
                 continue;
             }
             if (calls.isEmpty()) {
-                if (msg.value("content").toString().trimmed().isEmpty() && !nudged) {
-                    nudged = true;
-                    messages.append(QJsonObject{{"role", "user"}, {"content", NUDGE}});
-                    continue;
-                }
                 if (c.finish == "length") out({{"text", "the answer hit the output limit; say 'continue' to go on"}}, "info");
                 return;
             }

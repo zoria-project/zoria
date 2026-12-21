@@ -11,6 +11,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import unittest
 from pathlib import Path
 
@@ -411,6 +412,59 @@ class Engine(unittest.TestCase):
         evs = nox.until(lambda e: e["ev"] == "done", timeout=10)
         self.assertIn({"ev": "info", "text": "stopped"}, evs)
         self.assertEqual([e for e in evs if e["ev"] == "task"][-1]["state"], "dropped")
+        nox.close()
+
+    def errors(self, evs):
+        return [e["text"] for e in evs if e["ev"] == "error"]
+
+    def test_no_answer_is_asked_for_once_more_then_said(self):
+        server, nox, _ = self.start([{"content": ""}, {"content": "here"}, {"content": ""}, {"content": " \n"}, {"content": "back"},
+                                     {"reasoning": "hm"}, {"reasoning": "hm"}])
+        evs = self.turn(nox, "one")
+        self.assertEqual(self.errors(evs), [])
+        self.assertIn("empty", server.requests[1]["messages"][-1]["content"])           # nudged
+        nox.seen.clear()
+        self.assertIn("gave no answer, twice", self.errors(self.turn(nox, "two"))[0])
+        nox.seen.clear()
+        self.assertEqual(self.errors(self.turn(nox, "three")), [])                       # and the conversation goes on
+        last = server.requests[4]["messages"]
+        self.assertEqual([(m["role"], m["content"].split("\n")[0]) for m in last[1:]],
+                         [("user", "one"), ("assistant", "here"), ("user", "two"), ("user", "three")])     # no empty message, no nudge left behind
+        nox.seen.clear()
+        self.assertIn("thought about it twice", self.errors(self.turn(nox, "four"))[0])
+        nox.close()
+
+    def test_a_refusal_is_an_answer(self):
+        _, nox, _ = self.start([{"refusal": "I can't help with that."}])
+        evs = self.turn(nox, "hm")
+        self.assertEqual(self.errors(evs), [])
+        self.assertIn("I can't help with that.", "".join(e["delta"] for e in evs if e["ev"] == "text"))
+        nox.close()
+
+    def test_an_answer_that_breaks_off_is_no_whole_answer(self):
+        server, nox, _ = self.start([{"content": "The gate is", "drop": True}, {"content": " open"},
+                                     {"tool": "write", "args": {"path": "x.txt", "content": "part"}, "drop": True}, {"drop": True}])
+        self.assertIn("broke off in the middle", self.errors(self.turn(nox, "tell"))[0])
+        nox.seen.clear()
+        self.assertEqual(self.errors(self.turn(nox, "continue")), [])
+        self.assertIn("The gate is [cut off]", [m["content"] for m in server.requests[1]["messages"]])
+        nox.seen.clear()
+        self.assertIn("broke off", self.errors(self.turn(nox, "write", lambda ev: self.fail("a call in a broken-off answer must not ask")))[0])
+        self.assertFalse((self.ws / "x.txt").exists())
+        nox.seen.clear()
+        self.assertIn("without an answer", self.errors(self.turn(nox, "again"))[0])
+        nox.close()
+
+    def test_a_silent_server_is_not_waited_for_without_end(self):
+        env = {**os.environ, "ZORIA_NOX_SILENT_MS": "900,500"}
+        _, nox, _ = self.start([{"content": "Half", "hang": 4}, {"hang": 4}, {"content": "slow but steady", "delay": 0.25}], env=env)
+        began = time.time()
+        self.assertIn("went silent in the middle", self.errors(self.turn(nox, "one"))[0])
+        nox.seen.clear()
+        self.assertIn("no sign of an answer", self.errors(self.turn(nox, "two"))[0])
+        self.assertLess(time.time() - began, 3.5)
+        nox.seen.clear()
+        self.assertEqual(self.errors(self.turn(nox, "three")), [])                       # each word restarts the clock
         nox.close()
 
     def test_a_server_that_is_not_there(self):

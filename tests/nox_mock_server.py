@@ -6,7 +6,8 @@ model (noumen) is never started by a test.
     ... server.url ... server.requests ... server.stop()
 
 A scripted reply: {"content": str} and/or {"reasoning": str}, {"tool": name, "args": dict | raw str} (or "tools": [...]
-for several calls), "finish" (default stop / tool_calls), "delay" (seconds between chunks), "error" (an in-stream error).
+for several calls), "finish" (default stop / tool_calls), "delay" (seconds between chunks), "error" (an in-stream error),
+"hang" (seconds of silence before the end), "drop" (the connection closes without an end), "refusal": str.
 """
 import json
 import threading
@@ -86,6 +87,8 @@ class MockLlama:
                     if delay:
                         time.sleep(delay)
                 try:
+                    if reply.get("refusal"):
+                        send({"choices": [{"delta": {"refusal": reply["refusal"]}}]})
                     if reply.get("reasoning"):
                         send({"choices": [{"delta": {"reasoning_content": reply["reasoning"]}}]})
                     for part in [reply["content"][i:i + 7] for i in range(0, len(reply.get("content", "")), 7)]:
@@ -97,6 +100,10 @@ class MockLlama:
                                                                       "function": {"name": t["tool"], "arguments": ""}}]}}]})
                         for k in range(0, len(raw), 9):
                             send({"choices": [{"delta": {"tool_calls": [{"index": i, "function": {"arguments": raw[k:k + 9]}}]}}]})
+                    if reply.get("hang"):
+                        time.sleep(reply["hang"])
+                    if reply.get("drop"):
+                        return
                     if reply.get("error"):
                         send({"error": {"code": 500, "message": reply["error"]}})
                         return
