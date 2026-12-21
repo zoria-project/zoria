@@ -109,7 +109,10 @@ Singleton {
     // Words that stay in capitals when a label is put into sentence case.
     readonly property var acronyms: ["CPU", "GPU", "RAM", "OK", "USB", "VPN", "DNS", "IP", "BT", "KDE", "GTK", "QT", "DPI", "HDR", "FPS",
         "URL", "ID", "PIN", "SSH", "PDF", "UI", "TV", "AM", "PM", "LAN", "NAS", "IPC", "JSON", "CSV", "DND", "OSD", "CRT", "RGB", "OS",
-        "SSD", "HDD", "NVME", "AC", "DC", "HDMI", "VGA", "MIDI", "MPRIS", "XDG"]
+        "SSD", "HDD", "NVME", "AC", "DC", "HDMI", "VGA", "MIDI", "MPRIS", "XDG",
+        // ZORIA's own applications are names, in capitals wherever they are said ("Open in STRATA", "Ask NOX")
+        "ZORIA", "STRATA", "NOX", "RAVEN", "SCRIBE", "SIPHON", "FATHOM", "ALMANAC", "HOURGLASS", "TAPEDECK", "LOCKET", "TRAWL",
+        "WELES", "LACQUER", "DRAGNET", "SONAR", "CAIRN", "HOARD", "TALLY"]
     readonly property var spelled: ({ "WI-FI": "Wi-Fi" })
     // A SHOUTED LABEL in sentence case under the tonal language ("SHUT DOWN" -> "Shut down"); anything else as it is.
     function say(s) {

@@ -8,6 +8,8 @@ Rectangle {
     id: root
     property string glyph: ""
     property string title: ""
+    property string shortTitle: ""         // said instead when the title does not fit
+    TextMetrics { id: titleFit; font.family: Theme.font; font.pixelSize: Theme.fontSmall; font.weight: Font.DemiBold; text: root.title }
     property string subtitle: ""
     property bool on: false
     property bool compact: false           // one line: the disc beside the words (a short screen)
@@ -51,7 +53,7 @@ Rectangle {
         spacing: 0
         Text {
             width: parent.width
-            text: root.title
+            text: root.shortTitle !== "" && titleFit.advanceWidth > width ? root.shortTitle : root.title
             color: Theme.fg
             font.family: Theme.font
             font.pixelSize: Theme.fontSmall

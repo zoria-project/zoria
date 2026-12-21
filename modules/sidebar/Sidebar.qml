@@ -208,6 +208,8 @@ PanelWindow {
                         Layout.columnSpan: (QuickToggles.get(modelData) || ({ span: 1 })).span
                         glyph: root.quickGlyph(modelData)
                         title: root.quickLabel(modelData).replace(/ \[\d+\]$/, "")
+                        // a renamed tile keeps its own name; the built-in ones have a short one
+                        shortTitle: (QuickToggles.get(modelData) || {}).title === (QuickToggles.defaults.find(d => d.id === modelData) || {}).title ? (QuickToggles.shortTitles[modelData] || "") : ""
                         subtitle: root.quickState(modelData)
                         on: root.quickActive(modelData)
                         enabled: root.quickEnabled(modelData)

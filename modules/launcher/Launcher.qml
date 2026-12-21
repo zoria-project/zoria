@@ -1445,6 +1445,21 @@ PanelWindow {
                 highlightMoveDuration: 0
                 onCurrentIndexChanged: positionViewAtIndex(currentIndex, ListView.Contain)
 
+                Text {                                  // an empty list says why, not a blank (the look review, 2026-12-21)
+                    parent: list
+                    anchors.centerIn: parent
+                    width: parent.width - 40
+                    visible: root.results.length === 0 && (root.clipMode || root.query.trim() !== "")
+                    horizontalAlignment: Text.AlignHCenter
+                    wrapMode: Text.Wrap
+                    text: root.clipMode
+                        ? (Clipboard.backend === "none" ? "No clipboard history: install cliphist, or run copyq."
+                           : root.query.slice(1).trim() === "" ? "Nothing copied yet. What you copy shows here."
+                           : "Nothing copied matches “" + root.query.slice(1).trim() + "”.")
+                        : "Nothing matches “" + root.query.trim() + "”."
+                    color: Theme.fgFaint; font.family: Theme.font; font.pixelSize: Theme.fontSmall
+                }
+
                 delegate: Rectangle {
                     id: rowItem
                     required property var modelData

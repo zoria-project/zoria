@@ -13,6 +13,8 @@ Singleton {
         { id: "awake", title: "No sleep" }, { id: "remind", title: "Reminder" },
         { id: "mail", title: "Mail" }
     ]
+    // what a tile says when its whole title does not fit (a narrow panel): a word, not "Do not di…"
+    readonly property var shortTitles: ({ "dnd": "Quiet", "mute": "Speaker", "mic": "Mic", "night": "Night", "remind": "Remind" })
     property int columns: 3
     property var items: defaults.map((x, i) => ({
         id: x.id, title: x.title, builtin: true, command: "", shown: true,
