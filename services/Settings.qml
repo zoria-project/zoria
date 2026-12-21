@@ -546,6 +546,7 @@ Singleton {
         { group: "BEHAVIOUR", target: "config", key: "cartGamescopeScale", type: "enum", options: ["fit", "stretch", "integer"], label: "CART: gamescope scaling", noPreset: true },
         { group: "BEHAVIOUR", target: "config", key: "cartGamescopeFps", type: "int", min: 0, max: 360, label: "CART: gamescope frame limit (0: none)", noPreset: true },
         { group: "BEHAVIOUR", target: "config", key: "cartGamescopeGames", type: "map", label: "CART: each game's own gamescope choice", editorOnly: true, noPreset: true },
+        { group: "SOUND", target: "config", key: "audioAppVolumes", type: "map", label: "the volume of each application", editorOnly: true, noPreset: true },
         { group: "SESSION", target: "config", key: "cartAtStart", type: "bool", label: "start in CART, the couch screen (leaving it reaches the desktop)", noPreset: true },
         { group: "SESSION", target: "config", key: "cartPadGuide", type: "bool", label: "the gamepad's guide button opens CART from the desktop", noPreset: true },
         { group: "SESSION", target: "config", key: "cartMusicKeeps", type: "bool", label: "CART's music keeps playing when CART is left", noPreset: true },

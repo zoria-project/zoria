@@ -407,6 +407,9 @@ Singleton {
     property string cartGamescopeScale: "fit"     // fit | stretch | integer (-S)
     property int cartGamescopeFps: 0              // frame limit (-r); 0 = none
     property var cartGamescopeGames: ({})
+    // the volume (0..1) of each application by its PipeWire application.name (or .id), set even while it is not playing;
+    // put on its sound as soon as it plays (services/Audio.qml)
+    property var audioAppVolumes: ({})
 
     // --- first run (modules/help/Welcome.qml): shown once, at the first start of a session; >welcome opens it again ---
     property bool welcomeDone: false

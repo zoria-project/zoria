@@ -10,6 +10,8 @@ import qs.components
 Column {
     id: root
     spacing: 6
+    Component.onCompleted: Audio.refreshWp()
+    onVisibleChanged: if (visible) Audio.refreshWp()
 
     Txt { leftPadding: 2; text: "Volume"; color: Theme.fgDim; font.pixelSize: Theme.fontSmall; font.bold: true }
     SettingCard {
@@ -90,6 +92,29 @@ Column {
                 SettingSwitch {
                     checked: !stream.muted
                     onToggled: if (stream.modelData.audio) stream.modelData.audio.muted = !stream.modelData.audio.muted
+                }
+            }
+        }
+    }
+
+    // applications that are not playing now: their volume is kept and put on their sound when they play
+    Txt { visible: Audio.knownApps.length > 0; leftPadding: 2; topPadding: 6; text: "Not playing"; color: Theme.fgDim; font.pixelSize: Theme.fontSmall; font.bold: true }
+    SettingCard {
+        visible: Audio.knownApps.length > 0
+        width: parent.width
+        Repeater {
+            model: Audio.knownApps
+            SettingAction {
+                id: idle
+                required property string modelData
+                required property int index
+                separator: index > 0
+                title: Audio.appLabel(modelData)
+                SettingSlider {
+                    percent: true; from: 0; to: 1; stepSize: 0.01
+                    accessibleLabel: "Volume of " + idle.title
+                    value: { Config.audioAppVolumes; Audio.wpVolumes; Audio.pendingVolumes; return Audio.appVolume(idle.modelData) }
+                    onMoved: v => Audio.setAppVolume(idle.modelData, v)
                 }
             }
         }
