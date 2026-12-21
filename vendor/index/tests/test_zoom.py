@@ -72,6 +72,13 @@ class Zoom(unittest.TestCase):
             self.assertGreater(big[text], usual[text], view)          # the text grows as well …
             self.assertLess(big[text], usual[text] * 2.2, view)       # … more gently than the icons
 
+    def test_compact_columns_fit_the_longest_name(self):
+        r = subprocess.run([str(FILES), str(self.here), "--view", "compact", "--dump-json"], env=self.env, capture_output=True, text=True, timeout=90)
+        usual = json.loads(r.stdout)["zoom"]["cell"]
+        (self.here / ("Sewerslvt - " + "A Very Long Name Indeed " * 2 + ".flac")).write_text("x")
+        r = subprocess.run([str(FILES), str(self.here), "--view", "compact", "--dump-json"], env=self.env, capture_output=True, text=True, timeout=90)
+        self.assertGreater(json.loads(r.stdout)["zoom"]["cell"], usual + 200)   # whole names, not "Sewerslvt - …Indeed .flac"
+
     def test_ctrl_wheel_steps_a_notch_at_a_time(self):
         self.assertEqual(self.state("--wheel-for-test", "240")["zoom"]["step"], 2)
         self.assertEqual(self.state("--wheel-for-test", "60", "--wheel-for-test", "60")["zoom"]["step"], 3)   # a touchpad adds up

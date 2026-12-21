@@ -1146,6 +1146,8 @@ protected:
             while (std::abs(m_wheelZoom) >= 120) { zoom(m_wheelZoom > 0 ? 1 : -1); m_wheelZoom -= m_wheelZoom > 0 ? 120 : -120; }
             return true;
         }
+        if (event->type() == QEvent::Resize && m_view == CompactView && isPaneViewport(watched))   // the columns refit the new width
+            QTimer::singleShot(0, this, [this] { forEachPane([this] { if (m_view == CompactView) sizeViews(); }); });
         if (m_places && watched == m_places->viewport() && (event->type() == QEvent::MouseMove || event->type() == QEvent::Leave)) {
             m_placeDelegate->over = event->type() == QEvent::Leave ? QPoint(-1, -1) : static_cast<QMouseEvent*>(event)->pos();
             m_places->viewport()->update();                         // the unmount mark lights up under the pointer
@@ -2984,7 +2986,15 @@ private:
         m_tree->setIconSize(QSize(list, list));
         if (m_view == CompactView) {
             m_grid->setIconSize(QSize(compact, compact));
-            m_grid->setGridSize(QSize(int(px(230) * rows), std::max(compact, textPx * 3 / 2) + px(10)));
+            // columns as wide as the longest name here (whole names, not "Sewerslvt - …rywhere.flac"), never narrower than
+            // the usual column, never wider than the view: a folder of long names is one column of them
+            m_grid->ensurePolished();                               // its own style's font: the one the names are drawn in
+            const QFontMetrics fm(m_grid->font());
+            int longest = 0;
+            for (int i = 0; i < m_grid->count(); ++i) longest = std::max(longest, fm.horizontalAdvance(m_grid->item(i)->text()));
+            const int usual = int(px(230) * rows), shown = m_grid->viewport()->width();
+            const int room = std::max(usual, shown > usual ? shown - px(12) : px(900));   // not laid out yet: a wide one
+            m_grid->setGridSize(QSize(std::clamp(compact + longest + px(40), usual, room), std::max(compact, textPx * 3 / 2) + px(10)));
             m_grid->setSpacing(0);
         } else {
             m_grid->setIconSize(QSize(icons, icons));
@@ -4330,6 +4340,7 @@ private:
     // nothing to list: say what kind of nothing
     void noteEmpty() {
         Pane& pane = m_panes[m_active];
+        if (m_view == CompactView) sizeViews();                     // the columns fit this folder's names
         bool none = m_tree->topLevelItemCount() == 0;
         QString text;
         if (none) text = isTrashUri(m_currentPath) ? "The Trash is empty" : isRecentUri(m_currentPath) ? "Nothing opened lately"
