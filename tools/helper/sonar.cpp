@@ -41,7 +41,9 @@ static const char* COMMENT = "zoria-sonar";   // the comment on SONAR's own fire
 static const std::set<std::string> WANDERERS = {
     "firefox", "firefox-bin", "librewolf", "chromium", "chrome", "brave", "vivaldi-bin", "opera", "epiphany", "qutebrowser", "falkon",
     "dragnet", "konqueror", "midori", "thunderbird", "steam", "steamwebhelper", "syncthing", "transmission-gtk", "qbittorrent", "deluge",
-    "ktorrent", "NetworkManager", "chronyd", "systemd-resolve", "systemd-timesyn", "avahi-daemon", "MainThrd", "Socket Process", "Socket Thread"};
+    "ktorrent", "NetworkManager", "chronyd", "systemd-resolve", "systemd-timesyn", "avahi-daemon", "MainThrd", "Socket Process", "Socket Thread",
+    // the network of virtual machines and containers (what the guest reaches is the guest's own business), and LACQUER's web music
+    "passt", "passt.avx2", "pasta", "pasta.avx2", "slirp4netns", "aardvark-dns", "zoria-music"};
 
 // ------------------------------------------------------------------------------------------------ addresses
 struct Net { int family; unsigned char addr[16]; int prefix; };

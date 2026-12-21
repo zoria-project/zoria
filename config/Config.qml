@@ -39,8 +39,8 @@ Singleton {
     // with a submenu (SLAB WORKSPACE).
     property string scannerStyle: "hud"
     // SONAR (services/Sonar.qml): a notice when a program reaches a host it never reached before (browsers and the like
-    // stay quiet; "Not for …" in the notice silences one more)
-    property bool sonarNewHosts: true
+    // stay quiet; "Not for …" in the notice silences one more). Off unless asked for: the user, 2026-12-21, too many of them
+    property bool sonarNewHosts: false
     property string avatar: ""                  // your picture (a path, ~ allowed); "" = ~/.face, ~/.face.icon or the account's
     // The gap kept round the bar: an integrated panel lies flush with the screen edge, except under the tonal language,
     // where it floats like everything else (barMargin away from the edges, with rounded ends).

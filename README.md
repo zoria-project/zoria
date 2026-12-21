@@ -309,7 +309,8 @@ The lamp is part of `zoria-helper` and needs a truecolour terminal.
 
 ## FATHOM notifications
 
-Switch **Notify me about new hosts** off in FATHOM or use **Mute FATHOM** on a new-host notification.
+FATHOM is quiet unless you ask: switch **Notify me about new hosts** on in its panel to hear when a program reaches
+a host for the first time. **Mute FATHOM** on such a notification switches it off again.
 TUNER → Desktop → Behaviour → Notifications has the same setting. It survives preset changes.
 The open panel still refreshes. The background check for new hosts stops while muted.
 The separate upload alert has its own threshold in Notifications. Set it to zero to disable it.

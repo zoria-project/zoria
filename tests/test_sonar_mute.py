@@ -43,7 +43,11 @@ ShellRoot {
         running: true
         onTriggered: {
             const toggle = findSwitch(panel.contentItem)
-            if (!toggle || !toggle.checked) return
+            if (!toggle || toggle.checked) return              // off unless asked for
+            Sonar.tell([{prog:"early",ip:"192.0.2.9",ports:[443]}])
+            if (Sonar.lastNotice) return
+            toggle.toggled()
+            if (!toggle.checked) return
             toggle.toggled()
             const fresh = [{prog:"test",ip:"192.0.2.1",ports:[443]}]
             Sonar.parse(JSON.stringify({hosts:fresh, fresh:fresh}))

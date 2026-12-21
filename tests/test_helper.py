@@ -235,9 +235,10 @@ class Sonar(unittest.TestCase):
         ss.write_text('tcp 0 0 10.0.0.2:1 93.184.216.34:443 users:(("curl",pid=11,fd=3))\n'
                       'tcp 0 0 10.0.0.2:2 203.0.113.9:8443 users:(("curl",pid=11,fd=4))\n'
                       'tcp 0 0 10.0.0.2:3 203.0.113.9:443 users:(("firefox",pid=12,fd=4))\n'
+                      'tcp 0 0 10.0.0.2:5 203.0.113.11:443 users:(("passt.avx2",pid=13,fd=4))\n'
                       'tcp 0 0 10.0.0.2:4 203.0.113.10:443\n')
         fresh = jhelper("sonar", "check", env=env)["fresh"]
-        self.assertEqual([(f["prog"], f["ip"], f["ports"]) for f in fresh], [("curl", "203.0.113.9", ["8443"])])  # no browsers, no strangers
+        self.assertEqual([(f["prog"], f["ip"], f["ports"]) for f in fresh], [("curl", "203.0.113.9", ["8443"])])  # no browsers, no virtual machine's network, no strangers
         self.assertEqual(jhelper("sonar", "check", env=env)["fresh"], [])          # told once
         ss.write_text('tcp 0 0 10.0.0.2:2 198.51.100.7:22 users:(("curl",pid=11,fd=4))\n')
         helper("sonar", "quiet", "curl", env=env)
