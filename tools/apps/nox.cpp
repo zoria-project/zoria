@@ -280,7 +280,13 @@ private:
         out({{"id", "goal"}, {"title", text.trimmed().section('\n', 0, 0).left(120)}, {"state", "doing"}, {"deps", QJsonArray()}}, "task");
         steps();
         out({{"id", "goal"}, {"title", text.trimmed().section('\n', 0, 0).left(120)}, {"state", cancel ? "dropped" : "done"}, {"deps", QJsonArray()}}, "task");
-        if (cancel) out({{"text", "stopped"}}, "info");
+        // A question that got nothing, no word and no tool call, leaves the conversation. Kept, it would stand beside the next
+        // one: many models' templates refuse two of the user's messages in a row, and every request after them; and what the
+        // user stopped could still be done along with what they ask next.
+        const bool dropped = messages.last().toObject().value("role").toString() == "user";
+        if (dropped) messages.removeLast();
+        if (cancel) out({{"text", dropped ? "stopped; the model will not remember this message" : "stopped"}}, "info");
+        else if (dropped) out({{"text", "the model will not remember this message: send it again, with what was attached"}}, "info");
         busy = false;
         out({{"busy", false}}, "state");
         out({}, "done");
@@ -309,7 +315,15 @@ private:
         int cut = 0;
         for (int step = 0; step < maxSteps && !cancel; step++) {
             if (!away.isEmpty()) out({{"text", "this request leaves your computer for " + away}}, "info");     // every time
-            Completion c = llm.chat(messages, toolSchemas(), model.isEmpty() ? si.model : model, maxTokens,
+            QJsonArray sending = messages;
+            if (nudged) {                                      // only in this request, never in the conversation
+                QJsonObject last = sending.last().toObject();
+                if (last.value("role").toString() == "user") {
+                    last["content"] = last.value("content").toString() + "\n\n" + NUDGE;
+                    sending[sending.size() - 1] = last;
+                } else sending.append(QJsonObject{{"role", "user"}, {"content", NUDGE}});
+            }
+            Completion c = llm.chat(sending, toolSchemas(), model.isEmpty() ? si.model : model, maxTokens,
                 [](const QString& kind, const QString& delta) { out({{"kind", kind}, {"delta", delta}}, "text"); },
                 [](const QString&) {}, &cancel);
             if (c.t.promptN || c.t.predictedN || c.t.cacheN)
@@ -332,7 +346,7 @@ private:
                 // broken-off answer is never run
                 const QString said = c.message.value("content").toString();
                 if (!said.trimmed().isEmpty()) messages.append(QJsonObject{{"role", "assistant"}, {"content", said + " [cut off]"}});
-                out({{"text", c.cut ? c.error + "; say 'continue' to go on, or ask again" : c.error}}, "error");
+                out({{"text", c.cut && !said.trimmed().isEmpty() ? c.error + "; say 'continue' to go on, or ask again" : c.error}}, "error");
                 return;
             }
             const bool thought = !c.message.value("reasoning_content").toString().trimmed().isEmpty();
@@ -340,8 +354,7 @@ private:
             msg.remove("reasoning_content");                    // the history keeps answers, not the thinking
             if (msg.value("tool_calls").toArray().isEmpty() && msg.value("content").toString().trimmed().isEmpty()) {
                 // no answer: asked for once more, then said out loud. The empty message is not kept (some servers refuse a
-                // conversation that holds one), and neither is the nudge
-                if (nudged) messages.removeLast();
+                // conversation that holds one)
                 if (c.finish == "length") {
                     out({{"text", thought ? "the model used up its output limit on thinking and gave no answer; raise the limit or ask for something smaller"
                                           : "the output limit was reached before the answer began"}}, "error");
@@ -353,13 +366,9 @@ private:
                     return;
                 }
                 nudged = true;
-                messages.append(QJsonObject{{"role", "user"}, {"content", NUDGE}});
                 continue;
             }
-            if (nudged) {                                      // it answered after the nudge: the nudge has done its work
-                nudged = false;
-                if (messages.last().toObject().value("content").toString() == NUDGE) messages.removeLast();
-            }
+            nudged = false;
             messages.append(msg);
             context("assistant", msg.value("content").toString() + QJsonDocument(msg.value("tool_calls").toArray()).toJson());
             const QJsonArray calls = msg.value("tool_calls").toArray();

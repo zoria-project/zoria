@@ -192,7 +192,9 @@ public:
         }
         if (!c.cancelled && c.error.isEmpty() && (r->error() != QNetworkReply::NoError || status != 200)) {
             const QJsonObject e = QJsonDocument::fromJson(raw).object();
-            c.error = QString("HTTP %1: %2").arg(status).arg(e.isEmpty() ? r->errorString() : e.value("error").toObject().value("message").toString());
+            const QJsonValue why = e.value("error");
+            const QString said = why.isObject() ? why.toObject().value("message").toString() : why.toString();
+            c.error = QString("HTTP %1: %2").arg(status).arg(said.isEmpty() ? r->errorString() : said);
         }
         r->deleteLater();
         QJsonObject msg{{"role", "assistant"}, {"content", content}};

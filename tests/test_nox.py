@@ -428,10 +428,51 @@ class Engine(unittest.TestCase):
         nox.seen.clear()
         self.assertEqual(self.errors(self.turn(nox, "three")), [])                       # and the conversation goes on
         last = server.requests[4]["messages"]
-        self.assertEqual([(m["role"], m["content"].split("\n")[0]) for m in last[1:]],
-                         [("user", "one"), ("assistant", "here"), ("user", "two"), ("user", "three")])     # no empty message, no nudge left behind
+        self.assertEqual([(m["role"], m["content"]) for m in last[1:]],            # no empty message, no nudge left behind,
+                         [("user", "one"), ("assistant", "here"), ("user", "three")])        # and never two of the user's in a row
+        for r in server.requests:
+            roles = [m["role"] for m in r["messages"]]
+            self.assertNotIn(("user", "user"), list(zip(roles, roles[1:])))
         nox.seen.clear()
         self.assertIn("thought about it twice", self.errors(self.turn(nox, "four"))[0])
+        nox.close()
+
+    def said_to(self, server, n):
+        return [(m["role"], m["content"]) for m in server.requests[n]["messages"][1:]]
+
+    def test_a_question_without_an_answer_leaves_the_conversation(self):
+        server, nox, _ = self.start([{"content": "hi"}, {"status": 400, "message": "roles must alternate"}, {"drop": True}, {"content": "fine"},
+                                     {"tool": "read", "args": {"path": "notes.txt"}}, {"drop": True}, {"content": "now"}])
+        self.turn(nox, "one")
+        for text, why in (("refused", "roles must alternate"), ("dropped", "without an answer")):
+            nox.seen.clear()
+            evs = self.turn(nox, text)
+            self.assertIn(why, self.errors(evs)[0])
+            self.assertTrue([e for e in evs if e["ev"] == "info" and "send it again" in e["text"]])
+        nox.seen.clear()
+        evs = self.turn(nox, "two")
+        self.assertFalse([e for e in evs if e["ev"] == "info" and "send it again" in e["text"]])
+        self.assertEqual(self.said_to(server, 3), [("user", "one"), ("assistant", "hi"), ("user", "two")])
+        nox.seen.clear()
+        evs = self.turn(nox, "look")                                                     # a tool ran before it broke off: that stays
+        self.assertFalse([e for e in evs if e["ev"] == "info" and "send it again" in e["text"]])
+        self.turn(nox, "go on")
+        self.assertEqual([r for r, _ in self.said_to(server, 6)][-4:], ["user", "assistant", "tool", "user"])
+        nox.close()
+
+    def test_what_was_stopped_is_not_done_with_the_next_question(self):
+        server, nox, _ = self.start([{"hang": 3}, {"content": "hello"}])
+        nox.cmd(cmd="send", text="remove everything")
+        for _ in range(100):
+            if server.requests:
+                break
+            time.sleep(0.05)
+        nox.cmd(cmd="stop")
+        evs = nox.until(lambda e: e["ev"] == "done")
+        self.assertTrue([e for e in evs if e["ev"] == "info" and "will not remember" in e["text"]])
+        nox.seen.clear()
+        self.turn(nox, "hi")
+        self.assertEqual(self.said_to(server, 1), [("user", "hi")])
         nox.close()
 
     def test_a_refusal_is_an_answer(self):
