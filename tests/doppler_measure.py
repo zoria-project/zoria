@@ -11,6 +11,7 @@ recording is kept in memory only.
 """
 import subprocess
 import sys
+import threading
 import time
 
 import numpy as np
@@ -56,23 +57,39 @@ def device(kind, word):
     return next((line.split("\t")[1] for line in out.splitlines() if word in line and ".monitor" not in line), None)
 
 
-def play_and_record(x, speaker, mic):
+def play_and_record(x, speaker, mic, hz):
+    """What the microphone heard while the tone played, without its ends; None when the tone is not whole in it. The
+    recording is read all the while: left in the pipe it would stop after 0.7 s and give back noise."""
     data = (np.clip(x, -1, 1) * 32767).astype("<i2").tobytes()
     rec = subprocess.Popen(["pw-record", "--raw", "--target", mic, "--rate", str(RATE), "--channels", "1", "--format", "s16", "-"],
                            stdout=subprocess.PIPE)
+    got = []
+    reader = threading.Thread(target=lambda: got.append(rec.stdout.read()), daemon=True)
+    reader.start()
     try:
         time.sleep(0.3)
-        play = subprocess.Popen(["pw-play", "--raw", "--target", speaker, "--rate", str(RATE), "--channels", "1", "--format", "s16", "-"],
-                                stdin=subprocess.PIPE)
-        play.stdin.write(data)
-        play.stdin.close()
-        want = int(RATE * (len(x) / RATE + 0.2)) * 2
-        got = rec.stdout.read(want)
-        play.wait(5)
+        subprocess.run(["pw-play", "--raw", "--target", speaker, "--rate", str(RATE), "--channels", "1", "--format", "s16", "-"],
+                       input=data, timeout=len(x) / RATE + 10, check=True)
+        time.sleep(0.3)
     finally:
         rec.terminate()
         rec.wait(5)
-    return np.frombuffer(got[:len(got) // 2 * 2], "<i2")[int(RATE * 0.7):-int(RATE * 0.5)] / 32768
+        reader.join(5)
+    raw = got[0] if got else b""
+    return whole_tone(np.frombuffer(raw[:len(raw) // 2 * 2], "<i2") / 32768, hz, len(x) / RATE)
+
+
+def whole_tone(y, hz, seconds):
+    """The part of a recording where the tone sounds, 0.3 s off each end; None when it is too short or has holes."""
+    n = RATE // 10
+    if len(y) < n * 10:
+        return None
+    wave = np.exp(-2j * np.pi * hz * np.arange(n) / RATE)
+    level = np.array([abs((y[i:i + n] * wave).sum()) for i in range(0, len(y) - n + 1, n)])
+    on = np.flatnonzero(level > np.percentile(level, 90) / 10)
+    if not len(on) or on[-1] - on[0] + 1 < seconds * 10 * 0.85 or len(on) < 0.97 * (on[-1] - on[0] + 1):
+        return None
+    return y[(on[0] + 3) * n:(on[-1] - 2) * n]
 
 
 def verdict(level, takes):
@@ -109,7 +126,11 @@ def main():
         print("no laptop speaker or microphone found", file=sys.stderr)
         return 2
     print("looking for the tone this laptop plays and hears best…")
-    levels = {hz: carrier(play_and_record(tone(hz, 2.5), speaker, mic), hz) for hz in TONES}
+    heard = {hz: play_and_record(tone(hz, 2.5), speaker, mic, hz) for hz in TONES}
+    levels = {hz: carrier(x, hz) for hz, x in heard.items() if x is not None}
+    if not levels:
+        print("the microphone did not get the tone whole even once: nothing measured", file=sys.stderr)
+        return 2
     print("  " + "   ".join(f"{hz / 1000:g} kHz {v:.0f} dB" for hz, v in levels.items()))
     hz = max(levels, key=levels.get)
     takes = {}
@@ -119,7 +140,12 @@ def main():
             print(f"  {n}", end="", flush=True)
             time.sleep(1)
         print("  now", flush=True)
-        takes[name] = motion(play_and_record(tone(hz, TAKE), speaker, mic), hz)
+        x = play_and_record(tone(hz, TAKE), speaker, mic, hz)
+        if x is None or carrier(x, hz) < 20:
+            print("the tone is not whole in this recording: nothing measured, run it again", file=sys.stderr)
+            return 2
+        print(f"  heard for {len(x) / RATE:.1f} s, {carrier(x, hz):.0f} dB above the noise")
+        takes[name] = motion(x, hz)
     verdict(levels[hz], takes)
     return 0
 
