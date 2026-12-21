@@ -29,8 +29,9 @@ Column {
         }
     }
 
-    Txt { leftPadding: 2; topPadding: 6; text: "Output device"; color: Theme.fgDim; font.pixelSize: Theme.fontSmall; font.bold: true }
+    Txt { visible: Audio.sinks.length > 0; leftPadding: 2; topPadding: 6; text: "Output device"; color: Theme.fgDim; font.pixelSize: Theme.fontSmall; font.bold: true }
     SettingCard {
+        visible: Audio.sinks.length > 0
         width: parent.width
         Repeater {
             model: Audio.sinks
@@ -48,8 +49,9 @@ Column {
         }
     }
 
-    Txt { leftPadding: 2; topPadding: 6; text: "Input device"; color: Theme.fgDim; font.pixelSize: Theme.fontSmall; font.bold: true }
+    Txt { visible: Audio.sources.length > 0; leftPadding: 2; topPadding: 6; text: "Input device"; color: Theme.fgDim; font.pixelSize: Theme.fontSmall; font.bold: true }
     SettingCard {
+        visible: Audio.sources.length > 0
         width: parent.width
         Repeater {
             model: Audio.sources

@@ -12,15 +12,27 @@ Rectangle {
     property string aside: ""            // a few dim words after the name, on its line
     property bool current: false
     property bool busy: false
+    property bool marks: true            // room for the "> " of the current row; false in a list of actions, where none is
     signal clicked()
 
     width: parent ? parent.width : 300
     height: detail !== "" ? 36 : 26
     color: mouse.containsMouse ? Theme.accent : (current ? Theme.bgRaised : "transparent")
 
+    readonly property bool marker: marks && glyph === ""
+    TextMetrics { id: mark; text: "> "; font.family: Theme.font; font.pixelSize: Theme.fontSmall; font.bold: true }
+    Text {
+        visible: root.marker && root.current
+        x: 6
+        y: names.y
+        text: "> "
+        color: mouse.containsMouse ? Theme.onAccent : Theme.fg
+        font: mark.font
+    }
     Column {
+        id: names
         anchors.left: parent.left
-        anchors.leftMargin: root.glyph !== "" ? 32 : 6
+        anchors.leftMargin: root.glyph !== "" ? 32 : root.marker ? 6 + Math.ceil(mark.advanceWidth) : 6
         anchors.right: rightText.left
         anchors.rightMargin: 6
         anchors.verticalCenter: parent.verticalCenter
@@ -28,7 +40,7 @@ Rectangle {
             width: parent.width
             textFormat: root.aside !== "" ? Text.StyledText : Text.PlainText
             text: root.aside !== "" ? root.text + "<font color='" + (mouse.containsMouse ? Theme.onAccent : Theme.fgDim) + "'>&nbsp;&nbsp;&nbsp;" + root.aside + "</font>"
-                : (root.glyph !== "" ? "" : root.current ? "> " : "  ") + root.text + (root.busy ? "  …" : "")
+                : root.text + (root.busy ? "  …" : "")
             elide: Text.ElideRight
             color: mouse.containsMouse ? Theme.onAccent : Theme.fg
             font.family: Theme.font
@@ -38,7 +50,6 @@ Rectangle {
         Text {
             visible: root.detail !== ""
             width: parent.width
-            leftPadding: 16
             text: root.detail
             elide: Text.ElideRight
             color: mouse.containsMouse ? Theme.onAccent : Theme.fgDim

@@ -10,8 +10,8 @@ import qs.modules.settings
 
 BarPopup {
     name: "audio"
-    title: "AUDIO // " + Audio.label(Audio.sink)
-    popupWidth: 440
+    title: "AUDIO // " + (Audio.sink ? Audio.label(Audio.sink) : "no output")
+    popupWidth: 480
     SoundSettings { width: parent.width }
     Btn { label: "Settings"; onClicked: { Settings.openDomain("SOUND"); Ui.popupClosed("audio") } }
 }

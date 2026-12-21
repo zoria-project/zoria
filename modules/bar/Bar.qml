@@ -78,6 +78,9 @@ PanelWindow {
 
     WlrLayershell.namespace: "dock"   // scope "dock": KWin's show desktop (Meta+D) leaves the bar visible
     WlrLayershell.layer: WlrLayer.Top
+    // the keyboard is the bar's while one of its popups is open: Wayfire gives a popup only what its window has, so without
+    // this neither Esc nor a Wi-Fi password reaches it
+    WlrLayershell.keyboardFocus: Ui.popup !== "" && Ui.popupFrom === "" && bar.here ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
     IdleInhibitor { window: bar; enabled: Compositor.nativeSession && SleepLock.active }
 
@@ -114,10 +117,13 @@ PanelWindow {
     readonly property Item calendarAnchor: Config.barCenterClock && !vertical ? centreClock : clock
     Connections {
         target: Ui
+        // where a popup hangs from, for the tests (a click there opens it): the calendar's clock, and each chip's own
         function onAnchorAsked(name) {
-            if (name !== "calendar" || Ui.popupFrom !== "" || bar.screen !== (Ui.targetScreen || Quickshell.screens[0])) return
-            const at = bar.calendarAnchor.mapToItem(null, 0, 0)
-            Ui.popupAnchor = { name: name, x: at.x, y: at.y, w: bar.calendarAnchor.width, h: bar.calendarAnchor.height,
+            const item = ({ calendar: bar.calendarAnchor, net: netChip, bt: btChip, audio: volChip, battery: batChip,
+                            shot: shotButton, panels: panelsButton })[name]
+            if (!item || !item.visible || item.width <= 0 || Ui.popupFrom !== "" || bar.screen !== (Ui.targetScreen || Quickshell.screens[0])) return
+            const at = item.mapToItem(null, 0, 0)
+            Ui.popupAnchor = { name: name, x: at.x, y: at.y, w: item.width, h: item.height,
                                screen: bar.screen ? bar.screen.name : "", barWidth: bar.width, barHeight: bar.height, position: bar.edge,
                                frameY: frame.y, frameHeight: frame.height }
         }

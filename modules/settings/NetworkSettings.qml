@@ -44,7 +44,7 @@ Column {
                     title: netItem.modelData.ssid
                     note: (netItem.modelData.active ? "Connected" : "Available") + "  ·  " + netItem.modelData.signal + "%  ·  "
                         + (netItem.modelData.secure ? "secured" : "open")
-                    noteColor: netItem.modelData.active ? Theme.accent : Theme.fgDim
+                    noteColor: netItem.modelData.active ? Theme.accentInk : Theme.fgDim
                     Btn {
                         label: Net.busySsid === netItem.modelData.ssid ? "Connecting…" : netItem.modelData.active ? "Disconnect" : "Connect"
                         onClicked: {
@@ -100,7 +100,7 @@ Column {
                 title: modelData.device
                 note: (modelData.state === "connected" ? "Connected" : "Disconnected")
                     + (modelData.connection && modelData.connection !== "--" ? "  ·  " + modelData.connection : "")
-                noteColor: modelData.state === "connected" ? Theme.accent : Theme.fgDim
+                noteColor: modelData.state === "connected" ? Theme.accentInk : Theme.fgDim
                 Btn {
                     label: modelData.state === "connected" ? "Disconnect" : "Connect"
                     onClicked: modelData.state === "connected" ? Net.disconnectDevice(modelData.device) : Net.connectDevice(modelData.device)

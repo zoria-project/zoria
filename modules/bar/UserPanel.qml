@@ -62,6 +62,8 @@ PanelWindow {
     visible: !!p && !!targetScreen
     color: "transparent"
     WlrLayershell.layer: WlrLayer.Top
+    // the keyboard while one of its popups is open, as in Bar.qml: Esc and a Wi-Fi password reach a popup through its window
+    WlrLayershell.keyboardFocus: Ui.popup !== "" && Ui.popupFrom === root.panelId && Ui.targetScreen === root.targetScreen ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     WlrLayershell.namespace: "zoria-userpanel"
     // it keeps out of the bar's way always, and keeps windows out of its own only when asked to
     exclusionMode: ExclusionMode.Normal

@@ -43,7 +43,7 @@ Column {
                 note: (modelData.connected ? "Connected" : modelData.paired ? "Paired" : "Available")
                     + (modelData.batteryAvailable ? "  ·  battery " + Math.round(modelData.battery * 100) + "%" : "")
                     + (modelData.pairing ? "  ·  pairing…" : "")
-                noteColor: modelData.connected ? Theme.accent : Theme.fgDim
+                noteColor: modelData.connected ? Theme.accentInk : Theme.fgDim
                 Btn {
                     visible: device.modelData.paired
                     label: device.modelData.trusted ? "Trusted" : "Trust"

@@ -31,7 +31,7 @@ BarPopup {
         : charging ? (remaining > 0 ? "CHARGING · FULL IN " + duration(remaining) : "CHARGING")
         : (remaining > 0 ? "ON BATTERY · " + duration(remaining) + " LEFT" : "ON BATTERY")
 
-    title: "POWER // " + Math.round(percentage) + "% · " + state
+    title: "POWER"                          // the charge and the state are the card under it
 
     function duration(seconds) {
         if (!seconds || seconds <= 0) return ""
@@ -42,7 +42,8 @@ BarPopup {
 
     Rectangle {
         width: parent.width
-        implicitHeight: batteryLayout.implicitHeight + 20
+        implicitHeight: batteryLayout.implicitHeight + 24
+        radius: Theme.radius               // the card of the other popups (SettingCard)
         color: Theme.bgAlt
         border.width: 1
         border.color: root.low ? Theme.critical : Theme.lineDim
@@ -50,7 +51,9 @@ BarPopup {
         RowLayout {
             id: batteryLayout
             anchors.fill: parent
-            anchors.margins: 10
+            anchors.margins: 12
+            anchors.leftMargin: 14
+            anchors.rightMargin: 14
             spacing: 12
 
             Txt {
@@ -63,12 +66,13 @@ BarPopup {
                 spacing: 5
                 RowLayout {
                     Layout.fillWidth: true
-                    Txt { Layout.fillWidth: true; text: root.statusLine; color: root.low ? Theme.critical : Theme.fgDim; font.pixelSize: Theme.fontSmall; font.bold: true }
+                    Txt { Layout.fillWidth: true; text: Theme.say(root.statusLine); color: root.low ? Theme.critical : Theme.fgDim; font.pixelSize: Theme.fontSmall; font.bold: true }
                     Txt { text: Math.round(root.percentage) + "%"; font.pixelSize: Theme.fontLarge; font.bold: true }
                 }
                 Rectangle {
                     Layout.fillWidth: true
                     Layout.preferredHeight: 8
+                    radius: Theme.radius > 0 ? height / 2 : 0
                     color: Theme.bgRaised
                     border.width: 1
                     border.color: Theme.lineDim
@@ -77,6 +81,7 @@ BarPopup {
                         anchors.top: parent.top
                         anchors.bottom: parent.bottom
                         anchors.margins: 2
+                        radius: Theme.radius > 0 ? height / 2 : 0
                         width: Math.max(0, (parent.width - 4) * root.ratio)
                         color: root.low ? Theme.critical : root.charging ? Theme.amber : Theme.accent
                     }
@@ -91,7 +96,7 @@ BarPopup {
         columnSpacing: 12
         rowSpacing: 4
 
-        Txt { text: "DRAW"; color: Theme.fgDim; font.pixelSize: Theme.fontSmall; visible: root.device && root.device.ready && root.device.changeRate > 0 }
+        Txt { text: Theme.say("DRAW"); leftPadding: 2; color: Theme.fgDim; font.pixelSize: Theme.fontSmall; visible: root.device && root.device.ready && root.device.changeRate > 0 }
         Txt {
             Layout.fillWidth: true
             visible: root.device && root.device.ready && root.device.changeRate > 0
@@ -99,7 +104,7 @@ BarPopup {
             horizontalAlignment: Text.AlignRight
         }
 
-        Txt { text: "HEALTH"; color: Theme.fgDim; font.pixelSize: Theme.fontSmall; visible: root.device && root.device.ready && root.device.healthSupported }
+        Txt { text: Theme.say("HEALTH"); leftPadding: 2; color: Theme.fgDim; font.pixelSize: Theme.fontSmall; visible: root.device && root.device.ready && root.device.healthSupported }
         Txt {
             Layout.fillWidth: true
             visible: root.device && root.device.ready && root.device.healthSupported
@@ -107,7 +112,7 @@ BarPopup {
             horizontalAlignment: Text.AlignRight
         }
 
-        Txt { text: "MODEL"; color: Theme.fgDim; font.pixelSize: Theme.fontSmall; visible: root.device && root.device.ready && root.device.model !== "" }
+        Txt { text: Theme.say("MODEL"); leftPadding: 2; color: Theme.fgDim; font.pixelSize: Theme.fontSmall; visible: root.device && root.device.ready && root.device.model !== "" }
         Txt {
             Layout.fillWidth: true
             Layout.minimumWidth: 0
@@ -127,8 +132,7 @@ BarPopup {
     }
 
     Btn {
-        width: parent.width
-        label: "POWER SETTINGS"
+        label: "Settings"
         onClicked: {
             Settings.openDomain("POWER")
             Ui.popupClosed("battery")

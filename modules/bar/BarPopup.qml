@@ -20,10 +20,13 @@ PopupWindow {
         id: placement
         anchorWindow: root.barWindow
         requestedWidth: Theme.px(root.popupWidth)
-        requestedHeight: inner.implicitHeight + 2 * Theme.pad + (root.title !== "" ? Theme.px(26) : 0)
+        requestedHeight: inner.implicitHeight + 2 * root.inset + root.titleSpace
         gap: placement.breath + root.barClearance
     }
     property int barClearance: 0
+    // the same margin on all four sides, and the title's line above the content
+    readonly property int inset: Theme.pad + (Theme.aeroBar ? 6 : 0)
+    readonly property int titleSpace: title !== "" ? Theme.px(24) : 0
     // who opens it (Ui.popupFrom): "" the bar, a panel's id for one of your own panels (ROADMAP 7.2)
     property string from: ""
     // it opens away from the edge its window stands on: down from a top bar, up from a bottom one, sideways from a side one
@@ -62,9 +65,16 @@ PopupWindow {
     visible: false
 
     function sync() {
-        const want = Ui.popup === name && Ui.targetScreen === barWindow.screen && Ui.popupFrom === from
-        if (want && !visible) barClearance = placement.clearanceOf(anchorItem)
-        visible = want
+        if (!wanted()) visible = false
+        else if (!visible) Qt.callLater(unfold)
+    }
+    function wanted() { return Ui.popup === name && Ui.targetScreen === barWindow.screen && Ui.popupFrom === from }
+    // only once the popup that was open is gone: made while that one still holds the pointer grab, this one would hang
+    // from it instead of the bar and never be drawn (its button lit, nothing under it)
+    function unfold() {
+        if (visible || !wanted()) return
+        barClearance = placement.clearanceOf(anchorItem)
+        visible = true
     }
     Connections {
         target: Ui
@@ -107,8 +117,10 @@ PopupWindow {
         TypeText {
             id: header
             visible: root.title !== ""
-            x: Theme.pad
-            y: 6
+            x: root.inset + 2                    // in line with the section names under it
+            y: root.inset
+            width: parent.width - 2 * x
+            elide: Text.ElideRight
             content: root.title
             color: Theme.fgDim
             font.pixelSize: Theme.fontSmall
@@ -117,8 +129,8 @@ PopupWindow {
 
         Flickable {
             anchors.fill: parent
-            anchors.margins: Theme.pad + (Theme.aeroBar ? 6 : 0)
-            anchors.topMargin: (root.title !== "" ? 26 : Theme.pad) + (Theme.aeroBar ? 6 : 0)
+            anchors.margins: root.inset
+            anchors.topMargin: root.inset + root.titleSpace
             contentHeight: inner.implicitHeight
             clip: true
             boundsBehavior: Flickable.StopAtBounds
@@ -126,7 +138,7 @@ PopupWindow {
             Column {
                 id: inner
                 width: parent.width
-                spacing: 6
+                spacing: 8
             }
         }
 

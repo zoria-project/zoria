@@ -252,7 +252,13 @@ ShellRoot {
                 id: desktopMouse
                 anchors.fill: parent
                 acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
-                onPressed: ev => Menus.desktopClick(ev.button, ev.x, ev.y, modelData)
+                // the bare desktop is this same program, so the compositor leaves an open bar popup alone: a left click
+                // here only shuts it, any other click shuts it and does its own work too
+                onPressed: ev => {
+                    const open = Ui.popup !== ""
+                    if (open) Ui.popupClosed(Ui.popup)
+                    if (!open || ev.button !== Qt.LeftButton) Menus.desktopClick(ev.button, ev.x, ev.y, modelData)
+                }
                 // the compositor has the middle button (the window menu): over the bare desktop it is the desktop's
                 hoverEnabled: true
                 onContainsMouseChanged: Ui.middleHover(desktopMouse, containsMouse, () => Menus.desktopClick(Qt.MiddleButton, desktopMouse.mouseX, desktopMouse.mouseY, modelData))
@@ -696,7 +702,7 @@ ShellRoot {
         // qs -p <ZORIA> ipc call bar popup calendar|net|bt|audio|battery|shot|panels (tests: a popup without a click)
         function popup(name: string): void { Ui.togglePopup(name, Quickshell.screens[0]) }
         function current(): string { return Ui.popup }
-        // where the open popup's anchor is inside its bar (the tests: is the calendar under the clock?)
+        // where a popup's anchor is inside its bar (calendar, net, bt, audio, battery, shot, panels; the tests click there)
         function anchor(name: string): string { return JSON.stringify(Ui.anchorOf(name)) }
     }
     IpcHandler {

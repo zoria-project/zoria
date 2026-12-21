@@ -19,16 +19,16 @@ BarPopup {
         Quickshell.execDetached(["sh", Quickshell.shellPath("scripts/screenshot.sh"), mode, Config.screenshotDir, String(root.delay * 1000 + 250)])
     }
 
-    ListRow { text: "REGION → FILE"; detail: "select an area, save png"; onClicked: root.shoot("region") }
-    ListRow { text: "REGION → CLIPBOARD"; detail: "select an area, copy image"; onClicked: root.shoot("region-clip") }
-    ListRow { text: "WINDOW → FILE"; detail: "active window"; onClicked: root.shoot("window") }
-    ListRow { text: "SCREEN → FILE"; detail: "all monitors"; onClicked: root.shoot("full") }
-    ListRow { text: "SCREEN → CLIPBOARD"; onClicked: root.shoot("full-clip") }
-    ListRow { text: "TEXT → CLIPBOARD"; detail: "select an area, read its text"; onClicked: { Ui.popupClosed("shot"); Shortcuts.run("shot:ocr") } }
+    ListRow { marks: false; text: Theme.say("REGION → FILE"); detail: "select an area, save png"; onClicked: root.shoot("region") }
+    ListRow { marks: false; text: Theme.say("REGION → CLIPBOARD"); detail: "select an area, copy image"; onClicked: root.shoot("region-clip") }
+    ListRow { marks: false; text: Theme.say("WINDOW → FILE"); detail: "active window"; onClicked: root.shoot("window") }
+    ListRow { marks: false; text: Theme.say("SCREEN → FILE"); detail: "all monitors"; onClicked: root.shoot("full") }
+    ListRow { marks: false; text: Theme.say("SCREEN → CLIPBOARD"); onClicked: root.shoot("full-clip") }
+    ListRow { marks: false; text: Theme.say("TEXT → CLIPBOARD"); detail: "select an area, read its text"; onClicked: { Ui.popupClosed("shot"); Shortcuts.run("shot:ocr") } }
 
     Row {
         spacing: 6
-        Txt { text: "DELAY"; color: Theme.fgDim; font.pixelSize: 10; height: 24 }
+        Txt { text: Theme.say("DELAY"); leftPadding: 6; rightPadding: 4; color: Theme.fgDim; font.pixelSize: Theme.fontSmall; anchors.verticalCenter: parent.verticalCenter }
         Repeater {
             model: [0, 3, 5, 10]
             Btn {

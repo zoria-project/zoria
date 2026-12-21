@@ -126,6 +126,10 @@ Singleton {
             return out
         })
     }
+    // The accent for small text on a card: the accent itself where it can be read there, else the text's own colour (a pale
+    // accent on a white card, as in SKY GLASS, is a fill and not an ink).
+    function luminance(c) { const f = v => v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b) }
+    readonly property color accentInk: { const a = luminance(accent), b = luminance(bgAlt); return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) >= 3 ? accent : fg }
     // A name set off as a tag: "[ FIREFOX ]" in the terminal voices, the name itself under the tonal language.
     function tag(s) { return tonal ? String(s) : "[ " + String(s).toUpperCase() + " ]" }
 
