@@ -41,6 +41,10 @@ public:
         std::function<void(bool)> setWhitespace;
         std::function<void(bool)> setGuides;
         std::function<void(bool, int)> setRuler;
+        std::function<void(bool)> setHints;
+        std::function<QList<Choice>()> styleLanguages;                                  // key, name
+        std::function<QList<Choice>(const QString &)> styles;
+        std::function<void(const QString &, const QString &)> setStyle;                 // language, convention
 
         std::function<void(const QString &)> setLook;
         std::function<void(const QString &)> setSyntaxTheme;
@@ -94,7 +98,8 @@ private:
     QComboBox *indentModeCombo = nullptr, *indentWidthCombo = nullptr;
     QCheckBox *autoDetectCheck = nullptr, *formatSaveCheck = nullptr, *trimSaveCheck = nullptr;
     QCheckBox *pairsCheck = nullptr, *viCheck = nullptr, *wrapCheck = nullptr, *wsCheck = nullptr, *guidesCheck = nullptr;
-    QCheckBox *rulerCheck = nullptr;
+    QCheckBox *rulerCheck = nullptr, *hintsCheck = nullptr;
+    QHash<QString, QComboBox *> styleCombos;
     QSpinBox *rulerSpin = nullptr;
     QComboBox *lookCombo = nullptr, *syntaxCombo = nullptr;
     QCheckBox *trailCheck = nullptr, *statusCheck = nullptr;
@@ -227,7 +232,7 @@ private:
     }
 
     void buildEditorPage() {
-        QVBoxLayout *page = nullptr, *typo = nullptr, *indent = nullptr, *disp = nullptr;
+        QVBoxLayout *page = nullptr, *typo = nullptr, *indent = nullptr, *disp = nullptr, *styles = nullptr;
         pages->addWidget(makePage("Editor & Formatting",
                                   "Code typography, indentation defaults, on-save formatting and buffer visuals.", page));
         makeCard(page, "Typography", typo);
@@ -299,7 +304,7 @@ private:
         connect(formatSaveCheck, &QCheckBox::toggled, this, [this](bool on) {
             if (!syncing && h.setFormatOnSave) h.setFormatOnSave(on);
         });
-        addRow(0, indent, "Format on save", "Format the buffer with its active language server before writing to disk.", formatSaveCheck);
+        addRow(0, indent, "Format on save", "By the file's writing convention, or its language server, before writing to disk.", formatSaveCheck);
 
         trimSaveCheck = new QCheckBox;
         connect(trimSaveCheck, &QCheckBox::toggled, this, [this](bool on) {
@@ -356,6 +361,31 @@ private:
         rl->addWidget(rulerCheck);
         rl->addWidget(rulerSpin);
         addRow(0, disp, "Column ruler", "Draw a vertical line length guide at the chosen column.", rulerBox);
+
+        hintsCheck = new QCheckBox;
+        connect(hintsCheck, &QCheckBox::toggled, this, [this](bool on) {
+            if (!syncing && h.setHints) h.setHints(on);
+        });
+        addRow(0, disp, "Hints and first steps", "One hint at a time in the status bar, gone once its shortcut is a habit, and a short practice file.", hintsCheck);
+
+        makeCard(page, "Writing Conventions", styles);
+        if (h.styleLanguages && h.styles)
+            for (const auto &language : h.styleLanguages()) {
+                auto combo = new QComboBox;
+                combo->addItem("None", QString());
+                QStringList names;
+                for (const auto &c : h.styles(language.key)) {
+                    combo->addItem(c.label, c.key);
+                    names << c.label;
+                }
+                const auto key = language.key;
+                connect(combo, &QComboBox::currentIndexChanged, this, [this, combo, key] {
+                    if (!syncing && h.setStyle) h.setStyle(key, combo->currentData().toString());
+                });
+                styleCombos.insert(key, combo);
+                addRow(0, styles, language.label, key == "c" ? "Weles marks what the convention does otherwise and says why; indentation and Format Document follow it."
+                                                             : names.join(", "), combo);
+            }
         page->addStretch();
     }
 
@@ -852,6 +882,9 @@ public:
         if (wrapCheck) wrapCheck->setChecked(s.value("wrap", false).toBool());
         if (wsCheck) wsCheck->setChecked(s.value("whitespace", false).toBool());
         if (guidesCheck) guidesCheck->setChecked(s.value("guides", true).toBool());
+        if (hintsCheck) hintsCheck->setChecked(s.value("learn/on", true).toBool());
+        for (auto it = styleCombos.cbegin(); it != styleCombos.cend(); ++it)
+            it.value()->setCurrentIndex(qMax(0, it.value()->findData(s.value("convention/" + it.key()).toString())));
         if (rulerCheck && rulerSpin) {
             const bool on = s.value("ruler", false).toBool();
             rulerCheck->setChecked(on);

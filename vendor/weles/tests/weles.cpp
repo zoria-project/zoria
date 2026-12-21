@@ -924,6 +924,213 @@ struct IntegrationTest {
         check(!win.fileServer && !QFileInfo::exists(mount), "unmounts and leaves no folder");
     }
 #endif
+    // ---- for the first days with an editor --------------------------------------------------------------------------
+    static QString put(const QTemporaryDir &tmp, const QString &name, const QByteArray &text) {
+        const auto path = tmp.filePath(name);
+        QFile f(path);
+        check(f.open(QIODevice::WriteOnly) && f.write(text) == text.size(), "write a sample");
+        return path;
+    }
+    // what an undo, a paste or a replace changed is lit, typing is not; what is not saved has its bar
+    static void changes(const QTemporaryDir &tmp) {
+        Weles win;
+        win.show();
+        check(QTest::qWaitForWindowActive(&win), "window");
+        auto b = win.openFile(put(tmp, "colours.txt", "red\ngreen\nblue\nred\n"));
+        auto label = win.unsavedLabel;
+        check(b->notSaved().isEmpty() && !label->isVisible(), "a file just opened is saved");
+        b->moveCursor(QTextCursor::End);
+        QTest::keyClicks(b, "x");
+        waitFor([&] { return b->notSaved().lines == QList<int>{4}; }, "the typed line is not saved");
+        check(b->lit().isEmpty(), "typing does not light a line");
+        check(label->isVisible() && label->text().contains("1 unsaved"), "how much is not saved");
+        win.findBox->setText("red");
+        win.replaceBox->setText("pink");
+        win.replaceAll();
+        check(b->lit().lines == QList<int>({0, 3}), "a replace lights its lines");
+        check(win.hints->showing() == "undo" && win.hints->text().startsWith("2 lines changed"), "the hint says how to take it back");
+        QTest::keyClick(b, Qt::Key_Z, Qt::ControlModifier);
+        check(b->toPlainText().startsWith("red\ngreen"), "undone");
+        check(b->lit().lines == QList<int>({0, 3}), "an undo lights its lines");
+        check(win.hints->showing().isEmpty(), "the hint goes once its key is used");
+        waitFor([&] { return b->lit().isEmpty(); }, "the light goes out");
+        QTextCursor c(b->document());
+        c.movePosition(QTextCursor::NextBlock);
+        c.movePosition(QTextCursor::NextBlock, QTextCursor::KeepAnchor);
+        c.removeSelectedText();
+        waitFor([&] { return b->notSaved().cuts == QList<int>{1}; }, "a cut line is not saved either");
+        b->undo();
+        QApplication::clipboard()->setText("one\ntwo\n");
+        b->moveCursor(QTextCursor::Start);
+        b->paste();
+        check(b->lit().lines == QList<int>({0, 1}), "a paste lights its lines");
+        check(win.save(b), "saved");
+        check(b->notSaved().isEmpty() && !label->isVisible(), "nothing left to save");
+        // vi goes its own way to the text
+        win.viAction->trigger();
+        QTest::keyClicks(b, "u");
+        check(!b->lit().isEmpty(), "u lights its lines");
+        win.viAction->trigger();
+        // a hint is gone for good after its key has been used three times
+        for (int i = 0; i < 3; ++i) QTest::keyClick(b, Qt::Key_Z, Qt::ControlModifier);
+        check(win.hints->done("undo"), "learned");
+        win.hints->offer("undo", "again");
+        check(win.hints->showing() != "undo", "a learned hint stays away");
+        b->document()->setModified(false);
+        // formatting touches only what differs
+        b->setPlainText("a\nb\nc");
+        for (const auto &[from, to] : QList<QPair<QString, QString>>{{"a\nb\nc", "a\nB\nc"}, {"a\nb\nc", "a\nc"}, {"a\nc", "a\nb\nc"}, {"a\nb", "a\nb\nc"}, {"a\nb\nc", "a\nb"},
+                                                                    {"a\nb", "b"}, {"b", "a\nb"}, {"", "a\n"}, {"a\n", ""}, {"a\na\na", "a"}, {"x", "y\nz\n"}}) {
+            b->setPlainText(from);
+            b->become(to);
+            check(b->toPlainText() == to, qPrintable("become: " + from + " → " + to + ", got " + b->toPlainText()));
+        }
+        b->document()->setModified(false);
+    }
+#ifdef WELES_VTERM
+    static void finished(Weles &win) { waitFor([&] { return win.runView && !win.runView->running(); }, "the run ends"); }
+    static void running(const QTemporaryDir &tmp) {
+        Weles win;
+        win.show();
+        check(QTest::qWaitForWindowActive(&win), "window");
+        auto b = win.openFile(put(tmp, "sum.py", "for i in range(3)\n    print('row', i)\n"));
+        check(win.runButton->isVisible(), "a Run button for a file that runs");
+        QTest::keyClick(b, Qt::Key_F5, Qt::ControlModifier);
+        finished(win);
+        auto card = win.runView->card;
+        check(win.runView->stateText().contains("with an error"), qPrintable(win.runView->stateText()));
+        check(card->isVisible() && card->content().say.contains("Line 1") && card->content().say.contains("colon"), qPrintable(card->content().say));
+        check(card->content().original.contains("expected ':'"), "the tool's own words");
+        QTest::mouseClick(card->findChild<QPushButton *>("explainFix"), Qt::LeftButton);
+        QTest::qWait(30);
+        check(b->toPlainText().startsWith("for i in range(3):\n") && b->lit().lines == QList<int>{0}, "the button puts it right and lights the line");
+        check(!card->isVisible(), "nothing left to explain");
+        QTest::keyClick(b, Qt::Key_F5, Qt::ControlModifier);          // saves first
+        finished(win);
+        check(!b->document()->isModified(), "saved before it ran");
+        check(win.runView->stateText().endsWith("no errors") && win.runView->screen()->visibleText().contains("row 2"), qPrintable(win.runView->stateText()));
+        check(win.panel->indexOf(win.runView) >= 2 && b->hasFocus(), "back in the text");
+        // C: built away from the source, and a crash is told as one
+        b = win.openFile(put(tmp, "crash.c", "int main(void)\n{\n\tvolatile int *p = 0;\n\n\treturn *p;\n}\n"));
+        win.runFile();
+        finished(win);
+        check(win.runView->stateText().startsWith("Crashed") && win.runView->card->content().say.contains("memory"), qPrintable(win.runView->stateText()));
+        check(QDir(tmp.path()).entryList({"crash*", "a.out"}, QDir::Files) == QStringList{"crash.c"}, "nothing written beside the source");
+        b = win.openFile(put(tmp, "semi.c", "#include <stdio.h>\nint main(void)\n{\n\tputs(\"a\")\n\treturn 0;\n}\n"));
+        win.runFile();
+        finished(win);
+        check(win.runView->stateText().startsWith("Not started") && win.runView->card->content().button == "Add the semicolon", qPrintable(win.runView->card->content().say));
+        // one that would never end
+        b = win.openFile(put(tmp, "wait.sh", "#!/bin/sh\nsleep 60 &\nwait\n"));
+        win.runFile();
+        check(win.runView->running(), "running");
+        QTest::qWait(150);
+        win.runFile();
+        check(win.statusBar()->currentMessage().startsWith("Still running"), "one at a time");
+        win.runView->stop();
+        finished(win);
+        check(win.runView->stateText().startsWith("Stopped"), "stopped");
+        win.openFile(put(tmp, "notes.txt", "a"));
+        check(!win.runButton->isVisible(), "no Run button for a text");
+        win.runFile();
+        check(win.statusBar()->currentMessage().contains("does not know how"), "and it says so");
+        win.runView->closed();
+        QTest::qWait(30);
+        check(!win.runView && win.panel->count() == 2, "the panel closes");
+    }
+    static void firstSteps() {
+        using S = weles::FirstSteps;
+        Weles win;
+        win.show();
+        check(QTest::qWaitForWindowActive(&win), "window");
+        win.firstSteps();
+        auto b = win.current();
+        auto steps = win.steps;
+        check(steps->isVisible() && b == win.practiceTab && b->path.endsWith(win.practice.name), "the practice file");
+        win.runFile();
+        finished(win);
+        check(steps->done(S::Run) && !steps->done(S::Fix), "first: run");
+        check(!steps->done(S::Save), "a run that saves is not the last step");
+        QTest::mouseClick(win.runView->card->findChild<QPushButton *>("explainFix"), Qt::LeftButton);
+        QTest::qWait(30);
+        check(steps->done(S::Fix), "second: put it right");
+        b->undo();
+        check(!steps->done(S::Undo), "undo counts after the change it takes back");
+        b->redo();
+        win.findBox->setText(win.practice.from);
+        win.replaceBox->setText(win.practice.to);
+        win.replaceAll();
+        check(steps->done(S::Change), "third: several lines");
+        b->undo();
+        check(steps->done(S::Undo), "fourth: back");
+        check(win.save(b) && steps->done(S::Save), "fifth: save");
+        // again: a fresh file, and the changed one is kept
+        const auto path = b->path;
+        win.firstSteps();
+        check(win.current()->path == path && win.current()->toPlainText() == win.practice.text && !steps->done(S::Run), "a fresh start");
+        check(QFileInfo::exists(QFileInfo(path).path() + "/" + QFileInfo(path).completeBaseName() + "-1." + QFileInfo(path).suffix()), "the old one is kept");
+        win.setHints(false);
+        check(!steps->isVisible() && !win.named("First Steps")->isVisible(), "one switch for all of it");
+        win.hints->offer("run", "no");
+        check(win.hints->showing().isEmpty(), "no hints either");
+        win.setHints(true);
+    }
+#endif
+    static void conventions(const QTemporaryDir &tmp) {
+        Weles win;
+        win.show();
+        check(QTest::qWaitForWindowActive(&win), "window");
+        auto b = win.openFile(put(tmp, "style.c", "#include <stdio.h>\n\nint main(void) {\n    int n = 1;\n    if(n) {\n        puts(\"a\");\n    }\n    return (n);\n}\n"));
+        check(b->notes.isEmpty() && !win.styleButton->isVisible() && !b->useTabs, "no convention, no notes");
+        win.setConvention("c", "openbsd");
+        check(b->useTabs && b->indentWidth == 8 && b->ruler == 80, "its indentation and its ruler");
+        const auto rules = [&] {
+            QStringList l;
+            for (auto v : b->notes) l << v.toObject()["weles"].toString();
+            return l;
+        };
+        check(rules().contains("type-line") && rules().contains("keyword") && rules().contains("return"), qPrintable(rules().join(' ')));
+        check(win.styleButton->isVisible() && win.styleButton->text().startsWith("OpenBSD"), "named in the status bar");
+        win.updateProblems();
+        check(win.panel->tabText(0).contains("Style"), "and in the panel");
+        win.showPanel(0);
+        for (int i = 0; i < win.problems->count(); ++i)
+            if (win.problems->item(i)->data(Qt::UserRole + 2).toJsonObject()["weles"] == "return") win.problems->setCurrentRow(i);
+        check(win.problemCard->isVisible() && win.problemCard->content().why.contains("style(9)"), "the reason names its source");
+        QTest::mouseClick(win.problemCard->findChild<QPushButton *>("explainFix"), Qt::LeftButton);
+        QTest::qWait(30);
+        check(b->toPlainText().contains("return n;") && !rules().contains("return") && !b->lit().isEmpty(), "one place put right");
+        check(b->diagnosticAt(4, 5).contains("space goes between"), "the tooltip");
+        if (!QStandardPaths::findExecutable("clang-format").isEmpty()) {
+            win.formatDocument();
+            check(b->toPlainText().contains("int\nmain(void)\n{\n\tint n = 1;"), qPrintable(b->toPlainText()));
+            for (const auto &r : rules()) check(r == "single" || r == "initial", qPrintable("left after formatting: " + r));
+        }
+        // a new problem from a server does not drop the notes, and the server never hears of them
+        const auto notes = b->notes;
+        b->setErrors({QJsonObject{{"range", QJsonObject{{"start", QJsonObject{{"line", 0}, {"character", 0}}}, {"end", QJsonObject{{"line", 0}, {"character", 1}}}}}, {"severity", 1}, {"message", "x"}}});
+        check(b->errors.size() == notes.size() + 1 && b->reported.size() == 1 && b->errorCount(1) == 1, "kept apart");
+        b->setErrors({});
+        {   // a long file is read beside the window
+            QByteArray text = "int f(int);\n";
+            for (int i = 0; i < 2000; ++i) text += "int a" + QByteArray::number(i) + ";\n";
+            auto l = win.openFile(put(tmp, "long.c", text));
+            check(l->notes.isEmpty(), "nothing to say");
+            l->moveCursor(QTextCursor::End);
+            l->insertPlainText("int g(int name);\n");
+            waitFor([&] { return l->notes.size() == 1; }, "a note in a long file");
+            l->document()->setModified(false);
+        }
+        auto h = win.openFile(put(tmp, "style.h", "int f(int a);\n"));
+        check(win.conventionOf(h) && h->notes.size() == 1, "a header follows C's");
+        win.setConvention("c", {});
+        check(b->notes.isEmpty() && h->notes.isEmpty() && !win.styleButton->isVisible(), "and none again");
+        win.openSettings(0);
+        QTest::qWait(30);
+        check(win.settingsDialog->findChildren<QComboBox *>().size() > 9, "a choice for each language");
+        win.settingsDialog->close();
+        b->document()->setModified(false);
+    }
 };
 
 int main(int argc, char **argv) {
@@ -933,6 +1140,17 @@ int main(int argc, char **argv) {
     QSettings::setPath(QSettings::NativeFormat, QSettings::UserScope, tmp.path());
     qputenv("XDG_STATE_HOME", tmp.path().toUtf8());
     qputenv("ZORIA_FS", tmp.path().toUtf8());
+    if (argc > 1 && QByteArray(argv[1]) == "--learn") {   // tests/test_weles.sh runs this beside the rest
+        QSettings(WELES_HOME, "weles").setValue("welcome/login", "");
+        qputenv("XDG_DATA_HOME", tmp.filePath("data").toUtf8());
+        IntegrationTest::changes(tmp);
+#ifdef WELES_VTERM
+        IntegrationTest::running(tmp);
+        IntegrationTest::firstSteps();
+#endif
+        IntegrationTest::conventions(tmp);
+        return 0;
+    }
     QFile selection(tmp.filePath("selection"));
     check(selection.open(QIODevice::ReadWrite), "selection");
     QFile src(tmp.filePath("próba 1.c"));

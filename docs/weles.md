@@ -89,6 +89,52 @@ before replacing it. Both commands are independent of chat history.
 For local inference choose Ollama and verify the endpoint in the prompt.
 Weles refuses HTTP redirects on Ollama chat requests.
 
+**Changes light up.** What an undo, a redo, a replace, a paste, a format
+or an applied fix changed is lit for 0.6 s; a thin red line marks where lines went
+away. Typing never lights anything. A thick bar beside a line number means the line
+is not saved yet, and the count stands beside the path above the text. Once saved, a
+thin mark shows what differs from Git's last commit.
+
+**Run** (Ctrl+F5, or Run at the top) saves the file and runs it in the panel below:
+Python, C, C++, shell, JavaScript, Go, Rust, Lua, Perl, Ruby, PHP, Java, Zig, R, fish, and any
+script whose first line names its program. C and C++ files are built on their own,
+with warnings on, in a temporary folder; nothing is written beside the source. In a
+Cargo project `cargo run` runs instead. The program runs with your rights, as from a
+terminal. Shift+F5 stops it. This needs the build with libvterm.
+
+**Errors in plain words.** For Python, C and C++, common errors from a run or from
+the language server come with a sentence on what is wrong, a short reason, the
+original message, and a button when the fix is certain (a missing colon, semicolon,
+import). The words are built in: no network, no model. An error Weles has no words
+for is shown as it came.
+
+**Hints and first steps.** The status bar can name the shortcut for what you have
+just done, one at a time. A hint is gone for good after you use its shortcut three
+times, or after it was shown twelve times. Help → First Steps opens a small practice
+file with a mistake in it and five steps: run, fix, change many lines, undo, save. The
+file is kept in `~/.local/share/zoria/weles/practice`; starting over renames an
+edited one. One switch in Settings → Editor & Formatting turns both off.
+
+**Writing conventions** help you learn to write a language the way a project does.
+Choose one under Edit → Writing Convention…, or per language in Settings:
+
+| Language | Convention | Format Document uses |
+| --- | --- | --- |
+| C | OpenBSD style(9), Linux kernel coding style, GNU Coding Standards | clang-format |
+| C++ | LLVM Coding Standards | clang-format |
+| Python | PEP 8 | black |
+| Shell | Google Shell Style Guide | shfmt |
+| Go | gofmt and Go Code Review Comments | gofmt |
+| Rust | Rust Style Guide | rustfmt |
+| JavaScript | Google JavaScript Style Guide | clang-format |
+
+Indentation and the ruler follow the convention. What it does otherwise is
+underlined with dots and listed under Problems, with the reason. Where the change is
+mechanical, a button makes it there or everywhere in the file. The status bar shows how many
+places are left. A `.h` file follows C's convention unless C++ has one. Weles checks
+the rules that can be read off the text, not the whole guide, and leaves files
+over 20,000 lines alone. Without the formatter the notes still work.
+
 **Terminal mode** requires ncursesw at build time. Run
 `weles --tui [--vi] [FILE | DIRECTORY]`. With no file,
 the dashboard shows the same greeting, contribution calendar, streaks and
@@ -109,8 +155,8 @@ running session. Without libvterm Weles opens Alacritty. From a terminal,
 `weles --debug ./program arg` opens the GDB console and
 `weles --tui --debug ./program arg` opens its source view. At the GDB prompt
 use `break main`, `run`, `next`, `bt` and `quit`. Weles disables GDB init files,
-auto-loading and debuginfod for these sessions. The editor does not build
-or run the target automatically.
+auto-loading and debuginfod for these sessions. The debugger does not build
+the target for you.
 
 **TUI apps** use separate Alacritty windows with individual app IDs. Choose
 Add Weles TUI to Launcher or Add TUI App under Settings → Accounts & TUI Apps. The
@@ -183,6 +229,7 @@ The external option is also available in the ZORIA menu.
 | Ctrl+N, Ctrl+O, Ctrl+W | New, open, close tab |
 | Ctrl+S, Ctrl+Shift+S | Save, save as |
 | Ctrl+F, Enter | Find, next match with wraparound |
+| Ctrl+F5, Shift+F5 | Run this file, stop it |
 | Ctrl+Shift+P, Ctrl+P | Command palette, project file finder |
 | Ctrl+B, Ctrl+J | Toggle sidebar, toggle bottom panel |
 | Ctrl+Shift+O | Jump to a symbol in this file |

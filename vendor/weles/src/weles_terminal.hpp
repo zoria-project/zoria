@@ -5,6 +5,7 @@
 #include <fcntl.h>
 #include <pty.h>
 #include <unistd.h>
+#include <csignal>
 #include <vterm.h>
 
 // One interactive shell. Hiding the panel leaves both the PTY and emulator alive.
@@ -53,6 +54,7 @@ class WelesTerminal final : public QWidget {
                 reader->setEnabled(false);
                 break;
             }
+            if (output) output(QByteArray(buf, int(n)));
             vterm_input_write(vt, buf, n);
         }
         vterm_screen_flush_damage(screen);
@@ -220,6 +222,16 @@ protected:
     }
 
 public:
+    std::function<void(const QByteArray &)> output;   // everything the program prints, as it comes
+    int exitCode() const { return shell.exitCode(); }  // the signal's number when it crashed
+    bool crashed() const { return shell.exitStatus() == QProcess::CrashExit; }
+    // The program and all it started: asked to end, and made to a second later.
+    void endProgram() {
+        const auto group = pid_t(shell.processId());
+        if (group <= 0) return;
+        ::kill(-group, SIGTERM);
+        QTimer::singleShot(1000, this, [this, group] { if (shell.processId() == group) ::kill(-group, SIGKILL); });
+    }
     QString visibleText(bool selectionOnly = false) const {
         QStringList lines;
         for (int y = 0; y < rows; ++y) {

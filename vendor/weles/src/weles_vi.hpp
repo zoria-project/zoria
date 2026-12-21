@@ -16,6 +16,7 @@ public:
     std::function<void(bool backward)> search, searchNext;   // "/" "?" and "n" "N"
     std::function<void(const QString &, bool backward)> searchWord;   // "*" "#"
     std::function<void()> dismissSuggestions;
+    std::function<void(const std::function<void()> &)> flashing;   // a change that lights the lines it touches
     std::function<void(bool in)> shift;                      // > and < over the selected lines
 
     explicit Vi(QPlainTextEdit *editor) : QObject(editor), ed(editor) { editor->installEventFilter(this); }
@@ -43,7 +44,12 @@ public:
     QString pending() const { return keys; }
 
     // :s/a/b/[g] on the cursor's line, :%s on every line; false when it is not a substitution
-    bool substitute(QString cmd) {
+    bool substitute(const QString &cmd) {
+        bool done = false;
+        lit([&] { done = replaceBy(cmd); });
+        return done;
+    }
+    bool replaceBy(QString cmd) {
         bool all = false;
         if (cmd.startsWith('%')) { all = true; cmd = cmd.mid(1); }
         if (!cmd.startsWith("s") || cmd.size() < 2)
@@ -381,7 +387,9 @@ private:
         setMode(op == 'c' ? Insert : Normal);
         if (current == Normal) clamp();
     }
-    void paste(bool before, int count) {
+    void lit(const std::function<void()> &change) { flashing ? flashing(change) : change(); }
+    void paste(bool before, int count) { lit([&] { put(before, count); }); }
+    void put(bool before, int count) {
         if (reg.isEmpty()) {
             reg = QApplication::clipboard()->text();
             regLines = reg.endsWith('\n');
@@ -649,8 +657,8 @@ private:
         else if (k == "D" || k == "C") apply(k == "D" ? 'd' : 'c', pos, block.position() + block.length() - 1, false);
         else if (k == "Y") apply('y', pos, doc()->findBlockByNumber(qMin(doc()->blockCount() - 1, block.blockNumber() + count - 1)).position(), true);
         else if (k == "p" || k == "P") paste(k == "P", count);
-        else if (k == "u") { for (int i = 0; i < count; ++i) ed->undo(); setMode(Normal); }
-        else if (k == "<C-r>") { for (int i = 0; i < count; ++i) ed->redo(); setMode(Normal); }
+        else if (k == "u") { lit([&] { for (int i = 0; i < count; ++i) ed->undo(); }); setMode(Normal); }
+        else if (k == "<C-r>") { lit([&] { for (int i = 0; i < count; ++i) ed->redo(); }); setMode(Normal); }
         else if (k == "J") joinLines(qMax(2, count));
         else if (k == "~") {
             const int end = qMin(pos + count, block.position() + block.length() - 1);

@@ -4,6 +4,8 @@
 // line operations, an inline completion list, hover and drag-and-drop of files).
 #pragma once
 #include "apptheme.hpp"
+#include "weles_lines.hpp"
+#include "weles_style.hpp"
 #include <QtWidgets>
 #ifdef WELES_SYNTAX
 #include <KSyntaxHighlighting/Definition>
@@ -150,6 +152,12 @@ class Buffer : public QPlainTextEdit {
     int completionStart = -1;
     QHash<int, int> errorLines; // line → worst severity (1 error, 2 warning, 3 info, 4 hint)
     apptheme::Theme theme;
+    // what an undo, a paste or a fix just changed, lit for a moment; and what is not saved yet
+    weles::LineChanges flash, unsaved;
+    int flashRevision = -1;
+    QVariantAnimation flashFade;
+    QStringList savedLines;
+    QTimer unsavedTimer;
 
     qreal space() const { return QFontMetricsF(font()).horizontalAdvance(' '); }
     int margin() const {
@@ -171,7 +179,7 @@ class Buffer : public QPlainTextEdit {
         p.fillRect(gutter.rect(), base);
         p.setFont(font());
         const auto current = textCursor().block();
-        const QColor added("#4fb46e"), changed("#4f94d4"), removed(theme.critical);
+        const QColor added("#4fb46e"), changed("#4f94d4"), removed(theme.critical), pending(theme.amber);
         const int numbers = gutter.width() - 18;
         for (auto block = firstVisibleBlock(); block.isValid(); block = block.next()) {
             const auto geo = blockBoundingGeometry(block).translated(contentOffset());
@@ -183,21 +191,23 @@ class Buffer : public QPlainTextEdit {
             p.setPen(block == current ? text : weles::blend(base, text, 0.38));
             p.drawText(0, y, numbers, fontMetrics().height(), Qt::AlignRight | Qt::AlignVCenter,
                        QString::number(line + 1));
-            switch (git.value(line).unicode()) {
-            case 'A':
-                p.fillRect(2, y, 3, h, added);
-                break;
-            case 'M':
-                p.fillRect(2, y, 3, h, changed);
-                break;
-            case 'D': {
-                QPolygon arrow{{2, y - 4}, {8, y}, {2, y + 4}};
+            const auto cut = [&](int at, const QColor &colour) {
+                QPolygon arrow{{2, at - 4}, {8, at}, {2, at + 4}};
                 p.setPen(Qt::NoPen);
-                p.setBrush(removed);
+                p.setBrush(colour);
                 p.drawPolygon(arrow);
-                break;
-            }
-            }
+            };
+            // a wide bar: not saved yet. A thin line: saved, and different from the last commit.
+            if (std::binary_search(unsaved.lines.begin(), unsaved.lines.end(), line))
+                p.fillRect(2, y, 3, h, pending);
+            else if (const auto mark = git.value(line); mark == 'A' || mark == 'M')
+                p.fillRect(2, y, 1, h, mark == 'A' ? added : changed);
+            else if (mark == 'D')
+                cut(y, removed);
+            if (unsaved.cuts.contains(line))
+                cut(y, pending);
+            else if (!block.next().isValid() && unsaved.cuts.contains(line + 1))
+                cut(y + h, pending);
             if (errorLines.contains(line)) {
                 int s = errorLines[line];
                 QColor dot = diagnosticColor(s);
@@ -229,9 +239,30 @@ class Buffer : public QPlainTextEdit {
         }
         return false;
     }
+    void paintFlash(QPainter &p) {
+        if (flash.isEmpty() || flashRevision != document()->revision())
+            return;
+        const qreal left = 1 - flashFade.currentValue().toReal();
+        QColor lit(theme.accent), gone(theme.critical);
+        lit.setAlphaF(0.16 * left);
+        gone.setAlphaF(0.9 * left);
+        for (auto block = firstVisibleBlock(); block.isValid(); block = block.next()) {
+            const auto geo = blockBoundingGeometry(block).translated(contentOffset());
+            if (geo.top() > viewport()->height())
+                break;
+            const int line = block.blockNumber();
+            if (std::binary_search(flash.lines.begin(), flash.lines.end(), line))
+                p.fillRect(QRectF(0, geo.top(), viewport()->width(), geo.height()), lit);
+            if (flash.cuts.contains(line))
+                p.fillRect(QRectF(0, geo.top() - 1, viewport()->width(), 2), gone);
+            else if (!block.next().isValid() && flash.cuts.contains(line + 1))
+                p.fillRect(QRectF(0, geo.bottom() - 1, viewport()->width(), 2), gone);
+        }
+    }
     void paintEvent(QPaintEvent *e) override {
         QPlainTextEdit::paintEvent(e);
         QPainter p(viewport());
+        paintFlash(p);
         if (!ghost.isEmpty()) {
             p.save();
             p.setPen(palette().color(QPalette::PlaceholderText));
@@ -429,7 +460,18 @@ class Buffer : public QPlainTextEdit {
         } else
             hidePopup();
     }
+    // Qt's text widget claims Ctrl+Z for itself before the menu sees it, and would undo without a word
+    bool event(QEvent *e) override {
+        if (e->type() == QEvent::ShortcutOverride)
+            if (auto k = static_cast<QKeyEvent *>(e); k->matches(QKeySequence::Undo) || k->matches(QKeySequence::Redo)) {
+                e->ignore();
+                return true;
+            }
+        return QPlainTextEdit::event(e);
+    }
     void keyPressEvent(QKeyEvent *e) override {
+        if (e->matches(QKeySequence::Undo)) return undo();
+        if (e->matches(QKeySequence::Redo)) return redo();
         const auto mods = e->modifiers() & ~Qt::KeypadModifier;
         if (popup->isVisible()) {
             const int key = e->key();
@@ -547,7 +589,12 @@ class Buffer : public QPlainTextEdit {
             openUrls(source->urls());
             return;
         }
-        QPlainTextEdit::insertFromMimeData(source);
+        flashing([&] { QPlainTextEdit::insertFromMimeData(source); });
+        if (pasted) pasted(source->text());
+    }
+    void contextMenuEvent(QContextMenuEvent *e) override {
+        std::unique_ptr<QMenu> menu(ownMenu(e->pos()));
+        menu->exec(e->globalPos());
     }
 
     // ---- completion list ----------------------------------------------------------------------------------------
@@ -746,7 +793,7 @@ class Buffer : public QPlainTextEdit {
             s.cursor.setPosition(qMin(a, document()->characterCount() - 1));
             s.cursor.setPosition(qMin(b, document()->characterCount() - 1), QTextCursor::KeepAnchor);
             int severity = d["severity"].toInt(1);
-            s.format.setUnderlineStyle(QTextCharFormat::WaveUnderline);
+            s.format.setUnderlineStyle(isNote(d) ? QTextCharFormat::DotLine : QTextCharFormat::WaveUnderline);
             s.format.setUnderlineColor(diagnosticColor(severity));
             list << s;
         }
@@ -760,7 +807,9 @@ public:
     bool triggered = false;   // the pending automatic completion follows a trigger character (. -> ::)
     int indentWidth = 4, ruler = 0;
     QTimer debounce, autoComplete, decorateTimer;
-    QJsonArray errors;
+    QJsonArray errors, reported, notes;   // everything marked in the text: what the server reported, and where a convention is left
+    std::function<QString(const QJsonObject &)> wording;   // what a problem's tooltip says
+    QTimer styleTimer;
     QJsonObject diagnosticOverrides;
     static const QStringList &diagnosticKeys() {
         static const QStringList keys{"error","warning","info","hint"};
@@ -779,6 +828,9 @@ public:
     std::function<void(QPoint, int, int, QString)> hover;
     std::function<void(QList<QUrl>)> openUrls;
     std::function<void(int)> zoomed;
+    std::function<void(const QString &)> pasted;
+    std::function<void()> unsavedChanged;
+    std::function<void()> undone;
 #ifdef WELES_SYNTAX
     syntax::SyntaxHighlighter *highlighter = new syntax::SyntaxHighlighter(document());
 #endif
@@ -824,7 +876,20 @@ public:
             gutter.update();
             decorateTimer.start();
         });
-        connect(this, &Buffer::textChanged, this, [this] { decorateTimer.start(); });
+        connect(this, &Buffer::textChanged, this, [this] {
+            decorateTimer.start();
+            unsavedTimer.start(blockCount() > 5000 ? 150 : 0);
+        });
+        unsavedTimer.setSingleShot(true);
+        connect(&unsavedTimer, &QTimer::timeout, this, [this] { markUnsaved(); });
+        flashFade.setStartValue(0.0);
+        flashFade.setEndValue(1.0);
+        flashFade.setDuration(600);
+        connect(&flashFade, &QVariantAnimation::valueChanged, this, [this] { viewport()->update(); });
+        connect(&flashFade, &QVariantAnimation::finished, this, [this] {
+            flash = {};
+            viewport()->update();
+        });
         connect(verticalScrollBar(), &QScrollBar::valueChanged, this, [this] {
             hidePopup();
             decorateTimer.start();
@@ -948,10 +1013,26 @@ public:
             text.replace("\n", "\r\n");
         return (bom ? QByteArray::fromHex("efbbbf") : QByteArray()) + text.toUtf8();
     }
+    static bool isNote(const QJsonObject &d) { return d.contains("weles"); }
     void setErrors(const QJsonArray &list) {
-        errors = list;
+        reported = list;
+        mark();
+    }
+    void setNotes(const QList<weles::Note> &list) {
+        QJsonArray next;
+        for (const auto &n : list)
+            next.append(QJsonObject{{"range", QJsonObject{{"start", QJsonObject{{"line", n.line}, {"character", n.from}}},
+                                                          {"end", QJsonObject{{"line", n.line}, {"character", n.to}}}}},
+                                    {"severity", 4}, {"message", n.say}, {"weles", n.rule}, {"why", n.why}});
+        if (next == notes) return;
+        notes = next;
+        mark();
+    }
+    void mark() {
+        errors = reported;
+        for (auto v : notes) errors.append(v);
         errorLines.clear();
-        for (auto v : list) {
+        for (auto v : reported) {          // a note is underlined in the text, and leaves the gutter alone
             auto d = v.toObject();
             int line = d["range"].toObject()["start"].toObject()["line"].toInt();
             int severity = d["severity"].toInt(1);
@@ -975,7 +1056,7 @@ public:
             int l0 = a["line"].toInt(), l1 = b["line"].toInt(), c0 = a["character"].toInt(), c1 = b["character"].toInt();
             bool inside = (line > l0 || (line == l0 && column >= c0)) && (line < l1 || (line == l1 && column <= c1));
             if (inside || (l0 == l1 && line == l0 && c0 == c1 && qAbs(column - c0) <= 1))
-                found << d["message"].toString();
+                found << (wording ? wording(d) : d["message"].toString());
         }
         return found.join("\n");
     }
@@ -983,6 +1064,59 @@ public:
         git = marks;
         gutter.update();
     }
+    // ---- what changed --------------------------------------------------------------------------------------------
+    QStringList lines() const {
+        QStringList list;
+        list.reserve(blockCount());
+        for (auto block = document()->begin(); block.isValid(); block = block.next())
+            list << block.text();
+        return list;
+    }
+    // Makes a change the user did not type, and lights the lines it touched for 0.6 s: a cut shows as a thin red line.
+    // With the desktop's animations off the lines stay lit for that time and go out, with no fade.
+    void flashing(const std::function<void()> &change) {
+        const auto before = lines();
+        change();
+        flashFade.stop();
+        flash = weles::lineChanges(before, lines());
+        flashRevision = document()->revision();
+        viewport()->update();
+        if (flash.isEmpty()) return;
+        const bool still = style()->styleHint(QStyle::SH_Widget_Animation_Duration, nullptr, this) == 0;
+        flashFade.setKeyValues(still ? QVariantAnimation::KeyValues{{0.0, 0.0}, {0.999, 0.0}, {1.0, 1.0}}
+                                     : QVariantAnimation::KeyValues{{0.0, 0.0}, {1.0, 1.0}});
+        flashFade.start();
+    }
+    const weles::LineChanges &lit() const { return flash; }
+    void undo() {
+        flashing([this] { QPlainTextEdit::undo(); });
+        if (undone && !flash.isEmpty()) undone();
+    }
+    void redo() { flashing([this] { QPlainTextEdit::redo(); }); }
+    // the text as it is now is the one on disk
+    void markSaved() {
+        savedLines = lines();
+        markUnsaved();
+    }
+    void markUnsaved() {
+        unsavedTimer.stop();
+        unsaved = document()->isModified() ? weles::lineChanges(savedLines, lines()) : weles::LineChanges{};
+        gutter.update();
+        if (unsavedChanged) unsavedChanged();
+    }
+    const weles::LineChanges &notSaved() const { return unsaved; }
+    // Qt's menu, with an Undo and a Redo that light their lines too
+    QMenu *ownMenu(const QPoint &p) {
+        auto menu = createStandardContextMenu(p);
+        for (auto a : menu->actions()) {
+            const bool back = a->objectName() == "edit-undo";
+            if (!back && a->objectName() != "edit-redo") continue;
+            a->disconnect(SIGNAL(triggered(bool)));
+            connect(a, &QAction::triggered, this, [this, back] { back ? undo() : redo(); });
+        }
+        return menu;
+    }
+
     void setFind(const QRegularExpression &re) {
         findPattern = re;
         decorate();
@@ -1240,6 +1374,46 @@ public:
         setTextCursor(c);
     }
     // LSP TextEdits, applied back to front so that earlier ranges stay valid
+    // The whole text exchanged for another, touching only the lines from the first that differs to the last. The cursor
+    // keeps its line and column.
+    void become(const QString &text) {
+        const auto before = lines(), after = text.split('\n');
+        int head = 0, tail = 0;
+        while (head < before.size() && head < after.size() && before[head] == after[head]) ++head;
+        while (tail < before.size() - head && tail < after.size() - head &&
+               before[before.size() - 1 - tail] == after[after.size() - 1 - tail]) ++tail;
+        if (head == before.size() && head == after.size()) return;
+        const int line = textCursor().blockNumber(), column = textCursor().positionInBlock(), top = verticalScrollBar()->value();
+        flashing([&] {
+            QTextCursor e(document());
+            const int from = int(qMin<qsizetype>(head, before.size() - 1)), to = int(before.size()) - 1 - tail;
+            auto fresh = after.mid(head, after.size() - tail - head).join('\n');
+            const auto first = document()->findBlockByNumber(from), last = document()->findBlockByNumber(qMax(from, to));
+            e.beginEditBlock();
+            if (head >= before.size()) {              // lines added at the end
+                e.movePosition(QTextCursor::End);
+                e.insertText('\n' + fresh);
+            } else if (to < head) {                   // lines added between two that stay
+                e.setPosition(first.position());
+                e.insertText(fresh + '\n');
+            } else if (head + tail >= after.size()) { // lines taken out
+                const bool end = !last.next().isValid();
+                e.setPosition(end && head ? first.position() - 1 : first.position());
+                e.setPosition(end ? last.position() + last.length() - 1 : last.next().position(), QTextCursor::KeepAnchor);
+                e.removeSelectedText();
+            } else {
+                e.setPosition(first.position());
+                e.setPosition(last.position() + last.length() - 1, QTextCursor::KeepAnchor);
+                e.insertText(fresh);
+            }
+            e.endEditBlock();
+        });
+        const auto block = document()->findBlockByNumber(qMin(line, blockCount() - 1));
+        auto c = textCursor();
+        c.setPosition(block.position() + qMin(column, block.length() - 1));
+        setTextCursor(c);
+        verticalScrollBar()->setValue(top);
+    }
     void applyEdits(const QJsonArray &edits) {
         QList<std::tuple<int, int, QString>> list;
         for (auto v : edits) {
@@ -1249,13 +1423,15 @@ public:
         }
         std::stable_sort(list.begin(), list.end(),
                          [](auto &a, auto &b) { return std::get<0>(a) > std::get<0>(b); });
-        QTextCursor e(document());
-        e.beginEditBlock();
-        for (auto &[a, b, text] : list) {
-            e.setPosition(a);
-            e.setPosition(b, QTextCursor::KeepAnchor);
-            e.insertText(text);
-        }
-        e.endEditBlock();
+        flashing([&] {
+            QTextCursor e(document());
+            e.beginEditBlock();
+            for (auto &[a, b, text] : list) {
+                e.setPosition(a);
+                e.setPosition(b, QTextCursor::KeepAnchor);
+                e.insertText(text);
+            }
+            e.endEditBlock();
+        });
     }
 };

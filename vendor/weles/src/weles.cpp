@@ -25,7 +25,9 @@ constexpr bool welesZoria = false;
 #include "weles_welcome.hpp"
 #include "weles_ai.hpp"
 #include "weles_accounts.hpp"
-#include "weles_terminal.hpp"
+#include "weles_run.hpp"
+#include "weles_learn.hpp"
+#include "weles_plain.hpp"
 #include "weles_tapp.hpp"
 #include "weles_settings.hpp"
 #include "weles_keys.hpp"
@@ -238,6 +240,12 @@ class Weles : public QMainWindow {
     QFileSystemModel *fsModel = new QFileSystemModel(this);
     QTabWidget *panel = new QTabWidget;
     QListWidget *problems = new QListWidget;
+    weles::ExplainCard *problemCard = new weles::ExplainCard;
+    weles::Hints *hints = new weles::Hints(&settings);
+    weles::FirstSteps *steps = new weles::FirstSteps;
+    weles::Practice practice;
+    QPointer<Buffer> practiceTab;
+    QToolButton *runButton = nullptr, *styleButton = new QToolButton;
     QLineEdit *searchBox = new QLineEdit, *searchGlob = new QLineEdit;
     QToolButton *searchCase = new QToolButton, *searchRegex = new QToolButton;
     QTreeWidget *results = new QTreeWidget;
@@ -536,7 +544,7 @@ class Weles : public QMainWindow {
         QTextDocument doc;
         auto md = markdown.left(6000);
         if (!diag.isEmpty())
-            md = "**" + QString(diag).replace("*", "\\*") + "**\n\n---\n\n" + md;
+            md = "**" + QString(diag).replace("*", "\\*").replace("\n", "**  \n**") + "**\n\n---\n\n" + md;
         doc.setMarkdown(md);
         QToolTip::showText(hoverPoint, doc.toHtml(), hoverBuffer->viewport());
     }
@@ -693,7 +701,7 @@ class Weles : public QMainWindow {
             a.setPosition(cursor.selectionStart());
             z.setPosition(cursor.selectionEnd());
             QJsonArray diagnostics;
-            for (auto d : b->errors) {
+            for (auto d : b->reported) {
                 auto r = d.toObject()["range"].toObject();
                 if (r["start"].toObject()["line"].toInt() <= z.blockNumber()
                     && r["end"].toObject()["line"].toInt() >= a.blockNumber()) diagnostics.append(d);
@@ -736,8 +744,167 @@ class Weles : public QMainWindow {
             palette->open("", rows, op == "references" ? "References" : "Code actions");
         });
     }
+    // ---- writing conventions (weles_style.hpp) --------------------------------------------------------------------
+    const weles::Convention *conventionOf(const Buffer *b) const {
+        if (!b || b->lang.isEmpty()) return nullptr;
+        const auto chosen = [this](const QString &lang) { return weles::convention(settings.value("convention/" + lang).toString()); };
+        auto c = chosen(b->lang);
+        if (!c && b->path.endsWith(".h")) c = chosen("c");   // a .h is C as much as C++
+        return c;
+    }
+    int rulerFor(const Buffer *b) const {
+        if (auto c = conventionOf(b); c && c->ruler) return c->ruler;
+        return rulerAction->isChecked() ? rulerColumn : 0;
+    }
+    // the indentation and the ruler of a tab: its convention's, else the file's own
+    void applyConvention(Buffer *b, bool detect = false) {
+        if (auto c = conventionOf(b)) {
+            b->useTabs = c->tabs;
+            b->indentWidth = c->indent;
+        } else if (detect) {
+            b->useTabs = defaultUseTabs;
+            b->indentWidth = defaultIndentWidth;
+            if (autoDetectIndent) b->detectIndent();
+        }
+        b->ruler = rulerFor(b);
+        b->setTabStopDistance(b->fontMetrics().horizontalAdvance(' ') * b->indentWidth);
+        b->refreshGutter();
+        checkStyle(b);
+    }
+    QList<weles::Note> departures(Buffer *b) const {
+        auto c = conventionOf(b);
+        if (!c || b->blockCount() > 20000) return {};
+        return settled(b, weles::departures(*c, b->lines(), b->path));
+    }
+    static QList<weles::Note> settled(const Buffer *b, QList<weles::Note> list) {
+        // the spaces behind the cursor are still being typed
+        const int here = b->hasFocus() ? b->textCursor().blockNumber() : -1;
+        list.erase(std::remove_if(list.begin(), list.end(), [here](const weles::Note &n) { return n.rule == "trailing" && n.line == here; }), list.end());
+        return list;
+    }
+    // after a pause in typing: a long file is read beside the window, a short one at once
+    void checkStyleSoon(Buffer *b) {
+        const auto c = conventionOf(b);
+        if (!c || b->blockCount() <= 1500 || b->blockCount() > 20000) return checkStyle(b);
+        const auto stop = closing;
+        background([this, stop, c, b = QPointer<Buffer>(b), text = b->lines(), path = b->path, revision = b->document()->revision()] {
+            const auto list = weles::departures(*c, text, path);
+            if (*stop) return;
+            QMetaObject::invokeMethod(this, [this, c, b, list, revision] {
+                if (b && conventionOf(b) == c && b->document()->revision() == revision) showNotes(b, settled(b, list));
+            }, Qt::QueuedConnection);
+        });
+    }
+    void checkStyle(Buffer *b) {
+        b->styleTimer.stop();
+        showNotes(b, departures(b));
+    }
+    void showNotes(Buffer *b, const QList<weles::Note> &list) {
+        const auto before = b->notes;
+        b->setNotes(list);
+        if (b->notes != before) problemsTimer.start();
+        if (b == current()) showStyle();
+    }
+    static QString shortName(const weles::Convention &c) {
+        static const QHash<QString, QString> names{{"openbsd", "OpenBSD"}, {"linux", "Linux kernel"}, {"gnu", "GNU"}, {"llvm", "LLVM"}, {"pep8", "PEP 8"},
+                                                   {"google-shell", "Google"}, {"go", "gofmt"}, {"rust", "Rust style"}, {"google-js", "Google"}};
+        return names.value(c.key, c.name);
+    }
+    void showStyle() {
+        auto b = current();
+        auto c = conventionOf(b);
+        styleButton->setVisible(c);
+        if (!c) return;
+        const int n = int(b->notes.size());
+        styleButton->setText(n ? QString("%1 · %2").arg(shortName(*c)).arg(n) : shortName(*c) + " ✓");
+        styleButton->setToolTip(c->name + (n ? QString("\n%1 place%2 to change · click to see them").arg(n).arg(n == 1 ? "" : "s") : QString("\nNothing to change")));
+    }
+    void setConvention(const QString &lang, const QString &key) {
+        key.isEmpty() ? settings.remove("convention/" + lang) : settings.setValue("convention/" + lang, key);
+        for (auto b : buffers())
+            if (b->lang == lang || (lang == "c" && b->path.endsWith(".h"))) applyConvention(b, true);
+        refresh();
+        updateProblems();
+        if (settingsDialog) settingsDialog->refreshValues();
+        const auto c = weles::convention(key);
+        message(c ? c->name + " · each place that differs is underlined, and listed under Problems" : QString("No convention"));
+    }
+    void pickConvention() {
+        auto b = current();
+        if (!b) return;
+        QList<Palette::Item> rows;
+        const auto lang = b->lang;
+        const auto now = conventionOf(b);
+        for (const auto &c : weles::conventions())
+            if (c.language == lang || (c.language == "c" && b->path.endsWith(".h")))
+                rows.append({c.name, now && now->key == c.key ? "in use" : "", [this, &c] { setConvention(c.language, c.key); }, {}});
+        if (rows.isEmpty()) return message("No convention for this language · there are some for C, C++, Python, shell, Go, Rust and JavaScript");
+        if (now) rows.append({"None", "", [this, now] { setConvention(now->language, {}); }, {}});
+        palette->open("", rows, "Writing convention");
+    }
+    // Every change for one rule, or the one at `line`. Read anew, since the text may have moved on.
+    void followRule(Buffer *b, const QString &rule, int line, bool all) {
+        QJsonArray edits;
+        QList<QPair<int, int>> taken;
+        const auto spot = [b](const QJsonObject &p) { return b->positionOf(p); };
+        for (const auto &n : departures(b)) {
+            if (n.rule != rule || n.edits.isEmpty() || (all ? !n.sure : n.line != line)) continue;
+            QList<QPair<int, int>> spans;
+            bool clear = true;
+            for (auto v : n.edits) {
+                const auto range = v.toObject()["range"].toObject();
+                spans.append({spot(range["start"].toObject()), spot(range["end"].toObject())});
+                for (const auto &t : taken) clear = clear && (spans.last().second <= t.first || spans.last().first >= t.second);
+            }
+            if (!clear) continue;
+            taken += spans;
+            for (auto v : n.edits) edits.append(v);
+            if (!all) break;
+        }
+        if (edits.isEmpty()) return message("The text changed · nothing to do here any more");
+        b->applyEdits(edits);
+        checkStyle(b);
+        updateProblems();
+        hints->offer("undo", "Every change can be taken back with");
+    }
+    // The file through its convention's own formatter. False: there is none, or it could not read the file.
+    bool formatByConvention(Buffer *b, QString &problem) {
+        auto c = conventionOf(b);
+        if (!c) return false;
+        const auto exe = QStandardPaths::findExecutable(c->formatter.first());
+        if (exe.isEmpty()) {
+            problem = "Install " + c->formatter.first() + " to format by " + c->name;
+            return false;
+        }
+        auto args = c->formatter.mid(1);
+        const auto name = b->path.isEmpty() ? QString("file." + QString(c->language == "c" ? "c" : c->language == "cpp" ? "cpp" : "js")) : b->path;
+        for (auto &a : args) a.replace("%f", name);
+        QProcess p;
+        p.setWorkingDirectory(workDir());
+        p.start(exe, args);
+        p.write(b->toPlainText().toUtf8());
+        p.closeWriteChannel();
+        if (!p.waitForFinished(5000) || p.exitStatus() != QProcess::NormalExit || p.exitCode()) {
+            p.kill();
+            p.waitForFinished(500);
+            problem = c->formatter.first() + " cannot read this file · is there an error in it?";
+            return false;
+        }
+        const auto text = QString::fromUtf8(p.readAllStandardOutput());
+        if (text.isEmpty() && !b->document()->isEmpty()) return false;
+        b->become(text);
+        checkStyle(b);
+        return true;
+    }
     void formatDocument() {
         auto b = current();
+        if (auto c = conventionOf(b)) {
+            QString problem;
+            const int revision = b->document()->revision();
+            if (formatByConvention(b, problem))
+                return message((b->document()->revision() == revision ? "Already formatted by " : "Formatted by ") + c->name);
+            if (!lspOf(b) || !problem.startsWith("Install")) return message(problem);
+        }
         auto lsp = lspOf(b);
         if (!lsp || !lsp->running() || !lsp->can("documentFormattingProvider")) {
             message("No formatter for this file (needs a language server that formats)");
@@ -1042,6 +1209,7 @@ class Weles : public QMainWindow {
         const QHash<QString, QString> v{
             {"bg", t.bg}, {"chrome", t.bgAlt}, {"raised", t.bgRaised}, {"fg", t.fg}, {"dim", t.fgDim}, {"faint", t.fgFaint},
             {"rule", t.lineDim}, {"line", t.line}, {"accent", t.accent}, {"onAccent", t.onAccent}, {"critical", t.critical},
+            {"amber", t.amber}, {"good", t.dark ? "#5fc27e" : "#28793f"},
             {"hover", apptheme::rgba(t.fg, t.dark ? 0.07 : 0.05)}, {"press", apptheme::rgba(t.fg, t.dark ? 0.12 : 0.09)},
             {"soft", apptheme::rgba(t.accent, t.dark ? 0.22 : 0.14)}, {"softer", apptheme::rgba(t.accent, 0.12)},
             {"edge", apptheme::rgba(t.fg, t.dark ? 0.10 : 0.12)}, {"thumb", apptheme::rgba(t.fg, 0.16)},
@@ -1086,6 +1254,7 @@ class Weles : public QMainWindow {
             #trail QToolButton:hover { background: @hover; color: @fg; }
             #trail QToolButton#symbol:enabled { color: @fg; }
             #trail QLabel { color: @faint; }
+            #trail QLabel#unsaved { color: @amber; }
 
             QStatusBar { color: @dim; border-top: 1px solid @rule; padding: 0 4px; min-height: 26px; }
             QStatusBar::item { border: 0; }
@@ -1143,6 +1312,33 @@ class Weles : public QMainWindow {
             #panel QListWidget, #panel QTreeWidget { background: @bg; border: 0; outline: 0; }
             #panel QListWidget::item, #panel QTreeWidget::item { padding: 3px 6px; border-radius: 5px; }
             #panel QListWidget::item:selected, #panel QTreeWidget::item:selected { background: @soft; color: @fg; }
+            #explain { background: @chrome; border: 0; border-top: 1px solid @rule; }
+            #explainSay { color: @fg; font-size: 14px; font-weight: 600; }
+            #explainWhy { color: @fg; }
+            #explainOriginal { color: @dim; font-family: monospace; font-size: 12px; }
+            #explain QPushButton { padding: 6px 14px; border-radius: 7px; border: 0; font-weight: 500; background: @hover; color: @fg; }
+            #explain QPushButton:hover { background: @press; }
+            #explain QPushButton#explainFix { background: @accent; color: @onAccent; }
+            #explain QPushButton#explainFix:hover { background: @accentHot; }
+            #explain QPushButton:focus { border: 1px solid @line; }
+            #run, #runTerminal { background: @bg; }
+            #runHead { background: @bg; }
+            #runState { color: @dim; font-weight: 600; }
+            #runState[kind="good"] { color: @good; }
+            #runState[kind="bad"] { color: @critical; }
+            #workspaceBar QToolButton#runFile { font-weight: 600; padding: 5px 10px; }
+            #hintWords { color: @dim; }
+            #hintKey { color: @fg; background: @hover; border: 1px solid @edge; border-radius: 5px; padding: 0 6px; font-size: 12px; }
+            #firstSteps { background: @chrome; border: 0; }
+            #stepsTitle { color: @fg; font-weight: 600; }
+            #firstSteps QToolButton { border: 0; border-radius: 6px; padding: 2px 8px; color: @dim; background: transparent; }
+            #firstSteps QToolButton:hover { background: @hover; color: @fg; }
+            #stepName, #stepMark { color: @dim; }
+            #stepName[state="next"] { color: @fg; font-weight: 600; }
+            #stepMark[state="next"] { color: @accent; font-weight: 600; }
+            #stepMark[state="done"] { color: @good; }
+            #stepName[state="done"] { color: @faint; }
+            #stepNote { color: @dim; }
             #findbar { border-top: 1px solid @rule; }
             #findbar QToolButton, #searchpage QToolButton { border: 0; border-radius: 6px; padding: 4px 8px; color: @dim; background: transparent; }
             #findbar QToolButton:hover, #searchpage QToolButton:hover { background: @hover; color: @fg; }
@@ -1242,37 +1438,125 @@ class Weles : public QMainWindow {
         indentButton->setText(b->useTabs ? QString("Tabs") : QString("Spaces: %1").arg(b->indentWidth));
         eolButton->setText(QString(b->bom ? "UTF-8 BOM  " : "UTF-8  ") + (b->crlf ? "CRLF" : "LF"));
         langButton->setText(b->syntaxLabel());
+        showStyle();
+        if (runButton) {
+            runButton->setVisible(center->currentWidget() != welcome && runnable(b));
+            runButton->setToolTip("Run this file (" + keyOf("Run File") + ")");
+        }
         auto lsp = lspOf(b);
         serverButton->setVisible(lsp);
         if (lsp)
             serverButton->setText(lsp->running() ? lsp->name : lsp->name + " …");
     }
+    // ---- problems, in plain words ---------------------------------------------------------------------------------
+    QString plainWords(const Buffer *b, const QJsonObject &d) const {
+        if (Buffer::isNote(d)) return d["message"].toString() + "\n" + d["why"].toString();
+        const auto message = d["message"].toString();
+        const auto plain = weles::explain(b->lang, message, 0, 0, {}, false);
+        return plain.known() ? plain.say + "\n" + message : message;
+    }
+    weles::Explained explained(QPointer<Buffer> b, const QJsonObject &d) {
+        weles::Explained e;
+        const auto pos = d["range"].toObject()["start"].toObject();
+        const int line = pos["line"].toInt();
+        e.go = [this, b, pos] {
+            if (!b) return;
+            tabs->setCurrentWidget(b);
+            b->go(pos);
+        };
+        const auto head = QString("Line %1 · ").arg(line + 1);
+        if (Buffer::isNote(d)) {
+            const auto rule = d["weles"].toString();
+            e.say = head + d["message"].toString();
+            e.why = d["why"].toString();
+            int same = 0;
+            for (const auto &n : departures(b)) {
+                if (n.rule != rule) continue;
+                same += n.sure && !n.edits.isEmpty();
+                if (n.line == line && e.button.isEmpty() && n.say == d["message"].toString()) e.button = n.button;
+            }
+            if (!e.button.isEmpty()) e.fix = [this, b, rule, line] { if (b) followRule(b, rule, line, false); };
+            if (same > 1) {
+                e.more = QString("All %1 like this").arg(same);
+                e.fixAll = [this, b, rule] { if (b) followRule(b, rule, -1, true); };
+            }
+            return e;
+        }
+        const auto message = d["message"].toString();
+        const auto plain = weles::explain(b->lang, message, line, pos["character"].toInt(), b->lines());
+        if (!plain.known()) return e;
+        e.say = head + plain.say;
+        e.why = plain.why;
+        e.original = message;
+        e.button = plain.button;
+        if (!plain.edits.isEmpty()) e.fix = change(b, plain.edits);
+        return e;
+    }
+    // Puts edits into the text they were made for, shows them and lights them.
+    std::function<void()> change(QPointer<Buffer> b, const QJsonArray &edits) {
+        const int revision = b->document()->revision();
+        return [this, b, edits, revision] {
+            if (!b) return;
+            if (b->document()->revision() != revision) return message("The text changed since · nothing done");
+            tabs->setCurrentWidget(b);
+            b->go(edits.first().toObject()["range"].toObject()["start"].toObject());
+            b->applyEdits(edits);
+            b->setFocus();
+            message(QString("Changed · take it back with %1").arg(keyOf("Undo")));
+#ifdef WELES_VTERM
+            if (runView) runView->card->clear();
+#endif
+        };
+    }
+    void showProblem() {
+        auto item = problems->currentItem();
+        Buffer *b = nullptr;
+        for (auto x : buffers())
+            if (item && x->path == item->data(Qt::UserRole).toString()) b = x;
+        problemCard->explain(b ? explained(b, item->data(Qt::UserRole + 2).toJsonObject()) : weles::Explained{});
+    }
     void updateProblems() {
+        const auto chosen = problems->currentItem() ? problems->currentItem()->data(Qt::UserRole + 2).toJsonObject() : QJsonObject();
+        const QSignalBlocker quiet(problems);
         problems->clear();
-        int errors = 0, warnings = 0;
+        int errors = 0, warnings = 0, notes = 0;
         for (auto b : buffers()) {
             errors += b->errorCount(1);
             warnings += b->errorCount(2);
+            int shown = 0;
             for (auto v : b->errors) {
                 auto d = v.toObject();
+                const bool note = Buffer::isNote(d);
+                notes += note;
+                if (note && ++shown > 200) continue;
                 auto pos = d["range"].toObject()["start"].toObject();
                 int severity = d["severity"].toInt(1);
+                const auto words = plainWords(b, d);
                 auto row = new QListWidgetItem(QString("%1  %2:%3:%4    %5")
-                                                   .arg(severity == 1 ? "⊗" : severity == 2 ? "⚠" : "ℹ")
-                                                   .arg(QFileInfo(b->path).fileName())
+                                                   .arg(note ? "✎" : severity == 1 ? "⊗" : severity == 2 ? "⚠" : "ℹ")
+                                                   .arg(b->path.isEmpty() ? QString("Untitled") : QFileInfo(b->path).fileName())
                                                    .arg(pos["line"].toInt() + 1)
                                                    .arg(pos["character"].toInt() + 1)
-                                                   .arg(d["message"].toString().section('\n', 0, 0)),
+                                                   .arg(note || !words.contains('\n') || words == d["message"].toString()
+                                                            ? words.section('\n', 0, 0)
+                                                            : words.section('\n', 0, 0) + "   ·   " + words.section('\n', 1, 1)),
                                                problems);
                 row->setData(Qt::UserRole, b->path);
                 row->setData(Qt::UserRole + 1, pos);
-                row->setToolTip(d["message"].toString());
+                row->setData(Qt::UserRole + 2, d);
+                row->setToolTip(words);
                 row->setForeground(b->diagnosticColor(severity));
+                if (d == chosen) problems->setCurrentItem(row);
             }
         }
         diagButton->setText(QString("⊗ %1   ⚠ %2").arg(errors).arg(warnings));
-        panel->setTabText(0, problems->count() ? QString("Problems (%1)").arg(problems->count()) : QString("Problems"));
+        const int others = problems->count() ? int(problems->count()) - qMin(notes, int(problems->count())) : 0;
+        panel->setTabText(0, QString("Problems") + (others ? QString(" (%1)").arg(others) : QString()) + (notes ? QString("  ·  Style (%1)").arg(notes) : QString()));
+        showProblem();
+        if (errors > lastErrors) hints->offer("problem", "Go to the next problem with");
+        lastErrors = errors;
     }
+    int lastErrors = 0;
     void showPanel(int page) {
         if (panel->isVisible() && panel->currentIndex() == page && page != 1) {
             panel->hide();
@@ -1424,7 +1708,7 @@ class Weles : public QMainWindow {
             auto anchored = QRegularExpression("\\A(?:" + re.pattern() + ")\\z", re.patternOptions());
             auto m = anchored.match(c.selectedText());
             if (m.hasMatch())
-                c.insertText(expand(re.match(c.selectedText())));
+                b->flashing([&] { c.insertText(expand(re.match(c.selectedText()))); });
         }
         findNext(false);
         updateFind();
@@ -1442,16 +1726,25 @@ class Weles : public QMainWindow {
                 break;
             matches << m;
         }
-        QTextCursor c(b->document());
-        c.beginEditBlock();
-        for (int i = int(matches.size()) - 1; i >= 0; --i) {
-            c.setPosition(int(matches[i].capturedStart()));
-            c.setPosition(int(matches[i].capturedEnd()), QTextCursor::KeepAnchor);
-            c.insertText(expand(matches[i]));
-        }
-        c.endEditBlock();
+        b->flashing([&] {
+            QTextCursor c(b->document());
+            c.beginEditBlock();
+            for (int i = int(matches.size()) - 1; i >= 0; --i) {
+                c.setPosition(int(matches[i].capturedStart()));
+                c.setPosition(int(matches[i].capturedEnd()), QTextCursor::KeepAnchor);
+                c.insertText(expand(matches[i]));
+            }
+            c.endEditBlock();
+        });
         message(QString("Replaced %1 occurrence%2").arg(matches.size()).arg(matches.size() == 1 ? "" : "s"));
+        changedLines(b);
         updateFind();
+    }
+    // after a change that was not typed: how much it was, and the way back
+    void changedLines(Buffer *b) {
+        const int n = int(b->lit().lines.size() + b->lit().cuts.size());
+        if (n > 1 && b == practiceTab) steps->tick(weles::FirstSteps::Change);
+        if (n) hints->offer("undo", n == 1 ? QString("1 line changed · take it back with") : QString("%1 lines changed · take it back with").arg(n));
     }
     void openFind(bool replace) {
         auto b = current();
@@ -2067,11 +2360,10 @@ class Weles : public QMainWindow {
                 if (!reviewEdit("MI · Review selection",provider,original,code)) return;
                 if (!unchanged()) return message("Editor changed · nothing replaced");
                 auto c = b->textCursor();
-                c.beginEditBlock();
-                c.insertText(code);
-                c.endEditBlock();
+                b->flashing([&] { c.insertText(code); });
                 b->setTextCursor(c);
                 message("Selection rewritten · Ctrl+Z undoes it");
+                changedLines(b);
             });
         };
         if (suggest)
@@ -2534,7 +2826,7 @@ class Weles : public QMainWindow {
         const int at = b->cursorForPosition(pos).position();
         auto c = b->textCursor();
         if (!c.hasSelection() || at < c.selectionStart() || at >= c.selectionEnd()) selectTokenAt(b, at);
-        std::unique_ptr<QMenu> menu(b->createStandardContextMenu(pos));
+        std::unique_ptr<QMenu> menu(b->ownMenu(pos));
         menu->setObjectName("styx");
         QAction *standard = menu->actions().isEmpty() ? nullptr : menu->actions().first();
         QList<QAction *> styx;
@@ -2874,6 +3166,7 @@ class Weles : public QMainWindow {
             b->newPath = !QFileInfo::exists(path);
             b->detectLanguage();
             b->applyTheme(theme, fontSize(), syntaxTheme, editorFontFamily);
+            applyConvention(b);
             b->document()->setModified(true);
             title(b);
             refresh();
@@ -2988,6 +3281,7 @@ class Weles : public QMainWindow {
         b->original = bytes;
         b->crlf = bytes.contains("\r\n");
         b->document()->setModified(false);
+        b->markSaved();
         c.setPosition(qMin(pos, b->document()->characterCount() - 1));
         b->setTextCursor(c);
         b->verticalScrollBar()->setValue(scroll);
@@ -3020,7 +3314,9 @@ class Weles : public QMainWindow {
         }
         if (trimOnSave)
             b->trimTrailingWhitespace();
-        if (formatOnSave)
+        QString unformatted;
+        if (formatOnSave && conventionOf(b)) formatByConvention(b, unformatted);
+        else if (formatOnSave)
             if (auto lsp = lspOf(b); lsp && lsp->running() && lsp->can("documentFormattingProvider")) {
                 sync(b);
                 lsp->format(b->uri(), b->indentWidth, !b->useTabs);
@@ -3039,12 +3335,14 @@ class Weles : public QMainWindow {
             b->setErrors({});
             b->detectLanguage();
             b->applyTheme(theme, fontSize(), syntaxTheme, editorFontFamily);
+            applyConvention(b);
             updateProblems();
             remember(path);
         }
         b->newPath = false;
         b->original = bytes;
         b->document()->setModified(false);
+        b->markSaved();
         watch(path);
         refresh();
         sync(b);
@@ -3053,7 +3351,10 @@ class Weles : public QMainWindow {
 #ifdef WELES_ZORIA
         fsLog(b, "put");
 #endif
-        message("Saved " + path);
+        message(unformatted.isEmpty() ? "Saved " + path : "Saved · " + unformatted);
+        if (b == practiceTab) steps->tick(weles::FirstSteps::Save);
+        if (runnable(b) && !hints->done("run")) hints->offer("run", "Run this file with");
+        else hints->offer("commands", "Saved. Find any command by name with");
         return true;
     }
     void saveAll() {
@@ -3180,6 +3481,7 @@ class Weles : public QMainWindow {
                         b->path = target + b->path.mid(path.size());
                         b->detectLanguage();
                         b->applyTheme(theme, fontSize(), syntaxTheme, editorFontFamily);
+                        applyConvention(b);
                         watch(b->path);
                         title(b);
                         sync(b);
@@ -3348,6 +3650,10 @@ class Weles : public QMainWindow {
             b->applyTheme(theme, fontSize(), syntaxTheme, editorFontFamily);
         if (settingsDialog) settingsDialog->refreshValues();
     }
+    static QString languageOf(const QString &definition) {   // a highlighting definition's name as a language id
+        static const QHash<QString, QString> other{{"C++", "cpp"}, {"Bash", "shellscript"}, {"Zsh", "shellscript"}, {"ISO C++", "cpp"}, {"ANSI C89", "c"}};
+        return other.value(definition, definition.toLower().replace(' ', '-'));
+    }
     void pickLanguage() {
 #ifdef WELES_SYNTAX
         QList<Palette::Item> list;
@@ -3356,6 +3662,7 @@ class Weles : public QMainWindow {
                          b->syntaxName.clear();
                          b->detectLanguage();
                          b->rehighlightDefinition();
+                         applyConvention(b);
                          refresh();
                      }, {}});
         auto defs = definitions().definitions();
@@ -3366,8 +3673,9 @@ class Weles : public QMainWindow {
             list.append({name, d.section(), [this, b, name] {
                              b->syntaxName = name;
                              if (b->lang.isEmpty() || b->lang == "plaintext")
-                                 b->lang = name.toLower().replace(' ', '-');
+                                 b->lang = languageOf(name);
                              b->rehighlightDefinition();
+                             applyConvention(b);
                              refresh();
                          }, {}});
         }
@@ -3608,10 +3916,22 @@ class Weles : public QMainWindow {
                 }
                 rulerAction->setText(QString("Ruler at Column %1").arg(rulerColumn));
                 for (auto b : buffers()) {
-                    b->ruler = on ? rulerColumn : 0;
+                    b->ruler = rulerFor(b);
                     b->refreshGutter();
                 }
             };
+            hooks.setHints = [this](bool on) { setHints(on); };
+            hooks.styleLanguages = [] {
+                return QList<WelesSettingsDialog::Choice>{{"c", "C"}, {"cpp", "C++"}, {"python", "Python"}, {"shellscript", "Shell"},
+                                                          {"go", "Go"}, {"rust", "Rust"}, {"javascript", "JavaScript"}};
+            };
+            hooks.styles = [](const QString &lang) {
+                QList<WelesSettingsDialog::Choice> out;
+                for (const auto &c : weles::conventions())
+                    if (c.language == lang) out.append({c.key, c.name});
+                return out;
+            };
+            hooks.setStyle = [this](const QString &lang, const QString &key) { setConvention(lang, key); };
             hooks.setLook = [this](const QString &key) { setLook(key); };
             hooks.setSyntaxTheme = [this](const QString &name) { setSyntaxTheme(name); };
             hooks.createJsonTheme = [this] { createLook(); };
@@ -3864,11 +4184,10 @@ class Weles : public QMainWindow {
                 c.setPosition(all ? target->document()->characterCount() - 1 : end, QTextCursor::KeepAnchor);
             } else
                 c.setPosition(end);
-            c.beginEditBlock();
-            c.insertText(out);
-            c.endEditBlock();
+            target->flashing([&] { c.insertText(out); });
             target->setTextCursor(c);
             message(b.name + " · Ctrl+Z undoes it");
+            changedLines(target);
         });
         p->start(args.first(), args.mid(1));
         if (!in.isEmpty()) p->write(in.toUtf8());
@@ -4008,6 +4327,129 @@ class Weles : public QMainWindow {
             message("Debugging requires Alacritty or a build with libvterm");
 #endif
     }
+    // ---- run ----------------------------------------------------------------------------------------------------
+#ifdef WELES_VTERM
+    QPointer<weles::RunView> runView;
+#endif
+    static weles::RunPlan planFor(const Buffer *b, const QString &built = {}) {
+        return weles::runPlan(b->path.isEmpty() ? "untitled" : b->path, b->lang, b->document()->firstBlock().text(), built);
+    }
+    static bool runnable(const Buffer *b) {
+        const auto plan = b ? planFor(b) : weles::RunPlan{};
+        return !plan.program.isEmpty() || !plan.missing.isEmpty();
+    }
+    void runFile() {
+#ifdef WELES_VTERM
+        auto b = current();
+        if (!b || center->currentWidget() == welcome) return;
+        const auto front = [this] { if (!panel->isVisible() || panel->currentWidget() != runView) showPanel(panel->indexOf(runView)); };
+        if (runView && runView->running()) {
+            front();
+            return message("Still running · Stop ends it");
+        }
+        auto plan = planFor(b);
+        if (!plan.missing.isEmpty()) return message(plan.missing);
+        if (plan.program.isEmpty()) return message("Weles does not know how to run this file · the terminal is under " + keyOf("Terminal"));
+        if ((b->path.isEmpty() || b->newPath || b->document()->isModified()) && !save(b)) return;
+        if (!runView) {
+            runView = new weles::RunView(panel);
+            panel->addTab(runView, "Run");
+            runView->closed = [this] {
+                if (!runView) return;
+                if (panel->currentWidget() == runView) panel->hide();
+                panel->removeTab(panel->indexOf(runView));
+                runView->deleteLater();
+                runView = nullptr;
+                if (current()) current()->setFocus();
+            };
+        }
+        if (column->sizes().value(1) < 290) column->setSizes({column->height() - 290, 290});   // the output and a card under it
+        const auto built = runView->place();
+        if (built.isEmpty()) return message("Cannot make a temporary folder to build in");
+        plan = planFor(b, built);
+        front();
+        QPointer<Buffer> source = b;
+        runView->repeat = [this, source] {
+            if (!source) return message("That file is closed");
+            tabs->setCurrentWidget(source);
+            runFile();
+        };
+        runView->ended = [this, source, folder = plan.folder](const weles::RunResult &r) { ranFile(source, folder, r); };
+        runView->start(plan, built, QFileInfo(b->path).fileName());
+        runView->setFocus();
+        refresh();
+#else
+        message("Running a file needs a build with libvterm");
+#endif
+    }
+#ifdef WELES_VTERM
+    void ranFile(QPointer<Buffer> source, const QString &folder, const weles::RunResult &r) {
+        refresh();
+        if (source && source == practiceTab) steps->tick(weles::FirstSteps::Run);
+        if (runView->isAncestorOf(QApplication::focusWidget()) && current()) current()->setFocus();
+        if (!source || r.stopped || (!r.code && !r.crashed)) return;
+        weles::Explained e;
+        if (r.crashed) e = weles::explainSignal(r.code);
+        else {
+            const auto fault = weles::faultIn(source->lang, weles::withoutEscapes(r.output), folder);
+            if (fault.message.isEmpty()) return;
+            const auto path = QDir(folder).absoluteFilePath(fault.file);
+            const bool here = !fault.file.isEmpty() && QFileInfo(path).canonicalFilePath() == source->path;
+            const auto plain = weles::explain(source->lang, fault.message, here ? fault.line : -1, fault.column, here ? source->lines() : QStringList());
+            const auto where = fault.line < 0 ? QString() : (here ? QString() : QFileInfo(path).fileName() + " · ") + QString("Line %1 · ").arg(fault.line + 1);
+            e.say = where + (plain.known() ? plain.say : fault.message);
+            e.why = plain.why;
+            if (plain.known()) e.original = fault.message;
+            e.button = plain.button;
+            if (!plain.edits.isEmpty()) e.fix = change(source, plain.edits);
+            if (fault.line >= 0 && QFileInfo::exists(path)) e.go = [this, path, fault] {
+                if (auto b = openFile(path)) b->goToLine(fault.line, qMax(0, fault.column));
+            };
+        }
+        runView->card->explain(e);
+    }
+#endif
+    // ---- the first steps ------------------------------------------------------------------------------------------
+    QAction *named(const QString &name) const {
+        for (auto a : commands)
+            if (a->text() == name) return a;
+        return nullptr;
+    }
+    QString keyOf(const QString &name) const { auto a = named(name); return a ? shortcutText(a) : QString(); }
+    void setHints(bool on) {
+        settings.setValue("learn/on", on);
+        hints->setOn(on);
+        if (!on) steps->hide();
+        if (auto a = named("First Steps")) a->setVisible(on);
+        if (center->currentWidget() == welcome) welcome->refresh();
+        if (settingsDialog) settingsDialog->refreshValues();
+    }
+    void firstSteps() {
+        const auto file = weles::practiceFile();
+        const auto folder = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + "/" WELES_DIR "/practice";
+        for (auto b : buffers())
+            if (b->path == QFileInfo(folder + "/" + file.name).canonicalFilePath() && !b->path.isEmpty()) {
+                if (b->document()->isModified()) {
+                    tabs->setCurrentWidget(b);
+                    return message("Save or close " + file.name + " first · the steps start from a fresh one");
+                }
+                closeTab(tabs->indexOf(b));
+                break;
+            }
+        const auto path = weles::writePractice(folder, file);
+        auto b = path.isEmpty() ? nullptr : openFile(path);
+        if (!b) return message("Cannot write the practice file in " + folder);
+        practice = file;
+        practiceTab = b;
+        leaveWelcome();
+        b->goToLine(0, 0);
+        steps->begin({{"Run the file", "It has a mistake in it, so an error comes up below. That is what we want.", keyOf("Run File")},
+                      {"Fix the error", "The card under the output says what is wrong. Press its button, or type the missing sign.", {}},
+                      {"Change many lines", QString("Put “%1” in place of every “%2”: type both, then press All.").arg(file.to, file.from), keyOf("Replace")},
+                      {"Take it back", "Every change can be undone, and the lines it touched light up.", keyOf("Undo")},
+                      {"Save", "The bars beside the numbers mark what is not saved yet. They go away.", keyOf("Save")}});
+        editorRow->setSizes({qMax(300, editorRow->width() - 270), previewAction->isChecked() ? 300 : 0, 270});
+    }
     void openTerminal() {
 #ifdef WELES_VTERM
         if (terminal) {
@@ -4094,9 +4536,17 @@ class Weles : public QMainWindow {
         if (!rows.isEmpty()) palette->open("", rows, "Jump to symbol");
         else message("No symbols in this file");
     }
+    void showUnsaved() {
+        const auto &changes = current()->notSaved();
+        const int n = int(changes.lines.size() + changes.cuts.size());
+        unsavedLabel->setText(QString("●  %1 unsaved").arg(n));
+        unsavedLabel->setToolTip(QString("%1 line%2 not saved yet: the wide bars beside the line numbers").arg(n).arg(n == 1 ? "" : "s"));
+        unsavedLabel->setVisible(n > 0);
+    }
     void updateTrail() {
         auto b = current();
         if (!b) return;
+        showUnsaved();
         const auto path = b->path.isEmpty() ? QString("Untitled") : QDir(workDir()).relativeFilePath(b->path);
         pathButton->setText(pathButton->fontMetrics().elidedText(path.split('/').join("   ›   "), Qt::ElideMiddle,
                                                                  qMax(100, tabs->width() / 2)));
@@ -4163,10 +4613,13 @@ class Weles : public QMainWindow {
                      for (auto p : QFileDialog::getOpenFileNames(this, "Open", root)) openFile(p);
                  }},
                 {"Go to File", "Ctrl+P", [this] { palette->open(""); }},
+                {"First Steps", key("First Steps"), [this] { firstSteps(); }},
                 {"Theme: " + lookName(), key("Theme…"), [this] { pickLook(); }},
                 {QString("Vi Mode: ") + (viAction && viAction->isChecked() ? "On" : "Off"), {}, [this] { viAction->toggle(); }},
                 {"Preferences…", "Ctrl+,", [this] { openSettings(); }},
             };
+            if (!settings.value("learn/on", true).toBool())
+                list.erase(std::remove_if(list.begin(), list.end(), [](const Welcome::Action &a) { return a.label == "First Steps"; }), list.end());
             return list;
         };
         welcome->recent = [this] {
@@ -4222,6 +4675,7 @@ class Weles : public QMainWindow {
             if (requestedBuffer == b) requestedBuffer = nullptr;
             if (editTarget == b) stopEdit();
         };
+        vi->flashing = [b](const std::function<void()> &change) { b->flashing(change); };
         vi->shift = [b](bool in) { b->indentLines(in); };
         vi->search = [this](bool) { openFind(false); };
         vi->searchNext = [this](bool backward) {
@@ -4325,6 +4779,9 @@ class Weles : public QMainWindow {
         finder->setMaximumWidth(330);
         row->setStretchFactor(finder, 2);
         row->addStretch();
+        runButton = button("M7 4L19 12L7 20Z", "Run this file", [this] { runFile(); });
+        runButton->setText("Run");
+        runButton->setObjectName("runFile");
         button("M4 4H20V20H4Z M7 9L10 12L7 15 M12 15H16", "Terminal (Ctrl+`)", [this]{ openTerminal(); });
         button("M4 6L6 8L10 4 M12 6H20 M4 14L6 16L10 12 M12 14H20", "TODOs (Ctrl+Shift+T)", [this]{ showProject(0); });
         button("M3 4H21V20H3Z M15 4V20", "Toggle project (Ctrl+B)", [this]{ sidebarAction->trigger(); });
@@ -4352,6 +4809,9 @@ class Weles : public QMainWindow {
         crumbs->addWidget(symbolButton);
         symbolButton->setObjectName("symbol");
         connect(symbolButton, &QToolButton::clicked, this, [this]{ outline(); });
+        unsavedLabel->setObjectName("unsaved");
+        crumbs->addSpacing(8);
+        crumbs->addWidget(unsavedLabel);
         crumbs->addStretch();
         auto add = new QToolButton;
         add->setText("+");
@@ -4369,6 +4829,7 @@ class Weles : public QMainWindow {
         positionTrail();
     }
     QWidget *trail = nullptr;
+    QLabel *unsavedLabel = new QLabel;
     void positionTrail() {
         auto pages = trail->parentWidget();
         trail->setVisible(showTrailEnabled);
@@ -4452,6 +4913,7 @@ class Weles : public QMainWindow {
         command("Edit", "Indent", {K("Ctrl+]")}, [this] { onBuffer([](Buffer *b) { b->indentLines(true); }); });
         command("Edit", "Outdent", {K("Ctrl+[")}, [this] { onBuffer([](Buffer *b) { b->indentLines(false); }); });
         command("Edit", "Format Document", {K("Ctrl+Shift+I"), K("Alt+Shift+F")}, [this] { formatDocument(); });
+        command("Edit", "Writing Convention…", {}, [this] { pickConvention(); });
         command("Edit", "Trim Trailing Whitespace", {}, [this] { onBuffer([](Buffer *b) { b->trimTrailingWhitespace(); }); });
         command("Edit", "Sort Lines", {K("F9")}, [this] { onBuffer([](Buffer *b) { b->sortLines(); }); });
         command("Edit", "Upper Case", {}, [this] { onBuffer([](Buffer *b) { b->transformCase(true); }); });
@@ -4527,7 +4989,7 @@ class Weles : public QMainWindow {
         rulerAction = toggle("View", QString("Ruler at Column %1").arg(rulerColumn), {}, settings.value("ruler", false).toBool(), [this](bool on) {
             settings.setValue("ruler", on);
             for (auto b : buffers()) {
-                b->ruler = on ? rulerColumn : 0;
+                b->ruler = rulerFor(b);
                 b->refreshGutter();
             }
             if (settingsDialog) settingsDialog->refreshValues();
@@ -4590,6 +5052,14 @@ class Weles : public QMainWindow {
             command("ZORIA", "Add Selection to Today…", {}, [this]{ desktopTask(); });
         }
         // Debug
+        command("Debug", "Run File", {K("Ctrl+F5")}, [this] { runFile(); });
+        command("Debug", "Stop Running", {K("Shift+F5")}, [this] {
+#ifdef WELES_VTERM
+            if (runView && runView->running()) return runView->stop();
+#endif
+            message("Nothing is running");
+        });
+        menus["Debug"]->addSeparator();
         command("Debug", "Debug Executable…", {K("F5")}, [this] { debugProgram(); });
         // Assistant
         command("Assistant", "Open Assistant", {K("Ctrl+K, Ctrl+A")}, [this] { showAi(); });
@@ -4634,6 +5104,7 @@ class Weles : public QMainWindow {
             });
         // Help
         command("Help", "Welcome", {}, [this] { showWelcome(); });
+        command("Help", "First Steps", {}, [this] { firstSteps(); })->setVisible(settings.value("learn/on", true).toBool());
         command("Help", "Keyboard Shortcuts", {}, [this] { openSettings(5); });
         command("Help", "About Weles", {}, [this] {
             prompt->choose(welesZoria ? "Weles — ZORIA's text and code editor" : "Weles — text and code editor",
@@ -4644,6 +5115,12 @@ class Weles : public QMainWindow {
                                                 : "Ctrl+Enter on a file name or a link opens it.")
                            + " Vi mode: Settings → Vi Mode.", {"OK"});
         });
+        hints->add("undo", named("Undo"));
+        hints->add("run", named("Run File"));
+        hints->add("problem", named("Next Problem"));
+        hints->add("commands", named("Command Palette…"));
+        hints->add("move", named("Move Line Up"), "Alt+↑ ↓");
+        hints->setOn(settings.value("learn/on", true).toBool());
         setAiEnabled(aiEnabled);
         if (welesZoria && !zoriaPanelEnabled) {
             menus["ZORIA"]->menuAction()->setVisible(false);
@@ -4771,7 +5248,14 @@ class Weles : public QMainWindow {
         panel->setCornerWidget(hidePanel);
         connect(panel,&QTabWidget::currentChanged,this,[this](int i){ if (i>=2) panel->currentWidget()->setFocus(); });
         problems->setObjectName("diagnostics");
-        panel->addTab(problems, "Problems");
+        auto listed = new QWidget;
+        auto pile = new QVBoxLayout(listed);
+        pile->setContentsMargins(0, 0, 0, 0);
+        pile->setSpacing(0);
+        pile->addWidget(problems, 1);
+        pile->addWidget(problemCard);
+        connect(problems, &QListWidget::currentItemChanged, this, [this] { showProblem(); });
+        panel->addTab(listed, "Problems");
         auto page = new QWidget;
         page->setObjectName("searchpage");
         auto layout = new QVBoxLayout(page);
@@ -4865,11 +5349,13 @@ class Weles : public QMainWindow {
     void buildStatusBar() {
         statusBar()->setSizeGripEnabled(false);
         statusBar()->addWidget(diagButton);
-        for (auto b : {serverButton, posButton, indentButton, eolButton, langButton})
+        statusBar()->addWidget(hints);
+        hints->hide();
+        for (auto b : {serverButton, posButton, indentButton, eolButton, langButton, styleButton})
             statusBar()->addPermanentWidget(b);
         statusBar()->addPermanentWidget(viLabel);   // permanent: a passing message does not cover the mode
         viLabel->hide();
-        for (auto b : {diagButton, branchButton, serverButton, langButton, indentButton, eolButton, posButton}) {
+        for (auto b : {diagButton, branchButton, serverButton, langButton, indentButton, eolButton, posButton, styleButton}) {
             b->setAutoRaise(true);
             b->setFocusPolicy(Qt::NoFocus);
         }
@@ -4884,6 +5370,7 @@ class Weles : public QMainWindow {
         eolButton->setToolTip("Line endings — click to toggle LF/CRLF");
         posButton->setToolTip("Go to line (Ctrl+G)");
         connect(diagButton, &QToolButton::clicked, this, [this] { showPanel(0); });
+        connect(styleButton, &QToolButton::clicked, this, [this] { current() && current()->notes.size() ? showPanel(0) : pickConvention(); });
         connect(langButton, &QToolButton::clicked, this, [this] { pickLanguage(); });
         connect(indentButton, &QToolButton::clicked, this, [this] { pickIndent(); });
         connect(posButton, &QToolButton::clicked, this, [this] { palette->open(":"); });
@@ -4964,10 +5451,10 @@ public:
         b->crlf = bytes.contains("\r\n");
         b->setPlainText(decode(bytes));
         b->document()->setModified(false);
+        b->markSaved();
         b->detectLanguage();
         b->autoClose = pairsAction->isChecked();
         b->guides = guidesAction->isChecked();
-        b->ruler = rulerAction->isChecked() ? rulerColumn : 0;
         b->useTabs = defaultUseTabs;
         b->indentWidth = defaultIndentWidth;
         b->setWrap(wrapAction->isChecked());
@@ -4975,8 +5462,16 @@ public:
         b->diagnosticOverrides = selectedLook() ? selectedLook()->diagnostics : QJsonObject{};
         b->themedBase = !look.isEmpty();
         b->applyTheme(theme, fontSize(), syntaxTheme, editorFontFamily);
-        if (autoDetectIndent)
-            b->detectIndent();
+        b->wording = [this, b](const QJsonObject &d) { return plainWords(b, d); };
+        b->pasted = [this, b](const QString &text) {
+            if (text.count('\n') == 1 && text.endsWith('\n')) hints->offer("move", "Move a line up or down with");
+            else if (text.contains('\n')) changedLines(b);
+        };
+        b->undone = [this, b] { if (b == practiceTab) steps->tick(weles::FirstSteps::Undo); };
+        b->styleTimer.setSingleShot(true);
+        b->styleTimer.setInterval(500);
+        connect(&b->styleTimer, &QTimer::timeout, b, [this, b] { checkStyleSoon(b); });
+        applyConvention(b, true);
         b->route = [this, b] { route(b); };
 #ifdef WELES_ZORIA
         b->setContextMenuPolicy(Qt::CustomContextMenu);
@@ -4989,8 +5484,10 @@ public:
         b->zoomed = [this](int d) { applyZoom(d); };
         connect(b->document(), &QTextDocument::modificationChanged, this, [this, b](bool changed) {
             title(b);
+            b->markUnsaved();
             if (!changed) recovery.forget(b);
         });
+        b->unsavedChanged = [this, b] { if (b == current()) showUnsaved(); };
         connect(b, &Buffer::cursorPositionChanged, this, [this, b] {
             if (b == current())
                 refresh();
@@ -5009,6 +5506,8 @@ public:
             if ((removed || added) && themeDocument(b)) previewLookTimer.start();
             if ((removed || added) && !b->lang.isEmpty())
                 b->debounce.start();
+            if ((removed || added) && conventionOf(b)) b->styleTimer.start();
+            if (b == practiceTab && !steps->done(weles::FirstSteps::Fix) && b->lines().contains(practice.mended)) steps->tick(weles::FirstSteps::Fix);
             if (b == current()) symbolTimer.start();
             if (b == current() && fileTaskStatus->isVisible()) todoTimer.start();
             if (b == current() && preview->isVisible())
@@ -5084,7 +5583,7 @@ public:
 #ifdef WELES_SYNTAX
         if (!u.syntax.isEmpty()) {
             b->syntaxName = u.syntax;
-            if (b->lang.isEmpty() || b->lang == "plaintext") b->lang = u.syntax.toLower().replace(' ', '-');
+            if (b->lang.isEmpty() || b->lang == "plaintext") b->lang = languageOf(u.syntax);
             b->rehighlightDefinition();
         }
 #endif
@@ -5211,6 +5710,7 @@ public:
         connect(center, &QStackedWidget::currentChanged, this, [this] { welcomeShown(center->currentWidget() == welcome); });
         editorRow->addWidget(center);
         editorRow->addWidget(preview);
+        editorRow->addWidget(steps);
         editorRow->setChildrenCollapsible(false);
         preview->setOpenExternalLinks(true);
         preview->hide();
