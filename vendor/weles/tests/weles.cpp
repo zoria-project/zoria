@@ -66,9 +66,317 @@ struct IntegrationTest {
         check(!vi->enabled() && !b->completing(),"ordinary Escape without Vi");
         b->document()->setModified(false);
     }
+    // copies of unsaved text (weles_recover.hpp). A window that is destroyed without closing stands for one that crashed.
+    static void recovery() {
+        const auto home = QStandardPaths::writableLocation(QStandardPaths::GenericStateLocation) + "/" WELES_HOME "/weles-recovery";
+        auto copies = [home] {
+            int n = 0;
+            for (const auto &d : QDir(home).entryList(QDir::Dirs | QDir::NoDotAndDotDot))
+                n += int(QDir(home + "/" + d).entryList({"*.json"}, QDir::Files).size());
+            return n;
+        };
+        QDir(home).removeRecursively();
+        QTemporaryDir tmp;
+        const auto put = [&](const QString &name, const QByteArray &bytes) {
+            QFile f(tmp.filePath(name));
+            check(f.open(QIODevice::WriteOnly) && f.write(bytes) == bytes.size(), "recovery fixture");
+            f.close();
+            return QFileInfo(f).canonicalFilePath();
+        };
+        const auto get = [](const QString &path) { QFile f(path); return f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray("?"); };
+        const auto one = put("one.txt", "first\r\nsecond\r\n"), two = put("two.txt", "kept\n"), gone = put("gone.txt", "old\n");
+        const auto pasted = QString::fromUtf8("no-break\u00a0space, zażółć");
+        auto type = [](Buffer *b, const QString &text) {
+            b->moveCursor(QTextCursor::End);
+            b->textCursor().insertText(text);
+        };
+        {
+            Weles win;
+            win.restoreSessionEnabled = false;
+            win.show();
+            type(win.openFile(one), "third");
+            type(win.openFile(gone), "newer\n");
+            auto saved = win.openFile(two);
+            type(saved, "and saved\n");
+            auto untitled = win.openFile();
+            type(untitled, pasted);
+            check(copies() == 0, "no copy before its time");
+            waitFor([&] { return copies() == 4; }, "a copy of every changed document, on its own");
+            const auto dir = home + "/" + QDir(home).entryList(QDir::Dirs | QDir::NoDotAndDotDot).value(0);
+            struct stat st{};
+            check(::stat(QFile::encodeName(dir).constData(), &st) == 0 && (st.st_mode & 0777) == 0700, "the folder is private");
+            check(win.save(saved), "save");
+            win.recovery.settle();
+            check(copies() == 3, "a saved document has no copy");
+            type(untitled, "!");               // typed right before the end: the last flush has it
+            Weles other;                       // a window beside one that is open is not offered that one's text
+            check(other.recovery.left().isEmpty(), "an open window's copies are its own");
+            type(other.openFile(), "discarded");
+            other.recovery.flush();
+            other.recovery.settle();
+            check(copies() == 4, "the second window has its own copy");
+            for (auto b : other.buffers()) b->document()->setModified(false);
+            check(other.close(), "close the second window");
+            other.recovery.settle();
+            check(copies() == 3, "a window that closed leaves nothing");
+        }
+        check(get(one) == "first\r\nsecond\r\n" && get(two) == "kept\nand saved\n", "the files on disk are untouched");
+        put("gone.txt", "changed by someone else\n");
+        {   // Not Now keeps them for the next start
+            Weles win;
+            win.show();
+            QTimer::singleShot(100, &win, [&win] { QTest::keyClick(win.findChild<QFrame *>("prompt"), Qt::Key_Escape); });
+            win.recoverUnsaved();
+            check(copies() == 3 && win.buffers().size() <= 1, "Not Now changes nothing");
+        }
+        {
+            Weles win;
+            win.show();
+            QTimer::singleShot(100, &win, [&win] { win.findChild<QPushButton *>("primary")->click(); });
+            win.recoverUnsaved();
+            check(win.buffers().size() == 3, "every document is back, in no spare tab");
+            auto b = win.openFile(one);
+            check(b->document()->isModified() && b->toPlainText() == "first\nsecond\nthird" && b->bytes().contains("\r\n"), "the text and its line ends");
+            check(get(one) == "first\r\nsecond\r\n", "restoring writes no file");
+            check(copies() == 3, "restored text has its copies again, and only those");
+            b->undo();
+            check(b->toPlainText() == "first\nsecond\n", "Undo gives back the file on disk");
+            b->redo();
+            check(win.save(b) && get(one) == "first\r\nsecond\r\nthird", "saved after restoring");
+            Buffer *untitled = nullptr;
+            for (auto x : win.buffers()) if (x->path.isEmpty()) untitled = x;
+            check(untitled && untitled->bytes() == (pasted + "!").toUtf8(), "an untitled document, to the last letter");
+            auto moved = win.openFile(gone);
+            QTimer::singleShot(100, &win, [&win] { QTest::keyClick(win.findChild<QFrame *>("prompt"), Qt::Key_Escape); });
+            check(!win.save(moved) && get(gone) == "changed by someone else\n", "a file that changed since is not overwritten unasked");
+            check(win.recovery.left().isEmpty(), "nothing left behind");
+            win.recovery.setEnabled(false, win.buffers());
+            win.recovery.settle();
+            check(copies() == 0, "switched off: no copies");
+            win.recovery.setEnabled(true, win.buffers());
+        }
+        {   // the review: one restored, then the rest discarded, which takes two clicks
+            Weles win;
+            win.show();
+            auto review = [&win](std::function<void(weles::RecoverDialog *)> act) {
+                QTimer::singleShot(100, &win, [&win, act] {
+                    auto d = static_cast<weles::RecoverDialog *>(win.findChild<QDialog *>("recover"));
+                    check(d, "the review opened");
+                    act(d);
+                });
+                win.recoverUnsaved(true);
+            };
+            check(win.recovery.left().size() == 2, "two documents left");
+            review([&](weles::RecoverDialog *d) {
+                auto list = d->findChild<QListWidget *>("recoverList");
+                auto diff = d->findChild<QPlainTextEdit *>("recoverDiff");
+                for (int i = 0; i < list->count(); ++i) {
+                    list->setCurrentRow(i);
+                    if (list->item(i)->text().startsWith("gone.txt"))
+                        check(diff->toPlainText().contains("-changed by someone else") && diff->toPlainText().contains("+newer") &&
+                              d->findChild<QLabel *>("recoverAbout")->text().contains("changed on disk"), "the review shows both sides");
+                    else list->item(i)->setCheckState(Qt::Unchecked);
+                }
+                d->findChild<QPushButton *>("recoverRestore")->click();
+            });
+            check(win.current()->path == gone && copies() == 2, "only the one that was chosen");
+            review([&](weles::RecoverDialog *d) {
+                auto drop = d->findChild<QPushButton *>("recoverDiscard");
+                drop->click();
+                check(d->isVisible(), "discarding is asked twice");
+                drop->click();
+            });
+            check(copies() == 1, "the other one is discarded");
+            win.current()->document()->setModified(false);
+            check(win.close(), "close after recovery");
+        }
+        check(copies() == 0 && QDir(home).entryList(QDir::Dirs | QDir::NoDotAndDotDot | QDir::Hidden).isEmpty(), "no folders left over");
+        check(weles::lineDiff("a\nb\nc", "a\nx\nc") == QStringList({" a", "-b", "+x", " c"}), "line diff");
+        check(weles::lineDiff("1\n2\n3\n4\n5\n6", "1\n2\n3\n4\n5\n6\n7") == QStringList({"⋯", " 4", " 5", " 6", "+7"}), "line diff context");
+    }
+    // a turn that brings no whole answer: the conversation goes on, whatever the reason
+    static void answers() {
+        QTcpServer server;
+        check(server.listen(QHostAddress::LocalHost), "assistant fixture");
+        const auto url = "http://127.0.0.1:" + QByteArray::number(server.serverPort());
+        qputenv("ANTHROPIC_BASE_URL", url);
+        qputenv("ANTHROPIC_API_KEY", "test");
+        Weles win;
+        win.show();
+        win.setAiEnabled(true);
+        auto panel = win.aiPanel;
+        auto ai = panel->ai;
+        panel->withFile->setChecked(false);
+        QByteArray request;
+        QTcpSocket *socket = nullptr;
+        auto ask = [&](const QString &q) {
+            panel->input->setPlainText(q);
+            panel->submit();
+            check(panel->input->toPlainText().isEmpty(), "the question left the box");
+            waitFor([&] { return server.hasPendingConnections(); }, "assistant request");
+            socket = server.nextPendingConnection();
+            request.clear();
+            waitFor([&] {
+                request += socket->readAll();
+                const int body = request.indexOf("\r\n\r\n") + 4;
+                static const QRegularExpression length("content-length: (\\d+)", QRegularExpression::CaseInsensitiveOption);
+                const auto m = length.match(QString::fromLatin1(request.left(body)));
+                return body > 3 && m.hasMatch() && request.size() - body >= m.captured(1).toInt();
+            }, "assistant payload");
+            return QJsonDocument::fromJson(request.mid(request.indexOf("\r\n\r\n") + 4)).object();
+        };
+        auto say = [&](const QByteArray &body, const QByteArray &status = "200 OK") {
+            socket->write("HTTP/1.1 " + status + "\r\nConnection: close\r\n\r\n" + body);
+            socket->disconnectFromHost();
+            waitFor([&] { return !ai->busy(); }, "the turn ends");
+        };
+        // what a provider takes: the turns alternate, from the user to the user, and none is empty
+        auto sound = [&](const QJsonObject &body, int size, const char *what) {
+            const auto list = body[body.contains("input") ? "input" : "messages"].toArray();
+            bool ok = list.size() == size;
+            for (int i = 0; i < list.size(); ++i) {
+                const auto m = list[i].toObject();
+                ok &= m["role"] == (i % 2 ? "assistant" : "user");
+                if (m["content"].isString()) ok &= !m["content"].toString().trimmed().isEmpty();
+                else {
+                    const auto blocks = m["content"].toArray();
+                    ok &= !blocks.isEmpty() && blocks.last().toObject()["type"] == "text";
+                    for (auto b : blocks) ok &= b.toObject()["type"] != "text" || !b.toObject()["text"].toString().trimmed().isEmpty();
+                }
+            }
+            check(ok, what);
+        };
+        auto event = [](const QByteArray &json) { return "data: " + json + "\n\n"; };
+        auto block = [&](int i, const QByteArray &type, const QByteArray &text) {
+            const auto n = QByteArray::number(i);
+            return event("{\"type\":\"content_block_start\",\"index\":" + n + ",\"content_block\":{\"type\":\"" + type + "\"" +
+                         (type == "text" ? ",\"text\":\"\"" : type == "thinking" ? ",\"thinking\":\"\",\"signature\":\"\"" : "") + "}}") +
+                   (text.isEmpty() ? QByteArray() : event("{\"type\":\"content_block_delta\",\"index\":" + n + ",\"delta\":{\"type\":\"" +
+                         (type == "text" ? "text_delta\",\"text\":\"" : "signature_delta\",\"signature\":\"") + text + "\"}}"));
+        };
+        auto over = [&](const QByteArray &reason, const QByteArray &more = {}) {
+            return event("{\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"" + reason + "\"" + more + "}}") +
+                   event("{\"type\":\"message_stop\"}");
+        };
+        auto page = [&] { return panel->log->toPlainText(); };
+        auto returned = [&](const QString &q) { return panel->input->toPlainText() == q; };
+
+        ai->model = {"anthropic", "fixture"};
+        sound(ask("one"), 1, "the first question");
+        say(block(0, "thinking", "sig") + block(1, "text", "first answer") + over("end_turn"));
+        check(ai->turns() == 2 && page().contains("first answer") && returned(""), "a whole answer");
+        // refused before a word, refused half way, nothing at all, only thinking, an error, a server gone
+        const QList<QPair<QByteArray, QString>> nothing{
+            {over("refusal", ",\"stop_details\":{\"type\":\"refusal\",\"category\":\"cyber\"}"), "declined to answer (cyber)"},
+            {block(0, "text", "half a refusal") + over("refusal", ",\"stop_details\":null"), "declined to answer"},
+            {over("end_turn"), "gave no answer"},
+            {block(0, "text", "") + over("end_turn"), "gave no answer"},
+            {block(0, "thinking", "sig") + over("max_tokens"), "length limit before answering"},
+            {QByteArray(), "broke off"},
+            {event("{\"type\":\"error\",\"error\":{\"message\":\"Overloaded\"}}"), "Overloaded"}};
+        for (const auto &[body, why] : nothing) {
+            sound(ask("two"), 3, "a request after a turn without an answer");
+            say(body);
+            check(ai->turns() == 2 && page().contains(why) && returned("two"), qPrintable("nothing came: " + why));
+            check(!page().contains("half a refusal"), "a refused half is thrown away");
+        }
+        ask("two");
+        say("{\"error\":{\"message\":\"too many requests\"}}", "429 Too Many Requests");
+        check(ai->turns() == 2 && page().contains("too many requests") && returned("two"), "an HTTP error gives the question back");
+        // half an answer stays, and the next question builds on it
+        ask("two");
+        say(block(0, "thinking", "sig") + block(1, "text", "half an"));
+        check(ai->turns() == 4 && page().contains("half an") && page().contains("broke off") && returned(""), "a broken answer is kept");
+        auto body = ask("three");
+        sound(body, 5, "a request after a broken answer");
+        check(body["messages"].toArray()[3].toObject()["content"] == "half an", "the half goes along as text");
+        socket->write("HTTP/1.1 200 OK\r\n\r\n" + block(0, "text", "```\\nstopped here"));
+        waitFor([&] { return panel->live.contains("stopped"); }, "the answer grows");
+        panel->sendButton->click();
+        check(!ai->busy() && ai->turns() == 6 && page().contains("stopped here") && page().contains("Stopped") && returned(""), "Stop keeps what came");
+        ask("four");
+        QTest::keyClick(panel->input, Qt::Key_Escape);
+        check(!ai->busy() && ai->turns() == 6 && returned("four"), "Stop before a word gives the question back");
+        // a server that went silent
+        ai->patience = 300;
+        ask("four");
+        waitFor([&] { return !ai->busy(); }, "silence ends");
+        check(ai->turns() == 6 && page().contains("sent nothing for") && returned("four"), "silence gives the question back");
+        ai->patience = 0;
+        // a fallback model took over half way: the marks stay, the thinking before them does not
+        ask("four");
+        say(block(0, "thinking", "old") + block(1, "text", "begun") + block(2, "fallback", "") + block(3, "thinking", "new") +
+            block(4, "text", " and finished") + block(5, "text", "") + over("end_turn"));
+        body = ask("five");
+        sound(body, 9, "a request after a fallback");
+        QStringList kinds;
+        for (auto b : body["messages"].toArray()[7].toObject()["content"].toArray()) kinds << b.toObject()["type"].toString();
+        check(kinds == QStringList({"text", "fallback", "thinking", "text"}), "a fallback answer as the API takes it");
+        say(block(0, "text", "fine") + over("end_turn"));
+        ai->model.name = "claude-haiku-fixture";
+        body = ask("six");
+        check(!request.contains("anthropic-beta") && body["messages"].toArray()[7].toObject()["content"] == "begun and finished",
+              "no fallback marks without their header");
+        say(block(0, "text", "six is fine") + over("end_turn"));
+        // another provider: asked first, then the whole conversation in plain text
+        ai->ollama = url;
+        auto answer = [&](int button) {
+            QTimer::singleShot(50, &win, [&win, button] {
+                auto card = win.findChild<QFrame *>("prompt");
+                for (auto b : card->findChildren<QPushButton *>())
+                    if (b->text() == QStringList({"Take It Along", "New Chat", "Cancel"})[button]) return b->click();
+                check(false, "the question about the conversation");
+            });
+            win.setAiModel({"ollama", "fixture"});
+        };
+        answer(2);
+        check(ai->model.provider == "anthropic" && ai->turns() == 12, "Cancel changes nothing");
+        answer(0);
+        check(ai->model.provider == "ollama" && ai->turns() == 12, "the conversation comes along");
+        body = ask("seven");
+        const auto list = body["messages"].toArray();
+        check(list.size() == 14 && list[2].toObject()["content"] == "first answer", "Claude's blocks as plain text");
+        say("{\"message\":{\"content\":\"\"},\"done\":true,\"done_reason\":\"stop\"}\n");
+        check(ai->turns() == 12 && page().contains("gave no answer") && returned("seven"), "an empty local answer");
+        ask("seven");
+        say("{\"message\":{\"content\":\"half\"}}\n");
+        check(ai->turns() == 14 && page().contains("broke off"), "a local answer cut short");
+        // the providers' own words for no
+        ai->answer.clear();
+        ai->read("");
+        ai->model = {"google-free", "fixture"};
+        ai->read("data: {\"promptFeedback\":{\"blockReason\":\"SAFETY\"}}\n");
+        check(ai->stopReason == "refusal" && ai->declined == "SAFETY", "Gemini blocks a question");
+        ai->model = {"openai", "fixture"};
+        ai->read("data: {\"type\":\"response.incomplete\",\"response\":{\"incomplete_details\":{\"reason\":\"max_output_tokens\"}}}\n");
+        check(ai->stopReason == "max_tokens" && ai->errorText.isEmpty(), "OpenAI's length limit");
+        // an edit takes a whole answer or none: a refusal must never land in the code
+        Ai edit;
+        edit.model = {"anthropic", "fixture"};
+        QString got, why;
+        edit.finished = [&](const QString &s) { got = s; };
+        edit.failed = [&](const QString &s) { why = s; };
+        for (const auto &reason : {"refusal", "max_tokens"}) {
+            got.clear(); why.clear();
+            edit.once("code", "test");
+            waitFor([&] { return server.hasPendingConnections(); }, "edit request");
+            socket = server.nextPendingConnection();
+            waitFor([&] { return socket->bytesAvailable() > 0; }, "edit payload");
+            QTest::qWait(50);
+            socket->write("HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n" + block(0, "text", "int x") + over(reason));
+            socket->disconnectFromHost();
+            waitFor([&] { return !edit.busy(); }, "the edit ends");
+            check(got.isEmpty() && !why.isEmpty(), "half an edit is no edit");
+        }
+        qunsetenv("ANTHROPIC_BASE_URL");
+        qunsetenv("ANTHROPIC_API_KEY");
+        panel->clear();
+        for (auto b : win.buffers()) b->document()->setModified(false);
+    }
     static void inlineMi() {
         Weles win;
         win.show();
+        check(win.menuBar() == win.menuWidget() && win.projectButton->window() == &win, "menuBar() leaves the header alone");
         win.setAiEnabled(true);
         auto b = win.openFile();
         win.center->setCurrentWidget(win.tabs);
@@ -107,7 +415,7 @@ struct IntegrationTest {
         };
         request();
         auto socket = receive();
-        socket->write("HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n{\"message\":{\"content\":\"42;\\nextra\"}}\n");
+        socket->write("HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n{\"message\":{\"content\":\"42;\\nextra\"},\"done\":true}\n");
         socket->disconnectFromHost();
         waitFor([&]{return b->ghost=="42;";},"inline response");
         check(b->toPlainText()==original,"preview only");
@@ -158,7 +466,7 @@ struct IntegrationTest {
             dlg->findChild<QPushButton *>("miAccept")->click();
         });
         review.start(20);
-        socket->write("HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n{\"message\":{\"content\":\"new\"}}\n");
+        socket->write("HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n{\"message\":{\"content\":\"new\"},\"done\":true}\n");
         socket->disconnectFromHost();
         waitFor([&]{return b->toPlainText()=="prefix new";},"review applies selection");
         b->undo();
@@ -977,7 +1285,9 @@ int main(int argc, char **argv) {
     check(win.windowTitle().contains("Weles"), "editor title");
     IntegrationTest::workspaceEdits();
     IntegrationTest::themes();
+    IntegrationTest::recovery();
     IntegrationTest::viEscape();
+    IntegrationTest::answers();
     IntegrationTest::inlineMi();
 #ifdef WELES_ZORIA
     if (QFileInfo::exists("/dev/fuse")) IntegrationTest::fileServer();

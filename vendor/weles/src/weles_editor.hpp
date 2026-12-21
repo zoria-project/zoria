@@ -830,8 +830,7 @@ public:
             decorateTimer.start();
         });
     }
-    void applyTheme(const apptheme::Theme &t, int pixelSize, const QString &syntaxTheme = {}, const QString &fontOverride = {}) {
-        theme = t;
+    static QFont codeFont(const apptheme::Theme &t, int pixelSize, const QString &fontOverride) {
         auto f = QFontDatabase::systemFont(QFontDatabase::FixedFont);
         if (!fontOverride.isEmpty() && QFontDatabase::families().contains(fontOverride))
             f = QFont(fontOverride);
@@ -839,6 +838,11 @@ public:
             f = QFont(t.font);
         f.setStyleHint(QFont::Monospace);
         f.setPixelSize(pixelSize);
+        return f;
+    }
+    void applyTheme(const apptheme::Theme &t, int pixelSize, const QString &syntaxTheme = {}, const QString &fontOverride = {}) {
+        theme = t;
+        const auto f = codeFont(t, pixelSize, fontOverride);
         setFont(f);
         popup->setFont(f);
         setTabStopDistance(space() * indentWidth);

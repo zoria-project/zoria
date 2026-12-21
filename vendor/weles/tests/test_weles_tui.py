@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Exercise real ncurses input with a private PTY, home and settings."""
+import json
 import os
 import pty
 import select
@@ -13,7 +14,7 @@ from pathlib import Path
 binary = Path(__file__).resolve().parents[1] / "bin/weles"
 
 
-def edit(root, args, actions, ready=b"WELES"):
+def edit(root, args, actions, ready=b"WELES", kill=False):
     pid, fd = pty.fork()
     if not pid:
         os.chdir(root)
@@ -47,6 +48,8 @@ def edit(root, args, actions, ready=b"WELES"):
                 continue
             os.write(fd, data.encode())
             drain(.15)
+        if kill:                 # the finally below ends it with SIGKILL, in the middle of its work
+            return bytes(output)
         for _ in range(50):
             drain(.1)
             p, status = os.waitpid(pid, os.WNOHANG)
@@ -110,6 +113,22 @@ with tempfile.TemporaryDirectory() as d:
                                 input=b"break main\nshow args\nquit\n", capture_output=True, timeout=10)
         assert result.returncode == 0 and b"Breakpoint 1" in result.stdout and b"--tui" in result.stdout, result
         edit(root, ["--debug", str(program)], ["quit\r"], ready=b"(gdb)")
+    # killed with unsaved text: the copy is there, the file is untouched, and the next start says so
+    copies = lambda: list((root/".local/state/weles/weles-recovery").glob("*/*.json"))
+    lost = root/"lost.txt"
+    lost.write_text("on disk\n")
+    assert not copies(), "every window before this one closed"
+    edit(root, ["lost.txt"], ["Łódź tonie ", 3.0], kill=True)
+    assert lost.read_text() == "on disk\n"
+    left, = copies()
+    kept = json.loads(left.read_text())
+    assert kept["path"] == str(lost.resolve()) and kept["text"] == "Łódź tonie on disk\n", kept
+    assert left.parent.stat().st_mode & 0o777 == 0o700
+    screen = edit(root, ["a.txt"], [.3, "\x11"])
+    assert b"1 unsaved from last time" in screen, screen[-500:]
+    assert copies() == [left], "looking does not use it up"
+    edit(root, ["a.txt"], ["discarded", 3.0, "\x11\x11"])
+    assert copies() == [left], "edits given up on purpose leave no copy"
     themed = root/"themed"
     themed.mkdir(mode=0o700)
     themes = themed/".config/weles/themes"

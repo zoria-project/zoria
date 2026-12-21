@@ -20,6 +20,7 @@ constexpr bool welesZoria = false;
 #include "weles_lsp.hpp"
 #include "weles_palette.hpp"
 #include "weles_prompt.hpp"
+#include "weles_recover.hpp"
 #include "weles_vi.hpp"
 #include "weles_welcome.hpp"
 #include "weles_ai.hpp"
@@ -277,6 +278,7 @@ class Weles : public QMainWindow {
     bool showTrailEnabled = true;
     bool showStatusBarEnabled = true;
     bool restoreSessionEnabled = true;
+    weles::Recovery recovery;                // copies of unsaved text, for a window that never got to close
     bool autoGitRootEnabled = true;
     bool welcomeEnabled = true;
     bool aiEnabled = true;
@@ -1822,7 +1824,14 @@ class Weles : public QMainWindow {
     }
     void setAiModel(const Ai::Model &m) {
         if (aiPanel->ai->busy()) return message("Stop the current response first");
-        if (aiPanel->ai->model.provider != m.provider) aiPanel->clear();
+        if (aiPanel->ai->model.provider != m.provider && aiPanel->ai->turns()) {
+            // the next request would send all of it, files included, to someone who has not seen it
+            const int answer = prompt->choose("Take this conversation along?", "Your next question would send all of it, "
+                                              "with the files you included, to " + m.label() + ".",
+                                              {"Take It Along", "New Chat", "Cancel"});
+            if (answer < 0 || answer == 2) return;
+            if (answer == 1) aiPanel->clear();
+        }
         stopEdit();
         aiPanel->ai->model = m;
         settings.setValue("ai/provider", m.provider);
@@ -1907,7 +1916,7 @@ class Weles : public QMainWindow {
         if (!key.trimmed().isEmpty() && !welessecrets::save(profile,key.trimmed().toUtf8()))
             return message("Cannot save key · check secret-tool and unlock the system keyring");
         settings.setValue("ai/model/"+profile,model);
-        if (aiPanel->ai->model.provider==profile) { aiPanel->clear(); setAiModel({profile,model}); }
+        if (aiPanel->ai->model.provider==profile) setAiModel({profile,model});
         message(label + " configured");
     }
     void askClaudeKey() {
@@ -3070,6 +3079,7 @@ class Weles : public QMainWindow {
                 return;
             }
         saveSession();
+        recovery.stop();
         e->accept();
     }
     void closeTab(int i) {
@@ -3077,6 +3087,7 @@ class Weles : public QMainWindow {
         if (!b || !confirm(b))
             return;
         b->debounce.stop();
+        recovery.forget(b);
         if (auto lsp = lspOf(b))
             lsp->closeFile(b->uri());
         if (!b->path.isEmpty()) {
@@ -3614,6 +3625,10 @@ class Weles : public QMainWindow {
             hooks.setRestoreSession = [this](bool on) {
                 restoreSessionEnabled = on;
                 settings.setValue("session/restore", on);
+            };
+            hooks.setRecover = [this](bool on) {
+                settings.setValue("session/recover", on);
+                recovery.setEnabled(on, buffers());
             };
             hooks.setAutoGitRoot = [this](bool on) {
                 autoGitRootEnabled = on;
@@ -4256,8 +4271,23 @@ class Weles : public QMainWindow {
             it.key()->setIcon(QIcon(image));
         }
     }
+    // The bar on top is a QMenuBar to Qt, with the buttons for its content. A plain widget does not last there: whoever
+    // calls menuBar() (KDE's Breeze style does, on the first show) gets a new empty bar, and Qt deletes the widget.
+    struct Header : QMenuBar {
+        Header() { setNativeMenuBar(false); }
+        QSize sizeHint() const override { return layout() ? layout()->sizeHint() : QSize(); }
+        QSize minimumSizeHint() const override { return layout() ? layout()->minimumSize() : QSize(); }
+        int heightForWidth(int) const override { return -1; }
+        bool eventFilter(QObject *, QEvent *) override { return false; }   // Alt alone must not take the focus
+        void paintEvent(QPaintEvent *) override {
+            QPainter p(this);
+            QStyleOption o;
+            o.initFrom(this);
+            style()->drawPrimitive(QStyle::PE_Widget, &o, &p, this);
+        }
+    };
     void buildChrome() {
-        auto header = new QWidget;
+        auto header = new Header;
         header->setObjectName("workspaceBar");
         auto row = new QHBoxLayout(header);
         row->setContentsMargins(8, 4, 8, 4);
@@ -4377,6 +4407,7 @@ class Weles : public QMainWindow {
                 reload(b, f.readAll());
             });
         });
+        command("File", "Recover Unsaved Changes…", {}, [this] { recoverUnsaved(true); });
         menus["File"]->addSeparator();
         command("File", "Close Tab", {K("Ctrl+W"), K("Ctrl+F4")}, [this] { closeTab(tabs->currentIndex()); });
         command("File", "Close Other Tabs", {}, [this] { closeOthers(tabs->currentIndex()); });
@@ -4956,7 +4987,10 @@ public:
         b->hover = [this, b](QPoint global, int line, int col, QString diag) { hoverAt(b, global, line, col, diag); };
         b->openUrls = [this](QList<QUrl> urls) { openUrls(urls); };
         b->zoomed = [this](int d) { applyZoom(d); };
-        connect(b->document(), &QTextDocument::modificationChanged, this, [this, b] { title(b); });
+        connect(b->document(), &QTextDocument::modificationChanged, this, [this, b](bool changed) {
+            title(b);
+            if (!changed) recovery.forget(b);
+        });
         connect(b, &Buffer::cursorPositionChanged, this, [this, b] {
             if (b == current())
                 refresh();
@@ -4971,6 +5005,7 @@ public:
 #else
             (void)pos;
 #endif
+            if (removed || added) recovery.touch(b);
             if ((removed || added) && themeDocument(b)) previewLookTimer.start();
             if ((removed || added) && !b->lang.isEmpty())
                 b->debounce.start();
@@ -5024,6 +5059,76 @@ public:
         return b;
     }
     void ensureDocument() { if (!current()) openFile(); }
+    // ---- unsaved text a window left behind (weles_recover.hpp) --------------------------------------------------
+    // Open it again as an unsaved change: Undo gives back what is on disk, and nothing on disk is touched.
+    void restoreUnsaved(const weles::Unsaved &u) {
+        auto blank = [this] { return untouched() && current() && center->currentWidget() != welcome ? current() : openFile(); };
+        Buffer *b = u.path.isEmpty() ? blank() : openFile(u.path, true);
+        const bool elsewhere = !u.path.isEmpty() && (!b || b->document()->isModified());
+        if (elsewhere || !b) b = blank();      // its file cannot be opened, or is being edited: a tab of its own
+        auto now = b->document()->toRawText().replace(QChar::ParagraphSeparator, '\n').replace(QChar::LineSeparator, '\n');
+        if (now == u.text) {                   // saved after all
+            weles::Recovery::discard(u);
+            return;
+        }
+        QTextCursor c(b->document());
+        c.beginEditBlock();
+        c.select(QTextCursor::Document);
+        c.insertText(u.text);
+        c.endEditBlock();
+        b->document()->setModified(true);
+        b->crlf = u.crlf;
+        b->bom = u.bom;
+        // the file moved on since: what it holds now is not what this text came from, so saving asks
+        if (!elsewhere && !u.path.isEmpty() && weles::digest(b->original) != u.base) b->original.clear();
+#ifdef WELES_SYNTAX
+        if (!u.syntax.isEmpty()) {
+            b->syntaxName = u.syntax;
+            if (b->lang.isEmpty() || b->lang == "plaintext") b->lang = u.syntax.toLower().replace(' ', '-');
+            b->rehighlightDefinition();
+        }
+#endif
+        c.setPosition(qBound(0, u.cursor, b->document()->characterCount() - 1));
+        b->setTextCursor(c);
+        QTimer::singleShot(0, b, [b] { b->centerCursor(); });
+        if (elsewhere) message(u.name() + " could not take its changes back · restored in a new tab");
+        recovery.adopt(b, u);
+        center->setCurrentWidget(tabs);
+        title(b);
+        refresh();
+    }
+    void recoverUnsaved(bool asked = false) {
+        const auto left = recovery.left();
+        if (left.isEmpty()) {
+            recovery.release();
+            if (asked) message("No unsaved changes left behind");
+            return;
+        }
+        int answer = 1;                        // from the menu: straight to the review
+        if (!asked) {
+            QStringList names;
+            for (const auto &u : left.mid(0, 6)) names << u.name() + " · " + QLocale().toString(u.at, QLocale::ShortFormat);
+            if (left.size() > 6) names << QString("and %1 more").arg(left.size() - 6);
+            answer = prompt->choose("Weles closed with unsaved changes", names.join('\n') +
+                                    "\n\nRestored files open as unsaved. Nothing on disk changes until you save.",
+                                    {"Restore", "Review…", "Not Now"});
+        }
+        auto chosen = left;
+        bool discard = false;
+        if (answer == 1) {
+            weles::RecoverDialog dialog(left, Buffer::codeFont(theme, fontSize(), editorFontFamily), this);
+            const int done = dialog.exec();
+            chosen = dialog.picked();
+            discard = done == weles::RecoverDialog::Discard;
+            answer = discard || done == weles::RecoverDialog::Restore ? 0 : -1;
+        }
+        if (answer == 0) {
+            for (const auto &u : chosen) discard ? weles::Recovery::discard(u) : restoreUnsaved(u);
+            recovery.settle();                 // the new copies are written before the old folders are let go
+        }
+        recovery.release();
+        updateWelcome();
+    }
     void restoreSession() {
         if (!restoreSessionEnabled)
             return;
@@ -5082,6 +5187,8 @@ public:
         showTrailEnabled = settings.value("ui/showTrail", true).toBool();
         showStatusBarEnabled = settings.value("ui/showStatusBar", true).toBool();
         restoreSessionEnabled = settings.value("session/restore", true).toBool();
+        recovery.setEnabled(settings.value("session/recover", true).toBool(), {});
+        recovery.failed = [this] { message("Could not keep a copy of unsaved changes · save often (is the disk full?)"); };
         autoGitRootEnabled = settings.value("workspace/autoGitRoot", true).toBool();
         welcomeEnabled = settings.value("welcome/enabled", true).toBool();
         aiEnabled = settings.value("ai/enabled", true).toBool();
@@ -5190,6 +5297,7 @@ public:
 #endif
     }
     ~Weles() override {
+        recovery.flush();
 #ifdef WELES_ZORIA
         stopFileServer();
 #endif
@@ -5278,6 +5386,7 @@ int main(int argc, char **argv) {
         win.openFile(path, true);
     win.ensureDocument();
     win.show();
+    QTimer::singleShot(0, &win, [&win] { win.recoverUnsaved(); });
     // WELES_SNAPSHOT=file.png: save the window as it looks after start, then quit (for checking a look without a desktop)
     auto snapshot = qEnvironmentVariable("WELES_SNAPSHOT");
     if (snapshot.isEmpty()) snapshot = qEnvironmentVariable("MIN_SNAPSHOT");

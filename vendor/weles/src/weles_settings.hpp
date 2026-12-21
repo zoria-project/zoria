@@ -52,6 +52,7 @@ public:
         std::function<void(bool)> setZoriaPanel;
         std::function<void(bool)> setFileServer;   // windows as files (ZORIA build)
         std::function<void(bool)> setRestoreSession;
+        std::function<void(bool)> setRecover;
         std::function<void(bool)> setAutoGitRoot;
         std::function<void(bool)> setShowHidden;
         std::function<void(bool)> setShowWelcome;
@@ -98,7 +99,7 @@ private:
     QComboBox *lookCombo = nullptr, *syntaxCombo = nullptr;
     QCheckBox *trailCheck = nullptr, *statusCheck = nullptr;
     QCheckBox *fileServerCheck = nullptr;
-    QCheckBox *zoriaPanelCheck = nullptr, *restoreCheck = nullptr, *autoGitCheck = nullptr, *hiddenCheck = nullptr;
+    QCheckBox *zoriaPanelCheck = nullptr, *restoreCheck = nullptr, *recoverCheck = nullptr, *autoGitCheck = nullptr, *hiddenCheck = nullptr;
     QCheckBox *welcomeCheck = nullptr, *localOnlyCheck = nullptr;
     QLineEdit *nicknameEdit = nullptr, *ghLoginEdit = nullptr;
     QCheckBox *aiEnableCheck = nullptr;
@@ -448,6 +449,13 @@ private:
             if (!syncing && h.setRestoreSession) h.setRestoreSession(on);
         });
         addRow(2, projCard, "Restore previous session on startup", "Reopen your last project folder and open tabs when launched without file arguments.", restoreCheck);
+
+        recoverCheck = new QCheckBox;
+        recoverCheck->setObjectName("recoverToggle");
+        connect(recoverCheck, &QCheckBox::toggled, this, [this](bool on) {
+            if (!syncing && h.setRecover) h.setRecover(on);
+        });
+        addRow(2, projCard, "Keep copies of unsaved changes", "Saved every few seconds in a private folder and offered again if Weles did not close properly.", recoverCheck);
 
         autoGitCheck = new QCheckBox;
         connect(autoGitCheck, &QCheckBox::toggled, this, [this](bool on) {
@@ -876,6 +884,7 @@ public:
         if (zoriaPanelCheck) zoriaPanelCheck->setChecked(s.value("ui/zoriaPanel", s.value("ui/zaiacPanel", true)).toBool());
         if (fileServerCheck) fileServerCheck->setChecked(s.value("zoria/fileServer", s.value("zaiac/fileServer", true)).toBool());
         if (restoreCheck) restoreCheck->setChecked(s.value("session/restore", true).toBool());
+        if (recoverCheck) recoverCheck->setChecked(s.value("session/recover", true).toBool());
         if (autoGitCheck) autoGitCheck->setChecked(s.value("workspace/autoGitRoot", true).toBool());
         if (hiddenCheck) hiddenCheck->setChecked(s.value("workspace/showHidden", false).toBool());
         if (welcomeCheck) welcomeCheck->setChecked(s.value("welcome/enabled", true).toBool());

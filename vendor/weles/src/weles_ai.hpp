@@ -35,6 +35,8 @@ public:
     std::function<void(const QString &whole)> finished;    // the whole answer, once
     std::function<void(const QString &why)> failed;
     std::function<void()> busyChanged;
+    bool kept = false;      // after failed or stop: what had arrived stays in the conversation, as does the question
+    int patience = 0;       // ms without a byte before giving up; 0: ten minutes, half an hour for a local model
     Model model{"anthropic", "claude-opus-5-5"};
     QString ollama = "http://127.0.0.1:11434";
     QString effort = "medium";
@@ -91,7 +93,7 @@ public:
             r->abort();
             r->deleteLater();
         }
-        if (keep && !history.isEmpty() && history.last().toObject()["role"] == "user") history.removeLast();
+        settle(true);
         if (busyChanged) busyChanged();
     }
     void reset() {
@@ -140,8 +142,9 @@ private:
             const auto response=QString::fromUtf8(child->readAllStandardOutput()).trimmed();
             child->deleteLater();
             if (busyChanged) busyChanged();
-            if (status!=QProcess::NormalExit || exit || response.isEmpty())
+            if (status!=QProcess::NormalExit || exit)
                 return fail("Codex failed · check codex login status and CLI version");
+            if (response.isEmpty()) return fail(model.label() + " gave no answer");
             if (keep) history.append(QJsonObject{{"role","assistant"},{"content",response}});
             if (finished) finished(response);
         });
@@ -157,6 +160,8 @@ private:
     QString answer;             // the text of the answer so far
     QJsonArray blocks;          // Claude's content blocks as they arrive, sent back unchanged in the next turn
     QString stopReason, errorText;
+    QString declined;           // why, when the model or its provider says so
+    bool ended = false;         // the stream said it was over; without that it broke off
 
     // Claude's credentials: a header name and its value, or an empty name
     QPair<QByteArray, QByteArray> credentials() const {
@@ -176,9 +181,45 @@ private:
         }
         return {};
     }
-    void fail(const QString &why) {
-        if (keep && !history.isEmpty() && history.last().toObject()["role"] == "user") history.removeLast();
+    // A turn without a whole answer. What did arrive stays as plain text, so the next question can build on it.
+    // With nothing to keep the question leaves too: two questions in a row, or an empty answer, and the provider
+    // refuses every request after this one.
+    void settle(bool partial) {
+        kept = false;
+        if (!keep || history.isEmpty() || history.last().toObject()["role"] != "user") return;
+        kept = partial && !answer.trimmed().isEmpty();
+        if (kept) history.append(QJsonObject{{"role", "assistant"}, {"content", answer.trimmed()}});
+        else history.removeLast();
+    }
+    void fail(const QString &why, bool partial = false) {
+        settle(partial);
         if (failed) failed(why);
+    }
+    // Claude's answer in the form the next request may carry: no empty text, no thinking at the very end, and before
+    // the point where a fallback model took over only the text (the API refuses the rest)
+    static QJsonArray replay(const QJsonArray &content) {
+        int taken = -1;
+        for (int i = 0; i < content.size(); ++i)
+            if (content[i].toObject()["type"] == "fallback") taken = i;
+        QJsonArray out;
+        for (int i = 0; i < content.size(); ++i) {
+            const auto block = content[i].toObject();
+            const auto type = block["type"].toString();
+            if (type == "text" ? block["text"].toString().trimmed().isEmpty() : i < taken && type != "fallback") continue;
+            out.append(block);
+        }
+        while (!out.isEmpty() && out.last().toObject()["type"].toString().endsWith("thinking")) out.removeLast();
+        return out;
+    }
+    // the conversation as plain text, for a provider that does not know Claude's blocks
+    static QJsonArray plain(const QJsonArray &messages) {
+        QJsonArray out;
+        for (auto m : messages) {
+            auto o = m.toObject();
+            if (o["content"].isArray()) o["content"] = textOf(o["content"].toArray());
+            out.append(o);
+        }
+        return out;
     }
     void send(const QJsonArray &messages, const QString &system, bool conversation) {
         stop();
@@ -188,9 +229,11 @@ private:
         blocks = QJsonArray();
         stopReason.clear();
         errorText.clear();
+        declined.clear();
+        ended = false;
         QNetworkRequest req;
         QJsonObject body;
-        if (model.provider == "codex") return codex(messages,system);
+        if (model.provider == "codex") return codex(plain(messages),system);
         if (model.provider=="google-free" || model.provider=="google-paid" || model.provider=="openai") {
             if (!QRegularExpression("^[a-zA-Z0-9._-]{1,120}$").match(model.name).hasMatch())
                 return fail("Invalid model ID");
@@ -200,12 +243,12 @@ private:
             if (model.provider=="openai") {
                 req.setUrl(QUrl("https://api.openai.com/v1/responses"));
                 req.setRawHeader("Authorization","Bearer "+key);
-                body={{"model",model.name},{"instructions",system},{"input",messages},{"stream",true},{"store",false}};
+                body={{"model",model.name},{"instructions",system},{"input",plain(messages)},{"stream",true},{"store",false}};
             } else {
                 req.setUrl(QUrl("https://generativelanguage.googleapis.com/v1beta/models/"+model.name+":streamGenerateContent?alt=sse"));
                 req.setRawHeader("x-goog-api-key",key);
                 QJsonArray contents;
-                for (auto v:messages) {
+                for (auto v:plain(messages)) {
                     auto m=v.toObject();
                     contents.append(QJsonObject{{"role",m["role"]=="assistant"?"model":"user"},
                         {"parts",QJsonArray{QJsonObject{{"text",m["content"].toString()}}}}});
@@ -216,11 +259,7 @@ private:
             req.setUrl(QUrl(ollama + "/api/chat"));
             req.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
             QJsonArray list{QJsonObject{{"role", "system"}, {"content", system}}};
-            for (auto m : messages) {   // Ollama takes plain text; Claude's blocks become their text
-                auto o = m.toObject();
-                QString content = o["content"].isString() ? o["content"].toString() : textOf(o["content"].toArray());
-                list.append(QJsonObject{{"role", o["role"]}, {"content", content}});
-            }
+            for (auto m : plain(messages)) list.append(m);
             body = {{"model", model.name}, {"messages", list}, {"stream", true}};
         } else {
             if (model.provider != "anthropic") return fail("Unknown MI provider · choose a model");
@@ -239,16 +278,25 @@ private:
             if (!model.name.startsWith("claude-haiku")) {
                 req.setRawHeader("anthropic-beta", "server-side-fallback-2026-07-01");
                 body["fallbacks"] = "default";
+            } else {   // and without that header its marks in earlier answers mean nothing: those go as text
+                QJsonArray list;
+                for (auto m : messages) {
+                    bool marked = false;
+                    for (auto b : m.toObject()["content"].toArray()) marked |= b.toObject()["type"] == "fallback";
+                    list.append(marked ? plain({m}).first() : m);
+                }
+                body["messages"] = list;
             }
         }
         req.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
-        req.setTransferTimeout(0);
+        const int wait = patience ? patience : (model.provider == "ollama" ? 30 : 10) * 60 * 1000;
+        req.setTransferTimeout(wait);
         reply = net.post(req, QJsonDocument(body).toJson(QJsonDocument::Compact));
         auto r = reply;
         connect(r, &QNetworkReply::readyRead, this, [this, r] { if (r == reply) read(r->readAll()); });
-        connect(r, &QNetworkReply::finished, this, [this, r] {
+        connect(r, &QNetworkReply::finished, this, [this, r, wait] {
             if (r != reply) return;
-            read(r->readAll());
+            if (r->isOpen()) read(r->readAll());
             if (pending.startsWith("data:")) read("\n");
             reply = nullptr;
             r->deleteLater();
@@ -258,25 +306,33 @@ private:
             if (r->error() != QNetworkReply::NoError || status >= 400) {
                 QString why = errorText;
                 if (why.isEmpty()) {
-                    auto err = QJsonDocument::fromJson(pending).object()["error"];
+                    const QJsonValue err = QJsonDocument::fromJson(pending).object()["error"];   // auto would be a reference into the gone object
                     why = err.isObject() ? err.toObject()["message"].toString() : err.toString();
                 }
                 if (why.isEmpty()) why = r->errorString();
                 if (model.provider == "ollama" && r->error() == QNetworkReply::ConnectionRefusedError)
                     why = "Ollama is not running at " + ollama + " · start it with `ollama serve`";
                 if (status == 401) why = model.label() + " refused the credentials (401)";
-                return fail(why);
+                // the timeout, by its older and its newer name; Stop never gets here
+                if (r->error() == QNetworkReply::OperationCanceledError || r->error() == QNetworkReply::TimeoutError)
+                    why = model.label() + " sent nothing for " +
+                          (wait < 60000 ? QString::number(wait / 1000.0) + " s" : QString::number(wait / 60000) + " minutes");
+                return fail(why, true);
             }
-            if (!errorText.isEmpty()) return fail(errorText);
-            if (answer.trimmed().isEmpty() && stopReason.isEmpty()) return fail("No text returned by " + model.label());
-            if (stopReason == "refusal") answer += "\n\n*The model declined to answer this.*";
-            if (stopReason == "max_tokens") answer += "\n\n*The answer reached its length limit.*";
+            if (!errorText.isEmpty()) return fail(errorText, true);
+            if (stopReason == "refusal")   // what was written before it is to be thrown away, not built on
+                return fail(model.label() + " declined to answer" + (declined.isEmpty() ? QString() : " (" + declined + ")"));
+            if (!ended && !stopReason.isEmpty()) ended = true;
+            const bool empty = answer.trimmed().isEmpty(), full = stopReason == "max_tokens";
+            if (!ended && (!empty || model.provider == "anthropic")) return fail("The answer broke off", true);
+            if (empty) return fail(model.label() + (full ? " reached its length limit before answering" : " gave no answer"));
+            if (full && !keep) return fail("The answer reached its length limit");   // half of an edit is no edit
             if (keep) {
-                if (model.provider == "ollama" || blocks.isEmpty())
-                    history.append(QJsonObject{{"role", "assistant"}, {"content", answer}});
-                else
-                    history.append(QJsonObject{{"role", "assistant"}, {"content", blocks}});
+                const auto content = replay(blocks);
+                history.append(QJsonObject{{"role", "assistant"},
+                    {"content", content.isEmpty() ? QJsonValue(answer.trimmed()) : QJsonValue(content)}});
             }
+            if (full) answer += "\n\n*The answer reached its length limit.*";
             if (finished) finished(answer);
         });
         if (busyChanged) busyChanged();
@@ -305,17 +361,34 @@ private:
                 auto obj = QJsonDocument::fromJson(line.mid(5).trimmed()).object();
                 if (obj.contains("error")) errorText=obj["error"].toObject()["message"].toString("API error");
                 if (model.provider=="openai") {
-                    if (obj["type"]=="response.output_text.delta") grow(obj["delta"].toString());
-                    if (obj["type"]=="response.failed" || obj["type"]=="response.incomplete" || obj["type"]=="error")
-                        errorText="OpenAI response incomplete";
+                    const auto type=obj["type"].toString();
+                    const auto response=obj["response"].toObject();
+                    if (type=="response.output_text.delta" || type=="response.refusal.delta") grow(obj["delta"].toString());
+                    if (type=="response.completed") ended=true;
+                    if (type=="response.incomplete") {
+                        const auto why=response["incomplete_details"].toObject()["reason"].toString();
+                        if (why=="max_output_tokens") stopReason="max_tokens";
+                        else if (why=="content_filter") { stopReason="refusal"; declined="content filter"; }
+                        else errorText="OpenAI response incomplete";
+                    }
+                    if (type=="response.failed") errorText=response["error"].toObject()["message"].toString("OpenAI response failed");
+                    if (type=="error" && errorText.isEmpty()) errorText=obj["message"].toString("OpenAI response failed");
                 } else {
+                    if (auto why=obj["promptFeedback"].toObject()["blockReason"].toString(); !why.isEmpty()) {
+                        stopReason="refusal";
+                        declined=why;
+                    }
                     const auto candidates = obj["candidates"].toArray();
                     if (candidates.isEmpty()) continue;
                     auto candidate = candidates.first().toObject();
                     for (auto part:candidate["content"].toObject()["parts"].toArray())
                         if (!part.toObject()["thought"].toBool()) grow(part.toObject()["text"].toString());
                     auto reason=candidate["finishReason"].toString();
-                    if (!reason.isEmpty() && reason!="STOP") errorText="Gemini stopped · "+reason;
+                    static const QStringList blocked{"SAFETY","RECITATION","BLOCKLIST","PROHIBITED_CONTENT","SPII"};
+                    if (reason=="STOP") ended=true;
+                    else if (reason=="MAX_TOKENS") stopReason="max_tokens";
+                    else if (blocked.contains(reason)) { stopReason="refusal"; declined=reason; }
+                    else if (!reason.isEmpty()) errorText="Gemini stopped · "+reason;
                 }
             }
         }
@@ -324,6 +397,10 @@ private:
         const auto o = QJsonDocument::fromJson(line).object();
         if (o.contains("error")) errorText = o["error"].toString();
         grow(o["message"].toObject()["content"].toString());
+        if (o["done"].toBool()) {
+            ended = true;
+            if (o["done_reason"] == "length") stopReason = "max_tokens";
+        }
     }
     // one line of the event stream: only the data lines carry anything
     void claudeLine(const QByteArray &line) {
@@ -348,6 +425,9 @@ private:
             blocks[i] = block;
         } else if (type == "message_delta") {
             stopReason = o["delta"].toObject()["stop_reason"].toString(stopReason);
+            declined = o["delta"].toObject()["stop_details"].toObject()["category"].toString();
+        } else if (type == "message_stop") {
+            ended = true;
         } else if (type == "error") {
             errorText = o["error"].toObject()["message"].toString("The stream failed");
         }
@@ -356,6 +436,7 @@ private:
 
 // the assistant's page in the sidebar
 class AiPanel : public QWidget {
+    friend struct IntegrationTest;
 public:
     Ai *ai = new Ai;
     std::function<QString()> context;       // the open file or the selection, as the question's attachment
@@ -370,6 +451,7 @@ private:
     QCheckBox *withFile = new QCheckBox("Include file");
     QString transcript;   // markdown of the conversation
     QString live;         // the answer being written
+    QString asked;        // the question on its way, to give back when nothing comes of it
     QTimer render;
     static QString readingFamily() {
         static const QString family = [] {
@@ -404,6 +486,28 @@ private:
         sendButton->setObjectName(ai->busy() ? "aiStop" : "aiSend");
         sendButton->style()->unpolish(sendButton);
         sendButton->style()->polish(sendButton);
+    }
+    // the end of a turn without a whole answer: what stays in the conversation stays on the page, and a question that
+    // got nothing goes back to the box, ready to send again
+    void brokeOff(const QString &why) {
+        if (ai->kept && !live.trimmed().isEmpty()) {
+            transcript += live.trimmed();
+            if (live.count("```") % 2) transcript += "\n```";
+            transcript += "\n\n";
+        }
+        const bool back = !ai->kept && !asked.isEmpty() && input->toPlainText().trimmed().isEmpty();
+        transcript += "> ⚠ " + why + (back ? " · your question is back below" : "") + "\n\n";
+        live.clear();
+        if (back) {
+            input->setPlainText(asked);
+            input->moveCursor(QTextCursor::End);
+        }
+        asked.clear();
+        show();
+    }
+    void stopAnswer() {
+        ai->stop();
+        brokeOff("Stopped");
     }
     static QString quote(const QString &s) {
         QString out;
@@ -454,18 +558,17 @@ public:
         connect(&render, &QTimer::timeout, this, [this] { show(); });
         connect(modelButton, &QToolButton::clicked, this, [this] { if (pickModel) pickModel(); });
         connect(clearButton, &QToolButton::clicked, this, [this] { clear(); });
-        connect(sendButton, &QPushButton::clicked, this, [this] { ai->busy() ? ai->stop() : submit(); });
+        connect(sendButton, &QPushButton::clicked, this, [this] { ai->busy() ? stopAnswer() : submit(); });
         ai->setParent(this);
         ai->text = [this](const QString &d) { live += d; if (!render.isActive()) render.start(); };
         ai->finished = [this](const QString &whole) {
             transcript += whole + "\n\n";
             live.clear();
+            asked.clear();
             show();
         };
         ai->failed = [this](const QString &why) {
-            transcript += "> ⚠ " + why + "\n\n";
-            live.clear();
-            show();
+            brokeOff(why);
             if (status) status(why);
         };
         ai->busyChanged = [this] { busyChanged(); show(); };
@@ -480,6 +583,7 @@ public:
         ai->reset();
         transcript.clear();
         live.clear();
+        asked.clear();
         show();
     }
     void focusInput() { input->setFocus(); }
@@ -498,6 +602,7 @@ public:
         if (!attachment.isEmpty()) transcript += "*with " + attachment.section('\n', 0, 0).section('"', 1, 1) + "*\n\n";
         input->clear();
         live.clear();
+        asked = question;
         ai->ask(attachment.isEmpty() ? question : attachment + "\n\n" + question, systemPrompt());
         show();
     }
@@ -535,7 +640,7 @@ public:
                 submit();
                 return true;
             }
-            if (k->key() == Qt::Key_Escape && ai->busy()) { ai->stop(); return true; }
+            if (k->key() == Qt::Key_Escape && ai->busy()) { stopAnswer(); return true; }
         }
         return false;
     }

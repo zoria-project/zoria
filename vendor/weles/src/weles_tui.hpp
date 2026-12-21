@@ -607,6 +607,9 @@ class WelesTui {
             fprintf(stderr, "Cannot open %s as text\n", qPrintable(path));
             return 1;
         }
+        if (const auto left = win.recovery.left().size())
+            msg = QString("%1 unsaved from last time · run weles without --tui to restore").arg(left);
+        win.recovery.release();
         bool dirty = true;
         QJsonArray diagnostics;
 
@@ -634,6 +637,7 @@ class WelesTui {
         endwin();
         if (b)
             win.settings.setValue("cursor/" + b->path, b->textCursor().position());
+        win.recovery.stop();   // leaving with unsaved edits was confirmed
         return 0;
     }
 };

@@ -15,6 +15,13 @@ there, else from `vendor/weles`), then
 Settings live in `~/.config/zoria/weles.conf`. On its first start Weles copies
 what MIN saved (theme, session, tasks), the assistant key and keyring entries. Use `--` before
 a filename starting with a dash.
+Weles keeps a copy of unsaved changes in `~/.local/state/zoria/weles-recovery`
+(readable by you alone) and removes it on save or close. After a crash or a power
+cut the next start offers to restore them, review them against the disk, or wait.
+Restored files open as unsaved. File → Recover Unsaved Changes… asks again.
+Settings can turn the copies off. `weles --tui` keeps them too, and says when some
+are waiting. Restore them in the window.
+
 A new path becomes a file only on save. Weles accepts local UTF-8 files up to
 16 MiB. It uses Qt 6 Widgets and the live ZORIA palette. On Arch, install
 `syntax-highlighting` before building to enable KF6 syntax definitions.
@@ -60,7 +67,14 @@ ephemeral read-only queries from a temporary directory. For direct API access,
 use Settings → Assistant & Models or set `OPENAI_API_KEY`, `WELES_GEMINI_FREE_KEY` and
 `WELES_GEMINI_PAID_KEY` (the older `MIN_*` names still work). Environment values override saved keys. Use separate
 Google projects. Billing follows the key's project. The two profiles never
-switch automatically. Switching providers clears the previous conversation.
+switch automatically. When you switch providers during a conversation, Weles asks
+whether to take it along (all of it, files included) or start a new chat.
+
+When an answer does not come (declined, empty, an error, a silent server, Stop),
+the conversation goes on. The question returns to the box, ready to send again.
+If part of the answer had arrived, both stay, and you can ask it to go on. A
+declined answer is dropped. Weles gives up after 10 minutes without a byte, 30
+for a local model.
 
 **MI in the GUI** uses the model selected in Assistant. At the end of a
 line, press Ctrl+K then Ctrl+J to preview up to 2,048 UTF-16 units before
