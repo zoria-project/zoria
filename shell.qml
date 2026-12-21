@@ -537,6 +537,14 @@ ShellRoot {
         function list(): string { return JSON.stringify(Timers.timers.map(t => ({ label: t.label, duration: t.duration, done: t.done }))) }
     }
     IpcHandler {
+        target: "shottext"
+        function list(): string { return JSON.stringify(ShotText.texts) }
+    }
+    IpcHandler {
+        target: "jobs"
+        function list(): string { return JSON.stringify(Jobs.all.map(j => ({ id: j.id, outside: !!j.outside, kind: j.kind || "command", name: j.label || j.cmd, project: j.project || "", running: j.running, selected: j === Jobs.current, lines: j.lines.length, last: j.lines.length ? j.lines[j.lines.length - 1] : "" }))) }
+    }
+    IpcHandler {
         target: "download"
         // A handoff from INDEX fills the form without creating a queue entry.
         function prepare(url: string): string {

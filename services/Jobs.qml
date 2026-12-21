@@ -1,4 +1,6 @@
-// Jobs.qml — background commands started from the launcher (">" mode).
+// Jobs.qml — background commands started from the launcher (">" mode), and the builds and virtual machines that run
+// without it (a cargo or makepkg an agent started, WinBoat): `> jobs` lists both. The outside ones are looked for only
+// while that view is open (`zoria-helper jobs`, tools/helper/jobs.cpp), can be watched, never stopped, and tell nobody.
 // Output is captured (last 400 lines per job); when a job finishes while the
 // launcher is closed a notification reports the exit code and last line.
 pragma Singleton
@@ -13,11 +15,60 @@ Singleton {
     property var processes: ({})   // job id -> Process; never stored inside the job value
     property int nextId: 1
     readonly property int maxLines: 400
-    readonly property var current: jobs.length > 0 ? jobs[0] : null
+    property int selectedId: 0     // the one whose output is shown; 0 or one that is gone = the newest
+    readonly property var current: all.find(j => j.id === selectedId) || (all.length > 0 ? all[0] : null)
     readonly property int runningCount: jobs.filter(j => j.running).length
 
     property int rev: 0            // bump = output changed (job objects are mutated in place)
     signal changed()
+
+    // ------------------------------------------------------------------ what runs outside the shell
+    property bool watching: false  // the launcher's jobs view is open
+    property var outside: []       // { id, outside: true, key, pid, kind, label, project, cwd, disk, cores, mem, cpu, lines, hasTail, running, started, ended }
+    readonly property var all: jobs.concat(outside).sort((a, b) => b.id - a.id)
+    readonly property int runningAll: all.filter(j => j.running).length
+    property var seen: ({})        // key -> { ticks, now }: what the processor's share is worked out from
+    onWatchingChanged: if (!watching) { outside = outside.filter(j => j.running); seen = ({}) }
+
+    function step(by) {
+        const i = all.indexOf(current)
+        if (i >= 0) selectedId = all[Math.max(0, Math.min(all.length - 1, i + by))].id
+    }
+    function take(answer) {
+        const found = answer.jobs || [], next = [], ticks = ({})
+        const shown = current && current.outside ? current.pid : 0
+        for (const f of found) {
+            const key = f.pid + ":" + f.start
+            const old = outside.find(j => j.key === key)
+            const before = seen[key]
+            const cpu = before && answer.now > before.now ? Math.max(0, (f.ticks - before.ticks) / f.clk / (answer.now - before.now)) : -1
+            ticks[key] = { ticks: f.ticks, now: answer.now }
+            next.push({ id: old ? old.id : nextId++, outside: true, key: key, pid: f.pid, kind: f.kind, cmd: f.name, label: f.name, project: f.project,
+                        cwd: f.cwd, disk: f.disk, cores: f.cores, mem: f.mem, cpu: cpu, running: true, code: 0, ended: 0,
+                        started: old ? old.started : Date.now() - f.age * 1000,
+                        hasTail: f.pid === shown ? answer.hasTail : old ? old.hasTail : false,
+                        lines: f.pid === shown ? String(answer.tail).split("\n") : old ? old.lines : [] })
+        }
+        // one that ended stays, with what it said last, for as long as you look
+        for (const j of outside)
+            if (!next.some(n => n.key === j.key)) next.push(j.running ? Object.assign({}, j, { running: false, ended: Date.now() }) : j)
+        seen = ticks
+        outside = next
+        rev++
+    }
+    Process {
+        id: look
+        stdout: StdioCollector { onStreamFinished: { try { if (root.watching) root.take(JSON.parse(text)) } catch (e) {} } }
+    }
+    Timer { id: poll; interval: 1500; running: root.watching; repeat: true; triggeredOnStart: true; onTriggered: root.lookNow() }
+    onSelectedIdChanged: if (watching && current && current.outside) lookNow()
+    function lookNow() {
+        if (look.running) return
+        const own = Object.keys(processes).map(k => Number(processes[k].processId)).filter(p => p > 0)
+        look.command = [Quickshell.shellPath("bin/zoria-helper"), "jobs"]
+            .concat(current && current.outside && current.running ? [String(current.pid)] : [], own.length ? ["--skip", own.join(",")] : [])
+        look.running = true
+    }
 
     function touch() { rev++; jobs = jobs.slice(); changed() }
     function byId(id) { return jobs.find(j => j.id === id) || null }
@@ -94,6 +145,7 @@ Singleton {
         if (!cmd || cmd.trim() === "") return null
         const job = { id: nextId++, cmd: cmd, label: label || "", lines: [], code: -1, running: true, started: Date.now(), ended: 0 }
         jobs = [job].concat(jobs.filter(j => j.running).concat(jobs.filter(j => !j.running)).slice(0, 19))
+        selectedId = job.id
         const p = procComp.createObject(root, { jobId: job.id })
         processes[String(job.id)] = p
         const wrapped = elevate(cmd)
@@ -107,7 +159,7 @@ Singleton {
     }
 
     function kill(job) {
-        if (!job || !job.running) return
+        if (!job || job.outside || !job.running) return
         const proc = processes[String(job.id)]
         if (!proc) return
         const pid = Number(proc.processId)

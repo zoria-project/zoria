@@ -250,6 +250,47 @@ class Sonar(unittest.TestCase):
         self.assertIn("quiet\tcurl", read_state)
 
 
+class Jobs(unittest.TestCase):
+    """zoria-helper jobs: the builds and virtual machines that run, for the launcher's > jobs"""
+
+    def test_builds_and_machines(self):
+        z = "\0"
+        d = fake_proc({
+            10: ("makepkg", 1, 100, 500, 300, 100, z.join(("/usr/bin/bash", "/usr/bin/makepkg", "-f"))),
+            11: ("ninja", 10, 50, 600, 200, 50, "ninja"),                                       # part of that makepkg
+            20: ("cargo", 1, 10, 700, 400, 100, z.join(("cargo", "+nightly", "--locked", "build"))),
+            21: ("cargo", 1, 10, 710, 400, 100, z.join(("cargo", "run"))),                      # a program that runs, not a build
+            30: ("make", 5, 10, 800, 100, 50, "make"), 5: ("sh", 1, 1, 790, 10, 5, "sh"),        # the shell's own job
+            41: ("windows", 40, 900, 900, 5000, 4000, z.join(("qemu-system-x86_64", "-smp", "4,cores=4", "-name", "Windows,process=windows", "-drive", "file=/storage/data.img,if=none"))),
+            40: ("conmon", 1, 1, 890, 10, 5, z.join(("/usr/bin/conmon", "-c", "abc", "-n", "WinBoat"))),
+            50: ("qemu-system-x86", 1, 1, 950, 10, 5, z.join(("/usr/bin/qemu-system-x86_64", "-name", "guest=dev,debug-threads=on", "-smp", "cpus=2", "-drive", "file=/vm/dev.img"))),
+            60: ("vim", 1, 1, 960, 10, 5, z.join(("vim", "Makefile")))})
+        repo = Path(tempfile.mkdtemp()) / "thing"
+        (repo / ".git").mkdir(parents=True)
+        (repo / "sub").mkdir()
+        log = repo / "log"
+        log.write_bytes(b"\x1b[32m   Compiling\x1b[0m a\n 10%\r 50%\r 90%\r\nlast line\n")
+        os.symlink(repo / "sub", f"{d}/20/cwd")
+        os.makedirs(f"{d}/20/fd")
+        os.symlink(log, f"{d}/20/fd/1")
+        os.makedirs(f"{d}/10/fd")
+        os.symlink("pipe:[123]", f"{d}/10/fd/1")
+        out = jhelper("jobs", "20", "--skip", "5", env={"ZORIA_PROC": d})
+        self.assertEqual([(j["pid"], j["kind"], j["name"]) for j in out["jobs"]],
+                         [(10, "build", "makepkg"), (20, "build", "cargo build"), (41, "vm", "WinBoat"), (50, "vm", "dev")])
+        makepkg, cargo, boat, dev = out["jobs"]
+        self.assertEqual((cargo["project"], cargo["cwd"]), ("thing", str(repo)))
+        page = os.sysconf("SC_PAGESIZE")
+        self.assertEqual((makepkg["mem"], makepkg["ticks"]), (350 * page, 150))                  # with everything it started
+        self.assertEqual((boat["project"], boat["cores"], boat["disk"], boat["mem"]), ("Windows", 4, "", 5000 * page))
+        self.assertEqual((dev["cores"], dev["disk"]), (2, "/vm/dev.img"))
+        self.assertEqual((out["hasTail"], out["tail"]), (True, "   Compiling a\n 90%\nlast line"))
+        self.assertFalse(jhelper("jobs", "10", env={"ZORIA_PROC": d})["hasTail"])                # a pipe is nobody else's to read
+        os.makedirs(f"{d}/5/fd")
+        os.symlink(log, f"{d}/5/fd/1")
+        self.assertTrue(jhelper("jobs", "30", env={"ZORIA_PROC": d})["hasTail"])                 # but the shell above it writes to a file
+
+
 class Idle(unittest.TestCase):
     def command(self, settings, battery=None):
         home = tempfile.mkdtemp()

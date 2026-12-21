@@ -227,6 +227,14 @@ Box {
             Btn { label: "OPEN"; flat: true; fontSize: 10; onClicked: Quickshell.execDetached(["xdg-open", root.picturePath]) }
             Btn { label: "SHOW IN FOLDER"; flat: true; fontSize: 10; onClicked: Icons.openFolder(root.picturePath, true) }
             Btn { label: "COPY"; flat: true; fontSize: 10; onClicked: Quickshell.execDetached(["sh", "-c", 'wl-copy --type "$(file -b --mime-type "$1")" < "$1"', "sh", root.picturePath]) }
+            Btn {                                     // the text in a screenshot, read when it was made
+                id: textBtn
+                property bool done: false
+                visible: ShotText.textOf(root.picturePath) !== ""
+                label: done ? "TEXT COPIED" : "COPY TEXT"; flat: true; fontSize: 10
+                onClicked: { ShotText.copy(root.picturePath); done = true; textBack.restart() }
+                Timer { id: textBack; interval: 1600; onTriggered: textBtn.done = false }
+            }
             Btn {
                 label: "EDIT"; flat: true; fontSize: 10
                 onClicked: Quickshell.execDetached(["sh", Quickshell.shellPath("scripts/edit-picture.sh"), root.picturePath])

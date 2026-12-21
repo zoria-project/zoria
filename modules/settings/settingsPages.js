@@ -124,7 +124,7 @@ var pages = {
     "DEFAULT APPS": { title: "Default apps", icon: 0xF03CB, about: "Which application opens links, mail, folders and files, and which terminal: picked from what is installed" },
     "CAPTURE": { title: "Screenshots and recording", icon: 0xF0E51, about: "Where captures go and how they are made",
         sections: [
-            { title: "Screenshots", keys: ["screenshotDir"] },
+            { title: "Screenshots", keys: ["screenshotDir", "screenshotText"] },
             { title: "Screen recording", keys: ["recordDir", "recordFps", "recordAudio"] },
             { title: "Animated GIF", keys: ["gifWidth", "gifFps"] }
         ] },

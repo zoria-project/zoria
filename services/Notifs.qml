@@ -58,6 +58,7 @@ Singleton {
         return s.indexOf("file://") === 0 ? s : s.indexOf("/") === 0 ? "file://" + s : ""
     }
     function pictureOf(n) { return n ? (pictureFile(n.image) || pictureFile(n.appIcon)) : "" }
+    function pathOf(n) { return decodeURIComponent(pictureOf(n).replace(/^file:\/\//, "")) }
     function sideOf(n) {
         if (!n || pictureOf(n) !== "") return ""
         const img = String(n.image || "")
@@ -94,6 +95,7 @@ Singleton {
 
         onNotification: n => {
             n.tracked = true
+            if (n.appName === "Screenshot" && pictureOf(n) !== "") ShotText.read(pathOf(n))
             // keep the history bounded: every tracked notification holds its image and actions
             const all = server.trackedNotifications.values || []
             if (all.length > Config.notifHistoryMax) {

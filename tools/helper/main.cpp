@@ -2,6 +2,7 @@
 // Wayfire's IPC and the idle supervisor. Built by scripts/build-helper.sh into bin/ (the package: /usr/lib/zoria).
 //   zoria-helper scan …   window places and loads, window actions          (tools/helper/scan.cpp)
 //   zoria-helper sonar …  connections, listeners, firewall, new hosts      (sonar.cpp)
+//   zoria-helper jobs     builds and virtual machines running now          (jobs.cpp)
 //   zoria-helper wf …     Wayfire IPC: calls, events, workspaces, front     (wf.cpp)
 //   zoria-helper idle     swayidle with the desktop's idle policy           (idle.cpp)
 //   zoria-helper agenda   your events from local calendars                  (agenda.cpp)
@@ -76,6 +77,7 @@ int main(int argc, char** argv) {
     if (part == "scan") return scan::main(args);
     if (part == "alerts") return alerts::main(args);
     if (part == "sonar") return sonar::main(args);
+    if (part == "jobs") return jobs::main(args);
     if (part == "wf") return wf::main(args);
     if (part == "idle") return idle::main(args);
     if (part == "agenda") return agenda::main(args);

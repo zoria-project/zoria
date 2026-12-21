@@ -601,6 +601,7 @@ Singleton {
 
         // ------------------------------------------------------------------ capture
         { group: "CAPTURE", target: "config", key: "screenshotDir", type: "string", folder: true, label: "screenshots (~/…)" },
+        { group: "CAPTURE", target: "config", key: "screenshotText", type: "bool", label: "read the text in screenshots (needs tesseract)", noPreset: true },
         { group: "CAPTURE", target: "config", key: "recordDir", type: "string", folder: true, label: "recordings (~/…)" },
         { group: "CAPTURE", target: "config", key: "recordFps", type: "int", min: 15, max: 144, label: "recording fps" },
         { group: "CAPTURE", target: "config", key: "recordAudio", type: "bool", label: "record the output audio too" },

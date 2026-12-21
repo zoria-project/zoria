@@ -59,7 +59,7 @@ PanelWindow {
         return Icons.resolve(name, cls || "")
     }
     onShowJobChanged: Qt.callLater(() => {
-        if (root.showJob) jobTerminal.forceActiveFocus()
+        if (root.showJob) jobsPane.focusOutput()
         else {
             root.autoJobId = 0
             input.forceActiveFocus()
@@ -293,7 +293,7 @@ PanelWindow {
         { name: "netmon",       desc: "FATHOM — live network monitor",             js: () => Panels.setOpen("net", true) },
         { name: "dl",           arg: "url", optional: true, desc: "SIPHON — downloads; a link adds it to the queue", js: a => { if (a) Downloads.add(a, "auto"); Panels.setOpen("dl", true) } },
         { name: "sched",        desc: "ALMANAC — systemd timers and cron",        js: () => Panels.setOpen("sched", true) },
-        { name: "jobs",         desc: "show background jobs",                    jobs: true },
+        { name: "jobs",         desc: "background jobs, builds and virtual machines",                    jobs: true },
         { name: "clearjobs",    desc: "forget finished jobs",                    js: () => Jobs.clearFinished() }
     ].filter(c => (!c.kde || !Compositor.nativeSession) && (!c.hibernate || Compositor.canHibernate))   // KDE-only commands outside KDE; hibernate where the machine can
 
@@ -765,6 +765,7 @@ PanelWindow {
                         ? "CLIPBOARD // " + (Clipboard.backend === "none" ? "no backend (install cliphist or run copyq)" : Clipboard.backend + " · " + root.results.length)
                         : root.noxMode ? "NOX // Enter hands it over; it answers in its panel"
                         : root.locketMode ? "LOCKET // " + (!Locket.service ? "no keyring answered" : root.results.length + "  ·  Enter copies the password, Shift+Enter the login")
+                        : root.showJob && root.autoJobId === 0 ? "JOBS // " + (Jobs.runningAll > 0 ? Jobs.runningAll + " running" : "nothing runs")
                         : root.showJob && Jobs.current ? "JOB #" + Jobs.current.id + " // " + (Jobs.current.running ? "running" : "exit " + Jobs.current.code)
                         : root.paletteMode ? "COMMAND // " + root.results.length + (Jobs.runningCount > 0 ? "  ·  " + Jobs.runningCount + " running" : "")
                         : root.classicMode ? (root.allPrograms ? (root.selectedCategory || "All Programs") : "Start")
@@ -1587,130 +1588,14 @@ PanelWindow {
             }
 
             // ---------------------------------------------------- job output
-            Rectangle {
+            JobsPane {
+                id: jobsPane
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 visible: root.showJob
-                color: Theme.bg
-                border.width: 1
-                border.color: Theme.lineDim
-
-                ColumnLayout {
-                    anchors.fill: parent
-                    anchors.margins: 1
-                    spacing: 0
-
-                    // job tabs
-                    Flow {
-                        Layout.fillWidth: true
-                        Layout.margins: 6
-                        spacing: 4
-                        Repeater {
-                            model: Jobs.jobs
-                            Btn {
-                                required property var modelData
-                                required property int index
-                                label: "#" + modelData.id + " " + (modelData.running ? "…" : (modelData.code === 0 ? "ok" : "exit " + modelData.code))
-                                active: Jobs.current === modelData
-                                danger: !modelData.running && modelData.code !== 0
-                                fontSize: 10
-                                onClicked: {
-                                    root.autoJobId = 0
-                                    const rest = Jobs.jobs.filter(j => j !== modelData)
-                                    Jobs.jobs = [modelData].concat(rest)
-                                }
-                            }
-                        }
-                    }
-
-                    Txt {
-                        Layout.fillWidth: true
-                        Layout.leftMargin: 8
-                        Layout.rightMargin: 8
-                        text: Jobs.current ? "$ " + Jobs.current.cmd : "no jobs yet — type >command"
-                        color: Theme.fgDim
-                        font.pixelSize: Theme.fontSmall
-                        font.bold: true
-                        elide: Text.ElideRight
-                    }
-
-                    Flickable {
-                        id: jobOut
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
-                        Layout.margins: 8
-                        clip: true
-                        boundsBehavior: Flickable.StopAtBounds
-                        property bool follow: true
-                        contentWidth: width
-                        contentHeight: Math.max(height, jobTerminal.implicitHeight)
-                        onMovementEnded: follow = atYEnd
-
-                        TextEdit {
-                            id: jobTerminal
-                            width: jobOut.width
-                            height: Math.max(jobOut.height, implicitHeight)
-                            text: {
-                                Jobs.rev
-                                return Jobs.current ? Jobs.current.lines.join("\n") : ""
-                            }
-                            color: Theme.fg
-                            selectionColor: Theme.fg
-                            selectedTextColor: Theme.bg
-                            font.family: Theme.font
-                            font.pixelSize: 12
-                            wrapMode: Text.WrapAnywhere
-                            textFormat: Text.PlainText
-                            readOnly: true
-                            selectByMouse: true
-                            persistentSelection: true
-                            activeFocusOnTab: true
-
-                            onTextChanged: if (jobOut.follow)
-                                Qt.callLater(() => jobOut.contentY = Math.max(0, jobOut.contentHeight - jobOut.height))
-                            Keys.onPressed: ev => {
-                                const ctrl = ev.modifiers & Qt.ControlModifier
-                                if (ctrl && ev.key === Qt.Key_C) {
-                                    if (selectedText !== "") copy()
-                                    else if (Jobs.current && Jobs.current.running) Jobs.kill(Jobs.current)
-                                    ev.accepted = true
-                                } else if (ev.key === Qt.Key_Escape) {
-                                    root.showJob = false
-                                    input.forceActiveFocus()
-                                    ev.accepted = true
-                                }
-                            }
-                        }
-                    }
-
-                    Rectangle {
-                        Layout.fillWidth: true
-                        implicitHeight: 22
-                        color: Theme.bgRaised
-                        RowLayout {
-                            anchors.fill: parent
-                            anchors.leftMargin: 8
-                            anchors.rightMargin: 4
-                            Txt {
-                                Layout.fillWidth: true
-                                font.pixelSize: Theme.fontSmall
-                                color: Theme.fgDim
-                                text: (Jobs.current && Jobs.current.running ? "terminal focused: ^C stop   " : "")
-                                    + "ESC back · drag to select · ^C copies a selection"
-                                elide: Text.ElideRight
-                            }
-                            Btn {
-                                visible: !!Jobs.current && Jobs.current.running
-                                label: "STOP"
-                                danger: true
-                                fontSize: 9
-                                onClicked: Jobs.kill(Jobs.current)
-                            }
-                            Btn { label: "BACK"; fontSize: 9; onClicked: { root.showJob = false; input.forceActiveFocus() } }
-                        }
-                    }
-                }
+                onBack: { root.showJob = false; input.forceActiveFocus() }
             }
+            Binding { target: Jobs; property: "watching"; value: root.visible && root.showJob }
         }
 
         Crt { anchors.fill: parent; z: 50; running: root.visible }

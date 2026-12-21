@@ -187,6 +187,7 @@ Singleton {
 
     // --- screenshots (spectacle) ---
     property string screenshotDir: "Pictures/Screenshots"   // relative to $HOME
+    property bool screenshotText: true                      // read the text in each screenshot (ShotText.qml): COPY TEXT on its notice
 
     // --- screen recording (gpu-screen-recorder through the portal, or spectacle) ---
     property string recordDir: "Videos"     // relative to $HOME
