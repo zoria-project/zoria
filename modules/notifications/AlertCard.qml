@@ -67,11 +67,18 @@ Box {
                 label: "DETAILS"
                 onClicked: { Alerts.acknowledge(root.alert.key); Ui.toggleAdmin() }
             }
+            Btn {                                  // an acknowledged one shows only in the opened list: it closes the list
+                visible: root.done
+                label: "HIDE"
+                onClicked: Alerts.panelOpen = false
+            }
         }
     }
 
+    // a right click puts it away: acknowledged if it was waiting, the opened list closed if it was already acknowledged
+    // (its cause still holds, so it stays calmer in the bar's module)
     TapHandler {
         acceptedButtons: Qt.RightButton
-        onTapped: Alerts.acknowledge(root.alert.key)
+        onTapped: { if (root.done) Alerts.panelOpen = false; else Alerts.acknowledge(root.alert.key) }
     }
 }

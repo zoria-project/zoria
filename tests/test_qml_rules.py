@@ -191,7 +191,9 @@ class Stage1Regressions(unittest.TestCase):
         grp = (ROOT / "modules/notifications/NotificationGroup.qml").read_text()
         self.assertEqual(grp.count("onTapped: Notifs.dismissGroup(root.groupKey)"), 2)
         alert = (ROOT / "modules/notifications/AlertCard.qml").read_text()
-        self.assertIn("onTapped: Alerts.acknowledge(root.alert.key)", alert)
+        # waiting: acknowledged; already acknowledged (shown only in the opened list): the list closes
+        self.assertIn("onTapped: { if (root.done) Alerts.panelOpen = false; else Alerts.acknowledge(root.alert.key) }", alert)
+        self.assertIn('label: "HIDE"', alert)
         notifs = (ROOT / "services/Notifs.qml").read_text()
         self.assertIn("n.tracked = false", notifs)
 
