@@ -43,6 +43,7 @@ Item {
         anchors.centerIn: parent
         spacing: 0
         Text {
+            font.features: ({ "tnum": 1 })            // digits of one width: numbers that change stay still
             id: time
             anchors.horizontalCenter: parent.horizontalCenter
             text: Qt.formatDateTime(root.now, Config.clockFormat)

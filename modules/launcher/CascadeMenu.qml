@@ -121,6 +121,7 @@ Item {
                         elide: Text.ElideRight
                     }
                     Text {
+                        font.features: ({ "tnum": 1 })            // digits of one width: numbers that change stay still
                         visible: !!line.modelData && !!line.modelData.more
                         anchors.right: parent.right; anchors.rightMargin: 5; anchors.verticalCenter: parent.verticalCenter
                         text: "▸"; color: line.here ? Theme.onAccent : Theme.fg; font.pixelSize: Theme.fontSmall - 1

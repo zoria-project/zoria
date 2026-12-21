@@ -109,6 +109,7 @@ Rectangle {
             font.family: CartStyle.face; font.pixelSize: Math.round(30 * root.u); font.weight: Font.Light
         }
         Text {
+            font.features: ({ "tnum": 1 })            // digits of one width: numbers that change stay still
             anchors { right: parent.right; rightMargin: 80 * root.u }
             y: 42 * root.u
             text: root.isVideo ? root.clock(player.position) + " / " + root.clock(player.duration)

@@ -39,6 +39,7 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
         }
         Text {
+            font.features: ({ "tnum": 1 })            // digits of one width: numbers that change stay still
             text: root.list.length === 0 ? "" : root.list[0].short + (root.list.length > 1 ? "  +" + (root.list.length - 1) : "")
             color: root.waiting ? root.ink : Theme.critical
             font.family: Theme.font

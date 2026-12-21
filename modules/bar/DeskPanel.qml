@@ -136,6 +136,7 @@ PanelWindow {
                     anchors.centerIn: parent
                     spacing: 0
                     Text {
+                        font.features: ({ "tnum": 1 })            // digits of one width: numbers that change stay still
                         id: clockText
                         anchors.horizontalCenter: parent.horizontalCenter
                         text: Qt.formatDateTime(panel.now, Config.clockFormat || "HH:mm")
@@ -145,6 +146,7 @@ PanelWindow {
                         font.bold: true
                     }
                     Text {
+                        font.features: ({ "tnum": 1 })            // digits of one width: numbers that change stay still
                         id: dateText
                         anchors.horizontalCenter: parent.horizontalCenter
                         text: Qt.formatDateTime(panel.now, "ddd d MMM")

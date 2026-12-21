@@ -59,6 +59,7 @@ ColumnLayout {
             Accessible.name: modelData.title
             Text { text: Theme.g(0xF00ED); color: Theme.accent; font.family: Theme.font; font.pixelSize: Theme.fontSmall }
             Text {
+                font.features: ({ "tnum": 1 })            // digits of one width: numbers that change stay still
                 text: parent.modelData.allDay ? "all day" : Qt.formatTime(parent.modelData.start, "HH:mm") + "–" + Qt.formatTime(parent.modelData.end, "HH:mm")
                 color: Theme.fgDim; font.family: Theme.terminalFont; font.pixelSize: Math.max(9, Theme.fontSmall - 1)
             }

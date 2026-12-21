@@ -55,6 +55,7 @@ Item {
         anchors.bottomMargin: root.unit * 2
         spacing: 2
         Text {
+            font.features: ({ "tnum": 1 })            // digits of one width: numbers that change stay still
             id: clock
             anchors.horizontalCenter: parent.horizontalCenter
             color: root.over

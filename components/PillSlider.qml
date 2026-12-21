@@ -69,6 +69,7 @@ Item {
         }
     }
     Text {
+        font.features: ({ "tnum": 1 })            // digits of one width: numbers that change stay still
         id: percent
         anchors.right: parent.right
         anchors.verticalCenter: parent.verticalCenter

@@ -255,6 +255,7 @@ Item {
                         }
                     }
                     Text {
+                        font.features: ({ "tnum": 1 })            // digits of one width: numbers that change stay still
                         Layout.fillWidth: true
                         visible: root.cores.length > 0 && !!root.cores[0].mhz
                         text: "FREQ " + (root.cores.length ? (Math.min(...root.cores.map(c => c.mhz || 0)) / 1000).toFixed(1) + "–" + (Math.max(...root.cores.map(c => c.mhz || 0)) / 1000).toFixed(1) + " GHz" : "")
@@ -315,6 +316,7 @@ Item {
                             ramp: false
                         }
                         Text {
+                            font.features: ({ "tnum": 1 })            // digits of one width: numbers that change stay still
                             visible: modelData.watts !== null || modelData.fan !== null
                             text: (modelData.watts !== null ? modelData.watts.toFixed(1) + " W" : "") + (modelData.fan !== null ? "   FAN " + modelData.fan + "%" : "")
                             color: Theme.fgDim
@@ -334,6 +336,7 @@ Item {
                         Layout.fillWidth: true
                         spacing: 18
                         Text {
+                            font.features: ({ "tnum": 1 })            // digits of one width: numbers that change stay still
                             text: root.d && root.d.battery ? Math.round(root.d.battery.pct || 0) + "%" : ""
                             color: root.d && root.d.battery && root.d.battery.pct <= 15 ? Theme.critical : Theme.fg
                             font.family: Theme.fontDisplay
@@ -343,6 +346,7 @@ Item {
                             spacing: 2
                             Text { text: root.d && root.d.battery && root.d.battery.watts ? root.d.battery.watts.toFixed(1) + " W DRAW" : ""; color: Theme.fgDim; font.family: Theme.fontDisplay; font.pixelSize: 16 }
                             Text {
+                                font.features: ({ "tnum": 1 })            // digits of one width: numbers that change stay still
                                 text: root.d && root.d.battery && root.d.battery.health !== null ? "HEALTH " + Math.round(root.d.battery.health * 100) + "%" + (root.d.battery.cycles ? "  ·  " + root.d.battery.cycles + " CYCLES" : "") : ""
                                 color: root.d && root.d.battery && root.d.battery.health < 0.7 ? Theme.amber : Theme.fgDim
                                 font.family: Theme.fontDisplay
@@ -372,6 +376,7 @@ Item {
                         text: root.d ? root.gb(root.d.mem.swapTotal - root.d.mem.swapFree) + "G" : ""
                     }
                     Text {
+                        font.features: ({ "tnum": 1 })            // digits of one width: numbers that change stay still
                         visible: !!root.d && root.d.mem.zram.length > 0 && root.d.mem.zram[0].compr > 0
                         text: root.d && root.d.mem.zram.length && root.d.mem.zram[0].compr > 0 ? "ZRAM RATIO ×" + (root.d.mem.zram[0].orig / root.d.mem.zram[0].compr).toFixed(1) : ""
                         color: Theme.fgDim

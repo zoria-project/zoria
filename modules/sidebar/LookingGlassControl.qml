@@ -230,6 +230,7 @@ PanelWindow {
                                     Layout.fillWidth: true
                                     spacing: 6
                                     Text {
+                                        font.features: ({ "tnum": 1 })            // digits of one width: numbers that change stay still
                                         text: Qt.formatDateTime(root.now, "HH:mm")
                                         color: Theme.fg
                                         font.family: Theme.fontDisplay
@@ -246,6 +247,7 @@ PanelWindow {
                                     }
                                 }
                                 Text {
+                                    font.features: ({ "tnum": 1 })            // digits of one width: numbers that change stay still
                                     Layout.fillWidth: true
                                     text: Qt.formatDateTime(root.now, "dddd, d MMMM")
                                         + (SysMon.uptime > 0 ? "  \u00B7  up " + SysMon.fmtUptime(SysMon.uptime) : "")
@@ -559,6 +561,7 @@ PanelWindow {
                             border.width: 1
                             border.color: Theme.accent
                             Text {
+                                font.features: ({ "tnum": 1 })            // digits of one width: numbers that change stay still
                                 id: nCount
                                 anchors.centerIn: parent
                                 text: Notifs.history.length

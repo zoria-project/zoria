@@ -97,6 +97,7 @@ PanelWindow {
                 }
             }
             Text {
+                font.features: ({ "tnum": 1 })            // digits of one width: numbers that change stay still
                 Layout.preferredWidth: 38
                 horizontalAlignment: Text.AlignRight
                 text: root.kind !== "brightness" && Audio.muted ? "off" : Math.round(pill.level * 100) + "%"

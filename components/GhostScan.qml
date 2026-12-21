@@ -196,6 +196,7 @@ Item {
                 color: root.dim; font.family: Theme.font; font.pixelSize: 9
             }
             Text {
+                font.features: ({ "tnum": 1 })            // digits of one width: numbers that change stay still
                 x: 102; anchors.verticalCenter: parent.verticalCenter
                 text: "•".repeat(Math.min(ShellLock.entry.length, 14))
                 color: root.ink; font.family: Theme.font; font.pixelSize: 11

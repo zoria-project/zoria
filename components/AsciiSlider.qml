@@ -124,6 +124,7 @@ Item {
         }
 
         Text {
+            font.features: ({ "tnum": 1 })            // digits of one width: numbers that change stay still
             id: percent
             width: Math.max(44, implicitWidth)
             text: root.muted ? "mute" : Math.round(root.value * 100) + "%"

@@ -377,6 +377,7 @@ PanelWindow {
             font.pixelSize: Math.round(24 * win.u)
         }
         Text {
+            font.features: ({ "tnum": 1 })            // digits of one width: numbers that change stay still
             anchors.verticalCenter: parent.verticalCenter
             text: Qt.formatTime(clock.date, "HH:mm")
             color: Theme.fg
@@ -626,6 +627,7 @@ PanelWindow {
                             anchors.verticalCenter: parent.verticalCenter
                             width: 330 * win.u
                             Text {
+                                font.features: ({ "tnum": 1 })            // digits of one width: numbers that change stay still
                                 width: parent.width
                                 text: Cart.localTrack ? Cart.localTrack.name : Media.hasTrack ? (Media.title || "untitled") : Cart.music.length ? "your music" : "nothing is playing"
                                 color: Theme.fg; elide: Text.ElideRight
@@ -766,6 +768,7 @@ PanelWindow {
                         font.letterSpacing: 2.4 * win.u
                     }
                     Text {
+                        font.features: ({ "tnum": 1 })            // digits of one width: numbers that change stay still
                         width: parent.width
                         text: Cart.localMode ? (Cart.localTrack ? Cart.localTrack.name : (Cart.music.length ? Cart.music.length + " tracks" : "no music found"))
                             : Media.hasTrack ? (Media.title || "untitled") : "start a player"
@@ -775,6 +778,7 @@ PanelWindow {
                         lineHeight: 1.02
                     }
                     Text {
+                        font.features: ({ "tnum": 1 })            // digits of one width: numbers that change stay still
                         width: parent.width
                         text: Cart.localMode ? (Cart.localTrack ? Cart.localTrack.album : (Cart.music.length ? "from your Music folder, played here" : "put music in your Music folder"))
                             : Media.hasTrack ? [Media.artist, String(Media.active.trackAlbum || "")].filter(s => !!s).join(" — ")
@@ -844,6 +848,7 @@ PanelWindow {
                     width: 400 * win.u
                     spacing: 4 * win.u
                     Text {
+                        font.features: ({ "tnum": 1 })            // digits of one width: numbers that change stay still
                         text: Cart.localMode ? "YOUR MUSIC" : Cart.queue.has ? "UP NEXT" : mp.others.length ? "ALSO PLAYING" : "UP NEXT"
                         color: win.dim
                         font.family: CartStyle.face; font.pixelSize: Math.round(15 * win.u); font.weight: Font.DemiBold
@@ -1145,6 +1150,7 @@ PanelWindow {
                         SequentialAnimation on opacity { loops: Animation.Infinite; running: Cart.typing; NumberAnimation { to: 0; duration: 500 } NumberAnimation { to: 1; duration: 500 } }
                     }
                     Text {
+                        font.features: ({ "tnum": 1 })            // digits of one width: numbers that change stay still
                         anchors { right: parent.right; bottom: parent.bottom; bottomMargin: 16 * win.u }
                         text: Cart.query.trim() === "" ? "" : Cart.results.length === 0 ? "nothing found"
                             : [[Cart.gameHits.length, "game"], [Cart.appHits.length, "application"], [Cart.fileHits.length, "file"]]

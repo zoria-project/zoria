@@ -282,6 +282,7 @@ FloatingPanel {
                         x: 6; y: 6; width: parent.width - 12
                         spacing: 4
                         Text {
+                            font.features: ({ "tnum": 1 })            // digits of one width: numbers that change stay still
                             width: parent.width; wrapMode: Text.Wrap
                             text: Nox.asks.length ? Nox.asks[0].question : ""
                             color: Theme.amber; font.family: Theme.font; font.pixelSize: Theme.fontNormal
@@ -315,6 +316,7 @@ FloatingPanel {
                                 color: Theme.accent; font.family: Theme.terminalFont; font.pixelSize: Theme.fontSmall
                             }
                             Text {
+                                font.features: ({ "tnum": 1 })            // digits of one width: numbers that change stay still
                                 anchors.right: parent.right; anchors.rightMargin: 5; anchors.verticalCenter: parent.verticalCenter
                                 text: "×"; color: Theme.fgDim; font.pixelSize: Theme.fontSmall
                                 MouseArea { anchors.fill: parent; anchors.margins: -4; cursorShape: Qt.PointingHandCursor; onClicked: Nox.detach(parent.parent.modelData.name) }
@@ -420,6 +422,7 @@ FloatingPanel {
                     elide: Text.ElideMiddle
                 }
                 Text {
+                    font.features: ({ "tnum": 1 })            // digits of one width: numbers that change stay still
                     visible: Nox.approvals.length > 1
                     text: "+" + (Nox.approvals.length - 1)
                     color: Theme.fgDim; font.family: Theme.font; font.pixelSize: Theme.fontSmall

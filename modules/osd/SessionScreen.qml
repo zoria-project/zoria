@@ -97,6 +97,7 @@ PanelWindow {
             spacing: 6
             AvatarDisc { Layout.alignment: Qt.AlignHCenter; size: 72 }
             Text {
+                font.features: ({ "tnum": 1 })            // digits of one width: numbers that change stay still
                 Layout.alignment: Qt.AlignHCenter
                 text: Qt.formatDateTime(root.now, Config.clockFormat)
                 color: Theme.fg
@@ -105,6 +106,7 @@ PanelWindow {
                 font.weight: Theme.tonal ? Font.DemiBold : Font.Normal
             }
             Text {
+                font.features: ({ "tnum": 1 })            // digits of one width: numbers that change stay still
                 Layout.alignment: Qt.AlignHCenter
                 text: Theme.say(Qt.formatDateTime(root.now, "dddd, d MMMM")) + (Avatar.name !== "" ? "  ·  " + Avatar.name : "")
                 color: Theme.fgDim

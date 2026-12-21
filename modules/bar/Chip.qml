@@ -56,6 +56,7 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
         }
         Text {
+            font.features: ({ "tnum": 1 })            // digits of one width: numbers that change stay still
             visible: root.value !== "" && !root.glassTray
             text: root.value.length > 18 ? root.value.slice(0, 17) + "…" : root.value
             color: root.tonal ? (root.alert ? Theme.critical : root.active ? Theme.accent : Theme.barInk)

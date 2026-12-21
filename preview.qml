@@ -95,11 +95,13 @@ ShellRoot {
                 visible: preview.mode === 2
                 spacing: 16
                 Text {
+                    font.features: ({ "tnum": 1 })            // digits of one width: numbers that change stay still
                     anchors.horizontalCenter: parent.horizontalCenter
                     text: "ZORIA".slice(0, Math.floor(preview.progress * 14)) + (preview.progress < 0.44 ? "▌" : "")
                     color: preview.ink; font.pixelSize: 76; font.family: preview.mono; font.bold: true; font.letterSpacing: 10
                 }
                 Text {
+                    font.features: ({ "tnum": 1 })            // digits of one width: numbers that change stay still
                     anchors.horizontalCenter: parent.horizontalCenter
                     text: ">  " + ("desktop ready").slice(0, Math.max(0, Math.floor((preview.progress - 0.36) * 46))) + "_"
                     font.family: preview.mono; font.pixelSize: 18; color: preview.ink

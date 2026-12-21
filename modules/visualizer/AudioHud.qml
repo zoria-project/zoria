@@ -57,6 +57,7 @@ PanelWindow {
         }
 
         Text {
+            font.features: ({ "tnum": 1 })            // digits of one width: numbers that change stay still
             x: 20; y: 16
             text: "AUDIO//LINK  FFT" + Cava.values.length
             color: Theme.fgDim
@@ -64,6 +65,7 @@ PanelWindow {
             font.pixelSize: 14
         }
         Text {
+            font.features: ({ "tnum": 1 })            // digits of one width: numbers that change stay still
             anchors.right: ring.right
             anchors.rightMargin: 20
             y: 16

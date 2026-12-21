@@ -58,6 +58,7 @@ Variants {
                 y: (parent.height - height) / 2 + Math.cos(t / 53) * (parent.height - height) * 0.30
                 spacing: 4
                 Text {
+                    font.features: ({ "tnum": 1 })            // digits of one width: numbers that change stay still
                     id: time
                     anchors.horizontalCenter: parent.horizontalCenter
                     text: Qt.formatTime(new Date(), "HH:mm")

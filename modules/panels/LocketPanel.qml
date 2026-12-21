@@ -450,6 +450,7 @@ FloatingPanel {
                     width: parent.width - 20
                     spacing: 6
                     Text {
+                        font.features: ({ "tnum": 1 })            // digits of one width: numbers that change stay still
                         width: parent.width; wrapMode: Text.Wrap
                         color: Theme.fg; font.family: Theme.font; font.pixelSize: Theme.fontSmall
                         text: Locket.lockFor.length > 0
@@ -503,6 +504,7 @@ FloatingPanel {
 
             Text { text: "SSH"; color: Theme.fgDim; font.family: Theme.font; font.pixelSize: Theme.fontSmall; font.bold: true }
             Text {
+                font.features: ({ "tnum": 1 })            // digits of one width: numbers that change stay still
                 visible: Locket.agentState === 2 || (Locket.ssh.length === 0 && !Locket.shardsLoading)
                 text: Locket.agentState === 2 ? "no ssh-agent answered" + (Locket.ssh.length ? "; the keys below are files" : "") : "no SSH keys: none in ~/.ssh, none in the agent"
                 color: Theme.fgFaint; font.family: Theme.font; font.pixelSize: Theme.fontSmall

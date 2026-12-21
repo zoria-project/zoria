@@ -29,6 +29,7 @@ Item {
             Text { width: parent.width; text: root.body; font.pixelSize: Theme.fontSmall; color: "#3b4654"; wrapMode: Text.WordWrap }
         }
         Text {
+            font.features: ({ "tnum": 1 })            // digits of one width: numbers that change stay still
             anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 6
             text: "✕"; color: closeMouse.containsMouse ? "#c9473e" : "#728395"; font.pixelSize: 11
             MouseArea { id: closeMouse; anchors.fill: parent; anchors.margins: -4; hoverEnabled: true; onClicked: root.closed() }

@@ -132,6 +132,7 @@ Flickable {
                 border.width: 1; border.color: Theme.amber
                 radius: Math.min(Theme.radius, 4)
                 Text {
+                    font.features: ({ "tnum": 1 })            // digits of one width: numbers that change stay still
                     x: 5; y: 2; width: ev.width - 10
                     text: ev.modelData.title + (ev.modelData.allDay ? "" : "  " + Qt.formatTime(ev.modelData.start, "HH:mm"))
                     color: Theme.amber; font.family: Theme.font; font.pixelSize: Theme.fontSmall - 1

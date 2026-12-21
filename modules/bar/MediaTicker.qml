@@ -43,6 +43,7 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
         }
         Text {
+            font.features: ({ "tnum": 1 })            // digits of one width: numbers that change stay still
             width: Math.min(implicitWidth, root.titleLimit)
             text: Array.from(Media.label).length > Config.mediaTitleLimit ? Array.from(Media.label).slice(0, Config.mediaTitleLimit - 1).join("") + "…" : Media.label
             elide: Text.ElideRight

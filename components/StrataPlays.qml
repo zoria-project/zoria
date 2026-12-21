@@ -166,6 +166,7 @@ Item {
                                 elide: Text.ElideRight
                             }
                             Text {
+                                font.features: ({ "tnum": 1 })            // digits of one width: numbers that change stay still
                                 Layout.preferredWidth: Theme.px(70)
                                 horizontalAlignment: Text.AlignRight
                                 text: line.hour ? "" : root.span(line.modelData.secs)
@@ -195,6 +196,7 @@ Item {
             }
 
             Text {
+                font.features: ({ "tnum": 1 })            // digits of one width: numbers that change stay still
                 anchors.centerIn: parent
                 visible: root.rows.length === 0
                 text: root.plays.length === 0 ? "No tracks recorded on this day." : "Nothing of that name played on this day."
