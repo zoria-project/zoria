@@ -329,6 +329,7 @@ struct Job {
     QString message;                // how it ended
     QStringList results, skipped, errors;
     QStringList moves;              // what went where, in pairs (from, to): what an undo needs
+    QStringList replaced;           // what a Replace put in the Trash, in pairs (where it is now, where it was)
 
     bool finished() const { return state == State::Done || state == State::Failed || state == State::Cancelled; }
     QString title() const {
@@ -349,7 +350,8 @@ struct Job {
         return QJsonObject{{"id", id}, {"kind", name(kind)}, {"state", name(state)}, {"total", total}, {"done", done},
                            {"items", items}, {"itemsDone", itemsDone}, {"message", message}, {"conflict", conflict},
                            {"results", QJsonArray::fromStringList(results)}, {"skipped", QJsonArray::fromStringList(skipped)},
-                           {"errors", QJsonArray::fromStringList(errors)}, {"moves", QJsonArray::fromStringList(moves)}, {"paused", paused}};
+                           {"errors", QJsonArray::fromStringList(errors)}, {"moves", QJsonArray::fromStringList(moves)}, {"replaced", QJsonArray::fromStringList(replaced)},
+                           {"paused", paused}};
     }
 };
 
@@ -702,9 +704,20 @@ private:
         else if (!copyTree(s, src, part)) { removeTree(part); return; }
         auto undo = [&] { if (renamed) moveTo(part, src); else removeTree(part); };
         if (s.cancel) { undo(); return; }
-        if (replace && there(target) && !toTrash(s, target)) { undo(); return; }
+        QString old;                                                // where the replaced one is, once it is in the Trash
+        if (replace && there(target)) {
+            if (!toTrash(s, target, &old)) { undo(); return; }
+        }
+        const QString oldPlace = target;
         if (there(target)) target = uniqueSibling(destDir, fileName);                   // taken in the meantime: both stay
-        if (!moveTo(part, target)) { undo(); error(s, "Cannot finish " + target); return; }
+        if (!moveTo(part, target)) {
+            undo();
+            const QString record = old.isEmpty() ? QString() : trashInfoOf(old);
+            if (!old.isEmpty() && moveTo(old, oldPlace) && !record.isEmpty()) QFile::remove(record);   // the replaced one is back as it was
+            error(s, "Cannot finish " + target);
+            return;
+        }
+        if (!old.isEmpty()) with(s, [&](Job& j) { j.replaced.append(old); j.replaced.append(oldPlace); });
         if (move && !renamed && !removeTree(src)) error(s, fileName + " was copied, but the original could not be removed");
         with(s, [&](Job& j) { j.results.append(target); j.moves.append(src); j.moves.append(target); });
     }

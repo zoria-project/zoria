@@ -203,6 +203,30 @@ class Window(Home):
         self.window(self.a, "--action", "cut", self.a / "first", "--then", "elsewhere:=" + str(self.a / "second"), "--then", "paste")
         self.assertEqual(names(self.a), ["first", "second", "second (2)"])
 
+    def test_undoing_a_replace_gives_the_replaced_one_back(self):
+        for act, view in (("copy", "list"), ("cut", "icons")):
+            for d, text in ((self.a, "new"), (self.b, "old")):
+                (d / "note").write_text(text)
+                (d / "set").mkdir(exist_ok=True)
+                (d / "set" / text).write_text(text)
+            args = [self.a, "--split", self.b, "--view", view, "--action", "copy-to-other" if act == "copy" else "move-to-other", self.a / "note", self.a / "set"]
+            done = self.window(*args, ZORIA_FILES_ANSWER="Replace")
+            self.assertEqual(((self.b / "note").read_text(), names(self.b)), ("new", ["note", "set", "set/new"]), (act, done["state"]["queue"]))
+            self.assertEqual((self.a / "note").exists(), act == "copy")
+            self.clear(self.home / ".local")
+            for d in (self.a, self.b):
+                self.clear(d)
+                d.mkdir()
+            for d, text in ((self.a, "new"), (self.b, "old")):
+                (d / "note").write_text(text)
+                (d / "set").mkdir()
+                (d / "set" / text).write_text(text)
+            self.window(*args, "--then", "undo", ZORIA_FILES_ANSWER="Replace")
+            self.assertEqual(((self.b / "note").read_text(), names(self.b)), ("old", ["note", "set", "set/old"]), act)
+            self.assertEqual(((self.a / "note").read_text(), names(self.a)), ("new", ["note", "set", "set/new"]), act)
+            self.assertEqual(self.trashed(), ["note.2", "set.2", "set.2/new"] if act == "copy" else [], act)   # the copy itself; the old ones are out of it
+            self.clear(self.home / ".local")
+
     def test_a_folder_of_thousands_is_selected_at_once(self):
         for i in range(4000):
             (self.a / f"{i}.txt").touch()

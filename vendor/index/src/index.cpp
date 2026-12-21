@@ -4927,18 +4927,27 @@ private:
 
     // ------------------------------------------------------------------------------------------ undo
     // What a finished job can be taken back with. A copy, an unpacking or a packing: what it made goes to the Trash.
-    // A move: back where it was. The Trash: out of it again. A permanent delete cannot be taken back, so it is not here.
+    // A move: back where it was. What either replaced: out of the Trash, back in its place. The Trash: out of it again. A permanent delete cannot be taken back, so it is not here.
     void recordUndo(const fq::Job& j) {
         if (m_undoJobs.contains(j.id) || (j.moves.isEmpty() && j.results.isEmpty())) return;
         QStringList from, to;
         for (int i = 0; i + 1 < j.moves.size(); i += 2) { from.append(j.moves[i]); to.append(j.moves[i + 1]); }
-        auto job = [this](fq::Kind kind, const QStringList& sources, const QStringList& extra) {
-            return [this, kind, sources, extra] {
+        QStringList oldNow, oldWas;                                 // what a Replace put in the Trash
+        for (int i = 0; i + 1 < j.replaced.size(); i += 2) { oldNow.append(j.replaced[i]); oldWas.append(j.replaced[i + 1]); }
+        auto job = [this, oldNow, oldWas](fq::Kind kind, const QStringList& sources, const QStringList& extra) {
+            return [this, kind, sources, extra, oldNow, oldWas] {
                 fq::Job u;
                 u.kind = kind;
                 u.sources = sources;
                 u.extra = extra;
                 m_undoJobs.insert(m_queue.add(u));                  // an undo runs at once, also in review mode, and has no undo of its own
+                if (!oldNow.isEmpty()) {                            // the place is free again: the replaced ones go back to it
+                    fq::Job back;
+                    back.kind = fq::Kind::Restore;
+                    back.sources = oldNow;
+                    back.extra = oldWas;
+                    m_undoJobs.insert(m_queue.add(back));
+                }
                 pollQueue();
             };
         };
@@ -5249,7 +5258,10 @@ private:
         if (!m_asking)
             for (const fq::Job& j : jobs)
                 if (j.state == fq::State::Conflict) {
-                    if (m_unattended) m_queue.resolve(j.id, fq::Policy::Skip, true); else askConflict(j);
+                    if (m_unattended) {                                // no one there: as the tests say, else nothing is touched
+                        const QString said = qEnvironmentVariable("ZORIA_FILES_ANSWER");
+                        m_queue.resolve(j.id, said == "Replace" ? fq::Policy::Replace : said == "Keep Both" ? fq::Policy::KeepBoth : fq::Policy::Skip, true);
+                    } else askConflict(j);
                     break;
                 }
     }
