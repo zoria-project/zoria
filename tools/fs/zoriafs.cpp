@@ -13,6 +13,9 @@
 //   A snapshot may carry "seq" (counted changes, ROADMAP 8.4) and "full"; only the sections that changed are sent.
 //   {"cmd":"hello", "answers":true}     the shell answers writes (ROADMAP 8.2)
 //   {"cmd":"answer", "ask":N, "ok":true|false, "why":"..."}
+//   {"cmd":"happened", "topic":"job|download|build|shot", "value":"..."}     something that happens at a moment (WIRES)
+//   {"cmd":"cables", "rules":[...]}     the patchbay's cables, as WIRES rules; answered with {"ev":"cables","ok":...,"why":"..."}
+//   {"cmd":"cable_test", "id":"c1"}     that cable's action, now
 //   {"cmd":"quit"}
 // And emits JSON-line events on stdout whenever any control file, STYX sink, or RAVEN dropbox is written:
 //   {"ev":"ready", "mount":"..."}
@@ -33,6 +36,7 @@
 //   {"ev":"pin", "cmd":"add|remove|move", "id":"firefox", "by":-1}
 //   {"ev":"task", "cmd":"done", "id":"..."}   {"ev":"task", "cmd":"add", "text":"buy milk 14:30"}
 //   {"ev":"raven_send", "peer":"thinkpad", "name":"file.pdf", "path":"/run/.../file.pdf"}
+//   {"ev":"cable_run", "cable":"c1"}      run the command the patchbay keeps for this cable (any event a cable sent carries "cable")
 //   {"ev":"plumb", "kind":"file", "verb":"lock", "target":"/tmp/a", "extra":"", "action":"locket:lock"}
 //     (taken by a program reading a STYX port: "action":"port:edit", "port":"edit", "delivered":N, "fallback":"weles:open";
 //      the shell runs nothing for it)
@@ -286,6 +290,7 @@ struct Daemon {
     std::deque<std::string> events;
     std::string eventLog; // Lazily rebuilt once per journal change, under the state mutex.
     std::vector<wires::Rule> sessionRules;
+    std::vector<wires::Rule> cableRules;      // the patchbay's (PRESETS D58), sent by the shell; apart from the ones of `zoria wires start`
     std::vector<js::Value> pendingEvents;
     long long actionsSent = 0;
     std::string lastRule;
@@ -525,11 +530,15 @@ std::string readmeTextLocked() {
     return ss.str();
 }
 
+void recordLocked(const std::string& topic, const std::string& value, const std::string& key = "");
 // Only public identifiers and changed values. Never copy window titles, clipboard data or network addresses.
 void observeLocked(const std::string& topic, const std::string& value, const std::string& key = "") {
     auto [it, first] = g_d.observed.try_emplace(topic + "/" + key, value);
     if (first || it->second == value) return;
     it->second = value;
+    recordLocked(topic, value, key);
+}
+void recordLocked(const std::string& topic, const std::string& value, const std::string& key) {
     auto event = js::Value::object();
     const long long t = std::chrono::duration_cast<std::chrono::milliseconds>(
                             std::chrono::system_clock::now().time_since_epoch()).count();
@@ -539,14 +548,50 @@ void observeLocked(const std::string& topic, const std::string& value, const std
     g_d.eventLog.clear();
     g_d.events.push_back(js::dump(event) + "\n");
     for (const auto& r : g_d.readers.of(Stream::Events)) r->post(g_d.events.back());
-    if (!g_d.sessionRules.empty()) g_d.pendingEvents.push_back(std::move(event));
+    if (!g_d.sessionRules.empty() || !g_d.cableRules.empty()) g_d.pendingEvents.push_back(std::move(event));
     if (g_d.events.size() > 128) g_d.events.pop_front();
 }
 
 // Evaluate after the entire snapshot so conditions see the same state as the
 // trigger. Only observed changes can trigger rules. Never replay the journal.
+// One rule's action, sent to the shell; false when its panel is not there. A patchbay cable's says whose it is ("cable").
+bool fireRuleLocked(wires::Rule& rule, bool cable) {
+    auto msg = js::Value::object();
+    if (rule.path == "workspace") {
+        msg.set("ev", "workspace").set("num", std::stoi(rule.command));
+    } else if (rule.path == "media/ctl") {
+        msg.set("ev", "media").set("cmd", rule.command);
+    } else if (rule.path == "audio/ctl") {
+        if (rule.command.rfind("volume ", 0) == 0)
+            msg.set("ev", "audio").set("cmd", "volume").set("arg", rule.command.substr(7));
+        else
+            msg.set("ev", "audio").set("cmd", rule.command);
+    } else if (rule.path == "ctl") {
+        msg.set("ev", "ctl").set("line", rule.command);
+    } else if (rule.path == "nox/ask") {
+        msg.set("ev", "nox").set("kind", "ask").set("text", rule.command);
+    } else if (rule.path == "jobs/run") {
+        msg.set("ev", "cable_run");
+    } else {
+        auto key = rule.path.substr(7, rule.path.size() - 11);
+        if (!findPanelLocked(key)) {
+            ++rule.missingPanel;
+            return false;
+        }
+        msg.set("ev", "panel").set("key", key).set("cmd", rule.command);
+    }
+    if (cable) msg.set("cable", rule.id);
+    ++rule.sent;
+    g_d.emit(msg);
+    return true;
+}
+
 void dispatchRulesLocked() {
-    auto read = [](const std::string& path) {
+    auto read = [](const std::string& path) -> std::string {
+        if (path == "app") {
+            const auto* w = findWinLocked(g_d.st.focusedWinId);
+            return w ? w->app : "";
+        }
         return path == "preset" ? g_d.st.preset : std::to_string(g_d.st.workspace);
     };
     for (const auto& event : g_d.pendingEvents) {
@@ -556,29 +601,14 @@ void dispatchRulesLocked() {
                 ++rule.throttled;
                 continue;
             }
-            auto msg = js::Value::object();
-            if (rule.path == "workspace") {
-                msg.set("ev", "workspace").set("num", std::stoi(rule.command));
-            } else if (rule.path == "media/ctl") {
-                msg.set("ev", "media").set("cmd", rule.command);
-            } else if (rule.path == "audio/ctl") {
-                if (rule.command.rfind("volume ", 0) == 0)
-                    msg.set("ev", "audio").set("cmd", "volume").set("arg", rule.command.substr(7));
-                else
-                    msg.set("ev", "audio").set("cmd", rule.command);
-            } else {
-                auto key = rule.path.substr(7, rule.path.size() - 11);
-                if (!findPanelLocked(key)) {
-                    ++rule.missingPanel;
-                    continue;
-                }
-                msg.set("ev", "panel").set("key", key).set("cmd", rule.command);
-            }
+            if (!fireRuleLocked(rule, false)) continue;
             rule.next = wires::Clock::now() + std::chrono::seconds(2);
             g_d.lastRule = rule.id;
-            ++rule.sent;
             ++g_d.actionsSent;
-            g_d.emit(msg);
+        }
+        for (auto& rule : g_d.cableRules) {
+            if (!wires::matches(rule, event, read) || wires::Clock::now() < rule.next) continue;
+            if (fireRuleLocked(rule, true)) rule.next = wires::Clock::now() + std::chrono::seconds(2);
         }
     }
     g_d.pendingEvents.clear();
@@ -2386,6 +2416,28 @@ int cmdServe(const std::vector<std::string>& args) {
                         g_d.answers[(long long)v["ask"].n] = {!(v["ok"].isBool() && !v["ok"].b), v["why"].str()};
                 }
                 g_d.askCv.notify_all();
+            } else if (cmd == "happened") {
+                const auto topic = v["topic"].str(), value = v["value"].str();
+                std::lock_guard<std::mutex> lk(g_d.mu);
+                if (wires::moment(topic, value)) recordLocked(topic, value), dispatchRulesLocked();
+            } else if (cmd == "cables") {
+                // The patchbay's cables, whole; refused as a whole, and then the ones before stay. What each has waited stays.
+                std::string why;
+                try {
+                    std::vector<wires::Rule> rules;
+                    if (v["rules"].isArr() && !v["rules"].a.empty())
+                        rules = wires::parse(js::dump(js::Value::object().set("version", 1).set("rules", v["rules"])));
+                    std::lock_guard<std::mutex> lk(g_d.mu);
+                    for (auto& now : rules)
+                        for (const auto& was : g_d.cableRules)
+                            if (now.id == was.id) now.next = was.next;
+                    g_d.cableRules = std::move(rules);
+                } catch (const ninep::Error& e) { why = e.what(); }
+                g_d.emit(js::Value::object().set("ev", "cables").set("ok", why.empty()).set("why", why));
+            } else if (cmd == "cable_test") {
+                const auto id = v["id"].str();
+                std::lock_guard<std::mutex> lk(g_d.mu);
+                for (auto& rule : g_d.cableRules) if (rule.id == id) fireRuleLocked(rule, true);
             } else if (cmd == "quit") {
                 endLoop();
                 break;

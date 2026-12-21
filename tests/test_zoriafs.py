@@ -802,6 +802,60 @@ class LiveFuseAndNamespacesTests(unittest.TestCase):
         self.state(timers={"items": [{"id": "1", "label": "Tea", "durationMs": 60000, "endsAtMs": 0, "leftMs": 0, "paused": False, "done": True}]})
         self.assertEqual(read_event(self.proc), {"ev": "audio", "cmd": "mute"})
 
+    def tell(self, **c):
+        self.proc.stdin.write(json.dumps(c) + "\n")
+        self.proc.stdin.flush()
+
+    def test_the_patchbays_cables_fire_beside_the_session_rules(self):
+        """PRESETS D58: the shell sends its cables; they hear moments (a job, a screenshot), and say which cable fired."""
+        def rule(i, topic, path, act, **on):
+            return {"id": i, "on": {"topic": topic, **on}, "action": {"path": path, "value": act}}
+        self.tell(cmd="cables", rules=[
+            rule("c1", "job", "ctl", "notify Built | the job is done", value="done"),
+            rule("c2", "shot", "nox/ask", "what is in my last screenshot?"),
+            rule("c3", "focus", "media/ctl", "pause", key="Firefox"),
+            rule("c4", "build", "jobs/run", "cable", value="ended"),
+            rule("c5", "download", "panels/net/ctl", "open", value="done")])
+        self.assertEqual(read_event(self.proc), {"ev": "cables", "ok": True, "why": ""})
+        self.tell(cmd="happened", topic="job", value="failed")                 # not what c1 waits for
+        self.tell(cmd="happened", topic="job", value="done")
+        self.assertEqual(read_event(self.proc), {"ev": "ctl", "line": "notify Built | the job is done", "cable": "c1"})
+        self.tell(cmd="happened", topic="job", value="done")                   # within 2 s: once
+        self.tell(cmd="happened", topic="secret", value="done")                # no such moment
+        self.tell(cmd="happened", topic="shot", value="text")
+        self.assertEqual(read_event(self.proc), {"ev": "nox", "kind": "ask", "text": "what is in my last screenshot?", "cable": "c2"})
+        self.tell(cmd="happened", topic="build", value="ended")
+        self.assertEqual(read_event(self.proc), {"ev": "cable_run", "cable": "c4"})        # never the command itself
+        self.tell(cmd="cable_test", id="c5")
+        self.assertEqual(read_event(self.proc), {"ev": "panel", "key": "net", "cmd": "open", "cable": "c5"})
+        self.state(windows=[{"id": "1", "app": "Alacritty", "title": "a", "focused": True}, {"id": "2", "app": "firefox", "title": "b"}])
+        self.state(windows=[{"id": "1", "app": "Alacritty", "title": "a"}, {"id": "2", "app": "firefox", "title": "b", "focused": True}])
+        self.assertEqual(read_event(self.proc), {"ev": "media", "cmd": "pause", "cable": "c3"})
+        # a circle is refused, and the cables before stay
+        self.tell(cmd="cables", rules=[rule("p", "preset", "ctl", "preset GHOST")])
+        no = read_event(self.proc)
+        self.assertFalse(no["ok"])
+        self.assertIn("cycle", no["why"])
+        self.tell(cmd="cable_test", id="c1")
+        self.assertEqual(read_event(self.proc)["cable"], "c1")
+        # the session's rules know nothing of them, and the other way round
+        self.assertNotIn("c1", (self.mnt / "wires/status").read_text())
+        self.tell(cmd="cables", rules=[])
+        self.assertTrue(read_event(self.proc)["ok"])
+
+    def test_a_rule_cannot_bring_a_command_or_leave_over_9p(self):
+        env = dict(os.environ, ZORIA_FS=str(self.mnt))
+        def run(mode, path, value, *more):
+            f = self.base / "one.json"
+            f.write_text(json.dumps({"version": 1, "rules": [{"id": "r", "on": {"topic": "job"}, "action": {"path": path, "value": value}}]}))
+            return subprocess.run([str(BIN), "wires", mode, str(f), *more], env=env, capture_output=True, text=True, timeout=10)
+        self.assertEqual(run("check", "ctl", "lock").returncode, 0)
+        for path, value in (("jobs/run", "rm -r ~"), ("ctl", "reload"), ("ctl", "notify"), ("ctl", "lock now"), ("locket/ctl", "x")):
+            self.assertNotEqual(run("check", path, value).returncode, 0, (path, value))
+        r = run("test", "ctl", "lock", "r")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("only in session rules", r.stderr)
+
     def test_audio_timers_and_downloads_work_as_plan9_files_and_cli(self):
         now_ms = int(time.time() * 1000)
         self.state(

@@ -15,6 +15,8 @@ Singleton {
     property var queue: []
     readonly property int most: 40
 
+    signal found(string path)     // a picture with text in it was read
+
     function textOf(path) { return texts[path] || "" }
     // a few stray marks in a photograph are no text: some letters or digits in a row, and enough of them
     function worth(text) {        // (this engine has no \p{L}: a letter is what is no space, no ASCII sign and no typographic mark)
@@ -45,6 +47,7 @@ Singleton {
             const text = String(said.text).trim()
             out[path] = root.worth(text) ? text : ""
             root.texts = out
+            if (out[path] !== "") root.found(path)
             root.queue = root.queue.filter(p => p !== path)
             Qt.callLater(root.next)
         }

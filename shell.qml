@@ -214,6 +214,7 @@ ShellRoot {
     PanelLoader { wanted: Panels.isOpen("dl") && !Panels.hosted("dl"); DownloadsPanel {} }
     PanelLoader { wanted: Panels.isOpen("sched") && !Panels.hosted("sched"); SchedPanel {} }
     PanelLoader { wanted: Panels.isOpen("commands"); CommandsPanel {} }
+    PanelLoader { wanted: Panels.isOpen("wires"); PatchbayPanel {} }              // PATCHBAY, the cables (services/Cables.qml)
     PanelLoader { wanted: Panels.isOpen("cfg") && !Panels.hosted("cfg"); SettingsPanel {} }       // hosted: the Settings application is the one window
     PanelLoader { wanted: Panels.isOpen("windows"); WindowPanel {} }
     LazyLoader { active: Avatar.cropping; AvatarCrop {} }                         // framing your picture (services/Avatar.qml)
@@ -224,6 +225,7 @@ ShellRoot {
     readonly property var netMon: NetMon      // upload alert runs even with the panel closed
     readonly property var clipboard: Clipboard   // from the start: the history keeps copies made before its panel opens
     readonly property var journal: Journal       // from the start: STRATA keeps the day whether or not its panel was opened
+    readonly property var cables: Cables         // from the start: a cable works with its panel closed
     readonly property var shortcuts: Shortcuts // user key bindings (TUNER → SHORTCUTS)
     readonly property var recorder: Rec        // screen recording lives as long as the shell
     readonly property var lockInfo: Lock       // feeds the ZORIA lock screen
@@ -552,6 +554,14 @@ ShellRoot {
     IpcHandler {
         target: "jobs"
         function list(): string { return JSON.stringify(Jobs.all.map(j => ({ id: j.id, outside: !!j.outside, kind: j.kind || "command", name: j.label || j.cmd, project: j.project || "", running: j.running, selected: j === Jobs.current, lines: j.lines.length, last: j.lines.length ? j.lines[j.lines.length - 1] : "" }))) }
+    }
+    IpcHandler {
+        target: "cables"
+        function list(): string { return JSON.stringify({ from: Cables.from, to: Cables.to, cables: Cables.cables, problem: Cables.problem, last: Cables.last }) }
+        function plug(fromId: string, toId: string): string { return Cables.plug(fromId, toId) }
+        function unplug(id: string): void { Cables.unplug(id) }
+        function pause(id: string, off: bool): void { Cables.pause(id, off) }
+        function test(id: string): void { Cables.test(id) }
     }
     IpcHandler {
         target: "download"

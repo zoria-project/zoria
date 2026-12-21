@@ -164,6 +164,7 @@ Singleton {
         if (!flush.running) flush.start()
     }
 
+    signal ended(string status)       // done | failed (services/Cables.qml)
     function finished(j, code) {
         if (j.status === "cancelling") {
             j.status = "cancelled"
@@ -180,6 +181,7 @@ Singleton {
         }
         j.speed = ""; j.eta = ""
         j.proc = null
+        if (j.status === "done" || j.status === "failed") ended(j.status)
         pump()
     }
 
@@ -195,9 +197,11 @@ Singleton {
         if (title) j.title = title
         j.pct = Progress.fraction(pct, status)
         j.size = size || j.size
+        const over = j.status !== status && (status === "done" || status === "failed")
         if (status === "done" || status === "failed" || status === "cancelled") j.status = status
         if (file) j.file = file
         touch()
+        if (over) ended(status)
     }
     function external(j) { return !!j.key }
     function isActive(j) { return j.status === "running" || j.status === "cancelling" }

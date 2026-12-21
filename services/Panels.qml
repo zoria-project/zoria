@@ -26,6 +26,7 @@ Singleton {
         { key: "dl", glyph: 0xF01DA, hint: "downloads",    label: "SIPHON",    alias: "downloads", desc: "yt-dlp / aria2 / curl queue", hosted: true },
         { key: "sched", glyph: 0xF00F0, hint: "schedules", label: "ALMANAC",   alias: "sched",     desc: "systemd timers and cron", hosted: true },
         { key: "commands", glyph: 0xF018D, hint: "control blocks", label: "COMMANDS", alias: "commands", desc: "create, order and remove custom CONTROL blocks" },
+        { key: "wires", glyph: 0xF1398, hint: "when this, do that", label: "PATCHBAY", alias: "patchbay", desc: "cables from what happens to what is done: a build ends, a notice shows" },
         { key: "cfg", glyph: 0xF0493, hint: "settings",   label: "SETTINGS",  alias: "settings",  desc: "system settings, appearance, tuner and plugins", hosted: true }
     ]
     // What the menus show (bar → PANELS, the launcher's ":", the shortcut list): your order, without the ones switched off

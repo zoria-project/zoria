@@ -21,9 +21,20 @@ Singleton {
 
     property int rev: 0            // bump = output changed (job objects are mutated in place)
     signal changed()
+    signal finished(var job)       // one started here ended by itself (services/Cables.qml)
+    signal buildEnded()            // one that runs outside the shell did, while somebody listens
 
     // ------------------------------------------------------------------ what runs outside the shell
     property bool watching: false  // the launcher's jobs view is open
+    property bool hearing: false   // a cable waits for a build to end: a slow look, also with the view closed
+    property var heard: ({})       // the builds that ran at the last look, by key
+    onHearingChanged: heard = ({})
+    function listen(answer) {
+        const now = ({})
+        for (const f of answer.jobs || []) if (f.kind === "build") now[f.pid + ":" + f.start] = true
+        if (hearing && Object.keys(heard).some(k => !now[k])) buildEnded()
+        heard = now
+    }
     property var outside: []       // { id, outside: true, key, pid, kind, label, project, cwd, disk, cores, mem, cpu, lines, hasTail, running, started, ended }
     readonly property var all: jobs.concat(outside).sort((a, b) => b.id - a.id)
     readonly property int runningAll: all.filter(j => j.running).length
@@ -58,9 +69,10 @@ Singleton {
     }
     Process {
         id: look
-        stdout: StdioCollector { onStreamFinished: { try { if (root.watching) root.take(JSON.parse(text)) } catch (e) {} } }
+        stdout: StdioCollector { onStreamFinished: { try { const a = JSON.parse(text); root.listen(a); if (root.watching) root.take(a) } catch (e) {} } }
     }
     Timer { id: poll; interval: 1500; running: root.watching; repeat: true; triggeredOnStart: true; onTriggered: root.lookNow() }
+    Timer { interval: 4000; running: root.hearing && !root.watching; repeat: true; triggeredOnStart: true; onTriggered: root.lookNow() }
     onSelectedIdChanged: if (watching && current && current.outside) lookNow()
     function lookNow() {
         if (look.running) return
@@ -126,6 +138,7 @@ Singleton {
                 job.code = code
                 job.ended = Date.now()
                 root.touch()
+                root.finished(job)
                 if (!Ui.launcher) {
                     const last = job.lines.length > 0 ? job.lines[job.lines.length - 1] : ""
                     Quickshell.execDetached(["notify-send", "-a", "ZORIA", "-i", code === 0 ? "dialog-information" : "dialog-error",

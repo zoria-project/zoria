@@ -80,6 +80,11 @@ Singleton {
         probe.running = true
     }
 
+    function tell(message) {           // one more command for the daemon (services/Cables.qml)
+        if (!proc.running || !mounted) return
+        try { proc.write(JSON.stringify(message) + "\n") } catch (e) {}
+    }
+
     function stopDaemon() {
         wanted = false
         retry.stop()
@@ -424,7 +429,13 @@ Singleton {
     }
 
     function dispatch(ev) {
+        if (ev.cable) Cables.arrived(String(ev.cable))
         switch (ev.ev) {
+        case "cables":
+            Cables.answered(ev.ok === true, String(ev.why || ""))
+            break
+        case "cable_run":
+            return Cables.runCommand(String(ev.cable || ""))
         case "ready":
             try { proc.write('{"cmd":"hello","answers":true}\n') } catch (e) {}
             sentSections = {}
@@ -566,7 +577,7 @@ Singleton {
             const bar = rest.indexOf("|")
             const title = bar >= 0 ? rest.slice(0, bar).trim() : "ZORIA"
             const body = bar >= 0 ? rest.slice(bar + 1).trim() : rest
-            Quickshell.execDetached(["notify-send", title, body])
+            Quickshell.execDetached(["notify-send", "-a", "ZORIA", "--", title, body])
         } else if (cmd === "lock") {
             ShellLock.lock()
         } else if (cmd === "reload") {

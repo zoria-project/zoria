@@ -393,6 +393,15 @@ default** restores the active preset while keeping global preferences and pins.
 
 ## WIRES
 
+**PATCHBAY** (`:patchbay` in the launcher) is WIRES with cables instead of JSON: pull one from what happens to what is
+to be done. Its cables are kept in `~/.config/zoria/cables.json` and work after every login, beside the session rules
+below. `wires/status` lists the session rules only.
+
+Session rules also know `job` and `download` (`done`, `failed`), `build` (`ended`) and `shot` (`text`), and `focus`
+with a `key`, the application in front. The shell reports those moments only while a patchbay cable listens to them.
+Their actions may be `ctl` (`notify TEXT`, `preset NAME`, `lock`) and `nox/ask`; these are refused by `run` and `test`,
+which go over 9P.
+
 [Example rules](../examples/wires.json) open SCRIBE on entering workspace 2 and
 pause playback when STRATA opens on that workspace. Run from the checkout.
 The example stays inactive until you start it, run it or test an action.
