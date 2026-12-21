@@ -23,6 +23,7 @@ FloatingWindow {
     property int minWidth: 320
     property int minHeight: 200
     property bool modern: false
+    property bool solid: false               // a ground nothing shows through (STRATA: its rows are read, not glanced at)
     property bool headerToolsVisible: true
     readonly property bool aero: Theme.aeroBar
     // the panels' text and surface colours (one place, so a panel never mixes theme roles)
@@ -157,7 +158,7 @@ FloatingWindow {
         radius: Theme.radius
         border.width: Theme.border
         border.color: root.modern ? Theme.lineDim : Theme.line
-        color: root.aero ? "#b6ccdd" : Theme.glassPanel
+        color: root.aero ? "#b6ccdd" : root.solid ? Theme.alpha(Theme.surface, 1) : Theme.glassPanel
         glassChrome: root.aero
 
         FocusScope {

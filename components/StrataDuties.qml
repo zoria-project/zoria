@@ -73,16 +73,12 @@ ColumnLayout {
     }
     Rectangle {
         Layout.fillWidth: true
+        // an empty list takes no room: the field under it says what to do (the strata mockup, 2026-12-21)
+        visible: root.rowsOf.length > 0
         Layout.preferredHeight: Math.min(Theme.px(176), Math.max(1, root.rowsOf.length) * Theme.px(26) + (root.timing !== "" ? Theme.px(30) : 0) + 12)
         color: Theme.bgAlt
         border.width: 1; border.color: Theme.lineDim
         radius: Math.min(Theme.radius, 8)
-        Txt {
-            visible: root.rowsOf.length === 0
-            anchors.centerIn: parent
-            text: "nothing on the list for this day"
-            color: Theme.fgFaint; font.pixelSize: Theme.fontSmall
-        }
         // a file dragged in from INDEX (or any file manager): onto a task, it becomes what the task is about; onto
         // the rest of the list, a new task "Look at NAME" with it, on this day
         DropArea {
@@ -212,15 +208,20 @@ ColumnLayout {
     RowLayout {
         Layout.fillWidth: true
         spacing: 4
-        Rectangle {
+        Item {                                     // one line to write on: a rule under it, the accent while typing
             Layout.fillWidth: true
             Layout.preferredHeight: Theme.px(26)
-            color: Theme.bgAlt
-            border.width: 1; border.color: add.activeFocus ? Theme.accent : Theme.line
-            radius: Math.min(Theme.radius, 6)
+            Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: add.activeFocus ? Theme.accent : Theme.line }
+            // a file dropped here (the list being empty, so hidden) is a task about it, as on the list
+            DropArea {
+                anchors.fill: parent
+                keys: ["text/uri-list"]
+                onDropped: drop => { if (Duties.addFileTask(Duties.droppedPath(drop.urls), root.day) !== "") drop.accept(Qt.CopyAction) }
+            }
+            Text { x: 1; anchors.verticalCenter: parent.verticalCenter; text: "+"; color: Theme.fgFaint; font.family: Theme.font; font.pixelSize: Theme.fontSmall }
             TextInput {
                 id: add
-                anchors.fill: parent; anchors.leftMargin: 7; anchors.rightMargin: 7
+                anchors.fill: parent; anchors.leftMargin: 14; anchors.rightMargin: 4
                 verticalAlignment: TextInput.AlignVCenter
                 clip: true
                 color: Theme.fg

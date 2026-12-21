@@ -12,6 +12,7 @@
 // (the tests' private folder); a test session's state folder is its own already.
 pragma Singleton
 import QtQuick
+import QtQml
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
@@ -303,12 +304,51 @@ Singleton {
         return top
     }
     function laneOf(app) { const i = appTotals.findIndex(a => a.app === app); return i < 0 ? 0 : Math.min(i, lanes.length - 1) }
-    // A column's colour: hues set well apart, whatever the theme's accent is (a theme whose accent is its ink made
-    // every column the same white), toned for a dark or a light ground; the shared last column is grey.
+    // A row's colour: the colours of rock layers (ochre, slate, terracotta, moss, sand; the user's pick for STRATA,
+    // 2026-12-21: no rainbow, no violet), whatever the theme's accent is, toned for a dark or a light ground and apart
+    // in lightness too, so they part without telling hues apart; what the rest shares is grey (and hatched where drawn).
     function laneColor(i) {
-        const hues = [0.08, 0.52, 0.74, 0.38, 0.94]
-        if (i >= hues.length || (lanes[i] && lanes[i].rest)) return Theme.fgDim
-        return Qt.hsla(hues[i], 0.6, Theme.lightInk ? 0.62 : 0.42, 1)
+        const dark = ["#c8964a", "#7d93a3", "#c0694a", "#8a9a62", "#ddcfa8"]
+        const light = ["#946420", "#4a6273", "#9a4529", "#5b6a36", "#7d6c43"]
+        if (i >= dark.length || (lanes[i] && lanes[i].rest)) return Theme.fgDim
+        return (Theme.lightInk ? dark : light)[i]
+    }
+    function isRest(i) { return !!(lanes[i] && lanes[i].rest) }
+
+    // ---- the days around the shown one, in numbers (the month's shading, the week's rows): each day's file read once
+    function totalsOfApps(apps) {
+        const t = {}
+        let n = 0
+        for (const a of apps || []) { const d = Math.max(0, a.e - a.s); t[a.a] = (t[a.a] || 0) + d; n += d }
+        return { total: n, apps: t }
+    }
+    readonly property var weekKeys: {
+        const d = dateOf(viewDate)
+        d.setDate(d.getDate() - (d.getDay() + 6) % 7)
+        const out = []
+        for (let i = 0; i < 7; i++) { out.push(dateKey(d)); d.setDate(d.getDate() + 1) }
+        return out
+    }
+    readonly property var monthKeys: {
+        const d = dateOf(viewDate), y = d.getFullYear(), m = d.getMonth(), out = []
+        for (let i = 1; i <= new Date(y, m + 1, 0).getDate(); i++) out.push(dateKey(new Date(y, m, i)))
+        return out
+    }
+    readonly property var statKeys: monthKeys.concat(weekKeys).filter((k, i, all) => all.indexOf(k) === i && k !== today && !!known[k])
+    property var dayStats: ({})
+    property string strataMode: "day"           // STRATA shows the "day" or the "week" (the strata mockup, 2026-12-21)
+    function statsOf(k) { return k === today ? totalsOfApps(record.apps) : (dayStats[k] || { total: 0, apps: {} }) }
+    Instantiator {
+        model: root.statKeys
+        delegate: FileView {
+            required property string modelData
+            path: root.stateDir + "/" + modelData + ".json"
+            printErrors: false
+            watchChanges: true
+            onFileChanged: reload()
+            onLoaded: { let d = {}; try { d = JSON.parse(text()) } catch (e) {} root.dayStats = Object.assign({}, root.dayStats, { [modelData]: root.totalsOfApps(d.apps) }) }
+            onLoadFailed: root.dayStats = Object.assign({}, root.dayStats, { [modelData]: { total: 0, apps: {} } })
+        }
     }
     // An application by the name people know it by (its menu entry), not its window class
     function appName(cls) {

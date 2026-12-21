@@ -35,6 +35,7 @@ ShellRoot {
         function get(id: string): string { const item = Settings.schema.find(i => Settings.id(i) === id); return item ? JSON.stringify(Settings.get(item)) : "" }
         // TAPEDECK's cover: "color" or "mono" (what its COLOR / MONO button switches); anything else only asks
         // STRATA: what played, looked through: "order", "song", "artist", or "" for the day itself; and the words to find by
+        function strataMode(mode: string): string { if (mode === "day" || mode === "week") Journal.strataMode = mode; return Journal.strataMode }
         function plays(mode: string, filter: string): string { Journal.playsMode = mode; Journal.playsFilter = filter; return JSON.stringify(Journal.playRows(Journal.view.music || [], mode || "order", filter)) }
         // HOURGLASS, SIPHON, SONAR, RAVEN: what this application shows of the shell's state, and a click as its panel makes
         // it (sent on to the shell; tests/hosted_apps_more.py). `args` is a JSON list, URI-encoded (qs ipc splits at commas).

@@ -72,7 +72,7 @@ class Keeping(unittest.TestCase):
 class Panel(unittest.TestCase):
     def test_the_logbook(self):
         panel = read("modules/panels/StrataPanel.qml")
-        for part in ("StrataDay {", "StrataMonth {", "Journal.setEntry(text)", "Journal.step(-1)"):
+        for part in ("StrataDay {", "StrataWeek {", "StrataMonth {", "Journal.setEntry(text)", 'Journal.step(Journal.strataMode === "week" ? -7 : -1)', "solid: true"):
             self.assertIn(part, panel)
         day = read("components/StrataDay.qml")
         for lane in ("Journal.view.apps", "Journal.events", "Journal.view.music", "Journal.view.notes"):
