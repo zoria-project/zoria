@@ -7,6 +7,7 @@ arch=(x86_64)
 url="https://github.com/zoria-project/lacquer"
 license=(MPL-2.0)
 depends=(qt6-base mpv ffmpeg)
+optdepends=("yt-dlp: music from the web: search, play and save" "ttf-nerd-fonts-symbols: the icons of the sources and the buttons")
 makedepends=(git gcc pkgconf)
 source=("lacquer::git+$url.git#tag=v$pkgver")
 sha256sums=(SKIP)

@@ -8,6 +8,10 @@
 //   lacquer [FILE...]                        the window; files given are played
 //   lacquer --shot FILE.png [DIR...]         the window drawn into a picture (for a look, and the tests), then gone
 //   lacquer --shot-now FILE.png [DIR...]     the same, with "now playing" over the whole window
+//   lacquer --shot-as WHAT FILE.png [DIR...] the same, showing WHAT: album:NAME (its head over its songs), web (the page of
+//                                            the web; with LACQUER_YTDLP it may search: web:QUERY), now:PICTURE or bar:PICTURE
+//                                            (one of the pictures of the sound: bars mirror scope curve waterfall horizon binary)
+//   lacquer --web search QUERY | save URL DIR [FORMAT] | list URL DIR [FORMAT]   yt-dlp asked as the window asks it (for the tests)
 //   lacquer --play-check FILE [PROFILE]      plays a moment and says what happened, as JSON (for the tests)
 //   lacquer --stream-check URL               plays a station until sound comes (20 s at most): playing, codec, level
 //   lacquer --gapless-check FILE FILE        plays the first to its end and says how the second began
@@ -73,9 +77,9 @@ static int gui(int argc, char** argv, QStringList args) {
     if (!engine.start()) return fail(engine.error);
     if (mode == "--play-check") {                                   // a moment of real playing, into whatever LACQUER_AO says
         if (args.isEmpty()) return usage();
-        const QString file = QFileInfo(args[0]).absoluteFilePath();
+        const QString file = music::Engine::isStream(args[0]) ? args[0] : QFileInfo(args[0]).absoluteFilePath();   // a file, or a web page's ytdl://
         if (args.size() > 1) engine.useProfile(args[1]);
-        engine.library = {music::readTags(file)};
+        if (!music::Engine::isStream(file)) engine.library = {music::readTags(file)};
         engine.play({file}, 0);
         double peak = 0;
         QTimer watch;
@@ -84,10 +88,37 @@ static int gui(int argc, char** argv, QStringList args) {
         QTimer::singleShot(1500, &app, [&] {
             char* af = mpv_get_property_string(engine.mpv, "af");
             put(QJsonObject{{"playing", engine.playing()}, {"position", engine.position}, {"length", engine.length}, {"level", peak},
-                            {"plays", engine.stats.plays(file)}, {"af", QString::fromUtf8(af ? af : "")}, {"profile", engine.eq.current}});
+                            {"plays", engine.stats.plays(file)}, {"af", QString::fromUtf8(af ? af : "")}, {"profile", engine.eq.current},
+                            {"opened", engine.opened}, {"error", engine.error}});
             mpv_free(af);
             app.quit();
         });
+        return app.exec();
+    }
+    if (mode == "--viz-check") {                                    // the pictures' second reading: what it hears at the place mpv is at
+        if (args.isEmpty()) return usage();
+        const QString file = QFileInfo(args[0]).absoluteFilePath();
+        const double jump = args.size() > 1 ? args[1].toDouble() : 0;
+        engine.library = {music::readTags(file)};
+        engine.play({file}, 0);
+        music::Tap tap;
+        QJsonArray seen;
+        auto look = [&](const QString& when) {
+            std::vector<float> s(2048);
+            bool got = tap.samples(engine.position, 2048, s.data());
+            float b[48];
+            music::Tap::bands(s.data(), 2048, 48, b);
+            int top = int(std::max_element(b, b + 48) - b);
+            double rms = 0;
+            for (float v : s) rms += double(v) * v;
+            seen.append(QJsonObject{{"when", when}, {"got", got}, {"place", engine.position}, {"band", top}, {"level", b[top]},
+                                    {"hz", 40 * std::pow(400.0, (top + 0.5) / 48)}, {"rms", std::sqrt(rms / 2048)}});
+        };
+        QTimer::singleShot(300, &app, [&] { tap.open(file, false); });
+        QTimer::singleShot(900, &app, [&] { tap.samples(engine.position, 2048, std::vector<float>(2048).data()); });
+        QTimer::singleShot(1400, &app, [&] { look("playing"); if (jump > 0) engine.seek(jump); });
+        QTimer::singleShot(2000, &app, [&] { tap.samples(engine.position, 2048, std::vector<float>(2048).data()); });
+        QTimer::singleShot(2600, &app, [&] { look("after the seek"); put(QJsonObject{{"seen", seen}}); app.quit(); });
         return app.exec();
     }
     if (mode == "--stream-check") {                                 // a station heard for real: does it play, and what does it send
@@ -170,17 +201,56 @@ static int gui(int argc, char** argv, QStringList args) {
         QTimer::singleShot(2700, &app, [&] { where("again"); put(out); app.quit(); });
         return app.exec();
     }
-    if (mode == "--shot" || mode == "--shot-now") {
+    if (mode == "--web") {
+        // yt-dlp asked with the window's own questions: a search's (or a link's) answer as JSON, or a save's files
+        if (args.size() < 2) return usage();
+        const QString what = args.takeFirst(), target = args.takeFirst();
+        if (music::ytdlp().isEmpty()) { fprintf(stderr, "lacquer: yt-dlp is not installed\n"); return 1; }
+        QProcess p;
+        if (what == "search") p.start(music::ytdlp(), music::searchArgs(target));
+        else if ((what == "save" || what == "list") && !args.isEmpty()) {
+            const QString dir = args.takeFirst();
+            p.start(music::ytdlp(), music::saveArgs(target, dir, args.isEmpty() ? QString("opus") : args.first(), what == "list"));
+        } else return usage();
+        if (!p.waitForFinished(600000)) return 1;
+        if (what == "search") {
+            music::WebItem whole;
+            QJsonArray found;
+            for (auto& w : music::parseWeb(p.readAllStandardOutput(), &whole))
+                found.append(QJsonObject{{"url", w.url}, {"title", w.title}, {"by", w.by}, {"site", w.site}, {"length", w.length}, {"thumb", w.thumb},
+                                         {"stream", music::webTrack(w).path}});
+            put(QJsonObject{{"found", found}, {"playlist", whole.list}, {"title", whole.title}, {"count", whole.count}});
+        } else {
+            QJsonArray files;
+            for (const QString& l : QString::fromUtf8(p.readAllStandardOutput()).split('\n'))
+                if (QFileInfo(l.trimmed()).isAbsolute()) files.append(l.trimmed());
+            put(QJsonObject{{"files", files}, {"code", p.exitCode()}});
+        }
+        return 0;
+    }
+    if (mode == "--shot" || mode == "--shot-now" || mode == "--shot-as") {
+        const QString as = mode == "--shot-as" && !args.isEmpty() ? args.takeFirst() : QString();
         if (args.isEmpty()) return usage();
         const QString out = args.takeFirst();
         music::Window w(&engine);
         if (mode == "--shot-now") QTimer::singleShot(900, &app, [&] { w.showNow(true); });
+        if (as.startsWith("now:") || as.startsWith("bar:")) {
+            w.setVisual(music::visualIndex(as.mid(4)), false);
+            if (as.startsWith("now:")) QTimer::singleShot(900, &app, [&] { w.showNow(true); });
+        }
+        if (as.startsWith("album:")) QTimer::singleShot(700, &app, [&] {
+            for (int i = 0; i < w.albums->count(); i++) if (w.albums->item(i)->data(Qt::UserRole).toString() == as.mid(6)) w.albums->setCurrentRow(i);
+        });
+        if (as.startsWith("web")) QTimer::singleShot(600, &app, [&] {
+            for (int i = 0; i < w.sources->count(); i++) if (w.sources->item(i)->data(Qt::UserRole).toString() == "web") w.sources->setCurrentRow(i);
+            if (as.startsWith("web:")) { w.webQuery->setText(as.mid(4)); w.webSearch(); }
+        });
         if (!args.isEmpty()) { w.cfg["folders"] = QJsonArray::fromStringList(args); w.rescan(); }
         w.show();
         QTimer::singleShot(400, &app, [&] {
             if (w.tracks->topLevelItemCount() > 1) w.playFrom(w.tracks->topLevelItem(1));
         });
-        QTimer::singleShot(1600, &app, [&] { w.grab().save(out); app.quit(); });
+        QTimer::singleShot(as.startsWith("web:") ? 3000 : 1600, &app, [&] { w.grab().save(out); app.quit(); });
         return app.exec();
     }
     music::Mpris mpris(&engine);

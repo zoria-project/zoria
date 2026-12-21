@@ -1,12 +1,15 @@
 // ui.hpp — LACQUER's window: a normal application menu, the library as genre / artist / album panes over
-// the track list, the sources at the side (the library, the queue, the automatic playlists, your playlists), the
-// equaliser with its profiles, and the playing bar with the album's picture and the real levels. Inside a ZORIA session it wears the
+// the track list (an album chosen gets its head: the cover, its colour, a play button), the sources at the side with
+// their signs (the library, the queue, the automatic playlists, your playlists, radio, podcasts, the web), the
+// equaliser with its profiles, and the playing bar: the album's picture, what plays, the picture of its sound beside
+// it (viz.hpp: seven to choose from), the buttons over the place in the song. Inside a ZORIA session it wears the
 // shell's look (theme.hpp reads the file the shell writes) and changes with it while it runs; anywhere else it has a
 // look of its own.
 #pragma once
 
 #include "theme.hpp"
 #include "play.hpp"
+#include "viz.hpp"
 
 #include <QAction>
 #include <QActionGroup>
@@ -36,6 +39,8 @@
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
+#include <QElapsedTimer>
+#include <QProcess>
 #include <QPushButton>
 #include <QSlider>
 #include <QSplitter>
@@ -45,6 +50,7 @@
 #include <QVBoxLayout>
 
 #include <deque>
+#include <memory>
 
 namespace music {
 
@@ -54,33 +60,6 @@ inline QString clock(double s) {
                      : QString("%1:%2").arg(t / 60).arg(t % 60, 2, 10, QChar('0'));
 }
 inline QString stars(int n) { return QString(n, QChar(0x2605)) + QString(5 - n, QChar(0x2606)); }
-
-// ---- the levels: what is sounding now and the last few seconds of it, mirrored about a centre line
-class Levels : public QWidget {
-public:
-    Engine* e;
-    QColor ink, faint;
-    std::deque<std::pair<float, float>> past;
-    explicit Levels(Engine* engine) : e(engine) { setMinimumHeight(26); setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed); }
-    void push() {
-        past.push_back({float(e->level[0]), float(e->level[1])});
-        while (past.size() > 400) past.pop_front();
-        update();
-    }
-    void paintEvent(QPaintEvent*) override {
-        QPainter p(this);
-        const int bar = 3, gap = 1, n = std::max(1, width() / (bar + gap));
-        const double mid = height() / 2.0;
-        p.fillRect(QRect(0, int(mid), width(), 1), faint);
-        int start = std::max(0, int(past.size()) - n);
-        for (int i = start; i < int(past.size()); i++) {
-            double x = width() - double(past.size() - i) * (bar + gap);
-            double up = past[size_t(i)].first * (mid - 1), down = past[size_t(i)].second * (mid - 1);
-            // whole pixels and one solid colour: the bars stay sharp however old they are
-            p.fillRect(QRect(int(x), int(std::lround(mid - up)), bar, std::max(1, int(std::lround(up + down)))), ink);
-        }
-    }
-};
 
 // ---- the equaliser's curve: ten points to drag, the profile drawn through them
 class Curve : public QWidget {
@@ -188,6 +167,45 @@ inline QIcon sign(const QString& kind, const QColor& ink, int size = 22) {
     return QIcon(pm);
 }
 
+// ---- the Nerd Font's glyphs (Symbols Nerd Font: ZORIA carries it, and it is a package of its own anywhere else): the
+// signs of the sources, the buttons and the pictures. Without the font the transport keeps the signs drawn above and
+// the sources go without.
+inline QString nerdFamily() {
+    static const QString f = [] {
+        const QStringList have = QFontDatabase::families();
+        for (const char* n : {"Symbols Nerd Font", "Symbols Nerd Font Mono"}) if (have.contains(n)) return QString(n);
+        return QString();
+    }();
+    return f;
+}
+inline QIcon glyph(char32_t code, const QColor& ink, int size = 22) {
+    if (nerdFamily().isEmpty() || !code) return QIcon();
+    QPixmap pm(size * 2, size * 2);
+    pm.setDevicePixelRatio(2);
+    pm.fill(Qt::transparent);
+    QPainter p(&pm);
+    p.setRenderHint(QPainter::TextAntialiasing);
+    QFont f(nerdFamily());
+    f.setPixelSize(int(size * 0.92));
+    p.setFont(f);
+    p.setPen(ink);
+    p.drawText(QRectF(0, 0, size, size), Qt::AlignCenter, QString::fromUcs4(&code, 1));
+    return QIcon(pm);
+}
+inline char32_t glyphOf(const QString& kind) {
+    static const QHash<QString, char32_t> g = {
+        {"play", 0xF040A}, {"pause", 0xF03E4}, {"next", 0xF04AD}, {"previous", 0xF04AE}, {"forward", 0xF11F8}, {"back", 0xF11F9},
+        {"shuffle", 0xF049F}, {"repeat", 0xF0456}, {"repeat-one", 0xF0458}, {"volume", 0xF057E}, {"equaliser", 0xF066A},
+        {"now", 0xF0293}, {"music", 0xF075A}, {"queue", 0xF0411}, {"auto", 0xF0068}, {"playlist", 0xF0CB8}, {"radio", 0xF0439},
+        {"podcast", 0xF0994}, {"web", 0xF01E7}, {"save", 0xF01DA}, {"search", 0xF0349}, {"add", 0xF0415}};
+    return g.value(kind, 0);
+}
+// a button's sign: the font's glyph when the font is there, else the one drawn here
+inline QIcon signOf(const QString& kind, const QColor& ink, int size = 22) {
+    QIcon i = glyph(glyphOf(kind), ink, size);
+    return i.isNull() ? sign(kind, ink, size) : i;
+}
+
 // ---- the place in the song: a click goes there (no dragging needed), the wheel steps five seconds
 class SeekBar : public QSlider {
 public:
@@ -286,7 +304,11 @@ public:
     Curve* curve = new Curve;
     QComboBox* profiles = new QComboBox;
     QPushButton* eqOn = new QPushButton("On");
-    Levels* levels;
+    Tap tap;                                                   // the sound, read a second time for the pictures
+    Visual *viz, *bigViz;                                      // beside the cover in the bar, and large in "now playing"
+    QList<QToolButton*> modeButtons;                           // the pictures to choose from, under each
+    QElapsedTimer sincePos;                                    // the place in the song between mpv's word on it
+    double lastPos = -1;
     QLabel *cover = new QLabel, *title = new QLabel, *byline = new QLabel, *posLabel = new QLabel("0:00"), *lenLabel = new QLabel("0:00");
     SeekBar* seek = new SeekBar;
     QSlider* vol = new QSlider(Qt::Horizontal);
@@ -297,14 +319,32 @@ public:
     QLabel* volSign = new QLabel;
     QStackedWidget* pages = new QStackedWidget;                 // 0: the library, 1: "now playing" over the whole window
     QLabel *bigCover = new QLabel, *bigTitle = new QLabel, *bigBy = new QLabel, *bigMeta = new QLabel, *nextHead = new QLabel;
-    Levels* bigLevels;
     QTreeWidget* upNext = new QTreeWidget;                      // the queue under the cover: number, small cover and title, artist, time
     QString nextFor;                                           // the queue it was last filled for
     QHash<QString, QIcon> thumbs;                              // small covers, one a folder and album
     // the seek bar and the buttons live in the playing bar, and beside the cover while "now playing" is up
-    QWidget *bar = new QWidget, *seekBox = new QWidget, *transportBox = new QWidget;
-    QHBoxLayout* barRow = nullptr;
-    QVBoxLayout *barMid = nullptr, *nowCol = nullptr;
+    QWidget *bar = new QWidget, *seekBox = new QWidget, *transportBox = new QWidget, *sideBox = new QWidget;
+    QHBoxLayout *barRow = nullptr, *nowCtl = nullptr;
+    QVBoxLayout *barMid = nullptr, *barCenter = nullptr, *nowCol = nullptr;
+    QToolButton *eqBtn = new QToolButton, *nowBtn = new QToolButton;
+    // an album chosen: its head over the songs
+    QWidget* albumHead = new QWidget;
+    QLabel *headCover = new QLabel, *headKind = new QLabel("ALBUM"), *headTitle = new QLabel, *headBy = new QLabel;
+    QToolButton* headPlay = new QToolButton;
+    QString headFor;
+    // the library's page and the web's, beside the sources
+    QStackedWidget* rightPages = new QStackedWidget;
+    QWidget* webPage = new QWidget;
+    QLineEdit* webQuery = new QLineEdit;
+    QPushButton* webGo = new QPushButton("Search");
+    QComboBox* webFormat = new QComboBox;
+    QTreeWidget* webList = new QTreeWidget;
+    QLabel *webNote = new QLabel, *webHead = new QLabel("From the web");
+    QPushButton *webPlay = new QPushButton("Play"), *webQueue = new QPushButton("Add to the queue"), *webSave = new QPushButton("Save to the library");
+    std::vector<WebItem> webResults;
+    WebItem webWhole;                                          // what a pasted playlist link is, as a whole
+    QProcess *webAsk = nullptr, *webGet = nullptr;
+    QStringList webWaiting;                                    // links still to save, one after another
     QHash<QString, Track> streams;                             // stations and episodes, by their address: what the bar calls them
     QNetworkAccessManager net;
     int sortColumn = -1;
@@ -312,7 +352,7 @@ public:
     QString coverFor;
     enum { COL_N, COL_TITLE, COL_ARTIST, COL_ALBUM, COL_GENRE, COL_RATING, COL_PLAYS, COL_TIME };
 
-    explicit Window(Engine* engine) : e(engine), levels(new Levels(engine)), bigLevels(new Levels(engine)) {
+    explicit Window(Engine* engine) : e(engine), viz(new Visual(&tap, false)), bigViz(new Visual(&tap, true)) {
         cfg = readObject(cfgFile);
         setWindowTitle("LACQUER");
         resize(1040, 680);
@@ -323,9 +363,17 @@ public:
         apptheme::watch(this, [this](const apptheme::Theme& t) { T = ownLook(t); restyle(); });
         e->changed.push_back([this] { refreshBar(); });
         e->trackChanged.push_back([this] { markPlaying(); });
+        for (Visual* v : {viz, bigViz}) {
+            v->place = [this] { return place(); };
+            v->sounding = [this] { return e->playing(); };
+            v->picked = [this](int m) { setVisual(m); };
+        }
+        viz->clicked = [this] { showNow(true); };
+        setVisual(visualIndex(cfg.value("visual").toString("bars")), false);
+        for (auto& t : webNames()) streams[t.path] = t;        // the web's songs a queue may hold, by name
         auto* tick = new QTimer(this);
-        QObject::connect(tick, &QTimer::timeout, this, [this] { levels->push(); if (pages->currentIndex() == 1) bigLevels->push(); });
-        tick->start(50);
+        QObject::connect(tick, &QTimer::timeout, this, [this] { syncTap(); });
+        tick->start(200);
         e->restoreSession();                                   // the queue and the place in it, as they were left
         e->shuffle = cfg.value("shuffle").toBool();
         e->repeat = cfg.value("repeat").toInt();
@@ -333,7 +381,8 @@ public:
         setAcceptDrops(true);
         e->setVolume(cfg.contains("volume") ? cfg.value("volume").toDouble() : 100);
         browser->setVisible(cfg.value("browser").toBool(true));
-        eqBox->setVisible(cfg.value("equaliser").toBool(true));
+        eqBox->setVisible(cfg.value("equaliser").toBool(false));          // under the button at the bar's right
+        eqBtn->setChecked(!eqBox->isHidden());
         syncEq();
         rescan();
     }
@@ -364,12 +413,16 @@ public:
         auto* col = new QVBoxLayout(right);
         col->setContentsMargins(10, 8, 10, 8);
         col->setSpacing(8);
+        auto* libPage = new QWidget;
+        auto* lib = new QVBoxLayout(libPage);
+        lib->setContentsMargins(0, 0, 0, 0);
+        lib->setSpacing(8);
         auto* top = new QHBoxLayout;
         search->setPlaceholderText("Search the library");
         search->setClearButtonEnabled(true);
         top->addStretch(1);
         top->addWidget(search, 1);
-        col->addLayout(top);
+        lib->addLayout(top);
         auto* panes = new QHBoxLayout(browser);
         panes->setContentsMargins(0, 0, 0, 0);
         panes->setSpacing(8);
@@ -384,7 +437,35 @@ public:
             panes->addLayout(box);
             QObject::connect(w, &QListWidget::currentRowChanged, this, [this, w] { if (!filling) narrowed(w); });
         }
-        col->addWidget(browser);
+        lib->addWidget(browser);
+        // an album's head: its cover, its name large, who and when, and a play button, on the cover's own colour
+        albumHead->setObjectName("albumHead");
+        albumHead->hide();
+        auto* headRow = new QHBoxLayout(albumHead);
+        headRow->setContentsMargins(16, 16, 16, 16);
+        headRow->setSpacing(18);
+        headCover->setFixedSize(132, 132);
+        headCover->setObjectName("cover");
+        headCover->setAlignment(Qt::AlignCenter);
+        headRow->addWidget(headCover);
+        auto* headCol = new QVBoxLayout;
+        headCol->setSpacing(4);
+        headKind->setObjectName("headKind");
+        headTitle->setObjectName("headTitle");
+        headTitle->setWordWrap(true);
+        headBy->setObjectName("headBy");
+        headPlay->setObjectName("play");
+        headPlay->setToolTip("Play the album");
+        headPlay->setCursor(Qt::PointingHandCursor);
+        headCol->addStretch(1);
+        headCol->addWidget(headKind);
+        headCol->addWidget(headTitle);
+        headCol->addWidget(headBy);
+        headCol->addSpacing(8);
+        headCol->addWidget(headPlay, 0, Qt::AlignLeft);
+        headRow->addLayout(headCol, 1);
+        lib->addWidget(albumHead);
+        QObject::connect(headPlay, &QToolButton::clicked, this, [this] { if (tracks->topLevelItemCount()) playFrom(tracks->topLevelItem(0)); });
         tracks->setObjectName("tracks");
         tracks->setHeaderLabels({"#", "Title", "Artist", "Album", "Genre", "Rating", "Plays", "Time"});
         tracks->setRootIsDecorated(false);
@@ -396,7 +477,11 @@ public:
         tracks->header()->setSectionResizeMode(COL_TITLE, QHeaderView::Stretch);
         for (int c : {COL_N, COL_RATING, COL_PLAYS, COL_TIME}) tracks->header()->setSectionResizeMode(c, QHeaderView::ResizeToContents);
         tracks->setColumnWidth(COL_ARTIST, 150), tracks->setColumnWidth(COL_ALBUM, 140), tracks->setColumnWidth(COL_GENRE, 84);
-        col->addWidget(tracks, 1);
+        lib->addWidget(tracks, 1);
+        rightPages->addWidget(libPage);
+        buildWeb();
+        rightPages->addWidget(webPage);
+        col->addWidget(rightPages, 1);
 
         // the equaliser
         eqBox->setObjectName("eqBox");
@@ -419,6 +504,8 @@ public:
         col->addWidget(eqBox);
         split->addWidget(right);
         split->setStretchFactor(1, 1);
+        split->setChildrenCollapsible(false);
+        split->setSizes({196, 4000});                           // the sources' pane no wider than the sources
         pages->addWidget(split);
         // "now playing": the cover large, beside it what plays with the levels, the seek bar and the buttons, and under
         // them the queue across the whole window (the user, 2026-12-10)
@@ -439,15 +526,20 @@ public:
         bigTitle->setObjectName("bigTitle");
         bigTitle->setWordWrap(true);
         bigBy->setObjectName("bigBy");
-        bigLevels->setFixedHeight(64);
+        bigViz->setMinimumHeight(110);
+        bigViz->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
         nowCol->addStretch(1);
         nowCol->addWidget(bigMeta);
         nowCol->addWidget(bigTitle);
         nowCol->addWidget(bigBy);
-        nowCol->addSpacing(10);
-        nowCol->addWidget(bigLevels);
+        nowCol->addSpacing(6);
+        nowCol->addWidget(modeRow(true));
+        nowCol->addWidget(bigViz, 3);
+        nowCtl = new QHBoxLayout;                               // the buttons and the volume come here from the bar
+        nowCtl->setSpacing(12);
+        nowCol->addLayout(nowCtl);
         nowRow->addLayout(nowCol, 1);
-        nowOuter->addLayout(nowRow);
+        nowOuter->addLayout(nowRow, 3);
         nowOuter->addSpacing(8);
         nextHead->setObjectName("paneHead");
         upNext->setObjectName("pane");
@@ -466,16 +558,18 @@ public:
         upNext->setColumnWidth(0, 44);
         upNext->setColumnWidth(3, 64);
         nowOuter->addWidget(nextHead);
-        nowOuter->addWidget(upNext, 1);
+        nowOuter->addWidget(upNext, 2);
         pages->addWidget(now);
         QObject::connect(upNext, &QTreeWidget::itemDoubleClicked, this, [this](QTreeWidgetItem* it, int) { e->playAt(it->data(0, Qt::UserRole).toInt()); });
         outer->addWidget(pages, 1);
 
-        // the playing bar
+        // the playing bar: the cover, what plays, the picture of its sound beside it (a click: large; the wheel or a
+        // right click: another), the buttons over the place in the song in the middle, and at the right the
+        // equaliser, "now playing" and the volume
         bar->setObjectName("bar");
         auto* row = barRow = new QHBoxLayout(bar);
-        row->setContentsMargins(12, 8, 12, 8);
-        row->setSpacing(12);
+        row->setContentsMargins(12, 8, 14, 8);
+        row->setSpacing(14);
         cover->setFixedSize(64, 64);
         cover->setObjectName("cover");
         cover->setAlignment(Qt::AlignCenter);
@@ -484,9 +578,20 @@ public:
         mid->setSpacing(2);
         title->setObjectName("title");
         byline->setObjectName("byline");
+        title->setFixedWidth(200);
+        byline->setFixedWidth(200);
+        mid->addStretch(1);
         mid->addWidget(title);
         mid->addWidget(byline);
-        mid->addWidget(levels);
+        mid->addStretch(1);
+        row->addLayout(mid);
+        auto* vizCol = new QVBoxLayout;
+        vizCol->setSpacing(2);
+        viz->setFixedSize(236, 46);
+        viz->setToolTip("Click: large · wheel or right click: another picture");
+        vizCol->addWidget(viz);
+        vizCol->addWidget(modeRow(false));
+        row->addLayout(vizCol);
         seekBox->setObjectName("ctl");
         auto* seekRow = new QHBoxLayout(seekBox);
         seekRow->setContentsMargins(0, 0, 0, 0);
@@ -495,37 +600,46 @@ public:
         seekRow->addWidget(posLabel);
         seekRow->addWidget(seek, 1);
         seekRow->addWidget(lenLabel);
-        mid->addWidget(seekBox);
-        row->addLayout(mid, 1);
         transportBox->setObjectName("ctl");
         auto* tRow = new QHBoxLayout(transportBox);
         tRow->setContentsMargins(0, 0, 0, 0);
-        tRow->setSpacing(12);
-        auto tool = [&](QToolButton* b, const QString& kind, const QString& tip, std::function<void()> fn) {
+        tRow->setSpacing(10);
+        auto tool = [&](QHBoxLayout* into, QToolButton* b, const QString& kind, const QString& tip, std::function<void()> fn) {
             b->setProperty("sign", kind); b->setToolTip(tip); b->setAccessibleName(tip); b->setObjectName("transport");
             b->setIconSize(QSize(22, 22)); b->setCursor(Qt::PointingHandCursor);
             signs.push_back(b);
             QObject::connect(b, &QToolButton::clicked, this, fn);
-            tRow->addWidget(b);
+            into->addWidget(b);
         };
         shuffleBtn->setCheckable(true);
-        tool(shuffleBtn, "shuffle", "Shuffle", [this] { e->setShuffle(shuffleBtn->isChecked()); saveCfg(); });
-        tool(new QToolButton, "previous", "Previous", [this] { e->previous(); });
-        tool(new QToolButton, "back", "Back 5 seconds", [this] { skip(-5); });
+        tool(tRow, shuffleBtn, "shuffle", "Shuffle", [this] { e->setShuffle(shuffleBtn->isChecked()); saveCfg(); });
+        tool(tRow, new QToolButton, "previous", "Previous", [this] { e->previous(); });
+        tool(tRow, new QToolButton, "back", "Back 5 seconds", [this] { skip(-5); });
+        tool(tRow, playBtn, "play", "Play", [this] { playOrStart(); });
         playBtn->setObjectName("play");
-        tool(playBtn, "play", "Play", [this] { playOrStart(); });
-        playBtn->setObjectName("play");
-        tool(new QToolButton, "forward", "Forward 5 seconds", [this] { skip(5); });
-        tool(new QToolButton, "next", "Next", [this] { e->next(); });
-        tool(repeatBtn, "repeat", "Repeat", [this] { e->setRepeat((e->repeat + 1) % 3); saveCfg(); });
+        tool(tRow, new QToolButton, "forward", "Forward 5 seconds", [this] { skip(5); });
+        tool(tRow, new QToolButton, "next", "Next", [this] { e->next(); });
+        tool(tRow, repeatBtn, "repeat", "Repeat", [this] { e->setRepeat((e->repeat + 1) % 3); saveCfg(); });
+        auto* center = barCenter = new QVBoxLayout;
+        center->setSpacing(0);
+        center->addWidget(transportBox, 0, Qt::AlignHCenter);
+        center->addWidget(seekBox);
+        row->addLayout(center, 1);
+        sideBox->setObjectName("ctl");
+        auto* sRow = new QHBoxLayout(sideBox);
+        sRow->setContentsMargins(0, 0, 0, 0);
+        sRow->setSpacing(6);
+        eqBtn->setCheckable(true);
+        tool(sRow, eqBtn, "equaliser", "Equaliser (Ctrl+G)", [this] { eqBox->setVisible(eqBox->isHidden()); eqBtn->setChecked(!eqBox->isHidden()); saveCfg(); });
+        tool(sRow, nowBtn, "now", "Now playing (Ctrl+L)", [this] { showNow(pages->currentIndex() == 0); });
         volSign->setFixedSize(20, 20);
         volSign->setStyleSheet("background: transparent;");
-        tRow->addWidget(volSign);
+        sRow->addWidget(volSign);
         vol->setRange(0, 100);
-        vol->setFixedWidth(90);
+        vol->setFixedWidth(96);
         vol->setToolTip("Volume");
-        tRow->addWidget(vol);
-        row->addWidget(transportBox);
+        sRow->addWidget(vol);
+        row->addWidget(sideBox);
         outer->addWidget(bar);
         setCentralWidget(central);
 
@@ -543,6 +657,71 @@ public:
         QObject::connect(forget, &QPushButton::clicked, this, [this] { if (e->eq.forget(profiles->currentText())) { e->eq.save(); e->applyEq(); syncEq(); } });
         curve->moved = [this] { e->preview(curve->gain); };
         curve->released = [this] { keepDragged(); };
+    }
+
+    // ---------------------------------------------------------------- the pictures of the sound
+    // a row of the pictures to choose from: their signs (with their names, large)
+    QWidget* modeRow(bool large) {
+        auto* w = new QWidget;
+        w->setObjectName("ctl");
+        auto* r = new QHBoxLayout(w);
+        r->setContentsMargins(0, 0, 0, 0);
+        r->setSpacing(large ? 4 : 1);
+        for (size_t i = 0; i < visualModes().size(); i++) {
+            auto* b = new QToolButton;
+            b->setObjectName("vizMode");
+            b->setCheckable(true);
+            b->setCursor(Qt::PointingHandCursor);
+            b->setToolTip(visualModes()[i].name);
+            b->setAccessibleName(visualModes()[i].name);
+            b->setProperty("mode", int(i));
+            b->setProperty("large", large);
+            b->setText(visualModes()[i].name);
+            b->setToolButtonStyle(large || nerdFamily().isEmpty() ? (nerdFamily().isEmpty() ? Qt::ToolButtonTextOnly : Qt::ToolButtonTextBesideIcon) : Qt::ToolButtonIconOnly);
+            if (!large && nerdFamily().isEmpty()) b->setText(QString(visualModes()[i].name).left(1));
+            QObject::connect(b, &QToolButton::clicked, this, [this, i] { setVisual(int(i)); });
+            modeButtons << b;
+            r->addWidget(b);
+        }
+        r->addStretch(1);
+        return w;
+    }
+    void setVisual(int m, bool keep = true) {
+        viz->setMode(m);
+        bigViz->setMode(m);
+        for (QToolButton* b : modeButtons) b->setChecked(b->property("mode").toInt() == m);
+        paintModes();
+        QString id = visualModes()[size_t(viz->mode)].id;
+        if (keep && cfg.value("visual").toString() != id) { cfg["visual"] = id; saveCfg(); }
+    }
+    void paintModes() {
+        for (QToolButton* b : modeButtons) {
+            const bool large = b->property("large").toBool();
+            const int size = large ? 16 : 13;
+            b->setIconSize(QSize(size, size));
+            b->setIcon(glyph(visualModes()[size_t(b->property("mode").toInt())].glyph, QColor(b->isChecked() ? T.accent : T.fgDim), size));
+        }
+    }
+    // where the song is, between mpv's word on it (it speaks a few times a second; the pictures move thirty)
+    double place() {
+        if (e->position != lastPos) { lastPos = e->position; sincePos.restart(); }
+        return lastPos + (e->playing() && sincePos.isValid() ? std::min(0.3, sincePos.elapsed() / 1000.0) : 0.0);
+    }
+    // the second reading follows what plays: a file or a podcast's episode from its place, a radio as it comes, a web
+    // page's sound from the address yt-dlp gave mpv. Nothing is read while nothing plays.
+    void syncTap() {
+        const QString path = e->currentPath();
+        if (e->idle || path.isEmpty()) { if (!tap.source().isEmpty()) tap.open({}, false); return; }
+        QString url = path;
+        bool live = false;
+        if (isWeb(path)) {
+            url = e->opened;
+            if (url.isEmpty() || isWeb(url) || url.startsWith("edl://")) url.clear();
+        } else if (Engine::isStream(path)) {
+            if (tap.source() != path && !e->playing()) return;
+            live = e->length <= 0;
+        }
+        tap.open(url, live);
     }
 
     void menus() {
@@ -577,7 +756,7 @@ public:
         m = menuBar()->addMenu("&View");
         actBrowser = add(m, "Genre, artist and album panes", QKeySequence("Ctrl+B"), [this] { browser->setVisible(browser->isHidden()); saveCfg(); });
         actBrowser->setCheckable(true);
-        actEq = add(m, "Equaliser", QKeySequence("Ctrl+G"), [this] { eqBox->setVisible(eqBox->isHidden()); saveCfg(); });
+        actEq = add(m, "Equaliser", QKeySequence("Ctrl+G"), [this] { eqBox->setVisible(eqBox->isHidden()); eqBtn->setChecked(!eqBox->isHidden()); saveCfg(); });
         actEq->setCheckable(true);
         QObject::connect(m, &QMenu::aboutToShow, this, [this] { actBrowser->setChecked(!browser->isHidden()); actEq->setChecked(!eqBox->isHidden()); });
         m->addSeparator();
@@ -704,12 +883,31 @@ QScrollBar::add-line, QScrollBar::sub-line { height: 0; width: 0; }
 QSplitter::handle { background: %5; width: 1px; }
 QStatusBar { background: %3; color: %4; }
 )").arg(T.bg, T.fg, T.bgAlt, T.fgDim, T.lineDim, T.accent, hover, sel).arg(r).arg(std::max(9, T.fontSmall * T.uiScale / 100 - 1)).arg(T.fontNormal * T.uiScale / 100 + 1);
+        css += QString(R"(
+#albumHead QLabel { background: transparent; }
+#headKind { font-size: %1px; font-weight: 700; letter-spacing: 1px; }
+#headTitle { font-size: 32px; font-weight: 800; }
+#headBy { color: %2; }
+QToolButton#vizMode { background: transparent; border: none; border-radius: %3px; padding: 1px 3px; color: %4; font-size: %1px; }
+QToolButton#vizMode:hover { background: %5; }
+QToolButton#vizMode:checked { color: %6; }
+#webHead { font-size: %7px; font-weight: 700; background: transparent; }
+#webNote { color: %4; background: transparent; }
+#sources::item { padding: 6px 9px; }
+)").arg(std::max(9, T.fontSmall * T.uiScale / 100 - 1)).arg(T.fg).arg(std::min(T.radius, 6)).arg(T.fgDim, hover, T.accent).arg(T.fontLarge * T.uiScale / 100 + 2);
         qApp->setStyleSheet(css);
         paintSigns();
-        levels->ink = QColor(T.accent), levels->faint = QColor(T.lineDim);
-        bigLevels->ink = QColor(T.accent), bigLevels->faint = QColor(T.lineDim);
+        paintModes();
+        iconSources();
+        headFor.clear();
+        fillHead();
+        for (Visual* v : {viz, bigViz}) {
+            v->ink = QColor(T.accent), v->warm = QColor(T.amber), v->text = QColor(T.fg), v->dim = QColor(T.fgDim), v->faint = QColor(T.lineDim);
+            v->ground = QColor(v == viz ? T.bgAlt : T.bg);
+            if (v->warm == v->ink) v->warm = QColor(T.fg);
+            v->update();
+        }
         curve->ink = QColor(T.accent), curve->faint = QColor(T.lineDim), curve->text = QColor(T.fgDim);
-        levels->update();
         curve->update();
     }
 
@@ -737,22 +935,35 @@ QStatusBar { background: %3; color: %4; }
             it->setFlags(Qt::NoItemFlags);
             QFont f = it->font(); f.setPointSizeF(std::max(7.0, f.pointSizeF() - 1)); it->setFont(f);
         };
-        auto row = [this](const QString& text, const QString& id) { auto* it = new QListWidgetItem(text, sources); it->setData(Qt::UserRole, id); };
+        auto row = [this](const QString& text, const QString& id, const QString& kind) {
+            auto* it = new QListWidgetItem(text, sources);
+            it->setData(Qt::UserRole, id);
+            it->setData(Qt::UserRole + 1, kind);
+        };
         head("Library");
-        row("Music", "library");
-        row(QString("Queue  %1").arg(e->queue.size()), "queue");
+        row("Music", "library", "music");
+        row(QString("Queue  %1").arg(e->queue.size()), "queue", "queue");
+        row("From the web", "web", "web");
         head("Automatic");
-        for (auto& a : autos()) row(a.name, "auto:" + a.name);
+        for (auto& a : autos()) row(a.name, "auto:" + a.name, "auto");
         head("Playlists");
-        for (const QString& n : playlists()) row(n, "list:" + n);
+        for (const QString& n : playlists()) row(n, "list:" + n, "playlist");
         head("Radio");
-        row(QString("Stations  %1").arg(stations().size()), "radio");
+        row(QString("Stations  %1").arg(stations().size()), "radio", "radio");
         head("Podcasts");
-        for (auto& f : feeds()) row(f.name, "pod:" + f.url);
+        for (auto& f : feeds()) row(f.name, "pod:" + f.url, "podcast");
+        iconSources();
         for (int i = 0; i < sources->count(); i++)
             if (sources->item(i)->data(Qt::UserRole).toString() == keep) sources->setCurrentRow(i);
         if (!sources->currentItem()) sources->setCurrentRow(1);
         filling = false;
+    }
+    void iconSources() {
+        sources->setIconSize(QSize(18, 18));
+        for (int i = 0; i < sources->count(); i++) {
+            QString kind = sources->item(i)->data(Qt::UserRole + 1).toString();
+            if (!kind.isEmpty()) sources->item(i)->setIcon(glyph(glyphOf(kind), QColor(T.fgDim), 18));
+        }
     }
     const Track* find(const QString& path) const {
         for (auto& t : e->library) if (t.path == path) return &t;
@@ -763,6 +974,8 @@ QStatusBar { background: %3; color: %4; }
         auto* it = sources->currentItem();
         source = it ? it->data(Qt::UserRole).toString() : "library";
         shown.clear();
+        rightPages->setCurrentIndex(source == "web" ? 1 : 0);
+        if (source == "web") { webQuery->setFocus(); return; }
         if (source == "library") { for (auto& t : e->library) if (!Engine::isStream(t.path)) shown.push_back(t); }
         else if (source == "queue") { for (const QString& p : e->queue) if (auto* t = find(p)) shown.push_back(*t); }
         else if (source.startsWith("auto:")) {
@@ -846,6 +1059,41 @@ QStatusBar { background: %3; color: %4; }
         tracks->header()->setSortIndicator(source == "queue" ? -1 : sortColumn, sortOrder);
         tracks->setSortingEnabled(source != "queue");
         tracks->header()->setSortIndicatorShown(sortColumn >= 0 && source != "queue");
+        fillHead();
+    }
+    // the head over an album's songs: shown while one album is chosen in its pane
+    void fillHead() {
+        const QString b = chosen(albums);
+        if (b.isEmpty() || tracks->topLevelItemCount() == 0 || browser->isHidden()) { albumHead->hide(); headFor.clear(); return; }
+        const Track* first = find(tracks->topLevelItem(0)->data(0, Qt::UserRole).toString());
+        if (!first) { albumHead->hide(); return; }
+        double total = 0;
+        QSet<QString> by;
+        for (int i = 0; i < tracks->topLevelItemCount(); i++)
+            if (const Track* t = find(tracks->topLevelItem(i)->data(0, Qt::UserRole).toString())) { total += t->length; by.insert(t->artist); }
+        const int n = tracks->topLevelItemCount();
+        headTitle->setText(b);
+        headBy->setText(QString("%1%2  ·  %3 %4, %5").arg(by.size() == 1 ? first->artist : QString("Various artists"))
+                            .arg(first->year.isEmpty() ? QString() : "  ·  " + first->year).arg(n).arg(n == 1 ? "song" : "songs").arg(clock(total)));
+        const QString key = QFileInfo(first->path).absolutePath() + "\n" + b + "\n" + T.bg;
+        if (key != headFor) {
+            headFor = key;
+            QImage img = coverOf(first->path);
+            QColor tone(T.accent);
+            if (img.isNull()) headCover->setPixmap(sign("note", QColor(T.accent), 56).pixmap(56, 56));
+            else {
+                headCover->setPixmap(QPixmap::fromImage(img.scaled(132, 132, Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation)));
+                tone = QColor(img.scaled(1, 1, Qt::IgnoreAspectRatio, Qt::SmoothTransformation).pixel(0, 0));
+            }
+            // the cover's colour, kept dark enough (or light enough) under the look's own text
+            QColor ground(T.bg);
+            QColor top = QColor::fromRgbF(ground.redF() * 0.45 + tone.redF() * 0.55, ground.greenF() * 0.45 + tone.greenF() * 0.55, ground.blueF() * 0.45 + tone.blueF() * 0.55);
+            if (T.dark) top = top.darker(std::max(100, int(100 + (top.lightnessF() - 0.32) * 300)));
+            else top = top.lighter(std::max(100, int(100 + (0.78 - top.lightnessF()) * 300)));
+            albumHead->setStyleSheet(QString("#albumHead { background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 %1, stop:1 %2); border-radius: %3px; }")
+                                         .arg(top.name(), T.bgAlt).arg(std::min(T.radius, 10)));
+        }
+        albumHead->show();
     }
     // a row that sorts numbers as numbers (the track, the plays, the length, the rating) and words as words
     struct Row : QTreeWidgetItem {
@@ -865,12 +1113,15 @@ QStatusBar { background: %3; color: %4; }
     void paintSigns() {
         for (QToolButton* b : signs) {
             QString kind = b->property("sign").toString();
-            if (b == playBtn) { b->setIconSize(QSize(24, 24)); b->setIcon(sign(e->playing() ? "pause" : "play", QColor(T.onAccent), 24)); continue; }
+            if (b == playBtn) { b->setIconSize(QSize(24, 24)); b->setIcon(signOf(e->playing() ? "pause" : "play", QColor(T.onAccent), 24)); continue; }
             if (b == repeatBtn) kind = e->repeat == 2 ? "repeat-one" : "repeat";
-            bool on = (b == shuffleBtn && e->shuffle) || (b == repeatBtn && e->repeat != 0);
-            b->setIcon(sign(kind, QColor(on ? T.accent : T.fgDim)));
+            bool on = (b == shuffleBtn && e->shuffle) || (b == repeatBtn && e->repeat != 0) || (b == eqBtn && !eqBox->isHidden())
+                      || (b == nowBtn && pages->currentIndex() == 1);
+            b->setIcon(signOf(kind, QColor(on ? T.accent : T.fgDim)));
         }
-        QPixmap v = sign("volume", QColor(T.fgDim), 20).pixmap(20, 20);
+        headPlay->setIconSize(QSize(24, 24));
+        headPlay->setIcon(signOf("play", QColor(T.onAccent), 24));
+        QPixmap v = signOf("volume", QColor(T.fgDim), 20).pixmap(20, 20);
         volSign->setPixmap(v);
         QPixmap note = sign("note", QColor(T.accent), 30).pixmap(30, 30);
         if (coverFor.isEmpty() || cover->pixmap().isNull() || noteShown) { cover->setPixmap(note); noteShown = true; }
@@ -897,16 +1148,23 @@ QStatusBar { background: %3; color: %4; }
     void showNow(bool on) {
         if (on != (pages->currentIndex() == 1)) {              // the seek bar and the buttons go where the eye is
             if (on) {
-                barMid->removeWidget(seekBox);
-                barRow->removeWidget(transportBox);
-                nowCol->addWidget(seekBox);
-                nowCol->addWidget(transportBox, 0, Qt::AlignLeft);
+                barCenter->removeWidget(seekBox);
+                barCenter->removeWidget(transportBox);
+                barRow->removeWidget(sideBox);
+                nowCol->insertWidget(nowCol->count() - 1, seekBox);   // over the row of the buttons
+                nowCtl->addWidget(transportBox);
+                nowCtl->addStretch(1);
+                nowCtl->addWidget(sideBox);
             } else {
                 nowCol->removeWidget(seekBox);
-                nowCol->removeWidget(transportBox);
-                barMid->addWidget(seekBox);
-                barRow->addWidget(transportBox);
+                nowCtl->removeWidget(transportBox);
+                nowCtl->removeWidget(sideBox);
+                while (QLayoutItem* it = nowCtl->takeAt(0)) delete it;      // the stretch
+                barCenter->addWidget(transportBox, 0, Qt::AlignHCenter);
+                barCenter->addWidget(seekBox);
+                barRow->addWidget(sideBox);
             }
+            sideBox->show();
             bar->setVisible(!on);
             seekBox->show();
             transportBox->show();
@@ -1150,6 +1408,192 @@ QStatusBar { background: %3; color: %4; }
         else if (box.clickedButton() == reset) { cfg.remove("folders"); saveCfg(); rescan(); }
     }
 
+    // ---------------------------------------------------------------- the web (web.hpp)
+    void buildWeb() {
+        webPage->setObjectName("webPage");
+        auto* c = new QVBoxLayout(webPage);
+        c->setContentsMargins(0, 0, 0, 0);
+        c->setSpacing(8);
+        webHead->setObjectName("webHead");
+        webNote->setObjectName("webNote");
+        webNote->setWordWrap(true);
+        c->addWidget(webHead);
+        c->addWidget(webNote);
+        auto* ask = new QHBoxLayout;
+        webQuery->setPlaceholderText("Search, or paste a link (a song, a set, a playlist)");
+        webQuery->setClearButtonEnabled(true);
+        webFormat->addItems({"opus", "m4a", "mp3", "flac"});
+        webFormat->setCurrentText(cfg.value("webFormat").toString("opus"));
+        webFormat->setToolTip("The format a song is saved in");
+        ask->addWidget(webQuery, 1);
+        ask->addWidget(webGo);
+        ask->addWidget(new QLabel("Save as"));
+        ask->addWidget(webFormat);
+        c->addLayout(ask);
+        webList->setObjectName("tracks");
+        webList->setHeaderLabels({"Title", "By", "Where", "Time"});
+        webList->setRootIsDecorated(false);
+        webList->setUniformRowHeights(true);
+        webList->setIconSize(QSize(64, 36));
+        webList->setSelectionMode(QAbstractItemView::ExtendedSelection);
+        webList->setContextMenuPolicy(Qt::CustomContextMenu);
+        webList->header()->setStretchLastSection(false);
+        webList->header()->setSectionResizeMode(0, QHeaderView::Stretch);
+        webList->header()->setSectionResizeMode(3, QHeaderView::ResizeToContents);
+        webList->setColumnWidth(1, 170), webList->setColumnWidth(2, 110);
+        c->addWidget(webList, 1);
+        auto* act = new QHBoxLayout;
+        act->addWidget(webPlay);
+        act->addWidget(webQueue);
+        act->addStretch(1);
+        act->addWidget(webSave);
+        c->addLayout(act);
+        QObject::connect(webQuery, &QLineEdit::returnPressed, this, [this] { webSearch(); });
+        QObject::connect(webGo, &QPushButton::clicked, this, [this] { webSearch(); });
+        QObject::connect(webFormat, &QComboBox::activated, this, [this] { cfg["webFormat"] = webFormat->currentText(); saveCfg(); });
+        QObject::connect(webList, &QTreeWidget::itemDoubleClicked, this, [this] { webPlayChosen(false); });
+        QObject::connect(webPlay, &QPushButton::clicked, this, [this] { webPlayChosen(false); });
+        QObject::connect(webQueue, &QPushButton::clicked, this, [this] { webPlayChosen(true); });
+        QObject::connect(webSave, &QPushButton::clicked, this, [this] { webSaveChosen(); });
+        QObject::connect(webList, &QWidget::customContextMenuRequested, this, [this](const QPoint& at) {
+            if (webList->selectedItems().isEmpty()) return;
+            QMenu m(this);
+            QObject::connect(m.addAction("Play"), &QAction::triggered, this, [this] { webPlayChosen(false); });
+            QObject::connect(m.addAction("Add to the queue"), &QAction::triggered, this, [this] { webPlayChosen(true); });
+            QObject::connect(m.addAction("Save to the library"), &QAction::triggered, this, [this] { webSaveChosen(); });
+            m.addSeparator();
+            QObject::connect(m.addAction("Open the page in the browser"), &QAction::triggered, this, [this] {
+                if (auto* it = webList->currentItem()) QDesktopServicesOpenUrl(it->data(0, Qt::UserRole).toString());
+            });
+            m.exec(webList->viewport()->mapToGlobal(at));
+        });
+        webTell();
+    }
+    static void QDesktopServicesOpenUrl(const QString& url);   // defined below, like QDesktopServicesOpen
+    // the line under the head: what the page does, or what it is doing now
+    void webTell(const QString& now = QString()) {
+        if (ytdlp().isEmpty()) {
+            webNote->setText("Music from the web needs yt-dlp, which is not installed (on Arch: pacman -S yt-dlp).");
+            for (QWidget* w : std::initializer_list<QWidget*>{webQuery, webGo, webPlay, webQueue, webSave}) w->setEnabled(false);
+            return;
+        }
+        webNote->setText(!now.isEmpty() ? now : "Through yt-dlp, from the sites it knows (YouTube, SoundCloud, Bandcamp, Mixcloud and more). Play streams it "
+                                                "at once, in the queue like any song; Save puts it in your library as a file (" + webFolder(folders()) + ").");
+    }
+    void webSearch() {
+        const QString q = webQuery->text().trimmed();
+        if (q.isEmpty() || ytdlp().isEmpty()) return;
+        if (webAsk) { webAsk->kill(); webAsk->deleteLater(); }
+        webAsk = new QProcess(this);
+        QProcess* proc = webAsk;
+        webTell(isLink(q) ? "Asking what is behind the link…" : "Searching for “" + q + "”…");
+        webGo->setEnabled(false);
+        QObject::connect(proc, &QProcess::finished, this, [this, proc] {
+            proc->deleteLater();
+            if (proc != webAsk) return;
+            webAsk = nullptr;
+            webGo->setEnabled(true);
+            webWhole = {};
+            webResults = parseWeb(proc->readAllStandardOutput(), &webWhole);
+            fillWeb();
+            if (webResults.empty()) {
+                QString why = QString::fromUtf8(proc->readAllStandardError()).trimmed().section('\n', -1);
+                webTell(why.isEmpty() ? "Nothing was found." : "Nothing was found: " + why);
+            } else webTell(webWhole.list ? QString("“%1”: a playlist of %2. Save keeps it as a playlist too.").arg(webWhole.title).arg(webWhole.count)
+                                         : QString("%1 found. Double-click plays.").arg(webResults.size()));
+        });
+        proc->start(ytdlp(), searchArgs(q));
+    }
+    void fillWeb() {
+        webList->clear();
+        for (size_t i = 0; i < webResults.size(); i++) {
+            const WebItem& w = webResults[i];
+            auto* it = new QTreeWidgetItem(webList);
+            it->setText(0, w.title), it->setText(1, w.by), it->setText(2, w.site), it->setText(3, w.length > 0 ? clock(w.length) : QString());
+            it->setTextAlignment(3, Qt::AlignRight | Qt::AlignVCenter);
+            it->setForeground(1, QColor(T.fgDim)), it->setForeground(2, QColor(T.fgDim)), it->setForeground(3, QColor(T.fgDim));
+            it->setData(0, Qt::UserRole, w.url);
+            it->setData(0, Qt::UserRole + 1, int(i));
+            it->setIcon(0, signOf("note", QColor(T.fgDim), 28));
+            if (!w.thumb.startsWith("https://")) continue;
+            QNetworkRequest req{QUrl(w.thumb)};               // the pictures of what was asked for, from where they were found
+            req.setHeader(QNetworkRequest::UserAgentHeader, "lacquer");
+            QNetworkReply* reply = net.get(req);
+            QObject::connect(reply, &QNetworkReply::finished, this, [this, reply, url = w.url] {
+                reply->deleteLater();
+                QImage img;
+                if (reply->error() != QNetworkReply::NoError || !img.loadFromData(reply->readAll())) return;
+                QPixmap pm = QPixmap::fromImage(img.scaled(128, 72, Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation).copy(0, 0, 128, 72));
+                pm.setDevicePixelRatio(2);
+                for (int r = 0; r < webList->topLevelItemCount(); r++)
+                    if (webList->topLevelItem(r)->data(0, Qt::UserRole).toString() == url) webList->topLevelItem(r)->setIcon(0, QIcon(pm));
+            });
+        }
+    }
+    std::vector<WebItem> webChosen() const {
+        std::vector<WebItem> out;
+        for (int r = 0; r < webList->topLevelItemCount(); r++)
+            if (webList->topLevelItem(r)->isSelected()) out.push_back(webResults[size_t(webList->topLevelItem(r)->data(0, Qt::UserRole + 1).toInt())]);
+        if (out.empty() && webList->currentItem()) out.push_back(webResults[size_t(webList->currentItem()->data(0, Qt::UserRole + 1).toInt())]);
+        return out;
+    }
+    // the chosen ones as streams: played now (the rest of them after), or put at the end of the queue
+    void webPlayChosen(bool toQueue) {
+        QStringList paths;
+        for (const WebItem& w : webChosen()) {
+            Track t = webTrack(w);
+            streams[t.path] = t;
+            keepWebName(w);
+            paths << t.path;
+        }
+        if (paths.isEmpty()) return;
+        if (toQueue) e->enqueue(paths, false);
+        else e->play(paths, 0);
+        markPlaying();
+    }
+    // saved one after another into the library; a pasted playlist, as a playlist of LACQUER's too
+    void webSaveChosen() {
+        std::vector<WebItem> chosen = webChosen();
+        if (chosen.empty()) return;
+        const bool whole = webWhole.list && int(chosen.size()) == int(webResults.size());
+        if (whole) webWaiting << "list:" + webWhole.url;
+        else for (const WebItem& w : chosen) webWaiting << w.url;
+        if (!webGet) webNextSave();
+    }
+    void webNextSave() {
+        if (webWaiting.isEmpty()) { webTell("Saved. The library is read again."); rescan(); return; }
+        QString what = webWaiting.takeFirst();
+        const bool list = what.startsWith("list:");
+        const QString url = list ? what.mid(5) : what;
+        webGet = new QProcess(this);
+        QProcess* proc = webGet;
+        auto saved = std::make_shared<QStringList>();
+        QObject::connect(proc, &QProcess::readyReadStandardOutput, this, [this, proc, saved] {
+            while (proc->canReadLine()) {
+                QString l = QString::fromUtf8(proc->readLine()).trimmed();
+                if (l.startsWith("lacquer-progress")) webTell(QString("Saving%1: %2").arg(webWaiting.isEmpty() ? QString() : QString(" (%1 more after this)").arg(webWaiting.size())).arg(l.mid(17).trimmed()));
+                else if (QFileInfo(l).isAbsolute()) *saved << l;
+            }
+        });
+        QObject::connect(proc, &QProcess::finished, this, [this, proc, saved, list, url] {
+            proc->deleteLater();
+            webGet = nullptr;
+            if (list && !saved->isEmpty()) {
+                QString name = webWhole.url == url && !webWhole.title.isEmpty() ? webWhole.title : QFileInfo(saved->first()).dir().dirName();
+                writePlaylist(name, *saved);
+                fillSources();
+            }
+            if (saved->isEmpty()) {
+                QString why = QString::fromUtf8(proc->readAllStandardError()).trimmed().section('\n', -1);
+                webTell("Not saved: " + (why.isEmpty() ? QString("yt-dlp gave nothing") : why));
+                webWaiting.clear();
+                return;
+            }
+            webNextSave();
+        });
+        proc->start(ytdlp(), saveArgs(url, webFolder(folders()), webFormat->currentText(), list));
+    }
+
     // ---------------------------------------------------------------- the equaliser
     void syncEq() {
         profiles->blockSignals(true);
@@ -1205,8 +1649,9 @@ QStatusBar { background: %3; color: %4; }
         QString what = stream && !e->streamTitle.isEmpty() && e->streamTitle != e->currentPath() ? e->streamTitle : t ? t->title : e->currentPath().isEmpty() ? "Nothing is playing" : e->currentPath();
         QString by = !e->error.isEmpty() ? e->error : t ? (stream ? t->trackartist + (t->title != what ? "  ·  " + t->title : QString()) : t->trackartist + "  ·  " + t->album)
                                                         : "Double-click a song, or press Ctrl+Space";
-        title->setText(what);
-        byline->setText(by);
+        title->setText(title->fontMetrics().elidedText(what, Qt::ElideRight, title->width()));
+        byline->setText(byline->fontMetrics().elidedText(by, Qt::ElideRight, byline->width()));
+        title->setToolTip(what);
         bigTitle->setText(what);
         bigBy->setText(t && !stream && e->error.isEmpty() ? t->trackartist : by);
         bigMeta->setText(t && !stream ? t->album + (t->year.isEmpty() ? QString() : "  ·  " + t->year) : QString());
@@ -1243,7 +1688,7 @@ QStatusBar { background: %3; color: %4; }
         playBtn->setToolTip(e->playing() ? "Pause" : "Play");
         shuffleBtn->setChecked(e->shuffle);
         repeatBtn->setToolTip(e->repeat == 2 ? "Repeat: this song" : e->repeat == 1 ? "Repeat: the whole queue" : "Repeat: off");
-        QString state = QString("%1/%2/%3").arg(e->playing()).arg(e->shuffle).arg(e->repeat);
+        QString state = QString("%1/%2/%3/%4/%5").arg(e->playing()).arg(e->shuffle).arg(e->repeat).arg(eqBox->isHidden()).arg(pages->currentIndex());
         if (state != signsFor) { signsFor = state; paintSigns(); }
         if (vol->value() != int(e->volume)) { vol->blockSignals(true); vol->setValue(int(std::min(100.0, e->volume))); vol->blockSignals(false); }
         setWindowTitle(t ? what + " — " + t->trackartist : "LACQUER");
@@ -1307,3 +1752,4 @@ QStatusBar { background: %3; color: %4; }
 
 #include <QDesktopServices>
 inline void music::Window::QDesktopServicesOpen(const QString& dir) { QDesktopServices::openUrl(QUrl::fromLocalFile(dir)); }
+inline void music::Window::QDesktopServicesOpenUrl(const QString& url) { if (isLink(url)) QDesktopServices::openUrl(QUrl(url)); }

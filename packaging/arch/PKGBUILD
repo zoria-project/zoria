@@ -29,6 +29,7 @@ optdepends=(
     'labwc: compositor (zoria-setup --labwc)'
     'alacritty: the terminal the keys open (another one is set in Settings)'
     'nemo: the file manager key (another one is set in Settings)'
+    'yt-dlp: LACQUER: music from the web (search, play, save)'
     'xdg-desktop-portal-wlr: screen sharing'
     'gnome-keyring: passwords and secrets'
     'networkmanager: the network panel'

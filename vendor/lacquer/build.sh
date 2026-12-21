@@ -1,11 +1,12 @@
 #!/bin/sh
-# build.sh — LACQUER (Qt 6 Widgets, D-Bus and Network; libmpv plays, ffmpeg's libavformat reads the tags):
+# build.sh — LACQUER (Qt 6 Widgets, D-Bus and Network; libmpv plays, ffmpeg reads the tags and, a second time, the
+# sound for the pictures):
 #   ./build.sh [OUT]     writes OUT/lacquer (default: ./bin)
 set -eu
 here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 out="${1:-$here/bin}"
 mkdir -p "$out"
-mods="Qt6Widgets Qt6DBus Qt6Network mpv libavformat libavcodec libavutil"
+mods="Qt6Widgets Qt6DBus Qt6Network mpv libavformat libavcodec libavutil libswresample"
 pkg-config --exists $mods || { echo "build.sh: LACQUER needs $mods (pkg-config): on Arch, pacman -S --needed qt6-base mpv ffmpeg" >&2; exit 1; }
 # the icon goes into the program itself, so its windows wear it even where no icon was installed
 gen=$(mktemp -d)

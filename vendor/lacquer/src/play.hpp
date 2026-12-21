@@ -4,6 +4,7 @@
 #pragma once
 
 #include "core.hpp"
+#include "web.hpp"
 
 #include <QCoreApplication>
 #include <QDBusConnection>
@@ -80,6 +81,7 @@ public:
     int pendingNext = -1;                        // the queue's index mpv already holds after the playing one (played without a gap)
     double resumeAt = 0;                         // where the song left off last time (sought once it is loaded)
     QString streamTitle;                         // what a stream says is on (a radio's "now playing")
+    QString opened;                              // what mpv really opened for the playing one (a web page: its sound's own address)
     QString gain = "no";                         // volume levelling from the files' ReplayGain tags: no | track | album
     QString sessionFile = stateDir() + "/session.json";
     std::vector<std::function<void()>> changed;  // anything the window shows changed
@@ -99,7 +101,11 @@ public:
         if (!mpv) { error = "libmpv did not start"; return false; }
         auto opt = [this](const char* k, const QByteArray& v) { mpv_set_option_string(mpv, k, v.constData()); };
         opt("config", "no"), opt("load-scripts", "no"), opt("vo", "null"), opt("vid", "no"), opt("audio-display", "no");
-        opt("idle", "yes"), opt("keep-open", "no"), opt("terminal", "no"), opt("input-default-bindings", "no"), opt("ytdl", "no");
+        opt("idle", "yes"), opt("keep-open", "no"), opt("terminal", "no"), opt("input-default-bindings", "no");
+        // a "ytdl://" address is opened through yt-dlp (web.hpp); any other is opened as it is, yt-dlp asked only when
+        // that fails (mpv's ytdl hook, its own default)
+        opt("ytdl", "yes"), opt("ytdl-format", "bestaudio/best");
+        if (!ytdlp().isEmpty()) opt("script-opts", "ytdl_hook-ytdl_path=" + ytdlp().toUtf8());
         opt("audio-client-name", "LACQUER");
         opt("gapless-audio", "yes"), opt("prefetch-playlist", "yes");          // the next song is opened before this one ends
         QByteArray ao = qgetenv("LACQUER_AO");               // the tests play into nothing
@@ -180,6 +186,7 @@ public:
                 auto* end = static_cast<mpv_event_end_file*>(ev->data);
                 if (end->reason == MPV_END_FILE_REASON_ERROR) { error = "that could not be played"; ended = true; }
             } else if (ev->event_id == MPV_EVENT_FILE_LOADED) {
+                if (char* s = mpv_get_property_string(mpv, "stream-open-filename")) { opened = QString::fromUtf8(s); mpv_free(s); any = true; }
                 if (resumeAt > 0) { cmd({"seek", QString::number(resumeAt, 'f', 2), "absolute"}); resumeAt = 0; }
             }
         }
@@ -193,6 +200,7 @@ public:
         if (advanced) {                                        // the next song began by itself, without a gap
             at = pendingNext;
             pendingNext = -1;
+            opened.clear();
             counted = false;
             position = 0;
             cmd({"playlist-remove", "0"});                     // what played is done with: the playing one is first again
@@ -230,6 +238,7 @@ public:
         position = 0;
         error.clear();
         streamTitle.clear();
+        opened.clear();
         cmd({"loadfile", queue[at], "replace"});
         int f = 0;
         mpv_set_property(mpv, "pause", MPV_FORMAT_FLAG, &f);
@@ -258,7 +267,7 @@ public:
         if (mpv) mpv_set_property_string(mpv, "replaygain", gain.toUtf8().constData());
         tell();
     }
-    static bool isStream(const QString& p) { return p.startsWith("http://") || p.startsWith("https://"); }
+    static bool isStream(const QString& p) { return p.startsWith("http://") || p.startsWith("https://") || isWeb(p); }
     // ---- what was playing, kept between runs: the queue, the place in it and in the song
     void saveSession() const {
         writeObject(sessionFile, {{"queue", QJsonArray::fromStringList(queue)}, {"at", at}, {"position", idle ? 0.0 : position}});
