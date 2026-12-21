@@ -79,11 +79,10 @@ Box {
             Txt {
                 // mute: this application's notices stop popping up (they still come here)
                 readonly property bool muted: { Config.notifMuted; return Notifs.isMutedKey(root.groupKey) }
-                text: Theme.gBell
+                text: muted ? Theme.g(0xF009B) : Theme.gBell      // the struck-out bell
                 color: muted ? Theme.critical : groupMute.containsMouse ? Theme.fg : Theme.fgDim
                 opacity: muted || groupMute.containsMouse ? 1 : 0.6
                 font.pixelSize: 13
-                font.strikeout: muted
                 MouseArea {
                     id: groupMute
                     anchors.fill: parent
