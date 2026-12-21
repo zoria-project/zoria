@@ -7,8 +7,9 @@
 //   Settings      org.freedesktop.appearance: color-scheme (the preset dark or light), accent-color (its accent) and
 //                 contrast. GTK 4, libadwaita, Qt 6.5+, Firefox and Chromium follow them; a new preset reaches them
 //                 at once (SettingChanged), from the look the shell writes for its own apps (apptheme.hpp).
-//   FileChooser   opening: INDEX's chooser (zoria-files --choose file|picture|folder). Saving, and what INDEX cannot
-//                 choose yet, is handed to GTK's portal, the desktop's default one.
+//   FileChooser   INDEX's chooser for all three: OpenFile (zoria-files --choose file|picture|folder, --multiple, the
+//                 app's types as --filter), SaveFile (--choose save --name, the types), SaveFiles (a folder, the
+//                 files' names under it).
 //
 // Which look: the profile's, as the session publishes it (ZORIA_PROFILE_STATE / ZORIA_PROFILE_CONFIG); without them
 // (a session started before this backend) the look the shell wrote last, among the profiles. ZORIA_PORTAL_CHOOSER
@@ -85,6 +86,33 @@ static bool wanted(const QStringList& names, const QString& ns) {
 }
 
 // ---- FileChooser ----------------------------------------------------------------------------------------------------
+// One filter (sa(us)) as INDEX takes it: "Label|*.png;image/png" (kind 0 a glob, 1 a mime type)
+static QString filterOf(const QDBusArgument& arg) {
+    QString label;
+    QStringList patterns;
+    arg.beginStructure();
+    arg >> label;
+    arg.beginArray();
+    while (!arg.atEnd()) {
+        uint kind = 0;
+        QString pattern;
+        arg.beginStructure();
+        arg >> kind >> pattern;
+        arg.endStructure();
+        if (!pattern.contains('|') && !pattern.contains(';')) patterns << pattern;
+    }
+    arg.endArray();
+    arg.endStructure();
+    return label.remove('|') + "|" + patterns.join(';');
+}
+static QStringList filtersOf(const QDBusArgument& arg) {
+    QStringList out;
+    arg.beginArray();
+    while (!arg.atEnd()) out << filterOf(arg);
+    arg.endArray();
+    return out;
+}
+
 // The options a{sv}, read while the message is there: Qt hands an "ay" (a folder, a file) over as bytes still inside
 // the message, gone once it is, so they are copied here.
 static QVariantMap optionsOf(const QVariant& v) {
@@ -100,6 +128,18 @@ static QVariantMap optionsOf(const QVariant& v) {
         arg.endMapEntry();
         QVariant x = value.variant();
         if (x.userType() == QMetaType::QByteArray) { const QByteArray b = x.toByteArray(); x = QByteArray(b.constData(), b.size()); }
+        else if (x.userType() == qMetaTypeId<QDBusArgument>()) {
+            const QDBusArgument inner = x.value<QDBusArgument>();
+            if (key == "filters") x = filtersOf(inner);
+            else if (key == "current_filter") x = filterOf(inner);
+            else if (key == "files") {                               // aay: the names SaveFiles is to save
+                QStringList names;
+                inner.beginArray();
+                while (!inner.atEnd()) { QByteArray b; inner >> b; while (b.endsWith('\0')) b.chop(1); names << QString::fromUtf8(b); }
+                inner.endArray();
+                x = names;
+            } else continue;                                         // choices and the like: not used
+        }
         m.insert(key, x);
     }
     arg.endMap();
@@ -110,34 +150,18 @@ static QString bytesPath(const QVariant& v) {           // an "ay" path
     while (b.endsWith('\0')) b.chop(1);
     return QString::fromUtf8(b);
 }
-// filters a(sa(us)): true when every pattern is a picture (a mime type image/…, or a picture's extension)
-static bool picturesOnly(const QVariant& v) {
-    if (v.userType() != qMetaTypeId<QDBusArgument>()) return false;
+// true when every pattern of every filter is a picture (a mime type image/…, or a picture's extension)
+static bool picturesOnly(const QStringList& filters) {
     static const QStringList exts{".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".svg", ".avif", ".jxl", ".ico", ".tif", ".tiff"};
-    const QDBusArgument arg = v.value<QDBusArgument>();
-    bool any = false, all = true;
-    arg.beginArray();
-    while (!arg.atEnd()) {
-        QString label;
-        arg.beginStructure();
-        arg >> label;
-        arg.beginArray();
-        while (!arg.atEnd()) {
-            uint kind = 0;
-            QString pattern;
-            arg.beginStructure();
-            arg >> kind >> pattern;
-            arg.endStructure();
+    bool any = false;
+    for (const QString& f : filters)
+        for (QString pattern : f.mid(f.indexOf('|') + 1).split(';', Qt::SkipEmptyParts)) {
             pattern = pattern.toLower();
             any = true;
-            if (kind == 1 ? !pattern.startsWith("image/") : std::none_of(exts.begin(), exts.end(), [&](const QString& e) { return pattern.endsWith(e); }))
-                all = false;
+            if (pattern.contains('/') ? !pattern.startsWith("image/") : std::none_of(exts.begin(), exts.end(), [&](const QString& e) { return pattern.endsWith(e); }))
+                return false;
         }
-        arg.endArray();
-        arg.endStructure();
-    }
-    arg.endArray();
-    return any && all;
+    return any;
 }
 
 class Portal;
@@ -211,8 +235,7 @@ public:
         }
         if ((member == "OpenFile" || member == "SaveFile" || member == "SaveFiles") && a.size() == 5) {
             const QVariantMap options = optionsOf(a[4]);
-            if (member == "OpenFile") open(msg, bus, a[0].value<QDBusObjectPath>().path(), a[3].toString(), options);
-            else handOn(msg, bus);
+            ask(msg, bus, a[0].value<QDBusObjectPath>().path(), member, a[3].toString(), options);
             return true;
         }
         return false;
@@ -231,15 +254,36 @@ public:
         return env;
     }
 
-    void open(const QDBusMessage& msg, const QDBusConnection& bus, const QString& handle, const QString& title, const QVariantMap& options) {
+    // INDEX asked: what it prints (one path a line) becomes the answer's URIs; closed, or nothing chosen, cancels
+    void ask(const QDBusMessage& msg, const QDBusConnection& bus, const QString& handle, const QString& method, const QString& title,
+             const QVariantMap& options) {
         msg.setDelayedReply(true);
         QString folder = options.contains("current_folder") ? bytesPath(options.value("current_folder")) : QString();
+        QString name = options.value("current_name").toString();
+        if (method == "SaveFile" && options.contains("current_file")) {      // an existing file: its folder and name
+            const QFileInfo file(bytesPath(options.value("current_file")));
+            if (folder.isEmpty()) folder = file.path();
+            if (name.isEmpty()) name = file.fileName();
+        }
         if (folder.isEmpty() || !QFileInfo(folder).isDir()) folder = QDir::homePath();
-        const QString kind = options.value("directory").toBool() ? "folder" : picturesOnly(options.value("filters")) ? "picture" : "file";
-        QString program = qEnvironmentVariable("ZORIA_PORTAL_CHOOSER");
-        if (program.isEmpty()) program = QCoreApplication::applicationDirPath() + "/zoria-files";
+        QStringList filters = options.value("filters").toStringList();
+        const QString current = options.value("current_filter").toString();
+        int at = current.isEmpty() ? 0 : int(filters.indexOf(current));
+        if (!current.isEmpty() && at < 0) { filters.prepend(current); at = 0; }
+        const QStringList files = options.value("files").toStringList();
+
+        QString kind = method == "SaveFile" ? "save" : method == "SaveFiles" ? "folder"
+                     : options.value("directory").toBool() ? "folder" : picturesOnly(filters) ? "picture" : "file";
         QStringList args{folder, "--choose", kind};
         if (!title.isEmpty()) args << "--title" << title;
+        if (kind == "save") args << "--name" << name;
+        if (method == "OpenFile" && options.value("multiple").toBool()) args << "--multiple";
+        if (kind != "folder") {
+            for (const QString& f : filters) args << "--filter" << f;
+            if (at > 0) args << "--filter-current" << QString::number(at);
+        }
+        QString program = qEnvironmentVariable("ZORIA_PORTAL_CHOOSER");
+        if (program.isEmpty()) program = QCoreApplication::applicationDirPath() + "/zoria-files";
 
         auto* proc = new QProcess;
         proc->setProcessEnvironment(chooserEnv());
@@ -260,36 +304,21 @@ public:
         req->closed = [=] { if (proc->state() != QProcess::NotRunning) proc->terminate(); finish(2, {}); };
         QDBusConnection(bus).registerVirtualObject(handle, req, QDBusConnection::SingleNode);
         QObject::connect(proc, &QProcess::finished, proc, [=](int code, QProcess::ExitStatus how) {
-            QStringList uris;
+            QStringList paths;
             for (const QString& line : QString::fromUtf8(proc->readAllStandardOutput()).split('\n', Qt::SkipEmptyParts))
-                uris << QUrl::fromLocalFile(QFileInfo(line.trimmed()).absoluteFilePath()).toString(QUrl::FullyEncoded);
-            if (how != QProcess::NormalExit || code != 0 || uris.isEmpty()) finish(1, {});
-            else finish(0, {{"uris", uris}});
+                paths << QFileInfo(line.trimmed()).absoluteFilePath();
+            if (how != QProcess::NormalExit || code != 0 || paths.isEmpty()) { finish(1, {}); return; }
+            if (method == "SaveFiles") {                             // the folder chosen: each file's name under it
+                const QString into = paths.first();
+                paths.clear();
+                for (const QString& f : files) paths << QDir(into).filePath(QFileInfo(f).fileName());
+            }
+            QStringList uris;
+            for (const QString& p : paths) uris << QUrl::fromLocalFile(p).toString(QUrl::FullyEncoded);
+            finish(0, {{"uris", uris}});
         });
         QObject::connect(proc, &QProcess::errorOccurred, proc, [=](QProcess::ProcessError e) { if (e == QProcess::FailedToStart) finish(2, {}); });
         proc->start(program, args);
-    }
-
-    // saving: GTK's portal answers until INDEX can save; the dialog is handed on whole, its Close as well
-    void handOn(const QDBusMessage& msg, const QDBusConnection& bus) {
-        msg.setDelayedReply(true);
-        QDBusMessage call = QDBusMessage::createMethodCall("org.freedesktop.impl.portal.desktop.gtk", Path, msg.interface(), msg.member());
-        call.setArguments(msg.arguments());
-        const QString handle = msg.arguments().value(0).value<QDBusObjectPath>().path();
-        auto* req = new Request;
-        req->closed = [handle] {
-            QDBusConnection::sessionBus().asyncCall(QDBusMessage::createMethodCall("org.freedesktop.impl.portal.desktop.gtk", handle, "org.freedesktop.impl.portal.Request", "Close"));
-        };
-        QDBusConnection(bus).registerVirtualObject(handle, req, QDBusConnection::SingleNode);
-        auto* watch = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(call, 6 * 3600 * 1000));
-        QObject::connect(watch, &QDBusPendingCallWatcher::finished, watch, [=] {
-            QDBusConnection::sessionBus().unregisterObject(handle);
-            delete req;
-            const QDBusMessage got = watch->reply();
-            QDBusMessage reply = got.type() == QDBusMessage::ReplyMessage ? msg.createReply(got.arguments()) : msg.createReply(QVariantList{uint(2), QVariantMap()});
-            QDBusConnection::sessionBus().send(reply);
-            watch->deleteLater();
-        });
     }
 };
 

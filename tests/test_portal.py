@@ -2,7 +2,8 @@
 xdg-desktop-portal in front of it, told by a portals.conf of the test's to ask ZORIA; never your portals.
 
 Settings: the preset dark or light and its accent read through the portal, and a new look told to the apps at once.
-FileChooser: INDEX (offscreen, choosing by itself) answering a file, a folder, a picture and a cancel."""
+FileChooser: INDEX (offscreen, choosing by itself) answering a file, a folder, a picture and a cancel, saving a
+name with the app's types, several files at once, and SaveFiles' folder."""
 import os
 import shutil
 import subprocess
@@ -90,20 +91,56 @@ class Portal(unittest.TestCase):
         self.assertIn("SettingChanged ('org.freedesktop.appearance', 'accent-color', <(0.0, 0.31372549019607843, 1.0)>)", out)
         self.assertNotIn("'contrast'", out)                                     # only what changed
 
-    @unittest.skipUnless(FILES.exists(), "needs bin/zoria-files (scripts/build-apps.sh)")
-    def test_opening_is_answered_by_index(self):
+    def chooser(self):
+        """INDEX, offscreen, choosing the name in pick.txt; its shared drive and the installed zoriafs never started"""
         t = self.tmp
         pick = t / "home/pick"
         (pick / "notes.txt").write_text("x\n")
         shutil.copy(ROOT / "assets/app-icons/lacquer.svg", pick / "cover.svg")
-        # INDEX, offscreen, choosing the name in PICK; its shared drive and the installed zoriafs never started
         (t / "choose.sh").write_text(textwrap.dedent(f"""\
             #!/bin/sh
-            echo "$@" >> {t}/args.log
+            printf '%s\\n' "$*" >> {t}/args.log
             exec env HOME={t}/home XDG_CACHE_HOME={t}/home/.cache XDG_DATA_HOME={t}/home/.local/share XDG_CONFIG_HOME={t}/home/.config \\
                 ZORIA_FILES_ROOT={t}/none ZORIA_FILES_DRIVES= QT_QPA_PLATFORM=offscreen {FILES} "$@" --choose-for-test "$(cat {t}/pick.txt)"
             """))
         (t / "choose.sh").chmod(0o755)
+        return pick
+
+    def method(self, name, n, title, options):
+        return (f"gdbus call --session --timeout 90 --dest org.freedesktop.impl.portal.desktop.zoria --object-path /org/freedesktop/portal/desktop "
+                f"--method org.freedesktop.impl.portal.FileChooser.{name} /org/freedesktop/portal/desktop/request/1_1/t{n} app '' {title} \"{options}\"\n")
+
+    @unittest.skipUnless(FILES.exists(), "needs bin/zoria-files (scripts/build-apps.sh)")
+    def test_saving_and_several_files_are_answered_by_index(self):
+        t = self.tmp
+        pick = self.chooser()
+        folder = f"'current_folder': <{ay(pick)}>"
+        types = "'filters': <[('Web page', [(uint32 0, '*.html')]), ('Text', [(uint32 0, '*.txt'), (uint32 1, 'text/plain')])]>"
+        out = self.session(
+            "echo '' > pick.txt\n" + self.method("SaveFile", 1, "'Save the page'", "{" + folder + ", 'current_name': <'Tree of Life.html'>, " + types + "}") +
+            "echo 'notes.txt' > pick.txt\n" + self.method("SaveFile", 2, "''", "{'current_file': <" + ay(pick / "notes.txt") + ">}") +
+            "echo 'notes.txt,cover.svg' > pick.txt\n" + self.method("OpenFile", 3, "''", "{" + folder + ", 'multiple': <true>}") +
+            "echo '' > pick.txt\n" + self.method("SaveFiles", 4, "''", "{" + folder + ", 'files': <[" + ay("a.ogg") + ", " + ay("b.ogg") + "]>}") +
+            "echo 'notes.txt' > pick.txt\n" + self.method("OpenFile", 5, "''", "{" + folder + ", " + types + ", 'current_filter': <('Text', [(uint32 0, '*.txt'), (uint32 1, 'text/plain')])>}"),
+            front=False)
+        lines = out.splitlines()
+        self.assertEqual(lines[0], f"(uint32 0, {{'uris': <['file://{pick}/Tree%20of%20Life.html']>}})", out)
+        self.assertEqual(lines[1], "(uint32 1, @a{sv} {})")                     # an existing file: "Replace?" said Cancel
+        self.assertEqual(lines[2], f"(uint32 0, {{'uris': <['file://{pick}/cover.svg', 'file://{pick}/notes.txt']>}})")
+        self.assertEqual(lines[3], f"(uint32 0, {{'uris': <['file://{pick}/a.ogg', 'file://{pick}/b.ogg']>}})")
+        self.assertEqual(lines[4], f"(uint32 0, {{'uris': <['file://{pick}/notes.txt']>}})")
+        self.assertFalse((pick / "Tree of Life.html").exists())                # the app writes it, never the chooser
+        args = (t / "args.log").read_text().splitlines()
+        self.assertEqual(args, [f"{pick} --choose save --title Save the page --name Tree of Life.html --filter Web page|*.html --filter Text|*.txt;text/plain",
+                                f"{pick} --choose save --name notes.txt",
+                                f"{pick} --choose file --multiple",
+                                f"{pick} --choose folder",
+                                f"{pick} --choose file --filter Web page|*.html --filter Text|*.txt;text/plain --filter-current 1"])
+
+    @unittest.skipUnless(FILES.exists(), "needs bin/zoria-files (scripts/build-apps.sh)")
+    def test_opening_is_answered_by_index(self):
+        t = self.tmp
+        pick = self.chooser()
         call = ("gdbus call --session --timeout 90 --dest org.freedesktop.impl.portal.desktop.zoria --object-path /org/freedesktop/portal/desktop "
                 "--method org.freedesktop.impl.portal.FileChooser.OpenFile /org/freedesktop/portal/desktop/request/1_1/t{0} app '' {1} \"{2}\"\n")
         folder = f"'current_folder': <{ay(pick)}>"
@@ -119,7 +156,7 @@ class Portal(unittest.TestCase):
         self.assertEqual(lines[3], "(uint32 1, @a{sv} {})")                     # cancelled
         args = (t / "args.log").read_text().splitlines()
         self.assertEqual(args, [f"{pick} --choose file --title Open a note", f"{pick} --choose folder",
-                                f"{pick} --choose picture", f"{pick} --choose file"])
+                                f"{pick} --choose picture --filter Pictures|image/png;*.svg", f"{pick} --choose file"])
 
     def test_the_portal_files_name_the_backend(self):
         portal = (ROOT / "integrations/portal/zoria.portal").read_text()

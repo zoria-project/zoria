@@ -72,6 +72,7 @@
 #include <QElapsedTimer>
 #include <QKeyEvent>
 #include <QLabel>
+#include <QComboBox>
 #include <QLineEdit>
 #include <QListWidget>
 #include <QMainWindow>
@@ -665,56 +666,185 @@ public:
     }
     void restoreSplit() { if (m_wantSplit) setSplit(true); }
 
-    // INDEX as the shell's file chooser (--choose file|picture|folder): the same window, a bar at the foot with what is
-    // chosen and CHOOSE / CANCEL. Pictures open as icons, so you see them; a double click (or Enter) on a file chooses
-    // it; a folder is gone into, and in a folder chooser CHOOSE takes the folder selected, else the one shown.
-    // What was chosen is printed by main(); closing the window chooses nothing.
+    // INDEX as the shell's file chooser (--choose file|picture|folder|save; ZORIA's portal asks it for every app's
+    // "Open…" and "Save…"): the same window, a bar at the foot with what is chosen and CANCEL / CHOOSE. Pictures open
+    // as icons, so you see them; a double click (or Enter) on a file chooses it; a folder is gone into, and in a folder
+    // chooser CHOOSE takes the folder selected, else the one shown.
+    //   --multiple            several files at once (OPEN N)
+    //   --filter "Label|*.png;image/*"   (again for more) the kinds the app takes; the bar's Type list picks one,
+    //                         and only those files show (folders always); --filter-current N starts on the Nth
+    //   --choose save --name NAME        a name field: the folder shown is where it goes, a file clicked lends its
+    //                         name, another type swaps the name's extension; an existing name asks "Replace?".
+    //                         Nothing is written here: the app writes the file.
+    // What was chosen is printed by main(), one path a line; closing the window chooses nothing.
+    struct Filter { QString label; QStringList globs, mimes; };
     static bool pictureName(const QString& path) {
         static const QStringList kinds{"png", "jpg", "jpeg", "webp", "svg", "gif", "bmp"};
         return kinds.contains(QFileInfo(path).suffix().toLower());
     }
+    static Filter filterFrom(const QString& spec) {               // "Label|*.png;*.jpg;image/png"
+        Filter f;
+        const int bar = spec.indexOf('|');
+        f.label = bar < 0 ? spec : spec.left(bar);
+        for (const QString& p : (bar < 0 ? QString() : spec.mid(bar + 1)).split(';', Qt::SkipEmptyParts))
+            (p.contains('/') ? f.mimes : f.globs).append(p.trimmed());
+        if (f.label.isEmpty()) f.label = (f.globs + f.mimes).join(", ");
+        return f;
+    }
+    bool matchesFilter(const QString& path) const {
+        if (m_filters.isEmpty() || m_filterAt < 0 || m_filterAt >= m_filters.size()) return true;
+        const Filter& f = m_filters[m_filterAt];
+        if (f.globs.isEmpty() && f.mimes.isEmpty()) return true;
+        const QString name = QFileInfo(path).fileName();
+        for (const QString& g : f.globs)
+            if (g == "*" || QRegularExpression(QRegularExpression::wildcardToRegularExpression(g), QRegularExpression::CaseInsensitiveOption).match(name).hasMatch()) return true;
+        if (!f.mimes.isEmpty()) {
+            const QMimeType t = m_mimes.mimeTypeForFile(path, QMimeDatabase::MatchExtension);
+            for (const QString& m : f.mimes) {
+                if (m.endsWith("/*") ? t.name().startsWith(m.left(m.size() - 1)) : t.inherits(m)) return true;
+            }
+        }
+        return false;
+    }
     bool choosable(const QString& path) const {
         if (m_chooseKind == "folder") return QFileInfo(path).isDir();
-        if (m_chooseKind == "picture") return QFileInfo(path).isFile() && pictureName(path);
-        return QFileInfo(path).isFile();
+        if (!QFileInfo(path).isFile()) return false;
+        if (m_chooseKind == "picture" && !pictureName(path)) return false;
+        return matchesFilter(path);
     }
-    QString chooseCandidate() const {
+    QStringList chooseCandidates() const {
         auto sel = selectedEntries();
         if (m_chooseKind == "folder") {
-            if (sel.size() == 1 && sel.first().isDir) return sel.first().path;
-            return isPlainFolder(m_currentPath) ? m_currentPath : QString();
+            if (sel.size() == 1 && sel.first().isDir) return {sel.first().path};
+            return isPlainFolder(m_currentPath) ? QStringList{m_currentPath} : QStringList();
         }
-        return sel.size() == 1 && !sel.first().isDir && choosable(sel.first().path) ? sel.first().path : QString();
+        if (m_chooseKind == "save") {
+            const QString name = m_saveName ? m_saveName->text().trimmed() : QString();
+            if (name.isEmpty() || name.contains('/') || name == "." || name == ".." || !isPlainFolder(m_currentPath)) return {};
+            return {QDir(m_currentPath).filePath(name)};
+        }
+        QStringList out;
+        for (const auto& e : sel) if (!e.isDir && choosable(e.path)) out << e.path;
+        if (!m_multiple && out.size() != 1) return {};
+        return out;
     }
-    void chooseNow(const QString& path) { m_chosen = path; close(); }
+    QString chooseCandidate() const { const QStringList c = chooseCandidates(); return c.size() == 1 ? c.first() : QString(); }
+    // the end: in a save chooser an existing name asks first (the app is the one that writes it)
+    void chooseNow(const QStringList& paths) {
+        if (paths.isEmpty()) return;
+        if (m_chooseKind == "save") {
+            const QFileInfo fi(paths.first());
+            if (fi.isDir()) { navigateTo(fi.filePath(), true); m_saveName->clear(); return; }
+            if (fi.exists() && choose("confirm", m_chooseTitle, "Replace “" + fi.fileName() + "”?",
+                                      "A file of that name is already in " + fi.dir().dirName() + "; saving replaces what it holds.",
+                                      {"Cancel", "Replace"}, 0) != 1) return;
+        }
+        m_chosen = paths.join('\n');
+        close();
+    }
+    void chooseNow(const QString& path) {                         // a double click or Enter on a file
+        if (m_chooseKind == "save") { m_saveName->setText(QFileInfo(path).fileName()); chooseNow(chooseCandidates()); return; }
+        chooseNow(QStringList{path});
+    }
     void updateChooseBar() {
         if (!m_chooseBar) return;
-        QString c = chooseCandidate();
-        m_chooseName->setFull(c.isEmpty() ? (m_chooseKind == "picture" ? "Select a picture" : m_chooseKind == "folder" ? "Select a folder" : "Select a file")
-                                          : QFileInfo(c).fileName().isEmpty() ? c : QFileInfo(c).fileName());
-        m_chooseName->setEnabled(!c.isEmpty());
+        const QStringList c = chooseCandidates();
+        QString what;
+        if (m_chooseKind == "save") what = isPlainFolder(m_currentPath) ? "Into " + QFileInfo(m_currentPath).fileName() : "Choose a folder to save in";
+        else if (c.isEmpty()) what = m_chooseKind == "picture" ? (m_multiple ? "Select pictures" : "Select a picture")
+                                     : m_chooseKind == "folder" ? "Select a folder" : m_multiple ? "Select files" : "Select a file";
+        else if (c.size() == 1) what = QFileInfo(c.first()).fileName().isEmpty() ? c.first() : QFileInfo(c.first()).fileName();
+        else {
+            QStringList names;
+            for (const QString& x : c) names << QFileInfo(x).fileName();
+            what = QString("%1 %2 · %3").arg(c.size()).arg(m_chooseKind == "picture" ? "pictures" : "files", names.join(", "));
+        }
+        m_chooseName->setFull(what);
+        m_chooseName->setEnabled(!c.isEmpty() || m_chooseKind == "save");
         m_chooseName->update();
         m_chooseBtn->setEnabled(!c.isEmpty());
+        if (m_chooseKind != "save" && m_chooseKind != "folder")
+            m_chooseBtn->setText(m_multiple && c.size() > 1 ? QString("Open %1").arg(c.size()) : "Open");
     }
-    void beChooser(const QString& kind, const QString& title) {
-        m_chooseKind = kind == "picture" || kind == "folder" ? kind : "file";
-        m_chooseTitle = title.isEmpty() ? (m_chooseKind == "picture" ? "Choose a Picture" : m_chooseKind == "folder" ? "Choose a Folder" : "Choose a File") : title;
+    // another type: the list shows its files, and a name being saved takes its extension
+    void pickFilter(int at) {
+        m_filterAt = at;
+        if (m_saveName && at >= 0 && at < m_filters.size()) {
+            QString ext;
+            for (const QString& g : m_filters[at].globs)
+                if (g.startsWith("*.") && !g.mid(2).contains(QRegularExpression("[*?\\[]"))) { ext = g.mid(1); break; }
+            QString name = m_saveName->text();
+            if (!ext.isEmpty() && !name.isEmpty() && !name.endsWith(ext, Qt::CaseInsensitive)) {
+                const int dot = name.lastIndexOf('.');
+                m_saveName->setText((dot > 0 ? name.left(dot) : name) + ext);
+            }
+        }
+        refreshAll();
+        updateChooseBar();
+    }
+    void beChooser(const QString& kind, const QString& title, bool multiple = false, const QStringList& filters = {}, int filterAt = 0,
+                   const QString& name = QString()) {
+        m_chooseKind = kind == "picture" || kind == "folder" || kind == "save" ? kind : "file";
+        m_multiple = multiple && (m_chooseKind == "file" || m_chooseKind == "picture");
+        for (const QString& f : filters) m_filters.append(filterFrom(f));
+        m_filterAt = m_filters.isEmpty() ? -1 : std::clamp(filterAt, 0, int(m_filters.size()) - 1);
+        m_chooseTitle = !title.isEmpty() ? title : m_chooseKind == "picture" ? (m_multiple ? "Choose Pictures" : "Choose a Picture")
+                      : m_chooseKind == "folder" ? "Choose a Folder" : m_chooseKind == "save" ? "Save As" : m_multiple ? "Choose Files" : "Choose a File";
         m_chooseBar = new QWidget(centralWidget());
         m_chooseBar->setObjectName("fmChooseBar");
-        auto* lay = new QHBoxLayout(m_chooseBar);
-        lay->setContentsMargins(px(12), px(8), px(12), px(8));
-        lay->setSpacing(px(8));
+        auto* grid = new QGridLayout(m_chooseBar);
+        grid->setContentsMargins(px(12), px(8), px(12), px(8));
+        grid->setHorizontalSpacing(px(8));
+        grid->setVerticalSpacing(px(6));
         m_chooseName = new ElideLabel(m_chooseBar);
         m_chooseName->setObjectName("fmChooseName");
         auto* cancel = new QPushButton("Cancel", m_chooseBar);
-        m_chooseBtn = new QPushButton("Choose", m_chooseBar);
+        m_chooseBtn = new QPushButton(m_chooseKind == "save" ? "Save" : m_chooseKind == "folder" ? "Choose" : "Open", m_chooseBar);
         m_chooseBtn->setDefault(true);
-        lay->addWidget(m_chooseName, 1);
-        lay->addWidget(cancel);
-        lay->addWidget(m_chooseBtn);
+        QComboBox* types = nullptr;
+        if (m_filters.size() > 1 || (m_chooseKind == "save" && !m_filters.isEmpty())) {
+            types = new QComboBox(m_chooseBar);
+            types->setObjectName("fmChooseType");
+            for (const Filter& f : m_filters) types->addItem(f.label);
+            types->setCurrentIndex(m_filterAt);
+            connect(types, &QComboBox::currentIndexChanged, this, [this](int at) { pickFilter(at); });
+        }
+        auto* buttons = new QHBoxLayout;
+        buttons->setSpacing(px(8));
+        buttons->addWidget(cancel);
+        buttons->addWidget(m_chooseBtn);
+        if (m_chooseKind == "save") {
+            m_saveName = new QLineEdit(name, m_chooseBar);
+            m_saveName->setObjectName("fmChooseField");
+            auto* nameLabel = new QLabel("Name", m_chooseBar);
+            nameLabel->setObjectName("fmChooseLabel");
+            grid->addWidget(nameLabel, 0, 0);
+            grid->addWidget(m_saveName, 0, 1);
+            grid->addWidget(m_chooseName, 0, 2);
+            if (types) {
+                auto* typeLabel = new QLabel("Type", m_chooseBar);
+                typeLabel->setObjectName("fmChooseLabel");
+                grid->addWidget(typeLabel, 1, 0);
+                grid->addWidget(types, 1, 1);
+            }
+            grid->addLayout(buttons, types ? 1 : 0, types ? 2 : 3, Qt::AlignRight);
+            grid->setColumnStretch(1, 1);
+            connect(m_saveName, &QLineEdit::textChanged, this, [this] { updateChooseBar(); });
+            connect(m_saveName, &QLineEdit::returnPressed, this, [this] { chooseNow(chooseCandidates()); });
+            QTimer::singleShot(0, m_saveName, [this] {             // the name, not its extension, ready to be typed over
+                m_saveName->setFocus();
+                const int dot = m_saveName->text().lastIndexOf('.');
+                m_saveName->setSelection(0, dot > 0 ? dot : m_saveName->text().size());
+            });
+        } else {
+            grid->addWidget(m_chooseName, 0, 0);
+            if (types) grid->addWidget(types, 0, 1);
+            grid->addLayout(buttons, 0, 2);
+            grid->setColumnStretch(0, 1);
+        }
         static_cast<QVBoxLayout*>(centralWidget()->layout())->addWidget(m_chooseBar);
         connect(cancel, &QPushButton::clicked, this, [this] { m_chosen.clear(); close(); });
-        connect(m_chooseBtn, &QPushButton::clicked, this, [this] { QString c = chooseCandidate(); if (!c.isEmpty()) chooseNow(c); });
+        connect(m_chooseBtn, &QPushButton::clicked, this, [this] { chooseNow(chooseCandidates()); });
         auto* esc = new QShortcut(QKeySequence(Qt::Key_Escape), this);
         esc->setContext(Qt::WindowShortcut);
         connect(esc, &QShortcut::activated, this, [this] { if (!m_asking) { m_chosen.clear(); close(); } });
@@ -805,21 +935,49 @@ public:
     }
     QString chosen() const { return m_chosen; }
     bool chooser() const { return !m_chooseKind.isEmpty(); }
-    // tests: NAME selected in the folder shown and CHOOSE pressed ("" presses it with nothing selected; "-" cancels)
-    void chooseForTest(const QString& name) {
+    // tests: NAMES (a, b, …) selected in the folder shown and CHOOSE pressed ("" presses it with nothing selected;
+    // "-" cancels). A save chooser types the name instead; "type:N" first picks the Nth type. An existing name is
+    // asked about as the window asks (ZORIA_FILES_ANSWER=Replace says yes).
+    void chooseForTest(QString names) {
         settle();
-        if (name == "-") { m_chosen.clear(); return; }
-        if (name.isEmpty()) { m_tree->clearSelection(); m_grid->clearSelection(); }
-        else {
-            QString want = QDir(m_currentPath).filePath(name);
-            selectPaths({want});
-            m_grid->clearSelection();                               // the icons show: select it there as well
-            for (int i = 0; i < m_grid->count(); ++i) if (m_grid->item(i)->data(RolePath).toString() == want) m_grid->item(i)->setSelected(true);
+        m_unattended = true;
+        if (names == "-") { m_chosen.clear(); return; }
+        if (names.startsWith("type:")) {
+            const int comma = names.indexOf(',');
+            pickFilter(names.mid(5, comma < 0 ? -1 : comma - 5).toInt());
+            names = comma < 0 ? QString() : names.mid(comma + 1);
+            settle();
         }
-        QString c = chooseCandidate();
-        if (!c.isEmpty()) m_chosen = c;
+        if (m_chooseKind == "save") {
+            if (!names.isEmpty()) m_saveName->setText(names);
+        } else if (names.isEmpty()) { m_tree->clearSelection(); m_grid->clearSelection(); }
+        else {
+            QStringList want;
+            for (const QString& n : names.split(',')) want << QDir(m_currentPath).filePath(n);
+            selectPaths(want);
+            m_grid->clearSelection();                               // the icons show: select them there as well
+            for (int i = 0; i < m_grid->count(); ++i) if (want.contains(m_grid->item(i)->data(RolePath).toString())) m_grid->item(i)->setSelected(true);
+        }
+        const QStringList c = chooseCandidates();
+        if (c.isEmpty()) return;
+        const QString before = m_chosen;
+        chooseNow(c);
+        if (m_chosen == before && m_chooseKind == "save") m_chosen.clear();   // "Replace?" answered Cancel
+    }
+    // tests: what the bar shows (its text, the button's, the types and which is picked, the name field)
+    QJsonObject chooseBarForTest() {
+        settle();
+        QJsonArray types;
+        for (const Filter& f : m_filters) types.append(f.label);
+        return {{"text", m_chooseName ? m_chooseName->full() : QString()}, {"button", m_chooseBtn ? m_chooseBtn->text() : QString()},
+                {"types", types}, {"type", m_filterAt}, {"name", m_saveName ? m_saveName->text() : QString()},
+                {"shown", int(m_tree->topLevelItemCount())}, {"title", windowTitle()}};
     }
     QString m_chooseKind, m_chooseTitle, m_chosen;
+    bool m_multiple = false;
+    QList<Filter> m_filters;
+    int m_filterAt = -1;
+    QLineEdit* m_saveName = nullptr;
     QWidget* m_chooseBar = nullptr;
     ElideLabel* m_chooseName = nullptr;
     QPushButton* m_chooseBtn = nullptr;
@@ -4337,7 +4495,7 @@ private:
             navigateTo(first.path, true);
             return;
         }
-        if (!m_chooseKind.isEmpty()) { if (choosable(first.path)) chooseNow(first.path); return; }
+        if (!m_chooseKind.isEmpty()) { if (choosable(first.path) || m_chooseKind == "save") chooseNow(first.path); return; }
         noteOpened(first.path);
         if (m_unattended) return;                                   // no one at the window: nothing is started
         QString chosen = defaultAppId(m_mimes.mimeTypeForFile(first.path).name());   // the program you chose for this kind
@@ -5696,7 +5854,10 @@ int main(int argc, char** argv) {
     QStringList chosenViews;
     QList<int> zoomSteps, wheels;                                  // --zoom-by, --wheel-for-test (tests)
     QString connectTo, disconnectFrom;
-    QString chooseKind, chooseTitle, chooseTest;
+    QString chooseKind, chooseTitle, chooseTest, chooseName;
+    QStringList chooseFilters;
+    int chooseFilterAt = 0;
+    bool chooseMultiple = false, chooseBarTest = false;
     QStringList dragNames, dropFiles;
     QString dropOnto, dropMods;
     bool dragTest = false, dropTest = false, dropExternal = false;
@@ -5742,6 +5903,11 @@ int main(int argc, char** argv) {
         else if (args[i] == "--quit-after" && i + 1 < args.size()) quitAfter = args[++i].toInt();
         else if (args[i] == "--connect" && i + 1 < args.size()) connectTo = args[++i];
         else if (args[i] == "--choose" && i + 1 < args.size()) chooseKind = args[++i];
+        else if (args[i] == "--multiple") chooseMultiple = true;
+        else if (args[i] == "--filter" && i + 1 < args.size()) chooseFilters.append(args[++i]);
+        else if (args[i] == "--filter-current" && i + 1 < args.size()) chooseFilterAt = args[++i].toInt();
+        else if (args[i] == "--name" && i + 1 < args.size()) chooseName = args[++i];
+        else if (args[i] == "--choose-bar-for-test") chooseBarTest = true;
         else if (args[i] == "--drag-for-test") { dragTest = true; while (i + 1 < args.size() && !args[i + 1].startsWith("--")) dragNames.append(args[++i]); }
         else if (args[i] == "--drop-for-test" && i + 2 < args.size()) {   // --drop-for-test ONTO none|shift|ctrl|external FILES...
             dropTest = true; dropOnto = args[++i]; dropMods = args[++i];
@@ -5793,7 +5959,7 @@ int main(int argc, char** argv) {
     }
     if (icons) win.showIcons();
     if (!chooseKind.isEmpty()) {
-        win.beChooser(chooseKind, chooseTitle);
+        win.beChooser(chooseKind, chooseTitle, chooseMultiple, chooseFilters, chooseFilterAt, chooseName);
     } else {
         if (target.isEmpty() && selectPath.isEmpty()) win.restoreTabs();
         win.restoreSplit();
@@ -5802,6 +5968,12 @@ int main(int argc, char** argv) {
         if (!view.isEmpty()) win.showView(view);
         QJsonObject o = dragTest ? win.dragForTest(dragNames) : win.dropForTest(dropFiles, dropOnto, dropMods, dropExternal);
         QByteArray text = QJsonDocument(o).toJson(QJsonDocument::Compact);
+        fwrite(text.constData(), 1, size_t(text.size()), stdout);
+        fputc('\n', stdout);
+        return 0;
+    }
+    if (chooseBarTest) {
+        QByteArray text = QJsonDocument(win.chooseBarForTest()).toJson(QJsonDocument::Compact);
         fwrite(text.constData(), 1, size_t(text.size()), stdout);
         fputc('\n', stdout);
         return 0;

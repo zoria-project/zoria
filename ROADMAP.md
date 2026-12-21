@@ -2762,8 +2762,11 @@ GLOAM (58, 60) are outside this count.
     `FileChooser=index` line or without, are taken over), and the session publishes `ZORIA_PROFILE_STATE` /
     `ZORIA_PROFILE_CONFIG` so the portal reads the profile's look. It replaces a stopgap from the same night (a Python
     script in `~/.local/bin` behind an `index.portal`), which was never in the repo. Checked by `tests/test_portal.py`
-    on a private bus with the real xdg-desktop-portal. **Still open:** INDEX's save, multiple and filter modes (needs a
-    look first), AppChooser/OpenURI, the screenshot picker, and the rest of the list above.
+    on a private bus with the real xdg-desktop-portal.
+    **Second part, 2026-12-21** ("robisz portale", the look shown first): INDEX saves and takes several files
+    (`--choose save --name`, an existing name asks "Replace?", `--multiple`, the app's types as `--filter` with a
+    Type list that swaps a name's extension; INDEX d47e09b), so SaveFile and SaveFiles are INDEX's too and nothing
+    goes to GTK any more. **Still open:** AppChooser/OpenURI, the screenshot picker, and the rest of the list above.
 
 205. **INDEX: bigger on Ctrl++, and a key name that says what it is** (the user, 2026-12-20: "trzeba dodać jeszcze
     większe skalowanie na +", after asking what Ctrl++ means). Both in `~/Projects/index`, then `vendor-index.sh`.
