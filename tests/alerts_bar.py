@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """The critical warnings (services/Alerts.qml) in a private labwc session (tests/lsession.py): a warning turns the bar's
 module red and pins a card on top of the notification stack; ACKNOWLEDGE takes the card away and leaves the module as a
-red outline; a click on the module shows the card again; when the cause is gone, so is the module. The warning is added
+red outline; a click on the module shows the card again; an acknowledged warning leaves the bar after a while (ten
+minutes; here ZORIA_ALERT_QUIET_MS makes it 12 s) and comes back when its cause goes and returns; when the cause is gone,
+so is the module. The warning is added
 over IPC (a test session leaves the host's own state out, Alerts.hostState); the probe itself must answer. Shots go to .work/shots.
 
     python3 tests/alerts_bar.py
@@ -37,7 +39,7 @@ def main():
             fails.append(what)
 
     SHOTS.mkdir(parents=True, exist_ok=True)
-    with session("standard") as env:
+    with session("standard", env_extra={"ZORIA_ALERT_QUIET_MS": "12000"}) as env:
         def ipc(*a):
             return subprocess.run(["qs", "-p", str(ROOT), "ipc", "call", "alerts", *a], env=env, capture_output=True, text=True, timeout=30).stdout.strip()
 
@@ -78,6 +80,17 @@ def main():
         check(json.loads(ipc("list"))["shown"] == ["test-battery"], "a click on the module shows the card again")
         shot("reopened")
         ipc("toggle")
+
+        time.sleep(14)                                                # 12 s, and the clock's tick (3 s)
+        state = json.loads(ipc("list"))
+        check(state["inBar"] == [] and len(state["active"]) == 1, f"after the quiet time the acknowledged warning leaves the bar ({state['inBar']})")
+        check(reds(shot("quieted"), bar) <= quiet_bar + 20, "and its module is gone")
+        ipc("clear")
+        time.sleep(1.5)
+        ipc("inject", "test-battery", "BAT 4%", "Battery at 4%", "Plug in the charger: the computer switches off when it runs out.")
+        time.sleep(1.5)
+        state = json.loads(ipc("list"))
+        check(state["pending"] == ["test-battery"] and state["inBar"] == ["test-battery"], "when its cause comes back it alerts again")
 
         ipc("clear")
         time.sleep(1.5)

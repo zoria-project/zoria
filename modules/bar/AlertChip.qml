@@ -1,5 +1,5 @@
 // AlertChip.qml — the critical warnings' module in the bar (services/Alerts.qml; the user's pick "C"): filled red while a
-// warning waits for an answer, a red outline once every one is acknowledged, gone when none holds. The most urgent one's
+// warning waits for an answer, a red outline once every one is acknowledged (for ten minutes), gone when none holds. The most urgent one's
 // short text and how many more; a click shows every card, acknowledged ones too.
 import QtQuick
 import qs.config
@@ -7,7 +7,7 @@ import qs.services
 
 Item {
     id: root
-    readonly property var list: Alerts.active
+    readonly property var list: Alerts.inBar       // an acknowledged one leaves after Alerts.quietAfter
     readonly property bool waiting: Alerts.pending.length > 0
     readonly property color ink: {
         const c = Qt.color(Theme.critical)

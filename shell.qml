@@ -353,7 +353,7 @@ ShellRoot {
     IpcHandler {
         // the critical warnings (services/Alerts.qml): what holds now, and a warning of one's own for a test or a script
         target: "alerts"
-        function list(): string { return JSON.stringify({ active: Alerts.active, pending: Alerts.pending.map(a => a.key), shown: Alerts.shown.map(a => a.key) }) }
+        function list(): string { return JSON.stringify({ active: Alerts.active, pending: Alerts.pending.map(a => a.key), shown: Alerts.shown.map(a => a.key), inBar: Alerts.inBar.map(a => a.key) }) }
         function inject(key: string, short: string, title: string, text: string): void { Alerts.inject(key, short, title, text) }
         function clear(): void { Alerts.clearInjected() }
         function acknowledge(key: string): void { Alerts.acknowledge(key) }

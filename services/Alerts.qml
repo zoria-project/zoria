@@ -17,7 +17,11 @@ Singleton {
 
     property var probe: ({})          // the last answer of zoria-helper alerts
     property int oomBase: -1          // the kernel's kill count when the shell started: only new kills alert
-    property var acknowledged: ({})   // key -> true
+    property var acknowledged: ({})   // key -> when it was acknowledged (ms)
+    // an acknowledged warning leaves the bar after this long, its cause there or not; it alerts again if the cause goes
+    // and comes back (the tests shorten it: ZORIA_ALERT_QUIET_MS)
+    readonly property int quietAfter: Number(Quickshell.env("ZORIA_ALERT_QUIET_MS")) > 0 ? Number(Quickshell.env("ZORIA_ALERT_QUIET_MS")) : 600000
+    property double now: Date.now()
     property var injected: []         // warnings added over IPC (the tests, and a script that wants one)
     property bool panelOpen: false    // the cards of every warning, acknowledged ones too (a click on the module)
     // A test session (ZORIA_TEST) leaves the machine's own state out: its disks, drives, kills and services are the host's,
@@ -65,16 +69,21 @@ Singleton {
     }
     readonly property var pending: active.filter(a => !acknowledged[a.key])     // the ones still waiting for an answer
     readonly property var shown: panelOpen ? active : pending                   // the cards on screen
+    // what the bar's module shows: the waiting ones, and the acknowledged ones for quietAfter
+    readonly property var inBar: active.filter(a => !acknowledged[a.key] || now - acknowledged[a.key] < quietAfter)
 
     function acknowledge(key) {
+        if (acknowledged[key]) return             // the first answer keeps its time
         const a = Object.assign({}, acknowledged)
-        a[key] = true
+        a[key] = Date.now()
+        now = a[key]
         acknowledged = a
         if (pending.length === 0 && panelOpen && active.length === 0) panelOpen = false
     }
     function acknowledgeAll() {
         const a = Object.assign({}, acknowledged)
-        for (const w of active) a[w.key] = true
+        now = Date.now()
+        for (const w of active) if (!a[w.key]) a[w.key] = now
         acknowledged = a
         panelOpen = false
     }
@@ -88,9 +97,17 @@ Singleton {
         const keys = active.map(a => a.key)
         let changed = false
         const a = {}
-        for (const k in acknowledged) { if (keys.indexOf(k) >= 0) a[k] = true; else changed = true }
+        for (const k in acknowledged) { if (keys.indexOf(k) >= 0) a[k] = acknowledged[k]; else changed = true }
         if (changed) acknowledged = a
         if (active.length === 0) panelOpen = false
+    }
+    onInBarChanged: if (inBar.length === 0) panelOpen = false
+
+    Timer {                                        // the clock for quietAfter, while something acknowledged is in the bar
+        interval: Math.min(15000, Math.max(250, root.quietAfter / 4))
+        running: root.inBar.some(a => !!root.acknowledged[a.key])
+        repeat: true
+        onTriggered: root.now = Date.now()
     }
 
     Process {
