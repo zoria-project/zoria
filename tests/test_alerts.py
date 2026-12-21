@@ -54,7 +54,7 @@ class Probe(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             out = self.run_probe(tmp, {
                 "busctl": "cat <<'J'\n" + json.dumps(UDISKS) + "\nJ",
-                "systemctl": 'case "$*" in *--user*) echo "pipewire.service loaded failed failed PipeWire";; '
+                "systemctl": 'case "$*" in *--user*) echo "pipewire.service loaded failed failed PipeWire"; echo "run-p1-i2.scope loaded failed failed a test";; '
                              '*) echo "● backup.service loaded failed failed Backup"; echo "nfs.mount loaded failed failed NFS";; esac',
                 "journalctl": 'echo "Out of memory: Killed process 4242 (chromium) total-vm:1kB"; echo "Out of memory: Killed process 77 (blender) x"'})
         self.assertEqual([d["path"] for d in out["disks"]], [tmp])

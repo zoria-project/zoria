@@ -114,6 +114,10 @@ static std::string oomVictim() {
     return name;
 }
 
+// A scope is no service: it is a program somebody started (an application, a test under systemd-run), and "failed" there
+// means it was killed, most often for memory, which has a warning of its own.
+static bool isScope(const std::string& unit) { return unit.size() > 6 && unit.compare(unit.size() - 6, 6, ".scope") == 0; }
+
 static js::Value failedUnits(bool user) {
     std::vector<std::string> argv = {"systemctl"};
     if (user) argv.push_back("--user");
@@ -123,8 +127,8 @@ static js::Value failedUnits(bool user) {
     js::Value out = js::Value::array();
     for (auto& line : split(text, '\n')) {
         auto w = splitWs(line);
-        if (!w.empty() && w[0] != "●") out.push(w[0]);
-        else if (w.size() > 1) out.push(w[1]);
+        std::string unit = !w.empty() && w[0] != "●" ? w[0] : w.size() > 1 ? w[1] : "";
+        if (!unit.empty() && !isScope(unit)) out.push(unit);
     }
     return out;
 }
