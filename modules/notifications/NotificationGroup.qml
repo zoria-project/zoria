@@ -1,6 +1,7 @@
 // NotificationGroup.qml — collapsible history group for one application.
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Controls as Controls
 import Quickshell
 import qs.config
 import qs.services
@@ -74,6 +75,25 @@ Box {
                 border.width: Theme.tonal ? 0 : 1
                 border.color: Theme.lineDim
                 Txt { id: countText; anchors.centerIn: parent; text: root.items.length; font.pixelSize: 10; font.bold: true; color: Theme.tonal ? Theme.accent : Theme.fg }
+            }
+            Txt {
+                // mute: this application's notices stop popping up (they still come here)
+                readonly property bool muted: { Config.notifMuted; return Notifs.isMutedKey(root.groupKey) }
+                text: Theme.gBell
+                color: muted ? Theme.critical : groupMute.containsMouse ? Theme.fg : Theme.fgDim
+                opacity: muted || groupMute.containsMouse ? 1 : 0.6
+                font.pixelSize: 13
+                font.strikeout: muted
+                MouseArea {
+                    id: groupMute
+                    anchors.fill: parent
+                    anchors.margins: -5
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: Notifs.setMuted(root.groupKey, !parent.muted)
+                }
+                Controls.ToolTip.visible: groupMute.containsMouse
+                Controls.ToolTip.text: muted ? "Muted: no popups from " + root.appName + ". Click to unmute." : "Mute " + root.appName + " (no popups)"
             }
             Txt { text: root.expanded ? "▴" : "▾"; color: Theme.fgDim; font.bold: true }
             Txt {

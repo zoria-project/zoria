@@ -569,6 +569,7 @@ Singleton {
         { group: "BEHAVIOUR", target: "config", key: "notifTimeout", type: "int", min: 1000, max: 30000, step: 500, label: "notification time (ms)" },
         { group: "BEHAVIOUR", target: "config", key: "notifMaxPopups", type: "int", min: 1, max: 10, label: "popups at once" },
         { group: "BEHAVIOUR", target: "config", key: "notifHistoryMax", type: "int", min: 10, max: 500, step: 10, label: "history kept" },
+        { group: "BEHAVIOUR", target: "config", key: "notifMuted", type: "list", label: "muted applications (no popups)", noPreset: true },
         { group: "BEHAVIOUR", target: "config", key: "notificationColorImages", type: "bool", label: "colour notification images" },
         { group: "BEHAVIOUR", target: "config", key: "notificationScrollable", type: "bool", label: "scroll long notifications" },
         { group: "BEHAVIOUR", target: "config", key: "notificationStyle", type: "enum", label: "notification construction",

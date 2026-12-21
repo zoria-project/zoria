@@ -85,7 +85,7 @@ var pages = {
     "WINDOWS": { title: "Windows", icon: 0xF05B2, about: "Focus, placement and snapping of application windows" },
     "BEHAVIOUR": { title: "Behaviour", icon: 0xF0CFD, about: "Notifications, window management, the screensaver and other habits of the shell",
         sections: [
-            { title: "Notifications", keys: ["notificationStyle", "notifTimeout", "notifMaxPopups", "notifHistoryMax", "notificationColorImages", "notificationScrollable", "sonarNewHosts", "netAlertMbps", "supportNote"] },
+            { title: "Notifications", keys: ["notificationStyle", "notifTimeout", "notifMaxPopups", "notifHistoryMax", "notifMuted", "notificationColorImages", "notificationScrollable", "sonarNewHosts", "netAlertMbps", "supportNote"] },
             { title: "Windows", keys: ["hyprLayout", "hyprGapsIn", "hyprGapsOut", "hyprBlur", "hyprAnimations", "hyprFollowMouse",
                 "wfTiling", "wfAnimations", "wfWobbly", "wfFollowFocus", "switcherStyle"] },
             { title: "Desktop", keys: ["desktopMenuItems", "desktopMiddleWindows", "desktopHints", "reducedMotion", "wallpaperDetails"] },

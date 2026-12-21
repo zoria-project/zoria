@@ -164,6 +164,8 @@ Singleton {
     property int notifTimeout: 6000
     property int notifMaxPopups: 4
     property int notifHistoryMax: 80
+    // applications whose notices never pop up (still kept in the notification centre); by the group key Notifs.groupKey gives
+    property var notifMuted: []
     property bool notificationColorImages: false // app icons and attached images keep colour
     property bool notificationScrollable: true   // long bodies scroll inside the card
     property string controlStyle: "hud"          // "hud" | "compact" | "classic" | "dashboard" | "cards"

@@ -357,6 +357,15 @@ ShellRoot {
         function hotkey(value: string): void { Hotkeys.run(value) }
     }
     IpcHandler {
+        // muted applications (services/Notifs.qml): their notices never pop up; app = the group key (desktop entry or name)
+        target: "notifs"
+        function mute(app: string): void { Notifs.setMuted(app, true) }
+        function unmute(app: string): void { Notifs.setMuted(app, false) }
+        function muted(): string { return JSON.stringify(Config.notifMuted || []) }
+        function apps(): string { return JSON.stringify(Notifs.groupKeys) }
+        function popups(): string { return JSON.stringify(Notifs.visiblePopups.map(n => Notifs.groupKey(n))) }
+    }
+    IpcHandler {
         // the critical warnings (services/Alerts.qml): what holds now, and a warning of one's own for a test or a script
         target: "alerts"
         function list(): string { return JSON.stringify({ active: Alerts.active, pending: Alerts.pending.map(a => a.key), shown: Alerts.shown.map(a => a.key), inBar: Alerts.inBar.map(a => a.key) }) }

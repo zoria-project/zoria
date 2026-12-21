@@ -46,6 +46,18 @@ Singleton {
         return items.length > 0 ? (items[0].appIcon || "") : ""
     }
 
+    // ---- muted applications: their notices go to the centre quietly, never as a popup (a critical one still shows)
+    function isMutedKey(key) { return (Config.notifMuted || []).indexOf(String(key || "").toLowerCase()) >= 0 }
+    function isMuted(n) { return isMutedKey(groupKey(n)) }
+    function setMuted(key, on) {
+        key = String(key || "").toLowerCase().replace(/\.desktop$/, "").trim()
+        if (key === "" || isMutedKey(key) === !!on) return
+        const list = (Config.notifMuted || []).filter(k => k !== key)
+        if (on) list.push(key)
+        Settings.setConfig("notifMuted", list)
+        if (on) popups = popups.filter(p => !p || isCritical(p) || groupKey(p) !== key)
+    }
+
     function isLow(n) { return n && n.urgency === NotificationUrgency.Low }
     // ---- the pictures of a notice (ROADMAP 38). A picture that came with it as a file (notify-send -i /a/shot.png puts
     // the path where the icon goes; the server hands it on as image://icon//a/shot.png) is content: pictureOf().
@@ -109,7 +121,7 @@ Singleton {
                     old.dismiss()
                 }
             }
-            if (root.dnd && !root.isCritical(n)) return
+            if ((root.dnd || root.isMuted(n)) && !root.isCritical(n)) return
             root.popups = [n].concat(root.popups).slice(0, Config.notifMaxPopups)
         }
     }
