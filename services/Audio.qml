@@ -65,22 +65,29 @@ Singleton {
         const m = /^PipeWire ALSA \[(.+)\]$/.exec(key)
         return m ? m[1] : key
     }
-    function appId(key) { return appLabel(String(key || "")).toLowerCase().replace(/\.exe$/, "") }
+    // the same letters with and without .exe are one application, but for a name any program could have: a "Game.exe" is
+    // not the "game" beside it
+    function appId(key) {
+        const name = appLabel(String(key || "")).toLowerCase(), bare = name.replace(/\.exe$/, "")
+        return ["game", "launcher", "client", "main", "start", "player", "app"].indexOf(bare) >= 0 ? name : bare
+    }
     // the desktop's own voices: always there, and nothing anyone turns down as an application
     readonly property var notApps: ["", "kded6", "libcanberra", "org.freedesktop.libcanberra", "quickshell", "plasmashell", "pipewire", "wireplumber"]
     readonly property var playingIds: streams.map(n => appId(appKey(n))).filter(k => k !== "")
     property var processes: []                   // the names of your processes, lower case
     property var clients: []                     // application.name of what is connected to the sound server
+    property var clientProcs: []                 // the process names of those: "D2R.exe" is no second row beside "Diablo II: Resurrected"
     function runs(key) {
         for (const id of [appId(key), appLabel(key).toLowerCase()])
             if (processes.indexOf(id) >= 0 || (id.length > 15 && processes.indexOf(id.slice(0, 15)) >= 0)) return true
-        return processes.indexOf(appId(key) + ".exe") >= 0
+        return appId(appId(key) + ".exe") === appId(key) && processes.indexOf(appId(key) + ".exe") >= 0
     }
     property var wpVolumes: ({})                 // WirePlumber's remembered volume of each application (0..1, as shown)
     readonly property var knownApps: {
         const out = [], ids = playingIds.concat(notApps)
         for (const k of clients.concat(Object.keys(wpVolumes).filter(k => runs(k)))) {
             if (ids.indexOf(appId(k)) >= 0) continue
+            if (clients.indexOf(k) < 0 && clientProcs.some(c => c === appLabel(k).toLowerCase().slice(0, 15))) continue
             ids.push(appId(k))
             out.push(k)
         }
@@ -158,15 +165,26 @@ Singleton {
     }
     function readApps(t) {
         const cut = t.indexOf("\nC\n")
-        const procs = t.slice(0, Math.max(0, cut)).split("\n").filter(l => l.indexOf("P ") === 0).map(l => l.slice(2).trim().toLowerCase())
-        let list = []
+        const names = ({}), byPid = ({})
+        for (const l of t.slice(0, Math.max(0, cut)).split("\n")) {
+            const m = /^P (\d+) (.+)$/.exec(l)
+            if (!m) continue
+            const name = m[2].trim().toLowerCase()
+            names[name] = true
+            byPid[m[1]] = (byPid[m[1]] || []).concat(name)
+        }
+        const procs = Object.keys(names).sort()
+        let list = [], own = []
         // only what comes through the PulseAudio side is an application; the native clients are PipeWire's own and portals
         try {
-            list = JSON.parse(t.slice(cut + 3)).map(o => (o.info && o.info.props) || {}).filter(p => p["client.api"] === "pipewire-pulse")
-                .map(p => String(p["application.name"] || "")).filter(n => n !== "")
+            const from = JSON.parse(t.slice(cut + 3)).map(o => (o.info && o.info.props) || {})
+                .filter(p => p["client.api"] === "pipewire-pulse" && String(p["application.name"] || "") !== "")
+            list = from.map(p => String(p["application.name"]))
+            for (const p of from) own = own.concat(byPid[String(p["application.process.id"])] || [])
         } catch (e) {}
         // the same as before: leave the rows alone, a slider may be under the pointer
         if (JSON.stringify(procs) !== JSON.stringify(processes)) processes = procs
+        if (JSON.stringify(own) !== JSON.stringify(clientProcs)) clientProcs = own
         if (JSON.stringify(list) !== JSON.stringify(clients)) clients = list
     }
     function readWp(t) {

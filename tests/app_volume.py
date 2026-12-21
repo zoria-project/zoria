@@ -25,12 +25,15 @@ WP = r'''Output/Audio:application.name:Zoplayer={"volume":0.125000, "channelMap"
 Output/Audio:application.name:Zoplayer.exe={"volume":1.000000, "mute":false}
 Output/Audio:application.name:PipeWire\sALSA\s\ozoalsa\c={"volume":1.000000, "mute":false}
 Output/Audio:application.name:Zolongname-Win64-Shipping.exe={"volume":1.000000, "mute":false}
+Output/Audio:application.name:game={"volume":1.000000, "mute":false}
+Output/Audio:application.name:Game.exe={"volume":1.000000, "mute":false}
+Output/Audio:application.name:pactl={"volume":1.000000, "mute":false}
 Output/Audio:application.name:Zogone={"volume":1.000000, "mute":false}
 Output/Audio:application.name:cpal-pulseaudio-101219={"volume":1.000000, "mute":false}
 Output/Audio:media.role:Zorole={"volume":1.000000, "mute":false}
 Input/Audio:application.name:Zoinput={"volume":1.000000, "mute":false}
 '''
-RUNNING = ("zoplayer", "zoalsa", "Zolongname-Win64-Shipping.exe", "zorole", "zoinput")     # processes of these names (sleep, copied)
+RUNNING = ("zoplayer", "zoalsa", "Zolongname-Win64-Shipping.exe", "zorole", "zoinput", "Game.exe")     # processes of these names (sleep, copied)
 
 
 def main():
@@ -96,6 +99,8 @@ def main():
             check("PipeWire ALSA [zoalsa]" in idle, "an escaped name is read back and matched")
             check("Zolongname-Win64-Shipping.exe" in idle, "a name longer than the kernel keeps is matched")
             check("Zoclient" in idle, "an application connected to the sound server is offered, though it never played")
+            check("pactl" not in idle, "nor a second row by its process's name (Zoclient is a pactl)")
+            check("Game.exe" in idle and "game" not in idle, "a name any program could have is not taken for the same one with .exe")
             check("Zogone" not in idle and not any(k.startswith("cpal-") for k in idle), "what is not running is not offered")
             check("Zorole" not in idle and "Zoinput" not in idle, "roles and inputs are not applications to turn down")
             check(not {k.lower() for k in idle} & {"quickshell", "wireplumber", "pipewire", "kded6"}, "the desktop's own programs are not offered")
@@ -130,6 +135,18 @@ def main():
             got = json.loads(ipc("playing"))
             check(any(k == "Zoplayer" and abs(v - 0.55) < 0.02 for k, v in got), "turning a playing one changes its sound: " + str(got))
             check(json.loads(ipc("saved")).get("zoplayer") == 0.55, "and is kept for the next time")
+            play.terminate()
+            play.wait(5)
+            time.sleep(1)
+            play = subprocess.Popen(["pw-cat", "--playback", "-P", '{ application.name = "Zoplayer.exe" }', str(silent)], env=penv,
+                                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            t0 = time.time()
+            while time.time() - t0 < 10:
+                got = json.loads(ipc("playing") or "[]")
+                if any(k == "Zoplayer.exe" and abs(v - 0.55) < 0.02 for k, v in got):
+                    break
+                time.sleep(0.5)
+            check(any(k == "Zoplayer.exe" and abs(v - 0.55) < 0.02 for k, v in got), "a sound under its other name (.exe) gets the same volume: " + str(got))
             log = (Path(env["ZORIA_WORK"]) / "qs2.log").read_text(errors="replace")
             bad = [ln for ln in log.splitlines() if "Audio.qml" in ln or "SoundSettings.qml" in ln]
             check(not bad, "no QML error from Audio or the Sound page" + "".join("\n      " + ln for ln in bad[:4]))
