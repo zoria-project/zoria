@@ -1,4 +1,4 @@
-// nox_sandbox.hpp — where NOX may look and write, carried over from Hermeticus's sandbox.py (Linux, bwrap): every path a
+// sandbox.hpp — where NOX may look and write, carried over from Hermeticus's sandbox.py (Linux, bwrap): every path a
 // tool names is resolved inside the workspace or refused; no .git is ever writable; a shell command runs in bwrap with
 // the system read-only, a private /tmp, an empty home, no network and only the workspace writable.
 // A folder outside the workspace is reached only after the user granted it (to read, or to write too): ROADMAP 25.

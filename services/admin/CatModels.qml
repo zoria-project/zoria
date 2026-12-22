@@ -1,6 +1,6 @@
 // CatModels.qml — COMPUTE's third part (ROADMAP 28): the local AI models and the servers that run them. What is on disk
-// and what answers comes from bin/zoria-nox --models, starting and stopping is services/Nox.qml (one implementation,
-// NOX's panel uses the same), downloading and setting up is services/Models.qml. GET MODELS asks huggingface.co, and
+// and what answers comes from bin/zoria-nox --models, starting and stopping is NOX's own (services/Nox.qml
+// asks it), downloading and setting up is services/Models.qml. GET MODELS asks huggingface.co, and
 // only when SEARCH… is used: nothing is sent there by opening the view.
 import QtQuick
 import Quickshell
@@ -16,7 +16,7 @@ QtObject {
     function gb(n) { return n >= 1073741824 ? (n / 1073741824).toFixed(1) + " GB" : Math.max(1, Math.round(n / 1048576)) + " MB" }
     // the listing every view starts from, then the processes and what each holds on the graphics card
     function listing() {
-        return "ZORIA_NOX_MORE_DIRS=" + q(Models.folders) + " " + nox + " --models --server " + q(Config.noxServer)
+        return "ZORIA_NOX_MORE_DIRS=" + q(Models.folders) + " " + nox + " --models --server " + q(Nox.server)
             + "; echo '#PS'; ps -eo pid=,rss=,args= | grep -E '[l]lama-server|[o]llama serve|nox_mock_server'"
             + "; echo '#GPU'; nvidia-smi --query-compute-apps=pid,used_memory --format=csv,noheader,nounits 2>/dev/null"
             + "; echo '#PART'; for f in " + q(Models.dir) + "/*.part; do [ -f \"$f\" ] && echo \"$(stat -c %s \"$f\") $f\"; done; true"
@@ -61,7 +61,7 @@ QtObject {
                     })
                     return rows.concat(d.files.map(f => {
                         const s = d.servers.find(x => String(x.model).replace(/\.gguf$/, "").split("/").pop() === f.name)
-                        return { cells: [s ? "serving " + s.url.replace(/^https?:\/\//, "") : Config.noxModelFile === f.path ? "chosen for NOX" : "-", self.gb(f.size), f.name],
+                        return { cells: [s ? "serving " + s.url.replace(/^https?:\/\//, "") : Nox.modelFile === f.path ? "chosen for NOX" : "-", self.gb(f.size), f.name],
                                  data: { path: f.path, name: f.name, size: f.size, serving: !!s } }
                     }))
                 },
@@ -87,12 +87,12 @@ QtObject {
                 columns: [{ t: "ADDRESS", w: 24 }, { t: "CONTEXT", w: 9 }, { t: "PID", w: 8 }, { t: "MEMORY", w: 10 }, { t: "GPU", w: 10 }, { t: "MODEL", w: 0 }],
                 nameCol: 5,
                 query: () => self.listing(),
-                info: () => "NOX uses " + Config.noxServer,
+                info: () => "NOX uses " + Nox.server,
                 parse: out => {
                     const d = self.read(out)
                     return d.servers.map(s => {
                         const p = self.procOf(d, s.url)
-                        return { cells: [s.url.replace(/^https?:\/\//, "") + (String(Config.noxServer).replace(/\/$/, "") === s.url ? " ●" : ""), s.n_ctx ? String(s.n_ctx) : "-",
+                        return { cells: [s.url.replace(/^https?:\/\//, "") + (String(Nox.server).replace(/\/$/, "") === s.url ? " ●" : ""), s.n_ctx ? String(s.n_ctx) : "-",
                                          p ? p.pid : "-", p ? self.gb(p.rss) : "-", p && p.gpu ? p.gpu + " MiB" : "-", s.model],
                                  data: { url: s.url, pid: p ? p.pid : "", model: s.model } }
                     })

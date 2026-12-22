@@ -406,7 +406,7 @@ static std::string partOf(const std::string& file) {
     return "";
 }
 static std::function<bool(const std::string&)> g_keep = [](const std::string&) { return true; };
-static const char* ENTRIES[] = {"dragnet.desktop", "zoria-weles.desktop", "zoria-files.desktop", "lacquer.desktop", "locket.desktop", "zoria-settings.desktop"};
+static const char* ENTRIES[] = {"dragnet.desktop", "zoria-weles.desktop", "zoria-files.desktop", "lacquer.desktop", "locket.desktop", "zoria-nox.desktop", "zoria-settings.desktop"};
 static const char* ICONS[] = {"zoria-dragnet.svg", "zoria-files.svg", "zoria-weles.svg", "lacquer.svg", "locket.svg", "zoria.svg"};   // zoria.svg: the shell's own mark (the session entries name it)
 // GLOAM and GRINDER were set aside as projects of their own (2026-12-09): the entries and icons an earlier install
 // wrote for them are taken away with the rest, so no menu entry is left pointing at a program that is gone. Only an

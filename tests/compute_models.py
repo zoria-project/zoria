@@ -66,8 +66,7 @@ def free_port():
 
 
 def main():
-    if not (ROOT / "bin/zoria-nox").exists():
-        subprocess.run(["sh", str(ROOT / "scripts/build-apps.sh"), "--only", "nox"], check=True)
+    subprocess.run(["sh", str(ROOT / "scripts/build-apps.sh"), "--if-stale", "--only", "nox"], check=True)
     SHOTS.mkdir(parents=True, exist_ok=True)
     tmp = Path(tempfile.mkdtemp(prefix="zoria-compute-"))
     models = tmp / "models"
@@ -129,8 +128,8 @@ def main():
             call("admin", "rowAction", "0", "SET UP AND START")
             s = wait(lambda s: s.get("rows") and s["rows"][0][0].startswith("serving"), 45)
             check(s.get("rows") and s["rows"][0][0] == "serving " + url.replace("http://", ""), f"SET UP AND START: it is serving at NOX's address ({s.get('rows')})")
-            check("--jinja -c " in call("action", "get", "config.noxServerArgs") and call("action", "get", "config.noxModelFile") == json.dumps(str(got)),
-                  f"the options it chose and the model are in the settings ({call('action', 'get', 'config.noxServerArgs')})")
+            ini = (Path(env["XDG_CONFIG_HOME"]) / "nox/nox.ini").read_text()
+            check("serverArgs=--jinja -c " in ini.replace('"', "") and f"modelFile={got}" in ini, f"the options it chose and the model are in NOX's settings ({ini[:400]!r})")
             time.sleep(1)
             subprocess.run(["grim", str(SHOTS / "compute-models.png")], env=env, check=True)
             call("admin", "view", "aiservers")
@@ -143,7 +142,7 @@ def main():
             call("admin", "globalAction", "STOP MODEL")
             s = wait(lambda s: s.get("rows") and s["rows"][0][0] in ("-", "chosen for NOX") and "nothing is serving" in s.get("info", ""), 30)
             check(s.get("rows") and "nothing is serving" in s.get("info", ""), "STOP MODEL: nothing is serving again")
-        left = subprocess.run(["pgrep", "-f", f"nox_mock_server.py.*{url.rsplit(':', 1)[1]}"], capture_output=True, text=True).stdout.split()
+        left = subprocess.run(["pgrep", "-f", f"mock_server.py.*{url.rsplit(':', 1)[1]}"], capture_output=True, text=True).stdout.split()
         check(not left, "and no stand-in is left behind")
     finally:
         hub.shutdown()

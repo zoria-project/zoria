@@ -88,12 +88,9 @@ SESSION = [
     ("app-actions", ["tests/app_actions.py"], ["wayfire", "grim", "ffmpeg"], 300),
     ("apps-theme", ["tests/apps_theme.py"], ["wayfire", "grim", "ffmpeg"], 400),
     ("alerts-bar", ["tests/alerts_bar.py"], ["wayfire", "grim"], 300),
-    ("nox-local-only", ["tests/nox_local_only.py"], ["wayfire", "grim"], 300),
     ("nox-places", ["tests/nox_places.py"], ["wayfire"], 300),
     ("compute-models", ["tests/compute_models.py"], ["wayfire", "grim", "curl"], 300),
-    ("nox-agent", ["tests/nox_agent.py"], ["wayfire", "grim"], 300),
-    ("nox-panel", ["tests/nox_panel.py"], ["wayfire", "grim"], 300),
-    ("nox-unload", ["tests/nox_unload.py"], ["wayfire"], 300),
+    ("nox-desktop", ["tests/nox_desktop.py"], ["wayfire", "grim", "foot"], 300),
     ("strata-panel", ["tests/strata_panel.py"], ["wayfire", "grim"], 300),
     ("strata-duties", ["tests/strata_duties.py"], ["wayfire", "grim"], 300),
     ("index-remind", ["tests/index_remind_session.py"], ["wayfire"], 300),
@@ -132,7 +129,6 @@ def shot_presets(compositor=""):
 def stages(args):
     out = [("unit", [PY, "-B", "-m", "unittest", "discover", "-s", "tests", "-p", "test_*.py"], [], 1500)]      # about 20 min in all (test_files_features alone is 6)
     out += [
-        ("nox-fs", ["sh", "tests/test_nox_fs.sh"], ["pkg-config"], 180),
         ("zoria-events", ["sh", "tests/test_zoria_events.sh"], ["pkg-config"], 180),
         ("weles-editor", ["sh", "tests/test_weles.sh"], ["clangd", "pkg-config"], 240),
         ("weles-vi", ["sh", "tests/test_weles_vi.sh"], ["pkg-config"], 120),

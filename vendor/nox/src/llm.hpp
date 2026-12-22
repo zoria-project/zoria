@@ -1,7 +1,9 @@
-// nox_llm.hpp — NOX's client for a local llama-server (its OpenAI-compatible API and llama.cpp's extensions), after
+// llm.hpp — NOX's client for a local llama-server (its OpenAI-compatible API and llama.cpp's extensions), after
 // Hermeticus's llm.py: one slot, the prompt cache kept, the reply streamed (reasoning, text and tool calls as they come),
-// llama.cpp's timings at the end (prompt read and tokens written, apart: the panel's flow shows both).
+// llama.cpp's timings at the end (prompt read and tokens written, apart: the window's flow shows both).
 #pragma once
+#include "gguf.hpp"
+
 #include <QElapsedTimer>
 #include <QEventLoop>
 #include <QHostAddress>
@@ -46,12 +48,13 @@ inline QString externalHost(const QString& url) {
     return host;
 }
 
-struct ServerInfo { QString model = "?"; int nCtx = 0; bool ok = false; };
+struct ServerInfo { QString model = "?"; int nCtx = 0; bool ok = false; QJsonObject shape; };
 
 class Llm {
 public:
     QString url;
     QByteArray key;          // a hosted provider's key (from the Secret Service, never a file); empty for a local server
+    QString wanted;          // the model the settings name; empty: the server's own
     bool hosted = false;     // not llama.cpp on this machine: its own extensions are left out of the request
     // How long a server may say nothing. Before the first word it may be loading the model or reading a long prompt;
     // once it writes, the next word is seconds away. (The tests shorten both: ZORIA_NOX_SILENT_MS="first,next".)
@@ -74,6 +77,10 @@ public:
         if (!p.isEmpty()) {
             si.ok = true;
             if (!si.nCtx) si.nCtx = p.value("default_generation_settings").toObject().value("n_ctx").toInt();
+        }
+        if (si.ok && !hosted) {                                     // what the model is made of: llama-server names its file, Ollama tells
+            if (const QString file = p.value("model_path").toString(); !file.isEmpty() && here()) si.shape = gguf::read(file);
+            else if (p.isEmpty()) si.shape = gguf::fromOllama(ask("/api/show", {{"model", wanted.isEmpty() ? si.model : wanted}}));
         }
         return si;
     }
@@ -101,10 +108,11 @@ public:
     // one streamed completion; onDelta(kind, text) for "reasoning" and "content", onTool(name) when a call starts
     Completion chat(const QJsonArray& messages, const QJsonArray& tools, const QString& model, int maxTokens,
                     const std::function<void(const QString&, const QString&)>& onDelta,
-                    const std::function<void(const QString&)>& onTool, std::atomic<bool>* cancel) {
+                    const std::function<void(const QString&)>& onTool, std::atomic<bool>* cancel,
+                    const std::function<void(const QJsonObject&)>& onProgress = {}) {
         QJsonObject body{{"model", model}, {"messages", messages}, {"tools", tools}, {"stream", true},
                          {"max_tokens", maxTokens}, {"stream_options", QJsonObject{{"include_usage", true}}}};
-        if (!hosted) body.insert("cache_prompt", true), body.insert("id_slot", 0);
+        if (!hosted) body.insert("cache_prompt", true), body.insert("id_slot", 0), body.insert("timings_per_token", true), body.insert("return_progress", true);
         QNetworkRequest req(QUrl(url + "/v1/chat/completions"));
         req.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
         if (!key.isEmpty()) req.setRawHeader("Authorization", "Bearer " + key);
@@ -125,10 +133,13 @@ public:
                 c.error = e.isObject() ? e.toObject().value("message").toString() : e.toString();
                 return;
             }
+            if (const QJsonObject g = chunk.value("prompt_progress").toObject(); !g.isEmpty() && onProgress)
+                onProgress({{"phase", "read"}, {"n", g.value("processed")}, {"total", g.value("total")}, {"cache", g.value("cache")}, {"ms", g.value("time_ms")}});
             if (chunk.contains("timings")) {
                 const QJsonObject t = chunk.value("timings").toObject();
                 c.t = {t.value("cache_n").toInt(), t.value("prompt_n").toInt(), t.value("predicted_n").toInt(),
                        t.value("prompt_ms").toDouble(), t.value("predicted_ms").toDouble()};
+                if (onProgress && c.t.predictedN > 0) onProgress({{"phase", "write"}, {"n", c.t.predictedN}, {"total", c.t.cacheN + c.t.promptN}, {"ms", c.t.predictedMs}});
             } else if (chunk.contains("usage") && chunk.value("usage").isObject() && c.t.promptN == 0) {
                 const QJsonObject u = chunk.value("usage").toObject();
                 const int cached = u.value("prompt_tokens_details").toObject().value("cached_tokens").toInt();
@@ -227,11 +238,15 @@ private:
         r->deleteLater();
         return ok;
     }
-    QJsonObject get(const QString& path) {
+    bool here() const { const QString h = QUrl(url).host().toLower(); return h == "localhost" || QHostAddress(h).isLoopback(); }     // its paths are this machine's
+    QJsonObject get(const QString& path) { return fetch(path, nullptr); }
+    QJsonObject ask(const QString& path, const QJsonObject& body) { return fetch(path, &body); }
+    QJsonObject fetch(const QString& path, const QJsonObject* body) {
         QNetworkRequest req(QUrl(url + path));
         req.setTransferTimeout(4000);
         if (!key.isEmpty()) req.setRawHeader("Authorization", "Bearer " + key);
-        QNetworkReply* r = nam.get(req);
+        if (body) req.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
+        QNetworkReply* r = body ? nam.post(req, QJsonDocument(*body).toJson(QJsonDocument::Compact)) : nam.get(req);
         QEventLoop loop;
         QObject::connect(r, &QNetworkReply::finished, &loop, &QEventLoop::quit);
         if (!r->isFinished()) loop.exec();

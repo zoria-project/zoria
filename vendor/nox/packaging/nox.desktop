@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=NOX
+GenericName=Local Agent
+Comment=An agent that runs on your own computer, on your own models, and asks before it changes anything
+Exec=nox %F
+Icon=nox
+Terminal=false
+Categories=Utility;Development;Qt;
+Keywords=agent;llm;llama;ollama;assistant;chat;local;ai;
+StartupWMClass=nox

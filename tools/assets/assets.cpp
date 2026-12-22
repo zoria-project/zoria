@@ -798,7 +798,7 @@ static int appIcons(const fs::path& out) {
 }
 
 // NOX's mascot (PRESETS D40): a black cat with a white belly, sitting, 32 x 32, in the logo's colours (C cream outline,
-// K black, W white, Y the eyes, R pink). Four frames for the panel (components/NoxCat.qml): resting, a blink, at work
+// K black, W white, Y the eyes, R pink). Four frames for NOX's window (the project carries its copy in assets/): resting, a blink, at work
 // (the tail along the floor, swished against the resting one) and a glance down at what waits for a click.
 static const std::map<char, std::optional<C3>> CAT_PAL = {
     {'.', std::nullopt}, {'C', C3{247, 234, 212}}, {'K', C3{20, 16, 22}}, {'W', C3{255, 255, 255}}, {'Y', C3{245, 183, 0}},

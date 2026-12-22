@@ -1,6 +1,6 @@
 // Models.qml — the local AI models' downloads and setup (ROADMAP 28; SYSADMIN → COMPUTE, services/admin/CatModels.qml).
-// What is on disk and what answers is NOX's to find (bin/zoria-nox --models, services/Nox.qml), and starting one is
-// Nox.startModel: built once, used by both. Here: getting a GGUF file from Hugging Face into the models folder (curl,
+// What is on disk and what answers is NOX's to find (bin/zoria-nox --models), and starting one is NOX's too: it is asked
+// (services/Nox.qml), and the model is its own, let go when idle. Here: getting a GGUF file from Hugging Face into the models folder (curl,
 // resumable, a .part file until it is whole), and "set up": choosing llama-server's options for this machine from what
 // the graphics card has free, then starting it. Nothing is asked of the network until SEARCH or DOWNLOAD is clicked.
 // (No curly brace above the pragma: Quickshell stops looking for it at the first one.)
@@ -16,7 +16,7 @@ Singleton {
     function expand(p) { return String(p).replace(/^~(?=\/|$)/, home) }
     readonly property string dir: expand(Config.noxDownloadDir || "~/models")
     // the folders models are looked for in besides the usual ones: the download folder, then the settings' own
-    readonly property string folders: [dir].concat(String(Config.noxModelDirs).split(":").filter(s => s !== "").map(expand)).join(":")
+    readonly property string folders: [dir].concat(String(Nox.modelDirs).split(":").filter(s => s !== "").map(expand)).join(":")
     readonly property string base: (Quickshell.env("ZORIA_HF_BASE") || "https://huggingface.co").replace(/\/$/, "")
 
     // ------------------------------------------------------------------ downloads
@@ -50,7 +50,6 @@ Singleton {
             onExited: (code, status) => {
                 const j = root.jobs.find(x => x.id === jobId)
                 if (j && j.state === "downloading") root.mark(jobId, code === 0 ? "done" : "failed")
-                if (code === 0) Nox.findModels()
                 destroy()
             }
             property Connections stop: Connections {
@@ -94,10 +93,10 @@ Singleton {
                 const free = parseInt(text.trim(), 10)
                 const p = root.plan(probe.size, isFinite(free) ? free : 0)
                 root.lastPlan = probe.path.split("/").pop() + ": " + p.args + " — " + p.why
-                Nox.set("noxServerArgs", p.args)
-                Nox.set("noxModelFile", probe.path)
                 Nox.note("set up the model " + probe.path.split("/").pop() + " · " + p.args)
-                if (probe.start) Nox.startModel(probe.path)
+                const told = { set: { serverArgs: p.args, modelFile: probe.path } }
+                if (probe.start) told.start = probe.path
+                Nox.hand(told)
             }
         }
     }

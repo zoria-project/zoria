@@ -391,25 +391,27 @@ Singleton {
         { group: "ALERTS", target: "config", key: "alertUnits", type: "bool", label: "a service failed", noPreset: true },
 
 
-        // ------------------------------------------------------------------ NOX, the local agent (services/Nox.qml)
-        { group: "NOX", target: "config", key: "noxServer", type: "string", label: "llama-server address", noPreset: true },
-        { group: "NOX", target: "config", key: "noxWorkspace", type: "string", folder: true, label: "folder it works in (empty: the folder of what you send)", noPreset: true },
-        { group: "NOX", target: "config", key: "noxModel", type: "string", label: "model (empty: what the server serves)", noPreset: true },
-        { group: "NOX", target: "config", key: "noxMode", type: "enum", label: "what it is for", options: ["general", "desktop", "code"], noPreset: true },
-        { group: "NOX", target: "config", key: "noxWrite", type: "enum", label: "changing files", options: ["ask", "allow", "never"], noPreset: true },
-        { group: "NOX", target: "config", key: "noxExec", type: "enum", label: "running commands (always in its sandbox)", options: ["ask", "allow", "never"], noPreset: true },
-        { group: "NOX", target: "config", key: "noxOutside", type: "enum", label: "files outside its folder", options: ["ask", "allow", "never"], noPreset: true },
-        { group: "NOX", target: "config", key: "noxModelDirs", type: "string", label: "more folders with models (a:b)", noPreset: true },
+        // ------------------------------------------------------------------ NOX, the local agent: where the shell offers it (services/Nox.qml)
         { group: "NOX", target: "config", key: "noxDownloadDir", type: "string", folder: true, label: "where downloaded models go", noPreset: true },
-        { group: "NOX", target: "config", key: "noxServerArgs", type: "string", label: "llama-server options when NOX starts a model", noPreset: true },
-        { group: "NOX", target: "config", key: "noxAutoStart", type: "bool", label: "start the last model when no server answers", noPreset: true },
-        { group: "NOX", target: "config", key: "noxUnloadAfter", type: "int", min: 0, max: 120, step: 1, label: "free the model's memory after this many idle minutes (0: keep it)", noPreset: true },
         { group: "NOX", target: "config", key: "noxInLauncher", type: "bool", label: "in the launcher: ? asks NOX", noPreset: true },
         { group: "NOX", target: "config", key: "noxInFiles", type: "bool", label: "on a right click: Send to NOX (desktop, launcher, file manager)", noPreset: true },
         { group: "NOX", target: "config", key: "noxInStrata", type: "bool", label: "in STRATA: a summary of the day", noPreset: true },
         { group: "NOX", target: "config", key: "noxInSonar", type: "bool", label: "in FATHOM and the scanner: what a program is doing", noPreset: true },
         { group: "NOX", target: "config", key: "noxInSysadmin", type: "bool", label: "in SYSADMIN: ASK NOX about a view", noPreset: true },
         { group: "NOX", target: "config", key: "noxInZoriafs", type: "bool", label: "in ZORIAFS: expose safe /zoria view and confirm controls", noPreset: true },
+        // NOX's own settings are in its window since 2026-12-22 (Ctrl+, there). These are what the shell had before; the
+        // program asks for them at its first start (IPC nox about; then ~/.config/nox/nox.ini) and never writes them back.
+        { group: "NOX", target: "config", key: "noxServer", type: "string", label: "llama-server address", noPreset: true, editorOnly: true },
+        { group: "NOX", target: "config", key: "noxWorkspace", type: "string", folder: true, label: "folder it works in (empty: the folder of what you send)", noPreset: true, editorOnly: true },
+        { group: "NOX", target: "config", key: "noxModel", type: "string", label: "model (empty: what the server serves)", noPreset: true, editorOnly: true },
+        { group: "NOX", target: "config", key: "noxMode", type: "enum", label: "what it is for", options: ["general", "desktop", "code"], noPreset: true, editorOnly: true },
+        { group: "NOX", target: "config", key: "noxWrite", type: "enum", label: "changing files", options: ["ask", "allow", "never"], noPreset: true, editorOnly: true },
+        { group: "NOX", target: "config", key: "noxExec", type: "enum", label: "running commands (always in its sandbox)", options: ["ask", "allow", "never"], noPreset: true, editorOnly: true },
+        { group: "NOX", target: "config", key: "noxOutside", type: "enum", label: "files outside its folder", options: ["ask", "allow", "never"], noPreset: true, editorOnly: true },
+        { group: "NOX", target: "config", key: "noxModelDirs", type: "string", label: "more folders with models (a:b)", noPreset: true, editorOnly: true },
+        { group: "NOX", target: "config", key: "noxServerArgs", type: "string", label: "llama-server options when NOX starts a model", noPreset: true, editorOnly: true },
+        { group: "NOX", target: "config", key: "noxAutoStart", type: "bool", label: "start the last model when no server answers", noPreset: true, editorOnly: true },
+        { group: "NOX", target: "config", key: "noxUnloadAfter", type: "int", min: 0, max: 120, step: 1, label: "free the model's memory after this many idle minutes (0: keep it)", noPreset: true, editorOnly: true },
         { group: "NOX", target: "config", key: "noxModelFile", type: "string", label: "the model last started here", noPreset: true, editorOnly: true },
 
         // ------------------------------------------------------------------ STRATA, the day journal (services/Journal.qml)

@@ -1,0 +1,138 @@
+// window.cpp — NOX's window used the way a person does: it is written in, buttons are clicked, views opened, off the
+// screen, with the real engine and a stand-in for the model's server (test_window.py gives them). All of it is made up.
+#include "../src/window.hpp"
+#include <cstdio>
+using namespace ui;
+static int bad = 0;
+#define OK(a) do { if (!(a)) { ++bad; printf("line %d: %s\n", __LINE__, #a); } } while (0)
+static void spin(int ms = 60) { QEventLoop l; QTimer::singleShot(ms, &l, &QEventLoop::quit); l.exec(); }
+template <class F> static bool until(F f, int ms = 20000) { for (int i = 0; i < ms / 30; ++i) { if (f()) return true; spin(30); } return false; }
+static QPushButton* named(QWidget* w, const QString& text) { for (QPushButton* b : w->findChildren<QPushButton*>()) if (b->text().startsWith(text) && b->isVisible()) return b; return nullptr; }
+static void click(QWidget* w, const QString& text, int line) { spin(70); if (auto* b = named(w, text); b && b->isEnabled()) b->click(); else { ++bad; printf("line %d: no button %s\n", line, qPrintable(text)); } spin(30); }
+#define CLICK(t) click(&w, t, __LINE__)
+static bool shows(QWidget* w, const QString& part) { spin(70); for (QLabel* l : w->findChildren<QLabel*>()) if (l->isVisible() && l->text().contains(part)) return true; return false; }
+static void picture(QWidget& w, const char* name) { if (const QString p = qEnvironmentVariable("NOX_PICTURES"); !p.isEmpty()) { spin(120); w.grab().save(p + "/" + name + ".png"); } }
+static void type(Window& w, const QString& t) { w.field->setPlainText(t); QKeyEvent e(QEvent::KeyPress, Qt::Key_Return, Qt::NoModifier); QApplication::sendEvent(w.field, &e); }
+static QString read(const QString& p) { QFile f(p); return f.open(QIODevice::ReadOnly) ? QString::fromUtf8(f.readAll()) : QString(); }
+
+int main(int argc, char** argv) {
+    QApplication app(argc, argv);
+    const QString ws = qEnvironmentVariable("NOX_TEST_WORK");
+    Core c;
+    OK(c.set.server == qEnvironmentVariable("NOX_TEST_SERVER"));       // from the settings' file the test wrote
+    Window w(c);
+    w.resize(1200, 760);
+    w.show();
+    OK(until([&] { return !c.looking && c.looked; }));
+    // before the first word: the cat, large, resting
+    auto cats = w.findChildren<QWidget*>();
+    QList<Cat*> cat;
+    for (QWidget* x : cats) if (auto* k = dynamic_cast<Cat*>(x)) cat << k;
+    OK(cat.size() == 2);
+    auto big = [&] { for (Cat* k : cat) if (k->isVisible() && k->width() == 128) return true; return false; };
+    OK(big());
+    for (Cat* k : cat) OK(k->mood() == "idle");
+    OK(!named(&w, "DESKTOP"));                                         // no desktop shell here, so nothing offers it
+    OK(w.side->isVisible() && !w.largePane->isVisible());
+    picture(w, "1-first");
+
+    // a job in several steps; an edit waits for its click
+    c.attachPath(ws + "/report/dates.txt");
+    OK(until([&] { return named(&w, "dates.txt"); }));
+    type(w, "The dates are a day off. Fix them.");
+    OK(w.field->toPlainText().isEmpty());
+    OK(until([&] { return !c.approvals.isEmpty(); }));
+    OK(c.approvals.value(0).name == "edit");
+    OK(shows(&w, "NOX wants to") && shows(&w, "edit report/dates.txt") && shows(&w, "− 11 May"));
+    OK(read(ws + "/report/dates.txt").contains("11 May"));             // nothing is changed before it
+    for (Cat* k : cat) OK(k->frame() == "glance");                     // the cat looks at what waits
+    OK(!big());
+    OK(c.shape.value("layers").toInt() == 28 && c.shape.value("mats").toArray().size() == 7);
+    OK(!w.ticking.isActive());                                         // nothing is computed while it waits
+    picture(w, "2-asks");
+    // your next words wait in the field, they are not lost
+    type(w, "and then the title");
+    OK(w.field->toPlainText() == "and then the title");
+    w.field->clear();
+    CLICK("ONCE");
+    OK(until([&] { return c.phase == "write" && c.rate > 0; }));
+    OK(until([&] { return w.ticking.isActive(); }, 2000));             // now the matrices walk
+    picture(w, "3-writes");
+    w.cells[Matrices]->click();
+    OK(w.largePane->isVisible() && !w.side->isVisible() && w.talkPane->isVisible());
+    OK(w.minis[Tasks]->isVisible() && !w.minis[Matrices]->isVisible());
+    const double before = w.big->d.walk;
+    picture(w, "4-matrices");
+    spin(400);
+    OK(w.big->d.walk > before);
+    OK(until([&] { return !c.busy; }));
+    OK(read(ws + "/report/dates.txt").contains("12 May"));
+    OK(shows(&w, "Done: the report"));
+    OK(!w.ticking.isActive());                                         // still again
+    int done = 0;
+    for (const nox::Task& t : c.tasks) done += t.state == "done";
+    OK(done >= 4);
+    for (int i : {Tasks, Files, Flow}) { w.minis[i]->click(); OK(w.big->which == i); picture(w, QString("5-%1").arg(ui::title(i)).toLower().toUtf8()); }
+    w.show_(Matrices);
+    picture(w, "6-still");
+    CLICK("MATRICES");                                                 // the open one closes
+    OK(w.open == -1 && w.side->isVisible());
+
+    // a question with answers to click, then one answered in words
+    type(w, "Which report did I mean?");
+    OK(until([&] { return !c.asks.isEmpty(); }));
+    OK(shows(&w, "Which of the two?"));
+    picture(w, "7-question");
+    CLICK("the first");
+    OK(until([&] { return !c.busy; }));
+    OK(shows(&w, "The first it is"));
+
+    // a refusal is kept to, and the journal has every answer
+    type(w, "Run the tests");
+    OK(until([&] { return !c.approvals.isEmpty(); }));
+    OK(shows(&w, "run make test"));
+    CLICK("DENY");
+    OK(until([&] { return !c.busy; }));
+    const QString journal = read(Core::journal());
+    OK(journal.contains("allowed once · edit report/dates.txt") && journal.contains("refused · run make test"));
+
+    // the levels go round and are kept; a new conversation is empty and the cat is large again
+    CLICK("FILES: ask");
+    OK(c.set.write == "allow");
+    CLICK("FILES: allow");
+    CLICK("FILES: never");
+    OK(c.set.write == "ask");
+    CLICK("NEW");
+    spin(100);
+    OK(c.messages.isEmpty() && c.files.isEmpty() && big());
+    CLICK("CODE");
+    OK(c.set.mode == "code");
+    { Settings again; again.load(); OK(again.mode == "code"); }
+
+    // three screens before anything may leave; each answers only for itself, and any of them cancels
+    c.beginOverride();
+    spin(80);
+    OK(w.pages->currentIndex() == 1 && shows(&w, "There is no cloud."));
+    c.confirmOverride(3);
+    OK(!c.external && c.overrideStep == 1);
+    CLICK("I understand");
+    OK(shows(&w, "Your data leaves your machine."));
+    picture(w, "8-leaves");
+    CLICK("STAY LOCAL");
+    spin(80);
+    OK(!c.external && w.pages->currentIndex() == 0);
+
+    // narrow: the conversation alone, its work one click away; no part cut off
+    w.resize(500, 640);
+    spin(120);
+    OK(w.width() <= 520);
+    OK(!w.side->isVisible() && named(&w, "WORK"));
+    picture(w, "9-narrow");
+    CLICK("WORK");
+    OK(w.largePane->isVisible() && !w.talkPane->isVisible());
+    picture(w, "10-narrow-work");
+    CLICK("TALK");
+    OK(w.talkPane->isVisible());
+    printf(bad ? "%d wrong\n" : "all right\n", bad);
+    return bad ? 1 : 0;
+}

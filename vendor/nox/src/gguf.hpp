@@ -1,0 +1,144 @@
+// gguf.hpp — what a model is made of, from the header of its GGUF file: how many layers, how wide, and the true size of
+// every matrix one layer multiplies by. Only the header is read, never a weight. A file that is not what it says is
+// refused, never trusted: every length is checked against what is left.
+#pragma once
+#include <QFile>
+#include <QFileInfo>
+#include <QJsonArray>
+#include <QJsonObject>
+#include <QMap>
+#include <QRegularExpression>
+#include <QVariant>
+
+#include <cstring>
+
+namespace gguf {
+
+class Reader {
+public:
+    Reader(const uchar* p, qint64 n) : at(p), end(p + n) {}
+    bool bad = false;
+    template <class T> T num() { T v{}; if (!room(sizeof(T))) return v; memcpy(&v, at, sizeof(T)); at += sizeof(T); return v; }
+    QString text() { const quint64 n = num<quint64>(); if (!room(n)) return {}; const QString s = QString::fromUtf8(reinterpret_cast<const char*>(at), qsizetype(n)); at += n; return s; }
+    void skipText() { const quint64 n = num<quint64>(); if (room(n)) at += n; }
+    void skip(quint64 n) { if (room(n)) at += n; }
+    bool room(quint64 n) { if (bad || n > quint64(end - at)) { bad = true; return false; } return true; }
+private:
+    const uchar *at, *end;
+};
+
+inline int sizeOf(quint32 type) { static const int s[] = {1, 1, 2, 2, 4, 4, 4, 1, 0, 0, 8, 8, 8}; return type < 13 ? s[type] : 0; }
+inline QVariant value(Reader& r, quint32 type) {
+    switch (type) {
+    case 0: return r.num<quint8>();
+    case 1: return r.num<qint8>();
+    case 2: return r.num<quint16>();
+    case 3: return r.num<qint16>();
+    case 4: return r.num<quint32>();
+    case 5: return r.num<qint32>();
+    case 6: return r.num<float>();
+    case 7: return bool(r.num<quint8>());
+    case 8: return r.text();
+    case 10: return r.num<quint64>();
+    case 11: return r.num<qint64>();
+    case 12: return r.num<double>();
+    case 9: {                                                       // an array: its first number stands for it (a head count a layer)
+        const quint32 of = r.num<quint32>();
+        const quint64 n = r.num<quint64>();
+        QVariant first;
+        if (of == 8) { for (quint64 i = 0; i < n && !r.bad; ++i) r.skipText(); }
+        else if (const int size = sizeOf(of); size && n) { if (n > (quint64(1) << 40)) { r.bad = true; return {}; } first = value(r, of); r.skip((n - 1) * quint64(size)); }
+        else if (n) r.bad = true;
+        return first;
+    }
+    default: r.bad = true; return {};
+    }
+}
+inline QString quant(int type) {
+    static const QMap<int, QString> names{{0, "F32"}, {1, "F16"}, {2, "Q4_0"}, {3, "Q4_1"}, {7, "Q8_0"}, {8, "Q5_0"}, {9, "Q5_1"}, {10, "Q2_K"}, {11, "Q3_K_S"},
+        {12, "Q3_K_M"}, {13, "Q3_K_L"}, {14, "Q4_K_S"}, {15, "Q4_K_M"}, {16, "Q5_K_S"}, {17, "Q5_K_M"}, {18, "Q6_K"}, {19, "IQ2_XXS"}, {20, "IQ2_XS"}, {21, "Q2_K_S"},
+        {22, "IQ3_XS"}, {23, "IQ3_XXS"}, {24, "IQ1_S"}, {25, "IQ4_NL"}, {26, "IQ3_S"}, {27, "IQ3_M"}, {28, "IQ2_S"}, {29, "IQ2_M"}, {30, "IQ4_XS"}, {31, "IQ1_M"}, {32, "BF16"}};
+    return names.value(type);
+}
+
+struct Tensor { QString name; QList<double> dims; };
+
+// the shapes, from the header's values (or Ollama's copy of them) and the tensors' names and sizes. Empty when the file
+// does not tell enough to draw it: nothing is guessed.
+inline QJsonObject shape(const QMap<QString, QVariant>& kv, const QList<Tensor>& tensors) {
+    const QString arch = kv.value("general.architecture").toString();
+    auto num = [&](const char* k) { return kv.value(arch + "." + k).toDouble(); };
+    const int layers = int(num("block_count"));
+    const double width = num("embedding_length");
+    if (layers < 1 || layers > 4096 || width < 1) return {};
+    const double experts = num("expert_count"), used = num("expert_used_count");
+    // a layer from the middle: a model with experts may begin with plain ones
+    const QString block = QString("blk.%1.").arg(layers / 2);
+    QMap<QString, QList<double>> here;
+    double all = 0, embed = 0;
+    bool output = false;
+    for (const Tensor& t : tensors) {
+        if (!t.name.endsWith(".weight") || t.dims.size() < 2) continue;
+        double n = t.dims[0] * t.dims[1];
+        if (t.dims.size() > 2) n *= experts > 0 && used > 0 ? used : t.dims[2];
+        if (t.name == "token_embd.weight") embed = n; else all += n;
+        if (t.name == "output.weight") output = true;
+        if (t.name.startsWith(block)) here.insert(t.name.mid(block.size()).chopped(7), t.dims);
+    }
+    if (!output) all += embed;                                      // the word table is the last matrix too
+    QJsonArray mats;
+    const char* parts[][3] = {{"attn_qkv", "QKV", "att"}, {"attn_q", "Q", "att"}, {"attn_k", "K", "att"}, {"attn_v", "V", "att"}, {"attn_output", "O", "out"},
+        {"ffn_gate", "gate", "up"}, {"ffn_gate_exps", "gate", "up"}, {"ffn_up", "up", "up"}, {"ffn_up_exps", "up", "up"}, {"ffn_down", "down", "down"}, {"ffn_down_exps", "down", "down"}};
+    for (const auto& p : parts)
+        if (const auto d = here.value(p[0]); d.size() >= 2) mats.append(QJsonObject{{"n", p[1]}, {"part", p[2]}, {"in", d[0]}, {"out", d[1]}});
+    if (mats.isEmpty()) return {};
+    QJsonValue heads = num("attention.head_count"), kv_ = kv.contains(arch + ".attention.head_count_kv") ? num("attention.head_count_kv") : num("attention.head_count");
+    return {{"arch", arch}, {"name", kv.value("general.name").toString()}, {"layers", layers}, {"width", width}, {"heads", heads}, {"kv", kv_},
+            {"ctx", num("context_length")}, {"quant", kv.contains("general.file_type") ? quant(kv.value("general.file_type").toInt()) : QString()},
+            {"experts", experts}, {"used", used}, {"mats", mats}, {"mults", all}};
+}
+
+inline QJsonObject read(const QString& path) {
+    QFile f(path);
+    if (!f.open(QIODevice::ReadOnly)) return {};
+    const qint64 n = std::min<qint64>(f.size(), 256 << 20);         // the header with its word list is a few megabytes
+    const uchar* p = n > 24 ? f.map(0, n) : nullptr;
+    if (!p) return {};
+    Reader r(p, n);
+    if (r.num<quint32>() != 0x46554747 || r.num<quint32>() < 2) return {};
+    const quint64 tensors = r.num<quint64>(), values = r.num<quint64>();
+    if (tensors > 1000000 || values > 100000) return {};
+    QMap<QString, QVariant> kv;
+    for (quint64 i = 0; i < values && !r.bad; ++i) { const QString k = r.text(); const quint32 t = r.num<quint32>(); const QVariant v = value(r, t); kv.insert(k, v); }
+    QList<Tensor> list;
+    for (quint64 i = 0; i < tensors && !r.bad; ++i) {
+        Tensor t{r.text(), {}};
+        const quint32 dims = r.num<quint32>();
+        if (dims > 8) return {};
+        for (quint32 d = 0; d < dims; ++d) t.dims << double(r.num<quint64>());
+        r.skip(4 + 8);                                              // its type and where it lies
+        list << t;
+    }
+    return r.bad ? QJsonObject() : shape(kv, list);
+}
+
+// the same from Ollama's /api/show: the file it names when it may be read, else the values and tensors it lists
+inline QJsonObject fromOllama(const QJsonObject& show) {
+    static const QRegularExpression from(R"(^FROM\s+(/\S.*)$)", QRegularExpression::MultilineOption);
+    if (const auto m = from.match(show.value("modelfile").toString()); m.hasMatch())
+        if (const QJsonObject s = read(m.captured(1).trimmed()); !s.isEmpty()) return s;
+    const QJsonObject info = show.value("model_info").toObject();
+    QMap<QString, QVariant> kv;
+    for (auto i = info.begin(); i != info.end(); ++i) kv.insert(i.key(), i.value().toVariant());
+    QList<Tensor> list;
+    for (const auto& v : show.value("tensors").toArray()) {
+        Tensor t{v.toObject().value("name").toString(), {}};
+        for (const auto& d : v.toObject().value("shape").toArray()) t.dims << d.toDouble();
+        list << t;
+    }
+    QJsonObject s = shape(kv, list);
+    if (!s.isEmpty() && s.value("quant").toString().isEmpty()) s["quant"] = show.value("details").toObject().value("quantization_level");
+    return s;
+}
+
+}  // namespace gguf

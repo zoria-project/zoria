@@ -26,8 +26,7 @@ def check(ok, what):
 
 
 def main():
-    if not (ROOT / "bin/zoria-nox").exists():
-        subprocess.run(["sh", str(ROOT / "scripts/build-apps.sh"), "--only", "nox"], check=True)
+    subprocess.run(["sh", str(ROOT / "scripts/build-apps.sh"), "--if-stale", "--only", "nox"], check=True)
     tmp = Path(tempfile.mkdtemp(prefix="zoria-nox-places-"))
     (tmp / "paper.txt").write_text("a paper")
     server = MockLlama([{"content": f"answer {n}"} for n in range(1, 30)]).start()
@@ -38,7 +37,7 @@ def main():
 
             def state():
                 try:
-                    return json.loads(call("nox", "state") or "{}")
+                    return json.loads(subprocess.run([str(ROOT / "bin/zoria-nox"), "--state"], env=env, capture_output=True, text=True, timeout=30).stdout or "{}")
                 except ValueError:
                     return {}
 
@@ -79,10 +78,10 @@ def main():
             check(call("nox", "ask", "again") == "false" and not after(n, 3) and call("nox", "offered", "launcher") == "false", "switched off: nothing is sent from the launcher")
 
             call("nox", "attachFile", str(tmp / "paper.txt"))
-            time.sleep(0.5)
+            time.sleep(1)
             check(state().get("attachments") == ["paper.txt"], "Send to NOX: the file waits as a chip")
             n = sent()
-            call("nox", "send", "what is this")
+            subprocess.run([str(ROOT / "bin/zoria-nox"), "--ask", "what is this"], env=env, timeout=30)
             check(after(n) and "a paper" in last(), "and goes with the next message")
             off("noxInFiles")
             call("nox", "attachFile", str(tmp / "paper.txt"))

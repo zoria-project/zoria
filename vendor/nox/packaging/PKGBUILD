@@ -1,0 +1,26 @@
+# Maintainer: re-v0
+pkgname=nox
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="NOX: an agent on your own computer and your own models; it asks before it changes anything"
+arch=(x86_64)
+url="https://github.com/zoria-project/nox"
+license=(MPL-2.0)
+depends=(qt6-base bubblewrap)
+optdepends=("llama.cpp: a model server NOX can start and stop" "ollama: another one" "libsecret: a hosted provider's key, if you allow one")
+makedepends=(git gcc pkgconf)
+source=("nox::git+$url.git#tag=v$pkgver")
+sha256sums=(SKIP)
+
+build() {
+    cd nox
+    sh build.sh "$srcdir/out"
+}
+
+package() {
+    cd nox
+    install -Dm755 "$srcdir/out/nox" "$pkgdir/usr/bin/nox"
+    install -Dm644 packaging/nox.desktop "$pkgdir/usr/share/applications/nox.desktop"
+    install -Dm644 packaging/nox.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/nox.svg"
+    install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

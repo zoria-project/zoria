@@ -1,9 +1,9 @@
-// nox.cpp — NOX, ZORIA's local agent (PRESETS D40, ROADMAP 19; Native Orchestrator of eXecution): Hermeticus's loop,
-// carried over to C++ and changed only here. It talks to a local llama-server and to the shell's NOX panel, one JSON
-// object a line: commands on stdin, events on stdout (the protocol below). The panel draws the work three ways from the
+// engine.hpp — NOX's engine, a process of its own without a window (nox --server ...; Native Orchestrator of eXecution):
+// Hermeticus's loop in C++. It talks to a local llama-server and to the window (core.hpp), one JSON
+// object a line: commands on stdin, events on stdout (the protocol below). The window draws the work four ways from the
 // events: a network of tasks (`task`, `tool`), a tree of files (`file`) and a flow of tokens and work (`context`,
 // `request`). Everything that changes something waits for the user (`approve`), an action on the desktop too (`action`,
-// run by the shell). Files stay inside the workspace; the shell runs in bwrap (nox_sandbox.hpp).
+// run by the desktop shell). Files stay inside the workspace; its commands run in bwrap (sandbox.hpp).
 //
 // What it may do is the user's (ROADMAP 25): --write and --exec are ask (wait for a click), allow, or never (the tool is
 // not even offered); a path outside the workspace asks first (--outside ask), is let through (allow) or refused (never),
@@ -11,27 +11,29 @@
 // desktop (it acts on the desktop through desktop.md's actions) or code (a project: read, change, run its tests).
 //
 // It runs on local models only (PRESETS D45): a server that is not on this machine or the user's own network is refused,
-// nothing is sent to it, until the user overrode that on purpose in the panel (--external). Then every request says
+// nothing is sent to it, until the user overrode that on purpose in the window (--external). Then every request says
 // where it goes (`request.to`), and the provider's key comes from the Secret Service (secret-tool: service zoria-nox,
 // host <its host>), never from a file or the command line.
 //
-//   zoria-nox --where URL                 "local", or the host a request to that address would leave for
-//   zoria-nox --models [--server URL]     which llama-servers answer on this machine and which GGUF files it has, as JSON
-//   zoria-nox --unload [--server URL]     ask that server to let its models go (router-mode llama-server, Ollama), as JSON
+//   nox --where URL                 "local", or the host a request to that address would leave for
+//   nox --models [--server URL]     which llama-servers answer on this machine and which GGUF files it has, as JSON
+//   nox --unload [--server URL]     ask that server to let its models go (router-mode llama-server, Ollama), as JSON
 //
-//   zoria-nox --server URL [--workspace DIR] [--model NAME] [--max-tokens N] [--max-steps N]
+//   nox --server URL [--workspace DIR] [--model NAME] [--max-tokens N] [--max-steps N]
 //              [--mode general|desktop|code] [--write ask|allow|never] [--exec ask|allow|never] [--outside ask|allow|never]
 //
 // Events (stdout, "ev"): hello {model, n_ctx, workspace, server, ok, mode, write, exec, outside, grants} · state {busy} · text {kind, delta} ·
 //   task {id, title, state, deps} ("goal" is the request) · tool {id, name, args, state, task, summary} ·
 //   file {path, op, tool, added, removed} · context {source, tokens} · request {prompt_n, cache_n, predicted_n,
 //   prompt_ms, predicted_ms} · approve {id, name, args, text} · ask {id, question, options} · action {id, action} ·
-//   info {text} · error {text} · done {}
+//   info {text} · error {text} · done {} · shape {layers, width, mats, ...} (gguf.hpp; {} when the server does not tell) ·
+//   progress {phase: read | write, n, total, ms}: a few times a second, when the server measures as it goes
 // Commands (stdin, "cmd"): send {text, attach: [{name, path} | {name, text}], desktop} · approve {id, answer: once |
 //   always | deny, feedback} · answer {id, text} · result {id, ok, text} · stop · reset · workspace {path} ·
 //   mode {name} · policy {write, exec, outside} · grant {path, write} · revoke {path}
-#include "nox_llm.hpp"
-#include "nox_tools.hpp"
+#pragma once
+#include "llm.hpp"
+#include "tools.hpp"
 
 #include <QCommandLineParser>
 #include <QDirIterator>
@@ -43,17 +45,18 @@
 
 #include <cstdio>
 
+namespace engine {
 using namespace nox;
 
-static void out(QJsonObject o, const char* ev) {
+inline void out(QJsonObject o, const char* ev) {
     o.insert("ev", ev);
     const QByteArray line = QJsonDocument(o).toJson(QJsonDocument::Compact) + '\n';
     fwrite(line.constData(), 1, size_t(line.size()), stdout);
     fflush(stdout);
 }
-static int estimate(const QString& s) { return int(s.size() / 3.6 + 0.5); }     // ~3.6 characters a token
+inline int estimate(const QString& s) { return int(s.size() / 3.6 + 0.5); }     // ~3.6 characters a token
 
-static const char* SYSTEM = R"(You are NOX, a local agent on the user's desktop (ZORIA, Linux). Workspace: %1.
+static const char* SYSTEM = R"(You are NOX, a local agent on the user's desktop (Linux). Workspace: %1.
 Use tools to act; do not guess file contents.
 - Explore with ls/grep/read (no approval needed), not bash. Read only the lines you need.
 - Change files with edit (copy old text exactly). Use write only for new files; long ones in parts (append=true).
@@ -73,7 +76,7 @@ what is playing, and the list of actions you may ask for.
 - Files are in %1: use ls/grep/read only when the request is about files.
 - If unsure what the user wants, call ask.
 - When done, say in one sentence what you did. No filler.)";
-static const char* SYSTEM_CODE = R"(You are NOX, a coding agent working in the project at %1 (ZORIA, Linux).
+static const char* SYSTEM_CODE = R"(You are NOX, a coding agent working in the project at %1 (Linux).
 - First find your way: ls, grep, read the files that matter (only the lines you need). Do not guess what code says.
 - Make the smallest change that does the job, in the style of the code around it. Change files with edit (copy the old
   text exactly); write is for new files, long ones in parts (append=true). Never write files through bash.
@@ -130,11 +133,12 @@ public:
 
     Agent(const QString& server, const QString& workspace, const QString& m) : sb(workspace), llm(server), model(m) {
         tools.cancel = &cancel;
+        llm.wanted = model;
         reset();
     }
 
     static const char* refusal() {
-        return "this address is not on your computer or your network. NOX runs on local models only; sending anything there has to be allowed on purpose, in its panel";
+        return "this address is not on your computer or your network. NOX runs on local models only; sending anything there has to be allowed on purpose, in its window";
     }
     void hello() {
         away = testAway.isEmpty() ? externalHost(llm.url) : testAway;
@@ -149,10 +153,11 @@ public:
             QProcess st;                                        // the key: from the Secret Service only
             st.start("secret-tool", {"lookup", "service", "zoria-nox", "host", away});
             if (st.waitForFinished(8000) && st.exitCode() == 0) llm.key = st.readAllStandardOutput().trimmed();
-            if (llm.key.isEmpty()) out({{"text", "no key for " + away + " in the keyring (PROVIDER KEY in the panel)"}}, "info");
+            if (llm.key.isEmpty()) out({{"text", "no key for " + away + " in the keyring (Provider key, in the model's menu)"}}, "info");
         }
         si = llm.info();
         out(helloEvent(), "hello");
+        out(si.shape, "shape");
         if (!si.ok) out({{"text", "no llama-server answers at " + llm.url}}, "error");
     }
 
@@ -218,6 +223,8 @@ private:
     friend struct NoxFsTest;
     quint64 mountGeneration = 0;
     int seq = 0;
+    QElapsedTimer sinceProgress;
+    QString lastPhase;
     struct Task { QString title, state; QStringList deps; };
     QList<Task> tasks;
 
@@ -249,7 +256,7 @@ private:
             out({}, "done");
             return;
         }
-        if (!si.ok) si = llm.info();
+        if (!si.ok) { si = llm.info(); if (si.ok) { out(helloEvent(), "hello"); out(si.shape, "shape"); } }
         if (!systemSent) { context("system", messages.at(0).toObject().value("content").toString() + QJsonDocument(toolSchemas()).toJson()); systemSent = true; }
         const QString text = c.value("text").toString();
         QString content;
@@ -325,7 +332,13 @@ private:
             }
             Completion c = llm.chat(sending, toolSchemas(), model.isEmpty() ? si.model : model, maxTokens,
                 [](const QString& kind, const QString& delta) { out({{"kind", kind}, {"delta", delta}}, "text"); },
-                [](const QString&) {}, &cancel);
+                [](const QString&) {}, &cancel,
+                [this](const QJsonObject& p) {                      // often enough to look alive, seldom enough to cost nothing
+                    if (lastPhase == p.value("phase").toString() && sinceProgress.isValid() && sinceProgress.elapsed() < 200) return;
+                    lastPhase = p.value("phase").toString();
+                    sinceProgress.start();
+                    out(p, "progress");
+                });
             if (c.t.promptN || c.t.predictedN || c.t.cacheN)
                 out({{"prompt_n", c.t.promptN}, {"cache_n", c.t.cacheN}, {"predicted_n", c.t.predictedN},
                      {"prompt_ms", c.t.promptMs}, {"predicted_ms", c.t.predictedMs}, {"to", away.isEmpty() ? QString("local") : away}}, "request");
@@ -564,7 +577,7 @@ private:
 // The llama-servers that answer on this machine (the one in the settings first, then the usual ports of llama.cpp, LM
 // Studio and Ollama's OpenAI side) and the GGUF files in the folders people keep them in (ZORIA_NOX_MODEL_DIRS, a
 // colon-separated list, replaces those: tests; ZORIA_NOX_MORE_DIRS adds to them: the settings). The shell shows this and starts llama-server for a file you pick.
-static QJsonObject findModels(const QString& configured) {
+inline QJsonObject findModels(const QString& configured) {
     QStringList urls{configured.endsWith('/') ? configured.chopped(1) : configured};
     for (const char* u : {"http://127.0.0.1:8080", "http://127.0.0.1:8081", "http://127.0.0.1:8082", "http://127.0.0.1:1234", "http://127.0.0.1:11434"})
         if (!urls.contains(u)) urls << u;
@@ -604,9 +617,9 @@ static QJsonObject findModels(const QString& configured) {
             {"ollama", QStandardPaths::findExecutable("ollama")}};
 }
 
-int main(int argc, char** argv) {
+inline int run(int argc, char** argv) {
     QCoreApplication app(argc, argv);
-    QCoreApplication::setApplicationName("zoria-nox");
+    QCoreApplication::setApplicationName("nox");
     QCommandLineParser p;
     p.addHelpOption();
     p.addOption({"server", "the llama-server", "URL", qEnvironmentVariable("ZORIA_NOX_SERVER", "http://127.0.0.1:8080")});
@@ -671,3 +684,5 @@ int main(int argc, char** argv) {
     });
     return app.exec();
 }
+
+}  // namespace engine

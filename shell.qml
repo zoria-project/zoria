@@ -221,7 +221,6 @@ ShellRoot {
     PanelLoader { wanted: Panels.isOpen("windows"); WindowPanel {} }
     LazyLoader { active: Avatar.cropping; AvatarCrop {} }                         // framing your picture (services/Avatar.qml)
     PanelLoader { wanted: Panels.isOpen("raven") && !Panels.hosted("raven"); RavenPanel {} }              // RAVEN, files over the network (services/Raven.qml)
-    PanelLoader { wanted: Panels.isOpen("nox"); NoxPanel {} }                  // NOX, the local agent (services/Nox.qml)
     PanelLoader { wanted: Panels.isOpen("strata") && !Panels.hosted("strata"); StrataPanel {} }            // STRATA, the day journal (services/Journal.qml)
     readonly property var netMon: NetMon      // upload alert runs even with the panel closed
     readonly property var clipboard: Clipboard   // from the start: the history keeps copies made before its panel opens
@@ -458,35 +457,32 @@ ShellRoot {
         function state(): string { return ShellLock.state() }
     }
     IpcHandler {
-        // NOX, the local agent (services/Nox.qml): what it shows, things to send it, and events as if from its engine (tests)
+        // NOX, the local agent, a program of its own (services/Nox.qml): what to hand it, and what it asks about the desktop.
+        // Its own words come percent-encoded (`ipc call` parts an argument at a comma).
         target: "nox"
         function state(): string {
-            return JSON.stringify({ engine: Nox.engineThere, connected: Nox.connected, busy: Nox.busy, model: Nox.model, workspace: Nox.workspace,
-                                    error: Nox.lastError, messages: Nox.messages, tasks: Nox.tasks, tools: Nox.tools, files: Nox.files,
-                                    context: Nox.context, requests: Nox.requests.length, approvals: Nox.approvals, asks: Nox.asks,
-                                    attachments: Nox.attachments.map(a => a.name), open: Panels.isOpen("nox"),
-                                    external: Nox.external, overrideStep: Nox.overrideStep, to: Nox.destination, blocked: Nox.blocked, mode: Nox.mode, policy: Nox.policy, grants: Nox.grants, servers: Nox.servers,
-                                    models: Nox.modelFiles.map(f => f.name), llama: Nox.llamaServer !== "", starting: Nox.starting, serving: Nox.serving,
-                                    idleStopped: Nox.idleStopped, pending: Nox.pendingSend !== null, ollamaUrl: Nox.ollamaUrl, ollamaServing: Nox.ollamaServing,
-                                    ollama: Nox.ollamaProgram !== "" })
+            return JSON.stringify({ engine: Nox.engineThere, connected: Nox.connected, busy: Nox.busy, mode: Nox.mode, model: Nox.model, workspace: Nox.workspace,
+                                    to: Nox.destination, server: Nox.server, serving: Nox.serving, starting: Nox.starting, modelFile: Nox.modelFile })
         }
-        // PRESETS D45: the override's three screens, as their buttons answer them (a step out of turn does nothing)
-        function overrideBegin(): void { Nox.beginOverride() }
-        function overrideConfirm(step: int): void { Nox.confirmOverride(step) }
-        function overrideCancel(): void { Nox.cancelOverride() }
-        function backToLocal(): void { Nox.backToLocal() }
-        function mode(name: string): void { Nox.setMode(name) }
-        function cycle(key: string): void { Nox.cycle(key) }                 // noxWrite, noxExec, noxOutside: ask → allow → never
-        function workspace(path: string): void { Nox.setWorkspace(path) }
-        function models(): void { Nox.findModels() }
-        function startModel(name: string): bool { const f = Nox.modelFiles.find(m => m.name === name); return f ? Nox.startModel(f.path) : false }
-        function stopModel(): void { Nox.stopModel() }
-        function startOllama(): bool { return Nox.startOllama() }
-        function inject(line: string): bool { return Nox.handle(line) }
-        function send(text: string): void { Nox.send(text) }
+        // what it asks: the desktop as a page, whether an action is offered (its label, else nothing), doing one the user
+        // approved there (its label, else nothing), and where ZORIAFS is (while NOX may see it) and the downloaded models
+        function desktop(): string { return DesktopMd.text() }
+        function allows(action: string): bool { return DesktopMd.allows(decodeURIComponent(action)) }
+        function label(action: string): string { const a = decodeURIComponent(action); return DesktopMd.allows(a) ? DesktopMd.label(a) : "" }
+        function act(action: string): string {
+            const a = decodeURIComponent(action), l = DesktopMd.allows(a) ? DesktopMd.label(a) : ""
+            return l !== "" && DesktopMd.run(a) ? l : ""
+        }
+        function about(): string {
+            const before = {}                // what this shell's settings said of it before it had its own: taken over at its first start
+            for (const i of Settings.schema) if (i.group === "NOX") before[i.key] = Config[i.key]
+            return JSON.stringify({ mount: Config.noxInZoriafs && ZoriaFs.mounted ? ZoriaFs.mountDir : "", models: Models.dir, before: before })
+        }
+        function changed(): void { Nox.look() }                                             // it wrote what it is doing (now.json)
         // the file manager's action and scripts/nox-send.sh come in here: refused when that place is switched off
-        function attachFile(path: string): void { if (!Nox.refused("files")) Nox.attachPath(path, false) }
-        function attachDir(path: string): void { if (!Nox.refused("files")) Nox.attachPath(path, true) }
+        function attachFile(path: string): void { if (!Nox.refused("files")) Nox.attachPath(path) }
+        function attachDir(path: string): void { if (!Nox.refused("files")) Nox.attachPath(path) }
+        function verb(what: string, path: string, dir: bool): void { if (!Nox.refused("files")) Nox.verb(what, path, dir) }    // summarise, rename (nox-send.sh)
         function ask(text: string): bool { return Nox.ask(text) }                          // as the launcher's "?" does
         function strata(day: string): bool { return Nox.summariseDay(day) }                // STRATA's SUMMARISE (its window is another process)
         function aboutWindow(): bool { return Nox.aboutWindow() }
@@ -494,14 +490,11 @@ ShellRoot {
         function aboutView(): bool { return Nox.aboutView(Admin.pane.label || Admin.cat.label || "view", Admin.textView ? Admin.text : Admin.filtered.slice(0, 200).map(r => r.cells.join("  |  ")).join("\n")) }
         function offered(place: string): bool { return Nox.offered(place) }
         function attachText(name: string, text: string): void { Nox.attachText(name, text) }
-        function verb(what: string, path: string, dir: bool): void { if (!Nox.refused("files")) Nox.verb(what, path, dir) }    // summarise, rename (nox-send.sh)
-        function journal(): string { return Nox.journalPath }
-        function approve(id: string, answer: string): void { Nox.approve(id, answer, "") }
-        function answer(id: string, text: string): void { Nox.answer(id, text) }
+        function mode(name: string): void { Nox.setMode(name) }
+        function workspace(path: string): void { Nox.setWorkspace(path) }
         function stop(): void { Nox.stop() }
         function reset(): void { Nox.reset() }
-        function desktop(): string { return DesktopMd.text() }
-        function allows(action: string): bool { return DesktopMd.allows(action) }
+        function journal(): string { return Nox.journalPath }
         function open(): void { Panels.setOpen("nox", true) }
     }
     IpcHandler {

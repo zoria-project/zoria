@@ -1,7 +1,7 @@
-"""NOX, the local agent's engine (bin/zoria-nox, tools/apps/nox*.{cpp,hpp}; PRESETS D40): Hermeticus's loop in C++,
-driven here as the shell's panel drives it (one JSON object a line) against a stand-in llama-server
-(tests/nox_mock_server.py). What it must keep from Hermeticus: files only inside the workspace, nothing that changes
-something without the user's yes, a broken tool call never run; what it adds: the events the panel draws (a network of
+"""NOX, the local agent's engine (src/engine.hpp): Hermeticus's loop in C++,
+driven here as the window drives it (one JSON object a line) against a stand-in llama-server
+(tests/mock_server.py). What it must keep from Hermeticus: files only inside the workspace, nothing that changes
+something without the user's yes, a broken tool call never run; what it adds: the events the window draws (a network of
 tasks, a tree of files, a flow of tokens) and desktop actions run by the shell."""
 import json
 import os
@@ -17,9 +17,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tests"))
-from nox_mock_server import MockLlama  # noqa: E402
+from mock_server import MockLlama  # noqa: E402
 
-NOX = ROOT / "bin/zoria-nox"
+NOX = Path(os.environ.get("NOX_BIN") or ROOT / "bin/nox")
 
 
 def bwrap_works():
@@ -29,7 +29,7 @@ def bwrap_works():
 
 
 class Nox:
-    """bin/zoria-nox with a pipe on each side, as services/Nox.qml runs it."""
+    """The engine with a pipe on each side, as the window runs it."""
 
     def __init__(self, url, workspace, *extra, env=None):
         self.p = subprocess.Popen([str(NOX), "--server", url, "--workspace", str(workspace), *extra], stdin=subprocess.PIPE,
@@ -71,9 +71,9 @@ class Nox:
 class Engine(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        r = subprocess.run(["sh", str(ROOT / "scripts/build-apps.sh"), "--if-stale", "--only", "nox"], capture_output=True, text=True)
+        r = subprocess.run(["true"] if NOX.exists() else ["sh", str(ROOT / "build.sh")], capture_output=True, text=True)
         if r.returncode != 0 or not NOX.exists():
-            raise unittest.SkipTest("bin/zoria-nox does not build here: " + r.stderr[-300:])
+            raise unittest.SkipTest("bin/nox does not build here: " + r.stderr[-300:])
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()

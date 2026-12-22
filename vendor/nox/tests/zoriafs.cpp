@@ -1,10 +1,10 @@
 // Exercise the engine and its actual approval loop without a model, socket or FUSE.
-#define main nox_main
-#include "../tools/apps/nox.cpp"
-#undef main
+#include "../src/engine.hpp"
 #include <QTemporaryDir>
 #include <cassert>
 
+using namespace engine;
+namespace engine {
 struct NoxFsTest {
     static void run(const QString& base) {
         const auto mount = base + "/desktop";
@@ -63,6 +63,7 @@ struct NoxFsTest {
         assert(dir.exists("desktop/pins/weles") && !dir.exists("desktop/tasks/example"));
     }
 };
+}
 int main(int argc, char **argv) {
     QCoreApplication app(argc, argv);
     QTemporaryDir tmp;

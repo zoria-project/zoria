@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=NOX
+GenericName=Local Agent
+Comment=An agent on your own computer and your own models; it asks before it changes anything
+Exec=sh @ROOT@/scripts/app.sh nox %F
+Icon=zoria-nox
+Terminal=false
+Categories=Utility;Development;Qt;
+Keywords=agent;llm;llama;ollama;assistant;chat;local;ai;
+StartupWMClass=zoria-nox

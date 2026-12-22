@@ -1,0 +1,12 @@
+#!/bin/sh
+# Test-only `ollama` (tests/bin is first on PATH in every test session): NOX starting Ollama starts this stand-in, never
+# the real program, never the user's own server. `ps` says whether something answers at OLLAMA_HOST; `serve` answers
+# there like Ollama's OpenAI side and its /api/ps (tests/mock_server.py --ollama).
+here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+port=${OLLAMA_HOST##*:}
+case "$1" in
+    ps) exec python3 -c 'import socket, sys; s = socket.socket(); s.settimeout(1); sys.exit(s.connect_ex(("127.0.0.1", int(sys.argv[1]))) != 0)' "$port" ;;
+    serve) exec python3 "$here/../mock_server.py" --ollama --port "$port" ;;
+esac
+echo "test ollama: only ps and serve" >&2
+exit 2

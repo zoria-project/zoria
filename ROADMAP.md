@@ -2838,6 +2838,8 @@ GLOAM (58, 60) are outside this count.
       says that the walk is a drawing, and how much slower than the machine.
     - Quiet, like the other three views; still when nothing is computed, and when animations are off. It must not take
       time from the model: a few frames a second, nothing on the graphics card while the model is there.
+    - **Done with 207**, in NOX's window (`vendor/nox/src/views.hpp`, `gguf.hpp`): the sizes are read from the header of the
+      model's file, eight pictures a second and only while it computes, nothing drawn when a server does not say what it serves.
     Checks: the shapes read from a small GGUF made by the test, a server that is not local (no file: only the pace is
     shown), a request that is stopped, and the processor time of the view.
 
@@ -2853,7 +2855,13 @@ GLOAM (58, 60) are outside this count.
       was played. Which program was in use is known only to the shell, so counting stays there and the program reads
       the same files; without ZORIA it has the duties and what was already recorded. Its look of 2026-12-22, picked
       by the user, is kept.
-    - **To decide before starting:** plain widgets, like the other five, or Qt Quick without Quickshell, which would keep
+    - **NOX is done (2026-12-22):** plain widgets, `~/Projects/nox`, vendored in `vendor/nox`, built here as `bin/zoria-nox`.
+      The user's pick of three: the conversation in the middle with its work as four small views at the side; a click makes
+      one large, with the others under it. The cat stays. The panel, its drawings and the engine's sources are gone from
+      here; the shell hands things over (`zoria-nox --take`, on its standard input) and answers `qs ipc call nox about`,
+      `desktop`, `label` and `act`. The desktop can set NOX's mode and folder and start or stop a model, never what NOX may
+      do nor where its model is. The old settings are asked for once, at its first start.
+    - **For STRATA, to decide before starting:** plain widgets, like the other five, or Qt Quick without Quickshell, which would keep
       most of the drawing code; and whether the names stay as they are.
     - **Kept through the change:** settings, conversations, STRATA's records, the shortcuts and the launcher entries. The
       panels go only when the programs do everything the panels did, one at a time, STRATA first (it is smaller).

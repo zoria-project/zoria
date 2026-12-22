@@ -53,7 +53,7 @@ const std::vector<std::string> FS = {"scripts/zoria.fish", "integrations/fish/",
 const std::vector<std::string> SONAR = {"services/Sonar.qml", "modules/settings/settingsPages.js", "modules/panels/NetPanel.qml"};
 const std::vector<std::string> WELES = {"vendor/weles/", "tools/apps/apptheme.hpp", "tools/apps/appdialogs.hpp", "assets/app-icons/zoria-weles",
                                         "scripts/build-apps.sh", "tools/helper/install.cpp", "integrations/applications/zoria-weles.desktop"};
-const std::vector<std::string> NOX = {"tools/apps/nox", "services/Nox.qml", "config/Config.qml", "services/Settings.qml"};
+const std::vector<std::string> NOX = {"vendor/nox/", "scripts/build-apps.sh", "services/Nox.qml", "config/Config.qml", "services/Settings.qml"};
 const std::vector<std::string> PANEL = {"vendor/index/", "tools/apps/apptheme.hpp", "tools/apps/appdialogs.hpp", "modules/panels/", "modules/bar/",
                                         "modules/launcher/", "modules/settings/", "services/Downloads.qml", "services/Download", "services/Settings.qml",
                                         "services/PresetMemory.js", "modules/desktop/DesktopIcons.qml", "scripts/build-apps.sh", "shell.qml"};

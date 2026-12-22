@@ -1,8 +1,8 @@
-// nox_tools.hpp — NOX's tools, carried over from Hermeticus's tools.py: read, ls, grep, edit, write and bash, the rules
+// tools.hpp — NOX's tools, carried over from Hermeticus's tools.py: read, ls, grep, edit, write and bash, the rules
 // that decide which of them wait for the user's approval, and the forgiving reading of what a small local model calls
 // them with (near-miss names, numbers as strings). Each result says what it touched, for the panel's tree of files.
 #pragma once
-#include "nox_sandbox.hpp"
+#include "sandbox.hpp"
 
 #include <QDirIterator>
 #include <QElapsedTimer>

@@ -1,6 +1,6 @@
 #!/bin/sh
-# build-apps.sh — build ZORIA's own apps (tools/apps, C++ with Qt 6): bin/zoria-dragnet (Qt WebEngine), 
-# bin/zoria-nox (the local agent) and bin/zoria-raven (files over the network; both Qt Core and Network), each when its source is there. Qt 6 is ZORIA's toolkit already.
+# build-apps.sh — build ZORIA's own apps (tools/apps, C++ with Qt 6): bin/zoria-dragnet (Qt WebEngine),
+# bin/zoria-raven (files over the network; Qt Core and Network), each when its source is there. Qt 6 is ZORIA's toolkit already.
 #
 #   build-apps.sh [--if-stale] [--only NAME] [OUT_DIR]
 #       --if-stale   only an app whose source is newer than its program
@@ -64,7 +64,6 @@ src="$tsrc/src"
 part_of() { case $1 in trawl) echo trawl ;; *) echo "$1" ;; esac; }
 CXXFLAGS="${CXXFLAGS:-} -DTRAWL_ZORIA" target=zoria-dragnet build trawl Qt6WebEngineWidgets Qt6Network
 )
-build nox Qt6Core Qt6Network
 build raven Qt6Core Qt6Network                 # RAVEN, files over the network (ROADMAP 27)
 build cart Qt6Core Qt6DBus                     # CART's helpers: the Steam library, files, thumbnails, the pad, MPRIS (ROADMAP 199)
 build portal Qt6Core Qt6DBus                   # xdg-desktop-portal-zoria: the preset's colours for every app, INDEX as the file chooser (ROADMAP 204)
@@ -171,3 +170,26 @@ build_locket() {
     return $rc
 }
 build_locket
+
+# NOX, the local agent, is a project of its own (~/Projects/nox) since 2026-12-22, shipped like LACQUER: from
+# the project beside this checkout (or NOX_SRC), else from vendor/nox (scripts/vendor-nox.sh). Here it is
+# bin/zoria-nox, `app.sh nox`; its window, its engine and its models are one program (NOX_ZORIA: with the desktop).
+build_nox() {
+    [ -z "$only" ] || [ "$only" = nox ] || return 0
+    [ -z "$chosen" ] || ! left_out nox || return 0
+    s=${NOX_SRC:-}
+    if [ -z "$s" ]; then
+        if [ -z "${ZORIA_PACKAGING:-}" ] && [ -f "$HOME/Projects/nox/build.sh" ]; then s="$HOME/Projects/nox"; else s="$root/vendor/nox"; fi
+    fi
+    [ -f "$s/build.sh" ] || return 0
+    if [ "$stale" = 1 ] && [ -x "$out/zoria-nox" ]; then
+        newer=$(find "$s/src" "$s/assets" "$s/build.sh" -newer "$out/zoria-nox" 2>/dev/null | head -n 1)
+        [ -z "$newer" ] && return 0
+    fi
+    pkg-config --exists Qt6Widgets Qt6Network Qt6DBus || { echo "build-apps.sh: nox needs Qt 6 (pkg-config)" >&2; return 1; }
+    tmp=$(mktemp -d)
+    if CXXFLAGS="${CXXFLAGS:-} -DNOX_ZORIA" sh "$s/build.sh" "$tmp" >/dev/null; then mv -f "$tmp/nox" "$out/zoria-nox"; rc=0; else rc=1; fi
+    rmdir "$tmp" 2>/dev/null || true
+    return $rc
+}
+build_nox

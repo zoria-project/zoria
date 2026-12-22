@@ -1,0 +1,21 @@
+# NOX
+
+**N**ative **O**rchestrator of e**X**ecution: an agent that runs on your own computer, on your own models, and asks before it changes anything. One Qt 6 program in C++, no Python, no account.
+
+- **Local first.** It talks to `llama-server` or Ollama on this machine or your own network. An address anywhere else is refused until you allow it on three screens in a row, and one click takes that back.
+- **You decide.** Changing a file, running a command, leaving its folder: each waits for your click, with the change shown. Every level can be set to ask, allow or never. Commands run in a sandbox without network (bubblewrap). What you allowed is in a journal, a plain text file.
+- **You see the work**, four ways: its tasks as a network, the files it read and changed, the flow of tokens in and out, and the matrices one layer of your model multiplies by, drawn to scale from the model's own file.
+- **It lets go.** A model NOX started leaves memory after ten idle minutes and comes back with your next message.
+
+The walk through the matrices is a drawing, hundreds of times slower than the machine, and says so. The sizes, the pace and the counts are the server's. When a server does not say what its model is made of, nothing is drawn.
+
+## Build
+
+    sh build.sh        # needs Qt 6 (base), pkg-config, a C++20 compiler
+    ./install.sh       # for you alone, without root; --uninstall takes it away
+
+`bubblewrap` is needed for commands; without it NOX still reads and changes files. `nox --help` lists what a desktop can ask of it. In [ZORIA](https://github.com/zoria-project/zoria) NOX also sees the desktop and can act on it, one approved action at a time.
+
+Tests: `python3 -m unittest discover tests`. They use a stand-in for the model server; no model is started.
+
+MPL-2.0.

@@ -21,7 +21,7 @@ Singleton {
         { key: "strata", glyph: 0xF0328, hint: "day journal", label: "STRATA",   alias: "journal",   desc: "the day journal: the hours you worked, what played, your own words for the day", hosted: true },
         { key: "locket", glyph: 0xF0306, hint: "passwords and keys", label: "LOCKET",   alias: "passwords", desc: "password manager: vault, one-time codes, keys, locked files (separate process)", external: true, app: "locket" },
         { key: "raven", glyph: 0xF15C6, hint: "send files", label: "RAVEN",     alias: "send",      desc: "files to and from your other computers on this network", hosted: true },
-        { key: "nox", glyph: 0xF06A9, hint: "local agent",   label: "NOX",       alias: "agent",     desc: "the local agent: its tasks, the files it touches and the flow of its work" },
+        { key: "nox", glyph: 0xF06A9, hint: "local agent",   label: "NOX",       alias: "agent",     desc: "the local agent: its tasks, the files it touches and the flow of its work (separate process)", external: true, app: "nox" },
         { key: "net", glyph: 0xF0437, hint: "network",   label: "FATHOM",    alias: "netmon",    desc: "who your programs talk to, what can be reached, the firewall, live traffic", hosted: true },
         { key: "dl", glyph: 0xF01DA, hint: "downloads",    label: "SIPHON",    alias: "downloads", desc: "yt-dlp / aria2 / curl queue", hosted: true },
         { key: "sched", glyph: 0xF00F0, hint: "schedules", label: "ALMANAC",   alias: "sched",     desc: "systemd timers and cron", hosted: true },
@@ -119,7 +119,7 @@ Singleton {
     function setBackground(key, v) { if (!!background[key] === !!v) return; const b = Object.assign({}, background); if (v) b[key] = true; else delete b[key]; background = b }
     function isOpen(key) { key = resolve(key); return hostKey !== "" ? key === hostKey && !hostHidden : !!open[key] }
     function entry(key) { return all.find(x => x.key === key) }
-    // external panels (DRAGNET, LOCKET) are their own processes, driven over their sockets or the session bus
+    // external panels (DRAGNET, LOCKET, NOX) are their own processes, driven over their sockets or the session bus
     function external(key, flag) {
         const p = entry(key)
         if (!p || !p.external) return false
@@ -216,7 +216,10 @@ Singleton {
         onLoaded: {
             try {
                 const o = JSON.parse(file.text())
-                if (o.open && root.hostKey === "") root.open = o.open
+                if (o.open && root.hostKey === "") {
+                    for (const p of root.all) if (p.external) delete o.open[p.key]      // open when it became a program of its own
+                    root.open = o.open
+                }
                 if (o.geom) root.geom = o.geom
             } catch (e) {}
             root.loaded = true
