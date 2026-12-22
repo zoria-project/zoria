@@ -61,6 +61,19 @@ ShellRoot {
         function onReloadCompleted() { Quickshell.inhibitReloadPopup() }
     }
 
+    // The installed shell while its package is updated: Quickshell loads at the first changed file, when half of them are still
+    // the old ones, and that failed with an error box (release 15). Here it waits until the files have been still for five
+    // seconds and loads once. A checkout keeps Quickshell's own watch: every edit shows at once there.
+    readonly property bool installed: String(Quickshell.shellDir).startsWith("/usr/") || (Quickshell.env("ZORIA_TEST") === "1" && Quickshell.env("ZORIA_TEST_INSTALLED") === "1")
+    Binding { target: Quickshell; property: "watchFiles"; value: false; when: root.installed }
+    FileView {
+        path: root.installed ? Quickshell.shellPath("shell.qml") : ""
+        watchChanges: root.installed
+        printErrors: false
+        onFileChanged: updated.restart()
+    }
+    Timer { id: updated; interval: 5000; onTriggered: ShellLock.reload(false) }
+
     // The bar and the dock are made once the settings are in. Quickshell does not push a layer margin that changes to 0
     // to the compositor, so a bar built with the default margin (8) would keep it on every preset whose margin is 0.
     Variants {

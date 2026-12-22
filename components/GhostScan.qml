@@ -158,23 +158,13 @@ Item {
                 asynchronous: true
             }
             ShaderEffectSource { id: seen; sourceItem: picture; hideSource: true; visible: false }
-            component Scan: ShaderEffect {
-                width: portrait.width; height: portrait.height
-                property var source: seen
-                property color ink
-                property color faint: ink
-                property real cells: portrait.rows
-                property real beam: -1
-                property real flip: Theme.fg.hslLightness < 0.5 ? 1 : 0
-                fragmentShader: "portrait-scan.frag.qsb"
-            }
-            Scan { ink: root.flash ? root.bad : root.phase === "ok" ? root.ink : root.dim }
+            ScanLight { source: seen; cells: portrait.rows; anchors.fill: parent; ink: root.flash ? root.bad : root.phase === "ok" ? root.ink : root.dim }
             Item {
                 visible: beam.visible
                 clip: true
                 y: beam.y - portrait.y - height + plan.stroke
                 width: parent.width; height: root.u(16)
-                Scan { y: -parent.y; ink: root.ink }
+                ScanLight { source: seen; cells: portrait.rows; y: -parent.y; width: portrait.width; height: portrait.height; ink: root.ink }
             }
         }
 

@@ -3082,3 +3082,9 @@ GLOAM (58, 60) are outside this count.
        under the pointer; a layout of one's own saved by name, beside Islands, Taskbar, Top bar + dock, Side rail and Side bar; a
        different bar for each screen; every one of these also by keyboard.
      - A preset still sets its bar, and an older settings.json looks as it did.
+225. **Done 2026-12-22. The package updates under a running shell without an error** (the user pasted "Failed to load configuration
+     … Composite Singleton Type Scan is not creatable" after installing release 15). Quickshell loads at the first changed file, when
+     half of them are still the old ones; it failed, kept the old version and showed its box. The installed shell now waits until its
+     files have been still for five seconds and loads once (`shell.qml`; a checkout still shows every edit at once), and the
+     package touches the shell's file at the end for the shells of release 15 and older, which do not wait. The picture's light is
+     a file of its own, and no inline part may have the name of a file. Tests: `tests/update_live.py`, `tests/test_qml_rules.py`.

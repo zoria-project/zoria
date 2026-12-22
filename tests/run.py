@@ -123,6 +123,7 @@ SESSION = [
     ("cart-start", ["tests/test_cart_start.py"], ["wayfire", "grim"], 300),
     ("pad-wake", ["tests/test_pad_wake.py", "--session"], ["wayfire", "grim"], 300),
     ("lock-session", ["tests/lock_session.py"], ["wayfire", "grim", "wtype"], 300),
+    ("update-live", ["tests/update_live.py"], ["wayfire", "rsync"], 180),
     ("lock-look", ["tests/lock_look.py"], ["wayfire", "grim", "wtype", "wlr-randr", "magick"], 180),
     ("runtime-warnings", ["tests/runtime_warnings.py"], ["Hyprland"], 1800),
 ]

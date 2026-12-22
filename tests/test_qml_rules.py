@@ -222,6 +222,13 @@ class ShellLockRules(unittest.TestCase):
         self.assertNotRegex(lock, r"console\.(log|warn|error|info)")
         self.assertNotRegex((ROOT / "components/GhostScan.qml").read_text(), r"console\.|text:\s*ShellLock\.entry\b")
 
+    def test_no_inline_part_has_the_name_of_a_file(self):
+        """An inline `component Scan:` beside services/Scan.qml loaded in a fresh shell and failed in a running one (release 15)."""
+        files = {p.stem: p for d in ("modules", "components", "services", "config") for p in (ROOT / d).rglob("*.qml")}
+        for path in [*files.values(), ROOT / "shell.qml", ROOT / "app.qml"]:
+            for name in re.findall(r"(?m)^\s*component ([A-Z]\w*):", path.read_text()):
+                self.assertNotIn(name, files, f"{path.relative_to(ROOT)}: component {name}")
+
     def test_the_scan_is_drawn_at_the_screens_own_size_and_its_picture_is_only_shown(self):
         # letters drawn small and enlarged three times came out in steps (2026-12-22); IdentScan opens a file dialog when clicked
         scan = (ROOT / "components/GhostScan.qml").read_text()

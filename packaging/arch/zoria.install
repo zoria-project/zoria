@@ -36,6 +36,14 @@ _zoria_login() {
     done
     return 0
 }
+# a shell of release 15 or older loads its files while they are being replaced, fails and keeps the old ones: once they are
+# all in place its main file is touched (its date stays), and it loads again. Newer shells wait by themselves (shell.qml).
+_zoria_reload() {
+    f="${ZORIA_INSTALL_ROOT:-}/usr/share/zoria/shell.qml"
+    [ -f "$f" ] && pgrep -f -- "-p /usr/share/zoria" >/dev/null 2>&1 || return 0
+    sleep 3
+    touch -c -r "$f" "$f"
+}
 pre_upgrade() { _zoria_login keep; }
 post_install() { _zoria_notes; }
-post_upgrade() { _zoria_login back; _zoria_notes; }
+post_upgrade() { _zoria_login back; _zoria_notes; _zoria_reload; }
