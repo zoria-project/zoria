@@ -37,7 +37,8 @@ Item {
             id: picture
             anchors.fill: parent
             source: Avatar.source
-            sourceSize: Qt.size(root.cells, root.cells)     // no larger than it is drawn: made small well, once
+            // no larger than it is drawn, in the screen's own pixels: made small well, once
+            sourceSize: Qt.size(Math.round(points.width * Screen.devicePixelRatio), Math.round(points.width * Screen.devicePixelRatio))
             fillMode: Image.PreserveAspectCrop
             autoTransform: true
             asynchronous: true

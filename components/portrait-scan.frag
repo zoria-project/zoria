@@ -31,7 +31,7 @@ void main() {
             float v = around((vec2(i, j) + 0.5) / 8.0, 0.02);
             low = min(low, v); high = max(high, v);
         }
-    vec2 cell = floor(qt_TexCoord0 * cells), at = (cell + 0.5) / cells;
+    vec2 cell = floor(qt_TexCoord0 * cells), at = qt_TexCoord0;      // the rows are cells, the photograph is not
     float v = clamp((light(at) - low) / max(high - low, 0.08), 0.0, 1.0);
     v = mix(v, 1.0 - v, flip) * 0.92 * texture(source, at).a;
     if (mod(cell.y, 3.0) > 1.5) v *= 0.72;
