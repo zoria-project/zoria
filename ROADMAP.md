@@ -2975,8 +2975,8 @@ GLOAM (58, 60) are outside this count.
     - A click on the portrait chooses another picture; without one it is the initial.
     Tests: `tests/control_scan.py`, `tests/launcher_scan.py`.
 
-217. **Settings: a light redo** (the user, 2026-12-22: "na pewno do roadmapy redo settingsów lekki"). After the freeze of
-     release 14, not during it. The window stays what it is (a program of its own, a page built when it is first turned to,
+217. **Settings: a light redo** (the user, 2026-12-22: "na pewno do roadmapy redo settingsów lekki"). Before the
+     freeze (the user, same day: "przed"), so it goes into release 14. The window stays what it is (a program of its own, a page built when it is first turned to,
      212); what changes is how it looks and how quickly a thing is found in it. First an inventory of the pages as they are:
      what is there twice, what sits on the wrong page, which names say nothing. Then mockups in two or three presets, the
      user picks, then code. No setting is removed and no key renamed without the user's word for each.
