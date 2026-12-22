@@ -93,6 +93,16 @@ inline QList<Hunk> hunks(const QStringList &a, const QStringList &b) {
     }
     return out;
 }
+// The line of the old text that a line of the new one is, or -1 when it is not in the old one.
+inline int lineBefore(const QList<Hunk> &list, int line) {
+    int shift = 0;
+    for (const auto &h : list) {
+        if (line < h.to) break;
+        if (line < h.to + h.size) return -1;
+        shift += h.count - h.size;
+    }
+    return line + shift;
+}
 // the old text with some of the changes made
 inline QStringList withHunks(const QStringList &before, const QStringList &after, const QList<Hunk> &list, const QList<bool> &taken) {
     QStringList out;

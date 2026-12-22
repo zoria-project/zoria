@@ -1387,6 +1387,11 @@ class Weles : public QMainWindow {
             #hunkWas { background: @was; border-top-left-radius: 7px; border-top-right-radius: 7px; }
             #hunkNow { background: @now; }
             #hunkIn { color: @fg; }
+            #commitCard { background: @chrome; border: 1px solid @line; border-radius: 8px; }
+            #commitCard QLabel { color: @dim; background: transparent; }
+            #commitCard QLabel#commitSay { color: @fg; }
+            #commitCard QPushButton { background: @hover; color: @fg; border: 0; border-radius: 7px; padding: 6px 12px; }
+            #commitCard QPushButton:hover, #commitCard QPushButton:focus { background: @press; }
             QDockWidget::title { background: @chrome; padding: 7px; color: @dim; }
 
             QSplitter::handle { background: @rule; }
@@ -1538,6 +1543,8 @@ class Weles : public QMainWindow {
             return;
         title(b);
         showSymbol();
+        showAuthor();
+        showFolds();
         auto c = b->textCursor();
         auto pos = QString("Ln %1, Col %2").arg(c.blockNumber() + 1).arg(c.positionInBlock() + 1);
         if (c.hasSelection())
@@ -2571,6 +2578,7 @@ class Weles : public QMainWindow {
         });
         p->start("git", {"--no-pager", "log", "--no-show-signature", "-100", "--format=%H%x09%as%x09%an%x09%s"});
     }
+    static QStringList diffOptions() { return {"--no-ext-diff", "--no-textconv", "--no-color", "--src-prefix=a/", "--dst-prefix=b/"}; }
     void showDiff(const QString &repo, const QString &title, const QStringList &args) {
         auto view = new QDialog(this);
         view->setAttribute(Qt::WA_DeleteOnClose);
@@ -3079,7 +3087,7 @@ class Weles : public QMainWindow {
             b->setFocus();
         });
         connect(todos, &QListWidget::itemClicked, todos, &QListWidget::itemActivated);
-        const QStringList opts{"--no-ext-diff", "--no-textconv", "--no-color", "--src-prefix=a/", "--dst-prefix=b/"};
+        const auto opts = diffOptions();
         connect(changes, &QListWidget::itemActivated, this, [this,opts](QListWidgetItem *item) {
             const auto path = item->data(Qt::UserRole).toString();
             const auto kind = item->data(Qt::UserRole+1).toString();
@@ -3087,10 +3095,8 @@ class Weles : public QMainWindow {
             if (kind == "open") { openGitLocation(repo, path, 1); return; }
             showDiff(repo, path, QStringList{"diff", "HEAD"} + opts << "--" << path);
         });
-        connect(commits, &QListWidget::itemActivated, this, [this,opts](QListWidgetItem *item) {
-            const auto hash = item->data(Qt::UserRole).toString();
-            showDiff(gitRoot(QDir(root).filePath(".git")), "Commit " + hash.left(12),
-                     QStringList{"show", "--no-show-signature", "--format=medium"} + opts + QStringList{hash, "--"});
+        connect(commits, &QListWidget::itemActivated, this, [this](QListWidgetItem *item) {
+            showCommit(gitRoot(QDir(root).filePath(".git")), item->data(Qt::UserRole).toString());
         });
     }
     // the file as the last commit has it: the marks in the gutter are what differs from that
@@ -3101,16 +3107,129 @@ class Weles : public QMainWindow {
         auto process = new QProcess(this);
         QPointer<Buffer> guard(b);
         process->setWorkingDirectory(QFileInfo(b->path).absolutePath());
-        connect(process, &QProcess::finished, this, [process, guard](int code) {
+        connect(process, &QProcess::finished, this, [this, process, guard](int code) {
             process->deleteLater();
             if (!guard)
                 return;
             const auto bytes = process->readAllStandardOutput();
             if (code || bytes.contains('\0') || !bytes.isValidUtf8()) guard->setHead(false);
             else guard->setHead(true, decode(bytes).split('\n'));
+            showAuthor();
         });
         connect(process, &QProcess::errorOccurred, process, &QObject::deleteLater);
         process->start("git", {"-c", "core.fsmonitor=false", "cat-file", "--filters", "HEAD:./" + QFileInfo(b->path).fileName()});
+    }
+    // ---- folding --------------------------------------------------------------------------------------------------
+    bool keepsFolds = true;
+    QToolButton *foldButton = new QToolButton;
+    void showFolds() {
+        const int n = current() ? current()->foldsShown() : 0;
+        foldButton->setText(QString("%1 folded").arg(n));
+        foldButton->setVisible(n > 0);
+    }
+    // They come back when the file is as it was: with another text the lines would be others.
+    void saveFolds(Buffer *b, const char *where = "folds/") {
+        if (!keepsFolds || b->path.isEmpty()) return;
+        QStringList lines;
+        for (const int n : b->foldedLines()) lines << QString::number(n);
+        if (lines.isEmpty()) return settings.remove(where + b->path);
+        settings.setValue(where + b->path, QStringList{weles::digest(b->bytes())} + lines);
+    }
+    void restoreFolds(Buffer *b, const char *where = "folds/") {
+        const auto kept = keepsFolds ? settings.value(where + b->path).toStringList() : QStringList();
+        if (kept.size() < 2 || kept.first() != weles::digest(b->bytes())) return;
+        QList<int> lines;
+        for (const auto &n : kept.mid(1)) lines << n.toInt();
+        b->foldLines(lines);
+    }
+    // ---- who wrote the line ---------------------------------------------------------------------------------------
+    // Off until asked for. The cursor's line is looked up in the last commit, one line at a time, and remembered.
+    QAction *authorAction = nullptr;
+    QTimer authorTimer;
+    QPointer<QProcess> authorProcess;
+    // the line of the last commit that the cursor is on; -1: not committed, -2: nothing to say
+    static int committedLine(Buffer *b) {
+        auto f = b->file();
+        if (f->path.isEmpty() || !f->headRead || repoOf(f->path).isEmpty()) return -2;
+        if (!f->hasHead) return -1;
+        const int line = weles::lineBefore(b->gitChanges, b->textCursor().blockNumber());
+        if (line == f->headLines.size() - 1 && f->headLines.last().isEmpty()) return -2;   // after the last line's end
+        return line < f->headLines.size() ? line : -2;
+    }
+    void showAuthor() {
+        if (!authorAction) return;
+        auto b = current();
+        for (auto v : views())
+            if (v != b || !authorAction->isChecked()) v->setNote({});
+        authorTimer.stop();
+        if (!b || !authorAction->isChecked()) return;
+        const int line = committedLine(b);
+        if (line < 0) return b->setNote(line == -1 ? "Not committed yet" : "");
+        if (const auto known = b->file()->authored.constFind(line); known != b->file()->authored.constEnd())
+            return b->setNote(known->hash.isEmpty() ? QString() : known->who + ", " + weles::howLongAgo(known->at, QDateTime::currentSecsSinceEpoch()) + " · " + known->say, true);
+        b->setNote({});
+        authorTimer.start();
+    }
+    // asks git, then calls back when the cursor is still on that line
+    void askAuthor(std::function<void()> then) {
+        QPointer<Buffer> b = current();
+        const int line = b ? committedLine(b) : -2;
+        if (line < 0) return;
+        auto file = b->file();
+        if (file->authored.contains(line)) return then();
+        if (authorProcess) authorProcess->kill();
+        auto p = new QProcess(this);
+        authorProcess = p;
+        p->setWorkingDirectory(QFileInfo(file->path).absolutePath());
+        const auto head = file->headLines;
+        connect(p, &QProcess::errorOccurred, p, &QObject::deleteLater);
+        connect(p, &QProcess::finished, this, [this, p, b, line, head, then](int code, QProcess::ExitStatus how) {
+            p->deleteLater();
+            if (how != QProcess::NormalExit || !b || b->file()->headLines != head) return;
+            b->file()->authored.insert(line, weles::authoredFrom(code ? QByteArray() : p->readAllStandardOutput()).value_or(weles::Authored{}));
+            if (b == current() && committedLine(b) == line) then();
+        });
+        const auto n = QString::number(line + 1);
+        p->start("git", {"--no-pager", "--literal-pathspecs", "-c", "core.fsmonitor=false", "blame", "--porcelain", "--no-textconv",
+                         "-L", n + "," + n, "HEAD", "--", "./" + QFileInfo(file->path).fileName()});
+    }
+    void switchAuthor(bool on) {
+        settings.setValue("lineAuthor", on);
+        showAuthor();
+        auto b = current();
+        if (!on || !b || center->currentWidget() == welcome) return;
+        if (b->file()->path.isEmpty() || repoOf(b->file()->path).isEmpty()) message("This file is not in a Git repository");
+    }
+    void openAuthor() {
+        auto b = current();
+        if (!b) return;
+        const int line = committedLine(b);
+        if (line == -1) return message("Not committed yet");
+        if (line < 0) return message(repoOf(b->file()->path).isEmpty() ? "This file is not in a Git repository" : "No commit has this line");
+        askAuthor([this] {
+            auto b = current();
+            const auto a = b->file()->authored.value(committedLine(b));
+            if (a.hash.isEmpty()) return message("Git does not know who wrote this line");
+            const auto repo = repoOf(b->file()->path);
+            auto card = b->openCommitCard(a);
+            card->open = [this, repo, a] { showCommit(repo, a.hash); };
+            card->copy = [this, a] { QApplication::clipboard()->setText(a.hash); message("Copied " + a.hash.left(12)); };
+            auto p = new QProcess(this);
+            p->setWorkingDirectory(repo);
+            QPointer<Buffer> view = b;
+            connect(p, &QProcess::errorOccurred, p, &QObject::deleteLater);
+            connect(p, &QProcess::finished, this, [p, view, card = QPointer<weles::CommitCard>(card), a](int code) {
+                p->deleteLater();
+                const int files = code ? 0 : int(p->readAllStandardOutput().count('\0'));
+                if (!files || !view || !card || card->isHidden() || !card->text().endsWith("\n" + a.hash.left(7))) return;
+                card->setSize(files);
+                view->placeCommitCard();
+            });
+            p->start("git", {"--no-pager", "-c", "core.fsmonitor=false", "diff-tree", "-r", "-m", "--first-parent", "--root", "--no-commit-id", "--name-only", "-z", a.hash});
+        });
+    }
+    void showCommit(const QString &repo, const QString &hash) {
+        showDiff(repo, "Commit " + hash.left(12), QStringList{"show", "--no-show-signature", "--format=medium"} + diffOptions() + QStringList{hash, "--"});
     }
     void refreshBranch() {
         branchButton->hide();
@@ -3969,6 +4088,7 @@ class Weles : public QMainWindow {
             const auto c = t->textCursor();
             const int anchor = c.anchor(), position = c.position(), scroll = t->verticalScrollBar()->value(), index = there->indexOf(t);
             const bool shown = there->currentWidget() == t;
+            const auto shut = t->foldedLines();
             t->part();
             {
                 const QScopedValueRollback quiet(moving, true);
@@ -3977,6 +4097,8 @@ class Weles : public QMainWindow {
                 dropPage(there, t);
                 if (shown) there->setCurrentWidget(b);
             }
+            b->unfoldAll();
+            b->foldLines(shut);
             QTextCursor to(b->document());
             to.setPosition(anchor);
             to.setPosition(position, QTextCursor::KeepAnchor);
@@ -3995,6 +4117,7 @@ class Weles : public QMainWindow {
         if (!b->path.isEmpty()) {
             watcher.removePath(b->path);
             settings.setValue("cursor/" + b->path, b->textCursor().position());
+            saveFolds(b);
         }
         if (themeDocument(b)) previewLookTimer.start();
 #ifdef WELES_ZORIA
@@ -4115,6 +4238,7 @@ class Weles : public QMainWindow {
 #endif
             const QScopedValueRollback quiet(moving, true);
             addPage(to, there);
+            there->foldLines(b->foldedLines());
             there->setTextCursor([&] { auto c = QTextCursor(there->document()); c.setPosition(b->textCursor().position()); return c; }());
             title(first);
         }
@@ -4547,6 +4671,8 @@ class Weles : public QMainWindow {
                         activate(left);
                         left->setCurrentWidget(b);
                         splitEditor();
+                        current()->unfoldAll();
+                        restoreFolds(current(), "foldsBeside/");
                     } else if (left->count() > 1) moveAcross(b);
                 }
         if (!split()) return;
@@ -4565,6 +4691,8 @@ class Weles : public QMainWindow {
             if (!b->path.isEmpty() && !b->newPath) {
                 open << b->path;
                 settings.setValue("cursor/" + b->path, b->textCursor().position());
+                saveFolds(b);
+                if (b->twin) saveFolds(b->twin, "foldsBeside/");
             }
         settings.setValue("session/files", open);
         QStringList other;
@@ -5537,6 +5665,13 @@ class Weles : public QMainWindow {
             if (editTarget == b) stopEdit();
         };
         vi->flashing = [b](const std::function<void()> &change) { b->flashing(change); };
+        vi->fold = [this, b](char what) {
+            const bool shut = b->foldedTo(b->textCursor().blockNumber()) >= 0;
+            if (what == 'M') b->foldAll();
+            else if (what == 'R') b->unfoldAll();
+            else if (what == 'o' || (what == 'a' && shut)) b->unfoldHere();
+            else if (!b->foldHere()) message("Nothing to fold here");
+        };
         vi->shift = [b](bool in) { b->indentLines(in); };
         vi->search = [this](bool) { openFind(false); };
         vi->searchNext = [this](bool backward) {
@@ -5872,6 +6007,15 @@ class Weles : public QMainWindow {
             updatePreview();
         });
         menus["View"]->addSeparator();
+        command("View", "Fold", {K("Ctrl+Shift+[")}, [this] { onBuffer([this](Buffer *b) { if (!b->foldHere()) message("Nothing to fold here"); }); });
+        command("View", "Unfold", {K("Ctrl+Shift+]")}, [this] { onBuffer([this](Buffer *b) { if (!b->unfoldHere()) message("Nothing is folded here"); }); });
+        command("View", "Fold All", {K("Ctrl+K, Ctrl+0")}, [this] { onBuffer([this](Buffer *b) { if (!b->foldAll()) message("Nothing to fold in this file"); }); });
+        command("View", "Unfold All", {K("Ctrl+K, Ctrl+9")}, [this] { onBuffer([](Buffer *b) { b->unfoldAll(); }); });
+        authorAction = toggle("View", "Line Author", {K("Ctrl+K, Ctrl+B")}, settings.value("lineAuthor", false).toBool(), [this](bool on) { switchAuthor(on); });
+        command("View", "Commit of This Line…", {}, [this] { openAuthor(); });
+        authorTimer.setSingleShot(true);
+        authorTimer.setInterval(120);
+        connect(&authorTimer, &QTimer::timeout, this, [this] { askAuthor([this] { showAuthor(); }); });
         wrapAction = toggle("View", "Word Wrap", {K("Alt+Z")}, settings.value("wrap", false).toBool(), [this](bool on) {
             settings.setValue("wrap", on);
             for (auto b : views())
@@ -6314,11 +6458,11 @@ class Weles : public QMainWindow {
         statusBar()->addWidget(diagButton);
         statusBar()->addWidget(hints);
         hints->hide();
-        for (auto b : {serverButton, posButton, indentButton, eolButton, langButton, styleButton})
+        for (auto b : {foldButton, serverButton, posButton, indentButton, eolButton, langButton, styleButton})
             statusBar()->addPermanentWidget(b);
         statusBar()->addPermanentWidget(viLabel);   // permanent: a passing message does not cover the mode
         viLabel->hide();
-        for (auto b : {diagButton, branchButton, serverButton, langButton, indentButton, eolButton, posButton, styleButton}) {
+        for (auto b : {foldButton, diagButton, branchButton, serverButton, langButton, indentButton, eolButton, posButton, styleButton}) {
             b->setAutoRaise(true);
             b->setFocusPolicy(Qt::NoFocus);
         }
@@ -6335,6 +6479,9 @@ class Weles : public QMainWindow {
         connect(styleButton, &QToolButton::clicked, this, [this] { current() && current()->notes.size() ? showPanel(0) : pickConvention(); });
         connect(langButton, &QToolButton::clicked, this, [this] { pickLanguage(); });
         connect(indentButton, &QToolButton::clicked, this, [this] { pickIndent(); });
+        foldButton->setToolTip("Show every line");
+        foldButton->hide();
+        connect(foldButton, &QToolButton::clicked, this, [this] { onBuffer([](Buffer *b) { b->unfoldAll(); }); });
         connect(posButton, &QToolButton::clicked, this, [this] { palette->open(":"); });
         connect(eolButton, &QToolButton::clicked, this, [this] { toggleLineEnds(); });
     }
@@ -6383,7 +6530,9 @@ public:
             refresh();
             if (b->cursors() == 2) message("Esc keeps the first cursor");
         };
-        b->unsavedChanged = [this, b] { if (b == current()) showUnsaved(); };
+        b->foldsChanged = [this, b] { if (b == current()) showFolds(); };
+        b->unsavedChanged = [this, b] { if (b == current()) { showUnsaved(); showAuthor(); } };
+        b->noteClicked = [this] { openAuthor(); };
         connect(b, &Buffer::cursorPositionChanged, this, [this, b] {
             if (b == current())
                 refresh();
@@ -6502,6 +6651,7 @@ public:
                 b->setTextCursor(c);
                 QTimer::singleShot(0, b, [b] { b->centerCursor(); });
             }
+            restoreFolds(b);
             if (!creating) {
                 remember(path);
                 watch(path);

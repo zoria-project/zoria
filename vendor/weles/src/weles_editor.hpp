@@ -4,6 +4,7 @@
 // line operations, an inline completion list, hover and drag-and-drop of files).
 #pragma once
 #include "apptheme.hpp"
+#include "weles_fold.hpp"
 #include "weles_git.hpp"
 #include "weles_project.hpp"
 #include "weles_style.hpp"
@@ -162,7 +163,7 @@ class Buffer : public QPlainTextEdit {
 
     qreal space() const { return QFontMetricsF(font()).horizontalAdvance(' '); }
     int margin() const {
-        return fontMetrics().horizontalAdvance('0') * qMax(3, int(QString::number(blockCount()).size())) + 34;
+        return fontMetrics().horizontalAdvance('0') * qMax(3, int(QString::number(blockCount()).size())) + 48;
     }
     void layoutMargin() {
         int width = margin();
@@ -181,7 +182,7 @@ class Buffer : public QPlainTextEdit {
         p.setFont(font());
         const auto current = textCursor().block();
         const QColor added("#4fb46e"), changed("#4f94d4"), removed(theme.critical), pending(theme.amber);
-        const int numbers = gutter.width() - 18;
+        const int numbers = gutter.width() - 32;
         for (auto block = firstVisibleBlock(); block.isValid(); block = block.next()) {
             const auto geo = blockBoundingGeometry(block).translated(contentOffset());
             if (geo.top() >= gutter.height())
@@ -198,10 +199,19 @@ class Buffer : public QPlainTextEdit {
                 p.setBrush(colour);
                 p.drawPolygon(arrow);
             };
+            // what a fold hides is marked on the line that is left of it
+            const int last = foldedTo(line);
+            const auto pendingIn = [&] {
+                const auto it = std::lower_bound(unsaved.lines.begin(), unsaved.lines.end(), line);
+                return it != unsaved.lines.end() && *it <= last;
+            };
+            auto mark = git.value(line);
+            for (int i = line + 1; i <= last && mark != 'M'; ++i)
+                if (const auto m = git.value(i); !m.isNull()) mark = m == 'A' && (mark == 'A' || mark.isNull()) ? 'A' : 'M';
             // a wide bar: not saved yet. A thin line: saved, and different from the last commit.
-            if (std::binary_search(unsaved.lines.begin(), unsaved.lines.end(), line))
+            if (pendingIn())
                 p.fillRect(2, y, 3, h, pending);
-            else if (const auto mark = git.value(line); mark == 'A' || mark == 'M')
+            else if (mark == 'A' || mark == 'M')
                 p.fillRect(2, y, 1, h, mark == 'A' ? added : changed);
             else if (mark == 'D')
                 cut(y, removed);
@@ -209,13 +219,25 @@ class Buffer : public QPlainTextEdit {
                 cut(y, pending);
             else if (!block.next().isValid() && unsaved.cuts.contains(line + 1))
                 cut(y + h, pending);
-            if (errorLines.contains(line)) {
-                int s = errorLines[line];
+            if (last > line || overGutter)
+                if (last > line || regionAt(block).last > line) {
+                    const qreal x = gutter.width() - 9, m = y + fontMetrics().height() / 2.0 + 0.5;
+                    p.setRenderHint(QPainter::Antialiasing);
+                    p.setPen(QPen(last > line ? QColor(theme.accent) : weles::blend(base, text, line == arrowLine ? 0.9 : 0.55), 1.5, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+                    p.drawPolyline(last > line ? QPolygonF{{x - 1.5, m - 4}, {x + 2.5, m}, {x - 1.5, m + 4}} : QPolygonF{{x - 4, m - 2}, {x, m + 2}, {x + 4, m - 2}});
+                    p.setRenderHint(QPainter::Antialiasing, false);
+                }
+            int worst = errorLines.value(line);
+            if (last > line)
+                for (auto it = errorLines.cbegin(); it != errorLines.cend(); ++it)
+                    if (it.key() > line && it.key() <= last) worst = worst ? qMin(worst, it.value()) : it.value();
+            if (worst) {
+                int s = worst;
                 QColor dot = diagnosticColor(s);
                 p.setPen(Qt::NoPen);
                 p.setBrush(dot);
                 p.setRenderHint(QPainter::Antialiasing);
-                p.drawEllipse(QPointF(gutter.width() - 9.5, y + fontMetrics().height() / 2.0), 3.2, 3.2);
+                p.drawEllipse(QPointF(gutter.width() - 23.5, y + fontMetrics().height() / 2.0), 3.2, 3.2);
                 p.setRenderHint(QPainter::Antialiasing, false);
             }
         }
@@ -227,8 +249,27 @@ class Buffer : public QPlainTextEdit {
             paintGutter();
             return true;
         }
+        if (e->type() == QEvent::Enter || e->type() == QEvent::Leave) {
+            overGutter = e->type() == QEvent::Enter;
+            arrowLine = -1;
+            gutter.update();
+            return false;
+        }
+        if (e->type() == QEvent::MouseMove) {
+            const auto at = static_cast<QMouseEvent *>(e)->position();
+            const int line = overArrow(at.x()) ? cursorForPosition(QPoint(0, int(at.y()))).blockNumber() : -1;
+            if (line != arrowLine) {
+                arrowLine = line;
+                gutter.update();
+            }
+            return false;
+        }
         if (e->type() == QEvent::ToolTip) {
             auto he = static_cast<QHelpEvent *>(e);
+            if (const auto block = cursorForPosition(QPoint(0, he->pos().y())).block(); overArrow(he->pos().x()) && regionAt(block).last >= 0) {
+                QToolTip::showText(he->globalPos(), foldedTo(block.blockNumber()) >= 0 ? "Show the lines again" : "Fold these lines", &gutter);
+                return true;
+            }
             if (he->pos().x() <= 12 && changeAt(cursorForPosition(QPoint(0, he->pos().y())).blockNumber()) >= 0)
                 QToolTip::showText(he->globalPos(), "Changed since the last commit · click to see what was here", &gutter);
             else
@@ -243,6 +284,11 @@ class Buffer : public QPlainTextEdit {
                 return true;
             }
             auto block = c.block();
+            if (const bool shut = foldedTo(block.blockNumber()) >= 0; overArrow(me->position().x()) || (shut && me->position().x() <= 12)) {
+                if (shut) unfoldAt(block.blockNumber());
+                else foldLines({block.blockNumber()});
+                if (shut || regionAt(block).last >= 0) return true;
+            }
             c.setPosition(block.position());
             c.setPosition(block.next().isValid() ? block.next().position() : block.position() + block.length() - 1,
                           QTextCursor::KeepAnchor);
@@ -263,6 +309,8 @@ class Buffer : public QPlainTextEdit {
             const auto geo = blockBoundingGeometry(block).translated(contentOffset());
             if (geo.top() > viewport()->height())
                 break;
+            if (!block.isVisible())
+                continue;
             const int line = block.blockNumber();
             if (std::binary_search(flash.lines.begin(), flash.lines.end(), line))
                 p.fillRect(QRectF(0, geo.top(), viewport()->width(), geo.height()), lit);
@@ -277,6 +325,8 @@ class Buffer : public QPlainTextEdit {
         QPainter p(viewport());
         paintFlash(p);
         paintCursors(p);
+        paintFolds(p);
+        paintNote(p);
         if (!ghost.isEmpty()) {
             p.save();
             p.setPen(palette().color(QPalette::PlaceholderText));
@@ -324,6 +374,193 @@ class Buffer : public QPlainTextEdit {
                 p.drawLine(QLineF(x, geo.top(), x, geo.bottom()));
             }
         }
+    }
+
+    // ---- folded lines -------------------------------------------------------------------------------------------
+    bool overGutter = false, chipHeld = false, settling = false;
+    int arrowLine = -1;
+    bool overArrow(qreal x) const { return x >= gutter.width() - 18; }
+    struct Fold {
+        QTextCursor head, last;   // in the line that is left, and in the last one hidden
+        size_t inside = 0;        // the hidden text, to notice a change in it
+    };
+    QList<Fold> folds;
+    bool hides = false;           // some lines are not shown
+    QHash<int, int> shut;         // folded line → the last one it hides, as `folds` say
+    int inSight = 0;              // folds that are not inside another
+    mutable QHash<int, weles::Region> regions;   // worked out so far, for this revision of the text
+    mutable int regionsOf = -1;
+
+    QFont chipFont() const {
+        auto f = QApplication::font();
+        f.setPixelSize(qMax(9, font().pixelSize() - 2));
+        return f;
+    }
+    void paintFolds(QPainter &p) {
+        if (!hides) return;
+        const auto base = palette().color(QPalette::Base), text = palette().color(QPalette::Text);
+        for (auto head = firstVisibleBlock(); head.isValid(); head = head.next()) {
+            if (!head.isVisible()) continue;
+            const auto geo = blockBoundingGeometry(head).translated(contentOffset());
+            if (geo.top() > viewport()->height()) break;
+            const int last = foldedTo(head.blockNumber());
+            if (last < 0) continue;
+            const auto c = chipOf(head, last);
+            const bool held = chipHeld && c.rect.contains(viewport()->mapFromGlobal(QCursor::pos()));
+            p.save();
+            p.setRenderHint(QPainter::Antialiasing);
+            p.setPen(held ? QColor(theme.accent) : weles::blend(base, text, 0.28));
+            p.setBrush(base);
+            p.drawRoundedRect(QRectF(c.rect).adjusted(0.5, 0.5, -0.5, -0.5), 5, 5);
+            p.setFont(chipFont());
+            p.setPen(weles::blend(base, text, held ? 0.95 : 0.62));
+            p.drawText(c.rect, Qt::AlignCenter, c.text);
+            if (!c.tail.isEmpty()) {
+                p.setFont(font());
+                p.setPen(text);
+                p.drawText(QRect(c.rect.right() + 1 + int(space()), qRound(geo.top()), c.right - c.rect.right() + 4, fontMetrics().height()),
+                           Qt::AlignLeft | Qt::AlignVCenter | Qt::TextSingleLine, c.tail);
+            }
+            p.restore();
+        }
+    }
+    int chipAt(QPoint at) const {   // the line whose mark is there, or -1
+        if (!hides) return -1;
+        const auto head = cursorForPosition(at).block();
+        const int last = foldedTo(head.blockNumber());
+        return last >= 0 && chipOf(head, last).rect.contains(at) ? head.blockNumber() : -1;
+    }
+    weles::Region workOut(const QTextBlock &head) const {
+#ifdef WELES_SYNTAX
+        const auto def = highlighter->definition();
+        if (def.isValid() && !def.indentationBasedFoldingEnabled() && def.foldingEnabled()) {
+            if (!highlighter->startsFoldingRegion(head)) return {};
+            const auto end = highlighter->findFoldingRegionEnd(head);
+            if (!end.isValid()) return {};
+            // the line that ends one block and begins the next ("} else {") stays
+            const bool next = highlighter->startsFoldingRegion(end);
+            return {end.blockNumber() - (next ? 1 : 0), !next};
+        }
+#endif
+        return weles::indentRegion(head, tab());
+    }
+    template <class F> void hold(F f) {   // the text's cursor is moved by the folding itself
+        const bool was = settling;
+        settling = true;
+        f();
+        settling = was;
+    }
+    size_t insideOf(int from, int to) const {
+        size_t h = 0;
+        auto b = document()->findBlockByNumber(from);
+        for (int n = from; b.isValid() && n <= to; b = b.next(), ++n) h = qHash(b.text(), h * 31 + 1);
+        return h;
+    }
+    // shows and hides the lines as `folds` say; the text on the screen stays where it is
+    void settle() {
+        std::sort(folds.begin(), folds.end(), [](const Fold &a, const Fold &b) { return a.head.position() < b.head.position(); });
+        if (folds.isEmpty() && !hides) return;
+        shut.clear();
+        inSight = 0;
+        QList<QPair<int, int>> lines;
+        for (const auto &f : folds) lines.append({f.head.blockNumber(), f.last.blockNumber()});
+        auto top = firstVisibleBlock();
+        int until = -1;
+        qsizetype next = 0;
+        bool any = false;
+        int line = 0;
+        for (auto b = document()->begin(); b.isValid(); b = b.next(), ++line) {
+            const bool show = line > until;
+            for (; next < lines.size() && lines[next].first <= line; ++next) {
+                until = qMax(until, lines[next].second);
+                shut.insert(lines[next].first, lines[next].second);
+                inSight += show;
+            }
+            if (b.isVisible() == show) continue;
+            b.setVisible(show);
+            b.setLineCount(show ? qMax(1, b.layout()->lineCount()) : 0);
+            any = true;
+        }
+        hides = !folds.isEmpty();
+        if (any) {
+            while (top.isValid() && !top.isVisible()) top = top.previous();
+            const auto layout = document()->documentLayout();
+            emit layout->documentSizeChanged(layout->documentSize());
+            if (top.isValid()) verticalScrollBar()->setValue(top.firstLineNumber());
+            viewport()->update();
+            gutter.update();
+            decorateTimer.start();
+        }
+        if (foldsChanged) foldsChanged();
+    }
+    // the text changed: a fold whose lines did is opened, so nothing is written where it cannot be seen
+    void refold() {
+        if (folds.isEmpty() && !hides) return;
+        for (auto i = folds.size() - 1; i >= 0; --i) {
+            auto &f = folds[i];
+            const int head = f.head.blockNumber(), last = f.last.blockNumber();
+            const bool twice = i > 0 && folds[i - 1].head.blockNumber() == head;
+            const auto now = insideOf(head + 1, last);
+            if (twice || last <= head || regionAt(f.head.block()).last != last || (now != f.inside && !repeating)) folds.removeAt(i);
+            else f.inside = now;
+        }
+        settle();
+    }
+    void reveal() {   // the lines the cursors are on
+        if (!hides || settling) return;
+        QList<int> at;
+        if (!textCursor().block().isVisible()) at << textCursor().blockNumber();
+        for (const auto &c : more)
+            if (!c.block().isVisible()) at << c.blockNumber();
+        if (at.isEmpty()) return;
+        folds.removeIf([&](const Fold &f) {
+            return std::any_of(at.begin(), at.end(), [&](int n) { return n > f.head.blockNumber() && n <= f.last.blockNumber(); });
+        });
+        settle();
+    }
+    // arrows go over what is folded
+    bool stepOver(QKeyEvent *e) {
+        const bool right = e->matches(QKeySequence::MoveToNextChar) || e->matches(QKeySequence::SelectNextChar),
+                   left = e->matches(QKeySequence::MoveToPreviousChar) || e->matches(QKeySequence::SelectPreviousChar),
+                   down = e->matches(QKeySequence::MoveToNextLine) || e->matches(QKeySequence::SelectNextLine),
+                   up = e->matches(QKeySequence::MoveToPreviousLine) || e->matches(QKeySequence::SelectPreviousLine);
+        const bool select = e->modifiers() & Qt::ShiftModifier;
+        auto c = textCursor();
+        if (!(right || left || up || down) || (c.hasSelection() && !select && (right || left))) return false;
+        const auto mode = select ? QTextCursor::KeepAnchor : QTextCursor::MoveAnchor;
+        if (up || down) {
+            c.setVisualNavigation(true);
+            if (!c.movePosition(down ? QTextCursor::Down : QTextCursor::Up, mode)) return false;
+        } else {
+            if (right ? !c.atBlockEnd() : !c.atBlockStart()) return false;
+            auto b = right ? c.block().next() : c.block().previous();
+            if (!b.isValid() || b.isVisible()) return false;
+            while (b.isValid() && !b.isVisible()) b = right ? b.next() : b.previous();
+            if (!b.isValid()) return true;
+            c.setPosition(right ? b.position() : b.position() + b.length() - 1, mode);
+        }
+        setTextCursor(c);
+        ensureCursorVisible();
+        return true;
+    }
+
+    // ---- who wrote the line -------------------------------------------------------------------------------------
+    // after the end of the cursor's line, in the window's own type
+    void paintNote(QPainter &p) {
+        const auto r = noteRect();
+        if (r.isEmpty()) return;
+        p.save();
+        p.setFont(noteFont());
+        const auto base = palette().color(QPalette::Base), text = palette().color(QPalette::Text);
+        p.setPen(noteHeld ? text : weles::blend(base, text, 0.5));
+        p.drawText(r, Qt::AlignVCenter | Qt::AlignLeft | Qt::TextSingleLine, p.fontMetrics().elidedText(note, Qt::ElideRight, r.width()));
+        p.restore();
+    }
+    void holdNote(bool on) {
+        if (on == noteHeld) return;
+        noteHeld = on;
+        viewport()->setCursor(on ? Qt::PointingHandCursor : Qt::IBeamCursor);
+        viewport()->update();
     }
 
     // ---- typing -------------------------------------------------------------------------------------------------
@@ -482,6 +719,7 @@ class Buffer : public QPlainTextEdit {
         keeping = was;
     }
     void moreChanged() {
+        reveal();
         decorateTimer.start();
         viewport()->update();
         if (cursorsChanged) cursorsChanged();
@@ -585,7 +823,10 @@ class Buffer : public QPlainTextEdit {
             if (e->matches(s.key)) {
                 eachCursor(Move, [&](C &c, int) {
                     if (c.hasSelection() && !s.select && (s.op == C::Left || s.op == C::Right)) c.setPosition(s.op == C::Left ? c.selectionStart() : c.selectionEnd());
-                    else c.movePosition(s.op, s.select ? C::KeepAnchor : C::MoveAnchor);
+                    else {
+                        c.setVisualNavigation(true);
+                        c.movePosition(s.op, s.select ? C::KeepAnchor : C::MoveAnchor);
+                    }
                 });
                 return true;
             }
@@ -722,6 +963,7 @@ class Buffer : public QPlainTextEdit {
             }
         }
         if (!more.isEmpty() && keyForEach(e, mods)) return;
+        if (hides && more.isEmpty() && stepOver(e)) return;
         const QString typed = e->text();
         if (mods == Qt::NoModifier || mods == Qt::ShiftModifier) {
             switch (e->key()) {
@@ -775,8 +1017,29 @@ class Buffer : public QPlainTextEdit {
             hidePopup();
         QPlainTextEdit::focusOutEvent(e);
     }
+    void mouseMoveEvent(QMouseEvent *e) override {
+        QPlainTextEdit::mouseMoveEvent(e);
+        const bool chip = hides && !e->buttons() && chipAt(e->pos()) >= 0;
+        if (chip != chipHeld) {
+            chipHeld = chip;
+            viewport()->setCursor(chip ? Qt::PointingHandCursor : Qt::IBeamCursor);
+            viewport()->update();
+        }
+        holdNote(noteClicked && noteOpens && !e->buttons() && noteRect().contains(e->pos()));
+    }
     void mousePressEvent(QMouseEvent *e) override {
         hidePopup();
+        if (const int line = e->button() == Qt::LeftButton ? chipAt(e->pos()) : -1; line >= 0) {
+            unfoldAt(line);
+            e->accept();
+            return;
+        }
+        if (e->button() == Qt::LeftButton && !e->modifiers() && noteClicked && noteOpens && noteRect().contains(e->pos())) {
+            holdNote(false);
+            noteClicked();
+            e->accept();
+            return;
+        }
         if (e->button() == Qt::LeftButton && e->modifiers() == Qt::AltModifier && !viKeys) {
             toggleCursor(cursorForPosition(e->pos()));
             e->accept();
@@ -794,6 +1057,13 @@ class Buffer : public QPlainTextEdit {
         QPlainTextEdit::mousePressEvent(e);
     }
     bool viewportEvent(QEvent *e) override {
+        if (e->type() == QEvent::Leave) {
+            holdNote(false);
+            if (chipHeld) {
+                chipHeld = false;
+                viewport()->update();
+            }
+        }
         if (e->type() == QEvent::ToolTip) {
             auto he = static_cast<QHelpEvent *>(e);
             auto c = cursorForPosition(he->pos());
@@ -1094,6 +1364,34 @@ public:
     QList<weles::Hunk> gitChanges;   // from the last commit to the text as it is now
     std::function<void(int)> changeClicked;
     weles::HunkCard *hunkCard = nullptr;
+    weles::CommitCard *commitCard = nullptr;
+    QString note;                          // who wrote the cursor's line
+    bool noteOpens = false, noteHeld = false, headRead = false;
+    std::function<void()> noteClicked;
+    QHash<int, weles::Authored> authored;  // line of the last commit's text → who wrote it, as far as it was asked
+    QRect noteRect() const {
+        if (note.isEmpty() || !ghost.isEmpty()) return {};
+        auto end = textCursor();
+        end.movePosition(QTextCursor::EndOfBlock);
+        const auto at = cursorRect(end);
+        const QFontMetrics fm(noteFont());
+        const int shut = foldedTo(end.blockNumber());
+        const int left = (shut >= 0 ? chipOf(end.block(), shut).right : at.right()) + 28, room = viewport()->width() - left - 8;
+        if (room < 80) return {};
+        return {left, at.top(), qMin(room, fm.horizontalAdvance(note) + 2), at.height()};
+    }
+    QFont noteFont() const {
+        auto f = QApplication::font();
+        f.setPixelSize(qMax(9, font().pixelSize() - 1));
+        return f;
+    }
+    void setNote(const QString &text, bool opens = false) {
+        if (note == text && noteOpens == opens) return;
+        note = text;
+        noteOpens = opens;
+        if (!opens) holdNote(false);
+        viewport()->update();
+    }
     QHash<int, QChar> git;   // line → 'A' added, 'M' modified, 'D' lines removed above
     QRegularExpression findPattern;
     std::function<void()> route, definition;
@@ -1113,6 +1411,8 @@ public:
         setCursorWidth(2);
         document()->setDocumentMargin(10);
         gutter.installEventFilter(this);
+        gutter.setMouseTracking(true);
+        gutter.setObjectName("gutter");
         gutter.setCursor(Qt::PointingHandCursor);
         popup->setObjectName("completion");
         popup->setFocusPolicy(Qt::NoFocus);
@@ -1148,10 +1448,12 @@ public:
         connect(this, &Buffer::selectionChanged, this, [this] { if (!keeping) wholeWord = false; });
         connect(this, &Buffer::cursorPositionChanged, this, [this] {
             if (!keeping) oneCursor();
+            reveal();
             gutter.update();
             decorateTimer.start();
         });
         connect(this, &Buffer::textChanged, this, [this] {
+            refold();
             decorateTimer.start();
             unsavedTimer.start(blockCount() > 5000 ? 150 : 0);
         });
@@ -1165,6 +1467,7 @@ public:
             flash = {};
             viewport()->update();
         });
+        connect(horizontalScrollBar(), &QScrollBar::valueChanged, this, [this] { if (!note.isEmpty()) viewport()->update(); });
         connect(verticalScrollBar(), &QScrollBar::valueChanged, this, [this] {
             hidePopup();
             decorateTimer.start();
@@ -1222,6 +1525,8 @@ public:
         }
         highlighter->setDefinition(def);
         highlighter->rehighlight();
+        regionsOf = -1;
+        refold();
 #endif
     }
     QString syntaxLabel() const {
@@ -1341,7 +1646,9 @@ public:
     }
     void setHead(bool known, const QStringList &text = {}) {
         hasHead = known;
+        headRead = true;
         headLines = text;
+        authored.clear();
         markGit();
         told();
     }
@@ -1373,6 +1680,7 @@ public:
             connect(horizontalScrollBar(), &QScrollBar::valueChanged, hunkCard, &QWidget::hide);
         }
         const auto h = gitChanges[change];
+        if (commitCard) commitCard->hide();
         hunkCard->fill(headLines.mid(h.from, h.count), lines().mid(h.to, h.size), font(), tab());
         hunkCard->setFixedWidth(qBound(240, viewport()->width() - 40, 620));
         hunkCard->adjustSize();
@@ -1388,6 +1696,31 @@ public:
         hunkCard->raise();
         hunkCard->setFocus();
         return hunkCard;
+    }
+    weles::CommitCard *openCommitCard(const weles::Authored &a) {
+        if (!commitCard) {
+            commitCard = new weles::CommitCard(viewport());
+            commitCard->closed = [this] { setFocus(); };
+            connect(document(), &QTextDocument::contentsChanged, commitCard, &QWidget::hide);
+            connect(this, &QPlainTextEdit::cursorPositionChanged, commitCard, &QWidget::hide);
+            connect(verticalScrollBar(), &QScrollBar::valueChanged, commitCard, &QWidget::hide);
+            connect(horizontalScrollBar(), &QScrollBar::valueChanged, commitCard, &QWidget::hide);
+        }
+        if (hunkCard) hunkCard->hide();
+        commitCard->fill(a);
+        commitCard->setFixedWidth(qBound(220, viewport()->width() - 40, 420));
+        placeCommitCard();
+        commitCard->show();
+        commitCard->raise();
+        commitCard->setFocus();
+        return commitCard;
+    }
+    void placeCommitCard() {
+        commitCard->adjustSize();
+        const auto line = blockBoundingGeometry(textCursor().block()).translated(contentOffset());
+        int y = qRound(line.bottom()) + 3;
+        if (y + commitCard->height() > viewport()->height()) y = qMax(2, qRound(line.top()) - commitCard->height() - 3);
+        commitCard->move(8, y);
     }
     // the lines of one change as they were in the last commit
     void putBack(int change) {
@@ -1559,6 +1892,108 @@ public:
                            : option.flags() & ~QTextOption::ShowTabsAndSpaces);
         document()->setDefaultTextOption(option);
     }
+    // ---- folding ------------------------------------------------------------------------------------------------
+    std::function<void()> foldsChanged;
+    // the mark after a folded line, and where what is drawn after it ends
+    struct Chip { QRect rect; QString text, tail; int right = 0; };
+    Chip chipOf(const QTextBlock &head, int last) const {
+        const auto region = regionAt(head);
+        const int n = last - head.blockNumber() - (region.tail ? 1 : 0);
+        Chip c;
+        c.text = QString("⋯ %1 line%2").arg(n).arg(n == 1 ? "" : "s");
+        QTextCursor end(head);
+        end.movePosition(QTextCursor::EndOfBlock);
+        const auto at = cursorRect(end);
+        const int h = qMin(at.height(), QFontMetrics(chipFont()).height() + 2);
+        c.rect = {at.left() + 9, at.top() + (at.height() - h) / 2, QFontMetrics(chipFont()).horizontalAdvance(c.text) + 16, h};
+        c.right = c.rect.right();
+        if (region.tail) {
+            c.tail = document()->findBlockByNumber(last).text().trimmed().left(60);
+            c.right += int(space()) + fontMetrics().horizontalAdvance(c.tail);
+        }
+        return c;
+    }
+    int middleOf(int line) const { return int(blockBoundingGeometry(document()->findBlockByNumber(line)).translated(contentOffset()).center().y()); }
+    // what folding this line would hide
+    weles::Region regionAt(const QTextBlock &head) const {
+        if (regionsOf != document()->revision()) {
+            regions.clear();
+            regionsOf = document()->revision();
+        }
+        const int line = head.blockNumber();
+        if (const auto known = regions.constFind(line); known != regions.constEnd()) return *known;
+        auto r = workOut(head);
+        if (r.last - line - (r.tail ? 1 : 0) < 1) r = {};
+        regions.insert(line, r);
+        return r;
+    }
+    int foldedTo(int line) const {   // the last line hidden under this one, or -1
+        return hides ? shut.value(line, -1) : -1;
+    }
+    QList<int> foldedLines() const {
+        QList<int> out;
+        for (const auto &f : folds) out << f.head.blockNumber();
+        return out;
+    }
+    int foldsShown() const { return hides ? inSight : 0; }   // not counting the ones inside another
+    bool foldLines(const QList<int> &lines) {
+        const auto before = folds.size();
+        QSet<int> had;
+        for (const auto &f : folds) had.insert(f.head.blockNumber());
+        for (const int line : lines) {
+            const auto head = document()->findBlockByNumber(line);
+            if (!head.isValid() || had.contains(line)) continue;
+            const auto r = regionAt(head);
+            if (r.last < 0) continue;
+            had.insert(line);
+            folds.append({QTextCursor(head), QTextCursor(document()->findBlockByNumber(r.last)), insideOf(line + 1, r.last)});
+        }
+        if (folds.size() == before) return false;
+        hold([&] {   // a cursor inside goes to the line that is left
+            settle();
+            const auto away = [](const QTextCursor &c) {
+                return !c.block().isVisible() || !c.document()->findBlock(c.anchor()).isVisible();
+            };
+            if (std::any_of(more.begin(), more.end(), away)) oneCursor();
+            if (auto c = textCursor(); away(c)) {
+                auto b = c.block();
+                while (b.isValid() && !b.isVisible()) b = b.previous();
+                if (b != c.block()) c.setPosition(b.position() + b.length() - 1);
+                else c.clearSelection();
+                setTextCursor(c);
+            }
+        });
+        return true;
+    }
+    bool unfoldAt(int line) {
+        if (!folds.removeIf([&](const Fold &f) { return f.head.blockNumber() == line; })) return false;
+        settle();
+        return true;
+    }
+    void unfoldAll() {
+        folds.clear();
+        settle();
+    }
+    // a bracket on the line below belongs to this one
+    QTextBlock opening(const QTextBlock &b) const {
+        const auto next = b.next();
+        return regionAt(b).last < 0 && next.isValid() && next.isVisible() && next.text().trimmed().startsWith('{') ? next : b;
+    }
+    bool foldHere() {
+        const int line = textCursor().blockNumber();
+        const auto own = opening(textCursor().block());
+        if (foldLines({own.blockNumber()})) return true;
+        for (auto b = textCursor().block().previous(); b.isValid(); b = b.previous())
+            if (b.isVisible() && regionAt(b).last >= line) return foldLines({b.blockNumber()});
+        return false;
+    }
+    bool unfoldHere() { return unfoldAt(textCursor().blockNumber()) || unfoldAt(opening(textCursor().block()).blockNumber()); }
+    bool foldAll() {
+        QList<int> lines;
+        for (auto b = document()->begin(); b.isValid(); b = b.next())
+            if (regionAt(b).last >= 0) lines << b.blockNumber();
+        return foldLines(lines);
+    }
     void refreshGutter() { gutter.update(); viewport()->update(); told(); }
 
     // ---- completion API -----------------------------------------------------------------------------------------
@@ -1639,7 +2074,8 @@ public:
         }
         for (const auto &c : more)
             if (dir > 0 ? c.position() > edge.position() : c.position() < edge.position()) edge = c;
-        const auto block = dir > 0 ? edge.block().next() : edge.block().previous();
+        auto block = dir > 0 ? edge.block().next() : edge.block().previous();
+        while (block.isValid() && !block.isVisible()) block = dir > 0 ? block.next() : block.previous();
         if (!block.isValid() || cursors() >= most) return;
         const auto text = block.text();
         int col = 0;

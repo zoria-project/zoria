@@ -5,6 +5,7 @@
 #include "weles_lines.hpp"
 #include <QtWidgets>
 #include <functional>
+#include <optional>
 
 namespace weles {
 
@@ -79,6 +80,93 @@ inline QString whyNot(const QString &said) {
     }
     return "Git did not commit";
 }
+
+// who wrote one line, and in which commit
+struct Authored {
+    QString hash, who, say;
+    qint64 at = 0;
+};
+// git blame --porcelain, one line of it
+inline std::optional<Authored> authoredFrom(const QByteArray &out) {
+    Authored a;
+    for (const auto &line : out.split('\n')) {
+        if (line.startsWith('\t')) break;
+        const auto text = QString::fromUtf8(line);
+        if (a.hash.isEmpty()) a.hash = text.section(' ', 0, 0);
+        else if (text.startsWith("author ")) a.who = text.mid(7).trimmed();
+        else if (text.startsWith("author-time ")) a.at = text.mid(12).toLongLong();
+        else if (text.startsWith("summary ")) a.say = text.mid(8).trimmed();
+    }
+    if (a.hash.size() < 40 || a.hash.count('0') == a.hash.size()) return {};
+    return a;
+}
+inline QString howLongAgo(qint64 at, qint64 now) {
+    const qint64 s = qMax<qint64>(0, now - at);
+    const auto say = [](qint64 n, const char *unit) { return QString("%1 %2%3 ago").arg(n).arg(unit, n == 1 ? "" : "s"); };
+    if (s < 60) return "just now";
+    if (s < 3600) return say(s / 60, "minute");
+    if (s < 86400) return say(s / 3600, "hour");
+    if (s < 86400 * 14) return say(s / 86400, "day");
+    if (s < 86400 * 60) return say(s / (86400 * 7), "week");
+    if (s < 86400 * 365) return say(s / (86400 * 30), "month");
+    return say(s / (86400 * 365), "year");
+}
+
+// The commit a line came with. Lies over the text; goes when the text or the cursor moves.
+class CommitCard : public QFrame {
+    QLabel *say = new QLabel, *who = new QLabel, *size = new QLabel;
+
+public:
+    std::function<void()> open, copy, closed;
+    explicit CommitCard(QWidget *parent) : QFrame(parent) {
+        setObjectName("commitCard");
+        setAutoFillBackground(true);
+        setFocusPolicy(Qt::StrongFocus);
+        setCursor(Qt::ArrowCursor);
+        auto column = new QVBoxLayout(this);
+        column->setContentsMargins(14, 10, 14, 10);
+        column->setSpacing(3);
+        say->setObjectName("commitSay");
+        say->setWordWrap(true);
+        for (auto l : {say, who, size}) {
+            l->setTextFormat(Qt::PlainText);
+            column->addWidget(l);
+        }
+        auto row = new QHBoxLayout;
+        row->setContentsMargins(0, 6, 0, 0);
+        row->setSpacing(8);
+        auto show = new QPushButton("Show commit"), hash = new QPushButton("Copy hash");
+        for (auto b : {show, hash}) {
+            b->setAutoDefault(false);
+            row->addWidget(b);
+        }
+        row->addStretch();
+        column->addLayout(row);
+        connect(show, &QPushButton::clicked, this, [this] { const auto fn = open; leave(); if (fn) fn(); });
+        connect(hash, &QPushButton::clicked, this, [this] { if (copy) copy(); leave(); });
+        setFocusProxy(show);
+        hide();
+    }
+    void fill(const Authored &a) {
+        say->setText(a.say);
+        who->setText(a.who + " · " + QLocale(QLocale::English).toString(QDateTime::fromSecsSinceEpoch(a.at), "d MMMM yyyy, HH:mm"));
+        size->setText(a.hash.left(7));
+    }
+    void setSize(int files) { if (files) size->setText(size->text() + QString(" · %1 file%2 changed").arg(files).arg(files == 1 ? "" : "s")); }
+    QString text() const { return say->text() + "\n" + who->text() + "\n" + size->text(); }
+    void leave() {
+        if (isHidden()) return;
+        hide();
+        if (closed) closed();
+    }
+
+protected:
+    void keyPressEvent(QKeyEvent *e) override {
+        if (e->key() == Qt::Key_Escape) return leave();
+        QFrame::keyPressEvent(e);
+    }
+    void mousePressEvent(QMouseEvent *) override {}   // not through to the text below
+};
 
 // a word at the right end of a row, dimmer than the rest
 class DetailDelegate : public QStyledItemDelegate {

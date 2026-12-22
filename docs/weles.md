@@ -147,6 +147,22 @@ sides at most. The same file on both is one text: a change shows at once in both
 and saving are shared, the cursor and the place are not. The × at the end of the right
 side's tabs moves them all to the left. The sides come back with the session.
 
+**Folding.** The arrow beside a line number folds the block that begins there to one
+line, `{ ⋯ 6 lines }`; it shows when the pointer is over the margin. Ctrl+Shift+[ folds
+the block the cursor is in, pressed again the one around it, and Ctrl+Shift+] opens it.
+Ctrl+K, Ctrl+0 folds every block, Ctrl+K, Ctrl+9 opens them all. The brackets say where
+a block is, in Python, YAML and plain text the indentation; no language server is
+needed. A change, an unsaved line or an error inside is marked on the folded line.
+Searching, a jump or an edit that reaches into a block opens it. Folds come back with
+the file unless it changed meanwhile, and each side has its own. In Vi mode: za, zc, zo,
+zM and zR.
+
+**Who wrote the line.** Ctrl+K, Ctrl+B says after the line the cursor is on who last
+changed it, when, and with what commit message; the same keys turn it off. Click the
+note, or choose View → Commit of This Line…, for the date, the size of the commit, its
+changes and its hash. A line that differs from the last commit is "Not committed yet".
+Weles asks the Git repository on this computer, one line at a time.
+
 **A project's own rules.** Weles reads the `.editorconfig` files above a file
 ([editorconfig.org](https://editorconfig.org)); there is nothing to turn on. They set
 the indentation, the width of a tab, the ruler (`max_line_length`) and, when you save,
@@ -280,6 +296,9 @@ The external option is also available in the ZORIA menu.
 | Ctrl+Alt+Down, Ctrl+Alt+Up, Alt+click | Add a cursor below, above, anywhere |
 | Ctrl+\ | Show the file on the other side too |
 | Ctrl+K, Ctrl+W | Work on the other side |
+| Ctrl+Shift+[, Ctrl+Shift+] | Fold the block, open it |
+| Ctrl+K, Ctrl+0 and Ctrl+K, Ctrl+9 | Fold every block, open them all |
+| Ctrl+K, Ctrl+B | Say who wrote the line, or stop |
 | Ctrl+Alt+C | Copy the absolute file path and line |
 | Ctrl+backtick, Ctrl+Alt+T | Toggle the terminal below the code |
 | Ctrl+Shift+T | Write a project task or browse TODO, FIXME and HACK comments |

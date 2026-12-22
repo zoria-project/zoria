@@ -414,6 +414,7 @@ class WelesTui {
         }
     }
     bool openDocument(QString path) {
+        win.keepsFolds = false;   // every line is drawn here
         auto next = win.openFile(path, true);
         if (!next) {
             msg = "Cannot open file · expected UTF-8 up to 16 MiB";

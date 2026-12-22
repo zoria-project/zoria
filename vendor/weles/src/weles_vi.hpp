@@ -18,6 +18,7 @@ public:
     std::function<void()> dismissSuggestions;
     std::function<void(const std::function<void()> &)> flashing;   // a change that lights the lines it touches
     std::function<void(bool back)> step;                     // undo and redo, when they are not the widget's own
+    std::function<void(char)> fold;                          // za zc zo zM zR
     std::function<void(bool in)> shift;                      // > and < over the selected lines
 
     explicit Vi(QPlainTextEdit *editor) : QObject(editor), ed(editor) { editor->installEventFilter(this); }
@@ -180,9 +181,18 @@ private:
     int lineWithColumn(int pos, int lines) const {
         auto b = doc()->findBlock(pos);
         const int col = pos - b.position();
-        int target = qBound(0, b.blockNumber() + lines, doc()->blockCount() - 1);
-        auto t = doc()->findBlockByNumber(target);
+        const auto t = shownLine(b, lines);
         return t.position() + qMin(col, qMax(0, t.length() - 2));
+    }
+    // so many lines up or down, a folded block being one
+    QTextBlock shownLine(QTextBlock b, int lines) const {
+        for (int n = qAbs(lines); n > 0; --n) {
+            auto next = lines > 0 ? b.next() : b.previous();
+            while (next.isValid() && !next.isVisible()) next = lines > 0 ? next.next() : next.previous();
+            if (!next.isValid()) break;
+            b = next;
+        }
+        return b;
     }
     struct Motion {
         int pos = -1;
@@ -678,13 +688,14 @@ private:
             current = k == "v" ? Visual : VisualLine;
             showVisual();
             setMode(current);
-        } else if (k == "+" ) { moveTo(firstNonBlank(doc()->findBlockByNumber(qMin(doc()->blockCount() - 1, block.blockNumber() + count)))); }
-        else if (k == "-") { moveTo(firstNonBlank(doc()->findBlockByNumber(qMax(0, block.blockNumber() - count)))); }
+        } else if (k == "+" ) { moveTo(firstNonBlank(shownLine(block, count))); }
+        else if (k == "-") { moveTo(firstNonBlank(shownLine(block, -count))); }
         else if (k == "<C-d>" || k == "<C-u>") {
             const int lines = qMax(1, ed->viewport()->height() / qMax(1, ed->fontMetrics().height()) / 2);
-            moveTo(firstNonBlank(doc()->findBlockByNumber(qBound(0, block.blockNumber() + (k == "<C-d>" ? lines : -lines), doc()->blockCount() - 1))));
+            moveTo(firstNonBlank(shownLine(block, k == "<C-d>" ? lines : -lines)));
             ed->centerCursor();
         } else if (k == "z") keys = k;
+        else if (k.size() == 2 && k[0] == 'z' && QString("acoMR").contains(k[1])) { if (fold) fold(k[1].toLatin1()); }
         else if (k == "zz") ed->centerCursor();
         else if (k == "zt" || k == "zb") ed->centerCursor();
         else if (k == "/" || k == "?") { if (search) search(k == "?"); }
