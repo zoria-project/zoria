@@ -327,6 +327,17 @@ Discord clients (Vesktop, Discord, Equibop, Legcord) take no answer on Linux. Th
 puts the text in, and you send it yourself. The text is in the clipboard as well: if
 the window does not come to the front, or on Plasma, paste it with Ctrl+V.
 
+## One menu for the same thing
+
+A file, a link or a piece of text has the same menu wherever you meet it. In a notification, click an underlined link or
+path, or **⋯** for the whole text; in the launcher and the clipboard's history, right-click a row or press Shift+F10.
+What it can do depends on what it is: open it (a file at its line, in WELES), show it in its folder, download it, send it
+to another computer, make it a task, a note or a reminder, search the web for it, copy it, or ask NOX. A day and a time in
+the text (`friday 14:30`, `jutro 9:15`) become the task's own. Nothing happens until you choose.
+
+The entries are STYX's rules, so `~/.config/zoria/styx.rules` changes them everywhere at once:
+[docs/zoriafs.md](docs/zoriafs.md#the-menu-and-your-rules).
+
 ## FATHOM notifications
 
 FATHOM is quiet unless you ask: switch **Notify me about new hosts** on in its panel to hear when a program reaches

@@ -41,6 +41,7 @@ SESSION = [
     ("tasks-wayfire", ["tests/tasks_switch.py", "wayfire"], ["wayfire", "alacritty", "wtype"], 300),
     ("media-cover", ["tests/media_cover.py"], ["wayfire", "grim", "ffmpeg"], 300),
     ("media-clock", ["tests/media_clock.py"], ["wayfire", "busctl", "gdbus"], 300),
+    ("things-menu", ["tests/things.py"], ["wayfire", "grim", "wtype", "wl-copy"], 200),
     ("strata-plays", ["tests/strata_plays.py"], ["wayfire", "gdbus"], 300),
     ("calendar-place", ["tests/calendar_place.py"], ["wayfire", "grim"], 500),
     ("media-popup-gap", ["tests/media_popup_gap.py"], ["wayfire", "grim"], 400),

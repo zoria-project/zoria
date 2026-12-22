@@ -582,30 +582,16 @@ PanelWindow {
         }
     }
 
-    // a right click on a path or a clipboard entry: send it to NOX, the local agent (services/Nox.qml); a path also gets
-    // the quick verbs, summarise and (a file) rename by its content
-    function noxMenu(r, at) {
+    // a right click (or Shift+F10, the Menu key) on a file, a link or a clipboard entry: what can be done with it, the same
+    // entries as anywhere (services/Things.qml)
+    function thingMenu(r, at) {
+        if (!r) return
         // an application: pin, desktop shortcut, its icon (the same menu in every launcher and on the desktop)
-        if (r && r.kind === "app" && r.entry) { Menus.open(Icons.appMenu(r.entry, () => { Ui.launcher = false }), at.x, at.y, root.screen); return }
-        if (!r || (r.kind !== "path" && r.kind !== "clip")) return
-        const home = Quickshell.env("HOME") || "~"
-        const nox = Nox.offered("files")
-        if (r.kind === "clip") {
-            if (nox && !r.image) Menus.open([{ label: "Send to NOX", run: () => { Ui.launcher = false; Nox.attachText("clipboard", r.name) } }], at.x, at.y, root.screen)
-            return
-        }
-        const path = String(r.path).replace(/^~(?=\/|$)/, home)
-        const dir = path.endsWith("/")
-        const items = !nox ? [] : [{ label: "Send to NOX", run: () => { Ui.launcher = false; Nox.attachPath(path, dir) } },
-                                   { label: "Summarise with NOX", run: () => { Ui.launcher = false; Nox.verb("summarise", path, dir) } }]
-        if (nox && !dir) items.push({ label: "Rename by content (NOX)", run: () => { Ui.launcher = false; Nox.verb("rename", path, false) } })
-        items.unshift({ label: "Quick look", run: () => QuickLook.open(path) }, Icons.desktopPathAction(path))
-        if (!dir) items.push({ label: "Send with RAVEN…", run: () => { Ui.launcher = false; Raven.offer([path]) } })      // to another computer on this network
-        // LOCKET: lock, unlock, sign, check (services/Locket.qml)
-        const locket = Locket.fileMenu(path, dir, () => { Ui.launcher = false })
-        if (items.length && locket.length) items.push(null)
-        const all = items.concat(locket)
-        if (all.length) Menus.open(all, at.x, at.y, root.screen)
+        if (r.kind === "app" && r.entry) { Menus.open(Icons.appMenu(r.entry, () => { Ui.launcher = false }), at.x, at.y, root.screen); return }
+        const options = { after: () => { Ui.launcher = false } }
+        if (r.kind === "clip" && !r.image) Clipboard.textOf(r.id, text => { if (Ui.launcher) Things.open(text, at.x, at.y, root.screen, options) })
+        else if (r.kind === "path") Things.open(String(r.path).replace(/^~(?=\/|$)/, Quickshell.env("HOME") || "~"), at.x, at.y, root.screen, options)
+        else if ((r.kind === "web" || r.kind === "siphon") && Links.isLink(r.q)) Things.open(r.q, at.x, at.y, root.screen, options)
     }
     function accept(i) {
         const r = results[i]
@@ -879,6 +865,11 @@ PanelWindow {
                             else if (root.lgMode && lgLoader.item && !ctrl && !(ev.modifiers & Qt.ShiftModifier && root.locketMode) && lgLoader.item.handle(ev.key)) { ev.accepted = true }
                             else if (root.ccMode && ccLoader.item && !ctrl && !(ev.modifiers & Qt.ShiftModifier && root.locketMode) && ccLoader.item.handle(ev.key)) { ev.accepted = true }
                             else if (ev.key === Qt.Key_C && ctrl && root.showJob && Jobs.current && Jobs.current.running && input.selectedText === "") { Jobs.kill(Jobs.current); ev.accepted = true }
+                            else if (ev.key === Qt.Key_Menu || ev.key === Qt.Key_F10 && (ev.modifiers & Qt.ShiftModifier)) {     // the right click's menu
+                                const row = list.visible ? list.itemAtIndex(root.current) : null
+                                root.thingMenu(root.results[root.current], row ? row.mapToItem(null, 24, row.height) : input.mapToItem(null, 0, input.height))
+                                ev.accepted = true
+                            }
                             else if (ev.key === Qt.Key_Space && ctrl) {            // the quick look of the selected file (Space alone types)
                                 const r = root.results[root.current]
                                 if (r && r.kind === "path") QuickLook.open(String(r.path))
@@ -1607,7 +1598,7 @@ PanelWindow {
                         hoverEnabled: true
                         acceptedButtons: Qt.LeftButton | Qt.RightButton
                         onClicked: ev => {
-                            if (ev.button === Qt.RightButton) { root.noxMenu(rowItem.modelData, rowMouse.mapToItem(null, ev.x, ev.y)); return }
+                            if (ev.button === Qt.RightButton) { root.thingMenu(rowItem.modelData, rowMouse.mapToItem(null, ev.x, ev.y)); return }
                             root.accept(rowItem.index)
                         }
                     }

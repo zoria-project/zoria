@@ -73,6 +73,20 @@ Singleton {
         sh("cd " + q(dir) + " && n=" + q(base) + " && f=\"$n.md\" && i=2 && while [ -e \"$f\" ]; do f=\"$n-$i.md\"; i=$((i+1)); done"
            + " && printf '# %s\\n\\n' " + q(title || base) + " > \"$f\" && printf '%s' \"$f\"", out => refresh(out.trim()))
     }
+    // a new note with its text, from elsewhere; the one open here stays open. done(name), or done("") when it failed
+    function keep(title, body, done) {
+        let base = String(title || "").replace(/[\/\\:*?"<>|\n]+/g, "-").replace(/^[.\s-]+|[.\s-]+$/g, "").slice(0, 80)
+        if (base === "") base = "note-" + Qt.formatDateTime(new Date(), "yyyyMMdd-HHmm")
+        sh("mkdir -p " + q(dir) + " && cd " + q(dir) + " && set -C && n=" + q(base) + " && f=\"$n.md\" && i=2"
+           + " && while ! : 2>/dev/null > \"$f\"; do [ $i -gt 999 ] && exit 1; f=\"$n-$i.md\"; i=$((i+1)); done; printf '%s' \"$f\"", out => {
+            const name = out.trim()
+            if (name === "") { done(""); return }
+            const w = writerComp.createObject(root, { path: pathOf(name) })
+            w.saved.connect(() => { done(name); refresh() })
+            w.saveFailed.connect(() => done(""))
+            w.setText("# " + title + "\n\n" + body + "\n")
+        })
+    }
     function rename(newTitle) {
         if (current === "") return
         let base = String(newTitle || "").trim().replace(/[\/\\:*?"<>|]+/g, "-").replace(/\.md$/i, "")

@@ -81,6 +81,7 @@ int main(int argc, char** argv) {
     if (part == "wf") return wf::main(args);
     if (part == "idle") return idle::main(args);
     if (part == "paste") return paste::main(args);
+    if (part == "styx") return styx::main(args);
     if (part == "agenda") return agenda::main(args);
     if (part == "sched") return sched::main(args);
     if (part == "plugins") return plugins::main(args);

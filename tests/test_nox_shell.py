@@ -67,7 +67,7 @@ class Wiring(unittest.TestCase):
         self.assertIn('"NOX"', read("modules/settings/settingsPages.js"))
 
     def test_ways_in(self):
-        self.assertIn('"Send to NOX"', read("modules/launcher/Launcher.qml"))
+        self.assertIn('hint: "NOX"', read("services/Things.qml"))       # the launcher's, the clipboard's and the notices' menu
         self.assertIn('"Send to NOX"', read("modules/desktop/DesktopIcons.qml"))
         shortcuts = read("services/Shortcuts.qml")
         for a in ("nox:selection", "nox:clipboard"):
@@ -85,9 +85,9 @@ class Wiring(unittest.TestCase):
     def test_quick_verbs(self):
         verb = read("services/Nox.qml").split("function verb(what, path, isDir) {")[1].split("\n    }")[0]
         self.assertIn("only after I agree", verb)                                   # a rename is suggested, then asked
-        launcher = read("modules/launcher/Launcher.qml")
-        self.assertIn('Nox.verb("summarise", path, dir)', launcher)
-        self.assertIn('Nox.verb("rename", path, false)', launcher)
+        things = read("services/Things.qml")
+        self.assertIn('Nox.verb("summarise", target, what.dir)', things)
+        self.assertIn('Nox.verb("rename", target, false)', things)
         self.assertIn('ipc call nox verb "$verb" "$p" "$dir"', read("scripts/nox-send.sh"))
         self.assertIn("function verb(what: string, path: string, dir: bool)", read("shell.qml"))
 

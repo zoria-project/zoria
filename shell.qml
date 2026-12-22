@@ -660,6 +660,14 @@ ShellRoot {
                                     transfers: Raven.transfers, pending: Raven.pending, error: Raven.lastError, dir: Raven.dir })
         }
     }
+    // the open menu, whichever it is, and one for a thing (services/Things.qml): scripts, tests
+    IpcHandler {
+        target: "menu"
+        function things(text: string): void { Things.open(text, 200, 200, null, {}) }
+        function items(): string { return JSON.stringify(Menus.items.map(i => i ? [i.label, i.hint || ""] : null)) }
+        function choose(label: string): bool { const i = Menus.items.find(x => x && x.label === label); if (i) Menus.activate(i); return !!i }
+        function dismiss(): void { Menus.close() }
+    }
     IpcHandler {
         target: "quicklook"
         function open(path: string): void { QuickLook.open(path) }          // the same path again closes it

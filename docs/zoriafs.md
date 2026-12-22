@@ -163,6 +163,28 @@ write to `selection` fails with "Broken pipe". Rules files without `port=` still
 `wdir` and `attr` (an object or `name=value` words). Every reader of a port gets its own copy.
 A reader that does not read loses the oldest of 256 messages first.
 
+## The menu and your rules
+
+The menu for a file, a link or a text (notifications, the launcher, the clipboard's history) asks these rules what each verb
+would do. A rule with a verb of your own is one more entry; `-> none` takes one away:
+
+```
+kind=text  match=.*   verb=translate  -> port:words
+kind=url   match=.*   verb=download   -> none
+```
+
+Verbs added on 2026-12-22, and what they do: `show` (`index:show`, the file in its folder), `task` (`strata:task`), `note`
+(`scribe:note`), `remind` (`hourglass:remind`), `search` (`trawl:search`) and `clip` for a file's path. A rules file that does
+not name them has ZORIA's own rules for them. They work from a script too; `--extra` says when to remind:
+
+```sh
+zoria styx --verb task "return the keys friday 14:30"
+zoria styx --verb remind --extra 25m "the tea"
+```
+
+The menu itself reads the text through `zoria-helper styx`, on its standard input: nothing is written to the mount or to
+`styx.log` until an entry that goes to a port is chosen.
+
 ## Reads that wait
 
 `events`, `win/<id>/event` and `styx/port/NAME` wait for something to happen, as a terminal does.

@@ -201,8 +201,24 @@ static void projects() {
     check(projectOf(tmp.filePath("sub/own/a.c")) == Project{} && projectOf({}) == Project{} && projectOf(tmp.filePath("sub/not there/a.h")).indent == 4, "its own top, no file, and a folder still to be made");
 }
 
+static void places() {
+    QTemporaryDir tmp;
+    for (auto name : {"a.c", "b:7", "a b.c"}) {
+        QFile f(tmp.filePath(name));
+        check(f.open(QIODevice::WriteOnly), "a file for the test");
+    }
+    const auto at = [&](const QString &name, const QString &file, int line, int column) {
+        int l = -1, c = -1;
+        return weles::filePlace(tmp.filePath(name), l, c) == tmp.filePath(file) && l == line && c == column;
+    };
+    check(at("a.c", "a.c", 0, 0) && at("a.c:42", "a.c", 42, 0) && at("a.c:42:7", "a.c", 42, 7) && at("a.c:42:7:", "a.c", 42, 7) && at("a b.c:3", "a b.c", 3, 0), "a file and a place in it");
+    check(at("b:7", "b:7", 0, 0) && at("b:7:9", "b:7", 9, 0), "a name with a colon is the file's own");
+    check(at("a.c:0", "a.c:0", 0, 0) && at("a.c:x", "a.c:x", 0, 0) && at("new.c:3", "new.c:3", 0, 0) && at("a.c:99999999999", "a.c:99999999999", 0, 0), "not a place");
+}
+
 int main() {
     lines();
+    places();
     changes();
     replacing();
     projects();

@@ -2966,6 +2966,19 @@ GLOAM (58, 60) are outside this count.
       Ctrl+Esc. `Windows.focusApp` matched every window when a notice gave no desktop entry.
     - **Not tried:** the real Telegram, Vesktop and KDE Connect; Plasma (it has no such keyboard: the text is copied).
     Test: `tests/notif_reply.py` (Wayfire, Hyprland, the history).
+214. **Done 2026-12-22. One menu for the same thing** (the user: "szersza integracja komponentów shella"; mockup shown, "dajesz
+    jedno menu i brakujące cele wg makiety").
+    - A file, a link or a text has the same entries in a notification (its links and paths are underlined; ⋯ for the whole
+      text), in the launcher and in the clipboard's history (right click, Shift+F10, the Menu key). They come from STYX's
+      rules (`zoria-helper styx`, `services/Things.qml`), each with the name of the program that does it; NOX is last, and
+      gone when it is switched off for right clicks.
+    - New targets: a task in STRATA on the day and time the text names, a note in SCRIBE, a reminder in HOURGLASS (a second
+      menu asks when), the file in its folder. A rules file written before them has ZORIA's own rules for them.
+    - **Found on the way.** `main.cpp:42` opened in WELES without going to line 42: the line was cut off, and WELES took none.
+      It takes FILE:LINE[:COLUMN] now. "Send to NOX" from the clipboard sent the row's shortened text, not the entry.
+    - **Open:** the same menu in INDEX, TRAWL and WELES; what is selected offered by the launcher on a key.
+    Tests: `tests/test_things.py`, `tests/things.py` (Wayfire).
+
 215. **Done 2026-12-22. Your identity in GHOST** (the user: "daj do panelu ghost opcjonalną tożsamość i do launchera"; the
      scan picked from three sketches, then the launcher's with one scanner in the window). Your picture as points between
      corner marks with one pass of the beam, and what the system knows of you: name, login, machine, uptime.

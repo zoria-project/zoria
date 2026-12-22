@@ -544,7 +544,7 @@ Item {
                             onClicked: ev => {
                                 root.launcher.current = srRow.index
                                 if (ev.button === Qt.RightButton)
-                                    root.launcher.noxMenu(srRow.modelData, srMouse.mapToItem(null, ev.x, ev.y))
+                                    root.launcher.thingMenu(srRow.modelData, srMouse.mapToItem(null, ev.x, ev.y))
                                 else
                                     root.launcher.accept(srRow.index)
                             }

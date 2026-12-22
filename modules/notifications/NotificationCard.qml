@@ -13,6 +13,15 @@ Box {
     readonly property bool critical: Notifs.isCritical(notif)
     readonly property bool writing: !!notif && Notifs.replying === notif
     readonly property bool answers: Notifs.canReply(notif)
+    // the links and paths in its text, and the text itself, have the menu every such thing has (services/Things.qml)
+    readonly property string said: notif ? String(notif.body || notif.summary || "").trim() : ""
+    readonly property var pieces: Things.pieces(notif ? notif.body : "")
+    readonly property bool linked: pieces.some(p => p[1] !== "")
+    function escaped(t) { return t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/\n/g, "<br>") }
+    function thingMenu(text, item, x, y) {
+        const at = Things.onScreen(item, x, y)
+        Things.open(text, at.x, at.y, at.screen, { from: notif ? notif.summary : "" })
+    }
     readonly property int timeout: notif && notif.expireTimeout > 0 ? notif.expireTimeout * 1000 : Config.notifTimeout
 
     // Balloon: a rounded white-to-pale-blue box with a tail toward the tray (popups only).
@@ -130,6 +139,23 @@ Box {
                 font.bold: true
                 elide: Text.ElideRight
             }
+            Txt {                                     // the whole text: a task, a note, a reminder of it… (services/Things.qml)
+                visible: !root.writing && root.said !== ""
+                text: "⋯"
+                color: moreMouse.containsMouse ? Theme.fg : Theme.fgDim
+                font.pixelSize: 14
+                Layout.rightMargin: 6
+                Accessible.role: Accessible.Button
+                Accessible.name: "What can be done with this text"
+                MouseArea {
+                    id: moreMouse
+                    anchors.fill: parent
+                    anchors.margins: -5
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: root.thingMenu(root.said, moreMouse, 0, height)
+                }
+            }
             Txt {
                 text: Theme.gClose
                 color: closeMouse.containsMouse ? Theme.fg : Theme.fgDim
@@ -186,14 +212,30 @@ Box {
                     Text {
                         id: bodyText
                         width: parent.width
-                        text: root.notif ? root.notif.body : ""
+                        // plain text as it came; with a link or a path in it, those are underlined and nothing else is markup
+                        text: root.linked ? root.pieces.map((p, i) => p[1] ? "<a href=\"" + i + "\">" + root.escaped(p[0]) + "</a>" : root.escaped(p[0])).join("")
+                                          : root.notif ? root.notif.body : ""
+                        linkColor: Theme.fg
                         color: Theme.fgDim
                         font.family: Theme.font
                         font.pixelSize: Theme.fontSmall
                         wrapMode: Text.Wrap
                         elide: Config.notificationScrollable ? Text.ElideNone : Text.ElideRight
                         maximumLineCount: Config.notificationScrollable ? 1000 : (root.popup ? 4 : 8)
-                        textFormat: Text.PlainText
+                        textFormat: root.linked ? Text.StyledText : Text.PlainText
+                        MouseArea {                       // over a link only: a click elsewhere is the card's
+                            readonly property string link: root.linked && containsMouse ? bodyText.linkAt(mouseX, mouseY) : ""
+                            anchors.fill: parent
+                            enabled: root.linked
+                            hoverEnabled: true
+                            acceptedButtons: Qt.LeftButton | Qt.RightButton
+                            cursorShape: link !== "" ? Qt.PointingHandCursor : Qt.ArrowCursor
+                            onPressed: ev => { ev.accepted = bodyText.linkAt(ev.x, ev.y) !== "" }
+                            onClicked: ev => {
+                                const at = bodyText.linkAt(ev.x, ev.y)
+                                if (at !== "") root.thingMenu(root.pieces[Number(at)][1], bodyText, ev.x, ev.y)
+                            }
+                        }
                     }
                 }
             }

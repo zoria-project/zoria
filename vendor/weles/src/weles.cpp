@@ -6963,7 +6963,7 @@ int main(int argc, char **argv) {
         if (flag == "--tui") tui = true;
         else if (flag == "--vi") vi = true;
         else if (flag == "--help" || flag == "-h") {
-            puts("Weles · code editor\n  weles [--] [FILE ...]\n  weles --tui [--vi] [--] [FILE | DIRECTORY]\n"
+            puts("Weles · code editor\n  weles [--] [FILE[:LINE[:COLUMN]] ...]\n  weles --tui [--vi] [--] [FILE | DIRECTORY]\n"
                  "  weles [--tui] --debug PROGRAM [ARG ...]    Open GDB (run starts the program)\n"
                  "  weles --tui-app weles | list | add NAME PROGRAM [ARG ...] | remove NAME");
             return 0;
@@ -7011,8 +7011,11 @@ int main(int argc, char **argv) {
     if (tui) return WelesTui(win).run(args.value(0), vi);
     if (args.isEmpty())
         win.restoreSession();
-    for (const auto &path : args)
-        win.openFile(path, true);
+    for (const auto &arg : args) {
+        int line = 0, column = 0;
+        const auto path = weles::filePlace(arg, line, column);
+        if (auto b = win.openFile(path, true); b && line > 0) b->goToLine(line - 1, qMax(0, column - 1));
+    }
     win.ensureDocument();
     win.show();
     QTimer::singleShot(0, &win, [&win] { win.recoverUnsaved(); });

@@ -576,7 +576,7 @@ Item {
                                 Menus.open(Icons.appMenu(rowItem.appEntry, () => { Ui.launcher = false }), at.x, at.y, root.launcher.screen)
                             }
                             else if (rowItem.isSearchRaw)
-                                root.launcher.noxMenu(rowItem.itemObj, rowMouse.mapToItem(null, ev.x, ev.y))
+                                root.launcher.thingMenu(rowItem.itemObj, rowMouse.mapToItem(null, ev.x, ev.y))
                         } else {
                             root.activateItem(rowItem.index)
                         }

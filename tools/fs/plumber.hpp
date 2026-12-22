@@ -79,7 +79,9 @@ inline std::string defaultPlumbRulesText() {
         "# port=<port>: while a program reads styx/port/<port>, the message goes there instead of the action.\n"
         "# -> port:<port> sends to that port only. Ports: edit, web, image, and any a rule names.\n"
         "# Kinds:  file | url | win | host | peer | text | any\n"
-        "# Verbs:  default | preview | open | edit | lock | unlock | sign | verify | nox | send | download | block | clip | notify | any\n"
+        "# Verbs:  default | preview | open | edit | show | lock | unlock | sign | verify | nox | send | download | block | clip | notify |\n"
+        "#         task | note | remind | search | any, and any word of yours (the right-click menus show it too)\n"
+        "# -> none: that verb is not offered. A file written before a verb was there has ZORIA's own rule for it.\n"
         "\n"
         "kind=file  match=\\.(gpg|asc|pgp)$  verb=default   -> locket:unlock\n"
         "kind=file  match=\\.sig$            verb=default   -> locket:verify\n"
@@ -92,12 +94,17 @@ inline std::string defaultPlumbRulesText() {
         "kind=file  match=.*                verb=edit      port=edit  -> weles:open\n"
         "kind=file  match=.*                verb=preview   -> quicklook:open\n"
         "kind=file  match=.*                verb=open      -> open:file\n"
+        "kind=file  match=.*                verb=show      -> index:show\n"
+        "kind=file  match=.*                verb=task      -> strata:task\n"
+        "kind=file  match=.*                verb=clip      -> clip:set\n"
         "kind=file  match=:[0-9]+(:[0-9]+)?$  verb=default port=edit -> weles:open\n"
         "kind=file  match=\\.(png|jpe?g|gif|webp|bmp|svg)$  verb=default port=image -> quicklook:open\n"
         "kind=file  match=\\.(pdf|png|jpe?g|webp|gif|svg|bmp|mp4|mkv|webm|mp3|flac|ogg|wav|txt|md|json|jsonc|qml|cpp|hpp|c|h|py|sh|fish|rs|go|toml|yaml|yml|ini|conf|log)$  verb=default -> quicklook:open\n"
         "kind=file  match=.*                verb=default   -> quicklook:open\n"
         "\n"
         "kind=url   match=^https?://        verb=download  -> download:add\n"
+        "kind=url   match=^https?://        verb=task      -> strata:task\n"
+        "kind=url   match=^https?://        verb=remind    -> hourglass:remind\n"
         "kind=url   match=^https?://        verb=nox       -> nox:ask\n"
         "kind=url   match=^https?://        verb=clip      -> clip:set\n"
         "kind=url   match=^https?://        verb=default   port=web   -> open:url\n"
@@ -113,6 +120,10 @@ inline std::string defaultPlumbRulesText() {
         "\n"
         "kind=peer  match=.*                verb=default   -> raven:open\n"
         "\n"
+        "kind=text  match=.*                verb=task      -> strata:task\n"
+        "kind=text  match=.*                verb=note      -> scribe:note\n"
+        "kind=text  match=.*                verb=remind    -> hourglass:remind\n"
+        "kind=text  match=.*                verb=search    -> trawl:search\n"
         "kind=text  match=.*                verb=nox       -> nox:ask\n"
         "kind=text  match=.*                verb=notify    -> alerts:notify\n"
         "kind=text  match=.*                verb=clip      -> clip:set\n"
@@ -170,6 +181,34 @@ inline std::vector<PlumbRule> parsePlumbRules(const std::string& text) {
         }
     }
     return rules;
+}
+
+// The rules in force: yours, then ZORIA's own for the verbs that came later (2026-12-22) and that yours do not name for
+// that kind. An empty file is ZORIA's rules.
+inline std::vector<PlumbRule> rulesInForce(const std::string& text) {
+    auto rules = parsePlumbRules(text.empty() ? defaultPlumbRulesText() : text);
+    if (text.empty()) return rules;
+    const size_t yours = rules.size();
+    for (auto& d : parsePlumbRules(defaultPlumbRulesText())) {
+        const bool later = d.verb == "show" || d.verb == "task" || d.verb == "note" || d.verb == "remind" || d.verb == "search" ||
+                           (d.verb == "clip" && d.kind == "file");
+        if (!later) continue;
+        bool named = false;
+        for (size_t i = 0; i < yours && !named; i++)
+            named = rules[i].verb == d.verb && (rules[i].kind == d.kind || rules[i].kind == "any");
+        if (!named) rules.push_back(d);
+    }
+    return rules;
+}
+
+// your STYX rules: ~/.config/zoria/styx.rules; plumbing.rules (its name until 2026-12-18) while only that one is there
+inline std::string styxRulesPath() {
+    auto env = [](const char* n) { const char* v = std::getenv(n); return std::string(v ? v : ""); };
+    for (const char* n : {"ZORIA_STYX_RULES", "ZORIA_PLUMB_RULES"}) if (!env(n).empty()) return env(n);
+    const std::string cfg = (env("XDG_CONFIG_HOME").empty() ? env("HOME") + "/.config" : env("XDG_CONFIG_HOME")) + "/zoria";
+    std::error_code ec;
+    return !std::filesystem::exists(cfg + "/styx.rules", ec) && std::filesystem::exists(cfg + "/plumbing.rules", ec)
+               ? cfg + "/plumbing.rules" : cfg + "/styx.rules";
 }
 
 inline std::string expandTilde(const std::string& p) {
@@ -390,6 +429,7 @@ inline PlumbMatch matchPlumb(const std::vector<PlumbRule>& rules, const PlumbReq
         if (r.kind != "any" && r.kind != req.kind) continue;
         if (r.verb != "any" && r.verb != req.verb) continue;
         if (!std::regex_search(req.target, r.compiled)) continue;
+        if (r.action == "none") break;              // you said this verb is not offered
         out.matched = true;
         out.action = r.action;
         out.ruleRaw = r.raw;

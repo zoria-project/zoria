@@ -10,7 +10,7 @@ stale=0
 out="${1:-$root/bin}"
 src="$root/tools/helper"
 if [ "$stale" = 1 ] && [ -x "$out/zoria-helper" ]; then
-    newer=$(find "$src" -newer "$out/zoria-helper" \( -name '*.cpp' -o -name '*.hpp' \) | head -n 1)
+    newer=$(find "$src" "$root/tools/fs/plumber.hpp" -newer "$out/zoria-helper" \( -name '*.cpp' -o -name '*.hpp' \) | head -n 1)
     [ -z "$newer" ] && exit 0
 fi
 mkdir -p "$out"
@@ -19,7 +19,7 @@ objs="${ZORIA_HELPER_OBJ:-${XDG_CACHE_HOME:-$HOME/.cache}/zoria/helper-build/$(p
 mkdir -p "$objs" 2>/dev/null || objs=$(mktemp -d "${TMPDIR:-/tmp}/zoria-helper.XXXXXX")
 cxx=${CXX:-c++}
 flags="-std=c++17 -Os -Wall -Wextra -Wno-unused-parameter ${CXXFLAGS:-}"
-newest_header=$(ls -t "$src"/*.hpp "$src"/*/*.hpp 2>/dev/null | head -n 1)
+newest_header=$(ls -t "$src"/*.hpp "$src"/*/*.hpp "$root/tools/fs/plumber.hpp" 2>/dev/null | head -n 1)
 # ZORIA_BUILD_PROGRESS=1 (install.sh): say which file is being compiled, and how far it is, on stderr
 total=0; for c in "$src"/*.cpp "$src"/*/*.cpp; do [ -f "$c" ] && total=$((total + 1)); done
 list=""; n=0

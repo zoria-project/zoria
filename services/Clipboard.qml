@@ -88,6 +88,13 @@ Singleton {
     function script(args) { return ["sh", Quickshell.shellPath("scripts/clipboard.sh")].concat(args) }
     function refresh() { if (!listProc.running) { loading = true; listProc.running = true } }
     function copy(id) { Quickshell.execDetached(script(["copy", String(id)])) }
+    // the whole text of an entry (a row shows its beginning): done(text), one at a time
+    property var whole: null
+    function textOf(id, done) { whole = done; reader.running = false; reader.command = script(["text", String(id)]); reader.running = true }
+    Process {
+        id: reader
+        stdout: StdioCollector { onStreamFinished: { const f = root.whole; root.whole = null; if (f) f(text) } }
+    }
     function remove(id) { items = items.filter(i => i.id !== id); Quickshell.execDetached(script(["delete", String(id)])) }
     function clear() { items = []; Quickshell.execDetached(script(["clear"])) }
 

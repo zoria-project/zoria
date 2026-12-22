@@ -380,15 +380,7 @@ std::string defaultDropDir() {
     return "/tmp/zoria-drop-" + std::to_string(getuid());
 }
 
-// your STYX rules: ~/.config/zoria/styx.rules; plumbing.rules (its name until 2026-12-18) while only that one is there
-std::string defaultRulesPath() {
-    std::string ov = envStr("ZORIA_STYX_RULES", envStr("ZORIA_PLUMB_RULES"));
-    if (!ov.empty()) return ov;
-    std::string cfg = envStr("XDG_CONFIG_HOME", envStr("HOME") + "/.config");
-    const std::string now = cfg + "/zoria/styx.rules", before = cfg + "/zoria/plumbing.rules";
-    struct stat st{};
-    return stat(now.c_str(), &st) != 0 && stat(before.c_str(), &st) == 0 ? before : now;
-}
+std::string defaultRulesPath() { return zoria::styxRulesPath(); }
 
 std::string slugify(const std::string& s) {
     std::string out;
@@ -1454,7 +1446,7 @@ void handleVirtualWrite(const std::string& path, const std::string& data, const 
             return;
         }
         if (p[0] == "styx.rules") {
-            auto parsed = parsePlumbRules(data);
+            auto parsed = rulesInForce(data);
             std::string rpath;
             {
                 std::lock_guard<std::mutex> lk(g_d.styxMu);
@@ -2291,7 +2283,7 @@ int cmdServe(const std::vector<std::string>& args) {
     g_d.st.rulesPath = rulesPath;
     std::string userRules = readTextFile(rulesPath);
     g_d.st.rulesText = userRules.empty() ? defaultPlumbRulesText() : userRules;
-    g_d.st.rules = parsePlumbRules(g_d.st.rulesText);
+    g_d.st.rules = rulesInForce(userRules);
 
     if (!stateFile.empty()) {
         std::string raw = readTextFile(stateFile);
@@ -2500,8 +2492,7 @@ int cmdPlumb(const std::vector<std::string>& args) {
     }
 
     std::string rulesText = readTextFile(rulesPath);
-    if (rulesText.empty()) rulesText = defaultPlumbRulesText();
-    auto rules = parsePlumbRules(rulesText);
+    auto rules = rulesInForce(rulesText);
 
     std::string plumbFile = mountDir + "/styx/send";
     std::error_code ec;

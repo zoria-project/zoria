@@ -5,6 +5,7 @@
 #   clipboard.sh backend      -> cliphist | copyq | klipper | none
 #   clipboard.sh list         -> "<id><TAB><preview>" per entry, newest first
 #   clipboard.sh thumbnail <id> -> one small base64 PNG (cliphist only)
+#   clipboard.sh text <id>    -> the whole entry, when it is text
 #   clipboard.sh copy <id>    -> put entry back into the clipboard
 #   clipboard.sh delete <id>
 #   clipboard.sh clear
@@ -43,6 +44,13 @@ thumbnail)
     [ "$b" = cliphist ] || exit 1
     case "$2" in ''|*[!0-9]*) exit 2 ;; esac
     printf '%s\t\n' "$2" | cliphist decode | "$(dirname "$0")/../bin/zoria-imaging" clip-thumbnail ;;
+text)                                          # as it is, at most 1 MiB; it goes nowhere but to stdout
+    case "$2" in ''|*[!0-9]*) exit 2 ;; esac
+    case "$b" in
+    cliphist) printf '%s\t\n' "$2" | cliphist decode | head -c 1048576 ;;
+    copyq) copyq read "$2" | head -c 1048576 ;;
+    klipper) klip getClipboardHistoryItem int32:"$2" | sed '1s/^   //' | head -c 1048576 ;;
+    esac ;;
 copy)
     case "$b" in
     cliphist)

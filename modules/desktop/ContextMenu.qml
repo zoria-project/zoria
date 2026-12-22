@@ -82,7 +82,8 @@ PanelWindow {
                         required property int index
                         readonly property bool separator: modelData === null
                         readonly property bool hot: !separator && (mouse.containsMouse || root.current === index)
-                        implicitWidth: label.implicitWidth + 28
+                        readonly property string hint: separator ? "" : row.modelData.hint || ""        // whose it is, at the right
+                        implicitWidth: label.implicitWidth + 28 + (hint !== "" ? whose.implicitWidth + 24 : 0)
                         width: Math.max(implicitWidth, col.width)
                         height: separator ? 7 : root.rowH
                         Rectangle { visible: row.separator; anchors.verticalCenter: parent.verticalCenter; x: 4; width: parent.width - 8; height: 1; color: Theme.lineDim }
@@ -96,6 +97,17 @@ PanelWindow {
                             color: row.hot ? Theme.onAccent : Theme.fg
                             font.family: Theme.font
                             font.pixelSize: Theme.fontNormal
+                        }
+                        Text {
+                            id: whose
+                            visible: row.hint !== ""
+                            anchors.right: parent.right
+                            anchors.rightMargin: 14
+                            anchors.baseline: label.baseline
+                            text: row.hint
+                            color: row.hot ? Theme.onAccent : Theme.fgDim
+                            font.family: Theme.font
+                            font.pixelSize: Math.max(10, Theme.fontSmall - 2)
                         }
                         MouseArea {
                             id: mouse

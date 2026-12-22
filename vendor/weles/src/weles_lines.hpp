@@ -2,9 +2,11 @@
 // weles_lines.hpp — which lines differ between two versions of a text. The editor lights them up after an undo, a paste
 // or a fix, and marks the ones that are not saved yet.
 #pragma once
+#include <QFileInfo>
 #include <QHash>
 #include <QList>
 #include <QPair>
+#include <QRegularExpression>
 #include <QSet>
 #include <QString>
 #include <QStringList>
@@ -14,6 +16,25 @@
 #include <vector>
 
 namespace weles {
+
+// FILE:LINE[:COLUMN], as compilers and grep print a place (both counted from 1). A file that really has such a name is
+// itself, and a place in a file that is not there is taken as a name.
+inline QString filePlace(const QString &arg, int &line, int &column) {
+    line = column = 0;
+    if (QFileInfo::exists(arg)) return arg;
+    static const QRegularExpression last(R"(^(.+):([1-9]\d{0,8}):?$)", QRegularExpression::DotMatchesEverythingOption);
+    const auto one = last.match(arg);
+    if (!one.hasMatch()) return arg;
+    if (QFileInfo(one.captured(1)).isFile()) {
+        line = one.captured(2).toInt();
+        return one.captured(1);
+    }
+    const auto two = last.match(one.captured(1));
+    if (!two.hasMatch() || !QFileInfo(two.captured(1)).isFile()) return arg;
+    line = two.captured(2).toInt();
+    column = one.captured(2).toInt();
+    return two.captured(1);
+}
 
 struct LineChanges {
     QList<int> lines;   // lines of the new text that are new or different, in order
