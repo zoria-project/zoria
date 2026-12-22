@@ -77,13 +77,14 @@ Singleton {
         for (const k of cands) {
             if (map[k]) return "file://" + map[k]
         }
+        // before Qt is asked: it cuts a name it does not know at its dash, and zoria-strata became zoria
+        for (const k of cands) if (shipped.indexOf(k) >= 0) return "file://" + Quickshell.shellPath("assets/app-icons/" + k + ".svg")
         for (const k of cands) {
             try {
                 const p = Quickshell.iconPath(String(k), true) || ""
                 if (p !== "") return p
             } catch (e) {}
         }
-        for (const k of cands) if (shipped.indexOf(k) >= 0) return "file://" + Quickshell.shellPath("assets/app-icons/" + k + ".svg")
         return ""
     }
 
