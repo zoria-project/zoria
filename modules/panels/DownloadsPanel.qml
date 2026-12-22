@@ -18,11 +18,12 @@ FloatingPanel {
 
     property string mode: "auto"
 
-    property bool clipping: false
+    // a part of it: FROM and TO stand under the link, empty for the whole of it
+    readonly property bool clipping: mode !== "file" && (startTime.text.trim() !== "" || endTime.text.trim() !== "")
+    readonly property var linkTimes: mode === "file" || clipping ? null : Downloads.clipOfLink(urlField.text)      // the moment the link itself points at: offered, not taken unasked
     readonly property var clipInfo: clipping ? Downloads.clipRange(startTime.text, endTime.text) : null
     property bool invalidLink: false
     function resetClip() {
-        clipping = false
         startTime.text = ""
         endTime.text = ""
         invalidLink = false
@@ -108,30 +109,26 @@ FloatingPanel {
                     onClicked: { root.mode = modelData[0]; if (root.mode === "file") root.resetClip() }
                 }
             }
-            Btn {
-                label: "CLIP"
-                fontSize: 10
-                active: root.clipping
-                enabled: root.mode !== "file"
-                onClicked: {
-                    root.clipping = !root.clipping
-                    root.invalidLink = false
-                    if (root.clipping) startTime.focusInput()
-                }
-            }
         }
         RowLayout {
-            visible: root.clipping
+            visible: root.mode !== "file"
             Layout.fillWidth: true
             spacing: 6
             Txt { text: "FROM"; font.pixelSize: 10; color: Theme.fgDim }
-            TimeField { id: startTime; hint: "00:00"; onAccepted: root.submit() }
+            TimeField { id: startTime; hint: "start"; onAccepted: root.submit() }
             Txt { text: "TO"; font.pixelSize: 10; color: Theme.fgDim }
-            TimeField { id: endTime; hint: "End"; onAccepted: root.submit() }
+            TimeField { id: endTime; hint: "end"; onAccepted: root.submit() }
             Txt {
-                text: root.clipInfo && !root.clipInfo.error ? root.clipInfo.duration : ""
+                visible: !root.linkTimes
+                text: !root.clipInfo ? "whole" : root.clipInfo.error ? "" : root.clipInfo.duration
                 color: Theme.fgDim
                 font.pixelSize: Theme.fontSmall
+            }
+            Btn {
+                visible: !!root.linkTimes
+                label: root.linkTimes ? "LINK'S " + [root.linkTimes.from, root.linkTimes.to].filter(t => t !== "").join(" – ") : ""
+                fontSize: 10
+                onClicked: { const t = root.linkTimes; startTime.text = t.from; endTime.text = t.to; startTime.focusInput() }
             }
         }
         Txt {

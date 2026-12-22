@@ -17,7 +17,25 @@ QML
 cat >"$d/services/Panels.qml" <<'QML'
 pragma Singleton
 import QtQuick
-QtObject { function isOpen(key) { return false } }
+QtObject { function isOpen(key) { return false } function hosted(key) { return false } }
+QML
+cat >"$d/services/Icons.qml" <<'QML'
+pragma Singleton
+import QtQuick
+QtObject { function openFolder(path, select) {} }
+QML
+# the mirror to SIPHON's own window: here there is only the shell's side, which forwards nothing
+cat >"$d/services/HostedMirror.qml" <<'QML'
+import QtQuick
+QtObject {
+    property string key
+    property var state
+    property bool inApp: false
+    property bool synced: false
+    property bool applying: false
+    signal received(var s)
+    function forward(fn, args, hold) { return false }
+}
 QML
 cat >"$d/yt-dlp" <<'BASH'
 #!/bin/bash

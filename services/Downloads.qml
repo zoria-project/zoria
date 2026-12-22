@@ -68,6 +68,7 @@ Singleton {
         return "yt-dlp"
     }
 
+    function clipOfLink(url) { return Range.ofLink(url) }
     function clipRange(from, to) {
         if (!has("yt-dlp") || !has("ffmpeg")) return { error: "Clips require yt-dlp and ffmpeg" }
         return Range.parse(from, to)
