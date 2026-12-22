@@ -491,7 +491,7 @@ class SessionCommon(unittest.TestCase):
                 for n in files:
                     got = Path(d, f"xdg-desktop-portal/{n}-portals.conf").read_text()
                     self.assertTrue(got.startswith(mark), (desktop, n))
-                    self.assertIn("org.freedesktop.impl.portal.Settings=zoria;gtk\norg.freedesktop.impl.portal.FileChooser=zoria;gtk\norg.freedesktop.impl.portal.AppChooser=zoria;gtk\n", got)
+                    self.assertIn("org.freedesktop.impl.portal.Settings=zoria;gtk\norg.freedesktop.impl.portal.FileChooser=zoria;gtk\norg.freedesktop.impl.portal.AppChooser=zoria;gtk\norg.freedesktop.impl.portal.Access=zoria;gtk\norg.freedesktop.impl.portal.Account=zoria;gtk\n", got)
                     self.assertNotIn("=index", got)
                     self.assertIn(f"org.freedesktop.impl.portal.ScreenCast={'zoria;wlr' if cast == 'wlr' else cast}\n", got)
                 # which screen is asked by ZORIA's window; a settings file of your own is neither replaced nor hidden

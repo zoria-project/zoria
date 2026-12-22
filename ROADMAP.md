@@ -2805,8 +2805,10 @@ GLOAM (58, 60) are outside this count.
     **Seventh part, 2026-12-22**: `org.freedesktop.ScreenSaver`, the older way players and games ask the same thing. Nobody
     answered it; zoria-portal does now, with the same lock and the same list, and only the program that asked can let go.
     KDE and GNOME keep their own. The session starts the portal at login for it. Works from the next package, after a login.
-    **Still open:** Account (the name and picture an app asks for: GTK's window today). Notification stays with GTK's
-    backend, which hands them to the shell's own list already.
+    **Eighth part, 2026-12-22**: **Account**, an app asking who you are. The same window as the other permissions
+    (`--about identity`) shows your name, your login and the picture the shell uses, and the app's own reason as its
+    words; only Allow gives them, and nothing is kept. `test_portal.py`, INDEX's `test_ask_consent.py`. From the next package.
+    Notification stays with GTK's backend, which hands them to the shell's own list already. Nothing else is open here.
 
 205. **Done (INDEX 6150d22, d775695). INDEX: bigger on Ctrl++, and a key name that says what it is** (the user, 2026-12-20: "trzeba dodać jeszcze
     większe skalowanie na +", after asking what Ctrl++ means). Both in `~/Projects/index`, then `vendor-index.sh`.

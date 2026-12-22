@@ -19,6 +19,8 @@
 //   Access        may an app do this (pictures without pointing, the camera, your location, the wallpaper): INDEX's
 //                 window (zoria-files --choose consent) says what the app gets and for how long. The system keeps the
 //                 answer, a closed window as a no; Settings → Permissions lists them and takes them back.
+//   Account       an app asks who you are: the same window shows your name, login and the picture the shell uses
+//                 (app-theme.json names it), and only Allow gives them. Nothing is kept: it is asked every time.
 //   Inhibit       an app asks not to be put to sleep, or not to have the screen go dark: held as logind's "idle" lock in
 //                 the app's name, so Settings and CONTROL list it. It holds off what happens by itself (zoria-helper
 //                 idle, and the bar's idle inhibitor through $XDG_RUNTIME_DIR/zoria-awake.json), never your own Suspend.
@@ -58,6 +60,8 @@
 #include <algorithm>
 #include <cstdio>
 #include <map>
+#include <pwd.h>
+#include <unistd.h>
 #include <memory>
 
 static const char* const Name = "org.freedesktop.impl.portal.desktop.zoria";
@@ -305,6 +309,8 @@ public:
 <property name="AvailableSourceTypes" type="u" access="read"/><property name="AvailableCursorModes" type="u" access="read"/><property name="version" type="u" access="read"/></interface>
 <interface name="org.freedesktop.impl.portal.Access">
 <method name="AccessDialog"><arg type="o" name="handle" direction="in"/><arg type="s" name="app_id" direction="in"/><arg type="s" name="parent_window" direction="in"/><arg type="s" name="title" direction="in"/><arg type="s" name="subtitle" direction="in"/><arg type="s" name="body" direction="in"/><arg type="a{sv}" name="options" direction="in"/><arg type="u" name="response" direction="out"/><arg type="a{sv}" name="results" direction="out"/></method></interface>
+<interface name="org.freedesktop.impl.portal.Account">
+<method name="GetUserInformation"><arg type="o" name="handle" direction="in"/><arg type="s" name="app_id" direction="in"/><arg type="s" name="window" direction="in"/><arg type="a{sv}" name="options" direction="in"/><arg type="u" name="response" direction="out"/><arg type="a{sv}" name="results" direction="out"/></method></interface>
 <interface name="org.freedesktop.impl.portal.Inhibit">
 <method name="Inhibit"><arg type="o" name="handle" direction="in"/><arg type="s" name="app_id" direction="in"/><arg type="s" name="window" direction="in"/><arg type="u" name="flags" direction="in"/><arg type="a{sv}" name="options" direction="in"/></method>
 <method name="CreateMonitor"><arg type="o" name="handle" direction="in"/><arg type="o" name="session_handle" direction="in"/><arg type="s" name="app_id" direction="in"/><arg type="s" name="window" direction="in"/><arg type="u" name="response" direction="out"/></method>
@@ -369,6 +375,7 @@ public:
         if (member == "CreateMonitor" && a.size() == 4) { monitor(msg, bus, a[1].value<QDBusObjectPath>().path()); return true; }
         if (member == "QueryEndResponse") { bus.send(msg.createReply()); return true; }
         if (member == "AccessDialog" && a.size() == 7) { consent(msg, bus, a); return true; }
+        if (member == "GetUserInformation" && a.size() == 4) { identity(msg, bus, a); return true; }
         if (member == "PickColor") { forward(msg, bus); return true; }
         if (iface == Cast && a.size() >= 4) { cast(msg, bus, a[0].value<QDBusObjectPath>().path(), a[1].value<QDBusObjectPath>().path(), a[2].toString()); return true; }
         if (member == "ChooseScreen") { chooseScreen(msg); return true; }
@@ -414,6 +421,28 @@ public:
         if (!body.isEmpty()) args << "--lasting";
         started(msg, bus, handle, chooser(), args, [](int code, const QStringList& lines) {
             return Answer{code == 0 && lines.value(0) == "allow" ? 0u : code == 0 && lines.value(0) == "deny" ? 1u : 2u, {}};
+        });
+    }
+
+    // ---- who you are ---------------------------------------------------------------------------------------------------
+    void identity(const QDBusMessage& msg, const QDBusConnection& bus, const QVariantList& a) {
+        const QString handle = a[0].value<QDBusObjectPath>().path(), from = a[1].toString();
+        const passwd* me = getpwuid(getuid());
+        const QString login = me ? QString::fromLocal8Bit(me->pw_name) : QString();
+        QString name = me ? QString::fromLocal8Bit(me->pw_gecos).section(',', 0, 0).trimmed() : QString();
+        if (name.isEmpty()) name = login;
+        QFile look(state + "/zoria/app-theme.json");
+        QString picture = look.open(QIODevice::ReadOnly) ? QJsonDocument::fromJson(look.readAll()).object().value("picture").toString() : QString();
+        if (const QFileInfo f(picture); !f.isAbsolute() || !f.isFile() || !f.isReadable()) picture.clear();
+        msg.setDelayedReply(true);
+        QStringList args{"--choose", "consent", "--about", "identity", "--name", name, "--login", login, "--from-name", programName(from, handle)};
+        if (!picture.isEmpty()) args << "--picture" << picture;
+        if (const QString why = optionsOf(a[3]).value("reason").toString(); !why.isEmpty()) args << "--reason" << why;
+        started(msg, bus, handle, chooser(), args, [=](int code, const QStringList& lines) {
+            if (code != 0 || lines.value(0) != "allow") return Answer{code == 0 ? 1u : 2u, {}};
+            QVariantMap who{{"id", login}, {"name", name}};
+            if (!picture.isEmpty()) who["image"] = QUrl::fromLocalFile(picture).toString(QUrl::FullyEncoded);
+            return Answer{0, who};
         });
     }
 

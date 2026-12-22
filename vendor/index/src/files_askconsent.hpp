@@ -3,18 +3,21 @@
 //
 //   index --choose consent [--about pictures|camera|location|wallpaper] [--lasting] [--from-name NAME]
 //                          [--title T] [--subtitle S] [--body B]
+//   index --choose consent --about identity --name NAME --login LOGIN [--picture FILE] [--reason R] [--from-name NAME]
 //
 // Prints "allow" or "deny"; closed without an answer prints nothing and returns 1. What it is about is said in plain
-// words, with what the app gets and for how long: --lasting when the system keeps the answer and does not ask again.
+// words, with what the app gets and for how long: your name, login and picture are shown as the app would get them; --lasting when the system keeps the answer and does not ask again.
 // Anything else the system may ask one day is shown in the system's own words (--title, --subtitle, --body).
 #pragma once
 #include "files_openwith.hpp"
 
+#include <QImageReader>
+#include <QPainterPath>
 #include <QTimer>
 
 namespace askconsent {
 
-struct Question { QString about, who, title, subtitle, body; bool lasting = false; };
+struct Question { QString about, who, title, subtitle, body, name, login, picture, reason; bool lasting = false; };
 struct Words { QString title, icon, gets, icon2; };
 
 inline Words wordsFor(const QString& about) {
@@ -22,6 +25,7 @@ inline Words wordsFor(const QString& about) {
     if (about == "camera") return {"Use the camera", "camera-web-symbolic", "It sees, and can record, what the camera sees", "view-visible-symbolic"};
     if (about == "location") return {"Know where you are", "find-location-symbolic", "It learns your location", "mark-location-symbolic"};
     if (about == "wallpaper") return {"Change the wallpaper", "preferences-desktop-wallpaper-symbolic", "It puts a picture of its own on your desktop", "image-x-generic-symbolic"};
+    if (about == "identity") return {"Know who you are", "", "It gets your name and your login", "user-identity-symbolic"};
     return {};
 }
 
@@ -36,7 +40,13 @@ public:
         text(w.title.isEmpty() ? (q.title.isEmpty() ? QString("Allow this?") : q.title) : w.title, "owTitle");
         if (!w.title.isEmpty()) {
             text((who.isEmpty() ? QString("An app") : who) + " wants to", "owDim");
-            row(w.icon2, w.gets, false);
+            const QImage face = q.about == "identity" ? portrait(q.picture) : QImage();
+            if (q.about == "identity") person(face, q.name, q.login);
+            row(w.icon2, face.isNull() ? w.gets : "It gets your name, your login and this picture", false);
+            if (q.about == "identity") {
+                row("clock-symbolic", "This once: it has to ask again next time", false);
+                if (!q.reason.trimmed().isEmpty()) text("It says: “" + q.reason.simplified().left(240) + "”", "owDim");     // the app's words, marked as such
+            }
             if (q.lasting) row("clock-symbolic", "At any time, without asking again", false), row("edit-undo-symbolic", "You can take it back in Settings, Permissions", true);
         } else {
             if (!q.subtitle.isEmpty()) text(q.subtitle, "owDim");
@@ -83,6 +93,8 @@ private:
     QPushButton* m_allow;
     std::unique_ptr<openwith::Rows> m_rows;                          // only for the measures the look sets
     QList<QPair<QLabel*, QString>> m_icons;
+    QLabel* m_face = nullptr;
+    QImage m_portrait;
     QStringList m_said;
     QString m_answer;
 
@@ -93,6 +105,28 @@ private:
         if (*name) l->setObjectName(name);
         m_said << s;
         return l;
+    }
+    // your picture, square, the part in the middle; one that cannot be read is no picture
+    static QImage portrait(const QString& file) {
+        if (file.isEmpty()) return {};
+        QImageReader r(file);
+        r.setAutoTransform(true);
+        if (const QSize s = r.size(); s.isValid() && std::max(s.width(), s.height()) > 512) r.setScaledSize(s.scaled(512, 512, Qt::KeepAspectRatio));
+        const QImage im = r.read();
+        const int side = std::min(im.width(), im.height());
+        return im.isNull() ? im : im.copy((im.width() - side) / 2, (im.height() - side) / 2, side, side);
+    }
+    void person(const QImage& face, const QString& name, const QString& login) {
+        auto* h = new QHBoxLayout;
+        if (!face.isNull()) {
+            m_face = new QLabel, m_portrait = face;
+            m_face->setAccessibleName("Your picture");
+            h->addWidget(m_face);
+        }
+        auto* said = label(name.isEmpty() || name == login ? login : name + "\n" + login, "");
+        said->setProperty("beside", true);
+        h->addWidget(said, 1);
+        m_box->addSpacing(4), m_box->addLayout(h), m_box->addSpacing(4);
     }
     void text(const QString& s, const char* name) { m_box->addWidget(label(s, name)); }
     void row(const QString& icon, const QString& s, bool dim) {
@@ -121,6 +155,20 @@ private:
             p.end();
             l->setPixmap(QPixmap::fromImage(tinted));
         }
+        if (m_face) {                                                // round, as the desktop shows it
+            const int side = appdialogs::scaled(52, t.uiScale);
+            const double dpr = devicePixelRatioF();
+            QPixmap round(QSize(side, side) * dpr);
+            round.setDevicePixelRatio(dpr), round.fill(Qt::transparent);
+            QPainter p(&round);
+            p.setRenderHints(QPainter::Antialiasing | QPainter::SmoothPixmapTransform);
+            QPainterPath disc;
+            disc.addEllipse(0, 0, side, side);
+            p.setClipPath(disc);
+            p.drawImage(QRect(0, 0, side, side), m_portrait);
+            p.end();
+            m_face->setFixedSize(side + appdialogs::scaled(6, t.uiScale), side), m_face->setPixmap(round);
+        }
         m_width = appdialogs::scaled(420, t.uiScale);
         fitText();
     }
@@ -132,7 +180,7 @@ private:
             if (!l->wordWrap()) continue;
             l->ensurePolished();
             const bool row = l->property("row").toBool();
-            const int icon = row && !m_icons.isEmpty() ? m_icons.first().first->width() + layout()->spacing() : 0;
+            const int icon = row && !m_icons.isEmpty() ? m_icons.first().first->width() + layout()->spacing() : l->property("beside").toBool() && m_face ? m_face->width() + layout()->spacing() : 0;
             l->setFixedHeight(QFontMetrics(l->font()).boundingRect(0, 0, inside - icon, 4000, Qt::TextWordWrap, l->text()).height() + 2);
         }
         layout()->invalidate();

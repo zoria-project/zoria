@@ -38,6 +38,18 @@ class AskConsent(unittest.TestCase):
         for about in ("camera", "location", "wallpaper"):
             self.assertEqual(len(self.state("", "--about", about, "--lasting")["text"]), 5)
 
+    def test_who_you_are(self):
+        who = ("--about", "identity", "--name", "Ala Kowalska", "--login", "ala", "--from-name", "Fox")
+        picture = str(ROOT / "packaging/index.svg")
+        self.assertTrue(Path(picture).exists())
+        self.assertEqual(self.state("", *who, "--picture", picture, "--reason", "To sign\nyour <b>recipes</b>")["text"],
+                         ["Know who you are", "Fox wants to", "Ala Kowalska\nala", "It gets your name, your login and this picture",
+                          "This once: it has to ask again next time", "It says: “To sign your <b>recipes</b>”"])
+        for none in ("", "/nowhere.png", __file__):                                                # no picture, or one that is none: none is promised
+            self.assertEqual(self.state("", *who, "--picture", none)["text"][2:4], ["Ala Kowalska\nala", "It gets your name and your login"])
+        self.assertEqual(self.ask("deny", *who), (0, "deny"))
+        self.assertEqual(self.ask("enter", *who), (0, "allow"))
+
     def test_another_question_keeps_the_systems_words(self):
         s = self.state("", "--about", "", "--title", "Allow <b>X</b>?", "--subtitle", "X wants it", "--body", "For good", "--from-name", "X")["text"]
         self.assertEqual(s, ["Allow <b>X</b>?", "X wants it", "For good"])

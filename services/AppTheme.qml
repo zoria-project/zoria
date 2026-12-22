@@ -27,7 +27,8 @@ Singleton {
         accent: hex(Theme.accent), onAccent: hex(Theme.onAccent), critical: hex(Theme.critical), amber: hex(Theme.amber), live: hex(Theme.live),
         font: Theme.font, fontDisplay: Theme.fontDisplay, fontSmall: Theme.fontSmall, fontNormal: Theme.fontNormal, fontLarge: Theme.fontLarge,
         radius: Theme.radius, gap: Theme.gap, pad: Theme.pad, surfaceStyle: Config.surfaceStyle,
-        uiScale: Config.uiScale, iconStyle: Config.iconStyle, iconTheme: Config.shellIconTheme
+        uiScale: Config.uiScale, iconStyle: Config.iconStyle, iconTheme: Config.shellIconTheme,
+        picture: Avatar.path                          // yours, for whom zoria-portal asks you to show it (Account)
     }, null, 1)
 
     // one write after a burst of changes (a preset sets dozens of values)

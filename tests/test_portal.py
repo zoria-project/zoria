@@ -56,7 +56,8 @@ class Portal(unittest.TestCase):
             cd {t}
             {"export DBUS_SYSTEM_BUS_ADDRESS=$DBUS_SESSION_BUS_ADDRESS" if system else ""}
             ZORIA_PROFILE_STATE={t}/state ZORIA_PORTAL_CHOOSER={t}/choose.sh {PORTAL} 2>portal.err &
-            for i in 1 2 3 4 5 6 7 8 9 10; do gdbus introspect --session --dest org.freedesktop.impl.portal.desktop.zoria --object-path /org/freedesktop/portal/desktop >/dev/null 2>&1 && break; sleep 0.3; done
+            # asked of the bus, not of the name: a call to it would start the installed package's portal first
+            for i in $(seq 60); do gdbus call --session --dest org.freedesktop.DBus --object-path / --method org.freedesktop.DBus.NameHasOwner org.freedesktop.impl.portal.desktop.zoria 2>/dev/null | grep -q true && break; sleep 0.1; done
             """) + (f"XDG_DESKTOP_PORTAL_DIR={t}/portals XDG_CURRENT_DESKTOP=zoriatest {FRONT} -r 2>front.err &\n"
                     "for i in 1 2 3 4 5 6 7 8 9 10; do gdbus introspect --session --dest org.freedesktop.portal.Desktop --object-path /org/freedesktop/portal/desktop 2>/dev/null | grep -q portal.Settings && break; sleep 0.3; done\n"
                     if front else "") + textwrap.dedent(body) + "\nkill $(jobs -p) 2>/dev/null\n")
@@ -231,6 +232,46 @@ class Portal(unittest.TestCase):
         asked = (t / "args.log").read_text()
         self.assertIn("--about camera --lasting", asked)
 
+    @unittest.skipUnless(FILES.exists(), "needs bin/zoria-files (scripts/build-apps.sh)")
+    def test_who_you_are_is_told_only_when_you_allow_it(self):
+        import getpass
+        t = self.tmp
+        self.chooser()
+        (t / "choose.sh").write_text((t / "choose.sh").read_text().replace("--choose-for-test", "--consent-for-test"))
+        face = t / "home/pick/my face.svg"
+        (t / "home/pick/cover.svg").rename(face)
+        look = {"preset": "TEST", "dark": True, "accent": "#ff8000"}
+        (t / "with.json").write_text(json.dumps({**look, "picture": str(face)}))
+        (t / "gone.json").write_text(json.dumps({**look, "picture": "/nowhere/me.png"}))
+        # an app that stays for its answer: the system closes the question of one that has gone
+        (t / "who.py").write_text(textwrap.dedent("""\
+            from gi.repository import Gio, GLib
+            bus, loop = Gio.bus_get_sync(Gio.BusType.SESSION), GLib.MainLoop()
+            def told(c, sender, path, iface, signal, args): print("Response", args.print_(True)); loop.quit()
+            bus.signal_subscribe("org.freedesktop.portal.Desktop", "org.freedesktop.portal.Request", "Response", None, None, 0, told)
+            bus.call_sync("org.freedesktop.portal.Desktop", "/org/freedesktop/portal/desktop", "org.freedesktop.portal.Account", "GetUserInformation",
+                          GLib.Variant("(sa{sv})", ("", {"reason": GLib.Variant("s", "To sign recipes")})), None, 0, 5000)
+            GLib.timeout_add_seconds(10, lambda: (print("none"), loop.quit()))
+            loop.run()
+            """))
+        ask = "python3 who.py\n"
+        out = self.session("cp with.json state/zoria/app-theme.json; echo allow > pick.txt\n" + ask + "echo deny > pick.txt\n" + ask + "echo esc > pick.txt\n" + ask
+                           + "cp gone.json state/zoria/app-theme.json; echo allow > pick.txt\n" + ask).splitlines()
+        self.assertEqual(len(out), 4, out)
+        self.assertIn("uint32 0", out[0])
+        self.assertIn(f"'id': <'{getpass.getuser()}'>", out[0])
+        self.assertIn("my%20face.svg", out[0])
+        for no, code in ((out[1], 1), (out[2], 2)):
+            self.assertIn(f"uint32 {code}", no)
+            self.assertNotIn("'id'", no)
+            self.assertNotIn("image", no)
+        self.assertIn("'name'", out[3])
+        self.assertNotIn("me.png", out[3])                                       # a picture that is gone is not promised
+        asked = (t / "args.log").read_text().splitlines()
+        self.assertIn("--about identity", asked[0])
+        self.assertIn("--reason To sign recipes", asked[0])
+        self.assertNotIn("--picture", asked[3])
+
     def test_an_app_keeps_the_machine_awake_until_it_lets_go_or_is_gone(self):
         t = self.tmp
         (t / "logind.py").write_text(textwrap.dedent("""\
@@ -311,7 +352,7 @@ class Portal(unittest.TestCase):
     def test_the_portal_files_name_the_backend(self):
         portal = (ROOT / "integrations/portal/zoria.portal").read_text()
         self.assertIn("DBusName=org.freedesktop.impl.portal.desktop.zoria", portal)
-        self.assertIn("org.freedesktop.impl.portal.Settings;org.freedesktop.impl.portal.FileChooser;org.freedesktop.impl.portal.AppChooser;org.freedesktop.impl.portal.Screenshot;org.freedesktop.impl.portal.ScreenCast;org.freedesktop.impl.portal.Access;org.freedesktop.impl.portal.Inhibit;", portal)
+        self.assertIn("org.freedesktop.impl.portal.Settings;org.freedesktop.impl.portal.FileChooser;org.freedesktop.impl.portal.AppChooser;org.freedesktop.impl.portal.Screenshot;org.freedesktop.impl.portal.ScreenCast;org.freedesktop.impl.portal.Access;org.freedesktop.impl.portal.Account;org.freedesktop.impl.portal.Inhibit;", portal)
         service = (ROOT / "integrations/portal/org.freedesktop.impl.portal.desktop.zoria.service").read_text()
         self.assertIn("Exec=/usr/lib/zoria/zoria-portal", service)
         self.assertIn("SystemdService=xdg-desktop-portal-zoria.service", service)

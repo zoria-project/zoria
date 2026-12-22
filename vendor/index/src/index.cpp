@@ -6013,6 +6013,10 @@ static int askConsent(const QStringList& args) {
         else if (args[i] == "--title") q.title = next();
         else if (args[i] == "--subtitle") q.subtitle = next();
         else if (args[i] == "--body") q.body = next();
+        else if (args[i] == "--name") q.name = next();
+        else if (args[i] == "--login") q.login = next();
+        else if (args[i] == "--picture") q.picture = next();
+        else if (args[i] == "--reason") q.reason = next();
         else if (args[i] == "--shot") shot = next();
         else if (args[i] == "--consent-for-test") steps = next(), testing = true;
     }
