@@ -25,7 +25,7 @@ static void check(bool good, const QString& what, const QString& got = {}) {
 static bool until(std::function<bool()> done, int ms = 6000) {
     QElapsedTimer t;
     t.start();
-    while (!done() && t.elapsed() < ms) QTest::qWait(15);
+    while (t.elapsed() < ms) { if (done()) return true; QTest::qWait(15); }      // once is enough: the next page may already be on its way
     return done();
 }
 

@@ -137,6 +137,7 @@ protected:
         int at = h.isEmpty() ? -1 : int(full.indexOf(h));
         if (at < 0) { put(full, T.fg); return; }
         QString rest = full.mid(at + h.size());
+        if (smallnet::ours(url)) put(url.scheme() + "://", T.fgDim);      // not the web: that is said
         put(h.startsWith("www.") ? h.mid(4) : h, T.fg);
         if (rest != "/") put(rest, T.fgDim);
     }

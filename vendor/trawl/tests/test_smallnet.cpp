@@ -17,7 +17,7 @@ static void check(bool good, const QString& what, const QString& got = {}) {
 static bool until(std::function<bool()> done, int ms = 6000) {
     QElapsedTimer t;
     t.start();
-    while (!done() && t.elapsed() < ms) QTest::qWait(15);
+    while (t.elapsed() < ms) { if (done()) return true; QTest::qWait(15); }      // once is enough: the next page may already be on its way
     return done();
 }
 static QByteArray PNG;
@@ -136,12 +136,19 @@ int main(int argc, char** argv) {
             auto got = std::make_shared<QVariant>();
             auto have = std::make_shared<bool>(false);
             w->view()->page()->runJavaScript(code, QWebEngineScript::ApplicationWorld, [got, have](const QVariant& v) { *got = v, *have = true; });
-            until([have] { return *have; }, 4000);
+            until([have] { return *have; }, 800);      // a page being changed for another never answers: asked again by whoever waits
             return *got;
         };
         auto text = [&] { return js("document.body?document.body.innerText:''").toString(); };
         auto shows = [&](const char* s) { return until([&] { return !w->now->loading && text().contains(QString::fromUtf8(s)); }, 5000); };
-        auto open = [&](const QString& u, const char* s) { w->navigate(u); return shows(s); };
+        auto open = [&](const QString& u, const char* s) {      // of the new page, not of the one before it
+            bool began = false;
+            auto c = QObject::connect(w->view(), &QWebEngineView::loadStarted, w, [&] { began = true; });
+            w->navigate(u);
+            until([&] { return began; }, 2000);
+            QObject::disconnect(c);
+            return shows(s);
+        };
         auto shot = [&](const char* n) { if (qEnvironmentVariableIsSet("SHOTS")) { QTest::qWait(500); w->grab().save(qEnvironmentVariable("SHOTS") + "/" + n + ".png"); } };
         auto hacked = [&] {
             auto got = std::make_shared<QVariant>();
@@ -263,7 +270,8 @@ int main(int argc, char** argv) {
         w->navigate(P + "/9/file.bin");
         check(until([&] { return b.downloads.size() > files; }), "a file is downloaded");
         const auto spoken = go.asked.size();
-        check(open(P + "/0/a%0d%0aFLUSHALL", "not an address") && open(P + "/0/a%09b", "not an address") && go.asked.size() == spoken, "no second line can be slipped in", text());
+        const bool one = open(P + "/0/a%0d%0aFLUSHALL", "not an address"), two = open(P + "/0/a%09b", "not an address");
+        check(one && two && go.asked.size() == spoken, "no second line can be slipped in", QString("%1 %2, asked %3 then %4: ").arg(one).arg(two).arg(spoken).arg(go.asked.size()) + go.asked.mid(spoken).join('|') + " " + text());
         check(open("gopher://127.0.0.1:6379/0FLUSHALL", "Another kind of server") && open("gopher://127.0.0.1:25/0x", "Another kind of server"), "nor another service be spoken to", text());
 
         // ---- from the web

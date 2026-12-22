@@ -24,7 +24,7 @@ static void check(bool good, const QString& what, const QString& got = {}) {
 static bool until(std::function<bool()> done, int ms = 8000) {
     QElapsedTimer t;
     t.start();
-    while (!done() && t.elapsed() < ms) QTest::qWait(20);
+    while (t.elapsed() < ms) { if (done()) return true; QTest::qWait(20); }
     return done();
 }
 static QVariant js(Tab* t, const QString& code) {
