@@ -3002,7 +3002,8 @@ GLOAM (58, 60) are outside this count.
        bookmarks and history
        brought from Firefox, Chromium and their kin, bookmarks from and to a bookmarks.html (settings; tried on made-up profiles only). Being made: passwords from LOCKET (filled only when picked, never kept by TRAWL).
     4. **With the shell and the system** (the user, 2026-12-22: "daj też integracje z shellem i systemem jako punkt"):
-       - the launcher finds TRAWL's open tabs, bookmarks and history (never a private window's); Enter goes to the tab;
+       - the launcher finds TRAWL's open tabs and bookmarks (never a private window's, and no history: the user,
+         2026-12-22, "historii nie dawaj z launchera"); Enter goes to the tab;
        - the bar's music card for what plays in a tab (the engine can announce it by MPRIS): called TRAWL, a press
          brings its tab; the microphone and camera in use shown in the bar;
        - "download the video here" hands the page to SIPHON; a selection or a page handed to NOX; the day's pages in
