@@ -440,7 +440,7 @@ class SessionCommon(unittest.TestCase):
                 for n in files:
                     got = Path(d, f"xdg-desktop-portal/{n}-portals.conf").read_text()
                     self.assertTrue(got.startswith(mark), (desktop, n))
-                    self.assertIn("org.freedesktop.impl.portal.Settings=zoria;gtk\norg.freedesktop.impl.portal.FileChooser=zoria;gtk\n", got)
+                    self.assertIn("org.freedesktop.impl.portal.Settings=zoria;gtk\norg.freedesktop.impl.portal.FileChooser=zoria;gtk\norg.freedesktop.impl.portal.AppChooser=zoria;gtk\n", got)
                     self.assertNotIn("=index", got)
         self.assertIn(old.format("wlr").replace("\n", "\\n"), read("tools/helper/labwc.cpp"))   # the labwc install writes what a login updates
 

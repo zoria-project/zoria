@@ -23,6 +23,7 @@
 //   index       --complete TEXT                       what the path field would offer for this text, as JSON
 //   index       --properties PATH                     what Properties says about it, as JSON
 //   index       --set-icon ICON FOLDER                give the folder an icon of its own ("" for the usual one)
+//   index       --choose program [--mime TYPE] [--for FILE-OR-LINK] [--from APP] [ID...]     which program opens it: its id
 // What is remembered ($XDG_CONFIG_HOME/index/index.json; zoria/index.json in ZORIA): pinned folders, the view, hidden files, what was opened here.
 //   index       [FOLDER] --drop-on TARGET FILE... [--move]   as if the files were dropped on a folder, a place or
 //                                                      one of RAVEN's computers (raven://ID)
@@ -43,6 +44,7 @@
 #include "files_thumbs.hpp"
 #include "spacetree.hpp"
 #include "files_drive.hpp"
+#include "files_openwith.hpp"
 
 #include <QAbstractItemView>
 #include <QAction>
@@ -3222,39 +3224,13 @@ private:
     // ------------------------------------------------------------------------------------------ open with
     // The programs that say they open a kind of file: the desktop entries of the data directories. The one you chose
     // for a kind is kept where the desktop standard keeps it ($XDG_CONFIG_HOME/mimeapps.list), so other programs agree.
-    struct App { QString id, name, exec, file; QStringList mimes; };
+    using App = openwith::App;
     QList<App> m_apps;
     bool m_appsRead = false;
     const QList<App>& apps() {
         if (m_appsRead) return m_apps;
         m_appsRead = true;
-        QStringList dirs{fq::dataHome() + "/applications"};
-        QString sys = qEnvironmentVariable("XDG_DATA_DIRS");
-        for (const QString& d : (sys.isEmpty() ? QString("/usr/local/share:/usr/share") : sys).split(':', Qt::SkipEmptyParts)) dirs.append(d + "/applications");
-        QSet<QString> seen;
-        for (const QString& dir : dirs) {
-            for (const QFileInfo& fi : QDir(dir).entryInfoList({"*.desktop"}, QDir::Files, QDir::Name)) {
-                if (seen.contains(fi.fileName())) continue;         // the first directory wins, as the standard says
-                seen.insert(fi.fileName());
-                QFile f(fi.absoluteFilePath());
-                if (!f.open(QIODevice::ReadOnly)) continue;
-                App a;
-                a.id = fi.fileName();
-                a.file = fi.absoluteFilePath();
-                bool inEntry = false, hidden = false, isApp = false;
-                for (const QByteArray& raw : f.readAll().split('\n')) {
-                    QString line = QString::fromUtf8(raw).trimmed();
-                    if (line.startsWith('[')) { inEntry = line == "[Desktop Entry]"; continue; }
-                    if (!inEntry) continue;
-                    if (line.startsWith("Name=")) a.name = line.mid(5);
-                    else if (line.startsWith("Exec=")) a.exec = line.mid(5);
-                    else if (line.startsWith("MimeType=")) a.mimes = line.mid(9).split(';', Qt::SkipEmptyParts);
-                    else if (line == "NoDisplay=true" || line == "Hidden=true") hidden = true;
-                    else if (line == "Type=Application") isApp = true;
-                }
-                if (isApp && !hidden && !a.exec.isEmpty() && !a.mimes.isEmpty()) m_apps.append(a);
-            }
-        }
+        for (const App& a : openwith::readApps()) if (!a.hidden && !a.mimes.isEmpty()) m_apps.append(a);
         return m_apps;
     }
     QList<App> appsFor(const QString& path) {
@@ -3271,47 +3247,8 @@ private:
                 }
         return out;
     }
-    static QString mimeappsPath() {
-        QString c = qEnvironmentVariable("XDG_CONFIG_HOME");
-        return (c.isEmpty() ? QDir::homePath() + "/.config" : c) + "/mimeapps.list";
-    }
-    QString defaultAppId(const QString& mime) const {
-        for (const QString& file : {mimeappsPath(), fq::dataHome() + "/applications/mimeapps.list"}) {
-            QFile f(file);
-            if (!f.open(QIODevice::ReadOnly)) continue;
-            bool in = false;
-            for (const QByteArray& raw : f.readAll().split('\n')) {
-                QString line = QString::fromUtf8(raw).trimmed();
-                if (line.startsWith('[')) { in = line == "[Default Applications]"; continue; }
-                if (in && line.startsWith(mime + "=")) return line.mid(mime.size() + 1).split(';', Qt::SkipEmptyParts).value(0);
-            }
-        }
-        return QString();
-    }
-    bool setDefaultApp(const QString& mime, const QString& id) {
-        QList<QByteArray> lines, out;
-        QFile f(mimeappsPath());
-        if (f.open(QIODevice::ReadOnly)) { lines = f.readAll().split('\n'); f.close(); }
-        while (!lines.isEmpty() && lines.last().trimmed().isEmpty()) lines.removeLast();
-        bool in = false, saw = false, placed = false;
-        QByteArray mine = (mime + "=" + id).toUtf8();
-        for (const QByteArray& raw : lines) {
-            QByteArray line = raw.trimmed();
-            if (line.startsWith('[')) {
-                if (in && !placed) { out.append(mine); placed = true; }
-                in = line == "[Default Applications]";
-                saw = saw || in;
-            } else if (in && line.startsWith((mime + "=").toUtf8())) { if (!placed) out.append(mine); placed = true; continue; }
-            out.append(raw);
-        }
-        if (in && !placed) out.append(mine);
-        if (!saw) { out.append("[Default Applications]"); out.append(mine); }
-        QDir().mkpath(QFileInfo(mimeappsPath()).absolutePath());
-        QSaveFile save(mimeappsPath());
-        if (!save.open(QIODevice::WriteOnly)) return false;
-        save.write(out.join('\n') + "\n");
-        return save.commit();
-    }
+    static QString defaultAppId(const QString& mime) { return openwith::defaultAppId(mime); }
+    static bool setDefaultApp(const QString& mime, const QString& id) { return openwith::setDefaultApp(mime, id); }
     // start a program on files, its Exec line read the standard way (%f one file, %F all, %u and %U the same as URLs)
     void launch(const App& app, const QStringList& paths) {
         QStringList words = QProcess::splitCommand(app.exec), args;
@@ -5993,6 +5930,39 @@ static int runOps(int argc, char** argv, const QString& file) {
     return 0;
 }
 
+// "--choose program": which program opens this (files_openwith.hpp), asked in a small window of its own
+static int askProgram(const QStringList& args) {
+    openwith::Ask ask;
+    QString steps, shot;
+    bool testing = false;
+    for (int i = 0; i < args.size(); ++i) {
+        auto next = [&] { return i + 1 < args.size() ? args[++i] : QString(); };
+        if (args[i] == "--choose") next();
+        else if (args[i] == "--mime") ask.mime = next();
+        else if (args[i] == "--for") ask.target = next();
+        else if (args[i] == "--from") ask.from = next();
+        else if (args[i] == "--usual") ask.usual = next();
+        else if (args[i] == "--program-for-test") steps = next(), testing = true;
+        else if (args[i] == "--shot") shot = next();
+        else if (!args[i].startsWith("--")) ask.fits.append(args[i]);
+    }
+    const apptheme::Theme t = apptheme::load();
+    QStringList dirs = QIcon::themeSearchPaths();
+    for (const QString& d : {QDir::homePath() + "/.local/share/icons", QString("/usr/share/icons")}) if (!dirs.contains(d)) dirs.append(d);
+    QIcon::setThemeSearchPaths(dirs);
+    const QString icons = detectSystemIconTheme(shellRoot(), t);
+    if (!icons.isEmpty()) QIcon::setThemeName(icons);
+    openwith::Chooser win(ask, t);
+    if (testing || !shot.isEmpty()) {
+        win.drive(steps);
+        if (!shot.isEmpty()) { win.show(); QApplication::processEvents(); return win.grab().save(shot) ? 0 : 1; }
+        if (win.chosen().isEmpty()) { printf("%s\n", QJsonDocument(win.state()).toJson(QJsonDocument::Compact).constData()); return 1; }
+    } else if (win.exec() != QDialog::Accepted || win.chosen().isEmpty()) return 1;
+    printf("%s\n", qPrintable(win.chosen().chopped(8)));                // without .desktop, as the portal names programs
+    if (win.forGood()) printf("always\n");
+    return 0;
+}
+
 int main(int argc, char** argv) {
     // "--touch PLACE": look at a place once and say whether it is there. What a window sends to have the system mount
     // a drive of its own, so that a drive that does not answer holds this small process and not the window.
@@ -6012,6 +5982,8 @@ int main(int argc, char** argv) {
     app.setDesktopFileName(INDEX_APP);
     app.setStyle(QStyleFactory::create("Fusion"));
     appdialogs::install(&app, apptheme::load().uiScale);         // any dialog without a kind of its own: the common least
+
+    if (const int i = int(app.arguments().indexOf("--choose")); i > 0 && app.arguments().value(i + 1) == "program") return askProgram(app.arguments().mid(1));
 
     QString target;
     QString selectPath;

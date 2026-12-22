@@ -128,7 +128,7 @@ zoria_portals() {
     _rv_old=$(printf '[preferred]\ndefault=gtk\norg.freedesktop.impl.portal.ScreenCast=%s\norg.freedesktop.impl.portal.Screenshot=%s\norg.freedesktop.impl.portal.Secret=gnome-keyring' "$_rv_cast" "$_rv_cast")
     _rv_own=""
     [ -e "${ZORIA_PORTAL_FILE:-/usr/share/xdg-desktop-portal/portals/zoria.portal}" ] &&
-        _rv_own='org.freedesktop.impl.portal.Settings=zoria;gtk\norg.freedesktop.impl.portal.FileChooser=zoria;gtk\n'
+        _rv_own='org.freedesktop.impl.portal.Settings=zoria;gtk\norg.freedesktop.impl.portal.FileChooser=zoria;gtk\norg.freedesktop.impl.portal.AppChooser=zoria;gtk\n'
     for _rv_name in $_rv_names; do
         _rv_f="$_rv_dir/$_rv_name-portals.conf"
         if [ -e "$_rv_f" ]; then

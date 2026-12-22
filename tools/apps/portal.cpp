@@ -10,6 +10,8 @@
 //   FileChooser   INDEX's chooser for all three: OpenFile (zoria-files --choose file|picture|folder, --multiple, the
 //                 app's types as --filter), SaveFile (--choose save --name, the types), SaveFiles (a folder, the
 //                 files' names under it).
+//   AppChooser    INDEX again (zoria-files --choose program): which program opens a file or a link an app hands to the
+//                 system. "Always" there is kept in mimeapps.list, the profile's and the one the portal reads.
 //
 // Which look: the profile's, as the session publishes it (ZORIA_PROFILE_STATE / ZORIA_PROFILE_CONFIG); without them
 // (a session started before this backend) the look the shell wrote last, among the profiles. ZORIA_PORTAL_CHOOSER
@@ -194,7 +196,10 @@ public:
 <method name="OpenFile"><arg type="o" name="handle" direction="in"/><arg type="s" name="app_id" direction="in"/><arg type="s" name="parent_window" direction="in"/><arg type="s" name="title" direction="in"/><arg type="a{sv}" name="options" direction="in"/><arg type="u" name="response" direction="out"/><arg type="a{sv}" name="results" direction="out"/></method>
 <method name="SaveFile"><arg type="o" name="handle" direction="in"/><arg type="s" name="app_id" direction="in"/><arg type="s" name="parent_window" direction="in"/><arg type="s" name="title" direction="in"/><arg type="a{sv}" name="options" direction="in"/><arg type="u" name="response" direction="out"/><arg type="a{sv}" name="results" direction="out"/></method>
 <method name="SaveFiles"><arg type="o" name="handle" direction="in"/><arg type="s" name="app_id" direction="in"/><arg type="s" name="parent_window" direction="in"/><arg type="s" name="title" direction="in"/><arg type="a{sv}" name="options" direction="in"/><arg type="u" name="response" direction="out"/><arg type="a{sv}" name="results" direction="out"/></method>
-<property name="version" type="u" access="read"/></interface>)";
+<property name="version" type="u" access="read"/></interface>
+<interface name="org.freedesktop.impl.portal.AppChooser">
+<method name="ChooseApplication"><arg type="o" name="handle" direction="in"/><arg type="s" name="app_id" direction="in"/><arg type="s" name="parent_window" direction="in"/><arg type="as" name="choices" direction="in"/><arg type="a{sv}" name="options" direction="in"/><arg type="u" name="response" direction="out"/><arg type="a{sv}" name="results" direction="out"/></method>
+<method name="UpdateChoices"><arg type="o" name="handle" direction="in"/><arg type="as" name="choices" direction="in"/></method></interface>)";
     }
 
     // a new look: what changed is told to every app listening
@@ -238,6 +243,11 @@ public:
             ask(msg, bus, a[0].value<QDBusObjectPath>().path(), member, a[3].toString(), options);
             return true;
         }
+        if (member == "ChooseApplication" && a.size() == 5) {
+            askProgram(msg, bus, a[0].value<QDBusObjectPath>().path(), a[1].toString(), a[3].toStringList(), optionsOf(a[4]));
+            return true;
+        }
+        if (member == "UpdateChoices") { bus.send(msg.createReply()); return true; }      // a program was installed meanwhile: the window lists them all anyway
         return false;
     }
 
@@ -286,6 +296,51 @@ public:
             for (const QString& f : filters) args << "--filter" << f;
             if (at > 0) args << "--filter-current" << QString::number(at);
         }
+        index(msg, bus, handle, args, [=](const QStringList& lines) {
+            QStringList paths;
+            for (const QString& line : lines) paths << QFileInfo(line).absoluteFilePath();
+            if (method == "SaveFiles") {                             // the folder chosen: each file's name under it
+                const QString into = paths.first();
+                paths.clear();
+                for (const QString& f : files) paths << QDir(into).filePath(QFileInfo(f).fileName());
+            }
+            QStringList uris;
+            for (const QString& p : paths) uris << QUrl::fromLocalFile(p).toString(QUrl::FullyEncoded);
+            return QVariantMap{{"uris", uris}};
+        });
+    }
+
+    // which program: the ones xdg-desktop-portal found first, any other on request; the answer is its id
+    void askProgram(const QDBusMessage& msg, const QDBusConnection& bus, const QString& handle, const QString& from, const QStringList& choices,
+                    const QVariantMap& options) {
+        msg.setDelayedReply(true);
+        const QString uri = options.value("uri").toString(), name = options.value("filename").toString();
+        QString mime = options.value("content_type").toString();
+        if (mime.isEmpty() && !uri.isEmpty() && !uri.startsWith("file:")) mime = "x-scheme-handler/" + QUrl(uri).scheme();
+        QStringList args{"--choose", "program"};
+        if (!mime.isEmpty()) args << "--mime" << mime;
+        if (!name.isEmpty() || !uri.isEmpty()) args << "--for" << (name.isEmpty() ? uri : name);
+        if (!from.isEmpty()) args << "--from" << from;
+        if (const QString last = options.value("last_choice").toString(); !last.isEmpty()) args << "--usual" << last;
+        for (const QString& c : choices) if (!c.startsWith('-')) args << c;
+        index(msg, bus, handle, args, [=](const QStringList& lines) {
+            if (lines.value(1) == "always" && !mime.isEmpty()) remember(mime, from, lines.first());
+            return QVariantMap{{"choice", lines.first()}};
+        });
+    }
+
+    // xdg-desktop-portal asks again although a program is the default one, until the same one was taken three times. Said
+    // to be for good, that is written where it counts them; an app that asks to choose anew still gets the question.
+    static void remember(const QString& mime, const QString& from, const QString& choice) {
+        QDBusMessage m = QDBusMessage::createMethodCall("org.freedesktop.impl.portal.PermissionStore", "/org/freedesktop/impl/portal/PermissionStore",
+                                                        "org.freedesktop.impl.portal.PermissionStore", "SetPermission");
+        m << QString("desktop-used-apps") << true << mime << from << QStringList{choice, "3", "3"};
+        QDBusConnection::sessionBus().call(m, QDBus::Block, 2000);
+    }
+
+    // INDEX run with ARGS: the lines it prints make the answer's results; closed, or nothing printed, cancels
+    void index(const QDBusMessage& msg, const QDBusConnection& bus, const QString& handle, const QStringList& args,
+               const std::function<QVariantMap(const QStringList&)>& results) {
         QString program = qEnvironmentVariable("ZORIA_PORTAL_CHOOSER");
         if (program.isEmpty()) program = QCoreApplication::applicationDirPath() + "/zoria-files";
 
@@ -295,12 +350,12 @@ public:
         proc->setStandardErrorFile(QProcess::nullDevice());
         auto* req = new Request;
         auto done = std::make_shared<bool>(false);
-        auto finish = [=](uint response, const QVariantMap& results) {
+        auto finish = [=](uint response, const QVariantMap& answer) {
             if (*done) return;
             *done = true;
             QDBusConnection::sessionBus().unregisterObject(handle);
             QDBusMessage reply = msg.createReply();
-            reply << response << results;
+            reply << response << answer;
             QDBusConnection::sessionBus().send(reply);
             proc->deleteLater();
             delete req;
@@ -308,18 +363,10 @@ public:
         req->closed = [=] { if (proc->state() != QProcess::NotRunning) proc->terminate(); finish(2, {}); };
         QDBusConnection(bus).registerVirtualObject(handle, req, QDBusConnection::SingleNode);
         QObject::connect(proc, &QProcess::finished, proc, [=](int code, QProcess::ExitStatus how) {
-            QStringList paths;
-            for (const QString& line : QString::fromUtf8(proc->readAllStandardOutput()).split('\n', Qt::SkipEmptyParts))
-                paths << QFileInfo(line.trimmed()).absoluteFilePath();
-            if (how != QProcess::NormalExit || code != 0 || paths.isEmpty()) { finish(1, {}); return; }
-            if (method == "SaveFiles") {                             // the folder chosen: each file's name under it
-                const QString into = paths.first();
-                paths.clear();
-                for (const QString& f : files) paths << QDir(into).filePath(QFileInfo(f).fileName());
-            }
-            QStringList uris;
-            for (const QString& p : paths) uris << QUrl::fromLocalFile(p).toString(QUrl::FullyEncoded);
-            finish(0, {{"uris", uris}});
+            QStringList lines;
+            for (const QString& line : QString::fromUtf8(proc->readAllStandardOutput()).split('\n', Qt::SkipEmptyParts)) lines << line.trimmed();
+            if (how != QProcess::NormalExit || code != 0 || lines.isEmpty()) { finish(1, {}); return; }
+            finish(0, results(lines));
         });
         QObject::connect(proc, &QProcess::errorOccurred, proc, [=](QProcess::ProcessError e) { if (e == QProcess::FailedToStart) finish(2, {}); });
         proc->start(program, args);

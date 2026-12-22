@@ -3,7 +3,8 @@ xdg-desktop-portal in front of it, told by a portals.conf of the test's to ask Z
 
 Settings: the preset dark or light and its accent read through the portal, and a new look told to the apps at once.
 FileChooser: INDEX (offscreen, choosing by itself) answering a file, a folder, a picture and a cancel, saving a
-name with the app's types, several files at once, and SaveFiles' folder."""
+name with the app's types, several files at once, and SaveFiles' folder.
+AppChooser: a link handed to the system by an app, INDEX asked which program, and that program started with it."""
 import os
 import shutil
 import subprocess
@@ -13,8 +14,8 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-PORTAL = ROOT / "bin/zoria-portal"
-FILES = ROOT / "bin/zoria-files"
+PORTAL = Path(os.environ.get("ZORIA_TEST_BIN") or ROOT / "bin") / "zoria-portal"
+FILES = Path(os.environ.get("ZORIA_TEST_BIN") or ROOT / "bin") / "zoria-files"          # other builds of the two, when asked
 FRONT = Path("/usr/lib/xdg-desktop-portal")
 
 
@@ -161,10 +162,55 @@ class Portal(unittest.TestCase):
         self.assertEqual(args, [f"{pick} --choose file --title Open a note", f"{pick} --choose folder",
                                 f"{pick} --choose picture --filter Pictures|image/png;*.svg", f"{pick} --choose file"])
 
+    @unittest.skipUnless(FILES.exists(), "needs bin/zoria-files (scripts/build-apps.sh)")
+    def test_which_program_is_answered_by_index_and_started(self):
+        t = self.tmp
+        apps = t / "home/.local/share/applications"
+        apps.mkdir(parents=True)
+        for name in ("one", "two"):
+            (apps / f"{name}.desktop").write_text(f"[Desktop Entry]\nType=Application\nName=Program {name}\nExec=sh -c 'echo {name} \"$0\" >> {t}/started' %u\nMimeType=x-scheme-handler/zoriatest;\n")
+        (t / "home/.config").mkdir(exist_ok=True)
+        (t / "home/.config/mimeapps.list").write_text("[Default Applications]\nx-scheme-handler/zoriatest=one.desktop\nx-scheme-handler/https=web.desktop\n")
+        (apps / "web.desktop").write_text(f"[Desktop Entry]\nType=Application\nName=Web\nExec=sh -c 'echo web \"$0\" >> {t}/started' %u\nMimeType=x-scheme-handler/https;\n")
+        self.chooser()
+        ask = (t / "choose.sh").read_text().replace("--choose-for-test", "--program-for-test")
+        (t / "choose.sh").write_text(ask)
+        link = "zoriatest://example.org/tree"
+        opened = ("gdbus call --session --dest org.freedesktop.portal.Desktop --object-path /org/freedesktop/portal/desktop "
+                  f"--method org.freedesktop.portal.OpenURI.OpenURI '' '{link}' \"{{'ask': <true>}}\"\n")
+        direct = ("gdbus call --session --timeout 90 --dest org.freedesktop.impl.portal.desktop.zoria --object-path /org/freedesktop/portal/desktop "
+                  "--method org.freedesktop.impl.portal.AppChooser.ChooseApplication /org/freedesktop/portal/desktop/request/1_1/a{0} two '' \"['one', 'two']\" \"{1}\"\n")
+        out = self.session("echo 'pick:two,open' > pick.txt\n" + opened + "for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do [ -s started ] && break; sleep 0.3; done; cat started\n" +
+                           "echo 'pick:two,always,open' > pick.txt\n" + direct.format(1, "{'content_type': <'x-scheme-handler/zoriatest'>, 'uri': <'" + link + "'>}") +
+                           "echo '' > pick.txt\n" + direct.format(2, "{'uri': <'" + link + "'>}"))
+        lines = out.splitlines()
+        self.assertIn(f"two {link}", lines, out + (t / "front.err").read_text())        # the program picked is the one that got the link
+        self.assertIn("(uint32 0, {'choice': <'two'>})", lines)
+        self.assertEqual(lines[-1], "(uint32 1, @a{sv} {})")                             # closed
+        self.assertIn("zoriatest=two.desktop", (t / "home/.config/mimeapps.list").read_text())
+        args = (t / "args.log").read_text().splitlines()
+        self.assertTrue(args[0].startswith("--choose program --mime x-scheme-handler/zoriatest --for " + link), args)
+        self.assertEqual(args[1:], [f"--choose program --mime x-scheme-handler/zoriatest --for {link} --from two one two"] * 2)
+
+    @unittest.skipUnless(FILES.exists(), "needs bin/zoria-files (scripts/build-apps.sh)")
+    def test_always_is_not_asked_again_unless_the_app_wants_to_choose(self):
+        t = self.tmp
+        apps = t / "home/.local/share/applications"
+        apps.mkdir(parents=True)
+        for name in ("one", "two"):
+            (apps / f"{name}.desktop").write_text(f"[Desktop Entry]\nType=Application\nName=Program {name}\nExec=sh -c 'echo {name} \"$0\" >> {t}/started' %u\nMimeType=x-scheme-handler/zoriatest;\n")
+        self.chooser()
+        (t / "choose.sh").write_text((t / "choose.sh").read_text().replace("--choose-for-test", "--program-for-test"))
+        def opened(n, options):
+            return (f"gdbus call --session --dest org.freedesktop.portal.Desktop --object-path /org/freedesktop/portal/desktop --method org.freedesktop.portal.OpenURI.OpenURI '' 'zoriatest://{n}' \"{options}\" >/dev/null\n"
+                    f"for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do grep -q '//{n}' started 2>/dev/null && break; sleep 0.3; done; wc -l < args.log\n")
+        out = self.session("echo 'pick:two,always,open' > pick.txt\n" + opened(1, "{}") + opened(2, "{}") + "echo 'pick:one,open' > pick.txt\n" + opened(3, "{'ask': <true>}") + "cat started\n")
+        self.assertEqual(out.split(), ["1", "1", "2", "two", "zoriatest://1", "two", "zoriatest://2", "one", "zoriatest://3"], out)
+
     def test_the_portal_files_name_the_backend(self):
         portal = (ROOT / "integrations/portal/zoria.portal").read_text()
         self.assertIn("DBusName=org.freedesktop.impl.portal.desktop.zoria", portal)
-        self.assertIn("org.freedesktop.impl.portal.Settings;org.freedesktop.impl.portal.FileChooser;", portal)
+        self.assertIn("org.freedesktop.impl.portal.Settings;org.freedesktop.impl.portal.FileChooser;org.freedesktop.impl.portal.AppChooser;", portal)
         service = (ROOT / "integrations/portal/org.freedesktop.impl.portal.desktop.zoria.service").read_text()
         self.assertIn("Exec=/usr/lib/zoria/zoria-portal", service)
         self.assertIn("SystemdService=xdg-desktop-portal-zoria.service", service)

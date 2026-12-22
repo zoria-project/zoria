@@ -2775,9 +2775,16 @@ GLOAM (58, 60) are outside this count.
     **Second part, 2026-12-21** ("robisz portale", the look shown first): INDEX saves and takes several files
     (`--choose save --name`, an existing name asks "Replace?", `--multiple`, the app's types as `--filter` with a
     Type list that swaps a name's extension; INDEX d47e09b), so SaveFile and SaveFiles are INDEX's too and nothing
-    goes to GTK any more. **Still open:** AppChooser/OpenURI, the screenshot picker, and the rest of the list above.
+    goes to GTK any more.
+    **Third part, 2026-12-22** (three looks shown, the user picked the quiet list): **AppChooser**. INDEX asks which
+    program (`--choose program`, `files_openwith.hpp`): the ones that fit, the usual one first, every other under "All
+    programs" and in the search. "Always" is kept in mimeapps.list, the profile's and `~/.config`'s (the portal reads
+    that one), and in the portal's own memory (`desktop-used-apps`), because xdg-desktop-portal asks again even when a
+    program is the default. Web links never ask while there is a default browser: xdg-desktop-portal opens it itself.
+    Works from the next package on, after a login (`AppChooser=zoria;gtk`).
+    **Still open:** the screenshot picker, and the rest of the list above.
 
-205. **INDEX: bigger on Ctrl++, and a key name that says what it is** (the user, 2026-12-20: "trzeba dodać jeszcze
+205. **Done (INDEX 6150d22, d775695). INDEX: bigger on Ctrl++, and a key name that says what it is** (the user, 2026-12-20: "trzeba dodać jeszcze
     większe skalowanie na +", after asking what Ctrl++ means). Both in `~/Projects/index`, then `vendor-index.sh`.
     - **Bigger.** Today the zoom runs from −2 to +6 steps of 20 % (`m_zoom`, `sizeViews`, `thumbEdge`): at most 2.2×,
       icons of about 140 px, thumbnails capped at 256 px (the freedesktop "large" size). Steps above +6 become
