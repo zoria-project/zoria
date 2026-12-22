@@ -147,7 +147,7 @@ static Add l2("toolkit.gtk_css", [](const js::Value& a) { return js::Value(look:
 static Add l3("toolkit.qt6ct_palette", [](const js::Value& a) { return js::Value(look::qt6ctPalette(a[0])); });
 static Add l4("toolkit.kde_scheme", [](const js::Value& a) { return js::Value(look::kdeScheme(S(a[0]), a[1])); });
 static Add l5("toolkit.resolve", [](const js::Value& a) { auto [k, sc] = look::resolve(S(a[0]), S(a[1]), a[2]); return pair(k, sc); });
-static Add l6("lock.render", [](const js::Value& a) { return js::Value(look::lockConf(S(a[0]), S(a[1]), a[2])); });
+static Add l6("lock.render", [](const js::Value& a) { return js::Value(look::lockConf(S(a[0]), S(a[1]), a[2], a[3].isNull() ? "" : S(a[3]))); });
 static Add l7("lock.apply", [](const js::Value& a) { return js::Value(look::applyLock(S(a[0]), S(a[1]), S(a[2]), a[3])); });
 static Add l8("prompt.apply", [](const js::Value& a) { return orNull(look::applyFishPrompt(S(a[0]), S(a[1]), a[2])); });
 static Add l9("bash.apply", [](const js::Value& a) { return js::Value(look::applyBash(S(a[0]), S(a[1]), a[2])); });

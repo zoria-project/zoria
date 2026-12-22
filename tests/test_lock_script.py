@@ -35,6 +35,22 @@ class LockOnce(unittest.TestCase):
         self.assertTrue(self.marker.exists())
         self.assertIn("-c", self.marker.read_text())
 
+    @unittest.skipIf(subprocess.run(["pgrep", "-u", str(os.getuid()), "-x", "hyprlock"], capture_output=True).returncode == 0,
+                     "a real hyprlock runs for this user")
+    def test_the_screen_with_the_picture_is_taken_only_while_there_is_a_picture(self):
+        conf = self.tmp / "zoria"
+        conf.mkdir()
+        (conf / "hyprlock.conf").write_text("plain")
+        (conf / "hyprlock-face.conf").write_text("faced")
+        self.lock()
+        self.assertEqual(self.marker.read_text().split()[-1], str(conf / "hyprlock.conf"))
+        (conf / "lock-face.png").write_bytes(b"png")
+        self.lock()
+        self.assertEqual(self.marker.read_text().split()[-1], str(conf / "hyprlock-face.conf"))
+        (conf / "hyprlock-face.conf").unlink()                     # a file written before there were two
+        self.lock()
+        self.assertEqual(self.marker.read_text().split()[-1], str(conf / "hyprlock.conf"))
+
     def test_it_never_starts_a_second_hyprlock(self):
         sleeper = self.tmp / "running"
         sleeper.mkdir()

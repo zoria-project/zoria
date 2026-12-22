@@ -5,8 +5,8 @@ import tokens as _tokens
 from _helper import ROOT, call
 
 
-def render(preset, root=ROOT):
-    return call("lock.render", preset, str(root), _tokens.PALETTE)
+def render(preset, root=ROOT, face=""):
+    return call("lock.render", preset, str(root), _tokens.PALETTE, str(face))
 
 
 def apply(preset, config_home, root=ROOT):

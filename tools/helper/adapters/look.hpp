@@ -13,7 +13,7 @@ std::string kdeScheme(const std::string& name, const js::Value& sc);
 std::pair<std::string, js::Value> resolve(const std::string& preset, const std::string& appearance, const js::Value& palette);
 std::vector<std::string> applyToolkit(const std::string& preset, const std::string& configHome, const std::string& dataHome, const std::string& appearance, bool kde, const js::Value& palette, const js::Value& sources = {});
 const js::Value& lockOf(const std::string& key);
-std::string lockConf(const std::string& preset, const std::string& root, const js::Value& palette);
+std::string lockConf(const std::string& preset, const std::string& root, const js::Value& palette, const std::string& face = "");
 std::string applyLock(const std::string& preset, const std::string& configHome, const std::string& root, const js::Value& palette);
 std::string applyFishPrompt(const std::string& preset, const std::string& configHome, const js::Value& palette);
 std::string zshPrompt(const std::string& preset, const js::Value& palette);

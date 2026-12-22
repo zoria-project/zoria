@@ -25,5 +25,7 @@ if command -v qs >/dev/null 2>&1 && [ "$(timeout 3 qs -p "$here" ipc call lock n
     done
 fi
 cfg="${ZORIA_BASE_CONFIG_HOME:-${XDG_CONFIG_HOME:-$HOME/.config}}/zoria/hyprlock.conf"
+face="${cfg%.conf}-face.conf"                                         # with your picture, while there is one (scripts/avatar.sh lockface)
+[ -s "$face" ] && [ -s "${cfg%/*}/lock-face.png" ] && cfg=$face
 [ -f "$cfg" ] || cfg="$here/integrations/labwc/hyprlock.conf"       # every session uses the preset's lock screen once it exists
 exec hyprlock -c "$cfg"

@@ -94,8 +94,16 @@ Singleton {
 
     Process {
         id: finder
-        stdout: StdioCollector { onStreamFinished: root.path = text.trim().split("\n")[0] || "" }
+        stdout: StdioCollector {
+            onStreamFinished: {
+                root.path = text.trim().split("\n")[0] || ""
+                lockFace.running = false
+                lockFace.command = ["sh", root.script, "lockface", root.path]
+                lockFace.running = true
+            }
+        }
     }
+    Process { id: lockFace }                                  // the same picture for hyprlock's screen
     Process {
         id: names
         command: ["sh", "-c", "getent passwd \"$USER\" | cut -d: -f5 | cut -d, -f1"]

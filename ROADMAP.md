@@ -3051,3 +3051,9 @@ GLOAM (58, 60) are outside this count.
      steps; now each measure is worked out in the screen's own pixels. The frame shows your picture under the beam, with your name,
      login and machine beside it; without a picture the head of points stays (`components/GhostScan.qml`; also ABYSSAL and
      TUNGSTEN). Tests: `tests/lock_look.py`, `tests/lock_session.py`, `tests/test_qml_rules.py`.
+222. **Done 2026-12-22. Every lock screen says whose it is** (the user: "ta, koduj obrazek z nazwą", from a mockup of two). In the 25
+     presets that hyprlock locks and that said nothing, the account's picture and name stand over the password field, square or
+     round as the preset's corners are; without a picture the name alone. The shell keeps the middle square of the picture beside
+     hyprlock's file (`scripts/avatar.sh lockface`), a preset change writes the file twice, and `scripts/labwc-lock.sh` takes
+     `hyprlock-face.conf` while there is a picture. The 13 presets with a frame keep the login they had in it.
+     Tests: `tests/test_adapters.py`, `tests/test_lock_script.py`, `tests/test_avatar.py`, `tests/lock_look.py`.

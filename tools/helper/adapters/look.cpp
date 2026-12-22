@@ -4,6 +4,7 @@
 #include "look.hpp"
 #include "apps.hpp"
 
+#include <pwd.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -370,7 +371,16 @@ static std::string lrgba(const std::string& hex, double alpha = 1.0) {
     return "rgba(" + h.substr(0, 6) + b + ")";
 }
 
-std::string lockConf(const std::string& preset, const std::string& root, const js::Value& palette) {
+// whose screen it is: the account's full name, else the login. hyprlock reads $ and # its own way and draws markup, so a name
+// with any of these is left to the login too
+static std::string lockName() {
+    struct passwd* pw = getpwuid(getuid());
+    std::string name = pw && pw->pw_gecos ? trim(split(std::string(pw->pw_gecos) + ",", ',')[0]) : "";
+    return name.empty() || name.find_first_of("$#<>&\\\n") != std::string::npos ? "$USER" : name;
+}
+
+// `face`: the account's picture (scripts/avatar.sh lockface keeps it), drawn over the name; "" leaves the name alone
+std::string lockConf(const std::string& preset, const std::string& root, const js::Value& palette, const std::string& face) {
     auto [key, sc] = tokens::scheme(preset, palette);
     js::Value lk = lockOf(key);
     std::string font = lk["clock_font"].isArr() ? pickFont(lk["clock_font"]) : lk["clock_font"].str();
@@ -413,10 +423,17 @@ std::string lockConf(const std::string& preset, const std::string& root, const j
     if (!frame.empty())
         out.push_back("label {\n    monitor =\n    text = $USER\n    color = " + lrgba(aero ? "#FFFFFF" : s(sc["text"])) + "\n    font_size = 20\n    font_family = " + font +
                       "\n    position = 0, -10\n    halign = center\n    valign = center\n}");
+    bool pictured = frame.empty() && !face.empty();
+    if (pictured)                                             // square where the preset's corners are, else round
+        out.push_back("image {\n    monitor =\n    path = " + face + "\n    size = 88\n    rounding = " + (sc["radius"].integer() > 0 ? "-1" : "0") +
+                      "\n    border_size = 2\n    border_color = " + lrgba(s(sc["highlight"])) + "\n    position = 0, -8\n    halign = center\n    valign = center\n}");
+    if (frame.empty())
+        out.push_back("label {\n    monitor =\n    text = " + lockName() + "\n    color = " + lrgba(s(sc["text"])) + "\n    font_size = " + (pictured ? "18" : "20") +
+                      "\n    font_family = " + font + "\n    position = 0, " + (pictured ? "-78" : "-8") + "\n    halign = center\n    valign = center\n}");
     out.push_back("input-field {\n    monitor =\n    size = 300, 46\n    outline_thickness = 1\n    rounding = " + std::to_string(sc["radius"].integer() + (aero ? 4 : 0)) +
                   "\n    outer_color = " + lrgba(!aero ? s(sc["highlight"]) : "#8FA6C4") + "\n    inner_color = " + lrgba(!aero ? s(sc["base"]) : "#FFFFFF") +
                   "\n    font_color = " + lrgba(!aero ? s(sc["text"]) : "#1E1E1E") + "\n    check_color = " + lrgba(s(sc["link"])) + "\n    fail_color = " + lrgba("#D14A3C") +
-                  "\n    fade_on_empty = false\n    placeholder_text = Password\n    position = 0, " + (frame.empty() ? "-60" : "-70") +
+                  "\n    fade_on_empty = false\n    placeholder_text = Password\n    position = 0, " + (pictured ? "-138" : frame.empty() ? "-60" : "-70") +
                   "\n    halign = center\n    valign = center\n}");
     return joinStr(out, "\n") + "\n";
 }
@@ -424,6 +441,8 @@ std::string lockConf(const std::string& preset, const std::string& root, const j
 std::string applyLock(const std::string& preset, const std::string& configHome, const std::string& root, const js::Value& palette) {
     std::string path = configHome + "/zoria/hyprlock.conf";
     writeFileAtomic(path, lockConf(preset, root, palette));
+    // the same with the account's picture: scripts/labwc-lock.sh takes this one while there is a picture
+    writeFileAtomic(configHome + "/zoria/hyprlock-face.conf", lockConf(preset, root, palette, configHome + "/zoria/lock-face.png"));
     return path;
 }
 

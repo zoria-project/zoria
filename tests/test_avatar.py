@@ -57,6 +57,26 @@ class Crop(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertGreater(self.colour(Path(r.stdout.strip()), 256, 256)[2], 200)   # as far right as it goes, a whole 100 px square
 
+    def test_the_lock_screen_gets_the_middle_square_and_loses_it_with_the_picture(self):
+        self.env["ZORIA_BASE_CONFIG_HOME"] = str(Path(self.tmp.name) / "conf")
+        face = Path(self.env["ZORIA_BASE_CONFIG_HOME"], "zoria/lock-face.png")
+        bare = Path(self.tmp.name) / ".face"                       # a name without an ending, as ~/.face and the account's picture
+        shutil.copy(self.pic, bare)
+        for src in (self.pic, bare):
+            r = self.run_("lockface", str(src))
+            self.assertEqual((r.returncode, r.stderr), (0, ""))
+            self.assertEqual(face.read_bytes()[:8], b"\x89PNG\r\n\x1a\n")
+            self.assertEqual(subprocess.run([str(ROOT / "bin/zoria-imaging"), "size", str(face)], capture_output=True, text=True).stdout.split(), ["176", "176"])
+            self.assertGreater(self.colour(face, 20, 88)[0], 200)      # the middle of red | blue
+            self.assertGreater(self.colour(face, 156, 88)[2], 200)
+        self.assertEqual([p.name for p in face.parent.iterdir()], ["lock-face.png"])
+        broken = Path(self.tmp.name) / "broken.png"
+        broken.write_text("no picture")
+        for gone in ("", str(broken), str(Path(self.tmp.name) / "absent.png")):
+            self.run_("lockface", str(self.pic))
+            self.assertEqual(self.run_("lockface", gone).returncode, 0)
+            self.assertFalse(face.exists(), gone)
+
     def test_what_is_no_picture_is_refused(self):
         notes = Path(self.tmp.name) / "notes.txt"
         notes.write_text("words")

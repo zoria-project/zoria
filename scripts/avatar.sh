@@ -7,6 +7,8 @@
 #                           move or go) and print the copy's path; older copies are removed
 #   avatar.sh crop FILE X Y SIDE   the square at (X, Y) of FILE, as the shell's own 1024 px copy (the original is never
 #                           touched); prints the copy's path. avatar.sh size FILE prints its width and height.
+#   avatar.sh lockface [FILE]      the middle square of FILE, kept beside hyprlock's configuration for the lock screen; without
+#                           a FILE the lock screen's picture goes
 #
 # Nothing here writes ~/.face or the account's picture: those belong to the login screen and to other desktops.
 set -eu
@@ -72,7 +74,24 @@ case "${1:-}" in
         mv -- "$dest.part.png" "$dest"
         for old in "$state"/avatar-*; do [ "$old" = "$dest" ] || rm -f -- "$old"; done
         printf '%s\n' "$dest" ;;
+    lockface)
+        [ -n "${ZORIA_BASE_CONFIG_HOME:-}${ZORIA_TEST:-}" ] || for _w in "${REVISH_BASE_CONFIG_HOME:-}" "${ZAIAC_BASE_CONFIG_HOME:-}"; do case "$_w" in "${HOME:-/-}"|"${HOME:-/-}"/*) ZORIA_BASE_CONFIG_HOME=$_w; break ;; esac; done
+        dir="${ZORIA_BASE_CONFIG_HOME:-${XDG_CONFIG_HOME:-$HOME/.config}}/zoria"      # as scripts/labwc-lock.sh looks for it
+        dest="$dir/lock-face.png"
+        src="${2:-}"
+        tool="$(dirname "$0")/../bin/zoria-imaging"
+        size=""
+        [ -n "$src" ] && picture "$src" && [ -x "$tool" ] && size=$("$tool" size "$src" 2>/dev/null) || true
+        w=${size%% *}; h=${size##* }
+        case "$w$h" in ''|*[!0-9]*) rm -f -- "$dest"; exit 0 ;; esac                       # no picture: the name alone
+        side=$w; [ "$h" -lt "$w" ] && side=$h
+        mkdir -p "$dir"
+        if "$tool" crop "$src" $(((w - side) / 2)) $(((h - side) / 2)) "$side" "$dest.part.png" 176 >/dev/null 2>&1; then
+            mv -- "$dest.part.png" "$dest"
+        else
+            rm -f -- "$dest.part.png" "$dest"
+        fi ;;
     *)
-        sed -n '2,12p' "$0" >&2
+        sed -n '2,14p' "$0" >&2
         exit 2 ;;
 esac

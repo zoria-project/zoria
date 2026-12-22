@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """What GHOST's lock screen shows (components/GhostScan.qml) on a 1920 x 1080 screen, in a private session: your picture
-and name in the frame, the head of points without a picture, letters drawn at their own size. No PAM, no hyprlock (see
-tests/lock_session.py). The pictures: tests/out/lock-look-*.png.
+and name in the frame, the head of points without a picture, letters drawn at their own size; and in a preset that hyprlock
+locks, that the shell keeps your picture for it and the lock takes the file with it (tests/bin/hyprlock only notes the call).
+No PAM, no hyprlock (see tests/lock_session.py). The pictures: tests/out/lock-look-*.png.
 
-    python3 tests/lock_look.py [face|head]
+    python3 tests/lock_look.py [face|head|hyprlock]
 """
 import json
 import subprocess
@@ -86,7 +87,36 @@ def case(name):
         check(lit > 0.3 if name == "face" else 0.005 < lit < 0.1, f"{name}: {'the picture fills the frame' if name == 'face' else 'only points are in the frame'} ({lit:.3f})")
 
 
+def hyprlock():
+    if sys.argv[1:] and "hyprlock" not in sys.argv[1:]:
+        return
+    with tempfile.TemporaryDirectory(prefix="zoria-llook-") as work:
+        face = Path(work) / "face.png"
+        subprocess.run(["magick", "-size", "300x200", "gradient:#606468-#30343a", str(face)], check=True)
+        with session("STANDARD", extra={"config.avatar": str(face)}, env_extra=fixed_apps(work)) as env:
+            conf = Path(env["ZORIA_BASE_CONFIG_HOME"]) / "zoria"
+            calls = Path(env["ZORIA_WORK"]) / "hyprlock.calls"
+            helper = [str(ROOT / "bin/zoria-helper"), "adapter", "look", "standard", str(Path(work) / "look"), str(conf.parent), str(Path(work) / "data"), "--private"]
+            subprocess.run(helper, env=env, check=True, capture_output=True, timeout=30)      # the files a preset change writes
+            kept, t0 = conf / "lock-face.png", time.time()
+            while time.time() - t0 < 10 and not kept.exists():
+                time.sleep(0.2)
+            check(kept.exists() and Image.open(kept).size == (176, 176), "the shell keeps the picture for hyprlock")
+            for word in ("hyprlock-face.conf", "hyprlock.conf"):
+                calls.unlink(missing_ok=True)
+                subprocess.run(["sh", str(ROOT / "scripts/labwc-lock.sh")], env=env, capture_output=True, timeout=30)
+                said = calls.read_text().strip() if calls.exists() else "-"
+                check(said.endswith(f"{conf}/{word}") and Path(said.split()[-1]).exists(), f"the lock takes {word} ({said})")
+                if word == "hyprlock-face.conf":                        # the picture is taken away
+                    subprocess.run(["qs", "-p", str(ROOT), "ipc", "call", "action", "setting", "config.avatar", str(Path(work) / "none.png")], env=env, capture_output=True, timeout=20)
+                    t0 = time.time()
+                    while time.time() - t0 < 10 and kept.exists():
+                        time.sleep(0.2)
+                    check(not kept.exists(), "and lets it go with the picture")
+
+
 for n in ("face", "head"):
     case(n)
+hyprlock()
 print("lock look: all good" if not fails else f"lock look: {len(fails)} failed")
 sys.exit(1 if fails else 0)
