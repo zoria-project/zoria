@@ -152,7 +152,7 @@ Item {
                 { kind: "sub", target: "record", glyph: "󰑊", label: Rec.active ? "Stop Recording (" + Rec.elapsed + "s)" : "Screen Record", badge: Rec.active ? "recording" : "video", desc: "Start or stop screen or region video capture." },
                 { kind: "sub", target: "toggle", glyph: "󰔡", label: "Quick Toggles", badge: "modes", desc: "Toggle Night Light, Do Not Disturb, Game Mode, Cinema Mode, Awake Lock." },
                 { kind: "act", glyph: "󰅍", label: "Clipboard History", badge: "; clip", desc: "Search and paste recent clipboard items.", keepOpen: true, run: () => { launcher.inputField.text = ";"; launcher.inputField.cursorPosition = 1 } },
-                { kind: "act", glyph: "󰌆", label: "LOCKET Passwords & Keys", badge: "* vault", desc: "Search keyring entries or open SHARDS GPG/SSH manager.", keepOpen: true, run: () => { launcher.inputField.text = "*"; launcher.inputField.cursorPosition = 1 } },
+                { kind: "act", glyph: "󰌆", label: "LOCKET Passwords & Keys", badge: "* vault", desc: "Search keyring entries; the vault and the keys are in the LOCKET panel.", keepOpen: true, run: () => { launcher.inputField.text = "*"; launcher.inputField.cursorPosition = 1 } },
                 { kind: "act", glyph: "󰉋", label: "Open File Manager", badge: Config.fileManager, desc: "Browse your home folder in the configured file manager.", run: () => { Ui.launcher = false; Icons.openFolder(Quickshell.env("HOME") || "~") } },
                 { kind: "act", glyph: "󰖯", label: "Window Scanner", badge: "inspect", desc: "Inspect live window geometry, PIDs and CPU usage.", run: () => { Ui.launcher = false; Scan.toggle() } }
             ]

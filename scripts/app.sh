@@ -20,6 +20,7 @@ if [ ! -x "$root/bin/zoria-$name" ]; then
     case $name in
         dragnet) needs="Qt 6 WebEngine: sudo pacman -S --needed qt6-webengine" ;;
         music) needs="ffmpeg (and mpv to play): sudo pacman -S --needed mpv ffmpeg" ;;
+        locket) needs="Qt 6 with Svg, libgcrypt and zlib: sudo pacman -S --needed qt6-svg libgcrypt zlib" ;;
         *) needs="Qt 6" ;;
     esac
     msg="bin/zoria-$name is not built: sh scripts/build-apps.sh (needs $needs)"

@@ -134,7 +134,7 @@ var pages = {
             { title: "Folders", keys: ["notesDir", "downloadDir"] }
         ] },
     "STRATA": { title: "STRATA", icon: 0xF00ED, about: "The day journal: what it keeps of your day, and where your own words go" },
-    "LOCKET": { title: "LOCKET", icon: 0xF0306, about: "Passwords from your keyring and your SSH and GPG keys: how long a copy stays, what GENERATE makes" },
+    "LOCKET": { title: "LOCKET", icon: 0xF0306, about: "The launcher's * search: how long a copied password stays. The program has its own settings, in its window" },
     "NOX": { title: "NOX", icon: 0xF011B, about: "The local agent: where its model runs and the folder it works in" },
     "PANELS": { title: "Panels", icon: 0xF0A1D, about: "Which panels the shell offers, their order, and which stay in the tray" },
     "RAVEN": { title: "RAVEN", icon: 0xF0A79, about: "Files between your computers on one network: nothing leaves it, nothing arrives unasked" },

@@ -148,3 +148,26 @@ build_lacquer() {
     return $rc
 }
 build_lacquer
+
+# LOCKET, the password manager, is a project of its own (~/Projects/locket) since 2026-12-22, shipped like LACQUER: from
+# the project beside this checkout (or LOCKET_SRC), else from vendor/locket (scripts/vendor-locket.sh). Here it is
+# bin/zoria-locket, `app.sh locket`; the shell's LOCKET panel opens it.
+build_locket() {
+    [ -z "$only" ] || [ "$only" = locket ] || return 0
+    [ -z "$chosen" ] || ! left_out locket || return 0
+    s=${LOCKET_SRC:-}
+    if [ -z "$s" ]; then
+        if [ -z "${ZORIA_PACKAGING:-}" ] && [ -f "$HOME/Projects/locket/build.sh" ]; then s="$HOME/Projects/locket"; else s="$root/vendor/locket"; fi
+    fi
+    [ -f "$s/build.sh" ] || return 0
+    if [ "$stale" = 1 ] && [ -x "$out/zoria-locket" ]; then
+        newer=$(find "$s/src" "$s/build.sh" -newer "$out/zoria-locket" 2>/dev/null | head -n 1)
+        [ -z "$newer" ] && return 0
+    fi
+    pkg-config --exists Qt6Widgets Qt6Xml Qt6DBus Qt6Svg libgcrypt zlib || { echo "build-apps.sh: locket needs Qt 6 with Svg, libgcrypt and zlib (pkg-config)" >&2; return 1; }
+    tmp=$(mktemp -d)
+    if sh "$s/build.sh" "$tmp" >/dev/null; then mv -f "$tmp/locket" "$out/zoria-locket"; rc=0; else rc=1; fi
+    rmdir "$tmp" 2>/dev/null || true
+    return $rc
+}
+build_locket

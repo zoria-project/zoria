@@ -13,11 +13,11 @@ url="https://github.com/zoria-project/zoria"
 license=(MPL-2.0)
 # the same shell under its earlier names: this one takes their place (pacman -U swaps them)
 provides=(revish zaiac)
-conflicts=(revish zaiac weles shellac lacquer)   # weles, lacquer: ZORIA carries both as /usr/bin/weles and /usr/bin/lacquer (shellac: its name until 2026-12-19)
+conflicts=(revish zaiac weles shellac lacquer locket)   # weles, lacquer, locket: ZORIA carries them under /usr/bin by their own names (shellac: its name until 2026-12-19)
 replaces=(revish zaiac)
 install=zoria.install       # after the swap: what is left to do, printed (the login screen's theme name)
 depends=(
-    quickshell qt6-5compat qt6-svg syntax-highlighting libvterm     # no Python: ZORIA's own programs are C++ (PRESETS D32)
+    quickshell qt6-5compat qt6-svg libgcrypt zlib syntax-highlighting libvterm     # no Python: ZORIA's own programs are C++ (PRESETS D32)
     ttf-nerd-fonts-symbols            # the shell's icons are Nerd Font glyphs, whatever the preset's text font
     wayland grim slurp wl-clipboard libnotify playerctl wireplumber
     hyprlock swayidle qt6ct xdg-desktop-portal-gtk
@@ -93,6 +93,7 @@ check() {
     [ -x bin/zoria-weles ] && [ -x bin/weles-plain ]
     [ -x bin/zoria-files ]
     [ -x bin/zoria-music ]
+    [ -x bin/zoria-locket ]
     # it runs, and it is LACQUER: asked in folders of the build's own, never the builder's (it would move its old files)
     local probe; probe=$(mktemp -d)
     env -i PATH="$PATH" HOME="$probe" XDG_CONFIG_HOME="$probe/c" XDG_STATE_HOME="$probe/s" XDG_DATA_HOME="$probe/d" XDG_CACHE_HOME="$probe/k" \
@@ -130,11 +131,13 @@ package() {
     install -Dm755 bin/weles-plain "$pkgdir/usr/lib/zoria/weles-plain"         # the same editor without ZORIA: no STYX, no windows as files
     install -Dm755 bin/zoria-files "$pkgdir/usr/lib/zoria/zoria-files"       # INDEX, the file manager (its menu entry is staged below)
     install -Dm755 bin/zoria-music "$pkgdir/usr/lib/zoria/zoria-music"       # LACQUER, the music player (a project of its own, shipped here: vendor/lacquer)
+    install -Dm755 bin/zoria-locket "$pkgdir/usr/lib/zoria/zoria-locket"     # LOCKET, the password manager (a project of its own, shipped here: vendor/locket)
     install -d "$pkgdir/usr/bin"
     ln -s /usr/lib/zoria/zoria-weles "$pkgdir/usr/bin/weles"
     ln -s /usr/lib/zoria/zoria-weles "$pkgdir/usr/bin/min"                    # its first name
     ln -s /usr/lib/zoria/weles-plain "$pkgdir/usr/bin/weles-plain"
     ln -s /usr/lib/zoria/zoria-music "$pkgdir/usr/bin/lacquer"                # also by its own name, on any desktop
+    ln -s /usr/lib/zoria/zoria-locket "$pkgdir/usr/bin/locket"
     install -Dm755 bin/zoria-nox "$pkgdir/usr/lib/zoria/zoria-nox"           # the local agent (Qt Core and Network)
     install -Dm755 bin/zoria-raven "$pkgdir/usr/lib/zoria/zoria-raven"       # files over the network (Qt Core and Network; openssl makes its certificate)
     install -Dm755 bin/zoria-cart "$pkgdir/usr/lib/zoria/zoria-cart"         # CART's helpers: Steam, files, thumbnails, the pad, MPRIS (Qt Core and D-Bus)

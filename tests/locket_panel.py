@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""LOCKET, the passwords and the keys (PRESETS D43; services/Locket.qml, modules/panels/LocketPanel.qml, scripts/locket.sh)
+"""LOCKET, the passwords and the keys (PRESETS D43; services/Locket.qml, scripts/locket.sh; the window is a program of its own, bin/zoria-locket)
 in a private labwc session (tests/lsession.py), against a keyring of the test's own: gnome-keyring on the session's
 private bus (it activates nothing, so nothing of the user's can answer), its files in a temporary folder, unlocked with a
 test password; an ssh-agent, a ~/.ssh and a GNUPGHOME of its own. Never the user's keyring, ~/.gnupg or ~/.ssh.
@@ -40,7 +40,7 @@ def main():
     tmp = Path(tempfile.mkdtemp(prefix="zoria-locket-sess-"))
     for d in ("data", "gpg", "ssh", "agent"):
         (tmp / d).mkdir(mode=0o700)
-    own = {"GNUPGHOME": str(tmp / "gpg"), "SSH_AUTH_SOCK": str(tmp / "agent/agent.sock"), "ZORIA_SSH_DIR": str(tmp / "ssh")}
+    own = {"GNUPGHOME": str(tmp / "gpg"), "SSH_AUTH_SOCK": str(tmp / "agent/agent.sock"), "ZORIA_SSH_DIR": str(tmp / "ssh"), "LOCKET_SSH": str(tmp / "ssh")}
     keyring = agent = watch = None
     seen = []                                       # every state the IPC gave: no secret may be in any of them
     try:
@@ -104,7 +104,15 @@ def main():
             subprocess.run(["wl-copy", "something ordinary"], env=env)
             time.sleep(1)
 
+            def there():
+                return "io.github.zoria_project.locket" in subprocess.run(["busctl", "--user", "list", "--no-pager"], env=env, capture_output=True, text=True).stdout
+
+            check(not there(), "LOCKET's program is not started with the shell")
             call("open")
+            t0 = time.time()
+            while time.time() - t0 < 15 and not there():
+                time.sleep(0.2)
+            check(there(), "the LOCKET panel opens the program")
             call("refresh")
             s = wait(lambda s: s.get("service") and len(s.get("entries", [])) == 3)
             check(s.get("service") is True and sorted(e["label"] for e in s.get("entries", [])) == sorted(SECRETS),
@@ -112,7 +120,6 @@ def main():
             mail = next((e for e in s.get("entries", []) if e["label"] == "mail / personal"), {})
             check(mail.get("login") == "re.v" and mail.get("service") == "mail" and set(mail) == {"label", "service", "login", "locked"},
                   f"the state names an entry by its label, service and login only ({mail})")
-            check(call("choose", "mail / personal") == "true", "an entry can be chosen")
             time.sleep(1)
             subprocess.run(["grim", str(SHOTS / "locket-passwords.png")], env=env)
 
@@ -142,6 +149,7 @@ def main():
             check(not s.get("holding") and paste() != made, "CLEAR NOW takes it off")
 
             call("page", "shards")
+            call("refreshShards")
             s = wait(lambda s: len(s.get("ssh", [])) == 2 and len(s.get("gpg", [])) == 1, 30)
             byname = {k["name"]: k for k in s.get("ssh", [])}
             check(byname.get("id_ed25519", {}).get("inAgent") is True and byname.get("id_server", {}).get("inAgent") is False,
@@ -151,6 +159,12 @@ def main():
                   f"the GPG subkey that ends in ten days is marked ({exp})")
             time.sleep(1)
             subprocess.run(["grim", str(SHOTS / "locket-shards.png")], env=env)
+
+            subprocess.run(["qs", "-p", str(ROOT), "ipc", "call", "panel", "close", "locket"], env=env, capture_output=True, timeout=30)
+            t0 = time.time()
+            while time.time() - t0 < 10 and there():
+                time.sleep(0.2)
+            check(not there(), "closing the panel closes it, and nothing is left running")
 
             leaked = [name for name, v in SECRETS.items() if any(v in x for x in seen)]
             check(not leaked, f"no secret in any IPC state ({len(seen)} read; leaked: {leaked})")

@@ -221,7 +221,6 @@ ShellRoot {
     PanelLoader { wanted: Panels.isOpen("raven") && !Panels.hosted("raven"); RavenPanel {} }              // RAVEN, files over the network (services/Raven.qml)
     PanelLoader { wanted: Panels.isOpen("nox"); NoxPanel {} }                  // NOX, the local agent (services/Nox.qml)
     PanelLoader { wanted: Panels.isOpen("strata") && !Panels.hosted("strata"); StrataPanel {} }            // STRATA, the day journal (services/Journal.qml)
-    PanelLoader { wanted: Panels.isOpen("locket"); LocketPanel {} }            // LOCKET, the passwords and the keys (services/Locket.qml)
     readonly property var netMon: NetMon      // upload alert runs even with the panel closed
     readonly property var clipboard: Clipboard   // from the start: the history keeps copies made before its panel opens
     readonly property var journal: Journal       // from the start: STRATA keeps the day whether or not its panel was opened
@@ -418,21 +417,19 @@ ShellRoot {
     }
     IpcHandler {
         // LOCKET, the passwords and the keys (services/Locket.qml): what is known, never a secret, and no attribute beyond an
-        // entry's label, its service and its login; copying and generating as from the panel (the tests' fake keyring)
+        // entry's label, its service and its login; copying and generating (the tests' fake keyring). The window is a program of its own: open, page
         target: "locket"
         // its files (ROADMAP 21): what a right click offers, and the same actions by name
-        function fileState(): string { return JSON.stringify({ key: Locket.ownKey ? Locket.ownKey.fp : "", recipients: Locket.recipients.map(k => k.uid), lockFor: Locket.lockFor, note: Locket.fileNote, page: Locket.page, checked: Locket.checked }) }
+        function fileState(): string { return JSON.stringify({ key: Locket.ownKey ? Locket.ownKey.fp : "", recipients: Locket.recipients.map(k => k.uid), note: Locket.fileNote, checked: Locket.checked }) }
         function fileMenu(path: string): string { return JSON.stringify(Locket.fileMenu(path, false, null).map(i => i.label)) }
         function file(what: string, path: string): void { Locket.files(what, [path]) }          // lock, unlock, sign, verify
         function lockFor(path: string): void { Locket.askLockFor([path]) }
-        function chooseKey(uid: string): void { const k = Locket.recipients.find(r => r.uid === uid); if (k) Locket.toggleChosen(k.fp) }
-        function lockForChosen(): void { Locket.lockForChosen() }
         function makeKey(): void { Locket.makeKey() }
         function refreshKey(): void { Locket.refreshKey() }
         function importKey(path: string): void { Locket.importKey(path) }
         function state(): string {
             return JSON.stringify({ service: Locket.service, loading: Locket.loading, status: Locket.status, holding: Locket.holding,
-                                    asking: Locket.asking, held: Locket.heldLabel, open: Panels.isOpen("locket"),
+                                    asking: Locket.asking, held: Locket.heldLabel,
                                     collections: Locket.collections.map(c => ({ label: c.label, locked: c.locked })),
                                     entries: Locket.items.map(i => ({ label: i.label, service: String(i.attrs.service || i.attrs.application || ""),
                                                                       login: i.user, locked: i.locked })),
@@ -448,8 +445,7 @@ ShellRoot {
         function generateFor(label: string, login: string, site: string): void { Locket.generate(label, "", Locket.entryAttrs(label, login, site)) }
         function clear(): void { Locket.clearNow() }
         function lock(): void { Locket.lockAll() }
-        function choose(label: string): bool { const i = Locket.items.find(e => e.label === label); Locket.page = "passwords"; Locket.chosen = i ? i.path : ""; return !!i }
-        function page(name: string): void { Locket.page = name === "shards" ? "shards" : "passwords"; if (name === "shards") Locket.refreshShards() }
+        function page(name: string): void { Locket.show(name === "shards" ? "Keys" : name === "passwords" ? "Passwords" : name) }      // a page of the program
         function open(): void { Panels.setOpen("locket", true) }
     }
     IpcHandler {

@@ -132,5 +132,12 @@ class Files(unittest.TestCase):
         self.assertFalse(only.exists())
 
 
+    def test_the_key_made_in_lockets_own_window_is_found(self):
+        subprocess.run(["gpg", "--batch", "--quiet", "--pinentry-mode", "loopback", "--passphrase", "", "--quick-generate-key", "LOCKET", "default", "default", "never"],
+                       env=self.env, check=True, capture_output=True)
+        key = json.loads(self.run_("key").stdout)
+        self.assertEqual((len(key["fp"]), key["uid"]), (40, "LOCKET"))
+
+
 if __name__ == "__main__":
     unittest.main()

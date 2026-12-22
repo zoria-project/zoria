@@ -39,7 +39,7 @@ def session(preset, extra=None, native=None, outputs=1, ini_extra="", env_extra=
     try:
         base = {k: v for k, v in os.environ.items() if not k.startswith(("REVISH_", "ZAIAC_")) and k not in ("WAYLAND_DISPLAY", "DISPLAY", "HYPRLAND_INSTANCE_SIGNATURE", "WAYFIRE_SOCKET", "DBUS_SESSION_BUS_ADDRESS",
                                                                    "XDG_SESSION_ID")}      # Log Out on Wayfire ends $XDG_SESSION_ID: never the real one
-        base.update(XDG_RUNTIME_DIR=str(run), ZORIA_TEST="1", ZORIA_TEST_QS_PIDFILE=str(work / "qs.pid"),
+        base.update(XDG_RUNTIME_DIR=str(run), ZORIA_TEST="1", LOCKET_TEST="1", ZORIA_TEST_QS_PIDFILE=str(work / "qs.pid"),
                     PATH=f"{wl.TEST_BIN}:{os.environ.get('PATH', os.defpath)}",
                     XDG_STATE_HOME=str(work / "state"), XDG_CACHE_HOME=str(work / "cache"), XDG_CONFIG_HOME=str(work / "config"), ZORIA_BASE_CONFIG_HOME=str(work / "config"), ZORIA_GRINDER_DIR=str(work / "grinder"), ZORIA_NOTES_DIR=str(work / "notes"), ZORIA_JOURNAL_DIR=str(work / "journal"), ZORIA_SSH_DIR=str(work / "ssh"), SSH_AUTH_SOCK=str(work / "no-agent.sock"), GNUPGHOME=str(work / "gnupg"),
                     ZORIA_COMPOSITOR="wayfire", XDG_CURRENT_DESKTOP="Wayfire:wlroots", QT_QPA_PLATFORM="wayland")

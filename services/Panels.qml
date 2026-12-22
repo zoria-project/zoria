@@ -19,7 +19,7 @@ Singleton {
         { key: "timer", glyph: 0xF051F, hint: "timers", label: "HOURGLASS", alias: "timer",     desc: "stopwatch, countdowns, pomodoro", hosted: true },
         { key: "notes", glyph: 0xF03EB, hint: "notes", label: "SCRIBE",    alias: "notes",     desc: "markdown scratchpad", hosted: true },
         { key: "strata", glyph: 0xF0328, hint: "day journal", label: "STRATA",   alias: "journal",   desc: "the day journal: the hours you worked, what played, your own words for the day", hosted: true },
-        { key: "locket", glyph: 0xF0306, hint: "passwords and keys", label: "LOCKET",   alias: "passwords", desc: "passwords from your keyring, copied and gone again; your SSH and GPG keys" },
+        { key: "locket", glyph: 0xF0306, hint: "passwords and keys", label: "LOCKET",   alias: "passwords", desc: "password manager: vault, one-time codes, keys, locked files (separate process)", external: true, app: "locket" },
         { key: "raven", glyph: 0xF15C6, hint: "send files", label: "RAVEN",     alias: "send",      desc: "files to and from your other computers on this network", hosted: true },
         { key: "nox", glyph: 0xF06A9, hint: "local agent",   label: "NOX",       alias: "agent",     desc: "the local agent: its tasks, the files it touches and the flow of its work" },
         { key: "net", glyph: 0xF0437, hint: "network",   label: "FATHOM",    alias: "netmon",    desc: "who your programs talk to, what can be reached, the firewall, live traffic", hosted: true },
@@ -119,7 +119,7 @@ Singleton {
     function setBackground(key, v) { if (!!background[key] === !!v) return; const b = Object.assign({}, background); if (v) b[key] = true; else delete b[key]; background = b }
     function isOpen(key) { key = resolve(key); return hostKey !== "" ? key === hostKey && !hostHidden : !!open[key] }
     function entry(key) { return all.find(x => x.key === key) }
-    // external panels (DRAGNET) are their own processes, driven over their sockets
+    // external panels (DRAGNET, LOCKET) are their own processes, driven over their sockets or the session bus
     function external(key, flag) {
         const p = entry(key)
         if (!p || !p.external) return false

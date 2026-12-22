@@ -474,6 +474,15 @@ In the user's order of priority. Items 20 and 21 below wait behind these.
     `tests/test_locket_files.py`, `tests/locket_files_panel.py` (keyrings of the tests' own). Not done: the desktop
     icons (they are folders: gpg locks files), keeping
     the passphrase in the keyring (pinentry's own tick box does it), and a try with the real pinentry.
+    **LOCKET a program of its own, 2026-12-22** (the user: "zainstaluj locketa i podepnij go zamiast starego panelu"):
+    ~/Projects/locket (C++20, Qt 6; a KeePass-format vault, one-time codes, keys, files, the oracle, and the Secret
+    Service when the user switches it on), carried as `vendor/locket` (`scripts/vendor-locket.sh`), built as
+    `bin/zoria-locket`. The LOCKET panel, its shortcut and `ipc locket open/page` open it; Lock for… opens its Files page
+    with the file, and locking without a key its Keys page. The old panel and SHARDS are out of the tree (copies in
+    `.work/removed-locket-panel`). Still the shell's: the launcher's `*`, the files' right click
+    (`scripts/locket-files.sh`, which finds the key made in either place) and `/zoria/locket`. `*` finds LOCKET's vault
+    only once LOCKET serves the Secret Service. `config.locketLength`, `locketSymbols` and `locketWarnDays` are kept,
+    and only the IPC uses them now.
 
 
 ### Added by the user, 2026-12-05 (before the very late ones)

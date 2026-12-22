@@ -56,6 +56,9 @@ def main():
                     time.sleep(0.3)
                 return cond()
 
+            def there():
+                return "io.github.zoria_project.locket" in subprocess.run(["busctl", "--user", "list", "--no-pager"], env=env, capture_output=True, text=True).stdout
+
             def menu(p):
                 return json.loads(call("locket", "fileMenu", str(p)) or "[]")
 
@@ -63,8 +66,9 @@ def main():
             check(menu(tmp / "paper.txt.gpg") == ["Unlock (LOCKET)", "Check signature"] and menu(tmp / "paper.txt.sig") == ["Check signature"], "a locked file: unlock; a signature: check")
 
             call("locket", "file", "lock", str(paper))
-            check(wait(lambda: fs().get("page") == "shards" and "no key yet" in fs().get("note", "")) and not (tmp / "paper.txt.gpg").exists(),
-                  "locking before LOCKET has a key locks nothing and opens SHARDS, where one is made")
+            check(wait(lambda: "no key yet" in fs().get("note", "")) and not (tmp / "paper.txt.gpg").exists(),
+                  "locking before LOCKET has a key locks nothing and says so")
+            check(wait(there), "and LOCKET opens, where one is made")
             time.sleep(1.2)
             subprocess.run(["grim", str(SHOTS / "locket-files-nokey.png")], env=env, check=True)
             call("locket", "makeKey")
@@ -79,12 +83,10 @@ def main():
             call("locket", "file", "sign", str(paper))
             check(wait(lambda: (tmp / "paper.txt.sig").exists()), "Sign with LOCKET: a .sig beside the file")
             call("locket", "file", "verify", str(paper))
-            check(wait(lambda: len(fs().get("checked", [])) == 1), "Check signature: the answer has its own section in SHARDS")
+            check(wait(lambda: len(fs().get("checked", [])) == 1), "Check signature: the answer comes back")
             c = (fs().get("checked") or [{}])[0]
-            check(c.get("state") == "good" and c.get("fp") == fs().get("key") and "ZORIA LOCKET" in c.get("signer", "") and fs().get("page") == "shards",
+            check(c.get("state") == "good" and c.get("fp") == fs().get("key") and "ZORIA LOCKET" in c.get("signer", ""),
                   f"it matches, and names the signer by the fingerprint its shard is drawn from ({c.get('state')}, {c.get('fp', '')[:8]}…)")
-            time.sleep(1.2)
-            subprocess.run(["grim", str(SHOTS / "locket-files-checked.png")], env=env, check=True)
             paper.write_text("changed afterwards\n")
             call("locket", "file", "verify", str(paper))
             check(wait(lambda: (fs().get("checked") or [{}])[0].get("state") == "bad"), "a file changed after it was signed: the signature does not match")
@@ -95,17 +97,9 @@ def main():
             report = tmp / "report.txt"
             report.write_text("for two\n")
             call("locket", "lockFor", str(report))
-            check(wait(lambda: fs().get("lockFor") == [str(report)] and fs().get("page") == "shards"), "Lock for…: the panel asks for whom")
-            call("locket", "chooseKey", "Someone Else <else@example.org>")
-            time.sleep(1.2)
+            time.sleep(2)                                    # LOCKET, open already, goes to its Files page with the file in it
             subprocess.run(["grim", str(SHOTS / "locket-files-lockfor.png")], env=env, check=True)
-            call("locket", "lockForChosen")
-            check(wait(lambda: (tmp / "report.txt.gpg").exists()) and fs().get("lockFor") == [], "LOCK: the file is locked")
-            opened = subprocess.run(["gpg", "--batch", "--quiet", "--pinentry-mode", "loopback", "--passphrase", "", "--decrypt", str(tmp / "report.txt.gpg")],
-                                    env=their_env, capture_output=True, text=True).stdout
-            mine = subprocess.run(["gpg", "--batch", "--quiet", "--pinentry-mode", "loopback", "--passphrase", "", "--decrypt", str(tmp / "report.txt.gpg")],
-                                  env=dict(os.environ, GNUPGHOME=str(home)), capture_output=True, text=True).stdout
-            check(opened == "for two\n" and mine == "for two\n", "they can open it with their key, and you with yours")
+            check(there() and not (tmp / "report.txt.gpg").exists(), "Lock for…: LOCKET opens with the file, nothing is locked before you say for whom")
     finally:
         for h in (home, theirs):
             subprocess.run(["gpgconf", "--kill", "all"], env=dict(os.environ, GNUPGHOME=str(h)), capture_output=True)

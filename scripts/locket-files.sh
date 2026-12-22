@@ -36,7 +36,7 @@ command -v gpg >/dev/null 2>&1 || { echo "error: gpg is not installed"; exit 1; 
 notify=""
 json() { printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g' | tr -d '\n\r'; }
 tell() {            # tell SUMMARY BODY
-    [ -n "$notify" ] && command -v notify-send >/dev/null 2>&1 && notify-send -a LOCKET -i zoria-locket "$1" "${2:-}" 2>/dev/null
+    [ -n "$notify" ] && command -v notify-send >/dev/null 2>&1 && notify-send -a LOCKET -i locket "$1" "${2:-}" 2>/dev/null
     return 0
 }
 # a name beside the original that is not taken yet
@@ -52,7 +52,12 @@ free() {
     while [ -e "$dir/$stem ($n)$ext" ]; do n=$((n + 1)); done
     printf '%s' "$dir/$stem ($n)$ext"
 }
-own_fp() { gpg --batch --with-colons --list-secret-keys "=$UID_NAME" 2>/dev/null | awk -F: '$1 == "fpr" { print $10; exit }'; }
+own_fp() {          # the key made in LOCKET's window is "LOCKET"; one made here, or before LOCKET was a program of its own, "ZORIA LOCKET"
+    for name in LOCKET "$UID_NAME"; do
+        own=$(gpg --batch --with-colons --list-secret-keys "=$name" 2>/dev/null | awk -F: '$1 == "sec" { ok = $2 !~ /[er]/ } $1 == "fpr" && ok { print $10; exit }')
+        [ -z "$own" ] || { printf '%s\n' "$own"; return; }
+    done
+}
 uid_of() { gpg --batch --with-colons --list-keys "$1" 2>/dev/null | awk -F: '$1 == "uid" { print $10; exit }'; }
 
 cmd=${1:-}; [ $# -gt 0 ] && shift
@@ -82,7 +87,7 @@ key)
     fi
     if [ -n "$fp" ]; then
         created=$(gpg --batch --with-colons --list-secret-keys "$fp" 2>/dev/null | awk -F: '$1 == "sec" { print $6; exit }')
-        printf '{"fp":"%s","uid":"%s","created":%s}\n' "$fp" "$(json "$UID_NAME")" "${created:-0}"
+        printf '{"fp":"%s","uid":"%s","created":%s}\n' "$fp" "$(json "$(uid_of "$fp")")" "${created:-0}"
     else printf '{}\n'; fi
     ;;
 recipients)
@@ -103,7 +108,7 @@ lock)
     [ $# -gt 0 ] || { echo "error lock: no file"; exit 2; }
     if [ -z "$password" ]; then
         fp=$(own_fp)
-        [ -n "$fp" ] || { echo "error lock: LOCKET has no key yet (LOCKET → SHARDS → MAKE LOCKET'S KEY)"; tell "LOCKET has no key yet" "Open LOCKET → SHARDS and make its key once."; exit 3; }
+        [ -n "$fp" ] || { echo "error lock: LOCKET has no key yet (LOCKET → Keys → Add → LOCKET's own key)"; tell "LOCKET has no key yet" "In LOCKET: Keys → Add → LOCKET's own key."; exit 3; }
         set_r="-r $fp"
         for k in $for_keys; do
             [ -n "$(uid_of "$k")" ] || { echo "error lock: no public key $k"; exit 1; }
@@ -143,7 +148,7 @@ unlock)
 sign)
     [ $# -gt 0 ] || { echo "error sign: no file"; exit 2; }
     fp=$(own_fp)
-    [ -n "$fp" ] || { echo "error sign: LOCKET has no key yet (LOCKET → SHARDS → MAKE LOCKET'S KEY)"; tell "LOCKET has no key yet" "Open LOCKET → SHARDS and make its key once."; exit 3; }
+    [ -n "$fp" ] || { echo "error sign: LOCKET has no key yet (LOCKET → Keys → Add → LOCKET's own key)"; tell "LOCKET has no key yet" "In LOCKET: Keys → Add → LOCKET's own key."; exit 3; }
     for f in "$@"; do
         [ -f "$f" ] || { echo "error sign: $f is not a file"; failed=1; continue; }
         out=$(free "$f.sig")

@@ -1,4 +1,4 @@
-"""LOCKET, the passwords and the keys (PRESETS D43; scripts/locket.sh, services/Locket.qml, modules/panels/LocketPanel.qml).
+"""LOCKET, the passwords and the keys (PRESETS D43; scripts/locket.sh, services/Locket.qml).
 The user's picks: the Secret Service only (KWallet, gnome-keyring, KeePassXC serving it), a panel and the launcher's "*",
 read, copy, add, change and generate; the keys (SHARDS) are read only. No cryptography of LOCKET's own.
 
@@ -264,11 +264,7 @@ class TheShell(unittest.TestCase):
         for line in svc.splitlines():                                                   # wl-copy only for a login (no secret)
             if '"wl-copy"' in line:
                 self.assertIn("function copyUser(item)", line)
-        self.assertIn('onStarted: { write(root.typed); root.typed = ""; stdinEnabled = false }', svc)   # typed: on stdin, then forgotten
-        panel = read("modules/panels/LocketPanel.qml")
-        self.assertEqual(panel.count("echoMode: TextInput.Password"), 2)               # both password fields: hidden and silent
-        self.assertNotIn("console.log", panel)
-        self.assertIn('"•  •  •  •  •  •  •  •"', panel)                                 # a password is never shown
+        self.assertNotIn("echoMode", svc)                                             # passwords are typed in LOCKET's own window, never in the shell
 
     def test_the_ipc_state_says_little(self):
         shell = read("shell.qml")
@@ -279,8 +275,10 @@ class TheShell(unittest.TestCase):
 
     def test_wiring(self):
         shell = read("shell.qml")
-        self.assertIn('PanelLoader { wanted: Panels.isOpen("locket"); LocketPanel {} }', shell)
-        self.assertIn('key: "locket"', read("services/Panels.qml"))
+        self.assertNotIn("LocketPanel", shell)                                         # LOCKET is a program of its own (vendor/locket)
+        self.assertFalse((ROOT / "modules/panels/LocketPanel.qml").exists())
+        self.assertRegex(read("services/Panels.qml"), r'key: "locket".*external: true, app: "locket"')
+        self.assertIn('Panels.run("locket", ["--page", page]', read("services/Locket.qml"))
         settings, config = read("services/Settings.qml"), read("config/Config.qml")
         for key in ("locketClearSecs", "locketLength", "locketSymbols", "locketWarnDays"):
             self.assertRegex(settings, rf'group: "LOCKET", target: "config", key: "{key}".*noPreset: true')

@@ -1,12 +1,12 @@
-// Locket.qml — LOCKET, the passwords and the keys (PRESETS D43; Logins, OTP Codes, Keys: Encrypted, Tucked away).
-// The user's picks: the Secret Service only (KWallet, gnome-keyring, or KeePassXC serving it); the panel
-// (modules/panels/LocketPanel.qml) and the launcher's "*"; read, copy, add, change and generate. The keys, SHARDS, are
-// read only: ssh-agent's, the public keys in ~/.ssh, gpg's, with their fingerprints and how long they are valid.
+// Locket.qml — the shell's side of LOCKET. LOCKET itself, the password manager, is a program of its own since 2026-12-22
+// (~/Projects/locket, vendor/locket, bin/zoria-locket): its window is what the LOCKET panel opens (services/Panels.qml).
+// Here is what the shell does without it: the launcher's "*" (the passwords of whatever serves the Secret Service:
+// LOCKET, gnome-keyring, KWallet or KeePassXC), the files' right click, and the names /zoria/locket shows.
 //
 // No cryptography of its own, and no secret in here: scripts/locket.sh moves a password from the keyring through a
 // pipe to the clipboard (wl-copy --sensitive, kept out of the clipboard history, taken off again after
-// Config.locketClearSecs), or from the panel's password field on stdin to the keyring. What this file holds are labels,
-// attributes and times; the IPC state gives less (the label, the service, the login).
+// Config.locketClearSecs). What this file holds are labels, attributes and times; the IPC state gives less (the label,
+// the service, the login).
 pragma Singleton
 import QtQuick
 import Quickshell
@@ -17,16 +17,16 @@ Singleton {
     id: root
 
     readonly property string script: Quickshell.shellPath("scripts/locket.sh")
+    // LOCKET's window, on a page of it (Passwords, Codes, Keys, Files, Oracle, Audit, Programs), with files to work on
+    function show(page, paths) { Panels.run("locket", ["--page", page].concat(paths || [])) }
 
     // ------------------------------------------------------------------ the passwords: what is known about them
     property bool service: true                  // a Secret Service answered
     property bool loading: false
     property var collections: []                 // [{ path, label, locked }]
     property var items: []                       // [{ path, collection, label, attrs, user, site, group, created, modified, locked }]
-    property string status: ""                   // the last word, for the panel ("" = nothing to say)
+    property string status: ""                   // the last word ("" = nothing to say)
     property double readAt: 0
-    property string page: "passwords"           // the panel's tab: passwords | shards
-    property string chosen: ""                  // the path of the entry the panel shows
 
     readonly property var userKeys: ["username", "user", "UserName", "login", "account", "email", "username_value"]
     readonly property var siteKeys: ["url", "URL", "origin_url", "signon_realm", "server", "host", "domain", "origin", "service"]
@@ -153,29 +153,6 @@ Singleton {
         }
     }
 
-    // ------------------------------------------------------------------ a password typed in the panel, into the keyring
-    // it goes on the script's stdin the moment it starts and is forgotten here; the field is emptied by the panel
-    property string typed: ""
-    function store(label, collection, attrs, secret) {
-        if (storer.running || secret === "") return false
-        typed = secret
-        storer.command = ["sh", script, "store", label, collection || ""].concat(pairs(attrs))
-        storer.stdinEnabled = true
-        storer.running = true
-        return true
-    }
-    Process {
-        id: storer
-        stdinEnabled: true
-        onStarted: { write(root.typed); root.typed = ""; stdinEnabled = false }
-        stdout: SplitParser {
-            onRead: line => {
-                root.status = line === "stored" ? "saved in the keyring" : "the keyring did not take it"
-                if (line === "stored") root.refresh()
-            }
-        }
-        onExited: root.typed = ""
-    }
     // a new entry: its attributes, the way LOCKET's own entries are found again
     function entryAttrs(label, user, site) {
         const a = { application: "zoria-locket", title: label }
@@ -259,13 +236,11 @@ Singleton {
     }
     // ------------------------------------------------------------------ files: lock, unlock, sign, check (ROADMAP 21)
     // scripts/locket-files.sh does it with gpg and says the outcome in a notification; here is what the menus call, its
-    // own key, and the picker of who else a file is locked for. Nothing of a file's contents passes through the shell.
+    // own key. Whom else a file is locked for is chosen in LOCKET's window. Nothing of a file's contents passes through the shell.
     readonly property string filesScript: Quickshell.shellPath("scripts/locket-files.sh")
     property var ownKey: null                  // {fp, uid, created}, null while it has none
     property var recipients: []                // the public keys a file can be locked for: {fp, uid}
-    property var lockFor: []                   // the files waiting for "Lock for…" (the panel shows the picker)
-    property var picked: ({})                  // fp -> true, in that picker
-    property string fileNote: ""               // the last outcome, for the panel
+    property string fileNote: ""               // the last outcome
     property var checked: []                   // the last signature check: {file, state, signer, fp, trust, note} a file
     function isLocked(path) { return /\.(gpg|pgp)$/i.test(String(path)) }
     function isSignature(path) { return /\.(sig|asc)$/i.test(String(path)) }
@@ -296,13 +271,11 @@ Singleton {
             stdout: SplitParser { onRead: line => lines.push(line) }
             onExited: code => {
                 root.fileNote = lines.join(" · ").slice(0, 400)
-                if (code === 3) { root.page = "shards"; Panels.setOpen("locket", true) }      // it has no key yet: where one is made
+                if (code === 3) root.show("Keys")      // it has no key yet: where one is made
                 if (what === "key" || what === "import") root.refreshKey()
-                if (what === "verify") {                       // the answer has a section of its own in SHARDS, the signer's shard in it
+                if (what === "verify") {                       // the notification says the answer; kept for the IPC
                     root.checked = lines.map(l => { try { return JSON.parse(l) } catch (e) { return null } }).filter(c => c && c.file)
                     root.fileNote = ""
-                    root.page = "shards"
-                    Panels.setOpen("locket", true)
                 }
                 destroy()
             }
@@ -311,21 +284,7 @@ Singleton {
     function refreshKey() { if (!keyProc.running) keyProc.running = true }
     function makeKey() { files("key", [], ["--make"]) }             // pinentry asks for its passphrase
     function importKey(path) { files("import", [path]) }
-    function importClipboard() { importClip.running = true }
-    function askLockFor(paths) {
-        lockFor = paths
-        picked = ({})
-        page = "shards"
-        refreshKey()
-        Panels.setOpen("locket", true)
-    }
-    function toggleChosen(fp) { const c = Object.assign({}, picked); if (c[fp]) delete c[fp]; else c[fp] = true; picked = c }
-    function lockForChosen() {
-        const opts = []
-        for (const fp of Object.keys(picked)) opts.push("--for", fp)
-        files("lock", lockFor, opts)
-        lockFor = []
-    }
+    function askLockFor(paths) { show("Files", paths) }
     Process {
         id: keyProc
         property var lines: []
@@ -341,12 +300,6 @@ Singleton {
             root.refreshShards()
         }
     }
-    Process {                                   // someone's public key, pasted: wl-paste straight into gpg
-        id: importClip
-        command: ["sh", "-c", 'wl-paste --no-newline --type text 2>/dev/null | sh "$1" import --notify -', "sh", root.filesScript]
-        onExited: root.refreshKey()
-    }
-
     property bool shardsLoading: false
     function refreshShards() {
         if (shardsProc.running) return
