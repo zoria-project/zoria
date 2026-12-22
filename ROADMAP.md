@@ -3065,3 +3065,20 @@ GLOAM (58, 60) are outside this count.
      its folder, never starts it. What is found late no longer moves the selection, and a mouse lying still no longer takes it
      (`modules/launcher/keep.js`). Words like "node.js" get two rows, the page and the search. Tests: `tests/launcher_files.py`,
      `tests/test_find.py`, `tests/test_launcher_keep.py`, `tests/launcher_trawl.py`.
+224. **Bars on the left and right, and an edit mode that does what Plasma's does and more** (the user, 2026-12-22: "do roadmapy
+     poprawki edit settings wyglądy barów po lewej i prawej stonie użytkownik ma móc robić to co w kde plasma i więcej"). After the
+     freeze. It goes on from 175 (the edit mode, the bar on a side) and 182 (laid out as Plasma's); nothing is started anew.
+     First an inventory: every preset's bar on the left and on the right, side by side, and Plasma 6's panel settings one by one
+     against ours. Then mockups, the user picks, then code.
+     - **The look of a side bar.** Today it is the top bar's groups stood in a column, as wide as the widest block (up to 168 px)
+       and scaled down past that. The task strip, the centred clock, the ribs and the ornaments are left out. Wanted: a form of its
+       own in each bar style: narrow (icons only) and wide (icons with names), a clock in two lines, workspaces and tasks in a
+       column, the tray in a grid, corners and lines on the side that faces the screen; left and right as mirror images.
+     - **What Plasma's panels do, all of it by hand in the edit mode:** drag the panel to another edge or screen, drag its
+       thickness and both ends of its length, put widgets in by dragging and take them from one panel to another, spacers that
+       stretch, alignment, floating or not, opacity, always shown, hidden, giving way to windows, several panels on one edge,
+       a copy of a panel. Whatever of this is there already is only checked.
+     - **And more:** the change shows at once with one Undo for all of it (there today); a side bar that is narrow and opens wide
+       under the pointer; a layout of one's own saved by name, beside Islands, Taskbar, Top bar + dock, Side rail and Side bar; a
+       different bar for each screen; every one of these also by keyboard.
+     - A preset still sets its bar, and an older settings.json looks as it did.
