@@ -58,6 +58,7 @@ SESSION = [
     ("wayfire-popup-glass", ["tests/popup_blur.py"], ["wayfire"], 300),
     ("scanner", ["tests/scanner.py", "hyprland"], ["Hyprland", "foot", "wtype"], 300),
     ("shot-picker", ["tests/shot_picker.py"], ["wayfire", "foot", "grim", "magick"], 120),
+    ("keep-awake", ["tests/keep_awake.py"], ["wayfire", "swayidle"], 120),
     ("permissions-page", ["tests/permissions_page.py"], ["wayfire", "grim", "busctl"], 120),
     ("portal-screens", ["tests/portal_screens.py"], ["wayfire", "grim", "pipewire", "pw-dump"], 120),
     ("scanner-wayfire", ["tests/scanner.py", "wayfire"], ["wayfire", "foot"], 300),

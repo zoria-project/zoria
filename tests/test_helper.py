@@ -7,6 +7,7 @@ import subprocess
 import shutil
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -305,16 +306,58 @@ class Idle(unittest.TestCase):
                 Path(f"{power}/BAT0/capacity").write_text(cap[0] + "\n")
         return jhelper("idle", "--print", power, env={"ZORIA_BASE_CONFIG_HOME": home})
 
+    def test_sleep_waits_for_an_app_and_comes_after_it(self):
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            (d / "bin").mkdir(), (d / "power/BAT0").mkdir(parents=True), (d / "run").mkdir()
+            for name, does in (("busctl", f"cat {d}/locks"), ("systemctl", f'echo "$@" >> {d}/did'), ("swayidle", "exec sleep 60")):
+                (d / "bin" / name).write_text(f"#!/bin/sh\n{does}\n")
+                (d / "bin" / name).chmod(0o755)
+
+            def locks(*held):
+                (d / "locks").write_text(json.dumps({"type": "a(ssssuu)", "data": [[[what, "Fox", "copying", mode, 1000, 1] for what, mode in held]]}))
+            did = lambda: (d / "did").read_text().split("\n")[:-1] if (d / "did").exists() else []
+            env = {"PATH": f"{d}/bin:/usr/bin", "XDG_RUNTIME_DIR": str(d / "run"), "ZORIA_POWER_DIR": str(d / "power"), "ZORIA_BASE_CONFIG_HOME": str(d)}
+            due = d / "run/zoria-sleep-due"
+            go = lambda *a: subprocess.run([str(ROOT / "bin/zoria-helper"), "idle", *a], env=env, check=True, timeout=20)
+            locks(("sleep", "delay"), ("handle-lid-switch", "block"), ("idle", "delay"))        # none of these holds it off
+            go("due")
+            self.assertEqual((did(), due.exists()), (["suspend"], False))
+            locks(("sleep:idle", "block"))
+            go("due")
+            self.assertEqual((did(), due.exists()), (["suspend"], True))                        # held: noted
+            go("awake")
+            self.assertFalse(due.exists())                                                      # touched meanwhile: forgotten
+            (d / "power/BAT0/status").write_text("Discharging\n"), (d / "power/BAT0/capacity").write_text("4\n")
+            go("due")
+            self.assertEqual((did(), due.exists()), (["suspend"] * 2, False))                   # nearly empty: not held off
+            (d / "power/BAT0/capacity").write_text("80\n")
+            watch = subprocess.Popen([str(ROOT / "bin/zoria-helper"), "idle"], env=env)
+            try:
+                time.sleep(0.5)
+                go("due")
+                time.sleep(2.6)
+                self.assertEqual((did(), due.exists()), (["suspend"] * 2, True))                # still held
+                locks()
+                time.sleep(2.6)
+                self.assertEqual((did(), due.exists()), (["suspend"] * 3, False))               # let go: once
+                time.sleep(2.2)
+                self.assertEqual(len(did()), 3)
+            finally:
+                watch.terminate()
+                watch.wait(10)
+
     def test_the_policy_as_swayidle_takes_it(self):
         lock = "sh " + str(ROOT / "scripts/labwc-lock.sh")
         power = "sh " + str(ROOT / "scripts/screen-power.sh")
+        due, awake = (str(ROOT / "bin/zoria-helper") + " idle " + w for w in ("due", "awake"))
         self.assertEqual(self.command({}), ["swayidle", "-w", "lock", lock, "timeout", "600", lock, "before-sleep", lock,
                                             "timeout", "900", power + " off", "resume", power + " on"])     # AC: no suspend
         cmd = self.command({"autoLock": False, "lockOnResume": False, "batterySuspend": 0, "screenOff": 0}, "Discharging 50")
         self.assertEqual(cmd, ["swayidle", "-w", "lock", lock])
-        self.assertEqual(self.command({}, "Discharging 50")[-3:], ["timeout", "900", "systemctl suspend"])   # on battery
-        self.assertEqual(self.command({}, "Discharging 5")[-3:], ["timeout", "300", "systemctl suspend"])    # below 10 %
-        self.assertEqual(self.command({}, "Discharging")[-3:], ["timeout", "900", "systemctl suspend"])     # no capacity
+        self.assertEqual(self.command({}, "Discharging 50")[-5:], ["timeout", "900", due, "resume", awake])   # on battery
+        self.assertEqual(self.command({}, "Discharging 5")[-5:], ["timeout", "300", due, "resume", awake])    # below 10 %
+        self.assertEqual(self.command({}, "Discharging")[-5:], ["timeout", "900", due, "resume", awake])     # no capacity
         self.assertEqual(self.command({"lockTimeout": 3, "acSuspend": 600})[4:7], ["timeout", "180", lock])
 
     def test_bad_settings_keep_the_running_policy(self):

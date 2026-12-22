@@ -128,7 +128,7 @@ zoria_portals() {
     _rv_old=$(printf '[preferred]\ndefault=gtk\norg.freedesktop.impl.portal.ScreenCast=%s\norg.freedesktop.impl.portal.Screenshot=%s\norg.freedesktop.impl.portal.Secret=gnome-keyring' "$_rv_cast" "$_rv_cast")
     _rv_own=""
     [ -e "${ZORIA_PORTAL_FILE:-/usr/share/xdg-desktop-portal/portals/zoria.portal}" ] &&
-        _rv_own='org.freedesktop.impl.portal.Settings=zoria;gtk\norg.freedesktop.impl.portal.FileChooser=zoria;gtk\norg.freedesktop.impl.portal.AppChooser=zoria;gtk\norg.freedesktop.impl.portal.Access=zoria;gtk\n'
+        _rv_own='org.freedesktop.impl.portal.Settings=zoria;gtk\norg.freedesktop.impl.portal.FileChooser=zoria;gtk\norg.freedesktop.impl.portal.AppChooser=zoria;gtk\norg.freedesktop.impl.portal.Access=zoria;gtk\norg.freedesktop.impl.portal.Inhibit=zoria;gtk\n'
     # screens: ZORIA asks (which screen, by whom; what a picture is of), wlr shares. Hyprland's own portal asks by itself
     # -- when the installed portal can: a checkout newer than the package would else name a chooser that answers nothing,
     # and no screen could be shared

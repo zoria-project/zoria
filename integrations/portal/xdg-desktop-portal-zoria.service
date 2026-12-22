@@ -7,4 +7,5 @@ After=graphical-session.target
 Type=dbus
 BusName=org.freedesktop.impl.portal.desktop.zoria
 ExecStart=/usr/lib/zoria/zoria-portal
+ExecStopPost=-/usr/bin/rm -f %t/zoria-awake.json
 Slice=session.slice

@@ -17,6 +17,18 @@ Singleton {
     property real since: 0
     readonly property string what: Config.sleepLockLid ? "sleep:idle:handle-lid-switch" : "sleep:idle"
 
+    // an app asked the system to keep the screen lit (bin/zoria-portal writes who); the screens' idle inhibitors follow
+    readonly property bool lit: active || asked
+    property bool asked: false
+    FileView {
+        path: Quickshell.env("XDG_RUNTIME_DIR") + "/zoria-awake.json"
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: { try { root.asked = JSON.parse(text()).length > 0 } catch (e) { root.asked = false } }
+        onLoadFailed: root.asked = false
+    }
+
     function toggle() { setActive(!active) }
     function setActive(on) {
         if (on === active) return

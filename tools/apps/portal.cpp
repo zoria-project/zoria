@@ -19,6 +19,9 @@
 //   Access        may an app do this (pictures without pointing, the camera, your location, the wallpaper): INDEX's
 //                 window (zoria-files --choose consent) says what the app gets and for how long. The system keeps the
 //                 answer, a closed window as a no; Settings → Permissions lists them and takes them back.
+//   Inhibit       an app asks not to be put to sleep, or not to have the screen go dark: held as logind's "idle" lock in
+//                 the app's name, so Settings and CONTROL list it. It holds off what happens by itself (zoria-helper
+//                 idle, and the bar's idle inhibitor through $XDG_RUNTIME_DIR/zoria-awake.json), never your own Suspend.
 //   ScreenCast    xdg-desktop-portal-wlr's, handed on call by call; ours is the question, INDEX's window with the
 //                 name of who asks (zoria-files --choose screen). Refused there, nothing is shared.
 //
@@ -38,10 +41,16 @@
 #include <QDBusVariant>
 #include <QDBusVirtualObject>
 #include <QDBusReply>
+#include <QDBusServiceWatcher>
+#include <QDBusUnixFileDescriptor>
 #include <QDateTime>
 #include <QDirIterator>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QPointer>
 #include <QProcess>
+#include <QSaveFile>
 #include <QTimer>
 #include <QUrl>
 
@@ -267,6 +276,11 @@ public:
 <property name="AvailableSourceTypes" type="u" access="read"/><property name="AvailableCursorModes" type="u" access="read"/><property name="version" type="u" access="read"/></interface>
 <interface name="org.freedesktop.impl.portal.Access">
 <method name="AccessDialog"><arg type="o" name="handle" direction="in"/><arg type="s" name="app_id" direction="in"/><arg type="s" name="parent_window" direction="in"/><arg type="s" name="title" direction="in"/><arg type="s" name="subtitle" direction="in"/><arg type="s" name="body" direction="in"/><arg type="a{sv}" name="options" direction="in"/><arg type="u" name="response" direction="out"/><arg type="a{sv}" name="results" direction="out"/></method></interface>
+<interface name="org.freedesktop.impl.portal.Inhibit">
+<method name="Inhibit"><arg type="o" name="handle" direction="in"/><arg type="s" name="app_id" direction="in"/><arg type="s" name="window" direction="in"/><arg type="u" name="flags" direction="in"/><arg type="a{sv}" name="options" direction="in"/></method>
+<method name="CreateMonitor"><arg type="o" name="handle" direction="in"/><arg type="o" name="session_handle" direction="in"/><arg type="s" name="app_id" direction="in"/><arg type="s" name="window" direction="in"/><arg type="u" name="response" direction="out"/></method>
+<method name="QueryEndResponse"><arg type="o" name="session_handle" direction="in"/></method>
+<signal name="StateChanged"><arg type="o" name="session_handle"/><arg type="a{sv}" name="state"/></signal></interface>
 <interface name="org.zoria.Portal"><method name="ChooseScreen"><arg type="s" name="output" direction="out"/></method></interface>)";
     }
 
@@ -322,6 +336,9 @@ public:
             return true;
         }
         if (member == "Screenshot" && a.size() == 4) { picture(msg, bus, a[0].value<QDBusObjectPath>().path(), a[1].toString(), optionsOf(a[3])); return true; }
+        if (member == "Inhibit" && a.size() == 5) { inhibit(msg, bus, a); return true; }
+        if (member == "CreateMonitor" && a.size() == 4) { monitor(msg, bus, a[1].value<QDBusObjectPath>().path()); return true; }
+        if (member == "QueryEndResponse") { bus.send(msg.createReply()); return true; }
         if (member == "AccessDialog" && a.size() == 7) { consent(msg, bus, a); return true; }
         if (member == "PickColor") { forward(msg, bus); return true; }
         if (iface == Cast && a.size() >= 4) { cast(msg, bus, a[0].value<QDBusObjectPath>().path(), a[1].value<QDBusObjectPath>().path(), a[2].toString()); return true; }
@@ -369,6 +386,102 @@ public:
         started(msg, bus, handle, chooser(), args, [](int code, const QStringList& lines) {
             return Answer{code == 0 && lines.value(0) == "allow" ? 0u : code == 0 && lines.value(0) == "deny" ? 1u : 2u, {}};
         });
+    }
+
+    // ---- keep awake -----------------------------------------------------------------------------------------------------
+    // One hold per request, until it is closed or whoever asked is gone. Logging out and changing users (flags 1 and 2)
+    // are not held off: here those are only ever your own doing.
+    enum { Suspend = 4, Idle = 8 };
+    struct Hold { QString who, why, service; uint flags = 0; Request* req = nullptr; QDBusUnixFileDescriptor lock; };
+    std::map<QString, Hold> holds;                      // by the request's handle
+    std::map<QString, Request*> monitors;               // the sessions told about the session's state
+    QDBusServiceWatcher* leaving = nullptr;
+
+    static QString awakeFile() { return qEnvironmentVariable("XDG_RUNTIME_DIR") + "/zoria-awake.json"; }
+    // who wants the screen lit, for the shell (services/SleepLock.qml)
+    void tellAwake() {
+        QJsonArray list;
+        for (const auto& [path, h] : holds) if (h.flags & Idle) list.append(QJsonObject{{"who", h.who}, {"why", h.why}});
+        QSaveFile f(awakeFile());
+        if (f.open(QIODevice::WriteOnly)) { f.write(QJsonDocument(list).toJson(QJsonDocument::Compact)); f.commit(); }
+    }
+    void letGo(const QString& path) {
+        const auto it = holds.find(path);
+        if (it == holds.end()) return;
+        Request* req = it->second.req;
+        holds.erase(it);                                // the last copy of the descriptor: logind's lock ends with it
+        QDBusConnection::sessionBus().unregisterObject(path);
+        QTimer::singleShot(0, qApp, [req] { delete req; });
+        tellAwake();
+    }
+    void endMonitor(const QString& path) {
+        const auto it = monitors.find(path);
+        if (it == monitors.end()) return;
+        Request* s = it->second;
+        monitors.erase(it);
+        QDBusConnection::sessionBus().unregisterObject(path);
+        QTimer::singleShot(0, qApp, [s] { delete s; });
+    }
+    void watchFor(const QString& service) {
+        if (!leaving) {
+            leaving = new QDBusServiceWatcher(qApp);
+            leaving->setConnection(QDBusConnection::sessionBus());
+            leaving->setWatchMode(QDBusServiceWatcher::WatchForUnregistration);
+            QObject::connect(leaving, &QDBusServiceWatcher::serviceUnregistered, qApp, [this](const QString& gone) {
+                QStringList paths;
+                for (const auto& [path, h] : holds) if (h.service == gone) paths << path;
+                for (const QString& p : paths) letGo(p);
+                paths.clear();
+                for (const auto& [path, s] : monitors) paths << path;       // only xdg-desktop-portal asks for these
+                for (const QString& p : paths) endMonitor(p);
+            });
+        }
+        if (!leaving->watchedServices().contains(service)) leaving->addWatchedService(service);
+    }
+    void inhibit(const QDBusMessage& msg, const QDBusConnection& bus, const QVariantList& a) {
+        const QString path = a[0].value<QDBusObjectPath>().path();
+        const uint flags = a[3].toUInt() & (Suspend | Idle);
+        letGo(path);
+        auto* req = new Request;
+        req->closed = [this, path] { letGo(path); };
+        QDBusConnection(bus).registerVirtualObject(path, req, QDBusConnection::SingleNode);
+        Hold h;
+        h.who = programName(a[1].toString(), path);
+        if (h.who.isEmpty()) h.who = "An app";
+        h.why = optionsOf(a[4]).value("reason").toString().simplified().left(120);
+        h.service = msg.service();
+        h.flags = flags;
+        h.req = req;
+        watchFor(h.service);
+        const QString who = h.who, why = h.why.isEmpty() ? QStringLiteral("asked to stay awake") : h.why;
+        holds[path] = h;
+        bus.send(msg.createReply());
+        if (!flags) return;
+        QDBusMessage m = QDBusMessage::createMethodCall("org.freedesktop.login1", "/org/freedesktop/login1", "org.freedesktop.login1.Manager", "Inhibit");
+        m << QStringLiteral("idle") << who << why << QStringLiteral("block");
+        auto* w = new QDBusPendingCallWatcher(QDBusConnection::systemBus().asyncCall(m));
+        QObject::connect(w, &QDBusPendingCallWatcher::finished, w, [=, this] {
+            const QDBusPendingReply<QDBusUnixFileDescriptor> r = *w;
+            const auto it = holds.find(path);           // closed again meanwhile: the lock is let go with the reply
+            if (r.isError()) fprintf(stderr, "zoria-portal: no lock for %s: %s\n", qPrintable(who), qPrintable(r.error().message()));
+            else if (it != holds.end() && it->second.req == req) it->second.lock = r.value();
+            w->deleteLater();
+        });
+        tellAwake();
+    }
+    // An app that wants to know when the session ends: it runs, and nothing here asks before it ends.
+    void monitor(const QDBusMessage& msg, const QDBusConnection& bus, const QString& path) {
+        endMonitor(path);
+        auto* s = new Request;
+        s->xml = R"(<interface name="org.freedesktop.impl.portal.Session"><method name="Close"/><signal name="Closed"/><property name="version" type="u" access="read"/></interface>)";
+        s->closed = [this, path] { endMonitor(path); };
+        QDBusConnection(bus).registerVirtualObject(path, s, QDBusConnection::SingleNode);
+        monitors[path] = s;
+        watchFor(msg.service());
+        bus.send(msg.createReply(QVariant(uint(0))));
+        QDBusMessage sig = QDBusMessage::createSignal(Path, "org.freedesktop.impl.portal.Inhibit", "StateChanged");
+        sig << QVariant::fromValue(QDBusObjectPath(path)) << QVariantMap{{"screensaver-active", false}, {"session-state", uint(1)}};
+        bus.send(sig);
     }
 
     // ---- a screen shared -----------------------------------------------------------------------------------------------
@@ -613,5 +726,6 @@ int main(int argc, char** argv) {
         fprintf(stderr, "zoria-portal: %s is taken\n", Name);
         return 1;
     }
+    portal.tellAwake();                                          // nobody yet, whatever an earlier one left
     return app.exec();
 }

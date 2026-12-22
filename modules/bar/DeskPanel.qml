@@ -31,7 +31,7 @@ PanelWindow {
     mask: Region { item: box }                    // only the box takes the pointer: the desktop beside it stays the desktop's
     WlrLayershell.namespace: "dock"
     WlrLayershell.layer: WlrLayer.Top
-    IdleInhibitor { window: panel; enabled: Compositor.nativeSession && SleepLock.active }
+    IdleInhibitor { window: panel; enabled: Compositor.nativeSession && SleepLock.lit }
 
     property date now: new Date()
     Timer { interval: 10000; running: true; repeat: true; triggeredOnStart: true; onTriggered: panel.now = new Date() }

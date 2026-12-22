@@ -47,13 +47,14 @@ class Portal(unittest.TestCase):
         f.with_suffix(".tmp").write_text('{"preset": "TEST", "dark": %s, "accent": "%s"}' % ("true" if dark else "false", accent))
         f.with_suffix(".tmp").replace(f)
 
-    def session(self, body, front=True, timeout=120):
+    def session(self, body, front=True, timeout=120, system=False):
         """BODY (sh) on a private bus with the portal (and the frontend) running; its output"""
         t = self.tmp
         script = t / "session.sh"
         script.write_text(textwrap.dedent(f"""\
             #!/bin/sh
             cd {t}
+            {"export DBUS_SYSTEM_BUS_ADDRESS=$DBUS_SESSION_BUS_ADDRESS" if system else ""}
             ZORIA_PROFILE_STATE={t}/state ZORIA_PORTAL_CHOOSER={t}/choose.sh {PORTAL} 2>portal.err &
             for i in 1 2 3 4 5 6 7 8 9 10; do gdbus introspect --session --dest org.freedesktop.impl.portal.desktop.zoria --object-path /org/freedesktop/portal/desktop >/dev/null 2>&1 && break; sleep 0.3; done
             """) + (f"XDG_DESKTOP_PORTAL_DIR={t}/portals XDG_CURRENT_DESKTOP=zoriatest {FRONT} -r 2>front.err &\n"
@@ -230,10 +231,53 @@ class Portal(unittest.TestCase):
         asked = (t / "args.log").read_text()
         self.assertIn("--about camera --lasting", asked)
 
+    def test_an_app_keeps_the_machine_awake_until_it_lets_go_or_is_gone(self):
+        t = self.tmp
+        (t / "logind.py").write_text(textwrap.dedent("""\
+            # logind's part of it on the test's own bus: a lock lasts as long as its descriptor
+            import os, select
+            from gi.repository import Gio, GLib
+            locks = []
+            def call(c, s, p, i, method, args, inv):
+                if method == "Inhibit":
+                    r, w = os.pipe()
+                    locks.append((r, args.unpack()))
+                    fds = Gio.UnixFDList.new()
+                    n = fds.append(w)
+                    os.close(w)
+                    inv.return_value_with_unix_fd_list(GLib.Variant("(h)", (n,)), fds)
+                else:
+                    held = [(*a, 1000, 1) for r, a in locks if not select.select([r], [], [], 0)[0]]
+                    inv.return_value(GLib.Variant("(a(ssssuu))", (held,)))
+            xml = '<node><interface name="org.freedesktop.login1.Manager"><method name="Inhibit"><arg type="s" direction="in"/><arg type="s" direction="in"/><arg type="s" direction="in"/><arg type="s" direction="in"/><arg type="h" direction="out"/></method><method name="ListInhibitors"><arg type="a(ssssuu)" direction="out"/></method></interface></node>'
+            bus = Gio.bus_get_sync(Gio.BusType.SESSION)
+            bus.register_object("/org/freedesktop/login1", Gio.DBusNodeInfo.new_for_xml(xml).interfaces[0], call, None, None)
+            Gio.bus_own_name_on_connection(bus, "org.freedesktop.login1", 0, None, None)
+            GLib.MainLoop().run()
+            """))
+        (t / "app.py").write_text(textwrap.dedent("""\
+            import sys, time
+            from gi.repository import Gio, GLib
+            bus = Gio.bus_get_sync(Gio.BusType.SESSION)
+            def ask(flags, why):
+                return bus.call_sync("org.freedesktop.portal.Desktop", "/org/freedesktop/portal/desktop", "org.freedesktop.portal.Inhibit", "Inhibit",
+                                     GLib.Variant("(sua{sv})", ("", flags, {"reason": GLib.Variant("s", why)})), None, 0, 5000, None).unpack()[0]
+            one = ask(4, "Copying"); two = ask(12, "A film")
+            time.sleep(1.5)
+            bus.call_sync("org.freedesktop.portal.Desktop", two, "org.freedesktop.portal.Request", "Close", None, None, 0, 5000, None)
+            time.sleep(1.5)
+            """))
+        look = "python3 -c 'import json,sys; print(json.dumps([sorted(x[2]+\"/\"+x[0]+\"/\"+x[3] for x in json.load(sys.stdin)[\"data\"][0]), [y[\"why\"] for y in json.load(open(\"run/zoria-awake.json\"))]]))'"
+        listed = "busctl --user --json=short call org.freedesktop.login1 /org/freedesktop/login1 org.freedesktop.login1.Manager ListInhibitors | " + look + "\n"
+        out = self.session("python3 logind.py & sleep 0.6\n" + listed + "python3 app.py & sleep 1\n" + listed + "sleep 1.4\n" + listed + "sleep 2\n" + listed, system=True)
+        self.assertEqual([json.loads(ln) for ln in out.splitlines()],
+                         [[[], []], [["A film/idle/block", "Copying/idle/block"], ["A film"]], [["Copying/idle/block"], []], [[], []]],
+                         out + (t / "portal.err").read_text())
+
     def test_the_portal_files_name_the_backend(self):
         portal = (ROOT / "integrations/portal/zoria.portal").read_text()
         self.assertIn("DBusName=org.freedesktop.impl.portal.desktop.zoria", portal)
-        self.assertIn("org.freedesktop.impl.portal.Settings;org.freedesktop.impl.portal.FileChooser;org.freedesktop.impl.portal.AppChooser;org.freedesktop.impl.portal.Screenshot;org.freedesktop.impl.portal.ScreenCast;org.freedesktop.impl.portal.Access;", portal)
+        self.assertIn("org.freedesktop.impl.portal.Settings;org.freedesktop.impl.portal.FileChooser;org.freedesktop.impl.portal.AppChooser;org.freedesktop.impl.portal.Screenshot;org.freedesktop.impl.portal.ScreenCast;org.freedesktop.impl.portal.Access;org.freedesktop.impl.portal.Inhibit;", portal)
         service = (ROOT / "integrations/portal/org.freedesktop.impl.portal.desktop.zoria.service").read_text()
         self.assertIn("Exec=/usr/lib/zoria/zoria-portal", service)
         self.assertIn("SystemdService=xdg-desktop-portal-zoria.service", service)

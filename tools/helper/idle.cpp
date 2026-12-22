@@ -3,6 +3,10 @@
 // the same values and limits as scripts/desktop_settings.py) and whether the machine runs on battery, and starts
 // swayidle again when the command it should run changed. A settings file it cannot read keeps the running policy.
 //   zoria-helper idle                       supervise (stops swayidle when it is stopped)
+// Its last timeout, suspend, waits while an app (or your sleep lock) holds logind's "idle" lock, and comes once that is
+// let go and nobody has touched anything since. Your own Suspend is not asked about.
+//   zoria-helper idle due                   that timeout: suspend now, or note that it is due
+//   zoria-helper idle awake                 a key or the mouse: it is not due any more
 //   zoria-helper idle --print [POWER-DIR]   the swayidle command, as JSON, once (tests/test_helper.py)
 #include "common.hpp"
 #include "parts.hpp"
@@ -69,8 +73,37 @@ static std::vector<std::string> commandFor(std::map<std::string, double>& v, boo
         std::string power = shellJoin({"sh", g_root + "/scripts/screen-power.sh"});
         cmd.insert(cmd.end(), {"timeout", std::to_string(screenOff), power + " off", "resume", power + " on"});
     }
-    if (suspend) cmd.insert(cmd.end(), {"timeout", std::to_string(suspend), "systemctl suspend"});
+    std::string self = shellJoin({g_root + "/bin/zoria-helper", "idle"});
+    if (suspend) cmd.insert(cmd.end(), {"timeout", std::to_string(suspend), self + " due", "resume", self + " awake"});
     return cmd;
+}
+
+// logind's "idle" lock, held by anyone. When it cannot be asked nothing is held: the machine sleeps as it always did.
+static bool held() {
+    int status = 0;
+    js::Value v = js::parse(run({"busctl", "--system", "--json=short", "--timeout=3", "call", "org.freedesktop.login1", "/org/freedesktop/login1",
+                                 "org.freedesktop.login1.Manager", "ListInhibitors"}, 5000, &status));
+    if (status != 0) return false;
+    for (auto& one : v["data"][size_t(0)].a) {
+        if (one[size_t(3)].str() != "block") continue;
+        for (auto& what : split(one[size_t(0)].str(), ':')) if (what == "idle") return true;
+    }
+    return false;
+}
+
+static std::string dueFile() {
+    std::string dir = env("XDG_RUNTIME_DIR");
+    return dir.empty() ? "" : dir + "/zoria-sleep-due";
+}
+
+static void suspendWhenFree() {
+    std::string due = dueFile();
+    bool battery, low;
+    powerSource(env("ZORIA_POWER_DIR", "/sys/class/power_supply"), battery, low);
+    if (due.empty() || (battery && low) || !held()) {       // almost out of power: no app keeps it up until it dies
+        if (!due.empty()) unlink(due.c_str());
+        run({"systemctl", "suspend"}, 20000);
+    } else if (!exists(due)) writeFileAtomic(due, "");
 }
 
 static bool readSettings(js::Value& out, std::string& why) {
@@ -110,6 +143,9 @@ int main(const std::vector<std::string>& args) {
         printf("%s\n", js::dump(out).c_str());
         return 0;
     }
+    if (args.size() == 1 && args[0] == "due") { suspendWhenFree(); return 0; }
+    if (args.size() == 1 && args[0] == "awake") { unlink(dueFile().c_str()); return 0; }
+    unlink(dueFile().c_str());
     signal(SIGTERM, onStop);
     signal(SIGINT, onStop);
     int child = -1;
@@ -127,6 +163,7 @@ int main(const std::vector<std::string>& args) {
             if (dead) child = -1;
             if (cmd != last || child <= 0) {
                 stopChild(child);
+                unlink(dueFile().c_str());       // a new swayidle counts from the start
                 child = spawn(cmd);
                 last = cmd;
             }
@@ -135,6 +172,7 @@ int main(const std::vector<std::string>& args) {
             fprintf(stderr, "Idle settings: %s\n", why.c_str());
             lastError = why;
         }
+        if (exists(dueFile())) suspendWhenFree();
         for (int i = 0; i < 20 && !g_stop; i++) usleep(100000);
     }
     stopChild(child);

@@ -2797,7 +2797,13 @@ GLOAM (58, 60) are outside this count.
     again, so Settings → System → **Permissions** (`services/Consents.qml`, `ConsentsPage.qml`, `zoria-helper consents`)
     lists the refusals too; Remove makes it ask again. Tests: `tests/permissions_page.py`, `test_portal.py`,
     `portal_screens.py`.
-    **Still open:** the rest of the list above (Notification, Inhibit, Account).
+    **Sixth part, 2026-12-22**: **Inhibit**. Nobody answered it, so an app copying for an hour was put to sleep. Now
+    zoria-portal holds logind's "idle" lock in the app's name (admin POWER lists it) until the app lets go or is gone. The
+    suspend that comes by itself waits for that and comes afterwards (`zoria-helper idle due`), except under 10 % of
+    battery; your own Suspend never waits. An app that wants the screen lit holds off the lock and the dark screen too
+    (`SleepLock.lit`). Tests: `tests/keep_awake.py`, `test_portal.py`, `test_helper.py`.
+    **Still open:** the rest of the list above (Notification, Account); and `org.freedesktop.ScreenSaver`, the older way
+    some programs ask the same thing, which nobody answers here either.
 
 205. **Done (INDEX 6150d22, d775695). INDEX: bigger on Ctrl++, and a key name that says what it is** (the user, 2026-12-20: "trzeba dodać jeszcze
     większe skalowanie na +", after asking what Ctrl++ means). Both in `~/Projects/index`, then `vendor-index.sh`.

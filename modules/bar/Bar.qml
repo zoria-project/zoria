@@ -82,7 +82,7 @@ PanelWindow {
     // this neither Esc nor a Wi-Fi password reaches it
     WlrLayershell.keyboardFocus: Ui.popup !== "" && Ui.popupFrom === "" && bar.here ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
-    IdleInhibitor { window: bar; enabled: Compositor.nativeSession && SleepLock.active }
+    IdleInhibitor { window: bar; enabled: Compositor.nativeSession && SleepLock.lit }
 
     // Glyphs for the system modules: "nerd" puts one before each value; "icons" lets the glyph carry the state and keeps a
     // number only where it is news (the battery), so the eye reads the row at a glance instead of reading it.
