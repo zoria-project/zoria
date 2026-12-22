@@ -73,6 +73,12 @@ def main():
 
         t = settled(lambda t: t.get("dark") is False)
         check(t.get("dark") is False and t.get("bg", "#000000") > "#a0a0a0", f"the shell writes CIRRUS's light theme ({t.get('bg')})")
+        face = str(media / "Pictures/test card.png")               # your picture, for whom zoria-portal asks you to show it
+        ipc("action", "avatar", face)
+        named = settled(lambda t: t.get("picture")).get("picture", "")      # the shell's own copy of it
+        check("/avatar-" in named and Path(named).read_bytes() == Path(face).read_bytes(), f"the picture you chose is named there ({named})")
+        ipc("action", "avatar", "")
+        check(settled(lambda t: t.get("picture") == "").get("picture") == "", "and taken back, it is not")
         apps = []
         for name in ("dragnet",):
             apps.append(subprocess.Popen(app(name), env=app_env,
