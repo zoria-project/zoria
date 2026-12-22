@@ -193,9 +193,15 @@ Singleton {
     }
 
     // the launcher's panel list, the dock's pins and today's open checklist: the same state the desktop shows
+    // STRATA, NOX, SIPHON, LOCKET and TRAWL are programs: open is a window of theirs, however it was opened
+    function panelOpen(p) {
+        if (!p.external) return Panels.isOpen(p.key)
+        const names = [p.app, "zoria-" + p.app, p.label.toLowerCase()]
+        return Windows.rawWindows.some(w => names.indexOf(w.cls) >= 0)
+    }
     function buildPanels() {
         return (Panels.list || []).map(p => ({ key: String(p.key), label: String(Panels.label(p.key)), glyph: String.fromCodePoint(p.glyph),
-                                               hint: String(p.hint || ""), open: Panels.isOpen(p.key) }))
+                                               hint: String(p.hint || ""), open: panelOpen(p) }))
     }
     function buildPins() {
         return (Pins.current || []).map(k => {
@@ -374,7 +380,7 @@ Singleton {
         syncError = error
     }
 
-    Connections { target: Windows; function onWindowsChanged() { root.scheduleSync("windows desktopMd") } function onActiveIdChanged() { root.scheduleSync("windows desktopMd") } }
+    Connections { target: Windows; function onWindowsChanged() { root.scheduleSync("windows desktopMd panels") } function onActiveIdChanged() { root.scheduleSync("windows desktopMd") } }
     Connections { target: KWin; function onCurrentChanged() { root.scheduleSync("workspace windows desktopMd") } }
     Connections { target: Config; function onPresetNameChanged() { root.scheduleSync("preset") } function onSonarNewHostsChanged() { root.scheduleSync("sonar") } }
     Connections {
