@@ -1,0 +1,91 @@
+.pragma library
+// The rabbit's life (ROADMAP 209), with nothing on the screen: a burrow under the desktop with a room for each day, what
+// lies in them, and what it would like just now. It has no meters, it never dies, and being away costs nothing.
+// Kept in hare.json: { v: 2, born, bond, rooms: [{ n, day, away, finds }], wish, answered, up }
+const HOUR = 3600000
+const KEEP = 120                    // rooms remembered
+const ROOM = 4                      // things that fit in one
+const COLORS = { o: "#f3e9d2", w: "#ffffff", p: "#e58aa8", a: "#f2b01e", g: "#8fae7a", r: "#c8553d", b: "#7f9bb3" }
+const THINGS = {
+    mushroom: { name: "a mushroom", rows: [".rrr.", "rwrrr", "rrrwr", "..o..", "..o.."] },
+    key:      { name: "a key", rows: [".oo..", "o..o.", ".oo..", "..o..", "..oo.", "..o.."] },
+    thread:   { name: "a loose thread", rows: ["ppp...", "...p..", "..p..p", ".p...p", "..ppp."] },
+    button:   { name: "a button", rows: [".www.", "wwwww", "w.w.w", "wwwww", ".www."] },
+    shell:    { name: "a snail shell", rows: [".ooo..", "o...o.", "o.oo.o", "o.o..o", ".oooo."] },
+    feather:  { name: "a feather", rows: ["....ww", "..www.", ".www..", ".ww...", "o....."] },
+    coin:     { name: "an old coin", rows: [".aaa.", "aa.aa", "a.a.a", "aa.aa", ".aaa."] },
+    acorn:    { name: "an acorn", rows: ["..o..", "ooooo", ".aaa.", ".aaa.", "..a.."] },
+    tape:     { name: "a tape", rows: ["ooooooo", "o.....o", "o.a.a.o", "ooooooo"] },
+    stone:    { name: "a blue stone", rows: ["..bb.", ".bwbb", "bbbbb", ".bbb."] },
+    note:     { name: "a tune you played", rows: ["..oo.", "..o.o", "..o..", "ooo..", "ooo.."] },
+    leaf:     { name: "a leaf from you", rows: ["...gg", ".gggg", "ggggg", "gggg.", "o...."] },
+    carrot:   { name: "a carrot from you", rows: ["...g.g", "....g.", "..aa..", ".aaa..", "aaa...", "a....."] },
+    wool:     { name: "some wool from you", rows: [".ppp.", "ppwpp", "pwppp", "pppwp", ".ppp."] },
+    light:    { name: "a small light from you", rows: ["..a..", ".aaa.", ".awa.", ".aaa.", "..o.."] }
+}
+const TRINKETS = ["mushroom", "key", "thread", "button", "shell", "feather", "coin", "acorn", "tape", "stone"]
+const WISHES = [{ thing: "leaf", says: "would like something green" }, { thing: "carrot", says: "would like something sweet" },
+                { thing: "wool", says: "would like something warm" }, { thing: "light", says: "would like a little light" },
+                { thing: "", says: "would like some company" }]
+
+function day(ms) { const d = new Date(ms); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0") }
+function noon(key) { const p = key.split("-").map(Number); return new Date(p[0], p[1] - 1, p[2], 12).getTime() }
+function between(a, b) { return Math.round((noon(b) - noon(a)) / (24 * HOUR)) }
+function draw(key, salt, many) { let h = 7 + salt; for (const c of key) h = (h * 31 + c.charCodeAt(0)) % 2147483647; return h % many }      // the same day, the same thing
+function valid(r) { return !!r && typeof r.day === "string" && /^\d{4}-\d\d-\d\d$/.test(r.day) && Array.isArray(r.finds) }
+
+function advance(saved, now) {
+    const s = saved && typeof saved === "object" ? saved : {}
+    const today = day(now)
+    let rooms = (Array.isArray(s.rooms) ? s.rooms : []).filter(valid)
+        .map((r, i) => ({ n: Number.isInteger(r.n) ? r.n : i, day: r.day, away: r.away > 0 ? r.away : 0, finds: r.finds.filter(f => THINGS[f]).slice(0, ROOM) }))
+    const last = rooms[rooms.length - 1]
+    const gap = last ? between(last.day, today) : 1
+    if (gap > 0) {                  // a clock put back changes nothing
+        let n = last ? last.n + 1 : 0
+        if (gap > 1) rooms.push({ n: n++, day: day(noon(today) - 24 * HOUR), away: gap - 1, finds: [TRINKETS[draw(today, 3, TRINKETS.length)]] })
+        rooms.push({ n: n, day: today, away: 0, finds: [TRINKETS[draw(today, 0, TRINKETS.length)]] })
+    }
+    rooms = rooms.slice(-KEEP)
+    const born = s.born > 0 ? s.born : now
+    const answered = s.answered > 0 ? Math.min(s.answered, now) : 0
+    const up = s.up > now && s.up < now + HOUR ? s.up : 0
+    let wish = Number.isInteger(s.wish) && WISHES[s.wish] && gap <= 0 ? s.wish : -1
+    if (wish < 0 && now - answered >= 3 * HOUR) wish = draw(today, Math.floor(new Date(now).getHours() / 4) + 11, WISHES.length)
+    return { v: 2, born: born, bond: s.bond > 0 ? s.bond : 0, rooms: rooms, wish: wish, answered: answered, up: up }
+}
+function put(s, thing) {            // into today's room; a full one keeps what it has
+    const rooms = s.rooms.slice(), r = rooms[rooms.length - 1]
+    if (!r || !THINGS[thing] || r.finds.length >= ROOM || r.finds.indexOf(thing) >= 0) return s
+    rooms[rooms.length - 1] = Object.assign({}, r, { finds: r.finds.concat([thing]) })
+    return Object.assign({}, s, { rooms: rooms })
+}
+// give: what it asked for (a carrot when it asked for nothing); play; leave: the wish goes, and that is all; wake
+function act(saved, now, action) {
+    let s = advance(saved, now)
+    if (action === "leave") return Object.assign({}, s, { wish: -1, answered: now })
+    if (action === "wake") return Object.assign({}, s, { up: now + HOUR / 3 })
+    if (action !== "give" && action !== "play") return s
+    if (action === "give") s = put(s, gift(s))
+    return Object.assign({}, s, { bond: s.bond + 1, wish: -1, answered: now, up: now + HOUR / 3 })
+}
+function gift(s) { return s.wish >= 0 && WISHES[s.wish].thing || "carrot" }
+function days(s, now) { return 1 + Math.max(0, between(day(s.born), day(now))) }
+// Its day: about at dawn and in the evening, asleep in the early afternoon, digging at night. A visit wakes it for a while.
+function phase(s, now) {
+    const h = new Date(now).getHours()
+    if (s.up > now) return "out"
+    return h >= 12 && h < 15 ? "asleep" : h >= 23 || h < 5 ? "digging" : "out"
+}
+function says(s, now) {
+    if (phase(s, now) === "asleep") return "is asleep"
+    if (s.wish >= 0) return WISHES[s.wish].says
+    return phase(s, now) === "digging" ? "is digging" : "wants for nothing"
+}
+function found(s) { const r = s.rooms[s.rooms.length - 1]; return r && r.finds.length ? "found " + THINGS[r.finds[0]].name : "" }
+function label(room, today) {
+    if (room.day === today) return "today"
+    if (room.away > 1) return room.away + " days"
+    return between(room.day, today) < 7 ? ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][new Date(noon(room.day)).getDay()]
+        : Number(room.day.slice(8)) + "." + room.day.slice(5, 7)
+}

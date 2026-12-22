@@ -168,8 +168,16 @@ ShellRoot {
         WorkspaceTerminal {}
     }
     LazyLoader {
+        id: rabbit
         active: Settings.loaded && Compositor.nativeSession && Config.desktopHare
         DesktopHare {}
+    }
+    // the rabbit under the desktop: "" while it is hidden; what a key of yours, or a test, can ask of it
+    IpcHandler {
+        target: "rabbit"
+        function state(): string { return rabbit.item ? rabbit.item.state() : "" }
+        function toggle(): void { if (rabbit.item) rabbit.item.toggle() }
+        function act(what: string): void { if (rabbit.item) rabbit.item.care(what) }       // give, play, leave, wake
     }
     Variants { model: Compositor.nativeSession && Config.desktopHints ? Quickshell.screens : []; DesktopHints {} }
     Popups {}

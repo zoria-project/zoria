@@ -212,11 +212,12 @@ Choose **Desktop → Bar → Tasks → Task display** in TUNER to show icons,
 icons with names, or names alone. **Workspaces → Desktop icons**
 controls desktop captions independently.
 
-Enable **Desktop rabbit** in Behaviour. Left- or right-click the rabbit to open its care card.
-Give it a carrot, bounce a ball, brush its coat or put it down for a nap.
-The hare lies on its side and wakes up when rested. Choose **Wake** to wake
-it sooner. Reduced motion keeps a static pose for each activity. Middle-click
-feeds it directly. Use the card footer to move or hide it. Needs pause while it is away.
+Enable **Desktop rabbit** in Behaviour. It wanders along the bottom of the desktop, and
+under the desktop it has a burrow: click the rabbit to look in. Each day digs a room and
+leaves something in it, and so does what you give it. It would like one thing at a time;
+bring it, play, or leave it. It has no meters, never dies, and while you are away it sleeps
+and digs one room more. It asks for a name once, the first day; Settings and the burrow can
+change it. Middle-click gives it something directly. Reduced motion keeps it still.
 
 ## Pixel-art wallpapers
 

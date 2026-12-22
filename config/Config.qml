@@ -309,6 +309,7 @@ Singleton {
     property int snowDensity: 48        // flakes per megapixel
     property bool snowCat: true
     property bool desktopHare: false
+    property string hareName: ""              // what you call the rabbit; empty: no name
     property string hareSide: "right"
     property int hareSize: 3
     property bool desktopHints: false               // a faint line of keys on the empty desktop (presets whose bar says little)

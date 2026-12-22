@@ -59,6 +59,8 @@ SESSION = [
     ("scanner", ["tests/scanner.py", "hyprland"], ["Hyprland", "foot", "wtype"], 300),
     ("shot-picker", ["tests/shot_picker.py"], ["wayfire", "foot", "grim", "magick"], 120),
     ("keep-awake", ["tests/keep_awake.py"], ["wayfire", "swayidle"], 120),
+    ("settings-start", ["tests/settings_start.py", "3"], ["wayfire"], 120),
+    ("burrow", ["tests/burrow.py"], ["wayfire", "grim", "wtype"], 120),
     ("terminal-apps", ["tests/terminal_apps.py"], ["wayfire", "grim", "alacritty", "gio"], 120),
     ("permissions-page", ["tests/permissions_page.py"], ["wayfire", "grim", "busctl"], 120),
     ("portal-screens", ["tests/portal_screens.py"], ["wayfire", "grim", "pipewire", "pw-dump"], 120),

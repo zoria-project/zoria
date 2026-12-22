@@ -32,6 +32,10 @@ class Cards(unittest.TestCase):
             surface.write_text("\n".join(line for line in lines if not line.startswith(
                 ("    anchors {", "    exclusionMode:", "    WlrLayershell.", "    mask:"))).replace(
                 "    margins {", "    property QtObject margins: QtObject { property int left; property int right; property int bottom;"))
+            burrow = root / "modules/desktop/Burrow.qml"
+            lines = burrow.read_text().replace("PanelWindow {", "FloatingWindow {").splitlines()
+            burrow.write_text("\n".join(line for line in lines if not line.startswith(
+                ("    anchors {", "    margins.bottom:", "    exclusionMode:", "    WlrLayershell.", "    mask:"))))
             under = root / "components/GlassUnder.qml"            # the launcher's glass on Wayfire: a layer surface too
             lines = under.read_text().replace("PanelWindow {", "FloatingWindow {").splitlines()
             under.write_text("\n".join(line for line in lines if not line.startswith(
@@ -76,7 +80,7 @@ ShellRoot {
                 Config.launcherStyle = "menu"
                 Ui.launcher = true
                 rabbit.expanded = true
-                rabbit.care("feed")
+                rabbit.care("give")
                 Theme.baseFontSmall = 19
                 Avatar.path = Quickshell.env("PICTURE")
             }
@@ -88,7 +92,7 @@ ShellRoot {
             }
             if (step === 4) {
                 if (hasPortrait(launcher.contentItem, 36)) console.log("menu portrait")
-                if (rabbit.width >= 302 && rabbit.height > 208 && rabbit.contentItem.children[0].visible) console.log("care card open")
+                if (JSON.parse(rabbit.state()).open && JSON.parse(rabbit.state()).rooms.length === 1) console.log("burrow open")
                 Config.tonal = false
                 Config.surfaceStyle = "glass"
                 Config.launcherStyle = "two-pane"
@@ -116,7 +120,7 @@ ShellRoot {
             log = result.stdout
             self.assertIn("menu portrait", log, log[-1500:])
             self.assertIn("glass portrait", log, log[-1500:])
-            self.assertIn("care card open", result.stdout)
+            self.assertIn("burrow open", result.stdout)
             self.assertEqual(json.loads(next(root.rglob("hare.json")).read_text())["bond"], 1)
             self.assertNotIn("overlap", log)
             self.assertNotRegex(log, r"(QuickTile|AvatarDisc)\.qml:\d+:.*(Error|Binding loop)")

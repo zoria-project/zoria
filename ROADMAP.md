@@ -2887,7 +2887,7 @@ GLOAM (58, 60) are outside this count.
     Checks: `tests/test_siphon_cancel.sh` and `tests/test_siphon_range.py` against the program, a download that outlives the
     shell's restart, two programs asking at once, and the shell with the program missing.
 
-209. **The rabbit gets a name, and a new tamagotchi** (the user, 2026-12-22: "do roadmapy nazywanie królika … i nowe
+209. **Done 2026-12-22. The rabbit gets a name, and a new tamagotchi** (the user, 2026-12-22: "do roadmapy nazywanie królika … i nowe
     tamagotchi"). Follows the desktop hare of 62, 108, 115, 118, 119 and 149, which stays off by default.
     - **A name.** You name it: asked once, when it first comes out, on its card, never as a window that waits; it can be
       changed or left empty there later. The card, the menu and what NOX or a notice says of it use the name. It is kept
@@ -2897,6 +2897,11 @@ GLOAM (58, 60) are outside this count.
       stay from 62: it never dies or punishes being away, never makes a sound or a notice unasked, and hiding it stops its
       timers.
     - The save of today's rabbit is carried over.
+    - **Built** (three mockups shown, A "the burrow" picked): a click on the rabbit opens its burrow under the desktop
+      (`modules/desktop/Burrow.qml`; the life itself in `burrow.js`, the drawing in `hareShape.js`). Each day digs a room and
+      leaves one thing in it, a tune played that day and what you give it lie there too; a whole absence is one room. One wish
+      at a time, no meters. It sleeps in the early afternoon and digs at night. The name is a setting (`hareName`), so
+      Settings and the burrow both change it. `qs ipc call rabbit toggle` for a key of your own.
     Checks: a name with Polish letters, an emoji and an empty one; an old save read by the new pet; the processor time while
     it sleeps and while it is hidden.
 
@@ -2914,3 +2919,9 @@ GLOAM (58, 60) are outside this count.
       in the shell started with no terminal and was never seen. Everything starts through `services/AppStart.qml` now.
     - **Open:** a strip of the program's keys under the window (the other look shown), if it is ever missed.
     Tests: `tests/test_terminal_apps.py`, `tests/terminal_apps.py`.
+
+212. **Done 2026-12-22. Settings opens faster** (the user: "należałoby zrobić szybszy startup ustawień"). 2.2 s to its window
+    before, 0.8 s after, on the same machine: the window built every page at once, seen or not; now a page is built when it
+    is first turned to and kept (`modules/settings/LaterPage.qml`). A panel opened again while it is still closing starts
+    again instead of being lost (`services/Panels.qml`). The Icons page lists the themes in a second instead of ten (it looks
+    only in the folders a theme names). `tests/settings_start.py` measures it and `--pages` walks them all.

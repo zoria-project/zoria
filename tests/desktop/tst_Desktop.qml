@@ -1,6 +1,5 @@
 import QtQuick
 import QtTest
-import "../../modules/desktop/hare.js" as Pet
 import "../../modules/desktop"
 import "../../services/settingsFile.js" as SettingsFile
 
@@ -12,23 +11,6 @@ TestCase {
     visible: true
 
     HareSprite { id: hare; pixel: 4 }
-    function test_care() {
-        const hour = 3600000
-        let s = Pet.advance(null, 0)
-        s = Pet.care(s, hour, "play")
-        compare(s.energy, 74)
-        compare(s.bond, 1)
-        s = Pet.care(s, hour, "sleep")
-        verify(s.sleeping)
-        compare(Pet.care(s, hour, "play").bond, 1)
-        s = Pet.advance(JSON.parse(JSON.stringify(s)), 2 * hour)
-        verify(!s.sleeping && s.energy > 99)
-        s = Pet.advance(s, 100 * hour)
-        compare(s.food, 0)
-        compare(Pet.mood(s), "Hungry")
-        compare(Pet.care(s, s.time, "feed").food, 25)
-        compare(Pet.care(s, s.time, "wash").clean, 100)
-    }
     function test_hare() {
         verify(hare.waiting)
         hare.play("hop")
@@ -47,36 +29,27 @@ TestCase {
         hare.still = false
     }
     function test_hare_actions() {
-        for (const action of ["feed","wash","play","sniff"]) {
+        for (const action of ["feed", "play", "sniff", "dig", "dance"]) {
             hare.play(action)
             compare(hare.pose, action)
             tryVerify(() => hare.frame > 0)
         }
-        hare.sleeping = true
-        compare(hare.pose, "settle")
+        hare.play("nothing it knows")
+        compare(hare.pose, "dance")
+        hare.sleeping = true                      // asleep it is asked for nothing, and it breathes
+        compare(hare.pose, "rest")
+        compare(hare.shape, "sleep")
         hare.play("feed")
-        compare(hare.pose, "settle")
-        tryVerify(() => hare.recline >= 4)
-        const progress = hare.recline
-        hare.sleeping = false
-        compare(hare.recline, progress)
-        hare.sleeping = true
-        compare(hare.recline, progress)
-        tryCompare(hare, "pose", "rest", 1600)
-        compare(hare.recline, 10)
+        compare(hare.pose, "rest")
         verify(!hare.waiting)
         tryCompare(hare, "inhale", true, 2000)
         hare.sleeping = false
-        compare(hare.pose, "wake")
-        tryCompare(hare, "pose", "rest", 1600)
-        compare(hare.recline, 0)
+        compare(hare.shape, "sit")
         verify(hare.waiting)
         hare.still = true
         hare.sleeping = true
-        compare(hare.recline, 10)
         verify(!hare.animating && !hare.inhale)
         hare.sleeping = false
-        compare(hare.recline, 0)
         hare.still = false
     }
     function test_settings() {

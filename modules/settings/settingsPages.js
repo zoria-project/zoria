@@ -91,7 +91,7 @@ var pages = {
             { title: "Desktop", keys: ["desktopMenuItems", "desktopMiddleWindows", "desktopHints", "reducedMotion", "wallpaperDetails"] },
             { title: "Calendars", keys: ["calendarSources", "calendarSync"] },
             { title: "Desktop snow", keys: ["snowMode", "snowDensity", "snowCat"] },
-            { title: "Desktop rabbit", keys: ["desktopHare", "hareSide", "hareSize"] },
+            { title: "Desktop rabbit", keys: ["desktopHare", "hareName", "hareSide", "hareSize"] },
             { title: "Media and on-screen display", keys: ["osdEnabled", "mediaColorArt", "mediaScrollText"] },
             { title: "Screensaver", keys: ["screensaverMinutes", "screensaverStyle", "screensaverText"] },
             { title: "System", keys: ["nightTemperature", "sleepLockLid", "timerKeepAwake", "clipboardPersist", "downloadParallel", "adminEmbeddedTerminal"] }
@@ -210,7 +210,8 @@ var notes = {
     terminalPalette: "Auto: the one that comes with the preset",
     wallpaperDetails: "Candlelight, server LEDs and neon signs. Pauses on battery, fullscreen, lock or reduced motion.",
     snowMode: "Winter runs December through February. Pauses on battery, lock, fullscreen or reduced motion.",
-    desktopHare: "Left or right click for care, middle click to feed",
+    desktopHare: "It lives in a burrow under the desktop and digs a room a day. Click it to look in, middle-click to give it something",
+    hareName: "Leave it empty for no name; the burrow can change it too",
     wallpaperTheme: "Derive the colours from each new wallpaper",
     wallpaperThemeOpposite: "Colours from the wallpaper take the other side: light panels on a dark picture, dark on a light one",
     idleFadeSeconds: "0 never fades",
