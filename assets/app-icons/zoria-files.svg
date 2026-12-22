@@ -1,43 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
-  <!-- Copyright (c) 2026 Re-V0, MPL-2.0. INDEX, ZORIA's file manager: the hare with a folder, a sheet sticking out of it. -->
+  <!-- Copyright (c) 2026 Re-V0, MPL-2.0. INDEX, the file manager: a cat looking out of its folder. -->
   <rect width="128" height="128" fill="#000000"/>
-  <g stroke="#241f31" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round">
-    <!-- ears: long, dark at the tips, one leaning -->
-    <g transform="translate(46 52) rotate(-10) scale(1.05)">
-      <path d="M-7 0 C -14 -16, -12 -38, 0 -48 C 12 -38, 14 -16, 7 0 Z" fill="#f6f5f4"/>
-      <path d="M-10 -30 C -8 -39, -4 -45, 0 -47.5 C 4 -45, 8 -39, 10 -30 C 4 -34, -4 -34, -10 -30 Z" fill="#5e5c64" stroke="none"/>
-      <path d="M-3 -3 C -7 -13, -6 -26, 0 -31 C 6 -26, 7 -13, 3 -3 Z" fill="#c0bfbc" stroke="none"/>
-    </g>
-    <g transform="translate(74 52) rotate(24) scale(1.05)">
-      <path d="M-7 0 C -14 -16, -12 -38, 0 -48 C 12 -38, 14 -16, 7 0 Z" fill="#f6f5f4"/>
-      <path d="M-10 -30 C -8 -39, -4 -45, 0 -47.5 C 4 -45, 8 -39, 10 -30 C 4 -34, -4 -34, -10 -30 Z" fill="#5e5c64" stroke="none"/>
-      <path d="M-3 -3 C -7 -13, -6 -26, 0 -31 C 6 -26, 7 -13, 3 -3 Z" fill="#c0bfbc" stroke="none"/>
-    </g>
-    <!-- head: a little longer than wide, cheeks low -->
-    <path d="M58 44 C 82 44, 96 60, 96 80 C 96 100, 80 112, 58 112 C 36 112, 20 100, 20 80 C 20 60, 34 44, 58 44 Z" fill="#f6f5f4"/>
-    <!-- eyes, on the folder -->
-    <ellipse cx="42" cy="72" rx="5.5" ry="7" fill="#241f31" stroke="none"/>
-    <ellipse cx="74" cy="72" rx="5.5" ry="7" fill="#241f31" stroke="none"/>
-    <circle cx="44.2" cy="70" r="2.1" fill="#f6f5f4" stroke="none"/>
-    <circle cx="76.2" cy="70" r="2.1" fill="#f6f5f4" stroke="none"/>
-    <!-- whiskers -->
-    <path d="M18 84 L34 86 M20 94 L34 92" fill="none" stroke-width="3.5"/>
-    <!-- nose, the split lip, two teeth -->
-    <path d="M53 84 Q58 81 63 84 Q60 89 58 89 Q56 89 53 84 Z" fill="#f66151" stroke-width="2.5"/>
-    <path d="M58 89 V93 M58 93 Q52 98 47 94 M58 93 Q64 98 69 94" fill="none" stroke-width="3"/>
-    <path d="M54 96 V103 H62 V96 M58 97 V103" fill="#ffffff" stroke-width="2.5"/>
-  </g>
-  <!-- the folder: its back with the tab, a sheet, its front -->
-  <g stroke="#241f31" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round">
-    <path d="M70 96 L70 88 Q70 85 73 85 L88 85 L93 91 L122 91 Q125 91 125 94 L125 100 Z" fill="#e5a50a"/>
-    <path d="M80 99 L82 80 L112 83 L111 101 Z" fill="#ffffff"/>
-    <path d="M88 87 L105 89 M87 93 L100 94" fill="none" stroke="#9a9996" stroke-width="2.5"/>
-    <path d="M66 98 L128 98 L123 128 L71 128 Z" fill="#f6d32d"/>
-    <path d="M73 106 H120" fill="none" stroke="#e5a50a" stroke-width="3"/>
-  </g>
-  <!-- a paw over its edge -->
-  <g transform="translate(0 12)" stroke="#241f31" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round">
-    <path d="M56 104 Q56 95 65 95 Q74 95 74 104 Q74 110 65 110 Q56 110 56 104 Z" fill="#f6f5f4"/>
-    <path d="M62 109 V104 M68 109 V104" fill="none" stroke-width="2.5"/>
-  </g>
+<g stroke="#241f31" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round"><path d="M12 112 V50 Q12 45 17 45 H42 L50 54 H111 Q116 54 116 59 V112 Z" fill="#e5a50a"/>
+<g transform="translate(64 57) scale(.86) translate(-64 -68)"><path d="M23 70 L27 24 L58 44 Z" fill="#f6f5f4"/><path d="M105 70 L101 24 L70 44 Z" fill="#f6f5f4"/>
+<path d="M30 58 L31 34 L48 45 Z" fill="#c0bfbc" stroke="none"/><path d="M98 58 L97 34 L80 45 Z" fill="#c0bfbc" stroke="none"/>
+<ellipse cx="64" cy="78" rx="45" ry="36" fill="#f6f5f4"/><ellipse cx="45" cy="72" rx="6.5" ry="8.5" fill="#241f31" stroke="none"/><ellipse cx="83" cy="72" rx="6.5" ry="8.5" fill="#241f31" stroke="none"/>
+<circle cx="47.4" cy="69" r="2.6" fill="#f6f5f4" stroke="none"/><circle cx="85.4" cy="69" r="2.6" fill="#f6f5f4" stroke="none"/><path d="M22 84 L36 86 M106 84 L92 86" fill="none" stroke-width="3.5"/><path d="M60 84 H68 L64 89 Z" fill="#241f31" stroke-width="2.5"/></g>
+<path d="M8 84 H120 L114 120 Q113.500 123 110 123 H18 Q14.500 123 14 120 Z" fill="#f6d32d"/><path d="M22 113 H106" fill="none" stroke="#e5a50a" stroke-width="3.500"/><g transform="translate(38 83)"><path d="M-11 6 Q-11 -8 0 -8 Q11 -8 11 6 Q11 14 0 14 Q-11 14 -11 6 Z" fill="#f6f5f4" stroke-width="3.5"/><path d="M-4 13 V7 M4 13 V7" fill="none" stroke-width="2.5"/></g><g transform="translate(90 83)"><path d="M-11 6 Q-11 -8 0 -8 Q11 -8 11 6 Q11 14 0 14 Q-11 14 -11 6 Z" fill="#f6f5f4" stroke-width="3.5"/><path d="M-4 13 V7 M4 13 V7" fill="none" stroke-width="2.5"/></g></g>
 </svg>
