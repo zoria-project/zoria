@@ -68,6 +68,15 @@ def main():
             if "closed" not in json.loads(ipc("apps")):
                 break
         check("closed" not in json.loads(ipc("apps")), "a right click closes a notice")
+        send("Kept", "over a reload", "-t", "20000")
+        subprocess.run(["qs", "-p", str(ROOT), "ipc", "call", "action", "run", "reload"], env=env, capture_output=True, timeout=30)
+        t0 = time.time()
+        while time.time() - t0 < 30 and "kept" not in (ipc("apps") if time.time() - t0 > 3 else ""):
+            time.sleep(0.3)
+        check("kept" in ipc("apps"), "a reload of the shell keeps a notice")
+        ipc("dismiss", "Kept")
+        time.sleep(0.5)
+        check(ipc("apps") == "[]", "and it can be closed after that: " + ipc("apps"))
         time.sleep(0.5)
         log = "".join(p.read_text(errors="replace") for p in Path(env["ZORIA_WORK"]).glob("qs*.log"))
         check("destroyed notification" not in log, "and it is closed once, with no error in the log")

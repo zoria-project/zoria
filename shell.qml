@@ -390,6 +390,7 @@ ShellRoot {
             return Notifs.groupKey(n)
         }
         function clear(): void { Notifs.clearAll() }
+        function dismiss(app: string): void { Notifs.dismissGroup(app.toLowerCase()) }
         function replies(): string {
             return JSON.stringify({ writing: Notifs.replying ? Notifs.groupKey(Notifs.replying) : "", draft: Notifs.draftOf(Notifs.replying),
                                     takes: Notifs.history.map(n => Notifs.canReply(n)), left: Notifs.visiblePopups.filter(n => n.isReceipt).map(n => ({ app: n.appName, text: n.text, mode: n.mode })) })

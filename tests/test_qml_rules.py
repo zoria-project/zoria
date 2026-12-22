@@ -345,7 +345,8 @@ class Stage1Regressions(unittest.TestCase):
         self.assertIn("onTapped: { if (root.done) Alerts.panelOpen = false; else Alerts.acknowledge(root.alert.key) }", alert)
         self.assertIn('label: "HIDE"', alert)
         notifs = (ROOT / "services/Notifs.qml").read_text()
-        self.assertIn("n.tracked = false", notifs)
+        self.assertIn("try { n.dismiss() }", notifs)              # once: tests/notif_mute.py closes one and reads the log
+        self.assertNotIn("n.tracked = false", notifs)
 
     def test_pkgbuild_ships_app_qml(self):
         pkg = (ROOT / "packaging/arch/PKGBUILD").read_text()
