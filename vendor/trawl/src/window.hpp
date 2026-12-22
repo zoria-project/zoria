@@ -1,6 +1,7 @@
 // window.hpp — a window of TRAWL: the row at the top, the tabs at its side (or above), the page, and what opens over it:
 // the field under Ctrl+L, the page's own panel, the questions a page asks, the drawer with the history and the rest.
 #pragma once
+#include "bring.hpp"
 #include "browser.hpp"
 #include "rows.hpp"
 #include "reader.hpp"
@@ -441,6 +442,7 @@ public:
             {"bookmarks", "Ctrl+Shift+O", [this] { toggleDrawer("bookmarks"); }, true},
             {"downloads", "Ctrl+J", [this] { toggleDrawer("downloads"); }, true},
             {"bookmark this page", "Ctrl+D", [this] { bookmark(); }},
+            {"bring bookmarks over from Firefox", "", [this] { bringOver(); }},
             {"—", "", {}, true},
             {"find on the page", "Ctrl+F", [this] { openFind(); }, true},
             {"print", "Ctrl+P", [this] { print(); }, true},
@@ -1335,6 +1337,22 @@ public:
         if (rows.empty()) { Row r; r.text = drawerFind->text().isEmpty() ? "none yet: Ctrl+D on any page" : "nothing like that"; rows.push_back(r); }
         return rows;
     }
+    void bringOver() {
+        auto of = bring::firefox();
+        if (of.isEmpty()) { tell("no Firefox was found here"); return; }
+        if (of.size() == 1) { bringFrom(of[0]); return; }
+        QList<QPair<QString, std::function<void()>>> each;
+        for (auto& p : of) each << qMakePair(p.name, std::function<void()>([this, p] { bringFrom(p); }));
+        choose(each);
+    }
+    void bringFrom(const bring::Profile& p) {
+        Marks found;
+        if (!bring::read(p.file, found)) { tell("Firefox's bookmarks could not be read"); return; }
+        bring::Sum n = bring::keep(found);
+        tell(n.came + n.had == 0 ? QString("Firefox has no bookmarks") : QString("%L1 came from Firefox, %L2 were here already").arg(n.came).arg(n.had), 8000);
+        if (n.came) for (Window* w : all) for (Tab* t : w->tabs()) if (t->view && !t->asleep && t->url.toString() == HOME_URL) t->view->reload();     // it shows them
+        fillDrawer(), onUrlShown();
+    }
     std::vector<Row> downloadRows() {
         std::vector<Row> rows;
         QString day;
@@ -1440,6 +1458,8 @@ public:
             tell("cookies forgotten; the rest goes at the next start");
         })};
         line("pictures and scripts kept for speed", "", {}).acts = {twice("cache", "forget", [this] { b->profile->clearHttpCache(); tell("forgotten"); })};
+        rows.push_back(Row::heading("bookmarks"));
+        line("bring them over from Firefox", "", [this] { bringOver(); });
         rows.push_back(Row::heading("the desktop"));
         if (QStandardPaths::locate(QStandardPaths::ApplicationsLocation, APP ".desktop").isEmpty()) { Row r; r.text = "links open in another browser", r.dim = "TRAWL has no menu entry here"; rows.push_back(r); }
         else {

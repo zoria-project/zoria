@@ -62,7 +62,7 @@ fi
 src="$tsrc/src"
 [ "$only" != dragnet ] || only=trawl
 part_of() { case $1 in trawl) echo trawl ;; *) echo "$1" ;; esac; }
-CXXFLAGS="${CXXFLAGS:-} -DTRAWL_ZORIA" target=zoria-dragnet build trawl Qt6WebEngineWidgets Qt6Network
+CXXFLAGS="${CXXFLAGS:-} -DTRAWL_ZORIA" target=zoria-dragnet build trawl Qt6WebEngineWidgets Qt6Network Qt6Sql
 )
 build raven Qt6Core Qt6Network                 # RAVEN, files over the network (ROADMAP 27)
 build cart Qt6Core Qt6DBus                     # CART's helpers: the Steam library, files, thumbnails, the pad, MPRIS (ROADMAP 199)

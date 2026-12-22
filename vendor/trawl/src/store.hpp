@@ -173,13 +173,14 @@ static Marks loadBookmarks() {
         if (line.isEmpty() || line.startsWith('#')) continue;
         int sp = line.indexOf(' ');
         QString url = sp < 0 ? line : line.left(sp), title = sp < 0 ? QString() : line.mid(sp + 1).trimmed();
+        url.replace("%20", " ");                               // as QUrl::toString spells it
         out.append({url, title.isEmpty() ? url : title});
     }
     return out;
 }
 static void saveBookmarks(const Marks& marks) {
     QString text = "# url title\n";
-    for (auto& [u, t] : marks) text += u + " " + QString(t).replace('\n', ' ') + "\n";
+    for (auto& [u, t] : marks) text += QString(u).replace(' ', "%20") + " " + QString(t).replace('\n', ' ') + "\n";
     writeText(bookmarksFile(), text);
 }
 
