@@ -11,6 +11,7 @@
 //   trawl --show | --hide
 //   trawl --open URL|TEXT  open a page or a search in a new tab
 //   trawl --private [URL|TEXT]   the same in a window that keeps nothing
+//   trawl --search TEXT    the words searched for, also those that look like an address ("node.js")
 //   trawl --go URL         the open tab that has it, or a new one
 //   trawl --find TEXT      which open tabs and bookmarks have these words, as JSON (find.hpp)
 //
@@ -157,6 +158,12 @@ static void openWindows(Browser* b) {
 
 static void handle(Browser* b, const QStringList& cmd) {
     auto rest = [&](const char* after) { return QStringList(cmd.mid(cmd.indexOf(after) + 1)).join(" ").trimmed(); };
+    if (cmd.value(0) == "--search") {                            // first, for the words may be anything, a "--private" too
+        if (!front(false)) openWindows(b);
+        if (QString text = rest("--search"); !text.isEmpty()) front(false)->newTab(QUrl(searchUrl(text)));
+        front(false)->present();
+        return;
+    }
     if (cmd.contains("--private")) {
         Window* w = front(true);
         QString text = rest("--private");
@@ -181,10 +188,11 @@ static void handle(Browser* b, const QStringList& cmd) {
 int main(int argc, char** argv) {
     QStringList args;
     for (int i = 1; i < argc; i++) args << QString::fromLocal8Bit(argv[i]);
-    if (args.contains("--help") || args.contains("-h")) {        // answered here: a running window is not called for it
+    if (args.value(0) == "--help" || args.value(0) == "-h") {        // answered here: a running window is not called for it
         puts("trawl                     the window, or the running one brought forward\n"
              "trawl --open ADDRESS      a new tab; words are searched for\n"
              "trawl --private [ADDRESS] a window that keeps nothing\n"
+             "trawl --search WORDS      a search in a new tab, also for words that look like an address\n"
              "trawl --go ADDRESS        the open tab that has it, or a new one\n"
              "trawl --find WORDS        the open tabs and bookmarks with these words, as JSON\n"
              "trawl --show | --hide | --toggle");
@@ -195,7 +203,7 @@ int main(int argc, char** argv) {
         return find::ask(QStringList(args.mid(1)).join(" "));
     }
     for (const QString& a : args) {                               // an address after --open may be anything
-        if (a == "--open" || a == "--private" || a == "--go") break;
+        if (a == "--open" || a == "--private" || a == "--go" || a == "--search") break;
         if (a != "--show" && a != "--hide" && a != "--toggle") { fprintf(stderr, "trawl: what is %s? (trawl --help)\n", qPrintable(a)); return 2; }
     }
     if (geteuid() == 0) qputenv("QTWEBENGINE_CHROMIUM_FLAGS", (qgetenv("QTWEBENGINE_CHROMIUM_FLAGS") + " --no-sandbox").trimmed());   // the sandbox refuses root

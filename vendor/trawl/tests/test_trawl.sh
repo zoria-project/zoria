@@ -12,7 +12,9 @@ export QT_QPA_PLATFORM=offscreen QT_QPA_PLATFORMTHEME=basic HOME="$d" XDG_RUNTIM
 fail=0
 ok() { echo "ok    $1"; }
 bad() { echo "FAIL  $1"; fail=1; }
-TRAWL_SELFTEST=12000 bin/trawl >"$d/log" 2>&1 &
+mkdir -p "$d/config/trawl"
+echo '{"search":"http://127.0.0.1:65009/?q=%s","lists":[]}' > "$d/config/trawl/settings.json"      # a search leads nowhere outside
+TRAWL_SELFTEST=15000 bin/trawl >"$d/log" 2>&1 &
 pid=$!
 i=0; until [ -S "$d/trawl.sock" ] || [ $i -ge 80 ]; do sleep 0.1; i=$((i + 1)); done
 sleep 2
@@ -23,6 +25,10 @@ sleep 2
 bin/trawl --go "data:text/html,<title>hello</title>hello"
 sleep 1
 [ "$(bin/trawl --find hello | grep -o '"kind":"tab"' | wc -l)" = 1 ] && ok "--go: the open tab is gone to, not opened again" || bad "--go opened it again"
+bin/trawl --search node.js; bin/trawl --search --private "a & b"
+sleep 1
+bin/trawl --find node.js | grep -q '65009/?q=node.js"' && ok "--search: a word that looks like an address is searched for" || bad "--search: $(bin/trawl --find node.js)"
+bin/trawl --find private | grep -q '65009/?q=--private+a+%26+b"' && ok "and words that look like a command" || bad "--search: $(bin/trawl --find private)"
 # an earlier TRAWL has no such socket: the files are read, and the running one is left alone
 mv "$d/trawl.find.sock" "$d/kept.sock"
 [ "$(bin/trawl --find "strange words" | grep -c '"found":\[\]')" = 1 ] && ok "--find beside an earlier TRAWL: an empty answer" || bad "--find beside an earlier TRAWL"

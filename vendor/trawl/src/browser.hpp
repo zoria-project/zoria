@@ -119,7 +119,7 @@ public:
 // ---------------------------------------------------------------- downloads
 struct Download {
     QPointer<QWebEngineDownloadRequest> req;                    // while it runs
-    QString key, name, dir, url, state;                         // state: running, paused, done, failed, cancelled
+    QString key, name, dir, url, state;                         // state: running, paused, broken (cut off, can go on), done, failed, cancelled
     qint64 got = 0, size = 0, when = 0;
     bool priv = false, kept = false;                            // kept: a program the user said to keep
     QString path() const { return dir + "/" + name; }
@@ -325,7 +325,7 @@ public:
     void saveDownloads() const {
         QJsonArray a;
         for (auto& d : downloads) if (!d->priv && a.size() < 200)
-            a.append(QJsonObject{{"name", d->name}, {"dir", d->dir}, {"url", d->url}, {"state", d->state == "running" || d->state == "paused" ? "failed" : d->state}, {"size", d->size}, {"when", d->when}, {"kept", d->kept}});
+            a.append(QJsonObject{{"name", d->name}, {"dir", d->dir}, {"url", d->url}, {"state", d->state == "running" || d->state == "paused" || d->state == "broken" ? "failed" : d->state}, {"size", d->size}, {"when", d->when}, {"kept", d->kept}});
         writeJson(downloadsFile(), {{"done", a}});
     }
     int running() const { return int(std::count_if(downloads.begin(), downloads.end(), [](auto& d) { return d->state == "running"; })); }
@@ -356,6 +356,20 @@ public:
             if (downloadsChanged) downloadsChanged();
         });
         connect(req, &QWebEngineDownloadRequest::isPausedChanged, this, [=] { if (!req->isFinished()) d->state = req->isPaused() ? "paused" : "running"; if (downloadsChanged) downloadsChanged(); });
+        // cut off, and the engine's own second try came to nothing: it is not over for the engine, and not said by isFinishedChanged
+        connect(req, &QWebEngineDownloadRequest::stateChanged, this, [=](QWebEngineDownloadRequest::DownloadState) {
+            QTimer::singleShot(0, req, [=] {
+                if (req->isFinished()) return;
+                const bool broken = req->state() == QWebEngineDownloadRequest::DownloadInterrupted;
+                if (broken == (d->state == "broken")) return;
+                look(req);
+                d->state = broken ? "broken" : req->isPaused() ? "paused" : "running";
+                if (broken && say) say(d->name + ": " + req->interruptReasonString());
+                tell(*d, broken ? "failed" : "running");
+                saveDownloads();                                // TRAWL may be closed before it goes on: then it can be fetched again
+                if (downloadsChanged) downloadsChanged();
+            });
+        });
         connect(req, &QWebEngineDownloadRequest::isFinishedChanged, this, [=] {
             if (!req->isFinished()) return;
             look(req);

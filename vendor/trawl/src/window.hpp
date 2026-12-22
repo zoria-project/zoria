@@ -1623,12 +1623,13 @@ public:
             if (dayName(d->when) != day) rows.push_back(Row::heading(day = dayName(d->when)));
             Row r;
             r.text = d->name;
-            bool runs = d->state == "running" || d->state == "paused", there = d->state == "done" && QFile::exists(d->path());
+            bool broken = d->state == "broken", runs = broken || d->state == "running" || d->state == "paused", there = d->state == "done" && QFile::exists(d->path());
             auto gone = [this, d] { b->downloads.removeAll(d); b->saveDownloads(); fillDrawer(); };
             if (runs) {
-                r.right = sizeText(d->got) + (d->size > 0 ? " / " + sizeText(d->size) : QString());
+                r.warn = broken;
+                r.right = (broken ? "cut off · " : "") + sizeText(d->got) + (d->size > 0 ? " / " + sizeText(d->size) : QString());
                 r.progress = d->size > 0 ? double(d->got) / double(d->size) : 0;
-                r.acts = {{d->state == "paused" ? "go on" : "pause", [d] { if (d->req) { if (d->req->isPaused()) d->req->resume(); else d->req->pause(); } }}, {"×", [d] { if (d->req) d->req->cancel(); }, true}};
+                r.acts = {{broken || d->state == "paused" ? "go on" : "pause", [d] { if (d->req) { if (d->state == "broken" || d->req->isPaused()) d->req->resume(); else d->req->pause(); } }}, {"×", [d] { if (d->req) d->req->cancel(); }, true}};
             } else if (there && d->program() && !d->kept) {        // it could run: not opened from here by a slip
                 r.right = "a program", r.warn = true;
                 r.acts = {{"keep", [this, d] { d->kept = true; b->saveDownloads(); fillDrawer(); }}, {"delete", [d, gone] { if (QFile::moveToTrash(d->path())) gone(); }, true}};

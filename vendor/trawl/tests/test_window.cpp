@@ -46,6 +46,7 @@ static QByteArray answer(const QString& path, QByteArray* type) {
     if (path == "/list.txt") { *type = "text/plain"; return "[Adblock Plus 2.0]\n! a list\n/adserver/*$script\n##.promo\n127.0.0.1##.here\n"; }
     if (path == "/stay") return "<title>stay</title><script>onbeforeunload=e=>{e.preventDefault();return 'x'}</script><input id=i style='position:absolute;left:10px;top:10px;width:300px;height:60px'>";
     if (path == "/file.zip") { *type = "application/zip"; return QByteArray(200000, 'z'); }
+    if (path == "/cut.zip") { *type = "application/zip"; return QByteArray(2000000, 'x'); }
     if (path == "/setup.sh") { *type = "application/x-sh"; return "#!/bin/sh\n"; }
     if (path == "/bad") return "<title>bad</title><a id=l href='" APP ":home'>home</a>";
     if (path == "/article") return "<title>The hare in the moon</title><style>body{margin:0;background:#f4f1ea;color:#1d1b18;font:17px/1.6 'Noto Serif',serif}article{width:660px;margin:40px auto}h1{font-size:34px;line-height:1.2}div{height:190px;background:linear-gradient(#26313d,#6d6a72 58%,#c08f5f 59%,#5c4630)}</style><article><h1>The hare in the moon</h1><p>Look at the full moon long enough and the dark plains begin to draw something: two long ears, a bent back, a paw raised over a mortar.</p><div></div><p>In one of them the hare gives itself to a hungry traveller and is lifted into the sky as thanks.</p></article>";
@@ -72,6 +73,12 @@ static void serve(QTcpServer* s) {
                 if (!all.contains("\r\n\r\n")) return;
                 QString path = QString::fromLatin1(all.split(' ').value(1));
                 asked[path]++;
+                if (path == "/cut.zip" && (asked[path] == 1 || asked[path] == 2 || asked[path] == 3)) {      // breaks in the middle, and then does not answer
+                    if (asked[path] > 1) { c->abort(); return; }
+                    c->write("HTTP/1.1 200 OK\r\nContent-Type: application/zip\r\nContent-Length: 2000000\r\nAccept-Ranges: bytes\r\nETag: \"x\"\r\n\r\n" + QByteArray(400000, 'x'));
+                    QTimer::singleShot(500, c, [c] { c->disconnectFromHost(); });
+                    return;
+                }
                 QByteArray type, body = answer(path, &type);
                 QByteArray head = "HTTP/1.1 " + QByteArray(body.isNull() ? "404 Not Found" : "200 OK") + "\r\nContent-Type: " + type + "\r\nContent-Length: " + QByteArray::number(body.size()) +
                                   (path == "/a" ? "\r\nSet-Cookie: seen=yes; Max-Age=9999" : "") + "\r\nConnection: close\r\n\r\n";
@@ -264,6 +271,31 @@ int main(int argc, char** argv) {
         w->closeFind();
         w->savePdf(dataDir() + "/x.pdf");
         check(until([&] { return QFileInfo(dataDir() + "/x.pdf").size() > 500; }), "a page is saved as PDF");
+
+        // ---- a download that is cut off
+        {
+            QDir().mkpath(b.downloadDir);
+            w->view()->page()->download(at("/cut.zip"));
+            check(until([&] { return !b.downloads.isEmpty() && b.downloads[0]->state == "broken"; }), "a download cut off, and the second try too, is said to be", b.downloads.isEmpty() ? QString() : b.downloads[0]->state);
+            check(readJson(Browser::downloadsFile()).value("done").toArray().at(0).toObject().value("state") == "failed", "and is written down, should TRAWL be closed now");
+            w->openDrawer("downloads");
+            Row* r = rowWith(w->drawerRows, "cut.zip");
+            check(r && r->right.startsWith("cut off") && r->acts.size() == 2 && r->acts[0].label == "go on" && b.running() == 0, "with a way to go on", r ? r->right : QString());
+            shot(w, "cutoff");
+            auto on = [&] { if (Row* r = rowWith(w->drawerRows, "cut.zip"); r && !r->acts.empty()) r->acts[0].run(); };
+            on();
+            check(until([&] { return asked["/cut.zip"] == 3; }) && until([&] { return b.downloads[0]->state == "broken"; }), "still no answer: said again", b.downloads[0]->state);
+            on();
+            check(until([&] { return b.downloads[0]->state == "done"; }) && QFileInfo(b.downloads[0]->path()).size() == 2000000, "and it goes on when the server is back", b.downloads[0]->state + " " + QString::number(QFileInfo(b.downloads[0]->path()).size()));
+            asked["/cut.zip"] = 0;
+            const auto before = b.downloads.size();
+            w->view()->page()->download(at("/cut.zip"));
+            until([&] { return b.downloads.size() > before && b.downloads[0]->state == "broken"; });
+            w->fillDrawer();
+            if (Row* r = rowWith(w->drawerRows, "cut"); r && r->acts.size() > 1) r->acts[1].run();
+            check(until([&] { return b.downloads[0]->state == "cancelled"; }), "or is given up", b.downloads[0]->state);
+            b.downloads.clear(), b.saveDownloads(), w->closeDrawer();
+        }
 
         // ---- downloads
         QDir().mkpath(b.downloadDir);
