@@ -6,7 +6,7 @@ set -eu
 cd "$(dirname "$0")/.."
 d=$(mktemp -d)
 bus=
-trap '[ -z "$bus" ] || kill "$bus" 2>/dev/null; rm -rf "$d"' EXIT
+trap '[ -z "$bus" ] || kill $bus 2>/dev/null; rm -rf "$d"' EXIT
 cxx() { ${CXX:-c++} -std=c++17 -O1 -fPIC -Wall -Wextra "$@"; }
 mods="Qt6WebEngineWidgets Qt6Network Qt6Sql Qt6DBus libgcrypt Qt6Test"
 # shellcheck disable=SC2046
@@ -40,8 +40,11 @@ cat > "$d/bus.conf" <<CONF
 <busconfig><type>session</type><listen>unix:path=$d/bus</listen><auth>EXTERNAL</auth>
 <policy context="default"><allow send_destination="*"/><allow receive_sender="*"/><allow own="*"/></policy></busconfig>
 CONF
+sed "s|$d/bus|$d/bus2|" "$d/bus.conf" > "$d/bus2.conf"
 dbus-daemon --config-file="$d/bus.conf" --nofork --nopidfile 2>/dev/null & bus=$!
-i=0; until [ -S "$d/bus" ] || [ $i -ge 50 ]; do sleep 0.1; i=$((i + 1)); done
+dbus-daemon --config-file="$d/bus2.conf" --nofork --nopidfile 2>/dev/null & bus="$bus $!"
+i=0; until { [ -S "$d/bus" ] && [ -S "$d/bus2" ]; } || [ $i -ge 50 ]; do sleep 0.1; i=$((i + 1)); done
+ln "$d/passwords" "$d/offer"                                       # the same program: what a sign-in typed by hand comes to
 inside bring > "$d/said" & one=$!                                 # each in its own home, so all at once
 inside find > "$d/told" & two=$!
 code=0
@@ -49,5 +52,8 @@ inside window || code=$?
 wait $one || code=$?
 wait $two || code=$?
 cat "$d/said" "$d/told"
-inside passwords bus || code=$?                                   # presses by the clock, so not beside the others
+inside offer bus2 > "$d/said" & one=$!
+inside passwords bus || code=$?
+wait $one || code=$?
+cat "$d/said"
 exit $code

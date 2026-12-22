@@ -37,6 +37,7 @@ struct StandIn : QDBusVirtualObject {
     bool locked = false, silent = false, plainOnly = false, dismiss = false;
     int next = 0, given = 0, searches = 0, plain = 0;
     QStringList seen;
+    Item one(const QString& user = "ala") const { for (auto& i : items) if (i.at.value("username") == user) return i; return {}; }
     explicit StandIn(const QDBusConnection& b) : bus(b) {}
     QString introspect(const QString&) const override { return {}; }
     static QVariant obj(const QString& p) { return QVariant::fromValue(QDBusObjectPath(p)); }
@@ -112,6 +113,17 @@ static QByteArray page(const QString& path) {
     if (path == "/plain") return "<title>plain</title>" + css + "<input id=u type=email autocomplete=email style='top:20px'>";
     if (path == "/lure") return "<title>lure</title>" + css + "<input id=u style='top:20px'><input id=p type=password style='top:70px'><script>onmousedown=e=>{if(e.target.tagName!='INPUT'){e.preventDefault();p.focus()}}</script>";
     if (path == "/outer") return "<title>outer</title><style>body{margin:0}iframe{border:0;width:600px;height:200px}</style><iframe src=/login></iframe>";
+    // sign-ins that go somewhere
+    auto form = [&](const char* title, const char* to) { return "<title>" + QByteArray(title) + "</title>" + css + "<form method=post action=" + to + "><input id=u name=u style='top:20px'><input id=p name=p type=password style='top:70px'><input id=go type=submit style='top:120px'><a id=l href=/in style='position:absolute;left:20px;top:170px;width:300px;height:30px'>elsewhere</a></form>"; };
+    if (path == "/signin") return form("signin", "/in");
+    if (path == "/hops") return form("hops", "/hop");
+    if (path == "/fails") return form("fails", "/again");
+    if (path == "/again") return form("again", "/in");
+    if (path == "/in") return "<title>in</title><p>welcome";
+    if (path == "/hop") return "<title>hop</title><script>setTimeout(()=>location='/in',500)</script>";
+    if (path == "/first") return "<title>first</title>" + css + "<form method=post action=/second><input id=u name=u autocomplete=username style='top:20px'></form>";
+    if (path == "/second") return "<title>second</title>" + css + "<form method=post action=/in><input id=p name=p type=password style='top:70px'></form>";
+    if (path == "/spa") return "<title>spa</title>" + css + "<div id=box><input id=u style='top:20px'><input id=p type=password style='top:70px'><input id=go type=button value=go style='top:120px' onclick=\"p.value='';setTimeout(()=>box.remove(),200)\"></div>";
     if (path == "/boxed") return "<title>boxed</title>" + css + "<input id=u style='top:20px'><input id=p type=password style='top:70px'>";
     return {};
 }
@@ -125,9 +137,12 @@ static void serve(QTcpServer* s) {
                 if (!all.contains("\r\n\r\n")) return;
                 const QString path = QString::fromLatin1(all.split(' ').value(1));
                 const QByteArray body = page(path);
+                const auto say = [=] {
                 c->write("HTTP/1.1 " + QByteArray(body.isEmpty() ? "404 Not Found" : "200 OK") + "\r\nContent-Type: text/html\r\nContent-Length: " + QByteArray::number(body.size()) +
                          (path == "/boxed" ? "\r\nContent-Security-Policy: sandbox allow-scripts allow-forms" : "") + "\r\nConnection: close\r\n\r\n" + body);
                 c->disconnectFromHost();
+                };
+                if (all.startsWith("POST")) QTimer::singleShot(40, c, say); else say();       // a sign-in takes a server a moment
             });
         }
     });
@@ -196,6 +211,137 @@ int main(int argc, char** argv) {
         auto values = [&] { return js("[u.value,typeof p=='undefined'||!p?'':p.value]").toStringList(); };
         auto shot = [&](const char* n) { if (qEnvironmentVariableIsSet("SHOTS")) { QTest::qWait(300); w->grab().save(qEnvironmentVariable("SHOTS") + "/" + n + ".png"); } };
 
+        // ---- a sign-in typed by hand (this program under the name "offer")
+        if (QString(argv[0]).endsWith("/offer")) {
+            theirs.registerVirtualObject("/org/freedesktop/secrets", &k, QDBusConnection::SubPath);
+            theirs.registerService(Keyring::Service);
+            const QString port = QString("127.0.0.1:%1").arg(http.serverPort());
+            auto type = [&](int y, const char* what) { press(300, y); QTest::keyClicks(w->view()->focusProxy(), what); };
+            auto asks = [&] { return until([&] { return !w->noticeBar->isHidden(); }, 4000) ? w->noticeText->text() : QString("nothing"); };
+            auto quiet = [&] { QTest::qWait(1500); return w->noticeBar->isHidden(); };
+            auto title = [&](const char* t) { return until([&] { return w->now->title == t && !w->now->loading; }, 5000); };
+            auto signIn = [&](const char* path, const char* name, const char* user, const char* pass) { go(at(path), name); type(35, user); type(85, pass); keyTo(Qt::Key_Return); };
+
+            signIn("/signin", "signin", "ala", "first one");
+            const QString one = asks();
+            check(one == "Save the password for ala at " + port + "?", "a sign-in by Enter: asked on the next page", one + ", on " + w->now->title + " " + values().join("/"));
+            shot("offer");
+            check(title("in") && k.items.isEmpty() && P->holdsAny(), "nothing is kept before the answer");
+            w->answer(0);
+            check(until([&] { return k.items.size() == 1; }) && k.one().secret == "first one" && k.one().at.value("username") == "ala" && until([&] { return w->toast->text() == "saved in the keyring"; }) && !P->holdsAny(), "Save keeps it, whole, to the last key");
+            signIn("/signin", "signin", "ala", "first one");
+            check(title("in") && quiet() && !P->holdsAny(), "the same again: nothing to ask, and nothing is held");
+            go(at("/signin"), "signin");
+            press(300, 35), opens(), take(0);
+            until([&] { return values().value(1) == "first one"; });
+            press(300, 135);
+            check(title("in") && quiet(), "nor for what TRAWL filled in");
+            go(at("/signin"), "signin");
+            js("u.value='eve';p.value='by a script';for(const e of [u,p])e.dispatchEvent(new InputEvent('input',{bubbles:true}));1");
+            press(300, 135);
+            check(title("in") && quiet(), "nor for what a script put there");
+            go(at("/signin"), "signin");
+            type(35, "ala"), type(85, "second one");
+            keyTo(Qt::Key_Escape);
+            press(300, 135);
+            check(asks() == "Replace the password kept for ala at " + port + "?", "another password, by the button: asked to replace", w->noticeText->text());
+            w->answer(1);
+            QTest::qWait(300);
+            check(k.items.size() == 1 && k.one().secret == "first one" && !P->holdsAny() && w->noticeBar->isHidden(), "Not now leaves the old one, and lets go of the new");
+            signIn("/signin", "signin", "ala", "second one");
+            asks(), w->answer(0);
+            check(until([&] { return k.one().secret == "second one"; }) && k.items.size() == 1, "Replace replaces");
+
+            signIn("/fails", "fails", "bea", "wrong");
+            check(title("again") && quiet() && !P->holdsAny(), "asked for the password again by the page: it was wrong, so no question");
+            go(at("/signin"), "signin");
+            type(35, "bea"), type(85, "half typed");
+            keyTo(Qt::Key_Escape);
+            press(100, 185);
+            check(title("in") && quiet(), "a link pressed instead is no sign-in");
+            signIn("/hops", "hops", "bea", "hopping");
+            check(title("in") && asks().startsWith("Save the password for bea"), "a page that hops on takes the question along", w->noticeText->text());
+            w->answer(1);
+            go(at("/first"), "first");
+            type(35, "cleo"), keyTo(Qt::Key_Return);
+            title("second");
+            until([&] { return js("performance.getEntriesByType('paint').length").toInt() > 0; }, 3000);
+            QTest::qWait(300);
+            type(85, "in two steps"), keyTo(Qt::Key_Return);
+            const QString two = asks();
+            check(two == "Save the password for cleo at " + port + "?", "the name on one page, the password on the next", two + ", on " + w->now->title + " " + js("window.p?p.value:'-'").toString());
+            w->answer(1);
+            go(at("/spa"), "spa");
+            type(35, "dana"), type(85, "no new page");
+            keyTo(Qt::Key_Escape);
+            press(300, 135);
+            check(asks() == "Save the password for dana at " + port + "?", "a page that signs in without leaving, and empties the field first", w->noticeText->text());
+            w->answer(0);
+            check(until([&] { return k.items.size() == 2; }) && k.one("dana").secret == "no new page", "is kept whole too");
+            press(500, 400);
+            check(quiet(), "and is not asked about twice");
+
+            // locked: known only once it is open
+            k.locked = true;
+            signIn("/signin", "signin", "ala", "third one");
+            check(asks().startsWith("Save the password for ala"), "a locked keyring: asked all the same", w->noticeText->text());
+            w->answer(0);
+            check(until([&] { return w->noticeText->text().startsWith("Replace") && !w->noticeBar->isHidden(); }), "and once it is open, about replacing", w->noticeText->text());
+            w->answer(1);
+            k.silent = true, P->keys.patience = 600;
+            signIn("/signin", "signin", "ala", "third one");
+            check(title("in") && quiet() && !P->holdsAny(), "with no keyring to keep it in there is no question");
+            k.silent = false, P->keys.patience = 6000;
+
+            // two minutes, and the tab
+            P->waits = 2500;
+            signIn("/signin", "signin", "ala", "third one");
+            asks();
+            check(until([&] { return w->noticeBar->isHidden(); }, 4000) && !P->holdsAny() && w->notices.isEmpty(), "unanswered, it goes away with what it held");
+            P->waits = 120000;
+            Tab* old = w->now;
+            w->newTab(at("/signin"));
+            title("signin");
+            QTest::qWait(900);
+            type(35, "ala"), type(85, "third one"), keyTo(Qt::Key_Return);
+            asks();
+            w->removeTab(w->now);
+            check(until([&] { return !P->holdsAny(); }, 2000) && w->notices.isEmpty(), "and with its tab");
+            w->select(old);
+
+            // never here
+            signIn("/signin", "signin", "ala", "third one");
+            asks(), w->answer(2);
+            check(Passwords::neverAt(root) && !P->holdsAny(), "Never here is kept for the site");
+            signIn("/signin", "signin", "ala", "fourth one");
+            check(title("in") && quiet() && !P->holdsAny(), "and holds");
+            w->fillSitePanel();
+            auto row = [&]() -> Row { for (auto& r : w->siteRows->rows) if (r.text == "saving passwords") return r; return {}; };
+            check(row().right == "never", "the site panel shows it", row().right);
+            row().run();
+            check(row().right == "ask" && !Passwords::neverAt(root), "and takes it back");
+
+            // not in a private window, nor past a certificate warning
+            Window* q = w->newWindow(true);
+            q->resize(1100, 760);
+            q->newTab(at("/signin"));
+            until([&] { return q->now->title == "signin" && !q->now->loading; });
+            QTest::qWait(1200);
+            auto* z = q->view()->focusProxy();
+            QTest::mouseClick(z, Qt::LeftButton, {}, QPoint(300, 85)), QTest::keyClicks(z, "a secret one"), QTest::keyClick(z, Qt::Key_Return);
+            check(until([&] { return q->now->title == "in"; }) && (QTest::qWait(1500), q->noticeBar->isHidden()) && !q->passwords->holdsAny(), "a private window does not ask");
+            q->close();
+            Window::passedHosts << "127.0.0.1";
+            signIn("/signin", "signin", "ala", "fifth one");
+            check(title("in") && quiet() && !P->holdsAny(), "nor a page let past a certificate warning");
+            QFile state(configDir() + "/state.json");
+            QTest::qWait(1500);
+            check(state.open(QIODevice::ReadOnly) && !state.readAll().contains(" one"), "and state.json has no password in it");
+            printf("%s\n", bad ? "failed" : "all good");
+            fflush(stdout);
+            _exit(bad ? 1 : 0);
+        }
+
         // ---- no keyring at all
         if (!real) {
             check(go(at("/login"), "login"), "the page is there");
@@ -216,7 +362,7 @@ int main(int argc, char** argv) {
         js("u.value='ala';p.value=" + QString::fromUtf8(QJsonDocument(QJsonArray{odd}).toJson(QJsonDocument::Compact)) + "[0]");
         take(1);
         check(until([&] { return w->toast->text() == "saved in the keyring"; }) && !P->isOpen(), "what is typed is saved", w->toast->text() + " / " + text());
-        if (!real) check(k.items.size() == 1 && k.items.first().secret == odd.toUtf8() && k.items.first().at.value("origin") == root && k.items.first().at.value("username") == "ala", "whole, for this origin and name");
+        if (!real) check(k.items.size() == 1 && k.one().secret == odd.toUtf8() && k.one().at.value("origin") == root && k.one().at.value("username") == "ala", "whole, for this origin and name");
         go(at("/login"), "login");
         press(100, 35);
         check(opens() && text() == "ala [fill] | save a new one in the keyring", "and offered the next time", text());

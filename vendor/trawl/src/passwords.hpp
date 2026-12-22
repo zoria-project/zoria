@@ -7,9 +7,12 @@
 //   - the list opens at a press on the field or a Tab into it, both the user's own: a script's focus() opens nothing.
 //     It opens the same whether or not anything is kept, so the page cannot tell, and it takes no focus from the page;
 //   - our code runs in the page's application world; the password goes in there at the pick and nowhere else.
+// After a sign-in that was typed by hand the window asks once whether to keep it. What was typed waits in memory for that one
+// answer, two minutes at the most; what a script or TRAWL itself put in the field is not "typed" and is not asked about.
 // Every call is asynchronous: a keyring that is locked, slow or not there is a sentence in the list.
 #pragma once
 #include "rows.hpp"
+#include "store.hpp"
 
 #include <QDBusArgument>
 #include <QDBusConnection>
@@ -29,7 +32,9 @@
 #include <QTimer>
 #include <QVBoxLayout>
 #include <QWebEnginePage>
+#include <QWebEngineProfile>
 #include <QWebEngineScript>
+#include <QWebEngineScriptCollection>
 #include <QWebEngineView>
 
 #include <gcrypt.h>
@@ -263,6 +268,11 @@ class Passwords : public QObject {
 public:
     std::function<bool(const QUrl&)> distrusted;               // a page let past a certificate warning
     std::function<void(const QString&)> tell;
+    using Choices = QList<QPair<QString, std::function<void()>>>;
+    std::function<void(QWebEngineView*, const QString&, const Choices&, std::function<void()> dropped)> question;   // the window's bar
+    std::function<void(QWebEngineView*, const QString&)> withdraw;
+    bool offers = true;                                        // to keep what was typed: not in a private window
+    int waits = 120000;                                        // ms, for an answer
     keyring::Keyring keys;
     QPointer<QFrame> frame;
     Rows* list;
@@ -281,11 +291,24 @@ public:
     void attach(QWebEngineView* v) {
         views.removeAll(QPointer<QWebEngineView>());
         views << v;
-        connect(v, &QWebEngineView::loadStarted, this, [this, v] { if (v == on) hide(); });
+        connect(v, &QWebEngineView::loadStarted, this, [this, v] { if (v == on) hide(); trips[v].began++; leaving(v); });
+        connect(v, &QWebEngineView::loadFinished, this, [this, v](bool ok) { if (ok) { trips[v].ended = trips[v].began; arrived(v); } });
+        connect(v, &QObject::destroyed, this, [this, v] { sent.remove(v), names.remove(v), trips.remove(v); });
+        auto* all = v->page()->profile()->scripts();            // the profile's: a page's own ones miss the first page of a new process
+        if (offers && all->find("trawl-typed").isEmpty()) {
+            QWebEngineScript s;
+            s.setName("trawl-typed"), s.setSourceCode(Watch);
+            s.setWorldId(QWebEngineScript::ApplicationWorld), s.setInjectionPoint(QWebEngineScript::DocumentCreation), s.setRunsOnSubFrames(false);
+            all->insert(s);
+        }
         connect(v, &QWebEngineView::urlChanged, this, [this, v] { if (v == on) hide(); });
     }
     bool isOpen() const { return frame && !frame->isHidden(); }
     void hide() { turn++; if (frame) frame->hide(); }
+
+    bool holdsAny() const { return !sent.isEmpty(); }           // something typed waits for an answer
+    static bool neverAt(const QString& o) { return S.site("passwordsOff", o).toBool(false); }
+    static void setNever(const QString& o, bool never) { S.setSite("passwordsOff", o, never ? QJsonValue(true) : QJsonValue(QJsonValue::Undefined)); }
 
     // the origin a password belongs to, as the engine writes it; "" where none is offered
     static QString originOf(const QUrl& u) {
@@ -311,6 +334,8 @@ protected:
         QWebEngineView* v = nullptr;
         for (auto& x : views) if (x && x->isVisible() && w == x->focusProxy()) v = x;
         if (!v) return false;
+        if (e->type() == QEvent::MouseButtonPress && static_cast<QMouseEvent*>(e)->button() == Qt::LeftButton) take(v);
+        if (e->type() == QEvent::KeyPress) { const int c = static_cast<QKeyEvent*>(e)->key(); if (c == Qt::Key_Return || c == Qt::Key_Enter || c == Qt::Key_Space) take(v); }
         if (e->type() == QEvent::MouseButtonRelease) {
             auto* m = static_cast<QMouseEvent*>(e);
             if (m->button() == Qt::LeftButton) look(v, w->mapTo(v, m->position().toPoint()));
@@ -376,6 +401,7 @@ private:
             if (c == Qt::Key_Tab || c == Qt::Key_Backtab) look(v, {});
             return false;
         }
+        if (!isOpen() && k->type() == QEvent::KeyPress && !k->text().isEmpty() && c != Qt::Key_Tab) turn++;      // typing already: a list on its way comes too late
         if (!isOpen() || v != on) return false;
         const bool enter = c == Qt::Key_Return || c == Qt::Key_Enter;
         const bool ours = c == Qt::Key_Down || c == Qt::Key_Up || c == Qt::Key_Escape || (enter && list->pick >= 0);
@@ -453,6 +479,175 @@ private:
         frame->raise();
     }
 
+    // ---------------------------------------------------------------- a sign-in that was typed by hand
+    struct Sent {
+        QPointer<QWebEngineView> view;
+        QString origin, user, password, asked;                 // asked: the question in the bar now
+        QElapsedTimer age, askedFor;
+        bool away = false;                                     // the page is on its way to another
+        int gone = 0, turn = 0;
+        ~Sent() { keyring::wipe(password); }
+    };
+    using Sending = std::shared_ptr<Sent>;
+    QHash<QObject*, Sending> sent;
+    struct Trips { int began = 0, ended = 0; };                 // pages the view set out for, and the last it reached
+    QHash<QObject*, Trips> trips;
+    QHash<QObject*, QPair<QString, QString>> names;            // origin and name, from a page that asked for the name alone
+
+    // In our world of the page: the last password whose keys were the user's own, and the name with it.
+    static constexpr const char* Watch = R"js((()=>{
+        let pass=null,value='',name='',under=null,landed=false;
+        const named=e=>['text','email','tel'].includes(e.type),seen=e=>{const r=e.getBoundingClientRect();return e.isConnected&&r.width>8&&r.height>8&&getComputedStyle(e).visibility==='visible'};
+        addEventListener('mousedown',e=>{if(e.isTrusted){under=e.composedPath()[0];landed=true}},true);
+        addEventListener('keydown',e=>{if(e.isTrusted&&(e.key==='Enter'||e.key===' '&&!named(e.composedPath()[0])&&e.composedPath()[0].type!=='password')){under=null;landed=true}},true);
+        addEventListener('input',e=>{
+            const a=e.composedPath()[0];
+            if(!e.isTrusted||!(a instanceof HTMLInputElement)||/\b(cc-|one-time-code)/.test(a.autocomplete))return;
+            landed=false;
+            if(a.type==='password'||a===pass){pass=a;value=a.value}
+            else if(named(a)&&(a.type==='email'||/\b(username|email)\b/.test(a.autocomplete)))name=a.value;
+        },true);
+        globalThis.__trawlTyped={
+            take(){                                             // only once the press has landed: before that the last letters may be missing
+                if(!landed||under instanceof Element&&under.closest('a[href]:not([href^="#"]):not([href^="javascript:"])'))return null;
+                if(self.origin!==location.origin||!(value||name))return null;
+                landed=false;
+                let user='';
+                if(pass)for(const e of pass.form?pass.form.elements:pass.getRootNode().querySelectorAll('input')){
+                    if(e===pass||e.type==='password')break;
+                    if(e instanceof HTMLInputElement&&e.value&&(named(e)&&seen(e)||/\busername\b/.test(e.autocomplete)))user=e.value;
+                }
+                return [self.origin,user||name,value];
+            },
+            gone:()=>!!value&&!(pass&&seen(pass)),
+            forget(){pass=null;value=''},
+            again:()=>[...document.querySelectorAll('input[type=password]')].some(seen),
+        };
+    })())js";
+    static bool holds(const QHash<QObject*, Sending>& h, const Sending& s) { return s->view && h.value(s->view.data()) == s; }
+
+    // At a press or an Enter. The page may be gone a moment later, and the press comes to it on another road than our question:
+    // so it is asked a few times, close together at first.
+    void take(QWebEngineView* v) {
+        if (!offers || !offeredOn(v->page()->url())) return;
+        QPointer<QWebEngineView> view = v;
+        const int before = trips.value(v).began;
+        for (int ms : {0, 5, 12, 25, 60, 150})
+            QTimer::singleShot(ms, this, [=] {
+                if (view) view->page()->runJavaScript("globalThis.__trawlTyped?.take()", QWebEngineScript::ApplicationWorld, [=](const QVariant& got) { if (view) typedIn(view, got.toList(), before); });
+            });
+    }
+    void typedIn(QWebEngineView* v, const QVariantList& g, int before) {
+        if (g.size() != 3) return;
+        const QString o = g[0].toString();
+        QString user = g[1].toString().trimmed();
+        if (originOf(QUrl(o)) != o || (distrusted && distrusted(QUrl(o))) || neverAt(o)) return;
+        if (g[2].toString().isEmpty()) { names[v] = {o, user}; return; }
+        if (user.isEmpty() && names.value(v).first == o) user = names.value(v).second;
+        Sending old = sent.value(v);
+        if (old && !old->asked.isEmpty()) return;               // one question at a time
+        if (old && old->origin == o && old->password == g[2].toString()) { old->user = user; return; }
+        auto s = std::make_shared<Sent>();
+        s->view = v, s->origin = o, s->user = user, s->password = g[2].toString();
+        s->away = trips.value(v).began != before;               // a quick page: it left before it answered, or is there already
+        s->age.start();
+        sent[v] = s;
+        QTimer::singleShot(waits, this, [this, w = std::weak_ptr<Sent>(s)] { if (auto s = w.lock()) letGo(s); });
+        if (!s->away) watch(s); else if (trips.value(v).ended == trips.value(v).began) arrived(v);
+    }
+    void letGo(const Sending& s) {
+        if (holds(sent, s)) sent.remove(s->view.data());
+        const QString q = s->asked;
+        s->asked.clear();
+        keyring::wipe(s->password);
+        if (!q.isEmpty() && s->view && withdraw) withdraw(s->view, q);
+    }
+    static constexpr int Soon = 10000;                         // ms from the press to the page's answer: later than that it was not a sign-in
+    // a page that signs in without leaving: its password field goes away, and stays away
+    void watch(const Sending& s) {
+        QTimer::singleShot(400, this, [this, w = std::weak_ptr<Sent>(s)] {
+            const Sending s = w.lock();
+            if (!s || !holds(sent, s) || s->away || !s->asked.isEmpty()) return;
+            if (s->age.elapsed() > Soon) { letGo(s); return; }
+            s->view->page()->runJavaScript("!!globalThis.__trawlTyped?.gone()", QWebEngineScript::ApplicationWorld, [=](const QVariant& g) {
+                if (!holds(sent, s) || s->away || !s->asked.isEmpty()) return;
+                s->gone = g.toBool() ? s->gone + 1 : 0;
+                if (s->gone >= 2) consider(s); else watch(s);
+            });
+        });
+    }
+    void leaving(QWebEngineView* v) {
+        const Sending s = sent.value(v);
+        if (!s || s->away || !s->asked.isEmpty()) return;
+        if (s->age.elapsed() > Soon) letGo(s); else s->away = true;
+    }
+    void arrived(QWebEngineView* v) {
+        const Sending s = sent.value(v);
+        if (!s || !s->away) return;
+        v->page()->runJavaScript("globalThis.__trawlTyped?.again()?self.origin:''", QWebEngineScript::ApplicationWorld, [=](const QVariant& g) {
+            if (!holds(sent, s) || !s->away) return;
+            if (g.toString() == s->origin) letGo(s); else consider(s);          // asked for the password again: that one was not right
+        });
+    }
+    QString whose(const Sending& s) const { return (s->user.isEmpty() ? QString() : " for " + s->user.simplified().left(60)) + " at " + s->origin.section("://", 1); }
+    // is there anything to ask? Not when it is kept already
+    void consider(const Sending& s) {
+        const int mine = ++s->turn;
+        keys.find(s->origin, [=](const keyring::Found& f) {
+            if (!holds(sent, s) || mine != s->turn) return;
+            if (!f.trouble.isEmpty()) { letGo(s); return; }     // nowhere to keep it
+            compare(s, f, [=](bool same, bool other) {
+                if (!holds(sent, s) || mine != s->turn) return;
+                if (same) letGo(s); else pose(s, other);
+            });
+        });
+    }
+    // SAME: this name has this password already; OTHER: it has another one
+    void compare(const Sending& s, const keyring::Found& f, std::function<void(bool, bool)> done) {
+        for (auto& a : f.accounts) if (a.user == s->user) {
+            keys.secret(a.path, [=](bool good, const QByteArray& kept) {
+                QByteArray typed = s->password.toUtf8();
+                const bool same = good && kept == typed;
+                keyring::wipe(typed);
+                done(same, !same);
+            });
+            return;
+        }
+        done(false, false);
+    }
+    void pose(const Sending& s, bool other) {
+        if (!question || neverAt(s->origin)) { letGo(s); return; }
+        s->away = false;
+        s->view->page()->runJavaScript("globalThis.__trawlTyped?.forget()", QWebEngineScript::ApplicationWorld);
+        if (!s->askedFor.isValid()) s->askedFor.start();
+        s->asked = (other ? "Replace the password kept" : "Save the password") + whose(s) + "?";
+        question(s->view, s->asked, {{other ? "Replace" : "Save", [=] { s->asked.clear(); keep(s, other); }},
+                                     {"Not now", [=] { s->asked.clear(); letGo(s); }},
+                                     {"Never here", [=] { s->asked.clear(); setNever(s->origin, true); letGo(s); }}},
+                 [=] {                                          // the page went on by itself, as after many a sign-in: asked again there
+                     s->asked.clear();
+                     if (holds(sent, s) && s->askedFor.elapsed() < 15000) s->away = true; else letGo(s);
+                 });
+    }
+    void keep(const Sending& s, bool sure) {
+        if (s->view) sent.remove(s->view.data());               // answered: what the page does now is no matter
+        auto say = [=](const QString& t) { keyring::wipe(s->password); if (tell) tell(t); };
+        keys.place([=](const QString& where) {
+            if (where.isEmpty()) { say(keyring::Keyring::Nobody); return; }
+            keys.find(s->origin, [=](const keyring::Found& f) {
+                if (!f.trouble.isEmpty() || !f.locked.isEmpty()) { say(f.trouble.isEmpty() ? "the keyring is locked: nothing was saved" : f.trouble); return; }
+                compare(s, f, [=](bool same, bool other) {
+                    if (same) { say("kept already"); return; }
+                    if (other && !sure) {                       // it was locked, so this could not be known before
+                        if (s->view && !sent.contains(s->view.data())) { sent[s->view.data()] = s; pose(s, true); } else say("nothing was saved");
+                        return;
+                    }
+                    keys.save(where, s->origin, s->user, s->password.toUtf8(), [=](bool good) { say(good ? "saved in " + keys.name : "the keyring did not take it: nothing was saved"); });
+                });
+            });
+        });
+    }
+
     void unlock() {
         const int mine = ++turn;
         const QStringList what = found.locked;
@@ -471,7 +666,7 @@ private:
             v->page()->runJavaScript(code, QWebEngineScript::ApplicationWorld);
             keyring::wipe(code);
         };
-        if (nameIsAll) { put({}); return; }                     // the password's turn is on the next page
+        if (nameIsAll) { names[v] = {o, a.user}; put({}); return; }                     // the password's turn is on the next page
         keys.secret(a.path, [=](bool good, const QByteArray& s) { if (good) put(QString::fromUtf8(s)); else if (tell) tell("the keyring did not give the password"); });
     }
     static void wipe(QString& s) { keyring::wipe(s); }

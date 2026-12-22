@@ -81,20 +81,31 @@ class AddressBox : public QWidget {
 public:
     QUrl url;
     bool bad = false;                                          // a certificate the user let pass
-    std::function<void()> onPress;
+    QString warn, chip, note;                                        // at the right: the year of an old copy, framed; or a word about the page
+    std::function<void()> onPress, onChip;
     explicit AddressBox(QWidget* parent = nullptr) : QWidget(parent) {
         setCursor(Qt::IBeamCursor);
         setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
         setMinimumWidth(120);
     }
     QSize sizeHint() const override { return {300, QFontMetrics(font()).height() + 12}; }
-    void show(const QUrl& u, bool certBad) { url = u, bad = certBad; setToolTip(shownUrl(u).left(300)); update(); }
+    void show(const QUrl& u, bool certBad, const QString& said = {}) {
+        url = u, bad = certBad, note = said, chip.clear();
+        warn = lockWord(u, certBad);                             // of the server that is really spoken to
+        if (auto c = Years::copyAt(u)) url = c->page, chip = c->moment.left(4);      // a copy goes by the address of its page, and its year is always there
+        setToolTip(shownUrl(u).left(300));
+        update();
+    }
+    QRect chipRect() const { return chip.isEmpty() ? QRect() : QRect(width() - 8 - QFontMetrics(font()).horizontalAdvance(chip) - 16, 4, QFontMetrics(font()).horizontalAdvance(chip) + 16, height() - 8); }
     static QString lockWord(const QUrl& u, bool bad) {
         if (bad) return "not safe";
         return u.scheme() == "http" && !u.host().endsWith("localhost") && !u.host().startsWith("127.") ? "not encrypted" : QString();
     }
 protected:
-    void mousePressEvent(QMouseEvent* e) override { if (e->button() == Qt::LeftButton && onPress) onPress(); }
+    void mousePressEvent(QMouseEvent* e) override {
+        if (e->button() != Qt::LeftButton) return;
+        if (chipRect().contains(e->pos()) && onChip) onChip(); else if (onPress) onPress();
+    }
     void paintEvent(QPaintEvent*) override {
         QPainter p(this);
         p.setPen(QColor(T.lineDim));
@@ -103,6 +114,15 @@ protected:
         p.drawRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), r, r);
         QFontMetrics fm(font());
         QRect in = rect().adjusted(10, 0, -10, 0);
+        if (!chip.isEmpty()) {
+            const QRect c = chipRect();
+            p.setPen(QColor(T.line)), p.setBrush(Qt::NoBrush), p.drawRect(c.adjusted(0, 0, -1, -1));
+            p.setPen(QColor(T.fg)), p.drawText(c, Qt::AlignCenter, chip);
+            in.setRight(c.left() - 10);
+        } else if (!note.isEmpty() && fm.horizontalAdvance(note) < in.width() / 2) {
+            p.setPen(QColor(T.fgDim)), p.drawText(in, Qt::AlignVCenter | Qt::AlignRight, note);
+            in.setRight(in.right() - fm.horizontalAdvance(note) - 10);
+        }
         auto put = [&](const QString& s, const QString& colour) {
             p.setPen(QColor(colour));
             QString t = fm.elidedText(s, Qt::ElideRight, in.width());
@@ -111,7 +131,7 @@ protected:
         };
         QString full = shownUrl(url);
         if (full.isEmpty()) { put("search or address   ^L", T.fgFaint); return; }
-        QString warn = lockWord(url, bad), h = shownHost(url);
+        QString h = shownHost(url);
         if (!warn.isEmpty()) put(warn + "  ", bad ? T.critical : T.amber);
         int at = h.isEmpty() ? -1 : int(full.indexOf(h));
         if (at < 0) { put(full, T.fg); return; }
@@ -197,6 +217,12 @@ public:
         passwords = new Passwords(frame);
         passwords->distrusted = [](const QUrl& u) { return passedHosts.contains(u.host()); };
         passwords->tell = [this](const QString& s) { tell(s); };
+        passwords->offers = !priv;
+        passwords->question = [this](QWebEngineView* v, const QString& s, const Passwords::Choices& c, std::function<void()> dropped) { if (Tab* t = static_cast<View*>(v)->tab) ask({t, s, c, dropped}); };
+        passwords->withdraw = [this](QWebEngineView* v, const QString& s) {
+            notices.removeIf([&](const Notice& n) { return n.tab == static_cast<View*>(v)->tab && n.text == s; });
+            showNotice();
+        };
         makeCommands();
         qApp->installEventFilter(this);
         toastTimer.setSingleShot(true);
@@ -291,6 +317,7 @@ public:
         n->addWidget(reloadBtn = button("↻", "reload  ^R", [this] { if (!view()) return; if (now->loading) view()->stop(); else view()->reload(); }));
         n->addWidget(address = new AddressBox, 1);
         address->onPress = [this] { openField(true); };
+        address->onChip = [this] { toggleYears(); };
         n->addWidget(markBtn = button("☆", "bookmark  ^D", [this] { bookmark(); }));
         n->addWidget(shieldBtn = button("▣", "this page: what was stopped, permissions, data", [this] { toggleSitePanel(); }));
         n->addWidget(downBtn = button("⇣", "downloads  ^J", [this] { toggleDrawer("downloads"); }));
@@ -960,8 +987,9 @@ public:
             c << StatusLine::Cell{port::moonWords()};
         } else {
             Page* p = now->view ? now->view->own() : nullptr;
+            const auto copy = Years::copyAt(u);
             c << StatusLine::Cell{u.host().isEmpty() ? u.scheme() : shownHost(u), true};
-            if (auto copy = Years::copyAt(u)) c << StatusLine::Cell{"a copy from " + copy->moment.left(4)};
+            if (copy) c << StatusLine::Cell{"a copy of " + shownHost(copy->page) + " from " + copy->moment.left(4)};
             if (now->loading) c << StatusLine::Cell{p && p->asked ? QString("%L1 things asked for").arg(p->asked) : QString("on the way"), false, loaded};
             else if (now->asleep) c << StatusLine::Cell{"asleep"};
             else if (p && p->asked) c << StatusLine::Cell{QString("%L1 things").arg(p->asked)};
@@ -1360,6 +1388,10 @@ public:
                     onceAllowed.remove(origin + " " + kind);
                     fillSitePanel();
                 };
+            }
+            if (const QString o = Passwords::originOf(u); !o.isEmpty() && !priv) {
+                const bool never = Passwords::neverAt(o);
+                line("saving passwords", never ? "never" : "ask").run = [this, o, never] { Passwords::setNever(o, !never); fillSitePanel(); };
             }
             rows.push_back(Row::heading("kept on this computer"));
             Row& k = line(siteCookies().size() == 1 ? "1 cookie" : QString("%1 cookies").arg(siteCookies().size()), "");

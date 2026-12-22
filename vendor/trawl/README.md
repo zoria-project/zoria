@@ -13,6 +13,7 @@ Internet Archive's copies.
 Bookmarks and history can be brought over from Firefox, Chromium and their kin (settings, Ctrl+,), bookmarks also from and
 to a `bookmarks.html`.
 Sign-in passwords are asked of the desktop's keyring (LOCKET, or another) and filled when you pick a name.
+One typed by hand is offered to the keyring after the sign-in.
 
 ```sh
 sudo pacman -S --needed qt6-webengine
