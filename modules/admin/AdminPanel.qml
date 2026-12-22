@@ -38,6 +38,12 @@ PanelWindow {
     property bool dragging: false        // a splitter or an edge is being dragged
 
     function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)) }
+    // the limits of the dividers, one place for dragging and for showing: what is dragged is what is seen
+    function catFit(w) { return clamp(w, 130, Math.max(130, Math.min(360, body.width * 0.22))) }
+    function rightFit(frac) {
+        const lo = Math.max(0.18, Math.min(0.5, 270 / Math.max(1, body.avail)))         // room for the shells' tabs and buttons
+        return clamp(frac, lo, 0.78)
+    }
     function applyLayout(t) {
         try {
             const o = JSON.parse(t)
@@ -116,9 +122,14 @@ PanelWindow {
         } else if (!Admin.pane.rootQuery && Admin.paneAvailable) {
             Admin.reload(true)
         }
-        if (AdminTerm.available) AdminTerm.tty.focus()
-        else root.focusPanel()
+        // The keyboard starts in the panel: its keys are the ones written along the bottom. Who opens it for the shell
+        // (the launcher's :tty and :update) asks for the shell's focus itself, after this. Back from a password dialog
+        // the keyboard stays where it was.
+        if (!opened) root.focusPanel()
+        opened = true
     }
+    property bool opened: false
+    Connections { target: Ui; function onAdminChanged() { if (!Ui.admin) root.opened = false } }
 
     // Window-wide shortcuts keep working while QMLTermWidget owns focus.
     Shortcut { sequence: "Escape"; enabled: root.visible; onActivated: root.closeWithEscape() }
@@ -363,9 +374,9 @@ PanelWindow {
                     Layout.fillHeight: true
 
                     readonly property int sash: 9
-                    readonly property real catWidth: Math.min(width * 0.22, root.clamp(root.catW, 100, 300))
+                    readonly property real catWidth: root.catFit(root.catW)
                     readonly property real avail: Math.max(0, width - catWidth - 2 * sash)
-                    readonly property real rightWidth: avail * root.clamp(root.rightFrac, 0.3, 0.65)
+                    readonly property real rightWidth: avail * root.rightFit(root.rightFrac)
                     readonly property real centerWidth: Math.max(0, avail - rightWidth)
 
                     // categories
@@ -431,7 +442,7 @@ PanelWindow {
                         vertical: true
                         property real start: 0
                         onStarted: { start = body.catWidth; root.dragStart() }
-                        onDragged: d => root.catW = root.clamp(start + d, 130, 360)
+                        onDragged: d => root.catW = root.catFit(start + d)
                         onFinished: root.dragEnd()
                         onReset: root.resetLayout(["catW"])
                     }
@@ -777,13 +788,23 @@ PanelWindow {
                                         id: rowRepeater
                                         model: Admin.rowActions
                                         Btn {
+                                            id: rowBtn
                                             required property var modelData
                                             required property int index
                                             label: (index < 12 ? "F" + (index + 1) + " " : "") + modelData.label + (modelData.terminal ? " ↗" : "")
                                             confirm: !!modelData.confirm
                                             danger: !!modelData.danger
                                             enabled: Admin.selected !== null
-                                            onClicked: Admin.trigger(modelData, true)
+                                            // "CONFIRM?" is asked about one row: with another selected by the time of the
+                                            // answer (the arrows, a refresh) it is asked again
+                                            property string askedOf: ""
+                                            onArmedChanged: if (armed) askedOf = Admin.selectedId
+                                            Connections {
+                                                target: Admin
+                                                function onSelectedIdChanged() { Qt.callLater(rowBtn.recheck) }
+                                            }
+                                            function recheck() { if (armed && askedOf !== Admin.selectedId) armed = false }
+                                            onClicked: if (!confirm || askedOf === Admin.selectedId) Admin.trigger(modelData, true)
                                         }
                                     }
                                 }
@@ -818,7 +839,7 @@ PanelWindow {
                         vertical: true
                         property real start: 0
                         onStarted: { start = body.rightWidth; root.dragStart() }
-                        onDragged: d => root.rightFrac = root.clamp((start - d) / Math.max(1, body.avail), 0.18, 0.78)
+                        onDragged: d => root.rightFrac = root.rightFit((start - d) / Math.max(1, body.avail))
                         onFinished: root.dragEnd()
                         onReset: root.resetLayout(["rightFrac"])
                     }

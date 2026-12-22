@@ -700,7 +700,7 @@ ShellRoot {
         function view(key: string): bool { return Admin.goTo(key) }
         function state(): string {
             return JSON.stringify({ category: Admin.cat.key, view: Admin.pane.key, info: Admin.info, hint: Admin.hint, loading: Admin.loading,
-                                    rows: Admin.filtered.slice(0, 60).map(r => r.cells), prompt: !!Admin.prompt,
+                                    rows: Admin.filtered.slice(0, 60).map(r => r.cells), selected: Admin.selected ? Admin.selected.cells : [], prompt: !!Admin.prompt,
                                     rowActions: Admin.rowActions.map(a => a.label), globalActions: Admin.globalActions.map(a => a.label) })
         }
         function rowAction(row: int, label: string): bool {

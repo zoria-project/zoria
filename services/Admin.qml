@@ -251,8 +251,30 @@ Singleton {
         if (f === "") return rows
         return rows.filter(r => r.cells.join(" ").toLowerCase().indexOf(f) >= 0)
     }
-    property int rowIndex: 0
-    readonly property var selected: filtered.length > rowIndex ? filtered[rowIndex] : null
+    property int rowIndex: 0        // -1: what was selected is gone from the list, and nothing is until you pick
+    property int lastRow: 0         // where it stood, for the arrows to go on from
+    readonly property var selected: rowIndex >= 0 && filtered.length > rowIndex ? filtered[rowIndex] : null
+    readonly property string selectedId: selected ? rowId(selected) : ""
+
+    // What a row is, whatever its place and its changing figures (cpu, state): a refresh sorts the list anew and the
+    // selection stays with the thing, never with the line. Rows with none of these are told apart by their cells.
+    readonly property var idFields: ["pid", "comm", "unit", "path", "id", "target", "source", "bus", "addr", "name", "type", "repo", "tag", "file", "url", "pkg", "num", "to", "ident"]
+    function rowId(row) {
+        const d = row.data || {}
+        const own = idFields.filter(k => d[k] !== undefined && d[k] !== "").map(k => k + "=" + d[k])
+        return own.length > 0 ? own.join("\n") : row.cells.join("\n")
+    }
+    // the place of `was` (a row of the list before) in `list`; of several alike, the same cells, then the nearest; -1: gone
+    function placeOf(was, list, near) {
+        const id = rowId(was), cells = was.cells.join("\n")
+        let best = -1, bestSame = false
+        for (let i = 0; i < list.length; i++) {
+            if (rowId(list[i]) !== id) continue
+            const same = list[i].cells.join("\n") === cells
+            if (best < 0 || (same && !bestSame) || (same === bestSame && Math.abs(i - near) < Math.abs(best - near))) { best = i; bestSame = same }
+        }
+        return best
+    }
     property bool loading: false
     property var prompt: null       // { action, isRow, data } while waiting for input
 
@@ -311,7 +333,10 @@ Singleton {
                 loading = false
                 if (c.view === "text") { text = stripAnsi(out); textAnsi = out; return }
                 if (c.info) info = c.info(out)
+                const was = selected
+                if (rowIndex >= 0) lastRow = rowIndex
                 rows = c.parse(out)
+                if (was) rowIndex = placeOf(was, filtered, lastRow)
                 if (rows.length === 0) hint = code !== 0 ? "query failed (exit " + code + ") — see terminal" : (c.empty || "")
                 if (rowIndex >= filtered.length) rowIndex = Math.max(0, filtered.length - 1)
             }
@@ -320,7 +345,8 @@ Singleton {
 
     function moveRow(delta) {
         if (filtered.length === 0) return
-        rowIndex = Math.max(0, Math.min(filtered.length - 1, rowIndex + delta))
+        const from = rowIndex >= 0 ? rowIndex : delta > 0 ? lastRow - 1 : lastRow      // the row that took the gone one's place
+        rowIndex = Math.max(0, Math.min(filtered.length - 1, from + delta))
     }
 
     function trigger(action, isRow) {
