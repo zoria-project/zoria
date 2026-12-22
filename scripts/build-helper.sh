@@ -14,7 +14,8 @@ if [ "$stale" = 1 ] && [ -x "$out/zoria-helper" ]; then
     [ -z "$newer" ] && exit 0
 fi
 mkdir -p "$out"
-objs="${ZORIA_HELPER_OBJ:-${XDG_CACHE_HOME:-$HOME/.cache}/zoria/helper-build}"
+# each checkout has its own: only times are compared, so one built from another checkout would pass for this one's
+objs="${ZORIA_HELPER_OBJ:-${XDG_CACHE_HOME:-$HOME/.cache}/zoria/helper-build/$(printf %s "$src" | cksum | cut -d' ' -f1)}"
 mkdir -p "$objs" 2>/dev/null || objs=$(mktemp -d "${TMPDIR:-/tmp}/zoria-helper.XXXXXX")
 cxx=${CXX:-c++}
 flags="-std=c++17 -Os -Wall -Wextra -Wno-unused-parameter ${CXXFLAGS:-}"
