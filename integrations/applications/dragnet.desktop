@@ -2,7 +2,7 @@
 Type=Application
 Name=TRAWL
 GenericName=Web Browser
-Comment=ZORIA's light web browser
+Comment=ZORIA's web browser
 Exec=sh @ROOT@/scripts/app.sh dragnet --open %u
 Icon=zoria-dragnet
 Terminal=false
@@ -10,3 +10,8 @@ Categories=Network;WebBrowser;
 MimeType=text/html;application/xhtml+xml;x-scheme-handler/http;x-scheme-handler/https;
 Keywords=web;browser;internet;
 StartupWMClass=dragnet
+Actions=private;
+
+[Desktop Action private]
+Name=New Private Window
+Exec=sh @ROOT@/scripts/app.sh dragnet --private

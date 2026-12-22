@@ -1,5 +1,5 @@
 #!/bin/sh
-# build.sh — TRAWL, a light web browser (Qt 6 WebEngine):
+# build.sh — TRAWL, a web browser (Qt 6 WebEngine):
 #   ./build.sh [OUT]     writes OUT/trawl (default: ./bin)
 set -eu
 here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)

@@ -47,6 +47,8 @@ def main():
                         str(media / "Pictures/test card.png")], check=False)
         (work / "config/user-dirs.dirs").write_text(f'XDG_DOWNLOAD_DIR="{work}/dl"\n')
         (work / "dl").mkdir()
+        (work / "config/dragnet").mkdir()                       # a TRAWL that fetches no filter lists: tests ask nobody outside
+        (work / "config/dragnet/settings.json").write_text('{"lists":[]}')
         app_env = {**env, "TMPDIR": str(work), "XDG_DATA_HOME": str(work / "data"), "QT_QPA_PLATFORM": "wayland",
                    "QTWEBENGINE_CHROMIUM_FLAGS": "--disable-gpu"}
 

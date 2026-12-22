@@ -1,13 +1,14 @@
 # Maintainer: re-v0
 pkgname=trawl
-pkgver=0.1.0
+pkgver=0.2.0
 pkgrel=1
-pkgdesc="TRAWL: a light web browser in Qt WebEngine: tabs, bookmarks, history, a dark mode for any page"
+pkgdesc="TRAWL: a web browser in Qt WebEngine: tabs as a tree, one field for everything, ads and trackers stopped"
 arch=(x86_64)
 url="https://github.com/zoria-project/trawl"
 license=(MPL-2.0)
 depends=(qt6-webengine)
 makedepends=(git gcc pkgconf)
+optdepends=('libnotify: notifications' 'xdg-utils: open downloads, become the default browser')
 source=("git+$url.git#tag=v$pkgver")
 sha256sums=(SKIP)
 
