@@ -56,6 +56,9 @@ Singleton {
         return monoDirs.some(d => path.indexOf(d) === 0)
     }
 
+    // ZORIA's own programs have their pictures in the shell's folder too: in a checkout, or before the package that brings a new
+    // one, no icon theme knows them, and the window would wear the shell's own mark instead (the hare)
+    readonly property var shipped: ["lacquer", "locket", "zoria-dragnet", "zoria-files", "zoria-nox", "zoria-raven", "zoria-siphon", "zoria-strata", "zoria-weles"]
     function lookupSingle(name) {
         const unusedRev = Config.iconRevision
         const unusedGen = root.generation
@@ -80,6 +83,7 @@ Singleton {
                 if (p !== "") return p
             } catch (e) {}
         }
+        for (const k of cands) if (shipped.indexOf(k) >= 0) return "file://" + Quickshell.shellPath("assets/app-icons/" + k + ".svg")
         return ""
     }
 

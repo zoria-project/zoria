@@ -1,4 +1,5 @@
 """The shell's own icon theme (zoria-helper shell-icons, tools/helper/native.cpp): isolated from KDE, validated, and wired into the supervisor."""
+import json
 import os
 import subprocess
 import sys
@@ -84,6 +85,13 @@ class Wiring(unittest.TestCase):
         self.assertIn('type: "shellicon"', line)
         self.assertRegex((ROOT / "config/Config.qml").read_text(), r'property string shellIconTheme: ""')
         self.assertNotIn("kde-input.sh", src[src.index("function chooseShellIcons"):src.index("property var fontFamilies")])
+
+    def test_zorias_own_programs_have_their_pictures_without_an_icon_theme(self):
+        """STRATA's window wore the shell's hare until the package that installs its icon (the user, 2026-12-22)."""
+        src = (ROOT / "services/Icons.qml").read_text()
+        listed = json.loads(src.split("readonly property var shipped: ")[1].split("\n")[0])
+        here = {p.stem for p in (ROOT / "assets/app-icons").glob("*.svg")} - {"zoria", "zoria-mark", "zoria-mono"}      # those are the shell's own mark
+        self.assertEqual(set(listed), here)
 
 
 if __name__ == "__main__":
