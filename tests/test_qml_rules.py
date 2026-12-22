@@ -222,6 +222,12 @@ class ShellLockRules(unittest.TestCase):
         self.assertNotRegex(lock, r"console\.(log|warn|error|info)")
         self.assertNotRegex((ROOT / "components/GhostScan.qml").read_text(), r"console\.|text:\s*ShellLock\.entry\b")
 
+    def test_the_scan_is_drawn_at_the_screens_own_size_and_its_picture_is_only_shown(self):
+        # letters drawn small and enlarged three times came out in steps (2026-12-22); IdentScan opens a file dialog when clicked
+        scan = (ROOT / "components/GhostScan.qml").read_text()
+        self.assertNotRegex(scan, r"(?m)^\s*(scale|transform):")
+        self.assertNotRegex(scan, r"\b(IdentScan|MouseArea|TapHandler)\s*\{")
+
     def test_tests_never_reach_pam_and_real_sessions_never_take_the_test_password(self):
         lock = (ROOT / "services/ShellLock.qml").read_text()
         self.assertIn('Quickshell.env("ZORIA_TEST") === "1" && (Quickshell.env("ZORIA_TEST_LOCK_PASSWORD")', lock)

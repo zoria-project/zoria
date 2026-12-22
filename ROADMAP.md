@@ -3046,3 +3046,8 @@ GLOAM (58, 60) are outside this count.
 220. **Done 2026-12-22. The rabbit no longer flashes in the screen's top left corner when you pick it up** (the user: "królik potrafi
      podczas przeciągania pojawić się w lewym górnym"). Its small surface grew to the whole screen and showed its old picture in the
      corner meanwhile; now it stays small and a surface of its own carries the rabbit (`HareFlight.qml`). Test: `tests/burrow.py`.
+221. **Done 2026-12-22. GHOST's lock screen is sharp and knows who you are** (the user: "do poprawki rozdziałka lock screenu w ghoście i
+     tożsamość użytkownika na lockscreenie"). It was drawn at 640 x 360 and enlarged, so on a full HD screen every letter came out in
+     steps; now each measure is worked out in the screen's own pixels. The frame shows your picture under the beam, with your name,
+     login and machine beside it; without a picture the head of points stays (`components/GhostScan.qml`; also ABYSSAL and
+     TUNGSTEN). Tests: `tests/lock_look.py`, `tests/lock_session.py`, `tests/test_qml_rules.py`.
