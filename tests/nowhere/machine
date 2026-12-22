@@ -1,0 +1,37 @@
+#!/bin/sh
+# Test-only stand-in for what changes this machine (tests/bin and tests/nowhere come first on PATH in every test): systemctl,
+# loginctl, brightnessctl, powerprofilesctl and pkexec by their own names. A question is passed on to the real program; what
+# would turn the computer off, end the session, lock, dim, or ask for a password is written down and not done. nmcli is all
+# made up: a test neither shows the name of a real network nor switches Wi-Fi off.
+name=${0##*/}
+note() { [ -n "${ZORIA_WORK:-}" ] && [ -d "$ZORIA_WORK" ] && echo "$name $asked" >> "$ZORIA_WORK/machine.calls"; }
+asked=$*
+if [ "$name" = nmcli ]; then
+    case " $* " in
+        *" radio wifi on "*|*" radio wifi off "*) note ;;
+        *" radio wifi "*) echo enabled ;;
+        *" monitor "*) exec sleep infinity ;;
+        *" TYPE,STATE,CONNECTION,DEVICE "*) echo "wifi:connected:Lantern:wlan0"; echo "loopback:connected (externally):lo:lo" ;;
+        *" -t "*" device wifi list "*) echo "*:Lantern:82:WPA2"; echo " :Harbour:61:WPA2"; echo " :Orchard:34:" ;;
+        *" device wifi list "*) echo "IN-USE  SSID     SIGNAL  SECURITY"; echo "*       Lantern  82      WPA2" ;;
+        *" NAME,TYPE,DEVICE,STATE "*) echo "Lantern:802-11-wireless:wlan0:activated" ;;
+        *) note ;;
+    esac
+    exit 0
+fi
+verb=
+for word in "$@"; do case $word in -*) ;; *) verb=$word; break ;; esac; done
+question=
+case $name:$verb in
+    systemctl:|systemctl:is-*|systemctl:show|systemctl:show-environment|systemctl:status|systemctl:list-*|systemctl:cat|systemctl:get-default|systemctl:help) question=1 ;;
+    loginctl:|loginctl:list-*|loginctl:show-*|loginctl:*-status) question=1 ;;
+    brightnessctl:|brightnessctl:g|brightnessctl:get|brightnessctl:m|brightnessctl:max|brightnessctl:i|brightnessctl:info) question=1 ;;
+    powerprofilesctl:|powerprofilesctl:get|powerprofilesctl:list|powerprofilesctl:version|powerprofilesctl:list-*) question=1 ;;
+esac
+if [ -n "$question" ]; then
+    [ -x "/usr/bin/$name" ] || { echo "$name: not installed" >&2; exit 127; }
+    exec "/usr/bin/$name" "$@"
+fi
+note
+[ "$name" = pkexec ] && exit 126      # as when the password question is dismissed
+exit 0

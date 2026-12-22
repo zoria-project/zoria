@@ -249,6 +249,33 @@ class ShellLockRules(unittest.TestCase):
             self.assertEqual(log.read_text(), "https://example.org/a b\n")
         self.assertIn("HERE / 'nowhere'", (ROOT / "tests/run.py").read_text())
 
+    def test_no_test_changes_this_machine(self):
+        """A click that misses in a test must not turn the computer off, lock it, dim it or show the name of its network."""
+        import tempfile
+        real = lambda name: shutil.which(name, path="/usr/bin") is not None
+        with tempfile.TemporaryDirectory() as d:
+            env = {"PATH": f"{ROOT / 'tests/bin'}:/usr/bin", "ZORIA_WORK": d}
+            run = lambda *a: subprocess.run(a, env=env, capture_output=True, text=True)
+            for name in ("systemctl", "loginctl", "brightnessctl", "powerprofilesctl", "pkexec", "nmcli"):
+                for folder in ("tests/bin", "tests/nowhere"):
+                    self.assertEqual((ROOT / folder / name).resolve(), ROOT / "tests/nowhere/machine")
+            # nothing here may reach the real programs even if the stand-in is wrong: a verb they do not know
+            for call in (["systemctl", "--user", "no-such-verb"], ["loginctl", "no-such-verb"], ["brightnessctl", "-q", "no-such-verb"],
+                         ["powerprofilesctl", "no-such-verb"]):
+                self.assertEqual(run(*call).returncode, 0, call)
+            self.assertEqual(run("pkexec", "true").returncode, 126)
+            self.assertEqual(run("nmcli", "radio", "wifi", "off").stdout, "")
+            noted = (Path(d) / "machine.calls").read_text().splitlines()
+            self.assertEqual(noted, ["systemctl --user no-such-verb", "loginctl no-such-verb", "brightnessctl -q no-such-verb",
+                                     "powerprofilesctl no-such-verb", "pkexec true", "nmcli radio wifi off"])
+            self.assertIn("wifi:connected:Lantern:", run("nmcli", "-t", "-f", "TYPE,STATE,CONNECTION,DEVICE", "device").stdout)
+            if real("systemctl"):
+                self.assertIn("systemd", run("systemctl", "--version").stdout)
+        text = (ROOT / "tests/nowhere/machine").read_text()
+        asks = text[text.index("case $name:$verb in"):text.index("esac", text.index("case $name:$verb in"))]
+        for verb in ("poweroff", "reboot", "suspend", "hibernate", "halt", "lock-session", "terminate", "set", "start", "stop"):
+            self.assertNotRegex(asks, rf"[a-z]:{verb}\b")
+
     def test_every_reload_waits_for_the_unlock(self):
         for p in qml_files():
             if p.name == "ShellLock.qml":
