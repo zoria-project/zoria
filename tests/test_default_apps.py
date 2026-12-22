@@ -101,7 +101,7 @@ class DefaultApps(unittest.TestCase):
     def test_the_page_picks_and_never_asks_for_a_name(self):
         page = (ROOT / "modules/settings/DefaultAppsPage.qml").read_text()
         self.assertIn("DefaultApps.choose(kindRow.modelData, option.modelData.id)", page)
-        self.assertIn('here: !root.searching && root.group === "DEFAULT APPS"; sourceComponent: DefaultAppsPage {}', (ROOT / "modules/panels/SettingsPanel.qml").read_text())
+        self.assertIn('here: root.on("DEFAULT APPS"); sourceComponent: DefaultAppsPage {}', (ROOT / "modules/panels/SettingsPanel.qml").read_text())
         self.assertNotIn("(.desktop ID)", (ROOT / "tools/helper/settings.cpp").read_text())
 
 

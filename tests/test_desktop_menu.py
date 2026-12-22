@@ -26,7 +26,7 @@ import qs.services
 import qs.config
 import qs.modules.panels
 ShellRoot {
-    SettingsPanel { id: panel; group: "BEHAVIOUR" }
+    SettingsPanel { id: panel; group: "WORKSPACES" }
     readonly property var terms: WorkspaceTerms
     function findEditor(item) {
         if (item.objectName === "desktopMenuEditor") return item
@@ -60,13 +60,15 @@ ShellRoot {
                 console.log("editor works")
                 Config.surfaceStyle = "glass"
                 Config.barStyle = "taskbar"
+                panel.group = "BEHAVIOUR"                       // the Control Panel's own page of it
             }
             if (tick === 2 && panel.aero && e) {
                 e.expanded = true
                 e.toggle("files")
                 if (labels() === "Desktop Terminal…|Home Folder") console.log("aero works")
             }
-            if (tick === 3) Qt.quit()
+            if (tick === 3) Config.surfaceStyle = "flat"
+            if (tick === 4) { if (!panel.aero && panel.group === "WORKSPACES" && findEditor(panel.contentItem)) console.log("back works"); Qt.quit() }
         }
     }
 }
@@ -81,6 +83,7 @@ ShellRoot {
                 word in line for word in ("TypeError", "ReferenceError", "Binding loop", "caused by", "DesktopMenuEditor", "works"))]
             self.assertIn("editor works", result.stdout, issues[:8])
             self.assertIn("aero works", result.stdout, issues[:8])
+            self.assertIn("back works", result.stdout, issues[:8])               # out of the Control Panel: the page that has it now
             self.assertFalse([line for line in issues if "works" not in line][:4])
             saved = next(root.rglob("settings.json"))
             self.assertEqual(json.loads(saved.read_text())["config.desktopMenuItems"], ["workspaceTerminal", "files"])

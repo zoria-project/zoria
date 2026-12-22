@@ -44,6 +44,8 @@ FloatingPanel {
         group = target
         restoringPage = false
     }
+    // CIRRUS has pages the others do not, and the other way round: a preset changed under the open window keeps the place
+    onAeroChanged: if (!aero) group = group === "AERO HOME" ? "PRESETS" : Pages.page(group)
     headerToolsVisible: !aeroHome
     Connections {
         target: Settings
