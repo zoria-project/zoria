@@ -442,7 +442,7 @@ public:
             {"bookmarks", "Ctrl+Shift+O", [this] { toggleDrawer("bookmarks"); }, true},
             {"downloads", "Ctrl+J", [this] { toggleDrawer("downloads"); }, true},
             {"bookmark this page", "Ctrl+D", [this] { bookmark(); }},
-            {"bring bookmarks over from Firefox", "", [this] { bringOver(); }},
+            {"bring bookmarks and history over from another browser", "", [this] { openDrawer("another browser"); }},
             {"—", "", {}, true},
             {"find on the page", "Ctrl+F", [this] { openFind(); }, true},
             {"print", "Ctrl+P", [this] { print(); }, true},
@@ -1270,7 +1270,7 @@ public:
     void closeDrawer() { drawer->hide(); if (view()) view()->setFocus(); escapeWanted(); }
     void fillDrawer() {
         if (drawer->isHidden() && !drawer->isVisibleTo(this)) return;
-        std::vector<Row> r = drawerPage == "history" ? historyRows() : drawerPage == "bookmarks" ? bookmarkRows() : drawerPage == "downloads" ? downloadRows() : settingRows();
+        std::vector<Row> r = drawerPage == "history" ? historyRows() : drawerPage == "bookmarks" ? bookmarkRows() : drawerPage == "downloads" ? downloadRows() : drawerPage == "another browser" ? bringRows() : settingRows();
         drawerRows->set(std::move(r));
     }
     // a deletion that cannot be taken back is pressed twice
@@ -1334,23 +1334,59 @@ public:
                       {"×", [this, url] { Marks all = loadBookmarks(); all.removeIf([&](auto& m) { return m.first == url; }); saveBookmarks(all); fillDrawer(); onUrlShown(); }, true}};
             rows.push_back(r);
         }
-        if (rows.empty()) { Row r; r.text = drawerFind->text().isEmpty() ? "none yet: Ctrl+D on any page" : "nothing like that"; rows.push_back(r); }
+        if (rows.empty()) {
+            Row r;
+            r.text = drawerFind->text().isEmpty() ? "none yet: Ctrl+D on any page" : "nothing like that";
+            rows.push_back(r);
+            if (drawerFind->text().isEmpty()) { r.text = "bring them over from another browser", r.right = "▸", r.run = [this] { openDrawer("another browser"); }; rows.push_back(r); }
+        }
         return rows;
     }
-    void bringOver() {
-        auto of = bring::firefox();
-        if (of.isEmpty()) { tell("no Firefox was found here"); return; }
-        if (of.size() == 1) { bringFrom(of[0]); return; }
-        QList<QPair<QString, std::function<void()>>> each;
-        for (auto& p : of) each << qMakePair(p.name, std::function<void()>([this, p] { bringFrom(p); }));
-        choose(each);
+    // ---------------------------------------------------------------- from another browser, and to one
+    std::vector<Row> bringRows() {
+        std::vector<Row> rows{Row::heading("bookmarks and history of")};
+        for (const bring::Source& s : bring::sources()) {
+            Row r;
+            r.text = s.name, r.dim = s.profile;
+            r.acts = {{"bring over", [this, s] {
+                           QApplication::setOverrideCursor(Qt::WaitCursor);
+                           bring::Found f = bring::read(s);
+                           QApplication::restoreOverrideCursor();
+                           brought(s.name, f);
+                       }}};
+            rows.push_back(r);
+        }
+        if (rows.size() == 1) { Row r; r.text = "no other browser was found here"; rows.push_back(r); }
+        rows.push_back(Row::heading("a file of bookmarks"));
+        Row in, out;
+        in.text = "bring over a bookmarks.html…", in.run = [this] {
+            QString f = QFileDialog::getOpenFileName(this, "Bookmarks", QDir::homePath(), "Bookmarks (*.html *.htm)"), text;
+            bool ok = false;
+            if (!f.isEmpty()) text = readText(f, &ok);
+            if (f.isEmpty()) return;
+            bring::Found found;
+            if (ok) found.marks = bring::fromHtml(text); else found.missed << "file";
+            brought(QFileInfo(f).fileName(), found);
+        };
+        out.text = "write yours to one…", out.dim = "every browser reads it", out.run = [this] {
+            QString f = QFileDialog::getSaveFileName(this, "Bookmarks", QDir::homePath() + "/bookmarks.html", "Bookmarks (*.html)");
+            if (!f.isEmpty()) tell(writeText(f, bring::toHtml(loadBookmarks())) ? QString("%L1 bookmarks written").arg(loadBookmarks().size()) : "could not write " + f);
+        };
+        rows.push_back(in), rows.push_back(out);
+        return rows;
     }
-    void bringFrom(const bring::Profile& p) {
-        Marks found;
-        if (!bring::read(p.file, found)) { tell("Firefox's bookmarks could not be read"); return; }
-        bring::Sum n = bring::keep(found);
-        tell(n.came + n.had == 0 ? QString("Firefox has no bookmarks") : QString("%L1 came from Firefox, %L2 were here already").arg(n.came).arg(n.had), 8000);
-        if (n.came) for (Window* w : all) for (Tab* t : w->tabs()) if (t->view && !t->asleep && t->url.toString() == HOME_URL) t->view->reload();     // it shows them
+    void brought(const QString& from, const bring::Found& f) {
+        bring::Sum n = bring::keep(f, b->history);
+        if (n.pages) b->historyChanged();
+        QStringList is;
+        if (n.marks) is << QString("%L1 %2").arg(n.marks).arg(n.marks == 1 ? "bookmark" : "bookmarks");
+        if (n.pages) is << QString("%L1 %2 of history").arg(n.pages).arg(n.pages == 1 ? "page" : "pages");
+        QString s = is.isEmpty() ? "nothing new" : is.join(" and ") + " came";
+        if (n.had) s += QString(", %L1 were here already").arg(n.had);
+        if (!f.missed.isEmpty()) s = (n.marks + n.pages + n.had ? s + "; " : QString()) + "its " + f.missed.join(" and ") + " could not be read";
+        s = from + ": " + s;
+        tell(s, 8000);
+        if (n.marks) for (Window* w : all) for (Tab* t : w->tabs()) if (t->view && !t->asleep && t->url.toString() == HOME_URL) t->view->reload();     // it shows them
         fillDrawer(), onUrlShown();
     }
     std::vector<Row> downloadRows() {
@@ -1458,8 +1494,8 @@ public:
             tell("cookies forgotten; the rest goes at the next start");
         })};
         line("pictures and scripts kept for speed", "", {}).acts = {twice("cache", "forget", [this] { b->profile->clearHttpCache(); tell("forgotten"); })};
-        rows.push_back(Row::heading("bookmarks"));
-        line("bring them over from Firefox", "", [this] { bringOver(); });
+        rows.push_back(Row::heading("another browser"));
+        line("bring bookmarks and history over", "▸", [this] { openDrawer("another browser"); });
         rows.push_back(Row::heading("the desktop"));
         if (QStandardPaths::locate(QStandardPaths::ApplicationsLocation, APP ".desktop").isEmpty()) { Row r; r.text = "links open in another browser", r.dim = "TRAWL has no menu entry here"; rows.push_back(r); }
         else {

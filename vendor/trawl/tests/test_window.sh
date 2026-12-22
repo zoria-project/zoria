@@ -1,6 +1,6 @@
 #!/bin/sh
 # test_window.sh — TRAWL's window from the inside (test_window.cpp), the ad blocker's rules (test_blocker.cpp) and what is
-# brought over from Firefox (test_bring.cpp): offscreen, in folders of their own. Nothing outside this machine is asked for anything.
+# brought over from other browsers (test_bring.cpp): offscreen, in folders of their own. Nothing outside this machine is asked for anything.
 set -eu
 cd "$(dirname "$0")/.."
 d=$(mktemp -d)

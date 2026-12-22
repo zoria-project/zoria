@@ -2998,7 +2998,8 @@ GLOAM (58, 60) are outside this count.
        shipped): 87 000 rules read in 26 ms, 3 µs an address, 8 ms of hiding a page; by site, with a count. Not done:
        rules that run scripts (what YouTube's ads need).
     3. **Comforts.** Done 2026-12-22: two pages side by side (Ctrl+Shift+E), reading mode (Ctrl+Alt+R),
-       bookmarks brought from Firefox (settings). Being made: passwords from LOCKET (filled only when picked, never kept by TRAWL).
+       bookmarks and history
+       brought from Firefox, Chromium and their kin, bookmarks from and to a bookmarks.html (settings; tried on made-up profiles only). Being made: passwords from LOCKET (filled only when picked, never kept by TRAWL).
     4. **With the shell and the system** (the user, 2026-12-22: "daj też integracje z shellem i systemem jako punkt"):
        - the launcher finds TRAWL's open tabs, bookmarks and history (never a private window's); Enter goes to the tab;
        - the bar's music card for what plays in a tab (the engine can announce it by MPRIS): called TRAWL, a press

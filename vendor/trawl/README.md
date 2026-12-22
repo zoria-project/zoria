@@ -7,7 +7,8 @@ Web browser for project [ZORIA](https://github.com/zoria-project/zoria). Runs on
 Tabs at the side, as a tree, in groups. One field for addresses, tabs, history and commands (Ctrl+L). Ads and trackers
 stopped by the usual lists. Two pages side by side (Ctrl+Shift+E), reading mode (Ctrl+Alt+R). Private windows,
 permissions by site, downloads, PDF, developer tools.
-Bookmarks can be brought over from Firefox (settings, Ctrl+,).
+Bookmarks and history can be brought over from Firefox, Chromium and their kin (settings, Ctrl+,), bookmarks also from and
+to a `bookmarks.html`.
 
 ```sh
 sudo pacman -S --needed qt6-webengine
