@@ -2980,8 +2980,9 @@ GLOAM (58, 60) are outside this count.
     Tests: `tests/test_things.py`, `tests/things.py` (Wayfire).
 
 215. **Done 2026-12-22. Your identity in GHOST** (the user: "daj do panelu ghost opcjonalną tożsamość i do launchera"; the
-     scan picked from three sketches, then the launcher's with one scanner in the window). Your picture as points between
-     corner marks with one pass of the beam, and what the system knows of you: name, login, machine, uptime.
+     scan picked from three sketches, then the launcher's with one scanner in the window). Your picture in grey with
+     faint scan lines (points at first: "awatar w launcherze i control panelu ma za mocny efekt"; the photograph
+     picked from four strengths) between corner marks with one pass of the beam, and what the system knows of you: name, login, machine, uptime.
     - CONTROL: a strip under the title (`config.controlScan`, off unless asked for; the tonal CONTROL greets instead).
     - The palette launcher: the card became a part of the window, top to bottom behind one line. Its picture is a choice
       (`config.launcherScanShows`): the program's icon, your portrait, or your portrait until you type or pick a row.

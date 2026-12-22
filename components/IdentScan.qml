@@ -1,5 +1,5 @@
-// IdentScan.qml — your picture (services/Avatar.qml) as the lock screen's scan: points between corner marks, one pass of the
-// beam when it is shown (scan()). Without a picture it is your initial. A click chooses another picture. With reduced
+// IdentScan.qml — your picture (services/Avatar.qml) as a scan: the photograph in the preset's ink with faint scan lines,
+// between corner marks, one pass of the beam when it is shown (scan()). Points hid a face this small. Without a picture it is your initial. A click chooses another picture. With reduced
 // motion there is no beam.
 import QtQuick
 import QtQuick.Window
@@ -9,7 +9,7 @@ import qs.services
 Item {
     id: root
     property int side: 84
-    // a point is one pixel of the screen (two on a screen drawn at twice the size): larger ones smear a face this small
+    // a row is one pixel of the screen (two on a screen drawn at twice the size)
     readonly property real cell: Math.max(1, Math.round(Screen.devicePixelRatio)) / Screen.devicePixelRatio
     readonly property int cells: Math.floor((side - 8) / cell)
     property real beam: -1
@@ -30,9 +30,9 @@ Item {
     }
 
     Brackets { arm: Math.round(root.side / 9); inset: 0 }
-    Item {                                      // drawn off the screen: only its points are shown
+    Item {                                      // drawn off the screen: only the scan of it is shown
         id: face
-        width: root.side; height: root.side
+        width: points.width; height: width      // a pixel of it for a pixel of the scan
         Image {
             id: picture
             anchors.fill: parent
@@ -64,7 +64,9 @@ Item {
         property color faint: Theme.fgFaint
         property real cells: root.cells
         property real beam: root.beam
-        fragmentShader: "face-points.frag.qsb"
+        // dark ink on a light ground: the dark places take it (the initial is a shape, not a photograph)
+        property real flip: picture.status === Image.Ready && Theme.fg.hslLightness < 0.5 ? 1 : 0
+        fragmentShader: "portrait-scan.frag.qsb"
     }
     Rectangle {
         visible: root.beam >= 0
