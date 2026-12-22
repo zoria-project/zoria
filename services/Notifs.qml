@@ -105,14 +105,18 @@ Singleton {
     property var replyFrom: null                      // who it is from, for when the application takes the notice back
     readonly property var chatApps: ["vesktop", "discord", "discordcanary", "discordptb", "equibop", "legcord"]
 
-    component Receipt: QtObject {                     // what is left of a reply: it stands where its notice stood
-        readonly property bool isReceipt: true
-        property string appName
-        property string who
-        property string text
-        property string mode                          // sent | opening | opened | copied | lost
+    // What is left of a reply: it stands where its notice stood. Not a named inline component: a running shell that takes
+    // this file up anew does not find such a type ("Receipt is not a type") and stays as it was.
+    Component {
+        id: receiptMaker
+        QtObject {
+            readonly property bool isReceipt: true
+            property string appName
+            property string who
+            property string text
+            property string mode                      // sent | opening | opened | copied | lost
+        }
     }
-    Component { id: receiptMaker; Receipt {} }
 
     function opensChat(n) {                        // its conversation opens with the notice's own action
         return !!n && !n.isReceipt && !n.hasInlineReply && chatApps.indexOf(groupKey(n).split(".").pop()) >= 0
