@@ -123,6 +123,23 @@ class Scanner(unittest.TestCase):
         wins = jhelper("scan", "windows", "wayfire", stdin=json.dumps({"views": views, "outputs": outputs}))["windows"]
         self.assertEqual({w["id"]: w["front"] for w in wins}, {"3": 0, "2": 1, "1": 2})
 
+    def test_what_lies_under_a_carried_file(self):
+        def under(x, y, backend="hyprland", **lists):
+            return jhelper("carry", "under", backend, str(x), str(y), stdin=json.dumps(lists))
+        clients = [self.client("0xa", 0, 1, 10, 20, title="below"), self.client("0xb", 0, 1, 100, 20, title="above", floating=True),
+                   self.client("0xc", 1, 5, 2000, 50, title="other screen")]
+        at = {"clients": clients, "monitors": self.MONS}
+        self.assertEqual(under(150, 100, **at)["window"]["title"], "above")      # the one on top, not the one behind it
+        self.assertEqual(under(50, 100, **at)["window"]["title"], "below")
+        there = under(2100, 100, **at)                                           # places are the screen's own
+        self.assertEqual((there["output"], there["x"], there["window"]["title"], there["window"]["x"]), ("DP-2", 180, "other screen", 80))
+        self.assertEqual((under(700, 700, **at)["window"], under(700, 700, **at)["output"]), (None, self.MONS[0]["name"]))
+        self.assertIsNone(under(1920 + 2100, 100, **at)["window"])               # past the edge of the scaled screen: nowhere
+        self.assertEqual(under(1920 + 2100, 100, **at)["output"], "")
+        out = under(300, 150, "wayfire", outputs=[{"id": 1, "name": "W", "geometry": {"x": 0, "y": 0, "width": 1280, "height": 720}, "workspace": {}}],
+                    views=[{"id": 4, "role": "toplevel", "title": "t", "app-id": "foot", "output-id": 1, "geometry": {"x": 200, "y": 100, "width": 300, "height": 200}}])
+        self.assertEqual((out["output"], out["window"]["app"], out["window"]["w"]), ("W", "foot", 300))
+
     def test_hyprland_windows_know_which_lies_over_which(self):
         monitors = [{"id": 0, "name": "DP-1", "x": 0, "y": 0, "width": 1280, "height": 720, "scale": 1, "activeWorkspace": {"id": 1}}]
 

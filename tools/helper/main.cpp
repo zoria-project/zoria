@@ -7,6 +7,7 @@
 //   zoria-helper idle     swayidle with the desktop's idle policy           (idle.cpp)
 //   zoria-helper agenda   your events from local calendars                  (agenda.cpp)
 //   zoria-helper find     files by their names, for the launcher            (find.cpp)
+//   zoria-helper carry    what lies under a file carried out of it          (carry.cpp)
 #include "apps.hpp"
 #include "common.hpp"
 #include "parts.hpp"
@@ -85,6 +86,7 @@ int main(int argc, char** argv) {
     if (part == "styx") return styx::main(args);
     if (part == "agenda") return agenda::main(args);
     if (part == "find") return finder::main(args);
+    if (part == "carry") return carry::main(args);
     if (part == "sched") return sched::main(args);
     if (part == "plugins") return plugins::main(args);
     if (part == "shell-icons") return shellicons::main(args);

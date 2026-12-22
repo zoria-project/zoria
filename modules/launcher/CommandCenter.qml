@@ -546,7 +546,9 @@ Item {
                             acceptedButtons: Qt.LeftButton | Qt.RightButton
                             cursorShape: Qt.PointingHandCursor
                             onEntered: byPointer()
-                            onPositionChanged: byPointer()
+                            onPositionChanged: ev => { byPointer(); root.launcher.carry.moved(srMouse, ev) }
+                            preventStealing: srRow.modelData.kind === "file"
+                            onPressed: ev => root.launcher.carry.pressed(srRow.modelData, ev)
                             function byPointer() { if (Keep.moved(root.pointer, mapToItem(null, mouseX, mouseY))) root.launcher.current = srRow.index }
                             onClicked: ev => {
                                 root.launcher.current = srRow.index

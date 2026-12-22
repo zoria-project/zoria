@@ -85,6 +85,17 @@ js::Value call(const std::string& method, const js::Value& data, bool* ok) {
     return v;
 }
 
+// a call whose connection stays open, for what lives as long as it does (a key bound for a moment); -1: refused
+int hold(const std::string& method, const js::Value& data) {
+    int fd = connectUnix(socketPath());
+    if (fd < 0) return -1;
+    std::string body;
+    if (sendAll(fd, frame(js::dump(js::Value::object().set("method", method).set("data", data)))) && readFrame(fd, body) && js::parse(body)["error"].isNull()) return fd;
+    close(fd);
+    return -1;
+}
+bool next(int fd, std::string& body) { return readFrame(fd, body); }
+
 // every event (or only these) as it comes; `each` gets the raw text and says whether to go on
 static void watchEvents(const std::vector<std::string>& events, const std::function<bool(const std::string&)>& each) {
     int fd = connectUnix(socketPath());

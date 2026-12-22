@@ -36,9 +36,16 @@ PanelWindow {
     }
 
     WlrLayershell.namespace: "zoria-launcher"
-    BackgroundEffect.blurRegion: root.glassStart ? startGlass.blurRegion : null
+    BackgroundEffect.blurRegion: root.glassStart && !carry.out ? startGlass.blurRegion : null
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: opened ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+
+    // a file on its way out of the list: nothing of the launcher is seen, and the pointer goes through it (Carry.qml)
+    property alias carry: carry
+    Carry { id: carry }
+    contentItem.opacity: carry.out ? 0 : 1
+    mask: carry.out ? nowhere : null
+    Region { id: nowhere }
 
     // what is asked: the typed text, after "~/Folder<TAB>" when the search is inside a folder (FolderLabel.qml)
     property string query: ""
@@ -771,7 +778,7 @@ PanelWindow {
     GlassUnder {                                   // Wayfire: the blur under the glass start menu only
         id: startUnder
         screen: root.screen
-        wanted: root.glassStart && root.opened && root.cornerMode
+        wanted: root.glassStart && root.opened && root.cornerMode && !carry.out
         area: Qt.rect(card.x, card.y, card.width, card.height)
     }
 
@@ -947,6 +954,7 @@ PanelWindow {
                             color: Theme.fgFaint
                             font.pixelSize: Theme.fontNormal
                         }
+                        Keys.onReleased: ev => root.carry.keyUp(ev)
                         Keys.onPressed: ev => {
                             const ctrl = ev.modifiers & Qt.ControlModifier
                             if (ev.key === Qt.Key_Escape) {
@@ -1345,6 +1353,9 @@ PanelWindow {
                                         root.selectedCategory = classicRow.modelData.name
                                 }
                                 acceptedButtons: Qt.LeftButton | Qt.RightButton
+                                preventStealing: classicRow.modelData.kind === "file"
+                                onPressed: ev => root.carry.pressed(classicRow.modelData, ev)
+                                onPositionChanged: ev => root.carry.moved(classicMouse, ev)
                                 onClicked: ev => {
                                     if (ev.button === Qt.RightButton) { if (classicRow.modelData.kind === "app") root.appMenuAt(classicRow.modelData.entry, classicMouse, ev) }
                                     else root.acceptClassic(classicRow.index)
@@ -1404,6 +1415,7 @@ PanelWindow {
                                     input.cursorPosition = input.text.length
                                     if (!root.classicHome) Qt.callLater(() => input.forceActiveFocus())
                                 }
+                                Keys.onReleased: ev => root.carry.keyUp(ev)
                                 Keys.onPressed: ev => {
                                     if (ev.key === Qt.Key_Escape) { Ui.launcher = false; ev.accepted = true }
                                     else if (ev.key === Qt.Key_Backspace && text === "" && root.folder !== "") { root.leaveFolder(); ev.accepted = true }
@@ -1722,6 +1734,9 @@ PanelWindow {
                         anchors.fill: parent
                         hoverEnabled: true
                         acceptedButtons: Qt.LeftButton | Qt.RightButton
+                        preventStealing: rowItem.kind === "file"
+                        onPressed: ev => root.carry.pressed(rowItem.modelData, ev)
+                        onPositionChanged: ev => root.carry.moved(rowMouse, ev)
                         onClicked: ev => {
                             if (ev.button === Qt.RightButton) { root.thingMenu(rowItem.modelData, rowMouse.mapToItem(null, ev.x, ev.y)); return }
                             root.accept(rowItem.index)

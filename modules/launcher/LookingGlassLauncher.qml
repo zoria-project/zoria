@@ -571,7 +571,9 @@ Item {
                     acceptedButtons: Qt.LeftButton | Qt.RightButton
                     cursorShape: Qt.PointingHandCursor
                     onEntered: if (!root.searching) root.menuIndex = rowItem.index; else byPointer()
-                    onPositionChanged: if (root.searching) byPointer()
+                    onPositionChanged: ev => { if (root.searching) byPointer(); root.launcher.carry.moved(rowMouse, ev) }
+                    preventStealing: rowItem.isSearchRaw && rowItem.itemObj.kind === "file"
+                    onPressed: ev => root.launcher.carry.pressed(rowItem.isSearchRaw ? rowItem.itemObj : null, ev)
                     function byPointer() { if (Keep.moved(root.pointer, mapToItem(null, mouseX, mouseY))) root.searchIndex = rowItem.index }
                     onClicked: ev => {
                         if (root.searching) root.searchIndex = rowItem.index

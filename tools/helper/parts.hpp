@@ -9,6 +9,8 @@
 namespace wf {
 std::string socketPath();
 js::Value call(const std::string& method, const js::Value& data, bool* ok);
+int hold(const std::string& method, const js::Value& data);          // the connection stays open: what is bound lives as long
+bool next(int fd, std::string& body);                                // the next message on it
 int main(const std::vector<std::string>& args);
 }  // namespace wf
 
@@ -48,6 +50,7 @@ namespace paste { int main(const std::vector<std::string>& args); }
 namespace styx { int main(const std::vector<std::string>& args); }
 namespace agenda { int main(const std::vector<std::string>& args); }
 namespace finder { int main(const std::vector<std::string>& args); }
+namespace carry { int main(const std::vector<std::string>& args); }
 namespace sched { int main(const std::vector<std::string>& args); }
 namespace plugins { int main(const std::vector<std::string>& args); }
 namespace shellicons { int main(const std::vector<std::string>& args); }

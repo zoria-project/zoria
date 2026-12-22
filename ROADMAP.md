@@ -3110,3 +3110,11 @@ GLOAM (58, 60) are outside this count.
      for the same words in the whole home folder. A folder's name with a space in it is never cut while a longer one may be meant
      (`tools/helper/find.cpp`). In every look with a field, also the two-pane menu, which now begins empty each time and keeps the
      selected row when something is found late. Tests: `tests/launcher_files.py`, `tests/test_find.py`.
+229. **Done 2026-12-23. A file goes from the launcher straight into a window** (the user: "ta, wariant ze znikającym launcherem", from a
+     mockup of two). A file's or folder's row, held and moved, hangs by the pointer; the launcher is gone from sight, and the window
+     it would go to has a frame and its name. The program gets the file's address and decides (a chat attaches it, WELES opens it);
+     the file stays where it is, and a script is never run. Beside the windows, or Esc: the launcher is back with the same words.
+     In every look with rows (`modules/launcher/Carry.qml`). The shell cannot see the pointer meanwhile, so `zoria-helper carry` asks
+     Hyprland or Wayfire; on labwc and KDE the name by the pointer is all there is. Wayfire keeps Esc from everyone during a drag, so
+     the key is bound for that long. Hyprland does not say whether a window took the file: over a window the launcher closes, also
+     when the program refused it. Tests: `tests/launcher_drag.py` (Wayfire), `tests/test_helper.py`; Hyprland was checked by hand.
