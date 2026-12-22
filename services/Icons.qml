@@ -148,9 +148,11 @@ Singleton {
     function resolve(iconName, cls) {
         let p = own(iconName, cls)
         if (p !== "") return p
+        const c = String(cls || "").trim()
+        // the entry guessed for a program of ours that has none installed yet is another one's (Settings, for STRATA)
+        if (shipped.indexOf(c) >= 0) return lookupSingle(c)
         p = lookupSingle(iconName)
         if (p !== "") return p
-        const c = String(cls || "").trim()
         if (c === "") return ""
         const tail = c.indexOf(".") >= 0 ? c.split(".").pop() : c
         const head = c.split("-")[0]

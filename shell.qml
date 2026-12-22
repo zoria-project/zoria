@@ -343,7 +343,7 @@ ShellRoot {
         // ROADMAP 70: an application on the desktop, a picture of your own for it, and what a right click on it offers
         function deskShortcut(id: string, on: bool): void { Icons.setOnDesk(id, on) }
         function ownIcon(id: string, path: string): void { Icons.setOwn(id, path) }
-        function iconOf(id: string): string { const e = DesktopEntries.byId(id); return Icons.resolve(e ? e.icon : "", id) }
+        function iconOf(id: string): string { const e = DesktopEntries.byId(id) || DesktopEntries.heuristicLookup(id); return Icons.resolve(e ? e.icon : "", id) }
         function appMenu(id: string): string { return JSON.stringify(Icons.appMenu(DesktopEntries.byId(id)).map(i => i ? i.label : "-")) }
         // TASKS as it lists them (ROADMAP 63): the previous window first, each with the workspace it is on
         function taskList(): string { return JSON.stringify(Windows.byRecency(Windows.windows).filter(w => w.id !== Windows.tasksFrom).map(w => ({ title: String(w.id.title), app: w.cls, place: Windows.workspaceLabel(w.id), minimized: Windows.isMinimized(w.id) }))) }

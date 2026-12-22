@@ -71,6 +71,7 @@ def main():
         check(strata() == {}, "nothing of it runs before it is asked for")
         ipc("panel", "open", "strata")
         check(wait(lambda: strata().get("day") == today), "the panel opens its window, on today")
+        check(ipc("action", "iconOf", "zoria-strata").endswith("/zoria-strata.svg"), "with its own picture")
         check(wait(lambda: strata().get("songs") is True), "it knows what the shell keeps")
         check(strata()["entries"] == str(words), "and where the words go")
         check(wait(lambda: strata().get("open") == 2), "the tasks and habits are there")
