@@ -18,7 +18,9 @@ WHEN = {
     "Pojutrze": ["2026-12-24", ""], "we wtorek 15:00": ["2026-12-29", "15:00"], "wtorek 17:00": ["2026-12-22", "17:00"], "in 2026-12-31, 8:00": ["2026-12-31", "08:00"],
     "2020-01-01": [None, ""], "2026-13-40": [None, ""], "at 25:00 or 9:75": [None, ""], "sundayish": [None, ""], "nic": [None, ""], "": [None, ""],
     "w środę": ["2026-12-23", ""], "do niedzieli": ["2026-12-27", ""], "on Monday": ["2026-12-28", ""], "w sobotę i w piątek": ["2026-12-26", ""],
+    "call Ada the day after tomorrow 9:00": ["2026-12-24", "09:00"], "Day after tomorrow": ["2026-12-24", ""], "the day after": [None, ""],
 }
+LEFT = {20000: "1 min", 3570000: "1 h 0 min", 3600000: "1 h 0 min", 21580000: "6 h 0 min", 21540000: "5 h 59 min", 86399000: "24 h 0 min"}      # never "5 h 60 min"
 PIECES = {
     "see https://example.org/plan.pdf.": ["https://example.org/plan.pdf"], "(https://en.wikipedia.org/wiki/Hare_(animal))": ["https://en.wikipedia.org/wiki/Hare_(animal)"],
     "/home/a/x.txt and ~/b/c.md:4": ["/home/a/x.txt", "~/b/c.md:4"], "and/or/not": [], "ftp://a.b/c": [], "https:// no": [], "1/2/3 a/b": [], "<a href=\"x\">": [],
@@ -35,13 +37,15 @@ QtObject {{ Component.onCompleted: {{
     const now = new Date(2026, 11, 22, 16, 0)
     const w = {json.dumps(list(WHEN))}.map(t => {{ const f = When.find(t, now); return [f.day ? Qt.formatDate(f.day, "yyyy-MM-dd") : null, f.at] }})
     const p = {json.dumps(list(PIECES))}.map(t => When.pieces(t))
-    console.log("OUT" + JSON.stringify([w, p])); Qt.quit()
+    const l = {json.dumps(list(LEFT))}.map(ms => When.left(ms))
+    console.log("OUT" + JSON.stringify([w, p, l])); Qt.quit()
 }} }}''')
             r = subprocess.run([RUN, f"{d}/t.qml"], env={"PATH": os.environ["PATH"], "HOME": d, "XDG_RUNTIME_DIR": d, "QT_QPA_PLATFORM": "offscreen", "QT_FORCE_STDERR_LOGGING": "1"}, capture_output=True, text=True, timeout=30)
         self.assertIn("OUT", r.stderr, r)
-        when, pieces = json.loads(r.stderr.split("OUT", 1)[1].splitlines()[0])
+        when, pieces, left = json.loads(r.stderr.split("OUT", 1)[1].splitlines()[0])
         for (text, want), got in zip(WHEN.items(), when):
             self.assertEqual(got, want, text)
+        self.assertEqual(left, list(LEFT.values()))
         for (text, want), got in zip(PIECES.items(), pieces):
             self.assertEqual([p[1] for p in got if p[1]], want, text)
             self.assertEqual("".join(p[0] for p in got), text, "nothing of the text is lost")

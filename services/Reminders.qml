@@ -5,6 +5,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "when.js" as When
 
 Singleton {
     id: root
@@ -80,8 +81,7 @@ Singleton {
         if (left <= 0) return "now"
         const d = new Date(r.at)
         const hhmm = String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0")
-        if (left < 3600000) return Math.max(1, Math.round(left / 60000)) + " min · " + hhmm
-        if (left < 86400000) return Math.floor(left / 3600000) + " h " + Math.round(left % 3600000 / 60000) + " min · " + hhmm
+        if (left < 86400000) return When.left(left) + " · " + hhmm
         return Math.round(left / 86400000) + " d · " + hhmm
     }
 

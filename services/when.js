@@ -15,7 +15,8 @@ function find(text, now) {
     const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
     const plus = n => new Date(today.getFullYear(), today.getMonth(), today.getDate() + n)
     let day = null, at = "", weekday = false
-    for (const raw of String(text).slice(0, 2000).toLowerCase().split(/[\s,;()"„”]+/)) {
+    const said = String(text).slice(0, 2000).toLowerCase().replace(/\b(?:the )?day after tomorrow\b/g, "pojutrze")
+    for (const raw of said.split(/[\s,;()"„”]+/)) {
         const word = raw.replace(/[.!?:]+$/, "")
         const clock = /^(\d{1,2}):(\d{2})$/.exec(word), date = /^(\d{4})-(\d{2})-(\d{2})$/.exec(word)
         if (clock && at === "" && Number(clock[1]) < 24 && Number(clock[2]) < 60) at = ("0" + clock[1]).slice(-2) + ":" + clock[2]
@@ -32,6 +33,11 @@ function find(text, now) {
     // "friday 9:00" said on a friday at noon is the next one
     if (weekday && at !== "" && moment(day, at) <= now) day = new Date(day.getFullYear(), day.getMonth(), day.getDate() + 7)
     return { day: day, at: at }
+}
+// how long there still is, a day at most: whole minutes first, so that 5 h 59 min 40 s is "6 h 0 min" and not "5 h 60 min"
+function left(ms) {
+    const min = Math.max(1, Math.round(ms / 60000))
+    return min < 60 ? min + " min" : Math.floor(min / 60) + " h " + min % 60 + " min"
 }
 function moment(day, at) { return new Date(day.getFullYear(), day.getMonth(), day.getDate(), Number(at.slice(0, 2)), Number(at.slice(3))) }
 
