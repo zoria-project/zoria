@@ -102,7 +102,7 @@ def main():
                 """the menu of a thing, down to an entry with the arrow, Enter"""
                 ipc("menu", "dismiss")
                 time.sleep(0.4)
-                ipc("menu", "things", thing)
+                ipc("menu", "things", *(["--"] if thing.startswith("-") else []), thing)      # else qs takes it for an option of its own
                 if not check(until(lambda: label in items()), f"{label} is offered for {Path(thing).name!r}: {items()}"):
                     return
                 time.sleep(0.5)
@@ -190,7 +190,7 @@ def main():
             end("zoria-files")
 
             # ---- Search the web: TRAWL
-            for text in ("rabbits & \"moons\" #2 100% + ąę", "two\nlines"):
+            for text in ("rabbits & \"moons\" #2 100% + ąę", "two\nlines", "node.js", "--private x"):
                 asked.clear()
                 choose(text, "Search the web")
                 q = lambda: [parse_qs(urlparse(p).query, keep_blank_values=True).get("q", [""])[0] for p in asked if p.startswith("/found")]  # noqa: E731
