@@ -146,7 +146,7 @@ protected:
         if (e->type() == QEvent::ToolTip) {
             auto* h = static_cast<QHelpEvent*>(e);
             Tab* t = tabOf(itemAt(h->pos()));
-            if (t) QToolTip::showText(h->globalPos(), t->label() + (t->url.toString() == HOME_URL ? QString() : "\n" + shownUrl(t->url).left(120)), this); else QToolTip::hideText();
+            if (t) QToolTip::showText(h->globalPos(), plainTip(t->label() + (t->url.toString() == HOME_URL ? QString() : "\n" + shownUrl(t->url).left(120))), this); else QToolTip::hideText();
             return true;
         }
         return QTreeWidget::viewportEvent(e);

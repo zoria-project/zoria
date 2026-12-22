@@ -340,6 +340,7 @@ int main(int argc, char** argv) {
             shot(w, "reading");
             check(!w->papers->isHidden(), "with a choice of looks at its corner");
             auto look = [&] { return js(t, "getComputedStyle(document.querySelector('trawl-reader')).backgroundColor").toString(); };
+            S.setSite("darkSites", t->url.host(), true), w->applyDark(t);      // also where pages are made dark
             w->setPaper("paper");
             check(until([&] { return look() == "rgb(241, 234, 217)"; }), "paper", look());
             QTest::qWait(300);
@@ -353,6 +354,8 @@ int main(int argc, char** argv) {
             check(w->escape->isEnabled(), "Escape is ours while it is open");
             w->onEscape();
             check(until([&] { return !t->reading; }) && js(t, "!document.querySelector('trawl-reader') && getComputedStyle(document.body).visibility").toString() == "visible", "Escape brings the page back as it was");
+            check(t->view->settings()->testAttribute(QWebEngineSettings::ForceDarkMode), "and dark, if it was");
+            S.setSite("darkSites", t->url.host(), QJsonValue(QJsonValue::Undefined)), w->applyDark(t);
             w->read();
             until([&] { return t->reading; });
             js(t, "history.pushState({}, '', '/story?2')");
@@ -374,6 +377,8 @@ int main(int argc, char** argv) {
             check(l.first == "Moon" && l.second == "rabbit", "a button has the page's name in two lines", l.first + "/" + l.second);
             check(port::lines("Radio", QUrl("https://www.fale.example/")) == qMakePair(QString("Radio"), QString("fale")), "or the name and the site");
             check(port::lines("Radio", QUrl("https://radio.example/")).second.isEmpty(), "but not the same word twice");
+            check(port::lines("A", QUrl("http://127.0.0.1:80/a")).second == "127.0.0.1", "and a bare number whole");
+            check(plainTip("a < b & c") == "a < b & c" && plainTip("<b>x</b>\ny") == "<span>&lt;b&gt;x&lt;/b&gt;<br>y</span>", "a title in a tooltip is only its letters", plainTip("<b>x</b>\ny"));
             QList<port::Cell> cells;
             check(port::cells(QString::fromUtf8("Żółć ß’–"), cells) && cells.size() == 8 && cells[0].base == 'Z' && cells[0].marks == QList<char16_t>{0x307}, "Polish letters are written with their marks");
             check(!port::cells(QString::fromUtf8("月兎"), cells) && !port::button(QString::fromUtf8("月兎"), QUrl("https://a.example/"), {}, true).isNull(), "other scripts by a font");

@@ -93,7 +93,7 @@ public:
         url = u, bad = certBad, note = said, chip.clear();
         warn = lockWord(u, certBad);                             // of the server that is really spoken to
         if (auto c = Years::copyAt(u)) url = c->page, chip = c->moment.left(4);      // a copy goes by the address of its page, and its year is always there
-        setToolTip(shownUrl(u).left(300));
+        setToolTip(plainTip(shownUrl(u).left(300)));
         update();
     }
     QRect chipRect() const { return chip.isEmpty() ? QRect() : QRect(width() - 8 - QFontMetrics(font()).horizontalAdvance(chip) - 16, 4, QFontMetrics(font()).horizontalAdvance(chip) + 16, height() - 8); }
@@ -278,7 +278,7 @@ public:
     template <class F> QToolButton* button(const QString& text, const QString& tip, F fn) {
         auto* t = new QToolButton;
         t->setText(text);
-        t->setToolTip(tip);
+        t->setToolTip(plainTip(tip));
         t->setCursor(Qt::PointingHandCursor);
         t->setFocusPolicy(Qt::NoFocus);
         connect(t, &QToolButton::clicked, this, fn);
@@ -589,9 +589,11 @@ public:
         Tab* t = now;
         if (!t || !t->view) return;
         QPointer<View> v = t->view;
+        if (t->reading) t->reading = false, applyDark(t);          // the page under it is dark again before it is seen
         v->page()->runJavaScript(reader::toggle(T, S.text("paper", "desktop")), QWebEngineScript::ApplicationWorld, [this, t, v](const QVariant& said) {
             if (!v || ending) return;
             t->reading = said.toString() == "on";
+            applyDark(t);
             if (t == now) { escapeWanted(), paperLooks(); if (said.toString() == "none") tell("no longer text found on this page"); }
         });
     }
@@ -1097,7 +1099,7 @@ public:
     }
     void applyDark(Tab* t) {
         if (!t->view) return;
-        bool dark = t->url.scheme() != APP && S.darkOn(t->url.host());
+        bool dark = t->url.scheme() != APP && !t->reading && S.darkOn(t->url.host());      // reading mode has colours of its own, paper among them
         if (t->view->settings()->testAttribute(QWebEngineSettings::ForceDarkMode) != dark) t->view->settings()->setAttribute(QWebEngineSettings::ForceDarkMode, dark);
     }
     void darkHere() {
@@ -1422,8 +1424,8 @@ public:
         name.text = host.isEmpty() ? "TRAWL's own page" : shownHost(u);
         rows.push_back(name);
         if (!host.isEmpty()) {
-            QString warn = AddressBox::lockWord(u, passedHosts.contains(host));
-            Row& c = line(warn.isEmpty() ? "connection" : "connection: " + warn, warn.isEmpty() ? (u.scheme() == "https" ? "encrypted" : "this computer") : "");
+            QString warn = AddressBox::lockWord(u, passedHosts.contains(host) && u.scheme() == "https");
+            Row& c = line(warn.isEmpty() ? "connection" : "connection: " + warn, warn.isEmpty() ? (u.scheme() == "https" || u.scheme() == "gemini" ? "encrypted" : "this computer") : "");
             c.warn = !warn.isEmpty();
             bool on = Browser::blocksOn(host);
             Row& s = line("ads and trackers", on ? QString("%1 stopped").arg(now->view ? now->view->own()->stopped : 0) : "let by");

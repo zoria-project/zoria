@@ -6,6 +6,7 @@
 #pragma once
 #include "apptheme.hpp"
 
+#include <QTextDocument>
 #include <QCoreApplication>
 #include <QDateTime>
 #include <QDir>
@@ -162,6 +163,9 @@ static QString shownUrl(const QUrl& u) {
     if (!h.isEmpty() && shownHost(u) != h) s.replace(s.indexOf(h), h.size(), shownHost(u));
     return s;
 }
+
+// for a tooltip, which takes what looks like markup for markup: a page's title is only its letters
+static QString plainTip(const QString& s) { return Qt::mightBeRichText(s) ? "<span>" + s.toHtmlEscaped().replace('\n', "<br>") + "</span>" : s; }
 
 // ---------------------------------------------------------------- bookmarks
 using Marks = QList<QPair<QString, QString>>;

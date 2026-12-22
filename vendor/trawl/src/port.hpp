@@ -7,6 +7,7 @@
 #include <QFontDatabase>
 #include <QFontMetrics>
 #include <QHash>
+#include <QHostAddress>
 #include <QIcon>
 #include <QImage>
 #include <QPainter>
@@ -75,7 +76,7 @@ static QPair<QString, QString> lines(const QString& title, const QUrl& url) {
     for (const char* cut : {" - ", " | ", " – ", " — ", " · ", " :: "}) if (int i = int(name.indexOf(QString::fromUtf8(cut))); i > 2) name = name.left(i);
     if (name.isEmpty() || name.startsWith("http")) name = host;
     if (name.size() <= LINE) {
-        const QString site = host.section('.', 0, -2).section('.', -1);
+        const QString site = !QHostAddress(host).isNull() ? host : host.section('.', 0, -2).section('.', -1);
         return {name, name.compare(host, Qt::CaseInsensitive) && name.compare(site, Qt::CaseInsensitive) ? site : QString()};
     }
     int at = int(name.lastIndexOf(' ', LINE));
