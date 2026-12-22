@@ -123,15 +123,16 @@ class PicturesAndWeb(unittest.TestCase):
                             "-metadata", "artist=Test", "-metadata", "album=Album", "-metadata", f"track={n}", "-y", str(lib / f"0{n}.flac")], check=True)
         from PIL import Image
         pictures = {}
-        for mode in ("bars", "mirror", "scope", "curve", "waterfall", "horizon", "binary"):
+        for mode in ("bars", "mirror", "scope", "curve", "waterfall", "horizon", "binary", "field"):
             shot = Path(self.home.name) / f"{mode}.png"
             self.run_music("--shot-as", f"now:{mode}", shot, lib.parent.parent)
             im = Image.open(shot).convert("RGB")
-            # the picture's place in "now playing": right of the cover, over the place in the song
-            pictures[mode] = im.crop((330, im.height // 2 - 120, im.width - 40, im.height // 2 - 40)).tobytes()
-            self.assertGreater(len(set(im.crop((330, im.height // 2 - 120, im.width - 40, im.height // 2 - 40)).get_flattened_data())), 2, mode)
-        self.assertEqual(len(set(pictures.values())), 7)                    # seven different pictures
+            # the picture fills "now playing": between the words (which change by themselves) and the queue at the right
+            pictures[mode] = im.crop((470, 30, im.width - 420, im.height - 100)).tobytes()
+            self.assertGreater(len(set(im.crop((470, 30, im.width - 420, im.height - 100)).get_flattened_data())), 2, mode)
+        self.assertEqual(len(set(pictures.values())), 8)                    # seven different pictures, and the field
         cfg = json.loads((Path(self.home.name) / "config/lacquer/config.json").read_text()) if (Path(self.home.name) / "config/lacquer/config.json").exists() else {}
+        self.assertNotIn("stage", cfg)
         self.assertNotIn("visual", cfg)                                     # a picture shown for a test is not a choice kept
 
     def test_an_album_chosen_gets_its_head(self):
@@ -142,13 +143,13 @@ class PicturesAndWeb(unittest.TestCase):
         subprocess.run(["ffmpeg", "-v", "quiet", "-f", "lavfi", "-i", "color=c=0x2f8a9c:s=200x200", "-frames:v", "1", "-y", str(lib / "cover.png")], check=True)
         from PIL import Image
         plain, chosen = Path(self.home.name) / "plain.png", Path(self.home.name) / "chosen.png"
-        self.run_music("--shot", plain, lib.parent.parent)
+        self.run_music("--shot-as", "songs", plain, lib.parent.parent)
         self.run_music("--shot-as", "album:Album", chosen, lib.parent.parent)
         a, b = Image.open(plain).convert("RGB"), Image.open(chosen).convert("RGB")
         # the head's ground takes the cover's colour (more blue than red), where the plain window has the songs' list
-        r, g, bl = b.getpixel((700, 280))
+        r, g, bl = b.getpixel((700, 100))
         self.assertGreater(bl, r + 15, (r, g, bl))
-        self.assertNotEqual(a.getpixel((700, 280)), b.getpixel((700, 280)))
+        self.assertNotEqual(a.getpixel((700, 100)), b.getpixel((700, 100)))
 
     # ---- the web
     def test_a_search_finds_and_names_what_plays(self):

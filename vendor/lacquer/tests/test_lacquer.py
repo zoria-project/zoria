@@ -341,7 +341,7 @@ class Playing(unittest.TestCase):
         self.assertEqual(got["session"]["at"], 1)
         self.assertGreater(got["session"]["position"], 0.2)
 
-    def test_now_playing_has_the_controls_beside_the_cover_and_the_queue_under_it(self):
+    def test_now_playing_has_the_queue_at_its_side_and_the_bar_under_it(self):
         folder = Path(self.home.name) / "record"
         folder.mkdir()
         for n in range(1, 6):
@@ -352,14 +352,47 @@ class Playing(unittest.TestCase):
         got = json.loads(r.stdout)
         self.assertEqual(got["guessing"], 0)      # a song called <img src=…> is shown as those letters, never drawn as a picture
         lib, now, back, again = got["library"], got["now"], got["back"], got["again"]
-        self.assertTrue(lib["bar"] and lib["seekInBar"] and lib["buttonsInBar"], lib)            # the library: everything in the bar
-        self.assertFalse(now["bar"] or now["seekInBar"] or now["buttonsInBar"], now)              # now playing: the bar is away,
-        self.assertTrue(now["seekShown"] and now["buttonsShown"], now)                            # its controls beside the cover
+        for page in (lib, now, back, again):                                                      # the bar stays where it is, whatever is over it
+            self.assertTrue(page["bar"] and page["seekInBar"] and page["buttonsInBar"] and page["seekShown"] and page["buttonsShown"], page)
         self.assertEqual((now["title"], now["by"], now["meta"]), ("Number 2", "The Players", "A Record  ·  1962"))
-        self.assertEqual((now["rows"], now["first"]), (3, "Number 3"))                            # the queue from the next song on
+        self.assertEqual((now["panel"], now["rows"], now["first"]), (True, 3, "Number 3"))        # the queue from the next song on
         self.assertEqual(now["head"], "Up next  ·  3 songs  ·  1:00")
-        self.assertTrue(back["bar"] and back["seekInBar"] and back["buttonsInBar"] and back["seekShown"] and back["buttonsShown"], back)   # and back again
-        self.assertEqual({k: again[k] for k in ("bar", "seekInBar", "seekShown", "rows")}, {k: now[k] for k in ("bar", "seekInBar", "seekShown", "rows")})
+        self.assertEqual(now["next"], "Number 3  ·  The Players")                                 # what comes out of the noise
+        self.assertTrue(now["wave"], now)                                                         # the song's shape is known by then
+        self.assertFalse(lib["panel"] or back["panel"])
+        self.assertEqual((again["panel"], again["rows"]), (True, 3))
+
+    def test_the_library_is_albums_patched_together(self):
+        lib = Path(self.home.name) / "records"
+        for artist, album, year, genre in (("Abel", "Blue Hours", 1961, "Jazz"), ("Abel", "Lantern Street", 1964, "Jazz"), ("Ida", "Midnight Reeds", 1959, "Jazz"),
+                                           ("Tern", "Low Light", 2019, "Ambient"), ("Kell", "Salt Archive", 2021, "Electronic")):
+            (lib / album).mkdir(parents=True)
+            for n in (1, 2, 3, 4):
+                subprocess.run(["ffmpeg", "-v", "quiet", "-f", "lavfi", "-i", f"sine=frequency={200 + 50 * n}:duration=8", "-metadata", f"title=Song {n}", "-metadata", f"artist={artist}",
+                                "-metadata", f"album={album}", "-metadata", f"date={year}", "-metadata", f"genre={genre}", "-metadata", f"track={n}", "-y", str(lib / album / f"0{n}.flac")], check=True)
+        state = Path(self.home.name) / "state/lacquer"
+        state.mkdir(parents=True, exist_ok=True)
+        (state / "after.json").write_text(json.dumps({"Blue Hours\nAbel": {"Low Light\nTern": 5}}))
+        r = subprocess.run([str(MUSIC), "--cables-check", str(lib)], env={**self.env, "QT_QPA_PLATFORM": "offscreen"}, capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        got = json.loads(r.stdout)
+        start = got["start"]
+        self.assertEqual((start["middle"], start["shown"], start["cords"]), ("Blue Hours", 5, True))
+        why = {n["album"]: n["why"] for n in start["near"]}
+        self.assertEqual((why["Lantern Street"], why["Low Light"], why["Midnight Reeds"]), ("Abel", "often next", "Jazz"))      # its artist, what was heard after it, its genre
+        self.assertEqual(why["Salt Archive"], "")                                                 # near by nothing: there, and nothing is claimed
+        self.assertEqual(got["clicked"]["middle"], start["near"][0]["album"])                     # a click puts it in the middle,
+        opened = got["opened"]
+        self.assertEqual((opened["cords"], opened["songs"], opened["head"], opened["back"]), (False, 4, got["clicked"]["middle"], True))      # a second opens it
+        self.assertEqual((got["closed"]["cords"], got["closed"]["middle"], got["closed"]["back"]), (True, opened["head"], False))
+        self.assertEqual((got["nothing"]["note"], got["cleared"]["note"]), ("Nothing is called that", ""))
+        self.assertNotEqual(got["right"]["middle"], got["closed"]["middle"])                      # an arrow goes along a cord
+        self.assertEqual((got["played"]["queue"], got["played"]["playing"]), (4, "Song 1"))       # play plays the one in the middle
+        self.assertEqual(got["next"], ["Song 2", "Song 3", "Song 4"])
+        self.assertEqual(got["earlier"], ["Song 3", "Song 2", "Song 4"])
+        self.assertEqual(got["later"], ["Song 2", "Song 3", "Song 4"])
+        self.assertEqual(got["taken"], ["Song 3", "Song 4"])
+        self.assertTrue(got["wheelKeepsPicture"])                                                 # the wheel scrolls the queue, it does not change the picture behind it
 
     def test_five_seconds_on_and_back_and_a_click_on_the_bar(self):
         long = Path(self.home.name) / "long.flac"
@@ -480,21 +513,59 @@ class OnItsOwn(unittest.TestCase):
         self.assertEqual(len(json.loads((real / "lacquer/stations.json").read_text())), 2 + shipped)
         self.assertFalse((profile / "lacquer").exists())                             # nothing is written into the look's folder again
 
+    def test_what_it_remembers_is_one_set_inside_a_session_and_outside(self):
+        h = Path(self.home.name)
+        own, private = h / "realstate/lacquer", h / "realstate/zoria/native/lacquer"
+        own.mkdir(parents=True), private.mkdir(parents=True)
+        same = {"plays": 4, "last": 50, "added": 7}
+        (own / "stats.json").write_text(json.dumps({"/a": {"plays": 1, "last": 100, "added": 9, "rating": 2}, "/b": {"added": 5}, "/same": same}))
+        (private / "stats.json").write_text(json.dumps({"/a": {"plays": 3, "last": 200, "added": 3, "rating": 5}, "/b": {"added": 5}, "/c": {"plays": 2, "last": 60, "added": 1}, "/same": same}))
+        (own / "session.json").write_text(json.dumps({"queue": ["old"], "at": 0}))
+        os.utime(own / "session.json", (1000, 1000))
+        (private / "session.json").write_text(json.dumps({"queue": ["new"], "at": 0}))
+        (own / "after.json").write_text(json.dumps({"x": {"y": 1}}))
+        (private / "after.json").write_text(json.dumps({"x": {"y": 2, "z": 1}}))
+        before = {f.name: f.read_text() for f in private.iterdir()}
+        env = {**self.env, "XDG_STATE_HOME": str(private.parent), "ZORIA_BASE_STATE_HOME": str(h / "realstate")}
+        for _ in range(2):                                                                        # a second start adds nothing twice
+            subprocess.run([str(MUSIC), "--eq", "list"], env=env, capture_output=True, timeout=60)
+            got = json.loads((own / "stats.json").read_text())
+            self.assertEqual(got, {"/a": {"plays": 4, "last": 200, "added": 3, "rating": 5}, "/b": {"added": 5}, "/c": {"plays": 2, "last": 60, "added": 1}, "/same": same})
+            self.assertEqual(json.loads((own / "after.json").read_text()), {"x": {"y": 3, "z": 1}})
+            self.assertEqual(json.loads((own / "session.json").read_text())["queue"], ["new"])    # the queue that was left last
+            self.assertEqual(private.resolve(), own.resolve())                                    # an older one, started in the session, finds the same set
+            aside = [d for d in private.parent.iterdir() if d.name.startswith("lacquer.")]
+            self.assertEqual([{f.name: f.read_text() for f in d.iterdir()} for d in aside], [before])       # and what was there is kept as it was
+
     def test_it_has_a_look_of_its_own_and_takes_a_shells_when_there_is_one(self):
         from PIL import Image
         lib = Path(self.home.name) / "lib"
         lib.mkdir()
         subprocess.run(["ffmpeg", "-v", "quiet", "-f", "lavfi", "-i", "sine=frequency=300:duration=3", "-metadata", "title=One", "-y", str(lib / "one.flac")], check=True)
         alone = Path(self.home.name) / "alone.png"
-        subprocess.run([str(MUSIC), "--shot", str(alone), str(lib)], env=self.env, capture_output=True, text=True, timeout=60)
+        subprocess.run([str(MUSIC), "--shot-as", "songs", str(alone), str(lib)], env=self.env, capture_output=True, text=True, timeout=60)
         self.assertEqual(Image.open(alone).convert("RGB").getpixel((600, 420)), (0x1b, 0x1e, 0x24))     # its own slate (the track list's ground, below the one song: its row holds the random name of the folder)
         state = Path(self.home.name) / "state/revish"
         state.mkdir(parents=True, exist_ok=True)
         (state / "app-theme.json").write_text(json.dumps({"dark": False, "bg": "#f4f1ea", "bgAlt": "#fbf9f5", "fg": "#2b2924", "accent": "#c4420a", "lineDim": "#d6cfc1",
                                                            "fgDim": "#6f6a60", "font": "sans-serif", "radius": 6}))
         inside = Path(self.home.name) / "inside.png"
-        subprocess.run([str(MUSIC), "--shot", str(inside), str(lib)], env=self.env, capture_output=True, text=True, timeout=60)
+        subprocess.run([str(MUSIC), "--shot-as", "songs", str(inside), str(lib)], env=self.env, capture_output=True, text=True, timeout=60)
         self.assertEqual(Image.open(inside).convert("RGB").getpixel((600, 420)), (0xfb, 0xf9, 0xf5))    # the shell's look, as written
+
+    def test_the_look_is_the_running_sessions_however_it_was_started(self):
+        state = Path(self.home.name) / ".local/state"
+        for where, accent, age in (("zoria", "#33ff33", 900), ("zoria/labwc/zoria", "#f08a24", 600), ("zoria/native/zoria", "#e8ecf0", 5)):
+            (state / where).mkdir(parents=True)
+            f = state / where / "app-theme.json"
+            f.write_text(json.dumps({"accent": accent}))
+            os.utime(f, (time.time() - age, time.time() - age))
+        bare = {k: v for k, v in self.env.items() if k != "XDG_STATE_HOME"}
+        def accent(**more):
+            return json.loads(subprocess.run([str(MUSIC), "--debug-theme"], env={**bare, **more}, capture_output=True, text=True, timeout=60).stdout)["accent"]
+        self.assertEqual(accent(), "#e8ecf0")                                                     # nothing said of a session: the look written last, not the oldest file
+        self.assertEqual(accent(ZORIA_PROFILE_STATE=str(state / "zoria/labwc")), "#f08a24")       # the session names its own
+        self.assertEqual(accent(XDG_STATE_HOME=str(state / "zoria/labwc")), "#f08a24")
 
     def test_it_carries_its_own_icon(self):
         got = subprocess.run([str(MUSIC), "--icon"], env=self.env, capture_output=True, text=True, timeout=60).stdout

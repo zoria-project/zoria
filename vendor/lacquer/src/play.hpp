@@ -72,6 +72,7 @@ public:
     std::vector<Track> library;                 // what the queue's paths are looked up in
     QStringList queue;
     int at = -1;
+    int turn = 0;                                // goes up whenever the queue is another one than it was
     bool shuffle = false;
     int repeat = 0;                              // 0 off, 1 the whole queue, 2 this one
     double position = 0, length = 0, volume = 100;
@@ -86,6 +87,7 @@ public:
     QString sessionFile = stateDir() + "/session.json";
     std::vector<std::function<void()>> changed;  // anything the window shows changed
     std::vector<std::function<void()>> trackChanged;
+    std::vector<std::function<void(const QString&)>> heard;       // a song has been half heard
     QTimer poll;
 
     const Track* current() const {
@@ -195,6 +197,7 @@ public:
             counted = true;
             stats.played(currentPath(), QDateTime::currentSecsSinceEpoch());
             stats.save();
+            for (auto& fn : heard) fn(currentPath());
             any = true;
         }
         if (advanced) {                                        // the next song began by itself, without a gap
@@ -281,10 +284,11 @@ public:
         at = std::clamp(o.value("at").toInt(), 0, int(q.size()) - 1);
         resumeAt = isStream(queue[at]) ? 0 : std::max(0.0, o.value("position").toDouble());
     }
-    void play(const QStringList& paths, int start) { queue = paths; playAt(std::clamp(start, 0, int(paths.size()) - 1)); }
+    void play(const QStringList& paths, int start) { queue = paths; turn++; playAt(std::clamp(start, 0, int(paths.size()) - 1)); }
     void enqueue(const QStringList& paths, bool next) {
         if (next && at >= 0) for (int i = 0; i < paths.size(); i++) queue.insert(at + 1 + i, paths[i]);
         else queue += paths;
+        turn++;
         if (at < 0 && !queue.isEmpty()) playAt(0);
         else holdNext();
         tell();
@@ -297,15 +301,17 @@ public:
             queue.removeAt(i);
             if (i < at) at--;
         }
+        turn++;
         holdNext();
         tell();
     }
     void moveInQueue(int row, int by) {
-        int to = row + by;
+        const int to = row + by;
         if (row < 0 || to < 0 || row >= queue.size() || to >= queue.size()) return;
         queue.move(row, to);
-        if (at == row) at = to;
-        else if (at == to) at = row;
+        if (at == row) at = to;                                // the playing one stays the playing one, wherever it now is
+        else { if (row < at) at--; if (to <= at) at++; }
+        turn++;
         holdNext();
         tell();
     }

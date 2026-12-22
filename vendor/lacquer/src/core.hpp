@@ -41,7 +41,6 @@ inline const QSet<QString> AUDIO_EXT = {"mp3", "flac", "ogg", "opus", "m4a", "aa
 
 inline QString envDir(const char* var, const QString& fallback) { QString v = qEnvironmentVariable(var); return v.isEmpty() ? fallback : v; }
 inline QString cacheDir() { return envDir("XDG_CACHE_HOME", QDir::homePath() + "/.cache") + "/lacquer"; }
-inline QString stateDir() { return envDir("XDG_STATE_HOME", QDir::homePath() + "/.local/state") + "/lacquer"; }
 inline QString dataDir() { return envDir("XDG_DATA_HOME", QDir::homePath() + "/.local/share") + "/lacquer"; }
 // Settings are the user's, not a look's. A ZORIA session points XDG_CONFIG_HOME at a private folder it keeps the look's
 // files in and names the real one in ZORIA_BASE_CONFIG_HOME (REVISH_ or ZAIAC_BASE_CONFIG_HOME under the shell's
@@ -54,6 +53,13 @@ inline QString configHome() {
     return base.isEmpty() ? envDir("XDG_CONFIG_HOME", QDir::homePath() + "/.config") : base;
 }
 inline QString configDir() { return configHome() + "/lacquer"; }
+// so are the ratings, the plays and the queue: one set, whether the program was started inside the session or outside it
+inline QString stateHome() {
+    for (const char* var : {"ZORIA_BASE_STATE_HOME", "REVISH_BASE_STATE_HOME", "ZAIAC_BASE_STATE_HOME"})
+        if (const QString base = qEnvironmentVariable(var); !base.isEmpty()) return base;
+    return envDir("XDG_STATE_HOME", QDir::homePath() + "/.local/state");
+}
+inline QString stateDir() { return stateHome() + "/lacquer"; }
 
 inline QJsonObject readObject(const QString& path) {
     QFile f(path);
@@ -214,6 +220,46 @@ inline std::vector<Track> scan(const QStringList& roots, Progress progress) {
     return out;
 }
 inline std::vector<Track> scan(const QStringList& roots) { return scan(roots, [](int) {}); }
+
+// ================================================================== two sets of what is remembered, made one
+// What `from` holds goes into `into`: plays added up (a row that is the same in both is one row, not two), the rating of
+// the later play where both have one, the queue that was left last. False when anything could not be written: then
+// nothing is to be done with `from`.
+inline bool mergeState(const QString& from, const QString& into) {
+    bool ok = QDir().mkpath(into);
+    QJsonObject a = readObject(into + "/stats.json"), b = readObject(from + "/stats.json");
+    for (auto it = b.begin(); it != b.end(); ++it) {
+        const QJsonObject y = it.value().toObject();
+        QJsonObject x = a.value(it.key()).toObject();
+        if (x == y) continue;
+        const qint64 lx = x.value("last").toInteger(), ly = y.value("last").toInteger();
+        const int px = x.value("plays").toInt(), py = y.value("plays").toInt(), rx = x.value("rating").toInt(), ry = y.value("rating").toInt();
+        if (const int n = lx == ly && px == py ? px : px + py) x["plays"] = n;
+        if (std::max(lx, ly) > 0) x["last"] = std::max(lx, ly);
+        if (const int r = !rx ? ry : !ry ? rx : ly > lx ? ry : rx) x["rating"] = r;
+        if (y.contains("added")) x["added"] = x.contains("added") ? std::min(x.value("added").toInteger(), y.value("added").toInteger()) : y.value("added").toInteger();
+        a[it.key()] = x;
+    }
+    if (!b.isEmpty()) ok = writeObject(into + "/stats.json", a) && ok;
+    a = readObject(into + "/after.json"), b = readObject(from + "/after.json");
+    if (a != b && !b.isEmpty()) {
+        for (auto it = b.begin(); it != b.end(); ++it) {
+            QJsonObject x = a.value(it.key()).toObject();
+            const QJsonObject y = it.value().toObject();
+            for (auto k = y.begin(); k != y.end(); ++k) x[k.key()] = x.value(k.key()).toInt() + k.value().toInt();
+            a[it.key()] = x;
+        }
+        ok = writeObject(into + "/after.json", a) && ok;
+    }
+    a = readObject(into + "/web.json"), b = readObject(from + "/web.json");
+    if (!b.isEmpty()) {
+        for (auto it = b.begin(); it != b.end(); ++it) if (!a.contains(it.key())) a[it.key()] = it.value();
+        ok = writeObject(into + "/web.json", a) && ok;
+    }
+    const QFileInfo mine(into + "/session.json"), other(from + "/session.json");
+    if (other.exists() && (!mine.exists() || other.lastModified() > mine.lastModified())) ok = writeObject(into + "/session.json", readObject(other.filePath())) && ok;
+    return ok;
+}
 
 // ================================================================== ratings and plays
 struct Stats {

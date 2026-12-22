@@ -8,9 +8,11 @@
 //   lacquer [FILE...]                        the window; files given are played
 //   lacquer --shot FILE.png [DIR...]         the window drawn into a picture (for a look, and the tests), then gone
 //   lacquer --shot-now FILE.png [DIR...]     the same, with "now playing" over the whole window
-//   lacquer --shot-as WHAT FILE.png [DIR...] the same, showing WHAT: album:NAME (its head over its songs), web (the page of
+//   lacquer --shot-as WHAT FILE.png [DIR...] the same, showing WHAT: albums or artists (:NAME, that one in the middle), songs,
+//                                            find:TEXT (what a search lays out), album:NAME (its head over its songs), web (the page of
 //                                            the web; with LACQUER_YTDLP it may search: web:QUERY), now:PICTURE or bar:PICTURE
-//                                            (one of the pictures of the sound: bars mirror scope curve waterfall horizon binary)
+//                                            (one of the pictures of the sound: bars mirror scope curve waterfall horizon binary; large also: field)
+//   lacquer --cables-check [DIR...]          the library among its cords, clicked and typed at, as JSON (for the tests)
 //   lacquer --web search QUERY | save URL DIR [FORMAT] | list URL DIR [FORMAT]   yt-dlp asked as the window asks it (for the tests)
 //   lacquer --play-check FILE [PROFILE]      plays a moment and says what happened, as JSON (for the tests)
 //   lacquer --stream-check URL               plays a station until sound comes (20 s at most): playing, codec, level
@@ -45,6 +47,13 @@ static void put(const QJsonObject& o) { put(QJsonDocument(o)); }
 static void put(const QJsonArray& a) { put(QJsonDocument(a)); }
 static int fail(const QString& why) { fprintf(stderr, "lacquer: %s\n", qPrintable(why)); return 1; }
 static QJsonObject shown(const music::Track& t) { QJsonObject o = t.json(); o.remove("m"); return o; }
+
+// (for the pictures and the checks) the second song of the library, with the whole of it as the queue
+static void playSecond(music::Engine& engine) {
+    QStringList all;
+    for (auto& t : engine.library) if (!music::Engine::isStream(t.path)) all << t.path;
+    if (all.size() > 1) engine.play(all, 1);
+}
 
 static int usage() {
     fprintf(stderr, "usage: lacquer --scan DIR... | --tracks DIR... | --eq list|af NAME|use NAME|save NAME G×10|forget NAME\n"
@@ -185,15 +194,15 @@ static int gui(int argc, char** argv, QStringList args) {
         music::Window w(&engine);
         if (!args.isEmpty()) { w.cfg["folders"] = QJsonArray::fromStringList(args); w.rescan(); }
         w.show();
-        QTimer::singleShot(400, &app, [&] { if (w.tracks->topLevelItemCount() > 1) w.playFrom(w.tracks->topLevelItem(1)); });
+        QTimer::singleShot(400, &app, [&] { playSecond(engine); });
         QJsonObject out;
         auto where = [&](const char* key) {
             w.refreshBar();
             QCoreApplication::processEvents();
             out[key] = QJsonObject{{"bar", w.bar->isVisible()}, {"seekInBar", w.seekBox->parentWidget() == w.bar}, {"buttonsInBar", w.transportBox->parentWidget() == w.bar},
-                                   {"seekShown", w.seekBox->isVisible()}, {"buttonsShown", w.transportBox->isVisible()}, {"rows", w.upNext->topLevelItemCount()},
-                                   {"head", w.nextHead->text()}, {"first", w.upNext->topLevelItemCount() ? w.upNext->topLevelItem(0)->text(1) : QString()},
-                                   {"title", w.bigTitle->text()}, {"by", w.bigBy->text()}, {"meta", w.bigMeta->text()}};
+                                   {"seekShown", w.seekBox->isVisible()}, {"buttonsShown", w.transportBox->isVisible()}, {"rows", w.upNext->count()},
+                                   {"head", w.nextHead->text()}, {"first", w.upNext->count() ? w.upNext->item(0)->text() : QString()}, {"panel", w.queuePanel->isVisible()}, {"next", w.stage->next}, {"wave", !w.seek->shape.isEmpty()},
+                                   {"title", w.stage->now}, {"by", w.stage->by}, {"meta", w.stage->meta}};
         };
         int guessing = 0;
         for (const QLabel* l : w.foreignText()) guessing += l->textFormat() != Qt::PlainText;
@@ -202,6 +211,65 @@ static int gui(int argc, char** argv, QStringList args) {
         QTimer::singleShot(1700, &app, [&] { where("now"); w.showNow(false); });
         QTimer::singleShot(2200, &app, [&] { where("back"); w.showNow(true); });
         QTimer::singleShot(2700, &app, [&] { where("again"); put(out); app.quit(); });
+        return app.exec();
+    }
+    if (mode == "--cables-check") {                                 // the library among its cords, clicked and typed at as a person would
+        music::Window w(&engine);
+        if (!args.isEmpty()) { w.cfg["folders"] = QJsonArray::fromStringList(args); w.rescan(); }
+        w.show();
+        QJsonObject out;
+        auto say = [&](const char* key) {
+            const auto& c = *w.cables;
+            QJsonArray near;
+            for (auto& k : c.cords) if (k.p == 0) near.append(QJsonObject{{"album", c.albums[size_t(c.nodes[size_t(k.q)].album)].name}, {"why", k.link.why}});
+            out[key] = QJsonObject{{"middle", c.middle() < 0 ? QString() : c.albums[size_t(c.middle())].name}, {"near", near}, {"shown", int(c.nodes.size())}, {"cords", w.patched()},
+                                   {"songs", w.tracks->topLevelItemCount()}, {"head", w.albumHead->isVisible() ? w.headTitle->text() : QString()}, {"note", c.note},
+                                   {"back", w.backBtn->isVisible()}, {"queue", engine.queue.size()}, {"playing", engine.current() ? engine.current()->title : QString()}};
+        };
+        auto click = [&](int node) {
+            const QPointF at = w.cables->nodes[size_t(node)].at - QPointF(4, 4);
+            for (auto t : {QEvent::MouseMove, QEvent::MouseButtonPress, QEvent::MouseButtonRelease}) {
+                QMouseEvent ev(t, at, w.cables->mapToGlobal(at), t == QEvent::MouseMove ? Qt::NoButton : Qt::LeftButton, t == QEvent::MouseButtonPress ? Qt::LeftButton : Qt::NoButton, Qt::NoModifier);
+                QApplication::sendEvent(w.cables, &ev);
+            }
+        };
+        auto key = [&](QWidget* on, int k, Qt::KeyboardModifiers m = Qt::NoModifier) { QKeyEvent ev(QEvent::KeyPress, k, m); QApplication::sendEvent(on, &ev); };
+        auto titles = [&] { QJsonArray a; for (int i = 0; i < std::min(4, w.upNext->count()); i++) a.append(w.upNext->item(i)->text()); return a; };
+        QTimer::singleShot(300, &app, [&] { say("start"); if (w.cables->nodes.size() > 1) click(1); });
+        QTimer::singleShot(900, &app, [&] { say("clicked"); click(0); });
+        QTimer::singleShot(1200, &app, [&] { say("opened"); key(w.tracks, Qt::Key_Escape); });
+        QTimer::singleShot(1500, &app, [&] { say("closed"); w.search->setText("zzzz"); say("nothing"); w.search->clear(); say("cleared"); key(w.cables, Qt::Key_Right); say("right"); w.playOrStart(); });
+        QTimer::singleShot(2000, &app, [&] { say("played"); w.showNow(true); });
+        QTimer::singleShot(2300, &app, [&] {
+            out["next"] = titles();
+            w.upNext->moved(1, -1);
+            QCoreApplication::processEvents();
+            out["earlier"] = titles();
+            w.upNext->setCurrentRow(0);
+            w.upNext->setFocus();
+            key(w.upNext, Qt::Key_Down, Qt::AltModifier);
+            out["later"] = titles();
+            w.upNext->setCurrentRow(0);
+            key(w.upNext, Qt::Key_Delete);
+            QCoreApplication::processEvents();
+            out["taken"] = titles();
+            const int picture = w.stage->mode;
+            for (QWidget* on : {static_cast<QWidget*>(w.stage), w.upNext->viewport()}) {
+                QWheelEvent ev(QPointF(60, 60), on->mapToGlobal(QPointF(60, 60)), QPoint(), QPoint(0, -1200), Qt::NoButton, Qt::NoModifier, Qt::NoScrollPhase, false);
+                QApplication::sendEvent(on, &ev);
+            }
+            out["wheelKeepsPicture"] = w.stage->mode == picture;
+            QElapsedTimer t;
+            QImage to(w.size(), QImage::Format_ARGB32_Premultiplied);
+            t.start();
+            for (int i = 0; i < 20; i++) { w.stage->step(); w.stage->render(&to, QPoint(), QRegion(), QWidget::DrawWindowBackground); }
+            out["fieldMs"] = double(t.elapsed()) / 20;
+            t.start();
+            for (int i = 0; i < 20; i++) w.cables->render(&to, QPoint(), QRegion(), QWidget::DrawWindowBackground);
+            out["cordsMs"] = double(t.elapsed()) / 20;
+            put(out);
+            app.quit();
+        });
         return app.exec();
     }
     if (mode == "--web") {
@@ -238,21 +306,28 @@ static int gui(int argc, char** argv, QStringList args) {
         music::Window w(&engine);
         if (mode == "--shot-now") QTimer::singleShot(900, &app, [&] { w.showNow(true); });
         if (as.startsWith("now:") || as.startsWith("bar:")) {
-            w.setVisual(music::visualIndex(as.mid(4)), false);
+            if (as.startsWith("now:")) w.stage->setMode(music::visualIndex(as.mid(4)));
+            else w.setVisual(music::visualIndex(as.mid(4)), false);
             if (as.startsWith("now:")) QTimer::singleShot(900, &app, [&] { w.showNow(true); });
         }
         if (as.startsWith("album:")) QTimer::singleShot(700, &app, [&] {
-            for (int i = 0; i < w.albums->count(); i++) if (w.albums->item(i)->data(Qt::UserRole).toString() == as.mid(6)) w.albums->setCurrentRow(i);
+            for (int i = 0; i < w.sources->count(); i++) if (w.sources->item(i)->data(Qt::UserRole).toString() == "albums") w.sources->setCurrentRow(i);
+            for (const music::Album& a : w.cables->albums) if (a.name == as.mid(6)) { w.openAlbum(a.key); break; }
         });
+        for (const char* of : {"albums", "artists", "songs"}) if (as == of || as.startsWith(QString(of) + ":")) QTimer::singleShot(700, &app, [&, of] {
+            for (int i = 0; i < w.sources->count(); i++) if (w.sources->item(i)->data(Qt::UserRole).toString() == (of == QString("songs") ? QString("library") : QString(of))) w.sources->setCurrentRow(i);
+            const QString name = as.section(':', 1);
+            for (size_t i = 0; i < w.cables->albums.size(); i++) if (!name.isEmpty() && w.cables->albums[i].name == name) w.cables->go(int(i), false);
+        });
+        if (as.startsWith("find:")) QTimer::singleShot(700, &app, [&] { w.search->setText(as.mid(5)); });
         if (as.startsWith("web")) QTimer::singleShot(600, &app, [&] {
             for (int i = 0; i < w.sources->count(); i++) if (w.sources->item(i)->data(Qt::UserRole).toString() == "web") w.sources->setCurrentRow(i);
             if (as.startsWith("web:")) { w.webQuery->setText(as.mid(4)); w.webSearch(); }
         });
         if (!args.isEmpty()) { w.cfg["folders"] = QJsonArray::fromStringList(args); w.rescan(); }
+        if (const QStringList size = qEnvironmentVariable("LACQUER_SHOT_SIZE").split('x'); size.size() == 2) w.resize(size[0].toInt(), size[1].toInt());
         w.show();
-        QTimer::singleShot(400, &app, [&] {
-            if (w.tracks->topLevelItemCount() > 1) w.playFrom(w.tracks->topLevelItem(1));
-        });
+        QTimer::singleShot(400, &app, [&] { playSecond(engine); });
         QTimer::singleShot(as.startsWith("web:") ? 3000 : 1600, &app, [&] { w.grab().save(out); app.quit(); });
         return app.exec();
     }
@@ -283,6 +358,14 @@ static void migrate() {
         const QString now = base + "/lacquer";
         for (const char* old : {"/shellac", "/revish-music"})
             if (QFileInfo(base + old).isDir() && !QFileInfo::exists(now)) QDir().rename(base + old, now);
+    }
+    // what it remembers sat in a session's private folder as well, a second set beside the user's own: they become one.
+    // The private one is kept aside, and a link stands in its place, so that an older LACQUER finds the same set.
+    const QString own = envDir("XDG_STATE_HOME", QDir::homePath() + "/.local/state") + "/lacquer", all = stateDir();
+    if (const QFileInfo was(own); own != all && was.isDir() && !was.isSymLink() && was.canonicalFilePath() != QFileInfo(all).canonicalFilePath()) {
+        QString aside = own + ".before-one-set";
+        for (int i = 2; QFileInfo::exists(aside); i++) aside = own + QString(".before-one-set-%1").arg(i);
+        if (mergeState(own, all) && QDir().rename(own, aside)) QFile::link(all, own);
     }
     // its settings also sat inside a ReviSH session's private folder (under either name): they come out to the user's own
     QString session = envDir("XDG_CONFIG_HOME", QDir::homePath() + "/.config");

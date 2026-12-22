@@ -1,5 +1,5 @@
 // viz.hpp — the pictures of what is sounding (the user's pick, 2026-12-21): beside the cover in the playing bar, and
-// large over the window on a click. Seven of them: bars, mirror, scope, curve, waterfall, horizon (a sun over a grid,
+// large in "now playing" for who prefers one to its field (field.hpp). Seven of them: bars, mirror, scope, curve, waterfall, horizon (a sun over a grid,
 // the spectrum standing on its edge as mountains) and binary (the samples themselves, sixteen bits each, as they
 // pass). All drawn from the real samples (tap.hpp), in the look's own colours; still while nothing plays.
 #pragma once
@@ -24,9 +24,11 @@ struct VisualMode { const char* id; const char* name; char32_t glyph; };
 inline const std::vector<VisualMode>& visualModes() {
     static const std::vector<VisualMode> m = {
         {"bars", "Bars", 0xF0128}, {"mirror", "Mirror", 0xF0E95}, {"scope", "Scope", 0xF095B}, {"curve", "Curve", 0xF0C50},
-        {"waterfall", "Waterfall", 0xF0729}, {"horizon", "Horizon", 0xF059A}, {"binary", "Binary", 0xF12A7}};
+        {"waterfall", "Waterfall", 0xF0729}, {"horizon", "Horizon", 0xF059A}, {"binary", "Binary", 0xF12A7},
+        {"field", "Field", 0}};                                     // the last only large, as "now playing" (field.hpp)
     return m;
 }
+constexpr int FIELD = 7;
 inline int visualIndex(const QString& id) {
     for (size_t i = 0; i < visualModes().size(); i++) if (id == visualModes()[i].id) return int(i);
     return 0;
@@ -59,9 +61,10 @@ public:
     }
     void showEvent(QShowEvent*) override { tick.start(); }
     void hideEvent(QHideEvent*) override { tick.stop(); }
-    void setMode(int m) { mode = std::clamp(m, 0, int(visualModes().size()) - 1); fall.clear(); lines.clear(); update(); }
+    int kinds() const { return large ? FIELD + 1 : FIELD; }
+    void setMode(int m) { mode = std::clamp(m, 0, kinds() - 1); fall.clear(); lines.clear(); update(); }
 
-    void step() {
+    virtual void step() {
         const bool on = sounding && sounding();
         float b[N];
         bool got = false;
@@ -90,7 +93,7 @@ public:
     void mousePressEvent(QMouseEvent* ev) override { if (ev->button() == Qt::LeftButton && clicked) clicked(); }
     void contextMenuEvent(QContextMenuEvent* ev) override {
         QMenu menu(this);
-        for (size_t i = 0; i < visualModes().size(); i++) {
+        for (size_t i = 0; i < size_t(kinds()); i++) {
             QAction* a = menu.addAction(visualModes()[i].name);
             a->setCheckable(true);
             a->setChecked(int(i) == mode);
@@ -99,7 +102,7 @@ public:
         menu.exec(ev->globalPos());
     }
     void wheelEvent(QWheelEvent* ev) override {                     // the wheel goes through the pictures
-        int n = int(visualModes().size());
+        int n = kinds();
         setMode((mode + (ev->angleDelta().y() < 0 ? 1 : n - 1)) % n);
         if (picked) picked(mode);
         ev->accept();
