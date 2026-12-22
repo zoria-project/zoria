@@ -68,6 +68,7 @@ SESSION = [
     ("keyboard-settings", ["tests/keyboard_settings.py"], ["wayfire", "wtype"], 300),
     ("terminal-follows", ["tests/terminal_follows.py"], ["wayfire", "grim", "alacritty"], 300),
     ("app-volume", ["tests/app_volume.py"], ["wayfire", "pipewire", "pipewire-pulse", "wireplumber", "pw-cat", "pw-cli", "wpctl", "pactl", "ffmpeg"], 300),
+    ("grid-minimized", ["tests/grid_minimized.py"], ["wayfire", "foot", "grim"], 150),
     ("overview-minimized", ["tests/overview_minimized.py"], ["wayfire", "foot", "grim"], 120),
     ("notif-mute", ["tests/notif_mute.py"], ["labwc", "notify-send"], 200),
     ("jobs-pane", ["tests/jobs_pane.py"], ["wayfire", "grim", "wtype", "make"], 200),
