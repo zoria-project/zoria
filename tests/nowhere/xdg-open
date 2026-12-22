@@ -1,0 +1,7 @@
+#!/bin/sh
+# Test-only xdg-open: writes down what it was asked to open and opens nothing. A test with a home of its own has no browser
+# chosen, and the real one then starts any program of this machine that says it can (2026-12-22: the ChatGPT program, for a
+# link). First on PATH in every private session (tests/bin has a link to it) and in every stage of tests/run.py.
+log=${ZORIA_TEST_OPENED:-${ZORIA_TEST:+${XDG_RUNTIME_DIR:-}/xdg-open.calls}}
+[ -n "$log" ] && printf '%s\n' "$*" >> "$log"
+exit 0

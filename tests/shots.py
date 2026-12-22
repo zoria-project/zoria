@@ -62,7 +62,7 @@ def fixed_apps(work):
     (stub / "getent").write_text("#!/bin/sh\nexit 2\n")
     (stub / "getent").chmod(0o755)
     return {"XDG_DATA_DIRS": f"{FIXTURES}:{share}", "XDG_DATA_HOME": str(Path(work) / "data"), "USER": "re-v", "LOGNAME": "re-v",
-            "PATH": f"{stub}:{os.environ.get('PATH', '/usr/bin')}"}
+            "PATH": f"{stub}:{ROOT / 'tests/bin'}:{os.environ.get('PATH', '/usr/bin')}"}
 
 
 def diff(a, b):

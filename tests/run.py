@@ -157,10 +157,11 @@ def missing(need):
 
 def run_stage(name, command, timeout):
     started = time.time()
-    env = None
+    env = {**os.environ, "PATH": f"{HERE / 'nowhere'}:{os.environ.get('PATH', os.defpath)}"}     # xdg-open: a stand-in that opens nothing
+    runtime = None
     if name == "unit":   # a runtime directory of its own: no unit test leaves anything in yours (the sessions make theirs)
         runtime = tempfile.mkdtemp(prefix="zu", dir="/tmp")
-        env = {**os.environ, "XDG_RUNTIME_DIR": runtime}
+        env["XDG_RUNTIME_DIR"] = runtime
     try:
         result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, timeout=timeout, env=env)
         ok, output = result.returncode == 0, result.stdout + result.stderr
@@ -170,8 +171,8 @@ def run_stage(name, command, timeout):
             tail = tail.decode(errors="replace")
         ok, output = False, f"timed out after {timeout}s\n{tail[-2000:]}"
     finally:
-        if env:
-            shutil.rmtree(env["XDG_RUNTIME_DIR"], ignore_errors=True)
+        if runtime:
+            shutil.rmtree(runtime, ignore_errors=True)
     return ok, output, time.time() - started
 
 

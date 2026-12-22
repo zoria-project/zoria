@@ -20,7 +20,6 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import privatewl as wl  # noqa: E402
 from shots import ROOT  # noqa: E402
 from test_raven import Bird, free_port  # noqa: E402
 from wsession import session  # noqa: E402
@@ -65,13 +64,9 @@ def main():
     home, data = base / "home", base / "data"
     for d in (home / "Downloads", data):
         d.mkdir(parents=True)
-    opened = base / "opened"                             # nothing here opens a link: a home of its own has no browser chosen, and
-    (base / "bin").mkdir()                               # xdg-open would take any program of this machine that says it can
-    (base / "bin/xdg-open").write_text(f'#!/bin/sh\nprintf "%s\\n" "$*" >> "{opened}"\n')
-    (base / "bin/xdg-open").chmod(0o755)
     port, discover = free_port(), free_port(socket.SOCK_DGRAM)
     birch = None
-    env_extra = {"PATH": f"{wl.TEST_BIN}:{base / 'bin'}:{os.environ.get('PATH', os.defpath)}", "HOME": str(home), "XDG_DATA_HOME": str(data), "ZORIA_FS_MOUNT": str(base / "fs"), "ZORIA_FILES_ROOT": str(base), "ZORIA_FILES_DRIVES": "",
+    env_extra = {"HOME": str(home), "XDG_DATA_HOME": str(data), "ZORIA_FS_MOUNT": str(base / "fs"), "ZORIA_FILES_ROOT": str(base), "ZORIA_FILES_DRIVES": "",
                  "ZORIA_RAVEN_PORT": str(port), "ZORIA_RAVEN_DISCOVER": f"127.255.255.255:{discover}",
                  "QTWEBENGINE_CHROMIUM_FLAGS": '--disable-gpu --mute-audio --host-resolver-rules="MAP * ~NOTFOUND , EXCLUDE 127.0.0.1"'}
     try:
@@ -140,6 +135,7 @@ def main():
                     return []
 
             time.sleep(2)
+            opened = Path(env["XDG_RUNTIME_DIR"]) / "xdg-open.calls"        # what tests/nowhere/xdg-open was asked for
             # ---- Download: SIPHON
             choose(f"{site}/plan.pdf?x=1&y=a%20b", "Download")
             got = lambda: [p for p in (home / "Downloads").rglob("*") if p.is_file() and p.read_bytes() == PLAN]  # noqa: E731
@@ -202,6 +198,8 @@ def main():
                 shot("search")
             check(len([a for _, a in running("zoria-dragnet") if not any(x.startswith("--type=") for x in a)]) == 1, "all in the one TRAWL")
             check(not opened.exists(), "nothing was opened with another program" + (": " + opened.read_text() if opened.exists() else ""))
+            choose(f"{site}/plan.pdf", "Open")
+            check(until(lambda: opened.exists() and opened.read_text() == f"{site}/plan.pdf\n"), "Open asks xdg-open, in a test a stand-in: no program of this machine is started")
             end("zoria-dragnet")
             log = [x for x in (work / "qs2.log").read_text(errors="replace").splitlines() if any(f in x for f in ("Things", "ZoriaFs", "Downloads.qml", "Raven", "ContextMenu")) and any(k in x for k in ("rror", "WARN", "loop"))]
             check(not log, "no QML warning" + "".join("\n      " + x for x in log[:6]))

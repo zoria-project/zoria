@@ -1,5 +1,8 @@
 """Rules for the shell's QML that nothing else would catch until the shell runs."""
 import re
+import shutil
+import subprocess
+import sys
 import unittest
 from pathlib import Path
 
@@ -229,6 +232,22 @@ class ShellLockRules(unittest.TestCase):
         stub = (ROOT / "tests/bin/hyprlock").read_text()
         self.assertNotIn("exec", stub)
         self.assertIn("exit 1", stub)
+
+    def test_no_test_opens_a_program_of_this_machine(self):
+        """xdg-open in a test is a stand-in: in the private sessions, in those with applications of their own, and in run.py's stages"""
+        import tempfile
+        sys.path.insert(0, str(ROOT / "tests"))
+        import privatewl
+        import shots
+        self.assertEqual((ROOT / "tests/bin/xdg-open").resolve(), ROOT / "tests/nowhere/xdg-open")
+        with tempfile.TemporaryDirectory() as d:
+            for path in (str(privatewl.TEST_BIN), shots.fixed_apps(d)["PATH"], str(ROOT / "tests/nowhere") + ":/usr/bin"):
+                self.assertEqual(Path(shutil.which("xdg-open", path=path)).resolve(), ROOT / "tests/nowhere/xdg-open")
+            self.assertEqual(shutil.which("hyprlock", path=shots.fixed_apps(d)["PATH"]), str(ROOT / "tests/bin/hyprlock"))
+            log = Path(d) / "opened"
+            subprocess.run([ROOT / "tests/nowhere/xdg-open", "https://example.org/a b"], env={"ZORIA_TEST_OPENED": str(log), "PATH": "/usr/bin"}, check=True)
+            self.assertEqual(log.read_text(), "https://example.org/a b\n")
+        self.assertIn("HERE / 'nowhere'", (ROOT / "tests/run.py").read_text())
 
     def test_every_reload_waits_for_the_unlock(self):
         for p in qml_files():

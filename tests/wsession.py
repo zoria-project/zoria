@@ -45,6 +45,8 @@ def session(preset, extra=None, native=None, outputs=1, ini_extra="", env_extra=
                     ZORIA_COMPOSITOR="wayfire", XDG_CURRENT_DESKTOP="Wayfire:wlroots", QT_QPA_PLATFORM="wayland")
         wl.scrub(base)
         base.update(env_extra or {})
+        if str(wl.TEST_BIN) not in base["PATH"].split(":"):      # a test's own PATH never brings the real hyprlock, ollama and xdg-open back
+            base["PATH"] = f"{wl.TEST_BIN}:{base['PATH']}"
         bus = subprocess.Popen(["dbus-daemon", "--config-file", str(ROOT / "tests/dbus-quiet.conf"), "--nofork", "--print-address"], stdout=subprocess.PIPE, text=True)
         procs.append(bus)
         base["DBUS_SESSION_BUS_ADDRESS"] = bus.stdout.readline().strip()
