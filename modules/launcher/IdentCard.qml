@@ -1,7 +1,8 @@
 // IdentCard.qml — GHOST's launcher says who the selected result is (Config.launcherScan, PRESETS D54), in the lock screen's
 // own words: the sign as sparse points between corner marks, one pass of the beam when the selection moves, then label and
 // value. Everything on it is known, nothing is made up: Usage.qml counts the runs, Windows.qml the open windows. With
-// reduced motion there is no beam.
+// reduced motion there is no beam. It is a part of the launcher's window, set off by one line; opened with you on it
+// (Config.launcherIdent), it shows your picture and what the system knows of you until you type or pick a row.
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
@@ -10,8 +11,9 @@ import qs.services
 import qs.components
 import "aq.js" as Aq
 
-Box {
+Item {
     id: root
+    readonly property bool me: launcher.meFirst
     required property var launcher
     readonly property var result: launcher.results[launcher.current] || null
     readonly property var app: result && result.kind === "app" ? result.entry : null
@@ -29,16 +31,17 @@ Box {
     // the names that can share a number: the shell's own first, then the applications
     readonly property var numbers: Aq.index(["ZORIA", "GHOST", "LEMUR", "FUTURE", "MELTDOWN", "NUMOGRAM", "HYPERSTITION", "OUTSIDE", "TELOS", "CIPHER"]
         .concat(Panels.list.map(p => p.label), Settings.builtinPresets.map(p => p.name), launcher.apps.map(a => a.name).filter(n => n.length <= 16)))
-    readonly property string aq: notYet ? Aq.line(result.q, numbers) : app || panel || (result && result.kind === "palette") ? Aq.line(subject, numbers) : ""
-    readonly property string subject: !result ? "" : notYet ? "Not yet" : panel ? panel.label : result.kind === "web" || result.kind === "siphon" ? result.q
+    readonly property string aq: me ? "" : notYet ? Aq.line(result.q, numbers) : app || panel || (result && result.kind === "palette") ? Aq.line(subject, numbers) : ""
+    readonly property string subject: me ? (Avatar.realName || Avatar.user) : !result ? "" : notYet ? "Not yet" : panel ? panel.label : result.kind === "web" || result.kind === "siphon" ? result.q
         : result.kind === "calc" ? result.value : result.kind === "window" ? (Windows.titles[result.id] || openClass(result.id)) : result.name
-    readonly property string tag: !result || notYet ? "NO MATCH" : panel ? "PANEL"
+    readonly property string tag: me ? "IDENT" : !result || notYet ? "NO MATCH" : panel ? "PANEL"
         : app ? launcher.categoryFor(app)
         : ({ window: "WINDOW", palette: "COMMAND", calc: "RESULT", web: "WEB", siphon: "SIPHON", path: "PATH", special: "STRATA" })[result.kind] || result.kind
     readonly property string glyph: panel ? Theme.g(panel.glyph)
         : Theme.g(!result ? 0xF0A39 : ({ window: 0xF05AF, palette: 0xF018D, calc: 0xF00EC, web: 0xF059F, siphon: 0xF01DA, path: 0xF024B, special: 0xF0328 })[result.kind] || 0xF0614)
     readonly property var facts: {
         const r = result, out = []
+        if (me) return Avatar.facts
         if (!r) return out
         if (app) out.push(["CLASS", app.genericName || app.comment || app.id])
         else if (panel) out.push(["CLASS", panel.hint], ["OPEN", Panels.isOpen(panel.key) ? "yes" : "no"])
@@ -65,17 +68,17 @@ Box {
         return days === 1 ? "yesterday" : days < 7 ? days + " days ago" : Qt.formatDate(then, "d MMM yyyy")
     }
 
-    color: Theme.bgAlt
-    border.color: Theme.lineDim
+    Rectangle { width: 1; height: parent.height; color: Theme.lineDim }
 
     // one pass of the beam for each new subject, and when the launcher opens
-    readonly property string who: result ? result.kind + ":" + String(result.id || result.name) : ""
+    readonly property string who: me ? "me" : result ? result.kind + ":" + String(result.id || result.name) : ""
     property real beam: -1
     onWhoChanged: scan()
     onVisibleChanged: if (visible) scan()
     function scan() {
         pass.stop()
         beam = -1
+        if (me) { face.scan(); return }
         if (visible && result && !Config.reducedMotion) pass.start()
     }
     SequentialAnimation {
@@ -86,7 +89,7 @@ Box {
 
     ColumnLayout {
         anchors.fill: parent
-        anchors.margins: Theme.pad + 2
+        anchors.margins: Theme.pad + 4
         spacing: 7
 
         RowLayout {
@@ -100,7 +103,7 @@ Box {
                 elide: Text.ElideRight
             }
             Rectangle {
-                visible: root.openWindows.length > 0
+                visible: !root.me && root.openWindows.length > 0
                 implicitWidth: openCount.implicitWidth + 10
                 implicitHeight: openCount.implicitHeight + 4
                 color: Theme.bgRaised
@@ -113,8 +116,15 @@ Box {
         Item {                                          // the sign, between its corner marks
             Layout.fillWidth: true
             Layout.preferredHeight: Math.max(60, Math.min(196, root.height - 222))     // the same whatever is said below: it never jumps
+            IdentScan {
+                id: face
+                anchors.centerIn: parent
+                visible: root.me
+                side: Math.min(parent.height, parent.width - 40)
+            }
             Item {
                 id: frame
+                visible: !root.me
                 anchors.centerIn: parent
                 readonly property int side: Math.min(parent.height, parent.width - 40)
                 width: side + 24; height: side
@@ -167,7 +177,7 @@ Box {
         Txt {
             Layout.fillWidth: true
             Layout.topMargin: 2
-            text: root.result ? root.subject : "Not yet"
+            text: root.me || root.result ? root.subject : "Not yet"
             textFormat: Text.PlainText
             font.pixelSize: Theme.fontLarge
             font.bold: true
@@ -195,7 +205,7 @@ Box {
         }
         RowLayout {                                     // how much it is used, against what is used most
             Layout.fillWidth: true
-            visible: !!(root.result && root.result.uid)
+            visible: !root.me && !!(root.result && root.result.uid)
             spacing: 10
             Txt { text: "USE"; color: Theme.fgDim; font.pixelSize: Theme.fontSmall; Layout.minimumWidth: 66 }
             AsciiBar {

@@ -71,7 +71,7 @@ var pages = {
             { title: "Dock", keys: ["dockStyle", "dockVisibility", "dockHideDelay", "dockLayer", "dockPerDesktop", "dockRunning", "dockLabels"] },
             { title: "Dock icons", keys: ["dockIconSize", "dockHoverScale", "dockBounce"] },
             { title: "Pinned applications", keys: ["dockPins", "dockPinsPerWorkspace"] },
-            { title: "Launcher", keys: ["launcherStyle", "launcherCorner", "launcherWidth", "launcherHeight", "launcherWideWidth", "launcherWideHeight", "launcherResults", "launcherScan"] }
+            { title: "Launcher", keys: ["launcherStyle", "launcherCorner", "launcherWidth", "launcherHeight", "launcherWideWidth", "launcherWideHeight", "launcherResults", "launcherScan", "launcherIdent"] }
         ] },
     "WORKSPACES": { title: "Workspaces", icon: 0xF11D9, about: "How many there are, what they are called and how the switcher draws them",
         sections: [

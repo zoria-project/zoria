@@ -3,7 +3,7 @@
 applications of the screenshot tests: the card follows the arrow keys, the beam passes once and stops, the lists that need
 the whole width have no card, and switching it off gives the plain list back. The pictures: tests/out/launcher-scan-*.png.
 
-    python3 tests/launcher_scan.py [on|off|icons|long]
+    python3 tests/launcher_scan.py [on|off|icons|long|me]
 """
 import glob
 import json
@@ -32,7 +32,7 @@ def check(ok, what):
 def ident(im):
     """the card's part of the window: the right 262 px of a 680 px palette in the middle, without the prompt or the footer"""
     x = (im.width + 680) // 2 - 14
-    return im.crop((x - 262, im.height // 2 - 130, x, im.height // 2 + 190))
+    return im.crop((x - 236, im.height // 2 - 210, x, im.height // 2 + 190))
 
 
 def apart(a, b):
@@ -73,7 +73,7 @@ def case(extra, body):
         time.sleep(4)
         body(env, ipc, key, shot, typed)
         log = (Path(env["ZORIA_WORK"]) / "qs2.log").read_text(errors="replace")
-        bad = [x for x in log.splitlines() if ("IdentCard" in x or "Launcher.qml" in x or "ident-points" in x) and ("WARN" in x or "ERROR" in x)]
+        bad = [x for x in log.splitlines() if ("IdentCard" in x or "Launcher.qml" in x or "ident-points" in x or "IdentScan" in x) and ("WARN" in x or "ERROR" in x)]
         check(not bad, "nothing in the log about the card" + ("" if not bad else ": " + bad[0]))
 
 
@@ -158,5 +158,26 @@ def long(env, ipc, key, shot, typed):
 
 case({}, long)
 case({"config.launcherScan": False}, long)
+
+
+def me(env, ipc, key, shot, typed):
+    """opened with you on the scanner; a row picked or a word typed puts the result there, and opened again it is you"""
+    ipc("action", "run", "ui:launcher")
+    first = shot("me", 2.5)
+    check(apart(ident(first), ident(shot("me-still", 0.6))) < 0.05, "you: the beam has passed and nothing moves")
+    key("Down")
+    check(apart(ident(first), ident(shot("me-down"))) > 0.5, "the next row picked: it is on the scanner")
+    typed("fi")
+    check(apart(ident(first), ident(shot("me-typed"))) > 0.5, "typed: the result is on the scanner")
+    ipc("action", "run", "ui:launcher")
+    time.sleep(1)
+    ipc("action", "run", "ui:launcher")
+    check(apart(ident(first), ident(shot("me-again", 2.5))) < 0.5, "opened again: you")
+
+
+FACE = Path(tempfile.gettempdir()) / f"zoria-scan-face-{__import__('os').getpid()}.png"
+subprocess.run(["rsvg-convert", "-w", "512", "-h", "512", str(ROOT / "assets/app-icons/zoria-strata.svg"), "-o", str(FACE)], check=True)
+case({"config.launcherIdent": True, "config.avatar": str(FACE)}, me)
+FACE.unlink()
 print("launcher scan: all good" if not fails else f"launcher scan: {len(fails)} failed")
 sys.exit(1 if fails else 0)

@@ -23,6 +23,9 @@ Singleton {
     readonly property string source: path !== "" ? "file://" + path : ""
     readonly property bool chosen: Config.avatar !== ""
     property string status: ""
+    readonly property string host: hostname.text().trim()
+    readonly property var facts: [["LOGIN", user], ["HOST", host], ["UP", SysMon.uptime > 0 ? SysMon.fmtUptime(SysMon.uptime) : ""]].filter(f => f[1] !== "")
+    FileView { id: hostname; path: "/proc/sys/kernel/hostname"; blockLoading: true; printErrors: false }
 
     function expand(p) {
         const t = String(p || "").trim()

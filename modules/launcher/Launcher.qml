@@ -93,10 +93,14 @@ PanelWindow {
     function typeFromMenu(text) { cascadeTyped = true; input.text = text; query = text; input.forceActiveFocus(); input.cursorPosition = input.text.length }
     readonly property bool ccMode: Config.launcherStyle === "deck" && !showJob
     readonly property bool richMode: lgMode || ccMode
-    // GHOST: a card beside the list says who the selected result is (IdentCard.qml). Not for the lists that need the whole
+    // GHOST: a part of the window beside the list says who the selected result is (IdentCard.qml). Not for the lists that need the whole
     // width (commands, the clipboard, passwords, panels), nor in a window too narrow for both.
     readonly property bool scanMode: Config.launcherScan && Config.launcherStyle === "palette" && !cornerMode && !showJob
         && !/^[>:;*?]/.test(query.trim()) && !(appsTabOn && appsView) && Config.launcherWidth >= 600
+    // it opens with you on it, when asked to (Config.launcherIdent): until something is typed or another row is picked
+    property bool picked: false
+    readonly property bool meFirst: Config.launcherIdent && scanMode && query.trim() === "" && !picked
+    onCurrentChanged: if (current > 0) picked = true
     readonly property bool attacheMenu: Config.launcherStyle === "attache"
         || (Config.launcherStyle === "menu" && ["ATTACHE", "BENTO", "MEMO"].includes(Config.presetName))
     readonly property bool plasmaMode: attacheMenu || Config.launcherStyle === "menu"
@@ -503,6 +507,7 @@ PanelWindow {
             input.text = Ui.launcherPrefix
             query = input.text
             current = 0
+            picked = false
             showJob = false
             allPrograms = false
             appsView = false
@@ -758,14 +763,13 @@ PanelWindow {
             tintAlpha: startUnder.active ? 0 : Config.glassTintAlpha
         }
 
-        Loader {                                       // GHOST's identification card, beside the list
+        Loader {                                       // GHOST's scanner: a part of the window, from its top to its bottom
             id: identSlot
             active: Config.launcherScan && Config.launcherStyle === "palette"
             visible: root.scanMode
             width: Math.round(262 * Config.uiScaleFactor)
-            x: cardColumn.x + cardColumn.width - width
-            y: cardColumn.y + list.y
-            height: list.height
+            x: parent.width - width
+            height: parent.height
             sourceComponent: IdentCard { launcher: root }
         }
 
@@ -774,6 +778,7 @@ PanelWindow {
             anchors.fill: parent
             anchors.margins: root.glassStart ? 7 : Theme.pad + 4
             anchors.topMargin: root.glassStart ? 7 : Theme.pad + 4
+            anchors.rightMargin: root.scanMode ? identSlot.width + Theme.pad + 4 : root.glassStart ? 7 : Theme.pad + 4
             spacing: Theme.gap
 
             RowLayout {
@@ -805,6 +810,7 @@ PanelWindow {
                     visible: !root.descentMode
                     text: root.fullscreenMode ? "FULLSCREEN · CATEGORIES · ESC CLOSE"
                         : root.cornerMode ? (root.classicMode ? "Programs and places" : Theme.tonal ? "type to search · > commands · ; clipboard" : "APPLICATIONS")
+                        : root.scanMode ? "> command   ; clipboard   : panels"
                         : "apps · windows · commands · math   ·   > command   ; clipboard   : panels   * passwords"
                     Layout.fillWidth: true
                     horizontalAlignment: Text.AlignRight
@@ -1489,7 +1495,6 @@ PanelWindow {
             ListView {
                 id: list
                 Layout.fillWidth: true
-                Layout.rightMargin: root.scanMode ? identSlot.width + Theme.gap : 0
                 Layout.fillHeight: true
                 visible: !root.showJob && !root.richMode && !root.classicHome && !root.plasmaHome && !(root.appsTabOn && root.appsView)
                 clip: true

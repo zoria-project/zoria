@@ -3,7 +3,6 @@
 // machine's name, how long it has been up.
 import QtQuick
 import QtQuick.Layouts
-import Quickshell.Io
 import qs.config
 import qs.services
 import qs.components
@@ -13,12 +12,9 @@ Box {
     color: Theme.bgAlt
     border.color: Theme.lineDim
     implicitHeight: scan.side + 20
-    readonly property var facts: [["IDENT", Avatar.realName || Avatar.user], ["LOGIN", Avatar.user], ["HOST", host.text().trim()],
-        ["UP", SysMon.uptime > 0 ? SysMon.fmtUptime(SysMon.uptime) : ""]].filter(f => f[1] !== "")
+    readonly property var facts: [["IDENT", Avatar.realName || Avatar.user]].concat(Avatar.facts)
     onVisibleChanged: if (visible) scan.scan()
     Component.onCompleted: scan.scan()
-
-    FileView { id: host; path: "/proc/sys/kernel/hostname"; blockLoading: true; printErrors: false }
 
     RowLayout {
         anchors.fill: parent
