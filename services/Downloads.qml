@@ -45,6 +45,7 @@ Singleton {
         }
         onLoadFailed: root.take({})
     }
+    Timer { interval: 3000; repeat: true; running: root.pid > 0; onTriggered: file.reload() }   // a change the watch missed, or a crash
     Process {                         // a file left by one that crashed says nothing about now
         id: alive
         property int pid: 0
