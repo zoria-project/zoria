@@ -3088,3 +3088,12 @@ GLOAM (58, 60) are outside this count.
      files have been still for five seconds and loads once (`shell.qml`; a checkout still shows every edit at once), and the
      package touches the shell's file at the end for the shells of release 15 and older, which do not wait. The picture's light is
      a file of its own, and no inline part may have the name of a file. Tests: `tests/update_live.py`, `tests/test_qml_rules.py`.
+226. **The rabbit's kettle and fishing rod** (user, 2026-12-22: "po freezie koduj królikowi czajnik i wędkę"). Picked from the drawing
+     (`.work/rabbit/more2.png`, 1 and 2); to be coded after the freeze, as drawn. The wardrobe (3: antlers, plague mask, sou'wester,
+     cloak of stars) was not picked.
+     - **Kettle.** While a long job runs, the rabbit sits by a kettle on a small fire; the longer it takes, the bigger the fire. Done:
+       the kettle steams, the rabbit gets up, the job's name and time stand beside it, and a click opens that job.
+     - **Rod.** While something downloads, the rabbit fishes in a hole in the ground: the line is deep at the start and the catch rises
+       with the progress. At the end it is a shell, which goes to the burrow as finds do today, and a click opens the folder.
+     - Both work by themselves while the rabbit is on, are not seen in full screen, and save nothing but the kind of the find. The
+       rabbit keeps the clothes it has on; the sou'wester in the drawing belongs to 3.
