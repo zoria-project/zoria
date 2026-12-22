@@ -67,6 +67,13 @@ class Find(unittest.TestCase):
         (share / "recently-used.xbel").write_text(f'<xbel>\n<bookmark href="{href}" added="{seen}" modified="{seen}" visited="{seen}">\n</bookmark></xbel>')
         self.assertEqual(self.names("plan"), [a.name, "plan b.txt"])
 
+    def test_dates_of_1970(self):
+        """an unpacked source archive may date its files to the very start of the clock, or before: they are there all the same"""
+        for n, when in (("ember a.txt", 0), ("ember b.txt", -86400)):
+            os.utime(self.make(n), (when, when))
+        self.make("ember c.txt", 3)
+        self.assertEqual(self.names("ember"), ["ember c.txt", "ember a.txt", "ember b.txt"])
+
     def test_left_out(self):
         for n in (".secret/moth.txt", ".moth", "node_modules/moth.js", "p/build/moth.o", "p/__pycache__/moth.pyc"):
             self.make(n)

@@ -41,7 +41,7 @@ static const std::set<std::string> PICTURES = {"png", "jpg", "jpeg", "webp", "gi
 static const size_t MOST = 500000, SHOWN = 3;
 static const double LONGEST = 15;                 // seconds: a cold disk with a great many folders
 
-struct Item { int dir; bool folder; std::string name, low; double when = -1; long long size = 0; };
+struct Item { int dir; bool folder; std::string name, low; double when = 0; long long size = 0; enum { New, There, Gone } state = New; };
 
 static std::mutex lock;
 static std::vector<std::string> dirs;             // [0] is where it began
@@ -179,18 +179,19 @@ static std::string answer(const std::string& words, const std::unordered_map<std
         for (auto& it : items) {
             size_t p = it.low.find(low);
             if (p == std::string::npos) continue;
-            if (it.when < 0) {
+            if (it.state == Item::New) {
                 struct stat st;
                 const std::string path = pathOf(it);
-                it.when = 0;
+                it.state = Item::Gone;                                   // meanwhile
                 if (lstat(path.c_str(), &st) == 0) {
-                    it.when = double(st.st_mtime);
+                    it.state = Item::There;
+                    it.when = double(st.st_mtime);                       // 0 is a date too: 1970, from an unpacked archive
                     it.size = (long long)st.st_size;
                     auto u = used.find(path);
                     if (u != used.end()) it.when = std::max(it.when, u->second);
                 }
             }
-            if (it.when > 0) hits.push_back({it.low == low ? 0 : p == 0 ? 1 : 2, &it});       // 0: it is gone meanwhile
+            if (it.state == Item::There) hits.push_back({it.low == low ? 0 : p == 0 ? 1 : 2, &it});
         }
         all = hits.size();
         const size_t n = std::min(SHOWN, all);
