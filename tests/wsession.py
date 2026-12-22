@@ -59,9 +59,9 @@ def session(preset, extra=None, native=None, outputs=1, ini_extra="", env_extra=
         if plugins_extra:                        # e.g. stipc, Wayfire's own test plugin that moves and clicks the pointer
             ini = (work / "wayfire.ini").read_text()
             (work / "wayfire.ini").write_text(re.sub(r"^(plugins = .*)$", lambda m: m.group(1) + " " + " ".join(plugins_extra), ini, count=1, flags=re.M))
-        if ini_extra:
-            with open(work / "wayfire.ini", "a") as ini:
-                ini.write("\n" + ini_extra + "\n")
+        # No key repeat: on a crowded machine a client hears of a key's release late and types the letter twice by itself.
+        with open(work / "wayfire.ini", "a") as ini:
+            ini.write("\n[input]\nkb_repeat_rate = 0\n" + (f"\n{ini_extra}\n" if ini_extra else ""))
         log = work / "wayfire.log"
         wf = subprocess.Popen(["wayfire", "-c", str(work / "wayfire.ini")],
                               env={**base, "WLR_BACKENDS": "headless", "WLR_LIBINPUT_NO_DEVICES": "1", "WLR_RENDERER": "gles2",
