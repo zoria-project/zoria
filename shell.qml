@@ -31,6 +31,7 @@ import qs.modules.admin
 import qs.modules.visualizer
 import qs.modules.desktop
 import qs.modules.scan
+import qs.modules.shot
 import qs.modules.panels
 import qs.modules.lock
 import qs.modules.quicklook
@@ -196,6 +197,7 @@ ShellRoot {
     PanelLoader { wanted: Ui.session; linger: 30000; SessionScreen {} }
     PanelLoader { wanted: Ui.menu; linger: 60000; EverythingMenu {} }
     PanelLoader { wanted: Scan.wanted; linger: 60000; ScanOverlay {} }        // the window scanner and the window menu
+    PanelLoader { wanted: ShotPick.active; linger: 60000; ShotPicker {} }     // what a screenshot is of, pointed at
     PanelLoader { wanted: Ui.dropConsole; sticky: true; Console {} }            // stays once built: its shell keeps running
     PanelLoader { wanted: Ui.welcome; Welcome {} }
     PanelLoader { wanted: QuickLook.shown; linger: 30000; QuickLookWindow {} }      // the quick look (ROADMAP 29)
@@ -712,6 +714,10 @@ ShellRoot {
     }
     IpcHandler {
         target: "screenshot"
+        // bin/zoria-helper asks what to take: services/ShotPick.qml
+        function pick(token: string, mode: string, who: string): string { return ShotPick.begin(token, mode, who) }
+        function dropPick(token: string): void { ShotPick.drop(token) }
+        function pickState(): string { return JSON.stringify({ active: ShotPick.active, mode: ShotPick.mode, who: ShotPick.who, windows: Scan.windows.length }) }
         function region(): void { Quickshell.execDetached(["sh", Quickshell.shellPath("scripts/screenshot.sh"), "region", Config.screenshotDir, "0"]) }
         function regionClip(): void { Quickshell.execDetached(["sh", Quickshell.shellPath("scripts/screenshot.sh"), "region-clip", Config.screenshotDir, "0"]) }
         function full(): void { Quickshell.execDetached(["sh", Quickshell.shellPath("scripts/screenshot.sh"), "full", Config.screenshotDir, "0"]) }

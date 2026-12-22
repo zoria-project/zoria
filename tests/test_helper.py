@@ -442,6 +442,24 @@ class SessionCommon(unittest.TestCase):
                     self.assertTrue(got.startswith(mark), (desktop, n))
                     self.assertIn("org.freedesktop.impl.portal.Settings=zoria;gtk\norg.freedesktop.impl.portal.FileChooser=zoria;gtk\norg.freedesktop.impl.portal.AppChooser=zoria;gtk\n", got)
                     self.assertNotIn("=index", got)
+                    self.assertIn(f"org.freedesktop.impl.portal.ScreenCast={'zoria;wlr' if cast == 'wlr' else cast}\n", got)
+                # which screen is asked by ZORIA's window; a settings file of your own is neither replaced nor hidden
+                ask = Path(d, "xdg-desktop-portal-wlr")
+                if cast != "wlr":
+                    self.assertFalse(ask.exists())
+                    continue
+                spelled = [*files, "Wayfire"] if desktop == "wayfire" else files
+                self.assertEqual(sorted(f.name for f in ask.iterdir()), sorted(spelled))
+                self.assertIn("chooser_cmd=/usr/lib/zoria/zoria-portal screen\n", (ask / desktop).read_text())
+                run = lambda: self.sh(f"zoria_portals {desktop}", {"PATH": os.environ["PATH"], "ZORIA_BASE_CONFIG_HOME": d, "ZORIA_PORTAL_FILE": f"{d}/zoria.portal"})
+                (ask / desktop).write_text("[screencast]\nmax_fps=30\n")
+                run()
+                self.assertEqual((ask / desktop).read_text(), "[screencast]\nmax_fps=30\n")
+                for f in ask.iterdir():
+                    f.unlink()
+                (ask / "config").write_text("mine\n")
+                run()
+                self.assertEqual([f.name for f in ask.iterdir()], ["config"])
         self.assertIn(old.format("wlr").replace("\n", "\\n"), read("tools/helper/labwc.cpp"))   # the labwc install writes what a login updates
 
 class Agenda(unittest.TestCase):
@@ -512,7 +530,8 @@ class Wiring(unittest.TestCase):
         self.assertIn("scanner = false; Scan.closeMenu()", read("services/Ui.qml"))
         s = read("services/Scan.qml")
         self.assertIn('readonly property bool wanted: Ui.scanner || menuFor !== "" || pendingFocused', s)
-        self.assertIn('running: root.wanted && !Debug.off("scan")', s)
+        self.assertIn('running: root.reading && !Debug.off("scan")', s)
+        self.assertIn("readonly property bool reading: wanted || ShotPick.active", s)
 
     def test_the_look_is_a_setting_and_slab_workspace_takes_the_inspector(self):
         self.assertIn('key: "scannerStyle", type: "enum"', read("services/Settings.qml"))

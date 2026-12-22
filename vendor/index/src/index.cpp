@@ -23,6 +23,7 @@
 //   index       --complete TEXT                       what the path field would offer for this text, as JSON
 //   index       --properties PATH                     what Properties says about it, as JSON
 //   index       --set-icon ICON FOLDER                give the folder an icon of its own ("" for the usual one)
+//   index       --choose screen [--from APP-ID] [--from-name NAME]   which screen an app may see (files_askscreen.hpp)
 //   index       --choose program [--mime TYPE] [--for FILE-OR-LINK] [--from APP] [ID...]     which program opens it: its id
 // What is remembered ($XDG_CONFIG_HOME/index/index.json; zoria/index.json in ZORIA): pinned folders, the view, hidden files, what was opened here.
 //   index       [FOLDER] --drop-on TARGET FILE... [--move]   as if the files were dropped on a folder, a place or
@@ -45,6 +46,7 @@
 #include "spacetree.hpp"
 #include "files_drive.hpp"
 #include "files_openwith.hpp"
+#include "files_askscreen.hpp"
 
 #include <QAbstractItemView>
 #include <QAction>
@@ -5931,6 +5933,55 @@ static int runOps(int argc, char** argv, const QString& file) {
 }
 
 // "--choose program": which program opens this (files_openwith.hpp), asked in a small window of its own
+static void questionIcons(const apptheme::Theme& t) {
+    QStringList dirs = QIcon::themeSearchPaths();
+    for (const QString& d : {QDir::homePath() + "/.local/share/icons", QString("/usr/share/icons")}) if (!dirs.contains(d)) dirs.append(d);
+    QIcon::setThemeSearchPaths(dirs);
+    const QString icons = detectSystemIconTheme(shellRoot(), t);
+    if (!icons.isEmpty()) QIcon::setThemeName(icons);
+}
+
+static int askScreen(const QStringList& args) {
+    QString from, name, steps, shot;
+    QList<askscreen::Screen> made;                                  // tests: screens said by hand, NAME:WIDTHxHEIGHT[:PICTURE]
+    QStringList models;
+    bool testing = false;
+    for (int i = 0; i < args.size(); ++i) {
+        auto next = [&] { return i + 1 < args.size() ? args[++i] : QString(); };
+        if (args[i] == "--choose") next();
+        else if (args[i] == "--from") from = next();
+        else if (args[i] == "--from-name") name = next();
+        else if (args[i] == "--shot") shot = next();
+        else if (args[i] == "--screen-for-test") steps = next(), testing = true;
+        else if (args[i] == "--screens") {
+            for (const QString& one : next().split(',', Qt::SkipEmptyParts)) {
+                const QStringList part = one.split(':'), size = part.value(1).split('x');
+                const QSize s(size.value(0).toInt(), size.value(1).toInt());
+                made.append({part[0], {}, QString("%1 × %2").arg(s.width()).arg(s.height()), s, QImage(part.value(2))});
+                models << part.value(3);
+            }
+            askscreen::nameAll(made, models);
+        }
+    }
+    if (!from.isEmpty()) for (const openwith::App& a : openwith::readApps()) if (a.id == from || a.id == from + ".desktop") name = a.name;
+    if (testing && made.isEmpty()) return 1;
+    const apptheme::Theme t = apptheme::load();
+    questionIcons(t);
+    const QList<askscreen::Screen> all = made.isEmpty() ? askscreen::readScreens() : made;
+    if (all.isEmpty()) return 1;
+    askscreen::Asker win(all, name, t);
+    if (testing || !shot.isEmpty()) {
+        win.drive(steps);
+        if (!shot.isEmpty()) { static_cast<QDialog&>(win).show(); QApplication::processEvents(); return win.grab().save(shot) ? 0 : 1; }
+        if (win.chosen().isEmpty()) { printf("%s\n", QJsonDocument(win.state()).toJson(QJsonDocument::Compact).constData()); return 1; }
+    } else {
+        win.holdOff(600);
+        if (win.exec() != QDialog::Accepted || win.chosen().isEmpty()) return 1;
+    }
+    printf("%s\n", qPrintable(win.chosen()));
+    return 0;
+}
+
 static int askProgram(const QStringList& args) {
     openwith::Ask ask;
     QString steps, shot;
@@ -5947,11 +5998,7 @@ static int askProgram(const QStringList& args) {
         else if (!args[i].startsWith("--")) ask.fits.append(args[i]);
     }
     const apptheme::Theme t = apptheme::load();
-    QStringList dirs = QIcon::themeSearchPaths();
-    for (const QString& d : {QDir::homePath() + "/.local/share/icons", QString("/usr/share/icons")}) if (!dirs.contains(d)) dirs.append(d);
-    QIcon::setThemeSearchPaths(dirs);
-    const QString icons = detectSystemIconTheme(shellRoot(), t);
-    if (!icons.isEmpty()) QIcon::setThemeName(icons);
+    questionIcons(t);
     openwith::Chooser win(ask, t);
     if (testing || !shot.isEmpty()) {
         win.drive(steps);
@@ -5984,6 +6031,7 @@ int main(int argc, char** argv) {
     appdialogs::install(&app, apptheme::load().uiScale);         // any dialog without a kind of its own: the common least
 
     if (const int i = int(app.arguments().indexOf("--choose")); i > 0 && app.arguments().value(i + 1) == "program") return askProgram(app.arguments().mid(1));
+    else if (i > 0 && app.arguments().value(i + 1) == "screen") return askScreen(app.arguments().mid(1));
 
     QString target;
     QString selectPath;

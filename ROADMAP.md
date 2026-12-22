@@ -2782,7 +2782,16 @@ GLOAM (58, 60) are outside this count.
     that one), and in the portal's own memory (`desktop-used-apps`), because xdg-desktop-portal asks again even when a
     program is the default. Web links never ask while there is a default browser: xdg-desktop-portal opens it itself.
     Works from the next package on, after a login (`AppChooser=zoria;gtk`).
-    **Still open:** the screenshot picker, and the rest of the list above.
+    **Fourth part, 2026-12-22** (three looks shown; the user picked the quiet list for sharing and the desktop itself for
+    pictures): **ScreenCast** and **Screenshot**. Sharing stays xdg-desktop-portal-wlr's, `zoria-portal` hands every call
+    on to it and knows who asks; wlr runs `zoria-portal screen` (its settings are written at login by
+    `zoria_screen_question`, never over your own), and INDEX asks (`--choose screen`, `files_askscreen.hpp`: the screens
+    with a picture, the app's name; no Enter in the first 0.6 s). Whole screens only: wlr cannot share one window on
+    Wayfire. A picture is pointed at on the desktop (`services/ShotPick.qml`, `modules/shot`: screen, window, area), for
+    an app and for your own region keys, instead of slurp (still used when the shell does not answer). An app that wants
+    pictures without pointing is asked about once by the system first (Screenshot version 2). Hyprland's own portal
+    keeps its own question. Tests: `tests/shot_picker.py`, `tests/portal_screens.py` (the real portal, wlr, PipeWire).
+    **Still open:** the rest of the list above (Notification, Inhibit, Account, Access: the "Allow" window is GTK's).
 
 205. **Done (INDEX 6150d22, d775695). INDEX: bigger on Ctrl++, and a key name that says what it is** (the user, 2026-12-20: "trzeba dodać jeszcze
     większe skalowanie na +", after asking what Ctrl++ means). Both in `~/Projects/index`, then `vendor-index.sh`.

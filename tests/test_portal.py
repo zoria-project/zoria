@@ -210,7 +210,7 @@ class Portal(unittest.TestCase):
     def test_the_portal_files_name_the_backend(self):
         portal = (ROOT / "integrations/portal/zoria.portal").read_text()
         self.assertIn("DBusName=org.freedesktop.impl.portal.desktop.zoria", portal)
-        self.assertIn("org.freedesktop.impl.portal.Settings;org.freedesktop.impl.portal.FileChooser;org.freedesktop.impl.portal.AppChooser;", portal)
+        self.assertIn("org.freedesktop.impl.portal.Settings;org.freedesktop.impl.portal.FileChooser;org.freedesktop.impl.portal.AppChooser;org.freedesktop.impl.portal.Screenshot;org.freedesktop.impl.portal.ScreenCast;", portal)
         service = (ROOT / "integrations/portal/org.freedesktop.impl.portal.desktop.zoria.service").read_text()
         self.assertIn("Exec=/usr/lib/zoria/zoria-portal", service)
         self.assertIn("SystemdService=xdg-desktop-portal-zoria.service", service)

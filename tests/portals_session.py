@@ -151,6 +151,7 @@ def main(desktop="wayfire"):
         (conf / "xdg-desktop-portal/portals.conf").write_text(KDE_FILE)        # as the user's KDE left it
         penv = {**env, "HOME": str(home), "XDG_CONFIG_HOME": str(conf), "XDG_DATA_HOME": str(data), "ZORIA_BASE_CONFIG_HOME": str(conf),
                 "XDG_RUNTIME_DIR": run, "WAYLAND_DISPLAY": str(Path(env["XDG_RUNTIME_DIR"], env["WAYLAND_DISPLAY"])),
+                "ZORIA_PORTAL_FILE": str(work / "none.portal"),            # without ZORIA's own (tests/portal_screens.py, test_portal.py), installed here or not
                 "GSETTINGS_BACKEND": "memory", "GDK_BACKEND": "wayland", "NO_AT_BRIDGE": "1"}
         penv.pop("SSH_AUTH_SOCK", None)
         lsession.wl.scrub(penv)                                           # never the real keyring's control socket
@@ -212,10 +213,11 @@ def main(desktop="wayfire"):
             written = conf / f"xdg-desktop-portal/{desktop}-portals.conf"
             want = ("[preferred]\ndefault=gtk\norg.freedesktop.impl.portal.ScreenCast=wlr\norg.freedesktop.impl.portal.Screenshot=wlr\n"
                     "org.freedesktop.impl.portal.Secret=gnome-keyring\n")
-            check(written.exists() and written.read_text() == want, f"zoria_portals wrote {written.name}: gtk, wlr for the screen, gnome-keyring")
+            plain = lambda f: "".join(ln for ln in f.read_text().splitlines(True) if not ln.startswith("# ZORIA's portals"))
+            check(written.exists() and plain(written) == want, f"zoria_portals wrote {written.name}: gtk, wlr for the screen, gnome-keyring")
             if desktop == "wayfire":
                 also = conf / "xdg-desktop-portal/wlroots-portals.conf"
-                check(also.exists() and also.read_text() == want, "and wlroots-portals.conf (Wayfire's own XDG_CURRENT_DESKTOP ends in wlroots)")
+                check(also.exists() and plain(also) == want, "and wlroots-portals.conf (Wayfire's own XDG_CURRENT_DESKTOP ends in wlroots)")
             check((conf / "xdg-desktop-portal/portals.conf").read_text() == KDE_FILE, "KDE's portals.conf is left as it was")
             if desktop == "labwc":
                 helper = (ROOT / "tools/helper/labwc.cpp").read_text()

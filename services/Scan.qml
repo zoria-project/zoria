@@ -24,6 +24,7 @@ Singleton {
     signal released()                                           // the held button went up: the wheel takes its field
     signal picked()                                             // a middle click while the menu is out: as a click on it
     readonly property bool wanted: Ui.scanner || menuFor !== "" || pendingFocused || pendingPointer
+    readonly property bool reading: wanted || ShotPick.active     // the screenshot picker marks windows too (modules/shot)
 
     property var raw: []                // the windows as the helper reports them
     property var apps: ({})             // names mode: app id -> load
@@ -200,15 +201,15 @@ Singleton {
         if (root.pendingFocused) root.menuForFocused()
         if (root.pendingPointer) root.openAtPointer(root.pendingHeld)
     }
-    onWantedChanged: if (!wanted) { ready = false; target = ""; raw = [] }
+    onReadingChanged: if (!reading) { ready = false; target = ""; raw = [] }
     Process {
         id: watch
-        running: root.wanted && !Debug.off("scan")
+        running: root.reading && !Debug.off("scan")
         stdinEnabled: true                  // "now": a reading at once (the pointer's place for the middle button)
         command: [Quickshell.shellPath("bin/zoria-helper"), "scan", "watch", root.backend].concat(root.appIds)
         stdout: SplitParser { onRead: line => root.parse(line) }
     }
     // the window list changed under a running names-mode reading: start it again with the new ids
     onAppIdsChanged: if (watch.running) { watch.running = false; again.restart() }
-    Timer { id: again; interval: 50; onTriggered: watch.running = Qt.binding(() => root.wanted && !Debug.off("scan")) }
+    Timer { id: again; interval: 50; onTriggered: watch.running = Qt.binding(() => root.reading && !Debug.off("scan")) }
 }

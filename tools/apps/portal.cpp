@@ -1,6 +1,7 @@
 // portal.cpp — xdg-desktop-portal-zoria: ZORIA answering the system's own dialogs and questions (ROADMAP 204).
 //
 //   zoria-portal          the backend, on the session bus as org.freedesktop.impl.portal.desktop.zoria
+//   zoria-portal screen   what xdg-desktop-portal-wlr runs to have a screen chosen: prints "Monitor: NAME", or nothing
 //
 // xdg-desktop-portal asks it what /usr/share/xdg-desktop-portal/portals/zoria.portal lists, where a desktop's
 // portals.conf names it (scripts/session-common.sh, zoria_portals):
@@ -12,10 +13,15 @@
 //                 files' names under it).
 //   AppChooser    INDEX again (zoria-files --choose program): which program opens a file or a link an app hands to the
 //                 system. "Always" there is kept in mimeapps.list, the profile's and the one the portal reads.
+//   Screenshot    a screen, a window or an area pointed at on the desktop itself (zoria-helper labwc screenshot-for,
+//                 modules/shot); the whole desktop unasked only once the system has your permission for that app.
+//                 PickColor goes on to xdg-desktop-portal-wlr.
+//   ScreenCast    xdg-desktop-portal-wlr's, handed on call by call; ours is the question, INDEX's window with the
+//                 name of who asks (zoria-files --choose screen). Refused there, nothing is shared.
 //
 // Which look: the profile's, as the session publishes it (ZORIA_PROFILE_STATE / ZORIA_PROFILE_CONFIG); without them
 // (a session started before this backend) the look the shell wrote last, among the profiles. ZORIA_PORTAL_CHOOSER
-// names another chooser program (the tests: INDEX choosing by itself, offscreen).
+// names another chooser program, ZORIA_PORTAL_SHOOTER another screenshot helper (the tests).
 #include "apptheme.hpp"
 
 #include <QCoreApplication>
@@ -28,9 +34,12 @@
 #include <QDBusPendingCallWatcher>
 #include <QDBusVariant>
 #include <QDBusVirtualObject>
+#include <QDBusReply>
 #include <QDateTime>
 #include <QDirIterator>
+#include <QPointer>
 #include <QProcess>
+#include <QTimer>
 #include <QUrl>
 
 #include <algorithm>
@@ -40,6 +49,9 @@
 
 static const char* const Name = "org.freedesktop.impl.portal.desktop.zoria";
 static const char* const Path = "/org/freedesktop/portal/desktop";
+static const char* const Wlr = "org.freedesktop.impl.portal.desktop.wlr";       // who shares the screen (xdg-desktop-portal-wlr)
+static const char* const Cast = "org.freedesktop.impl.portal.ScreenCast";
+static const char* const Shot = "org.freedesktop.impl.portal.Screenshot";
 
 struct Rgb { double r = 0, g = 0, b = 0; };
 Q_DECLARE_METATYPE(Rgb)
@@ -166,14 +178,53 @@ static bool picturesOnly(const QStringList& filters) {
     return any;
 }
 
+// Who asks, by the name a person knows: the app's id when the system knows one (Flatpak), else the program behind the
+// connection. xdg-desktop-portal names the connection in the handle: …/request/1_234/token is :1.234.
+static QString programName(const QString& id, const QString& handle) {
+    QStringList dirs{qEnvironmentVariable("XDG_DATA_HOME", QDir::homePath() + "/.local/share")};
+    dirs += qEnvironmentVariable("XDG_DATA_DIRS", "/usr/local/share:/usr/share").split(':', Qt::SkipEmptyParts);
+    auto nameIn = [](const QString& file, const QString& program) {      // its Name=, when it starts PROGRAM ("": whatever it starts)
+        QFile f(file);
+        if (!f.open(QIODevice::ReadOnly)) return QString();
+        QString name, exec;
+        bool entry = false;
+        while (!f.atEnd()) {
+            const QString line = QString::fromUtf8(f.readLine()).trimmed();
+            if (line.startsWith('[')) { if (entry) break; entry = line == "[Desktop Entry]"; }
+            else if (entry && line.startsWith("Name=")) name = line.mid(5);
+            else if (entry && line.startsWith("Exec=")) exec = QFileInfo(line.mid(5).section(' ', 0, 0).remove('"')).fileName();
+        }
+        return program.isEmpty() || exec == program ? name : QString();
+    };
+    if (!id.isEmpty() && !id.contains('/'))
+        for (const QString& d : dirs) if (const QString n = nameIn(d + "/applications/" + id + ".desktop", {}); !n.isEmpty()) return n;
+    if (!id.isEmpty()) return id.section('.', -1);
+    const QString who = ":" + handle.section('/', -2, -2).replace('_', '.');
+    const QDBusReply<uint> pid = QDBusConnection::sessionBus().interface()->servicePid(who);
+    if (!pid.isValid()) return {};
+    const QString proc = QString("/proc/%1").arg(pid.value());
+    QString program = QFileInfo(QFile::symLinkTarget(proc + "/exe")).fileName();
+    if (QFile comm(proc + "/comm"); program.isEmpty() && comm.open(QIODevice::ReadOnly)) program = QString::fromUtf8(comm.readAll()).trimmed();
+    if (program.isEmpty()) return {};
+    for (const QString& d : dirs)
+        for (const QFileInfo& f : QDir(d + "/applications").entryInfoList({"*.desktop"}, QDir::Files))
+            if (const QString n = nameIn(f.filePath(), program); !n.isEmpty()) return n;
+    return program.left(1).toUpper() + program.mid(1);
+}
+
 class Portal;
 
 // One dialog: its Request object at the handle, closed by xdg-desktop-portal when the app gives up.
 class Request : public QDBusVirtualObject {
 public:
     std::function<void()> closed;
-    QString introspect(const QString&) const override { return R"(<interface name="org.freedesktop.impl.portal.Request"><method name="Close"/></interface>)"; }
+    QString xml = R"(<interface name="org.freedesktop.impl.portal.Request"><method name="Close"/></interface>)";       // or a Session, closed the same way
+    QString introspect(const QString&) const override { return xml; }
     bool handleMessage(const QDBusMessage& msg, const QDBusConnection& bus) override {
+        if (msg.interface() == "org.freedesktop.DBus.Properties" && xml.contains("version")) {
+            if (msg.member() == "GetAll") { bus.send(msg.createReply(QVariant(QVariantMap{{"version", uint(1)}}))); return true; }
+            if (msg.member() == "Get" && msg.arguments().value(1).toString() == "version") { bus.send(msg.createReply(QVariant::fromValue(QDBusVariant(uint(1))))); return true; }
+        }
         if (msg.member() != "Close") return false;
         bus.send(msg.createReply());
         if (closed) closed();
@@ -199,7 +250,17 @@ public:
 <property name="version" type="u" access="read"/></interface>
 <interface name="org.freedesktop.impl.portal.AppChooser">
 <method name="ChooseApplication"><arg type="o" name="handle" direction="in"/><arg type="s" name="app_id" direction="in"/><arg type="s" name="parent_window" direction="in"/><arg type="as" name="choices" direction="in"/><arg type="a{sv}" name="options" direction="in"/><arg type="u" name="response" direction="out"/><arg type="a{sv}" name="results" direction="out"/></method>
-<method name="UpdateChoices"><arg type="o" name="handle" direction="in"/><arg type="as" name="choices" direction="in"/></method></interface>)";
+<method name="UpdateChoices"><arg type="o" name="handle" direction="in"/><arg type="as" name="choices" direction="in"/></method></interface>
+<interface name="org.freedesktop.impl.portal.Screenshot">
+<method name="Screenshot"><arg type="o" name="handle" direction="in"/><arg type="s" name="app_id" direction="in"/><arg type="s" name="parent_window" direction="in"/><arg type="a{sv}" name="options" direction="in"/><arg type="u" name="response" direction="out"/><arg type="a{sv}" name="results" direction="out"/></method>
+<method name="PickColor"><arg type="o" name="handle" direction="in"/><arg type="s" name="app_id" direction="in"/><arg type="s" name="parent_window" direction="in"/><arg type="a{sv}" name="options" direction="in"/><arg type="u" name="response" direction="out"/><arg type="a{sv}" name="results" direction="out"/></method>
+<property name="version" type="u" access="read"/></interface>
+<interface name="org.freedesktop.impl.portal.ScreenCast">
+<method name="CreateSession"><arg type="o" name="handle" direction="in"/><arg type="o" name="session_handle" direction="in"/><arg type="s" name="app_id" direction="in"/><arg type="a{sv}" name="options" direction="in"/><arg type="u" name="response" direction="out"/><arg type="a{sv}" name="results" direction="out"/></method>
+<method name="SelectSources"><arg type="o" name="handle" direction="in"/><arg type="o" name="session_handle" direction="in"/><arg type="s" name="app_id" direction="in"/><arg type="a{sv}" name="options" direction="in"/><arg type="u" name="response" direction="out"/><arg type="a{sv}" name="results" direction="out"/></method>
+<method name="Start"><arg type="o" name="handle" direction="in"/><arg type="o" name="session_handle" direction="in"/><arg type="s" name="app_id" direction="in"/><arg type="s" name="parent_window" direction="in"/><arg type="a{sv}" name="options" direction="in"/><arg type="u" name="response" direction="out"/><arg type="a{sv}" name="results" direction="out"/></method>
+<property name="AvailableSourceTypes" type="u" access="read"/><property name="AvailableCursorModes" type="u" access="read"/><property name="version" type="u" access="read"/></interface>
+<interface name="org.zoria.Portal"><method name="ChooseScreen"><arg type="s" name="output" direction="out"/></method></interface>)";
     }
 
     // a new look: what changed is told to every app listening
@@ -222,6 +283,12 @@ public:
         const QString iface = msg.interface(), member = msg.member();
         const QVariantList a = msg.arguments();
         if (iface == "org.freedesktop.DBus.Properties") {
+            if (a.value(0).toString() == Cast) { forward(msg, bus); return true; }      // what can be shared is the sharing backend's to say
+            if (a.value(0).toString() == Shot) {                                          // 2: the system asks for your permission before a picture nobody points at
+                if (member == "GetAll") { bus.send(msg.createReply(QVariant(QVariantMap{{"version", uint(2)}}))); return true; }
+                if (member == "Get" && a.value(1).toString() == "version") { bus.send(msg.createReply(QVariant::fromValue(QDBusVariant(uint(2))))); return true; }
+                return false;
+            }
             if (member == "Get" && a.size() == 2 && a[1].toString() == "version") { bus.send(msg.createReply(QVariant::fromValue(QDBusVariant(uint(a[0].toString().endsWith("Settings") ? 2 : 4))))); return true; }
             if (member == "GetAll") { bus.send(msg.createReply(QVariant(QVariantMap{{"version", uint(a.value(0).toString().endsWith("Settings") ? 2 : 4)}}))); return true; }
             return false;
@@ -247,8 +314,120 @@ public:
             askProgram(msg, bus, a[0].value<QDBusObjectPath>().path(), a[1].toString(), a[3].toStringList(), optionsOf(a[4]));
             return true;
         }
+        if (member == "Screenshot" && a.size() == 4) { picture(msg, bus, a[0].value<QDBusObjectPath>().path(), a[1].toString(), optionsOf(a[3])); return true; }
+        if (member == "PickColor") { forward(msg, bus); return true; }
+        if (iface == Cast && a.size() >= 4) { cast(msg, bus, a[0].value<QDBusObjectPath>().path(), a[1].value<QDBusObjectPath>().path(), a[2].toString()); return true; }
+        if (member == "ChooseScreen") { chooseScreen(msg); return true; }
         if (member == "UpdateChoices") { bus.send(msg.createReply()); return true; }      // a program was installed meanwhile: the window lists them all anyway
         return false;
+    }
+
+    // ---- a picture of the screen ---------------------------------------------------------------------------------------
+    // Pointed at on the desktop (bin/zoria-helper labwc screenshot-for, services/ShotPick.qml). Whole and unasked only
+    // when the app wants it so and the system has already asked for your permission.
+    void picture(const QDBusMessage& msg, const QDBusConnection& bus, const QString& handle, const QString& from, const QVariantMap& options) {
+        msg.setDelayedReply(true);
+        const bool whole = !options.value("interactive").toBool() && options.value("permission_store_checked").toBool();
+        QDir dir(qEnvironmentVariable("XDG_CACHE_HOME", QDir::homePath() + "/.cache") + "/zoria/portal-shots");
+        dir.mkpath(".");
+        QFile::setPermissions(dir.path(), QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+        const QDateTime now = QDateTime::currentDateTime();
+        for (const QFileInfo& f : dir.entryInfoList({"shot-*.png"}, QDir::Files))      // the app has long read or copied them
+            if (f.lastModified().secsTo(now) > 24 * 3600) QFile::remove(f.filePath());
+        const QString file = dir.filePath(QString("shot-%1-%2.png").arg(now.toString("yyyyMMdd-HHmmss-zzz"), handle.section('/', -1).left(40)));
+        QString program = qEnvironmentVariable("ZORIA_PORTAL_SHOOTER");
+        if (program.isEmpty()) program = QCoreApplication::applicationDirPath() + "/zoria-helper";
+        // 0 taken, 1 you left without a choice (the answer is "cancelled"), anything else a failure
+        started(msg, bus, handle, program, {"labwc", "screenshot-for", file, whole ? "full" : "pick", programName(from, handle)}, [=](int code, const QStringList&) {
+            if (code != 0 || !QFile::exists(file)) return Answer{code == 1 ? 1u : 2u, {}};
+            return Answer{0, {{"uri", QUrl::fromLocalFile(file).toString(QUrl::FullyEncoded)}}};
+        });
+    }
+
+    // ---- a screen shared -----------------------------------------------------------------------------------------------
+    // The sharing itself is xdg-desktop-portal-wlr's: every call is handed on to it and its answers come back as they
+    // are. In between because it does not say who asks: it runs "zoria-portal screen" to have a screen chosen
+    // (scripts/session-common.sh writes that into its settings), which comes back here (ChooseScreen), and here it is known.
+    struct Waiting { quint64 id; QString who, handle; };
+    QList<Waiting> waiting;                 // the calls it has not answered, oldest first: it takes them one at a time
+    QPointer<QProcess> asker;               // the window open for the first of them
+    quint64 calls = 0;
+
+    void forward(const QDBusMessage& msg, const QDBusConnection&, const std::function<void(const QDBusMessage&)>& after = {}) {
+        msg.setDelayedReply(true);
+        QDBusMessage m = QDBusMessage::createMethodCall(Wlr, msg.path(), msg.interface(), msg.member());
+        m.setArguments(msg.arguments());
+        auto* w = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(m, INT_MAX));
+        QObject::connect(w, &QDBusPendingCallWatcher::finished, w, [=] {
+            const QDBusMessage r = w->reply();
+            QDBusConnection::sessionBus().send(r.type() == QDBusMessage::ErrorMessage ? msg.createErrorReply(r.errorName(), r.errorMessage()) : msg.createReply(r.arguments()));
+            if (after) after(r);
+            w->deleteLater();
+        });
+    }
+    static void close(const QString& path, const char* iface) {
+        QDBusConnection::sessionBus().send(QDBusMessage::createMethodCall(Wlr, path, iface, "Close"));
+    }
+    void cast(const QDBusMessage& msg, const QDBusConnection& bus, const QString& handle, const QString& session, const QString& from) {
+        const quint64 id = ++calls;
+        auto* req = new Request;            // the app gives up: the window goes, and the backend is told
+        req->closed = [=] {
+            if (!waiting.isEmpty() && waiting.first().id == id && asker) asker->terminate();
+            close(handle, "org.freedesktop.impl.portal.Request");
+        };
+        QDBusConnection(bus).registerVirtualObject(handle, req, QDBusConnection::SingleNode);
+        waiting.append({id, programName(from, handle), handle});
+        const bool creates = msg.member() == "CreateSession";
+        forward(msg, bus, [=](const QDBusMessage& r) {
+            QDBusConnection::sessionBus().unregisterObject(handle);
+            delete req;
+            waiting.erase(std::remove_if(waiting.begin(), waiting.end(), [=](const Waiting& w) { return w.id == id; }), waiting.end());
+            if (creates && r.type() == QDBusMessage::ReplyMessage && r.arguments().value(0).toUInt() == 0) opened(session);
+        });
+    }
+    // the session, as the system sees it here: closed by the app it is closed there, ended there it is ended here
+    void opened(const QString& path) {
+        auto* s = new Request;
+        s->xml = R"(<interface name="org.freedesktop.impl.portal.Session"><method name="Close"/><signal name="Closed"/><property name="version" type="u" access="read"/></interface>)";
+        auto* ended = new QTimer(qApp);     // a timer's start() is a slot at hand for a signal without arguments
+        ended->setSingleShot(true);
+        ended->setInterval(0);
+        QDBusConnection bus = QDBusConnection::sessionBus();
+        auto forget = [=] {
+            QDBusConnection::sessionBus().disconnect(Wlr, path, "org.freedesktop.impl.portal.Session", "Closed", ended, SLOT(start()));
+            QDBusConnection::sessionBus().unregisterObject(path);
+            ended->deleteLater();
+            QTimer::singleShot(0, qApp, [s] { delete s; });
+        };
+        s->closed = [=] { close(path, "org.freedesktop.impl.portal.Session"); forget(); };
+        QObject::connect(ended, &QTimer::timeout, qApp, [=] {
+            QDBusConnection::sessionBus().send(QDBusMessage::createSignal(path, "org.freedesktop.impl.portal.Session", "Closed"));
+            forget();
+        });
+        bus.registerVirtualObject(path, s, QDBusConnection::SingleNode);
+        bus.connect(Wlr, path, "org.freedesktop.impl.portal.Session", "Closed", ended, SLOT(start()));
+    }
+    // "zoria-portal screen" asks: the window, for whoever the backend is serving now. "" when you refuse, or nobody asked
+    void chooseScreen(const QDBusMessage& msg) {
+        if (waiting.isEmpty() || asker) { QDBusConnection::sessionBus().send(msg.createReply(QString())); return; }
+        msg.setDelayedReply(true);
+        QStringList args{"--choose", "screen"};
+        if (!waiting.first().who.isEmpty()) args << "--from-name" << waiting.first().who;
+        auto* proc = new QProcess;
+        asker = proc;
+        proc->setProcessEnvironment(chooserEnv());
+        proc->setStandardErrorFile(QProcess::nullDevice());
+        auto answer = [=](const QString& output) { QDBusConnection::sessionBus().send(msg.createReply(output)); proc->deleteLater(); asker = nullptr; };
+        QObject::connect(proc, &QProcess::finished, proc, [=](int code, QProcess::ExitStatus how) {
+            answer(how == QProcess::NormalExit && code == 0 ? QString::fromUtf8(proc->readAllStandardOutput()).trimmed() : QString());
+        });
+        QObject::connect(proc, &QProcess::errorOccurred, proc, [=](QProcess::ProcessError e) { if (e == QProcess::FailedToStart) answer({}); });
+        proc->start(chooser(), args);
+    }
+
+    static QString chooser() {
+        const QString program = qEnvironmentVariable("ZORIA_PORTAL_CHOOSER");
+        return program.isEmpty() ? QCoreApplication::applicationDirPath() + "/zoria-files" : program;
     }
 
     // the environment INDEX opens in: the session's display and the profile's look and settings
@@ -341,9 +520,15 @@ public:
     // INDEX run with ARGS: the lines it prints make the answer's results; closed, or nothing printed, cancels
     void index(const QDBusMessage& msg, const QDBusConnection& bus, const QString& handle, const QStringList& args,
                const std::function<QVariantMap(const QStringList&)>& results) {
-        QString program = qEnvironmentVariable("ZORIA_PORTAL_CHOOSER");
-        if (program.isEmpty()) program = QCoreApplication::applicationDirPath() + "/zoria-files";
+        started(msg, bus, handle, chooser(), args, [=](int code, const QStringList& lines) {
+            return code != 0 || lines.isEmpty() ? Answer{1, {}} : Answer{0, results(lines)};
+        });
+    }
 
+    // a program run for one request: its exit code and the lines it prints make the answer; the request closed ends it
+    struct Answer { uint response; QVariantMap results; };
+    void started(const QDBusMessage& msg, const QDBusConnection& bus, const QString& handle, const QString& program, const QStringList& args,
+                 const std::function<Answer(int, const QStringList&)>& answerOf) {
         auto* proc = new QProcess;
         proc->setProcessEnvironment(chooserEnv());
         proc->setProcessChannelMode(QProcess::SeparateChannels);
@@ -365,8 +550,8 @@ public:
         QObject::connect(proc, &QProcess::finished, proc, [=](int code, QProcess::ExitStatus how) {
             QStringList lines;
             for (const QString& line : QString::fromUtf8(proc->readAllStandardOutput()).split('\n', Qt::SkipEmptyParts)) lines << line.trimmed();
-            if (how != QProcess::NormalExit || code != 0 || lines.isEmpty()) { finish(1, {}); return; }
-            finish(0, results(lines));
+            const Answer answer = how != QProcess::NormalExit ? Answer{1, {}} : answerOf(code, lines);
+            finish(answer.response, answer.results);
         });
         QObject::connect(proc, &QProcess::errorOccurred, proc, [=](QProcess::ProcessError e) { if (e == QProcess::FailedToStart) finish(2, {}); });
         proc->start(program, args);
@@ -375,6 +560,12 @@ public:
 
 int main(int argc, char** argv) {
     QCoreApplication app(argc, argv);
+    if (argc == 2 && QByteArray(argv[1]) == "screen") {          // the sharing backend's chooser: "Monitor: NAME", or nothing, and nothing is shared
+        const QDBusReply<QString> r = QDBusConnection::sessionBus().call(QDBusMessage::createMethodCall(Name, Path, "org.zoria.Portal", "ChooseScreen"), QDBus::Block, INT_MAX);
+        if (!r.isValid() || r.value().isEmpty()) return 1;
+        printf("Monitor: %s\n", qPrintable(r.value()));
+        return 0;
+    }
     qDBusRegisterMetaType<Rgb>();
     qDBusRegisterMetaType<Namespaces>();
     Portal portal;

@@ -129,6 +129,11 @@ zoria_portals() {
     _rv_own=""
     [ -e "${ZORIA_PORTAL_FILE:-/usr/share/xdg-desktop-portal/portals/zoria.portal}" ] &&
         _rv_own='org.freedesktop.impl.portal.Settings=zoria;gtk\norg.freedesktop.impl.portal.FileChooser=zoria;gtk\norg.freedesktop.impl.portal.AppChooser=zoria;gtk\n'
+    # screens: ZORIA asks (which screen, by whom; what a picture is of), wlr shares. Hyprland's own portal asks by itself
+    if [ -n "$_rv_own" ] && [ "$_rv_cast" = wlr ]; then
+        _rv_cast="zoria;wlr"
+        zoria_screen_question
+    fi
     for _rv_name in $_rv_names; do
         _rv_f="$_rv_dir/$_rv_name-portals.conf"
         if [ -e "$_rv_f" ]; then
@@ -138,6 +143,24 @@ zoria_portals() {
         fi
         mkdir -p "$_rv_dir" && printf "# ZORIA's portals: rewritten at each login while this line is here (take it out to keep your own)\n[preferred]\ndefault=gtk\n${_rv_own}org.freedesktop.impl.portal.ScreenCast=%s\norg.freedesktop.impl.portal.Screenshot=%s\norg.freedesktop.impl.portal.Secret=gnome-keyring\n" \
             "$_rv_cast" "$_rv_cast" > "$_rv_f.tmp" && mv -f "$_rv_f.tmp" "$_rv_f"
+    done
+    return 0
+}
+
+# xdg-desktop-portal-wlr runs a program to have a screen chosen: ZORIA's window (tools/apps/portal.cpp) instead of a bare
+# crosshair. A settings file of your own, for every desktop or for this one, is never replaced nor hidden by ours.
+zoria_screen_question() {
+    _rv_w="$ZORIA_BASE_CONFIG_HOME/xdg-desktop-portal-wlr"
+    _rv_spelled=$_rv_names                                     # read by $XDG_CURRENT_DESKTOP, letter for letter: "wayfire"
+    case " $_rv_names " in *" wayfire "*) _rv_spelled="$_rv_names Wayfire" ;; esac       # here, "Wayfire" as Wayfire says it
+    [ ! -e "$_rv_w/config" ] || return 0
+    for _rv_n in $_rv_spelled; do
+        [ ! -e "$_rv_w/$_rv_n" ] || head -n 1 "$_rv_w/$_rv_n" | grep -q "^# ZORIA's question" || return 0
+    done
+    mkdir -p "$_rv_w" || return 0
+    for _rv_n in $_rv_spelled; do
+        printf "# ZORIA's question: rewritten at each login while this line is here (take it out to keep your own)\n[screencast]\nchooser_type=simple\nchooser_cmd=%s screen\n" \
+            "${ZORIA_PORTAL_PROGRAM:-/usr/lib/zoria/zoria-portal}" > "$_rv_w/$_rv_n.tmp" && mv -f "$_rv_w/$_rv_n.tmp" "$_rv_w/$_rv_n"
     done
     return 0
 }

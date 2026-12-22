@@ -8,6 +8,7 @@
 //   zoria-helper labwc shortcuts JSON            the user's own keys
 //   zoria-helper labwc install                   labwc's folder taken over (the old one kept), autostart and portals written
 //   zoria-helper labwc wallpaper current|set FILE · keyboard next|current · night|night-on [K]|night-off · screenshot MODE [DIR]
+//   zoria-helper labwc screenshot-for FILE pick|full [WHO]      an app asked, through the portal
 #include "labwc.hpp"
 #include "adapters/apps.hpp"
 #include "adapters/keys.hpp"
@@ -463,6 +464,95 @@ static std::string runtimeState() {
     return base + "/zoria";
 }
 
+// ---- what a screenshot is of -----------------------------------------------------------------------------------------
+static volatile sig_atomic_t g_stopped = 0;
+
+// a call to the running shell: this folder's, else the one that runs from elsewhere (a checkout beside the package)
+static bool shellCall(const std::vector<std::string>& call, std::string& out) {
+    int status = 1;
+    std::vector<std::string> argv = {"qs", "-p", g_root, "ipc", "call"};
+    argv.insert(argv.end(), call.begin(), call.end());
+    out = trim(run(argv, 3000, &status));
+    if (status == 0) return true;
+    js::Value all = js::parse(run({"qs", "list", "--all", "-j"}, 3000));
+    long long pid = 0;
+    for (auto& one : all.a) if (one["shell_id"].str() == "zoria") pid = one["pid"].integer();
+    if (pid <= 0) return false;
+    argv = {"qs", "ipc", "--pid", std::to_string(pid), "call"};
+    argv.insert(argv.end(), call.begin(), call.end());
+    out = trim(run(argv, 3000, &status));
+    return status == 0;
+}
+
+// Pointed at on the desktop (services/ShotPick.qml): grim's arguments for it. 0 picked, 1 left without a choice, 2 no
+// shell to ask. The answer is a file of our token's name in $XDG_RUNTIME_DIR, written once the picker is gone.
+static int pickOnDesktop(const std::string& mode, const std::string& who, std::vector<std::string>& grim) {
+    std::string runtime = env("XDG_RUNTIME_DIR");
+    if (runtime.empty()) return 2;
+    unsigned char raw[12];
+    int fd = open("/dev/urandom", O_RDONLY | O_CLOEXEC);
+    bool random = fd >= 0 && read(fd, raw, sizeof raw) == (ssize_t)sizeof raw;
+    if (fd >= 0) close(fd);
+    if (!random) return 2;
+    std::string token;
+    for (unsigned char c : raw) { token += "0123456789abcdef"[c >> 4]; token += "0123456789abcdef"[c & 15]; }
+    std::string name = who;                                       // an argument of qs: never empty, never an option
+    name.erase(0, name.find_first_not_of("- ") == std::string::npos ? name.size() : name.find_first_not_of("- "));
+
+    signal(SIGTERM, [](int) { g_stopped = 1; });
+    signal(SIGINT, [](int) { g_stopped = 1; });
+    std::string said;
+    if (!shellCall({"screenshot", "pick", token, mode, name.empty() ? " " : name}, said)) return 2;
+    if (!startsWith(said, "ok ")) return startsWith(said, "busy") ? 1 : 2;
+    std::string shell = "/proc/" + trim(said.substr(3)), file = runtime + "/zoria-shot-" + token, answer;
+    for (int i = 0; !g_stopped && i < 15000; i++) {                // ten minutes
+        if (readFile(file, answer)) break;
+        if (i % 25 == 24 && !exists(shell)) return 1;
+        usleep(40000);
+    }
+    unlink(file.c_str());
+    answer = startsWith(answer, token + " ") ? trim(answer.substr(token.size())) : "";
+    if (answer.empty()) { shellCall({"screenshot", "dropPick", token}, said); return 1; }
+    size_t gap = answer.find(' ');
+    if (gap == std::string::npos) return 1;                       // "cancel"
+    std::string kind = answer.substr(0, gap), what = answer.substr(gap + 1);
+    if (kind == "screen") grim = {"-o", what};
+    else if (kind == "area" || kind == "window") grim = {"-g", what};
+    else return 1;
+    return 0;
+}
+
+static bool isPng(const std::string& file) {
+    std::string raw;
+    return readFile(file, raw) && raw.size() > 24 && raw.compare(0, 8, "\x89PNG\r\n\x1a\n", 8) == 0;
+}
+
+// An app asked the system for a screenshot (tools/apps/portal.cpp): FILE is written, or nothing is. "pick" asks what;
+// "full" takes it all (the portal has your permission for it). 0 taken, 1 refused, 2 it could not be taken.
+static int screenshotFor(const std::vector<std::string>& args) {
+    if (args.size() < 2) throw std::invalid_argument("screenshot-for FILE pick|full [WHO]");
+    std::vector<std::string> cmd = {"grim"}, what;
+    if (args[1] == "pick") {
+        int got = pickOnDesktop("area", args.size() > 2 ? args[2] : "", what);
+        if (got == 1) return 1;
+        if (got == 2) {
+            int status = 0;
+            std::string geometry = trim(run({"slurp"}, 600000, &status));
+            if (status != 0 || geometry.empty()) return 1;
+            what = {"-g", geometry};
+        }
+    } else if (args[1] != "full") throw std::invalid_argument("screenshot-for FILE pick|full [WHO]");
+    if (g_stopped) return 1;
+    cmd.insert(cmd.end(), what.begin(), what.end());
+    cmd.push_back(args[0]);
+    umask(077);
+    int status = 0;
+    run(cmd, 60000, &status);
+    if (status == 0 && isPng(args[0])) return 0;
+    unlink(args[0].c_str());
+    return 2;
+}
+
 static int runtime(const std::string& action, const std::vector<std::string>& args) {
     std::string state = runtimeState();
     if (action == "wallpaper") {
@@ -534,10 +624,16 @@ static int runtime(const std::string& action, const std::vector<std::string>& ar
         // Select region BEFORE creating any file or touching the clipboard so cancel leaves zero trace
         std::vector<std::string> cmd = {"grim"};
         if (startsWith(mode, "region")) {
-            int status = 0;
-            std::string geometry = trim(run({"slurp"}, 600000, &status));
-            if (status != 0 || geometry.empty()) return 0;
-            cmd.insert(cmd.end(), {"-g", geometry});
+            std::vector<std::string> what;
+            int got = pickOnDesktop("area", "", what);
+            if (got == 1) return 0;
+            if (got == 2) {                                        // no shell to ask (or one from before the picker)
+                int status = 0;
+                std::string geometry = trim(run({"slurp"}, 600000, &status));
+                if (status != 0 || geometry.empty()) return 0;
+                what = {"-g", geometry};
+            }
+            cmd.insert(cmd.end(), what.begin(), what.end());
         }
 
         char name[96];
@@ -606,6 +702,7 @@ int main(const std::vector<std::string>& args) {
         std::string action = args.empty() ? "" : args[0];
         std::vector<std::string> rest(args.begin() + (args.empty() ? 0 : 1), args.end());
         if (action == "wallpaper" || action == "keyboard" || action == "night" || action == "screenshot") return runtime(action, rest);
+        if (action == "screenshot-for") return screenshotFor(rest);
         if (action == "get") {
             js::Value s = load(), out = js::Value::object();
             s.set("iconMonochrome", icons::monochrome(py::str(s["iconTheme"])) ? "true" : "false");

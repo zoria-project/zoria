@@ -57,6 +57,8 @@ SESSION = [
     ("wayfire-frames", ["tests/wdeco.py"], ["wayfire", "alacritty", "c++"], 600),
     ("wayfire-popup-glass", ["tests/popup_blur.py"], ["wayfire"], 300),
     ("scanner", ["tests/scanner.py", "hyprland"], ["Hyprland", "foot", "wtype"], 300),
+    ("shot-picker", ["tests/shot_picker.py"], ["wayfire", "foot", "grim", "magick"], 120),
+    ("portal-screens", ["tests/portal_screens.py"], ["wayfire", "grim", "pipewire", "pw-dump"], 120),
     ("scanner-wayfire", ["tests/scanner.py", "wayfire"], ["wayfire", "foot"], 300),
     ("dock-dodge", ["tests/dock_dodge.py"], ["wayfire", "foot", "grim"], 300),
     ("dock-dodge-hyprland", ["tests/dock_dodge.py", "hyprland"], ["Hyprland", "foot", "grim"], 300),

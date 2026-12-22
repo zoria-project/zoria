@@ -165,6 +165,35 @@ public:
     }
 };
 
+// the look both questions share (a program, a screen): the preset's colours, corners and text
+inline void dressed(QDialog* w, Rows* rows, const apptheme::Theme& t) {
+    auto px = [&](int n) { return appdialogs::scaled(n, t.uiScale); };
+    const QString tone = apptheme::mix(t.bg, t.fg, 0.045), field = apptheme::mix(tone, t.fg, 0.06), hover = apptheme::mix(tone, t.fg, 0.07), hair = apptheme::mix(t.bg, t.fg, 0.09);
+    const int rad = std::min(std::clamp(t.radius, 6, px(14)), px(10)), fn = std::max(10, t.fontNormal), fs = std::max(9, t.fontSmall);
+    const QString font = t.font.isEmpty() ? QString("Inter") : t.font.split(',').first().trimmed();
+    rows->ink = QColor(t.fg), rows->dim = QColor(t.fgDim), rows->hover = QColor(hover), rows->chosen = QColor(apptheme::mix(tone, t.accent, 0.26));
+    rows->row = std::max(px(38), fn * 2 + px(6)), rows->head = std::max(px(28), fs * 2), rows->pad = px(10), rows->icon = px(22), rows->radius = rad, rows->small = fs;
+    w->layout()->setContentsMargins(px(18), px(16), px(18), px(16));
+    w->layout()->setSpacing(px(10));
+    w->setStyleSheet(QString(R"(
+        QDialog, QWidget { background-color: %1; color: %2; font-family: "%3", "Inter", "Noto Sans", sans-serif; font-size: %4px; }
+        #owTitle { font-size: %5px; font-weight: 600; }
+        #owDim { color: %6; }
+        QLineEdit { background-color: %7; border: 1px solid transparent; border-radius: %8px; padding: %9px %10px; selection-background-color: %11; selection-color: %12; }
+        QLineEdit:focus { border-color: %11; }
+        #owList { border: none; outline: none; }
+        QPushButton { background-color: %7; border: none; border-radius: %8px; padding: %9px %13px; }
+        QPushButton:hover, QPushButton:focus { background-color: %14; }
+        #owOpen { background-color: %11; color: %12; }
+        #owOpen:disabled { background-color: %7; color: %6; }
+        QCheckBox::indicator { width: %10px; height: %10px; border: 1px solid %6; border-radius: 3px; background: %7; }
+        QCheckBox::indicator:checked { background: %11; border-color: %11; }
+        QScrollBar:vertical { background: transparent; width: %10px; margin: 0; }
+        QScrollBar::handle:vertical { background: %15; border-radius: 3px; min-height: 24px; margin: 2px; }
+        QScrollBar::add-line, QScrollBar::sub-line, QScrollBar::add-page, QScrollBar::sub-page { background: transparent; height: 0; }
+    )").arg(tone, t.fg, font).arg(fn).arg(fn + 3).arg(t.fgDim, field).arg(rad).arg(px(7)).arg(px(12)).arg(t.accent, t.onAccent).arg(px(18)).arg(hover, hair));
+}
+
 class Chooser : public QDialog {
 public:
     Chooser(const Ask& ask, const apptheme::Theme& t) : m_ask(ask) {
@@ -359,31 +388,7 @@ private:
     }
 
     void dress(const apptheme::Theme& t) {
-        auto px = [&](int n) { return appdialogs::scaled(n, t.uiScale); };
-        const QString tone = apptheme::mix(t.bg, t.fg, 0.045), field = apptheme::mix(tone, t.fg, 0.06), hover = apptheme::mix(tone, t.fg, 0.07), hair = apptheme::mix(t.bg, t.fg, 0.09);
-        const int rad = std::min(std::clamp(t.radius, 6, px(14)), px(10)), fn = std::max(10, t.fontNormal), fs = std::max(9, t.fontSmall);
-        const QString font = t.font.isEmpty() ? QString("Inter") : t.font.split(',').first().trimmed();
-        m_rows->ink = QColor(t.fg), m_rows->dim = QColor(t.fgDim), m_rows->hover = QColor(hover), m_rows->chosen = QColor(apptheme::mix(tone, t.accent, 0.26));
-        m_rows->row = std::max(px(38), fn * 2 + px(6)), m_rows->head = std::max(px(28), fs * 2), m_rows->pad = px(10), m_rows->icon = px(22), m_rows->radius = rad, m_rows->small = fs;
-        layout()->setContentsMargins(px(18), px(16), px(18), px(16));
-        layout()->setSpacing(px(10));
-        setStyleSheet(QString(R"(
-            QDialog, QWidget { background-color: %1; color: %2; font-family: "%3", "Inter", "Noto Sans", sans-serif; font-size: %4px; }
-            #owTitle { font-size: %5px; font-weight: 600; }
-            #owDim { color: %6; }
-            QLineEdit { background-color: %7; border: 1px solid transparent; border-radius: %8px; padding: %9px %10px; selection-background-color: %11; selection-color: %12; }
-            QLineEdit:focus { border-color: %11; }
-            #owList { border: none; outline: none; }
-            QPushButton { background-color: %7; border: none; border-radius: %8px; padding: %9px %13px; }
-            QPushButton:hover, QPushButton:focus { background-color: %14; }
-            #owOpen { background-color: %11; color: %12; }
-            #owOpen:disabled { background-color: %7; color: %6; }
-            QCheckBox::indicator { width: %10px; height: %10px; border: 1px solid %6; border-radius: 3px; background: %7; }
-            QCheckBox::indicator:checked { background: %11; border-color: %11; }
-            QScrollBar:vertical { background: transparent; width: %10px; margin: 0; }
-            QScrollBar::handle:vertical { background: %15; border-radius: 3px; min-height: 24px; margin: 2px; }
-            QScrollBar::add-line, QScrollBar::sub-line, QScrollBar::add-page, QScrollBar::sub-page { background: transparent; height: 0; }
-        )").arg(tone, t.fg, font).arg(fn).arg(fn + 3).arg(t.fgDim, field).arg(rad).arg(px(7)).arg(px(12)).arg(t.accent, t.onAccent).arg(px(18)).arg(hover, hair));
+        dressed(this, m_rows, t);
         m_list->doItemsLayout();
         appdialogs::fit(this, 460, 500, t.uiScale);
     }
