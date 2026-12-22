@@ -1,6 +1,6 @@
 #!/bin/sh
 # test_window.sh — TRAWL's window from the inside (test_window.cpp), the ad blocker's rules (test_blocker.cpp), what is
-# brought over from other browsers (test_bring.cpp) and the sign-in passwords (test_passwords.cpp, on a bus of its own with a
+# brought over from other browsers (test_bring.cpp), told to a launcher (test_find.cpp) and the sign-in passwords (test_passwords.cpp, on a bus of its own with a
 # stand-in keyring): offscreen, in folders of their own. Nothing outside this machine is asked for anything, nor is your keyring.
 set -eu
 cd "$(dirname "$0")/.."
@@ -17,7 +17,10 @@ cxx $(pkg-config --cflags $mods) tests/test_window.cpp $(pkg-config --libs $mods
 cxx $(pkg-config --cflags $mods) tests/test_bring.cpp $(pkg-config --libs $mods) -o "$d/bring"
 wait $one; wait $two
 # shellcheck disable=SC2046,SC2086
+cxx $(pkg-config --cflags $mods) tests/test_find.cpp $(pkg-config --libs $mods) -o "$d/find" & one=$!
+# shellcheck disable=SC2046,SC2086
 cxx $(pkg-config --cflags $mods) tests/test_passwords.cpp $(pkg-config --libs $mods) -o "$d/passwords"
+wait $one
 "$d/blocker" > "$d/said-blocker" || { cat "$d/said-blocker"; exit 1; }
 grep -v '^ok' "$d/said-blocker" || true
 openssl req -x509 -newkey rsa:2048 -nodes -keyout "$d/key.pem" -out "$d/crt.pem" -days 30 -subj /CN=stranger.example 2>/dev/null
@@ -39,10 +42,12 @@ cat > "$d/bus.conf" <<CONF
 CONF
 dbus-daemon --config-file="$d/bus.conf" --nofork --nopidfile 2>/dev/null & bus=$!
 i=0; until [ -S "$d/bus" ] || [ $i -ge 50 ]; do sleep 0.1; i=$((i + 1)); done
-inside bring > "$d/said" & one=$!                                 # each in its own home, so both at once
+inside bring > "$d/said" & one=$!                                 # each in its own home, so all at once
+inside find > "$d/told" & two=$!
 code=0
 inside window || code=$?
 wait $one || code=$?
-cat "$d/said"
+wait $two || code=$?
+cat "$d/said" "$d/told"
 inside passwords bus || code=$?                                   # presses by the clock, so not beside the others
 exit $code

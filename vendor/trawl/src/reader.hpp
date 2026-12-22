@@ -8,6 +8,8 @@
 
 #include <QJsonArray>
 #include <QJsonDocument>
+#include <QList>
+#include <QPair>
 #include <QString>
 
 namespace reader {
@@ -17,7 +19,18 @@ inline QString quoted(const QString& s) {                         // as a string
     return a.mid(1, a.size() - 2);
 }
 
-inline QString css(const apptheme::Theme& t) {
+static const QList<QPair<const char*, const char*>> LOOKS{{"desktop", "desktop"}, {"paper", "paper"}, {"amber", "amber"}};
+
+inline QString css(const apptheme::Theme& t, const QString& look) {
+    struct { QString bg, fg, dim, faint, line; bool dark; } c{t.bg, t.fg, t.fgDim, t.fgFaint, t.lineDim, t.dark};
+    QString more;
+    if (look == "paper") c = {"#f1ead9", "#2a241a", "#6f6552", "#a89c84", "#d3c8ae", false};
+    if (look == "amber") {                                       // a terminal's tube: one colour, a glow, the lines of the beam
+        c = {"#0c0800", "#ffb347", "#c98328", "#7a4e14", "#4a300c", true};
+        more = "@media screen { main { font: 18px/1.5 'Less Perfect DOS VGA', '" + QString(t.font).remove('\'') + "', monospace; text-shadow: 0 0 7px #ff8c0066; }"
+               ":host { background: #0c0800 repeating-linear-gradient(#0000 0 2px, #0005 2px 3px) fixed !important; }"
+               "img { filter: grayscale(1) sepia(1) saturate(4) hue-rotate(-12deg) brightness(.8); } h1, h2, h3, h4, h5, h6 { font-weight: normal; } }";
+    }
     return QString(R"(
 :host { all: initial !important; position: fixed !important; inset: 0 !important; z-index: 2147483647 !important; display: block !important;
         overflow: auto !important; background: %1 !important; color: %2 !important; outline: none !important;
@@ -38,11 +51,11 @@ table { border-collapse: collapse; display: block; overflow-x: auto; font-size: 
 td, th { border: 1px solid %5; padding: .35em .7em; text-align: left; vertical-align: top; }
 hr { border: 0; border-top: 1px solid %5; margin: 2em 0; }
 @media print { :host { position: static !important; overflow: visible !important; background: #fff !important; color: #000 !important; } main { padding: 0; max-width: none; } }
-)").replace("%1", t.bg).replace("%2", t.fg).replace("%3", t.fgDim).replace("%4", t.fgFaint).replace("%5", t.lineDim).replace("%6", t.dark ? "dark" : "light");
+)").replace("%1", c.bg).replace("%2", c.fg).replace("%3", c.dim).replace("%4", c.faint).replace("%5", c.line).replace("%6", c.dark ? "dark" : "only light") + more;
 }
 
 // answers "on", "off" or "none" (the page has no text long enough to be one)
-inline QString toggle(const apptheme::Theme& t) {
+inline QString toggle(const apptheme::Theme& t, const QString& look) {
     return "(css => {" + QString(R"JS(
 if (window.trawlReader) { window.trawlReader(); return "off"; }
 const skip = new Set("SCRIPT STYLE NOSCRIPT TEMPLATE NAV ASIDE FOOTER FORM BUTTON INPUT SELECT TEXTAREA IFRAME OBJECT EMBED VIDEO AUDIO CANVAS SVG DIALOG MENU".split(" "));
@@ -121,9 +134,11 @@ document.documentElement.append(host);
 host.focus({preventScroll: true});
 window.trawlReader = () => { host.remove(); document.adoptedStyleSheets = document.adoptedStyleSheets.filter(s => s !== under); window.trawlReader = null; };
 window.trawlReaderText = () => body.innerText;
+window.trawlReaderLook = css => sheet.replaceSync(css);
 return "on";
-)JS") + "})(" + quoted(css(t)) + ")";
+)JS") + "})(" + quoted(css(t, look)) + ")";
 }
+inline QString relook(const apptheme::Theme& t, const QString& look) { return "window.trawlReader && window.trawlReaderLook(" + quoted(css(t, look)) + ")"; }
 inline QString close() { return "window.trawlReader && window.trawlReader()"; }
 
 }  // namespace reader

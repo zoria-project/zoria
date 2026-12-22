@@ -107,7 +107,7 @@ int main(int argc, char** argv) {
         Tab* start = w->newTab(QUrl(HOME_URL));
         auto page = [start] {
             auto got = std::make_shared<QString>();
-            start->view->page()->toPlainText([got](const QString& s) { *got = s + " "; });
+            start->view->page()->runJavaScript("document.body.innerText + ' ' + [...document.images].map(i => i.alt).join(' ')", [got](const QVariant& s) { *got = s.toString() + " "; });
             for (int i = 0; i < 200 && got->isEmpty(); i++) QTest::qWait(20);
             return *got;
         };

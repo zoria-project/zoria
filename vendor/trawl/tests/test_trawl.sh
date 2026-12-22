@@ -19,6 +19,15 @@ sleep 2
 bin/trawl --open "data:text/html,<title>hello</title>hello" && ok "a second call hands the page to the running one" || bad "the second call"
 sleep 2
 [ ! -e /tmp/trawl ] || [ ! /tmp/trawl -nt "$d" ] && ok "its socket is in the session's own folder, not in /tmp" || bad "a socket in /tmp"
+[ "$(bin/trawl --find hello | grep -o '"kind":"tab"' | wc -l)" = 1 ] && ok "--find: the running one knows its open tab" || bad "--find: $(bin/trawl --find hello)"
+bin/trawl --go "data:text/html,<title>hello</title>hello"
+sleep 1
+[ "$(bin/trawl --find hello | grep -o '"kind":"tab"' | wc -l)" = 1 ] && ok "--go: the open tab is gone to, not opened again" || bad "--go opened it again"
+# an earlier TRAWL has no such socket: the files are read, and the running one is left alone
+mv "$d/trawl.find.sock" "$d/kept.sock"
+[ "$(bin/trawl --find "strange words" | grep -c '"found":\[\]')" = 1 ] && ok "--find beside an earlier TRAWL: an empty answer" || bad "--find beside an earlier TRAWL"
+mv "$d/kept.sock" "$d/trawl.find.sock"
+bin/trawl --find "" | grep -q '"found":\[\]' && [ "$(bin/trawl --find strange | grep -c '"kind"')" = 0 ] && ok "and no tab was opened with the words" || bad "the words became a tab"
 mkdir "$d/other"
 timeout 5 env XDG_RUNTIME_DIR="$d/other" TRAWL_SELFTEST=1500 HOME="$d/other" XDG_CONFIG_HOME="$d/other" XDG_DATA_HOME="$d/other" XDG_CACHE_HOME="$d/other" \
     bin/trawl --open "data:text/html,<title>astray</title>" >/dev/null 2>&1 || true
@@ -33,4 +42,9 @@ grep -q "astray" "$d/config/trawl/state.json" && bad "a page from another sessio
 [ -d "$d/data/trawl" ] && ok "its web profile is in ~/.local/share/trawl" || bad "no ~/.local/share/trawl"
 [ ! -e "$d/config/dragnet" ] && [ ! -e "$d/data/dragnet" ] && ok "nothing under ZORIA's dragnet name" || bad "a dragnet folder was made"
 wait "$pid" 2>/dev/null || true
+echo "https://burrow.example/ The burrow" > "$d/config/trawl/bookmarks.txt"
+echo '{"https://warren.example/":["The warren",9,1797900000]}' > "$d/data/trawl/history.json"
+bin/trawl --find burrow | grep -q '"kind":"bookmark"' && ok "--find: with none running the bookmarks are read" || bad "--find without a running one"
+bin/trawl --find warren | grep -q '"found":\[\]' && ok "and a page that is only in the history does not come out" || bad "--find told of the history"
+[ ! -S "$d/trawl.find.sock" ] && ok "and no socket is left behind" || bad "a socket was left"
 [ "$fail" = 0 ] && echo "TRAWL passed" || { tail -20 "$d/log"; exit 1; }

@@ -3,12 +3,14 @@
 #pragma once
 #include "bring.hpp"
 #include "browser.hpp"
+#include "instruments.hpp"
 #include "passwords.hpp"
 #include "rows.hpp"
 #include "reader.hpp"
 #include "tabtree.hpp"
 
 #include <QAbstractListModel>
+#include <QElapsedTimer>
 #include <QApplication>
 #include <QAuthenticator>
 #include <QClipboard>
@@ -52,7 +54,8 @@ class Window;
 
 class Page : public QWebEnginePage {
 public:
-    int stopped = 0;                                           // requests of this page the ad blocker stopped
+    int stopped = 0, asked = 0, took = 0;                      // requests of this page: those the ad blocker stopped, and all; ms until it was there
+    QElapsedTimer clock;
     QUrl going;                                                // where it is on its way to, before the engine says it is there
     Page(QWebEngineProfile* profile, Window* win, Tab* tab, QObject* parent);
 protected:
@@ -138,6 +141,11 @@ public:
     QLabel *noticeText, *findCount, *toast, *title;
     QLineEdit* find;
     QProgressBar* progress;
+    Trawler* trawler;
+    StatusLine* status;
+    Years* years;
+    QFrame* papers;                                            // how the text of reading mode looks, at its corner
+    QTimer statusTimer;
     QStackedWidget *stack, *stack2;                            // the page, and the one beside it
     QSplitter* pair;
     Tab *left = nullptr, *right = nullptr;                     // two tabs shown side by side, whichever of them is in front
@@ -201,12 +209,31 @@ public:
         snug();
     }
     // the ad blocker stopped something a page wanted
+    static inline int stoppedNow = 0;                          // since the last writing down; private windows are not counted
     static void countStopped(const QUrl& page) {
         for (Window* w : all) for (Tab* t : w->tabs()) {
             if (!t->view || t->view->own()->going.adjusted(QUrl::RemoveFragment) != page.adjusted(QUrl::RemoveFragment)) continue;
             t->view->own()->stopped++;
+            if (!w->priv) stoppedNow++;
             if (t == w->now) w->shieldLooks();
         }
+    }
+    static void countAsked(const QUrl& page) {
+        for (Window* w : all) for (Tab* t : w->tabs()) {
+            if (!t->view || !t->loading || t->view->own()->going.adjusted(QUrl::RemoveFragment) != page.adjusted(QUrl::RemoveFragment)) continue;
+            t->view->own()->asked++;
+            if (t == w->now && !w->statusTimer.isActive()) w->statusTimer.start();
+        }
+    }
+    // how many were stopped in the last seven days, a number a day and nothing else
+    static int stoppedThisWeek(bool write = false) {
+        QJsonObject days = S.o.value("stoppedDays").toObject(), kept;
+        const QString today = QDate::currentDate().toString(Qt::ISODate), oldest = QDate::currentDate().addDays(-6).toString(Qt::ISODate);
+        if (write && stoppedNow) days[today] = days.value(today).toInt() + stoppedNow, stoppedNow = 0;
+        int n = stoppedNow;
+        for (auto it = days.begin(); it != days.end(); ++it) if (it.key() >= oldest) kept[it.key()] = it.value(), n += it.value().toInt();
+        if (write && kept != S.o.value("stoppedDays").toObject()) S.set("stoppedDays", kept);
+        return n;
     }
     ~Window() override {
         ending = true;
@@ -270,6 +297,8 @@ public:
         QToolButton* menuBtn = button("≡", "menu", [] {});
         connect(menuBtn, &QToolButton::clicked, this, [this, menuBtn] { mainMenu(menuBtn->mapToGlobal(QPoint(menuBtn->width(), menuBtn->height()))); });
         n->addWidget(menuBtn);
+        n->addWidget(trawler = new Trawler);
+        trawler->onPress = [this] { go(QUrl(HOME_URL)); };
         n->addWidget(button("—", priv ? "minimise" : "hide: the tabs stay as they are", [this] { if (priv) showMinimized(); else hide(); }));
         n->addWidget(button("×", "close the window  ^⇧W", [this] { close(); }));
 
@@ -398,6 +427,24 @@ public:
             if (drawer->isVisible()) S.o["drawerWidth"] = drawer->width();
         });
 
+        status = new StatusLine;
+        status->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+        status->onPress = [this] { toggleSitePanel(); };
+        col->addWidget(status);
+        statusTimer.setSingleShot(true), statusTimer.setInterval(120);
+        connect(&statusTimer, &QTimer::timeout, this, [this] { statusLooks(); });
+        years = new Years(mid);
+        years->go = [this](const QUrl& u) { go(u); years->setFocus(); };
+        papers = new QFrame(mid);
+        papers->setObjectName("box");
+        auto* pr = rowIn(papers, 3, 3, 3, 3, 2);
+        for (auto& [key, name] : reader::LOOKS) {
+            auto* t = button(name, "the look of reading mode", [this, key = QString(key)] { setPaper(key); });
+            t->setCheckable(true), t->setProperty("look", key);
+            pr->addWidget(t);
+        }
+        papers->hide();
+
         toast = new QLabel(mid);
         toast->setObjectName("toast");
         toast->setTextFormat(Qt::PlainText);
@@ -458,6 +505,7 @@ public:
             {"open a file", "Ctrl+O", [this] { QString f = QFileDialog::getOpenFileName(this, "Open"); if (!f.isEmpty()) go(QUrl::fromLocalFile(f)); }},
             {"—", "", {}, true},
             {"reading mode, or the page again", "Ctrl+Alt+R", [this] { read(); }, true},
+            {"this page through the years", "Ctrl+Alt+Y", [this] { toggleYears(); }, true},
             {"dark page, here", "", [this] { darkHere(); }},
             {"larger", "Ctrl++", [this] { zoom(0.1); }},
             {"smaller", "Ctrl+-", [this] { zoom(-0.1); }},
@@ -493,13 +541,14 @@ public:
         for (const QString& k : keys) { auto* s = new QShortcut(QKeySequence(k), this); connect(s, &QShortcut::activated, this, fn); }
     }
     void escapeWanted() {
-        escape->setEnabled(!veil->isHidden() || !sitePanel->isHidden() || !drawer->isHidden() || !findBar->isHidden() || isFullScreen() || (now && (now->loading || now->reading)));
+        escape->setEnabled(!veil->isHidden() || !sitePanel->isHidden() || !drawer->isHidden() || !findBar->isHidden() || !years->isHidden() || isFullScreen() || (now && (now->loading || now->reading)));
     }
     void onEscape() {
         if (!veil->isHidden()) closeField();
         else if (!sitePanel->isHidden()) { sitePanel->hide(); escapeWanted(); }
         else if (!findBar->isHidden()) closeFind();
         else if (!drawer->isHidden()) closeDrawer();
+        else if (!years->isHidden()) closeYears(true);
         else if (isFullScreen()) { if (view()) view()->page()->triggerAction(QWebEnginePage::ExitFullScreen); fullScreen(false); }
         else if (now && now->reading && !now->loading) read();
         else if (view()) view()->stop();
@@ -508,10 +557,10 @@ public:
         Tab* t = now;
         if (!t || !t->view) return;
         QPointer<View> v = t->view;
-        v->page()->runJavaScript(reader::toggle(T), QWebEngineScript::ApplicationWorld, [this, t, v](const QVariant& said) {
+        v->page()->runJavaScript(reader::toggle(T, S.text("paper", "desktop")), QWebEngineScript::ApplicationWorld, [this, t, v](const QVariant& said) {
             if (!v || ending) return;
             t->reading = said.toString() == "on";
-            if (t == now) { escapeWanted(); if (said.toString() == "none") tell("no longer text found on this page"); }
+            if (t == now) { escapeWanted(), paperLooks(); if (said.toString() == "none") tell("no longer text found on this page"); }
         });
     }
 
@@ -551,16 +600,21 @@ public:
         connect(v, &QWebEngineView::titleChanged, this, [this, t](const QString& s) { t->title = s; if (!priv) b->history.retitle(t->url.toString(), s); tabLooks(t); });
         connect(v, &QWebEngineView::iconChanged, this, [this, t](const QIcon& i) { t->icon = i; tabLooks(t); });
         connect(v, &QWebEngineView::urlChanged, this, [this, t](const QUrl& u) { onUrl(t, u); });
-        connect(v, &QWebEngineView::loadStarted, this, [this, t] { dropNotices(t); t->loading = true, t->reading = false; loadLooks(t); });
-        connect(v, &QWebEngineView::loadProgress, this, [this, t](int p) { hideAds(t); if (t == now) progress->setValue(p); });
+        connect(v, &QWebEngineView::loadStarted, this, [this, t] { dropNotices(t); t->loading = true, t->reading = false; if (t == now) loaded = 0, paperLooks(); loadLooks(t); });
+        connect(v, &QWebEngineView::loadProgress, this, [this, t](int p) { hideAds(t); if (t == now) loaded = p, progress->setValue(p), statusLooks(); });
         connect(v, &QWebEngineView::loadFinished, this, [this, t](bool ok) {
             t->loading = false;
+            t->view->own()->took = int(t->view->own()->clock.isValid() ? t->view->own()->clock.elapsed() : 0);
             hideAds(t);
             loadLooks(t);
             if (ok && !priv) b->visited(t->url.toString(), t->view->title());
             siteZoom(t);
         });
-        connect(page, &QWebEnginePage::linkHovered, this, [this](const QString& l) { if (l.isEmpty()) toast->hide(); else tell(shownUrl(QUrl(l)), 0); });
+        connect(page, &QWebEnginePage::linkHovered, this, [this](const QString& l) {
+            if (!status->isHidden()) status->point(l.isEmpty() ? QString() : shownUrl(QUrl(l)));
+            else if (l.isEmpty()) toast->hide();
+            else tell(shownUrl(QUrl(l)), 0);
+        });
         connect(page, &QWebEnginePage::fullScreenRequested, this, [this](QWebEngineFullScreenRequest r) { r.accept(); fullScreen(r.toggleOn()); });
         connect(page, &QWebEnginePage::recentlyAudibleChanged, this, [this, t](bool on) { t->sounding = on; tabLooks(t); });
         connect(page, &QWebEnginePage::audioMutedChanged, this, [this, t](bool on) { t->muted = on; tabLooks(t); });
@@ -597,6 +651,7 @@ public:
     void select(Tab* t) {
         if (!t) return;
         passwords->hide();
+        status->pointed.clear();
         if (now) now->used = QDateTime::currentSecsSinceEpoch();
         now = t;
         t->used = QDateTime::currentSecsSinceEpoch(), t->order = ++looks;
@@ -738,7 +793,8 @@ public:
     void loadLooks(Tab* t) {
         tree->refresh(t);
         if (t != now) return;
-        progress->setVisible(t->loading);
+        progress->setVisible(t->loading && status->isHidden());      // the line at the foot has one of its own
+        trawler->haul(t->loading);
         say(reloadBtn, t->loading ? "✕" : "↻");
         shieldLooks();
         escapeWanted();
@@ -793,6 +849,7 @@ public:
         stripRow->setVisible(top && !chromeHidden);
         side->setVisible(!top && !chromeHidden && S.on("sideOpen", true));
         sideBtn->setVisible(!top);
+        status->setVisible(!chromeHidden && S.on("status", true));
         if (top) syncStrip();
     }
     void toggleSide() { if (onTop()) return; S.set("sideOpen", !S.on("sideOpen", true)); for (Window* w : all) w->layoutTabs(); }
@@ -866,7 +923,7 @@ public:
         if (t->reading && u.adjusted(QUrl::RemoveFragment) != t->url.adjusted(QUrl::RemoveFragment)) {   // another page, also one that only changed itself
             t->reading = false;
             t->view->page()->runJavaScript(reader::close(), QWebEngineScript::ApplicationWorld);
-            if (t == now) escapeWanted();
+            if (t == now) escapeWanted(), paperLooks();
         }
         t->url = u;
         hideAds(t);
@@ -879,6 +936,11 @@ public:
         if (!s.isEmpty()) t->view->page()->runJavaScript(s, QWebEngineScript::ApplicationWorld);
     }
     void onUrlShown() {
+        if (!years->isHidden()) {                               // it stays for the copies of its page, and goes with any other
+            if (auto c = Years::copyAt(now->url); c && !now->url.isEmpty()) years->mark(c->moment);
+            else if (now->url != years->page) years->hide(), escapeWanted();
+            else years->mark({});
+        }
         address->show(now->url, passedHosts.contains(now->url.host()) && now->url.scheme() == "https");
         bool marked = false;
         QString u = now->url.toString();
@@ -887,8 +949,59 @@ public:
         if (auto* v = view()) backBtn->setEnabled(v->history()->canGoBack()), forwardBtn->setEnabled(v->history()->canGoForward());
         shieldLooks();
     }
+    void statusLooks() {
+        if (!now || status->isHidden()) return;
+        const QUrl& u = now->url;
+        QList<StatusLine::Cell> c;
+        const QString week = QString("▣ %L1 stopped this week").arg(stoppedThisWeek());
+        if (u.isEmpty() || u.scheme() == APP) {
+            c = {{now->loading ? "on the way" : "ready", true}};
+            if (!priv) c << StatusLine::Cell{week};
+            c << StatusLine::Cell{port::moonWords()};
+        } else {
+            Page* p = now->view ? now->view->own() : nullptr;
+            c << StatusLine::Cell{u.host().isEmpty() ? u.scheme() : shownHost(u), true};
+            if (auto copy = Years::copyAt(u)) c << StatusLine::Cell{"a copy from " + copy->moment.left(4)};
+            if (now->loading) c << StatusLine::Cell{p && p->asked ? QString("%L1 things asked for").arg(p->asked) : QString("on the way"), false, loaded};
+            else if (now->asleep) c << StatusLine::Cell{"asleep"};
+            else if (p && p->asked) c << StatusLine::Cell{QString("%L1 things").arg(p->asked)};
+            if (!Browser::blocksOn(u.host())) c << StatusLine::Cell{"ads let by"};
+            else if (p && p->stopped) c << StatusLine::Cell{QString("▣ %L1 stopped").arg(p->stopped)};
+            const QString warn = AddressBox::lockWord(u, passedHosts.contains(u.host()) && u.scheme() == "https");
+            c << StatusLine::Cell{!warn.isEmpty() ? warn : u.scheme() == "https" ? QString("encrypted") : QString("this machine")};
+            if (!now->loading && p && p->took) c << StatusLine::Cell{QString("%1 s").arg(p->took / 1000.0, 0, 'f', 1)};
+        }
+        status->show(c);
+    }
+    int loaded = 0;                                            // of the page in front, in a hundred
+    void toggleYears() {
+        if (!years->isHidden()) { closeYears(false); return; }
+        const auto copy = now ? Years::copyAt(now->url) : std::nullopt;
+        if (!now || !Years::may(copy ? copy->page : now->url)) { tell("only a public page has earlier copies"); return; }
+        years->open(now->url);
+        placeOver(), escapeWanted();
+    }
+    void closeYears(bool today) {
+        years->hide();
+        if (today && now && Years::copyAt(now->url)) go(years->page);
+        if (view()) view()->setFocus();
+        escapeWanted();
+    }
+    void paperLooks() {
+        papers->setVisible(now && now->reading);
+        for (auto* t : papers->findChildren<QToolButton*>()) t->setChecked(t->property("look").toString() == S.text("paper", "desktop"));
+        if (!papers->isHidden()) papers->raise(), placeOver();
+    }
+    void setPaper(const QString& look) {
+        S.set("paper", look);
+        for (Window* w : all) {
+            for (Tab* t : w->tabs()) if (t->reading && t->view) t->view->page()->runJavaScript(reader::relook(T, look), QWebEngineScript::ApplicationWorld);
+            w->paperLooks();
+        }
+    }
     void shieldLooks() {
         if (!now) return;
+        statusLooks();
         bool on = Browser::blocksOn(now->url.host());
         int n = now->view ? now->view->own()->stopped : 0;
         say(shieldBtn, !on ? "▢" : n ? QString("▣ %1").arg(n) : QString("▣"));
@@ -1184,6 +1297,12 @@ public:
         box->setGeometry((veil->width() - w) / 2, std::min(64, veil->height() / 10), w, h);
         int sh = std::min(siteRows->allHeight() + 16, frame->height() - top - 20);
         sitePanel->setGeometry(frame->width() - 352, top + 8, 340, sh);
+        years->setGeometry(20, mid->height() - years->sizeHint().height() - 18 - (findBar->isHidden() ? 0 : findBar->height()), mid->width() - 40, years->sizeHint().height());
+        if (now && now->view) {
+            papers->adjustSize();
+            const QPoint corner = now->view->mapTo(mid, QPoint(now->view->width(), 0));
+            papers->move(corner.x() - papers->width() - 22, corner.y() + 12);
+        }
         toast->setMaximumWidth(std::max(100, mid->width() - 40));
         toast->adjustSize();
         toast->move(0, mid->height() - toast->height() - (findBar->isHidden() ? 0 : findBar->height()));
@@ -1467,6 +1586,16 @@ public:
             auto put = [](const char* v) { return [v] { S.set("dark", v); for (Window* w : all) for (Tab* t : w->tabs()) w->applyDark(t); }; };
             choose({{"as the desktop", put("desktop")}, {"always", put("always")}, {"never", put("never")}});
         });
+        const QString paper = S.text("paper", "desktop");
+        QList<QPair<QString, std::function<void()>>> looks;
+        QString paperName;
+        for (auto& [key, name] : reader::LOOKS) { looks << qMakePair(QString(name), std::function<void()>([this, k = QString(key)] { setPaper(k); })); if (paper == key) paperName = name; }
+        line("reading mode looks like", paperName + " ▾", [this, looks] { choose(looks); });
+        line("the start page", S.text("port", "sea") == "sea" ? "the sea ▾" : "plain ▾", [this] {
+            auto put = [](const char* v) { return [v] { S.set("port", v); for (Window* w : all) for (Tab* t : w->tabs()) if (t->view && !t->asleep && t->url.toString() == HOME_URL) t->view->reload(); }; };
+            choose({{"the sea", put("sea")}, {"plain", put("plain")}});
+        });
+        flip("the line at the foot of the window", "status", true, [] { for (Window* w : all) w->layoutTabs(), w->statusLooks(); });
         flip("mark misspelled words", "spelling", true, [this] { b->spelling(b->profile); if (priv) b->spelling(priv.get()); });
         flip("ask where to save a file", "askWhere", false);
         rows.push_back(Row::heading("ads and trackers"));
@@ -1744,6 +1873,7 @@ public:
         }
         buildPins();
         snug();
+        for (Tab* t : tabs()) if (t->reading && t->view) t->view->page()->runJavaScript(reader::relook(T, S.text("paper", "desktop")), QWebEngineScript::ApplicationWorld);
         update();
     }
 
@@ -1829,7 +1959,8 @@ inline bool Page::acceptNavigationRequest(const QUrl& url, NavigationType type, 
         if (type == NavigationTypeLinkClicked && !own) return false;  // a web page has no business here
     }
     // before the page is there: what to stop on it, what to hide on it
-    stopped = 0, going = url;
+    stopped = asked = took = 0, going = url;
+    clock.start();
     bool dark = url.scheme() != APP && S.darkOn(url.host());
     if (settings()->testAttribute(QWebEngineSettings::ForceDarkMode) != dark) settings()->setAttribute(QWebEngineSettings::ForceDarkMode, dark);
     return true;
@@ -1838,6 +1969,7 @@ inline void View::contextMenuEvent(QContextMenuEvent* e) { win->pageMenu(this, e
 
 // Every ordinary window's tabs, and the first one's as a plain list too: an older TRAWL reads that.
 static void writeSession() {
+    Window::stoppedThisWeek(true);
     QJsonArray windows, flat;
     for (Window* w : Window::all) {
         if (w->priv) continue;

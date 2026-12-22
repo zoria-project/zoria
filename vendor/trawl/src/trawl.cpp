@@ -11,6 +11,8 @@
 //   trawl --show | --hide
 //   trawl --open URL|TEXT  open a page or a search in a new tab
 //   trawl --private [URL|TEXT]   the same in a window that keeps nothing
+//   trawl --go URL         the open tab that has it, or a new one
+//   trawl --find TEXT      which open tabs and bookmarks have these words, as JSON (find.hpp)
 //
 // The parts: store.hpp (settings, history, bookmarks), blocker.hpp (ads and trackers), browser.hpp (the engine's profile,
 // downloads, the start page), rows.hpp and tabtree.hpp (the two lists the window is made of), window.hpp (the window).
@@ -20,6 +22,7 @@
 #else
 #define APP "trawl"
 #endif
+#include "find.hpp"
 #include "window.hpp"
 #include "appdialogs.hpp"
 
@@ -155,6 +158,8 @@ static void handle(Browser* b, const QStringList& cmd) {
         QString text = rest("--open");
         if (!text.isEmpty()) w->newTab(QUrl(toUrl(text)));      // the menu entry starts it with an empty %u: it just comes forward
         w->present();
+    } else if (cmd.contains("--go")) {
+        if (QString text = rest("--go"); !text.isEmpty()) find::go(w, text); else w->present();
     } else if (cmd.contains("--hide")) { for (Window* x : Window::all) if (!x->priv) x->hide(); }
     else if (cmd.contains("--toggle")) { if (w->isVisible() && w->isActiveWindow()) w->hide(); else w->present(); }
     else for (Window* x : Window::all) if (!x->priv) x->present();
@@ -167,11 +172,17 @@ int main(int argc, char** argv) {
         puts("trawl                     the window, or the running one brought forward\n"
              "trawl --open ADDRESS      a new tab; words are searched for\n"
              "trawl --private [ADDRESS] a window that keeps nothing\n"
+             "trawl --go ADDRESS        the open tab that has it, or a new one\n"
+             "trawl --find WORDS        the open tabs and bookmarks with these words, as JSON\n"
              "trawl --show | --hide | --toggle");
         return 0;
     }
+    if (args.value(0) == "--find") {                              // answered without a window, whether one runs or not
+        QCoreApplication asking(argc, argv);
+        return find::ask(QStringList(args.mid(1)).join(" "));
+    }
     for (const QString& a : args) {                               // an address after --open may be anything
-        if (a == "--open" || a == "--private") break;
+        if (a == "--open" || a == "--private" || a == "--go") break;
         if (a != "--show" && a != "--hide" && a != "--toggle") { fprintf(stderr, "trawl: what is %s? (trawl --help)\n", qPrintable(a)); return 2; }
     }
     if (geteuid() == 0) qputenv("QTWEBENGINE_CHROMIUM_FLAGS", (qgetenv("QTWEBENGINE_CHROMIUM_FLAGS") + " --no-sandbox").trimmed());   // the sandbox refuses root
@@ -210,7 +221,7 @@ int main(int argc, char** argv) {
         b.listsChanged = [&b] {
             for (Window* w : Window::all) if (!w->drawer->isHidden() && w->drawerPage == "settings") w->fillDrawer();
         };
-        b.guard.counted = Window::countStopped;
+        b.guard.counted = Window::countStopped, b.guard.asked = Window::countAsked;
         b.bringUp = [](const QUrl& site) {
             for (Window* w : Window::all) for (Tab* t : w->tabs()) if (t->url.host() == site.host()) { w->select(t); w->present(); return; }
         };
@@ -236,12 +247,14 @@ int main(int argc, char** argv) {
                 handle(&b, cmd);
             });
         });
+        QLocalServer questions;
+        find::listen(&questions);
         handle(&b, args.isEmpty() ? QStringList{"--show"} : args);
         if (selftest > 0) QTimer::singleShot(selftest, &app, &QApplication::quit);
         code = app.exec();
-        server.close();
+        server.close(), questions.close();
         writeSession();
-        b.say = {}, b.downloadsChanged = {}, b.listsChanged = {}, b.bringUp = {}, b.guard.counted = {};
+        b.say = {}, b.downloadsChanged = {}, b.listsChanged = {}, b.bringUp = {}, b.guard.counted = {}, b.guard.asked = {};
         while (!Window::all.isEmpty()) { Window* w = Window::all.last(); w->saveSession = {}; delete w; }
         QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);     // pages on their way out go before their profile
     }

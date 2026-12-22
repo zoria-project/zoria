@@ -3002,6 +3002,12 @@ GLOAM (58, 60) are outside this count.
        bookmarks and history
        brought from Firefox, Chromium and their kin, bookmarks from and to a bookmarks.html (settings; tried on made-up profiles only). Passwords asked of the desktop's
        keyring (LOCKET, when it is the one that answers), filled only when picked, never kept by TRAWL.
+    3a. **Retromodern** (the user, 2026-12-22: "zrób z tego full fleshed retromodern przeglądarke"; four pictures shown,
+       "ta budujesz"). Done 2026-12-22: the start page of the sea with the moon as it stands and the bookmarks as buttons of
+       88 by 31, by day in a light theme; the trawler that hauls while a page loads; the line at the foot; the dial of years
+       (Ctrl+Alt+Y; web.archive.org is told the address only when it is opened); reading mode in the desktop's look, on
+       paper, in amber. Being made: gemini and gopher, feeds on the start page, the question whether to keep a password
+       after a sign-in.
     4. **With the shell and the system** (the user, 2026-12-22: "daj też integracje z shellem i systemem jako punkt"):
        - the launcher finds TRAWL's open tabs and bookmarks (never a private window's, and no history: the user,
          2026-12-22, "historii nie dawaj z launchera"); Enter goes to the tab;

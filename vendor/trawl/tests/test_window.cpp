@@ -12,6 +12,7 @@
 #include <QTcpServer>
 #include <QTcpSocket>
 #include <QTest>
+#include <QTimeZone>
 #include <QMessageBox>
 
 static int bad = 0;
@@ -48,6 +49,8 @@ static QByteArray answer(const QString& path, QByteArray* type) {
     if (path == "/setup.sh") { *type = "application/x-sh"; return "#!/bin/sh\n"; }
     if (path == "/bad") return "<title>bad</title><a id=l href='" APP ":home'>home</a>";
     if (path == "/article") return "<title>The hare in the moon</title><style>body{margin:0;background:#f4f1ea;color:#1d1b18;font:17px/1.6 'Noto Serif',serif}article{width:660px;margin:40px auto}h1{font-size:34px;line-height:1.2}div{height:190px;background:linear-gradient(#26313d,#6d6a72 58%,#c08f5f 59%,#5c4630)}</style><article><h1>The hare in the moon</h1><p>Look at the full moon long enough and the dark plains begin to draw something: two long ears, a bent back, a paw raised over a mortar.</p><div></div><p>In one of them the hare gives itself to a hungry traveller and is lifted into the sky as thanks.</p></article>";
+    if (path.startsWith("/cdx/")) { *type = "application/json"; return path.contains("nowhere") ? "[]" : R"([["timestamp"],["19990314120000"],["20030314120000"],["20030902120000"],["20110101000000"],["20240607080910"],["x<script>"]])"; }
+    if (path.startsWith("/web/")) return "<title>an old copy</title><h1>~ Field Notes ~</h1><p>last updated " + path.mid(5, 4).toUtf8();
     if (path == "/story") {                                      // a real page's clutter round a text, and a policy that allows no style of others
         QByteArray p = "<p onclick=\"window.hit=1\">" + QByteArray("The dark plains of the moon draw a hare with two long ears. ").repeated(6) + "<a href=/b>a source</a></p>";
         return "<!doctype html><meta http-equiv=Content-Security-Policy content=\"default-src 'self'; script-src 'unsafe-inline'; require-trusted-types-for 'script'\"><title>Site | Moon</title>"
@@ -109,7 +112,7 @@ int main(int argc, char** argv) {
     {
         Browser b;
         b.selftest = true;
-        b.guard.counted = Window::countStopped;
+        b.guard.counted = Window::countStopped, b.guard.asked = Window::countAsked;
         S.o["lists"] = QJsonArray{};
         openWindows(&b);
         Window* w = Window::all.value(0);
@@ -300,6 +303,18 @@ int main(int argc, char** argv) {
             check(js(t, "getComputedStyle(document.querySelector('trawl-reader')).backgroundColor !== 'rgba(0, 0, 0, 0)' && getComputedStyle(document.body).visibility").toString() == "hidden", "in our colours, whatever the page's policy");
             QTest::qWait(300);
             shot(w, "reading");
+            check(!w->papers->isHidden(), "with a choice of looks at its corner");
+            auto look = [&] { return js(t, "getComputedStyle(document.querySelector('trawl-reader')).backgroundColor").toString(); };
+            w->setPaper("paper");
+            check(until([&] { return look() == "rgb(241, 234, 217)"; }), "paper", look());
+            QTest::qWait(300);
+            QColor drawn = t->view->grab().toImage().pixelColor(12, 200);
+            check(drawn.lightness() > 200, "light also where pages are made dark", drawn.name());
+            shot(w, "reading-paper");
+            w->setPaper("amber");
+            check(until([&] { return look() == "rgb(12, 8, 0)"; }), "amber", look());
+            shot(w, "reading-amber");
+            w->setPaper("desktop");
             check(w->escape->isEnabled(), "Escape is ours while it is open");
             w->onEscape();
             check(until([&] { return !t->reading; }) && js(t, "!document.querySelector('trawl-reader') && getComputedStyle(document.body).visibility").toString() == "visible", "Escape brings the page back as it was");
@@ -312,6 +327,85 @@ int main(int argc, char** argv) {
             w->read();
             QTest::qWait(300);
             check(!t->reading && js(t, "!document.querySelector('trawl-reader')").toBool(), "a page without a text is left alone");
+            w->removeTab(t);
+        }
+
+        // ---- the start page: the moon, the buttons, the sea
+        {
+            auto utc = [](int y, int m, int d, int h) { return port::moon(QDateTime(QDate(y, m, d), QTime(h, 0), QTimeZone::UTC)); };
+            check(std::abs(utc(2024, 4, 8, 18).age - 0) < 1 || std::abs(utc(2024, 4, 8, 18).age - 29.53) < 1, "the moon is new at the eclipse of 8 April 2024", QString::number(utc(2024, 4, 8, 18).age));
+            check(utc(2025, 3, 14, 7).toFull == 0 && std::abs(utc(2025, 3, 14, 7).phase - .5) < .04, "and full at the eclipse of 14 March 2025", QString::number(utc(2025, 3, 14, 7).phase));
+            auto l = port::lines("Moon rabbit - Wikipedia", QUrl("https://en.wikipedia.org/wiki/Moon_rabbit"));
+            check(l.first == "Moon" && l.second == "rabbit", "a button has the page's name in two lines", l.first + "/" + l.second);
+            check(port::lines("Radio", QUrl("https://www.fale.example/")) == qMakePair(QString("Radio"), QString("fale")), "or the name and the site");
+            check(port::lines("Radio", QUrl("https://radio.example/")).second.isEmpty(), "but not the same word twice");
+            QList<port::Cell> cells;
+            check(port::cells(QString::fromUtf8("Żółć ß’–"), cells) && cells.size() == 8 && cells[0].base == 'Z' && cells[0].marks == QList<char16_t>{0x307}, "Polish letters are written with their marks");
+            check(!port::cells(QString::fromUtf8("月兎"), cells) && !port::button(QString::fromUtf8("月兎"), QUrl("https://a.example/"), {}, true).isNull(), "other scripts by a font");
+            const QString before = readText(bookmarksFile());
+            Marks m{{root + "/a", "Field Notes"}, {root + "/article", QString::fromUtf8("Tablice pływów")}, {"https://seed.example/", "Seed catalogue"}, {"https://kernel.example/", QString::fromUtf8("Źródła jądra")},
+                    {"https://radio.example/", "Radio"}, {"https://maps.example/\"><b id=evil>", "@SEA@ <b id=evil>"}, {"https://atlas.example/", QString::fromUtf8("月兎")}, {"https://library.example/", "Library, open"}};
+            saveBookmarks(m);
+            Tab* t = w->newTab(QUrl(HOME_URL));
+            until([&] { return !t->loading && t->title == "TRAWL"; });
+            QTest::qWait(300);
+            check(js(t, "document.querySelectorAll('.mark img').length").toInt() == 8 && js(t, "[...document.querySelectorAll('.mark img')].every(i=>i.naturalWidth==88&&i.naturalHeight==31)").toBool(), "each bookmark is a button of 88 by 31");
+            check(js(t, "!document.getElementById('evil') && document.body.className").toString() == "sea", "a bookmark's name is only a name");
+            check(js(t, "(c=>{const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data,s=new Set;for(let i=0;i<d.length;i+=4)s.add(d[i]);return s.size})(document.getElementById('sea'))").toInt() == 2, "the sea is drawn in two colours");
+            check(w->status->words().contains("ready") && w->status->words().contains("this week") && w->status->words().contains("moon"), "the line at the foot says so", w->status->words());
+            shot(w, "port");
+            QSize was = w->size();
+            w->resize(1360, 790);
+            QTest::qWait(500);
+            shot(w, "port-wide");
+            w->resize(was);
+            S.set("port", "plain");
+            t->view->reload();
+            until([&] { return js(t, "document.body.className").toString() == "plain"; });
+            check(js(t, "document.querySelector('form').getBoundingClientRect().top > 60").toBool(), "or without the sea");
+            shot(w, "port-plain");
+            S.set("port", "sea");
+            writeText(bookmarksFile(), before);
+            w->removeTab(t);
+        }
+
+        // ---- the line at the foot, the trawler, the years
+        {
+            Tab* t = w->newTab(at("/ads"));
+            check(until([&] { return w->trawler->hauling(); }, 3000), "the trawler hauls while a page loads");
+            until([&] { return t->title == "with ads" && !t->loading; });
+            check(!w->trawler->hauling(), "and rests when it is there");
+            check(until([&] { return w->status->words().contains("▣ 1 stopped"); }) && w->status->words().contains("things") && w->status->words().contains("this machine") && w->status->words().contains(" s"), "the line at the foot counts", w->status->words());
+            const int week = Window::stoppedThisWeek();
+            check(week > 0 && Window::stoppedThisWeek(true) == week && Window::stoppedThisWeek() == week && S.o["stoppedDays"].toObject().size() == 1, "the week's number is kept, by the day");
+            S.o["stoppedDays"] = QJsonObject{{"2020-01-01", 500}, {QDate::currentDate().toString(Qt::ISODate), 3}};
+            check(Window::stoppedThisWeek(true) == 3 && !S.o["stoppedDays"].toObject().contains("2020-01-01"), "and older days are forgotten");
+            S.set("status", false), w->layoutTabs();
+            check(w->status->isHidden(), "it can be put away");
+            S.set("status", true), w->layoutTabs();
+
+            check(!Years::may(at("/a")) && !Years::may(QUrl("http://router.lan/")) && !Years::may(QUrl("http://192.168.1.1/")) && !Years::may(QUrl("http://nas/")) && !Years::may(QUrl("https://me:pw@a.example/")) && !Years::may(QUrl("file:///etc")) && Years::may(QUrl("https://a.example/x")), "the archive is never told of one's own network");
+            w->toggleYears();
+            check(w->years->isHidden() && !asked.contains("/cdx/search/cdx"), "nor asked about it");
+            S.set("archive", root);
+            w->years->open(QUrl("http://old.example/page?key=1#x"));
+            check(w->years->asks && w->years->words.contains("http://old.example/page?key=1") && w->years->copies.isEmpty(), "an address with more in it is shown before it is told", w->years->words);
+            w->years->open(QUrl("http://old.example/page"));
+            check(until([&] { return w->years->copies.size() == 5; }), "its copies come", QString::number(w->years->copies.size()));
+            w->placeOver();
+            w->years->pick(1);
+            check(until([&] { return t->title == "an old copy" && !t->loading; }) && t->url.toString() == root + "/web/20030314120000if_/http://old.example/page", "a year is a copy of the page", t->url.toString());
+            check(!w->years->isHidden() && w->years->at == 1 && w->status->words().contains("a copy from 2003"), "and the window says which", w->status->words());
+            check(Years::copyAt(t->url) && Years::copyAt(t->url)->page == QUrl("http://old.example/page"), "it knows of what");
+            shot(w, "years");
+            QTest::keyClick(w->years, Qt::Key_Right);
+            check(until([&] { return t->url.toString().contains("/web/20030902"); }) && w->years->at == 2, "the arrows go from copy to copy");
+            w->go(at("/b"));
+            check(until([&] { return w->years->isHidden(); }), "another page puts it away");
+            w->years->open(QUrl("http://nowhere.example/"));
+            check(until([&] { return w->years->words.contains("no copy"); }), "or there is none", w->years->words);
+            w->closeYears(false);
+            S.o.remove("archive");
             w->removeTab(t);
         }
 

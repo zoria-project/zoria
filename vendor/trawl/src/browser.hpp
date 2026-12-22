@@ -2,6 +2,7 @@
 // page. A window tells it nothing; it tells the windows through the two callbacks at the top.
 #pragma once
 #include "blocker.hpp"
+#include "port.hpp"
 #include "store.hpp"
 
 #include <QBuffer>
@@ -34,58 +35,34 @@
 #include <functional>
 #include <memory>
 
-// ---------------------------------------------------------------- the start page
-static QString homeHtml(bool priv) {
-    QString marks;
-    if (!priv)
-        for (auto& [u, t] : loadBookmarks())
-            marks += QString("<a class=\"mark\" href=\"%1\"><span>%2</span><small>%1</small></a>").arg(u.toHtmlEscaped(), t.toHtmlEscaped());
-    if (marks.isEmpty()) marks = priv ? "<p class=\"dim\">Nothing visited in this window is kept: no history, no cookies, no tabs.<br>Files you download and pages you bookmark stay.</p>"
-                                      : "<p class=\"dim\">no bookmarks yet: Ctrl+D on any page</p>";
-    QString lines = T.surfaceStyle == "hud" ? "background-image:repeating-linear-gradient(0deg,rgba(0,0,0,.28) 0 1px,transparent 1px 3px)" : "";
-    QString r = QString::number(std::min(8, T.radius));
-    return QString(R"(<!doctype html><html><head><meta charset="utf-8"><meta name="color-scheme" content="@SCHEME"><title>@TITLE</title>
-<style>
- html,body{margin:0;min-height:100%;background:@BG;color:@FG;font-family:'@MONO',monospace}
- body{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;min-height:100vh;
-      @LINES}
- h1{font-family:'@DISPLAY',monospace;font-weight:normal;font-size:44px;margin:0;letter-spacing:2px;line-height:1}
- .sub{color:@FGDIM;font-size:13px;margin-top:-18px;letter-spacing:1px}
- form{width:min(640px,86vw);display:flex;border:1px solid @LINE;border-radius:@Rpx;overflow:hidden}
- input{flex:1;background:@BGALT;color:@FG;border:0;padding:12px 14px;font:16px '@MONO',monospace;outline:none;min-width:0}
- button{background:@ACCENT;color:@ONACCENT;border:0;padding:0 18px;font:bold 13px '@MONO',monospace;cursor:pointer}
- .marks{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px;width:min(760px,90vw)}
- .mark{display:flex;flex-direction:column;padding:10px 12px;border:1px solid @LINEDIM;border-radius:@Rpx;color:@FG;text-decoration:none}
- .mark:hover{background:@ACCENT;color:@ONACCENT} .mark small,.mark span{color:@FGDIM;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
- .mark span{color:inherit}
- .mark:hover small{color:@ONACCENT} .dim{color:@FGDIM;grid-column:1/-1;text-align:center;line-height:1.6}
- .hint{color:@FGFAINT;font-size:12px}
-</style></head><body>
-<h1>TRAWL</h1><div class="sub">@SUB</div>
-<form onsubmit="location.href='@APP:go?q='+encodeURIComponent(q.value);return false">
- <input id="q" autofocus autocomplete="off" placeholder="search or type an address"><button>CAST</button></form>
-<div class="marks">@MARKS</div>
-<div class="hint">^L anywhere · ^T tab · ^⇧T bring one back · ^⇧N private window</div>
-</body></html>)")
-        .replace("@SCHEME", T.dark ? "dark" : "light").replace("@TITLE", priv ? "private" : "TRAWL").replace("@SUB", priv ? "private window" : "a web browser")
-        .replace("@BGALT", T.bgAlt).replace("@BG", T.bg).replace("@FGDIM", T.fgDim).replace("@FGFAINT", T.fgFaint).replace("@FG", T.fg)
-        .replace("@MONO", T.font).replace("@DISPLAY", T.fontDisplay).replace("@LINEDIM", T.lineDim).replace("@LINES", lines)
-        .replace("@LINE", T.line).replace("@ONACCENT", T.onAccent).replace("@ACCENT", T.accent).replace("@R", r)
-        .replace("@APP", APP).replace("@MARKS", marks);
-}
-
 // APP:home, a page with an address like any other, so going back to it works. No web page may read or frame it.
 class HomeScheme : public QWebEngineUrlSchemeHandler {
 public:
-    HomeScheme(bool priv, QObject* parent) : QWebEngineUrlSchemeHandler(parent), priv(priv) {}
+    HomeScheme(bool priv, QWebEngineProfile* p) : QWebEngineUrlSchemeHandler(p), priv(priv), profile(p) {}
     void requestStarted(QWebEngineUrlRequestJob* job) override {
         QUrl from = job->initiator();
         if (!from.isEmpty() && from.toString() != "null" && from.scheme() != APP) { job->fail(QWebEngineUrlRequestJob::RequestDenied); return; }
         if (job->requestUrl().path() != "home") { job->fail(QWebEngineUrlRequestJob::UrlNotFound); return; }
-        auto* b = new QBuffer(job);
-        b->setData(homeHtml(priv).toUtf8());
-        b->open(QIODevice::ReadOnly);
-        job->reply("text/html", b);
+        // the icons of the bookmarks first, as many as come within a moment
+        struct Wait { QHash<QString, QImage> icons; int left = 0; bool sent = false; };
+        auto w = std::make_shared<Wait>();
+        QPointer<QWebEngineUrlRequestJob> to = job;
+        auto send = [w, to, priv = priv] {
+            if (w->sent || !to) return;
+            w->sent = true;
+            auto* b = new QBuffer(to);
+            b->setData(port::html(priv, w->icons).toUtf8());
+            b->open(QIODevice::ReadOnly);
+            to->reply("text/html", b);
+        };
+        const Marks marks = priv ? Marks() : port::shown();
+        w->left = int(marks.size()) + 1;
+        for (auto& m : marks)
+            profile->requestIconForPageURL(QUrl(m.first), 32, [w, send, u = m.first](const QIcon& i, const QUrl&, const QUrl&) {
+                if (!i.isNull()) w->icons[u] = i.pixmap(32, 32).toImage();
+                if (!--w->left) send();
+            });
+        if (!--w->left) send(); else QTimer::singleShot(150, job, send);
     }
     static void declare() {                                    // before the application is made
         QWebEngineUrlScheme s(APP);
@@ -95,6 +72,7 @@ public:
     }
 private:
     bool priv;
+    QWebEngineProfile* profile;
 };
 
 // Everything any page asks for passes here, and is stopped or let by. One for the whole profile: the engine does not
@@ -102,11 +80,12 @@ private:
 class Guard : public QWebEngineUrlRequestInterceptor {
 public:
     std::shared_ptr<blocker::Lists> lists;
-    std::function<void(const QUrl&)> counted;                  // the page that wanted it
+    std::function<void(const QUrl&)> counted, asked;           // something was stopped, was asked for: by which page
     using QWebEngineUrlRequestInterceptor::QWebEngineUrlRequestInterceptor;
     void interceptRequest(QWebEngineUrlRequestInfo& i) override {
-        if (!lists || !S.on("block", true)) return;
         using I = QWebEngineUrlRequestInfo;
+        if (asked && i.resourceType() != I::ResourceTypeMainFrame && i.resourceType() != I::ResourceTypeNavigationPreloadMainFrame) asked(i.firstPartyUrl());
+        if (!lists || !S.on("block", true)) return;
         uint32_t kind;
         switch (i.resourceType()) {
             case I::ResourceTypeMainFrame: case I::ResourceTypeNavigationPreloadMainFrame: return;
