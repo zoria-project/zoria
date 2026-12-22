@@ -35,12 +35,13 @@ Item {
         .concat(Panels.list.map(p => p.label), Settings.builtinPresets.map(p => p.name), launcher.apps.map(a => a.name).filter(n => n.length <= 16)))
     readonly property string aq: me ? "" : notYet ? Aq.line(result.q, numbers) : app || panel || (result && result.kind === "palette") ? Aq.line(subject, numbers) : ""
     readonly property string subject: me ? (Avatar.realName || Avatar.user) : !result ? "" : notYet ? "Not yet" : panel ? panel.label : result.kind === "web" || result.kind === "siphon" ? result.q
-        : result.kind === "calc" ? result.value : result.kind === "window" ? (Windows.titles[result.id] || openClass(result.id)) : result.name
+        : result.kind === "calc" ? result.value : result.kind === "window" ? (Windows.titles[result.id] || openClass(result.id)) : result.kind === "trawl" ? result.page.title : result.name
     readonly property string tag: me ? "IDENT" : !result || notYet ? "NO MATCH" : panel ? "PANEL"
         : app ? launcher.categoryFor(app)
+        : result.kind === "trawl" ? result.page.kind.toUpperCase()
         : ({ window: "WINDOW", palette: "COMMAND", calc: "RESULT", web: "WEB", siphon: "SIPHON", path: "PATH", special: "STRATA" })[result.kind] || result.kind
     readonly property string glyph: panel ? Theme.g(panel.glyph)
-        : Theme.g(!result ? 0xF0A39 : ({ window: 0xF05AF, palette: 0xF018D, calc: 0xF00EC, web: 0xF059F, siphon: 0xF01DA, path: 0xF024B, special: 0xF0328 })[result.kind] || 0xF0614)
+        : Theme.g(!result ? 0xF0A39 : ({ window: 0xF05AF, palette: 0xF018D, calc: 0xF00EC, web: 0xF059F, trawl: 0xF059F, siphon: 0xF01DA, path: 0xF024B, special: 0xF0328 })[result.kind] || 0xF0614)
     readonly property var facts: {
         const r = result, out = []
         if (me) return Avatar.facts
@@ -49,6 +50,10 @@ Item {
         else if (panel) out.push(["CLASS", panel.hint], ["OPEN", Panels.isOpen(panel.key) ? "yes" : "no"])
         else if (r.kind === "palette") out.push(["CLASS", r.entry.desc])
         else if (r.kind === "window") out.push(["CLASS", openClass(r.id)], ["STATE", Windows.isMinimized(r.id) ? "minimised" : "open"])
+        else if (r.kind === "trawl") {
+            out.push(["SITE", r.page.host])
+            out.push(["ENTER", r.page.kind === "tab" ? "goes to the tab" : "opens it"])
+        }
         else if (r.kind === "calc") out.push(["ENTER", "copies it"])
         else if (r.kind === "web" && !/^https?:/i.test(r.q)) out.push(["ENTER", "searches for it"])
         else if (r.kind === "siphon") out.push(["ENTER", "downloads it"])

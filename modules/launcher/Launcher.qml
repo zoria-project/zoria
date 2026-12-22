@@ -40,6 +40,9 @@ PanelWindow {
     WlrLayershell.keyboardFocus: opened ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
     property string query: ""
+    // TRAWL is asked for tabs and bookmarks with these words; not for a command, a link or a path
+    readonly property string forTrawl: !opened || /^[>:;*?\/~]/.test(query.trim()) || Links.isLink(query.trim()) ? "" : query.trim().toLowerCase()
+    onForTrawlChanged: Trawl.look(forTrawl)
     property int current: 0
     property bool showJob: false        // output pane instead of results
     // A freshly launched command may open its live output automatically, but
@@ -456,6 +459,19 @@ PanelWindow {
             }
         }
 
+        // TRAWL's open tabs, by their title; its bookmarks come after everything else, so one that arrives late moves
+        // nothing under the hand (ROADMAP 216). A tab in front is its window's title already: that one is not said twice
+        if (q.length >= 2) {
+            const has = t => q.split(/\s+/).every(w => (t.title + " " + t.url).toLowerCase().indexOf(w) >= 0)
+            const said = hits.filter(h => h.kind === "window").map(h => String(Windows.titles[h.id] || ""))
+            Trawl.found.filter(has).forEach((t, i) => {
+                const tab = t.kind === "tab"
+                if (tab && said.includes(t.title + " — TRAWL")) return
+                hits.push({ kind: "trawl", name: Theme.g(tab ? 0xF059F : 0xF00C0) + "  " + t.title + "   · " + (tab ? "open tab" : t.host),
+                            page: t, s: tab ? Math.max(40, fuzzy(t.title, q)) + 2 : 20 - i })
+            })
+        }
+
         // the panels, by name, by short name or by what they are for (the same list as ":" and every other launcher)
         const panelNames = [], panelWords = []
         if (q.length >= 2) {
@@ -592,6 +608,7 @@ PanelWindow {
         const options = { after: () => { Ui.launcher = false } }
         if (r.kind === "clip" && !r.image) Clipboard.textOf(r.id, text => { if (Ui.launcher) Things.open(text, at.x, at.y, root.screen, options) })
         else if (r.kind === "path") Things.open(String(r.path).replace(/^~(?=\/|$)/, Quickshell.env("HOME") || "~"), at.x, at.y, root.screen, options)
+        else if (r.kind === "trawl" && Links.isLink(r.page.url)) Things.open(r.page.url, at.x, at.y, root.screen, options)
         else if ((r.kind === "web" || r.kind === "siphon") && Links.isLink(r.q)) Things.open(r.q, at.x, at.y, root.screen, options)
     }
     function accept(i) {
@@ -623,6 +640,7 @@ PanelWindow {
         else if (r.kind === "path") Icons.openFolder(r.path.replace(/^~/, Quickshell.env("HOME") || "~"))
         else if (r.kind === "siphon") Downloads.add(r.q, "auto")      // at once; its row in the bar and its notice say the rest
         else if (r.kind === "web") Panels.run("web", ["--open", r.q])
+        else if (r.kind === "trawl") Trawl.go(r.page.url)
         else if (r.kind === "clip") Clipboard.copy(r.id)
         else if (r.kind === "locket") Locket.copy(r.item)
         else if (r.kind === "nox") Nox.ask(r.q)

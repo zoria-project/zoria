@@ -3009,8 +3009,8 @@ GLOAM (58, 60) are outside this count.
        paper, in amber; gemini:// and gopher:// with the servers known by their keys; sites followed by their feeds, with
        what came since yesterday on the start page; the question whether to keep a password after a sign-in.
     4. **With the shell and the system** (the user, 2026-12-22: "daj też integracje z shellem i systemem jako punkt"):
-       - the launcher finds TRAWL's open tabs and bookmarks (never a private window's, and no history: the user,
-         2026-12-22, "historii nie dawaj z launchera"); Enter goes to the tab;
+       - done 2026-12-22: the launcher finds TRAWL's open tabs and bookmarks (never a private window's, and no history: the
+         user, 2026-12-22, "historii nie dawaj z launchera"); Enter goes to the tab (services/Trawl.qml, tests/launcher_trawl.py);
        - the bar's music card for what plays in a tab (the engine can announce it by MPRIS): called TRAWL, a press
          brings its tab; the microphone and camera in use shown in the bar;
        - "download the video here" hands the page to SIPHON; a selection or a page handed to NOX; the day's pages in
