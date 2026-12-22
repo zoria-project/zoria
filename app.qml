@@ -13,7 +13,6 @@ ShellRoot {
     readonly property string app: HostLook.applied ? Panels.hostKey : ""
     LazyLoader { active: app === "notes"; NotesPanel {} }             // SCRIBE
     LazyLoader { active: app === "media"; MediaPanel {} }             // TAPEDECK
-    LazyLoader { active: app === "strata"; StrataPanel {} }           // STRATA: reads the day the shell records
     LazyLoader { active: app === "sched"; SchedPanel {} }             // ALMANAC
     LazyLoader { active: app === "cfg"; SettingsPanel {} }            // Settings: changes go to the shell (services/Settings.qml)
     // these three show what the shell holds and send it their clicks (services/HostedMirror.qml; ROADMAP Open work 7.4)
@@ -33,9 +32,6 @@ ShellRoot {
         function set(id: string, value: string): bool { const item = Settings.schema.find(i => Settings.id(i) === id); if (!item) return false; Settings.set(item, JSON.parse(decodeURIComponent(value))); return true }
         function get(id: string): string { const item = Settings.schema.find(i => Settings.id(i) === id); return item ? JSON.stringify(Settings.get(item)) : "" }
         // TAPEDECK's cover: "color" or "mono" (what its COLOR / MONO button switches); anything else only asks
-        // STRATA: what played, looked through: "order", "song", "artist", or "" for the day itself; and the words to find by
-        function strataMode(mode: string): string { if (mode === "day" || mode === "week") Journal.strataMode = mode; return Journal.strataMode }
-        function plays(mode: string, filter: string): string { Journal.playsMode = mode; Journal.playsFilter = filter; return JSON.stringify(Journal.playRows(Journal.view.music || [], mode || "order", filter)) }
         // HOURGLASS, SONAR, RAVEN: what this application shows of the shell's state, and a click as its panel makes
         // it (sent on to the shell; tests/hosted_apps_more.py). `args` is a JSON list, URI-encoded (qs ipc splits at commas).
         function held(): string { const m = mirrored(); return m ? JSON.stringify(m.state) : "" }

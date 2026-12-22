@@ -2864,8 +2864,11 @@ GLOAM (58, 60) are outside this count.
       here; the shell hands things over (`zoria-nox --take`, on its standard input) and answers `qs ipc call nox about`,
       `desktop`, `label` and `act`. The desktop can set NOX's mode and folder and start or stop a model, never what NOX may
       do nor where its model is. The old settings are asked for once, at its first start.
-    - **For STRATA, to decide before starting:** plain widgets, like the other five, or Qt Quick without Quickshell, which would keep
-      most of the drawing code; and whether the names stay as they are.
+    - **STRATA is done (2026-12-22):** plain widgets, like the others, under its own name: `~/Projects/strata`, vendored in
+      `vendor/strata`, built here as `bin/zoria-strata`, in the look picked on 2026-12-21. The shell counts, reminds and
+      forgets; the window reads the same files, watches them, and asks `qs ipc call strata about DAY` what is kept, where
+      the words go and what the calendars hold. Without a desktop it has the checklist, the habits and the words. The
+      panel and its drawings are gone from here. `tests/strata_desktop.py`, `tests/test_strata_vendor.py`.
     - **Kept through the change:** settings, conversations, STRATA's records, the shortcuts and the launcher entries. The
       panels go only when the programs do everything the panels did, one at a time, STRATA first (it is smaller).
     Checks: the existing `tests/nox_*` and `tests/strata_*` against the new windows, each program alone in an empty home,

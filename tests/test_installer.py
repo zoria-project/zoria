@@ -109,7 +109,7 @@ class Installer(unittest.TestCase):
         listed = subprocess.run([str(ROOT / "bin/zoria-helper"), "install", "--parts"], capture_output=True, text=True,
                                 env={**os.environ, "HOME": str(self.home)}).stdout.splitlines()
         rc_here = any(ln.split("\t")[0] == "rc" and ln.split("\t")[4] == "1" for ln in listed)
-        want = ["fs", "fish", "menu", "weles", "index", "lacquer", "locket", "trawl", "nox", "siphon", "raven", "cart"] + (["rc"] if rc_here else [])
+        want = ["fs", "fish", "menu", "weles", "index", "lacquer", "locket", "trawl", "nox", "siphon", "strata", "raven", "cart"] + (["rc"] if rc_here else [])
         self.assertEqual(sorted(kept), sorted(want))
         self.assertFalse((self.home / ".config/fish/conf.d/zoria.fish").exists())
         self.assertFalse((self.home / ".local/share/applications/dragnet.desktop").exists())

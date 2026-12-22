@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""STRATA, the day journal (PRESETS D42; services/Journal.qml, modules/panels/StrataPanel.qml), in a private labwc session
+"""STRATA, the day journal (PRESETS D42; services/Journal.qml, vendor/strata), in a private labwc session
 (tests/lsession.py). A day kept earlier shows as the logbook: its applications in time, the totals, the music; the month
 marks it; your words for it go into that day's markdown file and come back when the day is shown again. The entries
 folder is the test's own (ZORIA_JOURNAL_DIR), never ~/Documents/Journal. A shot goes to .work/shots.
@@ -56,10 +56,8 @@ def main():
                       {"t": "An Artist — A Record", "s": 11 * 3600 + 240, "e": 11 * 3600 + 500}],
             "notes": [{"n": "list.md", "s": 13 * 3600 + 600}]}))
 
-        call("open")
         call("scan")
         time.sleep(1.5)
-        check(state().get("open"), "the panel opens")
         call("showDay", yesterday)
         time.sleep(1.5)
         s = state()
@@ -91,7 +89,7 @@ def main():
         call("forget", yesterday, "play:1")
         time.sleep(1.5)
         check(plays() == ["An Artist — A Record", "An Artist — A Record"], f"one play forgotten, the others stay ({plays()})")
-        check(len(state()["view"]["music"]) == 2, "and the panel shows it at once")
+        check(len(state()["view"]["music"]) == 2, "and the shell sees it at once")
         call("forget", yesterday, "play:99"); call("forget", "../../etc/passwd", "all"); call("forget", yesterday, "everything")
         time.sleep(1)
         check(plays() == ["An Artist — A Record", "An Artist — A Record"], "a wrong number, path or word forgets nothing")

@@ -228,7 +228,6 @@ ShellRoot {
     PanelLoader { wanted: Panels.isOpen("windows"); WindowPanel {} }
     LazyLoader { active: Avatar.cropping; AvatarCrop {} }                         // framing your picture (services/Avatar.qml)
     PanelLoader { wanted: Panels.isOpen("raven") && !Panels.hosted("raven"); RavenPanel {} }              // RAVEN, files over the network (services/Raven.qml)
-    PanelLoader { wanted: Panels.isOpen("strata") && !Panels.hosted("strata"); StrataPanel {} }            // STRATA, the day journal (services/Journal.qml)
     readonly property var netMon: NetMon      // upload alert runs even with the panel closed
     readonly property var clipboard: Clipboard   // from the start: the history keeps copies made before its panel opens
     readonly property var journal: Journal       // from the start: STRATA keeps the day whether or not its panel was opened
@@ -239,7 +238,6 @@ ShellRoot {
     LockScreen {}                              // the shell's own session lock (GHOST's identity scan, services/ShellLock.qml)
     // hosted applications (app.qml) wear what the shell wears: tell them when it changes (services/HostLook.qml)
     Connections { target: Settings; function onValuesChanged() { HostLook.changed() } }
-    Connections { target: Panels; function onActivated(key) { if (key === "strata") Journal.save() } }      // its window reads the file
     Connections { target: Themes; function onCurrentChanged() { HostLook.changed() } }
     Connections { target: Theme; function onBgChanged() { HostLook.changed() } function onFgChanged() { HostLook.changed() } function onAccentChanged() { HostLook.changed() } }
     readonly property var themes: Themes       // colour packs + pushing them out
@@ -411,7 +409,15 @@ ShellRoot {
         function state(): string {
             return JSON.stringify({ today: Journal.today, viewDate: Journal.viewDate, view: Journal.view, entry: Journal.entry,
                                     entryLoaded: Journal.entryLoaded, known: Object.keys(Journal.known).filter(k => Journal.known[k]),
-                                    totals: Journal.appTotals, events: Journal.events.length, open: Panels.isOpen("strata") })
+                                    totals: Journal.appTotals })
+        }
+        // for its window, a program of its own (vendor/strata): what is kept, where the words go, that day's events; today is
+        // written down first, for it reads the file
+        function about(day: string): string {
+            Journal.save()
+            Agenda.refreshSoon()
+            return JSON.stringify({ keeping: Config.journal, songs: Config.journalMusic, nox: Config.noxInStrata, entries: Journal.entryDir,
+                                    events: Agenda.on(Journal.dateOf(day || Journal.today)).map(e => ({ title: e.title, place: e.location || "", start: e.start.getTime(), end: e.end.getTime(), allDay: !!e.allDay })) })
         }
         function openDay(day: string): void { Journal.openDay(day) }      // the panel, on that day (as the bar's calendar asks)
         function showDay(day: string): void { Journal.show(day) }    // not "show": qs ipc call … show is taken by "qs ipc show"

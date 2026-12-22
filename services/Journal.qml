@@ -208,185 +208,29 @@ Singleton {
         onLoadFailed: root.recordLoaded = true
     }
 
-    // ------------------------------------------------------------------ the day shown in the panel
+    // ------------------------------------------------------------------ the day looked at from here (ZORIAFS, scripts)
     property string viewDate: today
-    // ---- looking through what played (ROADMAP 89): "" is the day itself; "order" every play with the hours between,
-    // "song" each song once with how often and how long, "artist" the same by artist. `playsFilter` narrows any of them.
-    property string playsMode: ""
-    property string playsFilter: ""
-    function playParts(m) {
-        const parts = String(m.t || "").split(" — ")
-        return { artist: m.artist || (parts.length > 1 ? parts[0] : ""), track: m.track || (parts.length > 1 ? parts.slice(1).join(" — ") : String(m.t || "")) }
-    }
-    function playRows(list, mode, filter) {
-        const want = String(filter || "").trim().toLowerCase()
-        const plays = []
-        for (let i = 0; i < (list || []).length; i++) {
-            const p = playParts(list[i])
-            if (want !== "" && (p.track + "\n" + p.artist).toLowerCase().indexOf(want) < 0) continue
-            plays.push({ kind: "play", index: i, s: list[i].s, secs: Math.max(0, list[i].e - list[i].s), track: p.track, artist: p.artist,
-                         again: i > 0 && list[i - 1].t === list[i].t })
-        }
-        if (mode === "song" || mode === "artist") {
-            const by = {}, out = []
-            for (const p of plays) {
-                const key = mode === "song" ? p.track + "\n" + p.artist : p.artist
-                if (!by[key]) { by[key] = { kind: "sum", track: mode === "song" ? p.track : (p.artist || "unknown artist"), artist: mode === "song" ? p.artist : "", n: 0, secs: 0, songs: {} }; out.push(by[key]) }
-                by[key].n++
-                by[key].secs += p.secs
-                by[key].songs[p.track] = true
-            }
-            for (const r of out) { r.songs = Object.keys(r.songs).length; if (mode === "artist") r.artist = r.songs + (r.songs === 1 ? " song" : " songs") }
-            out.sort((a, b) => b.n - a.n || b.secs - a.secs || a.track.localeCompare(b.track))
-            return out
-        }
-        const out = []
-        let hour = -1
-        for (const p of plays) {
-            const h = Math.floor(p.s / 3600)
-            if (h !== hour) { hour = h; out.push({ kind: "hour", label: (h < 10 ? "0" : "") + h + ":00" }) }
-            out.push(p)
-        }
-        return out
-    }
-    function playsTotal(list) { let n = 0; for (const m of list || []) n += Math.max(0, m.e - m.s); return n }
-
     property var viewRecord: ({ date: "", apps: [], music: [], notes: [] })
     readonly property var view: viewDate === today ? record : viewRecord
-    readonly property var events: Agenda.on(dateOf(viewDate))
-    function show(key) { viewDate = key; Agenda.refreshSoon() }
-    function step(days) { const d = dateOf(viewDate); d.setDate(d.getDate() + days); show(dateKey(d)) }      // the days to come too: their checklist is set ahead (services/Duties.qml)
+    function show(key) { viewDate = key }
     FileView {
         id: dayFile
         path: root.viewDate !== root.today ? root.stateDir + "/" + root.viewDate + ".json" : ""
         printErrors: false
-        watchChanges: !root.recorder                // the window follows what the shell forgets
+        watchChanges: true
         onFileChanged: reload()
         onLoaded: { try { const d = JSON.parse(text()); root.viewRecord = { date: d.date, apps: d.apps || [], music: d.music || [], notes: d.notes || [] } } catch (e) { root.viewRecord = { date: root.viewDate, apps: [], music: [], notes: [] } } }
         onLoadFailed: root.viewRecord = { date: root.viewDate, apps: [], music: [], notes: [] }
     }
-    // the time in each application that day, most first: [{app, s}]
-    // ---- "show me this day" from elsewhere (the bar's calendar): STRATA's window is a process of its own, so the day
-    // asked for is left in a file it reads (and empties: the next opening is today again)
-    function openDay(day) {
-        if (Panels.hostKey === "strata") { show(day); return }
-        asked.setText(String(day) + "\n")
-        Panels.bring("strata")
-    }
-    FileView {
-        id: asked
-        path: root.stateDir + "/show-day"
-        printErrors: false
-        watchChanges: Panels.hostKey === "strata"
-        onFileChanged: reload()
-        onLoaded: {
-            const day = text().trim()
-            if (Panels.hostKey !== "strata" || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return
-            root.show(day)
-            setText("")
-        }
-    }
+    // "show me this day" from elsewhere (the bar's calendar, the launcher): STRATA's window, a program of its own, on that day
+    function openDay(day) { Panels.run("strata", [String(day)]) }
 
+    // the time in each application that day, most first: [{app, s}]
     readonly property var appTotals: {
         const t = {}
         for (const a of (view.apps || [])) t[a.a] = (t[a.a] || 0) + Math.max(0, a.e - a.s)
         return Object.keys(t).map(k => ({ app: k, s: t[k] })).sort((x, y) => y.s - x.s)
     }
-    readonly property int activeSecs: appTotals.reduce((n, a) => n + a.s, 0)
-    // The applications as columns (the user, 2026-12-10: bars, not one mixed lane): the five with the most time have a
-    // column each, in that order; whatever else was in front shares the last one. A column has one colour, the same in
-    // the day's hours and in the totals beside them.
-    readonly property int laneMax: 5
-    readonly property var lanes: {
-        const top = appTotals.slice(0, laneMax).map(a => ({ app: a.app, s: a.s, rest: false }))
-        const rest = appTotals.slice(laneMax)
-        if (rest.length) top.push({ app: rest.length === 1 ? rest[0].app : "other (" + rest.length + ")", s: rest.reduce((n, a) => n + a.s, 0), rest: rest.length > 1 })
-        return top
-    }
-    function laneOf(app) { const i = appTotals.findIndex(a => a.app === app); return i < 0 ? 0 : Math.min(i, lanes.length - 1) }
-    // A row's colour: the colours of rock layers (ochre, slate, terracotta, moss, sand; the user's pick for STRATA,
-    // 2026-12-21: no rainbow, no violet), whatever the theme's accent is, toned for a dark or a light ground and apart
-    // in lightness too, so they part without telling hues apart; what the rest shares is grey (and hatched where drawn).
-    function laneColor(i) {
-        const dark = ["#c8964a", "#7d93a3", "#c0694a", "#8a9a62", "#ddcfa8"]
-        const light = ["#946420", "#4a6273", "#9a4529", "#5b6a36", "#7d6c43"]
-        if (i >= dark.length || (lanes[i] && lanes[i].rest)) return Theme.fgDim
-        return (Theme.lightInk ? dark : light)[i]
-    }
-    function isRest(i) { return !!(lanes[i] && lanes[i].rest) }
-
-    // ---- the days around the shown one, in numbers (the month's shading, the week's rows): each day's file read once
-    function totalsOfApps(apps) {
-        const t = {}
-        let n = 0
-        for (const a of apps || []) { const d = Math.max(0, a.e - a.s); t[a.a] = (t[a.a] || 0) + d; n += d }
-        return { total: n, apps: t }
-    }
-    readonly property var weekKeys: {
-        const d = dateOf(viewDate)
-        d.setDate(d.getDate() - (d.getDay() + 6) % 7)
-        const out = []
-        for (let i = 0; i < 7; i++) { out.push(dateKey(d)); d.setDate(d.getDate() + 1) }
-        return out
-    }
-    readonly property var monthKeys: {
-        const d = dateOf(viewDate), y = d.getFullYear(), m = d.getMonth(), out = []
-        for (let i = 1; i <= new Date(y, m + 1, 0).getDate(); i++) out.push(dateKey(new Date(y, m, i)))
-        return out
-    }
-    readonly property var statKeys: monthKeys.concat(weekKeys).filter((k, i, all) => all.indexOf(k) === i && k !== today && !!known[k])
-    property var dayStats: ({})
-    property string strataMode: "day"           // STRATA shows the "day" or the "week" (the strata mockup, 2026-12-21)
-    function statsOf(k) { return k === today ? totalsOfApps(record.apps) : (dayStats[k] || { total: 0, apps: {} }) }
-    Instantiator {
-        model: root.statKeys
-        delegate: FileView {
-            required property string modelData
-            path: root.stateDir + "/" + modelData + ".json"
-            printErrors: false
-            watchChanges: true
-            onFileChanged: reload()
-            onLoaded: { let d = {}; try { d = JSON.parse(text()) } catch (e) {} root.dayStats = Object.assign({}, root.dayStats, { [modelData]: root.totalsOfApps(d.apps) }) }
-            onLoadFailed: root.dayStats = Object.assign({}, root.dayStats, { [modelData]: { total: 0, apps: {} } })
-        }
-    }
-    // An application by the name people know it by (its menu entry), not its window class
-    function appName(cls) {
-        const c = String(cls || "")
-        if (c.indexOf("other (") === 0) return c
-        const e = DesktopEntries.byId(c) || DesktopEntries.heuristicLookup(c)
-        if (e && e.name) return e.name
-        const tail = c.indexOf(".") >= 0 ? c.split(".").pop() : c
-        return tail.charAt(0).toUpperCase() + tail.slice(1)
-    }
-    // The day's spans as blocks one can read: an application's spans less than five minutes apart are one block
-    // (leaving a window for a moment and coming back is not two sittings), each with its column.
-    readonly property var blocks: {
-        const by = {}
-        for (const a of (view.apps || [])) (by[a.a] = by[a.a] || []).push(a)
-        const out = []
-        for (const app in by) {
-            const list = by[app].slice().sort((x, y) => x.s - y.s)
-            let cur = null
-            for (const a of list) {
-                if (cur && a.s - cur.e <= 300) cur.e = Math.max(cur.e, a.e)
-                else { if (cur) out.push(cur); cur = { a: app, s: a.s, e: a.e, lane: laneOf(app) } }
-            }
-            if (cur) out.push(cur)
-        }
-        return out
-    }
-    // the hours worth showing: from the hour before the first thing of the day to the hour after the last
-    readonly property int firstHour: {
-        const starts = (view.apps || []).map(a => a.s).concat((view.music || []).map(m => m.s))
-        return starts.length ? Math.max(0, Math.floor(Math.min(...starts) / 3600) - 1) : 8
-    }
-    readonly property int lastHour: {
-        const ends = (view.apps || []).map(a => a.e).concat((view.music || []).map(m => m.e))
-        const now = viewDate === today ? secs(new Date()) : 0
-        return ends.length ? Math.min(24, Math.ceil(Math.max(now, ...ends) / 3600) + 1) : 20
-    }
-
     // ------------------------------------------------------------------ your words for the day
     property string entry: ""
     property bool entryLoaded: false
@@ -394,6 +238,8 @@ Singleton {
         id: entryFile
         path: root.entryDir + "/" + root.viewDate + ".md"
         printErrors: false
+        watchChanges: true                          // STRATA's window writes it too
+        onFileChanged: if (root.pendingDate === "") reload()
         onLoaded: { root.entry = text(); root.entryLoaded = true }
         onLoadFailed: { root.entry = ""; root.entryLoaded = true }
         onPathChanged: root.entryLoaded = false

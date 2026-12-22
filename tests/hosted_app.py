@@ -88,14 +88,14 @@ def main():
         check(wait(lambda: not apps()), "and closes it")
         time.sleep(1)
 
-        # the others that hold nothing for the shell: TAPEDECK, STRATA (it reads the day the shell records), ALMANAC
+        # the others that hold nothing for the shell: TAPEDECK, ALMANAC
         def pss(pid):
             try:
                 return sum(int(line.split()[1]) for line in open(f"/proc/{pid}/smaps_rollup") if line.startswith("Pss:")) // 1024
             except OSError:
                 return -1
 
-        for name in ("media", "strata", "sched"):
+        for name in ("media", "sched"):
             ipc("panel", "open", name)
             up = wait(lambda: len(apps()) == 1)
             pid = apps()[0] if apps() else 0

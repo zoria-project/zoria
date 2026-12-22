@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=STRATA
+GenericName=Day journal
+Comment=What the day was made of: time at the computer, tasks and habits, your own words
+Exec=sh @ROOT@/scripts/app.sh strata
+Icon=zoria-strata
+Terminal=false
+Categories=Office;Calendar;Qt;
+Keywords=journal;diary;day;tasks;habits;time;calendar;
+StartupWMClass=zoria-strata

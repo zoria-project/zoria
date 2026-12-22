@@ -85,7 +85,7 @@ try what looks interesting. Then **how much of ZORIA**:
   cursors, icons and frames, and no program that runs as an application of its own;
 - **pick and choose:** the **Parts** page, one part at a time: the cursor and icon themes, the desktop filesystem
   and the `zoria` command, the shell it lives in (fish, rc or both; rc is ticked where one is installed), the
-  window frames, the menu entries, and each program (Weles, INDEX, LACQUER, LOCKET, TRAWL, NOX, SIPHON, RAVEN, CART's helper).
+  window frames, the menu entries, and each program (Weles, INDEX, LACQUER, LOCKET, TRAWL, NOX, SIPHON, STRATA, RAVEN, CART's helper).
   A part says which packages it would add.
 
 What you picked is kept (`~/.config/zoria/parts-out`): the next run starts from it, the session builds only what is
@@ -178,11 +178,12 @@ session runs from:
 qs -p /path/to/zoria ipc call panel bring cfg
 ```
 
-HOURGLASS, FATHOM and RAVEN, like SCRIBE, TAPEDECK, STRATA and ALMANAC, are
+HOURGLASS, FATHOM and RAVEN, like SCRIBE, TAPEDECK and ALMANAC, are
 applications of their own too. The shell keeps their work (countdowns, readings,
 RAVEN's engine) and the window shows it, so closing one stops nothing. SIPHON, the
 downloader, is a program by itself: it goes on when its window is closed and when the
-shell restarts.
+shell restarts. So is STRATA, the day journal: the shell keeps the record and the
+reminders, the program shows the days.
 
 The window writes nothing itself. Each change goes to the shell, which applies it,
 writes `settings.json` and runs whatever the setting triggers. The window

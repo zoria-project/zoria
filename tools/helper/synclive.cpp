@@ -55,6 +55,7 @@ const std::vector<std::string> WELES = {"vendor/weles/", "tools/apps/apptheme.hp
                                         "scripts/build-apps.sh", "tools/helper/install.cpp", "integrations/applications/zoria-weles.desktop"};
 const std::vector<std::string> NOX = {"vendor/nox/", "scripts/build-apps.sh", "services/Nox.qml", "config/Config.qml", "services/Settings.qml"};
 const std::vector<std::string> SIPHON = {"vendor/siphon/", "scripts/build-apps.sh", "services/Downloads.qml"};
+const std::vector<std::string> STRATA = {"vendor/strata/", "scripts/build-apps.sh", "services/Journal.qml", "services/Duties.qml"};
 const std::vector<std::string> PANEL = {"vendor/index/", "tools/apps/apptheme.hpp", "tools/apps/appdialogs.hpp", "modules/panels/", "modules/bar/",
                                         "modules/launcher/", "modules/settings/", "services/Downloads.qml", "services/Download", "services/Settings.qml",
                                         "services/PresetMemory.js", "modules/desktop/DesktopIcons.qml", "scripts/build-apps.sh", "shell.qml"};
@@ -229,7 +230,7 @@ std::vector<Build> buildsFor(const std::vector<std::string>& changes, const std:
         }
     }
     if (shared)   // the look and dialogs every app shares: the apps DEST has
-        for (const char* app : {"weles", "files", "dragnet", "nox", "siphon", "raven", "cart"})
+        for (const char* app : {"weles", "files", "dragnet", "nox", "siphon", "strata", "raven", "cart"})
             if (exists(dest + "/bin/zoria-" + std::string(app))) add({"build-apps.sh", app, "zoria-" + std::string(app)});
     if (fs) add({"build-fs.sh", "", "zoriafs"});
     return out;

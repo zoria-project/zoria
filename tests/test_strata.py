@@ -1,4 +1,4 @@
-"""STRATA, the day journal (PRESETS D42; services/Journal.qml, modules/panels/StrataPanel.qml): what it keeps is what the
+"""STRATA, the day journal (PRESETS D42; services/Journal.qml, vendor/strata): what it keeps is what the
 user chose — the application in front (its name, never a window's title) and what played; the calendar's events and the
 notes saved are read as the day is shown; idle time is not counted. Your own words are one markdown file a day in
 ~/Documents/Journal. The user's pick "A, the logbook": the hours top to bottom, the entry, the month."""
@@ -69,22 +69,18 @@ class Keeping(unittest.TestCase):
         self.assertIn("Object.assign({}, last, { e: s })", touch)
 
 
-class Panel(unittest.TestCase):
-    def test_the_logbook(self):
-        panel = read("modules/panels/StrataPanel.qml")
-        for part in ("StrataDay {", "StrataWeek {", "StrataMonth {", "Journal.setEntry(text)", 'Journal.step(Journal.strataMode === "week" ? -7 : -1)', "solid: true"):
-            self.assertIn(part, panel)
-        day = read("components/StrataDay.qml")
-        for lane in ("Journal.view.apps", "Journal.events", "Journal.view.music", "Journal.view.notes"):
-            self.assertIn(lane, day)
-
+class Wiring(unittest.TestCase):
+    """Its window is a program of its own (vendor/strata, tests/test_strata_vendor.py): the shell keeps the day and answers it."""
     def test_wiring(self):
         shell = read("shell.qml")
-        self.assertIn('PanelLoader { wanted: Panels.isOpen("strata") && !Panels.hosted("strata"); StrataPanel {} }', shell)
-        self.assertIn('LazyLoader { active: app === "strata"; StrataPanel {} }', read("app.qml"))       # its own process (hosted)
+        about = shell.split("function about(day: string): string {")[1].split("\n        }")[0]
+        self.assertIn("Journal.save()", about)                                      # today is in its file before the window reads it
+        for told in ("Config.journal,", "Config.journalMusic", "Config.noxInStrata", "Journal.entryDir", "Agenda.on("):
+            self.assertIn(told, about)
+        self.assertRegex(read("services/Panels.qml"), r'key: "strata".*external: true, app: "strata"')
+        self.assertIn('Panels.run("strata", [String(day)])', read("services/Journal.qml"))
         self.assertIn("if (!Config.journal || !recordLoaded || !recorder) return", read("services/Journal.qml"))   # only the shell records
         self.assertIn('target: "strata"', shell)
-        self.assertIn('key: "strata"', read("services/Panels.qml"))
         settings, config = read("services/Settings.qml"), read("config/Config.qml")
         for key in ("journal", "journalApps", "journalMusic", "journalDir"):
             self.assertRegex(settings, rf'group: "STRATA", target: "config", key: "{key}".*noPreset: true')

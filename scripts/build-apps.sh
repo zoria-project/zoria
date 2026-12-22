@@ -216,3 +216,26 @@ build_siphon() {
     return $rc
 }
 build_siphon
+
+# STRATA, the day journal, is a project of its own (~/Projects/strata) since 2026-12-22, shipped like LACQUER: from
+# the project beside this checkout (or STRATA_SRC), else from vendor/strata (scripts/vendor-strata.sh). Here it is
+# bin/zoria-strata, `app.sh strata`; the shell keeps the record, this shows it (STRATA_ZORIA: with the desktop).
+build_strata() {
+    [ -z "$only" ] || [ "$only" = strata ] || return 0
+    [ -z "$chosen" ] || ! left_out strata || return 0
+    s=${STRATA_SRC:-}
+    if [ -z "$s" ]; then
+        if [ -z "${ZORIA_PACKAGING:-}" ] && [ -f "$HOME/Projects/strata/build.sh" ]; then s="$HOME/Projects/strata"; else s="$root/vendor/strata"; fi
+    fi
+    [ -f "$s/build.sh" ] || return 0
+    if [ "$stale" = 1 ] && [ -x "$out/zoria-strata" ]; then
+        newer=$(find "$s/src" "$s/build.sh" -newer "$out/zoria-strata" 2>/dev/null | head -n 1)
+        [ -z "$newer" ] && return 0
+    fi
+    pkg-config --exists Qt6Widgets Qt6DBus || { echo "build-apps.sh: strata needs Qt 6 (pkg-config)" >&2; return 1; }
+    tmp=$(mktemp -d)
+    if CXXFLAGS="${CXXFLAGS:-} -DSTRATA_ZORIA" sh "$s/build.sh" "$tmp" >/dev/null; then mv -f "$tmp/strata" "$out/zoria-strata"; rc=0; else rc=1; fi
+    rmdir "$tmp" 2>/dev/null || true
+    return $rc
+}
+build_strata

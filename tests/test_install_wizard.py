@@ -203,7 +203,7 @@ class Wizard(unittest.TestCase):
         self.assertIn('[ -n "$with" ] && set -- "$@" --with "$with"', text)
 
     # ---- full, minimal or part by part (ROADMAP 10)
-    APPS = ["fs", "fish", "rc", "menu", "weles", "index", "lacquer", "locket", "trawl", "nox", "siphon", "raven", "cart"]
+    APPS = ["fs", "fish", "rc", "menu", "weles", "index", "lacquer", "locket", "trawl", "nox", "siphon", "strata", "raven", "cart"]
 
     def test_minimal_leaves_every_program_out_and_asks_for_none_of_their_packages(self):
         plan = self.plan(self.run_(self.QUIET[:12] + ["m", "n"], parts_need=False))
