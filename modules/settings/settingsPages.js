@@ -51,7 +51,7 @@ var pages = {
     "MY CHANGES": { title: "My changes", icon: 0xF02DA, about: "Everything you set that differs from the preset" },
     "LOOK": { title: "Look", icon: 0xF027C, about: "How shell surfaces are built: style, transparency, shape, shadow and motion",
         sections: [
-            { title: "Style", keys: ["uiScale", "frameScale", "surfaceStyle", "checkerTrim", "meterStyle"], more: ["appearance", "tonal", "frost", "flatBorders", "scannerStyle", "liveGreen"] },
+            { title: "Style", keys: ["uiScale", "frameScale", "surfaceStyle", "checkerTrim", "meterStyle"], more: ["arcana", "appearance", "tonal", "frost", "flatBorders", "scannerStyle", "liveGreen"] },
             { title: "Transparency", keys: ["opacityBar", "opacityDock", "opacityPanel", "opacityOverlay", "scrim"] },
             { title: "Shape", keys: ["radius", "border", "gap", "pad"], more: ["cornerCut", "bevelDepth", "slabRule", "borderGradient", "borderDash"] },
             { title: "Shadow", keys: ["shadow", "shadowBlur", "shadowDy", "shadowColor"] },
@@ -250,6 +250,7 @@ var titles = {
 
 // One line under the title where the label alone does not say enough.
 var notes = {
+    arcana: "Panels framed like cards, your favourites and the way out as a spread, a sword and a wand for sound and light",
     surfaceStyle: "How panels and cards are built: glass, flat, bevel and so on",
     iconStyle: "Theme: the icon theme as it is. The others redraw icons in the shell's own style",
     presetIcons: "GHOST and its variants draw every icon in their ink. Colour icons keep the icon theme's colours; System icons also follow the desktop's icon theme",

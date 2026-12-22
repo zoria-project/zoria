@@ -45,6 +45,8 @@ Box {
     // an icon name nothing has a picture for shows nothing (never the toolkit's "missing" chequers)
     readonly property string sidePicture: { Config.iconRevision; return Notifs.sideOf(notif) }
 
+    Loader { active: Config.arcana && root.popup && !root.balloon; anchors.fill: parent; z: 8; sourceComponent: ArcanaFrame { inset: 4; notch: 7; enabled: false } }
+
     // a notice arriving on screen slides in from the right and fades up (the history list does not move)
     property real enterProgress: 1
     transform: Translate { x: Config.reducedMotion ? 0 : (1 - root.enterProgress) * 48 }
@@ -175,6 +177,18 @@ Box {
             Layout.fillWidth: true
             spacing: Theme.pad
 
+            Loader {                       // no picture came with it: a small card stands in (VESPER)
+                active: Config.arcana && root.popup && root.sidePicture === ""
+                visible: active
+                Layout.alignment: Qt.AlignTop
+                sourceComponent: Rectangle {
+                    implicitWidth: 38; implicitHeight: 55
+                    radius: 3
+                    color: Theme.surface
+                    border.width: 1; border.color: Theme.alpha(Theme.amber, 0.3)
+                    ArcanaPlate { anchors.fill: parent; anchors.margins: 2; card: root.critical ? "wheel" : "hermit" }
+                }
+            }
             Rectangle {
                 visible: root.sidePicture !== ""
                 Layout.preferredWidth: 48

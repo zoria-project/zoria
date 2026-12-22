@@ -218,6 +218,13 @@ Rectangle {
         }
     }
 
+    Loader {                                                         // a tarot card's inner line (VESPER); not on the bar's pieces
+        active: Config.arcana && root.ceremonial && !root.bare && !root.glassChrome && root.height > 90
+        anchors.fill: parent
+        z: 8
+        sourceComponent: ArcanaFrame {}
+    }
+
     Brackets { visible: root.brackets && Theme.brackets; z: 10 }
 
     // A light along the top edge (SLAB WORKSPACE's machined magnesium, CIRRUS's rim): inside the corners' curve

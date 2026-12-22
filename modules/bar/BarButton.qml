@@ -8,6 +8,7 @@ Rectangle {
     property string glyph: ""
     property bool dot: false                 // a round dot in the critical red in place of the glyph (ATTACHE's launcher)
     property string text: ""
+    property string plate: ""                // a tarot drawing in place of the glyph (ArcanaPlate.qml)
     property bool active: false
     property int badge: 0
     property bool orb: false
@@ -20,7 +21,7 @@ Rectangle {
     readonly property bool raisedKey: Theme.keyBar && !orb         // the bevelled taskbar: every bar button is a raised key
     implicitWidth: orb ? implicitHeight : Math.max(implicitHeight, content.implicitWidth + (tonal ? 20 : keycap ? 22 : 14))
     implicitHeight: orb ? Math.max(24, Math.min(38, Config.barHeight - 4)) : tonal ? Theme.px(34) : keycap ? Math.max(Theme.px(28), Config.barHeight - 8) : Theme.px(30)
-    radius: orb ? width / 2 : tonal ? (prominent ? Math.min(12, height / 2) : height / 2) : 0
+    radius: orb ? width / 2 : tonal ? (prominent ? Theme.soft(Math.min(12, height / 2)) : height / 2) : 0
     color: tonal ? (prominent ? (mouse.pressed ? Qt.tint(Theme.accentSoft, Theme.pressLayer) : hot ? Qt.alpha(Theme.accent, 0.3) : Theme.accentSoft)
                     : active ? Theme.accentSoft : mouse.pressed ? Theme.pressLayer : mouse.containsMouse ? Theme.hoverLayer : "transparent")
         : keycap ? (mouse.pressed ? Theme.bg : hot ? Theme.accent : Theme.bgRaised)
@@ -90,8 +91,14 @@ Rectangle {
                 }
             }
         }
+        Loader {
+            active: root.plate !== ""
+            visible: active
+            anchors.verticalCenter: parent.verticalCenter
+            sourceComponent: ArcanaPlate { card: root.plate; width: Theme.px(26); height: width }
+        }
         Text {
-            visible: root.glyph !== "" && !root.dot
+            visible: root.glyph !== "" && !root.dot && root.plate === ""
             text: root.glyph
             color: root.tonal ? (root.prominent || root.active ? Theme.accent : Theme.barInk) : root.raisedKey ? Theme.barInk : root.hot ? Theme.onAccent : Theme.barInk
             font.family: Theme.font

@@ -1,7 +1,7 @@
 {
   "name": "VESPER",
   "group": "Gothic",
-  "about": "STANDARD toned down, for gothic wallpapers · the same floating panel, launcher and CONTROL · bone white on night stone, one garnet accent · a book serif for the headings, finer corners, quieter motion",
+  "about": "STANDARD toned down, for gothic wallpapers · the same floating panel, launcher and CONTROL · bone white on night stone, one garnet accent · a book serif for the headings, finer corners, quieter motion · tarot in the details: card frames, a spread for the way out, a sword and a wand for sound and light",
   "values": {
     "theme.bg": "#111216",
     "theme.panel": "#1d1f25",
@@ -88,6 +88,7 @@
     "config.notificationColorImages": false,
     "config.mediaPosition": "right",
     "config.presetWallpaper": "vesper-supper-quiet.png",
-    "config.barRule": true
+    "config.barRule": true,
+    "config.arcana": true
   }
 }

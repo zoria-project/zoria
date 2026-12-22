@@ -2,6 +2,7 @@ import QtQuick
 import qs.config
 import qs.services
 import qs.components
+import "../../components/arcana.js" as Arcana
 
 Item {
     id: root
@@ -35,20 +36,21 @@ Item {
                 readonly property int number: index + 1
                 readonly property bool isCurrent: number === KWin.current
                 height: Theme.px(22)
-                width: isCurrent ? Theme.px(34) : Theme.px(22)
-                radius: height / 2
-                color: isCurrent ? Theme.accent : pillMouse.pressed ? Theme.pressLayer : pillMouse.containsMouse ? Theme.alpha(Theme.fg, 0.12) : Theme.alpha(Theme.fg, 0.05)
-                border.width: Config.checkerTrim ? 1 : 0
-                border.color: isCurrent ? Theme.amber : Qt.alpha(Theme.amber, 0.28)
+                width: Config.arcana ? Math.max(Theme.px(24), mark.implicitWidth + 14) : isCurrent ? Theme.px(34) : Theme.px(22)
+                radius: Config.arcana ? 3 : height / 2
+                color: isCurrent ? (Config.arcana ? Theme.alpha(Theme.accent, 0.32) : Theme.accent) : pillMouse.pressed ? Theme.pressLayer : pillMouse.containsMouse ? Theme.alpha(Theme.fg, 0.12) : Config.arcana ? "transparent" : Theme.alpha(Theme.fg, 0.05)
+                border.width: Config.checkerTrim || (Config.arcana && isCurrent) ? 1 : 0
+                border.color: Config.arcana ? Theme.accent : isCurrent ? Theme.amber : Qt.alpha(Theme.amber, 0.28)
                 Behavior on width { NumberAnimation { duration: Config.reducedMotion ? 0 : 180; easing.type: Easing.OutCubic } }
                 Behavior on color { ColorAnimation { duration: 140 } }
                 Text {
+                    id: mark
                     anchors.centerIn: parent
-                    text: pill.number
-                    color: pill.isCurrent ? Theme.onAccent : pillMouse.containsMouse ? Theme.fg : Theme.fgDim
-                    font.family: Theme.font
-                    font.pixelSize: Theme.fontSmall
-                    font.weight: pill.isCurrent ? Font.Bold : Font.Medium
+                    text: Config.arcana ? Arcana.roman(pill.number) : pill.number
+                    color: pill.isCurrent ? (Config.arcana ? Theme.fg : Theme.onAccent) : pillMouse.containsMouse ? Theme.fg : Theme.fgDim
+                    font.family: Config.arcana ? Theme.fontDisplay : Theme.font
+                    font.pixelSize: Theme.fontSmall + (Config.arcana ? 3 : 0)
+                    font.weight: Config.arcana ? Font.Normal : pill.isCurrent ? Font.Bold : Font.Medium
                 }
                 MouseArea {
                     id: pillMouse

@@ -104,6 +104,7 @@ Singleton {
     readonly property color hoverLayer: alpha(fg, 0.07)
     readonly property color pressLayer: alpha(fg, 0.13)
     readonly property color accentSoft: alpha(accent, 0.2)       // the container of what is on
+    function soft(r) { return Config.arcana ? Math.min(r, 6) : r }      // tonal pieces with a card's corners instead of pills
     readonly property color accentSofter: alpha(accent, 0.12)    // selection that should not shout (a list's current row)
     readonly property color criticalSoft: alpha(critical, 0.18)
     // Words that stay in capitals when a label is put into sentence case.

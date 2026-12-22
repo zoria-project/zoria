@@ -541,6 +541,7 @@ Singleton {
         { group: "BAR", target: "config", key: "barRule", type: "bool", label: "status line in the accent colour along the bar", introducedBy: "STANDARD" },
         { group: "BAR", target: "config", key: "launcherDot", type: "bool", label: "the launcher button as a red dot", introducedBy: "ATTACHE" },
         { group: "BAR", target: "config", key: "statusLeds", type: "bool", label: "hardware status LED strip on the bar", introducedBy: "ATTACHE" },
+        { group: "LOOK", target: "config", key: "arcana", type: "bool", label: "tarot cards and aces", introducedBy: "VESPER" },
         { group: "LOOK", target: "config", key: "checkerTrim", type: "bool", label: "warped chessboard trim and pocket-watch ornaments", introducedBy: "WONDERLAND" },
         { group: "LOOK", target: "config", key: "slabRule", type: "color", label: "the rule under a slab (transparent: the accent colour)", introducedBy: "ATTACHE" },
         { group: "BAR", target: "config", key: "ribs", type: "bool", label: "ribbed grille in the middle of the bar", introducedBy: "PORCELAIN" },

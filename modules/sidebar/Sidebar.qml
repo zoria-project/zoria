@@ -279,6 +279,7 @@ PanelWindow {
                 visible: ControlLayout.shown("sliders") && root.cardsStyle
                 spacing: 8
                 PillSlider {
+                    visible: !Config.arcana
                     Layout.fillWidth: true
                     label: "Volume"
                     glyph: Audio.muted || Audio.volume <= 0 ? Theme.g(0xF0581) : Audio.volume < 0.34 ? Theme.g(0xF057F) : Audio.volume < 0.67 ? Theme.g(0xF0580) : Theme.g(0xF057E)
@@ -289,11 +290,38 @@ PanelWindow {
                 }
                 PillSlider {
                     Layout.fillWidth: true
-                    visible: Display.brightnessAvailable
+                    visible: Display.brightnessAvailable && !Config.arcana
                     label: "Brightness"
                     glyph: Theme.g(0xF00E0)
                     value: Display.brightness
                     onMoved: v => Display.setBrightness(v)
+                }
+                Loader {                       // the aces: a sword for the sound, a wand for the light (VESPER)
+                    Layout.fillWidth: true
+                    active: Config.arcana
+                    visible: active
+                    sourceComponent: Column {
+                        spacing: 2
+                        AceSlider {
+                            width: parent.width
+                            ace: "sword"
+                            label: "Volume"
+                            glyph: Audio.muted || Audio.volume <= 0 ? Theme.g(0xF0581) : Audio.volume < 0.34 ? Theme.g(0xF057F) : Audio.volume < 0.67 ? Theme.g(0xF0580) : Theme.g(0xF057E)
+                            value: Audio.volume
+                            muted: Audio.muted
+                            onMoved: v => Audio.setVolume(v)
+                            onGlyphClicked: Audio.toggleMute()
+                        }
+                        AceSlider {
+                            width: parent.width
+                            visible: Display.brightnessAvailable
+                            ace: "wand"
+                            label: "Brightness"
+                            glyph: Theme.g(0xF00E0)
+                            value: Display.brightness
+                            onMoved: v => Display.setBrightness(v)
+                        }
+                    }
                 }
             }
             ColumnLayout {
@@ -419,7 +447,7 @@ PanelWindow {
                 Layout.row: 1 + ControlLayout.row("resources") * 10
                 Layout.fillWidth: true
                 visible: ControlLayout.shown("resources") && root.cardsStyle
-                radius: 18
+                radius: Theme.soft(18)
                 color: Theme.alpha(Theme.fg, 0.045)
                 implicitHeight: rings.implicitHeight + 22
                 RowLayout {

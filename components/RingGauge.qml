@@ -12,9 +12,9 @@ Item {
     property string label: ""
     property string glyph: ""
     property int size: 62
-    property int stroke: 6
+    property int stroke: Config.arcana ? 3 : 6
     readonly property real share: Math.max(0, Math.min(1, value))
-    readonly property color ink: share > 0.9 ? Theme.critical : share > 0.75 ? Theme.amber : Theme.accent
+    readonly property color ink: share > 0.9 ? Theme.critical : share > 0.75 ? Theme.amber : Config.arcana ? Theme.fgDim : Theme.accent
     implicitWidth: Math.max(size, caption.implicitWidth)
     implicitHeight: size + 6 + caption.implicitHeight
 

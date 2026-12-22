@@ -14,6 +14,7 @@ import Quickshell.Wayland
 import qs.config
 import qs.services
 import qs.components
+import "../../components/arcana.js" as Arcana
 import "links.js" as Links
 
 PanelWindow {
@@ -811,7 +812,7 @@ PanelWindow {
                 implicitHeight: root.descentMode ? 38 : Theme.tonal || root.lgMode ? 44 : 38
                 visible: !root.classicHome
                 color: Theme.tonal ? Theme.alpha(Theme.fg, 0.07) : Theme.bgAlt
-                radius: Theme.tonal ? height / 2 : root.lgMode && !root.descentMode ? Math.min(Theme.radius, 10) : 0
+                radius: Theme.tonal ? Theme.soft(height / 2) : root.lgMode && !root.descentMode ? Math.min(Theme.radius, 10) : 0
                 border.width: Theme.tonal ? (input.activeFocus ? 1 : 0) : 1
                 border.color: Theme.tonal ? Theme.alpha(Theme.accent, 0.6) : root.lgMode && !root.descentMode ? Qt.alpha(Theme.amber, 0.55) : Theme.line
 
@@ -951,7 +952,7 @@ PanelWindow {
                     Layout.preferredWidth: root.attacheMenu ? 142 : root.fullscreenMode ? 210 : Theme.tonal ? 168 : 148
                     Layout.fillHeight: true
                     color: Theme.tonal ? Theme.alpha(Theme.fg, 0.04) : Theme.bgAlt
-                    radius: Theme.tonal ? 16 : root.fullscreenMode ? Theme.radius : Math.min(6, Theme.radius)      // a square look stays square
+                    radius: Theme.tonal ? Theme.soft(16) : root.fullscreenMode ? Theme.radius : Math.min(6, Theme.radius)      // a square look stays square
                     border.width: Theme.tonal ? 0 : 1
                     border.color: Theme.lineDim
 
@@ -990,7 +991,7 @@ PanelWindow {
                                 required property var modelData
                                 width: ListView.view.width
                                 height: root.fullscreenMode ? 34 : Theme.tonal ? 32 : 29
-                                radius: Theme.tonal ? height / 2 : Math.min(5, Theme.radius)
+                                radius: Theme.tonal ? Theme.soft(height / 2) : Math.min(5, Theme.radius)
                                 readonly property bool chosen: root.plasmaCategory === modelData.label
                                 color: root.attacheMenu ? (chosen || plasmaCatMouse.containsMouse ? Theme.bgRaised : "transparent") : Theme.tonal ? (chosen ? Theme.accentSoft : plasmaCatMouse.containsMouse ? Theme.hoverLayer : "transparent")
                                     : chosen ? Theme.accent
@@ -1054,11 +1055,12 @@ PanelWindow {
                     clip: true
                     model: root.plasmaApps
                     // 0 = automatic; launcherIconSize / launcherGridColumns override the preset's grid
+                    readonly property bool spread: Config.arcana && Theme.tonal && !root.fullscreenMode && !root.attacheMenu && root.plasmaCategory === "FAVORITES"      // the favourites as cards
                     readonly property int iconSize: Config.launcherIconSize > 0 ? Config.launcherIconSize : (root.fullscreenMode ? 64 : 46)
                     readonly property int tileWidth: Math.max(root.fullscreenMode ? 132 : 94, iconSize + 36)
                     readonly property int gridColumns: root.attacheMenu ? 1 : Config.launcherGridColumns > 0 ? Config.launcherGridColumns : Math.max(1, Math.floor(width / tileWidth))
                     cellWidth: root.attacheMenu ? Math.max(1, width) : Math.max(tileWidth, Math.floor(width / gridColumns))
-                    cellHeight: root.attacheMenu ? Math.max(30, Theme.fontSmall + 14) : Math.max(root.fullscreenMode ? 126 : 94, iconSize + 62)
+                    cellHeight: root.attacheMenu ? Math.max(30, Theme.fontSmall + 14) : spread ? iconSize + 100 : Math.max(root.fullscreenMode ? 126 : 94, iconSize + 62)
                     currentIndex: root.plasmaCurrent
                     highlightMoveDuration: Config.motionDuration
                     onCurrentIndexChanged: positionViewAtIndex(currentIndex, GridView.Contain)
@@ -1068,15 +1070,34 @@ PanelWindow {
                         required property var modelData
                         required property int index
                         width: plasmaGrid.cellWidth - (root.attacheMenu ? 0 : 8)
-                        height: plasmaGrid.cellHeight - (root.attacheMenu ? 1 : 8)
-                        radius: root.attacheMenu ? 0 : Theme.tonal ? 16 : Theme.radius
+                        height: plasmaGrid.cellHeight - (root.attacheMenu ? 1 : plasmaGrid.spread ? 14 : 8)
+                        transform: Translate {              // the chosen card is drawn a little out of the spread
+                            y: plasmaGrid.spread && plasmaTile.index !== root.plasmaCurrent ? 6 : 0
+                            Behavior on y { enabled: !Config.reducedMotion; NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+                        }
+                        Loader {
+                            active: plasmaGrid.spread
+                            anchors.fill: parent
+                            sourceComponent: Item {
+                                ArcanaFrame { inset: 4; notch: 7; line: Theme.alpha(Theme.amber, plasmaTile.index === root.plasmaCurrent ? 0.55 : 0.22) }
+                                Text {
+                                    y: 10
+                                    anchors.horizontalCenter: parent.horizontalCenter
+                                    text: Arcana.roman(plasmaTile.index + 1)
+                                    color: plasmaTile.index === root.plasmaCurrent ? Theme.amber : Theme.fgFaint
+                                    font.family: Theme.fontDisplay
+                                    font.pixelSize: 11
+                                }
+                            }
+                        }
+                        radius: root.attacheMenu ? 0 : plasmaGrid.spread ? 5 : Theme.tonal ? Theme.soft(16) : Theme.radius
                         color: root.attacheMenu ? (index === root.plasmaCurrent ? Theme.accent : "transparent")
-                            : Theme.tonal ? (index === root.plasmaCurrent ? Theme.accentSofter : plasmaTileMouse.containsMouse ? Theme.hoverLayer : "transparent")
+                            : Theme.tonal ? (index === root.plasmaCurrent ? Theme.accentSofter : plasmaTileMouse.containsMouse ? Theme.hoverLayer : plasmaGrid.spread ? Theme.alpha(Theme.fg, 0.03) : "transparent")
                             : index === root.plasmaCurrent ? Theme.accent
                             : (plasmaTileMouse.containsMouse ? Theme.bgRaised : "transparent")
-                        border.width: Theme.tonal ? (index === root.plasmaCurrent ? 1 : 0) : plasmaTileMouse.containsMouse && index !== root.plasmaCurrent ? 1 : 0
+                        border.width: Theme.tonal ? (index === root.plasmaCurrent || plasmaGrid.spread ? 1 : 0) : plasmaTileMouse.containsMouse && index !== root.plasmaCurrent ? 1 : 0
                         Behavior on color { enabled: Theme.tonal; ColorAnimation { duration: 110 } }
-                        border.color: Theme.tonal ? Theme.alpha(Theme.accent, 0.35) : Theme.lineDim
+                        border.color: plasmaGrid.spread ? (index === root.plasmaCurrent ? Theme.accent : Theme.line) : Theme.tonal ? Theme.alpha(Theme.accent, 0.35) : Theme.lineDim
 
                         RowLayout {
                             visible: root.attacheMenu
@@ -1104,8 +1125,9 @@ PanelWindow {
                         Column {
                             visible: !root.attacheMenu
                             anchors.centerIn: parent
-                            width: parent.width - 12
-                            spacing: 5
+                            anchors.verticalCenterOffset: plasmaGrid.spread ? 7 : 0
+                            width: parent.width - (plasmaGrid.spread ? 18 : 12)
+                            spacing: plasmaGrid.spread ? 14 : 5
                             AppIcon {
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 width: plasmaGrid.iconSize
@@ -1119,8 +1141,9 @@ PanelWindow {
                                 text: plasmaTile.modelData.name
                                 horizontalAlignment: Text.AlignHCenter
                                 color: plasmaTile.index === root.plasmaCurrent && !Theme.tonal ? Theme.onAccent : Theme.fg
-                                font.pixelSize: Theme.fontSmall
-                                font.weight: plasmaTile.index === root.plasmaCurrent ? (Theme.tonal ? Font.DemiBold : Font.Bold) : Font.Normal
+                                font.family: plasmaGrid.spread ? Theme.fontDisplay : Theme.font
+                                font.pixelSize: Theme.fontSmall + (plasmaGrid.spread ? 2 : 0)
+                                font.weight: plasmaGrid.spread ? Font.Normal : plasmaTile.index === root.plasmaCurrent ? (Theme.tonal ? Font.DemiBold : Font.Bold) : Font.Normal
                                 elide: Text.ElideRight
                             }
                         }

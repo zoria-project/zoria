@@ -17,7 +17,7 @@ Rectangle {
     implicitWidth: 130
     implicitHeight: compact ? Math.max(52, words.implicitHeight + 16)
                             : Math.max(72, disc.y + disc.height + 5 + words.implicitHeight + 8)
-    radius: 16
+    radius: Theme.soft(16)
     color: on ? (mouse.containsMouse ? Qt.tint(Theme.accentSoft, Theme.hoverLayer) : Theme.accentSoft)
         : mouse.pressed ? Theme.alpha(Theme.fg, 0.14) : mouse.containsMouse ? Theme.alpha(Theme.fg, 0.1) : Theme.alpha(Theme.fg, 0.055)
     opacity: enabled ? 1 : 0.45

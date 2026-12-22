@@ -7,6 +7,7 @@ import Quickshell
 import qs.config
 import qs.services
 import qs.components
+import "../../components/arcana.js" as Arcana
 
 RowLayout {
     id: root
@@ -18,7 +19,16 @@ RowLayout {
 
     Timer { interval: 30000; running: root.visible; repeat: true; triggeredOnStart: true; onTriggered: root.now = new Date() }
 
+    readonly property string trump: hour >= 6 && hour < 18 ? "sun" : "moon"
+    Loader {                                    // the card of the hour (VESPER): the sun by day, the moon after it
+        active: Config.arcana
+        visible: active
+        Layout.preferredWidth: 78
+        Layout.preferredHeight: 117
+        sourceComponent: ArcanaPlate { card: root.trump }
+    }
     AvatarDisc {
+        visible: !Config.arcana
         size: Theme.px(56)
         interactive: true
         Accessible.name: "Choose your picture"
@@ -26,14 +36,22 @@ RowLayout {
     }
     ColumnLayout {
         Layout.fillWidth: true
-        spacing: 1
+        spacing: Config.arcana ? 4 : 1
+        Text {
+            visible: Config.arcana
+            text: Arcana.NUMBERS[root.trump] + " · " + Arcana.NAMES[root.trump].toUpperCase()
+            color: Theme.alpha(Theme.amber, 0.7)
+            font.family: Theme.fontDisplay
+            font.pixelSize: 11
+            font.letterSpacing: 2
+        }
         Text {
             Layout.fillWidth: true
             text: root.greeting + (Avatar.name !== "" ? ", " + Avatar.name : "")
             color: Theme.fg
             font.family: Theme.fontDisplay
-            font.pixelSize: Theme.fontLarge + 2
-            font.weight: Font.DemiBold
+            font.pixelSize: Theme.fontLarge + (Config.arcana ? 6 : 2)
+            font.weight: Config.arcana ? Font.Normal : Font.DemiBold
             elide: Text.ElideRight
         }
         Text {
@@ -47,6 +65,6 @@ RowLayout {
             elide: Text.ElideRight
         }
     }
-    Btn { flat: true; label: Theme.g(0xF0493); fontSize: 16; implicitWidth: 36; Accessible.name: "Settings"; onClicked: { Panels.setOpen("cfg", true); Ui.closeSidebar() } }
-    Btn { flat: true; label: Theme.gClose; fontSize: 16; implicitWidth: 36; Accessible.name: "Close"; onClicked: root.closeRequested() }
+    Btn { Layout.alignment: Config.arcana ? Qt.AlignTop : Qt.AlignVCenter; flat: true; label: Theme.g(0xF0493); fontSize: 16; implicitWidth: 36; Accessible.name: "Settings"; onClicked: { Panels.setOpen("cfg", true); Ui.closeSidebar() } }
+    Btn { Layout.alignment: Config.arcana ? Qt.AlignTop : Qt.AlignVCenter; flat: true; label: Theme.gClose; fontSize: 16; implicitWidth: 36; Accessible.name: "Close"; onClicked: root.closeRequested() }
 }

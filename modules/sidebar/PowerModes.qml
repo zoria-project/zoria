@@ -48,7 +48,7 @@ ColumnLayout {
                 readonly property bool current: root.available && PowerProfiles.profile === modelData.value
                 Layout.fillWidth: true
                 Layout.preferredHeight: Theme.px(28)
-                radius: height / 2
+                radius: Theme.soft(height / 2)
                 opacity: usable ? 1 : 0.45
                 color: current ? Qt.alpha(Theme.accent, 0.24) : pillMouse.containsMouse && usable ? Theme.bgRaised : Theme.bgAlt
                 border.width: 1

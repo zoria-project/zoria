@@ -369,6 +369,7 @@ PanelWindow {
                 property string grp: "launcher"
                 visible: Config.barHas("launcher") && !bar.hasOrb
                 glyph: Theme.gApps
+                plate: Config.arcana ? "emblem" : ""
                 dot: Config.launcherDot
                 text: Config.launcherLabel
                 orb: bar.integrated && Config.surfaceStyle === "glass" && Config.aeroStartOrb

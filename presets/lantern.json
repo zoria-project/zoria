@@ -89,6 +89,7 @@
     "config.notificationColorImages": false,
     "config.mediaPosition": "right",
     "config.presetWallpaper": "lantern-supper-quiet.png",
-    "config.barRule": true
+    "config.barRule": true,
+    "config.arcana": true
   }
 }

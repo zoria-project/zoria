@@ -372,6 +372,7 @@ Singleton {
     property bool launcherDot: false
     property bool statusLeds: false
     property bool checkerTrim: false
+    property bool arcana: false                  // tarot: card frames, favourites and the way out as cards, the aces as sliders (components/Arcana*.qml)
     property bool ribs: false
     property string presetName: ""                  // the preset last applied (for "My changes")
     property string frameFrom: ""                   // Native frame slot: the preset the compositor frame comes from ("" = the preset itself)

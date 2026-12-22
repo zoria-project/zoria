@@ -2,7 +2,7 @@
 // down, as five large choices under the hour and your name. It wears the preset (its surfaces, corners and ink come from
 // Box and Theme). What cannot be undone asks once more: the first press arms it ("Shut down?") for four seconds, the
 // second carries it out. Arrows or Tab move, Enter or Space choose, the letters L S O R P go straight to one, Esc goes
-// back (and disarms first).
+// back (and disarms first). With Config.arcana (VESPER) the five are tarot cards laid out in a row.
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
@@ -30,6 +30,7 @@ PanelWindow {
         { key: "restart", label: "Restart", glyph: Theme.gRestart, letter: "R", sure: true },
         { key: "poweroff", label: "Shut down", glyph: Theme.gPower, letter: "P", sure: true }
     ]
+    readonly property var trumps: ({ lock: "hermit", sleep: "moon", logout: "fool", restart: "wheel", poweroff: "death" })
     property int current: 0
     property string armed: ""                       // the choice waiting for its second press
     property date now: new Date()
@@ -95,31 +96,79 @@ PanelWindow {
         ColumnLayout {                              // who and when
             Layout.alignment: Qt.AlignHCenter
             spacing: 6
-            AvatarDisc { Layout.alignment: Qt.AlignHCenter; size: 72 }
+            AvatarDisc { visible: !Config.arcana; Layout.alignment: Qt.AlignHCenter; size: 72 }
             Text {
                 font.features: ({ "tnum": 1 })            // digits of one width: numbers that change stay still
                 Layout.alignment: Qt.AlignHCenter
-                text: Qt.formatDateTime(root.now, Config.clockFormat)
+                text: Config.arcana ? "Draw a card" : Qt.formatDateTime(root.now, Config.clockFormat)
                 color: Theme.fg
                 font.family: Theme.fontDisplay
-                font.pixelSize: 56
-                font.weight: Theme.tonal ? Font.DemiBold : Font.Normal
+                font.pixelSize: Config.arcana ? 32 : 56
+                font.weight: Config.arcana ? Font.Normal : Theme.tonal ? Font.DemiBold : Font.Normal
             }
             Text {
                 font.features: ({ "tnum": 1 })            // digits of one width: numbers that change stay still
                 Layout.alignment: Qt.AlignHCenter
-                text: Theme.say(Qt.formatDateTime(root.now, "dddd, d MMMM")) + (Avatar.name !== "" ? "  ·  " + Avatar.name : "")
+                text: (Config.arcana ? Qt.formatDateTime(root.now, Config.clockFormat) + "  ·  " : "") + Theme.say(Qt.formatDateTime(root.now, "dddd, d MMMM")) + (Avatar.name !== "" ? "  ·  " + Avatar.name : "")
                 color: Theme.fgDim
                 font.family: Theme.font
                 font.pixelSize: Theme.fontNormal
             }
         }
 
+        RowLayout {                                 // the spread (VESPER)
+            visible: Config.arcana
+            Layout.alignment: Qt.AlignHCenter
+            spacing: 22
+            Repeater {
+                model: Config.arcana ? root.choices : []
+                Item {
+                    id: drawn
+                    required property var modelData
+                    required property int index
+                    readonly property bool focused: root.current === index
+                    readonly property bool isArmed: root.armed === modelData.key
+                    readonly property real size: Math.min(1, root.height / 640, root.width / 1000)
+                    Layout.preferredWidth: Math.round(164 * size)
+                    Layout.preferredHeight: Math.round(288 * size) + 60
+                    Accessible.role: Accessible.Button
+                    Accessible.name: modelData.label
+                    ArcanaCard {
+                        id: trump
+                        width: parent.width
+                        height: Math.round(288 * drawn.size)
+                        y: drawn.focused ? 0 : 16
+                        Behavior on y { enabled: !Config.reducedMotion; NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+                        card: root.trumps[drawn.modelData.key]
+                        chosen: drawn.focused
+                        alarm: drawn.isArmed
+                    }
+                    Text {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        anchors.top: trump.bottom
+                        anchors.topMargin: 12
+                        text: drawn.modelData.label + (drawn.isArmed ? "?" : "")
+                        color: drawn.isArmed ? Theme.critical : drawn.focused ? Theme.fg : Theme.fgDim
+                        font.family: Theme.fontDisplay
+                        font.pixelSize: 19
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onEntered: if (root.armed === "") root.current = drawn.index
+                        onClicked: root.choose(drawn.index)
+                    }
+                }
+            }
+        }
+
         RowLayout {
+            visible: !Config.arcana
             Layout.alignment: Qt.AlignHCenter
             spacing: 14
             Repeater {
-                model: root.choices
+                model: Config.arcana ? [] : root.choices
                 Box {
                     id: tile
                     required property var modelData
@@ -177,7 +226,7 @@ PanelWindow {
 
         Text {
             Layout.alignment: Qt.AlignHCenter
-            text: root.armed !== "" ? "Press again to confirm · Esc to cancel" : "Arrows to move · Enter to choose · Esc to go back"
+            text: root.armed !== "" ? "Press again to confirm · Esc to cancel" : Config.arcana ? "Arrows to move · Enter to choose · or press " + root.choices.map(c => c.letter).join(" ") + " · Esc to go back" : "Arrows to move · Enter to choose · Esc to go back"
             color: root.armed !== "" ? Theme.critical : Theme.fgFaint
             font.family: Theme.font
             font.pixelSize: Theme.fontSmall

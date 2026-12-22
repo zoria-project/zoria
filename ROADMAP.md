@@ -3033,3 +3033,6 @@ GLOAM (58, 60) are outside this count.
        file are as they were, and the old names of pages still open the right one. CIRRUS's Control Panel is unchanged.
      - The galleries of colour schemes and icon themes show six until asked for all; the note about config files is gone.
      Tests: `tests/test_settings_pages.py`, `tests/settings_start.py --pages`, `tests/keyboard_settings.py`.
+218. **Done 2026-12-22. VESPER with tarot cards** (the user: "Vesper potrzebuje więcej charakteru"; mockups, then "dajesz 3"
+     for the aces as sliders). Card frames, favourites and the way out as cards, a sword for the sound and a wand for the
+     light, in VESPER, LANTERN and ASHEN (`config.arcana`; PRESETS D59). Test: `tests/arcana.py`.
