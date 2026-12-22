@@ -1,11 +1,14 @@
 // Burrow.qml — under the desktop: a room for each day, joined by a tunnel, with what the day left in it. The rabbit is in
-// today's; beside it, what it would like and what you can do. Opened by clicking the rabbit (DesktopHare.qml).
+// today's; beside it, what it would like and what you can do. Opened by clicking the rabbit (DesktopHare.qml). Left alone it
+// goes about: looks at old things, carries what you gave it to its nest and sleeps there. A click on a room calls it there.
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
 import qs.config
 import qs.components
+import qs.services
 import "burrow.js" as Life
+import "hareShape.js" as Shape
 
 PanelWindow {
     id: root
@@ -14,7 +17,9 @@ PanelWindow {
     property int pixel: 3
     property bool leftSide: false
     property int bottomGap: 0
+    property var worn: ({ head: "nothing", body: "nothing" })
     signal acted(string action)
+    signal delivered(var errand)
     signal named(string name)
     signal moveRequested()
     signal hideRequested()
@@ -26,16 +31,24 @@ PanelWindow {
     readonly property color wall: "#8b8174"
     readonly property color cream: "#f3e9d2"
     readonly property color dim: "#a39a8d"
-    readonly property int deep: 236                    // the earth's height, without the way in above it
+    readonly property int deep: 300                    // the earth's height, without the way in above it
     readonly property int sky: 26
     property bool naming: petName === "" && pet.bond === 0 && pet.rooms.length < 2      // asked once, the first day
     property int hintRoom: -1                          // the thing under the pointer: which room, and what it is
     property string hint: ""
     property string gave: "carrot"
-    property Item sprite: null                         // the rabbit in today's room; none while that is scrolled away
+    property bool wardrobe: false
+    readonly property int where: rabbit.room           // which room it is in, counted from today's: 0
+    readonly property string carried: rabbit.errand && rabbit.holds ? rabbit.errand.thing : ""
+    readonly property int first: 300                   // how wide today's room is with its earth, and an older one
+    readonly property int other: 230
+    readonly property int nest: pet.rooms.length - 1 - pet.rooms.findIndex(r => r.n === pet.nest)      // past the last: none
 
-    function react(action) { if (sprite) sprite.play(action) }
-    function centre(n) { return sky + [84, 142, 92, 134][((n % 4) + 4) % 4] }
+    function react(action) { rabbit.wants = action; rabbit.home() }
+    function roomAt(i) { return pet.rooms[pet.rooms.length - 1 - i] }
+    function middle(i) { return (leftSide ? 1 : -1) * (i === 0 ? first / 2 : first + (i - .5) * other) }      // across the list
+    function centre(i) { return i === 0 ? sky + 140 : sky + [112, 176, 108, 170][((roomAt(i) ? roomAt(i).n : 0) % 4 + 4) % 4] }
+    function floorAt(i) { return centre(i) + (i === 0 ? 82 : 52) }
 
     anchors { left: true; right: true; bottom: true }
     margins.bottom: bottomGap
@@ -105,6 +118,7 @@ PanelWindow {
             clip: true
             model: root.pet.rooms.length
             interactive: contentWidth > width
+            Component.onCompleted: rabbit.parent = contentItem
             WheelHandler {
                 acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
                 onWheel: ev => {
@@ -126,11 +140,53 @@ PanelWindow {
                         c.strokeStyle = "#4a443d"
                         c.setLineDash([3, 5])
                         c.beginPath()
-                        c.ellipse(width - (root.leftSide ? width - 20 : 160), root.sky + 176, 132, 44)
+                        c.ellipse(width - (root.leftSide ? width - 20 : 160), root.sky + 226, 132, 44)
                         c.stroke()
                     }
                 }
+                Column {                               // what it wears
+                    id: closet
+                    visible: root.wardrobe
+                    x: 24
+                    y: root.sky + 26
+                    width: parent.width - 48
+                    spacing: 6
+                    component Rack: Flow {
+                        id: rack
+                        property var pieces: []
+                        property string worn: ""
+                        property string key: ""
+                        width: closet.width
+                        spacing: 16
+                        Repeater {
+                            model: rack.pieces
+                            Act {
+                                required property string modelData
+                                readonly property bool on: rack.worn === modelData
+                                text: modelData
+                                font.bold: false
+                                opacity: on || activeFocus ? 1 : 0.65
+                                Accessible.checked: on
+                                onClicked: Settings.setConfig(rack.key, modelData)
+                                Rectangle { visible: parent.on; y: 19; width: parent.width; height: 2; color: root.cream }
+                            }
+                        }
+                    }
+                    Word { font.pixelSize: 16; font.bold: true; text: "Wardrobe" }
+                    Word { color: root.wall; font.pixelSize: 12; font.bold: true; text: "HEAD" }
+                    Rack { pieces: Shape.HEADWEAR; key: "hareHead"; worn: Config.hareHead }
+                    Word { color: root.wall; font.pixelSize: 12; font.bold: true; text: "BACK" }
+                    Rack { pieces: Shape.BODYWEAR; key: "hareBody"; worn: Config.hareBody }
+                    Act {
+                        text: (Config.hareDresses ? "■" : "□") + "  let it dress itself"
+                        font.bold: false
+                        Accessible.role: Accessible.CheckBox
+                        Accessible.checked: Config.hareDresses
+                        onClicked: Settings.setConfig("hareDresses", !Config.hareDresses)
+                    }
+                }
                 Column {
+                    visible: !root.wardrobe
                     x: 24
                     y: root.sky + 30
                     width: parent.width - 48
@@ -186,11 +242,14 @@ PanelWindow {
                 Row {
                     x: 24
                     y: parent.height - 34
-                    spacing: 18
+                    spacing: 16
+                    visible: !root.wardrobe
                     Act { text: root.petName === "" ? "name it" : "rename"; visible: !root.naming; font.bold: false; font.pixelSize: 12; onClicked: root.naming = true }
+                    Act { text: "wardrobe"; visible: !root.naming; font.bold: false; font.pixelSize: 12; onClicked: root.wardrobe = true }
                     Act { text: "other side"; font.bold: false; font.pixelSize: 12; onClicked: root.moveRequested() }
                     Act { text: "hide the rabbit"; font.bold: false; font.pixelSize: 12; onClicked: root.hideRequested() }
                 }
+                Act { x: 24; y: parent.height - 34; visible: root.wardrobe; text: "done"; font.pixelSize: 12; onClicked: root.wardrobe = false }
                 Act { x: parent.width - 34; y: root.sky + 10; text: "×"; font.pixelSize: 20; Accessible.name: "Close the burrow"; onClicked: root.dismissed() }
             }
 
@@ -200,14 +259,12 @@ PanelWindow {
                 readonly property var it: root.pet.rooms[root.pet.rooms.length - 1 - index] || ({ n: 0, day: root.today, finds: [], away: 0 })
                 readonly property bool now: index === 0
                 readonly property bool last: index === root.pet.rooms.length - 1
-                readonly property real rx: now ? 118 : 70
-                readonly property real ry: now ? 68 : 36
+                readonly property bool nest: index === root.nest
+                readonly property real rx: now ? 128 : nest ? 96 : 84
+                readonly property real ry: now ? 82 : 52
                 readonly property real cx: width / 2
-                readonly property real cy: now ? root.sky + 132 : root.centre(it.n)
-                // the neighbours' heights: a tunnel leaves this room where the next one's begins
-                readonly property real older: root.centre(it.n - 1)
-                readonly property real newer: index === 1 ? root.sky + 132 : root.centre(it.n + 1)
-                width: now ? 280 : 214
+                readonly property real cy: root.centre(index)
+                width: now ? root.first : root.other
                 height: rooms.height
                 Canvas {
                     id: dug
@@ -215,20 +272,22 @@ PanelWindow {
                     onPaint: {
                         const c = getContext("2d")
                         c.reset()
-                        const half = room.width / 2, side = root.leftSide ? 1 : -1       // older rooms lie this way
-                        function way(to, dir) {                    // to the shared edge, level where the two meet
-                            const mid = (room.cy + to) / 2
+                        const side = root.leftSide ? 1 : -1                              // older rooms lie this way
+                        // a tunnel runs from floor to floor, the same curve in both rooms, each drawing its half
+                        function way(i) {
+                            const far = root.middle(i) - root.middle(room.index), a = room.cy + room.ry - 30, b = root.floorAt(i) - 30
                             c.beginPath()
-                            c.moveTo(room.cx, room.cy)
-                            c.bezierCurveTo(room.cx + dir * half * .55, room.cy, room.cx + dir * half * .7, mid, room.cx + dir * (half + 4), mid)
+                            c.moveTo(room.cx, a)
+                            c.bezierCurveTo(room.cx + far / 2, a, room.cx + far / 2, b, room.cx + far, b)
                             c.stroke()
                         }
                         for (const layer of [[4, "#8b8174"], [0, "#030303"]]) {
                             c.strokeStyle = c.fillStyle = layer[1]
-                            c.lineWidth = 24 + layer[0]
-                            if (!room.last) way(room.older, side)
-                            if (!room.now) way(room.newer, -side)
+                            c.lineWidth = 50 + layer[0]
+                            if (!room.last) way(room.index + 1)
+                            if (!room.now) way(room.index - 1)
                             else {                                 // the way in, from the ground above
+                                c.lineWidth = 34 + layer[0]
                                 c.beginPath()
                                 c.moveTo(room.cx + side * 112, layer[0] ? root.sky : root.sky - 16)
                                 c.bezierCurveTo(room.cx + side * 118, root.sky + 40, room.cx + side * 84, root.sky + 50, room.cx + side * 60, room.cy - 20)
@@ -242,15 +301,40 @@ PanelWindow {
                     }
                     Connections { target: root; function onLeftSideChanged() { dug.requestPaint() } function onPetChanged() { dug.requestPaint() } }
                 }
+                MouseArea {                            // call it here
+                    x: room.cx - room.rx; y: room.cy - room.ry; width: 2 * room.rx; height: 2 * room.ry
+                    enabled: !root.asleep
+                    cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                    onClicked: rabbit.go(room.index)
+                }
+                Canvas {                               // moss, where it sleeps
+                    visible: room.nest
+                    x: room.cx - 62
+                    y: room.cy + room.ry - 20
+                    width: 124
+                    height: 16
+                    onPaint: {
+                        const c = getContext("2d")
+                        c.reset()
+                        let r = 5
+                        const next = () => (r = (r * 16807) % 2147483647) / 2147483647
+                        for (let i = 0; i < 136; i++) {
+                            const a = next() * 2 - 1
+                            c.fillStyle = ["#5e7350", "#8fae7a", "#43533a"][i % 3]
+                            c.fillRect(Math.round((62 + a * 58) / 2) * 2, Math.round((13 - next() * 11 * (1 - a * a)) / 2) * 2, 4, 2)
+                        }
+                    }
+                }
                 Row {                                  // what the day left there
                     id: things
                     spacing: 10
-                    x: room.now ? (root.leftSide ? room.cx - 100 : room.cx + 100 - width) : room.cx - width / 2
-                    y: room.now ? room.cy + 14 : room.cy - 8
-                    scale: room.now && width > 62 ? 62 / width : 1
-                    transformOrigin: root.leftSide ? Item.Left : Item.Right
+                    readonly property real most: room.now ? 92 : room.nest ? 76 : 100
+                    x: room.now ? room.cx - 104 : room.nest ? room.cx - 82 : room.cx - Math.min(width, most) / 2
+                    y: room.cy + room.ry - (room.now ? 40 : 32)
+                    scale: Math.min(1, most / Math.max(1, width))
+                    transformOrigin: Item.Left
                     Repeater {
-                        model: room.it.finds
+                        model: room.it.finds.filter(f => !(root.carried === f && rabbit.errand.from === room.it.n))      // not what it has in its mouth
                         Canvas {
                             id: thing
                             required property string modelData
@@ -258,29 +342,15 @@ PanelWindow {
                             width: what.rows[0].length * 3
                             height: 18
                             Accessible.role: Accessible.Graphic
-                            Accessible.name: what.name
+                            Accessible.name: Life.told(modelData)
                             onPaint: {
                                 const c = getContext("2d")
                                 c.reset()
                                 what.rows.forEach((line, j) => { for (let i = 0; i < line.length; i++) if (line[i] !== ".") { c.fillStyle = Life.COLORS[line[i]]; c.fillRect(i * 3, j * 3, 3, 3) } })
                             }
                             MouseArea { anchors.fill: parent; anchors.margins: -4; hoverEnabled: true; 
-                                onContainsMouseChanged: if (containsMouse) { root.hintRoom = room.index; root.hint = thing.what.name } else if (root.hint === thing.what.name) root.hintRoom = -1 }
+                                onContainsMouseChanged: if (containsMouse) { root.hintRoom = room.index; root.hint = Life.told(thing.modelData) } else if (root.hint === Life.told(thing.modelData)) root.hintRoom = -1 }
                         }
-                    }
-                }
-                Loader {
-                    active: room.now
-                    x: room.cx - width / 2 + (root.leftSide ? 30 : -30)
-                    y: room.cy + 60 - height
-                    sourceComponent: HareSprite {
-                        pixel: root.pixel
-                        facingLeft: !root.leftSide
-                        sleeping: root.asleep
-                        still: Config.reducedMotion
-                        food: ({ leaf: "#8fae7a", wool: "#e58aa8" })[root.gave] || "#f2b01e"
-                        Component.onCompleted: root.sprite = this
-                        Component.onDestruction: if (root.sprite === this) root.sprite = null
                     }
                 }
                 Word {
@@ -288,15 +358,113 @@ PanelWindow {
                     y: room.cy + room.ry + 5
                     color: root.dim
                     font.pixelSize: 12
-                    text: root.hintRoom === room.index ? root.hint : Life.label(room.it, root.today)
+                    text: root.hintRoom === room.index ? root.hint : room.nest ? Life.label(room.it, root.today) + "  ·  its nest" : Life.label(room.it, root.today)
                 }
             }
         }
-        Timer {
-            interval: 4200
-            repeat: true
-            running: root.visible && !Config.reducedMotion && !root.asleep && Life.phase(root.pet, root.now) === "digging"
-            onTriggered: if (root.sprite && root.sprite.waiting) root.sprite.play("dig")
+        // The rabbit, on the list's own ground, so it scrolls with the rooms. It is small in the old ones and in the tunnels.
+        HareSprite {
+            id: rabbit
+            property int room: root.asleep && root.nest < root.pet.rooms.length ? root.nest : 0
+            property int to: room                          // the next room on its way, and how far along it is
+            property real way: 0
+            property int goal: room
+            property string wants: ""                      // what to do once it is home
+            property var errand: null                      // { from, to, thing }: carrying a gift to its nest
+            property bool holds: false
+            property var tracks: []
+            readonly property bool walking: to !== room
+            readonly property real side: root.leftSide ? 1 : -1
+            // where in a room it stands: beside what lies there
+            function spot(i) { return root.middle(i) + (i === 0 ? 32 : i === root.nest ? 44 : 34) }
+            readonly property real along: 1.5 * way * (1 - way) + way * way * way       // the tunnel's own curve, across
+            readonly property real down: way * way * (3 - 2 * way)                      // and up or down
+            readonly property real foot: (root.floorAt(room) - 6) + (root.floorAt(to) - root.floorAt(room)) * down
+            pixel: (room === 0 && way < .35) || (to === 0 && way > .65) ? root.pixel : Math.max(2, root.pixel - 1)
+            x: Math.round(spot(room) + (spot(to) - spot(room)) * along - width / 2)
+            y: Math.round(foot - 45 * pixel)
+            z: 5
+            facingLeft: walking ? spot(to) < spot(room) : true
+            sleeping: root.asleep && !walking
+            still: Config.reducedMotion
+            head: root.worn.head
+            body: root.worn.body
+            food: ({ leaf: "#8fae7a", wool: "#e58aa8" })[root.gave] || "#f2b01e"
+
+            function go(i) {
+                if (i < 0 || i >= root.pet.rooms.length || (i !== goal && root.asleep)) return
+                goal = i
+                if (still) { room = to = i; way = 0; arrived() }
+                else if (!walking) step()
+            }
+            function home() { drop(); if (room === 0 && !walking) arrived(); else go(0) }
+            function drop() { errand = null; holds = false }
+            function step() {
+                if (room === goal) { arrived(); return }
+                to = room + (goal > room ? 1 : -1)
+                play("walk")
+            }
+            function arrived() {
+                if (wants !== "" && room === 0) { const w = wants; wants = ""; play(w); return }
+                if (!errand) { play("sniff"); return }
+                const here = root.roomAt(room).n
+                if (!holds && here === errand.from) { holds = true; goal = root.nest; step() }
+                else if (holds && here === errand.to) { const e = errand; drop(); root.delivered(e); play("sniff") }
+                else drop()
+            }
+            onFrameChanged: {                              // a hop moves it, as on the desktop
+                if (!walking || pose !== "walk" || frame < 2 || frame > 6) return
+                const far = Math.abs(spot(to) - spot(room))
+                way = Math.min(1, way + [3, 8, 11, 8, 3][frame - 2] * 1.6 / far)
+                if (frame === 6) tracks = tracks.concat([[x + width / 2, foot]]).slice(-6)
+            }
+            onPoseChanged: if (pose === "rest" && walking) Qt.callLater(on)
+            function on() {
+                if (!walking || pose !== "rest") return
+                if (way < 1) { play("walk"); return }
+                room = to
+                way = 0
+                step()
+            }
+            // left alone: to its nest with a gift, to look at something old, back home, or digging
+            Timer {
+                interval: 4600 + Math.floor(Math.random() * 3800)
+                repeat: true
+                running: root.visible && rabbit.waiting && !rabbit.walking && !root.naming && !root.wardrobe
+                onTriggered: {
+                    interval = 4600 + Math.floor(Math.random() * 3800)
+                    const e = Life.errand(root.pet, 4), rooms = root.pet.rooms.length, luck = Math.random()
+                    if (e && luck < .5) { rabbit.errand = e; rabbit.holds = false; rabbit.go(rooms - 1 - root.pet.rooms.findIndex(r => r.n === e.from)); return }
+                    if (rabbit.room === 0 && Life.phase(root.pet, root.now) === "digging" && luck < .8) { rabbit.play("dig"); return }
+                    if (rabbit.room > 0 && luck > .7) rabbit.go(0)
+                    else if (rooms > 1 && luck > .35) rabbit.go(Math.max(0, Math.min(rooms - 1, 3, rabbit.room + (Math.random() < .5 ? -1 : 1))))
+                }
+            }
+            Canvas {                                       // what it carries, in its mouth
+                visible: rabbit.holds
+                readonly property var what: Life.THINGS[rabbit.errand ? rabbit.errand.thing : "leaf"]
+                onWhatChanged: requestPaint()
+                width: 14
+                height: 14
+                x: rabbit.facingLeft ? -4 : rabbit.width - 10
+                y: (rabbit.shape === "hop" ? 23 : 27) * rabbit.pixel - rabbit.rise * rabbit.pixel
+                onPaint: {
+                    const c = getContext("2d")
+                    c.reset()
+                    what.rows.forEach((line, j) => { for (let i = 0; i < line.length; i++) if (line[i] !== ".") { c.fillStyle = Life.COLORS[line[i]]; c.fillRect(i * 2, j * 2, 2, 2) } })
+                }
+            }
+        }
+        Repeater {                                         // where it has just been
+            model: rabbit.tracks.length
+            Item {
+                required property int index
+                parent: rooms.contentItem
+                readonly property var at: rabbit.tracks[index] || [0, 0]
+                x: at[0]; y: at[1] - 2; opacity: (index + 1) / 8
+                Rectangle { width: 4; height: 2; color: root.wall }
+                Rectangle { x: 7; y: 2; width: 4; height: 2; color: root.wall }
+            }
         }
     }
 }

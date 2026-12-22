@@ -22,17 +22,20 @@ Singleton {
     property int rev: 0            // bump = output changed (job objects are mutated in place)
     signal changed()
     signal finished(var job)       // one started here ended by itself (services/Cables.qml)
-    signal buildEnded()            // one that runs outside the shell did, while somebody listens
+    signal buildEnded(real secs)   // one that runs outside the shell did, while somebody listens; how long it ran
 
     // ------------------------------------------------------------------ what runs outside the shell
     property bool watching: false  // the launcher's jobs view is open
     property bool hearing: false   // a cable waits for a build to end: a slow look, also with the view closed
-    property var heard: ({})       // the builds that ran at the last look, by key
-    onHearingChanged: heard = ({})
+    property bool wondered: false  // the desktop rabbit would like to know of the long ones: a look a minute
+    property var heard: ({})       // the builds that ran at the last look: key -> their age, in seconds
+    onHearingChanged: if (!wondered) heard = ({})
+    onWonderedChanged: if (!hearing) heard = ({})
     function listen(answer) {
         const now = ({})
-        for (const f of answer.jobs || []) if (f.kind === "build") now[f.pid + ":" + f.start] = true
-        if (hearing && Object.keys(heard).some(k => !now[k])) buildEnded()
+        for (const f of answer.jobs || []) if (f.kind === "build") now[f.pid + ":" + f.start] = f.age || 1
+        const over = hearing || wondered ? Object.keys(heard).filter(k => !now[k]) : []
+        if (over.length) buildEnded(Math.max(...over.map(k => heard[k])))
         heard = now
     }
     property var outside: []       // { id, outside: true, key, pid, kind, label, project, cwd, disk, cores, mem, cpu, lines, hasTail, running, started, ended }
@@ -72,7 +75,7 @@ Singleton {
         stdout: StdioCollector { onStreamFinished: { try { const a = JSON.parse(text); root.listen(a); if (root.watching) root.take(a) } catch (e) {} } }
     }
     Timer { id: poll; interval: 1500; running: root.watching; repeat: true; triggeredOnStart: true; onTriggered: root.lookNow() }
-    Timer { interval: 4000; running: root.hearing && !root.watching; repeat: true; triggeredOnStart: true; onTriggered: root.lookNow() }
+    Timer { interval: root.hearing ? 4000 : 60000; running: (root.hearing || root.wondered) && !root.watching; repeat: true; triggeredOnStart: true; onTriggered: root.lookNow() }
     onSelectedIdChanged: if (watching && current && current.outside) lookNow()
     function lookNow() {
         if (look.running) return

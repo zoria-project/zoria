@@ -2908,6 +2908,16 @@ GLOAM (58, 60) are outside this count.
       leaves one thing in it, a tune played that day and what you give it lie there too; a whole absence is one room. One wish
       at a time, no meters. It sleeps in the early afternoon and digs at night. The name is a setting (`hareName`), so
       Settings and the burrow both change it. `qs ipc call rabbit toggle` for a key of your own.
+    - **More of a life, 2026-12-22** (mockups shown, all three taken: "koduj wszystkie trzy"; `.work/rabbit/burrow2-*.png`).
+      *Finds of the day* (`HareDay.qml` hears, `burrow.js` keeps): a job or a build over three minutes leaves a bolt, a
+      download a shell, screenshots a strip of film, fifteen notices a stamp, work after midnight a candle end, a processor
+      at 80 °C for five minutes an ember, music a tune, a day with none of it a mushroom. Only the kind of thing is kept.
+      A long command typed in a terminal is seen only when it is a build tool `zoria-helper jobs` knows. *Life*: the rabbit walks
+      between the rooms, comes to the one you click, carries what you gave it to its nest (the room of the last two days with
+      the most gifts; kept until it is four days back) and sleeps there; what a day left is never moved. After an hour away
+      it comes out of the ground and stands up. *Clothes*: a hat, nightcap, headphones or glasses; a scarf, jumper, cloak or
+      bell, drawn on the same grid for all poses; under a hat or nightcap the ears hang. `hareHead`, `hareBody`,
+      `hareDresses`, in Settings and in the burrow's wardrobe.
     Checks: a name with Polish letters, an emoji and an empty one; an old save read by the new pet; the processor time while
     it sleeps and while it is hidden.
 

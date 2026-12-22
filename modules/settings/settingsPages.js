@@ -91,7 +91,7 @@ var pages = {
             { title: "Desktop", keys: ["desktopMenuItems", "desktopMiddleWindows", "desktopHints", "reducedMotion", "wallpaperDetails"] },
             { title: "Calendars", keys: ["calendarSources", "calendarSync"] },
             { title: "Desktop snow", keys: ["snowMode", "snowDensity", "snowCat"] },
-            { title: "Desktop rabbit", keys: ["desktopHare", "hareName", "hareSide", "hareSize"] },
+            { title: "Desktop rabbit", keys: ["desktopHare", "hareName", "hareHead", "hareBody", "hareDresses", "hareSide", "hareSize"] },
             { title: "Media and on-screen display", keys: ["osdEnabled", "mediaColorArt", "mediaScrollText"] },
             { title: "Screensaver", keys: ["screensaverMinutes", "screensaverStyle", "screensaverText"] },
             { title: "System", keys: ["nightTemperature", "sleepLockLid", "timerKeepAwake", "clipboardPersist", "downloadParallel", "adminEmbeddedTerminal"] }
@@ -211,6 +211,7 @@ var notes = {
     wallpaperDetails: "Candlelight, server LEDs and neon signs. Pauses on battery, fullscreen, lock or reduced motion.",
     snowMode: "Winter runs December through February. Pauses on battery, lock, fullscreen or reduced motion.",
     desktopHare: "It lives in a burrow under the desktop and digs a room a day. Click it to look in, middle-click to give it something",
+    hareDresses: "Where you chose nothing: headphones for music, a nightcap to sleep, a scarf in winter, glasses after midnight",
     hareName: "Leave it empty for no name; the burrow can change it too",
     wallpaperTheme: "Derive the colours from each new wallpaper",
     wallpaperThemeOpposite: "Colours from the wallpaper take the other side: light panels on a dark picture, dark on a light one",

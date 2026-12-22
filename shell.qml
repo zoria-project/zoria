@@ -177,7 +177,7 @@ ShellRoot {
         target: "rabbit"
         function state(): string { return rabbit.item ? rabbit.item.state() : "" }
         function toggle(): void { if (rabbit.item) rabbit.item.toggle() }
-        function act(what: string): void { if (rabbit.item) rabbit.item.care(what) }       // give, play, leave, wake
+        function act(what: string): void { if (rabbit.item) rabbit.item.care(what) }       // give, play, leave, wake, back (you are: it greets you)
     }
     Variants { model: Compositor.nativeSession && Config.desktopHints ? Quickshell.screens : []; DesktopHints {} }
     Popups {}

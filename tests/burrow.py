@@ -18,6 +18,7 @@ from wsession import session  # noqa: E402
 
 SHOTS = ROOT / ".work/shots"
 failures = []
+TALL = 326          # the burrow with the way in above it (Burrow.qml: deep + sky)
 
 
 def check(ok, what):
@@ -79,7 +80,7 @@ def main():
         check(state().get("open") is True, "a click on the rabbit opens the burrow")
         check(state().get("naming") is True, "and it asks for a name, the first day")
         picture("burrow-first.png")
-        click(W - 400 + 90, H - state()["under"] - 262 + 26 + 72)
+        click(W - 400 + 90, H - state()["under"] - TALL + 26 + 72)
         time.sleep(0.3)
         subprocess.run(["wtype", "-k", "Shift_L", "-s", "300", "Żółty Łoś"], env=env)      # the first key of a wtype call is lost
         subprocess.run(["wtype", "-k", "Return", "-k", "Return"], env=env)
@@ -90,10 +91,38 @@ def main():
             call("rabbit", "act", "wake")
         bond = state()["bond"]
         picture("burrow-named.png")
-        click(W - 400 + 38, H - state()["under"] - 262 + 26 + 117)         # GIVE, by its button
+        click(W - 400 + 38, H - state()["under"] - TALL + 26 + 117)         # GIVE, by its button
         wait(lambda: state()["bond"] == bond + 1, 3)
         s = state()
-        check(s["bond"] == bond + 1 and s["wish"] == -1 and len(s["rooms"][-1]["finds"]) == 2, f"what you give it lies in today's room ({s['rooms'][-1]})")
+        check(s["bond"] == bond + 1 and s["wish"] == -1 and len(s["rooms"][-1]["finds"]) == 1, f"what you give it lies in today's room ({s['rooms'][-1]})")
+        # what the day leaves: a screenshot's notice a strip of film (one that failed: nothing), many notices a stamp
+        def notice(*a):
+            subprocess.run(["gdbus", "call", "--session", "-d", "org.freedesktop.Notifications", "-o", "/org/freedesktop/Notifications",
+                            "-m", "org.freedesktop.Notifications.Notify", *a, "[]", "{}", "1000"], env=env, capture_output=True, timeout=10)
+        finds = lambda: state()["rooms"][-1]["finds"]
+        notice("Screenshot", "0", "", "Screenshot failed", "")
+        time.sleep(0.5)
+        check("film" not in finds(), "a screenshot that failed leaves nothing")
+        notice("Screenshot", "0", str(SHOTS / "burrow-out.png"), "Screenshot saved", "")
+        check(wait(lambda: "film" in finds(), 4), f"one that was made leaves a strip of film ({finds()})")
+        for i in range(15):
+            notice("Someone", "0", "", f"Message {i}", "hello")
+        check(wait(lambda: "stamp" in finds(), 5), f"a day of messages leaves a stamp ({finds()}, {state().get('notices')} notices)")
+        saved = next(Path(env["XDG_STATE_HOME"]).rglob("hare.json")).read_text()
+        check("Someone" not in saved and "Message" not in saved and "png" not in saved, "and only the kind of thing is kept")
+
+        # the wardrobe, by its own buttons
+        check(state()["worn"]["head"] in ("nothing", "nightcap", "glasses"), f"it dresses itself ({state()['worn']})")
+        base = H - state()["under"] - TALL
+        click(W - 400 + 24 + 85, base + TALL - 25)
+        time.sleep(0.4)
+        picture("burrow-wardrobe.png")
+        click(W - 400 + 24 + 75, base + 26 + 26 + 62)
+        check(wait(lambda: state()["worn"]["head"] == "hat", 3), f"a hat, from its wardrobe ({state()['worn']})")
+        call("action", "setting", "config.hareBody", '"scarf"')
+        picture("burrow-hat.png")
+        click(W - 400 + 24 + 12, base + TALL - 25)
+
         call("action", "setting", "config.hareSide", '"left"')
         picture("burrow-left.png")
         call("action", "setting", "config.hareSide", '"right"')
@@ -118,8 +147,26 @@ def main():
         call("rabbit", "act", "play")
         time.sleep(0.4)
         picture("burrow-play.png")
+        # its own life: it comes to the room you click, and carries what you gave it to its nest
+        if state()["asleep"]:
+            call("rabbit", "act", "wake")
+        base = H - state()["under"] - TALL
+        click(W - 400 - 300 - 115, base + 26 + 100)
+        check(wait(lambda: state()["room"] == 1, 12), f"a click on a room calls it there (it is in {state()['room']})")
+        picture("burrow-room.png")
+        call("rabbit", "act", "play")
+        check(wait(lambda: state()["room"] == 0, 12), "and to play it comes home")
         call("rabbit", "toggle")
         check(wait(lambda: state().get("open") is False), "and closes")
+
+        # you are back
+        call("action", "setting", "config.hareDresses", "true")
+        call("rabbit", "act", "back")
+        check(wait(lambda: state()["pose"] == "greet", 3), "you are back: it comes out to greet you")
+        for i in range(4):
+            time.sleep(0.45)
+            subprocess.run(["grim", str(SHOTS / f"burrow-greet{i}.png")], env=env)
+        check(wait(lambda: state()["pose"] != "greet", 6), "and goes about its day")
 
         # what it costs while it is hidden: nothing of the shell's time for it
         on(False)

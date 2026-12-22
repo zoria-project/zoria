@@ -16,6 +16,7 @@ PanelWindow {
     function save(next) { pet = next; checkpoint.setText(JSON.stringify(next)) }
     function care(action) {
         if (!ready) return
+        if (action === "back") { greet(); return }
         now = Date.now()
         const thing = Life.gift(pet), before = pet.bond
         save(Life.act(pet, now, action))
@@ -24,6 +25,22 @@ PanelWindow {
         if (burrow.item) { burrow.item.gave = thing; burrow.item.react(does) }
         else hare.play(does)
     }
+    HareDay {
+        id: today
+        function keep(next) { if (window.ready && JSON.stringify(next) !== JSON.stringify(window.pet)) window.save(next) }
+        onLeft: thing => { if (window.ready) keep(Life.put(Life.advance(window.pet, Date.now()), thing)) }
+        onNoticed: if (window.ready) keep(Life.noticed(Life.advance(window.pet, Date.now())))
+        onGone: window.expanded = false
+        onBack: window.greet()
+    }
+    // you are here again after an hour or more: it comes out of the ground and stands up
+    function greet() {
+        if (!ready || expanded) return
+        now = Date.now()
+        save(Life.act(pet, now, "wake"))
+        Qt.callLater(() => { if (hare.visible) hare.play("greet") })
+    }
+    readonly property var worn: Life.dressed(Config.hareHead, Config.hareBody, Config.hareDresses, now, asleep, music)
     function look() {                                  // a new day digs a room; a tune played today is found in it
         now = Date.now()
         let next = Life.advance(pet, now)
@@ -33,7 +50,8 @@ PanelWindow {
     function toggle() { expanded = !expanded; if (expanded) look() }
     function state(): string {
         return JSON.stringify({ open: expanded, name: Config.hareName, day: Life.days(pet, now), phase: Life.phase(pet, now), says: Life.says(pet, now),
-            wish: pet.wish, bond: pet.bond, rooms: pet.rooms, naming: burrow.item ? burrow.item.naming : false, asleep: asleep,
+            wish: pet.wish, bond: pet.bond, rooms: pet.rooms, naming: burrow.item ? burrow.item.naming : false, asleep: asleep, nest: pet.nest, notices: pet.notices,
+            worn: worn, pose: hare.pose, away: today.away, room: burrow.item ? burrow.item.where : -1, carrying: burrow.item ? burrow.item.carried : "",
             // where it stands, and the burrow's lower edge: from the screen's left and bottom
             at: [(leftSide ? margins.left : (screen ? screen.width : 0) - margins.right - width) + width / 2, margins.bottom + hare.pixel * 14], under: floor })
     }
@@ -72,7 +90,7 @@ PanelWindow {
         - 14 - (Config.desktopIconSide !== Config.hareSide ? Config.desktopIconSize + 56 : 0))
     readonly property bool music: Media.musicNow.length > 0
     readonly property bool asleep: Life.phase(pet, now) === "asleep"
-    readonly property bool freeToMove: ready && visible && !expanded && !hit.containsMouse && !hit.pressed && !Config.reducedMotion && !asleep
+    readonly property bool freeToMove: ready && visible && !today.away && hare.pose !== "greet" && !expanded && !hit.containsMouse && !hit.pressed && !Config.reducedMotion && !asleep
     function stopWalking() {
         steps = 0
         if (hare && (hare.pose === "walk" || hare.pose === "dance")) hare.rest()
@@ -127,6 +145,8 @@ PanelWindow {
             leftSide: window.leftSide
             bottomGap: window.floor
             onActed: action => window.care(action)
+            worn: window.worn
+            onDelivered: errand => window.save(Life.carry(window.pet, errand))
             onNamed: name => Settings.setConfig("hareName", name)
             onMoveRequested: Settings.setConfig("hareSide", window.leftSide ? "right" : "left")
             onHideRequested: Settings.setConfig("desktopHare", false)
@@ -135,7 +155,9 @@ PanelWindow {
     }
     HareSprite {
         id: hare
-        visible: !window.expanded                      // it is down there now
+        visible: !window.expanded && !today.away       // it is down there now
+        head: window.worn.head
+        body: window.worn.body
         pixel: Math.max(2, Math.min(6, Config.hareSize))
         facingLeft: window.leftSide ? window.direction < 0 : window.direction > 0
         onFrameChanged: {

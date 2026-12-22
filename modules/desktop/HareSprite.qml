@@ -9,15 +9,19 @@ Canvas {
     property bool still: false                // reduced motion: one picture for each thing it does
     property bool facingLeft: true
     property string food: "#f2b01e"
+    property string head: "nothing"           // what it wears (hareShape.js)
+    property string body: "nothing"
     property string pose: "rest"
     property int frame: 0
     property int idleStep: 0
     property bool inhale: false
-    readonly property var lengths: ({ walk: 9, hop: 9, blink: 2, sniff: 12, dance: 24, feed: 20, play: 18, dig: 24 })
+    readonly property var lengths: ({ walk: 9, hop: 9, blink: 2, sniff: 12, dance: 24, feed: 20, play: 18, dig: 24, greet: 40 })
     readonly property bool animating: visible && !still && pose !== "rest"
     readonly property bool waiting: visible && !sleeping && !still && pose === "rest"
-    readonly property int rise: still || ["walk", "hop", "play"].indexOf(pose) < 0 ? 0 : [0, 1, 4, 6, 7, 6, 4, 1, 0][frame % 9]
-    readonly property string shape: sleeping ? "sleep" : pose === "dig" ? "dig" : pose === "sniff" ? "up"
+    // greet: out of the ground (that many rows still under it), a hop, and up on its hind legs for a moment
+    readonly property int sunk: pose === "greet" && !still ? Math.max(0, 44 - frame * 4) : 0
+    readonly property int rise: pose === "greet" && !still && frame > 12 && frame < 22 ? [1, 4, 6, 7, 7, 6, 4, 2, 1][frame - 13] : still || ["walk", "hop", "play"].indexOf(pose) < 0 ? 0 : [0, 1, 4, 6, 7, 6, 4, 1, 0][frame % 9]
+    readonly property string shape: sleeping ? "sleep" : pose === "dig" ? "dig" : pose === "sniff" || (pose === "greet" && rise < 2) ? "up"
         : pose === "dance" ? (Math.floor(frame / 4) % 2 ? "up" : "sit") : rise > 1 ? "hop" : "sit"
     implicitWidth: Shape.W * pixel
     implicitHeight: Shape.H * pixel
@@ -28,6 +32,8 @@ Canvas {
     onFacingLeftChanged: requestPaint()
     onPixelChanged: requestPaint()
     onInhaleChanged: requestPaint()
+    onHeadChanged: requestPaint()
+    onBodyChanged: requestPaint()
     onSleepingChanged: { rest(); requestPaint() }
     onStillChanged: rest()
     onVisibleChanged: if (!visible) rest()
@@ -65,8 +71,13 @@ Canvas {
         c.clearRect(0, 0, width, height)
         c.scale(pixel, pixel)
         if (!facingLeft) { c.translate(Shape.W, 0); c.scale(-1, 1) }
+        if (pose === "greet" && !still && frame < 24) {      // the hole it comes out of
+            const half = frame < 16 ? 15 : 15 - (frame - 16) * 2
+            c.fillStyle = "#8b8174"; c.fillRect(24 - half, 44, half * 2, 2)
+            c.fillStyle = "#030303"; c.fillRect(25 - half, 45, half * 2 - 2, 1)
+        }
         const closed = pose === "blink" || (pose === "feed" && frame % 5 >= 3)
-        for (const r of Shape.runs(shape, closed, sleeping && inhale)) { c.fillStyle = r[3]; c.fillRect(r[0], r[1] - rise, r[2], 1) }
+        for (const r of Shape.runs(shape, closed, sleeping && inhale, head, body)) { c.fillStyle = r[3]; c.fillRect(r[0], r[1] - rise + sunk, r[2], 1) }
         function dot(x, y, w, h, color) { c.fillStyle = color; c.fillRect(x, y, w, h) }
         if (pose === "feed" && frame < 16) { const left = 7 - Math.floor(frame / 3); for (let i = 0; i < left; i++) dot(i < 2 ? 1 + i : 1 + Math.floor(i / 2), 32 + i, i < 4 ? 3 : 2, 1, food) }
         else if (pose === "feed" || (pose === "play" && frame > 9)) { const y = still ? 8 : 24 - frame; dot(1, y, 2, 2, "#e58aa8"); dot(4, y, 2, 2, "#e58aa8"); dot(1, y + 1, 5, 2, "#e58aa8"); dot(2, y + 3, 3, 1, "#e58aa8"); dot(3, y + 4, 1, 1, "#e58aa8") }

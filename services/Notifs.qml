@@ -32,6 +32,7 @@ Singleton {
         return out
     }
 
+    signal arrived(var n)          // each one, also a muted one (the desktop rabbit counts them)
     function groupKey(n) {
         if (!n) return "system"
         return (n.desktopEntry || n.appName || "system").toLowerCase().replace(/\.desktop$/, "")
@@ -225,6 +226,7 @@ Singleton {
 
         onNotification: n => {
             n.tracked = true
+            root.arrived(n)
             if (n.appName === "Screenshot" && pictureOf(n) !== "") ShotText.read(pathOf(n))
             // keep the history bounded: every tracked notification holds its image and actions
             const all = server.trackedNotifications.values || []

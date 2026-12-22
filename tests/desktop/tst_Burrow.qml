@@ -1,6 +1,7 @@
 import QtQuick
 import QtTest
 import "../../modules/desktop/burrow.js" as Life
+import "../../modules/desktop/hareShape.js" as Shape
 
 // The rabbit's days (modules/desktop/burrow.js): a room for each, one for a whole absence, and nothing ever lost.
 TestCase {
@@ -9,7 +10,7 @@ TestCase {
     function test_first_day() {
         const s = Life.advance(null, at(20))
         compare(s.rooms.length, 1)
-        compare(s.rooms[0].finds.length, 1)
+        compare(s.rooms[0].finds, [])                                             // the day has not left anything yet
         compare(Life.days(s, at(20)), 1)
         compare(JSON.stringify(Life.advance(s, at(20))), JSON.stringify(s))       // looking again changes nothing
     }
@@ -39,7 +40,62 @@ TestCase {
         compare(s.wish, -1)
         compare(s.bond, bond + 1)                                                 // refusing costs nothing
         for (let i = 0; i < 20; i++) s = Life.act(s, at(3, 15), "give")
-        verify(s.rooms[0].finds.length <= 4)
+        verify(s.rooms[0].finds.length <= 7)
+    }
+    function test_what_the_day_leaves() {
+        let s = Life.advance(null, at(3))
+        for (const t of ["bolt", "bolt", "film", "scallop", "nonsense", "ember", "candle", "note"]) s = Life.put(s, t)
+        compare(s.rooms[0].finds, ["bolt", "film", "scallop", "ember"])           // each once, four at most
+        s = Life.act(s, at(3), "give")
+        compare(s.rooms[0].finds.length, 5)                                       // and yours still fits
+        compare(Life.found(s), "a bolt, a strip of film and more")
+        compare(Life.told("bolt"), "a bolt: a long job")
+        for (let i = 0; i < 14; i++) s = Life.noticed(s)
+        s = Life.advance(s, at(4))
+        compare(s.notices, 0)                                                     // counted by the day
+        verify(s.rooms[0].finds.indexOf("mushroom") < 0)
+        for (let i = 0; i < 14; i++) s = Life.noticed(s)
+        compare(s.rooms[1].finds, [])
+        compare(Life.noticed(s).rooms[1].finds, ["stamp"])
+        s = Life.advance(s, at(5))
+        compare(s.rooms[1].finds, ["mushroom"])                                   // a day that left nothing
+    }
+    function test_nest() {
+        const room = (n, d, f) => ({ n: n, day: "2026-12-0" + d, away: 0, finds: f })
+        let s = Life.advance({ v: 2, born: at(1), rooms: [room(0, 1, ["leaf"]), room(1, 2, ["bolt", "wool", "light"]), room(2, 3, ["film", "carrot"]), room(3, 4, ["note"])] }, at(4))
+        compare(s.nest, 1)                                                        // the most of your gifts, of the last two
+        const e = Life.errand(s, 4)
+        compare([e.from, e.to, e.thing], [2, 1, "carrot"])                        // never what the day left
+        s = Life.carry(s, e)
+        compare(s.rooms[2].finds, ["film"])
+        compare(s.rooms[1].finds, ["bolt", "wool", "light", "carrot"])
+        compare(JSON.stringify(Life.carry(s, e)), JSON.stringify(s))              // once
+        s = Life.advance(s, at(5))
+        compare(s.nest, 1)                                                        // it keeps to it for a while
+        s = Life.advance(Life.put(s, "leaf"), at(6))
+        compare(s.nest, 4)
+        compare(Life.advance(null, at(3)).nest, -1)
+        compare(Life.errand(Life.advance(null, at(3)), 4), null)
+    }
+    function test_dressed() {
+        const d = (head, body, itself, now, asleep, music) => { const w = Life.dressed(head, body, itself, now, asleep, music); return w.head + " " + w.body }
+        compare(d("nothing", "nothing", false, at(3, 2), true, true), "nothing nothing")
+        compare(d("nothing", "nothing", true, at(3, 13), true, false), "nightcap scarf")
+        compare(d("nothing", "nothing", true, at(3, 18), false, true), "headphones scarf")
+        compare(d("nothing", "nothing", true, at(3, 2), false, false), "glasses scarf")
+        compare(d("nothing", "nothing", true, new Date(2026, 6, 3, 18).getTime(), false, false), "nothing nothing")
+        compare(d("hat", "cloak", true, at(3, 13), true, true), "hat cloak")      // what you chose stays on
+    }
+    function test_every_outfit_is_drawn() {
+        const seen = ({})
+        for (const pose in Shape.POSES) for (const head of Shape.HEADWEAR) for (const body of Shape.BODYWEAR) {
+            const runs = Shape.runs(pose, false, false, head, body)
+            verify(runs.length > 60 && runs.every(r => r[0] >= 0 && r[0] + r[2] <= Shape.W && r[1] >= 0 && r[1] < Shape.H && !!r[3]), pose + head + body)
+            const key = JSON.stringify(runs)
+            verify(!seen[key], pose + " " + head + " " + body + " looks like " + seen[key])
+            seen[key] = pose + " " + head + " " + body
+        }
+        compare(JSON.stringify(Shape.runs("sit", false, false, "crown", "")), JSON.stringify(Shape.runs("sit", false, false)))
     }
     function test_phase() {
         const s = Object.assign({}, Life.advance(null, at(3)), { up: 0 })

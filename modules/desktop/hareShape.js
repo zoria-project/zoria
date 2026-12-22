@@ -1,9 +1,12 @@
 .pragma library
 // The rabbit, drawn on a grid of 44 × 46: black fur, a cream outline, as NOX's cat. Each pose is a handful of ovals; what
-// comes out is the runs of one colour, row by row, worked out once and kept.
+// comes out is the runs of one colour, row by row, worked out once and kept. What it wears is put on the same grid, so it
+// fits every pose; under a hat or a nightcap the ears hang down.
 const W = 44, H = 46, TOP = 8
-const COLORS = ["", "#141016", "#ffffff", "#e58aa8", "#f2b01e", "#f3e9d2", "#7d7468"]
+const COLORS = ["", "#141016", "#ffffff", "#e58aa8", "#f2b01e", "#f3e9d2", "#7d7468",
+    "#c8553d", "#8e3527", "#7f9bb3", "#4d5f73", "#3b3350", "#5a4f78", "#b9b0a2", "#26211f"]
 const FUR = 1, WHITE = 2, PINK = 3, EYE = 4, LINE = 5, FOLD = 6
+const RED = 7, WINE = 8, BLUE = 9, NAVY = 10, NIGHT = 11, VIOLET = 12, STEEL = 13, INK = 14, GOLD = EYE, CREAM = LINE
 const POSES = {
     sit: { ovals: [[25,26,11,9.5],[29,28,8,7.5],[13,19,7.5,6.5],[17,26,7,8],[12.5,7,2.3,8.5,-.12],[18,7.5,2.3,8.5,.22],[37,28,3.4,3.2],[27,34.5,8,2],[13,34.5,4,1.8]],
         ears: [[12.6,8,.9,5.5,-.12],[17.7,8.5,.9,5.5,.22]], breast: [[14.5,27,3.6,5]], eye: [9,18], nose: [5.5,20.5], tail: [37,28,2,1.8],
@@ -19,30 +22,94 @@ const POSES = {
     dig: { ovals: [[27,20,10,9,.5],[31,24,8,8],[13,29,7,5.8],[19,20.5,2.2,7,-.9],[22,24,2.2,7,-1.1],[38,16,3.2,3],[30,35,8,1.9],[8,34.5,5,1.6,.3]],
         ears: [[19,20.5,.8,4.5,-.9]], breast: [[20,31,5,2]], eye: [10,29], nose: [6.6,32], tail: [38,16,1.9,1.7], folds: [[31,24,7,7,1.8,3.9]] }
 }
+// the same poses to a tailor: which ovals are the head, the ears, the trunk and the hip; where a knot sits at the neck; how
+// low a cloak reaches; and an ear that hangs, with its pink
+const CUT = {
+    sit:   { head: 2, ears: [4, 5], trunk: [0, 3], hip: [1], knot: [12, 26], hem: 33, lop: [17.6,22,2.7,7.6,-.12], lopInner: [17.7,23,1,5,-.12] },
+    up:    { head: 2, ears: [3, 4], trunk: [0], hip: [1], knot: [18, 20], hem: 34, lop: [22.4,17,2.6,7.6,-.15], lopInner: [22.5,18,1,5,-.15] },
+    sleep: { head: 1, ears: [2, 3], trunk: [0], hip: [], knot: [17, 33], hem: 34, lop: [20,29.5,2.5,5.8,-.45], lopInner: [20.2,30,1,3.6,-.45] },
+    hop:   { head: 2, ears: [3, 4, 5], trunk: [0], hip: [1], knot: [14, 23], hem: 28, lop: [18.5,15.5,7.6,2.6,.3], lopInner: [19.5,15.8,5,.9,.3] },
+    dig:   { head: 2, ears: [3, 4], trunk: [0], hip: [1], knot: [23, 30], hem: 33, lop: [20,29,2.6,7,-.35], lopInner: [20.2,29.8,1,4.6,-.35] }
+}
+const HEADWEAR = ["nothing", "hat", "nightcap", "headphones", "glasses"]
+const BODYWEAR = ["nothing", "scarf", "jumper", "cloak", "bell"]
+const SEWN = {                      // from the head's middle: how far left it starts, and how many of its rows cover the head
+    hat: { left: -9, over: 2, ink: { k: VIOLET, r: GOLD }, rows: [".....kkkkkk......", "....kkkkkkkk.....", "....kkkkkkkk.....", "....kkkkkkkk.....",
+        "....kkkkkkkk.....", "....rrrrrrrr.....", "....rrrrrrrr.....", ".kkkkkkkkkkkkkkk.", "kkkkkkkkkkkkkkkkk"] },
+    nightcap: { left: -7, over: 7, ink: { b: BLUE, c: NAVY, w: CREAM }, rows: ["......bbbbb...........", "....bbbbbbbbb.........", "...bbbbbbbbbbbb.......",
+        "..bbbbbbccbbbbbbb.....", "..bbbbbbbbccbbbbbbb...", ".bbbbbbbbbbbbccbbbbb..", ".bbbbbbbbbbbbb.ccbbb..", "wwwwwwwwwwwwwww.bbbbb.",
+        "wwwwwwwwwwwwwww..bbbb.", ".................www..", "................wwwww.", "................wwwww.", ".................www.."] }
+}
 const kept = {}
-// breath: the back a pixel higher, asleep
-function runs(pose, closed, breath) {
-    const key = pose + (closed ? "-" : "") + (breath ? "+" : "")
+// breath: the back a pixel higher, asleep. head, body: what it wears (HEADWEAR, BODYWEAR); anything else is nothing
+function runs(pose, closed, breath, head, body) {
+    if (!POSES[pose]) pose = "sit"
+    if (HEADWEAR.indexOf(head) < 1) head = ""
+    if (BODYWEAR.indexOf(body) < 1) body = ""
+    const key = [pose, closed ? 1 : 0, breath ? 1 : 0, head, body].join()
     if (kept[key]) return kept[key]
-    const p = POSES[pose] || POSES.sit
+    const p = POSES[pose], cut = CUT[pose], hangs = head === "hat" || head === "nightcap"
     const g = Array.from({ length: H }, () => new Array(W).fill(0))
     function put(x, y, v) { x = Math.round(x); y = Math.round(y + TOP); if (x >= 0 && y >= 0 && x < W && y < H) g[y][x] = v }
-    function oval(o, v) {
-        const cos = Math.cos(o[4] || 0), sin = Math.sin(o[4] || 0)
-        for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-            const dx = x - o[0], dy = y - o[1] - TOP, a = (dx * cos + dy * sin) / o[2], b = (-dx * sin + dy * cos) / o[3]
-            if (a * a + b * b <= 1) g[y][x] = v
-        }
+    function inside(o, x, y, more) {
+        const cos = Math.cos(o[4] || 0), sin = Math.sin(o[4] || 0), dx = x - o[0], dy = y - o[1] - TOP
+        const a = (dx * cos + dy * sin) / (o[2] + (more || 0)), b = (-dx * sin + dy * cos) / (o[3] + (more || 0))
+        return a * a + b * b <= 1
     }
-    p.ovals.forEach((o, i) => oval(breath && i === 0 ? [o[0], o[1] - .6, o[2], o[3] + .6] : o, FUR))
-    p.ears.forEach(o => oval(o, PINK))
+    function each(f) { for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) f(x, y) }
+    function oval(o, v) { each((x, y) => { if (inside(o, x, y)) g[y][x] = v }) }
+    const face = p.ovals[cut.head], trunk = cut.trunk.map(i => p.ovals[i]), back = trunk.concat(cut.hip.map(i => p.ovals[i]))
+    function covered(x, y) { return inside(face, x, y) || (!hangs && cut.ears.some(i => inside(p.ovals[i], x, y))) }      // no cloth over the head
+    p.ovals.forEach((o, i) => { if (!hangs || cut.ears.indexOf(i) < 0) oval(breath && i === 0 ? [o[0], o[1] - .6, o[2], o[3] + .6] : o, FUR) })
+    if (!hangs) p.ears.forEach(o => oval(o, PINK))
     p.breast.forEach(o => oval(o, WHITE))
     oval(p.tail, WHITE)
-    for (const f of p.folds) for (let t = f[4]; t <= f[5]; t += .04) put(f[0] + Math.cos(t) * f[2], f[1] + Math.sin(t) * f[3], FOLD)
+    for (const f of hangs ? p.folds.slice(0, 1) : p.folds) for (let t = f[4]; t <= f[5]; t += .04) put(f[0] + Math.cos(t) * f[2], f[1] + Math.sin(t) * f[3], FOLD)
+    if (body === "jumper") each((x, y) => {
+        if (covered(x, y) || !trunk.some(o => inside(o, x, y)) || cut.hip.some(i => inside(p.ovals[i], x, y, -1.4))) return
+        g[y][x] = Math.floor(Math.hypot(x - face[0], y - TOP - face[1]) / 2.6) % 2 ? CREAM : RED
+    })
+    if (body === "cloak") each((x, y) => {
+        if (covered(x, y) || y - TOP > cut.hem || !back.some(o => inside(o, x, y, .8)) || (pose !== "sleep" && inside(p.breast[0], x, y))) return
+        g[y][x] = Math.round(x * .8 + y * .28) % 7 === 0 ? VIOLET : NIGHT
+    })
+    if (body === "scarf" || body === "bell" || body === "cloak") {        // a band where the neck is: beside the head, on the body's side
+        const wide = body === "scarf" ? 3.4 : 1.6, to = [trunk[0][0] - face[0], trunk[0][1] - face[1]], far = Math.hypot(to[0], to[1])
+        each((x, y) => {
+            if (covered(x, y) || !inside(face, x, y, wide) || !back.some(o => inside(o, x, y, 1.2))) return
+            const dx = x - face[0], dy = y - TOP - face[1]
+            if ((dx * to[0] + dy * to[1]) / (Math.hypot(dx, dy) * far) < (pose === "sleep" ? .45 : .2)) return
+            g[y][x] = body === "cloak" ? GOLD : body === "scarf" && (x + y) % 5 === 0 ? WINE : RED
+        })
+        const k = cut.knot
+        if (body === "scarf") {
+            const long = pose === "sleep" ? 3 : 8, flies = pose === "hop"
+            for (let j = 0; j < long; j++) for (let i = 0; i < 4; i++) put(k[0] + i + (flies ? j * .8 : 0), k[1] + j * (flies ? .4 : 1), j === long - 2 ? CREAM : j % 3 === 1 ? WINE : RED)
+        } else if (body === "cloak") for (let i = 0; i < 4; i++) put(k[0] + i % 2, k[1] + (i > 1 ? 1 : 0), GOLD)
+        else {
+            for (let j = -1; j < 3; j++) for (let i = -1; i < 3; i++) if (Math.abs(i - .5) + Math.abs(j - .5) < 2.6) put(k[0] + i, k[1] + j + 1, GOLD)
+            put(k[0], k[1] + 3, INK)
+        }
+    }
     if (p.shut) for (let i = 0; i < 4; i++) put(p.shut[0] + i, p.shut[1] + (i === 0 || i === 3 ? 0 : 1), LINE)
     else if (closed) for (let i = -1; i < 2; i++) put(p.eye[0] + i, p.eye[1] + 1, LINE)
     else for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) put(p.eye[0] + i, p.eye[1] + j, EYE)
     put(p.nose[0], p.nose[1], PINK); put(p.nose[0] + 1, p.nose[1], PINK)
+    if (hangs) {
+        each((x, y) => { if (g[y][x] && inside(cut.lop, x, y, 1)) g[y][x] = LINE })
+        oval(cut.lop, FUR)
+        oval(cut.lopInner, PINK)
+        const worn = SEWN[head], top = face[1] - face[3] - worn.rows.length + worn.over
+        worn.rows.forEach((row, j) => { for (let i = 0; i < row.length; i++) if (row[i] !== ".") put(face[0] + worn.left + i, top + j, worn.ink[row[i]]) })
+    } else if (head === "headphones") {
+        const x = face[0] + 2.4, y = face[1]
+        for (let t = -Math.PI; t <= 0; t += .03) for (let i = 0; i < 2; i++) put(x - 1.4 + Math.cos(t) * (2.4 + i * .2), y - 1 + Math.sin(t) * (face[3] + i), STEEL)
+        for (let j = -3; j < 4; j++) for (let i = -2; i < 3; i++) if (Math.abs(i) + Math.abs(j) < 5) put(x + i, y + 1 + j, i === 0 && Math.abs(j) < 2 ? RED : STEEL)
+    } else if (head === "glasses") {
+        const e = p.eye || [p.shut[0] + 1, p.shut[1]]
+        for (let j = -2; j < 4; j++) for (let i = -2; i < 4; i++) if ((i === -2 || i === 3) !== (j === -2 || j === 3)) put(e[0] + i, e[1] + j, GOLD)
+        for (let i = 4; i < 8; i++) put(e[0] + i, e[1], GOLD)
+    }
     const edge = []
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++)
         if (!g[y][x] && [[1,0],[-1,0],[0,1],[0,-1]].some(d => g[y + d[1]] && g[y + d[1]][x + d[0]])) edge.push([x, y])

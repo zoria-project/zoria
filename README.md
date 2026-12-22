@@ -216,11 +216,15 @@ icons with names, or names alone. **Workspaces → Desktop icons**
 controls desktop captions independently.
 
 Enable **Desktop rabbit** in Behaviour. It wanders along the bottom of the desktop, and
-under the desktop it has a burrow: click the rabbit to look in. Each day digs a room and
-leaves something in it, and so does what you give it. It would like one thing at a time;
-bring it, play, or leave it. It has no meters, never dies, and while you are away it sleeps
-and digs one room more. It asks for a name once, the first day; Settings and the burrow can
-change it. Middle-click gives it something directly. Reduced motion keeps it still.
+under the desktop it has a burrow: click the rabbit to look in. Each day digs a room, and
+what you did that day leaves something there: a long build a bolt, a download a shell, a
+screenshot a strip of film, a quiet day a mushroom. Only the kind of thing is kept, no
+names. What you give it, it carries to its nest and sleeps by. It would like one thing at a
+time; bring it, play, or leave it. It has no meters, never dies, and while you are away it
+digs one room more; after an hour away it comes out to greet you. It asks for a name once,
+the first day, and has a **wardrobe**: something for its head, something for its back, or let
+it dress itself. Settings and the burrow can change all of it. Middle-click gives it
+something directly. Reduced motion keeps it still.
 
 ## Pixel-art wallpapers
 
