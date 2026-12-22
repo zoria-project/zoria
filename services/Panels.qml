@@ -183,11 +183,12 @@ Singleton {
             environment: ({ ZORIA_APP: modelData, ZORIA_LOOK: HostLook.path, ZORIA_SHELL_PID: String(Quickshell.processId),
                             ZORIA_STATE: Quickshell.statePath("panels.json").replace(/\/panels\.json$/, ""), ZORIA_APP_ARG: root.hostArgs[modelData] || "",
                             ZORIA_APP_TRAY: tray ? "1" : "0", MALLOC_CONF: "narenas:1,dirty_decay_ms:0,muzzy_decay_ms:0" })
-            function start() { HostLook.writeNow(); running = true }      // it starts in the shell's look (services/HostLook.qml)
+            property bool ending: false          // it was asked to finish and has not gone yet
+            function start() { ending = false; HostLook.writeNow(); running = true }      // it starts in the shell's look (services/HostLook.qml)
             function tell(what) { if (running && processId) Quickshell.execDetached(["qs", "ipc", "--pid", String(processId), "call", "app", what]) }
-            function end() { tell("close"); stopLate.restart() }           // asked to finish first: it saves what it holds
+            function end() { ending = true; tell("close"); stopLate.restart() }           // asked to finish first: it saves what it holds
             onWantedChanged: {
-                if (wanted) { stopLate.stop(); if (running) tell("reveal"); else start() }
+                if (wanted) { if (ending && running) return; stopLate.stop(); if (running) tell("reveal"); else start() }      // on its way out: a new one follows it
                 else if (running) { if (tray) tell("hide"); else end() }
                 root.setBackground(modelData, running && !wanted)
             }
@@ -195,6 +196,8 @@ Singleton {
             onRunningChanged: root.setBackground(modelData, running && !wanted)
             onExited: {
                 stopLate.stop()
+                if (ending && wanted) { ending = false; Qt.callLater(() => { if (wanted && !running) start() }); return }      // opened again meanwhile
+                ending = false
                 if (root.open[modelData]) root.setOpen(modelData, false)
             }
             property Connections ask: Connections {

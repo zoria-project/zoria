@@ -4,6 +4,8 @@
 #include "common.hpp"
 #include "parts.hpp"
 
+#include <sstream>
+#include <unistd.h>
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
@@ -408,18 +410,21 @@ int resolveMain(const std::vector<std::string>& args) {
                 if (trim(iniGet(ini, "Icon Theme", "Directories")).empty() || lower(trim(iniGet(ini, "Icon Theme", "Hidden"))) == "true") continue;   // a cursor theme, or a hidden one
                 seen.insert(th);
                 std::vector<std::pair<int, std::string>> best(names.size(), {-1, ""});
-                for (auto it = fs::recursive_directory_iterator(dir, fs::directory_options::follow_directory_symlink, ec);
-                     it != fs::recursive_directory_iterator(); it.increment(ec)) {
-                    if (ec) { ec.clear(); continue; }
-                    if (it.depth() > 4) { it.disable_recursion_pending(); continue; }
-                    fs::path p = it->path();
-                    std::string ext = lower(p.extension().string());
-                    if (ext != ".svg" && ext != ".png") continue;
-                    std::string stem = p.stem().string();
-                    for (size_t i = 0; i < names.size(); i++) {
-                        if (stem != names[i]) continue;
-                        int sc = scoreIconPath(p.string().substr(dir.size()), ext);
-                        if (sc > best[i].first) best[i] = {sc, p.string()};
+                // only the folders the theme lists, and only these names in them: looking through every file of every
+                // theme took ten seconds
+                std::set<std::string> subs;
+                for (auto key : {"Directories", "ScaledDirectories"}) {
+                    std::stringstream list(iniGet(ini, "Icon Theme", key));
+                    for (std::string sub; std::getline(list, sub, ',');)
+                        if (sub = trim(sub); !sub.empty() && sub.find("..") == std::string::npos) subs.insert(sub);
+                }
+                for (auto& sub : subs) {
+                    if (access((dir + "/" + sub).c_str(), X_OK) != 0) continue;
+                    for (size_t i = 0; i < names.size(); i++) for (std::string ext : {".svg", ".png"}) {
+                        std::string path = dir + "/" + sub + "/" + names[i] + ext;
+                        if (access(path.c_str(), R_OK) != 0) continue;
+                        int sc = scoreIconPath(path.substr(dir.size()), ext);
+                        if (sc > best[i].first) best[i] = {sc, path};
                     }
                 }
                 js::Value icons = js::Value::array();

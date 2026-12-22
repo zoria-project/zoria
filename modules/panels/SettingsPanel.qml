@@ -107,6 +107,7 @@ FloatingPanel {
     property bool presetListOpen: false
     property bool presetVariants: false           // the list shows the heads; their variants on request (PRESETS D28)
     property int presetIndex: 0
+    readonly property var chosenPreset: aero ? Settings.presets[presetIndex] || null : null
     property string customPresetName: ""
     property string searchQuery: ""
     readonly property bool searching: searchQuery.trim() !== ""
@@ -622,101 +623,106 @@ FloatingPanel {
                     }
                 }
 
-                AeroControlPanel {
+                LaterPage {
                     width: rows.width
-                    visible: root.aeroHome && !root.searching
-                    onOpenPage: key => Settings.openDomain(key)
+                    here: root.aeroHome && !root.searching
+                    sourceComponent: AeroControlPanel {
+                        onOpenPage: key => Settings.openDomain(key)
+                    }
                 }
 
                 // ----------------------------------------------------------- whole looks
-                Rectangle {
-                    id: presetPicker
+                LaterPage {
                     width: rows.width
-                    implicitHeight: 48
-                    visible: root.aero && !root.searching && root.group === "PRESETS"
-                    color: Theme.bgAlt
-                    border.width: 1
-                    border.color: Theme.lineDim
-                    radius: 8
-                    readonly property var chosen: Settings.presets[root.presetIndex] || null
-                    RowLayout {
-                        anchors.fill: parent
-                        anchors.leftMargin: 10
-                        anchors.rightMargin: 6
-                        spacing: 8
-                        ColumnLayout {
-                            Layout.fillWidth: true
-                            spacing: 0
-                            Txt {
-                                Layout.fillWidth: true
-                                text: presetPicker.chosen ? presetPicker.chosen.name : "PRESET"
-                                font.family: Theme.fontDisplay
-                                font.pixelSize: 17
-                                elide: Text.ElideRight
-                            }
-                            Txt {
-                                Layout.fillWidth: true
-                                text: presetPicker.chosen ? presetPicker.chosen.about : ""
-                                color: Theme.fgDim
-                                font.pixelSize: 10
-                                elide: Text.ElideRight
-                            }
-                        }
-                        Btn { label: root.presetListOpen ? "CLOSE ▴" : "CHOOSE ▾"; fontSize: 10; onClicked: root.presetListOpen = !root.presetListOpen }
-                        Btn {
-                            label: "APPLY"
-                            fontSize: 10
-                            onClicked: if (presetPicker.chosen) Settings.applyPreset(presetPicker.chosen)
-                        }
-                        Btn {
-                            label: "REVERT"
-                            fontSize: 10
-                            enabled: Settings.canRevertPreset
-                            onClicked: Settings.revertPreset()
-                        }
-                    }
-                }
-                RowLayout {
-                    width: rows.width
-                    visible: root.aero && !root.searching && root.group === "PRESETS"
-                    spacing: 6
-                    Rectangle {
-                        Layout.fillWidth: true
-                        implicitHeight: 28
-                        radius: 5
+                    here: root.aero && !root.searching && root.group === "PRESETS"
+                    sourceComponent: Rectangle {
+                        id: presetPicker
+                        implicitHeight: 48
                         color: Theme.bgAlt
                         border.width: 1
                         border.color: Theme.lineDim
-                        TextInput {
-                            id: customPresetInput
+                        radius: 8
+                        RowLayout {
                             anchors.fill: parent
-                            anchors.leftMargin: 8
-                            anchors.rightMargin: 8
-                            verticalAlignment: TextInput.AlignVCenter
-                            text: root.customPresetName
-                            onTextChanged: root.customPresetName = text
-                            color: Theme.fg
-                            font.family: Theme.font
-                            font.pixelSize: Theme.fontSmall
-                            selectByMouse: true
-                            Txt { visible: parent.text === ""; text: "custom preset name"; color: Theme.fgFaint; anchors.verticalCenter: parent.verticalCenter }
+                            anchors.leftMargin: 10
+                            anchors.rightMargin: 6
+                            spacing: 8
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                spacing: 0
+                                Txt {
+                                    Layout.fillWidth: true
+                                    text: root.chosenPreset ? root.chosenPreset.name : "PRESET"
+                                    font.family: Theme.fontDisplay
+                                    font.pixelSize: 17
+                                    elide: Text.ElideRight
+                                }
+                                Txt {
+                                    Layout.fillWidth: true
+                                    text: root.chosenPreset ? root.chosenPreset.about : ""
+                                    color: Theme.fgDim
+                                    font.pixelSize: 10
+                                    elide: Text.ElideRight
+                                }
+                            }
+                            Btn { label: root.presetListOpen ? "CLOSE ▴" : "CHOOSE ▾"; fontSize: 10; onClicked: root.presetListOpen = !root.presetListOpen }
+                            Btn {
+                                label: "APPLY"
+                                fontSize: 10
+                                onClicked: if (root.chosenPreset) Settings.applyPreset(root.chosenPreset)
+                            }
+                            Btn {
+                                label: "REVERT"
+                                fontSize: 10
+                                enabled: Settings.canRevertPreset
+                                onClicked: Settings.revertPreset()
+                            }
                         }
                     }
-                    Btn {
-                        label: "SAVE CURRENT"
-                        fontSize: 10
-                        onClicked: if (Settings.saveCustomPreset(root.customPresetName)) {
-                            root.customPresetName = ""
-                            customPresetInput.text = ""
+                }
+                LaterPage {
+                    width: rows.width
+                    here: root.aero && !root.searching && root.group === "PRESETS"
+                    sourceComponent: RowLayout {
+                        spacing: 6
+                        Rectangle {
+                            Layout.fillWidth: true
+                            implicitHeight: 28
+                            radius: 5
+                            color: Theme.bgAlt
+                            border.width: 1
+                            border.color: Theme.lineDim
+                            TextInput {
+                                id: customPresetInput
+                                anchors.fill: parent
+                                anchors.leftMargin: 8
+                                anchors.rightMargin: 8
+                                verticalAlignment: TextInput.AlignVCenter
+                                text: root.customPresetName
+                                onTextChanged: root.customPresetName = text
+                                color: Theme.fg
+                                font.family: Theme.font
+                                font.pixelSize: Theme.fontSmall
+                                selectByMouse: true
+                                Txt { visible: parent.text === ""; text: "custom preset name"; color: Theme.fgFaint; anchors.verticalCenter: parent.verticalCenter }
+                            }
                         }
-                    }
-                    Btn {
-                        label: "DELETE"
-                        fontSize: 10
-                        danger: true
-                        confirm: true
-                        enabled: presetPicker.chosen && presetPicker.chosen.custom === true
-                        onClicked: if (presetPicker.chosen && Settings.deleteCustomPreset(presetPicker.chosen.name)) root.presetIndex = 0
+                        Btn {
+                            label: "SAVE CURRENT"
+                            fontSize: 10
+                            onClicked: if (Settings.saveCustomPreset(root.customPresetName)) {
+                                root.customPresetName = ""
+                                customPresetInput.text = ""
+                            }
+                        }
+                        Btn {
+                            label: "DELETE"
+                            fontSize: 10
+                            danger: true
+                            confirm: true
+                            enabled: root.chosenPreset && root.chosenPreset.custom === true
+                            onClicked: if (root.chosenPreset && Settings.deleteCustomPreset(root.chosenPreset.name)) root.presetIndex = 0
+                        }
                     }
                 }
                 Txt {
@@ -727,64 +733,66 @@ FloatingPanel {
                     font.pixelSize: 10
                 }
 
-                Column {
+                LaterPage {
                     width: rows.width
-                    visible: root.aero && !root.searching && root.group === "PRESETS" && root.presetListOpen
-                    spacing: 2
-                    Repeater {
-                        model: Settings.presets
-                        Rectangle {
-                            id: presetChoice
-                            required property var modelData
-                            required property int index
-                            visible: !modelData.variantOf || root.presetVariants || modelData.name === Config.presetName
-                            width: parent.width
-                            height: 30
-                            radius: 5
-                            color: index === root.presetIndex ? Theme.accent
-                                : (presetChoiceMouse.containsMouse ? Theme.bgAlt : "transparent")
-                            RowLayout {
-                                anchors.fill: parent
-                                anchors.leftMargin: presetChoice.modelData.variantOf ? 27 : 9      // a variant sits under its family
-                                anchors.rightMargin: 9
-                                Txt {
-                                    Layout.preferredWidth: presetChoice.modelData.variantOf ? 152 : 170
-                                    text: (presetChoice.modelData.variantOf ? "↳ " : "") + presetChoice.modelData.name
-                                    color: presetChoice.index === root.presetIndex ? Theme.onAccent : Theme.fg
-                                    font.bold: true
-                                    font.pixelSize: Theme.fontSmall
-                                    elide: Text.ElideRight
+                    here: root.aero && !root.searching && root.group === "PRESETS" && root.presetListOpen
+                    sourceComponent: Column {
+                        spacing: 2
+                        Repeater {
+                            model: Settings.presets
+                            Rectangle {
+                                id: presetChoice
+                                required property var modelData
+                                required property int index
+                                visible: !modelData.variantOf || root.presetVariants || modelData.name === Config.presetName
+                                width: parent.width
+                                height: 30
+                                radius: 5
+                                color: index === root.presetIndex ? Theme.accent
+                                    : (presetChoiceMouse.containsMouse ? Theme.bgAlt : "transparent")
+                                RowLayout {
+                                    anchors.fill: parent
+                                    anchors.leftMargin: presetChoice.modelData.variantOf ? 27 : 9      // a variant sits under its family
+                                    anchors.rightMargin: 9
+                                    Txt {
+                                        Layout.preferredWidth: presetChoice.modelData.variantOf ? 152 : 170
+                                        text: (presetChoice.modelData.variantOf ? "↳ " : "") + presetChoice.modelData.name
+                                        color: presetChoice.index === root.presetIndex ? Theme.onAccent : Theme.fg
+                                        font.bold: true
+                                        font.pixelSize: Theme.fontSmall
+                                        elide: Text.ElideRight
+                                    }
+                                    Txt {
+                                        Layout.fillWidth: true
+                                        text: presetChoice.modelData.about
+                                        color: presetChoice.index === root.presetIndex ? Theme.onAccent : Theme.fgDim
+                                        font.pixelSize: 10
+                                        elide: Text.ElideRight
+                                    }
                                 }
-                                Txt {
-                                    Layout.fillWidth: true
-                                    text: presetChoice.modelData.about
-                                    color: presetChoice.index === root.presetIndex ? Theme.onAccent : Theme.fgDim
-                                    font.pixelSize: 10
-                                    elide: Text.ElideRight
-                                }
-                            }
-                            MouseArea {
-                                id: presetChoiceMouse
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: {
-                                    root.presetIndex = presetChoice.index
-                                    root.presetListOpen = false
-                                }
-                                onDoubleClicked: {
-                                    root.presetIndex = presetChoice.index
-                                    Settings.applyPreset(presetChoice.modelData)
-                                    root.presetListOpen = false
+                                MouseArea {
+                                    id: presetChoiceMouse
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: {
+                                        root.presetIndex = presetChoice.index
+                                        root.presetListOpen = false
+                                    }
+                                    onDoubleClicked: {
+                                        root.presetIndex = presetChoice.index
+                                        Settings.applyPreset(presetChoice.modelData)
+                                        root.presetListOpen = false
+                                    }
                                 }
                             }
                         }
-                    }
-                    Btn {
-                        flat: true
-                        fontSize: 10
-                        label: root.presetVariants ? "Hide the variants" : "Show the variants"
-                        onClicked: root.presetVariants = !root.presetVariants
+                        Btn {
+                            flat: true
+                            fontSize: 10
+                            label: root.presetVariants ? "Hide the variants" : "Show the variants"
+                            onClicked: root.presetVariants = !root.presetVariants
+                        }
                     }
                 }
                 Txt {
@@ -803,259 +811,279 @@ FloatingPanel {
                     visible: active
                     sourceComponent: Component { LoginTheme {} }
                 }
-                PresetGallery { width: rows.width; visible: !root.aero && !root.searching && root.group === "PRESETS" }
+                LaterPage { width: rows.width; here: !root.aero && !root.searching && root.group === "PRESETS"; sourceComponent: PresetGallery {} }
 
                 // ----------------------------------------------------------- parts and my changes
-                PartsPage { width: rows.width; visible: !root.searching && root.group === "PARTS" }
-                PanelsPage { width: rows.width; visible: !root.searching && root.group === "PANELS" }
-                DefaultAppsPage { width: rows.width; visible: !root.searching && root.group === "DEFAULT APPS" }
-                TerminalAppsPage { width: rows.width; visible: !root.searching && root.group === "TERMINAL APPS" }
-                ConsentsPage { width: rows.width; visible: !root.searching && root.group === "PERMISSIONS" }
-                PinsPicker { width: rows.width; visible: !root.searching && root.group === "DOCK" }
+                LaterPage { width: rows.width; here: !root.searching && root.group === "PARTS"; sourceComponent: PartsPage {} }
+                LaterPage { width: rows.width; here: !root.searching && root.group === "PANELS"; sourceComponent: PanelsPage {} }
+                LaterPage { width: rows.width; here: !root.searching && root.group === "DEFAULT APPS"; sourceComponent: DefaultAppsPage {} }
+                LaterPage { width: rows.width; here: !root.searching && root.group === "TERMINAL APPS"; sourceComponent: TerminalAppsPage {} }
+                LaterPage { width: rows.width; here: !root.searching && root.group === "PERMISSIONS"; sourceComponent: ConsentsPage {} }
+                LaterPage { width: rows.width; here: !root.searching && root.group === "DOCK"; sourceComponent: PinsPicker {} }
                 Loader { width: rows.width; active: !root.searching && root.group === "INPUT"; visible: active; sourceComponent: KeyboardLayouts {} }      // the layouts, by name
-                ChangesPage { width: rows.width; visible: !root.searching && root.group === "MY CHANGES" }
+                LaterPage { width: rows.width; here: !root.searching && root.group === "MY CHANGES"; sourceComponent: ChangesPage {} }
                 // starting over, the one thing that forgets the preset too
-                Rectangle {
-                    visible: !root.aero && !root.searching && root.group === "MY CHANGES"
+                LaterPage {
                     width: rows.width
-                    implicitHeight: startOver.implicitHeight + 24
-                    radius: Theme.radius
-                    color: Theme.bgAlt
-                    border.width: 1
-                    border.color: Theme.lineDim
-                    RowLayout {
-                        id: startOver
-                        x: 14
-                        y: 12
-                        width: parent.width - 28
-                        spacing: 12
-                        ColumnLayout {
-                            Layout.fillWidth: true
-                            spacing: 2
-                            Txt { text: "Start over"; font.pixelSize: Theme.fontNormal }
-                            Txt {
+                    here: !root.aero && !root.searching && root.group === "MY CHANGES"
+                    sourceComponent: Rectangle {
+                        implicitHeight: startOver.implicitHeight + 24
+                        radius: Theme.radius
+                        color: Theme.bgAlt
+                        border.width: 1
+                        border.color: Theme.lineDim
+                        RowLayout {
+                            id: startOver
+                            x: 14
+                            y: 12
+                            width: parent.width - 28
+                            spacing: 12
+                            ColumnLayout {
                                 Layout.fillWidth: true
-                                text: "Forget every setting, the applied preset included, and go back to the shell's built-in defaults "
-                                    + "(config/Config.qml and config/Theme.qml)."
-                                color: Theme.fgDim
-                                font.pixelSize: Math.max(9, Theme.fontSmall - 1)
-                                wrapMode: Text.Wrap
+                                spacing: 2
+                                Txt { text: "Start over"; font.pixelSize: Theme.fontNormal }
+                                Txt {
+                                    Layout.fillWidth: true
+                                    text: "Forget every setting, the applied preset included, and go back to the shell's built-in defaults "
+                                        + "(config/Config.qml and config/Theme.qml)."
+                                    color: Theme.fgDim
+                                    font.pixelSize: Math.max(9, Theme.fontSmall - 1)
+                                    wrapMode: Text.Wrap
+                                }
                             }
-                        }
-                        Btn {
-                            label: "Reset everything"
-                            danger: true
-                            confirm: true
-                            enabled: Settings.changedCount > 0
-                            onClicked: Settings.resetAll()
+                            Btn {
+                                label: "Reset everything"
+                                danger: true
+                                confirm: true
+                                enabled: Settings.changedCount > 0
+                                onClicked: Settings.resetAll()
+                            }
                         }
                     }
                 }
 
                 // ----------------------------------------------------------- custom CONTROL blocks
-                ControlBlockEditor {
+                LaterPage {
                     width: rows.width
-                    visible: !root.searching && root.group === "COMMANDS"
+                    here: !root.searching && root.group === "COMMANDS"
+                    sourceComponent: ControlBlockEditor {
+                    }
                 }
 
                 Loader { width: rows.width; active: !root.searching && root.group === "COLORS"; visible: active; sourceComponent: OwnPalettes {} }      // your own, kept by name
                 // the catalogue of colour schemes, looked through and installed from here (opened by "Find more…")
                 Loader { width: rows.width; active: root.browsingColours && !root.searching && root.group === "COLORS"; visible: active
-                         sourceComponent: CatalogueBrowser { kind: "colours"; onInstalled: schemeGallery.refresh() } }
+                         sourceComponent: CatalogueBrowser { kind: "colours"; onInstalled: if (schemePage.item) schemePage.item.refresh() } }
 
                 // ----------------------------------------------------------- colour import
-                Row {
+                LaterPage {
                     width: rows.width
-                    visible: root.aero && !root.searching && root.group === "COLORS"
-                    spacing: 6
-                    Btn { label: "IMPORT KDE SCHEME"; fontSize: 10; onClicked: Settings.importPalette("kde") }
-                    Btn { label: "FROM WALLPAPER"; fontSize: 10; onClicked: Themes.fromWallpaper() }
-                    Btn { label: root.browsingColours ? "CLOSE THE CATALOGUE" : "FIND MORE…"; fontSize: 10; active: root.browsingColours; onClicked: root.browsingColours = !root.browsingColours }
-                    Btn { label: "SCHEMES FOLDER"; fontSize: 10; onClicked: root.openSchemes() }
-                    Txt {
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: Settings.paletteStatus
-                        color: Theme.fgDim
-                        font.pixelSize: 10
+                    here: root.aero && !root.searching && root.group === "COLORS"
+                    sourceComponent: Row {
+                        spacing: 6
+                        Btn { label: "IMPORT KDE SCHEME"; fontSize: 10; onClicked: Settings.importPalette("kde") }
+                        Btn { label: "FROM WALLPAPER"; fontSize: 10; onClicked: Themes.fromWallpaper() }
+                        Btn { label: root.browsingColours ? "CLOSE THE CATALOGUE" : "FIND MORE…"; fontSize: 10; active: root.browsingColours; onClicked: root.browsingColours = !root.browsingColours }
+                        Btn { label: "SCHEMES FOLDER"; fontSize: 10; onClicked: root.openSchemes() }
+                        Txt {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: Settings.paletteStatus
+                            color: Theme.fgDim
+                            font.pixelSize: 10
+                        }
                     }
                 }
 
-                SettingCard {
+                LaterPage {
                     width: rows.width
-                    visible: !root.aero && !root.searching && root.group === "COLORS"
-                    SettingAction {
-                        title: "Import a palette"
-                        note: Settings.paletteStatus !== "" ? Settings.paletteStatus : "Take the colours from KDE's colour scheme or from the wallpaper"
-                        Btn { label: "KDE scheme"; onClicked: Settings.importPalette("kde") }
-                        Btn { label: "Wallpaper"; onClicked: Themes.fromWallpaper() }
-                    }
-                    SettingAction {
-                        title: "More colour schemes"
-                        note: "Browse the community catalogue; a scheme saved into the schemes folder shows in the list above"
-                        Btn { label: root.browsingColours ? "Close the catalogue" : "Find more…"; active: root.browsingColours; onClicked: root.browsingColours = !root.browsingColours }
-                        Btn { label: "Schemes folder"; onClicked: root.openSchemes() }
+                    here: !root.aero && !root.searching && root.group === "COLORS"
+                    sourceComponent: SettingCard {
+                        SettingAction {
+                            title: "Import a palette"
+                            note: Settings.paletteStatus !== "" ? Settings.paletteStatus : "Take the colours from KDE's colour scheme or from the wallpaper"
+                            Btn { label: "KDE scheme"; onClicked: Settings.importPalette("kde") }
+                            Btn { label: "Wallpaper"; onClicked: Themes.fromWallpaper() }
+                        }
+                        SettingAction {
+                            title: "More colour schemes"
+                            note: "Browse the community catalogue; a scheme saved into the schemes folder shows in the list above"
+                            Btn { label: root.browsingColours ? "Close the catalogue" : "Find more…"; active: root.browsingColours; onClicked: root.browsingColours = !root.browsingColours }
+                            Btn { label: "Schemes folder"; onClicked: root.openSchemes() }
+                        }
                     }
                 }
 
                 // ----------------------------------------------------------- the desktop picture: the preset's or yours
-                SettingCard {
+                LaterPage {
                     width: rows.width
-                    visible: !root.searching && root.group === "WALLPAPER"
-                    SettingAction {
-                        title: "Desktop picture"
-                        note: Wallpaper.shown === "" ? "None: the desktop shows the preset's background colour"
-                            : Wallpaper.shown === Wallpaper.presetPicture ? "The preset's own picture (" + Config.presetWallpaper + "); a wallpaper you choose replaces it"
-                            : "Your own: " + Wallpaper.shown.replace(Wallpaper.home, "~")
-                        Btn {
-                            label: "Use the preset's picture"
-                            visible: Wallpaper.presetPicture !== "" && Wallpaper.shown !== Wallpaper.presetPicture
-                            onClicked: Wallpaper.usePresetPicture(true)
-                        }
-                        Btn {
-                            label: "Use mine"
-                            visible: Wallpaper.current !== "" && Wallpaper.shown === Wallpaper.presetPicture
-                            onClicked: Wallpaper.usePresetPicture(false)
+                    here: !root.searching && root.group === "WALLPAPER"
+                    sourceComponent: SettingCard {
+                        SettingAction {
+                            title: "Desktop picture"
+                            note: Wallpaper.shown === "" ? "None: the desktop shows the preset's background colour"
+                                : Wallpaper.shown === Wallpaper.presetPicture ? "The preset's own picture (" + Config.presetWallpaper + "); a wallpaper you choose replaces it"
+                                : "Your own: " + Wallpaper.shown.replace(Wallpaper.home, "~")
+                            Btn {
+                                label: "Use the preset's picture"
+                                visible: Wallpaper.presetPicture !== "" && Wallpaper.shown !== Wallpaper.presetPicture
+                                onClicked: Wallpaper.usePresetPicture(true)
+                            }
+                            Btn {
+                                label: "Use mine"
+                                visible: Wallpaper.current !== "" && Wallpaper.shown === Wallpaper.presetPicture
+                                onClicked: Wallpaper.usePresetPicture(false)
+                            }
                         }
                     }
                 }
 
                 // ----------------------------------------------------------- your picture (CONTROL's greeting, the launcher)
-                SettingCard {
+                LaterPage {
                     width: rows.width
-                    visible: !root.searching && root.group === "LOOK"
-                    SettingAction {
-                        title: "Your picture"
-                        note: Avatar.status !== "" ? Avatar.status
-                            : Avatar.chosen ? "Your own picture · a copy is kept in the shell's state folder"
-                            : Avatar.path !== "" ? "From " + Avatar.path.replace(Avatar.home, "~")
-                            : "None yet: your initial stands in. Choose a picture, or set ~/.face"
-                        noteColor: Avatar.status !== "" ? Theme.critical : Theme.fgDim
-                        AvatarDisc { size: 36; interactive: true; onClicked: Avatar.pick() }
-                        Btn { label: "Choose…"; onClicked: Avatar.pick() }
-                        Btn { label: "Automatic"; visible: Avatar.chosen; onClicked: Avatar.clear() }
+                    here: !root.searching && root.group === "LOOK"
+                    sourceComponent: SettingCard {
+                        SettingAction {
+                            title: "Your picture"
+                            note: Avatar.status !== "" ? Avatar.status
+                                : Avatar.chosen ? "Your own picture · a copy is kept in the shell's state folder"
+                                : Avatar.path !== "" ? "From " + Avatar.path.replace(Avatar.home, "~")
+                                : "None yet: your initial stands in. Choose a picture, or set ~/.face"
+                            noteColor: Avatar.status !== "" ? Theme.critical : Theme.fgDim
+                            AvatarDisc { size: 36; interactive: true; onClicked: Avatar.pick() }
+                            Btn { label: "Choose…"; onClicked: Avatar.pick() }
+                            Btn { label: "Automatic"; visible: Avatar.chosen; onClicked: Avatar.clear() }
+                        }
                     }
                 }
 
                 // ----------------------------------------------------------- every icon theme, by its own pictures
-                IconThemeGallery {
+                LaterPage {
                     width: rows.width
-                    visible: !root.searching && root.group === "ICONS"
+                    here: !root.searching && root.group === "ICONS"
+                    sourceComponent: IconThemeGallery {
+                    }
                 }
 
                 // ----------------------------------------------------------- every KDE colour scheme, as a picture
-                KdeSchemeGallery {
-                    id: schemeGallery
+                LaterPage {
+                    id: schemePage
                     width: rows.width
-                    visible: !root.searching && root.group === "COLORS"
+                    here: !root.searching && root.group === "COLORS"
+                    sourceComponent: KdeSchemeGallery {
+                    }
                 }
 
                 // ----------------------------------------------------------- colour packs
-                Column {
+                LaterPage {
                     width: rows.width
-                    visible: !root.aero && !root.searching && root.group === "THEMES"
-                    spacing: 6
-                    Txt { leftPadding: 2; text: "Colour pack"; color: Theme.fgDim; font.pixelSize: Theme.fontSmall; font.bold: true }
-                    SettingCard {
-                        width: parent.width
-                        SettingAction {
-                            title: Themes.current === "" ? "No pack chosen" : Themes.current
-                            note: {
-                                const p = Themes.packs.find(x => x.name === Themes.current)
-                                return Pages.sentence(p ? p.about : "a pack only replaces the colours; shapes, effects and icons stay as they are")
+                    here: !root.aero && !root.searching && root.group === "THEMES"
+                    sourceComponent: Column {
+                        spacing: 6
+                        Txt { leftPadding: 2; text: "Colour pack"; color: Theme.fgDim; font.pixelSize: Theme.fontSmall; font.bold: true }
+                        SettingCard {
+                            width: parent.width
+                            SettingAction {
+                                title: Themes.current === "" ? "No pack chosen" : Themes.current
+                                note: {
+                                    const p = Themes.packs.find(x => x.name === Themes.current)
+                                    return Pages.sentence(p ? p.about : "a pack only replaces the colours; shapes, effects and icons stay as they are")
+                                }
+                                Btn { label: "‹"; onClicked: Themes.next(-1); Accessible.name: "Previous pack" }
+                                Btn { label: "›"; onClicked: Themes.next(1); Accessible.name: "Next pack" }
+                                SettingCombo {
+                                    Layout.preferredWidth: 200
+                                    text: Themes.current === "" ? "Choose a pack" : Themes.current
+                                    open: root.themeListOpen
+                                    onToggled: root.themeListOpen = !root.themeListOpen
+                                }
                             }
-                            Btn { label: "‹"; onClicked: Themes.next(-1); Accessible.name: "Previous pack" }
-                            Btn { label: "›"; onClicked: Themes.next(1); Accessible.name: "Next pack" }
-                            SettingCombo {
-                                Layout.preferredWidth: 200
-                                text: Themes.current === "" ? "Choose a pack" : Themes.current
-                                open: root.themeListOpen
-                                onToggled: root.themeListOpen = !root.themeListOpen
+                            Flow {
+                                visible: root.themeListOpen
+                                x: 14
+                                width: parent.width - 28
+                                spacing: 4
+                                bottomPadding: 12
+                                Repeater {
+                                    model: !root.aero && root.group === "THEMES" && root.themeListOpen ? Themes.packs : []
+                                    Btn {
+                                        required property var modelData
+                                        label: modelData.name
+                                        active: Themes.current === modelData.name
+                                        onClicked: { Themes.apply(modelData.name); root.themeListOpen = false }
+                                    }
+                                }
+                            }
+                            SettingAction {
+                                separator: true
+                                title: "Palette from the wallpaper"
+                                note: "Make a pack out of the colours of the current wallpaper"
+                                Btn { label: "Make palette"; onClicked: Themes.fromWallpaper() }
+                            }
+                            SettingAction {
+                                separator: true
+                                title: "Send to applications now"
+                                note: Themes.status !== "" ? Pages.sentence(Themes.status) : "Write the colours out to the applications that follow the theme"
+                                Btn { label: "Send now"; onClicked: Themes.push() }
                             }
                         }
+                        Item { width: 1; height: 2 }
+                    }
+                }
+                LaterPage {
+                    width: rows.width
+                    here: root.aero && !root.searching && root.group === "THEMES"
+                    sourceComponent: Column {
+                        spacing: 6
+
+                        Btn {
+                            label: (Themes.current === "" ? "SELECT COLORSCHEME" : Themes.current) + (root.themeListOpen ? "  ▴" : "  ▾")
+                            fontSize: 10
+                            active: root.themeListOpen
+                            onClicked: root.themeListOpen = !root.themeListOpen
+                        }
                         Flow {
-                            visible: root.themeListOpen
-                            x: 14
-                            width: parent.width - 28
+                            width: parent.width
                             spacing: 4
-                            bottomPadding: 12
+                            visible: root.themeListOpen
                             Repeater {
-                                model: !root.aero && root.group === "THEMES" && root.themeListOpen ? Themes.packs : []
+                                model: root.group === "THEMES" && root.themeListOpen ? Themes.packs : []
                                 Btn {
                                     required property var modelData
                                     label: modelData.name
+                                    fontSize: 10
                                     active: Themes.current === modelData.name
-                                    onClicked: { Themes.apply(modelData.name); root.themeListOpen = false }
+                                    onClicked: {
+                                        Themes.apply(modelData.name)
+                                        root.themeListOpen = false
+                                    }
                                 }
                             }
                         }
-                        SettingAction {
-                            separator: true
-                            title: "Palette from the wallpaper"
-                            note: "Make a pack out of the colours of the current wallpaper"
-                            Btn { label: "Make palette"; onClicked: Themes.fromWallpaper() }
-                        }
-                        SettingAction {
-                            separator: true
-                            title: "Send to applications now"
-                            note: Themes.status !== "" ? Pages.sentence(Themes.status) : "Write the colours out to the applications that follow the theme"
-                            Btn { label: "Send now"; onClicked: Themes.push() }
-                        }
-                    }
-                    Item { width: 1; height: 2 }
-                }
-                Column {
-                    width: rows.width
-                    visible: root.aero && !root.searching && root.group === "THEMES"
-                    spacing: 6
-
-                    Btn {
-                        label: (Themes.current === "" ? "SELECT COLORSCHEME" : Themes.current) + (root.themeListOpen ? "  ▴" : "  ▾")
-                        fontSize: 10
-                        active: root.themeListOpen
-                        onClicked: root.themeListOpen = !root.themeListOpen
-                    }
-                    Flow {
-                        width: parent.width
-                        spacing: 4
-                        visible: root.themeListOpen
-                        Repeater {
-                            model: root.group === "THEMES" && root.themeListOpen ? Themes.packs : []
-                            Btn {
-                                required property var modelData
-                                label: modelData.name
-                                fontSize: 10
-                                active: Themes.current === modelData.name
-                                onClicked: {
-                                    Themes.apply(modelData.name)
-                                    root.themeListOpen = false
-                                }
-                            }
-                        }
-                    }
-                    Txt {
-                        width: parent.width
-                        text: {
-                            const p = Themes.packs.find(x => x.name === Themes.current)
-                            return p ? p.about : "a pack only replaces the colours — geometry, CRT and icons stay as they are"
-                        }
-                        color: Theme.fgDim
-                        font.pixelSize: Theme.fontSmall
-                        wrapMode: Text.Wrap
-                    }
-                    Row {
-                        spacing: 6
-                        Btn { label: "CYCLE ▸"; fontSize: 10; onClicked: Themes.next(1) }
-                        Btn { label: "◂ BACK"; fontSize: 10; onClicked: Themes.next(-1) }
-                        Btn { label: "FROM WALLPAPER"; fontSize: 10; onClicked: Themes.fromWallpaper() }
-                        Btn { label: "PUSH OUT NOW"; fontSize: 10; onClicked: Themes.push() }
                         Txt {
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: Themes.status
-                            color: Theme.fgFaint
-                            font.pixelSize: 10
+                            width: parent.width
+                            text: {
+                                const p = Themes.packs.find(x => x.name === Themes.current)
+                                return p ? p.about : "a pack only replaces the colours — geometry, CRT and icons stay as they are"
+                            }
+                            color: Theme.fgDim
+                            font.pixelSize: Theme.fontSmall
+                            wrapMode: Text.Wrap
                         }
+                        Row {
+                            spacing: 6
+                            Btn { label: "CYCLE ▸"; fontSize: 10; onClicked: Themes.next(1) }
+                            Btn { label: "◂ BACK"; fontSize: 10; onClicked: Themes.next(-1) }
+                            Btn { label: "FROM WALLPAPER"; fontSize: 10; onClicked: Themes.fromWallpaper() }
+                            Btn { label: "PUSH OUT NOW"; fontSize: 10; onClicked: Themes.push() }
+                            Txt {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: Themes.status
+                                color: Theme.fgFaint
+                                font.pixelSize: 10
+                            }
+                        }
+                        Item { width: 1; height: 4 }
                     }
-                    Item { width: 1; height: 4 }
                 }
 
                 // ----------------------------------------------------------- wallpapers
@@ -1114,38 +1142,42 @@ FloatingPanel {
                         }
                     }
                 }
-                SettingCard {
+                LaterPage {
                     width: rows.width
-                    visible: !root.aero && !root.searching && root.group === "WALLPAPER"
-                    SettingAction {
-                        title: Wallpaper.current !== "" ? Wallpaper.current.split("/").pop() : "No wallpaper"
-                        note: Wallpaper.status !== "" ? Wallpaper.status : Wallpaper.files.length + " images in the folder"
-                        Btn { label: "Random"; onClicked: Wallpaper.random() }
-                        Btn { label: "Rescan"; onClicked: Wallpaper.refresh() }
-                        Btn { label: "Palette from this one"; onClicked: Themes.fromWallpaper() }
-                        Btn { label: Config.wallpaperThemeOpposite ? "Contrast: other side" : "Contrast: same side"; active: Config.wallpaperThemeOpposite; onClicked: Settings.set(Settings.schema.find(i => i.key === "wallpaperThemeOpposite"), !Config.wallpaperThemeOpposite) }      // which side the colours take against the picture
-                    }
-                }
-                Column {
-                    width: rows.width
-                    visible: root.aero && !root.searching && root.group === "WALLPAPER"
-                    spacing: 6
-
-                    Row {
-                        spacing: 6
-                        Btn { label: "RANDOM"; fontSize: 10; onClicked: Wallpaper.random() }
-                        Btn { label: "RESCAN"; fontSize: 10; onClicked: Wallpaper.refresh() }
-                        Btn { label: "PALETTE FROM THIS ONE"; fontSize: 10; onClicked: Themes.fromWallpaper() }
-                        Btn { label: Config.wallpaperThemeOpposite ? "CONTRAST: OTHER SIDE" : "CONTRAST: SAME SIDE"; fontSize: 10; active: Config.wallpaperThemeOpposite; onClicked: Settings.set(Settings.schema.find(i => i.key === "wallpaperThemeOpposite"), !Config.wallpaperThemeOpposite) }      // which side the colours take against the picture
-                        Txt {
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: Wallpaper.files.length + " images  ·  " + (Wallpaper.status || Wallpaper.current.split("/").pop())
-                            color: Theme.fgFaint
-                            font.pixelSize: 10
+                    here: !root.aero && !root.searching && root.group === "WALLPAPER"
+                    sourceComponent: SettingCard {
+                        SettingAction {
+                            title: Wallpaper.current !== "" ? Wallpaper.current.split("/").pop() : "No wallpaper"
+                            note: Wallpaper.status !== "" ? Wallpaper.status : Wallpaper.files.length + " images in the folder"
+                            Btn { label: "Random"; onClicked: Wallpaper.random() }
+                            Btn { label: "Rescan"; onClicked: Wallpaper.refresh() }
+                            Btn { label: "Palette from this one"; onClicked: Themes.fromWallpaper() }
+                            Btn { label: Config.wallpaperThemeOpposite ? "Contrast: other side" : "Contrast: same side"; active: Config.wallpaperThemeOpposite; onClicked: Settings.set(Settings.schema.find(i => i.key === "wallpaperThemeOpposite"), !Config.wallpaperThemeOpposite) }      // which side the colours take against the picture
                         }
                     }
-                    Loader { width: parent.width; active: parent.visible; sourceComponent: wallpaperGrid }
-                    Item { width: 1; height: 4 }
+                }
+                LaterPage {
+                    width: rows.width
+                    here: root.aero && !root.searching && root.group === "WALLPAPER"
+                    sourceComponent: Column {
+                        spacing: 6
+
+                        Row {
+                            spacing: 6
+                            Btn { label: "RANDOM"; fontSize: 10; onClicked: Wallpaper.random() }
+                            Btn { label: "RESCAN"; fontSize: 10; onClicked: Wallpaper.refresh() }
+                            Btn { label: "PALETTE FROM THIS ONE"; fontSize: 10; onClicked: Themes.fromWallpaper() }
+                            Btn { label: Config.wallpaperThemeOpposite ? "CONTRAST: OTHER SIDE" : "CONTRAST: SAME SIDE"; fontSize: 10; active: Config.wallpaperThemeOpposite; onClicked: Settings.set(Settings.schema.find(i => i.key === "wallpaperThemeOpposite"), !Config.wallpaperThemeOpposite) }      // which side the colours take against the picture
+                            Txt {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: Wallpaper.files.length + " images  ·  " + (Wallpaper.status || Wallpaper.current.split("/").pop())
+                                color: Theme.fgFaint
+                                font.pixelSize: 10
+                            }
+                        }
+                        Loader { width: parent.width; active: parent.visible; sourceComponent: wallpaperGrid }
+                        Item { width: 1; height: 4 }
+                    }
                 }
 
                 Loader {
@@ -1159,9 +1191,11 @@ FloatingPanel {
                     Component { id: displayPage; DisplaySettings {} }
                 }
 
-                PluginManager {
+                LaterPage {
                     width: rows.width
-                    visible: !root.searching && root.group === "PLUGINS"
+                    here: !root.searching && root.group === "PLUGINS"
+                    sourceComponent: PluginManager {
+                    }
                 }
 
                 // ----------------------------------------------------------- the Control Panel's rows (aero)
@@ -1340,13 +1374,15 @@ FloatingPanel {
                     }
                 }
 
-                Column {
+                LaterPage {
                     width: rows.width
-                    visible: !root.aero && !root.searching && root.group === "WALLPAPER"
-                    spacing: 6
-                    topPadding: 4
-                    Txt { leftPadding: 2; text: "In the folder"; color: Theme.fgDim; font.pixelSize: Theme.fontSmall; font.bold: true }
-                    Loader { width: parent.width; active: parent.visible; sourceComponent: wallpaperGrid }
+                    here: !root.aero && !root.searching && root.group === "WALLPAPER"
+                    sourceComponent: Column {
+                        spacing: 6
+                        topPadding: 4
+                        Txt { leftPadding: 2; text: "In the folder"; color: Theme.fgDim; font.pixelSize: Theme.fontSmall; font.bold: true }
+                        Loader { width: parent.width; active: parent.visible; sourceComponent: wallpaperGrid }
+                    }
                 }
 
                 Txt {
@@ -1359,247 +1395,249 @@ FloatingPanel {
                 }
 
                 // ----------------------------------------------------------- shortcuts
-                Item {
+                LaterPage {
                     width: rows.width
-                    visible: !root.searching && root.group === "SHORTCUTS"
-                    implicitHeight: visible ? (root.aero ? keys.implicitHeight : ownKeys.implicitHeight) : 0
-                    focus: root.capturing !== -1
+                    here: !root.searching && root.group === "SHORTCUTS"
+                    sourceComponent: Item {
+                        implicitHeight: visible ? (root.aero ? keys.implicitHeight : ownKeys.implicitHeight) : 0
+                        focus: root.capturing !== -1
 
-                    Keys.onPressed: ev => {
-                        if (root.capturing === -1) return
-                        if (ev.key === Qt.Key_Escape) { root.capturing = -1; ev.accepted = true; return }
-                        const combo = root.keyName(ev)
-                        if (combo !== "") root.captured(combo)
-                        ev.accepted = true
-                    }
-                    onVisibleChanged: if (!visible) root.capturing = -1
+                        Keys.onPressed: ev => {
+                            if (root.capturing === -1) return
+                            if (ev.key === Qt.Key_Escape) { root.capturing = -1; ev.accepted = true; return }
+                            const combo = root.keyName(ev)
+                            if (combo !== "") root.captured(combo)
+                            ev.accepted = true
+                        }
+                        onVisibleChanged: if (!visible) root.capturing = -1
 
-                    // outside the Control Panel: your bindings as rows (what it does, then its keys), and a row to add one
-                    Column {
-                        id: ownKeys
-                        visible: !root.aero
-                        width: parent.width
-                        spacing: 6
-
-                        SettingCard {
+                        // outside the Control Panel: your bindings as rows (what it does, then its keys), and a row to add one
+                        Column {
+                            id: ownKeys
+                            visible: !root.aero
                             width: parent.width
-                            SettingAction {
-                                visible: Shortcuts.binds.length === 0
-                                title: "No shortcuts of your own yet"
-                                note: "Add one below"
-                            }
-                            Repeater {
-                                model: root.aero ? [] : Shortcuts.binds
-                                Column {
-                                    required property var modelData
-                                    required property int index
-                                    width: parent.width
-                                    SettingAction {
-                                        separator: index > 0
-                                        title: Pages.sentence(Shortcuts.actionLabel(modelData.action))
-                                        Btn {
-                                            label: root.capturing === index ? "Press keys…" : modelData.key
-                                            active: root.capturing === index
-                                            Accessible.name: "Change the keys of " + Shortcuts.actionLabel(modelData.action)
-                                            onClicked: { root.captureHint = ""; root.capturing = index; capture.forceActiveFocus() }
+                            spacing: 6
+
+                            SettingCard {
+                                width: parent.width
+                                SettingAction {
+                                    visible: Shortcuts.binds.length === 0
+                                    title: "No shortcuts of your own yet"
+                                    note: "Add one below"
+                                }
+                                Repeater {
+                                    model: root.aero ? [] : Shortcuts.binds
+                                    Column {
+                                        required property var modelData
+                                        required property int index
+                                        width: parent.width
+                                        SettingAction {
+                                            separator: index > 0
+                                            title: Pages.sentence(Shortcuts.actionLabel(modelData.action))
+                                            Btn {
+                                                label: root.capturing === index ? "Press keys…" : modelData.key
+                                                active: root.capturing === index
+                                                Accessible.name: "Change the keys of " + Shortcuts.actionLabel(modelData.action)
+                                                onClicked: { root.captureHint = ""; root.capturing = index; capture.forceActiveFocus() }
+                                            }
+                                            Btn {
+                                                label: "Action ▾"
+                                                flat: true
+                                                active: root.picking === index
+                                                onClicked: root.picking = root.picking === index ? -3 : index
+                                            }
+                                            Btn {
+                                                label: "✕"
+                                                flat: true
+                                                danger: true
+                                                Accessible.name: "Remove"
+                                                onClicked: Shortcuts.removeAt(index)
+                                            }
                                         }
-                                        Btn {
-                                            label: "Action ▾"
-                                            flat: true
-                                            active: root.picking === index
-                                            onClicked: root.picking = root.picking === index ? -3 : index
+                                        ActionPicker {
+                                            x: 14
+                                            width: parent.width - 28
+                                            visible: root.picking === index
+                                            onPicked: a => { Shortcuts.setAction(index, a); root.picking = -3 }
                                         }
-                                        Btn {
-                                            label: "✕"
-                                            flat: true
-                                            danger: true
-                                            Accessible.name: "Remove"
-                                            onClicked: Shortcuts.removeAt(index)
-                                        }
-                                    }
-                                    ActionPicker {
-                                        x: 14
-                                        width: parent.width - 28
-                                        visible: root.picking === index
-                                        onPicked: a => { Shortcuts.setAction(index, a); root.picking = -3 }
-                                    }
-                                    Item { width: 1; height: root.picking === index ? 10 : 0 }
-                                }
-                            }
-                        }
-
-                        Txt { leftPadding: 2; topPadding: 6; text: "Add a shortcut"; color: Theme.fgDim; font.pixelSize: Theme.fontSmall; font.bold: true }
-                        SettingCard {
-                            width: parent.width
-                            SettingAction {
-                                title: Pages.sentence(Shortcuts.actionLabel(root.pendingAction))
-                                note: root.pendingKey !== "" ? "On " + root.pendingKey : "Choose what it does, then press Set keys and the keys"
-                                Btn {
-                                    label: "Action ▾"
-                                    flat: true
-                                    active: root.picking === -2
-                                    onClicked: root.picking = root.picking === -2 ? -3 : -2
-                                }
-                                Btn {
-                                    label: root.capturing === -2 ? "Press keys…" : (root.pendingKey || "Set keys")
-                                    active: root.capturing === -2
-                                    onClicked: { root.captureHint = ""; root.capturing = -2; capture.forceActiveFocus() }
-                                }
-                                Btn {
-                                    label: "Add"
-                                    enabled: root.pendingKey !== ""
-                                    onClicked: { Shortcuts.add(root.pendingKey, root.pendingAction); root.pendingKey = "" }
-                                }
-                            }
-                            ActionPicker {
-                                x: 14
-                                width: parent.width - 28
-                                visible: root.picking === -2
-                                onPicked: a => { root.pendingAction = a; root.picking = -3 }
-                            }
-                            Item { width: 1; height: root.picking === -2 ? 10 : 0 }
-                        }
-
-                        Txt {
-                            width: parent.width
-                            visible: root.captureHint !== ""
-                            wrapMode: Text.Wrap
-                            text: root.captureHint
-                            color: Theme.amber
-                            font.pixelSize: Theme.fontSmall
-                        }
-                        Txt {
-                            width: parent.width
-                            wrapMode: Text.Wrap
-                            color: Theme.fgFaint
-                            font.pixelSize: Math.max(9, Theme.fontSmall - 1)
-                            text: (Compositor.nativeSession
-                                ? "They are written into the compositor's generated key bindings, next to the session's own keys, "
-                                : "They are registered in KWin (System Settings → Shortcuts → KWin shows them too) by a small generated script, ")
-                                + "so they work everywhere, not only over the shell."
-                                + (Shortcuts.status !== "" ? "  " + (Compositor.nativeSession ? "labwc: " : "KWin: ") + Shortcuts.status : "")
-                        }
-                    }
-
-                    Column {
-                        id: keys
-                        visible: root.aero
-                        width: parent.width
-                        spacing: 4
-
-                        Txt {
-                            width: parent.width
-                            wrapMode: Text.Wrap
-                            color: Theme.fgDim
-                            font.pixelSize: Theme.fontSmall
-                            text: Compositor.nativeSession
-                                ? "your own global shortcuts. They are written into the compositor's generated key bindings, next to "
-                                + "the session's own keys, so they work everywhere, not only over the shell."
-                                : "your own global shortcuts. They are registered in KWin (System Settings → Shortcuts → KWin "
-                                + "shows them too) by a small generated script, so they work everywhere, not only over the shell."
-                        }
-
-                        // --- new binding
-                        Rectangle {
-                            width: parent.width
-                            implicitHeight: 32
-                            color: Theme.bgAlt
-                            border.width: 1
-                            border.color: Theme.lineDim
-
-                            RowLayout {
-                                anchors.fill: parent
-                                anchors.margins: 4
-                                spacing: 6
-                                Btn {
-                                    label: root.capturing === -2 ? "PRESS KEYS…" : (root.pendingKey || "SET KEY")
-                                    fontSize: 10
-                                    active: root.capturing === -2
-                                    onClicked: { root.captureHint = ""; root.capturing = -2; capture.forceActiveFocus() }
-                                }
-                                Btn {
-                                    Layout.fillWidth: true
-                                    label: Shortcuts.actionLabel(root.pendingAction)
-                                    fontSize: 10
-                                    onClicked: root.picking = root.picking === -2 ? -3 : -2
-                                }
-                                Btn {
-                                    label: "ADD"
-                                    fontSize: 10
-                                    enabled: root.pendingKey !== ""
-                                    onClicked: {
-                                        Shortcuts.add(root.pendingKey, root.pendingAction)
-                                        root.pendingKey = ""
+                                        Item { width: 1; height: root.picking === index ? 10 : 0 }
                                     }
                                 }
                             }
-                        }
 
-                        // --- action picker for the new binding
-                        ActionPicker {
-                            width: parent.width
-                            visible: root.picking === -2
-                            onPicked: a => { root.pendingAction = a; root.picking = -3 }
-                        }
-
-                        // --- existing bindings
-                        Repeater {
-                            model: root.aero ? Shortcuts.binds : []
-                            Column {
-                                required property var modelData
-                                required property int index
-                                width: keys.width
-                                spacing: 2
-
-                                Rectangle {
-                                    width: parent.width
-                                    implicitHeight: 28
-                                    color: "transparent"
-                                    RowLayout {
-                                        anchors.fill: parent
-                                        anchors.rightMargin: 4
-                                        spacing: 6
-                                        Btn {
-                                            label: root.capturing === index ? "PRESS KEYS…" : modelData.key
-                                            fontSize: 10
-                                            active: root.capturing === index
-                                            onClicked: { root.capturing = index; capture.forceActiveFocus() }
-                                        }
-                                        Btn {
-                                            Layout.fillWidth: true
-                                            label: Shortcuts.actionLabel(modelData.action)
-                                            fontSize: 10
-                                            onClicked: root.picking = root.picking === index ? -3 : index
-                                        }
-                                        Btn { label: "✕"; fontSize: 10; danger: true; onClicked: Shortcuts.removeAt(index) }
+                            Txt { leftPadding: 2; topPadding: 6; text: "Add a shortcut"; color: Theme.fgDim; font.pixelSize: Theme.fontSmall; font.bold: true }
+                            SettingCard {
+                                width: parent.width
+                                SettingAction {
+                                    title: Pages.sentence(Shortcuts.actionLabel(root.pendingAction))
+                                    note: root.pendingKey !== "" ? "On " + root.pendingKey : "Choose what it does, then press Set keys and the keys"
+                                    Btn {
+                                        label: "Action ▾"
+                                        flat: true
+                                        active: root.picking === -2
+                                        onClicked: root.picking = root.picking === -2 ? -3 : -2
+                                    }
+                                    Btn {
+                                        label: root.capturing === -2 ? "Press keys…" : (root.pendingKey || "Set keys")
+                                        active: root.capturing === -2
+                                        onClicked: { root.captureHint = ""; root.capturing = -2; capture.forceActiveFocus() }
+                                    }
+                                    Btn {
+                                        label: "Add"
+                                        enabled: root.pendingKey !== ""
+                                        onClicked: { Shortcuts.add(root.pendingKey, root.pendingAction); root.pendingKey = "" }
                                     }
                                 }
                                 ActionPicker {
-                                    width: parent.width
-                                    visible: root.picking === index
-                                    onPicked: a => { Shortcuts.setAction(index, a); root.picking = -3 }
+                                    x: 14
+                                    width: parent.width - 28
+                                    visible: root.picking === -2
+                                    onPicked: a => { root.pendingAction = a; root.picking = -3 }
                                 }
+                                Item { width: 1; height: root.picking === -2 ? 10 : 0 }
+                            }
+
+                            Txt {
+                                width: parent.width
+                                visible: root.captureHint !== ""
+                                wrapMode: Text.Wrap
+                                text: root.captureHint
+                                color: Theme.amber
+                                font.pixelSize: Theme.fontSmall
+                            }
+                            Txt {
+                                width: parent.width
+                                wrapMode: Text.Wrap
+                                color: Theme.fgFaint
+                                font.pixelSize: Math.max(9, Theme.fontSmall - 1)
+                                text: (Compositor.nativeSession
+                                    ? "They are written into the compositor's generated key bindings, next to the session's own keys, "
+                                    : "They are registered in KWin (System Settings → Shortcuts → KWin shows them too) by a small generated script, ")
+                                    + "so they work everywhere, not only over the shell."
+                                    + (Shortcuts.status !== "" ? "  " + (Compositor.nativeSession ? "labwc: " : "KWin: ") + Shortcuts.status : "")
                             }
                         }
 
-                        Txt {
+                        Column {
+                            id: keys
+                            visible: root.aero
                             width: parent.width
-                            visible: root.captureHint !== ""
-                            wrapMode: Text.Wrap
-                            text: root.captureHint
-                            color: Theme.amber
-                            font.pixelSize: Theme.fontSmall
-                        }
-                        Txt {
-                            width: parent.width
-                            visible: Shortcuts.status !== ""
-                            text: (Compositor.nativeSession ? "labwc: " : "kwin: ") + Shortcuts.status
-                            color: Theme.fgFaint
-                            font.pixelSize: 10
-                        }
-                    }
+                            spacing: 4
 
-                    Item { id: capture; anchors.fill: parent; focus: true }
+                            Txt {
+                                width: parent.width
+                                wrapMode: Text.Wrap
+                                color: Theme.fgDim
+                                font.pixelSize: Theme.fontSmall
+                                text: Compositor.nativeSession
+                                    ? "your own global shortcuts. They are written into the compositor's generated key bindings, next to "
+                                    + "the session's own keys, so they work everywhere, not only over the shell."
+                                    : "your own global shortcuts. They are registered in KWin (System Settings → Shortcuts → KWin "
+                                    + "shows them too) by a small generated script, so they work everywhere, not only over the shell."
+                            }
+
+                            // --- new binding
+                            Rectangle {
+                                width: parent.width
+                                implicitHeight: 32
+                                color: Theme.bgAlt
+                                border.width: 1
+                                border.color: Theme.lineDim
+
+                                RowLayout {
+                                    anchors.fill: parent
+                                    anchors.margins: 4
+                                    spacing: 6
+                                    Btn {
+                                        label: root.capturing === -2 ? "PRESS KEYS…" : (root.pendingKey || "SET KEY")
+                                        fontSize: 10
+                                        active: root.capturing === -2
+                                        onClicked: { root.captureHint = ""; root.capturing = -2; capture.forceActiveFocus() }
+                                    }
+                                    Btn {
+                                        Layout.fillWidth: true
+                                        label: Shortcuts.actionLabel(root.pendingAction)
+                                        fontSize: 10
+                                        onClicked: root.picking = root.picking === -2 ? -3 : -2
+                                    }
+                                    Btn {
+                                        label: "ADD"
+                                        fontSize: 10
+                                        enabled: root.pendingKey !== ""
+                                        onClicked: {
+                                            Shortcuts.add(root.pendingKey, root.pendingAction)
+                                            root.pendingKey = ""
+                                        }
+                                    }
+                                }
+                            }
+
+                            // --- action picker for the new binding
+                            ActionPicker {
+                                width: parent.width
+                                visible: root.picking === -2
+                                onPicked: a => { root.pendingAction = a; root.picking = -3 }
+                            }
+
+                            // --- existing bindings
+                            Repeater {
+                                model: root.aero ? Shortcuts.binds : []
+                                Column {
+                                    required property var modelData
+                                    required property int index
+                                    width: keys.width
+                                    spacing: 2
+
+                                    Rectangle {
+                                        width: parent.width
+                                        implicitHeight: 28
+                                        color: "transparent"
+                                        RowLayout {
+                                            anchors.fill: parent
+                                            anchors.rightMargin: 4
+                                            spacing: 6
+                                            Btn {
+                                                label: root.capturing === index ? "PRESS KEYS…" : modelData.key
+                                                fontSize: 10
+                                                active: root.capturing === index
+                                                onClicked: { root.capturing = index; capture.forceActiveFocus() }
+                                            }
+                                            Btn {
+                                                Layout.fillWidth: true
+                                                label: Shortcuts.actionLabel(modelData.action)
+                                                fontSize: 10
+                                                onClicked: root.picking = root.picking === index ? -3 : index
+                                            }
+                                            Btn { label: "✕"; fontSize: 10; danger: true; onClicked: Shortcuts.removeAt(index) }
+                                        }
+                                    }
+                                    ActionPicker {
+                                        width: parent.width
+                                        visible: root.picking === index
+                                        onPicked: a => { Shortcuts.setAction(index, a); root.picking = -3 }
+                                    }
+                                }
+                            }
+
+                            Txt {
+                                width: parent.width
+                                visible: root.captureHint !== ""
+                                wrapMode: Text.Wrap
+                                text: root.captureHint
+                                color: Theme.amber
+                                font.pixelSize: Theme.fontSmall
+                            }
+                            Txt {
+                                width: parent.width
+                                visible: Shortcuts.status !== ""
+                                text: (Compositor.nativeSession ? "labwc: " : "kwin: ") + Shortcuts.status
+                                color: Theme.fgFaint
+                                font.pixelSize: 10
+                            }
+                        }
+
+                        Item { id: capture; anchors.fill: parent; focus: true }
+                    }
                 }
 
                 Item { width: 1; height: 6 }
