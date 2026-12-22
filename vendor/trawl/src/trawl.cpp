@@ -44,6 +44,7 @@ static QString sheet() {
         #toast { background: %4; color: %12; border: 1px solid %7; border-left: 0; border-bottom: 0; padding: 3px 10px; }
         #dim { color: %12; }
         QSplitter::handle { background: %7; }
+        QSplitter#pair::handle { background: %5; }
         QLineEdit { background: %8; border: 1px solid %7; border-radius: %6px; padding: 4px 8px;
                     selection-background-color: %9; selection-color: %10; }
         QLineEdit:focus { border: 1px solid %5; }

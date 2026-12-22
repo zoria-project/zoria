@@ -48,6 +48,14 @@ static QByteArray answer(const QString& path, QByteArray* type) {
     if (path == "/setup.sh") { *type = "application/x-sh"; return "#!/bin/sh\n"; }
     if (path == "/bad") return "<title>bad</title><a id=l href='" APP ":home'>home</a>";
     if (path == "/article") return "<title>The hare in the moon</title><style>body{margin:0;background:#f4f1ea;color:#1d1b18;font:17px/1.6 'Noto Serif',serif}article{width:660px;margin:40px auto}h1{font-size:34px;line-height:1.2}div{height:190px;background:linear-gradient(#26313d,#6d6a72 58%,#c08f5f 59%,#5c4630)}</style><article><h1>The hare in the moon</h1><p>Look at the full moon long enough and the dark plains begin to draw something: two long ears, a bent back, a paw raised over a mortar.</p><div></div><p>In one of them the hare gives itself to a hungry traveller and is lifted into the sky as thanks.</p></article>";
+    if (path == "/story") {                                      // a real page's clutter round a text, and a policy that allows no style of others
+        QByteArray p = "<p onclick=\"window.hit=1\">" + QByteArray("The dark plains of the moon draw a hare with two long ears. ").repeated(6) + "<a href=/b>a source</a></p>";
+        return "<!doctype html><meta http-equiv=Content-Security-Policy content=\"default-src 'self'; script-src 'unsafe-inline'; require-trusted-types-for 'script'\"><title>Site | Moon</title>"
+               "<nav><a href=/a>MENU ONE</a><a href=/b>MENU TWO</a></nav><div class=page><h1>A hare up there</h1><div class=text>" + p + "<h2>Second part</h2>" + p +
+               "<script>window.ran=(window.ran||0)+1</script><div class='share-buttons'>SHARE THIS " + p + "</div><img src=/pic.svg width=400><img src=/favicon.ico width=16><p hidden>SECRET</p><pre>one\n  two</pre>" + p +
+               "</div></div><aside>" + QByteArray(p).replace("hare", "ADVERT") + "</aside><footer>FOOTER</footer>";
+    }
+    if (path == "/pic.svg") { *type = "image/svg+xml"; return "<svg xmlns='http://www.w3.org/2000/svg' width='400' height='120'><rect width='400' height='120' fill='#456'/></svg>"; }
     if (path == "/favicon.ico") { *type = "image/svg+xml"; return "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'><rect width='8' height='8' fill='#c08f5f'/></svg>"; }
     return {};
 }
@@ -271,6 +279,73 @@ int main(int argc, char** argv) {
         w->putToSleep(0);
         check(other && until([&] { return other->asleep; }, 3000), "tabs not looked at go to sleep");
         if (other) { w->select(other); check(until([&] { return !other->asleep && !other->loading; }), "and wake when looked at"); }
+
+        // ---- reading mode
+        {
+            auto ours = [&](Tab* t, const QString& code) {
+                auto got = std::make_shared<QVariant>(); auto have = std::make_shared<bool>(false);
+                t->view->page()->runJavaScript(code, QWebEngineScript::ApplicationWorld, [got, have](const QVariant& v) { *got = v, *have = true; });
+                until([&] { return *have; });
+                return *got;
+            };
+            Tab* t = w->newTab(at("/story"));
+            until([&] { return !t->loading && t->title.contains("Moon"); });
+            QTest::qWait(200);
+            w->read();
+            check(until([&] { return t->reading; }), "reading mode opens on an article");
+            QString text = ours(t, "window.trawlReaderText()").toString();
+            check(text.contains("The dark plains") && text.contains("Second part") && text.contains("one\n  two") && text.contains("a source"), "with its text, headings and code", text.left(300));
+            check(!text.contains("MENU") && !text.contains("SHARE") && !text.contains("ADVERT") && !text.contains("FOOTER") && !text.contains("SECRET") && !text.contains("A hare up there"), "without menus, adverts and what is hidden, the title once", text);
+            check(js(t, "window.ran").toInt() == 1 && js(t, "document.querySelector('trawl-reader').shadowRoot === null").toBool(), "nothing of the page runs again, and it cannot look inside");
+            check(js(t, "getComputedStyle(document.querySelector('trawl-reader')).backgroundColor !== 'rgba(0, 0, 0, 0)' && getComputedStyle(document.body).visibility").toString() == "hidden", "in our colours, whatever the page's policy");
+            QTest::qWait(300);
+            shot(w, "reading");
+            check(w->escape->isEnabled(), "Escape is ours while it is open");
+            w->onEscape();
+            check(until([&] { return !t->reading; }) && js(t, "!document.querySelector('trawl-reader') && getComputedStyle(document.body).visibility").toString() == "visible", "Escape brings the page back as it was");
+            w->read();
+            until([&] { return t->reading; });
+            js(t, "history.pushState({}, '', '/story?2')");
+            check(until([&] { return !t->reading; }) && until([&] { return js(t, "!document.querySelector('trawl-reader')").toBool(); }), "a page that turns into another closes it");
+            w->go(QUrl(at("/a")));
+            until([&] { return t->title == "page A" && !t->loading; });
+            w->read();
+            QTest::qWait(300);
+            check(!t->reading && js(t, "!document.querySelector('trawl-reader')").toBool(), "a page without a text is left alone");
+            w->removeTab(t);
+        }
+
+        // ---- two pages side by side
+        {
+            Tab* one = w->newTab(at("/a"));
+            until([&] { return one->title == "page A" && !one->loading; });
+            Tab* two = w->newTab(at("/article"));
+            until([&] { return two->title.startsWith("The hare") && !two->loading; });
+            w->select(one);
+            w->togglePair();
+            QTest::qWait(300);
+            check(w->left == one && w->right == two && one->view->isVisible() && two->view->isVisible() && std::abs(one->view->width() - two->view->width()) < 6, "two pages side by side, half and half",
+                  QString("%1 %2").arg(one->view->width()).arg(two->view->width()));
+            QTest::mouseClick(two->view->focusProxy(), Qt::LeftButton, {}, QPoint(20, 20));
+            check(w->now == two && w->address->url == two->url && one->view->isVisible(), "a press in the other brings it in front, both stay");
+            shot(w, "pair");
+            QJsonObject kept = w->session();
+            {
+                Window again(&b);
+                again.restore(kept);
+                check(again.left && again.right && again.left->url == one->url && again.now == again.right, "the session keeps them together");
+            }
+            w->select(w->tabs().first());
+            check(!one->view->isVisible() && !two->view->isVisible(), "another tab is shown alone");
+            w->select(one);
+            check(one->view->isVisible() && two->view->isVisible(), "going back to one of them shows both");
+            w->removeTab(two);
+            check(!w->left && w->now == one && one->view->isVisible() && w->stack2->isHidden(), "closing one leaves the other");
+            Tab* three = w->newTab(at("/b"), false);
+            w->beside(three);
+            w->togglePair();
+            check(!w->left && !three->view->isVisible() && w->stack->indexOf(three->view) >= 0, "and they are taken apart");
+        }
 
         // ---- the start page's own address
         w->newTab(at("/bad"));

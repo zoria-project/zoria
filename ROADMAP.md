@@ -2988,6 +2988,28 @@ GLOAM (58, 60) are outside this count.
     - A click on the portrait chooses another picture; without one it is the initial.
     Tests: `tests/control_scan.py`, `tests/launcher_scan.py`.
 
+216. **TRAWL as a whole browser** (the user, 2026-12-22: "zrób z trawla pełnoprawną przeglądarke"; three windows shown,
+    chosen: the tabs at the side as a tree, with one field under Ctrl+L). TRAWL 0.2.
+    1. **Done 2026-12-22. The ground:** tabs as a tree with groups, pins and sleep (above the page instead, by a
+       setting); the field (addresses, open tabs, history, bookmarks, commands after `>`); closed tabs brought back with
+       their past; the session whole; private windows; permissions asked in a bar and kept by site; certificates asked
+       about; history, bookmarks, downloads and settings in a drawer; find with a count; print, PDF, developer tools.
+    2. **Done 2026-12-22. Ads and trackers:** its own blocker on EasyList and EasyPrivacy (fetched by TRAWL, not
+       shipped): 87 000 rules read in 26 ms, 3 µs an address, 8 ms of hiding a page; by site, with a count. Not done:
+       rules that run scripts (what YouTube's ads need).
+    3. **Comforts.** Done 2026-12-22: two pages side by side (Ctrl+Shift+E), reading mode (Ctrl+Alt+R). Being made:
+       passwords from LOCKET (filled only when picked, never kept by TRAWL), bookmarks brought from Firefox.
+    4. **With the shell and the system** (the user, 2026-12-22: "daj też integracje z shellem i systemem jako punkt"):
+       - the launcher finds TRAWL's open tabs, bookmarks and history (never a private window's); Enter goes to the tab;
+       - the bar's music card for what plays in a tab (the engine can announce it by MPRIS): called TRAWL, a press
+         brings its tab; the microphone and camera in use shown in the bar;
+       - "download the video here" hands the page to SIPHON; a selection or a page handed to NOX; the day's pages in
+         STRATA, only if switched on;
+       - INDEX as the window for opening and saving files, the portal for showing the screen, no sleep while a film
+         runs (the engine asks the system for it: to be checked in a real session), TRAWL as the default browser from
+         ZORIA's settings too;
+       - TRAWL's tabs with the saved desktop sessions.
+
 217. **Settings: a light redo** (the user, 2026-12-22: "na pewno do roadmapy redo settingsów lekki"). Before the
      freeze (the user, same day: "przed"), so it goes into release 14. The window stays what it is (a program of its own, a page built when it is first turned to,
      212); what changes is how it looks and how quickly a thing is found in it. First an inventory of the pages as they are:

@@ -24,8 +24,8 @@ struct Tab {
     QString title;
     QIcon icon;
     QByteArray past;                                           // the back and forward list, to come back with
-    qint64 used = 0;
-    bool pinned = false, closing = false, loading = false, asleep = true, sounding = false, muted = false;
+    qint64 used = 0, order = 0;
+    bool pinned = false, closing = false, loading = false, asleep = true, sounding = false, muted = false, reading = false;
     QString label() const { return !title.isEmpty() ? title : url.toString() == HOME_URL || url.isEmpty() ? QString("new tab") : shownUrl(url); }
 };
 
@@ -35,7 +35,7 @@ public:
     std::function<void(Tab*)> onPick, onClose, onMute;
     std::function<void(QTreeWidgetItem*, QPoint)> onMenu;
     std::function<void()> onChanged;
-    Tab* current = nullptr;
+    Tab *current = nullptr, *shown = nullptr;                  // the one in front, and the one beside it
 
     explicit TabTree(QWidget* parent = nullptr) : QTreeWidget(parent) {
         setObjectName("tabtree");
@@ -212,7 +212,8 @@ private:
             }
             bool on = t == tree->current;
             if (on) p->fillRect(r, QColor(T.accent)); else if (warm) p->fillRect(r, QColor(T.bgRaised));
-            QColor fg = on ? T.onAccent : t->asleep ? T.fgFaint : T.fgDim;
+            if (t == tree->shown) { p->setPen(QColor(T.line)); p->drawRect(r.adjusted(0, 0, -1, -1)); }
+            QColor fg = on ? T.onAccent : t == tree->shown ? T.fg : t->asleep ? T.fgFaint : T.fgDim;
             int depth = 0;
             for (auto* up = i->parent(); up && !isGroup(up); up = up->parent()) depth++;
             int x = 12 + std::min(depth, 6) * 14, right = r.right() - 10;
@@ -236,7 +237,7 @@ private:
             QRect sq(x, r.center().y() - 7, 16, 16);
             if (t->loading) { p->setPen(fg); p->drawText(sq, Qt::AlignCenter, "…"); }
             else if (!t->icon.isNull()) { if (t->asleep && !on) p->setOpacity(0.5); t->icon.paint(p, sq); p->setOpacity(1); }
-            else { p->setPen(fg); p->drawRect(sq.adjusted(3, 3, -4, -4)); }
+            else { p->setPen(fg); p->setBrush(Qt::NoBrush); p->drawRect(sq.adjusted(3, 3, -4, -4)); }
             x += 25;
             p->setPen(fg);
             p->drawText(QRect(x, r.top(), std::max(0, right - x), r.height()), Qt::AlignVCenter | Qt::AlignLeft, fm.elidedText(t->label(), Qt::ElideRight, std::max(0, right - x)));

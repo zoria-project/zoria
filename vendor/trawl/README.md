@@ -5,7 +5,8 @@
 Web browser for project [ZORIA](https://github.com/zoria-project/zoria). Runs on any desktop on its own.
 
 Tabs at the side, as a tree, in groups. One field for addresses, tabs, history and commands (Ctrl+L). Ads and trackers
-stopped by the usual lists. Private windows, permissions by site, downloads, PDF, developer tools.
+stopped by the usual lists. Two pages side by side (Ctrl+Shift+E), reading mode (Ctrl+Alt+R). Private windows,
+permissions by site, downloads, PDF, developer tools.
 
 ```sh
 sudo pacman -S --needed qt6-webengine

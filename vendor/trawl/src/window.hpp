@@ -3,6 +3,7 @@
 #pragma once
 #include "browser.hpp"
 #include "rows.hpp"
+#include "reader.hpp"
 #include "tabtree.hpp"
 
 #include <QAbstractListModel>
@@ -135,7 +136,9 @@ public:
     QLabel *noticeText, *findCount, *toast, *title;
     QLineEdit* find;
     QProgressBar* progress;
-    QStackedWidget* stack;
+    QStackedWidget *stack, *stack2;                            // the page, and the one beside it
+    QSplitter* pair;
+    Tab *left = nullptr, *right = nullptr;                     // two tabs shown side by side, whichever of them is in front
     QSplitter *split, *upright;
     TabTree* tree;
     QTabBar* strip;                                            // the tabs above, when they are wanted there
@@ -159,6 +162,7 @@ public:
     QString drawerPage, sure;                                  // sure: a deletion pressed once
 
     QList<Tab*> pinned;
+    qint64 looks = 0;                                          // counts the changes of tab: which was in front last
     Tab* now = nullptr;
     QList<Notice> notices;
     QList<Closed> closed;
@@ -327,7 +331,15 @@ public:
         upright = new QSplitter(Qt::Vertical);
         upright->setHandleWidth(1);
         stack = new QStackedWidget;
-        upright->addWidget(stack);
+        pair = new QSplitter(Qt::Horizontal);
+        pair->setObjectName("pair");
+        pair->setHandleWidth(3);
+        pair->setChildrenCollapsible(false);
+        stack2 = new QStackedWidget;
+        pair->addWidget(stack);
+        pair->addWidget(stack2);
+        stack2->hide();
+        upright->addWidget(pair);
         mc->addWidget(upright, 1);
         findBar = new QWidget;
         findBar->setObjectName("findbar");
@@ -421,6 +433,7 @@ public:
             {"close the other tabs", "", [this] { for (Tab* t : tabs()) if (t != now && !t->pinned) closeTab(t); }},
             {"duplicate tab", "", [this] { if (now) newTab(now->url, true, now); }},
             {"pin or unpin tab", "", [this] { if (now) pin(now, !now->pinned); }},
+            {"two pages side by side, or one again", "Ctrl+Shift+E", [this] { togglePair(); }, true},
             {"mute or unmute tab", "Ctrl+M", [this] { if (now) mute(now); }},
             {"put the other tabs to sleep", "", [this] { putToSleep(0); }},
             {"—", "", {}, true},
@@ -435,6 +448,7 @@ public:
             {"save the page", "Ctrl+S", page(QWebEnginePage::SavePage), true},
             {"open a file", "Ctrl+O", [this] { QString f = QFileDialog::getOpenFileName(this, "Open"); if (!f.isEmpty()) go(QUrl::fromLocalFile(f)); }},
             {"—", "", {}, true},
+            {"reading mode, or the page again", "Ctrl+Alt+R", [this] { read(); }, true},
             {"dark page, here", "", [this] { darkHere(); }},
             {"larger", "Ctrl++", [this] { zoom(0.1); }},
             {"smaller", "Ctrl+-", [this] { zoom(-0.1); }},
@@ -470,7 +484,7 @@ public:
         for (const QString& k : keys) { auto* s = new QShortcut(QKeySequence(k), this); connect(s, &QShortcut::activated, this, fn); }
     }
     void escapeWanted() {
-        escape->setEnabled(!veil->isHidden() || !sitePanel->isHidden() || !drawer->isHidden() || !findBar->isHidden() || isFullScreen() || (now && now->loading));
+        escape->setEnabled(!veil->isHidden() || !sitePanel->isHidden() || !drawer->isHidden() || !findBar->isHidden() || isFullScreen() || (now && (now->loading || now->reading)));
     }
     void onEscape() {
         if (!veil->isHidden()) closeField();
@@ -478,7 +492,18 @@ public:
         else if (!findBar->isHidden()) closeFind();
         else if (!drawer->isHidden()) closeDrawer();
         else if (isFullScreen()) { if (view()) view()->page()->triggerAction(QWebEnginePage::ExitFullScreen); fullScreen(false); }
+        else if (now && now->reading && !now->loading) read();
         else if (view()) view()->stop();
+    }
+    void read() {                                               // the text of the page alone, or the page again
+        Tab* t = now;
+        if (!t || !t->view) return;
+        QPointer<View> v = t->view;
+        v->page()->runJavaScript(reader::toggle(T), QWebEngineScript::ApplicationWorld, [this, t, v](const QVariant& said) {
+            if (!v || ending) return;
+            t->reading = said.toString() == "on";
+            if (t == now) { escapeWanted(); if (said.toString() == "none") tell("no longer text found on this page"); }
+        });
     }
 
     // ================================================================ tabs
@@ -516,7 +541,7 @@ public:
         connect(v, &QWebEngineView::titleChanged, this, [this, t](const QString& s) { t->title = s; if (!priv) b->history.retitle(t->url.toString(), s); tabLooks(t); });
         connect(v, &QWebEngineView::iconChanged, this, [this, t](const QIcon& i) { t->icon = i; tabLooks(t); });
         connect(v, &QWebEngineView::urlChanged, this, [this, t](const QUrl& u) { onUrl(t, u); });
-        connect(v, &QWebEngineView::loadStarted, this, [this, t] { dropNotices(t); t->loading = true; loadLooks(t); });
+        connect(v, &QWebEngineView::loadStarted, this, [this, t] { dropNotices(t); t->loading = true, t->reading = false; loadLooks(t); });
         connect(v, &QWebEngineView::loadProgress, this, [this, t](int p) { hideAds(t); if (t == now) progress->setValue(p); });
         connect(v, &QWebEngineView::loadFinished, this, [this, t](bool ok) {
             t->loading = false;
@@ -549,7 +574,7 @@ public:
             QPointer<View> v = t->view;
             ask({t, "This page stopped working.", {{"Load it again", [v] { if (v) v->reload(); }}}, {}});
         });
-        stack->addWidget(v);
+        (t == right ? stack2 : stack)->addWidget(v);
         if (!load) return;
         if (!t->past.isEmpty()) {
             QDataStream in(t->past);
@@ -563,10 +588,11 @@ public:
         if (!t) return;
         if (now) now->used = QDateTime::currentSecsSinceEpoch();
         now = t;
-        t->used = QDateTime::currentSecsSinceEpoch();
+        t->used = QDateTime::currentSecsSinceEpoch(), t->order = ++looks;
         wake(t);
-        stack->setCurrentWidget(t->view);
+        showPages();
         tree->current = t;
+        tree->shown = together(t) ? (t == left ? right : left) : nullptr;
         if (t->item) tree->scrollToItem(t->item);
         placeTools();
         if (!findBar->isHidden()) closeFind();
@@ -576,6 +602,45 @@ public:
         loadLooks(t);
         onUrlShown();
         tabsChanged();
+    }
+    // ---------------------------------------------------------------- two pages side by side
+    bool together(Tab* t) const { return left && right && (t == left || t == right); }
+    void showPages() {
+        bool two = together(now);
+        if (two) {
+            wake(left), wake(right);
+            if (stack2->indexOf(right->view) < 0) stack2->addWidget(right->view);
+            if (stack->indexOf(left->view) < 0) stack->addWidget(left->view);
+            stack->setCurrentWidget(left->view);
+            stack2->setCurrentWidget(right->view);
+        } else {
+            if (stack->indexOf(now->view) < 0) stack->addWidget(now->view);
+            stack->setCurrentWidget(now->view);
+        }
+        bool was = !stack2->isHidden();
+        stack2->setVisible(two);
+        if (two && !was) pair->setSizes({pair->width() / 2, pair->width() / 2});
+    }
+    void beside(Tab* t) {                                        // t to the right of the one in front
+        if (!now || !t || t == now) return;
+        if (left) apart();
+        left = now, right = t;
+        select(now);
+    }
+    void apart() {
+        Tab* r = right;
+        left = right = nullptr;
+        stack2->hide();
+        tree->shown = nullptr;
+        if (r && r->view && stack2->indexOf(r->view) >= 0) { stack2->removeWidget(r->view); stack->addWidget(r->view); }
+        if (now && now->view) showPages();
+        tree->refresh();
+    }
+    void togglePair() {                                          // with the tab looked at before this one
+        if (together(now)) { apart(); tabsChanged(); return; }
+        Tab* other = nullptr;
+        for (Tab* t : tabs()) if (t != now && (!other || t->order > other->order)) other = t;
+        if (other) beside(other); else beside(newTab(QUrl(HOME_URL), false));
     }
     void step(int by) {
         auto l = tabs();
@@ -609,6 +674,7 @@ public:
         }
         if (toolsOf == t) closeTools();
         if (t->pinned) pinned.removeAll(t); else tree->drop(t);
+        if (t == left || t == right) apart();
         if (t->view) { stack->removeWidget(t->view); t->view->disconnect(this); t->view->page()->disconnect(this); t->view->tab = nullptr; t->view->deleteLater(); }
         QTimer::singleShot(0, this, [t] { delete t; });          // the page may still be on the way out of a call
         if (next) select(next);
@@ -760,6 +826,8 @@ public:
         m.addAction("reload", this, [this, t] { if (t->view) t->view->reload(); else select(t); });
         m.addAction("duplicate", this, [this, t] { newTab(t->url, true, t); });
         m.addAction(t->pinned ? "unpin" : "pin", this, [this, t] { pin(t, !t->pinned); });
+        if (t != now) m.addAction("show beside this page", this, [this, t] { beside(t); });
+        else if (together(t)) m.addAction("one page again", this, [this] { togglePair(); });
         if (t->view) m.addAction(t->muted ? "unmute" : "mute", this, [this, t] { mute(t); });
         QMenu* g = m.addMenu("move to group");
         for (auto* i : tree->groups()) g->addAction(i->text(0), this, [this, t, i] { toGroup(t, i); });
@@ -783,6 +851,11 @@ public:
     }
     void navigate(const QString& text) { go(QUrl(toUrl(text))); }
     void onUrl(Tab* t, const QUrl& u) {
+        if (t->reading && u.adjusted(QUrl::RemoveFragment) != t->url.adjusted(QUrl::RemoveFragment)) {   // another page, also one that only changed itself
+            t->reading = false;
+            t->view->page()->runJavaScript(reader::close(), QWebEngineScript::ApplicationWorld);
+            if (t == now) escapeWanted();
+        }
         t->url = u;
         hideAds(t);
         applyDark(t);
@@ -1483,6 +1556,7 @@ public:
         if (!link.isEmpty()) {
             Tab* t = v->tab;
             m.addAction("open in a new tab", this, [this, link, t] { newTab(link, false, t); });
+            m.addAction("open beside this page", this, [this, link, t] { if (t == right) select(left); Tab* n = newTab(link, false, t); beside(n); });
             if (!priv) m.addAction("open in a private window", this, [this, link] { newWindow(true)->newTab(link); });
             act("save the link's file", QWebEnginePage::DownloadLinkToDisk);
             m.addAction("copy the link", this, [link] { QGuiApplication::clipboard()->setText(link.toString(QUrl::FullyEncoded)); });
@@ -1563,6 +1637,10 @@ public:
         bool drag = w == nav || w == title || w == stripRow;
         if (t == QEvent::MouseButtonDblClick) { if (drag) { if (isMaximized()) showNormal(); else showMaximized(); } return drag; }
         if (m->button() == Qt::BackButton || m->button() == Qt::ForwardButton) { if (view()) { if (m->button() == Qt::BackButton) view()->back(); else view()->forward(); } return true; }
+        if (together(now)) {                                    // the page pressed is the one in front
+            Tab* other = now == left ? right : left;
+            if (other->view && other->view->isAncestorOf(w)) select(other);
+        }
         // a press beside what lies over the page puts it away
         if (!veil->isHidden() && w != box && !box->isAncestorOf(w)) { closeField(); if (w == veil || w == address) return true; }
         if (!sitePanel->isHidden() && w != sitePanel && !sitePanel->isAncestorOf(w) && w != shieldBtn) { sitePanel->hide(); escapeWanted(); }
@@ -1607,6 +1685,7 @@ public:
     QJsonObject tabJson(Tab* t) const {
         QJsonObject o{{"u", t->url.isEmpty() ? HOME_URL : t->url.toString()}, {"t", t->title.left(300)}};
         if (t == now) o["now"] = true;
+        if (together(t)) o["side"] = t == left ? "left" : "right";
         return o;
     }
     QJsonObject session() const {
@@ -1632,6 +1711,8 @@ public:
             QString u = x.value("u").toString();
             t->url = QUrl(OLD_HOME_URLS.contains(u) || u.isEmpty() ? HOME_URL : u), t->title = x.value("t").toString(), t->used = QDateTime::currentSecsSinceEpoch();
             if (x.value("now").toBool()) front = t;
+            if (x.value("side") == "left") left = t;
+            if (x.value("side") == "right") right = t;
             if (History::worth(u)) profile->requestIconForPageURL(t->url, 16, [me = QPointer<QObject>(this), this, t](const QIcon& i, const QUrl&, const QUrl&) { if (me && !ending && !i.isNull() && tabs().contains(t) && t->icon.isNull()) t->icon = i, tabLooks(t); });
             return t;
         };
@@ -1645,6 +1726,7 @@ public:
         };
         for (auto v : o.value("pinned").toArray()) { Tab* t = made(v.toObject()); t->pinned = true; pinned << t; }
         grow(o.value("tree").toArray(), nullptr);
+        if (!left || !right) left = right = nullptr;
         fit(o.value("w").toInt(1180), o.value("h").toInt(760));
         auto l = tabs();
         if (l.isEmpty()) newTab(QUrl(HOME_URL)); else select(front ? front : l.first());
