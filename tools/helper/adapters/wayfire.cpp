@@ -346,7 +346,11 @@ Result render(const js::Value& t, const js::Value& shortcuts, const std::string&
         for (auto& [k, act] : table) if (act[0].str() == "qs" && act[1].str() == id) acts.push_back(activator(k));
         for (const auto& b : gest.bindings)
             if (b.action == id) acts.push_back(b.wayfire + " " + gf);
-        if (!acts.empty()) L.insert(L.end(), {"[" + plugin + "]", "toggle = " + joinStr(acts, " | ")});
+        // the windows side by side are all of the desktop's, the minimised ones dimmed: a click brings one back (the bar's
+        // button opens it too, with no key bound). expo has no such option: its grid shows the desktops as they are
+        if (plugin == "scale") L.insert(L.end(), {"[scale]", "include_minimized = true"});
+        else if (!acts.empty()) L.push_back("[" + plugin + "]");
+        if (!acts.empty()) L.push_back("toggle = " + joinStr(acts, " | "));
     }
     if (gest.on) L.insert(L.end(), {"[vswipe]", "enable_horizontal = true", "enable_vertical = false", "fingers = " + gf});
     L.push_back("[command]");

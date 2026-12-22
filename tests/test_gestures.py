@@ -18,6 +18,7 @@ class GestureTest(unittest.TestCase):
     def test_defaults(self):
         wf, conf, lua = self.configs()
         self.assertIn("toggle = <super> KEY_W | swipe up 3", wf)
+        self.assertIn("[scale]\ninclude_minimized = true\ntoggle = <super> KEY_W", wf)      # Super+W shows the minimised windows too
         self.assertIn("pinch in 3", wf)
         self.assertIn("binding_gesture_pinchout = pinch out 3", wf)
         self.assertIn("binding_gesture_down = swipe down 3", wf)
