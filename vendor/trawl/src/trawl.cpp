@@ -61,7 +61,11 @@
 #include <algorithm>
 #include <memory>
 
-static const char* SOCKET = APP;
+// in this session's own runtime folder: a bare name would be /tmp/NAME, one for every session and every test on the machine
+static QString socketPath() {
+    const QString run = QString::fromLocal8Bit(qgetenv("XDG_RUNTIME_DIR"));
+    return run.isEmpty() ? QString(APP) : run + "/" APP ".sock";
+}
 static const QString HOME_URL = APP ":home";
 static const QStringList OLD_HOME_URLS = {"gits:home", "sextant:home"};
 static const QString SEARCH = "https://duckduckgo.com/?q=";
@@ -147,8 +151,13 @@ static void migrateOldDirs() {
 
 static bool sendToRunning(const QStringList& args) {
     QLocalSocket sock;
-    sock.connectToServer(SOCKET);
-    if (!sock.waitForConnected(300)) return false;
+    sock.connectToServer(socketPath());
+    if (!sock.waitForConnected(300)) {
+        // one started before 0.1.1 listens in /tmp; only the login session itself still looks there, never a private one
+        if (qgetenv("XDG_RUNTIME_DIR") != "/run/user/" + QByteArray::number(getuid())) return false;
+        sock.connectToServer(QString(APP));
+        if (!sock.waitForConnected(300)) return false;
+    }
     sock.write(QJsonDocument(QJsonArray::fromStringList(args)).toJson(QJsonDocument::Compact));
     sock.flush();
     sock.waitForBytesWritten(300);
@@ -652,6 +661,16 @@ QWebEnginePage* Page::createWindow(WebWindowType) { return win->newTab(HOME_URL,
 int main(int argc, char** argv) {
     QStringList args;
     for (int i = 1; i < argc; i++) args << QString::fromLocal8Bit(argv[i]);
+    if (args.contains("--help") || args.contains("-h")) {        // answered here: a running window is not called for it
+        puts("trawl                  the window, or the running one brought forward\n"
+             "trawl --open ADDRESS   a new tab; words are searched for\n"
+             "trawl --show | --hide | --toggle");
+        return 0;
+    }
+    for (const QString& a : args) {                               // an address after --open may be anything
+        if (a == "--open") break;
+        if (a != "--show" && a != "--hide" && a != "--toggle") { fprintf(stderr, "trawl: what is %s? (trawl --help)\n", qPrintable(a)); return 2; }
+    }
     if (geteuid() == 0) qputenv("QTWEBENGINE_CHROMIUM_FLAGS", (qgetenv("QTWEBENGINE_CHROMIUM_FLAGS") + " --no-sandbox").trimmed());   // the sandbox refuses root
     QCoreApplication::setAttribute(Qt::AA_ShareOpenGLContexts);
     int one = 1;
@@ -741,8 +760,9 @@ int main(int argc, char** argv) {
 
     // one instance: later calls arrive here
     QLocalServer server;
-    QLocalServer::removeServer(SOCKET);
-    server.listen(SOCKET);
+    QLocalServer::removeServer(socketPath());
+    server.setSocketOptions(QLocalServer::UserAccessOption);
+    server.listen(socketPath());
     auto handle = [&win](const QStringList& cmd) {
         if (cmd.contains("--hide")) win.hide();
         else if (cmd.contains("--toggle")) { if (win.isVisible() && win.isActiveWindow()) win.hide(); else win.present(); }
