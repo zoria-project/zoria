@@ -26,10 +26,13 @@ fi
 export SHELL=/bin/sh
 # shellcheck disable=SC2046,SC2086
 "${CXX:-c++}" -std=c++17 -fPIC "$w/tests/weles.cpp" -o "$d/test-weles" $(pkg-config --cflags --libs Qt6Widgets Qt6Network Qt6Test) $term
-# two at once, each with its own settings: the editor, and what is there for learning it
+# three at once, each with its own settings: the editor, what is there for learning it, and a whole project's changes
 timeout 45s "$d/test-weles" --learn &
 learn=$!
+timeout 45s "$d/test-weles" --project &
+project=$!
 rc=0
 timeout 45s "$d/test-weles" || rc=$?
 wait "$learn" || rc=$?
+wait "$project" || rc=$?
 exit "$rc"

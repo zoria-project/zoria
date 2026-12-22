@@ -1131,6 +1131,213 @@ struct IntegrationTest {
         win.settingsDialog->close();
         b->document()->setModified(false);
     }
+
+    // ---- a commit from the editor -----------------------------------------------------------------------------------
+    static QByteArray git(const QString &dir, const QStringList &args, bool fine = true) {
+        QProcess p;
+        p.setWorkingDirectory(dir);
+        p.start("git", args);
+        check(p.waitForFinished(10000) && (!fine || !p.exitCode()), qPrintable("git " + args.join(' ') + ": " + p.readAllStandardError()));
+        return p.readAllStandardOutput();
+    }
+    static QByteArray disk(const QString &path) {
+        QFile f(path);
+        return f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray("(none)");
+    }
+    static void committing(const QTemporaryDir &tmp) {
+        const auto dir = QFileInfo(tmp.path()).canonicalFilePath() + "/work tree";
+        QDir().mkpath(dir + "/src");
+        const auto write = [&](const QString &name, const QByteArray &text) { QFile f(dir + "/" + name); check(f.open(QIODevice::WriteOnly) && f.write(text) == text.size(), "write"); };
+        git(dir, {"init", "-q", "-b", "main"});
+        git(dir, {"config", "commit.gpgsign", "false"});
+        const QByteArray first = "one\r\ntwo\r\nthree\r\nfour\r\nfive\r\n";
+        write("src/żuraw 1.txt", first);
+        write("other.txt", "a\n");
+        Weles win;
+        win.resize(1100, 760);
+        win.show();
+        check(QTest::qWaitForWindowActive(&win), "window");
+        win.setRoot(dir);
+        win.openCommit();
+        const auto row = [&](const QString &name) -> QListWidgetItem * {
+            for (int i = 0; i < win.changes->count(); ++i)
+                if (win.changes->item(i)->data(Qt::UserRole).toString() == name) return win.changes->item(i);
+            return nullptr;
+        };
+        const auto state = [&](const QString &name) { auto r = row(name); return r ? int(r->checkState()) : -1; };
+        const auto detail = [&](const QString &name) { auto r = row(name); return r ? r->data(Qt::UserRole + 3).toString() : QString(); };
+        const QString crane = "src/żuraw 1.txt";
+        waitFor([&] { return row(crane) && row("other.txt"); }, "the files of a project without a commit");
+        check(win.commitWhere->text().startsWith("on main"), "its branch");
+        // what is missing is said, and nothing is committed
+        win.commitButton->click();
+        check(win.commitError->text() == "Say what changed", "no message");
+        win.commitMessage->setPlainText("First\n\n# not a comment");
+        check(win.commitError->text().isEmpty(), "the word goes once it is being answered");
+        win.commitButton->click();
+        check(win.commitError->text() == "Tick a file first", "no file");
+        win.allChanges->click();
+        waitFor([&] { return state(crane) == Qt::Checked && state("other.txt") == Qt::Checked; }, "all of them");
+        check(win.commitButton->text() == "Commit 2 files", qPrintable(win.commitButton->text()));
+        win.commitButton->click();                          // nobody has told git who this is
+        waitFor([&] { return win.commitError->text().contains("who you are"); }, "a reason in plain words");
+        check(win.commitMessage->toPlainText().startsWith("First"), "the message is kept");
+        git(dir, {"config", "user.name", "Weles Test"});
+        git(dir, {"config", "user.email", "weles@example.invalid"});
+        QTest::keyClick(win.commitMessage, Qt::Key_Return, Qt::ControlModifier);
+        waitFor([&] { return win.commits->count() == 1 || (!win.committing && !win.commitError->text().isEmpty()); }, "the commit in the list");
+        check(win.commitError->text().isEmpty(), qPrintable("committed, not: " + win.commitError->text() + win.commitError->toolTip()));
+        check(git(dir, {"log", "-1", "--format=%B"}).trimmed() == "First\n\n# not a comment", "the whole message");
+        check(win.commitMessage->toPlainText().isEmpty() && win.commitBox->isHidden(), "ready for the next one");
+        // two places in one file with CRLF ends; one of them goes in
+        auto b = win.openFile(dir + "/" + crane);
+        waitFor([&] { return b->hasHead; }, "the last commit's text");
+        check(b->gitChanges.isEmpty(), "no marks on an unchanged file");
+        const auto edit = [&](int line, const QString &text) {
+            QTextCursor c(b->document()->findBlockByNumber(line));
+            c.movePosition(QTextCursor::EndOfBlock, QTextCursor::KeepAnchor);
+            c.insertText(text);
+        };
+        edit(1, "TWO");
+        edit(3, "FOUR\nand a half");
+        waitFor([&] { return b->gitChanges.size() == 2; }, "marks while typing");
+        check(win.save(b), "save");
+        const auto click = [&](int line) {
+            const auto r = b->cursorRect(QTextCursor(b->document()->findBlockByNumber(line)));
+            for (auto w : b->findChildren<QWidget *>(QString(), Qt::FindDirectChildrenOnly))
+                if (w->cursor().shape() == Qt::PointingHandCursor && w->isVisible()) QTest::mouseClick(w, Qt::LeftButton, Qt::NoModifier, QPoint(4, r.center().y()));
+        };
+        click(1);
+        auto card = b->hunkCard;
+        check(card && card->isVisible() && card->findChild<QLabel *>("hunkWas")->text() == "- two" && card->findChild<QLabel *>("hunkNow")->text() == "+ TWO", "what was there");
+        auto in = card->findChild<QCheckBox *>("hunkIn");
+        waitFor([&] { return in->isVisible(); }, "whether it is in the commit");
+        check(!in->isChecked(), "not yet");
+        in->click();
+        waitFor([&] { return state(crane) == Qt::PartiallyChecked && detail(crane) == "1 of 2"; }, "a part of the file");
+        check(git(dir, {"show", ":" + crane}) == "one\r\nTWO\r\nthree\r\nfour\r\nfive\r\n", "only that place, its line ends kept");
+        check(disk(dir + "/" + crane).contains("FOUR"), "the file itself is not touched");
+        QTest::keyClick(card, Qt::Key_Escape);
+        check(card->isHidden() && b->hasFocus(), "Esc closes the card");
+        win.commitMessage->setPlainText("Two");
+        win.commitButton->click();
+        waitFor([&] { return win.commits->count() == 2 && b->gitChanges.size() == 1; }, "one place left after the commit");
+        check(git(dir, {"show", "HEAD:" + crane}).contains("TWO\r\nthree\r\nfour\r\n"), "the other place stayed out");
+        // put the other one back: in the text, undoable, and out of the commit it was already in
+        click(3);
+        waitFor([&] { return in->isVisible(); }, "the second place");
+        in->click();
+        waitFor([&] { return state(crane) == Qt::Checked; }, "in");
+        card->findChild<QPushButton *>("hunkBack")->click();
+        waitFor([&] { return b->toPlainText() == "one\nTWO\nthree\nfour\nfive\n"; }, "the old lines are back");
+        check(!b->lit().isEmpty() && b->gitChanges.isEmpty() && card->isHidden(), "lit, and no mark left");
+        waitFor([&] { return git(dir, {"diff", "--cached", "--name-only"}).isEmpty(); }, "and out of the commit");
+        b->undo();
+        check(b->toPlainText().contains("FOUR"), "an undo has it again");
+        b->redo();
+        check(win.save(b), "save");
+        // text not saved yet: asked, then in the commit
+        edit(0, "ONE");
+        check(win.save(b), "save");
+        waitFor([&] { return state(crane) == Qt::Unchecked; }, "changed again");
+        row(crane)->setCheckState(Qt::Checked);
+        waitFor([&] { return !git(dir, {"diff", "--cached", "--name-only"}).isEmpty() && state(crane) == Qt::Checked; }, "ticked");
+        edit(4, "FIVE");
+        win.commitMessage->setPlainText("Three");
+        QTimer::singleShot(150, &win, [&] { QTest::keyClick(QApplication::focusWidget(), Qt::Key_Return); });
+        win.commitButton->click();
+        waitFor([&] { return win.commits->count() == 3; }, "saved and committed");
+        check(git(dir, {"show", "HEAD:" + crane}).startsWith("ONE\r\n") && git(dir, {"show", "HEAD:" + crane}).endsWith("FIVE\r\n"), "with the newest text");
+        // out again, a file taken away, a refusing hook
+        write("other.txt", "b\n");
+        win.refreshChanges();
+        waitFor([&] { return state("other.txt") == Qt::Unchecked; }, "another file");
+        row("other.txt")->setCheckState(Qt::Checked);
+        waitFor([&] { return !git(dir, {"diff", "--cached", "--name-only"}).isEmpty() && state("other.txt") == Qt::Checked; }, "in");
+        row("other.txt")->setCheckState(Qt::Unchecked);
+        waitFor([&] { return git(dir, {"diff", "--cached", "--name-only"}).isEmpty() && state("other.txt") == Qt::Unchecked; }, "out");
+        QFile::remove(dir + "/other.txt");
+        win.refreshChanges();
+        waitFor([&] { return detail("other.txt") == "deleted"; }, "deleted");
+        row("other.txt")->setCheckState(Qt::Checked);
+        waitFor([&] { return git(dir, {"diff", "--cached", "--name-status"}).startsWith("D"); }, "a file taken away goes in too");
+        write(".git/hooks/pre-commit", "#!/bin/sh\necho 'the hook says no' >&2\nexit 1\n");
+        QFile::setPermissions(dir + "/.git/hooks/pre-commit", QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+        win.commitMessage->setPlainText("Four");
+        win.commitButton->click();
+        waitFor([&] { return win.commitError->text() == "the hook says no"; }, "a hook's own words");
+        check(win.commits->count() == 3 && win.commitMessage->toPlainText() == "Four", "nothing committed, nothing lost");
+        // Run has no place on the start page over an open file
+        auto script = win.openFile(put(tmp, "run.sh", "#!/bin/sh\ntrue\n"));
+#ifdef WELES_VTERM
+        check(script && win.runButton->isVisible(), "Run for a script");
+#endif
+        win.showWelcome();
+        check(!win.runButton->isVisible(), "no Run on the start page");
+        win.leaveWelcome();
+        check(win.runButton->isVisible(), "and back again");
+    }
+    static void folderReplace(const QTemporaryDir &tmp) {
+        const auto dir = QFileInfo(tmp.path()).canonicalFilePath() + "/replace";
+        QDir().mkpath(dir + "/src");
+        const auto write = [&](const QString &name, const QByteArray &text) { QFile f(dir + "/" + name); check(f.open(QIODevice::WriteOnly) && f.write(text) == text.size(), "write"); };
+        write("src/a.c", "int total = total;\r\nint subtotal;\r\n");
+        write("src/b.c", "total\n");
+        write("c.txt", "the total\n");
+        write("moved.txt", "total one\n");
+        write("bin.dat", QByteArray("total\0x", 7));
+        QFile::link(dir + "/src/b.c", dir + "/link.c");
+        Weles win;
+        win.resize(1100, 760);
+        win.show();
+        check(QTest::qWaitForWindowActive(&win), "window");
+        win.setRoot(dir);
+        auto open = win.openFile(dir + "/c.txt");
+        open->moveCursor(QTextCursor::Start);
+        open->insertPlainText("new line\n");                  // not saved: searched as it stands
+        win.searchWord->setChecked(true);
+        win.searchBox->setText("total");
+        win.openSearch(true);
+        check(win.folderReplace->isVisible() && win.replaceButton->isVisible(), "the second field");
+        win.folderReplace->setText("sum");
+        win.runSearch();
+        waitFor([&] { return !win.searching; }, "searched");
+        check(win.places.size() == 5 && win.results->topLevelItemCount() == 4, qPrintable(QString::number(win.places.size()) + " places"));
+        QTest::qWait(10);
+        check(win.replaceButton->text() == "Replace 5 in 4 files", qPrintable(win.replaceButton->text()));
+        const auto file = [&](const QString &name) -> QTreeWidgetItem * {
+            for (int i = 0; i < win.results->topLevelItemCount(); ++i)
+                if (win.results->topLevelItem(i)->text(0).startsWith(name)) return win.results->topLevelItem(i);
+            return nullptr;
+        };
+        const auto before = win.tabs->count();
+        file("src/a.c")->child(1)->setCheckState(0, Qt::Unchecked);
+        QTest::qWait(10);
+        check(win.replaceButton->text() == "Replace 4 in 4 files" && file("src/a.c")->text(0).endsWith("1 of 2") && file("src/a.c")->checkState(0) == Qt::PartiallyChecked, "one left out");
+        check(win.tabs->count() == before, "a tick opens nothing");
+        write("moved.txt", "gone one\n");                      // changed behind the list's back
+        check(disk(dir + "/src/b.c") == "total\n", "nothing written before the button");
+        win.replaceButton->click();
+        waitFor([&] { return !win.writing; }, "replaced");
+        check(disk(dir + "/src/a.c") == "int sum = total;\r\nint subtotal;\r\n", "the ticked place, and the line ends");
+        check(disk(dir + "/src/b.c") == "sum\n" && disk(dir + "/moved.txt") == "gone one\n", "a file that changed is left alone");
+        check(open->toPlainText() == "new line\nthe sum\n" && open->document()->isModified() && disk(dir + "/c.txt") == "the total\n", "an open file waits in its tab");
+        check(win.searchStatus->text().startsWith("3 places changed in 3 files") && win.searchStatus->text().contains("moved.txt"), qPrintable(win.searchStatus->text()));
+        check(QFileInfo(dir + "/link.c").isSymLink(), "a link stays a link");
+        write("src/b.c", "mine\n");                            // written since: not taken back
+        win.takeBackButton->click();
+        waitFor([&] { return !win.writing; }, "taken back");
+        check(disk(dir + "/src/a.c") == "int total = total;\r\nint subtotal;\r\n" && open->toPlainText() == "new line\nthe total\n", "as it was");
+        check(disk(dir + "/src/b.c") == "mine\n" && win.searchStatus->text().contains("b.c"), "and what was written since stays");
+        check(!win.takeBackButton->isVisible(), "once");
+        // finding only: no ticks, one row for a line, a click opens the place
+        win.openSearch(false);
+        waitFor([&] { return !win.searching && win.results->topLevelItemCount() == 2; }, "found");
+        check(!win.replaceButton->isVisible() && win.places.size() == 2 && !file("src/a.c")->child(0)->data(0, Qt::CheckStateRole).isValid(), "no ticks");
+        win.results->itemActivated(file("src/a.c")->child(0), 0);
+        check(win.current()->path.endsWith("a.c") && win.current()->textCursor().selectedText() == "total", "opened at the place");
+        open->document()->setModified(false);
+    }
 };
 
 int main(int argc, char **argv) {
@@ -1149,6 +1356,18 @@ int main(int argc, char **argv) {
         IntegrationTest::firstSteps();
 #endif
         IntegrationTest::conventions(tmp);
+        return 0;
+    }
+    if (argc > 1 && QByteArray(argv[1]) == "--project") {
+        QSettings(WELES_HOME, "weles").setValue("welcome/login", "");
+        qputenv("XDG_DATA_HOME", tmp.filePath("data").toUtf8());
+        qputenv("GIT_CONFIG_GLOBAL", "/dev/null");
+        qputenv("GIT_CONFIG_SYSTEM", "/dev/null");
+        qputenv("GIT_CONFIG_COUNT", "1");             // no name guessed from the machine
+        qputenv("GIT_CONFIG_KEY_0", "user.useConfigOnly");
+        qputenv("GIT_CONFIG_VALUE_0", "true");
+        IntegrationTest::folderReplace(tmp);
+        IntegrationTest::committing(tmp);
         return 0;
     }
     QFile selection(tmp.filePath("selection"));
@@ -1394,7 +1613,7 @@ int main(int argc, char **argv) {
         }
         return nullptr;
     };
-    waitFor([&] { return findChange("work",partialName) && findChange("staged",partialName); }, "separate staged and unstaged changes");
+    waitFor([&] { return findChange("diff",partialName) && findChange("diff",partialName)->checkState() == Qt::PartiallyChecked; }, "a file partly in the next commit");
     check(findChange("open", welesZoria ? "styx.rules" : "red.png"), "new file in Git sidebar");
     auto gitPreview = [&](QString kind, QString content) {
         changes->itemActivated(findChange(kind, partialName));
@@ -1406,10 +1625,8 @@ int main(int argc, char **argv) {
         }, "working tree diff with a literal Unicode filename");
         return text;
     };
-    auto staged = gitPreview("staged","+second");
-    check(!staged->toPlainText().contains("+third"), "no unstaged lines in index preview");
-    staged->window()->close();
-    auto work = gitPreview("work","+third");
+    auto work = gitPreview("diff","+third");
+    check(work->toPlainText().contains("+second"), "all that differs from the last commit");
     check(work->find("+third"), "locate changed line");
     QTest::mouseDClick(work->viewport(), Qt::LeftButton, Qt::NoModifier, work->cursorRect().center());
     auto dest = qobject_cast<QPlainTextEdit *>(tabs->currentWidget());

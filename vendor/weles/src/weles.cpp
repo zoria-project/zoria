@@ -25,6 +25,7 @@ constexpr bool welesZoria = false;
 #include "weles_welcome.hpp"
 #include "weles_ai.hpp"
 #include "weles_accounts.hpp"
+#include "weles_replace.hpp"
 #include "weles_run.hpp"
 #include "weles_learn.hpp"
 #include "weles_plain.hpp"
@@ -249,6 +250,13 @@ class Weles : public QMainWindow {
     QLineEdit *searchBox = new QLineEdit, *searchGlob = new QLineEdit;
     QToolButton *searchCase = new QToolButton, *searchRegex = new QToolButton;
     QTreeWidget *results = new QTreeWidget;
+    QLineEdit *folderReplace = new QLineEdit;
+    QToolButton *searchWord = new QToolButton;
+    QPushButton *replaceButton = new QPushButton("Replace"), *takeBackButton = new QPushButton("Take it back");
+    weles::PlaceDelegate *placeRows = new weles::PlaceDelegate(results);
+    QList<weles::Place> places;                 // what the rows of the results stand for
+    bool replacing = false, writing = false;    // the results have ticks; files are being written
+    QTimer placeTimer;
     QLabel *searchStatus = new QLabel;
     QTextBrowser *preview = new QTextBrowser;
     QWidget *findBar = new QWidget, *replaceRow = new QWidget;
@@ -1205,11 +1213,15 @@ class Weles : public QMainWindow {
             p.setColor(pair.first, QColor(pair.second));
         qApp->setPalette(p);
         QToolTip::setPalette(p);
+        placeRows->gone = QColor(t.critical);
+        placeRows->fresh = QColor(t.dark ? "#5fc27e" : "#28793f");
+        placeRows->dim = changeRows->dim = QColor(t.fgDim);
         // the values every rule below uses, by name
         const QHash<QString, QString> v{
             {"bg", t.bg}, {"chrome", t.bgAlt}, {"raised", t.bgRaised}, {"fg", t.fg}, {"dim", t.fgDim}, {"faint", t.fgFaint},
             {"rule", t.lineDim}, {"line", t.line}, {"accent", t.accent}, {"onAccent", t.onAccent}, {"critical", t.critical},
             {"amber", t.amber}, {"good", t.dark ? "#5fc27e" : "#28793f"},
+            {"was", apptheme::mix(t.bgAlt, t.critical, 0.20)}, {"now", apptheme::mix(t.bgAlt, t.dark ? "#5fc27e" : "#28793f", 0.20)},
             {"hover", apptheme::rgba(t.fg, t.dark ? 0.07 : 0.05)}, {"press", apptheme::rgba(t.fg, t.dark ? 0.12 : 0.09)},
             {"soft", apptheme::rgba(t.accent, t.dark ? 0.22 : 0.14)}, {"softer", apptheme::rgba(t.accent, 0.12)},
             {"edge", apptheme::rgba(t.fg, t.dark ? 0.10 : 0.12)}, {"thumb", apptheme::rgba(t.fg, 0.16)},
@@ -1282,8 +1294,24 @@ class Weles : public QMainWindow {
             #projectPages > QTabBar::tab:hover:!selected { color: @fg; background: transparent; }
             #sidebar QProgressBar { background: @hover; border: 0; border-radius: 2px; }
             #sidebar QProgressBar::chunk { background: @accent; border-radius: 2px; }
-            #projectTasks::indicator { border: 1px solid @line; width: 13px; height: 13px; border-radius: 4px; background: @field; }
-            #projectTasks::indicator:checked { border: 1px solid @accent; background: @accent; }
+            #projectTasks::indicator, #gitChanges::indicator, #searchResults::indicator, #allChanges::indicator, #hunkIn::indicator { border: 1px solid @line; width: 13px; height: 13px; border-radius: 4px; background: @field; }
+            #projectTasks::indicator:checked, #gitChanges::indicator:checked, #searchResults::indicator:checked,
+            #allChanges::indicator:checked, #hunkIn::indicator:checked { border: 1px solid @accent; background: @accent; }
+            #gitChanges::indicator:indeterminate, #searchResults::indicator:indeterminate, #allChanges::indicator:indeterminate {
+                border: 1px solid @accent; width: 13px; height: 13px; border-radius: 4px; background: @soft; }
+            #commitMessage { background: @field; border: 1px solid @rule; border-radius: 7px; padding: 3px 5px; color: @fg; }
+            #commitMessage:focus { border: 1px solid @accent; }
+            #commitError { color: @critical; }
+            #commitNote { color: @dim; font-size: 12px; }
+            #sidebar QPushButton#commitButton, #replaceButton { background: @accent; color: @onAccent; border: 0; border-radius: 7px; padding: 7px 14px; font-weight: 500; }
+            #sidebar QPushButton#commitButton:hover, #replaceButton:hover { background: @accentHot; }
+            #takeBackButton, #hunkBack { background: @hover; color: @fg; border: 0; border-radius: 7px; padding: 6px 12px; }
+            #takeBackButton:hover, #hunkBack:hover { background: @press; }
+            #hunk { background: @chrome; border: 1px solid @line; border-radius: 8px; }
+            #hunkWas, #hunkNow { padding: 4px 10px; color: @fg; }
+            #hunkWas { background: @was; border-top-left-radius: 7px; border-top-right-radius: 7px; }
+            #hunkNow { background: @now; }
+            #hunkIn { color: @fg; }
             QDockWidget::title { background: @chrome; padding: 7px; color: @dim; }
 
             QSplitter::handle { background: @rule; }
@@ -1426,6 +1454,7 @@ class Weles : public QMainWindow {
     }
     void refresh() {
         auto b = current();
+        if (runButton && (!b || center->currentWidget() == welcome)) runButton->hide();
         if (!b)
             return;
         title(b);
@@ -1684,21 +1713,7 @@ class Weles : public QMainWindow {
         return true;
     }
     QString expand(const QRegularExpressionMatch &m) const {
-        auto replacement = replaceBox->text();
-        if (!findRegexButton->isChecked())
-            return replacement;
-        QString out;
-        for (int i = 0; i < replacement.size(); ++i) {
-            if ((replacement[i] == '$' || replacement[i] == '\\') && i + 1 < replacement.size() &&
-                replacement[i + 1].isDigit()) {
-                out += m.captured(replacement[++i].digitValue());
-            } else if (replacement[i] == '\\' && i + 1 < replacement.size() && replacement[i + 1] == 'n') {
-                out += '\n';
-                ++i;
-            } else
-                out += replacement[i];
-        }
-        return out;
+        return weles::expanded(m, replaceBox->text(), findRegexButton->isChecked());
     }
     void replaceOne() {
         auto b = current();
@@ -1765,25 +1780,33 @@ class Weles : public QMainWindow {
     }
 
     // ---- search in the folder -----------------------------------------------------------------------------------
-    void openSearch() {
+    void openSearch(bool replace = false) {
         if (auto b = current(); b && b->textCursor().hasSelection() &&
                                  !b->textCursor().selectedText().contains(QChar::ParagraphSeparator))
             searchBox->setText(b->textCursor().selectedText());
-        showPanel(1);
+        const bool again = replace != replacing && results->topLevelItemCount();
+        replacing = replace;
+        folderReplace->setVisible(replace);
+        placeRows->replacing = replace;
+        replaceButton->setVisible(replace);
+        if (!panel->isVisible() || panel->currentIndex() != 1) showPanel(1);
         searchBox->setFocus();
         searchBox->selectAll();
+        if (again) runSearch();
+        else countPlaces();
     }
     void runSearch() {
         const auto query = searchBox->text();
-        if (query.isEmpty())
+        if (query.isEmpty() || writing)
             return;
         if (root.isEmpty()) {
             searchStatus->setText("Open a folder first (File ▸ Open Folder…)");
             return;
         }
-        QRegularExpression re(searchRegex->isChecked() ? query : QRegularExpression::escape(query),
-                              searchCase->isChecked() ? QRegularExpression::NoPatternOption
-                                                      : QRegularExpression::CaseInsensitiveOption);
+        auto pattern = searchRegex->isChecked() ? query : QRegularExpression::escape(query);
+        if (searchWord->isChecked()) pattern = "\\b(?:" + pattern + ")\\b";
+        QRegularExpression re(pattern, searchCase->isChecked() ? QRegularExpression::NoPatternOption
+                                                               : QRegularExpression::CaseInsensitiveOption);
         if (!re.isValid()) {
             searchStatus->setText("Invalid pattern: " + re.errorString());
             return;
@@ -1794,9 +1817,17 @@ class Weles : public QMainWindow {
                 g.trimmed(), QRegularExpression::UnanchoredWildcardConversion));
         const int generation = ++*searchGeneration;
         results->clear();
+        results->setEnabled(true);
+        places.clear();
+        searching = true;
         searchStatus->setText("Searching…");
+        replaceButton->setText("Replace");
+        QHash<QString, QStringList> open;      // an open file is searched as it stands in its tab, saved or not
+        for (auto b : buffers())
+            if (!b->path.isEmpty()) open.insert(b->path, b->lines());
         const auto folder = root;
         const auto list = files;
+        const bool each = replacing;
         auto stop = closing;
         auto gen = searchGeneration;
         background([=] {
@@ -1808,47 +1839,209 @@ class Weles : public QMainWindow {
                 if (!globs.isEmpty() &&
                     std::none_of(globs.begin(), globs.end(), [&](auto &g) { return g.match(rel).hasMatch(); }))
                     continue;
-                QFile f(folder + "/" + rel);
-                if (f.size() > 4 * 1024 * 1024 || !f.open(QIODevice::ReadOnly))
-                    continue;
-                const auto bytes = f.readAll();
-                if (bytes.left(8192).contains('\0'))
-                    continue;
-                const auto lines = QString::fromUtf8(bytes).split('\n');
-                QList<std::tuple<int, int, int, QString>> hits;
-                for (int i = 0; i < lines.size() && total < 5000; ++i) {
-                    auto m = re.match(lines[i]);
-                    if (!m.hasMatch() || m.capturedLength() == 0)
+                const auto path = folder + "/" + rel;
+                if (each && QFileInfo(path).isSymLink())
+                    continue;                      // the file it leads to is found under its own name, or is not in this folder
+                QStringList lines;
+                if (const auto it = open.constFind(path); it != open.constEnd())
+                    lines = *it;
+                else {
+                    QFile f(path);
+                    if (f.size() > 4 * 1024 * 1024 || !f.open(QIODevice::ReadOnly))
                         continue;
-                    hits.append({i, int(m.capturedStart()), int(m.capturedLength()), lines[i].trimmed().left(240)});
-                    ++total;
+                    const auto bytes = f.readAll();
+                    if (bytes.left(8192).contains('\0') || (each && !bytes.isValidUtf8()))
+                        continue;
+                    lines = weles::linesOf(bytes);
                 }
+                const auto hits = weles::placesIn(lines, re, each, 5000 - total);
                 if (hits.isEmpty())
                     continue;
+                total += int(hits.size());
                 ++inFiles;
-                QMetaObject::invokeMethod(this, [this, generation, folder, rel, hits] {
-                    if (*searchGeneration != generation)
-                        return;
-                    auto file = new QTreeWidgetItem(results, {QString("%1   (%2)").arg(rel).arg(hits.size())});
-                    file->setFirstColumnSpanned(true);
-                    for (auto &[line, col, length, text] : hits) {
-                        auto row = new QTreeWidgetItem(file, {QString("%1:  %2").arg(line + 1).arg(text)});
-                        row->setData(0, Qt::UserRole, folder + "/" + rel);
-                        row->setData(0, Qt::UserRole + 1, line);
-                        row->setData(0, Qt::UserRole + 2, col);
-                        row->setData(0, Qt::UserRole + 3, length);
-                    }
-                    file->setExpanded(true);
+                QMetaObject::invokeMethod(this, [this, generation, path, rel, hits] {
+                    if (*searchGeneration == generation) addPlaces(path, rel, hits);
                 }, Qt::QueuedConnection);
                 if (total >= 5000)
                     break;
             }
             QMetaObject::invokeMethod(this, [this, generation, total, inFiles] {
-                if (*searchGeneration == generation)
-                    searchStatus->setText(total ? QString("%1 result%2 in %3 file%4%5")
-                                                      .arg(total).arg(total == 1 ? "" : "s").arg(inFiles)
-                                                      .arg(inFiles == 1 ? "" : "s").arg(total >= 5000 ? " (stopped at 5000)" : "")
-                                                : QString("No results"));
+                if (*searchGeneration != generation) return;
+                searching = false;
+                searchStatus->setText(total ? QString("%1 %6%2 in %3 file%4%5")
+                                                  .arg(total).arg(total == 1 ? "" : "s").arg(inFiles)
+                                                  .arg(inFiles == 1 ? "" : "s").arg(total >= 5000 ? " (stopped at 5000)" : "")
+                                                  .arg(replacing ? "place" : "result") + (replacing ? " · nothing changes until you press Replace" : "")
+                                            : QString("No results"));
+                countPlaces();
+            }, Qt::QueuedConnection);
+        });
+    }
+    bool searching = false, ticking = false;
+    void addPlaces(const QString &path, const QString &rel, const QList<weles::Place> &hits) {
+        const QSignalBlocker quiet(results);
+        auto file = new QTreeWidgetItem({rel + QString("   (%1)").arg(hits.size())});
+        file->setData(0, Qt::UserRole + 5, rel);
+        if (replacing) file->setFlags(file->flags() | Qt::ItemIsUserCheckable | Qt::ItemIsAutoTristate);
+        QList<QTreeWidgetItem *> rows;
+        for (const auto &hit : hits) {
+            auto row = new QTreeWidgetItem({QString("%1:  %2").arg(hit.line + 1).arg(hit.text.trimmed().left(240))});
+            row->setData(0, Qt::UserRole, path);
+            row->setData(0, Qt::UserRole + 1, hit.line);
+            row->setData(0, Qt::UserRole + 2, hit.column);
+            row->setData(0, Qt::UserRole + 3, hit.length);
+            row->setData(0, weles::PlaceDelegate::At, int(places.size()));
+            if (replacing) {
+                row->setFlags(row->flags() | Qt::ItemIsUserCheckable);
+                row->setCheckState(0, Qt::Checked);
+            }
+            places << hit;
+            rows << row;
+        }
+        file->addChildren(rows);
+        results->addTopLevelItem(file);
+        file->setFirstColumnSpanned(true);
+        file->setExpanded(true);
+    }
+    // the ticked places, file by file
+    QList<QPair<QString, QList<int>>> tickedPlaces() const {
+        QList<QPair<QString, QList<int>>> out;
+        for (int i = 0; i < results->topLevelItemCount(); ++i) {
+            const auto file = results->topLevelItem(i);
+            QList<int> at;
+            for (int k = 0; k < file->childCount(); ++k)
+                if (file->child(k)->checkState(0) == Qt::Checked) at << file->child(k)->data(0, weles::PlaceDelegate::At).toInt();
+            if (!at.isEmpty()) out.append({file->child(0)->data(0, Qt::UserRole).toString(), at});
+        }
+        return out;
+    }
+    static QString counted(int n, const char *what) { return QString("%1 %2%3").arg(n).arg(what).arg(n == 1 ? "" : "s"); }
+    void countPlaces() {
+        if (!replacing) return;
+        const QSignalBlocker quiet(results);
+        int n = 0;
+        const auto ticked = tickedPlaces();
+        for (const auto &f : ticked) n += int(f.second.size());
+        for (int i = 0; i < results->topLevelItemCount(); ++i) {
+            const auto file = results->topLevelItem(i);
+            int on = 0;
+            for (int k = 0; k < file->childCount(); ++k) on += file->child(k)->checkState(0) == Qt::Checked;
+            file->setText(0, QString("%1   %2 of %3").arg(file->data(0, Qt::UserRole + 5).toString()).arg(on).arg(file->childCount()));
+        }
+        replaceButton->setText(n ? QString("Replace %1 in %2").arg(n).arg(counted(int(ticked.size()), "file")) : QString("Replace"));
+    }
+    QString placedText(const weles::Place &p) const { return weles::expanded(p.match, folderReplace->text(), searchRegex->isChecked()); }
+
+    // What the last replace did, kept until the next one or until it is taken back. A closed file is written at once; an
+    // open one changes in its tab and waits to be saved.
+    struct Replaced {
+        QList<weles::Written> disk;
+        QList<QPair<QPointer<Buffer>, int>> tabs;   // and the revision the change left
+    } lastReplace;
+    static QString leftAlone(const QStringList &names) {
+        return names.isEmpty() ? QString() : " · left alone: " + names.mid(0, 4).join(", ") + (names.size() > 4 ? QString(" and %1 more").arg(names.size() - 4) : QString());
+    }
+    void replaceInFolder() {
+        if (writing || searching) return;
+        const auto ticked = tickedPlaces();
+        if (ticked.isEmpty()) return searchStatus->setText(results->topLevelItemCount() ? "Tick at least one place" : "Search first: type what to find and press Enter");
+        lastReplace = {};
+        int done = 0, inFiles = 0;
+        QStringList left;
+        QList<QPair<QString, QList<QPair<weles::Place, QString>>>> jobs;
+        for (const auto &[path, at] : ticked) {
+            QList<QPair<weles::Place, QString>> changes;
+            for (int i : at) changes.append({places[i], placedText(places[i])});
+            Buffer *b = nullptr;
+            for (auto x : buffers())
+                if (x->path == path) b = x;
+            if (!b) {
+                jobs.append({path, changes});
+                continue;
+            }
+            const bool same = std::all_of(changes.begin(), changes.end(), [b](const auto &c) {
+                return c.first.line < b->blockCount() && b->document()->findBlockByNumber(c.first.line).text() == c.first.text;
+            });
+            if (!same) {
+                left << QFileInfo(path).fileName() + " (changed since the search)";
+                continue;
+            }
+            b->flashing([&] {
+                QTextCursor c(b->document());
+                c.beginEditBlock();
+                for (int i = int(changes.size()) - 1; i >= 0; --i) {   // from the end: the places before stay where they are
+                    const auto &place = changes[i].first;
+                    c.setPosition(b->document()->findBlockByNumber(place.line).position() + place.column);
+                    c.setPosition(c.position() + place.length, QTextCursor::KeepAnchor);
+                    c.insertText(changes[i].second);
+                }
+                c.endEditBlock();
+            });
+            lastReplace.tabs.append({b, b->document()->revision()});
+            done += int(changes.size());
+            ++inFiles;
+        }
+        const int inTabs = inFiles;
+        writing = true;
+        results->setEnabled(false);
+        replaceButton->hide();
+        takeBackButton->hide();
+        searchStatus->setText("Replacing…");
+        background([this, jobs, done, inFiles, left, inTabs]() mutable {
+            QList<weles::Written> disk;
+            for (const auto &[path, changes] : jobs) {
+                const auto w = weles::replaceOnDisk(path, changes);
+                if (!w.problem.isEmpty()) {
+                    left << QFileInfo(path).fileName() + " (" + w.problem + ")";
+                    continue;
+                }
+                disk << w;
+                done += int(changes.size());
+                ++inFiles;
+            }
+            QMetaObject::invokeMethod(this, [this, disk, done, inFiles, left, inTabs] {
+                writing = false;
+                lastReplace.disk = disk;
+                takeBackButton->setVisible(inFiles);
+                searchStatus->setText((done ? counted(done, "place") + " changed in " + counted(inFiles, "file") : QString("Nothing changed")) +
+                                      (inTabs ? QString(" · %1 open, not saved yet").arg(inTabs) : QString()) + leftAlone(left));
+                if (commits->isVisible()) refreshChanges();
+            }, Qt::QueuedConnection);
+        });
+    }
+    void takeReplaceBack() {
+        if (writing) return;
+        writing = true;
+        takeBackButton->hide();
+        QStringList left;
+        int inFiles = 0;
+        for (const auto &[b, revision] : lastReplace.tabs) {
+            if (!b) left << "a tab closed since";
+            else if (b->document()->revision() != revision) left << QFileInfo(b->path).fileName() + " (changed since)";
+            else { b->undo(); ++inFiles; }
+        }
+        auto disk = lastReplace.disk;
+        for (int i = int(disk.size()) - 1; i >= 0; --i)      // opened since, and written in
+            for (auto b : buffers())
+                if (b->path == disk[i].path && b->document()->isModified()) {
+                    left << QFileInfo(disk[i].path).fileName() + " (changed since)";
+                    disk.removeAt(i);
+                    break;
+                }
+        lastReplace = {};
+        searchStatus->setText("Taking it back…");
+        background([this, disk, left, inFiles]() mutable {
+            for (const auto &w : disk) {
+                const auto problem = weles::takeBack(w);
+                if (problem.isEmpty()) ++inFiles;
+                else left << QFileInfo(w.path).fileName() + " (" + problem + ")";
+            }
+            QMetaObject::invokeMethod(this, [this, left, inFiles] {
+                writing = false;
+                results->setEnabled(true);
+                replaceButton->setVisible(replacing);
+                searchStatus->setText((left.isEmpty() ? QString("Everything is as it was") : counted(inFiles, "file") + " as before") + leftAlone(left));
+                if (commits->isVisible()) refreshChanges();
             }, Qt::QueuedConnection);
         });
     }
@@ -1923,68 +2116,325 @@ class Weles : public QMainWindow {
     QListWidget *changes = new QListWidget;
     QLabel *changeSummary = new QLabel;
     int statusRequest = 0;
-    void refreshChanges() {
-        const int request = ++statusRequest;
+    // Git calls that change something go one after the other; a call never waits for the window.
+    struct GitCall {
+        QString repo;
+        QStringList args;
+        QByteArray input;
+        std::function<void(int, QByteArray, QString)> done;
+    };
+    QList<GitCall> gitCalls;
+    bool gitBusy = false;
+    void git(const QString &repo, const QStringList &args, const QByteArray &input, std::function<void(int, QByteArray, QString)> done) {
+        gitCalls.append({repo, args, input, std::move(done)});
+        nextGit();
+    }
+    void nextGit() {
+        if (gitBusy || gitCalls.isEmpty()) return;
+        gitBusy = true;
+        const auto call = gitCalls.takeFirst();
+        auto p = new QProcess(this);
+        p->setProperty("writes", true);              // ~Weles lets it end
+        p->setWorkingDirectory(call.repo);
+        auto env = QProcessEnvironment::systemEnvironment();
+        env.insert("GIT_TERMINAL_PROMPT", "0");
+        env.insert("GIT_EDITOR", "true");
+        p->setProcessEnvironment(env);
+        const auto end = [this, p, call](int code) {
+            const auto out = p->readAllStandardOutput();
+            const auto said = QString::fromUtf8(p->readAllStandardError()).trimmed();
+            p->deleteLater();
+            gitBusy = false;
+            if (call.done) call.done(code, out, said);
+            nextGit();
+        };
+        connect(p, &QProcess::errorOccurred, this, [end](QProcess::ProcessError e) { if (e == QProcess::FailedToStart) end(-1); });
+        connect(p, &QProcess::finished, this, [end](int code, QProcess::ExitStatus how) { end(how == QProcess::NormalExit ? code : -1); });
+        p->start("git", QStringList{"--no-pager", "--literal-pathspecs", "-c", "core.quotePath=false"} + call.args);
+        p->write(call.input);
+        p->closeWriteChannel();
+    }
+    static QString repoOf(const QString &file) {
+        const auto repo = gitRoot(file);
+        return repo.isEmpty() ? repo : QFileInfo(repo).canonicalFilePath();
+    }
+
+    QCheckBox *allChanges = new QCheckBox;
+    QPlainTextEdit *commitMessage = new QPlainTextEdit;
+    QPushButton *commitButton = new QPushButton("Commit");
+    QLabel *commitError = new QLabel, *commitLength = new QLabel, *commitWhere = new QLabel;
+    QWidget *commitBox = new QWidget;
+    weles::DetailDelegate *changeRows = new weles::DetailDelegate(changes);
+    QString changesRepo, changesBranch;
+    bool committing = false;
+
+    void noChanges(const QString &why) {
+        const QSignalBlocker quiet(changes);
         changes->clear();
         changes->hide();
-        changeSummary->setText("No Git project");
-        if (!commits->isVisible() || root.isEmpty()) return;
-        const auto repo = gitRoot(QDir(root).filePath(".git"));
-        if (repo.isEmpty()) return;
-        changeSummary->setText("Checking changes…");
+        commitBox->hide();
+        allChanges->hide();
+        changeSummary->setText(why);
+        changeSummary->show();
+    }
+    void refreshChanges() {
+        const int request = ++statusRequest;
+        const auto repo = root.isEmpty() ? QString() : gitRoot(QDir(root).filePath(".git"));
+        if (repo.isEmpty()) return noChanges("No Git project");
+        if (!commits->isVisible()) return;
+        if (repo != changesRepo) noChanges("Checking changes…");
+        changesRepo = repo;
         auto p = new QProcess(this);
         p->setWorkingDirectory(repo);
         connect(p, &QProcess::errorOccurred, this, [this,p,request](QProcess::ProcessError error) {
             if (error != QProcess::FailedToStart) return;
-            if (request == statusRequest) changeSummary->setText("Cannot start Git");
+            if (request == statusRequest) noChanges("Cannot start Git");
             p->deleteLater();
         });
         connect(p, &QProcess::finished, this, [this,p,request,repo](int code) {
             p->deleteLater();
             if (request != statusRequest) return;
             if (code) {
-                changeSummary->setText("Git status unavailable");
+                noChanges("Git status unavailable");
                 message(QString::fromUtf8(p->readAllStandardError()).trimmed().left(160));
                 return;
             }
-            const auto records = p->readAllStandardOutput().split('\0');
-            int staged = 0, unstaged = 0, untracked = 0;
-            for (const auto &row : records) {
-                if (row.size() < 4) continue;
-                const auto path = QFile::decodeName(row.mid(3));
-                auto add = [&](QString label, QString kind) {
-                    if (changes->count() >= 1000) return;
-                    auto item = new QListWidgetItem(label + "  " + path, changes);
-                    item->setData(Qt::UserRole, path);
-                    item->setData(Qt::UserRole+1, kind);
-                    item->setData(Qt::UserRole+2, repo);
-                    item->setToolTip(label + "\n" + path);
-                };
-                if (row.startsWith("??")) {
-                    ++untracked;
-                    add("New", "open");
-                    continue;
-                }
-                if (row[0] == 'U' || row[1] == 'U' || row.startsWith("AA") || row.startsWith("DD")) {
-                    ++unstaged;
-                    add("Conflict", "open");
-                    continue;
-                }
-                if (row[0] != ' ') {
-                    ++staged;
-                    add("Staged " + QString::fromLatin1(row.left(1)), "staged");
-                }
-                if (row[1] != ' ') {
-                    ++unstaged;
-                    add(QString::fromLatin1(row.mid(1,1)), "work");
-                }
-            }
-            changeSummary->setText(changes->count() ? QString("%1 staged · %2 changed · %3 new")
-                                   .arg(staged).arg(unstaged).arg(untracked) : "Working tree clean");
-            if (staged + unstaged + untracked > 1000) changeSummary->setText(changeSummary->text() + " · first 1000 shown");
-            changes->setVisible(changes->count() > 0);
+            showChanges(repo, weles::statusFrom(p->readAllStandardOutput()));
+            countInFiles(repo, request);
         });
-        p->start("git", {"--no-optional-locks", "status", "--porcelain=v1", "-z", "--no-renames", "-uall"});
+        p->start("git", {"--no-optional-locks", "status", "--porcelain=v1", "-b", "-z", "--no-renames", "-uall"});
+    }
+    void showChanges(const QString &repo, const weles::Status &status) {
+        changesBranch = status.branch;
+        commitWhere->setText((status.branch.isEmpty() ? QString("not on a branch") : "on " + status.branch) + " · stays on this computer");
+        if (status.files.isEmpty()) {
+            noChanges("Nothing changed since the last commit");
+            return;
+        }
+        const QSignalBlocker quiet(changes);
+        const auto was = changes->currentItem() ? changes->currentItem()->data(Qt::UserRole).toString() : QString();
+        const int scroll = changes->verticalScrollBar()->value();
+        changes->clear();
+        for (const auto &c : status.files.mid(0, 1000)) {
+            auto item = new QListWidgetItem(c.path, changes);
+            item->setData(Qt::UserRole, c.path);
+            item->setData(Qt::UserRole+1, c.fresh || c.conflict ? "open" : "diff");
+            item->setData(Qt::UserRole+2, repo);
+            item->setData(weles::DetailDelegate::Detail, c.detail);
+            item->setData(Qt::UserRole+4, int(c.in));
+            if (c.conflict) {
+                item->setFlags(item->flags() & ~Qt::ItemIsUserCheckable);
+                item->setToolTip(c.path + "\nTwo versions meet here · open it, choose, save, then git add it");
+            } else {
+                item->setCheckState(c.in == weles::Changed::All ? Qt::Checked : c.in == weles::Changed::Part ? Qt::PartiallyChecked : Qt::Unchecked);
+                item->setToolTip(c.path + (c.in == weles::Changed::Part ? "\nPart of it is in this commit" : ""));
+            }
+            if (c.path == was) changes->setCurrentItem(item);
+        }
+        changes->show();
+        changes->verticalScrollBar()->setValue(scroll);
+        commitBox->show();
+        changeSummary->setVisible(status.files.size() > 1000);
+        changeSummary->setText("The first 1000 are shown");
+        allChanges->setText(counted(int(status.files.size()), "file") + " changed");
+        allChanges->show();
+        countTicks();
+    }
+    // "1 of 3": how many of a file's places are in. Two reads of git, and none when there is a great deal of them.
+    void countInFiles(const QString &repo, int request) {
+        if (!changes->count() || changes->count() > 300) return;
+        const auto read = [this, repo](const QStringList &more, std::function<void(QHash<QString, int>)> then) {
+            auto p = new QProcess(this);
+            p->setWorkingDirectory(repo);
+            connect(p, &QProcess::errorOccurred, p, &QObject::deleteLater);
+            connect(p, &QProcess::finished, this, [p, then](int code) {
+                p->deleteLater();
+                if (!code) then(weles::placesIn(p->readAllStandardOutput()));
+            });
+            p->start("git", QStringList{"--no-optional-locks", "-c", "core.quotePath=false", "diff", "--no-color", "--no-ext-diff", "--no-textconv",
+                                        "--no-renames", "--src-prefix=a/", "--dst-prefix=b/", "-U0"} + more);
+        };
+        read({"--cached"}, [this, read, request](const QHash<QString, int> &in) {
+            read({}, [this, request, in](const QHash<QString, int> &out) {
+                if (request != statusRequest) return;
+                const QSignalBlocker quiet(changes);
+                for (int i = 0; i < changes->count(); ++i) {
+                    auto item = changes->item(i);
+                    const auto path = item->data(Qt::UserRole).toString();
+                    const int a = in.value(path), all = a + out.value(path);
+                    if (all && item->data(weles::DetailDelegate::Detail).toString().isEmpty())
+                        item->setData(weles::DetailDelegate::Detail, QString("%1 of %2").arg(a).arg(all));
+                }
+                changes->viewport()->update();
+            });
+        });
+    }
+    void countTicks() {
+        int in = 0, can = 0, whole = 0;
+        for (int i = 0; i < changes->count(); ++i) {
+            const auto item = changes->item(i);
+            if (!(item->flags() & Qt::ItemIsUserCheckable)) continue;
+            ++can;
+            in += item->checkState() != Qt::Unchecked;
+            whole += item->checkState() == Qt::Checked;
+        }
+        const QSignalBlocker quiet(allChanges);
+        allChanges->setTristate(in && whole < can);
+        allChanges->setCheckState(!in ? Qt::Unchecked : whole == can ? Qt::Checked : Qt::PartiallyChecked);
+        if (!committing) commitButton->setText(in ? "Commit " + counted(in, "file") : QString("Commit"));
+    }
+    // ticked files go into git's index, the rest stay out of it: the same thing git add and git reset do
+    void tickFiles(const QStringList &paths, bool on) {
+        if (paths.isEmpty() || changesRepo.isEmpty()) return;
+        commitError->clear();
+        ++statusRequest;                         // an answer on its way does not know about this tick
+        QByteArray names;
+        for (const auto &p : paths) names += QFile::encodeName(p) + '\0';
+        git(changesRepo, on ? QStringList{"add", "-A", "--pathspec-from-file=-", "--pathspec-file-nul"}
+                            : QStringList{"reset", "-q", "--pathspec-from-file=-", "--pathspec-file-nul"},
+            names, [this](int code, const QByteArray &, const QString &said) {
+                if (code) commitError->setText(weles::whyNot(said));
+                if (gitCalls.isEmpty()) refreshChanges();
+            });
+    }
+    void measureMessage() {
+        commitError->clear();
+        const int n = int(commitMessage->toPlainText().section('\n', 0, 0).size());
+        commitLength->setText(n > 50 ? QString("%1 · shorter reads better").arg(n) : QString());
+        commitLength->setVisible(n > 50);
+    }
+    void commitTicked() {
+        if (committing) return;
+        const auto text = commitMessage->toPlainText().trimmed();
+        if (text.isEmpty()) {
+            commitError->setText("Say what changed");
+            commitMessage->setFocus();
+            return;
+        }
+        const auto repo = changesRepo;
+        QStringList whole;
+        QList<QPointer<Buffer>> unsaved;
+        int in = 0;
+        for (int i = 0; i < changes->count(); ++i) {
+            const auto item = changes->item(i);
+            if (!(item->flags() & Qt::ItemIsUserCheckable) || item->checkState() == Qt::Unchecked) continue;
+            ++in;
+            const auto path = QDir(repo).absoluteFilePath(item->data(Qt::UserRole).toString());
+            for (auto b : buffers())
+                if (b->document()->isModified() && !b->path.isEmpty() && QFileInfo(b->path).canonicalFilePath() == QFileInfo(path).canonicalFilePath()) {
+                    unsaved << b;
+                    if (item->checkState() == Qt::Checked) whole << item->data(Qt::UserRole).toString();
+                }
+        }
+        if (!in) return commitError->setText("Tick a file first");
+        if (!unsaved.isEmpty()) {
+            const auto name = QFileInfo(unsaved.first()->path).fileName();
+            const int answer = prompt->choose(unsaved.size() == 1 ? name + " is not saved" : counted(int(unsaved.size()), "file") + " are not saved",
+                                              "A commit takes what is on disk. Save first, or leave the newest changes out of this one.",
+                                              {"Save and commit", "Leave them out", "Cancel"});
+            if (answer != 0 && answer != 1) return;
+            if (answer == 0) {
+                for (const auto &b : unsaved)
+                    if (b && !save(b)) return;
+                QByteArray names;
+                for (const auto &p : whole) names += QFile::encodeName(p) + '\0';
+                if (!whole.isEmpty()) git(repo, {"add", "-A", "--pathspec-from-file=-", "--pathspec-file-nul"}, names, {});
+            }
+        }
+        committing = true;
+        commitButton->setText("Committing…");
+        commitError->clear();
+        git(repo, {"commit", "-q", "-F", "-"}, text.toUtf8() + '\n', [this, repo, in](int code, const QByteArray &out, const QString &said) {
+            committing = false;
+            if (code) {
+                const auto all = said.isEmpty() ? QString::fromUtf8(out).trimmed() : said;
+                commitError->setText(weles::whyNot(all));
+                commitError->setToolTip(all.left(4000));
+                countTicks();
+                return;
+            }
+            commitError->setToolTip({});
+            commitMessage->clear();
+            message("Committed " + counted(in, "file") + (changesBranch.isEmpty() ? QString() : " on " + changesBranch) + " · nothing was sent anywhere");
+            refreshHistory();
+            refreshBranch();
+            for (auto b : buffers())
+                if (repoOf(b->path) == QFileInfo(repo).canonicalFilePath()) refreshGit(b);
+        });
+    }
+    void openCommit() {
+        if (!projectPages->isVisible() || projectPages->currentIndex() != 2) showProject(1);
+        commitMessage->setFocus();
+    }
+
+    // ---- one changed place, from its mark in the gutter ----
+    // The file as git's index holds it; `then` gets its mode and text, or nothing when it is not there.
+    void readIndex(Buffer *b, std::function<void(QString, std::optional<QStringList>)> then) {
+        const auto repo = repoOf(b->path);
+        if (repo.isEmpty()) return then({}, {});
+        const auto rel = QDir(repo).relativeFilePath(b->path);
+        git(repo, {"ls-files", "-s", "-z", "--", rel}, {}, [this, repo, rel, then](int code, const QByteArray &out, const QString &) {
+            const auto mode = QString::fromLatin1(out.left(6));
+            if (code || out.count('\0') != 1 || !mode.startsWith("100")) return then({}, {});
+            git(repo, {"cat-file", "--filters", ":" + rel}, {}, [then, mode](int code, const QByteArray &out, const QString &) {
+                if (code || !out.isValidUtf8()) return then({}, {});
+                then(mode, decode(out).split('\n'));
+            });
+        });
+    }
+    void showChange(Buffer *b, int change) {
+        if (change < 0 || change >= b->gitChanges.size()) return message("Nothing changed on this line since the last commit");
+        auto card = b->openCard(change);
+        const auto hunk = b->gitChanges[change];
+        QPointer<Buffer> guard(b);
+        const int revision = b->document()->revision();
+        card->putBack = [this, guard, hunk, revision] {
+            if (!guard || guard->document()->revision() != revision) return;
+            const int now = guard->changeAt(hunk.to);
+            if (now < 0) return;
+            stageChange(guard, hunk, false, true);      // a line put back must not stay in the commit
+            guard->putBack(now);
+            guard->hunkCard->leave();
+            changedLines(guard);
+        };
+        card->take = [this, guard, hunk](bool on) { if (guard) stageChange(guard, hunk, on, false); };
+        readIndex(b, [guard, hunk, revision](const QString &, const std::optional<QStringList> &text) {
+            if (!guard || !text || guard->document()->revision() != revision || !guard->hunkCard || guard->hunkCard->isHidden()) return;
+            const auto taken = weles::hunksIn(guard->headLines, guard->lines(), guard->gitChanges, *text);
+            for (int i = 0; taken && i < guard->gitChanges.size(); ++i)
+                if (guard->gitChanges[i].from == hunk.from && guard->gitChanges[i].to == hunk.to) guard->hunkCard->setIn(true, (*taken)[i]);
+        });
+    }
+    // Puts one change into the next commit or takes it out: the index gets the last commit's text with the ticked changes.
+    // `quietly`: only when it is in there, and without a word when it is not.
+    void stageChange(Buffer *b, const weles::Hunk &hunk, bool on, bool quietly) {
+        if (!quietly && b->document()->isModified() && !save(b)) return;
+        const auto head = b->headLines, now = b->lines();
+        const auto list = b->gitChanges;
+        int at = -1;
+        for (int i = 0; i < list.size(); ++i)
+            if (list[i].from == hunk.from && list[i].count == hunk.count) at = i;
+        if (at < 0) return;
+        const auto repo = repoOf(b->path), rel = QDir(repo).relativeFilePath(b->path);
+        QPointer<Buffer> guard(b);
+        readIndex(b, [this, guard, head, now, list, at, on, quietly, repo, rel](const QString &mode, const std::optional<QStringList> &text) {
+            auto taken = text ? weles::hunksIn(head, now, list, *text) : std::nullopt;
+            if (!guard || !taken) {
+                if (!quietly) message("This file is staged in a way Weles cannot split · use git add -p");
+                return;
+            }
+            if ((*taken)[at] == on) return;
+            (*taken)[at] = on;
+            const auto bytes = guard->encoded(weles::withHunks(head, now, list, *taken).join('\n'));
+            git(repo, {"hash-object", "-w", "--path=" + rel, "--stdin"}, bytes, [this, repo, rel, mode](int code, const QByteArray &out, const QString &said) {
+                if (code) return message(weles::whyNot(said));
+                git(repo, {"update-index", "--cacheinfo", mode + "," + QString::fromLatin1(out.trimmed()) + "," + rel}, {},
+                    [this](int code, const QByteArray &, const QString &said) {
+                        if (code) message(weles::whyNot(said));
+                        refreshChanges();
+                    });
+            });
+        });
     }
     bool openGitLocation(const QString &repo, const QString &path, int line) {
         const QFileInfo f(QDir(repo), path);
@@ -2449,17 +2899,64 @@ class Weles : public QMainWindow {
         auto reload = new QToolButton;
         reload->setText("↻");
         reload->setToolTip("Refresh Git status and history");
-        connect(reload, &QToolButton::clicked, this, [this] { refreshHistory(); });
+        connect(reload, &QToolButton::clicked, this, [this] {
+            refreshHistory();
+            for (auto b : buffers()) refreshGit(b);
+        });
         changeSummary->setWordWrap(true);
+        commitMessage->setObjectName("commitMessage");
+        commitMessage->setPlaceholderText("Say what changed");
+        commitMessage->setTabChangesFocus(true);
+        commitMessage->setFixedHeight(commitMessage->fontMetrics().lineSpacing() * 3 + 18);
+        commitMessage->installEventFilter(this);
+        connect(commitMessage, &QPlainTextEdit::textChanged, this, [this] { measureMessage(); });
+        commitError->setObjectName("commitError");
+        commitError->setWordWrap(true);
+        commitError->setTextFormat(Qt::PlainText);
+        commitLength->setObjectName("commitNote");
+        commitLength->hide();
+        commitWhere->setObjectName("commitNote");
+        commitWhere->setAlignment(Qt::AlignCenter);
+        commitButton->setObjectName("commitButton");
+        commitButton->setToolTip("Ctrl+Enter in the message");
+        connect(commitButton, &QPushButton::clicked, this, [this] { commitTicked(); });
+        allChanges->setObjectName("allChanges");
+        connect(allChanges, &QCheckBox::clicked, this, [this] {
+            // a click on a half-ticked box takes the rest in as well
+            bool all = true;
+            QStringList paths;
+            for (int i = 0; i < changes->count(); ++i)
+                if (changes->item(i)->flags() & Qt::ItemIsUserCheckable) {
+                    paths << changes->item(i)->data(Qt::UserRole).toString();
+                    all = all && changes->item(i)->checkState() == Qt::Checked;
+                }
+            tickFiles(paths, !all);
+        });
+        allChanges->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+        gitHeader->addWidget(allChanges, 1);
         gitHeader->addWidget(changeSummary, 1);
         gitHeader->addWidget(reload);
+        auto words = new QHBoxLayout;
+        words->addWidget(commitError, 1);
+        words->addWidget(commitLength);
+        gitLayout->addWidget(commitMessage);
+        gitLayout->addLayout(words);
         gitLayout->addLayout(gitHeader);
         changes->setObjectName("gitChanges");
-        changes->setTextElideMode(Qt::ElideMiddle);
+        changes->setItemDelegate(changeRows);
+        changes->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
         gitLayout->addWidget(changes, 1);
-        gitLayout->addWidget(new QLabel("Commits"));
+        auto button = new QVBoxLayout(commitBox);
+        button->setContentsMargins(0, 2, 0, 6);
+        button->addWidget(commitButton);
+        button->addWidget(commitWhere);
+        gitLayout->addWidget(commitBox);
         gitLayout->addWidget(commits, 1);
-        projectPages->addTab(gitPage, "Git");
+        projectPages->addTab(gitPage, "Commits");
+        connect(changes, &QListWidget::itemChanged, this, [this](QListWidgetItem *item) {
+            tickFiles({item->data(Qt::UserRole).toString()}, item->checkState() != Qt::Unchecked);
+            countTicks();
+        });
         aiTabIndex = projectPages->addTab(aiPanel, "Assistant");
         projectPages->setTabToolTip(aiTabIndex, "Assistant: local or remote models (Ctrl+K, Ctrl+A)");
         projectPages->setTabVisible(aiTabIndex, aiEnabled);
@@ -2504,9 +3001,7 @@ class Weles : public QMainWindow {
             const auto kind = item->data(Qt::UserRole+1).toString();
             const auto repo = item->data(Qt::UserRole+2).toString();
             if (kind == "open") { openGitLocation(repo, path, 1); return; }
-            auto args = QStringList{"diff"} + opts;
-            if (kind == "staged") args << "--cached";
-            showDiff(repo, item->text(), args << "--" << path);
+            showDiff(repo, path, QStringList{"diff", "HEAD"} + opts << "--" << path);
         });
         connect(commits, &QListWidget::itemActivated, this, [this,opts](QListWidgetItem *item) {
             const auto hash = item->data(Qt::UserRole).toString();
@@ -2514,36 +3009,23 @@ class Weles : public QMainWindow {
                      QStringList{"show", "--no-show-signature", "--format=medium"} + opts + QStringList{hash, "--"});
         });
     }
+    // the file as the last commit has it: the marks in the gutter are what differs from that
     void refreshGit(Buffer *b) {
         if (b->path.isEmpty() || b->newPath)
             return;
         auto process = new QProcess(this);
         QPointer<Buffer> guard(b);
         process->setWorkingDirectory(QFileInfo(b->path).absolutePath());
-        connect(process, &QProcess::finished, this, [process, guard] {
+        connect(process, &QProcess::finished, this, [process, guard](int code) {
             process->deleteLater();
             if (!guard)
                 return;
-            static const QRegularExpression hunk("^@@ -\\d+(?:,(\\d+))? \\+(\\d+)(?:,(\\d+))? @@");
-            QHash<int, QChar> marks;
-            for (const auto &line : QString::fromUtf8(process->readAllStandardOutput()).split('\n')) {
-                auto m = hunk.match(line);
-                if (!m.hasMatch())
-                    continue;
-                const int removed = m.captured(1).isEmpty() ? 1 : m.captured(1).toInt();
-                const int start = m.captured(2).toInt();
-                const int added = m.captured(3).isEmpty() ? 1 : m.captured(3).toInt();
-                if (added == 0)
-                    marks[start] = 'D';
-                else
-                    for (int i = 0; i < added; ++i)
-                        marks[start - 1 + i] = removed == 0 ? 'A' : 'M';
-            }
-            guard->setGit(marks);
+            const auto bytes = process->readAllStandardOutput();
+            if (code || bytes.contains('\0') || !bytes.isValidUtf8()) guard->setHead(false);
+            else guard->setHead(true, decode(bytes).split('\n'));
         });
         connect(process, &QProcess::errorOccurred, process, &QObject::deleteLater);
-        process->start("git", {"-c", "core.fsmonitor=false", "diff", "--no-color", "--no-ext-diff", "--no-textconv",
-                               "-U0", "--", QFileInfo(b->path).fileName()});
+        process->start("git", {"-c", "core.fsmonitor=false", "cat-file", "--filters", "HEAD:./" + QFileInfo(b->path).fileName()});
     }
     void refreshBranch() {
         branchButton->hide();
@@ -4903,6 +5385,7 @@ class Weles : public QMainWindow {
                 message("No matches");
         });
         command("Edit", "Find in Folder", {K("Ctrl+Shift+F")}, [this] { openSearch(); });
+        command("Edit", "Replace in Folder", {K("Ctrl+Shift+H")}, [this] { openSearch(true); });
         menus["Edit"]->addSeparator();
         command("Edit", "Toggle Comment", {K("Ctrl+/")}, [this] {
             onBuffer([this](Buffer *b) {
@@ -4957,6 +5440,10 @@ class Weles : public QMainWindow {
         });
         command("View", "Project Tasks and File TODOs", {K("Ctrl+Shift+T")}, [this] { showProject(0); });
         command("View", "Commit History", {K("Ctrl+Shift+G")}, [this] { showProject(1); });
+        command("File", "Commit…", {}, [this] { openCommit(); });
+        command("Go", "Show Change on This Line", {}, [this] {
+            onBuffer([this](Buffer *b) { showChange(b, b->changeAt(b->textCursor().blockNumber())); });
+        });
         command("View", "Problems", {K("Ctrl+Shift+M")}, [this] { showPanel(0); });
         previewAction = toggle("View", "Markdown Preview", {K("Ctrl+Shift+V")}, false, [this](bool on) {
             preview->setVisible(on);
@@ -5229,6 +5716,14 @@ class Weles : public QMainWindow {
                 return true;
             }
         }
+        if (obj == commitMessage && (e->type() == QEvent::KeyPress || e->type() == QEvent::ShortcutOverride)) {
+            const auto k = static_cast<QKeyEvent *>(e);
+            if ((k->key() == Qt::Key_Return || k->key() == Qt::Key_Enter) && k->modifiers().testFlag(Qt::ControlModifier)) {
+                e->accept();                         // this key, and not the menu's Ctrl+Enter
+                if (e->type() == QEvent::KeyPress) commitTicked();
+                return true;
+            }
+        }
         if (obj == tabs->tabBar() && e->type() == QEvent::MouseButtonDblClick) {
             if (tabs->tabBar()->tabAt(static_cast<QMouseEvent *>(e)->position().toPoint()) < 0) {
                 openFile();
@@ -5268,25 +5763,60 @@ class Weles : public QMainWindow {
         searchCase->setToolTip("Match case");
         searchRegex->setText(".*");
         searchRegex->setToolTip("Regular expression");
-        for (auto b : {searchCase, searchRegex}) {
+        searchWord->setText("ab");
+        searchWord->setToolTip("Whole words");
+        for (auto b : {searchCase, searchWord, searchRegex}) {
             b->setCheckable(true);
             b->setFocusPolicy(Qt::NoFocus);
+            connect(b, &QToolButton::toggled, this, [this] { if (results->topLevelItemCount()) runSearch(); });
         }
+        folderReplace->setObjectName("folderReplace");
+        folderReplace->setPlaceholderText("Replace with");
+        folderReplace->hide();
         row->addWidget(searchBox, 1);
+        row->addWidget(folderReplace, 1);
         row->addWidget(searchCase);
+        row->addWidget(searchWord);
         row->addWidget(searchRegex);
         row->addWidget(searchGlob);
         layout->addLayout(row);
-        layout->addWidget(searchStatus);
+        results->setObjectName("searchResults");
         results->setHeaderHidden(true);
         results->setUniformRowHeights(true);
+        results->setItemDelegate(placeRows);
+        placeRows->place = [this](int i) { return i >= 0 && i < places.size() ? &places[i] : nullptr; };
+        placeRows->with = [this](const weles::Place &p) { return placedText(p); };
         layout->addWidget(results, 1);
+        auto foot = new QHBoxLayout;
+        foot->setContentsMargins(4, 2, 0, 4);
+        searchStatus->setTextFormat(Qt::PlainText);
+        searchStatus->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+        replaceButton->setObjectName("replaceButton");
+        takeBackButton->setObjectName("takeBackButton");
+        takeBackButton->setToolTip("Every file as it was before this replace. Kept until the next one, or until Weles closes.");
+        foot->addWidget(searchStatus, 1);
+        foot->addWidget(takeBackButton);
+        foot->addWidget(replaceButton);
+        layout->addLayout(foot);
+        replaceButton->hide();
+        takeBackButton->hide();
+        connect(replaceButton, &QPushButton::clicked, this, [this] { replaceInFolder(); });
+        connect(takeBackButton, &QPushButton::clicked, this, [this] { takeReplaceBack(); });
+        connect(folderReplace, &QLineEdit::textChanged, this, [this] { results->viewport()->update(); });
+        connect(folderReplace, &QLineEdit::returnPressed, this, [this] { if (!results->topLevelItemCount()) runSearch(); });
+        placeTimer.setSingleShot(true);
+        connect(&placeTimer, &QTimer::timeout, this, [this] { countPlaces(); });
+        connect(results, &QTreeWidget::itemChanged, this, [this] {
+            placeTimer.start(0);
+            ticking = true;                      // the click that ticks a row does not also open its file
+            QTimer::singleShot(0, this, [this] { ticking = false; });
+        });
         panel->addTab(page, "Search");
         connect(searchBox, &QLineEdit::returnPressed, this, [this] { runSearch(); });
         connect(searchGlob, &QLineEdit::returnPressed, this, [this] { runSearch(); });
         connect(results, &QTreeWidget::itemActivated, this, [this](QTreeWidgetItem *item) {
             const auto path = item->data(0, Qt::UserRole).toString();
-            if (path.isEmpty())
+            if (path.isEmpty() || ticking)
                 return;
             pushSpot();
             if (auto b = openFile(path)) {
@@ -5467,6 +5997,7 @@ public:
             if (text.count('\n') == 1 && text.endsWith('\n')) hints->offer("move", "Move a line up or down with");
             else if (text.contains('\n')) changedLines(b);
         };
+        b->changeClicked = [this, b](int change) { showChange(b, change); };
         b->undone = [this, b] { if (b == practiceTab) steps->tick(weles::FirstSteps::Undo); };
         b->styleTimer.setSingleShot(true);
         b->styleTimer.setInterval(500);
@@ -5707,7 +6238,10 @@ public:
         tabs->setObjectName("documents");
         center->addWidget(tabs);
         center->addWidget(welcome);
-        connect(center, &QStackedWidget::currentChanged, this, [this] { welcomeShown(center->currentWidget() == welcome); });
+        connect(center, &QStackedWidget::currentChanged, this, [this] {
+            welcomeShown(center->currentWidget() == welcome);
+            refresh();
+        });
         editorRow->addWidget(center);
         editorRow->addWidget(preview);
         editorRow->addWidget(steps);
@@ -5805,6 +6339,7 @@ public:
         for (auto p : findChildren<QProcess *>(QString(), Qt::FindDirectChildrenOnly)) {
             p->disconnect();
             if (p->state() != QProcess::NotRunning) {
+                if (p->property("writes").toBool() && p->waitForFinished(5000)) continue;   // a commit is not cut in half
                 p->kill();
                 p->waitForFinished(500);
             }

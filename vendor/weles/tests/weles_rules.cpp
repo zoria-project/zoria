@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 // The words for errors and the writing conventions, without a window: every rule on a file that breaks it, silence on a
 // file that keeps it, and fixes that end, repeat to nothing and leave the program's meaning alone.
-#include "../src/weles_lines.hpp"
+#include "../src/weles_git.hpp"
+#include "../src/weles_replace.hpp"
 #include "../src/weles_plain.hpp"
 #include "../src/weles_style.hpp"
 #include <QtCore>
@@ -113,9 +114,55 @@ static void lines() {
     check(lineChanges({"a"}, {"a"}).isEmpty(), "nothing changed");
 }
 
+// changes taken one by one: any choice of them, put into the old text, is recognised again
+static void changes() {
+    QRandomGenerator dice(7);
+    const auto text = [&](int n) {
+        QStringList l;
+        for (int i = 0; i < n; ++i) l << QString(QChar('a' + dice.bounded(4)));   // few letters: many lines alike
+        return l;
+    };
+    for (int round = 0; round < 4000; ++round) {
+        const auto a = text(dice.bounded(14)), b = text(dice.bounded(14));
+        const auto list = hunks(a, b);
+        check(withHunks(a, b, list, QList<bool>(list.size(), true)) == b && withHunks(a, b, list, QList<bool>(list.size(), false)) == a, "all of it, none of it");
+        QList<bool> some;
+        for (int i = 0; i < list.size(); ++i) some << bool(dice.bounded(2));
+        const auto part = withHunks(a, b, list, some);
+        const auto found = hunksIn(a, b, list, part);
+        check(found && found->size() == list.size() && withHunks(a, b, list, *found) == part, "some of it, found again");
+        check(!hunksIn(a, b, list, part + QStringList{"other"}), "a text that is neither");
+    }
+    const auto status = statusFrom(QByteArray("## main...origin/main [ahead 1]\0 M a b.c\0M  in.c\0MM half.c\0?? new.txt\0D  gone.c\0UU both.c\0", 88));
+    check(status.branch == "main" && !status.unborn && status.files.size() == 6, "a status");
+    check(status.files[0].path == "a b.c" && status.files[0].in == Changed::Out && status.files[1].in == Changed::All && status.files[2].in == Changed::Part, "what is in");
+    check(status.files[3].fresh && status.files[4].gone && status.files[4].in == Changed::All && status.files[5].conflict, "what kind");
+    check(statusFrom(QByteArray("## No commits yet on trunk\0", 27)).branch == "trunk" && statusFrom("## HEAD (no branch)").branch.isEmpty(), "a branch without commits, and none");
+    const auto n = placesIn(QByteArray("diff --git a/x y b/x y\n--- a/x y\t\n+++ b/x y\t\n@@ -1 +1 @@\n--- a/fake\n+++ b/fake\n@@ -9 +9 @@\ndiff --git a/z b/z\n--- a/z\n+++ /dev/null\n@@ -1 +0,0 @@\n"));
+    check(n.size() == 2 && n["x y"] == 2 && n["z"] == 1, "places in each file");
+}
+
+static void replacing() {
+    const auto change = [](const QByteArray &bytes, const QString &pattern, const QString &with, bool regex) {
+        QList<QPair<Place, QString>> list;
+        for (const auto &p : placesIn(linesOf(bytes), QRegularExpression(pattern), true, 100)) list.append({p, expanded(p.match, with, regex)});
+        return rewritten(bytes, list);
+    };
+    check(change("a total, total\nno\ntotal", "total", "sum", false) == QByteArray("a sum, sum\nno\nsum"), "every place, the last line kept without an end");
+    check(change("\xef\xbb\xbftotal\r\nx total\r\n", "total$", "sum\\n", true) == QByteArray("\xef\xbb\xbfsum\r\n\r\nx sum\r\n\r\n"), "the mark and the line ends stay");
+    check(change("f(a, b)", "(\\w), (\\w)", "$2, \\1", true) == QByteArray("f(b, a)"), "groups");
+    check(change("cost", "cost", "$1", false) == QByteArray("$1"), "a dollar is a dollar outside a pattern");
+    check(change("zażółć total", "total", "", false) == QByteArray("zażółć "), "nothing in its place");
+    const auto places = placesIn({"one total"}, QRegularExpression("total"), true, 9);
+    check(!rewritten("one  total", {{places[0], "sum"}}) && !rewritten("", {{places[0], "sum"}}), "a line that moved on is left alone");
+    check(!rewritten("one total\n\xff", {{places[0], "sum"}}), "not UTF-8: left alone");
+}
+
 int main() {
     lines();
+    changes();
+    replacing();
     words();
     styles();
-    puts("the words for errors and the writing conventions: ok");
+    puts("the words for errors, the writing conventions, changes and replacing: ok");
 }

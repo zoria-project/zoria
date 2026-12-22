@@ -4,10 +4,13 @@
 #pragma once
 #include <QHash>
 #include <QList>
+#include <QPair>
+#include <QSet>
 #include <QString>
 #include <QStringList>
 
 #include <algorithm>
+#include <optional>
 #include <vector>
 
 namespace weles {
@@ -59,6 +62,83 @@ inline LineChanges lineChanges(const QStringList &a, const QStringList &b) {
         if (removed && !added) out.cuts << from + j;
     }
     return out;
+}
+
+// One place where two texts differ: `count` lines of the old one from line `from`, and the `size` lines of the new one
+// from line `to` that stand there instead.
+struct Hunk {
+    int from = 0, count = 0, to = 0, size = 0;
+};
+inline QList<Hunk> hunks(const QStringList &a, const QStringList &b) {
+    QList<Hunk> out;
+    qsizetype head = 0, tail = 0;
+    while (head < a.size() && head < b.size() && a[head] == b[head]) ++head;
+    while (tail < a.size() - head && tail < b.size() - head && a[a.size() - 1 - tail] == b[b.size() - 1 - tail]) ++tail;
+    const int n = int(a.size() - head - tail), m = int(b.size() - head - tail), at = int(head);
+    if (!n && !m) return out;
+    if (!n || !m || qint64(n) * m > 1000000) return {{at, n, at, m}};
+    std::vector<int> best(size_t(n + 1) * size_t(m + 1), 0);
+    const auto cell = [&](int i, int j) -> int & { return best[size_t(i) * size_t(m + 1) + size_t(j)]; };
+    for (int i = n - 1; i >= 0; --i)
+        for (int j = m - 1; j >= 0; --j)
+            cell(i, j) = a[at + i] == b[at + j] ? cell(i + 1, j + 1) + 1 : std::max(cell(i + 1, j), cell(i, j + 1));
+    for (int i = 0, j = 0; i < n || j < m;) {
+        if (i < n && j < m && a[at + i] == b[at + j]) { ++i; ++j; continue; }
+        Hunk h{at + i, 0, at + j, 0};
+        while ((i < n || j < m) && !(i < n && j < m && a[at + i] == b[at + j])) {
+            if (i < n && (j == m || cell(i + 1, j) >= cell(i, j + 1))) { ++i; ++h.count; }
+            else { ++j; ++h.size; }
+        }
+        out << h;
+    }
+    return out;
+}
+// the old text with some of the changes made
+inline QStringList withHunks(const QStringList &before, const QStringList &after, const QList<Hunk> &list, const QList<bool> &taken) {
+    QStringList out;
+    int at = 0;
+    for (int i = 0; i < list.size(); ++i) {
+        const auto &h = list[i];
+        out += before.mid(at, h.from - at);
+        out += taken[i] ? after.mid(h.to, h.size) : before.mid(h.from, h.count);
+        at = h.from + h.count;
+    }
+    return out + before.mid(at);
+}
+// Which of the changes between `before` and `after` a third text holds, when it is `before` with some of them made.
+// Nothing when it is some other text: then no single change can be put in or left out.
+inline std::optional<QList<bool>> hunksIn(const QStringList &before, const QStringList &after, const QList<Hunk> &list, const QStringList &text) {
+    QList<bool> taken;
+    QSet<QPair<int, int>> dead;           // tried from here already, and it led nowhere
+    const auto same = [&](int at, const QStringList &from, int start, int count) {
+        if (at + count > text.size()) return false;
+        for (int i = 0; i < count; ++i)
+            if (text[at + i] != from[start + i]) return false;
+        return true;
+    };
+    struct Step { int at; int tried; };   // where the text stands before change i, and which ways were tried
+    QList<Step> path{{0, 0}};
+    while (!path.isEmpty()) {
+        const int i = int(path.size()) - 1, done = i ? list[i - 1].from + list[i - 1].count : 0;
+        auto &step = path.last();
+        const int until = i < list.size() ? list[i].from : int(before.size()), gap = until - done;
+        const bool fits = step.tried || (!dead.contains({i, step.at}) && same(step.at, before, done, gap));
+        if (fits && i == list.size() && !step.tried && step.at + gap == text.size()) return taken;
+        if (fits && i < list.size() && step.tried < 2) {
+            const bool with = step.tried++ == 0;
+            const auto &h = list[i];
+            const int at = step.at + gap, size = with ? h.size : h.count;
+            if (with ? same(at, after, h.to, size) : same(at, before, h.from, size)) {
+                taken.resize(i);
+                taken << with;
+                path.append({at + size, 0});
+            }
+            continue;
+        }
+        dead.insert({i, step.at});
+        path.removeLast();
+    }
+    return {};
 }
 
 } // namespace weles

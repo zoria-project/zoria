@@ -92,8 +92,24 @@ Weles refuses HTTP redirects on Ollama chat requests.
 **Changes light up.** What an undo, a redo, a replace, a paste, a format
 or an applied fix changed is lit for 0.6 s; a thin red line marks where lines went
 away. Typing never lights anything. A thick bar beside a line number means the line
-is not saved yet, and the count stands beside the path above the text. Once saved, a
-thin mark shows what differs from Git's last commit.
+is not saved yet, and the count stands beside the path above the text. A thin
+mark shows what differs from Git's last commit.
+
+**Commit** without leaving the editor. In the Commits tab (Ctrl+Shift+G) write what
+changed, tick the files, press Commit or Ctrl+Enter. Ticking a file stages it, as
+`git add` does, so a terminal shows the same. Click the thin mark beside a changed
+line to see what was there. From that card you can put the old lines back, or take
+just that place into the commit or out of it. Weles never pushes. Your hooks and commit
+signing run as usual, and when Git refuses, its reason is shown and your message
+stays. If a ticked file has unsaved text, Weles asks first.
+
+**Replace in Folder** (Ctrl+Shift+H) lists every place with its old and new text.
+Untick a place, or a whole file. Nothing changes until you press Replace. Files that
+are not open are written at once; open ones change in their tabs and wait for you
+to save. A file that no longer matches the list is left alone and named. Take it back undoes the
+whole replace, except in files changed since; it is kept until the next replace or
+until Weles closes. Binary files, files over 4 MiB, links, hidden folders and build
+folders are not searched. The list stops at 5,000 places.
 
 **Run** (Ctrl+F5, or Run at the top) saves the file and runs it in the panel below:
 Python, C, C++, shell, JavaScript, Go, Rust, Lua, Perl, Ruby, PHP, Java, Zig, R, fish, and any
@@ -236,7 +252,8 @@ The external option is also available in the ZORIA menu.
 | Ctrl+Alt+C | Copy the absolute file path and line |
 | Ctrl+backtick, Ctrl+Alt+T | Toggle the terminal below the code |
 | Ctrl+Shift+T | Write a project task or browse TODO, FIXME and HACK comments |
-| Ctrl+Shift+G | Browse local changes and the latest 100 commits. Enter opens a diff or a new file. Enter or double-click on a diff line jumps to that line in the working tree |
+| Ctrl+Shift+F, Ctrl+Shift+H | Find in the folder, replace in the folder |
+| Ctrl+Shift+G | Commit, and browse local changes and the latest 100 commits. Enter opens a diff or a new file. Enter or double-click on a diff line jumps to that line in the working tree |
 | Ctrl+Space, F12 | Complete or follow a definition with the active language server |
 | Shift+F12 | Find references, including the declaration. Type a path or line number to filter, then press Enter |
 | F2 | Rename a symbol and review changes in the affected tabs |

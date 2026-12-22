@@ -4,7 +4,7 @@
 // line operations, an inline completion list, hover and drag-and-drop of files).
 #pragma once
 #include "apptheme.hpp"
-#include "weles_lines.hpp"
+#include "weles_git.hpp"
 #include "weles_style.hpp"
 #include <QtWidgets>
 #ifdef WELES_SYNTAX
@@ -226,9 +226,21 @@ class Buffer : public QPlainTextEdit {
             paintGutter();
             return true;
         }
-        if (e->type() == QEvent::MouseButtonPress) {   // a click on a line number selects the line
+        if (e->type() == QEvent::ToolTip) {
+            auto he = static_cast<QHelpEvent *>(e);
+            if (he->pos().x() <= 12 && changeAt(cursorForPosition(QPoint(0, he->pos().y())).blockNumber()) >= 0)
+                QToolTip::showText(he->globalPos(), "Changed since the last commit · click to see what was here", &gutter);
+            else
+                QToolTip::hideText();
+            return true;
+        }
+        if (e->type() == QEvent::MouseButtonPress) {   // a click on a line number selects the line, one on its mark opens the change
             auto me = static_cast<QMouseEvent *>(e);
             auto c = cursorForPosition(QPoint(0, int(me->position().y())));
+            if (const int change = changeAt(c.blockNumber()); change >= 0 && me->position().x() <= 12 && changeClicked) {
+                changeClicked(change);
+                return true;
+            }
             auto block = c.block();
             c.setPosition(block.position());
             c.setPosition(block.next().isValid() ? block.next().position() : block.position() + block.length() - 1,
@@ -821,6 +833,11 @@ public:
     }
     int lineSeverity(int line) const { return errorLines.value(line); }
     bool themedBase = false;   // keep the window theme's background under a syntax theme
+    QStringList headLines;   // the file in the last commit; empty and hasHead false: not in it
+    bool hasHead = false;
+    QList<weles::Hunk> gitChanges;   // from the last commit to the text as it is now
+    std::function<void(int)> changeClicked;
+    weles::HunkCard *hunkCard = nullptr;
     QHash<int, QChar> git;   // line → 'A' added, 'M' modified, 'D' lines removed above
     QRegularExpression findPattern;
     std::function<void()> route, definition;
@@ -1008,7 +1025,9 @@ public:
         go(QJsonObject{{"line", line}, {"character", column}});
     }
     QByteArray bytes() const {
-        auto text = document()->toRawText().replace(QChar::ParagraphSeparator, '\n').replace(QChar::LineSeparator, '\n');
+        return encoded(document()->toRawText().replace(QChar::ParagraphSeparator, '\n').replace(QChar::LineSeparator, '\n'));
+    }
+    QByteArray encoded(QString text) const {   // as this file keeps it on disk
         if (crlf)
             text.replace("\n", "\r\n");
         return (bom ? QByteArray::fromHex("efbbbf") : QByteArray()) + text.toUtf8();
@@ -1060,9 +1079,62 @@ public:
         }
         return found.join("\n");
     }
-    void setGit(const QHash<int, QChar> &marks) {
-        git = marks;
+    void setHead(bool known, const QStringList &text = {}) {
+        hasHead = known;
+        headLines = text;
+        markGit();
+    }
+    void markGit() {
+        gitChanges = hasHead ? weles::hunks(headLines, lines()) : QList<weles::Hunk>();
+        git.clear();
+        for (const auto &h : gitChanges) {
+            if (!h.size) git[qMin(h.to, blockCount() - 1)] = 'D';
+            for (int i = 0; i < h.size; ++i) git[h.to + i] = h.count ? 'M' : 'A';
+        }
         gutter.update();
+    }
+    int changeAt(int line) const {
+        int cut = -1;
+        for (int i = 0; i < gitChanges.size(); ++i) {
+            const auto &h = gitChanges[i];
+            if (line >= h.to && line < h.to + h.size) return i;
+            if (!h.size && line == qMin(h.to, blockCount() - 1)) cut = i;
+        }
+        return cut;
+    }
+    // the card for one change, under its last line, or above its first when there is no room below
+    weles::HunkCard *openCard(int change) {
+        if (!hunkCard) {
+            hunkCard = new weles::HunkCard(viewport());
+            hunkCard->closed = [this] { setFocus(); };
+            connect(document(), &QTextDocument::contentsChanged, hunkCard, &QWidget::hide);
+            connect(verticalScrollBar(), &QScrollBar::valueChanged, hunkCard, &QWidget::hide);
+            connect(horizontalScrollBar(), &QScrollBar::valueChanged, hunkCard, &QWidget::hide);
+        }
+        const auto h = gitChanges[change];
+        hunkCard->fill(headLines.mid(h.from, h.count), lines().mid(h.to, h.size), font(), indentWidth);
+        hunkCard->setFixedWidth(qBound(240, viewport()->width() - 40, 620));
+        hunkCard->adjustSize();
+        const auto place = [this](int line) {
+            const auto b = document()->findBlockByNumber(qBound(0, line, blockCount() - 1));
+            return blockBoundingGeometry(b).translated(contentOffset());
+        };
+        const int above = qRound(place(h.to).top()), below = h.size ? qRound(place(h.to + h.size - 1).bottom()) : above;
+        int y = below + 2;
+        if (y + hunkCard->height() + 30 > viewport()->height()) y = qMax(2, above - hunkCard->height() - 34);
+        hunkCard->move(8, y);
+        hunkCard->show();
+        hunkCard->raise();
+        hunkCard->setFocus();
+        return hunkCard;
+    }
+    // the lines of one change as they were in the last commit
+    void putBack(int change) {
+        const auto h = gitChanges[change];
+        auto text = lines();
+        text = text.mid(0, h.to) + headLines.mid(h.from, h.count) + text.mid(h.to + h.size);
+        become(text.join('\n'));
+        markUnsaved();
     }
     // ---- what changed --------------------------------------------------------------------------------------------
     QStringList lines() const {
@@ -1101,6 +1173,7 @@ public:
     void markUnsaved() {
         unsavedTimer.stop();
         unsaved = document()->isModified() ? weles::lineChanges(savedLines, lines()) : weles::LineChanges{};
+        markGit();
         gutter.update();
         if (unsavedChanged) unsavedChanged();
     }
