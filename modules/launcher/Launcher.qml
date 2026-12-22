@@ -511,10 +511,9 @@ PanelWindow {
         hits.sort((a, b) => b.s - a.s || String(a.name).localeCompare(String(b.name)))
         const out = hits.slice(0, Math.max(10, Config.launcherResults))
 
-        // a path opens in its own app, anything else can still go to the web
+        // after the applications and all else that is here: a path opens in its own app, then the web
         if (raw.startsWith("/") || raw.startsWith("~/")) out.push({ kind: "path", name: "open  " + raw, path: raw })
-        if (q !== "" && c === null) out.push({ kind: "web", name: "search the web for  “" + raw + "”", q: raw })
-        return out
+        return q !== "" && c === null ? out.concat(Links.web(raw)) : out
     }
 
     // the menu is set up once it is mapped (a field cannot take the keyboard before)
@@ -639,7 +638,7 @@ PanelWindow {
         else if (r.kind === "calc") Quickshell.execDetached(["wl-copy", "--", r.value])
         else if (r.kind === "path") Icons.openFolder(r.path.replace(/^~/, Quickshell.env("HOME") || "~"))
         else if (r.kind === "siphon") Downloads.add(r.q, "auto")      // at once; its row in the bar and its notice say the rest
-        else if (r.kind === "web") Panels.run("web", ["--open", r.q])
+        else if (r.kind === "web") Panels.run("web", [r.words ? "--search" : "--open", r.q])
         else if (r.kind === "trawl") Trawl.go(r.page.url)
         else if (r.kind === "clip") Clipboard.copy(r.id)
         else if (r.kind === "locket") Locket.copy(r.item)

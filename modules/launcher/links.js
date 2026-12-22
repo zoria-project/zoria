@@ -14,6 +14,17 @@ const media = [
 ]
 const readers = /^(?:www\.)?github\.com\/[^/]+\/[^/]+\/blob\//i          // a page about a file, not the file
 
+// what TRAWL takes for an address when it is typed (asAddress in its store.hpp); a path is not one here, it has a row of its own
+const scheme = /^(?:[a-z][a-z0-9+.-]*:\/\/\S|(?:about|file|data|view-source):\S+$)/i
+const machine = /^(?:localhost|[\w-]+\.localhost|\d{1,3}(?:\.\d{1,3}){3}|\[[0-9a-f:]+\])(?::\d+)?(?:[/?#]\S*)?$/i
+const host = /^[\w\u00c0-\u1fff\u2c00-\u2fef\u3040-\ud7ff\uf900-\ufdff-]+(?:\.[\w\u00c0-\u1fff\u2c00-\u2fef\u3040-\ud7ff\uf900-\ufdff-]+)*\.[a-z\u00c0-\u1fff\u2c00-\u2fef\u3040-\ud7ff\uf900-\ufdff][\w\u00c0-\u1fff\u2c00-\u2fef\u3040-\ud7ff\uf900-\ufdff-]+(?::\d+)?(?:[/?#]\S*)?$/i          // letters of any script: no \p{L} in QML
+
+function isAddress(s) { return scheme.test(s) || machine.test(s) || host.test(s) }
+// the last rows of a search over everything: the page, when the words look like one ("node.js"), and always the search
+function web(s) {
+    const search = { kind: "web", name: "search the web for  “" + s + "”", q: s, words: true }
+    return isAddress(s) ? [{ kind: "web", name: "open  " + s, q: s }, search] : [search]
+}
 function isLink(s) { return page.test(s) || torrent.test(s) }
 function downloadable(s) {
     if (torrent.test(s)) return true

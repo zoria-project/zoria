@@ -642,6 +642,7 @@ ShellRoot {
     IpcHandler {
         target: "launcher"
         function toggle(): void { Ui.toggleLauncher() }
+        function rows(): string { return JSON.stringify(launcherLoader.item ? launcherLoader.item.results.map(r => [r.kind, r.name]) : []) }      // what is listed, for tests
         function apps(on: bool): void { launcherLoader.active = true; launcherLoader.item.appsView = on }
     }
     IpcHandler {

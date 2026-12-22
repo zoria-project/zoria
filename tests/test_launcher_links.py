@@ -29,6 +29,21 @@ QtObject {{ Component.onCompleted: {{ console.log("OUT" + JSON.stringify({json.d
         for s, g, w in zip(SIPHON + BROWSER + NEITHER, got, want):
             self.assertEqual(g, w, s)
 
+    def test_web_rows(self):
+        """words that look like an address get two rows, the page first; anything else only the search"""
+        pages = ["node.js", "github.com", "a.b-c.org:8080/x?y=1", "żółw.pl", "localhost:3000", "x.localhost", "127.0.0.1/a", "[::1]:80", "gemini://example.org/", "about:blank", "example.org#top"]
+        words = ["node", "node js", "node.js tutorial", "3.14", "v1.2", "a.b", ".js", "node.", "~/a.txt", "/etc/fstab", "--private", "who: me", "data: mine", "ąę", "e.g. this"]
+        with tempfile.TemporaryDirectory() as d:
+            Path(d, "t.qml").write_text(f'''import QtQml
+import "{(ROOT / "modules/launcher/links.js").as_uri()}" as Links
+QtObject {{ Component.onCompleted: {{ console.log("OUT" + JSON.stringify({json.dumps(pages + words)}.map(s => Links.web(s).map(r => [r.kind, r.q === s, !!r.words, r.name.split(" ")[0]])))); Qt.quit() }} }}''')
+            r = subprocess.run([RUN, f"{d}/t.qml"], env={"PATH": os.environ["PATH"], "HOME": d, "XDG_RUNTIME_DIR": d, "QT_QPA_PLATFORM": "offscreen", "QT_FORCE_STDERR_LOGGING": "1"}, capture_output=True, text=True, timeout=30)
+        self.assertIn("OUT", r.stderr, r)
+        got = json.loads(r.stderr.split("OUT", 1)[1].splitlines()[0])
+        search = ["web", True, True, "search"]
+        for s, g in zip(pages + words, got):
+            self.assertEqual(g, [["web", True, False, "open"], search] if s in pages else [search], s)
+
 
 if __name__ == "__main__":
     unittest.main()

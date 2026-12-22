@@ -29,7 +29,7 @@ Item {
         return most
     }
     // only the offer to search the web is left: what was typed is not here, or not yet
-    readonly property bool notYet: !!result && launcher.results.length === 1 && result.kind === "web" && !/^https?:/i.test(result.q)
+    readonly property bool notYet: !!result && launcher.results.length === 1 && !!result.words
     // the names that can share a number: the shell's own first, then the applications
     readonly property var numbers: Aq.index(["ZORIA", "GHOST", "LEMUR", "FUTURE", "MELTDOWN", "NUMOGRAM", "HYPERSTITION", "OUTSIDE", "TELOS", "CIPHER"]
         .concat(Panels.list.map(p => p.label), Settings.builtinPresets.map(p => p.name), launcher.apps.map(a => a.name).filter(n => n.length <= 16)))
@@ -55,7 +55,7 @@ Item {
             out.push(["ENTER", r.page.kind === "tab" ? "goes to the tab" : "opens it"])
         }
         else if (r.kind === "calc") out.push(["ENTER", "copies it"])
-        else if (r.kind === "web" && !/^https?:/i.test(r.q)) out.push(["ENTER", "searches for it"])
+        else if (r.words) out.push(["ENTER", "searches for it"])
         else if (r.kind === "siphon") out.push(["ENTER", "downloads it"])
         else if (r.kind === "web" || r.kind === "path") out.push(["ENTER", "opens it"])
         if (r.uid) out.push(["LAST RUN", used ? ago(used.last) : "never"])

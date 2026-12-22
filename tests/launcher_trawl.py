@@ -75,7 +75,7 @@ with tempfile.TemporaryDirectory(prefix="zoria-ltrawl-") as work, session("GHOST
     keep, data = Path(env["XDG_CONFIG_HOME"]) / "dragnet", Path(env["XDG_DATA_HOME"]) / "dragnet"
     keep.mkdir(parents=True, exist_ok=True), data.mkdir(parents=True, exist_ok=True)
     (keep / "bookmarks.txt").write_text(f"{site}/moonstone Moonstone quarry\n")
-    (keep / "settings.json").write_text(json.dumps({"lists": [], "block": False}))
+    (keep / "settings.json").write_text(json.dumps({"lists": [], "block": False, "search": site + "/found?q=%s"}))
     (keep / "state.json").write_text(json.dumps({"windows": [{"w": 900, "h": 500, "tree": [{"u": f"{site}/first", "t": "First page"}, {"u": f"{site}/burrow", "t": "Burrow of the hare"}]}]}))
     (data / "history.json").write_text(json.dumps({f"{site}/warren/{i}": [f"Warren map {i}", i + 1, int(time.time()) - 3600 * i] for i in range(3)}))
 
@@ -87,7 +87,7 @@ with tempfile.TemporaryDirectory(prefix="zoria-ltrawl-") as work, session("GHOST
         time.sleep(1)
         subprocess.run(["wtype", "-k", "Shift_L", "-s", "300", "-d", "40", text], env=env, check=True)
         time.sleep(wait)
-        subprocess.run(["grim", str(SHOTS / f"launcher-trawl-{text}.png")], env=env, check=True)
+        subprocess.run(["grim", str(SHOTS / f"launcher-trawl-{text.replace('/', '_')}.png")], env=env, check=True)
 
     def press(name):
         subprocess.run(["wtype", "-k", "Shift_L", "-s", "300", "-k", name], env=env, check=True)
@@ -116,6 +116,31 @@ with tempfile.TemporaryDirectory(prefix="zoria-ltrawl-") as work, session("GHOST
         time.sleep(1)
         check(len(tabs("127.0.0.1")) == before, "it is not opened again")
         subprocess.run(["grim", str(SHOTS / "launcher-trawl-there.png")], env=env, check=True)
+        # words that look like an address: the page, then the search, both after what is here; Enter takes the row it says
+        def rows():
+            return json.loads(ipc("launcher", "rows") or "[]")
+        asked.clear()
+        typed("localhost:1", 0.8)
+        check([r[1] for r in rows()][-2:] == ["open  localhost:1", "search the web for  “localhost:1”"], f"an address has two rows: {rows()}")
+        press("Escape")
+        time.sleep(0.5)
+        typed("node.js", 0.8)
+        check([r[1] for r in rows()][-2:] == ["open  node.js", "search the web for  “node.js”"], f"node.js has two rows: {rows()}")
+        subprocess.run(["wtype", "-k", "Shift_L", "-s", "300"] + ["-k", "Down"] * len(rows()), env=env, check=True)
+        time.sleep(0.5)
+        subprocess.run(["grim", str(SHOTS / "launcher-trawl-node.png")], env=env, check=True)
+        press("Return")
+        check(until(lambda: any(x.startswith("/found?q=node.js") for x in asked)), f"the second searches for the words: {asked}")
+        time.sleep(1)
+        typed("fire", 0.8)
+        kinds = [r[0] for r in rows()]
+        check("app" in kinds and kinds[-1] == "web" and kinds.index("app") < kinds.index("web") and kinds.count("web") == 1, f"an application first, the web last: {rows()}")
+        press("Escape")
+        time.sleep(0.5)
+        typed("/etc", 0.8)
+        check([r[0] for r in rows()][-2:] == ["path", "web"], f"a path before the web: {rows()}")
+        press("Escape")
+        time.sleep(0.5)
         typed("hare", 0.8)                                # the tab in front: its window is in the list, and is enough
         press("Escape")
     finally:
