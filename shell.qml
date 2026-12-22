@@ -317,7 +317,7 @@ ShellRoot {
         function safeState(): string { return JSON.stringify({ safe: Settings.safe, notice: Settings.safeNotice, aside: Settings.safeAside, preset: Config.presetName }) }
         function safeRestore(): void { Settings.safeRestore() }
         function safeKeep(): void { Settings.safeKeep() }
-        function launcherState(): string { return JSON.stringify({ asked: Ui.launcher, built: !!launcherLoader.item, shown: !!launcherLoader.item && launcherLoader.item.visible }) }
+        function launcherState(): string { return JSON.stringify({ asked: Ui.launcher, built: !!launcherLoader.item, shown: !!launcherLoader.item && launcherLoader.item.visible, folder: launcherLoader.item ? launcherLoader.item.folder : "" }) }
         function scanState(): string { return JSON.stringify({ scanner: Ui.scanner, wanted: Scan.wanted, ready: Scan.ready, pending: Scan.pendingFocused, backend: Scan.backend, target: Scan.target, menuFor: Scan.menuFor, menuOutput: Scan.menuOutput, menuX: Scan.menuX, menuY: Scan.menuY, focusedOutput: Scan.focusedOutput, can: Scan.can, windows: Scan.windows.map(w => ({ id: w.id, app: w.app, output: w.output, x: w.x, y: w.y, w: w.w, h: w.h, pid: w.pid, cpu: w.cpu, focused: w.focused, ws: w.ws, floating: w.floating, pinned: w.pinned })), heaviest: Scan.heaviest ? Scan.heaviest.id : "" }) }
         function scanAct(key: string, id: string, arg: string): void { const w = Scan.find(id); if (w) Scan.run(key, w, arg === "" ? undefined : arg) }
         // SONAR (tests/sonar_panel.py): what the panel reads, and choosing and staging as its buttons do (never Apply)

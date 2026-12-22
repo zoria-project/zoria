@@ -8,16 +8,20 @@ import Quickshell.Io
 
 Singleton {
     id: root
+    // the question, as tools/helper/find.cpp takes it: words; a folder, a tab and words; or a path being typed ("~/No")
     property string words: ""
     property string answered: ""       // the words `found` and `more` belong to
     property var found: []             // [{ path, name, place, dir, size, when, program, picture }], three at most
     property int more: 0               // how many others hold the words
     property bool index: false         // INDEX is there to show them
+    property bool done: false          // every name has been read: what is not found is not there
+    property string exact: ""          // the typed path is this folder
+    signal labelled(string folder)     // the typed text is this folder, a space and words
     readonly property string home: Quickshell.env("ZORIA_FIND_ROOT") || Quickshell.env("HOME") || "/"
 
     function look(text) {
         words = String(text || "")
-        if (words === "") { answered = ""; found = []; more = 0; return }
+        if (words === "") { answered = ""; exact = ""; found = []; more = 0; return }
         if (!helper.running) { if (!helper.gone) helper.running = true }
         else helper.ask()
     }
@@ -28,7 +32,8 @@ Singleton {
         else if (f.program) Icons.openFolder(f.path, true)
         else Quickshell.execDetached(["xdg-open", f.path])
     }
-    function showAll(text) { Quickshell.execDetached(["sh", Quickshell.shellPath("scripts/open-folder.sh"), "--search", text, home]) }
+    function full(folder) { return folder.replace(/^~/, home) }
+    function showAll(text, folder) { Quickshell.execDetached(["sh", Quickshell.shellPath("scripts/open-folder.sh"), "--search", text, full(folder || "~")]) }
 
     Process {
         id: helper
@@ -48,9 +53,12 @@ Singleton {
                 try { a = JSON.parse(line) } catch (e) { return }
                 if (a.words !== root.words) return
                 root.index = a.index
+                root.done = a.done
+                root.exact = a.exact || ""
                 root.more = a.more
                 root.answered = a.words
                 root.found = a.files
+                if (a.label) root.labelled(a.label)
             }
         }
     }

@@ -125,6 +125,36 @@ class Find(unittest.TestCase):
         a, b, c = self.ask("la", "lan", "lanx")
         self.assertEqual((len(a["files"]), len(b["files"]), c["files"]), (2, 1, []))
 
+    def test_inside_a_folder(self):
+        """a folder, a tab and words: only what is in it or below it; without words its newest files, no folders"""
+        self.make("My Notes/moon.md", 5), self.make("My Notes/deep/moon map.txt", 1), self.make("My Notes/moonlight/x.txt", 3), self.make("My Notes 2/moon.md"), self.make("moon.md", 0)
+        a = self.ask("~/My Notes\tmoon")
+        self.assertEqual([(f["name"], f["place"]) for f in a["files"]][:2], [("moonlight", "~/My Notes"), ("moon map.txt", "~/My Notes/deep")])
+        self.assertEqual(sorted(f["name"] for f in a["files"]), ["moon map.txt", "moon.md", "moonlight"])
+        self.assertEqual(self.names("~/My Notes\t"), ["moon map.txt", "x.txt", "moon.md"])
+        self.assertEqual(self.names("~/My Notes\tm") + self.names("~/Nowhere\tmoon"), self.names("~/My Notes\tmoon"))
+        for i in range(12):
+            self.make(f"many/leaf {i}.txt", i)
+        a = self.ask("~/many\tleaf")
+        self.assertEqual((len(a["files"]), a["more"]), (8, 4))
+
+    def test_a_path_being_typed(self):
+        self.make("Documents/trips/x"), self.make("Downloads/x"), self.make("Desk Top/x"), self.make("dokumenty"), self.make(".config/x")
+        self.assertEqual(self.names("~/Do"), ["Documents", "Downloads"])
+        self.assertEqual(self.names("~/"), ["Desk Top", "Documents", "Downloads"])
+        a = self.ask("~/documents/")
+        self.assertEqual((self.names("~/documents/"), a["exact"]), (["trips"], "~/Documents"))
+        a = self.ask("~/Documents")
+        self.assertEqual(([f["place"] + "/" + f["name"] for f in a["files"]], a["exact"], a["label"]), (["~/Documents"], "~/Documents", ""))
+        self.assertEqual(self.names("~/.con"), [])
+
+    def test_a_folder_then_words(self):
+        """never while a longer folder's name may still be meant, and never inside a longer path"""
+        self.make("My/x"), self.make("My Music/x"), self.make("My Music/old songs/x")
+        for typed, label in (("~/My", ""), ("~/My ", ""), ("~/My m", ""), ("~/My p", "~/My"), ("~/my music ", "~/My Music"), ("~/My Music plan b", "~/My Music"),
+                             ("~/My Music/old", ""), ("~/My Music/old songs moon", "~/My Music/old songs"), ("~/My p/x", ""), ("~/Nothing here", "")):
+            self.assertEqual(self.ask(typed)["label"], label, typed)
+
     def test_quick(self):
         """20 000 files: the answer to the next letter comes before it could be missed"""
         for i in range(200):

@@ -40,10 +40,35 @@ PanelWindow {
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: opened ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
+    // what is asked: the typed text, after "~/Folder<TAB>" when the search is inside a folder (FolderLabel.qml)
     property string query: ""
+    property string folder: ""
+    function ask() { query = folder === "" ? input.text : folder + "\t" + input.text }
+    onFolderChanged: ask()
+    function write(text) { folder = ""; input.text = text }
+    function enterFolder(path, words) {
+        if (/[\t\n]/.test(path)) return
+        folder = path                              // before the text: the query is never empty meanwhile
+        input.text = words
+        input.cursorPosition = words.length
+        if (classicHome) classicSearch.text = words
+    }
+    function leaveFolder() { folder = "" }
     // TRAWL is asked for tabs and bookmarks with these words; not for a command, a link or a path
     readonly property string forTrawl: !opened || /^[>:;*?\/~]/.test(query.trim()) || Links.isLink(query.trim()) ? "" : query.trim().toLowerCase()
-    onForTrawlChanged: { Trawl.look(forTrawl); FileFinder.look(forTrawl) }      // and the home folder for files so named
+    onForTrawlChanged: Trawl.look(forTrawl)
+    // and the home folder for files so named, one folder of it, or the folders a typed path may become
+    readonly property string forFiles: !opened ? "" : folder !== "" ? folder + "\t" + words
+        : /^\s*~\//.test(query) ? query.replace(/^\s+/, "").replace(/\t/g, " ") : forTrawl.replace(/\t/g, " ")
+    readonly property string words: folder === "" ? "" : query.slice(folder.length + 1).trim().toLowerCase().replace(/\t/g, " ")
+    onForFilesChanged: FileFinder.look(forFiles)
+    Connections {
+        target: FileFinder
+        function onLabelled(path) {                // "~/Notes moon", typed by hand
+            const t = input.text.replace(/^\s+/, "")
+            if (root.opened && root.folder === "" && t.slice(0, path.length + 1).toLowerCase() === path.toLowerCase() + " ") root.enterFolder(path, t.slice(path.length + 1))
+        }
+    }
     Connections { target: Ui; function onLauncherChanged() { if (!Ui.launcher) FileFinder.stop() } }
     property int current: 0
     property bool showJob: false        // output pane instead of results
@@ -96,7 +121,7 @@ PanelWindow {
     // the plain start menu (CascadeMenu.qml): shown in place of the card until something is typed (or Run… is picked)
     property bool cascadeTyped: false
     readonly property bool cascadeMode: Config.launcherStyle === "cascade" && !showJob && !cascadeTyped && query.trim() === ""
-    function typeFromMenu(text) { cascadeTyped = true; input.text = text; query = text; input.forceActiveFocus(); input.cursorPosition = input.text.length }
+    function typeFromMenu(text) { cascadeTyped = true; folder = ""; input.text = text; query = text; input.forceActiveFocus(); input.cursorPosition = input.text.length }
     readonly property bool ccMode: Config.launcherStyle === "deck" && !showJob
     readonly property bool richMode: lgMode || ccMode
     // GHOST: a part of the window beside the list says who the selected result is (IdentCard.qml). Not for the lists that need the whole
@@ -141,7 +166,7 @@ PanelWindow {
     readonly property bool plasmaHome: (plasmaMode || fullscreenMode || nextMode) && query.trim() === "" && !showJob
 
     onClassicHomeChanged: if (visible && classicHome) Qt.callLater(() => {
-        classicSearch.text = root.query
+        classicSearch.text = input.text
         classicSearch.forceActiveFocus()
     })
 
@@ -415,6 +440,7 @@ PanelWindow {
                 out.push({ kind: "cmd", name: trimmed, cmd: trimmed })
             return out
         }
+        if (folder !== "") return insideFolder()
         const raw = query.trim()
         const q = raw.toLowerCase()
         if (q.startsWith(":")) {
@@ -517,20 +543,40 @@ PanelWindow {
         if (q.length >= 2 && forTrawl !== "") {
             for (const f of FileFinder.found) {
                 if (f.name.toLowerCase().indexOf(q) < 0) continue           // the answer to the letter before
-                out.push({ kind: "file", name: Theme.g(f.dir ? 0xF024B : f.picture ? 0xF02E9 : 0xF0219) + "  " + f.name, path: f.path, place: f.place, file: f })
+                out.push(fileRow(f, f.place))
             }
             if (FileFinder.more > 0 && FileFinder.index && FileFinder.answered === q)
                 out.push({ kind: "more", name: Theme.g(0xF01D8) + "  " + FileFinder.more + " more in INDEX", q: raw })
         }
         out.push(...marks.slice(0, Math.max(0, most - hits.length)))
-        if (raw.startsWith("/") || raw.startsWith("~/")) out.push({ kind: "path", name: "open  " + raw, path: raw })
+        if (raw.startsWith("/") || raw.startsWith("~/")) {
+            const go = { kind: "path", name: "open  " + raw, path: raw }
+            const may = raw.startsWith("~/") ? FileFinder.found.filter(f => f.dir && (f.place + "/" + f.name).toLowerCase().startsWith(q)).map(f => fileRow(f, f.place)) : []
+            out.push(...(raw.endsWith("/") ? [go].concat(may) : may.concat(go)))      // a path typed to its end is what Enter opens
+        }
         return q !== "" && c === null ? out.concat(Links.web(raw)) : out
+    }
+
+    function fileRow(f, place) {
+        return { kind: "file", name: Theme.g(f.dir ? 0xF024B : f.picture ? 0xF02E9 : 0xF0219) + "  " + f.name, path: f.path, place: place, file: f }
+    }
+    // inside a folder: its files and folders and nothing else; without words the newest files
+    function insideFolder() {
+        const top = FileFinder.full(folder) + "/"
+        const out = FileFinder.found.filter(f => f.path.startsWith(top) && f.name.toLowerCase().indexOf(words) >= 0)
+            .map(f => fileRow(f, f.path.slice(top.length, -f.name.length - 1)))
+        if (FileFinder.answered !== forFiles) return out
+        if (words !== "" && FileFinder.more > 0 && FileFinder.index)
+            out.push({ kind: "more", name: Theme.g(0xF01D8) + "  " + FileFinder.more + " more in INDEX", q: words, folder: folder })
+        if (!out.length && FileFinder.done) out.push({ kind: "everywhere", name: Theme.g(0xF02DC) + "  look in the whole home folder" })
+        return out
     }
 
     // the menu is set up once it is mapped (a field cannot take the keyboard before)
     onOpenedChanged: if (opened) Qt.callLater(root.whenOpened)
     function whenOpened() {
         if (!opened) return
+            folder = ""
             input.text = Ui.launcherPrefix
             query = input.text
             current = 0
@@ -545,6 +591,7 @@ PanelWindow {
             // keeps its more useful compact favourites home.
             plasmaCategory = root.fullscreenMode || (root.attacheMenu && !root.pinnedApps.length) ? "ALL APPLICATIONS" : "FAVORITES"
             plasmaCurrent = 0
+            classicSearch.text = input.text        // not what was typed the last time
             if (root.classicHome) classicSearch.forceActiveFocus()
             else input.forceActiveFocus()
             if (root.lgMode && lgLoader.item) lgLoader.item.resetMenu()
@@ -556,7 +603,12 @@ PanelWindow {
     }
     property var held: ({ q: "", at: 0, list: [] })
     onResultsChanged: current = Keep.place(held, query, results, current, Date.now())
-    onClassicItemsChanged: Qt.callLater(() => { root.classicCurrent = 0 })
+    property var heldClassic: ({ q: "", at: 0, list: [] })
+    onClassicItemsChanged: {
+        const to = query.trim() === "" ? 0 : Keep.place(heldClassic, query, classicItems, classicCurrent, Date.now())
+        classicCurrent = to
+        Qt.callLater(() => { root.classicCurrent = to })
+    }
     onPlasmaAppsChanged: Qt.callLater(() => { root.plasmaCurrent = 0 })
 
     function acceptClassic(i) {
@@ -644,6 +696,7 @@ PanelWindow {
             runCommand(p.cmd(r.arg), p.name + (r.arg ? " " + r.arg : ""), !!p.tty, p.name === "tty")
             return
         }
+        if (r.kind === "everywhere") { leaveFolder(); return }
         if (r.kind === "cmd") { if (r.cmd.trim() !== "") runCommand(r.cmd, "", false, true); return }
         Ui.launcher = false
         if (r.kind === "app") { root.launchApp(r.entry) }
@@ -651,7 +704,7 @@ PanelWindow {
         else if (r.kind === "calc") Quickshell.execDetached(["wl-copy", "--", r.value])
         else if (r.kind === "path") Icons.openFolder(r.path.replace(/^~/, Quickshell.env("HOME") || "~"))
         else if (r.kind === "file") FileFinder.open(r.file)
-        else if (r.kind === "more") FileFinder.showAll(r.q)
+        else if (r.kind === "more") FileFinder.showAll(r.q, r.folder)
         else if (r.kind === "siphon") Downloads.add(r.q, "auto")      // at once; its row in the bar and its notice say the rest
         else if (r.kind === "web") Panels.run("web", [r.words ? "--search" : "--open", r.q])
         else if (r.kind === "trawl") Trawl.go(r.page.url)
@@ -695,8 +748,16 @@ PanelWindow {
         Menus.open(Icons.appMenu(e, () => { Ui.launcher = false }), at.x, at.y, root.screen)
     }
 
+    function selected() {
+        if (!lgMode || !lgLoader.item) return results[classicHome ? classicCurrent : current]
+        const row = lgLoader.item.combinedSearchResults[lgLoader.item.searchIndex]
+        return row ? row.raw : undefined
+    }
+    readonly property bool mayLookInside: { const r = results[current]; return !!r && (r.kind === "file" && r.file.dir || r.kind === "path" && FileFinder.exact !== "") }
     function complete() {
-        const r = results[current]
+        const r = selected()
+        if (r && r.kind === "file" && r.file.dir) enterFolder(r.file.place + "/" + r.file.name, "")
+        else if (r && r.kind === "path" && FileFinder.exact !== "" && FileFinder.answered === forFiles) enterFolder(FileFinder.exact, "")
         if (r && r.kind === "palette") input.text = ">" + r.name + (r.entry.arg ? " " : "")
     }
 
@@ -814,6 +875,7 @@ PanelWindow {
                         : root.locketMode ? "LOCKET // " + (!Locket.service ? "no keyring answered" : root.results.length + "  ·  Enter copies the password, Shift+Enter the login")
                         : root.showJob && root.autoJobId === 0 ? "JOBS // " + (Jobs.runningAll > 0 ? Jobs.runningAll + " running" : "nothing runs")
                         : root.showJob && Jobs.current ? "JOB #" + Jobs.current.id + " // " + (Jobs.current.running ? "running" : "exit " + Jobs.current.code)
+                        : root.folder !== "" ? "RUN // " + (root.results.some(r => r.kind === "everywhere") ? "nothing here" : root.words === "" ? "newest files" : root.results.length + (root.results.length === 1 ? " result" : " results"))
                         : root.descentMode && root.query.trim() === "" ? ["RUN"].concat(lgLoader.item ? lgLoader.item.trail.map(t => Theme.tonal ? t : t.toUpperCase()) : []).join(" › ")
                         : root.paletteMode ? "COMMAND // " + root.results.length + (Jobs.runningCount > 0 ? "  ·  " + Jobs.runningCount + " running" : "")
                         : root.classicMode ? (root.allPrograms ? (root.selectedCategory || "All Programs") : "Start")
@@ -854,9 +916,10 @@ PanelWindow {
                     spacing: Theme.tonal ? 10 : 8
                     Txt { id: searchPrompt; text: Theme.tonal ? Theme.gSearch : ">"; font.bold: !Theme.tonal; color: Theme.tonal ? Theme.fgDim : Theme.fg
                           font.pixelSize: Theme.tonal ? Theme.fontLarge + 2 : Theme.fontLarge; height: parent.height; verticalAlignment: Text.AlignVCenter }
+                    FolderLabel { id: folderLabel; launcher: root; height: parent.height; most: parent.width * 0.5; fontSize: Theme.fontNormal }
                     TextInput {
                         id: input
-                        width: Math.max(0, parent.width - searchPrompt.width - parent.spacing - 12)
+                        width: Math.max(0, parent.width - searchPrompt.width - parent.spacing - 12 - (folderLabel.visible ? folderLabel.width + parent.spacing : 0))
                         height: parent.height
                         clip: true
                         autoScroll: true
@@ -875,11 +938,11 @@ PanelWindow {
                                 NumberAnimation { to: 1; duration: 500 }
                             }
                         }
-                        onTextChanged: root.query = text
+                        onTextChanged: root.ask()
                         onTextEdited: root.showJob = false
                         Txt {                                   // tonal: say what the field is for
                             anchors.verticalCenter: parent.verticalCenter
-                            visible: Theme.tonal && input.text === ""
+                            visible: Theme.tonal && input.text === "" && root.folder === ""
                             text: "Search apps, windows and commands"
                             color: Theme.fgFaint
                             font.pixelSize: Theme.fontNormal
@@ -894,6 +957,7 @@ PanelWindow {
                                 else Ui.launcher = false
                                 ev.accepted = true
                             }
+                            else if (ev.key === Qt.Key_Backspace && input.text === "" && root.folder !== "") { root.leaveFolder(); ev.accepted = true }
                             else if (root.nbHome && nbLoader.item && !ctrl && nbLoader.item.handle(ev.key)) { ev.accepted = true }      // the column browser takes the arrows and Enter
                             else if (root.lgMode && lgLoader.item && !ctrl && !(ev.modifiers & Qt.ShiftModifier && root.locketMode) && lgLoader.item.handle(ev.key)) { ev.accepted = true }
                             else if (root.ccMode && ccLoader.item && !ctrl && !(ev.modifiers & Qt.ShiftModifier && root.locketMode) && ccLoader.item.handle(ev.key)) { ev.accepted = true }
@@ -1257,7 +1321,7 @@ PanelWindow {
                                 }
                                 Txt {
                                     Layout.fillWidth: true
-                                    text: classicRow.modelData.name
+                                    text: classicRow.modelData.name + (classicRow.modelData.place ? "   · " + classicRow.modelData.place : "")
                                     color: root.glassStart ? root.paneInk : classicRow.selected ? Theme.onAccent : Theme.fg
                                     font.bold: classicRow.modelData.kind !== "app"
                                     elide: Text.ElideRight
@@ -1315,17 +1379,18 @@ PanelWindow {
                             anchors.leftMargin: 8
                             anchors.rightMargin: 6
                             spacing: 6
+                            FolderLabel { id: classicLabel; launcher: root; height: parent.height; most: parent.width * 0.5; fontSize: Theme.fontSmall }
                             TextInput {
                                 id: classicSearch
                                 Text {
                                     anchors.left: parent.left
                                     anchors.verticalCenter: parent.verticalCenter
-                                    visible: !parent.text.length
+                                    visible: !parent.text.length && root.folder === ""
                                     text: "Search programs and files"
                                     color: root.glassStart ? Qt.alpha(root.paneInk, 0.7) : Theme.fgDim
                                     font: parent.font
                                 }
-                                width: parent.width - searchGlyph.width - parent.spacing
+                                width: parent.width - searchGlyph.width - parent.spacing - (classicLabel.visible ? classicLabel.width + parent.spacing : 0)
                                 height: parent.height
                                 verticalAlignment: TextInput.AlignVCenter
                                 color: root.glassStart ? root.paneInk : Theme.fg
@@ -1341,6 +1406,8 @@ PanelWindow {
                                 }
                                 Keys.onPressed: ev => {
                                     if (ev.key === Qt.Key_Escape) { Ui.launcher = false; ev.accepted = true }
+                                    else if (ev.key === Qt.Key_Backspace && text === "" && root.folder !== "") { root.leaveFolder(); ev.accepted = true }
+                                    else if (ev.key === Qt.Key_Tab) { root.complete(); ev.accepted = true }
                                     else if (ev.key === Qt.Key_Down) {
                                         root.classicCurrent = Math.min(root.classicItems.length - 1, root.classicCurrent + 1)
                                         ev.accepted = true
@@ -1554,7 +1621,7 @@ PanelWindow {
                     parent: list
                     anchors.centerIn: parent
                     width: parent.width - 40
-                    visible: root.results.length === 0 && (root.clipMode || root.query.trim() !== "")
+                    visible: root.results.length === 0 && (root.clipMode || root.query.trim() !== "" && root.folder === "")
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.Wrap
                     textFormat: Text.PlainText
@@ -1666,7 +1733,7 @@ PanelWindow {
             RowLayout {
                 visible: root.scanMode
                 Layout.fillWidth: true
-                Txt { Layout.fillWidth: true; text: "↑↓ select   ⏎ run   right click: more   esc close"; color: Theme.fgFaint; font.pixelSize: Theme.fontSmall; elide: Text.ElideRight }
+                Txt { Layout.fillWidth: true; text: "↑↓ select   ⏎ run   " + (root.mayLookInside ? "tab: look inside   " : root.folder !== "" ? "backspace: leave   " : "right click: more   ") + "esc close"; color: Theme.fgFaint; font.pixelSize: Theme.fontSmall; elide: Text.ElideRight }
                 Txt { text: root.results.length === 0 ? "no match" : (root.current + 1) + " / " + root.results.length; color: Theme.fgDim; font.pixelSize: Theme.fontSmall }
             }
 

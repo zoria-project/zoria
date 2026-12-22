@@ -35,14 +35,14 @@ Item {
         .concat(Panels.list.map(p => p.label), Settings.builtinPresets.map(p => p.name), launcher.apps.map(a => a.name).filter(n => n.length <= 16)))
     readonly property string aq: me ? "" : notYet ? Aq.line(result.q, numbers) : app || panel || (result && result.kind === "palette") ? Aq.line(subject, numbers) : ""
     readonly property string subject: me ? (Avatar.realName || Avatar.user) : !result ? "" : notYet ? "Not yet" : panel ? panel.label : result.kind === "web" || result.kind === "siphon" ? result.q
-        : result.kind === "calc" ? result.value : result.kind === "window" ? (Windows.titles[result.id] || openClass(result.id)) : result.kind === "trawl" ? result.page.title : file ? file.name : result.kind === "more" ? "INDEX" : result.name
+        : result.kind === "calc" ? result.value : result.kind === "window" ? (Windows.titles[result.id] || openClass(result.id)) : result.kind === "trawl" ? result.page.title : file ? file.name : result.kind === "more" ? "INDEX" : result.kind === "everywhere" ? "Home folder" : result.name
     readonly property string tag: me ? "IDENT" : !result || notYet ? "NO MATCH" : panel ? "PANEL"
         : app ? launcher.categoryFor(app)
         : result.kind === "trawl" ? result.page.kind.toUpperCase()
-        : file ? (file.dir ? "FOLDER" : file.program ? "PROGRAM" : "FILE") : result.kind === "more" ? "FILES"
+        : file ? (file.dir ? "FOLDER" : file.program ? "PROGRAM" : "FILE") : result.kind === "more" ? "FILES" : result.kind === "everywhere" ? "NOT HERE"
         : ({ window: "WINDOW", palette: "COMMAND", calc: "RESULT", web: "WEB", siphon: "SIPHON", path: "PATH", special: "STRATA" })[result.kind] || result.kind
     readonly property string glyph: panel ? Theme.g(panel.glyph) : file ? Theme.g(file.dir ? 0xF024B : file.picture ? 0xF02E9 : 0xF0219)
-        : Theme.g(!result ? 0xF0A39 : ({ window: 0xF05AF, palette: 0xF018D, calc: 0xF00EC, web: 0xF059F, trawl: 0xF059F, siphon: 0xF01DA, path: 0xF024B, special: 0xF0328 })[result.kind] || 0xF0614)
+        : Theme.g(!result ? 0xF0A39 : ({ window: 0xF05AF, palette: 0xF018D, calc: 0xF00EC, web: 0xF059F, trawl: 0xF059F, siphon: 0xF01DA, path: 0xF024B, everywhere: 0xF02DC, special: 0xF0328 })[result.kind] || 0xF0614)
     readonly property var file: result && result.kind === "file" ? result.file : null
     readonly property var facts: {
         const r = result, out = []
@@ -62,6 +62,7 @@ Item {
             out.push(["CHANGED", ago(file.when * 1000)], ["ENTER", file.program ? "shows it in its folder" : "opens it"])
         }
         else if (r.kind === "more") out.push(["ENTER", "shows them all"])
+        else if (r.kind === "everywhere") out.push(["ENTER", "looks there"])
         else if (r.kind === "calc") out.push(["ENTER", "copies it"])
         else if (r.words) out.push(["ENTER", "searches for it"])
         else if (r.kind === "siphon") out.push(["ENTER", "downloads it"])

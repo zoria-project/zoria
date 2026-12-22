@@ -3103,3 +3103,10 @@ GLOAM (58, 60) are outside this count.
      so it is a race in Qt that is not proven gone, only this place of it. The rings are now made by hand, without a Repeater,
      and only once the shadow is seen: before, every box of every preset carried fourteen hidden rings for a glow that two kinds of
      surface show. The picture is the same to the pixel. Test: `tests/test_qml_rules.py`.
+228. **Done 2026-12-22. The launcher looks inside one folder** (the user: "ta, wariant z folderem jako etykietą", from a mockup of two).
+     Tab on a folder's row goes into it, and the folder stands as a label in the field; "~/Do" offers the folders it may become, and
+     "~/Documents plan" is the label and a word. There: only its files and folders and those below, eight at most and "N more in
+     INDEX", without words its newest files; Tab goes deeper, Backspace in the empty field leaves. Nothing found: one row that looks
+     for the same words in the whole home folder. A folder's name with a space in it is never cut while a longer one may be meant
+     (`tools/helper/find.cpp`). In every look with a field, also the two-pane menu, which now begins empty each time and keeps the
+     selected row when something is found late. Tests: `tests/launcher_files.py`, `tests/test_find.py`.

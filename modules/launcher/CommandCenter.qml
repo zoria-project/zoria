@@ -84,7 +84,7 @@ Item {
                 return { kind: "app", name: r.name, sub: r.entry.genericName || launcher.categoryFor(r.entry),
                          desc: r.entry.comment || r.entry.id, icon: r.entry.icon, cls: r.entry.id, entry: r.entry }
             if (r.kind === "file")
-                return { kind: "file", name: r.file.name, sub: r.place, desc: r.file.dir ? "Folder" : r.file.program ? "A program: Enter shows it in its folder" : QuickLook.sizeText(r.file.size),
+                return { kind: "file", name: r.file.name, sub: r.file.place, desc: r.file.dir ? "Folder" : r.file.program ? "A program: Enter shows it in its folder" : QuickLook.sizeText(r.file.size),
                          icon: r.file.dir ? "folder" : "text-x-generic", cls: "" }
             if (r.kind === "path") {
                 const full = r.path.replace(/^~/, Quickshell.env("HOME") || "~")
@@ -207,7 +207,7 @@ Item {
                             id: atMouse
                             anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                             onClicked: {
-                                if (root.searching) root.launcher.inputField.text = ""
+                                if (root.searching) root.launcher.write("")
                                 root.mode = atChip.modelData.key
                                 root.launcher.inputField.forceActiveFocus()
                             }
@@ -268,7 +268,7 @@ Item {
                                     id: qMouse
                                     anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                                     onClicked: {
-                                        root.launcher.inputField.text = qBtn.active ? "" : qBtn.modelData.p
+                                        root.launcher.write(qBtn.active ? "" : qBtn.modelData.p)
                                         root.launcher.inputField.cursorPosition = root.launcher.inputField.text.length
                                         root.launcher.inputField.forceActiveFocus()
                                     }
@@ -317,7 +317,7 @@ Item {
                                 id: railMouse
                                 anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                                 onClicked: {
-                                    if (root.searching) root.launcher.inputField.text = ""
+                                    if (root.searching) root.launcher.write("")
                                     root.mode = railRow.modelData.key
                                     root.launcher.inputField.forceActiveFocus()
                                 }

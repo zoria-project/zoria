@@ -5,6 +5,10 @@
 //                                   {"words", "done", "index", "files": [{"path", "name", "place", "dir", "size", "when",
 //                                   "program", "picture"}], "more"}. While the pass is still under way ("done": false) the
 //                                   last answer comes again when there is more to say. It ends when stdin does.
+//     moon                          names with "moon", three at most
+//     ~/Notes<TAB>moon              the same inside that folder and below it, eight at most; without words its newest files
+//     ~/No                          a path being typed: the folders it may become. "exact": it is one already; "label": it is
+//                                   one, then a space and "words" to look for in it, and no folder's name goes on that way
 //
 // A name matches as in INDEX's own search (the text as it is written, in any case), so "more" is what INDEX would show too.
 // Left out: hidden names, links, what programs make for themselves (SKIP), and every other file system (a stick, a
@@ -38,7 +42,7 @@ static const std::set<std::string> SKIP = {"node_modules", "build", "__pycache__
 static const std::set<std::string> PROGRAMS = {"sh", "bash", "zsh", "fish", "run", "bin", "appimage", "deb", "rpm", "exe", "msi", "bat", "cmd", "ps1",
                                                "jar", "desktop", "py", "pl", "rb", "scr", "com", "vbs", "apk", "flatpakref"};
 static const std::set<std::string> PICTURES = {"png", "jpg", "jpeg", "webp", "gif", "svg", "bmp"};
-static const size_t MOST = 500000, SHOWN = 3;
+static const size_t MOST = 500000, SHOWN = 3, SHOWN_INSIDE = 8;
 static const double LONGEST = 15;                 // seconds: a cold disk with a great many folders
 
 struct Item { int dir; bool folder; std::string name, low; double when = 0; long long size = 0; enum { New, There, Gone } state = New; };
@@ -166,17 +170,67 @@ static bool program(const std::string& path, const std::string& low, mode_t mode
     return n < 0 || (n >= 2 && b[0] == '#' && b[1] == '!') || (n == 4 && memcmp(b, "\177ELF", 4) == 0);
 }
 
+static std::string home() { return env("ZORIA_FIND_ROOT", env("HOME")); }
+static std::string tilde(const std::string& dir) {
+    const std::string h = home();
+    return dir == h ? "~" : startsWith(dir, h + "/") ? "~" + dir.substr(h.size()) : dir;
+}
+static js::Value describe(const std::string& dir, const std::string& name, const std::string& low, bool folder) {
+    const std::string path = (dir == "/" ? "" : dir) + "/" + name;
+    struct stat st {};
+    lstat(path.c_str(), &st);
+    js::Value f = js::Value::object();
+    f.set("path", path).set("name", name).set("place", tilde(dir));
+    f.set("dir", js::Value(folder)).set("size", (long long)st.st_size).set("when", (long long)st.st_mtime);
+    f.set("program", js::Value(!folder && program(path, low, st.st_mode)));
+    f.set("picture", js::Value(!folder && PICTURES.count(ending(low)) > 0));
+    return f;
+}
+
+// "~/No": the folders it may become, the first eight by their names
+static void typedPath(const std::string& typed, js::Value& out, js::Value& files) {
+    std::string low, one;
+    if (!fold(typed, low)) return;
+    const std::string bare = low.size() > 2 && low.back() == '/' ? low.substr(0, low.size() - 1) : low;
+    std::vector<std::pair<std::string, size_t>> fit;
+    std::string exact, label;
+    for (size_t i = 0; i < dirs.size(); i++) {
+        const std::string t = tilde(dirs[i]);
+        if (t.size() < 3 || t[0] != '~' || !fold(t, one)) continue;
+        if (one == bare && (exact.empty() || t == typed)) exact = t;
+        if (startsWith(one, low)) { if (one.find('/', low.size()) == std::string::npos) fit.push_back({one, i}); }
+        else if (startsWith(low, one + " ") && low.find('/', one.size()) == std::string::npos && t.size() > label.size()) label = t;
+    }
+    const size_t n = std::min(SHOWN_INSIDE, fit.size());
+    std::partial_sort(fit.begin(), fit.begin() + long(n), fit.end());
+    for (size_t i = 0; i < n; i++) {
+        const std::string& path = dirs[fit[i].second];
+        const size_t slash = path.rfind('/');
+        files.push(describe(slash == 0 ? "/" : path.substr(0, slash), path.substr(slash + 1), "", true));
+    }
+    out.set("exact", exact).set("label", done && fit.empty() ? label : "");      // before the pass is over another may still come
+}
+
 static std::string answer(const std::string& words, const std::unordered_map<std::string, double>& used, bool& finished) {
     std::string low;
     js::Value out = js::Value::object(), files = js::Value::array();
     size_t all = 0;
     std::lock_guard<std::mutex> hold(lock);
     finished = done;
-    if (fold(words, low) && !low.empty()) {
+    const size_t tab = words.find('\t');
+    const bool inside = tab != std::string::npos;
+    if (!inside && startsWith(words, "~/")) typedPath(words, out, files);
+    else if (fold(inside ? words.substr(tab + 1) : words, low) && (inside || !low.empty())) {
+        std::vector<char> in;                                    // by folder: is it the one, or below it
+        if (inside) {
+            const std::string at = words[0] == '~' ? home() + words.substr(1, tab - 1) : words.substr(0, tab);
+            for (const auto& d : dirs) in.push_back(d == at || startsWith(d, at + "/"));
+        }
         auto pathOf = [](const Item& it) { return (dirs[size_t(it.dir)] == "/" ? "" : dirs[size_t(it.dir)]) + "/" + it.name; };
         struct Hit { int rank; Item* it; };
         std::vector<Hit> hits;
         for (auto& it : items) {
+            if (inside && (!in[size_t(it.dir)] || (low.empty() && it.folder))) continue;
             size_t p = it.low.find(low);
             if (p == std::string::npos) continue;
             if (it.state == Item::New) {
@@ -194,26 +248,13 @@ static std::string answer(const std::string& words, const std::unordered_map<std
             if (it.state == Item::There) hits.push_back({it.low == low ? 0 : p == 0 ? 1 : 2, &it});
         }
         all = hits.size();
-        const size_t n = std::min(SHOWN, all);
+        const size_t n = std::min(inside ? SHOWN_INSIDE : SHOWN, all);
         std::partial_sort(hits.begin(), hits.begin() + long(n), hits.end(), [](const Hit& a, const Hit& b) {
             if (a.rank != b.rank) return a.rank < b.rank;
             if (a.it->when != b.it->when) return a.it->when > b.it->when;
             return a.it->dir != b.it->dir ? a.it->dir < b.it->dir : a.it->name < b.it->name;
         });
-        const std::string home = env("ZORIA_FIND_ROOT", env("HOME"));
-        for (size_t i = 0; i < n; i++) {
-            const Item& it = *hits[i].it;
-            const std::string path = pathOf(it), dir = dirs[size_t(it.dir)];
-            struct stat st {};
-            lstat(path.c_str(), &st);
-            js::Value f = js::Value::object();
-            f.set("path", path).set("name", it.name);
-            f.set("place", dir == home ? "~" : startsWith(dir, home + "/") ? "~" + dir.substr(home.size()) : dir);
-            f.set("dir", js::Value(it.folder)).set("size", it.size).set("when", (long long)st.st_mtime);
-            f.set("program", js::Value(!it.folder && program(path, it.low, st.st_mode)));
-            f.set("picture", js::Value(!it.folder && PICTURES.count(ending(it.low)) > 0));
-            files.push(std::move(f));
-        }
+        for (size_t i = 0; i < n; i++) files.push(describe(dirs[size_t(hits[i].it->dir)], hits[i].it->name, hits[i].it->low, hits[i].it->folder));
         all -= n;
     }
     out.set("words", words).set("done", js::Value(finished)).set("index", js::Value(exists(g_root + "/bin/zoria-files")));

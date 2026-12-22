@@ -2,9 +2,10 @@
 """Files by their names in the launcher (services/FileFinder.qml), typed and pressed in a private Wayfire session, on a home
 folder made for the test: applications, then files, then the web; Enter opens a file in its program (a stand-in for
 xdg-open writes down which), shows a program or a script in its folder and never starts it, and "more in INDEX" searches
-there. The pictures: tests/out/launcher-files-*.png.
+there. Then the search inside one folder: Tab on a folder, or its path, a space and words; the folder is a label in the
+field until Backspace takes it away. The pictures: tests/out/launcher-files-*.png.
 
-    python3 tests/launcher_files.py [LOOK...]        palette, deck, looking-glass; all of them when none is named
+    python3 tests/launcher_files.py [LOOK...]        palette, deck, looking-glass, descent, two-pane; all when none is named
 """
 import json
 import os
@@ -91,6 +92,65 @@ def one(look):
                     subprocess.run(["grim", str(SHOTS / f"launcher-files-{look}-{tag}.png")], env=env, check=True)
                 return rows()
 
+            def type_on(text):
+                subprocess.run(["wtype", "-s", "100", "-d", "30", text], env=env, check=True)
+                time.sleep(0.7)
+                return rows()
+
+            def shot(tag):
+                subprocess.run(["grim", str(SHOTS / f"launcher-files-{look}-{tag}.png")], env=env, check=True)
+
+            def state():
+                return json.loads(ipc("action", "launcherState") or "{}")
+
+            def opens(path, what):
+                press("KEY_ENTER")
+                got = until(lambda: opened.exists() and opened.read_text() == f"{home}/{path}\n")
+                check(got, f"{look}: {what}" + ("" if got else f": {opened.exists() and opened.read_text()}"))
+                opened.unlink(missing_ok=True)
+
+            def inside():
+                got = typed("projects")
+                row = [i for i, (k, n) in enumerate(got) if [k, n] == ["file", "Projects"]]
+                if not check(len(row) == 1, f"{look}: the folder is found: {got}"):
+                    return
+                press("KEY_DOWN", row[0])
+                press("KEY_TAB")
+                time.sleep(0.6)
+                shot("inside")
+                check(state()["folder"] == "~/Projects" and rows() == [["file", "node.js"], ["file", "notes.md"]], f"{look}: Tab looks inside it: its newest files: {state()} {rows()}")
+                got = type_on("atl")
+                check(got == [["file", "atlas-game"]], f"{look}: words look in it alone, no applications and no web: {got}")
+                press("KEY_TAB")
+                time.sleep(0.5)
+                check(state()["folder"] == "~/Projects/atlas-game" and rows() == [["file", "notes.md"]], f"{look}: Tab goes deeper: {state()} {rows()}")
+                type_on("no")
+                press("KEY_BACKSPACE", 2)
+                check(state()["folder"] == "~/Projects/atlas-game", f"{look}: Backspace takes the words first")
+                press("KEY_BACKSPACE")
+                time.sleep(0.3)
+                check(state()["folder"] == "" and state()["asked"], f"{look}: then the folder")
+                got = type_on("~/Do")
+                check(got[:2] == [["file", "Documents"], ["path", "open  ~/Do"]], f"{look}: a path being typed offers the folder: {got}")
+                shot("path")
+                got = type_on("cuments atl")
+                shot("words")
+                check(state()["folder"] == "~/Documents" and got == [["file", "atlas-hills.pdf"]], f"{look}: its name, a space and a word: {state()} {got}")
+                opens("Documents/trips/atlas-hills.pdf", "Enter opens what was found there")
+                got = typed("~/Pictures zzz")
+                shot("nothing")
+                check([k for k, _ in got] == ["everywhere"], f"{look}: nothing there: one row says where else: {got}")
+                press("KEY_ENTER")
+                time.sleep(0.6)
+                got = rows()
+                check(state()["folder"] == "" and state()["asked"] and got and "zzz" in got[-1][1], f"{look}: Enter keeps the words and looks everywhere: {state()} {got}")
+                ipc("launcher", "toggle")
+                time.sleep(0.5)
+                got = typed("~/Documents/")
+                check(got[0] == ["path", "open  ~/Documents/"] and ["file", "trips"] in got, f"{look}: a path typed to its end is what Enter opens: {got}")
+                ipc("launcher", "toggle")
+                time.sleep(0.5)
+
             def running(name):
                 out = []
                 for p in Path("/proc").glob("[0-9]*"):
@@ -108,7 +168,16 @@ def one(look):
                     os.kill(pid, 15)
                 until(lambda: not running(name))
 
+            def quiet():
+                log = (Path(env["ZORIA_WORK"]) / "qs2.log").read_text(errors="replace")
+                bad = [x for x in log.splitlines() if any(n in x for n in ("FileFinder", "auncher", "IdentCard", "CommandCenter", "FolderLabel", "keep.js")) and ("WARN" in x or "ERROR" in x)]
+                check(not bad, f"{look}: nothing in the log about it" + ("" if not bad else ": " + bad[0]))
+
             time.sleep(3)
+            inside()
+            if look in ("descent", "two-pane"):
+                quiet()
+                return
             got = typed("atlas", "atlas")
             kinds = [k for k, _ in got]
             check([n for k, n in got if k == "file"] == ["atlas-hills.pdf", "atlas_2026.png", "atlas-game"], f"{look}: three files, the later ones first: {got}")
@@ -163,12 +232,10 @@ def one(look):
                     time.sleep(0.3)
                     if json.loads(ipc("action", "launcherState") or "{}").get("asked"):
                         ipc("launcher", "toggle")
-            log = (Path(env["ZORIA_WORK"]) / "qs2.log").read_text(errors="replace")
-            bad = [x for x in log.splitlines() if any(n in x for n in ("FileFinder", "auncher", "IdentCard", "CommandCenter", "keep.js")) and ("WARN" in x or "ERROR" in x)]
-            check(not bad, f"{look}: nothing in the log about it" + ("" if not bad else ": " + bad[0]))
+            quiet()
 
 
-for name in sys.argv[1:] or ("palette", "deck", "looking-glass"):
+for name in sys.argv[1:] or ("palette", "deck", "looking-glass", "descent", "two-pane"):
     one(name)
 print("launcher and files: " + ("all good" if not fails else f"{len(fails)} failed"))
 sys.exit(bool(fails))

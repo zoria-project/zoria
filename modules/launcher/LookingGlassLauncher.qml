@@ -56,7 +56,7 @@ Item {
 
     function handleEscape() {
         if (searching) {
-            launcher.inputField.text = ""
+            launcher.write("")
             return true
         }
         return popNode()
@@ -316,7 +316,7 @@ Item {
         if (!searching) return []
         const q = launcher.query.trim().toLowerCase()
         const matchedMenu = []
-        if (!/^[>;:*?]/.test(q)) {
+        if (launcher.folder === "" && !/^[>;:*?]/.test(q)) {
             for (const m of searchableMenuActions) {
                 const hay = (m.label + " " + m.menuGroup + " " + (m.badge || "") + " " + (m.desc || "")).toLowerCase()
                 if (hay.indexOf(q) >= 0) {

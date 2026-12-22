@@ -10,7 +10,7 @@ function soon(r) { return r && (r.raw || r).kind === "trawl" ? SOON_TRAWL : SOON
 function key(r) {
     if (r.isMenuAction) return "menu:" + r.menuItem.label
     if (r.raw) return key(r.raw)
-    return r.kind + ":" + (r.path || r.id || r.uid || (r.page ? r.page.url : "")) + ":" + (r.kind === "more" ? "" : r.name) + (r.words ? "?" : "")
+    return r.kind + ":" + (r.path || r.id || r.uid || (r.page ? r.page.url : "")) + ":" + (r.kind === "more" || r.kind === "file" ? "" : r.name) + (r.words ? "?" : "")
 }
 // Has the pointer itself moved? A row that comes up under one lying still must not take the selection. rest: { x, y }, kept by
 // the caller; at: where the pointer is in the window. The first word of it only says where it lies.
