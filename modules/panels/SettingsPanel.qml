@@ -809,6 +809,7 @@ FloatingPanel {
                 PartsPage { width: rows.width; visible: !root.searching && root.group === "PARTS" }
                 PanelsPage { width: rows.width; visible: !root.searching && root.group === "PANELS" }
                 DefaultAppsPage { width: rows.width; visible: !root.searching && root.group === "DEFAULT APPS" }
+                TerminalAppsPage { width: rows.width; visible: !root.searching && root.group === "TERMINAL APPS" }
                 ConsentsPage { width: rows.width; visible: !root.searching && root.group === "PERMISSIONS" }
                 PinsPicker { width: rows.width; visible: !root.searching && root.group === "DOCK" }
                 Loader { width: rows.width; active: !root.searching && root.group === "INPUT"; visible: active; sourceComponent: KeyboardLayouts {} }      // the layouts, by name
@@ -1613,7 +1614,7 @@ FloatingPanel {
                 }
                 Txt {
                     width: rows.width
-                    visible: root.searching || (!root.aeroHome && root.group !== "PERMISSIONS" && (root.aero || (root.group !== "PRESETS" && root.group !== "SHORTCUTS" && root.group !== "PARTS" && root.group !== "MY CHANGES")))
+                    visible: root.searching || (!root.aeroHome && root.group !== "PERMISSIONS" && root.group !== "TERMINAL APPS" && (root.aero || (root.group !== "PRESETS" && root.group !== "SHORTCUTS" && root.group !== "PARTS" && root.group !== "MY CHANGES")))
                     wrapMode: Text.Wrap
                     color: Theme.fgFaint
                     font.pixelSize: root.aero ? 10 : Math.max(9, Theme.fontSmall - 1)

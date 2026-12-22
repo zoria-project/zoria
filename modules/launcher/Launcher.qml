@@ -550,7 +550,7 @@ PanelWindow {
         const entry = DesktopEntries.byId(app.id)
         if (!entry) { console.warn("Application no longer available: " + app.id); return }
         try {
-            entry.execute()
+            AppStart.run(entry)
             Usage.bump("app:" + app.name)
             Ui.launcher = false
         } catch (error) { console.warn("Could not launch " + app.id + ": " + error) }

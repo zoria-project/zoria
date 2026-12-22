@@ -85,7 +85,7 @@ PanelWindow {
     }
 
     function launch(entry) {
-        if (entry.app) entry.app.execute()
+        if (entry.app) AppStart.run(entry.app)
         else if (entry.shortcut && !entry.path.endsWith("/")) Quickshell.execDetached(["xdg-open", entry.path])
         else Icons.openFolder(entry.path)
     }

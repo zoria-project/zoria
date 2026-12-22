@@ -1036,7 +1036,7 @@ PanelWindow {
                         labelSize: 20 * win.u
                         run: () => {
                             const e = DesktopEntries.byId(modelData.id)
-                            if (e) { e.execute(); Usage.bump("app:" + modelData.name); Cart.close() }
+                            if (e) { AppStart.run(e); Usage.bump("app:" + modelData.name); Cart.close() }
                         }
                         AppIcon {
                             x: 22 * win.u; y: 22 * win.u

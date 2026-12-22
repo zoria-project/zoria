@@ -186,6 +186,7 @@ Singleton {
         accent: String(Theme.accent), onAccent: String(Theme.onAccent), critical: String(Theme.critical), amber: String(Theme.amber)
     })
     function push() {
+        TerminalApps.look()
         if (Compositor.hyprland || Compositor.wayfire) Quickshell.execDetached([Quickshell.shellPath("bin/zoria-helper"), "apply", "theme", Config.presetName || current || Config.fastfetchProfile]   // the applied preset names the frame; a colour pack or fetch profile only when there is none
             .concat(palette !== "" ? ["--palette", palette] : []))
         else if (Compositor.nativeSession) Quickshell.execDetached([Quickshell.shellPath("bin/zoria-helper"), "labwc", "theme",

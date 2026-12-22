@@ -132,7 +132,7 @@ Singleton {
     function appMenu(entry, after) {
         if (!entry) return []
         const id = String(entry.id), done = after || (() => {})
-        const list = [{ label: "Open", run: () => { done(); entry.execute() } },
+        const list = [{ label: "Open", run: () => { done(); AppStart.run(entry) } },
                       { label: Pins.has(id) ? "Unpin" : "Pin", run: () => Pins.toggle(id) },
                       { label: onDesk(id) ? "Remove Desktop Shortcut" : "Add Desktop Shortcut", run: () => setOnDesk(id, !onDesk(id)) },
                       null,

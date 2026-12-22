@@ -75,7 +75,7 @@ PopupWindow {
                     width: col.width
                     ink: root.ink; hoverFill: root.hot; hoverBorder: root.hotLine
                     label: modelData.entry.name
-                    onClicked: { root.close(); Usage.bump(modelData.id); modelData.entry.execute() }
+                    onClicked: { root.close(); Usage.bump(modelData.id); AppStart.run(modelData.entry) }
                 }
             }
             Rectangle { visible: root.recent.length > 0; width: parent.width; height: 1; color: "#c9d5e3" }
@@ -86,7 +86,7 @@ PopupWindow {
                 width: col.width; height: visible ? 26 : 0
                 ink: root.ink; hoverFill: root.hot; hoverBorder: root.hotLine
                 label: "Open new window"
-                onClicked: { root.close(); if (root.entry) root.entry.execute() }
+                onClicked: { root.close(); if (root.entry) AppStart.run(root.entry) }
             }
             Repeater {
                 model: root.wins.length > 1 ? root.wins : []

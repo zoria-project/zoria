@@ -2892,3 +2892,14 @@ GLOAM (58, 60) are outside this count.
 210. **NOX: bringing it together and testing it** (the user, 2026-12-22: "scalenie testy"). The program of 207 becomes the
     one NOX in ZORIA and its old panel goes; its tests run with ZORIA's: in a private session, with every place it is
     offered in, then with a real model on the user's machine.
+
+211. **Terminal programs as applications** (the user, 2026-12-22: "daj jasne ładne fajne Tui as apps"; two looks shown,
+    the plain application window picked, with a page in Settings).
+    - **Done.** Settings → Apps → **Terminal apps** lists the installed terminal programs, each with a switch, and adds one
+      by name and command. Switched on it opens in a window with its own name, icon and place in the dock, in the
+      preset's colours, which an open window follows (`tools/helper/tapps.cpp`, `services/TerminalApps.qml`). The
+      program's own entry is not touched; one of yours is kept aside and put back.
+    - **Found on the way.** An entry with `Terminal=true` (btop, vim) clicked in the launcher, the dock or anywhere else
+      in the shell started with no terminal and was never seen. Everything starts through `services/AppStart.qml` now.
+    - **Open:** a strip of the program's keys under the window (the other look shown), if it is ever missed.
+    Tests: `tests/test_terminal_apps.py`, `tests/terminal_apps.py`.

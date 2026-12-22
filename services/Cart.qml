@@ -453,7 +453,7 @@ Singleton {
         if (h.kind === "game") { play(games.find(g => g.appid === h.appid)); return }
         if (h.kind === "app") {
             const e = DesktopEntries.byId(h.id)
-            if (e) { e.execute(); Usage.bump("app:" + h.name); close() }
+            if (e) { AppStart.run(e); Usage.bump("app:" + h.name); close() }
             return
         }
         if (h.kind === "picture" || h.kind === "video") {

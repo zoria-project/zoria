@@ -396,7 +396,7 @@ PanelWindow {
 
                     function launch() {
                         if (!entry) return
-                        entry.execute()
+                        AppStart.run(entry)
                         if (!isRunning) launching = true
                     }
 

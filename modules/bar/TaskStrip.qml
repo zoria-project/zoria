@@ -217,7 +217,7 @@ TaskViewport {
                     anchors.fill: parent
                     hoverEnabled: true
                     acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
-                    onContainsMouseChanged: Ui.middleHover(mouse, containsMouse, () => { if (task.entry) task.entry.execute() })   // the compositor has the button
+                    onContainsMouseChanged: Ui.middleHover(mouse, containsMouse, () => { if (task.entry) AppStart.run(task.entry) })   // the compositor has the button
                     cursorShape: Qt.PointingHandCursor
                     onClicked: ev => {
                         if (ev.button === Qt.RightButton) {
@@ -230,8 +230,8 @@ TaskViewport {
                             if (Theme.aeroBar && Config.jumpLists) { jump.entry = task.entry; jump.appKey = task.modelData; jump.wins = task.wins; jump.anchorItem = task; jump.open() }
                             return
                         }
-                        if (ev.button === Qt.MiddleButton && task.entry) { task.entry.execute(); return }
-                        if (!task.running) { if (task.entry) task.entry.execute(); return }
+                        if (ev.button === Qt.MiddleButton && task.entry) { AppStart.run(task.entry); return }
+                        if (!task.running) { if (task.entry) AppStart.run(task.entry); return }
                         const i = task.wins.findIndex(w => w.id === Windows.activeId)
                         if (i < 0) Windows.activate(task.wins[0].id)
                         else if (task.wins.length > 1) Windows.activate(task.wins[(i + 1) % task.wins.length].id)

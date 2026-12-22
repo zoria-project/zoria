@@ -52,7 +52,7 @@ Singleton {
     function press(n) {
         const e = entries[n - 1]
         if (!e) return
-        if (e.windows.length === 0) { if (e.entry) e.entry.execute(); return }
+        if (e.windows.length === 0) { if (e.entry) AppStart.run(e.entry); return }
         const at = e.windows.findIndex(w => w.id === Windows.activeId)
         Windows.activate(e.windows[(at + 1) % e.windows.length].id)      // an app with several windows cycles
     }

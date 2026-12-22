@@ -66,7 +66,7 @@ Singleton {
             if (w.verb === "focus") Windows.activate(w.win.id)
             else if (w.verb === "minimize") Windows.minimize(w.win.id)
             else Windows.closeWindow(w.win.id)
-        } else if (app) app.execute()
+        } else if (app) AppStart.run(app)
         else if (id.startsWith("workspace:")) KWin.switchTo(parseInt(id.slice(10), 10))
         else Shortcuts.run(id)
         return true

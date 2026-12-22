@@ -106,6 +106,7 @@ int main(int argc, char** argv) {
     if (part == "app-entries") return appentries::main(args);
     if (part == "system") return syssettings::main(args);
     if (part == "apps") return defaultapps::main(args);
+    if (part == "tapps") return tapps::main(args);            // terminal programs as applications (Settings → Terminal apps)
     if (part == "consents") return consents::main(args);      // what apps were allowed or denied (Settings → Permissions)
     if (part == "mono-theme") return icons::main(args);
     if (part == "icons") return icons::resolveMain(args);

@@ -310,7 +310,7 @@ PanelWindow {
                         source: Icons.resolve(parent.entry ? parent.entry.icon : "", parent.modelData)
                         fallbackText: parent.entry ? parent.entry.name : parent.modelData
                     }
-                    MouseArea { id: appTap; anchors.fill: parent; enabled: !DeskWidgets.editing; hoverEnabled: true; onClicked: if (parent.entry) parent.entry.execute() }
+                    MouseArea { id: appTap; anchors.fill: parent; enabled: !DeskWidgets.editing; hoverEnabled: true; onClicked: if (parent.entry) AppStart.run(parent.entry) }
                 }
             }
         }

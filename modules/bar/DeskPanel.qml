@@ -65,7 +65,7 @@ PanelWindow {
     // a click: the application's window (the next one, if it is in front already), else a start
     function press(app) {
         const ws = windowsOf(app.cls)
-        if (ws.length === 0) { if (app.entry) app.entry.execute(); return }
+        if (ws.length === 0) { if (app.entry) AppStart.run(app.entry); return }
         const at = ws.findIndex(w => w.id === Windows.activeId)
         Windows.activate(ws[(at + 1) % ws.length].id)
     }
@@ -172,7 +172,7 @@ PanelWindow {
                         const key = modelData.entry ? String(modelData.entry.id) : modelData.cls, app = modelData
                         const ws = panel.windowsOf(app.cls)
                         const list = []
-                        if (app.entry) list.push({ label: ws.length ? "New Window" : "Open", run: () => app.entry.execute() })
+                        if (app.entry) list.push({ label: ws.length ? "New Window" : "Open", run: () => AppStart.run(app.entry) })
                         list.push({ label: Pins.has(key) ? "Unpin from the Panel" : "Pin to the Panel", run: () => Pins.toggle(key) })
                         if (ws.length) {
                             const w = ws.find(x => x.id === Windows.activeId) || ws[0]
