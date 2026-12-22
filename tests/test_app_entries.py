@@ -78,7 +78,7 @@ class Entries(unittest.TestCase):
 
     def test_every_icon_is_a_cat_on_black(self):
         for name in app_entries.ICONS:
-            if name in ("zoria.svg", "zoria-files.svg", "zoria-weles.svg"):
+            if name in ("zoria.svg", "zoria-weles.svg"):
                 continue
             svg = (ROOT / "assets/app-icons" / name).read_text()
             self.assertIn('viewBox="0 0 128 128"', svg)
