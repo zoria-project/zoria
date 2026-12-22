@@ -38,7 +38,7 @@ def case(name, extra):
             extra = {**extra, "config.avatar": str(face)}
         with session("GHOST", extra={"config.crtEffects": False, **extra}, env_extra=fixed_apps(work)) as env:
             time.sleep(4)
-            subprocess.run(["qs", "-p", str(ROOT), "ipc", "call", "action", "run", "ui:sidebar"], env=env, capture_output=True, text=True, timeout=30)
+            subprocess.run(["qs", "-p", str(ROOT), "ipc", "call", "control", "toggle"], env=env, capture_output=True, text=True, timeout=30)
             ims = []
             for tag, wait in (("", 2.5), ("-still", 0.7)):
                 time.sleep(wait)
