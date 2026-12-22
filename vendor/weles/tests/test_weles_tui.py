@@ -79,6 +79,11 @@ with tempfile.TemporaryDirectory() as d:
     f.write_bytes(b"\xef\xbb\xbfabc\r\n")
     edit(root, ["a.txt"], ["Łódź ", "\x13\x11"])
     assert f.read_bytes() == "\ufeffŁódź abc\r\n".encode(), f.read_bytes()
+    ruled = root/"ruled"
+    ruled.mkdir()
+    (ruled/".editorconfig").write_text("root = true\n[*]\nindent_size = 3\nindent_style = space\nend_of_line = crlf\ninsert_final_newline = true\n")
+    screen = edit(root, ["ruled/a.txt"], ["\ta\rb", "\x13", "\x11"])
+    assert (ruled/"a.txt").read_bytes() == b"   a\r\n   b\r\n", (ruled/"a.txt").read_bytes()
     edit(root, ["--vi", "b.txt"], ["ihello", "\x1b", ":wq\r"])
     assert (root/"b.txt").read_bytes() == b"hello"
     edit(root, ["--vi", "modes.txt"], ["iabc\x1b0vl\x1bxV\x1bd\x1bA!\x1b:wq\r"])

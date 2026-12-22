@@ -758,26 +758,77 @@ class Weles : public QMainWindow {
         const auto chosen = [this](const QString &lang) { return weles::convention(settings.value("convention/" + lang).toString()); };
         auto c = chosen(b->lang);
         if (!c && b->path.endsWith(".h")) c = chosen("c");   // a .h is C as much as C++
-        return c;
+        return c && againstProject(b, *c) ? nullptr : c;
+    }
+    // a project whose .editorconfig indents another way has the last word: the convention steps aside there
+    static bool againstProject(const Buffer *b, const weles::Convention &c) {
+        const auto &p = b->project;
+        return (p.tabs && *p.tabs != c.tabs) || (!c.tabs && p.indent && p.indent != c.indent);
     }
     int rulerFor(const Buffer *b) const {
+        if (const auto n = b->project.longest) return *n && (conventionOf(b) || rulerAction->isChecked()) ? *n : 0;
         if (auto c = conventionOf(b); c && c->ruler) return c->ruler;
         return rulerAction->isChecked() ? rulerColumn : 0;
     }
-    // the indentation and the ruler of a tab: its convention's, else the file's own
+    // the indentation and the ruler of a tab: what its project says, else its convention's, else the file's own
     void applyConvention(Buffer *b, bool detect = false) {
+        if (const auto project = weles::projectOf(b->path); project != b->project) {
+            b->project = project;
+            detect = true;
+        }
         if (auto c = conventionOf(b)) {
             b->useTabs = c->tabs;
             b->indentWidth = c->indent;
+            b->tabWidth = 0;
         } else if (detect) {
             b->useTabs = defaultUseTabs;
             b->indentWidth = defaultIndentWidth;
+            b->tabWidth = 0;
             if (autoDetectIndent) b->detectIndent();
         }
+        const auto &p = b->project;
+        if (p.tabs) b->useTabs = *p.tabs;
+        if (p.indents()) {
+            // with tabs a step is one tab, as wide as the project shows it
+            if (const int n = b->useTabs ? p.tab : p.indent) b->indentWidth = n;
+            b->tabWidth = b->useTabs ? 0 : p.tab;
+        }
         b->ruler = rulerFor(b);
-        b->setTabStopDistance(b->fontMetrics().horizontalAdvance(' ') * b->indentWidth);
+        b->showTabs();
         b->refreshGutter();
         checkStyle(b);
+    }
+    // an .editorconfig may have been written, here or by another program
+    void followProject(Buffer *b) {
+        if (!b || weles::projectOf(b->path) == b->project) return;
+        applyConvention(b, true);
+        refresh();
+    }
+    // the text as the project wants it on disk; what is worth telling is returned
+    QString tidy(Buffer *b, const weles::Project &p, bool trim) {
+        if (trim) b->trimTrailingWhitespace();
+        if (p.newline.value_or(false)) b->endWithNewline();
+        QString said;
+        if (p.crlf && *p.crlf != b->crlf) {
+            if (b->original.contains('\n')) said = QString("the lines now end with %1, as .editorconfig says").arg(*p.crlf ? "CRLF" : "LF");
+            b->crlf = *p.crlf;
+        }
+        if (p.bom) b->bom = *p.bom;
+        if (!p.charset.isEmpty()) {
+            const auto text = b->toPlainText();
+            if (p.charset != "latin1" || std::any_of(text.begin(), text.end(), [](QChar c) { return c.unicode() > 127; }))
+                said = QString(".editorconfig asks for %1, Weles writes UTF-8").arg(p.charset);
+        }
+        return said;
+    }
+    void toggleLineEnds() {
+        onBuffer([this](Buffer *b) {
+            if (const auto p = b->project.crlf; p && *p == b->crlf)
+                return message(QString("The project's .editorconfig says %1").arg(*p ? "CRLF" : "LF"));
+            b->crlf = !b->crlf;
+            b->document()->setModified(true);
+            refresh();
+        });
     }
     QList<weles::Note> departures(Buffer *b) const {
         auto c = conventionOf(b);
@@ -788,6 +839,7 @@ class Weles : public QMainWindow {
         // the spaces behind the cursor are still being typed
         const int here = b->hasFocus() ? b->textCursor().blockNumber() : -1;
         list.erase(std::remove_if(list.begin(), list.end(), [here](const weles::Note &n) { return n.rule == "trailing" && n.line == here; }), list.end());
+        if (b->project.longest) list.erase(std::remove_if(list.begin(), list.end(), [](const weles::Note &n) { return n.rule == "width"; }), list.end());
         return list;
     }
     // after a pause in typing: a long file is read beside the window, a short one at once
@@ -835,6 +887,8 @@ class Weles : public QMainWindow {
         updateProblems();
         if (settingsDialog) settingsDialog->refreshValues();
         const auto c = weles::convention(key);
+        if (auto b = current(); b && c && !conventionOf(b) && (b->lang == lang || (lang == "c" && b->path.endsWith(".h"))))
+            return message(c->name + " · not in this file: the project's .editorconfig indents another way");
         message(c ? c->name + " · each place that differs is underlined, and listed under Problems" : QString("No convention"));
     }
     void pickConvention() {
@@ -1465,6 +1519,9 @@ class Weles : public QMainWindow {
             pos += QString("  (%1 selected)").arg(c.selectionEnd() - c.selectionStart());
         posButton->setText(pos);
         indentButton->setText(b->useTabs ? QString("Tabs") : QString("Spaces: %1").arg(b->indentWidth));
+        const auto from = b->project.files.isEmpty() ? QString() : "\nSet by " + QDir::toNativeSeparators(b->project.files.first());
+        indentButton->setToolTip("Indentation — click to change" + (b->project.indents() ? from : QString()));
+        eolButton->setToolTip("Line endings — click to toggle LF/CRLF" + (b->project.crlf ? from : QString()));
         eolButton->setText(QString(b->bom ? "UTF-8 BOM  " : "UTF-8  ") + (b->crlf ? "CRLF" : "LF"));
         langButton->setText(b->syntaxLabel());
         showStyle();
@@ -3794,8 +3851,9 @@ class Weles : public QMainWindow {
                     return false;
             }
         }
-        if (trimOnSave)
-            b->trimTrailingWhitespace();
+        const auto project = weles::projectOf(path);
+        if (path == b->path && project != b->project) applyConvention(b);
+        const auto said = tidy(b, project, project.trim.value_or(trimOnSave));
         QString unformatted;
         if (formatOnSave && conventionOf(b)) formatByConvention(b, unformatted);
         else if (formatOnSave)
@@ -3833,7 +3891,10 @@ class Weles : public QMainWindow {
 #ifdef WELES_ZORIA
         fsLog(b, "put");
 #endif
-        message(unformatted.isEmpty() ? "Saved " + path : "Saved · " + unformatted);
+        if (QFileInfo(path).fileName() == ".editorconfig")
+            for (auto other : buffers()) followProject(other);
+        if (!unformatted.isEmpty()) message("Saved · " + unformatted);
+        else message(said.isEmpty() ? "Saved " + path : "Saved · " + said);
         if (b == practiceTab) steps->tick(weles::FirstSteps::Save);
         if (runnable(b) && !hints->done("run")) hints->offer("run", "Run this file with");
         else hints->offer("commands", "Saved. Find any command by name with");
@@ -4171,21 +4232,27 @@ class Weles : public QMainWindow {
         auto set = [this, b](bool tabs, int width) {
             b->useTabs = tabs;
             b->indentWidth = width;
-            b->setTabStopDistance(b->fontMetrics().horizontalAdvance(' ') * width);
+            b->tabWidth = 0;
+            b->showTabs();
             b->refreshGutter();
             refresh();
         };
-        palette->open("", {{"Indent with Spaces: 2", "", [set] { set(false, 2); }, {}},
-                           {"Indent with Spaces: 4", "", [set] { set(false, 4); }, {}},
-                           {"Indent with Spaces: 8", "", [set] { set(false, 8); }, {}},
-                           {"Indent with Tabs (width 4)", "", [set] { set(true, 4); }, {}},
-                           {"Indent with Tabs (width 8)", "", [set] { set(true, 8); }, {}},
-                           {"Detect from Content", "", [this, b] {
-                                b->detectIndent();
-                                b->refreshGutter();
-                                refresh();
-                            }, {}}},
-                      "Indentation");
+        QList<Palette::Item> list{{"Indent with Spaces: 2", "", [set] { set(false, 2); }, {}},
+                     {"Indent with Spaces: 4", "", [set] { set(false, 4); }, {}},
+                     {"Indent with Spaces: 8", "", [set] { set(false, 8); }, {}},
+                     {"Indent with Tabs (width 4)", "", [set] { set(true, 4); }, {}},
+                     {"Indent with Tabs (width 8)", "", [set] { set(true, 8); }, {}},
+                     {"Detect from Content", "", [this, b] {
+                          b->detectIndent();
+                          b->refreshGutter();
+                          refresh();
+                      }, {}}};
+        if (b->project.indents())
+            list.prepend({"As .editorconfig says", QDir::toNativeSeparators(b->project.files.value(0)), [this, b] {
+                              applyConvention(b, true);
+                              refresh();
+                          }, {}});
+        palette->open("", list, "Indentation");
     }
 
     // ---- session ------------------------------------------------------------------------------------------------
@@ -5495,13 +5562,7 @@ class Weles : public QMainWindow {
         menus["View"]->addSeparator();
         command("View", "Language Mode…", {K("Ctrl+K, M")}, [this] { pickLanguage(); });
         command("View", "Indentation…", {}, [this] { pickIndent(); });
-        command("View", "Toggle Line Endings (LF/CRLF)", {}, [this] {
-            onBuffer([this](Buffer *b) {
-                b->crlf = !b->crlf;
-                b->document()->setModified(true);
-                refresh();
-            });
-        });
+        command("View", "Toggle Line Endings (LF/CRLF)", {}, [this] { toggleLineEnds(); });
         // Go
         command("Go", "Go to File…", {K("Ctrl+P")}, [this] { palette->open(""); });
         command("Go", "Go to Line…", {K("Ctrl+G")}, [this] { palette->open(":"); });
@@ -5904,13 +5965,7 @@ class Weles : public QMainWindow {
         connect(langButton, &QToolButton::clicked, this, [this] { pickLanguage(); });
         connect(indentButton, &QToolButton::clicked, this, [this] { pickIndent(); });
         connect(posButton, &QToolButton::clicked, this, [this] { palette->open(":"); });
-        connect(eolButton, &QToolButton::clicked, this, [this] {
-            onBuffer([this](Buffer *b) {
-                b->crlf = !b->crlf;
-                b->document()->setModified(true);
-                refresh();
-            });
-        });
+        connect(eolButton, &QToolButton::clicked, this, [this] { toggleLineEnds(); });
     }
     void dragEnterEvent(QDragEnterEvent *e) override {
         if (e->mimeData()->hasUrls())
@@ -6003,6 +6058,10 @@ public:
         b->styleTimer.setInterval(500);
         connect(&b->styleTimer, &QTimer::timeout, b, [this, b] { checkStyleSoon(b); });
         applyConvention(b, true);
+        if (creating) {
+            b->crlf = b->project.crlf.value_or(false);
+            b->bom = b->project.bom.value_or(false);
+        }
         b->route = [this, b] { route(b); };
 #ifdef WELES_ZORIA
         b->setContextMenuPolicy(Qt::CustomContextMenu);
@@ -6273,6 +6332,7 @@ public:
         connect(tabs, &QTabWidget::currentChanged, this, [this] {
             if (current())
                 current()->setFocus();
+            followProject(current());
             refresh();
             updateFind();
             updatePreview();
@@ -6322,6 +6382,9 @@ public:
         themeChanged(apptheme::load());
         if (!themeWarning.isEmpty()) message(themeWarning);
         statusBar()->setVisible(showStatusBarEnabled && center->currentWidget() != welcome);
+        connect(qApp, &QGuiApplication::applicationStateChanged, this, [this](Qt::ApplicationState state) {
+            if (state == Qt::ApplicationActive) followProject(current());
+        });
         apptheme::watch(this, [this](auto t) { themeChanged(t); });
 #if defined(WELES_ZORIA) && !defined(WELES_TEST)
         startFileServer();

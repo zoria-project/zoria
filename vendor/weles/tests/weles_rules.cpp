@@ -2,6 +2,7 @@
 // The words for errors and the writing conventions, without a window: every rule on a file that breaks it, silence on a
 // file that keeps it, and fixes that end, repeat to nothing and leave the program's meaning alone.
 #include "../src/weles_git.hpp"
+#include "../src/weles_project.hpp"
 #include "../src/weles_replace.hpp"
 #include "../src/weles_plain.hpp"
 #include "../src/weles_style.hpp"
@@ -158,11 +159,54 @@ static void replacing() {
     check(!rewritten("one total\n\xff", {{places[0], "sum"}}), "not UTF-8: left alone");
 }
 
+static void projects() {
+    const auto yes = [](const char *glob, const char *path) { check(globMatches(glob, path), QString("%1 names %2").arg(glob, path)); };
+    const auto no = [](const char *glob, const char *path) { check(!globMatches(glob, path), QString("%1 does not name %2").arg(glob, path)); };
+    yes("*", "a/b.c"); yes("*.c", "a/b.c"); no("*.c", "b.cpp"); no("*.c", "b.C"); yes("a/*.c", "a/b.c"); no("a/*.c", "a/x/b.c"); no("a/*.c", "z/a/b.c");
+    yes("/b.c", "b.c"); no("/b.c", "a/b.c"); yes("a/**/z.c", "a/z.c"); yes("a/**/z.c", "a/b/c/z.c"); yes("a/**", "a/b/c"); yes("/**/a", "a"); yes("/**/a", "b/c/a"); yes("Makefile", "x/Makefile");
+    yes("?.c", "a.c"); no("a?b", "a/b"); yes("[ab].c", "b.c"); no("[ab].c", "c.c"); yes("[!ab].c", "c.c"); no("[!ab].c", "a.c"); yes("[*?].c", "*.c"); no("[*?].c", "x.c");
+    yes("*.{c,h}", "a.h"); yes("*.{c,h,}", "a."); yes("{a,b{c,d}}", "bd"); no("{a,b{c,d}}", "b"); yes("{x}.c", "{x}.c"); no("{x}.c", "x.c"); yes("{a,b.c", "{a,b.c"); yes("a}b", "a}b");
+    yes("n{1..12}", "n12"); no("n{1..12}", "n13"); no("n{1..12}", "n07"); yes("{-3..2}", "-2"); yes("{a,{1..3}}", "a"); no("{a,{1..3}}", "4"); yes("\\*.c", "*.c"); no("\\*.c", "a.c");
+    yes("a.b(c)|+^$", "a.b(c)|+^$"); no("a/", "a/b"); yes("żółw*", "x/żółw 1.txt"); no("[ab", "a"); yes("[ab", "[ab");
+    QElapsedTimer clock;
+    clock.start();
+    no(QByteArray("*a").repeated(400) + "b", QByteArray(4000, 'a'));
+    check(clock.elapsed() < 2000, "a pattern full of stars does not hold the window up");
+
+    QMap<QString, QString> props;
+    check(readEditorConfig("\xef\xbb\xbf# top\r\nROOT = True\r\nindent_size = 9\r\n[*.c]\r\nIndent_Style=TAB\r\nnonsense\r\n=x\r\n[*.c] ; said again\r\ntab_width = 4 # four\r\n[broken\r\ntab_width = 7\r\n", "a.c", props), "the topmost");
+    check(props == QMap<QString, QString>{{"indent_style", "TAB"}, {"tab_width", "4"}}, "keys, comments, a line and a name that cannot be read");
+    check(!readEditorConfig("[*]\nroot = true\n", "a.c", props), "root counts only before the first name");
+    const auto p = [](QMap<QString, QString> m) { return projectFrom(m); };
+    auto one = p({{"indent_style", "Tab"}, {"tab_width", "3"}, {"indent_size", "tab"}, {"end_of_line", "CRLF"}, {"charset", "utf-8-bom"}, {"max_line_length", "off"}});
+    check(one.tabs == true && one.indent == 3 && one.tab == 3 && one.crlf == true && one.bom == true && one.longest == 0 && !one.trim && !one.newline, "every value");
+    one = p({{"indent_size", "2"}, {"tab_width", "8"}, {"trim_trailing_whitespace", "false"}});
+    check(!one.tabs && one.indent == 2 && one.tab == 8 && one.trim == false, "two widths");
+    check(p({{"indent_size", "6"}}).tab == 6 && p({{"indent_size", "0"}, {"tab_width", "-1"}, {"indent_style", "both"}, {"end_of_line", "cr"}, {"indent_size ", "99"}}) == Project{}, "what cannot be followed is left out");
+    check(p({{"indent_style", "unset"}, {"charset", "UNSET"}, {"max_line_length", "unset"}}) == Project{} && p({{"charset", "latin1"}}).charset == "latin1", "unset, and a charset out of reach");
+
+    QTemporaryDir tmp;
+    const auto put = [&](const QString &name, const QByteArray &bytes) {
+        QDir().mkpath(QFileInfo(tmp.filePath(name)).path());
+        QFile f(tmp.filePath(name));
+        check(f.open(QIODevice::WriteOnly) && f.write(bytes) == bytes.size(), "a file for the test");
+    };
+    put(".editorconfig", "root = true\n[*]\nindent_style = space\nindent_size = 4\nend_of_line = lf\n[sub/*.c]\ntrim_trailing_whitespace = true\n");
+    put("sub/.editorconfig", "[*.c]\nindent_size = 2\nend_of_line = unset\n");
+    put("sub/own/.editorconfig", "root = true\n");
+    check(projectOf("/a.c").files.isEmpty() && projectOf("/not/a folder/at all/a.c").files.isEmpty(), "up to the top, and no further");
+    const auto near = projectOf(tmp.filePath("sub/a.c"));
+    check(near.tabs == false && near.indent == 2 && !near.crlf && near.trim == true && near.files.size() == 2 && near.files[0].endsWith("/sub/.editorconfig"), "the nearest wins, and the rest still counts");
+    check(projectOf(tmp.filePath("sub/a.h")).indent == 4 && projectOf(tmp.filePath("sub/a.h")).files.size() == 1, "one that says nothing is not named");
+    check(projectOf(tmp.filePath("sub/own/a.c")) == Project{} && projectOf({}) == Project{} && projectOf(tmp.filePath("sub/not there/a.h")).indent == 4, "its own top, no file, and a folder still to be made");
+}
+
 int main() {
     lines();
     changes();
     replacing();
+    projects();
     words();
     styles();
-    puts("the words for errors, the writing conventions, changes and replacing: ok");
+    puts("the words for errors, the writing conventions, changes, replacing and .editorconfig: ok");
 }

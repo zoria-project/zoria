@@ -131,6 +131,17 @@ file with a mistake in it and five steps: run, fix, change many lines, undo, sav
 file is kept in `~/.local/share/zoria/weles/practice`; starting over renames an
 edited one. One switch in Settings → Editor & Formatting turns both off.
 
+**A project's own rules.** Weles reads the `.editorconfig` files above a file
+([editorconfig.org](https://editorconfig.org)); there is nothing to turn on. They set
+the indentation, the width of a tab, the ruler (`max_line_length`) and, when you save,
+the line ends, the UTF-8 mark, trailing spaces and the last newline. Opening a file
+changes nothing in it. Point at the indentation or the line end in the status bar to see
+which file set it. A project's rules come before your settings and before a writing convention: a
+convention that indents another way is not used in that file. Three things differ from
+the standard: with tabs, one step is always one tab; `insert_final_newline = false` adds
+no newline but removes none; and Weles writes only UTF-8, with LF or CRLF. If the
+project asks for `latin1` or UTF-16, it tells you when you save.
+
 **Writing conventions** help you learn to write a language the way a project does.
 Choose one under Edit → Writing Convention…, or per language in Settings:
 

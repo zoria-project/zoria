@@ -1132,6 +1132,83 @@ struct IntegrationTest {
         b->document()->setModified(false);
     }
 
+    // ---- what a project's .editorconfig says ---------------------------------------------------------------------------
+    static void projectRules(const QTemporaryDir &tmp) {
+        const auto dir = QFileInfo(tmp.path()).canonicalFilePath() + "/ruled";
+        QDir().mkpath(dir + "/own");
+        const auto write = [&](const QString &name, const QByteArray &text) { QFile f(dir + "/" + name); check(f.open(QIODevice::WriteOnly) && f.write(text) == text.size(), "write"); };
+        write(".editorconfig", "root = true\n[*]\nindent_style = space\nindent_size = 3\ntab_width = 8\nend_of_line = lf\ninsert_final_newline = true\n"
+                               "[*.txt]\ntrim_trailing_whitespace = true\nmax_line_length = 72\n[*.bat]\nend_of_line = crlf\ncharset = utf-8-bom\n[*.old]\ncharset = latin1\n");
+        write("a.txt", "one  \r\n\ttwo\t\r\nthree");
+        write("keep.md", "hard break  \nend\n");
+        write("a.c", "int\nmain(void)\n{\n\treturn 0;\n}\n");
+        write("own/.editorconfig", "root = true\n");
+        write("own/b.txt", "  x  \r\n  y");
+        write("x.old", "a\n");
+        Weles win;
+        win.resize(1100, 760);
+        win.show();
+        check(QTest::qWaitForWindowActive(&win), "window");
+        win.setRoot(dir);
+        auto b = win.openFile(dir + "/a.txt");
+        check(!b->useTabs && b->indentWidth == 3 && b->tab() == 8 && !b->document()->isModified(), "indentation from the project, the text left alone");
+        check(qAbs(b->tabStopDistance() - 8 * b->fontMetrics().horizontalAdvance(' ')) < 1, "a tab keeps its own width");
+        check(win.indentButton->text() == "Spaces: 3" && win.indentButton->toolTip().contains(".editorconfig") && win.eolButton->text().contains("CRLF"), "the status bar says so");
+        QTest::keyClick(b, Qt::Key_Tab);
+        check(b->toPlainText().startsWith("   one"), "Tab goes by it");
+        QTextCursor c(b->document());
+        c.movePosition(QTextCursor::End);
+        b->setTextCursor(c);
+        check(win.save(b) && disk(dir + "/a.txt") == "   one\n\ttwo\nthree\n", "trimmed, its lines ended with LF, and the last one ended");
+        check(b->textCursor().position() == c.position() - 1 && b->textCursor().block().text() == "three", "the cursor stays where it was");
+        check(win.statusBar()->currentMessage().contains("end with LF") && win.eolButton->text().contains("UTF-8  LF") && !b->document()->isModified(), "and it is told");
+        check(win.save(b) && disk(dir + "/a.txt") == "   one\n\ttwo\nthree\n" && !win.statusBar()->currentMessage().contains("LF"), "nothing more the second time");
+        win.toggleLineEnds();
+        check(!b->crlf && !b->document()->isModified() && win.statusBar()->currentMessage().contains("says LF"), "the project's line ends are not turned round by a click");
+        win.rulerAction->setChecked(true);
+        win.applyConvention(b);
+        check(b->ruler == 72, "the ruler stands where the project's limit is");
+        win.rulerAction->setChecked(false);
+
+        auto kept = win.openFile(dir + "/keep.md");
+        win.trimOnSave = true;
+        QTextCursor(kept->document()).insertText("a ");
+        check(win.save(kept) && disk(dir + "/keep.md") == "a hard break\nend\n", "one's own setting, where the project says nothing");
+        auto own = win.openFile(dir + "/own/b.txt");
+        win.trimOnSave = false;
+        check(own->project == weles::Project{} && own->indentWidth == 2, "a project of its own: only what the file shows");
+        QTextCursor(own->document()).insertText("a");
+        check(win.save(own) && disk(dir + "/own/b.txt") == "a  x  \r\n  y", "and it is written as it was");
+        auto bat = win.openFile(dir + "/run.bat", true);
+        check(bat && bat->crlf && bat->bom, "a new file starts as the project wants it");
+        bat->setPlainText("a\nb");
+        check(win.save(bat) && disk(dir + "/run.bat") == "\xef\xbb\xbf" "a\r\nb\r\n", "and is written so");
+        auto old = win.openFile(dir + "/x.old");
+        check(win.save(old) && win.statusBar()->currentMessage().startsWith("Saved /"), "plain letters fit anywhere");
+        QTextCursor(old->document()).insertText("ż");
+        check(win.save(old) && win.statusBar()->currentMessage().contains("latin1"), "a charset Weles cannot write is told");
+
+        // a convention that indents another way steps aside; one that agrees goes on
+        auto code = win.openFile(dir + "/a.c");
+        win.setConvention("c", "openbsd");
+        check(!win.conventionOf(code) && !code->useTabs && code->notes.isEmpty() && win.statusBar()->currentMessage().contains("not in this file"), "the project before the convention");
+        auto rules = win.openFile(dir + "/.editorconfig");
+        rules->selectAll();
+        rules->insertPlainText("root = true\n[*]\nindent_style = tab\nindent_size = 8\n[*.txt]\nindent_size = 5\nindent_style = space\n");
+        check(win.save(rules), "the rules are changed");
+        check(b->indentWidth == 5 && b->tab() == 5 && !b->project.crlf && win.conventionOf(code) && code->useTabs && code->indentWidth == 8, "and every open file follows at once");
+        win.setConvention("c", {});
+        write(".editorconfig", "root = true\n[*]\nindent_size = 7\n");
+        win.tabs->setCurrentWidget(b);
+        check(b->indentWidth == 7 && win.indentButton->text() == "Spaces: 7", "changed by another program: seen on coming to the tab");
+        write(".editorconfig", "root = true\n[*]\ntrim_trailing_whitespace = true\n");
+        QTextCursor(b->document()).insertText("  \n");
+        check(win.save(b) && disk(dir + "/a.txt").startsWith("\n   one"), "and read again before a save");
+        win.pickIndent();
+        win.palette->hide();
+        for (auto x : win.buffers()) x->document()->setModified(false);
+    }
+
     // ---- a commit from the editor -----------------------------------------------------------------------------------
     static QByteArray git(const QString &dir, const QStringList &args, bool fine = true) {
         QProcess p;
@@ -1366,6 +1443,7 @@ int main(int argc, char **argv) {
         qputenv("GIT_CONFIG_COUNT", "1");             // no name guessed from the machine
         qputenv("GIT_CONFIG_KEY_0", "user.useConfigOnly");
         qputenv("GIT_CONFIG_VALUE_0", "true");
+        IntegrationTest::projectRules(tmp);
         IntegrationTest::folderReplace(tmp);
         IntegrationTest::committing(tmp);
         return 0;

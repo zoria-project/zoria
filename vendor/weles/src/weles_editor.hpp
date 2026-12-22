@@ -5,6 +5,7 @@
 #pragma once
 #include "apptheme.hpp"
 #include "weles_git.hpp"
+#include "weles_project.hpp"
 #include "weles_style.hpp"
 #include <QtWidgets>
 #ifdef WELES_SYNTAX
@@ -307,7 +308,7 @@ class Buffer : public QPlainTextEdit {
                 if (ch == ' ')
                     ++indent;
                 else if (ch == '\t')
-                    indent += indentWidth - indent % indentWidth;
+                    indent += tab() - indent % tab();
                 else {
                     blank = false;
                     break;
@@ -335,7 +336,7 @@ class Buffer : public QPlainTextEdit {
     int visualColumn(const QString &prefix) const {
         int col = 0;
         for (QChar ch : prefix)
-            col += ch == '\t' ? indentWidth - col % indentWidth : 1;
+            col += ch == '\t' ? tab() - col % tab() : 1;
         return col;
     }
     static QChar closerFor(QChar c) {
@@ -818,6 +819,10 @@ public:
     bool bom = false, crlf = false, newPath = false, useTabs = false, autoClose = true, guides = true;
     bool triggered = false;   // the pending automatic completion follows a trigger character (. -> ::)
     int indentWidth = 4, ruler = 0;
+    int tabWidth = 0;         // how wide a tab character is, where that is not one step of indentation
+    weles::Project project;   // what the .editorconfig files above it say
+    int tab() const { return tabWidth ? tabWidth : indentWidth; }
+    void showTabs() { setTabStopDistance(fontMetrics().horizontalAdvance(' ') * tab()); }
     QTimer debounce, autoComplete, decorateTimer;
     QJsonArray errors, reported, notes;   // everything marked in the text: what the server reported, and where a convention is left
     std::function<QString(const QJsonObject &)> wording;   // what a problem's tooltip says
@@ -927,7 +932,7 @@ public:
         const auto f = codeFont(t, pixelSize, fontOverride);
         setFont(f);
         popup->setFont(f);
-        setTabStopDistance(space() * indentWidth);
+        showTabs();
         QPalette pal = qApp->palette();
 #ifdef WELES_SYNTAX
         auto th = syntaxTheme.isEmpty() ? syntax::Theme() : definitions().theme(syntaxTheme);
@@ -996,6 +1001,7 @@ public:
             previous = n;
         }
         useTabs = tabs > spaces;
+        tabWidth = 0;
         if (!useTabs && !widths.isEmpty()) {
             int best = 4, votes = 0;
             for (auto it = widths.begin(); it != widths.end(); ++it)
@@ -1005,7 +1011,7 @@ public:
                 }
             indentWidth = best == 2 || best == 4 || best == 8 || best == 3 ? best : 4;
         }
-        setTabStopDistance(space() * indentWidth);
+        showTabs();
     }
     QString uri() const { return QUrl::fromLocalFile(path).toString(QUrl::FullyEncoded); }
     int positionOf(const QJsonObject &pos) const {
@@ -1112,7 +1118,7 @@ public:
             connect(horizontalScrollBar(), &QScrollBar::valueChanged, hunkCard, &QWidget::hide);
         }
         const auto h = gitChanges[change];
-        hunkCard->fill(headLines.mid(h.from, h.count), lines().mid(h.to, h.size), font(), indentWidth);
+        hunkCard->fill(headLines.mid(h.from, h.count), lines().mid(h.to, h.size), font(), tab());
         hunkCard->setFixedWidth(qBound(240, viewport()->width() - 40, 620));
         hunkCard->adjustSize();
         const auto place = [this](int line) {
@@ -1422,6 +1428,17 @@ public:
             e.removeSelectedText();
         }
         e.endEditBlock();
+    }
+    void endWithNewline() {
+        if (document()->isEmpty() || document()->lastBlock().text().isEmpty()) return;
+        const auto here = textCursor();
+        const int anchor = here.anchor(), position = here.position();
+        QTextCursor e(document());
+        e.movePosition(QTextCursor::End);
+        e.insertText("\n");
+        e.setPosition(anchor);         // the cursor does not go down with the end of the text
+        e.setPosition(position, QTextCursor::KeepAnchor);
+        setTextCursor(e);
     }
     void sortLines() {
         auto [first, last] = selectedBlocks();

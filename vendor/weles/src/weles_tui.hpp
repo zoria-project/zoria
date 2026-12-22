@@ -112,6 +112,9 @@ class WelesTui {
             msg = "Disk changed · save refused";
             return false;
         }
+        const auto project = weles::projectOf(b->path);
+        if (project != b->project) win.applyConvention(b);
+        const auto said = win.tidy(b, project, project.trim.value_or(false));
         QSaveFile out(b->path);
         auto data = b->bytes();
         if (!out.open(QIODevice::WriteOnly) || out.write(data) != data.size() || !out.commit()) {
@@ -122,7 +125,7 @@ class WelesTui {
         b->newPath = false;
         b->document()->setModified(false);
         win.remember(b->path);
-        msg = "Written";
+        msg = said.isEmpty() ? "Written" : "Written · " + said;
         return true;
     }
     void quit() {
@@ -448,7 +451,7 @@ class WelesTui {
         int margin = QString::number(b->blockCount()).size() + 2;
         top = qBound(qMax(0, row - height + 1), top, row);
         auto width = [this](wchar_t ch, int x) {
-            return ch == '\t' ? b->indentWidth - x % b->indentWidth : std::max(0, wcwidth(ch));
+            return ch == '\t' ? b->tab() - x % b->tab() : std::max(0, wcwidth(ch));
         };
         int cx = 0;
         for (auto ch : cur.block().text().left(col).toStdWString())
