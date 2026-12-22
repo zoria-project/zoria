@@ -1,4 +1,4 @@
-# ZORIA: printed after an install or an upgrade; it changes nothing itself. What an earlier name (revish, zaiac) left
+# ZORIA: printed after an install or an upgrade; but for the login look below it changes nothing itself. What an earlier name (revish, zaiac) left
 # under /etc is root's: each line says what to run. ZORIA_INSTALL_ROOT is the tests' pretend root (tests/test_package_notes.py).
 _zoria_notes() {
     r=${ZORIA_INSTALL_ROOT:-}
@@ -23,5 +23,19 @@ _zoria_notes() {
     done
     echo ">> ZORIA: each user runs zoria-setup once (as themselves): the folders under earlier names (revish, zaiac) move to zoria, links stay."
 }
+# the login screen's picture and colours are the user's once install-sddm.sh gave them away, and follow their preset. The
+# package has files of the same names (STANDARD's), so every upgrade took them back for root and SDDM stayed in STANDARD:
+# they are put aside before it and come back after it, owner and all
+_zoria_login() {
+    t="${ZORIA_INSTALL_ROOT:-}/usr/share/sddm/themes/zoria"
+    for n in theme.conf.user background.png; do
+        if [ "$1" = keep ]; then
+            [ -f "$t/$n" ] && [ ! -L "$t/$n" ] && [ "$(stat -c %u "$t/$n")" != 0 ] && cp -pf "$t/$n" "$t/.kept-$n"
+        elif [ -f "$t/.kept-$n" ]; then mv -f "$t/.kept-$n" "$t/$n"
+        fi
+    done
+    return 0
+}
+pre_upgrade() { _zoria_login keep; }
 post_install() { _zoria_notes; }
-post_upgrade() { _zoria_notes; }
+post_upgrade() { _zoria_login back; _zoria_notes; }

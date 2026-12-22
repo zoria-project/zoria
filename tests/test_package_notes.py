@@ -57,6 +57,35 @@ class PackageNotes(unittest.TestCase):
             self.assertIn("sudo mv /etc/revish /etc/revish.old", out)
             self.assertNotIn("/etc/revish /etc/zoria", out)
 
+    def test_an_upgrade_leaves_the_login_look_to_its_user(self):
+        """Every upgrade gave the login picture and colours back to root, in STANDARD's look: SDDM followed no preset after it (2026-12-22)."""
+        with tempfile.TemporaryDirectory() as tmp:
+            theme = Path(tmp) / "usr/share/sddm/themes/zoria"
+            theme.mkdir(parents=True)
+            names = ("theme.conf.user", "background.png")
+            for n in names:
+                (theme / n).write_text("mine " + n)
+            kept = {n: (theme / n).stat().st_mtime_ns for n in names}
+            self.assertEqual(notes(tmp, "pre_upgrade"), "")
+            for n in names:                                                   # what pacman does in between
+                (theme / n).unlink()
+                (theme / n).write_text("the package's")
+            notes(tmp)
+            for n in names:
+                self.assertEqual((theme / n).read_text(), "mine " + n)
+                self.assertEqual((theme / n).stat().st_mtime_ns, kept[n])
+            self.assertEqual(sorted(p.name for p in theme.iterdir()), sorted(names))
+            notes(tmp)                                                        # nothing put aside: nothing changed
+            self.assertEqual((theme / names[0]).read_text(), "mine " + names[0])
+
+    def test_a_login_look_that_is_roots_or_absent_is_the_packages(self):
+        text = (ROOT / "packaging/arch/zoria.install").read_text()
+        self.assertIn('[ "$(stat -c %u "$t/$n")" != 0 ]', text)
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(notes(tmp, "pre_upgrade"), "")
+            notes(tmp)
+            self.assertFalse((Path(tmp) / "usr").exists())
+
     def test_the_earlier_command_names_stay_as_links(self):
         pkgbuild = (ROOT / "packaging/arch/PKGBUILD").read_text()
         for old, new in (("zaiac-greeter", "zoria-greeter"), ("revish-greeter", "zoria-greeter"), ("zaiac-setup", "zoria-setup"),
