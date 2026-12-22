@@ -276,6 +276,7 @@ class Buffer : public QPlainTextEdit {
         QPlainTextEdit::paintEvent(e);
         QPainter p(viewport());
         paintFlash(p);
+        paintCursors(p);
         if (!ghost.isEmpty()) {
             p.save();
             p.setPen(palette().color(QPalette::PlaceholderText));
@@ -350,8 +351,7 @@ class Buffer : public QPlainTextEdit {
         }
         return {};
     }
-    void newline() {
-        auto c = textCursor();
+    void newline(QTextCursor &c) {
         c.beginEditBlock();
         c.removeSelectedText();
         const auto text = c.block().text();
@@ -376,21 +376,16 @@ class Buffer : public QPlainTextEdit {
             c.insertText("\n" + indent);
         }
         c.endEditBlock();
-        setTextCursor(c);
-        ensureCursorVisible();
     }
-    void insertIndent() {
-        auto c = textCursor();
+    void insertIndent(QTextCursor &c) {
         if (useTabs) {
             c.insertText("\t");
         } else {
             int col = visualColumn(c.block().text().left(c.positionInBlock()));
             c.insertText(QString(indentWidth - col % indentWidth, ' '));
         }
-        setTextCursor(c);
     }
-    bool backspace() {
-        auto c = textCursor();
+    bool backspace(QTextCursor &c) {
         if (c.hasSelection())
             return false;
         const int col = c.positionInBlock();
@@ -399,25 +394,22 @@ class Buffer : public QPlainTextEdit {
         const auto text = c.block().text();
         const QChar prev = text[col - 1], next = col < text.size() ? text[col] : QChar();
         if (autoClose && !next.isNull() && closerFor(prev) == next) {
-            c.movePosition(QTextCursor::Left);
-            c.movePosition(QTextCursor::Right, QTextCursor::KeepAnchor, 2);
+            c.setPosition(c.position() - 1);
+            c.setPosition(c.position() + 2, QTextCursor::KeepAnchor);
             c.removeSelectedText();
-            setTextCursor(c);
             return true;
         }
         const auto prefix = text.left(col);
         if (!useTabs && !prefix.isEmpty() && prefix.count(' ') == prefix.size()) {
             int remove = col % indentWidth ? col % indentWidth : indentWidth;
-            c.movePosition(QTextCursor::Left, QTextCursor::KeepAnchor, qMin(remove, col));
+            c.setPosition(c.position() - qMin(remove, col), QTextCursor::KeepAnchor);
             c.removeSelectedText();
-            setTextCursor(c);
             return true;
         }
         return false;
     }
-    bool autoPair(QChar ch) {
+    bool autoPair(QTextCursor &c, QChar ch) {
         static const QString openers = "([{\"'`", closers = ")]}\"'`";
-        auto c = textCursor();
         const auto text = c.block().text();
         const int col = c.positionInBlock();
         const QChar next = col < text.size() ? text[col] : QChar(), prev = col > 0 ? text[col - 1] : QChar();
@@ -425,8 +417,7 @@ class Buffer : public QPlainTextEdit {
         if (!autoClose)
             return false;
         if (closers.contains(ch) && !c.hasSelection() && next == ch) {   // step over the closer already there
-            c.movePosition(QTextCursor::Right);
-            setTextCursor(c);
+            c.setPosition(c.position() + 1);
             return true;
         }
         if (!openers.contains(ch) || (ch == '\'' && weles::prose(lang)) || (ch == '`' && lang.isEmpty()))
@@ -437,7 +428,6 @@ class Buffer : public QPlainTextEdit {
             c.insertText(ch + inner + closerFor(ch));
             c.setPosition(start + 1);
             c.setPosition(start + 1 + length, QTextCursor::KeepAnchor);
-            setTextCursor(c);
             return true;
         }
         if (quote && (weles::wordChar(prev) || prev == ch))
@@ -445,17 +435,20 @@ class Buffer : public QPlainTextEdit {
         if (!(next.isNull() || next.isSpace() || QString(")]};,:").contains(next)))
             return false;
         c.insertText(QString(ch) + closerFor(ch));
-        c.movePosition(QTextCursor::Left);
-        setTextCursor(c);
+        c.setPosition(c.position() - 1);
         return true;
     }
-    void smartHome(bool select) {
-        auto c = textCursor();
+    void smartHome(QTextCursor &c, bool select) {
         const int first = leading(c.block().text()).size();
         const int target = c.positionInBlock() == first ? 0 : first;
         c.setPosition(c.block().position() + target, select ? QTextCursor::KeepAnchor : QTextCursor::MoveAnchor);
-        setTextCursor(c);
     }
+    // the same with the text's own cursor
+    void newline() { auto c = textCursor(); newline(c); setTextCursor(c); ensureCursorVisible(); }
+    void insertIndent() { auto c = textCursor(); insertIndent(c); setTextCursor(c); }
+    bool backspace() { auto c = textCursor(); return backspace(c) && (setTextCursor(c), true); }
+    bool autoPair(QChar ch) { auto c = textCursor(); return autoPair(c, ch) && (setTextCursor(c), true); }
+    void smartHome(bool select) { auto c = textCursor(); smartHome(c, select); setTextCursor(c); }
     void afterTyping(QChar ch) {
         const auto c = textCursor();
         const auto text = c.block().text();
@@ -473,6 +466,229 @@ class Buffer : public QPlainTextEdit {
         } else
             hidePopup();
     }
+    // ---- many cursors -------------------------------------------------------------------------------------------
+    // The first is the text's own cursor; `more` holds the rest. A key goes to each of them in one undo step. Anything
+    // else that moves the text's cursor (a click, a search, a jump) leaves only that one.
+    enum Kind { Move, Type, Erase, Other };
+    bool keeping = false;                // the text's cursor is moved by the code below
+    bool wholeWord = false;              // the search for the next place began from a word, not from a selection
+    Kind lastKind = Other;
+    int lastRevision = -1;
+    static inline QStringList copied;    // what each cursor had when many were copied
+
+    template <class F> void keep(const F &f) {
+        const bool was = std::exchange(keeping, true);
+        f();
+        keeping = was;
+    }
+    void moreChanged() {
+        decorateTimer.start();
+        viewport()->update();
+        if (cursorsChanged) cursorsChanged();
+    }
+    void eachCursor(Kind kind, const std::function<void(QTextCursor &, int)> &op) {
+        autoComplete.stop();
+        hidePopup();
+        auto main = textCursor();
+        QList<QTextCursor *> all{&main};
+        for (auto &c : more) all << &c;
+        std::sort(all.begin(), all.end(), [](auto a, auto b) { return a->selectionStart() < b->selectionStart(); });
+        const int at = verticalScrollBar()->value();
+        QTextCursor group(document());
+        if (kind != Move) {
+            // a word typed at every place is one step back, as it is with one cursor
+            joining = kind != Other && kind == lastKind && lastRevision == document()->revision();
+            joining ? group.joinPreviousEditBlock() : group.beginEditBlock();
+        }
+        keep([&] {   // the end of the block tells that the text's cursor moved
+            for (int i = 0; i < all.size(); ++i) op(*all[i], i);
+            if (kind != Move) group.endEditBlock();
+            setTextCursor(main);
+        });
+        joining = false;
+        lastKind = kind;
+        lastRevision = document()->revision();
+        verticalScrollBar()->setValue(at);
+        mergeCursors();
+        moreChanged();
+    }
+    // two that met are one; the text's own stays
+    void mergeCursors() {
+        const auto main = textCursor();
+        std::sort(more.begin(), more.end(), [](const auto &a, const auto &b) { return a.selectionStart() < b.selectionStart(); });
+        const auto meet = [](const QTextCursor &a, const QTextCursor &b) {
+            if (a.position() == b.position() && a.anchor() == b.anchor()) return true;
+            const int from = qMax(a.selectionStart(), b.selectionStart()), to = qMin(a.selectionEnd(), b.selectionEnd());
+            return from < to || (from == to && (!a.hasSelection() || !b.hasSelection()));
+        };
+        QList<QTextCursor> left;
+        for (const auto &c : more)
+            if (!meet(c, main) && (left.isEmpty() || !meet(c, left.last()))) left << c;
+        more = left;
+    }
+    void show(const QTextCursor &c) {
+        const auto r = cursorRect(c);
+        if (r.top() >= 0 && r.bottom() <= viewport()->height()) return;
+        const auto main = textCursor();
+        keep([&] {
+            setTextCursor(c);
+            centerCursor();
+            const int at = verticalScrollBar()->value();
+            setTextCursor(main);
+            verticalScrollBar()->setValue(at);
+        });
+    }
+    // every place with this text, in order
+    QList<QTextCursor> places(const QString &needle, bool whole, int most) const {
+        QList<QTextCursor> out;
+        if (needle.isEmpty()) return out;
+        const auto text = document()->toRawText();
+        for (qsizetype i = text.indexOf(needle); i >= 0 && out.size() < most; i = text.indexOf(needle, i)) {
+            const auto end = i + needle.size();
+            if (whole && ((i > 0 && weles::wordChar(text[i - 1])) || (end < text.size() && weles::wordChar(text[end])))) {
+                ++i;
+                continue;
+            }
+            QTextCursor c(document());
+            c.setPosition(int(i));
+            c.setPosition(int(end), QTextCursor::KeepAnchor);
+            out << c;
+            i = end;
+        }
+        return out;
+    }
+    bool taken(const QTextCursor &c) const {
+        const auto same = [&](const QTextCursor &o) { return o.selectionStart() == c.selectionStart() && o.selectionEnd() == c.selectionEnd(); };
+        return same(textCursor()) || std::any_of(more.begin(), more.end(), same);
+    }
+    void takeWord() {
+        auto c = textCursor();
+        c.select(QTextCursor::WordUnderCursor);
+        keep([&] { setTextCursor(c); });
+        wholeWord = c.hasSelection();
+    }
+    // a key with many cursors; false: not one that all of them can take
+    bool keyForEach(QKeyEvent *e, Qt::KeyboardModifiers mods) {
+        using C = QTextCursor;
+        struct Step { QKeySequence::StandardKey key; C::MoveOperation op; bool select; };
+        static const Step steps[] = {
+            {QKeySequence::MoveToNextChar, C::Right, false}, {QKeySequence::SelectNextChar, C::Right, true},
+            {QKeySequence::MoveToPreviousChar, C::Left, false}, {QKeySequence::SelectPreviousChar, C::Left, true},
+            {QKeySequence::MoveToNextWord, C::WordRight, false}, {QKeySequence::SelectNextWord, C::WordRight, true},
+            {QKeySequence::MoveToPreviousWord, C::WordLeft, false}, {QKeySequence::SelectPreviousWord, C::WordLeft, true},
+            {QKeySequence::MoveToNextLine, C::Down, false}, {QKeySequence::SelectNextLine, C::Down, true},
+            {QKeySequence::MoveToPreviousLine, C::Up, false}, {QKeySequence::SelectPreviousLine, C::Up, true},
+            {QKeySequence::MoveToEndOfLine, C::EndOfLine, false}, {QKeySequence::SelectEndOfLine, C::EndOfLine, true}};
+        if (e->key() == Qt::Key_Escape) return oneCursor(), true;
+        if (e->matches(QKeySequence::Cut)) return cut(), true;
+        for (const auto &s : steps)
+            if (e->matches(s.key)) {
+                eachCursor(Move, [&](C &c, int) {
+                    if (c.hasSelection() && !s.select && (s.op == C::Left || s.op == C::Right)) c.setPosition(s.op == C::Left ? c.selectionStart() : c.selectionEnd());
+                    else c.movePosition(s.op, s.select ? C::KeepAnchor : C::MoveAnchor);
+                });
+                return true;
+            }
+        const bool word = mods == Qt::ControlModifier;
+        const bool plain = mods == Qt::NoModifier || mods == Qt::ShiftModifier;
+        switch (e->key()) {
+        case Qt::Key_Home:
+            if (!plain) return false;
+            eachCursor(Move, [&](C &c, int) { smartHome(c, mods & Qt::ShiftModifier); });
+            return true;
+        case Qt::Key_Return:
+        case Qt::Key_Enter:
+            if (!plain) return false;
+            eachCursor(Other, [&](C &c, int) { newline(c); });
+            return true;
+        case Qt::Key_Tab:
+            if (mods != Qt::NoModifier) return false;
+            if (spansLines()) eachLines([&](C &c) { indentLines(c, true); });
+            else eachCursor(Other, [&](C &c, int) { insertIndent(c); });
+            return true;
+        case Qt::Key_Backtab:
+            eachLines([&](C &c) { indentLines(c, false); });
+            return true;
+        case Qt::Key_Backspace:
+        case Qt::Key_Delete: {
+            if (!plain && !word) return false;
+            const bool back = e->key() == Qt::Key_Backspace;
+            if (!back && mods == Qt::ShiftModifier) return false;
+            eachCursor(Erase, [&](C &c, int) {
+                if (c.hasSelection()) return c.removeSelectedText();
+                if (word) {
+                    c.movePosition(back ? C::WordLeft : C::WordRight, C::KeepAnchor);
+                    c.removeSelectedText();
+                } else if (!back) c.deleteChar();
+                else if (!backspace(c)) c.deletePreviousChar();
+            });
+            return true;
+        }
+        }
+        const auto typed = e->text();
+        if (typed.isEmpty() || !typed[0].isPrint() || mods == Qt::ControlModifier || mods == (Qt::ControlModifier | Qt::ShiftModifier)) return false;
+        typeEach(typed);
+        return true;
+    }
+    void typeEach(const QString &typed) {
+        eachCursor(Type, [&](QTextCursor &c, int) {
+            if (typed.size() != 1 || !autoPair(c, typed[0])) c.insertText(typed);
+        });
+    }
+    bool spansLines() const {
+        const auto spans = [this](const QTextCursor &c) { return document()->findBlock(c.selectionStart()) != document()->findBlock(c.selectionEnd()); };
+        return spans(textCursor()) || std::any_of(more.begin(), more.end(), spans);
+    }
+    // for what is done to whole lines: a line with two cursors gets it once
+    void eachLines(const std::function<void(QTextCursor &)> &op) {
+        int done = -1;
+        eachCursor(Other, [&](QTextCursor &c, int) {
+            const auto [first, last] = selectedBlocks(c);
+            const int from = first.blockNumber(), to = last.blockNumber();
+            if (from > done) op(c);
+            done = qMax(done, to);
+        });
+    }
+    void inputMethodEvent(QInputMethodEvent *e) override {   // a letter put together with a dead key
+        if (more.isEmpty() || e->commitString().isEmpty() || e->replacementLength()) return QPlainTextEdit::inputMethodEvent(e);
+        QInputMethodEvent end;
+        QPlainTextEdit::inputMethodEvent(&end);
+        typeEach(e->commitString());
+    }
+    QMimeData *createMimeDataFromSelection() const override {
+        if (more.isEmpty()) return QPlainTextEdit::createMimeDataFromSelection();
+        QList<QTextCursor> all = more;
+        all << textCursor();
+        std::sort(all.begin(), all.end(), [](const auto &a, const auto &b) { return a.selectionStart() < b.selectionStart(); });
+        copied.clear();
+        for (const auto &c : all) copied << c.selection().toPlainText();
+        auto data = new QMimeData;
+        data->setText(copied.join('\n'));
+        return data;
+    }
+    void paintCursors(QPainter &p) {
+        if (!others.isEmpty()) {
+            QColor line = palette().color(QPalette::Text);
+            line.setAlphaF(0.35);
+            p.save();
+            p.setPen(line);
+            for (const auto &c : others) {
+                auto a = c, b = c;
+                a.setPosition(c.selectionStart());
+                b.setPosition(c.selectionEnd());
+                const auto from = cursorRect(a), to = cursorRect(b);
+                if (from.top() == to.top()) p.drawRect(QRect(from.left(), from.top(), to.left() - from.left(), from.height() - 1));
+            }
+            p.restore();
+        }
+        if (!more.isEmpty() && hasFocus())
+            for (const auto &c : more) {
+                const auto r = cursorRect(c);
+                if (r.bottom() >= 0 && r.top() <= viewport()->height())
+                    p.fillRect(QRect(r.left(), r.top(), qMax(2, cursorWidth()), r.height()), QColor(theme.accent));
+            }
+    }
+
     // Qt's text widget claims Ctrl+Z for itself before the menu sees it, and would undo without a word
     bool event(QEvent *e) override {
         if (e->type() == QEvent::ShortcutOverride)
@@ -505,6 +721,7 @@ class Buffer : public QPlainTextEdit {
                 return;
             }
         }
+        if (!more.isEmpty() && keyForEach(e, mods)) return;
         const QString typed = e->text();
         if (mods == Qt::NoModifier || mods == Qt::ShiftModifier) {
             switch (e->key()) {
@@ -549,6 +766,10 @@ class Buffer : public QPlainTextEdit {
                                         e->key() == Qt::Key_Left || e->key() == Qt::Key_Right))
             refilter();
     }
+    void focusInEvent(QFocusEvent *e) override {
+        QPlainTextEdit::focusInEvent(e);
+        if (focused) focused();
+    }
     void focusOutEvent(QFocusEvent *e) override {
         if (e->reason() != Qt::PopupFocusReason)
             hidePopup();
@@ -556,6 +777,12 @@ class Buffer : public QPlainTextEdit {
     }
     void mousePressEvent(QMouseEvent *e) override {
         hidePopup();
+        if (e->button() == Qt::LeftButton && e->modifiers() == Qt::AltModifier && !viKeys) {
+            toggleCursor(cursorForPosition(e->pos()));
+            e->accept();
+            return;
+        }
+        if (e->button() == Qt::LeftButton) oneCursor();
         if (e->button() == Qt::LeftButton && e->modifiers() == Qt::ControlModifier) {
             // Ctrl+click goes to the definition; STYX is the right click's menu and Ctrl+Enter (2026-12-17)
             setTextCursor(cursorForPosition(e->pos()));
@@ -600,6 +827,15 @@ class Buffer : public QPlainTextEdit {
     void insertFromMimeData(const QMimeData *source) override {
         if (source->hasUrls() && openUrls) {
             openUrls(source->urls());
+            return;
+        }
+        if (!more.isEmpty()) {
+            // as many pieces as there are cursors: one each
+            const auto text = source->text();
+            auto parts = copied.join('\n') == text ? copied : QString(text).remove('\r').split('\n');
+            if (parts.size() == more.size() + 2 && parts.last().isEmpty()) parts.removeLast();
+            const bool share = parts.size() == more.size() + 1;
+            flashing([&] { eachCursor(Other, [&](QTextCursor &c, int i) { c.insertText(share ? parts[i] : text); }); });
             return;
         }
         flashing([&] { QPlainTextEdit::insertFromMimeData(source); });
@@ -748,6 +984,13 @@ class Buffer : public QPlainTextEdit {
                     break;
             }
         };
+        for (const auto &m : more) {
+            Selection s;
+            s.cursor = m;
+            s.format.setBackground(palette().color(QPalette::Highlight));
+            s.format.setForeground(palette().color(QPalette::HighlightedText));
+            list << s;
+        }
         // other occurrences of the word under the cursor, or of the selected text
         QString needle;
         bool whole = false;
@@ -759,7 +1002,15 @@ class Buffer : public QPlainTextEdit {
             needle = word;
             whole = true;
         }
-        if (!needle.isEmpty()) {
+        others.clear();
+        if (!more.isEmpty()) {   // these are only framed: what has the colour of a selection is taken
+            if (c.hasSelection() && !needle.isEmpty() && first.isValid()) {
+                const int from = first.position(), to = lastBlock.position() + lastBlock.length();
+                for (const auto &at : places(needle, wholeWord, 2000))
+                    if (at.selectionEnd() >= from && at.selectionStart() < to && !taken(at)) others << at;
+            }
+            viewport()->update();
+        } else if (!needle.isEmpty()) {
             QTextCharFormat f;
             f.setBackground(weles::blend(base, QColor(theme.accent), 0.16));
             auto escaped = QRegularExpression::escape(needle);
@@ -894,7 +1145,9 @@ public:
             if (dy)
                 decorateTimer.start();
         });
+        connect(this, &Buffer::selectionChanged, this, [this] { if (!keeping) wholeWord = false; });
         connect(this, &Buffer::cursorPositionChanged, this, [this] {
+            if (!keeping) oneCursor();
             gutter.update();
             decorateTimer.start();
         });
@@ -1065,6 +1318,7 @@ public:
         }
         gutter.update();
         decorate();
+        told();
     }
     int errorCount(int severity) const {
         int n = 0;
@@ -1089,6 +1343,7 @@ public:
         hasHead = known;
         headLines = text;
         markGit();
+        told();
     }
     void markGit() {
         gitChanges = hasHead ? weles::hunks(headLines, lines()) : QList<weles::Hunk>();
@@ -1166,15 +1421,112 @@ public:
         flashFade.start();
     }
     const weles::LineChanges &lit() const { return flash; }
+    // ---- the same file twice --------------------------------------------------------------------------------------
+    // The second view is a Buffer with a text of its own that repeats every change made in the first, and the other way
+    // round. The file belongs to the first (`file()`): what is known of it, its undo steps, saving. Each has its own
+    // cursor, place and wrapping.
+    Buffer *of = nullptr, *twin = nullptr;
+    Buffer *file() { return of ? of : this; }
+    void beTwinOf(Buffer *first) {
+        of = first;
+        first->twin = this;
+        document()->setUndoRedoEnabled(false);
+        setPlainText(first->document()->toRawText());
+        take();
+        connect(first->document(), &QTextDocument::contentsChange, this, [this, first](int pos, int removed, int added) { repeat(first, this, pos, removed, added); });
+        connect(document(), &QTextDocument::contentsChange, first, [this, first](int pos, int removed, int added) { if (of) repeat(this, first, pos, removed, added); });
+        connect(first->document(), &QTextDocument::modificationChanged, this, [this](bool on) { document()->setModified(on); });
+    }
+    void part() {   // the first stays alone
+        if (!of) return;
+        disconnect(document(), nullptr, of, nullptr);
+        disconnect(of->document(), nullptr, this, nullptr);
+        of->twin = nullptr;
+        of = nullptr;
+    }
+    // what the first knows of the file
+    void take() {
+        const auto &o = *of;
+        const bool head = hasHead != o.hasHead || headLines != o.headLines;
+        const bool other = lang != o.lang || path != o.path || syntaxName != o.syntaxName;
+        path = o.path; lang = o.lang; syntaxName = o.syntaxName;
+        original = o.original; bom = o.bom; crlf = o.crlf; newPath = o.newPath;
+        useTabs = o.useTabs; indentWidth = o.indentWidth; tabWidth = o.tabWidth; ruler = o.ruler; project = o.project;
+        headLines = o.headLines; hasHead = o.hasHead; savedLines = o.savedLines;
+        document()->setModified(o.document()->isModified());
+        if (other) rehighlightDefinition();
+        showTabs();
+        if (reported != o.reported || notes != o.notes) {
+            reported = o.reported;
+            notes = o.notes;
+            mark();
+        }
+        head ? markUnsaved(), markGit() : markUnsaved();
+        viewport()->update();
+    }
+    void told() { if (twin) twin->take(); }
+    static void repeat(Buffer *from, Buffer *to, int pos, int removed, int added) {
+        if (from->repeating || (!removed && !added)) return;
+        const int length = from->document()->characterCount() - 1, was = to->document()->characterCount() - 1;
+        // the signal may count the end of the text, which is no character
+        int stop = qMin(pos + added, length), end = qMin(pos + removed, was);
+        if (was - (end - pos) + (stop - pos) != length) pos = 0, stop = length, end = was;
+        QTextCursor a(from->document()), b(to->document());
+        a.setPosition(pos);
+        a.setPosition(stop, QTextCursor::KeepAnchor);
+        b.setPosition(pos);
+        b.setPosition(end, QTextCursor::KeepAnchor);
+        auto text = a.selectedText();
+        const auto old = b.selectedText();
+        if (text == old) return;      // colours only
+        // only what differs, so the other view's cursors stay where they are
+        const int most = qMin(text.size(), old.size());
+        int head = 0, tail = 0;
+        while (head < most && text[head] == old[head]) ++head;
+        while (tail < most - head && text[text.size() - 1 - tail] == old[old.size() - 1 - tail]) ++tail;
+        b.setPosition(pos + head);
+        b.setPosition(end - tail, QTextCursor::KeepAnchor);
+        text = text.mid(head, text.size() - head - tail);
+        to->repeating = true;
+        if (from->joining) b.joinPreviousEditBlock();   // else as typed: letters in a row are one step
+        text.isEmpty() ? b.removeSelectedText() : b.insertText(text);
+        if (from->joining) b.endEditBlock();
+        to->repeating = false;
+        stop -= tail;
+        to->changedAt = stop;
+        if (from->of) from->document()->setModified(to->document()->isModified());
+    }
+    void step(bool back) {   // undo and redo are the file's
+        if (!of) return back ? QPlainTextEdit::undo() : QPlainTextEdit::redo();
+        changedAt = -1;
+        back ? of->document()->undo() : of->document()->redo();
+        if (changedAt < 0) return;
+        QTextCursor c(document());
+        c.setPosition(qMin(changedAt, document()->characterCount() - 1));
+        setTextCursor(c);
+        ensureCursorVisible();
+    }
+    // the cursors stay at the places the change was made in
+    void stepBack(const std::function<void()> &step) {
+        if (more.isEmpty()) return step();
+        auto main = textCursor();
+        keep([&] {
+            step();
+            setTextCursor(main);
+        });
+        mergeCursors();
+        moreChanged();
+    }
     void undo() {
-        flashing([this] { QPlainTextEdit::undo(); });
+        flashing([this] { stepBack([this] { step(true); }); });
         if (undone && !flash.isEmpty()) undone();
     }
-    void redo() { flashing([this] { QPlainTextEdit::redo(); }); }
+    void redo() { flashing([this] { stepBack([this] { step(false); }); }); }
     // the text as it is now is the one on disk
     void markSaved() {
         savedLines = lines();
         markUnsaved();
+        told();
     }
     void markUnsaved() {
         unsavedTimer.stop();
@@ -1207,7 +1559,7 @@ public:
                            : option.flags() & ~QTextOption::ShowTabsAndSpaces);
         document()->setDefaultTextOption(option);
     }
-    void refreshGutter() { gutter.update(); viewport()->update(); }
+    void refreshGutter() { gutter.update(); viewport()->update(); told(); }
 
     // ---- completion API -----------------------------------------------------------------------------------------
     int wordStart() const {
@@ -1233,18 +1585,117 @@ public:
         popup->hide();
         completionStart = -1;
     }
+
+    // ---- many cursors -------------------------------------------------------------------------------------------
+    static constexpr int most = 2000;
+    bool viKeys = false;                          // Vi mode has one cursor
+    std::function<void()> cursorsChanged, focused;
+    QList<QTextCursor> more;                      // the cursors beside the text's own
+    QList<QTextCursor> others;                    // the same text elsewhere in view, not taken
+    int cursors() const { return int(more.size()) + 1; }
+    void oneCursor() {
+        if (more.isEmpty()) return;
+        more.clear();
+        others.clear();
+        lastKind = Other;
+        moreChanged();
+    }
+    // Ctrl+D: the word, then its next place, and the next; false when there is no other
+    bool addNextPlace() {
+        if (!textCursor().hasSelection()) {
+            takeWord();
+            return textCursor().hasSelection();
+        }
+        const auto all = places(textCursor().selectedText(), wholeWord, INT_MAX);
+        const int after = more.isEmpty() ? textCursor().selectionEnd() : latest.selectionEnd();
+        const QTextCursor *next = nullptr;
+        for (const auto &c : all)
+            if (!taken(c) && (!next || (next->selectionStart() < after && c.selectionStart() >= after))) next = &c;
+        if (!next || cursors() >= most) return false;
+        latest = *next;
+        more << *next;
+        show(latest);
+        moreChanged();
+        return true;
+    }
+    void addEveryPlace() {   // Ctrl+Shift+L
+        if (!textCursor().hasSelection()) takeWord();
+        if (!textCursor().hasSelection()) return;
+        more.clear();
+        for (const auto &c : places(textCursor().selectedText(), wholeWord, most))
+            if (!taken(c)) more << c;
+        if (!more.isEmpty()) latest = more.last();
+        mergeCursors();
+        moreChanged();
+    }
+    // Ctrl+Alt+Down and Up: one more on the next line, in the same column where the line is long enough
+    void addOnLine(int dir) {
+        auto edge = textCursor();
+        const int want = visualColumn(edge.block().text().left(edge.positionInBlock()));
+        if (edge.hasSelection()) {
+            edge.setPosition(edge.position());
+            keep([&] { setTextCursor(edge); });
+            more.clear();
+        }
+        for (const auto &c : more)
+            if (dir > 0 ? c.position() > edge.position() : c.position() < edge.position()) edge = c;
+        const auto block = dir > 0 ? edge.block().next() : edge.block().previous();
+        if (!block.isValid() || cursors() >= most) return;
+        const auto text = block.text();
+        int col = 0;
+        while (col < text.size() && visualColumn(text.left(col + 1)) <= want) ++col;
+        QTextCursor c(document());
+        c.setPosition(block.position() + col);
+        latest = c;
+        more << c;
+        show(c);
+        moreChanged();
+    }
+    void toggleCursor(const QTextCursor &at) {   // Alt+click
+        for (int i = 0; i < more.size(); ++i)
+            if (more[i].selectionStart() <= at.position() && more[i].selectionEnd() >= at.position()) {
+                more.removeAt(i);
+                return moreChanged();
+            }
+        if (cursors() >= most) return;
+        latest = at;
+        more << at;
+        mergeCursors();
+        moreChanged();
+    }
+    void cut() {
+        if (more.isEmpty()) return QPlainTextEdit::cut();
+        QApplication::clipboard()->setMimeData(createMimeDataFromSelection());
+        eachCursor(Other, [](QTextCursor &c, int) { c.removeSelectedText(); });
+    }
+    void copy() {
+        if (more.isEmpty()) return QPlainTextEdit::copy();
+        QApplication::clipboard()->setMimeData(createMimeDataFromSelection());
+    }
+private:
+    QTextCursor latest;
+    bool repeating = false;   // this change came from the other view
+    bool joining = false;     // this one goes with the step before it
+    int changedAt = -1;       // where the last one that came ended
+public:
     bool completing() const { return popup->isVisible(); }
 
     // ---- line operations ----------------------------------------------------------------------------------------
-    QPair<QTextBlock, QTextBlock> selectedBlocks() const {
-        auto c = textCursor();
+    QPair<QTextBlock, QTextBlock> selectedBlocks() const { return selectedBlocks(textCursor()); }
+    QPair<QTextBlock, QTextBlock> selectedBlocks(const QTextCursor &c) const {
         auto first = document()->findBlock(c.selectionStart()), last = document()->findBlock(c.selectionEnd());
         if (c.hasSelection() && last != first && c.selectionEnd() == last.position())
             last = last.previous();
         return {first, last};
     }
     void indentLines(bool in) {
-        auto [first, last] = selectedBlocks();
+        if (!more.isEmpty()) return eachLines([&](QTextCursor &c) { indentLines(c, in); });
+        auto c = textCursor();
+        indentLines(c, in);
+        setTextCursor(c);
+    }
+    void indentLines(QTextCursor &c, bool in) {
+        auto [first, last] = selectedBlocks(c);
         QTextCursor e(document());
         e.beginEditBlock();
         for (auto b = first;; b = b.next()) {
@@ -1267,10 +1718,9 @@ public:
                 break;
         }
         e.endEditBlock();
-        auto c = textCursor();
+        if (!more.isEmpty() && !c.hasSelection()) return;   // each stays where it is in its line
         c.setPosition(first.position());
         c.setPosition(last.position() + last.length() - 1, QTextCursor::KeepAnchor);
-        setTextCursor(c);
     }
     void moveLines(int dir) {
         auto [first, last] = selectedBlocks();
@@ -1347,7 +1797,12 @@ public:
         const auto [open, close] = weles::commentFor(lang);
         if (open.isEmpty())
             return false;
-        auto [first, last] = selectedBlocks();
+        if (more.isEmpty()) toggleComment(textCursor(), open, close);
+        else eachLines([&, open = open, close = close](QTextCursor &c) { toggleComment(c, open, close); });
+        return true;
+    }
+    void toggleComment(const QTextCursor &on, const QString &open, const QString &close) {
+        auto [first, last] = selectedBlocks(on);
         bool all = true;
         int column = INT_MAX;
         for (auto b = first;; b = b.next()) {
@@ -1361,7 +1816,7 @@ public:
                 break;
         }
         if (column == INT_MAX)
-            return true;
+            return;
         QTextCursor e(document());
         e.beginEditBlock();
         for (auto b = first;; b = b.next()) {
@@ -1397,7 +1852,6 @@ public:
                 break;
         }
         e.endEditBlock();
-        return true;
     }
     void selectNextOccurrence() {
         auto c = textCursor();
@@ -1453,7 +1907,12 @@ public:
         e.insertText(lines.join("\n"));
     }
     void transformCase(bool upper) {
+        if (!more.isEmpty()) return eachCursor(Other, [&](QTextCursor &c, int) { transformCase(c, upper); });
         auto c = textCursor();
+        transformCase(c, upper);
+        setTextCursor(c);
+    }
+    void transformCase(QTextCursor &c, bool upper) {
         if (!c.hasSelection())
             c.select(QTextCursor::WordUnderCursor);
         const int a = c.anchor(), p = c.position();
@@ -1461,7 +1920,6 @@ public:
         c.insertText(upper ? s.toUpper() : s.toLower());
         c.setPosition(a);
         c.setPosition(p, QTextCursor::KeepAnchor);
-        setTextCursor(c);
     }
     // LSP TextEdits, applied back to front so that earlier ranges stay valid
     // The whole text exchanged for another, touching only the lines from the first that differs to the last. The cursor

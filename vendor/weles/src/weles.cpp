@@ -232,7 +232,9 @@ class Weles : public QMainWindow {
     friend struct IntegrationTest;
 #endif
     // ---- widgets ------------------------------------------------------------------------------------------------
-    QTabWidget *tabs = new QTabWidget;
+    // two sides at most, each with its own tabs; `tabs` is the one being worked in
+    QTabWidget *left = new QTabWidget, *right = new QTabWidget, *tabs = left;
+    QSplitter *sides = new QSplitter(Qt::Horizontal);
     QSplitter *outer = new QSplitter(Qt::Horizontal), *column = new QSplitter(Qt::Vertical),
               *editorRow = new QSplitter(Qt::Horizontal);
     QWidget *sidebar = new QWidget;
@@ -327,12 +329,18 @@ class Weles : public QMainWindow {
 
     Buffer *at(int i) const { return static_cast<Buffer *>(tabs->widget(i)); }
     Buffer *current() const { return at(tabs->currentIndex()); }
-    QList<Buffer *> buffers() const {
+    QList<Buffer *> views() const {
         QList<Buffer *> list;
-        for (int i = 0; i < tabs->count(); ++i)
-            list << at(i);
+        for (auto side : {left, right})
+            for (int i = 0; i < side->count(); ++i) list << static_cast<Buffer *>(side->widget(i));
         return list;
     }
+    QList<Buffer *> buffers() const {   // the open files: one that is on both sides is there once
+        auto list = views();
+        list.erase(std::remove_if(list.begin(), list.end(), [](auto b) { return b->of; }), list.end());
+        return list;
+    }
+    bool inFront(Buffer *b) const { return current() && current()->file() == b->file(); }
     Buffer *bufferFor(const QString &uri) const {
         for (auto b : buffers())
             if (!b->path.isEmpty() && b->uri() == uri)
@@ -448,6 +456,7 @@ class Weles : public QMainWindow {
         return markerRoot(b->path);
     }
     void sync(Buffer *b) {
+        b = b->file();
         if (b->path.isEmpty() || b->lang.isEmpty())
             return;
         b->debounce.stop();
@@ -631,7 +640,7 @@ class Weles : public QMainWindow {
                 if (b || QFileInfo(path).lastModified().toMSecsSinceEpoch() >= snapshot.started)
                     return message("File changed. No edits applied.");
                 b = openFile(path);
-                tabs->setCurrentWidget(source);
+                bring(source);
                 if (!b) return;
             }
             if (b->isReadOnly() || !validEdits(b, it.value())) return message("Invalid or overlapping edits. Nothing applied.");
@@ -772,6 +781,7 @@ class Weles : public QMainWindow {
     }
     // the indentation and the ruler of a tab: what its project says, else its convention's, else the file's own
     void applyConvention(Buffer *b, bool detect = false) {
+        b = b->file();
         if (const auto project = weles::projectOf(b->path); project != b->project) {
             b->project = project;
             detect = true;
@@ -800,6 +810,7 @@ class Weles : public QMainWindow {
     }
     // an .editorconfig may have been written, here or by another program
     void followProject(Buffer *b) {
+        if (b) b = b->file();
         if (!b || weles::projectOf(b->path) == b->project) return;
         applyConvention(b, true);
         refresh();
@@ -821,12 +832,17 @@ class Weles : public QMainWindow {
         }
         return said;
     }
+    void onMany(const std::function<void(Buffer *)> &f) {
+        onBuffer([&](Buffer *b) { b->viKeys ? message("Vi mode has one cursor") : f(b); });
+    }
     void toggleLineEnds() {
-        onBuffer([this](Buffer *b) {
+        onBuffer([this](Buffer *view) {
+            auto b = view->file();
             if (const auto p = b->project.crlf; p && *p == b->crlf)
                 return message(QString("The project's .editorconfig says %1").arg(*p ? "CRLF" : "LF"));
             b->crlf = !b->crlf;
             b->document()->setModified(true);
+            b->told();
             refresh();
         });
     }
@@ -1310,8 +1326,13 @@ class Weles : public QMainWindow {
                            border-top-left-radius: 8px; border-top-right-radius: 8px; min-width: 60px; }
             QTabBar::tab:selected { background: @bg; color: @fg; }
             QTabBar::tab:hover:!selected { background: @hover; color: @fg; }
-            #documents > QToolButton { margin: 6px 6px 0 0; padding: 3px 8px; border: 0; border-radius: 6px; color: @dim; background: transparent; }
-            #documents > QToolButton:hover { background: @hover; color: @fg; }
+            #documents[worked="true"] QTabBar::tab:selected { border-top: 2px solid @accent; padding-top: 5px;
+                           border-top-left-radius: 0; border-top-right-radius: 0; }
+            #resting { background: @bg; color: @faint; border-bottom: 1px solid @rule; padding-left: 20px; }
+            #dropSide { background: @soft; color: @fg; border: 1px solid @accent; }
+            #corner { background: transparent; }
+            #corner > QToolButton { margin: 6px 6px 0 0; padding: 3px 8px; border: 0; border-radius: 6px; color: @dim; background: transparent; }
+            #corner > QToolButton:hover { background: @hover; color: @fg; }
             #closeDocument { border: 0; padding: 0; color: @faint; background: transparent; border-radius: 5px; }
             #closeDocument:hover { background: @press; color: @fg; }
 
@@ -1474,9 +1495,9 @@ class Weles : public QMainWindow {
         desktopStatus();
         updateViStatus();
         if (trail) positionTrail();
-        for (int i = 0; i < tabs->count(); ++i)
-            tabs->setTabIcon(i, projectIcon(at(i)->path, false, QWidget::palette().color(QPalette::WindowText)));
-        for (auto b : buffers()) {
+        for (auto side : {left, right}) for (int i = 0; i < side->count(); ++i)
+            side->setTabIcon(i, projectIcon(static_cast<Buffer *>(side->widget(i))->path, false, QWidget::palette().color(QPalette::WindowText)));
+        for (auto b : views()) {
             b->diagnosticOverrides = selectedLook() ? selectedLook()->diagnostics : QJsonObject{};
             b->themedBase = !look.isEmpty();
             b->applyTheme(t, fontSize(), syntaxTheme, editorFontFamily);
@@ -1487,7 +1508,7 @@ class Weles : public QMainWindow {
     void applyZoom(int delta) {
         zoom = delta == 0 ? 0 : qBound(-6, zoom + delta, 24);
         settings.setValue("zoom", zoom);
-        for (auto b : buffers())
+        for (auto b : views())
             b->applyTheme(theme, fontSize(), syntaxTheme, editorFontFamily);
         aiPanel->setReadingSize(zoom);
         if (settingsDialog) settingsDialog->refreshValues();
@@ -1498,12 +1519,16 @@ class Weles : public QMainWindow {
     void title(Buffer *b) {
         auto name = b->path.isEmpty() ? QString("Untitled") : QFileInfo(b->path).fileName();
         auto tab = name + (b->document()->isModified() ? "  ●" : "");
-        const int i = tabs->indexOf(b);
-        if (tabs->tabToolTip(i) != b->path || tabs->tabIcon(i).isNull())
-            tabs->setTabIcon(i, projectIcon(name, false, QWidget::palette().color(QPalette::WindowText)));
-        tabs->setTabText(i, tab);
-        tabs->setTabToolTip(i, b->path);
-        if (current() == b)
+        for (auto v : {b->file(), b->file()->twin}) {
+            auto side = sideOf(v);
+            if (!side) continue;
+            const int i = side->indexOf(v);
+            if (side->tabToolTip(i) != b->path || side->tabIcon(i).isNull())
+                side->setTabIcon(i, projectIcon(name, false, QWidget::palette().color(QPalette::WindowText)));
+            side->setTabText(i, tab);
+            side->setTabToolTip(i, b->path);
+        }
+        if (inFront(b))
             setWindowTitle(tab + (root.isEmpty() ? "" : " — " + QFileInfo(root).fileName()) + " — Weles");
     }
     void refresh() {
@@ -1517,7 +1542,9 @@ class Weles : public QMainWindow {
         auto pos = QString("Ln %1, Col %2").arg(c.blockNumber() + 1).arg(c.positionInBlock() + 1);
         if (c.hasSelection())
             pos += QString("  (%1 selected)").arg(c.selectionEnd() - c.selectionStart());
-        posButton->setText(pos);
+        const int many = b->cursors();
+        posButton->setText(many > 1 ? QString("%1 cursors").arg(many) : pos);
+        posButton->setToolTip(many > 1 ? "Esc keeps the first one" : "Go to line (" + keyOf("Go to Line…") + ")");
         indentButton->setText(b->useTabs ? QString("Tabs") : QString("Spaces: %1").arg(b->indentWidth));
         const auto from = b->project.files.isEmpty() ? QString() : "\nSet by " + QDir::toNativeSeparators(b->project.files.first());
         indentButton->setToolTip("Indentation — click to change" + (b->project.indents() ? from : QString()));
@@ -1547,7 +1574,7 @@ class Weles : public QMainWindow {
         const int line = pos["line"].toInt();
         e.go = [this, b, pos] {
             if (!b) return;
-            tabs->setCurrentWidget(b);
+            bring(b);
             b->go(pos);
         };
         const auto head = QString("Line %1 · ").arg(line + 1);
@@ -1584,7 +1611,7 @@ class Weles : public QMainWindow {
         return [this, b, edits, revision] {
             if (!b) return;
             if (b->document()->revision() != revision) return message("The text changed since · nothing done");
-            tabs->setCurrentWidget(b);
+            bring(b);
             b->go(edits.first().toObject()["range"].toObject()["start"].toObject());
             b->applyEdits(edits);
             b->setFocus();
@@ -3028,7 +3055,7 @@ class Weles : public QMainWindow {
         todoTimer.setSingleShot(true);
         todoTimer.setInterval(250);
         connect(&todoTimer, &QTimer::timeout, this, [this] { refreshTodos(); });
-        connect(tabs, &QTabWidget::currentChanged, this, [this] {
+        onPage([this] {
             stopEdit();
             refreshTodos();
 #ifdef WELES_ZORIA
@@ -3068,6 +3095,7 @@ class Weles : public QMainWindow {
     }
     // the file as the last commit has it: the marks in the gutter are what differs from that
     void refreshGit(Buffer *b) {
+        b = b->file();
         if (b->path.isEmpty() || b->newPath)
             return;
         auto process = new QProcess(this);
@@ -3432,7 +3460,7 @@ class Weles : public QMainWindow {
     }
     void showBuffer(Buffer *b) {
         if (center->currentWidget() == welcome) leaveWelcome();
-        tabs->setCurrentWidget(b);
+        bring(b);
         b->setFocus();
     }
     void fsLog(Buffer *b, const char *op) {
@@ -3679,7 +3707,7 @@ class Weles : public QMainWindow {
             if (line == "del" && b->document()->isModified())
                 return fsFail(-EBUSY, "del: unsaved changes in " + winName(b) + " (put, or delete to drop them)");
             b->document()->setModified(false);
-            closeTab(tabs->indexOf(b));
+            closeTab(b);
             return 0;
         }
         if (line == "dot=addr") {
@@ -3828,6 +3856,7 @@ class Weles : public QMainWindow {
         sync(b);
     }
     bool save(Buffer *b, bool as = false) {
+        b = b->file();
         auto path = b->path;
         if (path.isEmpty() || as) {
             path = QFileDialog::getSaveFileName(this, "Save as", path.isEmpty() ? root : path);
@@ -3910,7 +3939,7 @@ class Weles : public QMainWindow {
     bool confirm(Buffer *b) {
         if (!b->document()->isModified())
             return true;
-        tabs->setCurrentWidget(b);
+        bring(b);
         const int answer = prompt->choose(
             "Save changes to " + QFileInfo(b->path.isEmpty() ? "Untitled" : b->path).fileName() + "?",
             "Your changes are lost if you don't save them.", {"Save", "Don't Save", "Cancel"});
@@ -3926,10 +3955,39 @@ class Weles : public QMainWindow {
         recovery.stop();
         e->accept();
     }
-    void closeTab(int i) {
-        auto b = at(i);
-        if (!b || !confirm(b))
+    void closeTab(int i) { if (auto b = at(i)) closeTab(b); }
+    void closeTab(Buffer *b) {
+        auto side = sideOf(b);
+        if (!side) return;
+        if (b->of) {                      // the second view: the file stays open in the first
+            b->part();
+            dropPage(side, b);
+            return sidesChanged();
+        }
+        if (auto t = b->twin) {           // the first: it takes the place of the second
+            auto there = sideOf(t);
+            const auto c = t->textCursor();
+            const int anchor = c.anchor(), position = c.position(), scroll = t->verticalScrollBar()->value(), index = there->indexOf(t);
+            const bool shown = there->currentWidget() == t;
+            t->part();
+            {
+                const QScopedValueRollback quiet(moving, true);
+                side->removeTab(side->indexOf(b));
+                addPage(there, b, index);
+                dropPage(there, t);
+                if (shown) there->setCurrentWidget(b);
+            }
+            QTextCursor to(b->document());
+            to.setPosition(anchor);
+            to.setPosition(position, QTextCursor::KeepAnchor);
+            b->setTextCursor(to);
+            b->verticalScrollBar()->setValue(scroll);
+            title(b);
+            return sidesChanged();
+        }
+        if (!confirm(b))
             return;
+        side = sideOf(b);
         b->debounce.stop();
         recovery.forget(b);
         if (auto lsp = lspOf(b))
@@ -3944,14 +4002,236 @@ class Weles : public QMainWindow {
         if (fileServer) fileServer->closed(winId(b));
         fsAddr.remove(b);
 #endif
-        tabs->removeTab(i);
-        b->deleteLater();
+        dropPage(side, b);
         updateProblems();
-        if (!tabs->count()) {
+        sidesChanged();
+        if (views().isEmpty()) {
             welcomeDismissed = false;
             openFile();
         }
         updateWelcome();
+    }
+    void dropPage(QTabWidget *side, Buffer *b) {
+        side->removeTab(side->indexOf(b));
+        b->hide();
+        b->deleteLater();
+    }
+
+    // ---- two sides ------------------------------------------------------------------------------------------------
+    bool moving = false;                        // pages change places: the side being worked in does not follow them
+    QList<std::function<void()>> pageHooks;     // for when another file comes to the front
+    QLabel *dropSide = nullptr, *resting = nullptr;
+    QPointer<Buffer> dragged;
+    QTabWidget *sideOf(const Buffer *b) const {
+        for (auto side : {left, right})
+            if (b && side->indexOf(const_cast<Buffer *>(b)) >= 0) return side;
+        return nullptr;
+    }
+    bool split() const { return right->count(); }
+    void onPage(const std::function<void()> &f) { pageHooks << f; }
+    void pageChanged() {
+        const auto hooks = pageHooks;
+        for (const auto &f : hooks) f();
+    }
+    // the file's view on the side being worked in, else the one on the other
+    Buffer *bring(Buffer *b) {
+        b = b->file();
+        if (b->twin && sideOf(b->twin) == tabs) b = b->twin;
+        auto side = sideOf(b);
+        if (!side) return b;
+        if (side->currentWidget() != b) {
+            const QScopedValueRollback quiet(moving, side != tabs || moving);
+            side->setCurrentWidget(b);
+        }
+        activate(side);
+        return b;
+    }
+    void activate(QTabWidget *side) {
+        if (side == tabs || !side->count()) return;
+        tabs = side;
+        markSides();
+        pageChanged();
+    }
+    void markSides() {
+        for (auto side : {left, right}) {
+            const bool on = split() && side == tabs;
+            if (side->property("worked").toBool() == on) continue;
+            side->setProperty("worked", on);
+            side->tabBar()->style()->unpolish(side->tabBar());
+            side->tabBar()->style()->polish(side->tabBar());
+            side->tabBar()->update();
+        }
+        if (trail) positionTrail();
+    }
+    // after a page came or went: an empty side is no side
+    void sidesChanged() {
+        if (!left->count() && right->count()) {
+            const QScopedValueRollback quiet(moving, true);
+            auto front = static_cast<Buffer *>(right->currentWidget());
+            while (right->count()) movePage(static_cast<Buffer *>(right->widget(0)), left);
+            left->setCurrentWidget(front);
+        }
+        const bool was = right->isVisibleTo(sides);
+        right->setVisible(split());
+        if (split() && !was) evenSides();
+        if (!tabs->count()) tabs = left;
+        markSides();
+        if (current()) pageChanged();
+    }
+    void evenSides() { sides->setSizes({qMax(2, sides->width()) / 2, qMax(2, sides->width()) / 2}); }
+    void movePage(Buffer *b, QTabWidget *to) {
+        auto from = sideOf(b);
+        from->removeTab(from->indexOf(b));
+        addPage(to, b);
+        title(b);
+    }
+    void addPage(QTabWidget *side, Buffer *b, int index = -1) {
+        const int at = side->insertTab(index < 0 ? side->count() : index, b, "");
+        auto close = new QToolButton;
+        close->setObjectName("closeDocument");
+        close->setText("×");
+        close->setFixedSize(18,18);
+        close->setToolTip("Close tab (Ctrl+W)");
+        close->setFocusPolicy(Qt::NoFocus);
+        connect(close, &QToolButton::clicked, b, [this,b]{ closeTab(b); });
+        side->tabBar()->setTabButton(at, QTabBar::RightSide, close);
+    }
+    QTabWidget *otherSide() const { return tabs == left ? right : left; }
+    // Ctrl+\: this file on the other side as well
+    void splitEditor() {
+        auto b = current();
+        if (!b) return;
+        if (center->currentWidget() == welcome) leaveWelcome();
+        auto to = otherSide();
+        auto first = b->file();
+        auto there = first->twin ? (b == first ? first->twin : first) : nullptr;
+        if (!there) {
+            there = new Buffer;
+            dress(there);
+            there->beTwinOf(first);
+            attachVi(there);
+#ifdef WELES_ZORIA
+            there->setProperty("welesId", first->property("welesId"));
+#endif
+            const QScopedValueRollback quiet(moving, true);
+            addPage(to, there);
+            there->setTextCursor([&] { auto c = QTextCursor(there->document()); c.setPosition(b->textCursor().position()); return c; }());
+            title(first);
+        }
+        {
+            const QScopedValueRollback quiet(moving, true);
+            to->setCurrentWidget(there);
+            sidesChanged();
+        }
+        activate(to);
+        there->setFocus();
+        QTimer::singleShot(0, there, [there] { there->centerCursor(); });
+    }
+    // a tab to the other side; the only one there is stays, and is shown on both
+    void moveAcross(Buffer *b) {
+        auto from = sideOf(b);
+        if (!from) return;
+        auto to = from == left ? right : left;
+        activate(from);
+        from->setCurrentWidget(b);
+        if (!split() && from->count() == 1) return splitEditor();
+        if (b->file()->twin) {            // it is there already
+            auto first = b->file();
+            closeTab(b);
+            return void(bring(first));
+        }
+        {
+            const QScopedValueRollback quiet(moving, true);
+            movePage(b, to);
+            to->setCurrentWidget(b);
+            sidesChanged();
+        }
+        bring(b);
+        current()->setFocus();
+    }
+    // the right side's tabs go to the left one
+    void joinSides() {
+        if (!split()) return;
+        QPointer<Buffer> front = current()->file();
+        {
+            const QScopedValueRollback quiet(moving, true);
+            while (right->count()) {
+                auto b = static_cast<Buffer *>(right->widget(0));
+                b->file()->twin ? closeTab(b) : movePage(b, left);
+            }
+        }
+        tabs = left;
+        sidesChanged();
+        if (front) bring(front);
+        if (current()) current()->setFocus();
+    }
+    // a tab pulled down out of its row: where it would go lights up
+    QRect dropArea(QPoint global) const {
+        const auto from = sideOf(dragged);
+        if (!from) return {};
+        const auto at = sides->mapFromGlobal(global);
+        const int top = from->tabBar()->height();
+        if (at.y() < top + 16 || at.y() > sides->height() || at.x() < 0 || at.x() > sides->width()) return {};
+        const QRect area = split() ? (from == left ? right : left)->geometry()
+                                   : QRect(sides->width() / 2, 0, sides->width() - sides->width() / 2, sides->height());
+        return area.contains(at) ? area.adjusted(0, top, 0, 0) : QRect();
+    }
+    bool dragTab(QTabBar *bar, QEvent *e) {
+        auto m = static_cast<QMouseEvent *>(e);
+        auto side = bar == left->tabBar() ? left : right;
+        if (e->type() == QEvent::MouseButtonPress) {
+            dragged = m->button() == Qt::LeftButton ? static_cast<Buffer *>(side->widget(bar->tabAt(m->position().toPoint()))) : nullptr;
+        } else if (e->type() == QEvent::MouseMove && dragged) {
+            const auto area = dropArea(m->globalPosition().toPoint());
+            dropSide->setVisible(area.isValid());
+            if (area.isValid()) {
+                dropSide->setGeometry(QRect(sides->mapTo(this, area.topLeft()), area.size()));
+                dropSide->raise();
+            }
+        } else if (e->type() == QEvent::MouseButtonRelease && dragged) {
+            const bool drop = dropSide->isVisible();
+            dropSide->hide();
+            if (drop) QTimer::singleShot(0, this, [this, b = QPointer<Buffer>(dragged)] { if (b) moveAcross(b); });   // the row finishes its own drag first
+            dragged = nullptr;
+        }
+        return false;
+    }
+    void prepareSide(QTabWidget *side) {
+        side->setObjectName("documents");
+        side->setMinimumWidth(180);
+        side->setMovable(true);
+        side->setDocumentMode(true);
+        side->tabBar()->setDrawBase(false);
+        side->setElideMode(Qt::ElideMiddle);
+        side->tabBar()->setExpanding(false);
+        side->tabBar()->setContextMenuPolicy(Qt::CustomContextMenu);
+        side->tabBar()->installEventFilter(this);
+        connect(side, &QTabWidget::currentChanged, this, [this, side] { if (side == tabs && !moving) pageChanged(); });
+        connect(side->tabBar(), &QTabBar::tabBarClicked, this, [this, side](int i) {
+            if (i < 0 || side == tabs) return;
+            {
+                const QScopedValueRollback quiet(moving, true);
+                side->setCurrentIndex(i);
+            }
+            activate(side);
+        });
+        connect(side->tabBar(), &QTabBar::customContextMenuRequested, this, [this, side](const QPoint &p) {
+            const int i = side->tabBar()->tabAt(p);
+            if (i < 0)
+                return;
+            activate(side);
+            auto b = at(i);
+            QMenu menu(this);
+            menu.addAction("Close", this, [this, b] { closeTab(b); });
+            menu.addAction("Close Others", this, [this, b] { closeOthers(tabs->indexOf(b)); });
+            menu.addAction("Close to the Right", this, [this, b] { closeOthers(tabs->indexOf(b), true); });
+            menu.addSeparator();
+            menu.addAction("Move to the Other Side", this, [this, b] { moveAcross(b); });
+            menu.addSeparator();
+            menu.addAction("Copy Path", this, [b] { QApplication::clipboard()->setText(b->path); })->setEnabled(!b->path.isEmpty());
+            menu.addAction("Reveal in Sidebar", this, [this, b] { revealInSidebar(b); })->setEnabled(!b->path.isEmpty());
+            menu.exec(side->tabBar()->mapToGlobal(p));
+        });
     }
     void closeOthers(int keep, bool rightOnly = false) {
         auto keepBuffer = at(keep);
@@ -4189,7 +4469,7 @@ class Weles : public QMainWindow {
         ++themeRevision;
         syntaxTheme = name.isEmpty() ? lookSyntax() : name;
         settings.setValue("syntaxTheme", name);
-        for (auto b : buffers())
+        for (auto b : views())
             b->applyTheme(theme, fontSize(), syntaxTheme, editorFontFamily);
         if (settingsDialog) settingsDialog->refreshValues();
     }
@@ -4200,7 +4480,7 @@ class Weles : public QMainWindow {
     void pickLanguage() {
 #ifdef WELES_SYNTAX
         QList<Palette::Item> list;
-        auto b = current();
+        auto b = current()->file();
         list.append({"Auto-detect", "", [this, b] {
                          b->syntaxName.clear();
                          b->detectLanguage();
@@ -4228,7 +4508,7 @@ class Weles : public QMainWindow {
 #endif
     }
     void pickIndent() {
-        auto b = current();
+        auto b = current()->file();
         auto set = [this, b](bool tabs, int width) {
             b->useTabs = tabs;
             b->indentWidth = width;
@@ -4256,6 +4536,29 @@ class Weles : public QMainWindow {
     }
 
     // ---- session ------------------------------------------------------------------------------------------------
+    static QString pathOf(const QTabWidget *side) { auto b = static_cast<Buffer *>(side->currentWidget()); return b ? b->path : QString(); }
+    void restoreSides() {
+        const auto other = settings.value("session/right").toStringList(), twice = settings.value("session/both").toStringList(),
+                   fronts = settings.value("session/fronts").toStringList();
+        for (const auto &path : other)
+            for (auto b : buffers())
+                if (b->path == path && sideOf(b) == left) {
+                    if (twice.contains(path)) {
+                        activate(left);
+                        left->setCurrentWidget(b);
+                        splitEditor();
+                    } else if (left->count() > 1) moveAcross(b);
+                }
+        if (!split()) return;
+        sides->restoreState(settings.value("session/sides").toByteArray());
+        for (auto side : {left, right})
+            for (int i = 0; i < side->count(); ++i)
+                if (static_cast<Buffer *>(side->widget(i))->path == fronts.value(side == right)) {
+                    const QScopedValueRollback quiet(moving, side != tabs);
+                    side->setCurrentIndex(i);
+                }
+        activate(settings.value("session/inRight").toBool() ? right : left);
+    }
     void saveSession() {
         QStringList open;
         for (auto b : buffers())
@@ -4264,6 +4567,14 @@ class Weles : public QMainWindow {
                 settings.setValue("cursor/" + b->path, b->textCursor().position());
             }
         settings.setValue("session/files", open);
+        QStringList other;
+        for (int i = 0; i < right->count(); ++i)
+            if (auto b = static_cast<Buffer *>(right->widget(i)); !b->path.isEmpty() && !b->newPath) other << b->path;
+        settings.setValue("session/right", other);
+        settings.setValue("session/both", [&] { QStringList l; for (auto b : buffers()) if (b->twin && !b->path.isEmpty()) l << b->path; return l; }());
+        settings.setValue("session/inRight", tabs == right);
+        settings.setValue("session/fronts", QStringList{pathOf(left), pathOf(right)});
+        settings.setValue("session/sides", sides->saveState());
         settings.setValue("session/current", current() ? current()->path : QString());
         settings.setValue("session/root", root);
         settings.setValue("geometry", saveGeometry());
@@ -4410,7 +4721,7 @@ class Weles : public QMainWindow {
             hooks.setEditorFont = [this](const QString &fam) {
                 editorFontFamily = fam;
                 settings.setValue("editor/fontFamily", fam);
-                for (auto b : buffers())
+                for (auto b : views())
                     b->applyTheme(theme, fontSize(), syntaxTheme, editorFontFamily);
             };
             hooks.setDefaultIndent = [this](bool useTabs, int width) {
@@ -4920,7 +5231,7 @@ class Weles : public QMainWindow {
         QPointer<Buffer> source = b;
         runView->repeat = [this, source] {
             if (!source) return message("That file is closed");
-            tabs->setCurrentWidget(source);
+            bring(source);
             runFile();
         };
         runView->ended = [this, source, folder = plan.folder](const weles::RunResult &r) { ranFile(source, folder, r); };
@@ -4979,10 +5290,10 @@ class Weles : public QMainWindow {
         for (auto b : buffers())
             if (b->path == QFileInfo(folder + "/" + file.name).canonicalFilePath() && !b->path.isEmpty()) {
                 if (b->document()->isModified()) {
-                    tabs->setCurrentWidget(b);
+                    bring(b);
                     return message("Save or close " + file.name + " first · the steps start from a fresh one");
                 }
-                closeTab(tabs->indexOf(b));
+                closeTab(b);
                 break;
             }
         const auto path = weles::writePractice(folder, file);
@@ -5108,7 +5419,7 @@ class Weles : public QMainWindow {
     // ---- welcome page -----------------------------------------------------------------------------------------
     bool untouched() const {
         auto b = current();
-        return !b || (tabs->count() == 1 && b->path.isEmpty() && !b->document()->isModified() && b->document()->isEmpty());
+        return !b || (views().size() == 1 && b->path.isEmpty() && !b->document()->isModified() && b->document()->isEmpty());
     }
     void updateWelcome() {
         const bool show = welcomeEnabled && untouched() && !welcomeDismissed;
@@ -5117,7 +5428,7 @@ class Weles : public QMainWindow {
             welcome->refresh();
             center->setCurrentWidget(welcome);
         } else {
-            center->setCurrentWidget(tabs);
+            center->setCurrentWidget(sides);
             if (current()) current()->setFocus();
         }
     }
@@ -5136,7 +5447,7 @@ class Weles : public QMainWindow {
     }
     void leaveWelcome() {
         welcomeDismissed = true;
-        center->setCurrentWidget(tabs);
+        center->setCurrentWidget(sides);
         if (current()) current()->setFocus();
     }
     void buildWelcome() {
@@ -5214,8 +5525,9 @@ class Weles : public QMainWindow {
     }
     void attachVi(Buffer *b) {
         auto vi = new Vi(b);
+        vi->step = [b](bool back) { b->step(back); };
         b->setProperty("weles-vi", QVariant::fromValue<QObject *>(vi));
-        vi->setEnabled(viAction->isChecked());
+        vi->setEnabled(b->viKeys = viAction->isChecked());
         vi->modeChanged = [this, b] { if (b == current()) updateViStatus(); };
         vi->dismissSuggestions = [this,b] {
             b->autoComplete.stop();
@@ -5246,16 +5558,16 @@ class Weles : public QMainWindow {
         const int n = line.toInt(&number);
         const auto word = line.section(' ', 0, 0), arg = line.section(' ', 1).trimmed();
         auto close = [this, b] {
-            if (tabs->count() == 1 && b->path.isEmpty() && !b->document()->isModified()) return void(this->close());
-            closeTab(tabs->indexOf(b));
+            if (views().size() == 1 && b->path.isEmpty() && !b->document()->isModified()) return void(this->close());
+            closeTab(b);
         };
         if (number) { pushSpot(); b->goToLine(qMax(0, n - 1)); }
         else if (line == "$") { pushSpot(); b->goToLine(b->document()->blockCount() - 1); }
         else if (word == "w" && arg.isEmpty()) save(b);
-        else if (word == "w") { b->path = QFileInfo(QDir(workDir()), arg).absoluteFilePath(); b->newPath = !QFileInfo::exists(b->path); save(b); }
+        else if (word == "w") { b = b->file(); b->path = QFileInfo(QDir(workDir()), arg).absoluteFilePath(); b->newPath = !QFileInfo::exists(b->path); save(b); }
         else if (line == "wq" || line == "x") { if (save(b)) close(); }
-        else if (line == "q") { if (b->document()->isModified()) message("Unsaved changes: :w to save, :q! to discard"); else close(); }
-        else if (line == "q!") { b->document()->setModified(false); close(); }
+        else if (line == "q") { if (b->document()->isModified() && !b->file()->twin) message("Unsaved changes: :w to save, :q! to discard"); else close(); }
+        else if (line == "q!") { if (!b->file()->twin) b->document()->setModified(false); close(); }
         else if (line == "wa") saveAll();
         else if (line == "qa" || line == "qa!" || line == "wqa") { if (line == "wqa") saveAll(); this->close(); }
         else if (word == "e" || word == "edit") { if (!arg.isEmpty()) openFile(QFileInfo(QDir(workDir()), arg).absoluteFilePath(), true); }
@@ -5344,9 +5656,10 @@ class Weles : public QMainWindow {
         shellButton->setVisible(zoriaPanelEnabled);
         if (welesZoria) connect(menus["ZORIA"], &QMenu::aboutToShow, this, [this]{ desktopStatus(); });
         setMenuWidget(header);
-        auto pages = tabs->findChild<QStackedWidget *>(Qt::FindDirectChildrenOnly);
-        trail = new QWidget(pages);
-        pages->installEventFilter(this);
+        trail = new QWidget(pagesOf(left));
+        resting = new QLabel(pagesOf(right));
+        resting->setObjectName("resting");
+        for (auto side : {left, right}) pagesOf(side)->installEventFilter(this);
         trail->setObjectName("trail");
         auto crumbs = new QHBoxLayout(trail);
         crumbs->setContentsMargins(12, 1, 6, 1);
@@ -5362,15 +5675,34 @@ class Weles : public QMainWindow {
         crumbs->addSpacing(8);
         crumbs->addWidget(unsavedLabel);
         crumbs->addStretch();
-        auto add = new QToolButton;
+        const auto corner = [this](QTabWidget *side, std::initializer_list<QToolButton *> buttons) {
+            auto box = new QWidget;
+            box->setObjectName("corner");
+            auto row = new QHBoxLayout(box);
+            row->setContentsMargins(0, 0, 0, 0);
+            row->setSpacing(0);
+            for (auto b : buttons) row->addWidget(b);
+            side->setCornerWidget(box);
+        };
+        auto add = new QToolButton, both = new QToolButton, shut = new QToolButton;
         add->setText("+");
         add->setToolTip("New tab (Ctrl+N)");
-        connect(add, &QToolButton::clicked, this, [this]{ openFile(); });
-        tabs->setCornerWidget(add);
+        connect(add, &QToolButton::clicked, this, [this]{ activate(left); openFile(); });
+        both->setObjectName("splitButton");
+        both->setIconSize({15,15});
+        glyphs.insert(both, "M3 4H21V20H3Z M12 4V20");
+        both->setToolTip("Show this file on the other side too (Ctrl+\\)");
+        connect(both, &QToolButton::clicked, this, [this]{ splitEditor(); });
+        shut->setObjectName("joinButton");
+        shut->setText("×");
+        shut->setToolTip("One side again: these tabs go to the left");
+        connect(shut, &QToolButton::clicked, this, [this]{ joinSides(); });
+        corner(left, {both, add});
+        corner(right, {shut});
         symbolTimer.setSingleShot(true);
         symbolTimer.setInterval(350);
         connect(&symbolTimer, &QTimer::timeout, this, [this]{ updateSymbols(); });
-        connect(tabs, &QTabWidget::currentChanged, this, [this] {
+        onPage([this] {
             symbols.clear();
             updateTrail();
             symbolTimer.start();
@@ -5379,14 +5711,20 @@ class Weles : public QMainWindow {
     }
     QWidget *trail = nullptr;
     QLabel *unsavedLabel = new QLabel;
+    static QStackedWidget *pagesOf(QTabWidget *side) { return side->findChild<QStackedWidget *>(Qt::FindDirectChildrenOnly); }
     void positionTrail() {
-        auto pages = trail->parentWidget();
-        trail->setVisible(showTrailEnabled);
         const int h = showTrailEnabled ? trail->sizeHint().height() : 0;
-        if (pages->contentsMargins().top() != h)
-            pages->setContentsMargins(0,h,0,0);
-        if (showTrailEnabled)
-            trail->setGeometry(0,0,pages->width(),h);
+        for (auto side : {left, right})
+            if (auto pages = pagesOf(side); pages->contentsMargins().top() != h) pages->setContentsMargins(0,h,0,0);
+        auto here = pagesOf(tabs), there = pagesOf(otherSide());
+        if (trail->parentWidget() != here) trail->setParent(here);
+        if (resting->parentWidget() != there) resting->setParent(there);
+        trail->setVisible(showTrailEnabled);
+        resting->setVisible(showTrailEnabled && split());
+        trail->setGeometry(0,0,here->width(),h);
+        resting->setGeometry(0,0,there->width(),h);
+        if (auto b = static_cast<Buffer *>(otherSide()->currentWidget()))
+            resting->setText(resting->fontMetrics().elidedText((b->path.isEmpty() ? QString("Untitled") : QDir(workDir()).relativeFilePath(b->path)).split('/').join("   ›   "), Qt::ElideMiddle, qMax(60, there->width() - 40)));
         updateTrail();
     }
     void buildMenus() {
@@ -5471,15 +5809,30 @@ class Weles : public QMainWindow {
         pairsAction = toggle("Edit", "Auto-close Brackets and Quotes", {}, settings.value("autoPairs", true).toBool(),
                              [this](bool on) {
                                  settings.setValue("autoPairs", on);
-                                 for (auto b : buffers())
+                                 for (auto b : views())
                                      b->autoClose = on;
                                  if (settingsDialog) settingsDialog->refreshValues();
                              });
         // Selection
         command("Selection", "Select All", {K::SelectAll}, [this] { onBuffer([](Buffer *b) { b->selectAll(); }); });
         command("Selection", "Select Line", {K("Ctrl+L")}, [this] { onBuffer([](Buffer *b) { b->selectLine(); }); });
-        command("Selection", "Select Next Occurrence", {K("Ctrl+D")},
-                [this] { onBuffer([](Buffer *b) { b->selectNextOccurrence(); }); });
+        command("Selection", "Select Next Occurrence", {K("Ctrl+D")}, [this] {
+            onBuffer([this](Buffer *b) {
+                if (b->viKeys) return b->selectNextOccurrence();
+                const int had = b->cursors();
+                if (!b->addNextPlace()) message(had > 1 ? "Every place has a cursor" : "No other place with this text");
+            });
+        });
+        command("Selection", "Select Every Occurrence", {K("Ctrl+Shift+L")}, [this] {
+            onMany([this](Buffer *b) {
+                b->addEveryPlace();
+                if (b->cursors() == 1) message("No other place with this text");
+                else if (b->cursors() >= Buffer::most) message(QString("The first %1 places").arg(Buffer::most));
+            });
+        });
+        command("Selection", "Add Cursor Below", {K("Ctrl+Alt+Down")}, [this] { onMany([](Buffer *b) { b->addOnLine(1); }); });
+        command("Selection", "Add Cursor Above", {K("Ctrl+Alt+Up")}, [this] { onMany([](Buffer *b) { b->addOnLine(-1); }); });
+        command("Selection", "Back to One Cursor", {}, [this] { onBuffer([](Buffer *b) { b->oneCursor(); }); });
         menus["Selection"]->addSeparator();
         command("Selection", "Move Line Up", {K("Alt+Up")}, [this] { onBuffer([](Buffer *b) { b->moveLines(-1); }); });
         command("Selection", "Move Line Down", {K("Alt+Down")}, [this] { onBuffer([](Buffer *b) { b->moveLines(1); }); });
@@ -5521,20 +5874,20 @@ class Weles : public QMainWindow {
         menus["View"]->addSeparator();
         wrapAction = toggle("View", "Word Wrap", {K("Alt+Z")}, settings.value("wrap", false).toBool(), [this](bool on) {
             settings.setValue("wrap", on);
-            for (auto b : buffers())
+            for (auto b : views())
                 b->setWrap(on);
             if (settingsDialog) settingsDialog->refreshValues();
         });
         whitespaceAction = toggle("View", "Show Whitespace", {}, settings.value("whitespace", false).toBool(),
                                   [this](bool on) {
                                       settings.setValue("whitespace", on);
-                                      for (auto b : buffers())
+                                      for (auto b : views())
                                           b->setWhitespace(on);
                                       if (settingsDialog) settingsDialog->refreshValues();
                                   });
         guidesAction = toggle("View", "Indent Guides", {}, settings.value("guides", true).toBool(), [this](bool on) {
             settings.setValue("guides", on);
-            for (auto b : buffers()) {
+            for (auto b : views()) {
                 b->guides = on;
                 b->refreshGutter();
             }
@@ -5556,6 +5909,14 @@ class Weles : public QMainWindow {
         if (hiddenAction->isChecked())
             fsModel->setFilter(QDir::AllEntries | QDir::NoDotAndDotDot | QDir::Hidden);
         menus["View"]->addSeparator();
+        command("View", "Split Editor", {K("Ctrl+\\")}, [this] { splitEditor(); });
+        command("View", "Move Tab to the Other Side", {}, [this] { onBuffer([this](Buffer *b) { moveAcross(b); }); });
+        command("View", "Work on the Other Side", {K("Ctrl+K, Ctrl+W")}, [this] {
+            if (!split()) return message("There is one side · Ctrl+\\ opens the other");
+            activate(otherSide());
+            current()->setFocus();
+        });
+        command("View", "One Side Again", {}, [this] { joinSides(); });
         command("View", "Zoom In", {K::ZoomIn, K("Ctrl+=")}, [this] { applyZoom(1); });
         command("View", "Zoom Out", {K::ZoomOut}, [this] { applyZoom(-1); });
         command("View", "Reset Zoom", {K("Ctrl+0")}, [this] { applyZoom(0); });
@@ -5639,8 +6000,11 @@ class Weles : public QMainWindow {
         command("Settings", "New JSON Theme…", {}, [this] { createLook(); });
         viAction = toggle("Settings", "Vi Mode", {K("Ctrl+K, Ctrl+V")}, settings.value("vi", false).toBool(), [this](bool on) {
             settings.setValue("vi", on);
-            for (auto b : buffers())
-                if (auto vi = viOf(b)) vi->setEnabled(on);
+            for (auto b : views())
+                if (auto vi = viOf(b)) {
+                    b->oneCursor();
+                    vi->setEnabled(b->viKeys = on);
+                }
             updateViStatus();
             message(on ? "Vi mode on · i inserts, Esc returns to normal, : runs a command" : "Vi mode off");
             if (center->currentWidget() == welcome) welcome->refresh();
@@ -5752,7 +6116,7 @@ class Weles : public QMainWindow {
                 return true;
             }
         }
-        if (trail && obj == trail->parentWidget() && (e->type() == QEvent::Resize || e->type() == QEvent::Show))
+        if (trail && (obj == pagesOf(left) || obj == pagesOf(right)) && (e->type() == QEvent::Resize || e->type() == QEvent::Show))
             positionTrail();
         if ((obj == findBox || obj == replaceBox) && e->type() == QEvent::KeyPress) {
             auto k = static_cast<QKeyEvent *>(e);
@@ -5768,12 +6132,19 @@ class Weles : public QMainWindow {
                 return true;
             }
         }
-        if (obj == tabs->tabBar() && e->type() == QEvent::MouseButtonRelease) {
+        if (obj == sides->handle(1) && e->type() == QEvent::MouseButtonDblClick) {
+            evenSides();
+            return true;
+        }
+        if ((obj == left->tabBar() || obj == right->tabBar()) && dropSide &&
+            (e->type() == QEvent::MouseButtonPress || e->type() == QEvent::MouseMove || e->type() == QEvent::MouseButtonRelease))
+            dragTab(static_cast<QTabBar *>(obj), e);
+        if ((obj == left->tabBar() || obj == right->tabBar()) && e->type() == QEvent::MouseButtonRelease) {
             auto m = static_cast<QMouseEvent *>(e);
             if (m->button() == Qt::MiddleButton) {
-                int i = tabs->tabBar()->tabAt(m->position().toPoint());
-                if (i >= 0)
-                    closeTab(i);
+                auto side = obj == left->tabBar() ? left : right;
+                if (const int i = side->tabBar()->tabAt(m->position().toPoint()); i >= 0)
+                    closeTab(static_cast<Buffer *>(side->widget(i)));
                 return true;
             }
         }
@@ -5785,8 +6156,9 @@ class Weles : public QMainWindow {
                 return true;
             }
         }
-        if (obj == tabs->tabBar() && e->type() == QEvent::MouseButtonDblClick) {
-            if (tabs->tabBar()->tabAt(static_cast<QMouseEvent *>(e)->position().toPoint()) < 0) {
+        if ((obj == left->tabBar() || obj == right->tabBar()) && e->type() == QEvent::MouseButtonDblClick) {
+            if (static_cast<QTabBar *>(obj)->tabAt(static_cast<QMouseEvent *>(e)->position().toPoint()) < 0) {
+                activate(obj == left->tabBar() ? left : right);
                 openFile();
                 return true;
             }
@@ -5959,7 +6331,6 @@ class Weles : public QMainWindow {
         langButton->setToolTip("Language mode — click to change");
         indentButton->setToolTip("Indentation — click to change");
         eolButton->setToolTip("Line endings — click to toggle LF/CRLF");
-        posButton->setToolTip("Go to line (Ctrl+G)");
         connect(diagButton, &QToolButton::clicked, this, [this] { showPanel(0); });
         connect(styleButton, &QToolButton::clicked, this, [this] { current() && current()->notes.size() ? showPanel(0) : pickConvention(); });
         connect(langButton, &QToolButton::clicked, this, [this] { pickLanguage(); });
@@ -5981,6 +6352,48 @@ class Weles : public QMainWindow {
     }
 
 public:
+    // what every view of a file has
+    void dress(Buffer *b) {
+        b->autoClose = pairsAction->isChecked();
+        b->guides = guidesAction->isChecked();
+        b->setWrap(wrapAction->isChecked());
+        b->setWhitespace(whitespaceAction->isChecked());
+        b->diagnosticOverrides = selectedLook() ? selectedLook()->diagnostics : QJsonObject{};
+        b->themedBase = !look.isEmpty();
+        b->applyTheme(theme, fontSize(), syntaxTheme, editorFontFamily);
+        b->wording = [this, b](const QJsonObject &d) { return plainWords(b, d); };
+        b->pasted = [this, b](const QString &text) {
+            if (text.count('\n') == 1 && text.endsWith('\n')) hints->offer("move", "Move a line up or down with");
+            else if (text.contains('\n')) changedLines(b);
+        };
+        b->changeClicked = [this, b](int change) { showChange(b, change); };
+        b->undone = [this, b] { if (b->file() == practiceTab) steps->tick(weles::FirstSteps::Undo); };
+        b->route = [this, b] { route(b); };
+#ifdef WELES_ZORIA
+        b->setContextMenuPolicy(Qt::CustomContextMenu);
+        connect(b, &QWidget::customContextMenuRequested, this, [this, b](const QPoint &p) { styxMenu(b, p); });
+#endif
+        b->definition = [this] { lookup(false); };
+        b->completionRequested = [this](bool manual) { lookup(true, manual); };
+        b->hover = [this, b](QPoint global, int line, int col, QString diag) { hoverAt(b, global, line, col, diag); };
+        b->openUrls = [this](QList<QUrl> urls) { openUrls(urls); };
+        b->zoomed = [this](int d) { applyZoom(d); };
+        b->cursorsChanged = [this, b] {
+            if (b != current()) return;
+            refresh();
+            if (b->cursors() == 2) message("Esc keeps the first cursor");
+        };
+        b->unsavedChanged = [this, b] { if (b == current()) showUnsaved(); };
+        connect(b, &Buffer::cursorPositionChanged, this, [this, b] {
+            if (b == current())
+                refresh();
+        });
+        connect(b, &Buffer::selectionChanged, this, [this, b] {
+            if (b == current())
+                refresh();
+        });
+        b->focused = [this, b] { if (auto side = sideOf(b); side && side != tabs && !moving) activate(side); };
+    }
     Buffer *openFile(QString path = {}, bool allowNew = false) {
         if (path.isEmpty() && center->currentWidget() == welcome && untouched() && current()) {
             leaveWelcome();   // the empty tab behind the welcome page is the new file
@@ -6003,7 +6416,7 @@ public:
             for (auto b : buffers())
                 if (b->path == path) {
                     if (center->currentWidget() == welcome) leaveWelcome();
-                    tabs->setCurrentWidget(b);
+                    b = bring(b);
                     b->setFocus();
                     return b;
                 }
@@ -6022,7 +6435,7 @@ public:
         }
         // an untouched Untitled tab gives way to the file that is opened
         Buffer *spare = nullptr;
-        if (!path.isEmpty() && tabs->count() == 1 && current()->path.isEmpty() && !current()->document()->isModified() &&
+        if (!path.isEmpty() && views().size() == 1 && current()->path.isEmpty() && !current()->document()->isModified() &&
             current()->document()->isEmpty())
             spare = current();
         auto b = new Buffer;
@@ -6038,22 +6451,9 @@ public:
         b->document()->setModified(false);
         b->markSaved();
         b->detectLanguage();
-        b->autoClose = pairsAction->isChecked();
-        b->guides = guidesAction->isChecked();
         b->useTabs = defaultUseTabs;
         b->indentWidth = defaultIndentWidth;
-        b->setWrap(wrapAction->isChecked());
-        b->setWhitespace(whitespaceAction->isChecked());
-        b->diagnosticOverrides = selectedLook() ? selectedLook()->diagnostics : QJsonObject{};
-        b->themedBase = !look.isEmpty();
-        b->applyTheme(theme, fontSize(), syntaxTheme, editorFontFamily);
-        b->wording = [this, b](const QJsonObject &d) { return plainWords(b, d); };
-        b->pasted = [this, b](const QString &text) {
-            if (text.count('\n') == 1 && text.endsWith('\n')) hints->offer("move", "Move a line up or down with");
-            else if (text.contains('\n')) changedLines(b);
-        };
-        b->changeClicked = [this, b](int change) { showChange(b, change); };
-        b->undone = [this, b] { if (b == practiceTab) steps->tick(weles::FirstSteps::Undo); };
+        dress(b);
         b->styleTimer.setSingleShot(true);
         b->styleTimer.setInterval(500);
         connect(&b->styleTimer, &QTimer::timeout, b, [this, b] { checkStyleSoon(b); });
@@ -6062,29 +6462,10 @@ public:
             b->crlf = b->project.crlf.value_or(false);
             b->bom = b->project.bom.value_or(false);
         }
-        b->route = [this, b] { route(b); };
-#ifdef WELES_ZORIA
-        b->setContextMenuPolicy(Qt::CustomContextMenu);
-        connect(b, &QWidget::customContextMenuRequested, this, [this, b](const QPoint &p) { styxMenu(b, p); });
-#endif
-        b->definition = [this] { lookup(false); };
-        b->completionRequested = [this](bool manual) { lookup(true, manual); };
-        b->hover = [this, b](QPoint global, int line, int col, QString diag) { hoverAt(b, global, line, col, diag); };
-        b->openUrls = [this](QList<QUrl> urls) { openUrls(urls); };
-        b->zoomed = [this](int d) { applyZoom(d); };
         connect(b->document(), &QTextDocument::modificationChanged, this, [this, b](bool changed) {
             title(b);
             b->markUnsaved();
             if (!changed) recovery.forget(b);
-        });
-        b->unsavedChanged = [this, b] { if (b == current()) showUnsaved(); };
-        connect(b, &Buffer::cursorPositionChanged, this, [this, b] {
-            if (b == current())
-                refresh();
-        });
-        connect(b, &Buffer::selectionChanged, this, [this, b] {
-            if (b == current())
-                refresh();
         });
         connect(b->document(), &QTextDocument::contentsChange, this, [this, b](int pos, int removed, int added) {
 #ifdef WELES_ZORIA
@@ -6098,11 +6479,11 @@ public:
                 b->debounce.start();
             if ((removed || added) && conventionOf(b)) b->styleTimer.start();
             if (b == practiceTab && !steps->done(weles::FirstSteps::Fix) && b->lines().contains(practice.mended)) steps->tick(weles::FirstSteps::Fix);
-            if (b == current()) symbolTimer.start();
-            if (b == current() && fileTaskStatus->isVisible()) todoTimer.start();
-            if (b == current() && preview->isVisible())
+            if (inFront(b)) symbolTimer.start();
+            if (inFront(b) && fileTaskStatus->isVisible()) todoTimer.start();
+            if (inFront(b) && preview->isVisible())
                 previewTimer.start();
-            if (b == current() && findBar->isVisible())
+            if (inFront(b) && findBar->isVisible())
                 QTimer::singleShot(0, this, [this] { updateFind(); });
         });
         connect(&b->debounce, &QTimer::timeout, b, [this, b] { sync(b); });
@@ -6110,18 +6491,10 @@ public:
 #ifdef WELES_ZORIA
         fsLog(b, "new");   // before the tab is added, which makes it the focus
 #endif
-        const int tabIndex = tabs->addTab(b, "");
-        auto close = new QToolButton;
-        close->setObjectName("closeDocument");
-        close->setText("×");
-        close->setFixedSize(18,18);
-        close->setToolTip("Close tab (Ctrl+W)");
-        close->setFocusPolicy(Qt::NoFocus);
-        connect(close, &QToolButton::clicked, b, [this,b]{ closeTab(tabs->indexOf(b)); });
-        tabs->tabBar()->setTabButton(tabIndex, QTabBar::RightSide, close);
-        tabs->setCurrentWidget(b);
+        addPage(tabs, b);
+        bring(b);
         if (spare)
-            closeTab(tabs->indexOf(spare));
+            closeTab(spare);
         if (!path.isEmpty()) {
             if (auto saved = settings.value("cursor/" + path); saved.isValid()) {
                 QTextCursor c(b->document());
@@ -6140,7 +6513,7 @@ public:
         }
         refresh();
         updateTrail();
-        if (!path.isEmpty() || tabs->count() > 1) center->setCurrentWidget(tabs);
+        if (!path.isEmpty() || views().size() > 1) center->setCurrentWidget(sides);
         updateWelcome();
         updateViStatus();
         b->setFocus();
@@ -6182,7 +6555,7 @@ public:
         QTimer::singleShot(0, b, [b] { b->centerCursor(); });
         if (elsewhere) message(u.name() + " could not take its changes back · restored in a new tab");
         recovery.adopt(b, u);
-        center->setCurrentWidget(tabs);
+        center->setCurrentWidget(sides);
         title(b);
         refresh();
     }
@@ -6230,7 +6603,8 @@ public:
         const auto active = settings.value("session/current").toString();
         for (auto b : buffers())
             if (b->path == active)
-                tabs->setCurrentWidget(b);
+                bring(b);
+        restoreSides();
         if (!settings.value("outerRight").isNull())
             outer->restoreState(settings.value("outerRight").toByteArray());
         sidebar->setVisible(!root.isEmpty() && settings.value("sidebar", true).toBool());
@@ -6294,8 +6668,23 @@ public:
         auto editorLayout = new QVBoxLayout(editorColumn);
         editorLayout->setContentsMargins(0, 0, 0, 0);
         editorLayout->setSpacing(0);
-        tabs->setObjectName("documents");
-        center->addWidget(tabs);
+        sides->setObjectName("sides");
+        sides->setChildrenCollapsible(false);
+        sides->setHandleWidth(1);
+        for (auto side : {left, right}) {
+            prepareSide(side);
+            sides->addWidget(side);
+            sides->setStretchFactor(sides->indexOf(side), 1);
+        }
+        right->hide();
+        sides->handle(1)->installEventFilter(this);
+        sides->handle(1)->setToolTip("Double-click: both the same width");
+        dropSide = new QLabel("Open on this side", this);
+        dropSide->setObjectName("dropSide");
+        dropSide->setAlignment(Qt::AlignCenter);
+        dropSide->setAttribute(Qt::WA_TransparentForMouseEvents);
+        dropSide->hide();
+        center->addWidget(sides);
         center->addWidget(welcome);
         connect(center, &QStackedWidget::currentChanged, this, [this] {
             welcomeShown(center->currentWidget() == welcome);
@@ -6321,15 +6710,7 @@ public:
             column->restoreState(settings.value("column").toByteArray());
         panel->hide();
 
-        tabs->setMovable(true);
-        tabs->setDocumentMode(true);
-        tabs->tabBar()->setDrawBase(false);
-        tabs->setElideMode(Qt::ElideMiddle);
-        tabs->tabBar()->setExpanding(false);
-        tabs->tabBar()->setContextMenuPolicy(Qt::CustomContextMenu);
-        tabs->tabBar()->installEventFilter(this);
-        connect(tabs, &QTabWidget::tabCloseRequested, this, &Weles::closeTab);
-        connect(tabs, &QTabWidget::currentChanged, this, [this] {
+        onPage([this] {
             if (current())
                 current()->setFocus();
             followProject(current());
@@ -6337,23 +6718,8 @@ public:
             updateFind();
             updatePreview();
             updateViStatus();
-            if (center->currentWidget() == welcome && !untouched()) center->setCurrentWidget(tabs);
+            if (center->currentWidget() == welcome && !untouched()) center->setCurrentWidget(sides);
         });
-        connect(tabs->tabBar(), &QTabBar::customContextMenuRequested, this, [this](const QPoint &p) {
-            const int i = tabs->tabBar()->tabAt(p);
-            if (i < 0)
-                return;
-            auto b = at(i);
-            QMenu menu(this);
-            menu.addAction("Close", this, [this, b] { closeTab(tabs->indexOf(b)); });
-            menu.addAction("Close Others", this, [this, b] { closeOthers(tabs->indexOf(b)); });
-            menu.addAction("Close to the Right", this, [this, b] { closeOthers(tabs->indexOf(b), true); });
-            menu.addSeparator();
-            menu.addAction("Copy Path", this, [b] { QApplication::clipboard()->setText(b->path); })->setEnabled(!b->path.isEmpty());
-            menu.addAction("Reveal in Sidebar", this, [this, b] { revealInSidebar(b); })->setEnabled(!b->path.isEmpty());
-            menu.exec(tabs->tabBar()->mapToGlobal(p));
-        });
-
         buildMenus();
         loadKeys();
         connect(&keysWatcher, &QFileSystemWatcher::fileChanged, this, [this] { QTimer::singleShot(150, this, [this] { loadKeys(true); }); });

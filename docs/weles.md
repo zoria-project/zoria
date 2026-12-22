@@ -131,6 +131,22 @@ file with a mistake in it and five steps: run, fix, change many lines, undo, sav
 file is kept in `~/.local/share/zoria/weles/practice`; starting over renames an
 edited one. One switch in Settings → Editor & Formatting turns both off.
 
+**Many cursors.** Ctrl+D selects the word, then adds its next place each time you press
+it; Ctrl+Shift+L takes every place in the file. Ctrl+Alt+Down and Ctrl+Alt+Up add a
+cursor on the next line, Alt+click anywhere. What you type, delete or paste goes to all
+of them, and one Ctrl+Z takes a typed word back everywhere. When you paste as many lines
+as there are cursors, each gets one. The first cursor is bright, the others have the
+accent colour; Esc keeps the first. Suggestions do not open while there are more, and Vi
+mode has one cursor. There can be 2,000.
+
+**Two files side by side.** Ctrl+\, or the icon at the end of the tabs, shows the file
+on the other side too; a tab pulled down into the other half of the editor moves there.
+Each side has its own tabs, and the blue line on top of a tab marks the side you type
+in. Drag the border to change the widths, double-click it for halves. There are two
+sides at most. The same file on both is one text: a change shows at once in both, Undo
+and saving are shared, the cursor and the place are not. The × at the end of the right
+side's tabs moves them all to the left. The sides come back with the session.
+
 **A project's own rules.** Weles reads the `.editorconfig` files above a file
 ([editorconfig.org](https://editorconfig.org)); there is nothing to turn on. They set
 the indentation, the width of a tab, the ruler (`max_line_length`) and, when you save,
@@ -260,6 +276,10 @@ The external option is also available in the ZORIA menu.
 | Ctrl+Shift+P, Ctrl+P | Command palette, project file finder |
 | Ctrl+B, Ctrl+J | Toggle sidebar, toggle bottom panel |
 | Ctrl+Shift+O | Jump to a symbol in this file |
+| Ctrl+D, Ctrl+Shift+L | Add the next place of the word or selection, add all of them |
+| Ctrl+Alt+Down, Ctrl+Alt+Up, Alt+click | Add a cursor below, above, anywhere |
+| Ctrl+\ | Show the file on the other side too |
+| Ctrl+K, Ctrl+W | Work on the other side |
 | Ctrl+Alt+C | Copy the absolute file path and line |
 | Ctrl+backtick, Ctrl+Alt+T | Toggle the terminal below the code |
 | Ctrl+Shift+T | Write a project task or browse TODO, FIXME and HACK comments |

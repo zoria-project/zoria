@@ -17,6 +17,7 @@ public:
     std::function<void(const QString &, bool backward)> searchWord;   // "*" "#"
     std::function<void()> dismissSuggestions;
     std::function<void(const std::function<void()> &)> flashing;   // a change that lights the lines it touches
+    std::function<void(bool back)> step;                     // undo and redo, when they are not the widget's own
     std::function<void(bool in)> shift;                      // > and < over the selected lines
 
     explicit Vi(QPlainTextEdit *editor) : QObject(editor), ed(editor) { editor->installEventFilter(this); }
@@ -657,8 +658,8 @@ private:
         else if (k == "D" || k == "C") apply(k == "D" ? 'd' : 'c', pos, block.position() + block.length() - 1, false);
         else if (k == "Y") apply('y', pos, doc()->findBlockByNumber(qMin(doc()->blockCount() - 1, block.blockNumber() + count - 1)).position(), true);
         else if (k == "p" || k == "P") paste(k == "P", count);
-        else if (k == "u") { lit([&] { for (int i = 0; i < count; ++i) ed->undo(); }); setMode(Normal); }
-        else if (k == "<C-r>") { lit([&] { for (int i = 0; i < count; ++i) ed->redo(); }); setMode(Normal); }
+        else if (k == "u") { lit([&] { for (int i = 0; i < count; ++i) step ? step(true) : ed->undo(); }); setMode(Normal); }
+        else if (k == "<C-r>") { lit([&] { for (int i = 0; i < count; ++i) step ? step(false) : ed->redo(); }); setMode(Normal); }
         else if (k == "J") joinLines(qMax(2, count));
         else if (k == "~") {
             const int end = qMin(pos + count, block.position() + block.length() - 1);
