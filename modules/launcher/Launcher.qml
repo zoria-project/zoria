@@ -97,9 +97,9 @@ PanelWindow {
     // width (commands, the clipboard, passwords, panels), nor in a window too narrow for both.
     readonly property bool scanMode: Config.launcherScan && Config.launcherStyle === "palette" && !cornerMode && !showJob
         && !/^[>:;*?]/.test(query.trim()) && !(appsTabOn && appsView) && Config.launcherWidth >= 600
-    // it opens with you on it, when asked to (Config.launcherIdent): until something is typed or another row is picked
+    // it opens with you on it, when asked to (Config.launcherScanShows): until something is typed or another row is picked
     property bool picked: false
-    readonly property bool meFirst: Config.launcherIdent && scanMode && query.trim() === "" && !picked
+    readonly property bool meFirst: Config.launcherScanShows !== "icon" && scanMode && query.trim() === "" && !picked
     onCurrentChanged: if (current > 0) picked = true
     readonly property bool attacheMenu: Config.launcherStyle === "attache"
         || (Config.launcherStyle === "menu" && ["ATTACHE", "BENTO", "MEMO"].includes(Config.presetName))

@@ -2,7 +2,8 @@
 // own words: the sign as sparse points between corner marks, one pass of the beam when the selection moves, then label and
 // value. Everything on it is known, nothing is made up: Usage.qml counts the runs, Windows.qml the open windows. With
 // reduced motion there is no beam. It is a part of the launcher's window, set off by one line; opened with you on it
-// (Config.launcherIdent), it shows your picture and what the system knows of you until you type or pick a row.
+// (Config.launcherScanShows), it shows your picture and what the system knows of you until you type or pick a row; the
+// picture then gives way to the result's sign, or stays with "portrait".
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
@@ -14,6 +15,7 @@ import "aq.js" as Aq
 Item {
     id: root
     readonly property bool me: launcher.meFirst
+    readonly property bool portrait: me || Config.launcherScanShows === "portrait"
     required property var launcher
     readonly property var result: launcher.results[launcher.current] || null
     readonly property var app: result && result.kind === "app" ? result.entry : null
@@ -78,7 +80,7 @@ Item {
     function scan() {
         pass.stop()
         beam = -1
-        if (me) { face.scan(); return }
+        if (portrait) { face.scan(); return }
         if (visible && result && !Config.reducedMotion) pass.start()
     }
     SequentialAnimation {
@@ -119,12 +121,12 @@ Item {
             IdentScan {
                 id: face
                 anchors.centerIn: parent
-                visible: root.me
+                visible: root.portrait
                 side: Math.min(parent.height, parent.width - 40)
             }
             Item {
                 id: frame
-                visible: !root.me
+                visible: !root.portrait
                 anchors.centerIn: parent
                 readonly property int side: Math.min(parent.height, parent.width - 40)
                 width: side + 24; height: side

@@ -3,7 +3,7 @@
 applications of the screenshot tests: the card follows the arrow keys, the beam passes once and stops, the lists that need
 the whole width have no card, and switching it off gives the plain list back. The pictures: tests/out/launcher-scan-*.png.
 
-    python3 tests/launcher_scan.py [on|off|icons|long|me]
+    python3 tests/launcher_scan.py [on|off|icons|long|me|portrait]
 """
 import glob
 import json
@@ -177,7 +177,21 @@ def me(env, ipc, key, shot, typed):
 
 FACE = Path(tempfile.gettempdir()) / f"zoria-scan-face-{__import__('os').getpid()}.png"
 subprocess.run(["rsvg-convert", "-w", "512", "-h", "512", str(ROOT / "assets/app-icons/zoria-strata.svg"), "-o", str(FACE)], check=True)
-case({"config.launcherIdent": True, "config.avatar": str(FACE)}, me)
+case({"config.launcherScanShows": "portrait-first", "config.avatar": str(FACE)}, me)
+
+
+def portrait(env, ipc, key, shot, typed):
+    """the portrait stays whatever is picked; what is said under it follows the list"""
+    ipc("action", "run", "ui:launcher")
+    parts = [ident(shot("portrait", 2.5)), None]
+    key("Down")
+    parts[1] = ident(shot("portrait-down", 1.6))
+    pictures, words = [[p.crop(box) for p in parts] for box in ((0, 0, 236, 180), (0, 180, 236, 400))]
+    check(apart(*pictures) < 0.05, "another row picked: the portrait stays")
+    check(apart(*words) > 0.5, "and what is said is the result's")
+
+
+case({"config.launcherScanShows": "portrait", "config.avatar": str(FACE)}, portrait)
 FACE.unlink()
 print("launcher scan: all good" if not fails else f"launcher scan: {len(fails)} failed")
 sys.exit(1 if fails else 0)

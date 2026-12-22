@@ -273,7 +273,9 @@ Singleton {
     property string ravenDir: "~/Downloads/RAVEN"   // where what arrives is put
     property bool wallpaperDetails: true
     property bool ravenDrive: false               // the drive: a Syncthing of RAVEN's own (services/RavenDrive.qml)
-    property bool launcherIdent: false        // that card shows you first, until something is typed or picked (IdentScan.qml)
+    // the picture on that card: "icon" the selected result's | "portrait" yours (IdentScan.qml) | "portrait-first" yours until
+    // something is typed or picked, then the result's
+    property string launcherScanShows: "icon"
     property bool lockScan: false           // the shell's own lock with GHOST's identity scan instead of hyprlock (PRESETS D44)
     property bool lockFollowTheme: true     // the locker uses the colours and fonts set here
     property bool lockShowMedia: true       // what is playing (title and artist)

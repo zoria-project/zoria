@@ -71,7 +71,7 @@ var pages = {
             { title: "Dock", keys: ["dockStyle", "dockVisibility", "dockHideDelay", "dockLayer", "dockPerDesktop", "dockRunning", "dockLabels"] },
             { title: "Dock icons", keys: ["dockIconSize", "dockHoverScale", "dockBounce"] },
             { title: "Pinned applications", keys: ["dockPins", "dockPinsPerWorkspace"] },
-            { title: "Launcher", keys: ["launcherStyle", "launcherCorner", "launcherWidth", "launcherHeight", "launcherWideWidth", "launcherWideHeight", "launcherResults", "launcherScan", "launcherIdent"] }
+            { title: "Launcher", keys: ["launcherStyle", "launcherCorner", "launcherWidth", "launcherHeight", "launcherWideWidth", "launcherWideHeight", "launcherResults", "launcherScan", "launcherScanShows"] }
         ] },
     "WORKSPACES": { title: "Workspaces", icon: 0xF11D9, about: "How many there are, what they are called and how the switcher draws them",
         sections: [
@@ -237,6 +237,7 @@ var notes = {
 // product (PRESETS 0.10), so those read as what they look like, or as the preset that brought them ("key.value"
 // wins over "value": the same id means different things in different settings).
 var optionNames = {
+    "launcherScanShows.icon": "The program's icon", "launcherScanShows.portrait": "Your portrait", "launcherScanShows.portrait-first": "Your portrait, then the icon",
     "presetIcons.preset": "As the preset says", "presetIcons.icons": "Colour icons", "presetIcons.system": "System icons",
     hud: "HUD", ascii: "ASCII", "panel+dock": "Panel and dock",
     taskstrip: "Task strip", frontpanel: "Front panel",
