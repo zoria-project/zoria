@@ -14,7 +14,8 @@ from test_files_queue import FILES, ROOT  # noqa: E402
 
 
 def setUpModule():
-    subprocess.run(["sh", str(ROOT / "build.sh")], check=True, stdout=subprocess.DEVNULL)
+    if not os.environ.get("INDEX_BUILT"):                           # built already by whoever runs several suites
+        subprocess.run(["sh", str(ROOT / "build.sh")], check=True, stdout=subprocess.DEVNULL)
 
 
 class Choose(unittest.TestCase):

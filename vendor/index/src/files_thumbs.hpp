@@ -77,7 +77,7 @@ inline Kind kindOf(const QFileInfo& fi) {
     return Kind::None;
 }
 
-struct Ready { QString path; QImage image; int edge = 0; };      // edge: how big it was asked for
+struct Ready { QString path; QImage image; int edge = 0; };      // edge: how big it was asked for; no image: none can be made
 
 class Maker {
 public:
@@ -200,7 +200,7 @@ private:
             if (!img.isNull() && (img.width() > edge || img.height() > edge)) img = img.scaled(edge, edge, Qt::KeepAspectRatio, Qt::SmoothTransformation);
             QMutexLocker lock(&m_mutex);
             if (img.isNull()) m_failed.insert(path);
-            else m_ready.append({path, img, edge});
+            m_ready.append({path, img, edge});
         }
     }
 };

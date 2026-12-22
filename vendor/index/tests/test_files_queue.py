@@ -15,7 +15,8 @@ FILES = Path(os.environ.get("ZORIA_FILES_BIN") or ROOT / "bin/index")      # ano
 
 
 def setUpModule():
-    subprocess.run(["sh", str(ROOT / "build.sh")], check=True, stdout=subprocess.DEVNULL)
+    if not os.environ.get("INDEX_BUILT"):                           # built already by whoever runs several suites
+        subprocess.run(["sh", str(ROOT / "build.sh")], check=True, stdout=subprocess.DEVNULL)
 
 
 class Box:

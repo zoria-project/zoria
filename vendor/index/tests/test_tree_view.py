@@ -57,6 +57,30 @@ class TreeView(unittest.TestCase):
             for b in boxes[i + 1:]:
                 self.assertFalse(a[0] < b[0] + b[2] and b[0] < a[0] + a[2] and a[1] < b[1] + b[3] and b[1] < a[1] + a[3], (a, b))
 
+    def test_pictures_show_themselves_and_the_rest_is_plain(self):
+        from PIL import Image
+        for name, size in (("wide.png", (900, 300)), ("tall.jpg", (200, 800)), ("tiny.png", (20, 10))):
+            Image.new("RGB", size, (200, 60, 40)).save(self.home / "Pictures" / name)
+        shot = self.tmp / "tree.png"
+        n = self.nodes(self.index("--open-in-tree", "Pictures", "--dump-json"))
+        plain = n["list.txt"]["box"][3]
+        for name in ("wide.png", "tall.jpg", "tiny.png"):
+            self.assertTrue(n["Pictures/" + name]["picture"], name)
+            self.assertGreater(n["Pictures/" + name]["box"][3], plain * 3)
+        for name in ("Pictures/gate.png", "Pictures", "list.txt"):          # gate.png is no picture inside: a branch like any other
+            self.assertEqual((n[name]["picture"], n[name]["box"][3]), (False, plain), name)
+        boxes = sorted((v["box"] for v in n.values()), key=lambda b: (b[0], b[1]))
+        for a, b in zip(boxes, boxes[1:]):
+            self.assertTrue(a[0] != b[0] or a[1] + a[3] <= b[1], (a, b))
+        for p in (self.home / "Pictures").glob("*.png"):
+            if p.name != "wide.png":
+                p.unlink()
+        (self.home / "Pictures/tall.jpg").unlink()
+        r = subprocess.run([str(FILES), str(self.home), "--view", "tree", "--open-in-tree", "Pictures", "--shot", str(shot)], env=self.env, capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        red = sum(1 for c in Image.open(shot).convert("RGB").getdata() if abs(c[0] - 200) < 12 and abs(c[1] - 60) < 12 and abs(c[2] - 40) < 12)
+        self.assertGreater(red, 180 * 50)                                   # as wide as its branch
+
     def test_deeper_and_deeper(self):
         n = self.nodes(self.index("--open-in-tree", "Projects", "Projects/zoria", "Projects/zoria/tools", "--dump-json"))
         self.assertIn("Projects/zoria/tools/nox.cpp", n)

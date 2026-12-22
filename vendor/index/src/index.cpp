@@ -2442,6 +2442,9 @@ private:
         space->setObjectName("fmSpace");
         space->setContextMenuPolicy(Qt::CustomContextMenu);
         space->sizeWords = [](qint64 n) { return formatSize(n); };
+        space->pictured = [](const QString& p) { return thumbs::kindOf(QFileInfo(p)) != thumbs::Kind::None; };
+        space->iconOf = [this](const QString& p, bool dir) { return iconFor(QFileInfo(p), dir); };
+        space->wantPictures = [this] { askThumbsSoon(); };
         space->asleep = [](const QString& p) { return !fq::awake(p); };
         space->selectionChanged = [this, which] { if (which == m_active) updateStatus(); };
         space->activated = [this, which](const QString&) { activate(which); activateSelected(); };
@@ -2459,7 +2462,7 @@ private:
         pane.empty->setAlignment(Qt::AlignCenter);
         pane.empty->setAttribute(Qt::WA_TransparentForMouseEvents);
         pane.empty->setVisible(false);
-        for (QScrollBar* bar : {tree->verticalScrollBar(), grid->verticalScrollBar(), grid->horizontalScrollBar()}) {
+        for (QScrollBar* bar : {tree->verticalScrollBar(), grid->verticalScrollBar(), grid->horizontalScrollBar(), space->verticalScrollBar(), space->horizontalScrollBar()}) {
             connect(bar, &QScrollBar::valueChanged, this, [this] { if (thumbsByNeed()) askThumbsSoon(); });     // scrolled: the ones now on screen
             connect(bar, &QScrollBar::rangeChanged, this, [this] { if (thumbsByNeed()) askThumbsSoon(); });     // resized, zoomed, another view
         }
@@ -3079,7 +3082,7 @@ private:
     }
     void sizeViews() {
         lookSpace();
-        m_thumbs.setEdge(thumbEdge());
+        m_thumbs.setEdge(makerEdge());
         double z = zoomed();
         int list = int(px(22) * z), icons = int(px(64) * z), compact = int(px(20) * z);
         const double rows = std::clamp(1.0 + (z - 1.0) * 0.45, 0.85, 2.0), names = std::clamp(std::sqrt(z), 0.85, 1.6);
@@ -3425,7 +3428,9 @@ private:
         if (m_thumbAsk) m_thumbAsk->stop();
         QStringList ask;                                            // in the order shown; the maker takes the last asked first
         QSet<QString> keep;
+        m_thumbs.setEdge(makerEdge());
         for (const Pane& pane : m_panes) {
+            if (pane.space && pane.stack->currentWidget() == pane.space) { ask += pane.space->picturesWanted(!thumbsByNeed()); continue; }
             if (!pane.tree || pane.thumbRows.isEmpty()) continue;
             if (!thumbsByNeed()) { for (auto it = pane.thumbRows.begin(); it != pane.thumbRows.end(); ++it) ask.append(it.key()); continue; }
             if (pane.stack->currentWidget() == pane.tree) {
@@ -3444,16 +3449,27 @@ private:
         }
         for (const QString& path : std::as_const(ask)) keep.insert(path);
         m_thumbs.keep(keep);                                        // what scrolled away before its turn is not made
-        for (auto it = ask.crbegin(); it != ask.crend(); ++it) m_thumbs.want(*it);   // the topmost asked last: it is made first
+        for (auto it = ask.crbegin(); it != ask.crend(); ++it) {        // the topmost asked last: it is made first
+            if (m_thumbs.want(*it)) continue;
+            for (Pane& pane : m_panes) if (pane.space) pane.space->setPicture(*it, QImage(), 0);      // none can be made of it
+        }
     }
     // the biggest a thumbnail is drawn in any view at the present zoom, in the screen's own pixels
     int thumbEdge() const {
         return std::clamp(int(px(64) * zoomed() * devicePixelRatioF()), 32, thumbs::MaxEdge);
     }
+    // what the maker makes: the Tree view shows them bigger
+    int makerEdge() const {
+        int edge = thumbEdge();
+        for (const Pane& pane : m_panes) if (pane.space && pane.stack->currentWidget() == pane.space) edge = std::max(edge, std::min(pane.space->pictureEdge(), int(thumbs::MaxEdge)));
+        return edge;
+    }
     // the thumbnails still asked for are those of the folders on screen; a folder left behind is not worked through
     void wantOnlyShown() { askShownThumbs(); }
     void collectThumbs() {
         for (const thumbs::Ready& r : m_thumbs.collect()) {
+            for (Pane& pane : m_panes) if (pane.space && pane.stack->currentWidget() == pane.space) pane.space->setPicture(r.path, r.image, r.edge);
+            if (r.image.isNull()) continue;
             // Held at the size it is shown at, not at the cache's 256: a folder of thousands of pictures would otherwise
             // take a quarter of a megabyte each. On a square of its own, so every cell lines up.
             int edge = thumbEdge();

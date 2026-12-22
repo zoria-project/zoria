@@ -30,7 +30,8 @@ ANSWERS = ["", "Cancel", "Skip", "Keep Both", "Replace", "x", "new name", "{name
 
 
 def setUpModule():
-    subprocess.run(["sh", str(ROOT / "build.sh")], check=True, stdout=subprocess.DEVNULL)
+    if not os.environ.get("INDEX_BUILT"):                           # built already by whoever runs several suites
+        subprocess.run(["sh", str(ROOT / "build.sh")], check=True, stdout=subprocess.DEVNULL)
 
 
 def contents(root):

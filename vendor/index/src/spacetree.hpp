@@ -2,7 +2,8 @@
 // contents out beside it, a click again takes them back; the branches are plain thin lines, the heaviest come first, and
 // each says what it takes on the disk. Things are dragged from one branch to another (DropView in index.cpp does the dragging and
 // the dropping, as for the other views). A folder shows its heaviest entries and "N more", so a folder of thousands is
-// a branch and not a wall. Sizes are read by one thread of its own at low priority, never across to another drive.
+// a branch and not a wall. Pictures and films show themselves, with the name under them; everything else has its icon.
+// Sizes are read by one thread of its own at low priority, never across to another drive.
 #pragma once
 #include <QAbstractScrollArea>
 #include <QApplication>
@@ -11,12 +12,16 @@
 #include <QFileInfo>
 #include <QFileSystemWatcher>
 #include <QHash>
+#include <QIcon>
+#include <QImage>
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QKeyEvent>
 #include <QModelIndex>
 #include <QMouseEvent>
 #include <QPainter>
+#include <QPainterPath>
+#include <QPixmap>
 #include <QScrollBar>
 #include <QSet>
 #include <QStyle>
@@ -130,6 +135,9 @@ public:
     std::function<void()> selectionChanged;
     std::function<void(const QString&)> activated;                  // a double click or Enter
     std::function<QString(qint64)> sizeWords;
+    std::function<bool(const QString&)> pictured;                   // a file that can show itself (a picture, a film)
+    std::function<void()> wantPictures;                             // others may be on screen now: picturesWanted()
+    std::function<QIcon(const QString&, bool)> iconOf;
     std::function<bool(const QString&)> asleep;                     // a drive that must not be woken by looking at sizes
 
     explicit SpaceTree(QWidget* parent = nullptr) : QAbstractScrollArea(parent) {
@@ -158,7 +166,35 @@ public:
         QObject::connect(&m_edge, &QTimer::timeout, this, [this] { scrollAtEdge(); });
     }
 
-    void setLook(const Look& look) { m_look = look; layout(false); }
+    void setLook(const Look& look) {
+        m_look = look;
+        for (Node* n : shownNodes()) n->iconAsked = false;           // another theme's icons, perhaps
+        layout(false);
+    }
+
+    // How big a picture is drawn, in the screen's own pixels; which ones on screen (and a little beyond) have none that
+    // big yet, the topmost first; and one that came: an empty one says there is none, and the branch is a plain one again.
+    int pictureEdge() const { return int(std::ceil(boxW() * devicePixelRatioF())); }
+    QStringList picturesWanted(bool all) {
+        QStringList out;
+        QSet<QString> near;
+        const QRectF port = QRectF(viewport()->rect()).adjusted(-viewport()->width() / 2.0, -viewport()->height() / 2.0, viewport()->width() / 2.0, viewport()->height());
+        for (Node* n : shownNodes()) {
+            if (!shows(n) || !(all || port.intersects(boxOf(n, n->to)))) continue;
+            near.insert(n->path);
+            const auto it = m_pictures.constFind(n->path);
+            if (it == m_pictures.constEnd() || (it->edge < pictureEdge() && std::max(it->image.width(), it->image.height()) >= it->edge - 1)) out.append(n->path);
+        }
+        if (m_pictures.size() > 200) m_pictures.removeIf([&](const auto& it) { return !near.contains(it.key()); });      // scrolled far away: made again from the cache
+        return out;
+    }
+    void setPicture(const QString& path, const QImage& image, int edge) {
+        Node* n = find(path);
+        if (!n || n->dir) return;
+        if (image.isNull()) { if (n->picture != 0) { n->picture = 0; layout(false); } return; }
+        m_pictures.insert(path, {QPixmap::fromImage(image), edge});
+        viewport()->update();
+    }
 
     // the folder the tree grows from; the same one again is read anew and keeps what was open
     void setRoot(const QString& path, bool hidden) {
@@ -168,7 +204,7 @@ public:
         if (same) for (Node* n : shownNodes()) if (n->dir && n->open && n != m_root.get()) open.append(n->path);
         m_hidden = hidden;
         m_sizer.forget();
-        if (!same) { m_selected.clear(); m_current.clear(); m_sizes.clear(); }
+        if (!same) { m_selected.clear(); m_current.clear(); m_sizes.clear(); m_pictures.clear(); }
         m_root = std::make_unique<Node>();
         m_root->path = path;
         m_root->name = path == "/" ? path : QFileInfo(path).fileName();
@@ -230,12 +266,12 @@ public:
     // tests
     bool sized() { return m_sizer.idle() && !m_later.isActive(); }
     void openForTest(const QString& path) { if (Node* n = find(path); n && n->dir && !n->open) toggle(n); }
-    QRect placeOf(const QString& path) const { const Node* n = find(path); return n ? boxOf(n->to).toRect() : QRect(); }
+    QRect placeOf(const QString& path) const { const Node* n = find(path); return n ? boxOf(n, n->to).toRect() : QRect(); }
     QJsonObject json() const {
         QJsonArray nodes;
         for (const Node* n : shownNodes()) {
-            const QRect r = boxOf(n->to).toRect();
-            nodes.append(QJsonObject{{"path", n->path}, {"name", n->name}, {"dir", n->dir}, {"open", n->open}, {"size", double(sizeOf(n))}, {"rest", n->rest},
+            const QRect r = boxOf(n, n->to).toRect();
+            nodes.append(QJsonObject{{"path", n->path}, {"name", n->name}, {"dir", n->dir}, {"open", n->open}, {"size", double(sizeOf(n))}, {"rest", n->rest}, {"picture", m_pictures.contains(n->path) && n->picture > 0},
                                      {"box", QJsonArray{r.x(), r.y(), r.width(), r.height()}}});
         }
         return QJsonObject{{"nodes", nodes}, {"root", m_root ? m_root->path : QString()}};
@@ -252,7 +288,7 @@ protected:
         const QRectF seen = viewport()->rect().adjusted(-20, -20, 20, 20);
         for (const Node* n : nodes) {                               // the branches, under everything
             if (!n->parent) continue;
-            const QRectF a = boxOf(now(n->parent)), b = boxOf(now(n));
+            const QRectF a = boxOf(n->parent, now(n->parent)), b = boxOf(n, now(n));
             const QPointF from(a.right(), a.center().y()), to(b.left(), b.center().y());
             if (!QRectF(from, to).normalized().adjusted(-12, -12, 12, 12).intersects(seen)) continue;
             // straight lines with one corner, on whole pixels: a trunk the brothers share, and a twig to each
@@ -267,16 +303,16 @@ protected:
         small.setPixelSize(std::max(9, int(m_look.small * textScale())));
         const QFontMetrics fm(font), sm(small);
         const double pad = unit(10);
-        for (const Node* n : nodes) {
-            const QRectF r = boxOf(now(n));
-            if (!r.intersects(seen)) continue;
+        for (Node* n : nodes) {
+            const QRectF whole = boxOf(n, now(n)), r(whole.left(), whole.bottom() - boxH(), whole.width(), boxH());      // r: the line with the name
+            if (!whole.intersects(seen)) continue;
             const bool chosen = m_selected.contains(n->path) && !n->rest, over = !m_over.isEmpty() && m_over == n->path;
             const bool faint = !m_filter.isEmpty() && !n->rest && n != m_root.get() && !n->name.toLower().contains(m_filter);
             p.setOpacity(faint ? 0.3 : 1);
             if (!n->rest) {
                 p.setBrush(over ? m_look.accent : chosen ? m_look.chosen : n->dir ? m_look.folder : m_look.file);
                 p.setPen(QPen(over || n->path == m_current ? m_look.accent : m_look.line, 1));
-                p.drawRoundedRect(r.adjusted(0.5, 0.5, -0.5, -0.5), m_look.radius, m_look.radius);
+                p.drawRoundedRect(whole.adjusted(0.5, 0.5, -0.5, -0.5), m_look.radius, m_look.radius);
             }
             const QColor ink = over ? m_look.onAccent : n->rest ? m_look.dim : m_look.ink, dim = over ? m_look.onAccent : m_look.dim;
             const qint64 size = sizeOf(n);
@@ -287,7 +323,29 @@ protected:
             p.drawText(r.adjusted(pad, 0, -pad, 0), Qt::AlignVCenter | Qt::AlignRight, words);
             p.setFont(font);
             p.setPen(ink);
-            const QRectF room = r.adjusted(pad, 0, -pad - w - (w ? unit(8) : 0), 0);
+            double left = pad;
+            const bool shown = n->picture > 0;
+            const auto pic = shown ? m_pictures.constFind(n->path) : m_pictures.constEnd();
+            if (pic != m_pictures.constEnd()) {                     // whole, on the ground's colour
+                const QRectF frame(whole.left() + 1, whole.top() + 1, whole.width() - 2, whole.height() - boxH() - 1);
+                QPainterPath round;
+                round.addRoundedRect(whole.adjusted(1, 1, -1, -1), std::max(0, m_look.radius - 1), std::max(0, m_look.radius - 1));
+                p.save();
+                p.setClipPath(round);
+                p.fillRect(frame, m_look.ground);
+                QSizeF size = pic->image.size();
+                if (size.width() > frame.width() || size.height() > frame.height()) size.scale(frame.size(), Qt::KeepAspectRatio);
+                p.setRenderHint(QPainter::SmoothPixmapTransform);
+                p.drawPixmap(QRectF(frame.center() - QPointF(size.width() / 2, size.height() / 2), size).toAlignedRect(), pic->image);
+                p.restore();
+            } else if (!n->rest && iconOf) {
+                if (!n->iconAsked) { n->icon = iconOf(n->path, n->dir); n->iconAsked = true; }
+                const int side = shown ? int(whole.height() - boxH()) / 2 : int(textPx() * 1.25);      // its picture is on the way
+                const QRectF at = shown ? QRectF(whole.center().x() - side / 2.0, whole.top() + side / 2.0, side, side) : QRectF(r.left() + pad * 0.8, r.center().y() - side / 2.0, side, side);
+                n->icon.paint(&p, at.toRect());
+                if (!shown) left = pad * 0.8 + side + unit(7);
+            }
+            const QRectF room = r.adjusted(left, 0, -pad - w - (w ? unit(8) : 0), 0);
             p.drawText(room, Qt::AlignVCenter | Qt::AlignLeft, fm.elidedText(n->name, Qt::ElideMiddle, int(room.width())));
             p.setOpacity(1);
         }
@@ -386,6 +444,10 @@ private:
         Node* parent = nullptr;
         std::vector<std::unique_ptr<Node>> kids;
         std::unique_ptr<Node> others;                               // "N more", when there are
+        int picture = -1;                                           // shows itself: 1, does not: 0, not looked at yet: -1
+        qint64 when = 0;
+        QIcon icon;
+        bool iconAsked = false;
         QPointF from, to;                                           // the box's left middle, where it was and where it goes
         bool placed = false;
     };
@@ -393,6 +455,8 @@ private:
     Look m_look;
     Sizer m_sizer;
     QHash<QString, qint64> m_sizes;
+    struct Picture { QPixmap image; int edge = 0; };
+    QHash<QString, Picture> m_pictures;
     QStringList m_selected;
     QString m_current, m_over, m_filter, m_pressed;
     QSet<QString> m_dirty;
@@ -413,8 +477,15 @@ private:
     double gapW() const { return unit(46) * textScale(); }
 
     QPointF now(const Node* n) const { return n->from + (n->to - n->from) * m_t; }
-    QRectF boxOf(const QPointF& at) const {
-        return QRectF(at.x() - horizontalScrollBar()->value(), at.y() - boxH() / 2 - verticalScrollBar()->value(), boxW(), boxH());
+    double pictureH() const { return boxW() * 0.58; }
+    bool shows(Node* n) const {
+        if (n->picture < 0) n->picture = !n->rest && !n->dir && pictured && pictured(n->path);
+        return n->picture > 0;
+    }
+    double highOf(const Node* n) const { return boxH() + (n->picture > 0 ? pictureH() : 0); }
+    QRectF boxOf(const Node* n, const QPointF& at) const {
+        const double h = highOf(n);
+        return QRectF(at.x() - horizontalScrollBar()->value(), at.y() - h / 2 - verticalScrollBar()->value(), boxW(), h);
     }
     qint64 sizeOf(const Node* n) const { return n->rest ? -1 : n->dir ? m_sizes.value(n->path, -1) : n->bytes; }
 
@@ -441,7 +512,7 @@ private:
         return at;
     }
     Node* nodeAt(const QPoint& pos) const {
-        for (Node* n : shownNodes()) if (boxOf(now(n)).contains(pos)) return n;
+        for (Node* n : shownNodes()) if (boxOf(n, now(n)).contains(pos)) return n;
         return nullptr;
     }
 
@@ -469,6 +540,11 @@ private:
                 k->parent = n;
                 k->link = S_ISLNK(st.st_mode);
                 k->bytes = qint64(st.st_blocks) * 512;
+                if (const qint64 when = qint64(st.st_mtim.tv_sec) * 1000 + st.st_mtim.tv_nsec / 1000000; when != k->when) {      // written again: another picture
+                    k->when = when;
+                    k->picture = -1;
+                    m_pictures.remove(k->path);
+                }
                 struct stat to;
                 k->dir = S_ISDIR(st.st_mode) || (k->link && fstatat(dirfd(d), e->d_name, &to, 0) == 0 && S_ISDIR(to.st_mode));
                 if (!k->dir) { k->open = false; k->kids.clear(); k->others.reset(); }
@@ -565,7 +641,7 @@ private:
             n->from = was;
             double y;
             const auto kids = n->open ? shownKids(n) : std::vector<Node*>();
-            if (kids.empty()) y = row++;
+            if (kids.empty()) { shows(n); y = row + highOf(n) / 2; row += highOf(n) + unit(6); }
             else {
                 double first = 0, last = 0;
                 for (size_t i = 0; i < kids.size(); ++i) { const double k = place(kids[i], depth + 1); if (i == 0) first = k; last = k; }
@@ -575,9 +651,9 @@ private:
             return y;
         };
         place(m_root.get(), 0);
-        const double high = row * rowH(), port = viewport()->height(), top = std::max(unit(10), (port - high) / 2) + rowH() / 2;
+        const double high = row, port = viewport()->height(), top = std::max(unit(10), (port - high) / 2) + unit(3);
         const bool first = !m_root->placed;
-        for (Node* n : shownNodes()) { n->to.setY(top + n->to.y() * rowH()); if (first || !moving) n->from = n->to; n->placed = true; }
+        for (Node* n : shownNodes()) { n->to.setY(top + n->to.y()); if (first || !moving) n->from = n->to; n->placed = true; }
         m_all = QSizeF(unit(28) + deepest * (boxW() + gapW()) + boxW(), std::max(port, high + unit(20)));
         horizontalScrollBar()->setPageStep(viewport()->width());
         horizontalScrollBar()->setSingleStep(int(unit(30)));
@@ -589,9 +665,10 @@ private:
         if (moving && !first && isVisible() && style()->styleHint(QStyle::SH_Widget_Animation_Duration) > 0) { m_t = 0; m_move.start(); }
         else m_t = 1;
         viewport()->update();
+        if (wantPictures) wantPictures();
     }
     void reveal(const Node* n) {
-        const QRect r = boxOf(n->to).toRect(), v = viewport()->rect().adjusted(10, 10, -10, -10);
+        const QRect r = boxOf(n, n->to).toRect(), v = viewport()->rect().adjusted(10, 10, -10, -10);
         if (r.top() < v.top()) verticalScrollBar()->setValue(verticalScrollBar()->value() + r.top() - v.top());
         else if (r.bottom() > v.bottom()) verticalScrollBar()->setValue(verticalScrollBar()->value() + r.bottom() - v.bottom());
         if (r.left() < v.left()) horizontalScrollBar()->setValue(horizontalScrollBar()->value() + r.left() - v.left());
