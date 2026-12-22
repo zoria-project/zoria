@@ -225,6 +225,17 @@ def main():
         check(wait(lambda: abs(state()["at"][0] - W * .6) < 30, 15), f"a double click on the bare desktop calls it there ({state()['at']}, called to {W * .6:.0f})")
         check(state()["open"] is False, "and only calls it")
         picture("burrow-called.png")
+        # called away again and stopped halfway, by reduced motion: it once asked itself in a circle (the log, at the end)
+        to(W * .3, H * .7)
+        time.sleep(.2)
+        for _ in range(2):
+            button("full")
+            time.sleep(.08)
+        wait(lambda: state()["at"][0] < W * .55, 6)
+        call("action", "setting", "config.reducedMotion", "true")
+        time.sleep(.6)
+        check(state()["at"][0] > W * .33, f"stopped on its way, it stays where it is ({state()['at']})")
+        call("action", "setting", "config.reducedMotion", "false")
 
         # in the burrow: the ball, thrown and brought back, and hide and seek
         call("rabbit", "toggle")

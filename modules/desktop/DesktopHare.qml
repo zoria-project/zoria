@@ -139,7 +139,9 @@ PanelWindow {
         bound = -1
         if (hare && (hare.pose === "walk" || hare.pose === "dance")) hare.rest()
     }
-    onFreeToMoveChanged: if (!freeToMove) stopWalking()
+    // a moment later: stopping changes where it is bound for and its pose, which freeToMove is made of (a binding loop, in the log)
+    onFreeToMoveChanged: if (!freeToMove) Qt.callLater(halt)
+    function halt() { if (!freeToMove) stopWalking() }
     onLeftSideChanged: { stopWalking(); distance = 0; direction = 1; if (ready) save(Object.assign({}, pet, { home: -1 })) }
     onLimitChanged: { distance = Math.min(distance, limit); settle() }
     onMusicChanged: {
