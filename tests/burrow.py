@@ -11,6 +11,8 @@ import time
 from datetime import date, timedelta
 from pathlib import Path
 
+from PIL import Image, ImageChops
+
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import privatewl as wl  # noqa: E402
 from shots import ROOT  # noqa: E402
@@ -190,11 +192,18 @@ def main():
         check(state()["open"] is False, "and nothing opens")
         x, up = state()["at"]
         to(x, H - up)
+        seen = SHOTS / "burrow-corner"        # the screen's top left corner while it is picked up: it once flashed there
+        seen.mkdir(exist_ok=True)
+        for old in seen.glob("corner-*.png"):
+            old.unlink()
+        watch = subprocess.Popen(["sh", "-c", 'i=0; while [ $i -lt 60 ]; do grim -l 0 -g "0,40 170x150" "$0/corner-$i.png"; i=$((i+1)); done', str(seen)], env=env)
+        time.sleep(.3)
         button("press")
         time.sleep(.15)
         path((x, H - up), (x - 30, H - up - 30), 6)
         check(wait(lambda: state()["held"], 3), "dragged, it is in your hand")
-        time.sleep(.4)                        # its surface grows to the whole desktop
+        time.sleep(.4)                        # the surface it flies on is on the screen by then
+        check(state().get("flying"), "on a surface of its own")
         path((x - 30, H - up - 30), (W * .3, H * .4), 20)
         time.sleep(.3)
         picture("burrow-held.png")
@@ -203,6 +212,10 @@ def main():
         s = state()
         check(abs(s["at"][0] - W * .3) < 70 and s["open"] is False, f"there, and that was no click ({s['at']}, let go at {W * .3:.0f})")
         check(0 <= s["home"] <= 1, f"it keeps the place ({s['home']:.2f})")
+        watch.wait(20)
+        pictures = [Image.open(p).convert("RGB") for p in sorted(seen.glob("corner-*.png"), key=lambda p: int(p.stem[7:]))]
+        odd = [i for i, p in enumerate(pictures) if max(b for _, b in ImageChops.difference(p, pictures[0]).getextrema()) > 40]
+        check(len(pictures) == 60 and not odd, f"and it never shows in the screen's corner ({len(pictures)} pictures, odd: {odd[:8]})")
         picture("burrow-dropped.png")
         to(W * .6, H * .7)
         time.sleep(.2)

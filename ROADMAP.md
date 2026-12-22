@@ -3043,3 +3043,6 @@ GLOAM (58, 60) are outside this count.
      Found on the way: blocks written under the shell's earlier names (ReviSH, ZAIAC) stayed in `~/.config/zoria/wayfire.ini` and
      kept working; they go at the next write, with a copy in `wayfire.ini.before-cleanup`.
      Tests: `tests/wheel_pointer.py`, `tests/test_adapters.py`, `tests/test_helper.py`, `tests/test_installer.py`.
+220. **Done 2026-12-22. The rabbit no longer flashes in the screen's top left corner when you pick it up** (the user: "królik potrafi
+     podczas przeciągania pojawić się w lewym górnym"). Its small surface grew to the whole screen and showed its old picture in the
+     corner meanwhile; now it stays small and a surface of its own carries the rabbit (`HareFlight.qml`). Test: `tests/burrow.py`.

@@ -32,10 +32,11 @@ class Cards(unittest.TestCase):
             surface.write_text("\n".join(line for line in lines if not line.startswith(
                 ("    anchors {", "    exclusionMode:", "    WlrLayershell.", "    mask:"))).replace(
                 "    margins {", "    property QtObject margins: QtObject { property int left; property int right; property int bottom;"))
-            burrow = root / "modules/desktop/Burrow.qml"
-            lines = burrow.read_text().replace("PanelWindow {", "FloatingWindow {").splitlines()
-            burrow.write_text("\n".join(line for line in lines if not line.startswith(
-                ("    anchors {", "    margins.bottom:", "    exclusionMode:", "    WlrLayershell.", "    mask:"))))
+            for name in ("Burrow.qml", "HareFlight.qml"):
+                layer = root / "modules/desktop" / name
+                lines = layer.read_text().replace("PanelWindow {", "FloatingWindow {").splitlines()
+                layer.write_text("\n".join(line for line in lines if not line.startswith(
+                    ("    anchors {", "    margins.bottom:", "    exclusionMode:", "    WlrLayershell.", "    mask:"))))
             under = root / "components/GlassUnder.qml"            # the launcher's glass on Wayfire: a layer surface too
             lines = under.read_text().replace("PanelWindow {", "FloatingWindow {").splitlines()
             under.write_text("\n".join(line for line in lines if not line.startswith(

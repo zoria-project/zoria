@@ -1,6 +1,6 @@
 // ROADMAP 62, 209. The rabbit out on the desktop: one small input region, behind normal windows. A click opens its burrow
-// (Burrow.qml), and it goes in; hiding it stops everything here. It can be stroked, picked up and put down elsewhere (the
-// surface covers the desktop while it is in your hand), and called by a double click on the bare desktop.
+// (Burrow.qml), and it goes in; hiding it stops everything here. It can be stroked, picked up and put down elsewhere (in
+// your hand it is on a surface of its own, HareFlight.qml), and called by a double click on the bare desktop.
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
@@ -66,7 +66,8 @@ PanelWindow {
             wish: pet.wish, bond: pet.bond, rooms: pet.rooms, naming: burrow.item ? burrow.item.naming : false, asleep: asleep, nest: pet.nest, notices: pet.notices,
             worn: worn, pose: hare.pose, away: today.away, held: roams, home: pet.home, hiding: burrow.item ? burrow.item.hidden : -1, word: burrow.item ? burrow.item.word : "", ball: burrow.item ? burrow.item.ballAt() : [], room: burrow.item ? burrow.item.where : -1, carrying: burrow.item ? burrow.item.carried : "",
             // where it stands, and the burrow's lower edge: from the screen's left and bottom
-            at: [(leftSide ? margins.left : (screen ? screen.width : 0) - margins.right - width) + width / 2, margins.bottom + hare.pixel * 14], under: floor })
+            at: [(roams ? handX : homeX) + width / 2, (roams ? (screen ? screen.height : 0) - handY - height : margins.bottom) + hare.pixel * 14], under: floor,
+            flying: flight.item ? flight.item.there : false })
     }
     FileView {
         id: checkpoint
@@ -107,7 +108,7 @@ PanelWindow {
     property real bound: -1                            // where it was called to; -1: nowhere
     property bool strayed: false                       // it has walked: a wider screen does not put it back
     function settle() { if (!strayed && pet.home >= 0) distance = Math.round(pet.home * limit) }
-    readonly property bool freeToMove: ready && visible && !today.away && !roams && hare.pose !== "greet" && !expanded && (bound >= 0 || !hit.containsMouse) && !hit.pressed && !Config.reducedMotion && !asleep
+    readonly property bool freeToMove: ready && visible && !today.away && !roams && !landing && hare.pose !== "greet" && !expanded && (bound >= 0 || !hit.containsMouse) && !hit.pressed && !Config.reducedMotion && !asleep
     function stopWalking() {
         steps = 0
         bound = -1
@@ -151,16 +152,18 @@ PanelWindow {
             hare.play(window.limit > 0 ? "walk" : "hop")
         }
     }
-    // In your hand, and while it falls, the surface is the whole desktop and the rabbit moves on it. The compositor needs a
-    // moment to make it so large: `wide` says when it has.
+    // In your hand, and while it falls, it is drawn on a surface over the whole desktop (HareFlight.qml); this one stays small
+    // and where it is, and keeps the pointer. `landing`: it stands here again and the other surface is about to go.
     property bool roams: false
-    readonly property bool wide: width > hare.width * 2
+    property bool landing: false
+    readonly property real homeX: leftSide ? inset + distance : (screen ? screen.width : 0) - inset - distance - hare.width
     property real handX: 0
     property real handY: 0
     readonly property real ground: (screen ? screen.height : 0) - 14 - floor - hare.height
     function pick() {
         stopWalking()
-        handX = leftSide ? inset + distance : (screen ? screen.width : 0) - inset - distance - hare.width
+        landing = false
+        handX = homeX
         handY = ground
         roams = true
         hare.held = true
@@ -170,24 +173,29 @@ PanelWindow {
         distance = Math.max(0, Math.min(limit, leftSide ? handX - inset : screen.width - handX - hare.width - inset))
         strayed = true
         roams = false
+        landing = true
         save(Object.assign({}, pet, { home: limit > 0 ? distance / limit : -1 }))
-        hare.play("sniff")
+    }
+    Timer { running: window.landing; interval: 120; onTriggered: { window.landing = false; hare.play("sniff") } }
+    LazyLoader {
+        id: flight
+        active: window.roams || window.landing
+        HareFlight { screen: window.screen; sprite: hare; handX: window.handX; handY: window.handY }
     }
     NumberAnimation { id: fall; target: window; property: "handY"; to: window.ground; easing.type: Easing.InQuad
                       duration: Config.reducedMotion ? 0 : 60 + 14 * Math.sqrt(Math.max(0, window.ground - window.handY)); onFinished: window.landed() }
-    anchors { bottom: true; top: window.roams; left: window.leftSide || window.roams; right: !window.leftSide || window.roams }
-    margins { left: window.roams ? 0 : window.inset + window.distance; right: window.roams ? 0 : window.inset + window.distance; bottom: window.roams ? 0 : 14 + window.floor }
+    anchors { bottom: true; left: window.leftSide; right: !window.leftSide }
+    margins { left: window.inset + window.distance; right: window.inset + window.distance; bottom: 14 + window.floor }
     property bool expanded: false
     implicitWidth: hare.implicitWidth
     implicitHeight: hare.implicitHeight
     exclusionMode: ExclusionMode.Ignore
     color: "transparent"
-    mask: Region { item: window.expanded ? null : window.roams ? desk : hit }
+    mask: Region { item: window.expanded ? null : hit }
     WlrLayershell.layer: WlrLayer.Bottom
     WlrLayershell.namespace: "zoria-desktop"
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
 
-    Item { id: desk; anchors.fill: parent }
     LazyLoader {
         id: burrow
         active: window.expanded
@@ -212,8 +220,7 @@ PanelWindow {
         head: window.worn.head
         body: window.worn.body
         dye: Config.hareDye
-        x: window.wide ? window.handX : 0
-        y: window.wide ? window.handY : 0
+        opacity: window.roams && flight.item && flight.item.there ? 0 : 1
         pixel: Math.max(2, Math.min(6, Config.hareSize))
         facingLeft: window.leftSide ? window.direction < 0 : window.direction > 0
         onFrameChanged: {
@@ -242,10 +249,9 @@ PanelWindow {
             if (!dragged) {
                 if (Math.hypot(ev.x + x - gripX, ev.y + y - gripY) < 10) return
                 dragged = true
-                gripX -= hare.x; gripY -= hare.y
                 window.pick()
-            } else if (window.wide) {                  // before that the surface is still the small one, and so are its numbers
-                const at = mapToItem(desk, ev.x, ev.y), from = window.inset + (window.leftSide ? 0 : window.limit)
+            } else {                                   // this surface does not move, so the pointer is counted from where it stands
+                const at = { x: window.homeX + ev.x + x, y: window.ground + ev.y + y }, from = window.inset + (window.leftSide ? 0 : window.limit)
                 const least = window.leftSide ? window.inset : window.screen.width - from - hare.width
                 window.handX = Math.max(least, Math.min(least + window.limit, at.x - gripX))
                 window.handY = Math.max(0, Math.min(window.ground, at.y - gripY))
