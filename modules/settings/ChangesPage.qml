@@ -37,7 +37,7 @@ Column {
                 Layout.preferredWidth: 100
                 spacing: 1
                 Txt { width: parent.width; text: Pages.describe(change.item).title; font.pixelSize: Theme.fontNormal; elide: Text.ElideRight }
-                Txt { width: parent.width; text: Pages.title(change.item.group); color: Theme.fgDim; font.pixelSize: Math.max(9, Theme.fontSmall - 1); elide: Text.ElideRight }
+                Txt { width: parent.width; text: Pages.title(Pages.pageOf(change.item)); color: Theme.fgDim; font.pixelSize: Math.max(9, Theme.fontSmall - 1); elide: Text.ElideRight }
             }
             Txt {
                 Layout.preferredWidth: 220

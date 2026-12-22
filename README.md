@@ -111,7 +111,7 @@ The first start opens a short welcome: a look, what is missing, default apps, th
 
 ## SDDM login theme
 
-In TUNER → Desktop → Lock screen, preview the current preset or apply the ZORIA theme for all users.
+In Settings → Desktop → Lock and screensaver, preview the current preset or apply the ZORIA theme for all users.
 The terminal asks for sudo when installing the theme or removing its override. The change takes effect
 at the next login. The desktop never restarts SDDM. Later preset changes update the picture and colours.
 
@@ -131,7 +131,7 @@ The separate `--greeter` option stages a greeter for greetd.
 
 ## Desktop menu
 
-In TUNER → Desktop → Behaviour, edit **Desktop right-click menu**. Turn actions and panels
+In Settings → Desktop → Desktop and workspaces, edit **Desktop right-click menu**. Turn actions and panels
 on or off, then move them with the arrows. The desktop terminal stays accessible while it is running.
 **Reset** restores this list. The middle-click window list has its own switch. Menu choices
 survive preset changes. Use `sh scripts/sync-live.sh --desktop-menu` for this update alone.
@@ -161,7 +161,7 @@ Right-click the empty desktop and choose **Edit Desktop…**. The edit mode is l
     order of its groups.
 - **Keys:** Esc keeps the layout, Ctrl+Z undoes, Delete removes the selected widget.
 
-A left click on the empty desktop does nothing, as in Plasma. TUNER → Behaviour →
+A left click on the empty desktop does nothing, as in Plasma. Settings → Desktop and workspaces →
 **Left-click the desktop** set to `edit` opens the edit mode with it. Each widget is a
 window of its own on the desktop layer, so the rest of the desktop still takes your
 clicks. The layout is settings (`config.desktopWidgets`, `config.userPanels`,
@@ -205,13 +205,13 @@ and settings, in large type with the preset's accent colour. Open it from the la
 
 A gamepad works while CART is open (read from /dev/input: your account needs the
 `input` group). CART's own music is an MPRIS player too, so the bar, the media keys and `playerctl`
-control it, and it keeps playing after you leave CART (Settings → System →
-Session).
+control it, and it keeps playing after you leave CART (Settings → Apps →
+CART).
 
 ## Desktop controls
 
 The POWER, ACT, NET and BAT lights are read-only indicators.
-Choose **Desktop → Bar → Tasks → Task display** in TUNER to show icons,
+Choose **Desktop → Bar → Tasks → Task display** in Settings to show icons,
 icons with names, or names alone. **Workspaces → Desktop icons**
 controls desktop captions independently.
 
@@ -231,7 +231,7 @@ which it brings back, and press **HIDE** to look for it in the rooms. Reduced mo
 
 ## Pixel-art wallpapers
 
-On native desktops, **TUNER → Desktop → Behaviour → Animate pixel art wallpapers**
+On native desktops, **Settings → Appearance → Wallpaper → Animate pixel art wallpapers**
 controls candlelight, server lights and neon signs on the corresponding bundled
 wallpapers. Enabled by default, these details pause on battery, during a lock,
 with reduced motion or behind a fullscreen window on that display.
@@ -258,7 +258,7 @@ the preset's own logo, drawn in braille in the preset's colours:
 The logos and their colours are in `integrations/fastfetch/logos` (`logos.json`).
 The shell writes the current preset's logo to `~/.cache/zoria/fetch-logo.txt`
 (`services/FetchLogo.qml`), with a copy of the config beside it
-(`fetch.jsonc`). While TUNER → THEMES → **the preset's fetch** is on, `fastfetch`
+(`fetch.jsonc`). While Settings → Colours and themes → **the preset's fetch** is on, `fastfetch`
 in fish and the admin panel's OVERVIEW run with that config, even when you have
 one of your own. Turned off, both files go and your own `~/.config/fastfetch` is
 used as it is (or the hare, without one). Your own config is never written to,
@@ -270,12 +270,12 @@ narrow terminal panes.
 
 ## Application presets
 
-On Wayfire and Hyprland, open TUNER → Appearance → Themes → Application
+On Wayfire and Hyprland, open Settings → Appearance → Colours and themes → Application
 presets. Choose a built-in preset separately for Qt/KDE and GTK 3/4.
 For example, use VESPER for Dolphin and PORCELAIN for Nemo. Each choice
 applies to the whole toolkit and survives desktop preset changes. Choose
 **Follow desktop** to restore the shared theme. Apps inherit the interface
-font, text sizes and scale from TUNER → Appearance → Fonts and the desktop
+font, text sizes and scale from Settings → Appearance → Icons and fonts and the desktop
 scale setting. Kate uses the terminal monospace font for code. A separate
 application preset overrides the font settings it defines and inherits the
 rest. Reopen apps that cache
@@ -342,13 +342,13 @@ The entries are STYX's rules, so `~/.config/zoria/styx.rules` changes them every
 
 FATHOM is quiet unless you ask: switch **Notify me about new hosts** on in its panel to hear when a program reaches
 a host for the first time. **Mute FATHOM** on such a notification switches it off again.
-TUNER → Desktop → Behaviour → Notifications has the same setting. It survives preset changes.
+Settings → Desktop → Notifications has the same setting. It survives preset changes.
 The open panel still refreshes. The background check for new hosts stops while muted.
 The separate upload alert has its own threshold in Notifications. Set it to zero to disable it.
 
 ## Calendar subscriptions
 
-In TUNER → Desktop → Behaviour → Calendars, paste an HTTPS or webcal link
+In Settings → System → Date and language → Calendars, paste an HTTPS or webcal link
 to an iCalendar feed and click **Subscribe**. ZORIA fetches webcal links over
 HTTPS. The agenda combines these events with local .ics files and vdir folders.
 Subscriptions are read-only. STRATA tasks stay on this machine.
@@ -383,7 +383,7 @@ relative to the included lock file and cannot authenticate the publisher.
 
 Restore checks all packages before installing any, skips identical copies and
 stops on conflicts. It leaves unrelated plugins and enablement preferences
-alone. In TUNER → Apps → Plugins, click **Refresh**. Previously enabled IDs
+alone. In Settings → Apps → Commands and plugins, click **Refresh**. Previously enabled IDs
 can load when refreshed. Enable new plugins there after reviewing them.
 
 ## Desktop filesystem
@@ -410,7 +410,7 @@ that works on any desktop; ZORIA ships it with STYX and its windows as files. Wh
 
 ZORIA is free and stays free. If it has earned a place on your desktop,
 [buy me a coffee](https://buymeacoffee.com/voyd0molnar). The desktop says the same once every six months, in one
-notification with the link and "Not again"; Settings → Desktop → Behaviour → "a word about support, twice a
+notification with the link and "Not again"; Settings → Desktop → Notifications → "a word about support, twice a
 year" turns it off too.
 
 ## Remove

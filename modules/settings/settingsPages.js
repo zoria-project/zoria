@@ -1,151 +1,203 @@
 .pragma library
 
 // How the settings window lays out the shared schema (services/Settings.qml) outside the CIRRUS Control Panel, which
-// has its own map (aeroPages.js). The page keys are the schema's groups; nothing here changes what a setting does.
+// has its own map (aeroPages.js). Nothing here changes what a setting does or what it is called in the saved file: a
+// setting keeps the schema's group, and pageOf() says on which page it is shown (ROADMAP 217).
 
-// The sidebar, top to bottom. The first category has no heading. Ctrl+1..6 open the first page of each category.
+// The sidebar, top to bottom. The first category has no heading; of the others one is unfolded at a time.
+// Ctrl+1..6 open the first page of each category.
 var categories = [
     { title: "", groups: ["PRESETS", "PARTS", "MY CHANGES"] },
-    { title: "Appearance", groups: ["LOOK", "COLORS", "ICONS", "TYPE", "THEMES", "WALLPAPER", "AMBIENCE"] },
-    { title: "Desktop", groups: ["BAR", "DOCK", "WORKSPACES", "CONTROL", "WINDOWS", "BEHAVIOUR", "LOCK"] },
+    { title: "Appearance", groups: ["LOOK", "COLORS", "ICONS", "WALLPAPER", "AMBIENCE"] },
+    { title: "Desktop", groups: ["BAR", "DOCK", "WORKSPACES", "WINDOWS", "NOTIFICATIONS", "CONTROL", "LOCK", "RABBIT"] },
     { title: "Devices", groups: ["NETWORK", "BLUETOOTH", "SOUND", "DISPLAYS", "POWER", "INPUT"] },
-    { title: "System", groups: ["SHORTCUTS", "SESSION", "ALERTS", "TIME", "LANGUAGE", "ACCESSIBILITY", "DEFAULT APPS", "PERMISSIONS", "CAPTURE"] },
-    { title: "Apps", groups: ["PANELS", "TERMINAL APPS", "PATHS", "NOX", "STRATA", "LOCKET", "RAVEN", "COMMANDS", "PLUGINS"] }
+    { title: "System", groups: ["SHORTCUTS", "DEFAULT APPS", "PERMISSIONS", "TIME", "ACCESSIBILITY", "CAPTURE"] },
+    { title: "Apps", groups: ["PANELS", "TERMINAL APPS", "CART", "NOX", "STRATA", "LOCKET", "RAVEN", "COMMANDS"] }
 ]
 
+// Groups of the schema that have no page of their own, and the page that shows them. Their names still open that page.
+var homes = {
+    "THEMES": "COLORS", "TYPE": "ICONS", "ALERTS": "NOTIFICATIONS", "SESSION": "CART", "LANGUAGE": "TIME", "PATHS": "DEFAULT APPS",
+    "PLUGINS": "COMMANDS", "BEHAVIOUR": "WORKSPACES"
+}
+// Single settings that are shown elsewhere than the rest of their group.
+var moved = {
+    iconStyle: "ICONS", presetIcons: "ICONS", iconTheme: "ICONS", shellIconTheme: "ICONS", iconOverrides: "ICONS",
+    notificationStyle: "NOTIFICATIONS", notifTimeout: "NOTIFICATIONS", notifMaxPopups: "NOTIFICATIONS", notifHistoryMax: "NOTIFICATIONS",
+    notifMuted: "NOTIFICATIONS", notificationColorImages: "NOTIFICATIONS", notificationScrollable: "NOTIFICATIONS",
+    sonarNewHosts: "NOTIFICATIONS", netAlertMbps: "NOTIFICATIONS", supportNote: "NOTIFICATIONS",
+    hyprLayout: "WINDOWS", hyprGapsIn: "WINDOWS", hyprGapsOut: "WINDOWS", hyprBlur: "WINDOWS", hyprAnimations: "WINDOWS", hyprFollowMouse: "WINDOWS",
+    wfTiling: "WINDOWS", wfAnimations: "WINDOWS", wfWobbly: "WINDOWS", wfFollowFocus: "WINDOWS", switcherStyle: "WINDOWS",
+    screensaverMinutes: "LOCK", screensaverStyle: "LOCK", screensaverText: "LOCK", sessionRestore: "LOCK",
+    snowMode: "AMBIENCE", snowDensity: "AMBIENCE", snowCat: "AMBIENCE", wallpaperDetails: "WALLPAPER",
+    desktopHare: "RABBIT", hareName: "RABBIT", hareHead: "RABBIT", hareBody: "RABBIT", hareDye: "RABBIT", hareDresses: "RABBIT", hareSide: "RABBIT", hareSize: "RABBIT",
+    calendarSources: "TIME", calendarSync: "TIME", clockFormat: "TIME", clockDateFormat: "TIME",
+    osdEnabled: "CONTROL", mediaColorArt: "CONTROL", mediaScrollText: "CONTROL",
+    nightTemperature: "DISPLAYS", sleepLockLid: "POWER", timerKeepAwake: "POWER", reducedMotion: "ACCESSIBILITY",
+    clipboardPersist: "CAPTURE", downloadParallel: "DEFAULT APPS", adminEmbeddedTerminal: "DEFAULT APPS",
+    cartGamescope: "CART", cartGamescopeFull: "CART", cartGamescopeScale: "CART", cartGamescopeFps: "CART", cartGamescopeGames: "CART"
+}
+function pageOf(item) { return moved[item.key] || homes[item.group] || item.group }
+function page(name) { return homes[name] || name }       // a page by its name, or by the name of a group that lives on it
+
 // Pages that show something of their own besides (or instead of) rows, so they are listed even with no rows.
-var special = ["PANELS", "PRESETS", "PARTS", "MY CHANGES", "THEMES", "WALLPAPER", "COLORS", "NETWORK", "BLUETOOTH", "SOUND",
-    "DISPLAYS", "SHORTCUTS", "COMMANDS", "PLUGINS", "DEFAULT APPS", "PERMISSIONS", "TERMINAL APPS", "ICONS"]
+var special = ["PANELS", "PRESETS", "PARTS", "MY CHANGES", "WALLPAPER", "COLORS", "NETWORK", "BLUETOOTH", "SOUND",
+    "DISPLAYS", "SHORTCUTS", "COMMANDS", "DEFAULT APPS", "PERMISSIONS", "TERMINAL APPS", "ICONS"]
 
 // Material Design glyphs (Nerd Font code points).
 var pages = {
-    "ALERTS": { title: "Critical warnings", icon: 0xF0026, about: "What turns the bar's warning red and pins a card until you acknowledge it" },
     "PRESETS": { title: "Presets", icon: 0xF08B5, about: "Whole looks: colours, shapes, bar, dock and effects in one go" },
     "PARTS": { title: "Mix and match", icon: 0xF0558, about: "Take each part of the look from a different preset" },
     "MY CHANGES": { title: "My changes", icon: 0xF02DA, about: "Everything you set that differs from the preset" },
     "LOOK": { title: "Look", icon: 0xF027C, about: "How shell surfaces are built: style, transparency, shape, shadow and motion",
         sections: [
-            { title: "Style", keys: ["uiScale", "frameScale", "surfaceStyle", "checkerTrim", "iconStyle", "presetIcons", "iconTheme", "shellIconTheme", "meterStyle"] },
+            { title: "Style", keys: ["uiScale", "frameScale", "surfaceStyle", "checkerTrim", "meterStyle"], more: ["appearance", "tonal", "frost", "flatBorders", "scannerStyle", "liveGreen"] },
             { title: "Transparency", keys: ["opacityBar", "opacityDock", "opacityPanel", "opacityOverlay", "scrim"] },
-            { title: "Shape", keys: ["radius", "border", "gap", "pad"] },
+            { title: "Shape", keys: ["radius", "border", "gap", "pad"], more: ["cornerCut", "bevelDepth", "slabRule", "borderGradient", "borderDash"] },
             { title: "Shadow", keys: ["shadow", "shadowBlur", "shadowDy", "shadowColor"] },
             { title: "Corner marks", keys: ["brackets", "bracket", "bracketThickness"] },
             { title: "Motion", keys: ["motionStyle", "anim"] }
         ] },
-    "COLORS": { title: "Colours", icon: 0xF03D8, about: "The palette every shell surface is drawn with",
+    "COLORS": { title: "Colours and themes", icon: 0xF03D8, about: "The palette every shell surface is drawn with, and the applications that follow it",
+        words: "theme pack scheme terminal qt gtk",
         sections: [
-            { title: "Surfaces", keys: ["bg", "bgAlt", "bgRaised", "surface", "desktop"] },
+            { title: "Surfaces", keys: ["bg", "bgAlt", "bgRaised", "surface", "desktop"], more: ["panel", "bevelLight", "bevelDark", "edgeLight"] },
             { title: "Text", keys: ["fg", "fgDim", "fgFaint"] },
             { title: "Lines", keys: ["line", "lineDim"] },
-            { title: "Accents", keys: ["accent", "onAccent", "amber", "critical"] }
-        ] },
-    "TYPE": { title: "Fonts", icon: 0xF06D6, about: "Typefaces and sizes of the shell's text",
-        sections: [
-            { title: "Families", keys: ["font", "fontDisplay", "terminalFont"] },
-            { title: "Sizes", keys: ["fontSmall", "fontNormal", "fontLarge", "fontClock"] }
-        ] },
-    "THEMES": { title: "Themes", icon: 0xF050E, about: "Colour packs, and which applications follow them",
-        sections: [
+            { title: "Accents", keys: ["accent", "onAccent", "amber", "critical"], more: ["liveColor", "glowColor", "bracketInk", "auroraA", "auroraB"] },
             { title: "Application presets", keys: ["qtPreset", "gtkPreset"] },
             { title: "Applications that follow the theme", keys: ["themeToKde", "themeToTerminal", "themeToShell", "themeToZed"] },
-            { title: "Terminal", keys: ["terminalPalette"] }
+            { title: "Terminal", keys: ["terminalPalette", "presetFetch", "fastfetchProfile"] }
         ] },
-    "WALLPAPER": { title: "Wallpaper", icon: 0xF0976, about: "The picture behind everything" },
+    "WALLPAPER": { title: "Wallpaper", icon: 0xF0976, about: "The picture behind everything", words: "background picture pixel art" },
     "AMBIENCE": { title: "Effects", icon: 0xF0068, about: "Atmosphere layered over the desktop",
         sections: [
-            { title: "Screen", keys: ["crtEffects", "scanlineOpacity", "grainOpacity"] },
+            { title: "Screen", keys: ["crtEffects", "scanlineOpacity", "grainOpacity"], more: ["glow", "auroraOn", "auroraSpeed", "glitch"] },
             { title: "Text", keys: ["typewriter", "typewriterSpeed", "decrypt", "decryptSpeed"] },
             { title: "When idle", keys: ["idleFadeSeconds"] },
+            { title: "Snow on the desktop", keys: ["snowMode", "snowDensity", "snowCat"] },
+            { title: "Glass", keys: [], more: ["aeroGloss", "glassTint", "glassTintAlpha", "glassHighlightBand", "frameVariant", "blurFallback", "aeroGlowTint", "glowFromIcon", "aeroStartOrb", "jumpLists"] },
             { title: "Audio visualizer", keys: ["visualizer", "visualizerDesktop", "visualizerSize", "visualizerStyle"] }
         ] },
     "BAR": { title: "Bar", icon: 0xF06FB, about: "The panel along a screen edge: where it sits and what it holds",
         sections: [
             { title: "Layout", keys: ["desktopLayout", "barStyle", "barPosition", "barHeight", "barMargin"] },
-            { title: "Contents", keys: ["barModules", "barLabelStyle", "launcherDot", "statusLeds"] },
-            { title: "Tasks", keys: ["panelIconSize", "panelTaskLabels"] },
-            { title: "Clock", keys: ["clockFormat", "clockDateFormat"] },
+            { title: "Contents", keys: ["barModules", "barLabelStyle", "launcherDot", "statusLeds"], more: ["barAppName", "launcherLabel", "barIslands", "barRule", "ribs", "barCenterClock", "barClockOrnaments"] },
+            { title: "Tasks", keys: ["panelIconSize", "panelTaskLabels"], more: ["panelTasks", "panelTaskGroup", "panelTaskPins"] },
             { title: "Now playing", keys: ["mediaPosition", "mediaSpectrumPosition", "mediaTitleLimit"] }
         ] },
     "DOCK": { title: "Dock and launcher", icon: 0xF10A9, about: "The row of applications, and the menu that starts them",
         sections: [
-            { title: "Dock", keys: ["dockStyle", "dockVisibility", "dockHideDelay", "dockLayer", "dockPerDesktop", "dockRunning", "dockLabels"] },
-            { title: "Dock icons", keys: ["dockIconSize", "dockHoverScale", "dockBounce"] },
+            { title: "Dock", keys: ["dockStyle", "dockVisibility", "dockHideDelay", "dockLayer", "dockPerDesktop", "dockRunning", "dockLabels"], more: ["dockTiles"] },
+            { title: "Dock icons", keys: ["dockIconSize", "dockHoverScale", "dockBounce"], more: ["dockMagnify"] },
             { title: "Pinned applications", keys: ["dockPins", "dockPinsPerWorkspace"] },
-            { title: "Launcher", keys: ["launcherStyle", "launcherCorner", "launcherWidth", "launcherHeight", "launcherWideWidth", "launcherWideHeight", "launcherResults", "launcherScan", "launcherScanShows"] }
+            { title: "Launcher", keys: ["launcherStyle", "launcherCorner", "launcherWidth", "launcherHeight", "launcherWideWidth", "launcherWideHeight", "launcherResults", "launcherScan", "launcherScanShows"], more: ["launcherAnchored", "launcherAppsTab", "launcherDeckTiles", "launcherGridColumns", "launcherIconSize"] }
         ] },
-    "WORKSPACES": { title: "Workspaces", icon: 0xF11D9, about: "How many there are, what they are called and how the switcher draws them",
+    "WORKSPACES": { title: "Desktop and workspaces", icon: 0xF11D9, about: "What lies on the desktop, what a click there does, and how many workspaces there are",
+        words: "menu right click behaviour icons",
         sections: [
             { title: "Desktop icons", keys: ["desktopIconsOn", "desktopIconLabels", "desktopIconSize", "desktopIconSide", "desktopIconItems"] },
+            { title: "Clicks and hints", keys: ["desktopMenuItems", "desktopMiddleWindows", "desktopLeftClick", "desktopHints"] },
             { title: "Workspaces", keys: ["desktops", "workspaceNames"] },
             { title: "Groups", keys: ["workspaceGroupSize", "workspaceGroupNames", "workspaceColumns"] },
-            { title: "Switcher", keys: ["workspaceCellSize", "workspaceRadius", "workspaceBorder", "workspaceGap"] }
+            { title: "Switcher", keys: ["workspaceCellSize", "workspaceRadius", "workspaceBorder", "workspaceGap"], more: ["workspacePills"] }
         ] },
-    "CONTROL": { title: "Control centre", icon: 0xF1542, about: "The panel of quick toggles and system vitals",
-        sections: [{ title: "", keys: ["controlStyle", "controlScan"] }, { title: "Media", keys: ["mediaBrowsers"] }] },
-    "WINDOWS": { title: "Windows", icon: 0xF05B2, about: "Focus, placement and snapping of application windows" },
-    "BEHAVIOUR": { title: "Behaviour", icon: 0xF0CFD, about: "Notifications, window management, the screensaver and other habits of the shell",
+    "CONTROL": { title: "Control and media", icon: 0xF1542, about: "The panel of quick toggles, and how what is playing is shown", words: "osd volume brightness album",
         sections: [
-            { title: "Notifications", keys: ["notificationStyle", "notifTimeout", "notifMaxPopups", "notifHistoryMax", "notifMuted", "notificationColorImages", "notificationScrollable", "sonarNewHosts", "netAlertMbps", "supportNote"] },
-            { title: "Windows", keys: ["hyprLayout", "hyprGapsIn", "hyprGapsOut", "hyprBlur", "hyprAnimations", "hyprFollowMouse",
-                "wfTiling", "wfAnimations", "wfWobbly", "wfFollowFocus", "switcherStyle"] },
-            { title: "Desktop", keys: ["desktopMenuItems", "desktopMiddleWindows", "desktopHints", "reducedMotion", "wallpaperDetails"] },
-            { title: "Calendars", keys: ["calendarSources", "calendarSync"] },
-            { title: "Desktop snow", keys: ["snowMode", "snowDensity", "snowCat"] },
-            { title: "Desktop rabbit", keys: ["desktopHare", "hareName", "hareHead", "hareBody", "hareDye", "hareDresses", "hareSide", "hareSize"] },
-            { title: "Media and on-screen display", keys: ["osdEnabled", "mediaColorArt", "mediaScrollText"] },
-            { title: "Screensaver", keys: ["screensaverMinutes", "screensaverStyle", "screensaverText"] },
-            { title: "System", keys: ["nightTemperature", "sleepLockLid", "timerKeepAwake", "clipboardPersist", "downloadParallel", "adminEmbeddedTerminal"] }
+            { title: "", keys: ["controlStyle", "controlScan"], more: ["prefsPanes"] },
+            { title: "Media", keys: ["mediaBrowsers", "mediaColorArt", "mediaScrollText"] },
+            { title: "On the screen", keys: ["osdEnabled"] }
         ] },
-    "LOCK": { title: "Lock screen", icon: 0xF0341, about: "Lock timing, screen contents and the SDDM login theme",
+    "WINDOWS": { title: "Windows", icon: 0xF05B2, about: "Focus, placement, gaps and animations of application windows", words: "tiling snap focus alt tab behaviour",
+        sections: [
+            { title: "Focus", keys: ["focusPolicy", "hyprFollowMouse", "wfFollowFocus", "clickRaise"] },
+            { title: "Placement", keys: ["placement", "hyprLayout", "wfTiling", "hyprGapsIn", "hyprGapsOut", "borderSnap", "windowSnap", "desktopWrap"] },
+            { title: "Motion", keys: ["hyprAnimations", "wfAnimations", "wfWobbly", "animationSpeed", "hyprBlur"] },
+            { title: "Switching", keys: ["switcherStyle"] }
+        ] },
+    "NOTIFICATIONS": { title: "Notifications", icon: 0xF009A, about: "What pops up, for how long, and what may interrupt you", words: "alerts popup do not disturb critical behaviour",
+        sections: [
+            { title: "Cards", keys: ["notificationStyle", "notifTimeout", "notifMaxPopups", "notificationScrollable", "notificationColorImages", "notifHistoryMax"] },
+            { title: "Who may interrupt", keys: ["notifMuted", "sonarNewHosts", "netAlertMbps", "supportNote"] },
+            { title: "Critical warnings: red on the bar, and a card until you acknowledge it", keys: ["alertsEnabled", "alertBattery", "alertTemp", "alertDisk", "alertSmart", "alertOom", "alertUnits"] }
+        ] },
+    "RABBIT": { title: "Rabbit", icon: 0xF0907, about: "A rabbit on the desktop, with a burrow of its own under it", words: "hare pet tamagotchi",
+        sections: [
+            { title: "", keys: ["desktopHare", "hareName"] },
+            { title: "Clothes", keys: ["hareHead", "hareBody", "hareDye", "hareDresses"] },
+            { title: "Where it lives", keys: ["hareSide", "hareSize"] }
+        ] },
+    "LOCK": { title: "Lock and screensaver", icon: 0xF0341, about: "When the screen locks, what it shows then, and the login screen's theme", words: "idle behaviour",
         sections: [
             { title: "Locking", keys: ["autoLock", "lockTimeout", "lockOnResume"] },
-            { title: "On the lock screen", keys: ["lockFollowTheme", "lockShowMedia", "lockShowBattery", "lockShowNotifCount", "lockShowLayout"] }
+            { title: "On the lock screen", keys: ["lockFollowTheme", "lockShowMedia", "lockShowBattery", "lockShowNotifCount", "lockShowLayout", "lockScan"] },
+            { title: "Screensaver", keys: ["screensaverMinutes", "screensaverStyle", "screensaverText"] },
+            { title: "After logging in", keys: ["sessionRestore"] }
         ] },
-    "ICONS": { title: "Icons", icon: 0xF0766, about: "The icon theme, picked by what it looks like; one click sets it for the desktop and the shell" },
+    "ICONS": { title: "Icons and fonts", icon: 0xF0766, about: "The icon theme, picked by what it looks like, and the shell's typefaces", words: "type text size",
+        sections: [
+            { title: "Icons", keys: ["iconStyle", "presetIcons", "iconTheme", "shellIconTheme"] },
+            { title: "Typefaces", keys: ["font", "fontDisplay", "terminalFont"] },
+            { title: "Text sizes", keys: ["fontSmall", "fontNormal", "fontLarge", "fontClock"] }
+        ] },
     "NETWORK": { title: "Network", icon: 0xF05A9, about: "Wi-Fi, wired connections and VPN" },
     "BLUETOOTH": { title: "Bluetooth", icon: 0xF00AF, about: "Pair and connect wireless devices" },
     "SOUND": { title: "Sound", icon: 0xF057E, about: "Output and input devices and their volume" },
-    "DISPLAYS": { title: "Displays", icon: 0xF0379, about: "Resolution, scale, arrangement and night light" },
-    "POWER": { title: "Power", icon: 0xF0425, about: "Power profile and when the machine sleeps" },
+    "DISPLAYS": { title: "Displays", icon: 0xF0379, about: "Resolution, scale, arrangement and night light", sections: [{ title: "Night light", keys: ["nightTemperature"] }] },
+    "POWER": { title: "Power", icon: 0xF0425, about: "Power profile and when the machine sleeps", words: "battery lid suspend",
+        sections: [
+            { title: "", keys: ["powerProfile", "screenOff"] },
+            { title: "Sleep", keys: ["acSuspend", "batterySuspend", "lowBatterySuspend", "sleepLockLid", "timerKeepAwake"] }
+        ] },
     "INPUT": { title: "Keyboard and mouse", icon: 0xF097B, about: "Layouts, key repeat and the pointer",
         sections: [
             { title: "Keyboard", keys: ["layouts", "variants", "switchKey", "repeatDelay", "repeatRate", "numlock", "metaKey"] },
-            { title: "Mouse and pointer", keys: ["pointerSpeed", "mouseAccel", "scrollSpeed", "naturalScroll", "cursorTheme", "cursorSize", "doubleClick"] },
+            { title: "Mouse and pointer", keys: ["pointerSpeed", "mouseAccel", "scrollSpeed", "naturalScroll", "cursorTheme", "cursorSize", "doubleClick", "workspaceWrap"] },
             { title: "Touchpad", keys: ["gestures", "gestureFingers", "gestureUp", "gestureDown", "gesturePinchIn", "gesturePinchOut"] }
         ] },
     "SHORTCUTS": { title: "Shortcuts", icon: 0xF09FA, about: "Your own global key bindings" },
-    "SESSION": { title: "Session", icon: 0xF0009, about: "What happens when you log in",
+    "CART": { title: "CART", icon: 0xF0EB5, about: "The couch screen, for a gamepad and a television", words: "session login games gamescope couch",
         sections: [
-            { title: "CART, the couch screen", keys: ["cartAtStart", "cartPadGuide", "cartMusicKeeps"] }
+            { title: "", keys: ["cartAtStart", "cartPadGuide", "cartMusicKeeps"] },
+            { title: "Games", keys: ["cartGamescope", "cartGamescopeFull", "cartGamescopeScale", "cartGamescopeFps", "cartGamescopeGames"] }
         ] },
-    "TIME": { title: "Date and time", icon: 0xF0150, about: "Time zone and clock synchronisation" },
-    "LANGUAGE": { title: "Language", icon: 0xF05CA, about: "Regional formats and locale" },
-    "ACCESSIBILITY": { title: "Accessibility", icon: 0xF02E6, about: "Keyboard aids and visual cues" },
-    "DEFAULT APPS": { title: "Default apps", icon: 0xF03CB, about: "Which application opens links, mail, folders and files, and which terminal: picked from what is installed" },
+    "TIME": { title: "Date and language", icon: 0xF0150, about: "The clock, your calendars, the time zone and regional formats", words: "time locale region",
+        sections: [
+            { title: "Clock on the bar", keys: ["clockFormat", "clockDateFormat"] },
+            { title: "Calendars", keys: ["calendarSources", "calendarSync"] },
+            { title: "Time and region", keys: ["timezone", "ntp", "locale"] }
+        ] },
+    "ACCESSIBILITY": { title: "Accessibility", icon: 0xF02E6, about: "Keyboard aids and visual cues",
+        sections: [
+            { title: "Seeing", keys: ["reducedMotion", "visibleBell"] },
+            { title: "Keyboard", keys: ["stickyKeys", "slowKeys", "slowKeysDelay", "bounceKeys"] }
+        ] },
+    "DEFAULT APPS": { title: "Default apps", icon: 0xF03CB, about: "Which application opens links, mail, folders and files, and which terminal: picked from what is installed", words: "folders paths commands downloads",
+        sections: [
+            { title: "Commands: only for one that is in no menu", keys: ["terminal", "fileManager"] },
+            { title: "Folders", keys: ["notesDir", "downloadDir", "downloadParallel"] },
+            { title: "Administration", keys: ["adminEmbeddedTerminal"] }
+        ] },
     "TERMINAL APPS": { title: "Terminal apps", icon: 0xF018D, about: "Terminal programs as applications of their own, in this preset's look" },
     "PERMISSIONS": { title: "Permissions", icon: 0xF0483, about: "What apps were allowed or denied: pictures of the screen, the camera, your location and the like" },
-    "CAPTURE": { title: "Screenshots and recording", icon: 0xF0E51, about: "Where captures go and how they are made",
+    "CAPTURE": { title: "Capture and clipboard", icon: 0xF0E51, about: "Screenshots, recordings and what you copy", words: "screenshots recording gif",
         sections: [
             { title: "Screenshots", keys: ["screenshotDir", "screenshotText"] },
             { title: "Screen recording", keys: ["recordDir", "recordFps", "recordAudio"] },
-            { title: "Animated GIF", keys: ["gifWidth", "gifFps"] }
-        ] },
-    "PATHS": { title: "Apps and folders", icon: 0xF0256, about: "The applications and folders the shell opens",
-        sections: [
-            { title: "Commands (chosen in Default apps; here only for one that is in no menu)", keys: ["terminal", "fileManager"] },
-            { title: "Folders", keys: ["notesDir", "downloadDir"] }
+            { title: "Animated GIF", keys: ["gifWidth", "gifFps"] },
+            { title: "Clipboard", keys: ["clipboardPersist"] }
         ] },
     "STRATA": { title: "STRATA", icon: 0xF00ED, about: "The day journal: what it keeps of your day, and where your own words go" },
     "LOCKET": { title: "LOCKET", icon: 0xF0306, about: "The launcher's * search: how long a copied password stays. The program has its own settings, in its window" },
     "NOX": { title: "NOX", icon: 0xF011B, about: "The local agent: where its model runs and the folder it works in" },
     "PANELS": { title: "Panels", icon: 0xF0A1D, about: "Which panels the shell offers, their order, and which stay in the tray" },
     "RAVEN": { title: "RAVEN", icon: 0xF0A79, about: "Files between your computers on one network: nothing leaves it, nothing arrives unasked" },
-    "COMMANDS": { title: "Commands", icon: 0xF07B7, about: "Your own command blocks in the control centre" },
-    "PLUGINS": { title: "Plugins", icon: 0xF0A66, about: "Extensions for the shell" }
+    "COMMANDS": { title: "Commands and plugins", icon: 0xF07B7, about: "Your own command blocks in the control centre, and extensions for the shell", words: "extensions install add-ons" }
 }
 
 function title(group) { return pages[group] ? pages[group].title : group.charAt(0) + group.slice(1).toLowerCase() }
 function about(group) { return pages[group] ? pages[group].about : "" }
+function words(group) { return pages[group] && pages[group].words || "" }
 function icon(group) { return pages[group] ? String.fromCodePoint(pages[group].icon) : "" }
 function allGroups() {
     var out = []
@@ -164,6 +216,14 @@ function presetOf(item) {
 
 // Plain titles for the labels that name an implementation rather than what you see.
 var titles = {
+    hyprLayout: "Layout", hyprGapsIn: "Gap between windows", hyprGapsOut: "Gap at the screen edge", hyprBlur: "Blur behind windows",
+    hyprAnimations: "Window animations", hyprFollowMouse: "Focus follows the pointer",
+    wfTiling: "Tile windows", wfAnimations: "Window animations", wfWobbly: "Wobbly windows", wfFollowFocus: "Focus follows the pointer", switcherStyle: "Alt+Tab",
+    desktopHare: "Desktop rabbit", hareName: "Name", hareHead: "On its head", hareBody: "On its back", hareDye: "Colour of its clothes",
+    hareDresses: "It dresses itself", hareSide: "Side of the screen", hareSize: "Size",
+    cartGamescope: "Run games in gamescope", cartGamescopeFull: "Full screen", cartGamescopeScale: "Scaling", cartGamescopeFps: "Frame limit",
+    cartGamescopeGames: "Each game's own choice",
+    screensaverMinutes: "Starts after", screensaverText: "The bouncing word", snowMode: "Snow", nightTemperature: "Night light warmth",
     surfaceStyle: "Surface style", iconStyle: "Application icons", presetIcons: "Icons in one-colour presets", meterStyle: "Meters and sliders", motionStyle: "Motion style",
     scrim: "Dim behind overlays", brackets: "Corner marks", bracket: "Corner mark length", bracketThickness: "Corner mark thickness",
     anim: "Animation duration", desktopLayout: "Arrangement", barPosition: "Screen edge", barStyle: "Bar style",
@@ -289,11 +349,11 @@ function describe(item) {
 
 function searchText(item) {
     var d = describe(item)
-    return [item.label, item.key, item.group, title(item.group), d.title, d.note, presetOf(item)].join(" ").toLowerCase()
+    return [item.label, item.key, item.group, title(pageOf(item)), words(pageOf(item)), d.title, d.note, presetOf(item)].join(" ").toLowerCase()
 }
 
 // [{ title, items, extra }] for one page's visible items. Items listed in the page's sections come first, in that
-// order; the rest follow under "Other"; settings that came with a preset other than `current` close the page, folded.
+// order; a section's `more` are left to the last section while their preset is not the applied one; the rest follow under "Other"; settings that came with a preset other than `current` close the page, folded.
 function sectionsOf(group, items, current) {
     var page = pages[group] || {}
     var defs = page.sections || []
@@ -303,6 +363,11 @@ function sectionsOf(group, items, current) {
         for (var k = 0; k < defs[i].keys.length; k++) {
             var it = items.find(function (x) { return x.key === defs[i].keys[k] })
             if (it) { list.push(it); placed[it.key] = true }
+        }
+        var more = defs[i].more || []
+        for (var n = 0; n < more.length; n++) {
+            var own = items.find(function (x) { return x.key === more[n] && (presetOf(x) === "" || presetOf(x) === current) })
+            if (own) { list.push(own); placed[own.key] = true }
         }
         if (list.length) out.push({ title: defs[i].title, items: list, extra: false })
     }

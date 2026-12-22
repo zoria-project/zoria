@@ -126,7 +126,7 @@ Rectangle {
             Txt {
                 width: parent.width
                 visible: text !== ""
-                text: [row.showPage ? Pages.title(row.item.group) : "", row.reason !== "" ? row.reason : row.d.note].filter(s => s !== "").join("  ·  ")
+                text: [row.showPage ? Pages.title(Pages.pageOf(row.item)) : "", row.reason !== "" ? row.reason : row.d.note].filter(s => s !== "").join("  ·  ")
                 color: row.reason !== "" ? Theme.amber : Theme.fgDim
                 font.pixelSize: Math.max(9, Theme.fontSmall - 1)
                 wrapMode: Text.Wrap

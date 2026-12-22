@@ -24,13 +24,15 @@ FloatingPanel {
     minHeight: 380
     modern: true
 
-    property string group: aero && Settings.requestedDomain === "PRESETS" ? "AERO HOME" : Settings.requestedDomain
+    property string group: aero && Settings.requestedDomain === "PRESETS" ? "AERO HOME" : pageFor(Settings.requestedDomain)
+    function pageFor(domain) { return aero ? domain : Pages.page(domain) }
+    function on(name) { return !searching && group === pageFor(name) }      // the page that shows this group is open
     readonly property bool aeroHome: aero && group === "AERO HOME"
     property var backPages: []
     property var forwardPages: []
     property string previousPage: ""
     property Item firstNavItem: null                 // the first page in the sidebar: where Tab goes from the search
-    Component.onCompleted: { previousPage = group; Settings.shownPage = group }
+    Component.onCompleted: { previousPage = group; Settings.shownPage = group; unfold(group) }
     property bool restoringPage: false
     function travel(backward) {
         const source = backward ? backPages : forwardPages
@@ -47,7 +49,7 @@ FloatingPanel {
         target: Settings
         function onDomainRequested(domain) {
             root.searchQuery = ""
-            root.group = domain
+            root.group = root.pageFor(domain)
         }
     }
     onGroupChanged: {
@@ -58,6 +60,7 @@ FloatingPanel {
         }
         previousPage = group
         searchQuery = ""
+        unfold(group)
         settingsScroll.contentY = 0
     }
     Shortcut { sequence: "Alt+Left"; enabled: root.aero; onActivated: root.travel(true) }
@@ -69,7 +72,12 @@ FloatingPanel {
     function openSchemes() {
         Quickshell.execDetached(["sh", "-c", "mkdir -p \"$1\" && exec sh \"$2\" \"$1\"", "sh", (Quickshell.env("XDG_DATA_HOME") || Quickshell.env("HOME") + "/.local/share") + "/color-schemes", Quickshell.shellPath("scripts/open-folder.sh")])
     }
-    function pageShown(g) { return Pages.special.indexOf(g) >= 0 || Settings.itemsOf(g).some(i => !i.editorOnly && Settings.shown(i)) }
+    // the settings of a page: a group in the Control Panel, else what settingsPages.js puts there
+    function itemsOn(g) { return aero ? Settings.itemsOf(g) : Settings.schema.filter(i => Pages.pageOf(i) === g) }
+    function pageShown(g) { return Pages.special.indexOf(g) >= 0 || itemsOn(g).some(i => !i.editorOnly && Settings.shown(i)) }
+    // the category that is unfolded in the sidebar: the open page's, or the one you unfold
+    property string unfolded: "Appearance"
+    function unfold(page) { const c = Pages.categories.find(c => c.title !== "" && c.groups.indexOf(page) >= 0); if (c) unfolded = c.title }
     readonly property var navCategories: Pages.categories
         .map(c => ({ title: c.title, groups: c.groups.filter(g => root.pageShown(g)) }))
         .filter(c => c.groups.length > 0)
@@ -77,7 +85,7 @@ FloatingPanel {
     // how many settings of each page differ from the applied preset: the sidebar's dots and each page's reset
     readonly property var changedGroups: {
         const m = {}
-        for (const i of Settings.schema) if (!i.editorOnly && Settings.shown(i) && Settings.differs(i)) m[i.group] = (m[i.group] || 0) + 1
+        for (const i of Settings.schema) if (!i.editorOnly && Settings.shown(i) && Settings.differs(i)) { const p = root.aero ? i.group : Pages.pageOf(i); m[p] = (m[p] || 0) + 1 }
         return m
     }
     readonly property int changedTotal: Object.keys(changedGroups).reduce((n, g) => n + changedGroups[g], 0)
@@ -117,21 +125,21 @@ FloatingPanel {
     }
     readonly property var pageMatches: {
         if (!searching) return []
-        const aliases = { NETWORK: "wifi ethernet internet vpn connection", SOUND: "audio volume microphone speakers devices mixer", BLUETOOTH: "pair devices wireless", DISPLAYS: "monitor resolution scale refresh brightness night", PLUGINS: "extensions install add-ons", POWER: "battery energy suspend sleep idle", LOCK: "security password inactivity lock" }
+        const aliases = { NETWORK: "wifi ethernet internet vpn connection", SOUND: "audio volume microphone speakers devices mixer", BLUETOOTH: "pair devices wireless", DISPLAYS: "monitor resolution scale refresh brightness night", POWER: "battery energy suspend sleep idle", LOCK: "security password inactivity lock" }
         const tokens = searchQuery.toLowerCase().trim().split(/\s+/)
-        return leafGroups.filter(g => tokens.every(t => (g + " " + Pages.title(g) + " " + Pages.about(g) + " " + (aliases[g] || "")).toLowerCase().indexOf(t) >= 0))
+        return leafGroups.filter(g => tokens.every(t => (g + " " + Pages.title(g) + " " + Pages.about(g) + " " + (aliases[g] || "") + " " + Pages.words(g)).toLowerCase().indexOf(t) >= 0))
     }
     // what the page shows as rows, in sections; search results are sections too, one per page
     readonly property var pageSections: {
         if (aero) return []
         if (searching) {
             const by = {}
-            for (const i of matchingSettings) (by[i.group] = by[i.group] || []).push(i)
+            for (const i of matchingSettings) { const p = Pages.pageOf(i); (by[p] = by[p] || []).push(i) }
             const order = leafGroups.concat(Object.keys(by).filter(g => leafGroups.indexOf(g) < 0))
             return order.filter(g => by[g]).map(g => ({ title: Pages.title(g), items: by[g], extra: false }))
         }
         if (["PRESETS", "SHORTCUTS", "PARTS", "MY CHANGES"].indexOf(group) >= 0) return []
-        return Pages.sectionsOf(group, Settings.itemsOf(group).filter(i => !i.editorOnly && Settings.shown(i)), Config.presetName)
+        return Pages.sectionsOf(group, itemsOn(group).filter(i => !i.editorOnly && Settings.shown(i)), Config.presetName)
     }
     // what a page needs said before its settings
     readonly property string pageNote: group === "LOCK" ? (Compositor.nativeSession ? "Session locking uses hyprlock. Inactivity and locking before sleep are managed by the desktop idle service."
@@ -143,9 +151,8 @@ FloatingPanel {
             + "into the generated Hyprland / Wayfire part and applied straight away; what you leave alone stays as your compositor has it."
             : "these are KDE's own settings (kcminputrc, kxkbrc) written as your user and applied straight away — "
             + "nothing here needs a password, and nothing system-wide is touched. That is the admin panel's job.")
-        : group === "LOOK" ? (Compositor.hyprland ? "opacity is plain alpha; Hyprland blurs what is behind the glass presets' surfaces."
-            : "opacity is plain alpha: a layer-shell client cannot ask the compositor to blur what is behind it here, "
-            + "so there is no blur to turn on.")
+        : group === "LOOK" ? (Compositor.hyprland ? "What is behind the glass presets' surfaces is blurred by Hyprland."
+            : "Transparent surfaces show what is behind them as it is: this session has no blur for them.")
         : ""
     Shortcut { sequence: "Ctrl+F"; onActivated: (root.aero ? searchInput : navSearch).forceActiveFocus() }
     // as in KDE's settings, typing goes straight into the search when the window opens
@@ -167,9 +174,9 @@ FloatingPanel {
         const k = ev.key
         // A modifier on its own is not a shortcut KWin can register. Bare Meta is a
         // different mechanism entirely (KWin's "modifier only" shortcut) and lives in
-        // TUNER → INPUT, so say that instead of silently ignoring the key.
+        // Settings → Keyboard and mouse, so say that instead of silently ignoring the key.
         if (k === Qt.Key_Meta || k === Qt.Key_Super_L || k === Qt.Key_Super_R) {
-            captureHint = "Meta on its own is not a shortcut — set it in INPUT → “Meta alone opens”"
+            captureHint = "Meta on its own is not a shortcut — set it in Keyboard and mouse → “Meta alone opens”"
             return ""
         }
         if (k === Qt.Key_Control || k === Qt.Key_Alt || k === Qt.Key_Shift
@@ -232,7 +239,7 @@ FloatingPanel {
 
         // ----------------------------------------------------------- groups
         Box {
-            Layout.preferredWidth: root.aero ? 180 : 212
+            Layout.preferredWidth: root.aero ? 180 : 230
             Layout.fillHeight: true
             color: Theme.bgAlt
             radius: Theme.radius
@@ -328,21 +335,23 @@ FloatingPanel {
                                 id: category
                                 required property var modelData
                                 width: navigation.width
-                                Txt {
+                                readonly property bool open: modelData.title === "" || root.unfolded === modelData.title
+                                SettingsCategory {
                                     visible: category.modelData.title !== ""
-                                    leftPadding: 14
-                                    topPadding: 12
-                                    bottomPadding: 3
-                                    text: category.modelData.title
-                                    color: Theme.fgFaint
-                                    font.pixelSize: Theme.fontSmall
-                                    font.bold: true
+                                    x: 6
+                                    width: navigation.width - 12
+                                    title: category.modelData.title
+                                    open: category.open
+                                    pages: category.modelData.groups.length
+                                    changed: category.modelData.groups.some(g => (root.changedGroups[g] || 0) > 0)
+                                    onToggled: root.unfolded = open ? "" : title
                                 }
                                 Repeater {
                                     model: category.modelData.groups
                                     Rectangle {
                                         id: navItem
                                         required property string modelData
+                                        visible: category.open
                                         readonly property bool current: !root.searching && root.group === modelData
                                         x: 6
                                         width: navigation.width - 12
@@ -515,7 +524,7 @@ FloatingPanel {
                         label: "Reset page"
                         confirm: true
                         confirmLabel: "Reset " + root.pageChanges + (root.pageChanges === 1 ? " setting?" : " settings?")
-                        onClicked: Settings.restoreGroup(root.group)
+                        onClicked: root.aero ? Settings.restoreGroup(root.group) : Settings.restoreGroup(root.group, root.itemsOn(root.group).map(i => i.key))
                     }
                 }
 
@@ -634,7 +643,7 @@ FloatingPanel {
                 // ----------------------------------------------------------- whole looks
                 LaterPage {
                     width: rows.width
-                    here: root.aero && !root.searching && root.group === "PRESETS"
+                    here: root.aero && root.on("PRESETS")
                     sourceComponent: Rectangle {
                         id: presetPicker
                         implicitHeight: 48
@@ -682,7 +691,7 @@ FloatingPanel {
                 }
                 LaterPage {
                     width: rows.width
-                    here: root.aero && !root.searching && root.group === "PRESETS"
+                    here: root.aero && root.on("PRESETS")
                     sourceComponent: RowLayout {
                         spacing: 6
                         Rectangle {
@@ -727,7 +736,7 @@ FloatingPanel {
                 }
                 Txt {
                     width: rows.width
-                    visible: root.aero && !root.searching && root.group === "PRESETS" && Settings.presetStatus !== ""
+                    visible: root.aero && root.on("PRESETS") && Settings.presetStatus !== ""
                     text: Settings.presetStatus
                     color: Theme.fgDim
                     font.pixelSize: 10
@@ -735,7 +744,7 @@ FloatingPanel {
 
                 LaterPage {
                     width: rows.width
-                    here: root.aero && !root.searching && root.group === "PRESETS" && root.presetListOpen
+                    here: root.aero && root.on("PRESETS") && root.presetListOpen
                     sourceComponent: Column {
                         spacing: 2
                         Repeater {
@@ -797,7 +806,7 @@ FloatingPanel {
                 }
                 Txt {
                     width: rows.width
-                    visible: root.aero && !root.searching && root.group === "PRESETS"
+                    visible: root.aero && root.on("PRESETS")
                     wrapMode: Text.Wrap
                     color: Theme.fgFaint
                     font.pixelSize: 10
@@ -807,25 +816,25 @@ FloatingPanel {
 
                 Loader {
                     width: rows.width
-                    active: !root.searching && root.group === "LOCK"
+                    active: root.on("LOCK")
                     visible: active
                     sourceComponent: Component { LoginTheme {} }
                 }
-                LaterPage { width: rows.width; here: !root.aero && !root.searching && root.group === "PRESETS"; sourceComponent: PresetGallery {} }
+                LaterPage { width: rows.width; here: !root.aero && root.on("PRESETS"); sourceComponent: PresetGallery {} }
 
                 // ----------------------------------------------------------- parts and my changes
-                LaterPage { width: rows.width; here: !root.searching && root.group === "PARTS"; sourceComponent: PartsPage {} }
-                LaterPage { width: rows.width; here: !root.searching && root.group === "PANELS"; sourceComponent: PanelsPage {} }
-                LaterPage { width: rows.width; here: !root.searching && root.group === "DEFAULT APPS"; sourceComponent: DefaultAppsPage {} }
-                LaterPage { width: rows.width; here: !root.searching && root.group === "TERMINAL APPS"; sourceComponent: TerminalAppsPage {} }
-                LaterPage { width: rows.width; here: !root.searching && root.group === "PERMISSIONS"; sourceComponent: ConsentsPage {} }
-                LaterPage { width: rows.width; here: !root.searching && root.group === "DOCK"; sourceComponent: PinsPicker {} }
-                Loader { width: rows.width; active: !root.searching && root.group === "INPUT"; visible: active; sourceComponent: KeyboardLayouts {} }      // the layouts, by name
-                LaterPage { width: rows.width; here: !root.searching && root.group === "MY CHANGES"; sourceComponent: ChangesPage {} }
+                LaterPage { width: rows.width; here: root.on("PARTS"); sourceComponent: PartsPage {} }
+                LaterPage { width: rows.width; here: root.on("PANELS"); sourceComponent: PanelsPage {} }
+                LaterPage { width: rows.width; here: root.on("DEFAULT APPS"); sourceComponent: DefaultAppsPage {} }
+                LaterPage { width: rows.width; here: root.on("TERMINAL APPS"); sourceComponent: TerminalAppsPage {} }
+                LaterPage { width: rows.width; here: root.on("PERMISSIONS"); sourceComponent: ConsentsPage {} }
+                LaterPage { width: rows.width; here: root.on("DOCK"); sourceComponent: PinsPicker {} }
+                Loader { width: rows.width; active: root.on("INPUT"); visible: active; sourceComponent: KeyboardLayouts {} }      // the layouts, by name
+                LaterPage { width: rows.width; here: root.on("MY CHANGES"); sourceComponent: ChangesPage {} }
                 // starting over, the one thing that forgets the preset too
                 LaterPage {
                     width: rows.width
-                    here: !root.aero && !root.searching && root.group === "MY CHANGES"
+                    here: !root.aero && root.on("MY CHANGES")
                     sourceComponent: Rectangle {
                         implicitHeight: startOver.implicitHeight + 24
                         radius: Theme.radius
@@ -865,20 +874,20 @@ FloatingPanel {
                 // ----------------------------------------------------------- custom CONTROL blocks
                 LaterPage {
                     width: rows.width
-                    here: !root.searching && root.group === "COMMANDS"
+                    here: root.on("COMMANDS")
                     sourceComponent: ControlBlockEditor {
                     }
                 }
 
-                Loader { width: rows.width; active: !root.searching && root.group === "COLORS"; visible: active; sourceComponent: OwnPalettes {} }      // your own, kept by name
+                Loader { width: rows.width; active: root.on("COLORS"); visible: active; sourceComponent: OwnPalettes {} }      // your own, kept by name
                 // the catalogue of colour schemes, looked through and installed from here (opened by "Find more…")
-                Loader { width: rows.width; active: root.browsingColours && !root.searching && root.group === "COLORS"; visible: active
+                Loader { width: rows.width; active: root.browsingColours && root.on("COLORS"); visible: active
                          sourceComponent: CatalogueBrowser { kind: "colours"; onInstalled: if (schemePage.item) schemePage.item.refresh() } }
 
                 // ----------------------------------------------------------- colour import
                 LaterPage {
                     width: rows.width
-                    here: root.aero && !root.searching && root.group === "COLORS"
+                    here: root.aero && root.on("COLORS")
                     sourceComponent: Row {
                         spacing: 6
                         Btn { label: "IMPORT KDE SCHEME"; fontSize: 10; onClicked: Settings.importPalette("kde") }
@@ -896,7 +905,7 @@ FloatingPanel {
 
                 LaterPage {
                     width: rows.width
-                    here: !root.aero && !root.searching && root.group === "COLORS"
+                    here: !root.aero && root.on("COLORS")
                     sourceComponent: SettingCard {
                         SettingAction {
                             title: "Import a palette"
@@ -906,7 +915,7 @@ FloatingPanel {
                         }
                         SettingAction {
                             title: "More colour schemes"
-                            note: "Browse the community catalogue; a scheme saved into the schemes folder shows in the list above"
+                            note: "Browse the community catalogue; a scheme saved into the schemes folder shows in the list below"
                             Btn { label: root.browsingColours ? "Close the catalogue" : "Find more…"; active: root.browsingColours; onClicked: root.browsingColours = !root.browsingColours }
                             Btn { label: "Schemes folder"; onClicked: root.openSchemes() }
                         }
@@ -916,7 +925,7 @@ FloatingPanel {
                 // ----------------------------------------------------------- the desktop picture: the preset's or yours
                 LaterPage {
                     width: rows.width
-                    here: !root.searching && root.group === "WALLPAPER"
+                    here: root.on("WALLPAPER")
                     sourceComponent: SettingCard {
                         SettingAction {
                             title: "Desktop picture"
@@ -940,7 +949,7 @@ FloatingPanel {
                 // ----------------------------------------------------------- your picture (CONTROL's greeting, the launcher)
                 LaterPage {
                     width: rows.width
-                    here: !root.searching && root.group === "LOOK"
+                    here: root.on("LOOK")
                     sourceComponent: SettingCard {
                         SettingAction {
                             title: "Your picture"
@@ -959,8 +968,9 @@ FloatingPanel {
                 // ----------------------------------------------------------- every icon theme, by its own pictures
                 LaterPage {
                     width: rows.width
-                    here: !root.searching && root.group === "ICONS"
+                    here: root.on("ICONS")
                     sourceComponent: IconThemeGallery {
+                        brief: root.aero ? 0 : 6
                     }
                 }
 
@@ -968,15 +978,16 @@ FloatingPanel {
                 LaterPage {
                     id: schemePage
                     width: rows.width
-                    here: !root.searching && root.group === "COLORS"
+                    here: root.on("COLORS")
                     sourceComponent: KdeSchemeGallery {
+                        brief: root.aero ? 0 : 6
                     }
                 }
 
                 // ----------------------------------------------------------- colour packs
                 LaterPage {
                     width: rows.width
-                    here: !root.aero && !root.searching && root.group === "THEMES"
+                    here: !root.aero && root.on("THEMES")
                     sourceComponent: Column {
                         spacing: 6
                         Txt { leftPadding: 2; text: "Colour pack"; color: Theme.fgDim; font.pixelSize: Theme.fontSmall; font.bold: true }
@@ -1004,7 +1015,7 @@ FloatingPanel {
                                 spacing: 4
                                 bottomPadding: 12
                                 Repeater {
-                                    model: !root.aero && root.group === "THEMES" && root.themeListOpen ? Themes.packs : []
+                                    model: !root.aero && root.on("THEMES") && root.themeListOpen ? Themes.packs : []
                                     Btn {
                                         required property var modelData
                                         label: modelData.name
@@ -1031,7 +1042,7 @@ FloatingPanel {
                 }
                 LaterPage {
                     width: rows.width
-                    here: root.aero && !root.searching && root.group === "THEMES"
+                    here: root.aero && root.on("THEMES")
                     sourceComponent: Column {
                         spacing: 6
 
@@ -1046,7 +1057,7 @@ FloatingPanel {
                             spacing: 4
                             visible: root.themeListOpen
                             Repeater {
-                                model: root.group === "THEMES" && root.themeListOpen ? Themes.packs : []
+                                model: root.on("THEMES") && root.themeListOpen ? Themes.packs : []
                                 Btn {
                                     required property var modelData
                                     label: modelData.name
@@ -1144,7 +1155,7 @@ FloatingPanel {
                 }
                 LaterPage {
                     width: rows.width
-                    here: !root.aero && !root.searching && root.group === "WALLPAPER"
+                    here: !root.aero && root.on("WALLPAPER")
                     sourceComponent: SettingCard {
                         SettingAction {
                             title: Wallpaper.current !== "" ? Wallpaper.current.split("/").pop() : "No wallpaper"
@@ -1158,7 +1169,7 @@ FloatingPanel {
                 }
                 LaterPage {
                     width: rows.width
-                    here: root.aero && !root.searching && root.group === "WALLPAPER"
+                    here: root.aero && root.on("WALLPAPER")
                     sourceComponent: Column {
                         spacing: 6
 
@@ -1193,7 +1204,7 @@ FloatingPanel {
 
                 LaterPage {
                     width: rows.width
-                    here: !root.searching && root.group === "PLUGINS"
+                    here: root.on("PLUGINS")
                     sourceComponent: PluginManager {
                     }
                 }
@@ -1376,7 +1387,7 @@ FloatingPanel {
 
                 LaterPage {
                     width: rows.width
-                    here: !root.aero && !root.searching && root.group === "WALLPAPER"
+                    here: !root.aero && root.on("WALLPAPER")
                     sourceComponent: Column {
                         spacing: 6
                         topPadding: 4
@@ -1397,7 +1408,7 @@ FloatingPanel {
                 // ----------------------------------------------------------- shortcuts
                 LaterPage {
                     width: rows.width
-                    here: !root.searching && root.group === "SHORTCUTS"
+                    here: root.on("SHORTCUTS")
                     sourceComponent: Item {
                         implicitHeight: visible ? (root.aero ? keys.implicitHeight : ownKeys.implicitHeight) : 0
                         focus: root.capturing !== -1
@@ -1652,14 +1663,13 @@ FloatingPanel {
                 }
                 Txt {
                     width: rows.width
-                    visible: root.searching || (!root.aeroHome && root.group !== "PERMISSIONS" && root.group !== "TERMINAL APPS" && (root.aero || (root.group !== "PRESETS" && root.group !== "SHORTCUTS" && root.group !== "PARTS" && root.group !== "MY CHANGES")))
+                    visible: root.aero ? root.searching || (!root.aeroHome && root.group !== "PERMISSIONS" && root.group !== "TERMINAL APPS") : root.on("MY CHANGES")
                     wrapMode: Text.Wrap
                     color: Theme.fgFaint
                     font.pixelSize: root.aero ? 10 : Math.max(9, Theme.fontSmall - 1)
                     text: root.aero ? "changes apply immediately and live in " + Quickshell.statePath("settings.json")
                         + "  ·  anything not listed here is still in config/Config.qml and config/Theme.qml"
-                        : "Changes apply at once and are kept in " + Quickshell.statePath("settings.json")
-                        + ". Anything not listed here is in config/Config.qml and config/Theme.qml."
+                        : "Changes apply at once and are kept in " + Quickshell.statePath("settings.json").replace(Quickshell.env("HOME") + "/", "~/")
                 }
                 Item { width: 1; height: 8 }
             }

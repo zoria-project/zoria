@@ -1,7 +1,7 @@
 """How long Settings takes to open: from the shell's order to its window on the screen, on one page after another
 (services/Panels.qml, app.qml, modules/panels/SettingsPanel.qml). In a private Wayfire session.
 
-    python3 tests/settings_start.py [ROUNDS] [PAGE...]
+    python3 tests/settings_start.py [ROUNDS] [PAGE...] [--pages] [--preset=NAME]     (--pages: a picture of every page)
 """
 import re
 import subprocess
@@ -19,9 +19,10 @@ LIMIT = 1.5        # seconds, the quickest of the rounds: what else the machine 
 
 def main():
     rounds = int(sys.argv[1]) if len(sys.argv) > 1 else 5
-    pages = [a for a in sys.argv[2:] if a != "--pages"] or ["BEHAVIOUR", "PRESETS", "MY CHANGES"]
+    pages = [a for a in sys.argv[2:] if not a.startswith("--")] or ["BEHAVIOUR", "PRESETS", "MY CHANGES"]
     bad = 0
-    with session("GHOST") as env:
+    preset = next((a.split("=", 1)[1] for a in sys.argv if a.startswith("--preset=")), "GHOST")
+    with session(preset) as env:
         def call(*a):
             return subprocess.run(["qs", "-p", str(ROOT), "ipc", "call", *a], env=env, capture_output=True, text=True, timeout=20).stdout.strip()
 
@@ -71,7 +72,7 @@ def main():
         print(("ok    " if again else "FAIL  ") + "opened again right after closing, it is there", flush=True)
         if "--pages" in sys.argv:
             import json
-            shots = ROOT / ".work/shots/settings"
+            shots = ROOT / ".work/shots" / ("settings" if preset == "GHOST" else "settings-" + preset.lower())
             shots.mkdir(parents=True, exist_ok=True)
             source = (ROOT / "modules/settings/settingsPages.js").read_text()
             names = [n for part in re.findall(r"groups: \[(.*?)\]", source, re.S) for n in json.loads("[" + part.strip().rstrip(",") + "]")]

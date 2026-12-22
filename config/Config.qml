@@ -426,7 +426,7 @@ Singleton {
     // a word about support (services/Support.qml, ROADMAP 202): one notification every six months, never in the first month
     property bool supportNote: true
 
-    // 7.7 default: CART as the default interface (install.sh's "Interface" page, Settings → Session). cartAtStart opens
+    // 7.7 default: CART as the default interface (install.sh's "Interface" page, Settings → Apps → CART). cartAtStart opens
     // CART when the session starts (leaving it reaches the desktop); cartPadGuide lets the pad's guide button open CART
     // from the desktop (zoria-cart pad --guide; on when CART is the default interface).
     property bool cartAtStart: false

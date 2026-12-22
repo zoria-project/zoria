@@ -355,8 +355,8 @@ else say "${D}given on the command line: $preset${N}"; fi
 # ---------------------------------------------------------------------------------------------- 3. the interface
 # The desktop, or CART first (services/Cart.qml): the couch screen for a gamepad and a television, for people coming from
 # a Steam Deck or a Steam Machine (ROADMAP Open work 7.7). On a Valve machine CART is the suggestion; with no one to ask
-# (--yes) it is the desktop. CART first sets config.cartAtStart and config.cartPadGuide; Settings → Session changes both.
-iface_about="The desktop, or CART first: the couch screen for a gamepad and a television, as on a Steam Deck. Leaving CART reaches the desktop. Settings → Session changes it any time."
+# (--yes) it is the desktop. CART first sets config.cartAtStart and config.cartPadGuide; Settings → CART changes both.
+iface_about="The desktop, or CART first: the couch screen for a gamepad and a television, as on a Steam Deck. Leaving CART reaches the desktop. Settings → CART changes it any time."
 title "3. How the session starts" "$iface_about"
 device=$(cat /sys/class/dmi/id/sys_vendor /sys/class/dmi/id/product_name /sys/class/dmi/id/product_family 2>/dev/null | tr 'A-Z\n' 'a-z ')
 [ -n "${ZORIA_DMI:-}" ] && device=$(printf '%s' "$ZORIA_DMI" | tr 'A-Z' 'a-z')
@@ -390,7 +390,7 @@ else
     fi
 fi
 if [ "$interface" = cart ]; then iface_plan="CART first: the session opens on the couch screen, leaving it reaches the desktop; the pad's guide button opens it again"
-else iface_plan="the desktop (Settings → Session can start in CART instead)"; fi
+else iface_plan="the desktop (Settings → CART can start in CART instead)"; fi
 # Waking from the pad (ROADMAP 187): a root udev rule lets a USB gamepad's port wake the computer, never a mouse or a
 # keyboard. CART first brings it; on the desktop only --pad-wake does. The setup installs it with the other root steps.
 [ "$interface" = cart ] && pad_wake=1

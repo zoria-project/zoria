@@ -257,7 +257,7 @@ BarPopup {
             width: parent.width
             wrapMode: Text.Wrap
             text: Agenda.error !== "" ? Agenda.error
-                : Agenda.sources === 0 ? "No calendars found. Events from Evolution, Thunderbird or khal show here (Settings → Behaviour → calendars)."
+                : Agenda.sources === 0 ? "No calendars found. Events from Evolution, Thunderbird or khal show here (Settings → Date and language → calendars)."
                 : "Nothing on this day."
             color: Theme.fgFaint
             font.pixelSize: Theme.fontSmall

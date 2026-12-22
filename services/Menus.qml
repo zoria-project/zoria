@@ -112,7 +112,7 @@ Singleton {
             else if (key === "reload") rows = [{ label, action: "ui:reload" }]
             else if (key === "settings") rows = [{ label, run: () => Settings.openDomain("PRESETS") }]
             else if (key === "arrange") rows = [{ label, run: () => DeskWidgets.enter(root.screen ? root.screen.name : "") }]
-            else if (key === "edit") rows = [{ label, run: () => Settings.openDomain("BEHAVIOUR") }]
+            else if (key === "edit") rows = [{ label, run: () => Settings.openDomain("WORKSPACES") }]
             else if (key === "files") rows = [{ label, run: () => Icons.openFolder(Quickshell.env("HOME")) }]
             else if (key === "windows") rows = windowEntries(true)
             else if (key === "workspaces") rows = [{ label, action: "ui:workspaces" }]

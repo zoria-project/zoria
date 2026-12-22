@@ -17,6 +17,10 @@ ColumnLayout {
     property var themes: []
     property string filter: ""
     property bool loading: false
+    property int brief: 0                 // above 0: only so many, the current one first, until "Show all" or a filter
+    property bool all: false
+    readonly property bool cut: brief > 0 && !all && filter === "" && shown.length > brief
+    readonly property var firstOnes: shown.filter(t => t.theme === current).concat(shown.filter(t => t.theme !== current)).slice(0, brief)
     readonly property var names: ["folder", "firefox", "utilities-terminal", "preferences-system", "system-file-manager", "accessories-text-editor"]
     readonly property var shown: themes.filter(t => filter === "" || t.label.toLowerCase().indexOf(filter.toLowerCase()) >= 0)
     readonly property string current: Config.shellIconTheme !== "" ? Config.shellIconTheme : String(Settings.kde.iconTheme || "")
@@ -98,7 +102,7 @@ ColumnLayout {
         Layout.fillWidth: true
         spacing: 10
         Repeater {
-            model: root.shown
+            model: root.cut ? root.firstOnes : root.shown
             Rectangle {
                 id: card
                 required property var modelData
@@ -173,4 +177,5 @@ ColumnLayout {
         color: Theme.fgDim
         font.pixelSize: Theme.fontSmall
     }
+    Btn { visible: root.cut || (root.brief > 0 && root.all); label: root.cut ? "Show all " + root.shown.length : "Show fewer"; onClicked: root.all = !root.all }
 }

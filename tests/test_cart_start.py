@@ -157,9 +157,9 @@ def main():
             check(s.get("active") is False, f"a reload of the shell does not open CART again ({s.get('active')})")
             s = wait(lambda s: s.get("guide") is True, 6)
             check(s.get("guide") is True, "after the reload the guide button is listened for again")
-            # Settings → System → Session: both switches, set from the Settings application
+            # Settings → Apps → CART: both switches, set from the Settings application
             qs("panel", "domain", "SESSION")
-            check(until(lambda: settings_app("shown") == "SESSION"), f"Settings opens on the Session page ({settings_app('shown')!r})")
+            check(until(lambda: settings_app("shown") == "CART"), f"Settings opens on the CART page ({settings_app('shown')!r})")
             check(settings_app("get", "config.cartPadGuide") == "true" and settings_app("get", "config.cartAtStart") == "true",
                   "the page has both CART switches, on")
             time.sleep(1.5)

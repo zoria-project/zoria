@@ -16,6 +16,9 @@ ColumnLayout {
     property var schemes: []
     property string filter: ""
     property bool loading: false
+    property int brief: 0                 // above 0: only so many until "Show all" or a filter; what follows on the page stays near
+    property bool all: false
+    readonly property bool cut: brief > 0 && !all && filter === "" && shown.length > brief
     readonly property var shown: schemes.filter(s => filter === "" || s.name.toLowerCase().indexOf(filter.toLowerCase()) >= 0)
     readonly property int cardW: 176
     readonly property int cardH: 116
@@ -90,7 +93,7 @@ ColumnLayout {
         Layout.fillWidth: true
         spacing: 10
         Repeater {
-            model: root.shown
+            model: root.cut ? root.shown.slice(0, root.brief) : root.shown
             Item {
                 id: card
                 required property var modelData
@@ -196,4 +199,5 @@ ColumnLayout {
             }
         }
     }
+    Btn { visible: root.cut || (root.brief > 0 && root.all); label: root.cut ? "Show all " + root.shown.length : "Show fewer"; onClicked: root.all = !root.all }
 }

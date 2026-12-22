@@ -1236,9 +1236,10 @@ Singleton {
         else reset(item)
     }
     // every differing knob of one settings page at once; "revert" undoes it like a preset
-    function restoreGroup(group) {
+    // `keys`: the settings of a page that gathers them from several groups (settingsPages.js); without it a whole group
+    function restoreGroup(group, keys) {
         if (forward("restoreGroup", arguments)) return true
-        const list = schema.filter(i => i.group === group && !i.editorOnly && shown(i) && differs(i))
+        const list = schema.filter(i => (keys ? keys.indexOf(i.key) >= 0 : i.group === group) && !i.editorOnly && shown(i) && differs(i))
         if (!list.length) return
         presetHistory = [fullState()].concat(presetHistory).slice(0, 10)
         bulk = true

@@ -1,7 +1,7 @@
 // Support.qml — a word about support, twice a year (ROADMAP 202; README "Support"). ZORIA is free; once every six
 // months one notification says where to buy its maker a coffee, with OPEN and "Not again". Never in the first month
 // of use (the first start is written down, $XDG_STATE_HOME/zoria/support.json), never more than once in half a year,
-// and Settings → Desktop → Behaviour turns it off (config.supportNote).
+// and Settings → Desktop → Notifications turns it off (config.supportNote).
 pragma Singleton
 import QtQuick
 import Quickshell

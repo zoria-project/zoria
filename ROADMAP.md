@@ -3019,3 +3019,11 @@ GLOAM (58, 60) are outside this count.
      212); what changes is how it looks and how quickly a thing is found in it. First an inventory of the pages as they are:
      what is there twice, what sits on the wrong page, which names say nothing. Then mockups in two or three presets, the
      user picks, then code. No setting is removed and no key renamed without the user's word for each.
+     **Done 2026-12-22** (the user picked A of three, "porządek w tym samym oknie"): the same window, put in order.
+     - The sidebar: Presets, Mix and match, My changes, then five headings, one unfolded at a time, so it needs no scrolling.
+     - "Behaviour" is gone: its settings went to Windows, Notifications, Lock and screensaver, Rabbit, Desktop and workspaces
+       and so on. Themes joined Colours, Fonts joined Icons, Language and the calendars joined Date, Plugins joined Commands.
+     - A page gathers settings from several groups (`settingsPages.js`: `homes`, `moved`, `pageOf`); keys, values and the saved
+       file are as they were, and the old names of pages still open the right one. CIRRUS's Control Panel is unchanged.
+     - The galleries of colour schemes and icon themes show six until asked for all; the note about config files is gone.
+     Tests: `tests/test_settings_pages.py`, `tests/settings_start.py --pages`, `tests/keyboard_settings.py`.
