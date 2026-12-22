@@ -2825,6 +2825,11 @@ GLOAM (58, 60) are outside this count.
     - **What cannot.** llama-server and Ollama send no tensors. Numbers inside a cell would be invented, so none are
       shown; the walk through the layers is drawn from the measured time of a token and says that it is a drawing. Real
       values would need a llama.cpp of our own with its evaluation callback: a separate question, not part of this.
+    - **Picked (the user, 2026-12-22, of six): one layer to scale.** On the left x and Q, K, V, O; beside them gate, up and
+      down, every rectangle in its true proportion; a white line walks through the one being multiplied. At the edge a
+      strip of the layers, wide enough to read at a glance (22 px, the user: "a slightly bigger side strip"), and below
+      the context's fill. The figures: tokens a second from the server, multiplications a token from the shapes. It
+      says that the walk is a drawing, and how much slower than the machine.
     - Quiet, like the other three views; still when nothing is computed, and when animations are off. It must not take
       time from the model: a few frames a second, nothing on the graphics card while the model is there.
     Checks: the shapes read from a small GGUF made by the test, a server that is not local (no file: only the pace is
