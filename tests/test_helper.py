@@ -460,6 +460,8 @@ class SessionCommon(unittest.TestCase):
                 self.assertEqual(sorted(f.name for f in ask.iterdir()), sorted(spelled))
                 self.assertIn("chooser_cmd=/usr/lib/zoria/zoria-portal screen\n", (ask / desktop).read_text())
                 run = lambda: self.sh(f"zoria_portals {desktop}", {"PATH": os.environ["PATH"], "ZORIA_BASE_CONFIG_HOME": d, "ZORIA_PORTAL_FILE": f"{d}/zoria.portal"})
+                self.sh(f"zoria_portals {desktop}", {"PATH": os.environ["PATH"], "ZORIA_BASE_CONFIG_HOME": d, **none})     # the package gone: so is its question
+                self.assertEqual(list(ask.iterdir()), [])
                 (ask / desktop).write_text("[screencast]\nmax_fps=30\n")
                 run()
                 self.assertEqual((ask / desktop).read_text(), "[screencast]\nmax_fps=30\n")

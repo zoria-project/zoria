@@ -2791,7 +2791,13 @@ GLOAM (58, 60) are outside this count.
     an app and for your own region keys, instead of slurp (still used when the shell does not answer). An app that wants
     pictures without pointing is asked about once by the system first (Screenshot version 2). Hyprland's own portal
     keeps its own question. Tests: `tests/shot_picker.py`, `tests/portal_screens.py` (the real portal, wlr, PipeWire).
-    **Still open:** the rest of the list above (Notification, Inhibit, Account, Access: the "Allow" window is GTK's).
+    **Fifth part, 2026-12-22** (three looks shown; the user picked the window that explains, with a list in Settings):
+    **Access**. INDEX asks (`--choose consent`, `files_askconsent.hpp`): what the app gets, that it is for good, where to
+    take it back. Measured: the system keeps every answer, and a window closed without one as a "no" that is never asked
+    again, so Settings → System → **Permissions** (`services/Consents.qml`, `ConsentsPage.qml`, `zoria-helper consents`)
+    lists the refusals too; Remove makes it ask again. Tests: `tests/permissions_page.py`, `test_portal.py`,
+    `portal_screens.py`.
+    **Still open:** the rest of the list above (Notification, Inhibit, Account).
 
 205. **Done (INDEX 6150d22, d775695). INDEX: bigger on Ctrl++, and a key name that says what it is** (the user, 2026-12-20: "trzeba dodać jeszcze
     większe skalowanie na +", after asking what Ctrl++ means). Both in `~/Projects/index`, then `vendor-index.sh`.

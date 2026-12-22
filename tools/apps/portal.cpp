@@ -16,6 +16,9 @@
 //   Screenshot    a screen, a window or an area pointed at on the desktop itself (zoria-helper labwc screenshot-for,
 //                 modules/shot); the whole desktop unasked only once the system has your permission for that app.
 //                 PickColor goes on to xdg-desktop-portal-wlr.
+//   Access        may an app do this (pictures without pointing, the camera, your location, the wallpaper): INDEX's
+//                 window (zoria-files --choose consent) says what the app gets and for how long. The system keeps the
+//                 answer, a closed window as a no; Settings → Permissions lists them and takes them back.
 //   ScreenCast    xdg-desktop-portal-wlr's, handed on call by call; ours is the question, INDEX's window with the
 //                 name of who asks (zoria-files --choose screen). Refused there, nothing is shared.
 //
@@ -50,6 +53,7 @@
 static const char* const Name = "org.freedesktop.impl.portal.desktop.zoria";
 static const char* const Path = "/org/freedesktop/portal/desktop";
 static const char* const Wlr = "org.freedesktop.impl.portal.desktop.wlr";       // who shares the screen (xdg-desktop-portal-wlr)
+static const char* const Gtk = "org.freedesktop.impl.portal.desktop.gtk";
 static const char* const Cast = "org.freedesktop.impl.portal.ScreenCast";
 static const char* const Shot = "org.freedesktop.impl.portal.Screenshot";
 
@@ -152,7 +156,8 @@ static QVariantMap optionsOf(const QVariant& v) {
                 while (!inner.atEnd()) { QByteArray b; inner >> b; while (b.endsWith('\0')) b.chop(1); names << QString::fromUtf8(b); }
                 inner.endArray();
                 x = names;
-            } else continue;                                         // choices and the like: not used
+            } else if (key == "choices") x = true;                   // that there are some
+            else continue;
         }
         m.insert(key, x);
     }
@@ -260,6 +265,8 @@ public:
 <method name="SelectSources"><arg type="o" name="handle" direction="in"/><arg type="o" name="session_handle" direction="in"/><arg type="s" name="app_id" direction="in"/><arg type="a{sv}" name="options" direction="in"/><arg type="u" name="response" direction="out"/><arg type="a{sv}" name="results" direction="out"/></method>
 <method name="Start"><arg type="o" name="handle" direction="in"/><arg type="o" name="session_handle" direction="in"/><arg type="s" name="app_id" direction="in"/><arg type="s" name="parent_window" direction="in"/><arg type="a{sv}" name="options" direction="in"/><arg type="u" name="response" direction="out"/><arg type="a{sv}" name="results" direction="out"/></method>
 <property name="AvailableSourceTypes" type="u" access="read"/><property name="AvailableCursorModes" type="u" access="read"/><property name="version" type="u" access="read"/></interface>
+<interface name="org.freedesktop.impl.portal.Access">
+<method name="AccessDialog"><arg type="o" name="handle" direction="in"/><arg type="s" name="app_id" direction="in"/><arg type="s" name="parent_window" direction="in"/><arg type="s" name="title" direction="in"/><arg type="s" name="subtitle" direction="in"/><arg type="s" name="body" direction="in"/><arg type="a{sv}" name="options" direction="in"/><arg type="u" name="response" direction="out"/><arg type="a{sv}" name="results" direction="out"/></method></interface>
 <interface name="org.zoria.Portal"><method name="ChooseScreen"><arg type="s" name="output" direction="out"/></method></interface>)";
     }
 
@@ -315,6 +322,7 @@ public:
             return true;
         }
         if (member == "Screenshot" && a.size() == 4) { picture(msg, bus, a[0].value<QDBusObjectPath>().path(), a[1].toString(), optionsOf(a[3])); return true; }
+        if (member == "AccessDialog" && a.size() == 7) { consent(msg, bus, a); return true; }
         if (member == "PickColor") { forward(msg, bus); return true; }
         if (iface == Cast && a.size() >= 4) { cast(msg, bus, a[0].value<QDBusObjectPath>().path(), a[1].value<QDBusObjectPath>().path(), a[2].toString()); return true; }
         if (member == "ChooseScreen") { chooseScreen(msg); return true; }
@@ -344,6 +352,25 @@ public:
         });
     }
 
+    // ---- may an app do this --------------------------------------------------------------------------------------------
+    // What it is about is told by the picture the system names: its words are translated, that is not. The body is there
+    // when the answer is kept ("can be changed at any time from the privacy settings"). 0 yes, 1 no, 2 not answered.
+    void consent(const QDBusMessage& msg, const QDBusConnection& bus, const QVariantList& a) {
+        const QString handle = a[0].value<QDBusObjectPath>().path(), from = a[1].toString(), body = a[5].toString();
+        const QVariantMap options = optionsOf(a[6]);
+        if (options.contains("choices")) { forward(msg, bus, {}, Gtk); return; }       // a question with settings of its own: none today, GTK shows them
+        static const std::map<QString, QString> kinds{{"applets-screenshooter-symbolic", "pictures"}, {"camera-web-symbolic", "camera"},
+                                                      {"find-location-symbolic", "location"}, {"preferences-desktop-wallpaper-symbolic", "wallpaper"}};
+        const auto kind = kinds.find(options.value("icon").toString());
+        msg.setDelayedReply(true);
+        QStringList args{"--choose", "consent", "--title", a[3].toString(), "--subtitle", a[4].toString(), "--body", body, "--from-name", programName(from, handle)};
+        if (kind != kinds.end()) args << "--about" << kind->second;
+        if (!body.isEmpty()) args << "--lasting";
+        started(msg, bus, handle, chooser(), args, [](int code, const QStringList& lines) {
+            return Answer{code == 0 && lines.value(0) == "allow" ? 0u : code == 0 && lines.value(0) == "deny" ? 1u : 2u, {}};
+        });
+    }
+
     // ---- a screen shared -----------------------------------------------------------------------------------------------
     // The sharing itself is xdg-desktop-portal-wlr's: every call is handed on to it and its answers come back as they
     // are. In between because it does not say who asks: it runs "zoria-portal screen" to have a screen chosen
@@ -353,9 +380,9 @@ public:
     QPointer<QProcess> asker;               // the window open for the first of them
     quint64 calls = 0;
 
-    void forward(const QDBusMessage& msg, const QDBusConnection&, const std::function<void(const QDBusMessage&)>& after = {}) {
+    void forward(const QDBusMessage& msg, const QDBusConnection&, const std::function<void(const QDBusMessage&)>& after = {}, const char* to = Wlr) {
         msg.setDelayedReply(true);
-        QDBusMessage m = QDBusMessage::createMethodCall(Wlr, msg.path(), msg.interface(), msg.member());
+        QDBusMessage m = QDBusMessage::createMethodCall(to, msg.path(), msg.interface(), msg.member());
         m.setArguments(msg.arguments());
         auto* w = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(m, INT_MAX));
         QObject::connect(w, &QDBusPendingCallWatcher::finished, w, [=] {

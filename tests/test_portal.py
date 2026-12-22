@@ -5,6 +5,7 @@ Settings: the preset dark or light and its accent read through the portal, and a
 FileChooser: INDEX (offscreen, choosing by itself) answering a file, a folder, a picture and a cancel, saving a
 name with the app's types, several files at once, and SaveFiles' folder.
 AppChooser: a link handed to the system by an app, INDEX asked which program, and that program started with it."""
+import json
 import os
 import shutil
 import subprocess
@@ -207,10 +208,32 @@ class Portal(unittest.TestCase):
         out = self.session("echo 'pick:two,always,open' > pick.txt\n" + opened(1, "{}") + opened(2, "{}") + "echo 'pick:one,open' > pick.txt\n" + opened(3, "{'ask': <true>}") + "cat started\n")
         self.assertEqual(out.split(), ["1", "1", "2", "two", "zoriatest://1", "two", "zoriatest://2", "one", "zoriatest://3"], out)
 
+    @unittest.skipUnless(FILES.exists(), "needs bin/zoria-files (scripts/build-apps.sh)")
+    def test_consent_is_asked_once_kept_listed_and_taken_back(self):
+        t = self.tmp
+        (t / "portals/zoriatest-portals.conf").write_text("[preferred]\ndefault=zoria\norg.freedesktop.impl.portal.Lockdown=none\n")
+        self.chooser()
+        (t / "choose.sh").write_text((t / "choose.sh").read_text().replace("--choose-for-test", "--consent-for-test"))
+        helper = ROOT / "bin/zoria-helper"
+        ask = ("gdbus call --session --dest org.freedesktop.portal.Desktop --object-path /org/freedesktop/portal/desktop --method org.freedesktop.portal.Camera.AccessCamera '{}' >/dev/null; "
+               "sleep 1.2; echo \"$(wc -l < args.log) $(" + str(helper) + " consents list)\"\n")
+        forget = (f"app=$({helper} consents list | sed 's/.*\"app\": *\"\\([^\"]*\\)\".*/\\1/'); {helper} consents remove devices camera \"$app\"; echo \"removed $? $({helper} consents list)\"\n")
+        out = self.session("echo allow > pick.txt\n" + ask + ask + forget + "echo deny > pick.txt\n" + ask + forget + "echo esc > pick.txt\n" + ask + ask
+                           + f"{helper} consents remove documents x y 2>/dev/null; echo \"other $?\"\n").splitlines()
+        rows = lambda line: [(c["id"], c["allowed"]) for c in json.loads(line[line.index("["):])]
+        self.assertEqual([(ln.split()[0], rows(ln)) for ln in out[:2]], [("1", [("camera", True)])] * 2, out)         # asked once, the second time not
+        self.assertTrue(out[2].startswith("removed 0 []"), out)
+        self.assertEqual((out[3].split()[0], rows(out[3])), ("2", [("camera", False)]), out)                          # taken back: asked again
+        self.assertTrue(out[4].startswith("removed 0 []"), out)
+        self.assertEqual([(ln.split()[0], rows(ln)) for ln in out[5:7]], [("3", [("camera", False)])] * 2, out)        # closed: the system keeps a no
+        self.assertEqual(out[7], "other 2")
+        asked = (t / "args.log").read_text()
+        self.assertIn("--about camera --lasting", asked)
+
     def test_the_portal_files_name_the_backend(self):
         portal = (ROOT / "integrations/portal/zoria.portal").read_text()
         self.assertIn("DBusName=org.freedesktop.impl.portal.desktop.zoria", portal)
-        self.assertIn("org.freedesktop.impl.portal.Settings;org.freedesktop.impl.portal.FileChooser;org.freedesktop.impl.portal.AppChooser;org.freedesktop.impl.portal.Screenshot;org.freedesktop.impl.portal.ScreenCast;", portal)
+        self.assertIn("org.freedesktop.impl.portal.Settings;org.freedesktop.impl.portal.FileChooser;org.freedesktop.impl.portal.AppChooser;org.freedesktop.impl.portal.Screenshot;org.freedesktop.impl.portal.ScreenCast;org.freedesktop.impl.portal.Access;", portal)
         service = (ROOT / "integrations/portal/org.freedesktop.impl.portal.desktop.zoria.service").read_text()
         self.assertIn("Exec=/usr/lib/zoria/zoria-portal", service)
         self.assertIn("SystemdService=xdg-desktop-portal-zoria.service", service)

@@ -128,7 +128,7 @@ zoria_portals() {
     _rv_old=$(printf '[preferred]\ndefault=gtk\norg.freedesktop.impl.portal.ScreenCast=%s\norg.freedesktop.impl.portal.Screenshot=%s\norg.freedesktop.impl.portal.Secret=gnome-keyring' "$_rv_cast" "$_rv_cast")
     _rv_own=""
     [ -e "${ZORIA_PORTAL_FILE:-/usr/share/xdg-desktop-portal/portals/zoria.portal}" ] &&
-        _rv_own='org.freedesktop.impl.portal.Settings=zoria;gtk\norg.freedesktop.impl.portal.FileChooser=zoria;gtk\norg.freedesktop.impl.portal.AppChooser=zoria;gtk\n'
+        _rv_own='org.freedesktop.impl.portal.Settings=zoria;gtk\norg.freedesktop.impl.portal.FileChooser=zoria;gtk\norg.freedesktop.impl.portal.AppChooser=zoria;gtk\norg.freedesktop.impl.portal.Access=zoria;gtk\n'
     # screens: ZORIA asks (which screen, by whom; what a picture is of), wlr shares. Hyprland's own portal asks by itself
     # -- when the installed portal can: a checkout newer than the package would else name a chooser that answers nothing,
     # and no screen could be shared
@@ -136,6 +136,10 @@ zoria_portals() {
         grep -q 'portal\.ScreenCast' "${ZORIA_PORTAL_FILE:-/usr/share/xdg-desktop-portal/portals/zoria.portal}"; then
         _rv_cast="zoria;wlr"
         zoria_screen_question
+    else                                                       # the package went back or went away: its question goes too
+        for _rv_f in "$ZORIA_BASE_CONFIG_HOME"/xdg-desktop-portal-wlr/*; do
+            [ -f "$_rv_f" ] && head -n 1 "$_rv_f" | grep -q "^# ZORIA's question" && rm -f "$_rv_f"
+        done
     fi
     for _rv_name in $_rv_names; do
         _rv_f="$_rv_dir/$_rv_name-portals.conf"

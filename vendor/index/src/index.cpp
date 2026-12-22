@@ -23,6 +23,7 @@
 //   index       --complete TEXT                       what the path field would offer for this text, as JSON
 //   index       --properties PATH                     what Properties says about it, as JSON
 //   index       --set-icon ICON FOLDER                give the folder an icon of its own ("" for the usual one)
+//   index       --choose consent [--about KIND] [--lasting] [--from-name NAME] …   may an app do this (files_askconsent.hpp)
 //   index       --choose screen [--from APP-ID] [--from-name NAME]   which screen an app may see (files_askscreen.hpp)
 //   index       --choose program [--mime TYPE] [--for FILE-OR-LINK] [--from APP] [ID...]     which program opens it: its id
 // What is remembered ($XDG_CONFIG_HOME/index/index.json; zoria/index.json in ZORIA): pinned folders, the view, hidden files, what was opened here.
@@ -47,6 +48,7 @@
 #include "files_drive.hpp"
 #include "files_openwith.hpp"
 #include "files_askscreen.hpp"
+#include "files_askconsent.hpp"
 
 #include <QAbstractItemView>
 #include <QAction>
@@ -5982,6 +5984,37 @@ static int askScreen(const QStringList& args) {
     return 0;
 }
 
+static int askConsent(const QStringList& args) {
+    askconsent::Question q;
+    QString steps, shot;
+    bool testing = false;
+    for (int i = 0; i < args.size(); ++i) {
+        auto next = [&] { return i + 1 < args.size() ? args[++i] : QString(); };
+        if (args[i] == "--choose") next();
+        else if (args[i] == "--about") q.about = next();
+        else if (args[i] == "--lasting") q.lasting = true;
+        else if (args[i] == "--from-name") q.who = next();
+        else if (args[i] == "--title") q.title = next();
+        else if (args[i] == "--subtitle") q.subtitle = next();
+        else if (args[i] == "--body") q.body = next();
+        else if (args[i] == "--shot") shot = next();
+        else if (args[i] == "--consent-for-test") steps = next(), testing = true;
+    }
+    const apptheme::Theme t = apptheme::load();
+    questionIcons(t);
+    askconsent::Asker win(q, t);
+    if (testing || !shot.isEmpty()) {
+        win.drive(steps);
+        if (!shot.isEmpty()) { win.show(); QApplication::processEvents(); return win.grab().save(shot) ? 0 : 1; }
+        if (win.answer().isEmpty()) { printf("%s\n", QJsonDocument(win.state()).toJson(QJsonDocument::Compact).constData()); return 1; }
+    } else {
+        win.holdOff(600);
+        if (win.exec() != QDialog::Accepted || win.answer().isEmpty()) return 1;
+    }
+    printf("%s\n", qPrintable(win.answer()));
+    return 0;
+}
+
 static int askProgram(const QStringList& args) {
     openwith::Ask ask;
     QString steps, shot;
@@ -6032,6 +6065,7 @@ int main(int argc, char** argv) {
 
     if (const int i = int(app.arguments().indexOf("--choose")); i > 0 && app.arguments().value(i + 1) == "program") return askProgram(app.arguments().mid(1));
     else if (i > 0 && app.arguments().value(i + 1) == "screen") return askScreen(app.arguments().mid(1));
+    else if (i > 0 && app.arguments().value(i + 1) == "consent") return askConsent(app.arguments().mid(1));
 
     QString target;
     QString selectPath;

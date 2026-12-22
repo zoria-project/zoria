@@ -9,7 +9,7 @@ var names = {
     NETWORK: "Network", SOUND: "Sound", BLUETOOTH: "Bluetooth devices",
     DISPLAYS: "Display", POWER: "Power", WINDOWS: "Window behavior",
     SESSION: "Startup and session", TIME: "Date and Time", LANGUAGE: "Region and Language",
-    ACCESSIBILITY: "Accessibility", "DEFAULT APPS": "Default Apps", INPUT: "Keyboard and Mouse",
+    ACCESSIBILITY: "Accessibility", "DEFAULT APPS": "Default Apps", PERMISSIONS: "App permissions", INPUT: "Keyboard and Mouse",
     BEHAVIOUR: "Desktop behavior", LOCK: "Lock screen", CAPTURE: "Screen capture",
     PATHS: "Personal folders", NOX: "Local agent", STRATA: "Day journal", LOCKET: "Passwords and keys", COMMANDS: "Commands",
     PLUGINS: "Desktop extensions", SHORTCUTS: "Keyboard shortcuts"
@@ -19,7 +19,7 @@ var categories = [
     ["NETWORK", "BLUETOOTH"],
     ["DISPLAYS", "SOUND", "INPUT", "ACCESSIBILITY", "SHORTCUTS"],
     ["PRESETS", "WALLPAPER", "COLORS", "TYPE", "LOOK", "THEMES", "AMBIENCE", "BAR", "DOCK", "WORKSPACES"],
-    ["DEFAULT APPS", "PLUGINS", "PATHS", "COMMANDS", "CAPTURE", "NOX", "STRATA", "LOCKET"],
+    ["DEFAULT APPS", "PERMISSIONS", "PLUGINS", "PATHS", "COMMANDS", "CAPTURE", "NOX", "STRATA", "LOCKET"],
     ["TIME", "LANGUAGE"]
 ]
 function title(key) { return names[key] || key }

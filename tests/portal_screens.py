@@ -72,10 +72,10 @@ def main():
                 time.sleep(0.05)
             return False
 
-        def question():
+        def question(title="Share a screen"):
             v = wf("window-rules/list-views")
             v = v if isinstance(v, list) else v.get("views", [])
-            return next((w for w in v if w.get("title") == "Share a screen" and w.get("mapped")), None)
+            return next((w for w in v if w.get("title") == title and w.get("mapped")), None)
 
         def picking():
             out = subprocess.run(["qs", "-p", str(ROOT), "ipc", "call", "screenshot", "pickState"], env=env, capture_output=True, text=True).stdout
@@ -200,9 +200,16 @@ def main():
             until(lambda: "r" in got)
             check(got.get("r", (None,))[0] == 1, f"Esc: cancelled, no picture ({got.get('r')})")
             got = ask("org.freedesktop.portal.Screenshot", "Screenshot", lambda t: GLib.Variant("(sa{sv})", ("", opts(t, interactive=GLib.Variant("b", False)))))
-            time.sleep(2.5)
-            subprocess.run(["grim", str(shots / "portal-shot-unasked.png")], env=env)
-            check("r" not in got, f"one wanted without pointing is not simply given: the system asks first ({got.get('r')}, {picking()})")
+            check(until(lambda: question("Take pictures of the screen")) and "r" not in got, f"one wanted without pointing is not simply given: you are asked first ({got.get('r')}, {picking()})")
+            time.sleep(1)
+            subprocess.run(["grim", str(shots / "portal-consent.png")], env=env)
+            key("KEY_ENTER")
+            until(lambda: "r" in got)
+            code, res = got.get("r", (None, {}))
+            f = Path(GLib.filename_from_uri(res["uri"])[0]) if res.get("uri", "").startswith("file:") else None
+            check(code == 0 and f and png_size(f) == (2560, 720), f"Allow: the whole desktop, both screens ({code}, {f and png_size(f)})")
+            got = ask("org.freedesktop.portal.Screenshot", "Screenshot", lambda t: GLib.Variant("(sa{sv})", ("", opts(t, interactive=GLib.Variant("b", False)))))
+            check(until(lambda: "r" in got) and got["r"][0] == 0 and not question("Take pictures of the screen"), "and the next one without a question, as the window said")
             check(wlr.poll() is None, "wlr is alive after all of it")
         except (GLib.Error, KeyError, TypeError) as e:
             check(False, f"it went through ({type(e).__name__}: {e})")

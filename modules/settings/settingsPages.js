@@ -9,13 +9,13 @@ var categories = [
     { title: "Appearance", groups: ["LOOK", "COLORS", "ICONS", "TYPE", "THEMES", "WALLPAPER", "AMBIENCE"] },
     { title: "Desktop", groups: ["BAR", "DOCK", "WORKSPACES", "CONTROL", "WINDOWS", "BEHAVIOUR", "LOCK"] },
     { title: "Devices", groups: ["NETWORK", "BLUETOOTH", "SOUND", "DISPLAYS", "POWER", "INPUT"] },
-    { title: "System", groups: ["SHORTCUTS", "SESSION", "ALERTS", "TIME", "LANGUAGE", "ACCESSIBILITY", "DEFAULT APPS", "CAPTURE"] },
+    { title: "System", groups: ["SHORTCUTS", "SESSION", "ALERTS", "TIME", "LANGUAGE", "ACCESSIBILITY", "DEFAULT APPS", "PERMISSIONS", "CAPTURE"] },
     { title: "Apps", groups: ["PANELS", "PATHS", "NOX", "STRATA", "LOCKET", "RAVEN", "COMMANDS", "PLUGINS"] }
 ]
 
 // Pages that show something of their own besides (or instead of) rows, so they are listed even with no rows.
 var special = ["PANELS", "PRESETS", "PARTS", "MY CHANGES", "THEMES", "WALLPAPER", "COLORS", "NETWORK", "BLUETOOTH", "SOUND",
-    "DISPLAYS", "SHORTCUTS", "COMMANDS", "PLUGINS", "DEFAULT APPS", "ICONS"]
+    "DISPLAYS", "SHORTCUTS", "COMMANDS", "PLUGINS", "DEFAULT APPS", "PERMISSIONS", "ICONS"]
 
 // Material Design glyphs (Nerd Font code points).
 var pages = {
@@ -122,6 +122,7 @@ var pages = {
     "LANGUAGE": { title: "Language", icon: 0xF05CA, about: "Regional formats and locale" },
     "ACCESSIBILITY": { title: "Accessibility", icon: 0xF02E6, about: "Keyboard aids and visual cues" },
     "DEFAULT APPS": { title: "Default apps", icon: 0xF03CB, about: "Which application opens links, mail, folders and files, and which terminal: picked from what is installed" },
+    "PERMISSIONS": { title: "Permissions", icon: 0xF0483, about: "What apps were allowed or denied: pictures of the screen, the camera, your location and the like" },
     "CAPTURE": { title: "Screenshots and recording", icon: 0xF0E51, about: "Where captures go and how they are made",
         sections: [
             { title: "Screenshots", keys: ["screenshotDir", "screenshotText"] },
