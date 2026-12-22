@@ -77,28 +77,6 @@ PanelWindow {
         MouseArea { id: area; anchors.fill: parent; anchors.margins: -4; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: act.clicked() }
     }
 
-    component Rack: Flow {
-        id: rack
-        property var pieces: []
-        property string worn: ""
-        property string key: ""
-        width: 352
-        spacing: 16
-        Repeater {
-            model: rack.pieces
-            Act {
-                required property string modelData
-                readonly property bool on: rack.worn === modelData
-                text: modelData
-                font.bold: false
-                opacity: on || activeFocus ? 1 : 0.65
-                Accessible.checked: on
-                onClicked: Settings.setConfig(rack.key, modelData)
-                Rectangle { visible: parent.on; y: 19; width: parent.width; height: 2; color: root.cream }
-            }
-        }
-    }
-
     Item { id: land; y: root.sky; width: parent.width; height: root.deep }      // where clicks land: it stays put while the earth slides in
     FocusScope {
         id: body
@@ -174,9 +152,9 @@ PanelWindow {
                     spacing: 6
                     Word { font.pixelSize: 16; font.bold: true; text: "Wardrobe" }
                     Word { color: root.wall; font.pixelSize: 12; font.bold: true; text: "HEAD" }
-                    Rack { pieces: Shape.HEADWEAR; key: "hareHead"; worn: Config.hareHead }
+                    HareRack { width: parent.width; pieces: Shape.HEADWEAR; key: "hareHead"; worn: Config.hareHead }
                     Word { color: root.wall; font.pixelSize: 12; font.bold: true; text: "BACK" }
-                    Rack { pieces: Shape.BODYWEAR; key: "hareBody"; worn: Config.hareBody }
+                    HareRack { width: parent.width; pieces: Shape.BODYWEAR; key: "hareBody"; worn: Config.hareBody }
                     Act {
                         text: (Config.hareDresses ? "■" : "□") + "  let it dress itself"
                         font.bold: false
