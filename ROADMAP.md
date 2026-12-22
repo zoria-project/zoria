@@ -3097,3 +3097,9 @@ GLOAM (58, 60) are outside this count.
        with the progress. At the end it is a shell, which goes to the burrow as finds do today, and a click opens the folder.
      - Both work by themselves while the rabbit is on, are not seen in full screen, and save nothing but the kind of the find. The
        rabbit keeps the clothes it has on; the sou'wester in the drawing belongs to 3.
+227. **Done 2026-12-22. One rare crash of the shell less** (a private session's shell fell at 19:34:55; found in the round after). The
+     crash dump names the place: `QQmlDelegateModel::event` of Qt 6.12.1 freed an entry of its list twice, for the Repeater in
+     `components/ShadowRings.qml` under a box of the bar. It did not come back in 40 starts on crowded cores nor outside the shell,
+     so it is a race in Qt that is not proven gone, only this place of it. The rings are now made by hand, without a Repeater,
+     and only once the shadow is seen: before, every box of every preset carried fourteen hidden rings for a glow that two kinds of
+     surface show. The picture is the same to the pixel. Test: `tests/test_qml_rules.py`.

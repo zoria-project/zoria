@@ -222,6 +222,12 @@ class ShellLockRules(unittest.TestCase):
         self.assertNotRegex(lock, r"console\.(log|warn|error|info)")
         self.assertNotRegex((ROOT / "components/GhostScan.qml").read_text(), r"console\.|text:\s*ShellLock\.entry\b")
 
+    def test_the_shadows_rings_are_made_by_hand_and_only_when_seen(self):
+        """A Repeater made fourteen hidden rings in every box, and Qt 6.12 fell in its list of them (a crash on 2026-12-22)."""
+        code = re.sub(r"//.*", "", (ROOT / "components/ShadowRings.qml").read_text())
+        self.assertNotIn("Repeater", code)
+        self.assertIn("if (!made || !visible) return", code)
+
     def test_no_inline_part_has_the_name_of_a_file(self):
         """An inline `component Scan:` beside services/Scan.qml loaded in a fresh shell and failed in a running one (release 15)."""
         files = {p.stem: p for d in ("modules", "components", "services", "config") for p in (ROOT / d).rglob("*.qml")}
