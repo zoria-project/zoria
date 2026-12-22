@@ -588,7 +588,8 @@ PanelWindow {
             query = input.text
             current = 0
             picked = false
-            showJob = false
+            showJob = Ui.launcherJobs
+            Ui.launcherJobs = false
             allPrograms = false
             appsView = false
             selectedCategory = ""

@@ -13,6 +13,8 @@ Canvas {
     property string body: "nothing"
     property string dye: "own"
     property bool held: false                 // picked up: it hangs there and looks about
+    property bool busy: false                 // it minds a kettle or a rod: it stays where it is and only blinks
+    property bool stands: false               // up on its hind legs, for as long as that is so
     property int buried: 0                    // hiding: so many of its rows are under the ground
     property string pose: "rest"
     property int frame: 0
@@ -24,7 +26,7 @@ Canvas {
     // greet: out of the ground (that many rows still under it), a hop, and up on its hind legs for a moment
     readonly property int sunk: pose === "greet" && !still ? Math.max(0, 44 - frame * 4) : buried
     readonly property int rise: pose === "greet" && !still && frame > 12 && frame < 22 ? [1, 4, 6, 7, 7, 6, 4, 2, 1][frame - 13] : still || ["walk", "hop", "play"].indexOf(pose) < 0 ? 0 : [0, 1, 4, 6, 7, 6, 4, 1, 0][frame % 9]
-    readonly property string shape: sleeping ? "sleep" : held || buried > 0 ? "up" : pose === "dig" ? "dig" : pose === "sniff" || pose === "call" || (pose === "greet" && rise < 2) ? "up"
+    readonly property string shape: sleeping ? "sleep" : held || buried > 0 || (stands && (pose === "rest" || pose === "blink")) ? "up" : pose === "dig" ? "dig" : pose === "sniff" || pose === "call" || (pose === "greet" && rise < 2) ? "up"
         : pose === "dance" ? (Math.floor(frame / 4) % 2 ? "up" : "sit") : rise > 1 ? "hop" : "sit"
     implicitWidth: Shape.W * pixel
     implicitHeight: Shape.H * pixel
@@ -40,6 +42,7 @@ Canvas {
     onDyeChanged: requestPaint()
     onHeldChanged: { rest(); requestPaint() }
     onBuriedChanged: requestPaint()
+    onStandsChanged: requestPaint()
     onSleepingChanged: { rest(); requestPaint() }
     onStillChanged: rest()
     onVisibleChanged: if (!visible) rest()
@@ -56,7 +59,7 @@ Canvas {
     Timer {
         interval: 5700
         running: sprite.waiting
-        onTriggered: sprite.play(++sprite.idleStep % 3 === 0 ? "sniff" : "blink")
+        onTriggered: sprite.play(++sprite.idleStep % 3 === 0 && !sprite.busy ? "sniff" : "blink")
     }
     Timer {
         interval: 1350

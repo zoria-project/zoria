@@ -28,6 +28,8 @@ Singleton {
     property bool watching: false  // the launcher's jobs view is open
     property bool hearing: false   // a cable waits for a build to end: a slow look, also with the view closed
     property bool wondered: false  // the desktop rabbit would like to know of the long ones: a look a minute
+    property bool awaited: false   // it sits by a kettle: how the build goes, every four seconds
+    property var builds: []        // { key, name, started, folder }: those that ran at the last look, while somebody listens
     property var heard: ({})       // the builds that ran at the last look: key -> their age, in seconds
     onHearingChanged: if (!wondered) heard = ({})
     onWonderedChanged: if (!hearing) heard = ({})
@@ -37,6 +39,9 @@ Singleton {
         const over = hearing || wondered ? Object.keys(heard).filter(k => !now[k]) : []
         if (over.length) buildEnded(Math.max(...over.map(k => heard[k])))
         heard = now
+        const next = !(hearing || wondered) ? [] : (answer.jobs || []).filter(f => f.kind === "build").map(f => ({ key: f.pid + ":" + f.start,
+            name: String(f.name || "build"), started: Date.now() - (f.age || 1) * 1000, folder: String(f.cwd || "") }))
+        if (next.map(b => b.key).join() !== builds.map(b => b.key).join()) builds = next
     }
     property var outside: []       // { id, outside: true, key, pid, kind, label, project, cwd, disk, cores, mem, cpu, lines, hasTail, running, started, ended }
     readonly property var all: jobs.concat(outside).sort((a, b) => b.id - a.id)
@@ -75,7 +80,7 @@ Singleton {
         stdout: StdioCollector { onStreamFinished: { try { const a = JSON.parse(text); root.listen(a); if (root.watching) root.take(a) } catch (e) {} } }
     }
     Timer { id: poll; interval: 1500; running: root.watching; repeat: true; triggeredOnStart: true; onTriggered: root.lookNow() }
-    Timer { interval: root.hearing ? 4000 : 60000; running: (root.hearing || root.wondered) && !root.watching; repeat: true; triggeredOnStart: true; onTriggered: root.lookNow() }
+    Timer { interval: root.hearing || root.awaited ? 4000 : 60000; running: (root.hearing || root.wondered) && !root.watching; repeat: true; triggeredOnStart: true; onTriggered: root.lookNow() }
     onSelectedIdChanged: if (watching && current && current.outside) lookNow()
     function lookNow() {
         if (look.running) return
@@ -137,10 +142,7 @@ Singleton {
                 const job = root.byId(p.jobId)
                 delete root.processes[String(p.jobId)]
                 if (!job) { p.destroy(); return }
-                job.running = false
-                job.code = code
-                job.ended = Date.now()
-                root.touch()
+                root.end(job, code)
                 root.finished(job)
                 if (!Ui.launcher) {
                     const last = job.lines.length > 0 ? job.lines[job.lines.length - 1] : ""
@@ -174,6 +176,15 @@ Singleton {
         return job
     }
 
+    // It is over. The list gets a new object: one changed in place is the same value to whoever shows it, and the jobs view
+    // went on saying "running", with a button to stop it.
+    function end(job, code) {
+        job.running = false
+        job.code = code
+        job.ended = Date.now()
+        jobs = jobs.map(j => j === job ? Object.assign({}, job) : j)
+        touch()
+    }
     function kill(job) {
         if (!job || job.outside || !job.running) return
         const proc = processes[String(job.id)]
@@ -183,10 +194,7 @@ Singleton {
         // Stop tracking immediately as a terminal would after ^C. Setting
         // running=false also terminates Quickshell's QProcess wrapper; the
         // helper escalates against the whole setsid process group.
-        job.running = false
-        job.code = 130
-        job.ended = Date.now()
-        touch()
+        end(job, 130)
         if (pid > 0) Quickshell.execDetached(["sh", Quickshell.shellPath("scripts/job-kill.sh"), String(pid)])
         proc.running = false
     }

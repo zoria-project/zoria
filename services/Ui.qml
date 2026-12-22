@@ -130,6 +130,8 @@ Singleton {
     function toggleTaskList() { const v = !taskList; closeOverlays(); taskList = v }
     function toggleHelp() { const v = !help; closeOverlays(); help = v }
     function toggleLauncher() { const v = !launcher; closeOverlays(); launcherPrefix = ""; launcher = v }
+    property bool launcherJobs: false // the launcher opens on its jobs
+    function openJobs() { closeOverlays(); launcherPrefix = ""; launcherJobs = true; launcher = true }
     function openClipboard() { closeOverlays(); launcherPrefix = ";"; launcher = true }
     function toggleAdmin() { const v = !admin; closeOverlays(); admin = v }
     signal switchStep(int d)                 // Alt+Tab list (modules/osd/WindowSwitcher.qml): +1 next, -1 previous
