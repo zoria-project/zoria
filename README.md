@@ -222,9 +222,12 @@ screenshot a strip of film, a quiet day a mushroom. Only the kind of thing is ke
 names. What you give it, it carries to its nest and sleeps by. It would like one thing at a
 time; bring it, play, or leave it. It has no meters, never dies, and while you are away it
 digs one room more; after an hour away it comes out to greet you. It asks for a name once,
-the first day, and has a **wardrobe**: something for its head, something for its back, or let
-it dress itself. Settings and the burrow can change all of it. Middle-click gives it
-something directly. Reduced motion keeps it still.
+the first day, and has a **wardrobe**: something for its head, something for its back, a colour
+for its wool and cloth, or let it dress itself. Settings and the burrow can change all of it.
+
+Stroke it with the pointer; drag it and it stays about where you put it down; double-click the
+bare desktop and it comes there; middle-click gives it something. In the burrow throw its ball,
+which it brings back, and press **HIDE** to look for it in the rooms. Reduced motion keeps it still.
 
 ## Pixel-art wallpapers
 

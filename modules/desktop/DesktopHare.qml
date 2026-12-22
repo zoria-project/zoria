@@ -1,5 +1,6 @@
 // ROADMAP 62, 209. The rabbit out on the desktop: one small input region, behind normal windows. A click opens its burrow
-// (Burrow.qml), and it goes in; hiding it stops everything here.
+// (Burrow.qml), and it goes in; hiding it stops everything here. It can be stroked, picked up and put down elsewhere (the
+// surface covers the desktop while it is in your hand), and called by a double click on the bare desktop.
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
@@ -17,10 +18,13 @@ PanelWindow {
     function care(action) {
         if (!ready) return
         if (action === "back") { greet(); return }
+        if (action === "hide") { if (burrow.item) burrow.item.hide(); return }
         now = Date.now()
         const thing = Life.gift(pet), before = pet.bond
-        save(Life.act(pet, now, action))
-        if (pet.bond === before) return
+        const next = Life.act(pet, now, action)
+        if (next !== pet) save(next)
+        if (action === "stroke" && !burrow.item) { if (hare.pose === "stroke") hare.frame = Math.min(hare.frame, 6); else hare.play("stroke") }
+        if (pet.bond === before || ["stroke", "fetch", "found"].indexOf(action) >= 0) return      // those show themselves
         const does = action === "give" ? "feed" : "play"
         if (burrow.item) { burrow.item.gave = thing; burrow.item.react(does) }
         else hare.play(does)
@@ -40,7 +44,16 @@ PanelWindow {
         save(Life.act(pet, now, "wake"))
         Qt.callLater(() => { if (hare.visible) hare.play("greet") })
     }
-    readonly property var worn: Life.dressed(Config.hareHead, Config.hareBody, Config.hareDresses, now, asleep, music)
+    readonly property var worn: Life.dressed(Config.hareHead, Config.hareBody, Config.hareDresses, now, asleep, music, Life.phase(pet, now) === "digging")
+    // to where you double-clicked: straight there, up on its hind legs, and then about its own business
+    function come(x) {
+        if (!ready || expanded || roams || today.away || !screen) return
+        if (asleep) { now = Date.now(); save(Life.act(pet, now, "wake")) }
+        const there = Math.max(0, Math.min(limit, (leftSide ? x : screen.width - x) - width / 2 - inset))
+        stopWalking()
+        if (Config.reducedMotion) { distance = there; hare.play("call") } else { hare.rest(); bound = there }
+    }
+    Connections { target: Menus; function onCalled(x, scr) { if (!scr || !window.screen || scr.name === window.screen.name) window.come(x) } }
     function look() {                                  // a new day digs a room; a tune played today is found in it
         now = Date.now()
         let next = Life.advance(pet, now)
@@ -51,7 +64,7 @@ PanelWindow {
     function state(): string {
         return JSON.stringify({ open: expanded, name: Config.hareName, day: Life.days(pet, now), phase: Life.phase(pet, now), says: Life.says(pet, now),
             wish: pet.wish, bond: pet.bond, rooms: pet.rooms, naming: burrow.item ? burrow.item.naming : false, asleep: asleep, nest: pet.nest, notices: pet.notices,
-            worn: worn, pose: hare.pose, away: today.away, room: burrow.item ? burrow.item.where : -1, carrying: burrow.item ? burrow.item.carried : "",
+            worn: worn, pose: hare.pose, away: today.away, held: roams, home: pet.home, hiding: burrow.item ? burrow.item.hidden : -1, word: burrow.item ? burrow.item.word : "", ball: burrow.item ? burrow.item.ballAt() : [], room: burrow.item ? burrow.item.where : -1, carrying: burrow.item ? burrow.item.carried : "",
             // where it stands, and the burrow's lower edge: from the screen's left and bottom
             at: [(leftSide ? margins.left : (screen ? screen.width : 0) - margins.right - width) + width / 2, margins.bottom + hare.pixel * 14], under: floor })
     }
@@ -72,6 +85,7 @@ PanelWindow {
         now = Date.now()
         ready = true
         save(Life.advance(saved, now))
+        settle()
         look()
     }
     Timer { interval: 60000; running: window.ready; repeat: true; onTriggered: window.look() }
@@ -90,14 +104,18 @@ PanelWindow {
         - 14 - (Config.desktopIconSide !== Config.hareSide ? Config.desktopIconSize + 56 : 0))
     readonly property bool music: Media.musicNow.length > 0
     readonly property bool asleep: Life.phase(pet, now) === "asleep"
-    readonly property bool freeToMove: ready && visible && !today.away && hare.pose !== "greet" && !expanded && !hit.containsMouse && !hit.pressed && !Config.reducedMotion && !asleep
+    property real bound: -1                            // where it was called to; -1: nowhere
+    property bool strayed: false                       // it has walked: a wider screen does not put it back
+    function settle() { if (!strayed && pet.home >= 0) distance = Math.round(pet.home * limit) }
+    readonly property bool freeToMove: ready && visible && !today.away && !roams && hare.pose !== "greet" && !expanded && (bound >= 0 || !hit.containsMouse) && !hit.pressed && !Config.reducedMotion && !asleep
     function stopWalking() {
         steps = 0
+        bound = -1
         if (hare && (hare.pose === "walk" || hare.pose === "dance")) hare.rest()
     }
     onFreeToMoveChanged: if (!freeToMove) stopWalking()
-    onLeftSideChanged: { stopWalking(); distance = 0; direction = 1 }
-    onLimitChanged: distance = Math.min(distance, limit)
+    onLeftSideChanged: { stopWalking(); distance = 0; direction = 1; if (ready) save(Object.assign({}, pet, { home: -1 })) }
+    onLimitChanged: { distance = Math.min(distance, limit); settle() }
     onMusicChanged: {
         stopWalking()
         danceStep = 0
@@ -106,8 +124,15 @@ PanelWindow {
     }
     Timer {
         running: window.freeToMove && hare.waiting
-        interval: window.steps ? 140 : window.music ? 1250 : 2800 + Math.floor(Math.random() * 2400)
+        interval: window.bound >= 0 ? 40 : window.steps ? 140 : window.music ? 1250 : 2800 + Math.floor(Math.random() * 2400)
         onTriggered: {
+            if (window.bound >= 0) {
+                if (Math.abs(window.bound - window.distance) < 2) { window.bound = -1; hare.play("call"); return }
+                window.direction = window.bound > window.distance ? 1 : -1
+                window.strayed = true
+                hare.play("walk")
+                return
+            }
             if (window.music && ++window.danceStep % 4 !== 0) { hare.play(window.danceStep % 3 === 0 ? "play" : "dance"); return }
             if (!window.steps) {
                 if (!window.music && Math.random() < 0.5) {
@@ -116,25 +141,53 @@ PanelWindow {
                 }
                 window.steps = 2 + Math.floor(Math.random() * 4)
                 if (Math.random() < 0.3) window.direction *= -1
+                const off = window.distance - window.pet.home * window.limit      // it stays about where you put it
+                if (window.pet.home >= 0 && Math.abs(off) > 200) window.direction = off > 0 ? -1 : 1
             }
+            window.strayed = true
             if (window.distance <= 0) window.direction = 1
             else if (window.distance >= window.limit) window.direction = -1
             window.steps--
             hare.play(window.limit > 0 ? "walk" : "hop")
         }
     }
-    anchors { bottom: true; left: window.leftSide; right: !window.leftSide }
-    margins { left: window.inset + window.distance; right: window.inset + window.distance; bottom: 14 + window.floor }
+    // In your hand, and while it falls, the surface is the whole desktop and the rabbit moves on it. The compositor needs a
+    // moment to make it so large: `wide` says when it has.
+    property bool roams: false
+    readonly property bool wide: width > hare.width * 2
+    property real handX: 0
+    property real handY: 0
+    readonly property real ground: (screen ? screen.height : 0) - 14 - floor - hare.height
+    function pick() {
+        stopWalking()
+        handX = leftSide ? inset + distance : (screen ? screen.width : 0) - inset - distance - hare.width
+        handY = ground
+        roams = true
+        hare.held = true
+    }
+    function drop() { hare.held = false; fall.restart() }
+    function landed() {
+        distance = Math.max(0, Math.min(limit, leftSide ? handX - inset : screen.width - handX - hare.width - inset))
+        strayed = true
+        roams = false
+        save(Object.assign({}, pet, { home: limit > 0 ? distance / limit : -1 }))
+        hare.play("sniff")
+    }
+    NumberAnimation { id: fall; target: window; property: "handY"; to: window.ground; easing.type: Easing.InQuad
+                      duration: Config.reducedMotion ? 0 : 60 + 14 * Math.sqrt(Math.max(0, window.ground - window.handY)); onFinished: window.landed() }
+    anchors { bottom: true; top: window.roams; left: window.leftSide || window.roams; right: !window.leftSide || window.roams }
+    margins { left: window.roams ? 0 : window.inset + window.distance; right: window.roams ? 0 : window.inset + window.distance; bottom: window.roams ? 0 : 14 + window.floor }
     property bool expanded: false
     implicitWidth: hare.implicitWidth
     implicitHeight: hare.implicitHeight
     exclusionMode: ExclusionMode.Ignore
     color: "transparent"
-    mask: Region { item: window.expanded ? null : hit }
+    mask: Region { item: window.expanded ? null : window.roams ? desk : hit }
     WlrLayershell.layer: WlrLayer.Bottom
     WlrLayershell.namespace: "zoria-desktop"
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
 
+    Item { id: desk; anchors.fill: parent }
     LazyLoader {
         id: burrow
         active: window.expanded
@@ -158,16 +211,20 @@ PanelWindow {
         visible: !window.expanded && !today.away       // it is down there now
         head: window.worn.head
         body: window.worn.body
+        dye: Config.hareDye
+        x: window.wide ? window.handX : 0
+        y: window.wide ? window.handY : 0
         pixel: Math.max(2, Math.min(6, Config.hareSize))
         facingLeft: window.leftSide ? window.direction < 0 : window.direction > 0
         onFrameChanged: {
             if (pose !== "walk" || !window.freeToMove || frame < 2 || frame > 6) return
-            window.distance = Math.max(0, Math.min(window.limit, window.distance + window.direction * [1, 3, 4, 3, 1][frame - 2] * pixel))
+            window.distance = Math.max(0, Math.min(window.limit, window.distance + window.direction * [1, 3, 4, 3, 1][frame - 2] * pixel * (window.bound >= 0 ? 3 : 1)))
+            if (window.bound >= 0 && (window.distance - window.bound) * window.direction > 0) window.distance = window.bound
         }
         still: Config.reducedMotion
         sleeping: window.asleep
     }
-    MouseArea {
+    HareTouch {
         id: hit
         anchors.fill: hare
         anchors.topMargin: (hare.sleeping ? 26 : 6) * hare.pixel
@@ -175,12 +232,33 @@ PanelWindow {
         anchors.rightMargin: 3 * hare.pixel
         acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
         cursorShape: Qt.PointingHandCursor
-        hoverEnabled: true
+        property real gripX: 0
+        property real gripY: 0
+        property bool dragged: false
+        onStroked: window.care("stroke")
+        onPressed: ev => { dragged = false; gripX = ev.x + x; gripY = ev.y + y }
+        onPositionChanged: ev => {
+            if (!(pressedButtons & Qt.LeftButton) || window.expanded) return
+            if (!dragged) {
+                if (Math.hypot(ev.x + x - gripX, ev.y + y - gripY) < 10) return
+                dragged = true
+                gripX -= hare.x; gripY -= hare.y
+                window.pick()
+            } else if (window.wide) {                  // before that the surface is still the small one, and so are its numbers
+                const at = mapToItem(desk, ev.x, ev.y), from = window.inset + (window.leftSide ? 0 : window.limit)
+                const least = window.leftSide ? window.inset : window.screen.width - from - hare.width
+                window.handX = Math.max(least, Math.min(least + window.limit, at.x - gripX))
+                window.handY = Math.max(0, Math.min(window.ground, at.y - gripY))
+            }
+        }
+        onReleased: if (dragged) window.drop()
+        onCanceled: if (dragged) window.drop()
         Accessible.role: Accessible.Button
         Accessible.name: "Open " + (Config.hareName.trim() || "the rabbit") + "'s burrow"
         Accessible.onPressAction: window.toggle()
         onContainsMouseChanged: Ui.middleHover(hit, containsMouse, () => window.care("give"))
         onClicked: ev => {
+            if (dragged) return
             if (ev.button === Qt.MiddleButton) window.care("give")
             else window.toggle()
         }

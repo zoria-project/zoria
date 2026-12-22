@@ -84,18 +84,37 @@ TestCase {
         compare(d("nothing", "nothing", true, at(3, 18), false, true), "headphones scarf")
         compare(d("nothing", "nothing", true, at(3, 2), false, false), "glasses scarf")
         compare(d("nothing", "nothing", true, new Date(2026, 6, 3, 18).getTime(), false, false), "nothing nothing")
+        compare(Life.dressed("nothing", "nothing", true, at(3, 23), false, false, true).head, "lamp")
         compare(d("hat", "cloak", true, at(3, 13), true, true), "hat cloak")      // what you chose stays on
+    }
+    function test_a_hand_on_it() {
+        let s = Object.assign({}, Life.advance(null, at(3)), { wish: -1, answered: at(3) })
+        const once = Life.act(s, at(3), "stroke")
+        compare(once.bond, 1)
+        compare(Life.act(once, at(3) + 60000, "stroke").bond, 1)                  // it counts once an hour
+        compare(Life.act(once, at(3) + 4000000, "stroke").bond, 2)
+        s = Life.act(Object.assign({}, once, { wish: 4 }), at(3) + 60000, "stroke")
+        compare([s.bond, s.wish], [2, -1])                                        // company was what it wanted
+        s = Life.advance(Object.assign({}, s, { home: .25 }), at(4))
+        compare(s.home, .25)
+        compare(Life.advance(Object.assign({}, s, { home: 7 }), at(4)).home, -1)
+        compare(Life.act(s, at(4), "fetch").bond, 3)
     }
     function test_every_outfit_is_drawn() {
         const seen = ({})
         for (const pose in Shape.POSES) for (const head of Shape.HEADWEAR) for (const body of Shape.BODYWEAR) {
-            const runs = Shape.runs(pose, false, false, head, body)
+            const runs = Shape.runs(pose, { head: head, body: body })
             verify(runs.length > 60 && runs.every(r => r[0] >= 0 && r[0] + r[2] <= Shape.W && r[1] >= 0 && r[1] < Shape.H && !!r[3]), pose + head + body)
             const key = JSON.stringify(runs)
             verify(!seen[key], pose + " " + head + " " + body + " looks like " + seen[key])
             seen[key] = pose + " " + head + " " + body
         }
-        compare(JSON.stringify(Shape.runs("sit", false, false, "crown", "")), JSON.stringify(Shape.runs("sit", false, false)))
+        for (const dye in Shape.DYES) for (const body of ["scarf", "cloak"]) {
+            const key = JSON.stringify(Shape.runs("sit", { body: body, dye: dye }))
+            verify(dye === "own" || dye === "red" || dye === "violet" || !seen[key], body + " " + dye)
+        }
+        verify(JSON.stringify(Shape.runs("sit", { low: true })) !== JSON.stringify(Shape.runs("sit")))      // stroked: its ears laid back
+        compare(JSON.stringify(Shape.runs("sit", { head: "tiara", dye: "plaid" })), JSON.stringify(Shape.runs("sit")))
     }
     function test_phase() {
         const s = Object.assign({}, Life.advance(null, at(3)), { up: 0 })

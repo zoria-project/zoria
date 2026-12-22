@@ -4,7 +4,7 @@
 // What a day leaves in its room comes from what you did that day (HareDay.qml says so); only the kind of thing is kept,
 // never a name of a file, a program or a person. A day with nothing in it leaves a mushroom. What you give it, it may carry
 // to its nest, a room of the last days with the most of your gifts; what a day left stays where it is.
-// Kept in hare.json: { v: 2, born, bond, rooms: [{ n, day, away, finds }], wish, answered, up, nest, notices }
+// Kept in hare.json: { v: 2, born, bond, rooms: [{ n, day, away, finds }], wish, answered, up, nest, notices, stroked, home }
 const HOUR = 3600000
 const KEEP = 120                    // rooms remembered
 const ROOM = 4                      // things a day leaves in one
@@ -34,6 +34,7 @@ const THINGS = {
     wool:     { name: "some wool from you", rows: [".ppp.", "ppwpp", "pwppp", "pppwp", ".ppp."] },
     light:    { name: "a small light from you", rows: ["..a..", ".aaa.", ".awa.", ".aaa.", "..o.."] }
 }
+const BALL = { name: "its ball", rows: [".aaa.", "awaaa", "aaaaa", "aaaaa", ".aaa."] }
 const GIFTS = ["leaf", "carrot", "wool", "light"]
 const TRINKETS = ["key", "thread", "button", "shell", "feather", "coin", "acorn", "tape", "stone"]      // what it finds by itself, while you are away
 const WISHES = [{ thing: "leaf", says: "would like something green" }, { thing: "carrot", says: "would like something sweet" },
@@ -66,7 +67,9 @@ function advance(saved, now) {
     let wish = Number.isInteger(s.wish) && WISHES[s.wish] && gap <= 0 ? s.wish : -1
     if (wish < 0 && now - answered >= 3 * HOUR) wish = draw(today, Math.floor(new Date(now).getHours() / 4) + 11, WISHES.length)
     return { v: 2, born: born, bond: s.bond > 0 ? s.bond : 0, rooms: rooms, wish: wish, answered: answered, up: up,
-        nest: nested(rooms, Number.isInteger(s.nest) ? s.nest : -1), notices: gap <= 0 && s.notices > 0 ? s.notices : 0 }
+        nest: nested(rooms, Number.isInteger(s.nest) ? s.nest : -1), notices: gap <= 0 && s.notices > 0 ? s.notices : 0,
+        stroked: s.stroked > 0 ? Math.min(s.stroked, now) : 0,                 // when you last stroked it
+        home: s.home >= 0 && s.home <= 1 ? s.home : -1 }                       // where you put it down, along the desktop; -1: anywhere
 }
 function gifts(r) { return r.finds.filter(f => GIFTS.indexOf(f) >= 0).length }
 // The room it sleeps in, by its number: it stays with one until that is four days down, then takes the better of the last two.
@@ -110,19 +113,22 @@ function carry(s, e) {
     left.splice(left.indexOf(e.thing), 1)
     return into(into(s, a, left), b, s.rooms[b].finds.concat([e.thing]))
 }
-// What it puts on by itself, when you let it: for music, for the night, for the cold, for late work. What you chose stays on.
-function dressed(head, body, itself, now, asleep, music) {
+// What it puts on by itself, when you let it: for music, for the night, for digging, for the cold, for late work. What you chose stays on.
+function dressed(head, body, itself, now, asleep, music, digging) {
     const d = new Date(now), m = d.getMonth()
     const own = v => v && v !== "nothing"
-    return { head: own(head) ? head : !itself ? "nothing" : asleep ? "nightcap" : music ? "headphones" : d.getHours() < 5 ? "glasses" : "nothing",
+    return { head: own(head) ? head : !itself ? "nothing" : asleep ? "nightcap" : music ? "headphones" : digging ? "lamp" : d.getHours() < 5 ? "glasses" : "nothing",
         body: own(body) ? body : itself && (m === 11 || m < 2) ? "scarf" : "nothing" }
 }
-// give: what it asked for (a carrot when it asked for nothing); play; leave: the wish goes, and that is all; wake
+// give: what it asked for (a carrot when it asked for nothing); play, stroke, fetch, found; leave: the wish goes, and that is all; wake
 function act(saved, now, action) {
     let s = advance(saved, now)
     if (action === "leave") return Object.assign({}, s, { wish: -1, answered: now })
     if (action === "wake") return Object.assign({}, s, { up: now + HOUR / 3 })
-    if (action !== "give" && action !== "play") return s
+    if (action === "stroke") {      // company, when it wants that; else it counts once an hour
+        if (s.wish < 0 || WISHES[s.wish].thing) return now - s.stroked < HOUR ? s : Object.assign({}, s, { bond: s.bond + 1, stroked: now })
+        s = Object.assign({}, s, { stroked: now })
+    } else if (["give", "play", "fetch", "found"].indexOf(action) < 0) return s      // the ball brought back, and it was found
     if (action === "give") s = put(s, gift(s))
     return Object.assign({}, s, { bond: s.bond + 1, wish: -1, answered: now, up: now + HOUR / 3 })
 }

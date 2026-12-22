@@ -11,17 +11,20 @@ Canvas {
     property string food: "#f2b01e"
     property string head: "nothing"           // what it wears (hareShape.js)
     property string body: "nothing"
+    property string dye: "own"
+    property bool held: false                 // picked up: it hangs there and looks about
+    property int buried: 0                    // hiding: so many of its rows are under the ground
     property string pose: "rest"
     property int frame: 0
     property int idleStep: 0
     property bool inhale: false
-    readonly property var lengths: ({ walk: 9, hop: 9, blink: 2, sniff: 12, dance: 24, feed: 20, play: 18, dig: 24, greet: 40 })
+    readonly property var lengths: ({ walk: 9, hop: 9, blink: 2, sniff: 12, dance: 24, feed: 20, play: 18, dig: 24, greet: 40, stroke: 16, call: 16 })
     readonly property bool animating: visible && !still && pose !== "rest"
     readonly property bool waiting: visible && !sleeping && !still && pose === "rest"
     // greet: out of the ground (that many rows still under it), a hop, and up on its hind legs for a moment
-    readonly property int sunk: pose === "greet" && !still ? Math.max(0, 44 - frame * 4) : 0
+    readonly property int sunk: pose === "greet" && !still ? Math.max(0, 44 - frame * 4) : buried
     readonly property int rise: pose === "greet" && !still && frame > 12 && frame < 22 ? [1, 4, 6, 7, 7, 6, 4, 2, 1][frame - 13] : still || ["walk", "hop", "play"].indexOf(pose) < 0 ? 0 : [0, 1, 4, 6, 7, 6, 4, 1, 0][frame % 9]
-    readonly property string shape: sleeping ? "sleep" : pose === "dig" ? "dig" : pose === "sniff" || (pose === "greet" && rise < 2) ? "up"
+    readonly property string shape: sleeping ? "sleep" : held || buried > 0 ? "up" : pose === "dig" ? "dig" : pose === "sniff" || pose === "call" || (pose === "greet" && rise < 2) ? "up"
         : pose === "dance" ? (Math.floor(frame / 4) % 2 ? "up" : "sit") : rise > 1 ? "hop" : "sit"
     implicitWidth: Shape.W * pixel
     implicitHeight: Shape.H * pixel
@@ -34,6 +37,9 @@ Canvas {
     onInhaleChanged: requestPaint()
     onHeadChanged: requestPaint()
     onBodyChanged: requestPaint()
+    onDyeChanged: requestPaint()
+    onHeldChanged: { rest(); requestPaint() }
+    onBuriedChanged: requestPaint()
     onSleepingChanged: { rest(); requestPaint() }
     onStillChanged: rest()
     onVisibleChanged: if (!visible) rest()
@@ -76,11 +82,11 @@ Canvas {
             c.fillStyle = "#8b8174"; c.fillRect(24 - half, 44, half * 2, 2)
             c.fillStyle = "#030303"; c.fillRect(25 - half, 45, half * 2 - 2, 1)
         }
-        const closed = pose === "blink" || (pose === "feed" && frame % 5 >= 3)
-        for (const r of Shape.runs(shape, closed, sleeping && inhale, head, body)) { c.fillStyle = r[3]; c.fillRect(r[0], r[1] - rise + sunk, r[2], 1) }
+        const closed = pose === "blink" || pose === "stroke" || (pose === "feed" && frame % 5 >= 3)
+        for (const r of Shape.runs(shape, { closed: closed, breath: sleeping && inhale, low: pose === "stroke", head: head, body: body, dye: dye })) { c.fillStyle = r[3]; c.fillRect(r[0], r[1] - rise + sunk, r[2], 1) }
         function dot(x, y, w, h, color) { c.fillStyle = color; c.fillRect(x, y, w, h) }
         if (pose === "feed" && frame < 16) { const left = 7 - Math.floor(frame / 3); for (let i = 0; i < left; i++) dot(i < 2 ? 1 + i : 1 + Math.floor(i / 2), 32 + i, i < 4 ? 3 : 2, 1, food) }
-        else if (pose === "feed" || (pose === "play" && frame > 9)) { const y = still ? 8 : 24 - frame; dot(1, y, 2, 2, "#e58aa8"); dot(4, y, 2, 2, "#e58aa8"); dot(1, y + 1, 5, 2, "#e58aa8"); dot(2, y + 3, 3, 1, "#e58aa8"); dot(3, y + 4, 1, 1, "#e58aa8") }
+        else if (pose === "feed" || (pose === "play" && frame > 9) || (pose === "stroke" && frame > 5)) { const y = still ? 8 : 24 - frame; dot(1, y, 2, 2, "#e58aa8"); dot(4, y, 2, 2, "#e58aa8"); dot(1, y + 1, 5, 2, "#e58aa8"); dot(2, y + 3, 3, 1, "#e58aa8"); dot(3, y + 4, 1, 1, "#e58aa8") }
         if (pose === "play") { const y = 39 - [0, 4, 8, 11, 12, 11, 8, 4, 1][frame % 9]; dot(1, y, 4, 6, "#f2b01e"); dot(0, y + 1, 6, 4, "#f2b01e"); dot(2, y + 1, 1, 1, "#ffffff") }
         if (pose === "dance") { const y = 18 - frame % 12, x = frame < 12 ? 37 : 39; dot(x, y, 1, 7, "#f3e9d2"); dot(x, y, 4, 1, "#f3e9d2"); dot(x - 2, y + 6, 3, 2, "#f3e9d2") }
         if (pose === "dig") for (let i = 0; i < 3; i++) { const t = (frame + i * 3) % 9; dot(4 - i + Math.floor(t / 3), 42 - Math.round(t * (8 - t) / 2.4), 1, 1, "#8b8174") }

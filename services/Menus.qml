@@ -131,6 +131,9 @@ Singleton {
         }
         return out
     }
+    // a double click on the bare desktop, where one click does nothing: the rabbit comes there (DesktopHare.qml)
+    signal called(real x, var scr)
+    function desktopCall(x, scr) { if (Config.desktopLeftClick !== "edit" && !desktop(Qt.LeftButton).length) called(x, scr) }
     function desktopClick(button, px, py, scr) {
         // a left click on the empty desktop arranges it (ROADMAP Open work 7.1)
         if (button === Qt.LeftButton && Config.desktopLeftClick === "edit" && Compositor.nativeSession) {

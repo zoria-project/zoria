@@ -177,7 +177,7 @@ ShellRoot {
         target: "rabbit"
         function state(): string { return rabbit.item ? rabbit.item.state() : "" }
         function toggle(): void { if (rabbit.item) rabbit.item.toggle() }
-        function act(what: string): void { if (rabbit.item) rabbit.item.care(what) }       // give, play, leave, wake, back (you are: it greets you)
+        function act(what: string): void { if (rabbit.item) rabbit.item.care(what) }       // give, play, leave, wake, stroke, hide; back: you are, and it greets you
     }
     Variants { model: Compositor.nativeSession && Config.desktopHints ? Quickshell.screens : []; DesktopHints {} }
     Popups {}
@@ -266,6 +266,7 @@ ShellRoot {
                     if (open) Ui.popupClosed(Ui.popup)
                     if (!open || ev.button !== Qt.LeftButton) Menus.desktopClick(ev.button, ev.x, ev.y, modelData)
                 }
+                onDoubleClicked: ev => { if (ev.button === Qt.LeftButton) Menus.desktopCall(ev.x, modelData) }
                 // the compositor has the middle button (the window menu): over the bare desktop it is the desktop's
                 hoverEnabled: true
                 onContainsMouseChanged: Ui.middleHover(desktopMouse, containsMouse, () => Menus.desktopClick(Qt.MiddleButton, desktopMouse.mouseX, desktopMouse.mouseY, modelData))

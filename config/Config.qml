@@ -310,8 +310,9 @@ Singleton {
     property bool snowCat: true
     property bool desktopHare: false
     property string hareName: ""              // what you call the rabbit; empty: no name
-    property string hareHead: "nothing"       // what it wears: nothing, hat, nightcap, headphones, glasses
-    property string hareBody: "nothing"       // and: nothing, scarf, jumper, cloak, bell
+    property string hareHead: "nothing"       // what it wears (modules/desktop/hareShape.js: HEADWEAR, BODYWEAR, DYES)
+    property string hareBody: "nothing"
+    property string hareDye: "own"            // the colour of its wool and cloth; own: as sewn
     property bool hareDresses: true           // it dresses itself where you chose nothing (modules/desktop/burrow.js)
     property string hareSide: "right"
     property int hareSize: 3

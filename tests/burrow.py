@@ -52,6 +52,25 @@ def main():
             time.sleep(0.15)
             wl.wayfire_call(env, "stipc/feed_button", {"combo": "BTN_LEFT", "mode": "full"})
 
+        def to(x, y):
+            wl.wayfire_call(env, "stipc/move_cursor", {"x": int(x), "y": int(y)})
+
+        def button(mode, which="BTN_LEFT"):
+            wl.wayfire_call(env, "stipc/feed_button", {"combo": which, "mode": mode})
+
+        def path(a, b, steps=12, pause=.02):
+            for i in range(steps + 1):
+                to(a[0] + (b[0] - a[0]) * i / steps, a[1] + (b[1] - a[1]) * i / steps)
+                time.sleep(pause)
+
+        def stroke(x, y, until):              # slowly to and fro over it, no button down
+            for _ in range(5):
+                path((x - 22, y), (x + 22, y), 10, .025)
+                path((x + 22, y), (x - 22, y), 10, .025)
+                if until():
+                    return True
+            return until()
+
         def picture(name):
             time.sleep(0.7)
             subprocess.run(["grim", str(SHOTS / name)], env=env)
@@ -117,7 +136,7 @@ def main():
         click(W - 400 + 24 + 85, base + TALL - 25)
         time.sleep(0.4)
         picture("burrow-wardrobe.png")
-        click(W - 400 + 24 + 75, base + 26 + 26 + 62)
+        click(W - 400 + 24 + 75, base + 26 + 26 + 55)
         check(wait(lambda: state()["worn"]["head"] == "hat", 3), f"a hat, from its wardrobe ({state()['worn']})")
         call("action", "setting", "config.hareBody", '"scarf"')
         picture("burrow-hat.png")
@@ -158,6 +177,82 @@ def main():
         check(wait(lambda: state()["room"] == 0, 12), "and to play it comes home")
         call("rabbit", "toggle")
         check(wait(lambda: state().get("open") is False), "and closes")
+
+        # a hand on it: stroked, picked up and put down, called
+        call("action", "setting", "config.hareHead", '"crown"')
+        call("action", "setting", "config.hareBody", '"cloak"')
+        call("action", "setting", "config.hareDye", '"green"')
+        to(W / 2, H / 3)
+        time.sleep(1)
+        x, up = state()["at"]
+        check(stroke(x, H - up, lambda: state()["pose"] == "stroke"), f"stroked with the pointer, it likes it ({state()['pose']})")
+        picture("burrow-stroke.png")
+        check(state()["open"] is False, "and nothing opens")
+        x, up = state()["at"]
+        to(x, H - up)
+        button("press")
+        time.sleep(.15)
+        path((x, H - up), (x - 30, H - up - 30), 6)
+        check(wait(lambda: state()["held"], 3), "dragged, it is in your hand")
+        time.sleep(.4)                        # its surface grows to the whole desktop
+        path((x - 30, H - up - 30), (W * .3, H * .4), 20)
+        time.sleep(.3)
+        picture("burrow-held.png")
+        button("release")
+        check(wait(lambda: not state()["held"], 4), "let go, it falls to the floor")
+        s = state()
+        check(abs(s["at"][0] - W * .3) < 70 and s["open"] is False, f"there, and that was no click ({s['at']}, let go at {W * .3:.0f})")
+        check(0 <= s["home"] <= 1, f"it keeps the place ({s['home']:.2f})")
+        picture("burrow-dropped.png")
+        to(W * .6, H * .7)
+        time.sleep(.2)
+        for _ in range(2):
+            button("full")
+            time.sleep(.08)
+        check(wait(lambda: abs(state()["at"][0] - W * .6) < 30, 15), f"a double click on the bare desktop calls it there ({state()['at']}, called to {W * .6:.0f})")
+        check(state()["open"] is False, "and only calls it")
+        picture("burrow-called.png")
+
+        # in the burrow: the ball, thrown and brought back, and hide and seek
+        call("rabbit", "toggle")
+        check(wait(lambda: state().get("open")), "the burrow opens again")
+        time.sleep(1)
+        if state()["asleep"]:
+            call("rabbit", "act", "wake")
+            time.sleep(3)
+        wait(lambda: state()["room"] == 0 and state()["pose"] == "rest", 10)
+        base = H - state()["under"] - TALL
+        bx, by = state()["ball"]
+        by += base
+        picture("burrow-ball.png")
+        bond = state()["bond"]
+        to(bx, by)
+        time.sleep(.1)
+        button("press")
+        path((bx, by), (bx - 40, by - 30), 5, .02)
+        path((bx - 40, by - 30), (bx - 150, by - 50), 4, .016)
+        button("release")
+        time.sleep(.5)
+        picture("burrow-thrown.png")
+        check(wait(lambda: state()["bond"] == bond + 1, 25), f"it fetches the ball you throw ({state()['ball']}, room {state()['room']}, bond {bond} to {state()['bond']})")
+        check(wait(lambda: abs(state()["ball"][0] - bx) < 3, 5), "and the ball lies where it lay")
+        wait(lambda: state()["room"] == 0 and state()["pose"] == "rest", 8)
+        call("rabbit", "act", "hide")
+        check(wait(lambda: state()["hiding"] >= 0, 5), "asked to, it hides")
+        time.sleep(1)
+        picture("burrow-hide.png")
+        at, bond = state()["hiding"], state()["bond"]
+        middle = lambda i: W - 400 - (150 if i == 0 else 300 + (i - .5) * 230)
+        high = lambda i: base + 26 + (140 if i == 0 else [112, 176, 108, 170][state()["rooms"][-1 - i]["n"] % 4])
+        wrong = 1 if at == 0 else 0
+        click(middle(wrong), high(wrong))
+        check(wait(lambda: state()["word"] == "not in there", 3) and state()["hiding"] == at, f"it is not in the wrong room ({state()['word']!r})")
+        picture("burrow-seek.png")
+        click(middle(at), high(at))
+        check(wait(lambda: state()["hiding"] == -1 and state()["bond"] == bond + 1, 3), f"and it jumps out where it was ({state()['word']!r})")
+        picture("burrow-found.png")
+        call("rabbit", "toggle")
+        wait(lambda: state().get("open") is False)
 
         # you are back
         call("action", "setting", "config.hareDresses", "true")

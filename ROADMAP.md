@@ -2918,6 +2918,15 @@ GLOAM (58, 60) are outside this count.
       it comes out of the ground and stands up. *Clothes*: a hat, nightcap, headphones or glasses; a scarf, jumper, cloak or
       bell, drawn on the same grid for all poses; under a hat or nightcap the ears hang. `hareHead`, `hareBody`,
       `hareDresses`, in Settings and in the burrow's wardrobe.
+    - **More clothes, and more to do with it, 2026-12-22** ("koduj ubrania z kolorami i interakcje bez paczki"; mockups
+      `.work/rabbit/more-*.png`). *Clothes*: a pointed hat, beret, helmet with a lamp, hood, wreath and crown; a raincoat,
+      satchel, ruff and a moth's wings; one colour (`hareDye`) for the scarf, jumper, beret, cloak and hood. It takes the
+      lamp by itself when it digs. *A hand on it* (`HareTouch.qml`): the pointer drawn slowly over it strokes it, which is
+      the company it asks for. *Picked up*: dragged, it hangs from your hand over the whole desktop, falls to the floor
+      where you let go and stays about there (`home` in its save). *Called* by a double click on the bare desktop, where a
+      single click does nothing (`Menus.called`). *The ball* (`HareBall.qml`): thrown in the burrow it rolls down to a room
+      and the rabbit brings it back. *Hide and seek*: it hides behind a heap of earth in one of the rooms you see. Left out
+      by choice: a file dropped on it as a parcel.
     Checks: a name with Polish letters, an emoji and an empty one; an old save read by the new pet; the processor time while
     it sleeps and while it is hidden.
 

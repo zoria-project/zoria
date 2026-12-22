@@ -1,6 +1,7 @@
 // Burrow.qml — under the desktop: a room for each day, joined by a tunnel, with what the day left in it. The rabbit is in
 // today's; beside it, what it would like and what you can do. Opened by clicking the rabbit (DesktopHare.qml). Left alone it
-// goes about: looks at old things, carries what you gave it to its nest and sleeps there. A click on a room calls it there.
+// goes about: looks at old things, carries what you gave it to its nest and sleeps there. A click on a room calls it there; it can be stroked, fetches its
+// ball (HareBall.qml), and hides in one of the rooms for you to find.
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
@@ -44,7 +45,39 @@ PanelWindow {
     readonly property int other: 230
     readonly property int nest: pet.rooms.length - 1 - pet.rooms.findIndex(r => r.n === pet.nest)      // past the last: none
 
-    function react(action) { rabbit.wants = action; rabbit.home() }
+    // hide and seek, in the rooms you can see
+    readonly property int last: Math.min(pet.rooms.length - 1, 3, Math.max(0, Math.floor((width - 400 - first) / other - .35)))
+    property int hidden: -1                            // the room it is hiding in; -1: it is not
+    property var tried: []
+    property string word: ""
+    function ballAt() { const p = ball.mapToItem(null, 7, 7); return [Math.round(p.x), Math.round(p.y)] }      // on the surface (tests)
+    Timer { id: hush; interval: 3500; onTriggered: root.word = "" }
+    function tell(w) { word = w; hush.restart() }
+    function hide() {
+        if (hidden >= 0) { found(false); return }
+        if (asleep || last < 1 || digsIn.running) return
+        rabbit.wants = ""; rabbit.drop()
+        ball.rest()
+        tried = []
+        rabbit.play("dig")
+        digsIn.restart()
+    }
+    Timer { id: digsIn; interval: Config.reducedMotion ? 300 : 1300; onTriggered: { root.hidden = Math.floor(Math.random() * (root.last + 1)); rabbit.under(root.hidden) } }
+    function lookIn(i) {
+        if (i > last || tried.indexOf(i) >= 0) return
+        if (i === hidden) { found(true); return }
+        tried = tried.concat([i])
+        tell("not in there")
+    }
+    function found(byYou) {
+        hidden = -1
+        rabbit.buried = 0
+        rabbit.play("greet")
+        tell(byYou ? "you found it" : "here it is")
+        if (byYou) acted("found")
+    }
+
+    function react(action) { if (hidden >= 0) found(false); rabbit.wants = action; rabbit.home() }
     function roomAt(i) { return pet.rooms[pet.rooms.length - 1 - i] }
     function middle(i) { return (leftSide ? 1 : -1) * (i === 0 ? first / 2 : first + (i - .5) * other) }      // across the list
     function centre(i) { return i === 0 ? sky + 140 : sky + [112, 176, 108, 170][((roomAt(i) ? roomAt(i).n : 0) % 4 + 4) % 4] }
@@ -149,12 +182,39 @@ PanelWindow {
                     x: 24
                     y: root.sky + 26
                     width: parent.width - 48
-                    spacing: 6
+                    spacing: 5
                     Word { font.pixelSize: 16; font.bold: true; text: "Wardrobe" }
                     Word { color: root.wall; font.pixelSize: 12; font.bold: true; text: "HEAD" }
                     HareRack { width: parent.width; pieces: Shape.HEADWEAR; key: "hareHead"; worn: Config.hareHead }
                     Word { color: root.wall; font.pixelSize: 12; font.bold: true; text: "BACK" }
                     HareRack { width: parent.width; pieces: Shape.BODYWEAR; key: "hareBody"; worn: Config.hareBody }
+                    Row {                              // the dye of its wool and cloth
+                        spacing: 9
+                        height: 24
+                        Word { color: root.wall; font.pixelSize: 12; font.bold: true; text: "COLOUR"; rightPadding: 6 }
+                        Repeater {
+                            model: Object.keys(Shape.DYES)
+                            Rectangle {
+                                id: pot
+                                required property string modelData
+                                readonly property bool on: Config.hareDye === modelData
+                                function pick() { Settings.setConfig("hareDye", modelData) }
+                                width: 18; height: 18; radius: 9
+                                color: Shape.DYES[modelData][0]
+                                border.width: on || activeFocus ? 2 : 1
+                                border.color: on ? "#ffffff" : activeFocus ? root.cream : root.wall
+                                activeFocusOnTab: true
+                                Keys.onReturnPressed: pick()
+                                Keys.onSpacePressed: pick()
+                                Accessible.role: Accessible.RadioButton
+                                Accessible.name: modelData === "own" ? "as sewn" : modelData
+                                Accessible.checked: on
+                                Accessible.onPressAction: pick()
+                                Rectangle { visible: pot.modelData === "own"; x: 9; y: 2; width: 7; height: 14; radius: 3; color: Shape.DYES.own[3] }      // two colours: each as it was sewn
+                                MouseArea { anchors.fill: parent; anchors.margins: -3; cursorShape: Qt.PointingHandCursor; onClicked: pot.pick() }
+                            }
+                        }
+                    }
                     Act {
                         text: (Config.hareDresses ? "■" : "□") + "  let it dress itself"
                         font.bold: false
@@ -171,7 +231,7 @@ PanelWindow {
                     spacing: 5
                     Word { visible: !root.naming; width: parent.width; elide: Text.ElideRight; font.pixelSize: 16; font.bold: true; text: root.petName || "No name yet" }
                     Word { visible: !root.naming; color: root.dim; text: "day " + Life.days(root.pet, root.now) + (Life.found(root.pet) ? "  ·  " + Life.found(root.pet) : "") }
-                    Word { visible: !root.naming; text: Life.says(root.pet, root.now) }
+                    Word { visible: !root.naming; text: root.word !== "" ? root.word : root.hidden >= 0 ? "is hiding. Which room?" : Life.says(root.pet, root.now) }
                     Word { visible: root.naming; font.pixelSize: 16; font.bold: true; text: "What is it called?" }
                     Rectangle {
                         visible: root.naming
@@ -214,6 +274,7 @@ PanelWindow {
                         Act { visible: root.asleep; text: "WAKE IT"; onClicked: root.acted("wake") }
                         Act { visible: !root.asleep; text: "GIVE"; Accessible.description: Life.THINGS[Life.gift(root.pet)].name; onClicked: root.acted("give") }
                         Act { visible: !root.asleep; text: "PLAY"; onClicked: root.acted("play") }
+                        Act { visible: !root.asleep && root.last > 0; text: root.hidden >= 0 ? "GIVE UP" : "HIDE"; Accessible.description: "Hide and seek, in the rooms you see"; onClicked: root.hide() }
                         Act { visible: !root.asleep && root.pet.wish >= 0; text: "LEAVE IT"; onClicked: root.acted("leave") }
                     }
                 }
@@ -283,7 +344,7 @@ PanelWindow {
                     x: room.cx - room.rx; y: room.cy - room.ry; width: 2 * room.rx; height: 2 * room.ry
                     enabled: !root.asleep
                     cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-                    onClicked: rabbit.go(room.index)
+                    onClicked: { if (root.hidden >= 0) root.lookIn(room.index); else rabbit.go(room.index) }
                 }
                 Canvas {                               // moss, where it sleeps
                     visible: room.nest
@@ -326,7 +387,7 @@ PanelWindow {
                                 c.reset()
                                 what.rows.forEach((line, j) => { for (let i = 0; i < line.length; i++) if (line[i] !== ".") { c.fillStyle = Life.COLORS[line[i]]; c.fillRect(i * 3, j * 3, 3, 3) } })
                             }
-                            MouseArea { anchors.fill: parent; anchors.margins: -4; hoverEnabled: true; 
+                            MouseArea { anchors.fill: parent; anchors.margins: -4; acceptedButtons: Qt.NoButton; hoverEnabled: true; 
                                 onContainsMouseChanged: if (containsMouse) { root.hintRoom = room.index; root.hint = Life.told(thing.modelData) } else if (root.hint === Life.told(thing.modelData)) root.hintRoom = -1 }
                         }
                     }
@@ -367,28 +428,44 @@ PanelWindow {
             still: Config.reducedMotion
             head: root.worn.head
             body: root.worn.body
+            dye: Config.hareDye
             food: ({ leaf: "#8fae7a", wool: "#e58aa8" })[root.gave] || "#f2b01e"
 
             function go(i) {
                 if (i < 0 || i >= root.pet.rooms.length || (i !== goal && root.asleep)) return
                 goal = i
-                if (still) { room = to = i; way = 0; arrived() }
-                else if (!walking) step()
+                if (!walking) step()
             }
             function home() { drop(); if (room === 0 && !walking) arrived(); else go(0) }
             function drop() { errand = null; holds = false }
             function step() {
+                if (still) room = to = goal
                 if (room === goal) { arrived(); return }
                 to = room + (goal > room ? 1 : -1)
                 play("walk")
             }
             function arrived() {
                 if (wants !== "" && room === 0) { const w = wants; wants = ""; play(w); return }
+                if (errand && errand.thing === "ball" && room === 0 && errand.from === errand.to) { drop(); play("play"); root.acted("fetch"); ball.rest(); return }
                 if (!errand) { play("sniff"); return }
                 const here = root.roomAt(room).n
-                if (!holds && here === errand.from) { holds = true; goal = root.nest; step() }
-                else if (holds && here === errand.to) { const e = errand; drop(); root.delivered(e); play("sniff") }
+                if (!holds && here === errand.from) { holds = true; const to = errand.to; goal = root.pet.rooms.length - 1 - root.pet.rooms.findIndex(r => r.n === to); step() }
+                else if (holds && here === errand.to) { const e = errand; drop(); if (e.thing === "ball") { ball.rest(); root.acted("fetch") } else root.delivered(e); play("sniff") }
                 else drop()
+            }
+            function under(i) {                            // it hides: nothing of it over the ground, but for its ears now and then
+                tracks = []
+                buried = Shape.H
+                room = to = goal = i
+                way = 0
+            }
+            Timer { running: root.hidden >= 0 && !Config.reducedMotion; interval: rabbit.buried < Shape.H ? 700 : 2300; repeat: true
+                    onTriggered: rabbit.buried = rabbit.buried < Shape.H ? Shape.H : 31 }
+            HareTouch { anchors.fill: parent; anchors.topMargin: 10 * rabbit.pixel; enabled: root.hidden < 0; acceptedButtons: Qt.NoButton; onStroked: rabbit.stroke() }
+            function stroke() {
+                if (sleeping || walking || errand || wants !== "") return
+                if (pose === "stroke") frame = Math.min(frame, 6)
+                else { play("stroke"); root.acted("stroke") }
             }
             onFrameChanged: {                              // a hop moves it, as on the desktop
                 if (!walking || pose !== "walk" || frame < 2 || frame > 6) return
@@ -408,7 +485,7 @@ PanelWindow {
             Timer {
                 interval: 4600 + Math.floor(Math.random() * 3800)
                 repeat: true
-                running: root.visible && rabbit.waiting && !rabbit.walking && !root.naming && !root.wardrobe
+                running: root.visible && rabbit.waiting && !rabbit.walking && !root.naming && !root.wardrobe && root.hidden < 0 && !digsIn.running && !ball.flying
                 onTriggered: {
                     interval = 4600 + Math.floor(Math.random() * 3800)
                     const e = Life.errand(root.pet, 4), rooms = root.pet.rooms.length, luck = Math.random()
@@ -420,7 +497,7 @@ PanelWindow {
             }
             Canvas {                                       // what it carries, in its mouth
                 visible: rabbit.holds
-                readonly property var what: Life.THINGS[rabbit.errand ? rabbit.errand.thing : "leaf"]
+                readonly property var what: rabbit.errand && rabbit.errand.thing === "ball" ? Life.BALL : Life.THINGS[rabbit.errand ? rabbit.errand.thing : "leaf"]
                 onWhatChanged: requestPaint()
                 width: 14
                 height: 14
@@ -430,6 +507,47 @@ PanelWindow {
                     const c = getContext("2d")
                     c.reset()
                     what.rows.forEach((line, j) => { for (let i = 0; i < line.length; i++) if (line[i] !== ".") { c.fillStyle = Life.COLORS[line[i]]; c.fillRect(i * 2, j * 2, 2, 2) } })
+                }
+            }
+        }
+        HareBall {
+            id: ball
+            parent: rooms.contentItem
+            burrow: root
+            still: Config.reducedMotion
+            z: 7
+            visible: !root.naming && root.carried !== "ball" && rabbit.pose !== "play" && root.hidden < 0
+            Component.onCompleted: rest()
+            onTaken: if (rabbit.errand) rabbit.drop()
+            onThrown: room => {
+                if (root.asleep) { rest(); return }
+                rabbit.wants = ""
+                rabbit.errand = { from: root.roomAt(room).n, to: root.roomAt(0).n, thing: "ball" }
+                rabbit.holds = false
+                rabbit.go(room)
+            }
+            Connections { target: root; function onLeftSideChanged() { ball.rest() } }
+        }
+        Repeater {                                         // the heaps it may be behind
+            model: root.hidden >= 0 ? root.last + 1 : 0
+            Canvas {
+                required property int index
+                parent: rooms.contentItem
+                visible: root.tried.indexOf(index) < 0
+                z: 6
+                width: 96
+                height: 24
+                x: rabbit.spot(index) - 48
+                y: root.floorAt(index) - 27
+                onPaint: {
+                    const c = getContext("2d")
+                    c.reset()
+                    let r = 11 + index * 7
+                    const next = () => (r = (r * 16807) % 2147483647) / 2147483647
+                    for (let i = 0; i < 48; i++) {
+                        const top = Math.round((1 - Math.pow((i - 23.5) / 24, 2)) * 8 + next() * 2.4)
+                        for (let j = 0; j < top; j++) { c.fillStyle = j === top - 1 ? "#8b8174" : ["#3a322b", "#2c2621", "#4a4037"][Math.floor(next() * 3)]; c.fillRect(i * 2, 22 - j * 2, 2, 2) }
+                    }
                 }
             }
         }
