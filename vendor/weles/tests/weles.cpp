@@ -1134,6 +1134,202 @@ struct IntegrationTest {
     }
 
     // ---- many cursors ------------------------------------------------------------------------------------------------
+    static void pinned(const QTemporaryDir &tmp) {
+        const auto path = QFileInfo(tmp.path()).canonicalFilePath() + "/pins.c";
+        QStringList t{"#ifndef X", "#define X", "", "static int", "read_field(struct line *l,", "    int max)", "{"};   // 1-7
+        for (int i = 0; i < 30; ++i) t << "\tint a;";                                                               // 8-37
+        t << "\twhile (a) {";                                                                                       // 38
+        for (int i = 0; i < 20; ++i) t << "\t\ta++;";                                                              // 39-58
+        t << "\t\tif (b) {" << "\t\t\tfor (;;) {";                                                              // 59 60
+        for (int i = 0; i < 20; ++i) t << "\t\t\t\tb++;";                                                        // 61-80
+        t << "\t\t\t}" << "\t\t}" << "\t}" << "}" << "";                                                       // 81-85
+        for (int i = 0; i < 60; ++i) t << QString("int x%1;").arg(i);                                                // 86-145
+        t << "#endif" << "";
+        { QFile f(path); check(f.open(QIODevice::WriteOnly) && f.write(t.join('\n').toUtf8()) > 0, "write"); }
+        Weles win;
+        win.resize(900, 520);
+        win.show();
+        check(QTest::qWaitForWindowActive(&win), "window");
+        auto b = win.openFile(path);
+        const auto top = [&](int line) {   // that line first in sight; what is pinned over it
+            b->verticalScrollBar()->setValue(line - 1);
+            check(b->cursorForPosition(QPoint(1, 2)).blockNumber() == line - 1, "scrolled");
+            QStringList out;
+            if (b->pins->isVisible()) for (int n : b->pins->lines) out << QString::number(n + 1);
+            return out.join(' ');
+        };
+        const auto is = [&](int line, const QString &want) { const auto got = top(line); check(got == want, qPrintable(QString("line %1: %2, not %3").arg(line).arg(got, want))); };
+        is(20, "");
+        win.commandNamed("Function at the Top")->trigger();
+        is(1, "");
+        is(5, "");
+        is(8, "5");
+        is(20, "5");
+        is(37, "5");
+        is(38, "5 38");
+        is(45, "5 38");
+        is(62, "5 59 60");   // four around it: the function and the two nearest
+        is(83, "");
+        is(90, "");
+        // a click goes there, and Back returns
+        b->goToLine(70);
+        QTest::qWait(30);
+        top(65);
+        QTest::mouseClick(b->pins, Qt::LeftButton, {}, QPoint(200, b->pins->row / 2));
+        check(b->textCursor().blockNumber() == 4, "to the function");
+        win.travel(win.back, win.forward);
+        check(b->textCursor().blockNumber() == 70, "and back");
+        // the cursor never stays beneath
+        top(62);
+        b->goToLine(66);
+        QTest::qWait(30);
+        top(62);
+        for (int i = 0; i < 40; ++i) {
+            QTest::keyClick(b, Qt::Key_Up);
+            QTest::qWait(1);
+            const int edge = b->pins->isVisible() ? b->pins->height() - 1 : 0;
+            check(b->cursorRect().top() >= edge, qPrintable(QString("line %1 is in sight").arg(b->textCursor().blockNumber() + 1)));
+        }
+        // the wheel over it scrolls the text
+        top(45);
+        QWheelEvent wheel(QPointF(50, 5), b->pins->mapToGlobal(QPointF(50, 5)), {}, QPoint(0, -120), Qt::NoButton, Qt::NoModifier, Qt::NoScrollPhase, false);
+        QApplication::sendEvent(b->pins, &wheel);
+        check(b->verticalScrollBar()->value() > 44, "the wheel");
+        // folded, edited, low
+        b->foldLines({58});
+        top(50);
+        check(b->pins->lines == QList<int>({4, 37}), "a fold below changes nothing");
+        b->unfoldAll();
+        top(20);
+        QTextCursor c(b->document());
+        c.insertText("int first;\n");
+        QTest::qWait(30);
+        check(b->pins->lines == QList<int>{5}, "a line written above moves it");
+        b->undo();
+        win.resize(900, 260);
+        QTest::qWait(30);
+        check(!b->pins->isVisible(), "no room for it in a low window");
+        win.resize(900, 520);
+        // what is remembered while scrolling says the same as looking it up anew
+        b->setPlainText(QString("namespace n {\nclass A {\n    int f(int a) {\n        switch (a) {\n        case 1: {\n            a++;\n        }\n        case 2:\n            if (a) {\n                a--;\n            } else {\n                a++;\n            }\n            break;\n        }\n    }\n\n    int b;\n};\n}\n\nint\ng(int a,\n  int b)\n{\n    while (a) {\n        b++;\n    }\n}\n").repeated(4));
+        for (const int step : {1, 7, 11, 13}) for (int i = 0, n = b->blockCount(); i < n; ++i) {
+            const auto line = b->document()->findBlockByNumber(i * step % n);
+            const auto quick = b->around(line);
+            const auto kept = b->outer;
+            b->outer.clear();
+            check(b->around(line) == quick, qPrintable(QString("the blocks around line %1").arg(line.blockNumber() + 1)));
+            b->outer = kept;
+        }
+        // Python, C++ and what is not one
+        b->setPlainText("class A:\n    # note\n    def f(self):\n        if a:\n" + QString("            b()\n").repeated(60));
+        b->lang = "python";
+        b->verticalScrollBar()->setValue(30);
+        QTest::qWait(30);
+        check(weles::holder("class Weles : public QMainWindow {") && weles::holder("export class A {") && !weles::holder("struct line *read(int a)") && !weles::holder("static void f(struct x *y)"), "what holds functions");
+        check(!weles::pinnable("#ifdef A") && !weles::pinnable("/* a") && weles::pinnable("if (a) {") && weles::pinnable("#main {"), "what is worth a line");
+        // a long file
+        QString big = "namespace a {\nclass B {\n";
+        for (int i = 0; i < 3000; ++i) big += QString("    int f%1(void) {\n        if (a) {\n            b();\n        }\n    }\n").arg(i);
+        b->setPlainText(big + "};\n}\n");
+        b->goToLine(14000);
+        QTest::qWait(30);
+        QElapsedTimer clock;
+        clock.start();
+        for (int i = 0; i < 200; ++i) b->verticalScrollBar()->setValue(13000 + i);
+        const auto scroll = clock.restart();
+        for (int i = 0; i < 50; ++i) { QTest::keyClicks(b, "x"); QCoreApplication::processEvents(); }
+        const auto typed = clock.restart();
+        b->setPins(false);
+        for (int i = 0; i < 200; ++i) b->verticalScrollBar()->setValue(12000 + i);
+        const auto bare = clock.restart();
+        for (int i = 0; i < 50; ++i) { QTest::keyClicks(b, "x"); QCoreApplication::processEvents(); }
+        qWarning() << "15000 lines, pinned: a line scrolled" << scroll / 200.0 << "ms (" << bare / 200.0 << "without), a letter" << typed / 50.0 << "ms (" << clock.elapsed() / 50.0 << "without)";
+        b->document()->setModified(false);
+        win.settings.remove("pinBlocks");
+        win.close();
+    }
+    static void scrollMarks(const QTemporaryDir &tmp) {
+        const auto dir = QFileInfo(tmp.path()).canonicalFilePath() + "/marks";
+        QDir().mkpath(dir);
+        const auto write = [&](const QString &name, const QByteArray &text) { QFile f(dir + "/" + name); check(f.open(QIODevice::WriteOnly) && f.write(text) == text.size(), "write"); return f.fileName(); };
+        QByteArrayList lines;
+        for (int i = 1; i <= 200; ++i) lines << "word" + QByteArray::number(i) + ";";
+        const auto path = write("a.c", lines.join('\n') + "\n");
+        git(dir, {"init", "-q", "-b", "main"});
+        git(dir, {"config", "commit.gpgsign", "false"});
+        git(dir, {"add", "."});
+        git(dir, {"-c", "user.name=Ada", "-c", "user.email=ada@example.invalid", "commit", "-qm", "First"});
+        lines[21] = "changed;";
+        lines.insert(60, "new;");
+        lines.insert(61, "new;");
+        write("a.c", lines.join('\n') + "\n");
+        Weles win;
+        win.resize(1000, 500);
+        win.show();
+        check(QTest::qWaitForWindowActive(&win), "window");
+        auto b = win.openFile(path);
+        const auto is = [&](const QString &what) {   // lines counted from one
+            QStringList out;
+            for (const auto &m : b->bar->all()) if (m.what.startsWith(what)) out << (m.from == m.to ? QString::number(m.from + 1) : QString("%1-%2").arg(m.from + 1).arg(m.to + 1));
+            return out.join(' ');
+        };
+        waitFor([&] { return is("Changed") == "22" && is("New") == "61-62"; }, "what changed since the commit");
+        check(b->bar->isVisible() && b->bar->width() == 14, qPrintable(QString("the bar is %1 wide").arg(b->bar->width())));
+        b->goToLine(118);
+        QTest::keyClicks(b, "x");
+        waitFor([&] { return is("Not saved") == "119"; }, "what is not saved");
+        {   // the margin says so as well, on that line and no other
+            auto gutter = b->findChild<QWidget *>("gutter");
+            const auto picture = gutter->grab().toImage();
+            const auto wide = [&](int n) { return picture.pixelColor(3, b->middleOf(n - 1)) != picture.pixelColor(12, b->middleOf(n - 1)); };
+            check(wide(119) && !wide(118) && !wide(120), "a wide bar where a line is not saved");
+        }
+        b->setErrors(QJsonArray{QJsonObject{{"severity", 1}, {"message", "wrong"}, {"range", QJsonObject{{"start", QJsonObject{{"line", 149}}}, {"end", QJsonObject{{"line", 149}, {"character", 3}}}}}},
+                                QJsonObject{{"severity", 2}, {"message", "odd"}, {"range", QJsonObject{{"start", QJsonObject{{"line", 99}}}, {"end", QJsonObject{{"line", 99}, {"character", 3}}}}}}});
+        waitFor([&] { return is("Error") == "150" && is("Warning") == "100"; }, "errors and warnings");
+        check(is("Found").isEmpty(), "nothing is searched for");
+        win.openFind(false);
+        win.findBox->setText("word19");
+        waitFor([&] { return is("Found").startsWith("19 192 193"); }, qPrintable("matches: " + is("Found")));
+        win.closeFind();
+        waitFor([&] { return is("Found").isEmpty(); }, "they go with the search");
+        // a click on a mark, by the place it is drawn in
+        const auto click = [&](int line) { QTest::mouseClick(b->bar, Qt::LeftButton, {}, QPoint(6, b->bar->heightOf(b->rowOf(line - 1)) + 1)); return b->textCursor().blockNumber() + 1; };
+        b->goToLine(0);
+        check(click(150) == 150 && b->hasFocus(), "to the error");
+        check(click(22) == 22, "to the change");
+        win.travel(win.back, win.forward);
+        check(b->textCursor().blockNumber() == 149, "Back returns");
+        b->goToLine(21);
+        check(click(23) == 22, "under the handle as well");
+        // elsewhere it only scrolls
+        const int before = b->verticalScrollBar()->value();
+        check(click(180) == 22 && b->verticalScrollBar()->value() > before + 80, "an empty place scrolls there");
+        b->verticalScrollBar()->setValue(0);
+        QTest::mousePress(b->bar, Qt::LeftButton, {}, QPoint(6, 10));
+        QMouseEvent moved(QEvent::MouseMove, QPointF(6, b->bar->height()), b->bar->mapToGlobal(QPointF(6, b->bar->height())), Qt::NoButton, Qt::LeftButton, Qt::NoModifier);
+        QApplication::sendEvent(b->bar, &moved);
+        QTest::mouseRelease(b->bar, Qt::LeftButton, {}, QPoint(6, b->bar->height()));
+        check(b->verticalScrollBar()->value() == b->verticalScrollBar()->maximum() && b->textCursor().blockNumber() == 21, "the handle is dragged to the end");
+        // folded
+        b->setPlainText("{\n" + QString("  a;\n").repeated(100) + "}\nlast\n");
+        b->setErrors(QJsonArray{QJsonObject{{"severity", 1}, {"message", "wrong"}, {"range", QJsonObject{{"start", QJsonObject{{"line", 50}}}, {"end", QJsonObject{{"line", 50}}}}}}});
+        b->foldAll();
+        waitFor([&] { for (const auto &m : b->barMarks()) if (m.what == "Error") return m.row == 0 && m.from == 50; return false; }, "a folded error is at the line that is left");
+        b->unfoldAll();
+        waitFor([&] { for (const auto &m : b->bar->all()) if (m.what == "Error") return m.row == 50; return false; }, "and back");
+        // off
+        win.commandNamed("Marks on the Scroll Bar")->trigger();
+        check(!b->bar->isOn() && b->bar->sizeHint().width() != 14, "off");
+        win.commandNamed("Marks on the Scroll Bar")->trigger();
+        check(b->bar->isOn(), "on");
+        win.splitEditor();
+        const auto told = [](Buffer *v) { QStringList out; for (const auto &m : v->bar->all()) out << QString("%1 %2-%3 at %4").arg(m.what).arg(m.from).arg(m.to).arg(m.row); return out.join(", "); };
+        waitFor([&] { return win.current()->bar->isOn() && told(win.current()) == told(b); }, qPrintable("both sides have them: " + told(b) + " | " + told(win.current())));
+        for (auto x : win.buffers()) x->document()->setModified(false);
+        win.settings.remove("scrollMarks");
+        win.close();
+    }
     static void folding(const QTemporaryDir &tmp) {
         const QDir dir(QFileInfo(tmp.path()).canonicalFilePath() + "/folds");
         QDir().mkpath(dir.path());
@@ -2150,6 +2346,8 @@ int main(int argc, char **argv) {
         IntegrationTest::twoSides(tmp);
         IntegrationTest::lineAuthor(tmp);
         IntegrationTest::folding(tmp);
+        IntegrationTest::scrollMarks(tmp);
+        IntegrationTest::pinned(tmp);
         IntegrationTest::projectRules(tmp);
         IntegrationTest::folderReplace(tmp);
         IntegrationTest::committing(tmp);

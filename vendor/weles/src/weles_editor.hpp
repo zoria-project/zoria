@@ -6,6 +6,8 @@
 #include "apptheme.hpp"
 #include "weles_fold.hpp"
 #include "weles_git.hpp"
+#include "weles_marks.hpp"
+#include "weles_pins.hpp"
 #include "weles_project.hpp"
 #include "weles_style.hpp"
 #include <QtWidgets>
@@ -174,6 +176,7 @@ class Buffer : public QPlainTextEdit {
     void resizeEvent(QResizeEvent *e) override {
         QPlainTextEdit::resizeEvent(e);
         layoutMargin();
+        pinsStale();
     }
     void paintGutter() {
         QPainter p(&gutter);
@@ -203,7 +206,7 @@ class Buffer : public QPlainTextEdit {
             const int last = foldedTo(line);
             const auto pendingIn = [&] {
                 const auto it = std::lower_bound(unsaved.lines.begin(), unsaved.lines.end(), line);
-                return it != unsaved.lines.end() && *it <= last;
+                return it != unsaved.lines.end() && *it <= qMax(line, last);
             };
             auto mark = git.value(line);
             for (int i = line + 1; i <= last && mark != 'M'; ++i)
@@ -491,6 +494,8 @@ class Buffer : public QPlainTextEdit {
             gutter.update();
             decorateTimer.start();
         }
+        barStale();
+        pinsStale();
         if (foldsChanged) foldsChanged();
     }
     // the text changed: a fold whose lines did is opened, so nothing is written where it cannot be seen
@@ -1405,7 +1410,202 @@ public:
 #ifdef WELES_SYNTAX
     syntax::SyntaxHighlighter *highlighter = new syntax::SyntaxHighlighter(document());
 #endif
+    std::function<void(int line)> jump;   // to a line picked beside the text
+    // ---- the block one is in, at the top ----------------------------------------------------------------------------
+    weles::Pins *pins = new weles::Pins(this);
+    QTimer pinTimer;
+    bool pinning = false;
+    mutable QHash<int, int> outer;   // a block's line → the line of the one around it, for one state of the text
+    mutable int outerOf = -1;
+    void setPins(bool on) {
+        pinning = on;
+        layoutPins();
+    }
+    void pinsStale() {
+        if (pinning && !pinTimer.isActive()) pinTimer.start(blockCount() > 3000 ? 120 : 0);
+    }
+    // the line that says what a block is: not a bracket alone, nor the last line of a long list of parameters
+    QTextBlock nameOf(const QTextBlock &head) const {
+        auto b = head;
+        const auto text = head.text().trimmed();
+        if (text == "{" || text == "{{") {
+            do b = b.previous(); while (b.isValid() && b.text().trimmed().isEmpty() && head.blockNumber() - b.blockNumber() < 4);
+            if (!b.isValid() || weles::indentOf(b, tab()) < weles::indentOf(head, tab()) || QString(";}{").contains(b.text().trimmed().right(1)) || !weles::pinnable(b.text())) return head;
+        }
+        int open = 0;
+        for (auto x = b; x.isValid() && b.blockNumber() - x.blockNumber() < 20; x = x.previous()) {
+            open += x.text().count(')') - x.text().count('(');
+            if (open <= 0) return x;
+        }
+        return b;
+    }
+    // the nearest block a line is inside of, by the line it folds at: -1, none. One that is around another begins
+    // no further right, so most lines are passed over by their indentation alone
+    int blockAround(const QTextBlock &line, int least) const {
+        const int at = line.blockNumber();
+        auto b = line;
+        if (least == INT_MAX) for (int i = 0; i < 6 && b.next().isValid(); ++i) b = b.next();   // a name may stand some lines above its bracket
+        for (int n = b.blockNumber(); b.isValid() && least > 0 && at - n < 20000; b = b.previous(), --n) {
+            const int in = weles::indentOf(b, tab());
+            if (n < at && in >= 0 && in <= least)   // a block whose own is known: whatever is around this line is around it too
+                if (auto known = outer.constFind(n); known != outer.constEnd()) {
+                    const auto reaches = [&](int head) {
+                        const auto r = regionAt(document()->findBlockByNumber(head));
+                        return r.last - (r.tail ? 1 : 0) >= at;
+                    };
+                    if (in < least && reaches(n)) return n;
+                    while (known != outer.constEnd() && *known >= 0 && !reaches(*known)) known = outer.constFind(*known);
+                    if (known != outer.constEnd()) return *known;
+                }
+            if (in < 0 || in >= least) continue;
+            const auto region = regionAt(b);
+            if (region.last - (region.tail ? 1 : 0) >= at && weles::pinnable(b.text()) && nameOf(b).blockNumber() < at) return n;
+        }
+        return -1;
+    }
+    // the blocks a line is inside of, the outermost first, by the line that names each
+    QList<int> around(const QTextBlock &line) const {
+        if (outerOf != document()->revision()) {
+            outer.clear();
+            outerOf = document()->revision();
+        }
+        QList<int> out;
+        for (int head = blockAround(line, INT_MAX); head >= 0;) {
+            const auto b = document()->findBlockByNumber(head);
+            const auto name = nameOf(b);
+            if (out.isEmpty() || out.first() != name.blockNumber()) out.prepend(name.blockNumber());
+            auto known = outer.constFind(head);
+            if (known == outer.constEnd()) known = outer.insert(head, blockAround(name, weles::indentOf(b, tab()) + 1));
+            head = *known;
+        }
+        if (out.size() > 3) {   // the function, and the two nearest
+            int f = 0;
+            while (f < out.size() - 3 && weles::holder(document()->findBlockByNumber(out[f]).text())) ++f;
+            out = QList<int>{out[f]} + out.last(2);
+        }
+        return out;
+    }
+    void layoutPins() {
+        QList<int> lines;
+        const int row = qMax(1, qRound(blockBoundingRect(firstVisibleBlock()).height() / qMax(1, firstVisibleBlock().lineCount())));
+        if (pinning && viewport()->height() >= 10 * row && viewport()->width() >= 40 * space()) {
+            // as many as there are blocks around the first line they leave in sight
+            auto b = firstVisibleBlock();
+            for (int k = 0; k <= 3 && b.isValid(); ++k) {
+                const auto at = around(b);
+                if (at.size() <= k) {
+                    lines = at;
+                    break;
+                }
+                // the next row on the screen: a wrapped line has several
+                const auto geo = blockBoundingGeometry(b).translated(contentOffset());
+                if (geo.bottom() <= (k + 1) * row + 1) do b = b.next(); while (b.isValid() && !b.isVisible());
+            }
+        }
+        pins->row = row;
+        pins->lines = lines;
+        pins->hovered = pins->rowAt(pins->underMouse() ? pins->mapFromGlobal(QCursor::pos()).y() : -1);
+        if (!lines.isEmpty()) pins->setGeometry(contentsRect().left(), contentsRect().top(), viewport()->geometry().right() + 1 - contentsRect().left(), row * int(lines.size()) + 1);
+        pins->setVisible(!lines.isEmpty());
+        pins->update();
+    }
+    // the cursor is not left beneath them
+    void clearPins() {
+        if (!pinning) return;
+        for (int i = 0; i < 8 && pins->isVisibleTo(this); ++i) {
+            const auto at = cursorRect();
+            const int under = pins->height() - 1 - at.top(), value = verticalScrollBar()->value();
+            if (under <= 0 || at.bottom() < 0 || !value) return;
+            verticalScrollBar()->setValue(value - (under + pins->row - 1) / pins->row);
+        }
+    }
+    void paintPins(QPainter &p) {
+        const auto base = palette().color(QPalette::Base), text = palette().color(QPalette::Text);
+        const int row = pins->row, left = viewport()->geometry().left() - contentsRect().left();
+        p.fillRect(pins->rect(), weles::blend(base, text, 0.045));
+        p.setFont(font());
+        for (int i = 0; i < pins->lines.size(); ++i) {
+            const auto b = document()->findBlockByNumber(pins->lines[i]);
+            if (!b.isValid()) continue;
+            if (i == pins->hovered) p.fillRect(0, i * row, pins->width(), row, weles::blend(base, text, 0.1));
+            p.setPen(weles::blend(base, text, 0.62));
+            p.drawText(0, i * row, gutter.width() - 32, fontMetrics().height(), Qt::AlignRight | Qt::AlignVCenter, QString::number(b.blockNumber() + 1));
+            blockBoundingRect(b);   // laid out only once it has been seen
+            p.save();
+            p.setClipRect(left, i * row, pins->width() - left, row);
+            p.setPen(text);
+            b.layout()->draw(&p, QPointF(left, i * row));
+            p.restore();
+        }
+        p.fillRect(0, pins->height() - 1, pins->width(), 1, weles::blend(base, text, 0.2));
+    }
+    // ---- the whole file on the scroll bar -------------------------------------------------------------------------
+    weles::MarkBar *bar = new weles::MarkBar;
+    QTimer barTimer;
+    void setMarksOn(bool on) {
+        bar->setOn(on);
+        barStale();
+        // the bar's width is asked for only when the area is laid out
+        QResizeEvent again(size(), size());
+        QApplication::sendEvent(this, &again);
+    }
+    void barStale() {
+        if (bar->isOn() && bar->isVisible() && !barTimer.isActive()) barTimer.start(blockCount() > 5000 ? 150 : 0);
+    }
+    int rowOf(int line) const {   // where a line is shown; one that is folded, at the line left of it
+        const auto b = document()->findBlockByNumber(qBound(0, line, blockCount() - 1));
+        return qMax(0, b.firstLineNumber() - (b.isVisible() ? 0 : 1));
+    }
+    QList<weles::Mark> barMarks() const {
+        using weles::Mark;
+        QList<Mark> out;
+        const auto add = [&](int from, int to, Mark::Lane lane, const QColor &c, const QString &what) {
+            to = qMin(to, blockCount() - 1);
+            from = qMin(from, to);
+            const int row = rowOf(from);
+            out.append({row, qMax(1, rowOf(to) - row + 1), from, to, lane, c, what});
+        };
+        for (const auto &h : gitChanges)
+            add(h.to, h.to + qMax(1, h.size) - 1, Mark::Left, h.count ? QColor("#4f94d4") : QColor("#4fb46e"),
+                !h.size ? "Lines gone since the last commit" : h.count ? "Changed since the last commit" : "New since the last commit");
+        for (int i = 0; i < unsaved.lines.size();) {
+            const int from = unsaved.lines[i];
+            int to = from;
+            while (++i < unsaved.lines.size() && unsaved.lines[i] == to + 1) ++to;
+            add(from, to, Mark::Left, theme.amber, "Not saved");
+        }
+        for (const int line : unsaved.cuts) add(line, line, Mark::Left, theme.amber, "Not saved");
+        if (!findPattern.pattern().isEmpty() && findPattern.isValid()) {
+            const QColor found(theme.dark ? "#a98be0" : "#7d5cc6");
+            int n = 0;
+            for (auto b = document()->begin(); b.isValid() && n < 20000; b = b.next())
+                if (const auto m = findPattern.match(b.text()); m.hasMatch() && m.capturedLength() > 0) {
+                    add(b.blockNumber(), b.blockNumber(), Mark::Right, found, "Found");
+                    ++n;
+                }
+        }
+        for (const int severity : {2, 1})   // errors over warnings
+            for (auto it = errorLines.cbegin(); it != errorLines.cend(); ++it)
+                if (it.value() == severity)
+                    add(it.key(), it.key(), Mark::Across, severity == 1 ? diagnosticColor(1) : weles::blend(QColor(theme.amber), QColor(theme.critical), 0.4),
+                        severity == 1 ? "Error" : "Warning");
+        return out;
+    }
     Buffer() {
+        setVerticalScrollBar(bar);   // first: the rest listens to it
+        bar->shown = [this] { barStale(); };
+        bar->jump = [this](int line) { if (jump) jump(line); };
+        pins->picked = bar->jump;
+        pins->scrolled = [this](QWheelEvent *e) { wheelEvent(e); };
+        pins->draw = [this](QPainter &p) { paintPins(p); };
+        pinTimer.setSingleShot(true);
+        connect(&pinTimer, &QTimer::timeout, this, [this] { layoutPins(); });
+        connect(bar, &QScrollBar::valueChanged, this, [this] { if (pinning) layoutPins(); });
+        barTimer.setSingleShot(true);
+        connect(&barTimer, &QTimer::timeout, this, [this] {
+            bar->setMarks(barMarks());
+            bar->setCursorRow(rowOf(textCursor().blockNumber()));
+        });
         setLineWrapMode(NoWrap);
         setFrameShape(QFrame::NoFrame);
         setCursorWidth(2);
@@ -1442,6 +1642,7 @@ public:
         connect(this, &Buffer::blockCountChanged, this, [this] { layoutMargin(); });
         connect(this, &Buffer::updateRequest, this, [this](const QRect &, int dy) {
             gutter.update();
+            if (pins->isVisible()) pins->update();
             if (dy)
                 decorateTimer.start();
         });
@@ -1449,11 +1650,15 @@ public:
         connect(this, &Buffer::cursorPositionChanged, this, [this] {
             if (!keeping) oneCursor();
             reveal();
+            if (bar->isOn()) bar->setCursorRow(rowOf(textCursor().blockNumber()));
+            if (pinning) QTimer::singleShot(0, this, [this] { clearPins(); });   // once Qt has scrolled to it
             gutter.update();
             decorateTimer.start();
         });
         connect(this, &Buffer::textChanged, this, [this] {
             refold();
+            barStale();
+            pinsStale();
             decorateTimer.start();
             unsavedTimer.start(blockCount() > 5000 ? 150 : 0);
         });
@@ -1510,8 +1715,11 @@ public:
         setPalette(pal);
         // The viewport may retain an explicit palette after Qt repolishes the window.
         viewport()->setPalette(pal);
+        bar->setColours(pal.color(QPalette::Base), pal.color(QPalette::Text));
+        barStale();
         viewport()->update();
         layoutMargin();
+        pinsStale();
         decorate();
     }
     void rehighlightDefinition() {
@@ -1622,6 +1830,7 @@ public:
             errorLines[line] = errorLines.contains(line) ? qMin(errorLines[line], severity) : severity;
         }
         gutter.update();
+        barStale();
         decorate();
         told();
     }
@@ -1659,6 +1868,7 @@ public:
             if (!h.size) git[qMin(h.to, blockCount() - 1)] = 'D';
             for (int i = 0; i < h.size; ++i) git[h.to + i] = h.count ? 'M' : 'A';
         }
+        barStale();
         gutter.update();
     }
     int changeAt(int line) const {
@@ -1882,6 +2092,7 @@ public:
     }
 
     void setFind(const QRegularExpression &re) {
+        if (findPattern != re) barStale();
         findPattern = re;
         decorate();
     }

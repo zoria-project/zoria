@@ -157,6 +157,18 @@ Searching, a jump or an edit that reaches into a block opens it. Folds come back
 the file unless it changed meanwhile, and each side has its own. In Vi mode: za, zc, zo,
 zM and zR.
 
+**The whole file on the scroll bar.** When a file is longer than the window, its scroll
+bar shows where things are: on the left what changed since the last commit (blue), what
+is new (green) and what is not saved (yellow), on the right what a search found, right
+across errors and warnings, and a thin line for the cursor. Click a mark to go there,
+drag the handle to scroll; what is in a folded block is marked at the line left of it.
+View → Marks on the Scroll Bar turns them off.
+
+**The function at the top.** View → Function at the Top, off to begin with: once the
+line a block begins with has gone out of sight, it stays at the top with its number,
+three of them at most (the function and the two nearest blocks). Click one to go
+there, Back returns. A low or narrow window has none.
+
 **Who wrote the line.** Ctrl+K, Ctrl+B says after the line the cursor is on who last
 changed it, when, and with what commit message; the same keys turn it off. Click the
 note, or choose View → Commit of This Line…, for the date, the size of the commit, its

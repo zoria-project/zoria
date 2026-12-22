@@ -3144,7 +3144,7 @@ class Weles : public QMainWindow {
     }
     // ---- who wrote the line ---------------------------------------------------------------------------------------
     // Off until asked for. The cursor's line is looked up in the last commit, one line at a time, and remembered.
-    QAction *authorAction = nullptr;
+    QAction *authorAction = nullptr, *marksAction = nullptr, *pinsAction = nullptr;
     QTimer authorTimer;
     QPointer<QProcess> authorProcess;
     // the line of the last commit that the cursor is on; -1: not committed, -2: nothing to say
@@ -6012,6 +6012,14 @@ class Weles : public QMainWindow {
         command("View", "Fold All", {K("Ctrl+K, Ctrl+0")}, [this] { onBuffer([this](Buffer *b) { if (!b->foldAll()) message("Nothing to fold in this file"); }); });
         command("View", "Unfold All", {K("Ctrl+K, Ctrl+9")}, [this] { onBuffer([](Buffer *b) { b->unfoldAll(); }); });
         authorAction = toggle("View", "Line Author", {K("Ctrl+K, Ctrl+B")}, settings.value("lineAuthor", false).toBool(), [this](bool on) { switchAuthor(on); });
+        pinsAction = toggle("View", "Function at the Top", {}, settings.value("pinBlocks", false).toBool(), [this](bool on) {
+            settings.setValue("pinBlocks", on);
+            for (auto b : views()) b->setPins(on);
+        });
+        marksAction = toggle("View", "Marks on the Scroll Bar", {}, settings.value("scrollMarks", true).toBool(), [this](bool on) {
+            settings.setValue("scrollMarks", on);
+            for (auto b : views()) b->setMarksOn(on);
+        });
         command("View", "Commit of This Line…", {}, [this] { openAuthor(); });
         authorTimer.setSingleShot(true);
         authorTimer.setInterval(120);
@@ -6533,6 +6541,13 @@ public:
         b->foldsChanged = [this, b] { if (b == current()) showFolds(); };
         b->unsavedChanged = [this, b] { if (b == current()) { showUnsaved(); showAuthor(); } };
         b->noteClicked = [this] { openAuthor(); };
+        b->setMarksOn(marksAction->isChecked());
+        b->setPins(pinsAction->isChecked());
+        b->jump = [this, b](int line) {
+            if (b != current()) bring(b);
+            pushSpot();
+            b->goToLine(line);
+        };
         connect(b, &Buffer::cursorPositionChanged, this, [this, b] {
             if (b == current())
                 refresh();
