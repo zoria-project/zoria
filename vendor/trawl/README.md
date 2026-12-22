@@ -9,6 +9,7 @@ stopped by the usual lists. Two pages side by side (Ctrl+Shift+E), reading mode 
 permissions by site, downloads, PDF, developer tools.
 Bookmarks and history can be brought over from Firefox, Chromium and their kin (settings, Ctrl+,), bookmarks also from and
 to a `bookmarks.html`.
+Sign-in passwords are asked of the desktop's keyring (LOCKET, or another) and filled when you pick a name.
 
 ```sh
 sudo pacman -S --needed qt6-webengine

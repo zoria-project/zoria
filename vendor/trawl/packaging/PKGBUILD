@@ -6,7 +6,7 @@ pkgdesc="TRAWL: a web browser in Qt WebEngine: tabs as a tree, one field for eve
 arch=(x86_64)
 url="https://github.com/zoria-project/trawl"
 license=(MPL-2.0)
-depends=(qt6-webengine)
+depends=(qt6-webengine libgcrypt)
 makedepends=(git gcc pkgconf)
 optdepends=('libnotify: notifications' 'xdg-utils: open downloads, become the default browser')
 source=("git+$url.git#tag=v$pkgver")

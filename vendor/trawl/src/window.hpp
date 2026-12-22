@@ -3,6 +3,7 @@
 #pragma once
 #include "bring.hpp"
 #include "browser.hpp"
+#include "passwords.hpp"
 #include "rows.hpp"
 #include "reader.hpp"
 #include "tabtree.hpp"
@@ -169,7 +170,8 @@ public:
     QList<Closed> closed;
     QList<Command> commands;
     QSet<QByteArray> passed;                                   // certificates let pass, until TRAWL ends
-    QSet<QString> passedHosts;
+    static inline QSet<QString> passedHosts;                   // of every window: the engine asks once for all of them
+    Passwords* passwords;                                      // the list under a sign-in field
     QMap<QString, bool> onceAllowed;                           // "origin kind": answered for as long as the window lives
     QShortcut* escape;
     bool stripSync = false, chromeHidden = false, ending = false, edgeCursor = false;
@@ -184,6 +186,9 @@ public:
         setWindowFlag(Qt::FramelessWindowHint, true);
         setMinimumSize(520, 360);
         build();
+        passwords = new Passwords(frame);
+        passwords->distrusted = [](const QUrl& u) { return passedHosts.contains(u.host()); };
+        passwords->tell = [this](const QString& s) { tell(s); };
         makeCommands();
         qApp->installEventFilter(this);
         toastTimer.setSingleShot(true);
@@ -208,8 +213,10 @@ public:
         all.removeAll(this);
         qApp->removeEventFilter(this);
         if (edgeCursor) QGuiApplication::restoreOverrideCursor();
+        passwords->hide();                                      // a page on its way out still answers what it was asked: to nobody
         delete tools;
         for (Tab* t : tabs()) { delete t->view; delete t; }     // the pages go before their profile
+        delete passwords;
     }
 
     // ================================================================ building
@@ -540,6 +547,7 @@ public:
         auto* page = new Page(profile, this, t, v);
         v->setPage(page);
         applyDark(t);
+        passwords->attach(v);
         connect(v, &QWebEngineView::titleChanged, this, [this, t](const QString& s) { t->title = s; if (!priv) b->history.retitle(t->url.toString(), s); tabLooks(t); });
         connect(v, &QWebEngineView::iconChanged, this, [this, t](const QIcon& i) { t->icon = i; tabLooks(t); });
         connect(v, &QWebEngineView::urlChanged, this, [this, t](const QUrl& u) { onUrl(t, u); });
@@ -588,6 +596,7 @@ public:
     }
     void select(Tab* t) {
         if (!t) return;
+        passwords->hide();
         if (now) now->used = QDateTime::currentSecsSinceEpoch();
         now = t;
         t->used = QDateTime::currentSecsSinceEpoch(), t->order = ++looks;
@@ -677,6 +686,7 @@ public:
         if (toolsOf == t) closeTools();
         if (t->pinned) pinned.removeAll(t); else tree->drop(t);
         if (t == left || t == right) apart();
+        passwords->hide();
         if (t->view) { stack->removeWidget(t->view); t->view->disconnect(this); t->view->page()->disconnect(this); t->view->tab = nullptr; t->view->deleteLater(); }
         QTimer::singleShot(0, this, [t] { delete t; });          // the page may still be on the way out of a call
         if (next) select(next);
