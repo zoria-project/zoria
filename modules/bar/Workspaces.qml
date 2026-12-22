@@ -46,6 +46,7 @@ Item {
                 Text {
                     id: mark
                     anchors.centerIn: parent
+                    textFormat: Text.PlainText
                     text: Config.arcana ? Arcana.roman(pill.number) : pill.number
                     color: pill.isCurrent ? (Config.arcana ? Theme.fg : Theme.onAccent) : pillMouse.containsMouse ? Theme.fg : Theme.fgDim
                     font.family: Config.arcana ? Theme.fontDisplay : Theme.font
@@ -80,6 +81,7 @@ Item {
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
                     visible: Config.workspaceGroupSize > 0 && text !== ""
+                    textFormat: Text.PlainText
                     text: (root.names[group.index] || "").trim()
                     color: Theme.fgDim
                     font.family: Theme.font
@@ -103,6 +105,7 @@ Item {
                             border.color: isCurrent ? Theme.accent : Theme.fgDim
                             Text {
                                 anchors.centerIn: parent
+                                textFormat: Text.PlainText
                                 text: cellItem.number
                                 color: cellItem.isCurrent ? Theme.onAccent : Theme.fgDim
                                 font.family: Theme.font

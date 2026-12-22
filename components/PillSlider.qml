@@ -42,6 +42,7 @@ Item {
             id: icon
             x: Math.round((track.height - width) / 2) + 2
             anchors.verticalCenter: parent.verticalCenter
+            textFormat: Text.PlainText
             text: root.glyph
             color: root.muted ? Theme.fg : Theme.onAccent
             font.family: Theme.font
@@ -75,6 +76,7 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         width: 38
         horizontalAlignment: Text.AlignRight
+        textFormat: Text.PlainText
         text: root.muted ? "off" : Math.round(root.share * 100) + "%"
         color: root.muted ? Theme.fgFaint : Theme.fgDim
         font.family: Theme.font

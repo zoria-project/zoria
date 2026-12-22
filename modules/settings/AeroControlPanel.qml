@@ -73,6 +73,7 @@ Column {
                     spacing: 8
                     Text {
                         width: parent.width
+                        textFormat: Text.PlainText
                         text: category.modelData.title
                         color: "#278126"
                         font.family: "Noto Sans"; font.pixelSize: 16

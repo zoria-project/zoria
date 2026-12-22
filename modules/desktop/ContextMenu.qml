@@ -93,6 +93,7 @@ PanelWindow {
                             visible: !row.separator
                             anchors.verticalCenter: parent.verticalCenter
                             x: 14
+                            textFormat: Text.PlainText
                             text: row.separator ? "" : row.modelData.label
                             color: row.hot ? Theme.onAccent : Theme.fg
                             font.family: Theme.font
@@ -104,6 +105,7 @@ PanelWindow {
                             anchors.right: parent.right
                             anchors.rightMargin: 14
                             anchors.baseline: label.baseline
+                            textFormat: Text.PlainText
                             text: row.hint
                             color: row.hot ? Theme.onAccent : Theme.fgDim
                             font.family: Theme.font

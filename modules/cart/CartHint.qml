@@ -22,6 +22,7 @@ Row {
         Text {
             id: keyText
             anchors.centerIn: parent
+            textFormat: Text.PlainText
             text: root.key
             color: Theme.fg
             font.family: CartStyle.face
@@ -31,6 +32,7 @@ Row {
     }
     Text {
         anchors.verticalCenter: parent.verticalCenter
+        textFormat: Text.PlainText
         text: root.label
         color: root.dim
         font.family: CartStyle.face

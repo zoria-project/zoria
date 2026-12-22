@@ -25,8 +25,8 @@ Item {
         Column {
             id: col
             x: 12; y: 10; width: parent.width - 24; spacing: 3
-            Text { width: parent.width - 18; text: root.title; font.bold: true; font.pixelSize: Theme.fontNormal; color: "#1e1e1e"; elide: Text.ElideRight }
-            Text { width: parent.width; text: root.body; font.pixelSize: Theme.fontSmall; color: "#3b4654"; wrapMode: Text.WordWrap }
+            Text { width: parent.width - 18; textFormat: Text.PlainText; text: root.title; font.bold: true; font.pixelSize: Theme.fontNormal; color: "#1e1e1e"; elide: Text.ElideRight }
+            Text { width: parent.width; textFormat: Text.PlainText; text: root.body; font.pixelSize: Theme.fontSmall; color: "#3b4654"; wrapMode: Text.WordWrap }
         }
         Text {
             font.features: ({ "tnum": 1 })            // digits of one width: numbers that change stay still

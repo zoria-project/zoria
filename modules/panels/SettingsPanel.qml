@@ -444,7 +444,7 @@ FloatingPanel {
                     Btn { label: "←"; enabled: root.backPages.length > 0; onClicked: root.travel(true) }
                     Btn { label: "→"; enabled: root.forwardPages.length > 0; onClicked: root.travel(false) }
                     AeroLink { text: "Settings"; onClicked: root.group = "AERO HOME" }
-                    Text { visible: !root.aeroHome; text: "›  " + AeroPages.title(root.group); color: "#333333"; elide: Text.ElideRight; Layout.fillWidth: true }
+                    Text { visible: !root.aeroHome; textFormat: Text.PlainText; text: "›  " + AeroPages.title(root.group); color: "#333333"; elide: Text.ElideRight; Layout.fillWidth: true }
                 }
 
                 Rectangle {

@@ -29,6 +29,7 @@ Rectangle {
         width: parent.width - 96 * root.u
         spacing: 6 * root.u
         Text {
+            textFormat: Text.PlainText
             text: root.kicker
             visible: text !== ""
             color: Theme.accent
@@ -37,6 +38,7 @@ Rectangle {
         }
         Text {
             width: parent.width
+            textFormat: Text.PlainText
             text: root.title
             color: Theme.fg
             elide: Text.ElideRight
@@ -57,6 +59,7 @@ Rectangle {
                 Text {
                     anchors { left: parent.left; leftMargin: 20 * root.u; verticalCenter: parent.verticalCenter }
                     width: parent.width * 0.5
+                    textFormat: Text.PlainText
                     text: rowFace.modelData.label
                     color: rowFace.on ? Theme.onAccent : Theme.fg
                     elide: Text.ElideRight
@@ -76,6 +79,7 @@ Rectangle {
                     }
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
+                        textFormat: Text.PlainText
                         text: String(rowFace.modelData.value === undefined ? "" : rowFace.modelData.value)
                         color: rowFace.on ? Theme.onAccent : Theme.fg
                         opacity: 0.85

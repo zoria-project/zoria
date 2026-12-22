@@ -92,7 +92,7 @@ Box {
                     onClicked: Notifs.setMuted(root.groupKey, !parent.muted)
                 }
                 Controls.ToolTip.visible: groupMute.containsMouse
-                Controls.ToolTip.text: muted ? "Muted: no popups from " + root.appName + ". Click to unmute." : "Mute " + root.appName + " (no popups)"
+                Controls.ToolTip.text: (muted ? "Muted: no popups from " + root.appName + ". Click to unmute." : "Mute " + root.appName + " (no popups)").replace(/</g, "‹")    // it guesses at markup, and has no format to set
             }
             Txt { text: root.expanded ? "▴" : "▾"; color: Theme.fgDim; font.bold: true }
             Txt {

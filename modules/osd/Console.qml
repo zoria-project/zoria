@@ -90,6 +90,7 @@ PanelWindow {
                     }
                     Text {
                         Layout.fillWidth: true
+                        textFormat: Text.PlainText
                         text: AdminTerm.userShellName + "  ·  Super+` hides it, the session stays"
                         color: Theme.fgFaint
                         font.family: Theme.font

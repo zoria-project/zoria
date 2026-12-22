@@ -87,7 +87,7 @@ Item {
         id: pathLine
         x: 0; y: 0; width: parent.width; height: 22
         color: Theme.bgAlt; border.width: 1; border.color: Theme.line
-        Text { x: 8; anchors.verticalCenter: parent.verticalCenter; text: root.path; color: Theme.fg
+        Text { x: 8; anchors.verticalCenter: parent.verticalCenter; textFormat: Text.PlainText; text: root.path; color: Theme.fg
                font.family: Theme.font; font.pixelSize: Theme.fontNormal; elide: Text.ElideRight; width: parent.width - 16 }
     }
     // ---- shelf of favourites
@@ -139,6 +139,7 @@ Item {
                         color: live ? Theme.accent : on ? Theme.bgRaised : "transparent"
                         Text {
                             x: 8; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 30
+                            textFormat: Text.PlainText
                             text: row.modelData.label; elide: Text.ElideRight
                             color: row.live ? Theme.onAccent : Theme.fg
                             font.family: Theme.font; font.pixelSize: Theme.fontNormal

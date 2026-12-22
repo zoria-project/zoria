@@ -23,6 +23,7 @@ Item {
         anchors.left: parent.left; anchors.leftMargin: 6
         anchors.right: controls.left; anchors.rightMargin: 12
         anchors.verticalCenter: parent.verticalCenter
+        textFormat: Text.PlainText
         text: root.title
         elide: Text.ElideRight
         color: "#152b3c"

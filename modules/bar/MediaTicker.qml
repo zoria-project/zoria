@@ -45,6 +45,7 @@ Item {
         Text {
             font.features: ({ "tnum": 1 })            // digits of one width: numbers that change stay still
             width: Math.min(implicitWidth, root.titleLimit)
+            textFormat: Text.PlainText
             text: Array.from(Media.label).length > Config.mediaTitleLimit ? Array.from(Media.label).slice(0, Config.mediaTitleLimit - 1).join("") + "…" : Media.label
             elide: Text.ElideRight
             color: Media.playing ? Theme.barInk : Theme.barDim

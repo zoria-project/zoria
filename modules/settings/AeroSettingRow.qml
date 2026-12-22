@@ -23,6 +23,7 @@ RowLayout {
         id: label
         Layout.fillWidth: true
         Layout.minimumWidth: 100
+        textFormat: Text.PlainText
         text: root.setting.label
         wrapMode: Text.WordWrap
         color: root.enabled ? "#222222" : "#777777"

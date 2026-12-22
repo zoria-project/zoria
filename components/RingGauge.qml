@@ -58,6 +58,7 @@ Item {
             Text {
                 anchors.horizontalCenter: parent.horizontalCenter
                 visible: root.glyph !== ""
+                textFormat: Text.PlainText
                 text: root.glyph
                 color: Theme.fgDim
                 font.family: Theme.font
@@ -65,6 +66,7 @@ Item {
             }
             Text {
                 anchors.horizontalCenter: parent.horizontalCenter
+                textFormat: Text.PlainText
                 text: root.text
                 color: Theme.fg
                 font.family: Theme.font
@@ -78,6 +80,7 @@ Item {
         anchors.top: dial.bottom
         anchors.topMargin: 6
         anchors.horizontalCenter: parent.horizontalCenter
+        textFormat: Text.PlainText
         text: root.label
         color: Theme.fgDim
         font.family: Theme.font

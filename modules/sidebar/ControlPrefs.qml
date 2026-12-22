@@ -31,7 +31,7 @@ PanelWindow {
         property string caption: ""
         signal moved(real v)
         width: parent ? parent.width : 300; height: 40
-        Text { x: 0; y: 0; text: sl.caption + "  " + Math.round(sl.value * 100) + "%"; color: Theme.fg; font.family: Theme.font; font.pixelSize: Theme.fontNormal }
+        Text { x: 0; y: 0; textFormat: Text.PlainText; text: sl.caption + "  " + Math.round(sl.value * 100) + "%"; color: Theme.fg; font.family: Theme.font; font.pixelSize: Theme.fontNormal }
         Rectangle { id: track; x: 0; y: 20; width: parent.width; height: 14; color: Theme.bgAlt; border.width: 1; border.color: "#000000" }
         Rectangle {
             x: Math.round((track.width - width) * Math.max(0, Math.min(1, sl.value))); y: 17; width: 22; height: 20
@@ -84,7 +84,7 @@ PanelWindow {
                         Rectangle { visible: tile.index === 4; anchors.centerIn: parent; width: 22; height: 22; radius: 11; color: "transparent"; border.width: 2; border.color: Theme.fg
                                     Rectangle { anchors.horizontalCenter: parent.horizontalCenter; width: 2; height: 10; color: Theme.fg } }
                     }
-                    Text { anchors.horizontalCenter: parent.horizontalCenter; y: 40; text: tile.modelData.t; color: Theme.fg
+                    Text { anchors.horizontalCenter: parent.horizontalCenter; y: 40; textFormat: Text.PlainText; text: tile.modelData.t; color: Theme.fg
                            font.family: Theme.font; font.pixelSize: Theme.fontSmall; font.bold: tile.on }
                     MouseArea { anchors.fill: parent; onClicked: root.pane = tile.index }
                 }
@@ -98,7 +98,7 @@ PanelWindow {
                 anchors.fill: parent; anchors.margins: 14; spacing: 12
                 // --- Network
                 Column { visible: root.pane === 0; width: parent.width; spacing: 10
-                    Text { text: (Net.online ? "Connected" : "Not connected") + (Net.type ? " · " + Net.type : ""); color: Theme.fg; font.family: Theme.font; font.pixelSize: Theme.fontNormal }
+                    Text { textFormat: Text.PlainText; text: (Net.online ? "Connected" : "Not connected") + (Net.type ? " · " + Net.type : ""); color: Theme.fg; font.family: Theme.font; font.pixelSize: Theme.fontNormal }
                     Row { spacing: 8
                         Btn { label: "Wi-Fi"; active: Net.wifiEnabled; onClicked: Net.setWifi(!Net.wifiEnabled) }
                         Btn { visible: Bt.available; label: "Bluetooth"; active: Bt.enabled; onClicked: { Bt.toggle() } } }

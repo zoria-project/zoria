@@ -63,6 +63,7 @@ Item {
             styleColor: root.shade
             font.family: root.face
             font.pixelSize: root.unit * 4.4
+            textFormat: Text.PlainText
             text: Qt.formatTime(new Date(), g.v("clockFormat", "HH:mm"))
         }
         Text {
@@ -73,6 +74,7 @@ Item {
             styleColor: root.shade
             font.family: root.face
             font.pixelSize: root.unit
+            textFormat: Text.PlainText
             text: root.label(Qt.formatDate(new Date(), g.v("dateFormat", "dddd d MMMM")))
         }
         Timer {
@@ -110,6 +112,7 @@ Item {
                 font.family: root.face
                 font.pixelSize: root.unit * 1.15
                 font.bold: true
+                textFormat: Text.PlainText
                 text: root.label(g.v("title", "ZORIA"))
                 elide: Text.ElideRight
             }
@@ -119,6 +122,7 @@ Item {
                 color: g.v("dim", "#9aa3ae")
                 font.family: root.face
                 font.pixelSize: root.unit * 0.8
+                textFormat: Text.PlainText
                 text: g.v("greeting", "")
                 elide: Text.ElideRight
             }
@@ -144,6 +148,7 @@ Item {
                 color: g.failed ? g.v("danger", "#ff6b5e") : g.v("dim", "#9aa3ae")
                 font.family: root.face
                 font.pixelSize: root.unit * 0.8
+                textFormat: Text.PlainText
                 text: g.message
             }
 
@@ -190,6 +195,7 @@ Item {
         styleColor: root.shade
         font.family: root.face
         font.pixelSize: root.unit * 0.7
+        textFormat: Text.PlainText
         text: root.label("F1 session · F2 user · F10 suspend · F11 restart · F12 shut down")
     }
 
@@ -227,6 +233,7 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             x: root.unit * 0.6
             visible: input.text === ""
+            textFormat: Text.PlainText
             text: root.label(field.hint)
             color: g.v("dim", "#9aa3ae")
             font.family: root.face
@@ -269,6 +276,7 @@ Item {
             width: parent.width - root.unit * 0.8
             horizontalAlignment: Text.AlignHCenter
             elide: Text.ElideRight
+            textFormat: Text.PlainText
             text: root.label(push.text)
             color: push.strong ? g.v("onAccent", "#0b1211") : g.v("text", "#eceff3")
             font.family: root.face

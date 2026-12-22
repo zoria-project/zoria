@@ -59,6 +59,7 @@ PanelWindow {
         Text {
             font.features: ({ "tnum": 1 })            // digits of one width: numbers that change stay still
             x: 20; y: 16
+            textFormat: Text.PlainText
             text: "AUDIO//LINK  FFT" + Cava.values.length
             color: Theme.fgDim
             font.family: Theme.fontDisplay
@@ -69,6 +70,7 @@ PanelWindow {
             anchors.right: ring.right
             anchors.rightMargin: 20
             y: 16
+            textFormat: Text.PlainText
             text: "SIG " + String(Math.round(Cava.energy * 999)).padStart(3, "0") + (Cava.hit ? "  ▲" : "   ")
             color: Cava.hit ? Theme.fg : Theme.fgDim
             font.family: Theme.fontDisplay
@@ -81,6 +83,7 @@ PanelWindow {
             spacing: 2
             Text {
                 anchors.horizontalCenter: parent.horizontalCenter
+                textFormat: Text.PlainText
                 text: Media.title.toUpperCase()
                 color: Theme.fg
                 font.family: Theme.fontDisplay
@@ -90,6 +93,7 @@ PanelWindow {
             }
             Text {
                 anchors.horizontalCenter: parent.horizontalCenter
+                textFormat: Text.PlainText
                 text: Media.artist
                 color: Theme.fgDim
                 font.family: Theme.font

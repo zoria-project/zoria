@@ -46,6 +46,7 @@ Item {
     Text {
         id: label
         anchors.centerIn: parent
+        textFormat: Text.PlainText
         text: root.text
         color: root.danger ? "white" : root.ink
         font.pixelSize: Theme.fontSmall

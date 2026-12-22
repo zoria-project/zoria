@@ -2,6 +2,7 @@ import QtQuick
 
 Text {
     id: root
+    textFormat: Text.PlainText
     signal clicked()
     color: "#0066cc"
     font.family: "Noto Sans"

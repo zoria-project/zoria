@@ -385,6 +385,7 @@ PanelWindow {
                 Layout.leftMargin: 6; Layout.rightMargin: 8
                 readonly property var win: Compositor.nativeSession ? Windows.activeId : null
                 readonly property var entry: win && win.appId ? (DesktopEntries.byId(win.appId) || DesktopEntries.heuristicLookup(win.appId)) : null
+                textFormat: Text.PlainText
                 text: win && win.appId ? String(entry ? entry.name : win.appId) : ""
                 color: Theme.barInk
                 font.family: Theme.font; font.pixelSize: Theme.fontNormal; font.weight: Font.DemiBold
@@ -492,6 +493,7 @@ PanelWindow {
                             }
                             Text {
                                 anchors.horizontalCenter: parent.horizontalCenter
+                                textFormat: Text.PlainText
                                 text: modelData.tag
                                 font.family: Theme.terminalFont
                                 font.pixelSize: Math.max(7, Theme.px(8))

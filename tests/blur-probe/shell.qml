@@ -56,6 +56,7 @@ ShellRoot {
                     Text {
                         anchors.centerIn: parent
                         width: parent.width - 24
+                        textFormat: Text.PlainText
                         text: modelData
                         color: "white"
                         font.pixelSize: 17

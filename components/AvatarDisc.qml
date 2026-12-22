@@ -24,6 +24,7 @@ Item {
         Text {
             anchors.centerIn: parent
             visible: !face.ready
+            textFormat: Text.PlainText
             text: Avatar.initial
             color: Theme.accent
             font.family: Theme.fontDisplay

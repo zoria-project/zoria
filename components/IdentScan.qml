@@ -46,6 +46,7 @@ Item {
         Text {
             anchors.centerIn: parent
             visible: picture.status !== Image.Ready
+            textFormat: Text.PlainText
             text: Avatar.initial
             color: "white"
             font.family: Theme.fontDisplay

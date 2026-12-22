@@ -20,6 +20,7 @@ Rectangle {
     color: mouse.containsMouse ? Theme.accent : (current ? Theme.bgRaised : "transparent")
 
     readonly property bool marker: marks && glyph === ""
+    function esc(t) { return t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") }
     TextMetrics { id: mark; text: "> "; font.family: Theme.font; font.pixelSize: Theme.fontSmall; font.bold: true }
     Text {
         visible: root.marker && root.current
@@ -39,7 +40,7 @@ Rectangle {
         Text {
             width: parent.width
             textFormat: root.aside !== "" ? Text.StyledText : Text.PlainText
-            text: root.aside !== "" ? root.text + "<font color='" + (mouse.containsMouse ? Theme.onAccent : Theme.fgDim) + "'>&nbsp;&nbsp;&nbsp;" + root.aside + "</font>"
+            text: root.aside !== "" ? esc(root.text) + "<font color='" + (mouse.containsMouse ? Theme.onAccent : Theme.fgDim) + "'>&nbsp;&nbsp;&nbsp;" + esc(root.aside) + "</font>"
                 : root.text + (root.busy ? "  …" : "")
             elide: Text.ElideRight
             color: mouse.containsMouse ? Theme.onAccent : Theme.fg
@@ -50,6 +51,7 @@ Rectangle {
         Text {
             visible: root.detail !== ""
             width: parent.width
+            textFormat: Text.PlainText
             text: root.detail
             elide: Text.ElideRight
             color: mouse.containsMouse ? Theme.onAccent : Theme.fgDim
@@ -64,6 +66,7 @@ Rectangle {
         width: 18
         horizontalAlignment: Text.AlignHCenter
         anchors.verticalCenter: parent.verticalCenter
+        textFormat: Text.PlainText
         text: root.glyph
         color: mouse.containsMouse ? Theme.onAccent : root.current ? Theme.accent : Theme.fgDim
         font.family: Theme.font
@@ -75,6 +78,7 @@ Rectangle {
         anchors.right: parent.right
         anchors.rightMargin: 6
         anchors.verticalCenter: parent.verticalCenter
+        textFormat: Text.PlainText
         text: root.trailing
         color: mouse.containsMouse ? Theme.onAccent : Theme.fgDim
         font.family: Theme.font

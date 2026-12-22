@@ -22,6 +22,7 @@ Item {
 
     Text {
         id: label
+        textFormat: Text.PlainText
         text: root.text
         color: root.color
         font.family: root.family

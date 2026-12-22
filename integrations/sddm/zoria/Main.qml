@@ -69,6 +69,7 @@ Rectangle {
             styleColor: root.shade
             font.family: root.face
             font.pixelSize: root.unit * 4.4
+            textFormat: Text.PlainText
             text: Qt.formatTime(new Date(), config.clockFormat)
         }
         Text {
@@ -79,6 +80,7 @@ Rectangle {
             styleColor: root.shade
             font.family: root.face
             font.pixelSize: root.unit
+            textFormat: Text.PlainText
             text: root.label(Qt.formatDate(new Date(), config.dateFormat))
         }
         Timer {
@@ -112,6 +114,7 @@ Rectangle {
                 font.family: root.face
                 font.pixelSize: root.unit * 1.15
                 font.bold: true
+                textFormat: Text.PlainText
                 text: root.label(config.title !== "" ? config.title : sddm.hostName)
                 elide: Text.ElideRight
             }
@@ -121,6 +124,7 @@ Rectangle {
                 color: config.dim
                 font.family: root.face
                 font.pixelSize: root.unit * 0.8
+                textFormat: Text.PlainText
                 text: config.greeting !== "" ? config.greeting : sddm.hostName
                 elide: Text.ElideRight
             }
@@ -143,6 +147,7 @@ Rectangle {
                     anchors.verticalCenter: parent.verticalCenter
                     x: root.unit * 0.6
                     visible: input.text === "" && !input.activeFocus
+                    textFormat: Text.PlainText
                     text: root.label(field.hint)
                     color: config.dim
                     font.family: root.face
@@ -188,6 +193,7 @@ Rectangle {
                 color: root.failed ? config.danger : config.dim
                 font.family: root.face
                 font.pixelSize: root.unit * 0.8
+                textFormat: Text.PlainText
                 text: keyboard.capsLock ? textConstants.capslockWarning : root.message
             }
 
@@ -210,6 +216,7 @@ Rectangle {
                     width: parent.width - root.unit * 0.8
                     horizontalAlignment: Text.AlignHCenter
                     elide: Text.ElideRight
+                    textFormat: Text.PlainText
                     text: root.label(push.text)
                     color: push.strong ? config.onAccent : config.text
                     font.family: root.face
@@ -261,6 +268,7 @@ Rectangle {
         styleColor: root.shade
         font.family: root.face
         font.pixelSize: root.unit * 0.7
+        textFormat: Text.PlainText
         text: root.label("F1 session · F2 user · F10 suspend · F11 restart · F12 shut down")
     }
 

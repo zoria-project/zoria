@@ -97,6 +97,7 @@ PanelWindow {
 
                             Text {
                                 anchors.centerIn: parent
+                                textFormat: Text.PlainText
                                 text: cellItem.number
                                 color: cellItem.isCurrent ? Theme.onAccent : Theme.fg
                                 font.family: Theme.font

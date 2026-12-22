@@ -207,6 +207,7 @@ PanelWindow {
         visible: !root.vertical && root.hoverLabel !== "" && !menu.visible && root.shown
         x: Math.max(0, Math.min(root.width - width, root.hoverX - width / 2))
         y: 2
+        textFormat: Text.PlainText
         text: root.hoverLabel
         color: Theme.fg
         font.family: Theme.font
@@ -256,9 +257,9 @@ PanelWindow {
                     Timer { interval: 1000; running: true; repeat: true; onTriggered: clockTile.now = new Date() }
                     Column {
                         anchors.centerIn: parent; spacing: 0
-                        Text { anchors.horizontalCenter: parent.horizontalCenter; text: Qt.formatDateTime(clockTile.now, "HH:mm")
+                        Text { anchors.horizontalCenter: parent.horizontalCenter; textFormat: Text.PlainText; text: Qt.formatDateTime(clockTile.now, "HH:mm")
                                color: Theme.fg; font.family: Theme.fontDisplay; font.pixelSize: Math.max(12, root.icon * 0.3); font.bold: true }
-                        Text { anchors.horizontalCenter: parent.horizontalCenter; text: Qt.formatDateTime(clockTile.now, "ddd d")
+                        Text { anchors.horizontalCenter: parent.horizontalCenter; textFormat: Text.PlainText; text: Qt.formatDateTime(clockTile.now, "ddd d")
                                color: Theme.fgDim; font.family: Theme.font; font.pixelSize: Math.max(9, root.icon * 0.2) }
                     }
                 }
@@ -290,7 +291,7 @@ PanelWindow {
                     onClicked: Ui.togglePopup("battery", root.screen)
                     Column {
                         anchors.centerIn: parent; spacing: 3
-                        Text { anchors.horizontalCenter: parent.horizontalCenter; text: SysMon.batPct + "%"; color: Theme.fg
+                        Text { anchors.horizontalCenter: parent.horizontalCenter; textFormat: Text.PlainText; text: SysMon.batPct + "%"; color: Theme.fg
                                font.family: Theme.font; font.pixelSize: Math.max(11, root.icon * 0.26); font.bold: true }
                         Rectangle {
                             anchors.horizontalCenter: parent.horizontalCenter
@@ -465,6 +466,7 @@ PanelWindow {
                         clip: true
                         horizontalAlignment: Text.AlignHCenter
                         elide: Text.ElideRight
+                        textFormat: Text.PlainText
                         text: slot.entry ? slot.entry.name : slot.modelData
                         color: slot.isFocused ? Theme.fg : Theme.fgDim
                         font.family: Theme.font

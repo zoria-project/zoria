@@ -346,6 +346,7 @@ PanelWindow {
     Text {
         x: win.width - width + 30 * win.u
         y: win.height - height * 0.86
+        textFormat: Text.PlainText
         text: Cart.searching ? "search" : Cart.pivotName
         color: Qt.tint(win.ground, Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.03))
         font.family: CartStyle.face
@@ -370,6 +371,7 @@ PanelWindow {
         spacing: 16 * win.u
         Text {
             anchors.verticalCenter: parent.verticalCenter
+            textFormat: Text.PlainText
             text: Cart.pad !== "" ? CartStyle.gGamepad : ""
             visible: text !== ""
             color: win.dim
@@ -379,6 +381,7 @@ PanelWindow {
         Text {
             font.features: ({ "tnum": 1 })            // digits of one width: numbers that change stay still
             anchors.verticalCenter: parent.verticalCenter
+            textFormat: Text.PlainText
             text: Qt.formatTime(clock.date, "HH:mm")
             color: Theme.fg
             font.family: CartStyle.face
@@ -414,6 +417,7 @@ PanelWindow {
                 Text {
                     required property string modelData
                     required property int index
+                    textFormat: Text.PlainText
                     text: modelData
                     color: index === Cart.pivot ? Theme.fg : win.faint
                     opacity: index < Cart.pivot ? 0.35 : 1
@@ -454,6 +458,7 @@ PanelWindow {
         visible: !!tile && tile.artOnly && !Cart.searching
         Text {
             width: parent.width
+            textFormat: Text.PlainText
             text: parent.tile ? parent.tile.label : ""
             color: Theme.fg
             elide: Text.ElideRight
@@ -463,6 +468,7 @@ PanelWindow {
         }
         Text {
             width: parent.width
+            textFormat: Text.PlainText
             text: parent.tile ? parent.tile.sub : ""
             color: win.dim
             elide: Text.ElideRight
@@ -617,6 +623,7 @@ PanelWindow {
                             Text {
                                 anchors.centerIn: parent
                                 visible: !Media.hasPlayer || Media.art === ""
+                                textFormat: Text.PlainText
                                 text: CartStyle.gMusic
                                 color: win.dim
                                 font.family: CartStyle.glyphs
@@ -629,12 +636,14 @@ PanelWindow {
                             Text {
                                 font.features: ({ "tnum": 1 })            // digits of one width: numbers that change stay still
                                 width: parent.width
+                                textFormat: Text.PlainText
                                 text: Cart.localTrack ? Cart.localTrack.name : Media.hasTrack ? (Media.title || "untitled") : Cart.music.length ? "your music" : "nothing is playing"
                                 color: Theme.fg; elide: Text.ElideRight
                                 font.family: CartStyle.face; font.pixelSize: Math.round(19 * win.u); font.weight: Font.Light
                             }
                             Text {
                                 width: parent.width
+                                textFormat: Text.PlainText
                                 text: Cart.localTrack ? [Cart.localTrack.album, "CART"].filter(s => !!s).join(" · ")
                                     : Media.hasTrack ? [Media.artist, Media.active.identity].filter(s => !!s).join(" · ")
                                     : Cart.music.length ? Cart.music.length + " tracks, played here" : "music, a film, anything with a player"
@@ -750,6 +759,7 @@ PanelWindow {
                     Text {
                         anchors.centerIn: parent
                         visible: !coverPic.visible
+                        textFormat: Text.PlainText
                         text: CartStyle.gMusic
                         color: win.faint
                         font.family: CartStyle.glyphs
@@ -770,6 +780,7 @@ PanelWindow {
                     Text {
                         font.features: ({ "tnum": 1 })            // digits of one width: numbers that change stay still
                         width: parent.width
+                        textFormat: Text.PlainText
                         text: Cart.localMode ? (Cart.localTrack ? Cart.localTrack.name : (Cart.music.length ? Cart.music.length + " tracks" : "no music found"))
                             : Media.hasTrack ? (Media.title || "untitled") : "start a player"
                         color: Theme.fg
@@ -780,6 +791,7 @@ PanelWindow {
                     Text {
                         font.features: ({ "tnum": 1 })            // digits of one width: numbers that change stay still
                         width: parent.width
+                        textFormat: Text.PlainText
                         text: Cart.localMode ? (Cart.localTrack ? Cart.localTrack.album : (Cart.music.length ? "from your Music folder, played here" : "put music in your Music folder"))
                             : Media.hasTrack ? [Media.artist, String(Media.active.trackAlbum || "")].filter(s => !!s).join(" — ")
                                              : "music, a film or a video in the browser all show here"
@@ -796,8 +808,8 @@ PanelWindow {
                     Item {
                         visible: Cart.localMode ? Cart.localLen > 0 : Media.hasTrack && Media.len > 0
                         width: parent.width; height: 22 * win.u
-                        Text { text: Cart.localMode ? Media.fmtTime(Cart.localPos / 1000) : Media.fmtTime(Media.pos); color: win.dim; font.family: CartStyle.face; font.pixelSize: Math.round(15 * win.u) }
-                        Text { anchors.right: parent.right; text: Cart.localMode ? Media.fmtTime(Cart.localLen / 1000) : Media.fmtTime(Media.len); color: win.dim; font.family: CartStyle.face; font.pixelSize: Math.round(15 * win.u) }
+                        Text { textFormat: Text.PlainText; text: Cart.localMode ? Media.fmtTime(Cart.localPos / 1000) : Media.fmtTime(Media.pos); color: win.dim; font.family: CartStyle.face; font.pixelSize: Math.round(15 * win.u) }
+                        Text { anchors.right: parent.right; textFormat: Text.PlainText; text: Cart.localMode ? Media.fmtTime(Cart.localLen / 1000) : Media.fmtTime(Media.len); color: win.dim; font.family: CartStyle.face; font.pixelSize: Math.round(15 * win.u) }
                     }
                     Item { width: 1; height: 14 * win.u }
                     Row {
@@ -826,6 +838,7 @@ PanelWindow {
                                 run: () => win.doAction(modelData.k || modelData.key)
                                 Text {
                                     anchors.centerIn: parent
+                                    textFormat: Text.PlainText
                                     text: modelData.g
                                     color: ctl.ink
                                     font.family: CartStyle.glyphs
@@ -872,6 +885,7 @@ PanelWindow {
                                 Text {
                                     anchors.verticalCenter: parent.verticalCenter
                                     width: 22 * win.u
+                                    textFormat: Text.PlainText
                                     text: modelData.now ? CartStyle.gPlay : String(modelData.n || index + 1)
                                     color: modelData.now ? Theme.accent : win.faint
                                     font.family: modelData.now ? CartStyle.glyphs : CartStyle.face
@@ -881,12 +895,12 @@ PanelWindow {
                                     anchors.verticalCenter: parent.verticalCenter
                                     width: 330 * win.u
                                     Text {
-                                        width: parent.width; text: modelData.title; elide: Text.ElideRight
+                                        width: parent.width; textFormat: Text.PlainText; text: modelData.title; elide: Text.ElideRight
                                         color: Theme.fg
                                         font.family: CartStyle.face; font.pixelSize: Math.round(19 * win.u); font.weight: Font.Light
                                     }
                                     Text {
-                                        width: parent.width; text: modelData.sub; elide: Text.ElideRight
+                                        width: parent.width; textFormat: Text.PlainText; text: modelData.sub; elide: Text.ElideRight
                                         visible: text !== ""
                                         color: win.dim
                                         font.family: CartStyle.face; font.pixelSize: Math.round(14 * win.u)
@@ -1137,6 +1151,7 @@ PanelWindow {
                     Text {
                         id: words
                         anchors { left: parent.left; bottom: parent.bottom; bottomMargin: 12 * win.u }
+                        textFormat: Text.PlainText
                         text: Cart.query !== "" ? Cart.query : "games, applications, files"
                         color: Cart.query !== "" ? Theme.fg : win.faint
                         font.family: CartStyle.face; font.pixelSize: Math.round(48 * win.u); font.weight: Font.Light
@@ -1152,6 +1167,7 @@ PanelWindow {
                     Text {
                         font.features: ({ "tnum": 1 })            // digits of one width: numbers that change stay still
                         anchors { right: parent.right; bottom: parent.bottom; bottomMargin: 16 * win.u }
+                        textFormat: Text.PlainText
                         text: Cart.query.trim() === "" ? "" : Cart.results.length === 0 ? "nothing found"
                             : [[Cart.gameHits.length, "game"], [Cart.appHits.length, "application"], [Cart.fileHits.length, "file"]]
                                 .map(c => c[0] + " " + c[1] + (c[0] === 1 ? "" : "s")).join(" \u00b7 ")
@@ -1215,6 +1231,7 @@ PanelWindow {
         anchors { bottom: parent.bottom; bottomMargin: 86 * win.u }
         width: win.width - 2 * win.margin
         visible: Cart.hint !== ""
+        textFormat: Text.PlainText
         text: Cart.hint
         wrapMode: Text.Wrap
         color: Theme.accent

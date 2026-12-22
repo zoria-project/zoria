@@ -124,6 +124,7 @@ ColumnLayout {
                             anchors.centerIn: parent
                             width: parent.width - 50
                             horizontalAlignment: Text.AlignHCenter
+                            textFormat: Text.PlainText
                             text: card.modelData.name
                             color: card.c.titleText
                             font.family: Theme.font

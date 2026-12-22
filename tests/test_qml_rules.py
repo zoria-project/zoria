@@ -23,6 +23,67 @@ def ipc_blocks(text):
         yield text[m.end():i]
 
 
+def blanked(text):
+    """The same length, with comments and the insides of strings blanked out."""
+    def blank(m):
+        t = m[0]
+        return t[0] + " " * (len(t) - 2) + t[-1] if t[0] in "\"'`" else re.sub(r"[^\n]", " ", t)
+    return re.sub(r"//[^\n]*|/\*.*?\*/|\"(?:[^\"\\\n]|\\.)*\"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\]|\\.)*`", blank, text, flags=re.S)
+
+
+def elements(blank, names):
+    """(where it starts, where its inside starts, its inside with the elements in it blanked) of each `Name { ... }`."""
+    for m in re.finditer(r"(?<![\w.])(?:" + names + r")\s*\{", blank):
+        depth, i, own = 1, m.end(), []
+        while depth and i < len(blank):
+            depth -= blank[i] == "}"
+            own.append(blank[i] if depth == 1 or blank[i] == "\n" else " ")
+            depth += blank[i] == "{"
+            i += 1
+        yield m.start(), m.end(), "".join(own)
+
+
+def said(own, name):
+    """What is bound to a property of an element, over as many lines as it takes; None when it is not there."""
+    m = re.search(r"(?<![\w.])" + name + r"\s*:", own)
+    if not m:
+        return None
+    depth, i = 0, m.end()
+    while i < len(own):
+        c = own[i]
+        depth += (c in "([") - (c in ")]")
+        if depth == 0 and c == ";":
+            break
+        if depth == 0 and c == "\n" and own[m.end():i].strip() and not re.search(r"[?:+&|=(,-]\s*$", own[m.end():i]) and not re.match(r"\s*[?:+&|.]", own[i:]):
+            break
+        i += 1
+    return own[m.end():i].strip()
+
+
+def ours(said):
+    """Whether nothing but the shell's own words and signs can come out of it: strings written there and Theme's glyphs,
+    whatever the choice between them hangs on."""
+    said = said.strip()
+    while said.startswith("(") and said.endswith(")"):
+        said = said[1:-1].strip()
+    depth, cuts = 0, {"?": [], ":": [], "+": []}
+    for i, c in enumerate(said):
+        depth += (c in "([") - (c in ")]")
+        if depth == 0 and c in cuts:
+            cuts[c].append(i)
+    if cuts["?"]:
+        first, open_ = cuts["?"][0], 0
+        for i in sorted(cuts["?"] + cuts[":"]):
+            open_ += 1 if said[i] == "?" else -1
+            if open_ == 0:
+                return ours(said[first + 1:i]) and ours(said[i + 1:])
+        return False
+    if cuts["+"]:
+        at = [-1] + cuts["+"] + [len(said)]
+        return all(ours(said[a + 1:b]) for a, b in zip(at, at[1:]))
+    return bool(re.fullmatch(r"([\"'`])\s*\1|[\d.]+|Theme\.g\w*(\([^()]*\))?", said))
+
+
 class Singletons(unittest.TestCase):
     def test_no_curly_brace_above_the_pragma(self):
         # Quickshell stops looking for "pragma Singleton" at the first "{", even inside a comment; the file is then a plain
@@ -35,6 +96,43 @@ class Singletons(unittest.TestCase):
             if n is not None and any("{" in l for l in lines[:n]):
                 bad.append(str(p.relative_to(ROOT)))
         self.assertEqual(bad, [])
+
+
+class StrangersWords(unittest.TestCase):
+    # A Text that is not told its format guesses, and takes <img src="http://..."> in the title of a page, a song, a
+    # message for a picture to fetch: whoever wrote it hears from the shell (2026-12-22, found by tests/launcher_trawl.py).
+    MARKUP = {"components/TypeText.qml", "modules/bar/ListRow.qml", "modules/notifications/NotificationCard.qml"}     # each escapes what is not its own
+
+    def test_a_text_is_plain_unless_every_word_is_ours(self):
+        bad = []
+        for p in qml_files():
+            text = p.read_text(errors="replace")
+            for at, _, own in elements(blanked(text), "Text|Label|Controls\\.Label"):
+                words = said(own, "text")
+                # with no text of its own it is a type, or is written to from elsewhere: nobody here knows with what
+                if said(own, "textFormat") is None and (words is None or not ours(words)):
+                    bad.append(f"{p.relative_to(ROOT)}:{text.count(chr(10), 0, at) + 1}: {(words or 'no text')[:60]}")
+        self.assertEqual(bad, [], "add textFormat: Text.PlainText")
+        self.assertRegex((ROOT / "components/Txt.qml").read_text(), r"textFormat: Text\.PlainText")
+
+    def test_markup_only_where_it_is_escaped(self):
+        found = {str(p.relative_to(ROOT)) for p in qml_files() if re.search(r"\b(StyledText|RichText|MarkdownText|AutoText)\b", blanked(p.read_text(errors="replace")))}
+        self.assertEqual(found, self.MARKUP)
+        for f in self.MARKUP:
+            self.assertRegex((ROOT / f).read_text(), r'"&lt;"', f)
+
+    def test_tooltips_have_no_format_to_set(self):
+        bad = [f"{p.relative_to(ROOT)}: {m[1][:80]}" for p in qml_files() for m in re.finditer(r"ToolTip\.text:\s*(.+)", p.read_text(errors="replace"))
+               if not ours(blanked(m[1])) and 'replace(/</g' not in m[1]]
+        self.assertEqual(bad, [], 'x.replace(/</g, "‹")')
+
+    def test_the_rule_itself(self):
+        for words in ('"a + b"', 'root.open ? " " : " "', "Theme.g( )", 'Theme.gPlay + " "', '(a.b === " " ? " " : c ? Theme.g(1) : " ")', "Theme.g(root.on ? 1 : 2)"):
+            self.assertTrue(ours(blanked(words)), words)
+        for words in ("modelData.name", '" " + root.title', 'a ? " " : b.name', "Theme.g(1) + x", "Media.title", "f(x)", ""):
+            self.assertFalse(ours(blanked(words)), words)
+        sample = 'Text { text: a.b }\nText {\n    Item { textFormat: 1 }\n    text: x ? "{"\n        : y.z   // "\n    color: "red"\n}'
+        self.assertEqual([said(own, "text") for _, _, own in elements(blanked(sample), "Text")], ["a.b", 'x ? " "\n        : y.z'])
 
 
 class Ipc(unittest.TestCase):

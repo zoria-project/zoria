@@ -59,6 +59,7 @@ PanelWindow {
                     width: ListView.view.width; height: 22
                     color: index === root.sel ? Theme.accent : "transparent"
                     Text { x: 8; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 16; elide: Text.ElideRight
+                           textFormat: Text.PlainText
                            text: root.name(row.modelData) + (row.modelData.id && Windows.isMinimized(row.modelData.id) ? "  (minimised)" : "")
                            color: index === root.sel ? Theme.onAccent : Theme.fg; font.family: Theme.font; font.pixelSize: Theme.fontNormal }
                     MouseArea { anchors.fill: parent; onClicked: root.sel = row.index; onDoubleClicked: { root.sel = row.index; root.switchTo() } }

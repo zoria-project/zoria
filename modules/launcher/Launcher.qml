@@ -1083,6 +1083,7 @@ PanelWindow {
                                 Text {
                                     y: 10
                                     anchors.horizontalCenter: parent.horizontalCenter
+                                    textFormat: Text.PlainText
                                     text: Arcana.roman(plasmaTile.index + 1)
                                     color: plasmaTile.index === root.plasmaCurrent ? Theme.amber : Theme.fgFaint
                                     font.family: Theme.fontDisplay
@@ -1524,6 +1525,7 @@ PanelWindow {
                     visible: root.results.length === 0 && (root.clipMode || root.query.trim() !== "")
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.Wrap
+                    textFormat: Text.PlainText
                     text: root.clipMode
                         ? (Clipboard.backend === "none" ? "No clipboard history: install cliphist, or run copyq."
                            : root.query.slice(1).trim() === "" ? "Nothing copied yet. What you copy shows here."

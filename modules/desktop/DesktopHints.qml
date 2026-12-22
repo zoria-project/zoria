@@ -38,6 +38,7 @@ PanelWindow {
 
     Text {
         anchors.centerIn: parent
+        textFormat: Text.PlainText
         text: root.line
         color: Qt.alpha(Theme.fgDim, 0.75)
         font.family: Theme.font

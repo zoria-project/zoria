@@ -139,6 +139,7 @@ PanelWindow {
                         font.features: ({ "tnum": 1 })            // digits of one width: numbers that change stay still
                         id: clockText
                         anchors.horizontalCenter: parent.horizontalCenter
+                        textFormat: Text.PlainText
                         text: Qt.formatDateTime(panel.now, Config.clockFormat || "HH:mm")
                         color: Theme.fg
                         font.family: Theme.fontDisplay
@@ -149,6 +150,7 @@ PanelWindow {
                         font.features: ({ "tnum": 1 })            // digits of one width: numbers that change stay still
                         id: dateText
                         anchors.horizontalCenter: parent.horizontalCenter
+                        textFormat: Text.PlainText
                         text: Qt.formatDateTime(panel.now, "ddd d MMM")
                         color: Theme.fgDim
                         font.family: Theme.font
@@ -247,6 +249,7 @@ PanelWindow {
                             Text {
                                 id: keyText
                                 anchors.centerIn: parent
+                                textFormat: Text.PlainText
                                 text: keys.named[key.index] || keys.words[key.index] || String(key.index + 1)
                                 color: key.front ? Theme.onAccent : Theme.fg
                                 font.family: Theme.font

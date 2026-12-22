@@ -105,9 +105,9 @@ Item {
     }
     Column {
         anchors.right: parent.right; anchors.rightMargin: 40 * root.k; y: 20 * root.k
-        Text { anchors.right: parent.right; text: root.now.split("|")[0]; color: root.ink; font.family: Theme.fontDisplay; font.pixelSize: 13 * root.k }
-        Text { anchors.right: parent.right; text: root.now.split("|")[1] || ""; color: root.dim; font.family: Theme.font; font.pixelSize: 7.5 * root.k }
-        Text { anchors.right: parent.right; visible: text !== ""; text: Duties.todayLine.toUpperCase(); color: root.ink; font.family: Theme.font; font.pixelSize: 7.5 * root.k; topPadding: 3 * root.k }
+        Text { anchors.right: parent.right; textFormat: Text.PlainText; text: root.now.split("|")[0]; color: root.ink; font.family: Theme.fontDisplay; font.pixelSize: 13 * root.k }
+        Text { anchors.right: parent.right; textFormat: Text.PlainText; text: root.now.split("|")[1] || ""; color: root.dim; font.family: Theme.font; font.pixelSize: 7.5 * root.k }
+        Text { anchors.right: parent.right; visible: text !== ""; textFormat: Text.PlainText; text: Duties.todayLine.toUpperCase(); color: root.ink; font.family: Theme.font; font.pixelSize: 7.5 * root.k; topPadding: 3 * root.k }
     }
 
     // the plan, centred
@@ -165,6 +165,7 @@ Item {
                 Text {
                     required property var modelData
                     required property int index
+                    textFormat: Text.PlainText
                     text: modelData
                     color: index % 2 ? root.ink : root.dim
                     font.family: Theme.font; font.pixelSize: 9
@@ -178,6 +179,7 @@ Item {
                 Text {
                     required property var modelData
                     required property int index
+                    textFormat: Text.PlainText
                     text: modelData
                     color: root.phase === "check" && index % 2 === 0 ? root.dim : root.faint
                     font.family: Theme.font; font.pixelSize: 9
@@ -198,6 +200,7 @@ Item {
             Text {
                 font.features: ({ "tnum": 1 })            // digits of one width: numbers that change stay still
                 x: 102; anchors.verticalCenter: parent.verticalCenter
+                textFormat: Text.PlainText
                 text: "•".repeat(Math.min(ShellLock.entry.length, 14))
                 color: root.ink; font.family: Theme.font; font.pixelSize: 11
             }
@@ -205,6 +208,7 @@ Item {
         Text {
             x: 0; width: 640; y: 309
             horizontalAlignment: Text.AlignHCenter
+            textFormat: Text.PlainText
             text: ({ idle: "AWAITING KEY", typing: "KEY ENTRY", check: "CROSS-CHECKING…",
                      fail: "NO MATCH · ATTEMPT " + ShellLock.attempts, ok: "IDENTITY CONFIRMED" })[root.phase] || ""
             color: root.phase === "fail" ? root.bad : root.phase === "ok" || root.phase === "check" ? root.ink : root.dim
@@ -215,6 +219,7 @@ Item {
             visible: ShellLock.message !== ""
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.Wrap
+            textFormat: Text.PlainText
             text: ShellLock.message
             color: root.bad; font.family: Theme.font; font.pixelSize: 8
         }

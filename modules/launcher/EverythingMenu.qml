@@ -144,6 +144,7 @@ PanelWindow {
                     font.pixelSize: Theme.fontLarge
                 }
                 Text {
+                    textFormat: Text.PlainText
                     text: (["Menu"].concat(root.path)).join("  ›  ") + "  ›"
                     color: Theme.fgDim
                     font.family: Theme.font
@@ -203,9 +204,10 @@ PanelWindow {
                         anchors.leftMargin: 12
                         anchors.rightMargin: 12
                         spacing: 12
-                        Text { text: row.modelData.glyph || ""; color: row.ink; font.family: Theme.font; font.pixelSize: 17; Layout.preferredWidth: 22 }
+                        Text { textFormat: Text.PlainText; text: row.modelData.glyph || ""; color: row.ink; font.family: Theme.font; font.pixelSize: 17; Layout.preferredWidth: 22 }
                         Text {
                             Layout.fillWidth: true
+                            textFormat: Text.PlainText
                             text: row.modelData.label
                             color: row.ink
                             font.family: Theme.font
@@ -215,6 +217,7 @@ PanelWindow {
                         }
                         Text {
                             visible: !!row.modelData.sub
+                            textFormat: Text.PlainText
                             text: row.modelData.sub || ""
                             color: row.sel && !Theme.tonal ? Theme.onAccent : Theme.fgFaint
                             font.family: Theme.font
@@ -230,6 +233,7 @@ PanelWindow {
                         }
                         Text {
                             visible: !!row.modelData.hint
+                            textFormat: Text.PlainText
                             text: row.modelData.hint || ""
                             color: row.sel && !Theme.tonal ? Theme.onAccent : Theme.fgFaint
                             font.family: Theme.font

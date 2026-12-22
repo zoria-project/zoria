@@ -103,6 +103,7 @@ Rectangle {
         Text {
             x: 80 * root.u; y: 34 * root.u
             width: parent.width - 400 * root.u
+            textFormat: Text.PlainText
             text: root.item ? root.item.name : ""
             color: "white"
             elide: Text.ElideRight
@@ -112,6 +113,7 @@ Rectangle {
             font.features: ({ "tnum": 1 })            // digits of one width: numbers that change stay still
             anchors { right: parent.right; rightMargin: 80 * root.u }
             y: 42 * root.u
+            textFormat: Text.PlainText
             text: root.isVideo ? root.clock(player.position) + " / " + root.clock(player.duration)
                                : (Cart.viewing ? (Cart.viewing.index + 1) + " / " + Cart.viewList.length : "")
             color: "white"; opacity: 0.8

@@ -65,6 +65,7 @@ Item {
             visible: root.kicker !== "" && !(root.artBand && pic.visible)      // on a band it heads the words below
             x: 22 * root.u; y: 20 * root.u
             width: parent.width - 44 * root.u
+            textFormat: Text.PlainText
             text: root.kicker
             color: pic.visible && !root.artBand ? "white" : root.ink
             opacity: 0.85
@@ -77,6 +78,7 @@ Item {
         Text {
             visible: root.glyph !== "" && !pic.visible
             x: 20 * root.u; y: (root.kicker !== "" ? 48 : 18) * root.u
+            textFormat: Text.PlainText
             text: root.glyph
             color: root.ink
             font.family: CartStyle.glyphs
@@ -91,6 +93,7 @@ Item {
                 width: parent.width
                 visible: root.kicker !== "" && root.artBand && pic.visible
                 bottomPadding: 6 * root.u
+                textFormat: Text.PlainText
                 text: root.kicker
                 color: root.ink
                 opacity: 0.85
@@ -102,6 +105,7 @@ Item {
             }
             Text {
                 width: parent.width
+                textFormat: Text.PlainText
                 text: root.label
                 visible: text !== ""
                 color: pic.visible && !root.artBand ? "white" : root.ink
@@ -115,6 +119,7 @@ Item {
             }
             Text {
                 width: parent.width
+                textFormat: Text.PlainText
                 text: root.sub
                 visible: text !== ""
                 color: pic.visible && !root.artBand ? "white" : root.ink

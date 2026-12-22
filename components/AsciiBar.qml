@@ -11,6 +11,7 @@ Text {
     readonly property int filled: Math.round(normalizedValue * cells)
     readonly property bool smooth: Config.meterStyle === "smooth"
     // smooth keeps the layout footprint of the text meter (blank cells) and draws a GlossMeter over it
+    textFormat: Text.PlainText
     text: smooth ? "\u00a0".repeat(cells) : Config.meterStyle === "nerd"
         ? nerdIcon + " " + "━".repeat(filled) + "╺".repeat(cells - filled)
         : Config.meterStyle === "blocks"

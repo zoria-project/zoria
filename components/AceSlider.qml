@@ -29,6 +29,7 @@ Item {
         width: 34
         anchors.verticalCenter: parent.verticalCenter
         horizontalAlignment: Text.AlignLeft
+        textFormat: Text.PlainText
         text: root.glyph
         color: root.muted ? Theme.fgFaint : iconMouse.containsMouse ? Theme.fg : Theme.fgDim
         font.family: Theme.font
@@ -102,6 +103,7 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         width: 38
         horizontalAlignment: Text.AlignRight
+        textFormat: Text.PlainText
         text: root.muted ? "off" : Math.round(root.share * 100) + "%"
         color: root.muted ? Theme.fgFaint : Theme.fgDim
         font.family: Theme.font

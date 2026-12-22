@@ -106,6 +106,7 @@ Item {
 
             Text {
                 anchors.centerIn: parent
+                textFormat: Text.PlainText
                 text: root.computeInitials(root.fallbackText)
                 color: Theme.fg
                 font.family: Theme.fontDisplay

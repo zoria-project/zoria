@@ -155,6 +155,7 @@ PanelWindow {
                 Text {
                     id: cap
                     anchors.centerIn: parent
+                    textFormat: Text.PlainText
                     text: tile.modelData.name
                     color: tile.sel ? Theme.onAccent : Theme.fg
                     font.family: Theme.font; font.pixelSize: Theme.fontSmall

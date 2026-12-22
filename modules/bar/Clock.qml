@@ -46,6 +46,7 @@ Item {
             font.features: ({ "tnum": 1 })            // digits of one width: numbers that change stay still
             id: time
             anchors.horizontalCenter: parent.horizontalCenter
+            textFormat: Text.PlainText
             text: Qt.formatDateTime(root.now, Config.clockFormat)
             color: Theme.tonal ? (root.active ? Theme.accent : Theme.barInk) : root.active ? Theme.onAccent : Theme.barInk
             font.family: Theme.fontDisplay
@@ -56,6 +57,7 @@ Item {
             id: date
             anchors.horizontalCenter: parent.horizontalCenter
             visible: root.dateText !== ""
+            textFormat: Text.PlainText
             text: root.dateText
             color: Theme.aeroBar ? Theme.barInk : Theme.tonal ? Theme.barDim : root.active ? Theme.onAccent : Theme.barDim
             font.family: Theme.font

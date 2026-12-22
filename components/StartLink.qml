@@ -19,6 +19,7 @@ Rectangle {
     Text {
         anchors.verticalCenter: parent.verticalCenter
         anchors.left: parent.left; anchors.right: parent.right; anchors.leftMargin: 8; anchors.rightMargin: 6
+        textFormat: Text.PlainText
         text: root.label
         color: root.ink
         font.family: Theme.font

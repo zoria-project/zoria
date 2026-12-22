@@ -68,8 +68,8 @@ Item {
                 id: titleRow
                 anchors.centerIn: parent
                 spacing: 8
-                Text { id: titleText; text: "[ " + mod.title + " ]"; color: Theme.fg; font.family: Theme.fontDisplay; font.pixelSize: 18 }
-                Text { visible: mod.note !== ""; text: mod.note; color: Theme.fgDim; font.family: Theme.fontDisplay; font.pixelSize: 14; anchors.verticalCenter: parent.verticalCenter }
+                Text { id: titleText; textFormat: Text.PlainText; text: "[ " + mod.title + " ]"; color: Theme.fg; font.family: Theme.fontDisplay; font.pixelSize: 18 }
+                Text { visible: mod.note !== ""; textFormat: Text.PlainText; text: mod.note; color: Theme.fgDim; font.family: Theme.fontDisplay; font.pixelSize: 14; anchors.verticalCenter: parent.verticalCenter }
             }
         }
         ColumnLayout {
@@ -133,10 +133,10 @@ Item {
         property int segments: 24
         function heat(f) { return f >= 0.9 ? Theme.critical : f >= 0.7 ? Theme.amber : Theme.fg }
         spacing: 12
-        Text { Layout.preferredWidth: 150; text: ro.label; color: Theme.fgDim; font.family: Theme.fontDisplay; font.pixelSize: 16; elide: Text.ElideRight }
+        Text { Layout.preferredWidth: 150; textFormat: Text.PlainText; text: ro.label; color: Theme.fgDim; font.family: Theme.fontDisplay; font.pixelSize: 16; elide: Text.ElideRight }
         Led { value: ro.value; segments: ro.segments; ramp: ro.ramp; Layout.alignment: Qt.AlignVCenter }
         Item { Layout.fillWidth: true }
-        Text { text: ro.text; color: ro.ramp ? ro.heat(ro.value) : Theme.fg; font.family: Theme.fontDisplay; font.pixelSize: 20 }
+        Text { textFormat: Text.PlainText; text: ro.text; color: ro.ramp ? ro.heat(ro.value) : Theme.fg; font.family: Theme.fontDisplay; font.pixelSize: 20 }
     }
 
     // ---------------------------------------------------------------- layout
@@ -171,8 +171,9 @@ Item {
                 spacing: 18
                 ColumnLayout {
                     spacing: 0
-                    Text { text: root.d ? root.d.host.toUpperCase() : ""; color: Theme.fg; font.family: Theme.fontDisplay; font.pixelSize: 30 }
+                    Text { textFormat: Text.PlainText; text: root.d ? root.d.host.toUpperCase() : ""; color: Theme.fg; font.family: Theme.fontDisplay; font.pixelSize: 30 }
                     Text {
+                        textFormat: Text.PlainText
                         text: root.d ? root.d.kernel + "  //  UP " + SysMon.fmtUptime(root.d.uptime).toUpperCase() + (root.d.profile ? "  //  " + root.d.profile.toUpperCase() : "") : ""
                         color: Theme.fgDim
                         font.family: Theme.fontDisplay
@@ -189,8 +190,8 @@ Item {
                     ColumnLayout {
                         required property var modelData
                         spacing: -4
-                        Text { Layout.alignment: Qt.AlignRight; text: modelData.k; color: Theme.fgDim; font.family: Theme.fontDisplay; font.pixelSize: 14 }
-                        Text { Layout.alignment: Qt.AlignRight; text: modelData.v; color: root.heatColor(modelData.f); font.family: Theme.fontDisplay; font.pixelSize: root.big }
+                        Text { Layout.alignment: Qt.AlignRight; textFormat: Text.PlainText; text: modelData.k; color: Theme.fgDim; font.family: Theme.fontDisplay; font.pixelSize: 14 }
+                        Text { Layout.alignment: Qt.AlignRight; textFormat: Text.PlainText; text: modelData.v; color: root.heatColor(modelData.f); font.family: Theme.fontDisplay; font.pixelSize: root.big }
                     }
                 }
             }
@@ -208,6 +209,7 @@ Item {
                     note: root.d ? root.d.cpu.model : ""
                     Text {
                         Layout.fillWidth: true
+                        textFormat: Text.PlainText
                         text: root.d ? "LOAD " + root.d.cpu.load.join(" ") + (root.d.cpu.governor ? "   GOV " + root.d.cpu.governor.toUpperCase() : "")
                             + (root.d.cpu.throttle > 0 ? "   THROTTLED ×" + root.d.cpu.throttle : "") : ""
                         color: root.d && root.d.cpu.throttle > 0 ? Theme.amber : Theme.fgDim
@@ -245,6 +247,7 @@ Item {
                                     }
                                     Text {
                                         anchors.horizontalCenter: parent.horizontalCenter
+                                        textFormat: Text.PlainText
                                         text: String(modelData.id).padStart(2, "0")
                                         color: Theme.fgFaint
                                         font.family: Theme.fontDisplay
@@ -258,6 +261,7 @@ Item {
                         font.features: ({ "tnum": 1 })            // digits of one width: numbers that change stay still
                         Layout.fillWidth: true
                         visible: root.cores.length > 0 && !!root.cores[0].mhz
+                        textFormat: Text.PlainText
                         text: "FREQ " + (root.cores.length ? (Math.min(...root.cores.map(c => c.mhz || 0)) / 1000).toFixed(1) + "–" + (Math.max(...root.cores.map(c => c.mhz || 0)) / 1000).toFixed(1) + " GHz" : "")
                         color: Theme.fgDim
                         font.family: Theme.fontDisplay
@@ -318,6 +322,7 @@ Item {
                         Text {
                             font.features: ({ "tnum": 1 })            // digits of one width: numbers that change stay still
                             visible: modelData.watts !== null || modelData.fan !== null
+                            textFormat: Text.PlainText
                             text: (modelData.watts !== null ? modelData.watts.toFixed(1) + " W" : "") + (modelData.fan !== null ? "   FAN " + modelData.fan + "%" : "")
                             color: Theme.fgDim
                             font.family: Theme.fontDisplay
@@ -337,6 +342,7 @@ Item {
                         spacing: 18
                         Text {
                             font.features: ({ "tnum": 1 })            // digits of one width: numbers that change stay still
+                            textFormat: Text.PlainText
                             text: root.d && root.d.battery ? Math.round(root.d.battery.pct || 0) + "%" : ""
                             color: root.d && root.d.battery && root.d.battery.pct <= 15 ? Theme.critical : Theme.fg
                             font.family: Theme.fontDisplay
@@ -344,9 +350,10 @@ Item {
                         }
                         ColumnLayout {
                             spacing: 2
-                            Text { text: root.d && root.d.battery && root.d.battery.watts ? root.d.battery.watts.toFixed(1) + " W DRAW" : ""; color: Theme.fgDim; font.family: Theme.fontDisplay; font.pixelSize: 16 }
+                            Text { textFormat: Text.PlainText; text: root.d && root.d.battery && root.d.battery.watts ? root.d.battery.watts.toFixed(1) + " W DRAW" : ""; color: Theme.fgDim; font.family: Theme.fontDisplay; font.pixelSize: 16 }
                             Text {
                                 font.features: ({ "tnum": 1 })            // digits of one width: numbers that change stay still
+                                textFormat: Text.PlainText
                                 text: root.d && root.d.battery && root.d.battery.health !== null ? "HEALTH " + Math.round(root.d.battery.health * 100) + "%" + (root.d.battery.cycles ? "  ·  " + root.d.battery.cycles + " CYCLES" : "") : ""
                                 color: root.d && root.d.battery && root.d.battery.health < 0.7 ? Theme.amber : Theme.fgDim
                                 font.family: Theme.fontDisplay
@@ -378,6 +385,7 @@ Item {
                     Text {
                         font.features: ({ "tnum": 1 })            // digits of one width: numbers that change stay still
                         visible: !!root.d && root.d.mem.zram.length > 0 && root.d.mem.zram[0].compr > 0
+                        textFormat: Text.PlainText
                         text: root.d && root.d.mem.zram.length && root.d.mem.zram[0].compr > 0 ? "ZRAM RATIO ×" + (root.d.mem.zram[0].orig / root.d.mem.zram[0].compr).toFixed(1) : ""
                         color: Theme.fgDim
                         font.family: Theme.fontDisplay

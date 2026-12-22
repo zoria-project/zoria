@@ -428,6 +428,7 @@ Item {
             }
             Text {
                 Layout.fillWidth: true
+                textFormat: Text.PlainText
                 text: root.pathStack.map(n => root.nodeTitle(n)).join("  \u203A  ")
                 color: Theme.amber
                 font.family: Theme.fontDisplay
@@ -507,6 +508,7 @@ Item {
                         visible: !rowItem.isApp && !clipImage.visible
                         Layout.preferredWidth: Theme.px(20)
                         horizontalAlignment: Text.AlignHCenter
+                        textFormat: Text.PlainText
                         text: rowItem.itemObj && rowItem.itemObj.glyph ? rowItem.itemObj.glyph
                             : rowItem.isSearchRaw && rowItem.itemObj.kind === "calc" ? "="
                             : rowItem.isSearchRaw && rowItem.itemObj.kind === "palette" ? ">"
@@ -536,6 +538,7 @@ Item {
                         visible: rowItem.isSearchMenu
                         Layout.maximumWidth: rowItem.width * 0.32
                         elide: Text.ElideRight
+                        textFormat: Text.PlainText
                         text: rowItem.isSearchMenu ? String(rowItem.itemObj.menuGroup || "") : ""
                         color: rowItem.solid ? Theme.onAccent : Theme.fgFaint
                         font.family: Theme.font
@@ -543,6 +546,7 @@ Item {
                     }
                     Text {
                         visible: rowItem.stateWord !== ""
+                        textFormat: Text.PlainText
                         text: rowItem.stateWord
                         color: rowItem.solid ? Theme.onAccent : rowItem.stateWord === "off" ? Theme.fgFaint : Theme.fgDim
                         font.family: Theme.font

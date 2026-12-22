@@ -36,6 +36,7 @@ Rectangle {
         Behavior on color { ColorAnimation { duration: 140 } }
         Text {
             anchors.centerIn: parent
+            textFormat: Text.PlainText
             text: root.glyph
             color: root.on ? Theme.onAccent : Theme.fg
             font.family: Theme.font

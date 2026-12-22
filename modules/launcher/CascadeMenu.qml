@@ -114,6 +114,7 @@ Item {
                         visible: !!line.modelData
                         x: 28; anchors.verticalCenter: parent.verticalCenter
                         width: parent.width - 44
+                        textFormat: Text.PlainText
                         text: line.modelData ? line.modelData.label : ""
                         color: line.here ? Theme.onAccent : Theme.fg
                         font.family: Theme.font; font.pixelSize: Theme.fontSmall
@@ -185,6 +186,7 @@ Item {
                 Text {
                     x: 28; anchors.verticalCenter: parent.verticalCenter
                     width: parent.width - 34
+                    textFormat: Text.PlainText
                     text: item.modelData.label
                     color: item.here ? Theme.onAccent : Theme.fg
                     font.family: Theme.font; font.pixelSize: Theme.fontSmall

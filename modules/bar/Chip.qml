@@ -48,6 +48,7 @@ Item {
         anchors.centerIn: parent
         spacing: 5
         Text {
+            textFormat: Text.PlainText
             text: root.glyph !== "" ? root.glyph : root.label
             color: root.tonal ? (root.alert ? Theme.critical : root.active ? Theme.accent : Theme.barInk)
                 : root.glassTray ? Theme.barInk : root.active ? Theme.onAccent : Theme.barDim
@@ -58,6 +59,7 @@ Item {
         Text {
             font.features: ({ "tnum": 1 })            // digits of one width: numbers that change stay still
             visible: root.value !== "" && !root.glassTray
+            textFormat: Text.PlainText
             text: root.value.length > 18 ? root.value.slice(0, 17) + "…" : root.value
             color: root.tonal ? (root.alert ? Theme.critical : root.active ? Theme.accent : Theme.barInk)
                 : root.active ? Theme.onAccent : (root.alert ? Theme.critical : Theme.barInk)

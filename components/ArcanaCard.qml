@@ -20,6 +20,7 @@ Rectangle {
     Text {
         y: 13
         anchors.horizontalCenter: parent.horizontalCenter
+        textFormat: Text.PlainText
         text: Arcana.NUMBERS[root.card] || ""
         color: Theme.alpha(Theme.amber, root.chosen ? 1 : 0.7)
         font.family: Theme.fontDisplay
@@ -37,6 +38,7 @@ Rectangle {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
         anchors.bottomMargin: 17
+        textFormat: Text.PlainText
         text: (Arcana.NAMES[root.card] || "").toUpperCase()
         color: Theme.alpha(Theme.amber, root.chosen ? 1 : 0.7)
         font.family: Theme.fontDisplay

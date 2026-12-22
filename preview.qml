@@ -77,7 +77,7 @@ ShellRoot {
                         required property string modelData
                         y: 87 + index * 42; width: 720; height: 35
                         visible: preview.progress > index * 0.13
-                        Text { text: "0" + (index + 1) + "     " + modelData; color: preview.ink; font.family: preview.mono; font.pixelSize: 21 }
+                        Text { textFormat: Text.PlainText; text: "0" + (index + 1) + "     " + modelData; color: preview.ink; font.family: preview.mono; font.pixelSize: 21 }
                         Text { anchors.right: parent.right; text: preview.progress > parent.index * 0.13 + 0.11 ? "[ OK ]" : "[ .. ]"; color: "#83adff"; font.family: preview.mono; font.pixelSize: 21 }
                     }
                 }
@@ -97,12 +97,14 @@ ShellRoot {
                 Text {
                     font.features: ({ "tnum": 1 })            // digits of one width: numbers that change stay still
                     anchors.horizontalCenter: parent.horizontalCenter
+                    textFormat: Text.PlainText
                     text: "ZORIA".slice(0, Math.floor(preview.progress * 14)) + (preview.progress < 0.44 ? "▌" : "")
                     color: preview.ink; font.pixelSize: 76; font.family: preview.mono; font.bold: true; font.letterSpacing: 10
                 }
                 Text {
                     font.features: ({ "tnum": 1 })            // digits of one width: numbers that change stay still
                     anchors.horizontalCenter: parent.horizontalCenter
+                    textFormat: Text.PlainText
                     text: ">  " + ("desktop ready").slice(0, Math.max(0, Math.floor((preview.progress - 0.36) * 46))) + "_"
                     font.family: preview.mono; font.pixelSize: 18; color: preview.ink
                 }
@@ -143,6 +145,7 @@ ShellRoot {
                         width: 520
                         spacing: 4
                         Text {
+                            textFormat: Text.PlainText
                             text: parent.modelData + (parent.index === 0 ? "   ·   obecny" : "")
                                   + (Qt.fontFamilies().indexOf(parent.modelData) < 0 ? "   ·   brak fontu" : "")
                             color: "#e6b84d"; font.family: preview.mono; font.pixelSize: 13
@@ -223,7 +226,7 @@ ShellRoot {
                         required property string modelData
                         width: caption.width + 18; height: 30; radius: 3
                         color: preview.mode === index+1 ? "#2c69d0" : hit.containsMouse ? "#454549" : "transparent"
-                        Text { id: caption; anchors.centerIn: parent; text: parent.modelData; color: "#efefec"; font.family: preview.mono; font.pixelSize: 14 }
+                        Text { id: caption; anchors.centerIn: parent; textFormat: Text.PlainText; text: parent.modelData; color: "#efefec"; font.family: preview.mono; font.pixelSize: 14 }
                         MouseArea {
                             id: hit
                             anchors.fill: parent

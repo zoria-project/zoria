@@ -55,6 +55,7 @@ ColumnLayout {
                 border.color: current ? Theme.accent : Qt.alpha(Theme.amber, 0.3)
                 Text {
                     anchors.centerIn: parent
+                    textFormat: Text.PlainText
                     text: pill.modelData.tip.charAt(0).toUpperCase() + pill.modelData.tip.slice(1)
                     color: pill.current ? Theme.fg : Theme.fgDim
                     font.family: Theme.fontDisplay

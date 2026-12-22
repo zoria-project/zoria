@@ -33,6 +33,7 @@ Item {
             id: lbl
             width: 44
             elide: Text.ElideRight
+            textFormat: Text.PlainText
             text: root.label
             color: labelMouse.containsMouse ? Theme.fg : Theme.fgDim
             font.family: Theme.font
@@ -57,6 +58,7 @@ Item {
             readonly property int fittingCells: Math.max(0, Math.floor(width / Math.max(1, glyph.advanceWidth)) - 3)
             readonly property int actualCells: root.autoCells ? fittingCells : Math.min(root.cells, fittingCells)
             readonly property int filled: Math.round(root.fraction * actualCells)
+            textFormat: Text.PlainText
             text: root.graphical ? "" : Config.meterStyle === "nerd"
                 ? root.nerdIcon + " " + "━".repeat(filled) + "╺".repeat(actualCells - filled)
                 : Config.meterStyle === "blocks"
@@ -127,6 +129,7 @@ Item {
             font.features: ({ "tnum": 1 })            // digits of one width: numbers that change stay still
             id: percent
             width: Math.max(44, implicitWidth)
+            textFormat: Text.PlainText
             text: root.muted ? "mute" : Math.round(root.value * 100) + "%"
             color: Theme.fg
             font.family: Theme.font

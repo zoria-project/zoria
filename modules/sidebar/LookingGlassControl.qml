@@ -231,6 +231,7 @@ PanelWindow {
                                     spacing: 6
                                     Text {
                                         font.features: ({ "tnum": 1 })            // digits of one width: numbers that change stay still
+                                        textFormat: Text.PlainText
                                         text: Qt.formatDateTime(root.now, "HH:mm")
                                         color: Theme.fg
                                         font.family: Theme.fontDisplay
@@ -239,6 +240,7 @@ PanelWindow {
                                     }
                                     Text {
                                         Layout.fillWidth: true
+                                        textFormat: Text.PlainText
                                         text: "\u00B7  " + (Avatar.name || Quickshell.env("USER") || "Salon")
                                         color: Theme.amber
                                         font.family: Theme.fontDisplay
@@ -249,6 +251,7 @@ PanelWindow {
                                 Text {
                                     font.features: ({ "tnum": 1 })            // digits of one width: numbers that change stay still
                                     Layout.fillWidth: true
+                                    textFormat: Text.PlainText
                                     text: Qt.formatDateTime(root.now, "dddd, d MMMM")
                                         + (SysMon.uptime > 0 ? "  \u00B7  up " + SysMon.fmtUptime(SysMon.uptime) : "")
                                     color: Theme.fgDim
@@ -292,6 +295,7 @@ PanelWindow {
 
                                 Text {
                                     anchors.centerIn: parent
+                                    textFormat: Text.PlainText
                                     text: varChip.modelData.title
                                     color: varChip.current ? Theme.fg : Theme.fgDim
                                     font.family: Theme.fontDisplay
@@ -365,6 +369,7 @@ PanelWindow {
                                         border.color: qCard.active ? Theme.amber : Qt.alpha(Theme.amber, 0.35)
                                         Text {
                                             anchors.centerIn: parent
+                                            textFormat: Text.PlainText
                                             text: root.quickGlyph(qCard.modelData)
                                             color: qCard.active ? Theme.onAccent : Theme.amber
                                             font.family: Theme.font
@@ -377,6 +382,7 @@ PanelWindow {
                                         spacing: 0
                                         Text {
                                             Layout.fillWidth: true
+                                            textFormat: Text.PlainText
                                             text: root.quickLabel(qCard.modelData)
                                             color: Theme.fg
                                             font.family: Theme.fontDisplay
@@ -386,6 +392,7 @@ PanelWindow {
                                         }
                                         Text {
                                             Layout.fillWidth: true
+                                            textFormat: Text.PlainText
                                             text: root.quickState(qCard.modelData)
                                             color: qCard.active ? Theme.accent : Theme.fgDim
                                             font.family: Theme.font
@@ -564,6 +571,7 @@ PanelWindow {
                                 font.features: ({ "tnum": 1 })            // digits of one width: numbers that change stay still
                                 id: nCount
                                 anchors.centerIn: parent
+                                textFormat: Text.PlainText
                                 text: Notifs.history.length
                                 color: Theme.fg
                                 font.family: Theme.font

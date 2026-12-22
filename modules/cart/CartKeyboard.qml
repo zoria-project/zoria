@@ -106,6 +106,7 @@ Item {
                         color: on ? Theme.accent : held ? Qt.tint(Theme.bg, Qt.rgba(1, 1, 1, 0.22)) : Qt.tint(Theme.bg, Qt.rgba(1, 1, 1, 0.09))
                         Text {
                             anchors.centerIn: parent
+                            textFormat: Text.PlainText
                             text: root.face(keyFace.modelData)
                             color: keyFace.on ? Theme.onAccent : Theme.fg
                             font.family: CartStyle.face

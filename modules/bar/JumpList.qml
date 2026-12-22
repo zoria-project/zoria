@@ -64,7 +64,7 @@ PopupWindow {
             anchors.margins: 3
             spacing: 1
 
-            Text { x: 8; height: 22; verticalAlignment: Text.AlignVCenter; text: root.entry ? root.entry.name : root.appKey; font.bold: true; color: root.ink; font.pixelSize: Theme.fontNormal; font.family: Theme.font }
+            Text { x: 8; height: 22; verticalAlignment: Text.AlignVCenter; textFormat: Text.PlainText; text: root.entry ? root.entry.name : root.appKey; font.bold: true; color: root.ink; font.pixelSize: Theme.fontNormal; font.family: Theme.font }
             Rectangle { width: parent.width; height: 1; color: "#c9d5e3" }
 
             Text { visible: root.recent.length > 0; x: 8; height: 20; verticalAlignment: Text.AlignVCenter; text: "Recent"; color: "#5b6675"; font.pixelSize: Theme.fontSmall; font.family: Theme.font }

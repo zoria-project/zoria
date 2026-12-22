@@ -100,6 +100,7 @@ PanelWindow {
             Text {
                 font.features: ({ "tnum": 1 })            // digits of one width: numbers that change stay still
                 Layout.alignment: Qt.AlignHCenter
+                textFormat: Text.PlainText
                 text: Config.arcana ? "Draw a card" : Qt.formatDateTime(root.now, Config.clockFormat)
                 color: Theme.fg
                 font.family: Theme.fontDisplay
@@ -109,6 +110,7 @@ PanelWindow {
             Text {
                 font.features: ({ "tnum": 1 })            // digits of one width: numbers that change stay still
                 Layout.alignment: Qt.AlignHCenter
+                textFormat: Text.PlainText
                 text: (Config.arcana ? Qt.formatDateTime(root.now, Config.clockFormat) + "  ·  " : "") + Theme.say(Qt.formatDateTime(root.now, "dddd, d MMMM")) + (Avatar.name !== "" ? "  ·  " + Avatar.name : "")
                 color: Theme.fgDim
                 font.family: Theme.font
@@ -147,6 +149,7 @@ PanelWindow {
                         anchors.horizontalCenter: parent.horizontalCenter
                         anchors.top: trump.bottom
                         anchors.topMargin: 12
+                        textFormat: Text.PlainText
                         text: drawn.modelData.label + (drawn.isArmed ? "?" : "")
                         color: drawn.isArmed ? Theme.critical : drawn.focused ? Theme.fg : Theme.fgDim
                         font.family: Theme.fontDisplay
@@ -191,6 +194,7 @@ PanelWindow {
                         spacing: 10
                         Text {
                             Layout.alignment: Qt.AlignHCenter
+                            textFormat: Text.PlainText
                             text: tile.modelData.glyph
                             color: tile.isArmed ? Theme.critical : tile.focused ? Theme.accent : Theme.fg
                             font.family: Theme.font
@@ -198,6 +202,7 @@ PanelWindow {
                         }
                         Text {
                             Layout.alignment: Qt.AlignHCenter
+                            textFormat: Text.PlainText
                             text: tile.isArmed ? tile.modelData.label + "?" : Theme.say(tile.modelData.label)
                             color: tile.isArmed ? Theme.critical : Theme.fg
                             font.family: Theme.font
@@ -206,6 +211,7 @@ PanelWindow {
                         }
                         Text {
                             Layout.alignment: Qt.AlignHCenter
+                            textFormat: Text.PlainText
                             text: tile.isArmed ? "press again" : tile.modelData.letter
                             color: Theme.fgFaint
                             font.family: Theme.font
@@ -226,6 +232,7 @@ PanelWindow {
 
         Text {
             Layout.alignment: Qt.AlignHCenter
+            textFormat: Text.PlainText
             text: root.armed !== "" ? "Press again to confirm · Esc to cancel" : Config.arcana ? "Arrows to move · Enter to choose · or press " + root.choices.map(c => c.letter).join(" ") + " · Esc to go back" : "Arrows to move · Enter to choose · Esc to go back"
             color: root.armed !== "" ? Theme.critical : Theme.fgFaint
             font.family: Theme.font

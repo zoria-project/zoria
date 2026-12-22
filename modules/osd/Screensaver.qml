@@ -61,6 +61,7 @@ Variants {
                     font.features: ({ "tnum": 1 })            // digits of one width: numbers that change stay still
                     id: time
                     anchors.horizontalCenter: parent.horizontalCenter
+                    textFormat: Text.PlainText
                     text: Qt.formatTime(new Date(), "HH:mm")
                     color: root.ink
                     font.family: Theme.fontDisplay
@@ -69,6 +70,7 @@ Variants {
                 Text {
                     id: date
                     anchors.horizontalCenter: parent.horizontalCenter
+                    textFormat: Text.PlainText
                     text: Qt.formatDate(new Date(), "dddd d MMMM")
                     color: Qt.alpha(root.ink, 0.6)
                     font.family: Theme.font
@@ -111,6 +113,7 @@ Variants {
             anchors.fill: parent
             Text {
                 id: word
+                textFormat: Text.PlainText
                 text: Config.screensaverText || "ZORIA"
                 color: root.ink
                 font.family: Theme.fontDisplay

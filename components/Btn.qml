@@ -106,6 +106,7 @@ Rectangle {
         width: Math.max(0, parent.width - 2 * root.labelPadding)
         horizontalAlignment: Text.AlignHCenter
         elide: Text.ElideRight
+        textFormat: Text.PlainText
         text: Theme.say(root.armed ? root.confirmLabel : root.label)
         color: root.tonal ? (root.armed || (root.danger && mouse.containsMouse) ? Theme.critical : root.active ? Theme.accent : Theme.fg)
             : root.bevel || root.aero ? (root.danger ? Theme.critical : Theme.fg)

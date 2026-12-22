@@ -99,6 +99,7 @@ Rectangle {
         }
         Text {
             visible: root.glyph !== "" && !root.dot && root.plate === ""
+            textFormat: Text.PlainText
             text: root.glyph
             color: root.tonal ? (root.prominent || root.active ? Theme.accent : Theme.barInk) : root.raisedKey ? Theme.barInk : root.hot ? Theme.onAccent : Theme.barInk
             font.family: Theme.font
@@ -109,6 +110,7 @@ Rectangle {
         }
         Text {
             visible: root.text !== ""
+            textFormat: Text.PlainText
             text: Theme.say(root.text)
             color: root.tonal ? (root.prominent || root.active ? Theme.accent : Theme.barInk) : root.raisedKey ? Theme.barInk : root.hot ? Theme.onAccent : Theme.barInk
             font.family: root.keycap ? Theme.terminalFont : Theme.font
@@ -140,6 +142,7 @@ Rectangle {
         Text {
             id: badgeText
             anchors.centerIn: parent
+            textFormat: Text.PlainText
             text: root.badge > 99 ? "99" : root.badge
             color: root.tonal ? Theme.onAccent : root.hot ? Theme.accent : Theme.onAccent
             font.family: Theme.font

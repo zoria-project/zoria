@@ -145,6 +145,7 @@ Item {
                     Text {
                         anchors.centerIn: parent
                         visible: !root.app
+                        textFormat: Text.PlainText
                         text: root.glyph
                         color: "white"
                         font.family: Theme.font
