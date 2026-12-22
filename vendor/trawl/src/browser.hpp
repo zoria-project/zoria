@@ -2,7 +2,9 @@
 // page. A window tells it nothing; it tells the windows through the two callbacks at the top.
 #pragma once
 #include "blocker.hpp"
+#include "feeds.hpp"
 #include "port.hpp"
+#include "smallnet.hpp"
 #include "store.hpp"
 
 #include <QBuffer>
@@ -69,6 +71,7 @@ public:
         s.setSyntax(QWebEngineUrlScheme::Syntax::Path);
         s.setFlags(QWebEngineUrlScheme::SecureScheme);
         QWebEngineUrlScheme::registerScheme(s);
+        smallnet::declare();
     }
 private:
     bool priv;
@@ -138,6 +141,7 @@ public:
     History history;
     QList<std::shared_ptr<Download>> downloads;                 // the newest first
     QString downloadDir = downloadsDir();
+    feeds::Feeds news;                                          // of the sites one follows
     bool fetching = false, selftest = false;
 
     Browser() {
@@ -192,6 +196,7 @@ public:
             s->setAttribute(a, true);
         s->setAttribute(QWebEngineSettings::JavascriptCanPaste, false);      // reading the clipboard is asked about
         p->installUrlSchemeHandler(APP, new HomeScheme(priv, p));
+        for (const char* s : {"gemini", "gopher"}) p->installUrlSchemeHandler(s, new smallnet::Handler(priv, p));
         p->setUrlRequestInterceptor(&guard);
         watchCookies(p);
         spelling(p);

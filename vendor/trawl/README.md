@@ -12,8 +12,13 @@ loads, a line at the foot with what is really happening, and a dial of years (Ct
 Internet Archive's copies.
 Bookmarks and history can be brought over from Firefox, Chromium and their kin (settings, Ctrl+,), bookmarks also from and
 to a `bookmarks.html`.
+
+Sites can be followed by their feeds (RSS, Atom, JSON Feed): "follow this site" among the commands, or a switch in the
+page's panel. What came since yesterday stands on the start page. Only followed feeds are asked, once an hour at most,
+without cookies; `feeds.txt` in the config folder has one a line.
 Sign-in passwords are asked of the desktop's keyring (LOCKET, or another) and filled when you pick a name.
 One typed by hand is offered to the keyring after the sign-in.
+Also opens `gemini://` and `gopher://`.
 
 ```sh
 sudo pacman -S --needed qt6-webengine

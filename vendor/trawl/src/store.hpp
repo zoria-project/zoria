@@ -166,9 +166,9 @@ static QString shownUrl(const QUrl& u) {
 // ---------------------------------------------------------------- bookmarks
 using Marks = QList<QPair<QString, QString>>;
 static QString bookmarksFile() { return configDir() + "/bookmarks.txt"; }
-static Marks loadBookmarks() {
+static Marks readMarks(const QString& file) {                    // a line each: address title
     Marks out;
-    for (QString line : readText(bookmarksFile()).split('\n')) {
+    for (QString line : readText(file).split('\n')) {
         line = line.trimmed();
         if (line.isEmpty() || line.startsWith('#')) continue;
         int sp = line.indexOf(' ');
@@ -178,11 +178,13 @@ static Marks loadBookmarks() {
     }
     return out;
 }
-static void saveBookmarks(const Marks& marks) {
+static void writeMarks(const QString& file, const Marks& marks) {
     QString text = "# url title\n";
     for (auto& [u, t] : marks) text += QString(u).replace(' ', "%20") + " " + QString(t).replace('\n', ' ') + "\n";
-    writeText(bookmarksFile(), text);
+    writeText(file, text);
 }
+static Marks loadBookmarks() { return readMarks(bookmarksFile()); }
+static void saveBookmarks(const Marks& marks) { writeMarks(bookmarksFile(), marks); }
 
 // ---------------------------------------------------------------- history
 struct Visit { QString url, title; int visits = 0; qint64 last = 0; };
