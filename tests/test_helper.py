@@ -573,6 +573,24 @@ class Agenda(unittest.TestCase):
         self.assertEqual((trip["start"][:10], trip["end"][:10]), ((t + dt.timedelta(days=3)).isoformat(), (t + dt.timedelta(days=6)).isoformat()))
         self.assertEqual(jhelper("agenda", "/nonexistent")["events"], [])
 
+    def test_repeats_of_other_calendars(self):
+        """checked against python-dateutil on 3600 random rules (2026-12-22); these three kinds were wrong"""
+        rules = {
+            "FREQ=WEEKLY;INTERVAL=2;BYDAY=FR,SU;WKST=SU": ("20260217T230000", ["2026-12-20", "2026-12-25", "2027-01-03", "2027-01-08", "2027-01-17"]),   # a week that begins on Sunday
+            "FREQ=WEEKLY;INTERVAL=2;BYDAY=FR,SU;WKST=MO": ("20260217T230000", ["2026-12-25", "2026-12-27", "2027-01-08", "2027-01-10"]),
+            "FREQ=YEARLY;BYDAY=-1TU": ("20240317T090000", ["2026-12-29"]),                                    # the last Tuesday of the year, not of March
+            "FREQ=YEARLY;BYDAY=20MO": ("20240317T090000", []),
+            "FREQ=YEARLY;BYMONTHDAY=6": ("20250128T180000", ["2027-01-06"]),                                  # the 6th of every month
+            "FREQ=YEARLY": ("20201231T233000", ["2026-12-31"]),
+            "FREQ=YEARLY;BYMONTH=1,12;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-1": ("20200101T080000", ["2026-12-31"]),   # one place in the whole year
+        }
+        tmp = Path(tempfile.mkdtemp())
+        evs = [f"BEGIN:VEVENT\r\nUID:{i}\r\nSUMMARY:{i}\r\nDTSTART:{s}\r\nDURATION:PT15M\r\nRRULE:{r}\r\nEND:VEVENT" for i, (r, (s, _)) in enumerate(rules.items())]
+        (tmp / "a.ics").write_text("BEGIN:VCALENDAR\r\n" + "\r\n".join(evs) + "\r\nEND:VCALENDAR\r\n")
+        out = jhelper("agenda", "--from", "2026-12-20", "--days", 31, tmp / "a.ics")["events"]
+        for i, (r, (_, want)) in enumerate(rules.items()):
+            self.assertEqual([e["start"][:10] for e in out if e["title"] == str(i)], want, r)
+
 
 class Wiring(unittest.TestCase):
     def test_no_python_sits_in_a_session(self):

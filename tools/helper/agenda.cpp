@@ -4,7 +4,7 @@
 // any depth). Nothing is fetched and nothing is written. Prints one JSON object:
 //   {"events": [{"title", "start", "end", "allDay", "location", "calendar"}], "sources": N, "error": ""}
 // Times are local, ISO 8601 with the offset, sorted by start. Repeating events (RRULE: daily, weekly, monthly, yearly;
-// INTERVAL, COUNT, UNTIL, BYDAY with ordinals, BYMONTHDAY, BYMONTH, BYSETPOS) are expanded within the window, EXDATE
+// INTERVAL, COUNT, UNTIL, WKST, BYDAY with ordinals, BYMONTHDAY, BYMONTH, BYSETPOS) are expanded within the window, EXDATE
 // and RDATE honoured, a moved occurrence (RECURRENCE-ID) replaces the one it moves. A TZID is read from the system's
 // time zone data; one it does not know (some calendar programs write their own names) is taken as local time.
 #include "common.hpp"
@@ -237,7 +237,7 @@ static long long duration(const std::string& s) {
 // ------------------------------------------------------------------------------------------------ repeats
 struct Rule {
     std::string freq;
-    int interval = 1, count = -1;
+    int interval = 1, count = -1, wkst = 0;     // wkst: the weekday a week begins with, it decides which week is the "second" one
     bool hasUntil = false;
     When until;
     std::vector<std::pair<int, int>> byday;     // (ordinal, weekday 0=Mon); ordinal 0 = every
@@ -263,6 +263,7 @@ static Rule parseRule(const std::string& value) {
                 int ord = d.size() > 2 ? atoi(d.substr(0, d.size() - 2).c_str()) : 0;
                 for (int w = 0; w < 7; w++) if (name == names[w]) r.byday.push_back({ord, w});
             }
+        else if (k == "WKST") { for (int w = 0; w < 7; w++) if (trim(v) == names[w]) r.wkst = w; }
         else if (k == "BYMONTHDAY") for (auto& d : split(v, ',')) r.bymonthday.push_back(atoi(d.c_str()));
         else if (k == "BYMONTH") for (auto& d : split(v, ',')) r.bymonth.push_back(atoi(d.c_str()));
         else if (k == "BYSETPOS") for (auto& d : split(v, ',')) r.bysetpos.push_back(atoi(d.c_str()));
@@ -271,6 +272,19 @@ static Rule parseRule(const std::string& value) {
 }
 
 static bool hasMonth(const Rule& r, int m) { return r.bymonth.empty() || std::find(r.bymonth.begin(), r.bymonth.end(), m) != r.bymonth.end(); }
+
+// BYSETPOS: only the 1st, the last (-1) … of a sorted set
+template <class T> static void pick(std::vector<T>& set, const std::vector<int>& places) {
+    if (places.empty()) return;
+    std::vector<T> keep;
+    for (int p : places) {
+        int i = p > 0 ? p - 1 : int(set.size()) + p;
+        if (i >= 0 && i < (int)set.size()) keep.push_back(set[size_t(i)]);
+    }
+    std::sort(keep.begin(), keep.end());
+    keep.erase(std::unique(keep.begin(), keep.end()), keep.end());
+    set = keep;
+}
 
 // the days of one month a monthly (or yearly-by-month) rule picks
 static std::vector<int> monthDays(const Rule& r, int y, int m, int startDay) {
@@ -295,15 +309,33 @@ static std::vector<int> monthDays(const Rule& r, int y, int m, int startDay) {
     } else if (startDay <= n) out.push_back(startDay);
     std::sort(out.begin(), out.end());
     out.erase(std::unique(out.begin(), out.end()), out.end());
-    if (!r.bysetpos.empty()) {
-        std::vector<int> keep;
-        for (int p : r.bysetpos) {
-            int i = p > 0 ? p - 1 : int(out.size()) + p;
-            if (i >= 0 && i < (int)out.size()) keep.push_back(out[i]);
+    pick(out, r.bysetpos);
+    return out;
+}
+
+// the days of one year a yearly rule picks, as day numbers. Without BYMONTH a weekday is counted through the whole year
+// ("the last Friday of the year"), and a day of the month is meant in every month.
+static std::vector<long long> yearDays(const Rule& r, int y, const When& start) {
+    std::vector<long long> out;
+    if (!r.byday.empty() && r.bymonth.empty() && r.bymonthday.empty()) {
+        const long long first = dayNumber(y, 1, 1), last = dayNumber(y, 12, 31);
+        for (auto& [ord, wd] : r.byday) {
+            const long long from = first + (wd - weekday(y, 1, 1) + 7) % 7, n = (last - from) / 7 + 1;
+            if (ord == 0) for (long long k = 0; k < n; k++) out.push_back(from + 7 * k);
+            else if (std::abs(ord) <= n) out.push_back(from + 7 * (ord > 0 ? ord - 1 : n + ord));
         }
-        std::sort(keep.begin(), keep.end());
-        out = keep;
+    } else {
+        Rule inMonth = r;
+        inMonth.bysetpos.clear();
+        std::vector<int> months = r.bymonth;
+        if (months.empty() && !r.bymonthday.empty()) for (int m = 1; m <= 12; m++) months.push_back(m);
+        if (months.empty()) months.push_back(start.m);
+        for (int m : months)
+            if (m >= 1 && m <= 12) for (int d : monthDays(inMonth, y, m, start.d)) out.push_back(dayNumber(y, m, d));
     }
+    std::sort(out.begin(), out.end());
+    out.erase(std::unique(out.begin(), out.end()), out.end());
+    pick(out, r.bysetpos);
     return out;
 }
 
@@ -332,17 +364,18 @@ static std::vector<When> expand(const When& start, const Rule& r, long long end)
             if (!take(shifted(start, y, m, d))) break;
         }
     } else if (r.freq == "WEEKLY") {
-        long long monday = day0 - weekday(start.y, start.m, start.d);
+        auto place = [&](int wd) { return (wd - r.wkst + 7) % 7; };      // in the event's own week
+        const int first = place(weekday(start.y, start.m, start.d));
         std::vector<int> days;
-        for (auto& bd : r.byday) days.push_back(bd.second);
-        if (days.empty()) days.push_back(weekday(start.y, start.m, start.d));
+        for (auto& bd : r.byday) days.push_back(place(bd.second));
+        if (days.empty()) days.push_back(first);
         std::sort(days.begin(), days.end());
         days.erase(std::unique(days.begin(), days.end()), days.end());
         bool going = true;
         for (int i = 0; i < LIMIT && going; i++)
             for (int wd : days) {
                 int y, m, d;
-                fromDayNumber(monday + (long long)i * 7 * r.interval + wd, y, m, d);
+                fromDayNumber(day0 - first + (long long)i * 7 * r.interval + wd, y, m, d);
                 if (!hasMonth(r, m)) continue;
                 if (!take(shifted(start, y, m, d))) { going = false; break; }
             }
@@ -358,16 +391,10 @@ static std::vector<When> expand(const When& start, const Rule& r, long long end)
     } else if (r.freq == "YEARLY") {
         bool going = true;
         for (int i = 0; i < LIMIT && going; i++) {
-            int y = start.y + i * r.interval;
-            std::vector<int> months = r.bymonth;
-            if (months.empty()) months.push_back(start.m);
-            std::sort(months.begin(), months.end());
-            for (int m : months) {
-                Rule inMonth = r;
-                if (r.byday.empty() && r.bymonthday.empty()) inMonth.bymonthday = {start.d};
-                for (int d : monthDays(inMonth, y, m, start.d))
-                    if (!take(shifted(start, y, m, d))) { going = false; break; }
-                if (!going) break;
+            for (long long n : yearDays(r, start.y + i * r.interval, start)) {
+                int y, m, d;
+                fromDayNumber(n, y, m, d);
+                if (!take(shifted(start, y, m, d))) { going = false; break; }
             }
         }
     } else take(start);
