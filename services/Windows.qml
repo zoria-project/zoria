@@ -183,6 +183,7 @@ Singleton {
     // raise the window of the app that sent a notification — apps cannot do it themselves
     // on Wayland without an activation token, so "View"/"Open" actions seemed dead
     function focusApp(names) {
+        names = names.filter(n => !!n)      // an empty name is a part of every other: it raised whichever window came first
         if (Compositor.nativeSession) { const w = nativeWindows.find(w => names.some(n => w.appId.toLowerCase().includes(n.toLowerCase()))); if (w) root.activate(w); return }
         const list = names.filter(n => !!n).map(n => String(n))
         if (list.length === 0) return

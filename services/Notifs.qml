@@ -4,7 +4,9 @@
 pragma Singleton
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import Quickshell.Services.Notifications
+import Quickshell.Wayland
 import qs.config
 
 Singleton {
@@ -13,7 +15,7 @@ Singleton {
     property bool dnd: false
     property var popups: []
     readonly property var history: server.trackedNotifications.values || []
-    readonly property var visiblePopups: popups.filter(n => n && history.indexOf(n) >= 0)
+    readonly property var visiblePopups: popups.filter(n => n && (n.isReceipt || history.indexOf(n) >= 0))
     // Keep only primitive values in the ListView model. Passing synthetic JS
     // maps containing Notification QObjects through QML's model layer can make
     // Qt convert them to nested QVariantMaps while the objects are changing.
@@ -96,8 +98,120 @@ Singleton {
         for (let i = 0; i < all.length; i++) all[i].dismiss()
     }
 
+    // ---- replies (ROADMAP 213). An application that takes an answer with the notice (Telegram, KDE Connect) gets it from
+    // here. A Discord client takes none on Linux: its conversation is opened with the text put in, and sent there.
+    property var replying: null                       // the notice being answered
+    property var drafts: ({})                         // its text by the notice's id (plain bookkeeping, not bound to)
+    property var replyFrom: null                      // who it is from, for when the application takes the notice back
+    readonly property var chatApps: ["vesktop", "discord", "discordcanary", "discordptb", "equibop", "legcord"]
+
+    component Receipt: QtObject {                     // what is left of a reply: it stands where its notice stood
+        readonly property bool isReceipt: true
+        property string appName
+        property string who
+        property string text
+        property string mode                          // sent | opening | opened | copied | lost
+    }
+    Component { id: receiptMaker; Receipt {} }
+
+    function opensChat(n) {                        // its conversation opens with the notice's own action
+        return !!n && !n.isReceipt && !n.hasInlineReply && chatApps.indexOf(groupKey(n).split(".").pop()) >= 0
+            && Array.from(n.actions || []).some(a => a.identifier === "default")
+    }
+    function canReply(n) { return !!n && !n.isReceipt && (n.hasInlineReply || opensChat(n)) }
+    function draftOf(n) { return n ? drafts[n.id] || "" : "" }
+    function setDraft(n, text) { if (n) drafts[n.id] = text }
+    function startReply(n) {
+        if (!canReply(n)) return
+        replyFrom = { id: n.id, appName: n.appName || "", who: n.summary || "" }
+        replying = n
+    }
+    function endReply() { replying = null }
+    function leaveReceipt(n, from, text, mode) {
+        const receipt = receiptMaker.createObject(root, { appName: from.appName, who: from.who, text: text, mode: mode })
+        const at = popups.indexOf(n)
+        const next = popups.filter(p => p !== n)
+        next.splice(Math.max(0, at), 0, receipt)
+        popups = next
+        return receipt
+    }
+    function dropReceipt(receipt) {
+        popups = popups.filter(p => p !== receipt)
+        if (paste.receipt === receipt) paste.receipt = null
+        receipt.destroy(1000)                         // its card goes first
+    }
+    function sendReply(n) {
+        const text = draftOf(n).replace(/\s+$/, "")
+        if (!canReply(n) || text.trim() === "") return false
+        const from = replyFrom
+        delete drafts[n.id]
+        replying = null
+        if (n.hasInlineReply) {
+            leaveReceipt(n, from, text, "sent")
+            n.sendInlineReply(text)
+            return true
+        }
+        const names = [n.desktopEntry, n.appName].filter(v => !!v).map(v => String(v).toLowerCase())
+        Clipboard.setText(text)
+        paste.names = names
+        paste.receipt = leaveReceipt(n, from, text, "opening")
+        paste.steady = 0
+        paste.left = 40
+        const open = Array.from(n.actions).find(a => a.identifier === "default")
+        Windows.focusAppSoon(names)
+        open.invoke()
+        paste.restart()
+        return true
+    }
+    // the text goes in only once that application's own window has been in front for a moment (it changes to the
+    // conversation meanwhile); no Enter is ever pressed. When it does not come to the front, the text is in the clipboard
+    Timer {
+        id: paste
+        property var names: []
+        property var receipt: null
+        property int steady: 0
+        property int left: 0
+        interval: 100
+        repeat: true
+        onTriggered: {
+            const w = Compositor.nativeSession ? ToplevelManager.activeToplevel : null
+            const here = !!w && names.some(n => String(w.appId || "").toLowerCase().includes(n))
+            steady = here ? steady + 1 : 0
+            left--
+            if (steady >= 6) { stop(); paster.running = true }
+            else if (left <= 0) { stop(); if (receipt) receipt.mode = "copied" }
+        }
+    }
+    Process {
+        id: paster
+        command: [Quickshell.shellPath("bin/zoria-helper"), "paste"]
+        onExited: code => { if (paste.receipt) paste.receipt.mode = code === 0 ? "opened" : "copied" }
+    }
+    Connections {
+        target: root.replying && !root.replying.isReceipt ? root.replying : null
+        // the application took the notice back (read elsewhere) while it was being answered: the text is not lost
+        function onClosed(reason) {
+            const n = root.replying, from = root.replyFrom
+            const text = from ? String(root.drafts[from.id] || "") : ""
+            root.replying = null
+            if (from) delete root.drafts[from.id]
+            if (text.trim() !== "" && reason !== NotificationCloseReason.Dismissed) root.leaveReceipt(n, from, text, "lost")
+        }
+    }
+    // where a new notice goes: first, and past the one being answered, so that one stays where it is
+    function arrive(n) {
+        const now = visiblePopups.filter(p => p !== n)
+        const busy = now.indexOf(replying)
+        // the stack grows from the bar: at the bottom the first is farthest from it, at the top the last
+        if (busy >= 0 && Config.barPosition === "bottom") return now.length < Config.notifMaxPopups ? [n].concat(now) : now
+        now.splice(busy + 1, 0, n)
+        // the oldest make room, but not the one being answered nor a text that was not sent
+        return now.filter((p, i) => i < Config.notifMaxPopups || p === replying || p.isReceipt && p.mode === "lost")
+    }
+
     NotificationServer {
         id: server
+        inlineReplySupported: true
         actionsSupported: true
         bodySupported: true
         bodyMarkupSupported: false
@@ -114,15 +228,15 @@ Singleton {
                 let remove = all.length - Config.notifHistoryMax
                 // Prefer discarding ordinary entries, but keep a hard memory bound even
                 // when a noisy service sends nothing but critical notifications.
-                const ordinary = all.filter(x => x !== n && !root.isCritical(x))
-                const critical = all.filter(x => x !== n && root.isCritical(x))
+                const ordinary = all.filter(x => x !== n && x !== root.replying && !root.isCritical(x))
+                const critical = all.filter(x => x !== n && x !== root.replying && root.isCritical(x))
                 for (const old of ordinary.concat(critical)) {
                     if (remove-- <= 0) break
                     old.dismiss()
                 }
             }
             if ((root.dnd || root.isMuted(n)) && !root.isCritical(n)) return
-            root.popups = [n].concat(root.popups).slice(0, Config.notifMaxPopups)
+            root.popups = root.arrive(n)
         }
     }
 }

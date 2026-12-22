@@ -2,6 +2,7 @@
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
+import Quickshell.Hyprland
 import Quickshell.Wayland
 import qs.config
 import qs.services
@@ -25,10 +26,25 @@ PanelWindow {
     implicitHeight: Math.max(1, stack.implicitHeight + 2 * inset)
     color: "transparent"
     // a critical warning's card stays pinned on top (services/Alerts.qml), the sidebar open or not
-    visible: (Alerts.shown.length > 0 || Notifs.visiblePopups.length > 0 && !Ui.sidebar) && !Debug.off("popups")
+    visible: (Alerts.shown.length > 0 || root.shown.length > 0) && !Debug.off("popups")
 
     WlrLayershell.namespace: "zoria-notifications"
     WlrLayershell.layer: WlrLayer.Overlay
+    // The keyboard comes here only for an answer. On Wayfire, once it has come, a click elsewhere takes it away again
+    // (OnDemand). Hyprland gives it back to the window beneath as soon as Exclusive is let go, so what is typed would land
+    // there: Exclusive stays, and its focus grab says when something else was clicked. Elsewhere it stays until Esc.
+    WlrLayershell.keyboardFocus: !writing ? WlrKeyboardFocus.None : settled && Compositor.wayfire ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.Exclusive
+    readonly property bool writing: visible && !!Notifs.replying && shown.indexOf(Notifs.replying) >= 0
+    property bool settled: false
+    onWritingChanged: { settled = false; if (writing) settle.restart(); else settle.stop() }
+    Timer { id: settle; interval: 300; onTriggered: root.settled = true }
+    HyprlandFocusGrab {
+        windows: [root]
+        active: root.writing && root.settled && Compositor.hyprland
+        onCleared: if (root.writing) Notifs.endReply()         // the text is kept with the notice
+    }
+    // what is left of a reply shows over the open sidebar as well: it may hold a text that was not sent
+    readonly property var shown: Ui.sidebar ? Notifs.visiblePopups.filter(n => n.isReceipt) : Notifs.visiblePopups
 
     ColumnLayout {
         id: stack
@@ -47,12 +63,14 @@ PanelWindow {
             }
         }
         Repeater {
-            model: Ui.sidebar ? [] : Notifs.visiblePopups
-            NotificationCard {
+            model: ScriptModel { values: root.shown }           // a new notice leaves the other cards as they are
+            Loader {
+                id: slot
                 required property var modelData
                 Layout.fillWidth: true
-                notif: modelData
-                popup: true
+                sourceComponent: modelData && modelData.isReceipt ? receiptCard : noticeCard
+                Component { id: noticeCard; NotificationCard { notif: slot.modelData; popup: true } }
+                Component { id: receiptCard; ReceiptCard { receipt: slot.modelData } }
             }
         }
     }

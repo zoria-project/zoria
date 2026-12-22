@@ -11,6 +11,8 @@ Box {
     required property var notif
     property bool popup: false
     readonly property bool critical: Notifs.isCritical(notif)
+    readonly property bool writing: !!notif && Notifs.replying === notif
+    readonly property bool answers: Notifs.canReply(notif)
     readonly property int timeout: notif && notif.expireTimeout > 0 ? notif.expireTimeout * 1000 : Config.notifTimeout
 
     // Balloon: a rounded white-to-pale-blue box with a tail toward the tray (popups only).
@@ -243,8 +245,13 @@ Box {
 
         Flow {
             Layout.fillWidth: true
-            visible: root.buttons.length > 0
+            visible: !root.writing && (root.buttons.length > 0 || root.answers)
             spacing: 6
+            Btn {
+                visible: root.answers
+                label: "REPLY"
+                onClicked: Notifs.startReply(root.notif)
+            }
             Repeater {
                 model: root.buttons
                 Btn {
@@ -254,11 +261,18 @@ Box {
                 }
             }
         }
+        Loader {
+            Layout.fillWidth: true
+            Layout.topMargin: 4
+            active: root.writing
+            visible: active
+            sourceComponent: ReplyField { notif: root.notif }
+        }
     }
 
     // countdown line (popup only, not for critical)
     Rectangle {
-        visible: root.popup && !root.critical
+        visible: root.popup && !root.critical && !root.writing
         anchors.left: parent.left
         anchors.bottom: parent.bottom
         anchors.margins: 1
@@ -266,7 +280,7 @@ Box {
         color: root.balloon ? Config.aeroGlowTint : Theme.fg
         width: parent.width - 2
         NumberAnimation on width {
-            running: root.popup && !root.critical && !hoverArea.hovered
+            running: root.popup && !root.critical && !hoverArea.hovered && !Notifs.replying
             from: root.width - 2
             to: 0
             duration: root.timeout
@@ -293,16 +307,18 @@ Box {
 
     // click on the card body = default action (or just focus the app)
     TapHandler {
+        enabled: !root.writing
         acceptedButtons: Qt.LeftButton
         onTapped: root.invoke(root.defaultAction)
     }
     TapHandler {
+        enabled: !root.writing
         acceptedButtons: Qt.RightButton
         onTapped: Notifs.dismiss(root.notif)
     }
 
     Timer {
-        running: root.popup && !root.critical && !hoverArea.hovered
+        running: root.popup && !root.critical && !hoverArea.hovered && !Notifs.replying    // nothing moves while one is answered
         interval: root.timeout
         onTriggered: Notifs.hidePopup(root.notif)
     }

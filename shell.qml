@@ -382,7 +382,20 @@ ShellRoot {
         function unmute(app: string): void { Notifs.setMuted(app, false) }
         function muted(): string { return JSON.stringify(Config.notifMuted || []) }
         function apps(): string { return JSON.stringify(Notifs.groupKeys) }
-        function popups(): string { return JSON.stringify(Notifs.visiblePopups.map(n => Notifs.groupKey(n))) }
+        function popups(): string { return JSON.stringify(Notifs.visiblePopups.filter(n => !n.isReceipt).map(n => Notifs.groupKey(n))) }
+        // answer the newest notice of an application (or of any that takes an answer): its field opens, with the keyboard
+        function reply(app: string): string {
+            const n = Notifs.visiblePopups.concat(Notifs.history.slice().reverse()).find(n => Notifs.canReply(n) && (app === "" || Notifs.groupKey(n) === app.toLowerCase()))
+            if (!n) return "none"
+            if (Notifs.visiblePopups.indexOf(n) < 0) Notifs.popups = [n].concat(Notifs.visiblePopups)
+            Notifs.startReply(n)
+            return Notifs.groupKey(n)
+        }
+        function clear(): void { Notifs.clearAll() }
+        function replies(): string {
+            return JSON.stringify({ writing: Notifs.replying ? Notifs.groupKey(Notifs.replying) : "", draft: Notifs.draftOf(Notifs.replying),
+                                    takes: Notifs.history.map(n => Notifs.canReply(n)), left: Notifs.visiblePopups.filter(n => n.isReceipt).map(n => ({ app: n.appName, text: n.text, mode: n.mode })) })
+        }
     }
     IpcHandler {
         // the critical warnings (services/Alerts.qml): what holds now, and a warning of one's own for a test or a script

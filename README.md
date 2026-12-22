@@ -308,6 +308,15 @@ Switching workspaces keeps the process alive. Exiting the shell, reloading
 Quickshell or logging out ends the session. Requires Qt 6 QMLTermWidget.
 The lamp is part of `zoria-helper` and needs a truecolour terminal.
 
+## Replying from a notification
+
+A notification from a program that takes an answer (Telegram, KDE Connect) has **REPLY**: Enter sends, Shift+Enter
+starts a new line, Esc closes the field and keeps the text while the notification is there. Restart the program once
+after updating: it asks what the desktop can do when it starts.
+Discord clients (Vesktop, Discord, Equibop, Legcord) take no answer on Linux. There Enter opens the conversation and
+puts the text in, and you send it yourself. The text is in the clipboard as well: if
+the window does not come to the front, or on Plasma, paste it with Ctrl+V.
+
 ## FATHOM notifications
 
 FATHOM is quiet unless you ask: switch **Notify me about new hosts** on in its panel to hear when a program reaches

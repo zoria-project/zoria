@@ -57,6 +57,7 @@ SESSION = [
     ("wayfire-frames", ["tests/wdeco.py"], ["wayfire", "alacritty", "c++"], 600),
     ("wayfire-popup-glass", ["tests/popup_blur.py"], ["wayfire"], 300),
     ("scanner", ["tests/scanner.py", "hyprland"], ["Hyprland", "foot", "wtype"], 300),
+    ("notification-reply", ["tests/notif_reply.py"], ["wayfire", "Hyprland", "wtype", "grim", "wl-paste"], 400),
     ("shot-picker", ["tests/shot_picker.py"], ["wayfire", "foot", "grim", "magick"], 120),
     ("keep-awake", ["tests/keep_awake.py"], ["wayfire", "swayidle"], 120),
     ("settings-start", ["tests/settings_start.py", "3"], ["wayfire"], 120),

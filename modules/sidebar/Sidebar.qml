@@ -500,7 +500,7 @@ PanelWindow {
                 visible: ControlLayout.shown("notifications")
                 clip: true
                 spacing: root.compactStyle ? 4 : 6
-                model: Notifs.groupKeys
+                model: ScriptModel { values: Notifs.groupKeys }
                 delegate: NotificationGroup {
                     required property string modelData
                     width: ListView.view.width

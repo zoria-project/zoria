@@ -165,7 +165,7 @@ Box {
             visible: root.expanded
             spacing: 6
             Repeater {
-                model: root.items
+                model: ScriptModel { values: root.items }      // a new notice leaves the other cards as they are
                 NotificationCard {
                     required property var modelData
                     width: parent.width

@@ -2925,3 +2925,17 @@ GLOAM (58, 60) are outside this count.
     is first turned to and kept (`modules/settings/LaterPage.qml`). A panel opened again while it is still closing starts
     again instead of being lost (`services/Panels.qml`). The Icons page lists the themes in a second instead of ten (it looks
     only in the folders a theme names). `tests/settings_start.py` measures it and `--pages` walks them all.
+
+213. **Done 2026-12-22. Answering from a notification** (the user: "daj opcje że jeśli komunikat jest z vesktopa telegrama
+    etc mogę na niego odpowiedzieć z powiadomienia"; mockup shown, "dajesz wg makiety").
+    - A program that takes an answer with its notice (Telegram; the `inline-reply` action) has REPLY on the card, on screen
+      and in the history. Enter sends, Shift+Enter starts a line, Esc closes the field and keeps the text. While it is
+      written the card does not run out or move; if the program takes the notice back, the text stays and can be copied.
+    - Discord's clients (Vesktop and others) take no answer on Linux: OPEN brings the conversation up and puts the text in
+      with one Ctrl+V (`zoria-helper paste`, the compositor's virtual keyboard), once their window has been in front for
+      0.6 s. Enter is never pressed; if the window does not come, the text is in the clipboard and the card says so.
+      Nothing uses a Discord account or token.
+    - **Found on the way.** `wtype -M ctrl -k v` opened Wayfire's task list: its first key has Esc's code, so it was
+      Ctrl+Esc. `Windows.focusApp` matched every window when a notice gave no desktop entry.
+    - **Not tried:** the real Telegram, Vesktop and KDE Connect; Plasma (it has no such keyboard: the text is copied).
+    Test: `tests/notif_reply.py` (Wayfire, Hyprland, the history).

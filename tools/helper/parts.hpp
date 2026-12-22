@@ -44,6 +44,7 @@ namespace tui { int main(const std::vector<std::string>& args); }
 namespace jobs { int main(const std::vector<std::string>& args); }
 namespace sonar { int main(const std::vector<std::string>& args); }
 namespace idle { int main(const std::vector<std::string>& args); }
+namespace paste { int main(const std::vector<std::string>& args); }
 namespace agenda { int main(const std::vector<std::string>& args); }
 namespace sched { int main(const std::vector<std::string>& args); }
 namespace plugins { int main(const std::vector<std::string>& args); }
