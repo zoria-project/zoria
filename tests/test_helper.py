@@ -429,7 +429,15 @@ class SessionCommon(unittest.TestCase):
                 self.sh(f"zoria_portals {desktop}", {"PATH": os.environ["PATH"], "ZORIA_BASE_CONFIG_HOME": d, **none})
                 self.assertEqual(Path(d, f"xdg-desktop-portal/{files[0]}-portals.conf").read_text(), "mine\n")
                 # ZORIA's portal installed: its own files gain it, as do the earlier ZORIAs' (the stopgap line or not); yours stay
-                Path(d, "zoria.portal").touch()
+                # an older one, that cannot ask for a screen: sharing stays with wlr alone
+                own = {"PATH": os.environ["PATH"], "ZORIA_BASE_CONFIG_HOME": d, "ZORIA_PORTAL_FILE": f"{d}/zoria.portal"}
+                Path(d, "zoria.portal").write_text("[portal]\nInterfaces=org.freedesktop.impl.portal.Settings;org.freedesktop.impl.portal.FileChooser;\n")
+                Path(d, f"xdg-desktop-portal/{files[0]}-portals.conf").unlink()
+                self.sh(f"zoria_portals {desktop}", own)
+                self.assertIn(f"portal.ScreenCast={cast}\n", Path(d, f"xdg-desktop-portal/{files[0]}-portals.conf").read_text())
+                self.assertFalse(Path(d, "xdg-desktop-portal-wlr").exists())
+                Path(d, f"xdg-desktop-portal/{files[0]}-portals.conf").write_text("mine\n")
+                Path(d, "zoria.portal").write_text((ROOT / "integrations/portal/zoria.portal").read_text())
                 if len(files) > 1:
                     Path(d, f"xdg-desktop-portal/{files[1]}-portals.conf").write_text(
                         old.format(cast).replace("default=gtk\n", "default=gtk\norg.freedesktop.impl.portal.FileChooser=index\n"))

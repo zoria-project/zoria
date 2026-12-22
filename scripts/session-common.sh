@@ -130,7 +130,10 @@ zoria_portals() {
     [ -e "${ZORIA_PORTAL_FILE:-/usr/share/xdg-desktop-portal/portals/zoria.portal}" ] &&
         _rv_own='org.freedesktop.impl.portal.Settings=zoria;gtk\norg.freedesktop.impl.portal.FileChooser=zoria;gtk\norg.freedesktop.impl.portal.AppChooser=zoria;gtk\n'
     # screens: ZORIA asks (which screen, by whom; what a picture is of), wlr shares. Hyprland's own portal asks by itself
-    if [ -n "$_rv_own" ] && [ "$_rv_cast" = wlr ]; then
+    # -- when the installed portal can: a checkout newer than the package would else name a chooser that answers nothing,
+    # and no screen could be shared
+    if [ -n "$_rv_own" ] && [ "$_rv_cast" = wlr ] &&
+        grep -q 'portal\.ScreenCast' "${ZORIA_PORTAL_FILE:-/usr/share/xdg-desktop-portal/portals/zoria.portal}"; then
         _rv_cast="zoria;wlr"
         zoria_screen_question
     fi
