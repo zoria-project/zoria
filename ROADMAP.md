@@ -2799,3 +2799,37 @@ GLOAM (58, 60) are outside this count.
       moment after each step ("Icons 180 %", "Usual size" after Ctrl+0).
     Checks: the zoom tests (`test_files_features.py`) grow the new top steps: the grid's cell and the thumbnail edge
     at each, x-large asked only past 256 px, nothing beyond the screen's own pixels.
+
+206. **NOX: the matrices being multiplied, drawn** (the user, 2026-12-22: "możesz do noxa dorzucić wizualizacje liczenia
+    matryc"). A fourth way to look at the work, beside the network of tasks, the tree of files and the flow of tokens:
+    what the machine multiplies for each token. A picture first (SVG, the user picks), then code.
+    - **What can be true.** A GGUF file's own header says the real shapes: layers, width, heads, the feed-forward's
+      width, the quantisation. `request` events already say how many tokens were read, taken from the cache and written,
+      and in how long. From these: which matrices (Q, K, V, their product, the feed-forward), how big, how many of them
+      a second, and the growing K/V cache against the context's end.
+    - **What cannot.** llama-server and Ollama send no tensors. Numbers inside a cell would be invented, so none are
+      shown; the walk through the layers is drawn from the measured time of a token and says that it is a drawing. Real
+      values would need a llama.cpp of our own with its evaluation callback: a separate question, not part of this.
+    - Quiet, like the other three views; still when nothing is computed, and when animations are off. It must not take
+      time from the model: a few frames a second, nothing on the graphics card while the model is there.
+    Checks: the shapes read from a small GGUF made by the test, a server that is not local (no file: only the pace is
+    shown), a request that is stopped, and the processor time of the view.
+
+207. **NOX and STRATA as Qt programs of their own, not Quickshell panels** (the user, 2026-12-22: "przepisać noxa na QT
+    zamiast quickshella tak samo strata"). The way INDEX, WELES, LACQUER, PATCHBAY and LOCKET went: a C++ and Qt window,
+    working without ZORIA, in a repository of its own and vendored here (as in 203).
+    - **NOX.** The engine is C++ already (`tools/apps/nox*`, `zoria-nox`, one JSON object a line) and stays as it is.
+      To write again: the window (`modules/panels/NoxPanel.qml`, `components/Nox*.qml`) and what `services/Nox.qml` does
+      for it (the engine's life, unloading an idle model, the conversation, permissions). Actions on the desktop, the
+      `zoria` tool and desktop.md stay with the shell and are asked for over its IPC; without ZORIA that mode is not
+      offered. The view of 206 is drawn once, in the new window, so this comes before its code.
+    - **STRATA.** `modules/panels/StrataPanel.qml` and `components/Strata*.qml`: the day, week and month, duties and what
+      was played. Which program was in use is known only to the shell, so counting stays there and the program reads
+      the same files; without ZORIA it has the duties and what was already recorded. Its look of 2026-12-22, picked
+      by the user, is kept.
+    - **To decide before starting:** plain widgets, like the other five, or Qt Quick without Quickshell, which would keep
+      most of the drawing code; and whether the names stay as they are.
+    - **Kept through the change:** settings, conversations, STRATA's records, the shortcuts and the launcher entries. The
+      panels go only when the programs do everything the panels did, one at a time, STRATA first (it is smaller).
+    Checks: the existing `tests/nox_*` and `tests/strata_*` against the new windows, each program alone in an empty home,
+    and the shell with the program missing.
