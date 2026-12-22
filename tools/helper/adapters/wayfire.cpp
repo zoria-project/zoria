@@ -347,7 +347,7 @@ Result render(const js::Value& t, const js::Value& shortcuts, const std::string&
         for (const auto& b : gest.bindings)
             if (b.action == id) acts.push_back(b.wayfire + " " + gf);
         // the windows side by side are all of the desktop's, the minimised ones dimmed: a click brings one back (the bar's
-        // button opens it too, with no key bound). expo has no such option: its grid shows the desktops as they are
+        // button opens it too, with no key bound). expo has no such option: zoria-deco puts them there (shelf.hpp)
         if (plugin == "scale") L.insert(L.end(), {"[scale]", "include_minimized = true"});
         else if (!acts.empty()) L.push_back("[" + plugin + "]");
         if (!acts.empty()) L.push_back("toggle = " + joinStr(acts, " | "));

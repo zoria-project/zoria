@@ -11,7 +11,7 @@ out="${1:-${XDG_DATA_HOME:-$HOME/.local/share}/zoria/wayfire-plugins}"
 src="$root/integrations/wayfire/zoria-deco/zoria-deco.cpp"
 version=$(pkg-config --modversion wayfire 2>/dev/null) || { echo "wayfire's headers are not installed (sudo pacman -S --needed wayfire)" >&2; exit 1; }
 stamp="$out/zoria-deco.version"
-if [ "$stale" = 1 ] && [ -f "$out/zoria-deco.so" ] && [ "$(cat "$stamp" 2>/dev/null)" = "$version" ] && [ ! "${src%/*}/dialog.hpp" -nt "$out/zoria-deco.so" ] && [ ! "$src" -nt "$out/zoria-deco.so" ]; then
+if [ "$stale" = 1 ] && [ -f "$out/zoria-deco.so" ] && [ "$(cat "$stamp" 2>/dev/null)" = "$version" ] && [ ! "${src%/*}/dialog.hpp" -nt "$out/zoria-deco.so" ] && [ ! "${src%/*}/shelf.hpp" -nt "$out/zoria-deco.so" ] && [ ! "$src" -nt "$out/zoria-deco.so" ]; then
     exit 0
 fi
 # the package's own, built for this Wayfire, is just as good

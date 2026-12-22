@@ -27,6 +27,7 @@
 #include <wayfire/output.hpp>
 #include <wayfire/workarea.hpp>
 #include "dialog.hpp"
+#include "shelf.hpp"
 #include <wayfire/view.hpp>
 #include <wayfire/toplevel.hpp>
 #include <wayfire/toplevel-view.hpp>
@@ -1322,10 +1323,13 @@ class plugin_t : public wf::plugin_interface_t
         }
     };
 
+    shelf_t shelf;                  // the minimised windows in the grid of desktops (shelf.hpp)
+
   public:
     void init() override
     {
         look = load_look();
+        shelf.init();
         LOGI("zoria-deco: frames from ", conf_path(), " (", look.raw.size(), " keys)");
         wf::get_core().connect(&on_mapped);
         wf::get_core().connect(&on_unmapped);
@@ -1340,6 +1344,7 @@ class plugin_t : public wf::plugin_interface_t
 
     void fini() override
     {
+        shelf.fini();
         for (auto& view : wf::get_core().get_all_views())
         {
             auto toplevel = wf::toplevel_cast(view);
