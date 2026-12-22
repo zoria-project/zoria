@@ -170,6 +170,7 @@ Singleton {
     property bool notificationColorImages: false // app icons and attached images keep colour
     property bool notificationScrollable: true   // long bodies scroll inside the card
     property string controlStyle: "hud"          // "hud" | "compact" | "classic" | "dashboard" | "cards"
+    property bool controlScan: false             // your picture as a scan, name and machine under CONTROL's title (IdentStrip.qml)
     // Buttons shown in CONTROL's quick grid. This is separate from the block
     // layout so individual toggles can be hidden without hiding QUICK entirely.
     property var quickToggles: ["wifi", "bluetooth", "night", "dnd", "mute", "mic", "awake", "remind", "mail"]

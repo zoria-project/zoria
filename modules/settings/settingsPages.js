@@ -81,7 +81,7 @@ var pages = {
             { title: "Switcher", keys: ["workspaceCellSize", "workspaceRadius", "workspaceBorder", "workspaceGap"] }
         ] },
     "CONTROL": { title: "Control centre", icon: 0xF1542, about: "The panel of quick toggles and system vitals",
-        sections: [{ title: "", keys: ["controlStyle"] }, { title: "Media", keys: ["mediaBrowsers"] }] },
+        sections: [{ title: "", keys: ["controlStyle", "controlScan"] }, { title: "Media", keys: ["mediaBrowsers"] }] },
     "WINDOWS": { title: "Windows", icon: 0xF05B2, about: "Focus, placement and snapping of application windows" },
     "BEHAVIOUR": { title: "Behaviour", icon: 0xF0CFD, about: "Notifications, window management, the screensaver and other habits of the shell",
         sections: [

@@ -172,20 +172,30 @@ PanelWindow {
                 visible: root.cardsStyle
                 onCloseRequested: Ui.closeSidebar()
             }
-            RowLayout {
+            ColumnLayout {
                 Layout.row: 0
                 Layout.fillWidth: true
                 visible: !root.cardsStyle
-                TypeText {
+                spacing: controlGrid.rowSpacing
+                RowLayout {
                     Layout.fillWidth: true
-                    content: root.classicStyle ? "CONTROL"
-                        : root.dashboardStyle ? "// SYSTEM DASHBOARD"
-                        : root.compactStyle ? "// QUICK CONTROL"
-                        : "// CONTROL"
-                    font.family: Theme.fontDisplay
-                    font.pixelSize: Theme.fontLarge
+                    TypeText {
+                        Layout.fillWidth: true
+                        content: root.classicStyle ? "CONTROL"
+                            : root.dashboardStyle ? "// SYSTEM DASHBOARD"
+                            : root.compactStyle ? "// QUICK CONTROL"
+                            : "// CONTROL"
+                        font.family: Theme.fontDisplay
+                        font.pixelSize: Theme.fontLarge
+                    }
+                    Btn { label: Theme.gClose; fontSize: 14; onClicked: Ui.closeSidebar() }
                 }
-                Btn { label: Theme.gClose; fontSize: 14; onClicked: Ui.closeSidebar() }
+                Loader {                                   // who is here (the tonal CONTROL greets instead)
+                    active: Config.controlScan && !root.cardsStyle && root.visible
+                    visible: active
+                    Layout.fillWidth: true
+                    source: "IdentStrip.qml"
+                }
             }
 
             // --- quick toggles

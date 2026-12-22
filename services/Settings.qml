@@ -585,6 +585,7 @@ Singleton {
         { group: "CONTROL", target: "config", key: "mediaBrowsers", type: "bool", label: "browsers as media players", noPreset: true },
         { group: "CONTROL", target: "config", key: "controlStyle", type: "enum", label: "control panel layout",
           options: ["hud", "compact", "classic", "dashboard", "cards", "looking-glass"] },
+        { group: "CONTROL", target: "config", key: "controlScan", type: "bool", label: "your identity scan in the control panel", noPreset: true },
         { group: "CONTROL", target: "config", key: "quickToggles", type: "modules", label: "quick toggles", editorOnly: true },
         { group: "BEHAVIOUR", target: "config", key: "mediaColorArt", type: "bool", label: "colour album art" },
         { group: "BEHAVIOUR", target: "config", key: "mediaScrollText", type: "bool", label: "scroll long media text" },
