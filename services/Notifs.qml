@@ -86,8 +86,7 @@ Singleton {
     function dismiss(n) {
         hidePopup(n)
         if (!n) return
-        try { n.dismiss() } catch (e) {}
-        try { n.tracked = false } catch (e) {}
+        try { n.dismiss() } catch (e) {}       // this ends it: touching it afterwards is an error in the log
     }
     function dismissGroup(key) {
         const items = groupItems(key)

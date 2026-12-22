@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Muting one application's notices (services/Notifs.qml), in a private labwc session (tests/lsession.py): a muted
+"""Muting one application's notices (services/Notifs.qml), in a private Wayfire session: a muted
 application's notice never pops up but is kept in the notification centre; a critical one from it still pops up; the
-others pop up as before; unmuting brings its popups back; the list is the setting notifMuted.
+others pop up as before; unmuting brings its popups back; the list is the setting notifMuted. A right click closes one
+notice, and leaves no error in the log (it was closed twice until 2026-12-22).
 
     python3 tests/notif_mute.py
 """
@@ -12,7 +13,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from lsession import ROOT, session  # noqa: E402
+from wsession import ROOT, session  # noqa: E402
 
 
 def main():
@@ -23,7 +24,7 @@ def main():
         if not ok:
             fails.append(what)
 
-    with session("STANDARD") as env:
+    with session("STANDARD", plugins_extra=("stipc",)) as env:
         time.sleep(5)
 
         def ipc(*a):
@@ -55,6 +56,21 @@ def main():
         check(json.loads(ipc("muted")) == [], "unmute takes it off the list")
         send("Noisy", "spam two")
         check(json.loads(ipc("popups")).count("noisy") >= 1, "after unmuting its notices pop up again")
+        ipc("clear")
+        time.sleep(1)
+        send("Closed", "by a right click", "-t", "20000")
+        for x, y in ((1060, 602), (1060, 580)):                    # the notice stands over the bar on the right (STANDARD)
+            for method, data in (("stipc/move_cursor", {"x": x, "y": y}), ("stipc/feed_button", {"combo": "BTN_RIGHT", "mode": "press"}),
+                                 ("stipc/feed_button", {"combo": "BTN_RIGHT", "mode": "release"})):
+                subprocess.run([str(ROOT / "bin/zoria-helper"), "wf", method, json.dumps(data)], env=env, capture_output=True, timeout=10)
+                time.sleep(0.15)
+            time.sleep(0.6)
+            if "closed" not in json.loads(ipc("apps")):
+                break
+        check("closed" not in json.loads(ipc("apps")), "a right click closes a notice")
+        time.sleep(0.5)
+        log = "".join(p.read_text(errors="replace") for p in Path(env["ZORIA_WORK"]).glob("qs*.log"))
+        check("destroyed notification" not in log, "and it is closed once, with no error in the log")
 
     print("PASS" if not fails else f"FAIL ({len(fails)})")
     return 1 if fails else 0
