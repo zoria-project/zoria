@@ -62,8 +62,19 @@ static js::Value load(int pid, const Table& t, const std::unordered_map<int, std
 // ------------------------------------------------------------------------------------------------ windows
 // The windows Hyprland shows now: on each monitor's workspace in front (or its open special one), or pinned.
 // Places relative to their monitor, in the logical pixels the shell draws in.
+// `front`: 0 for the window that lies over all others, then 1, 2 … Two windows under the pointer are told apart by it, never
+// by their size (2026-12-22: the ring took a smaller window hidden behind the one that was clicked).
+static void rankFront(js::Value& wins, const std::vector<std::pair<int, double>>& order) {       // (layer, when it was last raised)
+    for (size_t i = 0; i < wins.a.size(); i++) {
+        long long over = 0;
+        for (size_t j = 0; j < wins.a.size(); j++) if (order[j] > order[i] || (order[j] == order[i] && j < i)) over++;
+        wins.a[i].set("front", over);
+    }
+}
+
 js::Value hyprWindows(const js::Value& clients, const js::Value& monitors) {
     js::Value out = js::Value::array();
+    std::vector<std::pair<int, double>> order;
     for (auto& c : clients.a) {
         if ((c.has("mapped") && !c["mapped"].truthy()) || c["hidden"].truthy()) continue;
         const js::Value* m = nullptr;
@@ -83,8 +94,10 @@ js::Value hyprWindows(const js::Value& clients, const js::Value& monitors) {
          .set("w", c["size"][0].num()).set("h", c["size"][1].num())
          .set("ws", ws["id"].integer()).set("floating", c["floating"].truthy()).set("pinned", c["pinned"].truthy())
          .set("above", nullptr).set("focused", c["focusHistoryID"].integer(-1) == 0).set("fullscreen", c["fullscreen"].truthy());
+        order.push_back({c["pinned"].truthy() ? 3 : c["fullscreen"].truthy() ? 2 : c["floating"].truthy() ? 1 : 0, -c["focusHistoryID"].num(1e6)});
         out.push(w);
     }
+    rankFront(out, order);
     return out;
 }
 
@@ -97,6 +110,7 @@ std::string hyprFocusedOutput(const js::Value& monitors) {
 // workspace, so one on another workspace lies a whole screen away) or sticky; never minimised ones.
 js::Value wayfireWindows(const js::Value& views, const js::Value& outputs) {
     js::Value out = js::Value::array();
+    std::vector<std::pair<int, double>> order;
     for (auto& v : views.a) {
         if (!v.isObj() || v["role"].str() != "toplevel" || (v.has("mapped") && !v["mapped"].truthy()) || v["minimized"].truthy()) continue;
         const js::Value* o = nullptr;
@@ -114,8 +128,10 @@ js::Value wayfireWindows(const js::Value& views, const js::Value& outputs) {
          .set("ws", ws["y"].integer() * std::max(1LL, ws["grid_width"].integer(1)) + ws["x"].integer() + 1)
          .set("floating", !v["tiled-edges"].truthy()).set("pinned", v["sticky"].truthy())
          .set("above", v["always-on-top"].truthy()).set("focused", v["activated"].truthy()).set("fullscreen", v["fullscreen"].truthy());
+        order.push_back({v["always-on-top"].truthy() ? 1 : 0, v["last-focus-timestamp"].num(0)});
         out.push(w);
     }
+    rankFront(out, order);
     return out;
 }
 

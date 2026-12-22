@@ -83,8 +83,8 @@ Scope {
                     hoverEnabled: true
                     // the middle button is the compositor's on Hyprland and Wayfire (it comes as ui:winmenu-pointer and
                     // -release, and Wayfire passes the click on as well: taking it here too would do it twice); labwc binds
-                    // it on windows only, so over this layer it is ours
-                    acceptedButtons: Compositor.labwc ? Qt.LeftButton | Qt.RightButton | Qt.MiddleButton : Qt.LeftButton | Qt.RightButton
+                    // it on windows only, so over this layer it is ours, and so is a plain one when the ring is on Super or off
+                    acceptedButtons: Compositor.labwc || Config.ringButton !== "middle" ? Qt.LeftButton | Qt.RightButton | Qt.MiddleButton : Qt.LeftButton | Qt.RightButton
                     readonly property var menu: menuLoader.item
                     onPositionChanged: mouse => {
                         if (menu) { menu.pointAt(mouse.x - menuLoader.x, mouse.y - menuLoader.y); return }
@@ -95,7 +95,7 @@ Scope {
                     // in the scanner a middle press on a window puts its menu out at once: held, moved and let go past
                     // the middle it takes that field; let go where it was pressed, the menu stays for a click
                     onPressed: mouse => {
-                        if (mouse.button !== Qt.MiddleButton || menu || !Ui.scanner) return
+                        if (mouse.button !== Qt.MiddleButton || menu || !Ui.scanner || (mouse.modifiers & Qt.MetaModifier)) return
                         const w = screenWin.windowAt(mouse.x, mouse.y)
                         if (w) { screenWin.held = true; screenWin.openMenuAt(w, mouse.x, mouse.y) }
                     }

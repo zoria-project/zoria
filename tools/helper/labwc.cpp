@@ -50,7 +50,7 @@ js::Value defaults() {
         .set("batterySuspend", 900).set("lowBatterySuspend", 300)
         .set("pointerAccel", false)                   // mouse acceleration is off unless asked for, as on Hyprland and Wayfire
         .set("mouseAccel", "flat").set("pointerSpeed", 0).set("scrollSpeed", 100).set("naturalScroll", "off").set("metaKey", "shell")
-        .set("frameScale", 100)
+        .set("frameScale", 100).set("ringButton", "middle")
         .set("theme", "CIRRUS").set("colors", js::Value::object()).set("shortcuts", js::Value::array());
 }
 
@@ -261,7 +261,7 @@ void render(const js::Value& s) {
     mouse.add("default");
     mouse.add("doubleClickTime", py::str(s["doubleClick"]));
     xml::Node& client = mouse.add("context", {{"name", "Client"}});   // the middle button: the window menu; focus it first, labwc
-    for (auto& b : keys::buttons()) {                                  // does not tell the shell which window is under the pointer
+    for (auto& b : keys::buttons(py::str(s["ringButton"]))) {                                  // does not tell the shell which window is under the pointer
         auto parts = split(b.button, '+');
         std::string bname;
         for (size_t i = 0; i + 1 < parts.size(); i++) bname += modName(parts[i]) + "-";

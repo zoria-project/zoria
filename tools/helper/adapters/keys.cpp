@@ -34,9 +34,10 @@ std::vector<std::pair<std::string, Action>> merged(const js::Value& user) {
     return table;
 }
 
-std::vector<Button> buttons() {
+std::vector<Button> buttons(const std::string& ring) {
     std::vector<Button> out;
-    for (auto& row : data()["buttons"].a) out.push_back({row[0].str(), action(row[1]), action(row[2])});
+    if (ring == "off") return out;
+    for (auto& row : data()["buttons"].a) out.push_back({(ring == "super" ? "Meta+" : "") + row[0].str(), action(row[1]), action(row[2])});
     return out;
 }
 

@@ -6,7 +6,8 @@ presses buttons; nothing reaches your desktop):
 
 A middle click on a window opens that window's wheel at the pointer; a move up and to the right then a click takes Pin;
 a held middle button moved down and to the right and let go takes On top (anywhere, and in the scanner); a click in the
-middle puts the wheel away and changes nothing; a middle click on the shell's own bar opens no wheel.
+middle puts the wheel away and changes nothing; a middle click on the shell's own bar opens no wheel. Of two windows under
+the pointer the upper one gets the ring; with config.ringButton "super" a plain middle click opens nothing.
 """
 import json
 import math
@@ -133,6 +134,46 @@ def main():
         button("BTN_MIDDLE")
         time.sleep(1.5)
         check(state().get("menuFor", "") == "", "a middle click on the bar opens no wheel")
+
+        # two windows under the pointer: the ring is the upper one's, also when the one behind it is smaller (2026-12-22: the
+        # ring over a large window named the small one hidden behind it)
+        subprocess.Popen(["foot", "-T", "large"], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        time.sleep(2)
+        big = next((v["id"] for v in wf("window-rules/list-views") or [] if v.get("app-id") == "foot" and v["id"] != vid), None)
+        check(big is not None, "a second window")
+        wf("window-rules/configure-view", {"id": vid, "geometry": {"x": 400, "y": 250, "width": 400, "height": 250}})
+        wf("window-rules/configure-view", {"id": big, "geometry": {"x": 200, "y": 120, "width": 900, "height": 520}})
+        wf("wm-actions/set-always-on-top", {"view_id": vid, "state": False})      # the scanner's gesture above had put it there
+        wf("window-rules/focus-view", {"id": big})
+        time.sleep(1.5)
+        for name, top in (("the large one", big), ("the small one", vid)):
+            wf("window-rules/focus-view", {"id": top})
+            time.sleep(0.8)
+            move(600, 375)
+            button("BTN_MIDDLE")
+            time.sleep(1.5)
+            check(state().get("menuFor") == str(top), f"with {name} on top the ring is its own ({state().get('menuFor')!r}, wanted {top})")
+            ipc("action", "run", "ui:winmenu-pointer")          # a second press in the middle puts it away
+            time.sleep(0.8)
+
+        # moved to Super + middle (Settings): the setting reaches the compositor's file, and a plain click opens nothing
+        work = Path(env["ZORIA_WORK"])
+        ipc("action", "setting", "config.ringButton", '"super"')
+        time.sleep(3)
+        made = work / "config/zoria/wayfire.ini"
+        check(made.is_file() and "= <super> BTN_MIDDLE" in made.read_text(), "the setting is in the compositor's file")
+        ini = work / "wayfire.ini"                              # the file this private Wayfire reads
+        ini.write_text(ini.read_text().replace("= BTN_MIDDLE", "= <super> BTN_MIDDLE"))
+        time.sleep(1.5)
+        move(600, 375)
+        button("BTN_MIDDLE")
+        time.sleep(1.5)
+        check(state().get("menuFor", "") == "", "a plain middle click is the program's")
+        wf("stipc/feed_key", {"key": "KEY_LEFTMETA", "state": True})
+        button("BTN_MIDDLE")
+        wf("stipc/feed_key", {"key": "KEY_LEFTMETA", "state": False})
+        time.sleep(1.5)
+        check(state().get("menuFor") == str(vid), f"Super and the middle button open the ring ({state().get('menuFor')!r})")
     print(f"{len(FAIL)} failed" if FAIL else "all good")
     return 1 if FAIL else 0
 

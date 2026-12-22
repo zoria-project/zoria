@@ -284,7 +284,7 @@ Result render(const js::Value& t, const js::Value& shortcuts, const std::string&
         out.push_back("exec-once = env ZORIA_REAL_SESSION=1 sh " + root + "/scripts/session.sh hyprland");
     }
     out.push_back("bindm = SUPER, mouse:272, movewindow\nbindm = SUPER, mouse:273, resizewindow");
-    for (auto& b : keys::buttons()) {
+    for (auto& b : keys::buttons(t["ring"].str())) {
         auto [mods, button] = parseKey(b.button);
         std::vector<std::string> m;
         for (auto& x : mods) m.push_back(MODS.at(x));
@@ -530,7 +530,7 @@ Result renderLua(const js::Value& t, const js::Value& shortcuts, const std::stri
     }
     for (auto [key, dsp] : {std::pair<const char*, const char*>{"SUPER + mouse:272", "hl.dsp.window.drag()"}, {"SUPER + mouse:273", "hl.dsp.window.resize()"}})
         if (!taken(takenKeys, norm(key))) out.push_back("hl.bind(" + luaString(key) + ", " + dsp + ", { mouse = true })");
-    for (auto& b : keys::buttons()) {
+    for (auto& b : keys::buttons(t["ring"].str())) {
         auto [mods, button] = parseKey(b.button);
         std::vector<std::string> parts;
         for (auto& m : mods) parts.push_back(MODS.at(m));

@@ -347,6 +347,19 @@ class CompositorSettings(unittest.TestCase):
         self.assertIn("layout = master", self.hyprland.render(t, [], ROOT)[0])
         self.assertNotIn("float on", self.hyprland.render(t, [], ROOT)[0])
 
+    def test_the_rings_button_can_be_moved_or_put_away(self):
+        def lines(text):
+            return [x for x in text.splitlines() if "winmenu-pointer" in x or "BTN_MIDDLE" in x or "mouse:274" in x]
+        for ring, wayfire, hypr, lua in (("", "= BTN_MIDDLE", "bind = , mouse:274", 'hl.bind("mouse:274"'),
+                                         ("super", "= <super> BTN_MIDDLE", "bind = SUPER, mouse:274", 'hl.bind("SUPER + mouse:274"')):
+            t = dict(self.tokens("bsd"), ring=ring)
+            self.assertTrue(any(wayfire in x for x in lines(self.wayfire.render(t, [], ROOT)[0])), ring)
+            self.assertTrue(any(hypr in x for x in lines(self.hyprland.render(t, [], ROOT)[0])), ring)
+            self.assertTrue(any(lua in x for x in lines(self.hyprland.render_lua(t, [], ROOT)[0])), ring)
+        t = dict(self.tokens("bsd"), ring="off")
+        for text in (self.wayfire.render(t, [], ROOT)[0], self.hyprland.render(t, [], ROOT)[0], self.hyprland.render_lua(t, [], ROOT)[0]):
+            self.assertEqual(lines(text), [])
+
     def test_wayfire_settings_reach_only_wayfire(self):
         o = {"wfTiling": "on", "wfWobbly": "true", "wfAnimations": "false", "hyprLayout": "floating"}
         t = self.apply.compositor_options(dict(self.tokens("bsd")), o, "wayfire")

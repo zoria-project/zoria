@@ -9,7 +9,7 @@ using Action = std::vector<js::Value>;                      // ["qs", id] · ["e
 struct Button { std::string button; Action press, release; };
 
 std::vector<std::pair<std::string, Action>> merged(const js::Value& user);    // the defaults, the user's keys over them
-std::vector<Button> buttons();
+std::vector<Button> buttons(const std::string& ring = "");     // `ring` (Config.ringButton): "super" puts Super before the button, "off" binds none
 std::string qsCommand(const std::string& action, const std::string& root);
 std::string withRoot(const std::string& cmd, const std::string& root);
 std::string execCommand(const std::string& cmd, const std::string& root);

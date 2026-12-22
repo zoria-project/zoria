@@ -117,6 +117,22 @@ class Scanner(unittest.TestCase):
         self.assertEqual(wins[0]["ws"], 2)              # grid (1, 0) of a 2-wide grid
         self.assertTrue(wins[2]["above"])
         self.assertTrue(wins[0]["floating"])
+        # which lies over which, for the ring under the pointer: always-on-top first, then the one raised last, whatever its size
+        views = [view(1, 100, **{"last-focus-timestamp": 50}), view(2, 100, **{"last-focus-timestamp": 90}),
+                 view(3, 100, **{"last-focus-timestamp": 10, "always-on-top": True})]
+        wins = jhelper("scan", "windows", "wayfire", stdin=json.dumps({"views": views, "outputs": outputs}))["windows"]
+        self.assertEqual({w["id"]: w["front"] for w in wins}, {"3": 0, "2": 1, "1": 2})
+
+    def test_hyprland_windows_know_which_lies_over_which(self):
+        monitors = [{"id": 0, "name": "DP-1", "x": 0, "y": 0, "width": 1280, "height": 720, "scale": 1, "activeWorkspace": {"id": 1}}]
+
+        def client(a, history, **kw):
+            return dict({"address": a, "mapped": True, "monitor": 0, "workspace": {"id": 1}, "class": "foot", "title": "t", "pid": 5,
+                         "at": [0, 0], "size": [300, 200], "floating": False, "focusHistoryID": history}, **kw)
+        clients = [client("tiled", 0), client("floating", 2, floating=True), client("older", 3, floating=True), client("pinned", 5, floating=True, pinned=True)]
+        wins = jhelper("scan", "windows", "hyprland", stdin=json.dumps({"clients": clients, "monitors": monitors}))["windows"]
+        self.assertEqual(sorted(wins, key=lambda w: w["front"])[0]["id"], "pinned")
+        self.assertEqual([w["id"] for w in sorted(wins, key=lambda w: w["front"])], ["pinned", "floating", "older", "tiled"])
 
     def test_hyprland_gets_both_forms(self):
         self.assertEqual(jhelper("scan", "hypr-commands", "close", "0xa"),

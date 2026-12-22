@@ -79,12 +79,13 @@ Singleton {
         pendingHeld = !!held
         if (watch.running) watch.write("now\n")
     }
+    // two windows under the pointer: the one that lies on top (front: 0 is over all), never the smaller one behind it
     function openAtPointer(held) {
         const c = cursor
         let w = null
         if (placed && c)
             for (const x of windows)
-                if (x.output === c.output && c.x >= x.x && c.x < x.x + x.w && c.y >= x.y && c.y < x.y + x.h && (!w || x.w * x.h < w.w * w.h)) w = x
+                if (x.output === c.output && c.x >= x.x && c.x < x.x + x.w && c.y >= x.y && c.y < x.y + x.h && (!w || (x.front !== undefined && w.front !== undefined ? x.front < w.front : x.w * x.h < w.w * w.h))) w = x
         if (w) { openMenu(w.id, w.output, c.x, c.y); menuHeld = !!held || pendingHeld }
         else if (!(placed && c)) { menuForFocused(); menuHeld = false }
         pendingPointer = false

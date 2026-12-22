@@ -709,6 +709,29 @@ class StockSessionTests(unittest.TestCase):
             self.assertTrue(text.startswith(self.LUA))
             self.assertEqual((Path(tmp) / "zoria.lua").read_text(), "-- generated\n")
 
+    def test_the_blocks_of_the_shells_earlier_names_go_and_a_copy_stays(self):
+        """Wayfire reads the whole file: a block left from ReviSH or ZAIAC went on binding the middle button (2026-12-22)."""
+        old = "[command]\nbinding_button_0 = BTN_MIDDLE\ncommand_button_0 = qs old\n"
+        before = (f"[core]\nxwayland = true\n# >>> revish (generated; edit through ReviSH settings)\n{old}# <<< revish\n"
+                  f"# >>> zaiac (generated; edit through ZAIAC settings)\n{old}# <<< zaiac\n"
+                  "# >>> skein (yours, not ZORIA's)\n[command]\nbinding_skein = <super> KEY_S\n# <<< skein\n")
+        text, _ = wayfire.render(dict(tokens("GHOST"), ring="off"), [], ROOT)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "wayfire.ini"
+            path.write_text(before)
+            wayfire.install(text, path)
+            now = path.read_text()
+            for gone in ("revish", "zaiac", "BTN_MIDDLE"):
+                self.assertNotIn(gone, now.replace(str(ROOT), ""))
+            for kept in ("xwayland = true", "binding_skein = <super> KEY_S", "# <<< skein", "# >>> zoria"):
+                self.assertIn(kept, now)
+            self.assertEqual((Path(tmp) / "wayfire.ini.before-cleanup").read_text(), before)
+            wayfire.install(text, path)
+            self.assertEqual(path.read_text(), now)
+            path.write_text("# >>> zaiac (generated)\n[command]\nbinding_a = <super> KEY_A\n")      # no end: whose the rest is cannot be told
+            wayfire.install(text, path)
+            self.assertIn("binding_a", path.read_text())
+
     def test_wayfire_keeps_the_users_plugins(self):
         with tempfile.TemporaryDirectory() as tmp:
             user = Path(tmp) / "wayfire.ini"

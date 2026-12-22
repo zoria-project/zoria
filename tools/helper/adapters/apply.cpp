@@ -116,6 +116,7 @@ static js::Value withOptions(const js::Value& tok, const std::string& compositor
             py::pop(t, "grid");                               // a count chosen by hand decides the grid, not the preset's shape
         }
     }
+    t.set("ring", ostr(o, "ringButton"));                     // what opens the window ring: "super", "off", else the plain middle button
     t.set("switcher", ostr(o, "switcherStyle") == "native" ? "native" : "list");
     long long fPct = 100;
     if (o.has("frameScale") && pyInt(o["frameScale"], fPct) && fPct != 100) {

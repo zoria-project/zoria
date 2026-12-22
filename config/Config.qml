@@ -358,6 +358,7 @@ Singleton {
     property bool desktopMiddleWindows: false
     property string desktopLeftClick: "none"        // a left click on the empty desktop: "none" (as Plasma; the desktop menu has Edit Desktop…) | "edit" (straight into the edit mode, ROADMAP Open work 7.1)
     property var desktopWidgets: []                 // widgets on the desktop: {id, kind, screen, x, y, w, h, text} (services/DeskWidgets.qml)
+    property string ringButton: "middle"            // what opens the window ring under the pointer: middle | super (Super + middle: the plain click is the program's) | off
     property string switcherStyle: "list"           // Alt+Tab on Wayfire: list (a classic vertical list of windows, drawn by the shell) | native (the compositor's own switcher)
     property real frost: 0                          // 0..1: frosted bar and floating panels only (POLAR LIGHT)
     // Retrofuture motifs (PRESETS D34): a panel's two opposite corners cut off (px; square surfaces only), a light along the

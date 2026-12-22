@@ -386,7 +386,7 @@ Result render(const js::Value& t, const js::Value& shortcuts, const std::string&
         i++;
     }
     int n = 0;
-    for (auto& b : keys::buttons()) {
+    for (auto& b : keys::buttons(t["ring"].str())) {
         auto parts = split(b.button, '+');
         std::string button = parts.back(), act;
         parts.pop_back();
@@ -417,6 +417,20 @@ static std::pair<size_t, size_t> block(const std::string& text) {
             return {b, e == std::string::npos ? text.size() : e + 1};
         }
     return {std::string::npos, std::string::npos};
+}
+
+// The blocks the shell wrote under its two earlier names (ReviSH, ZAIAC). Wayfire reads the whole file, so their bindings went
+// on working beside today's: a key or a button taken out in Settings still did its old thing (found 2026-12-22).
+static std::string withoutFormer(std::string text) {
+    for (const std::string name : {"revish", "zaiac"})
+        for (;;) {
+            std::string mark = "\n" + text;                  // a line start, the first line's too
+            size_t b = mark.find("\n# >>> " + name + " "), e = b == std::string::npos ? b : mark.find("\n# <<< " + name, b);
+            if (e == std::string::npos) break;               // no end: whose lines follow is not known, so they stay
+            size_t nl = text.find('\n', e);
+            text = text.substr(0, b) + (nl == std::string::npos ? "" : text.substr(nl + 1));
+        }
+    return text;
 }
 
 std::string merge(const std::string& existing, const std::string& text) {
@@ -493,7 +507,8 @@ std::string silenceUserKeys(const std::string& existing, const std::string& text
 
 std::vector<std::string> install(const std::string& textIn, const std::string& path, bool keepUserPlugins) {
     makeDirs(path.substr(0, path.rfind('/')));
-    std::string existing = readFile(path), text = textIn;
+    std::string found = readFile(path), existing = withoutFormer(found), text = textIn;
+    if (existing != found && readFile(path + ".before-cleanup").empty()) writeFileAtomic(path + ".before-cleanup", found);
     if (keepUserPlugins) {
         text = silenceUserKeys(existing, text);
         static const std::regex plugLine("^plugins = (.*)$", std::regex::multiline);

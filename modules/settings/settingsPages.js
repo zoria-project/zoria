@@ -27,7 +27,7 @@ var moved = {
     notifMuted: "NOTIFICATIONS", notificationColorImages: "NOTIFICATIONS", notificationScrollable: "NOTIFICATIONS",
     sonarNewHosts: "NOTIFICATIONS", netAlertMbps: "NOTIFICATIONS", supportNote: "NOTIFICATIONS",
     hyprLayout: "WINDOWS", hyprGapsIn: "WINDOWS", hyprGapsOut: "WINDOWS", hyprBlur: "WINDOWS", hyprAnimations: "WINDOWS", hyprFollowMouse: "WINDOWS",
-    wfTiling: "WINDOWS", wfAnimations: "WINDOWS", wfWobbly: "WINDOWS", wfFollowFocus: "WINDOWS", switcherStyle: "WINDOWS",
+    wfTiling: "WINDOWS", wfAnimations: "WINDOWS", wfWobbly: "WINDOWS", wfFollowFocus: "WINDOWS", switcherStyle: "WINDOWS", ringButton: "WINDOWS",
     screensaverMinutes: "LOCK", screensaverStyle: "LOCK", screensaverText: "LOCK", sessionRestore: "LOCK",
     snowMode: "AMBIENCE", snowDensity: "AMBIENCE", snowCat: "AMBIENCE", wallpaperDetails: "WALLPAPER",
     desktopHare: "RABBIT", hareName: "RABBIT", hareHead: "RABBIT", hareBody: "RABBIT", hareDye: "RABBIT", hareDresses: "RABBIT", hareSide: "RABBIT", hareSize: "RABBIT",
@@ -113,7 +113,8 @@ var pages = {
             { title: "Focus", keys: ["focusPolicy", "hyprFollowMouse", "wfFollowFocus", "clickRaise"] },
             { title: "Placement", keys: ["placement", "hyprLayout", "wfTiling", "hyprGapsIn", "hyprGapsOut", "borderSnap", "windowSnap", "desktopWrap"] },
             { title: "Motion", keys: ["hyprAnimations", "wfAnimations", "wfWobbly", "animationSpeed", "hyprBlur"] },
-            { title: "Switching", keys: ["switcherStyle"] }
+            { title: "Switching", keys: ["switcherStyle"] },
+            { title: "Window ring", keys: ["ringButton"] }
         ] },
     "NOTIFICATIONS": { title: "Notifications", icon: 0xF009A, about: "What pops up, for how long, and what may interrupt you", words: "alerts popup do not disturb critical behaviour",
         sections: [
@@ -218,7 +219,7 @@ function presetOf(item) {
 var titles = {
     hyprLayout: "Layout", hyprGapsIn: "Gap between windows", hyprGapsOut: "Gap at the screen edge", hyprBlur: "Blur behind windows",
     hyprAnimations: "Window animations", hyprFollowMouse: "Focus follows the pointer",
-    wfTiling: "Tile windows", wfAnimations: "Window animations", wfWobbly: "Wobbly windows", wfFollowFocus: "Focus follows the pointer", switcherStyle: "Alt+Tab",
+    wfTiling: "Tile windows", wfAnimations: "Window animations", wfWobbly: "Wobbly windows", wfFollowFocus: "Focus follows the pointer", switcherStyle: "Alt+Tab", ringButton: "Opens with",
     desktopHare: "Desktop rabbit", hareName: "Name", hareHead: "On its head", hareBody: "On its back", hareDye: "Colour of its clothes",
     hareDresses: "It dresses itself", hareSide: "Side of the screen", hareSize: "Size",
     cartGamescope: "Run games in gamescope", cartGamescopeFull: "Full screen", cartGamescopeScale: "Scaling", cartGamescopeFps: "Frame limit",
@@ -250,6 +251,7 @@ var titles = {
 
 // One line under the title where the label alone does not say enough.
 var notes = {
+    ringButton: "Close, move, pin or kill the window under the pointer. On Super, the plain middle button is the program's: it opens links in a new tab",
     arcana: "Panels framed like cards, your favourites and the way out as a spread, a sword and a wand for sound and light",
     surfaceStyle: "How panels and cards are built: glass, flat, bevel and so on",
     iconStyle: "Theme: the icon theme as it is. The others redraw icons in the shell's own style",
@@ -308,6 +310,7 @@ var optionNames = {
     "barStyle.plasma": "Floating panel", "barStyle.deskpanel": "Front panel of tiles", "barStyle.workbench": "Screen title bar",
     "dockStyle.nextstep": "Tile column",
     "fileManager.zoria-files": "INDEX (the shell's own)", "fileManager.system": "The system's default",
+    "ringButton.middle": "Middle button", "ringButton.super": "Super + middle button", "ringButton.off": "Nothing (off)",
     "switchKey.none": "No key", "switchKey.grp:alt_shift_toggle": "Alt + Shift", "switchKey.grp:ctrl_shift_toggle": "Ctrl + Shift",
     "switchKey.grp:win_space_toggle": "Super + Space", "switchKey.grp:caps_toggle": "Caps Lock", "switchKey.grp:alt_caps_toggle": "Alt + Caps Lock",
     "launcherStyle.menu": "Menu with categories", "launcherStyle.grid": "Full-screen grid", "launcherStyle.two-pane": "Glass two-pane menu",

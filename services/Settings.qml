@@ -534,6 +534,7 @@ Singleton {
         { group: "BEHAVIOUR", target: "config", key: "desktopMiddleWindows", type: "bool", label: "Middle-click the desktop for a window list", noPreset: true },
         { group: "BEHAVIOUR", target: "config", key: "desktopLeftClick", type: "enum", label: "Left-click the desktop", options: ["edit", "none"], noPreset: true },
         { group: "WORKSPACES", target: "config", key: "desktopWidgets", type: "list", label: "widgets on the desktop", editorOnly: true, noPreset: true },
+        { group: "BEHAVIOUR", target: "config", key: "ringButton", type: "enum", label: "window ring under the pointer: middle button, Super + middle button, or off", options: ["middle", "super", "off"], nativeOnly: true, noPreset: true },
         { group: "BEHAVIOUR", target: "config", key: "switcherStyle", type: "enum", label: "Wayfire: Alt+Tab (list: a classic vertical list)", options: ["list", "native"], only: "wayfire", noPreset: true },
         { group: "LOOK", target: "config", key: "frost", type: "real", min: 0, max: 1, step: 0.05, label: "frosted bar and floating panels", introducedBy: "POLAR LIGHT" },
         { group: "LOOK", target: "config", key: "cornerCut", type: "int", min: 0, max: 24, label: "cut corners on square panels (0 = none)", introducedBy: "GHOST" },
@@ -1025,9 +1026,9 @@ Singleton {
             Quickshell.execDetached([Quickshell.shellPath("bin/zoria-helper"), "apply", "source", item.key === "frameFrom" ? "frame" : "toolkit", String(v)])
         if (item.target === "config" && item.key === "appearance" && loaded && !bulk) applyAppearance(v)
         if (item.target === "config" && item.key === "presetIcons" && loaded && !bulk) applyPresetIcons(v)
-        if (item.target === "config" && (["switcherStyle", "frameScale"].indexOf(item.key) >= 0 || item.only) && loaded) {
-            if (item.key === "frameScale" && Compositor.labwc)
-                Quickshell.execDetached([Quickshell.shellPath("bin/zoria-helper"), "labwc", "set", "frameScale", String(v)])
+        if (item.target === "config" && (["switcherStyle", "frameScale", "ringButton"].indexOf(item.key) >= 0 || item.only) && loaded) {
+            if (item.key !== "switcherStyle" && !item.only && Compositor.labwc)
+                Quickshell.execDetached([Quickshell.shellPath("bin/zoria-helper"), "labwc", "set", item.key, String(v)])
             else
                 Quickshell.execDetached([Quickshell.shellPath("bin/zoria-helper"), "apply", "option", item.key, String(v)])
         }
