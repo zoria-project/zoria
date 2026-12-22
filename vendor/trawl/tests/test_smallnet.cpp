@@ -274,6 +274,10 @@ int main(int argc, char** argv) {
         check(one && two && go.asked.size() == spoken, "no second line can be slipped in", QString("%1 %2, asked %3 then %4: ").arg(one).arg(two).arg(spoken).arg(go.asked.size()) + go.asked.mid(spoken).join('|') + " " + text());
         check(open("gopher://127.0.0.1:6379/0FLUSHALL", "Another kind of server") && open("gopher://127.0.0.1:25/0x", "Another kind of server"), "nor another service be spoken to", text());
 
+        auto connection = [&](const QString& u, const char* s) { open(u, s), w->fillSitePanel(); for (auto& r : w->siteRows->rows) if (r.text.startsWith("connection")) return r.text + " " + r.right; return QString(); };
+        const QString plainly = connection(P, "Welcome"), known = connection(G + "/log/22", "gęsta");
+        check(plainly.trimmed() == "connection: not encrypted" && known == "connection encrypted", "the site panel says whether it is encrypted", plainly + ", " + known);
+
         // ---- from the web
         const int met = other.met, heard = go.met;
         w->navigate(W + "/parts");
