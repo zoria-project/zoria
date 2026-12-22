@@ -339,6 +339,7 @@ public:
     QPushButton* webGo = new QPushButton("Search");
     QComboBox* webFormat = new QComboBox;
     QTreeWidget* webList = new QTreeWidget;
+    QList<QLabel*> foreignText() const { return {title, byline, bigTitle, bigBy, bigMeta, nextHead, headTitle, headBy, webNote}; }
     QLabel *webNote = new QLabel, *webHead = new QLabel("From the web");
     QPushButton *webPlay = new QPushButton("Play"), *webQueue = new QPushButton("Add to the queue"), *webSave = new QPushButton("Save to the library");
     std::vector<WebItem> webResults;
@@ -422,6 +423,7 @@ public:
         search->setClearButtonEnabled(true);
         top->addStretch(1);
         top->addWidget(search, 1);
+        for (QLabel* l : foreignText()) l->setTextFormat(Qt::PlainText);      // a song's tags and the web's titles are text, never markup
         lib->addLayout(top);
         auto* panes = new QHBoxLayout(browser);
         panes->setContentsMargins(0, 0, 0, 0);
@@ -1651,7 +1653,7 @@ QToolButton#vizMode:checked { color: %6; }
                                                         : "Double-click a song, or press Ctrl+Space";
         title->setText(title->fontMetrics().elidedText(what, Qt::ElideRight, title->width()));
         byline->setText(byline->fontMetrics().elidedText(by, Qt::ElideRight, byline->width()));
-        title->setToolTip(what);
+        title->setToolTip(what.toHtmlEscaped());
         bigTitle->setText(what);
         bigBy->setText(t && !stream && e->error.isEmpty() ? t->trackartist : by);
         bigMeta->setText(t && !stream ? t->album + (t->year.isEmpty() ? QString() : "  ·  " + t->year) : QString());

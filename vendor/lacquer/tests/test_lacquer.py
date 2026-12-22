@@ -350,6 +350,7 @@ class Playing(unittest.TestCase):
         r = subprocess.run([str(MUSIC), "--now-check", str(folder)], env={**self.env, "QT_QPA_PLATFORM": "offscreen"}, capture_output=True, text=True, timeout=60)
         self.assertEqual(r.returncode, 0, r.stderr)
         got = json.loads(r.stdout)
+        self.assertEqual(got["guessing"], 0)      # a song called <img src=…> is shown as those letters, never drawn as a picture
         lib, now, back, again = got["library"], got["now"], got["back"], got["again"]
         self.assertTrue(lib["bar"] and lib["seekInBar"] and lib["buttonsInBar"], lib)            # the library: everything in the bar
         self.assertFalse(now["bar"] or now["seekInBar"] or now["buttonsInBar"], now)              # now playing: the bar is away,

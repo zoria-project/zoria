@@ -195,6 +195,9 @@ static int gui(int argc, char** argv, QStringList args) {
                                    {"head", w.nextHead->text()}, {"first", w.upNext->topLevelItemCount() ? w.upNext->topLevelItem(0)->text(1) : QString()},
                                    {"title", w.bigTitle->text()}, {"by", w.bigBy->text()}, {"meta", w.bigMeta->text()}};
         };
+        int guessing = 0;
+        for (const QLabel* l : w.foreignText()) guessing += l->textFormat() != Qt::PlainText;
+        out["guessing"] = guessing;                                 // labels that would read a song's title as markup
         QTimer::singleShot(1200, &app, [&] { where("library"); w.showNow(true); });
         QTimer::singleShot(1700, &app, [&] { where("now"); w.showNow(false); });
         QTimer::singleShot(2200, &app, [&] { where("back"); w.showNow(true); });
