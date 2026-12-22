@@ -77,6 +77,28 @@ PanelWindow {
         MouseArea { id: area; anchors.fill: parent; anchors.margins: -4; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: act.clicked() }
     }
 
+    component Rack: Flow {
+        id: rack
+        property var pieces: []
+        property string worn: ""
+        property string key: ""
+        width: 352
+        spacing: 16
+        Repeater {
+            model: rack.pieces
+            Act {
+                required property string modelData
+                readonly property bool on: rack.worn === modelData
+                text: modelData
+                font.bold: false
+                opacity: on || activeFocus ? 1 : 0.65
+                Accessible.checked: on
+                onClicked: Settings.setConfig(rack.key, modelData)
+                Rectangle { visible: parent.on; y: 19; width: parent.width; height: 2; color: root.cream }
+            }
+        }
+    }
+
     Item { id: land; y: root.sky; width: parent.width; height: root.deep }      // where clicks land: it stays put while the earth slides in
     FocusScope {
         id: body
@@ -145,33 +167,11 @@ PanelWindow {
                     }
                 }
                 Column {                               // what it wears
-                    id: closet
                     visible: root.wardrobe
                     x: 24
                     y: root.sky + 26
                     width: parent.width - 48
                     spacing: 6
-                    component Rack: Flow {
-                        id: rack
-                        property var pieces: []
-                        property string worn: ""
-                        property string key: ""
-                        width: closet.width
-                        spacing: 16
-                        Repeater {
-                            model: rack.pieces
-                            Act {
-                                required property string modelData
-                                readonly property bool on: rack.worn === modelData
-                                text: modelData
-                                font.bold: false
-                                opacity: on || activeFocus ? 1 : 0.65
-                                Accessible.checked: on
-                                onClicked: Settings.setConfig(rack.key, modelData)
-                                Rectangle { visible: parent.on; y: 19; width: parent.width; height: 2; color: root.cream }
-                            }
-                        }
-                    }
                     Word { font.pixelSize: 16; font.bold: true; text: "Wardrobe" }
                     Word { color: root.wall; font.pixelSize: 12; font.bold: true; text: "HEAD" }
                     Rack { pieces: Shape.HEADWEAR; key: "hareHead"; worn: Config.hareHead }
