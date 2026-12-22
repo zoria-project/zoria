@@ -2875,3 +2875,20 @@ GLOAM (58, 60) are outside this count.
     - **Kept:** the download folder, how many run at once, and the shortcuts. The panel goes when the program does all it did.
     Checks: `tests/test_siphon_cancel.sh` and `tests/test_siphon_range.py` against the program, a download that outlives the
     shell's restart, two programs asking at once, and the shell with the program missing.
+
+209. **The rabbit gets a name, and a new tamagotchi** (the user, 2026-12-22: "do roadmapy nazywanie królika … i nowe
+    tamagotchi"). Follows the desktop hare of 62, 108, 115, 118, 119 and 149, which stays off by default.
+    - **A name.** You name it: asked once, when it first comes out, on its card, never as a window that waits; it can be
+      changed or left empty there later. The card, the menu and what NOX or a notice says of it use the name. It is kept
+      with its save and stays when it is hidden, when the preset changes and after an update.
+    - **A new tamagotchi.** The pet drawn and thought out again rather than more buttons on the card of today: how it lives
+      through a day, what it asks for and how you look after it. Mockups first, picked by the user, then code. What must
+      stay from 62: it never dies or punishes being away, never makes a sound or a notice unasked, and hiding it stops its
+      timers.
+    - The save of today's rabbit is carried over.
+    Checks: a name with Polish letters, an emoji and an empty one; an old save read by the new pet; the processor time while
+    it sleeps and while it is hidden.
+
+210. **NOX: bringing it together and testing it** (the user, 2026-12-22: "scalenie testy"). The program of 207 becomes the
+    one NOX in ZORIA and its old panel goes; its tests run with ZORIA's: in a private session, with every place it is
+    offered in, then with a real model on the user's machine.
