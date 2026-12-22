@@ -41,6 +41,7 @@
 #define INDEX_ORG "index"
 #endif
 #include "apptheme.hpp"
+#include "foldericon.hpp"
 #include "appdialogs.hpp"
 #include "files_queue.hpp"
 #include "files_thumbs.hpp"
@@ -3393,7 +3394,7 @@ private:
     // ------------------------------------------------------------------------------------------ icons and thumbnails
     QIcon iconFor(const QFileInfo& fi, bool isDir) const {
         if (isDir) {
-            QString own = m_slowHere ? QString() : folderIconOf(fi.absoluteFilePath());
+            QString own = m_slowHere ? QString() : foldericon::drawn(folderIconOf(fi.absoluteFilePath()));
             if (!own.isEmpty()) {
                 QIcon ic = own.startsWith('/') ? QIcon(own) : QIcon::fromTheme(own);
                 if (!ic.isNull() && !ic.availableSizes().isEmpty()) return ic;
