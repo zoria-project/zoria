@@ -16,6 +16,7 @@ import qs.services
 import qs.components
 import "../../components/arcana.js" as Arcana
 import "links.js" as Links
+import "keep.js" as Keep
 
 PanelWindow {
     id: root
@@ -42,7 +43,8 @@ PanelWindow {
     property string query: ""
     // TRAWL is asked for tabs and bookmarks with these words; not for a command, a link or a path
     readonly property string forTrawl: !opened || /^[>:;*?\/~]/.test(query.trim()) || Links.isLink(query.trim()) ? "" : query.trim().toLowerCase()
-    onForTrawlChanged: Trawl.look(forTrawl)
+    onForTrawlChanged: { Trawl.look(forTrawl); FileFinder.look(forTrawl) }      // and the home folder for files so named
+    Connections { target: Ui; function onLauncherChanged() { if (!Ui.launcher) FileFinder.stop() } }
     property int current: 0
     property bool showJob: false        // output pane instead of results
     // A freshly launched command may open its live output automatically, but
@@ -431,7 +433,7 @@ PanelWindow {
         }
         if (Links.isLink(raw)) return Links.results(raw)
         // ---------------- one search over everything
-        const hits = []
+        const hits = [], marks = []
 
         // arithmetic first: it is never what you meant unless it parses
         const c = calc(raw)
@@ -467,8 +469,8 @@ PanelWindow {
             Trawl.found.filter(has).forEach((t, i) => {
                 const tab = t.kind === "tab"
                 if (tab && said.includes(t.title + " — TRAWL")) return
-                hits.push({ kind: "trawl", name: Theme.g(tab ? 0xF059F : 0xF00C0) + "  " + t.title + "   · " + (tab ? "open tab" : t.host),
-                            page: t, s: tab ? Math.max(40, fuzzy(t.title, q)) + 2 : 20 - i })
+                const row = { kind: "trawl", name: Theme.g(tab ? 0xF059F : 0xF00C0) + "  " + t.title + "   · " + (tab ? "open tab" : t.host), page: t }
+                if (tab) hits.push(Object.assign(row, { s: Math.max(40, fuzzy(t.title, q)) + 2 })); else marks.push(row)
             })
         }
 
@@ -509,9 +511,18 @@ PanelWindow {
         }
 
         hits.sort((a, b) => b.s - a.s || String(a.name).localeCompare(String(b.name)))
-        const out = hits.slice(0, Math.max(10, Config.launcherResults))
+        const most = Math.max(10, Config.launcherResults), out = hits.slice(0, most)
 
-        // after the applications and all else that is here: a path opens in its own app, then the web
+        // the order is the user's (2026-12-22): applications and all else that is open or built in, then files, then the web
+        if (q.length >= 2 && forTrawl !== "") {
+            for (const f of FileFinder.found) {
+                if (f.name.toLowerCase().indexOf(q) < 0) continue           // the answer to the letter before
+                out.push({ kind: "file", name: Theme.g(f.dir ? 0xF024B : f.picture ? 0xF02E9 : 0xF0219) + "  " + f.name, path: f.path, place: f.place, file: f })
+            }
+            if (FileFinder.more > 0 && FileFinder.index && FileFinder.answered === q)
+                out.push({ kind: "more", name: Theme.g(0xF01D8) + "  " + FileFinder.more + " more in INDEX", q: raw })
+        }
+        out.push(...marks.slice(0, Math.max(0, most - hits.length)))
         if (raw.startsWith("/") || raw.startsWith("~/")) out.push({ kind: "path", name: "open  " + raw, path: raw })
         return q !== "" && c === null ? out.concat(Links.web(raw)) : out
     }
@@ -543,7 +554,8 @@ PanelWindow {
             Windows.fetchTitles(Windows.windows.map(w => w.id))
             if (clipMode) Clipboard.refresh()
     }
-    onResultsChanged: current = 0
+    property var held: ({ q: "", at: 0, list: [] })
+    onResultsChanged: current = Keep.place(held, query, results, current, Date.now())
     onClassicItemsChanged: Qt.callLater(() => { root.classicCurrent = 0 })
     onPlasmaAppsChanged: Qt.callLater(() => { root.plasmaCurrent = 0 })
 
@@ -606,6 +618,7 @@ PanelWindow {
         if (r.kind === "app" && r.entry) { Menus.open(Icons.appMenu(r.entry, () => { Ui.launcher = false }), at.x, at.y, root.screen); return }
         const options = { after: () => { Ui.launcher = false } }
         if (r.kind === "clip" && !r.image) Clipboard.textOf(r.id, text => { if (Ui.launcher) Things.open(text, at.x, at.y, root.screen, options) })
+        else if (r.kind === "file") Things.open(r.path, at.x, at.y, root.screen, options)
         else if (r.kind === "path") Things.open(String(r.path).replace(/^~(?=\/|$)/, Quickshell.env("HOME") || "~"), at.x, at.y, root.screen, options)
         else if (r.kind === "trawl" && Links.isLink(r.page.url)) Things.open(r.page.url, at.x, at.y, root.screen, options)
         else if ((r.kind === "web" || r.kind === "siphon") && Links.isLink(r.q)) Things.open(r.q, at.x, at.y, root.screen, options)
@@ -637,6 +650,8 @@ PanelWindow {
         else if (r.kind === "window") Windows.activate(r.id)
         else if (r.kind === "calc") Quickshell.execDetached(["wl-copy", "--", r.value])
         else if (r.kind === "path") Icons.openFolder(r.path.replace(/^~/, Quickshell.env("HOME") || "~"))
+        else if (r.kind === "file") FileFinder.open(r.file)
+        else if (r.kind === "more") FileFinder.showAll(r.q)
         else if (r.kind === "siphon") Downloads.add(r.q, "auto")      // at once; its row in the bar and its notice say the rest
         else if (r.kind === "web") Panels.run("web", [r.words ? "--search" : "--open", r.q])
         else if (r.kind === "trawl") Trawl.go(r.page.url)
@@ -890,7 +905,7 @@ PanelWindow {
                             }
                             else if (ev.key === Qt.Key_Space && ctrl) {            // the quick look of the selected file (Space alone types)
                                 const r = root.results[root.current]
-                                if (r && r.kind === "path") QuickLook.open(String(r.path))
+                                if (r && (r.kind === "path" || r.kind === "file")) QuickLook.open(String(r.path))
                                 ev.accepted = true
                             }
                             else if (ev.key === Qt.Key_Tab) { root.complete(); ev.accepted = true }
@@ -1597,7 +1612,7 @@ PanelWindow {
                             anchors.verticalCenter: parent.verticalCenter
                             width: rowItem.kind === "clip" ? rowItem.width - 30 - (preview.visible ? preview.width + 10 : 0)
                                  : (rowItem.kind === "palette" || rowItem.kind === "cmd") ? rowItem.width - 190
-                                 : rowItem.kind === "app" ? Math.min(labelRoom.wide, rowItem.width - 58 - what.width) : rowItem.width - 40
+                                 : rowItem.kind === "app" ? Math.min(labelRoom.wide, rowItem.width - 58 - what.width) : rowItem.width - 40 - (rowItem.modelData.place ? what.width + 10 : 0)
                             elide: rowItem.kind === "web" || rowItem.kind === "siphon" ? Text.ElideMiddle : Text.ElideRight
                             textFormat: Text.PlainText
                             font.pixelSize: rowItem.kind === "clip" ? Theme.fontSmall : Theme.fontNormal
@@ -1621,17 +1636,18 @@ PanelWindow {
 
                     // the texts' own widths: the implicitWidth of an eliding Text changes with the width it is given, and loops
                     TextMetrics { id: labelRoom; readonly property real wide: Math.ceil(advanceWidth) + 1; font: label.font; text: rowItem.kind === "app" ? label.text : "" }
-                    TextMetrics { id: whatRoom; readonly property real wide: Math.ceil(advanceWidth) + 1; font: what.font; text: root.scanMode ? what.text : "" }
-                    Txt {                                   // beside the card: what it is, at the row's far edge
+                    TextMetrics { id: whatRoom; readonly property real wide: Math.ceil(advanceWidth) + 1; font: what.font; text: what.visible ? what.text : "" }
+                    Txt {                                   // at the row's far edge: a file's folder; beside the card, what an application is
                         id: what
                         anchors.right: parent.right; anchors.rightMargin: 10
                         anchors.verticalCenter: parent.verticalCenter
-                        visible: root.scanMode && rowItem.kind === "app"
+                        visible: !!rowItem.modelData.place || root.scanMode && rowItem.kind === "app"
                         width: visible ? Math.min(whatRoom.wide, rowItem.width * 0.45) : 0
-                        text: rowItem.kind === "app" ? (rowItem.modelData.entry.genericName || "") : ""
+                        text: rowItem.kind === "app" ? (rowItem.modelData.entry.genericName || "") : rowItem.modelData.place || ""
+                        textFormat: Text.PlainText
                         color: rowItem.sel ? Theme.onAccent : Theme.fgDim
                         font.pixelSize: Theme.fontSmall
-                        elide: Text.ElideRight
+                        elide: rowItem.modelData.place ? Text.ElideMiddle : Text.ElideRight
                     }
 
                     MouseArea {

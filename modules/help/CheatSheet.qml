@@ -41,7 +41,7 @@ PanelWindow {
         out.push({
             title: "LAUNCHER",
             rows: [
-                ["type", "apps, open windows, commands, arithmetic — Enter runs the top hit"],
+                ["type", "apps, open windows, commands, files by name, arithmetic — Enter runs the top hit"],
                 [">", "command palette (>rec, >gif, >timer, >remind …)"],
                 [";", "clipboard history · ;clear wipes it · Shift+Del removes one"],
                 [":", "panels — :tapedeck :tuner :sonar :almanac :scribe …"],

@@ -35,13 +35,15 @@ Item {
         .concat(Panels.list.map(p => p.label), Settings.builtinPresets.map(p => p.name), launcher.apps.map(a => a.name).filter(n => n.length <= 16)))
     readonly property string aq: me ? "" : notYet ? Aq.line(result.q, numbers) : app || panel || (result && result.kind === "palette") ? Aq.line(subject, numbers) : ""
     readonly property string subject: me ? (Avatar.realName || Avatar.user) : !result ? "" : notYet ? "Not yet" : panel ? panel.label : result.kind === "web" || result.kind === "siphon" ? result.q
-        : result.kind === "calc" ? result.value : result.kind === "window" ? (Windows.titles[result.id] || openClass(result.id)) : result.kind === "trawl" ? result.page.title : result.name
+        : result.kind === "calc" ? result.value : result.kind === "window" ? (Windows.titles[result.id] || openClass(result.id)) : result.kind === "trawl" ? result.page.title : file ? file.name : result.kind === "more" ? "INDEX" : result.name
     readonly property string tag: me ? "IDENT" : !result || notYet ? "NO MATCH" : panel ? "PANEL"
         : app ? launcher.categoryFor(app)
         : result.kind === "trawl" ? result.page.kind.toUpperCase()
+        : file ? (file.dir ? "FOLDER" : file.program ? "PROGRAM" : "FILE") : result.kind === "more" ? "FILES"
         : ({ window: "WINDOW", palette: "COMMAND", calc: "RESULT", web: "WEB", siphon: "SIPHON", path: "PATH", special: "STRATA" })[result.kind] || result.kind
-    readonly property string glyph: panel ? Theme.g(panel.glyph)
+    readonly property string glyph: panel ? Theme.g(panel.glyph) : file ? Theme.g(file.dir ? 0xF024B : file.picture ? 0xF02E9 : 0xF0219)
         : Theme.g(!result ? 0xF0A39 : ({ window: 0xF05AF, palette: 0xF018D, calc: 0xF00EC, web: 0xF059F, trawl: 0xF059F, siphon: 0xF01DA, path: 0xF024B, special: 0xF0328 })[result.kind] || 0xF0614)
+    readonly property var file: result && result.kind === "file" ? result.file : null
     readonly property var facts: {
         const r = result, out = []
         if (me) return Avatar.facts
@@ -54,6 +56,12 @@ Item {
             out.push(["SITE", r.page.host])
             out.push(["ENTER", r.page.kind === "tab" ? "goes to the tab" : "opens it"])
         }
+        else if (file) {
+            out.push(["FOLDER", file.place])
+            if (!file.dir) out.push(["SIZE", QuickLook.sizeText(file.size)])
+            out.push(["CHANGED", ago(file.when * 1000)], ["ENTER", file.program ? "shows it in its folder" : "opens it"])
+        }
+        else if (r.kind === "more") out.push(["ENTER", "shows them all"])
         else if (r.kind === "calc") out.push(["ENTER", "copies it"])
         else if (r.words) out.push(["ENTER", "searches for it"])
         else if (r.kind === "siphon") out.push(["ENTER", "downloads it"])
@@ -78,7 +86,7 @@ Item {
     Rectangle { width: 1; height: parent.height; color: Theme.lineDim }
 
     // one pass of the beam for each new subject, and when the launcher opens
-    readonly property string who: me ? "me" : result ? result.kind + ":" + String(result.id || result.name) : ""
+    readonly property string who: me ? "me" : result ? result.kind + ":" + String(result.id || result.path || result.name) : ""
     property real beam: -1
     onWhoChanged: scan()
     onVisibleChanged: if (visible) scan()
@@ -158,8 +166,20 @@ Item {
                     }
                 }
                 ShaderEffectSource { id: signTexture; sourceItem: sign; hideSource: true; visible: false }
+                Image {                                 // a picture among the files is shown itself
+                    id: shot
+                    anchors.fill: parent
+                    anchors.margins: 10
+                    visible: status === Image.Ready
+                    source: root.file && root.file.picture && root.file.size < 40000000 ? "file://" + encodeURI(root.file.path).replace(/[?#]/g, encodeURIComponent) : ""
+                    sourceSize: Qt.size(392, 392)
+                    fillMode: Image.PreserveAspectFit
+                    asynchronous: true
+                    cache: false
+                }
                 ShaderEffect {
                     id: points
+                    visible: !shot.visible
                     anchors.centerIn: parent
                     // an odd number of pixels to a cell and to a point, so every point is as big as the next
                     readonly property int cell: { const c = Math.max(3, Math.floor(frame.side / 24)); return c % 2 ? c : c - 1 }

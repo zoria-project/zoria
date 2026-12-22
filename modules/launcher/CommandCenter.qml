@@ -7,10 +7,12 @@ import Quickshell
 import qs.config
 import qs.services
 import qs.components
+import "keep.js" as Keep
 
 Item {
     id: root
     required property var launcher
+    property var pointer: ({})                       // where the mouse lies (keep.js)
     property bool atelier: false                    // false: the workbench, true: the results as tiles (Config.launcherDeckTiles)
 
     property string mode: "all"                     // "all" | "favs" | "windows" | "panels" | "cat:<LABEL>"
@@ -81,6 +83,9 @@ Item {
             if (r.kind === "app" && r.entry)
                 return { kind: "app", name: r.name, sub: r.entry.genericName || launcher.categoryFor(r.entry),
                          desc: r.entry.comment || r.entry.id, icon: r.entry.icon, cls: r.entry.id, entry: r.entry }
+            if (r.kind === "file")
+                return { kind: "file", name: r.file.name, sub: r.place, desc: r.file.dir ? "Folder" : r.file.program ? "A program: Enter shows it in its folder" : QuickLook.sizeText(r.file.size),
+                         icon: r.file.dir ? "folder" : "text-x-generic", cls: "" }
             if (r.kind === "path") {
                 const full = r.path.replace(/^~/, Quickshell.env("HOME") || "~")
                 return { kind: "path", name: r.name, sub: full, desc: "Local filesystem entry", icon: "folder", cls: "", path: full }
@@ -529,7 +534,7 @@ Item {
                                     visible: text !== ""
                                     text: srRow.modelData.kind === "app" ? (srRow.modelData.entry.genericName || "")
                                         : srRow.modelData.kind === "palette" ? srRow.modelData.entry.desc
-                                        : srRow.modelData.kind === "path" ? srRow.modelData.path : ""
+                                        : srRow.modelData.kind === "path" ? srRow.modelData.path : srRow.modelData.place || ""
                                     color: srRow.sel ? Qt.alpha(Theme.onAccent, 0.8) : Theme.fgDim
                                     font.pixelSize: Theme.fontSmall - 1
                                 }
@@ -540,7 +545,9 @@ Item {
                             anchors.fill: parent; hoverEnabled: true
                             acceptedButtons: Qt.LeftButton | Qt.RightButton
                             cursorShape: Qt.PointingHandCursor
-                            onEntered: root.launcher.current = srRow.index
+                            onEntered: byPointer()
+                            onPositionChanged: byPointer()
+                            function byPointer() { if (Keep.moved(root.pointer, mapToItem(null, mouseX, mouseY))) root.launcher.current = srRow.index }
                             onClicked: ev => {
                                 root.launcher.current = srRow.index
                                 if (ev.button === Qt.RightButton)

@@ -3057,3 +3057,11 @@ GLOAM (58, 60) are outside this count.
      hyprlock's file (`scripts/avatar.sh lockface`), a preset change writes the file twice, and `scripts/labwc-lock.sh` takes
      `hyprlock-face.conf` while there is a picture. The 13 presets with a frame keep the login they had in it.
      Tests: `tests/test_adapters.py`, `tests/test_lock_script.py`, `tests/test_avatar.py`, `tests/lock_look.py`.
+223. **Done 2026-12-22. The launcher finds files by their names** (the user: "koduj szukanie plików", from a mockup; the order is
+     theirs: applications, files, the web). From two letters on, three files at most with their folder at the row's far edge, then
+     "N more in INDEX". Names that begin with the words come first, then what was used lately. `zoria-helper find` reads the names of
+     the home folder once when the typing starts and ends with the launcher: no index, no service, no file's content; hidden files,
+     links, `node_modules`, `build` and other drives are left out. Enter opens a file in its program and shows a program or a script in
+     its folder, never starts it. What is found late no longer moves the selection, and a mouse lying still no longer takes it
+     (`modules/launcher/keep.js`). Words like "node.js" get two rows, the page and the search. Tests: `tests/launcher_files.py`,
+     `tests/test_find.py`, `tests/test_launcher_keep.py`, `tests/launcher_trawl.py`.

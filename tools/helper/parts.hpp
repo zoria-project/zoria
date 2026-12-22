@@ -47,6 +47,7 @@ namespace idle { int main(const std::vector<std::string>& args); }
 namespace paste { int main(const std::vector<std::string>& args); }
 namespace styx { int main(const std::vector<std::string>& args); }
 namespace agenda { int main(const std::vector<std::string>& args); }
+namespace finder { int main(const std::vector<std::string>& args); }
 namespace sched { int main(const std::vector<std::string>& args); }
 namespace plugins { int main(const std::vector<std::string>& args); }
 namespace shellicons { int main(const std::vector<std::string>& args); }

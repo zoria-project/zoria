@@ -4,6 +4,7 @@
 # ZORIA preset and trash:/// never falls through to a web browser (ROADMAP 40, 42, 43, 50).
 #
 #   open-folder.sh [--fm COMMAND] [--select] PATH_OR_TRASH
+#   open-folder.sh --search TEXT FOLDER           names with the text, in INDEX whatever the file manager is: it is asked by name
 set -u
 # a session started under the shell's earlier names carries REVISH_* or ZAIAC_* (ROADMAP 75); never read in a test,
 # and a folder only inside $HOME
@@ -12,11 +13,13 @@ here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 root=$(CDPATH= cd -- "$here/.." && pwd)
 fm=""
 select_mode=0
+search=""
 
 while [ $# -gt 0 ]; do
     case "$1" in
         --fm) fm=${2:-}; shift 2 ;;
         --select) select_mode=1; shift ;;
+        --search) search=${2:-}; shift 2 ;;
         --) shift; break ;;
         *) break ;;
     esac
@@ -49,6 +52,8 @@ if [ -n "$profile" ] && [ -d "$profile" ]; then
     export XDG_CONFIG_HOME="$profile"
     export QT_QPA_PLATFORMTHEME="${QT_QPA_PLATFORMTHEME:-$(sh "$(dirname "$0")/qt-theme.sh")}"
 fi
+
+[ -z "$search" ] || exec sh "$here/app.sh" files --search "$search" "$target"
 
 # "system": whatever the desktop opens folders with (the freedesktop default for a folder), asked through xdg-open
 if [ "$fm" = system ]; then

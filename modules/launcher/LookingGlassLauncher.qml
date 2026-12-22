@@ -12,6 +12,7 @@ import Quickshell
 import qs.config
 import qs.services
 import qs.components
+import "keep.js" as Keep
 
 Item {
     id: root
@@ -333,7 +334,9 @@ Item {
     }
 
     property int searchIndex: 0
-    onCombinedSearchResultsChanged: searchIndex = 0
+    property var pointer: ({})
+    property var held: ({ q: "", at: 0, list: [] })
+    onCombinedSearchResultsChanged: searchIndex = Keep.place(held, launcher.query, combinedSearchResults, searchIndex, Date.now())
 
     readonly property var activeList: searching ? combinedSearchResults : itemsForNode(currentNode)
     onActiveListChanged: {
@@ -525,7 +528,7 @@ Item {
                         textFormat: Text.PlainText
                         elide: rowItem.isSearchRaw && ["web", "siphon"].includes(rowItem.itemObj.kind) ? Text.ElideMiddle : Text.ElideRight
                         text: rowItem.isSearchMenu ? rowItem.itemObj.label
-                            : rowItem.isSearchRaw ? (rowItem.itemObj.kind === "palette" ? ">" + rowItem.itemObj.name : String(rowItem.itemObj.name || ""))
+                            : rowItem.isSearchRaw ? (rowItem.itemObj.kind === "palette" ? ">" + rowItem.itemObj.name : String(rowItem.itemObj.name || "") + (rowItem.itemObj.place ? "   · " + rowItem.itemObj.place : ""))
                             : String(rowItem.modelData.label || "")
                         color: rowItem.ink
                         font.family: Theme.font
@@ -567,10 +570,9 @@ Item {
                     hoverEnabled: true
                     acceptedButtons: Qt.LeftButton | Qt.RightButton
                     cursorShape: Qt.PointingHandCursor
-                    onEntered: {
-                        if (root.searching) root.searchIndex = rowItem.index
-                        else root.menuIndex = rowItem.index
-                    }
+                    onEntered: if (!root.searching) root.menuIndex = rowItem.index; else byPointer()
+                    onPositionChanged: if (root.searching) byPointer()
+                    function byPointer() { if (Keep.moved(root.pointer, mapToItem(null, mouseX, mouseY))) root.searchIndex = rowItem.index }
                     onClicked: ev => {
                         if (root.searching) root.searchIndex = rowItem.index
                         else root.menuIndex = rowItem.index
