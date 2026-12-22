@@ -10,7 +10,8 @@ Singleton {
     id: root
     // also when the icon theme itself is monochrome: the icons it lacks come from elsewhere in full colour, and tinted
     // like the rest a plate (a square with the picture inside) would be a block of ink
-    readonly property bool wanted: Config.iconStyle === "mono" || Config.iconThemeMonochrome
+    // and for the sign on GHOST's launcher card (IdentCard.qml), which is drawn in one colour whatever the icon style
+    readonly property bool wanted: Config.iconStyle === "mono" || Config.iconThemeMonochrome || Config.launcherScan
     property var masks: ({})
     property string index: ""
 

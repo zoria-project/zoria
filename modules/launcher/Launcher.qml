@@ -1509,7 +1509,7 @@ PanelWindow {
                             width: 56; height: 48
                         }
                         AppIcon {
-                            letters: root.scanMode
+                            letters: root.scanMode && Config.iconStyle === "mono"      // GHOST's own look; another choice of icons in Settings shows here too
                             ink: rowItem.sel ? Theme.onAccent : Theme.fg
                             anchors.verticalCenter: parent.verticalCenter
                             width: 22

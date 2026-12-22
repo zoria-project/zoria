@@ -110,5 +110,17 @@ def off(env, ipc, key, shot, typed):
 SHOTS.mkdir(parents=True, exist_ok=True)
 case({}, on)
 case({"config.launcherScan": False}, off)
+
+
+def icons(env, ipc, key, shot, typed):
+    """the list follows the icon style (letters are GHOST's own, for its mono style): colour in the icons' column"""
+    ipc("action", "run", "ui:launcher")
+    im = shot("icons", 2)
+    left = (im.width - 680) // 2 + 20
+    column = im.crop((left, im.height // 2 - 130, left + 26, im.height // 2 + 170)).convert("HSV").split()[1]
+    check(ImageStat.Stat(column).mean[0] > 40, "the theme's icons show in the list when Settings asks for them")
+
+
+case({"config.iconStyle": "theme"}, icons)
 print("launcher scan: all good" if not fails else f"launcher scan: {len(fails)} failed")
 sys.exit(1 if fails else 0)
