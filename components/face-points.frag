@@ -34,7 +34,7 @@ void main() {
     vec2 at = qt_TexCoord0 * cells;
     vec2 cell = floor(at);
     float v = clamp((light(cell) - low) / max(high - low, 0.08), 0.0, 1.0);
-    float radius = 0.5 * sqrt(v);
+    float radius = 0.46 * pow(v, 0.7);                      // the brightest still stand apart: a pale wall stays points
     float soft = max(fwidth(at.x), 0.001);
     float dot_ = v < 0.04 ? 0.0 : 1.0 - smoothstep(radius - soft, radius + soft * 0.5, length(fract(at) - 0.5));
     vec4 c = beam < 0.0 || cell.y < beam ? ink : faint;

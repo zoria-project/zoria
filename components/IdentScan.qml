@@ -8,7 +8,9 @@ import qs.services
 Item {
     id: root
     property int side: 84
-    property int cells: 34
+    // whole pixels to a cell, so every point is as big as its place is bright and no row is wider than the next
+    readonly property int cell: Math.max(3, Math.round((side - 8) / 36))
+    readonly property int cells: Math.floor((side - 8) / cell)
     property real beam: -1
     implicitWidth: side
     implicitHeight: side
@@ -52,9 +54,10 @@ Item {
     ShaderEffectSource { id: seen; sourceItem: face; hideSource: true; visible: false }
     ShaderEffect {
         id: points
-        anchors.centerIn: parent
-        width: root.side - 12
+        width: root.cells * root.cell
         height: width
+        x: Math.round((root.side - width) / 2)
+        y: x
         property var source: seen
         property color ink: mouse.containsMouse ? Theme.accent : Theme.fg
         property color faint: Theme.fgFaint

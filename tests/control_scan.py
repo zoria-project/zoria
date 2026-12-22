@@ -3,7 +3,7 @@
 sessions in GHOST: off unless asked for, your picture as points, the initial without one, the beam passes once and stops.
 The pictures: tests/out/control-scan-*.png.
 
-    python3 tests/control_scan.py [off|face|initial]
+    python3 tests/control_scan.py [off|face|pale|initial]
 """
 import subprocess
 import sys
@@ -34,7 +34,11 @@ def case(name, extra):
     with tempfile.TemporaryDirectory(prefix="zoria-cscan-") as work:
         face = Path(work) / "face.png"
         subprocess.run(["rsvg-convert", "-w", "512", "-h", "512", str(ROOT / "assets/app-icons/zoria-strata.svg"), "-o", str(face)], check=True)
-        if name == "face":
+        if name == "pale":                              # a dark figure before a pale wall, as many photographs are
+            subprocess.run(["magick", "-size", "512x512", "gradient:#f4f4f4-#c8c8c8", "-fill", "#6a6a6a", "-draw", "ellipse 256,430 190,170 0,360",
+                            "-fill", "#a89888", "-draw", "ellipse 256,210 95,125 0,360", "-fill", "#2a2422", "-draw", "ellipse 256,120 110,70 0,360",
+                            "-draw", "circle 220,205 230,205", "-draw", "circle 292,205 302,205", "-blur", "0x4", str(face)], check=True)
+        if name in ("face", "pale"):
             extra = {**extra, "config.avatar": str(face)}
         with session("GHOST", extra={"config.crtEffects": False, **extra}, env_extra=fixed_apps(work)) as env:
             time.sleep(4)
@@ -55,6 +59,7 @@ def case(name, extra):
 
 off = case("off", {})
 face = case("face", {"config.controlScan": True})
+case("pale", {"config.controlScan": True})
 initial = case("initial", {"config.controlScan": True})
 apart = lambda a, b: sum(ImageStat.Stat(ImageChops.difference(a, b)).mean) / 3
 if off and face and initial:

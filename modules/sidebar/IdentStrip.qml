@@ -11,22 +11,25 @@ Box {
     id: root
     color: Theme.bgAlt
     border.color: Theme.lineDim
-    implicitHeight: scan.side + 20
+    implicitHeight: scan.side + 2 * inset
+    readonly property int inset: 10
     readonly property var facts: [["IDENT", Avatar.realName || Avatar.user]].concat(Avatar.facts)
     onVisibleChanged: if (visible) scan.scan()
     Component.onCompleted: scan.scan()
 
     RowLayout {
         anchors.fill: parent
-        anchors.margins: 10
-        spacing: 16
-        IdentScan { id: scan; side: Theme.px(84) }
-        GridLayout {
+        anchors.margins: root.inset
+        spacing: 14
+        IdentScan { id: scan; side: Theme.px(88); Layout.alignment: Qt.AlignTop }
+        GridLayout {                                    // from the portrait's top to its bottom, every row as high as the next
             Layout.fillWidth: true
-            Layout.alignment: Qt.AlignVCenter
+            Layout.preferredHeight: scan.side
+            Layout.alignment: Qt.AlignTop
             columns: 2
             columnSpacing: 10
-            rowSpacing: 4
+            rowSpacing: 0
+            uniformCellHeights: true
             Repeater {
                 model: root.facts.length * 2
                 Txt {
@@ -34,10 +37,12 @@ Box {
                     readonly property var fact: root.facts[Math.floor(index / 2)] || ["", ""]
                     Layout.fillWidth: index % 2 === 1
                     Layout.minimumWidth: index % 2 ? 0 : 52
+                    Layout.fillHeight: true
+                    verticalAlignment: Text.AlignVCenter
                     text: fact[index % 2]
                     textFormat: Text.PlainText
                     color: index % 2 ? Theme.fg : Theme.fgDim
-                    font.pixelSize: index === 1 ? Theme.fontNormal : Theme.fontSmall
+                    font.pixelSize: Theme.fontSmall
                     font.bold: index === 1
                     elide: Text.ElideRight
                 }
