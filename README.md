@@ -12,7 +12,7 @@ A desktop shell for Hyprland and Wayfire, built on Quickshell. Ten families of p
 light, glass, retro, retrofuture, neon, workstation, surreal, and one for a kind of laptop; thirty looks with their variants), each a whole desktop: bar, dock, launcher, window
 frames, colours, cursor, lock screen and login screen. Switch the whole look, or mix parts of several.
 
-> **Beta** (`v0.1.0-beta.0+kaleidoscope.hare.12`): expect rough edges. Found one? `Meta+Shift+B` collects a bug report;
+> **Beta** (`v0.1.0-beta.0+kaleidoscope.hare.13`): expect rough edges. Found one? `Meta+Shift+B` collects a bug report;
 > [open an issue](https://github.com/zoria-project/zoria/issues) and I will fix it fast.
 
 ![A tour of the desktop: the start menu, the desktops as a grid, a notification, a countdown, the menu for everything, CONTROL, the shortcut sheet and the session screen](docs/showcase/tour.gif)
@@ -49,11 +49,11 @@ The recordings are made by `tests/showcase.py` in a private session, with a made
 
 ## Install (Arch Linux)
 
-From the release: download `zoria-0.1.0beta0-12-x86_64.pkg.tar.zst` from
+From the release: download `zoria-0.1.0beta0-13-x86_64.pkg.tar.zst` from
 [Releases](https://github.com/zoria-project/zoria/releases), then
 
 ```sh
-sudo pacman -U zoria-0.1.0beta0-12-x86_64.pkg.tar.zst
+sudo pacman -U zoria-0.1.0beta0-13-x86_64.pkg.tar.zst
 zoria-setup              # as your user: cursors, your first preset, the ZORIA part of your own compositor config
 ```
 
