@@ -461,6 +461,7 @@ public:
         bc->setSpacing(0);
         field = new QLineEdit;
         field->setObjectName("field");
+        field->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
         bc->addWidget(field);
         offers = new Rows;
         bc->addWidget(offers, 1);
@@ -725,8 +726,7 @@ public:
         if (ending) return;
         dropNotices(t);
         if (t->url.toString() != HOME_URL && !t->url.isEmpty()) {
-            Closed c{t->url, t->label(), t->past, t->pinned};
-            if (t->view && t->view->history()->count()) { QDataStream out(&c.past, QIODevice::WriteOnly); out << *t->view->history(); }
+            Closed c{t->url, t->label(), pastOf(t), t->pinned};
             closed << c;
             if (closed.size() > 40) closed.removeFirst();
         }
@@ -1287,6 +1287,7 @@ public:
         offers->set(std::move(rows));
         offers->pick = -1;
         offers->move(1);
+        offers->setVisible(offers->allHeight() > 0);             // with nothing to offer the list would keep its least height and squeeze the field
         placeOver();
     }
     static QString keysShown(const QString& k) { return QString(k).replace("Ctrl+", "^").replace("Shift+", "⇧").replace("Alt+", "⌥"); }
@@ -1626,7 +1627,7 @@ public:
             r.acts = {{"×", [this, o] { S.setSite("permissions", o, QJsonValue(QJsonValue::Undefined)); fillDrawer(); }}};
         }
         rows.push_back(Row::heading("forget"));
-        line("history", QString("%L1 pages").arg(b->history.pages.size()), {}).acts = {twice("history", "forget", [this] { b->history.pages.clear(); b->historyChanged(); b->profile->clearAllVisitedLinks(); closed.clear(); })};
+        line("history", QString("%L1 pages").arg(b->history.pages.size()), {}).acts = {twice("history", "forget", [this] { b->history.pages.clear(); b->historyChanged(); b->profile->clearAllVisitedLinks(); for (Window* w : all) { w->closed.clear(); for (Tab* t : w->tabs()) { t->past.clear(); if (t->view) t->view->history()->clear(); } } if (saveSession) saveSession(); })};
         line("cookies and what sites keep", "signs you out", {}).acts = {twice("cookies", "forget", [this] {
             b->profile->cookieStore()->deleteAllCookies();
             writeText(Browser::clearMark(), "asked for in the settings\n");
@@ -1728,6 +1729,9 @@ public:
         if (on == isFullScreen() && on == chromeHidden) return;
         chromeHidden = on;
         nav->setVisible(!on);
+        frame->layout()->setContentsMargins(on ? 0 : 1, on ? 0 : 1, on ? 0 : 1, on ? 0 : 1);      // the page to the very edge
+        frame->setProperty("full", on);
+        frame->style()->polish(frame);
         if (on) { wasMaximized = isMaximized(); drawer->hide(); showFullScreen(); } else if (wasMaximized) showMaximized(); else showNormal();
         layoutTabs();
         escapeWanted();
@@ -1878,9 +1882,18 @@ public:
     }
 
     // ---------------------------------------------------------------- the tabs, written down and brought back
+    static QByteArray pastOf(Tab* t) {                          // its back and forward list, as the engine writes it (no passwords in it)
+        if (!t->view || !t->view->history()->count()) return t->past;
+        QByteArray past;
+        QDataStream out(&past, QIODevice::WriteOnly);
+        out << *t->view->history();
+        return past;
+    }
     QJsonObject tabJson(Tab* t) const {
         QJsonObject o{{"u", t->url.isEmpty() ? HOME_URL : t->url.toString()}, {"t", t->title.left(300)}};
         if (t == now) o["now"] = true;
+        if (!t->view || t->view->history()->count() > 1)
+            if (QByteArray past = pastOf(t); !past.isEmpty() && past.size() < 200000) o["past"] = QString::fromLatin1(qCompress(past).toBase64());
         if (together(t)) o["side"] = t == left ? "left" : "right";
         return o;
     }
@@ -1906,6 +1919,7 @@ public:
             auto* t = new Tab;
             QString u = x.value("u").toString();
             t->url = QUrl(OLD_HOME_URLS.contains(u) || u.isEmpty() ? HOME_URL : u), t->title = x.value("t").toString(), t->used = QDateTime::currentSecsSinceEpoch();
+            if (x.contains("past")) t->past = qUncompress(QByteArray::fromBase64(x.value("past").toString().toLatin1()));
             if (x.value("now").toBool()) front = t;
             if (x.value("side") == "left") left = t;
             if (x.value("side") == "right") right = t;

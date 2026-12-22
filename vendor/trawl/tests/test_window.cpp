@@ -99,7 +99,7 @@ int main(int argc, char** argv) {
     app.setQuitOnLastWindowClosed(false);
     T = apptheme::load();
     QDir().mkpath(configDir()), QDir().mkpath(dataDir());
-    app.setStyleSheet(sheet());
+    app.setPalette(palette()), app.setStyleSheet(sheet());
     QTcpServer http;
     serve(&http);
     http.listen(QHostAddress::LocalHost);
@@ -163,13 +163,48 @@ int main(int argc, char** argv) {
         {
             Window two(&b);
             two.restore(readJson(configDir() + "/state.json").value("windows").toArray().at(0).toObject());
-            auto strip = [](QJsonObject o) { return QString::fromUtf8(QJsonDocument(o).toJson(QJsonDocument::Compact)); };
+            auto strip = [](QJsonObject o) { return QString::fromUtf8(QJsonDocument(o).toJson(QJsonDocument::Compact)).remove(QRegularExpression("\"past\":\"[^\"]*\",?")); };      // the engine writes its list a little differently each time
             QJsonObject back = two.session();
             check(strip(back) == strip(kept), "the session comes back as it was", strip(back) + "\n" + strip(kept));
             check(two.now && two.now->url == a->url, "with the same tab in front");
         }
 
+        // ---- a tab comes back with the way it went
+        {
+            Tab* t = w->newTab(at("/a"));
+            until([&] { return t->title == "page A" && !t->loading; });
+            w->go(at("/b"));
+            until([&] { return t->title == "page B" && !t->loading; });
+            QJsonObject kept = w->session();
+            {
+                Window two(&b);
+                two.restore(kept);
+                Tab* n = two.now;
+                check(until([&] { return n->view && n->title == "page B" && !n->loading; }) && n->view->history()->canGoBack(), "after a start a tab can still go back");
+                n->view->back();
+                check(until([&] { return n->title == "page A" && !n->loading; }) && n->view->history()->canGoForward(), "and does, and forward again");
+                Tab* asleep = two.tabs().first();
+                check(two.tabs().size() == w->tabs().size() && (!asleep->view), "the others wait to be looked at");
+            }
+            w->removeTab(t);
+        }
+
+        // ---- the page has the whole of a full screen
+        {
+            w->fullScreen(true);
+            QTest::qWait(200);
+            check(w->split->mapTo(w, QPoint(0, 0)) == QPoint(0, 0) && w->split->size() == w->size(), "in full screen nothing is left round the page", QString("%1x%2 of %3x%4").arg(w->split->width()).arg(w->split->height()).arg(w->width()).arg(w->height()));
+            w->fullScreen(false);
+            QTest::qWait(200);
+            check(w->split->mapTo(w, QPoint(0, 0)).x() == 1, "and the frame is back after it");
+        }
+
         // ---- the field
+        w->openField(false);
+        w->offers->set({}), w->offers->setVisible(w->offers->allHeight() > 0), w->placeOver();
+        QTest::qWait(50);
+        check(w->field->height() >= w->field->sizeHint().height() && w->offers->isHidden(), "with nothing to offer the field is as high as it should be", QString::number(w->field->height()));
+        w->closeField();
         w->openField(true);
         check(w->field->text() == root + "/a" && w->field->selectedText() == w->field->text(), "Ctrl+L: the address, ready to be typed over", w->field->text());
         QTest::keyClicks(w->field, "article");

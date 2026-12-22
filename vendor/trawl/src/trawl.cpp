@@ -25,6 +25,7 @@
 #include "find.hpp"
 #include "window.hpp"
 #include "appdialogs.hpp"
+#include <QPalette>
 
 #include <QLocalServer>
 #include <QLocalSocket>
@@ -35,6 +36,7 @@ static QString sheet() {
         * { font-family: '%1'; font-size: %2px; color: %3; }
         #frame, #side, #drawer, #bar { background: %4; }
         #frame { border: 1px solid %5; border-radius: %6px; }
+        #frame[full="true"] { border: 0; border-radius: 0; }
         #bar { border-bottom: 1px solid %7; }
         #drawer { border: 0; border-left: 1px solid %7; }
         #privatebar { background: %9; border-bottom: 1px solid %7; }
@@ -82,6 +84,17 @@ static QString sheet() {
         #title2 { font-family: '%14'; font-size: %15px; }
     )").arg(T.font).arg(size).arg(T.fg).arg(T.bg).arg(T.line).arg(r).arg(T.lineDim).arg(T.bgAlt).arg(T.accent).arg(T.onAccent)
         .arg(T.bgRaised).arg(T.fgDim).arg(T.critical).arg(T.fontDisplay).arg(size + 4).arg(T.fgFaint).arg(size + 6);
+}
+
+// what the sheet does not draw (Qt's own print and open dialogs) in the same colours, whatever the desktop's others are
+static QPalette palette() {
+    QPalette p;
+    auto put = [&](QPalette::ColorRole r, const QString& c, const QString& off = {}) { p.setColor(r, QColor(c)); if (!off.isEmpty()) p.setColor(QPalette::Disabled, r, QColor(off)); };
+    put(QPalette::Window, T.bg), put(QPalette::Base, T.bgAlt), put(QPalette::AlternateBase, T.bgRaised), put(QPalette::Button, T.bgRaised), put(QPalette::ToolTipBase, T.bgRaised);
+    put(QPalette::WindowText, T.fg, T.fgFaint), put(QPalette::Text, T.fg, T.fgFaint), put(QPalette::ButtonText, T.fg, T.fgFaint), put(QPalette::ToolTipText, T.fg), put(QPalette::BrightText, T.fg);
+    put(QPalette::PlaceholderText, T.fgDim), put(QPalette::Highlight, T.accent), put(QPalette::Accent, T.accent), put(QPalette::HighlightedText, T.onAccent), put(QPalette::Link, T.fg), put(QPalette::LinkVisited, T.fgDim);
+    put(QPalette::Light, T.bgRaised), put(QPalette::Midlight, T.bgRaised), put(QPalette::Mid, T.lineDim), put(QPalette::Dark, T.line), put(QPalette::Shadow, T.bg);
+    return p;
 }
 
 // Earlier versions were called SEXTANT, and before that gits-browser: their bookmarks, cookies and tabs come along
@@ -200,6 +213,7 @@ int main(int argc, char** argv) {
     migrateOldDirs();
     QDir().mkpath(configDir());
     QDir().mkpath(dataDir());
+    app.setPalette(palette());
     app.setStyleSheet(sheet());
     // a page's alert, confirm and prompt, its file chooser: dialogs Qt makes by itself, held to the shell's least size
     auto* dialogSizer = appdialogs::install(&app, T.uiScale);
@@ -227,6 +241,7 @@ int main(int argc, char** argv) {
         };
         apptheme::watch(&app, [dialogSizer](const apptheme::Theme& t) {
             T = t;
+            qApp->setPalette(palette());
             qApp->setStyleSheet(sheet());
             for (Window* w : Window::all) w->restyle();
             dialogSizer->setScale(t.uiScale);
