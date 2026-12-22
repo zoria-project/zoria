@@ -269,6 +269,7 @@ struct OpenHandle {
     bool isWrite = false;
     bool clearClip = false;
     bool controlFlushed = false;
+    size_t appliedSize = 0;     // styx.rules: how much of it flush has put in force
     bool applied = false;       // flush applied it already (the shell answers writes): release does not again
     bool rejected = false;      // flush found the write malformed: close() reported EINVAL and release applies nothing
     int fd = -1;
@@ -2115,6 +2116,13 @@ int z_flush(const char*, struct fuse_file_info* fi) {
             refuse(h->path.substr(1), problem);
             return -EINVAL;
         }
+        if (h->path == "/styx.rules" || h->path == "/plumb.rules") {     // in force when close(2) returns: release comes later, and a
+            if (h->appliedSize != h->writeBuf.size()) {                  // text sent in between met the old rules. A shared descriptor
+                h->appliedSize = h->writeBuf.size();                     // is flushed by each of its owners: only what grew counts again
+                handleVirtualWrite("/styx.rules", h->writeBuf, h);
+            }
+            return 0;
+        }
         if (!g_d.answering) return 0;           // release applies it, as before
         h->applied = true;
         return applyAndAsk([h] { handleVirtualWrite(h->path, h->writeBuf, h); return 0; }, h->path.substr(1));
@@ -2163,7 +2171,7 @@ int z_release(const char*, struct fuse_file_info* fi) {
                          .set("name", h->dropName)
                          .set("path", h->stagedPath));
         }
-    } else if (h->isWrite && !h->rejected && !h->applied && h->path != "/wires/ctl" && h->path != "/selection" &&
+    } else if (h->isWrite && !h->rejected && !h->applied && (!h->appliedSize || h->appliedSize != h->writeBuf.size()) && h->path != "/wires/ctl" && h->path != "/selection" &&
                (h->clearClip || !h->writeBuf.empty()) && writeProblem(h->path, h->writeBuf).empty()) {
         handleVirtualWrite(h->path, h->writeBuf, h);
     }

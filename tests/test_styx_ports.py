@@ -251,6 +251,21 @@ class StyxPortsTests(unittest.TestCase):
             (self.mnt / "selection").write_text("mail:x")
         self.assertEqual(e.exception.errno, errno.EPIPE)
 
+    def test_a_rule_is_in_force_once_its_file_is_closed(self):
+        """The rules were applied after close(2) had returned: a text sent at once met the old ones (2026-12-22)."""
+        for n in range(150):
+            (self.mnt / "styx.rules").write_text(f"kind=text match=^r{n}: verb=default -> port:nobody\n")
+            with self.assertRaises(OSError, msg=f"round {n}"):
+                (self.mnt / "selection").write_text(f"r{n}:x")
+
+    def test_rules_written_by_several_programs_into_one_open_file_all_count(self):
+        rules = self.mnt / "styx.rules"
+        subprocess.run(["sh", "-c", '{ /bin/echo "kind=text match=^one: verb=default -> port:nobody"; '
+                                    '/bin/echo "kind=text match=^two: verb=default -> port:nobody"; } > "$1"', "sh", str(rules)], check=True)
+        for word in ("one:x", "two:x"):
+            with self.assertRaises(OSError, msg=word):
+                (self.mnt / "selection").write_text(word)
+
     # ---------------------------------------------------------------- 6.3 reads that wait
     def test_events_gives_the_journal_then_waits_and_events_log_ends(self):
         self.state(workspace=2)
