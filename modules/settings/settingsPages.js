@@ -244,7 +244,7 @@ var optionNames = {
     "switchKey.none": "No key", "switchKey.grp:alt_shift_toggle": "Alt + Shift", "switchKey.grp:ctrl_shift_toggle": "Ctrl + Shift",
     "switchKey.grp:win_space_toggle": "Super + Space", "switchKey.grp:caps_toggle": "Caps Lock", "switchKey.grp:alt_caps_toggle": "Alt + Caps Lock",
     "launcherStyle.menu": "Menu with categories", "launcherStyle.grid": "Full-screen grid", "launcherStyle.two-pane": "Glass two-pane menu",
-    "launcherStyle.columns": "Column browser", "launcherStyle.cascade": "Plain cascading menu", "launcherStyle.palette": "Palette (a field and a list)", "launcherStyle.looking-glass": "One cascading column", "launcherStyle.deck": "Deck with an inspector",
+    "launcherStyle.columns": "Column browser", "launcherStyle.cascade": "Plain cascading menu", "launcherStyle.palette": "Palette (a field and a list)", "launcherStyle.looking-glass": "One cascading column", "launcherStyle.descent": "Cascading column with a trace", "launcherStyle.deck": "Deck with an inspector",
     "terminalPalette.rio": "Brass", "terminalPalette.tahoe": "Porcelain dark", "terminalPalette.tahoe-light": "Porcelain light",
     "terminalPalette.nextstep": "Slab workspace", "terminalPalette.bsd": "Black/red",
     "frameVariant.Sky": "Dawn", "frameVariant.Twilight": "Dusk", "frameVariant.Sea": "Tide", "frameVariant.Leaf": "Moss",

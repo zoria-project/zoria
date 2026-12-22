@@ -77,7 +77,15 @@ PanelWindow {
 
     readonly property bool separateDock: Config.desktopLayout === "panel+dock" || Config.desktopLayout === "separate"
     readonly property bool integratedPanel: Config.desktopLayout === "panel" || Config.desktopLayout === "bottom-panel"
-    readonly property bool lgMode: Config.launcherStyle === "looking-glass" && !showJob
+    // one column gone into level by level (LookingGlassLauncher.qml): LOOKING GLASS's, and "descent", GHOST's (the user's
+    // pick, 2026-12-22): small, in the middle, and every level gone into leaves its outline behind the column
+    readonly property bool descentMode: Config.launcherStyle === "descent" && !showJob
+    readonly property bool lgMode: (Config.launcherStyle === "looking-glass" || descentMode) && !showJob
+    readonly property int found: descentMode && lgLoader.item ? lgLoader.item.activeList.length : results.length
+    readonly property int levels: descentMode && lgLoader.item ? lgLoader.item.pathStack.length : 0
+    readonly property int levelStep: Theme.px(14)
+    readonly property real descentRest: header.implicitHeight + 38 + descentFoot.implicitHeight + 3 * Theme.gap + 2 * (Theme.pad + 4)    // all but the list
+    readonly property real descentTop: safeTop + Math.max(0, (safeHeight - descentRest - 12 * Theme.px(35)) / 2)      // the column's top stays where it is, however long the level
     // the plain start menu (CascadeMenu.qml): shown in place of the card until something is typed (or Run… is picked)
     property bool cascadeTyped: false
     readonly property bool cascadeMode: Config.launcherStyle === "cascade" && !showJob && !cascadeTyped && query.trim() === ""
@@ -696,6 +704,25 @@ PanelWindow {
         sourceComponent: CascadeMenu { launcher: root }
     }
 
+    Repeater {                                     // "descent": the outlines of the levels gone into, a click goes back to one
+        model: root.levels
+        Box {
+            required property int index
+            readonly property int behind: root.levels - index
+            visible: card.visible
+            opacity: rev.progress * Math.min(0.75, 0.3 + 0.15 * index)
+            scale: rev.scale
+            transform: Translate { x: rev.dx; y: rev.dy }
+            ceremonial: true
+            x: card.x - behind * root.levelStep
+            y: card.y - behind * root.levelStep
+            width: card.width
+            height: card.height
+            color: Theme.bg
+            MouseArea { anchors.fill: parent; onClicked: { for (let n = parent.behind; n > 0; n--) lgLoader.item.popNode(); input.forceActiveFocus() } }
+        }
+    }
+
     Box {
         id: card
         visible: !root.cascadeMode
@@ -705,19 +732,19 @@ PanelWindow {
         ceremonial: true
         x: root.fullscreenMode ? 0 : root.cornerMode
             ? (Config.launcherCorner === "right" ? parent.width - width - root.cornerInset - root.rightRoom : root.cornerInset + root.leftRoom)
-            : Math.round((parent.width - width) / 2)
-        y: root.fullscreenMode ? root.safeTop : root.cornerMode
+            : Math.round((parent.width - width) / 2) + root.levels * root.levelStep
+        y: root.fullscreenMode ? root.safeTop : root.descentMode ? Math.round(root.descentTop) + root.levels * root.levelStep : root.cornerMode
             ? (root.cornerAtBottom
                 ? parent.height - root.safeBottom - height
                 : root.safeTop)
             : root.safeTop + Math.max(0, (root.safeHeight - height) / 2)
         width: root.fullscreenMode ? parent.width : root.cornerMode
             ? Math.min(root.attacheMenu ? 460 : root.classicMode && Config.surfaceStyle === "glass" ? 472 : root.classicMode ? 520 : 540, parent.width - 12)
-            : Math.min(root.paletteMode || root.showJob ? Config.launcherWideWidth : Config.launcherWidth, parent.width - 60)
+            : Math.min(root.descentMode ? Theme.px(400) : root.paletteMode || root.showJob ? Config.launcherWideWidth : Config.launcherWidth, parent.width - 60)
         height: root.fullscreenMode ? root.safeHeight : root.cornerMode
             ? Math.min(root.attacheMenu ? 480 : root.classicHome ? root.classicNeed : root.classicMode ? 470 : Config.launcherHeight,      // the two-pane menu: no taller than its two panes need
                 root.safeHeight)
-            : Math.min(root.paletteMode || root.showJob ? Config.launcherWideHeight : Config.launcherHeight, root.safeHeight)
+            : Math.min(root.descentMode && lgLoader.item ? Math.ceil(root.descentRest + lgLoader.item.listNeed) : root.paletteMode || root.showJob ? Config.launcherWideHeight : Config.launcherHeight, root.safeHeight)
         brackets: !root.cornerMode && !root.fullscreenMode
         bare: root.glassStart
         shadowEnabled: !root.glassStart
@@ -755,11 +782,11 @@ PanelWindow {
 
             RowLayout {
                 Layout.fillWidth: true
-                visible: !root.classicHome && !root.lgMode && !(root.attacheMenu && root.plasmaHome)       // the Wonderland menu has no title line: the field, then the list
+                visible: !root.classicHome && (!root.lgMode || root.descentMode) && !(root.attacheMenu && root.plasmaHome)       // the Wonderland menu has no title line: the field, then the list
                 TypeText {
                     id: header
                     // the name keeps its room; the line of hints beside it is what gives way (it cut the name to "RUN // 200 r…")
-                    Layout.maximumWidth: cardColumn.width * 0.7     // the column's width, set from outside: the row's own, read in its own pass, made it rearrange again
+                    Layout.maximumWidth: cardColumn.width * (root.descentMode ? 1 : 0.7)     // the column's width, set from outside: the row's own, read in its own pass, made it rearrange again
                     elide: Text.ElideRight
                     content: root.clipMode
                         ? "CLIPBOARD // " + (Clipboard.backend === "none" ? "no backend (install cliphist or run copyq)" : Clipboard.backend + " · " + root.results.length)
@@ -767,17 +794,19 @@ PanelWindow {
                         : root.locketMode ? "LOCKET // " + (!Locket.service ? "no keyring answered" : root.results.length + "  ·  Enter copies the password, Shift+Enter the login")
                         : root.showJob && root.autoJobId === 0 ? "JOBS // " + (Jobs.runningAll > 0 ? Jobs.runningAll + " running" : "nothing runs")
                         : root.showJob && Jobs.current ? "JOB #" + Jobs.current.id + " // " + (Jobs.current.running ? "running" : "exit " + Jobs.current.code)
+                        : root.descentMode && root.query.trim() === "" ? ["RUN"].concat(lgLoader.item ? lgLoader.item.trail.map(t => Theme.tonal ? t : t.toUpperCase()) : []).join(" › ")
                         : root.paletteMode ? "COMMAND // " + root.results.length + (Jobs.runningCount > 0 ? "  ·  " + Jobs.runningCount + " running" : "")
                         : root.classicMode ? (root.allPrograms ? (root.selectedCategory || "All Programs") : "Start")
                         : root.fullscreenMode ? "APPLICATION DASHBOARD // " + root.plasmaCategory
-                        : root.lgMode ? "THROUGH THE LOOKING-GLASS // " + (root.query.trim() === "" ? root.apps.length + " curios" : root.results.length + " reflections")
+                        : root.lgMode && !root.descentMode ? "THROUGH THE LOOKING-GLASS // " + (root.query.trim() === "" ? root.apps.length + " curios" : root.results.length + " reflections")
                         : root.ccMode ? "DECK // " + (root.query.trim() === "" ? root.apps.length + " apps" : root.results.length + " matches")
                         : root.plasmaMode ? (Theme.tonal ? Theme.say(root.plasmaCategory) : "APPLICATIONS // " + root.plasmaCategory)
-                        : root.query.trim() === "" ? "RUN" : "RUN // " + root.results.length + (root.results.length === 1 ? " result" : " results")
+                        : root.query.trim() === "" ? "RUN" : "RUN // " + root.found + (root.found === 1 ? " result" : " results")
                     font.family: Theme.fontDisplay
                     font.pixelSize: Theme.fontLarge
                 }
                 Txt {
+                    visible: !root.descentMode
                     text: root.fullscreenMode ? "FULLSCREEN · CATEGORIES · ESC CLOSE"
                         : root.cornerMode ? (root.classicMode ? "Programs and places" : Theme.tonal ? "type to search · > commands · ; clipboard" : "APPLICATIONS")
                         : "apps · windows · commands · math   ·   > command   ; clipboard   : panels   * passwords"
@@ -791,12 +820,12 @@ PanelWindow {
 
             Rectangle {
                 Layout.fillWidth: true
-                implicitHeight: Theme.tonal || root.lgMode ? 44 : 38
+                implicitHeight: root.descentMode ? 38 : Theme.tonal || root.lgMode ? 44 : 38
                 visible: !root.classicHome
                 color: Theme.tonal ? Theme.alpha(Theme.fg, 0.07) : Theme.bgAlt
-                radius: Theme.tonal ? height / 2 : root.lgMode ? Math.min(Theme.radius, 10) : 0
+                radius: Theme.tonal ? height / 2 : root.lgMode && !root.descentMode ? Math.min(Theme.radius, 10) : 0
                 border.width: Theme.tonal ? (input.activeFocus ? 1 : 0) : 1
-                border.color: Theme.tonal ? Theme.alpha(Theme.accent, 0.6) : root.lgMode ? Qt.alpha(Theme.amber, 0.55) : Theme.line
+                border.color: Theme.tonal ? Theme.alpha(Theme.accent, 0.6) : root.lgMode && !root.descentMode ? Qt.alpha(Theme.amber, 0.55) : Theme.line
 
                 Row {
                     anchors.fill: parent
@@ -909,7 +938,7 @@ PanelWindow {
                 Layout.fillHeight: true
                 active: root.lgMode
                 visible: root.lgMode
-                sourceComponent: LookingGlassLauncher { launcher: root }
+                sourceComponent: LookingGlassLauncher { launcher: root; trace: root.descentMode }
             }
             Loader {
                 id: ccLoader
@@ -1585,6 +1614,18 @@ PanelWindow {
                 Layout.fillWidth: true
                 Txt { Layout.fillWidth: true; text: "↑↓ select   ⏎ run   right click: more   esc close"; color: Theme.fgFaint; font.pixelSize: Theme.fontSmall; elide: Text.ElideRight }
                 Txt { text: root.results.length === 0 ? "no match" : (root.current + 1) + " / " + root.results.length; color: Theme.fgDim; font.pixelSize: Theme.fontSmall }
+            }
+
+            RowLayout {
+                id: descentFoot
+                visible: root.descentMode
+                Layout.fillWidth: true
+                Txt { Layout.fillWidth: true; text: "⏎ enter   ← back   esc " + (root.query !== "" ? "clear" : root.levels > 0 ? "back" : "close"); color: Theme.fgFaint; font.pixelSize: Theme.fontSmall; elide: Text.ElideRight }
+                Txt {
+                    readonly property var column: root.descentMode ? lgLoader.item : null
+                    text: !column || column.activeList.length === 0 ? "" : ((column.searching ? column.searchIndex : column.menuIndex) + 1) + " / " + column.activeList.length
+                    color: Theme.fgDim; font.pixelSize: Theme.fontSmall
+                }
             }
 
             // ---------------------------------------------------- job output

@@ -4,6 +4,8 @@
 //   - ↑ / ↓ navigate, Enter / → drills in or runs, ← / Backspace (empty query) / Esc steps back up
 //   - Typing immediately filters both menu actions and desktop search results (apps, windows, math, commands, files)
 //   - One narrow column: the field, then the list; no side pane, no chips (the user, 2026-12-09)
+// The launcher style "descent" is the same tree in GHOST's dress (trace, the user 2026-12-22: "closer to Omarchy's menu"):
+// the row under the bar is inverted, a switch says its state, and Launcher.qml draws an outline for every level gone into.
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
@@ -15,14 +17,21 @@ Item {
     id: root
     required property var launcher
 
+    property bool trace: false
     property var pathStack: []
+    property var cameFrom: []                       // the row left at each level: going back returns to it
     property int menuIndex: 0
 
     readonly property bool searching: launcher.query.trim() !== ""
     readonly property string currentNode: pathStack.length > 0 ? pathStack[pathStack.length - 1] : "root"
 
+    readonly property int rowH: trace ? Theme.px(34) : Math.max(Theme.px(36), Theme.fontNormal + Theme.px(16))
+    readonly property real listNeed: Math.max(1, Math.min(12, activeList.length)) * (rowH + 1)     // the list's height, twelve rows at most
+    readonly property var trail: pathStack.map(n => nodeTitle(n))
+
     function resetMenu() {
         pathStack = []
+        cameFrom = []
         menuIndex = 0
     }
 
@@ -30,14 +39,17 @@ Item {
     onCurrentNodeChanged: menuIndex = 0
 
     function pushNode(nodeId) {
+        cameFrom = cameFrom.concat([menuIndex])
         pathStack = pathStack.concat([nodeId])
         menuIndex = 0
     }
 
     function popNode() {
         if (pathStack.length === 0) return false
+        const row = cameFrom[cameFrom.length - 1] || 0
+        cameFrom = cameFrom.slice(0, -1)
         pathStack = pathStack.slice(0, -1)
-        menuIndex = 0
+        menuIndex = row
         return true
     }
 
@@ -187,12 +199,12 @@ Item {
         }
         if (node === "style") {
             return [
-                { kind: "sub", target: "style:family", glyph: "\u2666", label: "Wonderland Family", badge: "3 variants", desc: "Switch immediately between WONDERLAND, TEA PARTY and RED COURT." },
+                ...(trace ? [] : [{ kind: "sub", target: "style:family", glyph: "\u2666", label: "Wonderland Family", badge: "3 variants", desc: "Switch immediately between WONDERLAND, TEA PARTY and RED COURT." }]),
                 { kind: "sub", target: "style:presets", glyph: "󰏘", label: "All Desktop Presets", badge: Settings.presets.length + " presets", desc: "Transform the entire shell look, bar, frames and palette." },
                 { kind: "act", glyph: "󰸉", label: "Next Random Wallpaper", badge: "shuffle", desc: "Pick a random wallpaper from your wallpaper folder.", run: () => { Ui.launcher = false; Wallpaper.random() } },
                 { kind: "act", glyph: "󰔎", label: "Palette from Wallpaper", badge: "extract", desc: "Generate live shell & terminal colours from the current wallpaper.", run: () => { Ui.launcher = false; Themes.fromWallpaper() } },
                 { kind: "act", glyph: "󰓡", label: "Cycle Colour Pack", badge: Themes.current || "preset", desc: "Step to the next built-in colour pack.", keepOpen: true, run: () => Themes.next(1) },
-                { kind: "sub", target: "style:launcher", glyph: "🚀", label: "Launcher Layout", badge: Config.launcherStyle, desc: "Try Wonderland, Command Center, Atelier, Palette or the start menu." },
+                { kind: "sub", target: "style:launcher", glyph: trace ? "󰕮" : "🚀", label: "Launcher Layout", badge: Config.launcherStyle, desc: "Try Wonderland, Command Center, Atelier, Palette or the start menu." },
                 { kind: "sub", target: "style:icons", glyph: "󰀻", label: "Icon Rendering", badge: Config.iconStyle, desc: "Switch between Theme, Mono, Native tiles or Grayscale icons." },
                 { kind: "act", glyph: "󰒓", label: "Open Appearance Settings", badge: "LOOK", desc: "Fine-tune UI scale, frame scale, fonts, borders and motion.", run: () => { Ui.launcher = false; Settings.openDomain("LOOK"); Panels.setOpen("cfg", true) } }
             ]
@@ -221,7 +233,7 @@ Item {
             }))
         }
         if (node === "style:launcher") {
-            return ["looking-glass", "deck", "palette", "menu", "grid", "columns", "two-pane"].map(st => ({
+            return ["descent", "looking-glass", "deck", "palette", "menu", "grid", "columns", "two-pane"].map(st => ({
                 kind: "act",
                 glyph: Config.launcherStyle === st ? "󰄬" : "󰕮",
                 label: st,
@@ -273,7 +285,7 @@ Item {
         }
         if (node === "system") {
             return [
-                { kind: "act", glyph: "󰕮", label: "Open Control Salon", badge: "sidebar", desc: "Open the Control Salon at the side.", run: () => { Ui.launcher = false; Ui.sidebar = true } },
+                { kind: "act", glyph: "󰕮", label: trace ? "Open CONTROL" : "Open Control Salon", badge: "sidebar", desc: trace ? "The control centre at the side." : "Open the Control Salon at the side.", run: () => { Ui.launcher = false; Ui.sidebar = true } },
                 { kind: "act", glyph: Theme.gLock, label: "Lock Screen", badge: "hyprlock", desc: "Lock the current desktop session immediately.", run: () => { Ui.launcher = false; Compositor.lock() } },
                 { kind: "act", glyph: "󰑓", label: "Reload Desktop Shell", badge: "quickshell", desc: "Hot-reload the shell configuration without closing apps.", run: () => { Ui.launcher = false; ShellLock.reload(true) } },
                 { kind: "act", glyph: Theme.gSleep, label: "Suspend", badge: "sleep", desc: "Put the computer to sleep.", run: () => { Ui.launcher = false; Quickshell.execDetached(["systemctl", "suspend"]) } },
@@ -287,7 +299,7 @@ Item {
 
     // Flat searchable index of the menu actions so typing "capture", "style", "tea party", "night", etc. finds them immediately!
     readonly property var searchableMenuActions: {
-        const nodes = ["learn", "capture", "record", "toggle", "style", "style:family", "setup", "install", "system"]
+        const nodes = ["learn", "capture", "record", "toggle", "style", ...(trace ? [] : ["style:family"]), "setup", "install", "system"]
         const acc = []
         for (const n of nodes) {
             const groupName = nodeTitle(n)
@@ -405,7 +417,7 @@ Item {
             Layout.fillWidth: true
             Layout.leftMargin: 10
             Layout.rightMargin: 10
-            visible: !root.searching && root.pathStack.length > 0
+            visible: !root.trace && !root.searching && root.pathStack.length > 0      // with a trace the launcher's title line says it
             spacing: 8
             Text {
                 text: "\u2039"
@@ -427,7 +439,7 @@ Item {
         }
         Rectangle {
             Layout.fillWidth: true
-            visible: !root.searching && root.pathStack.length > 0
+            visible: !root.trace && !root.searching && root.pathStack.length > 0
             height: 1
             color: Qt.alpha(Theme.amber, 0.25)
         }
@@ -458,12 +470,16 @@ Item {
                 readonly property var appEntry: isApp ? itemObj.entry : null
                 readonly property bool isSub: !root.searching && modelData.kind === "sub"
                 readonly property bool isDanger: !!(itemObj && itemObj.danger)
-                readonly property color ink: isDanger ? Theme.critical : sel ? Theme.accent : Theme.fg
+                readonly property bool solid: sel && root.trace && !Theme.tonal        // the row under the bar, inverted
+                readonly property color ink: solid ? Theme.onAccent : isDanger ? Theme.critical : sel ? Theme.accent : Theme.fg
+                // a switch, a choice in use or an open panel says so
+                readonly property string stateWord: !root.trace || !itemObj || root.searching ? ""
+                    : ({ ON: "on", OFF: "off", active: "in use", open: "open", recording: "recording" })[itemObj.badge] || ""
 
                 width: ListView.view.width
-                height: Math.max(Theme.px(36), Theme.fontNormal + Theme.px(16))
+                height: root.rowH
                 radius: Math.min(Theme.radius, Theme.px(6))
-                color: sel ? Qt.alpha(isDanger ? Theme.critical : Theme.accent, 0.14)
+                color: solid ? (isDanger ? Theme.critical : Theme.accent) : sel ? Qt.alpha(isDanger ? Theme.critical : Theme.accent, 0.14)
                      : rowMouse.containsMouse ? Qt.alpha(Theme.fg, 0.05) : "transparent"
 
                 RowLayout {
@@ -484,7 +500,8 @@ Item {
                         Layout.preferredHeight: Theme.px(20)
                         source: rowItem.appEntry ? root.launcher.iconPathFor(rowItem.appEntry.icon, rowItem.appEntry.id) : ""
                         fallbackText: rowItem.appEntry ? rowItem.appEntry.name : ""
-                        ink: Theme.fg
+                        letters: root.trace && Config.launcherScan && Config.iconStyle === "mono"      // as in GHOST's own list
+                        ink: rowItem.solid ? Theme.onAccent : Theme.fg
                     }
                     Text {
                         visible: !rowItem.isApp && !clipImage.visible
@@ -494,8 +511,8 @@ Item {
                             : rowItem.isSearchRaw && rowItem.itemObj.kind === "calc" ? "="
                             : rowItem.isSearchRaw && rowItem.itemObj.kind === "palette" ? ">"
                             : rowItem.isSearchRaw && rowItem.itemObj.kind === "window" ? "󰖯"
-                            : "\u2666"
-                        color: rowItem.isDanger ? Theme.critical : rowItem.sel ? Theme.accent : Theme.amber
+                            : root.trace ? Theme.g(0xF0614) : "\u2666"
+                        color: root.trace ? rowItem.ink : rowItem.isDanger ? Theme.critical : rowItem.sel ? Theme.accent : Theme.amber
                         font.family: Theme.font
                         font.pixelSize: Theme.fontNormal + 1
                     }
@@ -520,14 +537,21 @@ Item {
                         Layout.maximumWidth: rowItem.width * 0.32
                         elide: Text.ElideRight
                         text: rowItem.isSearchMenu ? String(rowItem.itemObj.menuGroup || "") : ""
-                        color: Theme.fgFaint
+                        color: rowItem.solid ? Theme.onAccent : Theme.fgFaint
+                        font.family: Theme.font
+                        font.pixelSize: Theme.fontSmall
+                    }
+                    Text {
+                        visible: rowItem.stateWord !== ""
+                        text: rowItem.stateWord
+                        color: rowItem.solid ? Theme.onAccent : rowItem.stateWord === "off" ? Theme.fgFaint : Theme.fgDim
                         font.family: Theme.font
                         font.pixelSize: Theme.fontSmall
                     }
                     Text {
                         visible: rowItem.isSub
                         text: "\u203A"
-                        color: rowItem.sel ? Theme.accent : Theme.fgFaint
+                        color: rowItem.solid ? Theme.onAccent : rowItem.sel ? Theme.accent : Theme.fgFaint
                         font.family: Theme.font
                         font.pixelSize: Theme.fontLarge
                     }

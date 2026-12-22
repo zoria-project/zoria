@@ -398,7 +398,7 @@ class Stage4FileManagerAndIcons(unittest.TestCase):
 
     def test_three_new_rich_launchers_are_registered_and_wired(self):
         settings = (ROOT / "services/Settings.qml").read_text()
-        for style in ("looking-glass", "deck"):                    # the two decks are one style now (launcherDeckTiles)
+        for style in ("looking-glass", "descent", "deck"):                    # the two decks are one style now (launcherDeckTiles)
             self.assertIn(f'"{style}"', settings)
         launcher = (ROOT / "modules/launcher/Launcher.qml").read_text()
         self.assertIn("LookingGlassLauncher {", launcher)

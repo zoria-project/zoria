@@ -22,7 +22,7 @@ OUT = ROOT / "tests/out/mix"
 BARS = ["hud", "taskbar", "plasma", "frontpanel", "deskpanel", "workbench"]
 SURFACES = ["hud", "glass", "flat", "bevel", "slab"]
 DOCKS = ["floating", "shelf", "taskstrip", "nextstep", "none"]
-LAUNCHERS = ["palette", "menu", "grid", "two-pane", "columns", "looking-glass", "deck"]
+LAUNCHERS = ["palette", "menu", "grid", "two-pane", "columns", "looking-glass", "descent", "deck"]
 CONTROLS = ["hud", "compact", "classic", "dashboard", "cards", "looking-glass"]
 BAD = re.compile(r"ReferenceError|TypeError|is not a type|Unable to assign|is not defined|Cannot read property|Binding loop|Cannot assign")
 
