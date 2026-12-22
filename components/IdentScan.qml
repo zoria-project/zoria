@@ -2,14 +2,15 @@
 // beam when it is shown (scan()). Without a picture it is your initial. A click chooses another picture. With reduced
 // motion there is no beam.
 import QtQuick
+import QtQuick.Window
 import qs.config
 import qs.services
 
 Item {
     id: root
     property int side: 84
-    // whole pixels to a cell, so every point is as big as its place is bright and no row is wider than the next
-    readonly property int cell: Math.max(3, Math.round((side - 8) / 36))
+    // a point is one pixel of the screen (two on a screen drawn at twice the size): larger ones smear a face this small
+    readonly property real cell: Math.max(1, Math.round(Screen.devicePixelRatio)) / Screen.devicePixelRatio
     readonly property int cells: Math.floor((side - 8) / cell)
     property real beam: -1
     implicitWidth: side
@@ -31,12 +32,12 @@ Item {
     Brackets { arm: Math.round(root.side / 9); inset: 0 }
     Item {                                      // drawn off the screen: only its points are shown
         id: face
-        width: 136; height: 136
+        width: root.side; height: root.side
         Image {
             id: picture
             anchors.fill: parent
             source: Avatar.source
-            sourceSize: Qt.size(272, 272)
+            sourceSize: Qt.size(root.cells, root.cells)     // no larger than it is drawn: made small well, once
             fillMode: Image.PreserveAspectCrop
             autoTransform: true
             asynchronous: true
@@ -47,7 +48,7 @@ Item {
             text: Avatar.initial
             color: "white"
             font.family: Theme.fontDisplay
-            font.pixelSize: 120
+            font.pixelSize: root.side * 0.88
             font.weight: Font.DemiBold
         }
     }

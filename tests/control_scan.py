@@ -54,6 +54,10 @@ def case(name, extra):
             bad = [x for x in log.splitlines() if any(n in x for n in ("IdentS", "Sidebar.qml", "face-points")) and ("WARN" in x or "ERROR" in x)]
             check(not bad, f"{name}: nothing in the log about it" + ("" if not bad else ": " + bad[0]))
             check(sum(ImageStat.Stat(ImageChops.difference(*ims)).mean) / 3 < 0.05, f"{name}: the beam has passed and nothing moves")
+            if extra.get("config.controlScan"):         # the middle of it, inside the corner marks
+                grey = ims[0].convert("L").crop((30, 30, 80, 80)).tobytes()
+                between = sum(min(grey) + 25 < g < max(grey) - 25 for g in grey) / len(grey)
+                check(max(grey) - min(grey) > 120 and between < 0.02, f"{name}: every point is lit or not, nothing is smeared ({between:.0%} between)")
             return ims[0]
 
 
