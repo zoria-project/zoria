@@ -187,5 +187,7 @@ zoria_publish() {
     dbus-update-activation-environment --systemd $_rv_vars >/dev/null 2>&1 || true
     systemctl --user try-restart xdg-desktop-portal-gtk.service xdg-desktop-portal-wlr.service xdg-desktop-portal-zoria.service >/dev/null 2>&1 || true
     systemctl --user try-restart xdg-desktop-portal.service >/dev/null 2>&1 || true
+    # from the start, not from the first dialog: it also answers org.freedesktop.ScreenSaver, which starts nothing itself
+    systemctl --user start --no-block xdg-desktop-portal-zoria.service >/dev/null 2>&1 || true
     return 0
 }

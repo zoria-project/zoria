@@ -22,6 +22,7 @@
 //   Inhibit       an app asks not to be put to sleep, or not to have the screen go dark: held as logind's "idle" lock in
 //                 the app's name, so Settings and CONTROL list it. It holds off what happens by itself (zoria-helper
 //                 idle, and the bar's idle inhibitor through $XDG_RUNTIME_DIR/zoria-awake.json), never your own Suspend.
+//                 The older way to ask, org.freedesktop.ScreenSaver (players, games), is answered too, in the same way.
 //   ScreenCast    xdg-desktop-portal-wlr's, handed on call by call; ours is the question, INDEX's window with the
 //                 name of who asks (zoria-files --choose screen). Refused there, nothing is shared.
 //
@@ -246,6 +247,34 @@ public:
     }
 };
 
+// org.freedesktop.ScreenSaver, which programs asked before there was a portal: the screen stays lit until UnInhibit, or
+// until the program is gone. There is no screen saver to turn on, and locking is not for any program to ask.
+class ScreenSaver : public QDBusVirtualObject {
+public:
+    std::function<uint(const QString&, const QString&, const QString&)> hold;      // the program, why, its name on the bus
+    std::function<void(uint, const QString&)> drop;
+    QString introspect(const QString&) const override {
+        return R"(<interface name="org.freedesktop.ScreenSaver">
+<method name="Inhibit"><arg type="s" name="application_name" direction="in"/><arg type="s" name="reason_for_inhibit" direction="in"/><arg type="u" name="cookie" direction="out"/></method>
+<method name="UnInhibit"><arg type="u" name="cookie" direction="in"/></method>
+<method name="GetActive"><arg type="b" direction="out"/></method>
+<method name="GetActiveTime"><arg type="u" direction="out"/></method>
+<method name="SimulateUserActivity"/></interface>)";
+    }
+    bool handleMessage(const QDBusMessage& msg, const QDBusConnection& bus) override {
+        if (msg.interface() != "org.freedesktop.ScreenSaver" && !msg.interface().isEmpty()) return false;
+        const QVariantList a = msg.arguments();
+        const QString m = msg.member();
+        if (m == "Inhibit" && msg.signature() == "ss") bus.send(msg.createReply(QVariant(hold(a[0].toString(), a[1].toString(), msg.service()))));
+        else if (m == "UnInhibit" && msg.signature() == "u") { drop(a[0].toUInt(), msg.service()); bus.send(msg.createReply()); }
+        else if (m == "GetActive") bus.send(msg.createReply(QVariant(false)));
+        else if (m == "GetActiveTime") bus.send(msg.createReply(QVariant(uint(0))));
+        else if (m == "SimulateUserActivity") bus.send(msg.createReply());
+        else return false;
+        return true;
+    }
+};
+
 class Portal : public QDBusVirtualObject {
 public:
     apptheme::Theme theme = apptheme::load();
@@ -440,22 +469,23 @@ public:
     }
     void inhibit(const QDBusMessage& msg, const QDBusConnection& bus, const QVariantList& a) {
         const QString path = a[0].value<QDBusObjectPath>().path();
-        const uint flags = a[3].toUInt() & (Suspend | Idle);
         letGo(path);
         auto* req = new Request;
         req->closed = [this, path] { letGo(path); };
         QDBusConnection(bus).registerVirtualObject(path, req, QDBusConnection::SingleNode);
+        bus.send(msg.createReply());
+        hold(path, programName(a[1].toString(), path), optionsOf(a[4]).value("reason").toString(), msg.service(), a[3].toUInt() & (Suspend | Idle), req);
+    }
+    void hold(const QString& path, const QString& by, const QString& reason, const QString& service, uint flags, Request* req) {
         Hold h;
-        h.who = programName(a[1].toString(), path);
-        if (h.who.isEmpty()) h.who = "An app";
-        h.why = optionsOf(a[4]).value("reason").toString().simplified().left(120);
-        h.service = msg.service();
+        h.who = by.isEmpty() ? QStringLiteral("An app") : by;
+        h.why = reason.simplified().left(120);
+        h.service = service;
         h.flags = flags;
         h.req = req;
         watchFor(h.service);
         const QString who = h.who, why = h.why.isEmpty() ? QStringLiteral("asked to stay awake") : h.why;
         holds[path] = h;
-        bus.send(msg.createReply());
         if (!flags) return;
         QDBusMessage m = QDBusMessage::createMethodCall("org.freedesktop.login1", "/org/freedesktop/login1", "org.freedesktop.login1.Manager", "Inhibit");
         m << QStringLiteral("idle") << who << why << QStringLiteral("block");
@@ -468,6 +498,28 @@ public:
             w->deleteLater();
         });
         tellAwake();
+    }
+    // the older way: a number is given for it, and only the program that has it can let go
+    ScreenSaver saver;
+    uint cookies = 0;
+    void answerScreenSaver() {
+        for (const QString& d : qEnvironmentVariable("XDG_CURRENT_DESKTOP").split(':'))
+            if (d == "KDE" || d == "GNOME") return;     // theirs to answer
+        saver.hold = [this](const QString& app, const QString& why, const QString& service) {
+            if (!++cookies) ++cookies;
+            QString who = app.simplified().section('/', -1).left(60);          // some give their path
+            const QString known = programName(who, {});
+            hold(QString("/ScreenSaver/%1").arg(cookies), known.isEmpty() ? who : known, why, service, Suspend | Idle, nullptr);
+            return cookies;
+        };
+        saver.drop = [this](uint cookie, const QString& service) {
+            const QString path = QString("/ScreenSaver/%1").arg(cookie);
+            const auto it = holds.find(path);
+            if (it != holds.end() && it->second.service == service) letGo(path);
+        };
+        QDBusConnection bus = QDBusConnection::sessionBus();
+        for (const char* at : {"/ScreenSaver", "/org/freedesktop/ScreenSaver"}) bus.registerVirtualObject(at, &saver, QDBusConnection::SingleNode);
+        bus.registerService("org.freedesktop.ScreenSaver");     // taken already: whoever has it goes on answering
     }
     // An app that wants to know when the session ends: it runs, and nothing here asks before it ends.
     void monitor(const QDBusMessage& msg, const QDBusConnection& bus, const QString& path) {
@@ -726,6 +778,7 @@ int main(int argc, char** argv) {
         fprintf(stderr, "zoria-portal: %s is taken\n", Name);
         return 1;
     }
+    portal.answerScreenSaver();
     portal.tellAwake();                                          // nobody yet, whatever an earlier one left
     return app.exec();
 }

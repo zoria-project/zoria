@@ -274,6 +274,40 @@ class Portal(unittest.TestCase):
                          [[[], []], [["A film/idle/block", "Copying/idle/block"], ["A film"]], [["Copying/idle/block"], []], [[], []]],
                          out + (t / "portal.err").read_text())
 
+    def test_the_older_way_to_ask_is_answered_too(self):
+        (self.tmp / "app.py").write_text(textwrap.dedent("""\
+            import json, sys, time
+            from gi.repository import Gio, GLib
+            NAME = "org.freedesktop.ScreenSaver"
+            def connect():
+                return Gio.DBusConnection.new_for_address_sync(__import__("os").environ["DBUS_SESSION_BUS_ADDRESS"],
+                    Gio.DBusConnectionFlags.AUTHENTICATION_CLIENT | Gio.DBusConnectionFlags.MESSAGE_BUS_CONNECTION, None, None)
+            def call(bus, path, method, args=None):
+                return bus.call_sync(NAME, path, NAME, method, args, None, 0, 5000, None).unpack()
+            def awake():
+                time.sleep(0.3)
+                return sorted([h["who"], h["why"]] for h in json.load(open("run/zoria-awake.json")))
+            a, b = connect(), connect()
+            out = [call(a, "/ScreenSaver", "GetActive")[0]]
+            one = call(a, "/ScreenSaver", "Inhibit", GLib.Variant("(ss)", ("/usr/bin/player", "A  film")))[0]
+            two = call(b, "/org/freedesktop/ScreenSaver", "Inhibit", GLib.Variant("(ss)", ("", "Playing")))[0]
+            out += [one > 0 and two > 0 and one != two, awake()]
+            call(b, "/ScreenSaver", "UnInhibit", GLib.Variant("(u)", (one,)))              # not its own: nothing happens
+            call(b, "/ScreenSaver", "UnInhibit", GLib.Variant("(u)", (99,)))
+            out.append(awake())
+            call(a, "/ScreenSaver", "UnInhibit", GLib.Variant("(u)", (one,)))
+            out.append(awake())
+            b.close_sync()                                                                  # gone without a word
+            out.append(awake())
+            print(json.dumps(out))
+            """))
+        both, last = [["An app", "Playing"], ["player", "A film"]], [["An app", "Playing"]]
+        out = self.session("python3 app.py 2>&1\n", front=False, system=True)
+        self.assertEqual(json.loads(out), [False, True, both, both, last, []])
+        out = self.session("kill %1; sleep 0.3; XDG_CURRENT_DESKTOP=KDE " + str(PORTAL) + " & sleep 1\n"
+                           "gdbus call --session --dest org.freedesktop.DBus --object-path / --method org.freedesktop.DBus.NameHasOwner org.freedesktop.ScreenSaver\n", front=False)
+        self.assertIn("(false,)", out)
+
     def test_the_portal_files_name_the_backend(self):
         portal = (ROOT / "integrations/portal/zoria.portal").read_text()
         self.assertIn("DBusName=org.freedesktop.impl.portal.desktop.zoria", portal)

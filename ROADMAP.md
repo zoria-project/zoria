@@ -2802,8 +2802,11 @@ GLOAM (58, 60) are outside this count.
     suspend that comes by itself waits for that and comes afterwards (`zoria-helper idle due`), except under 10 % of
     battery; your own Suspend never waits. An app that wants the screen lit holds off the lock and the dark screen too
     (`SleepLock.lit`). Tests: `tests/keep_awake.py`, `test_portal.py`, `test_helper.py`.
-    **Still open:** the rest of the list above (Notification, Account); and `org.freedesktop.ScreenSaver`, the older way
-    some programs ask the same thing, which nobody answers here either.
+    **Seventh part, 2026-12-22**: `org.freedesktop.ScreenSaver`, the older way players and games ask the same thing. Nobody
+    answered it; zoria-portal does now, with the same lock and the same list, and only the program that asked can let go.
+    KDE and GNOME keep their own. The session starts the portal at login for it. Works from the next package, after a login.
+    **Still open:** Account (the name and picture an app asks for: GTK's window today). Notification stays with GTK's
+    backend, which hands them to the shell's own list already.
 
 205. **Done (INDEX 6150d22, d775695). INDEX: bigger on Ctrl++, and a key name that says what it is** (the user, 2026-12-20: "trzeba dodać jeszcze
     większe skalowanie na +", after asking what Ctrl++ means). Both in `~/Projects/index`, then `vendor-index.sh`.
