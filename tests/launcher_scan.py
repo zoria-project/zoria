@@ -3,7 +3,7 @@
 applications of the screenshot tests: the card follows the arrow keys, the beam passes once and stops, the lists that need
 the whole width have no card, and switching it off gives the plain list back. The pictures: tests/out/launcher-scan-*.png.
 
-    python3 tests/launcher_scan.py
+    python3 tests/launcher_scan.py [on|off|icons|long]
 """
 import glob
 import json
@@ -39,9 +39,22 @@ def apart(a, b):
     return sum(ImageStat.Stat(ImageChops.difference(a, b)).mean) / 3
 
 
+def apps(work, body):
+    env = fixed_apps(work)
+    if body.__name__ == "long":
+        folder = Path(env["XDG_DATA_HOME"]) / "applications"
+        folder.mkdir(parents=True, exist_ok=True)
+        for i in range(4):
+            (folder / f"long{i}.desktop").write_text(f"[Desktop Entry]\nType=Application\nName=Archive {i} " + "of everything kept since the beginning " * i +
+                                                     "\nGenericName=" + "A cabinet with very many drawers " * (i + 1) + "\nExec=true\n")
+    return env
+
+
 def case(extra, body):
+    if sys.argv[1:] and body.__name__ not in sys.argv[1:]:
+        return
     with tempfile.TemporaryDirectory(prefix="zoria-scan-") as work, \
-            session("GHOST", extra={"config.crtEffects": False, **extra}, env_extra=fixed_apps(work)) as env:
+            session("GHOST", extra={"config.crtEffects": False, **extra}, env_extra=apps(work, body)) as env:
         def ipc(*a):
             return subprocess.run(["qs", "-p", str(ROOT), "ipc", "call", *a], env=env, capture_output=True, text=True, timeout=30).stdout.strip()
 
@@ -122,5 +135,28 @@ def icons(env, ipc, key, shot, typed):
 
 
 case({"config.iconStyle": "theme"}, icons)
+
+
+def long(env, ipc, key, shot, typed):
+    """names and descriptions wider than the list are cut short (that no width loops: test_launcher_row.py)"""
+    ipc("action", "run", "ui:launcher")
+    time.sleep(1.5)
+    typed("archive")
+    shot("long", 1.5)
+    key("Down", "Down", "Down")
+    shot("long-last")
+    for words in ("fi", "archive", "e"):                # shown again with other rows
+        ipc("action", "run", "ui:launcher")
+        time.sleep(0.6)
+        ipc("action", "run", "ui:launcher")
+        time.sleep(0.8)
+        typed(words)
+        time.sleep(0.4)
+    key(*["BackSpace"] * 1)
+    time.sleep(0.5)
+
+
+case({}, long)
+case({"config.launcherScan": False}, long)
 print("launcher scan: all good" if not fails else f"launcher scan: {len(fails)} failed")
 sys.exit(1 if fails else 0)

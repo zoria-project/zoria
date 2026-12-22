@@ -1559,10 +1559,11 @@ PanelWindow {
                             elide: Text.ElideRight
                         }
                         Txt {
+                            id: label
                             anchors.verticalCenter: parent.verticalCenter
                             width: rowItem.kind === "clip" ? rowItem.width - 30 - (preview.visible ? preview.width + 10 : 0)
                                  : (rowItem.kind === "palette" || rowItem.kind === "cmd") ? rowItem.width - 190
-                                 : rowItem.kind === "app" ? (root.scanMode ? Math.min(implicitWidth, rowItem.width - 58 - what.width) : implicitWidth) : rowItem.width - 40
+                                 : rowItem.kind === "app" ? Math.min(labelRoom.wide, rowItem.width - 58 - what.width) : rowItem.width - 40
                             elide: rowItem.kind === "web" || rowItem.kind === "siphon" ? Text.ElideMiddle : Text.ElideRight
                             textFormat: Text.PlainText
                             font.pixelSize: rowItem.kind === "clip" ? Theme.fontSmall : Theme.fontNormal
@@ -1584,12 +1585,15 @@ PanelWindow {
                         }
                     }
 
+                    // the texts' own widths: the implicitWidth of an eliding Text changes with the width it is given, and loops
+                    TextMetrics { id: labelRoom; readonly property real wide: Math.ceil(advanceWidth) + 1; font: label.font; text: rowItem.kind === "app" ? label.text : "" }
+                    TextMetrics { id: whatRoom; readonly property real wide: Math.ceil(advanceWidth) + 1; font: what.font; text: root.scanMode ? what.text : "" }
                     Txt {                                   // beside the card: what it is, at the row's far edge
                         id: what
                         anchors.right: parent.right; anchors.rightMargin: 10
                         anchors.verticalCenter: parent.verticalCenter
                         visible: root.scanMode && rowItem.kind === "app"
-                        width: visible ? Math.min(implicitWidth, rowItem.width * 0.45) : 0
+                        width: visible ? Math.min(whatRoom.wide, rowItem.width * 0.45) : 0
                         text: rowItem.kind === "app" ? (rowItem.modelData.entry.genericName || "") : ""
                         color: rowItem.sel ? Theme.onAccent : Theme.fgDim
                         font.pixelSize: Theme.fontSmall
