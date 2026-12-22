@@ -59,7 +59,8 @@ Singleton {
             out.push({ key: "oom:" + probe.oomKills, short: "OOM", title: "Out of memory",
                        text: "The system stopped " + (probe.oomVictim ? probe.oomVictim : "a program") + " to free memory.", action: "admin" })
         if (Config.alertUnits) {
-            const units = ((probe.failed || {}).system || []).concat(((probe.failed || {}).user || []))
+            // a scope is a program someone started, not a service; one killed for its memory is told above
+            const units = ((probe.failed || {}).system || []).concat(((probe.failed || {}).user || [])).filter(u => !/\.scope$/.test(u))
             if (units.length > 0)
                 out.push({ key: "units:" + units.slice().sort().join(","), short: units.length > 1 ? "FAIL ×" + units.length : "FAIL",
                            title: units.length > 1 ? units.length + " services failed" : "A service failed",
@@ -98,6 +99,12 @@ Singleton {
         let changed = false
         const a = {}
         for (const k in acknowledged) { if (keys.indexOf(k) >= 0) a[k] = acknowledged[k]; else changed = true }
+        // fewer of the services you were told about is no news: the answer holds for the ones that are left
+        const left = keys.find(k => k.startsWith("units:") && !a[k])
+        for (const k in acknowledged) if (left && k.startsWith("units:")) {
+            const told = k.slice(6).split(",")
+            if (left.slice(6).split(",").every(u => told.indexOf(u) >= 0)) { a[left] = acknowledged[k]; changed = true }
+        }
         if (changed) acknowledged = a
         if (active.length === 0) panelOpen = false
     }
