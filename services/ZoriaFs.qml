@@ -792,7 +792,7 @@ Singleton {
         else if (action === "clip:set") Clipboard.setText(target)
         else if (action === "alerts:notify") runCtl("notify " + target)
         else if (action === "weles:open") Quickshell.execDetached(["sh", Quickshell.shellPath("scripts/app.sh"), "weles", "--", target])       // FILE or FILE:LINE
-        else if (action === "index:show") Icons.openFolder(target.replace(/:[1-9]\d*(?::[1-9]\d*)?$/, ""), true)
+        else if (action === "index:show") Icons.openFolder(target, true)       // FILE or FILE:LINE, told apart where the file can be seen
         else if (action === "trawl:search") Panels.run("web", ["--open", target.trim().replace(/\s+/g, " ").slice(0, 500)])
         else if (action === "strata:task") Things.task(String(ev.kind || "text"), target, "")
         else if (action === "scribe:note") Things.note(target, "")

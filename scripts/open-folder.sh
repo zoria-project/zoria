@@ -28,6 +28,12 @@ case "$target" in
     "~") target="$HOME" ;;
 esac
 
+# FILE:LINE or FILE:LINE:COLUMN, as a compiler says it, is the file; a file really named so stays itself
+if [ "$select_mode" = 1 ] && [ ! -e "$target" ]; then
+    _file=$(printf '%s\n' "$target" | sed -E 's/:[1-9][0-9]*(:[1-9][0-9]*)?$//')
+    if [ -e "$_file" ]; then target=$_file; fi
+fi
+
 if [ -z "$fm" ]; then
     cfg="${ZORIA_BASE_CONFIG_HOME:-${XDG_CONFIG_HOME:-$HOME/.config}}/zoria/settings.json"
     if [ -r "$cfg" ]; then
