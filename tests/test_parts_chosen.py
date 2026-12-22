@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-APPS = ["weles", "index", "lacquer", "locket", "trawl", "nox", "raven", "cart"]
+APPS = ["weles", "index", "lacquer", "locket", "trawl", "nox", "siphon", "raven", "cart"]
 
 
 class Chosen(unittest.TestCase):

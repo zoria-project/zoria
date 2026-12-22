@@ -17,7 +17,7 @@ def read(path):
 
 
 class LazyPanels(unittest.TestCase):
-    PANELS = ["MediaPanel", "TimerPanel", "NotesPanel", "NetPanel", "DownloadsPanel", "SchedPanel",
+    PANELS = ["MediaPanel", "TimerPanel", "NotesPanel", "NetPanel", "SchedPanel",
               "CommandsPanel", "SettingsPanel", "WindowPanel", "AdminPanel", "CheatSheet", "TaskList", "Welcome"]
 
     def test_closed_panels_are_not_built(self):

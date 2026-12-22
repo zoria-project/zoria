@@ -14,7 +14,7 @@ class PanelLoad(unittest.TestCase):
     def test_components(self):
         names = sorted(p.stem for p in (ROOT / "modules/panels").glob("*.qml")
                        if "\nFloatingPanel {" in p.read_text())
-        self.assertIn("DownloadsPanel", names)
+        self.assertIn("RavenPanel", names)
         with tempfile.TemporaryDirectory() as tmp:
             config = Path(tmp) / "probe"
             config.mkdir()

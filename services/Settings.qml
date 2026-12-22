@@ -590,7 +590,7 @@ Singleton {
         { group: "BEHAVIOUR", target: "config", key: "clipboardPersist", type: "bool", label: "keep clipboard after app exits" },
         { group: "BEHAVIOUR", target: "config", key: "adminEmbeddedTerminal", type: "bool", label: "native admin PTYs" },
         { group: "BEHAVIOUR", target: "config", key: "timerKeepAwake", type: "bool", label: "countdown keeps the machine awake" },
-        { group: "BEHAVIOUR", target: "config", key: "downloadParallel", type: "int", min: 1, max: 8, label: "parallel downloads" },
+        { group: "BEHAVIOUR", target: "config", key: "downloadParallel", type: "int", min: 1, max: 8, label: "parallel downloads (SIPHON has its own since 2026-12-22, at the foot of its window)", noPreset: true, editorOnly: true },
         { group: "BEHAVIOUR", target: "config", key: "supportNote", type: "bool", label: "a word about support, twice a year", noPreset: true },
         { group: "BEHAVIOUR", target: "config", key: "sonarNewHosts", type: "bool", label: "FATHOM: tell me when a program reaches a host for the first time", noPreset: true },
         { group: "BEHAVIOUR", target: "config", key: "netAlertMbps", type: "real", min: 0, max: 200, step: 1, label: "upload alert (Mb/s, 0 = off)" },
@@ -649,7 +649,7 @@ Singleton {
         { group: "PATHS", target: "config", key: "fileManager", type: "enum", label: "file manager (what Documents, Pictures, FOLDER and the like open in)",
           options: ["zoria-files", "system", "nemo", "dolphin", "thunar", "pcmanfm-qt", "nautilus"], noPreset: true },      // picked, not typed (ROADMAP 72, 84)
         { group: "PATHS", target: "config", key: "notesDir", type: "string", folder: true, label: "notes (~/…)" },
-        { group: "PATHS", target: "config", key: "downloadDir", type: "string", folder: true, label: "downloads (~/…)" },
+        { group: "PATHS", target: "config", key: "downloadDir", type: "string", folder: true, label: "downloads (~/…; SIPHON has its own since 2026-12-22)", noPreset: true, editorOnly: true },
 
     ]
 

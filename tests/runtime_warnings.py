@@ -20,7 +20,7 @@ from shots import ROOT  # noqa: E402
 PRESETS = ["STANDARD", "PORCELAIN", "CIRRUS", "GHOST", "SLAB WORKSPACE"]   # the families of PRESETS D33 that are left
 TOGGLES = ["ui:launcher", "ui:control", "ui:admin", "ui:help", "ui:session", "ui:menu", "ui:scanner", "ui:winmenu", "ui:tasklist", "ui:workspaces", "ui:clipboard", "ui:media",
            "popup-audio", "popup-calendar", "popup-net"]
-PANELS = ["windows", "media", "timer", "notes", "net", "dl", "sched", "commands", "cfg"]
+PANELS = ["windows", "media", "timer", "notes", "net", "sched", "commands", "cfg"]
 KNOWN = re.compile(r"Could not load icon|variable-width|qt\.qpa\.services|Failed to register with host portal|background effect"
                    r"|qt\.svg\.draw: The requested buffer size is too big"
                    # a test session has no sound server of its own (its private runtime directory: tests/privatewl.py), so no PipeWire or PulseAudio

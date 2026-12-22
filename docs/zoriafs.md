@@ -373,11 +373,13 @@ zoria grab list
 ```
 
 `zoria grab 'https://example.org/file.zip'` queues a download immediately.
-Pasting a link into the launcher and choosing **Open in SIPHON** lets you
-review the URL and choose a mode before adding it. In INDEX, copy one HTTP(S)
+So does **Download with SIPHON** in the launcher: paste a link and press Enter.
+For a file, a magnet link or a film's page it is the first row; for any other
+page the browser is first and SIPHON second. To choose a mode or a fragment
+before anything starts, use SIPHON's own window or INDEX: there, copy one HTTP(S)
 link and press Ctrl+Shift+V, or right-click empty space in a folder and choose
 **Open in SIPHON…**. You can also paste the link in the path bar (Ctrl+L)
-and press Enter. These commands prefill the form without starting a download.
+and press Enter. INDEX's commands prefill the form without starting a download.
 Ctrl+V in the file view still pastes files.
 
 For a fragment, choose **CLIP** in AUTO, VIDEO or AUDIO mp3. Enter **FROM**

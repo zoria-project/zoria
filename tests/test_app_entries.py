@@ -37,7 +37,7 @@ class Entries(unittest.TestCase):
     def test_install_names_the_checkout_and_remove_takes_it_all(self):
         with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {"XDG_DATA_HOME": tmp}):
             made = app_entries.install(Path("/opt/somewhere/zoria"))
-            self.assertEqual(len(made), 24)                      # + zoria-settings.desktop (Settings as an application, 7.3)
+            self.assertEqual(len(made), 26)                      # + zoria-settings.desktop (Settings as an application, 7.3)
             self.assertIn("zoria-weles.desktop", app_entries.ENTRIES)
             action = (Path(tmp) / "nemo/actions/zoria-nox.nemo_action").read_text()      # Send to NOX in Nemo (D40)
             for verb in ("lock", "unlock", "sign", "verify"):                   # LOCKET in Nemo: the script, by its full path
@@ -64,7 +64,7 @@ class Entries(unittest.TestCase):
             if shutil.which("desktop-file-validate"):
                 out = subprocess.run(["desktop-file-validate", *map(str, (Path(tmp) / "applications").glob("*.desktop"))], capture_output=True, text=True)
                 self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
-            self.assertEqual(len(app_entries.remove()), 24)
+            self.assertEqual(len(app_entries.remove()), 26)
             self.assertFalse(list(icons.rglob("zoria-weles.*")))
             self.assertEqual(list((Path(tmp) / "applications").iterdir()), [])
 

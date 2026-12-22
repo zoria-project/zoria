@@ -101,6 +101,7 @@ check() {
         bin/zoria-music --eq list | grep -q '"Headphones"'
     rm -rf "$probe"
     [ -x bin/zoria-nox ]
+    [ -x bin/zoria-siphon ]
     [ -x bin/zoria-raven ]
     [ -x bin/zoria-cart ]
     [ -x bin/zoria-portal ]
@@ -140,6 +141,7 @@ package() {
     ln -s /usr/lib/zoria/zoria-music "$pkgdir/usr/bin/lacquer"                # also by its own name, on any desktop
     ln -s /usr/lib/zoria/zoria-locket "$pkgdir/usr/bin/locket"
     install -Dm755 bin/zoria-nox "$pkgdir/usr/lib/zoria/zoria-nox"           # NOX, the local agent (a project of its own, shipped here: vendor/nox)
+    install -Dm755 bin/zoria-siphon "$pkgdir/usr/lib/zoria/zoria-siphon"     # SIPHON, the downloader (a project of its own, shipped here: vendor/siphon)
     install -Dm755 bin/zoria-raven "$pkgdir/usr/lib/zoria/zoria-raven"       # files over the network (Qt Core and Network; openssl makes its certificate)
     install -Dm755 bin/zoria-cart "$pkgdir/usr/lib/zoria/zoria-cart"         # CART's helpers: Steam, files, thumbnails, the pad, MPRIS (Qt Core and D-Bus)
     install -Dm755 bin/zoria-portal "$pkgdir/usr/lib/zoria/zoria-portal"     # xdg-desktop-portal-zoria (ROADMAP 204): the preset's colours, INDEX as the file chooser

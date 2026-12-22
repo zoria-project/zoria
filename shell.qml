@@ -221,7 +221,6 @@ ShellRoot {
     PanelLoader { wanted: Panels.isOpen("timer") && !Panels.hosted("timer"); TimerPanel {} }
     PanelLoader { wanted: Panels.isOpen("notes") && !Panels.hosted("notes"); NotesPanel {} }      // its own process (app.qml)
     PanelLoader { wanted: Panels.isOpen("net") && !Panels.hosted("net"); NetPanel {} }
-    PanelLoader { wanted: Panels.isOpen("dl") && !Panels.hosted("dl"); DownloadsPanel {} }
     PanelLoader { wanted: Panels.isOpen("sched") && !Panels.hosted("sched"); SchedPanel {} }
     PanelLoader { wanted: Panels.isOpen("commands"); CommandsPanel {} }
     PanelLoader { wanted: Panels.isOpen("wires"); PatchbayPanel {} }              // PATCHBAY, the cables (services/Cables.qml)
@@ -558,7 +557,7 @@ ShellRoot {
     }
     IpcHandler {
         target: "hosted"
-        // a hosted application's click on a service the shell holds: HOURGLASS, SIPHON, SONAR, RAVEN (services/HostedMirror.qml)
+        // a hosted application's click on a service the shell holds: HOURGLASS, SONAR, RAVEN (services/HostedMirror.qml)
         function invoke(key: string, fn: string, args: string): bool { return Panels.fromApp(key, fn, args) }
     }
     IpcHandler {
@@ -589,8 +588,7 @@ ShellRoot {
         // A handoff from INDEX fills the form without creating a queue entry.
         function prepare(url: string): string {
             if (url.length > 8192 || !/^https?:\/\/[^\s/?#]+(?:[/?#]\S*)?$/i.test(url)) return "invalid"
-            Downloads.pendingUrl = url
-            Panels.setOpen("dl", true)
+            Downloads.prepare(url)
             return "ready"
         }
         function add(url: string): void { Downloads.add(url, "auto") }

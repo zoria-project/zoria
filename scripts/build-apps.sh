@@ -193,3 +193,26 @@ build_nox() {
     return $rc
 }
 build_nox
+
+# SIPHON, the downloader, is a project of its own (~/Projects/siphon) since 2026-12-22, shipped like LACQUER: from
+# the project beside this checkout (or SIPHON_SRC), else from vendor/siphon (scripts/vendor-siphon.sh). Here it is
+# bin/zoria-siphon, `app.sh siphon`; its window and its queue are one program (SIPHON_ZORIA: with the desktop).
+build_siphon() {
+    [ -z "$only" ] || [ "$only" = siphon ] || return 0
+    [ -z "$chosen" ] || ! left_out siphon || return 0
+    s=${SIPHON_SRC:-}
+    if [ -z "$s" ]; then
+        if [ -z "${ZORIA_PACKAGING:-}" ] && [ -f "$HOME/Projects/siphon/build.sh" ]; then s="$HOME/Projects/siphon"; else s="$root/vendor/siphon"; fi
+    fi
+    [ -f "$s/build.sh" ] || return 0
+    if [ "$stale" = 1 ] && [ -x "$out/zoria-siphon" ]; then
+        newer=$(find "$s/src" "$s/build.sh" -newer "$out/zoria-siphon" 2>/dev/null | head -n 1)
+        [ -z "$newer" ] && return 0
+    fi
+    pkg-config --exists Qt6Widgets Qt6DBus || { echo "build-apps.sh: siphon needs Qt 6 (pkg-config)" >&2; return 1; }
+    tmp=$(mktemp -d)
+    if CXXFLAGS="${CXXFLAGS:-} -DSIPHON_ZORIA" sh "$s/build.sh" "$tmp" >/dev/null; then mv -f "$tmp/siphon" "$out/zoria-siphon"; rc=0; else rc=1; fi
+    rmdir "$tmp" 2>/dev/null || true
+    return $rc
+}
+build_siphon

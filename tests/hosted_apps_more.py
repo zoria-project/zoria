@@ -1,5 +1,5 @@
-"""HOURGLASS, SIPHON, SONAR and RAVEN as applications of their own (ROADMAP Open work 7.4; services/HostedMirror.qml) in a
-private labwc session. Their work stays in the shell (the countdowns, the download queue, SONAR's readings, RAVEN's
+"""HOURGLASS, SONAR and RAVEN as applications of their own (ROADMAP Open work 7.4; services/HostedMirror.qml) in a
+private labwc session. Their work stays in the shell (the countdowns, SONAR's readings, RAVEN's
 engine): each application shows the shell's state and sends its clicks there, so nothing runs twice and the bar's chips
 go on counting.
 
@@ -106,21 +106,6 @@ def main():
         act(pid, "swReset")
         check(wait(lambda: held(pid).get("swRunning") is False), "and the stopwatch resets")
         close_app("timer", pid)
-
-        # ---------------------------------------------------------------- SIPHON
-        ipc("download", "prepare", "https://example.invalid/file.iso")      # INDEX's handoff: the form is filled, nothing queued
-        check(wait(lambda: len(apps()) == 1), "SIPHON: a handed link opens it")
-        pid = apps()[0] if apps() else 0
-        check(wait(lambda: app_call(pid, "key") == "dl"), "and that process is SIPHON")
-        check(wait(lambda: held(pid).get("pendingUrl", "x") == ""), "the panel took the link (and told the shell)")
-        act(pid, "add", "http://127.0.0.1:9/nothing.iso", "file")      # nowhere: it fails at once, nothing leaves the machine
-        check(wait(lambda: [j["status"] for j in held(pid).get("jobs", [])] == ["failed"], 15), "a link added in the application is fetched by the shell (and fails there)")
-        shell_jobs = json.loads(ipc("download", "list") or "[]")
-        check(len(shell_jobs) == 1 and shell_jobs[0]["status"] == "failed", "the shell's queue is the one the application shows")
-        check(not children(pid, "curl|aria2c|yt-dlp"), "the application runs no downloader")
-        act(pid, "clearFinished")
-        check(wait(lambda: held(pid).get("jobs") == []), "CLEAR FINISHED goes to the shell")
-        close_app("dl", pid)
 
         # ---------------------------------------------------------------- SONAR
         pid = open_app("net")

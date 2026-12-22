@@ -34,6 +34,7 @@ ShellRoot {
     function offer(paths) { called = "send:" + paths[0] }
     function open(list, x, y, screen) { actions = list.filter(Boolean) }
     function desktopPathAction(path) { return {label:"Unpin"} }
+    function prepare(url) { pendingUrl = url; opened = "dl" }
     function offered(type) { return false }
     IpcHandler {
         id: download

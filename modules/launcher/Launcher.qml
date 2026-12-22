@@ -14,6 +14,7 @@ import Quickshell.Wayland
 import qs.config
 import qs.services
 import qs.components
+import "links.js" as Links
 
 PanelWindow {
     id: root
@@ -420,9 +421,7 @@ PanelWindow {
                 { kind: "special", name: ":reload  — reload shell", act: "reload" }
             ]).filter(s => q === ":" || (s.find || s.name).indexOf(q) === 0 || (s.alias && s.alias.indexOf(q) === 0))
         }
-        if (/^https?:\/\/[^\s/]+(?:[/?#]\S*)?$/i.test(raw))
-            return [{ kind: "web", name: "Open in browser  ·  " + raw, q: raw },
-                    { kind: "siphon", name: "Open in SIPHON  ·  " + raw, q: raw }]
+        if (Links.isLink(raw)) return Links.results(raw)
         // ---------------- one search over everything
         const hits = []
 
@@ -630,10 +629,7 @@ PanelWindow {
         else if (r.kind === "window") Windows.activate(r.id)
         else if (r.kind === "calc") Quickshell.execDetached(["wl-copy", "--", r.value])
         else if (r.kind === "path") Icons.openFolder(r.path.replace(/^~/, Quickshell.env("HOME") || "~"))
-        else if (r.kind === "siphon") {
-            Downloads.pendingUrl = r.q
-            Panels.setOpen("dl", true)
-        }
+        else if (r.kind === "siphon") Downloads.add(r.q, "auto")      // at once; its row in the bar and its notice say the rest
         else if (r.kind === "web") Panels.run("web", ["--open", r.q])
         else if (r.kind === "clip") Clipboard.copy(r.id)
         else if (r.kind === "locket") Locket.copy(r.item)

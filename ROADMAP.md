@@ -2875,17 +2875,20 @@ GLOAM (58, 60) are outside this count.
     then "wydzielenie siphona i noxa z shella"; NOX is 207).
     - **Done (78dc760). Times.** FROM and TO stand under the link, not behind a CLIP button; the time a link carries
       (`?t=90`, `t=1m30s`, `start=` and `end=`, `#t=10,20`) is offered beside them, never taken unasked; `1m30s`, `90s`
-      and `1:30-2:45` are understood (`services/DownloadRange.js`, `tests/test_siphon_range.py`). Tested on a local
+      and `1:30-2:45` are understood (now `src/rules.hpp` of the program). Tested on a local
       recording; a streaming site is still to be tried.
-    - **A program.** A C++ and Qt window in a repository of its own, vendored here, as in 203 and 207. Today the window is
-      a process of its own already, but Quickshell's, and the queue with its downloaders lives in the shell
-      (`services/Downloads.qml`). It moves into the program, which goes on in the background when its window is closed.
-      The shell keeps the bar's chip and asks the program for its queue; the launcher's link, INDEX's and TRAWL's
-      handoffs, CART's list, PATCHBAY's "a download ended" and DRAGNET's reports reach it the same way.
-    - Without ZORIA: links, the queue and the parts work; yt-dlp, aria2 and curl are used when they are there.
-    - **Kept:** the download folder, how many run at once, and the shortcuts. The panel goes when the program does all it did.
-    Checks: `tests/test_siphon_cancel.sh` and `tests/test_siphon_range.py` against the program, a download that outlives the
-    shell's restart, two programs asking at once, and the shell with the program missing.
+    - **Done (2026-12-22). A program.** SIPHON is a C++ and Qt program of its own (`~/Projects/siphon`, carried here as
+      `vendor/siphon`, built as `bin/zoria-siphon`). The user picked "A + B" of four sketches: a quiet list, a line for each
+      download, and, when the link's site says it is a recording and how long it is, the recording drawn with two ends to
+      pull (or the arrow keys, or the times typed). The queue and its downloaders are the program's: they go on with the
+      window closed and when the shell restarts. It keeps the queue in `$XDG_RUNTIME_DIR/siphon.json` while it runs; the
+      bar's chip, CART, PATCHBAY and ZORIAFS read that (`services/Downloads.qml`), and links, clicks and TRAWL's reports go
+      to it through `siphon --do`, in the order they were said. The old panel is gone.
+    - The download folder and how many run at once are at the foot of its window; it took over what the shell's settings said.
+    - Without ZORIA: all of it works; yt-dlp, ffmpeg, aria2 and curl are used when they are there.
+    Checks: the project's own `test_core.py` and `test_window.py`, `tests/test_siphon_shell.py` (orders in their order, a
+    download that outlives the shell's restart, the program missing) and `tests/test_siphon_vendor.py`. **Open:** a real
+    streaming site, by hand; the project is local only, no public repository yet.
 
 209. **Done 2026-12-22. The rabbit gets a name, and a new tamagotchi** (the user, 2026-12-22: "do roadmapy nazywanie królika … i nowe
     tamagotchi"). Follows the desktop hare of 62, 108, 115, 118, 119 and 149, which stays off by default.

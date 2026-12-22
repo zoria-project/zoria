@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <!-- Copyright (c) 2026 Re-V0, MPL-2.0. Tail Touch over a siphon: one vessel empties into the other. -->
+  <rect width="128" height="128" fill="#000000"/>
+  <g transform="translate(64 45) scale(0.8) translate(-64 -66)" stroke="#241f31" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M23 70 L27 24 L58 44 Z" fill="#f6f5f4"/>
+    <path d="M105 70 L101 24 L70 44 Z" fill="#f6f5f4"/>
+    <path d="M30 58 L31 34 L48 45 Z" fill="#c0bfbc" stroke="none"/>
+    <path d="M98 58 L97 34 L80 45 Z" fill="#c0bfbc" stroke="none"/>
+    <ellipse cx="64" cy="78" rx="45" ry="36" fill="#f6f5f4"/>
+    <ellipse cx="45" cy="72" rx="7" ry="8" fill="#241f31" stroke="none"/>
+    <ellipse cx="83" cy="72" rx="7" ry="8" fill="#241f31" stroke="none"/>
+    <circle cx="47.500" cy="69" r="2.200" fill="#f6f5f4" stroke="none"/>
+    <circle cx="85.500" cy="69" r="2.200" fill="#f6f5f4" stroke="none"/>
+    <path d="M22 84 L36 85 M106 84 L92 85" fill="none" stroke-width="3.500"/>
+    <path d="M60 84 H68 L64 89 Z" fill="#241f31" stroke-width="2.500"/>
+  </g>
+  <!-- the siphon: a tube out of the full vessel, over the rim, into the lower one -->
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M22 84 V106 H56 V84" fill="#000000" stroke="#241f31" stroke-width="7"/>
+    <path d="M24.500 92 H53.500 V104 H24.500 Z" fill="#3584e4"/>
+    <path d="M76 98 V120 H110 V98" fill="#000000" stroke="#241f31" stroke-width="7"/>
+    <path d="M78.500 111 H107.500 V118 H78.500 Z" fill="#3584e4"/>
+    <path d="M22 84 V106 H56 V84 M76 98 V120 H110 V98" stroke="#f6f5f4" stroke-width="3.500"/>
+    <path d="M40 101 V82 Q40 74 48 74 H84 Q92 74 92 82 V108" stroke="#241f31" stroke-width="10"/>
+    <path d="M40 101 V82 Q40 74 48 74 H84 Q92 74 92 82 V108" stroke="#99c1f1" stroke-width="5"/>
+  </g>
+</svg>

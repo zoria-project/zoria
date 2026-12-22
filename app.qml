@@ -16,9 +16,8 @@ ShellRoot {
     LazyLoader { active: app === "strata"; StrataPanel {} }           // STRATA: reads the day the shell records
     LazyLoader { active: app === "sched"; SchedPanel {} }             // ALMANAC
     LazyLoader { active: app === "cfg"; SettingsPanel {} }            // Settings: changes go to the shell (services/Settings.qml)
-    // these four show what the shell holds and send it their clicks (services/HostedMirror.qml; ROADMAP Open work 7.4)
+    // these three show what the shell holds and send it their clicks (services/HostedMirror.qml; ROADMAP Open work 7.4)
     LazyLoader { active: app === "timer"; TimerPanel {} }             // HOURGLASS: the countdowns run in the shell
-    LazyLoader { active: app === "dl"; DownloadsPanel {} }            // SIPHON: the queue and its downloaders are the shell's
     LazyLoader { active: app === "net"; NetPanel {} }                 // SONAR: the shell reads, warns and asks pkexec
     LazyLoader { active: app === "raven"; RavenPanel {} }             // RAVEN: the engine is the shell's
     IpcHandler {
@@ -37,7 +36,7 @@ ShellRoot {
         // STRATA: what played, looked through: "order", "song", "artist", or "" for the day itself; and the words to find by
         function strataMode(mode: string): string { if (mode === "day" || mode === "week") Journal.strataMode = mode; return Journal.strataMode }
         function plays(mode: string, filter: string): string { Journal.playsMode = mode; Journal.playsFilter = filter; return JSON.stringify(Journal.playRows(Journal.view.music || [], mode || "order", filter)) }
-        // HOURGLASS, SIPHON, SONAR, RAVEN: what this application shows of the shell's state, and a click as its panel makes
+        // HOURGLASS, SONAR, RAVEN: what this application shows of the shell's state, and a click as its panel makes
         // it (sent on to the shell; tests/hosted_apps_more.py). `args` is a JSON list, URI-encoded (qs ipc splits at commas).
         function held(): string { const m = mirrored(); return m ? JSON.stringify(m.state) : "" }
         function act(fn: string, args: string): bool {
@@ -53,7 +52,6 @@ ShellRoot {
     function mirrored() {
         const k = Panels.hostKey
         return k === "timer" ? { svc: Timers, state: { timers: Timers.timers, swRunning: Timers.swRunning, laps: Timers.laps }, acts: ["swToggle", "swLap", "swReset", "addText", "clearDone"] }
-             : k === "dl" ? { svc: Downloads, state: { jobs: Downloads.jobs.map(j => ({ id: j.id, url: j.url, status: j.status, tool: j.tool })), pendingUrl: Downloads.pendingUrl }, acts: ["add", "clearFinished"] }
              : k === "net" ? { svc: Sonar, state: { ready: Sonar.ready, hosts: Sonar.hosts.length, selected: Sonar.selected, staged: Sonar.staged.map(x => x.ip) }, acts: ["stage", "unstage", "revert"] }
              : k === "raven" ? { svc: Raven, state: { running: Raven.running, me: Raven.me, pending: Raven.pending, peers: Raven.peers.length }, acts: ["add", "clearPending"] }
              : null

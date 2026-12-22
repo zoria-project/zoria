@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=SIPHON
+GenericName=Downloader
+Comment=Fetches what a link points at: recordings, whole or a part of them, files and torrents
+Exec=sh @ROOT@/scripts/app.sh siphon %u
+Icon=zoria-siphon
+Terminal=false
+Categories=Network;FileTransfer;Qt;
+Keywords=download;video;audio;torrent;yt-dlp;aria2;curl;fetch;
+StartupWMClass=zoria-siphon

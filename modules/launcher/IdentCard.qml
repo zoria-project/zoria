@@ -46,7 +46,8 @@ Box {
         else if (r.kind === "window") out.push(["CLASS", openClass(r.id)], ["STATE", Windows.isMinimized(r.id) ? "minimised" : "open"])
         else if (r.kind === "calc") out.push(["ENTER", "copies it"])
         else if (r.kind === "web" && !/^https?:/i.test(r.q)) out.push(["ENTER", "searches for it"])
-        else if (r.kind === "web" || r.kind === "siphon" || r.kind === "path") out.push(["ENTER", "opens it"])
+        else if (r.kind === "siphon") out.push(["ENTER", "downloads it"])
+        else if (r.kind === "web" || r.kind === "path") out.push(["ENTER", "opens it"])
         if (r.uid) out.push(["LAST RUN", used ? ago(used.last) : "never"])
         if (app) out.push(["OPEN", openWindows.length === 0 ? "no" : openWindows.length + (openWindows.length === 1 ? " window" : " windows")])
         return out

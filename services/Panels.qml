@@ -23,7 +23,7 @@ Singleton {
         { key: "raven", glyph: 0xF15C6, hint: "send files", label: "RAVEN",     alias: "send",      desc: "files to and from your other computers on this network", hosted: true },
         { key: "nox", glyph: 0xF06A9, hint: "local agent",   label: "NOX",       alias: "agent",     desc: "the local agent: its tasks, the files it touches and the flow of its work (separate process)", external: true, app: "nox" },
         { key: "net", glyph: 0xF0437, hint: "network",   label: "FATHOM",    alias: "netmon",    desc: "who your programs talk to, what can be reached, the firewall, live traffic", hosted: true },
-        { key: "dl", glyph: 0xF01DA, hint: "downloads",    label: "SIPHON",    alias: "downloads", desc: "yt-dlp / aria2 / curl queue", hosted: true },
+        { key: "dl", glyph: 0xF01DA, hint: "downloads",    label: "SIPHON",    alias: "downloads", desc: "recordings, whole or a part, files and torrents (separate process)", external: true, app: "siphon" },
         { key: "sched", glyph: 0xF00F0, hint: "schedules", label: "ALMANAC",   alias: "sched",     desc: "systemd timers and cron", hosted: true },
         { key: "commands", glyph: 0xF018D, hint: "control blocks", label: "COMMANDS", alias: "commands", desc: "create, order and remove custom CONTROL blocks" },
         { key: "wires", glyph: 0xF1398, hint: "when this, do that", label: "PATCHBAY", alias: "patchbay", desc: "cables from what happens to what is done: a build ends, a notice shows" },
@@ -105,12 +105,12 @@ Singleton {
     property var hostArgs: ({})
     function setHostArg(key, v) { const a = Object.assign({}, hostArgs); a[key] = String(v); hostArgs = a }
     signal hostCall(string key, string fn, string arg)
-    // HOURGLASS, SIPHON, SONAR and RAVEN hold live work the shell does for them (the countdowns, the downloads, the
+    // HOURGLASS, SONAR and RAVEN hold live work the shell does for them (the countdowns, the
     // readings, the engine): their applications show the shell's state and send their clicks here (IPC "hosted" in
     // shell.qml; services/HostedMirror.qml). Each service says which of its actions it takes.
     function fromApp(key, fn, text) {
         if (hostKey !== "") return false
-        const svc = key === "timer" ? Timers : key === "dl" ? Downloads : key === "net" ? Sonar : key === "raven" ? Raven : null
+        const svc = key === "timer" ? Timers : key === "net" ? Sonar : key === "raven" ? Raven : null
         if (!svc) return false
         let args
         try { args = JSON.parse(decodeURIComponent(text)) } catch (e) { return false }
@@ -119,7 +119,7 @@ Singleton {
     function setBackground(key, v) { if (!!background[key] === !!v) return; const b = Object.assign({}, background); if (v) b[key] = true; else delete b[key]; background = b }
     function isOpen(key) { key = resolve(key); return hostKey !== "" ? key === hostKey && !hostHidden : !!open[key] }
     function entry(key) { return all.find(x => x.key === key) }
-    // external panels (DRAGNET, LOCKET, NOX) are their own processes, driven over their sockets or the session bus
+    // external panels (DRAGNET, LOCKET, NOX, SIPHON) are their own processes, driven over their sockets or the session bus
     function external(key, flag) {
         const p = entry(key)
         if (!p || !p.external) return false
