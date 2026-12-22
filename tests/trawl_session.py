@@ -5,11 +5,14 @@ private window, quitting and coming back, the list under a sign-in field (from a
 never the user's), bookmarks from another browser, and the ways it is called from outside. Pages come from a server of the test's own
 and say what reached them; what TRAWL holds is read from the session it writes down. Pictures: .work/shots/trawl-*.png.
 
-    python3 tests/trawl_session.py [first|tree|keys|buttons|full|pair|dialogs|private|again|sign|notes|bring|port|years|small|news|read|top|two|calls ...]
+    python3 tests/trawl_session.py [first|tree|keys|buttons|full|pair|dialogs|private|again|sign|notes|bring|port|years|small|news|downloads|sound|read|top|two|calls|screens ...]
 """
+import contextlib
 import http.server
 import json
+import os
 import shutil
+import socket
 import socketserver
 import ssl
 import subprocess
@@ -57,6 +60,9 @@ SIGN = """<style>input{position:fixed;left:40px;width:280px;height:30px;border:0
 <form><input id=lowu style="bottom:50px"><input id=lowp type=password style="bottom:8px"></form>"""
 
 FEED = "<link rel=alternate type='application/rss+xml' title='Harbour news' href=/feed.xml>"
+FILES = {"plan": ("plan.pdf", "filename=plan.pdf"), "name": ("raport ąę #1.txt", "filename*=UTF-8''raport%20%C4%85%C4%99%20%231.txt"), "up": (None, 'filename="../../up.txt"'),
+         "program": ("setup.sh", "filename=setup.sh"), "slow": ("slow.zip", "filename=slow.zip"), "cut": ("cut.zip", "filename=cut.zip")}
+CUT = []                                             # not empty: a file is cut off in the middle, and asked for again there is no answer
 NET = {}                                             # pages with a link into the small nets, once their servers run
 TEXT = "<article style='margin-top:200px;font-size:16px'>" + "<p>The hare went over the hill, and the sea was still there when it came back; nobody had moved it, and the moon had not asked.</p>" * 30 + "</article>"
 
@@ -130,6 +136,9 @@ class Pages(http.server.BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(feed)
             return
+        if u.path.startswith("/file/"):
+            self.file(u.path[6:])
+            return
         if u.path == "/cdx/search/cdx":                          # the archive's list of a page's copies
             self.send_response(200)
             self.end_headers()
@@ -151,6 +160,30 @@ for(const i of document.querySelectorAll('input'))i.oninput=()=>say('typed '+i.i
         self.end_headers()
         self.wfile.write(body)
 
+    def file(self, what):
+        """a file to save: whole at once, slowly, or cut off in the middle"""
+        size = 2_000_000 if what in ("slow", "cut") else 30_000
+        if CUT:
+            CUT.append(True)
+            if len(CUT) > 2:                                     # and then the server is not there at all
+                self.connection.shutdown(socket.SHUT_RDWR)
+                return
+        self.send_response(200)
+        self.send_header("Content-Type", "application/octet-stream")
+        self.send_header("Content-Disposition", "attachment; " + FILES[what][1])
+        self.send_header("Content-Length", str(size))
+        self.end_headers()
+        try:
+            for at in range(0, size, 50_000):
+                if what == "cut" and at >= 400_000 and (CUT or wanted.count(self.path) == 1):
+                    self.connection.shutdown(socket.SHUT_RDWR)
+                    return
+                self.wfile.write(b"x" * min(50_000, size - at))
+                if what == "slow":
+                    time.sleep(0.15)
+        except OSError:
+            pass
+
     def log_message(self, *a):
         pass
 
@@ -164,10 +197,11 @@ class Hand:
         self.settings = self.work / "config/dragnet/settings.json"
         # tests ask nobody outside: no filter lists, searches come here, and no other name is even looked up (below)
         self.prefs()
-        self.app = {**env, "HOME": str(self.work / "home"), "TMPDIR": str(self.work), "XDG_DATA_HOME": str(self.work / "data"),
+        # and no sound: the engine is told so, and neither a sound server nor a card is to be found
+        self.app = {**env, "PULSE_SERVER": "unix:/nonexistent", "PIPEWIRE_REMOTE": "/nonexistent", "ALSA_CONFIG_PATH": "/dev/null", "HOME": str(self.work / "home"), "TMPDIR": str(self.work), "XDG_DATA_HOME": str(self.work / "data"),
                     "QT_QPA_PLATFORM": "wayland", "QTWEBENGINE_CHROMIUM_FLAGS": "--disable-gpu --mute-audio --host-resolver-rules=\"MAP old.example 127.0.0.1 , MAP * ~NOTFOUND , EXCLUDE 127.0.0.1\""}
         self.file = self.work / "config/dragnet/state.json"
-        self.proc, self.at = None, (640, 400)
+        self.proc, self.at, self.outputs = None, (640, 400), {}
 
     # ---- the program
     def prefs(self, **more):
@@ -299,8 +333,14 @@ class Hand:
 
     # ---- places in the window (its corner moves; the row at the top is 37 high, the side 249 wide)
     def place(self, x, y, private=False):
-        g = self.view(private)["geometry"]
-        return g["x"] + (x if x >= 0 else g["width"] + x), g["y"] + (y if y >= 0 else g["height"] + y)
+        v = self.view(private)
+        g, o = v["geometry"], self.screens()[v["output-id"]]["geometry"]
+        return o["x"] + g["x"] + (x if x >= 0 else g["width"] + x), o["y"] + g["y"] + (y if y >= 0 else g["height"] + y)
+
+    def screens(self):
+        if not self.outputs:
+            self.outputs = {o["id"]: o for o in wl.wayfire_call(self.env, "window-rules/list-outputs")}
+        return self.outputs
 
     def rows(self):
         """Every row at the side by name, with the middle of it: the lit one is found on the screen, the rest counted from it."""
@@ -887,6 +927,185 @@ def news(h):
     check(until(follows), "the switch in the site panel follows it again", h.shot)
 
 
+def downloads(h):
+    """a file saved: whole, by its name, paused, given up, cut off, a program; what the drawer and SIPHON say of it"""
+    NET["files"] = "".join(f"<a href='/file/{k}' style='position:fixed;left:30px;top:{190 + 45 * i}px;color:#fff;font-size:24px'>{k}</a>" for i, k in enumerate(FILES))
+    folder, calls = h.work / "home/Downloads", Path(h.env["XDG_RUNTIME_DIR"]) / "xdg-open.calls"
+    calls.unlink(missing_ok=True)
+    there = lambda: sorted(f.name for f in folder.glob("*")) if folder.exists() else []  # noqa: E731
+    kept = lambda: json.loads((h.work / "data/dragnet/downloads.json").read_text())["done"] if (h.work / "data/dragnet/downloads.json").exists() else []  # noqa: E731
+    opened = lambda: calls.read_text().splitlines() if calls.exists() else []  # noqa: E731
+
+    def link(what):
+        x, y = h.place(250, 38)
+        h.click(x + 45, y + 205 + 45 * list(FILES).index(what))
+    h.seed([h.tab("files", now=True)])
+    h.start()
+    h.front("files")
+    time.sleep(1)
+    link("plan")
+    check(until(lambda: there() == ["plan.pdf"] and (folder / "plan.pdf").stat().st_size == 30_000), f"a link to a file: it is saved, whole: {there()}", h.shot)
+    link("plan")
+    check(until(lambda: len(there()) == 2 and there()[0].startswith("plan")), f"the same again: beside it, not over it: {there()}", h.shot)
+    link("name")
+    check(until(lambda: "raport ąę #1.txt" in there()), f"by the name the server says: {there()}", h.shot)
+    link("up")
+    time.sleep(1.5)
+    check([f for f in h.work.rglob("*up.txt")] == [f for f in folder.glob("*up.txt")] and len(there()) == 4, f"a name with a way out of the folder stays in it: {there()}", h.shot)
+    listed = lambda: subprocess.run(["qs", "-p", str(ROOT), "ipc", "call", "download", "list"], env=h.env, capture_output=True, text=True).stdout  # noqa: E731
+    check(until(lambda: "raport ąę #1.txt" in listed()), "SIPHON's list in the shell has them too")
+
+    def quiet():                                    # the notices lie over the drawer
+        subprocess.run(["qs", "-p", str(ROOT), "ipc", "call", "notifs", "clear"], env=h.env, capture_output=True)
+        time.sleep(0.6)
+
+    def row(x):                                     # the newest one's, below the day's name: its words, or one of its buttons
+        h.click(*h.place(x, 121))
+    words, last, before_last, keep = -300, -20, -55, -87
+    quiet()
+    h.key("ctrl", "j")
+    time.sleep(0.6)
+    h.shot("downloads")
+    row(words)
+    check(until(lambda: opened() == [str(folder / "up.txt")]), f"a press on a row opens the file: {opened()}", h.shot)
+    row(before_last)
+    check(until(lambda: opened()[-1:] == [str(folder)]), f"and its button the folder: {opened()}", h.shot)
+
+    size = lambda n: sum(f.stat().st_size for f in folder.glob(n + "*"))  # noqa: E731
+    link("slow")
+    until(lambda: size("slow") > 100_000)
+    row(before_last)
+    time.sleep(1)
+    held = size("slow")
+    time.sleep(1.5)
+    h.shot("downloads-paused")
+    check(0 < held == size("slow") < 2_000_000, f"paused: no more comes ({held}, {size('slow')})", h.shot)
+    row(before_last)
+    check(until(lambda: "slow.zip" in there() and size("slow") == 2_000_000, 15), f"go on: it comes whole ({size('slow')})", h.shot)
+    quiet()
+    link("slow")
+    time.sleep(1.2)
+    row(last)
+    check(until(lambda: [k["state"] for k in kept()][:1] == ["cancelled"]) and [n for n in there() if n.startswith("slow")] == ["slow.zip"], f"given up: nothing of it is left: {there()}", h.shot)
+    link("cut")
+    check(until(lambda: "cut.zip" in there() and size("cut") == 2_000_000, 15) and [k["state"] for k in kept()][:1] == ["done"], f"cut off once in the middle: it is asked for again by itself, and is whole: {there()}", h.shot)
+    quiet()
+    CUT.append(True)
+    link("cut")
+    check(until(lambda: [k["state"] for k in kept()][:1] == ["failed"], 25) and "cut (1).zip" not in there(), f"cut off and then no answer ({len(CUT) - 1} times asked): it says so, and is no file that looks whole: {there()}", h.shot)
+    h.shot("downloads-failed")
+    CUT.clear()
+    row(before_last)
+    check(until(lambda: "cut (1).zip" in there() and size("cut (1)") == 2_000_000, 15), f"again: this time it is whole: {there()}", h.shot)
+    link("program")
+    until(lambda: "setup.sh" in there())
+    time.sleep(0.6)
+    quiet()
+    h.shot("downloads-program")
+    n = len(opened())
+    row(words)
+    check(len(opened()) == n and kept()[0]["name"] == "setup.sh" and not kept()[0]["kept"], "a program is not opened by a press on its row", h.shot)
+    row(keep)
+    check(until(lambda: kept()[0]["kept"]), "keep: it is said to be wanted", h.shot)
+    row(words)
+    check(len(opened()) == n, "and even then it is not started from here")
+    h.key("ctrl", "j")
+
+    n = len(kept())
+    h.key("ctrl", "shift", "n")
+    if check(until(lambda: h.view(True)), "a private window", h.shot):
+        time.sleep(0.8)
+        h.key("ctrl", "l")
+        h.type(h.site[7:] + "/files")
+        h.key("enter")
+        h.front("files", True)
+        time.sleep(1)
+        x, y = h.place(250, 38, True)
+        h.click(x + 45, y + 205)
+        check(until(lambda: "plan (2).pdf" in there()), f"a file saved from it is in the folder: {there()}", h.shot)
+        time.sleep(1)
+        check(len(kept()) == n and "plan (2)" not in json.dumps(kept()), "but not in the list that is kept")
+        h.key("ctrl", "shift", "w")
+    h.stop()
+    h.prefs(askWhere=True)
+    h.start()
+    h.front("files")
+    time.sleep(1)
+    before = there()
+    link("plan")
+    check(until(lambda: len(h.views(True)) == 2), "asked where to save: a dialog", h.shot)
+    time.sleep(1)
+    h.shot("downloads-where")
+    h.key("esc")
+    time.sleep(1.5)
+    check(there() == before and len(h.views(True)) == 1, f"Escape: nothing is saved: {there()}", h.shot)
+
+
+@contextlib.contextmanager
+def silent_server(work):
+    """a sound server of the test's own whose only output is a null sink: every device monitor is off, so no card is ever opened"""
+    run = work / "pw"
+    conf = run / "config/wireplumber/wireplumber.conf.d"
+    conf.mkdir(parents=True)
+    run.chmod(0o700)
+    (conf / "90-test.conf").write_text("wireplumber.profiles = {\n  main = {\n" + "".join(f"    {m} = disabled\n" for m in (
+        "monitor.alsa", "monitor.alsa-midi", "monitor.bluez", "monitor.bluez.midi", "monitor.bluez.seat-monitoring", "monitor.v4l2",
+        "monitor.libcamera", "support.dbus", "support.reserve-device")) + "  }\n}\n")
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("PIPEWIRE_", "PULSE_"))}
+    env.update(XDG_RUNTIME_DIR=str(run), PIPEWIRE_RUNTIME_DIR=str(run), DBUS_SESSION_BUS_ADDRESS="disabled:", XDG_CONFIG_HOME=str(run / "config"),
+               XDG_STATE_HOME=str(run / "state"), PULSE_SERVER=f"unix:{run}/pulse/native")
+    procs = []
+    try:
+        for program, there in (("pipewire", run / "pipewire-0"), ("wireplumber", None), ("pipewire-pulse", run / "pulse/native")):
+            procs.append(subprocess.Popen([program], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
+            until(lambda: there and there.exists(), 10 if there else 1.5)
+        subprocess.run(["pw-cli", "create-node", "adapter", "{ factory.name=support.null-audio-sink node.name=dummy media.class=Audio/Sink object.linger=true audio.position=[FL FR] }"],
+                       env=env, capture_output=True, timeout=10)
+        time.sleep(1)
+        yield env
+    finally:
+        for proc in reversed(procs):
+            proc.terminate()
+            proc.wait(5)
+
+
+def sound(h):
+    """a page that sounds: the note at its tab, muted there and by the key. It plays into a null sink, never to a card"""
+    NET["loud"] = "<script>addEventListener('mousedown',()=>{const c=new AudioContext(),o=c.createOscillator();o.connect(c.destination);o.start();say('plays')})</script>"
+    app = dict(h.app)
+    with silent_server(h.work) as pw:
+        pactl = lambda *a: subprocess.run(["pactl", *a], env=pw, capture_output=True, text=True, timeout=10).stdout  # noqa: E731
+        sinks = [line.split("\t")[1] for line in pactl("list", "short", "sinks").splitlines()]
+        cards = pactl("list", "short", "cards").strip()
+        if not check(sinks == ["dummy"] and not cards, f"the only output is the test's null sink: {sinks} {cards}"):
+            return
+        h.app = {**app, "PULSE_SERVER": pw["PULSE_SERVER"], "QTWEBENGINE_CHROMIUM_FLAGS": app["QTWEBENGINE_CHROMIUM_FLAGS"].replace("--mute-audio ", "")}
+        try:
+            h.seed([h.tab("A"), h.tab("loud", now=True)])
+            h.start()
+            h.front("loud")
+            time.sleep(1)
+            spot = [int(v) for v in h.place(249 - 39, 56 + ROW)]             # the note's place in the second row, the lit one
+
+            def note():                             # how many dark points there are where the note is drawn, on the light row
+                im = h.shot("sound").convert("L")
+                return sum(im.getpixel((x, y)) < 128 for x in range(spot[0] - 9, spot[0] + 10) for y in range(spot[1] - 9, spot[1] + 10))
+            none = note()
+            h.click(*h.place(500, 400))
+            check(until(lambda: ("loud", "plays") in said) and until(lambda: pactl("list", "short", "sink-inputs").strip()), "the page plays", h.shot)
+            check(until(lambda: note() > none), f"a note at its tab says so: {none}, {note()}", h.shot)
+            plays = note()
+            h.shot("sound-plays")
+            h.click(*spot)
+            check(until(lambda: note() > plays), f"a press on it: struck through, muted: {plays}, {note()}", h.shot)
+            h.shot("sound-muted")
+            h.key("ctrl", "m")
+            check(until(lambda: note() == plays), f"Ctrl+M: it sounds again: {note()}", h.shot)
+            h.stop()
+        finally:
+            h.app = app
+
+
 def read(h):
     """reading mode and its three looks"""
     h.seed([h.tab("text", now=True)])
@@ -1136,17 +1355,99 @@ def bring(h):
     check(h.front("kept-two"), f"and the field offers them: {h.title()}", h.shot)
 
 
-ALL = [first, tree, keys, buttons, full, pair, dialogs, private, again, sign, notes, bring, port, years, small, news, read, top, two, calls]
+def screens(h):
+    """two screens, the second at 150 %: the window goes there, and all of it that opens opens there"""
+    ids = {o["name"]: i for i, o in h.screens().items()}
+    if not check(len(ids) == 2, f"two screens: {ids}"):
+        return
+    other = ids["HEADLESS-2"]
+
+    def look(name, tag=""):
+        f = SHOTS / f"trawl-screens-{tag or name[-1]}.png"
+        subprocess.run(["grim", "-o", name, str(f)], env=h.env)
+        return Image.open(f).convert("RGB")
+
+    def changed(a, b):                               # how many points differ below the bar
+        d = ImageChops.difference(a, b).convert("L").point(lambda v: 255 if v > 24 else 0)
+        return d.crop((0, 60, d.width, d.height - 60)).histogram()[255]
+
+    def opens(what, tag, do, close=("esc",)):
+        """it shows on the second screen and leaves the first as it was"""
+        one, two = look("HEADLESS-1"), look("HEADLESS-2")
+        do()
+        time.sleep(0.8)
+        here, there = changed(two, look("HEADLESS-2", tag)), changed(one, look("HEADLESS-1", tag + "-first"))
+        check(here > 3000 and there < 1500, f"{what}: on the window's screen, not on the first ({here}, {there})")
+        if close:
+            h.key(*close)
+            time.sleep(0.6)
+    size = lambda: h.view()["geometry"]  # noqa: E731
+    h.seed([h.tab("A", now=True), h.tab("B")])
+    h.start()
+    h.front("A")
+    wl.wayfire_call(h.env, "window-rules/configure-view", {"id": h.view()["id"], "output_id": other, "geometry": {"x": 20, "y": 50, "width": 800, "height": 380}})
+    if not check(until(lambda: h.view()["output-id"] == other), f"the window goes to the second screen: {h.view()['output-id']} {size()}"):
+        return
+    time.sleep(1.5)
+    said.clear()
+    x, y = h.place(250, 38)
+    h.click(x + 300, y + 200)
+    pressed = until(lambda: [w for n, w in said if n == "A" and w.startswith("press")])
+    got = [int(v) for v in pressed[0].split()[1:]] if pressed else []
+    check(got and abs(got[0] - 300) < 4 and abs(got[1] - 200) < 4, f"a press lands where the pointer is: {got}")
+    look("HEADLESS-2", "window")
+    opens("Ctrl+L", "field", lambda: h.key("ctrl", "l"))
+    opens("a tab's menu", "tabmenu", lambda: h.click(*h.place(100, 52), which="BTN_RIGHT"))
+    opens("the page's menu", "pagemenu", lambda: h.click(x + 480, y + 300, which="BTN_RIGHT"))
+    opens("the main menu", "menu", lambda: h.click(*h.place(-143, 18)))
+    before = size()
+    said.clear()
+    h.click(x + 300, y + 250, times=2)
+    o = h.screens()[other]["geometry"]
+    check(until(lambda: size()["width"] >= o["width"] - 1 and size()["height"] >= o["height"] - 1) and h.view()["output-id"] == other, f"full screen fills the second screen: {size()} of {o}")
+    time.sleep(1)
+    look("HEADLESS-2", "full")
+    h.key("esc")
+    check(until(lambda: size() == before) and h.view()["output-id"] == other, f"and back to its place there: {size()}, {before}")
+    time.sleep(0.6)
+    h.key("ctrl", "o")
+    dialog = lambda: [v for v in h.views(True) if v["id"] != h.view()["id"]]  # noqa: E731
+    check(until(dialog) and dialog()[0]["output-id"] == other, f"the open dialog is on the window's screen: {[(v['output-id'], v['geometry']) for v in dialog()]}")
+    time.sleep(1)
+    look("HEADLESS-2", "dialog")
+    g = dialog()[0]["geometry"] if dialog() else {"x": -1, "y": -1, "width": 0, "height": 0}
+    check(g["x"] >= 0 and g["y"] >= 0 and g["x"] + g["width"] <= o["width"] and g["y"] + g["height"] <= o["height"], f"and all of it is to be seen: {g}")
+    h.key("esc")
+    until(lambda: not dialog())
+    h.key("ctrl", "n")
+    check(until(lambda: len(h.views()) == 2) and {v["output-id"] for v in h.views()} == {other}, f"a new window opens beside it, on the same screen: {[(v['output-id'], v['geometry']) for v in h.views()]}")
+    time.sleep(1)
+    look("HEADLESS-2", "two-windows")
+
+
+# parts that need a session with two screens
+WIDE = [screens]
+SECOND = "[output:HEADLESS-2]\nmode = 1280x720@60000\nposition = 1280,0\nscale = 1.5\n"
+ALL = [first, tree, keys, buttons, full, pair, dialogs, private, again, sign, notes, bring, port, years, small, news, downloads, sound, read, top, two, calls]
 
 
 def main():
-    wanted = [f for f in ALL if not sys.argv[1:] or f.__name__ in sys.argv[1:]]
+    chosen = [f for f in ALL + WIDE if not sys.argv[1:] or f.__name__ in sys.argv[1:]]
     SHOTS.mkdir(parents=True, exist_ok=True)
     httpd = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Pages)
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
-    with session("GHOST", extra={"config.crtEffects": False}, plugins_extra=("stipc",)) as env:
-        h = Hand(env, httpd.server_address[1])
-        for part in wanted:
+    for parts, more in (([f for f in chosen if f not in WIDE], {}), ([f for f in chosen if f in WIDE], {"outputs": 2, "ini_extra": SECOND})):
+        if parts:
+            run(parts, httpd.server_address[1], more)
+    httpd.shutdown()
+    print("TRAWL by hand: " + ("all good" if not fails else f"{len(fails)} failed"))
+    return 1 if fails else 0
+
+
+def run(parts, port, more):
+    with session("GHOST", extra={"config.crtEffects": False}, plugins_extra=("stipc",), **more) as env:
+        h = Hand(env, port)
+        for part in parts:
             print(f"-- {part.__name__}", flush=True)
             said.clear()
             try:
@@ -1158,9 +1459,6 @@ def main():
         log = [x for x in (h.work / "trawl.log").read_text(errors="replace").splitlines() if any(k in x for k in ("ASSERT", "Segmentation", "QObject::", "QLayout", "terminate called"))]
         check(not log, "nothing odd in its log" + "".join("\n      " + x for x in log[:5]))
         shutil.copy(h.work / "trawl.log", SHOTS / "trawl.log")
-    httpd.shutdown()
-    print("TRAWL by hand: " + ("all good" if not fails else f"{len(fails)} failed"))
-    return 1 if fails else 0
 
 
 if __name__ == "__main__":
