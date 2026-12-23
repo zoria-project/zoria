@@ -77,7 +77,7 @@ with tempfile.TemporaryDirectory(prefix="zoria-jobs-") as work, \
         time.sleep(0.6)
         wtype("-k", "Return")
         check(wait(mine) is not None, "a make started outside is listed")
-        for _ in range(6):                              # whatever else this computer runs is listed too
+        for _ in range(60):                             # whatever else this computer runs is listed too
             if mine() and mine()["selected"]:
                 break
             wtype("-k", "Down")
