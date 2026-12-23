@@ -23,7 +23,17 @@ static const std::map<std::string, std::string> KEYS = {{"Return", "KEY_ENTER"},
     {"XF86MonBrightnessUp", "KEY_BRIGHTNESSUP"}, {"XF86MonBrightnessDown", "KEY_BRIGHTNESSDOWN"}, {"XF86AudioPlay", "KEY_PLAYPAUSE"},
     {"XF86AudioPause", "KEY_PAUSECD"}, {"XF86AudioNext", "KEY_NEXTSONG"}, {"XF86AudioPrev", "KEY_PREVIOUSSONG"}};
 static const std::vector<std::string> PLUGINS = {"autostart", "command", "decoration", "place", "animate", "blur", "wm-actions", "vswitch", "window-rules",
-    "move", "resize", "grid", "switcher", "scale", "expo", "foreign-toplevel", "ext-toplevel", "session-lock", "idle", "ipc", "ipc-rules", "wsets", "shortcuts-inhibit", "xdg-activation"};
+    "move", "resize", "grid", "switcher", "scale", "expo", "foreign-toplevel", "ext-toplevel", "session-lock", "idle", "ipc", "ipc-rules", "wsets", "shortcuts-inhibit", "xdg-activation", "security-context-v1"};
+// What a program in a sandbox (Flatpak's, which says so to the compositor) is not even told of: pictures of the screen, the
+// list of windows, the clipboard behind its back, typing and pointing for you, surfaces over everything, the lock, the
+// screens' settings. Pasting is wl_data_device and stays; a call shares the screen through the portal, which asks. The
+// plugin's own list lacks the newer names of the same things.
+static const std::vector<std::string> NOT_FOR_SANDBOXES = {
+    "zwlr_screencopy_manager_v1", "ext_image_copy_capture_manager_v1", "ext_output_image_capture_source_manager_v1",
+    "ext_foreign_toplevel_image_capture_source_manager_v1", "zwlr_export_dmabuf_manager_v1", "zwlr_foreign_toplevel_manager_v1", "ext_foreign_toplevel_list_v1",
+    "zwlr_data_control_manager_v1", "ext_data_control_manager_v1", "zwp_virtual_keyboard_manager_v1", "zwlr_virtual_pointer_manager_v1",
+    "zwp_input_method_manager_v2", "zwp_keyboard_shortcuts_inhibit_manager_v1", "zwlr_layer_shell_v1", "ext_session_lock_manager_v1",
+    "zwlr_output_manager_v1", "zwlr_output_power_manager_v1", "zwlr_gamma_control_manager_v1", "wp_security_context_manager_v1"};
 static const std::vector<std::string> OPTIONAL = {"winshadows", "focus-change", "workspace-names"};
 // whole surfaces: only those the size of their glass; a full-screen window with glass in it puts a GlassUnder
 // (components/GlassUnder.qml, "zoria-glass") under that glass instead
@@ -290,6 +300,7 @@ Result render(const js::Value& t, const js::Value& shortcuts, const std::string&
                 L.push_back(std::string("key_focus_") + d + " = <super> KEY_" + k);
         log.push_back("Meta+V toggles tiling for the focused window (simple-tile)");
     }
+    L.insert(L.end(), {"[security-context-v1]", "privileged_protocols = " + joinStr(NOT_FOR_SANDBOXES, ",")});
     L.insert(L.end(), {"[wm-actions]", "toggle_fullscreen = <super> KEY_F"});
     if (focus) {
         L.push_back("[focus-change]");

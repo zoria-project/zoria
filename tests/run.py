@@ -62,6 +62,7 @@ SESSION = [
     ("shot-picker", ["tests/shot_picker.py"], ["wayfire", "foot", "grim", "magick"], 120),
     ("keep-awake", ["tests/keep_awake.py"], ["wayfire", "swayidle"], 120),
     ("settings-start", ["tests/settings_start.py", "3"], ["wayfire"], 120),
+    ("wayfire-guard", ["tests/wayfire_guard.py"], ["wayfire", "wayland-info", "wayland-scanner", "wl-copy", "grim"], 100),
     ("burrow", ["tests/burrow.py"], ["wayfire", "grim", "wtype"], 120),
     ("hare-work", ["tests/hare_work.py"], ["wayfire", "grim", "wtype"], 150),
     ("terminal-apps", ["tests/terminal_apps.py"], ["wayfire", "grim", "alacritty", "gio"], 120),

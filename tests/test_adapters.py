@@ -80,6 +80,12 @@ class WayfireTests(unittest.TestCase):
         text, _ = wayfire.render(tokens("graphite-flow"), [], ROOT, extra_plugins=("winshadows",))
         self.assertIn("[winshadows]", text)
 
+    def test_sandboxes(self):
+        text, _ = wayfire.render(tokens("terminal"), [], ROOT)
+        plugins = text.split("plugins = ")[1].split("\n")[0].split()
+        self.assertIn("security-context-v1", plugins)
+        self.assertIn("ext_data_control_manager_v1", text.split("privileged_protocols = ")[1].split("\n")[0].split(","))
+
     def test_no_duplicate_sections(self):
         text, _ = wayfire.render(tokens("terminal"), [], ROOT)
         sections = [l for l in text.splitlines() if l.startswith("[")]
