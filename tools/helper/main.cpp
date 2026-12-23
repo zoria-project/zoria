@@ -83,6 +83,7 @@ int main(int argc, char** argv) {
     if (part == "wf") return wf::main(args);
     if (part == "idle") return idle::main(args);
     if (part == "paste") return paste::main(args);
+    if (part == "type") return paste::type(args);
     if (part == "styx") return styx::main(args);
     if (part == "agenda") return agenda::main(args);
     if (part == "find") return finder::main(args);

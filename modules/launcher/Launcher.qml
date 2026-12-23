@@ -47,6 +47,24 @@ PanelWindow {
     mask: carry.out ? nowhere : null
     Region { id: nowhere }
 
+    // spoken words (services/Voice.qml) go in where the cursor is, and wait for your Enter; the passwords take none
+    Binding { target: Voice; property: "launcherDeaf"; value: root.locketMode }
+    function spoken(words) {
+        const i = root.classicHome ? classicSearch : input, before = i.text.slice(0, i.selectionStart)
+        const said = (before === "" || /\s$/.test(before) ? "" : " ") + words.replace(/\.$/, "")        // a search has no full stop
+        i.remove(i.selectionStart, i.selectionEnd)
+        i.insert(i.cursorPosition, said)
+        if (i !== input) { input.text = i.text; input.cursorPosition = input.text.length }
+    }
+    function speaking(ev) {                       // Esc throws it away, Enter ends it: neither is the launcher's then
+        if (ev.key === Qt.Key_Escape) Voice.drop()
+        else if (ev.key === Qt.Key_Return || ev.key === Qt.Key_Enter) Voice.finish()
+        else return false
+        ev.accepted = true
+        return true
+    }
+    Connections { target: Voice; function onSaid(words) { root.spoken(words) } }
+
     // what is asked: the typed text, after "~/Folder<TAB>" when the search is inside a folder (FolderLabel.qml)
     property string query: ""
     property string folder: ""
@@ -590,6 +608,7 @@ PanelWindow {
             picked = false
             showJob = Ui.launcherJobs
             Ui.launcherJobs = false
+            if (Voice.waiting !== "") Qt.callLater(() => { const w = Voice.waiting; Voice.waiting = ""; root.spoken(w) })
             allPrograms = false
             appsView = false
             selectedCategory = ""
@@ -921,7 +940,7 @@ PanelWindow {
                     FolderLabel { id: folderLabel; launcher: root; height: parent.height; most: parent.width * 0.5; fontSize: Theme.fontNormal }
                     TextInput {
                         id: input
-                        width: Math.max(0, parent.width - searchPrompt.width - parent.spacing - 12 - (folderLabel.visible ? folderLabel.width + parent.spacing : 0))
+                        width: Math.max(0, parent.width - searchPrompt.width - parent.spacing - 12 - (micButton.visible ? micButton.width + 12 : 0) - (folderLabel.visible ? folderLabel.width + parent.spacing : 0))
                         height: parent.height
                         clip: true
                         autoScroll: true
@@ -952,6 +971,7 @@ PanelWindow {
                         Keys.onReleased: ev => root.carry.keyUp(ev)
                         Keys.onPressed: ev => {
                             const ctrl = ev.modifiers & Qt.ControlModifier
+                            if (Voice.on && root.speaking(ev)) return
                             if (ev.key === Qt.Key_Escape) {
                                 if (root.showJob) root.showJob = false
                                 else if (root.lgMode && lgLoader.item && lgLoader.item.handleEscape()) {}
@@ -1019,6 +1039,7 @@ PanelWindow {
                             }
                         }
                     }
+                    MicButton { id: micButton; height: parent.height; font.pixelSize: Theme.fontLarge }
                 }
             }
 
@@ -1396,7 +1417,7 @@ PanelWindow {
                                     color: root.glassStart ? Qt.alpha(root.paneInk, 0.7) : Theme.fgDim
                                     font: parent.font
                                 }
-                                width: parent.width - searchGlyph.width - parent.spacing - (classicLabel.visible ? classicLabel.width + parent.spacing : 0)
+                                width: parent.width - searchGlyph.width - parent.spacing - (classicMic.visible ? classicMic.width + parent.spacing : 0) - (classicLabel.visible ? classicLabel.width + parent.spacing : 0)
                                 height: parent.height
                                 verticalAlignment: TextInput.AlignVCenter
                                 color: root.glassStart ? root.paneInk : Theme.fg
@@ -1412,6 +1433,7 @@ PanelWindow {
                                 }
                                 Keys.onReleased: ev => root.carry.keyUp(ev)
                                 Keys.onPressed: ev => {
+                                    if (Voice.on && root.speaking(ev)) return
                                     if (ev.key === Qt.Key_Escape) {
                                         if (root.classicHome && root.selectedCategory !== "") root.selectedCategory = ""
                                         else if (root.classicHome && root.allPrograms) root.allPrograms = false
@@ -1433,6 +1455,7 @@ PanelWindow {
                                     }
                                 }
                             }
+                            MicButton { id: classicMic; height: parent.height; font.pixelSize: Theme.fontNormal; ink: root.glassStart ? Qt.alpha(root.paneInk, 0.7) : Theme.fgDim }
                             Txt {
                                 id: searchGlyph
                                 text: "⌕"

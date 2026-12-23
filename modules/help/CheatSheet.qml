@@ -44,6 +44,7 @@ PanelWindow {
                 ["type", "apps, open windows, commands, files by name, arithmetic — Enter runs the top hit"],
                 ["Tab", "on a folder: look only inside it; Backspace leaves (or type ~/Folder and words)"],
                 ["drag", "a file or folder out of the list, into a window: the program gets it, the file stays where it is"],
+                ["the microphone", "held or clicked: speak, the words come into the field and wait for your Enter"],
                 [">", "command palette (>rec, >gif, >timer, >remind …)"],
                 [";", "clipboard history · ;clear wipes it · Shift+Del removes one"],
                 [":", "panels — :tapedeck :tuner :sonar :almanac :scribe …"],

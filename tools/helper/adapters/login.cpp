@@ -237,7 +237,7 @@ static std::string firstWord(const std::string& s) { auto w = splitWs(s); return
 
 std::string label(const keys::Action& a) {
     std::string kind = a.size() > 0 ? a[0].str() : "", what = a.size() > 1 ? py::str(a[1]) : "";
-    if (kind == "qs") {
+    if (kind == "qs" || kind == "hold") {
         if (startsWith(what, "fkey:")) return "function key " + what.substr(5) + " (text-mode presets)";
         if (auto l = find(LABELS, what); l && !l->empty()) return *l;
         if (auto l = find(shellLabels(), what); l && !l->empty()) return *l;

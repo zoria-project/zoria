@@ -3172,3 +3172,13 @@ GLOAM (58, 60) are outside this count.
      battery, during a lock, with reduced motion, behind a fullscreen window, and each has a still frame for the lock screen and the
      login. Measured before one is a default: the time of a frame and the power it takes on the integrated graphics, at a low frame
      rate, since pixel art does not need more. Belongs with the wallpaper program (233), which would show and choose them.
+236. **Done 2026-12-23. Speaking instead of typing** (the user: "ta, koduj pasek na dole, zacznij od noxa", from a mockup of two). A key
+     held, or the microphone in the launcher's field: a strip at the bottom listens and says which window the words go to; let go,
+     they stand there. Pressed for a moment, it listens until Enter; Esc throws it away. Nothing is sent by itself: no Enter is
+     typed, and the launcher waits for yours. NOX's program listens (`zoria-nox --listen`, whisper.cpp with a model of your own),
+     on this computer, and the sound is never on the disk. The words are typed only into the window that was spoken to; with another
+     one in front they go to the clipboard. The lock, password prompts and managers, the settings and LOCKET are not spoken to; a
+     password field inside another program the shell cannot know. `zoria-helper type` types them with keys of its own, any letter
+     (`tools/helper/paste.cpp`); Plasma has no virtual keyboard, there they go to the clipboard. The key is an action, "speak" in
+     TUNER, SHORTCUTS, and has no default yet. Tests: `tests/voice.py` (Wayfire, a stand-in microphone), `tests/test_adapters.py`;
+     Hyprland was checked by hand, labwc and Plasma not.

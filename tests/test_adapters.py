@@ -60,6 +60,22 @@ class HyprlandTests(unittest.TestCase):
         self.assertNotRegex(text, r"SUPER, Return, exec, .*alacritty")
 
 
+    def test_the_speaking_key_is_held_on_every_compositor(self):
+        import json, os, subprocess
+        mine = [{"key": "Meta+M", "action": "voice"}]                      # down: listen, up: write it down (services/Voice.qml)
+        h, _ = hyprland.render(tokens("terminal"), mine, ROOT)
+        self.assertRegex(h, r"bind = SUPER, [mM], exec, .* voice-on")
+        self.assertRegex(h, r"bindr = SUPER, [mM], exec, .* voice-off")
+        w, _ = wayfire.render(tokens("terminal"), mine, ROOT)
+        self.assertRegex(w, r"(?m)^command_voice_on = .* voice-on$")
+        self.assertRegex(w, r"(?m)^release_binding_voice_off = <super> KEY_M$")
+        with tempfile.TemporaryDirectory() as home:
+            (Path(home) / "s.json").write_text(json.dumps(mine))
+            out = subprocess.run([str(ROOT / "bin/zoria-helper"), "type"], input="x", text=True,
+                                 env={**{k: v for k, v in os.environ.items() if k != "WAYLAND_DISPLAY"}, "XDG_RUNTIME_DIR": home})
+        self.assertEqual(out.returncode, 1)                                # no compositor: it says so, and types nowhere
+
+
 class WayfireTests(unittest.TestCase):
     def test_colours_are_float_rgba(self):
         text, _ = wayfire.render(tokens("terminal"), [], ROOT)

@@ -1,6 +1,7 @@
 // paste.cpp — Ctrl+V pressed once in the window that has the keyboard (services/Notifs.qml: an answer put into the chat it
 // belongs to), through the compositor's virtual keyboard. Spoken to the compositor directly, with the keys' own codes:
 // wtype numbers its keys from 1, which is Esc, so Wayfire took its Ctrl+V for Ctrl+Esc.
+//   zoria-helper type       types the words on its stdin there (services/Voice.qml), never an Enter or any other key; the same answers
 //   zoria-helper paste      0: pressed; 3: the compositor has no virtual keyboard (Plasma); 1: anything else
 #include "common.hpp"
 #include "parts.hpp"
@@ -11,7 +12,9 @@
 #include <sys/un.h>
 #include <unistd.h>
 
+#include <algorithm>
 #include <cstdint>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 
@@ -110,8 +113,8 @@ struct Wire {
     }
 };
 
-int main(const std::vector<std::string> &) {
-    Wire w;
+// a keyboard of the compositor's for us; the answers are main's
+static int keyboard(Wire &w) {
     if (!w.open()) return 1;
     std::string a;
     Wire::put(a, REGISTRY);
@@ -132,14 +135,79 @@ int main(const std::vector<std::string> &) {
     Wire::put(a, SEAT);
     Wire::put(a, KEYBOARD);
     w.send(MANAGER, 0, a);
+    return 0;
+}
+static bool layout(Wire &w, const std::string &text, uint32_t callback) {
     const int map = memfd_create("zoria-keymap", MFD_CLOEXEC);
-    if (map < 0 || write(map, KEYMAP, sizeof KEYMAP) != ssize_t(sizeof KEYMAP)) return 1;
-    a.clear();
+    if (map < 0 || write(map, text.c_str(), text.size() + 1) != ssize_t(text.size() + 1)) return false;
+    std::string a;
     Wire::put(a, 1u);                              // XKB_V1
-    Wire::put(a, uint32_t(sizeof KEYMAP));
+    Wire::put(a, uint32_t(text.size() + 1));
     w.send(KEYBOARD, 0, a, map);
+    const bool ok = w.settle(callback);
+    close(map);
+    return ok;
+}
+
+// The words, a letter a key: each letter that occurs gets a key of its own among those that print, so that whatever layout
+// you have, the letters are right, and no key is one a compositor listens for by itself.
+int type(const std::vector<std::string> &) {
+    std::vector<uint32_t> text;
+    const std::string in = helper::readStdin();
+    for (size_t i = 0; i < in.size();) {
+        const unsigned char c = in[i];
+        const int more = c < 0x80 ? 0 : c >> 5 == 6 ? 1 : c >> 4 == 14 ? 2 : c >> 3 == 30 ? 3 : -1;
+        if (more < 0 || i + size_t(more) >= in.size() + (more == 0)) { i++; continue; }
+        uint32_t u = more == 0 ? c : c & (0x3f >> more);
+        for (int k = 1; k <= more; k++) u = u << 6 | (static_cast<unsigned char>(in[i + size_t(k)]) & 0x3f);
+        i += size_t(more) + 1;
+        if (u == '\n' || u == '\t') u = ' ';
+        if (u >= 0x20 && (u < 0x7f || u >= 0xa0)) text.push_back(u);
+    }
+    std::vector<uint32_t> keys;
+    for (auto [from, to] : {std::pair<uint32_t, uint32_t>{2, 13}, {16, 27}, {30, 41}, {43, 53}}) for (uint32_t k = from; k <= to; k++) keys.push_back(k);
+    Wire w;
+    if (const int bad = keyboard(w)) return bad;
     uint32_t callback = LATER, time = 1;
-    if (!w.settle(callback++)) return 1;
+    for (size_t at = 0; at < text.size();) {
+        std::vector<uint32_t> known;
+        size_t end = at;
+        for (; end < text.size(); end++)
+            if (std::find(known.begin(), known.end(), text[end]) == known.end()) { if (known.size() == keys.size()) break; known.push_back(text[end]); }
+        std::string codes, symbols;
+        for (size_t i = 0; i < known.size(); i++) {
+            char u[16];
+            snprintf(u, sizeof u, "U%04X", known[i]);
+            const std::string n = "<Z" + std::to_string(i) + ">";
+            codes += " " + n + " = " + std::to_string(keys[i] + 8) + ";";
+            symbols += " key " + n + " { [ " + u + " ] };";
+        }
+        if (!layout(w, "xkb_keymap {\nxkb_keycodes \"zoria\" { minimum = 8; maximum = 255;" + codes + " };\nxkb_types \"zoria\" { include \"complete\" };\n"
+                       "xkb_compat \"zoria\" { include \"complete\" };\nxkb_symbols \"zoria\" {" + symbols + " };\n};\n", callback++)) return 1;
+        usleep(40000);                             // a program reads the new keys before the first of them
+        for (; at < end; at++) {
+            const uint32_t code = keys[size_t(std::find(known.begin(), known.end(), text[at]) - known.begin())];
+            for (const uint32_t down : {1u, 0u}) {
+                std::string k;
+                Wire::put(k, time += 4);
+                Wire::put(k, code);
+                Wire::put(k, down);
+                w.send(KEYBOARD, 1, k);
+                if (!w.settle(callback++)) return 1;
+                usleep(2500);
+            }
+        }
+        usleep(40000);
+    }
+    w.send(KEYBOARD, 3, "");
+    return w.settle(callback++) ? 0 : 1;
+}
+
+int main(const std::vector<std::string> &) {
+    Wire w;
+    if (const int bad = keyboard(w)) return bad;
+    uint32_t callback = LATER, time = 1;
+    if (!layout(w, KEYMAP, callback++)) return 1;
     const auto key = [&](uint32_t code, uint32_t down, uint32_t mods) {
         std::string k, m;
         Wire::put(k, time += 10);

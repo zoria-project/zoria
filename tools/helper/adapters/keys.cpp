@@ -26,7 +26,7 @@ std::vector<std::pair<std::string, Action>> merged(const js::Value& user) {
     for (auto& b : user.a) {
         std::string k = b["key"].str(), a = b["action"].str();
         if (k.empty() || a.empty() || !b["key"].truthy() || !b["action"].truthy()) continue;
-        Action act = startsWith(a, "cmd:") ? Action{js::Value("exec"), js::Value(a.substr(4))} : Action{js::Value("qs"), js::Value(a)};
+        Action act = startsWith(a, "cmd:") ? Action{js::Value("exec"), js::Value(a.substr(4))} : a == "voice" ? Action{js::Value("hold"), js::Value(a)} : Action{js::Value("qs"), js::Value(a)};
         bool found = false;
         for (auto& [kk, aa] : table) if (kk == k) { aa = act; found = true; }
         if (!found) table.push_back({k, act});

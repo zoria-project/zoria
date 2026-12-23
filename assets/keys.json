@@ -1,5 +1,5 @@
 {
- "_comment": "The one default keybinding set (PRESETS 0.14), rendered by every compositor adapter. Action kinds: [\"qs\", id] = shell action over IPC; [\"exec\", command]; [\"wm\", name, arg?] = compositor-native; [\"media\", command]. Buttons: [button, press, release].",
+ "_comment": "The one default keybinding set (PRESETS 0.14), rendered by every compositor adapter. Action kinds: [\"qs\", id] = shell action over IPC; [\"exec\", command]; [\"wm\", name, arg?] = compositor-native; [\"media\", command]; [\"hold\", id] = shell action id-on when the key goes down, id-off when it comes up. Buttons: [button, press, release].",
  "keys": [
   [
    "Meta+Space",

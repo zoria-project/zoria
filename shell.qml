@@ -215,6 +215,7 @@ ShellRoot {
     Timer { interval: 1200; running: Settings.loaded && !launcherLoader.wanted; onTriggered: launcherLoader.wanted = true }
     Connections { target: Ui; function onLauncherChanged() { if (Ui.launcher && !launcherLoader.item) { launcherLoader.wanted = true; launcherLoader.active = true } } }
     PanelLoader { wanted: Ui.help; CheatSheet {} }
+    PanelLoader { wanted: Voice.phase !== ""; linger: 30000; VoiceStrip {} }         // what you say, on its way into a field
     PanelLoader { wanted: Ui.session; linger: 30000; SessionScreen {} }
     PanelLoader { wanted: Ui.menu; linger: 60000; EverythingMenu {} }
     PanelLoader { wanted: Scan.wanted; linger: 60000; ScanOverlay {} }        // the window scanner and the window menu
@@ -317,6 +318,7 @@ ShellRoot {
         function safeState(): string { return JSON.stringify({ safe: Settings.safe, notice: Settings.safeNotice, aside: Settings.safeAside, preset: Config.presetName }) }
         function safeRestore(): void { Settings.safeRestore() }
         function safeKeep(): void { Settings.safeKeep() }
+        function voiceState(): string { return JSON.stringify({ phase: Voice.phase, into: Voice.into, trouble: Voice.trouble, latched: Voice.latched, bars: Voice.levels.length }) }      // tests/voice.py
         function launcherState(): string { return JSON.stringify({ asked: Ui.launcher, built: !!launcherLoader.item, shown: !!launcherLoader.item && launcherLoader.item.visible, folder: launcherLoader.item ? launcherLoader.item.folder : "" }) }
         function scanState(): string { return JSON.stringify({ scanner: Ui.scanner, wanted: Scan.wanted, ready: Scan.ready, pending: Scan.pendingFocused, backend: Scan.backend, target: Scan.target, menuFor: Scan.menuFor, menuOutput: Scan.menuOutput, menuX: Scan.menuX, menuY: Scan.menuY, focusedOutput: Scan.focusedOutput, can: Scan.can, windows: Scan.windows.map(w => ({ id: w.id, app: w.app, output: w.output, x: w.x, y: w.y, w: w.w, h: w.h, pid: w.pid, cpu: w.cpu, focused: w.focused, ws: w.ws, floating: w.floating, pinned: w.pinned })), heaviest: Scan.heaviest ? Scan.heaviest.id : "" }) }
         function scanAct(key: string, id: string, arg: string): void { const w = Scan.find(id); if (w) Scan.run(key, w, arg === "" ? undefined : arg) }

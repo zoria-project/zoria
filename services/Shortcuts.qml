@@ -44,6 +44,7 @@ Singleton {
             { id: "ui:control", label: "CONTROL — control center" },
             { id: "ui:admin", label: "admin panel" },
             { id: "ui:clipboard", label: "clipboard history" },
+            { id: "voice", label: "speak: held, your words come where you write" },
             { id: "ui:media", label: "media popup" },
             { id: "ui:overview", label: "window overview" },
             { id: "ui:grid", label: "desktops as a grid" },
@@ -209,6 +210,10 @@ Singleton {
         const arg = a.slice(a.indexOf(":") + 1)
         if (a.startsWith("fkey:")) { FKeys.press(parseInt(arg, 10)); return }            // Super+F1..F10: the apps of the DOS key bar
         if (a.startsWith("panel:")) { Panels.toggle(arg); return }
+        if (a === "voice-on") { Voice.down(); return }                        // a key held (assets/keys.json, "hold")
+        if (a === "voice-off") { Voice.up(); return }
+        if (a === "voice") { Voice.down(); Voice.up(); return }               // KDE, where a key has no way up: press, speak, press
+        if (a === "ui:session" && Voice.on) { Voice.drop(); return }          // Esc with Super still held
         if (a.startsWith("switch:")) { Ui.switchStep(arg === "prev" ? -1 : 1); return }          // the Alt+Tab list
         if (a.startsWith("cmd:")) { Quickshell.execDetached(["sh", "-c", arg]); return }
         if (a === "shot:ocr") { Quickshell.execDetached(["sh", Quickshell.shellPath("scripts/ocr.sh")]); return }
