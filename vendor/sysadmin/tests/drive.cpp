@@ -162,6 +162,24 @@ int main(int argc, char** argv) {
         size(60, full, 7 * cell(least).height() + 9);
         ok(has("the plain one"), "too low for the smallest: the plain one");
 
+        // a logo higher than the frame: without it the frame has a file of its own, no higher than itself
+        const QString fw = cache + "/fetch-frame.jsonc", fb = cache + "/fetch-bare.jsonc";
+        auto get = [](const QString& n) { QFile f(n); f.open(QIODevice::ReadOnly); return f.readAll(); };
+        auto set = [](const QString& n, const QByteArray& b) { QFile f(n); f.open(QIODevice::WriteOnly); f.write(b); };
+        const QByteArray usual = get(fw), blank = R"({"type":"custom","format":" "},)";
+        set(fw, QByteArray(usual).replace("\"modules\":[", "\"modules\":[" + blank + blank));
+        size(30, full, 7 * cell(least).height() + 10);
+        ok(has("the plain one"), "a frame made as high as its logo is too high for a low window");
+        QByteArray own = QByteArray(usual).replace("// 50 30", "// 30 30");
+        own.replace(own.indexOf("{\"logo\":"), own.indexOf("\"display\"") - own.indexOf("{\"logo\":"), "{\"logo\":null,");
+        set(fb, own);
+        size(30, full, 7 * cell(full).height() + 10);
+        ok(is(false, full), "with a file of its own it fits there, in letters as everywhere");
+        size(50, full, 400);
+        ok(is(true, full), "and where there is room the logo is there");
+        QFile::remove(fb), set(fw, usual);
+        size(20, full, 400), has("the plain one");                      // so that the next one is asked for anew
+
         // dragged slowly there and back, with rests in between
         size(60, full, 400);
         ok(is(true, full), "with room again, the whole one");

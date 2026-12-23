@@ -39,6 +39,7 @@ Singleton {
     readonly property string configTarget: target.slice(0, target.lastIndexOf("/")) + "/fetch.jsonc"      // fish's fastfetch takes it while it is there
 
     readonly property string frameTarget: target.slice(0, target.lastIndexOf("/")) + "/fetch-frame.jsonc"
+    readonly property string bareTarget: target.slice(0, target.lastIndexOf("/")) + "/fetch-bare.jsonc"      // the frame alone, where the logo has no room
     property string framed: ""
     property int gpus: 1                                     // two of them get a line each
 
@@ -48,9 +49,9 @@ Singleton {
         return rgb(named[name] !== undefined ? named[name] : Qt.color(name))
     }
     function ink(name) { return "\x1b[38;2;" + tone(name) + "m" }
-    function frame() {
+    function frame(withLogo) {
         const look = entry.look || hare.look
-        return Frame.config({ layout: look.layout, frame: look.frame, bar: look.bar, gpus: gpus, logo: logoFile.text(), logoCommand: "cat '" + target.replace(/'/g, "'\\''") + "'",
+        return Frame.config({ layout: look.layout, frame: look.frame, bar: look.bar, gpus: gpus, logo: logoFile.text(), logoCommand: withLogo ? "cat '" + target.replace(/'/g, "'\\''") + "'" : "",
             inks: { edge: tone(look.edge || "fgFaint"), key: tone(look.key || "accentInk"), dim: tone("fgDim"), off: tone("fgFaint") } })
     }
     function render(text, colors) {
@@ -61,15 +62,15 @@ Singleton {
         if (target === "") return
         if (!Config.presetFetch || !entry || logoFile.path === "" || !logoFile.loaded) {
             // also once after a start: files from a run that had it on must not outlive it
-            if (written !== "" || !cleared) { Quickshell.execDetached(["rm", "-f", target, configTarget, frameTarget]); written = ""; framed = ""; cleared = true }
+            if (written !== "" || !cleared) { Quickshell.execDetached(["rm", "-f", target, configTarget, frameTarget, bareTarget]); written = ""; framed = ""; cleared = true }
             return
         }
         // the copy's fallback hare is the shell's own, not one in your ~/.config/fastfetch
         if (configSource.loaded && written === "")
             put(configTarget, configSource.text().split('$XDG_CONFIG_HOME/fastfetch/hare.txt').join(Quickshell.shellPath("integrations/fastfetch/hare.txt")))
-        const text = render(logoFile.text(), entry.colors), around = frame()
+        const text = render(logoFile.text(), entry.colors), around = frame(true)
         if (text !== written) { put(target, text); written = text }
-        if (around !== framed) { put(frameTarget, around); framed = around }
+        if (around !== framed) { put(bareTarget, frame(false)); put(frameTarget, around); framed = around }
     }
     // colours settle a moment after a preset is applied
     Timer { id: soon; interval: 400; onTriggered: root.write() }

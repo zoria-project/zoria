@@ -74,11 +74,12 @@ complete -c zaiac -w zoria
 # used as it is. A --config / -c of yours always wins, and so does a fastfetch function of your own (config.fish
 # comes after conf.d).
 # In a terminal it is the framed one, fetch-frame.jsonc, whose first line says how many columns it needs, with the logo
-# and without; a narrower terminal, a pipe, the text console or options of yours get the plain one.
+# and without (then fetch-bare.jsonc, the frame alone); a narrower terminal, a pipe, the text console or options of yours get the plain one.
 if command -q fastfetch
     function fastfetch --wraps fastfetch --description "fastfetch; the preset's fetch while it is on (ZORIA)"
         set -l preset "$HOME/.cache/zoria/fetch.jsonc"
         set -l frame "$HOME/.cache/zoria/fetch-frame.jsonc"
+        set -l alone "$HOME/.cache/zoria/fetch-bare.jsonc"
         if test (count $argv) -eq 0; and test -r "$frame"; and isatty stdout; and test "$TERM" != linux; and set -q COLUMNS
             set -l full 0
             set -l bare 0
@@ -88,7 +89,11 @@ if command -q fastfetch
                     command fastfetch --config "$frame"
                     return
                 else if test $COLUMNS -ge $bare
-                    command fastfetch --config "$frame" --logo none
+                    if test -r "$alone"
+                        command fastfetch --config "$alone"
+                    else
+                        command fastfetch --config "$frame" --logo none
+                    end
                     return
                 end
             end

@@ -76,11 +76,11 @@ class Files(unittest.TestCase):
         self.assertEqual(run("-c", "mine.jsonc"), "-c mine.jsonc")       # a config of yours named wins
 
 
-def frame(name, gpus=2):
+def frame(name, gpus=2, logo=True):
     """The framed config of a preset, as the shell writes it (services/fetchFrame.js), and its first line."""
     e = json.loads((LOGOS / "logos.json").read_text())["logos"][name]
     spec = {**{k: e["look"][k] for k in ("layout", "frame", "bar")}, "gpus": gpus, "logo": (LOGOS / e["file"]).read_text(),
-            "logoCommand": f"sed 's/\\$[0-9]//g' '{LOGOS / e['file']}'", "inks": {k: "1;2;3" for k in ("edge", "key", "dim", "off")}}
+            "logoCommand": f"sed 's/\\$[0-9]//g' '{LOGOS / e['file']}'" if logo else "", "inks": {k: "1;2;3" for k in ("edge", "key", "dim", "off")}}
     code = ("const vm=require('vm'),fs=require('fs'),c=vm.createContext({});"
             "vm.runInContext(fs.readFileSync(process.argv[1],'utf8').replace('.pragma library',''),c);process.stdout.write(c.config(JSON.parse(process.argv[2])))")
     text = subprocess.run(["node", "-e", code, str(ROOT / "services/fetchFrame.js"), json.dumps(spec)], capture_output=True, text=True, check=True).stdout
@@ -122,6 +122,18 @@ class Frames(unittest.TestCase):
                     if m["type"] != "title":
                         self.assertEqual(row[col:col + 4].strip(), "", f"{name}: {m['type']} is written over something: {row!r}")
                 self.assertEqual(sum(m["type"] == "gpu" for m in conf["modules"]), gpus)
+
+    def test_without_its_logo_it_is_only_as_high_as_the_frame(self):
+        height = lambda text: next(i for i, m in enumerate(json.loads(text.split("\n", 1)[1])["modules"]) if "\x1b7" in m["format"])
+        for name in self.names:
+            for gpus in (1, 2):
+                whole, alone = frame(name, gpus), frame(name, gpus, logo=False)
+                bare = whole.split("\n", 1)[0].split()[2]
+                self.assertEqual(alone.split("\n", 1)[0], f"// {bare} {bare}", name)
+                self.assertIsNone(json.loads(alone.split("\n", 1)[1])["logo"], name)
+                self.assertLessEqual(height(alone), 19, name)
+                self.assertLessEqual(height(alone), height(whole), name)
+        self.assertLess(height(frame("REDLINE", logo=False)), height(frame("REDLINE")))        # its logo is the higher one
 
     def test_the_usual_terminal_of_80_columns_shows_all_but_the_widest_logo(self):
         for name in self.names:
@@ -176,6 +188,9 @@ class Frames(unittest.TestCase):
             return next((l.strip()[4:].replace(str(cache) + "/", "") for l in r.stdout.splitlines() if "RAN" in l), r.stdout + r.stderr)
         self.assertEqual(run(80), "--config fetch-frame.jsonc")
         self.assertEqual(run(79), "--config fetch-frame.jsonc --logo none")
+        (cache / "fetch-bare.jsonc").write_text("// 48 48\n{}\n")
+        self.assertEqual(run(79), "--config fetch-bare.jsonc")
+        self.assertEqual(run(80), "--config fetch-frame.jsonc")
         self.assertEqual(run(47), "--config fetch.jsonc")
         self.assertEqual(run(120, tty=False), "--config fetch.jsonc")                       # a pipe
         self.assertEqual(run(120, term="linux"), "--config fetch.jsonc")                    # the text console

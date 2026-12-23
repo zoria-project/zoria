@@ -135,17 +135,26 @@ public:
     // 8 pixels), then the plain one, then fastfetch's own. room: the columns and lines there would be with letters this high.
     static Fetch fetchFor(const std::function<QSize(int)>& room, int letters) {
         const QString dir = QDir::homePath() + "/.cache/zoria/";
-        QFile f(dir + "fetch-frame.jsonc");
-        if (room && f.open(QIODevice::ReadOnly)) {
+        struct Frame { int full = 0, bare = 0, lines = 0; QString file; };
+        auto read = [&dir](const char* name) {
+            Frame r;
+            QFile f(dir + name);
+            if (!f.open(QIODevice::ReadOnly)) return r;
             static const QRegularExpression needs("^// ([1-9]\\d{0,3}) ([1-9]\\d{0,3})\\s*$");
             const auto m = needs.match(QString::fromUtf8(f.readLine(64)));
             // it draws all its lines, then goes back up to each place: on a screen too low for them it would fall apart
-            int lines = 0;
-            for (const QJsonValue& x : QJsonDocument::fromJson(f.readAll())["modules"].toArray()) { if (x["type"].toString() != "custom" || x["format"].toString().contains("\x1b\x37")) break; ++lines; }
-            if (m.hasMatch() && lines)
-                for (int i : {1, 2})
-                    for (int h = letters; h == letters || h >= std::max(8, (letters * (i == 1 ? 8 : 7) + 9) / 10); --h)
-                        if (const QSize r = room(h); r.height() > lines + 1 && r.width() >= m.captured(i).toInt()) return {QString(" --config \"$F\"") + (i == 2 ? " --logo none" : ""), f.fileName(), h};
+            for (const QJsonValue& x : QJsonDocument::fromJson(f.readAll())["modules"].toArray()) { if (x["type"].toString() != "custom" || x["format"].toString().contains("\x1b\x37")) break; ++r.lines; }
+            if (m.hasMatch() && r.lines) r.full = m.captured(1).toInt(), r.bare = m.captured(2).toInt(), r.file = f.fileName();
+            return r;
+        };
+        if (const Frame whole = room ? read("fetch-frame.jsonc") : Frame{}; !whole.file.isEmpty()) {
+            // the frame alone has a file of its own, as low as the frame is; an older ZORIA has only the other, as high as the logo
+            const Frame own = read("fetch-bare.jsonc"), &alone = own.file.isEmpty() ? whole : own;
+            for (const bool logo : {true, false})
+                for (int h = letters; h == letters || h >= std::max(8, (letters * (logo ? 8 : 7) + 9) / 10); --h) {
+                    const Frame& use = logo ? whole : alone;
+                    if (const QSize r = room(h); r.height() > use.lines + 1 && r.width() >= (logo ? use.full : use.bare)) return {QString(" --config \"$F\"") + (!logo && own.file.isEmpty() ? " --logo none" : ""), use.file, h};
+                }
         }
         if (QFileInfo(dir + "fetch.jsonc").isReadable()) return {" --config \"$F\"", dir + "fetch.jsonc", letters};
         return {{}, {}, letters};

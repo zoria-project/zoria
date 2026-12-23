@@ -271,10 +271,10 @@ columns, in a pipe or on the text console you get the plain list.
 
 The logos, their colours and the frames are in `integrations/fastfetch/logos` (`logos.json`).
 The shell writes the current preset's logo to `~/.cache/zoria/fetch-logo.txt`
-(`services/FetchLogo.qml`), with the framed config (`fetch-frame.jsonc`) and
-the plain one (`fetch.jsonc`) beside it. While Settings → Colours and themes → **the preset's fetch** is on, `fastfetch`
+(`services/FetchLogo.qml`), with the framed config (`fetch-frame.jsonc`), the
+frame alone for where the logo has no room (`fetch-bare.jsonc`) and the plain one (`fetch.jsonc`) beside it. While Settings → Colours and themes → **the preset's fetch** is on, `fastfetch`
 in fish and the admin panel's OVERVIEW run with that config, even when you have
-one of your own. Turned off, all three files go and your own `~/.config/fastfetch` is
+one of your own. Turned off, all of them go and your own `~/.config/fastfetch` is
 used as it is (or the hare, without one). Your own config is never written to,
 and a `--config` of yours always wins.
 

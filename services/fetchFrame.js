@@ -112,11 +112,12 @@ const WIDTH = { card: 46, plates: 48, spine: 37 }
 const BAR = { card: 12, plates: 16, spine: 8 }
 
 // spec: { layout, frame, bar, inks: {edge, key, dim: "r;g;b"}, logo (its text), logoCommand, gpus }
+// Without a logo (no logoCommand) it is only as high as the frame, for a window too low for the logo.
 // The first line of the file says how wide it is, with the logo and without: fish's fastfetch goes by that.
 function config(spec) {
     const layout = LAYOUTS[spec.layout] ? spec.layout : "card", chars = BARS[spec.bar] || BARS.slant
     const page = LAYOUTS[layout](FRAMES[spec.frame] || FRAMES.round, spec.gpus || 1)
-    const lines = plain(spec.logo || "").replace(/\n+$/, "").split("\n")
+    const lines = plain(spec.logoCommand ? spec.logo || "" : "").replace(/\n+$/, "").split("\n")
     const cols = Math.max(...lines.map(l => l.length)), GAP = 3
     // the lower of the two is as high as the whole; the other stands in the middle of it
     const down = Math.max(0, Math.floor((lines.length - page.rows.length) / 2)), logoDown = Math.max(0, Math.floor((page.rows.length - lines.length) / 2))
@@ -135,8 +136,8 @@ function config(spec) {
             + (s.fact.type === "title" ? "\x1b[1m" : "") + s.fact.format + (s.fact.after ? "\x1b[0;" + ink("dim") + "m" + s.fact.after : "") + "\x1b[0m\x1b8" }))
     }
     modules.push(text("\x1b8"))                                         // the prompt comes right under the frame
-    return "// " + (cols + GAP + WIDTH[layout]) + " " + WIDTH[layout] + "\n" + JSON.stringify({
-        logo: { type: "command-raw", source: spec.logoCommand, padding: { top: logoDown, right: GAP } },
+    return "// " + (spec.logoCommand ? cols + GAP + WIDTH[layout] : WIDTH[layout]) + " " + WIDTH[layout] + "\n" + JSON.stringify({
+        logo: spec.logoCommand ? { type: "command-raw", source: spec.logoCommand, padding: { top: logoDown, right: GAP } } : null,
         display: {
             separator: "", disableLinewrap: true,
             size: { maxPrefix: "GB", ndigits: 0 },
