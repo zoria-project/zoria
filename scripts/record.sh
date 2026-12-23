@@ -1,13 +1,14 @@
 #!/bin/sh
-# record.sh — screen recording and GIFs on KWin Wayland.
+# record.sh — screen recording and GIFs.
 #
-#   record.sh backend                       -> gsr | spectacle | none
-#   record.sh run <mode> <file> <fps> <audio 0|1>
+#   record.sh backend                       -> wlroots | gsr | spectacle | none
+#   record.sh run <mode> <file> <fps> <audio 0|1> [place]
+#        place, in ZORIA's own sessions: an output's name for a screen, "x,y WxH" for a region or a window
 #        runs in the FOREGROUND so the shell owns it (services/Rec.qml): a TERM is turned
 #        into an INT for the recorder, which is what makes it finalise the file cleanly.
 #   record.sh gif <in> <out> [start] [duration] [width] [fps]
 #
-# KWin implements no wlr-screencopy, so wf-recorder and friends are out. What works here is
+# On Wayfire, Hyprland and labwc wf-recorder does it. KWin implements no wlr-screencopy, so wf-recorder and friends are out. What works here is
 # gpu-screen-recorder through the desktop portal (best: proper start/stop, small files), and
 # Spectacle's own recorder as a fallback — that one you stop from its notification/tray.
 set -u
@@ -32,16 +33,21 @@ run)
     file=${3:-$HOME/Videos/zoria.mp4}
     fps=${4:-60}
     audio=${5:-0}
+    place=${6:-}
     mkdir -p "$(dirname "$file")"
     b=$(backend)
     case "$b" in
     wlroots)
-        set -- -f "$file" -r "$fps"
+        # -D: every frame, not only those where something changed. Without it a still region gave a file with no picture
+        # at all, and a recording ended at its last movement
+        set -- -D -f "$file" -r "$fps"
         if [ "$mode" = region ] || [ "$mode" = window ]; then
-            geometry=$(slurp) || exit 0
-            set -- "$@" -g "$geometry"
+            [ -n "$place" ] || place=$(slurp) || exit 0            # run by hand
+            set -- "$@" -g "$place"
+        elif [ -n "$place" ]; then set -- "$@" -o "$place"
         fi
-        [ "$audio" = "1" ] && set -- "$@" --audio
+        # what the speakers play: a bare --audio is the default input, which is the microphone
+        [ "$audio" = "1" ] && set -- "$@" --audio-backend=pulse --audio=@DEFAULT_MONITOR@
         wf-recorder "$@" & pid=$!
         trap 'kill -INT "$pid" 2>/dev/null' TERM INT
         wait "$pid"

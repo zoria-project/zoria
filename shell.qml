@@ -170,7 +170,7 @@ ShellRoot {
         // 7.2: the status island's chips as the bar shows them, moving one, and a click on a block of a panel of yours
         function statusChips(): string { return JSON.stringify(bars.instances.length ? bars.instances[0].chipsShown() : []) }
         function moveChip(chip: string, by: int): void { DeskWidgets.moveChip(chip, by) }
-        function barFrame(): string { const b = bars.instances[0]; return b ? JSON.stringify({ edge: b.edge, w: b.width, h: b.height, keeps: b.keeps, thick: b.thick }) : "{}" }
+        function barFrame(): string { const b = bars.instances[0]; return b ? JSON.stringify({ edge: b.edge, w: b.width, h: b.height, keeps: b.keeps, thick: b.thick, transient: b.transientVisible }) : "{}" }
         function panelBlock(id: string, kind: string): string { const p = userPanels.instances.find(x => x.panelId === id); return JSON.stringify(p ? p.blockRect(kind) : null) }
         function panelClick(id: string, kind: string): bool { const p = userPanels.instances.find(x => x.panelId === id); return !!p && p.clickBlock(kind) }
         function panelPopup(id: string): string { const p = userPanels.instances.find(x => x.panelId === id); return JSON.stringify({ popup: Ui.popup, from: Ui.popupFrom, shown: p ? p.shownPopup() : "", anchor: Ui.anchorOf("calendar"), area: p ? DeskWidgets.panelAreas[p.modelData] || null : null }) }
@@ -780,7 +780,7 @@ ShellRoot {
         function stop(): void { Rec.stop() }
         function toggle(mode: string): void { Rec.toggle(mode) }
         function gif(spec: string): void { Rec.gifCommand(spec) }
-        function state(): string { return Rec.active ? "recording " + Rec.elapsed + "s" : "idle (" + Rec.backend + ")" }
+        function state(): string { return Rec.active ? "recording " + Rec.elapsed + "s" : Rec.asking !== "" ? "choosing" : "idle (" + Rec.backend + ")" }
     }
     IpcHandler {
         target: "night"

@@ -68,7 +68,7 @@ Singleton {
     property var barModules: ["launcher", "workspaces", "overview", "media",
         "cpu", "mem", "gpu", "temp", "timer", "downloads", "awake",
         "net", "bt", "vol", "mic", "bat", "kbd",
-        "clip", "shot", "nite", "rec", "game", "tray", "panels", "admin", "control", "clock"]      // also: "session" (your name: lock, log out, shut down)
+        "clip", "shot", "nite", "game", "tray", "panels", "admin", "control", "clock"]      // also: "session" (your name: lock, log out, shut down)
     function barHas(name) { return barModules.indexOf(name) >= 0 }
     // the bar's groups, left to right (ROADMAP Open work 7.2; modules/bar/Bar.qml arrange()); a group left out keeps its default place
     readonly property var barGroups: ["launcher", "workspaces", "media", "tasks", "load", "transient", "status", "tail"]
