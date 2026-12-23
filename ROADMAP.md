@@ -3222,3 +3222,7 @@ GLOAM (58, 60) are outside this count.
      and the shell stayed on the dead one: an old track, a still wave, no notifications and no tray, and a reload does not help.
      Now `zoria-helper bus-watch` (`tools/helper/bus.cpp`) sleeps on a connection of its own; once a new bus answers, the shell
      quits and the session starts it again, but not while the screen is locked or a recording runs. Test: `tests/bus_return.py`.
+243. **Done 2026-12-24. No watcher of the windows stays behind when the shell loads anew** (the user: "popraw też te stare procesy
+     śledzące okna"). The session has SIGPIPE ignored, so `zoria-helper wf state-watch` and its like went on writing to nobody; about
+     thirty had gathered in one evening. They wait in `waitInput` (`tools/helper/common.cpp`) now, which ends them once nobody reads
+     them. Test: `tests/test_helper.py`, class Watchers.

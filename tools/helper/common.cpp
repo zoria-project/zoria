@@ -236,6 +236,16 @@ int spawn(const std::vector<std::string>& argv, bool detached) {
     return pid;
 }
 
+bool waitInput(int fd, int ms) {
+    pollfd p[2] = {{fd, POLLIN, 0}, {STDOUT_FILENO, 0, 0}};
+    while (true) {
+        int n = poll(p, 2, ms);
+        if (n < 0 && errno == EINTR) continue;
+        if (p[1].revents & (POLLERR | POLLHUP | POLLNVAL)) _exit(0);
+        return n > 0;
+    }
+}
+
 int connectUnix(const std::string& path) {
     if (path.empty() || path.size() >= sizeof(sockaddr_un::sun_path)) return -1;
     int fd = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);

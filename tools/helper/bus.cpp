@@ -17,6 +17,8 @@
 #include <cstdio>
 #include <cstring>
 
+using namespace helper;
+
 namespace bus {
 
 static std::string decoded(const std::string& s) {          // %2F and the like, as the D-Bus specification writes addresses
@@ -83,17 +85,6 @@ static std::string hello() {
     return m;
 }
 
-// waits for something to read; false when the shell that reads our words is gone (or the time is up)
-static bool readable(int fd, int ms) {
-    pollfd p[2] = {{fd, POLLIN, 0}, {STDOUT_FILENO, 0, 0}};
-    while (true) {
-        int n = poll(p, 2, ms);
-        if (n < 0 && errno == EINTR) continue;
-        if (p[1].revents & (POLLERR | POLLHUP | POLLNVAL)) _exit(0);
-        return n > 0;
-    }
-}
-
 // a connection that the bus has taken in, or -1
 static int join() {
     int fd = reach();
@@ -101,9 +92,9 @@ static int join() {
     std::string uid = std::to_string(getuid()), hex;
     for (char c : uid) { char b[3]; snprintf(b, sizeof b, "%02x", c); hex += b; }
     char buf[4096];
-    if (say(fd, std::string(1, '\0') + "AUTH EXTERNAL " + hex + "\r\n") && readable(fd, 5000)) {
+    if (say(fd, std::string(1, '\0') + "AUTH EXTERNAL " + hex + "\r\n") && waitInput(fd, 5000)) {
         ssize_t n = recv(fd, buf, sizeof buf, 0);
-        if (n > 2 && !memcmp(buf, "OK", 2) && say(fd, "BEGIN\r\n" + hello()) && readable(fd, 5000) && recv(fd, buf, sizeof buf, 0) > 0) return fd;
+        if (n > 2 && !memcmp(buf, "OK", 2) && say(fd, "BEGIN\r\n" + hello()) && waitInput(fd, 5000) && recv(fd, buf, sizeof buf, 0) > 0) return fd;
     }
     close(fd);
     return -1;
@@ -122,7 +113,7 @@ int main(const std::vector<std::string>&) {
         if (had) { puts("again"); fflush(stdout); }
         had = true;
         char buf[4096];
-        while (readable(fd, -1) && recv(fd, buf, sizeof buf, 0) > 0) {}
+        while (waitInput(fd) && recv(fd, buf, sizeof buf, 0) > 0) {}
         close(fd);
     }
 }

@@ -39,6 +39,9 @@ int spawn(const std::vector<std::string>& argv, bool detached = false);   // det
 
 // a unix socket: connect, send all, read until the peer closes (Hyprland) or a framed reply (Wayfire)
 int connectUnix(const std::string& path);
+// waits until fd can be read; false when the time is up (ms, -1: never). A process that only tells somebody things ends
+// here when nobody reads its words any more: the session has SIGPIPE ignored, so writing into nothing would not end it.
+bool waitInput(int fd, int ms = -1);
 bool sendAll(int fd, const std::string& data);
 bool recvExact(int fd, std::string& out, size_t n);
 std::string recvAll(int fd);

@@ -3,10 +3,12 @@ supervisor, in C++ so that no Python process sits in a session. What it reads, w
 refuses, how it is wired. The live paths run in private sessions (tests/scanner.py, tests/sonar_panel.py)."""
 import json
 import os
-import subprocess
 import shutil
+import socket
+import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
 from pathlib import Path
@@ -615,6 +617,64 @@ class Agenda(unittest.TestCase):
         out = jhelper("agenda", "--from", "2026-12-20", "--days", 31, tmp / "a.ics")["events"]
         for i, (r, (_, want)) in enumerate(rules.items()):
             self.assertEqual([e["start"][:10] for e in out if e["title"] == str(i)], want, r)
+
+
+class Watchers(unittest.TestCase):
+    """A watcher whose shell loaded anew ends by itself, though the session has SIGPIPE ignored and nothing happens
+    that it would print (29 of them had gathered in one evening, 2026-12-23)."""
+
+    def test_nobody_reads_it_any_more(self):
+        with tempfile.TemporaryDirectory(prefix="zoria-watch-") as d:
+            path = str(Path(d) / "wayfire.sock")
+            server = socket.socket(socket.AF_UNIX)
+            server.bind(path)
+            server.listen(8)
+            held = []
+
+            def answer(c):
+                try:
+                    while True:
+                        head = c.recv(4, socket.MSG_WAITALL)
+                        if len(head) < 4:
+                            return
+                        c.recv(int.from_bytes(head, "little"), socket.MSG_WAITALL)
+                        c.sendall((2).to_bytes(4, "little") + b"[]")
+                except OSError:
+                    pass
+
+            def serve():
+                while True:
+                    try:
+                        c = server.accept()[0]
+                    except OSError:
+                        return
+                    held.append(c)
+                    threading.Thread(target=answer, args=(c,), daemon=True).start()
+
+            threading.Thread(target=serve, daemon=True).start()
+            env = {**os.environ, "WAYFIRE_SOCKET": path, "DBUS_SESSION_BUS_ADDRESS": f"unix:path={d}/none"}
+            watchers = {}
+            try:
+                for name in (("wf", "state-watch"), ("wf", "front-watch"), ("wf", "watch", "view-mapped"), ("bus-watch",)):
+                    watchers[name] = subprocess.Popen(["sh", "-c", "trap '' PIPE; exec \"$@\"", "sh", str(HELPER), *name], env=env,
+                                                      stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+                time.sleep(1)
+                for name, p in watchers.items():
+                    self.assertIsNone(p.poll(), f"{name} waits while it is read")
+                    p.stdout.close()
+                for name, p in watchers.items():
+                    try:
+                        p.wait(3)
+                    except subprocess.TimeoutExpired:
+                        self.fail(f"{name} stayed behind")
+            finally:
+                for p in watchers.values():
+                    if p.poll() is None:
+                        p.kill()
+                    p.wait()
+                server.close()
+                for c in held:
+                    c.close()
 
 
 class Wiring(unittest.TestCase):

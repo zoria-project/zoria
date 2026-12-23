@@ -110,7 +110,7 @@ static void watchEvents(const std::vector<std::string>& events, const std::funct
     req.set("method", "window-rules/events/watch").set("data", data);
     if (!sendAll(fd, frame(js::dump(req)))) { close(fd); return; }
     std::string body;
-    while (readFrame(fd, body))
+    while (waitInput(fd) && readFrame(fd, body))          // a shell that loaded anew leaves no watcher behind
         if (!each(body)) break;
     close(fd);
 }
