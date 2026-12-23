@@ -29,7 +29,7 @@ Singleton {
             const d = new Date()
             d.setSeconds(0, 0)
             d.setHours(hour, minute)
-            if (d.getTime() <= Date.now()) d.setDate(d.getDate() + 1)
+            if (d.getTime() <= Date.now()) { d.setDate(d.getDate() + 1); d.setHours(hour, minute) }       // the clocks may change that night
             return d.getTime()
         }
         const ms = Timers.parseDuration(s)

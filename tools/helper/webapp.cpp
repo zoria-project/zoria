@@ -105,8 +105,9 @@ static std::string add(const std::string& name, const std::string& rawUrl) {
         writeFileAtomic(profile + "/chrome/userChrome.css", USER_CHROME);
         command = "\"" + exe + "\" --no-remote --profile \"" + profile + "\" --name " + wmClass + " --class " + wmClass + " \"" + url + "\"";
     }
+    for (size_t p = 0; (p = command.find('%', p)) != std::string::npos; p += 2) command.insert(p, 1, '%');       // % is a field code in Exec
     std::string entry = desktopFile(key), clean = trim(name);
-    std::replace(clean.begin(), clean.end(), '\n', ' ');
+    std::replace_if(clean.begin(), clean.end(), [](unsigned char c) { return c < 32; }, ' ');
     makeDirs(entry.substr(0, entry.rfind('/')));
     writeFileAtomic(entry, "[Desktop Entry]\nType=Application\nName=" + clean + "\nComment=Web app: " + url + "\nExec=" + command + "\nIcon=" + fetchIcon(url, key) +
                                "\nStartupWMClass=" + wmClass + "\nCategories=Network;WebApp;\nX-ZORIA-WebApp=" + url + "\n");

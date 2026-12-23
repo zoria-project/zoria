@@ -25,7 +25,7 @@ Singleton {
     Process {
         running: true
         command: ["sh", "-c", "[ -d \"$1/zoria-extras/lockscreen\" ] || [ ! -d \"$1/gits-unix-extras/lockscreen\" ] || echo old", "sh", root.config]
-        stdout: StdioCollector { onStreamFinished: if (text.trim() === "old") root.dir = root.config + "/gits-unix-extras/lockscreen" }
+        stdout: StdioCollector { onStreamFinished: if (text.trim() === "old") { root.dir = root.config + "/gits-unix-extras/lockscreen"; if (!Compositor.nativeSession) { check.running = false; check.running = true } } }
     }
     property bool installed: false
 
@@ -61,7 +61,7 @@ Singleton {
     Process {
         id: check
         running: !Compositor.nativeSession
-        command: ["sh", "-c", "[ -d " + JSON.stringify(root.dir) + " ] && echo yes || echo no"]
+        command: ["sh", "-c", "[ -d \"$1\" ] && echo yes || echo no", "sh", root.dir]
         stdout: StdioCollector {
             onStreamFinished: {
                 root.installed = text.trim() === "yes"

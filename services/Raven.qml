@@ -52,6 +52,7 @@ Singleton {
         case "proceed": proceed(a[0]); break
         case "cancel": cancel(a[0]); break
         case "forget": forget(a[0]); break
+        case "shareDrive": shareDrive(a[0]); break
         default: return false
         }
         return true

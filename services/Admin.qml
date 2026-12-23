@@ -85,10 +85,11 @@ Singleton {
             return
         }
         write("act", "$ " + cmd + "   (" + Config.terminal + ")")
-        Quickshell.execDetached([Config.terminal, "-e", "sh", "-c", cmd + "; echo; printf '[ENTER] close'; read _"])
+        Quickshell.execDetached(termWords().concat(["-e", "sh", "-c", cmd + "; echo; printf '[ENTER] close'; read _"]))
     }
 
     // ------------------------------------------------------------------ helpers for category files
+    function termWords() { return String(Config.terminal || "xterm").trim().split(/\s+/) }       // "foot --server" is a program and its option
     function q(s) { return "'" + String(s).replace(/'/g, "'\\''") + "'" }
     function sudo(cmd, owner) { return (owner && owner === user) ? cmd : "pkexec " + cmd }
     function scopeFlag() { return opt.scope === "user" ? " --user" : "" }
@@ -386,7 +387,7 @@ Singleton {
         // typed by you, in your shell's syntax: straight into your SHELL pane
         if (AdminTerm.available) { AdminTerm.switchTo("user"); AdminTerm.send("user", cmd, true); AdminTerm.tty.focus(); return }
         // fallback log without a tty: TUIs open a terminal, sudo gets a password dialog
-        if (Jobs.interactive(cmd)) { Quickshell.execDetached([Config.terminal, "-e", Jobs.userShell, "-c", cmd]); return }
+        if (Jobs.interactive(cmd)) { Quickshell.execDetached(termWords().concat(["-e", Jobs.userShell, "-c", cmd])); return }
         Jobs.run(cmd, "", true)
     }
 

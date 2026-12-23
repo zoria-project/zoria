@@ -85,7 +85,7 @@ Item {
                          desc: r.entry.comment || r.entry.id, icon: r.entry.icon, cls: r.entry.id, entry: r.entry }
             if (r.kind === "file")
                 return { kind: "file", name: r.file.name, sub: r.file.place, desc: r.file.dir ? "Folder" : r.file.program ? "A program: Enter shows it in its folder" : QuickLook.sizeText(r.file.size),
-                         icon: r.file.dir ? "folder" : "text-x-generic", cls: "" }
+                         icon: r.file.dir ? "folder" : "text-x-generic", cls: "", path: String(r.path) }
             if (r.kind === "path") {
                 const full = r.path.replace(/^~/, Quickshell.env("HOME") || "~")
                 return { kind: "path", name: r.name, sub: full, desc: "Local filesystem entry", icon: "folder", cls: "", path: full }
@@ -656,7 +656,7 @@ Item {
 
                     // File actions when inspecting a filesystem path
                     ColumnLayout {
-                        visible: !!(root.currentInspector && root.currentInspector.kind === "path")
+                        visible: !!(root.currentInspector && (root.currentInspector.kind === "path" || root.currentInspector.kind === "file"))
                         Layout.fillWidth: true
                         spacing: 4
                         Btn {

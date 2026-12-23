@@ -197,12 +197,12 @@ static void trace(const std::string& host) {
     std::vector<Hop> hops;
     if (which("traceroute")) {
         static const std::regex re("^\\s*(\\d+)\\s+(\\S+)(?:\\s+([\\d.]+)\\s*ms)?");
-        auto out = split(run({"traceroute", "-n", "-q", "1", "-w", "1", "-m", "24", host}, 60000), '\n');
+        auto out = split(run({"traceroute", "-n", "-q", "1", "-w", "1", "-m", "24", "--", host}, 60000), '\n');
         for (size_t i = 1; i < out.size(); i++) { std::smatch m; if (std::regex_search(out[i], m, re)) hops.push_back({atoi(m[1].str().c_str()), m[2], m[3]}); }
     } else if (which("tracepath")) {
         static const std::regex re("^\\s*(\\d+)\\??:\\s+(\\S+)\\s+(?:([\\d.]+)ms)?");
         std::map<int, Hop> best;
-        for (auto& l : split(run({"tracepath", "-n", "-m", "24", host}, 60000), '\n')) {
+        for (auto& l : split(run({"tracepath", "-n", "-m", "24", "--", host}, 60000), '\n')) {
             std::smatch m;
             if (std::regex_search(l, m, re) && m[2] != "[LOCALHOST]") {
                 int n = atoi(m[1].str().c_str());

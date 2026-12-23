@@ -80,6 +80,7 @@ Singleton {
             const p = s.split(":").map(Number)
             return (p.length === 3 ? p[0] * 3600 + p[1] * 60 + p[2] : p[0] * 60 + p[1]) * 1000
         }
+        if (!/^(\d+(\.\d+)?\s*(h|m|s)[a-z]*\s*)+(\d+)?$/.test(s)) return 0       // "5m tea" is no time: nothing is set by half a word
         let ms = 0, matched = false
         const re = /(\d+(?:\.\d+)?)\s*(h|m|s)/g
         let m
@@ -124,8 +125,11 @@ Singleton {
     function plus(t, ms) {
         if (mirror.forward("plus", [t.id, ms])) return
         const c = Object.assign({}, t)
-        if (c.paused) c.left += ms; else c.endsAt += ms
-        c.duration += ms
+        const left = Math.max(0, c.paused ? c.left : c.endsAt - Date.now()) + ms
+        if (left <= 0) return                                   // no less than nothing
+        if (c.paused) c.left = left; else c.endsAt = Date.now() + left
+        c.duration = Math.max(left, c.duration + ms)
+        c.done = false                                          // more time: it runs again
         update(c)
     }
     function remove(t) { if (mirror.forward("remove", [t.id])) return; timers = timers.filter(x => x.id !== t.id) }

@@ -31,7 +31,10 @@ if [ -d "$f" ]; then
     printf '{"kind":"folder","mime":"inode/directory","size":%s,"name":"%s","pages":0,"duration":0,"preview":"","text":"%s"}\n' "$n" "$(json "$name")" "$(json "$list")"
     exit 0
 fi
-size=$(stat -c %s -- "$f" 2>/dev/null || echo 0)
+# a pipe, a socket or a device is named and never read: reading one waits for ever
+[ -f "$f" ] || { printf '{"kind":"other","mime":"%s","size":0,"name":"%s","pages":0,"page":1,"duration":0,"preview":"","text":""}\n' "$(json "$(file -Lb --mime-type -- "$f" 2>/dev/null)")" "$(json "$name")"; exit 0; }
+number() { case "$1" in ''|*[!0-9]*) echo "$2" ;; *) echo "$1" ;; esac; }
+size=$(stat -Lc %s -- "$f" 2>/dev/null || echo 0)
 mime=$(file -Lb --mime-type -- "$f" 2>/dev/null || echo application/octet-stream)
 key=$(printf '%s|%s|%s' "$(realpath -- "$f")" "$size" "$(stat -c %Y -- "$f" 2>/dev/null)" | sha1sum | cut -c1-20)
 kind=other; pages=0; duration=0; preview=""; text=""
@@ -41,7 +44,7 @@ case "$mime" in
     image/*) kind=other ;;
     application/pdf)
         kind=pdf
-        pages=$(pdfinfo -- "$f" 2>/dev/null | awk '/^Pages:/ { print $2; exit }'); pages=${pages:-1}
+        pages=$(pdfinfo -- "$f" 2>/dev/null | awk '/^Pages:/ { print $2; exit }'); pages=$(number "$pages" 1)
         [ "$page" -gt "$pages" ] && page=$pages
         [ "$page" -lt 1 ] && page=1
         preview="$cache/$key-p$page.png"
@@ -51,7 +54,7 @@ case "$mime" in
         fi ;;
     video/*)
         kind=video
-        duration=$(ffprobe -v error -show_entries format=duration -of csv=p=0 -- "$f" 2>/dev/null | cut -d. -f1); duration=${duration:-0}
+        duration=$(ffprobe -v error -show_entries format=duration -of csv=p=0 -- "$f" 2>/dev/null | cut -d. -f1); duration=$(number "$duration" 0)
         preview="$cache/$key.png"
         if [ ! -s "$preview" ]; then
             mkdir -p "$cache"
@@ -60,7 +63,7 @@ case "$mime" in
         fi ;;
     audio/*)
         kind=audio
-        duration=$(ffprobe -v error -show_entries format=duration -of csv=p=0 -- "$f" 2>/dev/null | cut -d. -f1); duration=${duration:-0} ;;
+        duration=$(ffprobe -v error -show_entries format=duration -of csv=p=0 -- "$f" 2>/dev/null | cut -d. -f1); duration=$(number "$duration" 0) ;;
     *)
         enc=$(file -Lb --mime-encoding -- "$f" 2>/dev/null)
         case "$mime:$enc" in

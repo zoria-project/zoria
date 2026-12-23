@@ -259,21 +259,21 @@ Singleton {
         if (pendingDate === "") return
         const text = pendingEntry, day = pendingDate
         pendingDate = ""
-        entryDirMaker.then = () => {
-            writer.path = root.entryDir + "/" + day + ".md"
-            writer.setText(text)
+        entryDirMaker.then = entryDirMaker.then.concat([() => {              // two days in a row: both are written
+            const w = entryWriter.createObject(root, { path: root.entryDir + "/" + day + ".md" })
+            w.setText(text)
             root.known = Object.assign({}, root.known, { [day]: true })
-        }
+        }])
         entryDirMaker.running = true
     }
     Process {
         id: entryDirMaker
-        property var then: null
+        property var then: []
         command: ["mkdir", "-p", root.entryDir]
-        onExited: { if (then) then(); then = null }
+        onExited: { const all = then; then = []; for (const f of all) f() }
     }
     Timer { id: entrySave; interval: 800; onTriggered: root.flushEntry() }
-    FileView { id: writer; printErrors: false }
+    Component { id: entryWriter; FileView { printErrors: false; onSaved: destroy(); onSaveFailed: destroy() } }
     onViewDateChanged: flushEntry()
 
     // ------------------------------------------------------------------ the days that have something (the month's marks)

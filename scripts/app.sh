@@ -5,7 +5,8 @@
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 name=${1:?app.sh NAME [ARGS...]}
 shift
-if [ -w "$root" ] && [ -f "$root/tools/apps/$name.cpp" ]; then
+case $name in dragnet) src=vendor/trawl ;; files) src=vendor/index ;; music) src=vendor/lacquer ;; *) src=vendor/$name ;; esac
+if [ -w "$root" ] && { [ -f "$root/tools/apps/$name.cpp" ] || [ -d "$root/$src" ]; }; then
     sh "$root/scripts/build-apps.sh" --if-stale --only "$name" >/dev/null 2>"${XDG_RUNTIME_DIR:-/tmp}/zoria-build-$name.log"
 fi
 if [ ! -x "$root/bin/zoria-$name" ]; then

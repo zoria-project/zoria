@@ -102,7 +102,7 @@ TaskViewport {
                 readonly property var entry: group ? group.entry : null
                 readonly property var wins: group ? group.windows : []
                 readonly property bool single: !!(group && group.single)
-                readonly property string title: single && wins.length > 0 ? String(wins[0].id.title || "") : ""
+                readonly property string title: single && wins.length > 0 ? String((wins[0].id && wins[0].id.title) || "") : ""
                 readonly property bool running: wins.length > 0
                 readonly property bool focused: wins.some(w => w.id === Windows.activeId)
                 readonly property bool slabKeycap: root.adaptive && !Theme.aeroBar
@@ -227,7 +227,7 @@ TaskViewport {
                                            at.x + Config.barMargin, Config.barPosition === "bottom" ? 100000 : at.y + Config.barMargin, QsWindow.window ? QsWindow.window.screen : null)
                                 return
                             }
-                            if (Theme.aeroBar && Config.jumpLists) { jump.entry = task.entry; jump.appKey = task.modelData; jump.wins = task.wins; jump.anchorItem = task; jump.open() }
+                            if (Theme.aeroBar && Config.jumpLists) { jump.entry = task.entry; jump.appKey = task.modelData.split("\u0001")[0]; jump.wins = task.wins; jump.anchorItem = task; jump.open() }
                             return
                         }
                         if (ev.button === Qt.MiddleButton && task.entry) { AppStart.run(task.entry); return }

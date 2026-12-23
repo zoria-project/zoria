@@ -185,7 +185,7 @@ Singleton {
     function playLocal(i) {
         if (music.length === 0) return
         localIndex = (i + music.length) % music.length
-        localPlayer.source = "file://" + music[localIndex].path
+        localPlayer.source = QuickLook.urlOf(music[localIndex].path)
         if (Media.otherPlaying) Media.toggle(Media.other)
         localPlayer.play()
     }

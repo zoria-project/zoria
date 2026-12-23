@@ -215,6 +215,7 @@ struct Parser {
                 if (cp >= 0xD800 && cp < 0xDC00 && i + 1 < s.size() && s[i] == '\\' && s[i + 1] == 'u') {
                     i += 2;
                     uint32_t lo = hex4();
+                    if (lo < 0xDC00 || lo > 0xDFFF) { utf8(out, 0xFFFD); utf8(out, lo >= 0xD800 && lo < 0xDC00 ? 0xFFFD : lo); break; }       // half a pair
                     cp = 0x10000 + ((cp - 0xD800) << 10) + (lo - 0xDC00);
                 }
                 utf8(out, cp);
@@ -276,7 +277,7 @@ struct Parser {
             i++;
         }
         if (start == i) { ok = false; return {}; }
-        try { Value v(std::stod(s.substr(start, i - start))); v.real = real; return v; } catch (...) { ok = false; return {}; }
+        try { size_t used = 0; Value v(std::stod(s.substr(start, i - start), &used)); if (used != i - start) { ok = false; return {}; } v.real = real; return v; } catch (...) { ok = false; return {}; }
     }
 };
 

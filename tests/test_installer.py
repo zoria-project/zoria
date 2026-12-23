@@ -391,6 +391,9 @@ class WebApps(unittest.TestCase):
             self.assertIn("--profile", text)                                       # Firefox: a browser profile of its own
             self.assertTrue((Path(tmp) / "zoria/webapps/my-notes/chrome/userChrome.css").exists())
             self.assertEqual(webapp("list").stdout, "My Notes\thttps://example.org/notes\n")
+            webapp("add", "Coded", "example.org/a%20b%u")                       # % is a field code in Exec: written twice
+            self.assertIn("https://example.org/a%%20b%%u", next(ln for p in (Path(tmp) / "applications").glob("*coded*") for ln in p.read_text().splitlines() if ln.startswith("Exec=")))
+            webapp("remove", "Coded")
             self.assertNotEqual(webapp("add", "x", "http://a.b/$(rm -rf)").returncode, 0)
             self.assertEqual(webapp("rm", "My Notes").returncode, 0)
             self.assertEqual(webapp("list").stdout, "")

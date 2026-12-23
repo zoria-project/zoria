@@ -555,10 +555,10 @@ bool fireRuleLocked(wires::Rule& rule, bool cable) {
     } else if (rule.path == "media/ctl") {
         msg.set("ev", "media").set("cmd", rule.command);
     } else if (rule.path == "audio/ctl") {
-        if (rule.command.rfind("volume ", 0) == 0)
-            msg.set("ev", "audio").set("cmd", "volume").set("arg", rule.command.substr(7));
-        else
-            msg.set("ev", "audio").set("cmd", rule.command);
+        const size_t sp = rule.command.find(' ');              // "vol 40", "sink 52", "mic mute": the same words a write there takes
+        const std::string verb = rule.command.substr(0, sp);
+        msg.set("ev", "audio").set("cmd", verb == "vol" ? "volume" : verb);
+        if (sp != std::string::npos) msg.set("arg", rule.command.substr(sp + 1));
     } else if (rule.path == "ctl") {
         msg.set("ev", "ctl").set("line", rule.command);
     } else if (rule.path == "nox/ask") {
@@ -2633,6 +2633,10 @@ int main(int argc, char** argv) {
             // allow --mount DIR before passing to runInNamespace
             std::vector<std::string> filtered;
             for (size_t i = 0; i < sub.size(); i++) {
+                if (sub[i] == "--") {                                    // the rest is the command and its own options
+                    filtered.insert(filtered.end(), sub.begin() + i, sub.end());
+                    break;
+                }
                 if (sub[i] == "--mount" && i + 1 < sub.size()) {
                     mountDir = sub[++i];
                 } else {

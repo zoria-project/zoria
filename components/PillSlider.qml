@@ -13,7 +13,7 @@ Item {
     property string label: ""               // for the screen reader
     signal moved(real value)
     signal glyphClicked()
-    readonly property real share: Math.max(0, Math.min(1, value))
+    readonly property real share: isFinite(value) ? Math.max(0, Math.min(1, value)) : 0
     implicitWidth: 240
     implicitHeight: 34
     Accessible.role: Accessible.Slider
@@ -33,7 +33,7 @@ Item {
             id: fill
             height: parent.height
             radius: height / 2
-            width: Math.max(height, root.share * parent.width)
+            width: Math.min(parent.width, Math.max(height, root.share * parent.width))
             color: root.muted ? Theme.alpha(Theme.fg, 0.22) : Theme.accent
             Behavior on width { enabled: !drag.pressed && !Config.reducedMotion; NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
             Behavior on color { ColorAnimation { duration: 140 } }
@@ -52,10 +52,11 @@ Item {
             id: drag
             anchors.fill: parent
             anchors.leftMargin: track.height
+            preventStealing: true
             cursorShape: Qt.PointingHandCursor
-            function set(x) {
-                const w = Math.max(1, track.width)
-                root.moved(Math.max(0, Math.min(1, (x + track.height) / w)))
+            function set(x) {                              // what is right of the icon is the whole of it: beside the icon is nothing
+                const at = (x + track.height) / Math.max(1, track.width), first = track.height / Math.max(1, track.width)
+                root.moved(at <= first + 0.02 ? 0 : Math.max(0, Math.min(1, at)))
             }
             onPressed: ev => set(ev.x)
             onPositionChanged: ev => { if (pressed) set(ev.x) }

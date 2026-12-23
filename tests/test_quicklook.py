@@ -38,6 +38,24 @@ class Probe(unittest.TestCase):
         self.assertEqual(d["text"], '# title\n\tindented "quoted" back\\slash\nzażółć[31m')        # the escape character is dropped, nothing else
         self.assertEqual(self.probe(self.dir / "empty.txt" if (self.dir / "empty.txt").write_text("") is not None else f)["kind"], "text")
 
+    def test_a_pipe_is_named_and_never_read(self):
+        """reading a pipe no one writes to waits for ever: the preview would hang"""
+        os.mkfifo(self.dir / "pipe")
+        r = subprocess.run(["sh", str(SCRIPT), "--probe", str(self.dir / "pipe")], env=self.env, capture_output=True, text=True, timeout=20)
+        self.assertEqual((json.loads(r.stdout)["kind"], json.loads(r.stdout)["name"]), ("other", "pipe"))
+
+    def test_a_length_nobody_knows_is_nought(self):
+        """ffprobe says N/A for some films: that is no number, and the whole answer would be no JSON"""
+        tools = self.dir / "bin"
+        tools.mkdir()
+        for name, says in (("ffprobe", "N/A"), ("file", "video/mp4")):
+            (tools / name).write_text(f"#!/bin/sh\necho {says}\n")
+            (tools / name).chmod(0o755)
+        self.env["PATH"] = f"{tools}:{os.environ['PATH']}"
+        f = self.dir / "film.mp4"
+        f.write_bytes(b"not a film")
+        self.assertEqual((self.probe(f)["kind"], self.probe(f)["duration"]), ("video", 0))
+
     def test_a_picture_is_shown_as_it_is(self):
         from PIL import Image
         f = self.dir / "pic.png"

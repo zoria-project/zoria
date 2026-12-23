@@ -45,7 +45,7 @@ Item {
         busy = asking = back = false
         if (taken) Ui.launcher = false; else out = false
     }
-    Connections { target: Ui; function onLauncherChanged() { if (Ui.launcher) root.out = false } }
+    Connections { target: Ui; function onLauncherChanged() { if (Ui.launcher) { root.out = false; if (settle.running) { settle.stop(); root.busy = root.asking = false } } } }
     function called(app, title) {
         const e = app ? DesktopEntries.byId(app) || DesktopEntries.heuristicLookup(app) : null
         return e && e.name ? e.name : title || app

@@ -334,9 +334,9 @@ PanelWindow {
             y: bar.vertical ? 6 : 0
             anchors.verticalCenter: bar.vertical ? undefined : parent.verticalCenter
             transformOrigin: bar.vertical ? Item.Top : Item.Left
-            width: bar.vertical ? Math.max(frame.width - 12, implicitWidth) : bar.workstation ? Math.max(available, implicitWidth) : available
+            width: bar.vertical ? Math.max(1, frame.width - 12, implicitWidth) : bar.workstation ? Math.max(available, implicitWidth) : available
             height: bar.vertical ? available / scale : parent.height
-            scale: bar.vertical ? (frame.width - 12) / width : available / width
+            scale: bar.vertical ? Math.max(0.01, (frame.width - 12) / width) : available / width
             columnSpacing: 2
             rowSpacing: 2
 

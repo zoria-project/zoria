@@ -118,7 +118,7 @@ Column {
                                         Rectangle { required property string modelData; width: 8; height: 14; color: chip.modelData.colors[modelData]; border.width: 1; border.color: Theme.lineDim } } }
                                 Txt { text: chip.modelData.name; font.pixelSize: Theme.fontSmall }
                                 Txt { text: Theme.gClose; color: Theme.fgDim; font.pixelSize: Theme.fontSmall; Accessible.name: "Forget this palette"
-                                      TapHandler { onTapped: Themes.forgetOwn(chip.modelData.name) } }
+                                      MouseArea { anchors.fill: parent; anchors.margins: -4; cursorShape: Qt.PointingHandCursor; onClicked: Themes.forgetOwn(chip.modelData.name) } }
                             }
                         }
                     }

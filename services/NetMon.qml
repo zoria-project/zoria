@@ -90,6 +90,7 @@ Singleton {
             root.tick++
             const args = ["sh", Quickshell.shellPath("scripts/netmon.sh")]
             if (root.infoPending || root.tick % 30 === 1) { args.push("info"); root.infoPending = false }
+            if (root.tick % 3 === 1) args.push("procs")
             proc.command = args
             proc.running = true
         }

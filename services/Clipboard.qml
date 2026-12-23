@@ -90,7 +90,7 @@ Singleton {
     function copy(id) { Quickshell.execDetached(script(["copy", String(id)])) }
     // the whole text of an entry (a row shows its beginning): done(text), one at a time
     property var whole: null
-    function textOf(id, done) { whole = done; reader.running = false; reader.command = script(["text", String(id)]); reader.running = true }
+    function textOf(id, done) { whole = null; reader.running = false; whole = done; reader.command = script(["text", String(id)]); reader.running = true }
     Process {
         id: reader
         stdout: StdioCollector { onStreamFinished: { const f = root.whole; root.whole = null; if (f) f(text) } }

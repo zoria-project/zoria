@@ -6,11 +6,11 @@ import "../../components/arcana.js" as Arcana
 
 Item {
     id: root
-    readonly property int groupSize: Config.workspaceGroupSize || KWin.count
+    readonly property int groupSize: Math.max(1, Config.workspaceGroupSize || KWin.count)
     property bool vertical: false               // on a side bar (ROADMAP 7.2) the workspaces stand in a column
     readonly property real availableHeight: Math.max(12, vertical ? Config.barHeight - 4 : parent ? parent.height - 4 : Config.barHeight - 4)
     readonly property int columns: Config.workspaceColumns || (groupSize === 4 ? 2 : groupSize)
-    readonly property int rows: Math.ceil(Math.min(groupSize, KWin.count) / columns)
+    readonly property int rows: Math.max(1, Math.ceil(Math.min(groupSize, KWin.count) / columns))
     readonly property int cell: Math.max(8, Math.floor(Math.min(Config.workspaceCellSize || 1000,
         (availableHeight - (rows - 1) * Config.workspaceGap) / rows)))
     readonly property int cellWidth: cell

@@ -50,6 +50,7 @@ while [ $# -gt 0 ]; do
     shift
 done
 [ -n "$bg" ] || { echo "nothing to apply" >&2; exit 1; }
+[ -n "$fg" ] && [ -n "$accent" ] || { echo "a background alone is no palette: --fg and --accent too" >&2; exit 1; }
 
 hex() { printf '%s' "${1#\#}" | cut -c1-6; }          # #aarrggbb or #rrggbb -> rrggbb
 six() {                                                # always six digits, dropping alpha

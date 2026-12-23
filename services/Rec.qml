@@ -38,11 +38,16 @@ Singleton {
         return m + ":" + (r < 10 ? "0" : "") + r
     }
 
+    // the folder of the settings: inside your home, or a full path (a trailing / or a leading ~/ are the same)
+    readonly property string folder: {
+        const d = String(Config.recordDir || "Videos").replace(/\/+$/, "")
+        return d.startsWith("/") ? d : d === "~" ? home : home + "/" + d.replace(/^~\//, "")
+    }
     function start(mode) {
         if (active || verify.running || pendingFile !== "") return
         if (!available) { notify("no recorder", Compositor.nativeSession ? "install wf-recorder (or gpu-screen-recorder)" : "install gpu-screen-recorder (it goes through the desktop portal, which is what KWin speaks)"); return }
         const m = ["region", "screen", "window"].indexOf(String(mode)) >= 0 ? String(mode) : "region"
-        file = home + "/" + Config.recordDir + "/zoria-" + stamp() + ".mp4"
+        file = folder + "/zoria-" + stamp() + ".mp4"
         proc.command = ["sh", tool, "run", m, file, String(Config.recordFps), Config.recordAudio ? "1" : "0"]
         proc.running = true
         active = true
@@ -77,6 +82,8 @@ Singleton {
         const from = parts.length > 0 ? parts[0] : "0"
         const dur = parts.length > 1 ? parts[1] : "0"
         const out = src.replace(/\.[^.\/]+$/, "") + ".gif"
+        if (gifProc.running) { notify("gif", "one is being made already"); return }
+        gifProc.out = ""
         gifProc.command = ["sh", tool, "gif", src, out, from, dur, String(Config.gifWidth), String(Config.gifFps)]
         gifProc.running = true
         status = "making a gif…"

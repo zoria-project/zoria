@@ -12,6 +12,7 @@ ColumnLayout {
         property alias text: input.text
         property string placeholder: ""
         signal accepted()
+        function type() { input.forceActiveFocus() }
         implicitHeight: 28
         color: Theme.bgAlt
         border.width: 1
@@ -40,7 +41,7 @@ ColumnLayout {
 
     function submit() {
         if (!ControlBlocks.add(titleField.text, bodyField.text, commandField.text)) {
-            titleField.forceActiveFocus()
+            titleField.type()
             return
         }
         titleField.text = ""; bodyField.text = ""; commandField.text = ""

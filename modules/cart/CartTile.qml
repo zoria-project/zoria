@@ -6,6 +6,7 @@
 // the tiles says when the tile carries only a picture.
 import QtQuick
 import qs.config
+import qs.services
 
 Item {
     id: root
@@ -44,7 +45,7 @@ Item {
             anchors { left: parent.left; right: parent.right; top: parent.top }
             height: root.artBand ? Math.max(parent.height * 0.4, parent.height - words.implicitHeight - 40 * root.u) : parent.height      // a two-line title takes from the picture
             visible: root.art !== "" && status === Image.Ready
-            source: root.art === "" ? "" : (root.art.indexOf("/") === 0 ? "file://" + root.art : root.art)
+            source: root.art === "" ? "" : (root.art.indexOf("/") === 0 ? QuickLook.urlOf(root.art) : root.art)
             fillMode: Image.PreserveAspectCrop
             asynchronous: true
             sourceSize.width: Math.max(64, Math.round(root.width * 1.2))

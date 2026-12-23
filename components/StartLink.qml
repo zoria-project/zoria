@@ -26,7 +26,7 @@ Rectangle {
         font.pixelSize: Theme.fontNormal
         font.bold: root.bold
         elide: Text.ElideRight
-        style: root.ink === "white" || root.ink === "#ffffff" ? Text.Outline : Text.Normal
+        style: Qt.colorEqual(root.ink, "white") ? Text.Outline : Text.Normal
         styleColor: "#66000000"
         opacity: root.dim ? 0.6 : 1
     }

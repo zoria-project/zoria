@@ -41,7 +41,7 @@ install)
     kind=${2:-}; url=${3:-}; name=${4:-download}
     category "$kind" >/dev/null || fail "install icons or colours"
     name=$(basename -- "$name" | tr -c 'A-Za-z0-9._+\n-' '_')
-    [ -n "$name" ] || name=download
+    case "$name" in ""|.|..) name=download ;; esac
     work=$(mktemp -d "${TMPDIR:-/tmp}/zoria-catalogue.XXXXXX") || fail "no room for a download"
     [ -n "$work" ] && [ -d "$work" ] || fail "no room for a download"
     trap 'rm -rf -- "$work"' EXIT
@@ -51,7 +51,7 @@ install)
     else
         case "$url" in https://*) ;; *) fail "not a download address" ;; esac
         command -v curl >/dev/null 2>&1 || fail "curl is needed to download"
-        curl -fsSL --max-time 600 --max-filesize 419430400 -o "$file" "$url" || fail "the download failed"
+        curl -fsSL --proto '=https' --proto-redir '=https' --max-time 600 --max-filesize 419430400 -o "$file" "$url" || fail "the download failed"
     fi
     [ -s "$file" ] || fail "the download is empty"
     mkdir -p "$work/out"
@@ -67,7 +67,11 @@ install)
     listing=$("$tool" -tf "$file" 2>/dev/null) || fail "this is not an archive the shell can open"
     if printf '%s\n' "$listing" | grep -qE '(^/|(^|/)\.\.(/|$))'; then fail "the archive has paths that leave its folder: not unpacked"; fi
     "$tool" -xf "$file" -C "$work/out" --no-same-owner --no-same-permissions 2>/dev/null || fail "the archive could not be unpacked"
-    find "$work/out" -type l -lname '/*' -delete 2>/dev/null          # a link to an absolute place is not part of a theme
+    # a link out of the archive (an absolute place, or ../ past its own top) is not part of a theme
+    find "$work/out" -type l | while IFS= read -r l; do
+        case "$(readlink -- "$l")" in /*) rm -f -- "$l"; continue ;; esac
+        case "$(realpath -m -- "$l")" in "$(realpath -- "$work/out")"/*) ;; *) rm -f -- "$l" ;; esac
+    done
     done_any=""
     if [ "$kind" = icons ]; then
         mkdir -p "$data/icons" || fail "could not make the icons folder"
@@ -77,6 +81,7 @@ install)
             dir=$(dirname "$index"); theme=$(basename "$dir")
             case "$theme" in .*|"") continue ;; esac
             old="$data/icons/$theme.replaced-by-catalogue"
+            [ ! -e "$old" ] || mv -- "$old" "$old.$$" || continue          # one left by a broken run is set aside, not mixed in
             [ -e "$data/icons/$theme" ] && mv -- "$data/icons/$theme" "$old"
             if mv -- "$dir" "$data/icons/$theme"; then
                 [ -e "$old" ] && rm -rf -- "$old"

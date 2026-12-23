@@ -222,6 +222,9 @@ std::vector<Build> buildsFor(const std::vector<std::string>& changes, const std:
         if (startsWith(n, "vendor/trawl/")) add({"build-apps.sh", "dragnet", "zoria-dragnet"});
         if (startsWith(n, "vendor/locket/")) add({"build-apps.sh", "locket", "zoria-locket"});
         if (startsWith(n, "vendor/index/")) add({"build-apps.sh", "files", "zoria-files"});
+        if (startsWith(n, "vendor/lacquer/")) add({"build-apps.sh", "music", "zoria-music"});
+        for (const char* app : {"nox", "siphon", "strata"})
+            if (startsWith(n, "vendor/" + std::string(app) + "/")) add({"build-apps.sh", app, "zoria-" + std::string(app)});
         if (startsWith(n, "tools/apps/")) {
             std::string app = baseName(n);
             app = app.substr(0, app.find_first_of("_."));
@@ -230,7 +233,7 @@ std::vector<Build> buildsFor(const std::vector<std::string>& changes, const std:
         }
     }
     if (shared)   // the look and dialogs every app shares: the apps DEST has
-        for (const char* app : {"weles", "files", "dragnet", "nox", "siphon", "strata", "raven", "cart"})
+        for (const char* app : {"weles", "files", "dragnet", "music", "locket", "nox", "siphon", "strata", "raven", "cart"})
             if (exists(dest + "/bin/zoria-" + std::string(app))) add({"build-apps.sh", app, "zoria-" + std::string(app)});
     if (fs) add({"build-fs.sh", "", "zoriafs"});
     return out;

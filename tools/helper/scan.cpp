@@ -187,8 +187,9 @@ static js::Value sample(const std::string& backend, const std::vector<std::strin
         wins = hyprWindows(clients, monitors);
         focused = hyprFocusedOutput(monitors);
         for (auto& m : monitors.a) {
-            double sc = m["scale"].num(1) > 0 ? m["scale"].num(1) : 1, x = cur["x"].num(-1), y = cur["y"].num(-1);
-            if (x >= m["x"].num() && x < m["x"].num() + m["width"].num() / sc && y >= m["y"].num() && y < m["y"].num() + m["height"].num() / sc) {
+            const bool turned = int(m["transform"].num(0)) % 2;          // 90 or 270 degrees: its width is its height
+            double sc = m["scale"].num(1) > 0 ? m["scale"].num(1) : 1, w = m[turned ? "height" : "width"].num(), h = m[turned ? "width" : "height"].num(), x = cur["x"].num(-1), y = cur["y"].num(-1);
+            if (x >= m["x"].num() && x < m["x"].num() + w / sc && y >= m["y"].num() && y < m["y"].num() + h / sc) {
                 cursor = js::Value::object();
                 cursor.set("output", m["name"].str()).set("x", x - m["x"].num()).set("y", y - m["y"].num());
                 break;

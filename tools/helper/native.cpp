@@ -417,6 +417,8 @@ static js::Value transaction(const std::string& action, const js::Value& value) 
     if (lock >= 0) flock(lock, LOCK_EX);
     struct Unlock { int fd; ~Unlock() { if (fd >= 0) close(fd); } } unlockGuard{lock};
     js::Value saved = exists(pending) ? js::parse(readFile(pending)) : js::Value();
+    // its keeper died with the session or the machine: the question is over, what it asked about is long gone
+    if (action == "apply" && !saved.isNull() && saved["deadline"].num(0) + 10 < now()) { unlink(pending.c_str()); saved = js::Value(); }
     if (action == "confirm" || action == "revert") {
         if (saved.isNull() || saved["token"].str() != value.str()) throw std::runtime_error("Display confirmation has expired");
         if (action == "revert") { std::vector<std::string> args; for (auto& a : saved["restore"].a) args.push_back(a.str()); apply(args); }

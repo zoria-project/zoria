@@ -110,11 +110,11 @@ Column {
                                 font.pixelSize: Theme.fontSmall
                             }
                             Txt { visible: chipHover.hovered && chip.index > 0; text: "◂"; color: Theme.fgDim; font.pixelSize: Theme.fontSmall
-                                  Accessible.name: "Move earlier"; TapHandler { onTapped: root.move(chip.index, -1) } }
+                                  Accessible.name: "Move earlier"; MouseArea { anchors.fill: parent; anchors.margins: -4; cursorShape: Qt.PointingHandCursor; onClicked: root.move(chip.index, -1) } }
                             Txt { visible: chipHover.hovered && chip.index < root.codes.length - 1; text: "▸"; color: Theme.fgDim; font.pixelSize: Theme.fontSmall
-                                  Accessible.name: "Move later"; TapHandler { onTapped: root.move(chip.index, 1) } }
+                                  Accessible.name: "Move later"; MouseArea { anchors.fill: parent; anchors.margins: -4; cursorShape: Qt.PointingHandCursor; onClicked: root.move(chip.index, 1) } }
                             Txt { visible: root.codes.length > 1; text: Theme.gClose; color: Theme.fgDim; font.pixelSize: Theme.fontSmall
-                                  Accessible.name: "Take out"; TapHandler { onTapped: root.take(chip.index) } }
+                                  Accessible.name: "Take out"; MouseArea { anchors.fill: parent; anchors.margins: -4; cursorShape: Qt.PointingHandCursor; onClicked: root.take(chip.index) } }
                         }
                     }
                 }

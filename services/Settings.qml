@@ -941,6 +941,7 @@ Singleton {
             return String(v).split(",").map(x => x.trim()).filter(x => x !== "")
         }
         if (item.target === "kde") return String(v)
+        if ((item.type === "int" || item.type === "real") && !isFinite(Number(v))) return defaults.hasOwnProperty(id(item)) ? defaults[id(item)] : 0      // no number
         if (item.type === "int") return Math.round(Number(v))
         if (item.type === "real") return Number(v)
         if (item.type === "bool") return !!v

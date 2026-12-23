@@ -211,8 +211,9 @@ inline int runInNamespace(const std::string& mountDir, const std::vector<std::st
 
     // Hide the unfiltered host mountpoint inside the child's mount namespace.
     if (mountDir != "/zoria") {
-        argv.push_back("--tmpfs");
-        argv.push_back(mountDir);
+        argv.push_back("--tmpfs");       // by its real place: through a link (…/zaiac) the folder behind it would stay open
+        const std::string real = std::filesystem::weakly_canonical(mountDir, ec).string();
+        argv.push_back(ec || real.empty() ? mountDir : real);
     }
 
     if (!workDir.empty()) {

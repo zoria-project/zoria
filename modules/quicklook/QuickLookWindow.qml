@@ -81,7 +81,7 @@ PanelWindow {
                 Image {
                     anchors.fill: parent
                     visible: (root.kind === "image" || root.kind === "pdf" || (root.kind === "video" && !root.playing)) && !!root.info.preview
-                    source: visible ? "file://" + root.info.preview : ""
+                    source: visible ? QuickLook.urlOf(root.info.preview) : ""
                     fillMode: Image.PreserveAspectFit
                     asynchronous: true
                     cache: false

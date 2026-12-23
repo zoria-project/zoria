@@ -17,9 +17,9 @@ search=""
 
 while [ $# -gt 0 ]; do
     case "$1" in
-        --fm) fm=${2:-}; shift 2 ;;
+        --fm) fm=${2:-}; shift; [ $# -eq 0 ] || shift ;;
         --select) select_mode=1; shift ;;
-        --search) search=${2:-}; shift 2 ;;
+        --search) search=${2:-}; shift; [ $# -eq 0 ] || shift ;;
         --) shift; break ;;
         *) break ;;
     esac

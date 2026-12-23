@@ -76,6 +76,31 @@ class Catalogue(unittest.TestCase):
                 self.assertFalse((self.dir / "escape").exists())
                 self.assertFalse(any(self.data.iterdir()))
 
+    def test_a_link_out_of_the_theme_is_dropped_and_one_within_stays(self):
+        path = self.dir / "links.tar.xz"
+        with tarfile.open(path, "w:xz") as t:
+            for arc, content in (("L/index.theme", "[Icon Theme]\nName=L\n"), ("L/16/a.svg", "<svg/>")):
+                info = tarfile.TarInfo(arc)
+                info.size = len(content)
+                t.addfile(info, io.BytesIO(content.encode()))
+            for arc, to in (("L/16/b.svg", "a.svg"), ("L/16/far.svg", "../../../../../.ssh/id"), ("L/16/abs.svg", "/etc/passwd")):
+                info = tarfile.TarInfo(arc)
+                info.type, info.linkname = tarfile.SYMTYPE, to
+                t.addfile(info)
+        self.install("icons", path)
+        self.assertEqual(sorted(p.name for p in (self.data / "icons/L/16").iterdir()), ["a.svg", "b.svg"])
+
+    def test_a_copy_left_by_a_broken_run_is_not_mixed_in(self):
+        old = self.data / "icons/Good.replaced-by-catalogue"
+        old.mkdir(parents=True)
+        (old / "keep").write_text("x")
+        for n in (1, 2):
+            r = self.install("icons", self.tar("good.tar.xz", {"Good/index.theme": f"[Icon Theme]\nName=Good {n}\n"}))
+            self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual((self.data / "icons/Good/index.theme").read_text(), "[Icon Theme]\nName=Good 2\n")
+        self.assertEqual([p.name for p in (self.data / "icons/Good").iterdir()], ["index.theme"])
+        self.assertEqual(sum(1 for _ in (self.data / "icons").rglob("keep")), 1)
+
     def test_what_is_not_a_theme_installs_nothing(self):
         r = self.install("icons", self.tar("docs.tar.xz", {"docs/readme.txt": "hello"}))
         self.assertEqual(r.returncode, 1)

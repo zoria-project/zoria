@@ -66,7 +66,7 @@ Singleton {
     }
 
     function create(title) {
-        let base = String(title || "").trim().replace(/[\/\\:*?"<>|]+/g, "-").replace(/\.md$/i, "")
+        let base = String(title || "").trim().replace(/[\/\\:*?"<>|\n]+/g, "-").replace(/\.md$/i, "").replace(/^[.\s-]+/, "")
         if (base === "") base = "note-" + Qt.formatDateTime(new Date(), "yyyyMMdd-HHmm")
         flush()
         // never overwrite: name.md, name-2.md, …
@@ -89,10 +89,19 @@ Singleton {
     }
     function rename(newTitle) {
         if (current === "") return
-        let base = String(newTitle || "").trim().replace(/[\/\\:*?"<>|]+/g, "-").replace(/\.md$/i, "")
+        let base = String(newTitle || "").trim().replace(/[\/\\:*?"<>|\n]+/g, "-").replace(/\.md$/i, "").replace(/^[.\s-]+/, "")
         if (base === "" || base + ".md" === current) return
-        flush()
         const target = base + ".md"
+        if (dirty) {                                            // written first, under the name it has: a late write would bring the old file back
+            const w = writerComp.createObject(root, { path: pathOf(current) })
+            w.saved.connect(() => move(target))
+            w.saveFailed.connect(() => { dirty = true; status = "not saved: the note keeps its name" })
+            saveTimer.stop()
+            dirty = false
+            w.setText(text)
+        } else move(target)
+    }
+    function move(target) {
         sh("cd " + q(dir) + " && [ ! -e " + q(target) + " ] && mv -n " + q(current) + " " + q(target) + " && echo ok", out => {
             if (out.trim() === "ok") { current = target; refresh(target) } else status = "a note with that name exists"
         })

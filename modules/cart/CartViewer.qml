@@ -51,7 +51,7 @@ Rectangle {
 
     MediaPlayer {
         id: player
-        source: root.visible && root.isVideo && root.item ? "file://" + root.item.path : ""
+        source: root.visible && root.isVideo && root.item ? QuickLook.urlOf(root.item.path) : ""
         videoOutput: out
         audioOutput: AudioOutput { id: audio; volume: 0.8; muted: Cart.silent }
         onSourceChanged: if (source != "") { play(); root.poke() }
@@ -74,7 +74,7 @@ Rectangle {
         id: pic
         anchors.fill: parent
         visible: !root.isVideo
-        source: root.visible && !root.isVideo && root.item ? "file://" + root.item.path : ""
+        source: root.visible && !root.isVideo && root.item ? QuickLook.urlOf(root.item.path) : ""
         fillMode: Image.PreserveAspectFit
         asynchronous: true
         autoTransform: true

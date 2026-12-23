@@ -131,6 +131,14 @@ class PlumberUnitTests(unittest.TestCase):
         self.assertIn("--tmpfs /zoria", dry.stdout)
         self.assertIn("--tmpfs /tmp/fake-zoria", dry.stdout)
 
+    def test_a_namespace_hides_the_real_folder_and_leaves_the_commands_options(self):
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "zoria").mkdir()
+            (Path(d) / "zaiac").symlink_to("zoria")
+            dry = subprocess.run([str(BIN), "ns", "run", "--mount", d + "/zaiac", "--dry-run", "--", "mount-it", "--mount", "/other"], capture_output=True, text=True)
+            self.assertIn(f"--tmpfs {os.path.realpath(d)}/zoria", dry.stdout)
+            self.assertIn("mount-it --mount /other", dry.stdout)
+
     def test_fish_cli_and_completions_syntax(self):
         if not shutil.which("fish"):
             self.skipTest("fish not installed")
@@ -780,6 +788,8 @@ class LiveFuseAndNamespacesTests(unittest.TestCase):
                  "action": {"path": "panels/net/ctl", "value": "open"}},
                 {"id": "mute_on_timer_done", "on": {"topic": "timer", "value": "done"},
                  "action": {"path": "audio/ctl", "value": "mute"}},
+                {"id": "quieter_on_ws5", "on": {"topic": "workspace", "value": "5"},
+                 "action": {"path": "audio/ctl", "value": "vol 40"}},
             ]
         }))
         r_ok = subprocess.run([str(BIN), "wires", "check", str(good)], env=env, capture_output=True, text=True, timeout=10)
@@ -801,6 +811,8 @@ class LiveFuseAndNamespacesTests(unittest.TestCase):
         self.assertEqual(read_event(self.proc), {"ev": "panel", "key": "net", "cmd": "open"})
         self.state(timers={"items": [{"id": "1", "label": "Tea", "durationMs": 60000, "endsAtMs": 0, "leftMs": 0, "paused": False, "done": True}]})
         self.assertEqual(read_event(self.proc), {"ev": "audio", "cmd": "mute"})
+        self.state(workspace=5)
+        self.assertEqual(read_event(self.proc), {"ev": "audio", "cmd": "volume", "arg": "40"})      # the words a write there takes
 
     def tell(self, **c):
         self.proc.stdin.write(json.dumps(c) + "\n")

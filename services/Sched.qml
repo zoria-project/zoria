@@ -54,8 +54,9 @@ Singleton {
 
     // schedule: calendar expression ("daily", "Mon *-*-* 09:00") or "every 15min" (monotonic)
     function timerSection(schedule) {
-        const m = String(schedule).trim().match(/^every\s+(.+)$/i)
-        return m ? "OnBootSec=" + m[1] + "\nOnUnitActiveSec=" + m[1] : "OnCalendar=" + String(schedule).trim() + "\nPersistent=true"
+        schedule = String(schedule).trim().replace(/\s+/g, " ")          // one line: a second would be a directive of its own
+        const m = schedule.match(/^every\s+(.+)$/i)
+        return m ? "OnBootSec=" + m[1] + "\nOnUnitActiveSec=" + m[1] : "OnCalendar=" + schedule + "\nPersistent=true"
     }
     function checkSchedule(schedule) {
         const s = String(schedule).trim()
@@ -71,8 +72,8 @@ Singleton {
         if (!/^[A-Za-z0-9_.-]+$/.test(name)) { output = "name: letters, digits, . _ - only"; outputTitle = "new timer"; return false }
         if (String(command).trim() === "" || String(schedule).trim() === "") { output = "command and schedule are required"; outputTitle = "new timer"; return false }
         // systemd unit syntax: quote for ExecStart, double % and $
-        const exec = String(command).replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/%/g, "%%").replace(/\$/g, "$$$$")
-        const d = String(desc || command).replace(/\n/g, " ")
+        const exec = String(command).trim().replace(/[\r\n]+/g, "; ").replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/%/g, "%%").replace(/\$/g, "$$$$")
+        const d = String(desc || command).replace(/[\r\n]+/g, " ").replace(/%/g, "%%")
         const service = "[Unit]\nDescription=" + d + "\n\n[Service]\nType=oneshot\nExecStart=/bin/sh -c \"" + exec + "\"\n"
         const timer = "[Unit]\nDescription=" + d + " (timer)\n\n[Timer]\n" + timerSection(schedule) + "\n\n[Install]\nWantedBy=timers.target\n"
         const p = procComp.createObject(root, { title: "create " + name + ".timer", then: () => reload() })

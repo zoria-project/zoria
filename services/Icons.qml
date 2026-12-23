@@ -112,7 +112,7 @@ Singleton {
     }
     // the file dialog, then that picture for that application
     property string pickingFor: ""
-    function pickOwn(id) { pickingFor = id; ownPicker.running = false; ownPicker.running = true }
+    function pickOwn(id) { if (ownPicker.running) return; pickingFor = id; ownPicker.running = true }      // one dialog at a time
     property Process ownPicker: Process {
         command: ["sh", Quickshell.shellPath("scripts/avatar.sh"), "pick", "A picture for this application"]
         stdout: StdioCollector { onStreamFinished: { const f = text.trim(); if (f !== "" && root.pickingFor !== "") root.setOwn(root.pickingFor, f); root.pickingFor = "" } }

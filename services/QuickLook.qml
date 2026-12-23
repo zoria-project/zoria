@@ -25,7 +25,8 @@ Singleton {
         shown = true
         probeFor(1)
     }
-    function close() { shown = false; path = ""; info = ({}) }
+    function close() { shown = false; path = ""; info = ({}); loading = false }
+    function urlOf(p) { return p ? "file://" + String(p).split("/").map(encodeURIComponent).join("/") : "" }      // #, ? and % are letters of a name
     function toggle(p) { if (shown) close(); else open(p) }
     function turn(delta) {                 // a PDF's pages
         if (kind !== "pdf" || loading) return
@@ -34,21 +35,24 @@ Singleton {
     }
     function openOutside() { const p = path; close(); if (p !== "") Quickshell.execDetached(["xdg-open", p]) }
     function probeFor(page) {
-        probe.running = false
-        probe.forPath = path
-        probe.command = ["sh", Quickshell.shellPath("scripts/quicklook.sh"), "--probe", path, String(page)]
         loading = true
-        probe.running = true
+        if (asked) asked.running = false
+        asked = probeComp.createObject(root, { command: ["sh", Quickshell.shellPath("scripts/quicklook.sh"), "--probe", path, String(page)] })
     }
-    Process {
-        id: probe
-        property string forPath: ""
-        stdout: StdioCollector {
-            onStreamFinished: {
-                if (probe.forPath !== root.path) return             // another file was asked for meanwhile
-                try { root.info = JSON.parse(text) } catch (e) { root.info = ({ kind: "other", name: root.path.split("/").pop(), size: 0, mime: "?" }) }
-                root.loading = false
+    property var asked: null               // the newest question; what an older one still says is not for this file
+    Component {
+        id: probeComp
+        Process {
+            id: probe
+            running: true
+            stdout: StdioCollector {
+                onStreamFinished: {
+                    if (probe !== root.asked || !root.shown) return
+                    try { root.info = JSON.parse(text) } catch (e) { root.info = ({ kind: "other", name: root.path.split("/").pop(), size: 0, mime: "?" }) }
+                    root.loading = false
+                }
             }
+            onExited: { if (root.asked === probe) root.asked = null; destroy(1000) }
         }
     }
     function sizeText(n) { return n >= 1073741824 ? (n / 1073741824).toFixed(1) + " GB" : n >= 1048576 ? (n / 1048576).toFixed(1) + " MB" : n >= 1024 ? Math.round(n / 1024) + " kB" : n + " B" }
