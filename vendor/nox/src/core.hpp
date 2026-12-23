@@ -58,7 +58,7 @@ inline QString shellProgram() { return QStandardPaths::findExecutable("qs"); }
 // ---------------------------------------------------------------------------------------------- settings
 struct Settings {
     QString server = "http://127.0.0.1:8080", workspace, model, mode = "general", write = "ask", exec = "ask", outside = "ask";
-    QString modelDirs, serverArgs, modelFile;
+    QString modelDirs, serverArgs, modelFile, voiceModel;
     bool autoStart = false, moving = true, zoriafs = true;
     int unloadAfter = 10;
 
@@ -70,7 +70,7 @@ struct Settings {
 #endif
         auto text = [&](const char* k, QString& v) { v = f.value(k, v).toString(); };
         text("server", server), text("workspace", workspace), text("model", model), text("mode", mode), text("write", write), text("exec", exec), text("outside", outside);
-        text("modelDirs", modelDirs), text("serverArgs", serverArgs), text("modelFile", modelFile);
+        text("modelDirs", modelDirs), text("serverArgs", serverArgs), text("modelFile", modelFile), text("voiceModel", voiceModel);
         autoStart = f.value("autoStart", autoStart).toBool(), moving = f.value("moving", moving).toBool(), zoriafs = f.value("zoriafs", zoriafs).toBool();
         unloadAfter = std::clamp(f.value("unloadAfter", unloadAfter).toInt(), 0, 120);
         check();
@@ -80,16 +80,19 @@ struct Settings {
         for (QString* v : {&write, &exec, &outside}) if (*v != "allow" && *v != "never") *v = "ask";     // a level nobody knows is the careful one
         if (server.trimmed().isEmpty()) server = "http://127.0.0.1:8080";
     }
-    // What the desktop may set for you. What NOX may do, and where its model is, are not among them: only its own window sets those.
+    static bool isHere(const QString& url) { const QString h = QUrl(url).host(); return h == "localhost" || h == "127.0.0.1" || h == "::1"; }
+    // What the desktop may set for you. What NOX may do is not among it: only its own window sets that. The model's address is,
+    // when it is on this computer (a server that runs here, picked in ZORIA's ADMIN); one elsewhere only the window sets.
     void take(const QJsonObject& o) {
         for (const auto& [key, v] : {std::pair<const char*, QString*>{"mode", &mode}, {"workspace", &workspace}, {"serverArgs", &serverArgs}, {"modelFile", &modelFile}})
             if (o.value(key).isString()) *v = o.value(key).toString().trimmed();
+        if (const QString at = o.value("server").toString().trimmed(), kind = QUrl(at).scheme(); isHere(at) && (kind == "http" || kind == "https") && at != server) server = at, model.clear();      // it serves its own
         check();
     }
     void save() const {
         QSettings& f = file();
         f.setValue("server", server), f.setValue("workspace", workspace), f.setValue("model", model), f.setValue("mode", mode), f.setValue("write", write), f.setValue("exec", exec);
-        f.setValue("outside", outside), f.setValue("modelDirs", modelDirs), f.setValue("serverArgs", serverArgs), f.setValue("modelFile", modelFile);
+        f.setValue("outside", outside), f.setValue("modelDirs", modelDirs), f.setValue("serverArgs", serverArgs), f.setValue("modelFile", modelFile), f.setValue("voiceModel", voiceModel);
         f.setValue("autoStart", autoStart), f.setValue("moving", moving), f.setValue("zoriafs", zoriafs), f.setValue("unloadAfter", unloadAfter);
         f.sync();
     }
@@ -398,6 +401,13 @@ public:
         connect(finder, &QProcess::errorOccurred, this, [this](QProcess::ProcessError e) { if (e == QProcess::FailedToStart) { finder->deleteLater(), finder = nullptr, looking = false, looked = true; dispatch(); changed(); } });
         finder->start(self(), {"--models", "--server", set.server});
     }
+    QString nextServer;                                               // the desktop's choice, once the answer being written is there
+    void moveOn() {
+        if (busy || nextServer.isEmpty()) return;
+        set.model.clear();
+        useServer(std::exchange(nextServer, {}));
+        note("the model is at " + set.server + " now");
+    }
     // From the desktop, besides words and files: {"set": {...}, "do": "stop" | "reset" | "stopModel", "start": a model's file}
     void told(const QJsonObject& o) {
         const QJsonObject s = o.value("set").toObject();
@@ -407,6 +417,8 @@ public:
         if (then.workspace != set.workspace) setWorkspace(then.workspace);
         set.serverArgs = then.serverArgs, set.modelFile = then.modelFile;
         if (!s.isEmpty()) set.save();
+        if (then.server != set.server) { nextServer = then.server; moveOn(); }
+        else if (s.contains("server")) nextServer.clear();                // back to the one in use before the answer ended
         const QString what = o.value("do").toString();
         if (what == "stop") stop();
         else if (what == "reset") reset();
@@ -500,7 +512,7 @@ public:
         } else if (ev == "state") {
             busy = e.value("busy").toBool();
             if (busy) { used = true; idle.stop(); phase = "read", phaseDone = phaseTotal = rate = 0, chunks = 0; }
-            else { phase.clear(); armIdle(); }
+            else { phase.clear(); armIdle(); if (!nextServer.isEmpty()) QTimer::singleShot(0, this, [this] { moveOn(); }); }
         } else if (ev == "progress") {
             const double n = e.value("n").toDouble(), total = e.value("total").toDouble(), ms = e.value("ms").toDouble(), cache = e.value("cache").toDouble();
             phase = text("phase"), phaseDone = n, phaseTotal = total, rateMeasured = true;
@@ -568,6 +580,7 @@ public:
             messages << Message{ev, text("text"), {}};
         } else if (ev == "done") {
             busy = false, phase.clear(), approvals.clear(), asks.clear();       // stopped while one waited: it waits no more
+            if (!nextServer.isEmpty()) QTimer::singleShot(0, this, [this] { moveOn(); });
             wanted();
         } else return false;
         changed();
@@ -601,7 +614,7 @@ private:
     QElapsedTimer since;
     QByteArray buffer;
 
-    static bool isHere(const QString& url) { const QString h = QUrl(url).host(); return h == "localhost" || h == "127.0.0.1" || h == "::1"; }
+    static bool isHere(const QString& url) { return Settings::isHere(url); }
     QString workspaceFor(const QList<Attached>& list) const {
         if (!set.workspace.isEmpty()) return expand(set.workspace);
         for (const Attached& a : list) if (!a.path.isEmpty()) return a.dir ? a.path : QFileInfo(a.path).path();

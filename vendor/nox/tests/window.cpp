@@ -24,6 +24,13 @@ int main(int argc, char** argv) {
     w.resize(1200, 760);
     w.show();
     OK(until([&] { return !c.looking && c.looked; }));
+    {   // the shell writes the letters' sizes scaled already: they are not scaled again
+        apptheme::Theme t;
+        t.uiScale = 150, t.fontNormal = 21, t.fontSmall = 18;
+        Look k;
+        k.from(t);
+        OK(k.font.pixelSize() == 21 && k.small.pixelSize() == 18);
+    }
     // before the first word: the cat, large, resting
     auto cats = w.findChildren<QWidget*>();
     QList<Cat*> cat;
@@ -95,6 +102,49 @@ int main(int argc, char** argv) {
     OK(until([&] { return !c.busy; }));
     const QString journal = read(Core::journal());
     OK(journal.contains("allowed once · edit report/dates.txt") && journal.contains("refused · run make test"));
+
+    // spoken: held, it listens; let go, the words stand in the field at the cursor and nothing is sent; Esc throws them away
+    auto key = [&](QEvent::Type t, int k, Qt::KeyboardModifiers m) { QKeyEvent e(t, k, m); QApplication::sendEvent(w.field, &e); };
+    const auto before_ = c.messages.size();
+    w.field->setPlainText("First");
+    w.field->moveCursor(QTextCursor::End);
+    key(QEvent::KeyPress, Qt::Key_M, Qt::ControlModifier);
+    OK(w.voice.state == nox::Voice::Listening);
+    OK(until([&] { return w.voice.levels.size() > 14; }, 4000));
+    OK(w.field->over->isVisible());
+    picture(w, "7b-listens");
+    key(QEvent::KeyPress, Qt::Key_X, Qt::NoModifier);                  // nothing is typed under it
+    key(QEvent::KeyRelease, Qt::Key_M, Qt::ControlModifier);
+    OK(until([&] { return w.field->toPlainText() == "First fix the title too."; }, 6000));
+    OK(!w.field->over->isVisible() && c.messages.size() == before_ && !c.busy);
+    picture(w, "7c-written");
+    w.field->mic->grab();
+    auto* mic = static_cast<QAbstractButton*>(w.field->mic);           // a short click leaves it listening, Enter ends it and sends nothing
+    mic->click();
+    OK(until([&] { return w.voice.levels.size() > 14; }, 4000));
+    key(QEvent::KeyPress, Qt::Key_Return, Qt::NoModifier);
+    OK(until([&] { return w.field->toPlainText() == "First fix the title too. fix the title too."; }, 6000));
+    OK(c.messages.size() == before_ && !c.busy);
+    mic->click();
+    OK(until([&] { return w.voice.levels.size() > 5; }, 4000));
+    if (auto sh = w.findChildren<QShortcut*>(); true) for (auto* x : sh) if (x->key() == QKeySequence(Qt::Key_Escape)) emit x->activated();
+    OK(!w.voice.on() && !w.field->over->isVisible() && w.field->toPlainText().endsWith("too. fix the title too."));
+    w.resize(500, 640);                                                // narrow, two lines in the field
+    mic->click();
+    OK(until([&] { return w.voice.levels.size() > 14; }, 4000));
+    picture(w, "7d-narrow");
+    w.voice.drop();
+    { QFile f(qEnvironmentVariable("MIC")); OK(f.open(QIODevice::WriteOnly)); f.write("quiet"); }
+    mic->click();
+    spin(700);
+    w.voice.done();
+    OK(until([&] { return w.voice.trouble.contains("silence"); }, 4000));
+    OK(w.field->over->isVisible());                                    // why there are no words, until it is clicked
+    picture(w, "7e-silence");
+    w.resize(1200, 760);
+    { QMouseEvent e(QEvent::MouseButtonRelease, QPointF(5, 5), QPointF(5, 5), Qt::LeftButton, Qt::NoButton, Qt::NoModifier); QApplication::sendEvent(w.field->over, &e); }
+    OK(!w.field->over->isVisible());
+    w.field->clear();
 
     // the levels go round and are kept; a new conversation is empty and the cat is large again
     CLICK("FILES: ask");

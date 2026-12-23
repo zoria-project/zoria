@@ -1,4 +1,4 @@
-"""Two things Wayfire does for ZORIA (ROADMAP 230), in private sessions: a program in a sandbox is not told of the screen, the
+"""What Wayfire does for ZORIA (ROADMAP 230), in private sessions: a program in a sandbox is not told of the screen, the
 windows or the clipboard behind its back.
 
     python3 tests/wayfire_guard.py

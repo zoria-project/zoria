@@ -66,7 +66,10 @@ class Window(unittest.TestCase):
             (d / "config/nox/nox.ini").write_text(f"[General]\nserver={server.url}\nworkspace={work}\n")
             env = {k: v for k, v in os.environ.items() if not k.startswith(("ZORIA_", "REVISH_", "ZAIAC_", "NOX_", "OLLAMA_"))}
             env.update(HOME=str(d), XDG_CONFIG_HOME=str(d / "config"), XDG_STATE_HOME=str(d / "state"), XDG_DATA_HOME=str(d / "data"), XDG_RUNTIME_DIR=str(d), QT_QPA_PLATFORM="offscreen",
-                       NOX_TEST_WORK=str(work), NOX_TEST_SERVER=server.url, ZORIA_NOX_ONLY_SERVER="1", ZORIA_NOX_MODEL_DIRS=str(d / "none"), NOX_ENGINE=os.environ.get("NOX_BIN", str(ROOT / "bin/nox")), DBUS_SESSION_BUS_ADDRESS="unix:path=/nonexistent")
+                       NOX_TEST_WORK=str(work), NOX_TEST_SERVER=server.url, ZORIA_NOX_ONLY_SERVER="1", ZORIA_NOX_MODEL_DIRS=str(d / "none"), NOX_ENGINE=os.environ.get("NOX_BIN", str(ROOT / "bin/nox")), DBUS_SESSION_BUS_ADDRESS="unix:path=/nonexistent",
+                       PATH=f"{ROOT / 'tests/bin'}:{os.environ['PATH']}", MIC=str(d / "mic"), HEARD=str(d / "heard"))      # never the real microphone
+            (d / "data/whisper").mkdir(parents=True)
+            (d / "data/whisper/ggml-large-v3-turbo-q5_0.bin").write_bytes(b"x")
             if "NOX_THEME" in os.environ:                                    # a look to take the pictures in
                 (d / "state/zoria").mkdir(parents=True)
                 (d / "state/zoria/app-theme.json").write_text(Path(os.environ["NOX_THEME"]).read_text())

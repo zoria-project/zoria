@@ -180,6 +180,27 @@ class Life(unittest.TestCase):
         self.assertEqual(p.wait(10), 0)
         self.assertEqual((now()["pid"], now()["busy"]), (0, False))
 
+    def test_the_desktop_picks_a_server_that_runs_here(self):
+        first = MockLlama([{"content": "from the first", "delay": 0.5}]).start()
+        second = MockLlama([{"content": "from the second"}]).start()
+        self.addCleanup(first.stop)
+        self.addCleanup(second.stop)
+        self.settings(server=first.url, model="only-there")
+        ini = lambda: (self.d / "config/nox/nox.ini").read_text()
+        # nowhere but here: another machine, a name that only looks like this one, something that is no web address
+        for bad in ("http://192.168.1.5:8080", "http://127.0.0.1@elsewhere.example", "http://localhost.elsewhere.example", "file://localhost/etc", ""):
+            self.run_("--take", input=json.dumps({"set": {"server": bad}}))
+            self.assertIn(first.url, ini(), bad)
+        self.start("--ask", "hello")
+        self.until(lambda s: s["busy"])
+        self.run_("--take", input=json.dumps({"set": {"server": second.url}}))      # in the middle of an answer: after it
+        s = self.until(lambda s: s["server"] == second.url and not s["busy"])
+        self.assertEqual(self.said(s), ["from the first"])
+        self.run_("--ask", "and", "now?")
+        s = self.until(lambda s: len(self.said(s)) == 2 and not s["busy"])
+        self.assertEqual((self.said(s)[-1], self.said(s, "error")), ("from the second", []))
+        self.assertTrue(second.url in ini() and "only-there" not in ini())
+
     def test_ollama_is_started_when_it_does_not_run(self):
         self.settings(server="http://" + self.env["OLLAMA_HOST"])
         self.start("--ask", "hello")

@@ -27,9 +27,8 @@ struct Look {
         t = th;
         bg = QColor(t.bg), alt = QColor(t.bgAlt), raised = QColor(t.bgRaised), fg = QColor(t.fg), dim = QColor(t.fgDim), faint = QColor(t.fgFaint), line = QColor(t.line), lineDim = QColor(t.lineDim);
         accent = QColor(t.accent), onAccent = QColor(t.onAccent), critical = QColor(t.critical), amber = QColor(t.amber);
-        const double k = t.uiScale / 100.0;
-        font = QFont(t.font), font.setPixelSize(qRound(t.fontNormal * k));
-        small = QFont(t.font), small.setPixelSize(std::max(9, qRound(t.fontSmall * k)));
+        font = QFont(t.font), font.setPixelSize(t.fontNormal);            // the shell writes the sizes scaled; uiScale is for lengths
+        small = QFont(t.font), small.setPixelSize(std::max(9, t.fontSmall));
         radius = std::min(t.radius, 8);
     }
     QColor mix(const QColor& a, const QColor& b, double f) const { return QColor(apptheme::mix(a.name(), b.name(), f)); }

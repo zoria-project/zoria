@@ -4,9 +4,11 @@
 //   nox --show | --hide | --toggle as a desktop's button or shortcut does it; --hide never starts one
 //   nox --ask WORDS                asks at once
 //   nox --take                     what to send along, and words, as JSON on stdin: {"attach": [{"name", "path" | "text"}], "send"};
-//                                  also {"set": {"mode", "workspace", "serverArgs", "modelFile"}, "do": "stop" | "reset" | "stopModel",
+//                                  also {"set": {"mode", "workspace", "serverArgs", "modelFile", "server" (on this computer)}, "do": "stop" | "reset" | "stopModel",
 //                                  "start": a model's file}. With none of attach, send, start the window stays as it is.
 //   nox --state                    what it is doing, as JSON ({} when it does not run)
+//   nox --listen                   what you say, written down, for a desktop: JSON lines on stdout ({"listening"}, {"level", "seconds"},
+//                                  {"writing"}, then {"text"} or {"error"}); "done" on stdin ends it, "drop" or its end throws it away
 //   nox --server URL ... | --models | --unload | --where URL      the engine alone (engine.hpp)
 #include "engine.hpp"
 #include "window.hpp"
@@ -45,10 +47,42 @@ private:
     ui::Window& m_w;
 };
 
+static int listen(int argc, char** argv) {
+    QCoreApplication app(argc, argv);
+    nox::Settings set;
+    set.load();
+    nox::Voice v;
+    v.wantedModel = [&] { return set.voiceModel; }, v.moreFolders = [&] { return set.modelDirs; };
+    auto say = [](const QJsonObject& o) { puts(QJsonDocument(o).toJson(QJsonDocument::Compact).constData()); fflush(stdout); };
+    auto was = nox::Voice::Off;
+    v.changed = [&] {
+        if (v.state != was && v.on()) say({{v.state == nox::Voice::Listening ? "listening" : "writing", true}});
+        else if (v.state == nox::Voice::Listening && !v.levels.isEmpty()) say({{"level", std::round(v.levels.back() * 100) / 100}, {"seconds", v.seconds()}});
+        was = v.state;
+        if (!v.on() && !v.trouble.isEmpty()) { say({{"error", v.trouble}}); QTimer::singleShot(0, &app, [] { QCoreApplication::exit(1); }); }
+    };
+    v.said = [&](const QString& t) { say({{"text", t}}); app.quit(); };
+    QSocketNotifier in(0, QSocketNotifier::Read);
+    bool ended = false;
+    QObject::connect(&in, &QSocketNotifier::activated, &app, [&] {
+        char b[64];
+        const auto n = read(0, b, sizeof b);
+        if (n > 0 && QByteArray(b, n).contains("done")) { ended = true; v.done(); return; }
+        if (n > 0 && !QByteArray(b, n).contains("drop")) return;
+        in.setEnabled(false);
+        if (n <= 0 && ended) return;                                 // it is being written down, and the asker only closed its end
+        v.drop(), app.quit();
+    });
+    QTimer::singleShot(0, &app, [&] { v.start(); });
+    return app.exec();
+}
+
 int main(int argc, char** argv) {
     for (int i = 1; i < argc; ++i)
         for (const char* flag : {"--server", "--models", "--unload", "--where"})
             if (const QByteArray a = argv[i]; a == flag || a.startsWith(QByteArray(flag) + "=")) return engine::run(argc, argv);
+
+    for (int i = 1; i < argc; ++i) if (!qstrcmp(argv[i], "--listen")) return listen(argc, argv);
 
     QApplication app(argc, argv);
     app.setApplicationName("NOX");
@@ -64,7 +98,7 @@ int main(int argc, char** argv) {
     if (args.contains("--help") || args.contains("-h")) {
         puts("nox [PATH...]          the window; files and folders go along with your next message\n"
              "nox --show|--hide|--toggle\nnox --ask WORDS        asks at once\nnox --take             JSON on stdin: {\"attach\": [{\"name\", \"path\"|\"text\"}], \"send\"}\n"
-             "nox --state            what it is doing, as JSON\nnox --server URL ...   the engine alone, one JSON object a line (nox --server x --help)");
+             "nox --state            what it is doing, as JSON\nnox --listen           what you say, written down, as JSON lines; \"done\" on stdin ends it\nnox --server URL ...   the engine alone, one JSON object a line (nox --server x --help)");
         return 0;
     }
     const bool hide = args.removeAll("--hide") > 0, toggle = args.removeAll("--toggle") > 0, state = args.removeAll("--state") > 0, takes = args.removeAll("--take") > 0;

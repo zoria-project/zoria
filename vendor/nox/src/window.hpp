@@ -2,6 +2,7 @@
 // beside the conversation; click it again, or press Esc, and the conversation has the room back.
 #pragma once
 #include "views.hpp"
+#include "voice.hpp"
 
 #include <QAbstractButton>
 #include <QApplication>
@@ -143,12 +144,76 @@ private:
     int w;
 };
 
-// Where you write. Enter sends, Shift+Enter begins a new line; it grows with what is in it.
+// The microphone in the field's corner. Held, it listens until you let go; clicked, until you click again.
+class Mic : public QAbstractButton {
+public:
+    explicit Mic(const Look& look, QWidget* p) : QAbstractButton(p), k(look) { setFixedSize(26, 26); setCursor(Qt::PointingHandCursor); setFocusPolicy(Qt::TabFocus); setAccessibleName("Speak"); setToolTip("Hold and speak (Ctrl+M). Your words come into the field, nothing is sent"); }
+    static void draw(QPainter& p, const QRectF& r, const QColor& c) {
+        const double u = r.height() / 16;
+        p.save();
+        p.translate(r.topLeft()), p.scale(u, u), p.setRenderHint(QPainter::Antialiasing);
+        p.setPen(QPen(c, 1.3, Qt::SolidLine, Qt::RoundCap)), p.setBrush(Qt::NoBrush);
+        p.drawRoundedRect(QRectF(5.8, 1.5, 4.4, 8), 2.2, 2.2);
+        p.drawArc(QRectF(3.4, 3.6, 9.2, 8.6), 180 * 16, 180 * 16);
+        p.drawLine(QPointF(8, 12.2), QPointF(8, 14.5)), p.drawLine(QPointF(5.6, 14.5), QPointF(10.4, 14.5));
+        p.restore();
+    }
+protected:
+    void paintEvent(QPaintEvent*) override { QPainter p(this); if (hasFocus()) { p.setPen(k.dim); p.drawRect(rect().adjusted(1, 1, -2, -2)); } draw(p, QRectF(rect()).adjusted(5, 5, -5, -5), underMouse() || hasFocus() ? k.fg : k.dim); }
+    void enterEvent(QEnterEvent* e) override { QAbstractButton::enterEvent(e); update(); }
+    void leaveEvent(QEvent* e) override { QAbstractButton::leaveEvent(e); update(); }
+private:
+    const Look& k;
+};
+
+// Over the field while it listens and while the words are written down, or why there are none.
+class Heard : public QWidget {
+public:
+    Heard(const nox::Voice& voice, const Look& look, QWidget* p) : QWidget(p), v(voice), k(look) { hide(); }
+    std::function<void()> clicked = [] {};
+    bool held = true;                                                 // it ends when you let go, not at the next press
+    QString says() const { return v.state == nox::Voice::Listening ? "listening" : v.state == nox::Voice::Writing ? "writing it down" : v.trouble; }
+protected:
+    void mouseReleaseEvent(QMouseEvent*) override { clicked(); }
+    void paintEvent(QPaintEvent*) override {
+        QPainter p(this);
+        const bool hears = v.state == nox::Voice::Listening;
+        p.fillRect(rect(), k.alt);
+        p.setPen(hears ? k.critical : v.on() ? k.line : k.amber);
+        p.drawRect(rect().adjusted(0, 0, -1, -1));
+        const double mid = height() / 2.0;
+        Mic::draw(p, QRectF(10, mid - 8, 16, 16), hears ? k.critical : v.on() ? k.fg : k.amber);
+        double x = 38;
+        if (hears) {
+            const int none = nox::Voice::Bars - int(v.levels.size());
+            for (int i = 0; i < nox::Voice::Bars; ++i, x += 5) { const double h = 2 + 18 * (i < none ? 0 : v.levels[i - none]); p.fillRect(QRectF(x, mid - h / 2, 3, h), k.fg); }
+            x += 9;
+        }
+        p.setFont(k.font);
+        const QFontMetricsF f(k.font), s(k.small);
+        const QString t = QString("%1:%2").arg(v.seconds() / 60).arg(v.seconds() % 60, 2, 10, QChar('0')), hint = QString(held ? "let go" : "enter") + ": written down    esc: thrown away";
+        const double end = width() - 12 - (v.on() ? f.horizontalAdvance(t) + 12 : 0);
+        p.setPen(k.fg);
+        p.drawText(QRectF(x, 0, end - x, height()), int(Qt::AlignVCenter | Qt::AlignLeft), f.elidedText(says(), Qt::ElideRight, end - x));
+        p.setPen(k.dim);
+        if (v.on()) p.drawText(QRectF(end, 0, width() - 12 - end, height()), int(Qt::AlignVCenter | Qt::AlignRight), t);
+        if (hears && x + f.horizontalAdvance(says()) + 24 + s.horizontalAdvance(hint) < end) { p.setFont(k.small); p.drawText(QRectF(x, 0, end - x - 8, height()), int(Qt::AlignVCenter | Qt::AlignRight), hint); }
+    }
+private:
+    const nox::Voice& v;
+    const Look& k;
+};
+
+// Where you write. Enter sends, Shift+Enter begins a new line; it grows with what is in it. Ctrl+M held: speak instead.
 class Field : public QPlainTextEdit {
 public:
     std::function<void()> submit = [] {};
     std::function<void(const QMimeData*)> dropped;
+    std::function<void(bool)> speak = [](bool) {};                    // the key went down, or up
+    std::function<bool()> deaf = [] { return false; };                // nothing is typed under what covers it
+    QWidget *mic = nullptr, *over = nullptr;
     explicit Field(QWidget* p = nullptr) : QPlainTextEdit(p) {
+        setViewportMargins(0, 0, 26, 0);
         setObjectName("field"), setAccessibleName("Write to NOX"), setTabChangesFocus(true), setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
         connect(this, &QPlainTextEdit::textChanged, this, [this] { fit(); });
     }
@@ -157,12 +222,21 @@ public:
         int lines = 0;
         for (QTextBlock b = document()->begin(); b.isValid(); b = b.next()) lines += std::max(1, b.layout()->lineCount());
         setFixedHeight(std::clamp(lines, 1, 7) * line + 22);
+        if (mic) mic->move(width() - mic->width() - 5, height() - mic->height() - (22 + line - mic->height()) / 2), mic->raise();
+        if (over) over->setGeometry(rect()), over->raise();
     }
 protected:
-    void keyPressEvent(QKeyEvent* e) override { if ((e->key() == Qt::Key_Return || e->key() == Qt::Key_Enter) && !(e->modifiers() & Qt::ShiftModifier)) { submit(); return; } QPlainTextEdit::keyPressEvent(e); }
+    void keyReleaseEvent(QKeyEvent* e) override { if (held && !e->isAutoRepeat() && (e->key() == Qt::Key_M || e->key() == Qt::Key_Control)) { held = false; speak(false); return; } QPlainTextEdit::keyReleaseEvent(e); }
+    void keyPressEvent(QKeyEvent* e) override {
+        if (e->key() == Qt::Key_M && e->modifiers() == Qt::ControlModifier) { if (!e->isAutoRepeat()) { held = true; speak(true); } return; }
+        if ((e->key() == Qt::Key_Return || e->key() == Qt::Key_Enter) && !(e->modifiers() & Qt::ShiftModifier)) { submit(); return; }
+        if (!deaf()) QPlainTextEdit::keyPressEvent(e);
+    }
     void resizeEvent(QResizeEvent* e) override { QPlainTextEdit::resizeEvent(e); fit(); }
     bool canInsertFromMimeData(const QMimeData* m) const override { return m->hasUrls() || QPlainTextEdit::canInsertFromMimeData(m); }
     void insertFromMimeData(const QMimeData* m) override { bool local = false; for (const QUrl& u : m->urls()) local |= u.isLocalFile(); if (local && dropped) dropped(m); else QPlainTextEdit::insertFromMimeData(m); }
+private:
+    bool held = false;
 };
 
 class SettingsDialog : public QDialog {
@@ -173,7 +247,7 @@ public:
         form->setHorizontalSpacing(16), form->setVerticalSpacing(10);
         auto line = [&](const QString& name, const QString& v, const QString& hint = {}) { auto* e = new QLineEdit(v); e->setPlaceholderText(hint); e->setMinimumWidth(340); form->addRow(name, e); return e; };
         server = line("Server", s.server), model = line("Model", s.model, "what the server serves");
-        workspace = line("Folder it works in", s.workspace, "the folder of what you send"), dirs = line("More folders with models", s.modelDirs, "one:another"), args = line("llama-server options", s.serverArgs);
+        workspace = line("Folder it works in", s.workspace, "the folder of what you send"), dirs = line("More folders with models", s.modelDirs, "one:another"), args = line("llama-server options", s.serverArgs), voice = line("Speech model", s.voiceModel, "the best in ~/.local/share/whisper");
         unload = new QSpinBox;
         unload->setRange(0, 120), unload->setValue(s.unloadAfter), unload->setSpecialValueText("never"), unload->setSuffix(" idle minutes");
         form->addRow("Free the model's memory after", unload);
@@ -194,13 +268,13 @@ public:
     }
     Settings said() const {
         Settings n = s;
-        n.server = server->text().trimmed(), n.model = model->text().trimmed(), n.workspace = workspace->text().trimmed(), n.modelDirs = dirs->text().trimmed(), n.serverArgs = args->text().trimmed();
+        n.server = server->text().trimmed(), n.model = model->text().trimmed(), n.workspace = workspace->text().trimmed(), n.modelDirs = dirs->text().trimmed(), n.serverArgs = args->text().trimmed(), n.voiceModel = voice->text().trimmed();
         if (n.server.isEmpty()) n.server = Settings().server;
         if (!n.server.contains("://")) n.server.prepend("http://");
         n.unloadAfter = unload->value(), n.autoStart = start->isChecked(), n.moving = moving->isChecked(), n.zoriafs = fs->isChecked();
         return n;
     }
-    QLineEdit *server, *model, *workspace, *dirs, *args;
+    QLineEdit *server, *model, *workspace, *dirs, *args, *voice;
     QSpinBox* unload;
     QCheckBox *start, *moving, *fs;
 private:
@@ -211,6 +285,7 @@ class Window : public QWidget {
 public:
     Core& c;
     Look k;
+    nox::Voice voice;
     int open = -1;                                                    // the view that is large, -1 when none is
     std::function<void()> gone = [] {};
 
@@ -248,7 +323,7 @@ public:
         c.wanted = [this] { if (c.waiting() && !isActiveWindow()) QApplication::alert(this); };
 
         auto key = [this](const QKeySequence& s, std::function<void()> f) { connect(new QShortcut(s, this), &QShortcut::activated, this, f); };
-        key(Qt::Key_Escape, [this] { if (pages->currentIndex() == 1) c.cancelOverride(); else if (open >= 0) show_(-1); });
+        key(Qt::Key_Escape, [this] { if (voice.on()) voice.drop(); else if (pages->currentIndex() == 1) c.cancelOverride(); else if (open >= 0) show_(-1); });
         key(QKeySequence("Ctrl+N"), [this] { fresh(); });
         key(QKeySequence("Ctrl+."), [this] { c.stop(); });
         key(QKeySequence("Ctrl+,"), [this] { settings(); });
@@ -292,7 +367,7 @@ protected:
     void resizeEvent(QResizeEvent* e) override { QWidget::resizeEvent(e); arrange(); }
     void closeEvent(QCloseEvent* e) override { Settings::file().setValue("window", saveGeometry()); Settings::file().sync(); e->accept(); QTimer::singleShot(0, this, [this] { gone(); }); }
     void showEvent(QShowEvent* e) override { QWidget::showEvent(e); beat(); }
-    void hideEvent(QHideEvent* e) override { QWidget::hideEvent(e); beat(); }
+    void hideEvent(QHideEvent* e) override { QWidget::hideEvent(e); voice.drop(); beat(); }
     void changeEvent(QEvent* e) override { QWidget::changeEvent(e); if (e->type() == QEvent::WindowStateChange) beat(); }
     void dragEnterEvent(QDragEnterEvent* e) override { if (e->mimeData()->hasUrls() || e->mimeData()->hasText()) e->acceptProposedAction(); }
     void dropEvent(QDropEvent* e) override { along(e->mimeData()); e->acceptProposedAction(); }
@@ -388,6 +463,7 @@ private:
         field = new Field;
         field->submit = [this] { submit(); };
         field->dropped = [this](const QMimeData* m) { along(m); };
+        makeVoice();
         cat = new Cat(c, 2);
         write->addWidget(field, 1, Qt::AlignBottom), write->addWidget(cat, 0, Qt::AlignBottom);
         v->addLayout(write);
@@ -493,7 +569,41 @@ private:
     }
 
     // ------------------------------------------------------------------------------------------ what you do
+    // Speaking: a short press leaves it listening until the next one, a long one until you let go. The words go into the field
+    // where the cursor is, for you to read; what NOX may do is never answered by voice, only by a click.
+    void makeVoice() {
+        auto* mic = new Mic(k, field);
+        heard = new Heard(voice, k, field);
+        field->mic = mic, field->over = heard;
+        field->deaf = [this] { return voice.on(); };
+        field->speak = [this](bool down) { speak(down); };
+        heard->clicked = [this] { if (voice.state == nox::Voice::Listening) voice.done(); else if (!voice.on()) { voice.trouble.clear(); heard->hide(); } };
+        connect(mic, &QAbstractButton::pressed, this, [this] { speak(true); });
+        connect(mic, &QAbstractButton::released, this, [this] { speak(false); });
+        voice.wantedModel = [this] { return c.set.voiceModel; }, voice.moreFolders = [this] { return c.set.modelDirs; };
+        voice.changed = [this] {
+            heard->setVisible(voice.on() || !voice.trouble.isEmpty());
+            heard->setAccessibleName(heard->says());
+            heard->update();
+            if (!voice.on() && !voice.trouble.isEmpty()) QTimer::singleShot(7000, heard, [this, was = voice.trouble] { if (!voice.on() && voice.trouble == was) voice.trouble.clear(), heard->hide(); });
+        };
+        voice.said = [this](const QString& words) {
+            QTextCursor t = field->textCursor();
+            const QString before = t.block().text().left(t.positionInBlock() - (t.hasSelection() ? int(t.selectedText().size()) : 0));
+            t.insertText((before.isEmpty() || before.back().isSpace() ? "" : " ") + words);
+            field->setTextCursor(t), field->setFocus();
+        };
+    }
+    void speak(bool down) {
+        if (down && voice.state == nox::Voice::Listening) { voice.done(); since.invalidate(); }      // the second press
+        else if (down) { heard->held = true; voice.start(); field->setFocus(); since.start(); }
+        else if (since.isValid()) { if (since.elapsed() > 350) voice.done(); else heard->held = false; }
+    }
+    Heard* heard = nullptr;
+    QElapsedTimer since;
+
     void submit() {
+        if (voice.on()) { voice.done(); return; }                     // Enter ends it, and sends nothing
         const QString t = field->toPlainText().trimmed();
         if (!c.asks.isEmpty()) { if (t.isEmpty()) return; field->clear(); atEnd = true; c.answer(c.asks[0].id, t); return; }
         if (c.busy || c.holding() || (t.isEmpty() && c.attachments.isEmpty())) return;      // your words stay where they are

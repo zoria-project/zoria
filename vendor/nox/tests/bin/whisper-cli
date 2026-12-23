@@ -1,0 +1,16 @@
+#!/usr/bin/env python3
+"""whisper.cpp for the tests: takes the sound from stdin, notes what it got in $HEARD, and says $WORDS. With CARD=full it can
+only work without the graphics card."""
+import json
+import os
+import struct
+import sys
+
+d = sys.stdin.buffer.read()
+a = sys.argv[1:]
+with open(os.environ["HEARD"], "a") as f:
+    f.write(json.dumps({"args": a, "riff": d[:4].decode(), "rate": struct.unpack("<I", d[24:28])[0], "says": struct.unpack("<I", d[40:44])[0], "bytes": len(d) - 44}) + "\n")
+assert a[-1] == "-" and a[a.index("-of") + 1] == "/dev/null", a
+if os.environ.get("CARD") == "full" and "-ng" not in a:
+    sys.exit("whisper_init: out of memory")
+print("\n " + os.environ.get("WORDS", "fix the title\n too."))
