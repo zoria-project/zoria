@@ -3192,10 +3192,7 @@ GLOAM (58, 60) are outside this count.
      voice: clearly better than espeak, in Polish and in English. So first a comparison by ear of voices that run locally (Piper and
      what else there is by then), the same sentences from each, with how long they take to begin and what they weigh; the user picks,
      or nothing is built. A voice is downloaded only when you say so, with its licence shown.
-239. **The login screen (SDDM) still is not right** (the user, 2026-12-23, after a restart with package 18: "sddm nadal nie działa
-     poprawnie do zapisania"). Open; what is wrong was not said yet, so first ask, then see it on a real start. Checked that morning,
-     without changing anything: SDDM uses the theme `zoria`, its log has no fault, and the picture and the colours are the user's own
-     files again, in GHOST's colours, so what package 15 to 17 did (every upgrade gave them back in STANDARD's look) did not come
-     back. Known to differ from the lock screen: every graphical preset gets the same plain card in its own colours, only the console
-     ones have a layout of their own, and the files are written after a login, so a preset changed elsewhere shows one start later.
-     To do: compare the greeter with the lock screen for every preset, in pictures, before any change; the user picks. Belongs with 39.
+239. **Closed 2026-12-23. The login screen (SDDM)** (the user, after a restart with package 18: "sddm nadal nie działa poprawnie do
+     zapisania"; an hour later, asked what was wrong: "już działa"). Nothing was changed for it in between. Seen that morning: the theme
+     `zoria`, no fault in its log, the picture and the colours the user's own files in GHOST's look. If it comes back, look first at
+     what the files hold before the login, since every login writes them again.
