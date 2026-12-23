@@ -444,7 +444,7 @@ FloatingPanel {
                     Btn { label: "←"; enabled: root.backPages.length > 0; onClicked: root.travel(true) }
                     Btn { label: "→"; enabled: root.forwardPages.length > 0; onClicked: root.travel(false) }
                     AeroLink { text: "Settings"; onClicked: root.group = "AERO HOME" }
-                    Text { visible: !root.aeroHome; textFormat: Text.PlainText; text: "›  " + AeroPages.title(root.group); color: "#333333"; elide: Text.ElideRight; Layout.fillWidth: true }
+                    Text { visible: !root.aeroHome; textFormat: Text.PlainText; text: "›  " + AeroPages.title(root.group); color: Theme.aeroInk; elide: Text.ElideRight; Layout.fillWidth: true }
                 }
 
                 Rectangle {
@@ -537,7 +537,7 @@ FloatingPanel {
                         text: root.searching ? "Search results" : root.aero ? AeroPages.title(root.group) : root.group
                         font.family: Theme.font
                         font.pixelSize: root.aero ? 20 : Theme.fontLarge
-                        color: root.aero ? "#003399" : Theme.fg
+                        color: root.aero ? Theme.aeroHead : Theme.fg
                         font.bold: !root.aero
                     }
                     Txt {

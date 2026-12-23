@@ -198,7 +198,7 @@ PanelWindow {
                     height: 40
                     radius: Theme.tonal ? 12 : Math.min(Theme.radius, 6)
                     color: sel ? (Theme.tonal ? Theme.accentSoft : Theme.accent) : rowMouse.containsMouse ? Theme.bgRaised : "transparent"
-                    readonly property color ink: sel && !Theme.tonal ? Theme.onAccent : sel ? Theme.accent : Theme.fg
+                    readonly property color ink: sel && !Theme.tonal ? Theme.onAccent : sel ? Theme.accentInk : Theme.fg
                     RowLayout {
                         anchors.fill: parent
                         anchors.leftMargin: 12
@@ -226,7 +226,7 @@ PanelWindow {
                         Text {
                             visible: row.modelData.on !== undefined || !!row.modelData.mark
                             text: row.modelData.mark ? "in use" : row.modelData.on ? "on" : "off"
-                            color: row.sel && !Theme.tonal ? Theme.onAccent : (row.modelData.on || row.modelData.mark) ? Theme.accent : Theme.fgFaint
+                            color: row.sel && !Theme.tonal ? Theme.onAccent : (row.modelData.on || row.modelData.mark) ? Theme.accentInk : Theme.fgFaint
                             font.family: Theme.font
                             font.pixelSize: Theme.fontSmall
                             font.weight: Font.DemiBold

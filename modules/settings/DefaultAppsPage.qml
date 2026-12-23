@@ -164,7 +164,7 @@ Column {
                                         fallbackText: option.modelData.name
                                     }
                                     Txt { Layout.fillWidth: true; elide: Text.ElideRight; text: option.modelData.name; font.pixelSize: Theme.fontSmall; font.bold: option.current }
-                                    Txt { visible: option.current; text: "default"; color: Theme.accent; font.pixelSize: Theme.fontSmall }
+                                    Txt { visible: option.current; text: "default"; color: Theme.accentInk; font.pixelSize: Theme.fontSmall }
                                 }
                                 MouseArea {
                                     id: optionMouse

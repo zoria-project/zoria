@@ -100,7 +100,7 @@ PanelWindow {
         anchors.fill: parent
         visible: root.open
         radius: root.floating ? Math.max(Theme.radius, 10) : 0
-        color: Theme.glassBar
+        color: Theme.aeroBar ? Qt.alpha(Qt.darker(Config.glassTint, 1.7), 0.88) : Theme.glassBar          // the bar's ink is light on it
         border.width: root.floating ? 1 : 0
         border.color: Theme.lineDim
     }

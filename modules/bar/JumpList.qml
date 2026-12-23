@@ -49,9 +49,9 @@ PopupWindow {
     onVisibleChanged: { if (visible) barClearance = placement.clearanceOf(anchorItem); else shown = false }
     BackgroundEffect.blurRegion: glass.blurRegion
 
-    readonly property color ink: "#1e1e1e"
-    readonly property color hot: "#cde8ff"
-    readonly property color hotLine: "#7da2ce"
+    readonly property color ink: Theme.lightInk ? Theme.fg : "#1e1e1e"
+    readonly property color hot: Theme.lightInk ? Theme.alpha(Theme.accent, 0.3) : "#cde8ff"
+    readonly property color hotLine: Theme.lightInk ? Theme.accent : "#7da2ce"
 
     GlassFrame {
         id: glass

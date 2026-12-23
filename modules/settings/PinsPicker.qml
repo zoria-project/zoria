@@ -153,7 +153,7 @@ Column {
                                 elide: Text.ElideRight
                                 text: tile.modelData.name
                                 font.pixelSize: Math.max(9, Theme.fontSmall - 1)
-                                color: tile.on ? Theme.accent : Theme.fg
+                                color: tile.on ? Theme.accentInk : Theme.fg
                             }
                         }
                         MouseArea {

@@ -104,7 +104,7 @@ Column {
                             id: chipRow
                             anchors.centerIn: parent
                             spacing: 6
-                            Txt { text: chip.modelData.toUpperCase(); color: Theme.accent; font.pixelSize: Theme.fontSmall - 1; font.bold: true }
+                            Txt { text: chip.modelData.toUpperCase(); color: Theme.accentInk; font.pixelSize: Theme.fontSmall - 1; font.bold: true }
                             Txt {
                                 text: root.nameOf(chip.modelData) + (root.vars[chip.index] ? "  ·  " + root.variantName(chip.modelData, root.vars[chip.index]) : "")
                                 font.pixelSize: Theme.fontSmall

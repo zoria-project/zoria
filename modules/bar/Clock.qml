@@ -59,7 +59,7 @@ Item {
             visible: root.dateText !== ""
             textFormat: Text.PlainText
             text: root.dateText
-            color: Theme.aeroBar ? Theme.barInk : Theme.tonal ? Theme.barDim : root.active ? Theme.onAccent : Theme.barDim
+            color: Theme.tonal ? Theme.barDim : root.active ? Theme.onAccent : Theme.aeroBar ? Theme.barInk : Theme.barDim
             font.family: Theme.font
             font.pixelSize: root.dateSize
         }

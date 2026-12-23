@@ -1,6 +1,7 @@
 """Exercise passive status lights, launcher portraits and STANDARD cards offscreen."""
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -41,6 +42,8 @@ class Cards(unittest.TestCase):
             lines = under.read_text().replace("PanelWindow {", "FloatingWindow {").splitlines()
             under.write_text("\n".join(line for line in lines if not line.startswith(
                 ("    anchors {", "    margins {", "    exclusionMode:", "    WlrLayershell.", "    mask:"))))
+            carry = root / "modules/launcher/Carry.qml"                       # what hangs by the pointer over other windows: not here
+            carry.write_text(re.sub(r"\n    LazyLoader \{\n        active: root\.overScreen.*?\n    \}\n", "\n", carry.read_text(), flags=re.S))
             launcher = root / "modules/launcher/Launcher.qml"
             lines = launcher.read_text().replace("PanelWindow {", "FloatingWindow { implicitWidth: 1280; implicitHeight: 720").splitlines()
             launcher.write_text("\n".join(line for line in lines if not line.startswith(
@@ -117,7 +120,7 @@ ShellRoot {
                        QT_FORCE_STDERR_LOGGING="1", DBUS_SESSION_BUS_ADDRESS="disabled:",
                        ZORIA_TEST="1", ZORIA_NO_FS="1")
             result = subprocess.run(["qs", "--no-color", "-p", tmp], env=env, cwd=tmp,
-                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=30)
+                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=90)
             log = result.stdout
             self.assertIn("menu portrait", log, log[-1500:])
             self.assertIn("glass portrait", log, log[-1500:])

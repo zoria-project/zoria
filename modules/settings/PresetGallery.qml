@@ -126,7 +126,7 @@ Column {
             id: chText
             anchors.centerIn: parent
             text: (ch.isApplied ? "✓ " : "") + ch.name
-            color: ch.isChosen ? Theme.accent : Theme.fg
+            color: ch.isChosen ? Theme.accentInk : Theme.fg
             font.pixelSize: Theme.fontSmall
             font.bold: ch.isChosen
         }
@@ -177,7 +177,7 @@ Column {
                     Txt {
                         visible: root.chosenIndex === root.appliedIndex
                         text: "Applied"
-                        color: Theme.accent
+                        color: Theme.accentInk
                         font.pixelSize: Theme.fontSmall
                     }
                 }
@@ -257,7 +257,7 @@ Column {
                         Txt {
                             visible: card.holdsApplied
                             text: "in use"
-                            color: Theme.accent
+                            color: Theme.accentInk
                             font.pixelSize: 10
                         }
                     }

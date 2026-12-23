@@ -80,10 +80,10 @@ Box {
         z: -1
         anchors.fill: parent
         radius: 6
-        border.width: 1; border.color: root.critical ? Theme.critical : "#8fa6c4"
+        border.width: 1; border.color: root.critical ? Theme.critical : (Theme.lightInk ? Theme.line : "#8fa6c4")
         gradient: Gradient {
-            GradientStop { position: 0; color: "#ffffff" }
-            GradientStop { position: 1; color: "#f0f5fa" }
+            GradientStop { position: 0; color: Theme.lightInk ? Theme.aeroPaper : "#ffffff" }
+            GradientStop { position: 1; color: Theme.aeroPaperLow }
         }
     }
     Rectangle {                                    // tail, pointing down at the tray
@@ -92,14 +92,14 @@ Box {
         width: 10; height: 10; rotation: 45
         x: parent.width - 36
         y: parent.height - 5
-        color: "#f0f5fa"
-        border.width: 1; border.color: "#8fa6c4"
+        color: Theme.aeroPaperLow
+        border.width: 1; border.color: (Theme.lightInk ? Theme.line : "#8fa6c4")
     }
     Rectangle {                                    // hide the tail's inner half
         visible: root.balloon && Config.barPosition === "bottom"
         z: -1
         x: parent.width - 39; y: parent.height - 6; width: 16; height: 5
-        color: "#f0f5fa"
+        color: Theme.aeroPaperLow
     }
 
     ColumnLayout {

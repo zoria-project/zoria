@@ -71,7 +71,7 @@ Grid {
             }
 
             AppIcon {
-                ink: root.keys || trayMouse.containsMouse ? Theme.fg : Theme.barInk
+                ink: root.keys || (trayMouse.containsMouse && !Theme.aeroBar) ? Theme.fg : Theme.barInk
                 anchors.centerIn: parent
                 anchors.verticalCenterOffset: trayItem.sunk ? 1 : 0
                 width: root.keys ? Math.max(12, root.keySide - 2 * root.keyEdge - 8) : (root.glass || root.compact) ? 16 : 18

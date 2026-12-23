@@ -45,7 +45,7 @@ Column {
         width: parent.width
         text: "Change how this computer works"
         font.family: "Noto Sans"; font.pixelSize: 20
-        color: "#003399"
+        color: Theme.aeroHead
         wrapMode: Text.WordWrap
     }
     GridLayout {
@@ -75,7 +75,7 @@ Column {
                         width: parent.width
                         textFormat: Text.PlainText
                         text: category.modelData.title
-                        color: "#278126"
+                        color: Theme.lightInk ? Theme.live : "#278126"
                         font.family: "Noto Sans"; font.pixelSize: 16
                         wrapMode: Text.WordWrap
                     }

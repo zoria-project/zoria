@@ -51,7 +51,7 @@ Item {
             textFormat: Text.PlainText
             text: root.glyph !== "" ? root.glyph : root.label
             color: root.tonal ? (root.alert ? Theme.critical : root.active ? Theme.accent : Theme.barInk)
-                : root.glassTray ? Theme.barInk : root.active ? Theme.onAccent : Theme.barDim
+                : root.glassTray ? (root.alert ? Qt.lighter(Theme.critical, 1.25) : Theme.barInk) : root.active ? Theme.onAccent : Theme.barDim
             font.family: Theme.font
             font.pixelSize: root.glyph !== "" ? (root.glassTray ? 15 : Theme.fontNormal + (root.tonal ? 4 : 2)) : Theme.fontSmall
             anchors.verticalCenter: parent.verticalCenter

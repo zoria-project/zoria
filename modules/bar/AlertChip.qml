@@ -9,10 +9,7 @@ Item {
     id: root
     readonly property var list: Alerts.inBar       // an acknowledged one leaves after Alerts.quietAfter
     readonly property bool waiting: Alerts.pending.length > 0
-    readonly property color ink: {
-        const c = Qt.color(Theme.critical)
-        return 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b > 0.4 ? Theme.bg : "#ffffff"
-    }
+    readonly property color ink: Theme.onCritical
     visible: list.length > 0
     implicitHeight: Theme.tonal ? 32 : 30
     implicitWidth: visible ? row.implicitWidth + 18 : 0

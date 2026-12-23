@@ -185,7 +185,7 @@ ColumnLayout {
                     anchors.topMargin: 3
                     width: parent.width
                     text: card.modelData.name + (card.modelData.current ? "  · KDE now" : "")
-                    color: card.chosen ? Theme.accent : Theme.fgDim
+                    color: card.chosen ? Theme.accentInk : Theme.fgDim
                     font.pixelSize: 10
                     font.bold: card.chosen
                     elide: Text.ElideRight

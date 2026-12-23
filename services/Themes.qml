@@ -22,6 +22,7 @@ Singleton {
         const keys = ["bg", "bgAlt", "bgRaised", "fg", "fgDim", "fgFaint", "line", "lineDim", "accent", "onAccent", "critical", "amber"]
         for (const key of keys) colors[key] = p.values["theme." + key] !== undefined
             ? p.values["theme." + key] : Settings.maximalist["theme." + key]
+        for (const key of ["surface", "panel"]) if (p.values["theme." + key] !== undefined) colors[key] = p.values["theme." + key]
         return { name: p.name, about: "Palette from " + p.name, colors: colors }
     })
     readonly property var packs: presetPacks.concat(extraPacks.filter(p => !presetPacks.some(s => s.name === p.name))).concat(ownPacks)
@@ -118,10 +119,16 @@ Singleton {
             const item = byId["theme." + key]
             if (item) Settings.set(item, p.colors[key])
         }
+        grounds(p.colors.surface, p.colors.panel)
         current = p.name
         status = p.name
         save()
         pushSoon()
+    }
+    // windows and bars stand on the palette's own ground: the last preset's stayed under the new ink (dark ink on a dark card)
+    function grounds(surface, panel) {
+        const ids = { surface: surface || Theme.bg, panel: panel || Theme.bg }
+        for (const item of Settings.schema) if (item.target === "theme" && ids[item.key] !== undefined) Settings.set(item, String(ids[item.key]))
     }
     function next(step) {
         const i = names.indexOf(current)
@@ -157,12 +164,14 @@ Singleton {
         function onPaletteImported(kind, source, count) {
             if (root.waitingScheme && kind === "scheme") {
                 root.waitingScheme = false
+                root.grounds()
                 root.status = count + " colours from " + source
                 root.pushSoon()
                 return
             }
             if (!root.waitingWallpaper || kind !== "wallpaper") return
             root.waitingWallpaper = false
+            root.grounds()
             root.status = count + " colours from " + source
             root.wallpaperKdePending = true
             root.pushSoon()

@@ -1,10 +1,11 @@
 import QtQuick
+import qs.config
 
 Text {
     id: root
     textFormat: Text.PlainText
     signal clicked()
-    color: "#0066cc"
+    color: Theme.aeroLink
     font.family: "Noto Sans"
     font.pixelSize: 12
     font.underline: pointer.containsMouse || activeFocus

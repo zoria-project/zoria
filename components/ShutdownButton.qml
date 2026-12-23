@@ -78,9 +78,9 @@ Item {
                 Rectangle {
                     required property var modelData
                     width: menu.width; height: 24; radius: 2
-                    color: itemMouse.containsMouse ? "#cde8ff" : "transparent"
+                    color: itemMouse.containsMouse ? (root.bevel ? Theme.alpha(Theme.fg, 0.14) : "#cde8ff") : "transparent"
                     border.width: itemMouse.containsMouse ? 1 : 0; border.color: "#7da2ce"
-                    Text { anchors.verticalCenter: parent.verticalCenter; x: 8; textFormat: Text.PlainText; text: modelData.label; color: "#1e1e1e"; font.family: Theme.font; font.pixelSize: Theme.fontNormal }
+                    Text { anchors.verticalCenter: parent.verticalCenter; x: 8; textFormat: Text.PlainText; text: modelData.label; color: root.bevel ? Theme.fg : "#1e1e1e"; font.family: Theme.font; font.pixelSize: Theme.fontNormal }
                     MouseArea { id: itemMouse; anchors.fill: parent; hoverEnabled: true; onClicked: { root.menuOpen = false; modelData.run() } }
                 }
             }

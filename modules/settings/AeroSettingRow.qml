@@ -1,4 +1,5 @@
 import QtQuick
+import qs.config
 import QtQuick.Layouts
 import QtQuick.Controls.Basic as Controls
 import qs.services
@@ -26,7 +27,7 @@ RowLayout {
         textFormat: Text.PlainText
         text: root.setting.label
         wrapMode: Text.WordWrap
-        color: root.enabled ? "#222222" : "#777777"
+        color: root.enabled ? Theme.aeroInk : Theme.aeroInkDim
         font.family: "Noto Sans"
         font.pixelSize: 12
     }
@@ -38,10 +39,10 @@ RowLayout {
         indicator: Rectangle {
             implicitWidth: 15; implicitHeight: 15
             x: 4; y: (parent.height - height) / 2
-            color: parent.down ? "#cce4f7" : "#ffffff"
-            border.color: parent.activeFocus ? "#0078d7" : "#7b8b99"
+            color: parent.down ? Theme.aeroHot : Theme.aeroField
+            border.color: parent.activeFocus ? "#0078d7" : (Theme.lightInk ? Theme.line : "#7b8b99")
             radius: 1
-            Text { anchors.centerIn: parent; text: "✓"; visible: parent.parent.checked; color: "#234f73"; font.pixelSize: 13 }
+            Text { anchors.centerIn: parent; text: "✓"; visible: parent.parent.checked; color: Theme.lightInk ? Theme.fg : "#234f73"; font.pixelSize: 13 }
         }
     }
     Controls.ComboBox {
@@ -60,19 +61,19 @@ RowLayout {
         currentIndex: root.searchable ? root.choices.findIndex(entry => root.choiceValue(entry) === String(root.value)) : visible ? root.setting.options.indexOf(root.value) : -1
         Accessible.name: root.setting.label
         onActivated: root.edited(root.searchable ? root.choiceValue(root.choices[index]) : root.setting.options[index])
-        indicator: Text { x: choice.width - width - 9; y: (choice.height - height) / 2; text: "▾"; color: "#334455"; font.pixelSize: 14 }
+        indicator: Text { x: choice.width - width - 9; y: (choice.height - height) / 2; text: "▾"; color: Theme.lightInk ? Theme.fgDim : "#334455"; font.pixelSize: 14 }
         font.family: "Noto Sans"
         font.pixelSize: 12
-        palette.text: "#222222"
-        palette.buttonText: "#222222"
-        palette.base: "#ffffff"
-        palette.highlight: "#cce8ff"
-        palette.highlightedText: "#222222"
+        palette.text: Theme.aeroInk
+        palette.buttonText: Theme.aeroInk
+        palette.base: Theme.aeroField
+        palette.highlight: Theme.lightInk ? Theme.aeroHot : "#cce8ff"
+        palette.highlightedText: Theme.aeroInk
         background: Rectangle {
             implicitHeight: 27
             radius: 2
-            border.color: choice.activeFocus ? "#0078d7" : "#8c9baa"
-            gradient: Gradient { GradientStop { position: 0; color: "#ffffff" } GradientStop { position: 1; color: "#e4eaf0" } }
+            border.color: choice.activeFocus ? "#0078d7" : Theme.aeroFieldEdge
+            gradient: Gradient { GradientStop { position: 0; color: Theme.aeroField } GradientStop { position: 1; color: Theme.aeroFieldLow } }
         }
     }
     Controls.SpinBox {
@@ -83,22 +84,22 @@ RowLayout {
         from: Math.round((root.setting.min || 0) * factor)
         to: Math.round((root.setting.max === undefined ? 100 : root.setting.max) * factor)
         stepSize: Math.max(1, Math.round((root.setting.step || 1) * factor))
-        value: Number(root.value) * factor
+        value: Math.round(Number(root.value) * factor)
         editable: true
         implicitHeight: 28
         leftPadding: 6
         rightPadding: 24
         up.indicator: Rectangle {
             x: number.width - width; y: 0; width: 20; height: number.height / 2
-            color: number.up.pressed ? "#cce4f7" : "#e8edf2"
-            border.color: "#8c9baa"
-            Text { anchors.centerIn: parent; text: "▴"; color: "#334455"; font.pixelSize: 10 }
+            color: number.up.pressed ? Theme.aeroHot : Theme.lightInk ? Theme.bgAlt : "#e8edf2"
+            border.color: Theme.aeroFieldEdge
+            Text { anchors.centerIn: parent; text: "▴"; color: Theme.lightInk ? Theme.fgDim : "#334455"; font.pixelSize: 10 }
         }
         down.indicator: Rectangle {
             x: number.width - width; y: number.height / 2; width: 20; height: number.height / 2
-            color: number.down.pressed ? "#cce4f7" : "#e8edf2"
-            border.color: "#8c9baa"
-            Text { anchors.centerIn: parent; text: "▾"; color: "#334455"; font.pixelSize: 10 }
+            color: number.down.pressed ? Theme.aeroHot : Theme.lightInk ? Theme.bgAlt : "#e8edf2"
+            border.color: Theme.aeroFieldEdge
+            Text { anchors.centerIn: parent; text: "▾"; color: Theme.lightInk ? Theme.fgDim : "#334455"; font.pixelSize: 10 }
         }
         Accessible.name: root.setting.label
         onValueModified: root.edited(value / factor)
@@ -107,9 +108,9 @@ RowLayout {
         validator: DoubleValidator { bottom: Math.min(number.from, number.to) / number.factor; top: Math.max(number.from, number.to) / number.factor; decimals: number.factor === 1 ? 0 : 3; locale: number.locale.name }
         font.family: "Noto Sans"
         font.pixelSize: 12
-        palette.text: "#222222"
-        palette.buttonText: "#222222"
-        background: Rectangle { implicitHeight: 27; color: "white"; border.color: number.activeFocus ? "#0078d7" : "#8c9baa" }
+        palette.text: Theme.aeroInk
+        palette.buttonText: Theme.aeroInk
+        background: Rectangle { implicitHeight: 27; color: Theme.aeroField; border.color: number.activeFocus ? "#0078d7" : Theme.aeroFieldEdge }
     }
     Controls.TextField {
         id: field
@@ -118,13 +119,13 @@ RowLayout {
         Layout.preferredWidth: Math.min(260, root.width * 0.48)
         text: root.textValue()
         selectByMouse: true
-        color: "#222222"
+        color: Theme.aeroInk
         selectionColor: "#3399ff"
         selectedTextColor: "white"
         font.family: "Noto Sans"
         font.pixelSize: 12
         Accessible.name: root.setting.label
-        readonly property bool validColor: root.setting.type !== "color" || /^#(?:[0-9a-f]{6}|[0-9a-f]{8})$/i.test(text)
+        readonly property bool validColor: root.setting.type !== "color" || /^(#(?:[0-9a-f]{6}|[0-9a-f]{8})|transparent)$/i.test(text)
         function commit() {
             if (validColor && text !== root.textValue()) root.edited(text)
         }
@@ -136,8 +137,8 @@ RowLayout {
         }
         background: Rectangle {
             implicitHeight: 28
-            color: "white"
-            border.color: !field.validColor ? "#b3261e" : field.activeFocus ? "#0078d7" : "#8c9baa"
+            color: Theme.aeroField
+            border.color: !field.validColor ? "#b3261e" : field.activeFocus ? "#0078d7" : Theme.aeroFieldEdge
             radius: 1
         }
         Controls.ToolTip.visible: hovered && !validColor
@@ -148,7 +149,7 @@ RowLayout {
         Layout.preferredWidth: 20
         Layout.preferredHeight: 20
         color: field.validColor && visible ? field.text : "transparent"
-        border.color: "#8c9baa"
+        border.color: Theme.aeroFieldEdge
     }
     Controls.Button {
         visible: root.dirty

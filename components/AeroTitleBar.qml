@@ -26,9 +26,9 @@ Item {
         textFormat: Text.PlainText
         text: root.title
         elide: Text.ElideRight
-        color: "#152b3c"
+        color: Theme.lightInk ? Theme.fg : "#152b3c"
         style: Text.Outline
-        styleColor: "#bfffffff"
+        styleColor: Theme.lightInk ? "#80000000" : "#bfffffff"
         font.family: "Noto Sans"
         font.pixelSize: Math.max(10, Math.round(12 * root.fs))
     }

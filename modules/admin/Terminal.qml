@@ -18,7 +18,7 @@ Rectangle {
         if (k === "err") return Theme.critical
         if (k === "ok") return Theme.fgFaint
         if (k === "info") return Theme.fgDim
-        return "#b4b8bd"
+        return Theme.lightInk ? "#b4b8bd" : Theme.fgDim
     }
 
     ColumnLayout {

@@ -38,7 +38,7 @@ Rectangle {
                 text: Qt.formatTime(now.date, Config.clockFormat || "HH:mm")
                 font.pixelSize: Math.max(18, Math.min(parent.height * 0.55, parent.width / Math.max(3, text.length) * 1.6))
                 font.bold: true
-                color: Theme.accent
+                color: Theme.accentInk
                 elide: Text.ElideRight
             }
             Txt {
@@ -71,7 +71,7 @@ Rectangle {
                 Row {
                     required property var modelData
                     spacing: 10
-                    Txt { width: 70; text: modelData[0]; color: Theme.accent }
+                    Txt { width: 70; text: modelData[0]; color: Theme.accentInk }
                     Txt { width: root.width - 2 * root.pad - 80; text: modelData[1]; elide: Text.ElideRight }
                 }
             }
@@ -104,7 +104,7 @@ Rectangle {
                             required property var modelData
                             width: 30; height: 26; radius: 4
                             color: tap.containsMouse ? Theme.bgRaised : "transparent"
-                            Txt { anchors.centerIn: parent; text: modelData[0]; color: Theme.accent }
+                            Txt { anchors.centerIn: parent; text: modelData[0]; color: Theme.accentInk }
                             MouseArea { id: tap; anchors.fill: parent; enabled: root.live; hoverEnabled: true; onClicked: modelData[1]() }
                         }
                     }
@@ -119,7 +119,7 @@ Rectangle {
             spacing: 4
             Row {
                 spacing: 14
-                Txt { text: "CPU " + Math.round(SysMon.cpu * 100) + "%"; color: Theme.accent }
+                Txt { text: "CPU " + Math.round(SysMon.cpu * 100) + "%"; color: Theme.accentInk }
                 Txt { text: "MEM " + Math.round(SysMon.mem * 100) + "%"; color: Theme.fgDim }
             }
             Item {

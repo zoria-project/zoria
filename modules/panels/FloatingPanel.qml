@@ -158,7 +158,7 @@ FloatingWindow {
         radius: Theme.radius
         border.width: Theme.border
         border.color: root.modern ? Theme.lineDim : Theme.line
-        color: root.aero ? "#b6ccdd" : root.solid ? Theme.alpha(Theme.surface, 1) : Theme.glassPanel
+        color: root.aero ? Theme.aeroFrame : root.solid ? Theme.alpha(Theme.surface, 1) : Theme.glassPanel
         glassChrome: root.aero
 
         FocusScope {
@@ -247,8 +247,8 @@ FloatingWindow {
                         z: -1
                         anchors.fill: parent
                         anchors.margins: -6
-                        color: "#f5f7fa"
-                        border.color: "#7d9aad"
+                        color: Theme.aeroPaper
+                        border.color: Theme.aeroPaperEdge
                         visible: root.aero
                     }
                 }

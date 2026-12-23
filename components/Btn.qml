@@ -66,6 +66,7 @@ Rectangle {
                     : down ? Theme.pressLayer
                     : mouse.containsMouse || (activeFocus && keyFocused) ? Theme.alpha(Theme.fg, flat ? 0.08 : 0.12)
                     : flat ? "transparent" : Theme.alpha(Theme.fg, 0.06))
+        : armed && (bevel || aero) ? Theme.critical
         : Config.liveGreen && active && !mouse.containsMouse ? Theme.live       // alive: gaslamp green
         : bevel ? (active || down ? Qt.darker(Theme.bgRaised, 1.14) : Theme.bgRaised)
         : aero ? (Theme.lightInk ? (down ? Qt.tint(Theme.bgRaised, Theme.alpha(Theme.accent, 0.55)) : hot ? Qt.tint(Theme.bgRaised, Theme.alpha(Theme.accent, 0.35)) : Theme.bgRaised)   // dark glass
@@ -109,6 +110,8 @@ Rectangle {
         textFormat: Text.PlainText
         text: Theme.say(root.armed ? root.confirmLabel : root.label)
         color: root.tonal ? (root.armed || (root.danger && mouse.containsMouse) ? Theme.critical : root.active ? Theme.accent : Theme.fg)
+            : root.armed && (root.bevel || root.aero) ? Theme.onCritical
+            : Config.liveGreen && root.active && !mouse.containsMouse ? "#101214"
             : root.bevel || root.aero ? (root.danger ? Theme.critical : Theme.fg)
             : root.hot || root.down ? Theme.onAccent : (root.danger ? Theme.critical : Theme.fg)
         font.family: Theme.font

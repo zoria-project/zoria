@@ -1109,20 +1109,20 @@ PanelWindow {
                                     Txt {
                                         visible: Theme.tonal
                                         text: root.categoryGlyph(plasmaCat.modelData.label)
-                                        color: plasmaCat.chosen ? Theme.accent : Theme.fgDim
+                                        color: plasmaCat.chosen ? Theme.accentInk : Theme.fgDim
                                         font.pixelSize: 15
                                     }
                                     Txt {
                                         Layout.fillWidth: true
                                         text: Theme.say(plasmaCat.modelData.label)
-                                        color: root.attacheMenu ? Theme.fg : Theme.tonal ? (plasmaCat.chosen ? Theme.accent : Theme.fg) : plasmaCat.chosen ? Theme.onAccent : Theme.fg
+                                        color: root.attacheMenu ? Theme.fg : Theme.tonal ? (plasmaCat.chosen ? Theme.accentInk : Theme.fg) : plasmaCat.chosen ? Theme.onAccent : Theme.fg
                                         font.pixelSize: Theme.fontSmall
                                         font.weight: plasmaCat.chosen ? (Theme.tonal ? Font.DemiBold : Font.Bold) : Font.Normal
                                         elide: Text.ElideRight
                                     }
                                     Txt {
                                         text: plasmaCat.modelData.count
-                                        color: Theme.tonal ? (plasmaCat.chosen ? Theme.accent : Theme.fgFaint) : plasmaCat.chosen ? Theme.onAccent : Theme.fgFaint
+                                        color: Theme.tonal ? (plasmaCat.chosen ? Theme.accentInk : Theme.fgFaint) : plasmaCat.chosen ? Theme.onAccent : Theme.fgFaint
                                         font.pixelSize: Theme.tonal ? 10 : 9
                                     }
                                 }

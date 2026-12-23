@@ -130,6 +130,21 @@ Singleton {
     // The accent for small text on a card: the accent itself where it can be read there, else the text's own colour (a pale
     // accent on a white card, as in SKY GLASS, is a fill and not an ink).
     function luminance(c) { const f = v => v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b) }
+    // the glass presets' own paper (the Settings, title bars, panels and balloons of CIRRUS and LAGOON): white with dark ink,
+    // and on a dark glass (STARGLASS) dark with light ink, never the one's ink on the other's paper
+    readonly property color aeroPaper: lightInk ? bgAlt : "#f5f7fa"
+    readonly property color aeroPaperLow: lightInk ? bg : "#f0f5fa"            // the lower end of a balloon
+    readonly property color aeroPaperEdge: lightInk ? line : "#7d9aad"
+    readonly property color aeroFrame: lightInk ? bgRaised : "#b6ccdd"
+    readonly property color aeroInk: lightInk ? fg : "#222222"
+    readonly property color aeroInkDim: lightInk ? fgDim : "#777777"
+    readonly property color aeroHead: lightInk ? accentInk : "#003399"
+    readonly property color aeroLink: lightInk ? accentInk : "#0066cc"
+    readonly property color aeroField: lightInk ? bgRaised : "#ffffff"
+    readonly property color aeroFieldLow: lightInk ? bg : "#e4eaf0"
+    readonly property color aeroFieldEdge: lightInk ? lineDim : "#8c9baa"
+    readonly property color aeroHot: lightInk ? alpha(accent, 0.35) : "#cce4f7"
+    readonly property color onCritical: luminance(critical) > 0.18 ? "#141414" : "#ffffff"          // whichever stands out more on it
     readonly property color accentInk: { const a = luminance(accent), b = luminance(bgAlt); return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) >= 3 ? accent : fg }
     // A name set off as a tag: "[ FIREFOX ]" in the terminal voices, the name itself under the tonal language.
     function tag(s) { return tonal ? String(s) : "[ " + String(s).toUpperCase() + " ]" }

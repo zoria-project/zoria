@@ -477,7 +477,7 @@ Item {
                 readonly property bool isSub: !root.searching && modelData.kind === "sub"
                 readonly property bool isDanger: !!(itemObj && itemObj.danger)
                 readonly property bool solid: sel && root.trace && !Theme.tonal        // the row under the bar, inverted
-                readonly property color ink: solid ? Theme.onAccent : isDanger ? Theme.critical : sel ? Theme.accent : Theme.fg
+                readonly property color ink: solid ? Theme.onAccent : isDanger ? Theme.critical : sel ? Theme.accentInk : Theme.fg
                 // a switch, a choice in use or an open panel says so
                 readonly property string stateWord: !root.trace || !itemObj || root.searching ? ""
                     : ({ ON: "on", OFF: "off", active: "in use", open: "open", recording: "recording" })[itemObj.badge] || ""
@@ -519,7 +519,7 @@ Item {
                             : rowItem.isSearchRaw && rowItem.itemObj.kind === "palette" ? ">"
                             : rowItem.isSearchRaw && rowItem.itemObj.kind === "window" ? "󰖯"
                             : root.trace ? Theme.g(0xF0614) : "\u2666"
-                        color: root.trace ? rowItem.ink : rowItem.isDanger ? Theme.critical : rowItem.sel ? Theme.accent : Theme.amber
+                        color: root.trace ? rowItem.ink : rowItem.isDanger ? Theme.critical : rowItem.sel ? Theme.accentInk : Theme.amber
                         font.family: Theme.font
                         font.pixelSize: Theme.fontNormal + 1
                     }
@@ -560,7 +560,7 @@ Item {
                     Text {
                         visible: rowItem.isSub
                         text: "\u203A"
-                        color: rowItem.solid ? Theme.onAccent : rowItem.sel ? Theme.accent : Theme.fgFaint
+                        color: rowItem.solid ? Theme.onAccent : rowItem.sel ? Theme.accentInk : Theme.fgFaint
                         font.family: Theme.font
                         font.pixelSize: Theme.fontLarge
                     }

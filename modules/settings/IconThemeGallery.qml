@@ -156,7 +156,7 @@ ColumnLayout {
                     Txt {
                         width: parent.width
                         text: card.current ? "in use" : card.modelData.mono ? "monochrome" : ""
-                        color: card.current ? Theme.accent : Theme.fgFaint
+                        color: card.current ? Theme.accentInk : Theme.fgFaint
                         font.pixelSize: Math.max(9, Theme.fontSmall - 2)
                     }
                 }

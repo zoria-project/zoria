@@ -397,7 +397,7 @@ Item {
                                 Txt {
                                     anchors.centerIn: parent
                                     text: bRow.winCount
-                                    color: bRow.sel ? Theme.accent : Theme.accent
+                                    color: Theme.accentInk
                                     font.pixelSize: Theme.fontSmall - 2
                                     font.bold: true
                                 }
@@ -604,7 +604,7 @@ Item {
                                 Layout.fillWidth: true
                                 elide: Text.ElideRight
                                 text: root.currentInspector ? String(root.currentInspector.sub || "") : ""
-                                color: Theme.accent
+                                color: Theme.accentInk
                                 font.pixelSize: Theme.fontSmall
                             }
                         }
