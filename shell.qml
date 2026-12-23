@@ -165,6 +165,14 @@ ShellRoot {
         function removePanel(id: string): void { DeskWidgets.removePanel(id) }
         function moveGroup(group: string, by: int): void { DeskWidgets.moveGroup(group, by) }
         function layout(key: string): bool { return DeskWidgets.applyLayout(key) }
+        // Edit Desktop: a block put somewhere else, as a drag does ("before bat", "after clock", "middle 0", "index 2")
+        function place(from: string, name: string, index: int, to: string, at: string): bool {
+            const w = at.split(" "), o = {}
+            o[w[0]] = w[0] === "before" || w[0] === "after" ? w[1] : Number(w[1])
+            return DeskWidgets.place(from, name, index, to, o)
+        }
+        // Edit Desktop: where a panel ("bar", "dock", "p1") stands and its blocks, on the screen
+        function blocks(id: string): string { const k = Object.keys(DeskWidgets.holders).find(x => x.split("@")[0] === id); const h = k ? DeskWidgets.holders[k] : null; return JSON.stringify(h ? { area: h.place(), blocks: h.blockRects() } : null) }
         // the bar's top-level items, left to right, by group (modules/bar/Bar.qml arrange())
         function barGroups(): string { return JSON.stringify(bars.instances.length ? bars.instances[0].groupsShown() : []) }
         // 7.2: the status island's chips as the bar shows them, moving one, and a click on a block of a panel of yours

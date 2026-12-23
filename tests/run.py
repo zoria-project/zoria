@@ -122,6 +122,8 @@ SESSION = [
     ("hosted-apps-more", ["tests/hosted_apps_more.py"], ["wayfire", "grim"], 400),
     ("settings-app", ["tests/test_settings_app.py"], ["wayfire", "grim"], 400),
     ("desk-widgets", ["tests/test_desk_widgets.py"], ["wayfire", "grim"], 400),
+    ("edit-grab", ["tests/edit_grab.py"], ["wayfire"], 200),
+    ("edit-grab-glass", ["tests/edit_grab.py", "CIRRUS"], ["wayfire"], 200),
     ("fetch-logo", ["tests/test_fetch_logo.py", "--live"], ["Hyprland"], 400),
     ("cart", ["tests/test_cart.py"], ["wayfire", "grim"], 400),
     ("launcher-descent", ["tests/launcher_descent.py"], ["wayfire", "grim", "wtype"], 200),

@@ -71,7 +71,7 @@ PanelWindow {
         }
         return w
     }
-    readonly property var dockRect: hasDock ? { x: dockOutline.x, y: dockOutline.y, w: dockOutline.width, h: dockOutline.height } : null
+    readonly property var dockRect: { const s = hasDock ? grab.spot("dock") : null; return s ? s.area : null }
     property var guideX: []
     property var guideY: []
 
@@ -99,7 +99,8 @@ PanelWindow {
         anchors.fill: parent
         focus: true
         Keys.onPressed: ev => {
-            if (ev.key === Qt.Key_Escape) { DeskWidgets.leave(); ev.accepted = true }
+            if (ev.key === Qt.Key_Escape && grab.dragging) { grab.drop(false); ev.accepted = true }
+            else if (ev.key === Qt.Key_Escape) { DeskWidgets.leave(); ev.accepted = true }
             else if (ev.key === Qt.Key_Z && (ev.modifiers & Qt.ControlModifier)) { DeskWidgets.undo(); ev.accepted = true }
             else if ((ev.key === Qt.Key_Delete || ev.key === Qt.Key_Backspace) && DeskWidgets.item(DeskWidgets.selected) && !noteText.activeFocus) {
                 DeskWidgets.remove(DeskWidgets.selected); ev.accepted = true
@@ -125,60 +126,13 @@ PanelWindow {
     }
     MouseArea { anchors.fill: parent; onPressed: { DeskWidgets.selected = ""; keys.forceActiveFocus() } }
 
-    // the bar and the dock, outlined where they are
-    Rectangle {
-        visible: root.hasBar
-        x: root.barRect.x; y: root.barRect.y; width: root.barRect.w; height: root.barRect.h
-        color: Qt.rgba(root.ink.r, root.ink.g, root.ink.b, DeskWidgets.selected === "bar" ? 0.22 : 0.08)
-        border.width: DeskWidgets.selected === "bar" ? 2 : 1
-        border.color: root.ink
-        Rectangle {
-            // its name on a tab outside the bar, so it hides nothing of it
-            x: root.barEdge === "left" ? parent.width : root.barEdge === "right" ? -width : 12
-            y: root.barEdge === "bottom" ? -height : root.barEdge === "top" ? parent.height : 12
-            width: barTag.implicitWidth + 16; height: barTag.implicitHeight + 6
-            color: root.ink
-            Txt { id: barTag; anchors.centerIn: parent; text: "Bar"; color: Theme.onAccent; font.bold: true; font.pixelSize: Theme.fontSmall }
-        }
-        MouseArea { anchors.fill: parent; onPressed: DeskWidgets.selected = "bar" }
-    }
-    Rectangle {
-        id: dockOutline
-        visible: root.hasDock
-        readonly property int count: Math.max(3, (Config.dockPins || []).length + 2)
-        readonly property bool upright: Config.dockStyle === "nextstep"          // that dock stands at the right edge
-        readonly property int along: count * (Config.dockIconSize + 14) + 24
-        width: upright ? Config.dockIconSize + 26 : Math.min(parent.width * 0.6, along)
-        height: upright ? Math.min(parent.height * 0.8, along) : Config.dockIconSize + 26
-        x: upright ? parent.width - width - 8 : (parent.width - width) / 2
-        y: upright ? 24 : parent.height - height - 8 - root.barBottom
-        radius: Math.max(Theme.radius, 8)
-        color: Qt.rgba(root.ink.r, root.ink.g, root.ink.b, DeskWidgets.selected === "dock" ? 0.22 : 0.08)
-        border.width: DeskWidgets.selected === "dock" ? 2 : 1
-        border.color: root.ink
-        Rectangle {
-            anchors.horizontalCenter: parent.horizontalCenter; y: -height
-            width: dockTag.implicitWidth + 16; height: dockTag.implicitHeight + 6
-            color: root.ink
-            Txt { id: dockTag; anchors.centerIn: parent; text: "Dock"; color: Theme.onAccent; font.bold: true; font.pixelSize: Theme.fontSmall }
-        }
-        MouseArea { anchors.fill: parent; onPressed: DeskWidgets.selected = "dock" }
-    }
-
-    // your own panels, outlined where they report they are (modules/bar/UserPanel.qml)
-    Repeater {
-        model: DeskWidgets.userPanels.map(p => p.id)
-        Rectangle {
-            required property string modelData
-            readonly property var r: DeskWidgets.panelAreas[modelData + "@" + root.screenName] || null
-            readonly property bool picked: DeskWidgets.selected === "panel:" + modelData
-            visible: !!r
-            x: r ? r.x - 2 : 0; y: r ? r.y - 2 : 0; width: r ? r.w + 4 : 0; height: r ? r.h + 4 : 0
-            radius: Math.max(Theme.radius, 8)
-            color: Qt.rgba(root.ink.r, root.ink.g, root.ink.b, picked ? 0.22 : 0.08)
-            border.width: picked ? 2 : 1; border.color: root.ink
-            MouseArea { anchors.fill: parent; onPressed: { DeskWidgets.selected = "panel:" + parent.modelData; keys.forceActiveFocus() } }
-        }
+    // the bar, the dock and your own panels, taken hold of where they stand
+    EditGrab {
+        id: grab
+        anchors.fill: parent
+        screenName: root.screenName
+        ink: root.ink
+        onChosen: id => { DeskWidgets.selected = id === "bar" || id === "dock" ? id : "panel:" + id; keys.forceActiveFocus() }
     }
 
     // the widgets of this screen
@@ -313,7 +267,7 @@ PanelWindow {
     // ---------------------------------------------------------------- the toolbar (Plasma's, at the top of the screen)
     Card {
         id: toolbar
-        visible: root.home
+        visible: root.home && !grab.dragging
         // centred on what the Widgets sidebar leaves free, as Plasma moves the desktop aside for it
         readonly property real free: shelf.visible ? shelf.x + shelf.width : 0
         x: free + (root.width - free - width) / 2
@@ -472,7 +426,7 @@ PanelWindow {
             : panel ? (DeskWidgets.panelAreas[panelId + "@" + root.screenName] || null) : null
         readonly property string edge: isDock ? "bottom" : entry ? entry.edge : "bottom"
         onSelChanged: { root.sheetMore = false; root.sheetAdding = false }
-        visible: !!target && root.home
+        visible: !!target && root.home && !grab.dragging
         width: sheetCol.implicitWidth + 32
         height: Math.min(sheetCol.implicitHeight + 28, root.height - 40)
         x: !target ? 0 : edge === "left" ? target.x + target.w + 10 : edge === "right" ? target.x - width - 10

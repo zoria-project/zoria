@@ -82,6 +82,11 @@ Singleton {
     // whose fields are the settings they always had (barPosition, barIslands, barMargin, dockStyle, dockVisibility…).
     readonly property var barStatusChips: ["net", "bt", "vol", "mic", "bat", "kbd", "clip", "shot", "nite", "tray"]
     property var barStatusOrder: ["net", "bt", "vol", "mic", "bat", "kbd", "clip", "shot", "nite", "tray"]
+    // Edit Desktop: blocks that stand in the middle of the bar, and how much of its edge the bar takes (from, to, in percent).
+    // A block dragged out of its group stands in barOrder by itself, as "@clock" (modules/bar/barLayout.js).
+    property var barMiddle: []
+    property var barSpan: [0, 100]
+    property var dockBlocks: []                    // blocks the dock holds after its applications
     // Qt date/time format strings (see Qt.formatDateTime)
     property string clockFormat: "HH:mm"
     property string clockDateFormat: ""       // "ddd dd MMM" etc., empty = time only

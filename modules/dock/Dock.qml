@@ -14,6 +14,7 @@ import Quickshell.Services.SystemTray
 import qs.config
 import qs.services
 import qs.components
+import qs.modules.bar
 
 PanelWindow {
     id: root
@@ -93,10 +94,10 @@ PanelWindow {
     Binding { target: Windows; property: "watchGeometry"; value: root.mode !== "always"; when: root.mode !== "always" }
 
     property bool revealed: false
-    readonly property bool shown: (!autoHides || revealed) && (root.vertical || !Game.active) && !fullscreenCovered
+    readonly property bool shown: (!autoHides || revealed || DeskWidgets.editing) && (root.vertical || !Game.active) && !fullscreenCovered
     onShownChanged: Ui.dockShown = shown
     readonly property bool hovering: triggerHover.hovered || hitHover.hovered || frameHover.hovered
-        || root.hoverIndex >= 0 || menu.visible
+        || root.hoverIndex >= 0 || menu.visible || (Ui.popup !== "" && Ui.popupFrom === "dock")
     onHoveringChanged: {
         if (hovering && !fullscreenCovered) { hideTimer.stop(); revealed = true }
         else hideTimer.restart()
@@ -185,7 +186,7 @@ PanelWindow {
         }
     }
     onGroupMapChanged: syncKeys()
-    Component.onCompleted: syncKeys()
+    Component.onCompleted: { syncKeys(); register() }
     readonly property int pinnedCount: keys.filter(k => groupMap[k] && groupMap[k].pinned).length
 
     // Icon lookup: a window class is not always a .desktop id, so try the obvious variants
@@ -372,6 +373,7 @@ PanelWindow {
             }
 
             Repeater {
+                id: slots
                 model: keysModel
 
                 Item {
@@ -535,6 +537,26 @@ PanelWindow {
                     }
                 }
             }
+            // blocks of the bar's, brought here in the edit mode (Config.dockBlocks)
+            Repeater {
+                id: ownBlocks
+                model: Config.dockBlocks
+                Item {
+                    id: own
+                    required property var modelData
+                    required property int index
+                    readonly property alias block: ownBlock
+                    width: Math.max(ownBlock.width, root.vertical ? root.icon + 4 : 1)
+                    height: root.vertical ? ownBlock.height + 4 : root.icon + 14
+                    PanelBlock {
+                        id: ownBlock
+                        x: (own.width - width) / 2
+                        y: root.vertical ? 2 : 2 + (root.icon - height) / 2
+                        kind: String(own.modelData)
+                        host: root
+                    }
+                }
+            }
             Loader { active: root.vertical && Config.dockTiles; sourceComponent: tileClock }
             Loader { active: root.vertical && Config.dockTiles; sourceComponent: tileLoad }
             Loader { active: root.vertical && Config.dockTiles && SysMon.batPct >= 0; sourceComponent: tileBattery }
@@ -544,6 +566,36 @@ PanelWindow {
 
         }
     }
+
+    // ------------------------------------------------------------------ the blocks it holds, and Edit Desktop
+    // what a block asks of the one that holds it (modules/bar/PanelBlock.qml)
+    readonly property int cell: icon
+    readonly property color ink: Theme.fg
+    readonly property string edge: vertical ? "right" : "bottom"
+    readonly property string popupEdge: edge
+    readonly property Item frameItem: frame
+    readonly property bool isDock: true                  // a popup of its own does not step over it (components/PopupPlacement.qml)
+    readonly property var targetScreen: screen
+    property var cells: ({})
+    readonly property point corner: Qt.point(vertical && screen ? screen.width - width : 0, screen ? (vertical ? 0 : screen.height - height) : 0)
+    function onScreen(item) { const at = item.mapToItem(null, 0, 0); return { x: corner.x + at.x, y: corner.y + at.y, w: item.width, h: item.height } }
+    function pop(name) { Ui.togglePopup(name, root.screen, "dock") }
+    function opened(name) { return Ui.popup === name && Ui.popupFrom === "dock" && Ui.targetScreen === root.screen }
+    WlrLayershell.keyboardFocus: Ui.popup !== "" && Ui.popupFrom === "dock" && Ui.targetScreen === root.screen ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+    PanelPopups { host: root; from: "dock"; names: Config.dockBlocks }
+    // where it, its pinned applications and its blocks are, and a picture of one (modules/desktop/EditGrab.qml)
+    function place() { return onScreen(frame) }
+    function blockRects() {
+        const out = []
+        for (let i = 0; i < slots.count; i++) { const s = slots.itemAt(i); if (s && s.group && s.group.pinned) out.push(Object.assign({ name: "app:" + s.key, index: i }, onScreen(s))) }
+        for (let i = 0; i < ownBlocks.count; i++) { const b = ownBlocks.itemAt(i); if (b && b.block.width > 0) out.push(Object.assign({ name: b.block.kind, index: i }, onScreen(b))) }
+        return out
+    }
+    function picture(name, done, index) { const i = name === "" ? frame : name.startsWith("app:") ? slots.itemAt(index) : ownBlocks.itemAt(index); return !!i && i.grabToImage(done) }
+    property string heldAs: ""
+    function register() { DeskWidgets.unhold(heldAs, root); heldAs = screen ? "dock@" + screen.name : ""; DeskWidgets.hold(heldAs, root) }
+    onScreenChanged: register()
+    Component.onDestruction: DeskWidgets.unhold(heldAs, root)
 
     // ------------------------------------------------------------------ context menu
     PopupWindow {

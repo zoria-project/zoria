@@ -3226,3 +3226,12 @@ GLOAM (58, 60) are outside this count.
      śledzące okna"). The session has SIGPIPE ignored, so `zoria-helper wf state-watch` and its like went on writing to nobody; about
      thirty had gathered in one evening. They wait in `waitInput` (`tools/helper/common.cpp`) now, which ends them once nobody reads
      them. Test: `tests/test_helper.py`, class Watchers.
+244. **Edit Desktop as Plasma's: act on the thing itself** (the user, 2026-12-23: "bardzo skomplikowane menu tekstowe przebrane za GUI";
+     the mockup in `~/Projects/pomysly/edit-desktop` accepted). Step 1, done 2026-12-24: the blocks of the bar, of your panels and of the
+     dock are dragged where they stand (`modules/desktop/EditGrab.qml`), also into the middle of the bar and between panels; let go
+     off a panel they are taken off; a panel is dragged to another edge; grips at its ends and on its inner edge. What a drag would do
+     shows at once on the real bar (`DeskWidgets.tryOut`), Esc puts it back, letting go is one step of Undo. A block taken out of its
+     group stands in `barOrder` as "@clock" (`modules/bar/barLayout.js`), so a bar nobody touched is described, and looks, as before.
+     New settings: `barMiddle`, `barSpan`, `dockBlocks`; `len` and `size` of a panel. Tests: `tests/test_bar_layout.py`,
+     `tests/edit_grab.py`. Step 2: small pictures instead of the settings sheet, a shelf with live previews, the keyboard. Step 3: side
+     bars, narrow and wide.

@@ -15,6 +15,7 @@ Item {
     property bool tinted: true                     // its own soft tint (not when the bar draws each group as a floating piece)
     property bool vertical: false
     property var order: []
+    property var taken: []                         // named children that stand elsewhere on the bar (Edit Desktop): the bar holds them
     readonly property bool on: Config.barIslands
     readonly property int pad: on ? 5 : 0
     visible: shown
@@ -54,14 +55,15 @@ Item {
         property var original: []
         readonly property bool defaultOrder: {
             const named = original.filter(c => c.chip !== undefined).map(c => c.chip)
-            return JSON.stringify(root.wanted(named)) === JSON.stringify(named)
+            return root.taken.length === 0 && JSON.stringify(root.wanted(named)) === JSON.stringify(named)
         }
         function arrange() {
             if (!original.length) original = Array.from(children)
             const named = original.filter(c => c.chip !== undefined).map(c => c.chip)
             const want = root.wanted(named)
-            const placed = JSON.stringify(want) === JSON.stringify(named) ? original
+            const all = JSON.stringify(want) === JSON.stringify(named) ? original
                 : want.map(n => original.find(c => c.chip === n)).concat(original.filter(c => c.chip === undefined))
+            const placed = all.filter(c => c.chip === undefined || root.taken.indexOf(c.chip) < 0)
             for (const item of placed) { item.parent = null; item.parent = row }
         }
         Component.onCompleted: arrange()
@@ -84,4 +86,6 @@ Item {
         if (baseAligns) row.original.forEach((item, k) => { item.Layout.alignment = down ? Qt.AlignHCenter : baseAligns[k] })
     }
     onOrderChanged: if (row.original.length) row.arrange()
+    onTakenChanged: if (row.original.length) row.arrange()
+    function named(chip) { if (!row.original.length) row.arrange(); return row.original.find(c => c.chip === chip) || null }
 }

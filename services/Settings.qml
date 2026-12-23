@@ -310,6 +310,9 @@ Singleton {
         { group: "BAR", target: "config", key: "barOrder", type: "list", label: "order of the bar's groups", editorOnly: true, noPreset: true },
         { group: "BAR", target: "config", key: "userPanels", type: "list", label: "panels of your own", editorOnly: true, noPreset: true },
         { group: "BAR", target: "config", key: "barStatusOrder", type: "list", label: "order of the status island's chips", editorOnly: true, noPreset: true },      // 7.2
+        { group: "BAR", target: "config", key: "barMiddle", type: "list", label: "blocks in the middle of the bar", editorOnly: true, noPreset: true },
+        { group: "BAR", target: "config", key: "barSpan", type: "list", label: "how much of its edge the bar takes (from, to, in percent)", editorOnly: true, noPreset: true },
+        { group: "DOCK", target: "config", key: "dockBlocks", type: "list", label: "blocks in the dock after its applications", editorOnly: true, noPreset: true },
 
         // ------------------------------------------------------------------ dock & launcher
         { group: "DOCK", target: "config", key: "dockVisibility", type: "enum", label: "dock mode",

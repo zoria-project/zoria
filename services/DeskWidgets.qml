@@ -14,6 +14,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import qs.config
+import "../modules/bar/barLayout.js" as BarLayout
 
 Singleton {
     id: root
@@ -167,6 +168,87 @@ Singleton {
     }
     function addBlock(id, kind) { const p = panel(id); if (p && p.kind === "panel") setPanel(id, { blocks: p.blocks.concat([kind]) }) }
     function removeBlock(id, i) { const p = panel(id); if (p && p.kind === "panel") setPanel(id, { blocks: p.blocks.filter((b, k) => k !== i) }) }
+    // what stands on the screens now, as "bar@screen", "p1@screen", "dock@screen": each says where it and its blocks are
+    // (area(), blockRects()) and gives a picture of one (picture()), for the edit mode (modules/desktop/EditGrab.qml)
+    property var holders: ({})
+    function hold(key, obj) { if (key === "") return; const h = Object.assign({}, holders); h[key] = obj; holders = h }
+    function unhold(key, obj) { if (holders[key] !== obj) return; const h = Object.assign({}, holders); delete h[key]; holders = h }
+    // Tried out: what a drag shows at once, on the real bar, and is written only when it is let go. One step of Undo.
+    property var tried: ({})                 // key -> what it was before
+    readonly property bool trying: Object.keys(tried).length > 0
+    function was(key) { return key in tried ? tried[key] : Config[unscaled[key] || key] }
+    // the whole of what is tried: a key tried before and not named now goes back
+    function tryOut(values) {
+        const before = Object.assign({}, tried), put = (key, v) => {
+            const prop = unscaled[key] || key
+            if (JSON.stringify(Config[prop]) !== JSON.stringify(v)) Config[prop] = v
+        }
+        for (const key in values) if (!(key in before)) before[key] = Config[unscaled[key] || key] === undefined ? null : JSON.parse(JSON.stringify(Config[unscaled[key] || key]))
+        tried = before
+        for (const key in before) put(key, key in values ? values[key] : before[key])
+    }
+    function settle(keep) {
+        const was = tried, before = {}
+        tried = ({})
+        for (const key in was) {
+            const prop = unscaled[key] || key
+            if (!keep) Config[prop] = was[key]
+            else if (JSON.stringify(Config[prop]) !== JSON.stringify(was[key])) before[key] = was[key]
+        }
+        if (!Object.keys(before).length) return false
+        history = history.concat([JSON.stringify({ settings: before })])
+        for (const key in before) Settings.setConfig(key, Config[unscaled[key] || key])
+        return true
+    }
+    // ---- one block somewhere else (Edit Desktop). from and to name a panel ("bar", "dock", "p1"); what is the block's name and,
+    // off the bar, its index there; at is its new place: {before|after|middle} on the bar, {index} elsewhere. to "" takes it
+    // off. The settings that say so, or null when that panel cannot hold it.
+    readonly property var barHolds: ["launcher", "workspaces", "overview", "media", "cpu", "mem", "gpu", "temp", "timer", "downloads",
+        "awake", "net", "bt", "vol", "mic", "bat", "kbd", "clip", "shot", "nite", "game", "tray", "panels", "admin", "control", "clock", "session"]
+    function accepts(to, name, from) {
+        if (name.startsWith("app:")) return to === "dock" && from === "dock"
+        if (to === from) return true
+        if (to === "bar") return barHolds.indexOf(name) >= 0
+        return blockKinds.indexOf(name) >= 0 && (to !== "dock" || ["apps", "spacer", "separator"].indexOf(name) < 0)
+    }
+    function pinsKey() { return Pins.own ? "dockWorkspacePins" : "dockPins" }
+    function pinsAs(list) {
+        if (!Pins.own) return { dockPins: list }
+        const map = Object.assign({}, was("dockWorkspacePins")); map[Pins.workspace] = list
+        return { dockWorkspacePins: map }
+    }
+    function placed(from, name, index, to, at) {
+        if (to !== "" && !accepts(to, name, from)) return null
+        const out = {}, panels = JSON.parse(JSON.stringify(was("userPanels") || [])), dock = (was("dockBlocks") || []).slice()
+        const blocksOf = id => { const p = panels.find(x => x.id === id); return p ? p.blocks : null }
+        if (name.startsWith("app:")) {
+            const all = was(pinsKey()), pins = (Pins.own ? all[Pins.workspace] : all).filter(k => k !== name.slice(4))
+            if (to === "dock") pins.splice(Math.max(0, Math.min(pins.length, at.index)), 0, name.slice(4))
+            return pinsAs(pins)
+        }
+        // off where it was
+        if (from === "bar" && to !== "bar") {
+            out.barModules = was("barModules").filter(b => b !== name)
+            if (name === "clock" && was("barCenterClock")) out.barCenterClock = false
+        } else if (from === "dock") dock.splice(index, 1)
+        else if (from !== "" && from !== "bar" && blocksOf(from)) blocksOf(from).splice(index, 1)
+        // and onto where it goes
+        if (to === "bar") {
+            const centred = name === "clock" && was("barCenterClock") && ["left", "right"].indexOf(was("barPosition")) < 0
+            if (!(centred && at.middle !== undefined)) {
+                Object.assign(out, BarLayout.moved({ barOrder: was("barOrder"), barMiddle: was("barMiddle"), barStatusOrder: was("barStatusOrder") }, name, at))
+                if (centred) out.barCenterClock = false
+                if (name === "media") out.mediaPosition = "left"
+            }
+            if (was("barModules").indexOf(name) < 0) out.barModules = was("barModules").concat([name])
+        } else if (to === "dock") dock.splice(Math.max(0, Math.min(dock.length, at.index)), 0, name)
+        else if (to !== "" && blocksOf(to)) { const b = blocksOf(to); b.splice(Math.max(0, Math.min(b.length, at.index)), 0, name) }
+        if (JSON.stringify(panels) !== JSON.stringify(was("userPanels") || [])) out.userPanels = panels
+        if (JSON.stringify(dock) !== JSON.stringify(was("dockBlocks") || [])) out.dockBlocks = dock
+        return out
+    }
+    // the same at once, without a drag (the keyboard, tests)
+    function place(from, name, index, to, at) { const v = placed(from, name, index, to, at); if (v) setSettings(v); return !!v }
     // where each panel is drawn, per screen, as the panels report it (modules/bar/UserPanel.qml): "id@screen" -> rect
     property var panelAreas: ({})
     property int barKeeps: 0            // set by the bar (modules/bar/Bar.qml)
@@ -238,6 +320,7 @@ Singleton {
         editing = true
     }
     function leave() {
+        settle(false)
         editing = false
         selected = ""
         history = []

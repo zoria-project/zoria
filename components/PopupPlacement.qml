@@ -21,7 +21,7 @@ QtObject {
         : 0
     // With a bottom bar the dock is stacked immediately above it, so the popup must
     // cross that reserved zone. With a top bar it is the far-edge height limit.
-    readonly property int nearReserved: upwards ? dockExtent : 0
+    readonly property int nearReserved: upwards && !(anchorWindow && anchorWindow.isDock) ? dockExtent : 0
     readonly property int farReserved: upwards ? 0 : dockExtent
     readonly property int sideInset: Math.max(4, Config.barMargin)
     readonly property int width: Math.max(220, Math.min(requestedWidth,
