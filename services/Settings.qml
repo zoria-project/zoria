@@ -174,7 +174,6 @@ Singleton {
         { key: "clip", label: "CLIP" },
         { key: "shot", label: "SHOT" },
         { key: "nite", label: "NITE" },
-        { key: "rec", label: "recording" },
         { key: "game", label: "game mode" },
         { key: "tray", label: "system tray" },
         { key: "panels", label: "PANELS menu" },

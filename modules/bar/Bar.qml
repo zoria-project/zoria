@@ -172,7 +172,7 @@ PanelWindow {
         || (SysMon.gpu >= 0 && Config.barHas("gpu")) || (SysMon.temp > 0 && Config.barHas("temp"))
     readonly property bool transientVisible: (!!Timers.soonest && Config.barHas("timer"))
         || (Downloads.runningCount > 0 && Config.barHas("downloads"))
-        || (Game.active && Config.barHas("game")) || (Rec.active && Config.barHas("rec"))
+        || (Game.active && Config.barHas("game")) || Rec.active
         || (SleepLock.active && Config.barHas("awake"))
     readonly property bool controlsVisible: Config.barHas("net") || (Bt.available && Config.barHas("bt"))
         || Config.barHas("vol") || (Audio.micReady && Audio.micMuted && Config.barHas("mic"))
@@ -577,10 +577,10 @@ PanelWindow {
                 onClicked: Game.setActive(false)
             }
 
-            // ---------------- screen recording, only while it runs (click to stop)
+            // ---------------- screen recording, only while it runs (click to stop); in every bar, whatever its modules
             Chip {
                 property string grp: "transient"
-                visible: Rec.active && Config.barHas("rec")
+                visible: Rec.active
                 label: "REC"
                 glyph: bar.glyphs ? Theme.gRecord : ""
                 value: Rec.fmt(Rec.elapsed)

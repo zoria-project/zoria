@@ -20,6 +20,8 @@ Singleton {
     readonly property bool windows: Scan.placed     // the compositor says where windows are
     readonly property var modes: windows ? ["screen", "window", "area"] : ["screen", "area"]
 
+    signal answered(string token, string what)      // for the shell's own askers (services/Rec.qml); others read the file
+
     // "ok PID": waiting for you; "busy": another one is open, or the screen is locked
     function begin(t, m, w) {
         if (!/^[a-z0-9]{8,64}$/.test(t)) return "bad"
@@ -48,8 +50,10 @@ Singleton {
         onTriggered: {
             out.path = (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/zoria-shot-" + root.token
             out.setText(root.token + " " + root.pending + "\n")      // the token too: a text like the last one is not written again
+            const token = root.token, what = root.pending
             root.pending = ""
             root.token = ""
+            root.answered(token, what)
         }
     }
     FileView { id: out; preload: false; atomicWrites: true; printErrors: false }

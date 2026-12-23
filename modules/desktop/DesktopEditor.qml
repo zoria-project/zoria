@@ -76,7 +76,7 @@ PanelWindow {
     property var guideY: []
 
     readonly property var barBlocks: ["launcher", "workspaces", "overview", "media", "cpu", "mem", "gpu", "temp", "timer", "downloads",
-        "awake", "net", "bt", "vol", "mic", "bat", "kbd", "clip", "shot", "nite", "rec", "game", "tray", "panels", "admin", "control", "clock", "session"]
+        "awake", "net", "bt", "vol", "mic", "bat", "kbd", "clip", "shot", "nite", "game", "tray", "panels", "admin", "control", "clock", "session"]
     function toggleBlock(name) {
         const has = Config.barModules.indexOf(name) >= 0
         // the bar draws its blocks in its own order; keep this list in it

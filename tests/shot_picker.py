@@ -127,8 +127,9 @@ def main():
             check(p.wait(10) == 1 and not f.exists(), "a right click takes nothing either")
             p, f = ask("still")
             button("BTN_RIGHT")
-            time.sleep(1)
-            check(p.poll() == 1, "and with a pointer that has not moved since the picker opened")
+            asked = time.time()
+            until(lambda: p.poll() is not None)                 # a busy computer needs more than a second for it
+            check(p.poll() == 1, f"and with a pointer that has not moved since the picker opened ({time.time() - asked:.1f} s, {state()})")
             if p.poll() is None:
                 key("KEY_ESC")
                 p.wait(10)
