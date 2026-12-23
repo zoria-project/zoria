@@ -61,7 +61,7 @@ const HOW = {
     ]
 }
 const WHY = {
-    title: "Why it is like this", line: "",
+    title: "Why it is like this", line: "Light maximalism that works: one look, one way around, opinions from every desktop I have used.",
     points: [
         ["A time-leak, not a theme.", "The past had many futures. Each preset is one that did not happen,", "finished, and put to work today."],
         ["One look, worn by everything.", "Bar, windows, terminal, files, the lock, the login: a change goes", "through all of them, or it is not a change."],
