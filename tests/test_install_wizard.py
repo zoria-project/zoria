@@ -18,7 +18,7 @@ EVERY = {"hyprland", "wayfire", "alacritty", "foot", "kitty", "nemo", "dolphin",
 
 
 class Wizard(unittest.TestCase):
-    PART_PACKAGES = " fuse3 fish mpv qt6-webengine bubblewrap libvterm"     # what ZORIA's parts need (install --parts), here unless a test says
+    PART_PACKAGES = " fuse3 fish mpv qt6-webengine bubblewrap layer-shell-qt libvterm"     # what ZORIA's parts need (install --parts), here unless a test says
     PIN_PACKAGES = " cmake ninja gcc pkgconf qt6-shadertools spirv-tools wayland-protocols cli11 vulkan-headers git"   # building the pinned Quickshell
 
     def run_(self, answers, installed="quickshell hyprland", args=("--plan",), dmi="Some Laptop", parts_need=True, config=None):
@@ -114,7 +114,7 @@ class Wizard(unittest.TestCase):
     def test_many_categories_make_one_list_of_whole_names(self):
         # "a" in one group and numbers in the next was what glued nemo+mpv and imv+podman into one word
         answers = ["2", "", "", "a", "1", "", "a", "", "1", "a", "a", "", "", "n"]
-        got = self.packages(self.run_(answers, installed="quickshell hyprland fuse3 fish qt6-webengine bubblewrap libvterm", parts_need=False))
+        got = self.packages(self.run_(answers, installed="quickshell hyprland fuse3 fish qt6-webengine bubblewrap layer-shell-qt libvterm", parts_need=False))
         self.assertEqual(got, ["wayfire", "alacritty", "foot", "kitty", "nemo", "mpv", "yt-dlp", "imv", "podman", "llama-cpp", "sddm", "greetd"])
         everything = self.packages(self.run_(["a", "", ""] + ["a"] * 8 + ["", "", "n"], installed="quickshell", parts_need=False))
         want = EVERY | set(self.PART_PACKAGES.split())                             # the parts' own (full) with them, mpv once
@@ -209,7 +209,7 @@ class Wizard(unittest.TestCase):
         self.assertIn('[ -n "$with" ] && set -- "$@" --with "$with"', text)
 
     # ---- full, minimal or part by part (ROADMAP 10)
-    APPS = ["fs", "fish", "rc", "menu", "weles", "index", "lacquer", "locket", "trawl", "nox", "siphon", "strata", "sysadmin", "raven", "cart"]
+    APPS = ["fs", "fish", "rc", "menu", "weles", "index", "lacquer", "locket", "trawl", "nox", "siphon", "strata", "scrim", "sysadmin", "raven", "cart"]
 
     def test_minimal_leaves_every_program_out_and_asks_for_none_of_their_packages(self):
         plan = self.plan(self.run_(self.QUIET[:12] + ["m", "n"], parts_need=False))
@@ -221,7 +221,7 @@ class Wizard(unittest.TestCase):
         for answers in (self.QUIET, self.QUIET[:12] + ["f", "n"]):
             plan = self.plan(self.run_(answers, parts_need=False))
             self.assertNotIn("left out", plan)
-            self.assertEqual(self.packages(self.run_(answers, parts_need=False)), ["fuse3", "fish", "mpv", "qt6-webengine", "bubblewrap", "libvterm"])
+            self.assertEqual(self.packages(self.run_(answers, parts_need=False)), ["fuse3", "fish", "mpv", "qt6-webengine", "bubblewrap", "layer-shell-qt", "libvterm"])
 
     def test_the_last_choice_is_where_the_next_run_starts(self):
         with tempfile.TemporaryDirectory() as tmp:

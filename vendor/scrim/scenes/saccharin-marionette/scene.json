@@ -1,0 +1,88 @@
+{
+  "name": "Marionette",
+  "author": "ZORIA Project",
+  "licence": "MPL-2.0",
+  "preset": "SACCHARIN",
+  "size": [
+    1920,
+    1080
+  ],
+  "pixel": false,
+  "fps": 20,
+  "shader": "scene.frag",
+  "still": "still.png",
+  "layers": [
+    {
+      "file": "hare.svg",
+      "at": [
+        628,
+        8,
+        714,
+        1100
+      ]
+    },
+    {
+      "file": "blink.svg",
+      "at": [
+        820,
+        400,
+        330,
+        120
+      ]
+    },
+    {
+      "file": "scissors.svg",
+      "at": [
+        244,
+        528,
+        190,
+        300
+      ]
+    },
+    {
+      "file": "bottle.svg",
+      "at": [
+        1616,
+        318,
+        200,
+        264
+      ]
+    },
+    {
+      "file": "capsule.svg",
+      "at": [
+        1448,
+        752,
+        226,
+        196
+      ]
+    },
+    {
+      "file": "bow.svg",
+      "at": [
+        80,
+        264,
+        240,
+        210
+      ]
+    },
+    {
+      "file": "sweets.svg",
+      "at": [
+        400,
+        730,
+        1470,
+        310
+      ]
+    },
+    {
+      "file": "hearts.svg",
+      "at": [
+        100,
+        100,
+        1760,
+        870
+      ]
+    }
+  ]
+}

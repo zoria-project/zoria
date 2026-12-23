@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=SCRIM
+GenericName=Wallpapers
+Comment=Pictures and living scenes behind everything
+Exec=scrim
+Icon=scrim
+Terminal=false
+Categories=Utility;Graphics;DesktopSettings;
+Keywords=wallpaper;background;picture;scene;desktop;
+StartupWMClass=scrim

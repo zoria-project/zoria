@@ -59,7 +59,7 @@ Singleton {
 
     // ZORIA's own programs have their pictures in the shell's folder too: in a checkout, or before the package that brings a new
     // one, no icon theme knows them, and the window would wear the shell's own mark instead (the hare)
-    readonly property var shipped: ["lacquer", "locket", "zoria-dragnet", "zoria-files", "zoria-nox", "zoria-raven", "zoria-siphon", "zoria-strata", "zoria-sysadmin", "zoria-weles"]
+    readonly property var shipped: ["lacquer", "locket", "zoria-dragnet", "zoria-files", "zoria-nox", "zoria-raven", "zoria-scrim", "zoria-siphon", "zoria-strata", "zoria-sysadmin", "zoria-weles"]
     function lookupSingle(name) {
         const unusedRev = Config.iconRevision
         const unusedGen = root.generation

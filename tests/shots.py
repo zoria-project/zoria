@@ -174,6 +174,7 @@ def main():
     name = PUBLIC.get(a.preset.lower(), a.preset.upper().replace("-", " "))   # sky-glass: CIRRUS
     values = bundle(name)
     values["config.screensaverMinutes"] = 0          # a test session has no input: no screensaver over it
+    values["config.presetScene"] = ""
     values["config.presetWallpaper"] = ""            # the shell's own surfaces are compared, not the preset's desktop picture
     values.update(overrides(a.set))
     if a.compositor != "hyprland":

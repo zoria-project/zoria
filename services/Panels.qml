@@ -24,6 +24,7 @@ Singleton {
         { key: "nox", glyph: 0xF06A9, hint: "local agent",   label: "NOX",       alias: "agent",     desc: "the local agent: its tasks, the files it touches and the flow of its work (separate process)", external: true, app: "nox" },
         { key: "net", glyph: 0xF0437, hint: "network",   label: "FATHOM",    alias: "netmon",    desc: "who your programs talk to, what can be reached, the firewall, live traffic", hosted: true },
         { key: "dl", glyph: 0xF01DA, hint: "downloads",    label: "SIPHON",    alias: "downloads", desc: "recordings, whole or a part, files and torrents (separate process)", external: true, app: "siphon" },
+        { key: "scrim", glyph: 0xF0E09, hint: "wallpapers", label: "SCRIM",     alias: "wallpapers", desc: "wallpapers, still and living: your folders, scenes, pictures from the net when you ask (separate process)", external: true, app: "scrim" },
         { key: "sched", glyph: 0xF00F0, hint: "schedules", label: "ALMANAC",   alias: "sched",     desc: "systemd timers and cron", hosted: true },
         { key: "commands", glyph: 0xF018D, hint: "control blocks", label: "COMMANDS", alias: "commands", desc: "create, order and remove custom CONTROL blocks" },
         { key: "wires", glyph: 0xF1398, hint: "when this, do that", label: "PATCHBAY", alias: "patchbay", desc: "cables from what happens to what is done: a build ends, a notice shows" },
@@ -119,7 +120,7 @@ Singleton {
     function setBackground(key, v) { if (!!background[key] === !!v) return; const b = Object.assign({}, background); if (v) b[key] = true; else delete b[key]; background = b }
     function isOpen(key) { key = resolve(key); return hostKey !== "" ? key === hostKey && !hostHidden : !!open[key] }
     function entry(key) { return all.find(x => x.key === key) }
-    // external panels (DRAGNET, LOCKET, NOX, SIPHON, STRATA) are their own processes, driven over their sockets or the session bus
+    // external panels (DRAGNET, LOCKET, NOX, SCRIM, SIPHON, STRATA) are their own processes, driven over their sockets or the session bus
     function external(key, flag) {
         const p = entry(key)
         if (!p || !p.external) return false

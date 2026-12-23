@@ -18,7 +18,13 @@ Singleton {
     property var files: []
     property string current: ""                       // your own wallpaper ("" = none chosen)
     // what the desktop shows: the preset's picture while wallpaperFromPreset is on (or nothing of your own is set), else yours
-    readonly property string presetPicture: Config.presetWallpaper !== "" ? Quickshell.shellPath("assets/wallpapers/" + Config.presetWallpaper) : ""
+    // A living one is a folder of SCRIM's (a shader, its drawings and still.png). What stands for it everywhere a picture is
+    // wanted (the lock, the palette, the login screen, a desktop without SCRIM) is that still; services/Scenes.qml has it move.
+    readonly property string presetScene: Config.presetScene !== "" ? Quickshell.shellPath("vendor/scrim/scenes/" + Config.presetScene) : ""
+    property string chosenScene: ""                   // the folder of your own choice, when it is one
+    readonly property string scene: presetPicture !== "" && shown === presetPicture ? presetScene
+        : chosenScene !== "" && current === chosenScene + "/still.png" ? chosenScene : ""
+    readonly property string presetPicture: presetScene !== "" ? presetScene + "/still.png" : Config.presetWallpaper !== "" ? Quickshell.shellPath("assets/wallpapers/" + Config.presetWallpaper) : ""
     readonly property string shown: presetPicture !== "" && (Config.wallpaperFromPreset || current === "") ? presetPicture : current
     function usePresetPicture(on) { Settings.set(Settings.schema.find(i => i.target === "config" && i.key === "wallpaperFromPreset"), on) }
     property string status: ""
@@ -36,13 +42,16 @@ Singleton {
         setProc.command = command
         setProc.running = true
     }
+    function setScene(folder) { set(folder + "/still.png"); chosenScene = String(folder) }
     function set(path) {
+        chosenScene = ""
         current = String(path)          // optimistic: the script echoes it back anyway
         if (Config.wallpaperFromPreset) usePresetPicture(false)        // your own choice wins over the preset's picture
         start(["sh", tool, "set", String(path)])
         status = "setting…"
     }
     function random() {
+        chosenScene = ""
         if (Config.wallpaperFromPreset) usePresetPicture(false)
         start(["sh", tool, "random", dir])
         status = "picking…"
@@ -95,7 +104,7 @@ Singleton {
 
     // remembered across restarts, because Plasma's own config can be minutes behind
     function remember() {
-        if (stateFile.loadedOnce) stateFile.setText(JSON.stringify({ current: root.current }) + "\n")
+        if (stateFile.loadedOnce) stateFile.setText(JSON.stringify({ current: root.current, scene: root.chosenScene }) + "\n")
         else rememberLater.restart()
     }
     Timer { id: rememberLater; interval: 1500; onTriggered: { stateFile.loadedOnce = true; root.remember() } }
@@ -106,7 +115,8 @@ Singleton {
         printErrors: false
         onLoaded: {
             try {
-                const v = (JSON.parse(stateFile.text()) || {}).current || ""
+                const all = JSON.parse(stateFile.text()) || {}, v = all.current || ""
+                if (all.scene && root.chosenScene === "") root.chosenScene = String(all.scene)
                 if (v !== "" && root.current === "") root.current = v
             } catch (e) {}
             loadedOnce = true

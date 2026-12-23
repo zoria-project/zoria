@@ -92,6 +92,7 @@
     "config.glow": 0.3,
     "config.glowColor": "#ff2a55",
     "config.idleFadeSeconds": 0,
-    "config.presetWallpaper": "redline-rooftop-quiet.png"
+    "config.presetWallpaper": "redline-rooftop-quiet.png",
+    "config.presetScene": "redline-matrices"
   }
 }

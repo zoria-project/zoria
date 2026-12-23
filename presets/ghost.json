@@ -76,6 +76,7 @@
     "config.workspaceGap": 3,
     "theme.bracketInk": "#ffffff",
     "config.presetWallpaper": "ghost-neon-quiet.png",
+    "config.presetScene": "ghost-lowtown",
     "config.cornerCut": 10,
     "config.decrypt": true,
     "config.lockScan": true,

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="244 528 190 300">
+<!-- SACCHARIN, the marionette. Copyright (c) 2026 ZORIA Project, MPL-2.0. -->
+
+<g transform="rotate(0.000 330 -200)">
+
+<g transform="translate(330 640) rotate(14)" stroke="#070f2e" stroke-width="7" stroke-linejoin="round"><circle cx="-34" cy="-48" r="30" fill="none" stroke-width="26"/><circle cx="34" cy="-48" r="30" fill="none" stroke-width="26"/><circle cx="-34" cy="-48" r="30" fill="none" stroke="#f78fbc" stroke-width="13"/><circle cx="34" cy="-48" r="30" fill="none" stroke="#f78fbc" stroke-width="13"/><path d="M-20 -22 L34 160 L8 60Z M-20 -22 L6 14 L36 160 Q20 100 -20 -22" fill="#f7e0ff"/><path d="M20 -22 L-34 160 Q-28 60 4 0Z" fill="#f7e0ff"/><circle cy="18" r="8" fill="#070f2e"/></g>
+</g>
+</svg>

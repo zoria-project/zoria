@@ -17,7 +17,7 @@ conflicts=(revish zaiac weles shellac lacquer locket)   # weles, lacquer, locket
 replaces=(revish zaiac)
 install=zoria.install       # after the swap: what is left to do, printed (the login screen's theme name)
 depends=(
-    quickshell qt6-5compat qt6-svg libgcrypt zlib syntax-highlighting libvterm     # no Python: ZORIA's own programs are C++ (PRESETS D32)
+    quickshell qt6-5compat qt6-svg libgcrypt zlib syntax-highlighting libvterm layer-shell-qt     # no Python: ZORIA's own programs are C++ (PRESETS D32)
     ttf-nerd-fonts-symbols            # the shell's icons are Nerd Font glyphs, whatever the preset's text font
     wayland grim slurp wl-clipboard libnotify playerctl wireplumber
     hyprlock swayidle qt6ct xdg-desktop-portal-gtk
@@ -104,6 +104,7 @@ check() {
     [ -x bin/zoria-nox ]
     [ -x bin/zoria-siphon ]
     [ -x bin/zoria-strata ]
+    [ -x bin/zoria-scrim ]
     [ -x bin/zoria-sysadmin ]
     [ -x bin/zoria-raven ]
     [ -x bin/zoria-cart ]
@@ -146,6 +147,9 @@ package() {
     install -Dm755 bin/zoria-nox "$pkgdir/usr/lib/zoria/zoria-nox"           # NOX, the local agent (a project of its own, shipped here: vendor/nox)
     install -Dm755 bin/zoria-siphon "$pkgdir/usr/lib/zoria/zoria-siphon"     # SIPHON, the downloader (a project of its own, shipped here: vendor/siphon)
     install -Dm755 bin/zoria-strata "$pkgdir/usr/lib/zoria/zoria-strata"     # STRATA, the day journal (a project of its own, shipped here: vendor/strata)
+    install -Dm755 bin/zoria-scrim "$pkgdir/usr/lib/zoria/zoria-scrim"       # SCRIM, the wallpapers (a project of its own, shipped here: vendor/scrim)
+    install -d "$share/vendor/scrim"; cp -r vendor/scrim/scenes "$share/vendor/scrim/"     # its scenes: a preset names one (config.presetScene)
+    find "$share/vendor" -type d -exec chmod 755 {} +; find "$share/vendor" -type f -exec chmod 644 {} +
     install -Dm755 bin/zoria-sysadmin "$pkgdir/usr/lib/zoria/zoria-sysadmin"   # SYSADMIN, the admin panel (a project of its own, shipped here: vendor/sysadmin)
     install -Dm755 bin/zoria-raven "$pkgdir/usr/lib/zoria/zoria-raven"       # files over the network (Qt Core and Network; openssl makes its certificate)
     install -Dm755 bin/zoria-cart "$pkgdir/usr/lib/zoria/zoria-cart"         # CART's helpers: Steam, files, thumbnails, the pad, MPRIS (Qt Core and D-Bus)

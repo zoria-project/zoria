@@ -240,6 +240,30 @@ build_strata() {
 }
 build_strata
 
+# SCRIM, the wallpapers, is a project of its own (~/Projects/scrim) since 2026-12-23, shipped like LACQUER: from the
+# project beside this checkout (or SCRIM_SRC), else from vendor/scrim (scripts/vendor-scrim.sh). Here it is
+# bin/zoria-scrim, `app.sh scrim`; the shell starts it to draw the living ones (services/Scenes.qml). Its scenes are
+# read from vendor/scrim/scenes.
+build_scrim() {
+    [ -z "$only" ] || [ "$only" = scrim ] || return 0
+    [ -z "$chosen" ] || ! left_out scrim || return 0
+    s=${SCRIM_SRC:-}
+    if [ -z "$s" ]; then
+        if [ -z "${ZORIA_PACKAGING:-}" ] && [ -f "$HOME/Projects/scrim/build.sh" ]; then s="$HOME/Projects/scrim"; else s="$root/vendor/scrim"; fi
+    fi
+    [ -f "$s/build.sh" ] || return 0
+    if [ "$stale" = 1 ] && [ -x "$out/zoria-scrim" ]; then
+        newer=$(find "$s/src" "$s/build.sh" -newer "$out/zoria-scrim" 2>/dev/null | head -n 1)
+        [ -z "$newer" ] && return 0
+    fi
+    pkg-config --exists Qt6Widgets Qt6OpenGL Qt6Network Qt6DBus Qt6Svg egl glesv2 && [ -e /usr/include/LayerShellQt/Window ] || { echo "build-apps.sh: scrim needs Qt 6 with Qt SVG, EGL and layer-shell-qt" >&2; return 1; }
+    tmp=$(mktemp -d)
+    if CXXFLAGS="${CXXFLAGS:-} -DSCRIM_ZORIA" sh "$s/build.sh" "$tmp" >/dev/null; then mv -f "$tmp/scrim" "$out/zoria-scrim"; rc=0; else rc=1; fi
+    rmdir "$tmp" 2>/dev/null || true
+    return $rc
+}
+build_scrim
+
 # SYSADMIN, the admin panel, is a project of its own (~/Projects/sysadmin) since 2026-12-23, shipped like LACQUER: from
 # the project beside this checkout (or SYSADMIN_SRC), else from vendor/sysadmin (scripts/vendor-sysadmin.sh). Here it is
 # bin/zoria-sysadmin, `app.sh sysadmin`; SYSADMIN_ZORIA: with the desktop (whether NOX may be asked from here).

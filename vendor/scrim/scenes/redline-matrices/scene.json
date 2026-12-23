@@ -1,0 +1,11 @@
+{
+  "name": "Matrices, counted",
+  "author": "ZORIA Project",
+  "licence": "MPL-2.0",
+  "preset": "REDLINE",
+  "size": [640, 360],
+  "pixel": true,
+  "fps": 12,
+  "shader": "scene.frag",
+  "still": "still.png"
+}

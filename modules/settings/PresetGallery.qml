@@ -51,7 +51,9 @@ Column {
         Image {                                    // the preset's own desktop picture (D28), small: a card is all it fills
             anchors.fill: parent
             readonly property string wall: String(root.v(pv.preset, "config.presetWallpaper", ""))
-            source: wall !== "" ? "file://" + Quickshell.shellPath("assets/wallpapers/" + wall) : ""
+            readonly property string scene: String(root.v(pv.preset, "config.presetScene", ""))
+            source: scene !== "" ? "file://" + Quickshell.shellPath("vendor/scrim/scenes/" + scene + "/still.png")
+                : wall !== "" ? "file://" + Quickshell.shellPath("assets/wallpapers/" + wall) : ""
             sourceSize.width: 480
             fillMode: Image.PreserveAspectCrop
             asynchronous: true

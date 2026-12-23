@@ -932,8 +932,9 @@ FloatingPanel {
                         SettingAction {
                             title: "Desktop picture"
                             note: Wallpaper.shown === "" ? "None: the desktop shows the preset's background colour"
-                                : Wallpaper.shown === Wallpaper.presetPicture ? "The preset's own picture (" + Config.presetWallpaper + "); a wallpaper you choose replaces it"
-                                : "Your own: " + Wallpaper.shown.replace(Wallpaper.home, "~")
+                                : Wallpaper.shown === Wallpaper.presetPicture ? "The preset's own " + (Wallpaper.scene !== "" ? "living one (" + Config.presetScene : "picture (" + Config.presetWallpaper) + "); a wallpaper you choose replaces it"
+                                : "Your own: " + (Wallpaper.scene !== "" ? Wallpaper.scene : Wallpaper.shown).replace(Wallpaper.home, "~")
+                            Btn { label: "Open SCRIM"; visible: Scenes.built; onClicked: Panels.setOpen("scrim", true) }
                             Btn {
                                 label: "Use the preset's picture"
                                 visible: Wallpaper.presetPicture !== "" && Wallpaper.shown !== Wallpaper.presetPicture

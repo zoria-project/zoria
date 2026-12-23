@@ -211,6 +211,7 @@ Singleton {
     property bool presetFetch: true         // fish's fastfetch shows the preset's fetch (services/FetchLogo.qml); off: your own ~/.config/fastfetch, or the hare
     property string wallpaperDir: "Pictures/Wallpapers"   // relative to $HOME, or absolute
     property string presetWallpaper: ""         // the preset's own desktop picture (assets/wallpapers/<file>); "" = none
+    property string presetScene: ""             // the preset's living desktop (vendor/scrim/scenes/<folder>, drawn by SCRIM); its still picture stands for presetWallpaper
     // critical warnings (services/Alerts.qml): the bar's module turns red and a card stays pinned until acknowledged
     property bool alertsEnabled: true
     property int alertBattery: 5               // % on battery; 0 never

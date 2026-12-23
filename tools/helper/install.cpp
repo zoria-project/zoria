@@ -404,13 +404,14 @@ static std::string partOf(const std::string& file) {
     if (startsWith(file, "zoria-nox")) return "nox";
     if (file == "zoria-siphon.desktop") return "siphon";
     if (file == "zoria-strata.desktop") return "strata";
+    if (file == "zoria-scrim.desktop") return "scrim";
     if (file == "zoria-sysadmin.desktop") return "sysadmin";
     if (file == "zoria-raven.nemo_action") return "raven";
     return "";
 }
 static std::function<bool(const std::string&)> g_keep = [](const std::string&) { return true; };
-static const char* ENTRIES[] = {"dragnet.desktop", "zoria-weles.desktop", "zoria-files.desktop", "lacquer.desktop", "locket.desktop", "zoria-nox.desktop", "zoria-siphon.desktop", "zoria-strata.desktop", "zoria-sysadmin.desktop", "zoria-settings.desktop"};
-static const char* ICONS[] = {"zoria-dragnet.svg", "zoria-files.svg", "zoria-weles.svg", "lacquer.svg", "locket.svg", "zoria-siphon.svg", "zoria-strata.svg", "zoria-sysadmin.svg", "zoria.svg"};   // zoria.svg: the shell's own mark (the session entries name it)
+static const char* ENTRIES[] = {"dragnet.desktop", "zoria-weles.desktop", "zoria-files.desktop", "lacquer.desktop", "locket.desktop", "zoria-nox.desktop", "zoria-siphon.desktop", "zoria-strata.desktop", "zoria-scrim.desktop", "zoria-sysadmin.desktop", "zoria-settings.desktop"};
+static const char* ICONS[] = {"zoria-dragnet.svg", "zoria-files.svg", "zoria-weles.svg", "lacquer.svg", "locket.svg", "zoria-siphon.svg", "zoria-strata.svg", "zoria-scrim.svg", "zoria-sysadmin.svg", "zoria.svg"};   // zoria.svg: the shell's own mark (the session entries name it)
 // GLOAM and GRINDER were set aside as projects of their own (2026-12-09): the entries and icons an earlier install
 // wrote for them are taken away with the rest, so no menu entry is left pointing at a program that is gone. Only an
 // entry that names this shell's launcher is ours to take (a GLOAM installed by itself keeps its own).
@@ -576,10 +577,11 @@ static const std::vector<PartInfo> PARTS = {
     {"locket", "LOCKET, the password manager", {}},
     {"trawl", "TRAWL, the browser (Qt WebEngine, the heaviest)", {{"/usr/lib/libQt6WebEngineCore.so.6", "qt6-webengine", ""}}},
     {"nox", "NOX, the agent", {{"bwrap", "bubblewrap", ""}}}, {"siphon", "SIPHON, the downloader", {}}, {"strata", "STRATA, the day journal", {}},
+    {"scrim", "SCRIM, wallpapers, still and living", {{"/usr/lib/libLayerShellQtInterface.so.6", "layer-shell-qt", ""}}},
     {"sysadmin", "SYSADMIN, the admin panel (left out, the one inside the shell stays)", {{"/usr/lib/libvterm.so.0", "libvterm", ""}}},
     {"raven", "RAVEN, files between computers", {}},
     {"cart", "CART's helper: Steam, files and the gamepad on the couch screen", {}}};
-static const std::set<std::string> APP_PARTS = {"fs", "fish", "rc", "menu", "weles", "index", "lacquer", "locket", "trawl", "nox", "siphon", "strata", "sysadmin", "raven", "cart"};
+static const std::set<std::string> APP_PARTS = {"fs", "fish", "rc", "menu", "weles", "index", "lacquer", "locket", "trawl", "nox", "siphon", "strata", "scrim", "sysadmin", "raven", "cart"};
 static std::set<std::string> g_without, g_with;
 static std::string partsOutFile() { return config() + "/zoria/parts-out"; }
 static std::set<std::string> savedOut() {
@@ -742,7 +744,7 @@ static void installParts(const std::string& home, const std::vector<std::string>
         appentries::g_keep = [](const std::string& p) { return p.empty() || part(p); };
         appentries::install(g_root);
         std::string in;
-        for (auto [p, name] : {std::pair{"trawl", "TRAWL"}, {"index", "INDEX"}, {"weles", "Weles"}, {"lacquer", "LACQUER"}, {"locket", "LOCKET"}, {"siphon", "SIPHON"}, {"strata", "STRATA"}, {"sysadmin", "SYSADMIN"}})
+        for (auto [p, name] : {std::pair{"trawl", "TRAWL"}, {"index", "INDEX"}, {"weles", "Weles"}, {"lacquer", "LACQUER"}, {"locket", "LOCKET"}, {"siphon", "SIPHON"}, {"strata", "STRATA"}, {"scrim", "SCRIM"}, {"sysadmin", "SYSADMIN"}})
             if (part(p)) in += (in.empty() ? "" : ", ") + std::string(name);
         row(in.empty() ? "application menu" : in, in.empty() ? "ZORIA's settings only (its programs are left out)"
                                                 : "in the application menu (Settings → Default apps makes them the defaults, if you like)"
@@ -757,7 +759,7 @@ static void installParts(const std::string& home, const std::vector<std::string>
         if (fs::read_symlink(link, ec) == fs::path(g_root + "/scripts/zoria.fish") && unlink(link.c_str()) == 0) row("zoria command", link + " taken away");
         ec.clear();
     }
-    for (auto [p, name] : {std::pair{"index", "INDEX"}, {"lacquer", "LACQUER"}, {"locket", "LOCKET"}, {"trawl", "TRAWL"}, {"nox", "NOX"}, {"siphon", "SIPHON"}, {"strata", "STRATA"}, {"sysadmin", "SYSADMIN"}, {"raven", "RAVEN"}, {"cart", "CART's helper"}})
+    for (auto [p, name] : {std::pair{"index", "INDEX"}, {"lacquer", "LACQUER"}, {"locket", "LOCKET"}, {"trawl", "TRAWL"}, {"nox", "NOX"}, {"siphon", "SIPHON"}, {"strata", "STRATA"}, {"scrim", "SCRIM"}, {"sysadmin", "SYSADMIN"}, {"raven", "RAVEN"}, {"cart", "CART's helper"}})
         if (!part(p)) row(name, "left out (./install.sh --parts adds it)");
     saveParts();
 }

@@ -1,0 +1,34 @@
+{
+  "name": "Low town",
+  "author": "ZORIA Project",
+  "licence": "MPL-2.0",
+  "preset": "GHOST",
+  "size": [
+    640,
+    360
+  ],
+  "pixel": true,
+  "fps": 12,
+  "shader": "scene.frag",
+  "still": "still.png",
+  "layers": [
+    {
+      "file": "girl.svg",
+      "at": [
+        482,
+        58,
+        84,
+        96
+      ]
+    },
+    {
+      "file": "girl-blink.svg",
+      "at": [
+        482,
+        58,
+        84,
+        96
+      ]
+    }
+  ]
+}

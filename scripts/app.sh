@@ -23,6 +23,7 @@ if [ ! -x "$root/bin/zoria-$name" ]; then
         music) needs="ffmpeg (and mpv to play): sudo pacman -S --needed mpv ffmpeg" ;;
         locket) needs="Qt 6 with Svg, libgcrypt and zlib: sudo pacman -S --needed qt6-svg libgcrypt zlib" ;;
         sysadmin) needs="Qt 6 with Svg, and libvterm: sudo pacman -S --needed qt6-svg libvterm" ;;
+        scrim) needs="Qt 6 with Svg, and layer-shell-qt: sudo pacman -S --needed qt6-svg layer-shell-qt" ;;
         *) needs="Qt 6" ;;
     esac
     msg="bin/zoria-$name is not built: sh scripts/build-apps.sh (needs $needs)"

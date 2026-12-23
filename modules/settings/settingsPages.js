@@ -271,7 +271,7 @@ var notes = {
     themeToKde: "Colour scheme of Qt and KDE applications", themeToTerminal: "Its colours follow the theme",
     themeToShell: "Prompt and syntax colours", themeToZed: "Only in this session",
     terminalPalette: "Auto: the one that comes with the preset",
-    wallpaperDetails: "Candlelight, server LEDs and neon signs. Pauses on battery, fullscreen, lock or reduced motion.",
+    wallpaperDetails: "SCRIM's living scenes, and the candles, lights and signs of the pictures. Off: they stand still. When the scenes rest is said in SCRIM.",
     snowMode: "Winter runs December through February. Pauses on battery, lock, fullscreen or reduced motion.",
     desktopHare: "It lives in a burrow under the desktop. Click it to look in, stroke it with the pointer, drag it elsewhere, double-click the bare desktop to call it",
     hareDresses: "Where you chose nothing: headphones for music, a nightcap to sleep, a lamp to dig, a scarf in winter, glasses after midnight",

@@ -378,6 +378,7 @@ Singleton {
         { group: "WALLPAPER", target: "config", key: "wallpaperTheme", type: "bool", label: "new wallpaper → new palette" },
         { group: "WALLPAPER", target: "config", key: "wallpaperThemeOpposite", type: "bool", label: "colours from the wallpaper: the other side (light on a dark picture, dark on a light one)", noPreset: true },
         { group: "WALLPAPER", target: "config", key: "presetWallpaper", type: "string", label: "the preset's desktop picture (assets/wallpapers)", editorOnly: true },
+        { group: "WALLPAPER", target: "config", key: "presetScene", type: "string", label: "the preset's living desktop (a scene of SCRIM's)", editorOnly: true },
         { group: "BEHAVIOUR", target: "config", key: "calendarSync", type: "enum", options: ["manual", "15 min", "hourly", "6 hours"], label: "refresh subscriptions", noPreset: true },
         { group: "BEHAVIOUR", target: "config", key: "calendarSources", type: "string", label: "calendars: .ics files or folders", sources: true, noPreset: true },      // added by a dialog, shown as a list (ROADMAP 84)
         { group: "WALLPAPER", target: "config", key: "wallpaperFromPreset", type: "bool", label: "show the preset's picture (off: your own wallpaper)", noPreset: true },
@@ -605,7 +606,7 @@ Singleton {
 
         // ------------------------------------------------------------------ lock screen
         { group: "LOCK", target: "config", key: "lockScan", type: "bool", label: "identity scan: the shell locks the screen itself (GHOST)", nativeOnly: true },
-        { group: "BEHAVIOUR", target: "config", key: "wallpaperDetails", type: "bool", label: "animate pixel art wallpapers", nativeOnly: true, noPreset: true },
+        { group: "BEHAVIOUR", target: "config", key: "wallpaperDetails", type: "bool", label: "wallpapers that move", nativeOnly: true, noPreset: true },
         { group: "LOCK", target: "config", key: "lockFollowTheme", type: "bool", label: "lock screen follows this theme", kdeOnly: true },
         { group: "LOCK", target: "config", key: "lockShowMedia", type: "bool", label: "show what is playing", kdeOnly: true },
         { group: "LOCK", target: "config", key: "lockShowBattery", type: "bool", label: "show the battery", kdeOnly: true },

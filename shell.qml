@@ -268,7 +268,8 @@ ShellRoot {
             exclusionMode: ExclusionMode.Ignore
             WlrLayershell.layer: WlrLayer.Background
             WlrLayershell.namespace: "zoria-wallpaper"
-            color: Theme.desktop.a === 0 ? Theme.bg : Theme.desktop
+            // a living one is SCRIM's to draw, on a surface that takes no clicks: this one gives way to it and keeps the mouse
+            color: Scenes.shows ? "transparent" : Theme.desktop.a === 0 ? Theme.bg : Theme.desktop
             // The wallpaper handles the same composable menu on every native backend.
             MouseArea {
                 id: desktopMouse
@@ -287,11 +288,11 @@ ShellRoot {
                 onContainsMouseChanged: Ui.middleHover(desktopMouse, containsMouse, () => Menus.desktopClick(Qt.MiddleButton, desktopMouse.mouseX, desktopMouse.mouseY, modelData))
             }
             // decoded at the screen's size, not the file's: a 6000 x 4000 photo is 96 MB in memory at full size
-            Image { id: backdrop; anchors.fill: parent; source: Wallpaper.shown ? "file://" + Wallpaper.shown : ""; fillMode: Image.PreserveAspectCrop; asynchronous: true
+            Image { id: backdrop; anchors.fill: parent; visible: !Scenes.shows; source: Wallpaper.shown ? "file://" + Wallpaper.shown : ""; fillMode: Image.PreserveAspectCrop; asynchronous: true
                     sourceSize.width: width; sourceSize.height: height }
             SceneDetails {
                 anchors.fill: backdrop
-                picture: Wallpaper.shown === Wallpaper.presetPicture ? Config.presetWallpaper : ""
+                picture: Wallpaper.scene === "" && Wallpaper.shown === Wallpaper.presetPicture ? Config.presetWallpaper : ""
                 animate: scene !== "" && backdrop.status === Image.Ready && Config.wallpaperDetails
                     && !Config.reducedMotion && !ShellLock.locked && SysMon.batStatus !== "Discharging"
                     && !Windows.nativeWindows.some(w => w.fullscreen && !w.minimized
@@ -746,6 +747,16 @@ ShellRoot {
         function random(): void { Wallpaper.random() }
         function set(path: string): void { Wallpaper.set(path) }
         function current(): string { return Wallpaper.current }
+        // SCRIM (scripts/scrim-set.sh): a picture or a living one's folder, its commas in disguise
+        function put(kind: string, path: string, colours: bool): bool {
+            let p
+            try { p = decodeURIComponent(path) } catch (e) { return false }
+            if (kind === "scene") Wallpaper.setScene(p); else Wallpaper.set(p)
+            if (colours) Themes.fromWallpaper(kind === "scene" ? p + "/still.png" : p)
+            return true
+        }
+        function now(): string { return Wallpaper.scene !== "" ? Wallpaper.scene : Wallpaper.shown }
+        function living(): string { return JSON.stringify({ wanted: Scenes.wanted, up: Scenes.up, rests: Scenes.rests, trouble: Scenes.trouble, fell: Scenes.fell }) }      // for the tests
     }
     IpcHandler {
         target: "keys"

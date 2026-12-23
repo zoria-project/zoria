@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 960" stroke-linejoin="round" stroke-linecap="round">
+  <!-- The girl on the great screen. Copyright (c) 2026 ZORIA Project, MPL-2.0. -->
+  <rect width="840" height="960" fill="#8f959b"/>
+  <path d="M0 0H840V340L0 560Z" fill="#aab0b6"/>
+  <circle cx="420" cy="400" r="330" fill="#c4cace"/>
+  <!-- back hair -->
+  <path d="M130 420C110 160 270 60 430 60C600 60 740 170 716 420C712 540 740 640 700 720C640 760 560 730 520 700H320C280 740 190 760 142 716C104 640 134 540 130 420Z" fill="#15171a"/>
+  <!-- shoulders, collar -->
+  <path d="M130 960C150 850 260 800 350 780H490C590 800 700 850 716 960Z" fill="#22252a"/>
+  <path d="M340 770L420 880L500 770L560 806L430 950L286 806Z" fill="#f4f6f8"/>
+  <path d="M430 900L380 870V950L430 926L480 950V870Z" fill="#ff3b3b"/>
+  <!-- neck, face -->
+  <path d="M356 660H486V790Q420 850 356 790Z" fill="#cfd3d7"/>
+  <path d="M212 400C200 560 262 690 420 742C580 690 640 560 628 400C610 250 230 250 212 400Z" fill="#fbfcfd"/>
+  <!-- eyes -->
+  <g><path d="M262 470Q326 400 392 470L386 560Q326 606 270 560Z" fill="#fff"/><path d="M288 452Q326 430 366 452L368 548Q326 590 286 548Z" fill="#3a4048"/><path d="M300 520Q326 500 354 520L352 556Q326 576 300 556Z" fill="#9aa3ad"/><circle cx="310" cy="476" r="17" fill="#fff"/><path d="M242 506Q300 392 394 452" fill="none" stroke="#111316" stroke-width="24"/></g>
+  <g><path d="M450 470Q516 400 580 470L572 560Q516 606 456 560Z" fill="#fff"/><path d="M476 452Q516 430 554 452L556 548Q516 590 474 548Z" fill="#3a4048"/><path d="M488 520Q516 500 542 520L540 556Q516 576 488 556Z" fill="#9aa3ad"/><circle cx="500" cy="476" r="17" fill="#fff"/><path d="M448 452Q542 392 600 506" fill="none" stroke="#111316" stroke-width="24"/></g>
+  <!-- blush, nose, smile -->
+  <ellipse cx="258" cy="604" rx="38" ry="17" fill="#ff8d8d"/><ellipse cx="584" cy="604" rx="38" ry="17" fill="#ff8d8d"/>
+  <path d="M420 590V602" stroke="#8b9096" stroke-width="12"/>
+  <path d="M376 650Q420 690 466 650" fill="none" stroke="#23262b" stroke-width="14"/>
+  <!-- fringe and side locks -->
+  <path d="M190 440C180 230 300 160 430 160C560 160 664 230 654 440C630 400 616 370 606 336C590 380 566 400 536 408C524 380 518 350 516 322C496 372 460 398 420 404C404 380 398 350 398 326C376 376 340 402 304 408C292 384 286 364 284 340C262 390 226 400 190 440Z" fill="#1b1e22"/>
+  <path d="M190 380C180 500 184 620 214 700C160 690 140 600 150 420ZM652 380C662 500 660 620 632 700C686 690 704 600 694 420Z" fill="#1b1e22"/>
+  <path d="M290 214Q420 170 560 214Q430 208 330 262Z" fill="#6d747c"/>
+  <!-- headphones -->
+  <path d="M152 430C140 210 260 96 424 96C590 96 706 210 692 430" fill="none" stroke="#f4f6f8" stroke-width="34"/>
+  <path d="M152 430C140 210 260 96 424 96C590 96 706 210 692 430" fill="none" stroke="#33383f" stroke-width="10"/>
+  <rect x="104" y="392" width="88" height="160" rx="40" fill="#f4f6f8" stroke="#15171a" stroke-width="12"/><rect x="652" y="392" width="88" height="160" rx="40" fill="#f4f6f8" stroke="#15171a" stroke-width="12"/>
+  <circle cx="148" cy="472" r="22" fill="#ff3b3b"/><circle cx="696" cy="472" r="22" fill="#ff3b3b"/>
+  <!-- the clip: a small hare -->
+  <g fill="#ff3b3b"><ellipse cx="560" cy="262" rx="36" ry="30"/><ellipse cx="542" cy="210" rx="13" ry="34" transform="rotate(-10 542 210)"/><ellipse cx="578" cy="210" rx="13" ry="34" transform="rotate(12 578 210)"/></g>
+</svg>

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="1616 318 200 264">
+<!-- SACCHARIN, the marionette. Copyright (c) 2026 ZORIA Project, MPL-2.0. -->
+<defs><linearGradient id="bv" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5a0cff"/><stop offset=".55" stop-color="#8a08c8"/><stop offset="1" stop-color="#d8047e"/></linearGradient></defs>
+<g transform="rotate(0.000 1716 -200)">
+
+<g transform="translate(1716 330)" stroke="#070f2e" stroke-width="6" stroke-linejoin="round"><rect x="-24" y="0" width="48" height="40" rx="5" fill="#f78fbc"/><rect x="-34" y="40" width="68" height="18" fill="#070f2e"/><path d="M-86 76 Q-86 58 -66 58 H66 Q86 58 86 76 V214 Q86 236 64 236 H-64 Q-86 236 -86 214Z" fill="#f7e0ff"/><path d="M-72 132 Q-36 118 0 132 T72 132 V212 Q72 222 62 222 H-62 Q-72 222 -72 212Z" fill="url(#bv)" stroke="none"/><path d="M58 76 V206" stroke="#070f2e" stroke-width="10"/></g>
+<g transform="translate(1708 512) rotate(0) scale(0.72)"><path d="M0 34 C-58 -4 -44 -46 -20 -44 C-6 -43 0 -30 0 -24 C0 -30 6 -43 20 -44 C44 -46 58 -4 0 34Z" fill="#f7e0ff" stroke="#070f2e" stroke-width="6.944444444444445" stroke-linejoin="round" /></g>
+</g>
+</svg>
