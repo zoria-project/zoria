@@ -15,7 +15,7 @@ Singleton {
     property bool media: false
     property bool help: false            // the shortcut sheet
     property bool welcome: false         // the first-run welcome (modules/help/Welcome.qml)
-    property int welcomeStep: -1         // set over IPC (tests): the welcome goes to that step
+    property int welcomeStep: -1         // set over IPC (tests): the welcome goes to that page
     property int prefsPane: 0           // the pane of the NEXTSTEP Preferences window
     property bool dockShown: true        // what the dock last said of itself (IPC: action dockShown; tests)
     property bool taskList: false        // the Task List dialog (WINDOWS 3.1, Ctrl+Esc)
@@ -119,14 +119,38 @@ Singleton {
     function toggleMenu() { const v = !menu; closeOverlays(); sidebar = false; menu = v }
     property bool session: false          // the session screen: lock, sleep, log out, restart, shut down (modules/osd/SessionScreen.qml)
     function toggleSession() { const v = !session; closeOverlays(); sidebar = false; session = v }
-    function openWelcome() { closeOverlays(); welcome = true }
+    function openWelcome() { closeOverlays(); welcomePage = 0; welcomeSeen = ""; welcome = true }
+    property int welcomePage: 0            // the page it stands on, and the pages seen ("0,1,2")
+    property string welcomeSeen: ""
+    // A preset picked in the welcome loads the whole shell again, and nothing in memory outlives that: the page and the
+    // pages seen go into a small file of this session just before, and a shell that finds it fresh goes on from there.
+    function keepWelcome() { if (welcome) keptWelcome.setText(JSON.stringify({ page: welcomePage, seen: welcomeSeen, at: Date.now() })) }
+    FileView {
+        id: keptWelcome
+        path: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/zoria-welcome"
+        blockWrites: true
+        printErrors: false
+        onLoaded: {
+            let o = {}
+            try { o = JSON.parse(text()) || {} } catch (e) { return }
+            if (!(Date.now() - Number(o.at) < 20000)) return
+            setText("{}")
+            root.welcomePage = Number(o.page) || 0
+            root.welcomeSeen = String(o.seen || "")
+            root.welcome = true
+        }
+    }
+    // "try it": the launcher with what was typed there, and the welcome again once the launcher is closed
+    property bool welcomeBack: false
+    function launcherFromWelcome(words) { welcomeBack = true; closeOverlays(); launcherPrefix = words; launcher = true }
+    onLauncherChanged: if (!launcher && welcomeBack) { welcomeBack = false; welcome = true }
     // the first start opens the welcome once the settings are read, in a session of its own (never inside a test unless
     // it asks); kept here so the welcome window itself is built only when it opens (shell.qml)
     readonly property bool firstStart: Settings.loaded && !Config.welcomeDone && Compositor.nativeSession
         && (Quickshell.env("ZORIA_TEST") === null || Quickshell.env("ZORIA_TEST") === "" || Quickshell.env("ZORIA_WELCOME") === "1")
     onFirstStartChanged: if (firstStart) welcomeOpener.start()
     property Timer welcomeOpener: Timer { interval: 1500; onTriggered: if (root.firstStart && !root.welcome) root.openWelcome() }
-    function finishWelcome() { welcome = false; if (!Config.welcomeDone) Settings.setConfig("welcomeDone", true) }
+    function finishWelcome() { welcomeBack = false; welcome = false; if (!Config.welcomeDone) Settings.setConfig("welcomeDone", true) }
     function toggleTaskList() { const v = !taskList; closeOverlays(); taskList = v }
     function toggleHelp() { const v = !help; closeOverlays(); help = v }
     function toggleLauncher() { const v = !launcher; closeOverlays(); launcherPrefix = ""; launcher = v }

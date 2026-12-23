@@ -769,6 +769,7 @@ ShellRoot {
         function finish(): void { Ui.finishWelcome() }
         function step(n: int): void { Ui.welcomeStep = n }
         function done(): bool { return Config.welcomeDone }
+        function page(): int { return Ui.welcome ? Ui.welcomePage : -1 }
     }
     IpcHandler {
         target: "control"

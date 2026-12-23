@@ -107,7 +107,8 @@ sh scripts/build-quickshell.sh --check         # what is pinned, built, and agai
 ```
 
 Then log out and pick **ZORIA (Hyprland)** or **ZORIA (Wayfire)**.
-The first start opens a short welcome: a look, what is missing, default apps, the keys. `Meta+/` shows every key.
+The first start opens a welcome drawn like a terminal program: seven pages with the look, the wallpaper, the parts of a preset,
+how it all works and why, and what this machine still lacks. `>welcome` in the launcher brings it back. `Meta+/` shows every key.
 
 ## SDDM login theme
 

@@ -3212,3 +3212,8 @@ GLOAM (58, 60) are outside this count.
      and how it moves when a window closes. Wayfire's own `simple-tile` only splits in halves, so this is a layout of our own: first
      look whether the helper can place the windows over IPC, before a plugin of our own is thought of (a new plugin never goes into
      the running session). Belongs with 65.
+241. **Done 2026-12-23. The welcome, drawn like a terminal program** (the user: "welcome panel, który cię greetuje możliwościami wyboru
+     tapety customizacją etc typu TUI", then "ta, koduj panel powitalny, teksty wymyślmy na żywo"). `modules/help/Welcome.qml` and a
+     file for each page; the words alone in `modules/help/welcomeText.js`, still to be gone through with the user. Unlike the
+     pictures: no switch for sounds (the shell has none) and none for another wallpaper every day (that is SCRIM's own); instead
+     "wallpapers that move". Tests: `tests/welcome.py`, `tests/test_welcome_text.py`.

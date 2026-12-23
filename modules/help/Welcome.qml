@@ -1,15 +1,15 @@
-// Welcome.qml — the first-run welcome (PRESETS C8): pick a look, see what is missing and the one command that
-// installs it, pick the default apps, learn the few keys that matter. Shown once, at the first start of a ZORIA session
-// (Config.welcomeDone); >welcome in the launcher, or `ipc call welcome open`, opens it again.
+// Welcome.qml: the first-run welcome, drawn as a terminal program would be (the user, 2026-12-23: "zrób też welcome panel,
+// który cię greetuje możliwościami wyboru tapety customizacją etc typu TUI i niech objaśnia funkcjonalność i filozofię
+// shella"). Seven pages on one grid of letters, 132 by 40, in the preset's own colours and terminal font. Shown once, at the
+// first start of a ZORIA session (Config.welcomeDone); >welcome in the launcher, or `ipc call welcome open`, opens it again.
+// Every word is in welcomeText.js. A preset loads the shell again: services/Ui.qml remembers the page meanwhile.
 import QtQuick
-import QtQuick.Layouts
 import Quickshell
-import Quickshell.Io
 import Quickshell.Wayland
 import qs.config
 import qs.services
 import qs.components
-import qs.modules.settings
+import "welcomeText.js" as Words
 
 PanelWindow {
     id: root
@@ -25,364 +25,140 @@ PanelWindow {
     WlrLayershell.keyboardFocus: visible ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
     property int step: 0
-    Connections { target: Ui; function onWelcomeStepChanged() { if (Ui.welcomeStep >= 0) { root.step = Ui.welcomeStep; Ui.welcomeStep = -1 } } }
-    readonly property var steps: ["Look", "Missing", "Apps", "Keys"]
-
+    readonly property int last: Words.PAGES.length - 1
+    readonly property var seen: Ui.welcomeSeen.split(",").filter(x => x !== "").map(Number)
+    function go(n) {
+        step = Math.max(0, Math.min(last, n))
+        keep()
+        card.forceActiveFocus()
+    }
+    function keep() {
+        Ui.welcomePage = step
+        if (seen.indexOf(step) < 0) Ui.welcomeSeen = seen.concat([step]).join(",")
+    }
+    function leave() { Ui.finishWelcome() }
+    function asked() { if (Ui.welcomeStep >= 0) { const n = Ui.welcomeStep; Ui.welcomeStep = -1; go(n) } }
+    Connections { target: Ui; function onWelcomeStepChanged() { root.asked() } }
     // the first start is noticed in services/Ui.qml: this window is built only when it opens
-
-    function finish() { Ui.finishWelcome() }
-    function opened() {
-        step = 0
-        depsProc.running = true
-        appsProc.running = true
-        if (Ui.welcomeStep >= 0) { step = Ui.welcomeStep; Ui.welcomeStep = -1 }     // asked for before the window was built
-    }
+    function opened() { go(Ui.welcomePage); asked() }                       // where it was, before a preset or the launcher
     onVisibleChanged: if (visible) opened()
-    Component.onCompleted: if (visible) opened()                                     // built already open (shell.qml)
+    Component.onCompleted: if (visible) opened()          // built already open (shell.qml)
 
-    // ---- what is installed: zoria-helper install --deps-json (tools/helper/install.cpp)
-    property var deps: []
-    property bool depsRead: false
-    readonly property var missing: deps.filter(d => !d.ok && (d.group === "required" || d.group === "recommended"))
-    readonly property var optionalMissing: deps.filter(d => !d.ok && d.group === "optional")
-    property bool showOptional: false
-    readonly property var packages: missing.filter(d => d.fix.indexOf("sudo pacman") === 0).map(d => d.package)
-    Process {
-        id: depsProc
-        command: [Quickshell.shellPath("bin/zoria-helper"), "install", "--deps-json"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try { root.deps = JSON.parse(text) } catch (e) { root.deps = [] }
-                root.depsRead = true
-            }
-        }
-    }
-    function copy(text) { Quickshell.execDetached(["sh", "-c", "printf '%s' \"$1\" | wl-copy", "sh", text]) }
-    function inTerminal(cmd) {
-        Quickshell.execDetached([Config.terminal, "-e", "sh", "-c", cmd + "; echo; printf '[Enter] close'; read _"])
-    }
+    // ---- the grid: as large as the screen lets 132 by 40 letters be, and no larger than a terminal's
+    readonly property int cols: 132
+    readonly property int rows: 40
+    TextMetrics { id: rule; font.family: Theme.terminalFont; font.pixelSize: 100; text: "MMMMMMMMMM" }
+    readonly property int px: Math.max(7, Math.floor(Math.min(18 * Math.max(1, Theme.uiScale),
+        (width - 56) / (cols * rule.advanceWidth / 1000), (height - 56) / (rows * 1.27))))
+    TextMetrics { id: cell; font.family: Theme.terminalFont; font.pixelSize: root.px; text: "MMMMMMMMMM" }
 
-    // ---- default apps: what is installed of the usual ones, and the browser the desktop opens links in
-    property var terminals: []
-    property var fileManagers: []
-    property var browsers: []
-    property string browser: ""
-    readonly property var terminalNames: ["alacritty", "foot", "kitty", "wezterm", "konsole", "gnome-terminal", "xfce4-terminal", "ghostty"]
-    readonly property var fileManagerNames: ["zoria-files", "nemo", "nautilus", "dolphin", "thunar", "pcmanfm-qt", "pcmanfm", "caja"]
-    readonly property var browserFiles: ["firefox", "librewolf", "zen", "chromium", "google-chrome", "brave-browser", "vivaldi-stable", "org.qutebrowser.qutebrowser", "epiphany"]
-    Process {
-        id: appsProc
-        command: ["sh", "-c",
-            "for c in " + root.terminalNames.join(" ") + "; do command -v $c >/dev/null 2>&1 && echo t:$c; done; "
-            + "[ -x '" + Quickshell.shellPath("bin/zoria-files") + "' -o -f '" + Quickshell.shellPath("vendor/index/src/index.cpp") + "' ] && echo f:zoria-files; "
-            + "for c in " + root.fileManagerNames.join(" ") + "; do [ \"$c\" != zoria-files ] && command -v $c >/dev/null 2>&1 && echo f:$c; done; "
-            + "for d in " + root.browserFiles.join(" ") + "; do for dir in ${XDG_DATA_HOME:-$HOME/.local/share} /usr/share /usr/local/share; do "
-            + "[ -f \"$dir/applications/$d.desktop\" ] && { echo b:$d.desktop; break; }; done; done; "
-            + "echo cur:$(xdg-settings get default-web-browser 2>/dev/null)"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const lines = text.split("\n")
-                const pick = p => lines.filter(l => l.indexOf(p) === 0).map(l => l.slice(p.length))
-                root.terminals = pick("t:")
-                root.fileManagers = pick("f:")
-                root.browsers = pick("b:")
-                root.browser = (pick("cur:")[0] || "").trim()
-            }
-        }
-    }
-    function setBrowser(desktop) {
-        Quickshell.execDetached(["xdg-settings", "set", "default-web-browser", desktop])
-        browser = desktop
-    }
-    function appName(desktop) { return desktop.replace(/\.desktop$/, "").replace(/^org\.qutebrowser\./, "").replace(/-stable$/, "") }
+    Rectangle { anchors.fill: parent; color: Theme.alpha(Theme.bg, 0.4) }       // light: every choice shows behind this window
 
-    // ---- the keys worth knowing on day one, as they are bound now (zoria-helper adapter keysheet), else the defaults
-    function keyFor(label, fallback) {
-        const hit = Hotkeys.fixed.find(b => String(b.label).toLowerCase().indexOf(label) === 0)
-        return hit ? hit.key : fallback
-    }
-    readonly property var keys: [
-        [keyFor("launcher", "Meta+Space"), "the launcher: apps, files, windows, commands, settings"],
-        [keyFor("run " + Config.terminal, "Meta+Return"), "a terminal (" + Config.terminal + ")"],
-        [keyFor("run " + Config.fileManager, "Meta+E"), "the file manager (" + Config.fileManager + ")"],
-        [keyFor("close window", "Meta+Q"), "close the window"],
-        ["Meta+1 … 4", "go to a workspace; with Shift, take the window along"],
-        [keyFor("control", "Meta+C"), "the system menu: network, sound, power, lock, log out"],
-        [keyFor("lock the screen", "Meta+L"), "lock the screen"],
-        [keyFor("settings", "Meta+,"), "settings: every option, and the presets again"],
-        [keyFor("this key sheet", "Meta+/"), "every key, as bound now"],
-        [keyFor("bug report", "Meta+Shift+B"), "a bug report into ~/zoria-bugs (nothing is sent)"]
-    ]
-
-    Rectangle {
-        anchors.fill: parent
-        color: Theme.scrim
-    }
-
-    Box {
+    FocusScope {
         id: card
+        readonly property real cw: cell.advanceWidth / 10
+        readonly property int lh: Math.round(root.px * 1.27)
+        readonly property int px: root.px
+        readonly property color paper: Theme.alpha(Theme.bg, 1)
+        readonly property int step: root.step
+        readonly property bool shown: root.visible
+        function next() { root.go(root.step + 1) }
+        function leave() { root.leave() }
         anchors.centerIn: parent
-        width: Math.min(980, parent.width - 60)
-        height: Math.min(720, parent.height - 60)
-        brackets: true
-        color: Theme.glassOverlay
-        focus: root.visible
-        Keys.onEscapePressed: root.finish()
+        width: Math.round(root.cols * cw) + 32
+        height: root.rows * lh + 28
+        focus: true
+
         Keys.onPressed: ev => {
-            if (ev.key === Qt.Key_Right || ev.key === Qt.Key_PageDown) { root.step = Math.min(root.steps.length - 1, root.step + 1); ev.accepted = true }
-            else if (ev.key === Qt.Key_Left || ev.key === Qt.Key_PageUp) { root.step = Math.max(0, root.step - 1); ev.accepted = true }
+            const k = ev.key, plain = !(ev.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))
+            ev.accepted = true
+            if (k === Qt.Key_Escape) root.leave()
+            else if (k === Qt.Key_Backtab || k === Qt.Key_PageUp || (k === Qt.Key_Tab && ev.modifiers & Qt.ShiftModifier)) root.go(root.step - 1)
+            else if (k === Qt.Key_Tab || k === Qt.Key_PageDown) root.go(root.step + 1)
+            else if (page.item && page.item.key(ev)) return
+            else if (plain && k >= Qt.Key_1 && k <= Qt.Key_7) root.go(k - Qt.Key_1)
+            else if (k === Qt.Key_Return || k === Qt.Key_Enter) { if (root.step === root.last) root.leave(); else root.go(root.step + 1) }
+            else ev.accepted = false
         }
-        MouseArea { anchors.fill: parent }
 
-        ColumnLayout {
+        Rectangle {
             anchors.fill: parent
-            anchors.margins: Theme.pad + 6
-            spacing: Theme.gap + 2
+            color: card.paper
+            radius: Theme.radius > 0 ? Math.min(12, Theme.radius) : 0
+            border.width: 1
+            border.color: Theme.lineDim
+        }
+        MouseArea { anchors.fill: parent; onClicked: card.forceActiveFocus() }
 
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 10
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    spacing: 2
-                    Txt {
-                        text: "Welcome to ZORIA"
-                        font.family: Theme.fontDisplay
-                        font.pixelSize: Theme.fontLarge + 4
-                        font.bold: true
-                    }
-                    Txt {
-                        Layout.fillWidth: true
-                        text: "Four short steps. Everything here can be changed later in Settings; Esc closes this at any point."
-                        color: Theme.fgDim
-                        font.pixelSize: Theme.fontSmall
-                        wrapMode: Text.Wrap
-                    }
-                }
-                Btn { label: Theme.gClose; fontSize: 14; onClicked: root.finish() }
-            }
+        Item {
+            id: sheet
+            x: 16
+            y: 14
+            width: parent.width - 32
+            height: parent.height - 28
 
-            // the steps
-            Row {
-                spacing: 6
-                Repeater {
-                    model: root.steps
-                    Btn {
-                        required property string modelData
-                        required property int index
-                        label: (index + 1) + "  " + modelData
-                        active: index === root.step
-                        onClicked: root.step = index
-                    }
-                }
-            }
-            Rectangle { Layout.fillWidth: true; height: 1; color: Theme.lineDim }
+            WelcomeFrame { tui: card; cols: root.cols; rows: root.rows; title: "ZORIA"; note: "welcome" }
+            Rectangle { x: Math.round(24.5 * card.cw); y: card.lh; width: 1; height: 36.5 * card.lh; color: Theme.lineDim }
+            Rectangle { x: Math.round(card.cw / 2); y: Math.round(37.5 * card.lh); width: parent.width - 2 * x; height: 1; color: Theme.alpha(Theme.fgDim, 0.5) }
 
-            Flickable {
-                id: page
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                clip: true
-                contentHeight: body.implicitHeight
-                boundsBehavior: Flickable.StopAtBounds
-                Connections { target: root; function onStepChanged() { page.contentY = 0 } }
-
+            // the pages
+            Repeater {
+                model: Words.PAGES
                 Item {
-                    id: body
-                    width: page.width
-                    implicitHeight: root.step === 0 ? look.implicitHeight
-                        : root.step === 1 ? missingPage.implicitHeight
-                        : root.step === 2 ? appsPage.implicitHeight : keysPage.implicitHeight
-
-                    // ---- 1: the look
-                    Column {
-                        id: look
-                        visible: root.step === 0
-                        width: parent.width
-                        spacing: 10
-                        Txt {
-                            width: parent.width
-                            text: "Pick a look. Each preset is a whole desktop: bar, dock, launcher, window frames, colours, cursor and "
-                                + "lock screen. Apply shows it at once; Undo goes back."
-                            color: Theme.fgDim
-                            font.pixelSize: Theme.fontSmall
-                            wrapMode: Text.Wrap
-                        }
-                        // built when the welcome opens, not at every start of the shell (twenty preset sketches)
-                        Loader {
-                            width: parent.width
-                            active: root.visible
-                            sourceComponent: Component { PresetGallery { mine: false } }
-                        }
+                    id: entry
+                    required property string modelData
+                    required property int index
+                    readonly property bool here: index === root.step
+                    x: Math.round(2 * card.cw)
+                    y: (3 + index * 2) * card.lh
+                    width: Math.round(20 * card.cw)
+                    height: card.lh
+                    Rectangle { anchors.fill: parent; color: entry.here ? Theme.accent : over.containsMouse ? Theme.alpha(Theme.fg, 0.1) : "transparent" }
+                    WelcomeCell {
+                        tui: card; col: 1; font.bold: entry.here
+                        text: (entry.index + 1) + "  " + entry.modelData
+                        color: entry.here ? Theme.onAccent : root.seen.indexOf(entry.index) >= 0 ? Theme.fgDim : Theme.fg
                     }
-
-                    // ---- 2: what is missing
-                    Column {
-                        id: missingPage
-                        visible: root.step === 1
-                        width: parent.width
-                        spacing: 8
-                        Txt {
-                            width: parent.width
-                            wrapMode: Text.Wrap
-                            font.pixelSize: Theme.fontSmall
-                            color: Theme.fgDim
-                            text: !root.depsRead ? "Looking…"
-                                : root.missing.length === 0 ? "Everything ZORIA relies on is installed."
-                                : root.missing.length + (root.missing.length === 1 ? " thing is" : " things are")
-                                    + " missing. Each row says what it is for and the command that installs it; the shell works "
-                                    + "without them, with that part left out."
-                        }
-                        RowLayout {
-                            width: parent.width
-                            visible: root.packages.length > 0
-                            spacing: 8
-                            Txt {
-                                Layout.fillWidth: true
-                                text: "sudo pacman -S --needed " + root.packages.join(" ")
-                                font.family: Theme.terminalFont
-                                font.pixelSize: Theme.fontSmall
-                                elide: Text.ElideRight
-                            }
-                            Btn { label: "Copy"; onClicked: root.copy("sudo pacman -S --needed " + root.packages.join(" ")) }
-                            Btn { label: "Install in a terminal"; active: true; onClicked: root.inTerminal("sudo pacman -S --needed " + root.packages.join(" ")) }
-                        }
-                        Repeater {
-                            model: root.missing.concat(root.showOptional ? root.optionalMissing : [])
-                            Rectangle {
-                                id: dep
-                                required property var modelData
-                                width: missingPage.width
-                                implicitHeight: depRow.implicitHeight + 14
-                                radius: Theme.radius
-                                color: Theme.bgAlt
-                                border.width: 1
-                                border.color: Theme.lineDim
-                                RowLayout {
-                                    id: depRow
-                                    x: 10
-                                    y: 7
-                                    width: parent.width - 20
-                                    spacing: 10
-                                    ColumnLayout {
-                                        Layout.fillWidth: true
-                                        spacing: 1
-                                        Txt {
-                                            text: dep.modelData.what + (dep.modelData.group === "optional" ? "   (optional)" : "")
-                                            font.bold: true
-                                            font.pixelSize: Theme.fontSmall
-                                        }
-                                        Txt {
-                                            Layout.fillWidth: true
-                                            text: dep.modelData.why + "  ·  " + dep.modelData.fix
-                                            color: Theme.fgDim
-                                            font.pixelSize: Theme.fontSmall
-                                            elide: Text.ElideRight
-                                        }
-                                    }
-                                    Btn { label: "Copy"; onClicked: root.copy(dep.modelData.fix) }
-                                    Btn { label: "Run"; onClicked: root.inTerminal(dep.modelData.fix) }
-                                }
-                            }
-                        }
-                        Btn {
-                            visible: root.optionalMissing.length > 0
-                            label: root.showOptional ? "Hide the optional ones" : "Show " + root.optionalMissing.length + " optional ones"
-                            onClicked: root.showOptional = !root.showOptional
-                        }
-                    }
-
-                    // ---- 3: default apps
-                    Column {
-                        id: appsPage
-                        visible: root.step === 2
-                        width: parent.width
-                        spacing: 14
-                        Repeater {
-                            model: [
-                                { title: "Terminal", note: "Meta+Return and every command that needs one", list: root.terminals,
-                                  current: Config.terminal, choose: v => Settings.setConfig("terminal", v), name: v => v },
-                                { title: "File manager", note: "Meta+E, the dock's Files and the desktop", list: root.fileManagers,
-                                  current: Config.fileManager, choose: v => Settings.setConfig("fileManager", v), name: v => v },
-                                { title: "Web browser", note: "What links open in, for every application (xdg-settings)", list: root.browsers,
-                                  current: root.browser, choose: v => root.setBrowser(v), name: v => root.appName(v) }
-                            ]
-                            Column {
-                                id: app
-                                required property var modelData
-                                width: appsPage.width
-                                spacing: 4
-                                Txt { text: app.modelData.title; font.bold: true }
-                                Txt { text: app.modelData.note; color: Theme.fgDim; font.pixelSize: Theme.fontSmall }
-                                Flow {
-                                    width: parent.width
-                                    spacing: 6
-                                    Repeater {
-                                        model: app.modelData.list
-                                        Btn {
-                                            required property string modelData
-                                            label: app.modelData.name(modelData)
-                                            active: modelData === app.modelData.current
-                                            onClicked: app.modelData.choose(modelData)
-                                        }
-                                    }
-                                    Txt {
-                                        visible: app.modelData.list.length === 0
-                                        text: "None of the usual ones is installed; set one in Settings → Apps."
-                                        color: Theme.fgFaint
-                                        font.pixelSize: Theme.fontSmall
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    // ---- 4: the keys
-                    Column {
-                        id: keysPage
-                        visible: root.step === 3
-                        width: parent.width
-                        spacing: 6
-                        Repeater {
-                            model: root.keys
-                            Row {
-                                required property var modelData
-                                width: keysPage.width
-                                spacing: 14
-                                Txt { width: 170; text: modelData[0]; font.bold: true; font.pixelSize: Theme.fontSmall; elide: Text.ElideRight }
-                                Txt { width: parent.width - 184; text: modelData[1]; color: Theme.fgDim; font.pixelSize: Theme.fontSmall; elide: Text.ElideRight }
-                            }
-                        }
-                        Txt {
-                            topPadding: 8
-                            width: parent.width
-                            wrapMode: Text.Wrap
-                            text: "Type >welcome in the launcher to see this again."
-                            color: Theme.fgFaint
-                            font.pixelSize: Theme.fontSmall
-                        }
-                    }
+                    WelcomeCell { tui: card; col: 18; visible: !entry.here && root.seen.indexOf(entry.index) >= 0; text: "✓"; color: Theme.fgDim }
+                    MouseArea { id: over; anchors.fill: parent; hoverEnabled: true; onClicked: root.go(entry.index) }
                 }
             }
 
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 8
-                Txt {
-                    Layout.fillWidth: true
-                    text: (root.step + 1) + " / " + root.steps.length
-                    color: Theme.fgFaint
-                    font.pixelSize: Theme.fontSmall
-                }
-                Btn { label: "Back"; enabled: root.step > 0; onClicked: root.step -= 1 }
-                Btn {
-                    label: root.step === root.steps.length - 1 ? "Start" : "Next"
-                    active: true
-                    onClicked: root.step === root.steps.length - 1 ? root.finish() : root.step += 1
+            Loader {
+                id: page
+                anchors.fill: parent
+                active: root.visible
+                sourceComponent: [hello, look, wall, parts, how, why, machine][root.step]
+            }
+
+            // what the keys do here; each is a button too
+            Row {
+                x: Math.round(3 * card.cw)
+                y: 38 * card.lh
+                spacing: Math.round(3 * card.cw)
+                Repeater {
+                    model: page.item ? page.item.foot : []
+                    Item {
+                        id: hint
+                        required property var modelData
+                        width: say.x + say.width
+                        height: card.lh
+                        Rectangle { width: cap.width + 2 * card.cw; height: card.lh; color: press.containsMouse ? Theme.accent : Theme.fg }
+                        WelcomeCell { id: cap; tui: card; col: 1; text: hint.modelData[0]; font.bold: true; color: press.containsMouse ? Theme.onAccent : card.paper }
+                        WelcomeCell { id: say; tui: card; x: cap.width + Math.round(3 * card.cw); text: hint.modelData[1]; color: Theme.fgDim }
+                        MouseArea { id: press; anchors.fill: parent; hoverEnabled: !!hint.modelData[2]; enabled: !!hint.modelData[2]; onClicked: { card.forceActiveFocus(); hint.modelData[2]() } }
+                    }
                 }
             }
         }
-
         Crt { anchors.fill: parent; z: 50; running: root.visible }
     }
+
+    Component { id: hello; WelcomeHello { tui: card; onAsked: n => root.go(n) } }
+    Component { id: look; WelcomeLook { tui: card } }
+    Component { id: wall; WelcomeWall { tui: card } }
+    Component { id: parts; WelcomeParts { tui: card } }
+    Component { id: how; WelcomeWords { tui: card; text: Words.HOW } }
+    Component { id: why; WelcomeWords { tui: card; text: Words.WHY; hare: true } }
+    Component { id: machine; WelcomeMachine { tui: card } }
 }

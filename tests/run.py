@@ -29,7 +29,7 @@ PY = sys.executable
 SESSION = [
     ("native-presets", ["tests/native_presets.py"], ["Hyprland", "wayfire"], 900),
     ("native-settings", ["tests/native_settings.py"], ["Hyprland"], 300),
-    ("welcome", ["tests/welcome.py"], ["Hyprland"], 300),
+    ("welcome", ["tests/welcome.py"], ["Hyprland", "wtype", "grim"], 300),
     ("hyprland-commands", ["tests/hyprcommands.py"], ["Hyprland"], 300),
     ("hyprland-minimize", ["tests/minimize.py"], ["Hyprland"], 300),
     ("multi-monitor", ["tests/multimonitor.py"], ["Hyprland"], 400),

@@ -360,7 +360,7 @@ PanelWindow {
         { name: "wall",         arg: "random | path | theme", optional: true,
           desc: "wallpaper — random one from your folder, or the palette from the current one", js: a => Wallpaper.command(a) },
         { name: "keys",         desc: "the shortcut sheet — every key this desktop answers to", js: () => Ui.toggleHelp() },
-        { name: "welcome",      desc: "the first-run welcome: a look, what is missing, default apps, the keys", js: () => Ui.openWelcome() },
+        { name: "welcome",      desc: "the welcome: a look, a wallpaper, how it works and why, what is missing", js: () => Ui.openWelcome() },
         { name: "settings",     desc: "TUNER — settings, theme, shortcuts", js: () => Panels.setOpen("cfg", true) },
         // STRATA's checklist from here (ROADMAP 76): "todo call the bank 14:30", "todo tomorrow renew the passport"
         { name: "todo",         arg: "[tomorrow] what [14:30]", desc: "STRATA — put a task on today's checklist (or tomorrow's); a time at the end reminds", js: a => root.addTask(a) },
