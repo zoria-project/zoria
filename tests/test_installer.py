@@ -93,7 +93,7 @@ class Installer(unittest.TestCase):
         def parts(answer):
             a = self.home / "answers"
             a.write_text(answer + "\ny\n")
-            r = run(self.home, "--parts", env={"ZORIA_INSTALL_ANSWERS": str(a), "ZORIA_INSTALL_INSTALLED": "fuse3 fish mpv qt6-webengine bubblewrap", "NO_COLOR": "1"})
+            r = run(self.home, "--parts", env={"ZORIA_INSTALL_ANSWERS": str(a), "ZORIA_INSTALL_INSTALLED": "fuse3 fish mpv qt6-webengine bubblewrap libvterm", "NO_COLOR": "1"})
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             self.assertNotIn("not found", r.stdout + r.stderr)
             self.assertNotIn("1. Compositors", r.stdout)
@@ -110,7 +110,7 @@ class Installer(unittest.TestCase):
         listed = subprocess.run([str(ROOT / "bin/zoria-helper"), "install", "--parts"], capture_output=True, text=True,
                                 env={**os.environ, "HOME": str(self.home)}).stdout.splitlines()
         rc_here = any(ln.split("\t")[0] == "rc" and ln.split("\t")[4] == "1" for ln in listed)
-        want = ["fs", "fish", "menu", "weles", "index", "lacquer", "locket", "trawl", "nox", "siphon", "strata", "raven", "cart"] + (["rc"] if rc_here else [])
+        want = ["fs", "fish", "menu", "weles", "index", "lacquer", "locket", "trawl", "nox", "siphon", "strata", "sysadmin", "raven", "cart"] + (["rc"] if rc_here else [])
         self.assertEqual(sorted(kept), sorted(want))
         self.assertFalse((self.home / ".config/fish/conf.d/zoria.fish").exists())
         self.assertFalse((self.home / ".local/share/applications/dragnet.desktop").exists())

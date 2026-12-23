@@ -65,7 +65,7 @@ Box {
             Btn {
                 visible: root.alert.action === "admin"
                 label: "DETAILS"
-                onClicked: { Alerts.acknowledge(root.alert.key); Ui.toggleAdmin() }
+                onClicked: { Alerts.acknowledge(root.alert.key); Sysadmin.open("") }
             }
             Btn {                                  // an acknowledged one shows only in the opened list: it closes the list
                 visible: root.done

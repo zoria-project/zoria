@@ -133,7 +133,7 @@ Singleton {
     property bool launcherJobs: false // the launcher opens on its jobs
     function openJobs() { closeOverlays(); launcherPrefix = ""; launcherJobs = true; launcher = true }
     function openClipboard() { closeOverlays(); launcherPrefix = ";"; launcher = true }
-    function toggleAdmin() { const v = !admin; closeOverlays(); admin = v }
+    function toggleAdmin() { Sysadmin.toggle() }     // the program, or the panel here when it is not built (services/Sysadmin.qml)
     signal switchStep(int d)                 // Alt+Tab list (modules/osd/WindowSwitcher.qml): +1 next, -1 previous
     function toggleWorkspaces() { const v = !workspaces; closeOverlays(); workspaces = v }
     function closeSidebar() {

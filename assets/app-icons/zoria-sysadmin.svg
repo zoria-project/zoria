@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <!-- Copyright (c) 2026 Re-V0, MPL-2.0. Tail Touch lying on a root terminal, the tail hanging over the screen. -->
+  <rect width="128" height="128" fill="#000000"/>
+  <!-- the terminal: a rim light enough for the black around it, root's prompt and the cores -->
+  <rect x="12" y="62" width="104" height="58" rx="7" fill="#0d1311" stroke="#241f31" stroke-width="10"/>
+  <rect x="12" y="62" width="104" height="58" rx="7" fill="#0d1311" stroke="#9aa3ad" stroke-width="4"/>
+  <path d="M29 82 L25.500 105 M39.500 82 L36 105 M22.500 89.500 H45 M21.500 97.500 H44" fill="none" stroke="#7be39a" stroke-width="4.800" stroke-linecap="round"/>
+  <g>
+    <rect x="53" y="107.8" width="7.500" height="3.200" fill="#7be39a"/>
+    <rect x="53" y="103.0" width="7.500" height="3.200" fill="#7be39a"/>
+    <rect x="63" y="107.8" width="7.500" height="3.200" fill="#7be39a"/>
+    <rect x="63" y="103.0" width="7.500" height="3.200" fill="#7be39a"/>
+    <rect x="63" y="98.2" width="7.500" height="3.200" fill="#7be39a"/>
+    <rect x="73" y="107.8" width="7.500" height="3.200" fill="#7be39a"/>
+    <rect x="73" y="103.0" width="7.500" height="3.200" fill="#7be39a"/>
+    <rect x="73" y="98.2" width="7.500" height="3.200" fill="#7be39a"/>
+    <rect x="73" y="93.4" width="7.500" height="3.200" fill="#e8b04a"/>
+    <rect x="73" y="88.6" width="7.500" height="3.200" fill="#e8b04a"/>
+    <rect x="83" y="107.8" width="7.500" height="3.200" fill="#7be39a"/>
+    <rect x="83" y="103.0" width="7.500" height="3.200" fill="#7be39a"/>
+    <rect x="83" y="98.2" width="7.500" height="3.200" fill="#7be39a"/>
+    <rect x="83" y="93.4" width="7.500" height="3.200" fill="#e8b04a"/>
+    <rect x="83" y="88.6" width="7.500" height="3.200" fill="#e8b04a"/>
+    <rect x="83" y="83.8" width="7.500" height="3.200" fill="#ef6a5b"/>
+  </g>
+  <!-- the tail comes from under the rump; the back dips behind the head and rises to the haunch -->
+  <path d="M107 55 C117 58 117 69 111 78 C106 86 103 93 108 101" fill="none" stroke="#241f31" stroke-width="13" stroke-linecap="round"/>
+  <path d="M107 55 C117 58 117 69 111 78 C106 86 103 93 108 101" fill="none" stroke="#f6f5f4" stroke-width="7" stroke-linecap="round"/>
+  <g stroke="#241f31" stroke-width="3.500" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M40 63 V40 C54 38 64 42 72 37 C79 30 92 26 102 32 C113 39 116 53 109 63 Z" fill="#f6f5f4"/>
+    <path d="M82 61 C76 48 84 41 93 43 C100 45 103 51 102 57" fill="none" stroke-width="3"/>
+    <path d="M76 63 C75 56 82 55 88 57 L97 60 Q98 65.500 92 65.500 H80 Q76.500 65.500 76 63 Z" fill="#f6f5f4"/>
+  </g>
+  <g transform="translate(42 36) scale(0.62) translate(-64 -66)" stroke="#241f31" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M23 70 L27 24 L58 44 Z" fill="#f6f5f4"/>
+    <path d="M105 70 L101 24 L70 44 Z" fill="#f6f5f4"/>
+    <path d="M30 58 L31 34 L48 45 Z" fill="#c0bfbc" stroke="none"/>
+    <path d="M98 58 L97 34 L80 45 Z" fill="#c0bfbc" stroke="none"/>
+    <ellipse cx="64" cy="78" rx="45" ry="36" fill="#f6f5f4"/>
+    <ellipse cx="45" cy="72" rx="7" ry="8" fill="#241f31" stroke="none"/>
+    <ellipse cx="83" cy="72" rx="7" ry="8" fill="#241f31" stroke="none"/>
+    <circle cx="47.500" cy="69" r="2.200" fill="#f6f5f4" stroke="none"/>
+    <circle cx="85.500" cy="69" r="2.200" fill="#f6f5f4" stroke="none"/>
+    <path d="M22.500 80 Q30 79 38 82 M24.500 91 Q31 87.500 38.500 88 M105.500 80 Q98 79 90 82 M103.500 91 Q97 87.500 89.500 88" fill="none" stroke-width="2.600"/>
+    <path d="M59 81 H69 L64 87 Z" fill="#241f31" stroke-width="2.500"/>
+    <path d="M64 87 V91 M50 90 Q52 99 58 98 Q63 97 64 91 Q65 97 70 98 Q76 99 78 90" fill="none" stroke-width="3.800"/>
+  </g>
+  <g stroke="#241f31" stroke-width="3.500" stroke-linejoin="round">
+    <ellipse cx="28" cy="64" rx="9" ry="6" fill="#f6f5f4"/>
+    <ellipse cx="54" cy="64" rx="9" ry="6" fill="#f6f5f4"/>
+  </g>
+</svg>

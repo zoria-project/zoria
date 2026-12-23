@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=SYSADMIN
+GenericName=System administration
+Comment=What runs and what it costs, services, disks, containers, the network, packages and heat
+Exec=sysadmin
+Icon=sysadmin
+Terminal=false
+Categories=System;Monitor;Qt;
+Keywords=task;manager;process;service;systemd;disk;container;network;kill;memory;cpu;
+StartupWMClass=sysadmin

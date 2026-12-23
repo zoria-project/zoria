@@ -44,7 +44,7 @@ def main():
     path = f"{tmp / 'bin'}:{wl.TEST_BIN}:/usr/local/bin:/usr/bin"
     try:
         with session("STANDARD", plugins_extra=("stipc",), ini_extra="[output:HEADLESS-1]\nmode = 1920x1080\n",
-                     env_extra={"PATH": path, "SHELL": "/bin/sh", "USER": me}) as env:
+                     env_extra={"ZORIA_ADMIN_PANEL": "1", "PATH": path, "SHELL": "/bin/sh", "USER": me}) as env:
             def call(*a):
                 return subprocess.run(["qs", "-p", str(ROOT), "ipc", "call", *a], env=env, capture_output=True, text=True, timeout=30).stdout.strip()
 

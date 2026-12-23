@@ -74,7 +74,7 @@ def main():
     threading.Thread(target=hub.serve_forever, daemon=True).start()
     url = f"http://127.0.0.1:{free_port()}"
     extra = {"config.noxServer": url, "config.noxDownloadDir": str(models)}
-    env_extra = {"ZORIA_NOX_ONLY_SERVER": "1", "ZORIA_NOX_MODEL_DIRS": str(models), "ZORIA_HF_BASE": f"http://127.0.0.1:{hub.server_address[1]}"}
+    env_extra = {"ZORIA_ADMIN_PANEL": "1", "ZORIA_NOX_ONLY_SERVER": "1", "ZORIA_NOX_MODEL_DIRS": str(models), "ZORIA_HF_BASE": f"http://127.0.0.1:{hub.server_address[1]}"}
     try:
         with session("STANDARD", extra=extra, env_extra=env_extra) as env:
             def call(*a):

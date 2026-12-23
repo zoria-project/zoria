@@ -717,9 +717,12 @@ ShellRoot {
         function globalAction(label: string): bool { const a = Admin.globalActions.find(x => x.label === label); if (!a) return false; Admin.trigger(a, false); return true }
         function answer(text: string): void { Admin.submitPrompt(text) }
         function toggle(): void { Ui.toggleAdmin() }
-        function close(): void { Ui.admin = false }
+        function open(view: string): void { Sysadmin.open(view) }
+        function close(): void { Sysadmin.close() }
+        // which one opens: "program" or "panel" (tests)
+        function kind(): string { return Sysadmin.there ? "program" : "panel" }
         // Compatibility endpoint for closing Admin from a terminal-oriented binding.
-        function shellEscape(): void { Ui.admin = false; AdminTerm.exitIdle() }
+        function shellEscape(): void { Sysadmin.close(); AdminTerm.exitIdle() }
     }
     IpcHandler {
         target: "theme"

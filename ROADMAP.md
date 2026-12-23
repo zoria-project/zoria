@@ -3144,3 +3144,10 @@ GLOAM (58, 60) are outside this count.
      and the others: a repository of its own, vendored here. Your folders, and a curated set that is fetched only when you ask, with
      the author and the licence of each picture shown; only pictures whose licence lets us hand them on. Name, icon and look are shown
      before any code; where the curated set lives and who picks it is the user's to say.
+234. **Done 2026-12-23. SYSADMIN is a program of its own** (user, 2026-12-22: "admin panel jako oddzielna aplikacja w Cpp również", and
+     2026-12-23 on the key: "ta, Meta+, ma otwierać nowego SYSADMINA"). C++ and Qt Widgets, a project of its own
+     (`~/Projects/sysadmin`), shipped from `vendor/sysadmin` like STRATA and NOX: tasks as people see them, services, disks,
+     containers, the network, packages, DIAGNOSTICS, and two terminals under them. `Meta+comma`, the bar, the dock, the menus and the
+     launcher all go through `services/Sysadmin.qml`; the panel inside the shell stays for a shell without the program
+     (`ZORIA_ADMIN_PANEL=1` keeps it for its tests). Whether NOX may be asked from there is still Settings' to say. Tests:
+     `tests/test_sysadmin_vendor.py`, `tests/sysadmin_desktop.py`, and the project's own.

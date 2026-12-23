@@ -113,7 +113,7 @@ Singleton {
         "SSD", "HDD", "NVME", "AC", "DC", "HDMI", "VGA", "MIDI", "MPRIS", "XDG",
         // ZORIA's own applications are names, in capitals wherever they are said ("Open in STRATA", "Ask NOX")
         "ZORIA", "STRATA", "NOX", "RAVEN", "SCRIBE", "SIPHON", "FATHOM", "ALMANAC", "HOURGLASS", "TAPEDECK", "LOCKET", "TRAWL",
-        "WELES", "LACQUER", "DRAGNET", "SONAR", "CAIRN", "HOARD", "TALLY"]
+        "WELES", "LACQUER", "DRAGNET", "SONAR", "CAIRN", "HOARD", "TALLY", "SYSADMIN"]
     readonly property var spelled: ({ "WI-FI": "Wi-Fi" })
     // A SHOUTED LABEL in sentence case under the tonal language ("SHUT DOWN" -> "Shut down"); anything else as it is.
     function say(s) {

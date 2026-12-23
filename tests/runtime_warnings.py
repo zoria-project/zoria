@@ -64,7 +64,7 @@ def main():
     presets = [a.upper().replace("_", " ") for a in sys.argv[1:]] or PRESETS
     total = 0
     for name in presets:
-        with session(name, {"config.presetName": name}) as env:
+        with session(name, {"config.presetName": name}, env_extra={"ZORIA_ADMIN_PANEL": "1"}) as env:
             exercise(env)
         log = re.sub(r"\x1b\[[0-9;]*m", "", (ROOT / ".work/shots/session.log").read_text(errors="replace"))
         seen = {}

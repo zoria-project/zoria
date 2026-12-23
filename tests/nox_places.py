@@ -31,7 +31,7 @@ def main():
     (tmp / "paper.txt").write_text("a paper")
     server = MockLlama([{"content": f"answer {n}"} for n in range(1, 30)]).start()
     try:
-        with session("STANDARD", extra={"config.noxServer": server.url, "config.noxWorkspace": str(tmp)}, env_extra={"ZORIA_NOX_ONLY_SERVER": "1"}) as env:
+        with session("STANDARD", extra={"config.noxServer": server.url, "config.noxWorkspace": str(tmp)}, env_extra={"ZORIA_ADMIN_PANEL": "1", "ZORIA_NOX_ONLY_SERVER": "1"}) as env:
             def call(*a):
                 return subprocess.run(["qs", "-p", str(ROOT), "ipc", "call", *a], env=env, capture_output=True, text=True, timeout=30).stdout.strip()
 

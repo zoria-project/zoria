@@ -306,7 +306,7 @@ PanelWindow {
           desc: "turn a recording into a GIF (ffmpeg, own palette)", js: a => Rec.gifCommand(a) },
         { name: "shot",         desc: "screenshot region to clipboard",          cmd: () => "sleep 0.3; sh " + sq(Quickshell.shellPath("scripts/screenshot.sh")) + " region-clip " + sq(Config.screenshotDir) + " 0" },
         { name: "snapshots",    desc: "admin: system snapshots (snapper) — take one, see changes, roll back",
-          js: () => { const i = Admin.categoryIndexFor("snapshots"); if (i >= 0) { Admin.selectCategory(i); const v = Admin.views.findIndex(x => x.key === "snapshots"); if (v >= 0) Admin.selectView(v) } Ui.launcher = false; if (!Ui.admin) Ui.toggleAdmin() } },
+          js: () => { Ui.launcher = false; Sysadmin.open("snapshots") } },
         { name: "webapp",       arg: "NAME URL · rm NAME · (nothing: list)", optional: true,
           desc: "a web site as its own application: launcher entry, window without browser bars",
           cmd: a => { const w = sq(Quickshell.shellPath("bin/zoria-helper")) + " webapp"; const t = String(a || "").trim()
@@ -317,7 +317,7 @@ PanelWindow {
                       return w + " add " + sq(parts.slice(0, -1).join(" ")) + " " + sq(parts[parts.length - 1]) + " && echo 'added: find it in the launcher'" } },
         { name: "screensaver",  desc: "start the screensaver now", js: () => { Ui.launcher = false; Ui.screensaver = true } },
         { name: "ocr",          desc: "read the text in a screen region onto the clipboard (tesseract)", js: () => Shortcuts.run("shot:ocr") },
-        { name: "diag",         desc: "admin: diagnostics (temps, fans, cores, gpu, battery)", js: () => { const i = Admin.categoryIndexFor("diag"); if (i >= 0) { Admin.selectCategory(i); const v = Admin.views.findIndex(x => x.key === "diag"); if (v >= 0) Admin.selectView(v) } if (!Ui.admin) Ui.toggleAdmin() } },
+        { name: "diag",         desc: "admin: diagnostics (temps, fans, cores, gpu, battery)", js: () => Sysadmin.open("diag") },
         { name: "timer",        arg: "25m / 1h30 / 12:30", optional: true, desc: "HOURGLASS — timer; with an argument starts a countdown", js: a => { if (a) Timers.addText(a, ""); Panels.setOpen("timer", true) } },
         { name: "theme",        arg: "next | prev | gruvbox | nord | mocha | tokyo | rose pine | everforest | paper | wallpaper", optional: true,
           desc: "colour pack — only the palette, the rest of the look stays", js: a => Themes.command(a) },
@@ -653,14 +653,7 @@ PanelWindow {
     function runCommand(cmd, label, forceTty, raw) {
         if (forceTty || Jobs.interactive(cmd)) {
             Ui.launcher = false
-            if (AdminTerm.available) {
-                if (!Ui.admin) Ui.toggleAdmin()
-                AdminTerm.switchTo("user")
-                AdminTerm.send("user", cmd, raw)
-                AdminTerm.tty.focus()
-            } else {
-                Quickshell.execDetached([Config.terminal, "-e", raw ? Jobs.userShell : "sh", "-c", cmd])
-            }
+            if (!Sysadmin.type(cmd, raw)) Quickshell.execDetached([Config.terminal, "-e", raw ? Jobs.userShell : "sh", "-c", cmd])
             return
         }
         const job = Jobs.run(cmd, label, raw)

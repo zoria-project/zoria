@@ -278,10 +278,10 @@ Item {
         }
         if (node === "install") {
             return [
-                { kind: "act", glyph: "󰏖", label: "Packages & Updates (SYSADMIN)", badge: "pacman", desc: "Inspect installed packages, updates and system services.", run: () => { Ui.launcher = false; Ui.admin = true; Admin.goTo("packages") } },
-                { kind: "act", glyph: "󰚩", label: "Local AI Models (GGUF / llama)", badge: "COMPUTE", desc: "Download, configure and start local GGUF models for NOX.", run: () => { Ui.launcher = false; Ui.admin = true; Admin.goTo("aimodels") } },
-                { kind: "act", glyph: "󰡨", label: "Containers & Virtual Machines", badge: "COMPUTE", desc: "Manage Podman/Docker containers and libvirt VMs.", run: () => { Ui.launcher = false; Ui.admin = true; Admin.goTo("containers") } },
-                { kind: "act", glyph: "󰒋", label: "System Services (systemd)", badge: "units", desc: "Start, stop and inspect user & system units and logs.", run: () => { Ui.launcher = false; Ui.admin = true; Admin.goTo("units") } }
+                { kind: "act", glyph: "󰏖", label: "Packages & Updates (SYSADMIN)", badge: "pacman", desc: "Inspect installed packages, updates and system services.", run: () => { Ui.launcher = false; Sysadmin.open("packages") } },
+                { kind: "act", glyph: "󰚩", label: "Local AI Models (GGUF / llama)", badge: "COMPUTE", desc: "Download, configure and start local GGUF models for NOX.", run: () => { Ui.launcher = false; Sysadmin.open("aimodels") } },
+                { kind: "act", glyph: "󰡨", label: "Containers & Virtual Machines", badge: "COMPUTE", desc: "Manage Podman/Docker containers and libvirt VMs.", run: () => { Ui.launcher = false; Sysadmin.open("containers") } },
+                { kind: "act", glyph: "󰒋", label: "System Services (systemd)", badge: "units", desc: "Start, stop and inspect user & system units and logs.", run: () => { Ui.launcher = false; Sysadmin.open("units") } }
             ]
         }
         if (node === "system") {

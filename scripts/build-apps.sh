@@ -239,3 +239,26 @@ build_strata() {
     return $rc
 }
 build_strata
+
+# SYSADMIN, the admin panel, is a project of its own (~/Projects/sysadmin) since 2026-12-23, shipped like LACQUER: from
+# the project beside this checkout (or SYSADMIN_SRC), else from vendor/sysadmin (scripts/vendor-sysadmin.sh). Here it is
+# bin/zoria-sysadmin, `app.sh sysadmin`; SYSADMIN_ZORIA: with the desktop (whether NOX may be asked from here).
+build_sysadmin() {
+    [ -z "$only" ] || [ "$only" = sysadmin ] || return 0
+    [ -z "$chosen" ] || ! left_out sysadmin || return 0
+    s=${SYSADMIN_SRC:-}
+    if [ -z "$s" ]; then
+        if [ -z "${ZORIA_PACKAGING:-}" ] && [ -f "$HOME/Projects/sysadmin/build.sh" ]; then s="$HOME/Projects/sysadmin"; else s="$root/vendor/sysadmin"; fi
+    fi
+    [ -f "$s/build.sh" ] || return 0
+    if [ "$stale" = 1 ] && [ -x "$out/zoria-sysadmin" ]; then
+        newer=$(find "$s/src" "$s/packaging/sysadmin.svg" "$s/build.sh" -newer "$out/zoria-sysadmin" 2>/dev/null | head -n 1)
+        [ -z "$newer" ] && return 0
+    fi
+    pkg-config --exists Qt6Widgets Qt6DBus Qt6Svg vterm || { echo "build-apps.sh: sysadmin needs Qt 6 with Qt SVG, and libvterm (pkg-config)" >&2; return 1; }
+    tmp=$(mktemp -d)
+    if CXXFLAGS="${CXXFLAGS:-} -DSYSADMIN_ZORIA" sh "$s/build.sh" "$tmp" >/dev/null; then mv -f "$tmp/sysadmin" "$out/zoria-sysadmin"; rc=0; else rc=1; fi
+    rmdir "$tmp" 2>/dev/null || true
+    return $rc
+}
+build_sysadmin

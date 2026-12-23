@@ -31,7 +31,7 @@ def main():
         if not ok:
             fails.append(what)
 
-    with session("BLACK/RED", {"config.presetName": "BLACK/RED"}) as env:
+    with session("BLACK/RED", {"config.presetName": "BLACK/RED"}, env_extra={"ZORIA_ADMIN_PANEL": "1"}) as env:
         cfg = Path(env["ZORIA_BASE_CONFIG_HOME"])
         time.sleep(2)
         check(call(env, "action", "get", "kde.repeatRate") == '"25"', "the INPUT page reads the session's own values")

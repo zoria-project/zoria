@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=SYSADMIN
+GenericName=System administration
+Comment=Tasks, services, storage, network, packages and hardware in one dense window, with a terminal under it
+Exec=sh @ROOT@/scripts/app.sh sysadmin
+Icon=zoria-sysadmin
+Terminal=false
+Categories=System;Monitor;Qt;
+Keywords=admin;tasks;processes;services;systemd;logs;disks;network;packages;hardware;diagnostics;
+StartupWMClass=zoria-sysadmin

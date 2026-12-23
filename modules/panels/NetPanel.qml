@@ -158,8 +158,8 @@ FloatingPanel {
                 Layout.fillWidth: true
                 spacing: 4
                 Btn { label: "REFRESH INFO"; fontSize: 10; onClicked: NetMon.infoPending = true }
-                Btn { label: "NET MAP ↗"; fontSize: 10; onClicked: { const i = Admin.categories.findIndex(c => c.key === "network"); if (i >= 0) { Admin.selectCategory(i); Admin.selectView(1) } if (!Ui.admin) Ui.toggleAdmin() } }
-                Btn { label: "TRACEROUTE ↗"; fontSize: 10; onClicked: { const i = Admin.categories.findIndex(c => c.key === "network"); if (i >= 0) { Admin.selectCategory(i); Admin.selectView(2) } if (!Ui.admin) Ui.toggleAdmin() } }
+                Btn { label: "NET MAP ↗"; fontSize: 10; onClicked: Sysadmin.open("map") }
+                Btn { label: "TRACEROUTE ↗"; fontSize: 10; onClicked: Sysadmin.open("trace") }
             }
         }
     }

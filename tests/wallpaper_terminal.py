@@ -73,7 +73,7 @@ def main():
 
     work = Path(tempfile.mkdtemp(prefix="zoria-wt-"))
     # MAXIMALIST has the effect on; the same panel is looked at with the switch on and off.
-    with session("MAXIMALIST", {"config.presetName": "MAXIMALIST", "config.visualizer": False}) as env:
+    with session("MAXIMALIST", {"config.presetName": "MAXIMALIST", "config.visualizer": False}, env_extra={"ZORIA_ADMIN_PANEL": "1"}) as env:
         # Settings is an application of its own since ROADMAP 7.3 (a window outside the shell): the grain is the
         # shell's, so ADMIN, still a panel of the shell, is the one looked at
         for panel, action in (("admin", "ui:admin"),):
