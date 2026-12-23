@@ -77,11 +77,14 @@ with tempfile.TemporaryDirectory(prefix="zoria-jobs-") as work, \
         time.sleep(0.6)
         wtype("-k", "Return")
         check(wait(mine) is not None, "a make started outside is listed")
-        for _ in range(60):                             # whatever else this computer runs is listed too
-            if mine() and mine()["selected"]:
-                break
-            wtype("-k", "Down")
-            time.sleep(0.4)
+        def pick():                                     # whatever else this computer runs is listed too, and a build that
+            for _ in range(60):                         # starts now becomes the one shown until a key was pressed
+                if mine() and mine()["selected"]:
+                    return
+                wtype("-k", "Down")
+                time.sleep(0.4)
+        wtype("-k", "Up")                               # chosen by hand: from now on it stays
+        pick()
         check(wait(talking), f"its output is shown, without colour codes ({mine()})")
         before = mine()["lines"]
         shot("build")
