@@ -77,18 +77,23 @@ with tempfile.TemporaryDirectory(prefix="zoria-jobs-") as work, \
         time.sleep(0.6)
         wtype("-k", "Return")
         check(wait(mine) is not None, "a make started outside is listed")
-        def pick():                                     # whatever else this computer runs is listed too, and a build that
-            for _ in range(60):                         # starts now becomes the one shown until a key was pressed
-                if mine() and mine()["selected"]:
-                    return
-                wtype("-k", "Down")
-                time.sleep(0.4)
-        wtype("-k", "Up")                               # chosen by hand: from now on it stays
-        pick()
+        for _ in range(60):                             # whatever else this computer runs is listed too
+            if mine() and mine()["selected"]:
+                break
+            wtype("-k", "Down")
+            time.sleep(0.4)
         check(wait(talking), f"its output is shown, without colour codes ({mine()})")
         before = mine()["lines"]
         shot("build")
         check(wait(lambda: mine()["lines"] > before), "and it goes on by itself")
+        # another build starts beside it: what you look at stays
+        (Path(work) / "beside/.git").mkdir(parents=True)
+        (Path(work) / "beside/Makefile").write_text("all:\n\t@sleep 6\n")
+        beside = subprocess.Popen(["make"], cwd=Path(work) / "beside", env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        check(wait(lambda: any(j["project"] == "beside" for j in jobs())), "a newer one is listed")
+        time.sleep(1)
+        check(mine()["selected"], "and the one you look at stays")
+        beside.wait(15)
         wtype("-M", "ctrl", "c", "-m", "ctrl")
         time.sleep(1)
         check(build.poll() is None and mine()["running"], "Ctrl+C does not stop an outside build")

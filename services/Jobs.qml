@@ -72,7 +72,11 @@ Singleton {
         for (const j of outside)
             if (!next.some(n => n.key === j.key)) next.push(j.running ? Object.assign({}, j, { running: false, ended: Date.now() }) : j)
         seen = ticks
+        const had = current ? current.id : 0
         outside = next
+        // what you look at stays, also when something newer starts beside it
+        const stay = all.some(j => j.id === had) ? had : current ? current.id : 0
+        if (stay !== 0 && selectedId !== stay) selectedId = stay
         rev++
     }
     Process {
