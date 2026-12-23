@@ -25,7 +25,10 @@ Singleton {
         { kind: "system", label: "System info", desc: "machine, kernel, memory, uptime", w: 380, h: 250 },
         { kind: "media", label: "Tapedeck", desc: "what is playing, with buttons", w: 320, h: 150 },
         { kind: "graph", label: "CPU / memory graph", desc: "the last two minutes", w: 320, h: 160 },
-        { kind: "note", label: "Note", desc: "a few lines of your own", w: 260, h: 160 }
+        { kind: "note", label: "Note", desc: "a few lines of your own", w: 260, h: 160 },
+        { kind: "day", label: "The day", desc: "the date, today's events and tasks", w: 280, h: 190 },
+        { kind: "sound", label: "Sound", desc: "the volume, with a line to drag", w: 300, h: 84 },
+        { kind: "folder", label: "Folder", desc: "opens a folder of yours", w: 130, h: 130 }
     ]
     function kindOf(k) { return kinds.find(x => x.kind === k) || null }
     readonly property int minSize: 80
@@ -85,14 +88,14 @@ Singleton {
     // barIslands, barHeight, barStyle, barOrder, barStatusOrder; dockStyle, dockVisibility, dockIconSize), read and
     // written here: a preset sets those, so every preset and an older settings.json look as they did, with nothing
     // rewritten. An entry stored by hand under the id "bar" or "dock" in userPanels is not a panel of its own.
-    readonly property bool barShown: Config.barStyle !== "deskpanel" && !Debug.off("bar")
+    readonly property bool barShown: Config.barStyle !== "deskpanel" && !Config.barOff && !Debug.off("bar")
     readonly property bool dockShown: !Debug.off("dock") && (Config.desktopLayout === "panel+dock" || Config.desktopLayout === "separate")
         && Config.dockStyle !== "none" && Config.dockStyle !== "taskstrip" && Config.barStyle !== "deskpanel"
     readonly property var barEntry: ({
         id: "bar", kind: "bar",
         edge: ["top", "bottom", "left", "right"].indexOf(Config.barPosition) >= 0 ? Config.barPosition : "top",
         float: Config.barMargin > 0, pieces: !!Config.barIslands, height: Config.baseBarHeight, style: Config.barStyle,
-        hide: "never", reserve: true, order: Config.barOrder, chips: Config.barStatusOrder, blocks: Config.barModules
+        hide: Config.barVisibility, reserve: Config.barVisibility === "always", order: Config.barOrder, chips: Config.barStatusOrder, blocks: Config.barModules
     })
     readonly property var dockEntry: ({
         id: "dock", kind: "dock", edge: Config.dockStyle === "nextstep" ? "right" : "bottom",
@@ -111,6 +114,7 @@ Singleton {
         if (change.float !== undefined) v.barMargin = change.float ? (Config.barMargin > 0 ? Config.barMargin : 8) : 0
         if (change.pieces !== undefined) v.barIslands = !!change.pieces
         if (change.height !== undefined) v.barHeight = change.height
+        if (change.hide !== undefined) v.barVisibility = change.hide
         if (change.style !== undefined) v.barStyle = change.style
         if (change.order !== undefined) v.barOrder = change.order
         if (change.chips !== undefined) v.barStatusOrder = change.chips
@@ -136,7 +140,7 @@ Singleton {
         left: ["launcher", "apps", "separator", "panel:notes", "panel:media", "panel:dl", "separator", "clock"],
         right: ["clock", "separator", "cpu", "mem", "vol", "net", "bat", "separator", "session"]
     })
-    // what the edit mode's Add Panel offers (as Plasma's): its default blocks for the edge, nothing, or a side rail
+    // what a new panel from the edit mode's shelf holds: its default blocks for the edge, nothing, or a side rail
     function addPanel(edge, kind) {
         if (["top", "bottom", "left", "right"].indexOf(edge) < 0) edge = "left"
         let n = 1
@@ -152,22 +156,78 @@ Singleton {
         else if (id === "dock") setSettings(dockSettings(change))
         else setSetting("userPanels", stored.map(p => p.id === id ? Object.assign({}, p, change) : p))
     }
+    // ---- the strip and the shelf of the edit mode
+    // the same blocks on a panel across the screen (of the bar's, those a panel can hold)
+    function copyPanel(id) {
+        const p = panel(id)
+        if (!p || id === "dock") return ""
+        const across = ({ top: "bottom", bottom: "top", left: "right", right: "left" })[p.edge]
+        let blocks = p.blocks
+        if (id === "bar") {
+            const row = BarLayout.flat(Config.barOrder, Config.barMiddle, Config.barStatusOrder), i = row.indexOf("tasks")
+            const mine = l => l.filter(b => Config.barModules.indexOf(b) >= 0 && blockKinds.indexOf(b) >= 0)
+            blocks = mine(row.slice(0, i)).concat(["spacer"], mine(BarLayout.middle(Config.barMiddle)), ["spacer"], mine(row.slice(i + 1)))
+        }
+        const copy = Object.assign({ align: "center", hide: "never", reserve: true }, id === "bar" ? { float: true, len: 100 } : stored.find(x => x.id === id), { id: freeId(), edge: across, blocks: blocks.slice() })
+        setSetting("userPanels", stored.concat([copy]))
+        selected = "panel:" + copy.id
+        return copy.id
+    }
+    function freeId() { let n = 1; while (stored.some(p => p.id === "p" + n)) n++; return "p" + n }
+    // the bar and the dock are only put away: the shelf then has them
+    function takeAway(id) {
+        if (id === "bar") setSetting("barOff", true)
+        else if (id === "dock") setSetting("dockStyle", "none")
+        else removePanel(id)
+        selected = ""
+        block = null
+    }
+    function bringBack(id) {
+        if (id === "bar") setSetting("barOff", false)
+        else setSettings({ dockStyle: "floating", desktopLayout: Config.desktopLayout === "separate" ? "separate" : "panel+dock" })
+        selected = id
+    }
+    signal partAsked(string name)            // tests: the strip and the shelf put where that part of them is in partAt
+    property var partAt: null
+    // the block the keyboard is on: { panel, name, index }
+    property var block: null
+    function holderOf(id) { const k = Object.keys(holders).find(x => x.split("@")[0] === id && (editScreen === "" || x.split("@")[1] === editScreen)) || Object.keys(holders).find(x => x.split("@")[0] === id); return k ? holders[k] : null }
+    // one place along its panel (by: -1 or 1); on the bar the free room between the two sides is a place too, the middle
+    function stepBlock(by) {
+        const h = block ? holderOf(block.panel) : null
+        if (!h) return false
+        const id = block.panel, up = ["left", "right"].indexOf(panel(id).edge) >= 0, app = block.name.startsWith("app:")
+        const all = h.blockRects().filter(b => id !== "dock" || b.name.startsWith("app:") === app)
+            .map(b => ({ name: b.name, index: b.index, middle: !!b.middle, a: up ? b.y : b.x, b: up ? b.y + b.h : b.x + b.w })).sort((x, y) => x.a - y.a)
+        const i = all.findIndex(b => b.name === block.name && (id === "bar" || b.index === block.index)), next = all[i + by]
+        if (i < 0) return false
+        let at = null
+        if (id !== "bar") { const n = block.index + by; if (next) at = { index: n } }
+        else {
+            const me = all[i], mid = BarLayout.middle(Config.barMiddle)
+            const gap = next ? (by > 0 ? next.a - me.b : me.a - next.b) : 0
+            if (me.middle && next && next.middle) at = { middle: mid.indexOf(me.name) + by }
+            else if (!me.middle && next && next.middle) at = { middle: by > 0 ? 0 : mid.length }
+            else if (!me.middle && gap > 120) at = { middle: 0 }
+            else if (next) at = me.middle ? (by > 0 ? { before: next.name } : { after: next.name }) : by > 0 ? { after: next.name } : { before: next.name }
+        }
+        if (!at || !place(id, block.name, block.index, id, at)) return false
+        if (id !== "bar") block = Object.assign({}, block, { index: block.index + by })
+        return true
+    }
+    function dropBlock() {
+        if (!block) return false
+        const b = block
+        block = null
+        return place(b.panel, b.name, b.index, "", {})
+    }
+    onSelectedChanged: if (block && selected !== (block.panel === "bar" || block.panel === "dock" ? block.panel : "panel:" + block.panel)) block = null
     // the bar and the dock are not taken away from here (their style says whether they are there: barStyle, dockStyle)
     function removePanel(id) {
         if (id === "bar" || id === "dock") return
         setSetting("userPanels", stored.filter(p => p.id !== id))
         if (selected === "panel:" + id) selected = ""
     }
-    function moveBlock(id, i, by) {
-        const p = panel(id)
-        if (!p || p.kind !== "panel") return
-        const b = p.blocks.slice(), j = i + by
-        if (i < 0 || i >= b.length || j < 0 || j >= b.length) return
-        const t = b[i]; b[i] = b[j]; b[j] = t
-        setPanel(id, { blocks: b })
-    }
-    function addBlock(id, kind) { const p = panel(id); if (p && p.kind === "panel") setPanel(id, { blocks: p.blocks.concat([kind]) }) }
-    function removeBlock(id, i) { const p = panel(id); if (p && p.kind === "panel") setPanel(id, { blocks: p.blocks.filter((b, k) => k !== i) }) }
     // what stands on the screens now, as "bar@screen", "p1@screen", "dock@screen": each says where it and its blocks are
     // (area(), blockRects()) and gives a picture of one (picture()), for the edit mode (modules/desktop/EditGrab.qml)
     property var holders: ({})
@@ -252,9 +312,9 @@ Singleton {
     // where each panel is drawn, per screen, as the panels report it (modules/bar/UserPanel.qml): "id@screen" -> rect
     property var panelAreas: ({})
     property int barKeeps: 0            // set by the bar (modules/bar/Bar.qml)
-    function panelArea(id, screenName, r) {
+    function panelArea(id, screenName, r, gap) {
         const next = Object.assign({}, panelAreas)
-        next[id + "@" + screenName] = { x: r.x, y: r.y, w: r.width, h: r.height }
+        next[id + "@" + screenName] = { x: r.x, y: r.y, w: r.width, h: r.height, gap: gap || 0 }     // gap: the room it leaves round itself
         panelAreas = next
     }
 
@@ -316,7 +376,8 @@ Singleton {
     function enter(screenName) {
         editScreen = screenName || (Quickshell.screens.length ? Quickshell.screens[0].name : "")
         history = []
-        selected = ""
+        selected = barShown ? "bar" : ""
+        block = null
         editing = true
     }
     function leave() {
@@ -340,6 +401,7 @@ Singleton {
         const sx = scr ? Math.max(0, Math.min(scr.width - k.w, x)) : x, sy = scr ? Math.max(0, Math.min(scr.height - k.h, y)) : y
         const w = { id: nextId(), kind, screen: scr ? scr.name : (screenName || editScreen), x: Math.round(sx), y: Math.round(sy), w: k.w, h: k.h }
         if (kind === "note") w.text = "A note of your own"
+        if (kind === "folder") w.text = "~"
         write(items.concat([w]))
         selected = w.id
         return w.id

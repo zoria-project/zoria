@@ -78,7 +78,7 @@ ShellRoot {
     // to the compositor, so a bar built with the default margin (8) would keep it on every preset whose margin is 0.
     Variants {
         id: bars
-        model: !Settings.loaded || Debug.off("bar") || Config.barStyle === "deskpanel" ? [] : Quickshell.screens
+        model: !Settings.loaded || Debug.off("bar") || Config.barOff || Config.barStyle === "deskpanel" ? [] : Quickshell.screens
         Bar {}
     }
     // HALCYON's front panel (modules/bar/DeskPanel.qml): a box of tiles in the middle of the bottom edge, in the bar's place
@@ -149,7 +149,7 @@ ShellRoot {
     IpcHandler {
         target: "desk"
         // tests (tests/test_desk_widgets.py): the widgets, the edit mode, and what its buttons do
-        function state(): string { return JSON.stringify({ editing: DeskWidgets.editing, selected: DeskWidgets.selected, snap: DeskWidgets.snap, undo: DeskWidgets.history.length, widgets: DeskWidgets.items }) }
+        function state(): string { return JSON.stringify({ editing: DeskWidgets.editing, selected: DeskWidgets.selected, snap: DeskWidgets.snap, block: DeskWidgets.block, undo: DeskWidgets.history.length, widgets: DeskWidgets.items }) }
         function edit(): void { DeskWidgets.enter("") }
         function done(): void { DeskWidgets.leave() }
         function add(kind: string, x: int, y: int): string { return DeskWidgets.add(kind, "", x, y) }
@@ -165,6 +165,8 @@ ShellRoot {
         function removePanel(id: string): void { DeskWidgets.removePanel(id) }
         function moveGroup(group: string, by: int): void { DeskWidgets.moveGroup(group, by) }
         function layout(key: string): bool { return DeskWidgets.applyLayout(key) }
+        // Edit Desktop: where a button of the strip ("strip copy") or a tile of the shelf ("tile clock") is on the screen
+        function part(name: string): string { DeskWidgets.partAt = null; DeskWidgets.partAsked(name); return JSON.stringify(DeskWidgets.partAt) }
         // Edit Desktop: a block put somewhere else, as a drag does ("before bat", "after clock", "middle 0", "index 2")
         function place(from: string, name: string, index: int, to: string, at: string): bool {
             const w = at.split(" "), o = {}

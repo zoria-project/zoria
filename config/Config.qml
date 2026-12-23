@@ -86,6 +86,8 @@ Singleton {
     // A block dragged out of its group stands in barOrder by itself, as "@clock" (modules/bar/barLayout.js).
     property var barMiddle: []
     property var barSpan: [0, 100]
+    property string barVisibility: "always"        // "always" | "autohide" (until the pointer touches the edge) | "dodge" (gives way to windows)
+    property bool barOff: false                    // no bar at all; Edit Desktop's shelf has it, to bring it back
     property var dockBlocks: []                    // blocks the dock holds after its applications
     // Qt date/time format strings (see Qt.formatDateTime)
     property string clockFormat: "HH:mm"

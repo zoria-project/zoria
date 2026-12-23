@@ -59,16 +59,41 @@ PanelWindow {
     readonly property int thick: vertical ? Math.max(Config.barHeight, Math.min(Math.max(Config.barHeight, 168), Math.ceil(row.implicitWidth) + 12)) : Config.barHeight
     implicitHeight: Config.barHeight + bar.shade + orbOverhang + halo
     implicitWidth: vertical ? thick + bar.shade + halo : 0
-    exclusiveZone: vertical ? thick + bar.shade + (edge === "left" ? bar.halo : 0) : Config.barHeight + bar.shade + (bar.atBottom ? 0 : bar.halo)
+    exclusiveZone: hides ? 0 : vertical ? thick + bar.shade + (edge === "left" ? bar.halo : 0) : Config.barHeight + bar.shade + (bar.atBottom ? 0 : bar.halo)
     // what the bar keeps for itself from its edge, for the outlines of panels of your own (modules/bar/UserPanel.qml)
-    readonly property int keeps: exclusiveZone + (edge === "left" ? margins.left : edge === "right" ? margins.right : atBottom ? margins.bottom : margins.top)
+    readonly property int keeps: hides ? 0 : exclusiveZone + (edge === "left" ? margins.left : edge === "right" ? margins.right : atBottom ? margins.bottom : margins.top)
     onKeepsChanged: DeskWidgets.barKeeps = keeps
     Component.onCompleted: { DeskWidgets.barKeeps = keeps; register() }
     color: "transparent"
-    BackgroundEffect.blurRegion: bar.glass ? aeroGlass.blurRegion : Config.frost > 0 && !bar.pieces ? frostRegion : null
+    BackgroundEffect.blurRegion: !bar.shownNow ? null : bar.glass ? aeroGlass.blurRegion : Config.frost > 0 && !bar.pieces ? frostRegion : null
     // POLAR LIGHT: the bar is frosted (the compositor blurs what lies behind the strip)
     Region { id: frostRegion; item: frame; radius: frame.radius }
-    mask: bar.pieces ? piecesMask : bar.orbOverhang > 0 ? aeroMask : bar.soft ? softMask : null
+    // ---- when it is there (Config.barVisibility): always, until the pointer touches the edge, or giving way to windows
+    readonly property bool hides: Config.barVisibility === "autohide" || Config.barVisibility === "dodge"
+    readonly property bool covered: {
+        if (Config.barVisibility !== "dodge" || !screen) return false
+        const w = frame.width + 8, h = frame.height + 8, x = corner.x + frame.x - 4, y = corner.y + frame.y - 4
+        if (Compositor.wayfire && Windows.wayfire && Windows.wayfire.known) return Windows.wayfire.covers(screen.name, x, y, w, h)
+        if (Compositor.hyprland && Windows.hypr) return Windows.hypr.covers(screen.x, screen.y, x, y, w, h)
+        if (Compositor.nativeSession) return Windows.nativeWindows.some(v => v.activated && !Windows.isMinimized(v) && (v.maximized || v.fullscreen) && v.screens.indexOf(bar.screen) >= 0)
+        const g = Windows.activeGeom
+        return !!g && Windows.windows.some(v => v.id === g.id) && g.x < screen.x + x + w && g.x + g.w > screen.x + x && g.y < screen.y + y + h && g.y + g.h > screen.y + y
+    }
+    Binding { target: Windows.hypr; property: "watch"; value: true; when: Compositor.hyprland && Config.barVisibility === "dodge" && !!Windows.hypr }
+    Binding { target: Windows; property: "watchGeometry"; value: true; when: Config.barVisibility === "dodge" && !Compositor.nativeSession }
+    property bool revealed: false
+    readonly property bool wantedNow: edgeTouch.touched || barHover.hovered || (here && (Ui.popup !== "" && Ui.popupFrom === "" || Ui.media))
+    onWantedNowChanged: if (wantedNow) { hideSoon.stop(); revealed = true } else hideSoon.restart()
+    Timer { id: hideSoon; interval: Config.dockHideDelay; onTriggered: if (!bar.wantedNow) bar.revealed = false }
+    readonly property bool shownNow: !hides || revealed || DeskWidgets.editing || (Config.barVisibility === "dodge" && !covered)
+    // the edge of the screen itself: the bar's own window begins a margin away from it
+    LazyLoader {
+        active: bar.hides
+        BarEdge { screen: bar.screen; edge: bar.edge; from: bar.span.from + bar.inset; to: bar.span.to + bar.inset; onTouchedChanged: edgeTouch.touched = touched }
+    }
+    QtObject { id: edgeTouch; property bool touched: false }
+    Region { id: nothing }
+    mask: !bar.shownNow ? nothing : bar.pieces ? piecesMask : bar.orbOverhang > 0 ? aeroMask : bar.soft ? softMask : null
     // as pieces only the pieces take the pointer: a click between two of them is a click on the desktop
     Variants {
         id: pieceRegions
@@ -226,6 +251,15 @@ PanelWindow {
     Box {
         id: frame
         anchors.fill: parent
+        HoverHandler { id: barHover; enabled: bar.hides }
+        opacity: bar.shownNow ? 1 : 0
+        Behavior on opacity { enabled: bar.hides; NumberAnimation { duration: Config.motionDuration } }
+        transform: Translate {
+            x: bar.shownNow || !bar.vertical ? 0 : (bar.edge === "left" ? -1 : 1) * (frame.width + bar.inset)
+            y: bar.shownNow || bar.vertical ? 0 : (bar.atBottom ? 1 : -1) * (frame.height + bar.inset)
+            Behavior on x { enabled: bar.hides; NumberAnimation { duration: Config.motionDuration; easing.type: Easing.OutCubic } }
+            Behavior on y { enabled: bar.hides; NumberAnimation { duration: Config.motionDuration; easing.type: Easing.OutCubic } }
+        }
         anchors.rightMargin: Theme.shadow
         anchors.leftMargin: bar.soft ? Theme.shadow : 0
         anchors.bottomMargin: Theme.shadow

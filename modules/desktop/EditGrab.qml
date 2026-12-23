@@ -19,7 +19,7 @@ Item {
     property string screenName: ""
     property color ink: Theme.accent
     property bool dragging: false                // something is carried, moved or pulled now
-    signal chosen(string id)                     // a click on a panel
+    signal chosen(string id, var block)          // a click on a panel, on this block of it (or null)
 
     // what stands on this screen now: [{ id, holder, area, blocks }]
     property var spots: []
@@ -77,11 +77,69 @@ Item {
         if (hit.what === "block") h.picture(hit.block.name, r => { root.picture = r }, hit.block.index)
         else if (hit.what === "panel") h.picture("", r => { root.picture = r }, 0)
     }
+    // ---- a tile of the shelf (modules/desktop/EditShelf.qml)
+    property var landing: null                   // where it would lie on the desktop
+    function lift(tile, picture, x, y) {
+        if (picture) { if (dragging && held && held.tile === tile) root.picture = picture; return }
+        held = { what: tile.fresh || tile.back ? "newpanel" : "tile", tile: tile, id: "", area: { x: 0, y: 0, w: 170, h: 118 }, block: { name: "", x: 0, y: 0, w: 170, h: 118, index: -1 } }
+        dragging = true; shownAt = ""; dropIndex = -1; root.picture = null
+        if (tile.fresh) freshId = DeskWidgets.freeId()
+        move(x, y)
+    }
+    function moveTile(x, y) {
+        const t = held.tile, s = spots.slice().reverse().find(s => holds(s.area, x, y, 16))
+        landing = null
+        if (!s) {
+            target = ""; refused = false
+            show("off", {})
+            if (t.hare) { word = "it lives on the desktop"; return }
+            const k = DeskWidgets.kindOf(t.widget)
+            if (!k) { word = "onto a panel"; return }
+            word = ""
+            const at = { x: Math.max(0, Math.min(width - k.w, x - k.w / 2)), y: Math.max(0, Math.min(height - k.h, y - k.h / 2)), w: k.w, h: k.h }
+            landing = DeskWidgets.snapRect("", at, screenName, width, height)
+            return
+        }
+        const name = (s.id === "bar" ? t.bar : t.block) || ""
+        target = s.id
+        if (name === "" || !DeskWidgets.accepts(s.id, name, "")) { refused = true; word = t.widget && !t.block && !t.bar || t.hare ? "this one stands on the desktop" : s.id === "dock" ? "the dock does not hold this" : s.id === "bar" ? "only a panel of your own holds this" : "only the bar holds this"; show("refused", {}); return }
+        if (held.block.name !== name) held = Object.assign({}, held, { block: Object.assign({}, held.block, { name: name }) })
+        moveBlock(x, y)
+    }
+    function movePlace(x, y) {
+        const t = held.tile, far = { left: x, right: width - x, top: y, bottom: height - y }
+        const edge = Object.keys(far).reduce((a, b) => far[b] < far[a] ? b : a), near = far[edge] < Math.min(width, height) * 0.3
+        if (t.back) { target = near ? edge : ""; word = near ? "let go and it is back" : ""; show(near ? "back" : "none", near ? (t.back === "bar" ? { barOff: false } : { dockStyle: "floating", desktopLayout: Config.desktopLayout === "separate" ? "separate" : "panel+dock" }) : {}); return }
+        target = near ? edge : ""; word = near ? edgeWords[edge] : "to an edge of the screen"
+        if (!near) { show("none", {}); return }
+        const side = edge === "left" || edge === "right", u = side ? y / height : x / width, align = u < 1 / 3 ? "start" : u > 2 / 3 ? "end" : "center"
+        show(edge + align, { userPanels: (DeskWidgets.was("userPanels") || []).concat([{ id: freshId, edge: edge, float: true, align: align, hide: "never", reserve: false, blocks: t.fresh === "full" ? DeskWidgets.panelDefaults[edge].slice() : [] }]) })
+    }
+    property string freshId: ""
     function drop(keep) {
         if (!dragging) return
+        const h = held, land = landing
+        landing = null
+        if (keep && h.what === "tile" && target === "") {
+            finish(false)
+            if (h.tile.hare) DeskWidgets.setSetting("desktopHare", true)
+            else if (land) DeskWidgets.add(h.tile.widget, screenName, land.x, land.y)
+            return
+        }
+        const on = target, was = shownAt
+        if (finish(keep) && keep) {
+            if (h.what === "newpanel" && !h.tile.back) DeskWidgets.selected = "panel:" + freshId
+            else if (h.what === "newpanel") DeskWidgets.selected = h.tile.back
+            else if ((h.what === "block" || h.what === "tile") && on !== "") {
+                DeskWidgets.selected = on === "bar" || on === "dock" ? on : "panel:" + on
+                DeskWidgets.block = { panel: on, name: h.block.name, index: on === "bar" ? -1 : dropIndex }
+            }
+        }
+    }
+    function finish(keep) {
         dragging = false
         held = null; picture = null; target = ""; word = ""; refused = false
-        DeskWidgets.settle(keep)
+        return DeskWidgets.settle(keep)
     }
     // the same thing is tried once, however many times the pointer moves over it
     function show(key, values) { if (key === shownAt) return; shownAt = key; DeskWidgets.tryOut(values || {}); Qt.callLater(look) }
@@ -90,6 +148,8 @@ Item {
         here = Qt.point(x, y)
         if (held.what === "block") moveBlock(x, y)
         else if (held.what === "panel") movePanel(x, y)
+        else if (held.what === "tile") moveTile(x, y)
+        else if (held.what === "newpanel") movePlace(x, y)
         else pull(x, y)
     }
     function moveBlock(x, y) {
@@ -175,7 +235,7 @@ Item {
     // ---------------------------------------------------------------- what is drawn
     // the free edges, while a panel is carried
     Repeater {
-        model: root.dragging && root.held && root.held.what === "panel" ? root.edgesOf(root.held.id) : []
+        model: root.dragging && root.held && root.held.what === "panel" ? root.edgesOf(root.held.id) : root.dragging && root.held && root.held.what === "newpanel" && !root.held.tile.back ? root.edgesOf("") : []
         EditDashes {
             required property string modelData
             readonly property bool side: modelData === "left" || modelData === "right"
@@ -209,11 +269,13 @@ Item {
                 Item {
                     id: cell
                     required property var modelData
-                    readonly property bool carried: root.dragging && !!root.held && root.held.what === "block" && root.held.block.name === modelData.name
+                    readonly property bool carried: root.dragging && !!root.held && (root.held.what === "block" || (root.held.what === "tile" && root.target === one.panelId && !root.refused)) && root.held.block.name === modelData.name
                         && (one.panelId === "bar" || (one.panelId === root.target && modelData.index === root.dropIndex))
                     readonly property bool hot: !root.dragging && !!area.hit && area.hit.what === "block" && area.hit.id === one.panelId && area.hit.block.name === modelData.name && area.hit.block.index === modelData.index
                     x: modelData.x - one.x; y: modelData.y - one.y; width: modelData.w; height: modelData.h
                     EditDashes { anchors.fill: parent; visible: !cell.carried; ink: cell.hot ? root.ink : Theme.alpha(Theme.fg, 0.35) }
+                    readonly property bool chosen: !root.dragging && !!DeskWidgets.block && DeskWidgets.block.panel === one.panelId && DeskWidgets.block.name === modelData.name && (one.panelId === "bar" || DeskWidgets.block.index === modelData.index)
+                    Rectangle { anchors.fill: parent; visible: cell.chosen; color: Theme.alpha(root.ink, 0.14); border.width: 2; border.color: root.ink }
                     // the place kept for what is carried
                     Rectangle {
                         anchors.fill: parent; visible: cell.carried
@@ -271,7 +333,7 @@ Item {
             root.dropIndex = hit.what === "block" && hit.block.index !== undefined ? hit.block.index : -1
             if (hit.what === "thick") hit.size = hit.id === "dock" ? Config.baseDockIconSize : hit.id === "bar" ? Config.baseBarHeight : (DeskWidgets.panel(hit.id).size || Math.max(32, Config.baseBarHeight))
         }
-        onReleased: { if (root.dragging) root.drop(true); else if (hit) root.chosen(hit.id); hit = null }
+        onReleased: { if (root.dragging) root.drop(true); else if (hit) root.chosen(hit.id, hit.what === "block" ? { panel: hit.id, name: hit.block.name, index: hit.block.index === undefined ? -1 : hit.block.index } : null); hit = null }
         onCanceled: { root.drop(false); hit = null }
     }
 
@@ -281,12 +343,14 @@ Item {
         visible: root.dragging && !!root.picture
         readonly property bool whole: !!root.held && root.held.what === "panel"
         readonly property var from: root.held ? (whole ? root.held.area : root.held.block) : null
-        readonly property real by: whole ? 0.5 : 1.15
+        readonly property bool tile: !!root.held && (root.held.what === "tile" || root.held.what === "newpanel")
+        readonly property real by: whole ? 0.5 : tile ? 0.7 : 1.15
         width: from ? from.w * by : 0; height: from ? from.h * by : 0
         x: root.here.x - (whole ? Math.min(width / 2, 60) : width / 2); y: root.here.y - (whole ? 20 : height / 2) + (whole ? 0 : 6)
         rotation: whole ? -2 : 0
         transformOrigin: Item.TopLeft
-        Rectangle { anchors.fill: parent; anchors.margins: -3; color: Theme.bg; border.width: 1; border.color: root.refused ? Theme.critical : root.ink }
+        Rectangle { anchors.fill: parent; anchors.margins: -3; color: Theme.aeroBar && root.held && root.held.what === "block" ? Qt.alpha(Qt.darker(Config.glassTint, 1.7), 0.96) : Theme.bg;   // a dark glass bar has light ink
+             border.width: 1; border.color: root.refused ? Theme.critical : root.ink }
         Image { anchors.fill: parent; source: root.picture ? root.picture.url : ""; cache: false; smooth: true }
     }
     // a word beside it: where it would stand, or how long and how thick it is now
@@ -296,6 +360,13 @@ Item {
         width: said.implicitWidth + 18; height: said.implicitHeight + 8
         x: Math.max(8, Math.min(root.width - width - 8, root.here.x + 34)); y: Math.max(8, Math.min(root.height - height - 8, root.here.y + 26))
         Txt { id: said; anchors.centerIn: parent; text: root.word; color: root.refused ? Theme.onCritical : Theme.onAccent; font.bold: true }
+    }
+    // where a widget of the shelf would lie on the desktop
+    Rectangle {
+        visible: root.dragging && !!root.landing
+        x: root.landing ? root.landing.x : 0; y: root.landing ? root.landing.y : 0; width: root.landing ? root.landing.w : 0; height: root.landing ? root.landing.h : 0
+        z: -1
+        color: Theme.alpha(root.ink, 0.12); border.width: 2; border.color: root.ink
     }
     // off every panel
     Rectangle {

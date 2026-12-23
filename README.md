@@ -142,34 +142,28 @@ survive preset changes. Use `sh scripts/sync-live.sh --desktop-menu` for this up
 
 ## Arranging the desktop
 
-Right-click the empty desktop and choose **Edit Desktop…**. The edit mode is laid out as Plasma 6's:
+Right-click the empty desktop and choose **Edit Desktop…**. You take hold of the things themselves:
 
-- **Toolbar:** **Add Widgets…**, **Add Panel ▾**, **Configure Desktop and Wallpaper…**, Undo
-  and **Exit Edit Mode**.
-- **Add Widgets…:** opens the Widgets sidebar, with a search box and a tile per widget (clock,
-  system info, TAPEDECK, CPU/memory graph, note). A click puts one on the screen. Drag a
-  widget to move it, drag a corner to resize it. Widgets snap to a 24 px grid and to each
-  other; **Snap to grid** turns that off. A selected widget has a handle beside it: a
-  note's text, and remove.
-- **Add Panel ▾:** Default Panel, Empty Panel, Side Panel, or a whole layout to start from
-  (Islands, Taskbar, Top bar + dock, Side rail).
-- **Panel Settings:** click the bar, the dock or one of your panels. The settings open
-  beside it:
-  - **Position**, **Width** (Fit Content or Fill Width) and **Alignment**;
-  - **Visibility** (Always Visible, Auto Hide, Dodge Windows, Windows Go Below);
-  - the bar's **Style** (One Panel, or Separate Pieces floating apart), **Floating** and
-    **Height**, and the dock's icon size;
-  - the widgets in a panel, to move or take out;
-  - **Add Widgets…**, **Add Spacer** and **Delete Panel**;
-  - **More Options…** for the bar's and dock's look, everything the bar shows, and the
-    order of its groups.
-- **Keys:** Esc keeps the layout, Ctrl+Z undoes, Delete removes the selected widget.
+- **On the bar, the dock and your own panels** drag any block along, into the middle of the bar,
+  or onto another panel. Let go off every panel and it is taken off.
+- **A panel** goes to another edge when you drag it by a place without a block. Pull its ends to
+  make it shorter, and its inner edge to make it thicker.
+- **Small pictures** stand beside the selected panel: always there, hides until you touch the
+  edge, gives way to windows, floats, stands in pieces, a copy across the screen, more in
+  Settings, away. A word says what the one under the pointer does.
+- **The shelf** at the bottom has everything that can be put somewhere, shown as it is now:
+  clock, what plays, processor, notes, the day, sound, a folder, the rabbit, a new panel, whole
+  layouts, wallpapers. Drag one to its place, or type to find it and press Enter.
+- **Widgets on the desktop** move by dragging and resize by a corner. They snap to a 24 px grid
+  and to each other; hold Shift to place them freely.
+- **Keys:** Tab goes through panels, blocks and widgets, the arrows move what is selected, Delete
+  takes it away, Ctrl+Z undoes, Esc is done.
 
 A left click on the empty desktop does nothing, as in Plasma. Settings → Desktop and workspaces →
 **Left-click the desktop** set to `edit` opens the edit mode with it. Each widget is a
 window of its own on the desktop layer, so the rest of the desktop still takes your
 clicks. The layout is settings (`config.desktopWidgets`, `config.userPanels`,
-`config.barOrder`) and survives preset changes.
+`config.barOrder`, `config.barMiddle`, `config.dockBlocks`) and survives preset changes.
 
 ## Settings
 

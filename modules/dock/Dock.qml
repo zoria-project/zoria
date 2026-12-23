@@ -23,13 +23,29 @@ PanelWindow {
 
     readonly property var snowEdge: !shown || !screen ? null : ({
         x: frame.x + (vertical ? screen.width - width : 0), w: frame.width,
-        y: screen.height - height + frame.y
+        y: screen.height - pushed - height + frame.y
     })
     readonly property int icon: Config.dockIconSize
     readonly property bool vertical: Config.dockStyle === "nextstep"
     readonly property int motionDuration: Config.motionDuration
-    // room for the bar when it sits at the bottom edge
-    readonly property int barOffset: Config.barPosition === "bottom" ? Config.barHeight + Config.barMargin : 0
+    // What else stands on the bottom edge. The bar and a panel that keep windows out keep the dock's window out as well (the
+    // compositor moves it up by `pushed`); one that does not is stepped over here, if it reaches the middle (`barOffset`).
+    readonly property var below: DeskWidgets.userPanels.filter(p => p.edge === "bottom" && p.hide !== "autohide")
+    readonly property int pushed: {
+        if (root.vertical || !screen) return 0
+        let n = Config.barPosition === "bottom" && DeskWidgets.barShown ? DeskWidgets.barKeeps : 0
+        for (const p of below) if (p.reserve) { const a = DeskWidgets.panelAreas[p.id + "@" + screen.name]; if (a) n += a.h + 2 * a.gap }
+        return n
+    }
+    readonly property int barOffset: {
+        if (root.vertical || !screen) return 0
+        const half = frame.width / 2 + 8, mid = screen.width / 2
+        const bar = Config.barPosition === "bottom" && DeskWidgets.barShown && DeskWidgets.barKeeps === 0 ? Config.barHeight + Config.barMargin : 0
+        return bar + Math.max(0, ...below.filter(p => !p.reserve).map(p => {
+            const a = DeskWidgets.panelAreas[p.id + "@" + screen.name]
+            return a && a.x < mid + half && a.x + a.w > mid - half ? a.h + a.gap : 0
+        }))
+    }
     readonly property int headroom: Math.ceil(icon * (Config.dockHoverScale - 1)) + Config.dockBounce * 2 + 30
 
     anchors { bottom: !root.vertical; top: root.vertical; left: !root.vertical; right: true }
@@ -71,11 +87,11 @@ PanelWindow {
         const g = Windows.activeGeom
         // Wayfire says where each window is: the dock steps aside only for one that really reaches it
         if (Compositor.wayfire && mode === "dodge" && Windows.wayfire && Windows.wayfire.known && screen) {
-            const dw = frame.width + 24, dh = frame.height + Config.barMargin + barOffset
+            const dw = frame.width + 24, dh = frame.height + Config.barMargin + barOffset + pushed
             return Windows.wayfire.covers(screen.name, (screen.width - dw) / 2, screen.height - dh, dw, dh)
         }
         if (Compositor.hyprland && mode === "dodge" && Windows.hypr && screen) {
-            const dw = frame.width + 24, dh = frame.height + Config.barMargin + barOffset
+            const dw = frame.width + 24, dh = frame.height + Config.barMargin + barOffset + pushed
             return Windows.hypr.covers(screen.x, screen.y, (screen.width - dw) / 2, screen.height - dh, dw, dh)
         }
         // labwc does not say where a window is: only a maximised or full-screen one in front is known to reach the dock
@@ -84,7 +100,7 @@ PanelWindow {
         if (mode !== "dodge" || !g || !screen) return false
         if (!Windows.windows.some(w => w.id === g.id)) return false   // desktop or shell surface focused
         const dw = root.vertical ? root.width : frame.width + 24
-        const dh = root.vertical ? frame.height : frame.height + Config.barMargin + barOffset
+        const dh = root.vertical ? frame.height : frame.height + Config.barMargin + barOffset + pushed
         const dx = screen.x + (root.vertical ? screen.width - dw : (screen.width - dw) / 2)
         const dy = screen.y + (root.vertical ? frame.y : screen.height - dh)
         return g.x < dx + dw && g.x + g.w > dx && g.y < dy + dh && g.y + g.h > dy
@@ -577,7 +593,7 @@ PanelWindow {
     readonly property bool isDock: true                  // a popup of its own does not step over it (components/PopupPlacement.qml)
     readonly property var targetScreen: screen
     property var cells: ({})
-    readonly property point corner: Qt.point(vertical && screen ? screen.width - width : 0, screen ? (vertical ? 0 : screen.height - height) : 0)
+    readonly property point corner: Qt.point(vertical && screen ? screen.width - width : 0, screen ? (vertical ? 0 : screen.height - pushed - height) : 0)
     function onScreen(item) { const at = item.mapToItem(null, 0, 0); return { x: corner.x + at.x, y: corner.y + at.y, w: item.width, h: item.height } }
     function pop(name) { Ui.togglePopup(name, root.screen, "dock") }
     function opened(name) { return Ui.popup === name && Ui.popupFrom === "dock" && Ui.targetScreen === root.screen }

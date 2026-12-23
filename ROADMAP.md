@@ -3233,5 +3233,8 @@ GLOAM (58, 60) are outside this count.
      shows at once on the real bar (`DeskWidgets.tryOut`), Esc puts it back, letting go is one step of Undo. A block taken out of its
      group stands in `barOrder` as "@clock" (`modules/bar/barLayout.js`), so a bar nobody touched is described, and looks, as before.
      New settings: `barMiddle`, `barSpan`, `dockBlocks`; `len` and `size` of a panel. Tests: `tests/test_bar_layout.py`,
-     `tests/edit_grab.py`. Step 2: small pictures instead of the settings sheet, a shelf with live previews, the keyboard. Step 3: side
-     bars, narrow and wide.
+     `tests/edit_grab.py`. Step 2, done 2026-12-24: small pictures beside the selected panel instead of the settings sheet
+     (`EditStrip.qml`, `EditPicto.qml`), a shelf with live previews (`EditShelf.qml`), a copy of a panel, and the keyboard; the
+     toolbar, the menus and the sidebar are gone. The bar hides as the dock does (`barVisibility`: always, autohide, dodge) and can be
+     put away (`barOff`); new widgets: the day, sound, a folder. The dock counts the bar's room at the bottom once, not twice, and
+     stands above a panel of yours there. Test: `tests/edit_shelf.py`. Step 3: side bars, narrow and wide.

@@ -25,7 +25,8 @@ Rectangle {
         anchors.fill: parent
         anchors.margins: root.pad
         sourceComponent: root.kind === "clock" ? clock : root.kind === "system" ? system : root.kind === "media" ? media
-                       : root.kind === "graph" ? graph : root.kind === "note" ? note : null
+                       : root.kind === "graph" ? graph : root.kind === "note" ? note
+                       : root.kind === "day" ? day : root.kind === "sound" ? sound : root.kind === "folder" ? folder : null
     }
 
     Component {
@@ -127,6 +128,67 @@ Rectangle {
                 Sparkline { anchors.fill: parent; values: SysMon.cpuHist; maxValue: 1; lineColor: Theme.accent }
                 Sparkline { anchors.fill: parent; values: SysMon.memHist; maxValue: 1; lineColor: Theme.fgDim }
             }
+        }
+    }
+
+    Component {
+        id: day
+        Column {
+            id: dayCol
+            spacing: 4
+            SystemClock { id: dayNow; precision: SystemClock.Minutes }
+            readonly property var rows: {
+                Agenda.events; Duties.tasks
+                return Agenda.on(dayNow.date).map(e => [e.allDay ? "" : Qt.formatTime(e.start, "HH:mm"), e.title, false])
+                    .concat(Duties.tasksOn(Qt.formatDate(dayNow.date, "yyyy-MM-dd")).map(t => [t.at || "", t.text, !!t.done]))
+                    .sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)
+            }
+            Component.onCompleted: Agenda.refreshSoon()
+            Txt { width: parent.width; text: Qt.formatDate(dayNow.date, "dddd, d MMMM"); color: Theme.accentInk; font.bold: true; elide: Text.ElideRight }
+            Txt { visible: dayCol.rows.length === 0; text: "nothing planned"; color: Theme.fgDim }
+            Repeater {
+                model: dayCol.rows.slice(0, Math.max(1, Math.floor((root.height - 2 * root.pad) / (Theme.fontNormal + 10)) - 1))
+                Row {
+                    required property var modelData
+                    spacing: 10
+                    Txt { width: 48; text: modelData[0]; color: Theme.fgDim }
+                    Txt { width: dayCol.width - 58; text: modelData[1]; elide: Text.ElideRight; color: modelData[2] ? Theme.fgFaint : Theme.fg; font.strikeout: modelData[2] }
+                }
+            }
+        }
+    }
+
+    Component {
+        id: sound
+        Item {
+            Row {
+                id: soundRow
+                width: parent.width
+                Txt { width: parent.width - 60; text: Audio.muted ? "muted" : "Sound"; color: Theme.fgDim }
+                Txt { width: 60; horizontalAlignment: Text.AlignRight; text: Math.round(Audio.volume * 100) + "%"; font.bold: true }
+            }
+            Rectangle {
+                id: track
+                anchors.bottom: parent.bottom; anchors.bottomMargin: 6
+                width: parent.width; height: 6; color: Theme.lineDim; radius: Theme.radius > 0 ? 3 : 0
+                Rectangle { width: parent.width * Math.min(1, Audio.muted ? 0 : Audio.volume); height: parent.height; radius: parent.radius; color: Theme.accentInk }
+            }
+            MouseArea {
+                anchors.fill: parent; enabled: root.live
+                onPressed: ev => Audio.setVolume(Math.max(0, Math.min(1, ev.x / width)))
+                onPositionChanged: ev => Audio.setVolume(Math.max(0, Math.min(1, ev.x / width)))
+                onWheel: ev => Audio.step(ev.angleDelta.y > 0 ? 0.05 : -0.05)
+            }
+        }
+    }
+
+    Component {
+        id: folder
+        Item {
+            readonly property string path: String(root.model.text || "~").trim().replace(/^~(?=\/|$)/, Quickshell.env("HOME") || "/")
+            Txt { id: sign; anchors.horizontalCenter: parent.horizontalCenter; text: Theme.g(0xF024B); color: Theme.accentInk; font.pixelSize: Math.max(24, parent.height - Theme.fontNormal - 14) }
+            Txt { anchors.bottom: parent.bottom; width: parent.width; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideMiddle; text: String(root.model.text || "~").trim() === "~" ? "Home" : parent.path.split("/").filter(x => x).pop() || "/" }
+            MouseArea { anchors.fill: parent; enabled: root.live; cursorShape: Qt.PointingHandCursor; onClicked: Icons.openFolder(parent.path) }
         }
     }
 

@@ -105,7 +105,7 @@ PanelWindow {
     implicitHeight: vertical ? Math.max(want, list.implicitHeight + 16) : (open ? thick : 4)
 
     // where it is on its screen, for the edit mode's outline: inside the band the bar keeps for itself
-    readonly property int barBand: Config.barStyle !== "deskpanel" && !Debug.off("bar") ? DeskWidgets.barKeeps : 0
+    readonly property int barBand: DeskWidgets.barShown ? DeskWidgets.barKeeps : 0
     readonly property rect area: {
         const top = Config.barPosition === "top" ? barBand : 0, bottom = Config.barPosition === "bottom" ? barBand : 0
         const left = Config.barPosition === "left" ? barBand : 0, right = Config.barPosition === "right" ? barBand : 0
@@ -116,8 +116,8 @@ PanelWindow {
         const y = edge === "bottom" ? sh - gap - h : edge === "top" ? gap : align === "start" || !floating ? gap : align === "end" ? sh - gap - h : (sh - h) / 2
         return Qt.rect(x + left, y + top, w, h)
     }
-    onAreaChanged: if (targetScreen) DeskWidgets.panelArea(panelId, targetScreen.name, area)
-    Component.onCompleted: { if (targetScreen) DeskWidgets.panelArea(panelId, targetScreen.name, area); DeskWidgets.hold(heldAs, root) }
+    onAreaChanged: if (targetScreen) DeskWidgets.panelArea(panelId, targetScreen.name, area, gap)
+    Component.onCompleted: { if (targetScreen) DeskWidgets.panelArea(panelId, targetScreen.name, area, gap); DeskWidgets.hold(heldAs, root) }
     Component.onDestruction: DeskWidgets.unhold(heldAs, root)
 
     HoverHandler { id: hover }

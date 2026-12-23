@@ -84,6 +84,13 @@ def main():
 
         time.sleep(2)
         first = names("bar")
+        home, order = config("barPosition"), config("barOrder")
+        off = next(b for b in ("nite", "clip", "shot", "bat", "vol") if b in first)          # a block to take off
+        beside = "cpu" if "cpu" in first else "control"
+
+        def level():
+            a = stands("bar")["area"]
+            return a["y"] + a["h"] / 2
         call("desk", "edit")
         time.sleep(1.2)
         shot("open")
@@ -96,21 +103,23 @@ def main():
         check(undone() == 1, "one drag is one step of Undo")
         call("desk", "undo")
         time.sleep(0.6)
-        check(names("bar") == first and config("barOrder") == ["launcher", "workspaces", "media", "tasks", "load", "transient", "status", "tail"], "and Undo puts it back")
+        check(names("bar") == first and config("barOrder") == order, "and Undo puts it back")
 
-        # into the middle
-        carry(centre(block("bar", "clock")), (960, 28), name="middle")
-        at = block("bar", "clock")
-        check(config("barMiddle") == ["clock"] and at and at["middle"] and abs(centre(at)[0] - 960) < 4, f"the clock in the middle of the bar {at}")
-        carry(centre(block("bar", "vol")), (1010, 28))
-        check(config("barMiddle") == ["clock", "vol"], f"the volume after it {config('barMiddle')}")
+        # into the middle; on a bar with the windows' names that room is theirs
+        tasks = block("bar", "tasks")
+        if not (tasks and tasks["x"] < 960 < tasks["x"] + tasks["w"]):
+            carry(centre(block("bar", "clock")), (960, level()), name="middle")
+            at = block("bar", "clock")
+            check(config("barMiddle") == ["clock"] and at and at["middle"] and abs(centre(at)[0] - 960) < 4, f"the clock in the middle of the bar {at}")
+            carry(centre(block("bar", "vol")), (1010, level()))
+            check(config("barMiddle") == ["clock", "vol"], f"the volume after it {config('barMiddle')}")
 
         # off the bar
-        carry(centre(block("bar", "nite")), (900, 600), name="off")
-        check("nite" not in names("bar") and "nite" not in config("barModules"), "a block let go off the bar is taken off")
+        carry(centre(block("bar", off)), (900, 600), name="off")
+        check(off not in names("bar") and off not in config("barModules"), "a block let go off the bar is taken off")
         call("desk", "undo")
         time.sleep(0.6)
-        check("nite" in names("bar"), "and Undo brings it back")
+        check(off in names("bar"), "and Undo brings it back")
 
         # Esc while it is carried
         n, before = undone(), names("bar")
@@ -134,7 +143,7 @@ def main():
         count, a = len(names(p)), stands(p)["area"]
         carry(centre(block("bar", "net")), (a["x"] + a["w"] / 2, a["y"] + 40), name="panel")
         check(len(names(p)) == count + 1 and "net" in names(p)[:3] and "net" not in names("bar"), f"a block of the bar's on a panel of one's own {names(p)}")
-        carry(centre(block(p, "net")), centre(block("bar", "cpu")))
+        carry(centre(block(p, "net")), centre(block("bar", beside)))
         check(len(names(p)) == count and "net" in names("bar"), "and back onto the bar")
         b = names(p)
         carry(centre(block(p, b[0])), centre(block(p, b[3])))
@@ -142,13 +151,14 @@ def main():
 
         # its ends
         area = stands("bar")["area"]
+        centred = area["x"] + area["w"] / 2
         y = area["y"] + area["h"] / 2
         carry((area["x"] + 1, y), (area["x"] + 200, y), name="end")
         now = stands("bar")["area"]
         check(abs(now["x"] - area["x"] - 200) < 8 and config("barSpan")[0] > 5, f"the bar's end pulled in {now} {config('barSpan')}")
         carry((now["x"] + now["w"] - 1, y), (now["x"] + now["w"] - 195, y))
         now = stands("bar")["area"]
-        check(abs((now["x"] + now["w"] / 2) - 960) < 2, f"the other end stops level with the first {now}")
+        check(abs((now["x"] + now["w"] / 2) - centred) < 3, f"the other end stops level with the first {now}")
         carry((now["x"] + 1, y), (1900, y))
         s = stands("bar")
         spans = sorted((b["x"], b["x"] + b["w"]) for b in s["blocks"])
@@ -156,7 +166,8 @@ def main():
         check(all(b["x"] >= s["area"]["x"] - 1 and b["x"] + b["w"] <= s["area"]["x"] + s["area"]["w"] + 1 for b in s["blocks"]), f"never shorter than what it holds {s['area']}")
         # its thickness
         area = s["area"]
-        carry((area["x"] + area["w"] / 2, area["y"] + area["h"] - 1), (area["x"] + area["w"] / 2, area["y"] + area["h"] + 17), name="thick")
+        inner, away = (area["y"] + area["h"] - 1, 18) if home == "top" else (area["y"] + 1, -18)
+        carry((area["x"] + area["w"] / 2, inner), (area["x"] + area["w"] / 2, inner + away), name="thick")
         check(abs(stands("bar")["area"]["h"] - area["h"] - 18) <= 2, f"the bar made thicker {stands('bar')['area']}")
 
         # to another edge, taken hold of where no block is
@@ -165,21 +176,22 @@ def main():
         time.sleep(0.8)
         s = stands("bar")
         y = s["area"]["y"] + s["area"]["h"] / 2
-        inside = next((x, y) for x in range(int(s["area"]["x"]) + 300, 1900, 4) if all(not (b["x"] - 5 < x < b["x"] + b["w"] + 5) for b in s["blocks"]))
-        carry(inside, (300, 1000), name="edge")
-        check(config("barPosition") == "bottom" and stands("bar")["area"]["y"] > 900, f"the bar carried to the bottom edge {stands('bar')['area']}")
-        carry((inside[0], stands("bar")["area"]["y"] + 22), (60, 500), let_go=False, name="side")
+        inside = next((x, y) for x in range(int(s["area"]["x"]) + 300, 1900, 4) if all(not (b["x"] - 5 < x < b["x"] + b["w"] + 5) for b in s["blocks"] if b["name"] != "tasks"))
+        across = "bottom" if home == "top" else "top"
+        carry(inside, (300, 1000 if across == "bottom" else 80), name="edge")
+        check(config("barPosition") == across and (stands("bar")["area"]["y"] > 900) == (across == "bottom"), f"the bar carried to the {across} edge {stands('bar')['area']}")
+        carry((inside[0], level()), (60, 500), let_go=False, name="side")
         check(config("barPosition") == "left", "over the left edge it stands there at once")
         to(960, 500)
         time.sleep(0.6)
-        check(config("barPosition") == "bottom", "and over no edge it is back where it was")
+        check(config("barPosition") == across, "and over no edge it is back where it was")
         button("release")
         time.sleep(0.5)
         n = undone()
         for _ in range(n):
             call("desk", "undo")
         time.sleep(1)
-        check(names("bar") == first and config("barSpan") == [0, 100] and config("barPosition") == "top" and config("dockBlocks") == [] and config("barMiddle") == [],
+        check(names("bar") == first and config("barSpan") == [0, 100] and config("barPosition") == home and config("dockBlocks") == [] and config("barMiddle") == [],
               f"Undo walks all of it back ({n} steps) {[x for x in names('bar') if x not in first]} {[x for x in first if x not in names('bar')]} "
               f"{config('barSpan')} {config('barPosition')} {config('dockBlocks')} {config('barMiddle')}")
         call("desk", "done")
