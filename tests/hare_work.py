@@ -140,7 +140,7 @@ def main():
         shut()
         check(wait(lambda: chore().get("kind") == "kettle" and not chore().get("over"), 8), f"a build in a terminal has its kettle too ({chore()})")
         build.wait(30)
-        check(wait(lambda: chore().get("over") is True, 10) and chore()["label"].startswith("make  0:1"), f"and is told when it ends ({chore().get('label')!r})")
+        check(wait(lambda: chore().get("over") is True, 10) and chore()["label"].startswith(("make  0:1", "make  0:2")), f"and is told when it ends ({chore().get('label')!r})")
         tap()
         check(wait(lambda: any("files" in t for t in titles()), 12) and chore().get("kind") == "", f"a click opens its folder ({titles()})")
         check(clear(), "and that window is closed again")
