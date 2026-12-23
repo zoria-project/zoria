@@ -3144,6 +3144,19 @@ GLOAM (58, 60) are outside this count.
      and the others: a repository of its own, vendored here. Your folders, and a curated set that is fetched only when you ask, with
      the author and the licence of each picture shown; only pictures whose licence lets us hand them on. Name, icon and look are shown
      before any code; where the curated set lives and who picks it is the user's to say.
+     **It draws the wallpaper itself** (user, 2026-12-23: "dodaj też tapety animowane i program do tapet specjalnie aby nie trzeba było
+     reloadować shella za każdą tapetą"). Today the shell draws it: another picture is only swapped, but a scene that moves is code of
+     the shell, so a new one means loading the shell again. The program has a part of its own on the background layer, and a living
+     wallpaper (235) is a folder with a description, pictures and a shader: put there, it can be chosen at once, and one that fails
+     takes neither the shell nor the picture before it along. The shell keeps the clicks on the desktop, the widgets and the rabbit,
+     tells the program the preset, the screens and when to rest, and draws the still picture itself when the program is not there.
+     Plasma keeps its own wallpaper, as now.
+     **Where the pictures come from** (user, same day: "źródła do tapet curated tapety"). Sources that can be switched one by one, all
+     off until you ask, with a search and "keep this one": your folders; ZORIA's own set, a signed list with author, licence and
+     checksum; and open collections to look into first: NASA, Wikimedia Commons, the Met, the Art Institute of Chicago, the
+     Rijksmuseum, the Smithsonian, the Wellcome Collection (old medicine and alchemy, for VESPER) and Polona. To be read before any
+     is built in: each one's terms, whether it wants a key, and what it learns about you. Sites whose pictures carry no licence are
+     never in the curated set; an address you paste yourself is yours. Shaders from the web come in only with a licence that allows it.
 234. **Done 2026-12-23. SYSADMIN is a program of its own** (user, 2026-12-22: "admin panel jako oddzielna aplikacja w Cpp również", and
      2026-12-23 on the key: "ta, Meta+, ma otwierać nowego SYSADMINA"). C++ and Qt Widgets, a project of its own
      (`~/Projects/sysadmin`), shipped from `vendor/sysadmin` like STRATA and NOX: tasks as people see them, services, disks,
