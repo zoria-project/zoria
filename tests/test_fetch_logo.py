@@ -135,8 +135,8 @@ class Frames(unittest.TestCase):
         for name in ("VESPER", "GHOST", "REDLINE", "SLAB WORKSPACE"):
             work = Path(tempfile.mkdtemp(prefix="zoria-frame-"))
             (work / "f.jsonc").write_text(frame(name))
-            sock = str(work / "tmux")
             for before in ("true", "seq 60"):                           # also at the bottom of a full terminal, which scrolls
+                sock = str(work / f"tmux-{before[:3]}")                 # its own: the one before may still be closing
                 subprocess.run(["tmux", "-S", sock, "-f", "/dev/null", "new-session", "-d", "-x", "100", "-y", "45",
                                 f"{before}; fastfetch --config {work}/f.jsonc; echo THE-PROMPT; sleep 20"], check=True)
                 screen = ""
