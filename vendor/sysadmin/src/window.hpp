@@ -54,6 +54,9 @@ public:
         if (!ctx.nox.isEmpty()) ctx.tools << "nox" << "zoria-nox";
         ctx.zoria = own("zoria-helper");
         ctx.goTo = [this](const QString& k) { goTo(k); };
+        ctx.room = [this] { return QSize(page->columns(), page->lines()); };
+        refit.setSingleShot(true), refit.setInterval(150);             // the overview's frame is chosen by the room there is
+        connect(&refit, &QTimer::timeout, this, [this] { if (view().key == "overview" && fetched != cats::Tables::fetchOptions(ctx.room())) reload(false); });
         ctx.reload = [this] { reload(true); };
         ctx.set = [this](const QString& k, const QString& v) { ctx.opt[k] = v; table->picked.clear(); reload(false); act(); };
         ctx.note = [this](const QString& s) { note(s); };
@@ -70,7 +73,10 @@ public:
         nativeActions();
         build();
         restyle();
-        apptheme::watch(this, [this](const apptheme::Theme& t) { take(t); restyle(); });
+        apptheme::watch(this, [this](const apptheme::Theme& t) {
+            take(t), restyle();
+            QTimer::singleShot(1500, this, [this] { if (view().key == "overview") reload(false); });      // the preset brings its own fetch, a moment later
+        });
         shortcuts();
         beat.setInterval(1000);
         connect(&beat, &QTimer::timeout, this, [this] { tick(); });
@@ -147,6 +153,7 @@ public:
     bool inTerminal() const { return log->hasFocus() || shell->hasFocus(); }
 
     // ---------------------------------------------------------------- reading a view
+    static QString ownName(QString s) { static const QRegularExpression file("zoria-sysa[a-z]*"); return s.replace(file, "SYSADMIN"); }   // fastfetch says "terminal" by the file's name, cut where the frame ends
     static QString plain(QString s) { static const QRegularExpression esc("\x1b\\[[0-9;?]*[A-Za-z]"); return s.remove(esc); }
     void reload(bool byHand) {
         const cats::View& v = view();
@@ -163,7 +170,7 @@ public:
             if (mine != seq) return;
             loading = false;
             if (v.autoRefresh) again.start(v.autoRefresh);
-            if (v.text) { const QByteArray b = out.toUtf8(); if (b != shown) shown = b, page->clear(), page->feed(b.isEmpty() ? err.toUtf8() : b); return; }
+            if (v.text) { const QByteArray b = (v.key == "overview" ? ownName(out) : out).toUtf8(); if (b != shown) shown = b, page->clear(), page->feed(b.isEmpty() ? err.toUtf8() : b); return; }
             if (v.info) info = v.info(plain(out));
             rows = v.parse ? v.parse(plain(out)) : QList<cats::Row>{};
             rootRead = v.rootQuery && code == 0;
@@ -174,6 +181,7 @@ public:
         QProcessEnvironment e = QProcessEnvironment::systemEnvironment();
         e.insert("LC_ALL", "C.UTF-8");
         p->setProcessEnvironment(e);
+        if (v.key == "overview") fetched = cats::Tables::fetchOptions(ctx.room());
         p->start("sh", {"-c", v.query()});
         if (v.text) shown.clear();
         lay();
@@ -370,6 +378,8 @@ protected:
     QHash<QString, QIcon> icons;
     QList<std::function<void(int)>> waiting;
     QByteArray shown;
+    QString fetched;
+    QTimer refit;
     QString asked, actsAre;
     int seq = 0, beats = 0, updates = -1, logIn = -1, logOut = -1;
     QStackedWidget* stack = new QStackedWidget;
@@ -386,6 +396,7 @@ protected:
     void build() {
         page = new Terminal(this), log = new Terminal(this), shell = new Terminal(this);
         page->setFocusPolicy(Qt::NoFocus);
+        page->fitted = [this] { refit.start(); };
         strip = new Strip(meter), diag = new Diag(meter), side = new Side(meter);
         for (const cats::Cat& c : std::as_const(all)) side->names << c.label;
         side->onCat = [this](int i) { if (i == cat) reload(false); else select(i); focusMain(); };
@@ -1121,7 +1132,8 @@ protected:
     void handView() {
         QStringList s{"SYSADMIN, " + all[cat].label + " / " + view().label};
         if (const Line* l = table->now()) s << "Selected: " + l->cells.join("  |  ") << words->text();
-        if (view().text) s << plain(QString::fromUtf8(shown));
+        if (view().key == "overview") s << page->visibleText();       // drawn with moves of the cursor: as it stands on the screen
+        else if (view().text) s << plain(QString::fromUtf8(shown));
         else if (view().key == "diag") s << diag->words();
         else { QStringList h; for (const auto& c : table->cols) h << c.t; s << h.join("  |  "); for (int i = 0; i < table->lines.size() && i < 40; ++i) s << table->lines[i].cells.join("  |  "); }
         s << "" << "The terminal says:" << log->visibleText();

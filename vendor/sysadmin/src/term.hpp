@@ -124,6 +124,7 @@ protected:
         winsize size{ushort(rows), ushort(cols), 0, 0};
         if (master >= 0)
             ioctl(master, TIOCSWINSZ, &size);
+        if (fitted) fitted();
     }
     void paintEvent(QPaintEvent *) override {
         QPainter p(this);
@@ -309,6 +310,8 @@ public:
     void send(const QByteArray &keys) { if (writer) pending += keys, flush(); }
     bool running() const { return shell.state() != QProcess::NotRunning; }
     int columns() const { return cols; }
+    int lines() const { return rows; }
+    std::function<void()> fitted;                                      // told of its new size
     bool busy() const { const pid_t front = master < 0 ? -1 : tcgetpgrp(master); return running() && front > 0 && front != pid_t(shell.processId()); }   // something else than the shell itself has it
     std::function<void()> inChild;                                     // runs in the program's process before it starts
     bool start(const QString &dir, std::function<void()> done,

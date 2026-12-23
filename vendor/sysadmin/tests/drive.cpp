@@ -108,6 +108,19 @@ int main(int argc, char** argv) {
     script("fakenox", "#!/bin/sh\ncat > '" + bin.path() + "/given'\n");
     qputenv("PATH", (bin.path() + ":" + qEnvironmentVariable("PATH")).toUtf8()), qputenv("ZORIA_SHELL_ROOT", bin.path().toUtf8()), qunsetenv("SYSADMIN_MODELS");
 #endif
+    // the desktop's framed fetch, with made-up facts, only ever in a home made for this test
+    const QString cache = QDir::homePath() + "/.cache/zoria";
+    const bool framed = QDir::homePath().startsWith("/tmp/sa") && !QStandardPaths::findExecutable("fastfetch").isEmpty() && !QFile::exists(cache + "/fetch-frame.jsonc");
+    if (framed) {
+        QDir().mkpath(cache);
+        auto put = [&](const QString& n, const QString& t) { QFile f(cache + "/" + n); f.open(QIODevice::WriteOnly); f.write(t.toUtf8()); };
+        put("logo.txt", "LOGO\nLOGO\nLOGO\nLOGO\n");
+        const QString text = R"({"type":"custom","format":"%1"},)", fact = R"({"type":"custom","format":"\u001b8\u001b[%1A\u001b[9C%2\u001b8"},)";
+        QString all = QString(R"({"logo":{"type":"command-raw","source":"cat '%1/logo.txt'","padding":{"top":0,"right":3}},"display":{"separator":"","disableLinewrap":true},"modules":[)").arg(cache);
+        for (const char* l : {"+----------------------------+", "| Host                       |", "| Shell                      |", "+----------------------------+", " ", "\\u001b[2A\\u001b7"}) all += text.arg(l);
+        put("fetch-frame.jsonc", "// 37 30\n" + all + fact.arg(2).arg("hare") + fact.arg(1).arg("gate") + R"({"type":"custom","format":"\u001b8"}]})");
+        put("fetch.jsonc", R"({"logo":null,"modules":[{"type":"custom","format":"the plain one"}]})");
+    }
     Window w;
     w.resize(1600, 980);
     w.show();
@@ -116,6 +129,24 @@ int main(int argc, char** argv) {
     ok(until([&] { return w.log->visibleText().startsWith("Every action runs here"); }, 3000), "the LOG says what it is for");
     ok(w.all.size() == 9 && label(w).contains("OVERVIEW"), "nine sections, and it opens on the first");
     commands(w);
+    ok(Window::ownName("Term zoria-sysad |") == "Term SYSADMIN |", "as a terminal it is called by its name");
+    if (framed) {
+        auto has = [&](const QString& t) { return until([&] { return w.page->visibleText().contains(t); }); };
+        ok(has("LOGO   | Host   hare                |") && has("LOGO   | Shell  gate                |"), "OVERVIEW draws the desktop's framed fetch, each fact in its place");
+        if (!shots.isEmpty()) shot(w, "framed");
+        const int cell = w.page->width() / w.page->columns();
+        auto wide = [&](int cols, int high) { w.page->setFixedSize(cols * cell + 24 + cell, high); };
+        wide(32, 400);
+        ok(until([&] { const QString t = w.page->visibleText(); return t.contains("| Host   hare                |") && !t.contains("LOGO"); }), "in a narrower window it goes without the logo");
+        wide(20, 400);
+        ok(has("the plain one") && !w.page->visibleText().contains("hare"), "narrower than the frame, the plain one");
+        wide(60, 90);
+        QTest::qWait(400);
+        ok(has("the plain one"), "and too low for it, too");
+        w.page->setMinimumSize(0, 0), w.page->setMaximumSize(QWIDGETSIZE_MAX, QWIDGETSIZE_MAX);
+        ok(has("LOGO   | Host   hare"), "with room again, the whole one");
+        QFile::remove(cache + "/fetch-frame.jsonc"), QFile::remove(cache + "/fetch.jsonc");
+    }
     ok(until([&] { return w.page->visibleText().size() > 40; }), "the overview has something to say");
     QTest::qWait(1200);
     shot(w, "overview");

@@ -51,6 +51,7 @@ struct Ctx {                                                          // what th
     QString user, zoria, nox;                                         // zoria: the desktop's helper program, nox: the program; empty without them
     std::function<void(const QString&)> goTo, note;
     std::function<void()> reload;
+    std::function<QSize()> room;                                      // the columns and lines a view of text has
     std::function<void(const QString&, const QString&)> set;
     std::function<void(const QJsonObject&)> tellNox;
     std::function<void()> sleepLock;
@@ -128,6 +129,22 @@ class Tables {
 public:
     static inline QString folder;                                     // the folder the desktop's settings name
     static QString modelDir() { return qEnvironmentVariable("SYSADMIN_MODELS", folder.isEmpty() ? QDir::homePath() + "/models" : folder); }
+    // The desktop's fetch for a screen this big: the framed one, whose first line says how many columns it needs, with the
+    // logo and without, else the plain one, else fastfetch's own. The options, and the file they name ($F) on a second line.
+    static QString fetchOptions(QSize room) {
+        const QString dir = QDir::homePath() + "/.cache/zoria/";
+        QFile f(dir + "fetch-frame.jsonc");
+        if (f.open(QIODevice::ReadOnly)) {
+            static const QRegularExpression needs("^// ([1-9]\\d{0,3}) ([1-9]\\d{0,3})\\s*$");
+            const auto m = needs.match(QString::fromUtf8(f.readLine(64)));
+            // it draws all its lines, then goes back up to each place: on a screen too low for them it would fall apart
+            int lines = 0;
+            for (const QJsonValue& x : QJsonDocument::fromJson(f.readAll())["modules"].toArray()) { if (x["type"].toString() != "custom" || x["format"].toString().contains("\x1b\x37")) break; ++lines; }
+            if (m.hasMatch() && lines && room.height() > lines + 1)
+                for (int i : {1, 2}) if (room.width() >= m.captured(i).toInt()) return QString(" --config \"$F\"") + (i == 2 ? " --logo none" : "") + "\n" + f.fileName();
+        }
+        return QFileInfo(dir + "fetch.jsonc").isReadable() ? " --config \"$F\"\n" + dir + "fetch.jsonc" : QString("\n");
+    }
     explicit Tables(Ctx& ctx) : c(ctx) {}
     QList<Cat> all() {
         return {overview(), {"system", "SYSTEM", units() << kernel() << logs()}, processes(), {"storage", "STORAGE", disks() << snapshots()}, {"compute", "COMPUTE", containers() + virt() + models()},
@@ -147,11 +164,11 @@ private:
     Cat overview() {
         View v;
         v.key = "overview", v.label = "OVERVIEW", v.text = true;
-        v.query = [] {
-            const QString f = QDir::homePath() + "/.cache/zoria/fetch.jsonc";       // the desktop's own fetch, while it keeps one
+        v.query = [this] {
+            const QString options = fetchOptions(c.room ? c.room() : QSize());
             // from your own shell, not from here: fastfetch calls whatever started it "Shell"
             return QString("command -v fastfetch >/dev/null || { uname -a; uptime; echo; echo 'fastfetch would say more: it is not installed'; exit 0; }; export F=%1; "
-                           "if [ -r \"$F\" ]; then c='fastfetch --pipe false --config \"$F\"; true'; else c='fastfetch --pipe false; true'; fi; \"${SHELL:-/bin/sh}\" -c \"$c\" 2>/dev/null").arg(q(f));
+                           "\"${SHELL:-/bin/sh}\" -c 'command fastfetch --pipe false%2; true' 2>/dev/null").arg(q(options.section('\n', 1)), options.section('\n', 0, 0));
         };
         v.global = {one("FAILED UNITS", "systemctl --failed --no-pager; systemctl --user --failed --no-pager"), one("UPTIME", "uptime"), one("WHO", "who"),
                     iff([] { return qEnvironmentVariable("XDG_CURRENT_DESKTOP").contains("KDE"); }, sure(one("RESTART PLASMASHELL", "systemctl --user restart plasma-plasmashell.service")))};
