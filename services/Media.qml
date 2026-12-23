@@ -91,11 +91,12 @@ Singleton {
     property string art: ""
     // The picture a player names, or, for one that says which file plays and names no picture, the one found for
     // that file (scripts/cover-art.sh: inside the file, else cover.jpg and the like beside it).
+    function plain(s) { try { return decodeURIComponent(s) } catch (e) { return s } }          // a bare % in a name is a name still
     readonly property string localFile: {
         if (!hasPlayer) return ""
         const meta = active.metadata || ({})
         const url = String(meta["xesam:url"] || "")
-        return url.indexOf("file://") === 0 ? decodeURIComponent(url.slice(7)) : url.indexOf("/") === 0 ? url : ""
+        return url.indexOf("file://") === 0 ? plain(url.slice(7)) : url.indexOf("/") === 0 ? url : ""
     }
     property string foundArt: ""               // for foundFor only
     property string foundFor: ""

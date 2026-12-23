@@ -66,8 +66,7 @@
     "config.typewriter": false,
     "config.iconStyle": "gray",
     "config.presetWallpaper": "brass-workshop-quiet.png",
-    "config.edgeLight": "#8b8b93",
-    "theme.edgeLight": "#b8ad8a",
+    "config.edgeLight": "#b8ad8a",
     "config.terminalPalette": "shell"
   }
 }

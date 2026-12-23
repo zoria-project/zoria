@@ -103,7 +103,7 @@ Item {
                         readonly property bool held: modelData.k === "shift" && root.shift
                         width: modelData.w * (root.width - 9 * root.gap) / 10 + (modelData.w - 1) * root.gap
                         height: root.keyH
-                        color: on ? Theme.accent : held ? Qt.tint(Theme.bg, Qt.rgba(1, 1, 1, 0.22)) : Qt.tint(Theme.bg, Qt.rgba(1, 1, 1, 0.09))
+                        color: on ? Theme.accent : held ? Theme.raised(0.22) : Theme.raised(0.09)
                         Text {
                             anchors.centerIn: parent
                             textFormat: Text.PlainText

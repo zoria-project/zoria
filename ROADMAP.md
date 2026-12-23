@@ -3120,6 +3120,13 @@ GLOAM (58, 60) are outside this count.
      Hyprland or Wayfire; on labwc and KDE the name by the pointer is all there is. Wayfire keeps Esc from everyone during a drag, so
      the key is bound for that long. Hyprland does not say whether a window took the file: over a window the launcher closes, also
      when the program refused it. Tests: `tests/launcher_drag.py` (Wayfire), `tests/test_helper.py`; Hyprland was checked by hand.
+230. **Three things Wayfire already does and ZORIA did not ask for** (the user picked, 2026-12-23).
+     **Done:** a sandboxed program (Flatpak, anything behind the security context) no longer reaches the protocols that read the
+     clipboard, take pictures of the screen, type or move windows; the portals stay its way to them.
+     **Open:** a switch, off by default, with which a window that opens while you type waits. Wayfire's own `focus-steal-prevent` did
+     not hold the keyboard for a newly opened window in the test of 2026-12-23, so it needs another way.
+     **Open, help wanted:** `preserve-output` puts windows back on a monitor that was unplugged and comes back. It needs somebody
+     with a second monitor to try it. Tests: `tests/wayfire_guard.py`, `tests/test_adapters.py`.
 231. **CIRRUS: glass that bends light** (user, 2026-12-23: "zrobić true glass dla cirrusa z załamaniem bardziej przestrzenny"). The panes
      of CIRRUS refract what is behind them at their edges and have a thickness, instead of only blurring it. Mockup first. To be found
      out: Wayfire blurs a whole surface by a namespace rule and has no refraction, so this is a plugin of our own (as zoria-deco is),

@@ -75,7 +75,7 @@ Canvas {
             return
         }
 
-        ctx.fillStyle = root.barColor
+        ctx.fillStyle = style === "radial" ? Theme.accent : root.barColor
         for (let i = 0; i < n; i++) {
             const val = Math.min(1, Math.pow(sample(v, i, n) * gain, 0.85))
             const h = Math.max(1, val * (half - 2))

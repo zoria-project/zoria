@@ -1327,7 +1327,7 @@ PanelWindow {
                                     visible: classicRow.modelData.kind !== "app"
                                     text: classicRow.modelData.kind === "back" ? "‹" : "▸"
                                     font.bold: true
-                                    color: classicRow.selected ? Theme.onAccent : Theme.fgDim
+                                    color: root.glassStart ? root.paneInk : classicRow.selected ? Theme.onAccent : Theme.fgDim
                                 }
                                 Txt {
                                     Layout.fillWidth: true
@@ -1419,7 +1419,12 @@ PanelWindow {
                                 }
                                 Keys.onReleased: ev => root.carry.keyUp(ev)
                                 Keys.onPressed: ev => {
-                                    if (ev.key === Qt.Key_Escape) { Ui.launcher = false; ev.accepted = true }
+                                    if (ev.key === Qt.Key_Escape) {
+                                        if (root.classicHome && root.selectedCategory !== "") root.selectedCategory = ""
+                                        else if (root.classicHome && root.allPrograms) root.allPrograms = false
+                                        else Ui.launcher = false
+                                        ev.accepted = true
+                                    }
                                     else if (ev.key === Qt.Key_Backspace && text === "" && root.folder !== "") { root.leaveFolder(); ev.accepted = true }
                                     else if (ev.key === Qt.Key_Tab) { root.complete(); ev.accepted = true }
                                     else if (ev.key === Qt.Key_Down) {
@@ -1438,7 +1443,7 @@ PanelWindow {
                             Txt {
                                 id: searchGlyph
                                 text: "⌕"
-                                color: Theme.fgDim
+                                color: root.glassStart ? root.paneInk : Theme.fgDim
                                 font.pixelSize: Theme.fontNormal
                                 height: parent.height
                             }

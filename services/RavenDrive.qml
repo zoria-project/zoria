@@ -40,8 +40,10 @@ Singleton {
         pairProc.command = ["sh", script, "pair", String(id), String(name || "RAVEN")]
         pairProc.running = true
     }
+    property bool again: false          // switched while the last switch was being done
     function apply() {
         if (!keeper) return
+        if (ctl.running) { again = true; return }
         ctl.command = ["sh", script, Config.ravenDrive ? "start" : "stop"]
         ctl.running = true
     }
@@ -51,6 +53,7 @@ Singleton {
 
     Process {
         id: ctl
+        onExited: if (root.again) { root.again = false; Qt.callLater(root.apply) }
         stdout: StdioCollector {
             onStreamFinished: {
                 const t = text.trim()

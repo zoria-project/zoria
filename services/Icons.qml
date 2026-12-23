@@ -52,7 +52,8 @@ Singleton {
     function monoThemed(source) {
         const s = String(source || "")
         if (s.indexOf("file://") !== 0) return true                 // Qt's own lookup: the desktop's theme
-        const path = decodeURIComponent(s.slice(7).split("?")[0])
+        let path = s.slice(7).split("?")[0]
+        try { path = decodeURIComponent(path) } catch (e) {}
         return monoDirs.some(d => path.indexOf(d) === 0)
     }
 

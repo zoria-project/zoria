@@ -9,6 +9,7 @@ Canvas {
     property color lineColor: Theme.fg
 
     onValuesChanged: requestPaint()
+    onLineColorChanged: requestPaint()
     onWidthChanged: requestPaint()
     onHeightChanged: requestPaint()
 
@@ -25,7 +26,7 @@ Canvas {
         ctx.beginPath()
         for (let i = 0; i < v.length; i++) {
             const x = i * stepX
-            const y = height - 1 - (Math.min(v[i], max) / max) * (height - 2)
+            const y = height - 1 - (Math.max(0, Math.min(v[i], max)) / max) * (height - 2)
             if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y)
         }
         ctx.stroke()

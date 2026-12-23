@@ -759,6 +759,7 @@ static int monoIcons(std::string theme) {
     if (theme.empty()) theme = currentTheme();
     std::string safe = theme;
     std::replace(safe.begin(), safe.end(), '/', '_');
+    if (safe == "." || safe == "..") safe = "_";
     std::string cache = env("XDG_CACHE_HOME", home() + "/.cache") + "/zoria/mono-icons/" + safe;
     std::error_code ec;
     fs::create_directories(cache, ec);
@@ -819,9 +820,9 @@ static std::vector<std::pair<std::string, std::string>> parseSeen(const std::str
                 if (e == 'u' && i + 4 < text.size()) {
                     uint32_t cp = uint32_t(strtoul(text.substr(i + 1, 4).c_str(), nullptr, 16));
                     i += 4;
-                    if (cp >= 0xD800 && cp < 0xDC00 && text.compare(i + 1, 2, "\\u") == 0) {
+                    if (cp >= 0xD800 && cp < 0xDC00 && i + 6 < text.size() && text.compare(i + 1, 2, "\\u") == 0) {
                         uint32_t lo = uint32_t(strtoul(text.substr(i + 3, 4).c_str(), nullptr, 16));
-                        cp = 0x10000 + ((cp - 0xD800) << 10) + (lo - 0xDC00);
+                        cp = lo >= 0xDC00 && lo < 0xE000 ? 0x10000 + ((cp - 0xD800) << 10) + (lo - 0xDC00) : 0xFFFD;
                         i += 6;
                     }
                     if (cp < 0x80) s += char(cp);

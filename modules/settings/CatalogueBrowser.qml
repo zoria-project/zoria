@@ -31,6 +31,7 @@ Column {
         if (!more) { page = 0; items = [] }
         status = "asking the catalogue…"
         lister.more = !!more
+        lister.said = ""
         lister.command = ["sh", Quickshell.shellPath("scripts/catalogue.sh"), "list", kind, sort, String(page), words]
         lister.running = true
     }
@@ -38,6 +39,7 @@ Column {
         if (installer.running || !item.link) return
         busyId = String(item.id)
         status = "downloading " + item.name + "…"
+        installer.out = ""; installer.said = ""
         installer.command = ["sh", Quickshell.shellPath("scripts/catalogue.sh"), "install", kind, item.link, item.file]
         installer.running = true
     }
@@ -69,7 +71,8 @@ Column {
         property string said: ""
         stdout: StdioCollector { onStreamFinished: installer.out = text }
         stderr: StdioCollector { onStreamFinished: installer.said = text.trim().split("\n").pop() }
-        onExited: code => {
+        onExited: code => Qt.callLater(() => installer.ended(code))          // after its words were read
+        function ended(code) {
             const names = installer.out.split("\n").filter(l => l.indexOf("installed\t") === 0).map(l => l.slice(10))
             if (code === 0 && names.length) {
                 const m = Object.assign({}, root.done); m[root.busyId] = names.join(", "); root.done = m

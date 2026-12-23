@@ -157,8 +157,10 @@ FloatingPanel {
                                 hoverEnabled: true
                                 enabled: !!root.p && root.p.canSeek
                                 cursorShape: Qt.PointingHandCursor
-                                onPressed: m => root.seekTo(m.x / width)
-                                onPositionChanged: m => { if (pressed) root.seekTo(m.x / width) }
+                                preventStealing: true
+                                function at(x) { return width > 0 ? Math.max(0, Math.min(1, x / width)) : 0 }
+                                onPressed: m => root.seekTo(at(m.x))
+                                onPositionChanged: m => { if (pressed) root.seekTo(at(m.x)) }
                             }
                         }
                         Txt { text: root.p ? Media.fmtTime(Media.len) : "0:00"; font.pixelSize: Theme.fontSmall; color: Theme.fgDim }

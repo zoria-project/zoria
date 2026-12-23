@@ -83,8 +83,8 @@ bool makeDirs(const std::string& path) {
     if (path.empty()) return false;
     std::string cur;
     for (auto& part : split(path, '/')) {
-        cur += "/" + part;
-        if (part.empty()) continue;
+        if (part.empty()) { if (cur.empty()) cur = "/"; continue; }
+        cur += (cur.empty() || cur.back() == '/' ? "" : "/") + part;
         if (mkdir(cur.c_str(), 0755) != 0 && errno != EEXIST) return false;
     }
     return true;
@@ -93,12 +93,14 @@ bool makeDirs(const std::string& path) {
 bool writeFileAtomic(const std::string& path, const std::string& content) {
     auto slash = path.rfind('/');
     if (slash != std::string::npos) makeDirs(path.substr(0, slash));
-    std::string tmp = path + ".tmp";
+    std::string tmp = path + "." + std::to_string(getpid()) + ".tmp";          // two writers at once never share it
     int fd = open(tmp.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
     if (fd < 0) return false;
     bool ok = sendAll(fd, content);
     close(fd);
-    return ok && rename(tmp.c_str(), path.c_str()) == 0;
+    if (ok && rename(tmp.c_str(), path.c_str()) == 0) return true;
+    unlink(tmp.c_str());
+    return false;
 }
 
 bool exists(const std::string& path) {

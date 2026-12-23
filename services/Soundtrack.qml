@@ -19,7 +19,8 @@ Singleton {
 
     readonly property string app: {
         const id = Windows.activeId
-        const cls = id ? (Windows.classes[id] || "") : ""
+        const own = Compositor.nativeSession && id ? Windows.windows.find(w => w.id === id) : null
+        const cls = own ? String(own.cls || "") : id ? (Windows.classes[id] || "") : ""
         return cls && Windows.ignored.indexOf(cls) < 0 ? cls : ""
     }
 

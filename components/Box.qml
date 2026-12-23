@@ -103,7 +103,7 @@ Rectangle {
         onPaint: {
             const ctx = getContext("2d")
             ctx.clearRect(0, 0, width, height)
-            if (!root.gradientEdge) return
+            if (!root.gradientEdge || width <= 0 || height <= 0) return
             const g = ctx.createLinearGradient(0, 0, width, height)
             g.addColorStop(0, Config.borderGradient[0]); g.addColorStop(1, Config.borderGradient[1])
             ctx.strokeStyle = g; ctx.lineWidth = Math.max(1, Theme.border)

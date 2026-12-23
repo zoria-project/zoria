@@ -26,7 +26,7 @@ Item {
     property bool focused: false
     property real u: 1
     property real labelSize: 30 * u
-    property color fill: Qt.tint(Theme.bg, Qt.rgba(1, 1, 1, 0.09))
+    property color fill: Theme.raised(0.09)
     readonly property color ink: lit ? Theme.onAccent : Theme.fg
     default property alias content: extra.data
 

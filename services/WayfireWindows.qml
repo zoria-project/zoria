@@ -22,6 +22,8 @@ Scope {
 
     function onFront(w) {
         if (!known || !w) return true
+        const live = ToplevelManager.toplevels.values
+        if (lastOnFront.size > 2 * live.length + 8) for (const x of Array.from(lastOnFront.keys())) if (live.indexOf(x) < 0) lastOnFront.delete(x)
         const app = String(w.appId)
         const key = app + "\n" + String(w.title)
         if (front[key] === true) { lastOnFront.set(w, true); return true }

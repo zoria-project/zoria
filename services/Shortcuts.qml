@@ -169,7 +169,9 @@ Singleton {
         KPackageStructure: "KWin/Script"
     }, null, 2)
 
+    property bool again: false          // bound anew while the last ones were being written
     function install() {
+        if (writer.running) { again = true; return }
         if (Compositor.nativeSession) {
             writer.command = (Compositor.hyprland || Compositor.wayfire)
                 ? [Quickshell.shellPath("bin/zoria-helper"), "apply", "shortcuts", JSON.stringify(binds)]
@@ -192,6 +194,7 @@ Singleton {
     Timer { id: writeTimer; interval: 500; onTriggered: { root.installed = true; root.install() } }
     Process {
         id: writer
+        onExited: if (root.again) { root.again = false; Qt.callLater(root.install) }
         stdout: StdioCollector { onStreamFinished: root.status = text.trim() }
         stderr: StdioCollector { onStreamFinished: if (text.trim() !== "") root.status = text.trim() }
     }

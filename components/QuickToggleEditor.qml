@@ -27,7 +27,6 @@ ColumnLayout {
             font.pixelSize: Theme.fontSmall
             selectByMouse: true
             clip: true
-            onAccepted: parent.accepted()
             onEditingFinished: parent.accepted()
             Txt { visible: field.text === "" && !field.activeFocus; text: parent.parent.placeholder; color: Theme.fgFaint; font.pixelSize: Theme.fontSmall }
         }
@@ -75,21 +74,21 @@ ColumnLayout {
                         text: row.item ? row.item.title : ""
                         onAccepted: QuickToggles.setTitle(row.modelData, text)
                     }
-                    Btn { label: row.item && row.item.shown !== false ? "ON" : "OFF"; active: row.item && row.item.shown !== false; fontSize: 9; onClicked: QuickToggles.toggle(row.modelData) }
-                    Btn { visible: row.item && !row.item.builtin; label: "DELETE"; danger: true; confirm: true; fontSize: 9; onClicked: QuickToggles.remove(row.modelData) }
+                    Btn { label: row.item && row.item.shown !== false ? "ON" : "OFF"; active: !!row.item && row.item.shown !== false; fontSize: 9; onClicked: QuickToggles.toggle(row.modelData) }
+                    Btn { visible: !!row.item && !row.item.builtin; label: "DELETE"; danger: true; confirm: true; fontSize: 9; onClicked: QuickToggles.remove(row.modelData) }
                 }
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: 4
                     Txt { text: "ROW " + ((row.item ? row.item.row : 0) + 1); color: Theme.fgDim; font.pixelSize: 10 }
-                    Btn { label: "−"; fontSize: 9; enabled: row.item && row.item.row > 0; onClicked: QuickToggles.shift(row.modelData, "row", -1) }
+                    Btn { label: "−"; fontSize: 9; enabled: !!row.item && row.item.row > 0; onClicked: QuickToggles.shift(row.modelData, "row", -1) }
                     Btn { label: "+"; fontSize: 9; onClicked: QuickToggles.shift(row.modelData, "row", 1) }
                     Txt { text: "COL " + ((row.item ? row.item.column : 0) + 1); color: Theme.fgDim; font.pixelSize: 10 }
-                    Btn { label: "−"; fontSize: 9; enabled: row.item && row.item.column > 0; onClicked: QuickToggles.shift(row.modelData, "column", -1) }
-                    Btn { label: "+"; fontSize: 9; enabled: row.item && row.item.column < QuickToggles.columns - 1; onClicked: QuickToggles.shift(row.modelData, "column", 1) }
+                    Btn { label: "−"; fontSize: 9; enabled: !!row.item && row.item.column > 0; onClicked: QuickToggles.shift(row.modelData, "column", -1) }
+                    Btn { label: "+"; fontSize: 9; enabled: !!row.item && row.item.column < QuickToggles.columns - 1; onClicked: QuickToggles.shift(row.modelData, "column", 1) }
                     Txt { text: "SPAN " + (row.item ? row.item.span : 1); color: Theme.fgDim; font.pixelSize: 10 }
-                    Btn { label: "−"; fontSize: 9; enabled: row.item && row.item.span > 1; onClicked: QuickToggles.shift(row.modelData, "span", -1) }
-                    Btn { label: "+"; fontSize: 9; enabled: row.item && row.item.column + row.item.span < QuickToggles.columns; onClicked: QuickToggles.shift(row.modelData, "span", 1) }
+                    Btn { label: "−"; fontSize: 9; enabled: !!row.item && row.item.span > 1; onClicked: QuickToggles.shift(row.modelData, "span", -1) }
+                    Btn { label: "+"; fontSize: 9; enabled: !!row.item && row.item.column + row.item.span < QuickToggles.columns; onClicked: QuickToggles.shift(row.modelData, "span", 1) }
                     Item { Layout.fillWidth: true }
                 }
             }

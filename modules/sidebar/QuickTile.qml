@@ -26,7 +26,7 @@ Rectangle {
     Accessible.role: Accessible.CheckBox
     Accessible.name: title
     Accessible.checked: on
-    Keys.onPressed: ev => { if (ev.key === Qt.Key_Space || ev.key === Qt.Key_Return) { root.clicked(); ev.accepted = true } }
+    Keys.onPressed: ev => { if (!ev.isAutoRepeat && (ev.key === Qt.Key_Space || ev.key === Qt.Key_Return || ev.key === Qt.Key_Enter)) { root.clicked(); ev.accepted = true } }
 
     Rectangle {
         id: disc
@@ -76,7 +76,7 @@ Rectangle {
     }
     Rectangle {
         anchors.fill: parent; anchors.margins: 1
-        radius: root.radius - 1
+        radius: Math.max(0, root.radius - 1)
         color: "transparent"
         border.width: 1; border.color: Theme.accent
         visible: root.activeFocus

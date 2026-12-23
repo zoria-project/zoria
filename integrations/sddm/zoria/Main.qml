@@ -13,8 +13,8 @@ Rectangle {
 
     readonly property bool textMode: config.layout === "console"
     readonly property string face: textMode ? config.monoFont : config.font
-    readonly property int radius: textMode ? 0 : parseInt(config.radius)
-    readonly property int line: Math.max(1, parseInt(config.borderWidth))
+    readonly property int radius: textMode ? 0 : (parseInt(config.radius) || 0)
+    readonly property int line: Math.max(1, parseInt(config.borderWidth) || 1)
     readonly property int unit: Math.max(14, Math.round(height / 54))        // 20 px at 1080p
     function label(s) { return textMode ? s.toUpperCase() : s }
 
@@ -41,7 +41,7 @@ Rectangle {
     }
     function sessionName(i) {
         // the model has no "get": a hidden Repeater exposes the names
-        return i >= 0 && i < sessionNames.count ? sessionNames.itemAt(i).name : ""
+        return i >= 0 && i < sessionNames.count && sessionNames.itemAt(i) ? sessionNames.itemAt(i).name : ""
     }
     Repeater { id: sessionNames; model: sessionModel; Item { required property string name; visible: false } }
     Repeater { id: userNames; model: userModel; Item { required property string name; visible: false } }

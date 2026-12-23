@@ -43,7 +43,7 @@ Item {
         close()
     }
     function step(d) {
-        if (moving) { subCurrent = (Math.max(0, subCurrent + d) + places) % places; return }
+        if (moving) { subCurrent = subCurrent < 0 ? (d > 0 ? 0 : places - 1) : (subCurrent + d + places) % places; return }
         armed = ""
         let r = current < 0 ? (d > 0 ? -1 : 0) : current
         for (let n = 0; n < order.length; n++) { r = (r + d + order.length) % order.length; if (acts[order[r]].enabled) break }

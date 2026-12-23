@@ -40,7 +40,7 @@ Rectangle {
         Text {
             width: parent.width
             textFormat: root.aside !== "" ? Text.StyledText : Text.PlainText
-            text: root.aside !== "" ? esc(root.text) + "<font color='" + (mouse.containsMouse ? Theme.onAccent : Theme.fgDim) + "'>&nbsp;&nbsp;&nbsp;" + esc(root.aside) + "</font>"
+            text: root.aside !== "" ? esc(root.text) + "<font color='" + (mouse.containsMouse ? Theme.onAccent : Theme.fgDim) + "'>&nbsp;&nbsp;&nbsp;" + esc(root.aside) + "</font>" + (root.busy ? "&nbsp;&nbsp;…" : "")
                 : root.text + (root.busy ? "  …" : "")
             elide: Text.ElideRight
             color: mouse.containsMouse ? Theme.onAccent : Theme.fg

@@ -34,7 +34,7 @@ Table read(const std::string& root) {
     Table out;
     std::string text;
     for (auto& d : listDir(root)) {
-        if (d.empty() || !std::all_of(d.begin(), d.end(), ::isdigit)) continue;
+        if (d.empty() || d.size() > 9 || !std::all_of(d.begin(), d.end(), [](unsigned char c) { return isdigit(c); })) continue;
         Proc p;
         if (!readFile(root + "/" + d + "/stat", text) || !parseStat(text, p)) continue;
         if (!readFile(root + "/" + d + "/statm", text)) continue;
@@ -85,6 +85,7 @@ std::unordered_map<int, int> parseSsCounts(const std::string& text) {
     for (auto& line : split(text, '\n')) {
         std::vector<int> seen;
         for (std::sregex_iterator it(line.begin(), line.end(), pidRe), end; it != end; ++it) {
+            if ((*it)[1].length() > 9) continue;
             int pid = std::stoi((*it)[1]);
             if (std::find(seen.begin(), seen.end(), pid) == seen.end()) { seen.push_back(pid); out[pid]++; }
         }

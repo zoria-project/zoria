@@ -96,8 +96,8 @@ else
     echo "build-apps.sh: zoria-weles needs fuse3 for its windows as files (sudo pacman -S --needed fuse3)" >&2
     zoria=
 fi
-(CXXFLAGS="${CXXFLAGS:-} -DWELES_HOME_ZORIA" target=weles-plain build weles Qt6Widgets Qt6Network ncursesw)
-plain=$?
+plain=0
+(CXXFLAGS="${CXXFLAGS:-} -DWELES_HOME_ZORIA" target=weles-plain build weles Qt6Widgets Qt6Network ncursesw) || plain=1
 if [ -n "$zoria" ]; then wait "$zoria" || exit 1; fi
 [ "$plain" = 0 ] || exit 1
 if { [ -z "$only" ] || [ "$only" = weles ]; } && [ -x "$out/zoria-weles" ]; then

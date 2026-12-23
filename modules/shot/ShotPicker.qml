@@ -41,13 +41,15 @@ Scope {
             WlrLayershell.layer: WlrLayer.Overlay
             WlrLayershell.keyboardFocus: ShotPick.active && first ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
+            property string pressedIn: ""
             function clipped(w) {
                 const x = Math.max(0, w.x), y = Math.max(0, w.y)
                 return Qt.rect(x, y, Math.min(width, w.x + w.w) - x, Math.min(height, w.y + w.h) - y)
             }
             function windowAt(x, y) {                           // of those that hold the point, the smallest (as in the scanner)
                 let best = null
-                for (const w of mine) if (x >= w.x && x < w.x + w.w && y >= w.y && y < w.y + w.h && (!best || w.w * w.h < best.w * best.h)) best = w
+                const over = (a, b) => a.front !== undefined && b.front !== undefined ? a.front < b.front : a.w * a.h < b.w * b.h          // the one on top, when that is known
+                for (const w of mine) if (x >= w.x && x < w.x + w.w && y >= w.y && y < w.y + w.h && (!best || over(w, best))) best = w
                 return best
             }
             function send(kind, r) {
@@ -112,11 +114,12 @@ Scope {
                 onExited: if (!win.dragging) win.hot = null
                 onPressed: m => {
                     look(m)
+                    win.pressedIn = ShotPick.mode
                     if (m.button === Qt.RightButton) { ShotPick.cancel(); return }
                     if (ShotPick.mode === "area") { win.from = Qt.point(m.x, m.y); win.area = Qt.rect(m.x, m.y, 0, 0); win.dragging = true }
                 }
                 onReleased: m => {
-                    if (m.button !== Qt.LeftButton) return
+                    if (m.button !== Qt.LeftButton || win.pressedIn !== ShotPick.mode) return          // the kind was switched in the middle of a drag
                     if (ShotPick.mode !== "area") { win.take(); return }
                     if (!win.dragging) return
                     win.dragging = false

@@ -27,7 +27,7 @@ Column {
                 font.family: Theme.font
                 clip: true
                 selectByMouse: true
-                Text { anchors.fill: parent; visible: !location.text && !location.activeFocus; text: "Plugin folder path"; color: Theme.fgDim }
+                Text { anchors.fill: parent; visible: !location.text && !location.activeFocus; text: "Plugin folder path"; color: Theme.fgDim; font.family: Theme.font }
             }
         }
         Btn { label: "Install folder"; onClicked: Plugins.install(location.text) }

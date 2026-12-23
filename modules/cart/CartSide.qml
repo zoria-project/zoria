@@ -19,7 +19,7 @@ Rectangle {
     signal change(int index, int by)
 
     width: 520 * u
-    color: Qt.tint(Qt.darker(Theme.bg, 1.9), Qt.rgba(0, 0, 0, 0.25))
+    color: Theme.lightInk ? Qt.tint(Qt.darker(Theme.bg, 1.9), Qt.rgba(0, 0, 0, 0.25)) : Theme.bgAlt
     // a hair of the accent along the inner edge
     Rectangle { width: Math.max(2, 3 * root.u); height: parent.height; color: Theme.accent }
     MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons }      // clicks here do not reach the tiles below

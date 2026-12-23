@@ -1251,8 +1251,12 @@ FloatingPanel {
                                     choices: row.searchPicker ? row.pickerValues : []
                                     value: row.value
                                     dirty: row.dirty
-                                    onEdited: nextValue => Settings.set(row.item, nextValue)
-                                    onResetRequested: Settings.reset(row.item)
+                                    onEdited: nextValue => {
+                                        if (row.item.type === "icon") Settings.chooseIcons(nextValue)
+                                        else if (row.item.type === "shellicon") Settings.chooseShellIcons(nextValue)
+                                        else Settings.set(row.item, nextValue)
+                                    }
+                                    onResetRequested: Settings.restore(row.item)
                                 }
                             }
                         }

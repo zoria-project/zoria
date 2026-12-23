@@ -1106,7 +1106,7 @@ int main(const std::vector<std::string>& args) {
                     for (auto& as : v["assets"].a) {
                         const std::string name = as["name"].str(), url = as["browser_download_url"].str();
                         // only what pacman installs, and only from GitHub's own release addresses
-                        if (endsWith(name, ".pkg.tar.zst") && startsWith(url, "https://github.com/") && url.find_first_of(" \t\n'\"\\$`;|&<>") == std::string::npos)
+                        if (endsWith(name, ".pkg.tar.zst") && name[0] != '.' && name[0] != '-' && name.find_first_of("/|\\'\"$`") == std::string::npos && startsWith(url, "https://github.com/") && url.find_first_of(" \t\n'\"\\$`;|&<>") == std::string::npos)
                             printf("%s\t%s\t%s\n", cell(v["tag_name"].str()).c_str(), cell(name).c_str(), url.c_str());
                     }
                 }

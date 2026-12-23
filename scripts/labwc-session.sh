@@ -11,6 +11,7 @@ root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 # like session.sh it publishes into your user's systemd and D-Bus environment: never inside a test (only a container's
 # throwaway user may run it, tests/package_container.sh)
 [ -z "${ZORIA_TEST:-}" ] || { echo "labwc-session.sh: inside a test; refusing" >&2; exit 1; }
+export ZORIA_COMPOSITOR=labwc                    # before the session is taken: it is labwc that has to stay alive
 . "$root/scripts/session-common.sh"
 zoria_session_init || { echo "No display or already supervised" >&2; exit 1; }
 # Preserve stable roots before selecting the session profile (never recurse).

@@ -129,8 +129,8 @@ BarPopup {
                         readonly property bool isSelected: modelData.toDateString() === root.selected.toDateString()
                         readonly property bool busy: { Agenda.events; return Agenda.busy(modelData) }
                         readonly property bool owes: !!root.owed[Journal.dateKey(modelData)]      // a task of yours still open that day
-                        width: 36
-                        height: 28
+                        width: Theme.px(36)
+                        height: Theme.px(28)
                         radius: Theme.tonal ? 8 : 0
                         color: isToday ? Theme.accent : (dayMouse.containsMouse ? Theme.bgRaised : "transparent")
                         border.width: isToday ? 0 : (isSelected ? 1 : dayMouse.containsMouse ? 1 : 0)
@@ -272,7 +272,7 @@ BarPopup {
             label: "OPEN IN STRATA"
             flat: true
             fontSize: 10
-            onClicked: Journal.openDay(root.selectedKey)
+            onClicked: { Journal.openDay(root.selectedKey); Ui.popup = "" }
         }
     }
 }

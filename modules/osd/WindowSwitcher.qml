@@ -152,7 +152,7 @@ PanelWindow {
                     anchors.rightMargin: 8
                     anchors.verticalCenter: parent.verticalCenter
                     elide: Text.ElideRight
-                    text: String(item.modelData.id.title || root.nameOf(item.modelData))
+                    text: String((item.modelData.id && item.modelData.id.title) || root.nameOf(item.modelData))
                     color: item.chosen ? Theme.onAccent : Theme.fg
                     font.bold: item.chosen
                     opacity: Windows.isMinimized(item.modelData.id) && !item.chosen ? 0.6 : 1

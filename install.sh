@@ -227,7 +227,9 @@ choose() {
         else ask "${D}numbers from 1 to $total (for example: 1 $total), a = all, Enter = none:${N}"; fi
         picked=""; bad=""
         case "$reply" in a|A) picked=$opts$nl; return 0 ;; esac
+        set -f
         for n in $reply; do
+            set +f
             case "$n" in *[!0-9]*|"") bad="$bad $n"; continue ;; esac
             if [ "$n" -ge 1 ] && [ "$n" -le "$total" ]; then picked="$picked$(nth "$opts" "$n")$nl"; else bad="$bad $n"; fi
         done
@@ -540,7 +542,9 @@ if [ -n "$parts" ] && [ "$how" = pick ] && [ -z "$yes" ]; then
             ask "${D}numbers from 1 to $total to switch in or out (for example: 6), Enter = as marked:${N}"
             [ -n "$reply" ] || break
             bad=""
+            set -f
             for n in $reply; do
+                set +f
                 case "$n" in *[!0-9]*) bad="$bad $n"; continue ;; esac
                 if [ "$n" -ge 1 ] && [ "$n" -le "$total" ]; then
                     name=$(nth "$all_parts" "$n" | cut -f1)

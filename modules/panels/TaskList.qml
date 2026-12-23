@@ -41,13 +41,13 @@ PanelWindow {
         }
         Rectangle {                                                    // title bar with the system box
             x: 2; y: 2; width: parent.width - 4; height: 20; color: Theme.accent
-            Rectangle { x: 0; y: 0; width: 20; height: 20; color: Theme.bgRaised; border.width: 1; border.color: "#000000"
-                        Rectangle { anchors.centerIn: parent; width: 9; height: 2; color: "#000000" } }
+            Rectangle { x: 0; y: 0; width: 20; height: 20; color: Theme.bgRaised; border.width: 1; border.color: Theme.lightInk ? Theme.line : "#000000"
+                        Rectangle { anchors.centerIn: parent; width: 9; height: 2; color: Theme.lightInk ? Theme.fg : "#000000" } }
             Text { anchors.centerIn: parent; text: "Task List"; color: Theme.onAccent; font.family: Theme.font; font.pixelSize: Theme.fontNormal; font.bold: true }
         }
         Rectangle {
             x: 14; y: 34; width: parent.width - 28; height: 190
-            color: Theme.bgAlt; border.width: 2; border.color: "#000000"
+            color: Theme.bgAlt; border.width: 2; border.color: Theme.lightInk ? Theme.line : "#000000"
             ListView {
                 anchors.fill: parent; anchors.margins: 2; clip: true
                 model: root.tasks; currentIndex: root.sel

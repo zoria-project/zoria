@@ -63,10 +63,11 @@ get)
     field layouts "$(r kxkbrc Layout LayoutList "")"; printf ', '
     field variants "$(r kxkbrc Layout VariantList "")"; printf ', '
     field switchKey "$(r kxkbrc Layout Options "")"; printf ', '
-    meta=$(r kwinrc ModifierOnlyShortcuts Meta "")
+    meta=$([ -z "$READ" ] && echo plasma || "$READ" --file kwinrc --group ModifierOnlyShortcuts --key Meta --default plasma 2>/dev/null)      # empty: switched off, by the launcher or by hand
     case "$meta" in
         *zoria-launcher*|*gits-launcher*|*.launcher*) meta=shell ;;
         *.nothing*) meta=none ;;
+        "") if r kglobalshortcutsrc kwin zoria-launcher "" | grep -q "^Meta,"; then meta=shell; else meta=none; fi ;;
         *) meta=plasma ;;
     esac
     field metaKey "$meta"

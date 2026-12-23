@@ -79,8 +79,14 @@ Singleton {
         const idx = mruOrder.indexOf(w)
         const next = idx >= 0 ? mruOrder.slice(0, idx).concat(mruOrder.slice(idx + 1)) : mruOrder.slice()
         next.unshift(w)
-        mruOrder = next
-        if (Compositor.nativeSession) { const m = new Map(workspaceOf); m.set(w, KWin.current); workspaceOf = m }
+        const live = Compositor.nativeSession ? ToplevelManager.toplevels.values : null        // closed windows are let go
+        mruOrder = live ? next.filter(x => x === w || live.indexOf(x) >= 0) : next
+        if (live) {
+            const m = new Map()
+            workspaceOf.forEach((ws, x) => { if (live.indexOf(x) >= 0) m.set(x, ws) })
+            m.set(w, KWin.current)
+            workspaceOf = m
+        }
     }
     function byRecency(list) {
         if (!Compositor.nativeSession) return list

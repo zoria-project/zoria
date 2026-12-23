@@ -3,6 +3,7 @@
 // screen (hyprlock.conf), and the shells' prompts (fish, zsh with its whole configuration, bash).
 #include "look.hpp"
 #include "apps.hpp"
+#include "../term.hpp"
 
 #include <pwd.h>
 #include <sys/stat.h>
@@ -405,10 +406,12 @@ std::string lockConf(const std::string& preset, const std::string& root, const j
         "background {\n    monitor =\n" + (path.empty() ? "" : "    path = " + path + "\n") + "    color = " + lrgba(s(sc["base"])) + "\n    blur_passes = " +
             py::str(lk["blur"]) + "\n    blur_size = 6\n    brightness = " + py::str(lk["brightness"]) + "\n}"};
     std::string frame = lk["frame"].isStr() ? lk["frame"].s : "";
-    bool aero = key == "aero";
+    // glass on a pale look: white on tinted glass; on a dark one (STARGLASS) its own dark glass and its own light words
+    bool darkGlass = frame == "glass" && term::luminance(s(sc["text"])) > 0.5;
+    bool aero = frame == "glass" && !darkGlass;
     if (!frame.empty()) {
         std::string radius = frame == "glass" ? "12" : "0";
-        std::string fill = frame == "glass" ? lrgba("#4F8FD6", 0.55) : lrgba(s(sc["window"]), 0.92);
+        std::string fill = aero ? lrgba(key == "lagoon" ? "#2E8C78" : "#4F8FD6", 0.55) : darkGlass ? lrgba(s(sc["window"]), 0.6) : lrgba(s(sc["window"]), 0.92);
         std::string edge = frame == "glass" ? lrgba("#FFFFFF", 0.5) : lrgba("#B8924A");
         out.push_back("shape {\n    monitor =\n    size = 380, 250\n    color = " + fill + "\n    rounding = " + radius + "\n    border_size = 1\n    border_color = " + edge +
                       "\n    position = 0, -40\n    halign = center\n    valign = center\n}");

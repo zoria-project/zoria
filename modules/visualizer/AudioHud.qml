@@ -85,6 +85,8 @@ PanelWindow {
                 anchors.horizontalCenter: parent.horizontalCenter
                 textFormat: Text.PlainText
                 text: Media.title.toUpperCase()
+                width: Math.min(implicitWidth, ring.width * 1.6)
+                elide: Text.ElideRight
                 color: Theme.fg
                 font.family: Theme.fontDisplay
                 font.pixelSize: 22
@@ -95,6 +97,8 @@ PanelWindow {
                 anchors.horizontalCenter: parent.horizontalCenter
                 textFormat: Text.PlainText
                 text: Media.artist
+                width: Math.min(implicitWidth, ring.width * 1.6)
+                elide: Text.ElideRight
                 color: Theme.fgDim
                 font.family: Theme.font
                 font.pixelSize: Theme.fontNormal

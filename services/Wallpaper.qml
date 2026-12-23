@@ -29,19 +29,22 @@ Singleton {
     }
     onDirChanged: refresh()
 
+    property var waiting: null          // asked while the one before was still being set: the last one wins
+    function start(command) {
+        if (setProc.running) { waiting = command; return }
+        setProc.handled = false
+        setProc.command = command
+        setProc.running = true
+    }
     function set(path) {
         current = String(path)          // optimistic: the script echoes it back anyway
         if (Config.wallpaperFromPreset) usePresetPicture(false)        // your own choice wins over the preset's picture
-        setProc.handled = false
-        setProc.command = ["sh", tool, "set", String(path)]
-        setProc.running = true
+        start(["sh", tool, "set", String(path)])
         status = "setting…"
     }
     function random() {
         if (Config.wallpaperFromPreset) usePresetPicture(false)
-        setProc.handled = false
-        setProc.command = ["sh", tool, "random", dir]
-        setProc.running = true
+        start(["sh", tool, "random", dir])
         status = "picking…"
     }
     // one place for "the wallpaper really changed", whichever of the two signals gets here first
@@ -78,13 +81,16 @@ Singleton {
         stdout: StdioCollector {
             onStreamFinished: {
                 const t = text.trim()
-                if (t === "") return
+                if (t === "" || root.waiting) return
                 root.current = t
                 root.settled()
             }
         }
         stderr: StdioCollector { onStreamFinished: if (text.trim() !== "") root.status = text.trim() }
-        onExited: code => { if (code === 0) root.settled() }
+        onExited: code => {
+            if (root.waiting) { const w = root.waiting; root.waiting = null; Qt.callLater(() => root.start(w)); return }
+            if (code === 0) root.settled()
+        }
     }
 
     // remembered across restarts, because Plasma's own config can be minutes behind

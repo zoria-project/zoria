@@ -15,7 +15,7 @@ QtObject {
     readonly property string edge: anchorWindow && anchorWindow.popupEdge ? anchorWindow.popupEdge : Config.barPosition
     readonly property bool upwards: edge === "bottom"
     readonly property bool sideways: edge === "left" || edge === "right"
-    readonly property bool hasDock: Config.desktopLayout === "panel+dock" && Config.dockStyle !== "none" && Config.dockStyle !== "taskstrip" && Config.barStyle !== "deskpanel"
+    readonly property bool hasDock: (Config.desktopLayout === "panel+dock" || Config.desktopLayout === "separate") && Config.dockStyle !== "none" && Config.dockStyle !== "taskstrip" && Config.barStyle !== "deskpanel"
     readonly property int dockExtent: hasDock
         ? Config.dockIconSize + 22 + (Config.dockLabels ? Math.max(16, Theme.fontSmall + 4) : 0) + Config.barMargin
         : 0

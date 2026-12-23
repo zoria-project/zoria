@@ -25,7 +25,7 @@ PanelWindow {
     required property var modelData
     screen: modelData
     readonly property string screenName: modelData ? modelData.name : ""
-    readonly property bool home: DeskWidgets.editScreen === screenName || !Quickshell.screens.some(s => s.name === DeskWidgets.editScreen)
+    readonly property bool home: DeskWidgets.editScreen === screenName || (modelData === Quickshell.screens[0] && !Quickshell.screens.some(s => s.name === DeskWidgets.editScreen))
     anchors { top: true; bottom: true; left: true; right: true }
     exclusionMode: ExclusionMode.Ignore
     color: "transparent"
@@ -146,10 +146,12 @@ PanelWindow {
         id: dockOutline
         visible: root.hasDock
         readonly property int count: Math.max(3, (Config.dockPins || []).length + 2)
-        width: Math.min(parent.width * 0.6, count * (Config.dockIconSize + 14) + 24)
-        height: Config.dockIconSize + 26
-        x: (parent.width - width) / 2
-        y: parent.height - height - 8 - root.barBottom
+        readonly property bool upright: Config.dockStyle === "nextstep"          // that dock stands at the right edge
+        readonly property int along: count * (Config.dockIconSize + 14) + 24
+        width: upright ? Config.dockIconSize + 26 : Math.min(parent.width * 0.6, along)
+        height: upright ? Math.min(parent.height * 0.8, along) : Config.dockIconSize + 26
+        x: upright ? parent.width - width - 8 : (parent.width - width) / 2
+        y: upright ? 24 : parent.height - height - 8 - root.barBottom
         radius: Math.max(Theme.radius, 8)
         color: Qt.rgba(root.ink.r, root.ink.g, root.ink.b, DeskWidgets.selected === "dock" ? 0.22 : 0.08)
         border.width: DeskWidgets.selected === "dock" ? 2 : 1

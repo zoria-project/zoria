@@ -48,6 +48,7 @@ setit() {
         plasma-apply-wallpaperimage "$f" >/dev/null 2>&1 && { echo "$f"; return; }
     fi
     # fall back to asking plasmashell directly
+    q=$(printf '%s' "$f" | sed "s/[\\\\']/\\\\&/g")          # a quote in the name stays in the name
     for b in qdbus6 qdbus qdbus-qt6; do
         command -v "$b" >/dev/null 2>&1 || continue
         "$b" org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "
@@ -55,7 +56,7 @@ setit() {
             for (var i = 0; i < all.length; i++) {
                 all[i].wallpaperPlugin = 'org.kde.image';
                 all[i].currentConfigGroup = ['Wallpaper', 'org.kde.image', 'General'];
-                all[i].writeConfig('Image', 'file://$f');
+                all[i].writeConfig('Image', 'file://$q');
             }" >/dev/null 2>&1 && { echo "$f"; return; }
     done
     echo "could not set the wallpaper (is this a Plasma session?)" >&2

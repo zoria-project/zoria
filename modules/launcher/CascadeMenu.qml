@@ -42,6 +42,8 @@ Item {
     width: menuW + (open >= 0 ? subW + 2 : 0)
     height: Math.max(boxH, subBox.visible ? subBox.height : 0)
 
+    readonly property bool down: Config.barPosition === "top"
+
     function reset() { at = 0; open = -1; subAt = -1; forceActiveFocus() }
     function step(by) {
         if (subAt >= 0) { subAt = Math.max(0, Math.min(sub.length - 1, subAt + by)); subList.positionViewAtIndex(subAt, ListView.Contain); return }
@@ -79,7 +81,7 @@ Item {
 
     MenuBox {
         id: mainBox
-        anchors.bottom: parent.bottom
+        y: root.down ? 0 : root.height - height          // under a bar at the top the menu hangs, elsewhere it stands
         width: root.menuW
         height: root.boxH
         Column {
@@ -143,7 +145,6 @@ Item {
         id: subBox
         visible: root.open >= 0
         x: root.menuW + 2
-        anchors.bottom: parent.bottom
         // it stands beside its row where there is room, and never taller than the screen has above the panel
         readonly property real want: Math.min(root.sub.length, 22) * root.rowH + 2 * root.edge
         readonly property real rowBottom: {
@@ -151,7 +152,8 @@ Item {
             for (let i = 0; i <= root.open && i < root.rows.length; i++) y += root.rows[i] ? root.rowH : 7
             return root.boxH - y
         }
-        anchors.bottomMargin: Math.max(0, Math.min(rowBottom, root.boxH - Math.min(want, root.boxH)))
+        y: root.down ? Math.max(0, Math.min(root.boxH - rowBottom - root.rowH - root.edge, root.boxH - Math.min(want, root.boxH)))
+            : root.height - height - Math.max(0, Math.min(rowBottom, root.boxH - Math.min(want, root.boxH)))
         width: root.subW
         height: Math.max(root.rowH + 2 * root.edge, want)
         ListView {

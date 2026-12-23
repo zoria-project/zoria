@@ -20,8 +20,7 @@ PanelWindow {
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
     mask: Region { item: win }
 
-    property alias pane: ui.paneValue
-    QtObject { id: ui; property int paneValue: Ui.prefsPane; onPaneValueChanged: Ui.prefsPane = paneValue }
+    readonly property int pane: Ui.prefsPane
     readonly property var panes: [{ t: "Network" }, { t: "Sound" }, { t: "Display" }, { t: "Power" }, { t: "Session" }]
 
     // a bevelled slider: the track is a sunken slab, the knob a raised one
@@ -32,10 +31,10 @@ PanelWindow {
         signal moved(real v)
         width: parent ? parent.width : 300; height: 40
         Text { x: 0; y: 0; textFormat: Text.PlainText; text: sl.caption + "  " + Math.round(sl.value * 100) + "%"; color: Theme.fg; font.family: Theme.font; font.pixelSize: Theme.fontNormal }
-        Rectangle { id: track; x: 0; y: 20; width: parent.width; height: 14; color: Theme.bgAlt; border.width: 1; border.color: "#000000" }
+        Rectangle { id: track; x: 0; y: 20; width: parent.width; height: 14; color: Theme.bgAlt; border.width: 1; border.color: Theme.lightInk ? Theme.line : "#000000" }
         Rectangle {
             x: Math.round((track.width - width) * Math.max(0, Math.min(1, sl.value))); y: 17; width: 22; height: 20
-            color: Theme.bgRaised; border.width: 2; border.color: "#000000"
+            color: Theme.bgRaised; border.width: 2; border.color: Theme.lightInk ? Theme.line : "#000000"
         }
         MouseArea {
             anchors.fill: parent
@@ -70,7 +69,7 @@ PanelWindow {
                     readonly property bool on: root.pane === index
                     width: 86; height: 64
                     color: on ? Qt.darker(Theme.bgRaised, 1.12) : Theme.bgRaised
-                    border.width: 2; border.color: "#000000"
+                    border.width: 2; border.color: Theme.lightInk ? Theme.line : "#000000"
                     Rectangle {                                        // a small drawn glyph per pane, in the ink colour
                         anchors.horizontalCenter: parent.horizontalCenter; y: 8; width: 28; height: 24; color: "transparent"
                         Rectangle { visible: tile.index === 0; anchors.fill: parent; color: "transparent"; border.width: 2; border.color: Theme.fg
@@ -86,14 +85,14 @@ PanelWindow {
                     }
                     Text { anchors.horizontalCenter: parent.horizontalCenter; y: 40; textFormat: Text.PlainText; text: tile.modelData.t; color: Theme.fg
                            font.family: Theme.font; font.pixelSize: Theme.fontSmall; font.bold: tile.on }
-                    MouseArea { anchors.fill: parent; onClicked: root.pane = tile.index }
+                    MouseArea { anchors.fill: parent; onClicked: Ui.prefsPane = tile.index }
                 }
             }
         }
         // the pane
         Rectangle {
             x: 14; y: 112; width: parent.width - 28; height: parent.height - 126
-            color: Theme.bgAlt; border.width: 2; border.color: "#000000"
+            color: Theme.bgAlt; border.width: 2; border.color: Theme.lightInk ? Theme.line : "#000000"
             Column {
                 anchors.fill: parent; anchors.margins: 14; spacing: 12
                 // --- Network

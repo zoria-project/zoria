@@ -38,7 +38,7 @@
     "config.motionStyle": "fluid",
     "config.fastfetchProfile": "aero-orb",
     "config.aeroGloss": 0.34,
-    "config.aeroGlowTint": "#78c9ff",
+    "config.aeroGlowTint": "#6fb8ff",
     "config.aeroStartOrb": true,
     "config.crtEffects": false,
     "config.typewriter": false,
@@ -71,10 +71,8 @@
     "config.barHeight": 40,
     "config.idleFadeSeconds": 0,
     "config.presetWallpaper": "starglass-ridges-quiet.png",
-    "config.edgeLight": "#e6f4ff",
+    "config.edgeLight": "#9cc7ff",
     "theme.critical": "#ff6b6b",
-    "theme.aeroGlowTint": "#6fb8ff",
-    "theme.edgeLight": "#9cc7ff",
     "config.terminalPalette": "shell"
   }
 }

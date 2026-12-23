@@ -43,9 +43,9 @@ port() { cat "$home/port" 2>/dev/null; }
 # the REST interface: api METHOD PATH [JSON]
 api() {
     if [ $# -ge 3 ]; then
-        curl -sS --fail-with-body -m 15 -X "$1" -H "X-API-Key: $(key)" -H "Content-Type: application/json" --data-binary "$3" "http://127.0.0.1:$(port)$2"
+        printf 'X-API-Key: %s\n' "$(key)" | curl -sS --fail-with-body -m 15 -X "$1" -H @- -H "Content-Type: application/json" --data-binary "$3" "http://127.0.0.1:$(port)$2"
     else
-        curl -sS --fail-with-body -m 15 -X "$1" -H "X-API-Key: $(key)" "http://127.0.0.1:$(port)$2"
+        printf 'X-API-Key: %s\n' "$(key)" | curl -sS --fail-with-body -m 15 -X "$1" -H @- "http://127.0.0.1:$(port)$2"
     fi
 }
 need() { running || die "RAVEN's drive is off"; }
@@ -106,7 +106,7 @@ case "${1:-}" in
         asking=$(api GET /rest/cluster/pending/devices || echo '{}')
         folders='[]'
         for f in $(printf '%s' "$config" | jq -r '.folders[].id'); do
-            st=$(api GET "/rest/db/status?folder=$f" || echo '{}')
+            st=$(api GET "/rest/db/status?folder=$(printf '%s' "$f" | jq -sRr @uri)" || echo '{}')
             conflicts=$(printf '%s' "$config" | jq -r --arg f "$f" '.folders[] | select(.id == $f) | .path' | {
                 read -r path; find "$path" -path "$path/.stversions" -prune -o -name '*.sync-conflict-*' -print 2>/dev/null | wc -l; })
             folders=$(jq -nc --argjson all "$folders" --argjson c "$config" --argjson s "$st" --arg f "$f" --argjson n "$conflicts" --arg me "$me" '

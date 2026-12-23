@@ -49,6 +49,7 @@ Item {
         textFormat: Text.PlainText
         text: root.text
         color: root.danger ? "white" : root.ink
+        font.family: Theme.font
         font.pixelSize: Theme.fontSmall
         style: root.danger ? Text.Outline : Text.Normal
         styleColor: "#80000000"

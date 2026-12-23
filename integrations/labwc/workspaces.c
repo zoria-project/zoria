@@ -16,7 +16,13 @@ static int ws_event(const void *impl, void *target, uint32_t op, const struct wl
     for (int i=0;i<count;i++) if (spaces[i].handle == target) {
         if (!strcmp(msg->name,"state")) spaces[i].state=args[0].u;
         if (!strcmp(msg->name,"capabilities")) spaces[i].caps=args[0].u;
-        if (!strcmp(msg->name,"removed")) spaces[i].handle=NULL;
+        if (!strcmp(msg->name,"removed")) {                            // the place is given back, the others keep their order
+            ext_workspace_handle_v1_destroy(spaces[i].handle);
+            memmove(&spaces[i], &spaces[i+1], (size_t)(count-i-1)*sizeof spaces[0]);
+            count--;
+            memset(&spaces[count], 0, sizeof spaces[0]);
+            return 0;
+        }
     }
     return 0;
 }

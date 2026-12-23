@@ -75,7 +75,7 @@ ColumnLayout {
                             font.pixelSize: 10
                             horizontalAlignment: Text.AlignHCenter
                             validator: IntValidator { bottom: 1; top: ControlLayout.items.length }
-                            onAccepted: { ControlLayout.setRow(sectionRow.modelData, Number(text) - 1); focus = false }
+                            onAccepted: focus = false
                             onEditingFinished: ControlLayout.setRow(sectionRow.modelData, Number(text) - 1)
                         }
                     }

@@ -156,7 +156,7 @@ struct look_t
         std::string item;
         while (std::getline(ss, item, ','))
         {
-            item.erase(std::remove_if(item.begin(), item.end(), ::isspace), item.end());
+            item.erase(std::remove_if(item.begin(), item.end(), [](unsigned char c) { return std::isspace(c); }), item.end());
             if (!item.empty())
             {
                 out.push_back(item);
@@ -1252,7 +1252,8 @@ class plugin_t : public wf::plugin_interface_t
             return true;
         }
         const std::string ids = "," + look.str("ignore_app_ids") + ",";
-        return ids.find("," + view->get_app_id() + ",") != std::string::npos;
+        const std::string app = view->get_app_id();
+        return !app.empty() && ids.find("," + app + ",") != std::string::npos;
     }
 
     void decorate(wayfire_toplevel_view view)

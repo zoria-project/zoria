@@ -172,7 +172,7 @@ FloatingPanel {
                             font.pixelSize: 24
                             color: row.modelData.done ? Theme.amber : Theme.fg
                             SequentialAnimation on opacity {
-                                running: row.modelData.done
+                                running: !!row.modelData.done && Theme.anim > 0
                                 loops: Animation.Infinite
                                 NumberAnimation { to: 0.3; duration: 500 }
                                 NumberAnimation { to: 1; duration: 500 }

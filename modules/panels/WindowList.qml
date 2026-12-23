@@ -44,7 +44,7 @@ Item {
     }
     Binding { target: Windows; property: "wantPlaces"; value: root.shown }
 
-    function titleOf(w) { return String(Compositor.nativeSession ? (w.id.title || "") : (Windows.titles[w.id] || "")) }
+    function titleOf(w) { return String(Compositor.nativeSession ? ((w.id && w.id.title) || "") : (Windows.titles[w.id] || "")) }
     function appOf(w) { const c = String(w.cls || ""); return c.indexOf(".") >= 0 ? c.split(".").pop() : c }
     // what a row is called: the title, or the application when there is none; the same name twice gets a number
     readonly property var names: {
@@ -127,7 +127,7 @@ Item {
                 else if (ev.key === Qt.Key_Down || ev.key === Qt.Key_Tab) { root.moveSelection(1); ev.accepted = true }
                 else if (ev.key === Qt.Key_Up || ev.key === Qt.Key_Backtab) { root.moveSelection(-1); ev.accepted = true }
                 else if (ev.key >= Qt.Key_0 && ev.key <= Qt.Key_9) { root.pushDigit(ev.key - Qt.Key_0); ev.accepted = true }
-                else if (ev.text && /[a-zA-Z]/.test(ev.text)) { root.typeChar(ev.text); ev.accepted = true }
+                else if (ev.text && /[a-zA-Z]/.test(ev.text) && !(ev.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))) { root.typeChar(ev.text); ev.accepted = true }
             }
 
             Column {

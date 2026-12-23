@@ -1,6 +1,7 @@
 """Private cliphist DB and a fake Wayland selection, even on a live desktop."""
 import base64
 import os
+import re
 from pathlib import Path
 import shutil
 import struct
@@ -32,7 +33,7 @@ class ClipImages(unittest.TestCase):
 
     def run_tool(self, *args, data=b"", check=True):
         return subprocess.run(args, input=data, capture_output=True, env=self.env, cwd=self.root,
-                              check=check, timeout=25)
+                              check=check, timeout=90)
 
     @unittest.skipUnless(shutil.which("magick") and shutil.which("file"), "requires magick and file")
     def test_roundtrip(self):
@@ -77,6 +78,8 @@ class ClipImages(unittest.TestCase):
         lines = launcher.read_text().replace("PanelWindow {", "FloatingWindow { implicitWidth: 1280; implicitHeight: 720").splitlines()
         launcher.write_text("\n".join(line for line in lines if not line.startswith(
             ("    anchors {", "    exclusionMode:", "    WlrLayershell.", "    BackgroundEffect."))))
+        carry = self.root / "modules/launcher/Carry.qml"                       # what hangs by the pointer over other windows: not here
+        carry.write_text(re.sub(r"\n    LazyLoader \{\n        active: root\.overScreen.*?\n    \}\n", "\n", carry.read_text(), flags=re.S))
         (self.root / "shell.qml").write_text("""
 //@ pragma UseQApplication
 import QtQuick

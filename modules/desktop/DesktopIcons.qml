@@ -14,7 +14,13 @@ PanelWindow {
     required property var modelData
     screen: modelData
     anchors { top: true; bottom: true; left: Config.desktopIconSide === "left"; right: Config.desktopIconSide === "right" }
-    margins { top: Config.barHeight + 2 * Config.barMargin + 12; bottom: 24; left: 14; right: 14 }
+    readonly property int barRoom: Config.barHeight + 2 * Config.barMargin
+    margins {
+        top: Config.barPosition === "top" ? root.barRoom + 12 : 24
+        bottom: Config.barPosition === "bottom" ? root.barRoom + 12 : 24
+        left: Config.barPosition === "left" ? root.barRoom + 14 : 14
+        right: Config.barPosition === "right" ? root.barRoom + 14 : 14
+    }
     implicitWidth: Config.desktopIconSize + 52
     exclusionMode: ExclusionMode.Ignore
     color: "transparent"

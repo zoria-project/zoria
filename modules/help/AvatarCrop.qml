@@ -118,6 +118,7 @@ PanelWindow {
                             id: veil
                             anchors.fill: parent
                             onPaint: {
+                                if (width < 4) return
                                 const ctx = getContext("2d")
                                 ctx.clearRect(0, 0, width, height)
                                 ctx.fillStyle = "rgba(0, 0, 0, 0.55)"

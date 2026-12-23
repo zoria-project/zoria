@@ -145,6 +145,7 @@ Singleton {
     readonly property color aeroFieldEdge: lightInk ? lineDim : "#8c9baa"
     readonly property color aeroHot: lightInk ? alpha(accent, 0.35) : "#cce4f7"
     readonly property color onCritical: luminance(critical) > 0.18 ? "#141414" : "#ffffff"          // whichever stands out more on it
+    function raised(a) { return Qt.tint(bg, lightInk ? Qt.rgba(1, 1, 1, a) : Qt.rgba(0, 0, 0, a * 0.7)) }          // a step off the ground, seen on dark and on pale
     readonly property color accentInk: { const a = luminance(accent), b = luminance(bgAlt); return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) >= 3 ? accent : fg }
     // A name set off as a tag: "[ FIREFOX ]" in the terminal voices, the name itself under the tonal language.
     function tag(s) { return tonal ? String(s) : "[ " + String(s).toUpperCase() + " ]" }

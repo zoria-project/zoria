@@ -17,7 +17,7 @@ Item {
     function resetScroll() {
         scroll.stop()
         label.x = 0
-        if (running && overflow) Qt.callLater(() => scroll.restart())
+        if (running && overflow) Qt.callLater(() => { if (running && overflow) scroll.restart() })
     }
 
     Text {

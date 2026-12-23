@@ -39,10 +39,12 @@ PanelWindow {
         const n = root.selected - 1
         let col = (n % columns + columns) % columns
         let row = Math.floor(n / columns)
-        col = (col + dx + columns) % columns
-        row = (row + dy + rows) % rows
-        const next = row * columns + col + 1
-        if (next >= 1 && next <= KWin.count) root.selected = next
+        for (let i = 0; i < columns + rows; i++) {                    // over the empty places of the last row
+            col = (col + dx + columns) % columns
+            row = (row + dy + rows) % rows
+            const next = row * columns + col + 1
+            if (next >= 1 && next <= KWin.count) { root.selected = next; return }
+        }
     }
 
     Box {

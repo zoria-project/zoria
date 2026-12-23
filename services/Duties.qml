@@ -145,7 +145,7 @@ Singleton {
     function droppedPath(urls) {
         const u = String((urls && urls.length) ? urls[0] : "")
         if (!u.startsWith("file://")) return ""
-        return decodeURIComponent(u.slice(7))
+        try { return decodeURIComponent(u.slice(7)) } catch (e) { return u.slice(7) }
     }
     // dropped on the list, not on a task: a task to look at it, on that day
     function addFileTask(path, day) {

@@ -37,6 +37,7 @@ static int capture(const std::vector<std::string>& argv, std::string& out, std::
     int po[2], pe[2], pc[2];
     if (pipe(po) || pipe(pe) || pipe2(pc, O_CLOEXEC)) return -1;
     pid_t pid = fork();
+    if (pid < 0) { for (int* p : {po, pe, pc}) { close(p[0]); close(p[1]); } return -1; }
     if (pid == 0) {
         dup2(po[1], 1);
         dup2(pe[1], 2);
@@ -58,7 +59,7 @@ static int capture(const std::vector<std::string>& argv, std::string& out, std::
     pollfd fds[2] = {{po[0], POLLIN, 0}, {pe[0], POLLIN, 0}};
     int open_ = 2;
     while (open_ > 0) {
-        if (poll(fds, 2, -1) < 0) break;
+        if (poll(fds, 2, -1) < 0) { if (errno == EINTR) continue; break; }
         for (int i = 0; i < 2; i++) {
             if (fds[i].fd < 0 || !(fds[i].revents & (POLLIN | POLLHUP))) continue;
             ssize_t n = read(fds[i].fd, buf, sizeof buf);

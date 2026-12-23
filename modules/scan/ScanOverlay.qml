@@ -46,7 +46,8 @@ Scope {
             // the window at a point: of those that hold it, the smallest (a floating one over a tiled one)
             function windowAt(x, y) {
                 let best = null
-                for (const w of mine) if (x >= w.x && x < w.x + w.w && y >= w.y && y < w.y + w.h && (!best || w.w * w.h < best.w * best.h)) best = w
+                const over = (a, b) => a.front !== undefined && b.front !== undefined ? a.front < b.front : a.w * a.h < b.w * b.h          // the one on top, when that is known
+                for (const w of mine) if (x >= w.x && x < w.x + w.w && y >= w.y && y < w.y + w.h && (!best || over(w, best))) best = w
                 return best
             }
             function openMenuAt(w, x, y) { if (w) Scan.openMenu(w.id, Scan.placed ? w.output || output : output, x, y) }
@@ -172,7 +173,7 @@ Scope {
                 ScanInspector {
                     visible: !root.hud && Ui.scanner && screenWin.keyed
                     // clear of the bar, and of a dock standing at the right edge (the NeXT dock)
-                    x: screenWin.width - width - (Config.dockStyle === "nextstep" && Config.desktopLayout === "panel+dock" ? 100 : 28)
+                    x: screenWin.width - width - (Config.dockStyle === "nextstep" && Config.desktopLayout !== "panel" && Config.desktopLayout !== "bar" ? 100 : 28)
                     y: Config.barPosition === "top" ? Config.barHeight + Config.barMargin + 24 : 28
                     onMenuWanted: (w, x, y) => screenWin.openMenuAt(w, x, y)
                 }

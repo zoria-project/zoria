@@ -36,7 +36,7 @@ PanelWindow {
     // one unit: a 900-line design, scaled to the screen's height (a 1080p television: 1.2)
     readonly property real u: Math.max(0.5, height / 900)
     readonly property real margin: 80 * u
-    readonly property color ground: Qt.tint(Qt.darker(Theme.bg, 1.6), Qt.rgba(0, 0, 0, 0.35))
+    readonly property color ground: Theme.lightInk ? Qt.tint(Qt.darker(Theme.bg, 1.6), Qt.rgba(0, 0, 0, 0.35)) : Theme.bg
     readonly property color dim: Qt.tint(Theme.fg, Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0.45))
     readonly property color faint: Qt.tint(Theme.fg, Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0.8))
     readonly property int anim: Theme.anim > 0 ? 220 : 0
@@ -611,7 +611,7 @@ PanelWindow {
                         spacing: 16 * win.u
                         Rectangle {
                             width: 56 * win.u; height: 56 * win.u
-                            color: Qt.tint(Theme.bg, Qt.rgba(1, 1, 1, 0.09))
+                            color: Theme.raised(0.09)
                             Image {
                                 anchors.fill: parent
                                 source: Media.hasPlayer ? Media.art : ""
@@ -655,7 +655,7 @@ PanelWindow {
                             anchors.verticalCenter: parent.verticalCenter
                             visible: Media.hasTrack && Media.len > 0
                             width: 200 * win.u; height: Math.max(2, 3 * win.u)
-                            color: Qt.tint(Theme.bg, Qt.rgba(1, 1, 1, 0.14))
+                            color: Theme.raised(0.14)
                             Rectangle { width: parent.width * Media.frac; height: parent.height; color: Theme.accent }
                         }
                     }
@@ -746,7 +746,7 @@ PanelWindow {
                     id: cover
                     width: 400 * win.u; height: 400 * win.u
                     y: 20 * win.u
-                    color: Qt.tint(Theme.bg, Qt.rgba(1, 1, 1, 0.09))
+                    color: Theme.raised(0.09)
                     Image {
                         id: coverPic
                         anchors.fill: parent
@@ -802,7 +802,7 @@ PanelWindow {
                     Rectangle {
                         visible: Cart.localMode ? Cart.localLen > 0 : Media.hasTrack && Media.len > 0
                         width: parent.width; height: Math.max(2, 4 * win.u)
-                        color: Qt.tint(Theme.bg, Qt.rgba(1, 1, 1, 0.14))
+                        color: Theme.raised(0.14)
                         Rectangle { width: parent.width * (Cart.localMode ? (Cart.localLen > 0 ? Cart.localPos / Cart.localLen : 0) : Media.frac); height: parent.height; color: Theme.accent }
                     }
                     Item {
@@ -876,7 +876,7 @@ PanelWindow {
                             tileKey: modelData.key
                             u: win.u; focused: Cart.focusKey === tileKey
                             width: 400 * win.u; height: 58 * win.u
-                            fill: modelData.now ? Qt.tint(Theme.bg, Qt.rgba(1, 1, 1, 0.1)) : "transparent"
+                            fill: modelData.now ? Theme.raised(0.1) : "transparent"
                             run: () => win.doAction(modelData.k || modelData.key)
                             Row {
                                 anchors.verticalCenter: parent.verticalCenter

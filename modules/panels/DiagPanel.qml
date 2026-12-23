@@ -24,7 +24,7 @@ FloatingPanel {
     function gb(b) { return b ? (b / 1073741824).toFixed(1) + "G" : "—" }
     function batteryIcon(v) {
         const icons = ["󰂎", "󰁺", "󰁻", "󰁼", "󰁽", "󰁾", "󰁿", "󰂀", "󰂁", "󰂂", "󰁹"]
-        return icons[Math.max(0, Math.min(10, Math.round(v * 10)))]
+        return icons[Math.max(0, Math.min(10, Math.round((Number(v) || 0) * 10)))]
     }
 
     // one "LABEL [|||···] value" line
@@ -161,7 +161,7 @@ FloatingPanel {
                     Section { text: "GPU // " + modelData.vendor + " " + modelData.name + (modelData.state ? "  ·  " + modelData.state : "") }
                     Meter { Layout.fillWidth: true; label: "load"; nerdIcon: "󰢮"; value: modelData.use || 0; text: root.pct(modelData.use) }
                     Meter {
-                        visible: modelData.c !== null
+                        visible: modelData.c != null
                         Layout.fillWidth: true
                         label: "temp"
                         nerdIcon: "󰔏"
@@ -178,10 +178,10 @@ FloatingPanel {
                         text: root.gb(modelData.memUsed) + "/" + root.gb(modelData.memTotal)
                     }
                     Txt {
-                        visible: modelData.watts !== null || modelData.fan !== null
+                        visible: modelData.watts != null || modelData.fan != null
                         font.pixelSize: Theme.fontSmall
                         color: Theme.fgFaint
-                        text: (modelData.watts !== null ? modelData.watts.toFixed(1) + " W" : "") + (modelData.fan !== null ? "   fan " + modelData.fan + "%" : "")
+                        text: (modelData.watts != null ? modelData.watts.toFixed(1) + " W" : "") + (modelData.fan != null ? "   fan " + modelData.fan + "%" : "")
                     }
                 }
             }
@@ -208,7 +208,7 @@ FloatingPanel {
                 text: root.d && root.d.battery ? Math.round(root.d.battery.pct || 0) + "%" + (root.d.battery.watts ? " " + root.d.battery.watts.toFixed(1) + "W" : "") : ""
             }
             Meter {
-                visible: !!root.d && !!root.d.battery && root.d.battery.health !== null
+                visible: !!root.d && !!root.d.battery && root.d.battery.health != null
                 Layout.fillWidth: true
                 label: "health"
                 nerdIcon: "󰁹"

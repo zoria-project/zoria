@@ -158,13 +158,14 @@ std::string setZedTheme(const std::string& text, const std::string& name) {
     size_t k;
     if (j < n && text[j] == '"') {                               // a plain name
         k = j + 1;
-        while (k < n && (text[k] != '"' || text[k - 1] == '\\')) k++;
+        while (k < n && text[k] != '"') k += text[k] == '\\' ? 2 : 1;
         k++;
     } else {                                                     // {"mode": ..., "light": ..., "dark": ...}
         long d = 0;
         k = j;
         while (k < n) {
-            if (text[k] == '{') d++;
+            if (text[k] == '"') { for (k++; k < n && text[k] != '"'; k++) if (text[k] == '\\') k++; }      // a brace in a name is no brace
+            else if (text[k] == '{') d++;
             else if (text[k] == '}' && --d == 0) { k++; break; }
             k++;
         }

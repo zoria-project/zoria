@@ -74,7 +74,15 @@ Item {
         }
         Component.onCompleted: if (root.sample.toString()) loadImage(root.sample)
     }
-    Connections { target: root; function onSampleChanged() { if (root.sample.toString()) sampler.loadImage(root.sample) } }
+    Connections {
+        target: root
+        function onSampleChanged() {
+            sampler.valid = false                      // no glow of the picture before
+            sampler.result = Config.aeroGlowTint
+            if (!root.sample.toString()) return
+            if (sampler.isImageLoaded(root.sample)) sampler.requestPaint(); else sampler.loadImage(root.sample)
+        }
+    }
     MouseArea {
         id: mouse; anchors.fill: parent; hoverEnabled: true; enabled: !root.passive
         acceptedButtons: Qt.LeftButton | Qt.RightButton
