@@ -255,12 +255,24 @@ the preset's own logo, drawn in braille in the preset's colours:
 | Grinning cat | WONDERLAND |
 | Attaché case | ATTACHE |
 
-The logos and their colours are in `integrations/fastfetch/logos` (`logos.json`).
+The facts stand in the preset's own frame:
+
+| Layout | Presets |
+|---|---|
+| Card: one frame, the name in its upper edge | STANDARD, VESPER, CIRRUS, HALCYON, SLAB WORKSPACE, WONDERLAND, ATTACHE |
+| Plates: a frame each for the system, the session and the machine | GHOST, PORCELAIN |
+| Spine: no frame, one line down the side | REDLINE |
+
+A variant takes its preset's layout. With the logo it fits a terminal of 80
+columns (REDLINE needs 84); a narrower one leaves the logo out, and below 48
+columns, in a pipe or on the text console you get the plain list.
+
+The logos, their colours and the frames are in `integrations/fastfetch/logos` (`logos.json`).
 The shell writes the current preset's logo to `~/.cache/zoria/fetch-logo.txt`
-(`services/FetchLogo.qml`), with a copy of the config beside it
-(`fetch.jsonc`). While Settings → Colours and themes → **the preset's fetch** is on, `fastfetch`
+(`services/FetchLogo.qml`), with the framed config (`fetch-frame.jsonc`) and
+the plain one (`fetch.jsonc`) beside it. While Settings → Colours and themes → **the preset's fetch** is on, `fastfetch`
 in fish and the admin panel's OVERVIEW run with that config, even when you have
-one of your own. Turned off, both files go and your own `~/.config/fastfetch` is
+one of your own. Turned off, all three files go and your own `~/.config/fastfetch` is
 used as it is (or the hare, without one). Your own config is never written to,
 and a `--config` of yours always wins.
 

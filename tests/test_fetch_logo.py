@@ -8,6 +8,7 @@ writes it in the preset's colours; config.presetFetch off takes it away (the har
 """
 import json
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -75,6 +76,114 @@ class Files(unittest.TestCase):
         self.assertEqual(run("-c", "mine.jsonc"), "-c mine.jsonc")       # a config of yours named wins
 
 
+def frame(name, gpus=2):
+    """The framed config of a preset, as the shell writes it (services/fetchFrame.js), and its first line."""
+    e = json.loads((LOGOS / "logos.json").read_text())["logos"][name]
+    spec = {**{k: e["look"][k] for k in ("layout", "frame", "bar")}, "gpus": gpus, "logo": (LOGOS / e["file"]).read_text(),
+            "logoCommand": f"sed 's/\\$[0-9]//g' '{LOGOS / e['file']}'", "inks": {k: "1;2;3" for k in ("edge", "key", "dim", "off")}}
+    code = ("const vm=require('vm'),fs=require('fs'),c=vm.createContext({});"
+            "vm.runInContext(fs.readFileSync(process.argv[1],'utf8').replace('.pragma library',''),c);process.stdout.write(c.config(JSON.parse(process.argv[2])))")
+    text = subprocess.run(["node", "-e", code, str(ROOT / "services/fetchFrame.js"), json.dumps(spec)], capture_output=True, text=True, check=True).stdout
+    return text
+
+
+@unittest.skipUnless(shutil.which("node"), "needs node")
+class Frames(unittest.TestCase):
+    names = list(json.loads((LOGOS / "logos.json").read_text())["logos"])
+    chosen = {"GHOST": "plates", "PORCELAIN": "plates", "REDLINE": "spine", "CIRRUS": "card", "STANDARD": "card", "VESPER": "card"}   # the user, 2026-12-23
+
+    def test_the_layouts_the_user_chose(self):
+        table = json.loads((LOGOS / "logos.json").read_text())["logos"]
+        for name, layout in self.chosen.items():
+            self.assertEqual(table[name]["look"]["layout"], layout, name)
+
+    def test_every_frame_is_straight_and_every_fact_inside_it(self):
+        for name in self.names:
+            for gpus in (1, 2):
+                text = frame(name, gpus)
+                full, bare = map(int, re.match(r"// (\d+) (\d+)\n", text).groups())
+                conf = json.loads(text.split("\n", 1)[1])
+                rows = [re.sub(r"\x1b\[[0-9;]*m", "", m["format"]) for m in conf["modules"] if m["type"] == "custom" and "\x1b8" not in m["format"] and "\x1b7" not in m["format"]]
+                drawn = [r[:-1] for r in rows if r.strip()]
+                layout = json.loads((LOGOS / "logos.json").read_text())["logos"][name]["look"]["layout"]
+                if layout == "card":
+                    self.assertEqual({len(r) for r in drawn}, {bare}, name)
+                if layout == "plates":
+                    self.assertEqual({len(r) for r in drawn[:-1]}, {bare}, name)       # the colours under it are shorter
+                height = len(rows) - 1                                                 # and one empty line to come back to
+                self.assertGreaterEqual(height, len(plain((LOGOS / json.loads((LOGOS / "logos.json").read_text())["logos"][name]["file"]).read_text()).rstrip("\n").splitlines()), name)
+                for m in conf["modules"]:
+                    if m["type"] == "custom":
+                        continue
+                    up = int((re.search(r"\x1b8\x1b\[(\d+)A", m["format"]) or [0, 0])[1])
+                    col = int(re.search(r"\x1b\[(\d+)C", m["format"])[1])
+                    self.assertTrue(m["format"].endswith("\x1b8"), f"{name}: {m['type']} leaves the cursor where the next line would wipe the logo")
+                    row = rows[height - 1 - up]
+                    if m["type"] != "title":
+                        self.assertEqual(row[col:col + 4].strip(), "", f"{name}: {m['type']} is written over something: {row!r}")
+                self.assertEqual(sum(m["type"] == "gpu" for m in conf["modules"]), gpus)
+
+    def test_the_usual_terminal_of_80_columns_shows_all_but_the_widest_logo(self):
+        for name in self.names:
+            full, bare = map(int, frame(name).split("\n", 1)[0].split()[1:])
+            self.assertLessEqual(bare, 48, name)
+            if name != "REDLINE":
+                self.assertLessEqual(full, 80, name)
+
+    @unittest.skipUnless(shutil.which("fastfetch") and shutil.which("tmux"), "needs fastfetch and tmux")
+    def test_a_terminal_shows_frame_and_logo_whole(self):
+        for name in ("VESPER", "GHOST", "REDLINE", "SLAB WORKSPACE"):
+            work = Path(tempfile.mkdtemp(prefix="zoria-frame-"))
+            (work / "f.jsonc").write_text(frame(name))
+            sock = str(work / "tmux")
+            for before in ("true", "seq 60"):                           # also at the bottom of a full terminal, which scrolls
+                subprocess.run(["tmux", "-S", sock, "-f", "/dev/null", "new-session", "-d", "-x", "100", "-y", "45",
+                                f"{before}; fastfetch --config {work}/f.jsonc; echo THE-PROMPT; sleep 20"], check=True)
+                screen = ""
+                for _ in range(60):
+                    screen = subprocess.run(["tmux", "-S", sock, "capture-pane", "-p"], capture_output=True, text=True).stdout
+                    if "THE-PROMPT" in screen:
+                        break
+                    time.sleep(0.2)
+                subprocess.run(["tmux", "-S", sock, "kill-server"])
+                logo = [l.strip("\u2800 ") for l in plain((LOGOS / json.loads((LOGOS / "logos.json").read_text())["logos"][name]["file"]).read_text()).splitlines()]
+                for l in logo:
+                    self.assertIn(l, screen, f"{name}, {before}: a line of the logo is gone")
+                self.assertNotIn("{", screen, name)
+                lines = screen.splitlines()
+                at = next(i for i, l in enumerate(lines) if "THE-PROMPT" in l)
+                self.assertTrue(lines[at - 1].strip(), f"{name}: the prompt comes right under it")
+                for word in ("Kernel", "Shell", "CPU", "RAM", "Disk", "Uptime"):
+                    self.assertRegex(screen, word + r" +\S", f"{name}: {word}")
+
+    @unittest.skipUnless(shutil.which("fish") and shutil.which("script"), "needs fish and script")
+    def test_fish_takes_the_frame_where_it_fits(self):
+        home = Path(tempfile.mkdtemp(prefix="zoria-framefish-"))
+        (home / "bin").mkdir()
+        (home / "bin/fastfetch").write_text("#!/bin/sh\necho \"RAN $*\"\n")
+        (home / "bin/fastfetch").chmod(0o755)
+        cache = home / ".cache/zoria"
+        cache.mkdir(parents=True)
+        (cache / "fetch.jsonc").write_text("{}")
+        (cache / "fetch-frame.jsonc").write_text("// 80 48\n{}\n")
+        import os
+        env = {**os.environ, "HOME": str(home), "PATH": f"{home}/bin:{os.environ['PATH']}", "TERM": "xterm-256color"}
+        conf = ROOT / "integrations/fish/conf.d/zoria.fish"
+
+        def run(cols, args="", tty=True, term="xterm-256color"):
+            cmd = f"fish --no-config -c 'source {conf}; set -g COLUMNS {cols}; fastfetch {args}'"
+            r = subprocess.run(["script", "-qec", cmd, "/dev/null"] if tty else ["sh", "-c", cmd], env={**env, "TERM": term}, stdin=subprocess.DEVNULL, capture_output=True, text=True)
+            return next((l.strip()[4:].replace(str(cache) + "/", "") for l in r.stdout.splitlines() if "RAN" in l), r.stdout + r.stderr)
+        self.assertEqual(run(80), "--config fetch-frame.jsonc")
+        self.assertEqual(run(79), "--config fetch-frame.jsonc --logo none")
+        self.assertEqual(run(47), "--config fetch.jsonc")
+        self.assertEqual(run(120, tty=False), "--config fetch.jsonc")                       # a pipe
+        self.assertEqual(run(120, term="linux"), "--config fetch.jsonc")                    # the text console
+        self.assertEqual(run(120, "--logo none"), "--config fetch.jsonc --logo none")       # options of yours
+        (cache / "fetch-frame.jsonc").write_text("half written")
+        self.assertEqual(run(120), "--config fetch.jsonc")
+
+
 def live():
     sys.path.insert(0, str(ROOT / "tests"))
     from hsession import session
@@ -113,14 +222,14 @@ def live():
                 time.sleep(0.5)
             if out.exists():
                 bad.append(f"{preset}: presetFetch off left the logo")
-            if out.with_name("fetch.jsonc").exists():
+            if (out.with_name("fetch.jsonc").exists() or out.with_name("fetch-frame.jsonc").exists()):
                 bad.append(f"{preset}: presetFetch off left fetch.jsonc (your own fastfetch config would not come back)")
             subprocess.run(["qs", "-p", str(ROOT), "ipc", "call", "desk", "set", "presetFetch", "true"], env=env, capture_output=True)
             for _ in range(20):
-                if out.exists() and out.with_name("fetch.jsonc").exists():
+                if out.exists() and (out.with_name("fetch.jsonc").exists() and out.with_name("fetch-frame.jsonc").exists()):
                     break
                 time.sleep(0.5)
-            if not (out.exists() and out.with_name("fetch.jsonc").exists()):
+            if not (out.exists() and (out.with_name("fetch.jsonc").exists() and out.with_name("fetch-frame.jsonc").exists())):
                 bad.append(f"{preset}: presetFetch on again wrote nothing")
             out.unlink(missing_ok=True)
         print(("ok   " if not [b for b in bad if b.startswith(preset)] else "FAIL ") + preset)

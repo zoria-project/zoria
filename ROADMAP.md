@@ -2518,7 +2518,13 @@ review below are out of date. Only these remain:
      `~/.cache/revish/fetch-logo.txt`. `config.jsonc` prints it with
      `command-raw` and falls back to the hare. `config.presetFetch` turns it
      off. Test: `tests/test_fetch_logo.py` (stage `fetch-logo`). Still open
-     from this point: the frame, the sections, the bars and Zoria's facts.
+     from this point: Zoria's own facts and a glyph for each key.
+   - **Done (2026-12-23): the frames.** The user chose from drawings: plates for
+     GHOST and PORCELAIN, a spine for REDLINE, a card for STANDARD, VESPER
+     and CIRRUS; the other presets have a card with an edge of their own,
+     variants follow their preset. Memory and disk have bars, and the
+     terminal's colours stand in the lower edge. `services/fetchFrame.js`
+     builds the config (`fetch-frame.jsonc`); fish picks it where it fits.
 
 10. **Split what can stand apart from the shell, before the release,
     2026-12-16.** The user: "przed release jeszcze trzeba by porozdzielac

@@ -1,28 +1,49 @@
 {
-  "about": "The fetch's logo for each preset (services/FetchLogo.qml writes it, in the preset's colours, to ~/.cache/zoria/fetch-logo.txt). $1..$4 in a logo are its colours: a theme colour (accent, fg, fgDim, amber, critical, line) or #rrggbb. A preset not named here takes its head's logo.",
+  "about": "The fetch's logo for each preset (services/FetchLogo.qml writes it, in the preset's colours, to ~/.cache/zoria/fetch-logo.txt). $1..$4 in a logo are its colours: a theme colour (accent, fg, fgDim, amber, critical, line) or #rrggbb. A preset not named here takes its head's logo. \"look\" is the frame around the facts (services/fetchFrame.js): the layout (card, plates, spine), the frame (round, dash, double, square, dots, bevel), the bar (slant, line, block), and the colours of the edge and the labels where they are not the usual ones.",
   "logos": {
     "STANDARD": {
       "file": "standard.txt",
       "colors": {
         "1": "fg"
+      },
+      "look": {
+        "layout": "card",
+        "frame": "dash",
+        "bar": "slant"
       }
     },
     "VESPER": {
       "file": "vesper.txt",
       "colors": {
         "1": "accent"
+      },
+      "look": {
+        "layout": "card",
+        "frame": "double",
+        "bar": "slant",
+        "edge": "#7d4a47"
       }
     },
     "LANTERN": {
       "file": "rune.txt",
       "colors": {
         "1": "accent"
+      },
+      "look": {
+        "layout": "card",
+        "frame": "double",
+        "bar": "slant"
       }
     },
     "ASHEN": {
       "file": "rune.txt",
       "colors": {
         "1": "accent"
+      },
+      "look": {
+        "layout": "card",
+        "frame": "double",
+        "bar": "slant"
       }
     },
     "PORCELAIN": {
@@ -32,12 +53,24 @@
         "2": "accent",
         "3": "fgDim",
         "4": "amber"
+      },
+      "look": {
+        "layout": "plates",
+        "frame": "round",
+        "bar": "line"
       }
     },
     "CIRRUS": {
       "file": "cirrus.txt",
       "colors": {
         "1": "fgDim"
+      },
+      "look": {
+        "layout": "card",
+        "frame": "round",
+        "bar": "line",
+        "edge": "line",
+        "key": "amber"
       }
     },
     "HALCYON": {
@@ -47,12 +80,23 @@
         "2": "fgDim",
         "3": "#f2a0b4",
         "4": "amber"
+      },
+      "look": {
+        "layout": "card",
+        "frame": "square",
+        "bar": "block"
       }
     },
     "GHOST": {
       "file": "ghost.txt",
       "colors": {
         "1": "fg"
+      },
+      "look": {
+        "layout": "plates",
+        "frame": "round",
+        "bar": "slant",
+        "edge": "fgDim"
       }
     },
     "REDLINE": {
@@ -67,6 +111,11 @@
         "7": "#962030",
         "8": "#b08050",
         "9": "#78243c"
+      },
+      "look": {
+        "layout": "spine",
+        "frame": "square",
+        "bar": "line"
       }
     },
     "SLAB WORKSPACE": {
@@ -79,12 +128,22 @@
         "5": "#463f6e",
         "6": "#c8a06e",
         "7": "fgDim"
+      },
+      "look": {
+        "layout": "card",
+        "frame": "bevel",
+        "bar": "block"
       }
     },
     "WONDERLAND": {
       "file": "wonderland.txt",
       "colors": {
         "1": "accent"
+      },
+      "look": {
+        "layout": "card",
+        "frame": "dots",
+        "bar": "slant"
       }
     },
     "ATTACHE": {
@@ -93,6 +152,11 @@
         "1": "fg",
         "2": "#e0221c",
         "3": "#3d6fd8"
+      },
+      "look": {
+        "layout": "card",
+        "frame": "square",
+        "bar": "line"
       }
     }
   }
