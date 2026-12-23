@@ -3151,3 +3151,11 @@ GLOAM (58, 60) are outside this count.
      launcher all go through `services/Sysadmin.qml`; the panel inside the shell stays for a shell without the program
      (`ZORIA_ADMIN_PANEL=1` keeps it for its tests). Whether NOX may be asked from there is still Settings' to say. Tests:
      `tests/test_sysadmin_vendor.py`, `tests/sysadmin_desktop.py`, and the project's own.
+235. **Living wallpapers, pixel art and shaders** (user, 2026-12-23: "animowane pixel/shader tapety np do ghosta miasto z latającymi
+     samochodami do redline wizualizacja liczenia macierzy etc"). A scene per preset that moves by itself: for GHOST the city with
+     flying cars between the towers, for REDLINE matrices being multiplied, seen as they are counted; other presets get a scene of
+     their own. Today only details of the bundled pictures move (candles, server lights, neon signs: Settings → Appearance →
+     Wallpaper); this is the whole picture. Drawings of every scene first, then the user picks. They rest where those details do: on
+     battery, during a lock, with reduced motion, behind a fullscreen window, and each has a still frame for the lock screen and the
+     login. Measured before one is a default: the time of a frame and the power it takes on the integrated graphics, at a low frame
+     rate, since pixel art does not need more. Belongs with the wallpaper program (233), which would show and choose them.
