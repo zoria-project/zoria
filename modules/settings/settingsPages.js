@@ -184,7 +184,7 @@ var pages = {
     "CAPTURE": { title: "Capture and clipboard", icon: 0xF0E51, about: "Screenshots, recordings and what you copy", words: "screenshots recording gif",
         sections: [
             { title: "Screenshots", keys: ["screenshotDir", "screenshotText"] },
-            { title: "Screen recording", keys: ["recordDir", "recordFps", "recordAudio"] },
+            { title: "Screen recording", keys: ["recordDir", "recordFps", "recordSound"] },
             { title: "Animated GIF", keys: ["gifWidth", "gifFps"] },
             { title: "Clipboard", keys: ["clipboardPersist"] }
         ] },

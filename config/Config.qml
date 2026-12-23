@@ -196,7 +196,7 @@ Singleton {
     // --- screen recording (gpu-screen-recorder through the portal, or spectacle) ---
     property string recordDir: "Videos"     // relative to $HOME
     property int recordFps: 60
-    property bool recordAudio: false
+    property bool recordSound: true        // what the speakers play, never the microphone (until 2026-12-23 recordAudio, off, and every preset kept its own)
     property int gifWidth: 640
     property int gifFps: 15
 

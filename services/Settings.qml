@@ -617,7 +617,7 @@ Singleton {
         { group: "CAPTURE", target: "config", key: "screenshotText", type: "bool", label: "read the text in screenshots (needs tesseract)", noPreset: true },
         { group: "CAPTURE", target: "config", key: "recordDir", type: "string", folder: true, label: "recordings (~/…)" },
         { group: "CAPTURE", target: "config", key: "recordFps", type: "int", min: 15, max: 144, label: "recording fps" },
-        { group: "CAPTURE", target: "config", key: "recordAudio", type: "bool", label: "record the output audio too" },
+        { group: "CAPTURE", target: "config", key: "recordSound", type: "bool", label: "record the sound too (what the speakers play, not the microphone)", noPreset: true },
         { group: "CAPTURE", target: "config", key: "gifWidth", type: "int", min: 160, max: 1600, step: 20, label: "gif width" },
         { group: "CAPTURE", target: "config", key: "gifFps", type: "int", min: 5, max: 30, label: "gif fps" },
 

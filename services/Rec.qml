@@ -69,7 +69,7 @@ Singleton {
     // place: an output's name for a screen, "x,y WxH" for the rest; "" where the portal asks
     function run(m, place) {
         file = folder + "/zoria-" + stamp() + ".mp4"
-        proc.command = ["sh", tool, "run", m, file, String(Config.recordFps), Config.recordAudio ? "1" : "0", place]
+        proc.command = ["sh", tool, "run", m, file, String(Config.recordFps), Config.recordSound ? "1" : "0", place]
         proc.running = true
         active = true
         startedAt = Date.now()
