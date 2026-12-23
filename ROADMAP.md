@@ -3197,10 +3197,10 @@ GLOAM (58, 60) are outside this count.
      `zoria`, no fault in its log, the picture and the colours the user's own files in GHOST's look. If it comes back, look first at
      what the files hold before the login, since every login writes them again.
 240. **Fractal tiling out of squares, on Wayfire** (the user, 2026-12-23: "o do dodania fraktalny tiling na wayfire z kwadratów", for
-     the roadmap, during the complete freeze: not to be coded before it is lifted). Two readings, to be drawn and picked first:
-     A, the largest square that fits goes to the first window, the largest in what is left to the next, and so on in a spiral (on
-     1920x1080: 1080, 840, then 240s); B, a square divides into four, and each of those again, so a window is always a whole quarter
-     of a quarter. To be settled in the drawing: which window gets the big square (the newest or the one in front), what fills the
+     the roadmap, during the complete freeze: not to be coded before it is lifted). **The spiral, picked
+     by the user the same day** ("bierzemy spiralę"): the largest square that fits goes to one window, the largest in what is left to
+     the next, and so on inwards (on 1920x1080: 1080, 840, then 240s). Not taken: a square divided into four, and each of those again.
+     The drawing comes first all the same. To be settled in the drawing: which window gets the big square (the newest or the one in front), what fills the
      strip that is no square, the smallest square a program can still live in (SYSADMIN wants 1000x600) and where the rest go then,
      and how it moves when a window closes. Wayfire's own `simple-tile` only splits in halves, so this is a layout of our own: first
      look whether the helper can place the windows over IPC, before a plugin of our own is thought of (a new plugin never goes into
