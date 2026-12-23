@@ -124,6 +124,7 @@ SESSION = [
     ("cart", ["tests/test_cart.py"], ["wayfire", "grim"], 400),
     ("launcher-descent", ["tests/launcher_descent.py"], ["wayfire", "grim", "wtype"], 200),
     ("launcher-files", ["tests/launcher_files.py"], ["wayfire", "grim", "wtype"], 480),
+    ("launcher-apps", ["tests/launcher_apps.py"], ["wayfire"], 120),
     ("launcher-drag", ["tests/launcher_drag.py"], ["wayfire", "grim", "wtype"], 300),
     ("voice", ["tests/voice.py"], ["wayfire", "grim", "wtype", "wl-paste"], 300),
     ("cart-start", ["tests/test_cart_start.py"], ["wayfire", "grim"], 300),

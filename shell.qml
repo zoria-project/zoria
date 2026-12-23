@@ -660,6 +660,10 @@ ShellRoot {
         target: "launcher"
         function toggle(): void { Ui.toggleLauncher() }
         function rows(): string { return JSON.stringify(launcherLoader.item ? launcherLoader.item.results.map(r => [r.kind, r.name]) : []) }      // what is listed, for tests
+        function known(): string {                                             // the applications it has, and how often it made its list, for tests
+            const l = launcherLoader.item
+            return JSON.stringify(l ? { made: l.appsMade, names: l.apps.map(a => a.name) } : {})
+        }
         function acts(): string {                                              // the menus' own actions among them, for tests
             const lg = launcherLoader.item && launcherLoader.item.lgFace
             return JSON.stringify(lg ? lg.combinedSearchResults.filter(r => r.isMenuAction).map(r => r.menuItem.label) : [])

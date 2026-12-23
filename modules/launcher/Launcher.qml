@@ -195,12 +195,30 @@ PanelWindow {
         classicSearch.forceActiveFocus()
     })
 
-    readonly property var apps: (DesktopEntries.applications.values || [])
-        .filter(e => e && e.id)
-        .map(e => ({ id: String(e.id), name: String(e.name || e.id), icon: String(e.icon || ""),
-                    genericName: String(e.genericName || ""), comment: String(e.comment || ""),
-                    keywords: Array.from(e.keywords || []), categories: Array.from(e.categories || []) }))
-        .sort((a, b) => a.name.localeCompare(b.name))
+    // Every application, as plain data. Not a binding: Quickshell reads all .desktop files again whenever anything changes
+    // in ~/.local/share itself (it waits there for a folder that is missing), and says so once for every application. A
+    // binding made the list, its categories and the menus anew more than a hundred times for each such reading: a third
+    // of a processor, all day, with the launcher closed (2026-12-23). So: once, a moment after the last word, and what
+    // hangs on the list hears of it only when something in it is different.
+    property var apps: []
+    property string appsSeen: ""
+    property int appsMade: 0      // how often, for tests
+    function readApps() {
+        const list = (DesktopEntries.applications.values || [])
+            .filter(e => e && e.id)
+            .map(e => ({ id: String(e.id), name: String(e.name || e.id), icon: String(e.icon || ""),
+                        genericName: String(e.genericName || ""), comment: String(e.comment || ""),
+                        keywords: Array.from(e.keywords || []), categories: Array.from(e.categories || []) }))
+            .sort((a, b) => a.name.localeCompare(b.name))
+        const seen = JSON.stringify(list)
+        if (seen === appsSeen) return
+        appsSeen = seen
+        appsMade++
+        apps = list
+    }
+    Connections { target: DesktopEntries.applications; function onValuesChanged() { appsLater.restart() } }
+    Timer { id: appsLater; interval: 300; onTriggered: root.readApps() }
+    Component.onCompleted: readApps()
 
     readonly property var categoryDefs: [
         { label: "ACCESSORIES", keys: ["Utility", "ConsoleOnly"] },
