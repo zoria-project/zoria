@@ -322,6 +322,16 @@ struct Daemon {
     std::string lastWhy;                       // under mu: the file `why`
     long long stateSeq = 0, stateMissed = 0;   // under mu: the shell's last counted change, and the counts missed
 
+    // Events leave through a queue and a thread of their own: whoever reads them (the shell) may be busy, or itself be
+    // waiting for a file of this disk, and a full pipe held the disk's threads, so everything stopped and not even
+    // SIGTERM ended it. More than `outMost` unread is not kept: a write that asks for an answer then says so.
+    static constexpr size_t outMost = 8u << 20;
+    std::condition_variable outCv;             // with outMu
+    std::deque<std::string> outQueue;
+    size_t outBytes = 0;
+    bool outWriter = false, outBusy = false;
+    void startWriter();
+    void drain(int ms);                        // before the end: what was said still goes out, if somebody reads
     void emit(const js::Value& given);
 };
 
@@ -342,9 +352,45 @@ void Daemon::emit(const js::Value& given) {
     {
         std::lock_guard<std::mutex> lk(outMu);
         std::string line = js::dump(ev) + "\n";
-        fwrite(line.data(), 1, line.size(), stdout);
-        fflush(stdout);
+        if (outWriter) {
+            if (outBytes + line.size() > outMost) return;
+            outBytes += line.size();
+            outQueue.push_back(std::move(line));
+        } else {
+            fwrite(line.data(), 1, line.size(), stdout);
+            fflush(stdout);
+        }
     }
+    outCv.notify_all();
+}
+
+void Daemon::startWriter() {
+    outWriter = true;                          // no other thread runs yet
+    std::thread([this]() {
+        std::unique_lock<std::mutex> lk(outMu);
+        for (;;) {
+            outCv.wait(lk, [this]() { return !outQueue.empty(); });
+            const std::string line = std::move(outQueue.front());
+            outQueue.pop_front();
+            outBytes -= line.size();
+            outBusy = true;
+            lk.unlock();
+            for (size_t at = 0; at < line.size();) {                   // not stdio: its lock would hold the end up
+                const ssize_t n = write(STDOUT_FILENO, line.data() + at, line.size() - at);
+                if (n < 0 && errno == EINTR) continue;
+                if (n <= 0) break;
+                at += static_cast<size_t>(n);
+            }
+            lk.lock();
+            outBusy = false;
+            outCv.notify_all();
+        }
+    }).detach();
+}
+
+void Daemon::drain(int ms) {
+    std::unique_lock<std::mutex> lk(outMu);
+    if (outWriter) outCv.wait_for(lk, std::chrono::milliseconds(ms), [this]() { return outQueue.empty() && !outBusy; });
 }
 
 Daemon g_d;
@@ -2253,7 +2299,6 @@ void* z_init(struct fuse_conn_info*, struct fuse_config* cfg) {
 // threads and joins the busy ones, which a woken read no longer keeps.
 pthread_t g_loopThread;
 std::atomic<bool> g_loopDone{false};
-std::atomic<bool> g_readerDone{false};
 void onWake(int) {}
 void endLoop() {
     g_d.stopping = true;
@@ -2380,6 +2425,8 @@ int cmdServe(const std::vector<std::string>& args) {
         if (sigwait(&ends, &sig) == 0 && !g_d.stopping) endLoop();
     }).detach();
 
+    g_d.startWriter();
+
     // Stdin reader thread: receives live JSON-line snapshots from ZoriaFs.qml or tests.
     std::thread reader([exitOnEof]() {
         std::string line;
@@ -2445,7 +2492,6 @@ int cmdServe(const std::vector<std::string>& args) {
             }
         }
         if (exitOnEof && !g_d.stopping) endLoop();
-        g_readerDone = true;
     });
 
     // More than one thread: a read that waits holds its thread, not the mount. Each request runs on one of them, so
@@ -2462,13 +2508,11 @@ int cmdServe(const std::vector<std::string>& args) {
     fuse_destroy(f);
     g_d.fuseHandle = nullptr;
     if (reader.joinable()) reader.detach();
-    // Ended by a signal, the reader still waits in a read of stdin and holds its lock, which exit() would wait for.
-    if (!g_readerDone) {
-        std::fflush(stdout);
-        std::fflush(stderr);
-        _exit(rc == 0 ? 0 : 1);
-    }
-    return rc == 0 ? 0 : 1;
+    // Ended by a signal, the reader still waits in a read of stdin and holds its lock, which exit() would wait for; so
+    // may the writer in a pipe nobody reads.
+    g_d.drain(500);
+    std::fflush(stderr);
+    _exit(rc == 0 ? 0 : 1);
 }
 
 int cmdPlumb(const std::vector<std::string>& args) {

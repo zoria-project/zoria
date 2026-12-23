@@ -78,6 +78,9 @@ class StyxPortsTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         ensure_built()
+        # a shell starts what it runs in the background (`&`) with Ctrl+C ignored, and the readers here inherit that: a
+        # `cat` told to stop then waited for good. With a handler of Python's own, what is started gets the usual one.
+        signal.signal(signal.SIGINT, signal.default_int_handler)
 
     def setUp(self):
         self.td = tempfile.TemporaryDirectory()
@@ -337,6 +340,26 @@ class StyxPortsTests(unittest.TestCase):
                 c.send_signal(signal.SIGINT)
             for c in cats:
                 c.wait(timeout=5)
+
+    def test_a_shell_that_does_not_read_stalls_neither_the_disk_nor_the_end(self):
+        """The events went into the pipe from the disk's own threads: 64 KB unread, and all of it stopped (2026-12-23)."""
+        said = []
+
+        def write_and_look():
+            for n in range(300):
+                (self.mnt / "clip/now").write_text(f"{n} " + "y" * 1000)
+            said.append((self.mnt / "clip/now").read_text()[:4])
+        threading.Thread(target=write_and_look, daemon=True).start()
+        until = time.time() + 10
+        while not said and time.time() < until:
+            time.sleep(0.05)
+        self.assertEqual(said, ["299 "])
+        got = [read_event(self.proc, timeout=5.0) for _ in range(300)]     # and nothing was lost or changed places
+        self.assertEqual([int(e["text"].split()[0]) for e in got], list(range(300)))
+        for n in range(200):
+            (self.mnt / "clip/now").write_text(f"{n} " + "z" * 1000)
+        self.proc.send_signal(signal.SIGTERM)
+        self.assertEqual(self.proc.wait(timeout=5), 0)
 
     def test_quit_and_sigterm_wake_waiting_readers_with_eof(self):
         for how in ("quit", "term"):
