@@ -77,6 +77,7 @@ SESSION = [
     ("wheel-pointer", ["tests/wheel_pointer.py"], ["wayfire", "foot"], 300),
     ("sonar-panel", ["tests/sonar_panel.py"], ["Hyprland"], 400),
     ("greeter", ["tests/greeter.py"], ["labwc", "wtype"], 200),
+    ("bus-return", ["tests/bus_return.py"], ["wayfire", "wtype"], 120),
     ("keyboard-settings", ["tests/keyboard_settings.py"], ["wayfire", "wtype"], 300),
     ("terminal-follows", ["tests/terminal_follows.py"], ["wayfire", "grim", "alacritty"], 300),
     ("app-volume", ["tests/app_volume.py"], ["wayfire", "pipewire", "pipewire-pulse", "wireplumber", "pw-cat", "pw-cli", "wpctl", "pactl", "ffmpeg"], 300),

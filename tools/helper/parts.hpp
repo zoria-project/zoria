@@ -45,6 +45,7 @@ namespace scan { int main(const std::vector<std::string>& args); }
 namespace tui { int main(const std::vector<std::string>& args); }
 namespace jobs { int main(const std::vector<std::string>& args); }
 namespace sonar { int main(const std::vector<std::string>& args); }
+namespace bus { int main(const std::vector<std::string>& args); }
 namespace idle { int main(const std::vector<std::string>& args); }
 namespace paste { int main(const std::vector<std::string>& args); int type(const std::vector<std::string>& args); }
 namespace styx { int main(const std::vector<std::string>& args); }

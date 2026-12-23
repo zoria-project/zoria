@@ -82,6 +82,7 @@ int main(int argc, char** argv) {
     if (part == "jobs") return jobs::main(args);
     if (part == "wf") return wf::main(args);
     if (part == "idle") return idle::main(args);
+    if (part == "bus-watch") return bus::main(args);
     if (part == "paste") return paste::main(args);
     if (part == "type") return paste::type(args);
     if (part == "styx") return styx::main(args);

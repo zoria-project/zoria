@@ -3217,3 +3217,8 @@ GLOAM (58, 60) are outside this count.
      file for each page; the words alone in `modules/help/welcomeText.js`, still to be gone through with the user. Unlike the
      pictures: no switch for sounds (the shell has none) and none for another wallpaper every day (that is SCRIM's own); instead
      "wallpapers that move". Tests: `tests/welcome.py`, `tests/test_welcome_text.py`.
+242. **Done 2026-12-23. The shell mends itself when the message bus is started afresh** (the user: "wave się zawiesił … pokazuje stary
+     track", then "dodaj samonaprawę do paczki 24"). The kernel, out of memory, had ended the session's services; the bus came back,
+     and the shell stayed on the dead one: an old track, a still wave, no notifications and no tray, and a reload does not help.
+     Now `zoria-helper bus-watch` (`tools/helper/bus.cpp`) sleeps on a connection of its own; once a new bus answers, the shell
+     quits and the session starts it again, but not while the screen is locked or a recording runs. Test: `tests/bus_return.py`.

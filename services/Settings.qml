@@ -876,6 +876,8 @@ Singleton {
     // QS_ICON_THEME, so it takes a restart of the shell (the supervisor starts it again) and never touches kdeglobals.
     readonly property var shellIconChoices: [{ value: "@kde", label: "Follow the desktop (KDE)" }].concat(iconThemes)
     property string iconStatus: ""
+    // the session starts the shell again when it quits (scripts/session.sh)
+    readonly property bool supervised: (Quickshell.env("ZORIA_SUPERVISED") || (Quickshell.env("ZORIA_TEST") ? "" : Quickshell.env("REVISH_SUPERVISED") || Quickshell.env("ZAIAC_SUPERVISED"))) === "1"
     function chooseShellIcons(value) {
         set(schema.find(i => i.target === "config" && i.key === "shellIconTheme"), value === "@kde" ? "" : value)
     }
@@ -886,16 +888,25 @@ Singleton {
             if (code !== 0) { root.iconStatus = "that icon theme is not installed"; return }
             Config.iconRevision++
             root.refreshMonochrome()
-            if ((Quickshell.env("ZORIA_SUPERVISED") || (Quickshell.env("ZORIA_TEST") ? "" : Quickshell.env("REVISH_SUPERVISED") || Quickshell.env("ZAIAC_SUPERVISED"))) === "1") { root.iconStatus = "restarting the shell"; shellRestart.pending = true }
+            if (root.supervised) { root.iconStatus = "restarting the shell"; shellRestart.pending = true }
             else root.iconStatus = "restart the shell to apply " + (wanted === "" ? "the desktop theme" : wanted)
         }
     }
-    // A theme change must not take down the window holding the session lock.
+    // The message bus was started afresh under the running shell: its players, notifications and tray are on the dead one,
+    // and only a new process gets a new connection (tools/helper/bus.cpp). A reload does not.
+    Process {
+        running: root.supervised
+        command: [Quickshell.shellPath("bin/zoria-helper"), "bus-watch"]
+        stdout: SplitParser {
+            onRead: line => { if (line.trim() === "again") { console.log("the message bus was started again: so is the shell"); shellRestart.pending = true } }
+        }
+    }
+    // A restart must not take down the window holding the session lock, nor cut a recording short.
     Timer {
         id: shellRestart
         property bool pending: false
         interval: 400
-        running: pending && !ShellLock.locked
+        running: pending && !ShellLock.locked && !Rec.active
         onTriggered: {
             pending = false
             file.waitForJob()
