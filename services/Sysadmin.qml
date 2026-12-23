@@ -14,6 +14,11 @@ Singleton {
     readonly property bool panelOnly: (Quickshell.env("ZORIA_ADMIN_PANEL") || "") === "1"
     property bool built: false
     readonly property bool there: built && !panelOnly
+    // looked for when the shell starts (shell.qml holds this). What is asked before the answer waits for it: the first
+    // click on the processor in the bar opened the old panel, since only that click made anybody look.
+    property bool known: panelOnly
+    property var waiting: null
+    function sure(then) { if (known) return true; waiting = then; look(); return false }
 
     // the panel's names for the views the program calls otherwise
     readonly property var renamed: ({ units: "service", disks: "devices", virt: "libvirt", ai: "aimodels" })
@@ -21,12 +26,14 @@ Singleton {
     function start(args) { Quickshell.execDetached(["sh", Quickshell.shellPath("scripts/app.sh"), "sysadmin"].concat(args)) }
     // the key, the bar, the dock and the menus: there it goes away, else it comes
     function toggle() {
+        if (!sure(() => root.toggle())) return
         if (!there) { const v = !Ui.admin; Ui.closeOverlays(); Ui.admin = v; return }
         Ui.closeOverlays()
         start(["--toggle"])
     }
     // on one view, by its key ("" the one it was on)
     function open(view) {
+        if (!sure(() => root.open(view))) return
         if (there) { Ui.closeOverlays(); start(view ? [renamed[view] || view] : ["--show"]); return }
         if (!Ui.admin) { Ui.closeOverlays(); Ui.admin = true }
         if (view) Admin.goTo(view)
@@ -56,7 +63,13 @@ Singleton {
     Process {
         id: probe
         command: ["sh", "-c", "[ -x \"$1\" ]", "sh", root.program]
-        onExited: code => root.built = code === 0
+        onExited: code => {
+            root.built = code === 0
+            root.known = true
+            const then = root.waiting
+            root.waiting = null
+            if (then) then()
+        }
     }
     Component.onCompleted: look()
 }

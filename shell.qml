@@ -247,6 +247,7 @@ ShellRoot {
     readonly property var journal: Journal       // from the start: STRATA keeps the day whether or not its panel was opened
     readonly property var cables: Cables         // from the start: a cable works with its panel closed
     readonly property var shortcuts: Shortcuts // user key bindings (TUNER → SHORTCUTS)
+    readonly property var sysadmin: Sysadmin   // from the start: the first click must know whether the program is there
     readonly property var recorder: Rec        // screen recording lives as long as the shell
     readonly property var lockInfo: Lock       // feeds the ZORIA lock screen
     LockScreen {}                              // the shell's own session lock (GHOST's identity scan, services/ShellLock.qml)

@@ -85,6 +85,12 @@ def main():
         chord("KEY_ESC")
         subprocess.run([str(ROOT / "bin/zoria-sysadmin"), "--quit"], env=env)
         check(wait(lambda: state() == {}), "ended, nothing of it is left")
+    with session("STANDARD", env_extra=own) as env:
+        # nobody asked for it before: the first click on the processor in the bar opened the panel inside the shell
+        ipc_of(env, "action", "run", "ui:admin")
+        check(wait(lambda: json.loads(subprocess.run([str(ROOT / "bin/zoria-sysadmin"), "--state"], env=env, capture_output=True, text=True, timeout=20).stdout or "{}").get("visible"), 20),
+              "the first way in after the start opens the program")
+        subprocess.run([str(ROOT / "bin/zoria-sysadmin"), "--quit"], env=env)
     with session("STANDARD", env_extra=own | {"ZORIA_ADMIN_PANEL": "1"}) as env:
         check(ipc_of(env, "admin", "kind") == "panel", "without the program the shell has its own panel")
         ipc_of(env, "action", "run", "ui:admin")
