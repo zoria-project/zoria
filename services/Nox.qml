@@ -74,6 +74,7 @@ Singleton {
     function attachPath(path) { hand({ attach: [{ path: String(path) }] }) }
     function attachText(name, text) { if (String(text || "").trim() !== "") hand({ attach: [{ name: String(name), text: String(text) }] }) }
     function setMode(m) { hand({ set: { mode: String(m) } }) }
+    function useServer(url) { hand({ set: { server: String(url) } }) }        // a model that runs already (ADMIN, AI)
     function setWorkspace(path) { hand({ set: { workspace: String(path) } }) }
     function stop() { if (busy) hand({ "do": "stop" }) }
     function reset() { if (now.pid > 0) hand({ "do": "reset" }) }

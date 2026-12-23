@@ -93,7 +93,7 @@ Rectangle {
                                 text: !row.entry ? "" : row.entry.outside ? row.entry.project
                                     : row.entry.running ? "running" : row.entry.code === 0 ? "done" : "exit " + row.entry.code
                                 textFormat: Text.PlainText
-                                color: !row.sel && row.entry && !row.entry.running && row.entry.code !== 0 ? Theme.danger : row.soft
+                                color: !row.sel && row.entry && !row.entry.running && row.entry.code !== 0 ? Theme.critical : row.soft
                                 font.pixelSize: Theme.fontSmall
                                 elide: Text.ElideRight
                             }

@@ -71,6 +71,7 @@ static When parseWhen(const std::string& value, const std::map<std::string, std:
     bool date = (vp != params.end() && vp->second == "DATE") || (v.size() == 8);
     if (v.size() < 8) return w;
     w.y = atoi(v.substr(0, 4).c_str()); w.m = atoi(v.substr(4, 2).c_str()); w.d = atoi(v.substr(6, 2).c_str());
+    if (w.m < 1 || w.m > 12 || w.d < 1 || w.d > 31) return When{};          // the months' tables are asked with these
     if (date) { w.allDay = true; fill(w); return w; }
     if (v.size() < 15 || v[8] != 'T') return w;
     w.hh = atoi(v.substr(9, 2).c_str()); w.mm = atoi(v.substr(11, 2).c_str()); w.ss = atoi(v.substr(13, 2).c_str());

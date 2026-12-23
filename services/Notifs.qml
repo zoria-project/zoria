@@ -70,15 +70,16 @@ Singleton {
         let s = String(v || "").split("?")[0]
         if (s.indexOf("image://icon//") === 0) s = s.slice(13)
         if (!/\.(png|jpe?g|webp|gif|bmp)$/i.test(s)) return ""
-        return s.indexOf("file://") === 0 ? s : s.indexOf("/") === 0 ? "file://" + s : ""
+        return s.indexOf("file://") === 0 ? s : s.indexOf("/") === 0 ? "file://" + s.split("/").map(encodeURIComponent).join("/") : ""
     }
     function pictureOf(n) { return n ? (pictureFile(n.image) || pictureFile(n.appIcon)) : "" }
-    function pathOf(n) { return decodeURIComponent(pictureOf(n).replace(/^file:\/\//, "")) }
+    function pathOf(n) { return decoded(pictureOf(n).replace(/^file:\/\//, "")) }
+    function decoded(s) { try { return decodeURIComponent(s) } catch (e) { return s } }      // a bare % in a name is no code
     function sideOf(n) {
         if (!n || pictureOf(n) !== "") return ""
         const img = String(n.image || "")
         if (img.indexOf("image://icon/") !== 0) return img
-        const name = decodeURIComponent(img.slice(13).split("?")[0])
+        const name = decoded(img.slice(13).split("?")[0])
         return name.indexOf("/") === 0 ? "file://" + name : Icons.resolve(name, "")
     }
     function isCritical(n) { return n && n.urgency === NotificationUrgency.Critical }

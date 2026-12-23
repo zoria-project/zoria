@@ -241,7 +241,7 @@ private:
                     for (const auto& f : o.value("files").toArray()) {
                         const QJsonObject fo = f.toObject();
                         const qint64 size = qint64(fo.value("size").toDouble());
-                        if (size < 0) { fail("not RAVEN's protocol"); return; }
+                        if (size < 0 || size > (qint64(1) << 48)) { fail("not RAVEN's protocol"); return; }
                         const QString rel = safeRel(fo.value("name").toString());
                         if (rel.isEmpty()) { fail("a file without a name was offered"); return; }
                         files.append(QJsonObject{{"name", rel}, {"size", double(size)}});
@@ -257,7 +257,7 @@ private:
                 }
                 if (state == Meta) {
                     left = qint64(o.value("size").toDouble(-1));
-                    if (left < 0 || got + left > total) { fail("the sender sent more than it offered"); return; }
+                    if (left < 0 || left > total - got) { fail("the sender sent more than it offered"); return; }
                     // only what was offered, in its order; a file in a folder goes into that folder, made anew beside
                     // what is there ("Photos (2)" when "Photos" is taken)
                     const QString rel = safeRel(o.value("file").toString());
@@ -277,9 +277,11 @@ private:
                     continue;
                 }
                 // Sum: the sender's SHA-256 of what it sent
+                const bool kept = file.flush();
                 file.close();
+                if (!kept) { file.remove(); fail("cannot write into " + dir + ": is the disk full?"); return; }
                 if (QString::fromLatin1(hash.result().toHex()) != o.value("sha256").toString()) { file.remove(); fail(QFileInfo(target).fileName() + " arrived damaged and was not kept"); return; }
-                QFile::rename(target + ".part", target);
+                if (!QFile::rename(target + ".part", target)) { fail("cannot write into " + dir); return; }
                 saved.append(target);
                 if (++index == count) {
                     sock->write(line({{"ok", true}}));
@@ -297,7 +299,7 @@ private:
                 while (left > 0 && sock->bytesAvailable() > 0) {
                     const QByteArray d = sock->read(qMin(left, CHUNK));
                     if (d.isEmpty()) break;
-                    file.write(d);
+                    if (file.write(d) != d.size()) { file.close(); file.remove(); fail("cannot write into " + dir + ": is the disk full?"); return; }
                     hash.addData(d);
                     left -= d.size();
                     got += d.size();
@@ -465,7 +467,7 @@ public:
             }
         });
         connect(&server, &QSslServer::sslErrors, this, [](QSslSocket* s, const QList<QSslError>&) { s->ignoreSslErrors(); });
-        for (quint16 p = port; p < port + 20 && !server.isListening(); p++) server.listen(bind, p);
+        for (int p = port; p < port + 20 && p <= 65535 && !server.isListening(); p++) server.listen(bind, quint16(p));
         udp.bind(bind.isLoopback() ? QHostAddress(QHostAddress::AnyIPv4) : QHostAddress(QHostAddress::AnyIPv4), discoverPort, QUdpSocket::ShareAddress | QUdpSocket::ReuseAddressHint);
         connect(&udp, &QUdpSocket::readyRead, this, [this] { heard(); });
         connect(&tick, &QTimer::timeout, this, [this] { announce(); expire(); });
@@ -538,7 +540,7 @@ private:
             const QString addr = QHostAddress(d.senderAddress().toIPv4Address()).toString();
             const bool fresh = !peers.contains(id);
             Peer& p = peers[id];
-            const bool changed = fresh || p.addr != addr || p.name != o.value("name").toString() || p.port != o.value("port").toInt();
+            const bool changed = fresh || p.addr != addr || p.name != o.value("name").toString().left(80) || p.fp != o.value("fp").toString() || p.port != o.value("port").toInt();
             p.name = o.value("name").toString().left(80), p.addr = addr, p.port = quint16(o.value("port").toInt()), p.fp = o.value("fp").toString();
             p.seen = QDateTime::currentSecsSinceEpoch();
             if (changed) out({{"id", id}, {"name", p.name}, {"addr", p.addr}, {"port", p.port}, {"fp", p.fp}, {"known", me.knows(p.fp)}}, "peer");

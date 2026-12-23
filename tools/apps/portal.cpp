@@ -453,6 +453,7 @@ public:
     struct Hold { QString who, why, service; uint flags = 0; Request* req = nullptr; QDBusUnixFileDescriptor lock; };
     std::map<QString, Hold> holds;                      // by the request's handle
     std::map<QString, Request*> monitors;               // the sessions told about the session's state
+    std::map<QString, QString> askedBy;                 // and who asked for each
     QDBusServiceWatcher* leaving = nullptr;
 
     static QString awakeFile() { return qEnvironmentVariable("XDG_RUNTIME_DIR") + "/zoria-awake.json"; }
@@ -477,6 +478,7 @@ public:
         if (it == monitors.end()) return;
         Request* s = it->second;
         monitors.erase(it);
+        askedBy.erase(path);
         QDBusConnection::sessionBus().unregisterObject(path);
         QTimer::singleShot(0, qApp, [s] { delete s; });
     }
@@ -490,7 +492,7 @@ public:
                 for (const auto& [path, h] : holds) if (h.service == gone) paths << path;
                 for (const QString& p : paths) letGo(p);
                 paths.clear();
-                for (const auto& [path, s] : monitors) paths << path;       // only xdg-desktop-portal asks for these
+                for (const auto& [path, who] : askedBy) if (who == gone) paths << path;      // a program that kept the screen lit and ended is not they
                 for (const QString& p : paths) endMonitor(p);
             });
         }
@@ -558,6 +560,7 @@ public:
         s->closed = [this, path] { endMonitor(path); };
         QDBusConnection(bus).registerVirtualObject(path, s, QDBusConnection::SingleNode);
         monitors[path] = s;
+        askedBy[path] = msg.service();
         watchFor(msg.service());
         bus.send(msg.createReply(QVariant(uint(0))));
         QDBusMessage sig = QDBusMessage::createSignal(Path, "org.freedesktop.impl.portal.Inhibit", "StateChanged");
@@ -764,7 +767,7 @@ public:
             reply << response << answer;
             QDBusConnection::sessionBus().send(reply);
             proc->deleteLater();
-            delete req;
+            QTimer::singleShot(0, qApp, [req] { delete req; });       // it may be the one asking: Close runs inside it
         };
         req->closed = [=] { if (proc->state() != QProcess::NotRunning) proc->terminate(); finish(2, {}); };
         QDBusConnection(bus).registerVirtualObject(handle, req, QDBusConnection::SingleNode);

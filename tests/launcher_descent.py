@@ -6,6 +6,7 @@ The pictures: tests/out/launcher-descent-*.png.
 
     python3 tests/launcher_descent.py
 """
+import json
 import subprocess
 import sys
 import tempfile
@@ -78,6 +79,16 @@ with tempfile.TemporaryDirectory(prefix="zoria-desc-") as work, \
     shot("apps")
     subprocess.run(["wtype", "-k", "Shift_L", "-s", "250", "-d", "40", "night"], env=env, check=True)
     shot("search")
+    # what ends the session answers to its whole name only: "sh" is in "Shut Down", "re" in "Restart Computer". Never Enter here.
+    def found(words):
+        subprocess.run(["wtype", "-k", "Shift_L", "-s", "250", "-M", "ctrl", "a", "-m", "ctrl", "-d", "40", words], env=env, check=True)
+        time.sleep(0.8)
+        return json.loads(ipc("launcher", "acts") or "[]")
+    ends = {"Shut Down", "Restart Computer", "Log Out", "Suspend"}
+    got = {w: found(w) for w in ("sh", "re", "log", "power", "s")}
+    check(not any(ends & set(v) for v in got.values()) and any(got.values()), f"a few letters never offer to end the session ({got})")
+    got = {w: found(w) for w in ("shut down", "poweroff", "reboot", "log out", "suspend")}
+    check([len(ends & set(v)) for v in got.values()] == [1] * 5, f"the whole name does ({got})")
     key("Escape", "Escape", "Escape")
     time.sleep(0.8)
     shut = shot("closed")

@@ -313,7 +313,7 @@ PanelWindow {
                 if (k === Qt.Key_Backspace) { win.eraseText(); ev.accepted = true; return }
                 if (k === Qt.Key_Escape) { Cart.endSearch(); ev.accepted = true; return }
                 if ((k === Qt.Key_Return || k === Qt.Key_Enter) && Cart.typing) { win.searchDone(); ev.accepted = true; return }
-                if (ev.text !== "" && ev.text.charCodeAt(0) >= 32 && k !== Qt.Key_Tab) {
+                if (ev.text !== "" && ev.text.charCodeAt(0) >= 32 && ev.text.charCodeAt(0) !== 0x7f && k !== Qt.Key_Tab) {
                     Cart.typing = true
                     win.typeText(ev.text)
                     ev.accepted = true

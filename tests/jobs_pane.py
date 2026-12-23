@@ -100,7 +100,17 @@ with tempfile.TemporaryDirectory(prefix="zoria-jobs-") as work, \
         check(wait(lambda: any(not j["outside"] and j["running"] and j["last"] == "from the launcher" for j in jobs())),
               "a command typed after > still runs and talks")
         time.sleep(3.5)
+        # one you stop yourself is over at once, and no notice calls it a failure
+        wtype("-M", "ctrl", "a", "-m", "ctrl", "-d", "40", ">echo to be stopped; sleep 60")
+        wtype("-k", "Return")
+        here = lambda: next((j for j in jobs() if not j["outside"] and j["last"].startswith(("to be stopped", "^C"))), None)
+        check(wait(lambda: here() and here()["running"]), "another one runs")
+        ipc("notifs", "clear")
+        wtype("-M", "ctrl", "c", "-m", "ctrl")
+        check(wait(lambda: here() and not here()["running"]), "Ctrl+C stops it")
         ipc("action", "run", "ui:launcher")
+        time.sleep(2)
+        check("zoria" not in ipc("notifs", "apps").lower(), f"and nothing says it failed ({ipc('notifs', 'apps')})")
     finally:
         (repo / "stop").touch()
         build.wait(10)

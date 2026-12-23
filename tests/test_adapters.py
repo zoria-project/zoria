@@ -30,6 +30,10 @@ class TokenTests(unittest.TestCase):
                 text, log = mod.render(t, [], ROOT)
                 self.assertTrue(text.strip())
 
+    def test_a_presets_full_name_is_the_preset(self):
+        for name in ("zoria-standard", "ZORIA CIRRUS"):
+            self.assertEqual(tokens(name), tokens(name[6:]), name)
+
     def test_unknown_preset(self):
         with self.assertRaises(KeyError):
             tokens("nope")

@@ -296,7 +296,7 @@ PanelWindow {
                         Rectangle {
                             anchors.horizontalCenter: parent.horizontalCenter
                             width: root.icon * 0.6; height: 7; color: "transparent"; border.width: 1; border.color: Theme.fg
-                            Rectangle { anchors.fill: parent; anchors.margins: 1; width: (parent.width - 2) * Math.min(1, SysMon.batPct / 100); color: SysMon.batPct <= 15 ? Theme.critical : Theme.fg }
+                            Rectangle { x: 1; y: 1; height: parent.height - 2; width: (parent.width - 2) * Math.max(0, Math.min(1, SysMon.batPct / 100)); color: SysMon.batPct <= 15 ? Theme.critical : Theme.fg }
                         }
                     }
                 }

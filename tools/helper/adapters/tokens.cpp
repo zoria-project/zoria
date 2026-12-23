@@ -17,7 +17,7 @@ const js::Value& data() {
 static std::string normal(const std::string& preset) {
     std::string k = lower(trim(preset));
     for (auto& c : k) if (c == ' ') c = '-';
-    for (size_t p; (p = k.find("zoria-")) != std::string::npos;) k.erase(p, 7);
+    for (size_t p; (p = k.find("zoria-")) != std::string::npos;) k.erase(p, 6);
     return k;
 }
 

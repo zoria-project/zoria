@@ -657,6 +657,10 @@ ShellRoot {
         target: "launcher"
         function toggle(): void { Ui.toggleLauncher() }
         function rows(): string { return JSON.stringify(launcherLoader.item ? launcherLoader.item.results.map(r => [r.kind, r.name]) : []) }      // what is listed, for tests
+        function acts(): string {                                              // the menus' own actions among them, for tests
+            const lg = launcherLoader.item && launcherLoader.item.lgFace
+            return JSON.stringify(lg ? lg.combinedSearchResults.filter(r => r.isMenuAction).map(r => r.menuItem.label) : [])
+        }
         function apps(on: bool): void { launcherLoader.active = true; launcherLoader.item.appsView = on }
     }
     IpcHandler {

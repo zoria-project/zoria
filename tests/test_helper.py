@@ -590,6 +590,14 @@ class Agenda(unittest.TestCase):
         self.assertEqual((trip["start"][:10], trip["end"][:10]), ((t + dt.timedelta(days=3)).isoformat(), (t + dt.timedelta(days=6)).isoformat()))
         self.assertEqual(jhelper("agenda", "/nonexistent")["events"], [])
 
+    def test_a_date_that_is_no_date_is_left_out(self):
+        tmp = Path(tempfile.mkdtemp())
+        (tmp / "bad.ics").write_text("BEGIN:VCALENDAR\r\nVERSION:2.0\r\n" + "".join(
+            f"BEGIN:VEVENT\r\nUID:{n}\r\nSUMMARY:{n}\r\nDTSTART;VALUE=DATE:{day}\r\nRRULE:FREQ=MONTHLY;COUNT=3\r\nEND:VEVENT\r\n"
+            for n, day in (("month 99", "20269901"), ("month 0", "20260015"), ("day 0", "20261200"), ("good", "20261223"))) + "END:VCALENDAR\r\n")
+        out = jhelper("agenda", "--from", "2026-12-20", "--days", 10, tmp / "bad.ics")["events"]
+        self.assertEqual([e["title"] for e in out], ["good"])
+
     def test_repeats_of_other_calendars(self):
         """checked against python-dateutil on 3600 random rules (2026-12-22); these three kinds were wrong"""
         rules = {

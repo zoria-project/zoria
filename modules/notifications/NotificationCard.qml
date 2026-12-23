@@ -39,7 +39,7 @@ Box {
     // FILE puts the path where the application's icon goes; an image hint may name a file too. Shown wide, in its own
     // proportions and always in colour, under the text: it is content, not an icon.
     readonly property string picture: Notifs.pictureOf(notif)
-    readonly property string picturePath: decodeURIComponent(picture.replace(/^file:\/\//, ""))
+    readonly property string picturePath: Notifs.decoded(picture.replace(/^file:\/\//, ""))
     readonly property bool pictureShown: picture !== "" && thumb.status === Image.Ready
     // the small picture beside the text (an avatar, a cover): what the notice sent, or its icon found in the icon theme;
     // an icon name nothing has a picture for shows nothing (never the toolkit's "missing" chequers)

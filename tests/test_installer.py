@@ -95,10 +95,11 @@ class Installer(unittest.TestCase):
             a.write_text(answer + "\ny\n")
             r = run(self.home, "--parts", env={"ZORIA_INSTALL_ANSWERS": str(a), "ZORIA_INSTALL_INSTALLED": "fuse3 fish mpv qt6-webengine bubblewrap", "NO_COLOR": "1"})
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertNotIn("not found", r.stdout + r.stderr)
             self.assertNotIn("1. Compositors", r.stdout)
             return r.stdout
         out = parts("f")
-        self.assertIn("as they are", out)
+        self.assertRegex(out, r"as they are: \w+, \w+")               # and names them
         self.assertTrue((self.home / ".config/fish/conf.d/zoria.fish").is_file())
         self.assertTrue((self.home / ".local/share/applications/dragnet.desktop").is_file())
         self.assertFalse((self.home / ".config/zoria/parts-out").exists())     # full keeps nothing to remember

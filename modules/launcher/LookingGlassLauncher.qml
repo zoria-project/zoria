@@ -167,7 +167,7 @@ Item {
                 { kind: "act", glyph: "󰅍", label: "Clipboard History", badge: "; clip", desc: "Search and paste recent clipboard items.", keepOpen: true, run: () => { launcher.inputField.text = ";"; launcher.inputField.cursorPosition = 1 } },
                 { kind: "act", glyph: "󰌆", label: "LOCKET Passwords & Keys", badge: "* vault", desc: "Search keyring entries; the vault and the keys are in the LOCKET panel.", keepOpen: true, run: () => { launcher.inputField.text = "*"; launcher.inputField.cursorPosition = 1 } },
                 { kind: "act", glyph: "󰉋", label: "Open File Manager", badge: Config.fileManager, desc: "Browse your home folder in the configured file manager.", run: () => { Ui.launcher = false; Icons.openFolder(Quickshell.env("HOME") || "~") } },
-                { kind: "act", glyph: "󰖯", label: "Window Scanner", badge: "inspect", desc: "Inspect live window geometry, PIDs and CPU usage.", run: () => { Ui.launcher = false; Scan.toggle() } }
+                { kind: "act", glyph: "󰖯", label: "Window Scanner", badge: "inspect", desc: "Inspect live window geometry, PIDs and CPU usage.", run: () => { Ui.launcher = false; Ui.toggleScanner() } }
             ]
         }
         if (node === "capture") {
@@ -241,7 +241,7 @@ Item {
                 badge: Config.launcherStyle === st ? "active" : "",
                 desc: "Switch config.launcherStyle to " + st,
                 keepOpen: true,
-                run: () => { Config.launcherStyle = st; Settings.save() }
+                run: () => { Settings.setConfig("launcherStyle", st) }
             }))
         }
         if (node === "style:icons") {
@@ -252,7 +252,7 @@ Item {
                 badge: Config.iconStyle === ic ? "active" : "",
                 desc: "Render application icons in " + ic + " style.",
                 keepOpen: true,
-                run: () => { Config.iconStyle = ic; Settings.save() }
+                run: () => { Settings.setConfig("iconStyle", ic) }
             }))
         }
         if (node === "setup") {
@@ -279,9 +279,9 @@ Item {
         if (node === "install") {
             return [
                 { kind: "act", glyph: "󰏖", label: "Packages & Updates (SYSADMIN)", badge: "pacman", desc: "Inspect installed packages, updates and system services.", run: () => { Ui.launcher = false; Ui.admin = true; Admin.goTo("packages") } },
-                { kind: "act", glyph: "󰚩", label: "Local AI Models (GGUF / llama)", badge: "COMPUTE", desc: "Download, configure and start local GGUF models for NOX.", run: () => { Ui.launcher = false; Ui.admin = true; Admin.goTo("models") } },
+                { kind: "act", glyph: "󰚩", label: "Local AI Models (GGUF / llama)", badge: "COMPUTE", desc: "Download, configure and start local GGUF models for NOX.", run: () => { Ui.launcher = false; Ui.admin = true; Admin.goTo("aimodels") } },
                 { kind: "act", glyph: "󰡨", label: "Containers & Virtual Machines", badge: "COMPUTE", desc: "Manage Podman/Docker containers and libvirt VMs.", run: () => { Ui.launcher = false; Ui.admin = true; Admin.goTo("containers") } },
-                { kind: "act", glyph: "󰒋", label: "System Services (systemd)", badge: "units", desc: "Start, stop and inspect user & system units and logs.", run: () => { Ui.launcher = false; Ui.admin = true; Admin.goTo("services") } }
+                { kind: "act", glyph: "󰒋", label: "System Services (systemd)", badge: "units", desc: "Start, stop and inspect user & system units and logs.", run: () => { Ui.launcher = false; Ui.admin = true; Admin.goTo("units") } }
             ]
         }
         if (node === "system") {
@@ -289,7 +289,7 @@ Item {
                 { kind: "act", glyph: "󰕮", label: trace ? "Open CONTROL" : "Open Control Salon", badge: "sidebar", desc: trace ? "The control centre at the side." : "Open the Control Salon at the side.", run: () => { Ui.launcher = false; Ui.sidebar = true } },
                 { kind: "act", glyph: Theme.gLock, label: "Lock Screen", badge: "hyprlock", desc: "Lock the current desktop session immediately.", run: () => { Ui.launcher = false; Compositor.lock() } },
                 { kind: "act", glyph: "󰑓", label: "Reload Desktop Shell", badge: "quickshell", desc: "Hot-reload the shell configuration without closing apps.", run: () => { Ui.launcher = false; ShellLock.reload(true) } },
-                { kind: "act", glyph: Theme.gSleep, label: "Suspend", badge: "sleep", desc: "Put the computer to sleep.", run: () => { Ui.launcher = false; Quickshell.execDetached(["systemctl", "suspend"]) } },
+                { kind: "act", glyph: Theme.gSleep, label: "Suspend", badge: "sleep", exact: true, desc: "Put the computer to sleep.", run: () => { Ui.launcher = false; Quickshell.execDetached(["systemctl", "suspend"]) } },
                 { kind: "act", glyph: Theme.gLogout, label: "Log Out", badge: "end session", danger: true, desc: "Close the desktop session and return to the login greeter.", run: () => { Ui.launcher = false; Compositor.logout() } },
                 { kind: "act", glyph: Theme.gRestart, label: "Restart Computer", badge: "reboot", danger: true, desc: "Reboot the machine.", run: () => { Ui.launcher = false; Quickshell.execDetached(["systemctl", "reboot"]) } },
                 { kind: "act", glyph: Theme.gPower, label: "Shut Down", badge: "poweroff", danger: true, desc: "Power off the machine.", run: () => { Ui.launcher = false; Quickshell.execDetached(["systemctl", "poweroff"]) } }
@@ -319,7 +319,9 @@ Item {
         if (launcher.folder === "" && !/^[>;:*?]/.test(q)) {
             for (const m of searchableMenuActions) {
                 const hay = (m.label + " " + m.menuGroup + " " + (m.badge || "") + " " + (m.desc || "")).toLowerCase()
-                if (hay.indexOf(q) >= 0) {
+                // what ends the session or stops the machine answers to its whole name only, as the palette's commands do
+                const named = !m.danger && !m.exact || m.label.toLowerCase() === q || (m.badge || "").toLowerCase() === q || m.label.toLowerCase().replace(/ /g, "") === q
+                if (named && hay.indexOf(m.danger || m.exact ? "" : q) >= 0) {
                     matchedMenu.push({
                         isMenuAction: true,
                         menuItem: m,

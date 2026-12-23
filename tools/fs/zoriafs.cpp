@@ -1828,6 +1828,7 @@ int z_readlink(const char* path, char* buf, size_t size) {
     PartLock lk(parts);
     NodeInfo n = resolveNodeLocked(parts);
     if (n.kind != NodeKind::Symlink) return -EINVAL;
+    if (size == 0) return -EINVAL;
     size_t len = std::min(size - 1, n.linkTarget.size());
     std::memcpy(buf, n.linkTarget.data(), len);
     buf[len] = '\0';

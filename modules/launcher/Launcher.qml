@@ -756,6 +756,7 @@ PanelWindow {
         Menus.open(Icons.appMenu(e, () => { Ui.launcher = false }), at.x, at.y, root.screen)
     }
 
+    readonly property var lgFace: lgMode ? lgLoader.item : null
     function selected() {
         if (!lgMode || !lgLoader.item) return results[classicHome ? classicCurrent : current]
         const row = lgLoader.item.combinedSearchResults[lgLoader.item.searchIndex]
@@ -973,11 +974,11 @@ PanelWindow {
                             else if (ev.key === Qt.Key_C && ctrl && root.showJob && Jobs.current && Jobs.current.running && input.selectedText === "") { Jobs.kill(Jobs.current); ev.accepted = true }
                             else if (ev.key === Qt.Key_Menu || ev.key === Qt.Key_F10 && (ev.modifiers & Qt.ShiftModifier)) {     // the right click's menu
                                 const row = list.visible ? list.itemAtIndex(root.current) : null
-                                root.thingMenu(root.results[root.current], row ? row.mapToItem(null, 24, row.height) : input.mapToItem(null, 0, input.height))
+                                root.thingMenu(root.selected(), row ? row.mapToItem(null, 24, row.height) : input.mapToItem(null, 0, input.height))
                                 ev.accepted = true
                             }
                             else if (ev.key === Qt.Key_Space && ctrl) {            // the quick look of the selected file (Space alone types)
-                                const r = root.results[root.current]
+                                const r = root.selected()
                                 if (r && (r.kind === "path" || r.kind === "file")) QuickLook.open(String(r.path))
                                 ev.accepted = true
                             }
@@ -1008,7 +1009,7 @@ PanelWindow {
                                 root.plasmaCurrent = Math.max(0, root.plasmaCurrent - 1); ev.accepted = true
                             }
                             else if ((ev.key === Qt.Key_Return || ev.key === Qt.Key_Enter) && (ev.modifiers & Qt.ShiftModifier) && root.locketMode) {
-                                const r = root.results[root.current]
+                                const r = root.selected()
                                 if (r && r.kind === "locket") { Ui.launcher = false; Locket.copyUser(r.item) }
                                 ev.accepted = true
                             }
@@ -1019,7 +1020,7 @@ PanelWindow {
                                 ev.accepted = true
                             }
                             else if (ev.key === Qt.Key_Delete && (ev.modifiers & Qt.ShiftModifier) && root.clipMode) {
-                                const r = root.results[root.current]
+                                const r = root.selected()
                                 if (r && r.kind === "clip") Clipboard.remove(r.id)
                                 ev.accepted = true
                             }

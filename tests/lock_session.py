@@ -138,6 +138,24 @@ def main():
         s = wait(lambda s: not s.get("locked"), 8)
         check(not s.get("locked") and not (mark.exists() and mark.read_text().strip()), "and the password opens it; the mark is gone")
 
+        # Delete is a key, not a letter of the password; and a lock asked for in the half second of IDENTITY CONFIRMED holds
+        r = lock_script()
+        time.sleep(0.8)
+        subprocess.run(["wtype", "-k", "Delete"], env=env, check=True, timeout=10)
+        time.sleep(0.3)
+        check(st().get("phase") == "idle", f"Delete types nothing ({st().get('phase')})")
+        typ(PASSWORD)
+        enter()
+        s = wait(lambda s: s.get("phase") == "ok", 5)
+        call("lock", "now")
+        time.sleep(1.5)
+        s = st()
+        check(s.get("locked") and s.get("secure") and s.get("phase") == "idle", f"locked again just after the right password: it stays locked ({s})")
+        typ(PASSWORD)
+        enter()
+        s = wait(lambda s: not s.get("locked"), 8)
+        check(not s.get("locked"), "and the password opens it once more")
+
         # another preset: hyprlock (the stub) locks instead
         call("action", "setting", "config.lockScan", "false")
         time.sleep(0.5)

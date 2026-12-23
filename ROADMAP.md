@@ -3120,3 +3120,14 @@ GLOAM (58, 60) are outside this count.
      Hyprland or Wayfire; on labwc and KDE the name by the pointer is all there is. Wayfire keeps Esc from everyone during a drag, so
      the key is bound for that long. Hyprland does not say whether a window took the file: over a window the launcher closes, also
      when the program refused it. Tests: `tests/launcher_drag.py` (Wayfire), `tests/test_helper.py`; Hyprland was checked by hand.
+231. **CIRRUS: glass that bends light** (user, 2026-12-23: "zrobić true glass dla cirrusa z załamaniem bardziej przestrzenny"). The panes
+     of CIRRUS refract what is behind them at their edges and have a thickness, instead of only blurring it. Mockup first. To be found
+     out: Wayfire blurs a whole surface by a namespace rule and has no refraction, so this is a plugin of our own (as zoria-deco is),
+     with a plain fallback elsewhere; what it costs on the integrated graphics is measured before it is a default.
+232. **A smoother launcher in the glass presets** (user, 2026-12-23: "płynniejszy launcher w glass"). Measure first: the time to the
+     first frame, frames dropped while it opens, while you type and while the list scrolls, in CIRRUS, LAGOON and STARGLASS against
+     STANDARD; then the slowest of it.
+233. **Wallpapers as their own program** (user, 2026-12-23: "oddzielna apka do tapet plus pullowanie tapet curated tapety"). Like INDEX
+     and the others: a repository of its own, vendored here. Your folders, and a curated set that is fetched only when you ask, with
+     the author and the licence of each picture shown; only pictures whose licence lets us hand them on. Name, icon and look are shown
+     before any code; where the curated set lives and who picks it is the user's to say.

@@ -28,6 +28,7 @@ Singleton {
     property int attempts: 0
     property string message: ""                   // PAM's own words when it has some (a locked account), else ""
     property real lockedAt: 0
+    property bool taken: false                    // a lock taken over from a shell that crashed or was reloaded
     property string entry: ""
     property string pending: ""                   // the password between Enter and PAM's question
     readonly property bool testAuth: Quickshell.env("ZORIA_TEST") === "1" && (Quickshell.env("ZORIA_TEST_LOCK_PASSWORD") || "") !== ""
@@ -53,12 +54,22 @@ Singleton {
             kept.locked = true
         }
         lockedAt = kept.since
+        if (kept.locked) { taken = true; confirm.restart() }      // no one waits for the answer here: see confirm
     }
 
     // Lock now (scripts/labwc-lock.sh through IPC, Super+L, idle, before sleep). False: not this preset's lock, use
     // hyprlock. Already locked: true, nothing more.
     function lock(): bool {
-        if (kept.locked) return true
+        if (kept.locked) {
+            // asked again in the half second between the right password and the desktop: it stays locked
+            if (phase === "ok") {
+                release.stop()
+                reset()
+                kept.since = Date.now()
+                lockedAt = kept.since
+            }
+            return true
+        }
         if (!scan) return false
         reset()
         gaveUp = false
@@ -112,6 +123,7 @@ Singleton {
         release.restart()
     }
     function failed(why) {
+        if (phase !== "check") return             // an error and its completion are one attempt
         pending = ""
         attempts += 1
         message = why || ""
@@ -183,6 +195,8 @@ Singleton {
             root.gaveUp = true
             kept.locked = false
             mark.setText("")
+            if (root.taken) Quickshell.execDetached(["sh", Quickshell.shellPath("scripts/labwc-lock.sh")])
+            root.taken = false
         }
     }
 

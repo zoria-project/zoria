@@ -31,7 +31,7 @@ def main():
         time.sleep(5)
         before = SHOTS / "notification-before.png"
         subprocess.run(["grim", str(before)], env=env, check=True)
-        pic = work / "Screenshot-test.png"
+        pic = work / "Screenshot 100% test #1.png"
         # three flat bands no desktop has: pure red, green and blue, 600 x 200
         subprocess.run(["ffmpeg", "-v", "quiet", "-f", "lavfi", "-i", "color=c=red:s=200x200", "-f", "lavfi", "-i", "color=c=lime:s=200x200", "-f", "lavfi",
                         "-i", "color=c=blue:s=200x200", "-filter_complex", "hstack=inputs=3", "-frames:v", "1", "-y", str(pic)], check=True)

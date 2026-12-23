@@ -183,7 +183,7 @@ void render(const js::Value& s) {
     xml::Node& theme = tree.add("theme");
     std::string name = s.has("theme") ? py::str(s["theme"]) : "CIRRUS";
     for (auto& c : name) c = char(toupper((unsigned char)c));
-    for (size_t p; (p = name.find("ZORIA ")) != std::string::npos;) name.erase(p, 7);
+    for (size_t p; (p = name.find("ZORIA ")) != std::string::npos;) name.erase(p, 6);
     std::string key = presetKey(name);
     js::Value ft;
     bool haveFt = frameTokens(name, ft);                       // the same frame tokens Hyprland and Wayfire are rendered from

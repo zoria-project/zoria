@@ -502,6 +502,7 @@ static bool tagPng(const QByteArray& data, const std::vector<std::pair<QString, 
     bool done = false;
     while (i + 8 <= data.size()) {
         const quint32 n = rd32(data, i);
+        if (qint64(n) + 12 > data.size() - i) return false;                // cut off, or a length that is no length
         const QByteArray kind = data.mid(i + 4, 4), body = data.mid(i + 8, int(n)), whole = data.mid(i, int(12 + n));
         i += int(12 + n);
         if (kind == "tEXt" && body.left(body.indexOf('\0') < 0 ? body.size() : body.indexOf('\0')).startsWith("Thumb::")) continue;
@@ -520,9 +521,11 @@ static bool tagPng(const QByteArray& data, const std::vector<std::pair<QString, 
 }
 static std::map<QString, QString> textKeys(const QByteArray& data) {
     std::map<QString, QString> keys;
+    if (data.left(8) != PNG_SIG) return keys;
     int i = 8;
     while (i + 8 <= data.size()) {
         const quint32 n = rd32(data, i);
+        if (qint64(n) + 12 > data.size() - i) break;
         if (data.mid(i + 4, 4) == "tEXt") {
             const QByteArray body = data.mid(i + 8, int(n));
             const int z = body.indexOf('\0');

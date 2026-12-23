@@ -13,10 +13,8 @@ BarPopup {
     popupWidth: 390
 
     readonly property var device: UPower.displayDevice
-    readonly property real rawPercentage: device && device.ready ? device.percentage : SysMon.batPct
-    // Quickshell's UPower binding exposes 0..1, while SysMon exposes 0..100.
-    readonly property real percentage: rawPercentage >= 0 && rawPercentage <= 1
-        ? rawPercentage * 100 : rawPercentage
+    // Quickshell's UPower binding exposes 0..1, while SysMon exposes 0..100 (-1: no battery).
+    readonly property real percentage: device && device.ready ? device.percentage * 100 : Math.max(0, SysMon.batPct)
     readonly property real ratio: Math.max(0, Math.min(1, percentage / 100))
     readonly property string state: device && device.ready
         ? UPowerDeviceState.toString(device.state).replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase()

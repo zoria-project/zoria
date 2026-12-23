@@ -36,7 +36,8 @@ Item {
         if (ev.key === Qt.Key_Return || ev.key === Qt.Key_Enter) ShellLock.submit()
         else if (ev.key === Qt.Key_Backspace) ShellLock.backspace()
         else if (ev.key === Qt.Key_Escape || (ev.key === Qt.Key_U && (ev.modifiers & Qt.ControlModifier))) ShellLock.clearEntry()
-        else if (ev.text !== "" && !(ev.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)) && ev.text.charCodeAt(0) >= 32) ShellLock.type(ev.text)
+        else if (ev.text !== "" && !(ev.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)) && ev.text.charCodeAt(0) >= 32
+                 && !(ev.text.charCodeAt(0) >= 0x7f && ev.text.charCodeAt(0) <= 0x9f)) ShellLock.type(ev.text)          // Delete says U+007F
         ev.accepted = true
     }
 

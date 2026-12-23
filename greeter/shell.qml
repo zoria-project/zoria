@@ -158,8 +158,8 @@ ShellRoot {
                           ["XDG_SESSION_TYPE=wayland", "XDG_SESSION_DESKTOP=" + (s ? s.id : ""), "XDG_CURRENT_DESKTOP=" + (s ? s.desktop : "")], true)
         }
         function onError(error) {
-            if (Date.now() - shell.failedAt < 3000) return        // greetd's follow-up to a refused login says nothing more
             shell.busy = false
+            if (Date.now() - shell.failedAt < 3000) return        // greetd's follow-up to a refused login says nothing more
             shell.failed = true
             shell.message = error
             shell.clearPassword()

@@ -226,7 +226,7 @@ choose() {
         if [ "$total" = 1 ]; then ask "${D}1 to take it, Enter = no:${N}"
         else ask "${D}numbers from 1 to $total (for example: 1 $total), a = all, Enter = none:${N}"; fi
         picked=""; bad=""
-        case "$reply" in a|A) picked=$opts; return 0 ;; esac
+        case "$reply" in a|A) picked=$opts$nl; return 0 ;; esac
         for n in $reply; do
             case "$n" in *[!0-9]*|"") bad="$bad $n"; continue ;; esac
             if [ "$n" -ge 1 ] && [ "$n" -le "$total" ]; then picked="$picked$(nth "$opts" "$n")$nl"; else bad="$bad $n"; fi
@@ -564,6 +564,7 @@ for p in $part_names; do
 done
 for p in $picked_parts; do m=$(part_missing "$p"); [ -z "$m" ] || want "$m"; done     # what a part needs comes with it
 
+oneline() { printf '%s' "$1" | tr '\n' ' ' | sed 's/ $//'; }
 # ---------------------------------------------------------------------------------------------- --parts: its own short plan
 if [ -n "$parts_mode" ]; then
     packages=$(printf '%s' "$wanted" | awk 'NF && !seen[$0]++' | while IFS= read -r p; do have "$p" || printf '%s\n' "$p"; done)
@@ -667,7 +668,6 @@ files=""                                       # where each picked program's pac
 old_ifs=$IFS; IFS=$nl
 for line in $apps; do fields "$line"; files="$files$cache/$f2$nl"; done
 IFS=$old_ifs
-oneline() { printf '%s' "$1" | tr '\n' ' ' | sed 's/ $//'; }
 # the profile for interactive fish: said in the plan where fish is (or is about to be) on this computer
 fish_plan=""
 case ",$without," in *,fish,*) ;; *)

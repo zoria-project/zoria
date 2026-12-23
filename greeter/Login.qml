@@ -9,8 +9,8 @@ Item {
     property bool showPanel: true
     readonly property bool textMode: g.v("layout", "card") === "console"
     readonly property string face: textMode ? g.v("monoFont", "monospace") : g.v("font", "sans")
-    readonly property int radius: textMode ? 0 : parseInt(g.v("radius", "12"))
-    readonly property int line: Math.max(1, parseInt(g.v("borderWidth", "1")))
+    readonly property int radius: textMode ? 0 : parseInt(g.v("radius", "12")) || 0
+    readonly property int line: Math.max(1, parseInt(g.v("borderWidth", "1")) || 1)
     readonly property int unit: Math.max(14, Math.round(height / 54))        // 20 px at 1080p
     function label(s) { return textMode ? String(s).toUpperCase() : s }
     readonly property string picture: g.v("background", "")
@@ -43,7 +43,7 @@ Item {
     Image {
         anchors.fill: parent
         visible: root.pictured
-        source: root.pictured ? (root.picture.indexOf("/") === 0 ? "file://" + root.picture : Quickg.shellPath(root.picture)) : ""
+        source: root.pictured ? (root.picture.indexOf("/") === 0 ? "file://" + root.picture : Quickshell.shellPath(root.picture)) : ""
         fillMode: Image.PreserveAspectCrop
         asynchronous: true
     }
@@ -158,7 +158,7 @@ Item {
                 Push {
                     id: sessionButton
                     width: parent.width - loginButton.width - parent.spacing
-                    text: g.sessions.length > 0 ? g.sessions[root.sessionIndex].name : "No sessions"
+                    text: g.sessions.length > 0 ? (g.sessions[root.sessionIndex] || g.sessions[0]).name : "No sessions"
                     onClicked: root.sessionIndex = (root.sessionIndex + 1) % Math.max(1, g.sessions.length)
                     KeyNavigation.tab: loginButton
                 }

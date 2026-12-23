@@ -141,7 +141,7 @@ Singleton {
             onExited: (code, status) => {
                 const job = root.byId(p.jobId)
                 delete root.processes[String(p.jobId)]
-                if (!job) { p.destroy(); return }
+                if (!job || !job.running) { p.destroy(); return }      // stopped by you: it is over already, and no failure
                 root.end(job, code)
                 root.finished(job)
                 if (!Ui.launcher) {

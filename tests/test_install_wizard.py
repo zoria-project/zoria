@@ -67,6 +67,12 @@ class Wizard(unittest.TestCase):
         self.assertIn("nothing to add", self.plan(out))
         self.assertIn("ZORIA · WONDERLAND for all users", self.plan(out))
 
+    def test_all_compositors_means_the_last_one_too(self):
+        """"a" at the first question: Wayfire, the last of the list, gets its session file as Hyprland does"""
+        both, one = self.run_(["a"] + self.QUIET[1:]), self.run_(["1 2"] + self.QUIET[1:])
+        self.assertIn("wayfire", self.plan(one))
+        self.assertEqual(self.plan(both), self.plan(one))
+
     def test_sddm_only_plan_uses_active_preset(self):
         with tempfile.TemporaryDirectory() as tmp:
             cfg = Path(tmp) / "zoria"

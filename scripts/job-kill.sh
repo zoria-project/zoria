@@ -5,6 +5,7 @@ pid=${1:-}
 case "$pid" in
     ''|*[!0-9]*) exit 2 ;;
 esac
+[ "$pid" -gt 1 ] || exit 2          # -0 is the caller's own group, -1 everything you run
 
 # Behave like terminal Ctrl+C first, then escalate so a stubborn child cannot
 # leave the launcher displaying a permanently running job.

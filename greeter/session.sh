@@ -4,6 +4,7 @@
 # greetd runs its command through `sh -c "... exec <words joined by spaces>"`, so the greeter passes only words without
 # spaces or quotes: this script's path and the entry's id.
 id=${1:-}
+case $id in ""|.*|*/*) echo "zoria: not a session: '$id'" >&2; exit 1 ;; esac
 for dir in ${ZORIA_GREETER_SESSIONS:-/usr/local/share/wayland-sessions /usr/share/wayland-sessions}; do
     [ -f "$dir/$id.desktop" ] && entry="$dir/$id.desktop" && break
 done

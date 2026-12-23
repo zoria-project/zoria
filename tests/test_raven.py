@@ -5,7 +5,9 @@ import hashlib
 import json
 import os
 import queue
+import resource
 import shutil
+import signal
 import socket
 import ssl
 import subprocess
@@ -26,11 +28,13 @@ def free_port(kind=socket.SOCK_STREAM):
 
 
 class Bird:
-    def __init__(self, base, name, port, discover):
+    def __init__(self, base, name, port, discover, limit=0):
         self.dir, self.state = base / name / "inbox", base / name / "state"
         self.p = subprocess.Popen([str(RAVEN), "serve", "--name", name, "--dir", str(self.dir), "--state", str(self.state), "--port", str(port),
                                    "--bind", "127.0.0.1", "--discover", f"127.255.255.255:{discover}"],
-                                  stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, bufsize=1)
+                                  stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, bufsize=1,
+                                  preexec_fn=(lambda: (signal.signal(signal.SIGXFSZ, signal.SIG_IGN), resource.setrlimit(resource.RLIMIT_FSIZE, (limit, limit)))) if limit else None,
+                                  restore_signals=not limit)
         self.events, self.seen = queue.Queue(), []
         threading.Thread(target=self._read, daemon=True).start()
         self.hello = self.until("hello")
@@ -255,6 +259,24 @@ class Raven(unittest.TestCase):
         self.send([tree])                                           # again: beside it, never mixed into it
         self.assertEqual(self.b.until("done")["folders"], [str(self.b.dir / "Photos (2)")])
         self.assertTrue((self.b.dir / "Photos (2)/a.txt").exists())
+
+    def test_a_full_disk_is_said_and_nothing_is_kept(self):
+        """The disk ends in the middle of a file (a limit on file size stands in for it): never "done" with a cut file."""
+        self.b.close()
+        self.b = Bird(self.base, "birch", free_port(), self.discover, limit=512 * 1024)
+        self.a.until("peer", name="birch", port=self.b.hello["port"])
+        self.send([self.paper], first=True)
+        self.assertIn("disk full", self.b.until("error")["text"])
+        self.assertTrue(self.b.nothing("done"))
+        self.assertEqual([p for p in self.b.dir.rglob("*") if p.is_file()], [])
+
+    def test_a_long_name_is_told_once(self):
+        long = Bird(self.base, "c" * 90, free_port(), self.discover)
+        try:
+            self.a.until("peer", name="c" * 80)
+            self.assertTrue(self.a.nothing("peer", 7))                      # it announces itself every 3 s
+        finally:
+            long.close()
 
     def test_what_arrives_damaged_or_too_long_is_not_kept(self):
         body = b"what was sent\n"
