@@ -118,6 +118,20 @@
         "bar": "line"
       }
     },
+    "SACCHARIN": {
+      "file": "saccharin.txt",
+      "colors": {
+        "1": "fg",
+        "2": "accent",
+        "3": "#8d86dd"
+      },
+      "look": {
+        "layout": "card",
+        "frame": "heart",
+        "bar": "line",
+        "edge": "accent"
+      }
+    },
     "SLAB WORKSPACE": {
       "file": "slab.txt",
       "colors": {

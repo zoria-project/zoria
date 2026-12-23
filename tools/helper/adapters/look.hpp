@@ -10,6 +10,7 @@ std::string gtkCss(const std::string& name, const js::Value& sc);
 std::string mergeBlock(const std::string& existing, const std::string& block);
 std::string qt6ctPalette(const js::Value& sc);
 std::string kdeScheme(const std::string& name, const js::Value& sc);
+std::string picture(const std::string& root, const std::string& name);
 std::pair<std::string, js::Value> resolve(const std::string& preset, const std::string& appearance, const js::Value& palette);
 std::vector<std::string> applyToolkit(const std::string& preset, const std::string& configHome, const std::string& dataHome, const std::string& appearance, bool kde, const js::Value& palette, const js::Value& sources = {});
 const js::Value& lockOf(const std::string& key);

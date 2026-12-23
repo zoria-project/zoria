@@ -51,7 +51,8 @@ Column {
         Image {                                    // the preset's own desktop picture (D28), small: a card is all it fills
             anchors.fill: parent
             readonly property string wall: String(root.v(pv.preset, "config.presetWallpaper", ""))
-            readonly property string scene: String(root.v(pv.preset, "config.presetScene", ""))
+            // only what the preset itself says: a window of its own may have started in another preset's look
+            readonly property string scene: String((pv.preset && pv.preset.values && pv.preset.values["config.presetScene"]) || "")
             source: scene !== "" ? "file://" + Quickshell.shellPath("vendor/scrim/scenes/" + scene + "/still.png")
                 : wall !== "" ? "file://" + Quickshell.shellPath("assets/wallpapers/" + wall) : ""
             sourceSize.width: 480

@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-HEADS = ["STANDARD", "VESPER", "PORCELAIN", "CIRRUS", "HALCYON", "GHOST", "REDLINE", "SLAB WORKSPACE", "WONDERLAND", "ATTACHE"]   # ATTACHE: the last, for one kind of laptop (ROADMAP 31)
+HEADS = ["STANDARD", "VESPER", "PORCELAIN", "CIRRUS", "HALCYON", "GHOST", "REDLINE", "SACCHARIN", "SLAB WORKSPACE", "WONDERLAND", "ATTACHE"]   # ATTACHE: the last, for one kind of laptop (ROADMAP 31)
 VARIANTS = {"STANDARD": ["GRAPHITE FLOW", "MIDNIGHT"], "PORCELAIN": ["POLAR LIGHT"], "CIRRUS": ["AURORA GLASS"],
             "GHOST": ["NET DIVE", "CHROME CITY", "NEON NOIR", "BLACKOUT", "TERMINAL"],
             "SLAB WORKSPACE": ["BLACK/RED", "RIO"]}
@@ -30,6 +30,11 @@ def contrast(a, b):
         return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
     a, b = lum(a), lum(b)
     return (max(a, b) + 0.05) / (min(a, b) + 0.05)
+
+
+def picture(name):
+    """one named in assets/locks.json: the shell's own, or "scene:NAME", the still of a living one"""
+    return ROOT / "vendor/scrim/scenes" / name[6:] / "still.png" if name.startswith("scene:") else ROOT / "assets/wallpapers" / name
 
 
 def presets():
@@ -250,6 +255,24 @@ class AppSchemes(unittest.TestCase):
         self.assertEqual(low, [])
 
 
+class Saccharin(unittest.TestCase):
+    """SACCHARIN (the user, 2026-12-23: "jeszcze jeden pastelowy preset w tym stylu", variant A of three): dark plum, pastel
+    pink and periwinkle, a heart on the current workspace, the marionette behind everything."""
+
+    def test_as_it_was_picked(self):
+        p = json.loads((ROOT / "presets/saccharin.json").read_text())
+        v = p["values"]
+        self.assertEqual((v["theme.accent"], v["config.presetScene"], v["config.workspaceHeart"], v["config.workspacePills"]), ("#ffa3cb", "saccharin-marionette", True, True))
+        for ground in ("theme.bg", "theme.bgRaised", "theme.surface", "theme.panel"):
+            self.assertGreaterEqual(contrast(v["theme.fg"], v[ground]), 7, ground)
+            self.assertGreaterEqual(contrast(v["theme.fgDim"], v[ground]), 4.5, ground)
+        self.assertGreaterEqual(contrast(v["theme.accent"], v["theme.onAccent"]), 4.5)
+        self.assertGreaterEqual(contrast(v["theme.critical"], v["theme.bg"]), 4.5)
+        frames = json.loads((ROOT / "assets/frames.json").read_text())
+        self.assertEqual(frames["presets"]["saccharin"]["border.active"].lower(), v["theme.accent"])
+        self.assertEqual(frames["schemes"]["saccharin"]["highlight"].lower(), v["theme.accent"])
+
+
 class LockLooks(unittest.TestCase):
     def test_every_preset_has_a_lock_and_login_look(self):
         # the lock screen and the login screen (assets/locks.json, by look key); VESPER and the sub-presets had none until
@@ -264,7 +287,7 @@ class LockLooks(unittest.TestCase):
             look = locks.get(key)
             if look is None:
                 missing.append(f"{name} ({key})")
-            elif look["background"] not in (None, "screenshot") and not (ROOT / "assets/wallpapers" / look["background"]).exists():
+            elif look["background"] not in (None, "screenshot") and not picture(look["background"]).exists():
                 missing.append(f"{name}: no {look['background']}")
         self.assertEqual(missing, [])
 
@@ -278,11 +301,14 @@ class LockLooks(unittest.TestCase):
             key = json.loads(subprocess.run([str(ROOT / "bin/zoria-helper"), "adapter", "scheme", p["name"]], capture_output=True, text=True,
                                             check=True).stdout)["key"]
             greeter = locks[key]["greeter"]
-            self.assertTrue((ROOT / "assets/wallpapers" / greeter).is_file(), greeter)
-            self.assertEqual(p["values"]["config.presetWallpaper"], greeter.replace(".png", "-quiet.png"), slug)
+            self.assertTrue(picture(greeter).is_file(), greeter)
+            if greeter.startswith("scene:"):                                  # SACCHARIN: a living desktop, and its still at the login
+                self.assertEqual(p["values"]["config.presetScene"], greeter[6:], slug)
+            else:
+                self.assertEqual(p["values"]["config.presetWallpaper"], greeter.replace(".png", "-quiet.png"), slug)
             shown = subprocess.run([str(ROOT / "bin/zoria-helper"), "adapter", "sddm", "wallpaper", p["name"]], capture_output=True,
                                    text=True, check=True).stdout.strip()
-            self.assertEqual(shown, str(ROOT / "assets/wallpapers" / greeter), slug)
+            self.assertEqual(shown, str(picture(greeter)), slug)
 
 
 class WonderlandSurrealism(unittest.TestCase):

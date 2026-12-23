@@ -9,7 +9,7 @@ many paradigms into one. It is not the past returning, but the future attacking 
 Yesterday's vision of tomorrow becomes our present.*
 
 A desktop shell for Hyprland and Wayfire, built on Quickshell. Ten families of presets (modern, gothic,
-light, glass, retro, retrofuture, neon, workstation, surreal, and one for a kind of laptop; thirty looks with their variants), each a whole desktop: bar, dock, launcher, window
+light, glass, retro, retrofuture, neon, workstation, surreal, and one for a kind of laptop; thirty-one looks with their variants), each a whole desktop: bar, dock, launcher, window
 frames, colours, cursor, lock screen and login screen. Switch the whole look, or mix parts of several.
 
 > **Beta** (`v0.1.0-beta.0+kaleidoscope.hare.15`): expect rough edges. Found one? `Meta+Shift+B` collects a bug report;
@@ -85,8 +85,8 @@ try what looks interesting. Then **how much of ZORIA**:
   cursors, icons and frames, and no program that runs as an application of its own;
 - **pick and choose:** the **Parts** page, one part at a time: the cursor and icon themes, the desktop filesystem
   and the `zoria` command, the shell it lives in (fish, rc or both; rc is ticked where one is installed), the
-  window frames, the menu entries, and each program (Weles, INDEX, LACQUER, LOCKET, TRAWL, NOX, SIPHON, STRATA, SYSADMIN, RAVEN, CART's helper).
-  A part says which packages it would add.
+  window frames, the menu entries, and each program (Weles, INDEX, LACQUER, LOCKET, TRAWL, NOX, SIPHON, STRATA, SYSADMIN, SCRIM, RAVEN,
+  CART's helper). A part says which packages it would add.
 
 What you picked is kept (`~/.config/zoria/parts-out`): the next run starts from it, the session builds only what is
 in, and a program left out says so when started. To change it later, only the parts:
@@ -184,7 +184,9 @@ RAVEN's engine) and the window shows it, so closing one stops nothing. SIPHON, t
 downloader, is a program by itself: it goes on when its window is closed and when the
 shell restarts. So is STRATA, the day journal: the shell keeps the record and the
 reminders, the program shows the days. And SYSADMIN (`Super+,`), the admin panel: its tasks,
-services, disks, network and hardware, with a terminal under them. Left out of an installation, the
+services, disks, network and hardware, with a terminal under them. SCRIM is the wallpapers: your
+folders, pictures from open collections (each source off until you switch it on, with the author and the licence
+shown), and living scenes, which it draws itself. Left out of an installation, the
 simpler panel inside the shell opens instead.
 
 The window writes nothing itself. Each change goes to the shell, which applies it,
@@ -253,6 +255,7 @@ the preset's own logo, drawn in braille in the preset's colours:
 | Cow | HALCYON |
 | Lop-eared ghost | GHOST |
 | Horned demon with wings | REDLINE |
+| Stitched hare with bows | SACCHARIN |
 | Coffee mug | SLAB WORKSPACE |
 | Grinning cat | WONDERLAND |
 | Attaché case | ATTACHE |

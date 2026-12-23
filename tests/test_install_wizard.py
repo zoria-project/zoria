@@ -146,7 +146,7 @@ class Wizard(unittest.TestCase):
         self.assertNotIn("numbers (1 3)", out)
         self.assertIn("not in the list: 5 (there are 3)", out)                     # terminals: there are three
         self.assertEqual(self.packages(out), ["foot"])
-        self.assertIn("a number from 1 to 30, Enter = STANDARD:", self.run_(self.QUIET, dmi="ThinkPad T42"))     # with the three for that laptop (27 looks since DAWNWATCH and MIASMA)
+        self.assertIn("a number from 1 to 31, Enter = STANDARD:", self.run_(self.QUIET, dmi="ThinkPad T42"))     # with the three for that laptop (27 looks since DAWNWATCH and MIASMA)
 
     def test_a_looks_description_is_wrapped_not_cut(self):
         about = json.loads((ROOT / "presets/standard.json").read_text())["about"]

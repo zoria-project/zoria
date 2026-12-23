@@ -371,6 +371,7 @@ Singleton {
         { group: "WORKSPACES", target: "config", key: "workspaceBorder", type: "int", min: 0, max: 4, label: "frame thickness" },
         { group: "WORKSPACES", target: "config", key: "workspaceGap", type: "int", min: 0, max: 12, label: "spacing" },
         { group: "WORKSPACES", target: "config", key: "workspacePills", type: "bool", label: "round marks, the current one a wide pill", introducedBy: "STANDARD" },
+        { group: "WORKSPACES", target: "config", key: "workspaceHeart", type: "bool", label: "a heart for the current one", introducedBy: "SACCHARIN", requires: ["workspacePills"] },
         { group: "WORKSPACES", target: "config", key: "workspaceNames", type: "string", label: "workspace names, separated by commas" },
 
         // ------------------------------------------------------------------ wallpaper

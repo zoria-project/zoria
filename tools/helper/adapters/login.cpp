@@ -122,7 +122,7 @@ std::string wallpaper(const std::string& preset) {
     std::string name = lk["greeter"].str();
     if (name.empty()) name = lk["background"].str();
     if (name.empty() || name == "screenshot") return "";
-    std::string path = g_root + "/assets/wallpapers/" + name;
+    std::string path = look::picture(g_root, name);
     std::error_code ec;
     return fs::is_regular_file(path, ec) ? path : "";
 }

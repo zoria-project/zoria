@@ -1434,6 +1434,42 @@
       "wayfire.frame": "title",
       "radius": 0,
       "places": 4
+    },
+    "saccharin": {
+      "border.width": 2,
+      "border.active": "#FFA3CB",
+      "border.inactive": "#5C1442",
+      "border.style": "single",
+      "radius": 14,
+      "gap.in": 6,
+      "gap.out": 10,
+      "shadow": {
+        "size": 22,
+        "dx": 0,
+        "dy": 5,
+        "color": "#10001080"
+      },
+      "blur": {
+        "size": 7,
+        "passes": 3
+      },
+      "titlebar": {
+        "height": 34,
+        "bg": "#2E091F",
+        "fg": "#D3A3C6",
+        "fg_active": "#FFE6F6",
+        "font": "Inter",
+        "size": 10,
+        "align": "center"
+      },
+      "buttons.layout": "icon:minimize,maximize,close",
+      "anim": {
+        "style": "zoom",
+        "ms": 220
+      },
+      "win.default": "floating",
+      "win.placement": "center",
+      "wayfire.frame": "deco"
     }
   },
   "deco": {
@@ -1676,6 +1712,21 @@
       "bevel_dark": "#5E554C",
       "title_bg_inactive": "#BFB7AA",
       "title_fg_inactive": "#4D443C"
+    },
+    "saccharin": {
+      "buttons_left": "",
+      "buttons_right": "minimize,maximize,close",
+      "button_style": "circle",
+      "button_solid": 1,
+      "button_size": 18,
+      "button_gap": 8,
+      "button_margin": 11,
+      "button_bg": "#5C1442",
+      "button_fg": "#3A0722",
+      "button_close_bg": "#FFA3CB",
+      "button_close_fg": "#3A0722",
+      "button_min_bg": "#8D86DD",
+      "button_max_bg": "#9DC0FF"
     }
   },
   "schemes": {
@@ -2332,6 +2383,21 @@
         "#F6F1E8",
         "#5E554C"
       ]
+    },
+    "saccharin": {
+      "window": "#2E091F",
+      "base": "#24071A",
+      "alt_base": "#3D0F2B",
+      "text": "#FFE6F6",
+      "dim": "#D3A3C6",
+      "highlight": "#FFA3CB",
+      "highlight_text": "#3A0722",
+      "link": "#9DC0FF",
+      "button": "#4A1235",
+      "border": "#8A3F6C",
+      "radius": 10,
+      "focus": "#FFA3CB",
+      "dark": true
     }
   },
   "publicNames": {

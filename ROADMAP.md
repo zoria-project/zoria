@@ -3140,7 +3140,12 @@ GLOAM (58, 60) are outside this count.
 232. **A smoother launcher in the glass presets** (user, 2026-12-23: "płynniejszy launcher w glass"). Measure first: the time to the
      first frame, frames dropped while it opens, while you type and while the list scrolls, in CIRRUS, LAGOON and STARGLASS against
      STANDARD; then the slowest of it.
-233. **Wallpapers as their own program** (user, 2026-12-23: "oddzielna apka do tapet plus pullowanie tapet curated tapety"). Like INDEX
+233. **Done 2026-12-23. Wallpapers as their own program: SCRIM** (*Scenes, Curated Records & Images in Motion*; `~/Projects/scrim`,
+     shipped from `vendor/scrim`; tests: its own, `tests/test_scrim_vendor.py`, `tests/scenes_desktop.py`). As built: sources are
+     Wallhaven (safe pictures only), Wikimedia Commons, NASA, the Met and the Wellcome Collection, all without a key and off until
+     switched on. Left out after reading their terms: Unsplash and Pexels (no wallpaper programs), Pixabay (a key, and small
+     pictures only), Openverse (ten searches a day), the Art Institute (its picture host refuses programs). Not yet: a signed set
+     of ZORIA's own, a picture per screen, the Rijksmuseum, the Smithsonian and Polona. What was asked (user, 2026-12-23: "oddzielna apka do tapet plus pullowanie tapet curated tapety"). Like INDEX
      and the others: a repository of its own, vendored here. Your folders, and a curated set that is fetched only when you ask, with
      the author and the licence of each picture shown; only pictures whose licence lets us hand them on. Name, icon and look are shown
      before any code; where the curated set lives and who picks it is the user's to say.
@@ -3164,7 +3169,9 @@ GLOAM (58, 60) are outside this count.
      launcher all go through `services/Sysadmin.qml`; the panel inside the shell stays for a shell without the program
      (`ZORIA_ADMIN_PANEL=1` keeps it for its tests). Whether NOX may be asked from there is still Settings' to say. Tests:
      `tests/test_sysadmin_vendor.py`, `tests/sysadmin_desktop.py`, and the project's own.
-235. **Living wallpapers, pixel art and shaders** (user, 2026-12-23: "animowane pixel/shader tapety np do ghosta miasto z latającymi
+235. **Done 2026-12-23 for GHOST, REDLINE and SACCHARIN. Living wallpapers, pixel art and shaders** (the other presets keep their still
+     pictures until a scene of theirs is drawn and picked. Measured on the integrated graphics at 1920x1080: 0.5 to 1% of one core,
+     2 to 6% of the card, nothing at rest) (user, 2026-12-23: "animowane pixel/shader tapety np do ghosta miasto z latającymi
      samochodami do redline wizualizacja liczenia macierzy etc"). A scene per preset that moves by itself: for GHOST the city with
      flying cars between the towers, for REDLINE matrices being multiplied, seen as they are counted; other presets get a scene of
      their own. Today only details of the bundled pictures move (candles, server lights, neon signs: Settings → Appearance →

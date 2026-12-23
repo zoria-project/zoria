@@ -497,6 +497,17 @@
         "edge": "#F6F1E8",
         "text": "#211C18"
       }
+    },
+    "saccharin": {
+      "background": "scene:saccharin-marionette",
+      "greeter": "scene:saccharin-marionette",
+      "blur": 0,
+      "brightness": 0.9,
+      "clock_font": [
+        "Inter Display",
+        "Inter"
+      ],
+      "frame": null
     }
   }
 }

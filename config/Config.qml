@@ -33,6 +33,7 @@ Singleton {
     property bool tonal: false
     property bool barIslands: false             // the bar's groups sit on soft rounded islands of their own
     property var barIslandTints: ({})           // group name -> colour: that island's edge and a faint wash of it (REDLINE); none = the bar's own
+    property bool workspaceHeart: false         // the wide pill of the current one holds a heart instead of its number
     property bool workspacePills: false         // workspaces as round marks; the current one a wide pill
     // The window scanner and the window menu (modules/scan): "hud" = corner marks and tags on the windows and a wheel
     // of actions under the pointer (MAXIMALIST); "inspector" = dashed outlines, an Inspector panel and a column menu

@@ -47,7 +47,7 @@ Item {
                     id: mark
                     anchors.centerIn: parent
                     textFormat: Text.PlainText
-                    text: Config.arcana ? Arcana.roman(pill.number) : pill.number
+                    text: Config.arcana ? Arcana.roman(pill.number) : Config.workspaceHeart && pill.isCurrent ? "\u2665" : pill.number
                     color: pill.isCurrent ? (Config.arcana ? Theme.fg : Theme.onAccent) : pillMouse.containsMouse ? Theme.fg : Theme.fgDim
                     font.family: Config.arcana ? Theme.fontDisplay : Theme.font
                     font.pixelSize: Theme.fontSmall + (Config.arcana ? 3 : 0)

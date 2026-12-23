@@ -40,6 +40,12 @@ for the login panel. Signs are made-up strokes: no words, no one else's names or
 | `lab` | HALCYON | A workstation room of the early nineties, by day: a deep monitor on a beige desk with its flat base unit, a keyboard and a three-button mouse, manuals in ring binders on the shelf, a cabinet with a tape drive and a row of lights, a line printer with its fanfold paper; the cat sits on the warm monitor with its tail down over the screen, a pair of eyes on the screen watches it, a real mouse has come to look at the other one. | The room alone, the screen showing its clock. |
 | `rooftop` | REDLINE, DAWNWATCH, MIASMA | A rooftop at night in the rain under a big red sign of made-up strokes (a bolt, a heart, a moon) on a lattice of girders, the city's lights below: a robot sits on the parapet holding its umbrella over the ginger cat beside it and gets rained on itself, a kitten looks out of a box by the warm air conditioner, a pigeon sits on the sign; a stairwell hut with a warm door, a water tank on stilts, an antenna with its red light, a line of washing, puddles that mirror the sign. DAWNWATCH: the same roof at sunrise, the rain over, the signs switched off, the robot folding its umbrella while the cat watches the sun. MIASMA: the roof in a fog only the signs' colour reaches through, the robot and the cat as silhouettes. | The roof alone, the umbrella left leaning on the parapet. |
 
+## Living ones
+
+The scenes that move are SCRIM's, in `vendor/scrim/scenes`: a description, a shader, layers and a still picture each.
+`ghost-lowtown` (GHOST), `redline-matrices` (REDLINE) and `saccharin-marionette` (SACCHARIN, which has no pixel scene).
+A preset names its own in `config.presetScene`; assets/locks.json names the still as `scene:NAME`.
+
 ## Which picture goes where
 
 Each preset names its desktop picture (`config.presetWallpaper`, the scene's quiet one) and the desktop shows it until you
