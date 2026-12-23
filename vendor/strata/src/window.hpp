@@ -879,9 +879,9 @@ private:
         });
     }
     void dress(const apptheme::Theme& t) {
-        const double u = t.uiScale / 100.0;
-        const int n = qRound(t.fontNormal * u), sm = qRound(t.fontSmall * u), r = qRound(t.radius * u);
-        ink = {t.bg, t.bgAlt, t.bgRaised, t.fg, t.fgDim, t.fgFaint, t.line, t.lineDim, t.accent, t.onAccent, t.critical, t.amber, t.dark, n, sm, qRound(t.fontLarge * u), r, u, t.fontDisplay};
+        const double u = t.uiScale / 100.0;                            // for lengths; the font sizes come at their full size
+        const int n = t.fontNormal, sm = t.fontSmall, r = qRound(t.radius * u);
+        ink = {t.bg, t.bgAlt, t.bgRaised, t.fg, t.fgDim, t.fgFaint, t.line, t.lineDim, t.accent, t.onAccent, t.critical, t.amber, t.dark, n, sm, t.fontLarge, r, u, t.fontDisplay};
         QString s = R"(
             QWidget { color: @fg; font-family: "@font"; font-size: @npx; }
             #root, QDialog, QMessageBox { background: @bg; } #clear, QScrollArea, QStackedWidget { background: transparent; } #line { background: @lineDim; }

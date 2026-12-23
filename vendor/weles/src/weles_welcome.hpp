@@ -171,7 +171,9 @@ public:
             p.setPen(QColor(theme.onAccent));
             p.drawText(r, Qt::AlignCenter, initials);
         }
-        p.setPen(QPen(QColor(apptheme::rgba(theme.fg, 0.14)), 1));
+        QColor ring(theme.fg);
+        ring.setAlphaF(0.14f);
+        p.setPen(QPen(ring, 1));
         p.setBrush(Qt::NoBrush);
         p.drawEllipse(r);
     }

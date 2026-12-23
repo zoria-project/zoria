@@ -873,7 +873,7 @@ public:
         using apptheme::mix;
         using apptheme::rgba;
         QFont f(T.font);
-        f.setPixelSize(std::max(10, T.fontNormal * T.uiScale / 100 - 1));
+        f.setPixelSize(std::max(10, T.fontNormal - 1));
         QApplication::setFont(f);
         int r = std::min(T.radius, 10);
         QString hover = rgba(T.fg, 0.07), sel = rgba(T.accent, T.dark ? 0.22 : 0.18);
@@ -925,7 +925,7 @@ QScrollBar::handle:vertical { background: %5; border-radius: 4px; min-height: 24
 QScrollBar::add-line, QScrollBar::sub-line { height: 0; width: 0; }
 QSplitter::handle { background: %5; width: 1px; }
 QStatusBar { background: %3; color: %4; }
-)").arg(T.bg, T.fg, T.bgAlt, T.fgDim, T.lineDim, T.accent, hover, sel).arg(r).arg(std::max(9, T.fontSmall * T.uiScale / 100 - 1)).arg(T.fontNormal * T.uiScale / 100 + 1);
+)").arg(T.bg, T.fg, T.bgAlt, T.fgDim, T.lineDim, T.accent, hover, sel).arg(r).arg(std::max(9, T.fontSmall - 1)).arg(T.fontNormal + 1);
         css += QString(R"(
 #albumHead QLabel { background: transparent; }
 #headKind { font-size: %1px; font-weight: 700; letter-spacing: 1px; }
@@ -937,7 +937,7 @@ QToolButton#vizMode:checked { color: %6; }
 #webHead { font-size: %7px; font-weight: 700; background: transparent; }
 #webNote { color: %4; background: transparent; }
 #sources::item { padding: 6px 9px; }
-)").arg(std::max(9, T.fontSmall * T.uiScale / 100 - 1)).arg(T.fg).arg(std::min(T.radius, 6)).arg(T.fgDim, hover, T.accent).arg(T.fontLarge * T.uiScale / 100 + 2);
+)").arg(std::max(9, T.fontSmall - 1)).arg(T.fg).arg(std::min(T.radius, 6)).arg(T.fgDim, hover, T.accent).arg(T.fontLarge + 2);
         // the font in the sheet too: a widget the sheet reached before the application's font changed keeps the old one
         css.replace("@FONT@", QString(T.font).remove('"').remove('\\')).replace("@SIZE@", QString::number(f.pixelSize()));
         qApp->setStyleSheet(css);

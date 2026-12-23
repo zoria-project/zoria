@@ -101,7 +101,7 @@ protected:
         p.drawText(QRect(0, 0, width(), fm.height()), Qt::AlignRight | Qt::AlignVCenter, long_);
         p.fillRect(r, ink.raised);
         const int a = at(m_a), b = at(m_b);
-        p.fillRect(QRect(a, r.top(), b - a, r.height()), whole() ? ink.raised.lighter(125) : ink.faint);
+        p.fillRect(QRect(a, r.top(), b - a, r.height()), whole() ? (ink.raised.lightnessF() > 0.9 ? ink.raised.darker(112) : ink.raised.lighter(125)) : ink.faint);
         // a mark at each whole minute, five minutes, and so on: as many as stay apart
         qint64 step = 1000;
         for (qint64 s : {1, 5, 10, 30, 60, 300, 600, 1800, 3600, 18000, 36000}) { step = s * 1000; if (double(r.width()) * step / m_length >= px(46)) break; }
@@ -479,9 +479,9 @@ private:
         others->setText(others->fontMetrics().elidedText("Unfinished there, not SIPHON's:  " + names.join(",  "), Qt::ElideRight, width() - px(40)));
     }
     void dress(const apptheme::Theme& t) {
-        const double u = t.uiScale / 100.0;
-        const int n = qRound(t.fontNormal * u), radius = std::min(qRound(t.radius * u), qRound(9 * u));
-        ink = {t.bg, t.bgAlt, t.bgRaised, t.fg, t.fgDim, t.fgFaint, t.line, t.accent, t.onAccent, t.critical, qRound(t.fontSmall * u), u};
+        const double u = t.uiScale / 100.0;                            // for lengths; the font sizes come at their full size
+        const int n = t.fontNormal, radius = std::min(qRound(t.radius * u), qRound(9 * u));
+        ink = {t.bg, t.bgAlt, t.bgRaised, t.fg, t.fgDim, t.fgFaint, t.line, t.accent, t.onAccent, t.critical, t.fontSmall, u};
         QString s = R"(
             QWidget { color: @fg; font-family: "@font"; font-size: @npx; }
             #root, QDialog { background: @bg; } #clear, QScrollArea { background: transparent; }
