@@ -3183,3 +3183,12 @@ GLOAM (58, 60) are outside this count.
      (the user: "ta, ustaw Super+M jako skrót do mówienia") on Wayfire, Hyprland and labwc; on Plasma Super+M stays the media panel,
      and "speak" can be given a key in TUNER, SHORTCUTS. Tests: `tests/voice.py` (Wayfire, a stand-in microphone), `tests/test_adapters.py`;
      Hyprland was checked by hand, labwc and Plasma not.
+237. **Taking back what was said** (the user, 2026-12-23: "pewka", for the roadmap, not to be coded yet). For a few seconds after the
+     words are typed the strip stays, and Esc takes exactly those words out of the window again. To be found out: the shell does not
+     see what you type in the meantime, and it must never delete a letter that is not its own, so with any doubt (another window in
+     front, a key pressed since) it does nothing; and Esc belongs to the program, so it is taken from it only while the strip says so.
+238. **Reading aloud** (the user, 2026-12-23: "ta ale to musi iść lepiej niż espeak", for the roadmap, not to be coded yet). Text
+     selected in any window, a key held, and the computer reads it, on this computer, without the network. The condition is the
+     voice: clearly better than espeak, in Polish and in English. So first a comparison by ear of voices that run locally (Piper and
+     what else there is by then), the same sentences from each, with how long they take to begin and what they weigh; the user picks,
+     or nothing is built. A voice is downloaded only when you say so, with its licence shown.
