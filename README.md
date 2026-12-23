@@ -12,7 +12,10 @@ A desktop shell for Hyprland and Wayfire, built on Quickshell. Ten families of p
 light, glass, retro, retrofuture, neon, workstation, surreal, and one for a kind of laptop; thirty-one looks with their variants), each a whole desktop: bar, dock, launcher, window
 frames, colours, cursor, lock screen and login screen. Switch the whole look, or mix parts of several.
 
-> **Beta** (`v0.1.0-beta.0+kaleidoscope.hare.15`): expect rough edges. Found one? `Meta+Shift+B` collects a bug report;
+I live in it: hours at a time, on a machine kept under heavy load, and it has stayed relatively light on resources.
+Measured benchmarks will follow.
+
+> **Beta** (`v0.1.0-beta.0+kaleidoscope.hare.23`): expect rough edges. Found one? `Meta+Shift+B` collects a bug report;
 > [open an issue](https://github.com/zoria-project/zoria/issues) and I will fix it fast.
 
 ![A tour of the desktop: the start menu, the desktops as a grid, a notification, a countdown, the menu for everything, CONTROL, the shortcut sheet and the session screen](docs/showcase/tour.gif)
