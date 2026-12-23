@@ -64,7 +64,10 @@ def main():
         press("Right", "Right", "Right", "Right", "Right", "Right", "Right", "Right", "Right", "Right", "Right", "Right",
               "Right", "Right", "Right", "Right", "Right", "Right", "Right", "Right", "Right", "Right", "Right", "Right",
               "Right", "Right", "Right", "Right", "Right", "Right", "Right", "Right", "Right", "Right", "Right", "Right", "Return")
-        time.sleep(2.5)
+        for _ in range(24):                                    # cut and kept by another program: give it time on a busy machine
+            if state().get("chosen") and not state().get("cropping"):
+                break
+            time.sleep(0.5)
         s = state()
         kept = Path(s.get("path", ""))
         check(not s.get("cropping") and s.get("chosen") and kept.name.startswith("avatar-") and kept.suffix == ".png", f"Enter keeps the framed square ({kept.name})")
