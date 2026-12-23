@@ -21,7 +21,7 @@ _zoria_notes() {
             _say "sudo sed -i 's|\"[^\"]*$o[^\"]*start.sh|\"zoria-greeter|' /etc/greetd/config.toml   # greetd starts the greeter from a path that is gone"
         fi
     done
-    echo ">> ZORIA: each user runs zoria-setup once (as themselves): the folders under earlier names (revish, zaiac) move to zoria, links stay."
+    return 0
 }
 # the login screen's picture and colours are the user's once install-sddm.sh gave them away, and follow their preset. The
 # package has files of the same names (STANDARD's), so every upgrade took them back for root and SDDM stayed in STANDARD:
@@ -45,5 +45,5 @@ _zoria_reload() {
     touch -c -r "$f" "$f"
 }
 pre_upgrade() { _zoria_login keep; }
-post_install() { _zoria_notes; }
+post_install() { _zoria_notes; echo ">> ZORIA: run zoria-setup, as yourself and not as root, to set it up for your account."; }
 post_upgrade() { _zoria_login back; _zoria_notes; _zoria_reload; }

@@ -21,7 +21,10 @@ class PackageNotes(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             out = notes(tmp, "post_install")
             self.assertNotIn("sudo", out)
-            self.assertIn("each user runs zoria-setup once", out)
+            self.assertIn("run zoria-setup, as yourself", out)
+            for old in ("revish", "zaiac"):                                    # nobody but the author ever had those
+                self.assertNotIn(old, out)
+            self.assertEqual(notes(tmp), "", "an upgrade of a clean machine says nothing")
 
     def test_what_zaiac_left_under_etc_is_named_with_its_command(self):
         with tempfile.TemporaryDirectory() as tmp:
