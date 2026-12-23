@@ -3179,6 +3179,7 @@ GLOAM (58, 60) are outside this count.
      on this computer, and the sound is never on the disk. The words are typed only into the window that was spoken to; with another
      one in front they go to the clipboard. The lock, password prompts and managers, the settings and LOCKET are not spoken to; a
      password field inside another program the shell cannot know. `zoria-helper type` types them with keys of its own, any letter
-     (`tools/helper/paste.cpp`); Plasma has no virtual keyboard, there they go to the clipboard. The key is an action, "speak" in
-     TUNER, SHORTCUTS, and has no default yet. Tests: `tests/voice.py` (Wayfire, a stand-in microphone), `tests/test_adapters.py`;
+     (`tools/helper/paste.cpp`); Plasma has no virtual keyboard, there they go to the clipboard. The key is Super+M
+     (the user: "ta, ustaw Super+M jako skrót do mówienia") on Wayfire, Hyprland and labwc; on Plasma Super+M stays the media panel,
+     and "speak" can be given a key in TUNER, SHORTCUTS. Tests: `tests/voice.py` (Wayfire, a stand-in microphone), `tests/test_adapters.py`;
      Hyprland was checked by hand, labwc and Plasma not.

@@ -378,9 +378,10 @@ Result render(const js::Value& t, const js::Value& shortcuts, const std::string&
     for (auto& [key, act] : table) {
         std::string kind = act[0].str();
         if (kind == "hold") {
-            L.push_back("binding_" + act[1].str() + "_on = " + activator(key));
-            L.push_back("command_" + act[1].str() + "_on = " + keys::qsCommand(act[1].str() + "-on", root));
-            releases.push_back({act[1].str(), activator(key), keys::qsCommand(act[1].str() + "-off", root)});
+            const std::string name = act[1].str() + (releases.empty() ? "" : "_" + std::to_string(releases.size() + 1));      // two keys for one: each its own
+            L.push_back("binding_" + name + "_on = " + activator(key));
+            L.push_back("command_" + name + "_on = " + keys::qsCommand(act[1].str() + "-on", root));
+            releases.push_back({name, activator(key), keys::qsCommand(act[1].str() + "-off", root)});
             continue;
         }
         if (kind == "wm") {

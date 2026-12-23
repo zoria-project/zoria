@@ -16,9 +16,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import privatewl as wl  # noqa: E402
 from shots import ROOT, fixed_apps  # noqa: E402
 from wsession import session  # noqa: E402
-sys.path.insert(0, str(ROOT / "tests/shim"))
-import wayfire  # noqa: E402
-from tokens import tokens  # noqa: E402
 
 PRESET = sys.argv[1] if len(sys.argv) > 1 else "GHOST"
 STYLE = sys.argv[2] if len(sys.argv) > 2 else "palette"
@@ -52,9 +49,6 @@ def until(what, seconds=6):
     return False
 
 
-# the key as a user would set it, in the lines the adapter writes for it
-KEY = "[command]\n" + "\n".join(x for x in wayfire.render(tokens("terminal"), [{"key": "Meta+M", "action": "voice"}], ROOT)[0].splitlines() if "voice" in x)
-
 with tempfile.TemporaryDirectory(prefix="zoria-voice-") as work:
     d = Path(work)
     home, mic, words, heard = d / "home", d / "mic", d / "words", d / "heard"
@@ -64,7 +58,7 @@ with tempfile.TemporaryDirectory(prefix="zoria-voice-") as work:
     mic.write_text("voice")
     more = {**fixed_apps(work), "HOME": str(home), "ZORIA_FIND_ROOT": str(home), "XDG_DATA_HOME": str(d / "data"), "MIC": str(mic), "WORDS": str(words), "HEARD": str(heard),
             "ZORIA_TEST_OPENED": str(d / "opened")}
-    with session(PRESET, extra={"config.crtEffects": False, "config.launcherStyle": STYLE}, env_extra=more, plugins_extra=("stipc",), ini_extra=KEY) as env:
+    with session(PRESET, extra={"config.crtEffects": False, "config.launcherStyle": STYLE}, env_extra=more, plugins_extra=("stipc",)) as env:
         def ipc(*a):
             return subprocess.run(["qs", "-p", str(ROOT), "ipc", "call", *a], env=env, capture_output=True, text=True, timeout=30).stdout.strip()
 
@@ -131,7 +125,7 @@ with tempfile.TemporaryDirectory(prefix="zoria-voice-") as work:
         time.sleep(1)
         check(listened() == n and said() == ALL + "And this." and "Escape" not in keys(), "nothing was written down, and the window saw no Esc")
 
-        for first, last in (("KEY_M", "KEY_LEFTMETA"), ("KEY_LEFTMETA", "KEY_M")):      # whichever finger goes up first
+        for first, last in (("KEY_M", "KEY_LEFTMETA"), ("KEY_LEFTMETA", "KEY_M")):      # Super+M, whichever finger goes up first
             was = said()
             words.write_text(" By key.")
             key("KEY_LEFTMETA", True)
