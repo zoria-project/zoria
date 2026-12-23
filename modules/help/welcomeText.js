@@ -6,7 +6,7 @@ const PAGES = ["Hello", "Look", "Wallpaper", "Make it yours", "How it works", "W
 
 const HELLO = {
     greeting: { morning: "Good morning. This is ZORIA.", day: "Good afternoon. This is ZORIA.", evening: "Good evening. This is ZORIA.", night: "Still up? This is ZORIA." },
-    lines: ["The dawn of retromodern computing.", "Yesterday's vision of tomorrow becomes our present."],
+    lines: ["The future was cancelled. We kept the blueprints.", "Yesterday's vision of tomorrow becomes our present."],
     how: ["Seven short pages, in any order. Every choice shows at once", "behind this window, and every one can be taken back."],
     keysTitle: "where things are"
 }
@@ -67,7 +67,8 @@ const WHY = {
         ["One look, worn by everything.", "Bar, windows, terminal, files, the lock, the login: a change goes", "through all of them, or it is not a change."],
         ["Your machine, and nobody else's.", "What you do stays here: the day, the voice, the assistant. Nothing is", "sent unless you send it."],
         ["Everything can be taken back.", "A preset, an edit, a part. What needs root is only written out;", "you are the one who runs it."],
-        ["Take it apart.", "Parts from any preset, cables between programs, windows as files.", "There is no wrong way to hold it."]
+        ["Take it apart.", "Parts from any preset, cables between programs, windows as files.", "There is no wrong way to hold it."],
+        ["Not for everyone, on purpose.", "If you want a desktop you never notice, there are good ones.", "This one looks back at you."]
     ]
 }
 const MACHINE = {
