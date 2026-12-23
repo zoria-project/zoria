@@ -149,7 +149,9 @@ private:
         v.key = "overview", v.label = "OVERVIEW", v.text = true;
         v.query = [] {
             const QString f = QDir::homePath() + "/.cache/zoria/fetch.jsonc";       // the desktop's own fetch, while it keeps one
-            return QString("f=%1; if [ -r \"$f\" ]; then fastfetch --pipe false --config \"$f\"; else fastfetch --pipe false; fi 2>/dev/null || { uname -a; uptime; echo; echo 'fastfetch would say more: it is not installed'; }").arg(q(f));
+            // from your own shell, not from here: fastfetch calls whatever started it "Shell"
+            return QString("command -v fastfetch >/dev/null || { uname -a; uptime; echo; echo 'fastfetch would say more: it is not installed'; exit 0; }; export F=%1; "
+                           "if [ -r \"$F\" ]; then c='fastfetch --pipe false --config \"$F\"; true'; else c='fastfetch --pipe false; true'; fi; \"${SHELL:-/bin/sh}\" -c \"$c\" 2>/dev/null").arg(q(f));
         };
         v.global = {one("FAILED UNITS", "systemctl --failed --no-pager; systemctl --user --failed --no-pager"), one("UPTIME", "uptime"), one("WHO", "who"),
                     iff([] { return qEnvironmentVariable("XDG_CURRENT_DESKTOP").contains("KDE"); }, sure(one("RESTART PLASMASHELL", "systemctl --user restart plasma-plasmashell.service")))};

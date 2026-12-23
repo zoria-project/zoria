@@ -119,6 +119,14 @@ int main(int argc, char** argv) {
     ok(until([&] { return w.page->visibleText().size() > 40; }), "the overview has something to say");
     QTest::qWait(1200);
     shot(w, "overview");
+    if (const QString bash = QStandardPaths::findExecutable("bash"); !bash.isEmpty() && !QStandardPaths::findExecutable("fastfetch").isEmpty()) {
+        QProcess p;                                                 // started as the window starts it: from this program, through sh
+        QProcessEnvironment e = QProcessEnvironment::systemEnvironment();
+        e.insert("SHELL", bash), p.setProcessEnvironment(e);
+        p.start("sh", {"-c", w.all[0].views[0].query()}), p.waitForFinished(9000);
+        const QString said = QString::fromUtf8(p.readAllStandardOutput()).remove(QRegularExpression("\x1b\\[[0-9;?]*[A-Za-z]"));
+        ok(said.contains(QRegularExpression("[Ss]hell.*bash")) && !said.contains(QRegularExpression("[Ss]hell.*(drive|sysadmin)")), "OVERVIEW names your shell, not this program");
+    }
 
     // ---- tasks
     key(w, Qt::Key_3);
