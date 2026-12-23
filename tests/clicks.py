@@ -26,6 +26,11 @@ def focused(env):
         return ""
 
 
+def wf(env, method, data=None):
+    out = subprocess.run([str(ROOT / "bin/zoria-helper"), "wf", method] + ([json.dumps(data)] if data else []), env=env, capture_output=True, text=True).stdout
+    return json.loads(out or "null")
+
+
 def windows(env, n=3):
     for i in range(n):
         subprocess.Popen(["alacritty", "--title", f"w{i}"], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -102,6 +107,32 @@ def main():
         subprocess.run(["wtype", "-k", "Escape", "-k", "Escape"], env=env)
         time.sleep(0.6)
         check(not json.loads(ipc(env, "switcher"))["open"] and focused(env) == "w0", "Alt+Tab: Esc leaves the focus where it was")
+
+        # Alt+Tab is for this workspace, TASKS for all of them (the user, 2026-12-23)
+        def workspace(n):
+            out = next(v["output-id"] for v in wf(env, "window-rules/list-views") if v["title"] == "w0")
+            wf(env, "vswitch/set-workspace", {"x": n, "y": 0, "output-id": out})
+            time.sleep(1.2)
+
+        def switcher():
+            ipc(env, "run", "switch:next")
+            time.sleep(0.4)
+            seen = json.loads(ipc(env, "switcher"))
+            subprocess.run(["wtype", "-k", "Escape", "-k", "Escape"], env=env)
+            time.sleep(0.6)
+            return seen
+
+        workspace(1)
+        check(not switcher()["open"], "Alt+Tab: nothing to list on an empty workspace")
+        subprocess.Popen(["alacritty", "--title", "w9"], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        time.sleep(2.5)
+        s = switcher()
+        check(s["open"] and s["titles"] == ["w9"], f"Alt+Tab: only the window of this workspace {s}")
+        workspace(0)
+        s = switcher()
+        check(s["open"] and sorted(s["titles"]) == ["w0", "w1", "w2"], f"Alt+Tab: and back here only the three of this one {s}")
+        tasks = [w["title"] for w in json.loads(subprocess.run(["qs", "-p", str(ROOT), "ipc", "call", "action", "taskList"], env=env, capture_output=True, text=True).stdout or "[]")]
+        check(set(tasks) == {"w0", "w1", "w2", "w9"}, f"TASKS lists all four {tasks}")
 
     print("PASS" if not fails else "FAIL")
     return 1 if fails else 0

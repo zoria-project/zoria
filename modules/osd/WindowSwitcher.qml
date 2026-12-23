@@ -1,6 +1,6 @@
-// WindowSwitcher.qml — the classic Alt+Tab as a vertical list in the middle of the screen: one line per window, its icon
-// and title, most recently used first, so one tap goes to the previous window. Alt+Tab steps down, Alt+Shift+Tab up,
-// letting go of Alt switches, Esc leaves things as they were.
+// WindowSwitcher.qml — the classic Alt+Tab as a vertical list in the middle of the screen: one line per window of this
+// workspace (TASKS lists those of all of them), its icon and title, most recently used first, so one tap goes to the
+// previous window. Alt+Tab steps down, Alt+Shift+Tab up, letting go of Alt switches, Esc leaves things as they were.
 //
 // The compositor's key binding sends every step (`switch:next` / `switch:prev`): it takes Alt+Tab before any client sees
 // it. Letting go of Alt is learned three ways, because the list only gets the keyboard a moment after it opens:
@@ -37,10 +37,11 @@ PanelWindow {
 
     function step(d) {
         if (!open) {
-            const l = Windows.byRecency(Windows.windows)
+            const l = Windows.byRecency(Windows.here(Windows.windows))
             if (l.length === 0) return
             list = l
-            index = d > 0 ? Math.min(1, l.length - 1) : l.length - 1
+            // one tap goes to the previous window; where none of them has the focus, to the last one used here
+            index = d < 0 ? l.length - 1 : l[0].id === Windows.whereYouAre() ? Math.min(1, l.length - 1) : 0
             heldSeen = false
             open = true
             keys.forceActiveFocus()

@@ -126,6 +126,8 @@ Singleton {
         if (frontSource) return frontSource.workspaceLabel(w)
         return workspaceOf.has(w) ? String(workspaceOf.get(w)) : ""
     }
+    // the ones on the workspace in front, minimised ones too; where nobody can tell a window's workspace, all of them
+    function here(list) { return frontSource ? list.filter(w => frontSource.onFront(w.id)) : list }
     property var tasksFrom: null               // the window TASKS was opened from (it is not offered there)
     // The window you were in a moment ago: a list that opens takes the focus itself (on Hyprland and Wayfire the
     // active window is then none, or the list's own), so "where you are" is the last real window, if it lost the
