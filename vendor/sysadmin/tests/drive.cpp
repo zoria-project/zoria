@@ -114,11 +114,11 @@ int main(int argc, char** argv) {
     if (framed) {
         QDir().mkpath(cache);
         auto put = [&](const QString& n, const QString& t) { QFile f(cache + "/" + n); f.open(QIODevice::WriteOnly); f.write(t.toUtf8()); };
-        put("logo.txt", "LOGO\nLOGO\nLOGO\nLOGO\n");
+        put("logo.txt", "OOOOOOOOOOOOOLOGO\nOOOOOOOOOOOOOLOGO\nOOOOOOOOOOOOOLOGO\nOOOOOOOOOOOOOLOGO\n");
         const QString text = R"({"type":"custom","format":"%1"},)", fact = R"({"type":"custom","format":"\u001b8\u001b[%1A\u001b[9C%2\u001b8"},)";
         QString all = QString(R"({"logo":{"type":"command-raw","source":"cat '%1/logo.txt'","padding":{"top":0,"right":3}},"display":{"separator":"","disableLinewrap":true},"modules":[)").arg(cache);
         for (const char* l : {"+----------------------------+", "| Host                       |", "| Shell                      |", "+----------------------------+", " ", "\\u001b[2A\\u001b7"}) all += text.arg(l);
-        put("fetch-frame.jsonc", "// 37 30\n" + all + fact.arg(2).arg("hare") + fact.arg(1).arg("gate") + R"({"type":"custom","format":"\u001b8"}]})");
+        put("fetch-frame.jsonc", "// 50 30\n" + all + fact.arg(2).arg("hare") + fact.arg(1).arg("gate") + R"({"type":"custom","format":"\u001b8"}]})");
         put("fetch.jsonc", R"({"logo":null,"modules":[{"type":"custom","format":"the plain one"}]})");
     }
     Window w;
@@ -133,19 +133,72 @@ int main(int argc, char** argv) {
     if (framed) {
         auto has = [&](const QString& t) { return until([&] { return w.page->visibleText().contains(t); }); };
         ok(has("LOGO   | Host   hare                |") && has("LOGO   | Shell  gate                |"), "OVERVIEW draws the desktop's framed fetch, each fact in its place");
-        if (!shots.isEmpty()) shot(w, "framed");
-        const int cell = w.page->width() / w.page->columns();
-        auto wide = [&](int cols, int high) { w.page->setFixedSize(cols * cell + 24 + cell, high); };
-        wide(32, 400);
-        ok(until([&] { const QString t = w.page->visibleText(); return t.contains("| Host   hare                |") && !t.contains("LOGO"); }), "in a narrower window it goes without the logo");
-        wide(20, 400);
-        ok(has("the plain one") && !w.page->visibleText().contains("hare"), "narrower than the frame, the plain one");
-        wide(60, 90);
-        QTest::qWait(400);
-        ok(has("the plain one"), "and too low for it, too");
-        w.page->setMinimumSize(0, 0), w.page->setMaximumSize(QWIDGETSIZE_MAX, QWIDGETSIZE_MAX);
-        ok(has("LOGO   | Host   hare"), "with room again, the whole one");
+        shot(w, "framed");
+        // the steps down, each at the smallest width or height it takes
+        const int full = w.normal, less = (full * 8 + 9) / 10, least = std::max(8, (full * 7 + 9) / 10);
+        auto cell = [&](int h) { QFont f(ui::ink.mono); f.setPixelSize(h); const QFontMetrics m(f); return QSize(m.horizontalAdvance('M'), m.height() + 1); };
+        auto high = [&](int h) { const int w0 = cell(h).width(); while (h < full && cell(h + 1).width() == w0) ++h; return h; };      // letters a pixel higher may be just as wide: then those
+        auto size = [&](int cols, int h, int tall) { w.page->setFixedSize(cols * cell(h).width() + 24, tall); };
+        auto is = [&](bool logo, int h) { return until([&] { const QString t = w.page->visibleText(); return t.contains("| Host   hare                |") && t.contains("| Shell  gate                |") && t.contains("LOGO") == logo && w.page->letters() == h; }); };
+        const bool steps = 50 * cell(full).width() > 50 * cell(less).width() && 50 * cell(less).width() > 30 * cell(full).width() && cell(full).width() > cell(least).width();
+        ok(steps && full == w.log->letters(), QString("the letters can shrink: %1, %2, %3").arg(full).arg(less).arg(least));
+        size(50, full, 400);
+        ok(is(true, full), "just wide enough: with the logo, in letters as everywhere");
+        size(50, less, 400);
+        ok(is(true, high(less)) && high(less) < full, "narrower: the same in smaller letters");
+        ok(w.log->letters() == full && w.shell->letters() == full, "the LOG and the SHELL keep theirs");
+        w.goTo("map");
+        ok(w.page->letters() == full, "and so does another view of text");
+        w.goTo("overview");
+        ok(is(true, high(less)), "back in the overview they are small again");
+        size(30, full, 400);
+        ok(is(false, full), "narrower yet: without the logo, in letters as everywhere");
+        size(30, least, 400);
+        ok(is(false, high(least)) && high(least) < full, QString("then that in smaller letters, %1").arg(high(least)));
+        w.page->setFixedSize(30 * cell(least).width() + 23, 400);
+        ok(has("the plain one") && w.page->letters() == full, "one pixel less: the plain one, in letters as everywhere");
+        size(60, full, 7 * cell(less).height() + 10);
+        ok(is(true, less), "wide but low: smaller letters too");
+        size(60, full, 7 * cell(least).height() + 9);
+        ok(has("the plain one"), "too low for the smallest: the plain one");
+
+        // dragged slowly there and back, with rests in between
+        size(60, full, 400);
+        ok(is(true, full), "with room again, the whole one");
+        const QString was = w.page->visibleText();
+        const int far = 60 * cell(full).width() + 24, near = 28 * cell(least).width() + 24, asked = w.fetches;
+        for (int by : {-9, 9})
+            for (int n = 0, x = by < 0 ? far : near; by < 0 ? x > near : x < far; x += by, ++n) w.page->setFixedSize(x, 400), QTest::qWait(n % 8 ? 12 : 200);
+        size(60, full, 400);
+        ok(is(true, full) && until([&] { return w.page->visibleText() == was; }), "dragged to nothing and back, it is as it was");
+        QTest::qWait(700);
+        const int rest = w.fetches, drawn = w.drawings;
+        QTest::qWait(1000);
+        ok(w.fetches == rest && w.drawings == drawn && rest - asked <= 12, QString("it settles: fastfetch was asked %1 times on the way, and no more").arg(rest - asked));
+
+        // another preset while the window is open: its look, and its own frame
+        size(50, less, 400), is(true, high(less));
+        const QString look = QDir::homePath() + "/.local/state/zoria/app-theme.json";
+        QFile lookFile(look);
+        const QByteArray before = lookFile.open(QIODevice::ReadOnly) ? lookFile.readAll() : QByteArray();
+        lookFile.close();
+        QFile frame(cache + "/fetch-frame.jsonc");
+        frame.open(QIODevice::ReadOnly);
+        const QByteArray other = frame.readAll().replace("hare", "crow");
+        frame.close(), frame.open(QIODevice::WriteOnly), frame.write(other), frame.close();
+        QJsonObject o = QJsonDocument::fromJson(before).object();
+        const QString ground = ui::ink.bg.name() == "#102030" ? "#203040" : "#102030";
+        o["bg"] = ground;
+        auto wear = [&](const QByteArray& b) { QFile f(look); f.open(QIODevice::WriteOnly); f.write(b); };
+        wear(QJsonDocument(o).toJson());
+        ok(until([&] { return ui::ink.bg.name() == ground; }), "a preset picked while the window is open is worn at once");
+        ok(has("| Host   crow                |") && w.page->visibleText().contains("LOGO") && w.page->letters() == high(less), "and its own frame comes with it, in the letters that fit");
+        if (before.isEmpty()) QFile::remove(look); else wear(before);
+        until([&] { return ui::ink.bg.name() != ground; });
         QFile::remove(cache + "/fetch-frame.jsonc"), QFile::remove(cache + "/fetch.jsonc");
+        w.page->setMinimumSize(0, 0), w.page->setMaximumSize(QWIDGETSIZE_MAX, QWIDGETSIZE_MAX);
+        w.reload(true);
+        ok(until([&] { return !w.page->visibleText().contains("crow"); }) && w.page->letters() == w.normal, "without the desktop's files, fastfetch's own");
     }
     ok(until([&] { return w.page->visibleText().size() > 40; }), "the overview has something to say");
     QTest::qWait(1200);

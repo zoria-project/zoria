@@ -54,9 +54,9 @@ public:
         if (!ctx.nox.isEmpty()) ctx.tools << "nox" << "zoria-nox";
         ctx.zoria = own("zoria-helper");
         ctx.goTo = [this](const QString& k) { goTo(k); };
-        ctx.room = [this] { return QSize(page->columns(), page->lines()); };
+        ctx.fetch = [this] { return fetched; };
         refit.setSingleShot(true), refit.setInterval(150);             // the overview's frame is chosen by the room there is
-        connect(&refit, &QTimer::timeout, this, [this] { if (view().key == "overview" && fetched != cats::Tables::fetchOptions(ctx.room())) reload(false); });
+        connect(&refit, &QTimer::timeout, this, [this] { fitFetch(); });
         ctx.reload = [this] { reload(true); };
         ctx.set = [this](const QString& k, const QString& v) { ctx.opt[k] = v; table->picked.clear(); reload(false); act(); };
         ctx.note = [this](const QString& s) { note(s); };
@@ -129,6 +129,7 @@ public:
         table->sortable = v.key != "tree" && v.key != "devices";
         table->picked.clear(), table->last = 0, table->lines.clear(), table->scrollBack();
         every->setText(v.native == "atlogin" ? "" : !v.native.isEmpty() ? QString(v.native == "diag" ? "every second" : "refreshed every 3 s") : v.autoRefresh ? QString("refreshed every %1 s").arg(v.autoRefresh / 1000) : v.rootQuery ? "read when you ask" : "^R reads it again");
+        if (v.key != "overview") page->setLetters(normal);
         page->setVisible(v.text), diag->setVisible(v.key == "diag"), table->setVisible(listed(v)), bar1->setVisible(listed(v));
         side->current = cat, side->update();
         crumb->setText("//   " + all[cat].label + (all[cat].views.size() > 1 ? " / " + v.label : ""));
@@ -170,7 +171,7 @@ public:
             if (mine != seq) return;
             loading = false;
             if (v.autoRefresh) again.start(v.autoRefresh);
-            if (v.text) { const QByteArray b = (v.key == "overview" ? ownName(out) : out).toUtf8(); if (b != shown) shown = b, page->clear(), page->feed(b.isEmpty() ? err.toUtf8() : b); return; }
+            if (v.text) { const QByteArray b = (v.key == "overview" ? ownName(out) : out).toUtf8(); if (b != shown) shown = b.isEmpty() ? err.toUtf8() : b, drawPage(); return; }
             if (v.info) info = v.info(plain(out));
             rows = v.parse ? v.parse(plain(out)) : QList<cats::Row>{};
             rootRead = v.rootQuery && code == 0;
@@ -181,10 +182,28 @@ public:
         QProcessEnvironment e = QProcessEnvironment::systemEnvironment();
         e.insert("LC_ALL", "C.UTF-8");
         p->setProcessEnvironment(e);
-        if (v.key == "overview") fetched = cats::Tables::fetchOptions(ctx.room());
+        if (v.key == "overview") fetched = chooseFetch(), ++fetches;
         p->start("sh", {"-c", v.query()});
         if (v.text) shown.clear();
         lay();
+    }
+
+    // ---- the overview's frame in the room there is. Chosen from the page's pixels, never from the letters it has at the
+    // moment, so that its own smaller letters do not change the choice; nothing happens until the size has stood still.
+    cats::Fetch chooseFetch() const { return cats::Tables::fetchFor([this](int h) { return page->room(h); }, normal); }
+    void drawPage() {
+        page->setLetters(view().key == "overview" ? fetched.letters : normal);
+        page->clear(), page->feed(shown);
+        drawnOn = QSize(page->columns(), page->lines()), ++drawings;
+        if (view().key == "overview") refit.start();               // the window may have changed while fastfetch ran
+    }
+    void fitFetch() {
+        if (view().key != "overview" || loading) return;           // what is being read is drawn first, and looked at again then
+        const cats::Fetch use = chooseFetch();
+        if (use == fetched && drawnOn == QSize(page->columns(), page->lines())) return;
+        const bool same = use.options == fetched.options && use.file == fetched.file && !shown.isEmpty();
+        if (!same) { reload(false); return; }
+        fetched = use, drawPage();                                 // the same words in other letters: nothing is asked again
     }
 
     // ---------------------------------------------------------------- the machine, every second; the processes, every three
@@ -378,7 +397,8 @@ protected:
     QHash<QString, QIcon> icons;
     QList<std::function<void(int)>> waiting;
     QByteArray shown;
-    QString fetched;
+    cats::Fetch fetched;
+    QSize drawnOn;                                                  // the page the overview was drawn on, in letters
     QTimer refit;
     QString asked, actsAre;
     int seq = 0, beats = 0, updates = -1, logIn = -1, logOut = -1;
@@ -506,7 +526,9 @@ protected:
         side->setFixedWidth(px(262));
         QFont f(ink.mono);
         f.setPixelSize(std::max(8, px(13)));
+        normal = f.pixelSize();
         for (Terminal* t : {page, log, shell}) t->setPalette(pal), t->setFace(f, ink.critical);
+        if (drawings && !all.isEmpty()) fitFetch();
         for (QAbstractButton* b : findChildren<QAbstractButton*>()) b->updateGeometry(), b->update();
         flows();
         update();
@@ -656,6 +678,7 @@ done)";
     }
 public:
     int lastExit = -1;
+    int normal = 13, fetches = 0, drawings = 0;                     // the height of the terminals' letters; how often fastfetch was asked, and a text drawn
     QString wanted;                                                 // a line to pick as soon as it is read
 protected:
     QSocketNotifier* bell = nullptr;

@@ -300,6 +300,14 @@ public:
         fit();
         update();
     }
+    QSize room(int letters) const {                                    // the columns and lines there would be with letters this high
+        QFont f = mono;
+        f.setPixelSize(letters);
+        const QFontMetrics m(f);
+        return {(width() - 24) / qMax(1, m.horizontalAdvance('M')), (height() - 10) / (m.height() + 1)};
+    }
+    int letters() const { return mono.pixelSize(); }
+    void setLetters(int h) { if (h == letters()) return; QFont f = mono; f.setPixelSize(h); setFace(f, alarm); }
     void feed(QByteArray text) {                                       // printed as if a program had said it
         text.replace("\n", "\r\n");
         vterm_input_write(vt, text.constData(), size_t(text.size()));

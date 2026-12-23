@@ -75,6 +75,9 @@ def views(app):
     return [v for v in call("window-rules/list-views") if v.get("app-id") == app]
 
 
+OURS = ("sysadmin", "zoria-sysadmin")          # by itself, and as ZORIA builds it
+
+
 def focused():
     return next((v["app-id"] for v in call("window-rules/list-views") if v.get("activated") and v.get("role") == "toplevel"), "")
 
@@ -98,7 +101,7 @@ try:
     other = start("foot", "-a", two, "-T", "Gamma", "sleep", "600")
     ok(until(lambda: len(views(one)) == 2 and len(views(two)) == 1), "three windows of two programs are open")
     panel = start(str(prog), "tasks")
-    ok(until(lambda: focused() == "sysadmin", 15), "SYSADMIN opens in front")
+    ok(until(lambda: focused() in OURS, 15), "SYSADMIN opens in front")
     time.sleep(1.5)
 
     def pick(letters, want):
@@ -116,14 +119,14 @@ try:
         key("KEY_F5")
         ok(until(lambda: focused() == two, 4), "F5 brings its window to the front")
         subprocess.run([str(prog), "--toggle"], env=env)
-        ok(until(lambda: focused() == "sysadmin", 4) and state().get("visible"), "--toggle while another window is in front brings it up")
+        ok(until(lambda: focused() in OURS, 4) and state().get("visible"), "--toggle while another window is in front brings it up")
     subprocess.run([str(prog), "--show"], env=env)
-    ok(until(lambda: focused() == "sysadmin", 4), "--show brings the one that runs back")
+    ok(until(lambda: focused() in OURS, 4), "--show brings the one that runs back")
     key("KEY_ESC")
     time.sleep(0.3)
     if state().get("visible") is False:                      # Esc without a filter closes: open again
         subprocess.run([str(prog), "--show"], env=env)
-        until(lambda: focused() == "sysadmin", 4)
+        until(lambda: focused() in OURS, 4)
     got = pick("alpha", f"t:app:{one}")
     if got != f"t:app:{one}":                                # two windows: the note says how many, so it is found by its name
         key("KEY_ESC")
