@@ -44,17 +44,17 @@ Item {
 
     readonly property color railInk: root.active && !Theme.tonal ? Theme.onAccent : root.active ? Theme.accent : Theme.barInk
     readonly property color railDim: root.active && !Theme.tonal ? Theme.onAccent : Theme.aeroBar ? Theme.barInk : Theme.barDim
-    component Digits: Text { textFormat: Text.PlainText; color: root.railInk; font.family: Theme.fontDisplay; font.features: ({ "tnum": 1 }); font.weight: Theme.tonal ? Font.DemiBold : Font.Normal }
     Column {
         id: railHours
         visible: !!root.rail && !root.rail.wide
         anchors.centerIn: parent
         spacing: -2
-        Digits { anchors.horizontalCenter: parent.horizontalCenter; text: Qt.formatDateTime(root.now, root.half ? "h AP" : "HH").split(" ")[0]; font.pixelSize: root.rail ? Math.min(26, Math.floor(root.rail.room * 0.5)) : 12 }
-        Digits { anchors.horizontalCenter: parent.horizontalCenter; text: Qt.formatDateTime(root.now, "mm"); font.pixelSize: root.rail ? Math.min(26, Math.floor(root.rail.room * 0.5)) : 12 }
-        Digits { visible: root.half; anchors.horizontalCenter: parent.horizontalCenter; text: Qt.formatDateTime(root.now, "AP"); font.family: Theme.font; font.pixelSize: Theme.fontSmall; color: root.railDim }
+        ClockDigits { color: root.railInk; anchors.horizontalCenter: parent.horizontalCenter; text: Qt.formatDateTime(root.now, root.half ? "h AP" : "HH").split(" ")[0]; font.pixelSize: root.rail ? Math.min(26, Math.floor(root.rail.room * 0.5)) : 12 }
+        ClockDigits { color: root.railInk; anchors.horizontalCenter: parent.horizontalCenter; text: Qt.formatDateTime(root.now, "mm"); font.pixelSize: root.rail ? Math.min(26, Math.floor(root.rail.room * 0.5)) : 12 }
+        ClockDigits { visible: root.half; anchors.horizontalCenter: parent.horizontalCenter; text: Qt.formatDateTime(root.now, "AP"); font.family: Theme.font; font.pixelSize: Theme.fontSmall; color: root.railDim }
     }
-    Digits {
+    ClockDigits {
+        color: root.railInk
         visible: !!root.rail && root.rail.wide
         anchors.left: parent.left; anchors.leftMargin: 8; anchors.verticalCenter: parent.verticalCenter
         text: Qt.formatDateTime(root.now, Config.clockFormat.replace(/^dddd? ?d? ?MMMM? ?/, ""))
