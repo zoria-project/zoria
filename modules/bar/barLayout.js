@@ -111,3 +111,11 @@ function placeIn(rects, p) {
     // between two: hold to the nearer, so that a block let go in the free middle joins the side it is closer to
     return p - r[i - 1].b < r[i].a - p ? { index: i, after: r[i - 1].name } : { index: i, before: r[i].name }
 }
+
+// On a side bar pictures stand two or four in a row. For what comes before what, each row is read from the left: a part of
+// a row counts as that part of the row's height, so one number still says where a thing is along the bar.
+function read(r, area) { const h = r.h / Math.max(1, area.w); return { a: r.y + (r.x - area.x) * h, b: r.y + (r.x - area.x + r.w) * h } }
+function readAt(rects, area, x, y) {
+    const row = rects.find(r => y >= r.y && y <= r.y + r.h && r.w < area.w * 0.6)
+    return row ? row.y + Math.max(0, Math.min(1, (x - area.x) / Math.max(1, area.w))) * row.h : y
+}

@@ -17,7 +17,7 @@ Item {
     readonly property string hides: panelId === "bar" ? Config.barVisibility : panelId === "dock" ? Config.dockVisibility
         : !entry ? "" : entry.hide === "autohide" ? "autohide" : entry.reserve ? "always" : "cover"
     readonly property var words: ({ always: "windows keep clear of it", autohide: "hides until you touch the edge", dodge: "gives way to windows",
-        cover: "windows go under it", floating: "floats off the edge", pieces: "in pieces", copy: "a copy of it across the screen",
+        cover: "windows go under it", floating: "floats off the edge", pieces: "in pieces", narrow: "narrow: pictures", wide: "wide: with names", copy: "a copy of it across the screen",
         settings: "more in Settings", gone: "take it away: Ctrl+Z brings it back" })
     readonly property var buttons: {
         if (!entry) return []
@@ -26,6 +26,7 @@ Item {
         if (out.length) out.push({ line: true })
         if (!(panelId === "dock" && edge === "right")) out.push({ key: "floating", on: !!entry.float })
         if (panelId === "bar") out.push({ key: "pieces", on: !!entry.pieces })
+        if (panelId === "bar" && side) out.push({ line: true }, { key: "narrow", on: Config.barSideWidth < 120 }, { key: "wide", on: Config.barSideWidth >= 120 })
         out.push({ line: true })
         if (panelId !== "dock") out.push({ key: "copy", on: false })
         out.push({ key: "settings", glyph: 0xF0493, on: false })
@@ -44,6 +45,7 @@ Item {
             DeskWidgets.setPanel(panelId, e.kind === "panel" ? { hide: key === "autohide" ? "autohide" : "never", reserve: key === "always" } : { hide: key })
         else if (key === "floating") DeskWidgets.setPanel(panelId, { float: !e.float })
         else if (key === "pieces") DeskWidgets.setPanel("bar", { pieces: !e.pieces })
+        else if (key === "narrow" || key === "wide") DeskWidgets.setPanel("bar", { side: key === "wide" ? 216 : 0 })
         else if (key === "copy") DeskWidgets.copyPanel(panelId)
         else if (key === "gone") DeskWidgets.takeAway(panelId)
         else if (key === "settings") { DeskWidgets.leave(); Settings.openDomain(panelId === "dock" ? "DOCK" : "BAR") }

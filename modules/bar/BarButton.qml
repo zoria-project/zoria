@@ -1,5 +1,6 @@
 // BarButton.qml — square bar button (Nerd Font glyph and/or text).
 import QtQuick
+import QtQuick.Layouts
 import qs.config
 import qs.components
 
@@ -13,15 +14,24 @@ Rectangle {
     property int badge: 0
     property bool orb: false
     property bool prominent: false      // tonal: always in the accent's container (the start button)
+    // on a side bar (Bar.qml `rail`): a picture instead of the word, and where it takes the whole width a word beside it
+    property var rail: null
+    property int cells: 1
+    property string railGlyph: ""
+    property string railText: ""
+    readonly property string sign: rail && railGlyph !== "" ? railGlyph : glyph
+    readonly property string word: rail ? (rail.wide ? railText : "") : text
+    Layout.columnSpan: rail ? cells : 1
+    Layout.preferredWidth: rail ? rail.width(cells) : -1
     signal clicked()
 
     readonly property bool tonal: Theme.tonal && !orb
     readonly property bool hot: mouse.containsMouse || active
     readonly property bool keycap: dot && !tonal && !orb
     readonly property bool raisedKey: Theme.keyBar && !orb         // the bevelled taskbar: every bar button is a raised key
-    implicitWidth: orb ? implicitHeight : Math.max(implicitHeight, content.implicitWidth + (tonal ? 20 : keycap ? 22 : 14))
+    implicitWidth: rail ? rail.width(cells) : orb ? implicitHeight : Math.max(implicitHeight, content.implicitWidth + (tonal ? 20 : keycap ? 22 : 14))
     implicitHeight: orb ? Math.max(24, Math.min(38, Config.barHeight - 4)) : tonal ? Theme.px(34) : keycap ? Math.max(Theme.px(28), Config.barHeight - 8) : Theme.px(30)
-    radius: orb ? width / 2 : tonal ? (prominent ? Theme.soft(Math.min(12, height / 2)) : height / 2) : 0
+    radius: orb ? (rail ? 4 : width / 2) : tonal && rail ? Math.min(10, height / 2) : tonal ? (prominent ? Theme.soft(Math.min(12, height / 2)) : height / 2) : 0
     color: tonal ? (prominent ? (mouse.pressed ? Qt.tint(Theme.accentSoft, Theme.pressLayer) : hot ? Qt.alpha(Theme.accent, 0.3) : Theme.accentSoft)
                     : active ? Theme.accentSoft : mouse.pressed ? Theme.pressLayer : mouse.containsMouse ? Theme.hoverLayer : "transparent")
         : keycap ? (mouse.pressed ? Theme.bg : hot ? Theme.accent : Theme.bgRaised)
@@ -68,9 +78,12 @@ Rectangle {
 
     Row {
         id: content
-        anchors.centerIn: parent
+        anchors.verticalCenter: parent.verticalCenter
+        readonly property bool aside: !!root.rail && root.word !== ""
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.horizontalCenterOffset: aside ? 8 - Math.round((parent.width - width) / 2) : 0       // from the left; no second anchor, it would fix the width
         anchors.verticalCenterOffset: root.keycap && mouse.pressed ? 1 : 0
-        spacing: root.keycap ? 7 : 6
+        spacing: root.keycap ? 7 : aside ? 9 : 6
         // Textured domed red pointing-stick cap
         Rectangle {
             visible: root.dot
@@ -98,9 +111,11 @@ Rectangle {
             sourceComponent: ArcanaPlate { card: root.plate; width: Theme.px(26); height: width }
         }
         Text {
-            visible: root.glyph !== "" && !root.dot && root.plate === ""
+            visible: root.sign !== "" && !root.dot && root.plate === ""
             textFormat: Text.PlainText
-            text: root.glyph
+            text: root.sign
+            width: content.aside ? 20 : implicitWidth
+            horizontalAlignment: Text.AlignHCenter
             color: root.tonal ? (root.prominent || root.active ? Theme.accent : Theme.barInk) : root.raisedKey ? Theme.barInk : root.hot ? Theme.onAccent : Theme.barInk
             font.family: Theme.font
             font.pixelSize: Theme.px(root.raisedKey ? 15 : 18)
@@ -109,19 +124,19 @@ Rectangle {
             styleColor: root.orb ? Qt.alpha(Theme.bg, 0.65) : "transparent"
         }
         Text {
-            visible: root.text !== ""
+            visible: root.word !== ""
             textFormat: Text.PlainText
-            text: Theme.say(root.text)
-            color: root.tonal ? (root.prominent || root.active ? Theme.accent : Theme.barInk) : root.raisedKey ? Theme.barInk : root.hot ? Theme.onAccent : Theme.barInk
+            text: Theme.say(root.word)
+            color: root.rail && !root.hot ? (Theme.aeroBar ? Theme.barInk : Theme.barDim) : root.tonal ? (root.prominent || root.active ? Theme.accent : Theme.barInk) : root.raisedKey ? Theme.barInk : root.hot ? Theme.onAccent : Theme.barInk
             font.family: root.keycap ? Theme.terminalFont : Theme.font
-            font.pixelSize: root.tonal ? Theme.fontNormal : Theme.fontSmall
-            font.weight: root.tonal ? Font.DemiBold : Font.Bold
+            font.pixelSize: root.tonal || root.rail ? Theme.fontNormal : Theme.fontSmall
+            font.weight: root.rail ? Font.Normal : root.tonal ? Font.DemiBold : Font.Bold
             font.letterSpacing: root.keycap ? 0.6 : 0
             anchors.verticalCenter: parent.verticalCenter
         }
         // Staggered tri-colour retro workstation badge on the keycap
         Row {
-            visible: root.keycap
+            visible: root.keycap && (!root.rail || root.rail.wide)
             spacing: 1
             anchors.verticalCenter: parent.verticalCenter
             Rectangle { width: 2; height: Theme.px(9); y: 2; color: "#d6261e" }

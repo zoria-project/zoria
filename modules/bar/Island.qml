@@ -14,6 +14,7 @@ Item {
     property bool shown: true                      // whether anything inside is visible (the caller knows; a layout cannot)
     property bool tinted: true                     // its own soft tint (not when the bar draws each group as a floating piece)
     property bool vertical: false
+    property var rail: null                        // a side bar's grid (Bar.qml `rail`): its children stand in cells, not one under another
     property var order: []
     property var taken: []                         // named children that stand elsewhere on the bar (Edit Desktop): the bar holds them
     readonly property bool on: Config.barIslands
@@ -23,6 +24,7 @@ Item {
     implicitHeight: vertical ? row.implicitHeight + 2 * pad : row.implicitHeight
     Layout.fillHeight: !vertical
     Layout.fillWidth: vertical
+    Layout.columnSpan: rail ? rail.cells : 1
     Layout.leftMargin: on && !vertical ? 3 : 0
     Layout.rightMargin: on && !vertical ? 3 : 0
     Layout.topMargin: on && vertical ? 3 : 0
@@ -32,11 +34,11 @@ Item {
         visible: root.on && root.tinted
         anchors.verticalCenter: parent.verticalCenter
         anchors.horizontalCenter: parent.horizontalCenter
-        width: root.vertical ? Math.min(parent.width - 8, 38) : parent.width
+        width: root.rail ? parent.width : root.vertical ? Math.min(parent.width - 8, 38) : parent.width
         height: root.vertical ? parent.height : Math.min(parent.height - 8, 38)
         // soft and round on a tonal look (STANDARD); on a hard-edged one (GHOST, square corners) a plain box in its line
         // colour, as the soft tint alone did not show on its near-black bar
-        radius: Theme.tonal || Theme.radius >= 6 ? (root.vertical ? width : height) / 2 : Theme.radius
+        radius: Theme.tonal || Theme.radius >= 6 ? (root.rail ? 12 : (root.vertical ? width : height) / 2) : Theme.radius
         color: Theme.alpha(Theme.fg, Theme.tonal ? 0.055 : 0.09)
         border.width: 1
         border.color: Theme.tonal ? Theme.alpha(Theme.fg, 0.04) : Theme.line
@@ -45,7 +47,8 @@ Item {
         id: row
         x: root.vertical ? 0 : root.pad
         y: root.vertical ? root.pad : 0
-        flow: root.vertical ? GridLayout.TopToBottom : GridLayout.LeftToRight
+        flow: root.vertical && !root.rail ? GridLayout.TopToBottom : GridLayout.LeftToRight
+        columns: root.rail ? root.rail.cells : -1
         width: root.vertical ? parent.width : implicitWidth
         height: root.vertical ? implicitHeight : parent.height
         columnSpacing: 2

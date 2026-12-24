@@ -52,7 +52,7 @@ Item {
             if (s.id !== "dock" && p <= from + 4) return { what: "from", id: s.id }
             if (s.id !== "dock" && p >= to - 4) return { what: "to", id: s.id }
             const inner = e === "top" ? a.y + a.h - y : e === "bottom" ? y - a.y : e === "left" ? a.x + a.w - x : x - a.x
-            if (inner <= 4 && Math.abs(p - mid) <= 44 && !(up && s.id === "bar")) return { what: "thick", id: s.id }
+            if (inner <= 4 && Math.abs(p - mid) <= 44) return { what: "thick", id: s.id }
             const b = s.blocks.find(b => b.name !== "tasks" && holds(b, x, y, 0))
             return b ? { what: "block", id: s.id, block: b } : { what: "panel", id: s.id }
         }
@@ -74,16 +74,36 @@ Item {
         dragging = true
         shownAt = ""
         const h = spot(hit.id).holder
-        if (hit.what === "block") h.picture(hit.block.name, r => { root.picture = r }, hit.block.index)
-        else if (hit.what === "panel") h.picture("", r => { root.picture = r }, 0)
+        if (hit.what !== "block" && hit.what !== "panel") return
+        const turn = hold()
+        if (!h.picture(hit.what === "block" ? hit.block.name : "", r => { if (turn === turns) { root.picture = r; go() } }, hit.what === "block" ? hit.block.index : 0)) go()
     }
+    // Nothing on the panels changes before the picture of what is carried is there: an item that is destroyed while Qt draws
+    // its picture (a panel builds its blocks anew at every change) takes the whole shell down (Qt 6.12, QQuickItemGrabResult).
+    // It is a frame's wait; what is let go meanwhile is let go when the picture has come.
+    property bool waiting: false
+    property int turns: 0
+    property var after: null
+    function hold() { waiting = true; after = null; patience.restart(); return ++turns }
+    function go() {
+        if (!waiting) return
+        waiting = false
+        patience.stop()
+        const a = after
+        after = null
+        if (!dragging) return
+        move(here.x, here.y)
+        if (a) drop(a.keep)
+    }
+    Timer { id: patience; interval: 2000; onTriggered: root.go() }
     // ---- a tile of the shelf (modules/desktop/EditShelf.qml)
     property var landing: null                   // where it would lie on the desktop
     function lift(tile, picture, x, y) {
-        if (picture) { if (dragging && held && held.tile === tile) root.picture = picture; return }
+        if (picture) { if (dragging && held && held.tile === tile) { root.picture = picture; go() } return }
         held = { what: tile.fresh || tile.back ? "newpanel" : "tile", tile: tile, id: "", area: { x: 0, y: 0, w: 170, h: 118 }, block: { name: "", x: 0, y: 0, w: 170, h: 118, index: -1 } }
         dragging = true; shownAt = ""; dropIndex = -1; root.picture = null
         if (tile.fresh) freshId = DeskWidgets.freeId()
+        hold()
         move(x, y)
     }
     function moveTile(x, y) {
@@ -118,6 +138,7 @@ Item {
     property string freshId: ""
     function drop(keep) {
         if (!dragging) return
+        if (waiting) { after = { keep: keep }; return }
         const h = held, land = landing
         landing = null
         if (keep && h.what === "tile" && target === "") {
@@ -146,6 +167,7 @@ Item {
 
     function move(x, y) {
         here = Qt.point(x, y)
+        if (waiting) return
         if (held.what === "block") moveBlock(x, y)
         else if (held.what === "panel") movePanel(x, y)
         else if (held.what === "tile") moveTile(x, y)
@@ -160,9 +182,9 @@ Item {
         target = s ? s.id : ""
         if (!s) { word = ""; show("off", DeskWidgets.placed(held.id, name, b.index || 0, "", {})); return }
         if (refused) { word = s.id === "dock" ? "the dock does not hold this" : "only the bar holds this"; show("refused", {}); return }
-        const up = upright(s.id), p = up ? y : x
+        const up = upright(s.id), cells = up && s.id === "bar", p = cells ? BarLayout.readAt(s.blocks, s.area, x, y) : up ? y : x
         const mine = r => r.name === name && (s.id === "bar" || s.id !== held.id || r.index === dropIndex)
-        const along = r => ({ name: r.name, index: r.index, a: up ? r.y : r.x, b: up ? r.y + r.h : r.x + r.w })
+        const along = r => cells ? Object.assign({ name: r.name, index: r.index }, BarLayout.read(r, s.area)) : ({ name: r.name, index: r.index, a: up ? r.y : r.x, b: up ? r.y + r.h : r.x + r.w })
         if (s.id === "bar") {
             const row = s.blocks.filter(r => !r.middle && !mine(r)).map(along), mid = s.blocks.filter(r => r.middle && !mine(r)).map(along)
             const c = up ? s.area.y + s.area.h / 2 : s.area.x + s.area.w / 2, w = up ? b.h : b.w
@@ -217,6 +239,10 @@ Item {
             const d = e === "top" ? y - start.y : e === "bottom" ? start.y - y : e === "left" ? x - start.x : start.x - x
             const v = held.size + d / Config.uiScaleFactor
             if (id === "dock") { const n = Math.max(20, Math.min(72, Math.round(v))); word = String(n); show("icon" + n, { dockIconSize: n }) }
+            else if (id === "bar" && up) {                     // past 120 it opens out into the wide one
+                const n = Math.round(v), w = n >= 120 ? Math.max(180, Math.min(320, n)) : Math.max(48, Math.min(84, n))
+                word = (n >= 120 ? "wide: with names" : "narrow: pictures"); show("side" + w, { barSideWidth: w })
+            }
             else if (id === "bar") { const n = Math.max(24, Math.min(80, Math.round(v))); word = String(n); show("high" + n, { barHeight: n }) }
             else { const n = Math.max(32, Math.min(120, Math.round(v))); word = String(n); show("size" + n, { userPanels: DeskWidgets.was("userPanels").map(q => q.id === id ? Object.assign({}, q, { size: n }) : q) }) }
         } else if (id === "bar") {
@@ -292,7 +318,6 @@ Item {
                     readonly property string e: root.edgeOf(one.panelId)
                     readonly property bool end: modelData !== "thick"
                     readonly property bool flat: end === up                     // it lies along the x axis
-                    visible: end || !(up && one.panelId === "bar")
                     color: root.ink
                     radius: Theme.radius > 0 ? 3 : 0
                     width: flat ? 48 : 6; height: flat ? 6 : 48
@@ -331,7 +356,7 @@ Item {
             root.start = Qt.point(ev.x, ev.y)
             root.startEdge = root.edgeOf(hit.id)
             root.dropIndex = hit.what === "block" && hit.block.index !== undefined ? hit.block.index : -1
-            if (hit.what === "thick") hit.size = hit.id === "dock" ? Config.baseDockIconSize : hit.id === "bar" ? Config.baseBarHeight : (DeskWidgets.panel(hit.id).size || Math.max(32, Config.baseBarHeight))
+            if (hit.what === "thick") hit.size = hit.id === "dock" ? Config.baseDockIconSize : hit.id === "bar" ? (root.upright("bar") ? root.spot("bar").area.w / Config.uiScaleFactor : Config.baseBarHeight) : (DeskWidgets.panel(hit.id).size || Math.max(32, Config.baseBarHeight))
         }
         onReleased: { if (root.dragging) root.drop(true); else if (hit) root.chosen(hit.id, hit.what === "block" ? { panel: hit.id, name: hit.block.name, index: hit.block.index === undefined ? -1 : hit.block.index } : null); hit = null }
         onCanceled: { root.drop(false); hit = null }

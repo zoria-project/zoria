@@ -312,6 +312,7 @@ Singleton {
         { group: "BAR", target: "config", key: "barStatusOrder", type: "list", label: "order of the status island's chips", editorOnly: true, noPreset: true },      // 7.2
         { group: "BAR", target: "config", key: "barMiddle", type: "list", label: "blocks in the middle of the bar", editorOnly: true, noPreset: true },
         { group: "BAR", target: "config", key: "barSpan", type: "list", label: "how much of its edge the bar takes (from, to, in percent)", editorOnly: true, noPreset: true },
+        { group: "BAR", target: "config", key: "barSideWidth", type: "int", min: 0, max: 320, label: "width on a side", editorOnly: true, noPreset: true },
         { group: "BAR", target: "config", key: "barVisibility", type: "enum", label: "when the bar is there", options: ["always", "autohide", "dodge"], editorOnly: true, noPreset: true },
         { group: "BAR", target: "config", key: "barOff", type: "bool", label: "no bar", editorOnly: true, noPreset: true },
         { group: "DOCK", target: "config", key: "dockBlocks", type: "list", label: "blocks in the dock after its applications", editorOnly: true, noPreset: true },

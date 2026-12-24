@@ -45,6 +45,8 @@ Canvas {
         else if (kind === "floating") { fill(at(m + 6, m + 2, len - 12, thick), strong); fill(at(m + 5, m + thick + 6, len - 10, deep - 2 * m - thick - 6), soft) }
         else if (kind === "pieces") { const p = (len - 8) / 3; for (let i = 0; i < 3; i++) fill(at(m + i * (p + 4), m, p, thick), strong); fill(at(m + 5, m + thick + 3, len - 10, deep - 2 * m - thick - 3), soft) }
         else if (kind === "copy") { fill(at(m, m, len, thick), strong); line(at(m, deep - m - thick, len, thick), false); arrow(along / 2, m + thick + 2, deep - m - thick - 2) }
+        else if (kind === "narrow") { for (let i = 0; i < 5; i++) fill(at(m + i * (len / 5), m, len / 5 - 2, 3), strong) }
+        else if (kind === "wide") { for (let i = 0; i < 4; i++) { fill(at(m + i * (len / 4), m, 3, 4), strong); fill(at(m + i * (len / 4), m + 6, 3, 12), soft) } }
         else if (kind === "panel") { fill(at(m, m, len, thick), strong) }
         else if (kind === "empty") { line(at(m, m, len, thick + 1), true) }
     }

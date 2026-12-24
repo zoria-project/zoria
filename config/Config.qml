@@ -86,6 +86,7 @@ Singleton {
     // A block dragged out of its group stands in barOrder by itself, as "@clock" (modules/bar/barLayout.js).
     property var barMiddle: []
     property var barSpan: [0, 100]
+    property int barSideWidth: 0                   // of the bar on a side: 0 narrow, as wide as its pictures need; from 120 the wide one, with names
     property string barVisibility: "always"        // "always" | "autohide" (until the pointer touches the edge) | "dodge" (gives way to windows)
     property bool barOff: false                    // no bar at all; Edit Desktop's shelf has it, to bring it back
     property var dockBlocks: []                    // blocks the dock holds after its applications

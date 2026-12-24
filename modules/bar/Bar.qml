@@ -30,11 +30,11 @@ PanelWindow {
     // how much of its edge it takes (Config.barSpan; Edit Desktop's grips at its ends), never less than what it holds
     readonly property int room: (screen ? (vertical ? screen.height : screen.width) : 0) - 2 * inset
     readonly property int holds: {
-        const all = Math.ceil(vertical ? row.implicitHeight * row.scale : row.implicitWidth) + 12 + shade + halo
+        const all = Math.ceil(vertical ? row.needs + 8 : row.implicitWidth) + 12 + shade + halo
         if (!middle.length) return all
         // what is in the middle needs as much room on either side as the longer side takes
         let before = 0
-        for (const c of row.children) { if (c === fill) break; if (c.visible) before += (vertical ? c.implicitHeight * row.scale : c.implicitWidth) + 2 }
+        for (const c of row.children) { if (c === fill) break; if (c.visible) before += (vertical ? c.implicitHeight : c.implicitWidth) + 2 }
         return Math.max(all, 2 * Math.max(before + 12, all - before) + (vertical ? middleRow.implicitHeight : middleRow.implicitWidth) + 16)
     }
     readonly property bool whole: !Array.isArray(Config.barSpan) || (Config.barSpan[0] <= 0 && Config.barSpan[1] >= 100)
@@ -55,8 +55,27 @@ PanelWindow {
     // above it as well, the frame inset equally left and right, and input only where the frame is.
     readonly property bool soft: Theme.tonal && Config.barInset > 0
     readonly property int halo: soft ? Theme.shadow : 0
-    // a side bar is as wide as its widest block (within the bar's height and a limit), its column scaled down past that
-    readonly property int thick: vertical ? Math.max(Config.barHeight, Math.min(Math.max(Config.barHeight, 168), Math.ceil(row.implicitWidth) + 12)) : Config.barHeight
+    // ---- on a side (ROADMAP 244): narrow, pictures alone, two of them in a row; or wide, with names and numbers, four in a row
+    readonly property bool wide: vertical && Config.barSideWidth >= 120
+    readonly property int thick: !vertical ? Config.barHeight : Math.round(Config.uiScaleFactor * (wide ? Math.max(180, Math.min(320, Config.barSideWidth))
+        : Config.barSideWidth > 0 ? Math.max(48, Math.min(84, Config.barSideWidth)) : Math.max(52, Config.baseBarHeight + 14)))
+    // what each part is told about it (Chip, BarButton, Clock, Workspaces, RailTasks...); null on a bar that lies
+    readonly property var rail: {
+        if (!vertical) return null
+        const room = thick - 12, cells = wide ? 4 : 2, cell = Math.floor((room - 2 * (cells - 1)) / cells)
+        return { wide: wide, room: room, cells: cells, inner: edge === "left" ? "right" : "left",
+                 width: n => n >= cells ? room : n * cell + (n - 1) * 2 }
+    }
+    // how many cells one of a row of pictures takes: the last row is filled by what is left for it
+    function cellsOf(name) {
+        if (!rail) return 1
+        const list = BarLayout.groupOf(name) === "tail" ? ["panels", "admin", "control", "session"].filter(b => Config.barHas(b) && alone.indexOf(b) < 0)
+            : statusCells.filter(c => !statusIsland.defaultOrder || Config.barIslands || (["clip", "shot", "nite"].indexOf(c) >= 0) === (["clip", "shot", "nite"].indexOf(name) >= 0))     // a line parts them
+        const i = list.indexOf(name), over = list.length % rail.cells
+        if (i < 0) return rail.cells
+        return over === 0 || i < list.length - over ? 1 : over === 1 ? rail.cells : over === 2 ? rail.cells / 2 : 1
+    }
+    readonly property var statusCells: BarLayout.chipOrder(Config.barStatusOrder).filter(c => c !== "tray" && chipOn(c) && alone.indexOf(c) < 0)
     implicitHeight: Config.barHeight + bar.shade + orbOverhang + halo
     implicitWidth: vertical ? thick + bar.shade + halo : 0
     exclusiveZone: hides ? 0 : vertical ? thick + bar.shade + (edge === "left" ? bar.halo : 0) : Config.barHeight + bar.shade + (bar.atBottom ? 0 : bar.halo)
@@ -224,7 +243,7 @@ PanelWindow {
                 const w = along > held + 40 ? held : along
                 const x0 = vertical ? box.y + c.y * box.scale : box.x + c.x * box.scale
                 const x1 = vertical ? box.y + (c.y + w) * box.scale : box.x + (c.x + w) * box.scale
-                if (cur && cur.g === g) cur.x1 = x1
+                if (cur && cur.g === g) { cur.x0 = Math.min(cur.x0, x0); cur.x1 = Math.max(cur.x1, x1) }        // cells side by side on a side bar
                 else { cur = { g: g, x0: x0, x1: x1 }; out.push(cur) }
             }
         }
@@ -366,17 +385,18 @@ PanelWindow {
         }
         GridLayout {
             id: row
-            // one row; on a side bar one column (ROADMAP 7.2)
-            flow: bar.vertical ? GridLayout.TopToBottom : GridLayout.LeftToRight
+            // one row; on a side bar a grid of a few cells across, down its whole height (ROADMAP 7.2, 244)
+            columns: bar.rail ? bar.rail.cells : -1
             // the groups in Config.barOrder (ROADMAP Open work 7.2): each child names its group (grp); arrange() puts them in order
             property var original: []
             // with islands as pieces, a gap stands between two groups (made once, kept for each place between groups)
             property var gaps: []
             function gap(i) {
                 while (gaps.length <= i) {
-                    const o = Qt.createQmlObject('import QtQuick; import QtQuick.Layouts; Item { property bool gapItem: true; property bool on: false; property bool down: false; visible: on; implicitWidth: 0; Layout.preferredWidth: down ? 0 : 14; Layout.preferredHeight: down ? 14 : -1; Layout.fillHeight: !down }', row)
+                    const o = Qt.createQmlObject('import QtQuick; import QtQuick.Layouts; Item { property bool gapItem: true; property bool on: false; property bool down: false; property int cells: 1; Layout.columnSpan: cells; visible: on; implicitWidth: 0; Layout.preferredWidth: down ? 0 : 14; Layout.preferredHeight: down ? 14 : -1; Layout.fillHeight: !down }', row)
                     o.on = Qt.binding(() => bar.pieces)
                     o.down = Qt.binding(() => bar.vertical)
+                    o.cells = Qt.binding(() => bar.rail ? bar.rail.cells : 1)
                     gaps = gaps.concat([o])
                 }
                 return gaps[i]
@@ -410,14 +430,15 @@ PanelWindow {
             // Reserve enough room to scroll tasks even when the tray grows. The
             // preferred width is independent of the allocated width, so resizing
             // never feeds back into the decision to shrink the controls.
-            readonly property real available: Math.max(1, (bar.vertical ? frame.height : frame.width) - 12)
+            readonly property real available: Math.max(1, bar.vertical ? frame.height - 20 : frame.width - 12)
             x: 6
-            y: bar.vertical ? 6 : 0
-            anchors.verticalCenter: bar.vertical ? undefined : parent.verticalCenter
+            y: bar.vertical ? 10 : 0         // no anchor: one let go when the bar is turned on its side left y where it had put it
             transformOrigin: bar.vertical ? Item.Top : Item.Left
-            width: bar.vertical ? Math.max(1, frame.width - 12, implicitWidth) : bar.workstation ? Math.max(available, implicitWidth) : available
+            // on a side the window list gives way first, then all of it is drawn a little smaller
+            readonly property real needs: implicitHeight - (railTasks.visible ? railTasks.implicitHeight - railTasks.least : 0)
+            width: bar.rail ? bar.rail.room : bar.workstation ? Math.max(available, implicitWidth) : available
             height: bar.vertical ? available / scale : parent.height
-            scale: bar.vertical ? Math.max(0.01, (frame.width - 12) / width) : available / width
+            scale: bar.vertical ? Math.min(1, available / Math.max(1, needs)) : available / width
             columnSpacing: 2
             rowSpacing: 2
 
@@ -455,6 +476,8 @@ PanelWindow {
                 plate: Config.arcana ? "emblem" : ""
                 dot: Config.launcherDot
                 text: Config.launcherLabel
+                rail: bar.rail; cells: bar.rail ? bar.rail.cells : 1
+                railText: Config.launcherLabel || "search"
                 orb: bar.integrated && Config.surfaceStyle === "glass" && Config.aeroStartOrb
                 prominent: true
                 active: Ui.launcher && Ui.launcherPrefix === ""
@@ -464,8 +487,9 @@ PanelWindow {
             Text {
                 property string grp: "launcher"
                 id: appName
-                visible: Config.barAppName && text !== ""
+                visible: Config.barAppName && text !== "" && (!bar.rail || bar.wide && !railTasks.visible)     // the list of windows marks it
                 Layout.leftMargin: 6; Layout.rightMargin: 8
+                Layout.columnSpan: bar.rail ? bar.rail.cells : 1
                 readonly property var win: Compositor.nativeSession ? Windows.activeId : null
                 readonly property var entry: win && win.appId ? (DesktopEntries.byId(win.appId) || DesktopEntries.heuristicLookup(win.appId)) : null
                 textFormat: Text.PlainText
@@ -473,17 +497,20 @@ PanelWindow {
                 color: Theme.barInk
                 font.family: Theme.font; font.pixelSize: Theme.fontNormal; font.weight: Font.DemiBold
                 elide: Text.ElideRight
-                Layout.maximumWidth: bar.vertical ? 110 : 220
+                Layout.maximumWidth: bar.rail ? bar.rail.room - 14 : 220
             }
-            Separator { property string grp: "launcher"; vertical: !bar.vertical; Layout.preferredHeight: bar.vertical ? 1 : 22; Layout.preferredWidth: bar.vertical ? 22 : 1; visible: bar.defaultOrder && (!Config.barIslands && Config.barHas("launcher") && bar.afterLauncherVisible && !bar.hasOrb) }
+            Separator { property string grp: "launcher"; vertical: !bar.vertical; Layout.preferredHeight: bar.vertical ? 1 : 22; Layout.preferredWidth: bar.rail ? bar.rail.room - (bar.wide ? 8 : 14) : 1; Layout.columnSpan: bar.rail ? bar.rail.cells : 1; Layout.topMargin: bar.rail ? 5 : 0; Layout.bottomMargin: bar.rail ? 5 : 0; visible: bar.defaultOrder && (!Config.barIslands && Config.barHas("launcher") && bar.afterLauncherVisible && !bar.hasOrb) }
             Island {
                 property string grp: "workspaces"
                 property string blk: "workspaces"
                 tinted: !bar.pieces
                 vertical: bar.vertical
                 shown: Config.barHas("workspaces")
+                rail: bar.rail
                 Workspaces {
                     vertical: bar.vertical
+                    rail: bar.rail
+                    Layout.columnSpan: bar.rail ? bar.rail.cells : 1
                     Layout.fillHeight: !bar.vertical
                     Layout.alignment: bar.vertical ? Qt.AlignHCenter : 0      // down a side bar: in the middle of the island
                     Layout.leftMargin: bar.vertical ? 0 : 4; Layout.rightMargin: bar.vertical ? 0 : 4
@@ -495,14 +522,16 @@ PanelWindow {
                 property string blk: "overview"
                 visible: Config.barHas("overview")
                 glyph: Theme.gOverview
+                rail: bar.rail; cells: bar.rail ? bar.rail.cells : 1; railText: "all windows"
                 onClicked: KWin.overview()
             }
-            Separator { property string grp: "media"; vertical: !bar.vertical; Layout.preferredHeight: bar.vertical ? 1 : 22; Layout.preferredWidth: bar.vertical ? 22 : 1; visible: bar.defaultOrder && (ticker.visible) }
+            Separator { property string grp: "media"; vertical: !bar.vertical; Layout.preferredHeight: bar.vertical ? 1 : 22; Layout.preferredWidth: bar.rail ? bar.rail.room - (bar.wide ? 8 : 14) : 1; Layout.columnSpan: bar.rail ? bar.rail.cells : 1; Layout.topMargin: bar.rail ? 5 : 0; Layout.bottomMargin: bar.rail ? 5 : 0; visible: bar.defaultOrder && (ticker.visible) }
             MediaTicker {
                 property string grp: "media"
                 property string blk: "media"
                 id: ticker
-                titleLimit: bar.mediaTitleWidth
+                titleLimit: bar.rail ? bar.rail.room - 40 : bar.mediaTitleWidth
+                rail: bar.rail
                 visible: Config.mediaPosition === "left" && Media.hasPlayer && Media.label !== "" && Config.barHas("media")
                 onClicked: { bar.target(); Ui.toggleMedia() }
             }
@@ -514,19 +543,37 @@ PanelWindow {
                 Layout.preferredWidth: adaptive ? Math.min(taskCount, 3) * (minimumTile + gap) : 0
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                visible: (bar.integrated || Config.panelTasks) && !bar.vertical        // a side bar leaves the windows to the dock
+                visible: (bar.integrated || Config.panelTasks) && !bar.vertical        // on a side: RailTasks, below
                 showPins: bar.integrated || Config.panelTaskPins
+            }
+
+            Separator { property string grp: "tasks"; visible: railTasks.visible && bar.defaultOrder && !bar.pieces && (Config.barHas("workspaces") || Config.barHas("overview") || ticker.visible || bar.hasOrb); vertical: false; Layout.preferredHeight: 1; Layout.preferredWidth: bar.rail ? bar.rail.room - (bar.wide ? 8 : 14) : 1; Layout.columnSpan: bar.rail ? bar.rail.cells : 1; Layout.topMargin: 5; Layout.bottomMargin: 5 }
+            RailTasks {
+                id: railTasks
+                property string grp: "tasks"
+                property string blk: "tasks"
+                rail: bar.rail
+                visible: bar.vertical && entries.length > 0
+                showPins: bar.integrated || !DeskWidgets.dockShown || Config.panelTaskPins
+                Layout.columnSpan: bar.rail ? bar.rail.cells : 1
+                Layout.preferredWidth: bar.rail ? bar.rail.room : 0
+                Layout.fillHeight: true
+                Layout.minimumHeight: least
+                Layout.maximumHeight: implicitHeight
             }
 
             Item {
                 id: fill                                    // the free room between the two sides
                 property string grp: "tasks"
                 Layout.fillWidth: !bar.integrated
-                Layout.preferredWidth: centerTicker.visible ? centerTicker.implicitWidth : 0
+                Layout.columnSpan: bar.rail ? bar.rail.cells : 1
+                Layout.preferredWidth: bar.rail ? bar.rail.room : centerTicker.visible ? centerTicker.implicitWidth : 0
+                Layout.preferredHeight: bar.rail && centerTicker.visible ? 34 : -1
                 Layout.fillHeight: true
                 MediaTicker {
                     id: centerTicker
-                    titleLimit: bar.mediaTitleWidth
+                    titleLimit: bar.rail ? bar.rail.room - 40 : bar.mediaTitleWidth
+                    rail: bar.rail
                     anchors.centerIn: parent
                     visible: Config.mediaPosition === "center" && Media.hasPlayer && Media.label !== "" && Config.barHas("media")
                     onClicked: { bar.target(); Ui.toggleMedia() }
@@ -535,19 +582,21 @@ PanelWindow {
             MediaTicker {
                 property string grp: "tasks"
                 id: rightTicker
-                titleLimit: bar.mediaTitleWidth
+                titleLimit: bar.rail ? bar.rail.room - 40 : bar.mediaTitleWidth
+                rail: bar.rail
                 visible: Config.mediaPosition === "right" && Media.hasPlayer && Media.label !== "" && Config.barHas("media")
                 onClicked: { bar.target(); Ui.toggleMedia() }
             }
 
             // ---------------- critical warnings (services/Alerts.qml): only while one holds
-            AlertChip { property string grp: "tasks" }
+            AlertChip { property string grp: "tasks"; rail: bar.rail }
 
             // ---------------- retro workstation status LED bezel window (ATTACHE)
             Rectangle {
                 property string grp: "tasks"
                 id: ledBezel
-                visible: Config.statusLeds
+                visible: Config.statusLeds && (!bar.rail || bar.wide)
+                Layout.columnSpan: bar.rail ? bar.rail.cells : 1
                 Layout.preferredHeight: Math.max(Theme.px(24), Config.barHeight - 10)
                 Layout.preferredWidth: ledRow.implicitWidth + 14
                 Layout.alignment: Qt.AlignVCenter
@@ -597,6 +646,7 @@ PanelWindow {
             Chip {
                 property string grp: "load"
                 property string blk: "cpu"
+                rail: bar.rail; cells: bar.rail ? bar.rail.cells : 1; level: SysMon.cpu; railGlyph: Theme.gCpu
                 visible: Config.barHas("cpu")
                 label: "CPU"
                 glyph: bar.glyphs ? Theme.gCpu : ""
@@ -608,6 +658,7 @@ PanelWindow {
             Chip {
                 property string grp: "load"
                 property string blk: "mem"
+                rail: bar.rail; cells: bar.rail ? bar.rail.cells : 1; level: SysMon.mem; railGlyph: Theme.gMemory
                 visible: Config.barHas("mem")
                 label: "MEM"
                 glyph: bar.glyphs ? Theme.gMemory : ""
@@ -619,6 +670,7 @@ PanelWindow {
             Chip {
                 property string grp: "load"
                 property string blk: "gpu"
+                rail: bar.rail; cells: bar.rail ? bar.rail.cells : 1; level: SysMon.gpu; railGlyph: Theme.gGpu
                 visible: SysMon.gpu >= 0 && Config.barHas("gpu")
                 label: "GPU"
                 glyph: bar.glyphs ? Theme.gGpu : ""
@@ -630,18 +682,20 @@ PanelWindow {
             Chip {
                 property string grp: "load"
                 property string blk: "temp"
+                rail: bar.rail; cells: bar.rail ? bar.rail.cells : 1; level: SysMon.temp / 100; railGlyph: Theme.gTemp
                 visible: SysMon.temp > 0 && Config.barHas("temp")
                 label: "TMP"
                 glyph: bar.glyphs ? Theme.gTemp : ""
                 value: Math.round(SysMon.temp) + "°"
                 alert: SysMon.temp > 90
             }
-            Separator { property string grp: "load"; vertical: !bar.vertical; Layout.preferredHeight: bar.vertical ? 1 : 22; Layout.preferredWidth: bar.vertical ? 22 : 1; visible: bar.defaultOrder && (bar.loadVisible && (bar.transientVisible || bar.controlsVisible || bar.actionsVisible || bar.trayVisible || bar.tailVisible)) }
+            Separator { property string grp: "load"; vertical: !bar.vertical; Layout.preferredHeight: bar.vertical ? 1 : 22; Layout.preferredWidth: bar.rail ? bar.rail.room - (bar.wide ? 8 : 14) : 1; Layout.columnSpan: bar.rail ? bar.rail.cells : 1; Layout.topMargin: bar.rail ? 5 : 0; Layout.bottomMargin: bar.rail ? 5 : 0; visible: bar.defaultOrder && (bar.loadVisible && (bar.transientVisible || bar.controlsVisible || bar.actionsVisible || bar.trayVisible || bar.tailVisible)) }
 
             // ---------------- running countdown / downloads (click opens the panel)
             Chip {
                 property string grp: "transient"
                 property string blk: "timer"
+                rail: bar.rail; cells: bar.rail ? bar.rail.cells : 1; passing: true; railGlyph: Theme.gTimer; railName: "timer"
                 visible: !!Timers.soonest && Config.barHas("timer")
                 label: "TMR"
                 glyph: bar.glyphs ? Theme.gTimer : ""
@@ -652,6 +706,7 @@ PanelWindow {
             Chip {
                 property string grp: "transient"
                 property string blk: "downloads"
+                rail: bar.rail; cells: bar.rail ? bar.rail.cells : 1; passing: true; railGlyph: Theme.gDownload; railName: "downloads"
                 visible: Downloads.runningCount > 0 && Config.barHas("downloads")
                 label: "DL"
                 glyph: bar.glyphs ? Theme.gDownload : ""
@@ -664,6 +719,7 @@ PanelWindow {
             Chip {
                 property string grp: "transient"
                 property string blk: "game"
+                rail: bar.rail; cells: bar.rail ? bar.rail.cells : 1; passing: true; railGlyph: Theme.gGamepad; railName: "game mode"
                 visible: Game.active && Config.barHas("game")
                 label: "GAME"
                 glyph: bar.glyphs ? Theme.gGamepad : ""
@@ -676,6 +732,7 @@ PanelWindow {
             Chip {
                 property string grp: "transient"
                 property string blk: "rec"
+                rail: bar.rail; cells: bar.rail ? bar.rail.cells : 1; passing: true; railGlyph: Theme.gRecord; railName: "recording"
                 visible: Rec.active
                 label: "REC"
                 glyph: bar.glyphs ? Theme.gRecord : ""
@@ -689,6 +746,7 @@ PanelWindow {
             Chip {
                 property string grp: "transient"
                 property string blk: "awake"
+                rail: bar.rail; cells: bar.rail ? bar.rail.cells : 1; passing: true; railGlyph: Theme.gAwake; railName: "awake"
                 visible: SleepLock.active && Config.barHas("awake")
                 label: "AWAKE"
                 glyph: bar.glyphs ? Theme.gAwake : ""
@@ -703,6 +761,7 @@ PanelWindow {
                 id: statusIsland
                 tinted: !bar.pieces
                 vertical: bar.vertical
+                rail: bar.rail
                 order: Config.barStatusOrder            // the chips in your order (ROADMAP 7.2); the separators only in the default one
                 taken: bar.alone.filter(b => BarLayout.groupOf(b) === "status")
                 shown: (bar.controlsVisible || bar.actionsVisible || bar.trayVisible) && (taken.length === 0 || Config.barStatusChips.some(c => taken.indexOf(c) < 0 && bar.chipOn(c)))
@@ -710,6 +769,7 @@ PanelWindow {
                 Chip {
                     id: netChip
                     property string chip: "net"
+                    rail: bar.rail; cells: bar.cellsOf("net"); railGlyph: bar.netGlyph()
                     visible: Config.barHas("net")
                     // Never expose NetworkManager's arbitrary profile name here
                     // (for example "Wired connection 1").  The bar only reports
@@ -726,6 +786,7 @@ PanelWindow {
                 Chip {
                     id: btChip
                     property string chip: "bt"
+                    rail: bar.rail; cells: bar.cellsOf("bt"); railGlyph: bar.btGlyph()
                     visible: Bt.available && Config.barHas("bt")
                     label: "BT"
                     glyph: bar.iconsOnly ? bar.btGlyph() : bar.glyphs ? Theme.gBluetooth : ""
@@ -737,6 +798,7 @@ PanelWindow {
                 Chip {
                     id: volChip
                     property string chip: "vol"
+                    rail: bar.rail; cells: bar.cellsOf("vol"); railGlyph: bar.volGlyph()
                     visible: Config.barHas("vol")
                     label: "VOL"
                     glyph: bar.iconsOnly ? bar.volGlyph() : bar.glyphs ? Theme.gVolume : ""
@@ -749,6 +811,7 @@ PanelWindow {
                 }
                 Chip {
                     property string chip: "mic"
+                    rail: bar.rail; cells: bar.cellsOf("mic"); railGlyph: Theme.g(0xF036D)
                     visible: Audio.micReady && Audio.micMuted && Config.barHas("mic")
                     label: "MIC"
                     glyph: bar.iconsOnly ? Theme.g(0xF036D) : bar.glyphs ? Theme.gMic : ""
@@ -760,6 +823,7 @@ PanelWindow {
                 Chip {
                     id: batChip
                     property string chip: "bat"
+                    rail: bar.rail; cells: bar.cellsOf("bat"); railGlyph: bar.batGlyph()
                     visible: SysMon.batPct >= 0 && Config.barHas("bat")
                     label: SysMon.batStatus === "Charging" ? "CHG" : "BAT"
                     glyph: bar.iconsOnly ? bar.batGlyph() : Config.barLabelStyle === "nerd"
@@ -773,16 +837,18 @@ PanelWindow {
                 }
                 Chip {
                     property string chip: "kbd"
+                    rail: bar.rail; cells: bar.cellsOf("kbd"); railGlyph: ""
                     visible: Kbd.current !== "" && Config.barHas("kbd")
                     label: "KBD"
-                    glyph: bar.glyphs ? Theme.gKeyboard : ""
+                    glyph: bar.rail ? "" : bar.glyphs ? Theme.gKeyboard : ""
                     value: bar.iconsOnly ? Kbd.current.toUpperCase() : Kbd.current
                     interactive: true
                     onClicked: Kbd.next()
                 }
-                Separator { vertical: !bar.vertical; Layout.preferredHeight: bar.vertical ? 1 : 22; Layout.preferredWidth: bar.vertical ? 22 : 1; visible: statusIsland.defaultOrder && !Config.barIslands && bar.controlsVisible && (bar.actionsVisible || bar.trayVisible || bar.tailVisible) }
+                Separator { vertical: !bar.vertical; Layout.preferredHeight: bar.vertical ? 1 : 22; Layout.preferredWidth: bar.rail ? bar.rail.room - (bar.wide ? 8 : 14) : 1; Layout.columnSpan: bar.rail ? bar.rail.cells : 1; Layout.topMargin: bar.rail ? 5 : 0; Layout.bottomMargin: bar.rail ? 5 : 0; visible: statusIsland.defaultOrder && !Config.barIslands && bar.controlsVisible && (bar.actionsVisible || bar.trayVisible || bar.tailVisible) }
                 BarButton {
                     property string chip: "clip"
+                    rail: bar.rail; cells: bar.cellsOf("clip"); railGlyph: Theme.g(0xF0147)
                     visible: Config.barHas("clip")
                     text: "CLIP"
                     active: Ui.launcher && Ui.launcherPrefix === ";"
@@ -791,6 +857,7 @@ PanelWindow {
                 BarButton {
                     id: shotButton
                     property string chip: "shot"
+                    rail: bar.rail; cells: bar.cellsOf("shot"); railGlyph: Theme.g(0xF0100)
                     visible: Config.barHas("shot")
                     text: "SHOT"
                     active: bar.opened("shot")
@@ -798,25 +865,29 @@ PanelWindow {
                 }
                 BarButton {
                     property string chip: "nite"
+                    rail: bar.rail; cells: bar.cellsOf("nite"); railGlyph: Theme.g(0xF0594)
                     visible: Config.barHas("nite")
                     text: "NITE"
                     active: Display.night
                     onClicked: Display.toggleNight()
                 }
-                Separator { vertical: !bar.vertical; Layout.preferredHeight: bar.vertical ? 1 : 22; Layout.preferredWidth: bar.vertical ? 22 : 1; visible: statusIsland.defaultOrder && !Config.barIslands && bar.actionsVisible && (bar.trayVisible || bar.tailVisible) }
+                Separator { vertical: !bar.vertical; Layout.preferredHeight: bar.vertical ? 1 : 22; Layout.preferredWidth: bar.rail ? bar.rail.room - (bar.wide ? 8 : 14) : 1; Layout.columnSpan: bar.rail ? bar.rail.cells : 1; Layout.topMargin: bar.rail ? 5 : 0; Layout.bottomMargin: bar.rail ? 5 : 0; visible: statusIsland.defaultOrder && !Config.barIslands && bar.actionsVisible && (bar.trayVisible || bar.tailVisible) }
                 Tray {
                     id: tray
                     property string chip: "tray"
                     barWindow: bar
+                    across: bar.rail ? Math.max(1, Math.floor((bar.rail.room + 4) / 30)) : 0
+                    Layout.columnSpan: bar.rail ? bar.rail.cells : 1
                     visible: bar.trayVisible
                     compact: bar.workstation
                     fold: compact ? Math.max(2, Math.min(8, Math.floor(frame.width / 240))) : 4
                 }
             }
-            Separator { property string grp: "status"; vertical: !bar.vertical; Layout.preferredHeight: bar.vertical ? 1 : 22; Layout.preferredWidth: bar.vertical ? 22 : 1; visible: bar.defaultOrder && (!Config.barIslands && bar.trayVisible && bar.tailVisible) }
+            Separator { property string grp: "status"; vertical: !bar.vertical; Layout.preferredHeight: bar.vertical ? 1 : 22; Layout.preferredWidth: bar.rail ? bar.rail.room - (bar.wide ? 8 : 14) : 1; Layout.columnSpan: bar.rail ? bar.rail.cells : 1; Layout.topMargin: bar.rail ? 5 : 0; Layout.bottomMargin: bar.rail ? 5 : 0; visible: bar.defaultOrder && (!Config.barIslands && bar.trayVisible && bar.tailVisible) }
             BarButton {
                 property string grp: "tail"
                 property string blk: "panels"
+                rail: bar.rail; cells: bar.cellsOf("panels"); railGlyph: Theme.g(0xF0572)
                 id: panelsButton
                 visible: Config.barHas("panels")
                 text: "PANELS"
@@ -826,6 +897,7 @@ PanelWindow {
             BarButton {
                 property string grp: "tail"
                 property string blk: "admin"
+                rail: bar.rail; cells: bar.cellsOf("admin"); railGlyph: Theme.gServer
                 visible: Config.barHas("admin")
                 glyph: Theme.gServer
                 active: Ui.admin
@@ -834,13 +906,17 @@ PanelWindow {
             BarButton {
                 property string grp: "tail"
                 property string blk: "control"
+                rail: bar.rail; cells: bar.cellsOf("control"); railGlyph: Theme.gControl
                 visible: Config.barHas("control")
                 glyph: Theme.gControl
                 active: Ui.sidebar
                 badge: Notifs.history.length
                 onClicked: { bar.target(); Ui.toggleSidebar() }
             }
+            Separator { property string grp: "tail"; visible: !!bar.rail && !bar.pieces && bar.defaultOrder && clock.visible && ["panels", "admin", "control"].some(b => Config.barHas(b)); vertical: false; Layout.preferredHeight: 1; Layout.preferredWidth: bar.rail ? bar.rail.room - (bar.wide ? 8 : 14) : 1; Layout.columnSpan: bar.rail ? bar.rail.cells : 1; Layout.topMargin: 5; Layout.bottomMargin: 5 }
             Clock {
+                rail: bar.rail
+                Layout.columnSpan: bar.rail ? bar.rail.cells : 1
                 property string grp: "tail"
                 property string blk: "clock"
                 id: clock
@@ -854,6 +930,7 @@ PanelWindow {
             BarButton {
                 property string grp: "tail"
                 property string blk: "session"
+                rail: bar.rail; cells: bar.cellsOf("session"); railGlyph: Theme.gPower
                 id: sessionButton
                 visible: Config.barHas("session")
                 text: Quickshell.env("USER") || "session"

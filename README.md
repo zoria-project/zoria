@@ -148,6 +148,8 @@ Right-click the empty desktop and choose **Edit Desktop…**. You take hold of t
   or onto another panel. Let go off every panel and it is taken off.
 - **A panel** goes to another edge when you drag it by a place without a block. Pull its ends to
   make it shorter, and its inner edge to make it thicker.
+- **The bar down a side** is narrow, with pictures and small meters. Pull its inner edge past 120 px
+  and it opens out with names, the titles of your windows and the numbers of the meters.
 - **Small pictures** stand beside the selected panel: always there, hides until you touch the
   edge, gives way to windows, floats, stands in pieces, a copy across the screen, more in
   Settings, away. A word says what the one under the pointer does.

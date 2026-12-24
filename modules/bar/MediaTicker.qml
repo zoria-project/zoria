@@ -1,6 +1,7 @@
 // MediaTicker.qml — current track on the bar with a live mini spectrum.
 // Click = media popup, middle click = play/pause.
 import QtQuick
+import QtQuick.Layouts
 import qs.config
 import qs.services
 import qs.components
@@ -9,8 +10,10 @@ Item {
     id: root
     signal clicked()
     property int titleLimit: 300
+    property var rail: null                      // on a side bar (Bar.qml `rail`): narrow, its sign alone; wide, the title beside it
+    Layout.columnSpan: rail ? rail.cells : 1
     visible: Media.hasPlayer && Media.label !== "" && Config.barHas("media")
-    implicitWidth: visible ? Math.min(420, row.implicitWidth + 14) : 0
+    implicitWidth: rail ? (visible ? rail.room : 0) : visible ? Math.min(420, row.implicitWidth + 14) : 0
     implicitHeight: 30
 
     Rectangle {
@@ -23,11 +26,11 @@ Item {
     Row {
         id: row
         anchors.verticalCenter: parent.verticalCenter
-        x: 7
+        x: root.rail && !root.rail.wide ? Math.round((parent.width - width) / 2) : 7
         spacing: 7
 
         SpectrumBars {
-            visible: Config.mediaSpectrumPosition === "before" && Cava.active && Cava.values.length > 0
+            visible: !root.rail && Config.mediaSpectrumPosition === "before" && Cava.active && Cava.values.length > 0
             width: 64
             height: 22
             bars: 16
@@ -35,7 +38,7 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
         }
         Text {
-            visible: !(Cava.active && Cava.values.length > 0)
+            visible: !!root.rail || !(Cava.active && Cava.values.length > 0)
             text: Media.playing ? Theme.gPlay : Theme.gPause
             color: Theme.barInk
             font.family: Theme.font
@@ -43,6 +46,7 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
         }
         Text {
+            visible: !root.rail || root.rail.wide
             font.features: ({ "tnum": 1 })            // digits of one width: numbers that change stay still
             width: Math.min(implicitWidth, root.titleLimit)
             textFormat: Text.PlainText
@@ -54,7 +58,7 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
         }
         SpectrumBars {
-            visible: Config.mediaSpectrumPosition === "after" && Cava.active && Cava.values.length > 0
+            visible: !root.rail && Config.mediaSpectrumPosition === "after" && Cava.active && Cava.values.length > 0
             width: 64; height: 22; bars: 16; gain: 1.4
             anchors.verticalCenter: parent.verticalCenter
         }

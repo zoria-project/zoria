@@ -115,6 +115,7 @@ Singleton {
         if (change.pieces !== undefined) v.barIslands = !!change.pieces
         if (change.height !== undefined) v.barHeight = change.height
         if (change.hide !== undefined) v.barVisibility = change.hide
+        if (change.side !== undefined) v.barSideWidth = change.side
         if (change.style !== undefined) v.barStyle = change.style
         if (change.order !== undefined) v.barOrder = change.order
         if (change.chips !== undefined) v.barStatusOrder = change.chips
@@ -198,7 +199,7 @@ Singleton {
         if (!h) return false
         const id = block.panel, up = ["left", "right"].indexOf(panel(id).edge) >= 0, app = block.name.startsWith("app:")
         const all = h.blockRects().filter(b => id !== "dock" || b.name.startsWith("app:") === app)
-            .map(b => ({ name: b.name, index: b.index, middle: !!b.middle, a: up ? b.y : b.x, b: up ? b.y + b.h : b.x + b.w })).sort((x, y) => x.a - y.a)
+            .map(b => Object.assign({ name: b.name, index: b.index, middle: !!b.middle }, up && id === "bar" ? BarLayout.read(b, h.place()) : { a: up ? b.y : b.x, b: up ? b.y + b.h : b.x + b.w })).sort((x, y) => x.a - y.a)
         const i = all.findIndex(b => b.name === block.name && (id === "bar" || b.index === block.index)), next = all[i + by]
         if (i < 0) return false
         let at = null

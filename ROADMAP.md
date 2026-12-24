@@ -3237,7 +3237,12 @@ GLOAM (58, 60) are outside this count.
      (`EditStrip.qml`, `EditPicto.qml`), a shelf with live previews (`EditShelf.qml`), a copy of a panel, and the keyboard; the
      toolbar, the menus and the sidebar are gone. The bar hides as the dock does (`barVisibility`: always, autohide, dodge) and can be
      put away (`barOff`); new widgets: the day, sound, a folder. The dock counts the bar's room at the bottom once, not twice, and
-     stands above a panel of yours there. Test: `tests/edit_shelf.py`. Step 3: side bars, narrow and wide.
+     stands above a panel of yours there. Test: `tests/edit_shelf.py`. Step 3, done
+     2026-12-24: the bar down a side, narrow (pictures, meters over a small bar, the clock in two lines) or wide (names, titles of the
+     windows, meters with their numbers); its inner edge pulls it from one to the other (`barSideWidth`), and blocks that stand side by
+     side are read as words are (`barLayout.js`, `read`). A window list of its own (`RailTasks.qml`). Tests: `tests/side_bar.py`.
+     A crash was found on the way: Qt 6.12 takes the shell down when an item is destroyed while its picture is being drawn, so a drag
+     changes nothing before its picture is there (`EditGrab.qml`, `hold`/`go`; `tests/edit_grab_storm.py`).
 245. **Something like XPenguins** (the user, 2026-12-24: "dodaj coś w stylu x penguins", for the roadmap, not to be coded yet).
      Little figures that fall from the top of the screen, land on the title bars of windows, walk along them, climb the sides and
      tumble off when a window moves or closes. The old program itself is no use here: it draws on the X11 root window, which XWayland

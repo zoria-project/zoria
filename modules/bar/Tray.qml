@@ -26,8 +26,10 @@ Grid {
     readonly property var all: SystemTray.items.values || []
     property bool compact: false
     readonly property bool folding: (glass || compact) && all.length > fold
-    rows: keys ? 2 : 1
-    flow: Grid.TopToBottom
+    property int across: 0                       // on a side bar: so many in a row
+    rows: across > 0 ? -1 : keys ? 2 : 1
+    columns: across > 0 ? across : -1
+    flow: across > 0 ? Grid.LeftToRight : Grid.TopToBottom
     spacing: keys ? 3 : 4
 
     Item {                                 // the chevron: show the icons kept back, or put them away again

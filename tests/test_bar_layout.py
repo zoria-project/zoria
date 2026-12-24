@@ -98,6 +98,17 @@ class Layout(unittest.TestCase):
         self.assertEqual(js(f"placeIn({r}, 990)"), {"index": 3, "after": "z"})
         self.assertEqual(js("placeIn([], 5)"), {"index": 0})
 
+    def test_pictures_side_by_side_are_read_like_words(self):
+        area = '{x:6,y:6,w:60,h:900}'
+        rects = '[{name:"launcher",x:6,y:10,w:60,h:30},{name:"net",x:6,y:50,w:30,h:30},{name:"bt",x:36,y:50,w:30,h:30},{name:"vol",x:6,y:82,w:30,h:30}]'
+        read = js(f"{rects}.map(r => Object.assign({{name: r.name}}, read(r, {area})))")
+        self.assertEqual([r["name"] for r in sorted(read, key=lambda r: r["a"])], ["launcher", "net", "bt", "vol"])
+        self.assertEqual(read[1], {"name": "net", "a": 50, "b": 65})
+        self.assertEqual(read[2], {"name": "bt", "a": 65, "b": 80})
+        for x, y, says in ((10, 60, {"index": 1, "before": "net"}), (60, 60, {"index": 3, "after": "bt"}), (34, 60, {"index": 2, "after": "net"}), (36, 800, {"index": 4, "after": "vol"})):
+            got = js(f"placeIn({rects}.map(r => Object.assign({{name: r.name}}, read(r, {area}))), readAt({rects}, {area}, {x}, {y}))")
+            self.assertEqual(got["index"], says["index"], (x, y, got))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -7,13 +7,15 @@ import "../../components/arcana.js" as Arcana
 Item {
     id: root
     readonly property int groupSize: Math.max(1, Config.workspaceGroupSize || KWin.count)
+    property var rail: null                      // on a side bar (Bar.qml `rail`): narrow, squares one under another; wide, in rows across it
+    readonly property int across: rail ? (rail.wide ? Math.min(5, Math.max(1, KWin.count)) : 1) : 0
     property bool vertical: false               // on a side bar (ROADMAP 7.2) the workspaces stand in a column
     readonly property real availableHeight: Math.max(12, vertical ? Config.barHeight - 4 : parent ? parent.height - 4 : Config.barHeight - 4)
-    readonly property int columns: Config.workspaceColumns || (groupSize === 4 ? 2 : groupSize)
+    readonly property int columns: rail ? across : Config.workspaceColumns || (groupSize === 4 ? 2 : groupSize)
     readonly property int rows: Math.max(1, Math.ceil(Math.min(groupSize, KWin.count) / columns))
-    readonly property int cell: Math.max(8, Math.floor(Math.min(Config.workspaceCellSize || 1000,
+    readonly property int cell: rail ? Theme.px(28) : Math.max(8, Math.floor(Math.min(Config.workspaceCellSize || 1000,
         (availableHeight - (rows - 1) * Config.workspaceGap) / rows)))
-    readonly property int cellWidth: cell
+    readonly property int cellWidth: rail && rail.wide ? Math.floor((rail.room - 4 - (across - 1) * Config.workspaceGap) / across) : cell
     readonly property var names: Config.workspaceGroupNames.split(",")
     readonly property var workspaceNames: Config.workspaceNames.split(",")
     implicitWidth: Config.workspacePills ? pills.implicitWidth : groups.implicitWidth
@@ -25,7 +27,7 @@ Item {
         id: pills
         visible: Config.workspacePills
         anchors.centerIn: parent
-        columns: root.vertical ? 1 : Math.max(1, KWin.count)
+        columns: root.rail ? root.across : root.vertical ? 1 : Math.max(1, KWin.count)
         horizontalItemAlignment: Grid.AlignHCenter
         spacing: 4
         Repeater {
@@ -80,7 +82,7 @@ Item {
                 spacing: 4
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
-                    visible: Config.workspaceGroupSize > 0 && text !== ""
+                    visible: Config.workspaceGroupSize > 0 && text !== "" && !root.rail
                     textFormat: Text.PlainText
                     text: (root.names[group.index] || "").trim()
                     color: Theme.fgDim

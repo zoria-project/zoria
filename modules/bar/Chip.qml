@@ -2,6 +2,7 @@
 // Under the tonal language (STANDARD) it is a pill: hover tints it, an open dropdown fills it with the accent's container,
 // and the glyph carries the state (barLabelStyle "icons"): the value is shown only where it is news.
 import QtQuick
+import QtQuick.Layouts
 import qs.config
 import qs.services
 
@@ -13,6 +14,15 @@ Item {
     property bool alert: false
     property bool interactive: false
     property bool active: false
+    // on a side bar (Bar.qml `rail`): how it is drawn there is in RailChip.qml
+    property var rail: null
+    property int cells: 1                       // how many cells of the rail's grid it takes
+    property real level: -1                      // a load, 0 to 1: a line that fills
+    property bool passing: false                 // there only while something lasts: a timer, a download, a recording
+    property string railGlyph: ""                // its picture there, where the bar writes a word
+    property string railName: ""
+    Layout.columnSpan: rail ? cells : 1
+    Layout.preferredWidth: rail ? rail.width(cells) : -1
     signal clicked()
     signal middleClicked()
     signal wheel(int delta)
@@ -23,8 +33,8 @@ Item {
     // the glass taskbar's notification area: an indicator is its picture alone (its value is in the popup it opens),
     // and under the pointer it lights as a small glass box with a light edge
     readonly property bool glassTray: Theme.aeroBar && root.glyph !== ""
-    implicitWidth: bare ? implicitHeight : glassTray ? 26 : row.implicitWidth + (tonal ? 18 : 12)
-    implicitHeight: tonal ? Theme.px(32) : Theme.px(30)
+    implicitWidth: rail ? rail.width(cells) : bare ? implicitHeight : glassTray ? 26 : row.implicitWidth + (tonal ? 18 : 12)
+    implicitHeight: rail ? Theme.px(level >= 0 && !rail.wide ? 36 : passing && !rail.wide ? 42 : 32) : tonal ? Theme.px(32) : Theme.px(30)
 
     Rectangle {
         anchors.fill: parent
@@ -39,12 +49,14 @@ Item {
         border.width: root.glassTray ? (root.active || (root.interactive && mouse.containsMouse) ? 1 : 0)
             : !root.tonal && (Config.barStyle === "frontpanel" || Config.barStyle === "workbench" || root.slabWell) ? 1 : 0
         border.color: root.glassTray ? Qt.alpha("white", 0.55) : root.active ? Theme.accent : Theme.lineDim
-        radius: root.tonal ? height / 2 : Config.barStyle === "plasma" ? Theme.radius : 0
+        radius: root.tonal ? (root.rail ? Math.min(10, height / 2) : height / 2) : Config.barStyle === "plasma" ? Theme.radius : 0
         Behavior on color { enabled: root.tonal; ColorAnimation { duration: 120 } }
     }
 
+    Loader { anchors.fill: parent; active: !!root.rail; sourceComponent: RailChip { chip: root; rail: root.rail } }
     Row {
         id: row
+        visible: !root.rail
         anchors.centerIn: parent
         spacing: 5
         Text {
