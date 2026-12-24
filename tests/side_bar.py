@@ -114,8 +114,8 @@ def main():
             return [v["title"] for v in json.loads(wf("window-rules/list-views", {})) if v.get("activated") and v.get("title", "").endswith(" window")]
         if tasks:
             seen = set()
-            y = tasks["y"] + 17
-            while y < tasks["y"] + tasks["h"]:
+            # its own two windows are the last two rows; the ones above are pinned programs, and a click there starts them for real
+            for y in (tasks["y"] + tasks["h"] - 51, tasks["y"] + tasks["h"] - 17):
                 before = front()
                 to(tasks["x"] + 90, y)
                 button("full")
@@ -123,7 +123,6 @@ def main():
                 now = front()
                 if now and now != before:
                     seen.add(now[0])
-                y += 34
             check(len(seen) >= 1, f"a click on a name brings that window to the front {sorted(seen)}")
 
         call("set", "barPosition", '"right"')

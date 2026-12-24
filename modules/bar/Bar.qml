@@ -689,7 +689,7 @@ PanelWindow {
                 value: Math.round(SysMon.temp) + "°"
                 alert: SysMon.temp > 90
             }
-            Separator { property string grp: "load"; vertical: !bar.vertical; Layout.preferredHeight: bar.vertical ? 1 : 22; Layout.preferredWidth: bar.rail ? bar.rail.room - (bar.wide ? 8 : 14) : 1; Layout.columnSpan: bar.rail ? bar.rail.cells : 1; Layout.topMargin: bar.rail ? 5 : 0; Layout.bottomMargin: bar.rail ? 5 : 0; visible: bar.defaultOrder && (bar.loadVisible && (bar.transientVisible || bar.controlsVisible || bar.actionsVisible || bar.trayVisible || bar.tailVisible)) }
+            Separator { property string grp: "load"; vertical: !bar.vertical; Layout.preferredHeight: bar.vertical ? 1 : 22; Layout.preferredWidth: bar.rail ? bar.rail.room - (bar.wide ? 8 : 14) : 1; Layout.columnSpan: bar.rail ? bar.rail.cells : 1; Layout.topMargin: bar.rail ? 5 : 0; Layout.bottomMargin: bar.rail ? 5 : 0; visible: bar.defaultOrder && !(bar.rail && bar.pieces) && (bar.loadVisible && (bar.transientVisible || bar.controlsVisible || bar.actionsVisible || bar.trayVisible || bar.tailVisible)) }
 
             // ---------------- running countdown / downloads (click opens the panel)
             Chip {
