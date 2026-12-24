@@ -285,6 +285,9 @@ ShellRoot {
             WlrLayershell.layer: WlrLayer.Background
             WlrLayershell.namespace: "zoria-wallpaper"
             // a living one is SCRIM's to draw, on a surface that takes no clicks: this one gives way to it and keeps the mouse
+            // Never declared opaque: a click on the desktop brings this surface before SCRIM's, and a compositor draws nothing
+            // under an opaque one (old frames flickered there and the pointer left a trail). It cannot be changed later.
+            surfaceFormat.opaque: false
             color: Scenes.shows ? "transparent" : Theme.desktop.a === 0 ? Theme.bg : Theme.desktop
             // The wallpaper handles the same composable menu on every native backend.
             MouseArea {

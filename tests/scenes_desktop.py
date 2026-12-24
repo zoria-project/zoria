@@ -79,8 +79,37 @@ def main():
         a = look("moves")
         time.sleep(1.5)
         check(look("moves-b") != a, "it moves")
+        # a click on the bare desktop brings the shell's own surface before SCRIM's: the scene is still seen through it, and
+        # the pointer leaves nothing behind (it did, in 24: the surface was declared opaque)
+        def pointer(x, y):
+            wf("stipc/move_cursor", {"x": x, "y": y})
+        window = subprocess.Popen(["alacritty", "-T", "over", "-e", "sleep", "60"], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        wait(lambda: any(v.get("title") == "over" for v in wf("window-rules/list-views") or []))
+        pointer(960, 420), wf("stipc/feed_button", {"mode": "full", "combo": "BTN_LEFT"})
+        time.sleep(0.4)
+        pointer(150, 640), wf("stipc/feed_button", {"mode": "full", "combo": "BTN_LEFT"})
+        time.sleep(1)
+
+        def strip():
+            return subprocess.run(["grim", "-c", "-t", "ppm", "-g", "0,200 400x600", "-"], env=env, capture_output=True, timeout=20).stdout
+        seen = [strip() for _ in range(4) if time.sleep(0.4) is None]
+        check(len(set(seen)) > 1, "after a click on the bare desktop it still moves")
+        window.terminate()
         ipc("action", "setting", "config.reducedMotion", "true")
         check(wait(lambda: living().get("rests") is True), "reduced motion: told to rest")
+        time.sleep(1)
+        pointer(150, 640)
+        time.sleep(0.4)
+        there = strip()
+        for x in range(150, 390, 20):
+            pointer(x, 500)
+        pointer(1500, 640)
+        time.sleep(0.4)
+        gone = strip()
+        pointer(150, 640)
+        time.sleep(0.4)
+        check(strip() == there and gone != there, "and the pointer leaves no trail")
+        pointer(1500, 640)
         time.sleep(1)
         a = look("rests")
         time.sleep(1.5)
