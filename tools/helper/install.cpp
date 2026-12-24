@@ -579,9 +579,10 @@ static const std::vector<PartInfo> PARTS = {
     {"nox", "NOX, the agent", {{"bwrap", "bubblewrap", ""}}}, {"siphon", "SIPHON, the downloader", {}}, {"strata", "STRATA, the day journal", {}},
     {"scrim", "SCRIM, wallpapers, still and living", {{"/usr/lib/libLayerShellQtInterface.so.6", "layer-shell-qt", ""}}},
     {"sysadmin", "SYSADMIN, the admin panel (left out, the one inside the shell stays)", {{"/usr/lib/libvterm.so.0", "libvterm", ""}}},
+    {"wpenguins", "WPenguins, penguins on the windows (off until you let them out)", {{"/usr/lib/libLayerShellQtInterface.so.6", "layer-shell-qt", ""}}},
     {"raven", "RAVEN, files between computers", {}},
     {"cart", "CART's helper: Steam, files and the gamepad on the couch screen", {}}};
-static const std::set<std::string> APP_PARTS = {"fs", "fish", "rc", "menu", "weles", "index", "lacquer", "locket", "trawl", "nox", "siphon", "strata", "scrim", "sysadmin", "raven", "cart"};
+static const std::set<std::string> APP_PARTS = {"fs", "fish", "rc", "menu", "weles", "index", "lacquer", "locket", "trawl", "nox", "siphon", "strata", "scrim", "sysadmin", "wpenguins", "raven", "cart"};
 static std::set<std::string> g_without, g_with;
 static std::string partsOutFile() { return config() + "/zoria/parts-out"; }
 static std::set<std::string> savedOut() {
@@ -759,7 +760,7 @@ static void installParts(const std::string& home, const std::vector<std::string>
         if (fs::read_symlink(link, ec) == fs::path(g_root + "/scripts/zoria.fish") && unlink(link.c_str()) == 0) row("zoria command", link + " taken away");
         ec.clear();
     }
-    for (auto [p, name] : {std::pair{"index", "INDEX"}, {"lacquer", "LACQUER"}, {"locket", "LOCKET"}, {"trawl", "TRAWL"}, {"nox", "NOX"}, {"siphon", "SIPHON"}, {"strata", "STRATA"}, {"scrim", "SCRIM"}, {"sysadmin", "SYSADMIN"}, {"raven", "RAVEN"}, {"cart", "CART's helper"}})
+    for (auto [p, name] : {std::pair{"index", "INDEX"}, {"lacquer", "LACQUER"}, {"locket", "LOCKET"}, {"trawl", "TRAWL"}, {"nox", "NOX"}, {"siphon", "SIPHON"}, {"strata", "STRATA"}, {"scrim", "SCRIM"}, {"sysadmin", "SYSADMIN"}, {"wpenguins", "WPenguins"}, {"raven", "RAVEN"}, {"cart", "CART's helper"}})
         if (!part(p)) row(name, "left out (./install.sh --parts adds it)");
     saveParts();
 }

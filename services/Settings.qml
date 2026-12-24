@@ -536,6 +536,8 @@ Singleton {
         { group: "BEHAVIOUR", target: "config", key: "hareDresses", type: "bool", label: "the rabbit dresses itself", noPreset: true, requires: ["config:desktopHare"] },
         { group: "BEHAVIOUR", target: "config", key: "hareSide", type: "enum", options: ["left", "right"], label: "side the rabbit lives on", noPreset: true, requires: ["config:desktopHare"] },
         { group: "BEHAVIOUR", target: "config", key: "hareSize", type: "int", min: 2, max: 6, label: "size of the rabbit on the desktop", noPreset: true, requires: ["config:desktopHare"] },
+        { group: "BEHAVIOUR", target: "config", key: "penguins", type: "bool", label: "penguins on the windows", nativeOnly: true, noPreset: true },
+        { group: "BEHAVIOUR", target: "config", key: "penguinCount", type: "int", min: 1, max: 40, label: "how many penguins", nativeOnly: true, noPreset: true, requires: ["config:penguins"] },
         { group: "BEHAVIOUR", target: "config", key: "desktopHints", type: "bool", label: "key hints on the empty desktop" },
         { group: "BEHAVIOUR", target: "config", key: "desktopMenuItems", type: "list", label: "Desktop right-click menu", noPreset: true },
         { group: "BEHAVIOUR", target: "config", key: "desktopMiddleWindows", type: "bool", label: "Middle-click the desktop for a window list", noPreset: true },

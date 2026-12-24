@@ -330,6 +330,8 @@ Singleton {
     property bool hareDresses: true           // it dresses itself where you chose nothing (modules/desktop/burrow.js)
     property string hareSide: "right"
     property int hareSize: 3
+    property bool penguins: false             // WPenguins, on the windows (services/Penguins.qml)
+    property int penguinCount: 8              // on each screen
     property bool desktopHints: false               // a faint line of keys on the empty desktop (presets whose bar says little)
     property bool barClockOrnaments: true           // the two fans beside the centred clock (MIDNIGHT); off = the clock alone
     property bool barCenterClock: false            // the hour in the middle of the bar between two sunburst fans

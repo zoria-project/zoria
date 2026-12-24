@@ -3250,3 +3250,7 @@ GLOAM (58, 60) are outside this count.
      the places of the windows from the compositor (Wayfire's IPC gives them; other compositors to be checked). It should be off unless
      asked for, and stand still under a full screen window, on battery and with reduced motion. Who they are (rabbits, cats,
      something per preset) is open: a drawing first.
+     Done 2026-12-24 as WPenguins, a program of its own (`~/Projects/wpenguins`, github.com/zoria-project/wpenguins, shipped here in
+     `vendor/wpenguins`): penguins, after Tux. Here it is a switch (Settings, Effects; the desktop's menu can have it too;
+     `qs ipc call penguins toggle`), off until asked for, in the preset's colours (`services/Penguins.qml`). It knows the windows on
+     Wayfire; Hyprland and sway are open. Test: `tests/penguins_desktop.py`.

@@ -88,8 +88,8 @@ try what looks interesting. Then **how much of ZORIA**:
   cursors, icons and frames, and no program that runs as an application of its own;
 - **pick and choose:** the **Parts** page, one part at a time: the cursor and icon themes, the desktop filesystem
   and the `zoria` command, the shell it lives in (fish, rc or both; rc is ticked where one is installed), the
-  window frames, the menu entries, and each program (Weles, INDEX, LACQUER, LOCKET, TRAWL, NOX, SIPHON, STRATA, SYSADMIN, SCRIM, RAVEN,
-  CART's helper). A part says which packages it would add.
+  window frames, the menu entries, and each program (Weles, INDEX, LACQUER, LOCKET, TRAWL, NOX, SIPHON, STRATA, SYSADMIN, SCRIM,
+  WPenguins, RAVEN, CART's helper). A part says which packages it would add.
 
 What you picked is kept (`~/.config/zoria/parts-out`): the next run starts from it, the session builds only what is
 in, and a program left out says so when started. To change it later, only the parts:
@@ -187,7 +187,8 @@ reminders, the program shows the days. And SYSADMIN (`Super+,`), the admin panel
 services, disks, network and hardware, with a terminal under them. SCRIM is the wallpapers: your
 folders, pictures from open collections (each source off until you switch it on, with the author and the licence
 shown), and living scenes, which it draws itself. Left out of an installation, the
-simpler panel inside the shell opens instead.
+simpler panel inside the shell opens instead. WPenguins has no window of its own: Settings, Effects
+lets penguins out on your windows, and calls them in.
 
 The window writes nothing itself. Each change goes to the shell, which applies it,
 writes `settings.json` and runs whatever the setting triggers. The window

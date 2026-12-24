@@ -109,6 +109,8 @@ SESSION = [
     ("locket-panel", ["tests/locket_panel.py"], ["wayfire", "grim", "gnome-keyring-daemon", "secret-tool", "wl-paste"], 300),
     ("strata-desktop", ["tests/strata_desktop.py"], ["wayfire", "grim"], 200),
     ("scenes-desktop", ["tests/scenes_desktop.py"], ["wayfire", "grim"], 200),
+    ("penguins-desktop", ["tests/penguins_desktop.py"], ["wayfire", "grim", "alacritty"], 150),
+    ("penguins-desktop-light", ["tests/penguins_desktop.py", "PORCELAIN"], ["wayfire", "grim", "alacritty"], 150),
     ("sysadmin-desktop", ["tests/sysadmin_desktop.py"], ["wayfire", "grim", "foot"], 200),
     ("siphon-desktop", ["tests/siphon_desktop.py"], ["wayfire", "grim", "curl"], 200),
     ("nox-today", ["tests/nox_today.py"], ["wayfire"], 300),

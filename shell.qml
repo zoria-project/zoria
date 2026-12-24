@@ -134,6 +134,12 @@ ShellRoot {
         }
         function toggle(): void { Settings.setConfig("snowMode", Config.snowMode === "off" ? "on" : "off") }
     }
+    IpcHandler {
+        target: "penguins"
+        function status(): string { return Penguins.report() }
+        function count(value: int): string { Settings.setConfig("penguinCount", Math.max(1, Math.min(40, value))); return String(Config.penguinCount) }
+        function toggle(): void { Penguins.toggle() }
+    }
 
     Variants { model: Compositor.nativeSession ? Quickshell.screens : []; DesktopIcons {} }
     // widgets on the desktop, each a window of its own, and the edit mode that arranges them (services/DeskWidgets.qml)

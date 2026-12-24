@@ -106,6 +106,7 @@ check() {
     [ -x bin/zoria-strata ]
     [ -x bin/zoria-scrim ]
     [ -x bin/zoria-sysadmin ]
+    [ -x bin/zoria-wpenguins ]
     [ -x bin/zoria-raven ]
     [ -x bin/zoria-cart ]
     [ -x bin/zoria-portal ]
@@ -151,6 +152,7 @@ package() {
     install -d "$share/vendor/scrim"; cp -r vendor/scrim/scenes "$share/vendor/scrim/"     # its scenes: a preset names one (config.presetScene)
     find "$share/vendor" -type d -exec chmod 755 {} +; find "$share/vendor" -type f -exec chmod 644 {} +
     install -Dm755 bin/zoria-sysadmin "$pkgdir/usr/lib/zoria/zoria-sysadmin"   # SYSADMIN, the admin panel (a project of its own, shipped here: vendor/sysadmin)
+    install -Dm755 bin/zoria-wpenguins "$pkgdir/usr/lib/zoria/zoria-wpenguins" # WPenguins, on the windows when asked for (a project of its own, shipped here: vendor/wpenguins)
     install -Dm755 bin/zoria-raven "$pkgdir/usr/lib/zoria/zoria-raven"       # files over the network (Qt Core and Network; openssl makes its certificate)
     install -Dm755 bin/zoria-cart "$pkgdir/usr/lib/zoria/zoria-cart"         # CART's helpers: Steam, files, thumbnails, the pad, MPRIS (Qt Core and D-Bus)
     install -Dm755 bin/zoria-portal "$pkgdir/usr/lib/zoria/zoria-portal"     # xdg-desktop-portal-zoria (ROADMAP 204): the preset's colours, INDEX as the file chooser

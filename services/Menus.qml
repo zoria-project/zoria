@@ -75,6 +75,7 @@ Singleton {
         { key: "arrange", label: "Edit Desktop…" },
         { key: "edit", label: "Edit Desktop Menu…" },
         { key: "files", label: "Home Folder" },
+        { key: "penguins", label: "Penguins" },
         { key: "hide", label: "Hide Last Window" },
         { key: "close", label: "Close Last Window" },
         { key: "windows", label: "List Open Windows" },
@@ -114,6 +115,7 @@ Singleton {
             else if (key === "arrange") rows = [{ label, run: () => DeskWidgets.enter(root.screen ? root.screen.name : "") }]
             else if (key === "edit") rows = [{ label, run: () => Settings.openDomain("WORKSPACES") }]
             else if (key === "files") rows = [{ label, run: () => Icons.openFolder(Quickshell.env("HOME")) }]
+            else if (key === "penguins") { if (Penguins.built) rows = [{ label: Config.penguins ? "Call the Penguins In" : "Let the Penguins Out", run: () => Penguins.toggle() }] }
             else if (key === "windows") rows = windowEntries(true)
             else if (key === "workspaces") rows = [{ label, action: "ui:workspaces" }]
             else if (key === "lock") rows = [{ label, run: () => Compositor.lock() }]

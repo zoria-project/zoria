@@ -286,3 +286,26 @@ build_sysadmin() {
     return $rc
 }
 build_sysadmin
+
+# WPenguins, penguins on the windows, is a project of its own (~/Projects/wpenguins) since 2026-12-24, shipped like LACQUER:
+# from the project beside this checkout (or WPENGUINS_SRC), else from vendor/wpenguins (scripts/vendor-wpenguins.sh). Here it
+# is bin/zoria-wpenguins; the shell starts it while they are out (services/Penguins.qml).
+build_wpenguins() {
+    [ -z "$only" ] || [ "$only" = wpenguins ] || return 0
+    [ -z "$chosen" ] || ! left_out wpenguins || return 0
+    s=${WPENGUINS_SRC:-}
+    if [ -z "$s" ]; then
+        if [ -z "${ZORIA_PACKAGING:-}" ] && [ -f "$HOME/Projects/wpenguins/build.sh" ]; then s="$HOME/Projects/wpenguins"; else s="$root/vendor/wpenguins"; fi
+    fi
+    [ -f "$s/build.sh" ] || return 0
+    if [ "$stale" = 1 ] && [ -x "$out/zoria-wpenguins" ]; then
+        newer=$(find "$s/src" "$s/build.sh" -newer "$out/zoria-wpenguins" 2>/dev/null | head -n 1)
+        [ -z "$newer" ] && return 0
+    fi
+    pkg-config --exists Qt6Gui Qt6Network Qt6DBus && [ -e /usr/include/LayerShellQt/Window ] || { echo "build-apps.sh: wpenguins needs Qt 6 and layer-shell-qt" >&2; return 1; }
+    tmp=$(mktemp -d)
+    if sh "$s/build.sh" "$tmp" >/dev/null; then mv -f "$tmp/wpenguins" "$out/zoria-wpenguins"; rc=0; else rc=1; fi
+    rmdir "$tmp" 2>/dev/null || true
+    return $rc
+}
+build_wpenguins

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=WPenguins
+GenericName=Penguins on your windows
+Comment=Lets penguins out on your windows, or calls them in
+Exec=wpenguins --toggle
+Icon=wpenguins
+Terminal=false
+Categories=Amusement;Game;
+Keywords=penguins;xpenguins;tux;toy;desktop;
