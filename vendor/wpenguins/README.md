@@ -2,6 +2,8 @@
 
 Penguins on the windows of a Wayland desktop, for project ZORIA and for any Wayfire. C++ and Qt 6.
 
+![Penguins on a window, in ZORIA's GHOST](docs/wpenguins.png)
+
 They come down under umbrellas, walk along your title bars, climb the sides, sit on the edge, slide on their bellies, and
 tumble when you carry their window away. Clicks go through them. Behind a full screen nothing is drawn; on battery and
 with reduced motion they sit down and nothing runs.
