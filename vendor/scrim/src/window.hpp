@@ -430,7 +430,7 @@ private:
         auto head = [&](const QString& s) { auto* l = label(s, 1); l->setContentsMargins(px(10), px(14), 0, px(4)), l->setEnabled(false), v->addWidget(l); };
         head("Here");
         row(v, Mark::Folder, "Your folders", "yours");
-        if (!library::zoria().isEmpty()) row(v, Mark::Seal, "ZORIA set", "zoria");
+        if (!library::setFolders().isEmpty()) row(v, Mark::Seal, "ZORIA set", "zoria");
         head("On the net, when you ask");
         for (const auto& s : sources::all()) {
             Row* r = row(v, Mark::Net, s.name, s.key);

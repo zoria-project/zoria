@@ -12,16 +12,19 @@ int main(int argc, char** argv) {
     QApplication app(argc, argv);
     app.setApplicationName("scrim");
     ui::Window w;
-    w.show();
+    w.show(), w.activateWindow();
+    IS(QTest::qWaitForWindowActive(&w));                              // S is a shortcut: it needs the window in front
     auto picture = [&](const char* name) { if (const QString d = qEnvironmentVariable("SCRIM_PICTURES"); !d.isEmpty()) QTest::qWait(500), w.grab().save(d + "/" + name + ".png"); };
     auto row = [&](const char* k) -> ui::Row* { for (auto* r : w.rows) if (r->property("key").toString() == k) return r; qFatal("no such row"); };
     auto flip = [&](ui::Row* r) { QTest::mouseClick(r, Qt::LeftButton, {}, QPoint(r->width() - ui::px(20), r->height() / 2)); };
     auto text = [&](const char* n) { return w.findChild<QLabel*>(n)->text(); };
 
     // what is here: the scenes and the folder's pictures; the net was not asked
-    IS(w.shelf.all.size() == 3 + 2);
+    IS(w.shelf.all.size() == 3 + 2 + 1);
     IS(!w.chosen.id.isEmpty() && w.go->isEnabled());
     picture("1-everything");
+    QTest::mouseClick(row("zoria"), Qt::LeftButton);                   // ZORIA's set, installed beside
+    IS(w.shelf.all.size() == 1 && w.shelf.all[0].title == "Vesper rose" && w.shelf.all[0].preset == "VESPER");
     QTest::mouseClick(row("living"), Qt::LeftButton);
     IS(w.shelf.all.size() == 3 && row("living")->chosen && !row("all")->chosen);
     const int town = w.shelf.find(w.shelf.all[0].id);

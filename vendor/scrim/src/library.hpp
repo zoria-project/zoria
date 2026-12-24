@@ -57,12 +57,18 @@ inline Pics scenes() {
     }
     return out;
 }
-inline Pics own() {                                                   // ZORIA's set
+// ZORIA's set (github.com/zoria-project/zoria-set): in ZORIA the copy it carries and its presets' own pictures; elsewhere
+// where the set's install.sh puts it
+inline QStringList setFolders() {
+    if (!zoria().isEmpty()) return {zoria() + "/vendor/zoria-set", zoria() + "/assets/wallpapers"};
+    return QStandardPaths::locateAll(QStandardPaths::GenericDataLocation, "zoria-set", QStandardPaths::LocateDirectory);
+}
+inline Pics own() {
     Pics out;
-    if (zoria().isEmpty()) return out;
-    for (const QString& f : place::picturesIn({zoria() + "/assets/wallpapers"})) {
+    for (const QString& f : place::picturesIn(setFolders())) {
         Pic p;
         p.id = f, p.source = "zoria", p.title = nameOf(f), p.author = "ZORIA Project", p.licence = "MPL-2.0", p.file = f;
+        if (QFileInfo(f).dir().dirName() == "presets") p.preset = QFileInfo(f).baseName().section('-', 0, 0).toUpper();
         out << p;
     }
     return out;

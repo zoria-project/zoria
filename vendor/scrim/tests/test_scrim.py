@@ -39,6 +39,7 @@ class Window(unittest.TestCase):
         self.addCleanup(net.close)
         d, env = home("person")
         env["SCRIM_NET"] = net.url
+        (d / ".local/share/zoria-set/presets").mkdir(parents=True), (d / ".local/share/zoria-set/presets/vesper-rose.png").write_bytes(PICTURE)
         if os.environ.get("SCRIM_PICTURES"):
             env["SCRIM_PICTURES"] = os.environ["SCRIM_PICTURES"]
         r = subprocess.run([OUT / "window"], env=env, capture_output=True, text=True, timeout=60)
