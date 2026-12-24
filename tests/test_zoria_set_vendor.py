@@ -16,7 +16,7 @@ FOLDERS = ("abstract", "outside", "presets")
 class Vendor(unittest.TestCase):
     def test_the_pictures_are_pictures(self):
         found = [p for d in FOLDERS for p in (VENDOR / d).iterdir()]
-        self.assertEqual(len(found), 36)
+        self.assertEqual(len(found), 39)
         for p in found:
             with Image.open(p) as i:
                 i.load()

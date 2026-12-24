@@ -3254,7 +3254,7 @@ GLOAM (58, 60) are outside this count.
      `vendor/wpenguins`): penguins, after Tux. Here it is a switch (Settings, Effects; the desktop's menu can have it too;
      `qs ipc call penguins toggle`), off until asked for, in the preset's colours (`services/Penguins.qml`). It knows the windows on
      Wayfire; Hyprland and sway are open. Test: `tests/penguins_desktop.py`.
-246. Done 2026-12-24: **the ZORIA set**, 36 more wallpapers (the user's words: abstract ones, a knot in the spirit of Escher, waves, a
-     penguin in pixel art; "far out" ones after the CCRU; ten for the presets), drawn by programs. A project of its own
-     (`~/Projects/zoria-set`, github.com/zoria-project/zoria-set) with the presets' own pictures beside them; the 36 are shipped here in
+246. Done 2026-12-24: **the ZORIA set**, 39 more wallpapers (the user's words: abstract ones, a knot in the spirit of Escher, waves, a
+     penguin in pixel art; "far out" ones after the CCRU; ten for the presets; mountains after `wireframe-horizon`, with no reticle), drawn by programs. A project of its own
+     (`~/Projects/zoria-set`, github.com/zoria-project/zoria-set) with the presets' own pictures beside them; the 39 are shipped here in
      `vendor/zoria-set` (19 MB) and SCRIM shows them under ZORIA set. Test: `tests/test_zoria_set_vendor.py`.

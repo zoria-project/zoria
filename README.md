@@ -185,7 +185,7 @@ downloader, is a program by itself: it goes on when its window is closed and whe
 shell restarts. So is STRATA, the day journal: the shell keeps the record and the
 reminders, the program shows the days. And SYSADMIN (`Super+,`), the admin panel: its tasks,
 services, disks, network and hardware, with a terminal under them. SCRIM is the wallpapers: the
-[ZORIA set](https://github.com/zoria-project/zoria-set) (109 pictures, all drawn by programs), your folders, pictures from open collections (each source off until you switch it on, with the author and the licence
+[ZORIA set](https://github.com/zoria-project/zoria-set) (over a hundred pictures, all drawn by programs), your folders, pictures from open collections (each source off until you switch it on, with the author and the licence
 shown), and living scenes, which it draws itself. Left out of an installation, the
 simpler panel inside the shell opens instead. WPenguins has no window of its own: Settings, Effects
 lets penguins out on your windows, and calls them in.

@@ -6,7 +6,7 @@ desktop with layer-shell. C++ and Qt 6.
 - **Living scenes**: a shader and a few drawings, not a video. *Low town* (rain, neon, flying cars), *Matrices, counted*
   (a real 8×8 product, cell by cell), *Marionette*. On a laptop's own graphics each took at most 1% of one core and 6% of
   the card at 1920×1080. They rest on battery, behind a fullscreen window, while locked and with reduced motion.
-- **The [ZORIA set](https://github.com/zoria-project/zoria-set)**: 109 drawn pictures, there when it is installed.
+- **The [ZORIA set](https://github.com/zoria-project/zoria-set)**: over a hundred drawn pictures, there when it is installed.
 - **Your folders**, and what you keep. Another one every hour or every day, if you like.
 - **Sources on the net**, off until you turn them on, asked only when you search: Wallhaven (its SFW part), Wikimedia
   Commons, NASA, The Met, Wellcome Collection. The author and the licence stand beside every picture and are remembered.
