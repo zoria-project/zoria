@@ -25,6 +25,8 @@ class DesktopTerminal(unittest.TestCase):
             root = Path(tmp)
             for name in ("services", "config", "components", "modules/desktop"):
                 shutil.copytree(ROOT / name, root / name)
+            (root / "modules/bar").mkdir()                                # DeskWidgets reads the order of the blocks with it
+            shutil.copy(ROOT / "modules/bar/barLayout.js", root / "modules/bar/barLayout.js")
             for name in ("presets", "assets"):
                 (root / name).symlink_to(ROOT / name)
             (root / "services/KWin.qml").write_text(
