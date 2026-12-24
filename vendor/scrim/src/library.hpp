@@ -60,7 +60,7 @@ inline Pics scenes() {
 // ZORIA's set (github.com/zoria-project/zoria-set): in ZORIA the copy it carries and its presets' own pictures; elsewhere
 // where the set's install.sh puts it
 inline QStringList setFolders() {
-    if (!zoria().isEmpty()) return {zoria() + "/vendor/zoria-set", zoria() + "/assets/wallpapers"};
+    if (!zoria().isEmpty()) return {zoria() + "/wallpapers", zoria() + "/assets/wallpapers"};
     return QStandardPaths::locateAll(QStandardPaths::GenericDataLocation, "zoria-set", QStandardPaths::LocateDirectory);
 }
 inline Pics own() {

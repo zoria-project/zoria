@@ -150,8 +150,8 @@ package() {
     install -Dm755 bin/zoria-strata "$pkgdir/usr/lib/zoria/zoria-strata"     # STRATA, the day journal (a project of its own, shipped here: vendor/strata)
     install -Dm755 bin/zoria-scrim "$pkgdir/usr/lib/zoria/zoria-scrim"       # SCRIM, the wallpapers (a project of its own, shipped here: vendor/scrim)
     install -d "$share/vendor/scrim"; cp -r vendor/scrim/scenes "$share/vendor/scrim/"     # its scenes: a preset names one (config.presetScene)
-    install -d "$share/vendor/zoria-set"; cp -r vendor/zoria-set/abstract vendor/zoria-set/outside vendor/zoria-set/presets "$share/vendor/zoria-set/"     # the ZORIA set, more wallpapers for SCRIM (a project of its own, shipped here)
-    find "$share/vendor" -type d -exec chmod 755 {} +; find "$share/vendor" -type f -exec chmod 644 {} +
+    install -d "$share/wallpapers"; cp -r wallpapers/abstract wallpapers/outside wallpapers/presets "$share/wallpapers/"     # the ZORIA set, more wallpapers for SCRIM (a project of its own, shipped here)
+    find "$share/vendor" "$share/wallpapers" -type d -exec chmod 755 {} +; find "$share/vendor" "$share/wallpapers" -type f -exec chmod 644 {} +
     install -Dm755 bin/zoria-sysadmin "$pkgdir/usr/lib/zoria/zoria-sysadmin"   # SYSADMIN, the admin panel (a project of its own, shipped here: vendor/sysadmin)
     install -Dm755 bin/zoria-wpenguins "$pkgdir/usr/lib/zoria/zoria-wpenguins" # WPenguins, on the windows when asked for (a project of its own, shipped here: vendor/wpenguins)
     install -Dm755 bin/zoria-raven "$pkgdir/usr/lib/zoria/zoria-raven"       # files over the network (Qt Core and Network; openssl makes its certificate)

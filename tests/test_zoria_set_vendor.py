@@ -8,7 +8,7 @@ from pathlib import Path
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
-VENDOR = ROOT / "vendor/zoria-set"
+VENDOR = ROOT / "wallpapers"
 PROJECT = Path(os.environ.get("ZORIA_SET_SRC") or Path.home() / "Projects/zoria-set")
 FOLDERS = ("abstract", "outside", "presets")
 
@@ -32,7 +32,7 @@ class Vendor(unittest.TestCase):
             self.skipTest("the ZORIA set is not on this machine: the copy is all there is")
         git = lambda *a: subprocess.run(["git", "-C", str(PROJECT), *a], capture_output=True).stdout
         self.assertEqual((VENDOR / ".revision").read_text().strip(), git("rev-parse", "HEAD").decode().strip(), "run scripts/vendor-zoria-set.sh")
-        listed = git("ls-tree", "-r", "--name-only", "HEAD", "LICENSE", "README.md", *FOLDERS).decode().split()
+        listed = git("ls-tree", "-r", "--name-only", "HEAD", "LICENSE", *FOLDERS).decode().split()
         self.assertEqual({str(p.relative_to(VENDOR)) for p in VENDOR.rglob("*") if p.is_file()}, {*listed, ".revision"})
         for name in listed:
             self.assertEqual((VENDOR / name).read_bytes(), git("show", "HEAD:" + name), name)
@@ -40,7 +40,7 @@ class Vendor(unittest.TestCase):
     def test_the_package_takes_them(self):
         pkg = (ROOT / "packaging/arch/PKGBUILD").read_text()
         for d in FOLDERS:
-            self.assertIn("vendor/zoria-set/" + d, pkg)
+            self.assertIn("wallpapers/" + d, pkg)
 
 
 if __name__ == "__main__":
