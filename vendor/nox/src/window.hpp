@@ -245,9 +245,19 @@ public:
         setWindowTitle("NOX: settings");
         auto* form = new QFormLayout;
         form->setHorizontalSpacing(16), form->setVerticalSpacing(10);
-        auto line = [&](const QString& name, const QString& v, const QString& hint = {}) { auto* e = new QLineEdit(v); e->setPlaceholderText(hint); e->setMinimumWidth(340); form->addRow(name, e); return e; };
+        auto line = [&](const QString& name, const QString& v, const QString& hint = {}, QPushButton* beside = nullptr) {
+            auto* e = new QLineEdit(v);
+            e->setPlaceholderText(hint), e->setMinimumWidth(340);
+            if (!beside) { form->addRow(name, e); return e; }
+            auto* row = new QHBoxLayout;
+            row->setSpacing(8), row->addWidget(e, 1), row->addWidget(beside), form->addRow(name, row);
+            return e;
+        };
+        auto* add = new QPushButton("Add...");
+        add->setAutoDefault(false);
         server = line("Server", s.server), model = line("Model", s.model, "what the server serves");
-        workspace = line("Folder it works in", s.workspace, "the folder of what you send"), dirs = line("More folders with models", s.modelDirs, "one:another"), args = line("llama-server options", s.serverArgs), voice = line("Speech model", s.voiceModel, "the best in ~/.local/share/whisper");
+        workspace = line("Folder it works in", s.workspace, "the folder of what you send"), dirs = line("More folders with models", s.modelDirs, "one:another", add), args = line("llama-server options", s.serverArgs), voice = line("Speech model", s.voiceModel, "the best in ~/.local/share/whisper");
+        connect(add, &QPushButton::clicked, this, [this] { if (const QString d = QFileDialog::getExistingDirectory(this, "A folder with models"); !d.isEmpty()) dirs->setText(dirs->text().trimmed().isEmpty() ? d : dirs->text().trimmed() + ":" + d); });
         unload = new QSpinBox;
         unload->setRange(0, 120), unload->setValue(s.unloadAfter), unload->setSpecialValueText("never"), unload->setSuffix(" idle minutes");
         form->addRow("Free the model's memory after", unload);
@@ -619,6 +629,7 @@ private:
     }
     void settings() { SettingsDialog d(c.set, this); if (d.exec() == QDialog::Accepted) c.apply(d.said()); }
     int menuHeight = 0;
+public:
     QMenu* modelMenu() {
         auto* m = new QMenu(this);
         m->setAttribute(Qt::WA_DeleteOnClose);
@@ -634,7 +645,7 @@ private:
         if (!c.ollamaProgram.isEmpty() && !c.answers(Core::ollamaUrl())) { QAction* a = m->addAction("Start Ollama"); a->setEnabled(c.starting.isEmpty() && !c.serving() && !c.busy); connect(a, &QAction::triggered, this, [this] { c.startOllama(); }); }
         if (!c.modelFiles.isEmpty()) {
             m->addSeparator();
-            const bool may = !c.llamaServer.isEmpty() && c.starting.isEmpty() && !c.serving() && !c.answers(here);
+            const bool may = !c.llamaServer.isEmpty() && c.starting.isEmpty() && !c.serving() && !c.busy && nox::Settings::isHere(c.set.server);
             plain(c.llamaServer.isEmpty() ? "On this computer (llama-server is not installed)" : "Start one on this computer");
             QMenu* more = nullptr;
             for (qsizetype i = 0; i < c.modelFiles.size(); ++i) {
@@ -646,6 +657,9 @@ private:
             }
         }
         m->addSeparator();
+        connect(m->addAction("Add a folder with models..."), &QAction::triggered, this, [this] { c.pointAt(QFileDialog::getExistingDirectory(this, "A folder with models")); });
+        connect(m->addAction("Add a model file..."), &QAction::triggered, this, [this] { c.pointAt(QFileDialog::getOpenFileName(this, "A model file", QDir::homePath(), "Models (*.gguf)")); });
+        m->addSeparator();
         if (c.external && c.destination != "local") connect(m->addAction("Provider key..."), &QAction::triggered, this, [this] { const QString key = QInputDialog::getText(this, "NOX", "The key for " + c.destination + ". It is kept in your keyring.", QLineEdit::Password); if (!key.trimmed().isEmpty()) c.providerKey(key.trimmed()); });
         if (c.external) connect(m->addAction("Back to local models only"), &QAction::triggered, this, [this] { c.backToLocal(); });
         else if (c.blocked) connect(m->addAction("Not a local model: allow external inference..."), &QAction::triggered, this, [this] { c.beginOverride(); });
@@ -653,6 +667,7 @@ private:
         menuHeight = m->sizeHint().height();
         return m;
     }
+private:
 
     // ------------------------------------------------------------------------------------------ keeping up
     bool atEnd = true;

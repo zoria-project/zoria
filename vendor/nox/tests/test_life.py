@@ -216,6 +216,22 @@ class Life(unittest.TestCase):
         s = self.until(lambda s: self.said(s) and not s["busy"])
         self.assertEqual((self.said(s), s["serving"]), (["from the one that ran"], False))
 
+    def test_a_model_from_a_file_beside_an_ollama_that_runs(self):
+        port = int(self.env["OLLAMA_HOST"].split(":")[1])
+        server = MockLlama([], ollama=["m"]).start(port=port)
+        self.addCleanup(server.stop)
+        (self.d / "models/small.gguf").write_bytes(b"GGUF")
+        self.settings(server=server.url, model="only-there")
+        self.start("--take", stdin=json.dumps({"start": str(self.d / "models/small.gguf")}))
+        s = self.until(lambda s: s["serving"] and s["starting"] == "" and s["server"] != server.url)       # at an address of its own
+        ini = (self.d / "config/nox/nox.ini").read_text()
+        self.assertTrue(s["server"].startswith("http://127.0.0.1:80") and s["server"] in ini and "only-there" not in ini)
+        self.run_("--ask", "hello")
+        s = self.until(lambda s: self.said(s) and not s["busy"])
+        self.assertEqual(self.said(s, "error"), [])
+        self.assertEqual([r for r in server.requests if "messages" in r], [])                               # not a word went to Ollama
+        self.assertTrue(answers(port))
+
     def test_an_address_elsewhere_gets_nothing(self):
         self.settings(server="http://provider.example")
         self.start("--ask", "hello")

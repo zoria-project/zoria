@@ -18,6 +18,7 @@
 #include <QSaveFile>
 #include <QSettings>
 #include <QStandardPaths>
+#include <QTcpServer>
 #include <QTimer>
 #include <QUrl>
 
@@ -361,7 +362,7 @@ public:
     struct ModelFile { QString path, name; double size; };
     QList<Server> servers;
     QList<ModelFile> modelFiles;
-    QString llamaServer, ollamaProgram, starting, idleStopped;
+    QString llamaServer, ollamaProgram, starting, idleStopped, llamaAt;
     bool looking = false, looked = false;
     bool serving() const { return llama || ollama; }
     static QString ollamaUrl() {
@@ -395,12 +396,35 @@ public:
             for (const auto& v : o.value("files").toArray()) { const auto s = v.toObject(); modelFiles << ModelFile{s.value("path").toString(), s.value("name").toString(), s.value("size").toDouble()}; }
             std::sort(modelFiles.begin(), modelFiles.end(), [](const ModelFile& a, const ModelFile& b) { return a.name.localeAwareCompare(b.name) < 0; });
             llamaServer = o.value("llama_server").toString(), ollamaProgram = o.value("ollama").toString();
+            if (!pointedAt.isEmpty()) whatWasThere(std::exchange(pointedAt, {}));
             if (!starting.isEmpty() && answers(plainUrl(set.server))) modelIsUp(); else { startWanted(); dispatch(); }
             changed();
         });
         connect(finder, &QProcess::errorOccurred, this, [this](QProcess::ProcessError e) { if (e == QProcess::FailedToStart) { finder->deleteLater(), finder = nullptr, looking = false, looked = true; dispatch(); changed(); } });
         finder->start(self(), {"--models", "--server", set.server});
     }
+    // A folder with models, or one model's file, the user pointed at: it is looked in from now on, unless none is there
+    void pointAt(const QString& path) {
+        const QString p = QDir::cleanPath(path), home = QDir::homePath() + "/", kept = p.startsWith(home) ? "~/" + p.mid(home.size()) : p;
+        if (path.isEmpty()) return;
+        if (kept.contains(':')) { messages << Message{"error", kept + " can not be kept: a colon stands between two folders in the settings", {}}; changed(); return; }
+        QStringList all = set.modelDirs.split(':', Qt::SkipEmptyParts);
+        if (!all.contains(kept) && !all.contains(p)) { all << kept; set.modelDirs = all.join(':'); set.save(); }
+        pointedAt = kept;
+        if (finder) again = true; else findModels();
+        changed();
+    }
+    void whatWasThere(const QString& kept) {
+        const QString p = kept.startsWith("~/") ? QDir::homePath() + kept.mid(1) : kept, under = p.endsWith('/') ? p : p + "/";
+        QStringList there;
+        for (const ModelFile& f : modelFiles) if (f.path == p || f.path.startsWith(under)) there << f.name;
+        if (there.isEmpty()) {
+            QStringList all = set.modelDirs.split(':', Qt::SkipEmptyParts);
+            all.removeAll(kept), set.modelDirs = all.join(':'), set.save();
+        }
+        messages << Message{there.isEmpty() ? "error" : "info", there.isEmpty() ? "no model (a .gguf file) that is not listed already in " + kept : "in the list of models now: " + there.mid(0, 6).join(", ") + (there.size() > 6 ? QString(" and %1 more").arg(there.size() - 6) : QString()), {}};
+    }
+    QString pointedAt;
     QString nextServer;                                               // the desktop's choice, once the answer being written is there
     void moveOn() {
         if (busy || nextServer.isEmpty()) return;
@@ -442,9 +466,23 @@ public:
         if (f.open(QIODevice::WriteOnly)) { f.write(QJsonDocument(o).toJson(QJsonDocument::Compact) + '\n'); f.commit(); }
         return true;
     }
-    // llama-server for a file, at the address in the settings; it is NOX's child and ends with it
+    // Where a model from a file can answer: the address in the settings, or, when that is Ollama's or another model
+    // answers there, the first free one from 8080 on
+    QString freeAddress() const {
+        if (!onOllama() && !answers(plainUrl(set.server))) return set.server;
+        for (quint16 port = 8080; port < 8100; ++port) {
+            const QString url = "http://127.0.0.1:" + QString::number(port);
+            if (QTcpServer probe; url != ollamaUrl() && !answers(url) && probe.listen(QHostAddress::LocalHost, port)) return url;
+        }
+        return {};
+    }
+    // llama-server for a file, on this computer; it is NOX's child and ends with it
     bool startModel(const QString& path) {
-        if (llama || llamaServer.isEmpty() || answers(plainUrl(set.server)) || !isHere(set.server)) return false;
+        if (llama || busy || llamaServer.isEmpty() || !isHere(set.server)) return false;
+        const QString at = freeAddress();
+        if (at.isEmpty()) return false;
+        if (at != set.server) { set.server = at, set.model.clear(); stopEngine(); }
+        llamaAt = plainUrl(at);
         idleStopped.clear();
         set.modelFile = path;
         set.save();
@@ -606,7 +644,7 @@ private:
         if (wantStart.isEmpty()) return;
         const QString file = std::exchange(wantStart, {});
         if (!startModel(file))
-            messages << Message{"info", QFileInfo(file).fileName() + " was not started: " + (llamaServer.isEmpty() ? "llama-server is not installed" : !isHere(set.server) ? "the address in the settings is not this computer" : "a model answers already"), {}};
+            messages << Message{"info", QFileInfo(file).fileName() + " was not started: " + (llamaServer.isEmpty() ? "llama-server is not installed" : !isHere(set.server) ? "the address in the settings is not this computer" : busy ? "an answer is being written" : llama ? "NOX runs another model" : "no address here is free"), {}};
     }
     QTimer idle, waitModel, settle;
     QString settleId, settleAction;
@@ -715,7 +753,7 @@ private:
         const QString after = QString::number(set.unloadAfter) + (set.unloadAfter == 1 ? " idle minute" : " idle minutes");
         if (ollama || llama) {
             const bool o = ollama;
-            const QString here = o ? ollamaUrl() : plainUrl(set.server);
+            const QString here = o ? ollamaUrl() : llamaAt;
             idleStopped = o ? QString("ollama") : set.modelFile;
             servers.removeIf([&](const Server& s) { return s.url == here; });
             (o ? ollama : llama)->terminate();

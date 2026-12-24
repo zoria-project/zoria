@@ -574,9 +574,23 @@ private:
 };
 
 // ---------------------------------------------------------------------------------------------- what models there are
+// The models a folder holds, or the one a file is, at most so many. A projector (mmproj) or a later part of a split file
+// is not a model to start.
+inline QList<QFileInfo> modelsAt(const QString& path, qsizetype most) {
+    static const QRegularExpression part(R"(-(\d{5})-of-\d{5}\.gguf$)");
+    auto model = [](const QFileInfo& fi) {
+        const auto m = part.match(fi.fileName());
+        return fi.isFile() && fi.suffix() == "gguf" && !fi.fileName().contains("mmproj", Qt::CaseInsensitive) && !(m.hasMatch() && m.captured(1).toInt() != 1);
+    };
+    QList<QFileInfo> found;
+    if (const QFileInfo fi(path); !fi.isDir()) { if (most > 0 && model(fi)) found << fi; return found; }
+    QDirIterator it(path, {"*.gguf"}, QDir::Files, QDirIterator::Subdirectories | QDirIterator::FollowSymlinks);
+    while (it.hasNext() && found.size() < most) if (const QFileInfo fi(it.next()); model(fi)) found << fi;
+    return found;
+}
 // The llama-servers that answer on this machine (the one in the settings first, then the usual ports of llama.cpp, LM
 // Studio and Ollama's OpenAI side) and the GGUF files in the folders people keep them in (ZORIA_NOX_MODEL_DIRS, a
-// colon-separated list, replaces those: tests; ZORIA_NOX_MORE_DIRS adds to them: the settings). The shell shows this and starts llama-server for a file you pick.
+// colon-separated list, replaces those: tests; ZORIA_NOX_MORE_DIRS adds to them: the settings; a file may stand among the folders). The shell shows this and starts llama-server for a file you pick.
 inline QJsonObject findModels(const QString& configured) {
     QStringList urls{configured.endsWith('/') ? configured.chopped(1) : configured};
     for (const char* u : {"http://127.0.0.1:8080", "http://127.0.0.1:8081", "http://127.0.0.1:8082", "http://127.0.0.1:1234", "http://127.0.0.1:11434"})
@@ -598,21 +612,13 @@ inline QJsonObject findModels(const QString& configured) {
             dirs << (d.startsWith("~/") ? home + d.mid(1) : d);
     QJsonArray files;
     QSet<QString> seen;
-    for (const QString& d : dirs) {
-        if (!QFileInfo(d).isDir()) continue;
-        QDirIterator it(d, {"*.gguf"}, QDir::Files, QDirIterator::Subdirectories | QDirIterator::FollowSymlinks);
-        while (it.hasNext() && files.size() < 200) {
-            const QFileInfo fi(it.next());
+    for (const QString& d : dirs)
+        for (const QFileInfo& fi : modelsAt(d, 200 - files.size())) {
             const QString real = fi.canonicalFilePath();
-            // a projector (mmproj) or a later part of a split file is not a model to start
-            if (seen.contains(real) || fi.fileName().contains("mmproj", Qt::CaseInsensitive)) continue;
-            static const QRegularExpression part(R"(-(\d{5})-of-\d{5}\.gguf$)");
-            const auto m = part.match(fi.fileName());
-            if (m.hasMatch() && m.captured(1).toInt() != 1) continue;
+            if (seen.contains(real)) continue;
             seen.insert(real);
             files.append(QJsonObject{{"path", fi.absoluteFilePath()}, {"name", fi.completeBaseName()}, {"size", double(fi.size())}});
         }
-    }
     return {{"servers", servers}, {"files", files}, {"llama_server", QStandardPaths::findExecutable("llama-server")},
             {"ollama", QStandardPaths::findExecutable("ollama")}};
 }

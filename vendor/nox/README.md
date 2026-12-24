@@ -3,6 +3,7 @@
 **N**ative **O**rchestrator of e**X**ecution: an agent that runs on your own computer, on your own models, and asks before it changes anything. One Qt 6 program in C++, no Python, no account.
 
 - **Local first.** It talks to `llama-server` or Ollama on this machine or your own network. An address anywhere else is refused until you allow it on three screens in a row, and one click takes that back.
+- **Your models, wherever they are.** The usual folders are looked in by themselves; for any other, click the model's name: *Add a folder with models...* or *Add a model file...*.
 - **You decide.** Changing a file, running a command, leaving its folder: each waits for your click, with the change shown. Every level can be set to ask, allow or never. Commands run in a sandbox without network (bubblewrap). What you allowed is in a journal, a plain text file.
 - **You see the work**, four ways: its tasks as a network, the files it read and changed, the flow of tokens in and out, and the matrices one layer of your model multiplies by, drawn to scale from the model's own file.
 - **You can speak.** Hold the microphone in the field, or Ctrl+M, and say it; let go, and your words stand in the field for you to read and send. [whisper.cpp](https://github.com/ggml-org/whisper.cpp) writes them down on this computer, the sound never touches the disk, and what NOX may do is still answered by a click only.

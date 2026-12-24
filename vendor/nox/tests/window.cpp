@@ -183,6 +183,34 @@ int main(int argc, char** argv) {
     picture(w, "10-narrow-work");
     CLICK("TALK");
     OK(w.talkPane->isVisible());
+    // models kept where nobody would look: a folder is pointed at, then a file; one with no model in it is not kept
+    {
+        const QString there = QDir::homePath() + "/elsewhere/models";
+        QDir().mkpath(there + "/deep"), QDir().mkpath(ws + "/../empty");
+        for (const char* n : {"/deep/one.gguf", "/two.gguf", "/two-mmproj.gguf", "/../three.gguf"}) { QFile f(there + n); OK(f.open(QIODevice::WriteOnly)); f.write("GGUF"); }
+        auto names = [&] { QStringList l; for (const auto& m : c.modelFiles) l << m.name; return l.join(' '); };
+        auto looked = [&] { return until([&] { return !c.looking && c.pointedAt.isEmpty(); }); };
+        c.pointAt(there);
+        OK(looked() && names() == "one two" && c.set.modelDirs == "~/elsewhere/models");
+        c.pointAt(there);                                              // twice is once
+        OK(looked() && c.set.modelDirs == "~/elsewhere/models");
+        c.pointAt(QDir::homePath() + "/elsewhere/three.gguf");
+        OK(looked() && names() == "one three two");
+        c.pointAt(ws + "/../empty");
+        OK(looked() && c.messages.last().role == "error" && c.set.modelDirs == "~/elsewhere/models:~/elsewhere/three.gguf");
+        c.pointAt(QString());                                          // the choosing was cancelled
+        OK(c.pointedAt.isEmpty());
+        { Settings again; again.load(); OK(again.modelDirs == c.set.modelDirs); }
+        QMenu* m = w.modelMenu();
+        QStringList can;
+        for (QAction* a : m->actions()) if (a->isEnabled()) can << a->text();
+        OK(can.join('|').contains("Add a folder with models...|Add a model file..."));
+        if (const QString p = qEnvironmentVariable("NOX_PICTURES"); !p.isEmpty()) {
+            m->popup({0, 0}), spin(150), m->grab().save(p + "/11-menu.png"), m->hide();
+            SettingsDialog d(c.set, &w);
+            d.show(), spin(150), d.grab().save(p + "/12-settings.png");
+        } else delete m;
+    }
     printf(bad ? "%d wrong\n" : "all right\n", bad);
     return bad ? 1 : 0;
 }
