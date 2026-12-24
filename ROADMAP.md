@@ -3238,3 +3238,10 @@ GLOAM (58, 60) are outside this count.
      toolbar, the menus and the sidebar are gone. The bar hides as the dock does (`barVisibility`: always, autohide, dodge) and can be
      put away (`barOff`); new widgets: the day, sound, a folder. The dock counts the bar's room at the bottom once, not twice, and
      stands above a panel of yours there. Test: `tests/edit_shelf.py`. Step 3: side bars, narrow and wide.
+245. **Something like XPenguins** (the user, 2026-12-24: "dodaj coś w stylu x penguins", for the roadmap, not to be coded yet).
+     Little figures that fall from the top of the screen, land on the title bars of windows, walk along them, climb the sides and
+     tumble off when a window moves or closes. The old program itself is no use here: it draws on the X11 root window, which XWayland
+     does not show, and it cannot see the windows of Wayland programs. So it would be ours: a layer that lets clicks through, and
+     the places of the windows from the compositor (Wayfire's IPC gives them; other compositors to be checked). It should be off unless
+     asked for, and stand still under a full screen window, on battery and with reduced motion. Who they are (rabbits, cats,
+     something per preset) is open: a drawing first.
