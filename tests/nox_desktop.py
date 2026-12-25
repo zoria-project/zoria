@@ -105,7 +105,7 @@ def main():
 
             aim()
             nox("--ask", "close", "that", "window")
-            s = wait(lambda s: s["approvals"])
+            s = wait(lambda s: s["approvals"] and s["approvals"][0]["text"] != s["approvals"][0]["args"]["action"])       # the shell's words come a moment after the card
             check(s["approvals"] and "close window" in s["approvals"][0]["text"] and "victim" in s["approvals"][0]["text"], f"it asks, in the desktop's own words ({s['approvals']})")
             time.sleep(0.5)
             subprocess.run(["grim", str(SHOTS / "nox-asks.png")], env=env, check=True)
