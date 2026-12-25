@@ -27,11 +27,21 @@ def ipc_blocks(text):
 
 
 def blanked(text):
-    """The same length, with comments and the insides of strings blanked out."""
+    """The same length, with comments and the insides of strings and regular expressions blanked out."""
     def blank(m):
         t = m[0]
+        if t[0] == "/" and t[1] not in "/*":                             # a quote inside /[`"]/ opens no string
+            return "/" + " " * (len(t) - 2) + "/"
         return t[0] + " " * (len(t) - 2) + t[-1] if t[0] in "\"'`" else re.sub(r"[^\n]", " ", t)
-    return re.sub(r"//[^\n]*|/\*.*?\*/|\"(?:[^\"\\\n]|\\.)*\"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\]|\\.)*`", blank, text, flags=re.S)
+    return re.sub(r"//[^\n]*|/\*.*?\*/|(?:(?<=[(,=:|&!?\[;{])|(?<=[(,=:|&!?\[;{] )|(?<=return ))/(?:[^/\\\n\[]|\\.|\[(?:[^\]\\\n]|\\.)*\])+/|\"(?:[^\"\\\n]|\\.)*\"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\]|\\.)*`", blank, text, flags=re.S)
+
+
+class Blanked(unittest.TestCase):
+    def test_a_quote_in_a_regular_expression_opens_no_string(self):
+        for t, kept in (('if (/[\\s\\/;`"]/.test(a)) b = `x`; c', "b = "), ("a = b / c; d = `e` / f", "d = "), ("x: a.replace(/'/g, 1) + 'y'; z", "; z"), ("// it's\nq", "q")):
+            self.assertEqual(len(blanked(t)), len(t))
+            self.assertIn(kept, blanked(t))
+        self.assertEqual(blanked("a = b / c; d = e / f"), "a = b / c; d = e / f")
 
 
 def elements(blank, names):
