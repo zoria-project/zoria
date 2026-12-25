@@ -327,6 +327,36 @@ class Jobs(unittest.TestCase):
         self.assertTrue(jhelper("jobs", "30", env={"ZORIA_PROC": d})["hasTail"])                 # but the shell above it writes to a file
 
 
+    def test_a_package_manager_in_a_container(self):
+        z, cid = "\0", "ad96" * 16
+        alm = z.join(("alm", "--base", "--oneshot", "llvm-core/clang", "llvm-core/llvm"))
+        conmon = ("/usr/bin/conmon", "-c", cid, "-n", "box", "-l")
+        d = fake_proc({
+            40: ("conmon", 1, 1, 800, 10, 5, z.join((*conmon, "journald"))), 41: ("bash", 40, 1, 810, 10, 5, z.join(("bash", "/share/step.sh"))),
+            42: ("alm", 41, 10, 820, 100, 50, alm), 43: ("alm", 42, 10, 830, 100, 50, alm),                 # it runs itself for the build
+            44: ("ninja", 43, 80, 840, 100, 50, "ninja"),
+            50: ("alm", 1, 1, 900, 10, 5, z.join(("alm", "-pv", "app-editors/vim"))), 51: ("alm", 1, 1, 901, 10, 5, z.join(("alm", "--search", "vim"))),
+            52: ("alm", 1, 1, 902, 10, 5, z.join(("alm", "why", "app-editors/vim"))), 53: ("alm", 1, 1, 903, 10, 5, "alm"), 54: ("alm", 1, 1, 904, 10, 5, z.join(("alm", "-C", "x/y"))),
+            60: ("conmon", 1, 1, 950, 10, 5, z.join((*conmon, "k8s-file:%s"))),
+            61: ("emerge", 60, 1, 960, 10, 5, z.join(("/usr/bin/python3.14", "-b", "/usr/lib/python-exec/python3.14/emerge", "-uDN", "@world")))})
+        log = Path(d) / "ctr.log"
+        log.write_text("2026-12-25T19:24:01+01:00 stdout F >>> Emerging (1 of 9)\n2026-12-25T19:24:02+01:00 stderr F  two words\n2026-12-25T19:24:03+01:00 stdout F " + "ż" * 300 + "\n")
+        Path(d, "60/cmdline").write_text(z.join((*conmon, f"k8s-file:{log}")) + z)
+        os.symlink("/var/tmp/portage/llvm-core/clang-23.1.8-r1/work/build", f"{d}/44/cwd")
+        os.symlink("/", f"{d}/42/cwd")
+        tools = Path(tempfile.mkdtemp())
+        (tools / "journalctl").write_text(f'#!/bin/sh\ncase "$*" in *CONTAINER_ID_FULL={cid}) printf "[1/9] one\\r\\n\\n[2/9] two\\n";; *) exit 1;; esac\n')
+        (tools / "journalctl").chmod(0o755)
+        env = {"ZORIA_PROC": d, "PATH": f"{tools}:/usr/bin"}
+        out = jhelper("jobs", "42", env=env)
+        self.assertEqual([(j["pid"], j["name"], j["project"], j["cwd"]) for j in out["jobs"]], [(42, "alm", "llvm-core/clang-23.1.8-r1", ""), (61, "emerge", "@world", "")])
+        self.assertEqual(out["jobs"][0]["ticks"], 100)                                                      # with everything under it
+        self.assertEqual((out["hasTail"], out["tail"]), (True, "[1/9] one\n[2/9] two"))
+        self.assertEqual(jhelper("jobs", "61", env=env)["tail"], ">>> Emerging (1 of 9)\n two words\n" + "ż" * 120 + "…")
+        os.unlink(f"{d}/44/cwd")
+        self.assertEqual(jhelper("jobs", env=env)["jobs"][0]["project"], "llvm-core/clang")                 # between two packages: what was asked for
+
+
 class Idle(unittest.TestCase):
     def command(self, settings, battery=None):
         home = tempfile.mkdtemp()
